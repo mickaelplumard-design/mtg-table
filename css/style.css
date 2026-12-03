@@ -326,3 +326,5 @@ body:has(#game:not([hidden])) #bugBox { bottom: 52px; }
 .rooms-list li .grow { min-width: 0; overflow-wrap: anywhere; flex: 1; }
 .rooms-list .ok { color: var(--ok); } .rooms-list .warn { color: var(--accent); }
 .spec-badge { background: #4f8fe633; border: 1px solid var(--accent2); color: #cfe0ff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+h1.brand { display: flex; align-items: center; gap: 12px; }
+h1.brand img { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 3px 8px #0008); }
