@@ -136,6 +136,10 @@ code { background: #000a; padding: 2px 8px; border-radius: 5px; letter-spacing: 
 #importBox { margin-top: 14px; }
 #importBox summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
 #importBox input, #importBox textarea { width: 100%; margin: 6px 0; }
+#linkBox { margin-top: 8px; }
+#linkBox summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
+.link-row { display: flex; gap: 6px; margin: 6px 0; }
+.link-row input { flex: 1; min-width: 0; }
 #hostControls { margin-top: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
 /* ---------- Partie ---------- */

@@ -261,14 +261,15 @@
     } else hc.innerHTML = net && net.spectator ? '<span class="spec-badge">👁 Tu regardes en spectateur</span> <span class="muted">La partie n’a pas encore commencé.</span>' : '<span class="muted">En attente du lancement par l’hôte…</span>';
     renderDeckList();
   }
+  let myPub = null; // ma clé publique (propriétaire de mes decks)
+  MT.Community.myKey().then((k) => { myPub = k.pub; if (!$('#room').hidden) renderDeckList(); }).catch(() => {});
   const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   function renderDeckList() {
     const Lib = MT.Lib; const all = Lib.all(); const myUid = Lib.uid();
     const sel = LS.get('mt.selDeck', null);
     const q = norm($('#deckSearch').value.trim());
-    // Filtre : mes decks (cet appareil ou mon pseudo, pour retrouver ceux de mon autre appareil) / tous / decks d'un joueur
-    const myName = norm(LS.get('mt.name', '') || (me() && me().name) || '');
-    const isMine = (d) => d.authorUid === myUid || (myName && norm(d.author) === myName);
+    // Filtre : mes decks (créés ici ou signés avec ma clé, cf. « Mes decks sur un autre appareil ») / tous / decks d'un joueur
+    const isMine = (d) => Lib.owns(d, myPub);
     const authors = [...new Map(all.filter((d) => d.author && !isMine(d)).map((d) => [norm(d.author), d.author])).values()].sort((a, b) => norm(a).localeCompare(norm(b)));
     const selEl = $('#deckWho'); const prevWho = selEl.value || LS.get('mt.deckWho', 'mine');
     const opts = '<option value="mine">Mes decks</option><option value="all">Tous les decks</option>' + authors.map((a) => `<option value="a:${esc(norm(a))}">Decks de ${esc(a)}</option>`).join('');
@@ -276,10 +277,10 @@
     const who = selEl.value;
     const inUse = {}; if (V) for (const pid of V.order) { const p = V.players[pid]; if (p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push(p.name); }
     const list = all.filter((d) => (who === 'all' || (who === 'mine' ? isMine(d) : norm(d.author) === who.slice(2))) && (!q || norm(d.name).includes(q) || norm(d.author).includes(q)))
-      .sort((a, b) => (b.id === sel) - (a.id === sel) || (b.authorUid === myUid) - (a.authorUid === myUid) || norm(a.name).localeCompare(norm(b.name)));
+      .sort((a, b) => (b.id === sel) - (a.id === sel) || isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
     $('#deckCount').textContent = `(${all.length})`;
     $('#deckList').innerHTML = list.length ? list.map((d) => {
-      const mine = d.authorUid === myUid;
+      const mine = isMine(d);
       const cmds = d.cards.filter((e) => e.cmd).map((e) => (d.db[e.key] || {}).nameFr || (d.db[e.key] || {}).name).filter(Boolean);
       const cmdTxt = cmds.length ? ' · 👑 ' + cmds.map(esc).join(' + ') : (d.count >= 90 || (V && V.cmdMode) ? ' · <span class="warn">⚠ pas de commandant</span>' : '');
       return `<li class="${d.id === sel ? 'sel' : ''} ${inUse[d.id] ? 'inuse' : ''}" data-deck="${esc(d.id)}">
@@ -293,6 +294,22 @@
   }
   $('#deckSearch').oninput = () => renderDeckList();
   $('#deckWho').onchange = () => { LS.set('mt.deckWho', $('#deckWho').value); renderDeckList(); };
+  // Relier un autre appareil : même clé secrète = mêmes droits sur mes decks
+  $('#linkShow').onclick = async () => {
+    const code = await MT.Community.exportCode(); const inp = $('#linkCode'); inp.value = code; inp.select();
+    let ok = false; try { await navigator.clipboard.writeText(code); ok = true; } catch (e) { /* copie manuelle */ }
+    const st = $('#linkStatus'); st.className = 'status ok'; st.textContent = ok ? 'Code copié. Colle-le sur ton autre appareil (bouton « Utiliser »).' : 'Copie ce code et colle-le sur ton autre appareil.';
+  };
+  $('#linkUse').onclick = () => {
+    const st = $('#linkStatus'), code = $('#linkPaste').value.trim(); if (!code) return;
+    const own = MT.Lib.all().filter((d) => MT.Lib.owns(d, myPub));
+    if (own.length && !confirm(`Cet appareil a déjà ${own.length} deck(s) à toi (${own.slice(0, 3).map((d) => d.name).join(', ')}${own.length > 3 ? '…' : ''}). Après liaison, tu ne pourras plus les supprimer d’ici : il vaut mieux copier le code DE cet appareil vers l’autre. Continuer quand même ?`)) return;
+    try {
+      MT.Community.importCode(code);
+      st.className = 'status ok'; st.textContent = 'Appareil relié ! Rechargement…';
+      setTimeout(() => location.reload(), 800);
+    } catch (e) { st.className = 'status err'; st.textContent = 'Code invalide.'; }
+  };
   // Deck de la communauté en version abrégée : on charge toutes ses cartes avant de s'en servir
   async function fullDeck(d) {
     if (!d || !d.stub) return d;
@@ -330,7 +347,7 @@
     else if (del) {
       const d = MT.Lib.get(del.dataset.del);
       if (d && confirm(`Supprimer le deck « ${d.name} » ? Il disparaîtra aussi chez tes amis.`)) {
-        const t = MT.Lib.remove(d.id); if (t && net && net.shareDecks) net.shareDecks([t]);
+        const t = MT.Lib.remove(d.id, myPub); if (!t) { toast('Seul l’auteur de ce deck peut le supprimer.'); return; } if (net && net.shareDecks) net.shareDecks([t]);
         if (LS.get('mt.selDeck', null) === d.id) LS.set('mt.selDeck', null);
         renderDeckList();
       }

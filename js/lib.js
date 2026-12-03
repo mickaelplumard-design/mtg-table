@@ -73,11 +73,13 @@
     decks[i] = d; save(); notify();
     return d;
   }
-  function remove(id) {
+  // Est-ce mon deck ? (créé sur cet appareil, ou signé avec ma clé : pub = MT.Community.myKey().pub)
+  const owns = (d, pub) => !!d && (d.authorUid === uid() || (!!pub && d.owner === pub));
+  function remove(id, pub) {
     const i = decks.findIndex((d) => d.id === id); if (i < 0) return null;
     const d = decks[i];
-    if (d.authorUid !== uid()) return null; // on ne supprime que ses propres decks
-    decks[i] = { id, v: Date.now(), deleted: true };
+    if (!owns(d, pub)) return null; // on ne supprime que ses propres decks
+    decks[i] = { id, v: Date.now(), deleted: true, authorUid: d.authorUid, owner: d.owner || pub || undefined };
     save(); notify();
     return decks[i];
   }
@@ -88,13 +90,21 @@
     const theirs = new Map((idx || []).map(([id, v]) => [id, v]));
     return decks.filter((d) => !(theirs.get(d.id) >= d.v));
   }
-  // Fusionne des decks reçus ; renvoie ceux qui étaient nouveaux
-  function merge(list) {
+  // Fusionne des decks reçus ; renvoie ceux qui étaient nouveaux.
+  // trusted = vient de la bibliothèque commune (signatures vérifiées) ; sinon (copie entre joueurs d'une salle)
+  // on refuse qu'un deck change d'auteur, et une suppression ne compte que si elle vient de l'auteur.
+  function merge(list, trusted) {
     const changed = [];
     for (const d of list || []) {
       if (!d || typeof d.id !== 'string' || typeof d.v !== 'number') continue;
       if (!d.deleted && (!Array.isArray(d.cards) || typeof d.db !== 'object')) continue;
       const i = decks.findIndex((x) => x.id === d.id);
+      if (!trusted && i >= 0) {
+        const o = decks[i];
+        if (o.authorUid && d.authorUid !== o.authorUid) continue;
+        if (o.owner && d.owner && d.owner !== o.owner) continue;
+      }
+      if (!trusted && i < 0 && d.deleted) continue; // suppression d'un deck inconnu : rien à faire
       if (i < 0) { decks.push(d); changed.push(d); }
       else if (d.v > decks[i].v) { decks[i] = d; changed.push(d); }
     }
@@ -111,5 +121,5 @@
   }
   const raw = () => decks;
 
-  MT.Lib = { load, all, get, add, update, remove, index, missingFor, merge, onChange, uid, fill, raw };
+  MT.Lib = { load, all, get, add, update, remove, index, missingFor, merge, onChange, uid, fill, raw, owns };
 })();

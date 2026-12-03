@@ -1,14 +1,58 @@
 // Decks de la communauté : chaque deck est publié (en version abrégée) dans le formulaire Google du site,
 // et tout le monde relit la feuille publiée. Ainsi les decks de « Micka » sont disponibles même quand Micka n'est pas là.
+// Chaque joueur a une clé secrète (dans son navigateur) : ses publications sont signées, et seule la clé qui a
+// publié un deck en premier peut ensuite le modifier ou le supprimer.
 (function () {
   const MT = (window.MT = window.MT || {});
   const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLScJ3aDxHnAEv9eItshYoGAVbQHlc6VJx8smH6iHeaauTerVnQ/formResponse';
   const F_NAME = 'entry.852290867', F_TAG = 'entry.1653391522', F_DATA = 'entry.1043747576';
   const CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQaFy-VfdIgh9uzMcWliESoIOsBE6LsAT6aC5_SYjH4R5O7kGiVQaVoiFMYPMtj7PYSKm7hz-VsOWOr/pub?gid=1240348150&single=true&output=csv';
-  const TAG = '#DECK v1';
+  const TAG = '#DECK v2';
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  let remote = new Map(); // id -> version publiée la plus récente
+  const ALG = { name: 'ECDSA', namedCurve: 'P-256' }, SIG = { name: 'ECDSA', hash: 'SHA-256' };
+  let remote = new Map(); // id -> version publiée la plus récente (valide)
   let loaded = false, busy = false;
+
+  // ---------- Clé du joueur ----------
+  let keyP = null;
+  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  async function myKey() {
+    if (keyP) return keyP;
+    keyP = (async () => {
+      let jwk = null; try { jwk = JSON.parse(localStorage.getItem('mt.key')); } catch (e) { /* ignore */ }
+      if (!jwk) {
+        const kp = await crypto.subtle.generateKey(ALG, true, ['sign', 'verify']);
+        jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+        localStorage.setItem('mt.key', JSON.stringify(jwk));
+      }
+      const priv = await crypto.subtle.importKey('jwk', jwk, ALG, false, ['sign']);
+      const pub = jwk.x + '.' + jwk.y; // identifiant public du joueur
+      return { priv, pub, jwk };
+    })();
+    return keyP;
+  }
+  const pubCache = new Map();
+  async function verify(owner, text, sig) {
+    try {
+      let k = pubCache.get(owner);
+      if (!k) { const [x, y] = owner.split('.'); k = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x, y, ext: true }, ALG, false, ['verify']); pubCache.set(owner, k); }
+      return await crypto.subtle.verify(SIG, k, unb64(sig), new TextEncoder().encode(text));
+    } catch (e) { return false; }
+  }
+
+  // ---------- Relier un autre appareil (même joueur) ----------
+  async function exportCode() {
+    const k = await myKey();
+    return btoa(JSON.stringify({ k: k.jwk, u: MT.Lib.uid() }));
+  }
+  function importCode(code) {
+    const o = JSON.parse(atob(String(code).trim()));
+    if (!o || !o.k || !o.k.d || !o.u) throw new Error('code invalide');
+    localStorage.setItem('mt.key', JSON.stringify(o.k));
+    localStorage.setItem('mt.uid', o.u);
+    keyP = null;
+  }
 
   // CSV (guillemets, retours à la ligne dans les cellules)
   function parseCSV(t) {
@@ -26,50 +70,72 @@
   }
 
   // Version abrégée d'un deck : cartes (clés + noms anglais) + données des commandants pour l'aperçu.
-  function compact(d) {
-    if (d.deleted) return { id: d.id, v: d.v, deleted: true };
+  function compact(d, owner) {
+    if (d.deleted) return { id: d.id, v: d.v, deleted: true, authorUid: d.authorUid, owner };
     const names = {}, cmdDb = {};
     for (const c of d.cards || []) {
       const x = (d.db || {})[c.key] || {};
       names[c.key] = x.name || (d.names || {})[c.key] || '';
       if (c.cmd) cmdDb[c.key] = { key: c.key, name: x.name, nameFr: x.nameFr, img: x.img, type: x.type, typeFr: x.typeFr, text: x.text };
     }
-    return { id: d.id, v: d.v, name: d.name, author: d.author, authorUid: d.authorUid, cards: (d.cards || []).map((c) => ({ key: c.key, n: c.n, cmd: !!c.cmd })), names, cmdDb };
+    return { id: d.id, v: d.v, name: d.name, author: d.author, authorUid: d.authorUid, owner, cards: (d.cards || []).map((c) => ({ key: c.key, n: c.n, cmd: !!c.cmd })), names, cmdDb };
   }
-  function publish(d) {
+  async function publish(d) {
     if (LOCAL) return; // les essais en local ne vont pas dans la vraie bibliothèque
+    const k = await myKey();
+    const r = JSON.stringify(compact(d, k.pub));
+    const sig = b64(await crypto.subtle.sign(SIG, k.priv, new TextEncoder().encode(r)));
     const body = new URLSearchParams();
-    body.set(F_NAME, d.author || '?'); body.set(F_TAG, TAG); body.set(F_DATA, JSON.stringify(compact(d)));
+    body.set(F_NAME, d.author || '?'); body.set(F_TAG, TAG); body.set(F_DATA, JSON.stringify({ r, sig }));
     remote.set(d.id, d.v);
     fetch(FORM, { method: 'POST', mode: 'no-cors', body }).catch(() => remote.delete(d.id));
   }
+  // Est-ce un deck à moi (créé sur cet appareil, ou sur un appareil relié avec ma clé) ?
+  async function isMine(d) {
+    if (!d) return false;
+    if (d.authorUid === MT.Lib.uid()) return true;
+    const k = await myKey(); return !!d.owner && d.owner === k.pub;
+  }
+  const mineSync = (d, pub) => !!d && (d.authorUid === MT.Lib.uid() || (!!pub && d.owner === pub));
 
-  // Lit la feuille, ajoute les decks manquants (en version abrégée), puis publie les nôtres s'ils manquent.
+  // Lit la feuille : le premier à publier un deck en est le propriétaire ; seules ses versions signées comptent.
   async function sync() {
     if (busy) return; busy = true;
     try {
+      const k = await myKey();
       const r = await fetch(CSV + '&t=' + Date.now());
       const rows = parseCSV(await r.text());
-      const best = new Map();
-      for (const row of rows.slice(1)) {
+      const owner = new Map(), best = new Map();
+      for (const row of rows.slice(1)) { // lignes dans l'ordre d'arrivée
         if ((row[2] || '').trim() !== TAG) continue;
-        let d; try { d = JSON.parse(row[3]); } catch (e) { continue; }
-        if (!d || typeof d.id !== 'string' || typeof d.v !== 'number') continue;
+        let env, d; try { env = JSON.parse(row[3]); d = JSON.parse(env.r); } catch (e) { continue; }
+        if (!d || typeof d.id !== 'string' || typeof d.v !== 'number' || typeof d.owner !== 'string') continue;
+        const local = MT.Lib.raw().find((x) => x.id === d.id);
+        const own = owner.get(d.id) || (local && local.owner) || (local && local.authorUid === MT.Lib.uid() ? k.pub : null) || d.owner;
+        if (d.owner !== own) continue;                       // quelqu'un d'autre que l'auteur : ignoré
+        if (!(await verify(d.owner, env.r, env.sig))) continue; // signature invalide : ignorée
+        owner.set(d.id, own);
         if (!best.has(d.id) || best.get(d.id).v < d.v) best.set(d.id, d);
       }
       remote = new Map([...best].map(([id, d]) => [id, d.v]));
       const incoming = [];
       for (const d of best.values()) {
-        if (d.deleted) { incoming.push(d); continue; }
+        if (d.deleted) { incoming.push({ id: d.id, v: d.v, deleted: true, authorUid: d.authorUid, owner: d.owner }); continue; }
         if (!Array.isArray(d.cards)) continue;
-        incoming.push({ id: d.id, v: d.v, name: d.name, author: d.author, authorUid: d.authorUid, cards: d.cards, db: Object.assign({}, d.cmdDb || {}), names: d.names || {}, stub: true, count: d.cards.reduce((t, c) => t + c.n, 0) });
+        incoming.push({ id: d.id, v: d.v, name: d.name, author: d.author, authorUid: d.authorUid, owner: d.owner, cards: d.cards, db: Object.assign({}, d.cmdDb || {}), names: d.names || {}, stub: true, count: d.cards.reduce((t, c) => t + c.n, 0) });
       }
-      MT.Lib.merge(incoming);
+      MT.Lib.merge(incoming, true);
       loaded = true;
-      // Relais : tout deck que j'ai et que la feuille n'a pas (ou en plus ancien) est publié — même celui d'un ami.
-      for (const d of MT.Lib.raw()) if (!(remote.get(d.id) >= d.v) && (d.deleted || !d.stub)) publish(d);
+      publishMine(k.pub);
     } catch (e) { console.warn('Bibliothèque commune indisponible', e); }
     busy = false;
+  }
+  // Je ne publie que MES decks (signés avec ma clé) qui manquent ou sont plus récents que la feuille.
+  function publishMine(pub) {
+    for (const d of MT.Lib.raw()) {
+      if (remote.get(d.id) >= d.v) continue;
+      if (mineSync(d, pub) && (d.deleted || !d.stub)) publish(d);
+    }
   }
 
   // Un deck abrégé est complété (toutes les données des cartes) au moment où on en a besoin.
@@ -77,9 +143,7 @@
     if (!d || !d.stub) return d;
     const entries = d.cards.map((c) => ({ n: c.n, name: (d.names || {})[c.key] || '', cmd: !!c.cmd })).filter((e) => e.name);
     const res = await MT.Deck.resolve(entries, progress);
-    const db = Object.assign({}, res.db);
-    // garde les clés d'origine (identiques : oracle_id), complète les données
-    return MT.Lib.fill(d.id, { cards: res.cards, db, stub: false });
+    return MT.Lib.fill(d.id, { cards: res.cards, db: Object.assign({}, res.db), stub: false });
   }
 
   // Publication automatique de mes changements (ajout, commandant, suppression…)
@@ -88,9 +152,9 @@
     MT.Lib.onChange(() => {
       if (!loaded) return;
       clearTimeout(pubT);
-      pubT = setTimeout(() => { for (const d of MT.Lib.raw()) if (!(remote.get(d.id) >= d.v) && (d.deleted || !d.stub)) publish(d); }, 1500);
+      pubT = setTimeout(async () => { const k = await myKey(); publishMine(k.pub); }, 1500);
     });
   }
 
-  MT.Community = { sync, full, watch, isLoaded: () => loaded };
+  MT.Community = { sync, full, watch, isLoaded: () => loaded, isMine, myKey, exportCode, importCode };
 })();
