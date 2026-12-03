@@ -47,8 +47,9 @@
 
     function save() {
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ code, state, t: Date.now() })); } catch (e) { /* ignore */ } }, 300);
+      saveTimer = setTimeout(() => { if (!forgotten) writeSave(code, { code, state, t: Date.now() }); }, 300);
     }
+    let forgotten = false;
     function dbDelta(sent) {
       const d = {}; let any = false;
       for (const k in state.db) if (!sent.has(k)) { d[k] = state.db[k]; sent.add(k); any = true; }
@@ -60,10 +61,18 @@
       const names = state.order.map((q) => state.players[q] && state.players[q].name).filter(Boolean);
       return { code, host: (state.players[state.hostPid] || {}).name || '?', players: names, phase: state.phase, turn: state.turn ? state.turn.n : 0, specs: Object.keys(state.spectators || {}).length };
     }
+    // Salle inactive : retirée de la liste (salon sans autre joueur depuis 30 min, ou aucune action depuis 1 h).
+    // Elle reste ouverte et réapparaît dès qu'il se passe quelque chose.
+    let lastAct = Date.now(), annHidden = false;
+    function touch() { lastAct = Date.now(); }
     function maybeAnnounce(force) {
       if (closed || !peer || !peer.open) return;
+      const now = Date.now(), idle = now - lastAct;
+      const others = state.order.filter((q) => q !== state.hostPid && state.players[q] && state.players[q].online !== false && conns.has(q)).length;
+      const hide = (state.phase !== 'game' && others === 0 && idle > 30 * 60000) || idle > 60 * 60000;
+      if (hide) { if (!annHidden) { annHidden = true; annSig = ''; announce({ code, closed: true }); } return; }
+      if (annHidden) { annHidden = false; force = true; }
       const info = summary(); const sig = JSON.stringify(info);
-      const now = Date.now();
       if (!force && sig === annSig) return;
       if (now - annT < 15000) { clearTimeout(annTimer); annTimer = setTimeout(() => maybeAnnounce(force), 15000 - (now - annT)); return; }
       annSig = sig; annT = now; announce(info);
@@ -104,6 +113,7 @@
             broadcast();
             return;
           }
+          touch();
           if (!S.addPlayer(state, pid, String(msg.name || 'Joueur').slice(0, 30))) { conn.send({ t: 'error', msg: 'La partie est pleine.' }); return; }
           const old = conns.get(pid);
           if (old && old.conn !== conn) try { old.conn.close(); } catch (e) { /* ignore */ }
@@ -111,6 +121,7 @@
           conn.pid = pid;
           broadcast();
         } else if (msg.t === 'action' && conn.pid && !conn.spec) {
+          touch();
           S.apply(state, conn.pid, msg.a, opts.pid);
           broadcast();
         }
@@ -144,10 +155,10 @@
     setTimeout(broadcast, 0);
     return {
       code, isHost: true,
-      dispatch(a) { S.apply(state, opts.pid, a, opts.pid); broadcast(); },
+      dispatch(a) { touch(); S.apply(state, opts.pid, a, opts.pid); broadcast(); },
       shareDecks(list) { for (const [, c] of conns) if (c.conn.open) sendDecks(c.conn, list); },
       close() { closed = true; clearInterval(annEvery); clearTimeout(annTimer); announce({ code, closed: true }); try { peer.destroy(); } catch (e) { /* ignore */ } },
-      forget() { localStorage.removeItem(SAVE_KEY); },
+      forget() { forgotten = true; forgetSave(code); },
     };
   }
 
@@ -188,7 +199,33 @@
     };
   }
 
-  function savedHost() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } }
+  // Parties sauvegardées chez l'hôte (plusieurs), gardées 14 jours : on peut les reprendre le lendemain.
+  const SAVES_KEY = 'mt.hostsaves', KEEP = 14 * 864e5;
+  function readSaves() {
+    let all = {};
+    try { all = JSON.parse(localStorage.getItem(SAVES_KEY)) || {}; } catch (e) { all = {}; }
+    try { // ancienne sauvegarde unique
+      const old = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (old && old.code && old.state) {
+        if (!all[old.code]) all[old.code] = old;
+        localStorage.setItem(SAVES_KEY, JSON.stringify(all));
+        localStorage.removeItem(SAVE_KEY);
+      }
+    } catch (e) { /* ignore */ }
+    for (const k of Object.keys(all)) if (!all[k] || !all[k].state || Date.now() - all[k].t > KEEP) delete all[k];
+    return all;
+  }
+  function writeSaves(all) {
+    const list = Object.values(all).sort((a, b) => b.t - a.t).slice(0, 10);
+    const out = {}; for (const x of list) out[x.code] = x;
+    try { localStorage.setItem(SAVES_KEY, JSON.stringify(out)); } catch (e) { /* plein : on garde les plus récentes */
+      try { localStorage.setItem(SAVES_KEY, JSON.stringify(Object.fromEntries(list.slice(0, 3).map((x) => [x.code, x])))); } catch (e2) { /* ignore */ }
+    }
+  }
+  function writeSave(code, entry) { const all = readSaves(); all[code] = entry; writeSaves(all); }
+  function forgetSave(code) { const all = readSaves(); delete all[code]; writeSaves(all); }
+  function savedGames() { return Object.values(readSaves()).sort((a, b) => b.t - a.t); }
+  function savedHost(code) { const all = savedGames(); return code ? all.find((x) => x.code === code) || null : all[0] || null; }
 
-  MT.Net = { host, join, savedHost, genCode, listRooms };
+  MT.Net = { host, join, savedHost, savedGames, forgetSave, genCode, listRooms };
 })();

@@ -107,11 +107,6 @@
     if (b.dataset.htab === 'join' && nameInput.value.trim()) $('#codeInput').focus();
   }));
   homeTab(qs.get('join') ? 'join' : LS.get('mt.homeTab', 'create'));
-  const saved = MT.Net.savedHost();
-  if (saved && saved.state && Date.now() - saved.t < 7 * 864e5) {
-    const b = $('#resumeBtn'); b.hidden = false;
-    b.textContent = `Reprendre ma partie ${saved.code} (${saved.state.order.length} joueur·s)`;
-  }
   function getName() {
     const n = nameInput.value.trim();
     if (!n) { $('#homeStatus').textContent = 'Choisis d’abord un pseudo.'; nameInput.focus(); return null; }
@@ -130,7 +125,6 @@
     history.replaceState(null, '', location.pathname);
   }
   $('#createBtn').onclick = () => startHost(null, null);
-  $('#resumeBtn').onclick = () => startHost(saved.code, saved.state);
   function joinRoom(code, spectator) {
     const name = getName(); if (!name) return;
     code = String(code || '').trim().toUpperCase();
@@ -153,19 +147,40 @@
   async function refreshRooms() {
     if ($('#home').hidden) return;
     let rooms;
-    try { rooms = await MT.Net.listRooms(); } catch (e) { $('#roomsList').innerHTML = '<li class="muted">Liste indisponible pour le moment.</li>'; return; }
+    try { rooms = await MT.Net.listRooms(); } catch (e) { rooms = []; }
     const last = LS.get('mt.lastjoin', null);
-    $('#roomsList').innerHTML = rooms.length ? rooms.map((r) => {
+    const saves = MT.Net.savedGames();
+    const plTxt = (names, host) => names.map((n) => esc(n) + (n === host ? ' <span class="muted">(hôte)</span>' : '')).join(', ') || '-';
+    const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
+    // 1) Mes parties sauvegardées (je suis l'hôte) : je peux les rouvrir ou les supprimer
+    const mineHTML = saves.map((g) => {
+      const st = g.state; const host = st.players[st.hostPid] ? st.players[st.hostPid].name : '';
+      const names = st.order.map((q) => st.players[q] && st.players[q].name).filter(Boolean);
+      const where = st.phase === 'game' ? `partie en pause (tour ${st.turn ? st.turn.n : 1})` : 'salon';
+      return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="warn">ta partie · ${where}</span>
+        <span class="muted">· ${plTxt(names, host)} · ${ago(g.t)}</span></span>
+        <button class="small primary" data-rresume="${esc(g.code)}">Reprendre</button>
+        <button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button></li>`;
+    }).join('');
+    // 2) Salles ouvertes par d'autres
+    const mineCodes = new Set(saves.map((g) => g.code));
+    const othersHTML = rooms.filter((r) => !mineCodes.has(r.code)).map((r) => {
       const inGame = r.phase === 'game';
-      const pl = (r.players || []).map(esc).join(', ');
-      const mine = last && last.code === r.code;
+      const back = last && last.code === r.code;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="warn">partie en cours (tour ${+r.turn || 1})</span>` : '<span class="ok">salle ouverte</span>'}
-        <span class="muted">· hôte ${esc(r.host || '?')} · ${pl || '-'}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
-        ${inGame ? `${mine ? `<button class="small" data-rjoin="${esc(r.code)}">Revenir</button>` : ''}<button class="small" data-rspec="${esc(r.code)}">👁 Regarder</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}</li>`;
-    }).join('') : '<li class="muted">Aucune partie en cours.</li>';
+        <span class="muted">· ${plTxt(r.players || [], r.host)}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
+        ${inGame ? `${back ? `<button class="small" data-rjoin="${esc(r.code)}">Revenir</button>` : ''}<button class="small" data-rspec="${esc(r.code)}">👁 Regarder</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}</li>`;
+    }).join('');
+    $('#roomsList').innerHTML = mineHTML + othersHTML || '<li class="muted">Aucune partie en cours.</li>';
   }
   $('#roomsList').onclick = (e) => {
     const j = e.target.closest('[data-rjoin]'), sp = e.target.closest('[data-rspec]');
+    const rs = e.target.closest('[data-rresume]'), del = e.target.closest('[data-rdel]');
+    if (rs) { const g = MT.Net.savedHost(rs.dataset.rresume); if (g) { clearInterval(roomsTimer); startHost(g.code, g.state); } return; }
+    if (del) {
+      if (confirm(`Supprimer la partie sauvegardée ${del.dataset.rdel} ? Elle ne pourra plus être reprise.`)) { MT.Net.forgetSave(del.dataset.rdel); refreshRooms(); }
+      return;
+    }
     if (j) { $('#codeInput').value = j.dataset.rjoin; joinRoom(j.dataset.rjoin, false); }
     else if (sp) joinRoom(sp.dataset.rspec, true);
   };

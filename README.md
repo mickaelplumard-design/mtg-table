@@ -35,8 +35,10 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - Les cartes restées en anglais sont retraduites automatiquement quand on choisit le deck.
 - Accueil : liste « Parties en cours » (salles ouvertes → Rejoindre ; parties en cours → 👁 Regarder en spectateur,
   mains cachées). Les hôtes s'annoncent toutes les 2 minutes sur ntfy.sh (gratuit, sans compte : code, pseudos, phase).
-- L'hôte lance la partie. Si l'hôte ferme son onglet, la partie se met en pause :
-  il peut la reprendre depuis l'accueil (« Reprendre ma partie ») et les autres se reconnectent tout seuls.
+- L'hôte lance la partie. Si l'hôte ferme son onglet, la partie se met en pause : elle reste dans « Parties en cours »
+  chez lui (« ta partie », 14 jours, plusieurs à la fois) avec « Reprendre » ou 🗑 ; les autres se reconnectent tout seuls.
+- Une salle inactive disparaît de la liste publique (salon sans autre joueur depuis 30 min, ou aucune action depuis 1 h)
+  et y revient dès qu'il se passe quelque chose.
 - Bouton « ? » en jeu : liste des commandes et raccourcis.
 
 ## Moteur de règles (`js/rules.js`)
