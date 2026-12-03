@@ -1042,6 +1042,33 @@
     if (e.target.id === 'atkDef') attackDef = e.target.value;
   });
 
+  // ---------- Traduction automatique (cartes sans version française sur Scryfall) ----------
+  const trCache = LS.get('mt.tr', {}); // nom anglais -> { n, t, x } (nom, type, texte traduits)
+  const trBusy = new Set();
+  const trLang = () => LS.get('mt.trLang', 'fr');
+  const needsTr = (d) => !!d && !d.nameFr && !!(d.text || d.type) && !!d.name;
+  const TR_FIX = [[/\bVoler\b/g, 'Vol'], [/\bPiétiner\b/g, 'Piétinement'], [/\bToucher mortel\b/gi, 'Contact mortel'], [/\bPremière frappe\b/gi, 'Initiative'],
+    [/\bDouble frappe\b/gi, 'Double initiative'], [/\bAtteindre\b/g, 'Portée'], [/\bLien vital\b/gi, 'Lien de vie'], [/\bHâte\b/g, 'Célérité'],
+    [/\b(entre|entrent) sur le champ de bataille\b/g, (m, v) => (v === 'entre' ? 'arrive' : 'arrivent') + ' sur le champ de bataille']];
+  function trOf(d) {
+    if (!needsTr(d)) return null;
+    if (trCache[d.name]) return trCache[d.name];
+    if (trBusy.has(d.name)) return null;
+    trBusy.add(d.name);
+    const lines = [d.name, d.type || '', d.text || ''];
+    fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=fr&dt=t&q=' + encodeURIComponent(lines.join('\n')))
+      .then((r) => r.json()).then((j) => {
+        let out = (j[0] || []).map((x) => x[0]).join('');
+        for (const [re, to] of TR_FIX) out = out.replace(re, to);
+        const L = out.split('\n');
+        trCache[d.name] = { n: (L[0] || '').trim(), t: (L[1] || '').trim(), x: L.slice(2).join('\n').trim() };
+        const ks = Object.keys(trCache); if (ks.length > 400) delete trCache[ks[0]];
+        LS.set('mt.tr', trCache);
+        if (previewKey && DB[previewKey] && DB[previewKey].name === d.name) { const k = previewKey; previewKey = null; showPreview(k, previewBack, previewOwner); }
+      }).catch(() => {}).finally(() => trBusy.delete(d.name));
+    return null;
+  }
+
   // ---------- Aperçu ----------
   let previewKey = null, previewBack = false, previewOwner = null;
   function showPreview(key, back, owner) {
@@ -1051,11 +1078,14 @@
     const d = DB[key];
     const art = owner ? artOf(owner, key) : null;
     const img = back ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img);
+    const tr = trOf(d), showTr = tr && trLang() === 'fr';
+    const trBtn = needsTr(d) ? `<div class="trbar"><span class="muted">${tr ? (showTr ? '🌐 Traduction automatique (pas de version française officielle)' : 'Texte officiel en anglais') : '🌐 Traduction en cours…'}</span>${tr ? `<button class="small" id="trToggle">${showTr ? '🇬🇧 Voir en anglais' : '🇫🇷 Voir en français'}</button>` : ''}</div>` : '';
     $('#preview').innerHTML = `${img ? `<img src="${esc(img)}" alt="">` : ''}
-      <div class="pname">${esc(d.nameFr || d.name)}${d.nameFr && d.nameFr !== d.name ? ` <span class="muted">(${esc(d.name)})</span>` : ''}</div>
-      ${d.imgBack ? `<button class="small" id="flipPrev">Voir l’autre face</button>` : ''}
-      <div class="ptext">${esc(d.typeFr || d.type || '')}\n${esc(d.textFr || d.text || '')}</div>${autoInfo(key, back)}`;
+      <div class="pname">${showTr ? esc(tr.n) + ` <span class="muted">(${esc(d.name)})</span>` : esc(d.nameFr || d.name)}${d.nameFr && d.nameFr !== d.name ? ` <span class="muted">(${esc(d.name)})</span>` : ''}</div>
+      ${d.imgBack ? `<button class="small" id="flipPrev">Voir l’autre face</button>` : ''}${trBtn}
+      <div class="ptext">${showTr ? esc(tr.t) + '\n' + esc(tr.x) : esc(d.typeFr || d.type || '') + '\n' + esc(d.textFr || d.text || '')}</div>${autoInfo(key, back)}`;
     const b = $('#flipPrev'); if (b) b.onclick = () => showPreview(key, !previewBack, owner);
+    const t = $('#trToggle'); if (t) t.onclick = () => { LS.set('mt.trLang', trLang() === 'fr' ? 'en' : 'fr'); previewKey = null; showPreview(key, back, owner); };
   }
   function autoInfo(key, back) {
     const i = R().info(DB, { key, back, counters: {} });
@@ -1113,6 +1143,11 @@
     zoomEl.classList.remove('wide', 'pinned');
     const img = card.classList.contains('sitem') ? (DB[card.dataset.key] || {}).img : zoomImg(card);
     let html = img ? `<img src="${esc(img)}" alt="">` : '';
+    if (img) { // carte sans version française : traduction automatique par-dessus le texte anglais (bouton FR / EN dans l'aperçu)
+      const c = V && V.cards[card.dataset.id]; const d = DB[card.dataset.key || (c && c.key)];
+      const tr = !(c && c.back) && trLang() === 'fr' && trOf(d);
+      if (tr) html += `<div class="ztr-name">${esc(tr.n)}</div><div class="ztr"><b>${esc(tr.t)}</b><br>${esc(tr.x).replace(/\n/g, '<br>')}<div class="ztr-note">🌐 traduction auto</div></div>`;
+    }
     if (!img) { // pas d'illustration (jeton…) : carte en texte
       const c = V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key); const d = key && DB[key];
       if (!d || (c && c.hidden) || card.classList.contains('ghost')) return;
