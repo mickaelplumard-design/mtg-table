@@ -1,4 +1,4 @@
-# Table Magic entre amis
+# Magic entre amis
 
 Site gratuit pour jouer à Magic entre amis avec ses propres decks (cartes en français via Scryfall).
 Aucun serveur à faire tourner : les joueurs se connectent directement entre eux (WebRTC / PeerJS).
