@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Dos de carte stylisé : carte brune, ovale, cinq couleurs de mana -->
+  <rect x="10" y="2" width="44" height="60" rx="6" fill="#3b2414" stroke="#1a0f08" stroke-width="2"/>
+  <rect x="14" y="6" width="36" height="52" rx="4" fill="#7a4a24"/>
+  <ellipse cx="32" cy="32" rx="15" ry="21" fill="#2a1a0e" stroke="#c9a15a" stroke-width="2"/>
+  <circle cx="32" cy="19" r="4.2" fill="#f8f3d6"/>
+  <circle cx="41.5" cy="28" r="4.2" fill="#3f8fd8"/>
+  <circle cx="38" cy="41" r="4.2" fill="#6e6a75"/>
+  <circle cx="26" cy="41" r="4.2" fill="#d8452e"/>
+  <circle cx="22.5" cy="28" r="4.2" fill="#2f9a4e"/>
+</svg>
