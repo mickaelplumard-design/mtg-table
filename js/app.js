@@ -1038,8 +1038,13 @@
       zoomT = setTimeout(() => {
         if (zoomFor !== card) return;
         zoomEl.innerHTML = html; zoomEl.classList.toggle('wide', cmds.length > 1); zoomEl.classList.add('pinned');
+        // Ancrée à l'élément survolé : à droite de son panneau s'il y a la place, sinon juste en dessous, calée à droite.
         const w = cmds.length > 1 ? 520 : 300, h = cmds.length > 1 ? 363 : 418;
-        zoomEl.style.left = Math.max(8, innerWidth - w - 24) + 'px'; zoomEl.style.top = Math.max(8, (innerHeight - h) / 2) + 'px';
+        const r = card.getBoundingClientRect(), pr = (card.closest('.panel') || card).getBoundingClientRect();
+        let left, top;
+        if (pr.right + 12 + w <= innerWidth - 8) { left = pr.right + 12; top = pr.top; }
+        else { left = Math.min(r.right, innerWidth - 8) - w; top = r.bottom + 8; }
+        zoomEl.style.left = Math.max(8, left) + 'px'; zoomEl.style.top = Math.max(8, Math.min(innerHeight - h - 8, top)) + 'px';
         zoomEl.hidden = false;
       }, 200);
       return;
