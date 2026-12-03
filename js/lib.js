@@ -102,6 +102,14 @@
     return changed;
   }
   function onChange(fn) { listeners.push(fn); }
+  // Complète un deck reçu en version abrégée (stub) sans changer sa version.
+  function fill(id, patch) {
+    const i = decks.findIndex((d) => d.id === id && !d.deleted); if (i < 0) return null;
+    decks[i] = Object.assign({}, decks[i], patch); decks[i].count = count(decks[i]);
+    save(); notify();
+    return decks[i];
+  }
+  const raw = () => decks;
 
-  MT.Lib = { load, all, get, add, update, remove, index, missingFor, merge, onChange, uid };
+  MT.Lib = { load, all, get, add, update, remove, index, missingFor, merge, onChange, uid, fill, raw };
 })();

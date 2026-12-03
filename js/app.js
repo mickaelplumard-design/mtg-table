@@ -12,7 +12,7 @@
   const setPid = (id) => { PID = id; sessionStorage.setItem('mt.pid', id); };
 
   let net = null, V = null, DB = {}, modal = null, hoverId = null, lastLogSeq = -1, autoDeckSent = false, artsSent = false;
-  MT.Lib.load();
+  MT.Lib.load().then(() => { MT.Community.watch(); MT.Community.sync(); setInterval(() => MT.Community.sync(), 5 * 60000); });
 
   // ---------- Petits utilitaires ----------
   let toastT;
@@ -210,7 +210,7 @@
     if (me() && !artsSent) { artsSent = true; const a = LS.get('mt.arts', {}); if (Object.keys(a).length) act({ type: 'setArts', arts: a }); }
     if (V.phase === 'lobby' && me() && !autoDeckSent && (!me().deck || me().deck.id === LS.get('mt.selDeck', null))) {
       const d = MT.Lib.get(LS.get('mt.selDeck', null));
-      if (d) pickDeck(d);
+      if (d && !d.stub) pickDeck(d); else if (d) { autoDeckSent = true; fullDeck(d).then((f) => { if (f) pickDeck(f); }); }
     }
   }
 
@@ -266,9 +266,16 @@
     const Lib = MT.Lib; const all = Lib.all(); const myUid = Lib.uid();
     const sel = LS.get('mt.selDeck', null);
     const q = norm($('#deckSearch').value.trim());
-    const who = $('#deckWho').value;
+    // Filtre : mes decks (cet appareil ou mon pseudo, pour retrouver ceux de mon autre appareil) / tous / decks d'un joueur
+    const myName = norm(LS.get('mt.name', '') || (me() && me().name) || '');
+    const isMine = (d) => d.authorUid === myUid || (myName && norm(d.author) === myName);
+    const authors = [...new Map(all.filter((d) => d.author && !isMine(d)).map((d) => [norm(d.author), d.author])).values()].sort((a, b) => norm(a).localeCompare(norm(b)));
+    const selEl = $('#deckWho'); const prevWho = selEl.value || LS.get('mt.deckWho', 'mine');
+    const opts = '<option value="mine">Mes decks</option><option value="all">Tous les decks</option>' + authors.map((a) => `<option value="a:${esc(norm(a))}">Decks de ${esc(a)}</option>`).join('');
+    if (selEl.dataset.opts !== opts) { selEl.innerHTML = opts; selEl.dataset.opts = opts; selEl.value = prevWho; if (selEl.value !== prevWho) selEl.value = 'mine'; }
+    const who = selEl.value;
     const inUse = {}; if (V) for (const pid of V.order) { const p = V.players[pid]; if (p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push(p.name); }
-    const list = all.filter((d) => (who !== 'mine' || d.authorUid === myUid) && (!q || norm(d.name).includes(q) || norm(d.author).includes(q)))
+    const list = all.filter((d) => (who === 'all' || (who === 'mine' ? isMine(d) : norm(d.author) === who.slice(2))) && (!q || norm(d.name).includes(q) || norm(d.author).includes(q)))
       .sort((a, b) => (b.id === sel) - (a.id === sel) || (b.authorUid === myUid) - (a.authorUid === myUid) || norm(a.name).localeCompare(norm(b.name)));
     $('#deckCount').textContent = `(${all.length})`;
     $('#deckList').innerHTML = list.length ? list.map((d) => {
@@ -281,11 +288,19 @@
         <button class="small ghost" data-cmdpick="${d.id}" title="Choisir le commandant">👑</button>
         <button class="small ${d.id === sel ? 'primary' : ''}" data-pick="${d.id}">${d.id === sel ? 'Choisi ✓' : 'Choisir'}</button>
         ${mine ? `<button class="small ghost" data-del="${d.id}" title="Supprimer (pour tout le monde)">🗑</button>` : ''}</li>`;
-    }).join('') : `<li class="muted">${all.length ? 'Aucun deck ne correspond.' : 'Aucun deck. Importe ta liste ci-dessous.'}</li>`;
+    }).join('') : `<li class="muted">${who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : all.length ? 'Aucun deck ne correspond.' : 'Aucun deck. Importe ta liste ci-dessous.'}</li>`;
     $('#importBox').open = $('#importBox').open || !all.length;
   }
   $('#deckSearch').oninput = () => renderDeckList();
-  $('#deckWho').onchange = () => renderDeckList();
+  $('#deckWho').onchange = () => { LS.set('mt.deckWho', $('#deckWho').value); renderDeckList(); };
+  // Deck de la communauté en version abrégée : on charge toutes ses cartes avant de s'en servir
+  async function fullDeck(d) {
+    if (!d || !d.stub) return d;
+    const st = $('#importStatus'); st.className = 'status warn';
+    toast(`Chargement du deck « ${d.name} »…`);
+    try { const f = await MT.Community.full(d, (m) => { st.textContent = m; }); st.textContent = ''; return f; }
+    catch (e) { st.className = 'status err'; st.textContent = 'Impossible de charger ce deck : ' + e.message; return null; }
+  }
   const frTried = new Set();
   let sentDeckV = null;
   function pickDeck(d) {
@@ -307,11 +322,11 @@
       }).catch(() => {});
     }
   }
-  $('#deckList').onclick = (e) => {
+  $('#deckList').onclick = async (e) => {
     const pick = e.target.closest('[data-pick]'), del = e.target.closest('[data-del]'), view = e.target.closest('[data-view]'), cp = e.target.closest('[data-cmdpick]');
-    if (cp) { const d = MT.Lib.get(cp.dataset.cmdpick); if (d) openModal({ type: 'cmdPick', deckId: d.id, static: true }); return; }
-    if (pick) { const d = MT.Lib.get(pick.dataset.pick); if (d) { pickDeck(d); renderDeckList(); } }
-    else if (view) { const d = MT.Lib.get(view.dataset.view); if (d) openModal({ type: 'deckView', deck: d, static: true }); }
+    if (cp) { const d = await fullDeck(MT.Lib.get(cp.dataset.cmdpick)); if (d) openModal({ type: 'cmdPick', deckId: d.id, static: true }); return; }
+    if (pick) { const d = await fullDeck(MT.Lib.get(pick.dataset.pick)); if (d) { pickDeck(d); renderDeckList(); } }
+    else if (view) { const d = await fullDeck(MT.Lib.get(view.dataset.view)); if (d) openModal({ type: 'deckView', deck: d, static: true }); }
     else if (del) {
       const d = MT.Lib.get(del.dataset.del);
       if (d && confirm(`Supprimer le deck « ${d.name} » ? Il disparaîtra aussi chez tes amis.`)) {
@@ -325,7 +340,7 @@
     if (!$('#room').hidden) renderDeckList();
     // Mon deck choisi a été modifié (commandant, traduction…) : on renvoie la nouvelle version
     const d = MT.Lib.get(LS.get('mt.selDeck', null));
-    if (d && V && V.phase === 'lobby' && me() && sentDeckV !== d.v) pickDeck(d);
+    if (d && V && V.phase === 'lobby' && me() && sentDeckV !== d.v) { if (!d.stub) pickDeck(d); else { sentDeckV = d.v; fullDeck(d).then((f) => { if (f) pickDeck(f); }); } }
   });
   $('#importBtn').onclick = async () => {
     const cmdText = $('#deckCmd').value.trim();
