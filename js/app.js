@@ -62,13 +62,17 @@
     return L.join('\n').slice(0, 12000);
   }
   async function sendBug(desc) {
-    const name = (V && V.players && V.players[PID] && V.players[PID].name) || LS.get('mt.name', '') || '?';
+    const name = $('#bugName').value.trim() || 'Anonyme';
     const body = new URLSearchParams();
     body.set(BUG_FORM.pseudo, name); body.set(BUG_FORM.desc, desc); body.set(BUG_FORM.ctx, bugContext());
     await fetch(BUG_FORM.url, { method: 'POST', mode: 'no-cors', body });
   }
   const bugBox = $('#bugBox');
-  function openBugReport() { bugBox.classList.add('open'); setTimeout(() => $('#bugDesc').focus(), 30); }
+  function openBugReport() {
+    const known = (V && V.players && V.players[PID] && V.players[PID].name) || LS.get('mt.name', '') || nameInput.value.trim();
+    if (!$('#bugName').value.trim()) $('#bugName').value = known || '';
+    bugBox.classList.add('open'); setTimeout(() => $(known ? '#bugDesc' : '#bugName').focus(), 30);
+  }
   $('#bugTab').addEventListener('click', openBugReport);
   $('#bugMin').addEventListener('click', () => bugBox.classList.remove('open'));
   $('#bugSend').addEventListener('click', async () => {

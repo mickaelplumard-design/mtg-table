@@ -308,3 +308,4 @@ body:has(#game:not([hidden])) #bugBox { bottom: 52px; }
 #bugPanel p { margin: 0 0 8px; font-size: 12px; }
 #bugPanel textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 #bugPanel .bug-foot { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+#bugPanel #bugName { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
