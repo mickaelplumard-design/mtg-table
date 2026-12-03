@@ -11,6 +11,9 @@ Mettre à jour : `deploy.ps1` (PowerShell, rien à installer) envoie le site sur
 en un seul commit et active Pages si besoin. Il lit le jeton dans la variable d'environnement `GITHUB_TOKEN`
 (jeton « classic » avec `public_repo`). En ligne 1 à 2 minutes après.
 
+Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le journal et les cartes en jeu
+à un formulaire Google. `bugs.ps1` affiche les signalements (`-Depuis 2026-12-10`, `-Court`).
+
 ## Jouer
 
 - L'hôte clique sur « Créer une partie » puis envoie le lien d'invitation.
