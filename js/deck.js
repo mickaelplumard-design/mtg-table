@@ -51,7 +51,8 @@
       }
       let sm = rest.match(/^(.*?)\s+\(([A-Za-z0-9]{2,6})\)(?:\s+\S+)?\s*$/) || rest.match(/^(.*?)\s+\[([A-Za-z0-9]{2,6})\](?:\s+\S+)?\s*$/);
       if (sm) { rest = sm[1]; set = sm[2].toLowerCase(); }
-      rest = rest.trim();
+      // Cartes doubles : « Dusk / Dawn », « Dusk//Dawn » → « Dusk // Dawn » (nom Scryfall)
+      rest = rest.trim().replace(/\s*\/{1,2}\s*/g, ' // ');
       if (!rest || n <= 0) continue;
       out.push({ n, name: rest, set, cmd });
     }
@@ -185,22 +186,26 @@
     }
     // 1) noms anglais en lot
     const enFound = new Map(); // nom normalisé -> carte anglaise
-    for (let i = 0; i < todo.length; i += 75) {
-      const batch = todo.slice(i, i + 75);
-      progress(`Recherche des cartes… (${Math.min(i + 75, todo.length)}/${todo.length})`);
-      const j = await sf(`${API}/cards/collection`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifiers: batch.map((e) => ({ name: e.name.split('/')[0].trim() })) }),
-      });
-      const idx = new Map();
-      for (const c of (j.data || [])) {
-        idx.set(norm(c.name), c);
-        for (const f of faces(c)) idx.set(norm(f.name), c);
-      }
-      for (const e of batch) {
-        const k = norm(e.name);
-        const c = idx.get(k) || idx.get(norm(e.name.split('//')[0]));
-        if (c) enFound.set(k, c);
+    // Passe 1 : nom complet (« Dusk // Dawn ») ; passe 2 : face avant seule (« Dusk ») pour les cartes doubles non trouvées.
+    for (const front of [false, true]) {
+      const list = front ? todo.filter((e) => !enFound.has(norm(e.name)) && e.name.includes('//')) : todo;
+      for (let i = 0; i < list.length; i += 75) {
+        const batch = list.slice(i, i + 75);
+        progress(`Recherche des cartes… (${Math.min(i + 75, list.length)}/${list.length})`);
+        const j = await sf(`${API}/cards/collection`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifiers: batch.map((e) => ({ name: front ? e.name.split('//')[0].trim() : e.name })) }),
+        });
+        const idx = new Map();
+        for (const c of ((j && j.data) || [])) {
+          idx.set(norm(c.name), c);
+          for (const f of faces(c)) idx.set(norm(f.name), c);
+        }
+        for (const e of batch) {
+          const k = norm(e.name);
+          const c = idx.get(k) || idx.get(norm(e.name.split('//')[0]));
+          if (c) enFound.set(k, c);
+        }
       }
     }
     // 2) les autres : peut-être des noms français
@@ -209,9 +214,12 @@
       const k = norm(e.name);
       if (enFound.has(k)) continue;
       progress(`Recherche de « ${e.name} »…`);
-      const j = await sf(`${API}/cards/search?q=${encodeURIComponent(`lang:fr "${e.name.replace(/"/g, '')}"`)}&unique=prints&include_extras=true`);
+      const front = e.name.split('//')[0].trim();
+      const j = await sf(`${API}/cards/search?q=${encodeURIComponent(`lang:fr "${front.replace(/"/g, '')}"`)}&unique=prints&include_extras=true`);
       const list = (j && j.data) || [];
-      const hit = list.find((c) => norm(c.printed_name) === k || faces(c).some((f) => norm(f.printed_name) === k)) || null;
+      const kf = norm(front);
+      const hit = list.find((c) => norm(c.printed_name) === k || faces(c).some((f) => norm(f.printed_name) === k)
+        || norm(faces(c).map((f) => f.printed_name || '').join(' // ')) === k || (k !== kf && faces(c).some((f) => norm(f.printed_name) === kf))) || null;
       if (hit) { frDirect.set(k, hit); continue; }
       missing.push(e.name);
     }
