@@ -3,13 +3,13 @@
 Site gratuit pour jouer à Magic entre amis avec ses propres decks (cartes en français via Scryfall).
 Aucun serveur à faire tourner : les joueurs se connectent directement entre eux (WebRTC / PeerJS).
 
-## Mettre le site en ligne (gratuit, sans rien installer)
+## Site en ligne
 
-1. Va sur https://app.netlify.com/drop (compte gratuit).
-2. Glisse le dossier `mtg-table` entier dans la page.
-3. Netlify te donne une adresse publique, à envoyer à tes amis.
+https://mickaelplumard-design.github.io/mtg-table/ (GitHub Pages, gratuit, mises à jour illimitées).
 
-(GitHub Pages marche aussi : il suffit de publier ces fichiers tels quels.)
+Mettre à jour : `deploy.ps1` (PowerShell, rien à installer) envoie le site sur le dépôt GitHub `mtg-table`
+en un seul commit et active Pages si besoin. Il lit le jeton dans la variable d'environnement `GITHUB_TOKEN`
+(jeton « classic » avec `public_repo`). En ligne 1 à 2 minutes après.
 
 ## Jouer
 
