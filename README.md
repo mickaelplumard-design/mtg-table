@@ -24,7 +24,7 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - Format choisi par l'hôte : « Duel » (20 PV, le premier joueur ne pioche pas) ou « Multi » (40 PV, le premier pioche).
   Par défaut : Duel à 2 joueurs, Multi à 3 ou plus. Cases « 1er mulligan gratuit » / « Tous les mulligans gratuits ».
 - Début de partie : chacun lance un dé, le plus petit résultat choisit s'il commence ; puis les mulligans (le premier est gratuit).
-- Import : case « Commandant » à part (un par ligne, deux avec partenaire / historique / amis pour toujours / compagnon du Docteur),
+- Import : case « Commandant » à part (un par ligne, deux avec partenaire / passé / amis pour toujours / compagnon du Docteur),
   puis les 99 (ou 98) autres cartes. Vérifié à l'import : commandant légendaire, paire valide, 100 cartes, pas de doublon
   (sauf terrains de base et « any number of cards named »). On peut importer quand même après l'avertissement.
 - Format Commander (30 ou 40 PV, ou decks avec commandant) : chaque deck doit avoir un commandant (bouton 👑), sinon la partie ne se lance pas.

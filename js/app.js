@@ -191,7 +191,7 @@
           <button id="startBtn" class="primary">Lancer la partie</button>`;
         $('#lifeSel').onchange = (e) => act({ type: 'setLife', life: +e.target.value });
         $('#mullFirst').onchange = (e) => act({ type: 'setMull', mode: e.target.checked ? 'first' : 'none' });
-        $('#mullAll').onchange = (e) => act({ type: 'setMull', mode: e.target.checked ? 'all' : ($('#mullFirst').checked ? 'first' : 'none') });
+        $('#mullAll').onchange = (e) => act({ type: 'setMull', mode: e.target.checked ? 'all' : 'first' });
         $('#strictChk').onchange = (e) => act({ type: 'setStrict', on: e.target.checked });
         $('#startBtn').onclick = () => {
           if (!V.order.some((pid) => V.players[pid].deck)) { toast('Il faut au moins un deck.'); return; }
@@ -211,7 +211,7 @@
       const duel = V.startLife < 30;
       $('#lifeSel').value = duel ? '20' : '40';
       const mm = V.mullFree || 'first';
-      $('#mullFirst').checked = mm !== 'none'; $('#mullAll').checked = mm === 'all'; $('#mullFirst').disabled = mm === 'all';
+      $('#mullFirst').checked = mm === 'first'; $('#mullAll').checked = mm === 'all'; $('#mullFirst').disabled = mm === 'all';
       $('#lifeInfo').textContent = `→ ${V.startLife} PV · ${duel ? 'le premier joueur ne pioche pas' : 'le premier joueur pioche'} · ${mm === 'all' ? 'tous les mulligans gratuits' : mm === 'first' ? '1er mulligan gratuit' : 'aucun mulligan gratuit'}`;
       $('#strictChk').checked = V.strict !== false;
     } else hc.innerHTML = '<span class="muted">En attente du lancement par l’hôte…</span>';
@@ -231,7 +231,7 @@
       const mine = d.authorUid === myUid;
       const cmds = d.cards.filter((e) => e.cmd).map((e) => (d.db[e.key] || {}).nameFr || (d.db[e.key] || {}).name).filter(Boolean);
       const cmdTxt = cmds.length ? ' · 👑 ' + cmds.map(esc).join(' + ') : (d.count >= 90 || (V && V.cmdMode) ? ' · <span class="warn">⚠ pas de commandant</span>' : '');
-      return `<li class="${d.id === sel ? 'sel' : ''} ${inUse[d.id] ? 'inuse' : ''}" title="${esc(d.name)} par ${esc(d.author || '?')}">
+      return `<li class="${d.id === sel ? 'sel' : ''} ${inUse[d.id] ? 'inuse' : ''}" data-deck="${esc(d.id)}">
         <span class="grow"><b>${esc(d.name)}</b> <span class="by">par <b>${esc(d.author || '?')}</b>${mine ? ' (toi)' : ''} · ${d.count || 0} cartes${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
         <button class="small ghost" data-view="${d.id}" title="Voir la liste">👁</button>
         <button class="small ghost" data-cmdpick="${d.id}" title="Choisir le commandant">👑</button>
@@ -1018,17 +1018,27 @@
     return c && c.back ? (art.imgBack || d.imgBack || d.img) : (art.img || d.img);
   }
   function placeZoom(x, y) {
-    const w = 300, h = 418; let left = x + 24, top = y - h / 2;
+    const w = zoomEl.classList.contains('wide') ? 520 : 300, h = zoomEl.classList.contains('wide') ? 363 : 418; let left = x + 24, top = y - h / 2;
     if (left + w > innerWidth - 8) left = x - w - 24;
     top = Math.max(8, Math.min(innerHeight - h - 8, top));
     zoomEl.style.left = Math.max(8, left) + 'px'; zoomEl.style.top = top + 'px';
   }
   document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden) placeZoom(e.clientX, e.clientY); });
   document.addEventListener('mouseover', (e) => {
-    const card = e.target.closest('.card[data-id], .sitem[data-key]');
+    const card = e.target.closest('.card[data-id], .sitem[data-key], #deckList li[data-deck]');
     if (card === zoomFor) return;
     zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true;
     if (!card || !LS.get('mt.zoom', true) || drag) return;
+    if (card.dataset.deck) { // bibliothèque de decks : le ou les commandants
+      const dk = MT.Lib.get(card.dataset.deck); if (!dk) return;
+      const cmds = dk.cards.filter((x) => x.cmd).map((x) => dk.db[x.key]).filter(Boolean);
+      if (!cmds.length) return;
+      const html = cmds.map((d) => d.img ? `<img src="${esc(d.img)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div></div>`).join('');
+      const x = e.clientX, y = e.clientY;
+      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = html; zoomEl.classList.toggle('wide', cmds.length > 1); placeZoom(x, y); zoomEl.hidden = false; }, 250);
+      return;
+    }
+    zoomEl.classList.remove('wide');
     const img = card.classList.contains('sitem') ? (DB[card.dataset.key] || {}).img : zoomImg(card);
     let html = img ? `<img src="${esc(img)}" alt="">` : '';
     if (!img) { // pas d'illustration (jeton…) : carte en texte

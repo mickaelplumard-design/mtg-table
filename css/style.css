@@ -316,3 +316,5 @@ body:has(#game:not([hidden])) #bugBox { bottom: 52px; }
 #bugPanel .bug-foot { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
 #bugPanel #bugName { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
 .mull-opts { display: flex; gap: 16px; flex-wrap: wrap; width: 100%; }
+#zoom.wide { width: 520px; display: flex; gap: 10px; }
+#zoom.wide img, #zoom.wide .ztext { width: 255px; height: auto; }

@@ -151,7 +151,7 @@
       if ((chooseBg(a) && isBg(b) && canCmd(a)) || (chooseBg(b) && isBg(a) && canCmd(b))) ok = true;
       if ((companion(a) && doctor(b)) || (companion(b) && doctor(a))) ok = true;
       for (let i = 0; i < 2; i++) if (!canCmd(D[i]) && !isBg(D[i])) errors.push(`${nm(cmds[i].key)} ne peut pas être commandant (il faut une créature légendaire).`);
-      if (!ok) errors.push(`${nm(cmds[0].key)} et ${nm(cmds[1].key)} ne peuvent pas être commandants ensemble (il faut « partenaire », « amis pour toujours », « choisissez un historique » ou « compagnon du Docteur »).`);
+      if (!ok) errors.push(`${nm(cmds[0].key)} et ${nm(cmds[1].key)} ne peuvent pas être commandants ensemble (il faut « partenaire », « amis pour toujours », « choisissez un passé » ou « compagnon du Docteur »).`);
     }
     if (count !== 100) errors.push(`${count} cartes au lieu de 100 (commandant${cmdN > 1 ? 's' : ''} compris).`);
     const tot = {};
