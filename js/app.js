@@ -162,7 +162,7 @@
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="warn">partie en cours (tour ${+r.turn || 1})</span>` : '<span class="ok">salle ouverte</span>'}
         <span class="muted">· hôte ${esc(r.host || '?')} · ${pl || '-'}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
         ${inGame ? `${mine ? `<button class="small" data-rjoin="${esc(r.code)}">Revenir</button>` : ''}<button class="small" data-rspec="${esc(r.code)}">👁 Regarder</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}</li>`;
-    }).join('') : '<li class="muted">Aucune salle ouverte pour l’instant.</li>';
+    }).join('') : '<li class="muted">Aucune partie en cours.</li>';
   }
   $('#roomsList').onclick = (e) => {
     const j = e.target.closest('[data-rjoin]'), sp = e.target.closest('[data-rspec]');

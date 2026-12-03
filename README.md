@@ -33,7 +33,7 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - Capacités « you may … » (« vous pouvez ») : le moteur demande Oui / Non au joueur.
 - Clic droit sur une de ses cartes → « 🎨 Changer l'illustration » : choix gardé pour toutes ses parties.
 - Les cartes restées en anglais sont retraduites automatiquement quand on choisit le deck.
-- Accueil : liste « Salles en ce moment » (salles ouvertes → Rejoindre ; parties en cours → 👁 Regarder en spectateur,
+- Accueil : liste « Parties en cours » (salles ouvertes → Rejoindre ; parties en cours → 👁 Regarder en spectateur,
   mains cachées). Les hôtes s'annoncent toutes les 2 minutes sur ntfy.sh (gratuit, sans compte : code, pseudos, phase).
 - L'hôte lance la partie. Si l'hôte ferme son onglet, la partie se met en pause :
   il peut la reprendre depuis l'accueil (« Reprendre ma partie ») et les autres se reconnectent tout seuls.
