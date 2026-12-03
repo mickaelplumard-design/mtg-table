@@ -27,6 +27,35 @@
   const me = () => V && V.players[PID];
   const isHost = () => net && net.isHost;
   const cname = (key) => { const d = DB[key]; return d ? (d.nameFr || d.name) : 'carte inconnue'; };
+
+  // ---------- Signalement de bugs (envoyé à un formulaire Google) ----------
+  const BUG_FORM = { url: 'https://docs.google.com/forms/d/e/1FAIpQLScJ3aDxHnAEv9eItshYoGAVbQHlc6VJx8smH6iHeaauTerVnQ/formResponse', pseudo: 'entry.852290867', desc: 'entry.1653391522', ctx: 'entry.1043747576' };
+  function bugContext() {
+    const L = [];
+    L.push('Page : ' + location.href.split('#')[0] + ' · ' + new Date().toISOString() + ' · ' + navigator.userAgent.slice(0, 120));
+    if (!V) { L.push('(pas en partie)'); return L.join('\n'); }
+    if (V.turn) L.push('Tour : ' + JSON.stringify(V.turn).slice(0, 400));
+    for (const pid of V.order || Object.keys(V.players || {})) {
+      const p = V.players[pid]; if (!p) continue;
+      const bf = (p.zones.battlefield || []).map((id) => { const c = V.cards[id]; if (!c) return '?'; const d = DB[c.key] || {}; return (d.name || cname(c.key)) + (c.tapped ? ' (engagé)' : ''); });
+      L.push(`${pid === PID ? '[MOI] ' : ''}${p.name} : ${p.life} PV · main ${(p.zones.hand || []).length} · champ de bataille : ${bf.join(', ') || '-'}`);
+    }
+    L.push('--- Journal ---');
+    for (const l of (V.log || []).slice(-60)) {
+      L.push(String(l.msg || '').replace(/§(\d+)/g, (_, n) => { const k = (l.refs || [])[+n]; const d = DB[k] || {}; return d.name && d.nameFr && d.name !== d.nameFr ? `${d.nameFr} [${d.name}]` : cname(k); }));
+    }
+    return L.join('\n').slice(-12000);
+  }
+  async function sendBug(desc) {
+    const name = (V && V.players && V.players[PID] && V.players[PID].name) || LS.get('mt.name', '') || '?';
+    const body = new URLSearchParams();
+    body.set(BUG_FORM.pseudo, name); body.set(BUG_FORM.desc, desc); body.set(BUG_FORM.ctx, bugContext());
+    await fetch(BUG_FORM.url, { method: 'POST', mode: 'no-cors', body });
+  }
+  function openBugReport() {
+    if (!BUG_FORM.url) { toast('Le signalement de bugs n’est pas encore configuré.'); return; }
+    openModal({ type: 'bug', static: true });
+  }
   const inviteLink = () => location.origin + location.pathname + '?join=' + net.code;
   function locate(id) {
     for (const pid of V.order) { const z = V.players[pid].zones; for (const k in z) { const i = z[k].indexOf(id); if (i >= 0) return { pid, zone: k, i }; } }
@@ -74,6 +103,7 @@
     status('Connexion à la partie…', 'warn');
     net = MT.Net.join({ code, pid: PID, name, onState, onStatus: status });
   };
+  $('#bugBtnRoom').addEventListener('click', () => openBugReport());
   $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBtn').click(); });
 
   // Jetons créés par le moteur : l'hôte va chercher leur illustration sur Scryfall.
@@ -396,6 +426,7 @@
       <span id="gameStatus" class="status"></span>
       <button data-top="link" title="Copier le lien d'invitation">${esc(net.code)} 🔗</button>
       <button data-top="more" title="Plus d'options">⚙</button>
+      <button data-top="bug" title="Signaler un bug">🐞</button>
       <button data-top="help">?</button>`;
     void myTurn;
     const order = V.order;
@@ -1130,6 +1161,7 @@
       case 'restart': if (confirm('Recommencer une nouvelle partie avec les mêmes decks ?')) act({ type: 'start' }); break;
       case 'lobby': if (confirm('Retourner au salon (pour changer de deck) ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); break;
       case 'help': openModal({ type: 'help', static: true }); break;
+      case 'bug': openBugReport(); break;
       case 'more': {
         const r = b.getBoundingClientRect();
         const items = [{ title: 'Options' }];
@@ -1525,6 +1557,20 @@
         closeModal();
       };
       setTimeout(() => $('#tokQ').focus(), 30);
+    } else if (modal.type === 'bug') {
+      box.innerHTML = `<div class="mh"><h3>🐞 Signaler un bug</h3><button data-close>Fermer</button></div><div class="mb">
+        <p class="muted">Explique ce qui s’est passé et ce que tu attendais (nom des cartes, moment du tour…).
+        Le journal de la partie et les cartes en jeu sont joints automatiquement.</p>
+        <textarea id="bugDesc" rows="7" maxlength="3000" style="width:100%" placeholder="Ex. : j’ai attaqué avec mon Dragon, Utvara Hellkite n’a pas créé de jeton 6/6."></textarea>
+        <div class="row" style="margin-top:8px"><button class="primary" id="bugSend">Envoyer</button><span id="bugStatus" class="status"></span></div></div>`;
+      $('#bugSend').onclick = async () => {
+        const desc = $('#bugDesc').value.trim();
+        if (desc.length < 5) { toast('Décris le problème en quelques mots.'); return; }
+        $('#bugSend').disabled = true; $('#bugStatus').textContent = 'Envoi…';
+        try { await sendBug(desc); closeModal(); toast('Merci ! Bug envoyé.'); }
+        catch (e) { $('#bugSend').disabled = false; $('#bugStatus').textContent = 'Échec de l’envoi (connexion ?). Réessaie.'; }
+      };
+      setTimeout(() => $('#bugDesc').focus(), 30);
     } else if (modal.type === 'help') {
       box.innerHTML = `<div class="mh"><h3>Commandes</h3><button data-close>Fermer</button></div><div class="mb">
         <h4>Déroulement automatique</h4>
