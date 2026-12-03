@@ -1081,9 +1081,9 @@
     const tr = trOf(d), showTr = tr && trLang() === 'fr';
     const trBtn = needsTr(d) ? `<div class="trbar"><span class="muted">${tr ? (showTr ? '🌐 Traduction automatique (pas de version française officielle)' : 'Texte officiel en anglais') : '🌐 Traduction en cours…'}</span>${tr ? `<button class="small" id="trToggle">${showTr ? '🇬🇧 Voir en anglais' : '🇫🇷 Voir en français'}</button>` : ''}</div>` : '';
     $('#preview').innerHTML = `${img ? `<img src="${esc(img)}" alt="">` : ''}
-      <div class="pname">${showTr ? esc(tr.n) + ` <span class="muted">(${esc(d.name)})</span>` : esc(d.nameFr || d.name)}${d.nameFr && d.nameFr !== d.name ? ` <span class="muted">(${esc(d.name)})</span>` : ''}</div>
+      <div class="pname">${esc(d.nameFr || d.name)}${d.nameFr && d.nameFr !== d.name ? ` <span class="muted">(${esc(d.name)})</span>` : ''}</div>
       ${d.imgBack ? `<button class="small" id="flipPrev">Voir l’autre face</button>` : ''}${trBtn}
-      <div class="ptext">${showTr ? esc(tr.t) + '\n' + esc(tr.x) : esc(d.typeFr || d.type || '') + '\n' + esc(d.textFr || d.text || '')}</div>${autoInfo(key, back)}`;
+      <div class="ptext">${showTr ? esc(d.typeFr || d.type || '') + '\n' + esc(tr.x) : esc(d.typeFr || d.type || '') + '\n' + esc(d.textFr || d.text || '')}</div>${autoInfo(key, back)}`;
     const b = $('#flipPrev'); if (b) b.onclick = () => showPreview(key, !previewBack, owner);
     const t = $('#trToggle'); if (t) t.onclick = () => { LS.set('mt.trLang', trLang() === 'fr' ? 'en' : 'fr'); previewKey = null; showPreview(key, back, owner); };
   }
@@ -1146,7 +1146,7 @@
     if (img) { // carte sans version française : traduction automatique par-dessus le texte anglais (bouton FR / EN dans l'aperçu)
       const c = V && V.cards[card.dataset.id]; const d = DB[card.dataset.key || (c && c.key)];
       const tr = !(c && c.back) && trLang() === 'fr' && trOf(d);
-      if (tr) html += `<div class="ztr-name">${esc(tr.n)}</div><div class="ztr"><b>${esc(tr.t)}</b><br>${esc(tr.x).replace(/\n/g, '<br>')}<div class="ztr-note">🌐 traduction auto</div></div>`;
+      if (tr) html += `<div class="ztr">${esc(tr.x).replace(/\n/g, '<br>')}<div class="ztr-note">🌐 traduction auto</div></div>`;
     }
     if (!img) { // pas d'illustration (jeton…) : carte en texte
       const c = V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key); const d = key && DB[key];
