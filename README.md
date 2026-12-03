@@ -18,9 +18,11 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 - L'hôte clique sur « Créer une partie » puis envoie le lien d'invitation.
 - Chacun importe son deck (liste Moxfield, Archidekt, MTGO, Arena ; noms FR ou EN) et le choisit.
-- Bibliothèque de decks : tous les decks importés restent enregistrés (« Elfes par Zoé ») et se copient
-  automatiquement chez tous les joueurs de la salle. Chacun peut jouer n'importe quel deck ; seul l'auteur peut le supprimer.
-  Comme il n'y a pas de serveur, les decks circulent quand on est dans la même salle (stockage dans le navigateur).
+- Bibliothèque de decks commune : chaque deck importé est publié (version abrégée : noms des cartes, commandant)
+  dans le formulaire Google du site, et chacun relit la feuille (toutes les 5 min). Les decks de Micka sont donc
+  disponibles même quand Micka n'est pas là ; les cartes sont rechargées depuis Scryfall au moment de choisir le deck.
+  Filtre : « Mes decks » (par défaut : cet appareil ou mon pseudo), « Tous les decks », « Decks de Yuuki »…
+  Seul l'auteur peut supprimer un deck. En salle, les decks se copient aussi directement entre joueurs.
 - Format choisi par l'hôte : « Duel » (20 PV, le premier joueur ne pioche pas) ou « Multi » (40 PV, le premier pioche).
   Par défaut : Duel à 2 joueurs, Multi à 3 ou plus. Cases « 1er mulligan gratuit » / « Tous les mulligans gratuits ».
 - Début de partie : chacun lance un dé, le plus petit résultat choisit s'il commence ; puis les mulligans (le premier est gratuit).
