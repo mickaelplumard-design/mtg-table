@@ -24,6 +24,9 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - Points de vie « Auto » : 20 à 2 joueurs (le premier joueur ne pioche pas), 40 à 3 ou plus (le premier pioche).
   L'hôte peut choisir 40 PV à 2 : on joue alors avec les règles multijoueur (le premier pioche).
 - Début de partie : chacun lance un dé, le plus petit résultat choisit s'il commence ; puis les mulligans (le premier est gratuit).
+- Import : case « Commandant » à part (un par ligne, deux avec partenaire / historique / amis pour toujours / compagnon du Docteur),
+  puis les 99 (ou 98) autres cartes. Vérifié à l'import : commandant légendaire, paire valide, 100 cartes, pas de doublon
+  (sauf terrains de base et « any number of cards named »). On peut importer quand même après l'avertissement.
 - Format Commander (30 ou 40 PV, ou decks avec commandant) : chaque deck doit avoir un commandant (bouton 👑), sinon la partie ne se lance pas.
 - Clic droit sur une zone vide de son plateau → « 🧹 Réorganiser mon plateau » : créatures en haut,
   artefacts / enchantements / autres au milieu, terrains alignés en bas (les engagés empilés à gauche).

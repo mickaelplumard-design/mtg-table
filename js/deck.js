@@ -118,6 +118,57 @@
   function loadCache() { try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || { names: {}, db: {} }; } catch (e) { return { names: {}, db: {} }; } }
   function saveCache(c) { try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch (e) { /* plein : tant pis */ } }
 
+  // ---------- Vérification d'un deck Commander ----------
+  // Renvoie { errors: [...], cmdN, count }. Règles : 1 ou 2 commandants valides, 100 cartes, singleton (hors terrains de base).
+  function checkCommander(cards, db) {
+    const errors = [];
+    const nm = (k) => { const d = db[k] || {}; return d.nameFr || d.name || '?'; };
+    const cmds = cards.filter((c) => c.cmd);
+    const cmdN = cmds.reduce((t, c) => t + c.n, 0);
+    const count = cards.reduce((t, c) => t + c.n, 0);
+    const D = cmds.map((c) => db[c.key] || {});
+    const typeOf = (d) => d.type || '';
+    const txtOf = (d) => d.text || '';
+    const isBg = (d) => /Legendary/.test(typeOf(d)) && /\bBackground\b/.test(typeOf(d));
+    const canCmd = (d) => (/Legendary/.test(typeOf(d)) && /Creature/.test(typeOf(d))) || /can be your commander/i.test(txtOf(d));
+    if (cmdN > 2) errors.push(`${cmdN} commandants : 2 au maximum.`);
+    if (cmds.some((c) => c.n > 1)) errors.push('Un commandant ne peut être présent qu’en un seul exemplaire.');
+    if (cmdN === 1) {
+      if (!canCmd(D[0])) errors.push(`${nm(cmds[0].key)} ne peut pas être commandant (il faut une créature légendaire).`);
+    } else if (cmdN === 2 && cmds.length === 2) {
+      const [a, b] = D;
+      const pw = (d) => { const m = txtOf(d).match(/\bPartner with ([^\n(]+)/); return m ? m[1].trim() : null; };
+      const partner = (d) => /^Partner(?:\s*[—-]\s*[^\n(]+)?(?:\s*\(|\s*$)/m.test(txtOf(d)) && !pw(d);
+      const partnerKind = (d) => { const m = txtOf(d).match(/^Partner\s*[—-]\s*([^\n(]+)/m); return m ? m[1].trim() : ''; };
+      const ff = (d) => /Friends forever/i.test(txtOf(d));
+      const chooseBg = (d) => /Choose a Background/i.test(txtOf(d));
+      const companion = (d) => /Doctor's companion/i.test(txtOf(d));
+      const doctor = (d) => /Time Lord Doctor/.test(typeOf(d));
+      let ok = false;
+      if (partner(a) && partner(b) && partnerKind(a) === partnerKind(b)) ok = true;
+      if (pw(a) && pw(a) === b.name && pw(b) === a.name) ok = true;
+      if (ff(a) && ff(b)) ok = true;
+      if ((chooseBg(a) && isBg(b) && canCmd(a)) || (chooseBg(b) && isBg(a) && canCmd(b))) ok = true;
+      if ((companion(a) && doctor(b)) || (companion(b) && doctor(a))) ok = true;
+      for (let i = 0; i < 2; i++) if (!canCmd(D[i]) && !isBg(D[i])) errors.push(`${nm(cmds[i].key)} ne peut pas être commandant (il faut une créature légendaire).`);
+      if (!ok) errors.push(`${nm(cmds[0].key)} et ${nm(cmds[1].key)} ne peuvent pas être commandants ensemble (il faut « partenaire », « amis pour toujours », « choisissez un historique » ou « compagnon du Docteur »).`);
+    }
+    if (count !== 100) errors.push(`${count} cartes au lieu de 100 (commandant${cmdN > 1 ? 's' : ''} compris).`);
+    const tot = {};
+    for (const c of cards) tot[c.key] = (tot[c.key] || 0) + c.n;
+    const dups = [];
+    for (const k of Object.keys(tot)) {
+      if (tot[k] < 2) continue;
+      const d = db[k] || {};
+      if (/\bBasic\b/.test(d.type || '') || /any number of cards named/i.test(d.text || '')) continue;
+      const up = (d.text || '').match(/up to (\w+) cards named/i);
+      const lim = up ? ({ two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[up[1].toLowerCase()] || +up[1] || 1) : 1;
+      if (tot[k] > lim) dups.push(`${nm(k)} ×${tot[k]}`);
+    }
+    if (dups.length) errors.push('Doublons (un seul exemplaire par carte hors terrains de base) : ' + dups.join(', ') + '.');
+    return { errors, cmdN, count };
+  }
+
   // entries: [{n,name,set,cmd}] -> {cards:[{key,n,cmd}], db, missing:[noms]}
   async function resolve(entries, progress) {
     progress = progress || (() => {});
@@ -287,5 +338,5 @@
     return img;
   }
 
-  MT.Deck = { parseList, resolve, searchTokens, refreshFr, prints, findTokenArt };
+  MT.Deck = { parseList, resolve, checkCommander,searchTokens, refreshFr, prints, findTokenArt };
 })();

@@ -278,16 +278,35 @@
     if (d && V && V.phase === 'lobby' && me() && sentDeckV !== d.v) pickDeck(d);
   });
   $('#importBtn').onclick = async () => {
-    const text = $('#deckText').value;
+    const cmdText = $('#deckCmd').value.trim();
+    const text = (cmdText ? 'Commandant\n' + cmdText + '\n\nDeck\n' : '') + $('#deckText').value;
     const name = $('#deckName').value.trim() || 'Mon deck';
     const st = $('#importStatus');
-    const entries = MT.Deck.parseList(text);
+    // Avec un commandant saisi à part, la liste collée ne compte que comme « les autres cartes »
+    const entries = cmdText
+      ? MT.Deck.parseList('Commandant\n' + cmdText).concat(MT.Deck.parseList($('#deckText').value).map((e) => Object.assign(e, { cmd: false })))
+      : MT.Deck.parseList(text);
     if (!entries.length) { st.textContent = 'Aucune carte trouvée dans la liste.'; st.className = 'status err'; return; }
     $('#importBtn').disabled = true;
     st.className = 'status warn';
     try {
       const res = await MT.Deck.resolve(entries, (m) => { st.textContent = m; });
       if (!res.cards.length) throw new Error('Aucune carte reconnue.');
+      // Commandant aussi présent dans la liste des 99 (export complet collé) : on ne le compte qu'une fois
+      if (cmdText) for (const c of res.cards.filter((x) => x.cmd)) {
+        const dup = res.cards.find((x) => !x.cmd && x.key === c.key);
+        if (dup) dup.n -= c.n;
+      }
+      res.cards = res.cards.filter((x) => x.n > 0);
+      if (res.cards.some((x) => x.cmd)) {
+        const chk = MT.Deck.checkCommander(res.cards, res.db);
+        if (res.missing.length) chk.errors.push('Cartes introuvables : ' + res.missing.join(', ') + '.');
+        if (chk.errors.length) {
+          st.className = 'status err';
+          st.innerHTML = '⚠ Deck Commander non valide :<br>• ' + chk.errors.map(esc).join('<br>• ');
+          if (!confirm('Deck Commander non valide :\n\n• ' + chk.errors.join('\n• ') + '\n\nImporter quand même ?')) return;
+        }
+      }
       const author = LS.get('mt.name', '') || (me() && me().name) || 'Anonyme';
       const deck = MT.Lib.add({ name, author, text, cards: res.cards, db: res.db });
       if (net && net.shareDecks) net.shareDecks([deck]);
@@ -299,7 +318,7 @@
       st.className = res.missing.length ? 'status warn' : 'status ok';
       st.innerHTML = `Deck importé : ${n} cartes (${fr}/${Object.keys(res.db).length} en français).` +
         (res.missing.length ? `<br>Introuvables : ${res.missing.map(esc).join(', ')}` : '');
-      $('#deckText').value = ''; $('#deckName').value = '';
+      $('#deckText').value = ''; $('#deckName').value = ''; $('#deckCmd').value = '';
       renderDeckList();
     } catch (err) {
       st.className = 'status err'; st.textContent = 'Erreur : ' + err.message;
