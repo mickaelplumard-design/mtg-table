@@ -389,7 +389,8 @@
       st.className = 'status err'; st.textContent = 'Erreur : ' + err.message;
     } finally { $('#importBtn').disabled = false; }
   };
-  $('#copyLinkBtn').onclick = () => copyLink();
+  $('#roomCode').onclick = () => copyLink();
+  $('#homeBrand').onclick = (e) => { e.preventDefault(); leave(); };
   $('#leaveBtn').onclick = () => leave();
   function copyLink() {
     const l = inviteLink();

@@ -331,6 +331,12 @@ body:has(#game:not([hidden])) #bugBox { bottom: 52px; }
 .rooms-list .ok { color: var(--ok); } .rooms-list .warn { color: var(--accent); }
 .spec-badge { background: #4f8fe633; border: 1px solid var(--accent2); color: #cfe0ff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
 h1.brand { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.brand-mini { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; color: var(--text, #eee); text-decoration: none; white-space: nowrap; }
+.brand-mini span { color: var(--accent); }
+.brand-mini img { filter: drop-shadow(0 2px 5px #0008); }
+.brand-mini:hover { opacity: .85; }
+#roomCode { cursor: pointer; }
+#roomCode:hover { outline: 1px solid var(--accent); }
 h1.brand img { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 3px 8px #0008); }
 .rooms-list li.mine { border: 1px solid #e0a63b55; }
 .rooms-list .small { font-size: 11px; }
