@@ -319,3 +319,10 @@ body:has(#game:not([hidden])) #bugBox { bottom: 52px; }
 .mull-opts { display: flex; gap: 16px; flex-wrap: wrap; width: 100%; }
 #zoom.wide { width: 520px; display: flex; gap: 10px; }
 #zoom.wide img, #zoom.wide .ztext { width: 255px; height: auto; }
+#roomsBox { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+#roomsBox h4 { margin: 0 0 8px; display: flex; align-items: center; justify-content: space-between; }
+.rooms-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 260px; overflow: auto; }
+.rooms-list li { display: flex; align-items: center; gap: 8px; background: #0003; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.rooms-list li .grow { min-width: 0; overflow-wrap: anywhere; flex: 1; }
+.rooms-list .ok { color: var(--ok); } .rooms-list .warn { color: var(--accent); }
+.spec-badge { background: #4f8fe633; border: 1px solid var(--accent2); color: #cfe0ff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }

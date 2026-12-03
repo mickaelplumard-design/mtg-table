@@ -4,6 +4,29 @@
   const PREFIX = 'mtgtable-fr-v1-';
   const SAVE_KEY = 'mt.hostsave';
 
+  // ---------- Annonce des salles (ntfy.sh : service gratuit, sans compte) ----------
+  // L'hôte publie régulièrement un petit résumé (code, pseudos, phase) ; l'accueil lit les annonces récentes.
+  const ROOMS_URL = 'https://ntfy.sh/mtgtable-fr-v1-salles-k7q2' + (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '-test' : '');
+  function announce(info) {
+    try { fetch(ROOMS_URL, { method: 'POST', body: JSON.stringify(info) }).catch(() => {}); } catch (e) { /* ignore */ }
+  }
+  async function listRooms() {
+    const r = await fetch(ROOMS_URL + '/json?poll=1&since=5m');
+    const txt = await r.text();
+    const latest = {};
+    for (const line of txt.split('\n')) {
+      if (!line.trim()) continue;
+      let m; try { m = JSON.parse(line); } catch (e) { continue; }
+      if (m.event !== 'message') continue;
+      let info; try { info = JSON.parse(m.message); } catch (e) { continue; }
+      if (!info || typeof info.code !== 'string' || !/^[A-Z0-9]{4,6}$/.test(info.code)) continue;
+      info.time = m.time;
+      if (!latest[info.code] || latest[info.code].time <= m.time) latest[info.code] = info;
+    }
+    const now = Date.now() / 1000;
+    return Object.values(latest).filter((x) => !x.closed && now - x.time < 200).sort((a, b) => b.time - a.time);
+  }
+
   function genCode() {
     const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let s = ''; const r = new Uint32Array(5); crypto.getRandomValues(r);
@@ -20,6 +43,7 @@
     let peer, tries = 0, saveTimer = null, closed = false;
     S.addPlayer(state, opts.pid, opts.name);
     state.hostPid = opts.pid;
+    state.spectators = {};
 
     function save() {
       clearTimeout(saveTimer);
@@ -30,6 +54,23 @@
       for (const k in state.db) if (!sent.has(k)) { d[k] = state.db[k]; sent.add(k); any = true; }
       return any ? d : null;
     }
+    // Annonce : à chaque changement visible (au plus toutes les 15 s) et toutes les 2 minutes.
+    let annSig = '', annT = 0, annTimer = null;
+    function summary() {
+      const names = state.order.map((q) => state.players[q] && state.players[q].name).filter(Boolean);
+      return { code, host: (state.players[state.hostPid] || {}).name || '?', players: names, phase: state.phase, turn: state.turn ? state.turn.n : 0, specs: Object.keys(state.spectators || {}).length };
+    }
+    function maybeAnnounce(force) {
+      if (closed || !peer || !peer.open) return;
+      const info = summary(); const sig = JSON.stringify(info);
+      const now = Date.now();
+      if (!force && sig === annSig) return;
+      if (now - annT < 15000) { clearTimeout(annTimer); annTimer = setTimeout(() => maybeAnnounce(force), 15000 - (now - annT)); return; }
+      annSig = sig; annT = now; announce(info);
+    }
+    const annEvery = setInterval(() => maybeAnnounce(true), 120000);
+    // Onglet de l'hôte fermé : la salle disparaît tout de suite de la liste
+    window.addEventListener('pagehide', () => { if (!closed && annT) try { navigator.sendBeacon(ROOMS_URL, JSON.stringify({ code, closed: true })); } catch (e) { /* ignore */ } });
     function broadcast() {
       for (const [pid, c] of conns) {
         if (!c.conn.open) continue;
@@ -37,6 +78,7 @@
       }
       opts.onState(S.viewFor(state, opts.pid), state.db);
       save();
+      maybeAnnounce(false);
     }
     const Lib = MT.Lib;
     function sendDecks(conn, list) { for (const d of list) try { conn.send({ t: 'libDecks', decks: [d] }); } catch (e) { /* ignore */ } }
@@ -52,13 +94,23 @@
         if (msg.t === 'hello') {
           if (Lib) try { conn.send({ t: 'libIdx', idx: Lib.index() }); } catch (e) { /* ignore */ }
           const pid = String(msg.pid).slice(0, 40);
+          if (msg.spectator) { // spectateur : reçoit la partie sans y jouer (mains cachées)
+            const sk = 'spec:' + pid;
+            const old = conns.get(sk);
+            if (old && old.conn !== conn) try { old.conn.close(); } catch (e) { /* ignore */ }
+            conns.set(sk, { conn, sent: new Set(), spec: true });
+            conn.pid = sk; conn.spec = true;
+            S.addSpectator(state, pid, String(msg.name || 'Spectateur').slice(0, 30));
+            broadcast();
+            return;
+          }
           if (!S.addPlayer(state, pid, String(msg.name || 'Joueur').slice(0, 30))) { conn.send({ t: 'error', msg: 'La partie est pleine.' }); return; }
           const old = conns.get(pid);
           if (old && old.conn !== conn) try { old.conn.close(); } catch (e) { /* ignore */ }
           conns.set(pid, { conn, sent: new Set() });
           conn.pid = pid;
           broadcast();
-        } else if (msg.t === 'action' && conn.pid) {
+        } else if (msg.t === 'action' && conn.pid && !conn.spec) {
           S.apply(state, conn.pid, msg.a, opts.pid);
           broadcast();
         }
@@ -66,6 +118,7 @@
       conn.on('close', () => {
         if (conn.pid && conns.get(conn.pid) && conns.get(conn.pid).conn === conn) {
           conns.delete(conn.pid);
+          if (conn.spec) { S.removeSpectator(state, conn.pid.slice(5)); broadcast(); return; }
           const p = state.players[conn.pid];
           if (p) { p.online = false; }
           broadcast();
@@ -74,7 +127,7 @@
     }
     function open() {
       peer = new Peer(PREFIX + code, { debug: 1 });
-      peer.on('open', () => { tries = 0; opts.onStatus('Partie ouverte', 'ok'); broadcast(); });
+      peer.on('open', () => { tries = 0; opts.onStatus('Partie ouverte', 'ok'); broadcast(); maybeAnnounce(true); });
       peer.on('connection', onConn);
       peer.on('disconnected', () => { if (!closed) { opts.onStatus('Connexion au serveur de rencontre perdue, nouvelle tentative…', 'warn'); setTimeout(() => { try { peer.reconnect(); } catch (e) { /* ignore */ } }, 1500); } });
       peer.on('error', (err) => {
@@ -93,7 +146,7 @@
       code, isHost: true,
       dispatch(a) { S.apply(state, opts.pid, a, opts.pid); broadcast(); },
       shareDecks(list) { for (const [, c] of conns) if (c.conn.open) sendDecks(c.conn, list); },
-      close() { closed = true; try { peer.destroy(); } catch (e) { /* ignore */ } },
+      close() { closed = true; clearInterval(annEvery); clearTimeout(annTimer); announce({ code, closed: true }); try { peer.destroy(); } catch (e) { /* ignore */ } },
       forget() { localStorage.removeItem(SAVE_KEY); },
     };
   }
@@ -104,7 +157,7 @@
     function connect() {
       if (closed) return;
       conn = peer.connect(PREFIX + code, { reliable: true });
-      conn.on('open', () => { retry = 0; opts.onStatus('Connecté', 'ok'); conn.send({ t: 'hello', pid: opts.pid, name: opts.name }); });
+      conn.on('open', () => { retry = 0; opts.onStatus('Connecté', 'ok'); conn.send({ t: 'hello', pid: opts.pid, name: opts.name, spectator: !!opts.spectator }); });
       conn.on('data', (msg) => {
         if (!msg) return;
         if (msg.t === 'state') { if (msg.db) Object.assign(db, msg.db); opts.onState(msg.s, db); }
@@ -128,7 +181,7 @@
       } else opts.onStatus('Erreur réseau : ' + err.type, 'err');
     });
     return {
-      code, isHost: false,
+      code, isHost: false, spectator: !!opts.spectator,
       dispatch(a) { if (conn && conn.open) conn.send({ t: 'action', a }); else opts.onStatus('Pas connecté à l’hôte…', 'warn'); },
       shareDecks(list) { if (conn && conn.open) for (const d of list) try { conn.send({ t: 'libDecks', decks: [d] }); } catch (e) { /* ignore */ } },
       close() { closed = true; try { peer.destroy(); } catch (e) { /* ignore */ } },
@@ -137,5 +190,5 @@
 
   function savedHost() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } }
 
-  MT.Net = { host, join, savedHost, genCode };
+  MT.Net = { host, join, savedHost, genCode, listRooms };
 })();

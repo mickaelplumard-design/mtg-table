@@ -131,17 +131,46 @@
   }
   $('#createBtn').onclick = () => startHost(null, null);
   $('#resumeBtn').onclick = () => startHost(saved.code, saved.state);
-  $('#joinBtn').onclick = () => {
+  function joinRoom(code, spectator) {
     const name = getName(); if (!name) return;
-    const code = $('#codeInput').value.trim().toUpperCase();
+    code = String(code || '').trim().toUpperCase();
     if (code.length < 4) { $('#homeStatus').textContent = 'Entre le code de la partie.'; return; }
+    if (!spectator) {
+      const last = LS.get('mt.lastjoin', null);
+      if (last && last.code === code && !sessionStorage.getItem('mt.joined')) setPid(last.pid);
+      sessionStorage.setItem('mt.joined', '1');
+      LS.set('mt.lastjoin', { code, pid: PID });
+    }
+    clearInterval(roomsTimer);
+    $('#chatForm').hidden = !!spectator; // un spectateur ne joue pas (le chat passe par l'hôte comme une action)
+    status(spectator ? 'Connexion en spectateur…' : 'Connexion à la partie…', 'warn');
+    net = MT.Net.join({ code, pid: PID, name, spectator, onState, onStatus: status });
+  }
+  $('#joinBtn').onclick = () => joinRoom($('#codeInput').value, false);
+
+  // Salles annoncées (ouvertes ou en cours) : liste sur l'accueil, actualisée toutes les 20 s
+  let roomsTimer = null;
+  async function refreshRooms() {
+    if ($('#home').hidden) return;
+    let rooms;
+    try { rooms = await MT.Net.listRooms(); } catch (e) { $('#roomsList').innerHTML = '<li class="muted">Liste indisponible pour le moment.</li>'; return; }
     const last = LS.get('mt.lastjoin', null);
-    if (last && last.code === code && !sessionStorage.getItem('mt.joined')) setPid(last.pid);
-    sessionStorage.setItem('mt.joined', '1');
-    LS.set('mt.lastjoin', { code, pid: PID });
-    status('Connexion à la partie…', 'warn');
-    net = MT.Net.join({ code, pid: PID, name, onState, onStatus: status });
+    $('#roomsList').innerHTML = rooms.length ? rooms.map((r) => {
+      const inGame = r.phase === 'game';
+      const pl = (r.players || []).map(esc).join(', ');
+      const mine = last && last.code === r.code;
+      return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="warn">partie en cours (tour ${+r.turn || 1})</span>` : '<span class="ok">salle ouverte</span>'}
+        <span class="muted">· hôte ${esc(r.host || '?')} · ${pl || '-'}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
+        ${inGame ? `${mine ? `<button class="small" data-rjoin="${esc(r.code)}">Revenir</button>` : ''}<button class="small" data-rspec="${esc(r.code)}">👁 Regarder</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}</li>`;
+    }).join('') : '<li class="muted">Aucune salle ouverte pour l’instant.</li>';
+  }
+  $('#roomsList').onclick = (e) => {
+    const j = e.target.closest('[data-rjoin]'), sp = e.target.closest('[data-rspec]');
+    if (j) { $('#codeInput').value = j.dataset.rjoin; joinRoom(j.dataset.rjoin, false); }
+    else if (sp) joinRoom(sp.dataset.rspec, true);
   };
+  $('#roomsRefresh').onclick = () => refreshRooms();
+  refreshRooms(); roomsTimer = setInterval(refreshRooms, 20000);
   $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBtn').click(); });
 
   // Jetons créés par le moteur : l'hôte va chercher leur illustration sur Scryfall.
@@ -214,7 +243,7 @@
       $('#mullFirst').checked = mm === 'first'; $('#mullAll').checked = mm === 'all'; $('#mullFirst').disabled = mm === 'all';
       $('#lifeInfo').textContent = `→ ${V.startLife} PV · ${duel ? 'le premier joueur ne pioche pas' : 'le premier joueur pioche'} · ${mm === 'all' ? 'tous les mulligans gratuits' : mm === 'first' ? '1er mulligan gratuit' : 'aucun mulligan gratuit'}`;
       $('#strictChk').checked = V.strict !== false;
-    } else hc.innerHTML = '<span class="muted">En attente du lancement par l’hôte…</span>';
+    } else hc.innerHTML = net && net.spectator ? '<span class="spec-badge">👁 Tu regardes en spectateur</span> <span class="muted">La partie n’a pas encore commencé.</span>' : '<span class="muted">En attente du lancement par l’hôte…</span>';
     renderDeckList();
   }
   const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -486,6 +515,7 @@
       <span class="turn">Tour ${t ? t.n : '-'} · <b>${t ? esc(V.players[t.pid].name) : ''}</b></span>
       ${phaseBarHTML()}
       <span class="right"></span>
+      ${net && net.spectator ? '<span class="spec-badge">👁 Mode spectateur</span>' : (V.spectators && V.spectators.length ? `<span class="muted" title="Spectateurs : ${esc(V.spectators.join(', '))}">👁 ${V.spectators.length}</span>` : '')}
       <span id="gameStatus" class="status"></span>
       <button data-top="link" title="Copier le lien d'invitation">${esc(net.code)} 🔗</button>
       <button data-top="more" title="Plus d'options">⚙</button>      <button data-top="help">?</button>`;

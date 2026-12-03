@@ -511,9 +511,20 @@
   }
 
   // Ce qu'un joueur a le droit de voir (cartes cachées masquées).
+  // Spectateurs : ils voient la partie (sans les mains) mais n'y jouent pas.
+  function addSpectator(s, pid, name) {
+    s.spectators = s.spectators || {};
+    if (!s.spectators[pid]) log(s, null, `👁 ${name} regarde la partie (spectateur).`, [], 'sys');
+    s.spectators[pid] = name;
+  }
+  function removeSpectator(s, pid) {
+    if (!s.spectators || !s.spectators[pid]) return;
+    log(s, null, `👁 ${s.spectators[pid]} ne regarde plus la partie.`, [], 'sys');
+    delete s.spectators[pid];
+  }
   function viewFor(s, viewer) {
     const v = { phase: s.phase, startLife: s.phase === 'game' ? s.startLife : effLife(s), lifeAuto: s.lifeAuto !== false, cmdMode: cmdMode(s), roll: s.roll || null, firstNoDraw: !!s.firstNoDraw, mullFree: s.mullFree || 'first', monarch: s.monarch || null, initiative: s.initiative || null, order: s.order, turn: s.turn, log: s.log, seq: s.seq, dbRev: s.dbRev, players: {}, cards: {}, me: viewer,
-      stack: s.stack || [], prio: s.prio, combat: s.combat, keep: s.keep || [], winner: s.winner, choices: s.choices || [], lastWarn: s.lastWarn, strict: s.strict !== false, undoReq: s.undoReq || null };
+      stack: s.stack || [], prio: s.prio, combat: s.combat, keep: s.keep || [], winner: s.winner, choices: s.choices || [], lastWarn: s.lastWarn, strict: s.strict !== false, undoReq: s.undoReq || null, spectators: Object.values(s.spectators || {}) };
     for (const it of v.stack) if (it.cardId && s.cards[it.cardId]) v.cards[it.cardId] = s.cards[it.cardId];
     const hide = (c) => ({ id: c.id, hidden: true, owner: c.owner, ctrl: c.ctrl, tapped: c.tapped, x: c.x, y: c.y, faceDown: c.faceDown, counters: c.counters, token: c.token });
     for (const pid of s.order) {
@@ -541,6 +552,6 @@
     return v;
   }
 
-  MT.State = { create, addPlayer, apply, viewFor, ZONES, deckProblems, mullCost };
+  MT.State = { create, addPlayer, addSpectator, removeSpectator, apply, viewFor, ZONES, deckProblems, mullCost };
   MT.State._ = { log, pn, locate, moveCard, placeCard, draw, newCard, autoPlace, shuffleLib, cardName };
 })();
