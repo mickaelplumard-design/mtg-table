@@ -50,6 +50,12 @@ code { background: #000a; padding: 2px 8px; border-radius: 5px; letter-spacing: 
 .home-box .sub { color: var(--muted); margin: 0 0 20px; }
 .home-box label { display: grid; gap: 6px; margin-bottom: 16px; }
 .home-actions { display: grid; gap: 10px; }
+.home-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 0; }
+.home-tabs button { border-radius: 10px 10px 0 0; border-bottom: none; background: var(--bg2); color: var(--muted); padding: 10px 6px; }
+.home-tabs button.on { background: var(--bg); color: var(--text, #fff); border-color: var(--accent); font-weight: 600; }
+.home-pane { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--accent); border-radius: 0 0 10px 10px; background: var(--bg); }
+.home-pane[hidden] { display: none; }
+.home-pane p { margin: 0; font-size: 13px; }
 .join-row { display: flex; gap: 8px; }
 .join-row input { flex: 1; text-transform: uppercase; letter-spacing: 3px; min-width: 0; }
 

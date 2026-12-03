@@ -97,6 +97,16 @@
   nameInput.value = LS.get('mt.name', '');
   const qs = new URLSearchParams(location.search);
   if (qs.get('join')) { $('#codeInput').value = qs.get('join').toUpperCase(); }
+  function homeTab(t) {
+    document.querySelectorAll('[data-htab]').forEach((b) => { const on = b.dataset.htab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    document.querySelectorAll('[data-hpane]').forEach((p) => { p.hidden = p.dataset.hpane !== t; });
+    LS.set('mt.homeTab', t);
+  }
+  document.querySelectorAll('[data-htab]').forEach((b) => b.addEventListener('click', () => {
+    homeTab(b.dataset.htab);
+    if (b.dataset.htab === 'join' && nameInput.value.trim()) $('#codeInput').focus();
+  }));
+  homeTab(qs.get('join') ? 'join' : LS.get('mt.homeTab', 'create'));
   const saved = MT.Net.savedHost();
   if (saved && saved.state && Date.now() - saved.t < 7 * 864e5) {
     const b = $('#resumeBtn'); b.hidden = false;

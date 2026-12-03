@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Table Magic entre amis</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261203160829">
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -15,13 +15,21 @@
     <h1>Table Magic <span>entre amis</span></h1>
     <p class="sub">Importe tes decks, crée une salle, envoie le lien à tes amis. Gratuit, sans compte, sans installation.</p>
     <label>Ton pseudo <input id="nameInput" maxlength="30" placeholder="Ex. : Mickaël"></label>
-    <div class="home-actions">
-      <button id="createBtn" class="primary">Créer une partie</button>
+    <div class="home-tabs" role="tablist">
+      <button id="tabCreate" role="tab" data-htab="create">➕ Créer une partie</button>
+      <button id="tabJoin" role="tab" data-htab="join">🔗 Rejoindre une partie</button>
+    </div>
+    <div class="home-pane" data-hpane="create">
+      <p class="muted">Tu seras l’hôte : tu crées la salle, puis tu envoies le lien d’invitation à tes amis.</p>
+      <button id="createBtn" class="primary">Créer la partie</button>
+      <button id="resumeBtn" class="ghost" hidden></button>
+    </div>
+    <div class="home-pane" data-hpane="join" hidden>
+      <p class="muted">Entre le code donné par l’hôte (ou clique directement sur son lien d’invitation).</p>
       <div class="join-row">
         <input id="codeInput" maxlength="5" placeholder="CODE" autocomplete="off">
-        <button id="joinBtn">Rejoindre</button>
+        <button id="joinBtn" class="primary">Rejoindre</button>
       </div>
-      <button id="resumeBtn" class="ghost" hidden></button>
     </div>
     <p id="homeStatus" class="status"></p>
   </div>
@@ -104,11 +112,11 @@ Deck
   </div>
 </div>
 
-<script src="js/state.js"></script>
-<script src="js/rules.js"></script>
-<script src="js/deck.js"></script>
-<script src="js/lib.js"></script>
-<script src="js/net.js"></script>
-<script src="js/app.js"></script>
+<script src="js/state.js?v=20261203160829"></script>
+<script src="js/rules.js?v=20261203160829"></script>
+<script src="js/deck.js?v=20261203160829"></script>
+<script src="js/lib.js?v=20261203160829"></script>
+<script src="js/net.js?v=20261203160829"></script>
+<script src="js/app.js?v=20261203160829"></script>
 </body>
 </html>
