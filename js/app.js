@@ -177,7 +177,7 @@
       const p = V.players[pid];
       return `<li class="${p.online ? '' : 'off'}"><span class="dot" style="background:${p.color}"></span>
         <span class="grow"><b>${esc(p.name)}</b>${pid === V.order[0] ? ' <span class="muted">(hôte)</span>' : ''}${pid === PID ? ' <span class="muted">(toi)</span>' : ''}</span>
-        <span class="muted">${p.deck ? '🃏 ' + esc(p.deck.name) + (p.deck.author ? ' par ' + esc(p.deck.author) : '') + ' (' + p.deck.count + ')' + (V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : '') : 'pas encore de deck'}</span></li>`;
+        <span class="muted" ${p.deck ? `data-pdeck="${esc(pid)}"` : ''}>${p.deck ? '🃏 ' + esc(p.deck.name) + (p.deck.author ? ' par ' + esc(p.deck.author) : '') + ' (' + p.deck.count + ')' + (V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : '') : 'pas encore de deck'}</span></li>`;
     }).join('');
     const hc = $('#hostControls');
     if (isHost()) {
@@ -1023,22 +1023,28 @@
     top = Math.max(8, Math.min(innerHeight - h - 8, top));
     zoomEl.style.left = Math.max(8, left) + 'px'; zoomEl.style.top = top + 'px';
   }
-  document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden) placeZoom(e.clientX, e.clientY); });
+  document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden && !zoomEl.classList.contains('pinned')) placeZoom(e.clientX, e.clientY); });
   document.addEventListener('mouseover', (e) => {
-    const card = e.target.closest('.card[data-id], .sitem[data-key], #deckList li[data-deck]');
+    const card = e.target.closest('.card[data-id], .sitem[data-key], #deckList li[data-deck], [data-pdeck]');
     if (card === zoomFor) return;
     zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true;
     if (!card || !LS.get('mt.zoom', true) || drag) return;
-    if (card.dataset.deck) { // bibliothèque de decks : le ou les commandants
-      const dk = MT.Lib.get(card.dataset.deck); if (!dk) return;
-      const cmds = dk.cards.filter((x) => x.cmd).map((x) => dk.db[x.key]).filter(Boolean);
+    if (card.dataset.deck || card.dataset.pdeck) { // decks (bibliothèque ou liste des joueurs) : le ou les commandants, fixes à droite
+      let cmds = [];
+      if (card.dataset.deck) { const dk = MT.Lib.get(card.dataset.deck); if (dk) cmds = dk.cards.filter((x) => x.cmd).map((x) => dk.db[x.key]).filter(Boolean); }
+      else { const p = V && V.players[card.dataset.pdeck]; const dk = p && p.deck && MT.Lib.get(p.deck.id); cmds = (p && p.deck && p.deck.cmds) || (dk ? dk.cards.filter((x) => x.cmd).map((x) => dk.db[x.key]).filter(Boolean) : []); }
       if (!cmds.length) return;
       const html = cmds.map((d) => d.img ? `<img src="${esc(d.img)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div></div>`).join('');
-      const x = e.clientX, y = e.clientY;
-      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = html; zoomEl.classList.toggle('wide', cmds.length > 1); placeZoom(x, y); zoomEl.hidden = false; }, 250);
+      zoomT = setTimeout(() => {
+        if (zoomFor !== card) return;
+        zoomEl.innerHTML = html; zoomEl.classList.toggle('wide', cmds.length > 1); zoomEl.classList.add('pinned');
+        const w = cmds.length > 1 ? 520 : 300, h = cmds.length > 1 ? 363 : 418;
+        zoomEl.style.left = Math.max(8, innerWidth - w - 24) + 'px'; zoomEl.style.top = Math.max(8, (innerHeight - h) / 2) + 'px';
+        zoomEl.hidden = false;
+      }, 200);
       return;
     }
-    zoomEl.classList.remove('wide');
+    zoomEl.classList.remove('wide', 'pinned');
     const img = card.classList.contains('sitem') ? (DB[card.dataset.key] || {}).img : zoomImg(card);
     let html = img ? `<img src="${esc(img)}" alt="">` : '';
     if (!img) { // pas d'illustration (jeton…) : carte en texte

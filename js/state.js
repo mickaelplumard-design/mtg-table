@@ -521,7 +521,9 @@
       const rm = s.phase === 'game' && MT.Rules && MT.Rules.ruleMods ? MT.Rules.ruleMods(s, pid) : null;
       const topVis = rm && (rm.revealTop || (pid === viewer && rm.lookTop));
       v.players[pid] = Object.assign({}, p, {
-        deck: p.deck ? { id: p.deck.id, name: p.deck.name, author: p.deck.author, cmdN: p.deck.cards.filter((e) => e.cmd).reduce((t, e) => t + e.n, 0), count: p.deck.cards.reduce((t, e) => t + e.n, 0) } : null,
+        deck: p.deck ? { id: p.deck.id, name: p.deck.name, author: p.deck.author,
+          cmds: s.phase === 'game' ? undefined : p.deck.cards.filter((e) => e.cmd).map((e) => { const d = (p.deck.db || {})[e.key] || s.db[e.key] || {}; return { name: d.name, nameFr: d.nameFr, type: d.type, typeFr: d.typeFr, img: d.img }; }),
+          cmdN: p.deck.cards.filter((e) => e.cmd).reduce((t, e) => t + e.n, 0), count: p.deck.cards.reduce((t, e) => t + e.n, 0) } : null,
         zones: Object.fromEntries(ZONES.map((k) => [k, p.zones[k].slice()])),
         peek: pid === viewer ? p.peek : [],
       });

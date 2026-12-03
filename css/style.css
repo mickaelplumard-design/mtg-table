@@ -64,7 +64,7 @@ code { background: #000a; padding: 2px 8px; border-radius: 5px; letter-spacing: 
 .room-head { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--bg2); flex-wrap: wrap; }
 .room-head h2 { margin: 0; font-size: 20px; }
 .right { margin-left: auto; }
-.room-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px 20px; }
+.room-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 20px; }
 @media (max-width: 800px) { .room-cols { grid-template-columns: 1fr; padding: 12px 16px; } }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
 .panel h3 { margin: 0 0 12px; }
@@ -72,6 +72,7 @@ code { background: #000a; padding: 2px 8px; border-radius: 5px; letter-spacing: 
 .player-list li, .deck-list li { display: flex; align-items: center; gap: 10px; background: #0003; border-radius: 8px; padding: 8px 10px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .off { opacity: .45; }
+.player-list li .grow, .deck-list li .grow { min-width: 0; overflow-wrap: anywhere; }
 .deck-list li.sel { outline: 2px solid var(--accent); }
 .deck-list { max-height: 46vh; overflow: auto; padding: 2px; }
 .deck-list .by { color: var(--muted); font-size: 12.5px; }
