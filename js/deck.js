@@ -1,0 +1,291 @@
+// Lecture des listes de decks et récupération des cartes (en français si possible) via Scryfall.
+(function () {
+  const MT = (window.MT = window.MT || {});
+  const API = 'https://api.scryfall.com';
+  const CACHE_KEY = 'mt.cards.v1';
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // Scryfall demande ~10 requêtes/s maximum.
+  let nextSlot = 0;
+  async function sf(url, opts) {
+    const now = Date.now();
+    const wait = Math.max(0, nextSlot - now);
+    nextSlot = Math.max(now, nextSlot) + 110;
+    if (wait) await sleep(wait);
+    const r = await fetch(url, opts);
+    if (r.status === 429) { await sleep(1000); return sf(url, opts); }
+    return r.json();
+  }
+
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
+  MT.norm = norm;
+
+  // ---------- Lecture de la liste ----------
+  function parseList(text) {
+    const out = [];
+    let section = 'main';
+    for (const raw of String(text).split(/\r?\n/)) {
+      let line = raw.trim();
+      if (!line) continue;
+      const h = line.replace(/^\/\/\s*/, '').replace(/:$/, '').trim().toLowerCase();
+      if (/^(commander|commanders|commandant|commandants)(\s*\(\d+\))?$/.test(h)) { section = 'cmd'; continue; }
+      if (/^(deck|main|mainboard|maindeck|bibliotheque|bibliothèque|companion|compagnon|creatures?|créatures?|lands?|terrains?|spells?|sorts?)(\s*\(\d+\))?$/.test(h)) { section = 'main'; continue; }
+      if (/^(sideboard|réserve|reserve|maybeboard|considering|tokens|jetons)(\s*\(\d+\))?$/.test(h)) { section = 'skip'; continue; }
+      if (line.startsWith('//') || line.startsWith('#')) continue;
+      if (section === 'skip') continue;
+      if (/^SB:/i.test(line)) continue;
+      let n = 1, rest = line;
+      const m = line.match(/^(\d+)\s*x?\s+(.*)$/i);
+      if (m) { n = parseInt(m[1], 10); rest = m[2]; }
+      let cmd = section === 'cmd';
+      if (/\*CMDR\*/i.test(rest)) cmd = true;
+      rest = rest.replace(/\^[^^]*\^/g, '').replace(/\s\*[^*]+\*/g, '').replace(/\s#\S+/g, '').trim();
+      // Catégories Archidekt : [Commander{top}], [Ramp] ...
+      const cat = rest.match(/\s\[([^\]]*)\]\s*$/);
+      let set = null;
+      if (cat && !/^[A-Za-z0-9]{2,6}$/.test(cat[1])) {
+        if (/commander/i.test(cat[1])) cmd = true;
+        if (/maybeboard|sideboard/i.test(cat[1])) continue;
+        rest = rest.slice(0, cat.index).trim();
+      }
+      let sm = rest.match(/^(.*?)\s+\(([A-Za-z0-9]{2,6})\)(?:\s+\S+)?\s*$/) || rest.match(/^(.*?)\s+\[([A-Za-z0-9]{2,6})\](?:\s+\S+)?\s*$/);
+      if (sm) { rest = sm[1]; set = sm[2].toLowerCase(); }
+      rest = rest.trim();
+      if (!rest || n <= 0) continue;
+      out.push({ n, name: rest, set, cmd });
+    }
+    return out;
+  }
+
+  // ---------- Conversion Scryfall -> données de carte ----------
+  function faceImgs(c) {
+    if (c.image_uris) return [c.image_uris.normal, null];
+    if (c.card_faces && c.card_faces[0] && c.card_faces[0].image_uris)
+      return [c.card_faces[0].image_uris.normal, c.card_faces[1] && c.card_faces[1].image_uris ? c.card_faces[1].image_uris.normal : null];
+    return [null, null];
+  }
+  const faces = (c) => c.card_faces || [c];
+
+  function toData(en, fr) {
+    const p = fr || en;
+    const [img, imgBack] = faceImgs(p);
+    const F = faces(en), FF = fr ? faces(fr) : null;
+    const pick = (arr, k) => arr.map((f) => f[k]).filter(Boolean).join(' // ');
+    return {
+      key: en.oracle_id || en.id,
+      name: en.name,
+      nameFr: fr ? (fr.printed_name || pick(FF, 'printed_name') || null) : null,
+      img, imgBack,
+      type: en.type_line || pick(F, 'type_line'),
+      typeFr: fr ? (fr.printed_type_line || pick(FF, 'printed_type_line') || null) : null,
+      text: en.oracle_text != null ? en.oracle_text : F.map((f) => f.oracle_text || '').join('\n//\n'),
+      textFr: fr ? (fr.printed_text != null ? fr.printed_text : (FF.some((f) => f.printed_text) ? FF.map((f) => f.printed_text || '').join('\n//\n') : null)) : null,
+      cost: en.mana_cost != null && en.mana_cost !== '' ? en.mana_cost : (F[0].mana_cost || ''),
+      cmc: en.cmc || 0,
+      power: en.power != null ? en.power : F[0].power,
+      toughness: en.toughness != null ? en.toughness : F[0].toughness,
+      loyalty: en.loyalty != null ? en.loyalty : F[0].loyalty,
+      layout: en.layout,
+      faces: F.length > 1 ? F.map((f, i) => ({ name: f.name, nameFr: FF && FF[i] ? FF[i].printed_name : null, type: f.type_line, cost: f.mana_cost, text: f.oracle_text, power: f.power, toughness: f.toughness })) : null,
+    };
+  }
+
+  function goodImage(c) {
+    const s = c.image_status;
+    return s && s !== 'missing' && s !== 'placeholder';
+  }
+
+  // Renvoie l'impression française (ou undefined si la recherche a échoué, null s'il n'en existe pas)
+  async function frenchPrint(en, set) {
+    const q = `oracleid:${en.oracle_id} lang:fr`;
+    const j = await sf(`${API}/cards/search?q=${encodeURIComponent(q)}&unique=prints&order=released&dir=desc&include_extras=true&include_variations=true`);
+    if (!j) return undefined;
+    if (j.object === 'error') return j.code === 'not_found' ? null : undefined;
+    if (!j.data || !j.data.length) return null;
+    const ok = j.data.filter(goodImage);
+    const pickFrom = ok.length ? ok : j.data;
+    return (set && pickFrom.find((c) => c.set === set)) || pickFrom.find((c) => c.image_status === 'highres_scan') || pickFrom[0];
+  }
+  // Données françaises : nom/texte de l'impression française, image française si elle existe, sinon anglaise.
+  function withFr(en, fr) {
+    if (!fr) { const d = toData(en, null); d.noFr = fr === null ? Date.now() : 0; return d; }
+    const d = toData(en, fr);
+    if (!goodImage(fr)) { const [img, imgBack] = faceImgs(en); d.img = img; d.imgBack = imgBack; }
+    return d;
+  }
+
+  function loadCache() { try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || { names: {}, db: {} }; } catch (e) { return { names: {}, db: {} }; } }
+  function saveCache(c) { try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch (e) { /* plein : tant pis */ } }
+
+  // entries: [{n,name,set,cmd}] -> {cards:[{key,n,cmd}], db, missing:[noms]}
+  async function resolve(entries, progress) {
+    progress = progress || (() => {});
+    const cache = loadCache();
+    const byName = new Map(); // nom normalisé -> key
+    const missing = [];
+    const todo = [];
+    for (const e of entries) {
+      const k = norm(e.name);
+      const cd = cache.names[k] && cache.db[cache.names[k]];
+      // Une carte restée en anglais est retentée (sauf si Scryfall a confirmé qu'elle n'existe pas en français, il y a moins de 30 jours)
+      if (cd && (cd.nameFr || (cd.noFr && Date.now() - cd.noFr < 30 * 864e5))) byName.set(k, cache.names[k]);
+      else if (!todo.find((t) => norm(t.name) === k)) todo.push(e);
+    }
+    // 1) noms anglais en lot
+    const enFound = new Map(); // nom normalisé -> carte anglaise
+    for (let i = 0; i < todo.length; i += 75) {
+      const batch = todo.slice(i, i + 75);
+      progress(`Recherche des cartes… (${Math.min(i + 75, todo.length)}/${todo.length})`);
+      const j = await sf(`${API}/cards/collection`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifiers: batch.map((e) => ({ name: e.name.split('/')[0].trim() })) }),
+      });
+      const idx = new Map();
+      for (const c of (j.data || [])) {
+        idx.set(norm(c.name), c);
+        for (const f of faces(c)) idx.set(norm(f.name), c);
+      }
+      for (const e of batch) {
+        const k = norm(e.name);
+        const c = idx.get(k) || idx.get(norm(e.name.split('//')[0]));
+        if (c) enFound.set(k, c);
+      }
+    }
+    // 2) les autres : peut-être des noms français
+    const frDirect = new Map();
+    for (const e of todo) {
+      const k = norm(e.name);
+      if (enFound.has(k)) continue;
+      progress(`Recherche de « ${e.name} »…`);
+      const j = await sf(`${API}/cards/search?q=${encodeURIComponent(`lang:fr "${e.name.replace(/"/g, '')}"`)}&unique=prints&include_extras=true`);
+      const list = (j && j.data) || [];
+      const hit = list.find((c) => norm(c.printed_name) === k || faces(c).some((f) => norm(f.printed_name) === k)) || null;
+      if (hit) { frDirect.set(k, hit); continue; }
+      missing.push(e.name);
+    }
+    // 3) version française de chaque carte anglaise
+    let done = 0;
+    const total = enFound.size + frDirect.size;
+    for (const [k, en] of enFound) {
+      progress(`Cartes en français… (${++done}/${total})`);
+      const e = todo.find((t) => norm(t.name) === k);
+      let fr;
+      try { fr = await frenchPrint(en, e && e.set); } catch (err) { fr = undefined; }
+      const d = withFr(en, fr);
+      cache.db[d.key] = d; cache.names[k] = d.key; byName.set(k, d.key);
+    }
+    for (const [k, fr] of frDirect) {
+      progress(`Cartes en français… (${++done}/${total})`);
+      // Les cartes non anglaises de Scryfall contiennent aussi le texte Oracle anglais.
+      const d = toData(fr, goodImage(fr) ? fr : null);
+      if (!d.nameFr) d.nameFr = fr.printed_name || null;
+      cache.db[d.key] = d; cache.names[k] = d.key; byName.set(k, d.key);
+    }
+    saveCache(cache);
+    // Assemblage
+    const cards = [];
+    const db = {};
+    for (const e of entries) {
+      const key = byName.get(norm(e.name));
+      if (!key) continue;
+      db[key] = cache.db[key];
+      const ex = cards.find((c) => c.key === key && c.cmd === e.cmd);
+      if (ex) ex.n += e.n; else cards.push({ key, n: e.n, cmd: e.cmd });
+    }
+    return { cards, db, missing };
+  }
+
+  // Re-traduit les cartes d'un deck restées en anglais. Renvoie le nombre de cartes corrigées.
+  async function refreshFr(db, progress) {
+    const keys = Object.keys(db).filter((k) => !/^tok:/.test(k) && db[k] && !db[k].nameFr && !(db[k].noFr && Date.now() - db[k].noFr < 30 * 864e5));
+    let fixed = 0; let i = 0;
+    const cache = loadCache();
+    for (const k of keys) {
+      if (progress) progress(++i, keys.length);
+      let fr;
+      try { fr = await frenchPrint({ oracle_id: k }, null); } catch (e) { fr = undefined; }
+      if (fr === undefined) continue;
+      if (fr === null) { db[k].noFr = Date.now(); continue; }
+      const old = db[k];
+      const d = toData(fr, fr); // les objets non anglais de Scryfall contiennent aussi les champs Oracle
+      // On garde les données anglaises (moteur) et on ajoute le français
+      old.nameFr = d.nameFr; old.typeFr = d.typeFr; old.textFr = d.textFr;
+      if (goodImage(fr)) { old.img = d.img; old.imgBack = d.imgBack || old.imgBack; }
+      if (old.faces && d.faces) old.faces.forEach((f, j) => { if (d.faces[j]) f.nameFr = d.faces[j].nameFr; });
+      delete old.noFr;
+      cache.db[k] = old; fixed++;
+    }
+    saveCache(cache);
+    return fixed;
+  }
+
+  // Autres impressions (illustrations) d'une carte, en français en priorité.
+  async function prints(key) {
+    const j = await sf(`${API}/cards/search?q=${encodeURIComponent(`oracleid:${key} (lang:fr or lang:en)`)}&unique=prints&include_multilingual=true&include_extras=true&order=released`);
+    const list = ((j && j.data) || []).filter(goodImage);
+    const byArt = new Map();
+    for (const c of list) {
+      const art = c.illustration_id || (c.card_faces && c.card_faces[0].illustration_id) || c.id;
+      const prev = byArt.get(art);
+      if (!prev || (prev.lang !== 'fr' && c.lang === 'fr')) byArt.set(art, c);
+    }
+    return [...byArt.values()].map((c) => { const [img, imgBack] = faceImgs(c); return { img, imgBack, set: c.set_name, lang: c.lang, artist: c.artist, year: (c.released_at || '').slice(0, 4) }; });
+  }
+
+  // Noms français des jetons courants (Scryfall n'a presque pas de jetons en français)
+  const TOKEN_FR = {
+    'tresor': 'Treasure', 'nourriture': 'Food', 'indice': 'Clue', 'sang': 'Blood', 'carte': 'Map', 'carte au tresor': 'Map', 'pouvoir': 'Powerstone', 'pierre de pouvoir': 'Powerstone',
+    'zombie': 'Zombie', 'soldat': 'Soldier', 'esprit': 'Spirit', 'gobelin': 'Goblin', 'elfe': 'Elf Warrior', 'elfe guerrier': 'Elf Warrior', 'saprobionte': 'Saproling', 'saproling': 'Saproling',
+    'bete': 'Beast', 'ange': 'Angel', 'dragon': 'Dragon', 'chat': 'Cat', 'chien': 'Dog', 'loup': 'Wolf', 'oiseau': 'Bird', 'vampire': 'Vampire', 'humain': 'Human', 'insecte': 'Insect',
+    'serpent': 'Snake', 'golem': 'Golem', 'thopter': 'Thopter', 'thoptere': 'Thopter', 'servo': 'Servo', 'chevalier': 'Knight', 'guerrier': 'Warrior', 'clerc': 'Cleric', 'pirate': 'Pirate',
+    'dinosaure': 'Dinosaur', 'demon': 'Demon', 'elementaire': 'Elemental', 'hydre': 'Hydra', 'kraken': 'Kraken', 'ours': 'Bear', 'rat': 'Rat', 'squelette': 'Skeleton', 'chauve-souris': 'Bat',
+    'ecureuil': 'Squirrel', 'lapin': 'Rabbit', 'faerie': 'Faerie', 'fee': 'Faerie', 'construction': 'Construct', 'germe': 'Germ', 'plante': 'Plant', 'spectre': 'Spirit', 'ogre': 'Ogre', 'gremlin': 'Gremlin',
+    'homoncule': 'Homunculus', 'myr': 'Myr', 'citoyen': 'Citizen', 'drake': 'Drake', 'wurm': 'Wurm', 'guivre': 'Wurm', 'eldrazi': 'Eldrazi Spawn', 'rejeton': 'Eldrazi Spawn', 'scion': 'Eldrazi Scion',
+    'copie': 'Copy', 'monarque': 'The Monarch', 'initiative': 'The Initiative', 'energie': 'Energy Reserve', 'emblème': 'Emblem', 'embleme': 'Emblem', 'role': 'Role', 'incubateur': 'Incubator',
+  };
+  const TOKEN_EN_FR = {}; for (const k in TOKEN_FR) if (!TOKEN_EN_FR[TOKEN_FR[k]]) TOKEN_EN_FR[TOKEN_FR[k]] = k.charAt(0).toUpperCase() + k.slice(1);
+  Object.assign(TOKEN_EN_FR, { Treasure: 'Trésor', Clue: 'Indice', Beast: 'Bête', Angel: 'Ange', Demon: 'Démon', Elemental: 'Élémentaire', Squirrel: 'Écureuil', Faerie: 'Faerie', Construct: 'Construction', Dinosaur: 'Dinosaure', 'Elf Warrior': 'Elfe guerrier', Saproling: 'Saprobionte', Thopter: 'Thoptère', Skeleton: 'Squelette', 'Eldrazi Spawn': 'Rejeton eldrazi', Map: 'Carte', Powerstone: 'Pierre de pouvoir', Copy: 'Copie' });
+  // Recherche de jetons pour la fenêtre « Créer un jeton » (en français ou en anglais)
+  async function searchTokens(text) {
+    const k0 = norm(text);
+    const en = TOKEN_FR[k0] || TOKEN_FR[k0.replace(/s$/, '')] || TOKEN_FR[k0.replace(/x$/, '')];
+    if (en) text = en;
+    const q = `t:token ${/^[\w\s'-]+$/.test(text) ? `name:"${text}"` : `"${text}"`}`;
+    const j = await sf(`${API}/cards/search?q=${encodeURIComponent(q)}&include_extras=true&unique=cards`);
+    let list = (j && j.data) || [];
+    if (!list.length) {
+      const j2 = await sf(`${API}/cards/search?q=${encodeURIComponent(`t:token lang:fr "${text}"`)}&include_extras=true&unique=cards`);
+      list = (j2 && j2.data) || [];
+    }
+    const k = norm(text);
+    list.sort((a, b) => (norm(a.name) === k || norm(a.printed_name) === k ? 0 : a.card_faces ? 2 : 1) - (norm(b.name) === k || norm(b.printed_name) === k ? 0 : b.card_faces ? 2 : 1));
+    return list.slice(0, 30).map((c) => {
+      const d = toData(c, null); d.key = 'tok:' + c.id;
+      const fr = TOKEN_EN_FR[c.name] || (c.card_faces ? null : null);
+      if (fr) { d.nameFr = fr; d.typeFr = String(d.type || '').replace(/^Token\b/, 'Jeton').replace(/\bCreature\b/, 'créature').replace(/\bArtifact\b/, 'artefact').replace(/\bEnchantment\b/, 'enchantement').replace(new RegExp('\\b' + c.name + '\\b'), fr); }
+      return d;
+    });
+  }
+
+  // Illustration d'un jeton créé par le moteur (nom anglais, force / endurance, couleurs)
+  const tokArtCache = {};
+  async function findTokenArt(d) {
+    const name = String(d.name || '').trim(); if (!name || name === 'Jeton') return null;
+    const ck = d.key; if (ck in tokArtCache) return tokArtCache[ck];
+    const pt = d.power != null && d.power !== '' ? ` pow=${d.power} tou=${d.toughness}` : '';
+    const col = d.colors ? ` c=${d.colors || 'c'}` : '';
+    const kw = /flying/i.test(d.text || '') ? ' o:flying' : '';
+    const tries = [`t:token !"${name}"${pt}${col}${kw}`, `t:token !"${name}"${pt}${col}`, `t:token !"${name}"${pt}`, `t:token !"${name}"`, `t:token t:"${name}"${pt}${col}`];
+    let img = null;
+    for (const q of tries) {
+      const j = await sf(`${API}/cards/search?q=${encodeURIComponent(q)}&include_extras=true&unique=cards&order=released&dir=desc`);
+      const c = j && j.data && j.data.find((x) => faceImgs(x)[0]);
+      if (c) { img = faceImgs(c)[0]; break; }
+    }
+    tokArtCache[ck] = img;
+    return img;
+  }
+
+  MT.Deck = { parseList, resolve, searchTokens, refreshFr, prints, findTokenArt };
+})();

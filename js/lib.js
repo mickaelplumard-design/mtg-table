@@ -1,0 +1,107 @@
+// Bibliothèque de decks partagée : tous les decks importés par n'importe qui restent en mémoire
+// (IndexedDB du navigateur) et se copient automatiquement entre amis quand ils sont dans la même salle.
+(function () {
+  const MT = (window.MT = window.MT || {});
+  const DBN = 'mtgtable', STORE = 'kv', KEY = 'decks';
+  let decks = [];          // {id, v, name, author, authorUid, cards, db, text, count} ou {id, v, deleted:true}
+  const listeners = [];
+  let idb = null, saveT = null;
+
+  function uid() {
+    let u = localStorage.getItem('mt.uid');
+    if (!u) { u = 'u' + Math.random().toString(36).slice(2, 12); localStorage.setItem('mt.uid', u); }
+    return u;
+  }
+  function openDb() {
+    return new Promise((res) => {
+      try {
+        const r = indexedDB.open(DBN, 1);
+        r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+  }
+  function readAll() {
+    return new Promise((res) => {
+      if (!idb) return res(null);
+      try {
+        const r = idb.transaction(STORE, 'readonly').objectStore(STORE).get(KEY);
+        r.onsuccess = () => res(r.result || null); r.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+  }
+  function save() {
+    clearTimeout(saveT);
+    saveT = setTimeout(() => {
+      if (idb) { try { idb.transaction(STORE, 'readwrite').objectStore(STORE).put(decks, KEY); return; } catch (e) { /* repli */ } }
+      try { localStorage.setItem('mt.lib', JSON.stringify(decks)); } catch (e) { console.warn('Stockage plein', e); }
+    }, 200);
+  }
+  const notify = () => listeners.forEach((f) => { try { f(); } catch (e) { console.warn(e); } });
+  const count = (d) => (d.cards || []).reduce((t, e) => t + e.n, 0);
+
+  async function load() {
+    idb = await openDb();
+    let list = await readAll();
+    if (!list) { try { list = JSON.parse(localStorage.getItem('mt.lib') || 'null'); } catch (e) { list = null; } }
+    decks = Array.isArray(list) ? list : [];
+    // Reprise des anciens decks (version précédente du site)
+    let old = null; try { old = JSON.parse(localStorage.getItem('mt.decks') || 'null'); } catch (e) { /* ignore */ }
+    if (Array.isArray(old) && old.length) {
+      const me = (() => { try { return JSON.parse(localStorage.getItem('mt.name')) || 'Moi'; } catch (e) { return 'Moi'; } })();
+      for (const d of old) if (!decks.some((x) => x.id === d.id)) decks.push(Object.assign({}, d, { v: +String(d.id).slice(1) || Date.now(), author: me, authorUid: uid(), count: count(d) }));
+      try { localStorage.removeItem('mt.decks'); } catch (e) { /* ignore */ }
+      save();
+    }
+    notify();
+    return decks;
+  }
+
+  function all() { return decks.filter((d) => !d.deleted); }
+  function get(id) { return decks.find((d) => d.id === id && !d.deleted) || null; }
+  function add(d) {
+    const deck = Object.assign({}, d, { id: d.id || 'd' + Date.now() + Math.random().toString(36).slice(2, 6), v: Date.now(), authorUid: uid(), count: count(d) });
+    decks.push(deck); save(); notify();
+    return deck;
+  }
+  // Modifie un deck (nouvelle version, qui sera partagée)
+  function update(id, patch) {
+    const i = decks.findIndex((d) => d.id === id && !d.deleted); if (i < 0) return null;
+    const d = Object.assign({}, decks[i], patch, { v: Date.now() });
+    d.count = count(d);
+    decks[i] = d; save(); notify();
+    return d;
+  }
+  function remove(id) {
+    const i = decks.findIndex((d) => d.id === id); if (i < 0) return null;
+    const d = decks[i];
+    if (d.authorUid !== uid()) return null; // on ne supprime que ses propres decks
+    decks[i] = { id, v: Date.now(), deleted: true };
+    save(); notify();
+    return decks[i];
+  }
+  // Index pour la synchro : [[id, version], …]
+  function index() { return decks.map((d) => [d.id, d.v]); }
+  // Decks que l'autre n'a pas (ou en version plus ancienne)
+  function missingFor(idx) {
+    const theirs = new Map((idx || []).map(([id, v]) => [id, v]));
+    return decks.filter((d) => !(theirs.get(d.id) >= d.v));
+  }
+  // Fusionne des decks reçus ; renvoie ceux qui étaient nouveaux
+  function merge(list) {
+    const changed = [];
+    for (const d of list || []) {
+      if (!d || typeof d.id !== 'string' || typeof d.v !== 'number') continue;
+      if (!d.deleted && (!Array.isArray(d.cards) || typeof d.db !== 'object')) continue;
+      const i = decks.findIndex((x) => x.id === d.id);
+      if (i < 0) { decks.push(d); changed.push(d); }
+      else if (d.v > decks[i].v) { decks[i] = d; changed.push(d); }
+    }
+    if (changed.length) { save(); notify(); }
+    return changed;
+  }
+  function onChange(fn) { listeners.push(fn); }
+
+  MT.Lib = { load, all, get, add, update, remove, index, missingFor, merge, onChange, uid };
+})();

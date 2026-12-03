@@ -1,0 +1,1591 @@
+// Interface : accueil, salon, table de jeu.
+(function () {
+  const MT = window.MT;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('Stockage du navigateur plein.'); } },
+  };
+  let PID = sessionStorage.getItem('mt.pid');
+  if (!PID) { PID = 'p' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('mt.pid', PID); }
+  const setPid = (id) => { PID = id; sessionStorage.setItem('mt.pid', id); };
+
+  let net = null, V = null, DB = {}, modal = null, hoverId = null, lastLogSeq = -1, autoDeckSent = false, artsSent = false;
+  MT.Lib.load();
+
+  // ---------- Petits utilitaires ----------
+  let toastT;
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+  function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; }
+  let manualNext = false;
+  const act = (a) => net && net.dispatch(manualNext && !a.manual ? Object.assign({ manual: true }, a) : a);
+  const actM = (a) => act(Object.assign({ manual: true }, a));
+  // Exécute une action de menu comme « correction manuelle »
+  const asManual = (fn) => () => { manualNext = true; try { fn(); } finally { manualNext = false; } };
+  const strict = () => V && V.phase === 'game' && V.strict !== false;
+  const me = () => V && V.players[PID];
+  const isHost = () => net && net.isHost;
+  const cname = (key) => { const d = DB[key]; return d ? (d.nameFr || d.name) : 'carte inconnue'; };
+  const inviteLink = () => location.origin + location.pathname + '?join=' + net.code;
+  function locate(id) {
+    for (const pid of V.order) { const z = V.players[pid].zones; for (const k in z) { const i = z[k].indexOf(id); if (i >= 0) return { pid, zone: k, i }; } }
+    return null;
+  }
+  const askNum = (q, d) => { const r = prompt(q, d); if (r == null) return null; const n = parseInt(r, 10); return n > 0 ? n : null; };
+
+  // ---------- Accueil ----------
+  const nameInput = $('#nameInput');
+  nameInput.value = LS.get('mt.name', '');
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('join')) { $('#codeInput').value = qs.get('join').toUpperCase(); }
+  const saved = MT.Net.savedHost();
+  if (saved && saved.state && Date.now() - saved.t < 7 * 864e5) {
+    const b = $('#resumeBtn'); b.hidden = false;
+    b.textContent = `Reprendre ma partie ${saved.code} (${saved.state.order.length} joueur·s)`;
+  }
+  function getName() {
+    const n = nameInput.value.trim();
+    if (!n) { $('#homeStatus').textContent = 'Choisis d’abord un pseudo.'; nameInput.focus(); return null; }
+    LS.set('mt.name', n); return n;
+  }
+  let lastStatus = ['', ''];
+  function status(text, kind) {
+    lastStatus = [text, kind];
+    for (const el of [$('#homeStatus'), $('#roomStatus'), $('#gameStatus')]) if (el) { el.textContent = text; el.className = 'status ' + (kind || ''); }
+  }
+  function startHost(code, state) {
+    const prev = state && state.hostPid && state.players[state.hostPid];
+    const name = prev ? prev.name : getName(); if (!name) return;
+    if (prev) setPid(state.hostPid);
+    net = MT.Net.host({ code, state, pid: PID, name, onState, onStatus: status });
+    history.replaceState(null, '', location.pathname);
+  }
+  $('#createBtn').onclick = () => startHost(null, null);
+  $('#resumeBtn').onclick = () => startHost(saved.code, saved.state);
+  $('#joinBtn').onclick = () => {
+    const name = getName(); if (!name) return;
+    const code = $('#codeInput').value.trim().toUpperCase();
+    if (code.length < 4) { $('#homeStatus').textContent = 'Entre le code de la partie.'; return; }
+    const last = LS.get('mt.lastjoin', null);
+    if (last && last.code === code && !sessionStorage.getItem('mt.joined')) setPid(last.pid);
+    sessionStorage.setItem('mt.joined', '1');
+    LS.set('mt.lastjoin', { code, pid: PID });
+    status('Connexion à la partie…', 'warn');
+    net = MT.Net.join({ code, pid: PID, name, onState, onStatus: status });
+  };
+  $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBtn').click(); });
+
+  // Jetons créés par le moteur : l'hôte va chercher leur illustration sur Scryfall.
+  const tokArtTried = new Set();
+  function fetchTokenArts() {
+    for (const k in DB) {
+      const d = DB[k];
+      if (!/^tok:/.test(k) || !d || d.img || tokArtTried.has(k)) continue;
+      tokArtTried.add(k);
+      MT.Deck.findTokenArt(d).then((img) => { if (img) act({ type: 'tokenArt', key: k, img }); }).catch(() => {});
+    }
+  }
+  function onState(view, db) {
+    V = view; DB = db;
+    if (isHost()) fetchTokenArts();
+    if (V.phase === 'lobby') { show('room'); renderRoom(); }
+    else { show('game'); renderGame(); }
+    if (V.lastWarn && V.lastWarn.pid === PID && V.lastWarn.t > lastWarnT) {
+      lastWarnT = V.lastWarn.t;
+      toast(String(V.lastWarn.msg || '').replace(/§\d+/g, 'la carte'));
+    }
+    if (me() && !artsSent) { artsSent = true; const a = LS.get('mt.arts', {}); if (Object.keys(a).length) act({ type: 'setArts', arts: a }); }
+    if (V.phase === 'lobby' && me() && !autoDeckSent && (!me().deck || me().deck.id === LS.get('mt.selDeck', null))) {
+      const d = MT.Lib.get(LS.get('mt.selDeck', null));
+      if (d) pickDeck(d);
+    }
+  }
+
+  // ---------- Salon ----------
+  function renderRoom() {
+    $('#roomCode').textContent = net.code;
+    $('#playerList').innerHTML = V.order.map((pid) => {
+      const p = V.players[pid];
+      return `<li class="${p.online ? '' : 'off'}"><span class="dot" style="background:${p.color}"></span>
+        <span class="grow"><b>${esc(p.name)}</b>${pid === V.order[0] ? ' <span class="muted">(hôte)</span>' : ''}${pid === PID ? ' <span class="muted">(toi)</span>' : ''}</span>
+        <span class="muted">${p.deck ? '🃏 ' + esc(p.deck.name) + (p.deck.author ? ' par ' + esc(p.deck.author) : '') + ' (' + p.deck.count + ')' + (V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : '') : 'pas encore de deck'}</span></li>`;
+    }).join('');
+    const hc = $('#hostControls');
+    if (isHost()) {
+      if (!hc.dataset.built) {
+        hc.dataset.built = '1';
+        hc.innerHTML = `<label>Points de vie de départ <select id="lifeSel"><option value="auto">Auto : 20 à 2 joueurs, 40 à 3 ou plus</option><option value="20">20</option><option value="30">30</option><option value="40">40 (règles multijoueur, même à 2)</option></select></label>
+          <span class="muted" id="lifeInfo"></span>
+          <label title="Désactivé : on peut tout déplacer / engager librement, comme sur une vraie table"><input type="checkbox" id="strictChk" checked> Règles strictes (pas de manipulation libre)</label>
+          <button id="startBtn" class="primary">Lancer la partie</button>`;
+        $('#lifeSel').onchange = (e) => act({ type: 'setLife', life: e.target.value === 'auto' ? 'auto' : +e.target.value });
+        $('#strictChk').onchange = (e) => act({ type: 'setStrict', on: e.target.checked });
+        $('#startBtn').onclick = () => {
+          if (!V.order.some((pid) => V.players[pid].deck)) { toast('Il faut au moins un deck.'); return; }
+          const cmdMode = V.cmdMode; const block = [], warnL = [];
+          for (const pid of V.order) {
+            const p = V.players[pid]; if (!p.deck) continue;
+            if (cmdMode && !p.deck.cmdN) block.push(`${p.name} : le deck « ${p.deck.name} » n’a pas de commandant (bouton 👑).`);
+            else if (cmdMode && p.deck.cmdN > 2) block.push(`${p.name} : ${p.deck.cmdN} commandants (2 maximum).`);
+            else if (cmdMode && p.deck.count !== 100) warnL.push(`${p.name} : ${p.deck.count} cartes au lieu de 100.`);
+            else if (!cmdMode && p.deck.count < 60) warnL.push(`${p.name} : seulement ${p.deck.count} cartes (60 minimum).`);
+          }
+          if (block.length) { alert('Impossible de lancer la partie (format Commander) :\n\n' + block.join('\n')); return; }
+          if (warnL.length && !confirm('Attention :\n\n' + warnL.join('\n') + '\n\nLancer quand même ?')) return;
+          act({ type: 'start' });
+        };
+      }
+      $('#lifeSel').value = V.lifeAuto ? 'auto' : String(V.startLife);
+      const np = V.order.filter((q) => V.players[q].deck).length;
+      $('#lifeInfo').textContent = `→ ${V.startLife} PV · ${np === 2 && V.startLife < 30 ? 'le premier joueur ne pioche pas' : 'le premier joueur pioche'} · 1er mulligan gratuit`;
+      $('#strictChk').checked = V.strict !== false;
+    } else hc.innerHTML = '<span class="muted">En attente du lancement par l’hôte…</span>';
+    renderDeckList();
+  }
+  const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  function renderDeckList() {
+    const Lib = MT.Lib; const all = Lib.all(); const myUid = Lib.uid();
+    const sel = LS.get('mt.selDeck', null);
+    const q = norm($('#deckSearch').value.trim());
+    const who = $('#deckWho').value;
+    const inUse = {}; if (V) for (const pid of V.order) { const p = V.players[pid]; if (p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push(p.name); }
+    const list = all.filter((d) => (who !== 'mine' || d.authorUid === myUid) && (!q || norm(d.name).includes(q) || norm(d.author).includes(q)))
+      .sort((a, b) => (b.id === sel) - (a.id === sel) || (b.authorUid === myUid) - (a.authorUid === myUid) || norm(a.name).localeCompare(norm(b.name)));
+    $('#deckCount').textContent = `(${all.length})`;
+    $('#deckList').innerHTML = list.length ? list.map((d) => {
+      const mine = d.authorUid === myUid;
+      const cmds = d.cards.filter((e) => e.cmd).map((e) => (d.db[e.key] || {}).nameFr || (d.db[e.key] || {}).name).filter(Boolean);
+      const cmdTxt = cmds.length ? ' · 👑 ' + cmds.map(esc).join(' + ') : (d.count >= 90 || (V && V.cmdMode) ? ' · <span class="warn">⚠ pas de commandant</span>' : '');
+      return `<li class="${d.id === sel ? 'sel' : ''} ${inUse[d.id] ? 'inuse' : ''}" title="${esc(d.name)} par ${esc(d.author || '?')}">
+        <span class="grow"><b>${esc(d.name)}</b> <span class="by">par <b>${esc(d.author || '?')}</b>${mine ? ' (toi)' : ''} · ${d.count || 0} cartes${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
+        <button class="small ghost" data-view="${d.id}" title="Voir la liste">👁</button>
+        <button class="small ghost" data-cmdpick="${d.id}" title="Choisir le commandant">👑</button>
+        <button class="small ${d.id === sel ? 'primary' : ''}" data-pick="${d.id}">${d.id === sel ? 'Choisi ✓' : 'Choisir'}</button>
+        ${mine ? `<button class="small ghost" data-del="${d.id}" title="Supprimer (pour tout le monde)">🗑</button>` : ''}</li>`;
+    }).join('') : `<li class="muted">${all.length ? 'Aucun deck ne correspond.' : 'Aucun deck. Importe ta liste ci-dessous.'}</li>`;
+    $('#importBox').open = $('#importBox').open || !all.length;
+  }
+  $('#deckSearch').oninput = () => renderDeckList();
+  $('#deckWho').onchange = () => renderDeckList();
+  const frTried = new Set();
+  let sentDeckV = null;
+  function pickDeck(d) {
+    LS.set('mt.selDeck', d.id); autoDeckSent = true; sentDeckV = d.v;
+    act({ type: 'setDeck', id: d.id, name: d.name, author: d.author, cards: d.cards, db: d.db });
+    // Cartes restées en anglais : on retente la traduction en arrière-plan
+    const en = Object.keys(d.db || {}).filter((k) => !/^tok:/.test(k) && d.db[k] && !d.db[k].nameFr && !(d.db[k].noFr && Date.now() - d.db[k].noFr < 30 * 864e5));
+    if (en.length && !frTried.has(d.id)) {
+      frTried.add(d.id);
+      const db = JSON.parse(JSON.stringify(d.db));
+      toast(`Traduction de ${en.length} carte(s) restée(s) en anglais…`);
+      MT.Deck.refreshFr(db).then((fixed) => {
+        const nd = MT.Lib.update(d.id, { db }); if (!nd) return;
+        if (net && net.shareDecks) net.shareDecks([nd]);
+        if (LS.get('mt.selDeck', null) === d.id && V && V.phase === 'lobby') act({ type: 'setDeck', id: nd.id, name: nd.name, author: nd.author, cards: nd.cards, db: nd.db });
+        const still = Object.keys(db).filter((k) => !/^tok:/.test(k) && !db[k].nameFr).map((k) => db[k].name);
+        if (fixed) toast(`${fixed} carte(s) traduite(s) en français.`);
+        if (still.length) console.info('Sans version française sur Scryfall :', still);
+      }).catch(() => {});
+    }
+  }
+  $('#deckList').onclick = (e) => {
+    const pick = e.target.closest('[data-pick]'), del = e.target.closest('[data-del]'), view = e.target.closest('[data-view]'), cp = e.target.closest('[data-cmdpick]');
+    if (cp) { const d = MT.Lib.get(cp.dataset.cmdpick); if (d) openModal({ type: 'cmdPick', deckId: d.id, static: true }); return; }
+    if (pick) { const d = MT.Lib.get(pick.dataset.pick); if (d) { pickDeck(d); renderDeckList(); } }
+    else if (view) { const d = MT.Lib.get(view.dataset.view); if (d) openModal({ type: 'deckView', deck: d, static: true }); }
+    else if (del) {
+      const d = MT.Lib.get(del.dataset.del);
+      if (d && confirm(`Supprimer le deck « ${d.name} » ? Il disparaîtra aussi chez tes amis.`)) {
+        const t = MT.Lib.remove(d.id); if (t && net && net.shareDecks) net.shareDecks([t]);
+        if (LS.get('mt.selDeck', null) === d.id) LS.set('mt.selDeck', null);
+        renderDeckList();
+      }
+    }
+  };
+  MT.Lib.onChange(() => {
+    if (!$('#room').hidden) renderDeckList();
+    // Mon deck choisi a été modifié (commandant, traduction…) : on renvoie la nouvelle version
+    const d = MT.Lib.get(LS.get('mt.selDeck', null));
+    if (d && V && V.phase === 'lobby' && me() && sentDeckV !== d.v) pickDeck(d);
+  });
+  $('#importBtn').onclick = async () => {
+    const text = $('#deckText').value;
+    const name = $('#deckName').value.trim() || 'Mon deck';
+    const st = $('#importStatus');
+    const entries = MT.Deck.parseList(text);
+    if (!entries.length) { st.textContent = 'Aucune carte trouvée dans la liste.'; st.className = 'status err'; return; }
+    $('#importBtn').disabled = true;
+    st.className = 'status warn';
+    try {
+      const res = await MT.Deck.resolve(entries, (m) => { st.textContent = m; });
+      if (!res.cards.length) throw new Error('Aucune carte reconnue.');
+      const author = LS.get('mt.name', '') || (me() && me().name) || 'Anonyme';
+      const deck = MT.Lib.add({ name, author, text, cards: res.cards, db: res.db });
+      if (net && net.shareDecks) net.shareDecks([deck]);
+      pickDeck(deck);
+      const nCmd = deck.cards.filter((x) => x.cmd).length;
+      if (!nCmd && (deck.count >= 90 || (V && V.cmdMode))) { openModal({ type: 'cmdPick', deckId: deck.id, static: true }); }
+      const n = res.cards.reduce((t, e) => t + e.n, 0);
+      const fr = Object.values(res.db).filter((d) => d.nameFr).length;
+      st.className = res.missing.length ? 'status warn' : 'status ok';
+      st.innerHTML = `Deck importé : ${n} cartes (${fr}/${Object.keys(res.db).length} en français).` +
+        (res.missing.length ? `<br>Introuvables : ${res.missing.map(esc).join(', ')}` : '');
+      $('#deckText').value = ''; $('#deckName').value = '';
+      renderDeckList();
+    } catch (err) {
+      st.className = 'status err'; st.textContent = 'Erreur : ' + err.message;
+    } finally { $('#importBtn').disabled = false; }
+  };
+  $('#copyLinkBtn').onclick = () => copyLink();
+  $('#leaveBtn').onclick = () => leave();
+  function copyLink() {
+    const l = inviteLink();
+    (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Lien copié : ' + l), () => prompt('Copie ce lien :', l));
+  }
+  function leave() {
+    if (!confirm(isHost() ? 'Quitter ? La partie s’arrêtera pour tout le monde (tu pourras la reprendre depuis l’accueil).' : 'Quitter la partie ?')) return;
+    net.close(); net = null; V = null; location.href = location.pathname;
+  }
+
+  // ---------- Rendu des cartes ----------
+  const artOf = (pid, key) => { const p = V && V.players[pid]; return (p && p.arts && p.arts[key]) || null; };
+  function openArts(key) {
+    openModal({ type: 'arts', key, static: true });
+    MT.Deck.prints(key).then((list) => { if (modal && modal.type === 'arts' && modal.key === key) { modal.list = list; renderModal(); } })
+      .catch(() => { toast('Impossible de charger les illustrations (connexion à Scryfall ?).'); });
+  }
+  function faceHTML(c, d) {
+    if (c.hidden || !d) return '<div class="back"></div>';
+    const art = artOf(c.owner, c.key);
+    const img = c.back ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img);
+    if (img) return `<img src="${esc(img)}" alt="${esc(d.nameFr || d.name)}" loading="lazy" draggable="false">`;
+    return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${esc(d.textFr || d.text || '')}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
+  }
+  function countersHTML(c) {
+    const ks = Object.keys(c.counters || {}); if (!ks.length) return '';
+    return '<div class="counters">' + ks.map((k) => {
+      const n = c.counters[k];
+      const cls = k === '+1/+1' ? 'p' : k === '-1/-1' ? 'm' : '';
+      const label = k === '+1/+1' ? `+${n}/+${n}` : k === '-1/-1' ? `-${n}/-${n}` : `${esc(k)} ${n}`;
+      return `<span class="ctr ${cls}" data-ctr="${esc(k)}" title="Clic : +1 · Clic droit : −1">${label}</span>`;
+    }).join('') + '</div>';
+  }
+  // Position affichée d'un permanent :
+  //  - plateaux adverses affichés à l'envers (terrains en haut, créatures en bas, face à toi) ;
+  //  - pendant un combat, les attaquants passent en première ligne et les bloqueurs se placent en face.
+  let combatPos = null, combatPosKey = '';
+  function computeCombatPos() {
+    const cb = V.combat; if (!cb || !cb.attackers) { combatPosKey = ''; return (combatPos = null); }
+    const key = JSON.stringify([cb.attackers, cb.blockers]);
+    if (key === combatPosKey) return combatPos;
+    combatPosKey = key; combatPos = null;
+    const atk = Object.keys(cb.attackers).filter((id) => V.cards[id]);
+    if (!atk.length) return null;
+    atk.sort((a, b) => (V.cards[a].x || 0) - (V.cards[b].x || 0));
+    const pos = {};
+    const step = Math.min(0.13, 0.88 / atk.length), start = Math.max(0.01, 0.5 - (step * atk.length) / 2);
+    atk.forEach((id, i) => { pos[id] = start + i * step; });
+    const per = {};
+    for (const bid of Object.keys(cb.blockers || {})) {
+      const aid = cb.blockers[bid]; if (pos[aid] == null || !V.cards[bid]) continue;
+      const j = per[aid] = (per[aid] || 0) + 1;
+      pos[bid] = Math.min(0.9, pos[aid] + (j - 1) * 0.04);
+    }
+    combatPos = pos;
+    return pos;
+  }
+  // ly = distance depuis le bord « avant » du plateau (celui qui fait face à l'adversaire), 0 → 1.
+  function bfPos(c, id) {
+    let ly = c.y || 0; const x = c.x || 0;
+    const cp = computeCombatPos();
+    if (cp) {
+      if (cp[id] != null) return { x: cp[id], ly: 0.02, combat: true };
+      ly = 0.34 + ly * 0.6; // on fait de la place pour la ligne de combat
+    }
+    return { x, ly };
+  }
+  // Mon plateau : l'avant est en haut. Plateaux adverses : miroir exact (l'avant est en bas).
+  const bfTop = (ly, mine) => (mine ? `${(ly * 100).toFixed(2)}%` : `calc(${((1 - ly) * 100).toFixed(2)}% - var(--cw) * 1.396)`);
+  function cardHTML(id, where, extra) {
+    const c = V.cards[id]; if (!c) return '';
+    const d = c.hidden ? null : DB[c.key];
+    const cls = ['card']; if (extra && extra.cls) cls.push(extra.cls);
+    if (where === 'bf' && c.tapped) cls.push('tapped');
+    if (c.token) cls.push('token');
+    if (where === 'bf' && c.faceDown && !c.hidden) cls.push('mine-hidden');
+    const cb = V.combat;
+    let tag = '';
+    if (where === 'bf' && cb) {
+      if (cb.attackers[id]) {
+        cls.push('atk');
+        const pwc = cb.pw && cb.pw[id] && V.cards[cb.pw[id]];
+        tag = `<span class="tag atk">⚔ → ${pwc && !pwc.hidden ? '🌟 ' + esc(cname(pwc.key)) : esc(V.players[cb.attackers[id]].name)}</span>`;
+      }
+      if (selAtk === id) cls.push('sel');
+      if (cb.blockers[id]) { cls.push('blk'); const a = V.cards[cb.blockers[id]]; tag = `<span class="tag blk">🛡 ${a && !a.hidden ? esc(cname(a.key)) : ''}</span>`; }
+    }
+    if (where === 'bf' && cb && !cb.blockers[id] && blockMode()) { // bloqueurs possibles / attaquants que le bloqueur choisi peut bloquer
+      const S = shim(); const mineAtk = Object.keys(cb.attackers).filter((a) => cb.attackers[a] === PID && V.cards[a]);
+      if (!selBlocker && c.ctrl === PID && !c.hidden && R().canBlockAny(S, c, PID) && mineAtk.some((a) => R().canBlockAtt(S, c, V.cards[a]))) cls.push('canblk');
+      else if (selBlocker && V.cards[selBlocker] && mineAtk.includes(id) && R().canBlockAtt(S, V.cards[selBlocker], c)) cls.push('canblk');
+    }
+    if (selBlocker === id || (targeting && targeting.list.some((x) => x.id === id))) cls.push('sel');
+    if (targeting && where === 'bf') cls.push('targetable');
+    let style = '';
+    if (where === 'bf') {
+      const pos = bfPos(c, id);
+      if (pos.combat) cls.push('in-combat');
+      style = `left:${(pos.x * 100).toFixed(2)}%;top:${bfTop(pos.ly, !extra || extra.mine !== false)};z-index:${pos.combat ? 200 : (extra && extra.z) || 1}`;
+    }
+    let pt = '';
+    if (where === 'bf' && d && !c.faceDown && R().isCreature(DB, c)) {
+      const r = R().pt(shim(), c);
+      const P = parseInt(d.power, 10), T = parseInt(d.toughness, 10);
+      if (r.p !== P || r.t !== T || isNaN(P)) pt = `<span class="ptbox ${r.p > P || r.t > T ? 'up' : r.p < P || r.t < T ? 'down' : ''}">${r.p}/${r.t}</span>`;
+      if (c.damage) pt += `<span class="dmg" title="Blessures marquées">💥${c.damage}</span>`;
+      if (c.sick && !R().kwOf(shim(), c).haste && V.turn && c.ctrl === V.turn.pid) pt += '<span class="zzz" title="Mal d’invocation">zz</span>';
+    }
+    if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && R().castCheck(shim(), PID, id, {}).ok) cls.push('playable');
+    if (where === 'bf' && myChoice() && myChoice().kind === 'sacrifice' && c.ctrl === PID) cls.push('targetable');
+    if (where === 'hand' && myChoice() && myChoice().kind === 'discard') cls.push('targetable');
+    return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''} style="${style}">${faceHTML(c, d)}${where === 'bf' ? countersHTML(c) + pt + tag : ''}${(extra && extra.inner) || ''}</div>`;
+  }
+
+  // ---------- Table de jeu ----------
+  function boardHTML(pid, mine) {
+    const p = V.players[pid], z = p.zones;
+    const active = V.turn && V.turn.pid === pid;
+    const others = V.order.filter((q) => q !== pid && V.players[q].deck);
+    const cmd = V.cmdMode ? others.map((q) => `<span class="chip cmdd" data-cmd="${q}" data-pid="${pid}" title="Blessures de commandant infligées par ${esc(V.players[q].name)} (clic : +1, clic droit : −1)">⚔ ${esc(V.players[q].name)} ${p.cmdDmg[q] || 0}</span>`).join('') : '';
+    const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed ? ' (révélée, clic pour voir)' : ''}</span>`;
+    const top = (zone) => { const arr = z[zone]; return arr.length ? cardHTML(arr[zone === 'library' ? 0 : arr.length - 1], 'pile') : ''; };
+    return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${p.color}" data-board="${pid}">
+      <div class="bhead">
+        <span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}${active ? '<span class="chip" style="color:var(--accent)">son tour</span>' : ''}${V.prio && V.prio.pid === pid ? '<span class="chip prio">priorité</span>' : ''}
+        <span class="life" title="Points de vie (Maj+clic : ±5)"><button data-life="-1" data-pid="${pid}">−</button><b>${p.life}</b><button data-life="1" data-pid="${pid}">+</button></span>
+        <span class="life poison" title="Marqueurs poison"><button data-poison="-1" data-pid="${pid}">−</button><b>☠${p.poison}</b><button data-poison="1" data-pid="${pid}">+</button></span>
+        ${handInfo}<span class="chip">📚 ${z.library.length}</span>${cmd}
+        ${V.monarch === pid ? '<span class="chip badge-gold" title="Monarque : pioche une carte à chaque étape de fin. Un joueur qui lui inflige des blessures de combat devient le monarque.">👑 Monarque</span>' : ''}
+        ${V.initiative === pid ? '<span class="chip badge-gold" title="Initiative : s’aventure dans l’Undercity à son entretien. Un joueur qui lui inflige des blessures de combat la lui prend.">⚔ Initiative</span>' : ''}
+        ${p.blessing ? '<span class="chip badge-gold" title="Bénédiction de la cité (ascend), pour toute la partie">🏙 Bénédiction de la cité</span>' : ''}
+        ${p.dungeon ? `<span class="chip" title="Donjon en cours">🗺 ${esc(p.dungeon.name)} : ${esc(p.dungeon.roomName)}</span>` : ''}${p.dungeonsDone ? `<span class="chip" title="Donjons terminés">🗺✓ ${p.dungeonsDone}</span>` : ''}${pipsHTML(p.pool) ? `<span class="pool" title="Réserve de mana (se vide à chaque étape)">${pipsHTML(p.pool)}</span>` : ''}
+      </div>
+      <div class="bbody">
+        <div class="bf" data-zone="battlefield" data-pid="${pid}">${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div>
+        <div class="zcol">
+          <div class="pile" data-zone="library" data-pid="${pid}" title="Bibliothèque${mine ? ' : clic pour piocher, clic droit pour plus' : ''}">${top('library')}<span class="lbl">Bibli. ${z.library.length}</span></div>
+          <div class="pile" data-zone="graveyard" data-pid="${pid}" title="Cimetière : clic pour voir">${top('graveyard')}<span class="lbl">Cimetière ${z.graveyard.length}</span></div>
+          <div class="pile" data-zone="exile" data-pid="${pid}" title="Exil : clic pour voir">${top('exile')}<span class="lbl">Exil ${z.exile.length}</span></div>
+          <div class="pile cmd" data-zone="command" data-pid="${pid}" title="Zone de commandement">${z.command.map((id) => cardHTML(id, 'pile')).join('')}<span class="lbl">Cmdt ${z.command.length}</span></div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  // Accès de débogage (console) : lecture de la vue et re-rendu.
+  window.__mt = { get V() { return V; }, get DB() { return DB; }, render: () => renderGame() };
+  function renderGame() {
+    const m = me();
+    const t = V.turn;
+    const myTurn = t && t.pid === PID;
+    $('#topbar').innerHTML = `
+      <span class="turn">Tour ${t ? t.n : '-'} · <b>${t ? esc(V.players[t.pid].name) : ''}</b></span>
+      ${phaseBarHTML()}
+      <span class="right"></span>
+      <span id="gameStatus" class="status"></span>
+      <button data-top="link" title="Copier le lien d'invitation">${esc(net.code)} 🔗</button>
+      <button data-top="more" title="Plus d'options">⚙</button>
+      <button data-top="help">?</button>`;
+    void myTurn;
+    const order = V.order;
+    const i = order.indexOf(PID);
+    const others = (i >= 0 ? order.slice(i + 1).concat(order.slice(0, i)) : order).filter((pid) => V.players[pid].deck || V.players[pid].zones.battlefield.length);
+    const opp = $('#opponents');
+    opp.className = others.length > 1 ? 'many' : '';
+    opp.innerHTML = others.map((pid) => boardHTML(pid, false)).join('');
+    $('#myBoard').innerHTML = m ? boardHTML(PID, true) : '';
+    $('#handBar').dataset.zone = 'hand'; $('#handBar').dataset.pid = PID;
+    $('#handBar').innerHTML = m ? `<div class="tools">
+        <button class="small" data-top="token">Jeton</button>
+        <button class="small" data-top="dice">🎲 Dé</button>
+        <button class="small" data-top="coin">🪙 Pièce</button>
+        ${V.strict === false ? '<button class="small" data-top="untap" title="Dégage tous tes permanents (manuel)">Dégager tout</button>' : '<button class="small" data-top="undo" title="Annuler ta dernière action (Ctrl+Z)">↶ Annuler</button>'}
+        <button class="small ${m.handRevealed ? 'primary' : ''}" data-top="reveal">${m.handRevealed ? 'Cacher main' : 'Révéler main'}</button>
+      </div><div id="handCards">${m.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}</div>` : '';
+    const gs = $('#gameStatus'); gs.textContent = lastStatus[0]; gs.className = 'status ' + lastStatus[1];
+    const pm = $('#pmode'); if (pm) pm.value = (m && m.pmode) || 'auto';
+    renderStack();
+    renderBanner();
+    renderLog();
+    renderTips();
+    drawArrows();
+    if (modal && !modal.static) renderModal();
+    autoUI();
+  }
+
+  function renderLog() {
+    if (V.seq === lastLogSeq) return;
+    lastLogSeq = V.seq;
+    const el = $('#log');
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    el.innerHTML = V.log.slice(-150).map((l) => {
+      let msg = esc(l.msg).replace(/§(\d+)/g, (_, n) => { const k = l.refs[+n]; return `<span class="cref" data-key="${esc(k)}">${esc(cname(k))}</span>`; });
+      if (l.kind === 'chat') { const p = V.players[l.pid]; msg = `<b style="color:${p ? p.color : '#fff'}">${esc(p ? p.name : '?')}</b> : ${msg}`; }
+      return `<div class="l ${l.kind}">${msg}</div>`;
+    }).join('');
+    if (atBottom) el.scrollTop = el.scrollHeight;
+  }
+
+  // ---------- Moteur de règles : interface ----------
+  let selAtk = null;
+  let selBlocker = null, targeting = null, attackDef = null, bottomLeft = null, lastWarnT = 0;
+  let shimCache = null;
+  function shim() { if (!shimCache || shimCache.V !== V || shimCache.DB !== DB) shimCache = { V, DB, s: Object.assign({}, V, { db: DB }) }; return shimCache.s; }
+  const myChoice = () => V && (V.choices || []).find((ch) => ch.pid === PID);
+  const COLOR_FR = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
+  const pipsHTML = (pool) => Object.keys(COLOR_FR).filter((k) => pool && pool[k] > 0).map((k) => `<span class="pip m-${k}" title="${COLOR_FR[k]}">${pool[k]}</span>`).join('');
+  // Lancer une carte (vérifie avant d'envoyer, demande X si besoin)
+  function tryCast(id, opts) {
+    opts = Object.assign({}, opts || {});
+    const c = V.cards[id]; const d = c && DB[c.key]; if (!d) return;
+    const cost = String(d.cost || '');
+    if (/\{X\}/.test(cost) && opts.x == null && !/\bLand\b/.test(d.type || '')) { const x = askNum('Valeur de X ?', 1); if (x == null) return; opts.x = x; }
+    const chk = R().castCheck(shim(), PID, id, opts);
+    if (!chk.ok) { toast(chk.why); return; }
+    act(Object.assign({ type: 'cast', id }, opts));
+  }
+  // Engager une source de mana (demande la couleur si plusieurs choix)
+  function tapForMana(id, x, y) {
+    const c = V.cards[id]; const units = R().manaUnits(shim(), c);
+    if (!units) return false;
+    const multi = units.find((u) => u.length > 1);
+    if (!multi) { act({ type: 'tapMana', id }); return true; }
+    showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...multi.map((col) => ({ label: `{${col}} ${COLOR_FR[col]}`, fn: () => act({ type: 'tapMana', id, color: col }) }))]);
+    return true;
+  }
+  function activateAb(id, idx) {
+    const c = V.cards[id]; const ab = c && R().info(DB, c).acts[idx]; if (!ab) return;
+    let x; if (/\{X\}|\bX\b/.test(ab.cost + ab.effect)) { x = askNum('Valeur de X ?', 1); if (x == null) return; }
+    const any = /any color|any type/i.test(ab.effect);
+    const cols = any ? ['W', 'U', 'B', 'R', 'G'] : / or /i.test(ab.effect) ? (ab.effect.match(/\{([WUBRGC])\}/g) || []).map((t) => t[1]) : [];
+    if (ab.mana && cols.length > 1) {
+      setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Quelle couleur ?' }, ...cols.map((col) => ({ label: `{${col}} ${COLOR_FR[col]}`, fn: () => act({ type: 'activate', id, idx, x, color: col }) }))]), 0);
+      return;
+    }
+    act({ type: 'activate', id, idx, x });
+  }
+
+  // ---------- Flèches de combat (pointillés animés) ----------
+  const arrowSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  arrowSvg.id = 'arrows'; document.body.appendChild(arrowSvg);
+  function drawArrows() {
+    const cb = V && V.phase === 'game' && V.combat;
+    if (!cb || !cb.attackers || !Object.keys(cb.attackers).length) { arrowSvg.innerHTML = ''; return; }
+    const center = (el, side) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: side === 'top' ? r.top + 4 : side === 'bottom' ? r.bottom - 4 : r.top + r.height / 2, ok: r.width > 0 }; };
+    const cardEl = (id) => document.querySelector(`.bf .card[data-id="${CSS.escape(String(id))}"]`);
+    const paths = [];
+    const arrow = (a, b, cls) => {
+      if (!a.ok || !b.ok) return;
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - Math.min(80, Math.abs(b.x - a.x) * 0.25 + 20);
+      paths.push(`<path class="${cls}" d="M${a.x},${a.y} Q${mx},${my} ${b.x},${b.y}" marker-end="url(#ah-${cls})"/>`);
+    };
+    for (const aid of Object.keys(cb.attackers)) {
+      const ae = cardEl(aid); if (!ae) continue;
+      const pwId = cb.pw && cb.pw[aid];
+      if (pwId) { const te = cardEl(pwId); if (te) arrow(center(ae), center(te), 'atk'); continue; }
+      // Attaque du joueur : la flèche va vers le centre de son plateau, côté joueur (loin de sa ligne de front).
+      const bf = document.querySelector(`.board[data-board="${CSS.escape(cb.attackers[aid])}"] .bf`);
+      if (bf) { const r = bf.getBoundingClientRect(); const mineB = cb.attackers[aid] === PID; arrow(center(ae), { x: r.left + r.width / 2, y: mineB ? r.bottom - 18 : r.top + 18, ok: r.width > 0 }, 'atk'); }
+    }
+    for (const bid of Object.keys(cb.blockers || {})) {
+      const be = cardEl(bid), ae = cardEl(cb.blockers[bid]);
+      if (be && ae) arrow(center(be), center(ae), 'blk');
+    }
+    const mk = (c, col) => `<marker id="ah-${c}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${col}"/></marker>`;
+    arrowSvg.setAttribute('width', innerWidth); arrowSvg.setAttribute('height', innerHeight);
+    arrowSvg.innerHTML = `<defs>${mk('atk', '#ff5a4f')}${mk('blk', '#4fa8ff')}</defs>${paths.join('')}`;
+  }
+  addEventListener('resize', () => drawArrows());
+  document.addEventListener('scroll', () => drawArrows(), true);
+
+  // ---------- Bulle de rappels ----------
+  let tipActs = [];
+  function computeTips() {
+    const m = me(); const t = V.turn; const S = shim();
+    if (!m || !m.deck || m.lost || !t || !t.step || t.step === 'mulligan' || V.winner) return [];
+    const tips = []; tipActs = [];
+    const ref = (key) => `<span class="cref" data-key="${esc(key)}">${esc(cname(key))}</span>`;
+    const list = (keys, max) => keys.slice(0, max || 4).map(ref).join(', ') + (keys.length > (max || 4) ? '…' : '');
+    const btn = (label, fn) => { tipActs.push(fn); return { label, i: tipActs.length - 1 }; };
+    const myTurn = t.pid === PID;
+    const prio = V.prio && V.prio.pid === PID && !(V.choices || []).length;
+    const rm = R().ruleMods(S, PID);
+    const card = (id) => V.cards[id];
+    const isLandC = (id) => { const d = DB[card(id).key]; return d && /\bLand\b/.test(d.type || '') && !/\b(Instant|Sorcery|Creature)\b/.test(d.type || ''); };
+    const hand = m.zones.hand.filter((id) => card(id) && !card(id).hidden);
+    const playable = (id) => R().castCheck(S, PID, id, {}).ok;
+
+    // À faire à la main (effets non reconnus ce tour-ci)
+    const turnStart = V.log.map((l) => l.kind).lastIndexOf('turn');
+    const recent = V.log.slice(Math.max(0, turnStart));
+    // Un effet « à faire à la main » disparaît dès que tu as fait une correction manuelle après lui.
+    const todo = recent.filter((l) => l.kind === 'manual' && l.pid === PID && !/doit (défausser|sacrifier)/.test(l.msg)
+      && !recent.some((l2) => l2.i > l.i && l2.pid === PID && /^✋ \(manuel\)/.test(l2.msg))).slice(-3);
+    for (const l of todo) tips.push({ id: 'todo:' + l.i, cls: 'todo', ic: '✋', html: esc(l.msg.replace(/^✋\s*/, '')).replace(/§(\d+)/g, (_, n) => ref(l.refs[+n])) });
+
+    if (myTurn) {
+      const landsLeft = rm.lands - (m.landsPlayed || 0);
+      const before = ['upkeep', 'draw', 'main1', 'bcombat', 'attackers', 'blockers', 'fsdamage', 'damage', 'ecombat', 'main2'].includes(t.step);
+      if (landsLeft > 0 && before) {
+        const lands = hand.filter(isLandC);
+        const extra = rm.src.filter((x) => x.k === 'land').map((x) => x.key).filter(Boolean);
+        const other = [];
+        if (rm.gyLands && m.zones.graveyard.some((id) => card(id) && !card(id).hidden && isLandC(id))) other.push('depuis ton cimetière');
+        if ((rm.topLands || rm.topAll) && m.zones.library[0] && card(m.zones.library[0]) && !card(m.zones.library[0]).hidden && isLandC(m.zones.library[0])) other.push('du dessus de ta bibliothèque');
+        if (lands.length || other.length) {
+          const what = (m.landsPlayed || 0) === 0 ? 'Tu n’as pas encore joué de terrain ce tour-ci' : `Tu peux encore jouer <b>${landsLeft}</b> terrain(s) ce tour-ci`;
+          tips.push({ id: 'land:' + (m.landsPlayed || 0), ic: '🌱', html: `${what}${extra.length ? ` (grâce à ${list([...new Set(extra)])})` : ''}${other.length ? ' — possible ' + other.join(' ou ') : ''}.` });
+        }
+      }
+      if (t.step === 'main1' || t.step === 'upkeep' || t.step === 'draw' || t.step === 'bcombat') {
+        const att = m.zones.battlefield.filter((id) => card(id) && !card(id).hidden && R().canAttack(S, card(id)));
+        if (att.length) tips.push({ id: 'atk', ic: '⚔', html: `${att.length} créature(s) peuvent attaquer : ${list(att.map((id) => card(id).key))}.`, btn: t.step === 'main1' && prio && !V.stack.length ? btn('Combat', () => act({ type: 'pass' })) : null });
+      }
+      if (t.step === 'main2' || t.step === 'end') {
+        const over = rm.nomax ? 0 : m.zones.hand.length - rm.maxHand;
+        if (over > 0) tips.push({ id: 'disc', ic: '🗑', html: `Tu as ${m.zones.hand.length} cartes en main : tu devras en défausser ${over} à la fin du tour${hand.some((id) => !isLandC(id) && playable(id)) ? ' (ou en jouer)' : ''}.` });
+      }
+    }
+    // Réductions de coût et sorts gratuits sur les cartes en main (Éminence, Incubateur d'Urza, Dracogenèse…)
+    {
+      const reds = rm.src.filter((x) => x.k === 'reduce' && x.m);
+      const frees = rm.src.filter((x) => x.k === 'free' && x.m);
+      const lines = [];
+      for (const id of hand) {
+        if (isLandC(id)) continue;
+        const c = card(id);
+        const fr = frees.filter((x) => R().matchF(S, c, x.m.f));
+        if (fr.length) { lines.push(`${ref(c.key)} <b>gratuit</b> (${list([...new Set(fr.map((x) => x.key))])})`); continue; }
+        const rs = reds.filter((x) => !(x.m.other && x.id === id) && R().matchF(S, c, x.m.f));
+        const n = rs.reduce((a, x) => a + x.m.n, 0);
+        if (n > 0) lines.push(`${ref(c.key)} <b>−${n}</b> (${list([...new Set(rs.map((x) => x.key))])})`);
+      }
+      if (lines.length) tips.push({ id: 'red', ic: '💰', html: 'Coûts réduits : ' + lines.slice(0, 5).join(' · ') + (lines.length > 5 ? ` · +${lines.length - 5} autre(s)` : '') + '.' });
+    }
+    // Capacités déclenchées « de masse » de mes permanents (le moteur les fait, mais il faut y penser en jouant)
+    {
+      const EV = { allyAttacks: 1, youAttack: 1, creatureEtb: 1, creatureDies: 1, cast: 1, landfall: 1 };
+      const seen = new Set(); const lines = [];
+      const evFr = (t) => {
+        const f = t.f || {}; const ff = f.filter ? esc(f.filter) : '';
+        switch (t.ev) {
+          case 'allyAttacks': return `quand ${ff ? 'un ' + ff : 'une de tes créatures'}${f.minPow ? ' (force ≥ ' + f.minPow + ')' : ''} attaque`;
+          case 'youAttack': return 'quand tu attaques';
+          case 'creatureEtb': return `quand ${f.another ? 'une autre' : 'une'} créature${f.you ? ' à toi' : ''}${f.minPow ? ' de force ≥ ' + f.minPow : ''} arrive`;
+          case 'creatureDies': return `quand ${f.another ? 'une autre' : 'une'} créature${f.you ? ' à toi' : ''} meurt`;
+          case 'cast': return `quand tu lances un sort${ff ? ' « ' + ff + ' »' : ''}`;
+          case 'landfall': return 'quand un terrain arrive sous ton contrôle';
+        }
+        return '';
+      };
+      for (const id of m.zones.battlefield.concat(m.zones.command || [])) {
+        const c = card(id); if (!c || c.hidden || c.faceDown || !c.key) continue;
+        const inCmd = (m.zones.command || []).includes(id);
+        for (const t of R().info(DB, c).trig) {
+          if (!EV[t.ev] || (inCmd && !/command zone/i.test(t.text))) continue;
+          const k = c.key + '|' + t.text; if (seen.has(k)) continue; seen.add(k);
+          const eff = effFr(t.eff.replace(/CARDNAME/g, '~').replace(/\.$/, ''));
+          lines.push(`${ref(c.key)} — ${evFr(t)} : <i>${esc(eff.length > 70 ? eff.slice(0, 68) + '…' : eff)}</i>`);
+        }
+      }
+      if (lines.length) tips.push({ id: 'trig', cls: 'info', ic: '🔁', html: 'À ne pas oublier : ' + lines.slice(0, 6).join('<br>') });
+    }
+    if (prio) {
+      const top = m.zones.library[0];
+      if (top && card(top) && !card(top).hidden && playable(top)) tips.push({ id: 'top:' + top, ic: '📚', html: `Tu peux jouer la carte du dessus de ta bibliothèque : ${ref(card(top).key)}.`, btn: btn('Jouer', () => tryCast(top)) });
+      for (const id of m.zones.graveyard) if (card(id) && !card(id).hidden && playable(id)) tips.push({ id: 'gy:' + id, ic: '🔥', html: `Jouable depuis ton cimetière : ${ref(card(id).key)}.`, btn: btn('Jouer', () => tryCast(id)) });
+      for (const id of m.zones.command) if (card(id) && !card(id).hidden && playable(id)) tips.push({ id: 'cmd:' + id, ic: '👑', html: `Ton commandant ${ref(card(id).key)} peut être lancé.`, btn: btn('Lancer', () => tryCast(id)) });
+      let nAb = 0;
+      for (const id of m.zones.battlefield) {
+        const c = card(id); if (!c || c.hidden || c.faceDown) continue;
+        R().info(DB, c).acts.forEach((ab, idx) => {
+          if (ab.mana || nAb >= 4) return;
+          if (ab.loyalty === undefined && !ab.loyX) return; // seulement les planeswalkers (faciles à oublier)
+          if (!R().activateCheck(S, PID, id, idx, {}).ok) return;
+          nAb++;
+          const lbl = `${ab.cost} : ${ab.effect.replace(/CARDNAME/g, '~')}`;
+          tips.push({ id: 'ab:' + id + ':' + idx, ic: ab.loyalty !== undefined || ab.loyX ? '🌟' : '⚡', html: `${ref(c.key)} — ${esc(lbl.length > 80 ? lbl.slice(0, 78) + '…' : lbl)}`, btn: btn('Activer', () => activateAb(id, idx)) });
+        });
+      }
+    }
+    if (Object.values(m.pool || {}).some((n) => n > 0)) tips.push({ id: 'pool:' + t.step, ic: '💧', html: `Ta réserve contient ${pipsHTML(m.pool)} : elle se videra à la fin de l’étape.` });
+    // Effets actifs qui changent les règles
+    const FR = { land: 'terrain(s) en plus', flash: 'flash', nomax: 'pas de taille maximale de main', maxhand: 'taille de main modifiée', gyLands: 'terrains depuis le cimetière', topLands: 'terrains du dessus de la bibliothèque', topAll: 'joue le dessus de la bibliothèque', topSpells: 'sorts du dessus de la bibliothèque', lookTop: 'regarde le dessus de la bibliothèque', revealTop: 'dessus de la bibliothèque révélé', reduce: 'sorts moins chers', tax: 'sorts plus chers' };
+    const act2 = rm.src.filter((x) => x.key && FR[x.k] && x.k !== 'reduce');
+    if (act2.length) tips.push({ id: 'fx', cls: 'info', ic: '📜', html: 'Effets actifs : ' + act2.slice(0, 5).map((x) => `${ref(x.key)} (${x.k === 'reduce' || x.k === 'tax' ? (x.k === 'reduce' ? '−' : '+') + x.m.n + ' ' + (x.m.f ? 'aux sorts ' + esc(x.m.f) : 'aux sorts') : x.k === 'land' && x.m ? '+' + x.m.n + ' terrain/tour' : FR[x.k]})`).join(', ') + '.' });
+    return tips;
+  }
+  // Petite traduction des effets les plus courants (pour les rappels) ; sinon texte anglais.
+  const NUMFR = { a: 'un', an: 'un', one: 'un', two: 'deux', three: 'trois', four: 'quatre', five: 'cinq', x: 'X' };
+  const COLFR = { white: 'blanc', blue: 'bleu', black: 'noir', red: 'rouge', green: 'vert', colorless: 'incolore' };
+  const KWFR = { flying: 'le vol', haste: 'la célérité', trample: 'le piétinement', lifelink: 'le lien de vie', deathtouch: 'le contact mortel', vigilance: 'la vigilance', reach: 'la portée', menace: 'la menace' };
+  function effFr(e) {
+    const nf = (w) => NUMFR[String(w).toLowerCase()] || w;
+    const pl = (w) => (/^(a|an|one|1)$/i.test(String(w)) ? '' : 's');
+    const parts = e.split(/\.\s+/).map((x) => {
+      let m;
+      x = x.replace(/^you may /i, 'tu peux ');
+      if ((m = x.match(/^(tu peux )?(?:you )?create (a|an|one|two|three|four|five|x|\d+) (tapped )?(\d+)\/(\d+) ([a-z ]+?) ([A-Z][\w ]*?) (?:artifact )?creature tokens?(?: with ([a-z, ]+))?$/i)))
+        return `${m[1] ? 'tu peux créer' : 'crée'} ${nf(m[2])} jeton${pl(m[2])} ${m[7]} ${m[4]}/${m[5]} ${m[6].split(' ').map((c) => COLFR[c.toLowerCase()] || c).join(' et ')}${m[3] ? ' engagé' + pl(m[2]) : ''}${m[8] ? ' avec ' + m[8].split(/, | and /).map((k) => KWFR[k.trim().toLowerCase()] || k).join(', ') : ''}`;
+      if ((m = x.match(/^(tu peux )?(?:you )?create (a|an|one|two|three|x|\d+) (treasure|food|clue|blood) tokens?$/i)))
+        return `${m[1] ? 'tu peux créer' : 'crée'} ${nf(m[2])} ${{ treasure: 'Trésor', food: 'Nourriture', clue: 'Indice', blood: 'Sang' }[m[3].toLowerCase()]}`;
+      if ((m = x.match(/^(tu peux )?draw (a|one|two|three|\d+) cards?$/i))) return `${m[1] ? 'tu peux piocher' : 'pioche'} ${nf(m[2]).replace(/^un$/, 'une')} carte${pl(m[2])}`;
+      if ((m = x.match(/^(?:you )?gain (\d+|x) life$/i))) return `gagne ${m[1]} PV`;
+      if ((m = x.match(/^each opponent loses (\d+|x) life$/i))) return `chaque adversaire perd ${m[1]} PV`;
+      if ((m = x.match(/^put (a|one|two|\d+) \+1\/\+1 counters? on (.+)$/i))) return `met ${nf(m[1])} marqueur${pl(m[1])} +1/+1 sur ${m[2].replace(/^that creature$/i, 'cette créature').replace(/^target creature$/i, 'une créature ciblée')}`;
+      return x;
+    });
+    return parts.join('. ');
+  }
+  function renderTips() {
+    const el = $('#tips'); if (!el) return;
+    const tips = (V && V.phase === 'game' ? computeTips() : []).filter((x) => !tipDone.has(tipKey(x.id)));
+    if (!tips.length) { el.hidden = true; return; }
+    el.hidden = false;
+    const open = LS.get('mt.tipsOpen', true);
+    el.className = open ? '' : 'closed';
+    el.innerHTML = `<div class="th" data-tips="toggle">💡 Rappels <span class="n">${tips.length}</span><span class="chev">${open ? '▾' : '▸'}</span></div>
+      <ul>${tips.map((x) => `<li class="${x.cls || ''}"><span class="ic">${x.ic}</span><span class="tx">${x.html}</span>${x.btn ? `<button class="small" data-tipbtn="${x.btn.i}" data-tipid="${esc(x.id)}">${esc(x.btn.label)}</button>` : ''}<button class="small ghost tip-ok" data-tipok="${esc(x.id)}" title="C’est fait / masquer jusqu’au prochain tour">✓</button></li>`).join('')}</ul>`;
+  }
+  // Rappels déjà faits (ou masqués) : cachés jusqu'au tour suivant.
+  const tipDone = new Set();
+  const tipKey = (id) => (V && V.turn ? V.turn.n : 0) + '|' + id;
+  $('#tips').addEventListener('click', (e) => {
+    const ok = e.target.closest('[data-tipok]');
+    if (ok) { tipDone.add(tipKey(ok.dataset.tipok)); renderTips(); return; }
+    const b = e.target.closest('[data-tipbtn]');
+    if (b) { const fn = tipActs[+b.dataset.tipbtn]; tipDone.add(tipKey(b.dataset.tipid)); if (fn) { const r = b.getBoundingClientRect(); menuPos = { x: r.left, y: r.bottom }; fn(); } renderTips(); return; }
+    if (e.target.closest('[data-tips]')) { LS.set('mt.tipsOpen', !LS.get('mt.tipsOpen', true)); renderTips(); }
+  });
+
+  const autoTargeted = new Set();
+  const R = () => MT.Rules;
+  const attackMode = () => V.turn && V.turn.step === 'attackers' && V.combat && !V.combat.declared && V.turn.pid === PID;
+  const blockMode = () => V.turn && V.turn.step === 'blockers' && V.combat && V.combat.pending && V.combat.pending.includes(PID);
+  function defOptions() {
+    const opts = [];
+    livingOpps().forEach((q) => {
+      opts.push({ v: q, l: V.players[q].name });
+      V.players[q].zones.battlefield.forEach((cid) => { const c = V.cards[cid]; const d = c && DB[c.key]; if (d && /\b(Planeswalker|Battle)\b/.test(d.type || '') && !c.faceDown && !c.hidden) opts.push({ v: 'pw:' + cid, pw: true, l: `${cname(c.key)} (${V.players[q].name})` }); });
+    });
+    return opts;
+  }
+  const livingOpps = () => V.order.filter((q) => q !== PID && V.players[q].deck && !V.players[q].lost);
+
+  function phaseBarHTML() {
+    const t = V.turn; if (!t || !t.step) return '';
+    if (t.step === 'mulligan' && rollPending()) return `<span class="phases"><span class="ph on">🎲 Qui commence ?</span></span>`;
+    if (t.step === 'mulligan') {
+      const kept = V.keep.includes(PID);
+      return `<span class="phases"><span class="ph on">Mulligans</span></span>${kept || !me() || !me().deck ? '<span class="chip">En attente des autres joueurs…</span>' : '<button class="primary pulse" data-top="keep">Garder ma main</button><button data-top="mull">Mulligan</button>'}`;
+    }
+    const steps = R().STEPS.filter((x) => x !== 'untap' && x !== 'cleanup');
+    const chips = steps.map((x) => `<span class="ph ${x === t.step ? 'on' : ''}">${R().STEP_FR[x]}</span>`).join('');
+    let ctl = '';
+    const pr = V.prio, cb = V.combat;
+    if (t.step === 'attackers' && cb && !cb.declared) {
+      ctl = t.pid === PID ? `<button class="primary pulse" data-top="confirmAttack">Valider les attaquants (${Object.keys(cb.attackers).length}) <span class="kbd">Espace</span></button>`
+        : `<span class="chip">${esc(V.players[t.pid].name)} choisit ses attaquants…</span>`;
+    } else if (t.step === 'blockers' && cb && cb.pending && cb.pending.length) {
+      ctl = cb.pending.includes(PID) ? `<button class="primary pulse" data-top="confirmBlock">Valider les bloqueurs <span class="kbd">Espace</span></button>`
+        : `<span class="chip">En attente des bloqueurs : ${cb.pending.map((q) => esc(V.players[q].name)).join(', ')}</span>`;
+    } else if (pr) {
+      ctl = pr.pid === PID ? `<button class="primary pulse" data-top="pass">${passLabel()} <span class="kbd">Espace</span></button>`
+        : `<span class="chip">Priorité : <b>${esc(V.players[pr.pid].name)}</b></span>`;
+    }
+    return `<span class="phases">${chips}</span>${ctl}
+      <select id="pmode" title="Quand le jeu s'arrête pour te laisser agir"><option value="auto">Arrêts : auto</option><option value="full">Arrêts : partout</option><option value="fast">Arrêts : rapide</option></select>
+      <button data-top="skipTurn" title="Passe automatiquement jusqu'à la fin de ce tour">Passer le tour</button>`;
+  }
+  function passLabel() {
+    if ((V.choices || []).length) return 'En attente d’un choix';
+    if (V.stack.length) return 'OK, résoudre';
+    const st = V.turn.step;
+    if (V.turn.pid === PID) { if (st === 'main1') return 'Aller au combat'; if (st === 'main2') return 'Fin du tour'; }
+    return 'Passer';
+  }
+  function primaryAction() {
+    if (!V || !V.turn) return;
+    const t = V.turn;
+    if (targeting) { finishTargets(true); return; }
+    if (myChoice()) { toast('Termine d’abord ton choix (voir le bandeau).'); return; }
+    if (t.step === 'mulligan') { if (rollPending()) { rollMyDie(); return; } if (!V.keep.includes(PID)) startKeep(); return; }
+    if (attackMode()) { act({ type: 'confirmAttack' }); return; }
+    if (blockMode()) { selBlocker = null; act({ type: 'confirmBlock' }); return; }
+    if (V.prio && V.prio.pid === PID) act({ type: 'pass' });
+  }
+  // ---------- Tirage au dé (qui commence) ----------
+  const rollPending = () => !!(V && V.roll && !V.roll.done && V.turn && V.turn.step === 'mulligan');
+  const dieSeen = {}; const dieAnim = {};
+  function rollMyDie() {
+    const r = V.roll; if (!r || !r.need.includes(PID) || r.vals[PID] != null || r.chooser) return;
+    dieAnim[PID] = Date.now() + 1100; renderBanner(); setTimeout(renderBanner, 1150);
+    act({ type: 'dieRoll' });
+  }
+  function rollHTML() {
+    const r = V.roll; const now = Date.now();
+    const pl = V.order.filter((q) => V.players[q].deck);
+    // Les dés qui viennent d'avoir un résultat tournent d'abord ; on ne surligne le gagnant qu'après.
+    for (const q of pl) { const key = q + ':' + r.round; if (r.vals[q] != null && r.need.includes(q) && !dieSeen[key]) { dieSeen[key] = 1; if (!(dieAnim[q] > now)) { dieAnim[q] = now + 900; setTimeout(renderBanner, 950); } } }
+    const animating = Object.values(dieAnim).some((x) => x > now);
+    const dice = pl.map((q) => {
+      const p = V.players[q]; const val = r.vals[q]; const inRound = r.need.includes(q);
+      const rolling = dieAnim[q] > now;
+      const mine = q === PID && inRound && val == null && !rolling;
+      const shown = rolling ? 1 + Math.floor(Math.random() * 20) : val != null ? val : (inRound ? '?' : '–');
+      return `<div class="die-box ${r.chooser === q && !animating ? 'win' : ''}"><button class="die ${rolling ? 'rolling' : ''} ${mine ? 'mine pulse' : ''} ${!inRound ? 'out' : ''}" ${mine ? 'data-top="die" title="Lancer le dé"' : 'disabled'} style="--pc:${p.color}">${shown}</button><span>${esc(p.name)}</span></div>`;
+    }).join('');
+    let msg;
+    if (r.chooser && !Object.values(dieAnim).some((x) => x > now)) {
+      const nxt = pl[(pl.indexOf(r.chooser) + 1) % pl.length];
+      msg = r.chooser === PID
+        ? `Tu as le plus petit résultat : veux-tu commencer ?</div><div class="row"><button class="primary" data-top="first1">Je commence</button><button data-top="first0">${esc(V.players[nxt].name)} commence</button>`
+        : `<b>${esc(V.players[r.chooser].name)}</b> a le plus petit résultat et choisit qui commence…`;
+    } else if (r.need.includes(PID) && r.vals[PID] == null && !(dieAnim[PID] > now)) msg = `${r.round > 1 ? 'Égalité ! ' : ''}Clique sur ton dé pour le lancer (le plus petit résultat choisit s’il commence).`;
+    else msg = 'En attente des autres joueurs…';
+    return `<div>🎲 <b>Qui commence ?</b></div><div class="dice-row">${dice}</div><div>${msg}</div>`;
+  }
+  setInterval(() => { document.querySelectorAll('.die.rolling').forEach((el) => { el.textContent = 1 + Math.floor(Math.random() * 20); }); }, 70);
+
+  function startKeep() {
+    const m = me(); if (!m) return;
+    if (m.mulls > 1) { bottomLeft = Math.min(m.mulls - 1, m.zones.hand.length); renderGame(); }
+    else act({ type: 'keep' });
+  }
+
+  function renderStack() {
+    const el = $('#stackPanel'); const st = V.stack || [];
+    if (!st.length) { el.className = 'empty'; el.innerHTML = '<div class="sp-empty">Pile vide · glisse un sort ici (ou double-clic en main) pour le lancer</div>'; return; }
+    el.className = '';
+    const tname = (x) => {
+      if (x.pid) return V.players[x.pid] ? esc(V.players[x.pid].name) : '?';
+      if (x.id) { const c = V.cards[x.id]; return c && !c.hidden ? esc(cname(c.key)) : 'carte'; }
+      if (x.sid) { const o = st.find((y) => y.sid === x.sid); return o ? esc(cname(o.key)) + ' (pile)' : 'sort'; }
+      return '?';
+    };
+    el.innerHTML = `<div class="sp-title">Pile (${st.length}) · le haut se résout en premier</div>` + st.slice().reverse().map((it, i) => {
+      const d0 = DB[it.key] || {}; const p = V.players[it.ctrl]; const mine = it.ctrl === PID;
+      const own = V.cards[it.cardId || it.srcId]; const art = artOf(own ? own.owner : it.ctrl, it.key);
+      const d = art ? Object.assign({}, d0, { img: art.img }) : d0;
+      const sel = targeting && targeting.list.some((x) => x.sid === it.sid);
+      const txt = (it.kind === 'spell' ? '' : (it.cond ? it.cond.replace(/CARDNAME/g, '~') + ' : ' : '')) + String(it.text || '').replace(/CARDNAME/g, '~');
+      return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? p.color : '#888'}">
+        ${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}
+        <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="muted">· ${esc(p ? p.name : '')}</span>
+          <div class="stext">${esc(txt.slice(0, 180))}</div>
+          ${it.targets.length ? `<div class="stg">🎯 ${it.targets.map(tname).join(', ')}</div>` : ''}
+          ${mine ? `<div class="sbtn">${it.nT || it.needT ? `<button class="small ${it.needT ? 'primary' : ''}" data-tgt="${it.sid}">🎯 ${it.needT ? 'Choisir les cibles' : 'Changer les cibles'}</button>` : ''}
+            <button class="small ghost" data-unstack="${it.sid}" title="${it.kind === 'spell' ? 'Annuler le sort (retour en main)' : 'Retirer (capacité facultative ou erronée)'}">✖ ${it.kind === 'spell' ? 'Annuler' : 'Retirer'}</button></div>` : ''}
+        </div></div>`;
+    }).join('');
+  }
+
+  const TYPE_FR = { Human: 'Humain', Elf: 'Elfe', Goblin: 'Gobelin', Zombie: 'Zombie', Vampire: 'Vampire', Dragon: 'Dragon', Angel: 'Ange', Merfolk: 'Ondin', Wizard: 'Sorcier', Soldier: 'Soldat', Warrior: 'Guerrier',
+    Knight: 'Chevalier', Cleric: 'Clerc', Rogue: 'Gredin', Spirit: 'Esprit', Beast: 'Bête', Dinosaur: 'Dinosaure', Cat: 'Chat', Elemental: 'Élémental', Sliver: 'Slivoïde', Demon: 'Démon', Faerie: 'Faé',
+    Pirate: 'Pirate', Squirrel: 'Écureuil', Rat: 'Rat', Snake: 'Serpent', Sphinx: 'Sphinx', Hydra: 'Hydre', Eldrazi: 'Eldrazi', Phyrexian: 'Phyrexian', Shaman: 'Shamane', Druid: 'Druide',
+    Insect: 'Insecte', Bird: 'Oiseau', Horror: 'Horreur', Giant: 'Géant', Dwarf: 'Nain', Wolf: 'Loup', Werewolf: 'Loup-garou', Avatar: 'Avatar', Construct: 'Assemblage', Artificer: 'Artificier',
+    Advisor: 'Conseiller', Noble: 'Noble', Assassin: 'Assassin', Ninja: 'Ninja', Monk: 'Moine', Berserker: 'Berserker', Scout: 'Éclaireur', Kithkin: 'Kithkin', Treefolk: 'Sylvin', Fungus: 'Fongus',
+    Kraken: 'Kraken', Octopus: 'Pieuvre', Fish: 'Poisson', Crab: 'Crabe', Frog: 'Grenouille', Ooze: 'Limon', Golem: 'Golem', Thopter: 'Thoptère', Wurm: 'Guivre', Drake: 'Drakôn', Hound: 'Chien', Dog: 'Chien' };
+  function renderBanner() {
+    const b = $('#banner'); let h = ''; let big = false;
+    const t = V.turn; const m = me();
+    if (V.winner) h = `🏆 <b>${esc(V.players[V.winner].name)}</b> gagne la partie !`;
+    else if (V.undoReq && V.undoReq.need.includes(PID) && !V.undoReq.ok.includes(PID)) {
+      big = true;
+      h = `<div>↶ <b>${esc(V.players[V.undoReq.by].name)}</b> veut annuler : « ${esc(V.undoReq.desc)} »</div><div class="row"><button class="primary" data-top="undoYes">Accepter</button><button data-top="undoNo">Refuser</button></div>`;
+    } else if (V.undoReq && V.undoReq.by === PID) h = `↶ Demande d’annulation envoyée : en attente de l’accord des autres joueurs…`;
+    else if (myChoice() && myChoice().kind === 'order') {
+      big = true; const ch = myChoice();
+      h = `<div>⚡ Plusieurs capacités se déclenchent en même temps.<br><b>Clique-les dans l’ordre où tu veux qu’elles se résolvent</b> (la 1re cliquée se résout en premier).</div>
+        <div class="row pick-opts col">${ch.items.map((it) => { const k = ch.picked.indexOf(it.sid); return `<button ${k >= 0 ? 'disabled' : `data-order="${esc(it.sid)}"`} class="${k >= 0 ? 'primary' : ''}" data-key="${esc(it.key)}">${k >= 0 ? `<b>${k + 1}.</b> ` : ''}<b>${esc(cname(it.key))}</b> — ${esc(String(it.text).replace(/CARDNAME/g, '~').slice(0, 140))}</button>`; }).join('')}</div>`;
+    } else if (myChoice() && myChoice().kind === 'pick') {
+      big = true; const ch = myChoice();
+      if (ch.labels) h = `<div>❓ ${esc(ch.q)}</div><div class="row pick-opts col">${ch.options.map((o, i) => `<button data-pickv="${esc(o)}">${esc(ch.labels[i])}</button>`).join('')}</div>`;
+      else h = `<div>❓ ${esc(ch.q)}</div><div class="row"><input id="pickVal" list="pickList" placeholder="Tape ou choisis (en anglais : Dragon, Elf…)" style="min-width:240px">
+        <datalist id="pickList">${(ch.options || []).map((o) => `<option value="${esc(o)}">`).join('')}</datalist><button class="primary" data-pick="1">Valider</button></div>
+        ${ch.nMine ? `<div class="muted" style="font-size:13px">Types de créature de ton deck :</div>` : ''}
+        <div class="row pick-opts">${(ch.options || []).slice(0, Math.max(ch.nMine || 0, ch.nMine ? 0 : 8)).map((o) => `<button class="small" data-pickv="${esc(o)}">${esc(TYPE_FR[o] ? TYPE_FR[o] + ' (' + o + ')' : o)}</button>`).join('')}</div>`;
+    } else if (myChoice() && myChoice().kind === 'ask') {
+      big = true;
+      h = `<div>❓ ${esc(myChoice().q)}</div><div class="row"><button class="primary" data-ask="1">Oui</button><button data-ask="0">Non</button></div>`;
+    } else if (t && t.step === 'mulligan' && rollPending()) {
+      big = true; h = rollHTML();
+    } else if (t && t.step === 'mulligan' && m && m.deck && !bottomLeft) {
+      big = true;
+      const kept = V.keep.includes(PID);
+      const waiting = V.order.filter((q) => V.players[q].deck && !V.players[q].lost && !V.keep.includes(q)).map((q) => esc(V.players[q].name));
+      const nb = Math.max(0, m.mulls - 1); const nb2 = m.mulls;
+      const firstTxt = V.players[t.pid] ? `<span class="muted">${t.pid === PID ? 'Tu commences' : esc(V.players[t.pid].name) + ' commence'}${V.firstNoDraw ? ' (sans piocher au premier tour)' : ''}.</span><br>` : '';
+      if (kept) h = `<div>✋ Main gardée. En attente de : <b>${waiting.join(', ') || '…'}</b></div>`;
+      else h = `<div>${firstTxt}🃏 <b>Mulligans</b> — regarde ta main de ${m.zones.hand.length} cartes.${m.mulls ? `<br><span class="muted">Mulligan n°${m.mulls} : ${nb ? `en gardant, tu mettras ${nb} carte(s) au-dessous de ta bibliothèque.` : 'gratuit, aucune carte à remettre.'}</span>` : ''}</div>
+        <div class="row"><button class="primary" data-top="keep">Garder ma main</button><button data-top="mull">Mulligan (${nb2 ? nb2 + ' carte(s) à remettre dessous' : 'gratuit'})</button></div>
+        <div class="muted" style="font-size:13px">On ne peut rien jouer tant que tout le monde n’a pas gardé sa main.</div>`;
+    }
+    else if (targeting) h = `🎯 Cibles pour <b>${esc(targeting.name)}</b> (${targeting.list.length}/${targeting.n}) : clique sur le nom d'un joueur, une carte ou un sort de la pile.
+      <button class="small primary" data-top="tgtOk">Valider</button><button class="small" data-top="tgtNone">Sans cible</button>`;
+    else if (myChoice()) {
+      const ch = myChoice();
+      h = ch.kind === 'discard' ? `🗑 Défausse <b>${ch.n}</b> carte(s)${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur des cartes de ta main.`
+        : `💀 Sacrifie <b>${ch.n}</b> permanent(s)${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur tes permanents en surbrillance.`;
+    } else if ((V.choices || []).length) h = `⏳ En attente du choix de <b>${esc(V.players[V.choices[0].pid].name)}</b>…`;
+    else if (bottomLeft) h = `Mulligan : clique sur <b>${bottomLeft}</b> carte(s) de ta main à mettre au-dessous de ta bibliothèque.`;
+    else if (attackMode()) {
+      const opts = defOptions();
+      if (!attackDef || !opts.some((o) => o.v === attackDef)) attackDef = opts[0] && opts[0].v;
+      if (selAtk && V.cards[selAtk]) {
+        big = true;
+        h = `<div>⚔ Qui attaque <b>${esc(cname(V.cards[selAtk].key))}</b> ?</div>
+          <div class="row">${opts.map((o) => `<button class="${o.pw ? '' : 'primary'}" data-atkdef="${esc(o.v)}">${o.pw ? '🌟 ' : '👤 '}${esc(o.l)}</button>`).join('')}<button class="ghost" data-atkdef="">Annuler</button></div>
+          <div class="muted" style="font-size:13px">Tu peux aussi cliquer directement sur le planeswalker adverse.</div>`;
+      } else h = `⚔ Clique sur une créature pour la faire attaquer${opts.length > 1 ? ', puis choisis sa cible (joueur ou planeswalker)' : ''}. Re-clique pour l’annuler. Valide quand c’est prêt.`;
+    } else if (blockMode()) h = selBlocker ? '🛡 Maintenant clique sur la créature attaquante à bloquer.' : '🛡 Clique sur une de tes créatures, puis sur l’attaquant à bloquer. Re-clique un bloqueur pour l’annuler.';
+    if (bottomLeft) big = true;
+    b.hidden = !h; b.innerHTML = h; b.classList.toggle('big', big);
+  }
+
+  function autoUI() {
+    const m = me(); if (!m) return;
+    if ((m.peek.length || m.searching) && !modal) openModal({ type: 'library' });
+    if (modal && modal.type === 'library' && modal.wasSearch && !m.searching) { modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = ''; }
+    if (modal && modal.type === 'library' && m.search) modal.wasSearch = true;
+    if (targeting && !V.stack.some((x) => x.sid === targeting.sid)) { targeting = null; renderBanner(); }
+    if (!targeting) {
+      const it = V.stack.find((x) => x.ctrl === PID && x.needT && !autoTargeted.has(x.sid));
+      if (it) { autoTargeted.add(it.sid); startTargeting(it); }
+    }
+    if (selBlocker && !blockMode()) selBlocker = null;
+    if (selAtk && (!attackMode() || !V.cards[selAtk])) selAtk = null;
+    if (bottomLeft && V.turn && V.turn.step !== 'mulligan') bottomLeft = null;
+  }
+  function startTargeting(it) {
+    targeting = { sid: it.sid, n: it.nT || 1, list: [], name: cname(it.key) };
+    renderGame();
+  }
+  function toggleTarget(tg) {
+    const k = JSON.stringify(tg);
+    const i = targeting.list.findIndex((x) => JSON.stringify(x) === k);
+    if (i >= 0) targeting.list.splice(i, 1); else targeting.list.push(tg);
+    if (targeting.list.length >= targeting.n && targeting.n === 1) { finishTargets(true); return; }
+    renderGame();
+  }
+  function finishTargets(ok) {
+    if (!targeting) return;
+    act({ type: 'setTargets', sid: targeting.sid, targets: ok ? targeting.list : [] });
+    targeting = null; renderGame();
+  }
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'pmode') act({ type: 'pmode', mode: e.target.value });
+    if (e.target.id === 'atkDef') attackDef = e.target.value;
+  });
+
+  // ---------- Aperçu ----------
+  let previewKey = null, previewBack = false, previewOwner = null;
+  function showPreview(key, back, owner) {
+    if (!key || !DB[key]) return;
+    if (key === previewKey && !!back === previewBack && owner === previewOwner) return;
+    previewKey = key; previewBack = !!back; previewOwner = owner;
+    const d = DB[key];
+    const art = owner ? artOf(owner, key) : null;
+    const img = back ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img);
+    $('#preview').innerHTML = `${img ? `<img src="${esc(img)}" alt="">` : ''}
+      <div class="pname">${esc(d.nameFr || d.name)}${d.nameFr && d.nameFr !== d.name ? ` <span class="muted">(${esc(d.name)})</span>` : ''}</div>
+      ${d.imgBack ? `<button class="small" id="flipPrev">Voir l’autre face</button>` : ''}
+      <div class="ptext">${esc(d.typeFr || d.type || '')}\n${esc(d.textFr || d.text || '')}</div>${autoInfo(key, back)}`;
+    const b = $('#flipPrev'); if (b) b.onclick = () => showPreview(key, !previewBack, owner);
+  }
+  function autoInfo(key, back) {
+    const i = R().info(DB, { key, back, counters: {} });
+    if (!i.text) return '';
+    const kw = Object.keys(i.kw).map((k) => R().KW_FR[k]).filter(Boolean);
+    const parts = [];
+    if (kw.length) parts.push(kw.join(', '));
+    if (i.trig.length) parts.push(i.trig.length + ' capacité(s) déclenchée(s)');
+    if (i.acts.length) parts.push(i.acts.length + ' capacité(s) activée(s)');
+    const RM = { land: 'terrain(s) supplémentaire(s)', flash: 'flash pour tes sorts', nomax: 'pas de taille maximale de main', maxhand: 'taille de main', gyLands: 'terrains depuis le cimetière', topLands: 'terrains du dessus de la bibliothèque', topAll: 'joue le dessus de la bibliothèque', topSpells: 'sorts du dessus de la bibliothèque', lookTop: 'regarde le dessus de la bibliothèque', revealTop: 'dessus de la bibliothèque révélé', reduce: 'réduction de coût', tax: 'coût augmenté', selfGy: 'jouable depuis le cimetière', flashback: 'flashback' };
+    for (const m of i.rmods || []) if (RM[m.k]) parts.push(RM[m.k]);
+    return `<div class="auto">🤖 ${parts.length ? 'Géré par le moteur : ' + esc(parts.join(' · ')) : 'Effets à appliquer à la main (le moteur tente les effets simples à la résolution)'}</div>`;
+  }
+  // Zoom flottant : la carte en grand à côté de la souris.
+  const zoomEl = document.createElement('div'); zoomEl.id = 'zoom'; zoomEl.hidden = true; document.body.appendChild(zoomEl);
+  let zoomT = null, zoomFor = null;
+  function zoomImg(card) {
+    const c = card && V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key);
+    if (!key || !DB[key] || (c && c.hidden) || card.classList.contains('ghost')) return null;
+    const art = artOf(c ? c.owner : null, key) || {}; const d = DB[key];
+    return c && c.back ? (art.imgBack || d.imgBack || d.img) : (art.img || d.img);
+  }
+  function placeZoom(x, y) {
+    const w = 300, h = 418; let left = x + 24, top = y - h / 2;
+    if (left + w > innerWidth - 8) left = x - w - 24;
+    top = Math.max(8, Math.min(innerHeight - h - 8, top));
+    zoomEl.style.left = Math.max(8, left) + 'px'; zoomEl.style.top = top + 'px';
+  }
+  document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden) placeZoom(e.clientX, e.clientY); });
+  document.addEventListener('mouseover', (e) => {
+    const card = e.target.closest('.card[data-id], .sitem[data-key]');
+    if (card === zoomFor) return;
+    zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true;
+    if (!card || !LS.get('mt.zoom', true) || drag) return;
+    const img = card.classList.contains('sitem') ? (DB[card.dataset.key] || {}).img : zoomImg(card);
+    let html = img ? `<img src="${esc(img)}" alt="">` : '';
+    if (!img) { // pas d'illustration (jeton…) : carte en texte
+      const c = V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key); const d = key && DB[key];
+      if (!d || (c && c.hidden) || card.classList.contains('ghost')) return;
+      const pt = d.power != null && d.power !== '' ? `<div class="zt-pt">${esc(d.power)}/${esc(d.toughness)}</div>` : '';
+      html = `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name || '')}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div><div class="zt-body">${esc(d.textFr || d.text || '').replace(/\n/g, '<br>')}</div>${pt}</div>`;
+    }
+    const x = e.clientX, y = e.clientY;
+    zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = html; placeZoom(x, y); zoomEl.hidden = false; }, 250);
+  });
+  document.addEventListener('mousedown', () => { clearTimeout(zoomT); zoomEl.hidden = true; });
+  document.addEventListener('mouseover', (e) => {
+    const el = e.target.closest('[data-key]');
+    const card = e.target.closest('.card[data-id]');
+    hoverId = card ? card.dataset.id : null;
+    if (el && !el.classList.contains('ghost')) {
+      const c = card && V && V.cards[card.dataset.id];
+      const si = !c && el.closest('.sitem[data-sid]');
+      const it = si && V && V.stack.find((x) => x.sid === si.dataset.sid);
+      showPreview(el.dataset.key, c && c.back, c ? c.owner : it ? (V.cards[it.cardId] ? V.cards[it.cardId].owner : it.ctrl) : null);
+    }
+  });
+
+  // ---------- Glisser-déposer et clics ----------
+  let drag = null;
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !V || V.phase !== 'game') return;
+    if (e.target.closest('.ctr')) return;
+    const el = e.target.closest('.card[data-id]');
+    if (!el || el.closest('#modal')) return;
+    const c = V.cards[el.dataset.id];
+    if (!c) return;
+    drag = { id: c.id, el, sx: e.clientX, sy: e.clientY, moved: false, from: el.closest('[data-zone]') };
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
+      const c = V.cards[drag.id];
+      if (!(c.ctrl === PID || c.owner === PID)) { drag = null; return; }
+      drag.moved = true;
+      const r = drag.el.getBoundingClientRect();
+      const g = drag.el.cloneNode(true);
+      g.classList.add('ghost'); g.classList.remove('tapped');
+      const w = drag.el.offsetWidth, h = drag.el.offsetHeight;
+      g.style.width = w + 'px'; g.style.height = h + 'px';
+      drag.ox = Math.min(w, Math.max(0, drag.sx - r.left - (r.width - w) / 2));
+      drag.oy = Math.min(h, Math.max(0, drag.sy - r.top - (r.height - h) / 2));
+      document.body.appendChild(g); drag.ghost = g;
+      drag.el.classList.add('dragging');
+      document.body.classList.add('dragging');
+      hideMenu();
+    }
+    drag.ghost.style.left = e.clientX - drag.ox + 'px';
+    drag.ghost.style.top = e.clientY - drag.oy + 'px';
+    const t = dropTarget(e);
+    if (t !== drag.over) { if (drag.over) drag.over.classList.remove('drop'); drag.over = t; if (t) t.classList.add('drop'); }
+  });
+  function dropTarget(e) { const el = document.elementFromPoint(e.clientX, e.clientY); return el ? el.closest('[data-zone]') : null; }
+  document.addEventListener('pointerup', (e) => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (d.over) d.over.classList.remove('drop');
+    if (!d.moved) { clickCard(d.id, d.from, e); return; }
+    d.ghost.remove(); d.el.classList.remove('dragging'); document.body.classList.remove('dragging');
+    const t = dropTarget(e);
+    if (!t) return;
+    const zone = t.dataset.zone, pid = t.dataset.pid;
+    const fromZone = d.from && d.from.dataset.zone;
+    const inGame = V.turn && V.turn.step !== 'mulligan';
+    if (zone === 'stack' || (zone === 'battlefield' && fromZone === 'hand' && inGame)) { tryCast(d.id); return; }
+    // Depuis la bibliothèque / le cimetière : si une carte en jeu le permet, on joue normalement
+    if (zone === 'battlefield' && inGame && (fromZone === 'library' || fromZone === 'graveyard' || fromZone === 'command') && R().castCheck(shim(), PID, d.id, {}).ok) { tryCast(d.id); return; }
+    const to = { zone, pid };
+    if (zone === 'battlefield') {
+      const r = t.getBoundingClientRect();
+      to.x = (e.clientX - d.ox - r.left) / r.width;
+      to.y = (e.clientY - d.oy - r.top) / r.height;
+      if (pid !== PID) { const ch = (t.querySelector('.card') || {}).offsetHeight || 84; to.y = Math.max(0, 1 - to.y - ch / r.height); } // plateau adverse en miroir
+    }
+    if (zone === 'library') to.pos = e.shiftKey ? 'bottom' : 'top';
+    act({ type: 'move', id: d.id, to });
+  });
+
+  function clickCard(id, fromEl, e) {
+    const zone = fromEl && fromEl.dataset.zone, pid = fromEl && fromEl.dataset.pid;
+    const c = V.cards[id];
+    if (targeting && zone === 'battlefield') { toggleTarget({ id }); return; }
+    const ch = myChoice();
+    if (ch && ((ch.kind === 'discard' && zone === 'hand') || (ch.kind === 'sacrifice' && zone === 'battlefield' && c.ctrl === PID))) {
+      act({ type: 'choose', cid: ch.cid, id }); return;
+    }
+    if (bottomLeft && zone === 'hand') {
+      act({ type: 'move', id, to: { zone: 'library', pos: 'bottom' } });
+      bottomLeft--; if (!bottomLeft) { bottomLeft = null; act({ type: 'keep' }); } else renderGame();
+      return;
+    }
+    if (zone === 'battlefield' && attackMode() && c.ctrl === PID) {
+      if (V.combat.attackers[id]) { if (selAtk === id) selAtk = null; act({ type: 'attack', id }); return; }
+      const opts = defOptions();
+      // Plusieurs cibles possibles (joueurs, planeswalkers, batailles) : on sélectionne la créature, puis sa cible.
+      if (opts.length > 1) { selAtk = selAtk === id ? null : id; renderGame(); return; }
+      act({ type: 'attack', id, def: attackDef });
+      return;
+    }
+    // Créature sélectionnée : clic sur un planeswalker / une bataille adverse = l'attaquer.
+    if (zone === 'battlefield' && attackMode() && selAtk && c.ctrl !== PID && defOptions().some((o) => o.v === 'pw:' + id)) {
+      act({ type: 'attack', id: selAtk, def: 'pw:' + id }); selAtk = null; return;
+    }
+    if (zone === 'battlefield' && blockMode()) {
+      if (c.ctrl === PID) {
+        if (V.combat.blockers[id]) { act({ type: 'block', id }); selBlocker = null; }
+        else { selBlocker = selBlocker === id ? null : id; renderGame(); }
+      } else if (V.combat.attackers[id] && selBlocker) { act({ type: 'block', id: selBlocker, att: id }); selBlocker = null; }
+      return;
+    }
+    if (zone === 'battlefield' && c.ctrl === PID && !c.tapped && !c.hidden && R().manaUnits(shim(), c)) { tapForMana(id, e.clientX, e.clientY); return; }
+    if (zone === 'battlefield') {
+      if (!(c.ctrl === PID || c.owner === PID)) return;
+      if (strict()) { if (!c.hidden) toast(c.tapped ? 'Tes permanents se dégagent au début de ton tour.' : 'Une créature s’engage en attaquant ou pour payer une capacité (clic droit).'); return; }
+      act({ type: 'tap', id });
+    }
+    else if (zone === 'library') { if (pid === PID) toast('On pioche à l’étape de pioche. Clic droit sur la bibliothèque pour les effets de carte.'); }
+    else if (zone === 'graveyard' || zone === 'exile' || zone === 'command') openModal({ type: 'zone', pid, zone });
+  }
+  document.addEventListener('dblclick', (e) => {
+    const el = e.target.closest('#handCards .card[data-id], .pile[data-zone="library"] .card[data-id], .pile[data-zone="command"] .card[data-id]');
+    if (el && !bottomLeft && !myChoice()) tryCast(el.dataset.id);
+  });
+
+  // Clics sur boutons
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#ctxMenu') && Date.now() - menuOpenedAt > 250) hideMenu();
+    if (!V) return;
+    const tb = e.target.closest('[data-tgt]');
+    if (tb) { const it = V.stack.find((x) => x.sid === tb.dataset.tgt); if (it) startTargeting(it); return; }
+    if (selAtk && attackMode()) {
+      const pnm = e.target.closest('.pname[data-tp]');
+      if (pnm && pnm.dataset.tp !== PID) { const id = selAtk; selAtk = null; act({ type: 'attack', id, def: pnm.dataset.tp }); return; }
+    }
+    const ob = e.target.closest('[data-order]');
+    if (ob) { const ch = myChoice(); if (ch) act({ type: 'choose', cid: ch.cid, sid: ob.dataset.order }); return; }
+    const ad = e.target.closest('[data-atkdef]');
+    if (ad) { const id = selAtk; selAtk = null; if (id && ad.dataset.atkdef) { attackDef = ad.dataset.atkdef; act({ type: 'attack', id, def: ad.dataset.atkdef }); } else renderGame(); return; }
+    const pk = e.target.closest('[data-pick], [data-pickv]');
+    if (pk) { const ch = myChoice(); const v = pk.dataset.pickv || ($('#pickVal') && $('#pickVal').value); if (ch && v) act({ type: 'choose', cid: ch.cid, value: v }); return; }
+    const ab2 = e.target.closest('[data-ask]');
+    if (ab2) { const ch = myChoice(); if (ch) act({ type: 'choose', cid: ch.cid, answer: ab2.dataset.ask === '1' }); return; }
+    const ub = e.target.closest('[data-unstack]');
+    if (ub) { act({ type: 'unstack', sid: ub.dataset.unstack }); return; }
+    if (targeting) {
+      const si = e.target.closest('.sitem[data-sid]');
+      if (si && si.dataset.sid !== targeting.sid) { toggleTarget({ sid: si.dataset.sid }); return; }
+      const pn = e.target.closest('.pname[data-tp]');
+      if (pn) { toggleTarget({ pid: pn.dataset.tp }); return; }
+    }
+    const b = e.target.closest('button, [data-open], [data-cmd], .ctr, .pile');
+    if (!b) return;
+    if (b.dataset.life) { actM({ type: 'life', pid: b.dataset.pid, d: +b.dataset.life * (e.shiftKey ? 5 : 1) }); return; }
+    if (b.dataset.poison) { actM({ type: 'poison', pid: b.dataset.pid, d: +b.dataset.poison }); return; }
+    if (b.dataset.cmd) { actM({ type: 'cmdDmg', pid: b.dataset.pid, from: b.dataset.cmd, d: 1 }); return; }
+    if (b.dataset.open) { openModal({ type: 'zone', pid: b.dataset.pid, zone: b.dataset.open }); return; }
+    if (b.classList.contains('ctr')) {
+      const card = b.closest('.card'); actM({ type: 'counter', id: card.dataset.id, k: b.dataset.ctr, d: 1 }); return;
+    }
+    if (b.classList.contains('pile') && !e.target.closest('.card')) {
+      const z = b.dataset.zone;
+      if (z === 'graveyard' || z === 'exile' || z === 'command') openModal({ type: 'zone', pid: b.dataset.pid, zone: z });
+      return;
+    }
+    const top = b.dataset.top;
+    if (!top) return;
+    switch (top) {
+      case 'next': if (confirm('Terminer le tour tout de suite ?')) act({ type: 'forceEnd' }); break;
+      case 'pass': primaryAction(); break;
+      case 'skipTurn': act({ type: 'skipTurn' }); break;
+      case 'keep': startKeep(); break;
+      case 'confirmAttack': act({ type: 'confirmAttack' }); break;
+      case 'confirmBlock': selBlocker = null; act({ type: 'confirmBlock' }); break;
+      case 'tgtOk': finishTargets(true); break;
+      case 'tgtNone': finishTargets(false); break;
+      case 'untap': if (strict()) toast('Tes permanents se dégagent tout seuls au début de ton tour.'); else act({ type: 'untapAll' }); break;
+      case 'undo': act({ type: 'undo' }); break;
+      case 'undoYes': act({ type: 'undoAnswer', yes: true }); break;
+      case 'undoNo': act({ type: 'undoAnswer', yes: false }); break;
+      case 'token': openModal({ type: 'tokens', static: true }); break;
+      case 'dice': { const n = askNum('Nombre de faces du dé ?', LS.get('mt.dice', 20)); if (n) { LS.set('mt.dice', n); act({ type: 'roll', sides: n }); } break; }
+      case 'coin': act({ type: 'coin' }); break;
+      case 'link': copyLink(); break;
+      case 'restart': if (confirm('Recommencer une nouvelle partie avec les mêmes decks ?')) act({ type: 'start' }); break;
+      case 'lobby': if (confirm('Retourner au salon (pour changer de deck) ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); break;
+      case 'help': openModal({ type: 'help', static: true }); break;
+      case 'more': {
+        const r = b.getBoundingClientRect();
+        const items = [{ title: 'Options' }];
+        if ((V.turn && V.turn.pid === PID) || isHost()) items.push({ label: 'Forcer la fin du tour', fn: () => { if (confirm('Terminer le tour tout de suite (la pile est vidée) ?')) act({ type: 'forceEnd' }); } });
+        if (isHost()) {
+          items.push({ label: 'Nouvelle partie (mêmes decks)', fn: () => { if (confirm('Recommencer une nouvelle partie avec les mêmes decks ?')) act({ type: 'start' }); } });
+          items.push({ label: 'Retour au salon (changer de deck)', fn: () => { if (confirm('Retourner au salon ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); } });
+        }
+        items.push({ label: 'Ajouter du mana à ma réserve (effet de carte)', fn: () => {
+          const col = (prompt('Couleur ? W (blanc), U (bleu), B (noir), R (rouge), G (vert), C (incolore)', 'C') || '').trim().toUpperCase();
+          if (!COLOR_FR[col]) return; const n = askNum('Combien ?', 1); if (n) act({ type: 'addMana', color: col, n });
+        } });
+        items.push({ label: (LS.get('mt.zoom', true) ? '✓ ' : '') + 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
+        items.push('-', { label: 'Quitter la partie', fn: leave });
+        setTimeout(() => showMenu(r.left, r.bottom + 4, items), 0);
+        break;
+      }
+      case 'leave': leave(); break;
+      case 'draw': act({ type: 'draw', n: 1 }); break;
+      case 'mull': if (confirm('Mélanger ta main dans ta bibliothèque et repiocher 7 cartes ?')) act({ type: 'mulligan' }); break;
+      case 'die': rollMyDie(); break;
+      case 'first1': act({ type: 'chooseFirst', go: true }); break;
+      case 'first0': act({ type: 'chooseFirst', go: false }); break;
+      case 'reveal': act({ type: 'revealHand' }); break;
+    }
+  });
+
+  // ---------- Menus contextuels ----------
+  const menu = $('#ctxMenu');
+  let menuItems = [];
+  function hideMenu() { menu.hidden = true; }
+  let menuPos = { x: 0, y: 0 };
+  let menuOpenedAt = 0;
+  function showMenu(x, y, items) {
+    menuPos = { x, y }; menuOpenedAt = Date.now();
+    menuItems = [];
+    menu.innerHTML = items.map((it) => {
+      if (it === '-') return '<div class="sep"></div>';
+      if (it.title) return `<div class="ttl">${esc(it.title)}</div>`;
+      if (it.row) {
+        const btns = it.row.map((r) => { menuItems.push(r.fn); return `<button class="small" data-mi="${menuItems.length - 1}">${esc(r.label)}</button>`; }).join('');
+        return `<div class="row"><span>${esc(it.label)}</span>${btns}</div>`;
+      }
+      menuItems.push(it.fn);
+      return `<div class="it" data-mi="${menuItems.length - 1}">${esc(it.label)}</div>`;
+    }).join('');
+    menu.hidden = false;
+    const r = menu.getBoundingClientRect();
+    menu.style.left = Math.min(x, innerWidth - r.width - 8) + 'px';
+    menu.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
+  }
+  menu.addEventListener('click', (e) => {
+    const it = e.target.closest('[data-mi]'); if (!it) return;
+    e.stopPropagation();
+    const fn = menuItems[+it.dataset.mi];
+    const keep = it.tagName === 'BUTTON';
+    if (!keep) hideMenu();
+    fn && fn();
+  });
+
+  function moveItems(id, current) {
+    const all = [
+      ['hand', 'Main', { zone: 'hand' }], ['battlefield', 'Champ de bataille', { zone: 'battlefield', pid: PID }],
+      ['graveyard', 'Cimetière', { zone: 'graveyard' }], ['exile', 'Exil', { zone: 'exile' }],
+      ['libTop', 'Dessus de la bibliothèque', { zone: 'library', pos: 'top' }], ['libBottom', 'Dessous de la bibliothèque', { zone: 'library', pos: 'bottom' }],
+      ['command', 'Zone de commandement', { zone: 'command' }],
+    ];
+    return all.filter((m) => m[0] !== current).map((m) => ({ label: '→ ' + m[1], fn: () => act({ type: 'move', id, to: m[2] }) }));
+  }
+
+  function cardMenu(id) {
+    const c = V.cards[id]; const loc = locate(id); if (!c || !loc) return null;
+    const mine = c.ctrl === PID || c.owner === PID;
+    const d = DB[c.key];
+    const items = [{ title: c.hidden ? 'Carte cachée' : cname(c.key) }];
+    if (!c.hidden && d) {
+      const kw = Object.keys(R().kwOf(shim(), c)).map((k) => R().KW_FR[k]).filter(Boolean);
+      if (kw.length) items.push({ title: kw.join(', ') });
+    }
+    const isLand = d && /\bLand\b/.test(d.type || '');
+    const castItem = (label, extra) => ({ label, fn: () => tryCast(id, extra) });
+    const artItem = c.owner === PID && !c.hidden && d && !/^tok:/.test(c.key) ? { label: '🎨 Changer l’illustration…', fn: () => openArts(c.key) } : null;
+    if (artItem && loc.zone !== 'battlefield') items.push(artItem);
+    if (loc.zone === 'battlefield') {
+      if (mine && !c.hidden) {
+        if (!c.tapped && R().manaUnits(shim(), c)) items.push({ label: '💧 Engager pour du mana', fn: () => tapForMana(id, menuPos.x, menuPos.y) });
+        R().info(DB, c).acts.forEach((ab, idx) => {
+          if (ab.mana && ab.cost.replace(/\s/g, '') === '{T}') return; // déjà couvert par « Engager pour du mana »
+          const lbl = `⚡ ${ab.cost} : ${ab.effect.replace(/CARDNAME/g, '~')}`;
+          items.push({ label: lbl.length > 70 ? lbl.slice(0, 68) + '…' : lbl, fn: () => activateAb(id, idx) });
+        });
+      }
+      if (mine && artItem) items.push(artItem);
+      const man = [];
+      if (mine) {
+        man.push({ label: c.tapped ? 'Dégager' : 'Engager', fn: () => act({ type: 'tap', id }) });
+        man.push({ label: c.faceDown ? 'Retourner face visible' : 'Retourner face cachée', fn: () => act({ type: 'faceDown', id }) });
+        if (d && d.imgBack) man.push({ label: 'Transformer (autre face)', fn: () => act({ type: 'transform', id }) });
+        man.push('-');
+      }
+      for (const [k, l] of [['+1/+1', '+1/+1'], ['-1/-1', '−1/−1'], ['loyauté', 'Loyauté'], ['charge', 'Charge']]) {
+        man.push({ label: l, row: [{ label: '−', fn: () => act({ type: 'counter', id, k, d: -1 }) }, { label: '+', fn: () => act({ type: 'counter', id, k, d: 1 }) }] });
+      }
+      man.push({ label: 'Autre marqueur…', fn: () => { const k = prompt('Nom du marqueur ?', ''); if (k) act({ type: 'counter', id, k: k.trim().slice(0, 20), d: 1 }); } });
+      man.push({ label: 'Infliger des blessures…', fn: () => { const n = askNum('Combien de blessures ?', 1); if (n) act({ type: 'damageCard', id, n }); } });
+      man.push({ label: '+X/+X jusqu’à la fin du tour…', fn: () => {
+        const r = prompt('Bonus (ex. : +2/+2 ou -1/-1) ?', '+1/+1'); const m2 = r && r.match(/([+-]?\d+)\s*\/\s*([+-]?\d+)/);
+        if (m2) act({ type: 'pump', id, p: +m2[1], t: +m2[2] });
+      } });
+      man.push('-');
+      if (mine) {
+        man.push(...moveItems(id, 'battlefield'));
+        man.push('-');
+        man.push({ label: 'Créer une copie (jeton)', fn: () => act({ type: 'clone', id }) });
+        for (const q of V.order) if (q !== c.ctrl) man.push({ label: `Donner le contrôle à ${V.players[q].name}`, fn: () => act({ type: 'control', id, to: q }) });
+      } else {
+        man.push({ label: 'Prendre le contrôle', fn: () => act({ type: 'control', id, to: PID }) });
+        man.push({ label: 'Créer une copie (jeton)', fn: () => act({ type: 'clone', id }) });
+      }
+      items.push('-', ...corr(man));
+      return items;
+    }
+    if (!mine) return c.hidden ? null : items;
+    // Options hors règles, regroupées (pour les effets que le moteur ne reconnaît pas)
+    const overrideItem = (withBf) => ({ label: '✨ Autre effet de carte…', fn: () => {
+      const sub = [{ title: 'Effet de carte non reconnu (signalé à tous)' }];
+      sub.push({ label: isLand ? 'Jouer ce terrain malgré la limite / le moment' : 'Lancer en ignorant le moment / la zone', fn: asManual(() => tryCast(id, { force: true, manual: true })) });
+      if (!isLand) sub.push({ label: 'Lancer sans payer son coût', fn: asManual(() => tryCast(id, { force: true, free: true, manual: true })) });
+      if (withBf) sub.push({ label: 'Mettre directement sur le champ de bataille', fn: () => actM({ type: 'move', id, to: { zone: 'battlefield', pid: PID } }) });
+      sub.push({ label: 'Jouer face cachée', fn: () => actM({ type: 'move', id, to: { zone: 'battlefield', pid: PID, faceDown: true } }) });
+      setTimeout(() => showMenu(menuPos.x, menuPos.y, sub), 0);
+    } });
+    const normal = R().castCheck(shim(), PID, id, {});
+    if (loc.zone === 'hand') {
+      items.push(castItem(isLand ? 'Jouer le terrain' : 'Lancer (sur la pile)'));
+      items.push(overrideItem(true));
+      items.push({ label: 'Révéler à tous', fn: () => act({ type: 'reveal', id }) });
+      items.push('-');
+      items.push(...corr(moveItems(id, 'hand').filter((m) => m === '-' || !m.label.includes('Champ'))));
+      return items;
+    }
+    if (loc.zone === 'library') {
+      if (!c.hidden) items.push({ label: 'Révéler à tous', fn: () => act({ type: 'reveal', id }) });
+      if (normal.ok || !/bibliothèque/.test(normal.why || '')) items.push(castItem(isLand ? 'Jouer ce terrain (dessus de la bibliothèque)' : 'Lancer (dessus de la bibliothèque)'));
+      items.push(overrideItem(true));
+      const mv = moveItems(id, null).filter((m) => m === '-' || !(m.label.includes('Dessus') && loc.i === 0));
+      const me2 = me(); const looking = me2 && (me2.peek.includes(id) || (me2.searching && !me2.search));
+      items.push(...(looking ? mv : corr(mv)));
+      return items;
+    }
+    if (loc.zone === 'command') items.push(castItem(`Lancer le commandant${c.casts ? ' (taxe +' + 2 * c.casts + ')' : ''}`));
+    else if (loc.zone === 'graveyard' && (normal.ok || !/cimetière/.test(normal.why || ''))) {
+      const fb = R().info(DB, c).rmods.find((m) => m.k === 'flashback');
+      items.push(castItem(fb ? `Lancer avec flashback ${fb.cost}` : isLand ? 'Jouer ce terrain depuis le cimetière' : 'Lancer depuis le cimetière'));
+    }
+    items.push(overrideItem(loc.zone !== 'command'));
+    items.push(...corr(moveItems(id, loc.zone)));
+    return items;
+  }
+  // Regroupe des manipulations libres sous « ✋ Correction manuelle » (en mode strict) ; elles sont signalées à tous.
+  function corr(list) {
+    const wrap = (it) => (it === '-' || it.title ? it : Object.assign({}, it, it.fn ? { fn: asManual(it.fn) } : {}, it.row ? { row: it.row.map(wrap) } : {}));
+    const w = list.map(wrap);
+    if (!strict()) return w;
+    return [{ label: '✋ Correction manuelle…', fn: () => setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Correction manuelle (signalée à tous)' }, ...w]), 0) }];
+  }
+
+  function libraryMenu() {
+    return [{ title: 'Ma bibliothèque' }, ...corr([
+      { label: 'Piocher une carte (effet de carte)', fn: () => act({ type: 'draw', n: 1 }) },
+      { label: 'Piocher X cartes (effet de carte)…', fn: () => { const n = askNum('Combien de cartes ?', 2); if (n) act({ type: 'draw', n }); } },
+      { label: 'Mélanger', fn: () => act({ type: 'shuffle' }) },
+      '-',
+      { label: 'Regarder les X du dessus…', fn: () => { const n = askNum('Combien de cartes regarder ?', 3); if (n) { act({ type: 'peek', n }); openModal({ type: 'library' }); } } },
+      { label: 'Chercher dans la bibliothèque', fn: () => { act({ type: 'search' }); openModal({ type: 'library' }); } },
+      { label: 'Révéler la carte du dessus', fn: () => act({ type: 'revealTop' }) },
+      { label: 'Meuler X cartes…', fn: () => { const n = askNum('Combien de cartes mettre au cimetière ?', 1); if (n) act({ type: 'mill', n }); } },
+    ])];
+  }
+
+  // Rangement automatique : créatures devant (en haut), artefacts / enchantements / autres au milieu, terrains au fond (en bas).
+  function arrangeBoard(bfEl) {
+    const r = bfEl.getBoundingClientRect();
+    const sample = bfEl.querySelector('.card');
+    const cw = (sample ? sample.offsetWidth : 70) / r.width, ch = (sample ? sample.offsetHeight : 98) / r.height;
+    act({ type: 'arrange', cw, ch });
+  }
+  document.addEventListener('contextmenu', (e) => {
+    if (!V || V.phase !== 'game') return;
+    if (e.target.closest('input, textarea')) return;
+    e.preventDefault();
+    const ctr = e.target.closest('.ctr');
+    if (ctr) { actM({ type: 'counter', id: ctr.closest('.card').dataset.id, k: ctr.dataset.ctr, d: -1 }); return; }
+    const chip = e.target.closest('[data-cmd]');
+    if (chip) { actM({ type: 'cmdDmg', pid: chip.dataset.pid, from: chip.dataset.cmd, d: -1 }); return; }
+    const card = e.target.closest('.card[data-id]');
+    const zoneEl = e.target.closest('[data-zone]');
+    if (card && !(zoneEl && zoneEl.dataset.zone === 'library' && !card.closest('#modal'))) {
+      const items = cardMenu(card.dataset.id); if (items) showMenu(e.clientX, e.clientY, items); return;
+    }
+    if (zoneEl && zoneEl.dataset.zone === 'library' && zoneEl.dataset.pid === PID) { showMenu(e.clientX, e.clientY, libraryMenu()); return; }
+    if (zoneEl && (zoneEl.dataset.zone === 'graveyard' || zoneEl.dataset.zone === 'exile')) { openModal({ type: 'zone', pid: zoneEl.dataset.pid, zone: zoneEl.dataset.zone }); return; }
+    if (zoneEl && zoneEl.dataset.zone === 'battlefield') {
+      const r = zoneEl.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      const mineBf = zoneEl.dataset.pid === PID;
+      showMenu(e.clientX, e.clientY, [{ title: 'Champ de bataille' },
+        ...(mineBf ? [{ label: '🧹 Réorganiser mon plateau (créatures / autres / terrains)', fn: () => arrangeBoard(zoneEl) }] : []),
+        { label: 'Créer un jeton… (manuel)', fn: () => openModal({ type: 'tokens', static: true, x, y }) },
+        ...corr([{ label: 'Dégager tout', fn: () => act({ type: 'untapAll' }) }]),
+        { label: 'Lancer un dé…', fn: () => { const n = askNum('Nombre de faces ?', 20); if (n) act({ type: 'roll', sides: n }); } },
+        { label: 'Lancer une pièce', fn: () => act({ type: 'coin' }) }]);
+    }
+  });
+
+  // ---------- Fenêtres ----------
+  const ZT = { graveyard: 'Cimetière', exile: 'Exil', command: 'Zone de commandement', hand: 'Main' };
+  function openModal(m) { modal = m; $('#modalWrap').hidden = false; renderModal(true); }
+  function closeModal() {
+    if (modal && modal.type === 'library') {
+      const shuffle = $('#shuffleOnClose') && $('#shuffleOnClose').checked;
+      act({ type: 'endLook', shuffle });
+    }
+    modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = '';
+  }
+  $('#modalWrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'modalWrap') closeModal(); });
+  $('#modal').addEventListener('click', (e) => {
+    if (e.target.closest('[data-close]')) { closeModal(); return; }
+    if (modal && modal.type === 'cmdPick') {
+      const pk = e.target.closest('[data-pk]');
+      if (pk) { const k = pk.dataset.pk; if (modal.sel.has(k)) modal.sel.delete(k); else if (modal.sel.size < 2) modal.sel.add(k); else toast('2 commandants maximum.'); renderModal(); return; }
+      if (e.target.closest('[data-allcards]')) { modal.all = true; renderModal(); return; }
+      if (e.target.closest('[data-cmdok]')) {
+        const dk = MT.Lib.get(modal.deckId); if (!dk) return;
+        if (!modal.sel.size) { toast('Choisis au moins un commandant.'); return; }
+        const out = [];
+        const addE = (key, n, cmd) => { if (n <= 0) return; const ex = out.find((x) => x.key === key && x.cmd === cmd); if (ex) ex.n += n; else out.push({ key, n, cmd }); };
+        const total = {}; dk.cards.forEach((x) => { total[x.key] = (total[x.key] || 0) + x.n; });
+        for (const key of Object.keys(total)) { if (modal.sel.has(key)) { addE(key, 1, true); addE(key, total[key] - 1, false); } else addE(key, total[key], false); }
+        const nd = MT.Lib.update(dk.id, { cards: out });
+        if (net && net.shareDecks) net.shareDecks([nd]);
+        if (LS.get('mt.selDeck', null) === nd.id) pickDeck(nd);
+        toast('Commandant enregistré.'); closeModal(); renderDeckList();
+      }
+      return;
+    }
+    if (modal && modal.type === 'arts') {
+      const a = e.target.closest('[data-art]'); if (!a || !modal.list) return;
+      const i = +a.dataset.art; const arts = LS.get('mt.arts', {});
+      if (i < 0) { delete arts[modal.key]; act({ type: 'setArt', key: modal.key, img: null }); }
+      else { const p = modal.list[i]; arts[modal.key] = { img: p.img, imgBack: p.imgBack }; act({ type: 'setArt', key: modal.key, img: p.img, imgBack: p.imgBack }); }
+      LS.set('mt.arts', arts); closeModal(); return;
+    }
+    const card = e.target.closest('.grid .card[data-id]');
+    if (card && card.closest('.grid.search')) {
+      if (card.classList.contains('match')) act({ type: 'searchPick', id: card.dataset.id });
+      else toast('Cette carte ne correspond pas à la recherche.');
+      return;
+    }
+    if (card) { const items = cardMenu(card.dataset.id); if (items) { e.stopPropagation(); showMenu(e.clientX, e.clientY, items); } }
+  });
+
+  // Filtres de la fenêtre de bibliothèque (type + nom, en français ou en anglais)
+  const LIB_TY = [['', 'Tout'], ['Creature', 'Créatures'], ['Artifact', 'Artefacts'], ['Enchantment', 'Enchantements'], ['Instant', 'Éphémères'], ['Sorcery', 'Rituels'], ['Planeswalker', 'Planeswalkers'], ['Land', 'Terrains'], ['Battle', 'Batailles']];
+  const hasTy = (id, ty) => { const c = V.cards[id]; const d = c && DB[c.key]; return !!d && new RegExp('\\b' + ty + '\\b').test(d.type || ''); };
+  function libFilter(ids, tyOverride) {
+    const q = norm(modal.q || '').trim(); const ty = tyOverride != null ? tyOverride : (modal.ty || '');
+    return ids.filter((id) => {
+      const c = V.cards[id]; if (!c || c.hidden) return !q && !ty;
+      if (ty && !hasTy(id, ty)) return false;
+      const d = DB[c.key] || {};
+      return !q || norm(cname(c.key)).includes(q) || norm(d.name).includes(q);
+    });
+  }
+  // valid (facultatif) : cartes que la recherche permet de prendre → bouton « Valides » et compteurs « valides / total ».
+  function libBar(ids, valid) {
+    const types = LIB_TY.filter(([t]) => !t || ids.some((id) => hasTy(id, t)));
+    if (modal.ty && modal.ty !== 'valid' && !types.some(([t]) => t === modal.ty)) modal.ty = '';
+    const cnt = (t) => { const all = ids.filter((id) => !t || hasTy(id, t)); const v = valid ? all.filter((id) => valid.includes(id)).length : 0; return valid ? `${v ? v + ' valide' + (v > 1 ? 's' : '') + ' / ' : ''}${all.length}` : String(all.length); };
+    const btns = (valid ? [['valid', `✓ Valides (${valid.length})`]] : []).concat(types.map(([t, l]) => [t, `${l} (${cnt(t)})`]));
+    return `<div class="lib-bar"><input id="libQ" type="search" placeholder="🔍 Tape le nom d’une carte…" value="${esc(modal.q || '')}" autocomplete="off">
+      ${btns.map(([t, l]) => `<button class="small ${(modal.ty || '') === t ? 'primary' : 'ghost'}" data-lty="${t}">${l}</button>`).join('')}</div>`;
+  }
+
+  function renderModal(first) {
+    const box = $('#modal');
+    if (modal.type === 'zone') {
+      const p = V.players[modal.pid]; const ids = p.zones[modal.zone].slice().reverse();
+      box.innerHTML = `<div class="mh"><h3>${ZT[modal.zone]} de ${esc(p.name)} (${ids.length})</h3><span class="muted">Clic sur une carte pour la déplacer</span><button data-close>Fermer</button></div>
+        <div class="mb"><div class="grid">${ids.map((id) => cardHTML(id, 'grid')).join('') || '<span class="muted">Vide.</span>'}</div></div>`;
+    } else if (modal.type === 'cmdPick') {
+      const dk = MT.Lib.get(modal.deckId); if (!dk) { closeModal(); return; }
+      const db = dk.db || {};
+      if (!modal.sel) modal.sel = new Set(dk.cards.filter((e) => e.cmd).map((e) => e.key));
+      const isCand = (k) => { const d = db[k] || {}; return (/\bLegendary\b/.test(d.type || '') && /\b(Creature|Planeswalker)\b/.test(d.type || '')) || /can be your commander/i.test(d.text || '') || /\bBackground\b/.test(d.type || ''); };
+      const keys = [...new Set(dk.cards.map((e) => e.key))].filter((k) => modal.all || isCand(k) || modal.sel.has(k));
+      box.innerHTML = `<div class="mh"><h3>👑 Commandant de « ${esc(dk.name)} »</h3><button data-close>Annuler</button></div>
+        <div class="mb"><p class="muted" style="margin-top:0">Clique sur ton commandant (2 maximum : partenaires, historique…). Il sera placé dans la zone de commandement au début de la partie.</p>
+        <div class="pick-grid">${keys.map((k) => { const d = db[k] || {}; return `<div class="pk ${modal.sel.has(k) ? 'on' : ''}" data-pk="${esc(k)}">${d.img ? `<img src="${esc(d.img)}" alt="">` : ''}<span>${esc(d.nameFr || d.name || '?')}</span></div>`; }).join('') || '<span class="muted">Aucune créature légendaire dans ce deck.</span>'}</div>
+        <p>${modal.all ? '' : '<button class="small ghost" data-allcards>Afficher toutes les cartes</button> '}<button class="primary" data-cmdok>Valider (${modal.sel.size})</button></p></div>`;
+    } else if (modal.type === 'arts') {
+      const d = DB[modal.key] || {};
+      const cur = (me() && me().arts && me().arts[modal.key]) || null;
+      box.innerHTML = `<div class="mh"><h3>🎨 Illustration de ${esc(cname(modal.key))}</h3><button data-close>Fermer</button></div>
+        <div class="mb"><p class="muted" style="margin-top:0">Ton choix est gardé pour toutes tes prochaines parties, et tes adversaires le voient aussi.</p>
+        ${modal.list ? `<div class="pick-grid">
+          <div class="pk ${!cur ? 'on' : ''}" data-art="-1">${d.img ? `<img src="${esc(d.img)}" alt="">` : ''}<span>Par défaut</span></div>
+          ${modal.list.map((p, i) => `<div class="pk ${cur && cur.img === p.img ? 'on' : ''}" data-art="${i}"><img src="${esc(p.img)}" alt="" loading="lazy"><span>${esc(p.set)} ${p.year} ${p.lang === 'fr' ? '🇫🇷' : '🇬🇧'}</span></div>`).join('')}</div>`
+          : '<p>Chargement des illustrations…</p>'}</div>`;
+    } else if (modal.type === 'deckView') {
+      const dk = modal.deck; const db = dk.db || {};
+      const groups = [['Commandant', null], ['Créatures', 'Creature'], ['Planeswalkers', 'Planeswalker'], ['Éphémères', 'Instant'], ['Rituels', 'Sorcery'], ['Artefacts', 'Artifact'], ['Enchantements', 'Enchantment'], ['Terrains', 'Land'], ['Autres', '']];
+      const seen = new Set(); const parts = [];
+      for (const [label, ty] of groups) {
+        const rows = dk.cards.filter((e) => !seen.has(e) && (ty === null ? e.cmd : ty === '' ? true : !e.cmd && new RegExp('\\b' + ty + '\\b').test((db[e.key] || {}).type || '')));
+        rows.forEach((e) => seen.add(e));
+        if (!rows.length) continue;
+        parts.push(`<div class="dv-g"><h4>${label} (${rows.reduce((t, e) => t + e.n, 0)})</h4>${rows.map((e) => { const d = db[e.key] || {}; return `<div class="dv-r" data-img="${esc(d.img || '')}">${e.n} ${esc(d.nameFr || d.name || '?')}</div>`; }).join('')}</div>`);
+      }
+      box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="muted">par ${esc(dk.author || '?')} · ${dk.count || 0} cartes</span></h3><button data-close>Fermer</button></div>
+        <div class="mb"><div class="dv">${parts.join('')}</div><img id="dvImg" alt="" hidden></div>`;
+      box.onmouseover = (e) => { const r = e.target.closest('.dv-r'); const im = $('#dvImg'); if (r && im && r.dataset.img) { im.src = r.dataset.img; im.hidden = false; } };
+    } else if (modal.type === 'library') {
+      const p = me(); const lib = p.zones.library;
+      const sp = p.search;
+      const hadFocus = document.activeElement && document.activeElement.id === 'libQ';
+      const bindBar = (fill) => {
+        const q = $('#libQ'); if (!q) return;
+        q.oninput = () => { modal.q = q.value; fill(); };
+        box.querySelector('.lib-bar').onclick = (e) => { const t = e.target.closest('[data-lty]'); if (!t) return; modal.ty = t.dataset.lty; box.querySelectorAll('[data-lty]').forEach((x) => { x.classList.toggle('primary', x === t); x.classList.toggle('ghost', x !== t); }); fill(); };
+        if (hadFocus || first) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+      };
+      if (sp) {
+        // Filtres : « Valides » (par défaut), « Tout » (toute la bibliothèque, pour la consulter), puis chaque type présent.
+        const valid = lib.filter((id) => R().matchSearch(shim(), V.cards[id], sp));
+        if (modal.ty == null) modal.ty = 'valid';
+        const fill = () => {
+          const base = modal.ty === 'valid' ? valid : lib;
+          const ids = libFilter(base, modal.ty === 'valid' ? '' : modal.ty).sort((a, b) => (valid.includes(b) - valid.includes(a)) || cname(V.cards[a].key).localeCompare(cname(V.cards[b].key)));
+          $('#libGrid').innerHTML = ids.map((id) => cardHTML(id, 'grid', { cls: valid.includes(id) ? 'match' : 'nomatch', inner: valid.includes(id) ? '<span class="okbadge">✓ valide</span>' : '' })).join('')
+            || `<span class="muted">${modal.q || modal.ty !== 'valid' ? 'Aucune carte ne correspond à ce filtre.' : 'Aucune carte valide dans ta bibliothèque.'}</span>`;
+        };
+        box.innerHTML = `<div class="mh"><h3>🔎 Recherche : ${esc(sp.label)}</h3>
+          <button data-close class="primary">${sp.picked ? 'Terminer' : 'Ne rien prendre'}</button></div>
+          <div class="mb"><p class="muted" style="margin-top:0">${sp.n - sp.picked > 1 ? `Encore ${sp.n - sp.picked} cartes à prendre.` : 'Clique sur la carte à prendre.'} Les cartes valides sont marquées « ✓ valide ». La bibliothèque sera mélangée automatiquement.</p>
+          ${libBar(lib, valid)}
+          <div class="grid search" id="libGrid"></div></div>`;
+        fill(); bindBar(fill);
+        return;
+      }
+      const ids0 = p.searching ? lib : lib.filter((id) => p.peek.includes(id));
+      const keepShuffle = $('#shuffleOnClose') ? $('#shuffleOnClose').checked : p.searching;
+      const fill = () => {
+        const ids = p.searching ? libFilter(ids0) : ids0;
+        $('#libGrid').innerHTML = ids.map((id) => cardHTML(id, 'grid', { inner: `<span class="idx">${lib.indexOf(id) + 1}</span>` })).join('')
+          || `<span class="muted">${p.searching && (modal.q || modal.ty) ? 'Aucune carte ne correspond à ce filtre.' : 'Plus rien à regarder.'}</span>`;
+      };
+      box.innerHTML = `<div class="mh"><h3>${p.searching ? 'Ma bibliothèque (' + lib.length + ')' : 'Dessus de ma bibliothèque'}</h3>
+        <label><input type="checkbox" id="shuffleOnClose" ${keepShuffle ? 'checked' : ''}> mélanger en fermant</label><button data-close class="primary">Terminer</button></div>
+        <div class="mb"><p class="muted" style="margin-top:0">La carte n°1 est celle du dessus. Clic sur une carte pour la déplacer.</p>
+        ${p.searching ? libBar(ids0) : ''}
+        <div class="grid" id="libGrid"></div></div>`;
+      fill(); bindBar(fill);
+    } else if (modal.type === 'tokens' && first) {
+      box.innerHTML = `<div class="mh"><h3>Créer un jeton</h3><button data-close>Fermer</button></div>
+        <div class="mb">
+          <div class="form-row"><input id="tokQ" placeholder="Nom du jeton en français ou en anglais (Trésor, Soldat, Zombie…)" style="flex:1"><button id="tokSearch" class="primary">Chercher</button>
+          <label>Nombre <input id="tokN" type="number" min="1" max="20" value="1" style="width:64px"></label></div>
+          <div class="form-row tok-quick">${['Trésor', 'Nourriture', 'Indice', 'Sang', 'Soldat', 'Zombie', 'Esprit', 'Gobelin', 'Saprobionte', 'Bête', 'Thoptère', 'Copie'].map((n) => `<button class="small ghost" data-tq="${n}">${n}</button>`).join('')}</div>
+          <div id="tokRes" class="grid"></div>
+          <h4>Ou un jeton personnalisé</h4>
+          <div class="form-row"><input id="ctName" placeholder="Nom (ex. : Esprit volant)"><input id="ctPT" placeholder="Force/End. (ex. : 1/1)" style="width:140px"><input id="ctText" placeholder="Capacités (facultatif)" style="flex:1"><button id="ctBtn">Créer</button></div>
+        </div>`;
+      let results = [];
+      const search = async () => {
+        const q = $('#tokQ').value.trim(); if (!q) return;
+        $('#tokRes').innerHTML = '<span class="muted">Recherche…</span>';
+        try { results = await MT.Deck.searchTokens(q); } catch (err) { results = []; }
+        $('#tokRes').innerHTML = results.length ? results.map((d, i) => `<div class="card" data-tok="${i}" data-key="${esc(d.key)}">${d.img ? `<img src="${esc(d.img)}" alt="">` : `<div class="tcard"><b>${esc(d.name)}</b></div>`}</div>`).join('') : '<span class="muted">Aucun jeton trouvé.</span>';
+        for (const d of results) DB[d.key] = DB[d.key] || d;
+      };
+      $('#tokSearch').onclick = search;
+      box.querySelector('.tok-quick').onclick = (e) => { const b = e.target.closest('[data-tq]'); if (b) { $('#tokQ').value = b.dataset.tq; search(); } };
+      $('#tokQ').onkeydown = (e) => { if (e.key === 'Enter') search(); };
+      $('#tokRes').onclick = (e) => {
+        const el = e.target.closest('[data-tok]'); if (!el) return;
+        actM({ type: 'token', data: results[+el.dataset.tok], n: +$('#tokN').value || 1, x: modal.x, y: modal.y }); closeModal();
+      };
+      $('#ctBtn').onclick = () => {
+        const name = $('#ctName').value.trim(); if (!name) return;
+        const [pw, tg] = ($('#ctPT').value.trim() || '').split('/');
+        actM({ type: 'token', n: +$('#tokN').value || 1, x: modal.x, y: modal.y, data: { key: 'tok:custom:' + Date.now(), name, nameFr: name, type: 'Token Creature', typeFr: 'Jeton', text: $('#ctText').value.trim(), power: pw || null, toughness: tg || null, img: null } });
+        closeModal();
+      };
+      setTimeout(() => $('#tokQ').focus(), 30);
+    } else if (modal.type === 'help') {
+      box.innerHTML = `<div class="mh"><h3>Commandes</h3><button data-close>Fermer</button></div><div class="mb">
+        <h4>Déroulement automatique</h4>
+        <ul>
+        <li>Le tour avance tout seul : dégagement, entretien, pioche, phases, combat, fin de tour. Le bouton doré en haut (ou <b>Espace</b>) passe la priorité : « Aller au combat », « Fin du tour », « OK, résoudre ».</li>
+        <li><b>Double-clic</b> sur une carte en main : la lancer (elle va sur la pile) ou jouer le terrain. Tu peux aussi la glisser sur la pile. Les cartes jouables maintenant sont entourées de vert.</li>
+        <li><b>Mana</b> : le coût est payé automatiquement avec tes terrains et sources de mana. Tu peux aussi cliquer sur un terrain pour mettre son mana dans ta réserve (pastilles à côté de ton nom) ; la réserve se vide à chaque étape.</li>
+        <li>Les règles sont vérifiées : un terrain par tour, rituels et créatures seulement dans ta phase principale pile vide, pioche uniquement à l’étape de pioche, défausse jusqu’à 7 cartes en fin de tour, règle des légendaires, perte si tu pioches dans une bibliothèque vide…</li>
+        <li>Les cartes qui changent les règles sont reconnues toutes seules : terrains supplémentaires (Exploration, Explorer, créatures « vous pouvez jouer un terrain supplémentaire »), flash pour tous tes sorts, pas de taille maximale de main, jouer le dessus de la bibliothèque ou des terrains depuis le cimetière, flashback, réductions et taxes de coût, pioche supplémentaire…</li>
+        <li>Pour un effet que le moteur ne connaît pas : <b>clic droit</b> sur la carte → « ✨ Autre effet de carte… ».</li>
+        <li>💡 La bulle <b>Rappels</b> (à droite) te dit ce que tu peux encore faire ce tour-ci : terrain pas joué, créatures prêtes à attaquer, sorts et capacités disponibles, mana qui va se perdre, cartes à défausser, effets à faire à la main…</li>
+        <li>Quand quelqu’un lance un sort, les autres peuvent répondre avant qu’il se résolve. Les capacités déclenchées sont mises sur la pile automatiquement (✖ pour retirer une capacité facultative).</li>
+        <li>Sorts à cibles : clique sur le nom d’un joueur, une carte ou un sort de la pile, puis valide.</li>
+        <li>Combat : clique sur tes créatures pour attaquer, puis valide. Le défenseur clique sur sa créature puis sur l’attaquant. Les blessures, points de vie, vol, piétinement, contact mortel, lien de vie, initiative… sont calculés automatiquement.</li>
+        <li>Clic droit sur un permanent : ses capacités activées (⚡), blessures, bonus jusqu’à la fin du tour.</li>
+        <li><b>Arrêts</b> : « auto » s’arrête à tes phases principales et quand un adversaire joue quelque chose ; « partout » s’arrête à chaque étape (pour jouer des éphémères n’importe quand) ; « rapide » ne s’arrête presque jamais.</li>
+        <li>Ce que le moteur ne sait pas faire est signalé par ✋ dans le journal : il suffit de le faire à la main.</li>
+        </ul>
+        <h4>Règles strictes et annulation</h4>
+        <ul>
+        <li>Par défaut (option de l’hôte « Règles strictes »), on ne peut pas engager/dégager une carte pour rien, ni reprendre en main une carte du champ de bataille : tout passe par le moteur.</li>
+        <li>Si une carte n’est pas gérée : clic droit → <b>✋ Correction manuelle…</b> (l’action est signalée à tout le monde dans le journal).</li>
+        <li><b>↶ Annuler</b> (ou Ctrl+Z) : annule ta dernière action, après accord des autres joueurs.</li>
+        <li>« Chercher dans votre bibliothèque » (Avant-coureur, Croissance luxuriante…) : les cartes valides sont surlignées, case pour n’afficher qu’elles, filtres par type et recherche par nom (français ou anglais).</li>
+        <li>Début de partie : 🎲 chacun clique sur son dé, le plus petit résultat choisit s’il commence. Le premier mulligan est gratuit.</li>
+        <li>PV : 20 à 2 joueurs (le premier ne pioche pas), 40 à 3 ou plus (le premier pioche) ; l’hôte peut choisir 40 à 2 (règles multijoueur).</li>
+        <li>💡 Rappels : ils disparaissent quand c’est fait ; le bouton ✓ masque un rappel jusqu’au tour suivant.</li>
+        <li>Survole une carte : elle s’affiche en grand à côté de la souris (désactivable dans ⚙).</li>
+        <li>Attaque : clique sur une créature, puis choisis sa cible dans le bandeau (ou clique sur le planeswalker / le nom du joueur). Les attaquants passent en première ligne, les bloqueurs se placent en face. Flèches rouges = attaques, bleues = blocages.</li>
+        <li>Les plateaux adverses sont affichés en miroir : leurs créatures face aux tiennes, leurs terrains au fond.</li>
+        <li>Gérés automatiquement : 👑 monarque, ⚔ initiative (Undercity), 🗺 donjons (choix des salles), 🏙 bénédiction de la cité (ascend).</li>
+        <li>« Peut payer {X}, sinon… » (Dîme étouffante, Étude rhystique…) : le joueur concerné reçoit la question ; s’il ne peut pas payer, l’effet a lieu directement.</li>
+        </ul>
+        <h4>Manipulation</h4>
+        <ul>
+        <li><b>Glisser</b> une carte pour la déplacer (main, champ de bataille, cimetière, exil, bibliothèque, commandement). Maj en lâchant sur la bibliothèque = dessous.</li>
+        <li><b>Clic</b> sur une carte en jeu : engager / dégager (un terrain donne son mana).</li>
+        <li><b>Clic droit</b> sur une carte : toutes les actions (marqueurs, face cachée, transformer, copier, contrôle…), dont <b>🎨 Changer l’illustration</b> (gardée pour tes prochaines parties).</li>
+        <li>Terrains « arrive engagé sauf si… » gérés : chocs (payer 2 PV ou non), terrains à vérification, rapides, lents, révélation…</li>
+        <li><b>Clic droit</b> sur ton plateau (zone vide) → <b>🧹 Réorganiser mon plateau</b> : créatures en haut, artefacts / enchantements / autres au milieu, terrains alignés en bas.</li>
+        <li><b>Clic droit</b> sur la bibliothèque : piocher (effet de carte), mélanger, regarder le dessus, chercher, meuler…</li>
+        <li><b>Clic</b> sur le cimetière / l’exil : voir son contenu (aussi chez les adversaires).</li>
+        <li>Marqueurs sur une carte : clic = +1, clic droit = −1. Points de vie : Maj+clic = ±5.</li>
+        <li>⚔ Blessures de commandant : clic = +1 (retire aussi 1 PV), clic droit = −1.</li>
+        <li>Raccourcis : <b>Espace</b> passer / valider, <b>U</b> dégager tout, <b>T</b> engager la carte survolée, <b>Entrée</b> écrire dans le chat.</li>
+        </ul></div>`;
+    }
+  }
+
+  // ---------- Chat et clavier ----------
+  $('#chatForm').onsubmit = (e) => { e.preventDefault(); const i = $('#chatInput'); if (i.value.trim()) act({ type: 'chat', text: i.value }); i.value = ''; };
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { hideMenu(); if (modal) closeModal(); return; }
+    if (V && V.phase === 'game' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.target.closest('input, textarea')) { e.preventDefault(); act({ type: 'undo' }); return; }
+    if (!V || V.phase !== 'game' || e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (strict() && (k === 'u' || k === 't')) return;
+    if (k === 'u') act({ type: 'untapAll' });
+    else if (k === 't' && hoverId) act({ type: 'tap', id: hoverId });
+    else if (e.key === ' ') { e.preventDefault(); primaryAction(); }
+    else if (e.key === 'Enter') { e.preventDefault(); $('#chatInput').focus(); }
+  });
+  window.addEventListener('beforeunload', (e) => { if (net && V && V.phase === 'game') { e.preventDefault(); e.returnValue = ''; } });
+})();

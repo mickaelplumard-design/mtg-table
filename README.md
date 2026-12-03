@@ -1,2 +1,84 @@
-# mtg-table
-Table Magic entre amis
+# Table Magic entre amis
+
+Site gratuit pour jouer à Magic entre amis avec ses propres decks (cartes en français via Scryfall).
+Aucun serveur à faire tourner : les joueurs se connectent directement entre eux (WebRTC / PeerJS).
+
+## Mettre le site en ligne (gratuit, sans rien installer)
+
+1. Va sur https://app.netlify.com/drop (compte gratuit).
+2. Glisse le dossier `mtg-table` entier dans la page.
+3. Netlify te donne une adresse publique, à envoyer à tes amis.
+
+(GitHub Pages marche aussi : il suffit de publier ces fichiers tels quels.)
+
+## Jouer
+
+- L'hôte clique sur « Créer une partie » puis envoie le lien d'invitation.
+- Chacun importe son deck (liste Moxfield, Archidekt, MTGO, Arena ; noms FR ou EN) et le choisit.
+- Bibliothèque de decks : tous les decks importés restent enregistrés (« Elfes par Zoé ») et se copient
+  automatiquement chez tous les joueurs de la salle. Chacun peut jouer n'importe quel deck ; seul l'auteur peut le supprimer.
+  Comme il n'y a pas de serveur, les decks circulent quand on est dans la même salle (stockage dans le navigateur).
+- Points de vie « Auto » : 20 à 2 joueurs (le premier joueur ne pioche pas), 40 à 3 ou plus (le premier pioche).
+  L'hôte peut choisir 40 PV à 2 : on joue alors avec les règles multijoueur (le premier pioche).
+- Début de partie : chacun lance un dé, le plus petit résultat choisit s'il commence ; puis les mulligans (le premier est gratuit).
+- Format Commander (30 ou 40 PV, ou decks avec commandant) : chaque deck doit avoir un commandant (bouton 👑), sinon la partie ne se lance pas.
+- Clic droit sur une zone vide de son plateau → « 🧹 Réorganiser mon plateau » : créatures en haut,
+  artefacts / enchantements / autres au milieu, terrains alignés en bas (les engagés empilés à gauche).
+- Capacités « you may … » (« vous pouvez ») : le moteur demande Oui / Non au joueur.
+- Clic droit sur une de ses cartes → « 🎨 Changer l'illustration » : choix gardé pour toutes ses parties.
+- Les cartes restées en anglais sont retraduites automatiquement quand on choisit le deck.
+- L'hôte lance la partie. Si l'hôte ferme son onglet, la partie se met en pause :
+  il peut la reprendre depuis l'accueil (« Reprendre ma partie ») et les autres se reconnectent tout seuls.
+- Bouton « ? » en jeu : liste des commandes et raccourcis.
+
+## Moteur de règles (`js/rules.js`)
+
+Le moteur lit le texte Oracle anglais des cartes :
+- tour automatique (dégagement, pioche, phases), priorité et pile ;
+- mana : coûts vérifiés et payés automatiquement avec les terrains et sources de mana (hybride, phyrexian, X,
+  taxe de commandant), réserve de mana qui se vide à chaque étape ; les cartes jouables sont entourées de vert ;
+- règles de timing : un terrain par tour, rituels / créatures / équipement / loyauté seulement en phase principale pile vide,
+  pioche uniquement à l'étape de pioche (le premier joueur ne pioche pas en duel), défausse jusqu'à 7 en fin de tour ;
+- règle des légendaires, retour du commandant en zone de commandement, défaite en piochant dans une bibliothèque vide,
+  sacrifices et défausses au choix du joueur ;
+- cartes qui modifient les règles reconnues automatiquement : terrains supplémentaires (permanents, sorts, capacités
+  d'arrivée), flash pour tous les sorts, pas / autre taille maximale de main, jouer depuis le dessus de la bibliothèque,
+  terrains depuis le cimetière, flashback, réductions et taxes de coût, pioche supplémentaire (« si ~ est dégagé ») ;
+  le reste passe par clic droit → « ✨ Autre effet de carte… » ;
+- bulle « Rappels » (ce qu'il ne faut pas oublier) : terrain pas encore joué, coûts réduits / sorts gratuits en main,
+  capacités déclenchées de masse de tes permanents (« quand un Dragon attaque… »), créatures prêtes à attaquer,
+  capacités de planeswalker, mana qui va se perdre, défausse à prévoir, effets à faire à la main, effets actifs ;
+- combat : attaquants, bloqueurs, blessures et points de vie calculés (vol, portée, piétinement, contact mortel,
+  lien de vie, initiative, double initiative, vigilance, menace, infection, mal d'invocation, défenseur) ;
+  les bloqueurs possibles clignotent en bleu, puis les attaquants que le bloqueur choisi peut bloquer ;
+- jetons créés par le moteur : illustration cherchée automatiquement sur Scryfall (sinon aperçu en texte au survol) ;
+- actions basées sur l'état : créatures mortes, défaite à 0 PV, 10 poisons ou 21 blessures de commandant ;
+- capacités déclenchées courantes (arrivée, mort, attaque, entretien, fin de tour, « chaque fois que vous lancez »,
+  gain de vie, arrivée d'une créature ou d'un terrain…) ;
+- effets simples résolus automatiquement : blessures, gain et perte de vie, pioche, destruction, exil, renvoi en main,
+  contresort, +X/+X, marqueurs, jetons, regard, meule, recherche…
+- « peut payer {X}, sinon… » / « à moins que … paie » (Dîme étouffante, Étude rhystique) : question au joueur concerné ;
+- recherche dans la bibliothèque guidée (cartes valides surlignées, filtre « seulement les cartes valides ») ;
+- monarque, initiative (Undercity), donjons (choix des salles, effets appliqués), ascend / bénédiction de la cité ;
+- « devient la cible d'un sort », coûts en points de vie (fetchs), « choisissez un type de créature » (Incubateur d'Urza),
+  réductions de coût (éminence depuis la zone de commandement, type choisi) ;
+- jetons cherchables en français (« trésor », « soldat », « nourriture »…).
+Ce qui n'est pas reconnu est signalé par ✋ dans le journal.
+
+Règles strictes (option de l'hôte, activée par défaut) : pas d'engagement / dégagement ou de retour en main « gratuit ».
+Les corrections passent par clic droit → « ✋ Correction manuelle… », signalées à tous.
+« ↶ Annuler » (Ctrl+Z) revient sur sa dernière action, avec l'accord des autres joueurs.
+
+## Tester sur son PC
+
+`serve.ps1` lance un petit serveur local sur http://localhost:8080 (PowerShell, rien à installer).
+
+## Fichiers
+
+- `js/state.js` : état de la partie et actions (exécuté chez l'hôte).
+- `js/net.js` : connexion pair à pair (et synchro des decks).
+- `js/lib.js` : bibliothèque de decks partagée (IndexedDB).
+- `js/deck.js` : lecture des listes et récupération des cartes françaises sur Scryfall.
+- `js/app.js` : interface.
+
+Projet de fans, non affilié à Wizards of the Coast. Images et données des cartes : Scryfall.

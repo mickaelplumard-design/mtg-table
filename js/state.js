@@ -1,0 +1,541 @@
+// État de la partie et règles de manipulation (exécuté chez l'hôte, qui fait autorité).
+(function () {
+  const MT = (window.MT = window.MT || {});
+  const ZONES = ['library', 'hand', 'battlefield', 'graveyard', 'exile', 'command'];
+  const ZFR = { library: 'sa bibliothèque', hand: 'sa main', battlefield: 'le champ de bataille', graveyard: 'son cimetière', exile: "l'exil", command: 'la zone de commandement' };
+  const PUBLIC = { battlefield: 1, graveyard: 1, exile: 1, command: 1 };
+  const COLORS = ['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9'];
+
+  const rnd = (n) => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+  function shuffleArr(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  const emptyZones = () => ({ library: [], hand: [], battlefield: [], graveyard: [], exile: [], command: [] });
+
+  function create() {
+    return { v: 1, phase: 'lobby', strict: true, startLife: 40, lifeAuto: true, order: [], players: {}, cards: {}, db: {}, dbRev: 0, nextId: 1, turn: null, log: [], seq: 0, stack: [], prio: null, combat: null };
+  }
+
+  function log(s, pid, msg, refs, kind, extra) {
+    s.seq++;
+    if (s._man && kind !== 'sys') { msg = '✋ (manuel) ' + msg; kind = 'warn'; }
+    s.log.push(Object.assign({ i: s.seq, pid, msg, refs: refs || [], kind: kind || 'act', t: Date.now() }, extra || {}));
+    if (s.log.length > 300) s.log.splice(0, s.log.length - 300);
+  }
+  const pn = (s, pid) => (s.players[pid] ? s.players[pid].name : '?');
+
+  function addPlayer(s, pid, name) {
+    const p = s.players[pid];
+    if (p) { p.name = name || p.name; p.online = true; return true; }
+    if (s.order.length >= 6) return false;
+    s.order.push(pid);
+    s.players[pid] = {
+      id: pid, name: name || 'Joueur', color: COLORS[(s.order.length - 1) % COLORS.length],
+      life: s.startLife, poison: 0, cmdDmg: {}, deck: null, zones: emptyZones(),
+      peek: [], searching: false, handRevealed: false, online: true, mulls: 0,
+    };
+    log(s, pid, `${name} rejoint la partie.`, [], 'sys');
+    return true;
+  }
+
+  function locate(s, id) {
+    for (const pid of s.order) {
+      const z = s.players[pid].zones;
+      for (const k of ZONES) { const i = z[k].indexOf(id); if (i >= 0) return { pid, zone: k, i }; }
+    }
+    return null;
+  }
+
+  function newCard(s, key, owner, extra) {
+    const id = 'c' + s.nextId++;
+    s.cards[id] = Object.assign({ id, key, owner, ctrl: owner, tapped: false, faceDown: false, back: false, counters: {}, x: 0, y: 0, token: false }, extra || {});
+    return id;
+  }
+
+  // Mélange + nouveaux identifiants, pour que personne ne puisse suivre une carte.
+  function shuffleLib(s, pid) {
+    const p = s.players[pid];
+    shuffleArr(p.zones.library);
+    p.zones.library = p.zones.library.map((old) => {
+      const c = s.cards[old]; delete s.cards[old];
+      const id = 'c' + s.nextId++; c.id = id; s.cards[id] = c; return id;
+    });
+    p.peek = []; p.searching = false;
+  }
+
+  function draw(s, pid, n) {
+    const p = s.players[pid]; let k = 0;
+    for (; k < n && p.zones.library.length; k++) {
+      p.zones.hand.push(p.zones.library.shift());
+      if (s.phase === 'game' && MT.Rules && MT.Rules.onDraw) MT.Rules.onDraw(s, pid);
+    }
+    if (k < n && s.phase === 'game' && s.turn && s.turn.step !== 'mulligan') p.drewEmpty = true;
+    return k;
+  }
+
+  const isLand = (s, c) => { const d = s.db[c.key]; return !!d && /\bLand\b/.test(d.type || ''); };
+
+  // Trouve une place libre sur le champ de bataille.
+  function autoPlace(s, pid, c) {
+    const bf = s.players[pid].zones.battlefield.map((id) => s.cards[id]).filter((o) => o && o !== c);
+    const land = isLand(s, c);
+    const rows = land ? [0.66, 0.5] : [0.06, 0.3, 0.5];
+    for (const y of rows) {
+      for (let x = 0.01; x < 0.92; x += 0.065) {
+        if (!bf.some((o) => Math.abs(o.x - x) < 0.05 && Math.abs(o.y - y) < 0.12)) { c.x = x; c.y = y; return; }
+      }
+    }
+    c.x = 0.02 + Math.random() * 0.8; c.y = 0.1 + Math.random() * 0.5;
+  }
+
+  function cardName(s, c) { const d = s.db[c.key]; return d ? (d.nameFr || d.name) : '?'; }
+
+  function moveCard(s, actor, id, to, quiet) {
+    const c = s.cards[id]; const from = locate(s, id);
+    if (!c || !from || !ZONES.includes(to.zone)) return;
+    const dest = to.zone === 'battlefield' ? (to.pid && s.players[to.pid] ? to.pid : actor) : c.owner;
+    const clamp = (v) => Math.max(0, Math.min(0.94, v));
+    if (from.zone === 'battlefield' && to.zone === 'battlefield' && from.pid === dest) {
+      if (to.x != null) { c.x = clamp(to.x); c.y = clamp(to.y); }
+      const arr = s.players[dest].zones.battlefield; arr.splice(from.i, 1); arr.push(id);
+      return;
+    }
+    if (from.zone === to.zone && from.pid === dest && to.zone !== 'library') return;
+    const fireMove = () => { if (MT.Rules) MT.Rules.onMove(s, c, from.zone, to.zone); };
+    if (from.zone === 'battlefield' && to.zone === 'battlefield') c.sick = true;
+    const wasPublic = PUBLIC[from.zone] && !(from.zone === 'battlefield' && c.faceDown);
+    s.players[from.pid].zones[from.zone].splice(from.i, 1);
+    const p = s.players[from.pid];
+    p.peek = p.peek.filter((x) => x !== id);
+    if (c.token && to.zone !== 'battlefield') {
+      if (!quiet) log(s, actor, `${pn(s, actor)} retire le jeton §0.`, [c.key]);
+      fireMove();
+      delete s.cards[id];
+      return;
+    }
+    if (to.zone !== 'battlefield') {
+      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner;
+    } else {
+      c.ctrl = dest; c.faceDown = !!to.faceDown;
+      if (from.zone !== 'battlefield') { c.tapped = false; c.back = false; }
+      if (to.x != null) { c.x = clamp(to.x); c.y = clamp(to.y); } else autoPlace(s, dest, c);
+    }
+    const arr = s.players[dest].zones[to.zone];
+    if (to.zone === 'library') {
+      if (to.pos === 'bottom') arr.push(id); else if (typeof to.pos === 'number') arr.splice(to.pos, 0, id); else arr.unshift(id);
+    } else arr.push(id);
+    if (quiet) { fireMove(); return; }
+    const nowPublic = PUBLIC[to.zone] && !(to.zone === 'battlefield' && c.faceDown);
+    const who = pn(s, actor);
+    const where = to.zone === 'library' ? (to.pos === 'bottom' ? 'au-dessous de sa bibliothèque' : 'au-dessus de sa bibliothèque') : 'dans ' + ZFR[to.zone];
+    if (wasPublic || nowPublic) {
+      let verb = `met §0 ${where}`;
+      if (to.zone === 'battlefield' && from.zone === 'hand') verb = 'joue §0';
+      else if (to.zone === 'battlefield') verb = `met §0 sur le champ de bataille (depuis ${ZFR[from.zone]})`;
+      else if (to.zone === 'graveyard') verb = 'met §0 au cimetière';
+      else if (to.zone === 'exile') verb = 'exile §0';
+      else if (to.zone === 'hand') verb = `renvoie §0 dans la main de ${pn(s, c.owner)}`;
+      log(s, actor, `${who} ${verb}.`, [c.key]);
+    } else if (from.zone === 'library' && to.zone === 'hand') {
+      log(s, actor, `${who} prend une carte de sa bibliothèque.`);
+    } else if (to.zone === 'battlefield') {
+      log(s, actor, `${who} met une carte face cachée sur le champ de bataille.`);
+    } else {
+      log(s, actor, `${who} met une carte de ${ZFR[from.zone]} ${where}.`);
+    }
+    fireMove();
+  }
+
+  // Place une carte qui n'est dans aucune zone (ex. : sur la pile).
+  function placeCard(s, id, pid, zone, pos) {
+    const c = s.cards[id]; if (!c) return;
+    const l = locate(s, id); if (l) s.players[l.pid].zones[l.zone].splice(l.i, 1);
+    if (zone !== 'battlefield') {
+      if (c.token) { delete s.cards[id]; return; }
+      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; pid = c.owner;
+    } else {
+      c.ctrl = pid; c.tapped = false;
+      if (pos) { c.x = pos.x; c.y = pos.y; } else autoPlace(s, pid, c);
+    }
+    s.players[pid].zones[zone].push(id);
+  }
+
+  const playingPids = (s) => s.order.filter((pid) => s.players[pid].deck);
+  // PV de départ : auto = 20 à 2 joueurs, 40 à 3 ou plus.
+  const effLife = (s) => (s.lifeAuto !== false ? (playingPids(s).length <= 2 ? 20 : 40) : s.startLife);
+  // Format Commander : 30 PV ou plus, ou decks avec commandant / de 90 cartes et plus.
+  function cmdMode(s) {
+    if (s.phase === 'game' ? s.startLife >= 30 : effLife(s) >= 30) return true;
+    return playingPids(s).some((pid) => { const d = s.players[pid].deck; return d.cards.some((e) => e.cmd) || d.cards.reduce((t, e) => t + e.n, 0) >= 90; });
+  }
+
+  function startGame(s) {
+    s.cards = {}; s.nextId = 1; s.log = [];
+    s.startLife = effLife(s);
+    for (const pid of s.order) {
+      const p = s.players[pid];
+      Object.assign(p, { zones: emptyZones(), life: s.startLife, poison: 0, cmdDmg: {}, mulls: 0, peek: [], searching: false, handRevealed: false });
+      if (!p.deck) continue;
+      for (const e of p.deck.cards) {
+        for (let i = 0; i < e.n; i++) {
+          const id = newCard(s, e.key, pid);
+          p.zones[e.cmd ? 'command' : 'library'].push(id);
+        }
+      }
+      shuffleLib(s, pid);
+      draw(s, pid, 7);
+    }
+    s.phase = 'game';
+    const playing = playingPids(s);
+    // À 2 joueurs et 20 PV, le premier joueur ne pioche pas ; en multijoueur (ou à 40 PV), il pioche.
+    s.firstNoDraw = playing.length === 2 && s.startLife < 30;
+    s.turn = { pid: playing[0] || s.order[0], n: 1, step: 'mulligan' };
+    s.roll = playing.length > 1 ? { need: playing.slice(), vals: {}, round: 1, chooser: null, done: false } : { need: [], vals: {}, round: 1, chooser: null, done: true };
+    if (MT.Rules) MT.Rules.begin(s);
+    log(s, null, `La partie commence (${s.startLife} PV${s.firstNoDraw ? ', le premier joueur ne pioche pas' : ', le premier joueur pioche'}).${playing.length > 1 ? ' 🎲 Chacun lance le dé : le plus petit résultat choisit s’il commence.' : ''}`, [], 'sys');
+  }
+
+  // Range le champ de bataille d'un joueur : créatures en haut (devant), autres permanents au milieu, terrains en bas.
+  // cw / ch : largeur et hauteur d'une carte en fraction du plateau (mesurées par l'interface).
+  function arrange(s, pid, cw, ch) {
+    cw = Math.max(0.02, Math.min(0.3, cw)); ch = Math.max(0.05, Math.min(0.6, ch));
+    const p = s.players[pid];
+    const all = p.zones.battlefield.map((id) => s.cards[id]).filter(Boolean);
+    const typeOf = (c) => (c.faceDown ? 'Creature' : ((s.db[c.key] || {}).type || ''));
+    const attached = all.filter((c) => c.attachedTo && all.some((o) => o.id === c.attachedTo));
+    const free = all.filter((c) => !attached.includes(c));
+    const byName = (a, b) => cardName(s, a).localeCompare(cardName(s, b)) || (a.id > b.id ? 1 : -1);
+    const cre = free.filter((c) => /\bCreature\b/.test(typeOf(c))).sort(byName);
+    const lands = free.filter((c) => !cre.includes(c) && /\bLand\b/.test(typeOf(c))).sort(byName);
+    const other = free.filter((c) => !cre.includes(c) && !lands.includes(c)).sort(byName);
+    const row = (list, y) => {
+      if (!list.length) return;
+      const w = list.some((c) => c.tapped) ? cw * 1.4 : cw; // une carte engagée prend plus de place
+      const step = list.length > 1 ? Math.min(w * 1.08, (0.97 - w) / (list.length - 1)) : 0;
+      list.forEach((c, i) => { c.x = Math.min(0.94, 0.01 + i * step + (w - cw) / 2); c.y = Math.max(0, Math.min(0.94, y)); });
+    };
+    row(cre, 0.02);
+    row(other, 0.5 - ch / 2); // entre les deux (se chevauche un peu si le plateau est très bas)
+    // Terrains : les engagés empilés à gauche (légèrement décalés pour tous les voir), les dégagés alignés à côté.
+    const ly = Math.max(0.02, 1 - ch - 0.02);
+    const tl = lands.filter((c) => c.tapped), ul = lands.filter((c) => !c.tapped);
+    const tw = cw * 1.4, side = (tw - cw) / 2; // largeur visuelle d'une carte engagée
+    let nx = 0.01;
+    if (tl.length) {
+      const st = tl.length > 1 ? Math.min(cw * 0.32, 0.3 / (tl.length - 1)) : 0;
+      tl.forEach((c, i) => { c.x = 0.01 + side + i * st; c.y = ly; });
+      nx = 0.01 + (tl.length - 1) * st + tw + 0.015;
+    }
+    if (ul.length) {
+      const st = ul.length > 1 ? Math.min(cw * 1.08, (0.99 - nx - cw) / (ul.length - 1)) : 0;
+      ul.forEach((c, i) => { c.x = Math.min(0.94, nx + i * Math.max(cw * 0.25, st)); c.y = ly; });
+    }
+    for (const c of attached) { const h = s.cards[c.attachedTo]; c.x = Math.min(0.94, h.x + cw * 0.18); c.y = Math.min(0.94, h.y + ch * 0.18); }
+    log(s, pid, `${pn(s, pid)} range son champ de bataille.`, [], 'sys');
+  }
+
+  function dieRoll(s, pid) {
+    const r = s.roll; if (!r || r.done || r.chooser || !r.need.includes(pid) || r.vals[pid] != null) return;
+    const v = 1 + rnd(20); r.vals[pid] = v;
+    log(s, pid, `🎲 ${pn(s, pid)} lance le dé : ${v}.`, [], 'sys');
+    if (!r.need.every((q) => r.vals[q] != null)) return;
+    const min = Math.min(...r.need.map((q) => r.vals[q]));
+    const tied = r.need.filter((q) => r.vals[q] === min);
+    if (tied.length > 1) {
+      r.need = tied; r.round++; for (const q of tied) delete r.vals[q];
+      log(s, null, `🎲 Égalité à ${min} entre ${tied.map((q) => pn(s, q)).join(' et ')} : relancez !`, [], 'sys');
+      return;
+    }
+    r.chooser = tied[0];
+    log(s, null, `🎲 ${pn(s, r.chooser)} a le plus petit résultat (${min}) et choisit s’il commence.`, [], 'sys');
+  }
+  function nextPlaying(s, pid) {
+    const pl = playingPids(s); return pl[(pl.indexOf(pid) + 1) % pl.length];
+  }
+  function chooseFirst(s, pid, go) {
+    const r = s.roll; if (!r || r.done || r.chooser !== pid) return;
+    const first = go ? pid : nextPlaying(s, pid);
+    r.done = true; s.turn.pid = first;
+    log(s, null, `${pn(s, pid)} ${go ? 'choisit de commencer' : 'laisse commencer ' + pn(s, first)}. ${pn(s, first)} joue en premier. Chacun garde sa main ou fait un mulligan (le premier est gratuit).`, [], 'sys');
+  }
+
+  const canTouch = (c, pid) => c && (c.ctrl === pid || c.owner === pid);
+
+  // Problèmes de decks avant le lancement (format Commander si 30 PV ou plus).
+  function deckProblems(s) {
+    const out = []; const cmd = cmdMode(s);
+    for (const pid of s.order) {
+      const p = s.players[pid]; if (!p.deck) continue;
+      const n = p.deck.cards.reduce((t, e) => t + e.n, 0);
+      const nc = p.deck.cards.filter((e) => e.cmd).reduce((t, e) => t + e.n, 0);
+      if (cmd && !nc) out.push({ block: true, pid, msg: `Le deck de ${p.name} (« ${p.deck.name} ») n’a pas de commandant : choisis-le avec 👑 dans la bibliothèque de decks.` });
+      else if (cmd && nc > 2) out.push({ block: true, pid, msg: `Le deck de ${p.name} a ${nc} commandants (2 maximum).` });
+      else if (cmd && n !== 100) out.push({ block: false, pid, msg: `Le deck de ${p.name} a ${n} cartes au lieu de 100.` });
+      else if (!cmd && n < 60) out.push({ block: false, pid, msg: `Le deck de ${p.name} n’a que ${n} cartes (60 minimum).` });
+    }
+    return out;
+  }
+
+  // Applique une action d'un joueur. hostPid : joueur qui héberge (droits d'admin).
+  function apply(s, pid, a, hostPid) {
+    const p = s.players[pid];
+    if (!p || !a || !a.type) return;
+    if (!s.stack) s.stack = [];
+    // Pendant les mulligans, on ne peut que garder / refaire sa main (et mettre des cartes au-dessous).
+    if (s.phase === 'game' && s.turn && s.turn.step === 'mulligan') {
+      const okMove = a.type === 'move' && a.to && a.to.zone === 'library' && locate(s, a.id) && locate(s, a.id).zone === 'hand' && locate(s, a.id).pid === pid;
+      if (!['keep', 'mulligan', 'chat', 'roll', 'coin', 'start', 'toLobby', 'pmode', 'setArt', 'setArts', 'setLife', 'dieRoll', 'chooseFirst'].includes(a.type) && !okMove) {
+        s.lastWarn = { pid, msg: 'Attends la fin des mulligans : garde ta main ou fais un mulligan d’abord.', t: Date.now() };
+        return;
+      }
+      if (s.roll && !s.roll.done && (a.type === 'keep' || a.type === 'mulligan' || a.type === 'move')) {
+        s.lastWarn = { pid, msg: 'Lance d’abord le dé pour savoir qui commence.', t: Date.now() };
+        return;
+      }
+    }
+    // Mode strict : les manipulations libres ne passent que par « ✋ Correction manuelle » (et sont signalées à tous).
+    if (s.phase === 'game' && s.strict !== false && !a.manual && !strictOk(s, pid, a)) {
+      s.lastWarn = { pid, msg: 'Action refusée par les règles. Si une carte le permet : clic droit → « ✋ Correction manuelle ».', t: Date.now() };
+      return;
+    }
+    if (a.type === 'undo') { requestUndo(s, pid); return; }
+    if (a.type === 'undoAnswer') { answerUndo(s, pid, !!a.yes); return; }
+    const histOn = s.phase === 'game' && s.turn && s.turn.step !== 'mulligan' && !NOHIST.includes(a.type);
+    const snap = histOn ? snapshot(s) : null; const seq0 = s.seq;
+    s._man = !!(a.manual && s.phase === 'game');
+    try {
+      if (s.phase === 'game' && MT.Rules && MT.Rules.action(s, pid, a, hostPid)) MT.Rules.after(s);
+      else { applyBasic(s, pid, a, hostPid); if (s.phase === 'game' && MT.Rules) MT.Rules.after(s); }
+    } finally { s._man = false; }
+    if (histOn && s.seq !== seq0) {
+      const first = s.log.find((l) => l.i > seq0 && l.pid === pid) || s.log.find((l) => l.i > seq0);
+      const desc = first ? first.msg.replace(/§(\d+)/g, (_, n) => { const k = first.refs[+n]; return s.db[k] ? (s.db[k].nameFr || s.db[k].name) : 'une carte'; }) : a.type;
+      const h = hist(s); h.push({ id: ++histId, pid, snap, desc }); if (h.length > 40) h.shift();
+      if (s.undoReq) { s.undoReq = null; }
+    }
+  }
+
+  // ---------- Mode strict ----------
+  const FREE = ['keep', 'pass', 'pmode', 'skipTurn', 'cast', 'choose', 'tapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
+    'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'forceEnd', 'start', 'toLobby', 'setDeck', 'setLife', 'setStrict'];
+  function strictOk(s, pid, a) {
+    if (FREE.includes(a.type)) return true;
+    if (a.type === 'mulligan') return !!(s.turn && s.turn.step === 'mulligan');
+    if (a.type === 'move') {
+      const l = locate(s, a.id); if (!l || !a.to) return false;
+      const p = s.players[pid];
+      if (l.zone === 'battlefield' && a.to.zone === 'battlefield' && (!a.to.pid || a.to.pid === l.pid)) return true; // simple déplacement sur la table
+      if (l.zone === 'library' && l.pid === pid && (p.peek.includes(a.id) || (p.searching && !p.search))) return true; // regard / recherche
+      if (s.turn && s.turn.step === 'mulligan' && l.zone === 'hand' && a.to.zone === 'library') return true;
+      return false;
+    }
+    return false;
+  }
+
+  // ---------- Annuler ----------
+  const NOHIST = ['chat', 'pmode', 'undo', 'undoAnswer', 'setArt', 'setArts', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'keep', 'mulligan', 'start', 'toLobby', 'setDeck', 'setLife', 'setStrict'];
+  const HIST = new WeakMap(); let histId = 0;
+  const hist = (s) => { let h = HIST.get(s); if (!h) { h = []; HIST.set(s, h); } return h; };
+  function snapshot(s) { const o = {}; for (const k in s) if (k !== 'db' && k !== 'log' && k !== 'seq' && k !== '_man' && k !== 'undoReq') o[k] = s[k]; return JSON.stringify(o); }
+  function requestUndo(s, pid) {
+    const h = hist(s); const last = h[h.length - 1];
+    if (!last) { s.lastWarn = { pid, msg: 'Rien à annuler.', t: Date.now() }; return; }
+    if (last.pid !== pid) { s.lastWarn = { pid, msg: `La dernière action est celle de ${pn(s, last.pid)} (« ${last.desc} ») : seul ce joueur peut l’annuler.`, t: Date.now() }; return; }
+    const need = s.order.filter((q) => q !== pid && s.players[q].deck && !s.players[q].lost && s.players[q].online);
+    if (!need.length) { doUndo(s, last); return; }
+    s.undoReq = { by: pid, id: last.id, desc: last.desc, need, ok: [] };
+    log(s, pid, `↶ ${pn(s, pid)} demande d’annuler : « ${last.desc} »`, [], 'sys');
+  }
+  function answerUndo(s, pid, yes) {
+    const r = s.undoReq; if (!r || !r.need.includes(pid) || r.ok.includes(pid)) return;
+    const h = hist(s); const last = h[h.length - 1];
+    if (!last || last.id !== r.id) { s.undoReq = null; return; }
+    if (!yes) { s.undoReq = null; log(s, pid, `${pn(s, pid)} refuse l’annulation.`, [], 'sys'); return; }
+    r.ok.push(pid);
+    if (r.need.every((q) => r.ok.includes(q))) doUndo(s, last);
+  }
+  function doUndo(s, last) {
+    const h = hist(s); h.pop();
+    const snap = JSON.parse(last.snap);
+    const keep = {}; for (const pid of s.order) keep[pid] = { online: s.players[pid].online, arts: s.players[pid].arts, name: s.players[pid].name };
+    for (const k of Object.keys(s)) if (k !== 'db' && k !== 'log' && k !== 'seq') delete s[k];
+    Object.assign(s, snap);
+    for (const pid in keep) if (s.players[pid]) Object.assign(s.players[pid], keep[pid]);
+    s.undoReq = null;
+    log(s, last.pid, `↶ Action annulée : « ${last.desc} »`, [], 'sys');
+  }
+
+  function applyBasic(s, pid, a, hostPid) {
+    const p = s.players[pid];
+    const who = p.name;
+    const c = a.id ? s.cards[a.id] : null;
+    switch (a.type) {
+      case 'setDeck': {
+        p.deck = { id: a.id || null, name: a.name, author: a.author || '', cards: a.cards };
+        for (const k in a.db) s.db[k] = a.db[k];
+        s.dbRev++;
+        const n = a.cards.reduce((t, e) => t + e.n, 0);
+        log(s, pid, `${who} choisit le deck « ${a.name} »${a.author && a.author !== who ? ' par ' + a.author : ''} (${n} cartes).`, [], 'sys');
+        break;
+      }
+      case 'setStrict': if (pid === hostPid) { s.strict = !!a.on; log(s, pid, `Règles strictes : ${s.strict ? 'activées' : 'désactivées (manipulation libre)'}.`, [], 'sys'); } break;
+      case 'setLife': if (pid === hostPid) {
+        if (a.life === 'auto') s.lifeAuto = true; else { s.lifeAuto = false; s.startLife = +a.life || 20; }
+        if (s.phase !== 'game') for (const q of s.order) s.players[q].life = effLife(s);
+      } break;
+      case 'dieRoll': if (s.phase === 'game') dieRoll(s, pid); break;
+      case 'arrange': arrange(s, pid, +a.cw || 0.07, +a.ch || 0.3); break;
+      case 'tokenArt': { const d = s.db[a.key]; if (d && /^tok:/.test(a.key) && !d.img && /^https:\/\/[\w.-]*scryfall\.io\//.test(a.img || '')) { d.img = a.img; s.dbRev++; } break; }
+      case 'chooseFirst': if (s.phase === 'game') chooseFirst(s, pid, !!a.go); break;
+      case 'start': if (pid === hostPid) {
+        const bad = deckProblems(s).filter((x) => x.block);
+        if (bad.length) { s.lastWarn = { pid, msg: bad.map((x) => x.msg).join(' '), t: Date.now() }; break; }
+        startGame(s);
+      } break;
+      case 'setArt': {
+        p.arts = p.arts || {};
+        if (a.img) p.arts[a.key] = { img: String(a.img).slice(0, 300), imgBack: a.imgBack ? String(a.imgBack).slice(0, 300) : null };
+        else delete p.arts[a.key];
+        break;
+      }
+      case 'setArts': {
+        p.arts = p.arts || {};
+        for (const k in a.arts || {}) { const v = a.arts[k]; if (v && v.img) p.arts[k] = { img: String(v.img).slice(0, 300), imgBack: v.imgBack ? String(v.imgBack).slice(0, 300) : null }; }
+        break;
+      }
+      case 'toLobby': if (pid === hostPid) { s.phase = 'lobby'; log(s, pid, `${who} renvoie tout le monde au salon.`, [], 'sys'); } break;
+      case 'draw': {
+        const k = draw(s, pid, a.n || 1);
+        const manual = s.phase === 'game' && s.turn && s.turn.step !== 'mulligan';
+        log(s, pid, k ? `${manual ? '⚠ ' : ''}${who} pioche ${k > 1 ? k + ' cartes' : 'une carte'}${manual ? ' (pioche manuelle, effet de carte)' : ''}.` : `${who} ne peut pas piocher : bibliothèque vide !`, [], manual ? 'warn' : 'act');
+        break;
+      }
+      case 'move': if (canTouch(c, pid)) moveCard(s, pid, a.id, a.to); break;
+      case 'tap': if (canTouch(c, pid)) {
+        c.tapped = a.v != null ? !!a.v : !c.tapped;
+        if (!c.faceDown) log(s, pid, `${who} ${c.tapped ? 'engage' : 'dégage'} §0.`, [c.key], 'tap');
+      } break;
+      case 'untapAll':
+        for (const id of p.zones.battlefield) s.cards[id].tapped = false;
+        log(s, pid, `${who} dégage ses permanents.`);
+        break;
+      case 'faceDown': if (canTouch(c, pid)) {
+        c.faceDown = !c.faceDown;
+        log(s, pid, c.faceDown ? `${who} met une carte face cachée.` : `${who} retourne face visible §0.`, c.faceDown ? [] : [c.key]);
+      } break;
+      case 'transform': if (canTouch(c, pid)) { c.back = !c.back; log(s, pid, `${who} transforme §0.`, [c.key]); } break;
+      case 'counter': if (canTouch(c, pid) || (c && locate(s, a.id) && locate(s, a.id).zone === 'battlefield')) {
+        const k = a.k; c.counters[k] = (c.counters[k] || 0) + a.d;
+        if (c.counters[k] <= 0) delete c.counters[k];
+        log(s, pid, `${who} ${a.d > 0 ? 'ajoute' : 'retire'} un marqueur ${k} ${a.d > 0 ? 'sur' : 'de'} §0 (${c.counters[k] || 0}).`, [c.key], 'counter');
+      } break;
+      case 'life': case 'poison': {
+        const t = s.players[a.pid || pid]; if (!t) break;
+        const field = a.type;
+        const before = t[field]; t[field] = Math.max(field === 'poison' ? 0 : -999, t[field] + a.d);
+        const last = s.log[s.log.length - 1];
+        const label = field === 'life' ? 'Points de vie' : 'Poison';
+        if (last && last.kind === field && last.target === t.id && last.pid === pid && Date.now() - last.t < 4000) {
+          last.msg = `${label} de ${t.name} : ${last.from} → ${t[field]}`; last.t = Date.now(); s.seq++; last.i = s.seq;
+        } else log(s, pid, `${label} de ${t.name} : ${before} → ${t[field]}`, [], field, { target: t.id, from: before });
+        break;
+      }
+      case 'cmdDmg': {
+        const t = s.players[a.pid]; if (!t) break;
+        t.cmdDmg[a.from] = Math.max(0, (t.cmdDmg[a.from] || 0) + a.d);
+        t.life -= a.d;
+        log(s, pid, `Blessures de commandant de ${pn(s, a.from)} sur ${t.name} : ${t.cmdDmg[a.from]} (PV : ${t.life}).`, [], 'life');
+        break;
+      }
+      case 'shuffle': shuffleLib(s, pid); log(s, pid, `${who} mélange sa bibliothèque.`); break;
+      case 'mulligan': {
+        while (p.zones.hand.length) p.zones.library.push(p.zones.hand.pop());
+        shuffleLib(s, pid); draw(s, pid, 7); p.mulls++;
+        const nb = Math.max(0, p.mulls - 1); // le premier mulligan est gratuit
+        log(s, pid, `${who} fait un mulligan (n°${p.mulls})${nb ? ` et devra mettre ${nb} carte${nb > 1 ? 's' : ''} au-dessous de sa bibliothèque` : ' (gratuit : aucune carte à remettre)'}.`);
+        break;
+      }
+      case 'peek': {
+        p.peek = p.zones.library.slice(0, a.n);
+        log(s, pid, `${who} regarde les ${p.peek.length} carte(s) du dessus de sa bibliothèque.`);
+        break;
+      }
+      case 'search': p.searching = true; log(s, pid, `${who} cherche dans sa bibliothèque.`); break;
+      case 'endLook': {
+        const had = p.searching; p.searching = false; p.peek = [];
+        if (a.shuffle) { shuffleLib(s, pid); log(s, pid, `${who} mélange sa bibliothèque.`); }
+        else if (had) log(s, pid, `${who} a fini de chercher.`);
+        break;
+      }
+      case 'revealHand': p.handRevealed = !p.handRevealed; log(s, pid, p.handRevealed ? `${who} révèle sa main.` : `${who} cache à nouveau sa main.`); break;
+      case 'reveal': if (canTouch(c, pid)) log(s, pid, `${who} révèle §0.`, [c.key], 'reveal'); break;
+      case 'revealTop': { const id = p.zones.library[0]; if (id) log(s, pid, `${who} révèle le dessus de sa bibliothèque : §0.`, [s.cards[id].key], 'reveal'); break; }
+      case 'mill': {
+        const n = Math.min(a.n || 1, p.zones.library.length); const keys = [];
+        for (let i = 0; i < n; i++) { const id = p.zones.library[0]; keys.push(s.cards[id].key); moveCard(s, pid, id, { zone: 'graveyard' }, true); }
+        if (n) log(s, pid, `${who} meule ${n} carte(s) : ${keys.map((_, i) => '§' + i).join(', ')}.`, keys);
+        break;
+      }
+      case 'token': {
+        const d = a.data; if (!d || !d.key) break;
+        if (!s.db[d.key]) { s.db[d.key] = d; s.dbRev++; }
+        const n = Math.max(1, Math.min(20, a.n || 1));
+        for (let i = 0; i < n; i++) {
+          const id = newCard(s, d.key, pid, { token: true });
+          const tc = s.cards[id];
+          if (a.x != null && i === 0) { tc.x = a.x; tc.y = a.y; } else autoPlace(s, pid, tc);
+          p.zones.battlefield.push(id);
+          if (MT.Rules) MT.Rules.onMove(s, tc, null, 'battlefield');
+        }
+        log(s, pid, `${who} crée ${n > 1 ? n + ' jetons' : 'un jeton'} §0.`, [d.key]);
+        break;
+      }
+      case 'clone': if (c) {
+        const id = newCard(s, c.key, pid, { token: true, x: Math.min(0.94, c.x + 0.03), y: Math.min(0.94, c.y + 0.05) });
+        s.players[pid].zones.battlefield.push(id);
+        log(s, pid, `${who} crée une copie de §0.`, [c.key]);
+        if (MT.Rules) MT.Rules.onMove(s, s.cards[id], null, 'battlefield');
+      } break;
+      case 'control': {
+        const loc = c && locate(s, a.id);
+        if (!loc || loc.zone !== 'battlefield' || !s.players[a.to]) break;
+        moveCard(s, pid, a.id, { zone: 'battlefield', pid: a.to, x: c.x, y: c.y }, true);
+        log(s, pid, `${pn(s, a.to)} prend le contrôle de §0.`, [c.key]);
+        break;
+      }
+      case 'chat': { const t = String(a.text || '').slice(0, 400).trim(); if (t) log(s, pid, t, [], 'chat'); break; }
+      case 'roll': { const n = Math.max(2, Math.min(1000, a.sides | 0)); log(s, pid, `${who} lance un dé à ${n} faces : ${1 + rnd(n)}.`, [], 'dice'); break; }
+      case 'coin': log(s, pid, `${who} lance une pièce : ${rnd(2) ? 'pile' : 'face'}.`, [], 'dice'); break;
+    }
+  }
+
+  // Ce qu'un joueur a le droit de voir (cartes cachées masquées).
+  function viewFor(s, viewer) {
+    const v = { phase: s.phase, startLife: s.phase === 'game' ? s.startLife : effLife(s), lifeAuto: s.lifeAuto !== false, cmdMode: cmdMode(s), roll: s.roll || null, firstNoDraw: !!s.firstNoDraw, monarch: s.monarch || null, initiative: s.initiative || null, order: s.order, turn: s.turn, log: s.log, seq: s.seq, dbRev: s.dbRev, players: {}, cards: {}, me: viewer,
+      stack: s.stack || [], prio: s.prio, combat: s.combat, keep: s.keep || [], winner: s.winner, choices: s.choices || [], lastWarn: s.lastWarn, strict: s.strict !== false, undoReq: s.undoReq || null };
+    for (const it of v.stack) if (it.cardId && s.cards[it.cardId]) v.cards[it.cardId] = s.cards[it.cardId];
+    const hide = (c) => ({ id: c.id, hidden: true, owner: c.owner, ctrl: c.ctrl, tapped: c.tapped, x: c.x, y: c.y, faceDown: c.faceDown, counters: c.counters, token: c.token });
+    for (const pid of s.order) {
+      const p = s.players[pid];
+      const rm = s.phase === 'game' && MT.Rules && MT.Rules.ruleMods ? MT.Rules.ruleMods(s, pid) : null;
+      const topVis = rm && (rm.revealTop || (pid === viewer && rm.lookTop));
+      v.players[pid] = Object.assign({}, p, {
+        deck: p.deck ? { id: p.deck.id, name: p.deck.name, author: p.deck.author, cmdN: p.deck.cards.filter((e) => e.cmd).reduce((t, e) => t + e.n, 0), count: p.deck.cards.reduce((t, e) => t + e.n, 0) } : null,
+        zones: Object.fromEntries(ZONES.map((k) => [k, p.zones[k].slice()])),
+        peek: pid === viewer ? p.peek : [],
+      });
+      for (const k of ZONES) {
+        p.zones[k].forEach((id, idx) => {
+          const c = s.cards[id];
+          let vis = true;
+          if (k === 'library') vis = (pid === viewer && (p.searching || p.peek.includes(id))) || (idx === 0 && !!topVis);
+          else if (k === 'hand') vis = pid === viewer || p.handRevealed;
+          else if (k === 'battlefield') vis = !c.faceDown || c.ctrl === viewer;
+          v.cards[id] = vis ? c : hide(c);
+        });
+      }
+    }
+    return v;
+  }
+
+  MT.State = { create, addPlayer, apply, viewFor, ZONES, deckProblems };
+  MT.State._ = { log, pn, locate, moveCard, placeCard, draw, newCard, autoPlace, shuffleLib, cardName };
+})();

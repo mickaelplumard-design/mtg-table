@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Table Magic entre amis</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+
+<!-- Accueil -->
+<section id="home" class="screen">
+  <div class="home-box">
+    <h1>Table Magic <span>entre amis</span></h1>
+    <p class="sub">Importe tes decks, crée une salle, envoie le lien à tes amis. Gratuit, sans compte, sans installation.</p>
+    <label>Ton pseudo <input id="nameInput" maxlength="30" placeholder="Ex. : Mickaël"></label>
+    <div class="home-actions">
+      <button id="createBtn" class="primary">Créer une partie</button>
+      <div class="join-row">
+        <input id="codeInput" maxlength="5" placeholder="CODE" autocomplete="off">
+        <button id="joinBtn">Rejoindre</button>
+      </div>
+      <button id="resumeBtn" class="ghost" hidden></button>
+    </div>
+    <p id="homeStatus" class="status"></p>
+  </div>
+</section>
+
+<!-- Salon -->
+<section id="room" class="screen" hidden>
+  <header class="room-head">
+    <h2>Salle <code id="roomCode"></code></h2>
+    <button id="copyLinkBtn">Copier le lien d'invitation</button>
+    <span id="roomStatus" class="status"></span>
+    <button id="leaveBtn" class="ghost right">Quitter</button>
+  </header>
+  <div class="room-cols">
+    <div class="panel">
+      <h3>Joueurs</h3>
+      <ul id="playerList" class="player-list"></ul>
+      <div id="hostControls"></div>
+    </div>
+    <div class="panel">
+      <h3>Bibliothèque de decks <span id="deckCount" class="muted"></span></h3>
+      <div class="deck-filter">
+        <input id="deckSearch" placeholder="Chercher un deck ou un joueur…" autocomplete="off">
+        <select id="deckWho"><option value="all">Tous les decks</option><option value="mine">Mes decks</option></select>
+      </div>
+      <ul id="deckList" class="deck-list"></ul>
+      <p class="muted small-note">Tous les decks importés restent enregistrés et se partagent automatiquement avec les joueurs de la salle.</p>
+      <details id="importBox">
+        <summary>➕ Importer un deck</summary>
+        <input id="deckName" placeholder="Nom du deck" maxlength="60">
+        <textarea id="deckText" rows="12" placeholder="Colle ta liste ici (export Moxfield, Archidekt, MTGO, Arena…)
+Noms en français ou en anglais.
+
+Commandant
+1 Nom de ton commandant
+
+Deck
+1 Anneau solaire
+1 Contresort
+35 Forest"></textarea>
+        <button id="importBtn" class="primary">Importer</button>
+        <p id="importStatus" class="status"></p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- Partie -->
+<section id="game" class="screen" hidden>
+  <header id="topbar"></header>
+  <div id="gamebody">
+    <main id="table">
+      <div id="banner" hidden></div>
+      <div id="stackPanel" data-zone="stack"></div>
+      <div id="opponents"></div>
+      <div id="myBoard"></div>
+      <div id="handBar"></div>
+    </main>
+    <aside id="side">
+      <div id="preview"><p class="hint">Survole une carte pour la voir en grand.</p></div>
+      <div id="tips" hidden></div>
+      <div id="log"></div>
+      <form id="chatForm"><input id="chatInput" placeholder="Message… (Entrée)" maxlength="400" autocomplete="off"></form>
+    </aside>
+  </div>
+</section>
+
+<div id="ctxMenu" class="ctx" hidden></div>
+<div id="modalWrap" hidden><div id="modal"></div></div>
+<div id="toast"></div>
+
+<script src="js/state.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/deck.js"></script>
+<script src="js/lib.js"></script>
+<script src="js/net.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
