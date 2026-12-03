@@ -1589,7 +1589,7 @@
       case 'keep': {
         if (t.step !== 'mulligan') return true;
         s.keep = s.keep || [];
-        if (!s.keep.includes(pid)) { s.keep.push(pid); const nb = Math.max(0, (p.mulls || 0) - 1); L(s, pid, `${p.name} garde sa main de ${p.zones.hand.length} cartes${p.mulls ? (nb ? ' (après avoir mis ' + nb + ' carte(s) en dessous)' : ' (mulligan gratuit)') : ''}.`); }
+        if (!s.keep.includes(pid)) { s.keep.push(pid); const nb = MT.State.mullCost(s, p.mulls || 0); L(s, pid, `${p.name} garde sa main de ${p.zones.hand.length} cartes${p.mulls ? (nb ? ' (après avoir mis ' + nb + ' carte(s) en dessous)' : ' (mulligan gratuit)') : ''}.`); }
         if (living(s).every((q) => s.keep.includes(q))) { L(s, null, `— Tour 1 : ${pn(s, t.pid)} —`, [], 'turn'); enter(s, 'untap'); }
         return true;
       }

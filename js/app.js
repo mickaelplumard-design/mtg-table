@@ -183,11 +183,15 @@
     if (isHost()) {
       if (!hc.dataset.built) {
         hc.dataset.built = '1';
-        hc.innerHTML = `<label>Points de vie de départ <select id="lifeSel"><option value="auto">Auto : 20 à 2 joueurs, 40 à 3 ou plus</option><option value="20">20</option><option value="30">30</option><option value="40">40 (règles multijoueur, même à 2)</option></select></label>
+        hc.innerHTML = `<label>Format <select id="lifeSel"><option value="20">Duel</option><option value="40">Multi</option></select></label>
           <span class="muted" id="lifeInfo"></span>
+          <div class="mull-opts"><label><input type="checkbox" id="mullFirst"> 1er mulligan gratuit</label>
+          <label><input type="checkbox" id="mullAll"> Tous les mulligans gratuits</label></div>
           <label title="Désactivé : on peut tout déplacer / engager librement, comme sur une vraie table"><input type="checkbox" id="strictChk" checked> Règles strictes (pas de manipulation libre)</label>
           <button id="startBtn" class="primary">Lancer la partie</button>`;
-        $('#lifeSel').onchange = (e) => act({ type: 'setLife', life: e.target.value === 'auto' ? 'auto' : +e.target.value });
+        $('#lifeSel').onchange = (e) => act({ type: 'setLife', life: +e.target.value });
+        $('#mullFirst').onchange = (e) => act({ type: 'setMull', mode: e.target.checked ? 'first' : 'none' });
+        $('#mullAll').onchange = (e) => act({ type: 'setMull', mode: e.target.checked ? 'all' : ($('#mullFirst').checked ? 'first' : 'none') });
         $('#strictChk').onchange = (e) => act({ type: 'setStrict', on: e.target.checked });
         $('#startBtn').onclick = () => {
           if (!V.order.some((pid) => V.players[pid].deck)) { toast('Il faut au moins un deck.'); return; }
@@ -204,9 +208,11 @@
           act({ type: 'start' });
         };
       }
-      $('#lifeSel').value = V.lifeAuto ? 'auto' : String(V.startLife);
-      const np = V.order.filter((q) => V.players[q].deck).length;
-      $('#lifeInfo').textContent = `→ ${V.startLife} PV · ${np === 2 && V.startLife < 30 ? 'le premier joueur ne pioche pas' : 'le premier joueur pioche'} · 1er mulligan gratuit`;
+      const duel = V.startLife < 30;
+      $('#lifeSel').value = duel ? '20' : '40';
+      const mm = V.mullFree || 'first';
+      $('#mullFirst').checked = mm !== 'none'; $('#mullAll').checked = mm === 'all'; $('#mullFirst').disabled = mm === 'all';
+      $('#lifeInfo').textContent = `→ ${V.startLife} PV · ${duel ? 'le premier joueur ne pioche pas' : 'le premier joueur pioche'} · ${mm === 'all' ? 'tous les mulligans gratuits' : mm === 'first' ? '1er mulligan gratuit' : 'aucun mulligan gratuit'}`;
       $('#strictChk').checked = V.strict !== false;
     } else hc.innerHTML = '<span class="muted">En attente du lancement par l’hôte…</span>';
     renderDeckList();
@@ -846,7 +852,7 @@
 
   function startKeep() {
     const m = me(); if (!m) return;
-    if (m.mulls > 1) { bottomLeft = Math.min(m.mulls - 1, m.zones.hand.length); renderGame(); }
+    if (MT.State.mullCost(V, m.mulls) > 0) { bottomLeft = Math.min(MT.State.mullCost(V, m.mulls), m.zones.hand.length); renderGame(); }
     else act({ type: 'keep' });
   }
 
@@ -911,7 +917,7 @@
       big = true;
       const kept = V.keep.includes(PID);
       const waiting = V.order.filter((q) => V.players[q].deck && !V.players[q].lost && !V.keep.includes(q)).map((q) => esc(V.players[q].name));
-      const nb = Math.max(0, m.mulls - 1); const nb2 = m.mulls;
+      const nb = MT.State.mullCost(V, m.mulls); const nb2 = MT.State.mullCost(V, m.mulls + 1);
       const firstTxt = V.players[t.pid] ? `<span class="muted">${t.pid === PID ? 'Tu commences' : esc(V.players[t.pid].name) + ' commence'}${V.firstNoDraw ? ' (sans piocher au premier tour)' : ''}.</span><br>` : '';
       if (kept) h = `<div>✋ Main gardée. En attente de : <b>${waiting.join(', ') || '…'}</b></div>`;
       else h = `<div>${firstTxt}🃏 <b>Mulligans</b> — regarde ta main de ${m.zones.hand.length} cartes.${m.mulls ? `<br><span class="muted">Mulligan n°${m.mulls} : ${nb ? `en gardant, tu mettras ${nb} carte(s) au-dessous de ta bibliothèque.` : 'gratuit, aucune carte à remettre.'}</span>` : ''}</div>

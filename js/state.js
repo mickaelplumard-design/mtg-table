@@ -158,6 +158,8 @@
     s.players[pid].zones[zone].push(id);
   }
 
+  // Cartes à remettre sous la bibliothèque après n mulligans (option de l'hôte : 1er gratuit / tous / aucun).
+  const mullCost = (s, n) => { const m = (s && s.mullFree) || 'first'; return m === 'all' ? 0 : m === 'none' ? n : Math.max(0, n - 1); };
   const playingPids = (s) => s.order.filter((pid) => s.players[pid].deck);
   // PV de départ : auto = 20 à 2 joueurs, 40 à 3 ou plus.
   const effLife = (s) => (s.lifeAuto !== false ? (playingPids(s).length <= 2 ? 20 : 40) : s.startLife);
@@ -186,7 +188,7 @@
     s.phase = 'game';
     const playing = playingPids(s);
     // À 2 joueurs et 20 PV, le premier joueur ne pioche pas ; en multijoueur (ou à 40 PV), il pioche.
-    s.firstNoDraw = playing.length === 2 && s.startLife < 30;
+    s.firstNoDraw = playing.length > 1 && s.startLife < 30; // Duel : le premier ne pioche pas
     s.turn = { pid: playing[0] || s.order[0], n: 1, step: 'mulligan' };
     s.roll = playing.length > 1 ? { need: playing.slice(), vals: {}, round: 1, chooser: null, done: false } : { need: [], vals: {}, round: 1, chooser: null, done: true };
     if (MT.Rules) MT.Rules.begin(s);
@@ -254,7 +256,7 @@
     const r = s.roll; if (!r || r.done || r.chooser !== pid) return;
     const first = go ? pid : nextPlaying(s, pid);
     r.done = true; s.turn.pid = first;
-    log(s, null, `${pn(s, pid)} ${go ? 'choisit de commencer' : 'laisse commencer ' + pn(s, first)}. ${pn(s, first)} joue en premier. Chacun garde sa main ou fait un mulligan (le premier est gratuit).`, [], 'sys');
+    log(s, null, `${pn(s, pid)} ${go ? 'choisit de commencer' : 'laisse commencer ' + pn(s, first)}. ${pn(s, first)} joue en premier. Chacun garde sa main ou fait un mulligan (${s.mullFree === 'all' ? 'tous gratuits' : s.mullFree === 'none' ? 'aucun gratuit' : 'le premier est gratuit'}).`, [], 'sys');
   }
 
   const canTouch = (c, pid) => c && (c.ctrl === pid || c.owner === pid);
@@ -315,7 +317,7 @@
 
   // ---------- Mode strict ----------
   const FREE = ['keep', 'pass', 'pmode', 'skipTurn', 'cast', 'choose', 'tapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
-    'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'forceEnd', 'start', 'toLobby', 'setDeck', 'setLife', 'setStrict'];
+    'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'forceEnd', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   function strictOk(s, pid, a) {
     if (FREE.includes(a.type)) return true;
     if (a.type === 'mulligan') return !!(s.turn && s.turn.step === 'mulligan');
@@ -331,7 +333,7 @@
   }
 
   // ---------- Annuler ----------
-  const NOHIST = ['chat', 'pmode', 'undo', 'undoAnswer', 'setArt', 'setArts', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'keep', 'mulligan', 'start', 'toLobby', 'setDeck', 'setLife', 'setStrict'];
+  const NOHIST = ['chat', 'pmode', 'undo', 'undoAnswer', 'setArt', 'setArts', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'keep', 'mulligan', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   const HIST = new WeakMap(); let histId = 0;
   const hist = (s) => { let h = HIST.get(s); if (!h) { h = []; HIST.set(s, h); } return h; };
   function snapshot(s) { const o = {}; for (const k in s) if (k !== 'db' && k !== 'log' && k !== 'seq' && k !== '_man' && k !== 'undoReq') o[k] = s[k]; return JSON.stringify(o); }
@@ -377,6 +379,7 @@
         break;
       }
       case 'setStrict': if (pid === hostPid) { s.strict = !!a.on; log(s, pid, `Règles strictes : ${s.strict ? 'activées' : 'désactivées (manipulation libre)'}.`, [], 'sys'); } break;
+      case 'setMull': if (pid === hostPid && ['first', 'all', 'none'].includes(a.mode)) s.mullFree = a.mode; break;
       case 'setLife': if (pid === hostPid) {
         if (a.life === 'auto') s.lifeAuto = true; else { s.lifeAuto = false; s.startLife = +a.life || 20; }
         if (s.phase !== 'game') for (const q of s.order) s.players[q].life = effLife(s);
@@ -449,7 +452,7 @@
       case 'mulligan': {
         while (p.zones.hand.length) p.zones.library.push(p.zones.hand.pop());
         shuffleLib(s, pid); draw(s, pid, 7); p.mulls++;
-        const nb = Math.max(0, p.mulls - 1); // le premier mulligan est gratuit
+        const nb = mullCost(s, p.mulls);
         log(s, pid, `${who} fait un mulligan (n°${p.mulls})${nb ? ` et devra mettre ${nb} carte${nb > 1 ? 's' : ''} au-dessous de sa bibliothèque` : ' (gratuit : aucune carte à remettre)'}.`);
         break;
       }
@@ -509,7 +512,7 @@
 
   // Ce qu'un joueur a le droit de voir (cartes cachées masquées).
   function viewFor(s, viewer) {
-    const v = { phase: s.phase, startLife: s.phase === 'game' ? s.startLife : effLife(s), lifeAuto: s.lifeAuto !== false, cmdMode: cmdMode(s), roll: s.roll || null, firstNoDraw: !!s.firstNoDraw, monarch: s.monarch || null, initiative: s.initiative || null, order: s.order, turn: s.turn, log: s.log, seq: s.seq, dbRev: s.dbRev, players: {}, cards: {}, me: viewer,
+    const v = { phase: s.phase, startLife: s.phase === 'game' ? s.startLife : effLife(s), lifeAuto: s.lifeAuto !== false, cmdMode: cmdMode(s), roll: s.roll || null, firstNoDraw: !!s.firstNoDraw, mullFree: s.mullFree || 'first', monarch: s.monarch || null, initiative: s.initiative || null, order: s.order, turn: s.turn, log: s.log, seq: s.seq, dbRev: s.dbRev, players: {}, cards: {}, me: viewer,
       stack: s.stack || [], prio: s.prio, combat: s.combat, keep: s.keep || [], winner: s.winner, choices: s.choices || [], lastWarn: s.lastWarn, strict: s.strict !== false, undoReq: s.undoReq || null };
     for (const it of v.stack) if (it.cardId && s.cards[it.cardId]) v.cards[it.cardId] = s.cards[it.cardId];
     const hide = (c) => ({ id: c.id, hidden: true, owner: c.owner, ctrl: c.ctrl, tapped: c.tapped, x: c.x, y: c.y, faceDown: c.faceDown, counters: c.counters, token: c.token });
@@ -536,6 +539,6 @@
     return v;
   }
 
-  MT.State = { create, addPlayer, apply, viewFor, ZONES, deckProblems };
+  MT.State = { create, addPlayer, apply, viewFor, ZONES, deckProblems, mullCost };
   MT.State._ = { log, pn, locate, moveCard, placeCard, draw, newCard, autoPlace, shuffleLib, cardName };
 })();

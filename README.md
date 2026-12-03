@@ -21,8 +21,8 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - Bibliothèque de decks : tous les decks importés restent enregistrés (« Elfes par Zoé ») et se copient
   automatiquement chez tous les joueurs de la salle. Chacun peut jouer n'importe quel deck ; seul l'auteur peut le supprimer.
   Comme il n'y a pas de serveur, les decks circulent quand on est dans la même salle (stockage dans le navigateur).
-- Points de vie « Auto » : 20 à 2 joueurs (le premier joueur ne pioche pas), 40 à 3 ou plus (le premier pioche).
-  L'hôte peut choisir 40 PV à 2 : on joue alors avec les règles multijoueur (le premier pioche).
+- Format choisi par l'hôte : « Duel » (20 PV, le premier joueur ne pioche pas) ou « Multi » (40 PV, le premier pioche).
+  Par défaut : Duel à 2 joueurs, Multi à 3 ou plus. Cases « 1er mulligan gratuit » / « Tous les mulligans gratuits ».
 - Début de partie : chacun lance un dé, le plus petit résultat choisit s'il commence ; puis les mulligans (le premier est gratuit).
 - Import : case « Commandant » à part (un par ligne, deux avec partenaire / historique / amis pour toujours / compagnon du Docteur),
   puis les 99 (ou 98) autres cartes. Vérifié à l'import : commandant légendaire, paire valide, 100 cartes, pas de doublon
