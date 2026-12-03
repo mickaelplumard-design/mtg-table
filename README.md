@@ -22,11 +22,9 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
   dans le formulaire Google du site, et chacun relit la feuille (toutes les 5 min). Les decks de Micka sont donc
   disponibles même quand Micka n'est pas là ; les cartes sont rechargées depuis Scryfall au moment de choisir le deck.
   Filtre : « Mes decks » (par défaut), « Tous les decks », « Decks de Yuuki »…
-  Propriété : chaque navigateur a une clé secrète (ECDSA, `localStorage mt.key`) ; les publications sont signées
-  (lignes « #DECK v2 ») et seule la clé qui a publié un deck en premier peut le modifier ou le supprimer
-  (prendre le même pseudo ne suffit pas). « 🔑 Mes decks sur un autre appareil » donne un code à coller sur son
-  téléphone pour y utiliser la même clé. En salle, les decks se copient aussi directement entre joueurs
-  (sans changer d'auteur ; une suppression n'y est acceptée que de l'auteur).
+  Propriété par pseudo : un deck appartient au pseudo qui l'a publié en premier (lignes « #DECK v2 ») ;
+  avec le même pseudo (sur n'importe quel appareil), on le voit dans « Mes decks » et on peut le supprimer.
+  Les modifications venant d'un autre pseudo sont ignorées. En salle, les decks se copient aussi entre joueurs.
 - Format choisi par l'hôte : « Duel » (20 PV, le premier joueur ne pioche pas) ou « Multi » (40 PV, le premier pioche).
   Par défaut : Duel à 2 joueurs, Multi à 3 ou plus. Cases « 1er mulligan gratuit » / « Tous les mulligans gratuits ».
 - Début de partie : chacun lance un dé, le plus petit résultat choisit s'il commence ; puis les mulligans (le premier est gratuit).

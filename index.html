@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Magic entre amis</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261203182831">
-<link rel="stylesheet" href="css/style.css?v=20261203182831">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261203183045">
+<link rel="stylesheet" href="css/style.css?v=20261203183045">
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -13,7 +13,7 @@
 <!-- Accueil -->
 <section id="home" class="screen">
   <div class="home-box">
-    <h1 class="brand"><img src="favicon.svg?v=20261203182831" alt="" width="44" height="44">Magic <span>entre amis</span></h1>
+    <h1 class="brand"><img src="favicon.svg?v=20261203183045" alt="" width="44" height="44">Magic <span>entre amis</span></h1>
     <p class="sub">Importe tes decks, crée une salle, envoie le lien à tes amis. Gratuit, sans compte, sans installation.</p>
     <label>Ton pseudo <input id="nameInput" maxlength="30" placeholder="Ex. : Mickaël"></label>
     <div class="home-tabs" role="tablist">
@@ -60,7 +60,7 @@
         <select id="deckWho"><option value="mine">Mes decks</option><option value="all">Tous les decks</option></select>
       </div>
       <ul id="deckList" class="deck-list"></ul>
-      <p class="muted small-note">Tous les decks importés restent enregistrés et se partagent automatiquement avec tous les joueurs du site. Seul leur auteur peut les supprimer.</p>
+      <p class="muted small-note">Tous les decks importés restent enregistrés et se partagent automatiquement avec tous les joueurs du site. Seul leur auteur (même pseudo) peut les supprimer.</p>
       <details id="importBox">
         <summary>➕ Importer un deck</summary>
         <input id="deckName" placeholder="Nom du deck" maxlength="60">
@@ -75,13 +75,7 @@ Noms en français ou en anglais.
         <button id="importBtn" class="primary">Importer</button>
         <p id="importStatus" class="status"></p>
       </details>
-      <details id="linkBox">
-        <summary>🔑 Mes decks sur un autre appareil</summary>
-        <p class="muted small-note">Tes decks sont protégés par une clé secrète enregistrée dans ce navigateur : personne d’autre ne peut les modifier ou les supprimer, même avec le même pseudo. Pour gérer tes decks depuis ton téléphone, copie ce code et colle-le sur l’autre appareil. Ne le donne à personne d’autre.</p>
-        <div class="link-row"><input id="linkCode" readonly placeholder="(clique sur Afficher)"><button id="linkShow" class="small">Afficher / copier</button></div>
-        <div class="link-row"><input id="linkPaste" placeholder="Colle ici le code de ton autre appareil" autocomplete="off"><button id="linkUse" class="small">Utiliser</button></div>
-        <p id="linkStatus" class="status"></p>
-      </details>
+
     </div>
   </div>
 </section>
@@ -121,12 +115,12 @@ Noms en français ou en anglais.
   </div>
 </div>
 
-<script src="js/state.js?v=20261203182831"></script>
-<script src="js/rules.js?v=20261203182831"></script>
-<script src="js/deck.js?v=20261203182831"></script>
-<script src="js/lib.js?v=20261203182831"></script>
-<script src="js/community.js?v=20261203182831"></script>
-<script src="js/net.js?v=20261203182831"></script>
-<script src="js/app.js?v=20261203182831"></script>
+<script src="js/state.js?v=20261203183045"></script>
+<script src="js/rules.js?v=20261203183045"></script>
+<script src="js/deck.js?v=20261203183045"></script>
+<script src="js/lib.js?v=20261203183045"></script>
+<script src="js/community.js?v=20261203183045"></script>
+<script src="js/net.js?v=20261203183045"></script>
+<script src="js/app.js?v=20261203183045"></script>
 </body>
 </html>

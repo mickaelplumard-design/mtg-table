@@ -1,7 +1,6 @@
 // Decks de la communauté : chaque deck est publié (en version abrégée) dans le formulaire Google du site,
 // et tout le monde relit la feuille publiée. Ainsi les decks de « Micka » sont disponibles même quand Micka n'est pas là.
-// Chaque joueur a une clé secrète (dans son navigateur) : ses publications sont signées, et seule la clé qui a
-// publié un deck en premier peut ensuite le modifier ou le supprimer.
+// Un deck appartient au pseudo qui l'a publié en premier : seul ce pseudo peut le modifier ou le supprimer.
 (function () {
   const MT = (window.MT = window.MT || {});
   const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLScJ3aDxHnAEv9eItshYoGAVbQHlc6VJx8smH6iHeaauTerVnQ/formResponse';
@@ -71,7 +70,7 @@
 
   // Version abrégée d'un deck : cartes (clés + noms anglais) + données des commandants pour l'aperçu.
   function compact(d, owner) {
-    if (d.deleted) return { id: d.id, v: d.v, deleted: true, authorUid: d.authorUid, owner };
+    if (d.deleted) return { id: d.id, v: d.v, deleted: true, author: d.author, authorUid: d.authorUid, owner };
     const names = {}, cmdDb = {};
     for (const c of d.cards || []) {
       const x = (d.db || {})[c.key] || {};
@@ -91,12 +90,8 @@
     fetch(FORM, { method: 'POST', mode: 'no-cors', body }).catch(() => remote.delete(d.id));
   }
   // Est-ce un deck à moi (créé sur cet appareil, ou sur un appareil relié avec ma clé) ?
-  async function isMine(d) {
-    if (!d) return false;
-    if (d.authorUid === MT.Lib.uid()) return true;
-    const k = await myKey(); return !!d.owner && d.owner === k.pub;
-  }
-  const mineSync = (d, pub) => !!d && (d.authorUid === MT.Lib.uid() || (!!pub && d.owner === pub));
+  const isMine = (d) => mineSync(d);
+  const mineSync = (d) => MT.Lib.owns(d, MT.Lib.myName());
 
   // Lit la feuille : le premier à publier un deck en est le propriétaire ; seules ses versions signées comptent.
   async function sync() {
@@ -110,17 +105,16 @@
         if ((row[2] || '').trim() !== TAG) continue;
         let env, d; try { env = JSON.parse(row[3]); d = JSON.parse(env.r); } catch (e) { continue; }
         if (!d || typeof d.id !== 'string' || typeof d.v !== 'number' || typeof d.owner !== 'string') continue;
-        const local = MT.Lib.raw().find((x) => x.id === d.id);
-        const own = owner.get(d.id) || (local && local.owner) || (local && local.authorUid === MT.Lib.uid() ? k.pub : null) || d.owner;
-        if (d.owner !== own) continue;                       // quelqu'un d'autre que l'auteur : ignoré
-        if (!(await verify(d.owner, env.r, env.sig))) continue; // signature invalide : ignorée
+        const name = MT.Lib.norm(d.author);
+        const own = owner.has(d.id) ? owner.get(d.id) : name;
+        if (name !== own) continue; // un autre pseudo que l'auteur : ignoré
         owner.set(d.id, own);
         if (!best.has(d.id) || best.get(d.id).v < d.v) best.set(d.id, d);
       }
       remote = new Map([...best].map(([id, d]) => [id, d.v]));
       const incoming = [];
       for (const d of best.values()) {
-        if (d.deleted) { incoming.push({ id: d.id, v: d.v, deleted: true, authorUid: d.authorUid, owner: d.owner }); continue; }
+        if (d.deleted) { incoming.push({ id: d.id, v: d.v, deleted: true, author: d.author, authorUid: d.authorUid, owner: d.owner }); continue; }
         if (!Array.isArray(d.cards)) continue;
         incoming.push({ id: d.id, v: d.v, name: d.name, author: d.author, authorUid: d.authorUid, owner: d.owner, cards: d.cards, db: Object.assign({}, d.cmdDb || {}), names: d.names || {}, stub: true, count: d.cards.reduce((t, c) => t + c.n, 0) });
       }
@@ -134,7 +128,7 @@
   function publishMine(pub) {
     for (const d of MT.Lib.raw()) {
       if (remote.get(d.id) >= d.v) continue;
-      if (mineSync(d, pub) && (d.deleted || !d.stub)) publish(d);
+      if (mineSync(d) && (d.deleted || !d.stub)) publish(d);
     }
   }
 

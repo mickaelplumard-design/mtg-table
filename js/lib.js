@@ -73,13 +73,15 @@
     decks[i] = d; save(); notify();
     return d;
   }
-  // Est-ce mon deck ? (créé sur cet appareil, ou signé avec ma clé : pub = MT.Community.myKey().pub)
-  const owns = (d, pub) => !!d && (d.authorUid === uid() || (!!pub && d.owner === pub));
-  function remove(id, pub) {
+  // Est-ce mon deck ? (créé sur cet appareil, ou même pseudo que moi)
+  const norm = (x) => String(x || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const myName = () => { try { return JSON.parse(localStorage.getItem('mt.name')) || ''; } catch (e) { return ''; } };
+  const owns = (d, name) => !!d && (d.authorUid === uid() || (!!norm(name) && norm(d.author) === norm(name)));
+  function remove(id, name) {
     const i = decks.findIndex((d) => d.id === id); if (i < 0) return null;
     const d = decks[i];
-    if (!owns(d, pub)) return null; // on ne supprime que ses propres decks
-    decks[i] = { id, v: Date.now(), deleted: true, authorUid: d.authorUid, owner: d.owner || pub || undefined };
+    if (!owns(d, name === undefined ? myName() : name)) return null; // on ne supprime que ses propres decks
+    decks[i] = { id, v: Date.now(), deleted: true, author: d.author, authorUid: d.authorUid, owner: d.owner };
     save(); notify();
     return decks[i];
   }
@@ -101,8 +103,7 @@
       const i = decks.findIndex((x) => x.id === d.id);
       if (!trusted && i >= 0) {
         const o = decks[i];
-        if (o.authorUid && d.authorUid !== o.authorUid) continue;
-        if (o.owner && d.owner && d.owner !== o.owner) continue;
+        if (o.author && norm(d.author) !== norm(o.author)) continue;
       }
       if (!trusted && i < 0 && d.deleted) continue; // suppression d'un deck inconnu : rien à faire
       if (i < 0) { decks.push(d); changed.push(d); }
@@ -121,5 +122,5 @@
   }
   const raw = () => decks;
 
-  MT.Lib = { load, all, get, add, update, remove, index, missingFor, merge, onChange, uid, fill, raw, owns };
+  MT.Lib = { load, all, get, add, update, remove, index, missingFor, merge, onChange, uid, fill, raw, owns, norm, myName };
 })();
