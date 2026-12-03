@@ -33,8 +33,7 @@
     <h2>Salle <code id="roomCode"></code></h2>
     <button id="copyLinkBtn">Copier le lien d'invitation</button>
     <span id="roomStatus" class="status"></span>
-    <button id="bugBtnRoom" class="ghost right" title="Signaler un bug">🐞 Bug</button>
-    <button id="leaveBtn" class="ghost">Quitter</button>
+    <button id="leaveBtn" class="ghost right">Quitter</button>
   </header>
   <div class="room-cols">
     <div class="panel">
@@ -93,6 +92,16 @@ Deck
 <div id="ctxMenu" class="ctx" hidden></div>
 <div id="modalWrap" hidden><div id="modal"></div></div>
 <div id="toast"></div>
+
+<div id="bugBox" class="mini">
+  <button id="bugTab" type="button" title="Signaler un bug">🐞 Signaler un bug</button>
+  <div id="bugPanel">
+    <div class="bug-head"><b>🐞 Signaler un bug</b><button id="bugMin" type="button" class="ghost" title="Réduire">—</button></div>
+    <p class="muted">Explique ce qui s’est passé et ce que tu attendais (cartes, moment, écran…). L’écran en cours et le journal de la partie sont joints automatiquement.</p>
+    <textarea id="bugDesc" rows="6" maxlength="3000" placeholder="Ex. : quand je clique sur « Lancer la partie », rien ne se passe."></textarea>
+    <div class="bug-foot"><button id="bugSend" type="button" class="primary">Envoyer</button><span id="bugStatus" class="status"></span></div>
+  </div>
+</div>
 
 <script src="js/state.js"></script>
 <script src="js/rules.js"></script>
