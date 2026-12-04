@@ -518,8 +518,9 @@
       if (c.damage) pt += `<span class="dmg" title="Blessures marquées">💥${c.damage}</span>`;
       if (c.sick && !R().kwOf(shim(), c).haste && V.turn && c.ctrl === V.turn.pid) pt += '<span class="zzz" title="Mal d’invocation">zz</span>';
     }
+    if (where === 'alt' && d) { const a = altOf(id); const w = a && a.ways[0]; cls.push('alt'); if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && R().castCheck(shim(), PID, id, {}).ok) cls.push('playable');
-    if (where === 'bf' && myChoice() && myChoice().kind === 'sacrifice' && c.ctrl === PID) cls.push('targetable');
+    if (where === 'bf' && myChoice() && (myChoice().kind === 'sacrifice' || myChoice().kind === 'bounce') && c.ctrl === PID) cls.push('targetable');
     if (where === 'hand' && myChoice() && myChoice().kind === 'discard') cls.push('targetable');
     return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''} style="${style}">${faceHTML(c, d)}${where === 'bf' ? countersHTML(c) + pt + tag : ''}${(extra && extra.inner) || ''}</div>`;
   }
@@ -584,7 +585,7 @@
         <button class="small" data-top="coin">🪙 Pièce</button>
         ${V.strict === false ? '<button class="small" data-top="untap" title="Dégage tous tes permanents (manuel)">Dégager tout</button>' : '<button class="small" data-top="undo" title="Annuler ta dernière action (Ctrl+Z)">↶ Annuler</button>'}
         <button class="small ${m.handRevealed ? 'primary' : ''}" data-top="reveal">${m.handRevealed ? 'Cacher main' : 'Révéler main'}</button>
-      </div><div id="handCards">${m.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}</div>` : '';
+      </div><div id="handCards">${m.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}${altHTML()}</div>` : '';
     const gs = $('#gameStatus'); gs.textContent = lastStatus[0]; gs.className = 'status ' + lastStatus[1];
     const pm = $('#pmode'); if (pm) pm.value = (m && m.pmode) || 'auto';
     renderStack();
@@ -618,6 +619,26 @@
   const COLOR_FR = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
   const pipsHTML = (pool) => Object.keys(COLOR_FR).filter((k) => pool && pool[k] > 0).map((k) => `<span class="pip m-${k}" title="${COLOR_FR[k]}">${pool[k]}</span>`).join('');
   // Lancer une carte (vérifie avant d'envoyer, demande X si besoin)
+  // Cartes jouables depuis une autre zone : affichées à droite de la main, séparées et semi-transparentes.
+  const ALT_IC = { graveyard: '🪦', exile: '🌀', library: '📚' };
+  const ALT_LBL = { flashback: 'Flashback', escape: 'Évasion', jumpstart: 'Saut', retrace: 'Rétrospection', disturb: 'Perturbation', harmonize: 'Harmonisation', gyCast: 'Cimetière', selfGy: 'Cimetière', gyLand: 'Cimetière', aftermath: 'Aftermath', adventure: 'Aventure', may: 'Jouable', foretell: 'Prédite', plot: 'Préparée', stash: 'Exil', top: 'Dessus', unearth: 'Exhumer' };
+  let altCache = null;
+  function altList() {
+    if (!V || V.phase !== 'game' || !V.players[PID] || !V.turn || V.turn.step === 'mulligan') return [];
+    if (!altCache || altCache.V !== V) { let list = []; try { list = R().altPlays(shim(), PID); } catch (e) { console.error(e); } altCache = { V, list }; }
+    return altCache.list;
+  }
+  const altOf = (id) => altList().find((a) => a.id === id) || null;
+  function altHTML() {
+    const list = altList(); if (!list.length) return '';
+    return `<div class="alt-zone" data-zone="altplay" data-pid="${PID}" title="Cartes jouables depuis le cimetière, l’exil ou la bibliothèque (double-clic pour jouer, clic droit pour les options)">${list.map((a) => cardHTML(a.id, 'alt', { inner: `<span class="alt-badge">${ALT_IC[a.zone] || ''} ${esc(a.ways.map((w) => ALT_LBL[w.alt] || w.alt).filter((x, k, arr) => arr.indexOf(x) === k).join(' / '))}</span>` })).join('')}</div>`;
+  }
+  function playAlt(id) {
+    const a = altOf(id); if (!a) { toast('Cette carte n’est plus jouable.'); return; }
+    const w = a.ways[0];
+    if (w.special) { const chk = R().specialCheck(shim(), PID, id, w.alt); if (!chk.ok) { toast(chk.why); return; } act({ type: 'special', id, kind: w.alt }); return; }
+    tryCast(id, { alt: w.alt, half: w.half });
+  }
   function tryCast(id, opts) {
     opts = Object.assign({}, opts || {});
     const c = V.cards[id]; const d = c && DB[c.key]; if (!d) return;
@@ -1010,6 +1031,7 @@
     else if (myChoice()) {
       const ch = myChoice();
       h = ch.kind === 'discard' ? `🗑 Défausse <b>${ch.n}</b> carte(s)${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur des cartes de ta main.`
+        : ch.kind === 'bounce' ? `↩ Renvoie <b>${ch.n}</b> ${ch.filter === 'land' ? 'terrain(s)' : 'permanent(s)'} en main${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur tes permanents en surbrillance.`
         : `💀 Sacrifie <b>${ch.n}</b> permanent(s)${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur tes permanents en surbrillance.`;
     } else if ((V.choices || []).length) h = `⏳ En attente du choix de <b>${esc(V.players[V.choices[0].pid].name)}</b>…`;
     else if (bottomLeft) h = `Mulligan : clique sur <b>${bottomLeft}</b> carte(s) de ta main à mettre au-dessous de ta bibliothèque.`;
@@ -1206,7 +1228,7 @@
     if (!drag.moved) {
       if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
       const c = V.cards[drag.id];
-      if (!(c.ctrl === PID || c.owner === PID)) { drag = null; return; }
+      if (!(c.ctrl === PID || c.owner === PID) && !(drag.from && drag.from.dataset.zone === 'altplay')) { drag = null; return; }
       drag.moved = true;
       const r = drag.el.getBoundingClientRect();
       const g = drag.el.cloneNode(true);
@@ -1237,6 +1259,7 @@
     const zone = t.dataset.zone, pid = t.dataset.pid;
     const fromZone = d.from && d.from.dataset.zone;
     const inGame = V.turn && V.turn.step !== 'mulligan';
+    if (fromZone === 'altplay') { if (inGame && (zone === 'stack' || zone === 'battlefield')) playAlt(d.id); return; }
     if (zone === 'stack' || (zone === 'battlefield' && fromZone === 'hand' && inGame)) { tryCast(d.id); return; }
     // Depuis la bibliothèque / le cimetière : si une carte en jeu le permet, on joue normalement
     if (zone === 'battlefield' && inGame && (fromZone === 'library' || fromZone === 'graveyard' || fromZone === 'command') && R().castCheck(shim(), PID, d.id, {}).ok) { tryCast(d.id); return; }
@@ -1256,7 +1279,7 @@
     const c = V.cards[id];
     if (targeting && zone === 'battlefield') { toggleTarget({ id }); return; }
     const ch = myChoice();
-    if (ch && ((ch.kind === 'discard' && zone === 'hand') || (ch.kind === 'sacrifice' && zone === 'battlefield' && c.ctrl === PID))) {
+    if (ch && ((ch.kind === 'discard' && zone === 'hand') || ((ch.kind === 'sacrifice' || ch.kind === 'bounce') && zone === 'battlefield' && c.ctrl === PID))) {
       act({ type: 'choose', cid: ch.cid, id }); return;
     }
     if (bottomLeft && zone === 'hand') {
@@ -1289,10 +1312,13 @@
       if (strict()) { if (!c.hidden) toast(c.tapped ? 'Tes permanents se dégagent au début de ton tour.' : 'Une créature s’engage en attaquant ou pour payer une capacité (clic droit).'); return; }
       act({ type: 'tap', id });
     }
+    else if (zone === 'altplay') toast('Double-clic (ou glisser sur le champ de bataille) pour la jouer ; clic droit pour les autres façons.');
     else if (zone === 'library') { if (pid === PID) toast('On pioche à l’étape de pioche. Clic droit sur la bibliothèque pour les effets de carte.'); }
     else if (zone === 'graveyard' || zone === 'exile' || zone === 'command') openModal({ type: 'zone', pid, zone });
   }
   document.addEventListener('dblclick', (e) => {
+    const ae = e.target.closest('.alt-zone .card[data-id]');
+    if (ae) { if (!bottomLeft && !myChoice()) playAlt(ae.dataset.id); return; }
     const el = e.target.closest('#handCards .card[data-id], .pile[data-zone="library"] .card[data-id], .pile[data-zone="command"] .card[data-id]');
     if (el && !bottomLeft && !myChoice()) tryCast(el.dataset.id);
   });
@@ -1444,6 +1470,8 @@
     if (loc.zone === 'battlefield') {
       if (mine && !c.hidden) {
         if (!c.tapped && R().manaUnits(shim(), c)) items.push({ label: '💧 Engager pour du mana', fn: () => tapForMana(id, menuPos.x, menuPos.y) });
+        const crew = R().info(DB, c).rmods.find((m) => m.k === 'crew');
+        if (crew && !c.crewed) items.push({ label: `🚗 Piloter (équipage ${crew.n})`, fn: () => { const chk = R().specialCheck(shim(), PID, id, 'crew'); if (!chk.ok) { toast(chk.why); return; } act({ type: 'special', id, kind: 'crew' }); } });
         R().info(DB, c).acts.forEach((ab, idx) => {
           if (ab.mana && ab.cost.replace(/\s/g, '') === '{T}') return; // déjà couvert par « Engager pour du mana »
           const lbl = `⚡ ${ab.cost} : ${ab.effect.replace(/CARDNAME/g, '~')}`;
@@ -1480,6 +1508,10 @@
       items.push('-', ...corr(man));
       return items;
     }
+    // Cartes jouables hors de la main (flashback, aventure, exil « vous pouvez la jouer », évasion…)
+    const alt = loc.zone !== 'hand' && loc.zone !== 'battlefield' ? altOf(id) : null;
+    if (alt) for (const w of alt.ways) items.push(w.special ? { label: `⚱ Exhumer (${(R().info(DB, c).rmods.find((m) => m.k === 'unearth') || {}).cost || ''})`, fn: () => act({ type: 'special', id, kind: 'unearth' }) }
+      : castItem(`${ALT_IC[alt.zone] || '▶'} ${R().info(DB, c).type && /\bLand\b/.test(R().info(DB, c).type) && !/Creature/.test(R().info(DB, c).type) ? 'Jouer' : 'Lancer'} ${w.via}`, { alt: w.alt, half: w.half }));
     if (!mine) return c.hidden ? null : items;
     // Options hors règles, regroupées (pour les effets que le moteur ne reconnaît pas)
     const overrideItem = (withBf) => ({ label: '✨ Autre effet de carte…', fn: () => {
@@ -1493,6 +1525,17 @@
     const normal = R().castCheck(shim(), PID, id, {});
     // Cartes doubles (« Dusk // Dawn ») : une ligne par moitié ; aftermath : la 2e moitié depuis le cimetière.
     const split = d && d.faces && d.faces.length > 1 && ['split', 'aftermath'].includes(d.layout) ? d.faces.map((f) => f.nameFr || f.name) : null;
+    // Aventure : « Lancer la créature » / « Lancer l'aventure » depuis la main.
+    if (d && d.layout === 'adventure' && d.faces && loc.zone === 'hand') {
+      items.push(castItem(`Lancer « ${d.faces[0].nameFr || d.faces[0].name} » (créature)`, { half: 0 }));
+      items.push(castItem(`🗺 Lancer l’aventure « ${d.faces[1].nameFr || d.faces[1].name} » ${d.faces[1].cost || ''}`, { half: 1 }));
+    }
+    // Prédire / préparer depuis la main
+    if (loc.zone === 'hand' && d) for (const m of R().info(DB, c).rmods) {
+      if (m.k === 'foretell') items.push({ label: `🔮 Prédire (payer {2}, lancer plus tard pour ${m.cost})`, fn: () => act({ type: 'special', id, kind: 'foretell' }) });
+      if (m.k === 'cycling') items.push({ label: `♻ ${m.find ? 'Recycler (' + m.find + ')' : 'Recycler'} ${m.cost} : défausser${m.find ? ', chercher une carte « ' + m.find + ' »' : ' et piocher'}`, fn: () => act({ type: 'special', id, kind: 'cycling' }) });
+      if (m.k === 'plot') items.push({ label: `📜 Préparer (plot ${m.cost}, lancer gratuitement à un prochain tour)`, fn: () => act({ type: 'special', id, kind: 'plot' }) });
+    }
     if (split && (loc.zone === 'hand' || loc.zone === 'graveyard')) {
       const halves = d.layout === 'aftermath' ? (loc.zone === 'hand' ? [0] : [1]) : loc.zone === 'hand' ? [0, 1] : [];
       for (const h of halves) items.push(castItem(`Lancer « ${split[h]} »${loc.zone === 'graveyard' ? ' depuis le cimetière (aftermath)' : ''}`, { half: h }));
@@ -1522,7 +1565,7 @@
       return items;
     }
     if (loc.zone === 'command') items.push(castItem(`Lancer le commandant${c.casts ? ' (taxe +' + 2 * c.casts + ')' : ''}`));
-    else if (loc.zone === 'graveyard' && !split && (normal.ok || !/cimetière/.test(normal.why || ''))) {
+    else if (loc.zone === 'graveyard' && !split && !alt && (normal.ok || !/cimetière/.test(normal.why || ''))) {
       const fb = R().info(DB, c).rmods.find((m) => m.k === 'flashback');
       items.push(castItem(fb ? `Lancer avec flashback ${fb.cost}` : isLand ? 'Jouer ce terrain depuis le cimetière' : 'Lancer depuis le cimetière'));
     }
@@ -1695,8 +1738,9 @@
       box.onmouseover = (e) => { const r = e.target.closest('.dv-r'); const im = $('#dvImg'); if (r && im && r.dataset.img) { im.src = r.dataset.img; im.hidden = false; } };
     } else if (modal.type === 'library') {
       const p = me(); const sp = p.search;
-      const inGy = !!(sp && sp.zone === 'graveyard');
-      const lib = inGy ? p.zones.graveyard : p.zones.library;
+      const inGy = !!(sp && (sp.zone === 'graveyard' || sp.zone === 'hand'));
+      const inHand = !!(sp && sp.zone === 'hand');
+      const lib = inGy ? p.zones[sp.zone] : p.zones.library;
       const hadFocus = document.activeElement && document.activeElement.id === 'libQ';
       const bindBar = (fill) => {
         const q = $('#libQ'); if (!q) return;
@@ -1712,11 +1756,11 @@
           const base = modal.ty === 'valid' ? valid : lib;
           const ids = libFilter(base, modal.ty === 'valid' ? '' : modal.ty).sort((a, b) => (valid.includes(b) - valid.includes(a)) || cname(V.cards[a].key).localeCompare(cname(V.cards[b].key)));
           $('#libGrid').innerHTML = ids.map((id) => cardHTML(id, 'grid', { cls: valid.includes(id) ? 'match' : 'nomatch', inner: valid.includes(id) ? '<span class="okbadge">✓ valide</span>' : '' })).join('')
-            || `<span class="muted">${modal.q || modal.ty !== 'valid' ? 'Aucune carte ne correspond à ce filtre.' : inGy ? 'Aucune carte valide dans ton cimetière.' : 'Aucune carte valide dans ta bibliothèque.'}</span>`;
+            || `<span class="muted">${modal.q || modal.ty !== 'valid' ? 'Aucune carte ne correspond à ce filtre.' : inGy ? (inHand ? 'Aucune carte valide dans ta main.' : 'Aucune carte valide dans ton cimetière.') : 'Aucune carte valide dans ta bibliothèque.'}</span>`;
         };
-        box.innerHTML = `<div class="mh"><h3>${inGy ? '🪦 Cimetière' : '🔎 Recherche'} : ${esc(sp.label)}</h3>
+        box.innerHTML = `<div class="mh"><h3>${inHand ? '✋ Main' : inGy ? '🪦 Cimetière' : '🔎 Recherche'} : ${esc(sp.label)}</h3>
           <button data-close class="primary">${sp.picked ? 'Terminer' : 'Ne rien prendre'}</button></div>
-          <div class="mb"><p class="muted" style="margin-top:0">${sp.n - sp.picked > 1 ? `Encore ${sp.n - sp.picked} cartes à prendre.` : 'Clique sur la carte à prendre.'} Les cartes valides sont marquées « ✓ valide ».${inGy ? ' « Tout » affiche tout ton cimetière.' : ' La bibliothèque sera mélangée automatiquement.'}</p>
+          <div class="mb"><p class="muted" style="margin-top:0">${sp.n - sp.picked > 1 ? `Encore ${sp.n - sp.picked} cartes à prendre.` : 'Clique sur la carte à prendre.'} Les cartes valides sont marquées « ✓ valide ».${inGy ? (inHand ? ' « Tout » affiche toute ta main.' : ' « Tout » affiche tout ton cimetière.') : ' La bibliothèque sera mélangée automatiquement.'}</p>
           ${libBar(lib, valid)}
           <div class="grid search" id="libGrid"></div></div>`;
         fill(); bindBar(fill);

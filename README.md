@@ -84,6 +84,14 @@ Le moteur lit le texte Oracle anglais des cartes :
   « ✓ Valides » / « Tout » ; « renvoyez toutes les cartes de créature de force 2 ou moins » ;
 - cartes doubles (Dusk // Dawn) : « Lancer Dusk » / « Lancer Dawn » (aftermath depuis le cimetière, puis exil) ;
 - « choisissez un nombre », échange de points de vie et d'endurance, « ne se dégage pas » (Mur de glace, Pierre de Meek).
+- **cartes jouables hors de la main** : affichées au bout de la main, après un espace « Hors main », en semi-transparent
+  avec l'icône de leur zone (double-clic, glisser ou clic droit pour les jouer) : flashback, aventures (Tueur de géant),
+  cartes exilées jouables (Tinybones, Bauble Burglar, Light Up the Stage, Etali…), évasion, saut, rétrospection,
+  perturbation, harmonisation, prédire, préparer, exhumer, terrains / sorts depuis le cimetière (Muldrotha, Karador…),
+  dessus de la bibliothèque ; durée respectée (« ce tour-ci », « jusqu'à la fin de votre prochain tour ») ;
+- copies non légendaires (Miirym, Spark Double, Heaume de l'hôte…) : pas de règle des légendes ;
+- cyclage, pilotage des véhicules, protection (ward), convocation, exaltation, persistance, sans mort,
+  doublement des jetons (Saison de la multiplication), Lanterne chromatique, sorts gratuits avec un commandant.
 Ce qui n'est pas reconnu est signalé par ✋ dans le journal, et envoyé automatiquement (par l'hôte, une fois par effet)
 dans la feuille des bugs avec le préfixe #MANUEL : `bugs.ps1 -Manuels` les affiche.
 
@@ -94,6 +102,11 @@ Les corrections passent par clic droit → « ✋ Correction manuelle… », sig
 ## Tester sur son PC
 
 `serve.ps1` lance un petit serveur local sur http://localhost:8080 (PowerShell, rien à installer).
+
+Tests du moteur sur les decks EDHREC (dossier `tests\`, non publié) :
+`tests\edhrec.ps1` (decks moyens des 100 commandants les plus joués, `-Week` pour la semaine), puis
+`tests\carddb.ps1` (textes Oracle depuis Scryfall), puis dans la console de la page :
+`await import('./tests/coverage.js'); await COV.run('decks-year.json'); COV.top(50)`.
 
 ## Fichiers
 

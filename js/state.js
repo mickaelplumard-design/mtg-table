@@ -103,6 +103,7 @@
     if (from.zone === 'battlefield' && to.zone === 'battlefield') c.sick = true;
     const wasPublic = PUBLIC[from.zone] && !(from.zone === 'battlefield' && c.faceDown);
     s.players[from.pid].zones[from.zone].splice(from.i, 1);
+    c.mayPlay = null; c.onAdventure = false; c.foretold = 0; c.plotted = 0; // permissions liées à la zone quittée
     const p = s.players[from.pid];
     p.peek = p.peek.filter((x) => x !== id);
     if (c.token && to.zone !== 'battlefield') {
@@ -112,6 +113,7 @@
       return;
     }
     if (to.zone !== 'battlefield') {
+      c.lastCounters = c.counters || {};
       c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner;
     } else {
       c.ctrl = dest; c.faceDown = !!to.faceDown;
@@ -148,6 +150,7 @@
   function placeCard(s, id, pid, zone, pos) {
     const c = s.cards[id]; if (!c) return;
     const l = locate(s, id); if (l) s.players[l.pid].zones[l.zone].splice(l.i, 1);
+    c.mayPlay = null; c.onAdventure = false; c.foretold = 0; c.plotted = 0;
     if (zone !== 'battlefield') {
       if (c.token) { delete s.cards[id]; return; }
       c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; pid = c.owner;
