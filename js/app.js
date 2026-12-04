@@ -67,6 +67,25 @@
     body.set(BUG_FORM.pseudo, name); body.set(BUG_FORM.desc, desc); body.set(BUG_FORM.ctx, bugContext());
     await fetch(BUG_FORM.url, { method: 'POST', mode: 'no-cors', body });
   }
+  // Effets « ✋ à faire à la main » : envoyés automatiquement (par l'hôte, une fois par effet) pour être automatisés ensuite.
+  const manSent = new Set(LS.get('mt.manSent', []));
+  let manCount = 0;
+  function reportManual() {
+    if (!V || V.phase !== 'game' || !isHost() || !Array.isArray(V.log) || location.hostname === 'localhost') return;
+    for (const l of V.log) {
+      if (l.kind !== 'manual' || !/^✋ (À faire|Mana à ajouter)/.test(l.msg || '')) continue;
+      const en = (k) => (DB[k] && DB[k].name) || k;
+      const txt = String(l.msg).replace(/§(\d+)/g, (_, n) => en((l.refs || [])[+n]));
+      if (manSent.has(txt) || manCount >= 30) continue;
+      manSent.add(txt); manCount++;
+      const cards = (l.refs || []).filter((k) => DB[k]).map((k) => `${DB[k].name} (${DB[k].nameFr || '-'}) — ${DB[k].type || ''}\n${DB[k].text || ''}`).join('\n\n');
+      const body = new URLSearchParams();
+      body.set(BUG_FORM.pseudo, (me() && me().name) || 'auto'); body.set(BUG_FORM.desc, '#MANUEL ' + txt);
+      body.set(BUG_FORM.ctx, cards + '\n\nSalle ' + (net && net.code) + ' · ' + new Date().toISOString());
+      fetch(BUG_FORM.url, { method: 'POST', mode: 'no-cors', body }).catch(() => {});
+    }
+    LS.set('mt.manSent', [...manSent].slice(-500));
+  }
   const bugBox = $('#bugBox');
   function openBugReport() {
     const known = (V && V.players && V.players[PID] && V.players[PID].name) || LS.get('mt.name', '') || nameInput.value.trim();
@@ -200,7 +219,7 @@
   }
   function onState(view, db) {
     V = view; DB = db;
-    if (isHost()) fetchTokenArts();
+    if (isHost()) { fetchTokenArts(); try { reportManual(); } catch (e) { /* jamais bloquant */ } }
     if (V.phase === 'lobby') { show('room'); renderRoom(); }
     else { show('game'); renderGame(); }
     if (V.lastWarn && V.lastWarn.pid === PID && V.lastWarn.t > lastWarnT) {
@@ -1472,6 +1491,19 @@
       setTimeout(() => showMenu(menuPos.x, menuPos.y, sub), 0);
     } });
     const normal = R().castCheck(shim(), PID, id, {});
+    // Cartes doubles (« Dusk // Dawn ») : une ligne par moitié ; aftermath : la 2e moitié depuis le cimetière.
+    const split = d && d.faces && d.faces.length > 1 && ['split', 'aftermath'].includes(d.layout) ? d.faces.map((f) => f.nameFr || f.name) : null;
+    if (split && (loc.zone === 'hand' || loc.zone === 'graveyard')) {
+      const halves = d.layout === 'aftermath' ? (loc.zone === 'hand' ? [0] : [1]) : loc.zone === 'hand' ? [0, 1] : [];
+      for (const h of halves) items.push(castItem(`Lancer « ${split[h]} »${loc.zone === 'graveyard' ? ' depuis le cimetière (aftermath)' : ''}`, { half: h }));
+      if (loc.zone === 'hand') {
+        items.push(overrideItem(true));
+        items.push({ label: 'Révéler à tous', fn: () => act({ type: 'reveal', id }) });
+        items.push('-');
+        items.push(...corr(moveItems(id, 'hand').filter((m) => m === '-' || !m.label.includes('Champ'))));
+        return items;
+      }
+    }
     if (loc.zone === 'hand') {
       items.push(castItem(isLand ? 'Jouer le terrain' : 'Lancer (sur la pile)'));
       items.push(overrideItem(true));
@@ -1490,7 +1522,7 @@
       return items;
     }
     if (loc.zone === 'command') items.push(castItem(`Lancer le commandant${c.casts ? ' (taxe +' + 2 * c.casts + ')' : ''}`));
-    else if (loc.zone === 'graveyard' && (normal.ok || !/cimetière/.test(normal.why || ''))) {
+    else if (loc.zone === 'graveyard' && !split && (normal.ok || !/cimetière/.test(normal.why || ''))) {
       const fb = R().info(DB, c).rmods.find((m) => m.k === 'flashback');
       items.push(castItem(fb ? `Lancer avec flashback ${fb.cost}` : isLand ? 'Jouer ce terrain depuis le cimetière' : 'Lancer depuis le cimetière'));
     }
@@ -1662,8 +1694,9 @@
         <div class="mb"><div class="dv">${parts.join('')}</div><img id="dvImg" alt="" hidden></div>`;
       box.onmouseover = (e) => { const r = e.target.closest('.dv-r'); const im = $('#dvImg'); if (r && im && r.dataset.img) { im.src = r.dataset.img; im.hidden = false; } };
     } else if (modal.type === 'library') {
-      const p = me(); const lib = p.zones.library;
-      const sp = p.search;
+      const p = me(); const sp = p.search;
+      const inGy = !!(sp && sp.zone === 'graveyard');
+      const lib = inGy ? p.zones.graveyard : p.zones.library;
       const hadFocus = document.activeElement && document.activeElement.id === 'libQ';
       const bindBar = (fill) => {
         const q = $('#libQ'); if (!q) return;
@@ -1679,11 +1712,11 @@
           const base = modal.ty === 'valid' ? valid : lib;
           const ids = libFilter(base, modal.ty === 'valid' ? '' : modal.ty).sort((a, b) => (valid.includes(b) - valid.includes(a)) || cname(V.cards[a].key).localeCompare(cname(V.cards[b].key)));
           $('#libGrid').innerHTML = ids.map((id) => cardHTML(id, 'grid', { cls: valid.includes(id) ? 'match' : 'nomatch', inner: valid.includes(id) ? '<span class="okbadge">✓ valide</span>' : '' })).join('')
-            || `<span class="muted">${modal.q || modal.ty !== 'valid' ? 'Aucune carte ne correspond à ce filtre.' : 'Aucune carte valide dans ta bibliothèque.'}</span>`;
+            || `<span class="muted">${modal.q || modal.ty !== 'valid' ? 'Aucune carte ne correspond à ce filtre.' : inGy ? 'Aucune carte valide dans ton cimetière.' : 'Aucune carte valide dans ta bibliothèque.'}</span>`;
         };
-        box.innerHTML = `<div class="mh"><h3>🔎 Recherche : ${esc(sp.label)}</h3>
+        box.innerHTML = `<div class="mh"><h3>${inGy ? '🪦 Cimetière' : '🔎 Recherche'} : ${esc(sp.label)}</h3>
           <button data-close class="primary">${sp.picked ? 'Terminer' : 'Ne rien prendre'}</button></div>
-          <div class="mb"><p class="muted" style="margin-top:0">${sp.n - sp.picked > 1 ? `Encore ${sp.n - sp.picked} cartes à prendre.` : 'Clique sur la carte à prendre.'} Les cartes valides sont marquées « ✓ valide ». La bibliothèque sera mélangée automatiquement.</p>
+          <div class="mb"><p class="muted" style="margin-top:0">${sp.n - sp.picked > 1 ? `Encore ${sp.n - sp.picked} cartes à prendre.` : 'Clique sur la carte à prendre.'} Les cartes valides sont marquées « ✓ valide ».${inGy ? ' « Tout » affiche tout ton cimetière.' : ' La bibliothèque sera mélangée automatiquement.'}</p>
           ${libBar(lib, valid)}
           <div class="grid search" id="libGrid"></div></div>`;
         fill(); bindBar(fill);

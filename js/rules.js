@@ -22,7 +22,12 @@
   const cache = {};
   const EMPTY = { type: '', name: '', text: '', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
   function faceData(db, c) {
-    const d = db[c.key] || {};
+    const d = db[c.copyOf || c.key] || {};
+    // Cartes doubles « Dusk // Dawn » (split / aftermath) : la moitié choisie au lancement (c.half), sinon les deux.
+    if (d.faces && d.faces.length > 1 && ['split', 'aftermath'].includes(d.layout) && c.half != null) {
+      const f = d.faces[c.half] || d.faces[0];
+      return { name: f.name || '', type: f.type || d.type || '', text: f.text || '', power: null, toughness: null, loyalty: null, cost: f.cost || '' };
+    }
     if (d.faces && d.faces.length > 1 && ['transform', 'modal_dfc', 'flip', 'meld'].includes(d.layout)) {
       const f = d.faces[c.back ? 1 : 0] || d.faces[0];
       return { name: f.name || '', type: f.type || '', text: f.text || '', power: f.power, toughness: f.toughness, loyalty: c.back ? null : d.loyalty, cost: f.cost != null ? f.cost : d.cost };
@@ -196,11 +201,14 @@
   function info(db, c) {
     if (!c || !c.key) return EMPTY;
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
-    const k = c.key + (c.back ? '#b' : '');
-    if (cache[k] && cache[k].src === db[c.key]) return cache[k];
+    const base = c.copyOf || c.key;
+    const k = base + (c.back ? '#b' : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '');
+    if (cache[k] && cache[k].src === db[base]) return cache[k];
     const f = faceData(db, c);
-    const text = clean(f.text, f.name);
-    const r = { src: db[c.key], type: f.type, name: f.name, text, cost: f.cost || '', power: f.power, toughness: f.toughness, loyalty: f.loyalty,
+    let text = clean(f.text, f.name);
+    // Aftermath : la 2e moitié se lance depuis le cimetière, puis est exilée.
+    if (c.half != null && /\bAftermath\b/i.test(text)) text = text.replace(/^Aftermath\s*\n?/im, '');
+    const r = { src: db[base], type: f.type, name: f.name, text, cost: f.cost || '', power: f.power, toughness: f.toughness, loyalty: f.loyalty,
       kw: parseKw(text), trig: parseTriggers(text), acts: parseActs(text), statics: parseStatics(text), rmods: parseRuleMods(text) };
     cache[k] = r; return r;
   }
@@ -229,10 +237,12 @@
     }
     return r;
   }
-  function kwOf(s, c) { return Object.assign({}, info(s.db, c).kw, fx(s, c).kw, c.kwTemp || {}); }
+  function kwOf(s, c) { return Object.assign({}, info(s.db, c).kw, fx(s, c).kw, c.permKw || {}, c.kwTemp || {}); }
   function pt(s, c) {
     const i = info(s.db, c);
     let p = num(i.power), t = num(i.toughness);
+    if (c.setT != null) t = c.setT; // endurance fixée par un effet (Arbre de la rédemption…)
+    if (c.setP != null) p = c.setP;
     const d = ((c.counters || {})['+1/+1'] || 0) - ((c.counters || {})['-1/-1'] || 0);
     p += d; t += d;
     for (const m of c.mods || []) { p += m.p; t += m.t; }
@@ -253,6 +263,8 @@
       let ok;
       if (COLW[w]) ok = String(i.cost || '').toUpperCase().includes(COLW[w]);
       else if (w === 'colorless') ok = !/[WUBRG]/.test(String(i.cost || '').toUpperCase());
+      else if (w === 'permanent' || w === 'permanents') ok = !/\b(Instant|Sorcery)\b/.test(i.type);
+      else if (w === 'card' || w === 'cards') ok = true;
       else ok = new RegExp('\\b' + w.replace(/s$/, '') + 's?\\b', 'i').test(i.type);
       return neg ? !ok : ok;
     });
@@ -490,11 +502,31 @@
     s.stack.push(item);
     return item;
   }
-  const countTargets = (text) => (String(text).match(/\btarget\b/gi) || []).length;
+  // Cibles à choisir au lancement (les cartes ciblées dans un cimetière se choisissent à la résolution).
+  const countTargets = (text) => (String(text).replace(/\btarget\b[^.]*?\bcards?\b[^.]*?\bgraveyards?\b/gi, '').match(/\btarget\b/gi) || []).length;
   function spellCost(s, c) { return String(info(s.db, c).cost || '').split('//')[0].trim(); }
 
-  // Vérifie qu'une carte peut être lancée / jouée maintenant. opts: {x, free, force}
+  // Cartes doubles (« Dusk // Dawn ») : quelle moitié ? Aftermath : 1re moitié depuis la main, 2e depuis le cimetière.
+  function splitInfo(s, c, opts, zone) {
+    const d = c && s.db[c.key];
+    if (!d || !d.faces || d.faces.length < 2 || !['split', 'aftermath'].includes(d.layout)) return null;
+    const half = opts && opts.half != null ? +opts.half : (d.layout === 'aftermath' && zone === 'graveyard' ? 1 : 0);
+    return { half, aftermath: d.layout === 'aftermath' };
+  }
+  // Vérifie qu'une carte peut être lancée / jouée maintenant. opts: {x, free, force, half}
   function castCheck(s, pid, id, opts) {
+    const c = s.cards[id]; const loc = c && St().locate(s, id);
+    const sp = splitInfo(s, c, opts, loc && loc.zone);
+    if (!sp) return castCheck0(s, pid, id, opts);
+    if (sp.aftermath && sp.half === 1 && loc.zone !== 'graveyard') return { ok: false, why: 'La 2e moitié (aftermath) se lance depuis le cimetière.' };
+    if (sp.aftermath && sp.half === 0 && loc.zone === 'graveyard') return { ok: false, why: 'Depuis le cimetière, seule la 2e moitié (aftermath) peut être lancée.' };
+    const prev = c.half; c.half = sp.half;
+    const r = castCheck0(s, pid, id, Object.assign({}, opts, sp.aftermath && sp.half === 1 ? { aftermath: true } : {}));
+    c.half = prev;
+    if (r.ok) r.half = sp.half;
+    return r;
+  }
+  function castCheck0(s, pid, id, opts) {
     opts = opts || {};
     const c = s.cards[id];
     if (!c || !c.key) return { ok: false, why: 'Carte inconnue.' };
@@ -515,6 +547,7 @@
       } else if (loc.zone === 'graveyard') {
         if (land && rm.gyLands) via = 'depuis son cimetière';
         else if (!land && i.rmods.some((m) => m.k === 'selfGy')) via = 'depuis son cimetière';
+        else if (!land && opts.aftermath) { via = 'depuis son cimetière (aftermath)'; flashback = true; }
         else if (!land && fb) { via = 'avec flashback'; flashback = true; }
         else return { ok: false, why: 'Depuis le cimetière, il faut un effet de carte (flashback, etc.).' };
       } else if (loc.zone !== 'hand' && loc.zone !== 'command') return { ok: false, why: 'Depuis cette zone, il faut un effet de carte.' };
@@ -534,7 +567,7 @@
     let adj = 0; const adjTxt = [];
     for (const m of rm.reduce) if (!(m.other && m.srcId === c.id) && matchF(s, c, m.f)) { adj -= m.n; adjTxt.push('−' + m.n); }
     for (const m of rm.tax) if (matchF(s, c, m.f)) { adj += m.n; adjTxt.push('+' + m.n); }
-    const cost = flashback ? fb.cost : spellCost(s, c);
+    const cost = flashback && fb && !opts.aftermath ? fb.cost : spellCost(s, c);
     const plan = planPay(s, pid, cost, opts.x || 0, tax + adj);
     if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost || '0'}${tax ? ' + taxe de commandant {' + tax + '}' : ''}${adjTxt.length ? ' (modifié ' + adjTxt.join(' ') + ')' : ''}.` };
     return { ok: true, plan, tax, via, flashback, adj };
@@ -546,6 +579,7 @@
     const c = s.cards[id];
     if (!chk.ok) { warn(s, pid, chk.why + (c && c.key ? ' (§0)' : ''), c && c.key ? [c.key] : []); return null; }
     if (chk.land) { playLand(s, pid, id, chk.via); return null; }
+    if (chk.half != null) c.half = chk.half;
     const loc = St().locate(s, id);
     const i = info(s.db, c);
     const paid = chk.plan ? execPay(s, pid, chk.plan) : null;
@@ -607,6 +641,7 @@
         L(s, it.ctrl, `§0 se résout.`, [c.key], 'resolve');
         applyEffects(s, it, i.text, c);
         if (s.cards[it.cardId] && !St().locate(s, it.cardId)) St().placeCard(s, it.cardId, c.owner, it.flashback || /exile CARDNAME/i.test(i.text) ? 'exile' : 'graveyard');
+        c.half = null;
       }
     } else {
       if (it.targets.length && !it.targets.some((t) => targetOk(s, t))) { L(s, it.ctrl, `La capacité de §0 n'a plus de cible valide.`, [it.key]); return; }
@@ -678,6 +713,18 @@
       if (tapped) s.cards[id].tapped = true;
     }
     if (n > 0) L(s, pid, `${pn(s, pid)} crée ${n > 1 ? n + ' jetons' : 'un jeton'} §0${tapped ? ' (engagé)' : ''}.`, [data.key]);
+  }
+
+  // Jeton copie d'une carte (« except it isn't legendary », « except it has haste »…). La règle des légendes s'applique ensuite.
+  function copyToken(s, pid, c, n, except) {
+    const base = c.copyOf || c.key; const d = s.db[base] || {};
+    const nonLeg = /isn't legendary|aren't legendary|not legendary/i.test(except);
+    const key = 'tok:copy:' + base + (nonLeg ? ':nl' : '');
+    const data = Object.assign({}, d, { key, faces: d.faces && ['transform', 'modal_dfc'].includes(d.layout) ? null : d.faces });
+    if (nonLeg) { data.type = String(d.type || '').replace(/\bLegendary\s+/g, ''); data.typeFr = String(d.typeFr || '').replace(/\s*légendaire/gi, ''); }
+    if (!/^Token\b/.test(data.type || '')) { data.type = 'Token ' + (data.type || ''); }
+    makeTokens(s, pid, data, n);
+    if (/has haste|gains? haste/i.test(except)) for (const id of s.players[pid].zones.battlefield.slice(-n)) { const t = s.cards[id]; if (t) t.permKw = Object.assign({}, t.permKw, { haste: true }); }
   }
 
   function applyEffects(s, it, text, src) {
@@ -755,6 +802,18 @@
       return;
     }
 
+    // « Choose a number between 0 and 10. Destroy all creatures with power … the chosen number » (Expulsion des intrus)
+    {
+      const nm = String(text || '').match(/^([\s\S]*?)choose a number between (\d+) and (\d+)\.\s*([\s\S]*)$/i);
+      if (nm) {
+        if (it.dry) { applyEffects(s, it, nm[4].replace(/the chosen number/gi, '1'), src); return; }
+        if (nm[1].trim()) applyEffects(s, it, nm[1], src);
+        const opts = []; for (let k = +nm[2]; k <= +nm[3] && opts.length < 31; k++) opts.push(String(k));
+        addPick(s, ctrl, `${St().cardName(s, src || { key: it.key })} : choisis un nombre entre ${nm[2]} et ${nm[3]}`, opts,
+          { op: 'number', sub: Object.assign({}, it), rest: nm[4], srcId: src ? src.id : null }, it.key, null, opts);
+        return;
+      }
+    }
     // Sorts / capacités modaux : « Choose one — • … • … » → le joueur choisit le ou les modes.
     {
       const lines = String(text || '').split('\n').map((l) => l.trim());
@@ -779,6 +838,41 @@
 
     const P = [
       [/^its controller gains NW life$/, (m) => { if (!lastC) return false; gainLife(s, lastC.ctrl, N(m[1], it)); }],
+      // Cimetière : « Return target Dragon creature card from your graveyard to your hand » (choix dans une fenêtre filtrée)
+      [/^return (?!all )(up to (?:one|two|three|\d+) )?(?:another )?(?:target )?(?:a |an |one |two |three )?((?:[a-z-]+ )*?cards?(?: with [^,]+?)?|[a-z ]+? card or [a-z ]+? card) from your graveyard to (your hand|the battlefield(?: tapped)?)(?: under your control)?$/, (m) => {
+        startZonePick(s, ctrl, { what: m[2], n: m[1] ? N(m[1].replace(/^up to /, '').trim(), it) : 1, dest: /hand/.test(m[3]) ? 'hand' : /tapped/.test(m[3]) ? 'bft' : 'bf', optional: !!m[1] }, it);
+      }],
+      [/^return all ((?:[a-z-]+ )*?cards?(?: with [^,]+?)?) from your graveyard to (your hand|the battlefield)$/, (m) => {
+        const spec = cardSpec(m[1]); const ids = s.players[ctrl].zones.graveyard.filter((id) => matchSearch(s, s.cards[id], spec));
+        const keys = ids.map((id) => s.cards[id].key);
+        for (const id of ids) St().moveCard(s, ctrl, id, /hand/.test(m[2]) ? { zone: 'hand' } : { zone: 'battlefield', pid: ctrl }, true);
+        L(s, ctrl, `${pn(s, ctrl)} renvoie ${ids.length} carte(s) de son cimetière ${/hand/.test(m[2]) ? 'dans sa main' : 'sur le champ de bataille'}${ids.length ? ' : ' + keys.map((_, k) => '§' + k).join(', ') : ''}.`, keys);
+      }],
+      // « Destroy all creatures with power 3 or greater », « … greater than or equal to the chosen number »
+      [/^destroy all creatures with power (?:(greater than or equal to|less than or equal to|greater than|less than) )?(\d+)(?: or (greater|less))?$/, (m) => {
+        const n = +m[2], op = m[1] || m[3] || 'equal';
+        for (const c of creaturesOf()) { const p = pt(s, c).p; if (/greater than or equal|^greater$/.test(op) ? p >= n : /less than or equal|^less$/.test(op) ? p <= n : op === 'greater than' ? p > n : op === 'less than' ? p < n : p === n) destroy(s, c.id, ctrl); }
+      }],
+      [/^destroy all creatures with power greater than target creature's power$/, () => { const t = tCard(); if (!t) return false; const n = pt(s, t).p; for (const c of creaturesOf()) if (pt(s, c).p > n) destroy(s, c.id, ctrl); }],
+      // « Exchange your life total with CARDNAME's toughness » (Arbre de la rédemption)
+      [/^exchange your life total with CARDNAME's toughness$/, () => {
+        const c = self(); if (!c) return false; const life = s.players[ctrl].life, t = pt(s, c).t;
+        s.players[ctrl].life = t; c.setT = life - (pt(s, c).t - (c.setT != null ? c.setT : num(info(s.db, c).toughness)));
+        L(s, ctrl, `${pn(s, ctrl)} échange ses points de vie (${life}) avec l'endurance de §0 (${t}) : ${pn(s, ctrl)} a ${t} PV, §0 a ${pt(s, c).t} d'endurance.`, [c.key]);
+      }],
+      // « … doesn't untap during its controller's next untap step » (Mur de glace, Gel…)
+      [/^(it|that creature|target creature|CARDNAME|that permanent) doesn't untap during its controller's next untap step$/, (m) => {
+        const c = m[1] === 'target creature' ? tCard() : m[1] === 'CARDNAME' ? self() : m[1] === 'that creature' ? (it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard() : itCard();
+        if (!c) return false; c.skipUntap = (c.skipUntap || 0) + 1;
+        L(s, ctrl, `§0 ne se dégagera pas lors de la prochaine étape de dégagement de son contrôleur.`, [c.key]);
+      }],
+      // Copies : « create a token that's a copy of it / target creature, except it isn't legendary »
+      [/^(?:you )?create (a|one|two|three|NW) tokens? that(?:'s| are) (?:a )?cop(?:y|ies) of (it|that creature|CARDNAME|target [a-z ]+?)(?:, except (.+))?$/, (m) => {
+        const who = m[m.length - 2], except = m[m.length - 1] || ''; // (NW contient lui-même un groupe)
+        const c = who === 'CARDNAME' ? (src && s.cards[src.id]) : /^target/.test(who) ? tCard() : who === 'that creature' ? ((it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard()) : itCard();
+        if (!c) return false;
+        copyToken(s, ctrl, c, N(m[1], it), except);
+      }],
       [/^its controller creates NW (\d+)\/(\d+) ([a-z ]+?) (?:artifact )?creature tokens?(?: with (.+?))?$/, (m) => {
         if (!lastC) return false; makeTokens(s, lastC.ctrl, tokenData(N(m[1], it), m[2], m[3], m[4], m[5] && 'with ' + m[5]), N(m[1], it));
       }],
@@ -1073,13 +1167,35 @@
     const f = String(spec.filter || '').replace(/\b(a|an)\b/gi, '').trim();
     if (f && !matchF(s, c, f)) return false;
     if (spec.mv) { const v = d.cmc || 0; if (spec.mv.op === 'less' ? v > spec.mv.n : spec.mv.op === 'greater' ? v < spec.mv.n : v !== spec.mv.n) return false; }
+    if (spec.pw) { const v = parseInt(d.power, 10) || 0; if (spec.pw.op === 'less' ? v > spec.pw.n : v < spec.pw.n) return false; }
     return true;
+  }
+  // « Return target Dragon creature card from your graveyard to your hand » : même fenêtre que la recherche
+  // (cartes valides surlignées, filtre « Valides » / « Tout »), mais dans le cimetière.
+  function cardSpec(body) {
+    let mv = null, mm;
+    if ((mm = body.match(/with (?:mana value|converted mana cost) (\d+|x) or (less|greater)/i))) mv = { n: +mm[1] || 0, op: mm[2].toLowerCase() };
+    let pw = null;
+    if ((mm = body.match(/with power (\d+) or (less|greater)/i))) pw = { n: +mm[1], op: mm[2].toLowerCase() };
+    const filter = body.replace(/\bwith .*$/i, '').replace(/\bcards?\b/gi, '').replace(/\b(another|target|up to (?:one|two|three|\d+))\b/gi, '').replace(/\s+/g, ' ').trim();
+    return { filter, mv, pw };
+  }
+  function startZonePick(s, pid, o, it) {
+    const p = s.players[pid];
+    const spec = cardSpec(o.what);
+    p.searching = true; p.peek = [];
+    p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: !!o.optional, zone: 'graveyard' }, spec);
+    const DFR = { hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', top: 'sur le dessus de ta bibliothèque' };
+    p.search.label = `${p.search.n > 1 ? p.search.n + ' cartes' : 'une carte'}${spec.filter ? ' « ' + FILTER_FR(spec.filter) + ' »' : ''}${spec.mv ? ` (valeur de mana ${spec.mv.op === 'less' ? '≤' : '≥'} ${spec.mv.n})` : ''} de ton cimetière → ${DFR[o.dest]}`;
+    const any = p.zones.graveyard.some((id) => matchSearch(s, s.cards[id], p.search));
+    if (!any) { L(s, pid, `Aucune carte valide dans le cimetière de ${pn(s, pid)} (${p.search.label}).`, [], 'sys'); p.search = null; p.searching = false; return; }
+    L(s, pid, `🪦 ${pn(s, pid)} choisit dans son cimetière : ${p.search.label}.`, [], 'sys');
   }
   function searchPick(s, pid, id) {
     const p = s.players[pid]; const sp = p.search; const c = s.cards[id];
     if (!sp || !c) return;
     const loc = St().locate(s, id);
-    if (!loc || loc.pid !== pid || loc.zone !== 'library') return;
+    if (!loc || loc.pid !== pid || loc.zone !== (sp.zone || 'library')) return;
     if (!matchSearch(s, c, sp)) { warn(s, pid, `Cette carte ne correspond pas à la recherche (${sp.label}).`); return; }
     const dest = sp.dests[Math.min(sp.picked, sp.dests.length - 1)];
     sp.picked++;
@@ -1093,6 +1209,7 @@
   function finishSearch(s, pid) {
     const p = s.players[pid]; const sp = p.search; if (!sp) return;
     p.search = null; p.searching = false; p.peek = [];
+    if (sp.zone === 'graveyard') { if (!sp.picked) L(s, pid, `${pn(s, pid)} ne prend rien dans son cimetière.`, [], 'sys'); return; }
     const keep = sp.toTop.filter((id) => s.cards[id]);
     St().shuffleLib(s, pid);
     for (const id of keep.reverse()) p.zones.library.unshift(id);
@@ -1127,7 +1244,7 @@
     for (const { c, t } of found) {
       const nT = countTargets(t.eff);
       const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || null,
-        ctxId: ctx.card ? ctx.card.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined,
+        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined });
       L(s, c.ctrl, `⚡ Capacité déclenchée de §0 : « ${t.text.replace(/CARDNAME/g, '~')} »`, [c.key], 'trigger');
       if (item) (byCtrl[c.ctrl] = byCtrl[c.ctrl] || []).push(item);
@@ -1193,8 +1310,15 @@
   // Appelé quand une carte arrive sur le champ de bataille.
   function onEnter(s, c, from) {
     c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.attachedTo = c.attachedTo && from === 'stack' ? c.attachedTo : null;
-    c.sick = true;
+    c.sick = true; c.copyOf = null; c.setT = null; c.setP = null; c.skipUntap = 0; c.half = null; if (!c.token) c.permKw = null;
     const i = info(s.db, c);
+    // « You may have CARDNAME enter as a copy of any creature on the battlefield[, except …] » (Clone, Mur d'identité volée…)
+    const cp = s.phase === 'game' && i.text.match(/You may have CARDNAME enter(?: the battlefield)? as a copy of (?:any|an?) (creature|artifact|enchantment|permanent|land)(?: [a-z ]+?)? on the battlefield(?:, except ([^.]+))?\.?\s*(When you do, [^.]+\.)?/i);
+    if (cp) {
+      const cands = bfCards(s).filter((o) => o.id !== c.id && (cp[1] === 'permanent' || isType(s.db, o, cp[1].charAt(0).toUpperCase() + cp[1].slice(1))));
+      if (cands.length) addPick(s, c.ctrl, `${St().cardName(s, c)} : copier quelle ${cp[1] === 'creature' ? 'créature' : 'carte'} ?`, cands.map((o) => o.id).concat('none'),
+        { op: 'copyEnter', id: c.id, except: cp[2] || '', extra: cp[3] || '' }, c.key, null, cands.map((o) => `${St().cardName(s, o)} (${pn(s, o.ctrl)})`).concat('Ne rien copier'));
+    }
     if (/CARDNAME enters(?: the battlefield)? tapped\.?$/im.test(i.text)) c.tapped = true;
     enterTappedUnless(s, c, i);
     const ec = i.text.match(/CARDNAME enters(?: the battlefield)? with (a|an|one|two|three|four|five|six|\d+) \+1\/\+1 counters? on it\.?$/im);
@@ -1278,6 +1402,28 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'number') {
+      if (!(ch.options || []).includes(String(value))) return false;
+      L(s, ch.pid, `${pn(s, ch.pid)} choisit le nombre ${value} (§0).`, [ch.key]);
+      applyEffects(s, o.sub, String(o.rest).replace(/the chosen number/gi, String(value)), o.srcId ? s.cards[o.srcId] : null);
+      return true;
+    }
+    if (o.op === 'copyEnter') {
+      if (!c || zoneOf(s, c.id) !== 'battlefield') return true;
+      if (value === 'none') { L(s, ch.pid, `§0 n'en copie aucune.`, [c.key]); return true; }
+      const t = s.cards[value]; if (!t || zoneOf(s, t.id) !== 'battlefield') return false;
+      c.copyOf = t.copyOf || t.key;
+      if (/has defender/i.test(o.except || '')) c.permKw = Object.assign({}, c.permKw, { defender: true });
+      L(s, ch.pid, `§0 arrive comme une copie de §1.`, [c.key, c.copyOf]);
+      if (/tap the copied creature/i.test(o.extra || '')) {
+        t.tapped = true;
+        if (/doesn't untap .* for as long as you control/i.test(o.extra)) t.lockedBy = c.id;
+        L(s, ch.pid, `§0 est engagé(e)${t.lockedBy ? ' et ne se dégagera pas tant que ' + pn(s, ch.pid) + ' contrôle la copie' : ''}.`, [t.key]);
+      }
+      fire(s, 'etb', { card: c });
+      sba(s);
+      return true;
+    }
     if (o.op === 'mode') {
       if (!(ch.options || []).includes(String(value))) return false;
       const idx = String(value).split(',').map(Number).filter((k) => o.bullets[k] != null);
@@ -1482,7 +1628,17 @@
     switch (step) {
       case 'untap':
         p.landsPlayed = 0; p.extraLands = 0;
-        for (const id of p.zones.battlefield) { const c = s.cards[id]; c.tapped = false; c.sick = false; }
+        {
+          // « Creatures with power 3 or greater don't untap during their controllers' untap steps » (Pierre de Meek)
+          const noUntapPow = bfCards(s).map((o) => (info(s.db, o).text.match(/Creatures with power (\d+) or greater don't untap during their controllers' untap steps/i) || [])[1]).filter(Boolean).map(Number);
+          for (const id of p.zones.battlefield) {
+            const c = s.cards[id]; c.sick = false;
+            if (c.skipUntap > 0) { c.skipUntap--; if (c.tapped) L(s, act, `§0 ne se dégage pas (effet de carte).`, [c.key], 'sys'); continue; }
+            if (c.lockedBy && zoneOf(s, c.lockedBy) === 'battlefield' && s.cards[c.lockedBy].ctrl !== c.ctrl) { if (c.tapped) L(s, act, `§0 ne se dégage pas (${St().cardName(s, s.cards[c.lockedBy])}).`, [c.key], 'sys'); continue; }
+            if (c.tapped && noUntapPow.length && isCreature(s.db, c) && noUntapPow.some((n) => pt(s, c).p >= n)) { L(s, act, `§0 ne se dégage pas (force ${pt(s, c).p}).`, [c.key], 'sys'); continue; }
+            c.tapped = false;
+          }
+        }
         return enter(s, 'upkeep');
       case 'upkeep':
         fire(s, 'upkeep', {});
@@ -1862,7 +2018,7 @@
           cb.blocked = {};
           for (const b of Object.keys(cb.blockers)) cb.blocked[cb.blockers[b]] = true;
           startPrio(s);
-          for (const b of Object.keys(cb.blockers)) { fire(s, 'blocks', { card: s.cards[b] }); fire(s, 'allyBlocks', { card: s.cards[b] }); }
+          for (const b of Object.keys(cb.blockers)) { fire(s, 'blocks', { card: s.cards[b], other: s.cards[cb.blockers[b]] }); fire(s, 'allyBlocks', { card: s.cards[b], other: s.cards[cb.blockers[b]] }); }
         }
         return true;
       }
@@ -1928,11 +2084,12 @@
       const l2 = l.replace(/^[A-Z][\w' -]{2,30} — /, '');
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2)) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
+      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^\/\/$|enters(?: the battlefield)? tapped|choose a (creature type|colou?r)/i.test(l)) continue;
       if (/^[^:"]{1,90}:/.test(l) || Object.keys(parseKw(l)).length || parseStatics(l).length || parseRuleMods(l).length || /^\(.*\)$/.test(l) || /^Equip\b/i.test(l)) continue;
       out.other.push(l);
     }
     return out;
   }
 
-  MT.Rules = { coverage, _apply: applyEffects, _answerPick: answerPick, _info: info, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, action, after, begin, onMove, onDraw, castCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
+  MT.Rules = { coverage, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, action, after, begin, onMove, onDraw, castCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();
