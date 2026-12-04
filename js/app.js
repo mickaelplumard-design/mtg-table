@@ -17,7 +17,21 @@
   // ---------- Petits utilitaires ----------
   let toastT;
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
-  function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; }
+  function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; fitPhone(); }
+  // Téléphone : la table est prévue pour un écran d'ordinateur. En partie et en paysage, on élargit la page « virtuelle »
+  // (le navigateur réduit tout à l'écran) pour qu'elle fasse ~560 px de haut ; en portrait, on demande de tourner le téléphone.
+  const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+  const landQ = matchMedia('(orientation: landscape)');
+  function fitPhone() {
+    if (!PHONE) return;
+    const game = !document.getElementById('game').hidden, land = landQ.matches;
+    const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height) - 50; // - barres du navigateur
+    const want = game && land ? `width=${Math.round(Math.max(980, long * 560 / short))}` : 'width=device-width, initial-scale=1';
+    const vp = document.querySelector('meta[name=viewport]');
+    if (vp.content !== want) vp.content = want;
+    document.body.classList.toggle('rotate', game && !land);
+  }
+  landQ.addEventListener('change', fitPhone);
   let manualNext = false;
   // Maj enfoncée pendant une action : elle passe outre les règles (correction manuelle, signalée à tous), sans message d'erreur.
   let shiftDown = false;
@@ -1496,12 +1510,14 @@
     lastMouse = { x, y };
     const sc = zoomEl.classList.contains('pinned') ? 1 : zoomScale;
     const w = ((zoomEl.classList.contains('wide') ? 520 : 300) + (zoomEl.classList.contains('haskw') ? 248 : 0)) * sc, h = (zoomEl.classList.contains('wide') ? 363 : 418) * sc; let left = x + 24, top = y - h / 2;
+    if (zoomEl.classList.contains('touch')) { zoomEl.style.left = Math.max(8, (innerWidth - w) / 2) + 'px'; zoomEl.style.top = Math.max(8, (innerHeight - h) / 2) + 'px'; return; }
     if (left + w > innerWidth - 8) left = x - w - 24;
     top = Math.max(8, Math.min(innerHeight - h - 8, top));
     zoomEl.style.left = Math.max(8, left) + 'px'; zoomEl.style.top = top + 'px';
   }
   document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden && !zoomEl.classList.contains('pinned')) placeZoom(e.clientX, e.clientY); });
   document.addEventListener('mouseover', (e) => {
+    if (e.isTrusted && zoomEl.classList.contains('touch')) return; // zoom ouvert par appui long : il reste jusqu'au toucher suivant
     const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList li[data-deck], [data-pdeck], [data-zimg]');
     if (card === zoomFor) return;
     zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true;
@@ -1558,6 +1574,33 @@
     zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = html; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
   });
   document.addEventListener('mousedown', () => { clearTimeout(zoomT); zoomEl.hidden = true; });
+  // Téléphone (pas de survol) : appui long sur une carte = la carte en grand ; la toucher ouvre son menu, toucher à côté ferme.
+  const zoomBg = document.createElement('div'); zoomBg.id = 'zoomBg'; zoomBg.hidden = true; document.body.appendChild(zoomBg);
+  let lpT = null, lpAt = 0, lpCard = null, lpX = 0, lpY = 0;
+  const closeTouchZoom = () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomEl.classList.remove('touch'); zoomBg.hidden = true; zoomFor = null; };
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || !LS.get('mt.zoom', true)) return;
+    const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList li[data-deck], [data-pdeck], [data-zimg]');
+    if (!card || card.closest('#zoom')) return;
+    lpX = e.clientX; lpY = e.clientY; clearTimeout(lpT);
+    lpT = setTimeout(() => {
+      lpT = null; if (drag && drag.moved) return;
+      drag = null; lpAt = Date.now(); lpCard = card; zoomFor = null; // drag = null : le relâchement ne compte pas comme un clic
+      zoomEl.classList.add('touch'); zoomBg.hidden = false;
+      card.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: lpX, clientY: lpY }));
+    }, 450);
+  });
+  document.addEventListener('pointermove', (e) => { if (lpT && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 8) { clearTimeout(lpT); lpT = null; } });
+  for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { clearTimeout(lpT); lpT = null; });
+  // Le menu natif de l'appui long (Android) est remplacé par le zoom
+  document.addEventListener('contextmenu', (e) => { if (e.isTrusted && Date.now() - lpAt < 1500) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  // touchend annulé : pas de clic fantôme sur ce qui apparaît sous le doigt
+  zoomBg.addEventListener('touchend', (e) => { e.preventDefault(); closeTouchZoom(); }, { passive: false });
+  zoomEl.addEventListener('touchend', (e) => {
+    if (!zoomEl.classList.contains('touch')) return;
+    e.preventDefault(); const c = lpCard; closeTouchZoom();
+    if (c && c.isConnected && V && V.phase === 'game') c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: lpX, clientY: lpY }));
+  }, { passive: false });
   // ← → pendant le zoom d'une carte : illustration précédente / suivante (gardée comme pour « 🎨 Changer l'illustration »)
   const printsCache = new Map(), defImg = {};
   document.addEventListener('keydown', async (e) => {

@@ -105,6 +105,12 @@ code { background: #000a; padding: 2px 8px; border-radius: 5px; letter-spacing: 
 #arrows path.blk { stroke: #4fa8ff; }
 @keyframes dashMove { to { stroke-dashoffset: -16; } }
 #zoom { position: fixed; z-index: 3000; pointer-events: none; width: 300px; }
+#zoom.touch { pointer-events: auto; }
+#zoomBg { position: fixed; inset: 0; z-index: 2999; background: #0009; }
+#zoomBg[hidden] { display: none; }
+.card, #zoom img { -webkit-touch-callout: none; }
+/* Téléphone tenu en portrait pendant une partie : la table ne tient qu'en paysage */
+body.rotate #game::after { content: '📱↻  Tourne ton téléphone en mode paysage pour jouer'; position: fixed; inset: 0; z-index: 5000; display: flex; align-items: center; justify-content: center; text-align: center; padding: 30px; font-size: 22px; background: var(--bg, #11151c); color: #fff; }
 #zoom img { width: 300px; border-radius: 14px; box-shadow: 0 10px 40px #000c; display: block; }
 #zoom .ztext { width: 300px; height: 418px; box-sizing: border-box; border-radius: 14px; box-shadow: 0 10px 40px #000c; background: #1d2230; border: 10px solid #0b0d12; color: #eee; padding: 14px; display: flex; flex-direction: column; gap: 10px; position: relative; }
 #zoom .ztr-name { position: absolute; left: 18px; right: 18px; top: 17px; height: 24px; background: #f3efe6; color: #111; font-weight: 700; font-size: 14px; line-height: 24px; padding: 0 6px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

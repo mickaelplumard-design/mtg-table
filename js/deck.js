@@ -7,12 +7,14 @@
 
   // Scryfall demande ~10 requêtes/s maximum.
   let nextSlot = 0;
-  async function sf(url, opts) {
+  async function sf(url, opts, retried) {
     const now = Date.now();
     const wait = Math.max(0, nextSlot - now);
     nextSlot = Math.max(now, nextSlot) + 110;
     if (wait) await sleep(wait);
-    const r = await fetch(url, opts);
+    let r;
+    // Coupure réseau passagère (fréquent sur téléphone) : une seconde tentative avant d'abandonner
+    try { r = await fetch(url, opts); } catch (e) { if (retried) throw e; await sleep(1000); return sf(url, opts, true); }
     if (r.status === 429) { await sleep(1000); return sf(url, opts); }
     return r.json();
   }

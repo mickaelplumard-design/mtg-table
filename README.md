@@ -21,7 +21,9 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - Bibliothèque de decks commune : chaque deck importé est publié (version abrégée : noms des cartes, commandant)
   dans le formulaire Google du site, et chacun relit la feuille (toutes les 5 min). Les decks de Micka sont donc
   disponibles même quand Micka n'est pas là ; les cartes sont rechargées depuis Scryfall au moment de choisir le deck
-  (versions françaises demandées en parallèle, ~10 par seconde : rapide même sur téléphone).
+  (versions françaises demandées en parallèle, ~10 par seconde : rapide même sur téléphone ; une coupure réseau est retentée).
+- Téléphone : partie en paysage uniquement (message « tourne ton téléphone » en portrait) ; la table est réduite pour tenir
+  à l'écran ; appui long sur une carte = carte en grand, la toucher ouvre son menu (comme le clic droit), toucher à côté ferme.
   Filtre : « Mes decks » (par défaut), « Tous les decks », « Decks de Yuuki »…
   Propriété par pseudo : un deck appartient au pseudo qui l'a publié en premier (lignes « #DECK v2 ») ;
   avec le même pseudo (sur n'importe quel appareil), on le voit dans « Mes decks » et on peut le supprimer.
