@@ -18,15 +18,21 @@
   let toastT;
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
   function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; fitPhone(); }
-  // Téléphone : la table est prévue pour un écran d'ordinateur. En partie et en paysage, on élargit la page « virtuelle »
-  // (le navigateur réduit tout à l'écran) pour qu'elle fasse ~560 px de haut ; en portrait, on demande de tourner le téléphone.
-  const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+  // Téléphone / tablette : la table est prévue pour un écran d'ordinateur. En partie et en paysage, on élargit la page « virtuelle »
+  // (le navigateur réduit tout à l'écran) pour qu'elle fasse ~560 px de haut ; en portrait, on demande de tourner l'appareil.
+  // Pincer à deux doigts zoome la page (le plateau) comme d'habitude.
+  const PHONE = matchMedia('(pointer: coarse)').matches;
   const landQ = matchMedia('(orientation: landscape)');
+  // Android : plein écran + paysage verrouillé au premier toucher en partie (impossible sur iPhone : message « tourne »)
+  document.addEventListener('pointerdown', (e) => {
+    if (!PHONE || e.pointerType !== 'touch' || document.getElementById('game').hidden || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+    document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
+  }, true);
   function fitPhone() {
     if (!PHONE) return;
     const game = !document.getElementById('game').hidden, land = landQ.matches;
     const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height) - 50; // - barres du navigateur
-    const want = game && land ? `width=${Math.round(Math.max(980, long * 560 / short))}` : 'width=device-width, initial-scale=1';
+    const want = game && land ? `width=${Math.round(Math.max(long, 980, long * 560 / short))}` : 'width=device-width, initial-scale=1';
     const vp = document.querySelector('meta[name=viewport]');
     if (vp.content !== want) vp.content = want;
     document.body.classList.toggle('rotate', game && !land);
@@ -1574,33 +1580,69 @@
     zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = html; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
   });
   document.addEventListener('mousedown', () => { clearTimeout(zoomT); zoomEl.hidden = true; });
-  // Téléphone (pas de survol) : appui long sur une carte = la carte en grand ; la toucher ouvre son menu, toucher à côté ferme.
+  // Écran tactile (pas de survol) : toucher une carte en jeu ou en main = la carte en grand, avec « Utiliser » / « Plus… » ;
+  // pincer l'agrandit ; toucher ailleurs ferme. Pour jouer ou déplacer : glisser la carte. Ailleurs (salon, historique) : appui long.
   const zoomBg = document.createElement('div'); zoomBg.id = 'zoomBg'; zoomBg.hidden = true; document.body.appendChild(zoomBg);
-  let lpT = null, lpAt = 0, lpCard = null, lpX = 0, lpY = 0;
-  const closeTouchZoom = () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomEl.classList.remove('touch'); zoomBg.hidden = true; zoomFor = null; };
+  const zoomBar = document.createElement('div'); zoomBar.id = 'zoomBar'; zoomBar.hidden = true;
+  zoomBar.innerHTML = '<button type="button" class="primary" data-zu>▶ Utiliser</button><button type="button" data-zm>☰ Plus…</button>';
+  document.body.appendChild(zoomBar);
+  let lpT = null, lpAt = 0, lpCard = null, lpX = 0, lpY = 0, pinch = null, zoomPinch = 1;
+  const closeTouchZoom = () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomEl.classList.remove('touch'); zoomEl.style.scale = ''; zoomBg.hidden = true; zoomBar.hidden = true; zoomFor = null; };
+  function openTouchZoom(card, x, y, bar) {
+    lpAt = Date.now(); lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1;
+    zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !bar;
+    card.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: x, clientY: y }));
+  }
+  // Toucher sans glisser une carte en jeu : aperçu, sauf pendant un choix (cible, attaque, blocage, défausse…) où le toucher agit.
+  const touchActs = () => targeting || myChoice() || bottomLeft || attackMode() || blockMode() || selAtk;
+  function touchTap(d, e) {
+    const zone = d.from && d.from.dataset.zone;
+    if (touchActs() || !['hand', 'battlefield', 'altplay'].includes(zone)) return false;
+    openTouchZoom(d.el, e.clientX, e.clientY, V.cards[d.id] && (V.cards[d.id].ctrl === PID || V.cards[d.id].owner === PID));
+    return true;
+  }
+  zoomBar.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); const c = lpCard; if (!b || !c) return;
+    closeTouchZoom(); if (!c.isConnected || !V || V.phase !== 'game') return;
+    if (b.dataset.zm != null) { c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: lpX, clientY: lpY })); return; }
+    const id = c.dataset.id, from = c.closest('[data-zone]'), zone = from && from.dataset.zone;
+    if (zone === 'hand') tryCast(id); else if (zone === 'altplay') playAlt(id);
+    else clickCard(id, from, { clientX: lpX, clientY: lpY });
+  });
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch' || !LS.get('mt.zoom', true)) return;
     const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList li[data-deck], [data-pdeck], [data-zimg]');
     if (!card || card.closest('#zoom')) return;
-    lpX = e.clientX; lpY = e.clientY; clearTimeout(lpT);
+    const x = e.clientX, y = e.clientY; lpX = x; lpY = y; clearTimeout(lpT);
     lpT = setTimeout(() => {
       lpT = null; if (drag && drag.moved) return;
-      drag = null; lpAt = Date.now(); lpCard = card; zoomFor = null; // drag = null : le relâchement ne compte pas comme un clic
-      zoomEl.classList.add('touch'); zoomBg.hidden = false;
-      card.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: lpX, clientY: lpY }));
+      const inPlay = drag && drag.el === card; drag = null; // le relâchement ne compte pas comme un clic
+      openTouchZoom(card, x, y, inPlay);
     }, 450);
   });
   document.addEventListener('pointermove', (e) => { if (lpT && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 8) { clearTimeout(lpT); lpT = null; } });
   for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { clearTimeout(lpT); lpT = null; });
   // Le menu natif de l'appui long (Android) est remplacé par le zoom
   document.addEventListener('contextmenu', (e) => { if (e.isTrusted && Date.now() - lpAt < 1500) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-  // touchend annulé : pas de clic fantôme sur ce qui apparaît sous le doigt
-  zoomBg.addEventListener('touchend', (e) => { e.preventDefault(); closeTouchZoom(); }, { passive: false });
-  zoomEl.addEventListener('touchend', (e) => {
-    if (!zoomEl.classList.contains('touch')) return;
-    e.preventDefault(); const c = lpCard; closeTouchZoom();
-    if (c && c.isConnected && V && V.phase === 'game') c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: lpX, clientY: lpY }));
-  }, { passive: false });
+  // Sur la carte agrandie ou le fond : pincer = agrandir / réduire la carte ; un simple toucher = fermer.
+  // touchend annulé : pas de clic fantôme sur ce qui se trouve sous le doigt.
+  for (const el of [zoomBg, zoomEl]) {
+    el.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) { const [a, b] = e.touches; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s: zoomPinch }; }
+      else if (e.touches.length === 1) pinch = null;
+    }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (!pinch || e.touches.length !== 2) return; e.preventDefault();
+      const [a, b] = e.touches; zoomPinch = Math.max(0.6, Math.min(3, pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d));
+      pinch.used = true; zoomEl.style.scale = zoomPinch;
+    }, { passive: false });
+    el.addEventListener('touchend', (e) => {
+      if (!zoomEl.classList.contains('touch') && el === zoomEl) return;
+      e.preventDefault();
+      if (pinch && pinch.used) { if (!e.touches.length) pinch = null; return; }
+      if (!e.touches.length) closeTouchZoom();
+    }, { passive: false });
+  }
   // ← → pendant le zoom d'une carte : illustration précédente / suivante (gardée comme pour « 🎨 Changer l'illustration »)
   const printsCache = new Map(), defImg = {};
   document.addEventListener('keydown', async (e) => {
@@ -1677,12 +1719,18 @@
     const t = dropTarget(e);
     if (t !== drag.over) { if (drag.over) drag.over.classList.remove('drop'); drag.over = t; if (t) t.classList.add('drop'); }
   });
+  // Geste repris par le navigateur (pincement à deux doigts…) : on abandonne le glisser en cours
+  document.addEventListener('pointercancel', () => {
+    if (!drag) return; const d = drag; drag = null;
+    if (d.over) d.over.classList.remove('drop');
+    if (d.ghost) { d.ghost.remove(); d.el.classList.remove('dragging'); document.body.classList.remove('dragging'); }
+  });
   function dropTarget(e) { const el = document.elementFromPoint(e.clientX, e.clientY); return el ? el.closest('[data-zone]') : null; }
   document.addEventListener('pointerup', (e) => {
     if (!drag) return;
     const d = drag; drag = null;
     if (d.over) d.over.classList.remove('drop');
-    if (!d.moved) { clickCard(d.id, d.from, e); return; }
+    if (!d.moved) { if (e.pointerType === 'touch' && touchTap(d, e)) return; clickCard(d.id, d.from, e); return; }
     d.ghost.remove(); d.el.classList.remove('dragging'); document.body.classList.remove('dragging');
     const t = dropTarget(e);
     if (!t) return;

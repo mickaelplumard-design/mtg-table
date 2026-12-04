@@ -10,7 +10,8 @@
   async function sf(url, opts, retried) {
     const now = Date.now();
     const wait = Math.max(0, nextSlot - now);
-    nextSlot = Math.max(now, nextSlot) + 110;
+    // Recherches limitées par Scryfall à ~2/s (au-delà : 429 sans en-tête CORS, donc « Failed to fetch »), le reste à ~10/s
+    nextSlot = Math.max(now, nextSlot) + (/\/cards\/(search|collection|named|random)/.test(url) ? 550 : 110);
     if (wait) await sleep(wait);
     let r;
     // Coupure réseau passagère (fréquent sur téléphone) : une seconde tentative avant d'abandonner
@@ -100,15 +101,34 @@
   }
 
   // Renvoie l'impression française (ou undefined si la recherche a échoué, null s'il n'en existe pas)
-  async function frenchPrint(en, set) {
-    const q = `oracleid:${en.oracle_id} lang:fr`;
-    const j = await sf(`${API}/cards/search?q=${encodeURIComponent(q)}&unique=prints&order=released&dir=desc&include_extras=true&include_variations=true`);
-    if (!j) return undefined;
-    if (j.object === 'error') return j.code === 'not_found' ? null : undefined;
-    if (!j.data || !j.data.length) return null;
-    const ok = j.data.filter(goodImage);
-    const pickFrom = ok.length ? ok : j.data;
+  function pickFr(prints, set) {
+    const ok = prints.filter(goodImage);
+    const pickFrom = ok.length ? ok : prints;
     return (set && pickFrom.find((c) => c.set === set)) || pickFrom.find((c) => c.image_status === 'highres_scan') || pickFrom[0];
+  }
+  // Impressions françaises de plusieurs cartes, 12 par recherche (la recherche Scryfall est limitée à ~2 requêtes/s ; sf() espace
+  // les départs, les réponses arrivent en parallèle). Terrains de base (~450 impressions) : seuls, et la 1re page suffit.
+  // items : [{ oid, set, basic }] → Map oid → carte française | null (n'existe pas en français) | undefined (échec, à retenter).
+  async function frenchPrints(items, progress) {
+    const out = new Map();
+    const list = items.filter((it) => it.oid), groups = list.filter((it) => it.basic).map((it) => [it]);
+    const rest = list.filter((it) => !it.basic);
+    for (let i = 0; i < rest.length; i += 12) groups.push(rest.slice(i, i + 12));
+    let done = 0;
+    await Promise.all(groups.map(async (grp) => {
+      const q = 'lang:fr (' + grp.map((it) => 'oracleid:' + it.oid).join(' or ') + ')';
+      let url = `${API}/cards/search?q=${encodeURIComponent(q)}&unique=prints&order=released&dir=desc&include_extras=true&include_variations=true`;
+      const byO = new Map(); let ok = true;
+      while (url) {
+        let j; try { j = await sf(url); } catch (e) { j = null; }
+        if (!j || (j.object === 'error' && j.code !== 'not_found')) { ok = false; break; }
+        for (const c of j.data || []) { if (!byO.has(c.oracle_id)) byO.set(c.oracle_id, []); byO.get(c.oracle_id).push(c); }
+        url = j.has_more && !grp[0].basic ? j.next_page : null;
+      }
+      for (const it of grp) { const p = byO.get(it.oid); out.set(it.oid, p ? pickFr(p, it.set) : ok ? null : undefined); }
+      done += grp.length; if (progress) progress(done, list.length);
+    }));
+    return out;
   }
   // Données françaises : nom/texte de l'impression française, image française si elle existe, sinon anglaise.
   function withFr(en, fr) {
@@ -240,15 +260,13 @@
     // 3) version française de chaque carte anglaise
     let done = 0;
     const total = enFound.size + frDirect.size;
-    // En parallèle : sf() espace déjà les départs (10/s), on n'attend plus chaque réponse avant la suivante.
-    await Promise.all([...enFound].map(async ([k, en]) => {
-      const e = todo.find((t) => norm(t.name) === k);
-      let fr;
-      try { fr = await frenchPrint(en, e && e.set); } catch (err) { fr = undefined; }
-      progress(`Cartes en français… (${++done}/${total})`);
-      const d = withFr(en, fr);
+    const frs = await frenchPrints([...enFound].map(([k, en]) => { const e = todo.find((t) => norm(t.name) === k); return { oid: en.oracle_id, set: e && e.set, basic: /\bBasic\b/.test(en.type_line || '') }; }),
+      (n) => progress(`Cartes en français… (${n}/${total})`));
+    for (const [k, en] of enFound) {
+      done++;
+      const d = withFr(en, en.oracle_id ? frs.get(en.oracle_id) : null);
       cache.db[d.key] = d; cache.names[k] = d.key; byName.set(k, d.key);
-    }));
+    }
     for (const [k, fr] of frDirect) {
       progress(`Cartes en français… (${++done}/${total})`);
       // Les cartes non anglaises de Scryfall contiennent aussi le texte Oracle anglais.
@@ -273,12 +291,11 @@
   // Re-traduit les cartes d'un deck restées en anglais. Renvoie le nombre de cartes corrigées.
   async function refreshFr(db, progress) {
     const keys = Object.keys(db).filter((k) => !/^tok:/.test(k) && db[k] && !db[k].nameFr && !(db[k].noFr && Date.now() - db[k].noFr < 30 * 864e5));
-    let fixed = 0; let i = 0;
+    let fixed = 0;
     const cache = loadCache();
+    const frs = await frenchPrints(keys.map((k) => ({ oid: k, basic: /\bBasic\b/.test(db[k].type || '') })), progress);
     for (const k of keys) {
-      if (progress) progress(++i, keys.length);
-      let fr;
-      try { fr = await frenchPrint({ oracle_id: k }, null); } catch (e) { fr = undefined; }
+      const fr = frs.get(k);
       if (fr === undefined) continue;
       if (fr === null) { db[k].noFr = Date.now(); continue; }
       const old = db[k];
