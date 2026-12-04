@@ -3,7 +3,7 @@
 (function () {
   const MT = (window.MT = window.MT || {});
   const HIST_LS = 'mt.askHist';
-  const RELAY = '';
+  const RELAY = 'https://mtg-questions.mickael-plumard.workers.dev';
   const SYSTEM = `Tu es un arbitre et expert de Magic: The Gathering qui répond à des joueurs francophones pendant une partie entre amis (souvent du Commander).
 Réponds en français, de façon claire et assez courte (quelques phrases ou une petite liste), en citant les noms de cartes en français quand tu les connais, avec le nom anglais entre parenthèses si utile.
 Pour une question de règles, donne la réponse d'abord, puis l'explication ; cite le numéro de règle complète (Comprehensive Rules) quand c'est utile.
