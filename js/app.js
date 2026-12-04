@@ -843,15 +843,14 @@
     };
     for (const aid of Object.keys(cb.attackers)) {
       const ae = cardEl(aid); if (!ae) continue;
+      // Bloquée : la flèche de l'attaquant va vers chacun de ses bloqueurs (2 bloqueurs → 2 flèches)
+      const blks = Object.keys(cb.blockers || {}).filter((bid) => cb.blockers[bid] === aid).map(cardEl).filter(Boolean);
+      if (blks.length) { for (const be of blks) arrow(center(ae), center(be), 'atk'); continue; }
       const pwId = cb.pw && cb.pw[aid];
       if (pwId) { const te = cardEl(pwId); if (te) arrow(center(ae), center(te), 'atk'); continue; }
       // Attaque du joueur : la flèche va vers le centre de son plateau, côté joueur (loin de sa ligne de front).
       const bf = document.querySelector(`.board[data-board="${CSS.escape(cb.attackers[aid])}"] .bf`);
       if (bf) { const r = bf.getBoundingClientRect(); const mineB = cb.attackers[aid] === PID; arrow(center(ae), { x: r.left + r.width / 2, y: mineB ? r.bottom - 18 : r.top + 18, ok: r.width > 0 }, 'atk'); }
-    }
-    for (const bid of Object.keys(cb.blockers || {})) {
-      const be = cardEl(bid), ae = cardEl(cb.blockers[bid]);
-      if (be && ae) arrow(center(be), center(ae), 'blk');
     }
     const mk = (c, col) => `<marker id="ah-${c}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${col}"/></marker>`;
     arrowSvg.setAttribute('width', innerWidth); arrowSvg.setAttribute('height', innerHeight);

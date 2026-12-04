@@ -510,7 +510,23 @@
     const assign = [];
     let life = 0, steps = 0;
     const syms = req.sym.slice().sort((a, b) => units.filter((u) => u.o.some((c) => a.o.includes(c))).length - units.filter((u) => u.o.some((c) => b.o.includes(c))).length);
-    const score = (u) => (u.pool ? 0 : 10) + u.o.length;
+    // Ordre d'utilisation : réserve, puis artefacts, puis terrains d'une seule couleur, de 2, de 3…, puis créatures.
+    const srcRank = {};
+    const rankOf = (id) => {
+      if (srcRank[id] != null) return srcRank[id];
+      const c = s.cards[id]; const i = info(s.db, c);
+      let cols;
+      if (/any color|any type|any combination of colors/i.test(i.text)) cols = 5;
+      else {
+        const set = new Set();
+        for (const [t, col] of [['Plains', 'W'], ['Island', 'U'], ['Swamp', 'B'], ['Mountain', 'R'], ['Forest', 'G']]) if (new RegExp('\\b' + t + '\\b').test(i.type)) set.add(col);
+        for (const line of i.text.split('\n')) if (/\bAdd\b/.test(line)) for (const m of line.matchAll(/\{([WUBRG])\}/g)) set.add(m[1]);
+        cols = set.size;
+      }
+      const cre = isCreature(s.db, c), land = isType(s.db, c, 'Land'), art = isType(s.db, c, 'Artifact');
+      return (srcRank[id] = (art && !cre && !land ? 0 : land && !cre ? 10 : cre ? 40 : 30) + cols);
+    };
+    const score = (u) => (u.pool ? 0 : 10 + rankOf(u.src) * 10) + u.o.length;
     function dfs(k) {
       if (++steps > 20000) return false;
       if (k === syms.length) return used.filter((v) => !v).length >= generic;
@@ -526,8 +542,8 @@
     const tapping = new Set(assign.filter((i) => i >= 0 && units[i].src).map((i) => units[i].src));
     const free = units.map((u, i) => i).filter((i) => !used[i]).sort((a, b) => {
       const A = units[a], B = units[b];
-      const sa = (A.pool ? 0 : tapping.has(A.src) ? 1 : 2) * 100 + (A.o.length === 1 && A.o[0] === 'C' ? 0 : A.o.length);
-      const sb = (B.pool ? 0 : tapping.has(B.src) ? 1 : 2) * 100 + (B.o.length === 1 && B.o[0] === 'C' ? 0 : B.o.length);
+      const sa = (A.pool ? 0 : tapping.has(A.src) ? 1 : 2) * 1000 + (A.pool ? 0 : rankOf(A.src) * 10) + (A.o.length === 1 && A.o[0] === 'C' ? 0 : A.o.length);
+      const sb = (B.pool ? 0 : tapping.has(B.src) ? 1 : 2) * 1000 + (B.pool ? 0 : rankOf(B.src) * 10) + (B.o.length === 1 && B.o[0] === 'C' ? 0 : B.o.length);
       return sa - sb;
     });
     for (let g = 0; g < generic; g++) { const i = free[g]; used[i] = true; if (units[i].src) tapping.add(units[i].src); }
