@@ -71,9 +71,10 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - « Mes decks » = decks publiés avec son pseudo (en changeant de pseudo, les decks de l'ancien pseudo passent dans « Decks de … »).
 - Zoom : bulles d'explication des mots-clés à droite de la carte (texte de la carte + mots-clés donnés par d'autres cartes) ;
   ← → pendant le zoom d'une de ses cartes : illustration précédente / suivante (aussi au salon, dans la liste d'un deck).
-- Onglet « 💬 Questions » (panneau de droite) : questions de règles (ou autre) à Claude (`js/ask.js`, modèle
-  claude-opus-5-5, SDK Anthropic chargé depuis esm.sh). Chaque joueur colle sa propre clé API Anthropic, gardée
-  seulement dans son navigateur ; case « Joindre l'état de la partie » (PV, cartes en jeu, sa main, la pile).
+- Onglet « 💬 Questions » (panneau de droite) : questions de règles (ou autre) à Gemini (`js/ask.js`),
+  gratuit pour les joueurs : la clé Gemini (Google AI Studio) est cachée dans un relais Cloudflare Worker
+  (`relais/gemini-worker.js`, secret `GEMINI_KEY`) dont l'adresse va dans `RELAY` en haut de `js/ask.js` ;
+  case « Joindre l'état de la partie » (PV, cartes en jeu, sa main, la pile).
 - Main : glisser une carte à gauche / à droite pour la ranger (aussi pendant les mulligans).
 - Placement automatique : créatures en haut, artefacts / enchantements / autres au milieu, terrains en bas.
 - Combat : un bloqueur « can block any number of creatures » / « an additional creature » (Wall of Glare) peut
