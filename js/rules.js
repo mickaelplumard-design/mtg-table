@@ -805,6 +805,8 @@
     for (const m of rm.tax) if (matchF(s, c, m.f)) { adj += m.n; adjTxt.push('+' + m.n); }
     for (const m of i.rmods) if (m.k === 'selfReduce') { const k = countEach(s, pid, m.what, c); if (k) { adj -= m.n * k; adjTxt.push('−' + m.n * k); } }
     let cost = way && way.cost && !opts.aftermath ? way.cost : (opts.force && flashback && fb ? fb.cost : spellCost(s, c));
+    // Kicker : coût supplémentaire facultatif
+    if (opts.kick) { const kc = kickerCost(s, c); if (kc) cost = String(cost || '') + kc; }
     // « mana of any type can be spent » : les symboles de couleur se paient avec n'importe quel mana.
     if (way && way.anyMana) cost = String(cost).replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}');
     let plan = planPay(s, pid, cost, opts.x || 0, tax + adj);
@@ -819,6 +821,10 @@
     return { ok: true, plan, tax, via, flashback, adj, way, convoke };
   }
 
+  function kickerCost(s, c) {
+    const m = c && c.key && info(s.db, c).text.match(/^Kicker ((?:\{[^}]+\})+)\s*(?:\(|$)/m);
+    return m ? m[1] : null;
+  }
   function cast(s, pid, id, opts) {
     opts = opts || {};
     let chk = castCheck(s, pid, id, opts);
@@ -861,7 +867,9 @@
     const aura = /\bAura\b/.test(i.type);
     const perm = /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type);
     const nT = perm && !aura ? 0 : aura ? 1 : countTargets(i.text);
-    const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure });
+    const kicked = !!(opts.kick && kickerCost(s, c));
+    c.kicked = kicked; // gardé sur le permanent (« When ~ enters, if it was kicked, … »)
+    const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked });
     if (way && way.discard) addChoice(s, pid, 'discard', 1, way.discard === 'land' ? 'land' : null, `coût de ${St().cardName(s, c)}`);
     // Coûts additionnels : « As an additional cost to cast this spell, pay X life / sacrifice a creature / discard a card »
     for (const ac of i.rmods.filter((m) => m.k === 'addCost')) {
@@ -872,7 +880,7 @@
       else if ((m2 = ac.txt.match(/^discard (an?|one|two) ([a-z ]*?)cards?$/i))) addChoice(s, pid, 'discard', N(m2[1], {}), /land/.test(m2[2]) ? 'land' : null, why);
       else L(s, pid, `✋ À faire à la main pour §0 : « ${ac.txt} » (${why}).`, [c.key], 'manual');
     }
-    L(s, pid, `${pn(s, pid)} lance §0${chk.via ? ' ' + chk.via : ''}${opts.x ? ' (X = ' + opts.x + ')' : ''}${chk.tax ? ' (taxe +' + chk.tax + ')' : ''}${chk.adj ? ' (coût ' + (chk.adj > 0 ? '+' : '') + chk.adj + ')' : ''}${opts.free || chk.freeBy ? ' sans payer son coût' : ''}${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [c.key], 'cast');
+    L(s, pid, `${pn(s, pid)} lance §0${chk.via ? ' ' + chk.via : ''}${opts.x ? ' (X = ' + opts.x + ')' : ''}${kicked ? ' avec kicker' : ''}${chk.tax ? ' (taxe +' + chk.tax + ')' : ''}${chk.adj ? ' (coût ' + (chk.adj > 0 ? '+' : '') + chk.adj + ')' : ''}${opts.free || chk.freeBy ? ' sans payer son coût' : ''}${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [c.key], 'cast');
     if (opts.force) L(s, pid, `(lancé hors des règles normales : effet de carte)`, [], 'warn');
     if (chk.forced) L(s, pid, `✋ Lancé hors des règles (Maj) : ${chk.forced} Paie le coût toi-même si besoin.`, [], 'warn');
     // Prouesse
@@ -1824,6 +1832,7 @@
       const q = ifc[1].toLowerCase(); const k = parseInt(q, 10) || NUM[q.split(' ')[0]] || 1;
       return q === 'no' ? have === 0 : /fewer/.test(q) ? have <= k : have >= k;
     };
+    let kSkip = null;
     for (const sent0 of sentences) {
       if (stop) break;
       let sent = sent0;
@@ -1832,6 +1841,21 @@
       const nx = sentences[sentences.indexOf(sent0) + 1];
       if (!it.dry && nx && /^if you control .+, .+ instead\.?$/i.test(nx) && ctrlCond(nx)) continue;
       if (/^if you control .+, .+ instead\.?$/i.test(sent)) sent = sent.replace(/ instead\.?$/i, '');
+      // Kicker : « If this spell was kicked, … » / « When ~ enters, if it was kicked, … » (« … instead » remplace la phrase d'avant)
+      {
+        const kicked = !!(it.kicked || (src && src.kicked));
+        const KRE = /^if (?:this spell|CARDNAME|it|~) was kicked(?: with its [^,]+ kicker)?, (.+)$/i;
+        if (kSkip && sent0 === kSkip) { kSkip = null; continue; }
+        if (!it.dry && nx && KRE.test(nx) && / instead\.?$/i.test(nx) && kicked) {
+          // « It deals 4 damage instead » : même phrase, nouveau montant (Burst Lightning)
+          const rep = nx.match(KRE)[1].replace(/ instead\.?$/i, '');
+          const dm = rep.match(/^(?:it|CARDNAME|~) deals (\S+) damage(?: to (?:that [^,.]+|them|it))?$/i);
+          if (dm && /deals \S+ damage/i.test(sent)) { sent = sent.replace(/deals \S+ damage/i, `deals ${dm[1]} damage`); kSkip = nx; }
+          else continue;
+        }
+        const kk = sent.match(KRE);
+        if (kk) { if (!it.dry && !kicked) continue; sent = kk[1].replace(/ instead\.?$/i, '').replace(/^(?:it|~) (deals|gets|gains|has)\b/i, 'CARDNAME $1'); }
+      }
       // « If you control a creature with power 4 or greater, draw a card » / « If you control three or more artifacts, … »
       const ifc = sent.match(/^if you control (a|an|another|no|(?:one|two|three|four|five|six|seven|\d+) or (?:more|fewer)) (.+?), (.+)$/i);
       if (ifc && !/^if you control a commander/i.test(sent)) {

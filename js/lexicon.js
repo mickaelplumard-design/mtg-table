@@ -204,5 +204,6 @@
     'Suspension': '9826', 'Écho': '9924', 'Évocation': '9775', 'Surcharge': '9229', 'Grâce': '10188', 'Embaumement': '17283', 'Fouille': '9751',
     'Monstruosité': '10196', 'Peur': '9930', 'Intimidation': '9532', 'Ombre': '9655', 'Peupler': '9228', 'Amasser': '19359', 'Station': '25961',
     'Partenaire avec': '25767', 'S’aventurer': '22956', 'Loyauté': '9397',
+    'Trésor': '17552', 'Kicker': '9926', 'Cyclage': '9923',
   };
 })();

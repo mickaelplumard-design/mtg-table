@@ -48,8 +48,9 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - Bouton « ? » en jeu : liste des commandes et raccourcis.
 - Clic gauche sur un de ses permanents : menu de ses capacités (+ « ✖ Annuler ») ; le clic droit ne sert qu'aux
   corrections manuelles et à l'illustration. Couleurs de mana affichées en pastilles (Lanterne chromatique…).
-- Options (⋯) : zoom au survol, « Ne pas m'arrêter quand un adversaire joue » (arrêts rapides, gardé en mémoire),
-  « 🏳 Abandonner la partie ». Plus de « Forcer la fin du tour » ni « Ajouter du mana ».
+- Options (⚙), en cases à cocher : « Zoom des cartes au survol », « Arrêter le jeu à chaque changement de priorité »
+  (tout contrôler étape par étape ; sinon le jeu ne s'arrête que quand on peut agir), « Ne pas m'arrêter quand un
+  adversaire joue » ; section Partie : recommencer, retour au salon (hôte), 🏳 abandonner, quitter.
 - Bibliothèque : statistiques par deck (victoires / défaites / égalités), enregistrées à la fin de chaque partie (sur l'appareil).
 - Classes : le niveau suivant apparaît en semi-transparent au bout de la main quand on peut le payer.
 - Commandant : taxe affichée sur la zone de commandement, halo vert quand on peut le lancer ;
@@ -60,14 +61,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - Clic droit sur sa bibliothèque → « 📋 Voir la liste de mon deck » : cartes restantes (deck − cartes vues ailleurs) ou tout le deck.
 - Recherche dans le cimetière, l'exil, la bibliothèque et la liste du deck : nom, type ou texte, en français ou en anglais,
   même partiel (« drag », « the ur », « art », « vol », « si ce dragon »).
-- Mode solo (test) : au salon, l'hôte clique « 🧪 Jouer seul (test) » : un 2ᵉ joueur est joué depuis le même
-  ordinateur (choisir le deck de chacun avec les boutons de joueur). En partie, la vue passe toute seule au joueur
-  qui doit agir (case « auto »), ou à la main avec les boutons 🧪 de la barre du haut.
+- Mode solo (test) : au salon, l'hôte clique « ➕ Ajouter un 2ᵉ joueur » (nommé « pseudo (2) ») : il est joué depuis le
+  même ordinateur (choisir le deck de chacun avec les boutons de joueur). En partie, la vue passe toute seule au joueur
+  qui doit agir, ou à la main avec les boutons de la barre du haut.
+- Salon : sa propre ligne est surlignée ; liste des decks : « Choisir » puis « Deck » (voir / modifier) ;
+  « 🎲 Aléatoire » choisit un deck au hasard parmi ceux du filtre (Mes decks, Tous, Decks de …).
+- Modifier ses propres decks : « Deck » → « ✏ Modifier » : − / + par carte, 👑 pour le commandant, champ
+  « Ajouter une carte » (FR ou EN) ; légalité vérifiée à chaque changement (100 cartes, doublons, identité de couleur).
 - « Mes decks » = decks publiés avec son pseudo (en changeant de pseudo, les decks de l'ancien pseudo passent dans « Decks de … »).
 - Zoom : bulles d'explication des mots-clés à droite de la carte (texte de la carte + mots-clés donnés par d'autres cartes) ;
   ← → pendant le zoom d'une de ses cartes : illustration précédente / suivante (aussi au salon, dans la liste d'un deck).
-- Options : « Ne pas m'arrêter quand un adversaire joue » = les sorts et capacités adverses se résolvent sans rien demander ;
-  les arrêts (auto / partout / rapide) sont dans le même menu.
 - Paiement automatique : à nombre de couleurs égal, artefacts simples, puis terrains, puis artefacts à effet en plus
   (Talisman, Trésor…) ; d'abord ce qui ne produit qu'une couleur (ou incolore), puis 2, puis 3… ; créatures à mana en dernier.
 - Rappels « 📜 » : une phrase par effet actif (« Tu peux lancer tes Dragons et artefacts comme s'ils avaient le flash »),
@@ -116,6 +119,8 @@ Le moteur lit le texte Oracle anglais des cartes :
   perturbation, harmonisation, prédire, préparer, exhumer, terrains / sorts depuis le cimetière (Muldrotha, Karador…),
   dessus de la bibliothèque ; durée respectée (« ce tour-ci », « jusqu'à la fin de votre prochain tour ») ;
 - copies non légendaires (Miirym, Spark Double, Heaume de l'hôte…) : pas de règle des légendes ;
+- kicker : choix « Avec kicker (+coût) / Sans kicker » au lancement si on peut payer les deux ; les phrases
+  « si ce sort a été kické » s'appliquent (et « … à la place » remplace l'effet de base, Burst Lightning : 4 au lieu de 2) ;
 - cyclage, pilotage des véhicules, protection (ward), convocation, exaltation, persistance, sans mort,
   doublement des jetons (Saison de la multiplication), Lanterne chromatique, sorts gratuits avec un commandant ;
 - une carte avec cyclage en main (terrain ou sort) : choix « jouer » / « recycler », et recyclage direct si on ne peut
@@ -146,12 +151,12 @@ Le moteur lit le texte Oracle anglais des cartes :
 
 Interface de partie : panneau de droite en onglets (📜 Historique, 💡 Rappels, 📖 Lexique des mots-clés avec recherche),
 zoom des cartes au survol réglable à la molette (taille mémorisée), retour à l'accueil par le logo ou le bouton
-« 🏠 Retour à l'accueil ». Une partie se lance à 2 joueurs minimum. Dans la liste d'un deck (👁) : clic sur une carte
-pour choisir son illustration, « 👑 Changer le commandant ».
+« 🏠 Retour à l'accueil ». Une partie se lance à 2 joueurs minimum. Dans la liste d'un deck (« Deck ») : clic sur une
+carte pour choisir son illustration.
 Ce qui n'est pas reconnu est signalé par ✋ dans le journal, et envoyé automatiquement (par l'hôte, une fois par effet)
 dans la feuille des bugs avec le préfixe #MANUEL : `bugs.ps1 -Manuels` les affiche.
 
-Règles strictes (option de l'hôte, activée par défaut) : pas d'engagement / dégagement ou de retour en main « gratuit ».
+Règles strictes (toujours actives) : pas d'engagement / dégagement ou de retour en main « gratuit ».
 Les corrections passent par clic droit → « ✋ Correction manuelle… », signalées à tous.
 « ↶ Annuler » (Ctrl+Z) revient sur sa dernière action, avec l'accord des autres joueurs.
 

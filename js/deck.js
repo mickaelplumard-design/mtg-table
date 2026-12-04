@@ -154,6 +154,18 @@
       for (let i = 0; i < 2; i++) if (!canCmd(D[i]) && !isBg(D[i])) errors.push(`${nm(cmds[i].key)} ne peut pas être commandant (il faut une créature légendaire).`);
       if (!ok) errors.push(`${nm(cmds[0].key)} et ${nm(cmds[1].key)} ne peuvent pas être commandants ensemble (il faut « partenaire », « amis pour toujours », « choisissez un passé » ou « compagnon du Docteur »).`);
     }
+    // Identité de couleur : chaque carte ne doit utiliser que les couleurs du (des) commandant(s)
+    if (cmds.length) {
+      const ident = (d) => {
+        const s = new Set();
+        const t = [d.cost || '', (d.text || '').replace(/\([^)]*\)/g, '')].concat((d.faces || []).map((f) => (f.cost || '') + ' ' + (f.text || '').replace(/\([^)]*\)/g, ''))).join(' ');
+        for (const m of t.matchAll(/\{([^}]+)\}/g)) for (const ch of m[1].split('/')) if ('WUBRG'.includes(ch)) s.add(ch);
+        return s;
+      };
+      const ci = new Set(); D.forEach((d) => ident(d).forEach((c) => ci.add(c)));
+      const out = cards.filter((c) => !c.cmd && [...ident(db[c.key] || {})].some((x) => !ci.has(x))).map((c) => nm(c.key));
+      if (out.length) errors.push(`Hors des couleurs du commandant : ${out.slice(0, 8).join(', ')}${out.length > 8 ? '…' : ''}.`);
+    }
     if (count !== 100) errors.push(`${count} cartes au lieu de 100 (commandant${cmdN > 1 ? 's' : ''} compris).`);
     const tot = {};
     for (const c of cards) tot[c.key] = (tot[c.key] || 0) + c.n;

@@ -260,17 +260,14 @@
   function soloSwitch(pid) { if (soloOn()) net.setView(pid); }
   function soloSeatHTML() {
     if (!soloOn()) return '';
-    const follow = LS.get('mt.soloFollow', true);
-    return `<span class="solo-seat">🧪 ${net.localPids().map((q) => `<button class="small ${q === PID ? 'primary' : 'ghost'}" data-seat="${esc(q)}" title="Jouer ce joueur">${esc(V.players[q].name)}</button>`).join('')}
-      <label title="Passer tout seul au joueur qui doit agir (priorité, blocages, choix, mulligan)"><input type="checkbox" id="soloFollow" ${follow ? 'checked' : ''}> auto</label></span>`;
+    return `<span class="solo-seat">${net.localPids().map((q) => `<button class="small ${q === PID ? 'primary' : 'ghost'}" data-seat="${esc(q)}" title="Jouer ce joueur">${esc(V.players[q].name)}</button>`).join('')}</span>`;
   }
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-seat]'); if (b) { LS.set('mt.soloFollow', false); soloSwitch(b.dataset.seat); } });
-  document.addEventListener('change', (e) => { if (e.target.id === 'soloFollow') { LS.set('mt.soloFollow', e.target.checked); if (e.target.checked && V) { const w = whoActs(); if (w) soloSwitch(w); } } });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-seat]'); if (b) soloSwitch(b.dataset.seat); });
 
   function onState(view, db) {
     V = view; DB = db;
     if (net && net.isHost && net.viewPid) PID = net.viewPid;
-    if (soloOn() && LS.get('mt.soloFollow', true)) {
+    if (soloOn()) { // le joueur qui doit agir passe à l'écran tout seul
       const w = whoActs();
       if (w && w !== PID && net.localPids().includes(w)) { net.setView(w); return; }
     }
@@ -295,9 +292,9 @@
     $('#roomCode').textContent = net.code;
     $('#playerList').innerHTML = V.order.map((pid) => {
       const p = V.players[pid];
-      return `<li class="${p.online ? '' : 'off'}"><span class="dot" style="background:${p.color}"></span>
-        <span class="grow"><b>${esc(p.name)}</b>${pid === V.order[0] ? ' <span class="muted">(hôte)</span>' : ''}${pid === PID ? ' <span class="muted">(toi)</span>' : ''}</span>
-        <span class="muted" ${p.deck ? `data-pdeck="${esc(pid)}"` : ''}>${p.deck ? '🃏 ' + esc(p.deck.name) + (p.deck.author ? ' par ' + esc(p.deck.author) : '') + ' (' + p.deck.count + ')' + (V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : '') : 'pas encore de deck'}</span></li>`;
+      return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}"><span class="dot" style="background:${p.color}"></span>
+        <span class="grow"><b>${esc(p.name)}</b>${pid === V.order[0] ? ' <span class="muted">(hôte)</span>' : ''}</span>
+        <span class="muted" ${p.deck ? `data-pdeck="${esc(pid)}"` : ''}>${p.deck ? '🃏 ' + esc(p.deck.name) + (p.deck.author ? ' par ' + esc(p.deck.author) : '') + (V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : '') : 'pas encore de deck'}</span></li>`;
     }).join('');
     const hc = $('#hostControls');
     if (isHost()) {
@@ -307,17 +304,15 @@
           <span class="muted" id="lifeInfo"></span>
           <div class="mull-opts"><label><input type="checkbox" id="mullFirst"> 1er mulligan gratuit</label>
           <label><input type="checkbox" id="mullAll"> Tous les mulligans gratuits</label></div>
-          <label title="Désactivé : on peut tout déplacer / engager librement, comme sur une vraie table"><input type="checkbox" id="strictChk" checked> Règles strictes (pas de manipulation libre)</label>
           <div id="soloBox"></div>
-          <button id="startBtn" class="primary">Lancer la partie</button>`;
+          <div class="start-row"><button id="startBtn" class="primary">Lancer la partie</button></div>`;
         $('#soloBox').onclick = (e) => {
-          if (e.target.closest('[data-solo-add]')) { const n = (me() && me().name) || 'Moi'; const pid = net.addLocal(n + ' (test)'); if (pid) { LS.set('mt.soloFollow', false); net.setView(pid); toast('2ᵉ joueur ajouté : choisis maintenant son deck dans la liste.'); } }
+          if (e.target.closest('[data-solo-add]')) { const n = (me() && me().name) || 'Moi'; const pid = net.addLocal(n + ' (2)'); if (pid) { net.setView(pid); toast('2ᵉ joueur ajouté : choisis maintenant son deck dans la liste.'); } }
           if (e.target.closest('[data-solo-del]')) net.removeLocal();
         };
         $('#lifeSel').onchange = (e) => act({ type: 'setLife', life: +e.target.value });
         $('#mullFirst').onchange = (e) => act({ type: 'setMull', mode: e.target.checked ? 'first' : 'none' });
         $('#mullAll').onchange = (e) => act({ type: 'setMull', mode: e.target.checked ? 'all' : 'first' });
-        $('#strictChk').onchange = (e) => act({ type: 'setStrict', on: e.target.checked });
         $('#startBtn').onclick = () => {
           const withDeck = V.order.filter((pid) => V.players[pid].deck && !V.players[pid].spectator);
           if (V.order.length < 2) { toast('Il faut au moins 2 joueurs : envoie le lien d’invitation (code de la salle en haut) à un ami.'); return; }
@@ -332,7 +327,7 @@
           }
           if (block.length) { alert('Impossible de lancer la partie (format Commander) :\n\n' + block.join('\n')); return; }
           if (warnL.length && !confirm('Attention :\n\n' + warnL.join('\n') + '\n\nLancer quand même ?')) return;
-          if (soloOn() && net.viewPid !== net.localPids()[0]) { net.setView(net.localPids()[0]); LS.set('mt.soloFollow', true); }
+          if (soloOn() && net.viewPid !== net.localPids()[0]) net.setView(net.localPids()[0]);
           act({ type: 'start' });
         };
       }
@@ -341,10 +336,9 @@
       const mm = V.mullFree || 'first';
       $('#mullFirst').checked = mm === 'first'; $('#mullAll').checked = mm === 'all'; $('#mullFirst').disabled = mm === 'all';
       $('#lifeInfo').textContent = `→ ${V.startLife} PV · ${duel ? 'le premier joueur ne pioche pas' : 'le premier joueur pioche'} · ${mm === 'all' ? 'tous les mulligans gratuits' : mm === 'first' ? '1er mulligan gratuit' : 'aucun mulligan gratuit'}`;
-      $('#strictChk').checked = V.strict !== false;
       $('#soloBox').innerHTML = soloOn()
-        ? `<div class="solo-box">🧪 <b>Mode solo</b> : tu joues les 2 joueurs. Deck choisi pour : ${soloSeatHTML()} <button class="small ghost" data-solo-del>Retirer le 2ᵉ joueur</button></div>`
-        : (V.order.length < 6 ? '<button class="small ghost" data-solo-add title="Pour tester : tu joues les deux joueurs sur cet ordinateur (2 decks différents ou deux fois le même)">🧪 Jouer seul (test) : ajouter un 2ᵉ joueur</button>' : '');
+        ? `<div class="solo-box">Tu joues les 2 joueurs. Deck choisi pour : ${soloSeatHTML()} <button class="small ghost" data-solo-del>Retirer le 2ᵉ joueur</button></div>`
+        : (V.order.length < 6 ? '<button class="small ghost" data-solo-add title="Pour tester : tu joues les deux joueurs sur cet ordinateur (2 decks différents ou deux fois le même)">➕ Ajouter un 2ᵉ joueur</button>' : '');
       const nReady = V.order.filter((pid) => V.players[pid].deck).length;
       $('#startBtn').classList.toggle('disabled', nReady < 2);
       $('#startBtn').title = nReady < 2 ? 'Il faut au moins 2 joueurs avec un deck' : '';
@@ -369,14 +363,27 @@
     const list = all.filter((d) => (who === 'all' || (who === 'mine' ? isMine(d) : norm(d.author) === who.slice(2))) && (!q || norm(d.name).includes(q) || norm(d.author).includes(q)))
       .sort((a, b) => (b.id === sel) - (a.id === sel) || isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
     $('#deckCount').textContent = `(${all.length})`;
+    // 🎲 Deck au hasard parmi ceux du filtre choisi (Mes decks, Tous, Decks de …)
+    if (!$('#deckRand')) {
+      const b = document.createElement('button'); b.id = 'deckRand'; b.className = 'small ghost'; b.type = 'button';
+      b.textContent = '🎲 Aléatoire'; b.title = 'Choisir un deck au hasard parmi ceux de la liste';
+      selEl.insertAdjacentElement('afterend', b);
+      b.onclick = async () => {
+        const ids = [...document.querySelectorAll('#deckList li[data-deck]')].map((li) => li.dataset.deck).filter((id) => { const x = MT.Lib.get(id); return x && (x.count || 0) > 0; });
+        if (!ids.length) { toast('Aucun deck dans cette liste.'); return; }
+        const cur = me() && me().deck && me().deck.id; const pool = ids.length > 1 ? ids.filter((id) => id !== cur) : ids;
+        const d = await fullDeck(MT.Lib.get(pool[Math.floor(Math.random() * pool.length)]));
+        if (d) { pickDeck(d); renderDeckList(); toast(`🎲 Deck choisi : ${d.name}`); }
+      };
+    }
     $('#deckList').innerHTML = list.length ? list.map((d) => {
       const mine = isMine(d);
       const cmds = d.cards.filter((e) => e.cmd).map((e) => (d.db[e.key] || {}).nameFr || (d.db[e.key] || {}).name).filter(Boolean);
-      const cmdTxt = cmds.length ? ' · 👑 ' + cmds.map(esc).join(' + ') : (d.count >= 90 || (V && V.cmdMode) ? ' · <span class="warn">⚠ pas de commandant</span>' : '');
+      const cmdTxt = cmds.length ? '' : (d.count >= 90 || (V && V.cmdMode) ? ' · <span class="warn">⚠ pas de commandant</span>' : '');
       return `<li class="${d.id === sel ? 'sel' : ''} ${inUse[d.id] ? 'inuse' : ''}" data-deck="${esc(d.id)}">
-        <span class="grow"><b>${esc(d.name)}</b>${statsHTML(d.id)} <span class="by">par <b>${esc(d.author || '?')}</b>${mine ? ' (toi)' : ''} · ${d.count || 0} cartes${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
-        <button class="small ghost" data-view="${d.id}" title="Voir la liste">👁</button>
+        <span class="grow"><b>${esc(d.name)}</b>${statsHTML(d.id)} <span class="by">par <b>${esc(d.author || '?')}</b>${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
         <button class="small ${d.id === sel ? 'primary' : ''}" data-pick="${d.id}">${d.id === sel ? 'Choisi ✓' : 'Choisir'}</button>
+        <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
         ${mine ? `<button class="small ghost" data-del="${d.id}" title="Supprimer (pour tout le monde)">🗑</button>` : ''}</li>`;
     }).join('') : `<li class="muted">${who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : all.length ? 'Aucun deck ne correspond.' : 'Aucun deck. Importe ta liste ci-dessous.'}</li>`;
     $('#importBox').open = $('#importBox').open || !all.length;
@@ -493,6 +500,31 @@
 
   // ---------- Rendu des cartes ----------
   const artOf = (pid, key) => { const p = V && V.players[pid]; return (p && p.arts && p.arts[key]) || null; };
+  // ---------- Modification d'un de ses decks (fenêtre « Deck ») ----------
+  function deckEditSave(patch) {
+    if (!modal || modal.type !== 'deckView') return;
+    const nd = MT.Lib.update(modal.deck.id, patch);
+    if (!nd) { toast('Impossible de modifier ce deck.'); return; }
+    if (net && net.shareDecks) net.shareDecks([nd]);
+    modal.deck = nd; renderModal();
+  }
+  async function deckEditAdd() {
+    const inp = $('#dvAdd'); const st = $('#dvAddSt'); const name = inp && inp.value.trim(); if (!name) return;
+    st.textContent = 'Recherche…';
+    try {
+      const res = await MT.Deck.resolve([{ n: 1, name, cmd: false }], (m) => { st.textContent = m; });
+      if (!res.cards.length) { st.textContent = `« ${name} » introuvable.`; return; }
+      const add = res.cards[0]; const d = res.db[add.key] || {};
+      const cards = modal.deck.cards.map((x) => Object.assign({}, x));
+      const ex = cards.find((x) => x.key === add.key && !x.cmd);
+      const many = /\bBasic\b/.test(d.type || '') || /any number of cards named/i.test(d.text || '');
+      if (cards.some((x) => x.key === add.key) && !many) { st.textContent = `${d.nameFr || d.name} est déjà dans le deck (un seul exemplaire).`; return; }
+      if (ex) ex.n++; else cards.push({ key: add.key, n: 1, cmd: false });
+      modal.focusAdd = true;
+      deckEditSave({ cards, db: Object.assign({}, modal.deck.db, res.db) });
+      toast(`${d.nameFr || d.name} ajouté(e).`);
+    } catch (err) { st.textContent = 'Erreur : ' + err.message; }
+  }
   function openArts(key, back) {
     openModal({ type: 'arts', key, static: true, back });
     MT.Deck.prints(key).then((list) => { if (modal && modal.type === 'arts' && modal.key === key) { modal.list = list; renderModal(); } })
@@ -703,7 +735,10 @@
   }
 
   // Icône des marqueurs poison : goutte verte (symbole phyrexian stylisé)
-  const POISON_SVG = '<svg class="pz" viewBox="0 0 20 24" width="14" height="17" aria-hidden="true"><path d="M10 1C10 1 2.5 10.2 2.5 15.2a7.5 7.5 0 0 0 15 0C17.5 10.2 10 1 10 1z" fill="#6fcf4a" stroke="#1d3a12" stroke-width="1.4"/><circle cx="10" cy="15.5" r="3.6" fill="none" stroke="#1d3a12" stroke-width="1.5"/><path d="M10 9.5v12" stroke="#1d3a12" stroke-width="1.5"/><ellipse cx="6.6" cy="12.5" rx="1.2" ry="2.2" fill="#d9ffc4" opacity=".7"/></svg>';
+  // Symbole phyrexian (marqueur poison) : un anneau traversé d'un trait vertical effilé, lueur verte
+  const POISON_SVG = '<svg class="pz" viewBox="0 0 20 26" width="14" height="18" aria-hidden="true"><circle cx="10" cy="14" r="6.3" fill="none" stroke="#9cf06a" stroke-width="2.2"/><path d="M11.2 0.8 C10.6 6 10.9 10 10.4 14 C10 18 9.2 21.5 8.6 25.4 L9.6 25.2 C10.6 21.4 11.4 17.8 11.6 14 C11.9 9.8 11.6 5.6 11.2 0.8 Z" fill="#9cf06a" stroke="#9cf06a" stroke-width=".6" stroke-linejoin="round"/></svg>';
+  // Drapeau blanc (abandon)
+  const FLAG_SVG = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 2v17" stroke="#cfd6df" stroke-width="1.8" stroke-linecap="round"/><path d="M4.8 3.2c3-1.6 5.2 1.4 8.2 0 1-.5 2-.6 3-.4v8c-1-.2-2 0-3 .4-3 1.4-5.2-1.6-8.2 0z" fill="#f4f6f8" stroke="#cfd6df" stroke-width=".8" stroke-linejoin="round"/></svg>';
   // Accès de débogage (console) : lecture de la vue et re-rendu.
   window.__mt = { get V() { return V; }, get DB() { return DB; }, render: () => renderGame(), feed: (v, db) => { if (!net) net = { code: 'TEST', isHost: true, send() {}, act() {}, close() {} }; onState(v, db); }, get PID() { return PID; } };
   function renderGame() {
@@ -846,6 +881,12 @@
     if (/\{X\}/.test(cost) && opts.x == null && !/\bLand\b/.test(d.type || '')) { const x = askNum('Valeur de X ?', 1); if (x == null) return; opts.x = x; }
     const chk = R().castCheck(shim(), PID, id, opts);
     if (!chk.ok && !shiftDown) { toast(chk.why + ' (maintiens Maj pour le faire quand même)'); return; }
+    // Kicker : si on peut aussi payer le coût de kicker, on demande
+    const km = opts.kick == null && (R().info(DB, c).text || '').match(/^Kicker ((?:\{[^}]+\})+)\s*(?:\(|$)/m);
+    if (km && chk.ok && R().castCheck(shim(), PID, id, Object.assign({}, opts, { kick: true })).ok) {
+      setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, { label: 'Avec kicker', html: `✨ Avec kicker (+${manaTxt(km[1])})`, fn: () => tryCast(id, Object.assign({}, opts, { kick: true })) }, { label: 'Sans kicker', fn: () => tryCast(id, Object.assign({}, opts, { kick: false })) }]), 0);
+      return;
+    }
     act(Object.assign({ type: 'cast', id }, opts));
   }
   // Engager une source de mana (demande la couleur si plusieurs choix)
@@ -1428,9 +1469,13 @@
     }
     if (card.dataset.deck || card.dataset.pdeck) { // decks (bibliothèque ou liste des joueurs) : le ou les commandants, fixes à droite
       let cmds = [];
-      if (card.dataset.deck) { const dk = MT.Lib.get(card.dataset.deck); if (dk) cmds = dk.cards.filter((x) => x.cmd).map((x) => dk.db[x.key]).filter(Boolean); }
-      else { const p = V && V.players[card.dataset.pdeck]; const dk = p && p.deck && MT.Lib.get(p.deck.id); cmds = (p && p.deck && p.deck.cmds) || (dk ? dk.cards.filter((x) => x.cmd).map((x) => dk.db[x.key]).filter(Boolean) : []); }
+      const fromLib = (dk) => dk ? dk.cards.filter((x) => x.cmd && dk.db[x.key]).map((x) => Object.assign({ key: x.key }, dk.db[x.key])) : [];
+      if (card.dataset.deck) cmds = fromLib(MT.Lib.get(card.dataset.deck));
+      else { const p = V && V.players[card.dataset.pdeck]; const dk = p && p.deck && MT.Lib.get(p.deck.id); cmds = dk && dk.cards ? fromLib(dk) : (p && p.deck && p.deck.cmds) || []; }
       if (!cmds.length) return;
+      const arts0 = LS.get('mt.arts', {});
+      cmds = cmds.map((d) => { const k = d.key || Object.keys(DB).find((x) => DB[x] === d || (DB[x] && d.name && DB[x].name === d.name)); const a = k && arts0[k]; return Object.assign({}, d, { key: k, def: d.img, img: (a && a.img) || d.img }); });
+      zoomEl.dataset.keys = cmds.map((d) => d.key || '').join(','); zoomEl.dataset.defs = cmds.map((d) => d.def || '').join('|');
       const html = cmds.map((d) => d.img ? `<img src="${esc(d.img)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div></div>`).join('');
       zoomT = setTimeout(() => {
         if (zoomFor !== card) return;
@@ -1476,10 +1521,12 @@
     if (zoomEl.hidden || !zoomFor || (e.target.closest && e.target.closest('input, textarea, select'))) return;
     if (zoomFor.dataset.art != null) return; // fenêtre de choix des illustrations : rien à faire
     const c = V && V.cards && zoomFor.dataset.id ? V.cards[zoomFor.dataset.id] : null;
-    const key = zoomFor.dataset.key || zoomFor.dataset.pk || (c && c.key); if (!key) return;
+    const deckZoom = !!(zoomFor.dataset.deck || zoomFor.dataset.pdeck); // deck survolé au salon : son (1er) commandant
+    const key = deckZoom ? (zoomEl.dataset.keys || '').split(',')[0] : zoomFor.dataset.key || zoomFor.dataset.pk || (c && c.key); if (!key) return;
     if (c && (c.hidden || c.owner !== PID)) { toast('Tu ne peux changer l’illustration que de tes propres cartes.'); return; }
     e.preventDefault(); e.stopPropagation();
     const imgEl = zoomEl.querySelector('img'); const arts = LS.get('mt.arts', {});
+    if (deckZoom && !defImg[key]) defImg[key] = (zoomEl.dataset.defs || '').split('|')[0] || null;
     if (!defImg[key]) defImg[key] = (DB[key] || {}).img || (!arts[key] && imgEl ? imgEl.src : null);
     let list = printsCache.get(key);
     if (!list) { try { list = await MT.Deck.prints(key); } catch (err) { toast('Impossible de charger les illustrations (connexion à Scryfall ?).'); return; } printsCache.set(key, list); }
@@ -1712,22 +1759,21 @@
       case 'help': openModal({ type: 'help', static: true }); break;      case 'more': {
         const r = b.getBoundingClientRect();
         const items = [{ title: '⚙ Options' }];
-        const chk = (on) => (on ? '☑ ' : '☐ ');
-        items.push({ label: chk(LS.get('mt.zoom', true)) + 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
+        items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
+        // Mode « partout » : le jeu s'arrête à chaque fois que la priorité te revient (chaque étape, chaque sort)
+        const full = ((me() && me().pmode) || 'auto') === 'full';
+        items.push({ check: full, label: 'Arrêter le jeu à chaque changement de priorité', hint: 'Pour tout contrôler, étape par étape', fn: () => act({ type: 'pmode', mode: full ? 'auto' : 'full' }) });
         // Ce que jouent les adversaires (sorts, capacités sur la pile) se résout sans rien me demander
-        items.push({ label: chk(LS.get('mt.autoOpp', false)) + 'Ne pas m’arrêter quand un adversaire joue', fn: () => { const v = !LS.get('mt.autoOpp', false); LS.set('mt.autoOpp', v); act({ type: 'autoOpp', on: v }); toast(v ? 'Les sorts et capacités des adversaires se résoudront sans te demander.' : 'Le jeu s’arrêtera de nouveau pour te laisser répondre aux adversaires.'); } });
-        const pm = (me() && me().pmode) || 'auto';
-        for (const [v, l] of [['auto', 'Arrêts : auto'], ['full', 'Arrêts : partout'], ['fast', 'Arrêts : rapide']]) {
-          items.push({ label: (pm === v ? '◉ ' : '○ ') + l, fn: () => act({ type: 'pmode', mode: v }) });
-        }
+        items.push({ check: LS.get('mt.autoOpp', false), label: 'Ne pas m’arrêter quand un adversaire joue', hint: 'Ses sorts se résolvent sans te demander de répondre', fn: () => { const v = !LS.get('mt.autoOpp', false); LS.set('mt.autoOpp', v); act({ type: 'autoOpp', on: v }); } });
         items.push('-', { title: '🎮 Partie' });
+        const ic = (svg, l) => `<span class="mic">${svg}</span>${esc(l)}`;
         if (isHost()) {
-          items.push({ label: '🔄 Recommencer avec les mêmes decks', fn: () => { if (confirm('Recommencer une nouvelle partie avec les mêmes decks ?')) act({ type: 'start' }); } });
-          items.push({ label: '🏠 Retour au salon', fn: () => { if (confirm('Retourner au salon ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); } });
+          items.push({ label: 'Recommencer avec les mêmes decks', html: ic('🔄', 'Recommencer avec les mêmes decks'), fn: () => { if (confirm('Recommencer une nouvelle partie avec les mêmes decks ?')) act({ type: 'start' }); } });
+          items.push({ label: 'Retour au salon', html: ic('🏠', 'Retour au salon'), fn: () => { if (confirm('Retourner au salon ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); } });
         }
         const meP = me();
-        if (meP && !meP.lost && !V.winner) items.push({ label: '🏳 Abandonner', fn: () => { if (confirm('Abandonner la partie ? Tu perds tout de suite (les autres continuent).')) act({ type: 'concede' }); } });
-        items.push({ label: '🚪 Quitter', fn: leave });
+        if (meP && !meP.lost && !V.winner) items.push({ label: 'Abandonner', html: ic(FLAG_SVG, 'Abandonner'), fn: () => { if (confirm('Abandonner la partie ? Tu perds tout de suite (les autres continuent).')) act({ type: 'concede' }); } });
+        items.push({ label: 'Quitter', html: ic('🚪', 'Quitter'), fn: leave });
         setTimeout(() => showMenu(r.left, r.bottom + 4, items), 0);
         break;
       }
@@ -1758,6 +1804,7 @@
         return `<div class="row"><span>${esc(it.label)}</span>${btns}</div>`;
       }
       menuItems.push(it.fn);
+      if (it.check != null) return `<div class="it chk ${it.check ? 'on' : ''} ${it.cls || ''}" data-mi="${menuItems.length - 1}"><span class="cbx"></span><span>${esc(it.label)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</div>`;
       return `<div class="it ${it.cls || ''}" data-mi="${menuItems.length - 1}">${it.html || esc(it.label)}</div>`;
     }).join('');
     menu.hidden = false;
@@ -2013,9 +2060,20 @@
       LS.set('mt.arts', arts); const back = modal.back; closeModal(); if (back) openModal(back); return;
     }
     if (modal && modal.type === 'deckView') {
-      if (e.target.closest('[data-dvcmd]')) { const id = modal.deck.id; closeModal(); openModal({ type: 'cmdPick', deckId: id, static: true }); return; }
+      if (e.target.closest('[data-dvedit]')) { modal.edit = !modal.edit; renderModal(); return; }
+      if (e.target.closest('[data-dvadd]')) { deckEditAdd(); return; }
+      const bm = e.target.closest('[data-dvm]'), bp = e.target.closest('[data-dvp]'), bc = e.target.closest('[data-dvc]');
+      if (bm || bp || bc) {
+        const cards = modal.deck.cards.map((x) => Object.assign({}, x));
+        const i = +(bm || bp || bc).dataset[bm ? 'dvm' : bp ? 'dvp' : 'dvc'];
+        if (bm) { cards[i].n--; if (cards[i].n <= 0) cards.splice(i, 1); }
+        else if (bp) cards[i].n++;
+        else cards[i].cmd = !cards[i].cmd;
+        deckEditSave({ cards });
+        return;
+      }
       const r = e.target.closest('.dv-r[data-key]');
-      if (r) { const back = { type: 'deckView', deck: modal.deck, static: true }; openArts(r.dataset.key, back); return; }
+      if (r) { const back = { type: 'deckView', deck: modal.deck, static: true, edit: modal.edit }; openArts(r.dataset.key, back); return; }
       return;
     }
     const card = e.target.closest('.grid .card[data-id]');
@@ -2129,18 +2187,30 @@
           : '<p>Chargement des illustrations…</p>'}</div>`;
     } else if (modal.type === 'deckView') {
       const dk = modal.deck; const db = dk.db || {};
+      const mine = MT.Lib.owns(dk, LS.get('mt.name', '') || (me() && me().name) || '');
+      const edit = mine && modal.edit;
       const groups = [['Commandant', null], ['Créatures', 'Creature'], ['Planeswalkers', 'Planeswalker'], ['Éphémères', 'Instant'], ['Rituels', 'Sorcery'], ['Artefacts', 'Artifact'], ['Enchantements', 'Enchantment'], ['Terrains', 'Land'], ['Autres', '']];
       const seen = new Set(); const parts = [];
+      const canCmd = (d) => (/Legendary/.test(d.type || '') && /Creature|Planeswalker/.test(d.type || '')) || /can be your commander/i.test(d.text || '') || /\bBackground\b/.test(d.type || '');
       for (const [label, ty] of groups) {
         const rows = dk.cards.filter((e) => !seen.has(e) && (ty === null ? e.cmd : ty === '' ? true : !e.cmd && new RegExp('\\b' + ty + '\\b').test((db[e.key] || {}).type || '')));
         rows.forEach((e) => seen.add(e));
         if (!rows.length) continue;
         const myArts = LS.get('mt.arts', {});
-        parts.push(`<div class="dv-g"><h4>${label} (${rows.reduce((t, e) => t + e.n, 0)})</h4>${rows.map((e) => { const d = db[e.key] || {}; const a = myArts[e.key]; return `<div class="dv-r" data-key="${esc(e.key)}" data-img="${esc((a && a.img) || d.img || '')}" data-zimg="${esc((a && a.img) || d.img || '')}" title="Clic : changer l’illustration">${e.n} ${esc(d.nameFr || d.name || '?')}${a ? ' <span class="muted">🎨</span>' : ''}</div>`; }).join('')}</div>`);
+        parts.push(`<div class="dv-g"><h4>${label} (${rows.reduce((t, e) => t + e.n, 0)})</h4>${rows.map((e) => {
+          const d = db[e.key] || {}; const a = myArts[e.key]; const i = dk.cards.indexOf(e);
+          const tools = edit ? `<span class="dv-t"><button class="small ghost" data-dvm="${i}" title="Enlever un exemplaire">−</button>${/\bBasic\b/.test(d.type || '') || /any number of cards named/i.test(d.text || '') ? `<button class="small ghost" data-dvp="${i}" title="Ajouter un exemplaire">+</button>` : ''}${canCmd(d) ? `<button class="small ${e.cmd ? 'primary' : 'ghost'}" data-dvc="${i}" title="${e.cmd ? 'Ne plus en faire le commandant' : 'En faire le commandant'}">👑</button>` : ''}</span>` : '';
+          return `<div class="dv-r" data-key="${esc(e.key)}" data-img="${esc((a && a.img) || d.img || '')}" data-zimg="${esc((a && a.img) || d.img || '')}" title="Clic : changer l’illustration"><span class="grow">${e.n} ${esc(d.nameFr || d.name || '?')}${a ? ' <span class="muted">🎨</span>' : ''}</span>${tools}</div>`;
+        }).join('')}</div>`);
       }
-      box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="muted">par ${esc(dk.author || '?')} · ${dk.count || 0} cartes</span></h3><button class="small ghost" data-dvcmd>👑 Changer le commandant</button><button data-close>Fermer</button></div>
-        <div class="mb"><p class="muted" style="margin-top:0">Survole une carte pour la voir en grand (← → : autres illustrations) · clic pour choisir son illustration 🎨.</p><div class="dv">${parts.join('')}</div></div>`;
+      const chk = MT.Deck.checkCommander(dk.cards, db);
+      const errs = dk.cards.some((e) => e.cmd) || (dk.count || 0) >= 90 ? chk.errors : [];
+      box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="muted">par ${esc(dk.author || '?')}</span></h3>${mine ? `<button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '✏ Modifier'}</button>` : ''}<button data-close>Fermer</button></div>
+        <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><span class="muted" id="dvAddSt"></span></div>` : ''}
+        ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : (dk.cards.some((e) => e.cmd) ? '<div class="status ok">✓ Deck valide (100 cartes, identité de couleur, un seul exemplaire par carte).</div>' : '')}
+        <div class="dv">${parts.join('')}</div></div>`;
       box.onmouseover = null;
+      const inp = $('#dvAdd'); if (inp) { inp.onkeydown = (e) => { if (e.key === 'Enter') deckEditAdd(); }; if (first || modal.focusAdd) { inp.focus(); modal.focusAdd = false; } }
     } else if (modal.type === 'library') {
       const p = me(); const sp = p.search;
       const inGy = !!(sp && (sp.zone === 'graveyard' || sp.zone === 'hand'));
