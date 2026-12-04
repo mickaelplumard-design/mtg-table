@@ -71,6 +71,14 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - « Mes decks » = decks publiés avec son pseudo (en changeant de pseudo, les decks de l'ancien pseudo passent dans « Decks de … »).
 - Zoom : bulles d'explication des mots-clés à droite de la carte (texte de la carte + mots-clés donnés par d'autres cartes) ;
   ← → pendant le zoom d'une de ses cartes : illustration précédente / suivante (aussi au salon, dans la liste d'un deck).
+- Onglet « 💬 Questions » (panneau de droite) : questions de règles (ou autre) à Claude (`js/ask.js`, modèle
+  claude-opus-5-5, SDK Anthropic chargé depuis esm.sh). Chaque joueur colle sa propre clé API Anthropic, gardée
+  seulement dans son navigateur ; case « Joindre l'état de la partie » (PV, cartes en jeu, sa main, la pile).
+- Main : glisser une carte à gauche / à droite pour la ranger (aussi pendant les mulligans).
+- Placement automatique : créatures en haut, artefacts / enchantements / autres au milieu, terrains en bas.
+- Combat : un bloqueur « can block any number of creatures » / « an additional creature » (Wall of Glare) peut
+  bloquer plusieurs attaquants (le sélectionner, puis cliquer chaque attaquant) ; journal des blessures avec une ligne
+  par attaquant, puis le calcul des PV de chaque joueur (« 20 − 6 (Jury…) − 6 (Mur…) = 8 PV », lien de vie compris).
 - Paiement automatique : à nombre de couleurs égal, artefacts simples, puis terrains, puis artefacts à effet en plus
   (Talisman, Trésor…) ; d'abord ce qui ne produit qu'une couleur (ou incolore), puis 2, puis 3… ; créatures à mana en dernier.
 - Rappels « 📜 » : une phrase par effet actif (« Tu peux lancer tes Dragons et artefacts comme s'ils avaient le flash »),

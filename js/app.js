@@ -550,9 +550,10 @@
   //  - plateaux adverses affichés à l'envers (terrains en haut, créatures en bas, face à toi) ;
   //  - pendant un combat, les attaquants passent en première ligne et les bloqueurs se placent en face.
   let combatPos = null, combatPosKey = '';
+  const blocksOf = (cb, bid) => (cb && cb.blockers[bid] ? [cb.blockers[bid], ...((cb.extra || {})[bid] || [])] : []);
   function computeCombatPos() {
     const cb = V.combat; if (!cb || !cb.attackers) { combatPosKey = ''; return (combatPos = null); }
-    const key = JSON.stringify([cb.attackers, cb.blockers]);
+    const key = JSON.stringify([cb.attackers, cb.blockers, cb.extra]);
     if (key === combatPosKey) return combatPos;
     combatPosKey = key; combatPos = null;
     const atk = Object.keys(cb.attackers).filter((id) => V.cards[id]);
@@ -598,7 +599,7 @@
         tag = `<span class="tag atk">⚔ → ${pwc && !pwc.hidden ? '🌟 ' + esc(cname(pwc.key)) : esc(V.players[cb.attackers[id]].name)}</span>`;
       }
       if (selAtk === id) cls.push('sel');
-      if (cb.blockers[id]) { cls.push('blk'); const a = V.cards[cb.blockers[id]]; tag = `<span class="tag blk">🛡 ${a && !a.hidden ? esc(cname(a.key)) : ''}</span>`; }
+      if (cb.blockers[id]) { cls.push('blk'); const ns = blocksOf(cb, id).map((x) => V.cards[x]).filter((a) => a && !a.hidden).map((a) => esc(cname(a.key))); tag = `<span class="tag blk">🛡 ${ns.join(' + ')}</span>`; }
     }
     if (where === 'bf' && cb && !cb.blockers[id] && blockMode()) { // bloqueurs possibles / attaquants que le bloqueur choisi peut bloquer
       const S = shim(); const mineAtk = Object.keys(cb.attackers).filter((a) => cb.attackers[a] === PID && V.cards[a]);
@@ -945,7 +946,7 @@
     for (const aid of Object.keys(cb.attackers)) {
       const ae = cardEl(aid); if (!ae) continue;
       // Bloquée : la flèche de l'attaquant va vers chacun de ses bloqueurs (2 bloqueurs → 2 flèches)
-      const blks = Object.keys(cb.blockers || {}).filter((bid) => cb.blockers[bid] === aid).map(cardEl).filter(Boolean);
+      const blks = Object.keys(cb.blockers || {}).filter((bid) => blocksOf(cb, bid).includes(aid)).map(cardEl).filter(Boolean);
       if (blks.length) { for (const be of blks) arrow(center(ae), center(be), 'atk'); continue; }
       const pwId = cb.pw && cb.pw[aid];
       if (pwId) { const te = cardEl(pwId); if (te) arrow(center(ae), center(te), 'atk'); continue; }
@@ -1129,10 +1130,27 @@
   function setSideTab(t) {
     LS.set('mt.sideTab', t);
     document.querySelectorAll('.side-tabs [data-stab]').forEach((b) => b.classList.toggle('on', b.dataset.stab === t));
-    $('#log').hidden = t !== 'log'; $('#tips').hidden = t !== 'tips'; $('#lex').hidden = t !== 'lex';
+    $('#log').hidden = t !== 'log'; $('#tips').hidden = t !== 'tips'; $('#lex').hidden = t !== 'lex'; $('#ask').hidden = t !== 'ask';
     if (t === 'log') { const el = $('#log'); el.scrollTop = el.scrollHeight; }
     if (t === 'lex') renderLex();
+    if (t === 'ask') { const m = $('#askMsgs'); if (m) m.scrollTop = m.scrollHeight; const q = $('#askQ') || $('#askKey'); if (q) q.focus(); }
   }
+  // 💬 Questions à Claude : résumé de la partie joint à la question (cartes visibles seulement, pas les mains adverses)
+  function askContext() {
+    if (!V || V.phase !== 'game' || !V.turn) return '';
+    const nm = (id) => { const c = V.cards[id]; if (!c || c.hidden) return null; const d = DB[c.key] || {}; return (d.nameFr || d.name || '?') + (d.nameFr && d.name && d.nameFr !== d.name ? ` (${d.name})` : '') + (c.tapped ? ' [engagé]' : ''); };
+    const lines = [`Tour ${V.turn.n}, joueur actif : ${(V.players[V.turn.pid] || {}).name}, étape : ${(R().STEP_FR || {})[V.turn.step] || V.turn.step}.`];
+    for (const pid of V.order) {
+      const p = V.players[pid]; if (!p) continue;
+      const bf = (p.zones.battlefield || []).map(nm).filter(Boolean);
+      lines.push(`${p.name}${pid === PID ? ' (moi)' : ''} : ${p.life} PV${p.poison ? ', ' + p.poison + ' poison' : ''}. Champ de bataille : ${bf.join(', ') || 'rien'}.`);
+      if (pid === PID) { const h = (p.zones.hand || []).map(nm).filter(Boolean); if (h.length) lines.push(`Ma main : ${h.join(', ')}.`); }
+    }
+    const st = (V.stack || []).map((x) => (DB[x.key] || {}).nameFr || (DB[x.key] || {}).name).filter(Boolean);
+    if (st.length) lines.push(`Pile (du bas vers le haut) : ${st.join(', ')}.`);
+    return lines.join('\n');
+  }
+  if (MT.Ask) MT.Ask.init($('#ask'), askContext);
   document.querySelector('.side-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-stab]'); if (b) setSideTab(b.dataset.stab); });
   setSideTab(LS.get('mt.sideTab', 'log'));
   $('#homeBtn').onclick = () => leave();
@@ -1602,6 +1620,14 @@
     const zone = t.dataset.zone, pid = t.dataset.pid;
     const fromZone = d.from && d.from.dataset.zone;
     const inGame = V.turn && V.turn.step !== 'mulligan';
+    // Trier sa main : glisser une carte à gauche / à droite dans la main
+    if (fromZone === 'hand' && zone === 'hand') {
+      const cards = [...document.querySelectorAll('#handCards .card[data-id]')].filter((el) => el.dataset.id !== d.id && !el.closest('.altplay, [data-zone="altplay"]'));
+      let pos = cards.findIndex((el) => { const r = el.getBoundingClientRect(); return e.clientX < r.left + r.width / 2; });
+      if (pos < 0) pos = cards.length;
+      act({ type: 'handOrder', id: d.id, pos });
+      return;
+    }
     if (fromZone === 'altplay') { if (inGame && (zone === 'stack' || zone === 'battlefield')) playAlt(d.id); return; }
     if (zone === 'stack' || (zone === 'battlefield' && fromZone === 'hand' && inGame)) { tryCast(d.id); return; }
     // Depuis la bibliothèque / le cimetière : si une carte en jeu le permet, on joue normalement
@@ -1644,9 +1670,16 @@
     }
     if (zone === 'battlefield' && blockMode()) {
       if (c.ctrl === PID) {
-        if (V.combat.blockers[id]) { act({ type: 'block', id }); selBlocker = null; }
+        // Bloqueur qui peut bloquer plusieurs créatures (Wall of Glare) : on le sélectionne pour en ajouter / retirer
+        const multi = R().blockCap(shim(), c) > 1;
+        if (V.combat.blockers[id] && !multi) { act({ type: 'block', id }); selBlocker = null; }
+        else if (V.combat.blockers[id] && selBlocker === id) { act({ type: 'block', id }); selBlocker = null; }
         else { selBlocker = selBlocker === id ? null : id; renderGame(); }
-      } else if (V.combat.attackers[id] && selBlocker) { act({ type: 'block', id: selBlocker, att: id }); selBlocker = null; }
+      } else if (V.combat.attackers[id] && selBlocker) {
+        const multi = R().blockCap(shim(), V.cards[selBlocker]) > 1;
+        act({ type: 'block', id: selBlocker, att: id });
+        if (!multi) selBlocker = null; else toast('Clique d’autres attaquants à bloquer, puis « Confirmer les bloqueurs ».');
+      }
       return;
     }
     // Clic gauche sur un de mes permanents : ses capacités (menu avec « Annuler ») ; un terrain qui ne fait que du mana s'engage directement.

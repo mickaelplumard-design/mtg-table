@@ -438,3 +438,21 @@ h1.brand img { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 3px 
 
 .deck-list, .player-list { grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
 .deck-list li > button { flex: none; }
+
+/* 💬 Questions à Claude */
+#ask.spane { display: flex; flex-direction: column; padding: 8px 10px; gap: 8px; }
+#ask.spane[hidden] { display: none !important; }
+#askMsgs { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.ask-m { padding: 7px 10px; border-radius: 10px; line-height: 1.4; font-size: 13.5px; max-width: 92%; overflow-wrap: anywhere; }
+.ask-m.user { align-self: flex-end; background: #3a4a7a; }
+.ask-m.assistant { align-self: flex-start; background: #0004; border: 1px solid #fff1; }
+.ask-m.pending { opacity: .6; }
+.ask-m.err { align-self: stretch; background: #6a2a2a55; color: #ffb4b4; }
+.ask-hint { font-size: 13px; }
+#askForm { display: flex; flex-direction: column; gap: 6px; }
+#askQ { width: 100%; resize: vertical; min-height: 44px; box-sizing: border-box; }
+.ask-bar { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.ask-bar .grow { flex: 1; }
+.ask-setup { display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+.ask-setup p { margin: 0; }
+.side-tabs button { white-space: nowrap; padding: 9px 2px; font-size: 11.5px; min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }

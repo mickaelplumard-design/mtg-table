@@ -77,7 +77,10 @@
   function autoPlace(s, pid, c) {
     const bf = s.players[pid].zones.battlefield.map((id) => s.cards[id]).filter((o) => o && o !== c);
     const land = isLand(s, c);
-    const rows = land ? [0.66, 0.5] : [0.06, 0.3, 0.5];
+    const cre = c.faceDown || /\bCreature\b/.test((s.db[c.key] || {}).type || '');
+    // Même rangées que « Réorganiser mon plateau » : créatures en haut, artefacts / enchantements / autres au milieu, terrains en bas
+    const ch = s.players[pid].cardH || 0.3; const mid = Math.max(0.12, 0.5 - ch / 2);
+    const rows = land ? [0.66, 0.5] : cre ? [0.02, mid, 0.5] : [mid, 0.02, 0.5];
     for (const y of rows) {
       for (let x = 0.01; x < 0.92; x += 0.065) {
         if (!bf.some((o) => Math.abs(o.x - x) < 0.05 && Math.abs(o.y - y) < 0.12)) { c.x = x; c.y = y; return; }
@@ -202,7 +205,7 @@
   // cw / ch : largeur et hauteur d'une carte en fraction du plateau (mesurées par l'interface).
   function arrange(s, pid, cw, ch) {
     cw = Math.max(0.02, Math.min(0.3, cw)); ch = Math.max(0.05, Math.min(0.6, ch));
-    const p = s.players[pid];
+    const p = s.players[pid]; p.cardH = ch;
     const all = p.zones.battlefield.map((id) => s.cards[id]).filter(Boolean);
     const typeOf = (c) => (c.faceDown ? 'Creature' : ((s.db[c.key] || {}).type || ''));
     const attached = all.filter((c) => c.attachedTo && all.some((o) => o.id === c.attachedTo));
@@ -287,7 +290,7 @@
     // Pendant les mulligans, on ne peut que garder / refaire sa main (et mettre des cartes au-dessous).
     if (s.phase === 'game' && s.turn && s.turn.step === 'mulligan') {
       const okMove = a.type === 'move' && a.to && a.to.zone === 'library' && locate(s, a.id) && locate(s, a.id).zone === 'hand' && locate(s, a.id).pid === pid;
-      if (!['keep', 'mulligan', 'chat', 'roll', 'coin', 'start', 'toLobby', 'pmode', 'autoOpp', 'setArt', 'setArts', 'setLife', 'dieRoll', 'chooseFirst'].includes(a.type) && !okMove) {
+      if (!['keep', 'mulligan', 'handOrder', 'chat', 'roll', 'coin', 'start', 'toLobby', 'pmode', 'autoOpp', 'setArt', 'setArts', 'setLife', 'dieRoll', 'chooseFirst'].includes(a.type) && !okMove) {
         s.lastWarn = { pid, msg: 'Attends la fin des mulligans : garde ta main ou fais un mulligan d’abord.', t: Date.now() };
         return;
       }
@@ -319,7 +322,7 @@
   }
 
   // ---------- Mode strict ----------
-  const FREE = ['keep', 'pass', 'pmode', 'autoOpp', 'skipTurn', 'cast', 'choose', 'tapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
+  const FREE = ['keep', 'handOrder', 'pass', 'pmode', 'autoOpp', 'skipTurn', 'cast', 'choose', 'tapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
     'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'forceEnd', 'concede', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   function strictOk(s, pid, a) {
     if (FREE.includes(a.type)) return true;
@@ -337,7 +340,7 @@
 
   // ---------- Annuler ----------
   const PCTR_FR = { xp: 'Marqueurs expérience', energy: 'Énergie', rad: 'Marqueurs rad', ticket: 'Tickets' };
-  const NOHIST = ['chat', 'pmode', 'autoOpp', 'undo', 'undoAnswer', 'setArt', 'setArts', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'keep', 'mulligan', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
+  const NOHIST = ['chat', 'handOrder', 'pmode', 'autoOpp', 'undo', 'undoAnswer', 'setArt', 'setArts', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'keep', 'mulligan', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   const HIST = new WeakMap(); let histId = 0;
   const hist = (s) => { let h = HIST.get(s); if (!h) { h = []; HIST.set(s, h); } return h; };
   function snapshot(s) { const o = {}; for (const k in s) if (k !== 'db' && k !== 'log' && k !== 'seq' && k !== '_man' && k !== 'undoReq') o[k] = s[k]; return JSON.stringify(o); }
@@ -390,6 +393,7 @@
       } break;
       case 'dieRoll': if (s.phase === 'game') dieRoll(s, pid); break;
       case 'arrange': arrange(s, pid, +a.cw || 0.07, +a.ch || 0.3); break;
+      case 'handOrder': { const h = s.players[pid] && s.players[pid].zones.hand; const i = h ? h.indexOf(a.id) : -1; if (i < 0) break; h.splice(i, 1); h.splice(Math.max(0, Math.min(h.length, +a.pos || 0)), 0, a.id); break; }
       case 'tokenArt': { const d = s.db[a.key]; if (d && /^tok:/.test(a.key) && !d.img && /^https:\/\/[\w.-]*scryfall\.io\//.test(a.img || '')) { d.img = a.img; s.dbRev++; } break; }
       case 'chooseFirst': if (s.phase === 'game') chooseFirst(s, pid, !!a.go); break;
       case 'start': if (pid === hostPid) {

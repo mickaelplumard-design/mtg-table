@@ -2809,7 +2809,16 @@
     if (!s.combat) return [];
     return [...Object.keys(s.combat.attackers), ...Object.keys(s.combat.blockers)].map((id) => s.cards[id]).filter((c) => c && zoneOf(s, c.id) === 'battlefield');
   }
-  function blockersOf(s, aid) { return Object.keys(s.combat.blockers).filter((b) => s.combat.blockers[b] === aid); }
+  // Nombre de créatures qu'un bloqueur peut bloquer (Wall of Glare : « any number », « an additional creature »)
+  function blockCap(s, b) {
+    const t = (b && b.key && info(s.db, b).text) || '';
+    if (/can block any number of creatures/i.test(t)) return 99;
+    const m = t.match(/can block an additional (?:(one|two|three|four|five|\d+) )?creatures?/i);
+    return m ? 1 + (m[1] ? (NUM[m[1].toLowerCase()] || parseInt(m[1], 10) || 1) : 1) : 1;
+  }
+  // Attaquants bloqués par ce bloqueur (le 1er dans blockers, les suivants dans extra)
+  function blockedBy(s, bid) { const cb = s.combat; return cb && cb.blockers[bid] ? [cb.blockers[bid], ...((cb.extra || {})[bid] || [])] : []; }
+  function blockersOf(s, aid) { return Object.keys(s.combat.blockers).filter((b) => blockedBy(s, b).includes(aid)); }
 
   function combatDamage(s, first) {
     const cb = s.combat; const hits = [];
@@ -2840,16 +2849,35 @@
       if (dmg > 0 && k.trample) hits.push([a, defT, dmg]);
     }
     for (const bid of Object.keys(cb.blockers)) {
-      const b = s.cards[bid]; const a = s.cards[cb.blockers[bid]];
-      if (!b || !a || zoneOf(s, bid) !== 'battlefield' || zoneOf(s, a.id) !== 'battlefield' || !deals(b)) continue;
-      hits.push([b, { id: a.id }, Math.max(0, kwOf(s, b).toughDmg ? pt(s, b).t : pt(s, b).p)]);
+      const b = s.cards[bid];
+      if (!b || zoneOf(s, bid) !== 'battlefield' || !deals(b)) continue;
+      const as = blockedBy(s, bid).map((id) => s.cards[id]).filter((a) => a && zoneOf(s, a.id) === 'battlefield');
+      let dmg = Math.max(0, kwOf(s, b).toughDmg ? pt(s, b).t : pt(s, b).p);
+      // Plusieurs attaquants bloqués : blessures mortelles à chacun dans l'ordre, le reste au dernier
+      for (let j = 0; j < as.length && dmg > 0; j++) {
+        const a = as[j]; const lethal = kwOf(s, b).deathtouch ? 1 : Math.max(0, pt(s, a).t - (a.damage || 0));
+        const give = j === as.length - 1 ? dmg : Math.min(dmg, lethal);
+        if (give > 0) hits.push([b, { id: a.id }, give]);
+        dmg -= give;
+      }
     }
-    const refs = []; const parts = []; const toPlayer = [];
+    const toPlayer = [];
+    // Journal : une ligne par attaquant (ses blessures + celles que ses bloqueurs lui infligent)
+    const fmt = (src, tgt, n, R) => { R.push(src.key); const a = '§' + (R.length - 1); if (tgt.pid) return `${a} → ${pn(s, tgt.pid)} : ${n}`; R.push(s.cards[tgt.id] ? s.cards[tgt.id].key : ''); return `${a} → §${R.length - 1} : ${n}`; };
+    const lines = []; const used = new Set();
+    for (const aid of Object.keys(cb.attackers)) {
+      const R = []; const ps = [];
+      hits.forEach((h, i) => { if (used.has(i) || h[2] <= 0 || (h[0].id !== aid && h[1].id !== aid)) return; used.add(i); ps.push(fmt(h[0], h[1], h[2], R)); });
+      if (ps.length) lines.push([ps.join(' · '), R]);
+    }
+    hits.forEach((h, i) => { if (!used.has(i) && h[2] > 0) { const R = []; lines.push([fmt(h[0], h[1], h[2], R), R]); } });
+    // Détail des points de vie : blessures reçues et lien de vie
+    const lifeBefore = {}; for (const pid of Object.keys(s.players)) lifeBefore[pid] = s.players[pid].life;
+    const delta = {};
     for (const [src, tgt, n] of hits) {
-      if (n <= 0) continue;
-      refs.push(src.key); const a = '§' + (refs.length - 1);
-      if (tgt.pid) { parts.push(`${a} → ${pn(s, tgt.pid)} : ${n}`); toPlayer.push(src); }
-      else { refs.push(s.cards[tgt.id] ? s.cards[tgt.id].key : ''); parts.push(`${a} → §${refs.length - 1} : ${n}`); }
+      if (n <= 0) continue; const k = kwOf(s, src);
+      if (tgt.pid) { toPlayer.push(src); if (!k.infect) (delta[tgt.pid] = delta[tgt.pid] || []).push({ n: -n, key: src.key }); }
+      if (k.lifelink) (delta[src.ctrl] = delta[src.ctrl] || []).push({ n, key: src.key, ll: true });
     }
     for (const [src, tgt, n] of hits) if (n > 0) dealDamage(s, src, src.ctrl, tgt, n, true);
     // Blessures de combat au monarque / au joueur qui a l'initiative : on les lui prend.
@@ -2859,8 +2887,18 @@
       if (s.initiative === tgt.pid) takeInitiative(s, src.ctrl);
     }
     if (first) cb.fsDone = true;
-    L(s, null, `⚔ Blessures de combat${first ? ' (initiative)' : ''} : ${parts.join(' · ') || 'aucune'}.`, refs, 'combat');
-    for (const pid of living(s)) { const p = s.players[pid]; L(s, null, `${p.name} : ${p.life} PV${p.poison ? ', ' + p.poison + ' poison' : ''}.`, [], 'life'); }
+    if (!lines.length) L(s, null, `⚔ Blessures de combat${first ? ' (initiative)' : ''} : aucune.`, [], 'combat');
+    else {
+      L(s, null, `⚔ Blessures de combat${first ? ' (initiative)' : ''} :`, [], 'combat');
+      for (const [msg, R] of lines) L(s, null, `• ${msg}`, R, 'combat');
+    }
+    for (const pid of living(s)) {
+      const p = s.players[pid]; const ds = delta[pid] || []; const pois = p.poison ? `, ${p.poison} poison` : '';
+      if (!ds.length) { L(s, null, `${p.name} : ${p.life} PV${pois}.`, [], 'life'); continue; }
+      const R = []; let sum = lifeBefore[pid];
+      const terms = ds.map((d) => { sum += d.n; R.push(d.key); return `${d.n < 0 ? '−' : '+'} ${Math.abs(d.n)} (§${R.length - 1}${d.ll ? ', lien de vie' : ''})`; });
+      L(s, null, `${p.name} : ${lifeBefore[pid]} ${terms.join(' ')} = ${sum} PV${sum !== p.life ? ` → ${p.life} PV (autres effets)` : ''}${pois}.`, R, 'life');
+    }
     sba(s);
     for (const src of [...new Set(toPlayer)]) fire(s, 'cdmg', { card: src });
     for (const [src, tgt, n] of hits) if (n > 0 && tgt.pid) fire(s, 'allyCdmg', { card: src, dmg: n, pid: tgt.pid });
@@ -3120,14 +3158,18 @@
         const cb = s.combat;
         if (t.step !== 'blockers' || !cb || !cb.pending.includes(pid)) return true;
         const b = s.cards[a.id]; if (!b || b.ctrl !== pid) return true;
-        if (!a.att || cb.blockers[a.id] === a.att) { delete cb.blockers[a.id]; return true; }
+        const cur = blockedBy(s, a.id);
+        const setBlk = (list) => { if (list.length) { cb.blockers[a.id] = list[0]; (cb.extra = cb.extra || {})[a.id] = list.slice(1); } else { delete cb.blockers[a.id]; if (cb.extra) delete cb.extra[a.id]; } };
+        if (!a.att) { setBlk([]); return true; }
+        if (cur.includes(a.att)) { setBlk(cur.filter((x) => x !== a.att)); return true; }
         const at = s.cards[a.att];
         if (!at || cb.attackers[a.att] !== pid) { warn(s, pid, 'Cette créature ne t’attaque pas.'); return true; }
         if (!canBlockAny(s, b, pid)) { warn(s, pid, '§0 ne peut pas bloquer.', [b.key]); return true; }
         const ak = kwOf(s, at), bk = kwOf(s, b);
         if (ak.flying && !(bk.flying || bk.reach)) { warn(s, pid, '§0 a le vol : il faut le vol ou la portée pour la bloquer.', [at.key]); return true; }
         if (ak.unblockable) { warn(s, pid, '§0 ne peut pas être bloqué(e).', [at.key]); return true; }
-        cb.blockers[a.id] = a.att;
+        // Wall of Glare & co : on ajoute l'attaquant à ceux déjà bloqués tant que la limite le permet
+        setBlk(cur.length && cur.length < blockCap(s, b) ? cur.concat(a.att) : [a.att]);
         return true;
       }
       case 'confirmBlock': {
@@ -3139,11 +3181,11 @@
         }
         cb.pending = cb.pending.filter((q) => q !== pid);
         const mine = Object.keys(cb.blockers).filter((b) => s.cards[b].ctrl === pid);
-        const refs = []; const parts = mine.map((b) => { refs.push(s.cards[b].key, s.cards[cb.blockers[b]].key); return `§${refs.length - 2} bloque §${refs.length - 1}`; });
+        const refs = []; const parts = mine.map((b) => { refs.push(s.cards[b].key); const i = refs.length - 1; const ats = blockedBy(s, b).filter((x) => s.cards[x]).map((x) => { refs.push(s.cards[x].key); return '§' + (refs.length - 1); }); return `§${i} bloque ${ats.join(' et ')}`; });
         L(s, pid, mine.length ? `🛡 ${p.name} : ${parts.join(', ')}.` : `${p.name} ne bloque pas.`, refs, 'combat');
         if (!cb.pending.length) {
           cb.blocked = {};
-          for (const b of Object.keys(cb.blockers)) cb.blocked[cb.blockers[b]] = true;
+          for (const b of Object.keys(cb.blockers)) for (const x of blockedBy(s, b)) cb.blocked[x] = true;
           startPrio(s);
           for (const b of Object.keys(cb.blockers)) { fire(s, 'blocks', { card: s.cards[b], other: s.cards[cb.blockers[b]] }); fire(s, 'allyBlocks', { card: s.cards[b], other: s.cards[cb.blockers[b]] }); }
         }
@@ -3219,5 +3261,5 @@
     return out;
   }
 
-  MT.Rules = { coverage, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, action, after, begin, onMove, onDraw, castCheck, altPlays, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
+  MT.Rules = { coverage, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, altPlays, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();
