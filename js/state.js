@@ -114,9 +114,9 @@
     }
     if (to.zone !== 'battlefield') {
       c.lastCounters = c.counters || {};
-      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false;
+      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; if (to.zone !== 'graveyard') c.notCre = false;
     } else {
-      c.ctrl = dest; c.faceDown = !!to.faceDown;
+      c.ctrl = dest; if (from.zone !== 'battlefield') c.notCre = false; c.faceDown = !!to.faceDown;
       if (from.zone !== 'battlefield') { c.tapped = false; c.back = false; }
       if (to.x != null) { c.x = clamp(to.x); c.y = clamp(to.y); } else autoPlace(s, dest, c);
     }
@@ -155,7 +155,7 @@
       if (c.token) { delete s.cards[id]; return; }
       c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; pid = c.owner;
     } else {
-      c.ctrl = pid; c.tapped = false;
+      c.ctrl = pid; c.tapped = false; c.notCre = false;
       if (pos) { c.x = pos.x; c.y = pos.y; } else autoPlace(s, pid, c);
     }
     s.players[pid].zones[zone].push(id);
@@ -177,7 +177,7 @@
     s.startLife = effLife(s);
     for (const pid of s.order) {
       const p = s.players[pid];
-      Object.assign(p, { zones: emptyZones(), life: s.startLife, poison: 0, pc: {}, cmdDmg: {}, mulls: 0, peek: [], searching: false, handRevealed: false });
+      Object.assign(p, { zones: emptyZones(), life: s.startLife, poison: 0, pc: {}, cmdDmg: {}, cmdBy: {}, mulls: 0, peek: [], searching: false, handRevealed: false });
       if (!p.deck) continue;
       for (const e of p.deck.cards) {
         for (let i = 0; i < e.n; i++) {
@@ -458,9 +458,13 @@
       }
       case 'cmdDmg': {
         const t = s.players[a.pid]; if (!t) break;
-        t.cmdDmg[a.from] = Math.max(0, (t.cmdDmg[a.from] || 0) + a.d);
-        t.life -= a.d;
-        log(s, pid, `Blessures de commandant de ${pn(s, a.from)} sur ${t.name} : ${t.cmdDmg[a.from]} (PV : ${t.life}).`, [], 'life');
+        const cc = a.cid && s.cards[a.cid];
+        const from = cc ? cc.owner : a.from; if (!s.players[from]) break;
+        const before = t.cmdDmg[from] || 0;
+        t.cmdDmg[from] = Math.max(0, before + a.d);
+        if (cc) { t.cmdBy = t.cmdBy || {}; t.cmdBy[cc.id] = Math.max(0, (t.cmdBy[cc.id] || 0) + a.d); }
+        if (t.cmdDmg[from] !== before) t.life -= a.d;
+        log(s, pid, cc ? `Blessures de commandant de §0 sur ${t.name} : ${t.cmdBy[cc.id]}/21 (PV : ${t.life}).` : `Blessures de commandant de ${pn(s, from)} sur ${t.name} : ${t.cmdDmg[from]} (PV : ${t.life}).`, cc ? [cc.key] : [], 'life');
         break;
       }
       case 'shuffle': shuffleLib(s, pid); log(s, pid, `${who} mélange sa bibliothèque.`); break;
@@ -560,6 +564,7 @@
           if (k === 'library') vis = (pid === viewer && ((p.searching && !(p.search && p.search.top)) || p.peek.includes(id))) || (idx === 0 && !!topVis);
           else if (k === 'hand') vis = pid === viewer || p.handRevealed;
           else if (k === 'battlefield') vis = !c.faceDown || c.ctrl === viewer;
+          else if (k === 'exile' && c.faceDown) vis = pid === viewer; // exilée face cachée (Dissimulation) : visible par son propriétaire
           v.cards[id] = vis ? c : hide(c);
         });
       }

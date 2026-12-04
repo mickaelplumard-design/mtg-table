@@ -532,6 +532,12 @@
     if (c.phased) cls.push('phased');
     if (where === 'alt' && d) { const a = altOf(id); const w = a && a.ways[0]; cls.push('alt'); if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || (where === 'hand' && canCycle(id)))) cls.push('playable');
+    // Classe : entourée de vert quand on peut payer le niveau suivant (clic droit → « ⚡ … : Level N »)
+    if (where === 'bf' && d && c.ctrl === PID && /\bClass\b/.test(d.type || '') && V.turn) {
+      const ai = R().info(DB, c).acts.findIndex((ab) => /^Level \d+$/i.test(ab.effect));
+      if (ai >= 0 && R().activateCheck(shim(), PID, id, ai, {}).ok) { cls.push('playable'); tag += `<span class="lvl-up" data-lvl="${id}:${ai}" title="Passer au niveau suivant (${esc(R().info(DB, c).acts[ai].cost)})">⬆ Niv. ${(c.level || 1) + 1}</span>`; }
+      if (c.level > 1) tag += `<span class="lvl-cur" title="Niveau actuel">Niv. ${c.level}</span>`;
+    }
     if (where === 'bf' && myChoice() && (myChoice().kind === 'sacrifice' || myChoice().kind === 'bounce') && c.ctrl === PID) cls.push('targetable');
     if (where === 'hand' && myChoice() && myChoice().kind === 'discard') cls.push('targetable');
     return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''} style="${style}">${faceHTML(c, d)}${where === 'bf' ? countersHTML(c) + pt + tag : ''}${(extra && extra.inner) || ''}</div>`;
@@ -562,12 +568,23 @@
     const all = tags.map((t) => t[3]).join(', ');
     return `<span class="kwtags" title="${esc(all)}">${shown.map(([, ic, ab, full]) => `<span class="kwt" title="${esc(full)}"><i>${ic}</i><b>${ab}</b></span>`).join('')}${tags.length > max ? `<span class="kwt more" title="${esc(all)}">+${tags.length - shown.length}</span>` : ''}</span>`;
   }
+  document.addEventListener('click', (e) => {
+    const lv = e.target.closest('.lvl-up[data-lvl]'); if (!lv) return;
+    e.stopPropagation(); e.preventDefault();
+    const [cid, ai] = lv.dataset.lvl.split(':'); activateAb(cid, +ai);
+  }, true);
+  let multiSel = null; // cases cochées du choix multiple en cours (prolifération…)
+  const cmdersOf = (pids) => Object.values(V.cards).filter((c) => c && c.isCmd && c.key && pids.includes(c.owner) && !c.token);
   // ---------- Table de jeu ----------
   function boardHTML(pid, mine) {
     const p = V.players[pid], z = p.zones;
     const active = V.turn && V.turn.pid === pid;
     const others = V.order.filter((q) => q !== pid && V.players[q].deck);
-    const cmd = V.cmdMode ? others.map((q) => `<span class="chip cmdd" data-cmd="${q}" data-pid="${pid}" title="Blessures de commandant infligées par ${esc(V.players[q].name)} (clic : +1, clic droit : −1)">⚔ ${esc(V.players[q].name)} ${p.cmdDmg[q] || 0}</span>`).join('') : '';
+    // Blessures de commandant : une pastille par commandant adverse qui en a infligé (21 d'un même commandant = défaite)
+    const cmd = V.cmdMode ? cmdersOf(others).filter((c) => (p.cmdBy || {})[c.id] > 0).map((c) => {
+      const n = p.cmdBy[c.id], o = V.players[c.owner];
+      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ ${esc(cname(c.key))} <b>${n}</b>/21</span>`;
+    }).join('') : '';
     const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed ? ' (révélée, clic pour voir)' : ''}</span>`;
     const top = (zone) => { const arr = z[zone]; return arr.length ? cardHTML(arr[zone === 'library' ? 0 : arr.length - 1], 'pile') : ''; };
     return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${p.color}" data-board="${pid}">
@@ -715,7 +732,7 @@
   function activateAb(id, idx) {
     const c = V.cards[id]; const ab = c && R().info(DB, c).acts[idx]; if (!ab) return;
     let x; if (/\{X\}|\bX\b/.test(ab.cost + ab.effect)) { x = askNum('Valeur de X ?', 1); if (x == null) return; }
-    const any = /any color|any type/i.test(ab.effect);
+    const any = /any color|any type|^choose a color/i.test(ab.effect);
     const cols = any ? ['W', 'U', 'B', 'R', 'G'] : / or /i.test(ab.effect) ? (ab.effect.match(/\{([WUBRGC])\}/g) || []).map((t) => t[1]) : [];
     if (ab.mana && cols.length > 1) {
       setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Quelle couleur ?' }, ...cols.map((col) => ({ label: `{${col}} ${COLOR_FR[col]}`, fn: () => act({ type: 'activate', id, idx, x, color: col }) }))]), 0);
@@ -798,7 +815,7 @@
       }
       if (t.step === 'main1' || t.step === 'upkeep' || t.step === 'draw' || t.step === 'bcombat') {
         const att = m.zones.battlefield.filter((id) => card(id) && !card(id).hidden && R().canAttack(S, card(id)));
-        if (att.length) tips.push({ id: 'atk', ic: '⚔', html: `${att.length} créature(s) peuvent attaquer : ${list(att.map((id) => card(id).key))}.`, btn: t.step === 'main1' && prio && !V.stack.length ? btn('Combat', () => act({ type: 'pass' })) : null });
+        if (att.length) tips.push({ id: 'atk', ic: '⚔', html: `${att.length} créature(s) peuvent attaquer.`, btn: t.step === 'main1' && prio && !V.stack.length ? btn('Combat', () => act({ type: 'pass' })) : null });
       }
       if (t.step === 'main2' || t.step === 'end') {
         const over = rm.nomax ? 0 : m.zones.hand.length - rm.maxHand;
@@ -855,7 +872,6 @@
       const top = m.zones.library[0];
       if (top && card(top) && !card(top).hidden && playable(top)) tips.push({ id: 'top:' + top, ic: '📚', html: `Tu peux jouer la carte du dessus de ta bibliothèque : ${ref(card(top).key)}.`, btn: btn('Jouer', () => tryCast(top)) });
       for (const id of m.zones.graveyard) if (card(id) && !card(id).hidden && playable(id)) tips.push({ id: 'gy:' + id, ic: '🔥', html: `Jouable depuis ton cimetière : ${ref(card(id).key)}.`, btn: btn('Jouer', () => tryCast(id)) });
-      for (const id of m.zones.command) if (card(id) && !card(id).hidden && playable(id)) tips.push({ id: 'cmd:' + id, ic: '👑', html: `Ton commandant ${ref(card(id).key)} peut être lancé.`, btn: btn('Lancer', () => tryCast(id)) });
       let nAb = 0;
       for (const id of m.zones.battlefield) {
         const c = card(id); if (!c || c.hidden || c.faceDown) continue;
@@ -929,7 +945,9 @@
     const q = norm($('#lexQ').value.trim());
     const rows = (MT.LEXICON || []).filter(([fr, en, d]) => !q || norm(fr).includes(q) || norm(en).includes(q) || norm(d).includes(q))
       .sort((a, b) => a[0].localeCompare(b[0], 'fr'));
-    $('#lexList').innerHTML = rows.map(([fr, en, d]) => `<div class="lx"><b>${esc(fr)}</b>${en && norm(en) !== norm(fr) ? ` <span class="muted">(${esc(en)})</span>` : ''}<div>${esc(d)}</div></div>`).join('') || '<p class="muted">Aucun mot-clé trouvé.</p>';
+    // Clic sur le mot (en jaune) : sa fiche sur le lexique de smfcorp.net (lien direct si connu, sinon recherche)
+    const smf = (fr, en) => { const id = (MT.LEXICON_SMF || {})[fr]; if (id) return `https://www.smfcorp.net/mtg-lexique-${id}.html`; return 'https://www.google.com/search?q=' + encodeURIComponent(`site:smfcorp.net mtg-lexique "${fr.replace(/ \(.*\)$/, '')}"`); };
+    $('#lexList').innerHTML = rows.map(([fr, en, d]) => `<div class="lx"><a class="lxw" href="${esc(smf(fr, en))}" target="_blank" rel="noopener" title="Voir la fiche sur smfcorp.net">${esc(fr)}</a>${en && norm(en) !== norm(fr) ? ` <span class="muted">(${esc(en)})</span>` : ''}<div>${esc(d)}</div></div>`).join('') || '<p class="muted">Aucun mot-clé trouvé.</p>';
   }
   $('#lexQ').oninput = () => renderLex();
 
@@ -1050,7 +1068,7 @@
           <div class="stext">${esc(txt.slice(0, 180))}</div>
           ${it.targets.length ? `<div class="stg">🎯 ${it.targets.map(tname).join(', ')}</div>` : ''}
           ${mine ? `<div class="sbtn">${it.nT || it.needT ? `<button class="small ${it.needT ? 'primary' : ''}" data-tgt="${it.sid}">🎯 ${it.needT ? 'Choisir les cibles' : 'Changer les cibles'}</button>` : ''}
-            <button class="small ghost" data-unstack="${it.sid}" title="${it.kind === 'spell' ? 'Annuler le sort (retour en main)' : 'Retirer (capacité facultative ou erronée)'}">✖ ${it.kind === 'spell' ? 'Annuler' : 'Retirer'}</button></div>` : ''}
+            <button class="small ghost" data-unstack="${it.sid}" title="${it.kind === 'spell' ? 'Annuler le sort (retour en main)' : 'Retirer (capacité facultative ou erronée)'}">✖ ${it.kind === 'spell' ? 'Annuler' : 'Retirer'}</button></div>` : it.retarget === PID ? `<div class="sbtn"><button class="small primary" data-tgt="${it.sid}">🎯 Choisir ses nouvelles cibles</button></div>` : ''}
         </div></div>`;
     }).join('');
   }
@@ -1080,6 +1098,11 @@
         <datalist id="pickList">${(ch.options || []).map((o) => `<option value="${esc(o)}">`).join('')}</datalist><button class="primary" data-pick="1">Valider</button></div>
         ${ch.nMine ? `<div class="muted" style="font-size:13px">Types de créature de ton deck :</div>` : ''}
         <div class="row pick-opts">${(ch.options || []).slice(0, Math.max(ch.nMine || 0, ch.nMine ? 0 : 8)).map((o) => `<button class="small" data-pickv="${esc(o)}">${esc(TYPE_FR[o] ? TYPE_FR[o] + ' (' + o + ')' : o)}</button>`).join('')}</div>`;
+    } else if (myChoice() && myChoice().kind === 'multi') {
+      big = true; const ch = myChoice();
+      if (!multiSel || multiSel.cid !== ch.cid) multiSel = { cid: ch.cid, set: new Set(ch.items.filter((x) => x.sel).map((x) => x.v)) };
+      h = `<div>❓ ${esc(ch.q)}</div><div class="row pick-opts col">${ch.items.map((x) => `<button class="${multiSel.set.has(x.v) ? 'primary' : ''}" data-mv="${esc(x.v)}" ${x.key ? `data-key="${esc(x.key)}"` : ''}>${multiSel.set.has(x.v) ? '☑' : '☐'} ${esc(x.label)}</button>`).join('')}</div>
+        <div class="row"><button class="primary" data-mok="1">Valider (${multiSel.set.size})</button><button data-mnone="1">Aucun</button></div>`;
     } else if (myChoice() && myChoice().kind === 'ask') {
       big = true;
       h = `<div>❓ ${esc(myChoice().q)}</div><div class="row"><button class="primary" data-ask="1">Oui</button><button data-ask="0">Non</button></div>`;
@@ -1126,8 +1149,8 @@
     if (modal && modal.type === 'library' && m.search) modal.wasSearch = true;
     if (targeting && !V.stack.some((x) => x.sid === targeting.sid)) { targeting = null; renderBanner(); }
     if (!targeting) {
-      const it = V.stack.find((x) => x.ctrl === PID && x.needT && !autoTargeted.has(x.sid));
-      if (it) { autoTargeted.add(it.sid); startTargeting(it); }
+      const it = V.stack.find((x) => (x.retarget ? x.retarget === PID : x.ctrl === PID) && x.needT && !autoTargeted.has(x.sid + (x.retarget ? ':r' : '')));
+      if (it) { autoTargeted.add(it.sid + (it.retarget ? ':r' : '')); startTargeting(it); }
     }
     if (selBlocker && !blockMode()) selBlocker = null;
     if (selAtk && (!attackMode() || !V.cards[selAtk])) selAtk = null;
@@ -1226,7 +1249,7 @@
   zoomEl.style.transformOrigin = '0 0';
   let lastMouse = { x: 0, y: 0 };
   document.addEventListener('wheel', (e) => {
-    if (zoomEl.hidden || zoomEl.classList.contains('pinned') || !zoomFor || !zoomFor.matches('.card[data-id], .sitem[data-key]') || e.ctrlKey) return;
+    if (zoomEl.hidden || zoomEl.classList.contains('pinned') || !zoomFor || !zoomFor.matches('.card[data-id], .sitem[data-key], .cref[data-key]') || e.ctrlKey) return;
     e.preventDefault();
     zoomScale = Math.max(0.6, Math.min(2.6, Math.round((zoomScale * (e.deltaY < 0 ? 1.1 : 1 / 1.1)) * 100) / 100));
     LS.set('mt.zoomScale', zoomScale); applyZoomScale(); placeZoom(e.clientX, e.clientY);
@@ -1241,7 +1264,7 @@
   }
   document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden && !zoomEl.classList.contains('pinned')) placeZoom(e.clientX, e.clientY); });
   document.addEventListener('mouseover', (e) => {
-    const card = e.target.closest('.card[data-id], .sitem[data-key], #deckList li[data-deck], [data-pdeck]');
+    const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList li[data-deck], [data-pdeck]');
     if (card === zoomFor) return;
     zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true;
     if (!card || !LS.get('mt.zoom', true) || drag) return;
@@ -1266,7 +1289,7 @@
       return;
     }
     zoomEl.classList.remove('wide', 'pinned');
-    const img = card.classList.contains('sitem') ? (DB[card.dataset.key] || {}).img : zoomImg(card);
+    const img = card.classList.contains('sitem') || card.classList.contains('cref') ? ((LS.get('mt.arts', {})[card.dataset.key] || {}).img || (DB[card.dataset.key] || {}).img) : zoomImg(card);
     let html = img ? `<img src="${esc(img)}" alt="">` : '';
     if (img) { // carte sans version française : traduction automatique par-dessus le texte anglais (bouton FR / EN dans l'aperçu)
       const c = V && V.cards[card.dataset.id]; const d = DB[card.dataset.key || (c && c.key)];
@@ -1392,11 +1415,11 @@
     if (zone === 'battlefield' && c.ctrl === PID && !c.tapped && !c.hidden && R().manaUnits(shim(), c)) { tapForMana(id, e.clientX, e.clientY); return; }
     if (zone === 'battlefield') {
       if (!(c.ctrl === PID || c.owner === PID)) return;
-      if (strict()) { if (!c.hidden) toast(c.tapped ? 'Tes permanents se dégagent au début de ton tour.' : 'Une créature s’engage en attaquant ou pour payer une capacité (clic droit).'); return; }
+      if (strict() && !shiftDown) { if (!c.hidden) toast(c.tapped ? 'Tes permanents se dégagent au début de ton tour.' : 'Une créature s’engage en attaquant ou pour payer une capacité (clic droit).'); return; }
       act({ type: 'tap', id });
     }
     else if (zone === 'altplay') toast('Double-clic (ou glisser sur le champ de bataille) pour la jouer ; clic droit pour les autres façons.');
-    else if (zone === 'library') { if (pid === PID) toast('On pioche à l’étape de pioche. Clic droit sur la bibliothèque pour les effets de carte.'); }
+    else if (zone === 'library') { if (pid === PID && shiftDown) act({ type: 'draw', n: 1 }); else if (pid === PID) toast('On pioche à l’étape de pioche. Clic droit sur la bibliothèque pour les effets de carte.'); }
     else if (zone === 'graveyard' || zone === 'exile' || zone === 'command') openModal({ type: 'zone', pid, zone });
   }
   document.addEventListener('dblclick', (e) => {
@@ -1420,6 +1443,12 @@
     if (ob) { const ch = myChoice(); if (ch) act({ type: 'choose', cid: ch.cid, sid: ob.dataset.order }); return; }
     const ad = e.target.closest('[data-atkdef]');
     if (ad) { const id = selAtk; selAtk = null; if (id && ad.dataset.atkdef) { attackDef = ad.dataset.atkdef; act({ type: 'attack', id, def: ad.dataset.atkdef }); } else renderGame(); return; }
+    const mv = e.target.closest('[data-mv], [data-mok], [data-mnone]');
+    if (mv && myChoice() && myChoice().kind === 'multi' && multiSel) {
+      const ch = myChoice();
+      if (mv.dataset.mv) { const v = mv.dataset.mv; if (multiSel.set.has(v)) multiSel.set.delete(v); else multiSel.set.add(v); renderBanner(); return; }
+      act({ type: 'choose', cid: ch.cid, values: mv.dataset.mnone ? [] : [...multiSel.set] }); multiSel = null; return;
+    }
     const pk = e.target.closest('[data-pick], [data-pickv]');
     if (pk) { const ch = myChoice(); const v = pk.dataset.pickv || ($('#pickVal') && $('#pickVal').value); if (ch && v) act({ type: 'choose', cid: ch.cid, value: v }); return; }
     const ab2 = e.target.closest('[data-ask]');
@@ -1435,17 +1464,18 @@
     if (e.target.closest('[data-top="home"]')) {
       e.preventDefault(); leave(); return;
     }
-    const b = e.target.closest('button, [data-open], [data-cmd], [data-pc], .ctr, .pile');
+    const b = e.target.closest('button, [data-open], [data-cmdc], [data-pc], .ctr, .pile');
     if (!b) return;
     if (b.dataset.life) { actM({ type: 'life', pid: b.dataset.pid, d: +b.dataset.life * (e.shiftKey ? 5 : 1) }); return; }
     if (b.dataset.poison) { actM({ type: 'poison', pid: b.dataset.pid, d: +b.dataset.poison }); return; }
     if (b.dataset.pc) { const k = b.dataset.pc; actM(k === 'poison' ? { type: 'poison', pid: b.dataset.pid, d: 1 } : { type: 'pctr', pid: b.dataset.pid, k, d: 1 }); return; }
     if (b.dataset.pcadd) {
       const q = b.dataset.pcadd;
-      showMenu(e.clientX, e.clientY, [{ title: 'Ajouter un marqueur à ' + V.players[q].name }, ...PCTR.map(([k, t]) => ({ label: `${k === 'poison' ? '🟢' : PCTR_IC[k]} ${t.replace(/ \(.*\)$/, '')} (+1)`, fn: () => actM(k === 'poison' ? { type: 'poison', pid: q, d: 1 } : { type: 'pctr', pid: q, k, d: 1 }) }))]);
+      showMenu(e.clientX, e.clientY, [{ title: 'Ajouter un marqueur à ' + V.players[q].name }, ...PCTR.map(([k, t]) => ({ label: `${k === 'poison' ? '🟢' : PCTR_IC[k]} ${t.replace(/ \(.*\)$/, '')} (+1)`, fn: () => actM(k === 'poison' ? { type: 'poison', pid: q, d: 1 } : { type: 'pctr', pid: q, k, d: 1 }) })),
+        ...(V.cmdMode ? cmdersOf(V.order.filter((o) => o !== q)).map((c) => ({ label: `⚔ Blessure du commandant ${cname(c.key)} (+1)`, fn: () => actM({ type: 'cmdDmg', pid: q, cid: c.id, d: 1 }) })) : [])]);
       return;
     }
-    if (b.dataset.cmd) { actM({ type: 'cmdDmg', pid: b.dataset.pid, from: b.dataset.cmd, d: 1 }); return; }
+    if (b.dataset.cmdc) { actM({ type: 'cmdDmg', pid: b.dataset.pid, cid: b.dataset.cmdc, d: 1 }); return; }
     if (b.dataset.open) { openModal({ type: 'zone', pid: b.dataset.pid, zone: b.dataset.open }); return; }
     if (b.classList.contains('ctr')) {
       const card = b.closest('.card'); actM({ type: 'counter', id: card.dataset.id, k: b.dataset.ctr, d: 1 }); return;
@@ -1453,6 +1483,7 @@
     if (b.classList.contains('pile') && !e.target.closest('.card')) {
       const z = b.dataset.zone;
       if (z === 'graveyard' || z === 'exile' || z === 'command') openModal({ type: 'zone', pid: b.dataset.pid, zone: z });
+      else if (z === 'library' && shiftDown && b.dataset.pid === PID) act({ type: 'draw', n: 1 });
       return;
     }
     const top = b.dataset.top;
@@ -1564,6 +1595,7 @@
         if (!c.tapped && R().manaUnits(shim(), c)) items.push({ label: '💧 Engager pour du mana', fn: () => tapForMana(id, menuPos.x, menuPos.y) });
         const crew = R().info(DB, c).rmods.find((m) => m.k === 'crew');
         if (crew && !c.crewed) items.push({ label: `🚗 Piloter (équipage ${crew.n})`, fn: () => { const chk = R().specialCheck(shim(), PID, id, 'crew'); if (!chk.ok) { toast(chk.why); return; } act({ type: 'special', id, kind: 'crew' }); } });
+        if (R().info(DB, c).rmods.some((m) => m.k === 'station')) items.push({ label: `🛸 Station (engager une autre créature : marqueurs charge = sa force ; ${(c.counters && c.counters.charge) || 0} actuellement)`, fn: () => { const chk = R().specialCheck(shim(), PID, id, 'station'); if (!chk.ok) { toast(chk.why); return; } act({ type: 'special', id, kind: 'station' }); } });
         R().info(DB, c).acts.forEach((ab, idx) => {
           if (ab.mana && ab.cost.replace(/\s/g, '') === '{T}') return; // déjà couvert par « Engager pour du mana »
           const lbl = `⚡ ${ab.cost} : ${ab.effect.replace(/CARDNAME/g, '~')}`;
@@ -1707,8 +1739,8 @@
     if (ctr) { actM({ type: 'counter', id: ctr.closest('.card').dataset.id, k: ctr.dataset.ctr, d: -1 }); return; }
     const pcc = e.target.closest('[data-pc]');
     if (pcc) { const k = pcc.dataset.pc; actM(k === 'poison' ? { type: 'poison', pid: pcc.dataset.pid, d: -1 } : { type: 'pctr', pid: pcc.dataset.pid, k, d: -1 }); return; }
-    const chip = e.target.closest('[data-cmd]');
-    if (chip) { actM({ type: 'cmdDmg', pid: chip.dataset.pid, from: chip.dataset.cmd, d: -1 }); return; }
+    const chip = e.target.closest('[data-cmdc]');
+    if (chip) { actM({ type: 'cmdDmg', pid: chip.dataset.pid, cid: chip.dataset.cmdc, d: -1 }); return; }
     const card = e.target.closest('.card[data-id]');
     const zoneEl = e.target.closest('[data-zone]');
     if (card && !(zoneEl && zoneEl.dataset.zone === 'library' && !card.closest('#modal'))) {

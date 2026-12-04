@@ -202,7 +202,9 @@ code { background: #000a; padding: 2px 8px; border-radius: 5px; letter-spacing: 
 #lex.spane { padding: 8px 10px; }
 #lexQ { width: 100%; margin-bottom: 8px; }
 #lexList .lx { font-size: 12.5px; padding: 6px 0; border-bottom: 1px solid #ffffff10; line-height: 1.35; }
-#lexList .lx b { color: var(--accent); }
+#lexList .lx b, #lexList .lxw { color: var(--accent); font-weight: 700; }
+#lexList .lxw { text-decoration: none; }
+#lexList .lxw:hover { text-decoration: underline; }
 .side-foot { padding: 8px; border-top: 1px solid var(--line); flex: none; }
 .side-foot button { width: 100%; }
 button.disabled { opacity: .55; }
@@ -224,7 +226,14 @@ button.disabled { opacity: .55; }
 .card.phased { opacity: .25; filter: blur(1px) grayscale(.8); }
 #topbar .brand-mini { font-size: 15px; margin-right: 6px; }
 .chip { background: #0005; border-radius: 10px; padding: 1px 8px; color: var(--muted); font-size: 12px; }
-.chip.cmdd { cursor: pointer; }
+.chip.cmdd { cursor: pointer; text-decoration: none; color: #f3e9c8; border-left: 3px solid var(--oc, #888); }
+.chip.cmdd b { color: #ffd98a; }
+.lvl-up, .lvl-cur { position: absolute; right: 3px; bottom: 3px; z-index: 4; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 7px; white-space: nowrap; }
+.lvl-up { background: #1f7a3a; color: #fff; border: 1px solid #7dffa8; cursor: pointer; box-shadow: 0 0 6px #3dff8a88; }
+.lvl-up:hover { background: #29a04c; }
+.lvl-cur { background: #0b0d12e6; color: #ffd98a; border: 1px solid #ffffff40; bottom: auto; top: 3px; }
+.chip.cmdd.hot { background: #5a1414; border-color: #ff6b6b; }
+.chip.cmdd.hot b { color: #ff8080; }
 .bbody { flex: 1; display: flex; min-height: 0; }
 .bf { flex: 1; position: relative; overflow: hidden; min-width: 0;
   background-image: radial-gradient(#ffffff08 1px, transparent 1px); background-size: 22px 22px; }

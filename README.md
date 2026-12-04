@@ -105,6 +105,17 @@ Le moteur lit le texte Oracle anglais des cartes :
 - marqueurs du joueur : poison, expérience (Ezuri), énergie, rad (meule au premier écran principal), tickets —
   pastilles à côté des PV, affichées seulement s'il y en a (clic +1, clic droit −1, bouton ＋ pour en ajouter) ;
 - étiquettes des mots-clés sur les créatures en jeu (vol, indestructible…, nom complet au survol) ;
+- blessures de commandant comptées **par commandant** (partenaires à part) : pastille « ⚔ Nom 12/21 » à côté des PV
+  du joueur blessé (rouge à partir de 15), défaite à 21 ; ajout manuel par le bouton ＋ ;
+- prolifération : fenêtre de choix (permanents avec marqueurs, joueurs avec poison / expérience / énergie / rad) ;
+- Classes : bouton vert « ⬆ Niv. N » sur la carte quand on peut payer le niveau suivant ;
+- sorts « choisissez un type de créature » (Kindred Dominance, Kindred Summons, Pact of the Serpent) et « choisissez
+  une couleur » (Nykthos, Queen's Diamond, Astral Cornucopia), Deflecting Swat (nouvelles cibles), vaisseaux Station,
+  créatures Enduring, modes nommés (Black Market Connections), « … à la place » (Scute Swarm), Dissimulation
+  (Mosswort Bridge…), Call the Spirit Dragons (victoire à 5 Dragons) ;
+- **Maj+clic** sur sa bibliothèque : piocher ; sur un permanent : engager / dégager (correction manuelle) ;
+- lexique (≈180 termes) : clic sur un mot → sa fiche sur smfcorp.net (lien direct si connu, sinon recherche) ;
+- survol d'un nom de carte dans l'historique ou les rappels : image de la carte ;
 - **Maj enfoncée** pendant une action : elle passe même si les règles la refusent (correction manuelle signalée à tous).
 
 Interface de partie : panneau de droite en onglets (📜 Historique, 💡 Rappels, 📖 Lexique des mots-clés avec recherche),

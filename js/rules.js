@@ -73,6 +73,8 @@
     const out = [];
     for (let line of lines2(text)) {
       line = line.replace(/^[A-Z][\w' -]{2,30} — /, '');
+      const hide = line.match(/^Hideaway (\d+)/i); // Dissimulation : capacité d'arrivée (texte de rappel)
+      if (hide) { out.push({ ev: 'etb', f: {}, cond: 'When CARDNAME enters', eff: `Look at the top ${hide[1]} cards of your library. Exile one of them face down. Put the rest on the bottom of your library in a random order.`, text: line }); continue; }
       const m = line.match(/^(When|Whenever|At)\b([^,]*?),\s*([\s\S]+)$/i);
       if (!m) continue;
       let cond = (m[1] + m[2]).toLowerCase().replace(/cardname/g, 'CARDNAME');
@@ -148,7 +150,7 @@
       const sorcery = /Activate only as a sorcery/i.test(effect) || !!loy;
       effect = effect.replace(/\s*Activate only (as a sorcery|once each turn)[^.]*\.?/gi, '').trim();
       out.push({
-        cost, effect, tap: /\{T\}/.test(cost), mana: /^add\b/i.test(effect), sorcery,
+        cost, effect, tap: /\{T\}/.test(cost), mana: /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
         loyalty: loy ? (loy[2] === 'X' ? null : (loy[1] === '-' || loy[1] === '−' ? -1 : 1) * +loy[2]) : undefined,
         loyX: !!(loy && loy[2] === 'X'),
         sacSelf: /sacrifice CARDNAME/i.test(cost),
@@ -222,6 +224,7 @@
       // Cyclage (« Cycling {2} », « Swampcycling {2} », « Basic landcycling {1} »)
       if ((m = l.match(/^(?:([A-Za-z ]+?)cycling|Cycling) ((?:\{[^}]+\})+)/i))) out.push({ k: 'cycling', cost: m[2], find: m[1] ? m[1].trim().toLowerCase() : null });
       if ((m = l.match(/^Crew (\d+)/i))) out.push({ k: 'crew', n: +m[1] });
+      if (/^Station\b/i.test(l)) out.push({ k: 'station' });
       if ((m = l.match(/^Ward (\{[^}]+\}(?:\{[^}]+\})*)/i))) out.push({ k: 'ward', cost: m[1] });
       else if ((m = l.match(/^Ward—Pay (\d+) life/i))) out.push({ k: 'ward', life: +m[1] });
       if (/(?:^|, )Convoke(?: \(|,|$)/i.test(l)) out.push({ k: 'convoke' });
@@ -265,10 +268,11 @@
     if (!c || !c.key) return EMPTY;
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
-    const k = base + (c.back ? '#b' : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.crewed ? '#cr' : '') + (c.level > 1 ? '#lv' + c.level : '');
+    const k = base + (c.back ? '#b' : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.crewed ? '#cr' : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
     if (cache[k] && cache[k].src === db[base]) return cache[k];
     const f = Object.assign({}, faceData(db, c));
-    if (c.nonLeg) f.type = String(f.type || '').replace(/\bLegendary\s+/g, ''); // copie « sauf qu'elle n'est pas légendaire » (Spark Double…)
+    if (c.nonLeg) f.type = String(f.type || '').replace(/\bLegendary\s+/g, '');
+    if (c.notCre) f.type = String(f.type || '').replace(/\s*\bCreature\b/, '').replace(/\s+—.*$/, ''); // Enduring revenu : enchantement non-créature // copie « sauf qu'elle n'est pas légendaire » (Spark Double…)
     if (c.crewed && !/\bCreature\b/.test(f.type)) f.type = String(f.type).replace(/\bArtifact\b/, 'Artifact Creature'); // véhicule piloté
     let text = clean(f.text, f.name);
     // Aftermath : la 2e moitié se lance depuis le cimetière, puis est exilée.
@@ -285,7 +289,21 @@
       }
       text = out.join('\n');
     }
-    const r = { src: db[base], type: f.type, name: f.name, text, cost: f.cost || '', power: f.power, toughness: f.toughness, loyalty: f.loyalty,
+    // Station (vaisseaux) : les lignes « N+ | … » (et celles qui suivent) ne sont actives qu'avec N marqueurs charge ;
+    // « It's an artifact creature at N+ » : créature à partir de N.
+    let type = f.type;
+    if (/^Station\b/m.test(text) && /^\d+\+ \| /m.test(text)) {
+      const ch = (c.counters && c.counters.charge) || 0; const out = []; let need = 0;
+      for (const line of text.split('\n')) {
+        const sm = line.match(/^(\d+)\+ \| (.*)$/);
+        if (sm) { need = +sm[1]; if (ch >= need) out.push(sm[2]); continue; }
+        if (ch >= need) out.push(line);
+      }
+      text = out.join('\n');
+      const cm = (f.text || '').match(/artifact creature at (\d+)\+/i);
+      if (cm && ch >= +cm[1] && !/\bCreature\b/.test(type)) type = String(type).replace(/\bArtifact\b/, 'Artifact Creature');
+    }
+    const r = { src: db[base], type, name: f.name, text, cost: f.cost || '', power: f.power, toughness: f.toughness, loyalty: f.loyalty,
       kw: parseKw(text), trig: parseTriggers(text), acts: parseActs(text), statics: parseStatics(text), rmods: parseRuleMods(text) };
     cache[k] = r; return r;
   }
@@ -853,6 +871,13 @@
     else if (kind === 'plot') { if (loc.zone !== 'hand') return { ok: false, why: 'Se prépare depuis la main.' }; if (!sorceryTime(s, pid)) return { ok: false, why: 'Se prépare pendant ta phase principale, pile vide.' }; }
     else if (kind === 'unearth') { if (loc.zone !== 'graveyard') return { ok: false, why: 'S’exhume depuis le cimetière.' }; if (!sorceryTime(s, pid)) return { ok: false, why: 'S’exhume pendant ta phase principale, pile vide.' }; }
     else if (kind === 'cycling') { if (loc.zone !== 'hand') return { ok: false, why: 'Le cyclage se fait depuis la main.' }; }
+    else if (kind === 'station') {
+      if (loc.zone !== 'battlefield' || c.ctrl !== pid) return { ok: false, why: 'Le vaisseau doit être en jeu sous ton contrôle.' };
+      if (!sorceryTime(s, pid)) return { ok: false, why: 'La station se fait pendant ta phase principale, pile vide.' };
+      const crew = bfCards(s).filter((o) => o.ctrl === pid && o.id !== c.id && !o.tapped && isCreature(s.db, o)).sort((a, b) => pt(s, b).p - pt(s, a).p);
+      if (!crew.length) return { ok: false, why: 'Il faut une autre créature dégagée.' };
+      return { ok: true, plan: null, crew: [crew[0].id] };
+    }
     else if (kind === 'crew') {
       if (loc.zone !== 'battlefield' || c.ctrl !== pid) return { ok: false, why: 'Le véhicule doit être en jeu sous ton contrôle.' };
       if (c.crewed) return { ok: false, why: 'Ce véhicule est déjà piloté ce tour-ci.' };
@@ -873,6 +898,13 @@
   function specialAct(s, pid, id, kind) {
     const chk = specialCheck(s, pid, id, kind); const c = s.cards[id];
     if (!chk.ok) { warn(s, pid, chk.why); return; }
+    if (kind === 'station') {
+      const o = s.cards[chk.crew[0]]; o.tapped = true; const n = Math.max(0, pt(s, o).p);
+      if (n) addCtr(s, c, 'charge', n);
+      L(s, pid, `${pn(s, pid)} engage §1 pour la station de §0 : ${n} marqueur(s) charge (total ${c.counters.charge || 0}).`, [c.key, o.key]);
+      if (s.prio) startPrio(s, pid);
+      return;
+    }
     if (kind === 'crew') {
       for (const id2 of chk.crew) s.cards[id2].tapped = true;
       c.crewed = true;
@@ -974,7 +1006,11 @@
     if (tgt.pid) {
       const p = s.players[tgt.pid]; if (!p) return 0;
       if (kw.infect) p.poison += n; else p.life -= n;
-      if (combat && src && src.isCmd) p.cmdDmg[src.owner] = (p.cmdDmg[src.owner] || 0) + n;
+      if (combat && src && src.isCmd) {
+        p.cmdDmg[src.owner] = (p.cmdDmg[src.owner] || 0) + n;
+        p.cmdBy = p.cmdBy || {}; p.cmdBy[src.id] = (p.cmdBy[src.id] || 0) + n; // par commandant (partenaires comptés à part)
+        L(s, tgt.pid, `⚔ Blessures de commandant de §0 sur ${pn(s, tgt.pid)} : ${p.cmdBy[src.id]}/21.`, [src.key], 'life');
+      }
     } else if (tgt.id) {
       const c = s.cards[tgt.id]; if (!c || zoneOf(s, c.id) !== 'battlefield') return 0;
       if (isType(s.db, c, 'Planeswalker') && !isCreature(s.db, c)) {
@@ -1153,7 +1189,7 @@
     {
       const lines = String(text || '').split('\n').map((l) => l.trim());
       const ci = lines.findIndex((l) => /^choose (one or both|one or more|any number|up to one|up to two|one|two|three)\b/i.test(l));
-      const bullets = ci >= 0 ? lines.slice(ci + 1).filter((l) => /^•/.test(l)).map((l) => l.replace(/^•\s*/, '')) : [];
+      const bullets = ci >= 0 ? lines.slice(ci + 1).filter((l) => /^•/.test(l)).map((l) => l.replace(/^•\s*/, '').replace(/^[A-Z][^—.:]{1,40} — /, '')) : []; // « Sell Contraband — … » : nom du mode retiré
       if (ci >= 0 && bullets.length >= 2 && !it.mode) {
         if (it.dry) { for (const b of bullets) applyEffects(s, it, b, src); return; }
         const how = lines[ci].match(/^choose (one or both|one or more|any number|up to one|up to two|one|two|three)/i)[1].toLowerCase();
@@ -1438,6 +1474,13 @@
       [/^target ([a-z ]+?) card in your graveyard gains flashback until end of turn$/, (m) => { startZonePick(s, ctrl, { what: m[1] + ' card', n: 1, dest: 'fb' }, it); }],
       [/^return target .+? to (?:its|their) owner's hand$/, () => { const c = tCard(); if (!c) return false; St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],
       [/^return CARDNAME to (?:its owner's|your) hand$/, () => { const c = self(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],
+      // Deflecting Swat, Bolt Bend… : le contrôleur de ce sort choisit les nouvelles cibles (bouton 🎯 sur la pile)
+      [/^(?:you may )?(?:choose new targets for|change the targets? of) target (?:instant or sorcery )?(?:spell or ability|spell|ability|activated or triggered ability)(?: with a single target)?$/, () => {
+        const t = nextT(); if (!t || !t.sid) return false;
+        const o = s.stack.find((x) => x.sid === t.sid); if (!o) return;
+        o.retarget = ctrl; o.needT = true; o.nT = o.nT || 1;
+        L(s, ctrl, `🎯 ${pn(s, ctrl)} choisit de nouvelles cibles pour §0 (bouton « Choisir les cibles » sur la pile).`, [o.key], 'sys');
+      }],
       [/^counter target .*spell$/, () => {
         const t = nextT(); if (!t || !t.sid) return false;
         const k = s.stack.findIndex((x) => x.sid === t.sid); if (k < 0) return;
@@ -1486,10 +1529,9 @@
         const a = 1 + Math.floor(Math.random() * +m[2]), b = 1 + Math.floor(Math.random() * +m[2]); it.lastRoll = Math.max(a, b);
         L(s, ctrl, `🎲 ${pn(s, ctrl)} lance deux d${m[2]} : ${a} et ${b} (garde ${it.lastRoll}).`, [], 'roll');
       }],
-      [/^(?:you )?proliferate$/, () => {
-        for (const c of bfCards(s)) { const k = c.counters || {}; for (const x in k) if (k[x] > 0 && (c.ctrl === ctrl ? x !== '-1/-1' : x === '-1/-1')) k[x]++; }
-        for (const q of opps) if (s.players[q].poison > 0) s.players[q].poison++;
-        L(s, ctrl, `${pn(s, ctrl)} prolifère.`, []);
+      [/^(?:then )?(?:you )?proliferate(?: (twice|NW times))?$/, (m) => {
+        const n = m[1] === 'twice' ? 2 : m[2] ? N(m[2], it) : 1;
+        for (let k = 0; k < n; k++) startProliferate(s, ctrl, it.key);
       }],
       [/^exile CARDNAME$/, () => { const c = self(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'exile' }); }],
       [/^(?:you )?gain control of target (?!.*until end of turn).+$/, () => { const c = tCard(); if (!c) return false; c.ctrl = ctrl; L(s, ctrl, `${pn(s, ctrl)} prend le contrôle de §0.`, [c.key]); }],
@@ -1519,7 +1561,83 @@
         const qs = /^each/.test(m[1]) ? opps : [tPlayer()].filter(Boolean); if (!qs.length) return false;
         for (const q of qs) { s.players[q].life -= n; L(s, q, pn(s, q) + ' perd ' + n + ' PV.', [], 'life'); }
       }],
-      // Fabled Passage : « Then if you control four or more lands, untap that land » (après le choix dans la bibliothèque)
+      // Dissimulation (Hideaway) : « Exile one of them face down » → choix parmi les cartes regardées
+      [/^exile one of them face down$/i, () => {
+        if (!lastLook || lastLook.pid !== ctrl) return false;
+        startDig(s, ctrl, lastLook.top, { what: 'card', n: 1, dest: 'hide' }, it);
+        const sp = s.players[ctrl].search; if (sp) { sp.optional = false; sp.reveal = false; sp.hideSrc = src ? src.id : null; sp.label = sp.label.replace(/→ .*$/, '→ exilée face cachée (Dissimulation)'); }
+      }],
+      // « You may play the exiled card without paying its mana cost if … » (terrains Dissimulation)
+      [/^(?:you may )?play the exiled card without paying its mana cost(?: if (.+))?$/i, (m) => {
+        const c0 = src && s.cards[src.id]; const h = c0 && c0.hideId && s.cards[c0.hideId];
+        if (!h || zoneOf(s, h.id) !== 'exile') { L(s, ctrl, `Il n’y a plus de carte exilée par §0.`, [c0 ? c0.key : it.key], 'sys'); return; }
+        let ok = true, why = '';
+        if (m[1]) {
+          const pw = m[1].match(/^creatures you control have total power (\d+) or greater$/i);
+          if (pw) { const tot = bfCards(s).filter((o) => o.ctrl === ctrl && isCreature(s.db, o)).reduce((t, o) => t + Math.max(0, pt(s, o).p), 0); ok = tot >= +pw[1]; why = `force totale ${tot}/${pw[1]}`; }
+          else why = 'condition à vérifier : « ' + m[1] + ' »';
+        }
+        if (!ok) { L(s, ctrl, `Condition non remplie pour jouer la carte cachée de §0 (${why}).`, [c0.key], 'warn'); return; }
+        h.faceDown = false;
+        h.mayPlay = { pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, free: true, land: true, anyTime: false };
+        L(s, ctrl, `${pn(s, ctrl)} peut jouer §0 gratuitement ce tour-ci (affichée à côté de la main)${why && !/^force/.test(why) ? ' — ' + why : ''}.`, [h.key]);
+      }],
+      // Cycle Enduring :« if it was a creature, return it to the battlefield under its owner's control. It's an enchantment. »
+      [/^target player draws x cards and loses x life, where x is the number of (.+?) they control$/i, (m) => { // Pact of the Serpent
+        const q = tPlayer(); if (!q) return false; const fl = m[1].replace(/s$/, '');
+        const n = bfCards(s).filter((o) => o.ctrl === q && matchF(s, o, fl)).length;
+        if (n) St().draw(s, q, n); s.players[q].life -= n;
+        L(s, q, pn(s, q) + ' pioche ' + n + ' carte(s) et perd ' + n + ' PV.', [], 'life');
+      }],
+      [/^if it was a creature, return it to the battlefield under its owner's control$/i, () => {
+        const c = src && s.cards[src.id]; if (!c) return false;
+        if (c.notCre) { c.notCre = false; return; } // c'était déjà un enchantement non-créature
+        if (zoneOf(s, c.id) !== 'graveyard') return;
+        St().moveCard(s, c.owner, c.id, { zone: 'battlefield', pid: c.owner }, true); c.notCre = true;
+        L(s, c.owner, `§0 revient sur le champ de bataille : c’est un enchantement (pas une créature).`, [c.key]);
+      }],
+      [/^it's an enchantment(?: \(it's not a creature\))?\.?$/i, () => {}],
+      // Kindred Summons :« reveal cards … until you reveal X Elf creature cards, where X is the number of Elf creatures you control »
+      [/^reveal cards from the top of your library until you reveal (x|\d+) (.+?) cards?(?:, where x is the number of (.+?) you control)?$/i, (m) => {
+        const p = s.players[ctrl]; const f = m[2].trim(); const fc = (m[3] || '').replace(/s$/, '').trim();
+        const X = /^x$/i.test(m[1]) ? bfCards(s).filter((o) => o.ctrl === ctrl && matchF(s, o, fc)).length : +m[1];
+        const hits = [], seen = [];
+        for (const id of p.zones.library.slice()) { if (hits.length >= X) break; seen.push(id); if (matchF(s, s.cards[id], f)) hits.push(id); }
+        it.revHits = hits; it.revRest = seen.filter((x) => !hits.includes(x));
+        L(s, ctrl, `${pn(s, ctrl)} révèle ${seen.length} carte(s) : ${hits.length}/${X} « ${FILTER_FR(f)} » trouvée(s)${hits.length ? ' (' + hits.map((_, k) => '§' + k).join(', ') + ')' : ''}.`, hits.map((id) => s.cards[id].key));
+      }],
+      [/^put those cards onto the battlefield(?:, then shuffle the rest of the revealed cards into your library)?$/i, () => {
+        if (!it.revHits) return false;
+        for (const id of it.revHits) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true);
+        if (it.revHits.length) L(s, ctrl, `${pn(s, ctrl)} met ${it.revHits.map((_, k) => '§' + k).join(', ')} sur le champ de bataille.`, it.revHits.map((id) => s.cards[id].key));
+        St().shuffleLib(s, ctrl);
+      }],
+      [/^(?:then )?shuffle the rest of the revealed cards into your library$/i, () => { if (!it.revHits) return false; St().shuffleLib(s, ctrl); }],
+      // Call the Spirit Dragons :« for each color, put a +1/+1 counter on a Dragon you control of that color »
+      // (répartition qui touche le plus de Dragons différents) · « If you put +1/+1 counters on five Dragons this way, you win the game »
+      [/^for each color, put a \+1\/\+1 counter on a dragon you control of that color$/i, () => {
+        const drs = bfCards(s).filter((c) => c.ctrl === ctrl && /\bDragon\b/.test(info(s.db, c).type));
+        const cols = { }; for (const d of drs) cols[d.id] = new Set(permColors(s, d));
+        const match = {}; // dragon id → couleur
+        const tryCol = (col, seen) => {
+          for (const d of drs) {
+            if (!cols[d.id].has(col) || seen.has(d.id)) continue; seen.add(d.id);
+            if (!match[d.id] || tryCol(match[d.id], seen)) { match[d.id] = col; return true; }
+          }
+          return false;
+        };
+        const done = new Set();
+        for (const col of 'WUBRG') if (tryCol(col, new Set())) done.add(col);
+        const put = Object.keys(match).map((id) => s.cards[id]);
+        for (const col of 'WUBRG') if (!done.has(col)) { const d = drs.find((x) => cols[x.id].has(col)); if (d) put.push(d); }
+        for (const d of put) addCtr(s, d, '+1/+1', 1);
+        it.spiritN = Object.keys(match).length;
+        L(s, ctrl, put.length ? `${pn(s, ctrl)} met un marqueur +1/+1 par couleur : ${put.map((d) => St().cardName(s, d)).join(', ')} (${it.spiritN} Dragon(s) différent(s)).` : `${pn(s, ctrl)} n’a aucun Dragon de couleur.`, []);
+      }],
+      [/^if you put \+1\/\+1 counters on five dragons this way, you win the game$/i, () => {
+        if ((it.spiritN || 0) >= 5) { for (const q of opps) { s.players[q].lost = true; } L(s, ctrl, `🏆 ${pn(s, ctrl)} a mis des marqueurs sur cinq Dragons et gagne la partie !`, [it.key], 'sys'); sba(s); }
+      }],
+      // Fabled Passage :« Then if you control four or more lands, untap that land » (après le choix dans la bibliothèque)
       [/^(?:then )?if you control four or more lands, untap that land$/, () => { const p = s.players[ctrl]; if (!p.search) return false; p.search.untap4 = true; }],
       // Victimize : « Choose two target creature cards in your graveyard » · « return the chosen cards to the battlefield tapped »
       [/^choose (one|two|three) target creature cards? in your graveyard$/, () => {}],
@@ -1547,7 +1665,7 @@
       [/^(?:then )?shuffle\.?$/, () => {}],
       [/^flashback\b.*$/, () => {}],
       // Lignes de mots-clés de lancement (gérées au lancement, pas à la résolution)
-      [/^(spectacle|escape|jump-start|retrace|disturb|foretell|plot|harmonize|unearth|madness|dash|evoke|buyback|surge|prowl|miracle|emerge|blitz|entwine|replicate|overload|encore|embalm|eternalize|bestow|cycling|[a-z]+cycling|morph|megamorph|disguise|offspring|impending|prototype|squad|casualty|bargain|channel|kicker|multikicker|cleave|ninjutsu|aftermath|adventure|convoke|exalted|changeling|ward|persist|undying)\b.*$/, () => {}],
+      [/^(spectacle|escape|jump-start|retrace|disturb|foretell|plot|harmonize|unearth|madness|dash|evoke|buyback|surge|prowl|miracle|emerge|blitz|entwine|replicate|overload|encore|embalm|eternalize|bestow|cycling|[a-z]+cycling|morph|megamorph|disguise|offspring|impending|prototype|squad|casualty|bargain|channel|station|kicker|multikicker|cleave|ninjutsu|aftermath|adventure|convoke|exalted|changeling|ward|persist|undying)\b.*$/, () => {}],
       // « (you may) put a land card from your hand onto the battlefield (tapped) » (Uro, Explorer…) → choix dans la main
       [/^put (a|an|one|up to one|up to two|two|three) ([a-z ]+?) cards? from your hand onto the battlefield( tapped)?$/, (m) => {
         const n = /two/.test(m[1]) ? 2 : /three/.test(m[1]) ? 3 : 1;
@@ -1674,10 +1792,21 @@
 
     // Ascend sur un éphémère / rituel : vérifié à la résolution.
     if (!it.dry && src && /\bAscend\b/.test(info(s.db, src).text)) checkAscend(s, ctrl, true);
+    const ctrlCond = (x) => {
+      const ifc = x.match(/^if you control (a|an|another|no|(?:one|two|three|four|five|six|seven|\d+) or (?:more|fewer)) (.+?), (.+)$/i); if (!ifc) return false;
+      let fl = ifc[2].replace(/s$/, '');
+      const have = bfCards(s).filter((o) => o.ctrl === ctrl && !(ifc[1] === 'another' && src && o.id === src.id) && (/^permanent$/i.test(fl) || matchF(s, o, fl))).length;
+      const q = ifc[1].toLowerCase(); const k = parseInt(q, 10) || NUM[q.split(' ')[0]] || 1;
+      return q === 'no' ? have === 0 : /fewer/.test(q) ? have <= k : have >= k;
+    };
     for (const sent0 of sentences) {
       if (stop) break;
       let sent = sent0;
       if (/^Ascend\b/i.test(sent)) continue;
+      // « X. If you control six or more lands, Y instead. » (Scute Swarm) : si la condition est remplie, X est remplacé par Y
+      const nx = sentences[sentences.indexOf(sent0) + 1];
+      if (!it.dry && nx && /^if you control .+, .+ instead\.?$/i.test(nx) && ctrlCond(nx)) continue;
+      if (/^if you control .+, .+ instead\.?$/i.test(sent)) sent = sent.replace(/ instead\.?$/i, '');
       // « If you control a creature with power 4 or greater, draw a card » / « If you control three or more artifacts, … »
       const ifc = sent.match(/^if you control (a|an|another|no|(?:one|two|three|four|five|six|seven|\d+) or (?:more|fewer)) (.+?), (.+)$/i);
       if (ifc && !/^if you control a commander/i.test(sent)) {
@@ -1701,6 +1830,14 @@
         if (it.lastRoll < lo || it.lastRoll > hi) continue;
         sent = tbl[3];
       }
+      if (it.chosenType) { // type choisi par le sort : « creatures that aren't of the chosen type » → « non-Elf creatures »
+        const T = it.chosenType;
+        sent = sent.replace(/creatures that aren't of the chosen type/gi, 'non-' + T + ' creatures')
+          .replace(/(\w+ )?creature cards of the chosen type/gi, (m0, a) => (a || '') + T + ' creature cards')
+          .replace(/creatures (you|they|that player) controls? of (?:the chosen|that) type/gi, T + ' creatures $1 control')
+          .replace(/creature spells of the chosen type/gi, T + ' creature spells')
+          .replace(/creatures of the chosen type/gi, T + ' creatures');
+      }
       sent = qtyRewrite(sent);
       const emi = sent.match(/^if CARDNAME is in the command zone or on the battlefield, (.+)$/i);
       if (emi && it.dry) sent = emi[1]; else if (emi) { const z = src && zoneOf(s, src.id); if (z !== 'command' && z !== 'battlefield') continue; sent = emi[1]; }
@@ -1714,6 +1851,16 @@
         sent = cond[2];
       }
       if (/^(?:you may )?search your library for /i.test(sent)) { if (!it.dry) startSearch(s, ctrl, sent, it); continue; }
+      // Sorts « Choose a creature type / a color. … » : on demande, puis la suite est appliquée avec le choix
+      const chT = sent.match(/^choose a (creature type|color)\.?$/i);
+      if (chT && it.dry) continue;
+      if (chT && !it.chosenType && !it.chosenColor) {
+        const rest = sentences.slice(sentences.indexOf(sent0) + 1).join(' ');
+        const sub = Object.assign({}, it, { targets: (it.targets || []).slice(ti) });
+        if (/type/i.test(chT[1])) { const sug = typeSuggestions(s, ctrl); addPick(s, ctrl, `${St().cardName(s, src || { key: it.key })} : choisis un type de créature`, sug.all, { op: 'ctypeSpell', sub, rest, srcId: src ? src.id : null }, it.key, sug.mine.length); }
+        else addPick(s, ctrl, `${St().cardName(s, src || { key: it.key })} : choisis une couleur`, ['W', 'U', 'B', 'R', 'G'], { op: 'colorSpell', sub, rest, srcId: src ? src.id : null }, it.key, 5, ['Blanc', 'Bleu', 'Noir', 'Rouge', 'Vert']);
+        break;
+      }
       // « You may … » : le joueur choisit (oui → l'effet et ses « If you do, … » ; non → on les saute).
       if (/^you may /i.test(sent) && !it.mayOk && !it.dry && !MAYPLAY_RE.test(sent) && !/^you may cast any number of spells from among/i.test(sent) && !/ from among them\b/i.test(sent)) {
         const si = sentences.indexOf(sent0);
@@ -1840,7 +1987,7 @@
     const spec = cardSpec(o.what);
     p.searching = true; p.peek = top.slice();
     p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: true, top: top.slice(), rest: o.rest || null }, spec);
-    const DFR = { hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée' };
+    const DFR = { hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', hide: 'exilée face cachée (Dissimulation)' };
     p.search.label = `${p.search.n > 1 ? 'jusqu’à ' + p.search.n + ' cartes' : 'une carte'}${spec.filter ? ' « ' + FILTER_FR(spec.filter) + ' »' : ''} parmi les ${top.length} du dessus → ${DFR[o.dest]}`;
     const any = top.some((id) => matchSearch(s, s.cards[id], p.search));
     L(s, pid, `🔎 ${pn(s, pid)} regarde les ${top.length} cartes du dessus de sa bibliothèque : ${p.search.label}${any ? '' : ' (aucune carte valide)'}.`, [], 'sys');
@@ -1869,6 +2016,7 @@
     if (dest === 'fb') { c.mayPlay = { pid, until: 'turn', n: s.turn ? s.turn.n : 0, flashback: true, cost: (s.db[c.key] || {}).cost || '' }; L(s, pid, `§0 gagne flashback jusqu'à la fin du tour (affichée à côté de la main).`, [c.key]); }
     else if (dest === 'top') { p.zones.library.splice(loc.i, 1); sp.toTop.push(id); }
     else if (dest === 'bf' || dest === 'bft') { St().moveCard(s, pid, id, { zone: 'battlefield', pid }, true); if (dest === 'bft') c.tapped = !(sp.untap4 && p.zones.battlefield.filter((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land')).length >= 4); L(s, pid, `${pn(s, pid)} met §0 sur le champ de bataille${c.tapped ? ' engagé(e)' : ''}.`, [c.key]); }
+    else if (dest === 'hide') { St().moveCard(s, pid, id, { zone: 'exile' }, true); c.faceDown = true; const hs = sp.hideSrc && s.cards[sp.hideSrc]; if (hs) hs.hideId = id; L(s, pid, `${pn(s, pid)} exile une carte face cachée (Dissimulation).`); }
     else if (dest === 'hand') { St().moveCard(s, pid, id, { zone: 'hand' }, true); if (!sp.reveal) L(s, pid, `${pn(s, pid)} prend une carte dans sa bibliothèque.`); else L(s, pid, `${pn(s, pid)} met §0 dans sa main.`, [c.key]); }
     else St().moveCard(s, pid, id, { zone: dest === 'gy' ? 'graveyard' : 'exile' });
     if (sp.picked >= sp.n) finishSearch(s, pid);
@@ -2088,12 +2236,68 @@
     const common = ['Human', 'Elf', 'Goblin', 'Zombie', 'Vampire', 'Dragon', 'Angel', 'Merfolk', 'Wizard', 'Soldier', 'Warrior', 'Knight', 'Cleric', 'Rogue', 'Spirit', 'Beast', 'Dinosaur', 'Cat', 'Elemental', 'Sliver', 'Demon', 'Faerie', 'Pirate', 'Squirrel', 'Rat', 'Snake', 'Sphinx', 'Hydra', 'Eldrazi', 'Phyrexian'];
     return { mine, all: [...new Set([...mine, ...common])] };
   }
+  // Choix multiple (cases à cocher) : prolifération…
+  function addMulti(s, pid, q, items, op, key) {
+    s.choices = s.choices || [];
+    s.nextCid = (s.nextCid || 0) + 1;
+    s.choices.push({ cid: 'h' + s.nextCid, pid, kind: 'multi', q, items, op, key, n: 1 });
+  }
+  const PCTR_FR2 = { xp: 'expérience', energy: 'énergie', rad: 'rad', ticket: 'ticket' };
+  // Prolifération : candidats = permanents avec des marqueurs et joueurs avec poison / marqueurs de joueur
+  function startProliferate(s, pid, key) {
+    const items = [];
+    for (const c of bfCards(s)) {
+      const ks = Object.keys(c.counters || {}).filter((k) => c.counters[k] > 0); if (!ks.length) continue;
+      const mine = c.ctrl === pid;
+      const sel = mine ? ks.some((k) => k !== '-1/-1') : ks.every((k) => k === '-1/-1' || k === 'âge');
+      items.push({ v: c.id, key: c.key, label: `${St().cardName(s, c)}${mine ? '' : ' (' + pn(s, c.ctrl) + ')'} — ${ks.map((k) => k + ' ×' + c.counters[k]).join(', ')}`, sel });
+    }
+    for (const q of living(s)) {
+      const P = s.players[q]; const parts = [];
+      if (P.poison > 0) parts.push('poison ×' + P.poison);
+      for (const k in (P.pc || {})) if (P.pc[k] > 0) parts.push((PCTR_FR2[k] || k) + ' ×' + P.pc[k]);
+      if (!parts.length) continue;
+      const sel = q === pid ? !P.poison && !(P.pc || {}).rad : !!(P.poison || (P.pc || {}).rad);
+      items.push({ v: 'p:' + q, label: `👤 ${pn(s, q)} — ${parts.join(', ')}`, sel });
+    }
+    if (!items.length) { L(s, pid, `${pn(s, pid)} prolifère, mais rien n’a de marqueur.`, [], 'sys'); return; }
+    addMulti(s, pid, 'Prolifération : choisis les permanents et joueurs qui reçoivent un marqueur de chaque type qu’ils ont déjà.', items, { op: 'prolif' }, key);
+  }
+  function answerMulti(s, ch, values) {
+    const o = ch.op || {};
+    if (o.op !== 'prolif') return;
+    const got = [];
+    for (const v of values) {
+      if (!ch.items.some((x) => x.v === v)) continue;
+      if (/^p:/.test(v)) {
+        const P = s.players[v.slice(2)]; if (!P) continue;
+        if (P.poison > 0) P.poison++;
+        for (const k in (P.pc || {})) if (P.pc[k] > 0) P.pc[k]++;
+        got.push(P.name);
+      } else {
+        const c = s.cards[v]; if (!c || zoneOf(s, c.id) !== 'battlefield') continue;
+        for (const k of Object.keys(c.counters || {})) if (c.counters[k] > 0) addCtr(s, c, k, 1);
+        got.push(St().cardName(s, c));
+      }
+    }
+    L(s, ch.pid, got.length ? `${pn(s, ch.pid)} prolifère : ${got.join(', ')}.` : `${pn(s, ch.pid)} prolifère sans rien choisir.`, [ch.key]);
+    sba(s);
+  }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
     if (o.op === 'number') {
       if (!(ch.options || []).includes(String(value))) return false;
       L(s, ch.pid, `${pn(s, ch.pid)} choisit le nombre ${value} (§0).`, [ch.key]);
       applyEffects(s, o.sub, String(o.rest).replace(/the chosen number/gi, String(value)), o.srcId ? s.cards[o.srcId] : null);
+      return true;
+    }
+    if (o.op === 'ctypeSpell' || o.op === 'colorSpell') {
+      const v = String(value || '').trim(); if (!v) return false;
+      if (o.op === 'colorSpell' && !'WUBRG'.includes(v)) return false;
+      const T = o.op === 'ctypeSpell' ? v.charAt(0).toUpperCase() + v.slice(1) : v;
+      L(s, ch.pid, `${pn(s, ch.pid)} choisit ${o.op === 'ctypeSpell' ? 'le type « ' + T + ' »' : 'la couleur ' + ({ W: 'blanc', U: 'bleu', B: 'noir', R: 'rouge', G: 'vert' })[v]} (§0).`, [ch.key]);
+      const sub = Object.assign({}, o.sub, o.op === 'ctypeSpell' ? { chosenType: T } : { chosenColor: v });
+      if (o.rest) applyEffects(s, sub, o.rest, o.srcId ? s.cards[o.srcId] : null);
       return true;
     }
     if (o.op === 'copyEnter') {
@@ -2354,7 +2558,7 @@
         let why = null;
         if (p.life <= 0) why = 'n’a plus de points de vie';
         else if (p.poison >= 10) why = 'a 10 marqueurs poison';
-        else if (Object.values(p.cmdDmg || {}).some((v) => v >= 21)) why = 'a reçu 21 blessures d’un même commandant';
+        else if (Object.values(p.cmdBy || {}).some((v) => v >= 21) || (!p.cmdBy && Object.values(p.cmdDmg || {}).some((v) => v >= 21))) why = 'a reçu 21 blessures d’un même commandant';
         else if (p.drewEmpty) why = 'a dû piocher dans une bibliothèque vide';
         if (why) { p.lost = true; L(s, null, `☠ ${p.name} ${why} et perd la partie.`, [], 'sys'); changed = true; }
       }
@@ -2657,7 +2861,11 @@
         }
         return true;
       }
-      case 'pass': pass(s, pid); return true;
+      case 'pass': {
+        const rt = (s.stack || []).find((x) => x.retarget);
+        if (rt && !a.manual) { warn(s, pid, rt.retarget === pid ? 'Choisis d’abord les nouvelles cibles de §0 (bouton sur la pile).' : `${pn(s, rt.retarget)} doit d’abord choisir les nouvelles cibles de §0.`, [rt.key]); return true; }
+        pass(s, pid); return true;
+      }
       case 'pmode': p.pmode = ['auto', 'full', 'fast'].includes(a.mode) ? a.mode : 'auto'; return true;
       case 'skipTurn': {
         p.skipTurn = t.n;
@@ -2691,6 +2899,7 @@
           return true;
         }
         if (ch && ch.kind === 'pick') { if (ch.pid !== pid) return true; if (answerPick(s, ch, a.value)) s.choices = s.choices.filter((x) => x !== ch); return true; }
+        if (ch && ch.kind === 'multi') { if (ch.pid !== pid) return true; s.choices = s.choices.filter((x) => x !== ch); answerMulti(s, ch, Array.isArray(a.values) ? a.values : []); return true; }
         choose(s, pid, a.cid, a.id); return true;
       }
       case 'tapMana': {
@@ -2703,7 +2912,8 @@
         return true;
       }
       case 'setTargets': {
-        const it = s.stack.find((x) => x.sid === a.sid); if (!it || it.ctrl !== pid) return true;
+        const it = s.stack.find((x) => x.sid === a.sid); if (!it || (it.ctrl !== pid && it.retarget !== pid)) return true;
+        delete it.retarget;
         const list = (a.targets || []).slice(0, 10).filter((x) => {
           if (!x.id) return true;
           const c = s.cards[x.id]; if (!c) return false;
@@ -2758,6 +2968,17 @@
         if (ab.tap) c.tapped = true;
         if (ab.payLife) { p.life -= ab.payLife; paid.push(ab.payLife + ' PV payés'); }
         if (ab.loyalty !== undefined || ab.loyX) { c.counters['loyauté'] = (c.counters['loyauté'] || 0) + loyD; c.loyTurn = t.n; }
+        // « Choose a color. Add … of that color equal to your devotion / for each charge counter » (Nykthos, Queen's Diamond…)
+        const chc = ab.mana && ab.effect.match(/^Choose a color\. Add (?:an amount of mana of that color equal to your devotion to that color|one mana of that color for each (\w+) counter on CARDNAME)/i);
+        if (chc) {
+          const col = 'WUBRG'.includes(a.color) ? a.color : 'G';
+          let n = 0;
+          if (chc[1]) n = (c.counters || {})[chc[1].toLowerCase()] || 0;
+          else for (const o of bfCards(s)) if (o.ctrl === pid) for (const sym of String(info(s.db, o).cost || '').matchAll(/\{([^}]+)\}/g)) if (sym[1].toUpperCase().includes(col)) n++;
+          p.pool[col] = (p.pool[col] || 0) + n;
+          L(s, pid, `${p.name} active §0 : ${n} mana {${col}}${chc[1] ? '' : ' (dévotion)'}.`, [c.key], 'tap');
+          return true;
+        }
         if (ab.mana) {
           const u = parseManaEffect(ab.effect);
           const got = u ? addMana(s, pid, u, a.color) : '';
@@ -2906,7 +3127,7 @@
   function coverage(db, key) {
     const z = () => ({ library: [], hand: [], graveyard: [], battlefield: [], exile: [], command: [] });
     const s = { db, cards: {}, stack: [], order: ['a', 'b'], turn: { pid: 'a' }, log: [], players: { a: { name: 'A', life: 40, zones: z() }, b: { name: 'B', life: 40, zones: z() } } };
-    const i = info(db, { key, level: 99 }); // Classes : on vérifie les capacités de tous les niveaux
+    const i = info(db, { key, level: 99, counters: { charge: 99 } }); // Classes : on vérifie les capacités de tous les niveaux
     const out = { name: i.name, manual: [], trigUnknown: [], other: [] };
     const dry = (text) => { const it = { ctrl: 'a', targets: [], key, x: 0, dry: true, dryOut: [] }; try { applyEffects(s, it, text, null); } catch (e) { it.dryOut.push('(erreur) ' + text); } return it.dryOut; };
     if (/\b(Instant|Sorcery)\b/.test(i.type)) {
@@ -2921,7 +3142,7 @@
       const l2 = l.replace(/^[A-Z][\w' -]{2,30} — /, '');
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2)) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
-      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^\/\/$|enters(?: the battlefield)? tapped|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|\d+) \+1\/\+1 counters? on it/i.test(l)) continue;
+      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^\/\/$|enters(?: the battlefield)? tapped|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|\d+) \+1\/\+1 counters? on it/i.test(l)) continue;
       if (/^[^:"]{1,90}:/.test(l) || Object.keys(parseKw(l)).length || parseStatics(l).length || parseRuleMods(l).length || /^\(.*\)$/.test(l) || /^Equip\b/i.test(l)) continue;
       out.other.push(l);
     }
