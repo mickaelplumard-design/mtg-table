@@ -29,6 +29,8 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
   « ☰ Plus… » (= clic droit) ; toucher à côté ferme ; glisser pour jouer / déplacer. Pendant un choix (cible, attaque,
   blocage, défausse), le toucher agit directement. Ailleurs (salon, historique) : appui long pour voir la carte.
 - « Ajouter à l'écran d'accueil » (manifest.json) : le site s'ouvre comme une appli, sans barre du navigateur.
+- Codes de salle : mots français de 5 lettres sans accent (TABLE, NEIGE…), jamais un code déjà annoncé ; majuscules ou
+  minuscules acceptées. Une partie supprimée est annoncée fermée et masquée localement 10 min.
 - Pile vide masquée (elle réapparaît pendant qu'on glisse une carte, pour pouvoir y déposer un sort).
   Filtre : « Mes decks » (par défaut), « Tous les decks », « Decks de Yuuki »…
   Propriété par pseudo : un deck appartient au pseudo qui l'a publié en premier (lignes « #DECK v2 ») ;

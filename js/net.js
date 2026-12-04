@@ -27,11 +27,26 @@
     return Object.values(latest).filter((x) => !x.closed && now - x.time < 200).sort((a, b) => b.time - a.time);
   }
 
-  function genCode() {
-    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let s = ''; const r = new Uint32Array(5); crypto.getRandomValues(r);
-    for (const x of r) s += A[x % A.length];
-    return s;
+  // Code de salle : un mot français de 5 lettres sans accent (facile à dicter, majuscules ou minuscules acceptées).
+  const WORDS = ('ACIER AIGLE ALBUM AMOUR ANCRE ANGLE APPEL ARBRE ATLAS AUTEL AVION AVRIL BALAI BALLE BANDE BANJO BARON BASSE BATON '
+    + 'BELLE BERGE BIJOU BISON BLANC BLOND BOCAL BONUS BOSSE BOTTE BOULE BRAVE BRISE BRUME CACAO CADRE CALME CANAL CAPOT CARTE '
+    + 'CHAMP CHANT CHAOS CHIEN CHOIX CIDRE CLAIR CLOWN COBRA COMTE CONTE CORDE CORNE CORPS COTON COUDE COUPE COURS CRABE CYGNE '
+    + 'DANSE DATTE DELTA DEMON DIGUE DINDE DISCO DIVAN DOIGT DOUCE DRAME DUVET ELFES ENCRE ENVOL FABLE FARCE FAUVE FERME FIBRE '
+    + 'FLEUR FORCE FORGE FOUET FRITE FROID FRUIT GALET GANTS GARDE GIVRE GLACE GLOBE GOMME GORGE GRAIN GRAND GUIDE HACHE HAMAC '
+    + 'HARPE HERBE HIBOU HUILE HUTTE IGLOO IMAGE JOKER JOUET JUPON KAYAK KOALA LAINE LAMPE LANCE LAPIN LARGE LASER LIBRE LILAS '
+    + 'LIMON LINGE LISTE LIVRE LOGIS LOTUS LOUPE LUTIN MAGES MAGIE MAIRE MARGE MATCH MELON MERLE MINCE MONDE MORSE MOULE NACRE '
+    + 'NEIGE NINJA NOBLE NOEUD NOYAU NUAGE OASIS OLIVE OMBRE ONCLE ONGLE ORAGE ORDRE ORGUE PACTE PANDA PATTE PAUSE PERLE PHARE '
+    + 'PIANO PINCE PISTE PIXEL PLAGE PLUIE PLUME POCHE POIRE POMME PONEY PORTE POUCE POULE PRUNE PUITS PUNCH QUART RADAR RADIO '
+    + 'RANCH RAYON REINE RENNE ROBOT ROCHE ROMAN RONDE ROUGE ROUTE RUCHE RUGBY RUNES SABLE SABRE SALON SALSA SAUGE SAULE SCORE '
+    + 'SELLE SIGNE SINGE SIROP SOLDE SONDE SOUPE SPORT STADE STYLO SUCRE SUITE SUPER TABLE TALON TANGO TAPIS TARTE TASSE TEMPS '
+    + 'TENTE TERRE TIGRE TITAN TITRE TOAST TORSE TOTEM TRAIN TRIBU TROLL TRONC TUYAU ULTRA USINE VAGUE VALSE VERRE VIGNE VILLE '
+    + 'VOILE WAGON YACHT ZESTE').split(' ');
+  console.assert(WORDS.every((w) => /^[A-Z]{5}$/.test(w)), 'WORDS : mots de 5 lettres attendus');
+  // exclude : codes déjà pris (salles annoncées, parties sauvegardées)
+  function genCode(exclude) {
+    const free = WORDS.filter((w) => !(exclude && exclude.has(w)));
+    const r = new Uint32Array(1); crypto.getRandomValues(r);
+    return (free.length ? free : WORDS)[r[0] % (free.length || WORDS.length)];
   }
 
   // opts: {code?, pid, name, state?, onState(view, db), onStatus(text, kind)}
@@ -240,7 +255,8 @@
     }
   }
   function writeSave(code, entry) { const all = readSaves(); all[code] = entry; writeSaves(all); }
-  function forgetSave(code) { const all = readSaves(); delete all[code]; writeSaves(all); }
+  // Partie supprimée : on l'annonce fermée, sinon elle resterait affichée dans « Parties en cours » quelques minutes
+  function forgetSave(code) { const all = readSaves(); delete all[code]; writeSaves(all); announce({ code, closed: true }); }
   function savedGames() { return Object.values(readSaves()).sort((a, b) => b.t - a.t); }
   function savedHost(code) { const all = savedGames(); return code ? all.find((x) => x.code === code) || null : all[0] || null; }
 

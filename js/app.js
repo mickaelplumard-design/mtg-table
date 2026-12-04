@@ -168,6 +168,7 @@
     const prev = state && state.hostPid && state.players[state.hostPid];
     const name = prev ? prev.name : getName(); if (!name) return;
     if (prev) setPid(state.hostPid);
+    if (!code) code = MT.Net.genCode(new Set([...lastRooms.map((r) => r.code), ...MT.Net.savedGames().map((g) => g.code)])); // mot pas déjà pris
     net = MT.Net.host({ code, state, pid: PID, name, onState, onStatus: status });
     history.replaceState(null, '', location.pathname);
   }
@@ -189,11 +190,12 @@
   $('#joinBtn').onclick = () => joinRoom($('#codeInput').value, false);
 
   // Salles annoncées (ouvertes ou en cours) : liste sur l'accueil, actualisée toutes les 20 s
-  let roomsTimer = null;
+  let roomsTimer = null, lastRooms = [];
   async function refreshRooms() {
     if ($('#home').hidden) return;
     let rooms;
     try { rooms = await MT.Net.listRooms(); } catch (e) { rooms = []; }
+    lastRooms = rooms;
     const last = LS.get('mt.lastjoin', null);
     const saves = MT.Net.savedGames();
     const plTxt = (names, host) => names.map((n) => esc(n) + (n === host ? ' <span class="muted">(hôte)</span>' : '')).join(', ') || '-';
@@ -210,7 +212,8 @@
     }).join('');
     // 2) Salles ouvertes par d'autres
     const mineCodes = new Set(saves.map((g) => g.code));
-    const othersHTML = rooms.filter((r) => !mineCodes.has(r.code)).map((r) => {
+    const gone = LS.get('mt.gone', {}); // parties supprimées ici : masquées même si leur annonce « fermée » n'a pas pu partir
+    const othersHTML = rooms.filter((r) => !mineCodes.has(r.code) && !(Date.now() - (gone[r.code] || 0) < 10 * 60000)).map((r) => {
       const inGame = r.phase === 'game';
       const back = last && last.code === r.code;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="warn">partie en cours (tour ${+r.turn || 1})</span>` : '<span class="ok">salle ouverte</span>'}
@@ -224,7 +227,11 @@
     const rs = e.target.closest('[data-rresume]'), del = e.target.closest('[data-rdel]');
     if (rs) { const g = MT.Net.savedHost(rs.dataset.rresume); if (g) { clearInterval(roomsTimer); startHost(g.code, g.state); } return; }
     if (del) {
-      if (confirm(`Supprimer la partie sauvegardée ${del.dataset.rdel} ? Elle ne pourra plus être reprise.`)) { MT.Net.forgetSave(del.dataset.rdel); refreshRooms(); }
+      if (confirm(`Supprimer la partie sauvegardée ${del.dataset.rdel} ? Elle ne pourra plus être reprise.`)) {
+        MT.Net.forgetSave(del.dataset.rdel);
+        const gone = LS.get('mt.gone', {}); for (const k in gone) if (Date.now() - gone[k] > 10 * 60000) delete gone[k];
+        gone[del.dataset.rdel] = Date.now(); LS.set('mt.gone', gone); refreshRooms();
+      }
       return;
     }
     if (j) { $('#codeInput').value = j.dataset.rjoin; joinRoom(j.dataset.rjoin, false); }
