@@ -17,10 +17,15 @@ répondre en français, réponses courtes. README.md = liste détaillée des fon
 - Vérif. syntaxe : `new Function(texte)` sur chaque fichier JS modifié.
 
 ## Mettre en ligne (GitHub Pages)
-`$u=[Environment]::GetEnvironmentVariable('GITHUB_TOKEN','User'); if ($u) { $env:GITHUB_TOKEN=$u; powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\gapal\mtg-table\deploy.ps1 }`
+`$u=[Environment]::GetEnvironmentVariable('GITHUB_TOKEN','User'); if ($u) { $env:GITHUB_TOKEN=$u; powershell -NoProfile -ExecutionPolicy Bypass -File "H:\Mon Drive\MTG\mtg-table\deploy.ps1" }`
 Ne jamais demander ni utiliser un jeton collé dans la conversation.
 
 ## Économie de tokens
 - Lire des extraits ciblés (Grep + Read avec offset/limit), jamais app.js / rules.js en entier.
 - Tests navigateur seulement pour ce qui touche l'interface ou les règles ; sinon vérif. syntaxe et mise en ligne.
 - Mettre à jour README.md en quelques lignes à chaque lot.
+
+## À faire (installation PC maison, prévue le 2026-12-05)
+- Créer la variable utilisateur GITHUB_TOKEN avec l'utilisateur (il la saisit lui-même, jamais dans le chat).
+- Vérifier la lettre du Google Drive : si ce n'est pas H:, corriger les chemins dans ce fichier et dans .claude\launch.json.
+- Puis supprimer cette section.

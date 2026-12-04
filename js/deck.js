@@ -238,14 +238,15 @@
     // 3) version française de chaque carte anglaise
     let done = 0;
     const total = enFound.size + frDirect.size;
-    for (const [k, en] of enFound) {
-      progress(`Cartes en français… (${++done}/${total})`);
+    // En parallèle : sf() espace déjà les départs (10/s), on n'attend plus chaque réponse avant la suivante.
+    await Promise.all([...enFound].map(async ([k, en]) => {
       const e = todo.find((t) => norm(t.name) === k);
       let fr;
       try { fr = await frenchPrint(en, e && e.set); } catch (err) { fr = undefined; }
+      progress(`Cartes en français… (${++done}/${total})`);
       const d = withFr(en, fr);
       cache.db[d.key] = d; cache.names[k] = d.key; byName.set(k, d.key);
-    }
+    }));
     for (const [k, fr] of frDirect) {
       progress(`Cartes en français… (${++done}/${total})`);
       // Les cartes non anglaises de Scryfall contiennent aussi le texte Oracle anglais.

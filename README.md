@@ -20,7 +20,8 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - Chacun importe son deck (liste Moxfield, Archidekt, MTGO, Arena ; noms FR ou EN) et le choisit.
 - Bibliothèque de decks commune : chaque deck importé est publié (version abrégée : noms des cartes, commandant)
   dans le formulaire Google du site, et chacun relit la feuille (toutes les 5 min). Les decks de Micka sont donc
-  disponibles même quand Micka n'est pas là ; les cartes sont rechargées depuis Scryfall au moment de choisir le deck.
+  disponibles même quand Micka n'est pas là ; les cartes sont rechargées depuis Scryfall au moment de choisir le deck
+  (versions françaises demandées en parallèle, ~10 par seconde : rapide même sur téléphone).
   Filtre : « Mes decks » (par défaut), « Tous les decks », « Decks de Yuuki »…
   Propriété par pseudo : un deck appartient au pseudo qui l'a publié en premier (lignes « #DECK v2 ») ;
   avec le même pseudo (sur n'importe quel appareil), on le voit dans « Mes decks » et on peut le supprimer.
@@ -74,6 +75,7 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - Onglet « 💬 Questions » (panneau de droite) : questions de règles (ou autre) à Gemini (`js/ask.js`),
   gratuit pour les joueurs : la clé Gemini (Google AI Studio) est cachée dans un relais Cloudflare Worker
   (`relais/gemini-worker.js`, secret `GEMINI_KEY`) dont l'adresse va dans `RELAY` en haut de `js/ask.js` ;
+  modèles Gemini essayés dans l'ordre de `MODELS` (flash puis flash-lite) ; si Gemini échoue, le relais passe à ChatGPT (`gpt-5-mini`) quand le secret `CHATGPT_Key` existe ;
   case « Joindre l'état de la partie » (PV, cartes en jeu, sa main, la pile).
 - Main : glisser une carte à gauche / à droite pour la ranger (aussi pendant les mulligans).
 - Placement automatique : créatures en haut, artefacts / enchantements / autres au milieu, terrains en bas.
