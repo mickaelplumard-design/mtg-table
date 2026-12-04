@@ -523,8 +523,12 @@
         for (const line of i.text.split('\n')) if (/\bAdd\b/.test(line)) for (const m of line.matchAll(/\{([WUBRG])\}/g)) set.add(m[1]);
         cols = set.size;
       }
+      // Par nombre de couleurs produites : à nombre égal, artefact « simple » d'abord, puis terrain, puis artefact
+      // à effet en plus (sacrifice, perte de vie, blessures…) ; les créatures à mana en tout dernier.
       const cre = isCreature(s.db, c), land = isType(s.db, c, 'Land'), art = isType(s.db, c, 'Artifact');
-      return (srcRank[id] = (art && !cre && !land ? 0 : land && !cre ? 10 : cre ? 40 : 30) + cols);
+      const side = i.text.split('\n').some((l) => /\bAdd\b/.test(l) && /Sacrifice|Pay \d+ life|pay \d+ life|damage|lose \d+ life|counter/i.test(l));
+      const sub = cre ? 9 : art && !land && !side ? 0 : land ? 1 : art ? 2 : 3;
+      return (srcRank[id] = (cre ? 100 : 0) + cols * 10 + sub);
     };
     const score = (u) => (u.pool ? 0 : 10 + rankOf(u.src) * 10) + u.o.length;
     function dfs(k) {
@@ -542,8 +546,8 @@
     const tapping = new Set(assign.filter((i) => i >= 0 && units[i].src).map((i) => units[i].src));
     const free = units.map((u, i) => i).filter((i) => !used[i]).sort((a, b) => {
       const A = units[a], B = units[b];
-      const sa = (A.pool ? 0 : tapping.has(A.src) ? 1 : 2) * 1000 + (A.pool ? 0 : rankOf(A.src) * 10) + (A.o.length === 1 && A.o[0] === 'C' ? 0 : A.o.length);
-      const sb = (B.pool ? 0 : tapping.has(B.src) ? 1 : 2) * 1000 + (B.pool ? 0 : rankOf(B.src) * 10) + (B.o.length === 1 && B.o[0] === 'C' ? 0 : B.o.length);
+      const sa = (A.pool ? 0 : tapping.has(A.src) ? 1 : 2) * 100000 + (A.pool ? 0 : rankOf(A.src) * 10) + (A.o.length === 1 && A.o[0] === 'C' ? 0 : A.o.length);
+      const sb = (B.pool ? 0 : tapping.has(B.src) ? 1 : 2) * 100000 + (B.pool ? 0 : rankOf(B.src) * 10) + (B.o.length === 1 && B.o[0] === 'C' ? 0 : B.o.length);
       return sa - sb;
     });
     for (let g = 0; g < generic; g++) { const i = free[g]; used[i] = true; if (units[i].src) tapping.add(units[i].src); }
@@ -2742,6 +2746,9 @@
     if (!p || p.lost || !p.deck) return true;
     if (s.stack.some((x) => x.ctrl === pid && x.needT)) return false;
     const mode = p.pmode || 'auto';
+    // « Ne pas m'arrêter quand un adversaire joue » : ce que jouent les adversaires se résout sans rien me demander
+    if (p.autoOpp && s.stack.length && s.stack[s.stack.length - 1].ctrl !== pid) return true;
+    if (p.autoOpp && !s.stack.length && pid !== s.turn.pid) return true;
     if (s.stack.length) {
       if (mode === 'full') return false;
       const top = s.stack[s.stack.length - 1];
@@ -2897,6 +2904,7 @@
         pass(s, pid); return true;
       }
       case 'pmode': p.pmode = ['auto', 'full', 'fast'].includes(a.mode) ? a.mode : 'auto'; return true;
+      case 'autoOpp': p.autoOpp = !!a.on; return true;
       case 'skipTurn': {
         p.skipTurn = t.n;
         // Déjà à la déclaration des attaquants : on n'attaque pas.

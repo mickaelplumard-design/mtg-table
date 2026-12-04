@@ -76,7 +76,9 @@
   // Est-ce mon deck ? (créé sur cet appareil, ou même pseudo que moi)
   const norm = (x) => String(x || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const myName = () => { try { return JSON.parse(localStorage.getItem('mt.name')) || ''; } catch (e) { return ''; } };
-  const owns = (d, name) => !!d && (d.authorUid === uid() || (!!norm(name) && norm(d.author) === norm(name)));
+  // Un deck appartient au pseudo qui l'a publié ; l'appareil ne compte que pour les decks sans pseudo
+  // (sinon, en changeant de pseudo sur le même ordinateur, on verrait les decks de l'ancien pseudo).
+  const owns = (d, name) => !!d && (d.author && norm(name) ? norm(d.author) === norm(name) : d.authorUid === uid());
   function remove(id, name) {
     const i = decks.findIndex((d) => d.id === id); if (i < 0) return null;
     const d = decks[i];

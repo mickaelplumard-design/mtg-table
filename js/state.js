@@ -287,7 +287,7 @@
     // Pendant les mulligans, on ne peut que garder / refaire sa main (et mettre des cartes au-dessous).
     if (s.phase === 'game' && s.turn && s.turn.step === 'mulligan') {
       const okMove = a.type === 'move' && a.to && a.to.zone === 'library' && locate(s, a.id) && locate(s, a.id).zone === 'hand' && locate(s, a.id).pid === pid;
-      if (!['keep', 'mulligan', 'chat', 'roll', 'coin', 'start', 'toLobby', 'pmode', 'setArt', 'setArts', 'setLife', 'dieRoll', 'chooseFirst'].includes(a.type) && !okMove) {
+      if (!['keep', 'mulligan', 'chat', 'roll', 'coin', 'start', 'toLobby', 'pmode', 'autoOpp', 'setArt', 'setArts', 'setLife', 'dieRoll', 'chooseFirst'].includes(a.type) && !okMove) {
         s.lastWarn = { pid, msg: 'Attends la fin des mulligans : garde ta main ou fais un mulligan d’abord.', t: Date.now() };
         return;
       }
@@ -319,7 +319,7 @@
   }
 
   // ---------- Mode strict ----------
-  const FREE = ['keep', 'pass', 'pmode', 'skipTurn', 'cast', 'choose', 'tapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
+  const FREE = ['keep', 'pass', 'pmode', 'autoOpp', 'skipTurn', 'cast', 'choose', 'tapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
     'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'forceEnd', 'concede', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   function strictOk(s, pid, a) {
     if (FREE.includes(a.type)) return true;
@@ -337,7 +337,7 @@
 
   // ---------- Annuler ----------
   const PCTR_FR = { xp: 'Marqueurs expérience', energy: 'Énergie', rad: 'Marqueurs rad', ticket: 'Tickets' };
-  const NOHIST = ['chat', 'pmode', 'undo', 'undoAnswer', 'setArt', 'setArts', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'keep', 'mulligan', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
+  const NOHIST = ['chat', 'pmode', 'autoOpp', 'undo', 'undoAnswer', 'setArt', 'setArts', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'keep', 'mulligan', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   const HIST = new WeakMap(); let histId = 0;
   const hist = (s) => { let h = HIST.get(s); if (!h) { h = []; HIST.set(s, h); } return h; };
   function snapshot(s) { const o = {}; for (const k in s) if (k !== 'db' && k !== 'log' && k !== 'seq' && k !== '_man' && k !== 'undoReq') o[k] = s[k]; return JSON.stringify(o); }

@@ -41,6 +41,7 @@
     const state = opts.state || S.create();
     const conns = new Map(); // pid -> {conn, sent:Set}
     let peer, tries = 0, saveTimer = null, closed = false;
+    let viewPid = opts.pid; // mode solo : siège joué en ce moment sur cet ordinateur
     S.addPlayer(state, opts.pid, opts.name);
     state.hostPid = opts.pid;
     state.spectators = {};
@@ -85,7 +86,8 @@
         if (!c.conn.open) continue;
         try { c.conn.send({ t: 'state', s: S.viewFor(state, pid), db: dbDelta(c.sent) }); } catch (e) { console.warn(e); }
       }
-      opts.onState(S.viewFor(state, opts.pid), state.db);
+      if (!state.players[viewPid]) viewPid = opts.pid;
+      opts.onState(S.viewFor(state, viewPid), state.db);
       save();
       maybeAnnounce(false);
     }
@@ -155,7 +157,22 @@
     setTimeout(broadcast, 0);
     return {
       code, isHost: true,
-      dispatch(a) { touch(); S.apply(state, opts.pid, a, opts.pid); broadcast(); },
+      dispatch(a) { touch(); S.apply(state, ['start', 'toLobby', 'setLife', 'setMull', 'setStrict'].includes(a && a.type) ? opts.pid : viewPid, a, opts.pid); broadcast(); },
+      // Mode solo (test) : un 2ᵉ joueur joué depuis cet ordinateur ; on passe de l'un à l'autre
+      addLocal(name) {
+        const pid = opts.pid + '_2';
+        if (!S.addPlayer(state, pid, name)) return null;
+        state.players[pid].local = true; state.players[pid].online = true;
+        broadcast(); return pid;
+      },
+      removeLocal() {
+        const pid = opts.pid + '_2'; if (!state.players[pid] || state.phase === 'game') return;
+        if (S.removePlayer) S.removePlayer(state, pid); else { state.order = state.order.filter((q) => q !== pid); delete state.players[pid]; }
+        viewPid = opts.pid; broadcast();
+      },
+      localPids() { return state.order.filter((q) => q === opts.pid || (state.players[q] && state.players[q].local)); },
+      setView(pid) { if (state.players[pid] && (pid === opts.pid || state.players[pid].local)) { viewPid = pid; broadcast(); } },
+      get viewPid() { return viewPid; },
       shareDecks(list) { for (const [, c] of conns) if (c.conn.open) sendDecks(c.conn, list); },
       close() { closed = true; clearInterval(annEvery); clearTimeout(annTimer); announce({ code, closed: true }); try { peer.destroy(); } catch (e) { /* ignore */ } },
       forget() { forgotten = true; forgetSave(code); },

@@ -60,6 +60,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - Clic droit sur sa bibliothèque → « 📋 Voir la liste de mon deck » : cartes restantes (deck − cartes vues ailleurs) ou tout le deck.
 - Recherche dans le cimetière, l'exil, la bibliothèque et la liste du deck : nom, type ou texte, en français ou en anglais,
   même partiel (« drag », « the ur », « art », « vol », « si ce dragon »).
+- Mode solo (test) : au salon, l'hôte clique « 🧪 Jouer seul (test) » : un 2ᵉ joueur est joué depuis le même
+  ordinateur (choisir le deck de chacun avec les boutons de joueur). En partie, la vue passe toute seule au joueur
+  qui doit agir (case « auto »), ou à la main avec les boutons 🧪 de la barre du haut.
+- « Mes decks » = decks publiés avec son pseudo (en changeant de pseudo, les decks de l'ancien pseudo passent dans « Decks de … »).
+- Zoom : bulles d'explication des mots-clés à droite de la carte (texte de la carte + mots-clés donnés par d'autres cartes) ;
+  ← → pendant le zoom d'une de ses cartes : illustration précédente / suivante (aussi au salon, dans la liste d'un deck).
+- Options : « Ne pas m'arrêter quand un adversaire joue » = les sorts et capacités adverses se résolvent sans rien demander ;
+  les arrêts (auto / partout / rapide) sont dans le même menu.
+- Paiement automatique : à nombre de couleurs égal, artefacts simples, puis terrains, puis artefacts à effet en plus
+  (Talisman, Trésor…) ; d'abord ce qui ne produit qu'une couleur (ou incolore), puis 2, puis 3… ; créatures à mana en dernier.
 - Rappels « 📜 » : une phrase par effet actif (« Tu peux lancer tes Dragons et artefacts comme s'ils avaient le flash »),
   sans doublon pour les copies (jetons).
 
