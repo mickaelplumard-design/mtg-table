@@ -735,7 +735,8 @@
         switch (t.ev) {
           case 'allyAttacks': return `quand ${ff ? 'un ' + ff : 'une de tes créatures'}${f.minPow ? ' (force ≥ ' + f.minPow + ')' : ''} attaque`;
           case 'youAttack': return 'quand tu attaques';
-          case 'creatureEtb': return `quand ${f.another ? 'une autre' : 'une'} créature${f.you ? ' à toi' : ''}${f.minPow ? ' de force ≥ ' + f.minPow : ''} arrive`;
+          case 'creatureEtb': return `quand ${f.another ? 'une autre' : 'une'} ${f.filter ? esc(TYPE_FR[f.filter.charAt(0).toUpperCase() + f.filter.slice(1)] || f.filter) : 'créature'}${f.you ? ' à toi' : ''}${f.minPow ? ' de force ≥ ' + f.minPow : ''} arrive`;
+          case 'allyCdmg': return `quand ${f.filter ? 'un ' + esc(TYPE_FR[f.filter.charAt(0).toUpperCase() + f.filter.slice(1)] || f.filter) : 'une créature'} à toi blesse un joueur`;
           case 'creatureDies': return `quand ${f.another ? 'une autre' : 'une'} créature${f.you ? ' à toi' : ''} meurt`;
           case 'cast': return `quand tu lances un sort${ff ? ' « ' + ff + ' »' : ''}`;
           case 'landfall': return 'quand un terrain arrive sous ton contrôle';
