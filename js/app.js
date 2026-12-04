@@ -527,6 +527,7 @@
       if (r.p !== P || r.t !== T || isNaN(P)) pt = `<span class="ptbox ${r.p > P || r.t > T ? 'up' : r.p < P || r.t < T ? 'down' : ''}">${r.p}/${r.t}</span>`;
       if (c.damage) pt += `<span class="dmg" title="Blessures marquées">💥${c.damage}</span>`;
       if (c.sick && !R().kwOf(shim(), c).haste && V.turn && c.ctrl === V.turn.pid) pt += '<span class="zzz" title="Mal d’invocation">zz</span>';
+      pt += kwTagsHTML(c);
     }
     if (c.phased) cls.push('phased');
     if (where === 'alt' && d) { const a = altOf(id); const w = a && a.ways[0]; cls.push('alt'); if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
@@ -536,6 +537,31 @@
     return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''} style="${style}">${faceHTML(c, d)}${where === 'bf' ? countersHTML(c) + pt + tag : ''}${(extra && extra.inner) || ''}</div>`;
   }
 
+  // Marqueurs du joueur : affichés seulement s'il en a (clic : +1, clic droit : −1) ; « ＋ » pour en ajouter
+  const PCTR = [['poison', 'Marqueurs poison (10 = défaite)'], ['xp', 'Marqueurs expérience'], ['energy', 'Énergie {E}'], ['rad', 'Marqueurs rad (meule à ton premier écran principal)'], ['ticket', 'Tickets']];
+  const PCTR_IC = { xp: '⭐', energy: '⚡', rad: '☢', ticket: '🎟' };
+  const pcVal = (p, k) => (k === 'poison' ? p.poison : (p.pc && p.pc[k])) || 0;
+  function playerCtrsHTML(p, pid) {
+    const chips = PCTR.filter(([k]) => pcVal(p, k) > 0).map(([k, t]) => `<span class="chip pctr pc-${k}" data-pc="${k}" data-pid="${pid}" title="${esc(t)} — clic : +1, clic droit : −1">${k === 'poison' ? POISON_SVG : PCTR_IC[k]}<b>${pcVal(p, k)}</b></span>`).join('');
+    return `${chips}<button class="chip pc-add" data-pcadd="${pid}" title="Ajouter un marqueur au joueur (poison, expérience, énergie, rad, tickets)">＋</button>`;
+  }
+  // Étiquettes des mots-clés d'une créature en jeu (icône + abréviation ; le nom complet au survol)
+  const KW_TAG = [['flying', '🪽', 'Vol', 'Vol'], ['reach', '🕸', 'Port', 'Portée'], ['haste', '⚡', 'Célé', 'Célérité'], ['vigilance', '👁', 'Vigi', 'Vigilance'],
+    ['trample', '🦶', 'Piét', 'Piétinement'], ['first strike', '🗡', 'Init', 'Initiative'], ['double strike', '⚔', 'Dbl', 'Double initiative'], ['deathtouch', '☠', 'Mort', 'Contact mortel'],
+    ['lifelink', '💗', 'Lien', 'Lien de vie'], ['menace', '👹', 'Men', 'Menace'], ['indestructible', '💎', 'Indes', 'Indestructible'], ['hexproof', '🛡', 'Talis', 'Défense talismanique'],
+    ['shroud', '🌫', 'Linc', 'Linceul'], ['ward', '🔰', 'Ward', 'Protection (ward)'], ['defender', '🧱', 'Déf', 'Défenseur'], ['infect', '🧪', 'Inf', 'Infection'],
+    ['wither', '🥀', 'Flét', 'Flétrissure'], ['prowess', '🔥', 'Prou', 'Prouesse'], ['unblockable', '👻', 'Imbl', 'Ne peut pas être bloquée'], ['regen', '♻', 'Régé', 'Bouclier de régénération']];
+  function kwTagsHTML(c) {
+    let kw = {}; try { kw = R().kwOf(shim(), c) || {}; } catch (e) { return ''; }
+    const i = R().info(DB, c);
+    if ((i.rmods || []).some((m) => m.k === 'ward')) kw.ward = true;
+    if (c.regen > 0) kw.regen = true;
+    const tags = KW_TAG.filter(([k]) => kw[k]);
+    if (!tags.length) return '';
+    const max = 4, shown = tags.length > max ? tags.slice(0, max - 1) : tags;
+    const all = tags.map((t) => t[3]).join(', ');
+    return `<span class="kwtags" title="${esc(all)}">${shown.map(([, ic, ab, full]) => `<span class="kwt" title="${esc(full)}"><i>${ic}</i><b>${ab}</b></span>`).join('')}${tags.length > max ? `<span class="kwt more" title="${esc(all)}">+${tags.length - shown.length}</span>` : ''}</span>`;
+  }
   // ---------- Table de jeu ----------
   function boardHTML(pid, mine) {
     const p = V.players[pid], z = p.zones;
@@ -548,7 +574,7 @@
       <div class="bhead">
         <span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}${active ? '<span class="chip" style="color:var(--accent)">son tour</span>' : ''}${V.prio && V.prio.pid === pid ? '<span class="chip prio">priorité</span>' : ''}
         <span class="life" title="Points de vie (Maj+clic : ±5)"><button data-life="-1" data-pid="${pid}">−</button><b>${p.life}</b><button data-life="1" data-pid="${pid}">+</button></span>
-        <span class="life poison" title="Marqueurs poison"><button data-poison="-1" data-pid="${pid}">−</button><b class="${p.poison ? 'on' : ''}">${POISON_SVG}${p.poison}</b><button data-poison="1" data-pid="${pid}">+</button></span>
+        ${playerCtrsHTML(p, pid)}
         ${handInfo}<span class="chip">📚 ${z.library.length}</span>${cmd}
         ${V.monarch === pid ? '<span class="chip badge-gold" title="Monarque : pioche une carte à chaque étape de fin. Un joueur qui lui inflige des blessures de combat devient le monarque.">👑 Monarque</span>' : ''}
         ${V.initiative === pid ? '<span class="chip badge-gold" title="Initiative : s’aventure dans l’Undercity à son entretien. Un joueur qui lui inflige des blessures de combat la lui prend.">⚔ Initiative</span>' : ''}
@@ -570,7 +596,7 @@
   // Icône des marqueurs poison : goutte verte (symbole phyrexian stylisé)
   const POISON_SVG = '<svg class="pz" viewBox="0 0 20 24" width="14" height="17" aria-hidden="true"><path d="M10 1C10 1 2.5 10.2 2.5 15.2a7.5 7.5 0 0 0 15 0C17.5 10.2 10 1 10 1z" fill="#6fcf4a" stroke="#1d3a12" stroke-width="1.4"/><circle cx="10" cy="15.5" r="3.6" fill="none" stroke="#1d3a12" stroke-width="1.5"/><path d="M10 9.5v12" stroke="#1d3a12" stroke-width="1.5"/><ellipse cx="6.6" cy="12.5" rx="1.2" ry="2.2" fill="#d9ffc4" opacity=".7"/></svg>';
   // Accès de débogage (console) : lecture de la vue et re-rendu.
-  window.__mt = { get V() { return V; }, get DB() { return DB; }, render: () => renderGame() };
+  window.__mt = { get V() { return V; }, get DB() { return DB; }, render: () => renderGame(), feed: (v, db) => { if (!net) net = { code: 'TEST', isHost: true, send() {}, act() {}, close() {} }; onState(v, db); }, get PID() { return PID; } };
   function renderGame() {
     const m = me();
     const t = V.turn;
@@ -1409,10 +1435,16 @@
     if (e.target.closest('[data-top="home"]')) {
       e.preventDefault(); leave(); return;
     }
-    const b = e.target.closest('button, [data-open], [data-cmd], .ctr, .pile');
+    const b = e.target.closest('button, [data-open], [data-cmd], [data-pc], .ctr, .pile');
     if (!b) return;
     if (b.dataset.life) { actM({ type: 'life', pid: b.dataset.pid, d: +b.dataset.life * (e.shiftKey ? 5 : 1) }); return; }
     if (b.dataset.poison) { actM({ type: 'poison', pid: b.dataset.pid, d: +b.dataset.poison }); return; }
+    if (b.dataset.pc) { const k = b.dataset.pc; actM(k === 'poison' ? { type: 'poison', pid: b.dataset.pid, d: 1 } : { type: 'pctr', pid: b.dataset.pid, k, d: 1 }); return; }
+    if (b.dataset.pcadd) {
+      const q = b.dataset.pcadd;
+      showMenu(e.clientX, e.clientY, [{ title: 'Ajouter un marqueur à ' + V.players[q].name }, ...PCTR.map(([k, t]) => ({ label: `${k === 'poison' ? '🟢' : PCTR_IC[k]} ${t.replace(/ \(.*\)$/, '')} (+1)`, fn: () => actM(k === 'poison' ? { type: 'poison', pid: q, d: 1 } : { type: 'pctr', pid: q, k, d: 1 }) }))]);
+      return;
+    }
     if (b.dataset.cmd) { actM({ type: 'cmdDmg', pid: b.dataset.pid, from: b.dataset.cmd, d: 1 }); return; }
     if (b.dataset.open) { openModal({ type: 'zone', pid: b.dataset.pid, zone: b.dataset.open }); return; }
     if (b.classList.contains('ctr')) {
@@ -1596,6 +1628,12 @@
       if (m.k === 'cycling') items.push({ label: `♻ ${m.find ? 'Recycler (' + m.find + ')' : 'Recycler'} ${m.cost} : défausser${m.find ? ', chercher une carte « ' + m.find + ' »' : ' et piocher'}`, fn: () => act({ type: 'special', id, kind: 'cycling' }) });
       if (m.k === 'plot') items.push({ label: `📜 Préparer (plot ${m.cost}, lancer gratuitement à un prochain tour)`, fn: () => act({ type: 'special', id, kind: 'plot' }) });
     }
+    // Canalisation (Boseiju, Otawara…) : capacité « Discard CARDNAME » activée depuis la main.
+    if (loc.zone === 'hand' && d) R().info(DB, c).acts.forEach((ab, idx) => {
+      if (!/discard CARDNAME/i.test(ab.cost)) return;
+      const lbl = `⚡ ${ab.cost.replace(/^Channel/, 'Canalisation').replace(/Discard CARDNAME/i, 'défausser ~')} : ${ab.effect.replace(/CARDNAME/g, '~')}`;
+      items.push({ label: lbl.length > 70 ? lbl.slice(0, 68) + '…' : lbl, fn: () => activateAb(id, idx) });
+    });
     if (split && (loc.zone === 'hand' || loc.zone === 'graveyard')) {
       const halves = d.layout === 'aftermath' ? (loc.zone === 'hand' ? [0] : [1]) : loc.zone === 'hand' ? [0, 1] : [];
       for (const h of halves) items.push(castItem(`Lancer « ${split[h]} »${loc.zone === 'graveyard' ? ' depuis le cimetière (aftermath)' : ''}`, { half: h }));
@@ -1667,6 +1705,8 @@
     e.preventDefault();
     const ctr = e.target.closest('.ctr');
     if (ctr) { actM({ type: 'counter', id: ctr.closest('.card').dataset.id, k: ctr.dataset.ctr, d: -1 }); return; }
+    const pcc = e.target.closest('[data-pc]');
+    if (pcc) { const k = pcc.dataset.pc; actM(k === 'poison' ? { type: 'poison', pid: pcc.dataset.pid, d: -1 } : { type: 'pctr', pid: pcc.dataset.pid, k, d: -1 }); return; }
     const chip = e.target.closest('[data-cmd]');
     if (chip) { actM({ type: 'cmdDmg', pid: chip.dataset.pid, from: chip.dataset.cmd, d: -1 }); return; }
     const card = e.target.closest('.card[data-id]');
@@ -1807,7 +1847,7 @@
       const p = me(); const sp = p.search;
       const inGy = !!(sp && (sp.zone === 'graveyard' || sp.zone === 'hand'));
       const inHand = !!(sp && sp.zone === 'hand');
-      const lib = inGy ? p.zones[sp.zone] : p.zones.library;
+      const lib = inGy ? p.zones[sp.zone] : sp && sp.top ? p.zones.library.filter((id) => sp.top.includes(id)) : p.zones.library;
       const hadFocus = document.activeElement && document.activeElement.id === 'libQ';
       const bindBar = (fill) => {
         const q = $('#libQ'); if (!q) return;
@@ -1825,9 +1865,9 @@
           $('#libGrid').innerHTML = ids.map((id) => cardHTML(id, 'grid', { cls: valid.includes(id) ? 'match' : 'nomatch', inner: valid.includes(id) ? '<span class="okbadge">✓ valide</span>' : '' })).join('')
             || `<span class="muted">${modal.q || modal.ty !== 'valid' ? 'Aucune carte ne correspond à ce filtre.' : inGy ? (inHand ? 'Aucune carte valide dans ta main.' : 'Aucune carte valide dans ton cimetière.') : 'Aucune carte valide dans ta bibliothèque.'}</span>`;
         };
-        box.innerHTML = `<div class="mh"><h3>${inHand ? '✋ Main' : inGy ? '🪦 Cimetière' : '🔎 Recherche'} : ${esc(sp.label)}</h3>
+        box.innerHTML = `<div class="mh"><h3>${inHand ? '✋ Main' : inGy ? '🪦 Cimetière' : sp.top ? '👁 Dessus de la bibliothèque' : '🔎 Recherche'} : ${esc(sp.label)}</h3>
           <button data-close class="primary">${sp.picked ? 'Terminer' : 'Ne rien prendre'}</button></div>
-          <div class="mb"><p class="muted" style="margin-top:0">${sp.n - sp.picked > 1 ? `Encore ${sp.n - sp.picked} cartes à prendre.` : 'Clique sur la carte à prendre.'} Les cartes valides sont marquées « ✓ valide ».${inGy ? (inHand ? ' « Tout » affiche toute ta main.' : ' « Tout » affiche tout ton cimetière.') : ' La bibliothèque sera mélangée automatiquement.'}</p>
+          <div class="mb"><p class="muted" style="margin-top:0">${sp.n - sp.picked > 1 ? `Encore ${sp.n - sp.picked} cartes à prendre.` : 'Clique sur la carte à prendre.'} Les cartes valides sont marquées « ✓ valide ».${inGy ? (inHand ? ' « Tout » affiche toute ta main.' : ' « Tout » affiche tout ton cimetière.') : sp.top ? (sp.rest === 'gy' ? ' Les autres iront au cimetière.' : sp.rest ? ' Les autres iront au-dessous de la bibliothèque, dans un ordre aléatoire.' : '') : ' La bibliothèque sera mélangée automatiquement.'}</p>
           ${libBar(lib, valid)}
           <div class="grid search" id="libGrid"></div></div>`;
         fill(); bindBar(fill);

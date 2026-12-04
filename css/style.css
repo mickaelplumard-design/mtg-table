@@ -206,6 +206,21 @@ code { background: #000a; padding: 2px 8px; border-radius: 5px; letter-spacing: 
 .side-foot { padding: 8px; border-top: 1px solid var(--line); flex: none; }
 .side-foot button { width: 100%; }
 button.disabled { opacity: .55; }
+/* Marqueurs du joueur */
+.chip.pctr { cursor: pointer; display: inline-flex; align-items: center; gap: 3px; user-select: none; }
+.chip.pctr b { font-size: 13px; }
+.chip.pc-poison { color: #8fdc6a; border-color: #6fcf4a88; }
+.chip.pc-xp { color: #ffe08a; } .chip.pc-energy { color: #8fd3ff; } .chip.pc-rad { color: #b6ff6a; } .chip.pc-ticket { color: #ffb3d9; }
+.chip.pc-add { cursor: pointer; padding: 0 7px; opacity: .55; background: transparent; }
+.chip.pc-add:hover { opacity: 1; }
+/* Étiquettes de mots-clés sur les créatures */
+.kwtags { position: absolute; left: 3px; top: 14%; display: flex; flex-direction: column; gap: 2px; z-index: 3; pointer-events: auto; }
+.kwt { display: inline-flex; align-items: center; gap: 2px; background: #0b0d12e6; border: 1px solid #ffffff40; border-radius: 7px; padding: 0 4px 0 2px; font-size: 9.5px; line-height: 14px; color: #f3e9c8; white-space: nowrap; box-shadow: 0 1px 3px #000a; }
+.kwt i { font-style: normal; font-size: 10px; }
+.kwt b { font-weight: 600; }
+.kwt.more { padding: 0 4px; color: #ffd98a; }
+.board.opp .kwt b, .card.tapped .kwt b { display: none; }
+.board.opp .kwt { padding: 0 2px; }
 .card.phased { opacity: .25; filter: blur(1px) grayscale(.8); }
 #topbar .brand-mini { font-size: 15px; margin-right: 6px; }
 .chip { background: #0005; border-radius: 10px; padding: 1px 8px; color: var(--muted); font-size: 12px; }

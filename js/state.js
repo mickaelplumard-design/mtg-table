@@ -114,7 +114,7 @@
     }
     if (to.zone !== 'battlefield') {
       c.lastCounters = c.counters || {};
-      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner;
+      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false;
     } else {
       c.ctrl = dest; c.faceDown = !!to.faceDown;
       if (from.zone !== 'battlefield') { c.tapped = false; c.back = false; }
@@ -153,7 +153,7 @@
     c.mayPlay = null; c.onAdventure = false; c.foretold = 0; c.plotted = 0;
     if (zone !== 'battlefield') {
       if (c.token) { delete s.cards[id]; return; }
-      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; pid = c.owner;
+      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; pid = c.owner;
     } else {
       c.ctrl = pid; c.tapped = false;
       if (pos) { c.x = pos.x; c.y = pos.y; } else autoPlace(s, pid, c);
@@ -177,7 +177,7 @@
     s.startLife = effLife(s);
     for (const pid of s.order) {
       const p = s.players[pid];
-      Object.assign(p, { zones: emptyZones(), life: s.startLife, poison: 0, cmdDmg: {}, mulls: 0, peek: [], searching: false, handRevealed: false });
+      Object.assign(p, { zones: emptyZones(), life: s.startLife, poison: 0, pc: {}, cmdDmg: {}, mulls: 0, peek: [], searching: false, handRevealed: false });
       if (!p.deck) continue;
       for (const e of p.deck.cards) {
         for (let i = 0; i < e.n; i++) {
@@ -336,6 +336,7 @@
   }
 
   // ---------- Annuler ----------
+  const PCTR_FR = { xp: 'Marqueurs expérience', energy: 'Énergie', rad: 'Marqueurs rad', ticket: 'Tickets' };
   const NOHIST = ['chat', 'pmode', 'undo', 'undoAnswer', 'setArt', 'setArts', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'keep', 'mulligan', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   const HIST = new WeakMap(); let histId = 0;
   const hist = (s) => { let h = HIST.get(s); if (!h) { h = []; HIST.set(s, h); } return h; };
@@ -445,6 +446,16 @@
         } else log(s, pid, `${label} de ${t.name} : ${before} → ${t[field]}`, [], field, { target: t.id, from: before });
         break;
       }
+      // Marqueurs du joueur : expérience, énergie, rad, tickets
+      case 'pctr': {
+        const t = s.players[a.pid || pid]; if (!t || !PCTR_FR[a.k]) break;
+        t.pc = t.pc || {}; const before = t.pc[a.k] || 0; t.pc[a.k] = Math.max(0, before + (a.d | 0));
+        const last = s.log[s.log.length - 1]; const kind = 'pctr:' + a.k;
+        if (last && last.kind === kind && last.target === t.id && last.pid === pid && Date.now() - last.t < 4000) {
+          last.msg = `${PCTR_FR[a.k]} de ${t.name} : ${last.from} → ${t.pc[a.k]}`; last.t = Date.now(); s.seq++; last.i = s.seq;
+        } else log(s, pid, `${PCTR_FR[a.k]} de ${t.name} : ${before} → ${t.pc[a.k]}`, [], kind, { target: t.id, from: before });
+        break;
+      }
       case 'cmdDmg': {
         const t = s.players[a.pid]; if (!t) break;
         t.cmdDmg[a.from] = Math.max(0, (t.cmdDmg[a.from] || 0) + a.d);
@@ -546,7 +557,7 @@
         p.zones[k].forEach((id, idx) => {
           const c = s.cards[id];
           let vis = true;
-          if (k === 'library') vis = (pid === viewer && (p.searching || p.peek.includes(id))) || (idx === 0 && !!topVis);
+          if (k === 'library') vis = (pid === viewer && ((p.searching && !(p.search && p.search.top)) || p.peek.includes(id))) || (idx === 0 && !!topVis);
           else if (k === 'hand') vis = pid === viewer || p.handRevealed;
           else if (k === 'battlefield') vis = !c.faceDown || c.ctrl === viewer;
           v.cards[id] = vis ? c : hide(c);

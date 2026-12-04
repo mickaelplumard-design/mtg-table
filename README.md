@@ -98,6 +98,13 @@ Le moteur lit le texte Oracle anglais des cartes :
   entretien cumulatif (Rémora mystique), taxe d'attaque (Prison fantomatique, Propagande), Protection de Teferi
   (points de vie bloqués, permanents hors phase), Chaos Warp, Leylines, mana « pour chaque couleur » (Tendre floraison),
   Coursier escouflenfer (commandant mis en jeu puis renvoyé à l'étape de fin) ;
+- Classes (niveaux : capacités débloquées niveau par niveau, « quand cette Classe passe au niveau N »),
+  canalisation depuis la main (Boseiju, Otawara : clic droit sur la carte en main, réduction par légendaire),
+  « regardez / révélez les N cartes du dessus, prenez-en une X, le reste au-dessous ou au cimetière » (fenêtre limitée
+  à ces cartes), Fabled Passage, Victimize, Sanguine Bond (« perd autant de PV ») ;
+- marqueurs du joueur : poison, expérience (Ezuri), énergie, rad (meule au premier écran principal), tickets —
+  pastilles à côté des PV, affichées seulement s'il y en a (clic +1, clic droit −1, bouton ＋ pour en ajouter) ;
+- étiquettes des mots-clés sur les créatures en jeu (vol, indestructible…, nom complet au survol) ;
 - **Maj enfoncée** pendant une action : elle passe même si les règles la refusent (correction manuelle signalée à tous).
 
 Interface de partie : panneau de droite en onglets (📜 Historique, 💡 Rappels, 📖 Lexique des mots-clés avec recherche),
