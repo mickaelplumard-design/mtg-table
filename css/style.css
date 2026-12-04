@@ -65,7 +65,7 @@ code { background: #000a; padding: 2px 8px; border-radius: 5px; letter-spacing: 
 .room-head h2 { margin: 0; font-size: 20px; }
 .right { margin-left: auto; }
 .room-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 20px; }
-@media (max-width: 800px) { .room-cols { grid-template-columns: 1fr; padding: 12px 16px; } }
+@media (max-width: 800px) { .room-cols { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; } #room button { white-space: normal; } .player-list li { flex-wrap: wrap; } .player-list li .grow { flex: 1 0 auto; max-width: 100%; } }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
 .panel h3 { margin: 0 0 12px; }
 .player-list, .deck-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
