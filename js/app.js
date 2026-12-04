@@ -22,6 +22,7 @@
   // (le navigateur réduit tout à l'écran) pour qu'elle fasse ~560 px de haut ; en portrait, on demande de tourner l'appareil.
   // Pincer à deux doigts zoome la page (le plateau) comme d'habitude.
   const PHONE = matchMedia('(pointer: coarse)').matches;
+  document.documentElement.classList.toggle('touch', PHONE); // tactile : pas de sélection de texte à l'appui long
   const landQ = matchMedia('(orientation: landscape)');
   // Android : plein écran + paysage verrouillé au premier toucher en partie (impossible sur iPhone : message « tourne »)
   document.addEventListener('pointerdown', (e) => {

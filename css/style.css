@@ -111,6 +111,9 @@ code { background: #000a; padding: 2px 8px; border-radius: 5px; letter-spacing: 
 #zoomBar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 3001; display: flex; gap: 12px; }
 #zoomBar button { font-size: 18px; padding: 10px 22px; }
 .card, #zoom img { -webkit-touch-callout: none; }
+/* Écran tactile : l'appui long sert au zoom, pas à sélectionner du texte ou à ouvrir le menu « copier » */
+html.touch body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+html.touch input, html.touch textarea, html.touch [contenteditable] { -webkit-user-select: text; user-select: text; }
 /* Téléphone tenu en portrait pendant une partie : la table ne tient qu'en paysage */
 body.rotate #game::after { content: '📱↻  Tourne ton téléphone en mode paysage pour jouer'; position: fixed; inset: 0; z-index: 5000; display: flex; align-items: center; justify-content: center; text-align: center; padding: 30px; font-size: 22px; background: var(--bg, #11151c); color: #fff; }
 #zoom img { width: 300px; border-radius: 14px; box-shadow: 0 10px 40px #000c; display: block; }
