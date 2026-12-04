@@ -55,6 +55,13 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - Commandant : taxe affichée sur la zone de commandement, halo vert quand on peut le lancer ;
   quand il va au cimetière ou en exil, son propriétaire choisit de le remettre ou non dans la zone de commandement.
 - Choix de l'illustration : zoom au survol des illustrations proposées.
+- Clic gauche sur un terrain : son mana directement (Montagne → {R}) ; terrain bicolore → choix entre ses couleurs,
+  les couleurs données par un autre permanent (Lanterne chromatique) sont sous « 🌈 Autre couleur… ».
+- Clic droit sur sa bibliothèque → « 📋 Voir la liste de mon deck » : cartes restantes (deck − cartes vues ailleurs) ou tout le deck.
+- Recherche dans le cimetière, l'exil, la bibliothèque et la liste du deck : nom, type ou texte, en français ou en anglais,
+  même partiel (« drag », « the ur », « art », « vol », « si ce dragon »).
+- Rappels « 📜 » : une phrase par effet actif (« Tu peux lancer tes Dragons et artefacts comme s'ils avaient le flash »),
+  sans doublon pour les copies (jetons).
 
 ## Moteur de règles (`js/rules.js`)
 

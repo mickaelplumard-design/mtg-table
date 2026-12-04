@@ -721,6 +721,29 @@
   }
   const altOf = (id) => altList().find((a) => a.id === id) || null;
   // Classes dont on peut payer le niveau suivant : rappelées au bout de la main (clic = monter de niveau)
+  // « Dragon spells and artifact » → « Dragons et artefacts »
+  const FX_W = { creature: 'créatures', artifact: 'artefacts', enchantment: 'enchantements', instant: 'éphémères', sorcery: 'rituels', planeswalker: 'planeswalkers', land: 'terrains', legendary: 'légendaires', noncreature: 'non-créatures', historic: 'historiques', white: 'blancs', blue: 'bleus', black: 'noirs', red: 'rouges', green: 'verts', colorless: 'incolores', multicolored: 'multicolores', permanent: 'permanents', aura: 'Auras', equipment: 'Équipements', vehicle: 'Véhicules' };
+  function fxSpells(f) {
+    f = (f || '').replace(/\bspells?\b/gi, '').trim(); if (!f) return 'sorts';
+    return f.split(/\s+(?:and|or)\s+|,\s*/i).map((part) => part.trim().split(/\s+/).map((w) => FX_W[w.toLowerCase()] || (w.charAt(0).toUpperCase() + w.slice(1) + (/s$/.test(w) ? '' : 's'))).join(' ')).filter(Boolean).join(' et ');
+  }
+  function fxPhrase(x) {
+    const m = x.m || x; const n = m.n;
+    switch (x.k) {
+      case 'flash': return `tu peux lancer tes ${esc(fxSpells(m.f))} comme s’ils avaient le flash`;
+      case 'land': return x.txt ? esc(x.txt) : `tu peux jouer ${n || 1} terrain${n > 1 ? 's' : ''} en plus à chacun de tes tours`;
+      case 'nomax': return 'tu n’as pas de taille maximale de main';
+      case 'maxhand': return `ta taille maximale de main est de ${n}`;
+      case 'gyLands': return 'tu peux jouer des terrains depuis ton cimetière';
+      case 'topLands': return 'tu peux jouer des terrains depuis le dessus de ta bibliothèque';
+      case 'topAll': return 'tu peux jouer la carte du dessus de ta bibliothèque';
+      case 'topSpells': return `tu peux lancer des ${esc(fxSpells(m.f))} depuis le dessus de ta bibliothèque`;
+      case 'lookTop': return 'tu peux regarder la carte du dessus de ta bibliothèque à tout moment';
+      case 'revealTop': return 'la carte du dessus de ta bibliothèque est révélée';
+      case 'tax': return `les ${esc(fxSpells(m.f))}${m.opp ? ' de tes adversaires' : ''} coûtent ${n} de plus`;
+      default: return null;
+    }
+  }
   function classLvls() {
     if (!V || V.phase !== 'game' || !V.turn || V.turn.step === 'mulligan' || !V.players[PID]) return [];
     const out = [];
@@ -771,8 +794,26 @@
     if (!units) return false;
     const multi = units.find((u) => u.length > 1);
     if (!multi) { act({ type: 'tapMana', id }); return true; }
-    showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...multi.map((col) => ({ label: COLOR_FR[col], html: `${manaTxt('{' + col + '}')} ${COLOR_FR[col]}`, fn: () => act({ type: 'tapMana', id, color: col }) }))]);
+    const item = (col) => ({ label: COLOR_FR[col], html: `${manaTxt('{' + col + '}')} ${COLOR_FR[col]}`, fn: () => act({ type: 'tapMana', id, color: col }) });
+    // Couleurs « naturelles » de la carte (Montagne → rouge ; terrain bicolore → ses 2 couleurs) ;
+    // les couleurs en plus données par un autre permanent (Lanterne chromatique…) restent sous « Autre couleur ».
+    const own = ownColors(c).filter((col) => multi.includes(col));
+    if (own.length && own.length < multi.length) {
+      if (own.length === 1) { act({ type: 'tapMana', id, color: own[0] }); return true; }
+      showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...own.map(item), '-', { label: '🌈 Autre couleur…', fn: () => setTimeout(() => showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...multi.map(item)]), 0) }]);
+      return true;
+    }
+    showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...multi.map(item)]);
     return true;
+  }
+  function ownColors(c) {
+    const d = DB[c.key]; if (!d) return [];
+    const type = d.type || '', text = R().info(DB, c).text || '';
+    if (/any color|any type/i.test(text)) return [];
+    const out = new Set();
+    for (const [t, col] of [['Plains', 'W'], ['Island', 'U'], ['Swamp', 'B'], ['Mountain', 'R'], ['Forest', 'G']]) if (new RegExp('\\b' + t + '\\b').test(type)) out.add(col);
+    for (const line of text.split('\n')) if (/\bAdd\b/.test(line)) for (const m of line.matchAll(/\{([WUBRGC])\}/g)) out.add(m[1]);
+    return [...out];
   }
   function activateAb(id, idx) {
     const c = V.cards[id]; const ab = c && R().info(DB, c).acts[idx]; if (!ab) return;
@@ -934,7 +975,16 @@
     // Effets actifs qui changent les règles
     const FR = { land: 'terrain(s) en plus', flash: 'flash', nomax: 'pas de taille maximale de main', maxhand: 'taille de main modifiée', gyLands: 'terrains depuis le cimetière', topLands: 'terrains du dessus de la bibliothèque', topAll: 'joue le dessus de la bibliothèque', topSpells: 'sorts du dessus de la bibliothèque', lookTop: 'regarde le dessus de la bibliothèque', revealTop: 'dessus de la bibliothèque révélé', reduce: 'sorts moins chers', tax: 'sorts plus chers' };
     const act2 = rm.src.filter((x) => x.key && FR[x.k] && x.k !== 'reduce');
-    if (act2.length) tips.push({ id: 'fx', cls: 'info', ic: '📜', html: 'Effets actifs : ' + act2.slice(0, 5).map((x) => `${ref(x.key)} (${x.k === 'reduce' || x.k === 'tax' ? (x.k === 'reduce' ? '−' : '+') + x.m.n + ' ' + (x.m.f ? 'aux sorts ' + esc(x.m.f) : 'aux sorts') : x.k === 'land' && x.m ? '+' + x.m.n + ' terrain/tour' : FR[x.k]})`).join(', ') + '.' });
+    if (act2.length) {
+      // Une phrase par effet (les copies du même effet — jetons… — ne sont comptées qu'une fois)
+      const byTxt = new Map();
+      for (const x of act2) {
+        const t = fxPhrase(x); if (!t) continue;
+        if (!byTxt.has(t)) byTxt.set(t, new Set()); byTxt.get(t).add(x.key);
+      }
+      const lines = [...byTxt].slice(0, 6).map(([t, keys]) => `${t} (${[...keys].map((k) => ref(k)).join(', ')})`);
+      if (lines.length) tips.push({ id: 'fx', cls: 'info', ic: '📜', html: lines.map((l) => l.charAt(0).toUpperCase() + l.slice(1) + '.').join('<br>') });
+    }
     return tips;
   }
   // Petite traduction des effets les plus courants (pour les rappels) ; sinon texte anglais.
@@ -1470,7 +1520,14 @@
     }
     if (zone === 'battlefield') {
       if (!(c.ctrl === PID || c.owner === PID)) return;
-      if (strict() && !shiftDown) { if (!c.hidden) toast(c.tapped ? 'Tes permanents se dégagent au début de ton tour.' : 'Une créature s’engage en attaquant ou pour payer une capacité (clic droit).'); return; }
+      if (strict() && !shiftDown) {
+        if (!c.hidden && c.ctrl === PID) {
+          if (c.tapped) toast('Tes permanents se dégagent au début de ton tour.');
+          else if (R().isCreature(DB, c)) toast('Une créature s’engage en attaquant (bouton « Aller au combat ») ou pour payer une capacité.');
+          else if (abilityItems(id).length === 0) toast('Cette carte n’a pas de capacité à activer : son effet s’applique tout seul.');
+        }
+        return;
+      }
       act({ type: 'tap', id });
     }
     else if (zone === 'altplay') toast('Double-clic (ou glisser sur le champ de bataille) pour la jouer ; clic droit pour les autres façons.');
@@ -1772,7 +1829,7 @@
   }
 
   function libraryMenu() {
-    return [{ title: 'Ma bibliothèque' }, ...corr([
+    return [{ title: 'Ma bibliothèque' }, { label: '📋 Voir la liste de mon deck (cartes restantes)', fn: () => openModal({ type: 'myDeck' }) }, '-', ...corr([
       { label: 'Piocher une carte (effet de carte)', fn: () => act({ type: 'draw', n: 1 }) },
       { label: 'Piocher X cartes (effet de carte)…', fn: () => { const n = askNum('Combien de cartes ?', 2); if (n) act({ type: 'draw', n }); } },
       { label: 'Mélanger', fn: () => act({ type: 'shuffle' }) },
@@ -1882,9 +1939,19 @@
     return ids.filter((id) => {
       const c = V.cards[id]; if (!c || c.hidden) return !q && !ty;
       if (ty && !hasTy(id, ty)) return false;
-      const d = DB[c.key] || {};
-      return !q || norm(cname(c.key)).includes(q) || norm(d.name).includes(q);
+      return !q || cardMatch(c.key, q);
     });
+  }
+  // Recherche : nom, type ou texte de la carte, en français ou en anglais, même partiel (« drag », « the ur », « vol », « si ce dragon »…)
+  const TY_FR = { creature: 'créature', artifact: 'artefact', enchantment: 'enchantement', instant: 'éphémère', sorcery: 'rituel', land: 'terrain', legendary: 'légendaire', planeswalker: 'planeswalker', battle: 'bataille', token: 'jeton', basic: 'base' };
+  function cardMatch(key, q) {
+    q = norm(q || '').trim(); if (!q) return true;
+    const d = DB[key] || {};
+    const tyFr = (d.type || '').replace(/[A-Za-z]+/g, (w) => TY_FR[w.toLowerCase()] || w);
+    // mots-clés anglais du texte → leur nom français du lexique (« Flying » → « vol »), pour les cartes restées en anglais
+    const kwFr = (MT.LEXICON || []).filter(([, en]) => en && d.text && new RegExp('\\b' + en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(d.text)).map(([fr]) => fr);
+    const hay = norm([cname(key), d.name, d.nameFr, d.type, d.typeFr, tyFr, d.text, d.textFr, ...kwFr].filter(Boolean).join(' \n '));
+    return hay.replace(/\s+/g, ' ').includes(q.replace(/\s+/g, ' '));
   }
   // valid (facultatif) : cartes que la recherche permet de prendre → bouton « Valides » et compteurs « valides / total ».
   function libBar(ids, valid) {
@@ -1892,7 +1959,7 @@
     if (modal.ty && modal.ty !== 'valid' && !types.some(([t]) => t === modal.ty)) modal.ty = '';
     const cnt = (t) => { const all = ids.filter((id) => !t || hasTy(id, t)); const v = valid ? all.filter((id) => valid.includes(id)).length : 0; return valid ? `${v ? v + ' valide' + (v > 1 ? 's' : '') + ' / ' : ''}${all.length}` : String(all.length); };
     const btns = (valid ? [['valid', `✓ Valides (${valid.length})`]] : []).concat(types.map(([t, l]) => [t, `${l} (${cnt(t)})`]));
-    return `<div class="lib-bar"><input id="libQ" type="search" placeholder="🔍 Tape le nom d’une carte…" value="${esc(modal.q || '')}" autocomplete="off">
+    return `<div class="lib-bar"><input id="libQ" type="search" placeholder="🔍 Nom, type ou texte (dragon, art, vol…)" value="${esc(modal.q || '')}" autocomplete="off">
       ${btns.map(([t, l]) => `<button class="small ${(modal.ty || '') === t ? 'primary' : 'ghost'}" data-lty="${t}">${l}</button>`).join('')}</div>`;
   }
 
@@ -1900,8 +1967,51 @@
     const box = $('#modal');
     if (modal.type === 'zone') {
       const p = V.players[modal.pid]; const ids = p.zones[modal.zone].slice().reverse();
+      const hadFocus = document.activeElement && document.activeElement.id === 'libQ';
       box.innerHTML = `<div class="mh"><h3>${ZT[modal.zone]} de ${esc(p.name)} (${ids.length})</h3><button data-close>Fermer</button></div>
-        <div class="mb"><div class="grid">${ids.map((id) => cardHTML(id, 'grid')).join('') || '<span class="muted">Vide.</span>'}</div></div>`;
+        <div class="mb">${ids.length > 1 ? libBar(ids) : ''}<div class="grid" id="libGrid"></div></div>`;
+      const fill = () => { const f = libFilter(ids); $('#libGrid').innerHTML = f.map((id) => cardHTML(id, 'grid')).join('') || `<span class="muted">${ids.length ? 'Aucune carte ne correspond.' : 'Vide.'}</span>`; };
+      fill();
+      const q = $('#libQ');
+      if (q) {
+        q.oninput = () => { modal.q = q.value; fill(); };
+        box.querySelector('.lib-bar').onclick = (e) => { const t = e.target.closest('[data-lty]'); if (!t) return; modal.ty = t.dataset.lty; box.querySelectorAll('[data-lty]').forEach((x) => { x.classList.toggle('primary', x === t); x.classList.toggle('ghost', x !== t); }); fill(); };
+        if (hadFocus || first) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+      }
+    } else if (modal.type === 'myDeck') {
+      const p = me(); const dk0 = p && p.deck; const libDk = dk0 && dk0.id && MT.Lib.get(dk0.id);
+      const dk = dk0 && { name: dk0.name, cards: (libDk && libDk.cards) || dk0.cards };
+      if (!dk || !dk.cards) { closeModal(); toast('Liste du deck introuvable sur cet appareil.'); return; }
+      // Cartes déjà vues hors de la bibliothèque (main, champ de bataille, cimetière, exil, commandement) → restantes = liste − vues
+      const out = {};
+      for (const pl of Object.values(V.players)) for (const z of ['hand', 'battlefield', 'graveyard', 'exile', 'command']) for (const id of pl.zones[z] || []) {
+        const c = V.cards[id]; if (c && c.owner === PID && c.key && !c.token && !c.hidden) out[c.key] = (out[c.key] || 0) + 1;
+      }
+      const rows = dk.cards.map((e) => ({ key: e.key, n: e.n, left: Math.max(0, e.n - (out[e.key] || 0)), cmd: e.cmd }));
+      const onlyLeft = modal.left !== false;
+      const hadFocus = document.activeElement && document.activeElement.id === 'deckQ';
+      const total = rows.reduce((t, r) => t + r.n, 0), left = rows.filter((r) => !r.cmd).reduce((t, r) => t + r.left, 0);
+      box.innerHTML = `<div class="mh"><h3>📋 ${esc(dk.name || 'Mon deck')} <span class="muted">${total} cartes · ${left} restantes</span></h3><button data-close>Fermer</button></div>
+        <div class="mb"><div class="lib-bar"><input id="deckQ" type="search" placeholder="🔍 Nom, type ou texte (dragon, art, vol…)" value="${esc(modal.q || '')}" autocomplete="off">
+          <button class="small ${onlyLeft ? 'primary' : 'ghost'}" data-dleft="1">Restantes dans la bibliothèque</button><button class="small ${onlyLeft ? 'ghost' : 'primary'}" data-dleft="0">Tout le deck</button></div>
+          <p class="muted" style="margin:4px 0 8px">« Restantes » = cartes du deck pas encore vues ailleurs (main, champ de bataille, cimetière, exil). L’ordre de la bibliothèque reste secret.</p>
+          <div class="dv" id="deckRows"></div></div>`;
+      const groups = [['Commandant', null], ['Créatures', 'Creature'], ['Planeswalkers', 'Planeswalker'], ['Éphémères', 'Instant'], ['Rituels', 'Sorcery'], ['Artefacts', 'Artifact'], ['Enchantements', 'Enchantment'], ['Terrains', 'Land'], ['Autres', '']];
+      const fill = () => {
+        const seen = new Set(); const parts = [];
+        const vis = rows.filter((r) => (!onlyLeft || (r.left > 0 && !r.cmd)) && cardMatch(r.key, modal.q));
+        for (const [label, ty] of groups) {
+          const g = vis.filter((r) => !seen.has(r) && (ty === null ? r.cmd : ty === '' ? true : !r.cmd && new RegExp('\\b' + ty + '\\b').test((DB[r.key] || {}).type || '')));
+          g.forEach((r) => seen.add(r)); if (!g.length) continue;
+          g.sort((a, b) => cname(a.key).localeCompare(cname(b.key)));
+          parts.push(`<div class="dv-g"><h4>${label} (${g.reduce((t, r) => t + (onlyLeft ? r.left : r.n), 0)})</h4>${g.map((r) => `<div class="dv-r cref ${r.left ? '' : 'out'}" data-key="${esc(r.key)}">${onlyLeft ? r.left : r.n} ${esc(cname(r.key))}${!onlyLeft && r.left < r.n ? ` <span class="muted">(${r.left} restante${r.left > 1 ? 's' : ''})</span>` : ''}</div>`).join('')}</div>`);
+        }
+        $('#deckRows').innerHTML = parts.join('') || '<span class="muted">Aucune carte ne correspond.</span>';
+      };
+      fill();
+      const q = $('#deckQ'); q.oninput = () => { modal.q = q.value; fill(); };
+      box.querySelectorAll('[data-dleft]').forEach((b) => { b.onclick = () => { modal.left = b.dataset.dleft === '1'; renderModal(); }; });
+      if (hadFocus || first) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     } else if (modal.type === 'cmdPick') {
       const dk = MT.Lib.get(modal.deckId); if (!dk) { closeModal(); return; }
       const db = dk.db || {};
