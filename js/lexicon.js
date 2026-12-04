@@ -187,5 +187,22 @@
     ['Compagnon', 'Companion', 'Carte hors du deck qui respecte une condition de construction ; {3} pour la mettre en main une fois par partie.'],
   ];
   // Fiches connues du lexique smfcorp.net (identifiant de la page « mtg-lexique-<id>.html »)
-  MT.LEXICON_SMF = { 'Rituel': '9634-rituel', 'Flash': '9824-flash' };
+  // (numéro de la fiche ; le reste de l'adresse est construit à partir du mot) — relevé le 04/12/2026
+  MT.LEXICON_SMF = {
+    'Vol': '9909', 'Portée': '9783', 'Célérité': '9910', 'Vigilance': '9896', 'Piétinement': '9914', 'Contact mortel': '9752', 'Lien de vie': '9784',
+    'Initiative': '9947', 'Double initiative': '9933', 'Menace': '16364', 'Défenseur': '9823', 'Défense talismanique': '9335', 'Linceul': '9782',
+    'Indestructible': '9700', 'Protection': '9912', 'Flash': '9824', 'Infection': '9370', 'Flashback': '9927', 'Exhumation': '9571',
+    'Recyclage de terrain': '9672', 'Équipement': '9938', 'Convocation': '9766', 'Exaltation': '9573', 'Persistance': '9637', 'Changelin': '9777',
+    'Regard': '9941', 'Meule': '9645', 'Prolifération': '9369', 'Cascade': '9530', 'Folie': '9929', 'Ninjutsu': '9855', 'Entretien cumulatif': '9918',
+    'Régénération': '9410', 'Dévotion': '10197', 'Jeton': '9946', 'Légendaire': '9639', 'Engager / dégager': '9871', 'Mal d’invocation': '9805',
+    'Sacrifier': '9809', 'Exiler': '9496', 'Contrecarrer': '9882', 'Rituel': '9634', 'Éphémère': '9949', 'Créature': '9906', 'Artefact': '9565',
+    'Enchantement': '9869', 'Aura': '9803', 'Planeswalker': '9779', 'Terrain': '9564', 'Terrain de base': '9563', 'Permanent': '9852', 'Sort': '9860',
+    'Pile': '9943', 'Priorité': '15118', 'Cible': '9907', 'Champ de bataille': '9535', 'Bibliothèque': '9942', 'Réserve de mana': '9862',
+    'Force / endurance': '9395', 'Blessures': '9895', 'Mourir': '14976', 'Détruire': '9893', 'Défausser': '9873', 'Révéler': '9861',
+    'Propriétaire / contrôleur': '9884', 'Copie': '9901', 'Prouesse': '15413', 'Affinité': '9936', 'Annihilateur': '9400', 'Bushido': '9899',
+    'Évolution': '9219', 'Extorsion': '9218', 'Héroïque': '10195', 'Dragage': '9765', 'Seuil': '9928', 'Férocité': '15412', 'Rebond': '9398',
+    'Suspension': '9826', 'Écho': '9924', 'Évocation': '9775', 'Surcharge': '9229', 'Grâce': '10188', 'Embaumement': '17283', 'Fouille': '9751',
+    'Monstruosité': '10196', 'Peur': '9930', 'Intimidation': '9532', 'Ombre': '9655', 'Peupler': '9228', 'Amasser': '19359', 'Station': '25961',
+    'Partenaire avec': '25767', 'S’aventurer': '22956', 'Loyauté': '9397',
+  };
 })();
