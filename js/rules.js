@@ -616,6 +616,9 @@
     if (!ch || ch.pid !== pid) return;
     const c = s.cards[id];
     if (!validFor(s, ch, c)) { warn(s, pid, 'Cette carte ne convient pas pour ce choix.'); return; }
+    const abSac = ch.then && ch.then.op === 'abSac' ? ch.then : null;
+    if (abSac && abSac.self === id) { warn(s, pid, 'Il faut sacrifier une autre carte.'); return; }
+    if (abSac) { const v = pt(s, c); abSac.item.sacPow = (abSac.item.sacPow || 0) + v.p; abSac.item.sacTough = v.t; abSac.item.sacMV = (s.db[c.key] || {}).cmc || 0; }
     St().moveCard(s, pid, id, { zone: ch.kind === 'bounce' ? 'hand' : 'graveyard' }, true);
     L(s, pid, `${pn(s, pid)} ${CHV[ch.kind]} §0.`, [c.key]);
     if (ch.kind === 'discard') fire(s, 'oppdiscard', { pid, card: c });
@@ -623,6 +626,7 @@
     if (ch.n <= 0 || !candidates(s, ch).length) {
       s.choices = s.choices.filter((x) => x !== ch);
       if (ch.then === 'cleanup') finishCleanup(s);
+      if (abSac) { pushItem(s, abSac.item); if (s.prio) startPrio(s, pid); }
     }
   }
 
@@ -1770,6 +1774,7 @@
         return n;
       }
       if (/^the (?:total )?life lost this way$/.test(ph)) return it.dry ? 1 : lifeLost;
+      if ((m = ph.match(/^the sacrificed (?:creature|artifact|permanent)'s (power|toughness|mana value)$/i))) return it.dry ? 1 : m[1] === 'power' ? (it.sacPow || 0) : m[1] === 'toughness' ? (it.sacTough || 0) : (it.sacMV || 0);
       if (/^the number of cards in (?:target opponent's|that player's) hand$/.test(ph)) return it.dry ? 1 : null;
       if (/^your life total$/.test(ph)) return s.players[ctrl].life;
       if (/^that much$|^the damage dealt$/.test(ph)) return it.dmg != null ? it.dmg : null;
@@ -2344,6 +2349,12 @@
   }
   function answerAsk(s, ch, yes) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'cmdZone') {
+      if (!c || zoneOf(s, c.id) !== o.from) return;
+      if (yes) { St().placeCard(s, c.id, c.owner, 'command'); L(s, c.owner, `§0 retourne dans la zone de commandement.`, [c.key]); }
+      else L(s, c.owner, `${pn(s, c.owner)} laisse §0 ${o.from === 'exile' ? 'en exil' : 'au cimetière'}.`, [c.key]);
+      return;
+    }
     if (o.op === 'payOrDo') {
       const src = o.srcId ? s.cards[o.srcId] : null;
       if (yes) {
@@ -2439,9 +2450,10 @@
       }
     }
     // Le commandant retourne dans la zone de commandement
-    if (c.isCmd && (to === 'graveyard' || to === 'exile') && s.cards[c.id]) {
-      St().placeCard(s, c.id, c.owner, 'command');
-      L(s, c.owner, `§0 retourne dans la zone de commandement.`, [c.key]);
+    // (règle 903.9a : son propriétaire choisit — zone de commandement, ou le laisser au cimetière / en exil)
+    if (c.isCmd && (to === 'graveyard' || to === 'exile') && s.cards[c.id] && zoneOf(s, c.id) === to && s.players[c.owner] && !s.players[c.owner].lost) {
+      if ((s.choices || []).some((x) => x.op && x.op.op === 'cmdZone' && x.op.id === c.id)) return;
+      addAsk(s, c.owner, `Ton commandant ${St().cardName(s, c)} va ${to === 'exile' ? 'en exil' : 'au cimetière'}. Le remettre dans la zone de commandement ?`, { op: 'cmdZone', id: c.id, from: to }, c.key);
     }
   }
 
@@ -2818,6 +2830,8 @@
     if (!c || (!fromHand && (c.ctrl !== pid || zn !== 'battlefield')) || !t) return { ok: false, why: 'Indisponible.' };
     if (zn === 'battlefield' && ab0 && /\bDiscard CARDNAME\b/i.test(ab0.cost)) return { ok: false, why: 'Cette capacité s’active depuis la main.' };
     const ab = ab0; if (!ab) return { ok: false, why: 'Capacité inconnue.' };
+    const scm = !ab.sacSelf && ab.cost.match(/\bsacrifice (?:an?|another|one) ((?:non[a-z]+ )?(?:creature|artifact|enchantment|land|permanent|[A-Z][a-z]+))\b/i);
+    if (scm && !opts.force && !bfCards(s).some((o) => o.ctrl === pid && (!/another/i.test(ab.cost) || o.id !== id) && (/^permanent$/i.test(scm[1]) || matchF(s, o, scm[1].toLowerCase())))) return { ok: false, why: `Il faut un(e) ${scm[1].toLowerCase()} à sacrifier.` };
     if (!opts.force) {
       if (t.step === 'mulligan') return { ok: false, why: 'Attends la fin des mulligans.' };
       if (!ab.mana && (!s.prio || s.prio.pid !== pid || pending(s))) return { ok: false, why: 'Tu n’as pas la priorité.' };
@@ -2988,6 +3002,14 @@
           return true;
         }
         const nT = countTargets(ab.effect);
+        // Coût « Sacrifice a creature » (Greater Good, Ashnod's Altar…) : le joueur choisit, puis la capacité va sur la pile
+        const sc = ab.cost.match(/\bsacrifice (an?|another|one|two|three) ((?:non[a-z]+ )?(?:creature|artifact|enchantment|land|permanent|[A-Z][a-z]+))s?\b/i);
+        if (sc && !ab.sacSelf) {
+          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x };
+          L(s, pid, `${p.name} active §0 : « ${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
+          addChoice(s, pid, 'sacrifice', N(sc[1].replace(/another/i, 'one'), {}), sc[2].toLowerCase(), `coût de ${St().cardName(s, c)}`, { op: 'abSac', item, self: /another/i.test(sc[1]) ? c.id : null });
+          return true;
+        }
         pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x });
         L(s, pid, `${p.name} active §0 : « ${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
         if (ab.sacSelf) St().moveCard(s, pid, c.id, { zone: 'graveyard' });

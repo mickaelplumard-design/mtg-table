@@ -320,7 +320,7 @@
 
   // ---------- Mode strict ----------
   const FREE = ['keep', 'pass', 'pmode', 'skipTurn', 'cast', 'choose', 'tapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
-    'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'forceEnd', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
+    'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'forceEnd', 'concede', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   function strictOk(s, pid, a) {
     if (FREE.includes(a.type)) return true;
     if (a.type === 'mulligan') return !!(s.turn && s.turn.step === 'mulligan');
@@ -454,6 +454,12 @@
         if (last && last.kind === kind && last.target === t.id && last.pid === pid && Date.now() - last.t < 4000) {
           last.msg = `${PCTR_FR[a.k]} de ${t.name} : ${last.from} → ${t.pc[a.k]}`; last.t = Date.now(); s.seq++; last.i = s.seq;
         } else log(s, pid, `${PCTR_FR[a.k]} de ${t.name} : ${before} → ${t.pc[a.k]}`, [], kind, { target: t.id, from: before });
+        break;
+      }
+      case 'concede': {
+        const t = s.players[pid]; if (!t || t.lost || s.phase !== 'game') break;
+        t.lost = true; t.conceded = true;
+        log(s, pid, `🏳 ${t.name} abandonne la partie.`, [], 'sys');
         break;
       }
       case 'cmdDmg': {

@@ -46,6 +46,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - Une salle inactive disparaît de la liste publique (salon sans autre joueur depuis 30 min, ou aucune action depuis 1 h)
   et y revient dès qu'il se passe quelque chose.
 - Bouton « ? » en jeu : liste des commandes et raccourcis.
+- Clic gauche sur un de ses permanents : menu de ses capacités (+ « ✖ Annuler ») ; le clic droit ne sert qu'aux
+  corrections manuelles et à l'illustration. Couleurs de mana affichées en pastilles (Lanterne chromatique…).
+- Options (⋯) : zoom au survol, « Ne pas m'arrêter quand un adversaire joue » (arrêts rapides, gardé en mémoire),
+  « 🏳 Abandonner la partie ». Plus de « Forcer la fin du tour » ni « Ajouter du mana ».
+- Bibliothèque : statistiques par deck (victoires / défaites / égalités), enregistrées à la fin de chaque partie (sur l'appareil).
+- Classes : le niveau suivant apparaît en semi-transparent au bout de la main quand on peut le payer.
+- Commandant : taxe affichée sur la zone de commandement, halo vert quand on peut le lancer ;
+  quand il va au cimetière ou en exil, son propriétaire choisit de le remettre ou non dans la zone de commandement.
+- Choix de l'illustration : zoom au survol des illustrations proposées.
 
 ## Moteur de règles (`js/rules.js`)
 
