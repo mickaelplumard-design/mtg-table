@@ -2771,18 +2771,35 @@
     if (s.stack.some((x) => x.ctrl === pid && x.needT)) return false;
     const mode = p.pmode || 'auto';
     // « Ne pas m'arrêter quand un adversaire joue » : ce que jouent les adversaires se résout sans rien me demander
-    if (p.autoOpp && s.stack.length && s.stack[s.stack.length - 1].ctrl !== pid) return true;
-    if (p.autoOpp && !s.stack.length && pid !== s.turn.pid) return true;
+    // « Partout » : on s'arrête à chaque changement de priorité
+    if (mode === 'full') return s.stack.length ? false : p.skipTurn === s.turn.n;
+    // « Auto » : on ne s'arrête que si on peut faire quelque chose
     if (s.stack.length) {
-      if (mode === 'full') return false;
       const top = s.stack[s.stack.length - 1];
-      if (top.ctrl === pid) return true;
-      return mode === 'fast';
+      if (top.ctrl === pid) return true; // son propre sort : on le laisse se résoudre
+      return !canDoSomething(s, pid); // un sort adverse : arrêt si on peut répondre
     }
     if (p.skipTurn === s.turn.n) return true;
-    if (mode === 'full') return false;
-    if (pid !== s.turn.pid) return true;
-    return !(s.turn.step === 'main1' || s.turn.step === 'main2');
+    // Pile vide : aux moments utiles seulement (phases principales et après les bloqueurs pour le joueur actif,
+    // après les bloqueurs et à l'étape de fin pour les autres), et seulement si on a quelque chose de jouable.
+    const at = pid === s.turn.pid ? ['main1', 'main2', 'blockers'] : ['blockers', 'end'];
+    if (!at.includes(s.turn.step)) return true;
+    return !canDoSomething(s, pid);
+  }
+  // Mode « auto » : le joueur a-t-il quelque chose à faire maintenant (sort, terrain, capacité hors mana, carte hors main) ?
+  function canDoSomething(s, pid) {
+    const p = s.players[pid]; if (!p) return false;
+    try {
+      for (const id of p.zones.hand) if (castCheck(s, pid, id, {}).ok) return true;
+      for (const id of p.zones.command || []) if (castCheck(s, pid, id, {}).ok) return true;
+      for (const id of p.zones.battlefield) {
+        const c = s.cards[id]; if (!c || c.ctrl !== pid || c.faceDown) continue;
+        const acts = info(s.db, c).acts;
+        for (let i = 0; i < acts.length; i++) if (!acts[i].mana && activateCheck(s, pid, id, i, {}).ok) return true;
+      }
+      for (const a of altPlays(s, pid)) for (const w of a.ways) if (w.special ? specialCheck(s, pid, a.id, w.alt).ok : castCheck(s, pid, a.id, { alt: w.alt, half: w.half }).ok) return true;
+    } catch (e) { return true; } // dans le doute, on s'arrête
+    return false;
   }
   function autoLoop(s) {
     for (let k = 0; k < 400; k++) {
@@ -2965,7 +2982,7 @@
         if (rt && !a.manual) { warn(s, pid, rt.retarget === pid ? 'Choisis d’abord les nouvelles cibles de §0 (bouton sur la pile).' : `${pn(s, rt.retarget)} doit d’abord choisir les nouvelles cibles de §0.`, [rt.key]); return true; }
         pass(s, pid); return true;
       }
-      case 'pmode': p.pmode = ['auto', 'full', 'fast'].includes(a.mode) ? a.mode : 'auto'; return true;
+      case 'pmode': p.pmode = ['auto', 'full'].includes(a.mode) ? a.mode : 'auto'; return true;
       case 'autoOpp': p.autoOpp = !!a.on; return true;
       case 'skipTurn': {
         p.skipTurn = t.n;

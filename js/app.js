@@ -279,7 +279,8 @@
       lastWarnT = V.lastWarn.t;
       toast(String(V.lastWarn.msg || '').replace(/§\d+/g, 'la carte').replace(/Si une carte le permet : clic droit → « ✋ Correction manuelle »\./, 'Maintiens Maj pour le faire quand même (ou clic droit → « ✋ Correction manuelle »).'));
     }
-    if (V.phase === 'game' && me() && !!me().autoOpp !== LS.get('mt.autoOpp', false) && pmodeSent !== (V.turn && V.turn.n)) { pmodeSent = V.turn && V.turn.n; act({ type: 'autoOpp', on: LS.get('mt.autoOpp', false) }); }
+    // Mode d'arrêt choisi (gardé d'une partie à l'autre)
+    if (V.phase === 'game' && me() && (me().pmode || 'auto') !== LS.get('mt.pmode', 'auto') && pmodeSent !== (V.turn && V.turn.n)) { pmodeSent = V.turn && V.turn.n; act({ type: 'pmode', mode: LS.get('mt.pmode', 'auto') }); }
     if (me() && !artsSent) { artsSent = true; const a = LS.get('mt.arts', {}); if (Object.keys(a).length) act({ type: 'setArts', arts: a }); }
     if (V.phase === 'lobby' && me() && !autoDeckSent && (!me().deck || me().deck.id === LS.get('mt.selDeck', null))) {
       const d = MT.Lib.get(LS.get('mt.selDeck', null));
@@ -1793,11 +1794,12 @@
         const r = b.getBoundingClientRect();
         const items = [{ title: '⚙ Options' }];
         items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
-        // Mode « partout » : le jeu s'arrête à chaque fois que la priorité te revient (chaque étape, chaque sort)
+        // Quand le jeu s'arrête pour me laisser jouer : auto (seulement si je peux faire quelque chose) ou partout
         const full = ((me() && me().pmode) || 'auto') === 'full';
-        items.push({ check: full, label: 'Arrêter le jeu à chaque changement de priorité', hint: 'Pour tout contrôler, étape par étape', fn: () => act({ type: 'pmode', mode: full ? 'auto' : 'full' }) });
-        // Ce que jouent les adversaires (sorts, capacités sur la pile) se résout sans rien me demander
-        items.push({ check: LS.get('mt.autoOpp', false), label: 'Ne pas m’arrêter quand un adversaire joue', hint: 'Ses sorts se résolvent sans te demander de répondre', fn: () => { const v = !LS.get('mt.autoOpp', false); LS.set('mt.autoOpp', v); act({ type: 'autoOpp', on: v }); } });
+        const setMode = (m) => { LS.set('mt.pmode', m); act({ type: 'pmode', mode: m }); };
+        items.push('-', { title: '⏸ Quand le jeu s’arrête pour toi' });
+        items.push({ check: !full, cls: 'radio', label: 'Auto : seulement quand tu peux jouer quelque chose', hint: 'Sort, terrain, capacité, ou réponse à un sort adverse. Sinon le jeu avance tout seul.', fn: () => setMode('auto') });
+        items.push({ check: full, cls: 'radio', label: 'Partout : à chaque changement de priorité', hint: 'Chaque étape, chaque sort : pour tout contrôler toi-même.', fn: () => setMode('full') });
         items.push('-', { title: '🎮 Partie' });
         const ic = (svg, l) => `<span class="mic">${svg}</span>${esc(l)}`;
         if (isHost()) {
