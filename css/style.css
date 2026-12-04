@@ -105,7 +105,7 @@ code { background: #000a; padding: 2px 8px; border-radius: 5px; letter-spacing: 
 #arrows path.blk { stroke: #4fa8ff; }
 @keyframes dashMove { to { stroke-dashoffset: -16; } }
 #zoom { position: fixed; z-index: 3000; pointer-events: none; width: 300px; }
-#zoom.touch { pointer-events: auto; touch-action: none; transform-origin: 50% 50% !important; }
+#zoom.touch { pointer-events: auto; touch-action: none; transform: none !important; transform-origin: 50% 50% !important; }
 #zoomBg { position: fixed; inset: 0; z-index: 2999; background: #0009; touch-action: none; }
 #zoomBg[hidden], #zoomBar[hidden] { display: none; }
 #zoomBar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 3001; display: flex; gap: 12px; }

@@ -1517,7 +1517,7 @@
     lastMouse = { x, y };
     const sc = zoomEl.classList.contains('pinned') ? 1 : zoomScale;
     const w = ((zoomEl.classList.contains('wide') ? 520 : 300) + (zoomEl.classList.contains('haskw') ? 248 : 0)) * sc, h = (zoomEl.classList.contains('wide') ? 363 : 418) * sc; let left = x + 24, top = y - h / 2;
-    if (zoomEl.classList.contains('touch')) { zoomEl.style.left = Math.max(8, (innerWidth - w) / 2) + 'px'; zoomEl.style.top = Math.max(8, (innerHeight - h) / 2) + 'px'; return; }
+    if (zoomEl.classList.contains('touch')) { placeTouchZoom(w / sc, h / sc); return; } // tactile : taille gérée par placeTouchZoom
     if (left + w > innerWidth - 8) left = x - w - 24;
     top = Math.max(8, Math.min(innerHeight - h - 8, top));
     zoomEl.style.left = Math.max(8, left) + 'px'; zoomEl.style.top = top + 'px';
@@ -1587,11 +1587,26 @@
   const zoomBar = document.createElement('div'); zoomBar.id = 'zoomBar'; zoomBar.hidden = true;
   zoomBar.innerHTML = '<button type="button" class="primary" data-zu>▶ Utiliser</button><button type="button" data-zm>☰ Plus…</button>';
   document.body.appendChild(zoomBar);
-  let lpT = null, lpAt = 0, lpCard = null, lpX = 0, lpY = 0, pinch = null, zoomPinch = 1;
+  let lpT = null, lpAt = 0, lpCard = null, lpX = 0, lpY = 0, pinch = null, zoomPinch = 1, zoomFit = 1, zoomWH = null;
+  // Centrée dans la partie visible de l'écran (visualViewport : la page peut être zoomée aux doigts) et réduite pour y tenir.
+  function placeTouchZoom(w, h) {
+    const vv = window.visualViewport || { offsetLeft: 0, offsetTop: 0, width: innerWidth, height: innerHeight };
+    const s = vv.width / innerWidth; // part de la page visible (< 1 quand on a zoomé aux doigts)
+    // Boutons : en bas de la partie visible, même taille à l'écran que sans zoom
+    zoomBar.style.left = vv.offsetLeft + vv.width / 2 + 'px'; zoomBar.style.top = vv.offsetTop + vv.height - 10 * s + 'px'; zoomBar.style.bottom = 'auto';
+    zoomBar.style.transform = `translate(-50%, -100%) scale(${s})`; zoomBar.style.transformOrigin = '50% 100%';
+    if (w) zoomWH = [w, h]; if (!zoomWH) return; [w, h] = zoomWH;
+    const barH = zoomBar.hidden ? 0 : 70 * s;
+    zoomFit = Math.min(1, (vv.width - 16 * s) / w, (vv.height - barH - 16 * s) / h);
+    zoomEl.style.left = vv.offsetLeft + (vv.width - w) / 2 + 'px';
+    zoomEl.style.top = vv.offsetTop + (vv.height - barH - h) / 2 + 'px';
+    zoomEl.style.scale = zoomFit * zoomPinch;
+  }
+  if (window.visualViewport) for (const t of ['resize', 'scroll']) visualViewport.addEventListener(t, () => { if (zoomEl.classList.contains('touch') && !zoomEl.hidden) placeTouchZoom(); });
   const closeTouchZoom = () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomEl.classList.remove('touch'); zoomEl.style.scale = ''; zoomBg.hidden = true; zoomBar.hidden = true; zoomFor = null; };
   function openTouchZoom(card, x, y, bar) {
-    lpAt = Date.now(); lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1;
-    zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !bar;
+    lpAt = Date.now(); lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1; zoomWH = null;
+    zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !bar; placeTouchZoom();
     card.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: x, clientY: y }));
   }
   // Toucher sans glisser une carte en jeu : aperçu, sauf pendant un choix (cible, attaque, blocage, défausse…) où le toucher agit.
@@ -1635,7 +1650,7 @@
     el.addEventListener('touchmove', (e) => {
       if (!pinch || e.touches.length !== 2) return; e.preventDefault();
       const [a, b] = e.touches; zoomPinch = Math.max(0.6, Math.min(3, pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d));
-      pinch.used = true; zoomEl.style.scale = zoomPinch;
+      pinch.used = true; zoomEl.style.scale = zoomFit * zoomPinch;
     }, { passive: false });
     el.addEventListener('touchend', (e) => {
       if (!zoomEl.classList.contains('touch') && el === zoomEl) return;
