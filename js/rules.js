@@ -659,6 +659,27 @@
     return item;
   }
   // Cibles à choisir au lancement (les cartes ciblées dans un cimetière se choisissent à la résolution).
+  // Cible légale ? « target creature », « target artifact or enchantment », « target nonland permanent », « any target »…
+  // Retourne false seulement si AUCUN « target … » du texte n'accepte cette cible (dans le doute : légale).
+  const PTYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
+  function targetLegal(s, text, x) {
+    const descs = [...String(text || '').matchAll(/\b(any target|target [^.,;:]*)/gi)].map((m) => m[1].toLowerCase().split(/\b(?:that|with|you|an opponent|to|from|on|in|and|it|this|among|which|whose|if)\b/)[0]);
+    if (!descs.length) return true;
+    return descs.some((d) => {
+      if (/any target/.test(d)) return x.pid || (x.id && /\b(Creature|Planeswalker|Battle)\b/.test(info(s.db, s.cards[x.id]).type));
+      if (/\b(spell|ability|card|cards)\b/.test(d)) return true; // pile / cimetière : pas vérifié ici
+      const wantsPlayer = /\b(player|opponent)\b/.test(d);
+      const types = PTYPES.filter((t) => new RegExp('\\b(?<!non)' + t + 's?\\b').test(d));
+      const perm = /\bpermanents?\b/.test(d);
+      if (!types.length && !perm) return true; // descripteur inconnu (type de créature seul, etc.)
+      if (x.pid) return wantsPlayer;
+      const c = s.cards[x.id]; if (!c) return false; const ty = (c.faceDown ? 'Creature' : info(s.db, c).type).toLowerCase();
+      const isPerm = PTYPES.some((t) => ty.includes(t));
+      if (!isPerm) return false;
+      for (const t of PTYPES) if (new RegExp('\\bnon' + t + '\\b').test(d) && ty.includes(t)) return false;
+      return perm || types.some((t) => ty.includes(t));
+    });
+  }
   const countTargets = (text) => (String(text).replace(/\btarget\b[^.]*?\bcards?\b[^.]*?\bgraveyards?\b/gi, '').match(/\btarget\b/gi) || []).length;
   function spellCost(s, c) { return String(info(s.db, c).cost || '').split('//')[0].trim(); }
 
@@ -3032,12 +3053,18 @@
         const it = s.stack.find((x) => x.sid === a.sid); if (!it || (it.ctrl !== pid && it.retarget !== pid)) return true;
         delete it.retarget;
         const list = (a.targets || []).slice(0, 10).filter((x) => {
+          if (!a.manual && (x.id || x.pid) && !targetLegal(s, it.text, x)) {
+            if (x.pid) warn(s, pid, `${pn(s, x.pid)} n'est pas une cible légale pour §0.`, [it.key]);
+            else if (s.cards[x.id]) warn(s, pid, `§0 n'est pas une cible légale pour §1.`, [s.cards[x.id].key, it.key]);
+            return false;
+          }
           if (!x.id) return true;
           const c = s.cards[x.id]; if (!c) return false;
           const k = kwOf(s, c);
           if (k.shroud || (k.hexproof && c.ctrl !== pid)) { warn(s, pid, `§0 ne peut pas être ciblé(e) (${k.shroud ? 'linceul' : 'défense talismanique'}).`, [c.key]); return false; }
           return true;
         });
+        if (!list.length && (a.targets || []).length) return true; // toutes refusées : on garde le choix des cibles ouvert
         it.targets = list; it.needT = false;
         const refs = []; const names = it.targets.map((x) => { if (x.pid) return pn(s, x.pid); if (x.id && s.cards[x.id]) { refs.push(s.cards[x.id].key); return '§' + (refs.length - 1); } if (x.sid) { const o = s.stack.find((y) => y.sid === x.sid); if (o) { refs.push(o.key); return '§' + (refs.length - 1) + ' (pile)'; } } return '?'; });
         refs.push(it.key);

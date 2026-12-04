@@ -79,6 +79,14 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - Combat : un bloqueur « can block any number of creatures » / « an additional creature » (Wall of Glare) peut
   bloquer plusieurs attaquants (le sélectionner, puis cliquer chaque attaquant) ; journal des blessures avec une ligne
   par attaquant, puis le calcul des PV de chaque joueur (« 20 − 6 (Jury…) − 6 (Mur…) = 8 PV », lien de vie compris).
+- Menu ⚙ « Quand le jeu s'arrête pour toi » : Auto (arrêt seulement si tu peux lancer un sort, jouer un terrain,
+  activer une capacité, ou répondre à un sort adverse) ou Partout (à chaque changement de priorité).
+- Cibles : un sort ou une capacité refuse une cible du mauvais type (« target creature » ≠ enchantement,
+  « any target », joueur…) avec un message ; la sélection reste ouverte.
+- Lexique : nos définitions + tous les mots du lexique smfcorp.net (`js/lexicon-smf.js`, ~950 mots : mots-clés,
+  types de créatures, formats, argot…), définitions courtes réécrites (l'effet, pas l'historique), lien direct vers
+  la fiche smfcorp.
+- Bas du panneau de droite : bouton « 🐞 Signaler un bug » (l'accueil reste dans le menu ⚙).
 - Paiement automatique : à nombre de couleurs égal, artefacts simples, puis terrains, puis artefacts à effet en plus
   (Talisman, Trésor…) ; d'abord ce qui ne produit qu'une couleur (ou incolore), puis 2, puis 3… ; créatures à mana en dernier.
 - Rappels « 📜 » : une phrase par effet actif (« Tu peux lancer tes Dragons et artefacts comme s'ils avaient le flash »),

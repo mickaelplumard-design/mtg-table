@@ -1154,13 +1154,38 @@
   if (MT.Ask) MT.Ask.init($('#ask'), askContext);
   document.querySelector('.side-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-stab]'); if (b) setSideTab(b.dataset.stab); });
   setSideTab(LS.get('mt.sideTab', 'log'));
-  $('#homeBtn').onclick = () => leave();
+  $('#sideBugBtn').onclick = () => $('#bugTab').click(); // en partie : le bouton flottant est caché, celui-ci le remplace
+  // Lexique complet : nos définitions (MT.LEXICON) + tous les mots de smfcorp.net (MT.LEXICON_SMF_ALL), sans doublons
+  var lexAll = null; // var : renderLex peut être appelé avant cette ligne (onglet restauré au démarrage)
+  function lexEntries() {
+    if (lexAll) return lexAll;
+    const ids = { ...(MT.LEXICON_SMF || {}) };
+    const rows = (MT.LEXICON || []).map(([fr, en, d]) => [fr, en, d]);
+    const key = (x) => norm(String(x || '')).replace(/\s*\(.*\)$/, '').replace(/[^a-z0-9]+/g, '');
+    const byKey = new Map();
+    for (const r of rows) for (const k of [...r[0].split(' / '), r[1]]) if (key(k)) byKey.set(key(k), r);
+    for (const e of MT.LEXICON_SMF_ALL || []) {
+      const hit = byKey.get(key(e.en)) || byKey.get(key(e.fr));
+      if (hit) {
+        const id = ids[hit[0]] || e.id; delete ids[hit[0]]; if (!hit[2] && e.d) hit[2] = e.d;
+        if (!hit[0].split(' / ').some((f) => key(f) === key(e.fr))) hit[0] += ' / ' + e.fr; // nom smfcorp en plus du nôtre
+        ids[hit[0]] = id;
+        continue;
+      }
+      if (!e.d) continue;
+      const r = [e.fr, e.en, e.d]; rows.push(r); ids[e.fr] = e.id;
+      byKey.set(key(e.fr), r); if (key(e.en)) byKey.set(key(e.en), r);
+    }
+    lexAll = { rows, ids };
+    return lexAll;
+  }
   function renderLex() {
     const q = norm($('#lexQ').value.trim());
-    const rows = (MT.LEXICON || []).filter(([fr, en, d]) => !q || norm(fr).includes(q) || norm(en).includes(q) || norm(d).includes(q))
+    const L = lexEntries();
+    const rows = L.rows.filter(([fr, en, d]) => !q || norm(fr).includes(q) || norm(en).includes(q) || norm(d).includes(q))
       .sort((a, b) => a[0].localeCompare(b[0], 'fr'));
     // Clic sur le mot (en jaune) : sa fiche sur le lexique de smfcorp.net (lien direct si connu, sinon recherche)
-    const smf = (fr, en) => { const id = (MT.LEXICON_SMF || {})[fr]; if (id) return `https://www.smfcorp.net/mtg-lexique-${/-/.test(id) ? id : id + '-' + (norm(fr.split(' / ')[0]).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x')}.html`; return 'https://www.google.com/search?q=' + encodeURIComponent(`site:smfcorp.net mtg-lexique "${fr.replace(/ \(.*\)$/, '')}"`); };
+    const smf = (fr, en) => { const id = L.ids[fr]; if (id) return `https://www.smfcorp.net/mtg-lexique-${/-/.test(id) ? id : id + '-' + (norm(fr.split(' / ')[0]).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x')}.html`; return 'https://www.google.com/search?q=' + encodeURIComponent(`site:smfcorp.net mtg-lexique "${fr.replace(/ \(.*\)$/, '')}"`); };
     $('#lexList').innerHTML = rows.map(([fr, en, d]) => `<div class="lx"><a class="lxw" href="${esc(smf(fr, en))}" target="_blank" rel="noopener" title="Voir la fiche sur smfcorp.net">${esc(fr)}</a>${en && norm(en) !== norm(fr) ? ` <span class="muted">(${esc(en)})</span>` : ''}<div>${esc(d)}</div></div>`).join('') || '<p class="muted">Aucun mot-clé trouvé.</p>';
   }
   $('#lexQ').oninput = () => renderLex();
