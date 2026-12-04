@@ -394,6 +394,7 @@
       case 'start': if (pid === hostPid) {
         const bad = deckProblems(s).filter((x) => x.block);
         if (bad.length) { s.lastWarn = { pid, msg: bad.map((x) => x.msg).join(' '), t: Date.now() }; break; }
+        if (s.order.filter((q) => s.players[q].deck).length < 2) { s.lastWarn = { pid, msg: 'Il faut au moins 2 joueurs avec un deck pour lancer la partie.', t: Date.now() }; break; }
         startGame(s);
       } break;
       case 'setArt': {

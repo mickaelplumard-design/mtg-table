@@ -91,7 +91,19 @@ Le moteur lit le texte Oracle anglais des cartes :
   dessus de la bibliothèque ; durée respectée (« ce tour-ci », « jusqu'à la fin de votre prochain tour ») ;
 - copies non légendaires (Miirym, Spark Double, Heaume de l'hôte…) : pas de règle des légendes ;
 - cyclage, pilotage des véhicules, protection (ward), convocation, exaltation, persistance, sans mort,
-  doublement des jetons (Saison de la multiplication), Lanterne chromatique, sorts gratuits avec un commandant.
+  doublement des jetons (Saison de la multiplication), Lanterne chromatique, sorts gratuits avec un commandant ;
+- une carte avec cyclage en main (terrain ou sort) : choix « jouer » / « recycler », et recyclage direct si on ne peut
+  plus la jouer (terrain déjà joué) ;
+- doublement des marqueurs (Saison de la multiplication, Évolution ramifiée, Écailles durcies), émeute, régénération,
+  entretien cumulatif (Rémora mystique), taxe d'attaque (Prison fantomatique, Propagande), Protection de Teferi
+  (points de vie bloqués, permanents hors phase), Chaos Warp, Leylines, mana « pour chaque couleur » (Tendre floraison),
+  Coursier escouflenfer (commandant mis en jeu puis renvoyé à l'étape de fin) ;
+- **Maj enfoncée** pendant une action : elle passe même si les règles la refusent (correction manuelle signalée à tous).
+
+Interface de partie : panneau de droite en onglets (📜 Historique, 💡 Rappels, 📖 Lexique des mots-clés avec recherche),
+zoom des cartes au survol réglable à la molette (taille mémorisée), retour à l'accueil par le logo ou le bouton
+« 🏠 Retour à l'accueil ». Une partie se lance à 2 joueurs minimum. Dans la liste d'un deck (👁) : clic sur une carte
+pour choisir son illustration, « 👑 Changer le commandant ».
 Ce qui n'est pas reconnu est signalé par ✋ dans le journal, et envoyé automatiquement (par l'hôte, une fois par effet)
 dans la feuille des bugs avec le préfixe #MANUEL : `bugs.ps1 -Manuels` les affiche.
 
@@ -104,7 +116,8 @@ Les corrections passent par clic droit → « ✋ Correction manuelle… », sig
 `serve.ps1` lance un petit serveur local sur http://localhost:8080 (PowerShell, rien à installer).
 
 Tests du moteur sur les decks EDHREC (dossier `tests\`, non publié) :
-`tests\edhrec.ps1` (decks moyens des 100 commandants les plus joués, `-Week` pour la semaine), puis
+`tests\edhrec.ps1` (decks moyens des 100 commandants les plus joués sur 2 ans ; `-Pages 2,3` pour les rangs
+101 à 300, `-Week` pour la semaine), puis
 `tests\carddb.ps1` (textes Oracle depuis Scryfall), puis dans la console de la page :
 `await import('./tests/coverage.js'); await COV.run('decks-year.json'); COV.top(50)`.
 
@@ -115,5 +128,6 @@ Tests du moteur sur les decks EDHREC (dossier `tests\`, non publié) :
 - `js/lib.js` : bibliothèque de decks partagée (IndexedDB).
 - `js/deck.js` : lecture des listes et récupération des cartes françaises sur Scryfall.
 - `js/app.js` : interface.
+- `js/lexicon.js` : lexique des mots-clés (onglet 📖).
 
 Projet de fans, non affilié à Wizards of the Coast. Images et données des cartes : Scryfall.
