@@ -32,7 +32,8 @@
   function fitPhone() {
     if (!PHONE) return;
     const game = !document.getElementById('game').hidden, land = landQ.matches;
-    const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height) - 50; // - barres du navigateur
+    const app = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches; // ouvert depuis l'écran d'accueil : pas de barres
+    const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height) - (app ? 0 : 50); // - barres du navigateur
     const want = game && land ? `width=${Math.round(Math.max(long, 980, long * 560 / short))}` : 'width=device-width, initial-scale=1';
     const vp = document.querySelector('meta[name=viewport]');
     if (vp.content !== want) vp.content = want;

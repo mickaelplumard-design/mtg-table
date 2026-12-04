@@ -28,6 +28,8 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
   main ou en jeu = carte en grand (pincer pour l'agrandir) avec « ▶ Utiliser » (= double-clic en main, clic en jeu) et
   « ☰ Plus… » (= clic droit) ; toucher à côté ferme ; glisser pour jouer / déplacer. Pendant un choix (cible, attaque,
   blocage, défausse), le toucher agit directement. Ailleurs (salon, historique) : appui long pour voir la carte.
+- « Ajouter à l'écran d'accueil » (manifest.json) : le site s'ouvre comme une appli, sans barre du navigateur.
+- Pile vide masquée (elle réapparaît pendant qu'on glisse une carte, pour pouvoir y déposer un sort).
   Filtre : « Mes decks » (par défaut), « Tous les decks », « Decks de Yuuki »…
   Propriété par pseudo : un deck appartient au pseudo qui l'a publié en premier (lignes « #DECK v2 ») ;
   avec le même pseudo (sur n'importe quel appareil), on le voit dans « Mes decks » et on peut le supprimer.
