@@ -188,7 +188,7 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 @media (max-width: 1000px) { #side { width: 220px; } }
 /* Téléphone / tablette : flèche pour replier le panneau de droite */
 #sideToggle { display: none; }
-html.touch #sideToggle { display: block; flex: none; width: 22px; padding: 0; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: var(--bg2); color: var(--muted); font-size: 20px; }
+html.touch #sideToggle { display: block; flex: none; width: 34px; padding: 0; border: 0; border-left: 2px solid var(--accent); border-radius: 0; background: var(--bg2); color: var(--accent); font-size: 34px; font-weight: 700; }
 #gamebody.side-off #side { display: none; }
 
 /* Plateau d'un joueur */
