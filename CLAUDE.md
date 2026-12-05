@@ -11,6 +11,31 @@ répondre en français, réponses courtes. README.md = liste détaillée des fon
 - `js/net.js` (PeerJS), `js/deck.js`, `js/lib.js`, `js/community.js`, `js/ask.js` (onglet Questions → relais Gemini
   `relais/gemini-worker.js`), `js/lexicon.js` + `js/lexicon-smf.js` (lexique, définitions réécrites, pas copiées).
 
+## Forge (GPLv3, site sous GPLv3 aussi)
+- Chaque carte d'un deck porte `db[key].forge` : son script Forge (lu sur le dépôt GitHub de Forge par `addForge` dans deck.js,
+  à l'import et en arrière-plan au chargement pour les decks existants). `js/forge-names.json` = noms de fichiers irréguliers.
+- rules.js `forgeTriggers` : si Forge décrit entièrement une ligne de déclencheur (modes/paramètres connus : `FG_MODES`,
+  `FG_PARAMS`, filtres `fgKnown`), il remplace la lecture par motifs ; événements `F:<Mode>` déclenchés par `fire`.
+- Effets : rules.js `runEffects` (résolution) → texte Oracle, sinon `forgeRun` si `fgChainOk` (API `FG_API`, params `FG_BASE`,
+  quantités `fgAmountOk`, jetons `fgToken` + `FG_CTYPES`). Mémoire Forge : `card.fgMem`. Couverture : `COV.run(f, 'db-forge.json')`
+  (tests/db-forge.json = db.json + scripts de la copie locale, généré par scratchpad mkdb.js).
+- Fait : conditions, Charm/Dig/Animate/Earthbend/RepeatEach…, cibles cimetière (startZonePick), choix asynchrones (fgWait/fgDone),
+  événements groupés (s.fgEvt, « Once »), statiques Forge Continuous + ReduceCost/RaiseCost (forgeStatics → info().fgCov / rmods).
+  Diagnostic : tests/why.js `WHY()` (window.WHYF filtre) ; scénarios : tests/fgtest.js `FGT([noms])`.
+  Lot 3 : Effect (fgEff → mayPlay / kwTemp / s.fgEff flash), emblèmes et DelayedTrigger = pseudo-cartes sans zone
+  (s.fgEmb, card.fgTrig, card.emblem), ChooseType (op fgType → card.chosenType), Clone (copyOf + cloneEot), UnlessCost (op fgUnless),
+  statiques fgcb (CantBlockBy → canBlockAtt), fgmana (manaUnits), fgTop (ruleMods), fgharm (Panharmonicon dans fire).
+  Lot 4 : emblèmes en puces (app.js playerCtrsHTML, data-emb → zoom), statiques fgty (fgTypes dans sba → card.tyMod lu par info()),
+  fgcda (fgSetPT dans pt()), fgnc (fgNoCast dans castCheck0), Ward accordé (fgWard), RollDice (it.lastRoll), lignes R: (sc.repl →
+  fgRepl → statique fgrep ; fgRepls/fgApplyN dans gainLife, dealDamage, addCtr, makeTokens, onEnter).
+  Lot 5 : prévention (fgRepl → rp.prevent, fgApplyN → 0), Moved→Graveyard exil (gyRepl appelé par state.moveCard, dieWord),
+  c.gyFromBf (Count$ThisTurnEntered…, ThisTurnEnteredFrom_Battlefield), Defined « ValidGraveyard … », Count$Valid…$GreatestCardPower.
+  Reste : autres « au lieu de » (Valgavoth YouDontCtrl, retour en main), Danse Macabre (RememberedLKI$).
+  Traduction : Scryfall (FR imprimé le plus récent) > cardnames-fr-FR.txt de Forge (plus ancien, rien de plus) → pas utilisé.
+  Tests Node sans navigateur : scratchpad run.js / fg.js (window = global, fetch → fichiers locaux).
+  Copie locale des scripts (Retroid, Forge 2.0.13) : à refaire depuis
+  `Android/obb/forge.app/Forge/res/cardsfolder/cardsfolder.zip` si besoin.
+
 ## Tester
 - Serveur local : `serve.ps1 -Port 8080` (navigateur intégré sur http://localhost:8080).
 - Banc de test : `await import('/tests/setup-lot.js?'+Date.now()); await setupLot([...cartes])`, helpers `H.*`.
@@ -24,8 +49,3 @@ Ne jamais demander ni utiliser un jeton collé dans la conversation.
 - Lire des extraits ciblés (Grep + Read avec offset/limit), jamais app.js / rules.js en entier.
 - Tests navigateur seulement pour ce qui touche l'interface ou les règles ; sinon vérif. syntaxe et mise en ligne.
 - Mettre à jour README.md en quelques lignes à chaque lot.
-
-## À faire (installation PC maison, prévue le 2026-12-05)
-- Créer la variable utilisateur GITHUB_TOKEN avec l'utilisateur (il la saisit lui-même, jamais dans le chat).
-- Vérifier la lettre du Google Drive : si ce n'est pas H:, corriger les chemins dans ce fichier et dans .claude\launch.json.
-- Puis supprimer cette section.

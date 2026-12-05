@@ -111,7 +111,30 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 ## Moteur de règles (`js/rules.js`)
 
-Le moteur lit le texte Oracle anglais des cartes :
+Le moteur lit le texte Oracle anglais des cartes, aidé par les scripts de cartes du projet Forge :
+- déclencheurs : à l'import d'un deck (et en arrière-plan pour les decks déjà enregistrés), le site récupère le script
+  Forge de chaque carte (dépôt GitHub de Forge, `js/forge-names.json` pour les noms de fichiers irréguliers) ; quand Forge
+  décrit entièrement une ligne « When/Whenever/At… », c'est lui qui dit quand elle se déclenche (arrivée/départ de n'importe
+  quelle zone, blessures, bloqué / non bloqué, héroïque, phases…) ;
+- effets : si la lecture du texte laisse une partie « à faire à la main » et que le script Forge est entièrement compris
+  (pioche, blessures, vie, meule, bonus, marqueurs, jetons, destruction, déplacements de zone, recherche, sacrifice,
+  défausse, engager/dégager, contresort), c'est le script Forge qui est exécuté ; une carte qui « se souvient »
+  (Fiend Hunter) passe entièrement par Forge ;
+- Forge, suite : conditions (IsPresent, CheckSVar, Condition*), modes à choisir (Charm), Dig / DigUntil, blessures à tous,
+  monarque, initiative, prolifération, poison, regard, surveillance, combat, régénération, brouillard, amasser, enquête,
+  animation (Animate, terrabattement), contrôle, copie, RepeatEach, cibles prises dans le cimetière ; déclencheurs
+  sacrifice, défausse, vie perdue / gagnée, pioche, marqueurs, jetons créés, meule, « une fois par événement » ;
+  statiques Forge simples (bonus d'équipe, réductions / hausses de coût) ;
+- Forge, lot 3 : effets temporaires (jouer les cartes exilées, imblocable, « comme s'ils avaient le flash »), emblèmes,
+  effets différés (« au début de la prochaine étape de fin »), « choisis un type de créature », copie (Clone),
+  « à moins que son contrôleur ne paie… », interdictions de blocage, mana accordé (« have {T}: Add… »),
+  jouer le dessus de sa bibliothèque, déclenchements doublés (Panharmonicon). Couverture des 100 decks EDHREC : 72 % des cartes ;
+- Forge, lot 4 : emblèmes et effets en cours affichés en puces près des compteurs (survol : la carte emblème en grand) ;
+  types qui changent (Urborg, Blood Moon, dieux de Theros), force fixée (Body of Knowledge…), « ne peut pas lancer de sorts »
+  (Grand Abolisher), ward accordé, jets de dé, remplacements (jetons doublés, marqueurs +1 ou doublés, blessures doublées,
+  vie +1 ou doublée, « arrivent engagés »). Couverture : 73 % des cartes ;
+- Forge, lot 5 : prévention (blessures, gain de vie : Iroas, Sulfuric Vortex), « exilez-la au lieu du cimetière » (Liesa,
+  Dauthi Voidwalker), dés avec bonus (Revivify), X payé / force de la carte / plus grande force enfin reconnus. Couverture : 73,6 % ;
 - tour automatique (dégagement, pioche, phases), priorité et pile ;
 - mana : coûts vérifiés et payés automatiquement avec les terrains et sources de mana (hybride, phyrexian, X,
   taxe de commandant), réserve de mana qui se vide à chaque étape ; les cartes jouables sont entourées de vert ;
@@ -211,5 +234,8 @@ Tests du moteur sur les decks EDHREC (dossier `tests\`, non publié) :
 - `js/deck.js` : lecture des listes et récupération des cartes françaises sur Scryfall.
 - `js/app.js` : interface.
 - `js/lexicon.js` : lexique des mots-clés (onglet 📖).
+- `js/forge-names.json` : noms de fichiers Forge qui ne suivent pas la règle (généré depuis Forge 2.0.13).
 
 Projet de fans, non affilié à Wizards of the Coast. Images et données des cartes : Scryfall.
+Scripts de cartes : projet Forge (https://github.com/Card-Forge/forge), sous licence GPLv3. Ce site est donc lui aussi
+sous licence GPLv3 (fichier `LICENSE`).

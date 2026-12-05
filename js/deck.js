@@ -285,8 +285,55 @@
       const ex = cards.find((c) => c.key === key && c.cmd === e.cmd);
       if (ex) ex.n += e.n; else cards.push({ key, n: e.n, cmd: e.cmd });
     }
+    try { await addForge(db, progress); } catch (e) { /* sans scripts Forge : le moteur lit le texte Oracle */ }
     return { cards, db, missing };
   }
+
+  // ---------- Scripts Forge (projet Forge, GPLv3 : https://github.com/Card-Forge/forge) ----------
+  // Chaque carte a un script qui décrit ses capacités (déclencheurs T:, capacités A:, statiques S:…), lu à la demande.
+  const FORGE = 'https://raw.githubusercontent.com/Card-Forge/forge/master/forge-gui/res/cardsfolder/';
+  const fslug = (n) => String(n).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/['",!?.:;()]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  // Nom du fichier : toutes les faces (« Delver of Secrets // Insectile Aberration » → delver_of_secrets_insectile_aberration), sinon la 1re.
+  function forgeFiles(d) {
+    const all = (d.faces ? d.faces.map((f) => f.name) : String(d.name).split(' // ')).join(' ');
+    const out = [];
+    // 3e variante : les points séparent (« U.S.S. Defiant » → u_s_s_defiant)
+    for (const n of [all, String(d.name).split(' // ')[0]]) for (const v of [n.replace(/&/g, 'and'), n, n.replace(/\./g, ' ')]) { const s = fslug(v); if (s && !out.includes(s)) out.push(s); }
+    return out;
+  }
+  // Fichiers dont le nom ne suit pas la règle (fautes de frappe, noms à points, cartes « meld »…), tirés de Forge 2.0.13 : js/forge-names.json
+  let forgeEx = null;
+  async function fetchForge(d) {
+    if (!forgeEx) forgeEx = fetch('js/forge-names.json').then((r) => r.json()).catch(() => ({}));
+    const ex = (await forgeEx)[String(d.name).split(' // ')[0]];
+    const paths = (ex ? [ex] : []).concat(forgeFiles(d).map((s) => s[0] + '/' + s), forgeFiles(d).map((s) => 'upcoming/' + s));
+    for (const s of paths) {
+      let r; try { r = await fetch(FORGE + s + '.txt'); } catch (e) { return null; } // réseau : on retentera
+      if (r.status === 404) continue;
+      if (!r.ok) return null;
+      const t = await r.text();
+      // Garde-fou : le script doit bien être celui de cette carte
+      if (!new RegExp('^Name:' + String(d.name).split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'im').test(t)) continue;
+      // Lignes inutiles au moteur (texte Oracle déjà connu, conseils pour l'IA de Forge, images)
+      return t.split(/\r?\n/).filter((l) => l && !/^(Oracle|AI|Deck\w*|Picture|ManaCost|Types|PT|Loyalty|Colors|Text|FlavorName):/.test(l) && !/^SVar:(AI\w*|Play\w*|Picture|Has\w*|Must\w*|NonStacking|SacMe|EndOfTurnLeavePlay|DiscardMe|BuffedBy|AIPreference|Targeting)\b/.test(l)).join('\n');
+    }
+    return '';
+  }
+  // Ajoute les scripts manquants aux cartes d'un deck (db modifiée sur place). Renvoie le nombre de scripts ajoutés.
+  async function addForge(db, progress) {
+    const keys = Object.keys(db).filter((k) => !/^tok:/.test(k) && db[k] && db[k].forge == null && !(db[k].forgeMiss && Date.now() - db[k].forgeMiss < 7 * 864e5));
+    let added = 0, done = 0;
+    const queue = keys.slice();
+    await Promise.all(Array.from({ length: Math.min(6, queue.length) }, async () => {
+      while (queue.length) {
+        const k = queue.shift(); const t = await fetchForge(db[k]);
+        if (t) { db[k].forge = t; delete db[k].forgeMiss; added++; } else if (t === '') db[k].forgeMiss = Date.now();
+        if (progress) progress(`Scripts Forge… (${++done}/${keys.length})`);
+      }
+    }));
+    return added;
+  }
+  const needsForge = (db) => Object.keys(db || {}).some((k) => !/^tok:/.test(k) && db[k] && db[k].forge == null && !(db[k].forgeMiss && Date.now() - db[k].forgeMiss < 7 * 864e5));
 
   // Re-traduit les cartes d'un deck restées en anglais. Renvoie le nombre de cartes corrigées.
   async function refreshFr(db, progress) {
@@ -378,5 +425,5 @@
     return img;
   }
 
-  MT.Deck = { parseList, resolve, checkCommander,searchTokens, refreshFr, prints, findTokenArt };
+  MT.Deck = { parseList, resolve, checkCommander,searchTokens, refreshFr, prints, findTokenArt, addForge, needsForge };
 })();

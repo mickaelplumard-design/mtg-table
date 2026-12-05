@@ -12,7 +12,17 @@
   const setPid = (id) => { PID = id; sessionStorage.setItem('mt.pid', id); };
 
   let net = null, V = null, DB = {}, modal = null, hoverId = null, lastLogSeq = -1, autoDeckSent = false, artsSent = false;
-  MT.Lib.load().then(() => { MT.Community.watch(); MT.Community.sync(); setInterval(() => MT.Community.sync(), 5 * 60000); });
+  MT.Lib.load().then(() => { MT.Community.watch(); MT.Community.sync(); setInterval(() => MT.Community.sync(), 5 * 60000); forgeAll(); });
+  // Decks déjà enregistrés : on ajoute en arrière-plan les scripts Forge qui manquent (sans changer la version du deck).
+  async function forgeAll() {
+    for (const d of MT.Lib.all()) {
+      if (d.stub || !MT.Deck.needsForge(d.db)) continue;
+      const db = JSON.parse(JSON.stringify(d.db));
+      try { await MT.Deck.addForge(db); } catch (e) { continue; }
+      const nd = MT.Lib.fill(d.id, { db }); if (!nd) continue;
+      if (LS.get('mt.selDeck', null) === d.id && V && V.phase === 'lobby') act({ type: 'setDeck', id: nd.id, name: nd.name, author: nd.author, cards: nd.cards, db: nd.db });
+    }
+  }
 
   // ---------- Petits utilitaires ----------
   let toastT;
@@ -694,7 +704,11 @@
   const pcVal = (p, k) => (k === 'poison' ? p.poison : (p.pc && p.pc[k])) || 0;
   function playerCtrsHTML(p, pid) {
     const chips = PCTR.filter(([k]) => pcVal(p, k) > 0).map(([k, t]) => `<span class="chip pctr pc-${k}" data-pc="${k}" data-pid="${pid}" title="${esc(t)} — clic : +1, clic droit : −1">${k === 'poison' ? POISON_SVG : PCTR_IC[k]}<b>${pcVal(p, k)}</b></span>`).join('');
-    return `${chips}<button class="chip pc-add" data-pcadd="${pid}" title="Ajouter un marqueur au joueur (poison, expérience, énergie, rad, tickets)">＋</button>`;
+    // Emblèmes / effets en cours de ce joueur (texte ; survol : la carte « emblème » en grand)
+    const embs = (V.fgEmb || []).map((id) => V.cards[id]).filter((c) => c && c.emblem && c.ctrl === pid);
+    const emb = embs.map((c) => { const d = DB[c.key] || {}; const k = c.emblem.once ? '⏳ Différé' : c.emblem.until ? '⏳ Effet' : '✦ Emblème';
+      return `<span class="chip emb" data-emb="${c.id}">${k} : ${esc(d.nameFr || d.name || '?')}</span>`; }).join('');
+    return `${chips}${emb}<button class="chip pc-add" data-pcadd="${pid}" title="Ajouter un marqueur au joueur (poison, expérience, énergie, rad, tickets)">＋</button>`;
   }
   // Étiquettes des mots-clés d'une créature en jeu (icône + abréviation ; le nom complet au survol)
   const KW_TAG = [['flying', '🪽', 'Vol', 'Vol'], ['reach', '🕸', 'Port', 'Portée'], ['haste', '⚡', 'Célé', 'Célérité'], ['vigilance', '👁', 'Vigi', 'Vigilance'],
@@ -1559,10 +1573,20 @@
   document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden && !zoomEl.classList.contains('pinned')) placeZoom(e.clientX, e.clientY); });
   document.addEventListener('mouseover', (e) => {
     if (e.isTrusted && zoomEl.classList.contains('touch')) return; // zoom ouvert par appui long : il reste jusqu'au toucher suivant
-    const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList li[data-deck], [data-pdeck], [data-zimg]');
+    const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList li[data-deck], [data-pdeck], [data-zimg], [data-emb]');
     if (card === zoomFor) return;
     zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true;
     if (!card || !LS.get('mt.zoom', true) || drag) return;
+    if (card.dataset.emb) { // emblème : carte emblème de Scryfall si elle existe, sinon une carte en texte
+      const c = V && V.cards[card.dataset.emb]; const d = c && DB[c.key]; if (!d) return;
+      const txt = (c.fgTrig || []).map((x) => String(x.text || '').replace(/CARDNAME|NICKNAME/g, d.name)).join('\n');
+      const tmp = !!(c.emblem.until || c.emblem.once); const kind = c.emblem.once ? 'Capacité différée' : c.emblem.until ? 'Effet temporaire' : 'Emblème';
+      const ztext = `<div class="ztext"${tmp ? '' : ' style="display:none"'}><div class="zt-name">${esc(kind)} — ${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(kind)}</div><div class="zt-body">${esc(txt).replace(/\n/g, '<br>')}</div></div>`;
+      const img = tmp ? '' : `<img src="https://api.scryfall.com/cards/named?exact=${encodeURIComponent(String(d.name).split(' // ')[0] + ' Emblem')}&format=image&version=normal" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`;
+      zoomEl.classList.remove('wide', 'pinned', 'haskw'); const x = e.clientX, y = e.clientY;
+      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = img + ztext; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
+      return;
+    }
     if (card.dataset.zimg) { // illustrations proposées (choix de l'illustration)
       zoomEl.classList.remove('wide', 'pinned', 'haskw'); const x = e.clientX, y = e.clientY;
       zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<img src="${esc(card.dataset.zimg)}" alt="">`; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);

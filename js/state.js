@@ -102,6 +102,10 @@
       return;
     }
     if (from.zone === to.zone && from.pid === dest && to.zone !== 'library') return;
+    if (to.zone === 'graveyard' && s.phase === 'game' && !c.token && MT.Rules && MT.Rules.gyRepl) { // « exilez-la à la place » (Forge R: Moved)
+      const r = MT.Rules.gyRepl(s, c, from.zone);
+      if (r) { log(s, actor, `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]); moveCard(s, actor, id, { zone: 'exile' }, quiet); if (r.ctr) c.counters = Object.assign({}, c.counters, { [r.ctr]: ((c.counters || {})[r.ctr] || 0) + 1 }); return; }
+    }
     const fireMove = () => { if (MT.Rules) MT.Rules.onMove(s, c, from.zone, to.zone); };
     if (from.zone === 'battlefield' && to.zone === 'battlefield') c.sick = true;
     const wasPublic = PUBLIC[from.zone] && !(from.zone === 'battlefield' && c.faceDown);
@@ -116,7 +120,7 @@
       return;
     }
     if (to.zone !== 'battlefield') {
-      c.lastCounters = c.counters || {};
+      c.lastCounters = c.counters || {}; c.gyFromBf = from.zone === 'battlefield' && to.zone === 'graveyard' && s.turn ? s.turn.n : 0; // Revivify : « mis au cimetière depuis le champ de bataille ce tour-ci »
       c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; if (to.zone !== 'graveyard') c.notCre = false;
     } else {
       c.ctrl = dest; if (from.zone !== 'battlefield') c.notCre = false; c.faceDown = !!to.faceDown;
@@ -555,6 +559,8 @@
     const v = { phase: s.phase, startLife: s.phase === 'game' ? s.startLife : effLife(s), lifeAuto: s.lifeAuto !== false, cmdMode: cmdMode(s), roll: s.roll || null, firstNoDraw: !!s.firstNoDraw, mullFree: s.mullFree || 'first', monarch: s.monarch || null, initiative: s.initiative || null, order: s.order, turn: s.turn, log: s.log, seq: s.seq, dbRev: s.dbRev, players: {}, cards: {}, me: viewer,
       stack: s.stack || [], prio: s.prio, combat: s.combat, keep: s.keep || [], winner: s.winner, choices: s.choices || [], lastWarn: s.lastWarn, strict: s.strict !== false, undoReq: s.undoReq || null, spectators: Object.values(s.spectators || {}) };
     for (const it of v.stack) if (it.cardId && s.cards[it.cardId]) v.cards[it.cardId] = s.cards[it.cardId];
+    // emblèmes et effets Forge en cours (pseudo-cartes sans zone, publiques)
+    v.fgEmb = (s.fgEmb || []).filter((id) => s.cards[id]); for (const id of v.fgEmb) v.cards[id] = s.cards[id];
     const hide = (c) => ({ id: c.id, hidden: true, owner: c.owner, ctrl: c.ctrl, tapped: c.tapped, x: c.x, y: c.y, faceDown: c.faceDown, counters: c.counters, token: c.token });
     for (const pid of s.order) {
       const p = s.players[pid];
