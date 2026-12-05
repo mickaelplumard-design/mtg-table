@@ -572,7 +572,7 @@
           const c = s.cards[id];
           let vis = true;
           if (k === 'library') vis = (pid === viewer && ((p.searching && !(p.search && p.search.top)) || p.peek.includes(id))) || (idx === 0 && !!topVis);
-          else if (k === 'hand') vis = pid === viewer || p.handRevealed;
+          else if (k === 'hand') vis = pid === viewer || p.handRevealed || String(viewer).startsWith('spec:'); // les spectateurs voient toutes les mains
           else if (k === 'battlefield') vis = !c.faceDown || c.ctrl === viewer;
           else if (k === 'exile' && c.faceDown) vis = pid === viewer; // exilée face cachée (Dissimulation) : visible par son propriétaire
           v.cards[id] = vis ? c : hide(c);

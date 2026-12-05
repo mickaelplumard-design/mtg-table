@@ -31,6 +31,7 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 - « Ajouter à l'écran d'accueil » (manifest.json) : le site s'ouvre comme une appli, sans barre du navigateur.
 - Codes de salle : mots français de 5 lettres sans accent (TABLE, NEIGE…), jamais un code déjà annoncé ; majuscules ou
   minuscules acceptées. Une partie supprimée est annoncée fermée et masquée localement 10 min.
+- Spectateur : voit toutes les mains ; un joueur en bas (sa main dans la barre), les autres en haut (✋ clic pour voir), « 🔄 Changer de vue ».
 - Téléphone / tablette : une flèche › / ‹ replie ou rouvre le panneau de droite (historique, chat…).
 - Appli de l'écran d'accueil : hors partie, à l'ouverture / au retour, recharge si une version plus récente est en ligne.
 - Annonces des salles (ntfy.sh, ~250 messages / jour / connexion) : toutes les 5 min et au plus toutes les 30 s.

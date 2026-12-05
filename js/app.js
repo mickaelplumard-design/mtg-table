@@ -755,7 +755,8 @@
       const n = p.cmdBy[c.id], o = V.players[c.owner];
       return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ ${esc(cname(c.key))} <b>${n}</b>/21</span>`;
     }).join('') : '';
-    const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed ? ' (révélée, clic pour voir)' : ''}</span>`;
+    const spec = net && net.spectator; // le spectateur voit toutes les mains
+    const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${spec ? ' (clic pour voir)' : p.handRevealed ? ' (révélée, clic pour voir)' : ''}</span>`;
     const top = (zone) => { const arr = z[zone]; return arr.length ? cardHTML(arr[zone === 'library' ? 0 : arr.length - 1], 'pile') : ''; };
     return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${p.color}" data-board="${pid}">
       <div class="bhead">
@@ -786,7 +787,8 @@
   // Drapeau blanc (abandon)
   const FLAG_SVG = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 2v17" stroke="#cfd6df" stroke-width="1.8" stroke-linecap="round"/><path d="M4.8 3.2c3-1.6 5.2 1.4 8.2 0 1-.5 2-.6 3-.4v8c-1-.2-2 0-3 .4-3 1.4-5.2-1.6-8.2 0z" fill="#f4f6f8" stroke="#cfd6df" stroke-width=".8" stroke-linejoin="round"/></svg>';
   // Accès de débogage (console) : lecture de la vue et re-rendu.
-  window.__mt = { get V() { return V; }, get DB() { return DB; }, render: () => renderGame(), feed: (v, db) => { if (!net) net = { code: 'TEST', isHost: true, send() {}, act() {}, close() {} }; onState(v, db); }, get PID() { return PID; } };
+  window.__mt = { get V() { return V; }, get DB() { return DB; }, render: () => renderGame(), feed: (v, db, spec) => { if (!net) net = { code: 'TEST', isHost: !spec, spectator: !!spec, send() {}, act() {}, close() {} }; onState(v, db); }, get PID() { return PID; } };
+  let specSeat = null; // spectateur : joueur affiché en bas
   function renderGame() {
     const m = me();
     const t = V.turn;
@@ -802,14 +804,22 @@
       <button data-top="more" title="Plus d'options">⚙</button>      <button data-top="help">?</button>`;
     void myTurn;
     const order = V.order;
-    const i = order.indexOf(PID);
+    // Spectateur : un joueur en bas (avec sa main), les autres en haut ; « Changer de vue » fait tourner
+    const spec = !m && net && net.spectator;
+    if (spec && !(V.players[specSeat] && V.players[specSeat].deck)) specSeat = order.find((q) => V.players[q].deck) || null;
+    const seat = spec ? specSeat : PID;
+    const i = order.indexOf(seat);
     const others = (i >= 0 ? order.slice(i + 1).concat(order.slice(0, i)) : order).filter((pid) => V.players[pid].deck || V.players[pid].zones.battlefield.length);
     const opp = $('#opponents');
     opp.className = others.length > 1 ? 'many' : '';
     opp.innerHTML = others.map((pid) => boardHTML(pid, false)).join('');
-    $('#myBoard').innerHTML = m ? boardHTML(PID, true) : '';
+    $('#myBoard').innerHTML = m ? boardHTML(PID, true) : spec && seat ? boardHTML(seat, false) : '';
+    if (spec && seat) {
+      const sp = V.players[seat];
+      $('#handBar').innerHTML = `<div class="tools"><button class="small" data-top="specSwap" title="Mettre un autre joueur en bas">🔄 Changer de vue</button><span class="muted">Main de ${esc(sp.name)}</span></div><div id="handCards">${sp.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}</div>`;
+    }
     $('#handBar').dataset.zone = 'hand'; $('#handBar').dataset.pid = PID;
-    $('#handBar').innerHTML = m ? `<div class="tools">
+    if (!spec) $('#handBar').innerHTML = m ? `<div class="tools">
         <button class="small" data-top="token">Jeton</button>
         <button class="small" data-top="dice">🎲 Dé</button>
         <button class="small" data-top="coin">🪙 Pièce</button>
@@ -1928,6 +1938,7 @@
     const top = b.dataset.top;
     if (!top) return;
     switch (top) {
+      case 'specSwap': { const ps = V.order.filter((q) => V.players[q].deck); specSeat = ps[(ps.indexOf(specSeat) + 1) % ps.length]; renderGame(); break; }
       case 'next': if (confirm('Terminer le tour tout de suite ?')) act({ type: 'forceEnd' }); break;
       case 'pass': primaryAction(); break;
       case 'skipTurn': act({ type: 'skipTurn' }); break;
