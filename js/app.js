@@ -52,19 +52,33 @@
   landQ.addEventListener('change', fitPhone);
   // Appli de l'écran d'accueil (iPhone) : la page reste en mémoire et ne se met pas à jour seule. Hors partie, à l'ouverture et
   // au retour dans l'appli, on compare avec la version en ligne (numéro ajouté par deploy.ps1) et on recharge si elle est plus récente.
+  // En partie : pas de rechargement automatique, un bandeau « Mise à jour disponible » propose de recharger.
+  let updLater = null;
+  function updBanner(v) {
+    if (updLater === v || document.getElementById('updBar')) return;
+    const b = document.createElement('div'); b.id = 'updBar'; b.setAttribute('role', 'status');
+    b.innerHTML = '<span>🔄 Mise à jour disponible.</span><button type="button" class="small primary" data-upd-go>Recharger</button><button type="button" class="small ghost" data-upd-later>Plus tard</button>';
+    b.querySelector('[data-upd-go]').onclick = () => location.replace(location.pathname + '?v=' + v);
+    b.querySelector('[data-upd-later]').onclick = () => { updLater = v; b.remove(); };
+    document.body.appendChild(b);
+  }
   async function checkUpdate() {
-    if (location.hostname === 'localhost' || (V && V.phase === 'game')) return;
+    if (location.hostname === 'localhost') return;
     const cur = ((document.querySelector('script[src*="js/app.js"]') || {}).src || '').match(/v=(\d+)/);
     if (!cur) return;
     try {
       const html = await (await fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' })).text();
       const m = html.match(/js\/app\.js\?v=(\d+)/);
+      if (!m || !(m[1] > cur[1])) return;
+      if (V && V.phase === 'game') { updBanner(m[1]); return; }
       // adresse différente (?v=…) : contourne le cache de l'iPhone ; une seule tentative par version
-      if (m && m[1] > cur[1] && sessionStorage.getItem('mt.upd') !== m[1]) { sessionStorage.setItem('mt.upd', m[1]); location.replace(location.pathname + '?v=' + m[1]); }
+      if (sessionStorage.getItem('mt.upd') !== m[1]) { sessionStorage.setItem('mt.upd', m[1]); location.replace(location.pathname + '?v=' + m[1]); }
+      else updBanner(m[1]);
     } catch (e) { /* hors ligne : on garde la version actuelle */ }
   }
   checkUpdate();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+  setInterval(() => { if (!document.hidden) checkUpdate(); }, 5 * 60 * 1000);
   let manualNext = false;
   // Maj enfoncée pendant une action : elle passe outre les règles (correction manuelle, signalée à tous), sans message d'erreur.
   let shiftDown = false;
@@ -1622,7 +1636,7 @@
     if (img) { // carte sans version française : traduction automatique par-dessus le texte anglais (bouton FR / EN dans l'aperçu)
       const c = V && V.cards[card.dataset.id]; const d = DB[card.dataset.key || (c && c.key)];
       const tr = !(c && c.back) && trLang() === 'fr' && trOf(d);
-      if (tr) html += `<div class="ztr">${esc(tr.x).replace(/\n/g, '<br>')}<div class="ztr-note">🌐 traduction auto</div></div>`;
+      if (tr) html += `<div class="ztr${d.power != null && d.power !== '' ? ' cre' : ''}">${esc(tr.x).replace(/\n/g, '<br>')}<div class="ztr-note">🌐 traduction auto</div></div>`;
     }
     if (!img) { // pas d'illustration (jeton…) : carte en texte
       const c = V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key); const d = key && DB[key];

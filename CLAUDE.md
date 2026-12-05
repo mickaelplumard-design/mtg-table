@@ -30,7 +30,12 @@ répondre en français, réponses courtes. README.md = liste détaillée des fon
   fgRepl → statique fgrep ; fgRepls/fgApplyN dans gainLife, dealDamage, addCtr, makeTokens, onEnter).
   Lot 5 : prévention (fgRepl → rp.prevent, fgApplyN → 0), Moved→Graveyard exil (gyRepl appelé par state.moveCard, dieWord),
   c.gyFromBf (Count$ThisTurnEntered…, ThisTurnEnteredFrom_Battlefield), Defined « ValidGraveyard … », Count$Valid…$GreatestCardPower.
-  Reste : autres « au lieu de » (Valgavoth YouDontCtrl, retour en main), Danse Macabre (RememberedLKI$).
+  Lot 6 : « When you do, » → capacité réflexive (applyEffects, cibles déjà choisies reprises), c.atkTurn (attackedThisTurn),
+  F:Phase porte pid, Hand→Library bottom (startZonePick dest 'bottom'), gyRepl aussi dans state.placeCard (sorts) + zone library/shuffle
+  + sub (gyReplSub), RememberedLKI$Valid…$CardToughness, ChangeType IsRemembered → addMulti op fgRemPick (fgNoRem).
+  Piège : dans les scripts node/heredoc, « \b » et « \$ » se perdent (« \b » devient un retour arrière) → écrire avec String.raw, puis vérifier : grep -c $'\x08'.
+  Signalements des amis : bugs.ps1 -Depuis 'aaaa-mm-jj' (-Manuels pour les effets à la main).
+  Reste : Jace (déclencheur « they may pay {2} »), Valgavoth (jouer les cartes exilées), Vren (X exilées ce tour).
   Traduction : Scryfall (FR imprimé le plus récent) > cardnames-fr-FR.txt de Forge (plus ancien, rien de plus) → pas utilisé.
   Tests Node sans navigateur : scratchpad run.js / fg.js (window = global, fetch → fichiers locaux).
   Copie locale des scripts (Retroid, Forge 2.0.13) : à refaire depuis

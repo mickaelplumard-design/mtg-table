@@ -104,7 +104,12 @@
     if (from.zone === to.zone && from.pid === dest && to.zone !== 'library') return;
     if (to.zone === 'graveyard' && s.phase === 'game' && !c.token && MT.Rules && MT.Rules.gyRepl) { // « exilez-la à la place » (Forge R: Moved)
       const r = MT.Rules.gyRepl(s, c, from.zone);
-      if (r) { log(s, actor, `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]); moveCard(s, actor, id, { zone: 'exile' }, quiet); if (r.ctr) c.counters = Object.assign({}, c.counters, { [r.ctr]: ((c.counters || {})[r.ctr] || 0) + 1 }); return; }
+      if (r) {
+        log(s, actor, r.zone === 'library' ? `§0 est mélangée dans la bibliothèque de son propriétaire au lieu d'aller au cimetière (§1).` : `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]);
+        moveCard(s, actor, id, { zone: r.zone }, true); if (r.shuffle) shuffleLib(s, c.owner);
+        if (r.ctr) c.counters = Object.assign({}, c.counters, { [r.ctr]: ((c.counters || {})[r.ctr] || 0) + 1 });
+        MT.Rules.gyReplSub(s, r); return;
+      }
     }
     const fireMove = () => { if (MT.Rules) MT.Rules.onMove(s, c, from.zone, to.zone); };
     if (from.zone === 'battlefield' && to.zone === 'battlefield') c.sick = true;
@@ -156,7 +161,12 @@
   // Place une carte qui n'est dans aucune zone (ex. : sur la pile).
   function placeCard(s, id, pid, zone, pos) {
     const c = s.cards[id]; if (!c) return;
-    const l = locate(s, id); if (l) s.players[l.pid].zones[l.zone].splice(l.i, 1);
+    const l = locate(s, id);
+    if (zone === 'graveyard' && s.phase === 'game' && !c.token && MT.Rules && MT.Rules.gyRepl) { // sort résolu : « exilez-la à la place » (Rest in Peace)
+      const r = MT.Rules.gyRepl(s, c, l ? l.zone : 'stack');
+      if (r) { log(s, c.owner, r.zone === 'library' ? `§0 est mélangée dans la bibliothèque de son propriétaire au lieu d'aller au cimetière (§1).` : `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]); zone = r.zone; if (r.shuffle) pos = null; }
+    }
+    if (l) s.players[l.pid].zones[l.zone].splice(l.i, 1);
     c.mayPlay = null; c.onAdventure = false; c.foretold = 0; c.plotted = 0;
     if (zone !== 'battlefield') {
       if (c.token) { delete s.cards[id]; return; }

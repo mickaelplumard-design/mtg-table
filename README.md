@@ -135,6 +135,10 @@ Le moteur lit le texte Oracle anglais des cartes, aidé par les scripts de carte
   vie +1 ou doublée, « arrivent engagés »). Couverture : 73 % des cartes ;
 - Forge, lot 5 : prévention (blessures, gain de vie : Iroas, Sulfuric Vortex), « exilez-la au lieu du cimetière » (Liesa,
   Dauthi Voidwalker), dés avec bonus (Revivify), X payé / force de la carte / plus grande force enfin reconnus. Couverture : 73,6 % ;
+- signalements du 05/12 : « Quand vous faites ainsi, … » (Relique de liche), Kratos (créatures qui n'ont pas attaqué), Jace architecte
+  du Multivers (+1 et −3), force/endurance visibles sous la traduction auto ; « au lieu du cimetière » : Valgavoth, Kalitas (+ Zombie),
+  Rest in Peace (sorts compris), Blightsteel / Progenitus (mélangé dans la bibliothèque) ; Danse Macabre.
+  « All creatures have haste » (Kratos) et « deals 1 damage to them » (Razorkin Needlehead) sans script Forge. Couverture : 73,8 %.
 - tour automatique (dégagement, pioche, phases), priorité et pile ;
 - mana : coûts vérifiés et payés automatiquement avec les terrains et sources de mana (hybride, phyrexian, X,
   taxe de commandant), réserve de mana qui se vide à chaque étape ; les cartes jouables sont entourées de vert ;
