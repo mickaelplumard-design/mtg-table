@@ -2160,6 +2160,13 @@
       if (m.k === 'cycling') items.push({ label: `♻ ${m.find ? 'Recycler (' + m.find + ')' : 'Recycler'} ${m.cost} : défausser${m.find ? ', chercher une carte « ' + m.find + ' »' : ' et piocher'}`, fn: () => act({ type: 'special', id, kind: 'cycling' }) });
       if (m.k === 'plot') items.push({ label: `📜 Préparer (plot ${m.cost}, lancer gratuitement à un prochain tour)`, fn: () => act({ type: 'special', id, kind: 'plot' }) });
     }
+    // Coûts alternatifs (Force of Will, Snuff Out, Évocation…) : une ligne par carte à exiler / renvoyer
+    if (loc.zone === 'hand' && d) R().handAlts(shim(), PID, c).forEach((h, k) => {
+      const base = (h.evoke ? '🌀 Évoquer' : '✨ Lancer sans son coût de mana') + (h.cost ? ' ' + h.cost : '') + (h.life ? ` (${h.life} PV)` : '');
+      if (!h.pick) { items.push(castItem(base, { hAlt: k })); return; }
+      for (const x of h.cands.slice(0, 12)) items.push(castItem(`${base} — ${h.pick === 'exile' ? 'exiler' : 'renvoyer'} ${cname(V.cards[x].key)}`, { hAlt: k, pick: x }));
+      if (!h.cands.length) items.push({ label: base + ' — ' + h.why, fn: () => toast(h.why) });
+    });
     // Canalisation (Boseiju, Otawara…) : capacité « Discard CARDNAME » activée depuis la main.
     if (loc.zone === 'hand' && d) R().info(DB, c).acts.forEach((ab, idx) => {
       if (!/discard CARDNAME/i.test(ab.cost)) return;

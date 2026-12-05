@@ -553,8 +553,14 @@
       if ((m = l.match(/^Ward (\{[^}]+\}(?:\{[^}]+\})*)/i))) out.push({ k: 'ward', cost: m[1] });
       else if ((m = l.match(/^Ward—Pay (\d+) life/i))) out.push({ k: 'ward', life: +m[1] });
       if (/(?:^|, )Convoke(?: \(|,|$)/i.test(l)) out.push({ k: 'convoke' });
+      if (/^Improvise(?: \(|$)/i.test(l)) out.push({ k: 'improvise' });
+      if (/^Storm(?: \(|$)/.test(l)) out.push({ k: 'storm' });
+      if (/^Extort(?: \(|$)/.test(l)) out.push({ k: 'extort' });
+      { const af = l.match(/^Affinity for (\w+?)s?(?: \(|$)/i); if (af) out.push({ k: 'selfReduce', n: 1, what: af[1] + ' you control' }); }
+      if (/^Delve(?: \(|$)/i.test(l)) out.push({ k: 'delve' });
       if (/(?:^|, )Exalted(?: \(|,|$)/i.test(l)) out.push({ k: 'exalted' });
       if (/^If you control a commander, you may cast CARDNAME without paying its mana cost/i.test(l)) out.push({ k: 'freeCmd' });
+      if (altParse(l)) out.push({ k: 'altHand' }); // coût alternatif depuis la main (handAlts)
       if (/^If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead/i.test(l)) out.push({ k: 'tokDouble' });
       // Doublement des marqueurs : Saison de la multiplication, Évolution ramifiée, Cristal de terre…
       if (/^If an effect would put one or more counters on a permanent you control, it puts twice that many/i.test(l)) out.push({ k: 'ctrDouble', all: true });
@@ -570,6 +576,11 @@
       // Leylines : « If CARDNAME is in your opening hand, you may begin the game with it on the battlefield. »
       if (/^If CARDNAME is in your opening hand, you may begin the game with it on the battlefield/i.test(l)) out.push({ k: 'leyline' });
       if (/^Lands you control have "\{T\}: Add one mana of any color\."|^Lands you control are every basic land type/i.test(l)) out.push({ k: 'landsAny' });
+      // Mana en plus quand un terrain est engagé (Crypt Ghast, Wild Growth, Mirari's Wake, Mana Reflection…) : lu par manaUnits
+      { let tm; const what = (x) => { let q; if ((q = x.match(/^((?:\{[WUBRGC]\})+)$/))) return q[1].match(/[WUBRGC]/g).map((k) => [k]); if (/^one mana of (?:any color|the chosen color)$/i.test(x)) return [ALL5.slice()]; if (/^(?:one )?mana of any type that (?:land|permanent) produced$/i.test(x)) return 'same'; return null; };
+        if ((tm = l.match(/^Whenever (you tap|a player taps) (?:a|an) (.+?) for mana, (?:that player )?adds? (?:an additional |one additional |one )?(.+?)\.?$/i)) && what(tm[3])) out.push({ k: 'tapBonus', who: /you/i.test(tm[1]) ? 'you' : 'any', f: tm[2], add: what(tm[3]) });
+        else if ((tm = l.match(/^Whenever enchanted (land|[A-Z][a-z]+) is tapped for mana, its controller adds (?:an additional )?(.+?)\.?$/)) && what(tm[2].replace(/^one mana/, 'one mana'))) out.push({ k: 'tapBonus', who: 'ench', f: tm[1], add: what(tm[2]) });
+        else if ((tm = l.match(/^If you tap a permanent for mana, it produces (twice|three times) as much of that mana instead\.?$/i))) out.push({ k: 'tapBonus', who: 'you', f: 'permanent', add: 'same', n: tm[1] === 'twice' ? 1 : 2 }); }
       if (/^Creatures you control have "\{T\}: Add one mana of any color\."/i.test(l)) out.push({ k: 'creaturesAny' });
       if (/^Creatures your opponents control enter(?: the battlefield)? tapped/i.test(l)) out.push({ k: 'oppEnterTapped' });
       if (/^Your opponents can't cast spells during your turn/i.test(l)) out.push({ k: 'noOppCast' });
@@ -850,7 +861,19 @@
     if (Array.isArray(d.colors)) for (const ch of d.colors) if ('WUBRG'.includes(ch)) out.add(ch);
     return [...out];
   }
+  // Mana d'une source + mana en plus des permanents « Whenever you tap a Swamp for mana, add an additional {B} » (rmods tapBonus)
   function manaUnits(s, c) {
+    const base = manaUnits0(s, c); if (!base || !s.players || !s.order) return base;
+    let out = base;
+    for (const o of bfCards(s)) if (!o.faceDown) for (const m of info(s.db, o).rmods) {
+      if (m.k !== 'tapBonus') continue;
+      if (m.who === 'ench' ? o.attachedTo !== c.id || !matchF(s, c, m.f) : (m.who === 'you' && o.ctrl !== c.ctrl) || !(/^permanent$/i.test(m.f) || matchF(s, c, m.f))) continue;
+      const extra = m.add === 'same' ? (base.length === 1 ? Array.from({ length: m.n || 1 }, () => base[0].slice()) : m.n ? [].concat(...Array.from({ length: m.n }, () => base.map((u) => u.slice()))) : []) : m.add.map((u) => u.slice());
+      if (extra.length) out = out.concat(extra);
+    }
+    return out;
+  }
+  function manaUnits0(s, c) {
     if (!c || !c.key || c.faceDown) return null;
     const i = info(s.db, c);
     // Lanterne chromatique : « Lands you control have "{T}: Add one mana of any color." »
@@ -1052,6 +1075,14 @@
   }
 
   // ---------- Pile ----------
+  // Copie d'un sort sur la pile (mêmes cibles, modifiables avec « Changer les cibles ») ; une copie n'a pas de carte.
+  function copySpell(s, pid, src, n) {
+    if (!src || src.kind !== 'spell') return;
+    for (let k = 0; k < (n || 1); k++) {
+      pushItem(s, { kind: 'spell', copy: true, cardId: null, key: src.key, ctrl: pid, text: src.text, x: src.x, nT: src.nT || 0, needT: !!src.nT && !(src.targets || []).length, from: 'copy', kicked: src.kicked, half: src.half, targets: (src.targets || []).map((t) => Object.assign({}, t)) });
+    }
+    L(s, pid, `${pn(s, pid)} copie §0${(n || 1) > 1 ? ' ' + n + ' fois' : ''}${src.nT ? ' (cibles modifiables)' : ''}.`, [src.key]);
+  }
   function pushItem(s, item) {
     s.nextSid = (s.nextSid || 0) + 1;
     item.sid = 's' + s.nextSid;
@@ -1169,6 +1200,38 @@
     return out;
   }
   // Vérifie qu'une carte peut être lancée / jouée maintenant. opts: {x, free, force, half}
+  // Coûts alternatifs depuis la main : « (If …, ) you may <coût> rather than pay this spell's mana cost » (Force of Will, Snuff Out…), Évocation.
+  // Renvoie [{ via, cost (mana) | free, life, pick: 'exile'|'return'|null, pf (filtre), cands (ids), evoke, ok, why }]
+  function altParse(l) {
+    let m = l.match(/^(?:If (.+?), )?you may (.+?) rather than pay (?:this spell's|CARDNAME's) mana cost\.?$/i); let evoke = false;
+    if (!m) { const e = l.match(/^Evoke(?: ((?:\{[^}]+\})+)|—(.+?)\.)\s*(?:\(.*)?$/); if (!e) return null; evoke = true; m = [l, null, e[1] || e[2]]; }
+    if (m[1] && !/^(it's not your turn|it's your turn|(you|an opponent) controls? (a|an) .+)$/i.test(m[1])) return null;
+    const parts = String(m[2]).split(/,? and |, /).map((x) => x.trim().replace(/\.$/, ''));
+    if (!parts.every((x) => /^(?:\{[^}]+\})+$|^pay \d+ life$|^exile (?:a|an) .*?card from your hand$|^return (?:a|an) .+? you control to its owner's hand$/i.test(x))) return null;
+    return { cond: m[1] || null, parts, evoke };
+  }
+  function handAlts(s, pid, c) {
+    const i = info(s.db, c); const out = []; const me = s.players[pid]; if (!me) return out;
+    for (const l of lines2(i.text)) {
+      const a = altParse(l); if (!a) continue;
+      const h = { via: a.evoke ? 'avec évocation' : 'avec son coût alternatif', cost: null, free: true, life: 0, pick: null, pf: '', cands: [], evoke: a.evoke, ok: true, why: '' };
+      const cd = a.cond; let q;
+      if (!cd) { /* sans condition */ }
+      else if (/^it's not your turn$/i.test(cd)) { if (!s.turn || s.turn.pid === pid) { h.ok = false; h.why = 'Seulement pendant le tour d’un adversaire.'; } }
+      else if (/^it's your turn$/i.test(cd)) { if (!s.turn || s.turn.pid !== pid) { h.ok = false; h.why = 'Seulement pendant ton tour.'; } }
+      else if ((q = cd.match(/^(you|an opponent) controls? (?:a|an) (.+)$/i))) { const f = q[2].replace(/s$/, ''); if (!bfCards(s).some((o) => (q[1] === 'you' ? o.ctrl === pid : o.ctrl !== pid) && matchF(s, o, f))) { h.ok = false; h.why = (q[1] === 'you' ? 'Il faut que tu contrôles : ' : 'Il faut qu’un adversaire contrôle : ') + q[2] + '.'; } }
+      for (const p2 of a.parts) {
+        if (/^(?:\{[^}]+\})+$/.test(p2)) { h.cost = p2; h.free = false; }
+        else if ((q = p2.match(/^pay (\d+) life$/i))) h.life += +q[1];
+        else if ((q = p2.match(/^exile (?:a|an) (.*?)card from your hand$/i))) { h.pick = 'exile'; h.pf = q[1].trim(); h.cands = me.zones.hand.filter((x) => x !== c.id && s.cards[x] && (!h.pf || matchF(s, s.cards[x], h.pf))); }
+        else if ((q = p2.match(/^return (?:a|an) (.+?) you control to its owner's hand$/i))) { const f = q[1]; h.pick = 'return'; h.pf = f; h.cands = bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, f)).map((o) => o.id); }
+      }
+      if (h.ok && h.life && me.life < h.life) { h.ok = false; h.why = 'Il faut ' + h.life + ' PV.'; }
+      if (h.ok && h.pick && !h.cands.length) { h.ok = false; h.why = h.pick === 'exile' ? 'Aucune carte ' + (h.pf || '') + ' à exiler de ta main.' : 'Rien à renvoyer (' + h.pf + ').'; }
+      out.push(h);
+    }
+    return out;
+  }
   function castCheck(s, pid, id, opts) {
     const c = s.cards[id]; const loc = c && St().locate(s, id);
     const sp = splitInfo(s, c, opts, loc && loc.zone);
@@ -1200,6 +1263,12 @@
       const ways = altWays(s, pid, c, loc, i, land);
       way = (opts.alt && ways.find((w) => w.alt === opts.alt)) || ways[0] || null;
     }
+    if (loc.zone === 'hand' && opts.hAlt != null) {
+      const h = handAlts(s, pid, c)[opts.hAlt]; if (!h) return { ok: false, why: 'Coût alternatif inconnu.' };
+      if (!h.ok && !opts.force) return { ok: false, why: h.why };
+      if (h.pick && !h.cands.includes(opts.pick)) return { ok: false, why: 'Choisis la carte à ' + (h.pick === 'exile' ? 'exiler.' : 'renvoyer.') };
+      way = { alt: 'hand', via: h.via, cost: h.cost, free: h.free, hAlt: h, pick: opts.pick };
+    }
     if (loc.pid !== pid && !way) return { ok: false, why: 'Ce n’est pas ta carte.' };
     if (way) { via = way.via; flashback = !!way.exileAfter; }
     if (!opts.force) {
@@ -1219,7 +1288,7 @@
     } else if (loc.zone === 'graveyard' && fb && !land && !way) flashback = true;
     if (land) return { ok: true, land: true, via, way };
     if (way && way.lifeMV) { const mv = i.cmc || (s.db[c.key] || {}).cmc || 0; if (s.players[pid].life < mv) return { ok: false, why: `Il faut ${mv} PV pour lancer ce sort ainsi.` }; return { ok: true, plan: null, tax: 0, via, way, lifeMV: mv }; }
-    if (opts.free || (way && way.free)) return { ok: true, plan: null, tax: 0, via, flashback, way, freeBy: !opts.free };
+    if (opts.free || (way && way.free)) return { ok: true, plan: null, tax: 0, via, flashback, way, freeBy: !opts.free && !(way && way.hAlt) };
     // « Vous pouvez lancer des sorts de Dragon sans payer leur coût de mana » (Dracogenèse…) — depuis la main.
     if (loc.zone === 'hand' && rm.free.some((f) => matchF(s, c, f))) return { ok: true, plan: null, tax: 0, via, flashback, freeBy: true };
     // « If you control a commander, you may cast this spell without paying its mana cost » (Bouclier féroce, Riposte mortelle…)
@@ -1237,14 +1306,21 @@
     if (way && way.anyMana) cost = String(cost).replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}');
     let plan = planPay(s, pid, cost, opts.x || 0, tax + adj);
     // Convocation : chaque créature dégagée engagée paie {1}
-    let convoke = null;
-    if (!plan.ok && i.rmods.some((m) => m.k === 'convoke')) {
-      const cre = bfCards(s).filter((o) => o.ctrl === pid && !o.tapped && isCreature(s.db, o)).sort((a, b) => (manaUnits(s, a) ? 1 : 0) - (manaUnits(s, b) ? 1 : 0)).map((o) => o.id);
+    let convoke = null, delve = null;
+    // Fouille (delve) : chaque carte exilée du cimetière paie {1} ; on en exile le plus possible (les plus anciennes d'abord)
+    // shortcut: pas de choix des cartes exilées ; à ajouter si les joueurs veulent garder une carte précise
+    if (i.rmods.some((m) => m.k === 'delve') && loc.zone === 'hand') {
+      const gy = s.players[pid].zones.graveyard.filter((x) => x !== id); const pc = parseCost(cost); const gen = pc.generic + (opts.x || 0) * pc.x + tax + adj;
+      for (let j = Math.min(gy.length, gen); j >= 1; j--) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j); if (p2.ok) { plan = p2; delve = gy.slice(0, j); break; } }
+    }
+    const cvk = i.rmods.some((m) => m.k === 'convoke'), imp = i.rmods.some((m) => m.k === 'improvise');
+    if (!plan.ok && (cvk || imp)) {
+      const cre = bfCards(s).filter((o) => o.ctrl === pid && !o.tapped && ((cvk && isCreature(s.db, o)) || (imp && isType(s.db, o, 'Artifact')))).sort((a, b) => (manaUnits(s, a) ? 1 : 0) - (manaUnits(s, b) ? 1 : 0)).map((o) => o.id);
       const gen = parseCost(cost).generic + (opts.x || 0) * parseCost(cost).x + tax + adj;
       for (let j = 1; j <= Math.min(cre.length, gen); j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, cre.slice(0, j)); if (p2.ok) { plan = p2; convoke = cre.slice(0, j); break; } }
     }
     if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost || '0'}${tax ? ' + taxe de commandant {' + tax + '}' : ''}${adjTxt.length ? ' (modifié ' + adjTxt.join(' ') + ')' : ''}.` };
-    return { ok: true, plan, tax, via, flashback, adj, way, convoke };
+    return { ok: true, plan, tax, via, flashback, adj, way, convoke, delve };
   }
 
   function kickerCost(s, c) {
@@ -1272,7 +1348,8 @@
     const loc = St().locate(s, id);
     const i = info(s.db, c);
     const paid = chk.plan ? execPay(s, pid, chk.plan) : null;
-    if (chk.convoke) for (const x of chk.convoke) { s.cards[x].tapped = true; if (paid) paid.push(St().cardName(s, s.cards[x]) + ' (convocation)'); }
+    if (chk.delve) { const ks = chk.delve.map((x) => s.cards[x].key); for (const x of chk.delve) St().moveCard(s, pid, x, { zone: 'exile' }, true); L(s, pid, `${pn(s, pid)} exile ${ks.length} carte(s) de son cimetière (fouille) : ${ks.map((_, k) => '§' + k).join(', ')}.`, ks); }
+    if (chk.convoke) for (const x of chk.convoke) { s.cards[x].tapped = true; if (paid) paid.push(St().cardName(s, s.cards[x]) + (isCreature(s.db, s.cards[x]) && info(s.db, c).rmods.some((m) => m.k === 'convoke') ? ' (convocation)' : ' (improvisation)')); }
     const p = s.players[pid];
     s.players[loc.pid].zones[loc.zone].splice(loc.i, 1);
     p.peek = p.peek.filter((x) => x !== id);
@@ -1297,6 +1374,13 @@
     c.kicked = kicked; // gardé sur le permanent (« When ~ enters, if it was kicked, … »)
     const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked });
     if (chk.lifeMV) { p.life -= chk.lifeMV; L(s, pid, `${pn(s, pid)} paie ${chk.lifeMV} PV au lieu du coût de mana de §0.`, [c.key], 'life'); }
+    c.evoked = !!(way && way.hAlt && way.hAlt.evoke);
+    if (way && way.hAlt) {
+      const h = way.hAlt; const pk = s.cards[way.pick];
+      if (h.life) { p.life -= h.life; L(s, pid, `${pn(s, pid)} paie ${h.life} PV pour lancer §0 ${h.via}.`, [c.key], 'life'); }
+      if (h.pick === 'exile' && pk) { St().moveCard(s, pid, pk.id, { zone: 'exile' }, true); L(s, pid, `${pn(s, pid)} exile §0 de sa main pour lancer §1.`, [pk.key, c.key]); }
+      if (h.pick === 'return' && pk) { St().moveCard(s, pk.owner, pk.id, { zone: 'hand' }, true); L(s, pid, `${pn(s, pid)} renvoie §0 dans sa main pour lancer §1.`, [pk.key, c.key]); }
+    }
     if (way && way.discard) addChoice(s, pid, 'discard', 1, way.discard === 'land' ? 'land' : null, `coût de ${St().cardName(s, c)}`);
     // Coûts additionnels : « As an additional cost to cast this spell, pay X life / sacrifice a creature / discard a card »
     for (const ac of i.rmods.filter((m) => m.k === 'addCost')) {
@@ -1316,6 +1400,11 @@
     fire(s, 'oppcast', { pid, item, type: i.type });
     const PC = s.players[pid]; if (!PC.castT || PC.castT.n !== s.turn.n) PC.castT = { n: s.turn.n, k: 0 }; PC.castT.k++;
     fire(s, 'F:SpellCast', { pid, item, card: c, nthCast: PC.castT.k });
+    // Extorsion : pour chaque permanent avec extorsion, payer {W/B} pour drainer 1 PV à chaque adversaire
+    for (const o of bfCards(s)) if (o.ctrl === pid && !o.faceDown) for (const m of info(s.db, o).rmods) if (m.k === 'extort' && planPay(s, pid, '{W/B}', 0, 0).ok)
+      addAsk(s, pid, `Extorsion de ${St().cardName(s, o)} : payer {W/B} pour que chaque adversaire perde 1 PV (et tu les gagnes) ?`, { op: 'mayPay', it: { ctrl: pid, key: o.key, srcId: o.id, targets: [] }, srcId: o.id, life: 0, cost: '{W/B}', yes: 'each opponent loses 1 life. You gain ' + living(s).filter((q) => q !== pid).length + ' life', no: '' }, o.key);
+    // Tempête : une copie pour chaque sort lancé avant celui-ci ce tour-ci (par tous les joueurs)
+    if (i.rmods.some((m) => m.k === 'storm')) { const n = s.order.reduce((a, q) => a + (s.players[q].castT && s.players[q].castT.n === s.turn.n ? s.players[q].castT.k : 0), 0) - 1; if (n > 0) { L(s, pid, `Tempête : ${n} copie(s) de §0.`, [c.key]); copySpell(s, pid, item, n); } }
     if (fromEx) fire(s, 'playExile', { pid });
     if (s.prio) startPrio(s, pid);
     return item;
@@ -1419,6 +1508,15 @@
     for (const q in s.players) if (s.players[q].lifeSeen == null) s.players[q].lifeSeen = s.players[q].life;
     const it = s.stack.pop();
     if (!it) return;
+    if (it.kind === 'spell' && it.copy) { // copie de sort : pas de carte ; un permanent copié devient un jeton
+      const c = { id: null, key: it.key, ctrl: it.ctrl, owner: it.ctrl, half: it.half };
+      const i = info(s.db, c);
+      if (it.targets.length && !it.targets.some((t) => targetOk(s, t))) { L(s, it.ctrl, `La copie de §0 n'a plus de cible valide.`, [it.key]); return; }
+      if (/\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type)) { L(s, it.ctrl, `La copie de §0 se résout et devient un jeton.`, [it.key], 'resolve'); copyToken(s, it.ctrl, c, 1, ''); return; }
+      L(s, it.ctrl, `La copie de §0 se résout.`, [it.key], 'resolve');
+      runEffects(s, it, i.text, c);
+      return;
+    }
     if (it.kind === 'spell') {
       const c = s.cards[it.cardId];
       if (!c) return;
@@ -1435,6 +1533,7 @@
         St().placeCard(s, it.cardId, it.ctrl, 'battlefield', tgt ? { x: Math.min(0.94, tgt.x + 0.015), y: Math.max(0, tgt.y - 0.06) } : null);
         if (tgt) c.attachedTo = tgt.id;
         L(s, it.ctrl, `§0 se résout et arrive sur le champ de bataille.`, [c.key], 'resolve');
+        if (c.evoked) { c.evoked = false; pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: it.ctrl, text: 'Sacrifice CARDNAME.', cond: 'évocation', needT: false, nT: 0 }); }
         onEnter(s, c, 'stack');
       } else {
         L(s, it.ctrl, `§0 se résout.`, [c.key], 'resolve');
@@ -2604,6 +2703,14 @@
         const v = (x) => (/X/.test(x) ? (x[0] === '-' ? -1 : 1) * (it.x || 0) : +x);
         for (const c of creaturesOf()) if (!(m[1] && src && c.id === src.id)) c.mods = (c.mods || []).concat({ p: v(m[2]), t: v(m[3]) });
       }],
+      // « Put two cards from your hand on top of your library in any order » (Brainstorm) : la dernière choisie finit au-dessus
+      [/^(?:then )?put (a|one|two|three|NW) cards? from your hand on top of your library(?: in any order)?$/, (m) => {
+        const n = Math.min(N(m[1] === 'a' ? 'one' : m[1], it), s.players[ctrl].zones.hand.length); if (n > 0) startZonePick(s, ctrl, { what: 'card', n, dest: 'top', zone: 'hand' }, it);
+      }],
+      // « Each non-Vampire creature gets -X/-X until end of turn » (Olivia's Wrath) / « Each Goblin creature gets +1/+0 … »
+      [/^each (non-)?([a-z]+ )?creature gets ([+-]\d+)\/([+-]\d+) until end of turn$/, (m) => {
+        for (const c of creaturesOf()) if (!m[2] || matchF(s, c, m[2].trim()) === !m[1]) c.mods = (c.mods || []).concat({ p: +m[3], t: +m[4] });
+      }],
       // « Untap up to three lands » (Recherche frénétique…)
       [/^untap (?:up to )?(NW) (lands|creatures|permanents|artifacts)(?: you control)?$/, (m) => {
         const T = { lands: 'Land', creatures: 'Creature', artifacts: 'Artifact' }[m[m.length - 1]]; let n = N(m[1], it), k = 0;
@@ -2701,6 +2808,16 @@
         o.retarget = ctrl; o.needT = true; o.nT = o.nT || 1;
         L(s, ctrl, `🎯 ${pn(s, ctrl)} choisit de nouvelles cibles pour §0 (bouton « Choisir les cibles » sur la pile).`, [o.key], 'sys');
       }],
+      // Copier un sort : « copy target instant or sorcery spell (you control) », « copy that spell » (déclencheur de lancement)
+      [/^copy target (?:instant or sorcery |instant |sorcery )?spell(?: you control| an opponent controls)?$/, () => {
+        const t = nextT(); if (!t || !t.sid) return false; copySpell(s, ctrl, s.stack.find((x) => x.sid === t.sid));
+      }],
+      [/^copy (?:that spell|it)(?: (NW) times)?$/, (m) => {
+        const sp = s.stack.find((x) => x.kind === 'spell' && ((it.ctxSid && x.sid === it.ctxSid) || (it.ctxId && x.cardId === it.ctxId))); if (!sp) return false;
+        copySpell(s, ctrl, sp, m[1] ? N(m[1], it) : 1);
+      }],
+      [/^(?:you may )?choose new targets for (?:the|that|those) cop(?:y|ies)$/, () => {}],
+      [/^storm$/, () => {}], // géré au lancement (cast)
       [/^counter target .*spell$/, () => {
         const t = nextT(); if (!t || !t.sid) return false;
         const k = s.stack.findIndex((x) => x.sid === t.sid); if (k < 0) return;
@@ -3025,6 +3142,18 @@
       if (stop) break;
       let sent = sent0;
       if (/^Ascend\b/i.test(sent)) continue;
+      // « You may pay {2}/3 life. If you do, X. » : le joueur choisit (op mayPay) ; la suite du texte reprend après la réponse
+      { const k0 = sentences.indexOf(sent0); const mp = sent.match(/^you may pay ((?:\{[^}]+\})+|\d+ life)\.?$/i); const nx2 = sentences[k0 + 1]; const ido = nx2 && nx2.match(/^if you do, (.+?)\.?$/i);
+        if (mp && ido) {
+          if (it.dry) { sentences[k0 + 1] = ido[1]; continue; }
+          const rest = sentences.slice(k0 + 2).join('. ');
+          const life = /life/i.test(mp[1]) ? parseInt(mp[1], 10) : 0; const cost = life ? null : mp[1];
+          const can = life ? s.players[ctrl].life >= life : planPay(s, ctrl, cost, 0, 0).ok;
+          if (can) addAsk(s, ctrl, `Payer ${life ? life + ' PV' : cost} pour : « ${ido[1]} » (${St().cardName(s, src || { key: it.key })}) ?`, { op: 'mayPay', it: Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), srcId: src ? src.id : null, life, cost, yes: ido[1] + (rest ? '. ' + rest : ''), no: rest }, it.key);
+          else { L(s, ctrl, `${pn(s, ctrl)} ne peut pas payer ${life ? life + ' PV' : cost}.`, [], 'sys'); if (rest) applyEffects(s, Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), rest, src); }
+          stop = true; continue;
+        }
+      }
       // « When you do, … » (capacité réflexive, après un « you may pay … ») : nouvelle capacité sur la pile, avec les cibles déjà choisies
       const wy = sent.match(/^when you do, (.+?)\.?$/i);
       if (wy) {
@@ -3226,7 +3355,7 @@
     const spec = cardSpec(o.what);
     p.searching = true; p.peek = [];
     p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: !!o.optional, zone: o.zone || 'graveyard' }, spec);
-    if (o.dest === 'bottom') p.search.reveal = false; // carte cachée : pas révélée
+    if (o.dest === 'bottom' || (o.dest === 'top' && o.zone === 'hand')) p.search.reveal = false; // carte cachée : pas révélée
     if (o.fg) Object.assign(p.search, { fg: o.fg, fgSrc: o.fgSrc }); // filtre Forge (« Creature.YouCtrl »)
     const DFR = { hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', top: 'sur le dessus de ta bibliothèque', bottom: 'au-dessous de ta bibliothèque', fb: 'gagne flashback ce tour-ci' };
     p.search.label = `${p.search.n > 1 ? p.search.n + ' cartes' : 'une carte'}${spec.filter ? ' « ' + FILTER_FR(spec.filter) + ' »' : ''}${spec.mv ? ` (valeur de mana ${spec.mv.op === 'less' ? '≤' : '≥'} ${spec.mv.n})` : ''} de ton cimetière → ${DFR[o.dest]}`;
@@ -3270,6 +3399,7 @@
     if (sp.reveal) L(s, pid, `${pn(s, pid)} révèle §0.`, [c.key]);
     if (sp.loseMV && dest !== 'fb') { const mv = (s.db[c.key] || {}).cmc || 0; p.life -= mv; L(s, pid, pn(s, pid) + ' perd ' + mv + ' PV (valeur de mana de §0).', [c.key], 'life'); }
     if (dest === 'fb') { c.mayPlay = { pid, until: 'turn', n: s.turn ? s.turn.n : 0, flashback: true, cost: (s.db[c.key] || {}).cost || '' }; L(s, pid, `§0 gagne flashback jusqu'à la fin du tour (affichée à côté de la main).`, [c.key]); }
+    else if (dest === 'top' && sp.zone === 'hand') { St().moveCard(s, pid, id, { zone: 'library' }, true); L(s, pid, `${pn(s, pid)} met une carte de sa main sur le dessus de sa bibliothèque.`); }
     else if (dest === 'top') { p.zones.library.splice(loc.i, 1); sp.toTop.push(id); }
     else if (dest === 'bottom') { St().moveCard(s, pid, id, { zone: 'library', pos: 'bottom' }, true); L(s, pid, `${pn(s, pid)} met une carte de sa main au-dessous de sa bibliothèque.`); }
     else if (dest === 'bf' || dest === 'bft') { St().moveCard(s, pid, id, { zone: 'battlefield', pid }, true); if (dest === 'bft') c.tapped = !(sp.untap4 && p.zones.battlefield.filter((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land')).length >= 4); L(s, pid, `${pn(s, pid)} met §0 sur le champ de bataille${c.tapped ? ' engagé(e)' : ''}.`, [c.key]); }
@@ -3330,7 +3460,7 @@
     for (const { c, t } of found) {
       const nT = countTargets(t.eff);
       const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || null,
-        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined,
+        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined });
       L(s, c.ctrl, `⚡ Capacité déclenchée de §0 : « ${t.text.replace(/CARDNAME/g, '~')} »`, [c.key], 'trigger');
       if (item) (byCtrl[c.ctrl] = byCtrl[c.ctrl] || []).push(item);
@@ -3715,6 +3845,16 @@
       }
       St().moveCard(s, ch.pid, c.id, { zone: 'graveyard' }, true);
       L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 (entretien cumulatif non payé).`, [c.key]);
+      return;
+    }
+    if (o.op === 'mayPay') {
+      let paid = false;
+      if (yes) {
+        if (o.life) { if (s.players[ch.pid].life >= o.life) { s.players[ch.pid].life -= o.life; paid = true; } }
+        else { const plan = planPay(s, ch.pid, o.cost, 0, 0); if (plan.ok) { execPay(s, ch.pid, plan); paid = true; } }
+      }
+      L(s, ch.pid, `${pn(s, ch.pid)} ${paid ? 'paie' : 'ne paie pas'} ${o.life ? o.life + ' PV' : o.cost}.`, [], o.life ? 'life' : undefined);
+      const tx = paid ? o.yes : o.no; if (tx) applyEffects(s, o.it, tx, (o.srcId && s.cards[o.srcId]) || null);
       return;
     }
     if (o.op === 'fgUnless') {
@@ -4627,7 +4767,7 @@
     for (let l of lines2(i.text)) {
       if (!l.trim()) continue;
       const l2 = l.replace(/^[A-Z][\w' -]{2,30} — /, '');
-      if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2)) out.trigUnknown.push(l2); continue; }
+      if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
       if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^\/\/$|enters(?: the battlefield)? tapped|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|\d+) \+1\/\+1 counters? on it/i.test(l)) continue;
       if ((i.fgCov || []).includes(l)) continue;
@@ -4651,5 +4791,5 @@
     }
     return null;
   }
-  MT.Rules = { gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, FG_MODES, FG_PARAMS, fgKnown }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, altPlays, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
+  MT.Rules = { handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, FG_MODES, FG_PARAMS, fgKnown }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, altPlays, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();
