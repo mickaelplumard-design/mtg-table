@@ -1037,8 +1037,12 @@
     const poolUse = emptyPool();
     units.forEach((u, i) => { if (used[i] && u.pool) poolUse[u.pool]++; });
     const leftover = [];
-    units.forEach((u, i) => { if (!used[i] && u.src && tapping.has(u.src)) leftover.push(u.o[0]); });
-    return { ok: true, taps: [...tapping], pool: poolUse, life, leftover };
+    // need[src] : couleurs exigées de chaque source (symbole coloré ou mana laissé en réserve) → choix de la capacité de mana (manaRider)
+    const need = {};
+    const nd = (src, o) => (need[src] = need[src] || []).push(o);
+    syms.forEach((sym, k) => { const u = units[assign[k]]; if (u && u.src) nd(u.src, sym.o.filter((c) => u.o.includes(c))); });
+    units.forEach((u, i) => { if (!used[i] && u.src && tapping.has(u.src)) { leftover.push(u.o[0]); nd(u.src, [u.o[0]]); } });
+    return { ok: true, taps: [...tapping], pool: poolUse, life, leftover, need };
   }
   function execPay(s, pid, plan) {
     const p = s.players[pid];
@@ -1047,16 +1051,27 @@
     for (const id of plan.taps) s.cards[id].tapped = true;
     for (const col of plan.leftover) p.pool[col]++;
     if (plan.life) p.life -= plan.life;
-    for (const id of plan.taps) manaRider(s, pid, s.cards[id]);
+    for (const id of plan.taps) manaRider(s, pid, s.cards[id], (plan.need || {})[id]);
     return plan.taps.map((id) => St().cardName(s, s.cards[id]));
   }
-  // Suite d'une capacité de mana (« Add {G}{G}. You gain 2 life. » The Great Henge) : faite quand la carte est engagée pour du mana.
-  // shortcut: seulement si la carte n'a qu'une capacité de mana (painlands : on ne sait pas quelle capacité a servi), à étendre si besoin.
-  function manaRider(s, pid, c) {
+  // Suite d'une capacité de mana (« Add {G}{G}. You gain 2 life. » The Great Henge, painlands) : faite quand la carte est engagée pour du mana.
+  // need = couleurs exigées de la carte ([[R,W],…]) : on prend une capacité qui les produit, sans suite si possible (painland → {C} pour le générique).
+  const riderOf = (a) => { const r = String(a.effect || '').replace(/^Add [^.]*\.\s*/i, '').trim(); return r && !/^(Spend|Activate|This mana|If|Until)/i.test(r) ? r : ''; };
+  function manaCols(a) {
+    const add = (String(a.effect || '').match(/^Add [^.]*/i) || [''])[0];
+    if (/any type/i.test(add)) return 'WUBRGC';
+    if (/any color|any combination of colors|chosen color/i.test(add)) return 'WUBRG';
+    return (add.match(/\{([WUBRGC])\}/g) || []).map((x) => x[1]).join('');
+  }
+  function manaRider(s, pid, c, need) {
     if (!c || !c.key) return;
-    const ms = info(s.db, c).acts.filter((a) => a.mana); if (ms.length !== 1) return;
-    const rest = String(ms[0].effect || '').replace(/^Add [^.]*\.\s*/i, '').trim();
-    if (!rest || /^(Spend|Activate|This mana|If|Until)/i.test(rest)) return;
+    const ms = info(s.db, c).acts.filter((a) => a.mana); if (!ms.length) return;
+    let a = ms[0];
+    if (ms.length > 1) {
+      const ok = ms.filter((m) => { const cs = manaCols(m); return (need || []).every((o) => !o.length || o.some((x) => cs.includes(x))); });
+      a = (ok.length ? ok : ms).sort((x, y) => (riderOf(x) ? 1 : 0) - (riderOf(y) ? 1 : 0))[0];
+    }
+    const rest = riderOf(a); if (!rest) return;
     applyEffects(s, { kind: 'ability', ctrl: pid, key: c.key, srcId: c.id, targets: [], text: rest }, rest, c);
   }
   function addMana(s, pid, units, color) {
@@ -1384,11 +1399,13 @@
     let plan = planPay(s, pid, cost, opts.x || 0, tax + adj);
     // Convocation : chaque créature dégagée engagée paie {1}
     let convoke = null, delve = null;
-    // Fouille (delve) : chaque carte exilée du cimetière paie {1} ; on en exile le plus possible (les plus anciennes d'abord)
-    // shortcut: pas de choix des cartes exilées ; à ajouter si les joueurs veulent garder une carte précise
+    // Fouille (delve) : chaque carte exilée du cimetière paie {1} ; le joueur choisit les cartes (entre min, pour pouvoir payer, et max)
     if (i.rmods.some((m) => m.k === 'delve') && loc.zone === 'hand') {
-      const gy = s.players[pid].zones.graveyard.filter((x) => x !== id); const pc = parseCost(cost); const gen = pc.generic + (opts.x || 0) * pc.x + tax + adj;
-      for (let j = Math.min(gy.length, gen); j >= 1; j--) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j); if (p2.ok) { plan = p2; delve = gy.slice(0, j); break; } }
+      const gy = s.players[pid].zones.graveyard.filter((x) => x !== id); const pc = parseCost(cost);
+      const max = Math.min(gy.length, Math.max(0, pc.generic + (opts.x || 0) * pc.x + tax + adj));
+      let min = plan.ok ? 0 : -1;
+      for (let j = 1; min < 0 && j <= max; j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j); if (p2.ok) { plan = p2; min = j; } }
+      if (max > 0 && min >= 0) delve = { ids: gy, min, max, cost, x: opts.x || 0, extra: tax + adj };
     }
     const cvk = i.rmods.some((m) => m.k === 'convoke'), imp = i.rmods.some((m) => m.k === 'improvise');
     if (!plan.ok && (cvk || imp)) {
@@ -1437,8 +1454,8 @@
     if (chk.half != null) c.half = chk.half;
     const loc = St().locate(s, id);
     const i = info(s.db, c);
-    const paid = chk.plan ? execPay(s, pid, chk.plan) : null;
-    if (chk.delve) { const ks = chk.delve.map((x) => s.cards[x].key); for (const x of chk.delve) St().moveCard(s, pid, x, { zone: 'exile' }, true); L(s, pid, `${pn(s, pid)} exile ${ks.length} carte(s) de son cimetière (fouille) : ${ks.map((_, k) => '§' + k).join(', ')}.`, ks); }
+    // Fouille : le paiement attend le choix des cartes exilées (op delve)
+    const paid = chk.plan && !chk.delve ? execPay(s, pid, chk.plan) : null;
     if (chk.convoke) for (const x of chk.convoke) { s.cards[x].tapped = true; if (paid) paid.push(St().cardName(s, s.cards[x]) + (isCreature(s.db, s.cards[x]) && info(s.db, c).rmods.some((m) => m.k === 'convoke') ? ' (convocation)' : ' (improvisation)')); }
     const p = s.players[pid];
     s.players[loc.pid].zones[loc.zone].splice(loc.i, 1);
@@ -1458,6 +1475,9 @@
           gy.map((x, j) => ({ v: x, key: s.cards[x].key, label: St().cardName(s, s.cards[x]), sel: j < way.exileN })), { op: 'escExile', n: way.exileN }, c.key);
       }
     }
+    if (chk.delve) { const d = chk.delve;
+      addMulti(s, pid, `Fouille de ${St().cardName(s, c)} : choisis de ${d.min} à ${d.max} carte(s) de ton cimetière à exiler (chacune paie {1}).`,
+        d.ids.map((x, j) => ({ v: x, key: s.cards[x].key, label: St().cardName(s, s.cards[x]), sel: j < d.max })), Object.assign({ op: 'delve', key: c.key }, d), c.key); }
     const aura = /\bAura\b/.test(i.type);
     const perm = /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type);
     const nT = perm && !aura ? 0 : aura ? 1 : countTargets(i.text);
@@ -4006,6 +4026,17 @@
       if (it && v && s.cards[v]) { it.targets = [{ id: v }]; L(s, ch.pid, `🎯 Cible de §0 : §1 (cimetière).`, [it.key, s.cards[v].key]); }
       return;
     }
+    if (o.op === 'delve') { // entre min et max cartes (complété / tronqué dans l'ordre affiché), puis paiement du reste
+      const gy = s.players[ch.pid].zones.graveyard;
+      const pick = values.filter((x) => ch.items.some((y) => y.v === x) && gy.includes(x)).slice(0, o.max);
+      for (const y of ch.items) if (pick.length < o.min && !pick.includes(y.v) && gy.includes(y.v)) pick.push(y.v);
+      for (const x of pick) St().moveCard(s, ch.pid, x, { zone: 'exile' }, true);
+      if (pick.length) L(s, ch.pid, `${pn(s, ch.pid)} exile ${pick.length} carte(s) de son cimetière (fouille) : ${pick.map((_, k) => '§' + k).join(', ')}.`, pick.map((x) => s.cards[x].key));
+      const plan = planPay(s, ch.pid, o.cost, o.x, o.extra - pick.length);
+      if (plan.ok) { const paid = execPay(s, ch.pid, plan); if (paid.length) L(s, ch.pid, `${pn(s, ch.pid)} paie le reste de §0 — engage : ${paid.join(', ')}.`, [o.key]); }
+      else warn(s, ch.pid, 'Plus assez de mana pour payer le reste de §0.', [o.key]);
+      return;
+    }
     if (o.op === 'escExile') { // exactement N cartes : complété / tronqué dans l'ordre affiché
       const gy = s.players[ch.pid].zones.graveyard;
       const pick = values.filter((x) => ch.items.some((y) => y.v === x) && gy.includes(x)).slice(0, o.n);
@@ -4879,9 +4910,10 @@
         if (c.tapped) { warn(s, pid, '§0 est déjà engagé(e).', [c.key]); return true; }
         if (!canTapForMana(s, c)) { warn(s, pid, '§0 ne peut pas produire de mana maintenant (mal d’invocation ?).', [c.key]); return true; }
         c.tapped = true;
-        const got = addMana(s, pid, manaUnits(s, c), a.color);
+        const mu = manaUnits(s, c);
+        const got = addMana(s, pid, mu, a.color);
         L(s, pid, `${p.name} engage §0 : ${got}.`, [c.key], 'tap');
-        manaRider(s, pid, c);
+        manaRider(s, pid, c, mu.map((u) => [a.color && u.includes(a.color) ? a.color : u[0]]));
         return true;
       }
       case 'setTargets': {
