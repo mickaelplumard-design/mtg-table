@@ -33,9 +33,14 @@ répondre en français, réponses courtes. README.md = liste détaillée des fon
   Lot 6 : « When you do, » → capacité réflexive (applyEffects, cibles déjà choisies reprises), c.atkTurn (attackedThisTurn),
   F:Phase porte pid, Hand→Library bottom (startZonePick dest 'bottom'), gyRepl aussi dans state.placeCard (sorts) + zone library/shuffle
   + sub (gyReplSub), RememberedLKI$Valid…$CardToughness, ChangeType IsRemembered → addMulti op fgRemPick (fgNoRem).
-  Piège : dans les scripts node/heredoc, « \b » et « \$ » se perdent (« \b » devient un retour arrière) → écrire avec String.raw, puis vérifier : grep -c $'\x08'.
+  Lot 7 : handAlts/altParse (coûts alternatifs depuis la main, opts.hAlt/pick, c.evoked), delve/improvise/affinité (rmods),
+  copySpell (it.copy, sans carte) + storm, manaUnits = manaUnits0 + rmods tapBonus, op mayPay (« you may pay … If you do »),
+  extort, searchPick dest 'cast' (byEffect), op fgGyT (cible dans un cimetière quelconque → suite de la chaîne Forge),
+  emblèmes fgCont (lus par fx), c.lmods (Pump Duration, nettoyé au changement de tour), Condition PlayerTurn, ValidAttackers.
+  Piège : antislashs perdus même dans un heredoc 'EOF' (Git Bash) → modifier avec l'outil Edit (ou String.fromCharCode(92)), puis vérifier : grep -c $'\x08'.
   Signalements des amis : bugs.ps1 -Depuis 'aaaa-mm-jj' (-Manuels pour les effets à la main).
-  Reste : Jace (déclencheur « they may pay {2} »), Valgavoth (jouer les cartes exilées), Vren (X exilées ce tour).
+  Reste : Vren (X exilées ce tour), ordre des cartes (Ponder), choix des cartes fouillées (delve prend les plus anciennes),
+  Twinning Staff, déclencheurs Taps / TurnFaceUp / UnlockDoor, cartes sans script Forge (réessayées chaque semaine par deck.js).
   Traduction : Scryfall (FR imprimé le plus récent) > cardnames-fr-FR.txt de Forge (plus ancien, rien de plus) → pas utilisé.
   Tests Node sans navigateur : scratchpad run.js / fg.js (window = global, fetch → fichiers locaux).
   Copie locale des scripts (Retroid, Forge 2.0.13) : à refaire depuis

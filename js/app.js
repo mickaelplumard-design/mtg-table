@@ -1593,7 +1593,7 @@
     if (!card || !LS.get('mt.zoom', true) || drag) return;
     if (card.dataset.emb) { // emblème : carte emblème de Scryfall si elle existe, sinon une carte en texte
       const c = V && V.cards[card.dataset.emb]; const d = c && DB[c.key]; if (!d) return;
-      const txt = (c.fgTrig || []).map((x) => String(x.text || '').replace(/CARDNAME|NICKNAME/g, d.name)).join('\n');
+      const txt = (c.fgTrig || []).map((x) => String(x.text || '')).concat((c.fgCont || []).map((x) => String(x.Description || ''))).map((x) => x.replace(/CARDNAME|NICKNAME/g, d.name)).join('\n');
       const tmp = !!(c.emblem.until || c.emblem.once); const kind = c.emblem.once ? 'Capacité différée' : c.emblem.until ? 'Effet temporaire' : 'Emblème';
       const ztext = `<div class="ztext"${tmp ? '' : ' style="display:none"'}><div class="zt-name">${esc(kind)} — ${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(kind)}</div><div class="zt-body">${esc(txt).replace(/\n/g, '<br>')}</div></div>`;
       const img = tmp ? '' : `<img src="https://api.scryfall.com/cards/named?exact=${encodeURIComponent(String(d.name).split(' // ')[0] + ' Emblem')}&format=image&version=normal" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`;

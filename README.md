@@ -139,6 +139,13 @@ Le moteur lit le texte Oracle anglais des cartes, aidé par les scripts de carte
   du Multivers (+1 et −3), force/endurance visibles sous la traduction auto ; « au lieu du cimetière » : Valgavoth, Kalitas (+ Zombie),
   Rest in Peace (sorts compris), Blightsteel / Progenitus (mélangé dans la bibliothèque) ; Danse Macabre.
   « All creatures have haste » (Kratos) et « deals 1 damage to them » (Razorkin Needlehead) sans script Forge. Couverture : 73,8 %.
+- lot 7 : Valgavoth (jouer les cartes exilées pendant ton tour en payant des PV), Razorkin (initiative pendant ton tour) ;
+  coûts alternatifs depuis la main (menu de la carte : Force of Will, Force of Negation, Snuff Out, Daze, Évocation), fouille,
+  improvisation, affinité, Brainstorm, copie de sorts (Dualcaster, Reflections of Littjara) et tempête, mana en plus quand un
+  terrain est engagé (Crypt Ghast, Wild Growth, Mirari's Wake, Mana Reflection), extorsion, « you may pay … If you do »,
+  « lance un sort de VM X ou moins depuis ta main » (Electrodominance), Villainous Wealth, cibles dans n'importe quel cimetière
+  (Scavenging Ooze, Klothys), emblèmes à bonus (Elspeth), « jusqu'à ton prochain tour » (Jace, the Perfected Mind),
+  filtres Historic / MultiColor / kicked / X, « one or more creatures attack » filtré. Couverture : 75,4 %.
 - tour automatique (dégagement, pioche, phases), priorité et pile ;
 - mana : coûts vérifiés et payés automatiquement avec les terrains et sources de mana (hybride, phyrexian, X,
   taxe de commandant), réserve de mana qui se vide à chaque étape ; les cartes jouables sont entourées de vert ;
