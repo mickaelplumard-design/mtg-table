@@ -108,6 +108,7 @@
         log(s, actor, r.zone === 'library' ? `§0 est mélangée dans la bibliothèque de son propriétaire au lieu d'aller au cimetière (§1).` : `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]);
         moveCard(s, actor, id, { zone: r.zone }, true); if (r.shuffle) shuffleLib(s, c.owner);
         if (r.ctr) c.counters = Object.assign({}, c.counters, { [r.ctr]: ((c.counters || {})[r.ctr] || 0) + 1 });
+        if (r.zone === 'exile' && r.playMV) c.mayPlay = { pid: r.src.ctrl, until: null, n: 0, land: true, lifeMV: true, myTurn: true, srcId: r.src.id }; // Valgavoth
         MT.Rules.gyReplSub(s, r); return;
       }
     }
@@ -161,13 +162,13 @@
   // Place une carte qui n'est dans aucune zone (ex. : sur la pile).
   function placeCard(s, id, pid, zone, pos) {
     const c = s.cards[id]; if (!c) return;
-    const l = locate(s, id);
+    const l = locate(s, id); let vmp = null; // vmp : Valgavoth, la carte exilée reste jouable
     if (zone === 'graveyard' && s.phase === 'game' && !c.token && MT.Rules && MT.Rules.gyRepl) { // sort résolu : « exilez-la à la place » (Rest in Peace)
       const r = MT.Rules.gyRepl(s, c, l ? l.zone : 'stack');
-      if (r) { log(s, c.owner, r.zone === 'library' ? `§0 est mélangée dans la bibliothèque de son propriétaire au lieu d'aller au cimetière (§1).` : `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]); zone = r.zone; if (r.shuffle) pos = null; }
+      if (r) { log(s, c.owner, r.zone === 'library' ? `§0 est mélangée dans la bibliothèque de son propriétaire au lieu d'aller au cimetière (§1).` : `§0 est exilée au lieu d'aller au cimetière (§1).`, [c.key, r.src.key]); zone = r.zone; if (r.shuffle) pos = null; if (r.playMV && zone === 'exile') vmp = { pid: r.src.ctrl, until: null, n: 0, land: true, lifeMV: true, myTurn: true, srcId: r.src.id }; }
     }
     if (l) s.players[l.pid].zones[l.zone].splice(l.i, 1);
-    c.mayPlay = null; c.onAdventure = false; c.foretold = 0; c.plotted = 0;
+    c.mayPlay = vmp; c.onAdventure = false; c.foretold = 0; c.plotted = 0;
     if (zone !== 'battlefield') {
       if (c.token) { delete s.cards[id]; return; }
       c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; pid = c.owner;

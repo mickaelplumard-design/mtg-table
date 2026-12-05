@@ -286,7 +286,7 @@
   }
   // Statiques Forge « S:Mode$ Continuous | Affected$ Creature.Elf+YouCtrl | AddPower$ 1 | AddToughness$ 1 | AddKeyword$ Flying » : pour les lignes
   // que parseStatics / parseKw / parseRuleMods ne comprennent pas. Pas de filtre sur la force (fx → pt → fx : boucle).
-  const FG_SPARAMS = new Set(['Mode', 'Affected', 'AddPower', 'AddToughness', 'AddKeyword', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'PresentZone', 'CheckSVar', 'SVarCompare']);
+  const FG_SPARAMS = new Set(['Mode', 'Affected', 'AddPower', 'AddToughness', 'AddKeyword', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'PresentZone', 'CheckSVar', 'SVarCompare', 'Condition']);
   // Remplacement Forge (R:) compris : { k: 'tok' | 'ctr' | 'dmg' | 'life' | 'etbTap', mult, plus } ou null
   const FG_RNAME = { DoubleToken: { mult: 2 }, DoubleCounters: { mult: 2 }, AddOneMoreCounters: { plus: 1 }, DmgTwice: { mult: 2 }, GainDouble: { mult: 2 } };
   function fgRepl(sc, p) {
@@ -330,8 +330,9 @@
     const ok = (p) => p.Mode === 'Continuous' && p.Affected && Object.keys(p).every((k) => FG_SPARAMS.has(k)) && safe(p.Affected) && safe(p.IsPresent)
       && (p.EffectZone == null || p.EffectZone === 'Battlefield') && (p.AddPower || p.AddToughness || p.AddKeyword) && amtOk(p.AddPower) && amtOk(p.AddToughness)
       && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || FG_WARD.test(k.trim())))
-      && (p.CheckSVar == null || amtOk(p.CheckSVar)) && (p.SVarCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.SVarCompare)) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare));
+      && /^(PlayerTurn|NotPlayerTurn)?$/.test(p.Condition || '') && (p.CheckSVar == null || amtOk(p.CheckSVar)) && (p.SVarCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.SVarCompare)) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare));
     const strip = (x) => fgNorm(String(x).replace(/\([^)]*\)/g, ''));
+    for (const p of sc.stat) if (p.AffectedDefined === 'Self' && !p.Affected) { p.Affected = 'Card.Self'; delete p.AffectedDefined; }
     for (const l of lines2(text)) {
       if (!l.trim() || parseStatics(l).length || Object.keys(parseKw(l)).length || parseRuleMods(l).length || /^(When|Whenever|At)\b/i.test(l) || /^[^:"]{1,90}:/.test(l)) continue;
       const mine = sc.stat.filter((p) => p.Description && strip(p.Description) === strip(l));
@@ -399,6 +400,8 @@
   // Condition « if … » d'un déclencheur ou d'un effet Forge : IsPresent / PresentCompare / PresentZone, CheckSVar / SVarCompare
   function fgCond(s, c, sc, p, it, ctx, pre, defs) {
     const k = (x) => p[(pre || '') + x];
+    if (!pre && p.Condition === 'PlayerTurn' && s.turn && s.turn.pid !== c.ctrl) return false;
+    if (!pre && p.Condition === 'NotPlayerTurn' && s.turn && s.turn.pid === c.ctrl) return false;
     const amount = (v) => fgAmount(s, it || {}, sc, v, ctx || { me: c, src: c, lki: [] });
     const cmp = (n, op) => { const m = String(op || 'GE1').match(/^(GE|LE|EQ|GT|LT|NE)(.+)$/); if (!m) return true; return fgCmp(n, m[1], /^\d+$/.test(m[2]) ? +m[2] : amount(m[2])); };
     const pres = pre ? k('Present') : p.IsPresent;
@@ -1116,7 +1119,7 @@
       }
     } else if (loc.zone === 'exile') {
       if (c.onAdventure && c.owner === pid && !land) out.push({ alt: 'adventure', via: 'depuis l’exil (aventure)' });
-      if (mp && (!land || mp.land)) out.push({ alt: 'may', via: 'depuis l’exil', free: mp.free, anyMana: mp.anyMana, anyTime: mp.anyTime, cost: mp.cost, land });
+      if (mp && (!land || mp.land) && !(mp.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mp.free || (mp.lifeMV && !land), lifeMV: mp.lifeMV && !land, anyMana: mp.anyMana, anyTime: mp.anyTime, cost: mp.cost, land });
       const fo = rmk('foretell'); if (c.foretold && c.owner === pid && fo && s.turn && s.turn.n > c.foretold) out.push({ alt: 'foretell', via: 'prédite', cost: fo.cost });
       if (c.plotted && c.owner === pid && s.turn && s.turn.n > c.plotted && my) out.push({ alt: 'plot', via: 'préparée (plot), sans payer son coût', free: true, sorcery: true });
       if (my && c.owner !== pid && rm.stash.some((k) => (c.counters || {})[k] > 0)) out.push({ alt: 'stash', via: 'depuis l’exil (marqueur)', anyMana: true, land });
@@ -1215,6 +1218,7 @@
       if (land && (s.players[pid].landsPlayed || 0) >= rm.lands) return { ok: false, why: rm.lands > 1 ? `Tu as déjà joué tes ${rm.lands} terrains ce tour-ci.` : 'Tu as déjà joué un terrain ce tour-ci.' };
     } else if (loc.zone === 'graveyard' && fb && !land && !way) flashback = true;
     if (land) return { ok: true, land: true, via, way };
+    if (way && way.lifeMV) { const mv = i.cmc || (s.db[c.key] || {}).cmc || 0; if (s.players[pid].life < mv) return { ok: false, why: `Il faut ${mv} PV pour lancer ce sort ainsi.` }; return { ok: true, plan: null, tax: 0, via, way, lifeMV: mv }; }
     if (opts.free || (way && way.free)) return { ok: true, plan: null, tax: 0, via, flashback, way, freeBy: !opts.free };
     // « Vous pouvez lancer des sorts de Dragon sans payer leur coût de mana » (Dracogenèse…) — depuis la main.
     if (loc.zone === 'hand' && rm.free.some((f) => matchF(s, c, f))) return { ok: true, plan: null, tax: 0, via, flashback, freeBy: true };
@@ -1292,6 +1296,7 @@
     const kicked = !!(opts.kick && kickerCost(s, c));
     c.kicked = kicked; // gardé sur le permanent (« When ~ enters, if it was kicked, … »)
     const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked });
+    if (chk.lifeMV) { p.life -= chk.lifeMV; L(s, pid, `${pn(s, pid)} paie ${chk.lifeMV} PV au lieu du coût de mana de §0.`, [c.key], 'life'); }
     if (way && way.discard) addChoice(s, pid, 'discard', 1, way.discard === 'land' ? 'land' : null, `coût de ${St().cardName(s, c)}`);
     // Coûts additionnels : « As an additional cost to cast this spell, pay X life / sacrifice a creature / discard a card »
     for (const ac of i.rmods.filter((m) => m.k === 'addCost')) {
@@ -1741,6 +1746,8 @@
         && (!st.AddKeyword || String(st.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) out.push({ k: 'pump', st });
       else if (st.Mode === 'CastWithFlash' && (st.Caster || 'You') === 'You' && fgKnown(st.ValidCard || 'Card') && (!st.ValidSA || st.ValidSA === 'Spell') && FG_EDUR[dur] !== null
         && only(st, ['Mode', 'ValidCard', 'ValidSA', 'Caster', 'Description'])) out.push({ k: 'flash', st });
+      // « … creatures they control can't attack Jaces you control this turn » (Jace, Multiverse Architect)
+      else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature.ControlledBy Remembered' && st.Target && fgKnown(st.Target) && only(st, ['Mode', 'ValidCard', 'Target', 'Description']) && p.RememberObjects && eot) out.push({ k: 'noAtk', st });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -1834,7 +1841,8 @@
       [p.SubAbility, p.TrueSubAbility, p.FalseSubAbility, ...String(p.Choices || '').split(','), ...String(p.ResultSubAbilities || '').split(',').map((e) => e.split(':')[1])].forEach((x) => x && walk(x.trim())); };
     walk(ref);
     const A = fgNorm(all.replace(/ VERT /g, ' '));
-    return items.filter((x) => !A.includes(fgNorm(x)));
+    // « can't attack Jaces you control » : le texte Oracle lu a « CARDNAMEs » à la place du nom au pluriel
+    return items.filter((x) => { const n = fgNorm(x); return !A.includes(n) && !(/cardnames/.test(n) && new RegExp(fgEsc(n).replace(/cardnames/g, '\\w+s')).test(A)); });
   }
   // Résolution d'un objet de la pile : texte Oracle s'il est entièrement compris, sinon script Forge s'il l'est, sinon texte Oracle (avec ✋).
   function runEffects(s, it, text, src) {
@@ -2193,6 +2201,10 @@
               if (zoneOf(s, c.id) !== (st.AffectedZone || 'Exile').toLowerCase() || (/nonLand/.test(st.Affected) && isType(s.db, c, 'Land'))) continue;
               c.mayPlay = { pid: ctrl, until, n: n0, land: !/nonLand/.test(st.Affected), free: st.MayPlayWithoutManaCost === 'True', anyMana: st.MayPlayIgnoreType === 'True' || st.MayPlayIgnoreColor === 'True' };
               L(s, ctrl, `${pn(s, ctrl)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0).`, [me.key, c.key]);
+            }
+            if (k === 'noAtk') for (const o of defd(p.RememberObjects).filter((x) => x.pid)) {
+              s.fgEff = (s.fgEff || []).concat({ k: 'noAtk', pid: o.pid, tgt: st.Target, ctrl, srcId: me.id, until: 'turn', n: n0 });
+              L(s, ctrl, `${pn(s, o.pid)} ne paie pas : ses créatures ne peuvent pas attaquer ce que protège §0 ce tour-ci.`, [me.key]);
             }
             if (k === 'unb') for (const c of rem.filter(onBf)) { c.kwTemp = c.kwTemp || {}; c.kwTemp.unblockable = true; L(s, ctrl, `§1 ne peut pas être bloqué(e) ce tour-ci (§0).`, [me.key, c.key]); }
             if (k === 'pump') for (const c of rem.filter(onBf)) {
@@ -4457,7 +4469,11 @@
         let def = a.def && s.players[a.def] && a.def !== pid ? a.def : null;
         if (a.def && /^pw:/.test(a.def)) {
           const pw = s.cards[a.def.slice(3)];
-          if (pw && zoneOf(s, pw.id) === 'battlefield' && pw.ctrl !== pid) { def = pw.ctrl; cb.pw[a.id] = pw.id; }
+          if (pw && zoneOf(s, pw.id) === 'battlefield' && pw.ctrl !== pid) {
+            const no = (s.fgEff || []).find((e) => e.k === 'noAtk' && e.pid === pid && fgValid(s, { id: e.srcId, ctrl: e.ctrl }, e.tgt, { card: pw }));
+            if (no) { warn(s, pid, '§0 ne peut pas être attaqué(e) par tes créatures ce tour-ci (§1).', [pw.key, (s.cards[no.srcId] || pw).key]); return true; }
+            def = pw.ctrl; cb.pw[a.id] = pw.id;
+          }
         } else delete cb.pw[a.id];
         cb.attackers[a.id] = def || nextLiving(s, pid);
         return true;
@@ -4631,7 +4647,7 @@
       if (p.Origin === 'Battlefield' && fromZone !== 'battlefield') continue;
       if (o !== c && /\bSelf\b/.test(p.ValidCard || '')) continue;
       if ((p.ValidCard && !fgValid(s, o, p.ValidCard, { card: c })) || (p.ValidLKI && !fgValid(s, o, p.ValidLKI, { card: c }))) continue;
-      return { src: o, ctr: r.ctr, zone: r.zone || 'exile', shuffle: r.shuffle, sub: r.sub, sc: p && r.sub ? fgScript(s.db[o.key], info(s.db, o).name) : null };
+      return { src: o, playMV: o !== c && /you may play cards exiled with/i.test(info(s.db, o).text), ctr: r.ctr, zone: r.zone || 'exile', shuffle: r.shuffle, sub: r.sub, sc: p && r.sub ? fgScript(s.db[o.key], info(s.db, o).name) : null };
     }
     return null;
   }
