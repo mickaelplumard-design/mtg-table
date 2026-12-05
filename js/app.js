@@ -1198,6 +1198,7 @@
   if (MT.Ask) MT.Ask.init($('#ask'), askContext);
   document.querySelector('.side-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-stab]'); if (b) setSideTab(b.dataset.stab); });
   setSideTab(LS.get('mt.sideTab', 'log'));
+  $('#sideToggle').onclick = (e) => { const off = $('#gamebody').classList.toggle('side-off'); e.currentTarget.textContent = off ? '‹' : '›'; };
   $('#sideBugBtn').onclick = () => $('#bugTab').click(); // en partie : le bouton flottant est caché, celui-ci le remplace
   // Lexique complet : nos définitions (MT.LEXICON) + tous les mots de smfcorp.net (MT.LEXICON_SMF_ALL), sans doublons
   var lexAll = null; // var : renderLex peut être appelé avant cette ligne (onglet restauré au démarrage)
