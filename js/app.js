@@ -446,7 +446,7 @@
       };
     }
     $('#deckList').innerHTML = list.length ? list.map((d) => {
-      const mine = isMine(d);
+      const mine = Lib.canEdit(d, myName);
       const cmds = d.cards.filter((e) => e.cmd).map((e) => (d.db[e.key] || {}).nameFr || (d.db[e.key] || {}).name).filter(Boolean);
       const cmdTxt = cmds.length ? '' : (d.count >= 90 || (V && V.cmdMode) ? ' · <span class="warn">⚠ pas de commandant</span>' : '');
       return `<li class="${d.id === sel ? 'sel' : ''} ${inUse[d.id] ? 'inuse' : ''}" data-deck="${esc(d.id)}">
@@ -891,7 +891,7 @@
   // Lancer une carte (vérifie avant d'envoyer, demande X si besoin)
   // Cartes jouables depuis une autre zone : affichées à droite de la main, séparées et semi-transparentes.
   const ALT_IC = { graveyard: '🪦', exile: '🌀', library: '📚' };
-  const ALT_LBL = { flashback: 'Flashback', escape: 'Évasion', jumpstart: 'Saut', retrace: 'Rétrospection', disturb: 'Perturbation', harmonize: 'Harmonisation', gyCast: 'Cimetière', selfGy: 'Cimetière', gyLand: 'Cimetière', aftermath: 'Aftermath', adventure: 'Aventure', may: 'Jouable', foretell: 'Prédite', plot: 'Préparée', stash: 'Exil', top: 'Dessus', unearth: 'Exhumer' };
+  const ALT_LBL = { flashback: 'Flashback', escape: 'Évasion', jumpstart: 'Saut', retrace: 'Rétrospection', disturb: 'Perturbation', harmonize: 'Harmonisation', gyCast: 'Cimetière', selfGy: 'Cimetière', gyLand: 'Cimetière', aftermath: 'Aftermath', adventure: 'Aventure', may: 'Jouable', foretell: 'Prédite', plot: 'Préparée', stash: 'Exil', top: 'Dessus', unearth: 'Exhumer', embalm: 'Embaumer', eternalize: 'Éterniser' };
   let altCache = null;
   function altList() {
     if (!V || V.phase !== 'game' || !V.players[PID] || !V.turn || V.turn.step === 'mulligan') return [];
@@ -968,7 +968,7 @@
     // Kicker : si on peut aussi payer le coût de kicker, on demande
     const k0 = opts.kick == null && (R().info(DB, c).text || '').match(/^(Multikicker|Kicker|Offspring) ((?:\{[^}]+\})+)\s*(?:\(|$)/m);
     const km = k0 && { 1: k0[2], multi: k0[1] === 'Multikicker', lbl: k0[1] === 'Offspring' ? 'progéniture' : 'kicker' };
-    if (km && km.multi && chk.ok) { const n = askNum(`Multikicker ${km[1]} : combien de fois ?`, 0); if (n == null) return; opts.kick = n || false; }
+    if (km && km.multi && chk.ok) { const r = prompt(`Multikicker ${km[1]} : combien de fois ?`, 0); if (r == null) return; opts.kick = Math.max(0, parseInt(r, 10) || 0) || false; }
     else if (km && chk.ok && R().castCheck(shim(), PID, id, Object.assign({}, opts, { kick: true })).ok) {
       setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, { label: 'Avec ' + km.lbl, html: `✨ Avec ${km.lbl} (+${manaTxt(km[1])})`, fn: () => tryCast(id, Object.assign({}, opts, { kick: true })) }, { label: 'Sans ' + km.lbl, fn: () => tryCast(id, Object.assign({}, opts, { kick: false })) }]), 0);
       return;
@@ -2136,7 +2136,7 @@
     }
     // Cartes jouables hors de la main (flashback, aventure, exil « vous pouvez la jouer », évasion…)
     const alt = loc.zone !== 'hand' && loc.zone !== 'battlefield' ? altOf(id) : null;
-    if (alt) for (const w of alt.ways) items.push(w.special ? { label: `⚱ Exhumer (${(R().info(DB, c).rmods.find((m) => m.k === 'unearth') || {}).cost || ''})`, fn: () => act({ type: 'special', id, kind: 'unearth' }) }
+    if (alt) for (const w of alt.ways) items.push(w.special ? { label: `⚱ ${{ unearth: 'Exhumer', embalm: 'Embaumer', eternalize: 'Éterniser' }[w.alt] || w.alt} (${w.cost || ''})`, fn: () => act({ type: 'special', id, kind: w.alt }) }
       : castItem(`${ALT_IC[alt.zone] || '▶'} ${R().info(DB, c).type && /\bLand\b/.test(R().info(DB, c).type) && !/Creature/.test(R().info(DB, c).type) ? 'Jouer' : 'Lancer'} ${w.via}`, { alt: w.alt, half: w.half }));
     if (!mine) return c.hidden ? null : items;
     // Options hors règles, regroupées (pour les effets que le moteur ne reconnaît pas)
@@ -2437,7 +2437,7 @@
           : '<p>Chargement des illustrations…</p>'}</div>`;
     } else if (modal.type === 'deckView') {
       const dk = modal.deck; const db = dk.db || {};
-      const mine = MT.Lib.owns(dk, LS.get('mt.name', '') || (me() && me().name) || '');
+      const mine = MT.Lib.canEdit(dk, LS.get('mt.name', '') || (me() && me().name) || '');
       const edit = mine && modal.edit;
       const groups = [['Commandant', null], ['Créatures', 'Creature'], ['Planeswalkers', 'Planeswalker'], ['Éphémères', 'Instant'], ['Rituels', 'Sorcery'], ['Artefacts', 'Artifact'], ['Enchantements', 'Enchantment'], ['Terrains', 'Land'], ['Autres', '']];
       const seen = new Set(); const parts = [];

@@ -41,6 +41,9 @@ répondre en français, réponses courtes. README.md = liste détaillée des fon
   (specialAct) / fabricate / evolve (onEnter) / cascade (cast) / otherUntap / landsUntapped / noop, revealUntil (cascade +
   « discover N », op revealCast), kickN (multikicker, opts.kick nombre), s.turn.extraCombat (enter main2 → bcombat),
   p.search.hold/then (la suite du texte attend la fin d'un startDig dest 'top'), lastTok = jetons créés par la phrase.
+  Lot 9 : ops de pile suspTick/suspCast/cascade/unearth/cycle/embalm/eternalize/reanimSac, item.once + onceDone
+  (« only once each turn »), manaRider, rmods fgSacMana/fgSelfReduce/fgEscape/lifeMV, ReplaceToken (makeTokens),
+  GY_AURA (Animate Dead), BRAIDS_RE. Admin = pseudo « (admin) » (lib.js canEdit). 'special' doit rester dans FREE (state.js).
   Piège : antislashs perdus même dans un heredoc 'EOF' (Git Bash) → modifier avec l'outil Edit (ou String.fromCharCode(92)), puis vérifier : grep -c $'\x08'.
   Signalements des amis : bugs.ps1 -Depuis 'aaaa-mm-jj' (-Manuels pour les effets à la main).
   Reste : Vren (X exilées ce tour), choix des cartes fouillées (delve prend les plus anciennes),

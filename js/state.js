@@ -102,6 +102,8 @@
       return;
     }
     if (from.zone === to.zone && from.pid === dest && to.zone !== 'library') return;
+    // Exhumée : « exile it if it would leave the battlefield »
+    if (from.zone === 'battlefield' && c.unearthed && to.zone !== 'exile') { c.unearthed = false; log(s, actor, `§0 (exhumée) est exilée au lieu de quitter le champ de bataille autrement.`, [c.key]); return moveCard(s, actor, id, { zone: 'exile' }, true); }
     if (to.zone === 'graveyard' && s.phase === 'game' && !c.token && MT.Rules && MT.Rules.gyRepl) { // « exilez-la à la place » (Forge R: Moved)
       const r = MT.Rules.gyRepl(s, c, from.zone);
       if (r) {
@@ -337,7 +339,7 @@
   }
 
   // ---------- Mode strict ----------
-  const FREE = ['keep', 'handOrder', 'pass', 'pmode', 'autoOpp', 'skipTurn', 'cast', 'choose', 'tapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
+  const FREE = ['keep', 'handOrder', 'pass', 'pmode', 'autoOpp', 'skipTurn', 'cast', 'special', 'choose', 'tapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
     'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'forceEnd', 'concede', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   function strictOk(s, pid, a) {
     if (FREE.includes(a.type)) return true;

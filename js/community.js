@@ -128,7 +128,7 @@
   function publishMine(pub) {
     for (const d of MT.Lib.raw()) {
       if (remote.get(d.id) >= d.v) continue;
-      if (mineSync(d) && (d.deleted || !d.stub)) publish(d);
+      if (MT.Lib.canEdit(d, MT.Lib.myName()) && (d.deleted || !d.stub)) publish(d); // admin : publie aussi les decks des autres qu'il a modifiés
     }
   }
 

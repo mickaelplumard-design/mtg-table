@@ -153,6 +153,11 @@ Le moteur lit le texte Oracle anglais des cartes, aidé par les scripts de carte
   dégagement pendant le tour des autres (Seedborn Muse), « Lands you control enter untapped », « activate only during your
   turn », combat supplémentaire (Aurelia), Ponder / Sensei's Top (remettre dans l'ordre choisi), Windfall, Mana Vault,
   jetons « tapped and attacking » qui attaquent vraiment, rejetons éldrazi. Couverture : 77,0 %.
+- lot 9 : suspension par la pile (célérité au lancement), cascade sur la pile, « une seule fois par tour » compté seulement
+  si l'effet est fait, Faeburrow Elder, Braids (les deux), Goldspan Dragon, Animate Dead (cible au cimetière, sacrifice au
+  départ), Academy Manufactor, Bolas's Citadel, Embaumer / Éterniser, The Great Henge / Ghalta, Underworld Breach (choix des
+  cartes exilées). Exhumer et recycler passent par la pile. Corrigé : actions spéciales refusées en mode strict, multikicker 0.
+  Pseudo finissant par « (admin) » : modifier/supprimer tous les decks. Couverture : 77,7 %.
 - tour automatique (dégagement, pioche, phases), priorité et pile ;
 - mana : coûts vérifiés et payés automatiquement avec les terrains et sources de mana (hybride, phyrexian, X,
   taxe de commandant), réserve de mana qui se vide à chaque étape ; les cartes jouables sont entourées de vert ;

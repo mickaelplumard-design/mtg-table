@@ -74,15 +74,20 @@
     return d;
   }
   // Est-ce mon deck ? (créé sur cet appareil, ou même pseudo que moi)
-  const norm = (x) => String(x || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  // « Micka (admin) » est le même joueur que « Micka » (même pseudo une fois « (admin) » retiré)
+  const ADM = /\s*\(admin\)\s*$/i;
+  const norm = (x) => String(x || '').replace(ADM, '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const myName = () => { try { return JSON.parse(localStorage.getItem('mt.name')) || ''; } catch (e) { return ''; } };
   // Un deck appartient au pseudo qui l'a publié ; l'appareil ne compte que pour les decks sans pseudo
   // (sinon, en changeant de pseudo sur le même ordinateur, on verrait les decks de l'ancien pseudo).
   const owns = (d, name) => !!d && (d.author && norm(name) ? norm(d.author) === norm(name) : d.authorUid === uid());
+  // Pseudo terminé par « (admin) » : peut modifier / supprimer les decks de tout le monde.
+  // shortcut: n'importe qui peut taper « (admin) » ; suffisant entre amis, sinon il faudrait une clé signée.
+  const canEdit = (d, name) => !!d && (owns(d, name) || ADM.test(String(name || '')));
   function remove(id, name) {
     const i = decks.findIndex((d) => d.id === id); if (i < 0) return null;
     const d = decks[i];
-    if (!owns(d, name === undefined ? myName() : name)) return null; // on ne supprime que ses propres decks
+    if (!canEdit(d, name === undefined ? myName() : name)) return null; // ses propres decks (ou admin)
     decks[i] = { id, v: Date.now(), deleted: true, author: d.author, authorUid: d.authorUid, owner: d.owner };
     save(); notify();
     return decks[i];
@@ -124,5 +129,5 @@
   }
   const raw = () => decks;
 
-  MT.Lib = { load, all, get, add, update, remove, index, missingFor, merge, onChange, uid, fill, raw, owns, norm, myName };
+  MT.Lib = { load, all, get, add, update, remove, index, missingFor, merge, onChange, uid, fill, raw, owns, canEdit, norm, myName };
 })();
