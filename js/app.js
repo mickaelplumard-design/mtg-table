@@ -40,6 +40,21 @@
     document.body.classList.toggle('rotate', game && !land);
   }
   landQ.addEventListener('change', fitPhone);
+  // Appli de l'écran d'accueil (iPhone) : la page reste en mémoire et ne se met pas à jour seule. Hors partie, à l'ouverture et
+  // au retour dans l'appli, on compare avec la version en ligne (numéro ajouté par deploy.ps1) et on recharge si elle est plus récente.
+  async function checkUpdate() {
+    if (location.hostname === 'localhost' || (V && V.phase === 'game')) return;
+    const cur = ((document.querySelector('script[src*="js/app.js"]') || {}).src || '').match(/v=(\d+)/);
+    if (!cur) return;
+    try {
+      const html = await (await fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' })).text();
+      const m = html.match(/js\/app\.js\?v=(\d+)/);
+      // adresse différente (?v=…) : contourne le cache de l'iPhone ; une seule tentative par version
+      if (m && m[1] > cur[1] && sessionStorage.getItem('mt.upd') !== m[1]) { sessionStorage.setItem('mt.upd', m[1]); location.replace(location.pathname + '?v=' + m[1]); }
+    } catch (e) { /* hors ligne : on garde la version actuelle */ }
+  }
+  checkUpdate();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
   let manualNext = false;
   // Maj enfoncée pendant une action : elle passe outre les règles (correction manuelle, signalée à tous), sans message d'erreur.
   let shiftDown = false;

@@ -11,7 +11,7 @@
     try { fetch(ROOMS_URL, { method: 'POST', body: JSON.stringify(info) }).catch(() => {}); } catch (e) { /* ignore */ }
   }
   async function listRooms() {
-    const r = await fetch(ROOMS_URL + '/json?poll=1&since=5m');
+    const r = await fetch(ROOMS_URL + '/json?poll=1&since=7m');
     const txt = await r.text();
     const latest = {};
     for (const line of txt.split('\n')) {
@@ -24,7 +24,7 @@
       if (!latest[info.code] || latest[info.code].time <= m.time) latest[info.code] = info;
     }
     const now = Date.now() / 1000;
-    return Object.values(latest).filter((x) => !x.closed && now - x.time < 200).sort((a, b) => b.time - a.time);
+    return Object.values(latest).filter((x) => !x.closed && now - x.time < 360).sort((a, b) => b.time - a.time);
   }
 
   // Code de salle : un mot français de 5 lettres sans accent (facile à dicter, majuscules ou minuscules acceptées).
@@ -71,7 +71,7 @@
       for (const k in state.db) if (!sent.has(k)) { d[k] = state.db[k]; sent.add(k); any = true; }
       return any ? d : null;
     }
-    // Annonce : à chaque changement visible (au plus toutes les 15 s) et toutes les 2 minutes.
+    // Annonce : à chaque changement visible (au plus toutes les 30 s) et toutes les 5 minutes.
     let annSig = '', annT = 0, annTimer = null;
     function summary() {
       const names = state.order.map((q) => state.players[q] && state.players[q].name).filter(Boolean);
@@ -90,10 +90,10 @@
       if (annHidden) { annHidden = false; force = true; }
       const info = summary(); const sig = JSON.stringify(info);
       if (!force && sig === annSig) return;
-      if (now - annT < 15000) { clearTimeout(annTimer); annTimer = setTimeout(() => maybeAnnounce(force), 15000 - (now - annT)); return; }
+      if (now - annT < 30000) { clearTimeout(annTimer); annTimer = setTimeout(() => maybeAnnounce(force), 30000 - (now - annT)); return; }
       annSig = sig; annT = now; announce(info);
     }
-    const annEvery = setInterval(() => maybeAnnounce(true), 120000);
+    const annEvery = setInterval(() => maybeAnnounce(true), 300000); // toutes les 5 min : ntfy gratuit = ~250 messages / jour par connexion
     // Onglet de l'hôte fermé : la salle disparaît tout de suite de la liste
     window.addEventListener('pagehide', () => { if (!closed && annT) try { navigator.sendBeacon(ROOMS_URL, JSON.stringify({ code, closed: true })); } catch (e) { /* ignore */ } });
     function broadcast() {

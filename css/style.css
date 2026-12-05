@@ -39,11 +39,12 @@ input:focus, textarea:focus { border-color: var(--accent); }
 code { background: #000a; padding: 2px 8px; border-radius: 5px; letter-spacing: 2px; color: var(--accent); }
 .status { color: var(--muted); min-height: 1.4em; margin: 6px 0 0; }
 .status.err { color: var(--danger); } .status.warn { color: var(--accent); } .status.ok { color: var(--ok); }
-.screen { height: 100vh; }
+.screen { height: 100vh; height: 100dvh; } /* dvh : hauteur réellement visible sur téléphone (barres du navigateur) */
+html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
 [hidden] { display: none !important; }
 
 /* ---------- Accueil ---------- */
-#home { display: grid; place-items: center; background: radial-gradient(ellipse at top, #1f3a2c 0%, var(--bg) 60%); overflow: auto; padding: 16px; }
+#home { display: grid; place-items: center; background: radial-gradient(ellipse at top, #1f3a2c 0%, var(--bg) 60%); overflow: auto; padding: 16px; box-sizing: border-box; }
 .home-box { width: min(440px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px; box-shadow: 0 20px 60px #0008; }
 .home-box h1 { margin: 0 0 6px; font-size: 28px; }
 .home-box h1 span { color: var(--accent); }
