@@ -145,7 +145,14 @@ Le moteur lit le texte Oracle anglais des cartes, aidé par les scripts de carte
   terrain est engagé (Crypt Ghast, Wild Growth, Mirari's Wake, Mana Reflection), extorsion, « you may pay … If you do »,
   « lance un sort de VM X ou moins depuis ta main » (Electrodominance), Villainous Wealth, cibles dans n'importe quel cimetière
   (Scavenging Ooze, Klothys), emblèmes à bonus (Elspeth), « jusqu'à ton prochain tour » (Jace, the Perfected Mind),
-  filtres Historic / MultiColor / kicked / X, « one or more creatures attack » filtré. Couverture : 75,4 %.
+  filtres Historic / MultiColor / kicked / X, « one or more creatures attack » filtré. Archonte de la cruauté (signalement :
+  cible « adversaire » qui acceptait un artefact, sacrifice « créature ou planeswalker », suite de l'effet après le sacrifice).
+  Couverture : 75,6 %.
+- lot 8 (mots-clés) : peur, intimidation, annihilateur, mobilisation, disparition, suspension (menu de la carte en main),
+  fabrication (marqueurs ou Servos), évolution, cascade, découverte, multikicker (Everflowing Chalice), progéniture,
+  dégagement pendant le tour des autres (Seedborn Muse), « Lands you control enter untapped », « activate only during your
+  turn », combat supplémentaire (Aurelia), Ponder / Sensei's Top (remettre dans l'ordre choisi), Windfall, Mana Vault,
+  jetons « tapped and attacking » qui attaquent vraiment, rejetons éldrazi. Couverture : 77,0 %.
 - tour automatique (dégagement, pioche, phases), priorité et pile ;
 - mana : coûts vérifiés et payés automatiquement avec les terrains et sources de mana (hybride, phyrexian, X,
   taxe de commandant), réserve de mana qui se vide à chaque étape ; les cartes jouables sont entourées de vert ;

@@ -966,9 +966,11 @@
     const chk = R().castCheck(shim(), PID, id, opts);
     if (!chk.ok && !shiftDown) { toast(chk.why + ' (maintiens Maj pour le faire quand même)'); return; }
     // Kicker : si on peut aussi payer le coût de kicker, on demande
-    const km = opts.kick == null && (R().info(DB, c).text || '').match(/^Kicker ((?:\{[^}]+\})+)\s*(?:\(|$)/m);
-    if (km && chk.ok && R().castCheck(shim(), PID, id, Object.assign({}, opts, { kick: true })).ok) {
-      setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, { label: 'Avec kicker', html: `✨ Avec kicker (+${manaTxt(km[1])})`, fn: () => tryCast(id, Object.assign({}, opts, { kick: true })) }, { label: 'Sans kicker', fn: () => tryCast(id, Object.assign({}, opts, { kick: false })) }]), 0);
+    const k0 = opts.kick == null && (R().info(DB, c).text || '').match(/^(Multikicker|Kicker|Offspring) ((?:\{[^}]+\})+)\s*(?:\(|$)/m);
+    const km = k0 && { 1: k0[2], multi: k0[1] === 'Multikicker', lbl: k0[1] === 'Offspring' ? 'progéniture' : 'kicker' };
+    if (km && km.multi && chk.ok) { const n = askNum(`Multikicker ${km[1]} : combien de fois ?`, 0); if (n == null) return; opts.kick = n || false; }
+    else if (km && chk.ok && R().castCheck(shim(), PID, id, Object.assign({}, opts, { kick: true })).ok) {
+      setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, { label: 'Avec ' + km.lbl, html: `✨ Avec ${km.lbl} (+${manaTxt(km[1])})`, fn: () => tryCast(id, Object.assign({}, opts, { kick: true })) }, { label: 'Sans ' + km.lbl, fn: () => tryCast(id, Object.assign({}, opts, { kick: false })) }]), 0);
       return;
     }
     act(Object.assign({ type: 'cast', id }, opts));
@@ -2158,6 +2160,7 @@
     if (loc.zone === 'hand' && d) for (const m of R().info(DB, c).rmods) {
       if (m.k === 'foretell') items.push({ label: `🔮 Prédire (payer {2}, lancer plus tard pour ${m.cost})`, fn: () => act({ type: 'special', id, kind: 'foretell' }) });
       if (m.k === 'cycling') items.push({ label: `♻ ${m.find ? 'Recycler (' + m.find + ')' : 'Recycler'} ${m.cost} : défausser${m.find ? ', chercher une carte « ' + m.find + ' »' : ' et piocher'}`, fn: () => act({ type: 'special', id, kind: 'cycling' }) });
+      if (m.k === 'suspend') items.push({ label: `⏳ Suspendre ${m.cost} (${m.n} marqueur(s) temps, lancée gratuitement au dernier)`, fn: () => act({ type: 'special', id, kind: 'suspend' }) });
       if (m.k === 'plot') items.push({ label: `📜 Préparer (plot ${m.cost}, lancer gratuitement à un prochain tour)`, fn: () => act({ type: 'special', id, kind: 'plot' }) });
     }
     // Coûts alternatifs (Force of Will, Snuff Out, Évocation…) : une ligne par carte à exiler / renvoyer

@@ -37,9 +37,13 @@ répondre en français, réponses courtes. README.md = liste détaillée des fon
   copySpell (it.copy, sans carte) + storm, manaUnits = manaUnits0 + rmods tapBonus, op mayPay (« you may pay … If you do »),
   extort, searchPick dest 'cast' (byEffect), op fgGyT (cible dans un cimetière quelconque → suite de la chaîne Forge),
   emblèmes fgCont (lus par fx), c.lmods (Pump Duration, nettoyé au changement de tour), Condition PlayerTurn, ValidAttackers.
+  Lot 8 : mots-clés déclencheurs écrits en texte de rappel dans parseTriggers (Annihilator/Mobilize/Vanishing), rmods suspend
+  (specialAct) / fabricate / evolve (onEnter) / cascade (cast) / otherUntap / landsUntapped / noop, revealUntil (cascade +
+  « discover N », op revealCast), kickN (multikicker, opts.kick nombre), s.turn.extraCombat (enter main2 → bcombat),
+  p.search.hold/then (la suite du texte attend la fin d'un startDig dest 'top'), lastTok = jetons créés par la phrase.
   Piège : antislashs perdus même dans un heredoc 'EOF' (Git Bash) → modifier avec l'outil Edit (ou String.fromCharCode(92)), puis vérifier : grep -c $'\x08'.
   Signalements des amis : bugs.ps1 -Depuis 'aaaa-mm-jj' (-Manuels pour les effets à la main).
-  Reste : Vren (X exilées ce tour), ordre des cartes (Ponder), choix des cartes fouillées (delve prend les plus anciennes),
+  Reste : Vren (X exilées ce tour), choix des cartes fouillées (delve prend les plus anciennes),
   Twinning Staff, déclencheurs Taps / TurnFaceUp / UnlockDoor, cartes sans script Forge (réessayées chaque semaine par deck.js).
   Traduction : Scryfall (FR imprimé le plus récent) > cardnames-fr-FR.txt de Forge (plus ancien, rien de plus) → pas utilisé.
   Tests Node sans navigateur : scratchpad run.js / fg.js (window = global, fetch → fichiers locaux).
