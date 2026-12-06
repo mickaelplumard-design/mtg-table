@@ -4135,6 +4135,24 @@
         L(s, ctrl, `§0 est hors phase jusqu'au prochain tour de son contrôleur.`, [c.key]);
       }],
       [/^prevent all combat damage that would be dealt this turn$/, () => { s.fog = s.turn.n; L(s, ctrl, '🛡 Les blessures de combat de ce tour seront prévenues.', [], 'sys'); }],
+      // Bouclier d'encre : prévention des blessures de combat dirigées vers un joueur
+      [/^prevent all combat damage that would be dealt to (you|target player|that player) this turn$/, (m) => {
+        const q = m[1] === 'you' ? ctrl : (m[1] === 'that player' ? (it.ctxPid || lastC && lastC.ctrl) : tPlayer());
+        if (!q || !s.players[q]) return false;
+        s.fogP = { n: s.turn.n, pid: q, make: null }; L(s, q, `🛡 Les blessures de combat dirigées vers ${pn(s, q)} seront prévenues ce tour-ci.`, [], 'sys');
+      }],
+      // Arachnogenèse : « … by non-Spider creatures »
+      [/^prevent all combat damage that would be dealt this turn by non-([A-Za-z]+) creatures$/, (m) => {
+        s.fogF = { n: s.turn.n, notType: m[1].replace(/^\w/, (x) => x.toUpperCase()) };
+        L(s, ctrl, `🛡 Les blessures de combat des créatures qui ne sont pas des ${s.fogF.notType}s sont prévenues ce tour-ci.`, [], 'sys');
+      }],
+      // Bouclier d'encre : un jeton par blessure prévenue (créés au moment de la prévention)
+      [/^for each 1 damage prevented this way, create NW (\d+)\/(\d+) ([a-z ]+?) creature tokens?(?: with (.+?))?$/, (m) => {
+        const data = tokenData(N(m[1], it), m[2], m[3], m[4], m[5] && 'with ' + m[5]);
+        if (s.fogP && s.fogP.n === s.turn.n) { s.fogP.make = { ctrl, data }; return; }
+        const n = it.prevented || 0; if (!n) return;
+        makeTokens(s, ctrl, data, n);
+      }],
       [/^double the number of ([+-]1\/[+-]1|[a-z]+) counters on (CARDNAME|target creature|it|each creature you control)$/, (m) => {
         const list = m[2] === 'CARDNAME' ? [self()] : m[2] === 'target creature' ? [tCard()] : m[2].startsWith('each') ? creaturesOf(ctrl) : [itCard()];
         if (!list[0]) return false;
@@ -6707,6 +6725,21 @@
       if (k.lifelink) (delta[src.ctrl] = delta[src.ctrl] || []).push({ n, key: src.key, ll: true });
     }
     if (s.fog === s.turn.n) { hits.length = 0; L(s, null, '🛡 Toutes les blessures de combat sont prévenues ce tour-ci.', [], 'combat'); }
+    // « Prevent all combat damage that would be dealt to you this turn » (Bouclier d'encre) : prévention par joueur
+    if (s.fogP && s.fogP.n === s.turn.n && hits.length) {
+      let prev = 0; const keep = [];
+      for (const h of hits) { const [src, tgt, n] = h; if (n > 0 && tgt.pid && tgt.pid === s.fogP.pid) { prev += n; continue; } keep.push(h); }
+      hits.length = 0; hits.push(...keep);
+      if (prev) {
+        L(s, s.fogP.pid, `🛡 ${prev} blessure(s) de combat prévenue(s) pour ${pn(s, s.fogP.pid)}.`, [], 'combat');
+        if (s.fogP.make) { makeTokens(s, s.fogP.make.ctrl, s.fogP.make.data, prev); L(s, s.fogP.make.ctrl, `${prev} jeton(s) créé(s) par les blessures prévenues.`, [], 'sys'); }
+      }
+    }
+    // « … by non-Spider creatures » (Arachnogenèse) : seules les créatures du type gardent leurs blessures
+    if (s.fogF && s.fogF.n === s.turn.n && hits.length) {
+      const keep = hits.filter(([src]) => isType(s.db, src, s.fogF.notType));
+      if (keep.length !== hits.length) { hits.length = 0; hits.push(...keep); L(s, null, `🛡 Blessures de combat des créatures autres que ${s.fogF.notType} prévenues ce tour-ci.`, [], 'combat'); }
+    }
     for (const [src, tgt, n] of hits) if (n > 0) dealDamage(s, src, src.ctrl, tgt, n, true);
     // « Whenever one or more creatures deal combat damage to a player / to CARDNAME » : une fois par cible
     { const by = new Map(); for (const [src, tgt, n] of hits) { if (n <= 0) continue; const k = tgt.pid ? 'p:' + tgt.pid : tgt.id; if (!by.has(k)) by.set(k, { tgt, srcs: [], n: 0 }); by.get(k).srcs.push(src); by.get(k).n += n; }

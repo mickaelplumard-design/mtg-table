@@ -130,5 +130,31 @@ t('« target creature you control deals 1 damage to target creature » (Morsure)
   return (s.cards[theirs].damage || 0) === 1 ? true : 'blessures = ' + (s.cards[theirs].damage || 0) + ' (1 attendu)';
 });
 
+// 11. Bouclier d'encre : blessures de combat vers soi prévenues + 1 jeton par blessure
+t("Bouclier d'encre : prévention + jetons par blessure prévenue", () => {
+  const s = H.game(db); s.players.A.life = 20;
+  const me = H.add(s, 'A', k("Inkshield"), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Prevent all combat damage that would be dealt to you this turn. For each 1 damage prevented this way, create a 2/1 white and black Inkling creature token with flying.', s.cards[me]);
+  const atk = H.add(s, 'B', k('Hill Giant'), 'battlefield'); s.cards[atk].sick = false;
+  s.turn.pid = 'B'; s.turn.step = 'combat';
+  s.combat = { attackers: { [atk]: 'A' }, blockers: {}, blocked: {}, pw: {} };
+  MT.Rules._combatDamage(s, false);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token).length;
+  return s.players.A.life === 20 && toks === 3 ? true : `vie A=${s.players.A.life} (20), jetons=${toks} (3 pour un 3/3)`;
+});
+
+// 12. Arachnogenèse : seules les araignées gardent leurs blessures
+t('Arachnogenèse : blessures prévenues sauf pour les araignées', () => {
+  const s = H.game(db); s.players.A.life = 20;
+  const me = H.add(s, 'A', k('Arachnogenesis'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Prevent all combat damage that would be dealt this turn by non-Spider creatures.', s.cards[me]);
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false;
+  const spider = H.add(s, 'B', k('Deadly Recluse'), 'battlefield'); s.cards[spider].sick = false;
+  s.turn.pid = 'B'; s.turn.step = 'combat';
+  s.combat = { attackers: { [bear]: 'A', [spider]: 'A' }, blockers: {}, blocked: {}, pw: {} };
+  MT.Rules._combatDamage(s, false);
+  return s.players.A.life === 19 ? true : 'vie A = ' + s.players.A.life + ' (19 : seuls les 1 de l’araignée)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
