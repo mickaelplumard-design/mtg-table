@@ -4506,6 +4506,17 @@
         s.delayed = (s.delayed || []).concat({ main1: true, pid: ctrl, mana: n, key: it.key });
         L(s, ctrl, `${n} mana incolore ajouté à ta prochaine phase principale.`, [it.key]);
       }],
+      // « for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a creature of their choice » (Acererak)
+      [/^for each opponent, you create a 2\/2 black Zombie creature token unless that player sacrifices a creature of their choice$/, () => {
+        const tok = { key: 'tok:zombie22', name: 'Zombie', nameFr: 'Zombie', type: 'Token Creature — Zombie', typeFr: 'Jeton créature — Zombie', text: '', cost: '', cmc: 0, power: '2', toughness: '2', colors: 'B', faces: null };
+        let n = 0;
+        for (const q of opps) {
+          const cre = bfCards(s).filter((o) => o.ctrl === q && isCreature(s.db, o));
+          if (!cre.length) { makeTokens(s, ctrl, tok, 1); n++; continue; }
+          addAsk(s, q, `${pn(s, q)} : sacrifier une créature pour empêcher le jeton Zombie de ${pn(s, ctrl)} ?`, { op: 'sacrificeOr', pid: q, ctrl, tok }, it.key);
+        }
+        if (n) L(s, ctrl, `${n} jeton(s) Zombie 2/2 créé(s) (adversaire(s) sans créature).`, []);
+      }],
       // « for each opponent, exile up to one target nonland permanent that player controls until CARDNAME leaves the battlefield » (Grasp of Fate)
       [/^for each opponent, exile up to one target nonland permanent that player controls until CARDNAME leaves the battlefield$/, () => {
         const src0 = self() || (src && s.cards[src.id]);
@@ -6540,6 +6551,11 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'sacrificeOr') { // Acererak : sacrifier une créature, sinon jeton Zombie pour l'adversaire
+      if (yes) addChoice(s, o.pid, 'sacrifice', 1, null, 'créature à sacrifier pour éviter le jeton Zombie');
+      else { makeTokens(s, o.ctrl, o.tok, 1); L(s, o.ctrl, `${pn(s, o.pid)} ne sacrifie rien : jeton Zombie 2/2 pour ${pn(s, o.ctrl)}.`, []); }
+      return;
+    }
     if (o.op === 'moxDiscard') { // Mox Diamond : défausser un terrain pour rester en jeu
       const mox = s.cards[o.id];
       if (value === 'none') { if (mox) { St().moveCard(s, mox.owner, mox.id, { zone: 'graveyard' }, true); L(s, ch.pid, `§0 va au cimetière.`, [mox.key]); } return true; }

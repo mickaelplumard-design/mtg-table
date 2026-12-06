@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1639/1747 cartes des 25 decks (93.8 %), 968/1073 cartes uniques (90.2 %).
-105 cartes concernées, 155 problèmes distincts.
+Couverture : 1640/1747 cartes des 25 decks (93.9 %), 969/1073 cartes uniques (90.3 %).
+104 cartes concernées, 154 problèmes distincts.
 
 ## Gemstone Caverns — 2 deck(s)
 - O If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with CARDNAME on the battlefield with a luck counter on it. If you do, exile a card from your hand.
@@ -13,9 +13,6 @@ Couverture : 1639/1747 cartes des 25 decks (93.8 %), 968/1073 cartes uniques (90
 ## Saw in Half — 2 deck(s)
 - M if that creature dies this way, its controller creates two tokens that are copies of that creature, except their power is half that creature's power and their toughness is half that creature's toughness
 - M round up each time
-
-## Acererak the Archlich — 1 deck(s)
-- M [déclencheur] for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a creature of their choice
 
 ## Ad Nauseam — 1 deck(s)
 - M repeat this process any number of times

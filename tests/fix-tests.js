@@ -1716,5 +1716,17 @@ t('Grasp of Fate : un permanent adverse exilé revient quand la carte quitte le 
   return exile && revient ? true : `exilé=${exile}, revenu=${revient}`;
 });
 
+// 135. Acererak : jeton Zombie si l'adversaire n'a pas de créature
+t('Acererak : jeton Zombie 2/2 contre un adversaire sans créature', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const avant = s.players.A.zones.battlefield.length;
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Acererak the Archlich'), targets: [] },
+    'for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a creature of their choice', null);
+  const jetons = s.players.A.zones.battlefield.slice(avant).map((id) => s.cards[id]).filter((c) => c && c.token);
+  const v = jetons.length ? MT.Rules.pt(s, jetons[0]) : null;
+  return jetons.length === 1 && v && v.p === 2 && v.t === 2 ? true : `${jetons.length} jeton(s) ${v ? v.p + '/' + v.t : ''}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
