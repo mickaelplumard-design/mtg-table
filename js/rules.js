@@ -4507,6 +4507,11 @@
         s.delayed = (s.delayed || []).concat({ main1: true, pid: ctrl, mana: n, key: it.key });
         L(s, ctrl, `${n} mana incolore ajouté à ta prochaine phase principale.`, [it.key]);
       }],
+      // « when you next attack this turn, untap each creature you control » (All-Out Assault)
+      [/^when you next attack this turn, untap each creature you control$/, () => {
+        s.delayed = (s.delayed || []).concat({ attack: true, pid: ctrl, untapAll: true, key: it.key });
+        L(s, ctrl, `Prochaine attaque : tes créatures seront dégagées.`, [it.key]);
+      }],
       // « attach up to one target Equipment you control to CARDNAME » (Captain America, First Avenger)
       [/^attach up to one target Equipment you control to CARDNAME$/, () => {
         const c = self(); const t = tCard();
@@ -7015,6 +7020,17 @@
     }
   }
 
+  // Effets retardés « when you next attack this turn » (All-Out Assault)
+  function resolveAttackDelayed(s, pid) {
+    if (!s.delayed) return 0;
+    const due = s.delayed.filter((d) => d.attack && d.pid === pid);
+    if (!due.length) return 0;
+    s.delayed = s.delayed.filter((d) => !due.includes(d));
+    let n = 0;
+    for (const d of due) if (d.untapAll) for (const o of bfCards(s)) if (o.ctrl === pid && isCreature(s.db, o) && o.tapped) { o.tapped = false; n++; }
+    if (n) L(s, pid, `${n} créature(s) dégagée(s) (effet retardé de §0).`, due[0].key);
+    return n;
+  }
   function onDraw(s, pid) {
     if (!s.turn || s.turn.step === 'mulligan') return;
     fire(s, 'oppdraw', { pid }); fire(s, 'anydraw', { pid }); fire(s, 'youdraw', { pid });
@@ -8164,6 +8180,7 @@
         }
         L(s, pid, `⚔ ${p.name} attaque : ${parts.join(', ')}.`, refs, 'combat');
         startPrio(s);
+        resolveAttackDelayed(s, s.turn.pid);
         for (const id of ids) fire(s, 'attacks', { card: s.cards[id], pid: cb.attackers[id] }); // pid = joueur défenseur (annihilateur)
         { const dp = new Set(ids.map((id) => cb.attackers[id])); // « whenever enchanted player is attacked » (Curse of Opulence)
           for (const q of dp) if (q) fire(s, 'attackedP', { pid: q, attackers: ids.filter((id) => cb.attackers[id] === q) }); }
@@ -8362,5 +8379,5 @@
     drawWin: (s, pid) => { if (!fgRepls(s, 'draw').some(([o, , rp]) => rp.win && o.ctrl === pid) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return false;
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
     onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); },    cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),
-    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
+    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();

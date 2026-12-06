@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1642/1747 cartes des 25 decks (94 %), 971/1073 cartes uniques (90.5 %).
-102 cartes concernées, 152 problèmes distincts.
+Couverture : 1643/1747 cartes des 25 decks (94 %), 972/1073 cartes uniques (90.6 %).
+101 cartes concernées, 151 problèmes distincts.
 
 ## Gemstone Caverns — 2 deck(s)
 - O If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with CARDNAME on the battlefield with a luck counter on it. If you do, exile a card from your hand.
@@ -19,9 +19,6 @@ Couverture : 1642/1747 cartes des 25 decks (94 %), 971/1073 cartes uniques (90.5
 
 ## Alexios, Deimos of Kosmos — 1 deck(s)
 - O CARDNAME attacks each combat if able, can't be sacrificed, and can't attack its owner.
-
-## All-Out Assault — 1 deck(s)
-- M [déclencheur] when you next attack this turn, untap each creature you control
 
 ## Approach of the Second Sun — 1 deck(s)
 - M if CARDNAME was cast from your hand and you've cast another spell named CARDNAME this game, you win the game

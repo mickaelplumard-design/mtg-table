@@ -1752,5 +1752,20 @@ t('Captain America : l’équipement ciblé s’attache à la créature', () => 
   return s.cards[eq].attachedTo === cap ? true : 'l’équipement n’est pas attaché';
 });
 
+// 138. All-Out Assault : la prochaine attaque dégage les créatures
+t('All-Out Assault : les créatures se dégagent à la prochaine attaque', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const c1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const c2 = H.add(s, 'A', k('Typhoid Rats'), 'battlefield');
+  s.cards[c1].tapped = true; s.cards[c2].tapped = true;
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('All-Out Assault'), targets: [] }, 'when you next attack this turn, untap each creature you control', null);
+  const pose = (s.delayed || []).some((d) => d.attack && d.untapAll);
+  if (!pose) return 'effet retardé non posé';
+  const n = MT.Rules._fg.resolveAttackDelayed(s, 'A');
+  const degages = !s.cards[c1].tapped && !s.cards[c2].tapped;
+  return n === 2 && degages ? true : `${n} créature(s) dégagée(s) (2), dégagées=${degages}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
