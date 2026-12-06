@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1586/1747 cartes des 25 decks (90.8 %), 928/1073 cartes uniques (86.5 %).
-145 cartes concernées, 197 problèmes distincts.
+Couverture : 1588/1747 cartes des 25 decks (90.9 %), 930/1073 cartes uniques (86.7 %).
+143 cartes concernées, 195 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -411,9 +411,6 @@ Couverture : 1586/1747 cartes des 25 decks (90.8 %), 928/1073 cartes uniques (86
 ## The Pride of Hull Clade — 1 deck(s)
 - M [capacité] target creature you control gets +1/+0, gains "Whenever CARDNAME deals combat damage to a player, draw cards equal to its toughness," and can attack as though it didn't have defender until end of turn
 
-## The Scorpion God — 1 deck(s)
-- M [capacité] put a -1/-1 counter on another target creature
-
 ## They Came from the Pipes — 1 deck(s)
 - M [déclencheur] manifest dread twice
 
@@ -442,9 +439,6 @@ Couverture : 1586/1747 cartes des 25 decks (90.8 %), 928/1073 cartes uniques (86
 ## Torment of Hailfire — 1 deck(s)
 - M repeat the following process X times
 - M each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card
-
-## Totentanz, Swarm Piper — 1 deck(s)
-- M [capacité] target attacking Rat you control gains deathtouch until end of turn
 
 ## Toxrill, the Corrosive — 1 deck(s)
 - O Creatures you don't control get -1/-1 for each slime counter on them.

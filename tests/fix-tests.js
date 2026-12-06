@@ -1092,5 +1092,24 @@ t('Winds of Rath : les créatures enchantées survivent', () => {
   return ok ? true : `non enchantée vivante=${bf.includes(nue)}, enchantée vivante=${bf.includes(ench)}`;
 });
 
+// 92. Totentanz : un rat attaquant ciblé gagne le contact mortel
+t('Totentanz : la cible gagne le contact mortel jusqu’à la fin du tour', () => {
+  const s = H.game(db);
+  const rat = H.add(s, 'A', k('Typhoid Rats'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Totentanz, Swarm Piper'), targets: [{ id: rat }] }, 'target attacking Rat you control gains deathtouch until end of turn', s.cards[rat]);
+  const ok = !!MT.Rules.kwOf(s, s.cards[rat]).deathtouch;
+  return ok ? true : 'le contact mortel n’a pas été accordé';
+});
+
+// 93. Scorpion God : marqueur -1/-1 sur une AUTRE créature ciblée
+t('The Scorpion God : -1/-1 sur une autre créature ciblée', () => {
+  const s = H.game(db);
+  const dieu = H.add(s, 'A', k('The Scorpion God'), 'battlefield');
+  const autre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('The Scorpion God'), targets: [{ id: autre }] }, 'put a -1/-1 counter on another target creature', s.cards[dieu]);
+  const c = (s.cards[autre].counters || {})['-1/-1'] || 0;
+  return c === 1 ? true : `marqueurs sur la cible : ${c} (1)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

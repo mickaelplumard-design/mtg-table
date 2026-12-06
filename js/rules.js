@@ -4553,6 +4553,12 @@
         if (!isCreature(s.db, c)) { L(s, ctrl, `§0 n’est pas une carte de créature : elle reste face cachée.`, [c.key], 'sys'); return; }
         addAsk(s, ctrl, `${St().cardName(s, src || { key: it.key })} : retourner §0 face visible ?`, { op: 'turnUp', id: c.id }, c.key);
       }],
+      // « target attacking Rat you control gains deathtouch until end of turn » (Totentanz, Swarm Piper)
+      [/^(?:another )?target (?:attacking )?(?:[a-z]+ )?you control gains? ([a-z ,' -]+?) until end of turn$/, (m) => {
+        const c = tCard(); if (!c) return false;
+        const ks = m[1].toLowerCase().replace(/ and /g, ',').split(/,\s*/).filter(Boolean);
+        grantKw(c, ks.join(', ')); L(s, ctrl, `§0 gagne ${m[1]} jusqu'à la fin du tour.`, [c.key]);
+      }],
       [/^(?:it|that creature|CARDNAME|that token) gains? ([a-z' -]+?)(?: until end of turn)?$/, (m) => {
         const c = refCard() || self(); if (!c) return false;
         const kw = {};
@@ -4905,9 +4911,9 @@
       [/^(other )?creatures you control get ([+-]\d+)\/([+-]\d+)(?: and gain ([a-z ,]+?))? until end of turn$/, (m) => {
         for (const c of creaturesOf(ctrl)) { if (m[1] && c === src) continue; c.mods = (c.mods || []).concat({ p: +m[2], t: +m[3] }); if (m[4]) grantKw(c, m[4]); }
       }],
-      [/^put NW ([+-]1\/[+-]1) counters? on (target creature|CARDNAME|each creature you control|each other creature you control)$/, (m) => {
+      [/^put NW ([+-]1\/[+-]1) counters? on (another target creature|target creature|CARDNAME|each creature you control|each other creature you control)$/, (m) => {
         const n = N(m[1], it); const k = m[2] === '+1/+1' ? '+1/+1' : '-1/-1';
-        const list = m[3] === 'target creature' ? [tCard()] : m[3] === 'CARDNAME' ? [self()] : creaturesOf(ctrl).filter((c) => !(m[3].includes('other') && c === src));
+        const list = /target creature$/.test(m[3]) ? [tCard()] : m[3] === 'CARDNAME' ? [self()] : creaturesOf(ctrl).filter((c) => !(m[3].includes('other') && c === src));
         if (!list[0]) return false;
         for (const c of list) addCtr(s, c, k, n);
       }],
