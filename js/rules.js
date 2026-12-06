@@ -3958,6 +3958,8 @@
     let lifeLost = 0; // « You gain life equal to the life lost this way »
     const tCard = () => { const t = nextT(); const c = t && t.id && zoneOf(s, t.id) === 'battlefield' ? s.cards[t.id] : null; if (c) { lastC = c; lastPow = pt(s, c).p; } return c; };
     const itCard = () => lastC || (it.ctxId && zoneOf(s, it.ctxId) === 'battlefield' ? s.cards[it.ctxId] : null);
+    // Carte désignée par « it / that creature » : cible déjà choisie si « la dernière cible » n'est pas posée
+    const refCard = () => itCard() || ((it.targets || []).find((x) => x.id) ? s.cards[(it.targets || []).find((x) => x.id).id] : null) || null;
     if (it.dry && it.lastRoll == null) it.lastRoll = 1;
     const tPlayer = () => { const t = nextT(); return t && t.pid && s.players[t.pid] ? t.pid : null; };
     const manual = [];
@@ -4304,8 +4306,7 @@
       }],
       // « It / target attacking creature can't be blocked this turn » (Jin Sakai, Kamiz)
       [/^(?:it|that creature|target attacking creature|target creature) can't be blocked this turn$/, (m) => {
-        const t = (it.targets || []).find((x) => x.id);
-        const c = /^target/.test(m[0]) ? tCard() : (itCard() || (t && s.cards[t.id]));
+        const c = /^target/.test(m[0]) ? tCard() : refCard();
         if (!c) return false;
         c.kwTemp = Object.assign({}, c.kwTemp, { unblockable: true });
         L(s, ctrl, `§0 ne peut pas être bloquée ce tour-ci.`, [c.key]);
@@ -4323,7 +4324,7 @@
         if (lastEx.length) L(s, ctrl, `${pn(s, q)} exile ${lastEx.length} carte(s) du dessus de sa bibliothèque${lastEx.length ? ' : ' + lastEx.map((_, k) => '§' + k).join(', ') : ''}.`, lastEx.map((id) => s.cards[id].key));
       }],
       // « Until end of turn, you may play those cards without paying their mana costs » (Shinobi déchu)
-      [/^(?:until end of turn, )?you may (?:play|cast) (?:it|them|that card|those cards|the exiled cards?) without paying (?:their|its) mana costs?$/, () => {
+      [/^(?:until end of turn, )?you may (?:play|cast) (?:it|them|that card|those cards|the exiled cards?) without paying (?:their|its) mana costs?(?: until end of turn)?$/, () => {
         if (!lastEx || !lastEx.length) return false;
         for (const id of lastEx) { const c = s.cards[id]; if (c) c.mayPlay = { pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, free: true, land: true }; }
         L(s, ctrl, `${pn(s, ctrl)} peut jouer ${lastEx.length > 1 ? 'ces cartes' : 'cette carte'} sans payer leur coût ce tour-ci (affichée à côté de sa main).`, [], 'sys');
@@ -4353,7 +4354,7 @@
         addAsk(s, ctrl, `${St().cardName(s, src || { key: it.key })} : retourner §0 face visible ?`, { op: 'turnUp', id: c.id }, c.key);
       }],
       [/^(?:it|that creature|CARDNAME|that token) gains? ([a-z' -]+?)(?: until end of turn)?$/, (m) => {
-        const c = itCard() || self(); if (!c) return false;
+        const c = refCard() || self(); if (!c) return false;
         const kw = {};
         for (const w of m[1].split(/,? and |, /).map((x) => x.trim())) {
           const k = KW.find((x) => x === w || w.startsWith(x + ' '));
@@ -4672,6 +4673,7 @@
         if (!list[0]) return false;
         for (const c of list) addCtr(s, c, k, n);
       }],
+      [/^tap (that creature|it)$/, () => { const c = refCard() || tCard(); if (!c) return false; tapSet(s, c, true); }],
       [/^tap target .+$/, () => { const c = tCard(); if (!c) return false; tapSet(s, c, true); }],
       [/^untap target .+$/, () => { const c = tCard(); if (!c) return false; tapSet(s, c, false); }],
       [/^untap CARDNAME$/, () => { const c = self(); if (c) tapSet(s, c, false); }],
@@ -5207,11 +5209,14 @@
         break;
       }
       const clauses = sent.replace(/\.$/, '').replace(/\b(gets? [+-]\w+\/[+-]\w+) and (gains?) /gi, '$1 AND_$2 ')
-        .replace(/, can attack as though it didn't have defender, and assigns/gi, ', can attack as though it didn\'t have defender, AND_assigns').replace(/^you may /i, '').replace(/^if you do, /i, '').split(/,? and (?=(?:you |each |target |CARDNAME |draw |gain |lose |create |put |untap |scry |surveil |discard |mill |return |exile |sacrifice ))|,? then /i);
+        .replace(/\b(gains?) ([a-z ,' -]+?) and (gets? [+-]\w+\/[+-]\w+)/gi, '$3 AND_$1 $2') // « gain trample and get +X/+X » (Charge écrasante)
+        .replace(/, can attack as though it didn't have defender, and assigns/gi, ', can attack as though it didn\'t have defender, AND_assigns').replace(/^you may /i, '').replace(/^if you do, /i, '').split(/,? and (?=(?:you |each |target |CARDNAME |it |draw |gain |lose |create |put |untap |scry |surveil |discard |mill |return |exile |sacrifice ))|,? then /i);
       let prevVerb = null, prevSubj = null;
       for (let cl of clauses) {
         if (stop) break;
         cl = qtyRewrite(cl.trim().replace(/AND_/g, 'and ').replace(/^you may /i, '').replace(/^then /i, ''));
+        // « Until end of turn, creatures you control get +2/+2 » : les motifs attendent la durée en fin de phrase
+        if (/^until end of turn, /i.test(cl)) cl = cl.replace(/^until end of turn, /i, '').replace(/\.?$/, '') + ' until end of turn';
         if (!cl) continue;
         cl = cl.replace(/^([A-Z])(?=[a-z])/, (x) => x.toLowerCase()); // « Each player… » → comparaisons en minuscules
         if (lastTok && lastTok.length && /^it gains /.test(cl)) cl = cl.replace(/^it gains /, 'that token gains '); // « It gains haste » après une mise en jeu

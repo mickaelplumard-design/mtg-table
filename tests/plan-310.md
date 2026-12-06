@@ -1,6 +1,6 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1537/1747 cartes des 25 decks (88 %), 896/1073 cartes uniques (83.5 %).
+Couverture : 1538/1747 cartes des 25 decks (88 %), 896/1073 cartes uniques (83.5 %).
 177 cartes concernées, 241 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
@@ -15,7 +15,7 @@ Couverture : 1537/1747 cartes des 25 decks (88 %), 896/1073 cartes uniques (83.5
 - O Activated abilities of creatures you control cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana.
 
 ## Arcane Lighthouse — 2 deck(s)
-- M [capacité] until end of turn, creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud
+- M [capacité] creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud until end of turn
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -76,9 +76,6 @@ Couverture : 1537/1747 cartes des 25 decks (88 %), 896/1073 cartes uniques (83.5
 - O You control your opponents while they're searching their libraries.
 - O While an opponent is searching their library, they exile each card they find. You may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them.
 
-## Overwhelming Stampede — 2 deck(s)
-- M until end of turn, creatures you control gain trample and get +0/+0
-
 ## Pest Infestation — 2 deck(s)
 - M destroy up to X target artifacts and/or enchantments
 - M create twice X 1/1 black and green Pest creature tokens with "When CARDNAME dies, you gain 1 life."
@@ -112,9 +109,6 @@ Couverture : 1537/1747 cartes des 25 decks (88 %), 896/1073 cartes uniques (83.5
 
 ## Ajani Unrelenting — 1 deck(s) (pas de script Forge)
 - T Whenever you activate a loyalty ability, create a 2/2 colorless Wizard Soldier creature token named Cadet.
-
-## Akiri, Fearless Voyager — 1 deck(s)
-- M [capacité] tap that creature and it gains indestructible until end of turn
 
 ## Alexios, Deimos of Kosmos — 1 deck(s)
 - O CARDNAME attacks each combat if able, can't be sacrificed, and can't attack its owner.
@@ -311,6 +305,9 @@ Couverture : 1537/1747 cartes des 25 decks (88 %), 896/1073 cartes uniques (83.5
 ## Kiora, the Rising Tide — 1 deck(s)
 - M [déclencheur] if there are seven or more cards in your graveyard, you may create Scion of the Deep, a legendary 8/8 blue Octopus creature token
 
+## Klauth, Unrivaled Ancient — 1 deck(s)
+- M [déclencheur] you don't lose this mana as steps and phases end until end of turn
+
 ## Koth, the Geomancer — 1 deck(s) (pas de script Forge)
 - M [déclencheur] if that land is a Mountain, add {R}
 
@@ -412,6 +409,9 @@ Couverture : 1537/1747 cartes des 25 decks (88 %), 896/1073 cartes uniques (83.5
 ## Reflector Mage — 1 deck(s)
 - M [déclencheur] that creature's owner can't cast spells with the same name as that creature until your next turn
 
+## Restless Anchorage — 1 deck(s)
+- M [capacité] CARDNAME becomes a 2/3 white and blue Bird creature with flying until end of turn
+
 ## Ripples of Undeath — 1 deck(s)
 - M [déclencheur] you may pay {1} and 3 life
 - M [déclencheur] put a card from among those cards into your hand
@@ -508,7 +508,7 @@ Couverture : 1537/1747 cartes des 25 decks (88 %), 896/1073 cartes uniques (83.5
 - M [déclencheur] if it had counters on it, put those counters on CARDNAME
 
 ## The Pride of Hull Clade — 1 deck(s)
-- M [capacité] until end of turn, target creature you control gets +1/+0, gains "Whenever CARDNAME deals combat damage to a player, draw cards equal to its toughness," and can attack as though it didn't have defender
+- M [capacité] target creature you control gets +1/+0, gains "Whenever CARDNAME deals combat damage to a player, draw cards equal to its toughness," and can attack as though it didn't have defender until end of turn
 
 ## The Scorpion God — 1 deck(s)
 - M [capacité] put a -1/-1 counter on another target creature
@@ -573,7 +573,7 @@ Couverture : 1537/1747 cartes des 25 decks (88 %), 896/1073 cartes uniques (83.5
 - M fuse
 
 ## Whisperwood Elemental — 1 deck(s)
-- M [capacité] until end of turn, face-up nontoken creatures you control gain "When CARDNAME dies, manifest the top card of your library."
+- M [capacité] face-up nontoken creatures you control gain "When CARDNAME dies, manifest the top card of your library." until end of turn
 
 ## Willbreaker — 1 deck(s)
 - T Whenever a creature an opponent controls becomes the target of a spell or ability you control, gain control of that creature for as long as you control CARDNAME.

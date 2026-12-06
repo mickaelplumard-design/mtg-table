@@ -588,5 +588,26 @@ t('Hurleur de bois hanté : révéler un permanent face cachée et le retourner'
   return !s.cards[hidden].faceDown ? true : 'la carte est restée face cachée';
 });
 
+// 51. Akiri : « tap that creature and it gains indestructible until end of turn »
+t('« tap that creature and it gains indestructible until end of turn » (Akiri)', () => {
+  const s = H.game(db);
+  const c = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const me = H.add(s, 'A', k('Akiri, Fearless Voyager'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [{ id: c }] }, 'Tap that creature and it gains indestructible until end of turn.', s.cards[me]);
+  const kwA = MT.Rules.kwOf(s, s.cards[c]);
+  return s.cards[c].tapped && kwA.indestructible ? true : `engagée=${!!s.cards[c].tapped}, indestructible=${!!kwA.indestructible}`;
+});
+
+// 52. Charge écrasante : « creatures you control gain trample and get +X/+X »
+t('« creatures you control gain trample and get +X/+X » (Charge écrasante)', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Hill Giant'), 'battlefield'); // la plus grande force : 3
+  const c = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const me = H.add(s, 'A', k('Overwhelming Stampede'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Until end of turn, creatures you control gain trample and get +X/+X, where X is the greatest power among creatures you control.', s.cards[me]);
+  const kwB = MT.Rules.kwOf(s, s.cards[c]), p = MT.Rules.pt(s, s.cards[c]);
+  return kwB.trample && p.p === 5 ? true : `piétinement=${!!kwB.trample}, force=${p.p} (5 attendu : 2 + 3)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
