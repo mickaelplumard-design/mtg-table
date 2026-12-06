@@ -4608,6 +4608,16 @@
         const n = N(m[1], it), tok = m[2] === 'tokens';
         for (const c of creaturesOf()) if (!(c.ctrl === ctrl && !!c.token === tok)) dealDamage(s, src, ctrl, { id: c.id }, n);
       }],
+      // Aclazotz : « for each opponent who can't, you draw a card »
+      [/^for each opponent who can't, you draw a card$/, () => {
+        let k = 0;
+        for (const q of opps) {
+          const has = bfCards(s).some((o) => o.ctrl === q && (isCreature(s.db, o) || isType(s.db, o, 'Planeswalker')));
+          if (!has) k++;
+        }
+        if (!k) { L(s, ctrl, `Tous les adversaires ont pu sacrifier : aucune pioche.`, [], 'sys'); return; }
+        St().draw(s, ctrl, k); L(s, ctrl, `${pn(s, ctrl)} pioche ${k} carte(s) (adversaires qui n’ont pas pu sacrifier).`, []);
+      }],
       // Puits des mondes : « you can't cast additional spells this turn »
       [/^you can't cast additional spells this turn$/, () => { s.players[ctrl].noMoreSpellT = s.turn ? s.turn.n : null; L(s, ctrl, `${pn(s, ctrl)} ne peut plus lancer de sorts ce tour-ci.`, [], 'sys'); }],
       // « destroy up to X target artifacts and/or enchantments » (Infestation de nuisibles)

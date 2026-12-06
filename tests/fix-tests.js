@@ -683,5 +683,16 @@ t("Puits des mondes : plus aucun sort après l'effet", () => {
   return !apres.ok && /plus lancer de sorts/.test(apres.why || '') ? true : `après=${apres.ok} / ${apres.why}`;
 });
 
+// 60. Aclazotz : « for each opponent who can't, you draw a card »
+t("Aclazotz : pioche pour chaque adversaire qui n'a pas pu sacrifier", () => {
+  const s = H.game(db);
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Island'), 'library');
+  const main0 = s.players.A.zones.hand.length;
+  const me = H.add(s, 'A', k('Aclazotz, Deepest Betrayal // Temple of the Dead'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[me].key, targets: [] }, "For each opponent who can't, you draw a card.", s.cards[me]);
+  const n = s.players.A.zones.hand.length - main0;
+  return n === 1 ? true : 'pioches = ' + n + ' (1 : B n’a aucune créature)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

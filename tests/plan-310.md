@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1547/1747 cartes des 25 decks (88.6 %), 901/1073 cartes uniques (84 %).
-172 cartes concernées, 233 problèmes distincts.
+Couverture : 1548/1747 cartes des 25 decks (88.6 %), 902/1073 cartes uniques (84.1 %).
+171 cartes concernées, 232 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -86,9 +86,6 @@ Couverture : 1547/1747 cartes des 25 decks (88.6 %), 901/1073 cartes uniques (84
 ## Acererak the Archlich — 1 deck(s)
 - M [déclencheur] if you haven't completed Tomb of Annihilation, return Acererak to its owner's hand and venture into the dungeon
 - M [déclencheur] for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a creature of their choice
-
-## Aclazotz, Deepest Betrayal // Temple of the Dead — 1 deck(s)
-- M [déclencheur] for each opponent who can't, you draw a card
 
 ## Ad Nauseam — 1 deck(s)
 - M you lose life equal to its mana value
