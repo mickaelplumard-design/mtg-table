@@ -1652,5 +1652,19 @@ t('Nashi : la carte exilée porte le mode « payer des PV = valeur de mana »', 
   return mp.lifeMV === true && mp.pid === 'A' ? true : `mayPlay=${JSON.stringify(mp)}`;
 });
 
+// 131. Mana Drain : mana incolore retardé à la prochaine phase principale
+t('Mana Drain : le mana incolore arrive à la phase principale suivante', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'combat' });
+  const sort = H.add(s, 'A', k('Colossus Hammer'), 'graveyard'); // valeur de mana 1
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Mana Drain'), ctxId: sort, targets: [] }, "at the beginning of your next main phase, add an amount of {C} equal to that spell's mana value", null);
+  const pose = (s.delayed || []).some((d) => d.main1);
+  const pool = () => (s.players.A.pool || {}).C || 0;
+  const avant = pool();
+  MT.Rules._fg.enter(s, 'main1');
+  const apres = pool();
+  return pose && apres - avant === 1 ? true : `effet posé=${pose}, mana ajouté=${apres - avant} (1)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

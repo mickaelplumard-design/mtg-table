@@ -4494,6 +4494,14 @@
         }
         L(s, ctrl, `${pn(s, ctrl)} peut payer ce mana comme s'il était de n'importe quelle couleur.`, ids.map((id) => s.cards[id].key));
       }],
+      // « at the beginning of your next main phase, add an amount of {C} equal to that spell's mana value » (Mana Drain)
+      [/^at the beginning of your next main phase, add an amount of \{C\} equal to that spell's mana value$/, () => {
+        const sp = (it.ctxId && s.cards[it.ctxId]) || null;
+        const n = sp ? mvOf(s, sp) : 0;
+        if (!n) return false;
+        s.delayed = (s.delayed || []).concat({ main1: true, pid: ctrl, mana: n, key: it.key });
+        L(s, ctrl, `${n} mana incolore ajouté à ta prochaine phase principale.`, [it.key]);
+      }],
       // « if you cast a spell this way, pay life equal to its mana value rather than paying its mana cost » (Nashi)
       [/^if you cast a spell this way, pay life equal to its mana value rather than paying its mana cost$/, () => {
         const ids = (it.lastEx || []).filter((id) => s.cards[id]);
@@ -7363,6 +7371,11 @@
         return startPrio(s);
       }
       case 'main1': {
+        // effets retardés « at the beginning of your next main phase » (Mana Drain)
+        if (s.delayed && s.delayed.some((d) => d.main1)) {
+          const due = s.delayed.filter((d) => d.main1 && d.pid === s.turn.pid);
+          if (due.length) { s.delayed = s.delayed.filter((d) => !due.includes(d));
+            for (const d of due) { addMana(s, d.pid, Array(d.mana || 0).fill('C'), null); L(s, d.pid, `${d.mana} mana incolore ajouté (effet retardé de §0).`, [d.key]); } } }
         // Marqueurs rad : meule autant de cartes ; pour chaque carte non-terrain meulée, perd 1 PV et retire un marqueur rad
         const rp = s.players[act]; const rad = (rp.pc && rp.pc.rad) || 0;
         if (rad > 0) {
