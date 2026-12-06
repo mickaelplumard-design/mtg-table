@@ -1151,6 +1151,8 @@
     return (k['pro:C'] && !cols.length) || (k['pro:multi'] && cols.length > 1) || (k['pro:colors'] && cols.length > 0) || cols.some((x) => k['pro:' + x]);
   }
   function giveProt(c, cols, perm) { const add = {}; for (const x of cols) if (x) add['pro:' + x] = true; if (perm) c.permKw = Object.assign({}, c.permKw, add); else c.kwTemp = Object.assign({}, c.kwTemp, add); }
+  // Détacher un équipement / une aura de son porteur (Akiri, « unattach »)
+  function ldetach(s, pid, c) { if (!c) return; const host = c.attachedTo && s.cards[c.attachedTo]; c.attachedTo = null; L(s, pid, `§0 est détaché${host ? ' de §1' : ''}.`, host ? [c.key, host.key] : [c.key]); }
   function kwOf(s, c) { const lk = {}; for (const m of c.lmods || []) for (const k of m.kw || []) lk[k] = true; for (const k in c.counters || {}) if (c.counters[k] > 0 && KW.includes(k)) lk[k] = true; /* marqueurs mot-clé (122.1b) */ return Object.assign({}, info(s.db, c).kw, fx(s, c).kw, c.permKw || {}, lk, c.kwTemp || {}); }
   function pt(s, c) {
     const i = info(s.db, c);
@@ -1806,6 +1808,7 @@
     if ((m = what.match(/^(other )?(.+?) you control$/i))) return bfCards(s).filter((o) => o.ctrl === pid && (/^permanent$/i.test(m[2]) || matchF(s, o, m[2]))).length;
     if ((m = what.match(/^(.+?) on the battlefield$/i))) return bfCards(s).filter((o) => matchF(s, o, m[1])).length;
     if ((m = what.match(/^(.+?) your opponents control$/i))) return bfCards(s).filter((o) => o.ctrl !== pid && matchF(s, o, m[1])).length;
+    if (/^opponents? who (?:lost|have lost) life this turn$/i.test(what)) return living(s).filter((q) => q !== pid && (pst(s, q).lost || 0) > 0).length;
     return null; // forme inconnue : ne pas inventer un 0
   }
   // Liste des cartes jouables hors de la main pour un joueur (affichées à côté de la main).
@@ -4278,6 +4281,19 @@
         for (const id of lastEx) { const c = s.cards[id]; if (c) c.mayPlay = { pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, free: true, land: true }; }
         L(s, ctrl, `${pn(s, ctrl)} peut jouer ${lastEx.length > 1 ? 'ces cartes' : 'cette carte'} sans payer leur coût ce tour-ci (affichée à côté de sa main).`, [], 'sys');
       }],
+      // Akiri : « Unattach an Equipment from a creature you control »
+      [/^unattach an equipment from a creature you control$/, () => {
+        const eq = bfCards(s).filter((o) => o.ctrl === ctrl && o.attachedTo && s.cards[o.attachedTo] && isCreature(s.db, s.cards[o.attachedTo]));
+        if (!eq.length) { L(s, ctrl, `Aucun équipement attaché à une de tes créatures.`, [], 'warn'); return; }
+        if (eq.length === 1) { ldetach(s, ctrl, eq[0]); return; }
+        addPick(s, ctrl, `Quel équipement détacher ?`, eq.map((o) => o.id), { op: 'detach' }, it.key, null, eq.map((o) => St().cardName(s, o)));
+      }],
+      // Filou serviable : « target opponent gains control of CARDNAME »
+      [/^target opponent gains control of CARDNAME$/, () => {
+        const q = tPlayer() || opps[0]; const c = self(); if (!q || !c) return false;
+        c.ctrl = q;
+        L(s, ctrl, `§0 passe sous le contrôle de ${pn(s, q)}.`, [c.key]);
+      }],
       [/^(?:it|that creature|CARDNAME|that token) gains? ([a-z' -]+?)(?: until end of turn)?$/, (m) => {
         const c = itCard() || self(); if (!c) return false;
         const kw = {};
@@ -5819,6 +5835,7 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'detach') { const card = s.cards[value]; if (card) ldetach(s, ch.pid, card); return true; }
     if (o.op === 'ctrRemove') { // « retire jusqu'à N marqueurs » : type choisi
       const card = s.cards[o.id]; const k = String(value);
       if (!card || !card.counters || !card.counters[k]) return false;

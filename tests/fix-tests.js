@@ -438,5 +438,27 @@ t('« that player exiles the top two cards » puis « you may play those cards �
   return exil.length === 2 && jouables === 2 ? true : `exilées=${exil.length} (2), jouables=${jouables} (2)`;
 });
 
+// 39. Kaito : « draw a card for each opponent who lost life this turn »
+t('« draw a card for each opponent who lost life this turn » (Kaito)', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Island'), 'library');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Lightning Bolt'), targets: [] }, 'Each opponent loses 2 life.', null);
+  const me = H.add(s, 'A', k('Kaito, Bane of Nightmares'), 'battlefield');
+  const main0 = s.players.A.zones.hand.length;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Draw a card for each opponent who lost life this turn.', s.cards[me]);
+  return s.players.A.zones.hand.length - main0 === 1 ? true : 'pioches = ' + (s.players.A.zones.hand.length - main0) + ' (1 attendu : B a perdu des PV)';
+});
+
+// 40. Akiri : détacher un équipement
+t('« unattach an Equipment from a creature you control » (Akiri)', () => {
+  const s = H.game(db);
+  const host = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const eq = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  s.cards[eq].attachedTo = host;
+  const me = H.add(s, 'A', k('Akiri, Fearless Voyager'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Unattach an Equipment from a creature you control.', s.cards[me]);
+  return !s.cards[eq].attachedTo ? true : 'toujours attaché à ' + s.cards[eq].attachedTo;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

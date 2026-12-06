@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1528/1747 cartes des 25 decks (87.5 %), 887/1073 cartes uniques (82.7 %).
-186 cartes concernées, 255 problèmes distincts.
+Couverture : 1530/1747 cartes des 25 decks (87.6 %), 889/1073 cartes uniques (82.9 %).
+184 cartes concernées, 252 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -115,7 +115,6 @@ Couverture : 1528/1747 cartes des 25 decks (87.5 %), 887/1073 cartes uniques (82
 - T Whenever you activate a loyalty ability, create a 2/2 colorless Wizard Soldier creature token named Cadet.
 
 ## Akiri, Fearless Voyager — 1 deck(s)
-- M [capacité] unattach an Equipment from a creature you control
 - M [capacité] tap that creature and it gains indestructible until end of turn
 
 ## Alexios, Deimos of Kosmos — 1 deck(s)
@@ -285,9 +284,6 @@ Couverture : 1528/1747 cartes des 25 decks (87.5 %), 887/1073 cartes uniques (82
 ## Hoarding Broodlord — 1 deck(s)
 - M [déclencheur] for as long as that card remains exiled, you may play it
 
-## Humble Defector — 1 deck(s)
-- M [capacité] target opponent gains control of CARDNAME
-
 ## Hunter's Insight — 1 deck(s)
 - M choose target creature you control
 - M whenever that creature deals combat damage to a player or planeswalker this turn, draw that many cards
@@ -309,9 +305,6 @@ Couverture : 1528/1747 cartes des 25 decks (87.5 %), 887/1073 cartes uniques (82
 - M [déclencheur] if no other creatures are attacking that player, choose one —
 - M [déclencheur] • Standoff — It gains double strike until end of turn
 - M [déclencheur] • Ghost — It can't be blocked this turn
-
-## Kaito, Bane of Nightmares — 1 deck(s)
-- M [capacité] draw a card for each opponent who lost life this turn
 
 ## Kamiz, Obscura Oculus — 1 deck(s)
 - M [déclencheur] choose another attacking creature with lesser power
