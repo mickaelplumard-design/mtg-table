@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1550/1747 cartes des 25 decks (88.7 %), 904/1073 cartes uniques (84.2 %).
-169 cartes concernées, 230 problèmes distincts.
+Couverture : 1551/1747 cartes des 25 decks (88.8 %), 905/1073 cartes uniques (84.3 %).
+168 cartes concernées, 228 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -94,9 +94,6 @@ Couverture : 1550/1747 cartes des 25 decks (88.7 %), 904/1073 cartes uniques (84
 ## Alexios, Deimos of Kosmos — 1 deck(s)
 - O CARDNAME attacks each combat if able, can't be sacrificed, and can't attack its owner.
 
-## All Will Be One — 1 deck(s)
-- T Whenever you put one or more counters on a permanent or player, CARDNAME deals that much damage to target opponent, creature an opponent controls, or planeswalker an opponent controls.
-
 ## All-Out Assault — 1 deck(s)
 - M [déclencheur] when you next attack this turn, untap each creature you control
 
@@ -144,7 +141,6 @@ Couverture : 1550/1747 cartes des 25 decks (88.7 %), 904/1073 cartes uniques (84
 - M [capacité] if you haven't cast a spell this turn, you may cast that card
 
 ## Cool but Rude — 1 deck(s)
-- T Whenever you discard a card, this Class deals 2 damage to each opponent.
 - T When this Class becomes level 3, search your library for a card, put it into your hand, shuffle, then discard a card at random.
 
 ## Corrupted Shapeshifter — 1 deck(s)

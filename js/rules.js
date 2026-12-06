@@ -181,6 +181,9 @@
       // « Whenever you activate a loyalty ability » (Ajani) / « Whenever you sacrifice a land » (Cœur-de-terre)
       if (/^whenever you activate a loyalty ability/.test(cond)) evs.push('loyaltyAct');
       if ((w = cond.match(/^whenever you sacrifice (a|an|another|one or more) ([a-z]+)s?$/))) { evs.push('selfSac'); f.filter = w[2]; }
+      if (/^whenever you discard a card/.test(cond)) evs.push('selfDiscard');
+      // « Whenever you put one or more counters on a permanent or player » (Tout ne sera qu'un)
+      if (/^whenever you put one or more counters on a (permanent or player|creature or player|permanent|player)/.test(cond)) evs.push('counterOnAny');
       for (const ev of evs) out.push({ ev, f, cond: m[1] + m[2], eff, text: line });
     }
     return out;
@@ -4312,6 +4315,15 @@
         if (!lastTok || !lastTok.length) return false;
         for (const k of new Set(lastTok.map((id) => s.cards[id] && s.cards[id].key).filter(Boolean))) if (!/Add \{C\}/.test(s.db[k].text || '')) { s.db[k] = Object.assign({}, s.db[k], { text: ((s.db[k].text || '') + '\nSacrifice this creature: Add {C}.').trim() }); s.dbRev++; }
       }],
+      // Tout ne sera qu'un : « deals that much damage to target opponent, creature an opponent controls, or planeswalker… »
+      [/^(?:CARDNAME|it) deals that much damage to target opponent, creature an opponent controls, or planeswalker an opponent controls$/, () => {
+        const n = it.dmg; if (!n) return false;
+        const t = nextT(); if (!t) return false;
+        if (t.pid) dealDamage(s, src, ctrl, { pid: t.pid }, n);
+        else if (t.id) dealDamage(s, src, ctrl, { id: t.id }, n);
+        else return false;
+        L(s, ctrl, `§0 inflige ${n} blessure(s) (marqueurs posés).`, [src ? src.key : it.key]);
+      }],
       // Dragon de feu de bûcher : « it deals that much damage to each creature that player controls »
       [/^(?:it|CARDNAME) deals that much damage to each creature (?:that player|they|target player) controls$/, () => {
         const n = it.dmg; const q = it.ctxPid;
@@ -4597,7 +4609,7 @@
       [/^(?:CARDNAME )?deals? NW damage to (?:any target|target (?:creature|player|opponent|planeswalker|battle)(?: or (?:creature|player|planeswalker|battle))*)$/, (m) => {
         const t = nextT(); if (!t) return false; dealDamage(s, src, ctrl, t, N(m[1], it));
       }],
-      [/^(?:CARDNAME )?deals? NW damage to each opponent$/, (m) => { for (const q of opps) dealDamage(s, src, ctrl, { pid: q }, N(m[1], it)); }],
+      [/^(?:CARDNAME |this Class |it )?deals? NW damage to each opponent$/, (m) => { for (const q of opps) dealDamage(s, src, ctrl, { pid: q }, N(m[1], it)); }],
       // « Whenever an opponent draws a card, ~ deals 1 damage to them » (Razorkin Needlehead) : le joueur du déclencheur
       [/^(?:CARDNAME )?deals? NW damage to (?:them|that player)$/, (m) => { const q = it.ctxPid; if (!q || !s.players[q]) return false; dealDamage(s, src, ctrl, { pid: q }, N(m[1], it)); }],
       [/^(?:CARDNAME )?deals? NW damage to each player$/, (m) => { for (const q of living(s)) dealDamage(s, src, ctrl, { pid: q }, N(m[1], it)); }],
@@ -5508,6 +5520,8 @@
     if (ev === 'oppdiscard') { fire(s, 'F:Discarded', ctx); fire(s, 'F:DiscardedAll', ctx); }
     if (ev === 'targeted') { fire(s, 'F:BecomesTarget', ctx); fire(s, 'F:BecomesTargetOnce', ctx); }
     if (ev === 'F:Sacrificed') { const P = s.players[ctx.pid]; if (P && s.turn) { if (P.sacTn !== s.turn.n) { P.sacTn = s.turn.n; P.sacN = 0; } P.sacN++; } fire(s, 'F:SacrificedOnce', ctx); fire(s, 'selfSac', ctx); }
+    if (ev === 'F:CounterAdded') fire(s, 'counterOnAny', ctx);
+    if (ev === 'oppdiscard') fire(s, 'selfDiscard', ctx);
     if (ev === 'F:Attacks' && ringLvl(s, ctx.card) >= 2) ringTrig(s, ctx.card, 'Draw a card, then discard a card.');
     if (ev === 'F:AttackerBlockedByCreature' && ringLvl(s, ctx.card) >= 3 && s.combat && ctx.other) { pushItem(s, { kind: 'ability', trig: true, srcId: ctx.card.id, key: ctx.card.key, ctrl: ctx.card.ctrl, text: `L'Anneau : ${St().cardName(s, ctx.other)} sera sacrifié(e) à la fin du combat.`, cond: 'l’Anneau', op: 'ringSac', oid: ctx.other.id, needT: false, nT: 0 }); L(s, ctx.card.ctrl, `⚡ Capacité déclenchée de l'Anneau.`, [ctx.card.key], 'trigger'); }
     if (ev === 'F:DamageDone' && ctx.combat && ctx.pid && ringLvl(s, ctx.card) >= 4) ringTrig(s, ctx.card, 'Each opponent loses 3 life.');
@@ -5622,6 +5636,8 @@
       case 'landfall': return ctx.card && ctx.card.ctrl === c.ctrl && isType(s.db, ctx.card, 'Land');
       case 'loyaltyAct': return !!ctx.card && ctx.card.ctrl === c.ctrl;
       case 'selfSac': return !!ctx.card && ctx.card.ctrl === c.ctrl && (!f.filter || matchF(s, ctx.card, f.filter));
+      case 'counterOnAny': return !!ctx.card;
+      case 'selfDiscard': return !!ctx.pid && ctx.pid === c.ctrl;
       case 'allyAttacks': {
         const o = ctx.card; if (!o || o.ctrl !== c.ctrl) return false;
         if (f.another && o === c) return false;

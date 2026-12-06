@@ -711,5 +711,28 @@ t('Ajani : déclencheur « quand tu actives une capacité de loyauté » reconnu
   return tr.length && tr[0].ev === 'loyaltyAct' ? true : 'déclencheurs = ' + JSON.stringify(tr.map((x) => x.ev));
 });
 
+// 63. Tout ne sera qu'un : déclencheur « quand tu poses des marqueurs » + dégâts d'autant
+t("Tout ne sera qu'un : marqueurs posés → dégâts", () => {
+  const s = H.game(db); s.players.B.life = 40;
+  const me = H.add(s, 'A', k('All Will Be One'), 'battlefield');
+  const tr = MT.Rules.info(s.db, s.cards[me]).trig;
+  const reconnu = tr.some((t) => t.ev === 'counterOnAny');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', dmg: 2, key: s.cards[me].key, targets: [{ pid: 'B' }] }, 'CARDNAME deals that much damage to target opponent, creature an opponent controls, or planeswalker an opponent controls.', s.cards[me]);
+  return reconnu && s.players.B.life === 38 ? true : `déclencheur=${reconnu}, vie B=${s.players.B.life} (38)`;
+});
+
+// 64. Classe « Cool but Rude » : « Whenever you discard a card, this Class deals 2 damage to each opponent »
+t('« Whenever you discard a card, this Class deals 2 damage to each opponent »', () => {
+  const s = H.game(db); s.players.B.life = 20;
+  const cls = H.add(s, 'A', k('Cool but Rude'), 'battlefield');
+  s.cards[cls].level = 2; // Classe : l'aptitude n'existe qu'au niveau 2 et plus
+  const reconnu = MT.Rules.info(s.db, s.cards[cls]).trig.some((t) => t.ev === 'selfDiscard');
+  // je défausse une carte : le déclencheur doit se déclencher pour MOI seulement
+  H.add(s, 'A', k('Island'), 'hand');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[cls].key, targets: [] }, 'Discard a card.', s.cards[cls]);
+  H.resolve(s);
+  return reconnu && s.players.B.life === 18 ? true : `déclencheur=${reconnu}, vie B=${s.players.B.life} (18)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
