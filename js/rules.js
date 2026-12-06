@@ -2043,6 +2043,11 @@
     opts = opts || {};
     const c = s.cards[id];
     { const w = c && c.key && s.turn && !isType(s.db, c, 'Land') && fgNoCast(s, pid, c); if (w) return { ok: false, why: w }; }
+    { // « can't cast spells with the same name … until your next turn » (Reflector Mage)
+      const nm = c && c.key ? (s.db[c.key] || {}).name : null;
+      const lk = nm && (s.castLock || []).find((x) => x.pid === pid && x.name === nm && !(s.turn && s.turn.pid === x.untilPid && s.turn.n > x.turnN));
+      if (lk) return { ok: false, why: `Un effet interdit de lancer « ${nm} » jusqu'au prochain tour de ${pn(s, lk.untilPid)}.` };
+    }
     { // « You can't cast additional spells this turn » (Puits des mondes)
       const PC = s.players[pid];
       if (PC && PC.noMoreSpellT != null && s.turn && PC.noMoreSpellT === s.turn.n && !isType(s.db, c, 'Land') && !(opts && opts.force))
@@ -4457,6 +4462,13 @@
           c.mayPlay = Object.assign({ pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, land: false }, c.mayPlay || {}, { anyMana: true });
         }
         L(s, ctrl, `${pn(s, ctrl)} peut payer ce mana comme s'il était de n'importe quelle couleur.`, ids.map((id) => s.cards[id].key));
+      }],
+      // « that creature's owner can't cast spells with the same name as that creature until your next turn » (Reflector Mage)
+      [/^that creature's owner can't cast spells with the same name as that creature until your next turn$/, () => {
+        const c = refCard() || lastC; if (!c) return false;
+        const nm = (s.db[c.key] || {}).name || '';
+        s.castLock = (s.castLock || []).concat({ pid: c.owner, name: nm, untilPid: ctrl, turnN: s.turn ? s.turn.n : 0 });
+        L(s, ctrl, `${pn(s, c.owner)} ne peut plus lancer de sorts nommés « ${nm} » jusqu'à ton prochain tour.`, [c.key], 'sys');
       }],
       // « CARDNAME becomes a copy of another target creature you control » (Silent Hallcreeper)
       [/^CARDNAME becomes a copy of (?:another )?target creature( you control)?$/, (m) => {
@@ -7232,6 +7244,7 @@
       case 'main2': s.combat = null; return startPrio(s);
       case 'end':
         fire(s, 'end', {});
+        if (s.castLock) s.castLock = s.castLock.filter((x) => !(s.turn && s.turn.pid === x.untilPid && s.turn.n > x.turnN));
         // Impending : un marqueur temps en moins à chaque fin de tour ; au dernier, la carte redevient une créature
         for (const c of bfCards(s).slice()) {
           if (!c.impending || !s.cards[c.id]) continue;

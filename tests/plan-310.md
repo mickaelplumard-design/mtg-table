@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1613/1747 cartes des 25 decks (92.3 %), 951/1073 cartes uniques (88.6 %).
-122 cartes concernées, 173 problèmes distincts.
+Couverture : 1614/1747 cartes des 25 decks (92.4 %), 952/1073 cartes uniques (88.7 %).
+121 cartes concernées, 172 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -270,9 +270,6 @@ Couverture : 1613/1747 cartes des 25 decks (92.3 %), 951/1073 cartes uniques (88
 ## Ravenloft Adventurer — 1 deck(s)
 - M [déclencheur] if you've completed a dungeon, defending player loses 1 life for each card they own in exile with a hit counter on it
 - O If a creature an opponent controls would die, instead exile it and put a hit counter on it.
-
-## Reflector Mage — 1 deck(s)
-- M [déclencheur] that creature's owner can't cast spells with the same name as that creature until your next turn
 
 ## Restless Anchorage — 1 deck(s)
 - M [capacité] CARDNAME becomes a 2/3 white and blue Bird creature with flying until end of turn

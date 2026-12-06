@@ -1424,5 +1424,24 @@ t('Eidolon : +1/+1 par créature et par aura pour elle et la créature enchanté
   return base.p === attendu ? true : `force de l'ours enchanté : ${base.p} (attendu ${attendu})`;
 });
 
+// 115. Reflector Mage : interdiction de relancer le même nom jusqu'au tour suivant
+t('Reflector Mage : plus de lancer du même nom jusqu’au prochain tour de l’adversaire', () => {
+  const s = H.game(db);
+  const cible = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' }); s.phase = 'game';
+  const txt = "that creature's owner can't cast spells with the same name as that creature until your next turn";
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Reflector Mage'), ctxId: cible, targets: [] }, txt, null);
+  const enMain = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+  for (let i = 0; i < 3; i++) H.add(s, 'B', k('Forest'), 'battlefield');
+  const bloque = MT.Rules.castCheck(s, 'B', enMain, {});
+  // le tour de A revient : la restriction tombe
+  s.turn = Object.assign({}, s.turn, { pid: 'A', n: 3 }); // le tour de A revient
+  MT.Rules._fg.enter(s, 'end');
+  const libre = MT.Rules.castCheck(s, 'B', enMain, {});
+  const restrictionLevee = !/interdit de lancer/i.test(libre.why || ''); // ici le refus restant vient de la priorité
+  return bloque.ok === false && /interdit de lancer/i.test(bloque.why || '') && restrictionLevee
+    ? true : `bloqué=${bloque.ok} (${bloque.why}), ensuite=${libre.why}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
