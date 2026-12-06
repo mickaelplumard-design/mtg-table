@@ -612,7 +612,7 @@
   function faceHTML(c, d) {
     if (c.hidden || !d) return '<div class="back"></div>';
     const art = artOf(c.owner, c.key);
-    const img = c.back ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img);
+    const img = c.back || c.mdfcB ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img);
     if (img) return `<img src="${esc(img)}" alt="${esc(d.nameFr || d.name)}" loading="lazy" draggable="false">`;
     return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${esc(d.textFr || d.text || '')}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
   }
@@ -719,7 +719,7 @@
     }
     if (where === 'bf' && myChoice() && (myChoice().kind === 'sacrifice' || myChoice().kind === 'bounce') && c.ctrl === PID) cls.push('targetable');
     if (where === 'hand' && myChoice() && myChoice().kind === 'discard') cls.push('targetable');
-    return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''} style="${style}">${faceHTML(c, d)}${where === 'bf' ? countersHTML(c) + pt + tag : pileTag}${(extra && extra.inner) || ''}</div>`;
+    return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''} style="${style}">${faceHTML(where === 'alt' && (altOf(id) || { ways: [] }).ways.some((w) => w.back) ? Object.assign({}, c, { back: true }) : c, d)}${where === 'bf' ? countersHTML(c) + pt + tag : pileTag}${(extra && extra.inner) || ''}</div>`;
   }
 
   // Marqueurs du joueur : affichés seulement s'il en a (clic : +1, clic droit : −1) ; « ＋ » pour en ajouter
@@ -900,8 +900,8 @@
   const pipsHTML = (pool) => Object.keys(COLOR_FR).filter((k) => pool && pool[k] > 0).map((k) => `<span class="pip m-${k}" title="${COLOR_FR[k]}">${pool[k]}</span>`).join('');
   // Lancer une carte (vérifie avant d'envoyer, demande X si besoin)
   // Cartes jouables depuis une autre zone : affichées à droite de la main, séparées et semi-transparentes.
-  const ALT_IC = { graveyard: '🪦', exile: '🌀', library: '📚' };
-  const ALT_LBL = { flashback: 'Flashback', escape: 'Évasion', jumpstart: 'Saut', retrace: 'Rétrospection', disturb: 'Perturbation', harmonize: 'Harmonisation', gyCast: 'Cimetière', selfGy: 'Cimetière', gyLand: 'Cimetière', aftermath: 'Aftermath', adventure: 'Aventure', may: 'Jouable', foretell: 'Prédite', plot: 'Préparée', stash: 'Exil', top: 'Dessus', unearth: 'Exhumer', embalm: 'Embaumer', eternalize: 'Éterniser' };
+  const ALT_IC = { graveyard: '🪦', exile: '🌀', library: '📚', hand: '✋' };
+  const ALT_LBL = { flashback: 'Flashback', escape: 'Évasion', jumpstart: 'Saut', retrace: 'Rétrospection', disturb: 'Perturbation', harmonize: 'Harmonisation', gyCast: 'Cimetière', selfGy: 'Cimetière', gyLand: 'Cimetière', aftermath: 'Aftermath', adventure: 'Aventure', may: 'Jouable', foretell: 'Prédite', plot: 'Préparée', stash: 'Exil', top: 'Dessus', unearth: 'Exhumer', embalm: 'Embaumer', eternalize: 'Éterniser', mdfcBack: 'Verso', advHand: 'Aventure', vengeance: 'Vengeance' };
   let altCache = null;
   function altList() {
     if (!V || V.phase !== 'game' || !V.players[PID] || !V.turn || V.turn.step === 'mulligan') return [];
@@ -1581,7 +1581,7 @@
     const c = card && V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key);
     if (!key || !DB[key] || (c && c.hidden) || card.classList.contains('ghost')) return null;
     const art = artOf(c ? c.owner : null, key) || {}; const d = DB[key];
-    return c && c.back ? (art.imgBack || d.imgBack || d.img) : (art.img || d.img);
+    return c && (c.back || c.mdfcB) ? (art.imgBack || d.imgBack || d.img) : (art.img || d.img);
   }
   // Taille du zoom : molette sur la carte survolée (gardée en mémoire pour les cartes suivantes)
   let zoomScale = LS.get('mt.zoomScale', 1);

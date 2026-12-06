@@ -41,8 +41,8 @@
       return { name: f.name || '', type: f.type || '', text: f.text || '', power: c.half === 1 ? null : f.power, toughness: c.half === 1 ? null : f.toughness, loyalty: null, cost: f.cost || '' };
     }
     if (d.faces && d.faces.length > 1 && ['transform', 'modal_dfc', 'flip', 'meld'].includes(d.layout)) {
-      const f = d.faces[c.back ? 1 : 0] || d.faces[0];
-      return { name: f.name || '', type: f.type || '', text: f.text || '', power: f.power, toughness: f.toughness, loyalty: c.back ? null : d.loyalty, cost: f.cost != null ? f.cost : d.cost };
+      const f = d.faces[c.back || c.mdfcB ? 1 : 0] || d.faces[0];
+      return { name: f.name || '', type: f.type || '', text: f.text || '', power: f.power, toughness: f.toughness, loyalty: c.back || c.mdfcB ? null : d.loyalty, cost: f.cost != null ? f.cost : d.cost };
     }
     return { name: d.name || '', type: d.type || '', text: d.text || '', power: d.power, toughness: d.toughness, loyalty: d.loyalty, cost: d.cost };
   }
@@ -929,7 +929,7 @@
     if (!c || !c.key) return EMPTY;
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
-    const k = base + (c.back ? '#b' : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
+    const k = base + (c.back || c.mdfcB ? '#b' : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
     const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '');
     if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
@@ -1616,11 +1616,18 @@
     let bullets = ci >= 0 ? lines.slice(ci + 1).filter((l) => /^•/.test(l)).map((l) => l.replace(/^•\s*/, '').replace(/^[A-Z][^—.:]{1,40} — /, '')) : [];
     if (spree) { ci = lines.findIndex((l) => /^Spree\b/i.test(l)); bullets = lines.filter((l) => /^\+ (\{[^}]+\})+ — /.test(l)).map((l) => { const m = l.match(/^\+ ((?:\{[^}]+\})+) — (.*)$/); mcost.push(m[1]); return m[2]; }); } // 702.172
     if (tier) { ci = lines.findIndex((l) => /^Tiered\b/i.test(l)); bullets = lines.filter((l) => /^• .+? — (\{[^}]+\})+ — /.test(l)).map((l) => { const m = l.match(/^• .+? — ((?:\{[^}]+\})+) — (.*)$/); mcost.push(m[1]); return m[2]; }); } // 702.183a
+    const NW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }; const rep = lines.some((l) => /You may choose the same mode more than once/i.test(l));
+    const mset = (w, budget, exact) => { const out = []; const go = (k0, left, cur) => { if (cur.length && (!exact || cur.length === exact)) out.push(cur); if (exact && cur.length >= exact) return; for (let k = k0; k < w.length; k++) if (w[k] <= left) go(k, left - w[k], cur.concat(k)); }; go(0, budget, []); return out; };
+    const pw = lines.findIndex((l) => /^Choose up to (\w+) \{P\} worth of modes/i.test(l));
+    if (pw >= 0) { const B = NW[lines[pw].match(/^Choose up to (\w+)/i)[1].toLowerCase()] || +lines[pw].match(/^Choose up to (\w+)/i)[1] || 0; const pb = lines.filter((l) => /^(\{P\})+ — /.test(l)).map((l) => l.match(/^((?:\{P\})+) — (.*)$/));
+      if (!B || pb.length < 1) return null; const w = pb.map((m) => m[1].length / 3); // 700.2i : pattes
+      return { bullets: pb.map((m) => m[2]), mcost: [], esc: null, how: 'paw', howFr: `des modes pour ${B} 🐾 au plus (un mode peut être pris plusieurs fois)`, sets: mset(w, B, 0) }; }
     if (ci < 0 || bullets.length < 2) return null;
     const how = spree ? 'one or more' : tier ? 'one' : lines[ci].match(/^choose (one or both|one or more|any number|up to one|up to two|one|two|three)/i)[1].toLowerCase();
     const n = bullets.length, all = [];
     for (let mask = 1; n <= 5 && mask < (1 << n); mask++) { const ix = []; for (let k = 0; k < n; k++) if ((mask >> k) & 1) ix.push(k); all.push(ix); }
     let sets = how === 'one' || how === 'up to one' ? bullets.map((_, k) => [k]) : how === 'up to two' ? all.filter((x) => x.length <= 2) : how === 'two' ? all.filter((x) => x.length === 2) : how === 'three' ? all.filter((x) => x.length === 3) : all;
+    if (rep && NW[how]) sets = mset(bullets.map(() => 1), NW[how], NW[how]); // 700.2d : même mode plusieurs fois
     if (!sets.length) sets = bullets.map((_, k) => [k]);
     return { bullets, mcost, esc, how, sets };
   }
@@ -1634,7 +1641,7 @@
     let sets = ms.sets; if (ms.mcost.length || ms.esc) sets = sets.filter((x) => !modeCost(ms, x) || planPay(s, it.ctrl, modeCost(ms, x), 0, 0).ok);
     if (!sets.length) { L(s, it.ctrl, `Aucun mode payable pour §0.`, [it.key], 'warn'); return; }
     it.modePend = true; it.needT = false;
-    addPick(s, it.ctrl, `${St().cardName(s, { key: it.key })} : choisis ${MODE_FR[ms.how]}`, sets.map((x) => x.join(',')), { op: 'castMode', sid: it.sid, costs: sets.map((x) => modeCost(ms, x)) }, it.key, null, modeLabels(s, it, ms, sets)); }
+    addPick(s, it.ctrl, `${St().cardName(s, { key: it.key })} : choisis ${MODE_FR[ms.how] || ms.howFr}`, sets.map((x) => x.join(',')), { op: 'castMode', sid: it.sid, costs: sets.map((x) => modeCost(ms, x)) }, it.key, null, modeLabels(s, it, ms, sets)); }
   // Cibles à choisir au lancement (les cartes ciblées dans un cimetière se choisissent à la résolution).
   // Cible légale ? « target creature », « target artifact or enchantment », « target nonland permanent », « any target »…
   // Retourne false seulement si AUCUN « target … » du texte n'accepte cette cible (dans le doute : légale).
@@ -1679,11 +1686,13 @@
   function spellCost(s, c) { return String(info(s.db, c).cost || '').split('//')[0].trim(); }
 
   // Cartes doubles (« Dusk // Dawn ») : quelle moitié ? Aftermath : 1re moitié depuis la main, 2e depuis le cimetière.
+  const isVeng = (d) => !!(d && d.layout === 'adventure' && d.faces && d.faces[1] && (/\bVengeance\b/.test(d.faces[1].type || '') || /Cast only from your graveyard/i.test(d.faces[1].text || '')));
   function splitInfo(s, c, opts, zone) {
     const d = c && s.db[c.key];
     if (!d || !d.faces || d.faces.length < 2 || !['split', 'aftermath', 'adventure'].includes(d.layout)) return null;
-    const half = opts && opts.half != null ? +opts.half : (d.layout === 'aftermath' && zone === 'graveyard' ? 1 : 0);
-    return { half, aftermath: d.layout === 'aftermath', adventure: d.layout === 'adventure' };
+    const veng = isVeng(d);
+    const half = opts && opts.half != null ? +opts.half : ((d.layout === 'aftermath' || veng) && zone === 'graveyard' ? 1 : 0);
+    return { half, aftermath: d.layout === 'aftermath', adventure: d.layout === 'adventure', veng };
   }
   // Façons de lancer / jouer une carte hors de la main (cimetière, exil, dessus de bibliothèque).
   // Renvoie une liste [{alt, via, cost?, exileAfter?, free?, anyMana?, anyTime?, discard?, exileN?, back?, land?}].
@@ -1752,6 +1761,7 @@
       const ways = [];
       const sp = d.faces && d.faces.length > 1 && ['split', 'aftermath', 'adventure'].includes(d.layout);
       if (sp && d.layout === 'aftermath' && zone === 'graveyard') ways.push({ alt: 'aftermath', via: 'aftermath', half: 1 });
+      if (sp && isVeng(d) && zone === 'graveyard' && loc.pid === pid) ways.push({ alt: 'vengeance', via: 'depuis le cimetière (vengeance)', half: 1 });
       const prev = c.half; c.half = null;
       const i = info(s.db, c); const land = /\bLand\b/.test(i.type) && !/\b(Instant|Sorcery|Creature)\b/.test(i.type);
       ways.push(...altWays(s, pid, c, loc, i, land));
@@ -1761,6 +1771,9 @@
       seen.add(id);
       out.push({ id, zone, ways: ways.map((w) => ({ alt: w.alt, via: w.via, half: w.half, special: w.special, cost: w.special ? w.cost : undefined })) });
     };
+    for (const id of p.zones.hand) { const c = s.cards[id]; const d = c && s.db[c.key]; if (!d || !d.faces || d.faces.length < 2) continue;
+      if (d.layout === 'modal_dfc') out.push({ id, zone: 'hand', ways: [{ alt: 'mdfcBack', via: 'verso', back: true }] });
+      else if (d.layout === 'adventure' && !isVeng(d)) out.push({ id, zone: 'hand', ways: [{ alt: 'advHand', via: 'aventure', half: 1 }] }); }
     for (const id of p.zones.graveyard) add(id, 'graveyard');
     for (const q of s.order || []) for (const id of s.players[q].zones.exile) add(id, 'exile');
     for (const q of s.order || []) for (const id of s.players[q].zones.graveyard) if (q !== pid) add(id, 'graveyard');
@@ -1809,16 +1822,22 @@
   }
   function castCheck(s, pid, id, opts) {
     const c = s.cards[id]; const loc = c && St().locate(s, id);
+    if (opts && opts.alt === 'advHand') opts = Object.assign({}, opts, { alt: undefined, half: 1 });
+    if (opts && (opts.alt === 'mdfcBack' || opts.back)) { // verso d'une carte modale double face (712.12)
+      const d0 = c && s.db[c.key]; if (!d0 || d0.layout !== 'modal_dfc' || !d0.faces || d0.faces.length < 2) return { ok: false, why: 'Pas de verso jouable.' };
+      const pv = c.mdfcB; c.mdfcB = true; const r = castCheck0(s, pid, id, Object.assign({}, opts, { alt: undefined, back: undefined })); c.mdfcB = pv; if (r.ok) r.back = true; return r; }
     const sp = splitInfo(s, c, opts, loc && loc.zone);
     if (!sp) return castCheck0(s, pid, id, opts);
     if (sp.aftermath && sp.half === 1 && loc.zone !== 'graveyard') return { ok: false, why: 'La 2e moitié (aftermath) se lance depuis le cimetière.' };
     if (sp.aftermath && sp.half === 0 && loc.zone === 'graveyard') return { ok: false, why: 'Depuis le cimetière, seule la 2e moitié (aftermath) peut être lancée.' };
-    if (sp.adventure && sp.half === 1 && loc.zone !== 'hand' && !(opts && opts.force)) return { ok: false, why: 'L’aventure se lance depuis la main.' };
+    if (sp.veng && sp.half === 1 && loc.zone !== 'graveyard' && !(opts && opts.force)) return { ok: false, why: 'Cette moitié se lance seulement depuis ton cimetière (puis elle est exilée).' };
+    if (sp.veng && sp.half === 1 && loc.pid !== pid && !(opts && opts.force)) return { ok: false, why: 'Seulement depuis ton propre cimetière.' };
+    if (!sp.veng && sp.adventure && sp.half === 1 && loc.zone !== 'hand' && !(opts && opts.force)) return { ok: false, why: 'L’aventure se lance depuis la main.' };
     const half = sp.adventure && sp.half === 0 ? null : sp.half;
     const prev = c.half; c.half = half;
-    const r = castCheck0(s, pid, id, Object.assign({}, opts, sp.aftermath && sp.half === 1 ? { aftermath: true } : {}));
+    const r = castCheck0(s, pid, id, Object.assign({}, opts, (sp.aftermath || sp.veng) && sp.half === 1 ? { aftermath: true, alt: undefined } : {}));
     c.half = prev;
-    if (r.ok) { r.half = half; if (sp.adventure && sp.half === 1) r.adventure = true; }
+    if (r.ok) { r.half = half; if (sp.adventure && sp.half === 1) { if (sp.veng) r.flashback = true; else r.adventure = true; } }
     return r;
   }
   // « As an additional cost to cast this spell, you may … » ; Defiler of Vigor : « you may pay 2 life » pour les sorts de permanent vert ({G} de moins)
@@ -1962,6 +1981,7 @@
     }
     if (!chk.ok) { warn(s, pid, chk.why + (c && c.key ? ' (§0)' : ''), c && c.key ? [c.key] : []); return null; }
     const fromEx = (St().locate(s, id) || {}).zone === 'exile';
+    if (chk.back) c.mdfcB = true;
     if (chk.land) { playLand(s, pid, id, chk.via); if (fromEx) fire(s, 'playExile', { pid }); return null; }
     if (chk.half != null) c.half = chk.half;
     const loc = St().locate(s, id);
@@ -2531,7 +2551,7 @@
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded'],
     Tap: [], Untap: [], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition'], Cleanup: ['ClearRemembered'],
-    Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random'],
+    Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'RememberFound'],
     Attach: ['Object'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl'],
     SacrificeAll: ['ValidCards', 'RememberSacrificed'], WinsGame: [],
@@ -2603,7 +2623,7 @@
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|TriggeredCard)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
-    if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
+    if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
     { const m = base.match(/^Count\$ThisTurnCast_(.+)$/); if (m) return fgKnown(m[1]); }
     if (base === 'Count$Domain') return true;
@@ -2642,6 +2662,7 @@
     else if (base === 'Count$YourLifeTotal') n = s.players[you] ? s.players[you].life : 0;
     else if ((mm = base.match(/^Count\$InYour(Hand|Yard|Library)$/))) n = s.players[you] ? s.players[you].zones[{ Hand: 'hand', Yard: 'graveyard', Library: 'library' }[mm[1]]].length : 0;
     else if (base === 'PlayerCountPlayers$Amount') n = living(s).length;
+    else if (base === 'PlayerCountPropertyYou$SacrificedThisTurn') { const P = s.players[you]; n = P && s.turn && P.sacTn === s.turn.n ? P.sacN || 0 : 0; }
     else if (base === 'PlayerCountOpponents$Amount') n = living(s).filter((q) => q !== you).length;
     else if ((mm = base.match(/^Count\$CardCounters\.([A-Z0-9]+)$/))) n = me ? ((card(me).counters || {})[FG_CTR[mm[1]] || mm[1].toLowerCase()] || 0) : 0;
     else if ((mm = base.match(/^SVar\$(\w+)$/))) n = fgAmount(s, it, sc, mm[1], ctx);
@@ -4841,7 +4862,7 @@
     if (s.phase !== 'game' || !s.turn || s.turn.step === 'mulligan') return;
     if (ev === 'oppdiscard') { fire(s, 'F:Discarded', ctx); fire(s, 'F:DiscardedAll', ctx); }
     if (ev === 'targeted') { fire(s, 'F:BecomesTarget', ctx); fire(s, 'F:BecomesTargetOnce', ctx); }
-    if (ev === 'F:Sacrificed') fire(s, 'F:SacrificedOnce', ctx);
+    if (ev === 'F:Sacrificed') { const P = s.players[ctx.pid]; if (P && s.turn) { if (P.sacTn !== s.turn.n) { P.sacTn = s.turn.n; P.sacN = 0; } P.sacN++; } fire(s, 'F:SacrificedOnce', ctx); }
     if (ev === 'F:Attacks' && ringLvl(s, ctx.card) >= 2) ringTrig(s, ctx.card, 'Draw a card, then discard a card.');
     if (ev === 'F:AttackerBlockedByCreature' && ringLvl(s, ctx.card) >= 3 && s.combat && ctx.other) { pushItem(s, { kind: 'ability', trig: true, srcId: ctx.card.id, key: ctx.card.key, ctrl: ctx.card.ctrl, text: `L'Anneau : ${St().cardName(s, ctx.other)} sera sacrifié(e) à la fin du combat.`, cond: 'l’Anneau', op: 'ringSac', oid: ctx.other.id, needT: false, nT: 0 }); L(s, ctx.card.ctrl, `⚡ Capacité déclenchée de l'Anneau.`, [ctx.card.key], 'trigger'); }
     if (ev === 'F:DamageDone' && ctx.combat && ctx.pid && ringLvl(s, ctx.card) >= 4) ringTrig(s, ctx.card, 'Each opponent loses 3 life.');
