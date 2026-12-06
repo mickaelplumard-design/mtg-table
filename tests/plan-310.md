@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1538/1747 cartes des 25 decks (88 %), 896/1073 cartes uniques (83.5 %).
-177 cartes concernées, 241 problèmes distincts.
+Couverture : 1541/1747 cartes des 25 decks (88.2 %), 898/1073 cartes uniques (83.7 %).
+175 cartes concernées, 238 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -13,9 +13,6 @@ Couverture : 1538/1747 cartes des 25 decks (88 %), 896/1073 cartes uniques (83.5
 
 ## Training Grounds — 3 deck(s)
 - O Activated abilities of creatures you control cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana.
-
-## Arcane Lighthouse — 2 deck(s)
-- M [capacité] creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud until end of turn
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -142,9 +139,6 @@ Couverture : 1538/1747 cartes des 25 decks (88 %), 896/1073 cartes uniques (83.5
 - T Whenever one or more -1/-1 counters are put on a creature, draw a card if you control that creature. If you don't control it, its controller loses 1 life.
 - O Ward—Blight 2.
 
-## Balefire Dragon — 1 deck(s)
-- M [déclencheur] it deals that much damage to each creature that player controls
-
 ## Breena, the Demagogue — 1 deck(s)
 - T Whenever a player attacks one of your opponents, if that opponent has more life than another of your opponents, that attacking player draws a card and you put two +1/+1 counters on a creature you control.
 
@@ -159,7 +153,6 @@ Couverture : 1538/1747 cartes des 25 decks (88 %), 896/1073 cartes uniques (83.5
 - O ... Catch — At the beginning of combat on your turn, attach up to one target Equipment you control to CARDNAME.
 
 ## Chainweb Aracnir — 1 deck(s)
-- M [déclencheur] it deals 1 damage to target creature with flying an opponent controls
 - O CARDNAME escapes with three +1/+1 counters on it.
 
 ## Conduit of Worlds — 1 deck(s)

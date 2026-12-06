@@ -4304,6 +4304,23 @@
         if (!lastTok || !lastTok.length) return false;
         for (const k of new Set(lastTok.map((id) => s.cards[id] && s.cards[id].key).filter(Boolean))) if (!/Add \{C\}/.test(s.db[k].text || '')) { s.db[k] = Object.assign({}, s.db[k], { text: ((s.db[k].text || '') + '\nSacrifice this creature: Add {C}.').trim() }); s.dbRev++; }
       }],
+      // Dragon de feu de bûcher : « it deals that much damage to each creature that player controls »
+      [/^(?:it|CARDNAME) deals that much damage to each creature (?:that player|they|target player) controls$/, () => {
+        const n = it.dmg; const q = it.ctxPid;
+        if (!n || !q) return false;
+        let k = 0;
+        for (const c of creaturesOf(q)) { dealDamage(s, src, ctrl, { id: c.id }, n); k++; }
+        L(s, ctrl, `§0 inflige ${n} blessure(s) à ${k} créature(s) de ${pn(s, q)}.`, [src ? src.key : it.key]);
+      }],
+      // Aracnir de toile de chaîne : « it deals N damage to target creature with flying an opponent controls »
+      [/^(?:it|CARDNAME) deals NW damage to target creature with ([a-z ]+) an opponent controls$/, (m) => {
+        const n = N(m[1], it); const c = tCard(); if (!c) return false;
+        const filt = m[2].trim().toLowerCase();
+        const okF = KW.includes(filt) ? !!kwOf(s, c)[filt] : matchF(s, c, m[2]);
+        if (!okF) { L(s, ctrl, `§0 n’a pas « ${m[2]} » : aucune blessure.`, [c.key], 'warn'); return; }
+        dealDamage(s, src, ctrl, { id: c.id }, n);
+        L(s, ctrl, `§0 inflige ${n} blessure(s) à §1.`, [src ? src.key : it.key, c.key]);
+      }],
       // « It / target attacking creature can't be blocked this turn » (Jin Sakai, Kamiz)
       [/^(?:it|that creature|target attacking creature|target creature) can't be blocked this turn$/, (m) => {
         const c = /^target/.test(m[0]) ? tCard() : refCard();
@@ -4673,6 +4690,15 @@
         if (!list[0]) return false;
         for (const c of list) addCtr(s, c, k, n);
       }],
+      // Phare des Arcanes : « creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud »
+      [/^(?:all )?creatures (you control|your opponents control|target player controls) lose ([a-z ,]+?)(?: and can't have ([a-z ,]+))? until end of turn$/, (m) => {
+        const q = m[1] === 'target player controls' ? tPlayer() : null;
+        const list = bfCards(s).filter((o) => isCreature(s.db, o) && (m[1] === 'you control' ? o.ctrl === ctrl : q ? o.ctrl === q : o.ctrl !== ctrl));
+        const ks = kwList(m[2]).concat(m[3] ? kwList(m[3]) : []);
+        for (const c of list) { const kw = {}; for (const k of ks) kw[k] = false; c.kwTemp = Object.assign({}, c.kwTemp, kw); }
+        L(s, ctrl, `${list.length} créature(s) perdent ${m[2]} jusqu’à la fin du tour.`, []);
+      }],
+      // « Until end of turn, creatures you control get +X/+Y and gain <mot-clé> » : voir plus bas
       [/^tap (that creature|it)$/, () => { const c = refCard() || tCard(); if (!c) return false; tapSet(s, c, true); }],
       [/^tap target .+$/, () => { const c = tCard(); if (!c) return false; tapSet(s, c, true); }],
       [/^untap target .+$/, () => { const c = tCard(); if (!c) return false; tapSet(s, c, false); }],

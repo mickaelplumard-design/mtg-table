@@ -609,5 +609,34 @@ t('« creatures you control gain trample and get +X/+X » (Charge écrasante)', 
   return kwB.trample && p.p === 5 ? true : `piétinement=${!!kwB.trample}, force=${p.p} (5 attendu : 2 + 3)`;
 });
 
+// 53. Phare des Arcanes : les créatures adverses perdent défense talismanique et linceul
+t('Phare des Arcanes : « creatures your opponents control lose hexproof and shroud »', () => {
+  const s = H.game(db);
+  const adv = H.add(s, 'B', k('Grizzly Bears'), 'battlefield', { permKw: { hexproof: true } });
+  const mine = H.add(s, 'A', k('Hill Giant'), 'battlefield', { permKw: { hexproof: true } });
+  const me = H.add(s, 'A', k('Arcane Lighthouse'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, "Until end of turn, creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud.", s.cards[me]);
+  const kAdv = MT.Rules.kwOf(s, s.cards[adv]), kMine = MT.Rules.kwOf(s, s.cards[mine]);
+  return !kAdv.hexproof && kMine.hexproof ? true : `adverse=${!!kAdv.hexproof} (false), la mienne=${!!kMine.hexproof} (true)`;
+});
+
+// 54 et 55. Dégâts conditionnels : « that much damage to each creature » et « to target creature with flying »
+t('Dragon de feu de bûcher + Aracnir : dégâts « that much » et filtre « with flying »', () => {
+  const s = H.game(db); s.players.B.life = 40;
+  const d1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const d2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const drag = H.add(s, 'A', k('Balefire Dragon'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', ctxPid: 'B', dmg: 3, key: s.cards[drag].key, targets: [] }, 'It deals that much damage to each creature that player controls.', s.cards[drag]);
+  const touche = (s.cards[d1].damage || 0) === 3 && (s.cards[d2].damage || 0) === 3;
+  // Aracnir : seule la créature avec le vol est blessée
+  const s2 = H.game(db);
+  const vol = H.add(s2, 'B', k("Drumbellower"), 'battlefield');
+  const sol = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  const ara = H.add(s2, 'A', k('Chainweb Aracnir'), 'battlefield');
+  MT.Rules._apply(s2, { kind: 'trigger', ctrl: 'A', key: s2.cards[ara].key, targets: [{ id: vol }] }, 'It deals 1 damage to target creature with flying an opponent controls.', s2.cards[ara]);
+  const filtre = (s2.cards[vol].damage || 0) === 1 && !s2.cards[sol].damage;
+  return touche && filtre ? true : `that-much=${touche}, filtre vol=${filtre}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
