@@ -1021,5 +1021,16 @@ t('Forge Anew : le premier équipement du tour est gratuit, le second non', () =
     ? true : `1er → ok=${premier.ok}/gratuit=${premier.freeEquip}, 2e → ok=${second.ok}`;
 });
 
+// 86. Anger : hâte depuis le cimetière si tu contrôles une montagne
+t('Anger : les créatures ont la hâte depuis le cimetière, avec une montagne', () => {
+  const s = H.game(db);
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Anger'), 'graveyard');
+  const sans = !!MT.Rules.kwOf(s, s.cards[cre]).haste;
+  H.add(s, 'A', k('Mountain'), 'battlefield');
+  const avec = !!MT.Rules.kwOf(s, s.cards[cre]).haste;
+  return sans === false && avec === true ? true : `sans montagne → hâte=${sans}, avec → hâte=${avec}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

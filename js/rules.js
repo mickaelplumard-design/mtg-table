@@ -869,6 +869,8 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if ((m = l.match(/^As long as CARDNAME is in your graveyard and you control (?:a|an) ([A-Z][a-z]+), creatures you control have ([a-z ]+?)\.?$/i))) {
+        out.push({ scope: 'self', gyKw: { need: m[1], kw: m[2].toLowerCase() } }); // Anger
       } else if (/^You may pay \{0\} rather than pay the equip cost of the first equip ability you activate (?:during each of your turns?|each turn)\.?$/i.test(l)) {
         out.push({ scope: 'player', firstEquipFree: true }); // Bruenor Battlehammer, Forge Anew
       } else if ((m = l.match(/^(?:Metalcraft — )?Equipment you control have equip \{(\d+)\}(?: as long as you control (\w+) or more artifacts)?/i))) {
@@ -1095,6 +1097,19 @@
     const r = { p: 0, t: 0, kw: {} };
     if (!c || !c.key || !s.players) return r;
     const cre = isCreature(s.db, c);
+    // statiques actives depuis le cimetière (« As long as CARDNAME is in your graveyard and you control a Mountain, creatures you control have haste » — Anger)
+    if (cre) for (const pid in s.players) {
+      if (c.ctrl !== pid) continue;
+      const gy = (s.players[pid].zones && s.players[pid].zones.graveyard) || [];
+      for (const id of gy) {
+        const g = s.cards[id]; if (!g) continue;
+        for (const st of info(s.db, g).statics) {
+          if (!st.gyKw) continue;
+          if (!bfCards(s).some((o) => o.ctrl === pid && new RegExp(`\\b${st.gyKw.need}\\b`, 'i').test(info(s.db, o).type))) continue;
+          r.kw[st.gyKw.kw] = true;
+        }
+      }
+    }
     for (const o of bfCards(s)) {
       for (const st of info(s.db, o).statics) {
         let ok = false;

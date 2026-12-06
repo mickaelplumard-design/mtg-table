@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1579/1747 cartes des 25 decks (90.4 %), 921/1073 cartes uniques (85.8 %).
-152 cartes concernées, 205 problèmes distincts.
+Couverture : 1580/1747 cartes des 25 decks (90.4 %), 922/1073 cartes uniques (85.9 %).
+151 cartes concernées, 204 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -69,9 +69,6 @@ Couverture : 1579/1747 cartes des 25 decks (90.4 %), 921/1073 cartes uniques (85
 
 ## Altar of Dementia — 1 deck(s)
 - M [capacité] target player  1 cards
-
-## Anger — 1 deck(s)
-- O As long as CARDNAME is in your graveyard and you control a Mountain, creatures you control have haste.
 
 ## Approach of the Second Sun — 1 deck(s)
 - M if CARDNAME was cast from your hand and you've cast another spell named CARDNAME this game, you win the game
