@@ -871,6 +871,9 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if (/^You control your opponents while they['’]re searching their libraries/i.test(l)
+        || /^While an opponent is searching their library, they exile each card they find/i.test(l)) {
+        out.push({ scope: 'global', oppSearch: true }); // Opposition Agent (interception dans searchPick)
       } else if (/^As CARDNAME enters, it becomes your choice of a \d+\/\d+/i.test(l)) {
         out.push({ scope: 'self', shapeChoice: true }); // Corrupted Shapeshifter (traité à l'arrivée)
       } else if (/^If CARDNAME would enter, you may discard a land card instead/i.test(l)) {
@@ -5971,6 +5974,14 @@
     p.zones.library.push(...left);
     L(s, pid, `${pn(s, pid)} met les ${left.length} autre(s) carte(s) au-dessous de sa bibliothèque, dans un ordre aléatoire.`);
   }
+  // Opposition Agent : « You control your opponents while they're searching their libraries »
+  function oaCtrl(s) {
+    for (const o of bfCards(s)) {
+      const t = (info(s.db, o).text || '');
+      if (/You control your opponents while they['’]re searching their libraries/i.test(t)) return o.ctrl;
+    }
+    return null;
+  }
   function searchPick(s, pid, id) {
     const p = s.players[pid]; const sp = p.search; const c = s.cards[id];
     if (!sp || !c) return;
@@ -5978,6 +5989,16 @@
     if (!loc || loc.pid !== pid || loc.zone !== (sp.zone || 'library')) return;
     if (sp.top && !sp.top.includes(id)) return;
     if (!matchSearch(s, c, sp)) { warn(s, pid, `Cette carte ne correspond pas à la recherche (${sp.label}).`); return; }
+    { // Opposition Agent : la carte trouvée est exilée, et son contrôleur peut la jouer
+      const oa = oaCtrl(s);
+      if (oa && oa !== pid) {
+        sp.picked++;
+        St().moveCard(s, pid, id, { zone: 'exile' }, true);
+        c.mayPlay = Object.assign({}, c.mayPlay || {}, { pid: oa, until: null, anyMana: true });
+        L(s, oa, `${pn(s, pid)} cherche dans sa bibliothèque : §0 est exilée. ${pn(s, oa)} peut la jouer (mana de n'importe quelle couleur).`, [c.key], 'sys');
+        return;
+      }
+    }
     const dest = sp.dests[Math.min(sp.picked, sp.dests.length - 1)];
     sp.picked++;
     if (sp.reveal) L(s, pid, `${pn(s, pid)} révèle §0.`, [c.key]);

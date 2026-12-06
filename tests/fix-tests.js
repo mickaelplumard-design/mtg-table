@@ -1815,5 +1815,21 @@ t('Corrupted Shapeshifter : le choix de forme fixe force, endurance et mot-clé'
   return v.p === 3 && v.t === 3 && vol ? true : `${v.p}/${v.t}, vol=${vol}`;
 });
 
+// 142. Opposition Agent : la recherche adverse est interceptée
+t('Opposition Agent : la carte trouvée par l’adversaire est exilée et jouable par toi', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'B', n: 2, step: 'main1' });
+  H.add(s, 'A', k('Opposition Agent'), 'battlefield');
+  const forest = H.add(s, 'B', k('Forest'), 'library');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: k('Rampant Growth'), targets: [] },
+    'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.', null);
+  if (!s.players.B.searching) return 'aucune recherche ouverte';
+  MT.Rules.action(s, 'B', { type: 'searchPick', id: forest });
+  const ex = s.players.B.zones.exile.includes(forest);
+  const dansMain = s.players.B.zones.hand.includes(forest);
+  const mp = s.cards[forest].mayPlay || {};
+  return ex && !dansMain && mp.pid === 'A' ? true : `exil=${ex}, main=${dansMain}, jouable par=${mp.pid || '—'}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

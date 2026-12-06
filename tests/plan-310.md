@@ -1,14 +1,10 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1646/1747 cartes des 25 decks (94.2 %), 975/1073 cartes uniques (90.9 %).
-98 cartes concernées, 148 problèmes distincts.
+Couverture : 1648/1747 cartes des 25 decks (94.3 %), 976/1073 cartes uniques (91 %).
+97 cartes concernées, 146 problèmes distincts.
 
 ## Gemstone Caverns — 2 deck(s)
 - O If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with CARDNAME on the battlefield with a luck counter on it. If you do, exile a card from your hand.
-
-## Opposition Agent — 2 deck(s)
-- O You control your opponents while they're searching their libraries.
-- O While an opponent is searching their library, they exile each card they find. You may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them.
 
 ## Saw in Half — 2 deck(s)
 - M if that creature dies this way, its controller creates two tokens that are copies of that creature, except their power is half that creature's power and their toughness is half that creature's toughness
