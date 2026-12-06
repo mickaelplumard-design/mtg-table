@@ -12,7 +12,7 @@
   };
   const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
   const KW = ['flying', 'reach', 'vigilance', 'trample', 'deathtouch', 'lifelink', 'first strike', 'double strike', 'menace', 'indestructible',
-    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'skulk', 'shadow', 'horsemanship', 'split second'];
+    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'dethrone', 'melee', 'myriad', 'flanking', 'skulk', 'shadow', 'horsemanship', 'split second'];
   const KW_FR = { shadow: 'ombre', horsemanship: 'équitation', toxic: 'toxique', flying: 'vol', reach: 'portée', vigilance: 'vigilance', trample: 'piétinement', deathtouch: 'contact mortel', lifelink: 'lien de vie',
     'first strike': 'initiative', 'double strike': 'double initiative', menace: 'menace', indestructible: 'indestructible', haste: 'célérité',
     defender: 'défenseur', infect: 'infection', hexproof: 'défense talismanique', shroud: 'linceul', flash: 'flash', wither: 'flétrissure', prowess: 'prouesse', fear: 'peur', intimidate: 'intimidation' };
@@ -86,8 +86,9 @@
     if ((m = line.match(/^Afterlife (\d+)(?: \(|$)/))) return [`When CARDNAME dies, create ${m[1] === '1' ? 'a 1/1 white and black Spirit creature token' : m[1] + ' 1/1 white and black Spirit creature tokens'} with flying.`];
     if (/^Battle cry(?: \(|$)/.test(line)) return ['Whenever CARDNAME attacks, each other attacking creature gets +1/+0 until end of turn.'];
     if ((m = line.match(/^Afflict (\d+)(?: \(|$)/))) return [`Whenever CARDNAME becomes blocked, defending player loses ${m[1]} life.`];
+    if ((m = line.match(/^Firebending (\d+)(?: \(|$)/))) return [`Whenever CARDNAME attacks, firebend ${m[1]}.`]; // 702.188 : N {R} jusqu'à la fin du combat
     if (/^Living weapon(?: \(|$)/.test(line)) return ['When CARDNAME enters, create a 0/0 black Phyrexian Germ creature token. Attach CARDNAME to that token.'];
-    if ((m = line.match(/^Bushido (\d+)(?: \(|$)/))) return [`Whenever CARDNAME blocks or becomes blocked, it gets +${m[1]}/+${m[1]} until end of turn.`];
+    if ((m = line.match(/^Bushido (\d+)(?: \(|$)/))) return [`Whenever CARDNAME blocks or becomes blocked, CARDNAME gets +${m[1]}/+${m[1]} until end of turn.`];
     return null; }
   function parseTriggers(text) {
     const out = [];
@@ -734,6 +735,7 @@
       if ((m = l.match(/^(Embalm|Eternalize) ((?:\{[^}]+\})+)/i))) out.push({ k: m[1].toLowerCase(), cost: m[2] });
       // Cyclage (« Cycling {2} », « Swampcycling {2} », « Basic landcycling {1} »)
       if ((m = l.match(/^(?:([A-Za-z ]+?)cycling|Cycling) ((?:\{[^}]+\})+)/i))) out.push({ k: 'cycling', cost: m[2], find: m[1] ? m[1].trim().toLowerCase() : null });
+      if ((m = l.match(/^Transmute ((?:\{[^}]+\})+)/))) out.push({ k: 'transmute', cost: m[1] });
       if ((m = l.match(/^Crew (\d+)/i))) out.push({ k: 'crew', n: +m[1] });
       if (/^Station\b/i.test(l)) out.push({ k: 'station' });
       if ((m = l.match(/^Ward (\{[^}]+\}(?:\{[^}]+\})*)/i))) out.push({ k: 'ward', cost: m[1] });
@@ -804,12 +806,13 @@
     if (!c || !c.key) return EMPTY;
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
-    const k = base + (c.back ? '#b' : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + c.tyMod.add + '|' + c.tyMod.rm + '|' + c.tyMod.rmLand : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
+    const k = base + (c.back ? '#b' : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + c.tyMod.add + '|' + c.tyMod.rm + '|' + c.tyMod.rmLand : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
     if (cache[k] && cache[k].src === db[base]) return cache[k];
     const f = Object.assign({}, faceData(db, c));
     if (c.nonLeg) f.type = String(f.type || '').replace(/\bLegendary\s+/g, '');
     if (c.notCre) f.type = String(f.type || '').replace(/\s*\bCreature\b/, '').replace(/\s+—.*$/, ''); // Enduring revenu : enchantement non-créature // copie « sauf qu'elle n'est pas légendaire » (Spark Double…)
     if (c.ringB && !/\bLegendary\b/.test(f.type)) f.type = 'Legendary ' + f.type; // porteur de l'Anneau
+    if (c.lmOn && !/\bCreature\b/.test(f.type)) f.type = f.type.replace(/\bArtifact\b/, 'Artifact Creature');
     if (c.crewed && !/\bCreature\b/.test(f.type)) f.type = String(f.type).replace(/\bArtifact\b/, 'Artifact Creature'); // véhicule piloté
     if (c.anim) { // animé par un effet : types ajoutés (ou remplacés), force / endurance de base
       const add = String(c.anim.types || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -1281,6 +1284,8 @@
     const MT2 = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Colorless: 'C' };
     for (const pid of s.order) { const p = s.players[pid]; const np = emptyPool(); let n = 0;
       const keep = s.phase === 'game' ? fgForPid(s, 'UnspentMana', pid) : []; const conv = s.phase === 'game' ? fgRepls(s, 'losemana').find(([o, q]) => fgValid(s, o, q.ValidPlayer, { pid })) : null;
+      const fb = s.turn && /^(bcombat|attackers|blockers|fsdamage|damage|ecombat)$/.test(s.turn.step) ? p.fbKeep || 0 : 0; if (!fb) p.fbKeep = 0; // Firebending
+      if (fb) { const k2 = Math.min(fb, (p.pool || {}).R || 0); np.R += k2; p.pool = Object.assign({}, p.pool, { R: ((p.pool || {}).R || 0) - k2 }); p.fbKeep = k2; }
       for (const k in np) { const v = (p.pool || {})[k] || 0; if (!v) continue;
         if (keep.some(([o, q]) => !q.ManaType || MT2[q.ManaType] === k)) np[k] += v; else if (conv) np[conv[2].to] += v; else n += v; }
       // Forge ManaBurn (Yurlok) : le mana non dépensé fait perdre autant de PV
@@ -1837,6 +1842,7 @@
     else if (kind === 'plot') { if (loc.zone !== 'hand') return { ok: false, why: 'Se prépare depuis la main.' }; if (!sorceryTime(s, pid)) return { ok: false, why: 'Se prépare pendant ta phase principale, pile vide.' }; }
     else if (/^(unearth|embalm|eternalize)$/.test(kind)) { if (loc.zone !== 'graveyard') return { ok: false, why: 'Depuis le cimetière seulement.' }; if (!sorceryTime(s, pid)) return { ok: false, why: 'Seulement pendant ta phase principale, pile vide (comme un rituel).' }; }
     else if (kind === 'cycling') { if (loc.zone !== 'hand') return { ok: false, why: 'Le cyclage se fait depuis la main.' }; }
+    else if (kind === 'transmute') { if (loc.zone !== 'hand') return { ok: false, why: 'La transmutation se fait depuis la main.' }; if (!sorceryTime(s, pid)) return { ok: false, why: 'On transmute pendant sa phase principale, pile vide.' }; }
     else if (kind === 'suspend') { if (loc.zone !== 'hand') return { ok: false, why: 'Se suspend depuis la main.' }; if (!/\bInstant\b/.test(info(s.db, c).type) && !kwOf(s, c).flash && !sorceryTime(s, pid)) return { ok: false, why: 'Se suspend quand tu pourrais lancer ce sort.' }; }
     else if (kind === 'station') {
       if (loc.zone !== 'battlefield' || c.ctrl !== pid) return { ok: false, why: 'Le vaisseau doit être en jeu sous ton contrôle.' };
@@ -1905,6 +1911,8 @@
     const paid = execPay(s, pid, chk.plan);
     const eng = paid && paid.length ? ' — engage : ' + paid.join(', ') : '';
     // Cyclage, exhumer, embaumer, éterniser : capacités activées (défausse / exil = coût), l'effet va sur la pile
+    if (kind === 'transmute') { const mv = (s.db[c.key] || {}).cmc || 0; St().moveCard(s, pid, id, { zone: 'graveyard' }, true); L(s, pid, `${pn(s, pid)} transmute §0${eng}.`, [c.key]);
+      pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: `Chercher une carte de valeur de mana ${mv}`, cond: 'transmutation', op: 'cycle', mv, needT: false, nT: 0 }); fire(s, 'oppdiscard', { pid, card: c }); if (s.prio) startPrio(s, pid); return; }
     if (kind === 'cycling') {
       const m = info(s.db, c).rmods.find((x) => x.k === 'cycling');
       St().moveCard(s, pid, id, { zone: 'graveyard' }, true);
@@ -1988,7 +1996,9 @@
         L(s, it.ctrl, `§0 se résout.`, [c.key], 'resolve');
         runEffects(s, it, i.text, c);
         if (s.cards[it.cardId] && !St().locate(s, it.cardId)) {
-          St().placeCard(s, it.cardId, c.owner, it.adventure || it.flashback || /exile CARDNAME/i.test(i.text) ? 'exile' : 'graveyard');
+          const rb = it.from === 'hand' && !it.flashback && /^Rebound(?: \(|$)/m.test(i.text);
+          St().placeCard(s, it.cardId, c.owner, rb || it.adventure || it.flashback || /exile CARDNAME/i.test(i.text) ? 'exile' : 'graveyard');
+          if (rb) { c.rebound = true; L(s, it.ctrl, `§0 est exilé(e) (rebond) : il pourra être relancé gratuitement à ton prochain entretien.`, [c.key]); }
           if (it.adventure) { c.onAdventure = true; L(s, it.ctrl, `§0 part à l'aventure (exil) : la créature pourra être lancée depuis l'exil.`, [c.key]); }
         }
         c.half = null;
@@ -2003,6 +2013,7 @@
         return;
       }
       if (it.op === 'cycle') {
+        if (it.mv != null) return startSearch(s, it.ctrl, `search your library for a card with mana value ${it.mv}, reveal it, put it into your hand`, { key: it.key, x: 0 });
         if (it.find) return startSearch(s, it.ctrl, `search your library for a ${it.find === 'land' ? 'land' : it.find === 'basic land' ? 'basic land' : it.find} card, reveal it, put it into your hand`, { key: it.key, x: 0 });
         return St().draw(s, it.ctrl, 1);
       }
@@ -2072,7 +2083,7 @@
     if (!noPrev && tgt.id && src && protects(s, s.cards[tgt.id], src)) { L(s, srcCtrl, `§1 a la protection : les blessures de §0 sont prévenues.`, [src.key, s.cards[tgt.id].key]); return prev(); }
     const kw = src ? kwOf(s, src) : {}; let excess = 0;
     if (tgt.pid) {
-      const p = s.players[tgt.pid]; if (!p) return 0;
+      const p = s.players[tgt.pid]; if (!p) return 0; if (n > 0 && s.turn) p.dmgT = s.turn.n;
       if (kw.infect || fgStat(s, 'InfectDamage', { pid: tgt.pid })) { if (!fgStat(s, 'CantPutCounter', { pid: tgt.pid })) p.poison += n; } else loseLife(s, tgt.pid, n);
       if (combat && kw.toxic && !fgStat(s, 'CantPutCounter', { pid: tgt.pid })) { const tn = kw.toxic === true ? 1 : +kw.toxic || 0; p.poison = (p.poison || 0) + tn; L(s, srcCtrl, `☠ Toxique : ${pn(s, tgt.pid)} reçoit ${tn} marqueur(s) poison (§0).`, [src.key], 'life'); }
       if (combat && src && src.isCmd) {
@@ -2117,6 +2128,14 @@
     if (n > 0 && s.players && s.cards && s.cards[c.id]) { const who = s.resCtrl != null ? s.resCtrl : c.ctrl; const b = (s.ctrBatch = s.ctrBatch || {}); (b[who] = b[who] || []).push(c.id); } // shortcut: qui met le marqueur = contrôleur de ce qui se résout (sinon contrôleur du permanent) ; marqueurs de joueur non comptés
     if (n > 0 && s.cards && s.cards[c.id]) { fire(s, 'F:CounterAdded', { card: c, ctr: k, dmg: n }); fire(s, 'F:CounterAddedOnce', { card: c, ctr: k, dmg: n }); }
     return n;
+  }
+  function kwAttack(s, c, def) { const k = kwOf(s, c); const cb = s.combat; const trig = (text, cond) => { const nT = countTargets(text); pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text, cond, needT: nT > 0, nT, targets: [], ctxPid: def }); L(s, c.ctrl, `⚡ Capacité déclenchée de §0 (${cond}).`, [c.key], 'trigger'); };
+    if (k.dethrone && def && s.players[def] && !(cb.pw && cb.pw[c.id]) && s.players[def].life >= Math.max(...living(s).map((q) => s.players[q].life))) trig('Put a +1/+1 counter on CARDNAME.', 'détrôner'); // 702.105
+    if (k.melee) { const n = living(s).filter((q) => q !== c.ctrl && Object.keys(cb.attackers).some((x) => cb.attackers[x] === q && !(cb.pw && cb.pw[x]))).length; if (n) trig(`CARDNAME gets +${n}/+${n} until end of turn.`, 'mêlée'); } // 702.121
+    if (k.myriad) { // 702.116 : une copie attaquant chaque autre adversaire, exilées en fin de combat. shortcut: résolu tout de suite, sans « you may »
+      for (const q of living(s).filter((q) => q !== c.ctrl && q !== def)) { const ids = copyToken(s, c.ctrl, c, 1, '') || [];
+        for (const id of ids) { const o = s.cards[id]; if (!o) continue; o.tapped = true; cb.attackers[id] = q; o.atkTurn = s.turn.n; (cb.myriad = cb.myriad || []).push(id); }
+        if (ids.length) L(s, c.ctrl, `Myriade : une copie de §0 attaque ${pn(s, q)}.`, [c.key], 'combat'); } }
   }
   function umbra(s, c, actor) { const a = bfCards(s).find((o) => o.attachedTo === c.id && (kwOf(s, o)['umbra armor'] || kwOf(s, o)['totem armor']));
     if (!a) return false; c.damage = 0; c.dt = false; St().moveCard(s, a.ctrl, a.id, { zone: 'graveyard' }, true);
@@ -4042,6 +4061,8 @@
       [/^(?:they|it) can't be regenerated$/, () => {}],
       [/^add (.+)$/, (m) => { const u = parseManaEffect('Add ' + m[1]); if (!u) return false; L(s, ctrl, `${pn(s, ctrl)} ajoute ${addMana(s, ctrl, u)} à sa réserve.`); }],
       [/^sacrifice CARDNAME$/, () => { const c = self(); if (c) { St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid: ctrl, card: c }); } }],
+      [/^firebend (\d+)$/, (m) => { const P = s.players[ctrl]; const n = +m[1]; P.pool = Object.assign(emptyPool(), P.pool || {}); P.pool.R += n; P.fbKeep = (P.fbKeep || 0) + n;
+        L(s, ctrl, `🔥 Maîtrise du feu : ${pn(s, ctrl)} ajoute ${'{R}'.repeat(n)} (gardé jusqu'à la fin du combat).`, src ? [src.key] : []); }],
       [/^attach CARDNAME to that token$/, () => {
         const c = lastTok && lastTok.length && s.cards[lastTok[lastTok.length - 1]]; const e = src && s.cards[src.id];
         if (!c || !e || zoneOf(s, e.id) !== 'battlefield' || zoneOf(s, c.id) !== 'battlefield') return false;
@@ -4467,6 +4488,7 @@
     if (ev === 'F:Attacks' && ringLvl(s, ctx.card) >= 2) ringTrig(s, ctx.card, 'Draw a card, then discard a card.');
     if (ev === 'F:AttackerBlockedByCreature' && ringLvl(s, ctx.card) >= 3 && s.combat && ctx.other) { (s.combat.ringSac = s.combat.ringSac || []).push(ctx.other.id); L(s, ctx.card.ctrl, `💍 L'Anneau : ${St().cardName(s, ctx.other)} sera sacrifié(e) à la fin du combat.`, [ctx.other.key], 'trigger'); } // shortcut: sans passer par la pile
     if (ev === 'F:DamageDone' && ctx.combat && ctx.pid && ringLvl(s, ctx.card) >= 4) ringTrig(s, ctx.card, 'Each opponent loses 3 life.');
+    if (ev === 'attacks' && ctx.card && s.combat) kwAttack(s, ctx.card, ctx.pid);
     if (ev === 'F:SpellCast' || ev === 'F:SpellCopy') fire(s, 'F:SpellCastOrCopy', ctx);
     if (ev === 'F:SpellCast') fire(s, 'F:SpellAbilityCast', Object.assign({}, ctx, { hasX: !!(ctx.card && /\{X\}/.test(spellCost(s, ctx.card))) }));
     if (ev === 'F:AbilityCast') fire(s, 'F:SpellAbilityCast', Object.assign({}, ctx, { ability: true }));
@@ -4645,6 +4667,8 @@
     if (/Planeswalker/.test(i.type) && i.loyalty != null && !c.counters['loyauté']) c.counters['loyauté'] = num(i.loyalty);
     if (/Planeswalker/.test(i.type)) c.pw = true;
     c.prepared = /\benters prepared\b/i.test(i.text); // « This creature enters prepared »
+    c.echoDue = /^Echo\b/m.test(i.text) && s.phase === 'game';
+    { const bt = s.phase === 'game' && i.text.match(/^Bloodthirst (\d+)(?: \(|$)/m); if (bt && living(s).some((q) => q !== c.ctrl && s.players[q].dmgT === s.turn.n)) addCtr(s, c, '+1/+1', +bt[1]); } // 702.54
     if (s.phase === 'game' && /^Ravenous(?: \(|$)/m.test(i.text)) { const x = c.castX || 0; if (x > 0) addCtr(s, c, '+1/+1', x);
       if (x >= 5) pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'Draw a card.', cond: 'vorace (X ≥ 5)', needT: false, nT: 0 }); }
     { const dv = s.phase === 'game' && i.text.match(/^Devour (\d+)(?: \(|$)/m); const others = dv ? bfCards(s).filter((o) => o.id !== c.id && o.ctrl === c.ctrl && isCreature(s.db, o)) : [];
@@ -5043,7 +5067,7 @@
     if (o.op === 'revealCast') {
       const c = s.cards[o.id]; if (!c || zoneOf(s, c.id) !== 'exile') return;
       if (yes) { if (o.mode === 'suspend') c.suspHaste = true; cast(s, ch.pid, c.id, { free: true, force: true, byEffect: true }); return; }
-      if (o.mode === 'suspend') { L(s, ch.pid, `§0 reste en exil.`, [c.key]); return; }
+      if (o.mode === 'suspend' || o.mode === 'rebound') { L(s, ch.pid, `§0 reste en exil.`, [c.key]); return; }
       St().moveCard(s, ch.pid, c.id, o.mode === 'cascade' ? { zone: 'library', pos: 'bottom' } : { zone: 'hand' }, true);
       L(s, ch.pid, o.mode === 'cascade' ? `§0 va sous la bibliothèque.` : `§0 va dans la main de ${pn(s, ch.pid)}.`, [c.key]);
       return;
@@ -5064,7 +5088,7 @@
       const c = s.cards[o.id]; if (!c || zoneOf(s, c.id) !== 'battlefield') return;
       if (yes) {
         const plan = planPay(s, ch.pid, o.cost, 0, 0);
-        if (plan.ok) { const paid = execPay(s, ch.pid, plan); L(s, ch.pid, `${pn(s, ch.pid)} paie l'entretien cumulatif de §0 (${o.cost})${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [c.key]); return; }
+        if (plan.ok) { const paid = execPay(s, ch.pid, plan); L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.lab || 'l’entretien cumulatif'} de §0 (${o.cost})${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [c.key]); return; }
         L(s, ch.pid, `Pas assez de mana pour l'entretien cumulatif de §0 (${o.cost}).`, [c.key], 'warn');
       }
       St().moveCard(s, ch.pid, c.id, { zone: 'graveyard' }, true);
@@ -5280,6 +5304,7 @@
       fire(s, 'F:LifeLost', { pid, dmg: p.lifeSeen - p.life }); fire(s, 'F:LifeLostAll', { pid, dmg: p.lifeSeen - p.life }); } p.lifeSeen = p.life; }
     for (const c of bfCards(s)) { const sg = c.counters && c.counters.lore && sagaSc(s, c); // 714.4 : dernier chapitre atteint et résolu → sacrifiée
       if (sg && c.counters.lore >= sg.chap.n && !s.stack.some((x) => x.srcId === c.id && x.chapter) && !fgStat(s, 'CantSacrifice', { card: c })) { St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); L(s, c.ctrl, `📜 ${pn(s, c.ctrl)} sacrifie §0 (dernier chapitre).`, [c.key]); } }
+    for (const c of bfCards(s)) { const on = !!(s.turn && s.turn.pid === c.ctrl) && /^Living metal\b/m.test((s.db[c.copyOf || c.key] || {}).text || ''); if (!!c.lmOn !== on) c.lmOn = on; }
     fire(s, 'F:Always', {}); // déclencheurs d'état Forge (« When you control seven or more Thrulls… »)
     // Changement de contrôleur / marqueurs retirés : comparés à l'état vu au dernier passage (toutes les sources d'un coup)
     for (const c of bfCards(s)) {
@@ -5368,6 +5393,7 @@
     s.turn.step = step; s.prio = null;
     emptyPools(s);
     if (step !== 'upkeep') fire(s, 'F:Phase', { step, pid: s.turn.pid });
+    if (step === 'ecombat' && s.combat && s.combat.myriad) { for (const id of s.combat.myriad) if (s.cards[id] && zoneOf(s, id) === 'battlefield') St().moveCard(s, s.turn.pid, id, { zone: 'exile' }, true); s.combat.myriad = []; }
     if (step === 'main1') for (const c of bfCards(s)) if (c.ctrl === s.turn.pid && sagaSc(s, c)) addCtr(s, c, 'lore', 1); // 714.3b : après l'étape de pioche
     const act = s.turn.pid; const p = s.players[act];
     switch (step) {
@@ -5398,6 +5424,8 @@
         if (s.delayed && s.delayed.length) { const due = s.delayed.filter((d) => d.upkeep); s.delayed = s.delayed.filter((d) => !d.upkeep); for (const d of due) if (d.draw && s.players[d.pid]) { St().draw(s, d.pid, d.draw); L(s, d.pid, pn(s, d.pid) + ' pioche ' + d.draw + ' carte(s) (effet retardé de §0).', [d.key]); } }
         fire(s, 'upkeep', {}); fire(s, 'F:Phase', { step, pid: s.turn.pid });
         // Entretien cumulatif : un marqueur d'âge, puis payer le coût autant de fois, sinon sacrifier
+        for (const c of bfCards(s)) { if (c.ctrl !== act || !c.echoDue) continue; c.echoDue = false; const em = info(s.db, c).text.match(/^Echo (\{[^}]+\}(?:\{[^}]+\})*)/m); if (!em) continue; // shortcut: écho résolu sans passer par la pile, comme l'entretien cumulatif
+          addAsk(s, act, `Écho de ${St().cardName(s, c)} : payer ${em[1]} ? Sinon il est sacrifié.`, { op: 'cumUpkeep', id: c.id, cost: em[1], lab: 'l’écho' }, c.key); }
         for (const c of bfCards(s)) {
           if (c.ctrl !== act || c.faceDown) continue;
           const cu = info(s.db, c).rmods.find((m) => m.k === 'cumUpkeep'); if (!cu) continue;
@@ -5406,6 +5434,7 @@
           if (/^(\{[^}]+\})+$/.test(cu.cost)) { const cost = cu.cost.repeat(age); addAsk(s, act, `Entretien cumulatif de ${St().cardName(s, c)} (${age} marqueur(s) d'âge) : payer ${cost} ? Sinon il est sacrifié.`, { op: 'cumUpkeep', id: c.id, cost }, c.key); }
           else L(s, act, `✋ Entretien cumulatif de §0 (${age} marqueur(s) d'âge) : payer « ${cu.cost} » × ${age}, sinon le sacrifier.`, [c.key], 'manual');
         }
+        for (const id of s.players[act].zones.exile.slice()) { const c = s.cards[id]; if (!c || !c.rebound) continue; c.rebound = false; addAsk(s, act, `Rebond : lancer ${St().cardName(s, c)} depuis l'exil sans payer son coût ?`, { op: 'revealCast', id, mode: 'rebound' }, c.key); }
         // Suspension : capacité déclenchée d'entretien (retirer un marqueur temps), sur la pile
         for (const id of p.zones.exile.slice()) {
           const c = s.cards[id]; if (!c || !c.suspended) continue;
@@ -5999,6 +6028,7 @@
           }
           if (bad) { warn(s, pid, '§0 est provoqué(e) : il doit attaquer un autre joueur que celui qui l’a provoqué(e).', [bad.key]); return true; }
         }
+        { const lone = ids.find((id) => s.cards[id] && /CARDNAME can only attack alone/i.test(info(s.db, s.cards[id]).text)); if (lone && ids.length > 1) { warn(s, pid, '§0 ne peut attaquer que seul(e).', [s.cards[lone].key]); return true; } }
         // Prison fantomatique / Propagande : payer {N} par créature qui attaque ce joueur
         let taxTot = 0; const taxBy = [];
         for (const q of new Set(ids.map((x) => cb.attackers[x]))) {
@@ -6092,8 +6122,10 @@
           for (const x of Object.keys(cb.attackers)) {
             if (!s.cards[x]) continue;
             if (!cb.blocked[x]) { fire(s, 'F:AttackerUnblocked', { card: s.cards[x] }); continue; }
-            fire(s, 'F:AttackerBlocked', { card: s.cards[x] }); fire(s, 'blocked', { card: s.cards[x], pid: s.cards[x].ctrl });
+            fire(s, 'F:AttackerBlocked', { card: s.cards[x] }); fire(s, 'blocked', { card: s.cards[x], pid: cb.attackers[x] }); // pid = joueur défenseur (afflict)
             for (const b of blockersOf(s, x)) fire(s, 'F:AttackerBlockedByCreature', { card: s.cards[x], other: s.cards[b] });
+            if (kwOf(s, s.cards[x]).flanking) for (const b of blockersOf(s, x)) if (s.cards[b] && !kwOf(s, s.cards[b]).flanking) { const a = s.cards[x]; // 702.25 Flanking
+              pushItem(s, { kind: 'ability', trig: true, srcId: a.id, key: a.key, ctrl: a.ctrl, text: 'Target creature gets -1/-1 until end of turn.', cond: 'flanquement', needT: false, nT: 1, targets: [{ id: b }] }); L(s, a.ctrl, `⚡ Flanquement de §0 : §1 prend -1/-1.`, [a.key, s.cards[b].key], 'trigger'); }
           }
         }
         return true;

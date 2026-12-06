@@ -2162,6 +2162,7 @@
     if (loc.zone === 'hand' && d) for (const m of R().info(DB, c).rmods) {
       if (m.k === 'foretell') items.push({ label: `🔮 Prédire (payer {2}, lancer plus tard pour ${m.cost})`, fn: () => act({ type: 'special', id, kind: 'foretell' }) });
       if (m.k === 'cycling') items.push({ label: `♻ ${m.find ? 'Recycler (' + m.find + ')' : 'Recycler'} ${m.cost} : défausser${m.find ? ', chercher une carte « ' + m.find + ' »' : ' et piocher'}`, fn: () => act({ type: 'special', id, kind: 'cycling' }) });
+      if (m.k === 'transmute') items.push({ label: `⚗ Transmuter ${m.cost} : défausser, chercher une carte de même valeur de mana`, fn: () => act({ type: 'special', id, kind: 'transmute' }) });
       if (m.k === 'suspend') items.push({ label: `⏳ Suspendre ${m.cost} (${m.n} marqueur(s) temps, lancée gratuitement au dernier)`, fn: () => act({ type: 'special', id, kind: 'suspend' }) });
       if (m.k === 'plot') items.push({ label: `📜 Préparer (plot ${m.cost}, lancer gratuitement à un prochain tour)`, fn: () => act({ type: 'special', id, kind: 'plot' }) });
     }
