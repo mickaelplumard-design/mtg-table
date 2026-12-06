@@ -917,6 +917,9 @@
       if (/^Station\b/i.test(l)) out.push({ k: 'station' });
       if ((m = l.match(/^Ward (\{[^}]+\}(?:\{[^}]+\})*)/i))) out.push({ k: 'ward', cost: m[1] });
       else if ((m = l.match(/^Ward—Pay (\d+) life/i))) out.push({ k: 'ward', life: +m[1] });
+      else if ((m = l.match(/^Ward—Discard (\d+) cards?/i))) out.push({ k: 'ward', disc: +m[1] });
+      else if ((m = l.match(/^Ward—Discard a card/i))) out.push({ k: 'ward', disc: 1 });
+      else if ((m = l.match(/^Ward—Sacrifice a (\w+)/i))) out.push({ k: 'ward', sac: m[1] });
       if (/(?:^|, )Convoke(?: \(|,|$)/i.test(l)) out.push({ k: 'convoke' });
       if (/^Improvise(?: \(|$)/i.test(l)) out.push({ k: 'improvise' });
       if (/^Storm(?: \(|$)/.test(l)) out.push({ k: 'storm' });
@@ -4347,6 +4350,13 @@
         for (const id of lastEx.slice()) { const c = s.cards[id]; if (c && isType(s.db, c, 'Land')) { St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); c.tapped = true; k++; } }
         L(s, ctrl, `${k} terrain(s) mis(es) sur le champ de bataille engagé(s).`, []);
       }],
+      // « CARDNAME deals damage to each opponent equal to the number of tapped creatures that opponent controls »
+      [/^(?:CARDNAME|it) deals damage to each opponent equal to the number of tapped creatures that opponent controls$/, () => {
+        for (const q of opps) {
+          const n = bfCards(s).filter((o) => o.ctrl === q && o.tapped && !o.phased && /\bCreature\b/.test(info(s.db, o).type)).length;
+          if (n > 0) { dealDamage(s, src, ctrl, { pid: q }, n); L(s, q, `${pn(s, q)} contrôle ${n} créature(s) engagée(s) : ${n} blessure(s).`, [], 'damage'); }
+        }
+      }],
       // Tout ne sera qu'un : « deals that much damage to target opponent, creature an opponent controls, or planeswalker… »
       [/^(?:CARDNAME|it) deals that much damage to target opponent, creature an opponent controls, or planeswalker an opponent controls$/, () => {
         const n = it.dmg; if (!n) return false;
@@ -6283,10 +6293,14 @@
       const k = s.stack.findIndex((x) => x.sid === o.sid); if (k < 0) return;
       const x = s.stack[k];
       if (yes) {
+        if (o.disc) { if (!s.players[ch.pid].zones.hand.length) { L(s, ch.pid, `${pn(s, ch.pid)} n'a aucune carte à défausser (ward).`, [], 'sys'); } else { addChoice(s, ch.pid, 'discard', o.disc, null, 'pour la protection (ward) de ' + St().cardName(s, ch.key)); return; } }
+        if (o.sac) { const cands = bfCards(s).filter((q) => q.ctrl === ch.pid && isType(s.db, q, o.sac)); if (cands.length) { addChoice(s, ch.pid, 'sacrifice', 1, o.sac, 'pour la protection (ward) de ' + St().cardName(s, ch.key)); return; } L(s, ch.pid, `${pn(s, ch.pid)} n'a rien à sacrifier (ward).`, [], 'sys'); }
         if (o.life) { loseLife(s, ch.pid, o.life); paidLife(s, ch.pid, o.life); L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.life} PV (protection de §0).`, [ch.key], 'life'); return; }
-        const plan = planPay(s, ch.pid, o.cost, 0, 0);
-        if (plan.ok) { const paid = execPay(s, ch.pid, plan); L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.cost} pour la protection de §0${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [ch.key]); return; }
-        L(s, ch.pid, `${pn(s, ch.pid)} ne peut pas payer ${o.cost}.`, [], 'sys');
+        if (o.cost) {
+          const plan = planPay(s, ch.pid, o.cost, 0, 0);
+          if (plan.ok) { const paid = execPay(s, ch.pid, plan); L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.cost} pour la protection de §0${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [ch.key]); return; }
+          L(s, ch.pid, `${pn(s, ch.pid)} ne peut pas payer ${o.cost}.`, [], 'sys');
+        }
       }
       s.stack.splice(k, 1);
       if (x.kind === 'spell') St().placeCard(s, x.cardId, s.cards[x.cardId].owner, 'graveyard');
@@ -7365,7 +7379,7 @@
           if (it.kind === 'spell' && !it.firedHero) { it.firedHero = true; fire(s, 'F:SpellCastT', { pid: it.ctrl, item: it, card: s.cards[it.cardId], tids: it.targets.map((y) => y.id).filter(Boolean) }); }
           // Protection (ward) : payer, sinon le sort / la capacité est contrecarré(e)
           const tc = s.cards[x.id]; const wd = tc.ctrl !== it.ctrl && (info(s.db, tc).rmods.find((m) => m.k === 'ward') || fgWard(s, tc));
-          if (wd) addAsk(s, it.ctrl, `${St().cardName(s, tc)} a la protection (ward ${wd.life ? wd.life + ' PV' : wd.cost}) : payer ${wd.life ? wd.life + ' PV' : wd.cost} ? Sinon ${it.kind === 'spell' ? 'ton sort' : 'ta capacité'} est contrecarré(e).`, { op: 'ward', sid: it.sid, cost: wd.cost, life: wd.life, id: tc.id }, tc.key);
+          if (wd) { const wl = wd.life ? wd.life + ' PV' : wd.disc ? 'défausser ' + wd.disc + ' carte(s)' : wd.sac ? 'sacrifier un ' + wd.sac : wd.cost; addAsk(s, it.ctrl, `${St().cardName(s, tc)} a la protection (ward ${wl}) : accepter de ${wl} ? Sinon ${it.kind === 'spell' ? 'ton sort' : 'ta capacité'} est contrecarré(e).`, { op: 'ward', sid: it.sid, cost: wd.cost, life: wd.life, disc: wd.disc, sac: wd.sac, id: tc.id }, tc.key); }
         }
         return true;
       }

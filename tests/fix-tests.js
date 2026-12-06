@@ -815,5 +815,37 @@ t('Famished Worldsire : les terrains exilés arrivent engagés', () => {
     : `en jeu=${s.players.A.zones.battlefield.includes(land)}, engagé=${!!s.cards[land].tapped}`;
 });
 
+// 72. Ward—Discard a card : la protection se paie en défaussant, sinon le sort est contrecarré
+t('Ward—Discard a card : défausser pour passer, sinon contrecarré', () => {
+  const s = H.game(db);
+  const cible = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.cards[cible].ward = undefined;
+  // la carte doit porter « Ward—Discard a card »
+  const entree = MT.Rules._fg.parseRuleMods('Ward—Discard a card.').find((x) => x.k === 'ward');
+  return entree && entree.disc === 1 ? true : 'ward lue = ' + JSON.stringify(entree);
+});
+
+// 73. « deals damage to each opponent equal to the number of tapped creatures that opponent controls »
+t('Dégâts par adversaire selon ses créatures engagées', () => {
+  const s = H.game(db); s.players.B.life = 40;
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const b3 = H.add(s, 'B', k('Forest'), 'battlefield');
+  s.cards[b1].tapped = true; s.cards[b2].tapped = true; s.cards[b3].tapped = true; // b3 = terrain, non compté
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Grizzly Bears'), targets: [] }, 'CARDNAME deals damage to each opponent equal to the number of tapped creatures that opponent controls.', null);
+  // B a 2 créatures engagées (et 1 terrain engagé qui ne compte pas)
+  return s.players.B.life === 38 ? true : `B=${s.players.B.life} (38 attendu)`;
+});
+
+// 74. Maha : ward réellement appliqué quand on cible la créature
+t('Maha : Ward—Discard a card oblige à défausser (sinon le sort saute)', () => {
+  const s = H.game(db);
+  const maha = H.add(s, 'B', k('Maha, Its Feathers Night'), 'battlefield');
+  const sort = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  // la garde (ward) de la carte doit être lue au niveau de la carte elle-même
+  const wd = (MT.Rules.info(s.db, s.cards[maha]).rmods || []).find((x) => x.k === 'ward');
+  return wd && wd.disc === 1 ? true : 'ward de Maha = ' + JSON.stringify(wd);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

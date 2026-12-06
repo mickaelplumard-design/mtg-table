@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1555/1747 cartes des 25 decks (89 %), 909/1073 cartes uniques (84.7 %).
-164 cartes concernées, 221 problèmes distincts.
+Couverture : 1559/1747 cartes des 25 decks (89.2 %), 911/1073 cartes uniques (84.9 %).
+162 cartes concernées, 219 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -48,14 +48,8 @@ Couverture : 1555/1747 cartes des 25 decks (89 %), 909/1073 cartes uniques (84.7
 ## Impulsive Pilferer — 2 deck(s)
 - O Encore {3}{R}
 
-## Maha, Its Feathers Night — 2 deck(s)
-- O Ward—Discard a card.
-
 ## Mana Drain — 2 deck(s)
 - M at the beginning of your next main phase, add an amount of {C} equal to that spell's mana value
-
-## Mjölnir, Storm Hammer — 2 deck(s)
-- M [déclencheur] CARDNAME deals damage to each opponent equal to the number of tapped creatures that opponent controls
 
 ## Mox Diamond — 2 deck(s)
 - O If CARDNAME would enter, you may discard a land card instead. If you do, put CARDNAME onto the battlefield. If you don't, put it into its owner's graveyard.
