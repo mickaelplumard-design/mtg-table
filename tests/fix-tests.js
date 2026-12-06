@@ -290,5 +290,30 @@ t('« untap those creatures » (Mobilisation)', () => {
   return !s.cards[a].tapped && !s.cards[b].tapped ? true : `A=${s.cards[a].tapped} B=${s.cards[b].tapped}`;
 });
 
+// 25. Hacker du circuit lunaire : pas de défausse si la créature est arrivée ce tour-ci
+t('« discard a card unless CARDNAME entered this turn » (Hacker du circuit lunaire)', () => {
+  const s = H.game(db); const h = H.add(s, 'A', k('Island'), 'hand');
+  const me = H.add(s, 'A', k('Moon-Circuit Hacker'), 'battlefield');
+  s.cards[me].zT = s.turn.n;
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Discard a card unless CARDNAME entered this turn.', s.cards[me]);
+  const garde = s.players.A.zones.hand.includes(h);
+  s.cards[me].zT = s.turn.n - 1;
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Discard a card unless CARDNAME entered this turn.', s.cards[me]);
+  const défaussée = s.players.A.zones.graveyard.includes(h);
+  return garde && défaussée ? true : `gardée si arrivée ce tour=${garde} (true), défaussée sinon=${défaussée} (true)`;
+});
+
+// 26. Ob Nixilis : détruire les créatures engagées adverses
+t('« destroy all tapped creatures your opponents control » (Ob Nixilis)', () => {
+  const s = H.game(db);
+  const a = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[a].tapped = true;
+  const b = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const mine = H.add(s, 'A', k('Llanowar Elves'), 'battlefield'); s.cards[mine].tapped = true;
+  const me = H.add(s, 'A', k('Ob Nixilis, the Ascended'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Destroy all tapped creatures your opponents control.', s.cards[me]);
+  return !s.players.B.zones.battlefield.includes(a) && s.players.B.zones.battlefield.includes(b) && s.players.A.zones.battlefield.includes(mine)
+    ? true : 'mauvaise sélection';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

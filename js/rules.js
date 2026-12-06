@@ -4801,7 +4801,18 @@
         L(s, ctrl, `${pn(s, ctrl)} défausse sa main (${h.length} carte(s)).`, []);
       }],
       [/^(?:you )?discard NW cards?$/, (m) => addChoice(s, ctrl, 'discard', N(m[1], it), null, reason)],
-      // « Discard a card unless you attacked this turn » (Cartographier un cap)
+      // « Discard a card unless CARDNAME entered this turn » (Hacker du circuit lunaire)
+      [/^(?:you )?discard (?:a|NW) cards? unless (?:CARDNAME|it) entered(?: the battlefield)? this turn$/, (m) => {
+        const c = self() || itCard();
+        if (c && s.turn && c.zT === s.turn.n) { L(s, ctrl, `§0 est arrivée ce tour-ci : rien n'est défaussé.`, [c.key], 'sys'); return; }
+        addChoice(s, ctrl, 'discard', m[1] ? N(m[1], it) : 1, null, reason);
+      }],
+      // Ob Nixilis : « destroy all tapped creatures your opponents control »
+      [/^destroy all tapped creatures your opponents control$/, () => {
+        let n = 0;
+        for (const c of creaturesOf()) if (c.ctrl !== ctrl && c.tapped) { destroy(s, c.id, ctrl); n++; }
+        L(s, ctrl, `${n} créature(s) engagée(s) adverse(s) détruite(s).`, []);
+      }],
       [/^(?:you )?discard (?:a|NW) cards? unless you attacked this turn$/, (m) => {
         if (s.turn && s.players[ctrl] && s.players[ctrl].atkTurn === s.turn.n) { L(s, ctrl, `${pn(s, ctrl)} a attaqué ce tour : rien n'est défaussé.`, [], 'sys'); return; }
         addChoice(s, ctrl, 'discard', m[1] ? N(m[1], it) : 1, null, reason);
