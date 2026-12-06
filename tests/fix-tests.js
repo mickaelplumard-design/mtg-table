@@ -315,5 +315,30 @@ t('« destroy all tapped creatures your opponents control » (Ob Nixilis)', () =
     ? true : 'mauvaise sélection';
 });
 
+// 27. Flagelleur : sacrifice d'une créature ou d'un planeswalker, puis défausse pour ceux qui n'ont pas pu
+t('Flagelleur : « each player sacrifices a creature or planeswalker » puis défausse', () => {
+  const s = H.game(db);
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const carte = H.add(s, 'A', k('Island'), 'hand');
+  const me = H.add(s, 'A', k('Plaguecrafter'), 'hand');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[me].key, targets: [] }, "Each player sacrifices a creature or planeswalker of their choice. Each player who can't discards a card.", s.cards[me]);
+  const saccrifié = s.players.B.zones.graveyard.includes(bear);
+  const ch = (s.choices || []).find((x) => x.kind === 'discard' && x.pid === 'A');
+  if (!ch) return `B a sacrifié=${saccrifié}, mais aucune défausse demandée à A`;
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, id: carte });
+  const défaussée = s.players.A.zones.graveyard.includes(carte);
+  return saccrifié && défaussée ? true : `B a sacrifié=${saccrifié} (true), A a défaussé=${défaussée} (true)`;
+});
+
+// 28. Braids : sacrifice d'un permanent parmi une liste de types
+t('Braids : « sacrifice an artifact, creature, enchantment, land, or planeswalker »', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const me = H.add(s, 'A', k('Braids, Arisen Nightmare'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Sacrifice an artifact, creature, enchantment, land, or planeswalker.', s.cards[me]);
+  const ch = (s.choices || []).find((x) => x.kind === 'sacrifice');
+  return ch ? true : 'aucun choix de sacrifice proposé';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

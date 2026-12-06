@@ -1174,6 +1174,7 @@
     const i = info(s.db, c);
     if (/ (and|or) /.test(f)) return f.split(/ (?:and|or) /).some((x) => matchF(s, c, x));
     return f.split(/\s+/).every((w) => {
+      w = w.replace(/^[,.;:]+|[,.;:]+$/g, ''); if (!w) return true;
       let neg = false;
       if (w.startsWith('non')) { neg = true; w = w.slice(3).replace(/^-/, ''); }
       let ok;
@@ -1510,7 +1511,7 @@
     if (loc.zone !== 'battlefield' || c.ctrl !== ch.pid) return false;
     if (!ch.filter || ch.filter === 'permanent') return true;
     if (ch.filter === 'nonland permanent') return !isType(s.db, c, 'Land');
-    return ch.filter.split(' or ').some((f) => isType(s.db, c, f.charAt(0).toUpperCase() + f.slice(1))); // « creature or planeswalker »
+    return ch.filter.split(/\s+or\s+|\s*,\s*/).filter(Boolean).some((f) => isType(s.db, c, f.charAt(0).toUpperCase() + f.slice(1))); // « creature or planeswalker », « artifact, creature, … »
   }
   function candidates(s, ch) {
     const p = s.players[ch.pid];
@@ -2422,7 +2423,7 @@
   const NW = '(a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\\d+)';
   // Permission de jouer des cartes exilées (« you may play those cards this turn »…)
   const MAYPLAY_RE = /^(?:(?:until end of turn|until the end of your next turn|until end of your next turn|until your next end step|during your next turn), )?(?:you may )?(play|cast) (?:it|that card|those cards|them|the exiled cards?|cards exiled this way|that spell|one of (?:them|those cards)|the card exiled this way)(?: this turn| until end of turn| until the end of your next turn| until end of your next turn| until your next end step| for as long as (?:it|that card|they|those cards) remains? exiled)?(?:,? and (?:you may spend mana as though it were mana of any (?:color|type)|mana of any type can be spent) to cast (?:it|that spell|them|those spells))?\.?$/i;
-  const PERM = '(creature|artifact|enchantment|land|planeswalker|permanent|nonland permanent)s?(?: of (?:their|his or her|your) choice)?';
+  const PERM = '((?:creature|artifact|enchantment|land|planeswalker|permanent|nonland permanent)(?:(?:, |,? or | and/or )(?:creature|artifact|enchantment|land|planeswalker|permanent|nonland permanent))*)s?(?: of (?:their|his or her|your) choice)?';
 
   function gainLife(s, pid, n) {
     if (n <= 0 || !s.players[pid]) return 0;
@@ -4801,6 +4802,13 @@
         L(s, ctrl, `${pn(s, ctrl)} défausse sa main (${h.length} carte(s)).`, []);
       }],
       [/^(?:you )?discard NW cards?$/, (m) => addChoice(s, ctrl, 'discard', N(m[1], it), null, reason)],
+      // Flagelleur : « each player who can't discards a card » (ceux qui n'ont rien pu sacrifier)
+      [/^each (player|opponent) who can't discards? a card$/, (m) => {
+        for (const q of m[1] === 'player' ? living(s) : opps) {
+          const has = bfCards(s).some((o) => o.ctrl === q && (isCreature(s.db, o) || isType(s.db, o, 'Planeswalker')));
+          if (!has) addChoice(s, q, 'discard', 1, null, reason);
+        }
+      }],
       // « Discard a card unless CARDNAME entered this turn » (Hacker du circuit lunaire)
       [/^(?:you )?discard (?:a|NW) cards? unless (?:CARDNAME|it) entered(?: the battlefield)? this turn$/, (m) => {
         const c = self() || itCard();
