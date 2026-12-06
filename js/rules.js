@@ -4354,6 +4354,14 @@
         if (m[3]) for (const q of living(s)) dealDamage(s, src, ctrl, { pid: q }, N(m[1], it));
       }],
       [/^(?:CARDNAME )?deals? NW damage to each creature (?:your opponents control|you don't control)$/, (m) => { for (const c of creaturesOf()) if (c.ctrl !== ctrl) dealDamage(s, src, ctrl, { id: c.id }, N(m[1], it)); }],
+      // Morsure : « target creature you control deals 1 damage to target creature or planeswalker you don't control »
+      [/^(target creature you control|CARDNAME|it) deals NW damage to target (?:creature|planeswalker)(?: or planeswalker)? you don't control$/, (m) => {
+        const a = /^target/.test(m[1]) ? tCard() : m[1] === 'CARDNAME' ? self() : itCard();
+        if (!a) return false;
+        const n = N(m[2], it); const b = tCard(); if (!b) return false;
+        dealDamage(s, a, ctrl, { id: b.id }, n);
+        L(s, ctrl, `§0 inflige ${n} blessure(s) à §1.`, [a.key, b.key]);
+      }],
       [/^destroy target .+$/, () => { const c = tCard(); if (!c) return false; destroy(s, c.id, ctrl); }],
       [/^destroy all (creatures|artifacts|enchantments|lands|nonland permanents|permanents|planeswalkers)$/, (m) => {
         const T = { creatures: 'Creature', artifacts: 'Artifact', enchantments: 'Enchantment', lands: 'Land', planeswalkers: 'Planeswalker' }[m[1]];
@@ -4705,12 +4713,27 @@
       }],
       // Défausses et sacrifices
       [/^(?:you )?discard NW cards?$/, (m) => addChoice(s, ctrl, 'discard', N(m[1], it), null, reason)],
+      // « Discard a card unless you attacked this turn » (Cartographier un cap)
+      [/^(?:you )?discard (?:a|NW) cards? unless you attacked this turn$/, (m) => {
+        if (s.turn && s.players[ctrl] && s.players[ctrl].atkTurn === s.turn.n) { L(s, ctrl, `${pn(s, ctrl)} a attaqué ce tour : rien n'est défaussé.`, [], 'sys'); return; }
+        addChoice(s, ctrl, 'discard', m[1] ? N(m[1], it) : 1, null, reason);
+      }],
       [/^(?:you )?discard NW cards? at random$/, (m) => randomDiscard(s, ctrl, N(m[1], it))],
       [/^each (player|opponent) discards NW cards?$/, (m) => { for (const q of m[1] === 'player' ? living(s) : opps) addChoice(s, q, 'discard', N(m[2], it), null, reason); }],
       [/^target (?:player|opponent) discards NW cards?$/, (m) => { const t = tPlayer(); if (!t) return false; addChoice(s, t, 'discard', N(m[1], it), null, reason); }],
       [/^target (?:player|opponent) discards NW cards? at random$/, (m) => { const t = tPlayer(); if (!t) return false; randomDiscard(s, t, N(m[1], it)); }],
       [new RegExp('^(?:you )?sacrifice NW ' + PERM + '$'), (m) => addChoice(s, ctrl, 'sacrifice', N(m[1], it), m[2], reason)],
       [new RegExp('^each (player|opponent) sacrifices NW ' + PERM + '$'), (m) => { for (const q of m[1] === 'player' ? living(s) : opps) addChoice(s, q, 'sacrifice', N(m[2], it), m[3], reason); }],
+      // Décret craquant : « each opponent sacrifices a creature with the greatest power among creatures that player controls »
+      [/^each opponent sacrifices a creature with the greatest power among creatures (?:that player|they) controls?$/, () => {
+        for (const q of opps) {
+          const list = bfCards(s).filter((o) => o.ctrl === q && isCreature(s.db, o));
+          if (!list.length) continue;
+          const max = Math.max(...list.map((o) => pt(s, o).p));
+          const pickC = list.filter((o) => pt(s, o).p === max)[0];
+          if (pickC) { St().moveCard(s, q, pickC.id, { zone: 'graveyard' }, true); L(s, q, `${pn(s, q)} sacrifie §0 (la plus grande force).`, [pickC.key]); fire(s, 'F:Sacrificed', { pid: q, card: pickC }); }
+        }
+      }],
       [new RegExp('^defending player sacrifices NW ' + PERM + '$'), (m) => { const q = it.ctxPid; if (!q || !s.players[q]) return false; addChoice(s, q, 'sacrifice', N(m[1], it), m[2], reason); }],
       [new RegExp('^target (?:player|opponent) sacrifices NW ' + PERM + '$'),(m) => { const t = tPlayer(); if (!t) return false; addChoice(s, t, 'sacrifice', N(m[1], it), m[2], reason); }],
     ];
@@ -7007,7 +7030,7 @@
           const paid = execPay(s, pid, plan);
           L(s, pid, `${p.name} paie {${taxTot}} pour attaquer (${taxBy.join(', ')})${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [], 'combat');
         }
-        cb.declared = true; for (const id of Object.keys(cb.attackers)) if (s.cards[id]) s.cards[id].atkTurn = s.turn.n; // « attackedThisTurn » (Kratos)
+        cb.declared = true; for (const id of Object.keys(cb.attackers)) if (s.cards[id]) { s.cards[id].atkTurn = s.turn.n; const ap = s.cards[id].ctrl; if (s.players[ap]) s.players[ap].atkTurn = s.turn.n; } // « attackedThisTurn » (Kratos) + « unless you attacked this turn »
         if (!ids.length) { L(s, pid, `${p.name} n'attaque pas.`); s.combat = null; enter(s, 'main2'); return true; }
         const refs = []; const parts = [];
         for (const id of ids) {

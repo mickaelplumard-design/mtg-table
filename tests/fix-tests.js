@@ -96,5 +96,39 @@ t('« Draw a card for each creature you control » (Ajani)', () => {
   return s.players.A.zones.hand.length - main0 === 2 ? true : 'pioches = ' + (s.players.A.zones.hand.length - main0) + ' (2 attendu)';
 });
 
+// 8. Cartographier un cap : « Discard a card unless you attacked this turn »
+t('« discard a card unless you attacked this turn » (Cartographier un cap)', () => {
+  const s = H.game(db); H.add(s, 'A', k('Island'), 'hand');
+  const me = H.add(s, 'A', k('Chart a Course'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Discard a card unless you attacked this turn.', s.cards[me]);
+  const sans = (s.choices || []).length;
+  if (!sans) return 'aucun choix de défausse sans attaque';
+  s.choices = [];
+  s.players.A.atkTurn = s.turn.n;
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Discard a card unless you attacked this turn.', s.cards[me]);
+  return (s.choices || []).length === 0 ? true : 'défausse demandée alors que la créature a attaqué';
+});
+
+// 9. Décret craquant : chaque adversaire sacrifie sa créature de plus grande force
+t('« each opponent sacrifices a creature with the greatest power » (Décret craquant)', () => {
+  const s = H.game(db);
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const big = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const me = H.add(s, 'A', k('Crackling Doom'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Each opponent sacrifices a creature with the greatest power among creatures that player controls.', s.cards[me]);
+  const gy = s.players.B.zones.graveyard.includes(big);
+  return gy && s.players.B.zones.battlefield.length === 1 ? true : `cimetière=${gy}, champ=${s.players.B.zones.battlefield.length} (1)`;
+});
+
+// 10. Morsure : « target creature you control deals 1 damage to target creature you don't control »
+t('« target creature you control deals 1 damage to target creature » (Morsure)', () => {
+  const s = H.game(db);
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const me = H.add(s, 'A', k('Bite Down'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, targets: [{ id: mine }, { id: theirs }] }, "Target creature you control deals 1 damage to target creature or planeswalker you don't control.", s.cards[me]);
+  return (s.cards[theirs].damage || 0) === 1 ? true : 'blessures = ' + (s.cards[theirs].damage || 0) + ' (1 attendu)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
