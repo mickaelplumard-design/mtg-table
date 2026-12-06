@@ -933,6 +933,7 @@
       if ((m = l.match(/^(Commander )?Ninjutsu ((?:\{[^}]+\})+)/i))) out.push({ k: 'ninjutsu', cost: m[2], cmd: !!m[1] });
       if ((m = l.match(/^Plot ((?:\{[^}]+\})+)/i))) out.push({ k: 'plot', cost: m[1] });
       if ((m = l.match(/^Unearth ((?:\{[^}]+\})+)/i))) out.push({ k: 'unearth', cost: m[1] });
+      if ((m = l.match(/^Encore ((?:\{[^}]+\})+)/i))) out.push({ k: 'encore', cost: m[1] }); // Encore {3}{R}
       if ((m = l.match(/^(Embalm|Eternalize) ((?:\{[^}]+\})+)/i))) out.push({ k: m[1].toLowerCase(), cost: m[2] });
       // Cyclage (« Cycling {2} », « Swampcycling {2} », « Basic landcycling {1} »)
       if ((m = l.match(/^(?:([A-Za-z ]+?)cycling|Cycling) ((?:\{[^}]+\})+)/i))) out.push({ k: 'cycling', cost: m[2], find: m[1] ? m[1].trim().toLowerCase() : null });
@@ -1920,7 +1921,7 @@
       const prev = c.half; c.half = null;
       const i = info(s.db, c); const land = /\bLand\b/.test(i.type) && !/\b(Instant|Sorcery|Creature)\b/.test(i.type);
       ways.push(...altWays(s, pid, c, loc, i, land));
-      if (zone === 'graveyard' && loc.pid === pid) for (const m of i.rmods) if (/^(unearth|embalm|eternalize)$/.test(m.k)) ways.push({ alt: m.k, via: { unearth: 'exhumer', embalm: 'embaumer', eternalize: 'éterniser' }[m.k], special: true, cost: m.cost });
+      if (zone === 'graveyard' && loc.pid === pid) for (const m of i.rmods) if (/^(unearth|embalm|eternalize|encore)$/.test(m.k)) ways.push({ alt: m.k, via: { unearth: 'exhumer', embalm: 'embaumer', eternalize: 'éterniser', encore: 'avec encore' }[m.k], special: true, cost: m.cost });
       c.half = prev;
       if (!ways.length) return;
       seen.add(id);
@@ -2275,7 +2276,7 @@
       if (!(loc.zone === 'hand' || (mm && mm.cmd && loc.zone === 'command'))) return { ok: false, why: 'Le ninjutsu s’active depuis la main.' };
       if (!s.combat || !['blockers', 'fsdamage', 'damage'].includes(s.turn.step) || !ninUnbl(s, pid).length) return { ok: false, why: 'Il faut une de tes créatures attaquantes non bloquées (une fois les bloqueurs déclarés).' }; }
     else if (kind === 'plot') { if (loc.zone !== 'hand') return { ok: false, why: 'Se prépare depuis la main.' }; if (!sorceryTime(s, pid)) return { ok: false, why: 'Se prépare pendant ta phase principale, pile vide.' }; }
-    else if (/^(unearth|embalm|eternalize)$/.test(kind)) { if (loc.zone !== 'graveyard') return { ok: false, why: 'Depuis le cimetière seulement.' }; if (!sorceryTime(s, pid)) return { ok: false, why: 'Seulement pendant ta phase principale, pile vide (comme un rituel).' }; }
+    else if (/^(unearth|embalm|eternalize|encore)$/.test(kind)) { if (loc.zone !== 'graveyard') return { ok: false, why: 'Depuis le cimetière seulement.' }; if (!sorceryTime(s, pid)) return { ok: false, why: 'Seulement pendant ta phase principale, pile vide (comme un rituel).' }; }
     else if (kind === 'cycling') { if (loc.zone !== 'hand') return { ok: false, why: 'Le cyclage se fait depuis la main.' }; }
     else if (kind === 'reinforce') { if (loc.zone !== 'hand') return { ok: false, why: 'Le renfort se fait depuis la main.' }; }
     else if (kind === 'transmute') { if (loc.zone !== 'hand') return { ok: false, why: 'La transmutation se fait depuis la main.' }; if (!sorceryTime(s, pid)) return { ok: false, why: 'On transmute pendant sa phase principale, pile vide.' }; }
@@ -2363,6 +2364,12 @@
       pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: m && m.find ? `Chercher une carte « ${m.find} »` : 'Piocher une carte', cond: 'cyclage', op: 'cycle', find: m && m.find, needT: false, nT: 0 });
       fire(s, 'oppdiscard', { pid, card: c }); fire(s, 'F:Cycled', { pid, card: c });
       if (s.prio) startPrio(s, pid);
+      return;
+    }
+    if (kind === 'encore') {
+      St().moveCard(s, pid, id, { zone: 'exile' }, true); // exiler la carte fait partie du coût
+      pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: 'Encore : créer un jeton copie pour chaque adversaire, avec la célérité', cond: 'encore', op: 'encore', needT: false, nT: 0 });
+      L(s, pid, `${pn(s, pid)} active l'encore de §0${eng} (carte exilée).`, [c.key], 'cast');
       return;
     }
     if (kind === 'unearth') {
@@ -2482,6 +2489,17 @@
         if (it.mv != null) return startSearch(s, it.ctrl, `search your library for a card with mana value ${it.mv}, reveal it, put it into your hand`, { key: it.key, x: 0 });
         if (it.find) return startSearch(s, it.ctrl, `search your library for a ${it.find === 'land' ? 'land' : it.find === 'basic land' ? 'basic land' : it.find} card, reveal it, put it into your hand`, { key: it.key, x: 0 });
         return St().draw(s, it.ctrl, 1);
+      }
+      if (it.op === 'encore') { // un jeton copie par adversaire, avec la célérité
+        const d = s.db[it.key] || {};
+        const data = Object.assign({}, d, { key: 'tok:encore:' + it.key, typeFr: null, faces: null });
+        const who = living(s).filter((q) => q !== it.ctrl).length;
+        if (!who) { L(s, it.ctrl, `Aucun adversaire : aucun jeton créé (encore).`, [it.key]); return; }
+        const avant = new Set(s.players[it.ctrl].zones.battlefield);
+        makeTokens(s, it.ctrl, data, who);
+        for (const id of s.players[it.ctrl].zones.battlefield) if (!avant.has(id) && s.cards[id]) s.cards[id].permKw = Object.assign({}, s.cards[id].permKw, { haste: true });
+        L(s, it.ctrl, `Encore : ${who} jeton(s) copie de §0, avec la célérité.`, [it.key]);
+        return;
       }
       if (it.op === 'unearth') {
         const c = s.cards[it.srcId]; if (!c || zoneOf(s, c.id) !== 'graveyard') { L(s, it.ctrl, `§0 n'est plus dans le cimetière.`, [it.key]); return; }

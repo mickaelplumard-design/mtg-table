@@ -1307,5 +1307,21 @@ t('« completed » reconnaît le nom anglais comme le nom français du donjon', 
   return ok ? true : `en: ${essai(en, false)}/${essai(en, true)}, fr: ${essai(fr, false)}/${essai(fr, true)} (attendu 1/0 et 1/0)`;
 });
 
+// 109. Encore : un jeton copie par adversaire, avec la célérité
+t('Encore (Impulsive Pilferer) : un jeton copie par adversaire, avec célérité', () => {
+  const s = H.game(db);
+  const cle = k('Impulsive Pilferer');
+  const rm = MT.Rules.info(s.db, { key: cle }).rmods.find((x) => x.k === 'encore');
+  if (!rm) return 'l’encore n’est pas lu dans les règles de la carte';
+  const carte = H.add(s, 'A', cle, 'exile'); // exilée par le coût
+  const avant = s.players.A.zones.battlefield.length;
+  s.stack.push({ kind: 'ability', op: 'encore', srcId: carte, key: cle, ctrl: 'A', targets: [], needT: false, nT: 0 });
+  H.resolve(s);
+  const nouveaux = s.players.A.zones.battlefield.slice(avant).map((id) => s.cards[id]).filter(Boolean);
+  const adversaires = Object.keys(s.players).filter((q) => q !== 'A').length;
+  const haste = nouveaux.every((c) => !!MT.Rules.kwOf(s, c).haste);
+  return nouveaux.length === adversaires && haste ? true : `jetons=${nouveaux.length} (${adversaires}), célérité=${haste}, coût=${rm.cost}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

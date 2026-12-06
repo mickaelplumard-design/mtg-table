@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1608/1747 cartes des 25 decks (92 %), 947/1073 cartes uniques (88.3 %).
-126 cartes concernées, 177 problèmes distincts.
+Couverture : 1610/1747 cartes des 25 decks (92.2 %), 948/1073 cartes uniques (88.4 %).
+125 cartes concernées, 176 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -17,9 +17,6 @@ Couverture : 1608/1747 cartes des 25 decks (92 %), 947/1073 cartes uniques (88.3
 
 ## Grasp of Fate — 2 deck(s)
 - M [déclencheur] for each opponent, exile up to one target nonland permanent that player controls until CARDNAME leaves the battlefield
-
-## Impulsive Pilferer — 2 deck(s)
-- O Encore {3}{R}
 
 ## Mana Drain — 2 deck(s)
 - M at the beginning of your next main phase, add an amount of {C} equal to that spell's mana value
