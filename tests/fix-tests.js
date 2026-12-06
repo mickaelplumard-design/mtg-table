@@ -156,5 +156,24 @@ t('Arachnogenèse : blessures prévenues sauf pour les araignées', () => {
   return s.players.A.life === 19 ? true : 'vie A = ' + s.players.A.life + ' (19 : seuls les 1 de l’araignée)';
 });
 
+// 13. Éphémère : exiler puis renvoyer la carte sous le contrôle de son propriétaire
+t('Blink : « exile target creature, then return it to the battlefield » (Éphémère)', () => {
+  const s = H.game(db);
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const me = H.add(s, 'A', k('Ephemerate'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, targets: [{ id: ours }] }, "Exile target creature you control, then return it to the battlefield under its owner's control.", s.cards[me]);
+  return s.players.A.zones.battlefield.includes(ours) && !s.players.A.zones.exile.includes(ours) ? true
+    : `champ=${s.players.A.zones.battlefield.includes(ours)}, exil=${s.players.A.zones.exile.includes(ours)}`;
+});
+
+// 14. Archifende du désespoir : perdre autant de PV que la vie perdue ce tour-ci
+t('« each opponent loses life equal to the life that player lost this turn » (Archifende)', () => {
+  const s = H.game(db); s.players.B.life = 40;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Archfiend of Despair'), targets: [] }, 'Each opponent loses 3 life. Jump.', null);
+  const me = H.add(s, 'A', k('Archfiend of Despair'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Each opponent loses life equal to the life that player lost this turn.', s.cards[me]);
+  return s.players.B.life === 34 ? true : 'vie B = ' + s.players.B.life + ' (34 : 3 + 3)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

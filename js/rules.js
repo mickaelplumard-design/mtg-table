@@ -4273,6 +4273,10 @@
       [/^target player gains NW life$/, (m) => { const t = tPlayer(); if (!t) return false; gainLife(s, t, N(m[1], it)); }],
       [/^(?:you )?lose NW life$/, (m) => { loseLife(s, ctrl, N(m[1], it)); }],
       [/^each opponent loses NW life$/, (m) => { for (const q of opps) { loseLife(s, q, N(m[1], it)); lifeLost += N(m[1], it); } }],
+      // Archifende du désespoir : « each opponent loses life equal to the life that player lost this turn »
+      [/^each opponent loses life equal to the life (?:that player|they) lost this turn$/, () => {
+        for (const q of opps) { const k = (pst(s, q).lost || 0); if (k > 0) { loseLife(s, q, k); L(s, q, `${pn(s, q)} perd ${k} PV (vie perdue ce tour-ci).`, [], 'life'); } }
+      }],
       [/^(?:that player|they|that opponent|defending player) loses? NW life$/, (m) => { const q = it.ctxPid || (lastC && lastC.ctrl); if (!q || !s.players[q]) return false; loseLife(s, q, N(m[1], it)); lifeLost += N(m[1], it); L(s, ctrl, `${pn(s, q)} perd ${N(m[1], it)} PV.`, [], 'life'); }],
       // « Pay {3} » (après un « you may … ») : on paie, sinon le reste ne se fait pas
       [/^pay ((?:\{[^}]+\})+)$/, (m) => {
@@ -4559,6 +4563,16 @@
         h.faceDown = false;
         h.mayPlay = { pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, free: true, land: true, anyTime: false };
         L(s, ctrl, `${pn(s, ctrl)} peut jouer §0 gratuitement ce tour-ci (affichée à côté de la main)${why && !/^force/.test(why) ? ' — ' + why : ''}.`, [h.key]);
+      }],
+      // Blink : « Exile target creature you control, then return it to the battlefield under its owner's control »
+      // (Éphémère, Placard du conjurateur, Flickerwisp) — les cartes exilées par la phrase précédente reviennent.
+      [/^return (?:it|that card|those cards|the exiled card) to the battlefield under (?:(?:its|their) owner's|your) control$/, (m) => {
+        const own = /your control$/.test(m[0]) ? ctrl : null;
+        const ids = (lastEx && lastEx.length) ? lastEx.slice() : (it.ctxId ? [it.ctxId] : []);
+        if (!ids.length) return false;
+        for (const id of ids) { const c = s.cards[id]; if (!c) continue; St().moveCard(s, own || c.ctrl, id, { zone: 'battlefield', pid: own || c.owner }, true); }
+        L(s, ctrl, `${ids.length > 1 ? ids.length + ' cartes reviennent' : '§0 revient'} sur le champ de bataille${own ? ' sous ton contrôle' : ' sous le contrôle de son propriétaire'}.`, ids.map((id) => (s.cards[id] || {}).key || '').filter(Boolean));
+        lastEx = null;
       }],
       // Cycle Enduring :« if it was a creature, return it to the battlefield under its owner's control. It's an enchantment. »
       [/^target player draws x cards and loses x life, where x is the number of (.+?) they control$/i, (m) => { // Pact of the Serpent
