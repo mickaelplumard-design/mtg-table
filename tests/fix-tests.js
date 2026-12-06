@@ -460,5 +460,28 @@ t('« unattach an Equipment from a creature you control » (Akiri)', () => {
   return !s.cards[eq].attachedTo ? true : 'toujours attaché à ' + s.cards[eq].attachedTo;
 });
 
+// 41. Marteau du colosse : « Equipped creature gets +10/+10 and loses flying »
+t('« Equipped creature gets +10/+10 and loses flying » (Marteau du colosse)', () => {
+  const s = H.game(db);
+  const host = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const eq = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  s.cards[eq].attachedTo = host;
+  const p = MT.Rules.pt(s, s.cards[host]);
+  return p.p === 12 && p.t === 12 ? true : `force/endurance = ${p.p}/${p.t} (12/12 attendu)`;
+});
+
+// 42. Halvar : « Creatures you control that are enchanted or equipped have double strike »
+t('« Creatures you control that are enchanted or equipped have double strike » (Halvar)', () => {
+  const s = H.game(db);
+  const eqC = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const plain = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const eq = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  s.cards[eq].attachedTo = eqC;
+  const me = H.add(s, 'A', k('Halvar, God of Battle // Sword of the Realms'), 'battlefield');
+  const kEq = MT.Rules.kwOf(s, s.cards[eqC]), kPl = MT.Rules.kwOf(s, s.cards[plain]);
+  return kEq['double strike'] && !kPl['double strike'] ? true
+    : `équipée=${!!kEq['double strike']} (true), simple=${!!kPl['double strike']} (false)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

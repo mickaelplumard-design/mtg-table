@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1530/1747 cartes des 25 decks (87.6 %), 889/1073 cartes uniques (82.9 %).
-184 cartes concernées, 252 problèmes distincts.
+Couverture : 1532/1747 cartes des 25 decks (87.7 %), 891/1073 cartes uniques (83 %).
+182 cartes concernées, 250 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -170,9 +170,6 @@ Couverture : 1530/1747 cartes des 25 decks (87.6 %), 889/1073 cartes uniques (82
 - M [déclencheur] it deals 1 damage to target creature with flying an opponent controls
 - O CARDNAME escapes with three +1/+1 counters on it.
 
-## Colossus Hammer — 1 deck(s)
-- O Equipped creature gets +10/+10 and loses flying.
-
 ## Conduit of Worlds — 1 deck(s)
 - M [capacité] choose target nonland permanent card in your graveyard
 - M [capacité] if you haven't cast a spell this turn, you may cast that card
@@ -267,9 +264,6 @@ Couverture : 1530/1747 cartes des 25 decks (87.6 %), 889/1073 cartes uniques (82
 
 ## Grenzo, Havoc Raiser — 1 deck(s)
 - M [déclencheur] spend mana as though it were mana of any color to cast that spell
-
-## Halvar, God of Battle // Sword of the Realms — 1 deck(s)
-- O Creatures you control that are enchanted or equipped have double strike.
 
 ## Hateful Eidolon — 1 deck(s)
 - T Whenever an enchanted creature dies, draw a card for each Aura you controlled that was attached to it.

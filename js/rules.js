@@ -840,8 +840,10 @@
         out.push({ scope: 'all', p: +m[1], t: +m[2], kw: m[3] ? kwList(m[3]) : [] });
       } else if ((m = l.match(/^All creatures have ([a-z ,]+)$/i))) { // Kratos, God of War : « All creatures have haste »
         out.push({ scope: 'all', p: 0, t: 0, kw: kwList(m[1]) });
-      } else if ((m = l.match(/^(?:Equipped|Enchanted) creature gets ([+-]\d+)\/([+-]\d+)(?: and has ([a-z ,]+))?$/i))) {
-        out.push({ scope: 'att', p: +m[1], t: +m[2], kw: m[3] ? kwList(m[3]) : [] });
+      } else if ((m = l.match(/^(?:Equipped|Enchanted) creature gets ([+-]\d+)\/([+-]\d+)(?: and (has|loses) ([a-z ,]+))?$/i))) {
+        out.push(Object.assign({ scope: 'att', p: +m[1], t: +m[2], kw: m[3] === 'has' ? kwList(m[4]) : [] }, m[3] === 'loses' ? { lose: kwList(m[4]) } : {}));
+      } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
+        out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
       } else if ((m = l.match(/^(?:Equipped|Enchanted) creature has ([a-z ,]+)$/i))) {
         out.push({ scope: 'att', p: 0, t: 0, kw: kwList(m[1]) });
       }
@@ -1069,8 +1071,9 @@
         else if (st.scope === 'opp') ok = o.ctrl !== c.ctrl;
         else if (st.scope === 'all') ok = true;
         if (ok && st.withKw) ok = !!(info(s.db, c).kw[st.withKw] || (c.kwTemp || {})[st.withKw]);
+        if (ok && st.attCond) ok = bfCards(s).some((o2) => o2.attachedTo === c.id); // « créatures enchantées ou équipées »
         if (!ok) continue;
-        r.p += st.p; r.t += st.t; for (const k of st.kw) r.kw[k] = true;
+        r.p += st.p; r.t += st.t; for (const k of st.kw) r.kw[k] = true; for (const k of st.lose || []) r.kw[k] = false;
       }
     }
     // Emblèmes à statique continue (fgCont)
