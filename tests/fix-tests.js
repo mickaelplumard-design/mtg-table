@@ -1610,5 +1610,22 @@ t('Curse of Opulence : le contrôleur crée un jeton Or quand le joueur enchant�
   return jetons === 1 ? true : `${jetons} jeton(s) créé(s) (1)`;
 });
 
+// 128. Commander's Plate : protection contre les couleurs absentes de l'identité du commandant
+t('Commander’s Plate : protection sur les couleurs hors identité du commandant', () => {
+  const s = H.game(db);
+  const plate = H.add(s, 'A', k("Commander's Plate"), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[plate].attachedTo = cre;
+  // commandant {G}{W} dans la zone de commandement
+  const cmd = H.add(s, 'A', k('Eidolon of Countless Battles'), 'command');
+  s.cards[cmd].key = k('Eidolon of Countless Battles');
+  s.db[s.cards[cmd].key] = s.db[k('Eidolon of Countless Battles')];
+  const kwo = MT.Rules.kwOf(s, s.cards[cre]);
+  // l'Eidolon coûte {2}{W}{W} : identité blanche → protection sur U, B, R et G, pas sur W
+  const ok = kwo['pro:U'] && kwo['pro:B'] && kwo['pro:R'] && kwo['pro:G'] && !kwo['pro:W'];
+  const v = MT.Rules.pt(s, s.cards[cre]);
+  return ok && v.p >= 5 ? true : `protections : ${Object.keys(kwo).filter((x) => x.startsWith('pro:')).join(',')} | ${v.p}/${v.t}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

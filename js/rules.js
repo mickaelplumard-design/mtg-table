@@ -875,6 +875,9 @@
         out.push({ scope: 'player', noGyEnter: true }); // Soulless Jailer
       } else if (/^Players can't cast noncreature spells from graveyards or exile\.?$/i.test(l)) {
         out.push({ scope: 'player', noGyCast: true }); // Soulless Jailer
+      } else if (/^Equipped creature gets \+(\d+)\/\+(\d+) and has protection from each color that's not in your commander's color identity\.?$/i.test(l)) {
+        const pm = l.match(/^Equipped creature gets \+(\d+)\/\+(\d+)/i);
+        out.push({ scope: 'att', p: pm ? +pm[1] : 0, t: pm ? +pm[2] : 0, proNotCmdr: true }); // Commander's Plate
       } else if ((m = l.match(/^Devour (land )?(\d+)(?: \(|$)/i))) {
         out.push({ scope: 'self', devour: +m[2], devourLand: !!m[1] }); // Devour / Devour land (traité à l'arrivée)
       } else if (/^As (?:CARDNAME|this [a-z]+) enters?, you may have it become a copy of any [a-z]+/i.test(l)) {
@@ -1155,6 +1158,15 @@
             const a = (v) => (v == null ? 0 : fgAmount(s, { ctrl: o.ctrl }, st.sc, v, { me: o, src: o, lki: [] }));
             if (cre) { r.p += a(st.fg.AddPower); r.t += a(st.fg.AddToughness); } for (const k of st.kw) r.kw[k] = true;
           } finally { FX_IN--; }
+          continue;
+        }
+        if (st.proNotCmdr) { // « protection contre chaque couleur absente de l'identité de ton commandant » (Commander's Plate)
+          if (o.attachedTo !== c.id) continue;
+          const pz = s.players[o.ctrl]; const cols = new Set();
+          for (const idc of (pz && pz.zones.command) || []) { const cc = s.cards[idc]; const d = cc && s.db[cc.key];
+            for (const sm of String((d && d.cost) || '').matchAll(/\{([WUBRG])\}/g)) cols.add(sm[1]); }
+          for (const col of ['W', 'U', 'B', 'R', 'G']) if (!cols.has(col)) r.kw['pro:' + col] = true;
+          r.p += st.p || 0; r.t += st.t || 0;
           continue;
         }
         if (st.perKinds) { // « CARDNAME et la créature enchantée gagnent +N/+N par créature et par aura » (Eidolon of Countless Battles)
