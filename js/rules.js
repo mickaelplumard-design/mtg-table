@@ -565,9 +565,11 @@
         && (!p.ValidCause || fgKnown(p.ValidCause)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
         && (!p.ValidMode || String(p.ValidMode).split(',').every((x) => /^(ChangesZone|ChangesZoneAll|Attacks|AttackersDeclared|SpellCast)$/.test(x.trim()))) && /^(Battlefield|Graveyard)?$/.test(p.Origin || '') && /^(Battlefield|Graveyard)?$/.test(p.Destination || '');
       // « Each land is a Swamp in addition… », « As long as your devotion… is less than seven, ~ isn't a creature » : évalué dans sba (card.tyMod)
-      const tyOk = (p) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType) && only(p, ['Mode', 'Affected', 'AddType', 'RemoveType', 'RemoveLandTypes', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+      const tyOk = (p) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor) && only(p, ['Mode', 'Affected', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
         && safe(p.Affected || 'Card.Self') && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare) && cmp2(p.PresentCompare) && safe(p.IsPresent) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
-        && String(p.AddType || '').split(' & ').every((x) => !x.trim() || x.trim() === 'ChosenType' || /^[A-Z][a-z]+$/.test(x.trim())) && (!p.RemoveType || /^(Creature|Artifact|Enchantment)$/.test(p.RemoveType));
+        && String(p.AddType || '').split(' & ').every((x) => !x.trim() || x.trim() === 'ChosenType' || /^[A-Z][a-z]+$/.test(x.trim())) && (!p.RemoveType || /^(Creature|Artifact|Enchantment)$/.test(p.RemoveType))
+        && /^(True)?$/.test(p.RemoveCardTypes || '') && /^(True)?$/.test(p.RemoveCreatureTypes || '') && /^(True)?$/.test(p.RemoveAllAbilities || '') && /^(\d+)?$/.test(p.SetPower || '') && /^(\d+)?$/.test(p.SetToughness || '')
+        && /^((White|Blue|Black|Red|Green|Colorless)( & |,)?)*$/.test(p.SetColor || '') && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim())));
       // « ~'s power and toughness are each equal to … » (CDA) / « Equipped creature has base power and toughness 7/7 »
       const cda = (p) => p.Mode === 'Continuous' && (p.SetPower || p.SetToughness) && only(p, ['Mode', 'Affected', 'CharacteristicDefining', 'SetPower', 'SetToughness', 'Description', 'EffectZone'])
         && (p.CharacteristicDefining === 'True' ? (!p.Affected || p.Affected === 'Card.Self') && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v) || fgAmountOk(sc, v))
@@ -927,7 +929,7 @@
     if (!c || !c.key) return EMPTY;
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
-    const k = base + (c.back ? '#b' : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + c.tyMod.add + '|' + c.tyMod.rm + '|' + c.tyMod.rmLand : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
+    const k = base + (c.back ? '#b' : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
     const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '');
     if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
@@ -950,6 +952,9 @@
     }
     if (c.tyMod) { // types changés par une statique Forge (Urborg, Blood Moon, dieux de Theros…)
       let [sup, sub] = String(f.type || '').split(/\s+—\s+/); sub = sub || '';
+      if (c.tyMod.rmCard) sup = sup.split(/\s+/).filter((x) => /^(Legendary|Basic|Snow|World)$/.test(x)).join(' '); // types de carte retirés (les super-types restent)
+      if (c.tyMod.rmCre || c.tyMod.rmCard) sub = sub.split(' ').filter((x) => x && !FG_CTYPES.has(x.toLowerCase()) && !c.tyMod.rmCard).join(' ');
+      if (c.tyMod.p != null) f.power = String(c.tyMod.p); if (c.tyMod.t != null) f.toughness = String(c.tyMod.t);
       if (c.tyMod.rm) { sup = sup.replace(new RegExp('\\s*\\b' + c.tyMod.rm + '\\b'), '').trim(); if (c.tyMod.rm === 'Creature') sub = sub.split(' ').filter((x) => !FG_CTYPES.has(x.toLowerCase())).join(' '); }
       if (c.tyMod.rmLand) { sub = sub.split(' ').filter((x) => !/^(Plains|Island|Swamp|Mountain|Forest|Desert|Gate|Lair|Locus|Mine|Power-Plant|Tower|Urza's|Cave|Sphere|Town)$/.test(x)).join(' '); f.text = ''; }
       for (const x of String(c.tyMod.add || '').split(',').filter(Boolean)) {
@@ -992,9 +997,10 @@
     if (c.bkTxt) text += '\n' + c.bkTxt;
     if (c.giftP != null) text = giftPerm(text, c.giftP); // promesse du cadeau // Backup : capacités gagnées jusqu'à la fin du tour
     if (c.mutK) for (const k2 of c.mutK) if (db[k2]) text += '\n' + clean(db[k2].text || '', db[k2].name); // mutation : toutes les capacités du dessous
-    const dsc = dt || db[base]; const fst = forgeStatics(dsc, f.name, text); const otx = fst.drop.length ? lines2(text).filter((x) => !fst.drop.includes(x)).join('\n') : text;
+    if (c.tyMod && c.tyMod.noAb) text = ''; // 613.1f : perd toutes ses capacités
+    const dsc = c.tyMod && c.tyMod.noAb ? null : (dt || db[base]); const fst = forgeStatics(dsc, f.name, text); const otx = fst.drop.length ? lines2(text).filter((x) => !fst.drop.includes(x)).join('\n') : text;
     const r = { src: db[base], type, name: f.name, text, cost: f.cost || '', power: f.power, toughness: f.toughness, loyalty: f.loyalty,
-      kw: parseKw(otx), trig: forgeTriggers(dsc, f.name, text, parseTriggers(text)), acts: forgeActs(dsc, f.name, parseActs(text)), statics: parseStatics(otx), rmods: parseRuleMods(otx) };
+      kw: Object.assign(parseKw(otx), ...((c.tyMod && c.tyMod.kw) || []).map((k) => { const x = fgKwKey(k); return x ? { [x]: true } : {}; })), trig: forgeTriggers(dsc, f.name, text, parseTriggers(text)), acts: dsc ? forgeActs(dsc, f.name, parseActs(text)) : parseActs(text), statics: parseStatics(otx), rmods: parseRuleMods(otx) };
     r.statics = r.statics.concat(fst.statics); r.rmods = r.rmods.concat(fst.rmods); r.fgCov = fst.lines;
     cache[kt] = r; return r;
   }
@@ -1233,6 +1239,7 @@
   // Unités de mana que produit une source en s'engageant ({T}: Add …), ou null.
   // Couleurs d'un permanent (d'après son coût de mana, ou la couleur indiquée pour les jetons)
   function permColors(s, o) {
+    if (o.tyMod && o.tyMod.col != null) return o.tyMod.col.split(''); // 613.1d : couleur fixée par un effet
     const d = s.db[o.key] || {}; const out = new Set();
     const cost = (o.back && d.faces && d.faces[1] ? d.faces[1].cost : d.cost) || '';
     for (const m of String(cost).matchAll(/\{([^}]+)\}/g)) for (const ch of m[1]) if ('WUBRG'.includes(ch)) out.add(ch);
@@ -5828,13 +5835,16 @@
     let ch = false;
     for (const c of bfCards(s)) {
       if (!src.length && !c.tyMod) continue;
-      const add = []; let rm = null, rmLand = false;
+      const add = []; let rm = null, rmLand = false, rmCard = false, rmCre = false, noAb = false, col = null, sp = null, st2 = null; const kw = [];
       for (const [o, st] of src) {
         const p = st.fg; if (!fgValid(s, o, p.Affected || 'Card.Self', { card: c }) || !fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
         for (const x of String(p.AddType || '').split(' & ').map((y) => y.trim()).filter(Boolean)) { const T = x === 'ChosenType' ? o.chosenType : x; if (T && !add.includes(T)) add.push(T); }
         if (p.RemoveType) rm = p.RemoveType; if (p.RemoveLandTypes === 'True') rmLand = true;
+        if (p.RemoveCardTypes === 'True') rmCard = true; if (p.RemoveCreatureTypes === 'True') rmCre = true; if (p.RemoveAllAbilities === 'True') noAb = true;
+        if (p.SetColor) col = String(p.SetColor).split(/ & |,/).map((x) => FG_COL[x.trim().toLowerCase()]).filter(Boolean).join('');
+        if (p.SetPower != null) sp = +p.SetPower; if (p.SetToughness != null) st2 = +p.SetToughness; if (p.AddKeyword) for (const k of String(p.AddKeyword).split(' & ')) kw.push(k.trim());
       }
-      const m = add.length || rm || rmLand ? { add: add.join(','), rm, rmLand } : null;
+      const m = add.length || rm || rmLand || rmCard || rmCre || noAb || col != null || sp != null || st2 != null || kw.length ? { add: add.join(','), rm, rmLand, rmCard, rmCre, noAb, col, p: sp, t: st2, kw } : null;
       if (JSON.stringify(m) !== JSON.stringify(c.tyMod || null)) { c.tyMod = m; ch = true; }
     }
     return ch;
