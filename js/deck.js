@@ -153,11 +153,12 @@
     const typeOf = (d) => d.type || '';
     const txtOf = (d) => d.text || '';
     const isBg = (d) => /Legendary/.test(typeOf(d)) && /\bBackground\b/.test(typeOf(d));
-    const canCmd = (d) => (/Legendary/.test(typeOf(d)) && /Creature/.test(typeOf(d))) || /can be your commander/i.test(txtOf(d));
+    // 903.3 : créature légendaire, ou Véhicule / Vaisseau légendaire avec force et endurance (Edge of Eternities)
+    const canCmd = (d) => (/Legendary/.test(typeOf(d)) && (/Creature/.test(typeOf(d)) || (/\b(Vehicle|Spacecraft)\b/.test(typeOf(d)) && d.power != null))) || /can be your commander/i.test(txtOf(d));
     if (cmdN > 2) errors.push(`${cmdN} commandants : 2 au maximum.`);
     if (cmds.some((c) => c.n > 1)) errors.push('Un commandant ne peut être présent qu’en un seul exemplaire.');
     if (cmdN === 1) {
-      if (!canCmd(D[0])) errors.push(`${nm(cmds[0].key)} ne peut pas être commandant (il faut une créature légendaire).`);
+      if (!canCmd(D[0])) errors.push(`${nm(cmds[0].key)} ne peut pas être commandant (il faut une créature légendaire, ou un véhicule / vaisseau légendaire avec force et endurance).`);
     } else if (cmdN === 2 && cmds.length === 2) {
       const [a, b] = D;
       const pw = (d) => { const m = txtOf(d).match(/\bPartner with ([^\n(]+)/); return m ? m[1].trim() : null; };
@@ -173,7 +174,7 @@
       if (ff(a) && ff(b)) ok = true;
       if ((chooseBg(a) && isBg(b) && canCmd(a)) || (chooseBg(b) && isBg(a) && canCmd(b))) ok = true;
       if ((companion(a) && doctor(b)) || (companion(b) && doctor(a))) ok = true;
-      for (let i = 0; i < 2; i++) if (!canCmd(D[i]) && !isBg(D[i])) errors.push(`${nm(cmds[i].key)} ne peut pas être commandant (il faut une créature légendaire).`);
+      for (let i = 0; i < 2; i++) if (!canCmd(D[i]) && !isBg(D[i])) errors.push(`${nm(cmds[i].key)} ne peut pas être commandant (il faut une créature légendaire, ou un véhicule / vaisseau légendaire avec force et endurance).`);
       if (!ok) errors.push(`${nm(cmds[0].key)} et ${nm(cmds[1].key)} ne peuvent pas être commandants ensemble (il faut « partenaire », « amis pour toujours », « choisissez un passé » ou « compagnon du Docteur »).`);
     }
     // Identité de couleur : chaque carte ne doit utiliser que les couleurs du (des) commandant(s)

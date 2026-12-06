@@ -196,8 +196,10 @@
   function getName() {
     const n = nameInput.value.trim();
     if (!n) { $('#homeStatus').textContent = 'Choisis d’abord un pseudo.'; nameInput.focus(); return null; }
-    LS.set('mt.name', n); return n;
+    LS.set('mt.name', n); return pubN(n);
   }
+  // « (admin) » reste dans le pseudo enregistré (droits d'édition) mais n'est jamais montré aux autres
+  function pubN(n) { return String(n || '').replace(/\s*\(admin\)\s*$/i, '').trim() || String(n || ''); }
   let lastStatus = ['', ''];
   function status(text, kind) {
     lastStatus = [text, kind];
@@ -363,7 +365,7 @@
       const p = V.players[pid];
       return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}"><span class="dot" style="background:${p.color}"></span>
         <span class="grow"><b>${esc(p.name)}</b>${pid === V.order[0] ? ' <span class="muted">(hôte)</span>' : ''}</span>
-        <span class="muted" ${p.deck ? `data-pdeck="${esc(pid)}"` : ''}>${p.deck ? '🃏 ' + esc(p.deck.name) + (p.deck.author ? ' par ' + esc(p.deck.author) : '') + (V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : '') : 'pas encore de deck'}</span></li>`;
+        <span class="muted" ${p.deck ? `data-pdeck="${esc(pid)}"` : ''}>${p.deck ? '🃏 ' + esc(p.deck.name) + (p.deck.author ? ' par ' + esc(pubN(p.deck.author)) : '') + (V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : '') : 'pas encore de deck'}</span></li>`;
     }).join('');
     const hc = $('#hostControls');
     if (isHost()) {
@@ -423,13 +425,13 @@
     // Filtre : mes decks (créés ici ou avec mon pseudo) / tous / decks d'un joueur
     const myName = LS.get('mt.name', '') || (me() && me().name) || '';
     const isMine = (d) => Lib.owns(d, myName);
-    const authors = [...new Map(all.filter((d) => d.author && !isMine(d)).map((d) => [norm(d.author), d.author])).values()].sort((a, b) => norm(a).localeCompare(norm(b)));
+    const authors = [...new Map(all.filter((d) => d.author && !isMine(d)).map((d) => [norm(pubN(d.author)), pubN(d.author)])).values()].sort((a, b) => norm(a).localeCompare(norm(b)));
     const selEl = $('#deckWho'); const prevWho = selEl.value || LS.get('mt.deckWho', 'mine');
     const opts = '<option value="mine">Mes decks</option><option value="all">Tous les decks</option>' + authors.map((a) => `<option value="a:${esc(norm(a))}">Decks de ${esc(a)}</option>`).join('');
     if (selEl.dataset.opts !== opts) { selEl.innerHTML = opts; selEl.dataset.opts = opts; selEl.value = prevWho; if (selEl.value !== prevWho) selEl.value = 'mine'; }
     const who = selEl.value;
     const inUse = {}; if (V) for (const pid of V.order) { const p = V.players[pid]; if (p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push(p.name); }
-    const list = all.filter((d) => (who === 'all' || (who === 'mine' ? isMine(d) : norm(d.author) === who.slice(2))) && (!q || norm(d.name).includes(q) || norm(d.author).includes(q)))
+    const list = all.filter((d) => (who === 'all' || (who === 'mine' ? isMine(d) : norm(pubN(d.author)) === who.slice(2))) && (!q || norm(d.name).includes(q) || norm(d.author).includes(q)))
       .sort((a, b) => (b.id === sel) - (a.id === sel) || isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
     $('#deckCount').textContent = `(${all.length})`;
     // 🎲 Deck au hasard parmi ceux du filtre choisi (Mes decks, Tous, Decks de …)
@@ -450,7 +452,7 @@
       const cmds = d.cards.filter((e) => e.cmd).map((e) => (d.db[e.key] || {}).nameFr || (d.db[e.key] || {}).name).filter(Boolean);
       const cmdTxt = cmds.length ? '' : (d.count >= 90 || (V && V.cmdMode) ? ' · <span class="warn">⚠ pas de commandant</span>' : '');
       return `<li class="${d.id === sel ? 'sel' : ''} ${inUse[d.id] ? 'inuse' : ''}" data-deck="${esc(d.id)}">
-        <span class="grow"><b>${esc(d.name)}</b>${statsHTML(d.id)} <span class="by">par <b>${esc(d.author || '?')}</b>${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
+        <span class="grow"><b>${esc(d.name)}</b>${statsHTML(d.id)} <span class="by">par <b>${esc(pubN(d.author) || '?')}</b>${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
         <button class="small ${d.id === sel ? 'primary' : ''}" data-pick="${d.id}">${d.id === sel ? 'Choisi ✓' : 'Choisir'}</button>
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
         ${mine ? `<button class="small ghost" data-del="${d.id}" title="Supprimer (pour tout le monde)">🗑</button>` : ''}</li>`;
@@ -538,7 +540,7 @@
           if (!confirm('Deck Commander non valide :\n\n• ' + chk.errors.join('\n• ') + '\n\nImporter quand même ?')) return;
         }
       }
-      const author = LS.get('mt.name', '') || (me() && me().name) || 'Anonyme';
+      const author = pubN(LS.get('mt.name', '') || (me() && me().name) || 'Anonyme');
       const deck = MT.Lib.add({ name, author, text, cards: res.cards, db: res.db });
       if (net && net.shareDecks) net.shareDecks([deck]);
       pickDeck(deck);
@@ -1449,7 +1451,7 @@
         <div class="muted" style="font-size:13px">On ne peut rien jouer tant que tout le monde n’a pas gardé sa main.</div>`;
     }
     else if (targeting) h = `🎯 Cibles pour <b>${esc(targeting.name)}</b> (${targeting.list.length}/${targeting.n}) : clique sur le nom d'un joueur, une carte ou un sort de la pile.
-      <button class="small primary" data-top="tgtOk">Valider</button><button class="small" data-top="tgtNone">Sans cible</button>`;
+      <button class="small primary" data-top="tgtOk">Valider</button><button class="small" data-top="tgtNone">Sans cible</button><button class="small ghost" data-top="tgtList">📋 Cibles possibles</button>`;
     else if (myChoice()) {
       const ch = myChoice();
       h = ch.kind === 'discard' ? `🗑 Défausse <b>${ch.n}</b> carte(s)${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur des cartes de ta main.`
@@ -1488,6 +1490,7 @@
   function startTargeting(it) {
     targeting = { sid: it.sid, n: it.nT || 1, list: [], name: cname(it.key) };
     renderGame();
+    if (!modal) openModal({ type: 'targets' }); // fenêtre des cibles possibles (on peut aussi cliquer sur le plateau)
   }
   function toggleTarget(tg) {
     const k = JSON.stringify(tg);
@@ -1499,7 +1502,7 @@
   function finishTargets(ok) {
     if (!targeting) return;
     act({ type: 'setTargets', sid: targeting.sid, targets: ok ? targeting.list : [] });
-    targeting = null; renderGame();
+    targeting = null; if (modal && modal.type === 'targets') closeModal(); renderGame();
   }
   document.addEventListener('change', (e) => {
     if (e.target.id === 'pmode') { act({ type: 'pmode', mode: e.target.value }); }
@@ -1993,6 +1996,7 @@
       case 'confirmBlock': selBlocker = null; act({ type: 'confirmBlock' }); break;
       case 'tgtOk': finishTargets(true); break;
       case 'tgtNone': finishTargets(false); break;
+      case 'tgtList': if (targeting) openModal({ type: 'targets' }); break;
       case 'untap': if (strict()) toast('Tes permanents se dégagent tout seuls au début de ton tour.'); else act({ type: 'untapAll' }); break;
       case 'undo': act({ type: 'undo' }); break;
       case 'undoYes': act({ type: 'undoAnswer', yes: true }); break;
@@ -2294,6 +2298,13 @@
   $('#modalWrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'modalWrap') closeModal(); });
   $('#modal').addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) { const back = modal && modal.back; closeModal(); if (back) openModal(back); return; }
+    if (modal && modal.type === 'targets') {
+      e.stopPropagation();
+      if (e.target.closest('[data-tgok]')) { finishTargets(true); return; }
+      if (e.target.closest('[data-tgnone]')) { finishTargets(false); return; }
+      const t = e.target.closest('[data-tgc]'); if (t && targeting) { toggleTarget(JSON.parse(t.dataset.tgc)); if (modal && modal.type === 'targets') renderModal(); }
+      return;
+    }
     if (modal && modal.type === 'cmdPick') {
       const pk = e.target.closest('[data-pk]');
       if (pk) { const k = pk.dataset.pk; if (modal.sel.has(k)) modal.sel.delete(k); else if (modal.sel.size < 2) modal.sel.add(k); else toast('2 commandants maximum.'); renderModal(); return; }
@@ -2321,6 +2332,7 @@
     }
     if (modal && modal.type === 'deckView') {
       if (e.target.closest('[data-dvedit]')) { modal.edit = !modal.edit; renderModal(); return; }
+      if (e.target.closest('[data-dvren]')) { const nm = prompt('Nouveau nom du deck :', modal.deck.name || ''); if (nm && nm.trim() && nm.trim() !== modal.deck.name) { deckEditSave({ name: nm.trim().slice(0, 80) }); renderDeckList(); toast('Deck renommé.'); } return; }
       if (e.target.closest('[data-dvadd]')) { deckEditAdd(); return; }
       const bm = e.target.closest('[data-dvm]'), bp = e.target.closest('[data-dvp]'), bc = e.target.closest('[data-dvc]');
       if (bm || bp || bc) {
@@ -2379,6 +2391,20 @@
 
   function renderModal(first) {
     const box = $('#modal');
+    if (modal.type === 'targets') {
+      if (!targeting) { closeModal(); return; }
+      const cands = MT.Rules.tgtCands(V, PID, targeting.sid); const sel = (x) => targeting.list.some((y) => JSON.stringify(y) === JSON.stringify(x));
+      const who = (c) => { const ctl = V.players[c.ctrl], own = V.players[c.owner]; return `à ${esc(ctl ? ctl.name : '?')}${own && c.owner !== c.ctrl ? ` <span class="muted">(propriétaire : ${esc(own.name)})</span>` : ''}`; };
+      const pl = cands.filter((x) => x.pid), cs = cands.filter((x) => x.id && V.cards[x.id]), st = cands.filter((x) => x.sid).map((x) => [x, V.stack.find((o) => o.sid === x.sid)]).filter(([, o]) => o);
+      // regroupées par contrôleur, moi d'abord
+      cs.sort((a, b) => (V.cards[a.id].ctrl === PID ? 0 : 1) - (V.cards[b.id].ctrl === PID ? 0 : 1) || V.order.indexOf(V.cards[a.id].ctrl) - V.order.indexOf(V.cards[b.id].ctrl));
+      box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3><button class="small primary" data-tgok>Valider</button><button class="small" data-tgnone>Sans cible</button><button data-close>Fermer</button></div>
+        <div class="mb">${!cands.length ? '<span class="muted">Aucune cible légale.</span>' : ''}
+        ${pl.length ? `<div class="row">${pl.map((x) => `<button class="${sel(x) ? 'primary' : 'ghost'}" data-tgc='${esc(JSON.stringify(x))}'>👤 ${esc(V.players[x.pid].name)} (${V.players[x.pid].life} PV)</button>`).join('')}</div>` : ''}
+        ${st.length ? `<div class="row">${st.map(([x, o]) => `<button class="${sel(x) ? 'primary' : 'ghost'}" data-tgc='${esc(JSON.stringify(x))}'>📜 ${esc(cname(o.key))} <span class="muted">(pile, ${esc((V.players[o.ctrl] || {}).name || '?')})</span></button>`).join('')}</div>` : ''}
+        <div class="grid">${cs.map((x) => `<div class="tgc ${sel(x) ? 'sel' : ''}" data-tgc='${esc(JSON.stringify(x))}' style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:3px;border-radius:8px;${sel(x) ? 'outline:3px solid var(--accent);' : ''}">${cardHTML(x.id, 'grid')}<span style="font-size:12px;text-align:center;max-width:140px">${who(V.cards[x.id])}</span></div>`).join('')}</div></div>`;
+      return;
+    }
     if (modal.type === 'zone') {
       const p = V.players[modal.pid]; const ids = p.zones[modal.zone].slice().reverse();
       const hadFocus = document.activeElement && document.activeElement.id === 'libQ';
@@ -2430,7 +2456,7 @@
       const dk = MT.Lib.get(modal.deckId); if (!dk) { closeModal(); return; }
       const db = dk.db || {};
       if (!modal.sel) modal.sel = new Set(dk.cards.filter((e) => e.cmd).map((e) => e.key));
-      const isCand = (k) => { const d = db[k] || {}; return (/\bLegendary\b/.test(d.type || '') && /\b(Creature|Planeswalker)\b/.test(d.type || '')) || /can be your commander/i.test(d.text || '') || /\bBackground\b/.test(d.type || ''); };
+      const isCand = (k) => { const d = db[k] || {}; return (/\bLegendary\b/.test(d.type || '') && (/\b(Creature|Planeswalker)\b/.test(d.type || '') || (/\b(Vehicle|Spacecraft)\b/.test(d.type || '') && d.power != null))) || /can be your commander/i.test(d.text || '') || /\bBackground\b/.test(d.type || ''); };
       const keys = [...new Set(dk.cards.map((e) => e.key))].filter((k) => modal.all || isCand(k) || modal.sel.has(k));
       box.innerHTML = `<div class="mh"><h3>👑 Commandant de « ${esc(dk.name)} »</h3><button data-close>Annuler</button></div>
         <div class="mb"><p class="muted" style="margin-top:0">Clique sur ton commandant (2 maximum : partenaires, historique…). Il sera placé dans la zone de commandement au début de la partie.</p>
@@ -2451,7 +2477,7 @@
       const edit = mine && modal.edit;
       const groups = [['Commandant', null], ['Créatures', 'Creature'], ['Planeswalkers', 'Planeswalker'], ['Éphémères', 'Instant'], ['Rituels', 'Sorcery'], ['Artefacts', 'Artifact'], ['Enchantements', 'Enchantment'], ['Terrains', 'Land'], ['Autres', '']];
       const seen = new Set(); const parts = [];
-      const canCmd = (d) => (/Legendary/.test(d.type || '') && /Creature|Planeswalker/.test(d.type || '')) || /can be your commander/i.test(d.text || '') || /\bBackground\b/.test(d.type || '');
+      const canCmd = (d) => (/Legendary/.test(d.type || '') && (/Creature|Planeswalker/.test(d.type || '') || (/Vehicle|Spacecraft/.test(d.type || '') && d.power != null))) || /can be your commander/i.test(d.text || '') || /\bBackground\b/.test(d.type || '');
       for (const [label, ty] of groups) {
         const rows = dk.cards.filter((e) => !seen.has(e) && (ty === null ? e.cmd : ty === '' ? true : !e.cmd && new RegExp('\\b' + ty + '\\b').test((db[e.key] || {}).type || '')));
         rows.forEach((e) => seen.add(e));
@@ -2465,7 +2491,7 @@
       }
       const chk = MT.Deck.checkCommander(dk.cards, db);
       const errs = dk.cards.some((e) => e.cmd) || (dk.count || 0) >= 90 ? chk.errors : [];
-      box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="muted">par ${esc(dk.author || '?')}</span></h3>${mine ? `<button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '✏ Modifier'}</button>` : ''}<button data-close>Fermer</button></div>
+      box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="muted">par ${esc(pubN(dk.author) || '?')}</span></h3>${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">✎ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '✏ Modifier'}</button>` : ''}<button data-close>Fermer</button></div>
         <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><span class="muted" id="dvAddSt"></span></div>` : ''}
         ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : (dk.cards.some((e) => e.cmd) ? '<div class="status ok">✓ Deck valide (100 cartes, identité de couleur, un seul exemplaire par carte).</div>' : '')}
         <div class="dv">${parts.join('')}</div></div>`;
