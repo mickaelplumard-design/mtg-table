@@ -975,5 +975,19 @@ t('Training Grounds : {2} de moins sur les capacités activées des créatures',
   return sans.ok === false && avec.ok === true ? true : `sans → « ${sans.why} », avec → ok=${avec.ok}`;
 });
 
+// 83. Puresteel Paladin : métalforge → équiper {0}
+t('Puresteel Paladin : équiper gratuit avec trois artefacts, payant sinon', () => {
+  const s = H.game(db);
+  const epee = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  const idx = (MT.Rules.info(s.db, s.cards[epee]).acts || []).findIndex((a) => a.equip);
+  if (idx < 0) return 'capacité d’équipement introuvable';
+  const pal = H.add(s, 'A', k('Puresteel Paladin'), 'battlefield');
+  const deux = H.add(s, 'A', k('Colossus Hammer'), 'battlefield'); // 2 artefacts en tout
+  const avant = MT.Rules.activateCheck(s, 'A', epee, idx, {});
+  H.add(s, 'A', k('Colossus Hammer'), 'battlefield'); // 3e artefact
+  const apres = MT.Rules.activateCheck(s, 'A', epee, idx, {});
+  return avant.ok === false && apres.ok === true ? true : `2 artefacts → ok=${avant.ok}, 3 artefacts → ok=${apres.ok}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

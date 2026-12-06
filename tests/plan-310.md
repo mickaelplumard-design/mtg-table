@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1571/1747 cartes des 25 decks (89.9 %), 917/1073 cartes uniques (85.5 %).
-156 cartes concernées, 210 problèmes distincts.
+Couverture : 1573/1747 cartes des 25 decks (90 %), 918/1073 cartes uniques (85.6 %).
+155 cartes concernées, 209 problèmes distincts.
 
 ## Painful Truths — 3 deck(s)
 - M converge — You draw X cards
@@ -46,9 +46,6 @@ Couverture : 1571/1747 cartes des 25 decks (89.9 %), 917/1073 cartes uniques (85
 ## Opposition Agent — 2 deck(s)
 - O You control your opponents while they're searching their libraries.
 - O While an opponent is searching their library, they exile each card they find. You may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them.
-
-## Puresteel Paladin — 2 deck(s)
-- O Metalcraft — Equipment you control have equip {0} as long as you control three or more artifacts.
 
 ## Rivaz of the Claw — 2 deck(s)
 - M [déclencheur] it gains "When CARDNAME dies, exile it."

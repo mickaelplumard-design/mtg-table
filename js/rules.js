@@ -869,6 +869,9 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if ((m = l.match(/^(?:Metalcraft — )?Equipment you control have equip \{(\d+)\}(?: as long as you control (\w+) or more artifacts)?/i))) {
+        const NA = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
+        out.push({ scope: 'player', equipOverride: +m[1], needArtifacts: m[2] ? (NA[m[2].toLowerCase()] || +m[2] || 0) : null }); // Puresteel Paladin
       } else if ((m = l.match(/^Activated abilities of creatures you control cost \{(\d+)\} less to activate/i))) {
         out.push({ scope: 'player', actReduce: +m[1] }); // Training Grounds (plancher : 1 mana, géré par planPay)
       } else if (/^During your turn, you may activate equip abilities any time you could cast an instant\.?$/i.test(l)) {
@@ -7332,7 +7335,15 @@
     }
     const loyD = ab.loyalty != null ? ab.loyalty : ab.loyX ? -(opts.x || 0) : 0;
     if ((ab.loyalty !== undefined || ab.loyX) && (c.counters['loyauté'] || 0) + loyD < 0) return { ok: false, why: 'Pas assez de loyauté sur §0.' };
-    const manaPart = (ab.cost.match(/\{[^}]+\}/g) || []).filter((x) => x !== '{T}' && x !== '{Q}').join('');
+    let manaPart = (ab.cost.match(/\{[^}]+\}/g) || []).filter((x) => x !== '{T}' && x !== '{Q}').join('');
+    // « Equipment you control have equip {0} as long as you control three or more artifacts » (Puresteel Paladin)
+    if (ab.equip) {
+      const arts = bfCards(s).filter((o) => o.ctrl === pid && /\bArtifact\b/.test(info(s.db, o).type)).length;
+      for (const o of bfCards(s)) {
+        if (o.ctrl !== pid) continue;
+        for (const st of info(s.db, o).statics) if (st.equipOverride != null && (st.needArtifacts == null || arts >= st.needArtifacts)) manaPart = `{${st.equipOverride}}`;
+      }
+    }
     let plan = null;
     // « This ability costs {1} less to activate for each legendary creature you control » (Boseiju, Otawara…)
     let red = 0; const rm = ab.effect.match(/This ability costs \{(\d+)\} less to activate for each (.+?) you control/i);
