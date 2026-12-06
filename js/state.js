@@ -122,6 +122,7 @@
     }
     const fireMove = () => { if (MT.Rules) MT.Rules.onMove(s, c, from.zone, to.zone); };
     if (from.zone === 'battlefield' && to.zone === 'exile' && s.phase === 'game' && MT.Rules && MT.Rules.cantExile && MT.Rules.cantExile(s, c)) { log(s, actor, `§0 ne peut pas être exilé(e).`, [c.key]); return; }
+    if (from.zone === 'battlefield' && s.turn && s.players[c.ctrl]) s.players[c.ctrl].revoltT = s.turn.n; // Révolte
     c.zT = s.turn ? s.turn.n : 0; c.zFrom = from.zone; c.exBy = to.zone === 'exile' ? s.resSrc || null : null; // « entered this turn from … », « exiled with »
     if (from.zone === 'battlefield' && to.zone === 'graveyard' && s.turn) { if (!s.gyBf || s.gyBf.n !== s.turn.n) s.gyBf = { n: s.turn.n, k: 0 }; s.gyBf.k++; } // Gravestorm (jetons compris)
     if (from.zone === 'battlefield' && to.zone === 'battlefield') c.sick = true;
