@@ -12,8 +12,8 @@
   };
   const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
   const KW = ['flying', 'reach', 'vigilance', 'trample', 'deathtouch', 'lifelink', 'first strike', 'double strike', 'menace', 'indestructible',
-    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate'];
-  const KW_FR = { flying: 'vol', reach: 'portée', vigilance: 'vigilance', trample: 'piétinement', deathtouch: 'contact mortel', lifelink: 'lien de vie',
+    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'skulk', 'shadow', 'horsemanship', 'split second'];
+  const KW_FR = { shadow: 'ombre', horsemanship: 'équitation', toxic: 'toxique', flying: 'vol', reach: 'portée', vigilance: 'vigilance', trample: 'piétinement', deathtouch: 'contact mortel', lifelink: 'lien de vie',
     'first strike': 'initiative', 'double strike': 'double initiative', menace: 'menace', indestructible: 'indestructible', haste: 'célérité',
     defender: 'défenseur', infect: 'infection', hexproof: 'défense talismanique', shroud: 'linceul', flash: 'flash', wither: 'flétrissure', prowess: 'prouesse', fear: 'peur', intimidate: 'intimidation' };
   const ALL5 = ['W', 'U', 'B', 'R', 'G'];
@@ -66,8 +66,10 @@
     const kw = {};
     for (const line of text.split('\n')) {
       const parts = line.toLowerCase().replace(/\.$/, '').split(/,\s*|;\s*/).map((p) => p.trim()).filter(Boolean);
-      const isKw = (p) => KW.some((k) => p === k || p.startsWith(k + ' ')) || /^(ward|protection|equip|enchant|.*walk$|cumulative|kicker|flashback|cycling|cascade)/.test(p);
+      const isKw = (p) => KW.some((k) => p === k || p.startsWith(k + ' ')) || /^(ward|protection|equip|enchant|.*walk$|cumulative|kicker|flashback|cycling|cascade|toxic \d+$)/.test(p);
       if (parts.length && parts.every(isKw)) for (const p of parts) { const k = KW.find((k) => p === k || p.startsWith(k + ' ')); if (k) kw[k] = true;
+        const tx = p.match(/^toxic (\d+)$/); if (tx) kw.toxic = (+kw.toxic || 0) + +tx[1]; // Toxique N (702.164)
+        const lw = p.match(/^(plains|island|swamp|mountain|forest|desert|nonbasic land|legendary land|snow land|artifact land)walk$/); if (lw) kw['walk:' + lw[1]] = true; // traversée de terrain (702.14)
         const pm = p.match(/^protection from (.+)$/); if (pm) for (const w of pm[1].split(/,? and from |, from |, | and /)) { const x = PRO_W[w.trim()]; if (x) kw['pro:' + x] = true; } }
     }
     if (/CARDNAME can't block/i.test(text)) kw.cantBlock = true;
@@ -79,6 +81,14 @@
   }
   // Lignes logiques : les puces « • » d'un « choose one — » restent avec leur ligne.
   function lines2(text) { const out = []; for (const l of String(text).split('\n')) { if (/^•/.test(l.trim()) && out.length) out[out.length - 1] += '\n' + l.trim(); else out.push(l); } return out; }
+  // Mots-clés déclencheurs → leur texte de règles (lu ensuite par les motifs habituels)
+  function kwRules(line) { let m;
+    if ((m = line.match(/^Afterlife (\d+)(?: \(|$)/))) return [`When CARDNAME dies, create ${m[1] === '1' ? 'a 1/1 white and black Spirit creature token' : m[1] + ' 1/1 white and black Spirit creature tokens'} with flying.`];
+    if (/^Battle cry(?: \(|$)/.test(line)) return ['Whenever CARDNAME attacks, each other attacking creature gets +1/+0 until end of turn.'];
+    if ((m = line.match(/^Afflict (\d+)(?: \(|$)/))) return [`Whenever CARDNAME becomes blocked, defending player loses ${m[1]} life.`];
+    if (/^Living weapon(?: \(|$)/.test(line)) return ['When CARDNAME enters, create a 0/0 black Phyrexian Germ creature token. Attach CARDNAME to that token.'];
+    if ((m = line.match(/^Bushido (\d+)(?: \(|$)/))) return [`Whenever CARDNAME blocks or becomes blocked, it gets +${m[1]}/+${m[1]} until end of turn.`];
+    return null; }
   function parseTriggers(text) {
     const out = [];
     for (let line of lines2(text)) {
@@ -86,6 +96,7 @@
       const hide = line.match(/^Hideaway (\d+)/i); // Dissimulation : capacité d'arrivée (texte de rappel)
       if (hide) { out.push({ ev: 'etb', f: {}, cond: 'When CARDNAME enters', eff: `Look at the top ${hide[1]} cards of your library. Exile one of them face down. Put the rest on the bottom of your library in a random order.`, text: line }); continue; }
       // Mots-clés = capacités déclenchées (texte de rappel)
+      const kx = kwRules(line); if (kx) { for (const l2 of kx) out.push(...parseTriggers(l2).map((o) => Object.assign(o, { text: line }))); continue; }
       const kt = line.match(/^(Annihilator|Mobilize|Vanishing) (\d+)(?: \(|$)/);
       if (kt) {
         const n = kt[2], atk = { ev: 'attacks', f: {}, cond: 'Whenever CARDNAME attacks', text: line };
@@ -111,6 +122,7 @@
       if (self && /\benters\b/.test(cond) && !/another/.test(cond)) evs.push('etb');
       if (self && /\battacks\b/.test(cond)) evs.push('attacks');
       if (self && /\bblocks\b/.test(cond)) evs.push('blocks');
+      if (self && /becomes blocked/.test(cond)) evs.push('blocked');
       if (self && (/\bdies\b/.test(cond) || /put into a graveyard from the battlefield/.test(cond))) evs.push('dies');
       if (self && /deals combat damage to a player/.test(cond)) evs.push('cdmg');
       let w;
@@ -634,6 +646,8 @@
     for (const line of lines2(text)) {
       const eq = line.match(/^Equip (\{[^}]+\}(?:\{[^}]+\})*)\.?$/i);
       if (eq) { out.push({ cost: eq[1], effect: 'Attach CARDNAME to target creature you control.', equip: true, sorcery: true, tap: false, mana: false }); continue; }
+      const ol = line.match(/^Outlast (\{[^}]+\}(?:\{[^}]+\})*)/i); // 702.107
+      if (ol) { out.push({ cost: ol[1] + ', {T}', effect: 'Put a +1/+1 counter on CARDNAME.', sorcery: true, tap: true, mana: false, payLife: 0 }); continue; }
       const m = line.match(/^([^:"]{1,90}):\s*([\s\S]+)$/);
       if (!m) continue;
       const cost = m[1].trim();
@@ -743,7 +757,8 @@
       // lus ailleurs : kickerCost / onEnter
       if (/^(Multikicker|Offspring) \{|^CARDNAME enters(?: the battlefield)? with an? [a-z+\/1-]+ counter on it for each time it was kicked/i.test(l)) out.push({ k: 'noop' });
       // Mots-clés lus comme déclencheurs (parseTriggers)
-      if (/^(Annihilator|Mobilize|Vanishing) \d+(?: \(|$)/.test(l)) out.push({ k: 'kwTrig' });
+      if (/^(Annihilator|Mobilize|Vanishing) \d+(?: \(|$)/.test(l) || kwRules(l)) out.push({ k: 'kwTrig' });
+      if (/^Outlast \{/.test(l)) out.push({ k: 'noop' }); // lu par parseActs
       if (/^If you control a commander, you may cast CARDNAME without paying its mana cost/i.test(l)) out.push({ k: 'freeCmd' });
       if (altParse(l)) out.push({ k: 'altHand' }); // coût alternatif depuis la main (handAlts)
       if (/^If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead/i.test(l)) out.push({ k: 'tokDouble' });
@@ -1634,6 +1649,7 @@
       if (!s.turn || s.turn.step === 'mulligan') return { ok: false, why: 'Attends la fin des mulligans.' };
       if (pending(s)) return { ok: false, why: 'Un choix (défausse/sacrifice) est en attente.' };
       if (!s.prio || s.prio.pid !== pid) return { ok: false, why: 'Tu n’as pas la priorité.' };
+      if (!land && splitSec(s)) return { ok: false, why: 'Un sort à « split second » est sur la pile : aucun sort ne peut être lancé.' };
       if (!land && s.turn.pid !== pid && bfCards(s).some((o) => o.ctrl === s.turn.pid && !o.faceDown && info(s.db, o).rmods.some((m) => m.k === 'noOppCast'))) return { ok: false, why: 'Un permanent adverse t’interdit de lancer des sorts pendant son tour.' };
       const flash = (/\bInstant\b/.test(i.type) && !(way && way.sorcery)) || kwOf(s, c).flash || rm.flash.some((f) => matchF(s, c, f)) || (way && way.anyTime)
       || (s.fgEff || []).some((e) => e.k === 'flash' && e.pid === pid && fgValid(s, s.cards[e.srcId] || { id: null, ctrl: pid }, e.fg, { card: c }))
@@ -2058,6 +2074,7 @@
     if (tgt.pid) {
       const p = s.players[tgt.pid]; if (!p) return 0;
       if (kw.infect || fgStat(s, 'InfectDamage', { pid: tgt.pid })) { if (!fgStat(s, 'CantPutCounter', { pid: tgt.pid })) p.poison += n; } else loseLife(s, tgt.pid, n);
+      if (combat && kw.toxic && !fgStat(s, 'CantPutCounter', { pid: tgt.pid })) { const tn = kw.toxic === true ? 1 : +kw.toxic || 0; p.poison = (p.poison || 0) + tn; L(s, srcCtrl, `☠ Toxique : ${pn(s, tgt.pid)} reçoit ${tn} marqueur(s) poison (§0).`, [src.key], 'life'); }
       if (combat && src && src.isCmd) {
         p.cmdDmg[src.owner] = (p.cmdDmg[src.owner] || 0) + n;
         p.cmdBy = p.cmdBy || {}; p.cmdBy[src.id] = (p.cmdBy[src.id] || 0) + n; // par commandant (partenaires comptés à part)
@@ -2101,9 +2118,13 @@
     if (n > 0 && s.cards && s.cards[c.id]) { fire(s, 'F:CounterAdded', { card: c, ctr: k, dmg: n }); fire(s, 'F:CounterAddedOnce', { card: c, ctr: k, dmg: n }); }
     return n;
   }
+  function umbra(s, c, actor) { const a = bfCards(s).find((o) => o.attachedTo === c.id && (kwOf(s, o)['umbra armor'] || kwOf(s, o)['totem armor']));
+    if (!a) return false; c.damage = 0; c.dt = false; St().moveCard(s, a.ctrl, a.id, { zone: 'graveyard' }, true);
+    L(s, actor != null ? actor : c.ctrl, `Armure d'umbra : §1 est détruite à la place de §0, ses blessures sont retirées.`, [c.key, a.key]); return true; }
   function destroy(s, id, actor) {
     const c = s.cards[id]; if (!c || zoneOf(s, id) !== 'battlefield') return;
     if (kwOf(s, c).indestructible) { L(s, actor, `§0 est indestructible.`, [c.key]); return; }
+    if (umbra(s, c, actor)) return;
     // Régénération : bouclier posé ce tour-ci
     if (c.regen > 0) { c.regen--; c.tapped = true; c.damage = 0; if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; } L(s, actor, `§0 se régénère (engagé(e), retiré(e) du combat).`, [c.key]); return; }
     St().moveCard(s, actor, id, { zone: 'graveyard' }, true);
@@ -4021,6 +4042,11 @@
       [/^(?:they|it) can't be regenerated$/, () => {}],
       [/^add (.+)$/, (m) => { const u = parseManaEffect('Add ' + m[1]); if (!u) return false; L(s, ctrl, `${pn(s, ctrl)} ajoute ${addMana(s, ctrl, u)} à sa réserve.`); }],
       [/^sacrifice CARDNAME$/, () => { const c = self(); if (c) { St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid: ctrl, card: c }); } }],
+      [/^attach CARDNAME to that token$/, () => {
+        const c = lastTok && lastTok.length && s.cards[lastTok[lastTok.length - 1]]; const e = src && s.cards[src.id];
+        if (!c || !e || zoneOf(s, e.id) !== 'battlefield' || zoneOf(s, c.id) !== 'battlefield') return false;
+        e.attachedTo = c.id; e.x = Math.min(0.94, c.x + 0.015); e.y = Math.max(0, c.y - 0.06); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]);
+      }],
       [/^attach CARDNAME to target creature(?: you control)?$/, () => {
         const c = tCard(); const e = src && s.cards[src.id];
         if (!c || !e || zoneOf(s, e.id) !== 'battlefield') return false;
@@ -4449,7 +4475,7 @@
     if (ev === 'youAttack' && s.combat) { const by = {}; for (const id of ctx.ids || []) { const tg = (s.combat.pw && s.combat.pw[id]) || s.combat.attackers[id]; (by[tg] = by[tg] || []).push(id); }
       for (const tg in by) fire(s, 'F:AttackersDeclaredOneTarget', { pid: ctx.pid, ids: by[tg], tgt: tg }); }
     if (ev === 'youAttack') fire(s, 'F:AttackersDeclared', ctx);
-    const SELF = { etb: 1, dies: 1, attacks: 1, blocks: 1, cdmg: 1, targeted: 1 };
+    const SELF = { etb: 1, dies: 1, attacks: 1, blocks: 1, blocked: 1, cdmg: 1, targeted: 1 };
     let cands = SELF[ev] ? (ctx.card ? [ctx.card] : []) : bfCards(s);
     if (/^F:/.test(ev)) for (const x of [ctx.card, ctx.other]) if (x && x.key && !cands.includes(x)) cands = cands.concat([x]);
     // Éminence : les capacités « …in the command zone or on the battlefield… » marchent aussi depuis la zone de commandement.
@@ -4619,6 +4645,11 @@
     if (/Planeswalker/.test(i.type) && i.loyalty != null && !c.counters['loyauté']) c.counters['loyauté'] = num(i.loyalty);
     if (/Planeswalker/.test(i.type)) c.pw = true;
     c.prepared = /\benters prepared\b/i.test(i.text); // « This creature enters prepared »
+    if (s.phase === 'game' && /^Ravenous(?: \(|$)/m.test(i.text)) { const x = c.castX || 0; if (x > 0) addCtr(s, c, '+1/+1', x);
+      if (x >= 5) pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'Draw a card.', cond: 'vorace (X ≥ 5)', needT: false, nT: 0 }); }
+    { const dv = s.phase === 'game' && i.text.match(/^Devour (\d+)(?: \(|$)/m); const others = dv ? bfCards(s).filter((o) => o.id !== c.id && o.ctrl === c.ctrl && isCreature(s.db, o)) : [];
+      if (others.length) addMulti(s, c.ctrl, `Dévorer ${dv[1]} (${St().cardName(s, c)}) : sacrifie autant de créatures que tu veux (${dv[1]} marqueur(s) +1/+1 chacune).`, others.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: false })), { op: 'devour', id: c.id, n: +dv[1] }, c.key); }
+    c.castX = 0;
     { const sg = s.phase === 'game' && sagaSc(s, c); // Saga : arrive avec un marqueur de lore (Read ahead : avec le nombre choisi)
       if (sg && sg.readAhead) addPick(s, c.ctrl, `${St().cardName(s, c)} : commencer à quel chapitre ? (lecture anticipée)`, ROMAN.slice(0, sg.chap.n).map((x, j) => String(j + 1)), { op: 'fgPick', what: 'readahead', srcId: c.id, it: { kind: 'ability', srcId: c.id, key: c.key, ctrl: c.ctrl } }, c.key, 0, ROMAN.slice(0, sg.chap.n).map((x) => 'Chapitre ' + x));
       else if (sg) addCtr(s, c, 'lore', 1); }
@@ -4761,6 +4792,9 @@
       L(s, ch.pid, `${pn(s, ch.pid)} sépare en deux tas : ${st.faceDown ? st.p1.length + ' carte(s) face cachée' : nm(st.p1)} / ${nm(st.p2)}.`, [], 'sys');
       addPick(s, st.chooser, `${St().cardName(s, me)} : quel tas choisis-tu ?`, ['1', '2'], { op: 'fgPick', what: 'pile', st, it: st.it, srcId: st.srcId, lki: st.lki, ti: st.ti, rest: st.rest }, st.it.key, 0, [st.faceDown ? `Tas 1 : ${st.p1.length} carte(s) face cachée` : 'Tas 1 : ' + nm(st.p1), 'Tas 2 : ' + nm(st.p2)]);
       return; }
+    if (o.op === 'devour') { const c = s.cards[o.id]; if (!c || zoneOf(s, c.id) !== 'battlefield') return; let k = 0;
+      for (const id of values) { const x = s.cards[id]; if (!x || id === c.id || zoneOf(s, id) !== 'battlefield' || x.ctrl !== ch.pid || !isCreature(s.db, x) || fgStat(s, 'CantSacrifice', { card: x })) continue; St().moveCard(s, ch.pid, id, { zone: 'graveyard' }, true); k++; }
+      c.devoured = k; if (k) { const got = addCtr(s, c, '+1/+1', k * o.n); L(s, ch.pid, `${pn(s, ch.pid)} dévore ${k} créature(s) : ${got} marqueur(s) +1/+1 sur §0.`, [c.key]); } return; }
     if (o.op === 'fgDigMulti') { const me = s.cards[o.srcId]; const P = s.players[ch.pid];
       const sel = values.filter((x) => o.top.includes(x) && P.zones.library.includes(x));
       const okFor = (id, part) => !!me && fgValid(s, me, part, { card: s.cards[id] });
@@ -5266,6 +5300,7 @@
           const { t } = pt(s, c);
           if (t <= 0) { L(s, c.ctrl, `§0 ${dieWord(s, c)} (endurance ${t}).`, [c.key]); St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); changed = true; continue; }
           if (((c.damage || 0) >= t || (c.dt && c.damage > 0)) && !kwOf(s, c).indestructible) {
+            if (umbra(s, c)) { changed = true; continue; }
             L(s, c.ctrl, `§0 ${dieWord(s, c)} (blessures mortelles).`, [c.key]); St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); changed = true; continue;
           }
         }
@@ -5558,11 +5593,17 @@
   }
   function canBlockAny(s, c, pid) { return c && c.key && c.ctrl === pid && isCreature(s.db, c) && !c.tapped && !kwOf(s, c).cantBlock && !c.detained && !fgStat(s, 'CantBlock', { card: c }); }
   // Ce bloqueur peut-il bloquer cet attaquant (vol / portée, imblocable) ?
+  const splitSec = (s) => (s.stack || []).some((x) => x.kind === 'spell' && x.cardId && s.cards[x.cardId] && kwOf(s, s.cards[x.cardId])['split second']); // 702.61
   function canBlockAtt(s, b, at) {
     const ak = kwOf(s, at), bk = kwOf(s, b); const art = () => isType(s.db, b, 'Artifact'), bc = () => permColors(s, b);
     if (ak.fear && !(art() || bc().includes('B'))) return false; // peur : bloquée seulement par des créatures artefacts et/ou noires
     if (ak.intimidate && !(art() || permColors(s, at).some((x) => bc().includes(x)))) return false;
     if (ringLvl(s, at) >= 1 && pt(s, b).p > pt(s, at).p) return false; // porteur de l'Anneau
+    if (ak.skulk && pt(s, b).p > pt(s, at).p) return false; // furtivité (702.118)
+    if (!!ak.shadow !== !!bk.shadow) return false; // ombre (702.28)
+    if (ak.horsemanship && !bk.horsemanship) return false; // équitation (702.31)
+    for (const k in ak) { const w = k.startsWith('walk:') && k.slice(5); if (!w) continue; // traversée : le défenseur contrôle un tel terrain
+      if (bfCards(s).some((o) => o.ctrl === b.ctrl && isType(s.db, o, 'Land') && (/ land$/.test(w) ? isType(s.db, o, w.split(' ')[0] === 'nonbasic' ? 'Land' : w.split(' ')[0][0].toUpperCase() + w.split(' ')[0].slice(1)) && (w !== 'nonbasic land' || !isType(s.db, o, 'Basic')) : isType(s.db, o, w[0].toUpperCase() + w.slice(1))))) return false; }
     return !ak.unblockable && !(ak.flying && !(bk.flying || bk.reach)) && !fgNoBlock(s, b, at) && !protects(s, at, b);
   }
   // Statiques Forge CantBlockBy : « … can't be blocked by creatures with power 3 or greater »
@@ -5709,6 +5750,7 @@
     if (!opts.force) {
       if (t.step === 'mulligan') return { ok: false, why: 'Attends la fin des mulligans.' };
       if (!ab.mana && (!s.prio || s.prio.pid !== pid || pending(s))) return { ok: false, why: 'Tu n’as pas la priorité.' };
+      if (!ab.mana && splitSec(s)) return { ok: false, why: 'Un sort à « split second » est sur la pile : seules les capacités de mana sont possibles.' };
       if (ab.sorcery && !sorceryTime(s, pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ta phase principale, pile vide.' };
       if (ab.myTurn && (!s.turn || s.turn.pid !== pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ton tour.' };
       if (ab.loyalty !== undefined && c.loyTurn === t.n && (c.loyN || 1) >= (fgStat(s, 'NumLoyaltyAct', { card: c }) ? 2 : 1)) return { ok: false, why: 'Une seule capacité de loyauté par tour et par planeswalker.' };
@@ -6050,7 +6092,7 @@
           for (const x of Object.keys(cb.attackers)) {
             if (!s.cards[x]) continue;
             if (!cb.blocked[x]) { fire(s, 'F:AttackerUnblocked', { card: s.cards[x] }); continue; }
-            fire(s, 'F:AttackerBlocked', { card: s.cards[x] });
+            fire(s, 'F:AttackerBlocked', { card: s.cards[x] }); fire(s, 'blocked', { card: s.cards[x], pid: s.cards[x].ctrl });
             for (const b of blockersOf(s, x)) fire(s, 'F:AttackerBlockedByCreature', { card: s.cards[x], other: s.cards[b] });
           }
         }
