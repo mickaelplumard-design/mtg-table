@@ -956,6 +956,7 @@
       if ((m = l.match(/^Impending (\d+) ?[—-] ?((?:\{[^}]+\})+)/i))) out.push({ k: 'impending', n: +m[1], cost: m[2] }); // Impending 4—{2}{W}{W}
       if ((m = l.match(/^Dredge (\d+)\b/i))) out.push({ k: 'dredge', n: +m[1] }); // Dredge 2
       if ((m = l.match(/^Bestow ((?:\{[^}]+\})+)/i))) out.push({ k: 'bestow', cost: m[1] }); // Bestow {2}{W}{W}
+      if ((m = l.match(/^CARDNAME escapes with (\w+) \+1\/\+1 counters? on it\.?$/i))) out.push({ k: 'escapeCtr', n: m[1] }); // Chainweb Aracnir (appliqué à l'arrivée)
       if ((m = l.match(/^(Embalm|Eternalize) ((?:\{[^}]+\})+)/i))) out.push({ k: m[1].toLowerCase(), cost: m[2] });
       // Cyclage (« Cycling {2} », « Swampcycling {2} », « Basic landcycling {1} »)
       if ((m = l.match(/^(?:([A-Za-z ]+?)cycling|Cycling) ((?:\{[^}]+\})+)/i))) out.push({ k: 'cycling', cost: m[2], find: m[1] ? m[1].trim().toLowerCase() : null });

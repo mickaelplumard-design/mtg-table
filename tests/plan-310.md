@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1641/1747 cartes des 25 decks (93.9 %), 970/1073 cartes uniques (90.4 %).
-103 cartes concernées, 153 problèmes distincts.
+Couverture : 1642/1747 cartes des 25 decks (94 %), 971/1073 cartes uniques (90.5 %).
+102 cartes concernées, 152 problèmes distincts.
 
 ## Gemstone Caverns — 2 deck(s)
 - O If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with CARDNAME on the battlefield with a luck counter on it. If you do, exile a card from your hand.
@@ -38,9 +38,6 @@ Couverture : 1641/1747 cartes des 25 decks (93.9 %), 970/1073 cartes uniques (90
 ## Captain America, First Avenger — 1 deck(s)
 - M [capacité] he deals damage equal to that Equipment's mana value divided as you choose among one, two, or three targets
 - O ... Catch — At the beginning of combat on your turn, attach up to one target Equipment you control to CARDNAME.
-
-## Chainweb Aracnir — 1 deck(s)
-- O CARDNAME escapes with three +1/+1 counters on it.
 
 ## Conduit of Worlds — 1 deck(s)
 - M [capacité] choose target nonland permanent card in your graveyard
