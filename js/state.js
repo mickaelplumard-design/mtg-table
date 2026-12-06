@@ -214,7 +214,7 @@
       for (const e of p.deck.cards) {
         for (let i = 0; i < e.n; i++) {
           const id = newCard(s, e.key, pid);
-          p.zones[e.cmd ? 'command' : 'library'].push(id);
+          p.zones[e.cmd ? 'command' : 'library'].push(id); if (e.cmd) s.cards[id].isCmd = true; // blessures de commandant même s'il quitte la zone de commandement autrement qu'en étant lancé (ninjutsu)
         }
       }
       shuffleLib(s, pid);

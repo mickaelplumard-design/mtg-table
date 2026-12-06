@@ -305,3 +305,4 @@ Tests du moteur sur les decks EDHREC (dossier `tests\`, non publié) :
 Projet de fans, non affilié à Wizards of the Coast. Images et données des cartes : Scryfall.
 Scripts de cartes : projet Forge (https://github.com/Card-Forge/forge), sous licence GPLv3. Ce site est donc lui aussi
 sous licence GPLv3 (fichier `LICENSE`).
+- lot 33 (signalements) : force/endurance toujours visibles sur les cartes sans image (nom long), commandant marqué dès la mise en place du deck (blessures de commandant après ninjutsu, Yuriko)
