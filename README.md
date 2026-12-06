@@ -160,6 +160,9 @@ Le moteur lit le texte Oracle anglais des cartes, aidé par les scripts de carte
   Pseudo finissant par « (admin) » : modifier/supprimer tous les decks. Painlands : 1 blessure seulement si la couleur sert.
   Fouille (delve) : choix des cartes exilées. « Cast any number of spells from among them » (Villainous Wealth, Glorious
   Purpose) : choix pendant la résolution, cartes adverses comprises. Balrog of Moria : cible chez chaque adversaire. Couverture : 77,7 %.
+- lot 10 (langage Forge) : effets RemoveCounter, Shuffle, LosesGame, SetLife, AddTurn (tours supplémentaires), FlipCoin, ChooseColor /
+  ChoosePlayer / ChooseNumber, ImmediateTrigger (capacité réflexive), RevealHand, TapOrUntap, Explore, Connive, Discover ;
+  explorer / conspirer / « take an extra turn » aussi depuis le texte. 72 effets Forge sur 132 utilisés. Couverture : 78,0 %.
 - tour automatique (dégagement, pioche, phases), priorité et pile ;
 - mana : coûts vérifiés et payés automatiquement avec les terrains et sources de mana (hybride, phyrexian, X,
   taxe de commandant), réserve de mana qui se vide à chaque étape ; les cartes jouables sont entourées de vert ;

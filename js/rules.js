@@ -1158,7 +1158,31 @@
       if (ch.then && ch.then.op === 'fgRest') fgDone(s, ch.then.g, ch.got || []);
       if (abSac) { pushItem(s, abSac.item); if (s.prio) startPrio(s, pid); }
       if (ch.then && ch.then.op === 'braids') braidsNext(s, ch.then.b, ch.got || []);
+      if (ch.then && ch.then.op === 'connive') conniveEnd(s, ch.then, ch.got || []);
     }
+  }
+  // Explorer (701.44) : révéler le dessus ; terrain → main ; sinon +1/+1 sur la créature et la carte peut aller au cimetière
+  function explore(s, pid, c) {
+    const lib = s.players[pid].zones.library; if (!lib.length) { if (c && zoneOf(s, c.id) === 'battlefield') { addCtr(s, c, '+1/+1', 1); L(s, pid, `§0 explore (bibliothèque vide) : +1/+1.`, [c.key]); } return; }
+    const top = s.cards[lib[0]];
+    if (isType(s.db, top, 'Land')) { St().moveCard(s, pid, top.id, { zone: 'hand' }, true); L(s, pid, `${c ? '§0' : pn(s, pid)} explore : §1 (terrain) va dans la main.`, [c ? c.key : '', top.key]); }
+    else {
+      if (c && zoneOf(s, c.id) === 'battlefield') addCtr(s, c, '+1/+1', 1);
+      L(s, pid, `${c ? '§0' : pn(s, pid)} explore : §1 révélée, +1/+1.`, [c ? c.key : '', top.key]);
+      addAsk(s, pid, `Explorer : mettre ${St().cardName(s, top)} au cimetière ? (Non → reste sur le dessus)`, { op: 'exploreGy', id: top.id }, top.key);
+    }
+    if (c) fire(s, 'F:Explores', { pid, card: c });
+  }
+  // Conspirer (701.50) : piocher N, défausser N ; un marqueur +1/+1 par carte non-terrain défaussée
+  function connive(s, pid, c, n) {
+    const d = St().draw(s, pid, n || 1);
+    L(s, pid, `${c ? '§0' : pn(s, pid)} conspire : ${pn(s, pid)} pioche ${d} carte(s).`, [c ? c.key : '']);
+    addChoice(s, pid, 'discard', n || 1, null, 'conspiration' + (c ? ' de ' + St().cardName(s, c) : ''), { op: 'connive', id: c && c.id, pid });
+  }
+  function conniveEnd(s, t, got) {
+    const c = t.id && s.cards[t.id]; const k = got.filter((id) => s.cards[id] && !isType(s.db, s.cards[id], 'Land')).length;
+    if (c && k && zoneOf(s, c.id) === 'battlefield') { addCtr(s, c, '+1/+1', k); L(s, t.pid, `§0 reçoit ${k} marqueur(s) +1/+1 (conspiration).`, [c.key]); }
+    if (c) fire(s, 'F:Connive', { pid: t.pid, card: c });
   }
 
   // ---------- Pile ----------
@@ -1892,9 +1916,12 @@
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
     ChooseType: ['Type'], Clone: ['CloneTarget', 'Duration', 'AddKeywords'],
     Effect: ['Triggers', 'StaticAbilities', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic'],
+    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'],
+    FlipCoin: ['WinSubAbility', 'LoseSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
+    ImmediateTrigger: ['Execute', 'TriggerDescription'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount'],
   };
-  const FG_DEF = /^(You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget)$/;
+  const FG_DEF = /^(ChosenPlayer|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget)$/;
   const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore' };
   const FG_KW = { flying: 'Flying', haste: 'Haste', lifelink: 'Lifelink', deathtouch: 'Deathtouch', vigilance: 'Vigilance', trample: 'Trample', reach: 'Reach', menace: 'Menace', defender: 'Defender', firststrike: 'First strike', indestructible: 'Indestructible', hexproof: 'Hexproof' };
   // Types de créature (liste de Forge, res/lists/TypeLists.txt) : pour lire les noms de jetons
@@ -1924,7 +1951,7 @@
   // Quantité : nombre, X payé, puissance de la cible, compte de permanents… (null si non compris)
   const FG_AOPS = /^(Times\.\d+|Plus\.\d+|Minus\.\d+|Twice|HalfUp|HalfDown|Negative|LimitMax\.\d+|LimitMin\.\d+)$/;
   function fgBaseOk(sc, base, d) {
-    if (base === 'Count$RollResult') return true;
+    if (base === 'Count$RollResult' || base === 'Count$ChosenNumber') return true;
     { const m = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
@@ -1950,6 +1977,7 @@
     const me = ctx.me || ctx.src; const you = it.ctrl || (me && me.ctrl); let mm;
     if (base === 'Count$xPaid') n = it.x || 0;
     else if (base === 'Count$RollResult') n = it.lastRoll || 0;
+    else if (base === 'Count$ChosenNumber') n = (me && s.cards[me.id] && s.cards[me.id].chosenNumber) || 0;
     else if ((mm = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/))) { // Danse Macabre : la créature sacrifiée (au cimetière, contrôleur = propriétaire)
       for (const id of (me && me.fgMem) || []) { const c = s.cards[id]; if (c && fgValid(s, Object.assign({}, me, { ctrl: you }), mm[1], { card: c })) n += mm[2] === 'Power' ? pt(s, c).p : pt(s, c).t; }
     }
@@ -2084,6 +2112,13 @@
       if (api === 'Charm') { const ch = String(p.Choices || '').split(',').map((x) => x.trim()).filter(Boolean); if (ch.length < 2) return 'charm'; for (const x of ch) { const w = fgWhy(sc, x); if (w) return 'mode: ' + w; } if (p.CharmNum && !/^\d+$/.test(p.CharmNum)) return 'charm num'; }
       if (p.UnlessCost != null && (p.UnlessSwitched || p.UnlessResolveSubs || !(/^PayLife<\d+>$/.test(p.UnlessCost) || /^\d+$/.test(p.UnlessCost) || (/^[A-Z]\w*$/.test(p.UnlessCost) && fgAmountOk(sc, p.UnlessCost)))
         || (p.UnlessPayer && !/^(TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|Opponent|Player)$/.test(p.UnlessPayer)))) return 'à moins de ' + p.UnlessCost;
+      // Sous-chaînes nommées (pile de pièce, déclencheur immédiat) : vérifiées comme le reste
+      for (const k of ['WinSubAbility', 'LoseSubAbility', 'Execute']) if (p[k] != null && api !== 'DelayedTrigger') {
+        if (!sc.svar[p[k]]) return 'r4'; if (FG_EFF_D > 3) return 'récursion';
+        FG_EFF_D++; let w; try { w = fgWhy(sc, p[k]); } finally { FG_EFF_D--; } if (w) return k + ': ' + w;
+      }
+      if (api === 'ChoosePlayer' && p.Choices && !fgKnown(p.Choices)) return 'filtre ' + p.Choices;
+      for (const k of ['Min', 'Max', 'NumTurns']) if (!fgAmountOk(sc, p[k])) return 'qte ' + p[k];
       if (api === 'DelayedTrigger') {
         if (p.RememberObjects && !String(p.RememberObjects).split(' & ').every((x) => FG_DEF.test(x.trim()))) return 'def ' + p.RememberObjects;
         const tp = fgDelT(p); if (!tp.Execute || !fgTOk(sc, tp)) return 'différé ' + tp.Mode;
@@ -2123,7 +2158,8 @@
     if (!c || !c.key) return null;
     const i = info(s.db, c); const sc = fgScript(s.db[c.copyOf || c.key], i.name); if (!sc) return null;
     let ref = null, opt = false, desc = '';
-    if (it.kind === 'spell') { const k = sc.abil.findIndex((p) => p.SP); if (k >= 0 && !sc.abil.some((p, j) => p.SP && j !== k)) ref = 'A#' + k; }
+    if (it.fgRef) ref = it.fgRef; // déclencheur immédiat (ImmediateTrigger) : la sous-capacité Execute
+    else if (it.kind === 'spell') { const k = sc.abil.findIndex((p) => p.SP); if (k >= 0 && !sc.abil.some((p, j) => p.SP && j !== k)) ref = 'A#' + k; }
     else if (it.trig) { const t = (c.fgTrig || i.trig).find((x) => x.eff === it.text && x.fgx); if (t) { ref = t.fgx; opt = !!t.fgOpt; desc = t.fgDesc || ''; } }
     else { const a = i.acts.find((x) => x.effect === it.text && x.fgx); if (a) ref = a.fgx; }
     // Carte qui « se souvient » (Fiend Hunter : exile, puis rend la carte exilée) : toutes ses capacités passent par Forge
@@ -2223,6 +2259,7 @@
           const tc = it.ctxId && s.cards[it.ctxId];
           switch (d0) {
             case 'You': add({ pid: ctrl }); break;
+            case 'ChosenPlayer': { const cp = (cardOf(me.id) || me).chosenPlayer; add(cp && s.players[cp] ? { pid: cp } : null); break; }
             case 'Player': living(s).forEach((q) => add({ pid: q })); break;
             case 'Opponent': case 'Player.Opponent': opps.forEach((q) => add({ pid: q })); break;
             case 'Self': add({ card: cardOf(me.selfId || me.id) }); break;
@@ -2569,6 +2606,54 @@
           L(s, ctrl, `§0 inflige ${n} blessure(s) à ${[cs.length ? cs.length + ' permanent(s)' : '', ps.length ? ps.map((q) => pn(s, q)).join(', ') : ''].filter(Boolean).join(' et ') || 'personne'}.`, [me.key]);
           break;
         }
+        case 'RemoveCounter': {
+          const k = FG_CTR[p.CounterType] || String(p.CounterType || '').toLowerCase();
+          for (const c of cards('Self').filter(onBf)) {
+            const cur = (c.counters || {})[k] || 0; const n = Math.min(cur, p.CounterNum === 'All' ? cur : p.CounterNum ? amt('CounterNum') : 1); if (!n) continue;
+            c.counters[k] = cur - n; if (!c.counters[k]) delete c.counters[k];
+            if (p.RememberRemoved) ctx.removed = (ctx.removed || 0) + n;
+            L(s, ctrl, `§0 : ${n} marqueur(s) ${k} retiré(s) de §1.`, [me.key, c.key]);
+          }
+          break;
+        }
+        case 'Shuffle': for (const q of players('You')) { St().shuffleLib(s, q); L(s, q, `${pn(s, q)} mélange sa bibliothèque (§0).`, [me.key]); } break;
+        case 'LosesGame': for (const q of players('You')) { s.players[q].lost = true; L(s, q, `☠ ${pn(s, q)} perd la partie (§0).`, [me.key], 'sys'); } break;
+        case 'SetLife': for (const q of players('You')) { const n = amt('LifeAmount'); s.players[q].life = n; L(s, q, `${pn(s, q)} a maintenant ${n} PV (§0).`, [me.key], 'life'); } break;
+        case 'AddTurn': for (const q of players('You')) { const n = p.NumTurns ? amt('NumTurns') : 1; for (let j = 0; j < n; j++) s.extraTurns = (s.extraTurns || []).concat(q); L(s, q, `${pn(s, q)} jouera ${n} tour(s) supplémentaire(s) après celui-ci (§0).`, [me.key]); } break;
+        case 'FlipCoin': {
+          const win = Math.random() < 0.5; // le joueur annonce pile ou face : une chance sur deux de gagner
+          L(s, ctrl, `🪙 ${pn(s, ctrl)} lance une pièce et ${win ? 'gagne' : 'perd'} (§0).`, [me.key], 'roll');
+          const sub = win ? p.WinSubAbility : p.LoseSubAbility;
+          if (sub) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, sub, cx); ctx.ti = cx.ti; }
+          break;
+        }
+        case 'ChooseColor': {
+          const q = players('You')[0] || ctrl;
+          addPick(s, q, `${St().cardName(s, me)} : choisis une couleur`, ['White', 'Blue', 'Black', 'Red', 'Green'], { op: 'fgPick', what: 'color', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
+          return;
+        }
+        case 'ChoosePlayer': {
+          const cands = living(s).filter((q) => !p.Choices || fgValid(s, me, p.Choices, { pid: q })); if (!cands.length) break;
+          addPick(s, players('You')[0] || ctrl, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis un joueur'}`, cands, { op: 'fgPick', what: 'player', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, cands.map((q) => pn(s, q)));
+          return;
+        }
+        case 'ChooseNumber': {
+          const lo = p.Min ? amt('Min') : 0, hi = p.Max ? amt('Max') : 20; const opts2 = []; for (let j = lo; j <= hi; j++) opts2.push(String(j));
+          addPick(s, players('You')[0] || ctrl, `${St().cardName(s, me)} : ${p.ListTitle || 'choisis un nombre'}`, opts2, { op: 'fgPick', what: 'number', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
+          return;
+        }
+        case 'ImmediateTrigger': { // capacité réflexive (« When you do, … ») : nouvelle capacité sur la pile, cibles choisies maintenant
+          const ex = fgNode(sc, p.Execute); const nT = ex && ex.ValidTgts ? (ex.TargetMax ? Math.max(1, fgAmount(s, it, sc, ex.TargetMax, ctx)) : 1) : 0;
+          const tx = String(p.TriggerDescription || ex.SpellDescription || '').replace(/CARDNAME/g, St().cardName(s, me));
+          pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [] });
+          L(s, ctrl, `⚡ Capacité réflexive de §0 : « ${tx} ».`, [me.key]);
+          break;
+        }
+        case 'Explore': for (const c of cards('Self').filter(onBf)) explore(s, c.ctrl, c); break;
+        case 'Connive': for (const c of cards('Self').filter(onBf)) connive(s, c.ctrl, c, p.ConniveNum ? amt('ConniveNum') : 1); break;
+        case 'Discover': revealUntil(s, players('You')[0] || ctrl, amt('Num'), me.key, 'discover'); break;
+        case 'RevealHand': for (const q of players('You')) { const h = s.players[q].zones.hand; L(s, q, `👁 ${pn(s, q)} révèle sa main (§0) : ${h.map((_, j) => '§' + (j + 1)).join(', ') || 'vide'}.`, [me.key].concat(h.map((id) => s.cards[id].key))); } break;
+        case 'TapOrUntap': for (const c of cards('Self').filter(onBf)) addAsk(s, ctrl, `${St().cardName(s, me)} : engager ${St().cardName(s, c)} ? (Non → le dégager)`, { op: 'fgTapUntap', id: c.id }, c.key); break;
         case 'BecomeMonarch': setMonarch(s, players('You')[0]); break;
         case 'TakeInitiative': takeInitiative(s, players('You')[0]); break;
         case 'Venture': venture(s, players('You')[0]); break;
@@ -2897,6 +2982,11 @@
       }],
       [/^when CARDNAME leaves the battlefield, that creature's controller sacrifices it$/, () => {}], // voir onMove (a.reanim)
       [/^(?:it|CARDNAME) deals NW damage to you$/, (m) => { const c = self(); const n = N(m[1], it); dealDamage(s, c, ctrl, { pid: ctrl }, n); L(s, ctrl, `§0 inflige ${n} blessure(s) à ${pn(s, ctrl)}.`, [it.key]); }],
+      [/^(CARDNAME|it|target creature you control|that creature) (explores|connives)$/, (m) => {
+        const c = m[1] === 'CARDNAME' ? self() : m[1] === 'it' || m[1] === 'that creature' ? itCard() : tCard(); if (!c) return false;
+        if (m[2] === 'explores') explore(s, c.ctrl, c); else connive(s, c.ctrl, c, 1);
+      }],
+      [/^(?:(?:you|target player) )?takes? an extra turn after this one$/, (m) => { const q = /^target/.test(m[0]) ? tPlayer() : ctrl; if (!q) return false; s.extraTurns = (s.extraTurns || []).concat(q); L(s, q, `${pn(s, q)} jouera un tour supplémentaire après celui-ci.`, [it.key]); }],
       [/^after this (?:phase|main phase), there is an additional combat phase(?: followed by an additional main phase)?$/, () => { s.turn.extraCombat = (s.turn.extraCombat || 0) + 1; L(s, ctrl, `Il y aura une phase de combat supplémentaire.`, [], 'combat'); }],
       // Rejeton éldrazi : « It has "Sacrifice CARDNAME: Add {C}." »
       [/^(?:it|they) (?:has|have) "sacrifice (?:CARDNAME|this creature|this token): add \{c\}\.?"$/, () => {
@@ -4144,6 +4234,14 @@
       L(s, ch.pid, `§0 devient une créature 0/0 avec la célérité et reçoit ${o.n} marqueur(s) +1/+1 (terrabattement).`, [c.key]);
       return true;
     }
+    if (o.op === 'fgPick') { // ChooseColor / ChoosePlayer / ChooseNumber, puis suite de la chaîne Forge
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (value == null || value === '' || !me) return false;
+      if (o.what === 'color') { me.chosenColor = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit la couleur « ${value} » (§0).`, [ch.key]); }
+      if (o.what === 'player') { if (!s.players[value]) return false; me.chosenPlayer = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit ${pn(s, value)} (§0).`, [ch.key]); }
+      if (o.what === 'number') { me.chosenNumber = parseInt(value, 10) || 0; L(s, ch.pid, `${pn(s, ch.pid)} choisit le nombre ${me.chosenNumber} (§0).`, [ch.key]); }
+      if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
+      return true;
+    }
     if (o.op === 'fgType') {
       const v = String(value || '').trim(); const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!v || !fe) return false;
       me.chosenType = v.charAt(0).toUpperCase() + v.slice(1);
@@ -4214,6 +4312,8 @@
       makeTokens(s, ch.pid, Object.assign({ key: 'tok:named:' + k, power: null, toughness: null, img: null }, NAMED_TOKENS[k]), 1);
       return;
     }
+    if (o.op === 'exploreGy') { const c = s.cards[o.id]; if (!c || zoneOf(s, c.id) !== 'library') return; if (yes) { St().moveCard(s, ch.pid, c.id, { zone: 'graveyard' }, true); L(s, ch.pid, `§0 va au cimetière.`, [c.key]); } else L(s, ch.pid, `§0 reste sur le dessus de la bibliothèque.`, [c.key]); return; }
+    if (o.op === 'fgTapUntap') { const c = s.cards[o.id]; if (!c || zoneOf(s, c.id) !== 'battlefield') return; c.tapped = !!yes; L(s, ch.pid, `${pn(s, ch.pid)} ${yes ? 'engage' : 'dégage'} §0.`, [c.key], 'tap'); return; }
     if (o.op === 'revealCast') {
       const c = s.cards[o.id]; if (!c || zoneOf(s, c.id) !== 'exile') return;
       if (yes) { if (o.mode === 'suspend') c.suspHaste = true; cast(s, ch.pid, c.id, { free: true, force: true, byEffect: true }); return; }
@@ -4614,7 +4714,9 @@
   }
   function newTurn(s) {
     const L2 = living(s); if (!L2.length) { s.prio = null; return; }
-    const next = nextLiving(s, s.turn.pid);
+    // Tours supplémentaires : le dernier ajouté est joué en premier
+    while ((s.extraTurns || []).length && !L2.includes(s.extraTurns[s.extraTurns.length - 1])) s.extraTurns.pop();
+    const next = (s.extraTurns || []).length ? s.extraTurns.pop() : nextLiving(s, s.turn.pid);
     for (const pid of s.order) if (s.players[pid].skipTurn) s.players[pid].skipTurn = 0;
     for (const c of bfCards(s)) if (c.unearthed) { St().moveCard(s, c.ctrl, c.id, { zone: 'exile' }, true); L(s, c.ctrl, `§0 (exhumé) est exilé.`, [c.key]); }
     // Fin des permissions « ce tour-ci » / « jusqu'à la fin de ton prochain tour »
