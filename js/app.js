@@ -973,6 +973,12 @@
       setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, { label: 'Avec ' + km.lbl, html: `✨ Avec ${km.lbl} (+${manaTxt(km[1])})`, fn: () => tryCast(id, Object.assign({}, opts, { kick: true })) }, { label: 'Sans ' + km.lbl, fn: () => tryCast(id, Object.assign({}, opts, { kick: false })) }]), 0);
       return;
     }
+    // Coût additionnel facultatif (blight, waterbend, révéler un Dragon, Defiler of Vigor)
+    const ocs = opts.opt == null && chk.ok && R().optCosts ? R().optCosts(shim(), PID, c) : [];
+    if (ocs.length) { const items = [{ title: cname(c.key) }];
+      for (const o of ocs) { if (o.k === 'reveal') { for (const x of o.cands.slice(0, 12)) items.push({ label: `Avec ${o.lab} : ${cname(V.cards[x].key)}`, fn: () => tryCast(id, Object.assign({}, opts, { opt: o.k, optPick: x })) }); }
+        else if (R().castCheck(shim(), PID, id, Object.assign({}, opts, { opt: o.k })).ok) items.push({ label: `Avec ${o.lab}`, fn: () => tryCast(id, Object.assign({}, opts, { opt: o.k })) }); }
+      if (items.length > 1) { items.push({ label: 'Sans coût additionnel', fn: () => tryCast(id, Object.assign({}, opts, { opt: false })) }); setTimeout(() => showMenu(ptr.x, ptr.y, items), 0); return; } }
     act(Object.assign({ type: 'cast', id }, opts));
   }
   // Engager une source de mana (demande la couleur si plusieurs choix)
@@ -2163,6 +2169,7 @@
       if (m.k === 'foretell') items.push({ label: `🔮 Prédire (payer {2}, lancer plus tard pour ${m.cost})`, fn: () => act({ type: 'special', id, kind: 'foretell' }) });
       if (m.k === 'cycling') items.push({ label: `♻ ${m.find ? 'Recycler (' + m.find + ')' : 'Recycler'} ${m.cost} : défausser${m.find ? ', chercher une carte « ' + m.find + ' »' : ' et piocher'}`, fn: () => act({ type: 'special', id, kind: 'cycling' }) });
       if (m.k === 'transmute') items.push({ label: `⚗ Transmuter ${m.cost} : défausser, chercher une carte de même valeur de mana`, fn: () => act({ type: 'special', id, kind: 'transmute' }) });
+      if (m.k === 'reinforce') items.push({ label: `🛡 Renfort ${m.n} ${m.cost} : défausser, ${m.n} marqueur(s) +1/+1 sur une créature ciblée`, fn: () => act({ type: 'special', id, kind: 'reinforce' }) });
       if (m.k === 'suspend') items.push({ label: `⏳ Suspendre ${m.cost} (${m.n} marqueur(s) temps, lancée gratuitement au dernier)`, fn: () => act({ type: 'special', id, kind: 'suspend' }) });
       if (m.k === 'plot') items.push({ label: `📜 Préparer (plot ${m.cost}, lancer gratuitement à un prochain tour)`, fn: () => act({ type: 'special', id, kind: 'plot' }) });
     }
@@ -2170,7 +2177,7 @@
     if (loc.zone === 'hand' && d) R().handAlts(shim(), PID, c).forEach((h, k) => {
       const base = (h.evoke ? '🌀 Évoquer' : '✨ Lancer sans son coût de mana') + (h.cost ? ' ' + h.cost : '') + (h.life ? ` (${h.life} PV)` : '');
       if (!h.pick) { items.push(castItem(base, { hAlt: k })); return; }
-      for (const x of h.cands.slice(0, 12)) items.push(castItem(`${base} — ${h.pick === 'exile' ? 'exiler' : 'renvoyer'} ${cname(V.cards[x].key)}`, { hAlt: k, pick: x }));
+      for (const x of h.cands.slice(0, 12)) items.push(castItem(`${base} — ${h.pick === 'exile' ? 'exiler' : h.pick === 'mutate' ? 'sur' : 'renvoyer'} ${cname(V.cards[x].key)}`, { hAlt: k, pick: x }));
       if (!h.cands.length) items.push({ label: base + ' — ' + h.why, fn: () => toast(h.why) });
     });
     // Canalisation (Boseiju, Otawara…) : capacité « Discard CARDNAME » activée depuis la main.
