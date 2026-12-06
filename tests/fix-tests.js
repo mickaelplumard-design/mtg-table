@@ -175,5 +175,44 @@ t('« each opponent loses life equal to the life that player lost this turn » (
   return s.players.B.life === 34 ? true : 'vie B = ' + s.players.B.life + ' (34 : 3 + 3)';
 });
 
+// 15. Domination de lignée : « Choose a creature type. Destroy all creatures that aren't of the chosen type. »
+t("Domination de lignée : type choisi à la résolution", () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const elfB = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  const me = H.add(s, 'A', k('Kindred Dominance'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: me, free: true });
+  H.pickValue = 'Elf'; H.resolve(s); H.pickValue = null;
+  const bf = s.players.B.zones.battlefield;
+  return !bf.includes(bear) && bf.includes(elfB) ? true : `ours détruit=${!bf.includes(bear)} (true), elfe vivant=${bf.includes(elfB)} (true)`;
+});
+
+// 16. Soutien 2 : marqueur +1/+1 sur chaque créature choisie
+t('Soutien 2 : deux créatures choisies prennent +1/+1', () => {
+  const s = H.game(db);
+  const a = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const me = H.add(s, 'A', k('Generous Patron'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Support 2.', s.cards[me]);
+  const ch = (s.choices || []).find((x) => x.kind === 'multi');
+  if (!ch) return 'aucun choix de soutien';
+  s.cards[a].counters = {}; s.cards[b].counters = {};
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [a, b] });
+  const okA = (s.cards[a].counters || {})['+1/+1'] === 1, okB = (s.cards[b].counters || {})['+1/+1'] === 1;
+  return okA && okB ? true : `marqueurs A=${JSON.stringify(s.cards[a].counters)} B=${JSON.stringify(s.cards[b].counters)}`;
+});
+
+// 17. Repaire de Kher : jeton nommé
+t('Repaire de Kher : jeton nommé « Kobolds of Kher Keep »', () => {
+  const s = H.game(db);
+  const me = H.add(s, 'A', k('Kher Keep'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Create a 0/1 red Kobold creature token named Kobolds of Kher Keep.', s.cards[me]);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+  const t = toks[0];
+  if (!t) return 'aucun jeton créé';
+  return s.db[t.key] && s.db[t.key].name === 'Kobolds of Kher Keep' ? true : 'jeton = ' + JSON.stringify(s.db[t.key] && s.db[t.key].name);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

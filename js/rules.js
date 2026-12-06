@@ -4482,6 +4482,20 @@
       [/^untap all (lands|creatures|permanents) you control$/, (m) => {
         for (const c of bfCards(s)) if (c.ctrl === ctrl && (m[1] === 'permanents' || isType(s.db, c, m[1] === 'lands' ? 'Land' : 'Creature'))) c.tapped = false;
       }],
+      // Soutien N (702.112) : un marqueur +1/+1 par créature choisie parmi jusqu'à N
+      [/^support (NW)$/, (m) => {
+        const n = N(m[1], it);
+        const cands = bfCards(s).filter((c) => isCreature(s.db, c));
+        if (!cands.length) return;
+        addMulti(s, ctrl, `${St().cardName(s, src || { key: it.key })} : soutien ${n} — choisis jusqu’à ${n} créature(s) (+1/+1)`,
+          cands.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })), { op: 'support', n }, it.key);
+      }],
+      // Jeton nommé : « create a 0/1 red Kobold creature token named Kobolds of Kher Keep » (Repaire de Kher)
+      [/^(?:you )?create NW (\d+)\/(\d+) ([a-z ]+?) creature tokens? named ([^,]+?)$/, (m) => {
+        const d = tokenData(N(m[1], it), m[2], m[3], m[4], null);
+        d.name = m[5].trim(); d.nameFr = d.name;
+        makeTokens(s, ctrl, d, N(m[1], it));
+      }],
       [/^(?:you )?create NW (tapped )?(\d+)\/(\d+) ([a-z ]+?) (?:artifact )?creature tokens?(?: with (.+?))?(?: that'?s? .+)?$/, (m) => {
         const atk = /that are tapped and attacking$/.test(m[0]); const n0 = s.nextId;
         makeTokens(s, ctrl, tokenData(N(m[1], it), m[3], m[4], m[5], m[6] && 'with ' + m[6]), N(m[1], it), !!m[2] || atk);
@@ -4946,7 +4960,7 @@
       if (/^(?:you may )?search your library for /i.test(sent)) { if (!it.dry) startSearch(s, ctrl, sent, it); continue; }
       // Sorts « Choose a creature type / a color. … » : on demande, puis la suite est appliquée avec le choix
       const chT = sent.match(/^choose a (creature type|color)\.?$/i);
-      if (chT && it.dry) continue;
+      if (chT && it.dry) { if (/type/i.test(chT[1])) it.chosenType = 'Elf'; else it.chosenColor = 'W'; continue; } // analyse : type fictif pour lire la suite
       if (chT && !it.chosenType && !it.chosenColor) {
         const rest = sentences.slice(sentences.indexOf(sent0) + 1).join(' ');
         const sub = Object.assign({}, it, { targets: (it.targets || []).slice(ti) });
@@ -5536,6 +5550,11 @@
   }
   function answerMulti(s, ch, values) {
     const o = ch.op || {};
+    if (o.op === 'support') { // Soutien N : un marqueur +1/+1 par créature choisie
+      const picked = values.filter((x) => ch.items.some((y) => y.v === x)).slice(0, o.n);
+      for (const v of picked) { const c = s.cards[v]; if (c && isCreature(s.db, c)) { addCtr(s, c, '+1/+1', 1); L(s, ch.pid, `${pn(s, ch.pid)} met un marqueur +1/+1 sur §0 (soutien).`, [c.key]); } }
+      return;
+    }
     if (o.op === 'fgGyT') { // cible choisie dans un cimetière (fgGyT) : déplacement, puis suite de la chaîne Forge
       const me = s.cards[o.srcId] || null; const fe = fgEntry(s, o.it); if (!fe || !me) return;
       const picked = values.filter((x) => ch.items.some((y) => y.v === x) && zoneOf(s, x) === 'graveyard').slice(0, o.n);
