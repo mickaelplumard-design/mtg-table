@@ -930,5 +930,24 @@ t('Cloud : déclencheur doublé quand il est équipé (et pas pour les autres cr
   return seul === 1 && double === 2 && pasDouble ? true : `non équipé → ${seul} (1), équipé → ${double} (2), autre créature doublée=${!pasDouble}`;
 });
 
+// 80. Forge Anew : équiper devient possible à vitesse d'éphémère pendant ton tour
+t("Forge Anew : équiper hors phase principale, seulement avec la carte en jeu", () => {
+  const s = H.game(db);
+  const epee = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.turn.pid = 'A';
+  s.turn.step = 'combat'; s.turn.phase = 'combat';
+  const actes = MT.Rules.info(s.db, s.cards[epee]).acts || [];
+  const idx = actes.findIndex((a) => a.equip);
+  if (idx < 0) return 'aucune capacité d’équipement trouvée sur Colossus Hammer';
+  const sans = MT.Rules.activateCheck(s, 'A', epee, idx, {});
+  H.add(s, 'A', k('Forge Anew'), 'battlefield');
+  const avec = MT.Rules.activateCheck(s, 'A', epee, idx, {});
+  // sans la carte : refus pour la phase ; avec : plus que le mana qui manque ({8})
+  const blocagePhase = /phase principale/i.test(sans.why || '');
+  const plusDePhase = !/phase principale/i.test(avec.why || '');
+  return blocagePhase && plusDePhase ? true : `sans → « ${sans.why} », avec → « ${avec.why} »`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

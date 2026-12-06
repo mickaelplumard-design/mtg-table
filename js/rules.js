@@ -869,6 +869,8 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if (/^During your turn, you may activate equip abilities any time you could cast an instant\.?$/i.test(l)) {
+        out.push({ scope: 'self', equipInstant: true });
       } else if (/^As long as CARDNAME is equipped, if a triggered ability of CARDNAME or an Equipment attached to it triggers, that ability triggers an additional time$/.test(l)) {
         out.push({ scope: 'self', extraTrig: true }); // Cloud, mercenaire de Midgar
       } else if ((m = l.match(/^(?:Equipped|Enchanted) creature is a(?: [a-z]+)? ([A-Z][a-z]+)? ?with base power and toughness (\d+)\/(\d+), has ([a-z ,]+), and is goaded$/))) {
@@ -7315,7 +7317,9 @@
       if (t.step === 'mulligan') return { ok: false, why: 'Attends la fin des mulligans.' };
       if (!ab.mana && (!s.prio || s.prio.pid !== pid || pending(s))) return { ok: false, why: 'Tu n’as pas la priorité.' };
       if (!ab.mana && splitSec(s)) return { ok: false, why: 'Un sort à « split second » est sur la pile : seules les capacités de mana sont possibles.' };
-      if (ab.sorcery && !sorceryTime(s, pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ta phase principale, pile vide.' };
+      // « During your turn, you may activate equip abilities any time you could cast an instant » (Léonine… / Cranial Plating)
+      const fastEquip = ab.equip && s.turn && s.turn.pid === pid && bfCards(s).some((o) => o.ctrl === pid && info(s.db, o).statics.some((x) => x.equipInstant));
+      if (ab.sorcery && !fastEquip && !sorceryTime(s, pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ta phase principale, pile vide.' };
       if (ab.myTurn && (!s.turn || s.turn.pid !== pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ton tour.' };
       if (ab.actIf && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.' }[ab.actIf] };
       if (ab.loyalty !== undefined && c.loyTurn === t.n && (c.loyN || 1) >= (fgStat(s, 'NumLoyaltyAct', { card: c }) ? 2 : 1)) return { ok: false, why: 'Une seule capacité de loyauté par tour et par planeswalker.' };

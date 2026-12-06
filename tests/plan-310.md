@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
 Couverture : 1566/1747 cartes des 25 decks (89.6 %), 915/1073 cartes uniques (85.3 %).
-158 cartes concernées, 213 problèmes distincts.
+158 cartes concernées, 212 problèmes distincts.
 
 ## Painful Truths — 3 deck(s)
 - M converge — You draw X cards
@@ -26,7 +26,6 @@ Couverture : 1566/1747 cartes des 25 decks (89.6 %), 915/1073 cartes uniques (85
 - M rebound
 
 ## Forge Anew — 2 deck(s)
-- O During your turn, you may activate equip abilities any time you could cast an instant.
 - O You may pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns.
 
 ## Gemstone Caverns — 2 deck(s)
