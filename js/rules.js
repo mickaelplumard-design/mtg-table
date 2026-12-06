@@ -2133,7 +2133,8 @@
       for (let j = 1; min < 0 && j <= max; j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j); if (p2.ok) { plan = p2; min = j; } }
       if (max > 0 && min >= 0) delve = { ids: gy, min, max, cost, x: opts.x || 0, extra: tax + adj };
     }
-    const cvk = i.rmods.some((m) => m.k === 'convoke'), imp = i.rmods.some((m) => m.k === 'improvise');
+    const cvk = i.rmods.some((m) => m.k === 'convoke'), imp = i.rmods.some((m) => m.k === 'improvise')
+      || !!(s.players[pid] && s.turn && s.players[pid].improviseT === s.turn.n); // « the next spell you cast this turn has improvise » (Archway of Innovation)
     const wbd = !!(oc && oc.k === 'waterbend');
     if (!plan.ok && (cvk || imp || wbd)) {
       const free = (o) => (cvk && isCreature(s.db, o)) || (imp && isType(s.db, o, 'Artifact')); // sans limite
@@ -4464,6 +4465,12 @@
           c.mayPlay = Object.assign({ pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, land: false }, c.mayPlay || {}, { anyMana: true });
         }
         L(s, ctrl, `${pn(s, ctrl)} peut payer ce mana comme s'il était de n'importe quelle couleur.`, ids.map((id) => s.cards[id].key));
+      }],
+      // « the next spell you cast this turn has improvise » (Archway of Innovation)
+      [/^the next spell you cast this turn has improvise$/, () => {
+        const P3 = s.players[ctrl]; if (!P3 || !s.turn) return false;
+        P3.improviseT = s.turn.n;
+        L(s, ctrl, `${pn(s, ctrl)} : le prochain sort de ce tour a improvise (les artefacts paient {1}).`, [it.key], 'sys');
       }],
       // « CARDNAME becomes a 2/3 white and blue Bird creature with flying until end of turn » (Restless Anchorage)
       [/^CARDNAME becomes an? (\d+)\/(\d+) (.+?) creature with ([a-z ,]+?) until end of turn$/, (m) => {

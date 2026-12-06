@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1617/1747 cartes des 25 decks (92.6 %), 955/1073 cartes uniques (89 %).
-118 cartes concernées, 169 problèmes distincts.
+Couverture : 1618/1747 cartes des 25 decks (92.6 %), 956/1073 cartes uniques (89.1 %).
+117 cartes concernées, 168 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -56,9 +56,6 @@ Couverture : 1617/1747 cartes des 25 decks (92.6 %), 955/1073 cartes uniques (89
 
 ## Approach of the Second Sun — 1 deck(s)
 - M if CARDNAME was cast from your hand and you've cast another spell named CARDNAME this game, you win the game
-
-## Archway of Innovation — 1 deck(s)
-- M [capacité] the next spell you cast this turn has improvise
 
 ## Auntie Ool, Cursewretch — 1 deck(s)
 - O Ward—Blight 2.

@@ -1487,5 +1487,19 @@ t('Cursed Mirror : arrive en copie d’une créature, avec célérité et pour l
   return copie && haste && eot ? true : `copie=${copie}, célérité=${haste}, jusqu'au tour=${eot}`;
 });
 
+// 120. Improvise accordé pour le tour : les artefacts paient le mana générique
+t('Improvise accordé pour le tour (Archway of Innovation) : un artefact paie {2}', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const sort = H.add(s, 'A', k('Liquimetal Coating'), 'hand'); // {2}
+  H.add(s, 'A', k('Fellwar Stone'), 'battlefield'); H.add(s, 'A', k('Fellwar Stone'), 'battlefield'); // 2 artefacts = 2 manas génériques
+  const avant = MT.Rules.castCheck(s, 'A', sort, {});
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Archway of Innovation'), targets: [] }, 'the next spell you cast this turn has improvise', null);
+  const drapeau = s.players.A.improviseT === s.turn.n;
+  const apres = MT.Rules.castCheck(s, 'A', sort, {});
+  return avant.ok === false && drapeau && apres.ok === true ? true
+    : `avant → ${avant.ok} (false), drapeau=${drapeau}, après → ok=${apres.ok} (${apres.why || 'ok'})`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
