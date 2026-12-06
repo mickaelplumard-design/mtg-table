@@ -718,7 +718,7 @@
       if (cls.includes('playable')) cls.push('cmd-ok');
     }
     if (where === 'bf' && myChoice() && (myChoice().kind === 'sacrifice' || myChoice().kind === 'bounce') && c.ctrl === PID) cls.push('targetable');
-    if (where === 'hand' && myChoice() && myChoice().kind === 'discard') cls.push('targetable');
+    if (where === 'hand' && myChoice() && (myChoice().kind === 'discard' || /[|]disc$/.test(myChoice().filter || ''))) cls.push('targetable');
     return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''} style="${style}">${faceHTML(where === 'alt' && (altOf(id) || { ways: [] }).ways.some((w) => w.back) ? Object.assign({}, c, { back: true }) : c, d)}${where === 'bf' ? countersHTML(c) + pt + tag : pileTag}${(extra && extra.inner) || ''}</div>`;
   }
 
@@ -1464,7 +1464,7 @@
       const ch = myChoice();
       h = ch.kind === 'discard' ? `🗑 Défausse <b>${ch.n}</b> carte(s)${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur des cartes de ta main.`
         : ch.kind === 'bounce' ? `↩ Renvoie <b>${ch.n}</b> ${ch.filter === 'land' ? 'terrain(s)' : 'permanent(s)'} en main${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur tes permanents en surbrillance.`
-        : `💀 Sacrifie <b>${ch.n}</b> permanent(s)${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur tes permanents en surbrillance.`;
+        : `💀 Sacrifie <b>${ch.n}</b> ${/[|]disc$/.test(ch.filter || '') ? 'permanent(s) ou défausse une carte' : 'permanent(s)'}${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur tes permanents en surbrillance.`;
     } else if ((V.choices || []).length) h = `⏳ En attente du choix de <b>${esc(V.players[V.choices[0].pid].name)}</b>…`;
     else if (bottomLeft) h = `Mulligan : clique sur <b>${bottomLeft}</b> carte(s) de ta main à mettre au-dessous de ta bibliothèque.`;
     else if (attackMode()) {
@@ -1872,7 +1872,7 @@
     const c = V.cards[id];
     if (targeting && zone === 'battlefield') { toggleTarget({ id }); return; }
     const ch = myChoice();
-    if (ch && ((ch.kind === 'discard' && zone === 'hand') || ((ch.kind === 'sacrifice' || ch.kind === 'bounce') && zone === 'battlefield' && c.ctrl === PID))) {
+    if (ch && (((ch.kind === 'discard' || /[|]disc$/.test(ch.filter || '')) && zone === 'hand') || ((ch.kind === 'sacrifice' || ch.kind === 'bounce') && zone === 'battlefield' && c.ctrl === PID))) {
       act({ type: 'choose', cid: ch.cid, id }); return;
     }
     if (bottomLeft && zone === 'hand') {
@@ -2197,6 +2197,10 @@
       if (!h.cands.length) items.push({ label: base + ' — ' + h.why, fn: () => toast(h.why) });
     });
     // Canalisation (Boseiju, Otawara…) : capacité « Discard CARDNAME » activée depuis la main.
+    if (loc.zone === 'graveyard' && d && c.owner === PID) R().info(DB, c).acts.forEach((ab, idx) => { // capacité activée depuis le cimetière
+      if (!/\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost + ' ' + ab.effect)) return;
+      const lbl = `⚡ ${ab.cost} : ${ab.effect}`.replace(/CARDNAME/g, '~'); items.push({ label: lbl.length > 70 ? lbl.slice(0, 68) + '…' : lbl, fn: () => activateAb(id, idx) });
+    });
     if (loc.zone === 'hand' && d) R().info(DB, c).acts.forEach((ab, idx) => {
       if (!/discard CARDNAME/i.test(ab.cost)) return;
       const lbl = `⚡ ${ab.cost.replace(/^Channel/, 'Canalisation').replace(/Discard CARDNAME/i, 'défausser ~')} : ${ab.effect.replace(/CARDNAME/g, '~')}`;
