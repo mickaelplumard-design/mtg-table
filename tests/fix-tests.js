@@ -1767,5 +1767,24 @@ t('All-Out Assault : les créatures se dégagent à la prochaine attaque', () =>
   return n === 2 && degages ? true : `${n} créature(s) dégagée(s) (2), dégagées=${degages}`;
 });
 
+// 139. Deathmist Raptor : retour du cimetière face visible ou face cachée
+t('Deathmist Raptor : le choix face visible / face cachée fonctionne', () => {
+  const essai = (mode) => {
+    const s = H.game(db);
+    s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+    const id = H.add(s, 'A', k('Deathmist Raptor'), 'graveyard');
+    MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Deathmist Raptor'), targets: [] }, 'return CARDNAME from your graveyard to the battlefield face up or face down', s.cards[id]);
+    const ch = (s.choices || []).find((x) => x.op && x.op.op === 'gyFace');
+    if (!ch) return { err: 'aucun choix proposé' };
+    MT.Rules._answerPick(s, ch, mode);
+    const c = s.cards[id];
+    return { bf: s.players.A.zones.battlefield.includes(id), down: !!c.faceDown };
+  };
+  const up = essai('up'), down = essai('down');
+  if (up.err || down.err) return up.err || down.err;
+  return up.bf && !up.down && down.bf && down.down ? true
+    : `face visible → champ=${up.bf} cachée=${up.down} | face cachée → champ=${down.bf} cachée=${down.down}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

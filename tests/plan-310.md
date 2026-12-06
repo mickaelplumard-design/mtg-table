@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1643/1747 cartes des 25 decks (94 %), 972/1073 cartes uniques (90.6 %).
-101 cartes concernées, 151 problèmes distincts.
+Couverture : 1644/1747 cartes des 25 decks (94.1 %), 973/1073 cartes uniques (90.7 %).
+100 cartes concernées, 150 problèmes distincts.
 
 ## Gemstone Caverns — 2 deck(s)
 - O If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with CARDNAME on the battlefield with a luck counter on it. If you do, exile a card from your hand.
@@ -49,9 +49,6 @@ Couverture : 1643/1747 cartes des 25 decks (94 %), 972/1073 cartes uniques (90.6
 
 ## Dawnhand Dissident — 1 deck(s)
 - O During your turn, you may cast creature spells from among cards you own exiled with CARDNAME by removing three counters from among creatures you control in addition to paying their other costs.
-
-## Deathmist Raptor — 1 deck(s)
-- M [déclencheur] return CARDNAME from your graveyard to the battlefield face up or face down
 
 ## Don Andres, the Renegade — 1 deck(s)
 - O Each creature you control but don't own gets +2/+2, has menace and deathtouch, and is a Pirate in addition to its other types.

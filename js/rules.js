@@ -4507,6 +4507,12 @@
         s.delayed = (s.delayed || []).concat({ main1: true, pid: ctrl, mana: n, key: it.key });
         L(s, ctrl, `${n} mana incolore ajouté à ta prochaine phase principale.`, [it.key]);
       }],
+      // « return CARDNAME from your graveyard to the battlefield face up or face down » (Deathmist Raptor)
+      [/^return CARDNAME from your graveyard to the battlefield face up or face down$/, () => {
+        const c = (src && zoneOf(s, src.id) === 'graveyard' && src) || null;
+        if (!c) return false;
+        addPick(s, ctrl, `${St().cardName(s, c)} : revenir face visible ou face cachée ?`, ['up', 'down'], { op: 'gyFace', id: c.id }, c.key, 0, ['Face visible', 'Face cachée']);
+      }],
       // « when you next attack this turn, untap each creature you control » (All-Out Assault)
       [/^when you next attack this turn, untap each creature you control$/, () => {
         s.delayed = (s.delayed || []).concat({ attack: true, pid: ctrl, untapAll: true, key: it.key });
@@ -6576,6 +6582,14 @@
       if (yes) addChoice(s, o.pid, 'sacrifice', 1, null, 'créature à sacrifier pour éviter le jeton Zombie');
       else { makeTokens(s, o.ctrl, o.tok, 1); L(s, o.ctrl, `${pn(s, o.pid)} ne sacrifie rien : jeton Zombie 2/2 pour ${pn(s, o.ctrl)}.`, []); }
       return;
+    }
+    if (o.op === 'gyFace') { // Deathmist Raptor : revenir face visible ou face cachée
+      const card = s.cards[o.id];
+      if (!card || zoneOf(s, card.id) !== 'graveyard') return false;
+      St().moveCard(s, card.owner, card.id, { zone: 'battlefield', pid: card.owner }, true);
+      if (value === 'down') { card.faceDown = true; L(s, card.owner, `§0 revient face cachée (créature 2/2 sans texte).`, [card.key]); }
+      else L(s, card.owner, `§0 revient face visible.`, [card.key]);
+      return true;
     }
     if (o.op === 'moxDiscard') { // Mox Diamond : défausser un terrain pour rester en jeu
       const mox = s.cards[o.id];
