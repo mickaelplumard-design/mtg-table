@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1615/1747 cartes des 25 decks (92.4 %), 953/1073 cartes uniques (88.8 %).
-120 cartes concernées, 171 problèmes distincts.
+Couverture : 1616/1747 cartes des 25 decks (92.5 %), 954/1073 cartes uniques (88.9 %).
+119 cartes concernées, 170 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -267,9 +267,6 @@ Couverture : 1615/1747 cartes des 25 decks (92.4 %), 953/1073 cartes uniques (88
 ## Ravenloft Adventurer — 1 deck(s)
 - M [déclencheur] if you've completed a dungeon, defending player loses 1 life for each card they own in exile with a hit counter on it
 - O If a creature an opponent controls would die, instead exile it and put a hit counter on it.
-
-## Restless Anchorage — 1 deck(s)
-- M [capacité] CARDNAME becomes a 2/3 white and blue Bird creature with flying until end of turn
 
 ## Ripples of Undeath — 1 deck(s)
 - M [déclencheur] you may pay {1} and 3 life

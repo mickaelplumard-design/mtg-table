@@ -1458,5 +1458,17 @@ t('Court of Ambition : 3 PV perdus, ou 6 si tu es le monarque', () => {
   return sans === 3 && avec === 6 ? true : `sans monarchie → ${sans} PV (3), avec → ${avec} PV (6)`;
 });
 
+// 118. Animation temporaire : un terrain devient créature jusqu'à la fin du tour
+t('Restless Anchorage : le terrain devient une 2/3 volante jusqu’à la fin du tour', () => {
+  const s = H.game(db);
+  const land = H.add(s, 'A', k('Restless Anchorage'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Restless Anchorage'), targets: [] }, 'CARDNAME becomes a 2/3 white and blue Bird creature with flying until end of turn', s.cards[land]);
+  const c = s.cards[land];
+  const v = MT.Rules.pt(s, c);
+  const est = MT.Rules.isCreature(s.db, c);
+  const vol = !!MT.Rules.kwOf(s, c).flying;
+  return est && v.p === 2 && v.t === 3 && vol ? true : `créature=${est}, ${v.p}/${v.t}, vol=${vol}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
