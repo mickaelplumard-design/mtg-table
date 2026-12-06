@@ -1,0 +1,77 @@
+// Banc d'essai du moteur (non publié : le dossier tests/ est exclu par deploy.ps1).
+// Dans la console de http://localhost:8080 : await import('./tests/harness.js') puis H.*
+(function () {
+  const toData = (en) => {
+    const F = en.card_faces || [en];
+    return {
+      key: en.oracle_id || en.id, name: en.name, nameFr: null, img: null,
+      type: en.type_line || F.map((f) => f.type_line).join(' // '),
+      text: en.oracle_text != null ? en.oracle_text : F.map((f) => f.oracle_text || '').join('\n//\n'),
+      cost: en.mana_cost != null && en.mana_cost !== '' ? en.mana_cost : (F[0].mana_cost || ''),
+      cmc: en.cmc || 0, power: en.power != null ? en.power : F[0].power, toughness: en.toughness != null ? en.toughness : F[0].toughness,
+      loyalty: en.loyalty != null ? en.loyalty : F[0].loyalty, layout: en.layout,
+      faces: F.length > 1 ? F.map((f) => ({ name: f.name, type: f.type_line, cost: f.mana_cost, text: f.oracle_text, power: f.power, toughness: f.toughness })) : null,
+    };
+  };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const H = {
+    toData,
+    // Charge des cartes depuis Scryfall par nom (75 par requête). Renvoie { db, byName, missing }.
+    async load(names, onProgress) {
+      const db = {}, byName = {}, missing = [];
+      const uniq = [...new Set(names)];
+      for (let i = 0; i < uniq.length; i += 75) {
+        const ids = uniq.slice(i, i + 75).map((n) => ({ name: n.split(' // ')[0] }));
+        let r = null;
+        for (let k = 0; k < 4 && !r; k++) {
+          try { r = await fetch('https://api.scryfall.com/cards/collection', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifiers: ids }) }).then((x) => (x.ok ? x.json() : null)); } catch (e) { r = null; }
+          if (!r) await sleep(1500);
+        }
+        if (!r) { missing.push(...ids.map((x) => x.name)); continue; }
+        for (const c of r.data || []) { const d = toData(c); db[d.key] = d; byName[c.name] = d.key; byName[c.name.split(' // ')[0]] = d.key; }
+        for (const nf of r.not_found || []) missing.push(nf.name);
+        if (onProgress) onProgress(i + ids.length, uniq.length);
+        await sleep(120);
+      }
+      return { db, byName, missing };
+    },
+    // Partie de test à 2 joueurs (A = Micka, B = Bob), tour 3 de A, phase principale, priorité à A.
+    game(db) {
+      const s = MT.State.create();
+      MT.State.addPlayer(s, 'A', 'Micka'); MT.State.addPlayer(s, 'B', 'Bob');
+      s.db = Object.assign({}, db); s.phase = 'game'; s.startLife = 20;
+      for (const p of Object.values(s.players)) { p.life = 20; p.deck = { cards: [] }; }
+      s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+      return s;
+    },
+    add(s, pid, key, zone, extra) {
+      const id = MT.State._.newCard(s, key, pid, extra);
+      if (zone === 'battlefield') { MT.State._.autoPlace(s, pid, s.cards[id]); s.cards[id].sick = false; }
+      s.players[pid].zones[zone || 'hand'].push(id);
+      return id;
+    },
+    lands(s, pid, key, n) { const out = []; for (let k = 0; k < n; k++) out.push(H.add(s, pid, key, 'battlefield')); return out; },
+    act: (s, pid, a) => MT.Rules.action(s, pid, a),
+    // Tout le monde passe jusqu'à ce que la pile soit vide.
+    // Répond aux choix en attente : ordre (dans l'ordre), oui/non (H.yes), défausse/sacrifice (première carte valide), pick (1re option).
+    yes: true,
+    answer(s) {
+      const ch = (s.choices || [])[0]; if (!ch) return false;
+      if (ch.kind === 'order') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, sid: ch.sids.find((x) => !ch.picked.includes(x)) });
+      else if (ch.kind === 'ask') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: H.yes });
+      else if (ch.kind === 'multi') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: H.multiValues || ch.items.filter((x) => x.sel).map((x) => x.v) });
+      else if (ch.kind === 'pick') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: H.pickValue != null ? H.pickValue : ch.options[0] });
+      else { const p = s.players[ch.pid]; const ids = ch.kind === 'discard' ? p.zones.hand : p.zones.battlefield; for (const id of ids) { const n = (s.choices || []).length; MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, id }); if ((s.choices || []).length !== n || !(s.choices || []).includes(ch)) break; } }
+      return true;
+    },
+    resolve(s) {
+      for (let k = 0; k < 80 && (s.stack.length || (s.choices || []).length); k++) {
+        if ((s.choices || []).length) { const n = JSON.stringify(s.choices); H.answer(s); if (JSON.stringify(s.choices) === n) { s.choices.shift(); } continue; }
+        const p = s.prio ? s.prio.pid : 'A'; MT.Rules.action(s, p, { type: 'pass' });
+      }
+    },
+    zone(s, id) { const l = MT.State._.locate(s, id); return l ? l.zone : null; },
+    log: (s, n) => s.log.slice(-(n || 8)).map((l) => l.msg.replace(/§(\d+)/g, (_, k) => { const key = l.refs[+k]; return (s.db[key] || {}).name || key; })),
+  };
+  window.H = H;
+})();
