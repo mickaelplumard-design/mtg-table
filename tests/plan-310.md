@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1541/1747 cartes des 25 decks (88.2 %), 898/1073 cartes uniques (83.7 %).
-175 cartes concernées, 238 problèmes distincts.
+Couverture : 1545/1747 cartes des 25 decks (88.4 %), 900/1073 cartes uniques (83.9 %).
+173 cartes concernées, 236 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -32,9 +32,6 @@ Couverture : 1541/1747 cartes des 25 decks (88.2 %), 898/1073 cartes uniques (83
 ## Ephemerate — 2 deck(s)
 - M rebound
 
-## Fighter Class — 2 deck(s)
-- M [déclencheur] up to one target creature blocks it this combat if able
-
 ## Forge Anew — 2 deck(s)
 - O During your turn, you may activate equip abilities any time you could cast an instant.
 - O You may pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns.
@@ -50,9 +47,6 @@ Couverture : 1541/1747 cartes des 25 decks (88.2 %), 898/1073 cartes uniques (83
 
 ## Impulsive Pilferer — 2 deck(s)
 - O Encore {3}{R}
-
-## Knight of the White Orchid — 2 deck(s)
-- M [déclencheur] if an opponent controls more lands than you, you may search your library for a Plains card, put it onto the battlefield
 
 ## Maha, Its Feathers Night — 2 deck(s)
 - O Ward—Discard a card.

@@ -638,5 +638,26 @@ t('Dragon de feu de bûcher + Aracnir : dégâts « that much » et filtre « wi
   return touche && filtre ? true : `that-much=${touche}, filtre vol=${filtre}`;
 });
 
+// 56 et 57. Blocage forcé + recherche conditionnelle
+t('Fighter Class : « up to one target creature blocks it this combat if able »', () => {
+  const s = H.game(db);
+  const att = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const blocker = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const me = H.add(s, 'A', k('Fighter Class'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', ctxId: att, key: s.cards[me].key, targets: [{ id: blocker }] }, 'Up to one target creature blocks it this combat if able.', s.cards[me]);
+  return s.cards[blocker].mustBlockT === att ? true : 'mustBlockT = ' + s.cards[blocker].mustBlockT;
+
+});
+t('Chevalier de la fleur blanche : recherche si un adversaire a plus de terrains', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Island'), 'battlefield');
+  H.add(s, 'B', k('Forest'), 'battlefield'); H.add(s, 'B', k('Forest'), 'battlefield');
+  H.add(s, 'A', k('Plains'), 'library');
+  const me = H.add(s, 'A', k('Knight of the White Orchid'), 'hand');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'If an opponent controls more lands than you, you may search your library for a Plains card, put it onto the battlefield.', s.cards[me]);
+  const sr = s.players.A.search;
+  return sr && /Plains/i.test(sr.filter || '') ? true : 'recherche = ' + JSON.stringify(sr && sr.filter);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

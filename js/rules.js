@@ -4321,6 +4321,19 @@
         dealDamage(s, src, ctrl, { id: c.id }, n);
         L(s, ctrl, `§0 inflige ${n} blessure(s) à §1.`, [src ? src.key : it.key, c.key]);
       }],
+      // Maître d'armes (Fighter Class) : « up to one target creature blocks it this combat if able »
+      [/^up to one target creature blocks it this combat if able$/, () => {
+        const c = tCard(); if (!c) return false;
+        c.mustBlockT = it.ctxId || (src && src.id) || null;
+        L(s, ctrl, `§0 doit bloquer ce combat si possible.`, [c.key]);
+      }],
+      // Chevalier de la fleur blanche : « if an opponent controls more lands than you, you may search … »
+      [/^if an opponent controls more lands than you, you may search your library for (?:a|an) (.+?) card, put it onto the battlefield( tapped)?$/, (m) => {
+        const mineL = s.players[ctrl].zones.battlefield.filter((id) => s.cards[id] && isType(s.db, s.cards[id], 'Land')).length;
+        const more = living(s).some((q) => q !== ctrl && s.players[q].zones.battlefield.filter((id) => s.cards[id] && isType(s.db, s.cards[id], 'Land')).length > mineL);
+        if (!more) { L(s, ctrl, `Aucun adversaire ne contrôle plus de terrains : pas de recherche.`, [], 'sys'); return; }
+        startSearch(s, ctrl, `you may search your library for a ${m[1]} card, put it onto the battlefield${m[2] ? ' tapped' : ''}`, it);
+      }],
       // « It / target attacking creature can't be blocked this turn » (Jin Sakai, Kamiz)
       [/^(?:it|that creature|target attacking creature|target creature) can't be blocked this turn$/, (m) => {
         const c = /^target/.test(m[0]) ? tCard() : refCard();
