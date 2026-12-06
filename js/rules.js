@@ -1181,6 +1181,8 @@
   // Cible légale ? « target creature », « target artifact or enchantment », « target nonland permanent », « any target »…
   // Retourne false seulement si AUCUN « target … » du texte n'accepte cette cible (dans le doute : légale).
   const PTYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
+  // Capacité « pour chaque adversaire » : la cible doit être contrôlée par cet adversaire
+  const ownerTOk = (s, it, t) => !it.tOwner || !t || !t.id || (s.cards[t.id] || {}).ctrl === it.tOwner;
   function targetLegal(s, text, x) {
     const descs = [...String(text || '').matchAll(/\b(any target|target (?:[a-z]+, )+(?:or|and\/or|and) [a-z]+|target [^.,;:]*)/gi)].map((m) => m[1].toLowerCase().split(/\b(?:that|with|you|an opponent|to|from|on|in|and|it|this|among|which|whose|if|sacrifices?|discards?|loses?|gains?|draws?|mills?|reveals?|exiles?|creates?|searches|shuffles|chooses|may)\b/)[0]);
     if (!descs.length) return true;
@@ -1360,7 +1362,7 @@
       if (h.pick && !h.cands.includes(opts.pick)) return { ok: false, why: 'Choisis la carte à ' + (h.pick === 'exile' ? 'exiler.' : 'renvoyer.') };
       way = { alt: 'hand', via: h.via, cost: h.cost, free: h.free, hAlt: h, pick: opts.pick };
     }
-    if (loc.pid !== pid && !way) return { ok: false, why: 'Ce n’est pas ta carte.' };
+    if (loc.pid !== pid && !way && !opts.byEffect) return { ok: false, why: 'Ce n’est pas ta carte.' }; // byEffect : « cast … from among them » (Villainous Wealth)
     if (way) { via = way.via; flashback = !!way.exileAfter; }
     if (!opts.force) {
       if (loc.zone === 'graveyard' && opts.aftermath && !land) { via = 'depuis son cimetière (aftermath)'; flashback = true; }
@@ -1675,7 +1677,7 @@
         c.half = null;
       }
     } else {
-      if (it.targets.length && !it.targets.some((t) => targetOk(s, t))) { L(s, it.ctrl, `La capacité de §0 n'a plus de cible valide.`, [it.key]); return; }
+      if (it.targets.length && !it.targets.some((t) => targetOk(s, t) && ownerTOk(s, it, t))) { L(s, it.ctrl, `La capacité de §0 n'a plus de cible valide.`, [it.key]); return; }
       L(s, it.ctrl, `La capacité de §0 se résout.`, [it.key], 'resolve');
       if (it.op === 'cascade') return revealUntil(s, it.ctrl, it.max, it.key, 'cascade');
       if (it.op === 'reanimSac') {
@@ -3085,12 +3087,7 @@
         for (const id of lib) St().moveCard(s, t, id, { zone: 'exile' }, true);
         L(s, ctrl, `${pn(s, t)} exile les ${lib.length} cartes du dessus de sa bibliothèque.`, []);
       }],
-      [/^(?:you may )?cast any number of ((?:[a-z]+ )?)spells with mana value (NW|x) or less from among them without paying their mana costs$/, (m) => {
-        const n = N(m[2], it); let k = 0;
-        for (const id of it.lastEx || []) { const c = s.cards[id]; if (c && !isType(s.db, c, 'Land') && ((s.db[c.key] || {}).cmc || 0) <= n && (!m[1].trim() || matchF(s, c, m[1].trim()))) { c.mayPlay = { pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, free: true, anyTime: true }; k++; } }
-        // shortcut: lançables jusqu'à la fin du tour (au lieu de pendant la résolution seulement)
-        L(s, ctrl, `${k} sort(s) exilé(s) peuvent être lancés sans payer leur coût ce tour-ci (affichés à côté de la main).`, [], 'sys');
-      }],
+      [/^(?:you may )?cast any number of ((?:[a-z]+ )?)spells with mana value (NW|x) or less from among them without paying their mana costs$/, () => {}], // fait dans la boucle des phrases (op castAmong)
       // Copier un sort : « copy target instant or sorcery spell (you control) », « copy that spell » (déclencheur de lancement)
       [/^copy target (?:instant or sorcery |instant |sorcery )?spell(?: you control| an opponent controls)?$/, () => {
         const t = nextT(); if (!t || !t.sid) return false; copySpell(s, ctrl, s.stack.find((x) => x.sid === t.sid));
@@ -3338,7 +3335,12 @@
         if (m[1]) c.counters[m[1].toLowerCase()] = 1;
         L(s, ctrl, `§0 est exilé(e)${m[1] ? ' avec un marqueur ' + m[1] : ''}.`, [c.key]);
       }],
-      [/^sacrifice (?:it|CARDNAME) unless it escaped$/, () => { const c = self(); if (!c) return; if (c.escaped) { L(s, ctrl, `§0 a été lancé avec évasion : il reste en jeu.`, [c.key]); return; } St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }); L(s, ctrl, `§0 n'a pas été lancé avec évasion : il est sacrifié.`, [c.key]); }],
+      // « When ~ dies, you may exile it. » (The Balrog of Moria) : la carte elle-même, depuis le cimetière
+      [/^exile (?:it|CARDNAME)$/, () => {
+        const c = (it.ctxId && s.cards[it.ctxId]) || (src && s.cards[src.id]); if (!c || zoneOf(s, c.id) !== 'graveyard') return false;
+        St().moveCard(s, ctrl, c.id, { zone: 'exile' }, true); L(s, ctrl, `§0 est exilé(e) du cimetière.`, [c.key]);
+      }],
+      [/^sacrifice (?:it|CARDNAME) unless it escaped$/,() => { const c = self(); if (!c) return; if (c.escaped) { L(s, ctrl, `§0 a été lancé avec évasion : il reste en jeu.`, [c.key]); return; } St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }); L(s, ctrl, `§0 n'a pas été lancé avec évasion : il est sacrifié.`, [c.key]); }],
       [/^(?:play|put) (an|one|two|three) additional lands? (?:onto the battlefield )?this turn$/, (m) => {
         const p = s.players[ctrl]; p.extraLands = (p.extraLands || 0) + N(m[1], it); p.extraLandsKey = src ? src.key : it.key;
         L(s, ctrl, `${pn(s, ctrl)} peut jouer ${N(m[1], it)} terrain(s) de plus ce tour-ci.`, [], 'sys');
@@ -3445,17 +3447,32 @@
           stop = true; continue;
         }
       }
+      // « You may cast any number of … spells with mana value N or less from among them … » : lancés pendant la résolution (op castAmong),
+      // la suite du texte (« Then put … that weren't cast … ») reprend après le choix
+      { const ca = !it.dry && sent.match(/^(?:you may )?cast any number of ((?:[a-z]+ )?)spells(?: with mana value (\w+) or less)? from among them without paying their mana costs\.?$/i);
+        if (ca) {
+          const n = ca[2] ? N(ca[2], it) : Infinity, f = ca[1].trim().toLowerCase();
+          const ids = (it.lastEx || []).filter((id) => { const c = s.cards[id]; return c && zoneOf(s, id) === 'exile' && !isType(s.db, c, 'Land') && mvOf(s, c) <= n && (!f || matchF(s, c, f)); });
+          if (ids.length) {
+            const rest = sentences.slice(sentences.indexOf(sent0) + 1).join('. ');
+            addMulti(s, ctrl, `${St().cardName(s, src || { key: it.key })} : choisis les sorts à lancer sans payer leur coût (lancés dans l'ordre de la liste).`,
+              ids.map((x) => ({ v: x, key: s.cards[x].key, label: St().cardName(s, s.cards[x]), sel: false })), { op: 'castAmong', it: Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), srcId: src ? src.id : null, rest }, it.key);
+            stop = true;
+          }
+          continue;
+        }
+      }
       // « When you do, … » (capacité réflexive, après un « you may pay … ») : nouvelle capacité sur la pile, avec les cibles déjà choisies
       const wy = sent.match(/^when you do, (.+?)\.?$/i);
       if (wy) {
         if (it.dry) continue;
         const per = wy[1].match(/^for each opponent, (.+?) that player controls$/i);
-        // shortcut: « pour chaque adversaire » = une capacité par adversaire, cible « an opponent controls » (pas vérifié que c'est bien celui-là)
+        // « pour chaque adversaire » : une capacité par adversaire, dont la cible doit être contrôlée par cet adversaire (tOwner)
         (per ? opps : [null]).forEach((q, k) => {
           const tx = (per ? per[1] + ' an opponent controls' : wy[1]).replace(/\bup to one target\b/i, 'target');
-          const tg = (it.targets || []).slice(ti + k, ti + k + 1); const nT = countTargets(tx);
-          pushItem(s, { kind: 'ability', trig: true, srcId: src ? src.id : it.srcId || null, key: it.key, ctrl, text: tx, cond: 'quand vous faites ainsi', needT: nT > tg.length, nT, targets: tg, ctxPid: q });
-          L(s, ctrl, `⚡ Capacité réflexive de §0 : « ${tx} ».`, [it.key]);
+          const tg = (it.targets || []).slice(ti + k, ti + k + 1).filter((t) => !q || ownerTOk(s, { tOwner: q }, t)); const nT = countTargets(tx);
+          pushItem(s, { kind: 'ability', trig: true, srcId: src ? src.id : it.srcId || null, key: it.key, ctrl, text: tx, cond: 'quand vous faites ainsi', needT: nT > tg.length, nT, targets: tg, ctxPid: q, tOwner: q || undefined });
+          L(s, ctrl, `⚡ Capacité réflexive de §0 : « ${tx} »${q ? ' (permanent de ' + pn(s, q) + ')' : ''}.`, [it.key]);
         });
         continue;
       }
@@ -4024,6 +4041,11 @@
     if (o.op === 'gyAuraT') {
       const it = s.stack.find((x) => x.sid === o.sid); const v = values.find((x) => ch.items.some((y) => y.v === x)) || (ch.items[0] || {}).v;
       if (it && v && s.cards[v]) { it.targets = [{ id: v }]; L(s, ch.pid, `🎯 Cible de §0 : §1 (cimetière).`, [it.key, s.cards[v].key]); }
+      return;
+    }
+    if (o.op === 'castAmong') { // sorts choisis lancés gratuitement pendant la résolution, puis suite du texte
+      for (const v of values.filter((x) => ch.items.some((y) => y.v === x))) if (s.cards[v] && zoneOf(s, v) === 'exile') cast(s, ch.pid, v, { free: true, force: true, byEffect: true });
+      if (o.rest) applyEffects(s, o.it, o.rest, (o.srcId && s.cards[o.srcId]) || null);
       return;
     }
     if (o.op === 'delve') { // entre min et max cartes (complété / tronqué dans l'ordre affiché), puis paiement du reste
@@ -4925,6 +4947,7 @@
             else if (s.cards[x.id]) warn(s, pid, `§0 n'est pas une cible légale pour §1.`, [s.cards[x.id].key, it.key]);
             return false;
           }
+          if (!a.manual && !ownerTOk(s, it, x)) { warn(s, pid, `Il faut cibler un permanent de ${pn(s, it.tOwner)} pour §0.`, [it.key]); return false; }
           if (!x.id) return true;
           const c = s.cards[x.id]; if (!c) return false;
           const k = kwOf(s, c);
