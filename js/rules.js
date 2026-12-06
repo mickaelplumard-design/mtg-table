@@ -4181,8 +4181,12 @@
       }],
       [/^when CARDNAME leaves the battlefield, that creature's controller sacrifices it$/, () => {}], // voir onMove (a.reanim)
       [/^(?:it|CARDNAME) deals NW damage to you$/, (m) => { const c = self(); const n = N(m[1], it); dealDamage(s, c, ctrl, { pid: ctrl }, n); L(s, ctrl, `§0 inflige ${n} blessure(s) à ${pn(s, ctrl)}.`, [it.key]); }],
-      [/^goad (target creature(?: an opponent controls| you don't control)?|it|that creature|each creature (?:your opponents control|target player controls))$/, (m) => {
-        const list = /^each/.test(m[1]) ? bfCards(s).filter((o) => isCreature(s.db, o) && (/target player/.test(m[1]) ? o.ctrl === tPlayer() : o.ctrl !== ctrl)) : [/^target/.test(m[1]) ? tCard() : itCard()].filter(Boolean);
+      [/^goad (target creature(?: an opponent controls| you don't control)?|it|that creature|each creature (?:your opponents control|target player controls|that player controls))$/, (m) => {
+        let list;
+        if (/^each/.test(m[1])) {
+          const q = /that player controls/.test(m[1]) ? (it.ctxPid || (s.turn && s.turn.pid)) : /target player/.test(m[1]) ? tPlayer() : null;
+          list = bfCards(s).filter((o) => isCreature(s.db, o) && (q ? o.ctrl === q : o.ctrl !== ctrl));
+        } else list = [/^target/.test(m[1]) ? tCard() : itCard()].filter(Boolean);
         if (!list.length) return false;
         for (const c of list) c.goads = (c.goads || []).filter((g) => g.by !== ctrl).concat({ by: ctrl, n: s.turn ? s.turn.n : 0 });
         L(s, ctrl, `${list.length > 1 ? list.length + ' créatures sont provoquées' : '§0 est provoqué(e)'} par ${pn(s, ctrl)}.`, [list[0].key]);
@@ -4309,6 +4313,19 @@
       // Windfall : « each player draws cards equal to the greatest number of cards a player discarded this way »
       [/^(?:then )?(?:each player )?draws? cards equal to the greatest number of cards a player discarded this way$/, () => { if (it.discMax == null) return false; for (const q of living(s)) St().draw(s, q, it.discMax); L(s, ctrl, `Chaque joueur pioche ${it.discMax} carte(s).`); }],
       [/^each opponent draws NW cards?$/, (m) => { for (const q of opps) St().draw(s, q, N(m[1], it)); }],
+      // Charm de Bant : « Put target creature on the bottom of its owner's library »
+      [/^(?:put|return) (target (?:creature|permanent|nonland permanent|artifact|enchantment|land)|it|that creature) (?:on the bottom of|into) (?:its|their) owner's library$/, (m) => {
+        const c = /^target/.test(m[1]) ? tCard() : itCard(); if (!c) return false;
+        St().moveCard(s, c.ctrl, c.id, { zone: 'library', pos: 'bottom' }, true);
+        L(s, ctrl, `§0 est mis(e) au-dessous de la bibliothèque de son propriétaire.`, [c.key]);
+      }],
+      // « Put CARDNAME into its owner's library seventh from the top » (Approche du second soleil, Bontu)
+      [/^(?:otherwise, )?put (?:CARDNAME|it|her|him|them) into (?:its|her|his|their) owner's library (second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth) from the top$/, (m) => {
+        const ord = { second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10 }[m[1].toLowerCase()] || 0;
+        const c = self() || itCard(); if (!c || !ord) return false;
+        St().moveCard(s, c.ctrl, c.id, { zone: 'library', pos: ord - 1 }, true);
+        L(s, ctrl, `§0 est placé(e) en ${ord}ᵉ position depuis le dessus de la bibliothèque de son propriétaire.`, [c.key]);
+      }],
       // « Shuffle CARDNAME into its owner's library » (Zéniths)
       [/^shuffle CARDNAME into its owner's library$/, () => {
         const c = src && s.cards[src.id]; if (!c) return false;
@@ -4613,6 +4630,8 @@
         const q = lastC ? lastC.owner : it.ctxPid; if (!q || !s.players[q]) return false;
         startSearch(s, q, 'you may search your library for ' + m[1], it);
       }],
+      // « Shuffle CARDNAME into its owner's library » (Zéniths) / « Each player shuffles » (Champ de ruine)
+      [/^(?:then )?each player shuffles?(?: (?:their|his or her) librar(?:y|ies))?$/i, () => { for (const q of living(s)) St().shuffleLib(s, q); }],
       [/^(?:then )?(?:that player|they|its controller|its owner) shuffles?(?: (?:their|his or her) library)?$/, () => {}],
       [/^(?:CARDNAME|this spell) costs .+ less to cast.*$/, () => {}],
       [/^(?:CARDNAME|this spell) can't be countered(?: by .+)?$/, () => {}],
