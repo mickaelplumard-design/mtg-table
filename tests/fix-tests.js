@@ -1685,5 +1685,15 @@ t('Mox Diamond : un terrain défaussé le garde en jeu, le refus l’envoie au c
     : `garde → mox=${a.mox}, terrain défaussé=${a.land} | refus → mox=${b.mox}, cimetière=${b.cim}`;
 });
 
+// 133. Silent-Blade Oni : la carte exilée se lance sans payer son coût
+t('Silent-Blade Oni : la carte volée se lance gratuitement', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const ex = H.add(s, 'A', k('Colossus Hammer'), 'exile');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Silent-Blade Oni'), lastEx: [ex], targets: [] }, 'cast a spell from among those cards without paying its mana cost', null);
+  const mp = s.cards[ex].mayPlay || {};
+  return mp.free === true && mp.pid === 'A' ? true : `mayPlay=${JSON.stringify(mp)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -4506,6 +4506,13 @@
         s.delayed = (s.delayed || []).concat({ main1: true, pid: ctrl, mana: n, key: it.key });
         L(s, ctrl, `${n} mana incolore ajouté à ta prochaine phase principale.`, [it.key]);
       }],
+      // « cast a spell from among those cards without paying its mana cost » (Silent-Blade Oni)
+      [/^cast a spell from among those cards without paying its mana cost$/, () => {
+        const ids = (it.lastEx || []).filter((id) => s.cards[id]);
+        if (!ids.length) return false;
+        for (const id of ids) s.cards[id].mayPlay = Object.assign({ pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, land: false }, s.cards[id].mayPlay || {}, { free: true });
+        L(s, ctrl, `§0 peut être lancée sans payer son coût (depuis l'exil).`, ids.map((id) => s.cards[id].key));
+      }],
       // « if you cast a spell this way, pay life equal to its mana value rather than paying its mana cost » (Nashi)
       [/^if you cast a spell this way, pay life equal to its mana value rather than paying its mana cost$/, () => {
         const ids = (it.lastEx || []).filter((id) => s.cards[id]);
