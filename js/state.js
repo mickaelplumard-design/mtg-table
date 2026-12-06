@@ -63,12 +63,13 @@
 
   function draw(s, pid, n) {
     const p = s.players[pid]; let k = 0;
-    if (MT.Rules && MT.Rules.cantDraw && MT.Rules.cantDraw(s, pid)) return 0; // statique Forge CantDraw
+    let stop = false;
     for (; k < n && p.zones.library.length; k++) {
+      if (MT.Rules && MT.Rules.cantDraw && MT.Rules.cantDraw(s, pid)) { stop = true; break; } // statique Forge CantDraw (DrawLimit : compté carte par carte)
       p.zones.hand.push(p.zones.library.shift());
       if (s.phase === 'game' && MT.Rules && MT.Rules.onDraw) MT.Rules.onDraw(s, pid);
     }
-    if (k < n && s.phase === 'game' && s.turn && s.turn.step !== 'mulligan') p.drewEmpty = true;
+    if (k < n && !stop && s.phase === 'game' && s.turn && s.turn.step !== 'mulligan') p.drewEmpty = true;
     return k;
   }
 

@@ -173,6 +173,11 @@ Le moteur lit le texte Oracle anglais des cartes, aidé par les scripts de carte
   PayLife, BecomesCrewed, ChangesController, SearchedLibrary, BecomeMonstrous (Monstruosité), CommitCrime (crime), AbilityCast,
   BecomesTargetOnce ; statiques CantSacrifice, CantPlayLand, CantBeActivated, ActivateAbilityAsIfHaste, CantTransform, NoCleanupDamage ;
   effets Reveal, SkipPhase (sauter pioche / phase principale / combat), Detain (détention) ; remplacement Untap (« ne se dégage pas »).
+- lot 14 (langage Forge) : protection contre les couleurs (mot-clé imprimé ou accordé : blessures prévenues, blocage et ciblage interdits) ;
+  effets Protection, ProtectionAll, Unattach, ExchangeLifeVariant (Arbres), PreventDamage (boucliers « prevent the next N damage ») ;
+  déclencheurs AttackersDeclaredOneTarget, DamageAll, Exiled, DungeonCompleted, SpellAbilityCast, Foretell, Always (déclencheurs d'état) ;
+  statiques CombatDamageToughness, UntapOtherPlayer, CantPutCounter, CantPayLife, NumLoyaltyAct, WitherDamage, InfectDamage, CantDraw
+  (limite par tour), DisableTriggers (Hushbringer), ManaBurn ; CantSacrifice « pour un coût » ; remplacements GameLoss, GameWin, BeginTurn.
 - tour automatique (dégagement, pioche, phases), priorité et pile ;
 - mana : coûts vérifiés et payés automatiquement avec les terrains et sources de mana (hybride, phyrexian, X,
   taxe de commandant), réserve de mana qui se vide à chaque étape ; les cartes jouables sont entourées de vert ;
