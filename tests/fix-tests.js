@@ -1172,5 +1172,13 @@ t('Hoarding Broodlord : la carte exilée reste jouable', () => {
   return mp && mp.pid === 'A' && mp.until == null ? true : `mayPlay=${JSON.stringify(mp)}`;
 });
 
+t('Grenzo : le mana peut être payé comme mana de n’importe quelle couleur', () => {
+  const s = H.game(db);
+  const ex = H.add(s, 'A', k('Grizzly Bears'), 'exile');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Grenzo, Havoc Raiser'), lastEx: [ex], targets: [] }, 'spend mana as though it were mana of any color to cast that spell', null);
+  const mp = s.cards[ex].mayPlay || {};
+  return mp.anyMana === true && mp.pid === 'A' ? true : `mayPlay=${JSON.stringify(mp)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

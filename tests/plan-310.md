@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1598/1747 cartes des 25 decks (91.5 %), 939/1073 cartes uniques (87.5 %).
-134 cartes concernées, 186 problèmes distincts.
+Couverture : 1599/1747 cartes des 25 decks (91.5 %), 940/1073 cartes uniques (87.6 %).
+133 cartes concernées, 185 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -151,9 +151,6 @@ Couverture : 1598/1747 cartes des 25 decks (91.5 %), 939/1073 cartes uniques (87
 
 ## Ghalta the Immovable — 1 deck(s)
 - O Each creature you control with toughness greater than its power assigns combat damage equal to its toughness rather than its power.
-
-## Grenzo, Havoc Raiser — 1 deck(s)
-- M [déclencheur] spend mana as though it were mana of any color to cast that spell
 
 ## Hateful Eidolon — 1 deck(s)
 - T Whenever an enchanted creature dies, draw a card for each Aura you controlled that was attached to it.

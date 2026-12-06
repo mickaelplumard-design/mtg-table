@@ -4375,6 +4375,16 @@
         const n = /^x$/i.test(m[1]) ? ((cc && cc.sunN) || 0) : N(m[1], it);
         if (n > 0) loseLife(s, ctrl, n);
       }],
+      // « spend mana as though it were mana of any color to cast that spell » (Grenzo, Havoc Raiser)
+      [/^spend mana as though it were mana of any color to (?:cast|play) (?:that spell|that card|them|those spells)$/, () => {
+        const ids = (it.lastEx || []).filter((id) => s.cards[id]);
+        if (!ids.length) return false;
+        for (const id of ids) {
+          const c = s.cards[id];
+          c.mayPlay = Object.assign({ pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, land: false }, c.mayPlay || {}, { anyMana: true });
+        }
+        L(s, ctrl, `${pn(s, ctrl)} peut payer ce mana comme s'il était de n'importe quelle couleur.`, ids.map((id) => s.cards[id].key));
+      }],
       // « CARDNAME becomes a copy of another target creature you control » (Silent Hallcreeper)
       [/^CARDNAME becomes a copy of (?:another )?target creature( you control)?$/, (m) => {
         const c = self(); const t = tCard();
