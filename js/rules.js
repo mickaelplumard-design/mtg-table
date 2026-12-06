@@ -408,7 +408,12 @@
       // « Your opponents can't cast spells during your turn » (CantBeCast)
       const nocast = (p) => p.Mode === 'CantBeCast' && only(p, ['Mode', 'ValidCard', 'Caster', 'Condition', 'OnlySorcerySpeed', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone'])
         && /^(You|Opponent|Player|Player.Opponent)$/.test(p.Caster || 'Player') && fgKnown(p.ValidCard || 'Card') && (!p.Condition || p.Condition === 'PlayerTurn') && safe(p.IsPresent) && cmp2(p.PresentCompare);
-      const kind = (p) => (tyOk(p) ? 'fgty' : cda(p) ? 'fgcda' : nocast(p) ? 'fgnc' : null);
+      // Restrictions simples : ne peut pas attaquer / bloquer, doit attaquer, flash, pas de gain de PV, pas de pioche, règle des légendes (fgStat)
+      const SIMPLE = { CantAttack: 'ValidCard', CantBlock: 'ValidCard', MustAttack: 'ValidCreature', CastWithFlash: 'ValidCard', CantGainLife: 'ValidPlayer', CantDraw: 'ValidPlayer', IgnoreLegendRule: 'ValidCard' };
+      const simple = (p) => SIMPLE[p.Mode] && only(p, ['Mode', SIMPLE[p.Mode], 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'Caster', 'ValidSA', 'Condition'])
+        && fgKnown(p[SIMPLE[p.Mode]] || (SIMPLE[p.Mode] === 'ValidPlayer' ? 'Player' : 'Card')) && safe(p.IsPresent) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
+        && /^(You|Player)?$/.test(p.Caster || '') && /^(Spell)?$/.test(p.ValidSA || '') && /^(PlayerTurn|NotPlayerTurn)?$/.test(p.Condition || '');
+      const kind = (p) => (tyOk(p) ? 'fgty' : cda(p) ? 'fgcda' : nocast(p) ? 'fgnc' : simple(p) ? 'fg:' + p.Mode : null);
       if (mine.length && mine.every(kind)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: kind(p), fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
       // « Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color." » (Goldspan Dragon)
       const sacMana = (p) => { if (!(p.Mode === 'Continuous' && p.AddAbility && only(p, ['Mode', 'Affected', 'AddAbility', 'Description', 'EffectZone']) && safe(p.Affected) && (p.EffectZone == null || p.EffectZone === 'Battlefield'))) return null;
@@ -790,6 +795,17 @@
     return null;
   }
   // Interdiction de lancer (CantBeCast) : raison, ou null
+  // Statique Forge simple (scope 'fg:<Mode>') qui s'applique à la carte c ou au joueur pid
+  function fgStat(s, mode, o2) {
+    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
+      if (st.scope !== 'fg:' + mode) continue; const p = st.fg;
+      if (p.Caster === 'You' && o2.pid != null && o2.pid !== o.ctrl) continue;
+      if (!fgValid(s, o, p.ValidCard || p.ValidCreature || p.ValidPlayer || (o2.card ? 'Card' : 'Player'), o2.card ? { card: o2.card } : { pid: o2.pid })) continue;
+      if (!fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+      return o;
+    }
+    return null;
+  }
   function fgNoCast(s, pid, c) {
     for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fgnc') continue; const p = st.fg; const cs = p.Caster || 'Player';
@@ -1181,6 +1197,12 @@
       if (o.mem && s.cards[o.srcId]) s.cards[o.srcId].fgMem = (s.cards[o.srcId].fgMem || []).concat(id);
     }
   }
+  // Manifester (701.40) : la carte arrive face cachée en créature 2/2
+  function manifest(s, pid, id, src) {
+    const c = s.cards[id]; if (!c) return;
+    c.faceDown = true; St().moveCard(s, pid, id, { zone: 'battlefield', pid }, true); c.faceDown = true; c.manifested = true; c.ctrl = pid; // face cachée avant d'arriver : pas de capacité d'arrivée
+    L(s, pid, `${pn(s, pid)} manifeste une carte (créature 2/2 face cachée)${src ? ' (§0)' : ''}.`, src ? [src.key] : []);
+  }
   // Engager / dégager un permanent : déclencheurs Forge Taps / Untaps (ex.attacker : engagé pour attaquer)
   function tapSet(s, c, v, ex) {
     if (!c) return; const was = !!c.tapped; c.tapped = !!v;
@@ -1423,7 +1445,8 @@
       if (!s.prio || s.prio.pid !== pid) return { ok: false, why: 'Tu n’as pas la priorité.' };
       if (!land && s.turn.pid !== pid && bfCards(s).some((o) => o.ctrl === s.turn.pid && !o.faceDown && info(s.db, o).rmods.some((m) => m.k === 'noOppCast'))) return { ok: false, why: 'Un permanent adverse t’interdit de lancer des sorts pendant son tour.' };
       const flash = (/\bInstant\b/.test(i.type) && !(way && way.sorcery)) || kwOf(s, c).flash || rm.flash.some((f) => matchF(s, c, f)) || (way && way.anyTime)
-      || (s.fgEff || []).some((e) => e.k === 'flash' && e.pid === pid && fgValid(s, s.cards[e.srcId] || { id: null, ctrl: pid }, e.fg, { card: c }));
+      || (s.fgEff || []).some((e) => e.k === 'flash' && e.pid === pid && fgValid(s, s.cards[e.srcId] || { id: null, ctrl: pid }, e.fg, { card: c }))
+      || !!fgStat(s, 'CastWithFlash', { card: c, pid });
       const sorc = land || !flash;
       if (sorc && !sorceryTime(s, pid)) return { ok: false, why: land ? 'Un terrain se joue pendant ta phase principale, pile vide.' : 'Ce sort se lance seulement pendant ta phase principale, pile vide (ce n’est pas un éphémère).' };
       if (land && (s.players[pid].landsPlayed || 0) >= rm.lands) return { ok: false, why: rm.lands > 1 ? `Tu as déjà joué tes ${rm.lands} terrains ce tour-ci.` : 'Tu as déjà joué un terrain ce tour-ci.' };
@@ -1783,6 +1806,7 @@
 
   function gainLife(s, pid, n) {
     if (n <= 0 || !s.players[pid]) return 0;
+    if (fgStat(s, 'CantGainLife', { pid })) { L(s, pid, `${pn(s, pid)} ne peut pas gagner de points de vie.`, []); return 0; }
     n = fgApplyN(n, fgRepls(s, 'life').filter(([o, p]) => !p.ValidPlayer || p.ValidPlayer === 'Player' || (p.ValidPlayer === 'You') === (pid === o.ctrl)));
     if (n <= 0) { L(s, pid, `${pn(s, pid)} ne gagne pas de points de vie (effet de remplacement).`, []); return 0; }
     s.players[pid].life += n; s.players[pid].lifeSeen = (s.players[pid].lifeSeen != null ? s.players[pid].lifeSeen : s.players[pid].life - n) + n;
@@ -1947,7 +1971,9 @@
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount'], SetState: ['Mode'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller'],
-    Repeat: ['RepeatSubAbility', 'RepeatCount'], RemoveFromCombat: [], Goad: [], ExchangeControl: [], StoreSVar: ['SVar', 'Type', 'Expression'],
+    Repeat: ['RepeatSubAbility', 'RepeatCount'], RemoveFromCombat: [], Goad: [],
+    AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
+    PeekAndReveal: ['PeekAmount', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: [], StoreSVar: ['SVar', 'Type', 'Expression'],
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount'],
   };
   const FG_DEF = /^(ChosenPlayer|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget)$/;
@@ -2151,6 +2177,9 @@
       if (api === 'ChooseCard' && (!fgKnown(p.Choices || 'Card') || !/^(Battlefield|Graveyard|Hand|Exile|Library)?$/.test(p.ChoiceZone || ''))) return 'choix ' + p.Choices;
       if (api === 'Play' && (!fgKnown(p.Valid || 'Card') || !/^(Exile|Graveyard|Hand|Library|Battlefield)?$/.test(p.ValidZone || '') || (p.Controller && p.Controller !== 'You') || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
       if (api === 'SetState' && p.Mode !== 'Transform') return 'état ' + p.Mode;
+      if (api === 'AddPhase' && !(p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2')) && /^(Main2)?$/.test(p.FollowedBy || '') && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
+      if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
+      if (api === 'PeekAndReveal' && ((p.RevealValid && !fgKnown(p.RevealValid)) || !fgAmountOk(sc, p.PeekAmount))) return 'regard';
       if (api === 'CopySpellAbility' && p.Controller && p.Controller !== 'You') return 'copie contrôleur';
       if (api === 'StoreSVar' && !(p.Type === 'Number' ? /^-?\d+$/.test(p.Expression) : p.Type === 'Count' && fgBaseOk(sc, 'Count$' + p.Expression, 0))) return 'svar ' + p.Type;
       if (api === 'Repeat' && !fgAmountOk(sc, p.RepeatCount)) return 'qte ' + p.RepeatCount;
@@ -2723,6 +2752,32 @@
           break;
         }
         case 'Repeat': { const n = amt('RepeatCount'); for (let j = 0; j < n; j++) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.RepeatSubAbility, cx); } break; }
+        case 'AddPhase': {
+          const n = p.NumPhases ? amt('NumPhases') : 1; const t = s.turn;
+          for (let j = 0; j < n; j++) {
+            if (p.AfterPhase === 'Main2') t.extraCombatMain = (t.extraCombatMain || 0) + 1;
+            else { t.extraCombat = (t.extraCombat || 0) + 1; if (p.FollowedBy === 'Main2') t.extraMain = (t.extraMain || 0) + 1; }
+          }
+          L(s, ctrl, `${n > 1 ? n + ' phases' : 'Une phase'} de combat supplémentaire(s)${p.FollowedBy ? ', suivie(s) d’une phase principale,' : ''} ce tour-ci (§0).`, [me.key]);
+          break;
+        }
+        case 'PeekAndReveal': {
+          const q = players('You')[0] || ctrl; const top = s.players[q].zones.library.slice(0, p.PeekAmount ? amt('PeekAmount') : 1); if (!top.length) break;
+          if (p.NoPeek !== 'True') { s.players[ctrl].peek = [...new Set((s.players[ctrl].peek || []).concat(top))]; L(s, ctrl, `${pn(s, ctrl)} regarde ${top.length} carte(s) du dessus de la bibliothèque de ${pn(s, q)} (§0).`, [me.key]); }
+          if (p.RememberPeeked) me.fgMem = (me.fgMem || []).concat(top);
+          const rv = p.NoReveal === 'True' ? [] : top.filter((id) => fgValid(s, me, p.RevealValid || 'Card', { card: s.cards[id] }));
+          if (rv.length && p.RevealOptional === 'True') { addAsk(s, ctrl, `${St().cardName(s, me)} : révéler ${rv.map((id) => St().cardName(s, s.cards[id])).join(', ')} ?`, { op: 'fgPeekRev', rv, mem: !!p.RememberRevealed, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key); return; }
+          if (rv.length) { L(s, ctrl, `👁 ${pn(s, ctrl)} révèle ${rv.map((_, j) => '§' + j).join(', ')}.`, rv.map((id) => s.cards[id].key)); if (p.RememberRevealed) me.fgMem = (me.fgMem || []).concat(rv); }
+          break;
+        }
+        case 'Radiation': for (const q of players('You')) { const n = amt('Num'); s.players[q].rad = (s.players[q].rad || 0) + n; L(s, q, `☢ ${pn(s, q)} reçoit ${n} marqueur(s) rad (§0).`, [me.key], 'life'); } break;
+        case 'Manifest': for (const q of players('You')) { const n = p.Amount ? amt('Amount') : 1; for (let j = 0; j < n; j++) { const id = s.players[q].zones.library[0]; if (!id) break; manifest(s, q, id, me); if (p.RememberManifested) me.fgMem = (me.fgMem || []).concat(id); } } break;
+        case 'ManifestDread': {
+          const q = ctrl; const top = s.players[q].zones.library.slice(0, 2); if (!top.length) break;
+          if (top.length === 1) { manifest(s, q, top[0], me); if (p.RememberManifested) me.fgMem = (me.fgMem || []).concat(top[0]); break; }
+          addPick(s, q, `${St().cardName(s, me)} : manifester l'effroi — quelle carte manifester ? (l'autre va au cimetière)`, top, { op: 'dread', top, mem: !!p.RememberManifested, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, top.map((id) => St().cardName(s, s.cards[id])));
+          return;
+        }
         case 'Goad': for (const c of cards('Self').filter(onBf)) { c.goads = (c.goads || []).filter((g) => g.by !== ctrl).concat({ by: ctrl, n: s.turn ? s.turn.n : 0 }); L(s, ctrl, `§1 est provoqué(e) par ${pn(s, ctrl)} (§0).`, [me.key, c.key]); } break;
         case 'RemoveFromCombat': for (const c of cards('Self').filter(onBf)) if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; for (const b in s.combat.blockers) if (s.combat.blockers[b] === c.id) delete s.combat.blockers[b]; L(s, ctrl, `§1 est retiré(e) du combat (§0).`, [me.key, c.key]); } break;
         case 'ExchangeControl': {
@@ -4337,6 +4392,13 @@
       L(s, ch.pid, `§0 devient une créature 0/0 avec la célérité et reçoit ${o.n} marqueur(s) +1/+1 (terrabattement).`, [c.key]);
       return true;
     }
+    if (o.op === 'dread') { // ManifestDread : la carte choisie est manifestée, l'autre va au cimetière
+      const me = s.cards[o.srcId]; if (!o.top.includes(value)) return false;
+      manifest(s, ch.pid, value, me); if (o.mem && me) me.fgMem = (me.fgMem || []).concat(value);
+      for (const id of o.top) if (id !== value && zoneOf(s, id) === 'library') { St().moveCard(s, ch.pid, id, { zone: 'graveyard' }, true); L(s, ch.pid, `§0 va au cimetière.`, [s.cards[id].key]); }
+      const fe = me && fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
+      return true;
+    }
     if (o.op === 'fgChoice') { // GenericChoice : la sous-capacité choisie, puis la suite
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe || !fe.sc.svar[value]) return false;
       L(s, ch.pid, `${pn(s, ch.pid)} choisit : « ${String((fgNode(fe.sc, value) || {}).SpellDescription || value).replace(/CARDNAME/g, '~')} » (§0).`, [ch.key]);
@@ -4420,6 +4482,12 @@
     if (o.op === 'tokChoice') {
       const k = yes ? o.a : o.b;
       makeTokens(s, ch.pid, Object.assign({ key: 'tok:named:' + k, power: null, toughness: null, img: null }, NAMED_TOKENS[k]), 1);
+      return;
+    }
+    if (o.op === 'fgPeekRev') { // PeekAndReveal facultatif, puis suite de la chaîne
+      const me = s.cards[o.srcId];
+      if (yes) { L(s, ch.pid, `👁 ${pn(s, ch.pid)} révèle ${o.rv.map((_, j) => '§' + j).join(', ')}.`, o.rv.map((id) => s.cards[id].key)); if (o.mem && me) me.fgMem = (me.fgMem || []).concat(o.rv); }
+      const fe = me && fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return;
     }
     if (o.op === 'exploreGy') { const c = s.cards[o.id]; if (!c || zoneOf(s, c.id) !== 'library') return; if (yes) { St().moveCard(s, ch.pid, c.id, { zone: 'graveyard' }, true); L(s, ch.pid, `§0 va au cimetière.`, [c.key]); } else L(s, ch.pid, `§0 reste sur le dessus de la bibliothèque.`, [c.key]); return; }
@@ -4682,7 +4750,7 @@
       for (const c of bfCards(s)) if (/\bLegendary\b/.test(info(s.db, c).type)) (leg[c.ctrl + '|' + info(s.db, c).name] = leg[c.ctrl + '|' + info(s.db, c).name] || []).push(c);
       for (const k in leg) {
         const g = leg[k]; if (g.length < 2) continue;
-        if (ruleMods(s, g[0].ctrl).noLegend) continue; // Boîte à miroirs
+        if (ruleMods(s, g[0].ctrl).noLegend || g.every((x) => fgStat(s, 'IgnoreLegendRule', { card: x }))) continue; // Boîte à miroirs
         for (const c of g.slice(0, -1)) { St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); L(s, c.ctrl, `Règle des légendes : §0 (le plus ancien) va au cimetière.`, [c.key]); }
         changed = true;
       }
@@ -4709,6 +4777,16 @@
     s.fgEvt = (s.fgEvt || 0) + 1;
     // « After this phase, there is an additional combat phase » (Aurelia…) : on repart en début de combat au lieu de la 2e phase principale
     if (step === 'main2' && s.turn.extraCombat > 0) { s.turn.extraCombat--; s.combat = null; L(s, s.turn.pid, '⚔ Phase de combat supplémentaire.', [], 'combat'); step = 'bcombat'; }
+    // AddPhase « … followed by an additional main phase » : la phase principale en plus passe avant la fin du tour
+    else if (step === 'end' && s.turn.extraMain > 0) { s.turn.extraMain--; L(s, s.turn.pid, 'Phase principale supplémentaire.', [], 'sys'); step = 'main2'; }
+    // AddPhase après la 2e phase principale : combat (puis principale) en plus avant la fin du tour
+    else if (step === 'end' && s.turn.extraCombatMain > 0) { s.turn.extraCombatMain--; s.combat = null; L(s, s.turn.pid, '⚔ Phase de combat supplémentaire.', [], 'combat'); step = 'bcombat'; }
+    // Radiation (marqueurs rad) : au début de la 1re phase principale, meule autant ; 1 PV perdu et 1 marqueur retiré par carte non-terrain
+    if (step === 'main1' && (s.players[s.turn.pid].rad || 0) > 0) {
+      const q = s.turn.pid, P2 = s.players[q]; const top = P2.zones.library.slice(0, P2.rad); mill(s, q, P2.rad);
+      const k = top.filter((id) => s.cards[id] && !isType(s.db, s.cards[id], 'Land')).length;
+      if (k) { P2.life -= k; P2.rad -= k; } L(s, q, `☢ Radiation : ${pn(s, q)} meule ${top.length} carte(s), perd ${k} PV et retire ${k} marqueur(s) rad (reste ${P2.rad}).`, [], 'life');
+    }
     for (const q in s.players) if (s.players[q].lifeSeen == null) s.players[q].lifeSeen = s.players[q].life;
     s.turn.step = step; s.prio = null;
     emptyPools(s);
@@ -4917,9 +4995,10 @@
     const k = kwOf(s, c);
     if (k.defender && !k.attackDef) return false;
     if (c.sick && !k.haste) return false;
+    if (fgStat(s, 'CantAttack', { card: c })) return false;
     return true;
   }
-  function canBlockAny(s, c, pid) { return c && c.key && c.ctrl === pid && isCreature(s.db, c) && !c.tapped && !kwOf(s, c).cantBlock; }
+  function canBlockAny(s, c, pid) { return c && c.key && c.ctrl === pid && isCreature(s.db, c) && !c.tapped && !kwOf(s, c).cantBlock && !fgStat(s, 'CantBlock', { card: c }); }
   // Ce bloqueur peut-il bloquer cet attaquant (vol / portée, imblocable) ?
   function canBlockAtt(s, b, at) {
     const ak = kwOf(s, at), bk = kwOf(s, b); const art = () => isType(s.db, b, 'Artifact'), bc = () => permColors(s, b);
@@ -5280,7 +5359,7 @@
         const ids = Object.keys(cb.attackers);
         // « attacks each combat if able » / provoquée (goad) : doit attaquer si elle le peut ; provoquée : un autre joueur que celui qui l'a provoquée si possible
         if (!a.manual) {
-          const must = bfCards(s).filter((c) => c.ctrl === pid && isCreature(s.db, c) && !c.tapped && canAttack(s, c) && (info(s.db, c).rmods.some((m) => m.k === 'mustAttack') || (c.goads || []).length));
+          const must = bfCards(s).filter((c) => c.ctrl === pid && isCreature(s.db, c) && !c.tapped && canAttack(s, c) && (info(s.db, c).rmods.some((m) => m.k === 'mustAttack') || (c.goads || []).length || fgStat(s, 'MustAttack', { card: c })));
           const miss = must.find((c) => !cb.attackers[c.id]);
           if (miss) { warn(s, pid, '§0 doit attaquer ce combat (s’il le peut).', [miss.key]); return true; }
           const others = (c) => living(s).filter((q) => q !== pid && !(c.goads || []).some((g) => g.by === q));
@@ -5456,5 +5535,5 @@
     }
     return null;
   }
-  MT.Rules = { handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, altPlays, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
+  MT.Rules = { cantDraw: (s, pid) => !!fgStat(s, 'CantDraw', { pid }), handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, altPlays, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();

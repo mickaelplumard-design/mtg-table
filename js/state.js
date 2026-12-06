@@ -63,6 +63,7 @@
 
   function draw(s, pid, n) {
     const p = s.players[pid]; let k = 0;
+    if (MT.Rules && MT.Rules.cantDraw && MT.Rules.cantDraw(s, pid)) return 0; // statique Forge CantDraw
     for (; k < n && p.zones.library.length; k++) {
       p.zones.hand.push(p.zones.library.shift());
       if (s.phase === 'game' && MT.Rules && MT.Rules.onDraw) MT.Rules.onDraw(s, pid);
