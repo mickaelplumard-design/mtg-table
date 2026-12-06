@@ -1,0 +1,100 @@
+// Tests de non-régression des correctifs (hors navigateur).
+// node tests/fix-tests.js
+const fs = require('fs'), path = require('path');
+const SITE = path.resolve(__dirname, '..');
+global.window = global; global.self = global;
+global.document = { createElement: () => ({ style: {}, classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {} }), querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, body: { appendChild() {}, classList: { add() {}, remove() {} } } };
+global.location = { href: 'http://localhost/', search: '', hash: '', reload() {} };
+global.navigator = { userAgent: 'node', language: 'fr' };
+const store = {};
+global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+const realFetch = global.fetch;
+global.fetch = async (url, opts) => {
+  const u = String(url).split('?')[0];
+  if (u.startsWith('http')) return realFetch(url, opts);
+  const txt = fs.readFileSync(path.join(SITE, u), 'utf8');
+  return { ok: true, status: 200, json: async () => JSON.parse(txt), text: async () => txt };
+};
+for (const f of ['js/lib.js', 'js/state.js', 'js/rules.js', 'tests/harness.js']) new Function(fs.readFileSync(path.join(SITE, f), 'utf8')).call(global);
+
+const db = JSON.parse(fs.readFileSync(path.join(SITE, 'tests/db-forge.json'), 'utf8'));
+const K = {}; for (const d of Object.values(db)) K[d.name] = d.key;
+const k = (n) => { if (!K[n]) throw new Error('carte absente: ' + n); return K[n]; };
+const bfCardsOf = (s, pid) => s.players[pid].zones.battlefield.map((id) => s.cards[id]);
+
+let ko = 0, ok = 0;
+const t = (nom, fn) => { try { const r = fn(); if (r === true) { ok++; console.log('OK   ' + nom); } else { ko++; console.log('ÉCHEC ' + nom + ' → ' + r); } } catch (e) { ko++; console.log('ÉCHEC ' + nom + ' → exception: ' + e.message); } };
+
+// 1. Baleful Mastery : « pay {1}{B} rather than pay CARDNAME's mana cost » → coût alternatif proposé
+t('Baleful Mastery : coût alternatif {1}{B}', () => {
+  const s = H.game(db); const id = H.add(s, 'A', k('Baleful Mastery'), 'hand');
+  const alts = MT.Rules.handAlts(s, 'A', s.cards[id]);
+  return alts.length && /\{1\}\{B\}/.test(JSON.stringify(alts)) ? true : 'alts=' + JSON.stringify(alts);
+});
+
+// 2. Imp's Mischief : perte de PV = valeur de mana du sort ciblé
+t("Imp's Mischief : perdre 1 PV (Lightning Bolt ciblé)", () => {
+  const s = H.game(db); s.players.A.life = 20;
+  s.stack.push({ kind: 'spell', sid: 's1', key: k('Lightning Bolt'), ctrl: 'B', targets: [{ pid: 'A' }] });
+  const me = H.add(s, 'A', k("Imp's Mischief"), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, targets: [{ sid: 's1' }] }, "You lose life equal to that spell's mana value.", s.cards[me]);
+  return s.players.A.life === 19 ? true : 'vie A = ' + s.players.A.life + ' (19 attendu)';
+});
+
+// 3. Reality Shift : son contrôleur manifeste la carte du dessus
+t('Reality Shift : le contrôleur manifeste (face cachée 2/2)', () => {
+  const s = H.game(db);
+  const ours = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'B', k('Hill Giant'), 'library');
+  const me = H.add(s, 'A', k('Reality Shift'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, targets: [{ id: ours }] }, 'Exile target creature. Its controller manifests the top card of their library.', s.cards[me]);
+  const man = s.players.B.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.manifested);
+  return man.length === 1 ? true : 'manifestés: ' + man.length + ' | B: ' + JSON.stringify(s.players.B.zones.battlefield.length);
+});
+
+// 4. Komainu / Grenzo : « goad each creature that player controls » (joueur de contexte)
+t('Goad : « each creature that player controls »', () => {
+  const s = H.game(db);
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const me = H.add(s, 'A', k('Komainu Battle Armor'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', ctxPid: 'B', key: s.cards[me].key, targets: [] }, 'Goad each creature that player controls. Jump through hoops.', s.cards[me]);
+  const goaded = bfCardsOf(s, 'B').filter((c) => (c.goads || []).length).length;
+  const ours = bfCardsOf(s, 'A').filter((c) => (c.goads || []).length).length;
+  return goaded === 2 && ours === 0 ? true : `provoquées B=${goaded} (2) A=${ours} (0)`;
+});
+
+// 5. Bant Charm : « Put target creature on the bottom of its owner's library »
+t('Charm de Bant : cible au-dessous de la bibliothèque', () => {
+  const s = H.game(db); const ours = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  for (const n of ['Island', 'Forest']) H.add(s, 'B', n, 'library');
+  const me = H.add(s, 'A', k('Bant Charm'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, targets: [{ id: ours }] }, 'Put target creature on the bottom of its owner\'s library.', s.cards[me]);
+  const lib = s.players.B.zones.library;
+  return lib[lib.length - 1] === ours ? true : 'bibliothèque B = ' + JSON.stringify(lib.length) + ' dernière = ' + lib[lib.length - 1];
+});
+
+// 6. God-Eternal Bontu : « Put her into her owner's library third from the top »
+t('Bontu : bibliothèque, 3ᵉ depuis le dessus', () => {
+  const s = H.game(db);
+  const bontu = H.add(s, 'A', k('God-Eternal Bontu'), 'battlefield');
+  for (const n of ['Island', 'Forest', 'Mountain']) H.add(s, 'A', n, 'library');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[bontu].key, targets: [] }, "Put her into her owner's library third from the top.", s.cards[bontu]);
+  const lib = s.players.A.zones.library;
+  return lib[2] === bontu && lib.length === 4 ? true : `position ${lib.indexOf(bontu)} (2 attendu), taille ${lib.length} (4)`;
+});
+
+// 7. Ajani : « Draw a card for each creature you control »
+t('« Draw a card for each creature you control » (Ajani)', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  for (const n of ['Island', 'Forest', 'Mountain', 'Swamp']) H.add(s, 'A', n, 'library');
+  const main0 = s.players.A.zones.hand.length;
+  const me = H.add(s, 'A', k('Ajani Unrelenting'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Draw a card for each creature you control.', s.cards[me]);
+  return s.players.A.zones.hand.length - main0 === 2 ? true : 'pioches = ' + (s.players.A.zones.hand.length - main0) + ' (2 attendu)';
+});
+
+console.log(`\n${ok} OK, ${ko} échec(s)`);
+process.exit(ko ? 1 : 0);

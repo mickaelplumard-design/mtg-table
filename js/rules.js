@@ -1805,7 +1805,7 @@
     if ((m = what.match(/^(other )?(.+?) you control$/i))) return bfCards(s).filter((o) => o.ctrl === pid && (/^permanent$/i.test(m[2]) || matchF(s, o, m[2]))).length;
     if ((m = what.match(/^(.+?) on the battlefield$/i))) return bfCards(s).filter((o) => matchF(s, o, m[1])).length;
     if ((m = what.match(/^(.+?) your opponents control$/i))) return bfCards(s).filter((o) => o.ctrl !== pid && matchF(s, o, m[1])).length;
-    return 0;
+    return null; // forme inconnue : ne pas inventer un 0
   }
   // Liste des cartes jouables hors de la main pour un joueur (affichées à côté de la main).
   function altPlays(s, pid) {
@@ -4758,7 +4758,12 @@
       if ((m = t.match(/^(.*?\b(?:draws?))\s+cards equal to (.+?)\.?$/i)) && (v = qtyOf(m[2])) != null) t = `${m[1]} ${v} cards`;
       if ((m = t.match(/^(.*?\b(?:gains?|loses?)) life equal to (.+?)\.?$/i)) && (v = qtyOf(m[2])) != null) t = `${m[1]} ${v} life`;
       if ((m = t.match(/^(.*?\bdeals?) damage equal to (.+?) to (.+?)\.?$/i)) && (v = qtyOf(m[2])) != null) t = `${m[1]} ${v} damage to ${m[3]}`;
-      if ((m = t.match(/^(.*?\bmills?) cards equal to (.+?)\.?$/i)) && (v = qtyOf(m[2])) != null) t = `${m[1]} ${v} cards`;
+      if ((m = t.match(/^(.*?)\bmills? cards equal to (.+?)\.?$/i)) && (v = qtyOf(m[2])) != null) t = `${m[1]} ${v} cards`;
+      // « Draw a card for each creature you control » (Ajani) → « Draw N cards »
+      if ((m = t.match(/^(.*?)\b(?:a|one|two|three) (\w+) for each (.+?)\.?$/i)) && (v = countEach(s, ctrl, m[3], src)) != null) {
+        const one = /^(a|one)$/i.test(m[2]) ? 1 : NUM[m[2].toLowerCase()] || 1;
+        t = `${m[1]}${v * one} ${/\b(?:card|token|creature|life|permanent|counter)$/i.test(m[2]) ? m[2].replace(/s$/, '') : m[2]}${v * one === 1 ? '' : 's'}`;
+      }
       return t;
     }
 
