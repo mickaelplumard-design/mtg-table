@@ -340,5 +340,15 @@ t('Braids : « sacrifice an artifact, creature, enchantment, land, or planeswalk
   return ch ? true : 'aucun choix de sacrifice proposé';
 });
 
+// 29. Saga : marqueur de lore + chapitre déclenché (Urza's Saga)
+t("Saga : marqueur de lore et chapitre I déclenché (Urza's Saga)", () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k("Urza's Saga"), 'hand');
+  MT.State._.moveCard(s, 'A', id, { zone: 'battlefield', pid: 'A' });
+  const lore = (s.cards[id].counters || {}).lore;
+  const chap = s.log.some((l) => /Chapitre I de/.test(l.msg));
+  return lore === 1 && chap ? true : `marqueurs lore=${lore} (1), chapitre journalisé=${chap} (true)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
