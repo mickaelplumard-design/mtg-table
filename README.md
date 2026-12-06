@@ -169,6 +169,10 @@ Le moteur lit le texte Oracle anglais des cartes, aidé par les scripts de carte
 - lot 12 (langage Forge) : effets AddPhase (combats / phases principales supplémentaires), PeekAndReveal, Radiation (marqueurs rad,
   meule au début de la 1re phase principale), Manifest, ManifestDread ; statiques Forge CantAttack, CantBlock, MustAttack, CastWithFlash,
   CantGainLife, CantDraw, IgnoreLegendRule.
+- lot 13 (langage Forge) : déclencheurs SacrificedOnce, MilledOnce, LifeLostAll, SpellCastOrCopy, SpellCopy, Countered, CounterRemoved,
+  PayLife, BecomesCrewed, ChangesController, SearchedLibrary, BecomeMonstrous (Monstruosité), CommitCrime (crime), AbilityCast,
+  BecomesTargetOnce ; statiques CantSacrifice, CantPlayLand, CantBeActivated, ActivateAbilityAsIfHaste, CantTransform, NoCleanupDamage ;
+  effets Reveal, SkipPhase (sauter pioche / phase principale / combat), Detain (détention) ; remplacement Untap (« ne se dégage pas »).
 - tour automatique (dégagement, pioche, phases), priorité et pile ;
 - mana : coûts vérifiés et payés automatiquement avec les terrains et sources de mana (hybride, phyrexian, X,
   taxe de commandant), réserve de mana qui se vide à chaque étape ; les cartes jouables sont entourées de vert ;
