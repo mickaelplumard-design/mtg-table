@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1618/1747 cartes des 25 decks (92.6 %), 956/1073 cartes uniques (89.1 %).
-117 cartes concernées, 167 problèmes distincts.
+Couverture : 1619/1747 cartes des 25 decks (92.7 %), 957/1073 cartes uniques (89.2 %).
+116 cartes concernées, 166 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -109,9 +109,6 @@ Couverture : 1618/1747 cartes des 25 decks (92.6 %), 956/1073 cartes uniques (89
 ## Expressive Iteration — 1 deck(s)
 - M put one of them into your hand, put one of them on the bottom of your library
 - M exile one of them
-
-## Famished Worldsire — 1 deck(s)
-- O Devour land 3
 
 ## Flickering Ward — 1 deck(s)
 - O Enchanted creature has protection from the chosen color. This effect doesn't remove CARDNAME.

@@ -1521,5 +1521,20 @@ t('Chainweb Aracnir : arrive avec trois +1/+1 après évasion', () => {
   return cpt === 3 ? true : `marqueurs +1/+1 : ${cpt} (3)`;
 });
 
+// 123. Devour land : les terrains sont proposés, pas les créatures
+t('Devour land (Famished Worldsire) : le choix porte sur tes terrains', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const land = H.add(s, 'A', k('Forest'), 'battlefield');
+  const id = H.add(s, 'A', k('Famished Worldsire'), 'hand');
+  MT.State._.moveCard(s, 'A', id, { zone: 'battlefield', pid: 'A' }, true);
+  const ch = (s.choices || []).find((x) => x.op && x.op.op === 'devour');
+  if (!ch) return 'aucun choix de dévoration proposé';
+  const opts = (ch.items || []).map((o) => o.v);
+  const aTerrains = opts.includes(land) && !opts.includes(bear);
+  return aTerrains ? true : `options proposées : ${JSON.stringify(opts).slice(0, 120)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

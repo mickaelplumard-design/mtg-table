@@ -869,6 +869,8 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if ((m = l.match(/^Devour (land )?(\d+)(?: \(|$)/i))) {
+        out.push({ scope: 'self', devour: +m[2], devourLand: !!m[1] }); // Devour / Devour land (traité à l'arrivée)
       } else if (/^As (?:CARDNAME|this [a-z]+) enters?, you may have it become a copy of any [a-z]+/i.test(l)) {
         out.push({ scope: 'self', copyOnEnter: true }); // Cursed Mirror (traité à l'arrivée dans onEnter)
       } else if ((m = l.match(/^(?:CARDNAME|This creature) and enchanted creature each get \+(\d+)\/\+(\d+) for each ([a-z]+) you control and \+(\d+)\/\+(\d+) for each ([a-z]+) you control$/i))) {
@@ -6147,8 +6149,10 @@
     { const bt = s.phase === 'game' && i.text.match(/^Bloodthirst (\d+)(?: \(|$)/m); if (bt && living(s).some((q) => q !== c.ctrl && s.players[q].dmgT === s.turn.n)) addCtr(s, c, '+1/+1', +bt[1]); } // 702.54
     if (s.phase === 'game' && /^Ravenous(?: \(|$)/m.test(i.text)) { const x = c.castX || 0; if (x > 0) addCtr(s, c, '+1/+1', x);
       if (x >= 5) pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'Draw a card.', cond: 'vorace (X ≥ 5)', needT: false, nT: 0 }); }
-    { const dv = s.phase === 'game' && i.text.match(/^Devour (\d+)(?: \(|$)/m); const others = dv ? bfCards(s).filter((o) => o.id !== c.id && o.ctrl === c.ctrl && isCreature(s.db, o)) : [];
-      if (others.length) addMulti(s, c.ctrl, `Dévorer ${dv[1]} (${St().cardName(s, c)}) : sacrifie autant de créatures que tu veux (${dv[1]} marqueur(s) +1/+1 chacune).`, others.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: false })), { op: 'devour', id: c.id, n: +dv[1] }, c.key); }
+    { const dv = s.phase === 'game' && i.text.match(/^Devour (land )?(\d+)(?: \(|$)/m); const dvLand = !!(dv && dv[1]);
+      const dvN = dv ? +(dv[2] || dv[1]) : 0;
+      const others = dv ? bfCards(s).filter((o) => o.id !== c.id && o.ctrl === c.ctrl && (dvLand ? isType(s.db, o, 'Land') : isCreature(s.db, o))) : [];
+      if (others.length) addMulti(s, c.ctrl, `Dévorer ${dvN} (${St().cardName(s, c)}) : sacrifie autant de ${dvLand ? 'terrains' : 'créatures'} que tu veux (${dvN} marqueur(s) +1/+1 chacun).`, others.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: false })), { op: 'devour', id: c.id, n: dvN }, c.key); }
     c.castX = 0;
     { const sg = s.phase === 'game' && sagaSc(s, c); // Saga : arrive avec un marqueur de lore (Read ahead : avec le nombre choisi)
       if (sg && sg.readAhead) addPick(s, c.ctrl, `${St().cardName(s, c)} : commencer à quel chapitre ? (lecture anticipée)`, ROMAN.slice(0, sg.chap.n).map((x, j) => String(j + 1)), { op: 'fgPick', what: 'readahead', srcId: c.id, it: { kind: 'ability', srcId: c.id, key: c.key, ctrl: c.ctrl } }, c.key, 0, ROMAN.slice(0, sg.chap.n).map((x) => 'Chapitre ' + x));
