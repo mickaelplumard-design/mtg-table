@@ -4327,6 +4327,26 @@
           else { loseLife(s, q, n); L(s, q, `${pn(s, q)} perd ${n} PV (aucune carte à défausser).`, [], 'life'); }
         }
       }],
+      // Ardenn : « attach any number of Auras and Equipment you control to target permanent or player »
+      [/^attach any number of (auras? and equipment|equipment and auras?|auras?|equipment) you control to target (?:permanent(?: or player)?|creature|player)$/i, (m) => {
+        const wantA = /aura/i.test(m[1]), wantE = /equipment/i.test(m[1]);
+        const list = bfCards(s).filter((o) => {
+          if (o.ctrl !== ctrl) return false;
+          const ty = info(s.db, o).type;
+          return (wantA && /\bAura\b/.test(ty)) || (wantE && /\bEquipment\b/.test(ty));
+        });
+        const t = nextT(); if (!t) return false;
+        const host = t.id ? s.cards[t.id] : null;
+        if (host) { for (const o of list) o.attachedTo = host.id; L(s, ctrl, `${list.length} aura(s)/équipement(s) attaché(s) à §0.`, [host.key]); }
+        else L(s, ctrl, `Attachement à un joueur impossible : aucune cible valide.`, [], 'warn');
+      }],
+      // Famished Worldsire : « put any number of land cards from among them onto the battlefield tapped »
+      [/^put any number of land cards from among them onto the battlefield tapped$/, () => {
+        if (!lastEx || !lastEx.length) return false;
+        let k = 0;
+        for (const id of lastEx.slice()) { const c = s.cards[id]; if (c && isType(s.db, c, 'Land')) { St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); c.tapped = true; k++; } }
+        L(s, ctrl, `${k} terrain(s) mis(es) sur le champ de bataille engagé(s).`, []);
+      }],
       // Tout ne sera qu'un : « deals that much damage to target opponent, creature an opponent controls, or planeswalker… »
       [/^(?:CARDNAME|it) deals that much damage to target opponent, creature an opponent controls, or planeswalker an opponent controls$/, () => {
         const n = it.dmg; if (!n) return false;

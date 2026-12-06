@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1554/1747 cartes des 25 decks (89 %), 908/1073 cartes uniques (84.6 %).
-165 cartes concernées, 223 problèmes distincts.
+Couverture : 1555/1747 cartes des 25 decks (89 %), 909/1073 cartes uniques (84.7 %).
+164 cartes concernées, 221 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -109,9 +109,6 @@ Couverture : 1554/1747 cartes des 25 decks (89 %), 908/1073 cartes uniques (84.6
 ## Archway of Innovation — 1 deck(s)
 - M [capacité] the next spell you cast this turn has improvise
 
-## Ardenn, Intrepid Archaeologist — 1 deck(s)
-- M [déclencheur] attach any number of Auras and Equipment you control to target permanent or player
-
 ## Ashcoat of the Shadow Swarm — 1 deck(s)
 - M [déclencheur] other Rats you control get +0/+0 until end of turn
 - M [déclencheur] other Rats you control get +0/+0 until end of turn
@@ -193,7 +190,6 @@ Couverture : 1554/1747 cartes des 25 decks (89 %), 908/1073 cartes uniques (84.6
 - M exile one of them
 
 ## Famished Worldsire — 1 deck(s)
-- M [déclencheur] put any number of land cards from among them onto the battlefield tapped
 - O Devour land 3
 
 ## Field of the Dead — 1 deck(s)

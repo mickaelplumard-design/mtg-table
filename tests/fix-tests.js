@@ -793,5 +793,27 @@ t("Cour de l'ambition : « each opponent loses 3 life unless they discard a card
   return refuse && accepte ? true : `refus → ${s.players.B.life} PV (17), accepte → ${s2.players.B.life} PV + défausse demandée=${accepte}`;
 });
 
+// 70 et 71. Attachement en masse + terrains exilés mis en jeu engagés
+t('Ardenn : « attach any number of Auras and Equipment you control »', () => {
+  const s = H.game(db);
+  const host = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const e1 = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  const a1 = H.add(s, 'A', k('Super State'), 'battlefield');
+  const me = H.add(s, 'A', k('Ardenn, Intrepid Archaeologist'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[me].key, targets: [{ id: host }] }, 'Attach any number of Auras and Equipment you control to target permanent or player.', s.cards[me]);
+  return s.cards[e1].attachedTo === host && s.cards[a1].attachedTo === host ? true
+    : `équipement=${s.cards[e1].attachedTo}, aura=${s.cards[a1].attachedTo}`;
+});
+
+t('Famished Worldsire : les terrains exilés arrivent engagés', () => {
+  const s = H.game(db);
+  const land = H.add(s, 'A', k('Forest'), 'library');
+  const me = H.add(s, 'A', k('Famished Worldsire'), 'hand');
+  // première phrase : exiler le dessus de la bibliothèque, puis mettre les terrains en jeu
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Exile the top two cards of your library. Put any number of land cards from among them onto the battlefield tapped.', s.cards[me]);
+  return s.players.A.zones.battlefield.includes(land) && s.cards[land].tapped ? true
+    : `en jeu=${s.players.A.zones.battlefield.includes(land)}, engagé=${!!s.cards[land].tapped}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
