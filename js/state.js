@@ -66,8 +66,9 @@
     let stop = false;
     let free = 0; // pioches de remplacement (Alhammarret's Archive) : pas remplacées à nouveau
     for (; k < n; k++) {
-      if (!p.zones.library.length) { if (s.phase === 'game' && MT.Rules && MT.Rules.drawWin && MT.Rules.drawWin(s, pid)) stop = true; break; } // Laboratory Maniac
       if (MT.Rules && MT.Rules.cantDraw && MT.Rules.cantDraw(s, pid)) { stop = true; break; } // statique Forge CantDraw (DrawLimit : compté carte par carte)
+      if (free <= 0 && s.phase === 'game' && MT.Rules && MT.Rules.drawRep && MT.Rules.drawRep(s, pid)) continue; // pioche remplacée (Uba Mask, Underrealm Lich) : avant le test de bibliothèque vide
+      if (!p.zones.library.length) { if (s.phase === 'game' && MT.Rules && MT.Rules.drawWin && MT.Rules.drawWin(s, pid)) stop = true; break; } // Laboratory Maniac
       if (free > 0) free--; else if (s.phase === 'game' && MT.Rules && MT.Rules.drawMore) { const more = MT.Rules.drawMore(s, pid); if (more) { n += more; free = more; } }
       p.zones.hand.push(p.zones.library.shift());
       if (s.phase === 'game' && MT.Rules && MT.Rules.onDraw) MT.Rules.onDraw(s, pid);
