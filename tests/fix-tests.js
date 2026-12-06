@@ -248,5 +248,47 @@ t('« remove up to three counters from target permanent » (Glissa)', () => {
   return n === 2 ? true : 'marqueurs restants = ' + n + ' (2 attendu)';
 });
 
+// 21. Sombre marché : chacun pioche une carte de moins qu'il n'en a défaussé
+t('« each player draws that many cards minus one » (Sombre marché)', () => {
+  const s = H.game(db);
+  for (const n of ['Island', 'Forest', 'Mountain']) H.add(s, 'A', n, 'hand');
+  H.add(s, 'B', k('Island'), 'hand');
+  for (let i = 0; i < 5; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+  const me = H.add(s, 'A', k('Dark Deal'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Each player discards their hand, then draws that many cards minus one.', s.cards[me]);
+  // A avait 3 terrains + le sort lui-même (4 cartes) → pioche 3 ; B n'en avait qu'une → pioche 0
+  return s.players.A.zones.hand.length === 3 && s.players.B.zones.hand.length === 0 ? true
+    : `main A=${s.players.A.zones.hand.length} (3), main B=${s.players.B.zones.hand.length} (0)`;
+});
+
+// 22. Cimetière de la morgue : carte du cimetière sur le dessus de la bibliothèque
+t('« put target creature card from your graveyard on top of your library » (Marais mortuaire)', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const me = H.add(s, 'A', k('Mortuary Mire'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Put target creature card from your graveyard on top of your library.', s.cards[me]);
+  const sr = s.players.A.search;
+  return sr && (sr.dests || []).includes('top') ? true : 'recherche = ' + JSON.stringify(sr && sr.dests);
+});
+
+// 23. Rakdos Charm : chaque créature blesse son contrôleur
+t('« each creature deals 1 damage to its controller » (Charme de Rakdos)', () => {
+  const s = H.game(db); s.players.A.life = 20; s.players.B.life = 20;
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  const me = H.add(s, 'A', k('Rakdos Charm'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Each creature deals 1 damage to its controller.', s.cards[me]);
+  return s.players.A.life === 18 && s.players.B.life === 19 ? true : `A=${s.players.A.life} (18) B=${s.players.B.life} (19)`;
+});
+
+// 24. Mobilisation : dégager les créatures prises pour cible
+t('« untap those creatures » (Mobilisation)', () => {
+  const s = H.game(db);
+  const a = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[a].tapped = true;
+  const b = H.add(s, 'B', k('Hill Giant'), 'battlefield'); s.cards[b].tapped = true;
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Mob Rule'), targets: [{ id: a }, { id: b }] }, 'Untap those creatures.', null);
+  return !s.cards[a].tapped && !s.cards[b].tapped ? true : `A=${s.cards[a].tapped} B=${s.cards[b].tapped}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

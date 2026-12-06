@@ -4339,13 +4339,35 @@
       [/^(each player|each opponent|you|target player) discards? (?:their|your|his or her) hand$/, (m) => {
         const w = m[1].toLowerCase();
         const who = w === 'each player' ? living(s) : w === 'each opponent' ? opps : w === 'you' ? [ctrl] : [tPlayer()].filter(Boolean);
-        it.discMax = 0;
-        for (const q of who) { const h = s.players[q].zones.hand.slice(); it.discMax = Math.max(it.discMax, h.length); for (const id of h) { St().moveCard(s, q, id, { zone: 'graveyard' }, true); fire(s, 'oppdiscard', { pid: q, card: s.cards[id] }); } L(s, q, `${pn(s, q)} défausse sa main (${h.length} carte(s)).`); }
+        it.discMax = 0; it.discBy = {};
+        for (const q of who) { const h = s.players[q].zones.hand.slice(); it.discMax = Math.max(it.discMax, h.length); it.discBy[q] = h.length; for (const id of h) { St().moveCard(s, q, id, { zone: 'graveyard' }, true); fire(s, 'oppdiscard', { pid: q, card: s.cards[id] }); } L(s, q, `${pn(s, q)} défausse sa main (${h.length} carte(s)).`); }
       }],
       // Windfall : « each player draws cards equal to the greatest number of cards a player discarded this way »
       [/^(?:then )?(?:each player )?draws? cards equal to the greatest number of cards a player discarded this way$/, () => { if (it.discMax == null) return false; for (const q of living(s)) St().draw(s, q, it.discMax); L(s, ctrl, `Chaque joueur pioche ${it.discMax} carte(s).`); }],
+      // Sombre marché : « each player draws that many cards minus one » (chacun selon SA défausse)
+      [/^(?:then )?each player draws that many cards minus one$/, () => {
+        if (!it.discBy) return false;
+        for (const q of living(s)) { const n = Math.max(0, (it.discBy[q] || 0) - 1); if (n) St().draw(s, q, n); }
+        L(s, ctrl, `Chaque joueur pioche une carte de moins qu'il n'en a défaussé.`);
+      }],
       [/^each opponent draws NW cards?$/, (m) => { for (const q of opps) St().draw(s, q, N(m[1], it)); }],
-      // Charm de Bant : « Put target creature on the bottom of its owner's library »
+      // Mortuary Mire : « put target creature card from your graveyard on top of your library »
+      [/^put (?:up to one )?target ((?:[a-z-]+ )*?)card from your graveyard on top of your library$/, (m) => {
+        startZonePick(s, ctrl, { what: m[1].trim() || 'creature', n: 1, dest: 'top' }, it);
+      }],
+      // Rakdos Charm : « each creature deals 1 damage to its controller »
+      [/^each creature deals NW damage to its controller$/, (m) => {
+        const n = N(m[1], it);
+        for (const c of creaturesOf()) dealDamage(s, c, c.ctrl, { pid: c.ctrl }, n);
+      }],
+      // Mobilisation (Mob Rule) : « untap those creatures »
+      [/^(?:then )?untap those creatures$/, () => {
+        const ids = (lastEx && lastEx.length ? lastEx : []).concat((it.targets || []).filter((t) => t.id).map((t) => t.id));
+        let k = 0;
+        for (const id of ids) { const c = s.cards[id]; if (c && zoneOf(s, id) === 'battlefield') { c.tapped = false; k++; } }
+        if (!k) { for (const c of bfCards(s)) if (c.ctrl === ctrl) c.tapped = false; }
+        L(s, ctrl, `Les créatures sont dégagées${k ? '' : ' (les tiennes)'}.`, []);
+      }],
       [/^(?:put|return) (target (?:creature|permanent|nonland permanent|artifact|enchantment|land)|it|that creature) (?:on the bottom of|into) (?:its|their) owner's library$/, (m) => {
         const c = /^target/.test(m[1]) ? tCard() : itCard(); if (!c) return false;
         St().moveCard(s, c.ctrl, c.id, { zone: 'library', pos: 'bottom' }, true);
