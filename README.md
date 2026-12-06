@@ -178,6 +178,11 @@ Le moteur lit le texte Oracle anglais des cartes, aidé par les scripts de carte
   déclencheurs AttackersDeclaredOneTarget, DamageAll, Exiled, DungeonCompleted, SpellAbilityCast, Foretell, Always (déclencheurs d'état) ;
   statiques CombatDamageToughness, UntapOtherPlayer, CantPutCounter, CantPayLife, NumLoyaltyAct, WitherDamage, InfectDamage, CantDraw
   (limite par tour), DisableTriggers (Hushbringer), ManaBurn ; CantSacrifice « pour un coût » ; remplacements GameLoss, GameWin, BeginTurn.
+- lot 15 (langage Forge) : effets VillainousChoice (choix crapuleux), Cloak (voiler : manifesté avec ward {2}), RearrangeTopOfLibrary,
+  NameCard (nommer une carte, filtre NamedCard), PermanentCreature, EachDamage, ChooseDirection ; déclencheurs TurnFaceUp (retourner face
+  visible), ExcessDamage, ExcessDamageAll, DamagePreventedOnce ; statiques CantPreventDamage, CanAttackDefender, MinMaxBlocker, AttackRestrict,
+  BlockRestrict, UnspentMana, SurveilNum, GainLifeRadiation, Devotion, AttackRequirement ; remplacements LoseMana (Kruphix), BeginPhase
+  (sauter la pioche), RollDice (dé en plus), CopySpell (Twinning Staff), Mill (Bruvac), LifeReduced (Bloodletter).
 - tour automatique (dégagement, pioche, phases), priorité et pile ;
 - mana : coûts vérifiés et payés automatiquement avec les terrains et sources de mana (hybride, phyrexian, X,
   taxe de commandant), réserve de mana qui se vide à chaque étape ; les cartes jouables sont entourées de vert ;

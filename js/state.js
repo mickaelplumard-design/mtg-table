@@ -131,7 +131,7 @@
     }
     if (to.zone !== 'battlefield') {
       c.lastCounters = c.counters || {}; c.gyFromBf = from.zone === 'battlefield' && to.zone === 'graveyard' && s.turn ? s.turn.n : 0; // Revivify : « mis au cimetière depuis le champ de bataille ce tour-ci »
-      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.detained = null; c.ctrlSeen = null; c.ctrSeen = null; if (to.zone !== 'graveyard') c.notCre = false;
+      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ctrlSeen = null; c.ctrSeen = null; if (to.zone !== 'graveyard') c.notCre = false;
     } else {
       c.ctrl = dest; if (from.zone !== 'battlefield') c.notCre = false; c.faceDown = !!to.faceDown;
       if (from.zone !== 'battlefield') { c.tapped = false; c.back = false; }
@@ -175,7 +175,7 @@
     c.mayPlay = vmp; c.onAdventure = false; c.foretold = 0; c.plotted = 0;
     if (zone !== 'battlefield') {
       if (c.token) { delete s.cards[id]; return; }
-      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.detained = null; c.ctrlSeen = null; c.ctrSeen = null; pid = c.owner;
+      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ctrlSeen = null; c.ctrSeen = null; pid = c.owner;
     } else {
       c.ctrl = pid; c.tapped = false; c.notCre = false;
       if (pos) { c.x = pos.x; c.y = pos.y; } else autoPlace(s, pid, c);
@@ -451,6 +451,7 @@
       case 'faceDown': if (canTouch(c, pid)) {
         c.faceDown = !c.faceDown;
         log(s, pid, c.faceDown ? `${who} met une carte face cachée.` : `${who} retourne face visible §0.`, c.faceDown ? [] : [c.key]);
+        if (!c.faceDown && MT.Rules && MT.Rules.onFaceUp && (locate(s, c.id) || {}).zone === 'battlefield') { c.cloaked = false; MT.Rules.onFaceUp(s, c, pid); }
       } break;
       case 'transform': if (canTouch(c, pid)) { c.back = !c.back; log(s, pid, `${who} transforme §0.`, [c.key]); } break;
       case 'counter': if (canTouch(c, pid) || (c && locate(s, a.id) && locate(s, a.id).zone === 'battlefield')) {
