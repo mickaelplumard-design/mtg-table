@@ -4318,6 +4318,15 @@
         if (!lastTok || !lastTok.length) return false;
         for (const k of new Set(lastTok.map((id) => s.cards[id] && s.cards[id].key).filter(Boolean))) if (!/Add \{C\}/.test(s.db[k].text || '')) { s.db[k] = Object.assign({}, s.db[k], { text: ((s.db[k].text || '') + '\nSacrifice this creature: Add {C}.').trim() }); s.dbRev++; }
       }],
+      // Cour de l'ambition : « each opponent loses N life unless they discard a card »
+      [/^(?:each opponent|that player|target opponent) loses? NW life unless (?:they|that player) discards? a card$/, (m) => {
+        const n = N(m[1], it);
+        const who = /^each opponent/.test(m[0]) ? opps : [it.ctxPid || s.turn.pid].filter(Boolean);
+        for (const q of who) {
+          if (s.players[q].zones.hand.length) addAsk(s, q, `${pn(s, q)} : défausser une carte pour éviter ${n} PV perdus ?`, { op: 'discardOr', pid: q, n }, it.key);
+          else { loseLife(s, q, n); L(s, q, `${pn(s, q)} perd ${n} PV (aucune carte à défausser).`, [], 'life'); }
+        }
+      }],
       // Tout ne sera qu'un : « deals that much damage to target opponent, creature an opponent controls, or planeswalker… »
       [/^(?:CARDNAME|it) deals that much damage to target opponent, creature an opponent controls, or planeswalker an opponent controls$/, () => {
         const n = it.dmg; if (!n) return false;
@@ -6241,6 +6250,12 @@
         L(s, o.payer, `${pn(s, o.payer)} ne peut finalement pas payer ${o.cost}.`, [], 'sys');
       } else L(s, o.payer, `${pn(s, o.payer)} ne paie pas ${o.cost}.`, []);
       applyEffects(s, o.sub, o.eff, src);
+      return;
+    }
+    if (o.op === 'discardOr') { // « à moins de défausser une carte » (Cour de l'ambition)
+      const P = s.players[o.pid];
+      if (yes && P && P.zones.hand.length) { addChoice(s, o.pid, 'discard', 1, null, 'à la place d’une perte de points de vie'); L(s, o.pid, `${pn(s, o.pid)} défausse une carte au lieu de perdre ${o.n} PV.`, [], 'sys'); return; }
+      if (P) { loseLife(s, o.pid, o.n); L(s, o.pid, `${pn(s, o.pid)} perd ${o.n} PV.`, [], 'life'); }
       return;
     }
     if (o.op === 'turnUp') { const card = s.cards[o.id]; if (!yes || !card || !card.faceDown) return; card.faceDown = false; card.manifested = false; card.cloaked = false; L(s, ch.pid, `§0 est retournée face visible.`, [card.key]); MT.Rules.onFaceUp(s, card, card.ctrl); return; }

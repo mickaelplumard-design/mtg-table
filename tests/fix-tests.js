@@ -774,5 +774,24 @@ t('« put that card onto the battlefield » (Évolution eldritch)', () => {
   return s.players.A.zones.battlefield.includes(c) ? true : 'la carte n’est pas arrivée (zone = ' + (MT.State._.locate(s, c) || {}).zone + ')';
 });
 
+// 69. Cour de l'ambition : perdre 3 PV sauf si on défausse une carte
+t("Cour de l'ambition : « each opponent loses 3 life unless they discard a card »", () => {
+  const s = H.game(db); s.players.B.life = 20;
+  H.add(s, 'B', k('Island'), 'hand');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Court of Ambition'), targets: [] }, 'Each opponent loses 3 life unless they discard a card.', null);
+  const ask = (s.choices || []).find((c) => c.kind === 'ask' && c.pid === 'B');
+  if (!ask) return 'aucune question posée à B';
+  MT.Rules.action(s, 'B', { type: 'choose', cid: ask.cid, answer: false }); // B refuse → perd 3 PV
+  const refuse = s.players.B.life === 17;
+  // second cas : B accepte de défausser
+  const s2 = H.game(db); s2.players.B.life = 20; const carteB = H.add(s2, 'B', k('Island'), 'hand');
+  MT.Rules._apply(s2, { kind: 'trigger', ctrl: 'A', key: k('Court of Ambition'), targets: [] }, 'Each opponent loses 3 life unless they discard a card.', null);
+  const a2 = (s2.choices || []).find((c) => c.kind === 'ask' && c.pid === 'B');
+  MT.Rules.action(s2, 'B', { type: 'choose', cid: a2.cid, answer: true });
+  // une seule carte en main : addChoice applique directement la défausse (pas de choix affiché)
+  const accepte = s2.players.B.life === 20 && s2.players.B.zones.graveyard.includes(carteB);
+  return refuse && accepte ? true : `refus → ${s.players.B.life} PV (17), accepte → ${s2.players.B.life} PV + défausse demandée=${accepte}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

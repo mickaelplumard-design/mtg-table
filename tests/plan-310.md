@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
 Couverture : 1554/1747 cartes des 25 decks (89 %), 908/1073 cartes uniques (84.6 %).
-165 cartes concernées, 224 problèmes distincts.
+165 cartes concernées, 223 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -147,7 +147,6 @@ Couverture : 1554/1747 cartes des 25 decks (89 %), 908/1073 cartes uniques (84.6
 - O As CARDNAME enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with vigilance, or a 0/12 creature with defender.
 
 ## Court of Ambition — 1 deck(s)
-- M [déclencheur] each opponent loses 3 life unless they discard a card
 - M [déclencheur] if you're the monarch, instead each opponent loses 6 life unless they discard two cards
 
 ## Crypt Rats — 1 deck(s)
