@@ -4375,6 +4375,20 @@
         const n = /^x$/i.test(m[1]) ? ((cc && cc.sunN) || 0) : N(m[1], it);
         if (n > 0) loseLife(s, ctrl, n);
       }],
+      // « CARDNAME becomes a copy of another target creature you control » (Silent Hallcreeper)
+      [/^CARDNAME becomes a copy of (?:another )?target creature( you control)?$/, (m) => {
+        const c = self(); const t = tCard();
+        if (!c || !t || t.id === c.id || (m[1] && t.ctrl !== ctrl)) return false;
+        c.copyOf = t.copyOf || t.key;
+        L(s, ctrl, `§0 devient une copie de §1.`, [c.key, t.key]);
+      }],
+      // « for as long as that card remains exiled, you may play it » (Hoarding Broodlord)
+      [/^for as long as that card remains exiled, you may play it$/, () => {
+        const ids = (it.lastEx || []).filter((id) => s.cards[id]);
+        if (!ids.length) return false;
+        for (const id of ids) s.cards[id].mayPlay = { pid: ctrl, until: null, land: true };
+        L(s, ctrl, `§0 reste jouable depuis l'exil tant qu'elle y reste.`, ids.map((id) => s.cards[id].key));
+      }],
       // Conditions simples en tête de phrase (Ob Nixilis, the Ascended ; Caduceus…)
       [/^if you gained life this turn, (.+)$/, (m) => {
         if (((pst(s, ctrl) || {}).gained || 0) > 0) applyEffects(s, it, m[1], src);

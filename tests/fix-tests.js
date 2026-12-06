@@ -1155,5 +1155,22 @@ t('Ob Nixilis : le jeton Ange n’arrive que si tu as gagné des PV ce tour', ()
   return sans === 0 && avec === 1 ? true : `sans gain → ${sans} jeton(s), avec gain → ${avec} jeton(s)`;
 });
 
+t('Silent Hallcreeper : devient une copie d’une autre créature', () => {
+  const s = H.game(db);
+  const hall = H.add(s, 'A', k('Silent Hallcreeper'), 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Silent Hallcreeper'), targets: [{ id: ours }] }, 'CARDNAME becomes a copy of another target creature you control', s.cards[hall]);
+  const ok = s.cards[hall].copyOf === k('Grizzly Bears') && MT.Rules.pt(s, s.cards[hall]).p === 2;
+  return ok ? true : `copyOf=${s.cards[hall].copyOf === k('Grizzly Bears')}, force=${MT.Rules.pt(s, s.cards[hall]).p}`;
+});
+
+t('Hoarding Broodlord : la carte exilée reste jouable', () => {
+  const s = H.game(db);
+  const ex = H.add(s, 'A', k('Grizzly Bears'), 'exile');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Hoarding Broodlord'), lastEx: [ex], targets: [] }, 'for as long as that card remains exiled, you may play it', null);
+  const mp = s.cards[ex].mayPlay;
+  return mp && mp.pid === 'A' && mp.until == null ? true : `mayPlay=${JSON.stringify(mp)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

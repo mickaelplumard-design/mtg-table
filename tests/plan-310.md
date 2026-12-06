@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1596/1747 cartes des 25 decks (91.4 %), 937/1073 cartes uniques (87.3 %).
-136 cartes concernées, 188 problèmes distincts.
+Couverture : 1598/1747 cartes des 25 decks (91.5 %), 939/1073 cartes uniques (87.5 %).
+134 cartes concernées, 186 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -157,9 +157,6 @@ Couverture : 1596/1747 cartes des 25 decks (91.4 %), 937/1073 cartes uniques (87
 
 ## Hateful Eidolon — 1 deck(s)
 - T Whenever an enchanted creature dies, draw a card for each Aura you controlled that was attached to it.
-
-## Hoarding Broodlord — 1 deck(s)
-- M [déclencheur] for as long as that card remains exiled, you may play it
 
 ## Hunter's Insight — 1 deck(s)
 - M choose target creature you control
@@ -345,9 +342,6 @@ Couverture : 1596/1747 cartes des 25 decks (91.4 %), 937/1073 cartes uniques (87
 ## Shredder, Shadow Master — 1 deck(s)
 - M [déclencheur] for each other opponent, create a token that's a copy of CARDNAME tapped and attacking that player, except it isn't legendary
 - M [déclencheur] sacrifice those tokens at end of combat
-
-## Silent Hallcreeper — 1 deck(s)
-- M [déclencheur] CARDNAME becomes a copy of another target creature you control
 
 ## Silver-Fur Master — 1 deck(s)
 - O Ninjutsu abilities you activate cost {1} less to activate.
