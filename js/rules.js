@@ -874,6 +874,9 @@
       } else if (/^You control your opponents while they['’]re searching their libraries/i.test(l)
         || /^While an opponent is searching their library, they exile each card they find/i.test(l)) {
         out.push({ scope: 'global', oppSearch: true }); // Opposition Agent (interception dans searchPick)
+      } else if (/^If CARDNAME is in your opening hand and you['’]re not the starting player/i.test(l)
+        || /^If you do, exile a card from your hand\.?$/i.test(l)) {
+        out.push({ scope: 'self', preGame: true }); // Gemstone Caverns (traité au moment de garder la main)
       } else if (/^As CARDNAME enters, it becomes your choice of a \d+\/\d+/i.test(l)) {
         out.push({ scope: 'self', shapeChoice: true }); // Corrupted Shapeshifter (traité à l'arrivée)
       } else if (/^If CARDNAME would enter, you may discard a land card instead/i.test(l)) {
@@ -6645,6 +6648,13 @@
       else L(s, card.owner, `§0 revient face visible.`, [card.key]);
       return true;
     }
+    if (o.op === 'gemstoneExile') { // exil de la carte choisie
+      const card = s.cards[value];
+      if (!card) return false;
+      St().moveCard(s, ch.pid, card.id, { zone: 'exile' }, true);
+      L(s, ch.pid, `${pn(s, ch.pid)} exile §0 (Gemstone Caverns).`, [card.key]);
+      return true;
+    }
     if (o.op === 'moxDiscard') { // Mox Diamond : défausser un terrain pour rester en jeu
       const mox = s.cards[o.id];
       if (value === 'none') { if (mox) { St().moveCard(s, mox.owner, mox.id, { zone: 'graveyard' }, true); L(s, ch.pid, `§0 va au cimetière.`, [mox.key]); } return true; }
@@ -6889,6 +6899,19 @@
   }
   function answerAsk(s, ch, yes) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'gemstone') { // Gemstone Caverns : départ en jeu + marqueur chance, puis exiler une carte
+      const c = s.cards[o.id];
+      if (!c) return false;
+      if (!yes) { L(s, ch.pid, `§0 reste dans la main.`, [c.key]); return true; }
+      St().moveCard(s, ch.pid, c.id, { zone: 'battlefield', pid: ch.pid }, true);
+      c.counters = Object.assign({}, c.counters || {}, { luck: 1 });
+      L(s, ch.pid, `§0 commence la partie en jeu, avec un marqueur « chance ».`, [c.key]);
+      const main = s.players[ch.pid].zones.hand.filter((id) => s.cards[id]);
+      if (!main.length) { L(s, ch.pid, `Aucune carte à exiler : rien n'est exilé.`, []); return true; }
+      addPick(s, ch.pid, `Exile une carte de ta main (Gemstone Caverns).`, main, { op: 'gemstoneExile' }, c.key, 0, main.map((id) => St().cardName(s, s.cards[id])));
+      return true;
+    }
+
     if (o.op === 'cipherCast') { if (!yes || !c) return; const tx = info(s.db, c).text.split('\n').filter((l) => !/^Cipher\b/.test(l)).join('\n'); const nT = countTargets(tx);
       pushItem(s, { kind: 'spell', copy: true, cardId: null, key: c.key, ctrl: ch.pid, text: tx, x: 0, nT, needT: nT > 0, from: 'cipher' }); L(s, ch.pid, `🔐 Chiffrement : ${pn(s, ch.pid)} lance une copie de §0.`, [c.key]); fire(s, 'cast', { pid: ch.pid, item: s.stack[s.stack.length - 1], type: info(s.db, c).type }); if (s.prio) startPrio(s, ch.pid); return; }
     if (o.op === 'exert') { if (!yes || !c || zoneOf(s, c.id) !== 'battlefield') return; c.exertT = s.turn.n; c.skipUntap = (c.skipUntap || 0) + 1; L(s, ch.pid, `${pn(s, ch.pid)} épuise §0.`, [c.key]);
@@ -8003,6 +8026,13 @@
           for (const q of living(s)) for (const id of s.players[q].zones.hand.slice()) {
             const c = s.cards[id]; if (!c || !info(s.db, c).rmods.some((m) => m.k === 'leyline')) continue;
             St().moveCard(s, q, id, { zone: 'battlefield' }, true); L(s, q, `${pn(s, q)} commence la partie avec §0 sur le champ de bataille (main de départ).`, [c.key]);
+          }
+          // Gemstone Caverns : « If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with it on the battlefield with a luck counter on it. If you do, exile a card from your hand. »
+          for (const q of living(s)) {
+            if (q === t.pid) continue; // le premier joueur ne peut pas en profiter
+            const id = s.players[q].zones.hand.find((x) => s.cards[x] && /^Gemstone Caverns$/i.test((s.db[s.cards[x].key] || {}).name || ''));
+            if (!id) continue;
+            addAsk(s, q, `${St().cardName(s, s.cards[id])} est dans ta main de départ et tu ne commences pas : commencer la partie avec elle en jeu, un marqueur « chance » dessus, et exiler une carte de ta main ?`, { op: 'gemstone', id }, s.cards[id].key);
           }
           L(s, null, `— Tour 1 : ${pn(s, t.pid)} —`, [], 'turn'); enter(s, 'untap');
         }

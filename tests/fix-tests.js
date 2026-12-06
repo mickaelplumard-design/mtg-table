@@ -1868,5 +1868,25 @@ t('Opposition Agent : le contrôleur peut terminer la recherche sans rien prendr
   return !ouverte && rien ? true : `recherche ouverte=${ouverte}, carte restée en bibliothèque=${rien}`;
 });
 
+// 145. Gemstone Caverns : départ en jeu avec un marqueur chance + exil d'une carte
+t('Gemstone Caverns : en jeu au départ avec un marqueur chance, puis exil d’une carte', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = { pid: 'A', n: 1, step: 'mulligan' }; s.keep = [];
+  const gem = H.add(s, 'B', k('Gemstone Caverns'), 'hand');
+  const autre = H.add(s, 'B', k('Forest'), 'hand');
+  MT.Rules.action(s, 'A', { type: 'keep' });
+  MT.Rules.action(s, 'B', { type: 'keep' });
+  const ask = (s.choices || []).find((x) => x.op && x.op.op === 'gemstone');
+  if (!ask) return 'aucune question posée';
+  MT.Rules.action(s, 'B', { type: 'choose', cid: ask.cid, answer: true });
+  const enJeu = s.players.B.zones.battlefield.includes(gem);
+  const chance = (s.cards[gem].counters || {}).luck;
+  const pick = (s.choices || []).find((x) => x.op && x.op.op === 'gemstoneExile');
+  if (!pick) return `aucun choix d’exil (enJeu=${enJeu}, chance=${chance})`;
+  MT.Rules._answerPick(s, pick, autre);
+  const exile = s.players.B.zones.exile.includes(autre);
+  return enJeu && chance === 1 && exile ? true : `enJeu=${enJeu}, chance=${chance}, exil=${exile}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

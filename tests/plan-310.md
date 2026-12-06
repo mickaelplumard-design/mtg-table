@@ -1,10 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1648/1747 cartes des 25 decks (94.3 %), 976/1073 cartes uniques (91 %).
-97 cartes concernées, 146 problèmes distincts.
-
-## Gemstone Caverns — 2 deck(s)
-- O If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with CARDNAME on the battlefield with a luck counter on it. If you do, exile a card from your hand.
+Couverture : 1650/1747 cartes des 25 decks (94.4 %), 977/1073 cartes uniques (91.1 %).
+96 cartes concernées, 145 problèmes distincts.
 
 ## Saw in Half — 2 deck(s)
 - M if that creature dies this way, its controller creates two tokens that are copies of that creature, except their power is half that creature's power and their toughness is half that creature's toughness
