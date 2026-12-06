@@ -2080,6 +2080,7 @@
     if (!c.tapped && R().manaUnits(shim(), c)) items.push({ label: 'Engager pour du mana', html: `💧 Engager pour du mana`, fn: () => tapForMana(id, menuPos.x, menuPos.y), mana: true });
     const crew = inf.rmods.find((m) => m.k === 'crew');
     if (crew && !c.crewed) items.push({ label: `🚗 Piloter (équipage ${crew.n})`, fn: () => { const chk = R().specialCheck(shim(), PID, id, 'crew'); if (!chk.ok) { toast(chk.why); return; } act({ type: 'special', id, kind: 'crew' }); } });
+    { const dd = DB[c.key] || {}; if (c.doors && dd.faces) [0, 1].forEach((i) => { if (!c.doors[i] && dd.faces[i]) items.push({ label: `🚪 Déverrouiller « ${dd.faces[i].name} » (${dd.faces[i].cost || ''})`, fn: () => { const chk = R().specialCheck(shim(), PID, id, 'unlock' + i); if (!chk.ok) { toast(chk.why); return; } act({ type: 'special', id, kind: 'unlock' + i }); } }); }); }
     if (inf.rmods.some((m) => m.k === 'station')) items.push({ label: `🛸 Station (engager une autre créature : marqueurs charge = sa force ; ${(c.counters && c.counters.charge) || 0} actuellement)`, fn: () => { const chk = R().specialCheck(shim(), PID, id, 'station'); if (!chk.ok) { toast(chk.why); return; } act({ type: 'special', id, kind: 'station' }); } });
     inf.acts.forEach((ab, idx) => {
       if (ab.mana && ab.cost.replace(/\s/g, '') === '{T}' && !/^choose a color/i.test(ab.effect)) return; // déjà couvert par « Engager pour du mana »

@@ -134,7 +134,7 @@
     }
     if (to.zone !== 'battlefield') {
       c.lastCounters = c.counters || {}; c.gyFromBf = from.zone === 'battlefield' && to.zone === 'graveyard' && s.turn ? s.turn.n : 0; // Revivify : « mis au cimetière depuis le champ de bataille ce tour-ci »
-      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.ctrlSeen = null; c.ctrSeen = null; if (to.zone !== 'graveyard') c.notCre = false;
+      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.doors = null; c.ctrlSeen = null; c.ctrSeen = null; if (to.zone !== 'graveyard') c.notCre = false;
     } else {
       c.ctrl = dest; if (from.zone !== 'battlefield') c.notCre = false; c.faceDown = !!to.faceDown;
       if (from.zone !== 'battlefield') { c.tapped = false; c.back = false; }
@@ -178,7 +178,7 @@
     c.mayPlay = vmp; c.onAdventure = false; c.foretold = 0; c.plotted = 0;
     if (zone !== 'battlefield') {
       if (c.token) { delete s.cards[id]; return; }
-      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.ctrlSeen = null; c.ctrSeen = null; pid = c.owner;
+      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.doors = null; c.ctrlSeen = null; c.ctrSeen = null; pid = c.owner;
     } else {
       c.ctrl = pid; c.tapped = false; c.notCre = false;
       if (pos) { c.x = pos.x; c.y = pos.y; } else autoPlace(s, pid, c);
