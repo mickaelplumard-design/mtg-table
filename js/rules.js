@@ -871,6 +871,8 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if (/^As CARDNAME enters, it becomes your choice of a \d+\/\d+/i.test(l)) {
+        out.push({ scope: 'self', shapeChoice: true }); // Corrupted Shapeshifter (traité à l'arrivée)
       } else if (/^If CARDNAME would enter, you may discard a land card instead/i.test(l)) {
         out.push({ scope: 'self', moxDiscard: true }); // Mox Diamond (traité à l'arrivée)
       } else if (/^If (?:you do, put CARDNAME onto the battlefield|you don't, put it into its owner's graveyard)\.?$/i.test(l)) {
@@ -6260,6 +6262,16 @@
         }
       }
     }
+    { // « As CARDNAME enters, it becomes your choice of a 3/3 … / a 2/5 … / a 0/12 … » (Corrupted Shapeshifter)
+      const cs = s.phase === 'game' && i.text.match(/^As CARDNAME enters, it becomes your choice of (.+)$/im);
+      if (cs) {
+        const forms = cs[1].replace(/\.$/, '').split(/,\s*(?:or\s+)?| or /).map((x) => x.trim()).filter((x) => /^a \d+\/\d+/.test(x));
+        if (forms.length) {
+          const parse = (f) => { const m2 = f.match(/^a (\d+)\/(\d+)([^]*?)(?: with (.+))?$/i); return { p: +m2[1], t: +m2[2], kw: (m2[4] || '').split(/,\s*| and /).map((x) => x.trim()).filter(Boolean) }; };
+          addPick(s, c.ctrl, `${St().cardName(s, c)} : quelle forme ?`, forms.map((_, k) => String(k)), { op: 'shapePick', id: c.id, forms }, c.key, 0, forms);
+        }
+      }
+    }
     { // « If CARDNAME would enter, you may discard a land card instead … » (Mox Diamond)
       const mx = s.phase === 'game' && /^If CARDNAME would enter, you may discard a land card instead/im.test(i.text);
       if (mx) {
@@ -6591,6 +6603,18 @@
       if (yes) addChoice(s, o.pid, 'sacrifice', 1, null, 'créature à sacrifier pour éviter le jeton Zombie');
       else { makeTokens(s, o.ctrl, o.tok, 1); L(s, o.ctrl, `${pn(s, o.pid)} ne sacrifie rien : jeton Zombie 2/2 pour ${pn(s, o.ctrl)}.`, []); }
       return;
+    }
+    if (o.op === 'shapePick') { // Corrupted Shapeshifter : la forme choisie devient la caractéristique
+      const card = s.cards[o.id]; const f = (o.forms || [])[+value];
+      if (!card || !f) return false;
+      const m2 = f.match(/^a (\d+)\/(\d+)(?:[^]*?)with (.+)$/i) || f.match(/^a (\d+)\/(\d+)/i);
+      const pp = +m2[1], tt = +m2[2];
+      const kws = (m2[3] || '').split(/,\s*| and /).map((x) => x.trim()).filter(Boolean);
+      card.anim = { replace: true, types: 'Creature', p: pp, t: tt };
+      card.animT = false; // permanent : la forme reste tant que la carte est en jeu
+      for (const k of kws) grantKw(card, k);
+      L(s, ch.pid, `§0 devient une créature ${pp}/${tt}${kws.length ? ' avec ' + kws.join(', ') : ''}.`, [card.key]);
+      return true;
     }
     if (o.op === 'gyFace') { // Deathmist Raptor : revenir face visible ou face cachée
       const card = s.cards[o.id];

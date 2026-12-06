@@ -1801,5 +1801,19 @@ t('Approach of the Second Sun : victoire au second lancement seulement', () => {
   return une === false && deux === true ? true : `1 lancement → gagné=${une} (false), 2 → gagné=${deux} (true)`;
 });
 
+// 141. Corrupted Shapeshifter : la forme choisie s'applique
+t('Corrupted Shapeshifter : le choix de forme fixe force, endurance et mot-clé', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const id = H.add(s, 'A', k('Corrupted Shapeshifter'), 'hand');
+  MT.State._.moveCard(s, 'A', id, { zone: 'battlefield', pid: 'A' }, true);
+  const ch = (s.choices || []).find((x) => x.op && x.op.op === 'shapePick');
+  if (!ch) return 'aucun choix de forme proposé';
+  MT.Rules._answerPick(s, ch, '0'); // 3/3 avec le vol
+  const v = MT.Rules.pt(s, s.cards[id]);
+  const vol = !!MT.Rules.kwOf(s, s.cards[id]).flying;
+  return v.p === 3 && v.t === 3 && vol ? true : `${v.p}/${v.t}, vol=${vol}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

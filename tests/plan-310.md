@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1645/1747 cartes des 25 decks (94.2 %), 974/1073 cartes uniques (90.8 %).
-99 cartes concernées, 149 problèmes distincts.
+Couverture : 1646/1747 cartes des 25 decks (94.2 %), 975/1073 cartes uniques (90.9 %).
+98 cartes concernées, 148 problèmes distincts.
 
 ## Gemstone Caverns — 2 deck(s)
 - O If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with CARDNAME on the battlefield with a luck counter on it. If you do, exile a card from your hand.
@@ -36,9 +36,6 @@ Couverture : 1645/1747 cartes des 25 decks (94.2 %), 974/1073 cartes uniques (90
 ## Conduit of Worlds — 1 deck(s)
 - M [capacité] choose target nonland permanent card in your graveyard
 - M [capacité] if you haven't cast a spell this turn, you may cast that card
-
-## Corrupted Shapeshifter — 1 deck(s)
-- O As CARDNAME enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with vigilance, or a 0/12 creature with defender.
 
 ## Crypt Rats — 1 deck(s)
 - M [capacité] each player
