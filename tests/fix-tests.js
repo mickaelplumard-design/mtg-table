@@ -1786,5 +1786,20 @@ t('Deathmist Raptor : le choix face visible / face cachée fonctionne', () => {
     : `face visible → champ=${up.bf} cachée=${up.down} | face cachée → champ=${down.bf} cachée=${down.down}`;
 });
 
+// 140. Approach of the Second Sun : gagne si le sort a été lancé deux fois
+t('Approach of the Second Sun : victoire au second lancement seulement', () => {
+  const essai = (deuxFois) => {
+    const s = H.game(db);
+    s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+    const id = H.add(s, 'A', k('Approach of the Second Sun'), 'battlefield');
+    s.castNames = { 'Approach of the Second Sun': deuxFois ? 2 : 1 };
+    MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Approach of the Second Sun'), targets: [] },
+      "if CARDNAME was cast from your hand and you've cast another spell named CARDNAME this game, you win the game", s.cards[id]);
+    return !!s.players.B.lost;
+  };
+  const une = essai(false), deux = essai(true);
+  return une === false && deux === true ? true : `1 lancement → gagné=${une} (false), 2 → gagné=${deux} (true)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

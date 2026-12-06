@@ -2249,6 +2249,7 @@
     const nT = perm && !aura ? 0 : aura ? 1 : countTargets(i.text);
     const kicked = !!(opts.kick && kickerCost(s, c));
     c.kicked = kicked; c.kickN = kicked ? (typeof opts.kick === 'number' ? opts.kick : 1) : 0; // gardé sur le permanent (« When ~ enters, if it was kicked, … »)
+    { const nmc = (s.db[c.key] || {}).name; if (nmc) { s.castNames = s.castNames || {}; s.castNames[nmc] = (s.castNames[nmc] || 0) + 1; } } // « you've cast another spell named … this game » (Approach of the Second Sun)
     const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked });
     { const oc = opts.opt && optCosts(s, pid, c).find((o) => o.k === opts.opt);
       if (oc) { item.optPaid = true;
@@ -4506,6 +4507,14 @@
         if (!n) return false;
         s.delayed = (s.delayed || []).concat({ main1: true, pid: ctrl, mana: n, key: it.key });
         L(s, ctrl, `${n} mana incolore ajouté à ta prochaine phase principale.`, [it.key]);
+      }],
+      // « if CARDNAME was cast from your hand and you've cast another spell named CARDNAME this game, you win the game » (Approach of the Second Sun)
+      [/^if CARDNAME was cast from your hand and you've cast another spell named CARDNAME this game, you win the game$/, () => {
+        const c = self() || (src && s.cards[src.id]);
+        const nm = c ? (s.db[c.key] || {}).name : null;
+        if (!nm || ((s.castNames || {})[nm] || 0) < 2) return false;
+        for (const q of living(s)) if (q !== ctrl) s.players[q].lost = true;
+        L(s, ctrl, `🏆 ${pn(s, ctrl)} gagne la partie (Approche du second soleil lancée deux fois).`, [c.key], 'sys');
       }],
       // « return CARDNAME from your graveyard to the battlefield face up or face down » (Deathmist Raptor)
       [/^return CARDNAME from your graveyard to the battlefield face up or face down$/, () => {
