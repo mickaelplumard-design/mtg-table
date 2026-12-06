@@ -203,7 +203,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|wasCast|wasCastByYou|token|nonToken|attacking|blocking|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|ControlledBy TriggeredPlayer|ControlledBy TriggeredDefendingPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+)$/;
+  const FG_PROP = /^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|wasCast|wasCastByYou|faceDown|faceUp|token|nonToken|attacking|blocking|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|ControlledBy TriggeredPlayer|ControlledBy TriggeredDefendingPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -243,6 +243,7 @@
         if (x === 'Self') return c.id === src.id;
         if (x === 'Other' || x === 'StrictlyOther') return c.id !== src.id;
         if (x === 'YouCtrl') return c.ctrl === src.ctrl;
+        if (x === 'faceDown' || x === 'faceUp') return !!c.faceDown === (x === 'faceDown');
         if (x === 'wasCast' || x === 'wasCastByYou') return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && (x === 'wasCast' || it.ctrl === src.ctrl));
         if (x === 'OppCtrl') return c.ctrl !== src.ctrl;
         if (x === 'YouOwn') return c.owner === src.ctrl;
@@ -1280,7 +1281,7 @@
   // Couleurs d'un permanent (d'après son coût de mana, ou la couleur indiquée pour les jetons)
   function permColors(s, o) {
     if (o.tyMod && o.tyMod.col != null) return o.tyMod.col.split(''); // 613.1d : couleur fixée par un effet
-    const d = s.db[o.key] || {}; const out = new Set();
+    const d = s.db[o.key] || {}; const out = new Set(); if (/^Devoid\b/m.test(d.text || "")) return []; // 702.114 : incolore
     const cost = (o.back && d.faces && d.faces[1] ? d.faces[1].cost : d.cost) || '';
     for (const m of String(cost).matchAll(/\{([^}]+)\}/g)) for (const ch of m[1]) if ('WUBRG'.includes(ch)) out.add(ch);
     if (d.colors && typeof d.colors === 'string') for (const ch of d.colors.toUpperCase()) if ('WUBRG'.includes(ch)) out.add(ch);
@@ -2648,7 +2649,7 @@
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
     PeekAndReveal: ['PeekAmount', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: [], StoreSVar: ['SVar', 'Type', 'Expression'],
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
-    Empower: ['Type', 'Num'], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: [], PermanentCreature: ['ManaRestriction'],
+    Empower: ['Type', 'Num'], TargetOnly: [], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: [], PermanentCreature: ['ManaRestriction'],
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
     DamageResolve: [], Blight: ['Num'], AddOrRemoveCounter: ['CounterType', 'CounterNum'], MustBlock: ['DefinedAttacker', 'Duration', 'BlockAllDefined'], GainControlVariant: ['AllValid', 'ChangeController'],
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
@@ -2748,7 +2749,7 @@
     { const m = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
-    if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|TriggeredCard)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
+    if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
     if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
     { const m = base.match(/^Count\$ThisTurnCast_(.+)$/); if (m) return fgKnown(m[1]); }
@@ -2793,6 +2794,7 @@
     else if (base === 'PlayerCountOpponents$Amount') n = living(s).filter((q) => q !== you).length;
     else if ((mm = base.match(/^Count\$CardCounters\.([A-Z0-9]+)$/))) n = me ? ((card(me).counters || {})[FG_CTR[mm[1]] || mm[1].toLowerCase()] || 0) : 0;
     else if ((mm = base.match(/^SVar\$(\w+)$/))) n = fgAmount(s, it, sc, mm[1], ctx);
+    else if (/^ParentTargeted\$/.test(base)) { const t = ((ctx.prevLast && ctx.prevLast.length ? ctx.prevLast : ctx.last) || []).find((x) => x.id); const lc = t && s.cards[t.id] && zoneOf(s, t.id) === 'battlefield' ? pt(s, s.cards[t.id]) : null; n = !t ? 0 : /Power$/.test(base) ? (lc ? lc.p : t.pow) : /Toughness$/.test(base) ? (lc ? lc.t : t.tou) : t.mv; } // Master's Rebuke : cible de l'effet précédent
     else if (/^Targeted\$/.test(base)) { const t = (ctx.lki || []).find((x) => x.id); n = !t ? 0 : /Power$/.test(base) ? t.pow : /Toughness$/.test(base) ? t.tou : t.mv; }
     else if (/^TriggeredCard\$/.test(base)) {
       // carte partie du champ de bataille : dernière information connue (ses marqueurs au moment du départ)
@@ -2902,7 +2904,7 @@
       if (p.Activation && !/^(Threshold|Metalcraft|Hellbent)$/.test(p.Activation)) return 'activation ' + p.Activation;
       if (Object.keys(p).some((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k))) return 'param ' + api + '.' + Object.keys(p).find((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k));
       if ((api === 'ControlSpell' && p.Mode !== 'Gain') || (api === 'DayTime' && !/^(Day|Night|Switch)$/.test(p.Value || '')) || (api === 'GainControlVariant' && !/^(CardOwner|NextPlayerInChosenDirection)$/.test(p.ChangeController || ''))) return 'mode ' + api;
-      if (p.DefinedPlayer && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts)) return 'param DefinedPlayer';
+      if (p.DefinedPlayer && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You)$/.test(p.DefinedPlayer))) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
       if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => FG_DEF.test(x.trim()) || (/^Valid(Graveyard|Hand|Exile)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && api === 'ChangeZone' && p.Origin === 'Graveyard' && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
@@ -2914,7 +2916,7 @@
       if (api === 'Token' && (!fgToken(p.TokenScript) || (p.TokenOwner && !FG_DEF.test(p.TokenOwner)))) return 'jeton ' + p.TokenScript;
       if (api === 'ChangeZone' || api === 'ChangeZoneAll') {
         const Z = /^(Battlefield|Graveyard|Hand|Library|Exile)$/;
-        if (!(Z.test(p.Origin || '') || (api === 'ChangeZone' && p.Defined && (!p.Origin || p.Origin === 'All' || String(p.Origin || '').split(',').every((z) => Z.test(z.trim()))))) || !Z.test(p.Destination || '')) return 'r12';
+        if (!(Z.test(p.Origin || '') || (api === 'ChangeZone' && p.Defined === 'Parent' && p.Origin === 'Stack' && p.Destination === 'Library') || (api === 'ChangeZone' && p.Defined && (!p.Origin || p.Origin === 'All' || String(p.Origin || '').split(',').every((z) => Z.test(z.trim()))))) || !Z.test(p.Destination || '')) return 'r12';
         // Recherche (zone cachée) : seulement bibliothèque → main / champ de bataille / cimetière, avec ChangeType
         const hid = (p.Origin === 'Library' && p.Destination !== 'Library') || (p.Origin === 'Hand' && p.Destination === 'Battlefield') || (p.Origin === 'Graveyard' && /^(Hand|Battlefield)$/.test(p.Destination)) || (p.Origin === 'Hand' && p.Destination === 'Library' && p.LibraryPosition === '-1');
         if (api === 'ChangeZone' && !p.Defined && !p.ValidTgts && p.Origin !== 'Battlefield' && (!hid || !p.ChangeType)) return 'r13';
@@ -3140,7 +3142,7 @@
             case 'Self': add({ card: cardOf(me.selfId || me.id) }); break;
             // sans cible propre, « Targeted » désigne les cibles de la capacité parente (Sign in Blood : « … and loses 2 life »)
             case 'Targeted': (tg.length ? tg : ctx.last || []).forEach((t) => add(t.pid ? { pid: t.pid } : t.sid ? { sid: t.sid } : { card: cardOf(t.id) })); break;
-            case 'ParentTarget': (ctx.last || []).forEach((t) => add(t.pid ? { pid: t.pid } : { card: cardOf(t.id) })); break;
+            case 'ParentTarget': ((tg.length ? ctx.prevLast : ctx.last) || []).forEach((t) => add(t.pid ? { pid: t.pid } : { card: cardOf(t.id) })); break;
             case 'TargetedPlayer': (tg.length ? tg : ctx.last || []).filter((t) => t.pid).forEach((t) => add({ pid: t.pid })); break;
             case 'TargetedController': (tg.length ? tg : ctx.last || []).forEach((t) => add(t.id ? { pid: t.ctrl } : t.sid ? { pid: (s.stack.find((y) => y.sid === t.sid) || {}).ctrl } : null)); break;
             case 'RememberedOwner': case 'RememberedController': (me.fgMem || []).map((id) => cardOf(id) || s.cards[id]).filter(Boolean).forEach((c) => add({ pid: d0 === 'RememberedOwner' ? c.owner : c.ctrl })); break;
@@ -3229,6 +3231,7 @@
           if (p.PumpKeywords) for (const id of made) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase());
           break;
         }
+        case 'TargetOnly': break; // « Target creature you control deals damage … » : la cible sert aux effets suivants (ParentTarget)
         case 'Empower': { // « empower Jace N » : N marqueurs loyauté sur un jeton Jace qu'on contrôle, créé d'abord si besoin (Way of the Healer)
           if (p.Type !== 'Jace') break; const N = amt('Num');
           const mine = () => s.players[ctrl].zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token && c.ctrl === ctrl && /\bPlaneswalker\b/.test(info(s.db, c).type) && /\bJace\b/.test(info(s.db, c).type));
@@ -3294,12 +3297,13 @@
             break;
           }
           if (api === 'ChangeZone' && !p.Defined && !p.ValidTgts) { // recherche dans la bibliothèque
-            const pl = s.players[ctrl]; const n = p.ChangeNum ? amt('ChangeNum') : 1;
+            const n = p.ChangeNum ? amt('ChangeNum') : 1; // DefinedPlayer Player/Opponent : chaque joueur cherche (Field of Ruin)
+            for (const ctrl of (p.DefinedPlayer === 'Player' ? s.order : p.DefinedPlayer === 'Opponent' ? s.order.filter((q) => q !== it.ctrl) : [it.ctrl]).filter((q) => !s.players[q].lost)) { const pl = s.players[ctrl];
             const dest = to === 'battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : to === 'graveyard' ? 'gy' : 'hand';
             pl.searching = true; pl.peek = []; fire(s, 'F:SearchedLibrary', { pid: ctrl });
             pl.search = { n, filter: '', fg: p.ChangeType, fgSrc: { id: me.id, ctrl }, name: null, mv: null, dests: [dest], picked: 0, reveal: dest !== 'hand', key: it.key, toTop: [], optional: true };
             pl.search.label = `${n > 1 ? n + ' cartes' : 'une carte'} « ${p.ChangeTypeDesc || p.ChangeType} » → ${dest === 'hand' ? 'dans ta main' : dest === 'gy' ? 'au cimetière' : 'sur le champ de bataille' + (dest === 'bft' ? ' engagée' : '')}`;
-            L(s, ctrl, `🔎 ${pn(s, ctrl)} cherche dans sa bibliothèque : ${pl.search.label}.`, [], 'sys');
+            L(s, ctrl, `🔎 ${pn(s, ctrl)} cherche dans sa bibliothèque : ${pl.search.label}.`, [], 'sys'); }
             break;
           }
           if (gyT && (to === 'exile' || (to === 'library' && p.LibraryPosition === '-1') || !String(p.ValidTgts).split(',').every((x) => /\b(YouCtrl|YouOwn)\b/.test(x)))) { // cible dans n'importe quel cimetière (Scavenging Ooze, Klothys…) : liste de choix, la chaîne reprend après
