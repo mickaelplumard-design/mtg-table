@@ -1902,5 +1902,61 @@ t('Gemstone Caverns : {C} sans marqueur, n’importe quelle couleur avec', () =>
   return okSans && okAvec ? true : `sans=${plat(sans).join()} (C), avec=${plat(avec).join()} (W,U,B,R,G)`;
 });
 
+// 147-150. Déclencheurs « devient la cible », sacrifice et Aura
+t('Thunderbreak Regent : un dragon ciblé par un adversaire fait 3 blessures à ce joueur', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Thunderbreak Regent'), 'battlefield');
+  const drag = H.add(s, 'A', k('Terror of the Peaks'), 'battlefield');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+  H.act(s, 'B', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: drag }] });
+  H.resolve(s);
+  return s.players.B.life === 17 ? true : `vie de B = ${s.players.B.life} (17 attendu)`;
+});
+
+t('Willbreaker : cibler une créature adverse la fait passer sous ton contrôle', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Willbreaker'), 'battlefield');
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const pac = H.add(s, 'A', k('Guilty Conscience'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: pac, free: true });
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: bears }] });
+  H.resolve(s);
+  return s.cards[bears].ctrl === 'A' ? true : `contrôleur = ${s.cards[bears].ctrl}`;
+});
+
+t('Tergrid : un permanent adverse sacrifié revient sous ton contrôle', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const terg = H.add(s, 'A', k("Tergrid, God of Fright // Tergrid's Lantern"), 'battlefield');
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[terg].key, targets: [] },
+    'Each player sacrifices a creature or planeswalker of their choice.', s.cards[terg]);
+  H.resolve(s);
+  return s.cards[bears].ctrl === 'A' ? true : `contrôleur = ${s.cards[bears].ctrl}, zone = ${H.zone(s, bears)}`;
+});
+
+t('Hateful Eidolon : une créature enchantée qui meurt fait piocher', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Hateful Eidolon'), 'battlefield');
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const pac = H.add(s, 'A', k('Guilty Conscience'), 'hand');
+  H.add(s, 'A', k('Forest'), 'library');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: pac, free: true });
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: bears }] });
+  H.resolve(s);
+  const main = s.players.A.zones.hand.length;
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bolt, free: true });
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: bears }] });
+  H.resolve(s);
+  const apres = s.players.A.zones.hand.length;
+  return apres === main ? true : `main ${main} -> ${apres} (attendu inchangée : Bolt jouée, 1 piochée)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

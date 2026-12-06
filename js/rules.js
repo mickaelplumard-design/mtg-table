@@ -144,6 +144,14 @@
       if (self && (w = cond.match(/becomes the target of (a spell or ability|a spell|an ability)( an opponent controls)?/))) {
         evs.push('targeted'); f.spell = /spell/.test(w[1]); f.ability = /ability/.test(w[1]); f.opp = !!w[2];
       }
+      // « Whenever a Dragon you control becomes the target of a spell or ability an opponent controls » (Thunderbreak Regent)
+      else if (!self && (w = cond.match(/^whenever (?:a|an|another) ([a-z]+) you control becomes the target of (a spell or ability|a spell|an ability)( an opponent controls)?/i))) {
+        evs.push('targeted'); f.spell = /spell/.test(w[2]); f.ability = /ability/.test(w[2]); f.opp = !!w[3]; f.allyType = w[1];
+      }
+      // « Whenever a creature an opponent controls becomes the target of a spell or ability you control » (Willbreaker)
+      else if (!self && (w = cond.match(/^whenever (?:a|an|another) creature an opponent controls becomes the target of (a spell or ability|a spell|an ability) you control/i))) {
+        evs.push('targeted'); f.spell = /spell/.test(w[1]); f.ability = /ability/.test(w[1]); f.mine = true; f.oppCreature = true;
+      }
       if ((w = cond.match(/^at the beginning of (your|each|each player's|each opponent's|the) upkeep/))) { evs.push('upkeep'); f.who = who(w[1]); }
       if ((w = cond.match(/^at the beginning of (your|each|each player's|each opponent's|the) draw step/))) { evs.push('draw'); f.who = who(w[1]); }
       if (/^at the beginning of (your )?(precombat|first) main phase/.test(cond)) { evs.push('main1'); f.who = 'you'; }
@@ -181,6 +189,8 @@
       else if (/^whenever you draw (a|one or more) cards?/.test(cond)) evs.push('youdraw');
       if (/^whenever you gain life/.test(cond)) evs.push('gainlife');
       if (/^whenever an opponent discards a card/.test(cond)) evs.push('oppdiscard');
+      // « Whenever an opponent sacrifices a nontoken permanent or discards a permanent card » (Tergrid)
+      if (/^whenever an opponent sacrifices a nontoken permanent or discards a permanent card/i.test(cond)) { evs.push('oppSacrifice'); evs.push('oppPermDiscard'); f.oppPerm = true; }
       if (/^whenever (equipped|enchanted) creature dies/.test(cond)) { evs.push('creatureDies'); f.equipped = true; }
       if (/^whenever you play a card from exile|^whenever you cast a spell from exile/.test(cond)) evs.push('playExile');
       // « Whenever you activate a loyalty ability » (Ajani) / « Whenever you sacrifice a land » (Cœur-de-terre)
@@ -3525,6 +3535,14 @@
         case 'Cleanup': if (p.ClearRemembered) me.fgMem = []; break;
         case 'ChangeZone': case 'ChangeZoneAll': {
           const from = ZN[p.Origin], to = ZN[p.Destination];
+          // « Defined$ TriggeredCard » : la carte du déclencheur (Tergrid : un permanent adverse sacrifié qui revient sous ton contrôle)
+          if (api === 'ChangeZone' && /^TriggeredCard/.test(String(p.Defined || '')) && to === 'battlefield' && it.ctxId && s.cards[it.ctxId]) {
+            const cc = s.cards[it.ctxId];
+            if (zoneOf(s, cc.id) === 'graveyard') {
+              addAsk(s, ctrl, `Mettre ${St().cardName(s, cc)} sur le champ de bataille sous ton contrôle (${St().cardName(s, me)}) ?`, { op: 'tergrid', id: cc.id }, me.key);
+              break;
+            }
+          }
           { const subX = (v) => v && String(v).replace(/(power|toughness|cmc)(GE|LE|EQ|GT|LT)X\b/g, (_, a, b) => a + b + Math.max(0, amt('X'))); if (/(GE|LE|EQ|GT|LT)X\b/.test((p.ChangeType || '') + (p.ValidTgts || ''))) p = Object.assign({}, p, { ChangeType: subX(p.ChangeType), ValidTgts: p.ValidTgts }); }
           if (api === 'ChangeZoneAll' && from === 'exile' && to === 'library' && /IsRemembered/.test(p.ChangeType || '')) { // « put them on top of your library in any order » (Scroll Rack)
             const ids = ((me && me.fgMem) || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'exile' && fgValid(s, me, fgNoRem(p.ChangeType), { card: s.cards[id] }));
@@ -4143,6 +4161,11 @@
     const creaturesOf = (pid) => bfCards(s).filter((c) => isCreature(s.db, c) && (!pid || c.ctrl === pid));
     const self = () => (src && zoneOf(s, src.id) === 'battlefield' ? src : null);
     const reason = `effet de ${St().cardName(s, src || { key: it.key })}`;
+    // Tergrid : « … , you may put that card from a graveyard onto the battlefield under your control » — la carte du déclencheur
+    if (/^you may put that card from a graveyard onto the battlefield under your control\.?\s*$/i.test(String(text || '').trim())) {
+      const cc = it.ctxId ? s.cards[it.ctxId] : null;
+      if (cc && zoneOf(s, cc.id) === 'graveyard') { addAsk(s, ctrl, `Mettre ${St().cardName(s, cc)} sur le champ de bataille sous ton contrôle (${St().cardName(s, src || { key: it.key })}) ?`, { op: 'tergrid', id: cc.id }, cc.key); return; }
+    }
 
     // « Ce joueur peut payer {2}. S'il ne le fait pas, … » / « … à moins que ce joueur ne paie {1} »
     const full = String(text || '').trim().replace(/\.$/, '')
@@ -4448,6 +4471,13 @@
         L(s, ctrl, `§1 revient sur le champ de bataille sous le contrôle de ${pn(s, ctrl)}, enchanté(e) par §0.`, [a.key, t.key]);
       }],
       [/^when CARDNAME leaves the battlefield, that creature's controller sacrifices it$/, () => {}], // voir onMove (a.reanim)
+      // « … , you may put that card from a graveyard onto the battlefield under your control » (Tergrid)
+      [/^you may put that card from a graveyard onto the battlefield under your control\.?$/i, () => { const id = it.ctxId; const c = id && s.cards[id]; if (!c) return false;
+        addAsk(s, ctrl, `Mettre ${St().cardName(s, c)} sur le champ de bataille sous ton contrôle (Tergrid) ?`, { op: 'tergrid', id: c.id }, c.key); }],
+      // « … , CARDNAME deals 3 damage to that player » (Thunderbreak Regent)
+      [/^(?:it|CARDNAME) deals NW damage to that player$/, (m) => { const q = it.ctxPid; const c = self() || itCard(); if (!q || !c) return false; const n = N(m[1], it); dealDamage(s, c, c.ctrl, { pid: q }, n); L(s, c.ctrl, `§0 inflige ${n} blessure(s) à ${pn(s, q)}.`, [c.key]); }],
+      // « … , gain control of that creature for as long as you control CARDNAME » (Willbreaker)
+      [/^(?:you )?gain control of (?:that creature|it)(?: for as long as you control CARDNAME)?$/, () => { const c = itCard() || refCard(); if (!c) return false; c.ctrl = ctrl; L(s, ctrl, `${pn(s, ctrl)} prend le contrôle de §0.`, [c.key]); }],
       [/^(?:it|CARDNAME) deals NW damage to you$/, (m) => { const c = self(); const n = N(m[1], it); dealDamage(s, c, ctrl, { pid: ctrl }, n); L(s, ctrl, `§0 inflige ${n} blessure(s) à ${pn(s, ctrl)}.`, [it.key]); }],
       [/^goad (target creature(?: an opponent controls| you don't control| that player controls)?|it|that creature|each creature (?:your opponents control|target player controls|that player controls))$/, (m) => {
         let list;
@@ -6089,7 +6119,7 @@
     if (s.phase !== 'game' || !s.turn || s.turn.step === 'mulligan') return;
     if (ev === 'oppdiscard') { fire(s, 'F:Discarded', ctx); fire(s, 'F:DiscardedAll', ctx); }
     if (ev === 'targeted') { fire(s, 'F:BecomesTarget', ctx); fire(s, 'F:BecomesTargetOnce', ctx); }
-    if (ev === 'F:Sacrificed') { const P = s.players[ctx.pid]; if (P && s.turn) { if (P.sacTn !== s.turn.n) { P.sacTn = s.turn.n; P.sacN = 0; } P.sacN++; } fire(s, 'F:SacrificedOnce', ctx); fire(s, 'selfSac', ctx); }
+    if (ev === 'F:Sacrificed') { const P = s.players[ctx.pid]; if (P && s.turn) { if (P.sacTn !== s.turn.n) { P.sacTn = s.turn.n; P.sacN = 0; } P.sacN++; } fire(s, 'F:SacrificedOnce', ctx); fire(s, 'selfSac', ctx); fire(s, 'oppSacrifice', ctx); }
     if (ev === 'F:CounterAdded') fire(s, 'counterOnAny', ctx);
     if (ev === 'oppdiscard') fire(s, 'selfDiscard', ctx);
     if (ev === 'F:Attacks' && ringLvl(s, ctx.card) >= 2) ringTrig(s, ctx.card, 'Draw a card, then discard a card.');
@@ -6110,6 +6140,11 @@
     if ((ev === 'attacks' || ev === 'blocks') && ctx.card) for (const o of bfCards(s)) {
       if (o === ctx.card || cands.includes(o)) continue;
       if (info(s.db, o).trig.some((t) => t.ev === ev && t.f && t.f.oppCtl)) cands = cands.concat([o]);
+    }
+    // « Whenever a Dragon you control / a creature an opponent controls becomes the target … » : le porteur du déclencheur n'est pas la cible
+    if (ev === 'targeted' && ctx.card) for (const o of bfCards(s)) {
+      if (o === ctx.card || cands.includes(o)) continue;
+      if (info(s.db, o).trig.some((t) => t.ev === 'targeted' && t.f && (t.f.allyType || t.f.oppCreature))) cands = cands.concat([o]);
     }
     if (/^F:/.test(ev)) for (const x of [ctx.card, ctx.other]) if (x && x.key && !cands.includes(x)) cands = cands.concat([x]);
     // Éminence : les capacités « …in the command zone or on the battlefield… » marchent aussi depuis la zone de commandement.
@@ -6247,11 +6282,20 @@
         return true;
       }
       case 'oppcast': case 'oppdraw': case 'oppdiscard': return ctx.pid !== c.ctrl;
+      case 'oppSacrifice': return !!ctx.card && ctx.pid !== c.ctrl && !ctx.card.token && (!f.filter || matchF(s, ctx.card, f.filter));
+      case 'oppPermDiscard': return !!ctx.card && ctx.pid !== c.ctrl && !ctx.card.token;
       case 'playExile': return ctx.pid === c.ctrl;
       case 'youdraw': return ctx.pid === c.ctrl;
       case 'anydraw': return true;
       case 'gainlife': return ctx.pid === c.ctrl;
-      case 'targeted': return (ctx.spell ? f.spell : f.ability) && (!f.opp || ctx.pid !== c.ctrl);
+      case 'targeted': {
+        if (!(ctx.spell ? f.spell : f.ability)) return false;
+        if (f.opp && !(ctx.pid !== c.ctrl)) return false;
+        if (f.mine && !(ctx.other && ctx.other.ctrl === c.ctrl)) return false;
+        if (f.oppCreature && (!ctx.card || ctx.card.ctrl === c.ctrl || !isCreature(s.db, ctx.card))) return false;
+        if (f.allyType && (!ctx.card || ctx.card.ctrl !== c.ctrl || !new RegExp('\\b' + f.allyType + '\\b', 'i').test(info(s.db, ctx.card).type))) return false;
+        return true;
+      }
       default: return true;
     }
   }
@@ -6904,6 +6948,7 @@
   }
   function answerAsk(s, ch, yes) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'tergrid') { if (!c) return false; if (yes) { St().moveCard(s, ch.pid, c.id, { zone: 'battlefield' }, true); L(s, ch.pid, `${pn(s, ch.pid)} met §0 sur le champ de bataille (Tergrid).`, [c.key]); } return true; }
     if (o.op === 'gemstone') { // Gemstone Caverns : départ en jeu + marqueur chance, puis exiler une carte
       const c = s.cards[o.id];
       if (!c) return false;
@@ -8151,7 +8196,7 @@
         for (const x of it.targets) {
           if (!x.id || it.firedT.includes(x.id) || !s.cards[x.id] || zoneOf(s, x.id) !== 'battlefield') continue;
           it.firedT.push(x.id);
-          fire(s, 'targeted', { card: s.cards[x.id], spell: it.kind === 'spell', pid: it.ctrl });
+          fire(s, 'targeted', { card: s.cards[x.id], spell: it.kind === 'spell', pid: it.ctrl, other: s.cards[it.cardId] || (it.srcId && s.cards[it.srcId]) || null });
           if (it.kind === 'spell' && !it.firedHero) { it.firedHero = true; fire(s, 'F:SpellCastT', { pid: it.ctrl, item: it, card: s.cards[it.cardId], tids: it.targets.map((y) => y.id).filter(Boolean) }); }
           // Protection (ward) : payer, sinon le sort / la capacité est contrecarré(e)
           const tc = s.cards[x.id]; const wd = tc.ctrl !== it.ctrl && (info(s.db, tc).rmods.find((m) => m.k === 'ward') || fgWard(s, tc));
@@ -8444,7 +8489,12 @@
       const body = i.text.split('\n').filter((l) => !/^(When|Whenever|At)\b/i.test(l) && !/^[^:"]{1,90}:/.test(l) && !Object.keys(parseKw(l)).length && !parseRuleMods(l).length).join('\n');
       out.manual.push(...left(spRef, '', dry(body)));
     }
+    // Comparaison normalisée : « this creature » / « CARDNAME » / le nom de la carte désignent la même chose
+    const nrmT = (x) => { let y = String(x).toLowerCase().replace(/\bthis (?:creature|permanent|artifact|enchantment|land|card|spell|token)\b/g, '§').replace(/\bcardname\b/g, '§');
+      if (i.name) y = y.split(String(i.name).toLowerCase()).join('§');
+      return y.replace(/\s+/g, ' ').trim(); };
     const trigLines = new Set(i.trig.map((t) => t.text));
+    const trigNorm = new Set(i.trig.map((t) => nrmT(t.text)));
     for (const t of i.trig) out.manual.push(...left(t.fgx, t.fgDesc, dry(t.eff)).map((x) => '[déclencheur] ' + x));
     for (const a of i.acts) if (!a.mana) out.manual.push(...left(a.fgx, '', dry(a.effect)).map((x) => '[capacité] ' + x));
     for (let l of lines2(i.text)) {
@@ -8453,7 +8503,7 @@
       // « When this Class becomes level N, … » : poussé dynamiquement à la montée de niveau (motif « level N »), pas dans i.trig
       const lc = l2.match(/^When this Class becomes level \d+, (.+)$/i);
       if (lc) { out.manual.push(...left(null, '', dry(lc[1])).map((x) => '[niveau] ' + x)); continue; }
-      if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
+      if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2) && !trigNorm.has(nrmT(l2)) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
       if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) [+-]1\/[+-]1 counters? on it|^Echo\b|^Dash \{|^Daybound\b|^A deck can have any number of cards named/i.test(l)) continue;
       if ((i.fgCov || []).includes(l)) continue;
