@@ -694,5 +694,22 @@ t("Aclazotz : pioche pour chaque adversaire qui n'a pas pu sacrifier", () => {
   return n === 1 ? true : 'pioches = ' + n + ' (1 : B n’a aucune créature)';
 });
 
+// 61. Cœur-de-terre : « Whenever you sacrifice a land, each opponent loses 2 life »
+t('Cœur-de-terre : sacrifier un terrain fait perdre 2 PV aux adversaires', () => {
+  const s = H.game(db); s.players.B.life = 40;
+  H.add(s, 'A', k('Forest'), 'battlefield');
+  const me = H.add(s, 'A', k('Hearthhull, the Worldseed'), 'battlefield');
+  s.cards[me].counters = { charge: 8 }; // Station 8+ : c'est la forme créature qui porte le déclencheur
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Sacrifice a land.', s.cards[me]);
+  H.resolve(s);
+  return s.players.B.life === 38 ? true : 'vie B = ' + s.players.B.life + ' (38 attendu)';
+});
+
+// 62. Ajani : « Whenever you activate a loyalty ability, create a 2/2 … token named Cadet »
+t('Ajani : déclencheur « quand tu actives une capacité de loyauté » reconnu', () => {
+  const tr = MT.Rules._fg.parseTriggers('Whenever you activate a loyalty ability, create a 2/2 colorless Wizard Soldier creature token named Cadet.');
+  return tr.length && tr[0].ev === 'loyaltyAct' ? true : 'déclencheurs = ' + JSON.stringify(tr.map((x) => x.ev));
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

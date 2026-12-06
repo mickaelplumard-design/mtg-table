@@ -178,6 +178,9 @@
       if (/^whenever an opponent discards a card/.test(cond)) evs.push('oppdiscard');
       if (/^whenever (equipped|enchanted) creature dies/.test(cond)) { evs.push('creatureDies'); f.equipped = true; }
       if (/^whenever you play a card from exile|^whenever you cast a spell from exile/.test(cond)) evs.push('playExile');
+      // « Whenever you activate a loyalty ability » (Ajani) / « Whenever you sacrifice a land » (Cœur-de-terre)
+      if (/^whenever you activate a loyalty ability/.test(cond)) evs.push('loyaltyAct');
+      if ((w = cond.match(/^whenever you sacrifice (a|an|another|one or more) ([a-z]+)s?$/))) { evs.push('selfSac'); f.filter = w[2]; }
       for (const ev of evs) out.push({ ev, f, cond: m[1] + m[2], eff, text: line });
     }
     return out;
@@ -5504,7 +5507,7 @@
     if (s.phase !== 'game' || !s.turn || s.turn.step === 'mulligan') return;
     if (ev === 'oppdiscard') { fire(s, 'F:Discarded', ctx); fire(s, 'F:DiscardedAll', ctx); }
     if (ev === 'targeted') { fire(s, 'F:BecomesTarget', ctx); fire(s, 'F:BecomesTargetOnce', ctx); }
-    if (ev === 'F:Sacrificed') { const P = s.players[ctx.pid]; if (P && s.turn) { if (P.sacTn !== s.turn.n) { P.sacTn = s.turn.n; P.sacN = 0; } P.sacN++; } fire(s, 'F:SacrificedOnce', ctx); }
+    if (ev === 'F:Sacrificed') { const P = s.players[ctx.pid]; if (P && s.turn) { if (P.sacTn !== s.turn.n) { P.sacTn = s.turn.n; P.sacN = 0; } P.sacN++; } fire(s, 'F:SacrificedOnce', ctx); fire(s, 'selfSac', ctx); }
     if (ev === 'F:Attacks' && ringLvl(s, ctx.card) >= 2) ringTrig(s, ctx.card, 'Draw a card, then discard a card.');
     if (ev === 'F:AttackerBlockedByCreature' && ringLvl(s, ctx.card) >= 3 && s.combat && ctx.other) { pushItem(s, { kind: 'ability', trig: true, srcId: ctx.card.id, key: ctx.card.key, ctrl: ctx.card.ctrl, text: `L'Anneau : ${St().cardName(s, ctx.other)} sera sacrifié(e) à la fin du combat.`, cond: 'l’Anneau', op: 'ringSac', oid: ctx.other.id, needT: false, nT: 0 }); L(s, ctx.card.ctrl, `⚡ Capacité déclenchée de l'Anneau.`, [ctx.card.key], 'trigger'); }
     if (ev === 'F:DamageDone' && ctx.combat && ctx.pid && ringLvl(s, ctx.card) >= 4) ringTrig(s, ctx.card, 'Each opponent loses 3 life.');
@@ -5617,6 +5620,8 @@
       case 'allyBlocks': { const o = ctx.card; return !!o && o.ctrl === c.ctrl && !(f.withKw && !kwOf(s, o)[f.withKw]); }
       case 'allyCdmg': { const o = ctx.card; return !!o && o.ctrl === c.ctrl && !(f.another && o === c) && (!f.filter || matchF(s, o, f.filter)); }
       case 'landfall': return ctx.card && ctx.card.ctrl === c.ctrl && isType(s.db, ctx.card, 'Land');
+      case 'loyaltyAct': return !!ctx.card && ctx.card.ctrl === c.ctrl;
+      case 'selfSac': return !!ctx.card && ctx.card.ctrl === c.ctrl && (!f.filter || matchF(s, ctx.card, f.filter));
       case 'allyAttacks': {
         const o = ctx.card; if (!o || o.ctrl !== c.ctrl) return false;
         if (f.another && o === c) return false;
@@ -7326,7 +7331,7 @@
         if (chk.plan) paid = execPay(s, pid, chk.plan);
         if (ab.tap) tapSet(s, c, true);
         if (ab.payLife) { loseLife(s, pid, ab.payLife); paidLife(s, pid, ab.payLife); paid.push(ab.payLife + ' PV payés'); }
-        if (ab.loyalty !== undefined || ab.loyX) { c.counters['loyauté'] = (c.counters['loyauté'] || 0) + loyD; c.loyN = c.loyTurn === t.n ? (c.loyN || 1) + 1 : 1; c.loyTurn = t.n; }
+        if (ab.loyalty !== undefined || ab.loyX) { c.counters['loyauté'] = (c.counters['loyauté'] || 0) + loyD; c.loyN = c.loyTurn === t.n ? (c.loyN || 1) + 1 : 1; c.loyTurn = t.n; fire(s, 'loyaltyAct', { card: c, pid }); }
         // « Choose a color. Add … of that color equal to your devotion / for each charge counter » (Nykthos, Queen's Diamond…)
         const chc = ab.mana && ab.effect.match(/^Choose a color\. Add (?:an amount of mana of that color equal to your devotion to that color|one mana of that color for each (\w+) counter on CARDNAME)/i);
         if (chc) {

@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1548/1747 cartes des 25 decks (88.6 %), 902/1073 cartes uniques (84.1 %).
-171 cartes concernées, 232 problèmes distincts.
+Couverture : 1550/1747 cartes des 25 decks (88.7 %), 904/1073 cartes uniques (84.2 %).
+169 cartes concernées, 230 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -90,9 +90,6 @@ Couverture : 1548/1747 cartes des 25 decks (88.6 %), 902/1073 cartes uniques (84
 ## Ad Nauseam — 1 deck(s)
 - M you lose life equal to its mana value
 - M repeat this process any number of times
-
-## Ajani Unrelenting — 1 deck(s) (pas de script Forge)
-- T Whenever you activate a loyalty ability, create a 2/2 colorless Wizard Soldier creature token named Cadet.
 
 ## Alexios, Deimos of Kosmos — 1 deck(s)
 - O CARDNAME attacks each combat if able, can't be sacrificed, and can't attack its owner.
@@ -231,9 +228,6 @@ Couverture : 1548/1747 cartes des 25 decks (88.6 %), 902/1073 cartes uniques (84
 
 ## Hateful Eidolon — 1 deck(s)
 - T Whenever an enchanted creature dies, draw a card for each Aura you controlled that was attached to it.
-
-## Hearthhull, the Worldseed — 1 deck(s)
-- T Whenever you sacrifice a land, each opponent loses 2 life.
 
 ## Hoarding Broodlord — 1 deck(s)
 - M [déclencheur] for as long as that card remains exiled, you may play it
