@@ -1043,5 +1043,20 @@ t('Cool but Rude : passer au niveau 3 déclenche « cherche une carte »', () =>
   return lvl === 3 && it2 ? true : `niveau=${lvl} (3), déclencheur poussé=${!!it2}`;
 });
 
+// 88. Ashcoat : +X/+X aux autres rats, X = nombre de rats contrôlés
+t('Ashcoat : les autres rats gagnent +X/+X (X = nombre de rats)', () => {
+  const s = H.game(db);
+  const ash = H.add(s, 'A', k('Ashcoat of the Shadow Swarm'), 'battlefield');
+  const r1 = H.add(s, 'A', k('Typhoid Rats'), 'battlefield');
+  const r2 = H.add(s, 'A', k('Ichor Rats'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // témoin non-rat
+  // déclencheur réel (attaque) : la valeur de X est résolue par la phrase « where X is the number of Rats you control »
+  MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[ash], pid: 'A' });
+  H.resolve(s);
+  const mods = (id) => (s.cards[id].mods || []).reduce((a, x) => a + (x.p || 0), 0);
+  const attendu = mods(r1) === 3 && mods(r2) === 3 && mods(bear) === 0 && mods(ash) === 0;
+  return attendu ? true : `rats +${mods(r1)}/+${mods(r2)} (3), Ashcoat +${mods(ash)} (0), ours +${mods(bear)} (0)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

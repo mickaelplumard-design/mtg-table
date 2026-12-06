@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1582/1747 cartes des 25 decks (90.6 %), 924/1073 cartes uniques (86.1 %).
-149 cartes concernées, 202 problèmes distincts.
+Couverture : 1583/1747 cartes des 25 decks (90.6 %), 925/1073 cartes uniques (86.2 %).
+148 cartes concernées, 200 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -75,10 +75,6 @@ Couverture : 1582/1747 cartes des 25 decks (90.6 %), 924/1073 cartes uniques (86
 
 ## Archway of Innovation — 1 deck(s)
 - M [capacité] the next spell you cast this turn has improvise
-
-## Ashcoat of the Shadow Swarm — 1 deck(s)
-- M [déclencheur] other Rats you control get +0/+0 until end of turn
-- M [déclencheur] other Rats you control get +0/+0 until end of turn
 
 ## Auntie Ool, Cursewretch — 1 deck(s)
 - O Ward—Blight 2.

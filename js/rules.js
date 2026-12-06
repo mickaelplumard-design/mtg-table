@@ -4881,6 +4881,16 @@
         if (m[4]) grantKw(c, m[4]);
       }],
       [/^(target creature|CARDNAME) gains ([a-z ,]+?) until end of turn$/, (m) => { const c = m[1] === 'CARDNAME' ? self() : tCard(); if (!c) return false; grantKw(c, m[2]); }],
+      // « other Rats you control get +X/+X until end of turn, where X is the number of Rats you control » (Ashcoat of the Shadow Swarm)
+      [/^(other )?([a-z]+)s you control get \+(x|NW)\/\+(x|NW) until end of turn$/, (m) => {
+        const only = !!m[1];
+        const all = bfCards(s).filter((o) => o.ctrl === ctrl && isCreature(s.db, o) && matchF(s, o, m[2]));
+        const n = /^x$/i.test(m[3]) ? all.length : N(m[3], it); // X = nombre de <sous-type>s que tu contrôles
+        const tt = /^x$/i.test(m[4]) ? n : N(m[4], it);
+        if (!n && !tt) return false;
+        for (const o of all) { if (only && src && o.id === src.id) continue; o.mods = (o.mods || []).concat({ p: n, t: tt }); }
+        L(s, ctrl, `${all.length} ${m[2]}(s) sous ton contrôle : +${n}/+${tt} jusqu'à la fin du tour.`, [it.key]);
+      }],
       [/^(other )?creatures you control get ([+-]\d+)\/([+-]\d+)(?: and gain ([a-z ,]+?))? until end of turn$/, (m) => {
         for (const c of creaturesOf(ctrl)) { if (m[1] && c === src) continue; c.mods = (c.mods || []).concat({ p: +m[2], t: +m[3] }); if (m[4]) grantKw(c, m[4]); }
       }],
