@@ -4506,6 +4506,13 @@
         s.delayed = (s.delayed || []).concat({ main1: true, pid: ctrl, mana: n, key: it.key });
         L(s, ctrl, `${n} mana incolore ajouté à ta prochaine phase principale.`, [it.key]);
       }],
+      // « attach up to one target Equipment you control to CARDNAME » (Captain America, First Avenger)
+      [/^attach up to one target Equipment you control to CARDNAME$/, () => {
+        const c = self(); const t = tCard();
+        if (!c || !t || zoneOf(s, c.id) !== 'battlefield') return false;
+        t.attachedTo = c.id; t.x = Math.min(0.94, c.x + 0.015); t.y = Math.max(0, c.y - 0.06);
+        L(s, ctrl, `§0 est attaché(e) à §1.`, [t.key, c.key]);
+      }],
       // « for each Aura and Equipment you control, you may attach it to a creature you control » (Inventory Management)
       [/^for each Aura and Equipment you control, you may attach it to a creature you control$/, () => {
         const host = tCard(); if (!host) return false;

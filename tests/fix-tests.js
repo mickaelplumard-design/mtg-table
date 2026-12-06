@@ -1741,5 +1741,16 @@ t('Inventory Management : toutes les auras et équipements vont sur la créature
   return ok ? true : `équipement 1 → ${!!s.cards[eq1].attachedTo}, équipement 2 → ${!!s.cards[eq2].attachedTo}`;
 });
 
+// 137. Captain America : attacher un équipement au début du combat
+t('Captain America : l’équipement ciblé s’attache à la créature', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'combat' });
+  const cap = H.add(s, 'A', k('Captain America, First Avenger'), 'battlefield');
+  const eq = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Captain America, First Avenger'), targets: [{ id: eq }] },
+    'attach up to one target Equipment you control to CARDNAME', s.cards[cap]);
+  return s.cards[eq].attachedTo === cap ? true : 'l’équipement n’est pas attaché';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
