@@ -4153,6 +4153,16 @@
         const n = it.prevented || 0; if (!n) return;
         makeTokens(s, ctrl, data, n);
       }],
+      // Glissa : « Remove up to three counters from target permanent »
+      [/^remove up to NW counters? from (target permanent|target creature|target artifact|it|CARDNAME)$/, (m) => {
+        const n = N(m[1], it);
+        const c = /^target/.test(m[2]) ? tCard() : m[2] === 'CARDNAME' ? self() : itCard();
+        if (!c) return false;
+        const types = Object.keys(c.counters || {}).filter((k) => (c.counters[k] || 0) > 0);
+        if (!types.length) { L(s, ctrl, `Aucun marqueur à retirer de §0.`, [c.key], 'sys'); return; }
+        if (types.length === 1) { const k = types[0]; const d = Math.min(n, c.counters[k]); c.counters[k] -= d; if (!c.counters[k]) delete c.counters[k]; L(s, ctrl, `${d} marqueur(s) ${k} retiré(s) de §0.`, [c.key]); return; }
+        addPick(s, ctrl, `Quel marqueur retirer de §0 ?`, types, { op: 'ctrRemove', id: c.id, n }, it.key, null, types.map((k) => k + ' (' + c.counters[k] + ')'));
+      }],
       [/^double the number of ([+-]1\/[+-]1|[a-z]+) counters on (CARDNAME|target creature|it|each creature you control)$/, (m) => {
         const list = m[2] === 'CARDNAME' ? [self()] : m[2] === 'target creature' ? [tCard()] : m[2].startsWith('each') ? creaturesOf(ctrl) : [itCard()];
         if (!list[0]) return false;
@@ -4376,6 +4386,11 @@
         if (m[3]) for (const q of living(s)) dealDamage(s, src, ctrl, { pid: q }, N(m[1], it));
       }],
       [/^(?:CARDNAME )?deals? NW damage to each creature (?:your opponents control|you don't control)$/, (m) => { for (const c of creaturesOf()) if (c.ctrl !== ctrl) dealDamage(s, src, ctrl, { id: c.id }, N(m[1], it)); }],
+      // Ajani : « CARDNAME deals 4 damage to each creature except for tokens you control »
+      [/^(?:CARDNAME )?deals? NW damage to each creature except (?:for )?(tokens|creatures) you control$/, (m) => {
+        const n = N(m[1], it), tok = m[2] === 'tokens';
+        for (const c of creaturesOf()) if (!(c.ctrl === ctrl && !!c.token === tok)) dealDamage(s, src, ctrl, { id: c.id }, n);
+      }],
       // Morsure : « target creature you control deals 1 damage to target creature or planeswalker you don't control »
       [/^(target creature you control|CARDNAME|it) deals NW damage to target (?:creature|planeswalker)(?: or planeswalker)? you don't control$/, (m) => {
         const a = /^target/.test(m[1]) ? tCard() : m[1] === 'CARDNAME' ? self() : itCard();
@@ -4758,6 +4773,11 @@
         L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]);
       }],
       // Défausses et sacrifices
+      [/^(?:then )?discard your hand$/, () => {
+        const h = s.players[ctrl].zones.hand.slice();
+        for (const id of h) { St().moveCard(s, ctrl, id, { zone: 'graveyard' }, true); fire(s, 'oppdiscard', { pid: ctrl, card: s.cards[id] }); }
+        L(s, ctrl, `${pn(s, ctrl)} défausse sa main (${h.length} carte(s)).`, []);
+      }],
       [/^(?:you )?discard NW cards?$/, (m) => addChoice(s, ctrl, 'discard', N(m[1], it), null, reason)],
       // « Discard a card unless you attacked this turn » (Cartographier un cap)
       [/^(?:you )?discard (?:a|NW) cards? unless you attacked this turn$/, (m) => {
@@ -5665,6 +5685,14 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'ctrRemove') { // « retire jusqu'à N marqueurs » : type choisi
+      const card = s.cards[o.id]; const k = String(value);
+      if (!card || !card.counters || !card.counters[k]) return false;
+      const d = Math.min(o.n || 1, card.counters[k]);
+      card.counters[k] -= d; if (!card.counters[k]) delete card.counters[k];
+      L(s, ch.pid, `${d} marqueur(s) ${k} retiré(s) de §0.`, [card.key]);
+      return true;
+    }
     if (o.op === 'number') {
       if (!(ch.options || []).includes(String(value))) return false;
       L(s, ch.pid, `${pn(s, ch.pid)} choisit le nombre ${value} (§0).`, [ch.key]);

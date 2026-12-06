@@ -214,5 +214,39 @@ t('Repaire de Kher : jeton nommé « Kobolds of Kher Keep »', () => {
   return s.db[t.key] && s.db[t.key].name === 'Kobolds of Kher Keep' ? true : 'jeton = ' + JSON.stringify(s.db[t.key] && s.db[t.key].name);
 });
 
+// 18. Ajani : « discard your hand »
+t('« discard your hand » (Ajani)', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Island'), 'hand'); H.add(s, 'A', k('Forest'), 'hand');
+  const me = H.add(s, 'A', k('Ajani Unrelenting'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Discard your hand.', s.cards[me]);
+  return s.players.A.zones.hand.length === 0 && s.players.A.zones.graveyard.length === 2 ? true
+    : `main=${s.players.A.zones.hand.length} (0), cimetière=${s.players.A.zones.graveyard.length} (2)`;
+});
+
+// 19. Ajani : « deals 4 damage to each creature except for tokens you control »
+t('« deals 4 damage to each creature except for tokens you control » (Ajani)', () => {
+  const s = H.game(db);
+  s.db['tok:test'] = { key: 'tok:test', name: 'Jeton test', nameFr: 'Jeton test', type: 'Token Creature — Test', text: '', power: '1', toughness: '1' };
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const tok = H.add(s, 'A', 'tok:test', 'battlefield', { token: true });
+  const me = H.add(s, 'A', k('Ajani Unrelenting'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'CARDNAME deals 4 damage to each creature except for tokens you control.', s.cards[me]);
+  return (s.cards[mine].damage || 0) === 4 && (s.cards[theirs].damage || 0) === 4 && !(s.cards[tok].damage)
+    ? true : `moi=${s.cards[mine].damage} (4), lui=${s.cards[theirs].damage} (4), jeton=${s.cards[tok].damage || 0} (0)`;
+});
+
+// 20. Glissa : « Remove up to three counters from target permanent »
+t('« remove up to three counters from target permanent » (Glissa)', () => {
+  const s = H.game(db);
+  const cible = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.cards[cible].counters = { '+1/+1': 5 };
+  const me = H.add(s, 'A', k('Glissa Sunslayer'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [{ id: cible }] }, 'Remove up to three counters from target permanent.', s.cards[me]);
+  const n = (s.cards[cible].counters || {})['+1/+1'];
+  return n === 2 ? true : 'marqueurs restants = ' + n + ' (2 attendu)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
