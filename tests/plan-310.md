@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
 Couverture : 1532/1747 cartes des 25 decks (87.7 %), 891/1073 cartes uniques (83 %).
-182 cartes concernées, 250 problèmes distincts.
+182 cartes concernées, 248 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -98,7 +98,6 @@ Couverture : 1532/1747 cartes des 25 decks (87.7 %), 891/1073 cartes uniques (83
 
 ## Super State — 2 deck(s)
 - M [déclencheur] it deals that much damage to each other opponent
-- O Enchanted creature has base power and toughness 9/9 and has flying, first strike, trample, and haste.
 
 ## Acererak the Archlich — 1 deck(s)
 - M [déclencheur] if you haven't completed Tomb of Annihilation, return Acererak to its owner's hand and venture into the dungeon
@@ -156,7 +155,6 @@ Couverture : 1532/1747 cartes des 25 decks (87.7 %), 891/1073 cartes uniques (83
 - T Whenever a player attacks one of your opponents, if that opponent has more life than another of your opponents, that attacking player draws a card and you put two +1/+1 counters on a creature you control.
 
 ## Bruenor Battlehammer — 1 deck(s)
-- O Each creature you control gets +2/+0 for each Equipment attached to it.
 - O You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn.
 
 ## Caduceus, Staff of Hermes — 1 deck(s)

@@ -842,8 +842,12 @@
         out.push({ scope: 'all', p: 0, t: 0, kw: kwList(m[1]) });
       } else if ((m = l.match(/^(?:Equipped|Enchanted) creature gets ([+-]\d+)\/([+-]\d+)(?: and (has|loses) ([a-z ,]+))?$/i))) {
         out.push(Object.assign({ scope: 'att', p: +m[1], t: +m[2], kw: m[3] === 'has' ? kwList(m[4]) : [] }, m[3] === 'loses' ? { lose: kwList(m[4]) } : {}));
+      } else if ((m = l.match(/^Each creature you control gets ([+-]\d+)\/([+-]\d+) for each (?:Equipment|Aura)(?: or Equipment)? attached to it$/i))) {
+        out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if ((m = l.match(/^(?:Equipped|Enchanted) creature has base power and toughness (\d+)\/(\d+)(?: and has ([a-z ,]+))?$/i))) {
+        out.push({ scope: 'att', setP: +m[1], setT: +m[2], p: 0, t: 0, kw: m[3] ? kwList(m[3]) : [] });
       } else if ((m = l.match(/^(?:Equipped|Enchanted) creature has ([a-z ,]+)$/i))) {
         out.push({ scope: 'att', p: 0, t: 0, kw: kwList(m[1]) });
       }
@@ -1073,6 +1077,11 @@
         if (ok && st.withKw) ok = !!(info(s.db, c).kw[st.withKw] || (c.kwTemp || {})[st.withKw]);
         if (ok && st.attCond) ok = bfCards(s).some((o2) => o2.attachedTo === c.id); // « créatures enchantées ou équipées »
         if (!ok) continue;
+        if (st.setP != null) { r.setP = st.setP; r.setT = st.setT; }
+        if (st.perAtt) { // « +2/+0 pour chaque équipement attaché »
+          const n = bfCards(s).filter((o2) => o2.attachedTo === c.id).length;
+          r.p += st.p * n; r.t += st.t * n; for (const k of st.kw) r.kw[k] = true; continue;
+        }
         r.p += st.p; r.t += st.t; for (const k of st.kw) r.kw[k] = true; for (const k of st.lose || []) r.kw[k] = false;
       }
     }
@@ -1160,14 +1169,18 @@
   function pt(s, c) {
     const i = info(s.db, c);
     let p = num(i.power), t = num(i.toughness);
+    const f = fx(s, c);
     const sp = fgSetPT(s, c); if (sp) { if (sp.p != null) p = sp.p; if (sp.t != null) t = sp.t; }
     if (c.setT != null) t = c.setT; // endurance fixée par un effet (Arbre de la rédemption…)
     if (c.setP != null) p = c.setP;
+    // « base power and toughness N/N » d'une aura / d'un équipement : remplace la valeur de base, les marqueurs s'ajoutent
+    if (f.setP != null) p = f.setP;
+    if (f.setT != null) t = f.setT;
     const d = ((c.counters || {})['+1/+1'] || 0) - ((c.counters || {})['-1/-1'] || 0);
     p += d; t += d;
     for (const k in c.counters || {}) { const m = /^([+-]\d+)\/([+-]\d+)$/.exec(k); if (m && k !== '+1/+1' && k !== '-1/-1') { p += +m[1] * c.counters[k]; t += +m[2] * c.counters[k]; } } // +2/+1, +1/+2, +1/+0…
     for (const m of (c.mods || []).concat(c.lmods || [])) { p += m.p || 0; t += m.t || 0; }
-    const f = fx(s, c); p += f.p; t += f.t;
+    p += f.p; t += f.t;
     return { p, t, base: i.power != null };
   }
 

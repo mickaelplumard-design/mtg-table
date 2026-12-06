@@ -483,5 +483,32 @@ t('« Creatures you control that are enchanted or equipped have double strike »
     : `équipée=${!!kEq['double strike']} (true), simple=${!!kPl['double strike']} (false)`;
 });
 
+// 43. Bruenor : « Each creature you control gets +2/+0 for each Equipment attached to it »
+t('« Each creature you control gets +2/+0 for each Equipment attached to it » (Bruenor)', () => {
+  const s = H.game(db);
+  const c = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const e1 = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  const e2 = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  s.cards[e1].attachedTo = c; s.cards[e2].attachedTo = c;
+  H.add(s, 'A', k('Bruenor Battlehammer'), 'battlefield');
+  const p = MT.Rules.pt(s, s.cards[c]);
+  // 2 ours + (+10/+10 du marteau) + 2 équipements × 2/+0 = 16/12
+  return p.p === 16 && p.t === 12 ? true : `force/endurance = ${p.p}/${p.t} (16/12 attendu)`;
+});
+
+// 44. Super State : « Enchanted creature has base power and toughness 9/9… »
+t('« Enchanted creature has base power and toughness 9/9 » (Super State)', () => {
+  const s = H.game(db);
+  const c = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[c].counters = { '+1/+1': 2 };
+  const aura = H.add(s, 'A', k('Super State'), 'battlefield');
+  s.cards[aura].attachedTo = c;
+  const p = MT.Rules.pt(s, s.cards[c]);
+  const kw = MT.Rules.kwOf(s, s.cards[c]);
+  // 9/9 de base + 2 marqueurs = 11/11, et les mots-clés de l'aura
+  return p.p === 11 && p.t === 11 && kw.trample && kw.flying ? true
+    : `force/endurance = ${p.p}/${p.t} (11/11), vol=${!!kw.flying}, piétinement=${!!kw.trample}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
