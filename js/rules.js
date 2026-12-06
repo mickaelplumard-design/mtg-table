@@ -1154,6 +1154,7 @@
     if (c.setP != null) p = c.setP;
     const d = ((c.counters || {})['+1/+1'] || 0) - ((c.counters || {})['-1/-1'] || 0);
     p += d; t += d;
+    for (const k in c.counters || {}) { const m = /^([+-]\d+)\/([+-]\d+)$/.exec(k); if (m && k !== '+1/+1' && k !== '-1/-1') { p += +m[1] * c.counters[k]; t += +m[2] * c.counters[k]; } } // +2/+1, +1/+2, +1/+0…
     for (const m of (c.mods || []).concat(c.lmods || [])) { p += m.p || 0; t += m.t || 0; }
     const f = fx(s, c); p += f.p; t += f.t;
     return { p, t, base: i.power != null };

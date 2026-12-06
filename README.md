@@ -307,3 +307,4 @@ Scripts de cartes : projet Forge (https://github.com/Card-Forge/forge), sous lic
 sous licence GPLv3 (fichier `LICENSE`).
 - lot 33 (signalements) : force/endurance toujours visibles sur les cartes sans image (nom long), commandant marqué dès la mise en place du deck (blessures de commandant après ninjutsu, Yuriko)
 - lot 34 (signalements) : ninjutsu de commandant depuis la zone de commandement (Yuriko), « you may pay {N}. When you do » + une cible par adversaire (Lich's Relic), renforcement « empower Jace N » (Way of the Healer)
+- lot 35 : marqueurs +X/+Y autres que +1/+1 (+2/+1, +1/+2…) comptés dans la force et l'endurance
