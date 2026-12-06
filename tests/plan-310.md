@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1534/1747 cartes des 25 decks (87.8 %), 893/1073 cartes uniques (83.2 %).
-180 cartes concernées, 245 problèmes distincts.
+Couverture : 1535/1747 cartes des 25 decks (87.9 %), 894/1073 cartes uniques (83.3 %).
+179 cartes concernées, 244 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -193,9 +193,6 @@ Couverture : 1534/1747 cartes des 25 decks (87.8 %), 893/1073 cartes uniques (83
 
 ## Dakmor Salvage — 1 deck(s)
 - O Dredge 2
-
-## Darksteel Angel — 1 deck(s) (pas de script Forge)
-- O You can't lose the game and your opponents can't win the game.
 
 ## Dawnhand Dissident — 1 deck(s)
 - O During your turn, you may cast creature spells from among cards you own exiled with CARDNAME by removing three counters from among creatures you control in addition to paying their other costs.

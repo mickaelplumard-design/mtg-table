@@ -549,5 +549,19 @@ t("Ange d'acier noir : pas de marqueurs -1/-1 sur mes créatures", () => {
   return a === 0 && b === 2 ? true : `mes marqueurs=${a} (0), adverses=${b} (2 : la statique ne s'applique qu'à mes créatures)`;
 });
 
+// 48. Ange d'acier noir : « You can't lose the game and your opponents can't win the game »
+t("Ange d'acier noir : on ne perd pas la partie", () => {
+  const s = H.game(db);
+  s.players.A.life = -1;
+  H.add(s, 'A', k('Darksteel Angel'), 'battlefield');
+  MT.Rules.sba(s);
+  const protege = !s.players.A.lost;
+  // témoin : sans l'ange, la perte est bien appliquée
+  const s2 = H.game(db);
+  s2.players.B.life = -1;
+  MT.Rules.sba(s2);
+  return protege && !!s2.players.B.lost ? true : `protégé=${protege} (true), témoin perdu=${s2.players.B.lost} (true)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

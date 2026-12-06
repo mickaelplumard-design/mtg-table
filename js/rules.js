@@ -842,6 +842,8 @@
         out.push({ scope: 'opp', withCounters: true, p: 0, t: 0, kw: ['cantBlock'] });
       } else if ((m = l.match(/^Creatures (you|your opponents) control can't have ([+-]\d+\/[+-]\d+) counters? put on them$/i))) {
         out.push({ scope: m[1].toLowerCase() === 'you' ? 'you' : 'opp', noCtr: m[2], p: 0, t: 0, kw: [] }); // Ange d'acier noir
+      } else if (/^You can't lose the game and your opponents can't win the game$/i.test(l)) {
+        out.push({ scope: 'self', noLose: true, p: 0, t: 0, kw: [] }, { scope: 'self', noWin: true, p: 0, t: 0, kw: [] });
       } else if ((m = l.match(/^Creatures your opponents control get ([+-]\d+)\/([+-]\d+)$/i))) {
         out.push({ scope: 'opp', p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^All creatures get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?$/i))) {
@@ -2547,6 +2549,9 @@
     }
     return false;
   }
+  // « You can't lose the game and your opponents can't win the game » (Ange d'acier noir)
+  function cantLose(s, pid) { for (const o of bfCards(s)) { if (o.ctrl !== pid) continue; for (const st of info(s.db, o).statics) if (st.noLose) return true; } return false; }
+  function cantWin(s, pid) { for (const o of bfCards(s)) { if (o.ctrl === pid) continue; for (const st of info(s.db, o).statics) if (st.noWin) return true; } return false; }
   function addCtr(s, c, k, n) {
     if (!c || !n) return 0;
     if (n > 0 && s.players && zoneOf(s, c.id) === 'battlefield' && noCtrStatic(s, c, k)) return 0; // « ne peut pas recevoir de marqueurs -1/-1 » (Ange d'acier noir)
@@ -6556,10 +6561,12 @@
       for (const pid of living(s)) {
         const p = s.players[pid];
         let why = null; const noLoss = (life) => fgRepls(s, 'loss').some(([o, rp, r]) => fgValid(s, o, rp.ValidPlayer, { pid }) && (!r.life || life));
-        if (p.life <= 0 && !noLoss(true)) why = 'n’a plus de points de vie';
-        else if (p.poison >= 10 && !noLoss(false)) why = 'a 10 marqueurs poison';
-        else if ((Object.values(p.cmdBy || {}).some((v) => v >= 21) || (!p.cmdBy && Object.values(p.cmdDmg || {}).some((v) => v >= 21))) && !noLoss(false)) why = 'a reçu 21 blessures d’un même commandant';
-        else if (p.drewEmpty && !noLoss(false)) why = 'a dû piocher dans une bibliothèque vide';
+        if (!cantLose(s, pid)) { // « You can't lose the game » (Ange d'acier noir)
+          if (p.life <= 0 && !noLoss(true)) why = 'n’a plus de points de vie';
+          else if (p.poison >= 10 && !noLoss(false)) why = 'a 10 marqueurs poison';
+          else if ((Object.values(p.cmdBy || {}).some((v) => v >= 21) || (!p.cmdBy && Object.values(p.cmdDmg || {}).some((v) => v >= 21))) && !noLoss(false)) why = 'a reçu 21 blessures d’un même commandant';
+          else if (p.drewEmpty && !noLoss(false)) why = 'a dû piocher dans une bibliothèque vide';
+        }
         const lx = why && fgRepls(s, 'lossExile').find(([o]) => o.ctrl === pid);
         if (lx) { const [o, , r] = lx; St().moveCard(s, o.ctrl, o.id, { zone: 'exile' }, true); p.life = r.life; L(s, pid, `${p.name} ${why}, mais §0 est exilé à la place et ses points de vie deviennent ${r.life}.`, [o.key]); p.drewEmpty = false; changed = true; continue; } // The Golden Throne
         if (why) { p.lost = true; L(s, null, `☠ ${p.name} ${why} et perd la partie.`, [], 'sys'); changed = true; fire(s, 'F:LosesGame', { pid: p.id || Object.keys(s.players).find((q) => s.players[q] === p) }); }
@@ -6568,7 +6575,7 @@
     }
     const alive = living(s);
     const decks = s.order.filter((pid) => s.players[pid].deck);
-    if (decks.length > 1 && alive.length === 1 && !s.winner) { s.winner = alive[0]; L(s, null, `🏆 ${pn(s, alive[0])} gagne la partie !`, [], 'sys'); }
+    if (decks.length > 1 && alive.length === 1 && !s.winner && !cantWin(s, alive[0])) { s.winner = alive[0]; L(s, null, `🏆 ${pn(s, alive[0])} gagne la partie !`, [], 'sys'); }
     if (s.choices) s.choices = s.choices.filter((ch) => !s.players[ch.pid].lost);
     if (s.turn && s.players[s.turn.pid] && s.players[s.turn.pid].lost && alive.length && s.turn.step !== 'mulligan') { s.stack = s.stack.filter((x) => x.ctrl !== s.turn.pid); newTurn(s); }
   }
@@ -7501,7 +7508,7 @@
     }
     return null;
   }
-  MT.Rules = { drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
+  MT.Rules = { sba, drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
       const k = fgRepls(s, 'draw').filter(([o, , rp]) => rp.more && o.ctrl === pid && !(rp.nf && first)).length; return k ? 2 ** k - 1 : 0; },
     drawRep: (s, pid) => { // 614.11 : la pioche est remplacée (le joueur choisirait l'ordre ; le premier remplacement s'applique)
       const r = fgRepls(s, 'drawRep').find(([o, p]) => fgValid(s, o, p.ValidPlayer, { pid })); if (!r) return false;
