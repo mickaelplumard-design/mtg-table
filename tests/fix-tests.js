@@ -1853,5 +1853,20 @@ t('Opposition Agent : c’est le contrôleur de l’Agent qui fait la recherche 
   return refuse && accepte ? true : `adversaire bloqué=${refuse}, Agent autorisé=${accepte}`;
 });
 
+// 144. Opposition Agent : « ne rien trouver » termine la recherche adverse
+t('Opposition Agent : le contrôleur peut terminer la recherche sans rien prendre', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'B', n: 2, step: 'main1' });
+  H.add(s, 'A', k('Opposition Agent'), 'battlefield');
+  const forest = H.add(s, 'B', k('Forest'), 'library');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: k('Rampant Growth'), targets: [] },
+    'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.', null);
+  if (!s.players.B.searching) return 'la recherche ne s’est pas ouverte';
+  MT.Rules.action(s, 'A', { type: 'searchDone' });
+  const ouverte = !!s.players.B.searching;
+  const rien = !s.players.B.zones.battlefield.includes(forest) && !s.players.B.zones.exile.includes(forest) && !s.players.B.zones.hand.includes(forest);
+  return !ouverte && rien ? true : `recherche ouverte=${ouverte}, carte restée en bibliothèque=${rien}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

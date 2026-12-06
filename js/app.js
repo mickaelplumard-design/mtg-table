@@ -95,6 +95,19 @@
   const asManual = (fn) => () => { manualNext = true; try { fn(); } finally { manualNext = false; } };
   const strict = () => V && V.phase === 'game' && V.strict !== false;
   const me = () => V && V.players[PID];
+
+  // Opposition Agent : le contrôleur de l'Agent fait la recherche à la place de l'adversaire.
+  const searchCtx = () => {
+    const m = me(); if (!m) return null;
+    if (m.searching && m.search) return { p: m, other: false };
+    if (!V || !MT.Rules || !MT.Rules._fg || !MT.Rules._fg.oaCtrl) return { p: m, other: false };
+    const oa = MT.Rules._fg.oaCtrl(V);
+    if (oa && oa === PID) {
+      const q = Object.keys(V.players).find((x) => x !== PID && V.players[x] && V.players[x].searching && V.players[x].search);
+      if (q) return { p: V.players[q], other: true, pid: q };
+    }
+    return { p: m, other: false };
+  };
   const isHost = () => net && net.isHost;
   const cname = (key) => { const d = DB[key]; return d ? (d.nameFr || d.name) : 'carte inconnue'; };
 
@@ -825,7 +838,7 @@
   // Drapeau blanc (abandon)
   const FLAG_SVG = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 2v17" stroke="#cfd6df" stroke-width="1.8" stroke-linecap="round"/><path d="M4.8 3.2c3-1.6 5.2 1.4 8.2 0 1-.5 2-.6 3-.4v8c-1-.2-2 0-3 .4-3 1.4-5.2-1.6-8.2 0z" fill="#f4f6f8" stroke="#cfd6df" stroke-width=".8" stroke-linejoin="round"/></svg>';
   // Accès de débogage (console) : lecture de la vue et re-rendu.
-  window.__mt = { get V() { return V; }, get DB() { return DB; }, render: () => renderGame(), feed: (v, db, spec) => { if (!net) net = { code: 'TEST', isHost: !spec, spectator: !!spec, send() {}, act() {}, close() {} }; onState(v, db); }, get PID() { return PID; } };
+  window.__mt = { get V() { return V; }, set V(x) { V = x; }, get DB() { return DB; }, render: () => renderGame(), feed: (v, db, spec) => { if (!net) net = { code: 'TEST', isHost: !spec, spectator: !!spec, send() {}, dispatch: (a) => { if (V && MT.Rules) { MT.Rules.action(V, PID, a); renderGame(); } }, close() {} }; onState(v, db); }, get PID() { return PID; }, setPID: (x) => setPid(x), act: (a) => act(a), openModal: (m) => openModal(m), closeModal: () => { modal = null; document.getElementById('modalWrap').hidden = true; } };
   let specSeat = null; // spectateur : joueur affiché en bas
   function renderGame() {
     const m = me();
@@ -1484,6 +1497,7 @@
   function autoUI() {
     const m = me(); if (!m) return;
     if ((m.peek.length || m.searching) && !modal) openModal({ type: 'library' });
+    { const scx = searchCtx(); if (scx && scx.other && !modal) openModal({ type: 'library' }); }
     if (modal && modal.type === 'library' && modal.wasSearch && !m.searching) { modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = ''; }
     if (modal && modal.type === 'library' && m.search) modal.wasSearch = true;
     if (targeting && !V.stack.some((x) => x.sid === targeting.sid)) { targeting = null; renderBanner(); }
@@ -2514,7 +2528,8 @@
       box.onmouseover = null;
       const inp = $('#dvAdd'); if (inp) { inp.onkeydown = (e) => { if (e.key === 'Enter') deckEditAdd(); }; if (first || modal.focusAdd) { inp.focus(); modal.focusAdd = false; } }
     } else if (modal.type === 'library') {
-      const p = me(); const sp = p.search;
+      const sc0 = searchCtx() || { p: me(), other: false };
+      const p = sc0.p; const sp = p && p.search;
       const inGy = !!(sp && (sp.zone === 'graveyard' || sp.zone === 'hand'));
       const inHand = !!(sp && sp.zone === 'hand');
       const lib = inGy ? p.zones[sp.zone] : sp && sp.top ? p.zones.library.filter((id) => sp.top.includes(id)) : p.zones.library;
@@ -2535,12 +2550,16 @@
           $('#libGrid').innerHTML = ids.map((id) => cardHTML(id, 'grid', { cls: valid.includes(id) ? 'match' : 'nomatch', inner: valid.includes(id) ? '<span class="okbadge">✓ valide</span>' : '' })).join('')
             || `<span class="muted">${modal.q || modal.ty !== 'valid' ? 'Aucune carte ne correspond à ce filtre.' : inGy ? (inHand ? 'Aucune carte valide dans ta main.' : 'Aucune carte valide dans ton cimetière.') : 'Aucune carte valide dans ta bibliothèque.'}</span>`;
         };
-        box.innerHTML = `<div class="mh"><h3>${inHand ? '✋ Main' : inGy ? '🪦 Cimetière' : sp.top ? '👁 Dessus de la bibliothèque' : '🔎 Recherche'} : ${esc(sp.label)}</h3>
-          <button data-close class="primary">${sp.picked ? 'Terminer' : 'Ne rien prendre'}</button></div>
+        box.innerHTML = `<div class="mh"><h3>${inHand ? '✋ Main' : inGy ? '🪦 Cimetière' : sp.top ? '👁 Dessus de la bibliothèque' : '🔎 Recherche'}${sc0.other ? ' (Opposition Agent : bibliothèque adverse)' : ''} : ${esc(sp.label)}</h3>
+          ${sc0.other ? '<button data-searchdone class="primary">Ne rien trouver</button>' : `<button data-close class="primary">${sp.picked ? 'Terminer' : 'Ne rien prendre'}</button>`}</div>
           <div class="mb"><p class="muted" style="margin-top:0">${sp.n - sp.picked > 1 ? `Encore ${sp.n - sp.picked} cartes à prendre.` : 'Clique sur la carte à prendre.'} Les cartes valides sont marquées « ✓ valide ».${inGy ? (inHand ? ' « Tout » affiche toute ta main.' : ' « Tout » affiche tout ton cimetière.') : sp.top ? (sp.rest === 'gy' ? ' Les autres iront au cimetière.' : sp.rest ? ' Les autres iront au-dessous de la bibliothèque, dans un ordre aléatoire.' : '') : ' La bibliothèque sera mélangée automatiquement.'}</p>
           ${libBar(lib, valid)}
           <div class="grid search" id="libGrid"></div></div>`;
         fill(); bindBar(fill);
+        { const nd = box.querySelector('[data-searchdone]'); if (nd) nd.onclick = () => { act({ type: 'searchDone' }); modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = ''; renderGame(); }; }
+        if (sc0.other) { const h = box.querySelector('.mb p.muted'); if (h) h.textContent = h.textContent.replace('La bibliothèque sera mélangée automatiquement.', 'Tu contrôles cette recherche (Opposition Agent) : tu choisis à la place de l’adversaire, ou « Ne rien trouver ».'); }
+        else { const oaNow = (MT.Rules && MT.Rules._fg && MT.Rules._fg.oaCtrl && V) ? MT.Rules._fg.oaCtrl(V) : null;
+          if (oaNow && oaNow !== PID) { const h = box.querySelector('.mb p.muted'); if (h) h.textContent = `⚠ ${(V.players[oaNow] || {}).name || 'Un adversaire'} contrôle ta recherche (Opposition Agent) : les cartes sont choisies par ${(V.players[oaNow] || {}).name || 'cet adversaire'}. ` + h.textContent; } }
         return;
       }
       const ids0 = p.searching ? lib : lib.filter((id) => p.peek.includes(id));

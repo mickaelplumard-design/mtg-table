@@ -8024,10 +8024,19 @@
       }
       case 'cast': cast(s, pid, a.id, a); return true;
       case 'special': specialAct(s, pid, a.id, a.kind, a.x); return true;
+      case 'searchDone': { // fin de recherche (y compris « ne rien trouver » pour l'Opposition Agent)
+        const oa = oaCtrl(s);
+        let who = pid;
+        if (oa && oa === pid) { const q = Object.keys(s.players).find((x) => x !== oa && s.players[x] && s.players[x].searching && s.players[x].search); if (q) who = q; }
+        const p2 = s.players[who]; if (!p2 || !p2.searching) return true;
+        p2.searching = false; p2.search = null; p2.peek = [];
+        L(s, who, `${pn(s, who)} ne trouve rien et arrête de chercher.`, [], 'sys');
+        return true;
+      }
       case 'searchPick': { // Opposition Agent : c'est le contrôleur de l'Agent qui choisit
         const oa = oaCtrl(s);
         if (oa) {
-          const chercheur = living(s).find((x) => x !== oa && s.players[x].searching && s.players[x].search);
+          const chercheur = Object.keys(s.players).find((x) => x !== oa && s.players[x] && s.players[x].searching && s.players[x].search);
           if (chercheur) {
             if (pid === oa) searchPick(s, chercheur, a.id);
             else if (pid === chercheur) warn(s, pid, `${pn(s, oa)} contrôle ta recherche (Opposition Agent) : c'est lui qui choisit.`);
@@ -8459,5 +8468,5 @@
     drawWin: (s, pid) => { if (!fgRepls(s, 'draw').some(([o, , rp]) => rp.win && o.ctrl === pid) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return false;
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
     onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); },    cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),
-    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
+    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();
