@@ -868,5 +868,26 @@ t('Braids, Arisen Nightmare : sacrifice de même type, sinon 2 PV et une carte',
   return refuse && s2.players.B.life === 18 ? true : `refus → ${s.players.B.life} PV (18), sans candidat → ${s2.players.B.life} PV (18)`;
 });
 
+// 76. « each opponent who can't loses 3 life » après une défausse impossible
+t("« each opponent who can't loses 3 life » (Entropic Battlecruiser)", () => {
+  const s = H.game(db); s.players.B.life = 20; // B n'a rien en main
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Entropic Battlecruiser'), targets: [] }, "Each opponent who can't loses 3 life.", null);
+  return s.players.B.life === 17 ? true : `B = ${s.players.B.life} (17)`;
+});
+
+// 77. -1/-1 sur MA créature → je pioche ; sur celle d'un adversaire → il perd 1 PV
+t('Marqueur -1/-1 : pioche si je contrôle, sinon 1 PV perdu par le contrôleur', () => {
+  const s = H.game(db);
+  const mienne = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const sienne = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  H.add(s, 'A', k('Island'), 'library'); H.add(s, 'A', k('Island'), 'library');
+  s.players.B.life = 20;
+  const main0 = s.players.A.zones.hand.length;
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', ctxId: mienne, targets: [] }, 'Draw a card if you control that creature.', null);
+  const pioche = s.players.A.zones.hand.length === main0 + 1;
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', ctxId: sienne, targets: [] }, "If you don't control it, its controller loses 1 life.", null);
+  return pioche && s.players.B.life === 19 ? true : `pioche=${s.players.A.zones.hand.length - main0} (1), B=${s.players.B.life} (19)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

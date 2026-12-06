@@ -48,6 +48,8 @@
   }
   function clean(text, name) {
     let t = String(text || '').replace(/\([^)]*\)/g, '').replace(/[ \t]+/g, ' ');
+    // « this creature / this Spacecraft / this Vehicle » désignent toujours la carte elle-même (templating moderne)
+    t = t.replace(/\bthis (?:creature|permanent|Spacecraft|Vehicle|artifact|enchantment|land|Aura|Equipment|token)\b/gi, 'CARDNAME');
     const names = [name, String(name).split(',')[0]].filter((n) => n && n.length > 2).sort((a, b) => b.length - a.length);
     for (const n of names) t = t.split(n).join('CARDNAME');
     // Nom court des légendaires (« Edgar » pour Edgar Markov) quand il est utilisé comme sujet.
@@ -184,6 +186,8 @@
       if (/^whenever you discard a card/.test(cond)) evs.push('selfDiscard');
       // « Whenever you put one or more counters on a permanent or player » (Tout ne sera qu'un)
       if (/^whenever you put one or more counters on a (permanent or player|creature or player|permanent|player)/.test(cond)) evs.push('counterOnAny');
+      // forme passive : « Whenever one or more -1/-1 counters are put on a creature » (Tante Ool)
+      if (/^whenever one or more .{0,20}counters? (?:are|is) put on a (?:creature|permanent|player)/.test(cond)) evs.push('counterOnAny');
       for (const ev of evs) out.push({ ev, f, cond: m[1] + m[2], eff, text: line });
     }
     return out;
@@ -4349,6 +4353,24 @@
         let k = 0;
         for (const id of lastEx.slice()) { const c = s.cards[id]; if (c && isType(s.db, c, 'Land')) { St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); c.tapped = true; k++; } }
         L(s, ctrl, `${k} terrain(s) mis(es) sur le champ de bataille engagé(s).`, []);
+      }],
+      // « draw a card if you control that creature » / « If you don't control it, its controller loses 1 life »
+      [/^draw a card if you control that creature$/, () => {
+        const c0 = (it.ctxId && s.cards[it.ctxId]) || (it.targets || []).map((x) => s.cards[x.id]).filter(Boolean)[0];
+        if (!c0) return false;
+        if (c0.ctrl !== ctrl) return true; // c'est l'autre phrase qui s'applique
+        St().draw(s, ctrl, 1); L(s, ctrl, `§0 pioche une carte (tu contrôles la créature).`, [c0.key], 'draw');
+      }],
+      [/^if you don't control it, its controller loses? NW life$/, (m) => {
+        const n = N(m[1], it);
+        const c0 = (it.ctxId && s.cards[it.ctxId]) || (it.targets || []).map((x) => s.cards[x.id]).filter(Boolean)[0];
+        if (!c0 || c0.ctrl === ctrl) return true;
+        loseLife(s, c0.ctrl, n); L(s, c0.ctrl, `${pn(s, c0.ctrl)} perd ${n} PV (créature marquée).`, [c0.key], 'life');
+      }],
+      // « each opponent who can't loses N life » (Entropic Battlecruiser)
+      [/^each opponent who can't loses? NW life$/, (m) => {
+        const n = N(m[1], it);
+        for (const q of opps) if (!s.players[q].zones.hand.length) { loseLife(s, q, n); L(s, q, `${pn(s, q)} ne peut pas défausser : ${n} PV perdus.`, [], 'life'); }
       }],
       // Braids : « each opponent may sacrifice a permanent of their choice that shares a card type with it »
       [/^each opponent may sacrifice a permanent of their choice that shares a card type with it$/, () => {

@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1562/1747 cartes des 25 decks (89.4 %), 912/1073 cartes uniques (85 %).
-161 cartes concernées, 217 problèmes distincts.
+Couverture : 1563/1747 cartes des 25 decks (89.5 %), 913/1073 cartes uniques (85.1 %).
+160 cartes concernées, 215 problèmes distincts.
 
 ## Painful Truths — 3 deck(s)
 - M converge — You draw X cards
@@ -104,7 +104,6 @@ Couverture : 1562/1747 cartes des 25 decks (89.4 %), 912/1073 cartes uniques (85
 - M [déclencheur] other Rats you control get +0/+0 until end of turn
 
 ## Auntie Ool, Cursewretch — 1 deck(s)
-- T Whenever one or more -1/-1 counters are put on a creature, draw a card if you control that creature. If you don't control it, its controller loses 1 life.
 - O Ward—Blight 2.
 
 ## Breena, the Demagogue — 1 deck(s)
@@ -160,9 +159,6 @@ Couverture : 1562/1747 cartes des 25 decks (89.4 %), 912/1073 cartes uniques (85
 
 ## Eidolon of Countless Battles — 1 deck(s)
 - O Bestow {2}{W}{W}
-
-## Entropic Battlecruiser — 1 deck(s)
-- T Whenever this Spacecraft attacks, each opponent discards a card. Each opponent who can't loses 3 life.
 
 ## Eriette of the Charmed Apple — 1 deck(s)
 - O Each creature that's enchanted by an Aura you control can't attack you or planeswalkers you control.
