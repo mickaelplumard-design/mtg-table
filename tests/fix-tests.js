@@ -1342,5 +1342,25 @@ t('Offspring (Starscape Cleric) : coût facultatif payé → jeton 1/1 à l’ar
   return v.p === 1 && v.t === 1 ? true : `jeton ${v.p}/${v.t} (attendu 1/1)`;
 });
 
+// 111. Impending : n'est pas une créature jusqu'au dernier marqueur temps
+t('Impending (Overlord of the Mistmoors) : 4 marqueurs temps, puis créature', () => {
+  const s = H.game(db);
+  const cle = k('Overlord of the Mistmoors');
+  const rm = MT.Rules.info(s.db, { key: cle }).rmods.find((x) => x.k === 'impending');
+  if (!rm) return 'l’impending n’est pas lu';
+  if (rm.n !== 4 || rm.cost !== '{2}{W}{W}') return `lu : ${rm.n} / ${rm.cost}`;
+  const id = H.add(s, 'A', cle, 'hand');
+  s.cards[id].optImpending = 4; // coût impending payé
+  MT.State._.moveCard(s, 'A', id, { zone: 'battlefield', pid: 'A' }, true);
+  const c = s.cards[id];
+  const n0 = (c.counters || {}).time;
+  const pasCreature = !MT.Rules.isCreature(s.db, c);
+  s.turn.pid = 'A';
+  for (let k2 = 0; k2 < 4; k2++) MT.Rules._fg.enter(s, 'end');
+  const creature = MT.Rules.isCreature(s.db, c);
+  return n0 === 4 && pasCreature && creature ? true
+    : `marqueurs=${n0} (4), pas créature=${pasCreature}, créature après 4 fins de tour=${creature}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

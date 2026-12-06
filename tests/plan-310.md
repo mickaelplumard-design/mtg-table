@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1610/1747 cartes des 25 decks (92.2 %), 948/1073 cartes uniques (88.4 %).
-125 cartes concernées, 176 problèmes distincts.
+Couverture : 1611/1747 cartes des 25 decks (92.2 %), 949/1073 cartes uniques (88.4 %).
+124 cartes concernées, 175 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -247,9 +247,6 @@ Couverture : 1610/1747 cartes des 25 decks (92.2 %), 948/1073 cartes uniques (88
 ## Omnath, Locus of the Void — 1 deck(s) (pas de script Forge)
 - O CARDNAME gets +1/+1 for each unspent mana you have.
 - O If you would lose unspent mana, that mana becomes colorless instead.
-
-## Overlord of the Mistmoors — 1 deck(s)
-- O Impending 4—{2}{W}{W}
 
 ## Pain for All — 1 deck(s)
 - M [déclencheur] enchanted creature deals 1 damage to any other target

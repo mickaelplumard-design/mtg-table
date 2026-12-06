@@ -934,6 +934,7 @@
       if ((m = l.match(/^Plot ((?:\{[^}]+\})+)/i))) out.push({ k: 'plot', cost: m[1] });
       if ((m = l.match(/^Unearth ((?:\{[^}]+\})+)/i))) out.push({ k: 'unearth', cost: m[1] });
       if ((m = l.match(/^Encore ((?:\{[^}]+\})+)/i))) out.push({ k: 'encore', cost: m[1] }); // Encore {3}{R}
+      if ((m = l.match(/^Impending (\d+) ?[—-] ?((?:\{[^}]+\})+)/i))) out.push({ k: 'impending', n: +m[1], cost: m[2] }); // Impending 4—{2}{W}{W}
       if ((m = l.match(/^(Embalm|Eternalize) ((?:\{[^}]+\})+)/i))) out.push({ k: m[1].toLowerCase(), cost: m[2] });
       // Cyclage (« Cycling {2} », « Swampcycling {2} », « Basic landcycling {1} »)
       if ((m = l.match(/^(?:([A-Za-z ]+?)cycling|Cycling) ((?:\{[^}]+\})+)/i))) out.push({ k: 'cycling', cost: m[2], find: m[1] ? m[1].trim().toLowerCase() : null });
@@ -1921,6 +1922,7 @@
       const prev = c.half; c.half = null;
       const i = info(s.db, c); const land = /\bLand\b/.test(i.type) && !/\b(Instant|Sorcery|Creature)\b/.test(i.type);
       ways.push(...altWays(s, pid, c, loc, i, land));
+      if (zone === 'hand' && loc.pid === pid) for (const m of i.rmods) if (m.k === 'impending') ways.push({ alt: 'impending', via: 'avec impending', special: true, cost: m.cost }); // Overlord of the Mistmoors
       if (zone === 'graveyard' && loc.pid === pid) for (const m of i.rmods) if (/^(unearth|embalm|eternalize|encore)$/.test(m.k)) ways.push({ alt: m.k, via: { unearth: 'exhumer', embalm: 'embaumer', eternalize: 'éterniser', encore: 'avec encore' }[m.k], special: true, cost: m.cost });
       c.half = prev;
       if (!ways.length) return;
@@ -2203,6 +2205,7 @@
       else warn(s, pid, 'Aucune carte de créature dans les cimetières : le sort n’aura pas de cible.', [c.key]);
     }
     if (chk.lifeMV) { loseLife(s, pid, chk.lifeMV); paidLife(s, pid, chk.lifeMV); L(s, pid, `${pn(s, pid)} paie ${chk.lifeMV} PV au lieu du coût de mana de §0.`, [c.key], 'life'); }
+    if (way && way.alt === 'impending') { const im = i.rmods.find((x) => x.k === 'impending'); item.impending = im ? im.n : 4; c.optImpending = item.impending; }
     c.morphCast = way && way.hAlt && way.hAlt.morph || null; if (c.morphCast) { item.text = ''; item.needT = false; item.nT = 0; }
     c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash);
     if (way && way.hAlt) { item.altPaid = true;
@@ -6736,6 +6739,14 @@
     const dc = s.cards[P.zones.hand[P.zones.hand.length - 1]]; if (dc) fire(s, 'F:Drawn', { pid, card: dc, nth: P.drawT.k });
   }
 
+  // Impending (Overlord of the Mistmoors) : « entre avec N marqueurs temps et n'est pas une créature jusqu'au dernier »
+  function impendingEnter(s, c) {
+    if (!c || !c.optImpending) return;
+    const n = c.optImpending; c.optImpending = false;
+    c.counters = Object.assign({}, c.counters, { time: n });
+    c.impending = true; c.tyMod = Object.assign({}, c.tyMod || {}, { rm: 'Creature' });
+    L(s, c.ctrl, `Impending : §0 arrive avec ${n} marqueur(s) temps et n'est pas une créature.`, [c.key]);
+  }
   // Offspring (Starscape Cleric) : « when this creature enters, create a 1/1 token copy of it »
   function offspringToken(s, c) {
     if (!c || !c.optOffspring) return;
@@ -6746,7 +6757,7 @@
   }
   function onMove(s, c, from, to) {
     if (s.phase !== 'game') return;
-    if (to === 'battlefield' && from !== 'battlefield') { onEnter(s, c, from); offspringToken(s, c); }
+    if (to === 'battlefield' && from !== 'battlefield') { onEnter(s, c, from); impendingEnter(s, c); offspringToken(s, c); }
     else if (to !== 'battlefield' && from !== to) { fire(s, 'F:ChangesZone', { card: c, from, to }); fire(s, 'F:ChangesZoneAll', { card: c, from, to }); }
     if (from === 'battlefield' && to !== 'battlefield') {
       const wasCreature = isCreature(s.db, c);
@@ -7184,6 +7195,13 @@
       case 'main2': s.combat = null; return startPrio(s);
       case 'end':
         fire(s, 'end', {});
+        // Impending : un marqueur temps en moins à chaque fin de tour ; au dernier, la carte redevient une créature
+        for (const c of bfCards(s).slice()) {
+          if (!c.impending || !s.cards[c.id]) continue;
+          const n = Math.max(0, (c.counters.time || 0) - 1); c.counters.time = n;
+          if (n === 0) { c.impending = false; c.tyMod = null; L(s, c.ctrl, `§0 n'a plus de marqueur temps : c'est de nouveau une créature.`, [c.key]); }
+          else L(s, c.ctrl, `§0 perd un marqueur temps (${n} restant(s)).`, [c.key]);
+        }
         // Effets retardés « at the beginning of the next end step » : renvoyer une carte (Coursier escouflenfer…)
         if (s.delayed && s.delayed.some((d) => d.end)) {
           const due = s.delayed.filter((d) => d.end); s.delayed = s.delayed.filter((d) => !d.end);
