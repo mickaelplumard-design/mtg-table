@@ -172,6 +172,7 @@
         if (w[1] === 'one or more') { evs.push('youAttack'); f.filter = fl; }
         else { evs.push('allyAttacks'); f.filter = fl; f.another = /another|other/.test(w[1] + (w[2] || '')); f.nontoken = !!w[3]; }
       } else if (/^whenever you attack\b/.test(cond)) evs.push('youAttack');
+      if (/^whenever (?:a|an|another) creature an opponent controls attacks?\s*$/.test(cond)) { evs.push('attacks'); f.oppCtl = true; } // Kazuul
       if ((w = cond.match(/^whenever you cast (?:(?:a|an|your first|your second|your) )?(.*?)spell/))) { evs.push('cast'); f.filter = w[1].trim(); }
       if (/^whenever an opponent casts/.test(cond)) evs.push('oppcast');
       if (/^whenever an opponent draws (a|one or more) cards?/.test(cond)) evs.push('oppdraw');
@@ -4468,6 +4469,17 @@
         }
         L(s, ctrl, `${pn(s, ctrl)} peut payer ce mana comme s'il était de n'importe quelle couleur.`, ids.map((id) => s.cards[id].key));
       }],
+      // « if you're the defending player, … » (Kazuul) : déjà garanti par le déclencheur
+      [/^if you(?:['’]| a)re the defending player, (.+)$/, (m) => { applyEffects(s, it, m[1], src); }],
+      // « create … unless that creature's controller pays {N} » (Kazuul, tyran des Falaises) : choix proposé à l'attaquant
+      [/^create (.+?) unless that creature's controller pays (\{[^}]+\})\.?$/, (m) => {
+        const atk = (it.ctxId && s.cards[it.ctxId]) || null;
+        const payer = atk && atk.ctrl;
+        if (!payer || !s.players[payer]) { applyEffects(s, it, 'create ' + m[1], src); return; }
+        addPick(s, payer, `${pn(s, payer)} : payer ${m[2]} pour éviter « ${m[1]} » ?`, ['pay', 'none'],
+          { op: 'payUnless', pid: payer, cost: m[2], els: 'create ' + m[1], sub: Object.assign({}, it, { targets: (it.targets || []).slice(ti) }) },
+          it.key, 0, [`Payer ${m[2]}`, 'Laisser faire']);
+      }],
       // « it gains "When CARDNAME dies, exile it." » (Rivaz of the Claw)
       [/^it gains "when CARDNAME dies, exile it\."$/, () => {
         const c = refCard() || lastC; if (!c) return false;
@@ -5941,6 +5953,10 @@
     if (ev === 'youAttack') fire(s, 'F:AttackersDeclared', ctx);
     const SELF = { etb: 1, dies: 1, attacks: 1, blocks: 1, blocked: 1, mutates: 1, cdmg: 1, targeted: 1 };
     let cands = SELF[ev] ? (ctx.card ? [ctx.card] : []) : bfCards(s);
+    if ((ev === 'attacks' || ev === 'blocks') && ctx.card) for (const o of bfCards(s)) {
+      if (o === ctx.card || cands.includes(o)) continue;
+      if (info(s.db, o).trig.some((t) => t.ev === ev && t.f && t.f.oppCtl)) cands = cands.concat([o]);
+    }
     if (/^F:/.test(ev)) for (const x of [ctx.card, ctx.other]) if (x && x.key && !cands.includes(x)) cands = cands.concat([x]);
     // Éminence : les capacités « …in the command zone or on the battlefield… » marchent aussi depuis la zone de commandement.
     if (!SELF[ev]) for (const pid of s.order) for (const id of s.players[pid].zones.command || []) {
@@ -6047,6 +6063,12 @@
       case 'selfSac': return !!ctx.card && ctx.card.ctrl === c.ctrl && (!f.filter || matchF(s, ctx.card, f.filter));
       case 'counterOnAny': return !!ctx.card;
       case 'selfDiscard': return !!ctx.pid && ctx.pid === c.ctrl;
+      case 'attacks': { // « Whenever a creature an opponent controls attacks … if you're the defending player » (Kazuul)
+        const o = ctx.card;
+        if (f.oppCtl && (!o || o.ctrl === c.ctrl)) return false;
+        if (ctx.pid && ctx.pid !== c.ctrl) return false;
+        return true;
+      }
       case 'allyAttacks': {
         const o = ctx.card; if (!o || o.ctrl !== c.ctrl) return false;
         if (f.another && o === c) return false;
@@ -6424,6 +6446,16 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'payUnless') { // choix : payer le coût, ou laisser l'effet avoir lieu
+      let paid = false;
+      if (value === 'pay') {
+        const plan = planPay(s, o.pid, o.cost, 0, 0);
+        if (plan.ok) { const p2 = execPay(s, o.pid, plan); L(s, o.pid, `${pn(s, o.pid)} paie ${o.cost}${p2 && p2.length ? ' — engage : ' + p2.join(', ') : ''}.`, [ch.key]); paid = true; }
+        else L(s, o.pid, `${pn(s, o.pid)} ne peut pas payer ${o.cost}.`, [], 'warn');
+      }
+      if (!paid) { const sub = o.sub || {}; applyEffects(s, sub, o.els || '', sub.srcId ? s.cards[sub.srcId] : null); }
+      return true;
+    }
     if (o.op === 'dredge') { // choix Dredge : meuler et reprendre la carte, ou piocher normalement
       const P2 = s.players[ch.pid]; if (P2) P2.dredgeAsk = false;
       if (value === 'none') { if (P2) P2.noDredgeOnce = true; St().draw(s, ch.pid, 1); return true; }

@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1621/1747 cartes des 25 decks (92.8 %), 958/1073 cartes uniques (89.3 %).
-115 cartes concernées, 165 problèmes distincts.
+Couverture : 1622/1747 cartes des 25 decks (92.8 %), 959/1073 cartes uniques (89.4 %).
+114 cartes concernées, 164 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -145,9 +145,6 @@ Couverture : 1621/1747 cartes des 25 decks (92.8 %), 958/1073 cartes uniques (89
 ## Karumonix, the Rat King — 1 deck(s)
 - M [déclencheur] put the revealed cards into your hand
 - O Other Rats you control have toxic 1.
-
-## Kazuul, Tyrant of the Cliffs — 1 deck(s)
-- T Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}.
 
 ## Khârn the Betrayer — 1 deck(s)
 - T When you lose control of CARDNAME, draw two cards.

@@ -1548,5 +1548,35 @@ t('Rivaz : la créature qui meurt est exilée au lieu d’aller au cimetière', 
   return pose && exile ? true : `marque posée=${pose}, exilée=${exile}`;
 });
 
+// 125. Kazuul : l'attaquant choisit de payer {3} ou de laisser le jeton
+t('Kazuul : payer {3} évite le jeton Ogre, ne pas payer le crée', () => {
+  const monter = (mana) => {
+    const s = H.game(db);
+    s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'B', n: 1, step: 'combat' });
+    s.combat = { attackers: {}, blockers: {}, blocked: {} };
+    H.add(s, 'A', k('Kazuul, Tyrant of the Cliffs'), 'battlefield');
+    const atk = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    if (mana) for (let i = 0; i < 3; i++) H.add(s, 'B', k('Mountain'), 'battlefield');
+    MT.Rules._fg.fire(s, 'attacks', { card: s.cards[atk], pid: 'A' });
+    // on résout la pile SANS laisser le harnais répondre aux choix (H.resolve les prend d'office)
+    for (let g = 0; g < 20 && s.stack.length && !(s.choices || []).length; g++) MT.Rules.action(s, s.prio ? s.prio.pid : 'B', { type: 'pass' });
+    return s;
+  };
+  const jetonsDeA = (s) => s.players.A.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].token).length;
+  // ne peut pas payer : le jeton est créé
+  const s1 = monter(false);
+  const ch1 = (s1.choices || []).find((x) => x.op && x.op.op === 'payUnless');
+  if (!ch1) return 'aucune question posée à l’attaquant sans mana';
+  MT.Rules._answerPick(s1, ch1, 'none');
+  const jetons1 = jetonsDeA(s1);
+  // peut payer et choisit de payer : pas de jeton
+  const s2 = monter(true);
+  const ch2 = (s2.choices || []).find((x) => x.op && x.op.op === 'payUnless');
+  if (!ch2) return 'aucune question posée à l’attaquant qui a du mana';
+  MT.Rules._answerPick(s2, ch2, 'pay');
+  const jetons2 = jetonsDeA(s2);
+  return jetons1 === 1 && jetons2 === 0 ? true : `sans payer → ${jetons1} jeton(s) (1), en payant → ${jetons2} (0)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
