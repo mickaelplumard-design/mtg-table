@@ -1695,5 +1695,26 @@ t('Silent-Blade Oni : la carte volée se lance gratuitement', () => {
   return mp.free === true && mp.pid === 'A' ? true : `mayPlay=${JSON.stringify(mp)}`;
 });
 
+// 134. Grasp of Fate : exil lié, retour au départ de la carte
+t('Grasp of Fate : un permanent adverse exilé revient quand la carte quitte le jeu', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const grasp = H.add(s, 'A', k('Grasp of Fate'), 'battlefield');
+  const leur = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const leurLand = H.add(s, 'B', k('Forest'), 'battlefield');
+  const txt = 'for each opponent, exile up to one target nonland permanent that player controls until CARDNAME leaves the battlefield';
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Grasp of Fate'), targets: [] }, txt, s.cards[grasp]);
+  const ch = (s.choices || []).find((x) => x.op && x.op.op === 'linkedExile');
+  if (!ch) return 'aucun choix proposé';
+  const opts = (ch.items || []).map((o) => o.v);
+  if (opts.includes(leurLand) || !opts.includes(leur)) return 'les terrains ne devraient pas être proposés';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [leur] }); // réponse au choix multiple
+  const exile = s.players.B.zones.exile.includes(leur);
+  // la carte source quitte le champ de bataille
+  MT.State._.moveCard(s, 'A', grasp, { zone: 'graveyard' }, true);
+  const revient = s.players.B.zones.battlefield.includes(leur);
+  return exile && revient ? true : `exilé=${exile}, revenu=${revient}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

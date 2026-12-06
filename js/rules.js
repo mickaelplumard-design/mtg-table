@@ -4506,6 +4506,17 @@
         s.delayed = (s.delayed || []).concat({ main1: true, pid: ctrl, mana: n, key: it.key });
         L(s, ctrl, `${n} mana incolore ajouté à ta prochaine phase principale.`, [it.key]);
       }],
+      // « for each opponent, exile up to one target nonland permanent that player controls until CARDNAME leaves the battlefield » (Grasp of Fate)
+      [/^for each opponent, exile up to one target nonland permanent that player controls until CARDNAME leaves the battlefield$/, () => {
+        const src0 = self() || (src && s.cards[src.id]);
+        const list = bfCards(s).filter((o) => o.ctrl !== ctrl && !isType(s.db, o, 'Land'));
+        const nOpp = living(s).filter((q) => q !== ctrl).length;
+        if (!list.length) return false;
+        addMulti(s, ctrl, `Exiler jusqu'à un permanent non-terrain par adversaire (${
+          nOpp} adversaire(s)) — ils reviendront quand ${src0 ? St().cardName(s, src0) : 'la carte'} quittera le champ de bataille.`,
+          list.map((o) => ({ v: o.id, key: o.key, label: `${St().cardName(s, o)} (${pn(s, o.ctrl)})`, sel: false })),
+          { op: 'linkedExile', id: src0 ? src0.id : null }, it.key);
+      }],
       // « cast a spell from among those cards without paying its mana cost » (Silent-Blade Oni)
       [/^cast a spell from among those cards without paying its mana cost$/, () => {
         const ids = (it.lastEx || []).filter((id) => s.cards[id]);
@@ -6405,6 +6416,14 @@
     addMulti(s, pid, 'Prolifération : choisis les permanents et joueurs qui reçoivent un marqueur de chaque type qu’ils ont déjà.', items, { op: 'prolif' }, key);
   }
   function answerMulti(s, ch, values) {
+    if (ch.op && ch.op.op === 'linkedExile') { // Grasp of Fate : exil lié au départ de la source
+      const src0 = ch.op.id ? s.cards[ch.op.id] : null;
+      const ids = (values || []).filter((v) => s.cards[v]);
+      let n = 0;
+      for (const id of ids) { St().moveCard(s, ch.pid, id, { zone: 'exile' }, true); n++; }
+      if (src0 && ids.length) { src0.linkedExile = (src0.linkedExile || []).concat(ids); L(s, ch.pid, `${n} permanent(s) exilé(s) jusqu'au départ de §0.`, [src0.key]); }
+      return;
+    }
     const o = ch.op || {};
     if (o.op === 'support') { // Soutien N : un marqueur +1/+1 par créature choisie
       const picked = values.filter((x) => ch.items.some((y) => y.v === x)).slice(0, o.n);
@@ -6995,6 +7014,12 @@
       if (c.escCtr && c.escaped) { c.counters = Object.assign({}, c.counters, { '+1/+1': (c.counters['+1/+1'] || 0) + c.escCtr }); L(s, c.ctrl, `§0 arrive avec ${c.escCtr} marqueur(s) +1/+1 (évasion).`, [c.key]); c.escCtr = 0; }
     }
     else if (to !== 'battlefield' && from !== to) { fire(s, 'F:ChangesZone', { card: c, from, to }); fire(s, 'F:ChangesZoneAll', { card: c, from, to }); }
+    if (from === 'battlefield' && to !== 'battlefield' && c.linkedExile && c.linkedExile.length) { // Grasp of Fate : les cartes exilées reviennent
+      const back = c.linkedExile.filter((id) => s.cards[id] && zoneOf(s, id) === 'exile');
+      c.linkedExile = [];
+      for (const id of back) { St().moveCard(s, s.cards[id].owner, id, { zone: 'battlefield', pid: s.cards[id].owner }, true); fire(s, 'F:ChangesZone', { card: s.cards[id], from: 'exile', to: 'battlefield' }); }
+      if (back.length) L(s, c.owner, `${back.length} carte(s) exilée(s) reviennent sur le champ de bataille.`, back.map((id) => s.cards[id].key));
+    }
     if (from === 'battlefield' && to !== 'battlefield') {
       const wasCreature = isCreature(s.db, c);
       c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.pw = false; c.attachedTo = null;
