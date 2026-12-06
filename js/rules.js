@@ -869,6 +869,8 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if ((m = l.match(/^(?:CARDNAME|This creature) and enchanted creature each get \+(\d+)\/\+(\d+) for each ([a-z]+) you control and \+(\d+)\/\+(\d+) for each ([a-z]+) you control$/i))) {
+        out.push({ scope: 'self', alsoAttached: true, perKinds: [{ f: m[3], p: +m[1], t: +m[2] }, { f: m[6], p: +m[4], t: +m[5] }] }); // Eidolon of Countless Battles
       } else if (/^Room abilities of dungeons you own trigger an additional time\.?$/i.test(l)
         || /^Commander creatures you own have "Room abilities of dungeons you own trigger an additional time\."$/i.test(l)) {
         out.push({ scope: 'self', roomTrigExtra: true }); // Hama Pashar, Dungeon Delver
@@ -936,6 +938,7 @@
       if ((m = l.match(/^Encore ((?:\{[^}]+\})+)/i))) out.push({ k: 'encore', cost: m[1] }); // Encore {3}{R}
       if ((m = l.match(/^Impending (\d+) ?[—-] ?((?:\{[^}]+\})+)/i))) out.push({ k: 'impending', n: +m[1], cost: m[2] }); // Impending 4—{2}{W}{W}
       if ((m = l.match(/^Dredge (\d+)\b/i))) out.push({ k: 'dredge', n: +m[1] }); // Dredge 2
+      if ((m = l.match(/^Bestow ((?:\{[^}]+\})+)/i))) out.push({ k: 'bestow', cost: m[1] }); // Bestow {2}{W}{W}
       if ((m = l.match(/^(Embalm|Eternalize) ((?:\{[^}]+\})+)/i))) out.push({ k: m[1].toLowerCase(), cost: m[2] });
       // Cyclage (« Cycling {2} », « Swampcycling {2} », « Basic landcycling {1} »)
       if ((m = l.match(/^(?:([A-Za-z ]+?)cycling|Cycling) ((?:\{[^}]+\})+)/i))) out.push({ k: 'cycling', cost: m[2], find: m[1] ? m[1].trim().toLowerCase() : null });
@@ -1019,7 +1022,7 @@
     if (!c || !c.key) return EMPTY;
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
-    const k = base + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
+    const k = base + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
     const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '');
     if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
@@ -1039,6 +1042,17 @@
       sub = [sub, ...subs].filter(Boolean).join(' ');
       f.type = sup + (sub ? ' — ' + sub : '');
       if (c.anim.p != null) { f.power = String(c.anim.p); f.toughness = String(c.anim.t); }
+    }
+    if (c.bestow) { // Bestow : aura tant qu'elle est attachée, créature sinon (calculé, pas stocké)
+      let [sup, sub] = String(f.type || '').split(/\s+—\s+/); sub = sub || '';
+      if (c.attachedTo) {
+        sup = sup.replace(/\s*\bCreature\b/, '').trim();
+        sub = sub.split(' ').filter((x) => x && !FG_CTYPES.has(x.toLowerCase())).join(' ');
+        if (!/\bAura\b/.test(sub)) sub = (sub + ' Aura').trim();
+      } else {
+        if (!/\bAura\b/.test(sub)) sub = sub.split(' ').filter((x) => x !== 'Aura').join(' ');
+      }
+      f.type = sup + (sub ? ' — ' + sub : '');
     }
     if (c.tyMod) { // types changés par une statique Forge (Urborg, Blood Moon, dieux de Theros…)
       let [sup, sub] = String(f.type || '').split(/\s+—\s+/); sub = sub || '';
@@ -1131,6 +1145,14 @@
             const a = (v) => (v == null ? 0 : fgAmount(s, { ctrl: o.ctrl }, st.sc, v, { me: o, src: o, lki: [] }));
             if (cre) { r.p += a(st.fg.AddPower); r.t += a(st.fg.AddToughness); } for (const k of st.kw) r.kw[k] = true;
           } finally { FX_IN--; }
+          continue;
+        }
+        if (st.perKinds) { // « CARDNAME et la créature enchantée gagnent +N/+N par créature et par aura » (Eidolon of Countless Battles)
+          const concerne = o === c || (st.alsoAttached && o.attachedTo === c.id);
+          if (!concerne) continue;
+          let nP = 0, nT = 0;
+          for (const kd of st.perKinds) { const k = bfCards(s).filter((x) => x.ctrl === o.ctrl && (/^permanent$/i.test(kd.f) || matchF(s, x, kd.f))).length; nP += kd.p * k; nT += kd.t * k; }
+          r.p += nP; r.t += nT; for (const k of st.kw || []) r.kw[k] = true;
           continue;
         }
         if (st.scope === 'att') ok = o.attachedTo === c.id;
@@ -1923,7 +1945,8 @@
       const prev = c.half; c.half = null;
       const i = info(s.db, c); const land = /\bLand\b/.test(i.type) && !/\b(Instant|Sorcery|Creature)\b/.test(i.type);
       ways.push(...altWays(s, pid, c, loc, i, land));
-      if (zone === 'hand' && loc.pid === pid) for (const m of i.rmods) if (m.k === 'impending') ways.push({ alt: 'impending', via: 'avec impending', special: true, cost: m.cost }); // Overlord of the Mistmoors
+      if (zone === 'hand' && loc.pid === pid) for (const m of i.rmods) if (m.k === 'impending') ways.push({ alt: 'impending', via: 'avec impending', special: true, cost: m.cost });
+      if (zone === 'hand' && loc.pid === pid) for (const m of i.rmods) if (m.k === 'bestow' && bfCards(s).some((o) => o.ctrl === pid && isCreature(s.db, o))) ways.push({ alt: 'bestow', via: 'avec bestow (aura)', special: true, cost: m.cost }); // Overlord of the Mistmoors
       if (zone === 'graveyard' && loc.pid === pid) for (const m of i.rmods) if (/^(unearth|embalm|eternalize|encore)$/.test(m.k)) ways.push({ alt: m.k, via: { unearth: 'exhumer', embalm: 'embaumer', eternalize: 'éterniser', encore: 'avec encore' }[m.k], special: true, cost: m.cost });
       c.half = prev;
       if (!ways.length) return;
@@ -2206,6 +2229,7 @@
       else warn(s, pid, 'Aucune carte de créature dans les cimetières : le sort n’aura pas de cible.', [c.key]);
     }
     if (chk.lifeMV) { loseLife(s, pid, chk.lifeMV); paidLife(s, pid, chk.lifeMV); L(s, pid, `${pn(s, pid)} paie ${chk.lifeMV} PV au lieu du coût de mana de §0.`, [c.key], 'life'); }
+    if (way && way.alt === 'bestow') { item.bestow = true; item.nT = 1; item.needT = true; L(s, pid, `${pn(s, pid)} lance §0 avec bestow : c'est un sort d'aura.`, [c.key]); }
     if (way && way.alt === 'impending') { const im = i.rmods.find((x) => x.k === 'impending'); item.impending = im ? im.n : 4; c.optImpending = item.impending; }
     c.morphCast = way && way.hAlt && way.hAlt.morph || null; if (c.morphCast) { item.text = ''; item.needT = false; item.nT = 0; }
     c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash);
@@ -2446,12 +2470,13 @@
         if (T && zoneOf(s, T.id) === 'battlefield' && T.owner === it.ctrl && isCreature(s.db, T) && !/\bHuman\b/.test(info(s.db, T).type)) { addPick(s, it.ctrl, `Mutation : mettre ${St().cardName(s, c)} sur ou sous ${St().cardName(s, T)} ?`, ['over', 'under'], { op: 'mutate', id: c.id, tgt: T.id }, c.key, 0, ['Dessus', 'Dessous']); return; }
         L(s, it.ctrl, `La cible de la mutation n'est plus valide : §0 arrive comme une créature.`, [c.key]); }
       if (perm) {
-        const tgt = /\bAura\b/.test(i.type) && it.targets[0] && it.targets[0].id && s.cards[it.targets[0].id];
+        const tgt = (/\bAura\b/.test(i.type) || it.bestow) && it.targets[0] && it.targets[0].id && s.cards[it.targets[0].id];
         c.castX = it.x || 0;
         { const gm = it.giftAsk && i.text.match(GIFT_RE); if (gm) { const q = it.giftTo && s.players[it.giftTo] && !s.players[it.giftTo].lost ? it.giftTo : null; giftGive(s, it.ctrl, gm[1], q, c.key); } }
         St().placeCard(s, it.cardId, it.ctrl, 'battlefield', tgt ? { x: Math.min(0.94, tgt.x + 0.015), y: Math.max(0, tgt.y - 0.06) } : null);
         if (tgt) c.attachedTo = tgt.id;
         if (it.giftAsk) c.giftP = !!it.giftTo;
+        if (it.bestow) { c.bestow = true; L(s, c.ctrl, `Bestow : §0 est une aura tant qu'elle est attachée.`, [c.key]); }
         if (c.morphCast) { c.faceDown = true; c.cloaked = c.morphCast === 'disguise'; c.morphCast = null; } // arrive face cachée (déguisement : protection {2})
         L(s, it.ctrl, `§0 se résout et arrive sur le champ de bataille.`, [c.key], 'resolve');
         if (c.dashed) { c.dashed = false; c.permKw = Object.assign({}, c.permKw, { haste: true }); s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'hand', key: c.key }); L(s, it.ctrl, `§0 a été lancé(e) avec Dash : célérité, et retour dans la main au début de la prochaine étape de fin.`, [c.key]); }
@@ -8019,7 +8044,7 @@
       if (lc) { out.manual.push(...left(null, '', dry(lc[1])).map((x) => '[niveau] ' + x)); continue; }
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
-      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring) \{|^\/\/$|enters(?: the battlefield)? tapped|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) [+-]1\/[+-]1 counters? on it|^Echo\b|^Dash \{|^Daybound\b|^A deck can have any number of cards named/i.test(l)) continue;
+      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) [+-]1\/[+-]1 counters? on it|^Echo\b|^Dash \{|^Daybound\b|^A deck can have any number of cards named/i.test(l)) continue;
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;

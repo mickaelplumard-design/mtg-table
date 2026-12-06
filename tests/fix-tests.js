@@ -1390,5 +1390,39 @@ t('Dredge 2 (Dakmor Salvage) : meule 2 et revient en main à la place de la pioc
     : `dredge : main=${enMain}, meulées=${meules} (2) | refus : pioché=${pioche} (1), questions restantes=${boucle} (0)`;
 });
 
+// 113. Bestow : aura tant qu'elle est attachée, créature sinon
+t('Bestow (Eidolon of Countless Battles) : aura attachée, créature une fois détachée', () => {
+  const s = H.game(db);
+  const cle = k('Eidolon of Countless Battles');
+  const rm = MT.Rules.info(s.db, { key: cle }).rmods.find((x) => x.k === 'bestow');
+  if (!rm || rm.cost !== '{2}{W}{W}') return `bestow mal lu : ${JSON.stringify(rm)}`;
+  const id = H.add(s, 'A', cle, 'battlefield');
+  const host = H.add(s, 'A', k('Typhoid Rats'), 'battlefield');
+  s.cards[id].bestow = true;
+  s.cards[id].attachedTo = host;
+  s.phase = 'game'; s.turn = Object.assign({ pid: 'A', n: 1 }, s.turn || {}, { step: 'main1' });
+  MT.Rules.after(s); // actions d'état
+  const estAura = /\bAura\b/.test(MT.Rules._info(s.db, s.cards[id]).type);
+  const pasCreature = !MT.Rules.isCreature(s.db, s.cards[id]);
+  s.cards[id].attachedTo = null;
+  MT.Rules.after(s);
+  const redevient = MT.Rules.isCreature(s.db, s.cards[id]);
+  return estAura && pasCreature && redevient ? true : `aura=${estAura}, pas créature=${pasCreature}, créature après détachement=${redevient}`;
+});
+
+// 114. Eidolon : +1/+1 par créature et par aura, pour elle et la créature enchantée
+t('Eidolon : +1/+1 par créature et par aura pour elle et la créature enchantée', () => {
+  const s = H.game(db);
+  const eid = H.add(s, 'A', k('Eidolon of Countless Battles'), 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const autre = H.add(s, 'A', k('Typhoid Rats'), 'battlefield');
+  s.cards[eid].bestow = true; s.cards[eid].attachedTo = ours;
+  MT.Rules.after(s);
+  const base = MT.Rules.pt(s, s.cards[ours]);
+  // créatures contrôlées : Ours + Rats (l'Eidolon est une aura) = 2 ; auras : Eidolon = 1 → +3/+3
+  const attendu = 2 + 3;
+  return base.p === attendu ? true : `force de l'ours enchanté : ${base.p} (attendu ${attendu})`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

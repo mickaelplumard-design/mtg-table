@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1612/1747 cartes des 25 decks (92.3 %), 950/1073 cartes uniques (88.5 %).
-123 cartes concernées, 174 problèmes distincts.
+Couverture : 1613/1747 cartes des 25 decks (92.3 %), 951/1073 cartes uniques (88.6 %).
+122 cartes concernées, 173 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -104,9 +104,6 @@ Couverture : 1612/1747 cartes des 25 decks (92.3 %), 950/1073 cartes uniques (88
 
 ## Doom Weaver — 1 deck(s)
 - O As long as CARDNAME is paired with another creature, each of those creatures has "When CARDNAME dies, draw cards equal to its power."
-
-## Eidolon of Countless Battles — 1 deck(s)
-- O Bestow {2}{W}{W}
 
 ## Eriette of the Charmed Apple — 1 deck(s)
 - O Each creature that's enchanted by an Aura you control can't attack you or planeswalkers you control.
