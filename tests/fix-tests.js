@@ -1144,5 +1144,16 @@ t('Unstoppable Slasher : la moitié des PV arrondie au supérieur', () => {
   return s.players.B.life === 15 ? true : `PV restants ${s.players.B.life} (15)`;
 });
 
+t('Ob Nixilis : le jeton Ange n’arrive que si tu as gagné des PV ce tour', () => {
+  const s = H.game(db);
+  const avant = s.players.A.zones.battlefield.length;
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Ob Nixilis, the Ascended'), targets: [] }, 'if you gained life this turn, create a 4/4 white Angel creature token with flying', null);
+  const sans = s.players.A.zones.battlefield.length - avant;
+  s.players.A.life += 3; s.players.A.tst = { n: s.turn.n, gained: 3 }; // gain de PV enregistré pour ce tour
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Ob Nixilis, the Ascended'), targets: [] }, 'if you gained life this turn, create a 4/4 white Angel creature token with flying', null);
+  const avec = s.players.A.zones.battlefield.length - avant;
+  return sans === 0 && avec === 1 ? true : `sans gain → ${sans} jeton(s), avec gain → ${avec} jeton(s)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

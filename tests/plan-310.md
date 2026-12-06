@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1595/1747 cartes des 25 decks (91.3 %), 936/1073 cartes uniques (87.2 %).
-137 cartes concernées, 189 problèmes distincts.
+Couverture : 1596/1747 cartes des 25 decks (91.4 %), 937/1073 cartes uniques (87.3 %).
+136 cartes concernées, 188 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -262,9 +262,6 @@ Couverture : 1595/1747 cartes des 25 decks (91.3 %), 936/1073 cartes uniques (87
 ## Nissa, Leyline Tamer — 1 deck(s) (pas de script Forge)
 - M [déclencheur] if this is the first time this ability has resolved this turn, reveal cards from the top of your library until you reveal a creature card
 - M [déclencheur] put that card onto the battlefield and the rest on the bottom of your library in a random order
-
-## Ob Nixilis, the Ascended — 1 deck(s) (pas de script Forge)
-- M [déclencheur] if you gained life this turn, create a 4/4 white Angel creature token with flying
 
 ## Oft-Nabbed Goat — 1 deck(s)
 - M [déclencheur] if it had one or more -1/-1 counters on it, its owner draws that many cards

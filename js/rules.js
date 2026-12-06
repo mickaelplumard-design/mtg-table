@@ -4375,6 +4375,15 @@
         const n = /^x$/i.test(m[1]) ? ((cc && cc.sunN) || 0) : N(m[1], it);
         if (n > 0) loseLife(s, ctrl, n);
       }],
+      // Conditions simples en tête de phrase (Ob Nixilis, the Ascended ; Caduceus…)
+      [/^if you gained life this turn, (.+)$/, (m) => {
+        if (((pst(s, ctrl) || {}).gained || 0) > 0) applyEffects(s, it, m[1], src);
+        else L(s, ctrl, `Aucun point de vie gagné ce tour : rien ne se passe.`, [it.key], 'sys');
+      }],
+      [/^if you have (NW) or more life, (.+)$/, (m) => {
+        if (s.players[ctrl].life >= N(m[1], it)) applyEffects(s, it, m[2], src);
+        else L(s, ctrl, `Condition de vie non remplie (${s.players[ctrl].life} PV).`, [it.key], 'sys');
+      }],
       // « it deals N damage to target creature it's blocking » (Tinder Wall)
       [/^(?:it|CARDNAME) deals (NW) damage to target creature (?:it's blocking|blocking it)$/, (m) => {
         const t = tCard(); if (!t) return false;
