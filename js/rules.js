@@ -4210,7 +4210,7 @@
       }],
       [/^when CARDNAME leaves the battlefield, that creature's controller sacrifices it$/, () => {}], // voir onMove (a.reanim)
       [/^(?:it|CARDNAME) deals NW damage to you$/, (m) => { const c = self(); const n = N(m[1], it); dealDamage(s, c, ctrl, { pid: ctrl }, n); L(s, ctrl, `§0 inflige ${n} blessure(s) à ${pn(s, ctrl)}.`, [it.key]); }],
-      [/^goad (target creature(?: an opponent controls| you don't control)?|it|that creature|each creature (?:your opponents control|target player controls|that player controls))$/, (m) => {
+      [/^goad (target creature(?: an opponent controls| you don't control| that player controls)?|it|that creature|each creature (?:your opponents control|target player controls|that player controls))$/, (m) => {
         let list;
         if (/^each/.test(m[1])) {
           const q = /that player controls/.test(m[1]) ? (it.ctxPid || (s.turn && s.turn.pid)) : /target player/.test(m[1]) ? tPlayer() : null;
@@ -4252,7 +4252,32 @@
         if (!lastTok || !lastTok.length) return false;
         for (const k of new Set(lastTok.map((id) => s.cards[id] && s.cards[id].key).filter(Boolean))) if (!/Add \{C\}/.test(s.db[k].text || '')) { s.db[k] = Object.assign({}, s.db[k], { text: ((s.db[k].text || '') + '\nSacrifice this creature: Add {C}.').trim() }); s.dbRev++; }
       }],
-      // « It gains haste / indestructible until end of turn » (Puppeteer Clique, Akiri…)
+      // « It / target attacking creature can't be blocked this turn » (Jin Sakai, Kamiz)
+      [/^(?:it|that creature|target attacking creature|target creature) can't be blocked this turn$/, (m) => {
+        const t = (it.targets || []).find((x) => x.id);
+        const c = /^target/.test(m[0]) ? tCard() : (itCard() || (t && s.cards[t.id]));
+        if (!c) return false;
+        c.kwTemp = Object.assign({}, c.kwTemp, { unblockable: true });
+        L(s, ctrl, `§0 ne peut pas être bloquée ce tour-ci.`, [c.key]);
+      }],
+      // Ninja de la lame silencieuse / Shinobi déchu : regarder la main d'un joueur, il exile le dessus de sa bibliothèque
+      [/^look at (?:that player's|target player's|their) hand$/, () => {
+        const q = it.ctxPid || tPlayer(); if (!q || !s.players[q]) return false;
+        s.players[ctrl].peek = s.players[q].zones.hand.slice();
+        L(s, ctrl, `${pn(s, ctrl)} regarde la main de ${pn(s, q)} (${s.players[q].zones.hand.length} carte(s)).`, [], 'sys');
+      }],
+      [/^(?:that player|they|target player) exiles? the top NW cards? of (?:their|his or her) library$/, (m) => {
+        const q = it.ctxPid || tPlayer(); if (!q) return false;
+        const n = N(m[1], it); lastEx = [];
+        for (let k = 0; k < n && s.players[q].zones.library.length; k++) { const id = s.players[q].zones.library[0]; St().moveCard(s, ctrl, id, { zone: 'exile' }, true); lastEx.push(id); }
+        if (lastEx.length) L(s, ctrl, `${pn(s, q)} exile ${lastEx.length} carte(s) du dessus de sa bibliothèque${lastEx.length ? ' : ' + lastEx.map((_, k) => '§' + k).join(', ') : ''}.`, lastEx.map((id) => s.cards[id].key));
+      }],
+      // « Until end of turn, you may play those cards without paying their mana costs » (Shinobi déchu)
+      [/^(?:until end of turn, )?you may (?:play|cast) (?:it|them|that card|those cards|the exiled cards?) without paying (?:their|its) mana costs?$/, () => {
+        if (!lastEx || !lastEx.length) return false;
+        for (const id of lastEx) { const c = s.cards[id]; if (c) c.mayPlay = { pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, free: true, land: true }; }
+        L(s, ctrl, `${pn(s, ctrl)} peut jouer ${lastEx.length > 1 ? 'ces cartes' : 'cette carte'} sans payer leur coût ce tour-ci (affichée à côté de sa main).`, [], 'sys');
+      }],
       [/^(?:it|that creature|CARDNAME|that token) gains? ([a-z' -]+?)(?: until end of turn)?$/, (m) => {
         const c = itCard() || self(); if (!c) return false;
         const kw = {};

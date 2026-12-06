@@ -418,5 +418,25 @@ t('Effets différés : exiler une carte / dégager des terrains à la fin du tou
   return ex && un ? true : 'effets enregistrés = ' + JSON.stringify((s.delayed || []).map((d) => d.untap || d.to));
 });
 
+// 37. Jin Sakai : « It can't be blocked this turn »
+t('« It can\'t be blocked this turn » (Jin Sakai)', () => {
+  const s = H.game(db);
+  const c = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[c].key, targets: [{ id: c }] }, "It can't be blocked this turn.", s.cards[c]);
+  const kw = MT.Rules.kwOf(s, s.cards[c]);
+  return kw.unblockable ? true : 'mots-clés = ' + JSON.stringify(kw);
+});
+
+// 38. Shinobi déchu : exiler le dessus d'une bibliothèque puis pouvoir jouer ces cartes
+t('« that player exiles the top two cards » puis « you may play those cards » (Shinobi déchu)', () => {
+  const s = H.game(db);
+  for (const n of ['Island', 'Forest', 'Mountain']) H.add(s, 'B', n, 'library');
+  const me = H.add(s, 'A', k('Fallen Shinobi'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', ctxPid: 'B', key: s.cards[me].key, targets: [] }, 'That player exiles the top two cards of their library. Until end of turn, you may play those cards without paying their mana costs.', s.cards[me]);
+  const exil = s.players.B.zones.exile;
+  const jouables = exil.filter((id) => s.cards[id].mayPlay).length;
+  return exil.length === 2 && jouables === 2 ? true : `exilées=${exil.length} (2), jouables=${jouables} (2)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

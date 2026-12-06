@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1526/1747 cartes des 25 decks (87.3 %), 886/1073 cartes uniques (82.6 %).
-187 cartes concernées, 260 problèmes distincts.
+Couverture : 1528/1747 cartes des 25 decks (87.5 %), 887/1073 cartes uniques (82.7 %).
+186 cartes concernées, 255 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -34,10 +34,6 @@ Couverture : 1526/1747 cartes des 25 decks (87.3 %), 886/1073 cartes uniques (82
 
 ## Ephemerate — 2 deck(s)
 - M rebound
-
-## Fallen Shinobi — 2 deck(s)
-- M [déclencheur] that player exiles the top two cards of their library
-- M [déclencheur] until end of turn, you may play those cards without paying their mana costs
 
 ## Fighter Class — 2 deck(s)
 - M [déclencheur] up to one target creature blocks it this combat if able
@@ -98,7 +94,6 @@ Couverture : 1526/1747 cartes des 25 decks (87.3 %), 886/1073 cartes uniques (82
 - M round up each time
 
 ## Silent-Blade Oni — 2 deck(s)
-- M [déclencheur] look at that player's hand
 - M [déclencheur] cast a spell from among those cards without paying its mana cost
 
 ## Super State — 2 deck(s)
@@ -272,7 +267,6 @@ Couverture : 1526/1747 cartes des 25 decks (87.3 %), 886/1073 cartes uniques (82
 - O Each creature you control with toughness greater than its power assigns combat damage equal to its toughness rather than its power.
 
 ## Grenzo, Havoc Raiser — 1 deck(s)
-- M [déclencheur] goad target creature that player controls
 - M [déclencheur] spend mana as though it were mana of any color to cast that spell
 
 ## Halvar, God of Battle // Sword of the Realms — 1 deck(s)
@@ -320,7 +314,6 @@ Couverture : 1526/1747 cartes des 25 decks (87.3 %), 886/1073 cartes uniques (82
 - M [capacité] draw a card for each opponent who lost life this turn
 
 ## Kamiz, Obscura Oculus — 1 deck(s)
-- M [déclencheur] target attacking creature can't be blocked this turn
 - M [déclencheur] choose another attacking creature with lesser power
 
 ## Karumonix, the Rat King — 1 deck(s)
