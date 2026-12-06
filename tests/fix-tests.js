@@ -1249,5 +1249,35 @@ t('Altar of Dementia : meule X cartes, X = force de la créature sacrifiée', ()
   return meules === 3 ? true : `cartes meulées : ${meules} (3)`;
 });
 
+// 105. Donjons : capacités de salle doublées (Hama Pashar, Dungeon Delver)
+t('Hama Pashar : la capacité de salle se déclenche deux fois', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Forest'), 'library');
+  const main0 = s.players.A.zones.hand.length;
+  MT.Rules._fg.enterRoom(s, 'A', 'undercity', 6); // « Archives — Draw a card. »
+  const simple = s.players.A.zones.hand.length - main0;
+  H.add(s, 'A', k('Hama Pashar, Ruin Seeker'), 'battlefield');
+  const main1 = s.players.A.zones.hand.length;
+  MT.Rules._fg.enterRoom(s, 'A', 'undercity', 6);
+  const double = s.players.A.zones.hand.length - main1;
+  return simple === 1 && double === 2 ? true : `sans → ${simple} carte(s) (1), avec Hama → ${double} (2)`;
+});
+
+// 106. Acererak : revient en main tant que la Tombe n'est pas terminée
+t('Acererak : revient en main seulement si la Tombe de l’annihilation est inachevée', () => {
+  const txt = "if you haven't completed Tomb of Annihilation, return CARDNAME to its owner's hand and venture into the dungeon";
+  const s = H.game(db);
+  const ace = H.add(s, 'A', k('Acererak the Archlich'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Acererak the Archlich'), targets: [] }, txt, s.cards[ace]);
+  const enMain = s.players.A.zones.hand.includes(ace);
+  // donjon déjà terminé : il reste en jeu
+  const s2 = H.game(db);
+  const ace2 = H.add(s2, 'A', k('Acererak the Archlich'), 'battlefield');
+  s2.players.A.doneKeys = { tomb: true };
+  MT.Rules._apply(s2, { kind: 'trigger', ctrl: 'A', key: k('Acererak the Archlich'), targets: [] }, txt, s2.cards[ace2]);
+  const reste = s2.players.A.zones.battlefield.includes(ace2);
+  return enMain && reste ? true : `inachevée → en main=${enMain}, terminée → reste en jeu=${reste}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1604/1747 cartes des 25 decks (91.8 %), 945/1073 cartes uniques (88.1 %).
-128 cartes concernées, 180 problèmes distincts.
+Couverture : 1608/1747 cartes des 25 decks (92 %), 947/1073 cartes uniques (88.3 %).
+126 cartes concernées, 177 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -12,17 +12,11 @@ Couverture : 1604/1747 cartes des 25 decks (91.8 %), 945/1073 cartes uniques (88
 ## Curse of Opulence — 2 deck(s)
 - T Whenever enchanted player is attacked, create a Gold token. Each opponent attacking that player does the same.
 
-## Dungeon Delver — 2 deck(s)
-- O Commander creatures you own have "Room abilities of dungeons you own trigger an additional time."
-
 ## Gemstone Caverns — 2 deck(s)
 - O If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with CARDNAME on the battlefield with a luck counter on it. If you do, exile a card from your hand.
 
 ## Grasp of Fate — 2 deck(s)
 - M [déclencheur] for each opponent, exile up to one target nonland permanent that player controls until CARDNAME leaves the battlefield
-
-## Hama Pashar, Ruin Seeker — 2 deck(s)
-- O Room abilities of dungeons you own trigger an additional time.
 
 ## Impulsive Pilferer — 2 deck(s)
 - O Encore {3}{R}
@@ -51,7 +45,6 @@ Couverture : 1604/1747 cartes des 25 decks (91.8 %), 945/1073 cartes uniques (88
 - M [déclencheur] cast a spell from among those cards without paying its mana cost
 
 ## Acererak the Archlich — 1 deck(s)
-- M [déclencheur] if you haven't completed Tomb of Annihilation, return Acererak to its owner's hand and venture into the dungeon
 - M [déclencheur] for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a creature of their choice
 
 ## Ad Nauseam — 1 deck(s)

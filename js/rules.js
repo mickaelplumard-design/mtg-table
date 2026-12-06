@@ -869,6 +869,9 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if (/^Room abilities of dungeons you own trigger an additional time\.?$/i.test(l)
+        || /^Commander creatures you own have "Room abilities of dungeons you own trigger an additional time\."$/i.test(l)) {
+        out.push({ scope: 'self', roomTrigExtra: true }); // Hama Pashar, Dungeon Delver
       } else if ((m = l.match(/^Creatures you don't control get -1\/-1 for each ([a-z]+) counter on (?:them|it)\.?$/i))) {
         out.push({ scope: 'opp', perOwnCtr: m[1].toLowerCase(), p: -1, t: -1, kw: [] }); // Toxrill, the Corrosive
       } else if (/^Each creature you control with toughness greater than its power assigns combat damage equal to its toughness rather than its power\.?$/i.test(l)) {
@@ -4726,6 +4729,20 @@
       [/^until end of turn, you don't lose this mana .+$/, () => {}],      [/^(?:you )?become the monarch$/, () => setMonarch(s, ctrl)],
       [/^target (?:player|opponent) becomes the monarch$/, () => { const t = tPlayer(); if (!t) return false; setMonarch(s, t); }],
       [/^(?:you )?take the initiative$/, () => takeInitiative(s, ctrl)],
+      // « if you haven't completed Tomb of Annihilation, … » (Acererak the Archlich)
+      [/^if you haven't completed ([a-z ]+?), (.+)$/, (m) => {
+        const DKS = { 'tomb of annihilation': 'tomb', 'lost mine of phandelver': 'phandelver', 'dungeon of the mad mage': 'madmage', undercity: 'undercity' };
+        const k = DKS[m[1].toLowerCase().trim()] || Object.keys(DUNGEONS).find((x) => DUNGEONS[x].name.toLowerCase() === m[1].toLowerCase().trim());
+        if (!k) return false;
+        if ((s.players[ctrl].doneKeys || {})[k]) L(s, ctrl, `${DUNGEONS[k].name} est déjà terminé : rien ne se passe.`, [it.key], 'sys');
+        else applyEffects(s, it, m[2], src);
+      }],
+      [/^return CARDNAME to (?:its|their) owner's hand(?: and (.+))?$/, (m) => {
+        const c = self() || (src && s.cards[src.id]); if (!c) return false;
+        St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true);
+        L(s, c.owner, `§0 revient dans la main de son propriétaire.`, [c.key]);
+        if (m[1]) applyEffects(s, it, m[1], src); // la suite est restée collée (même phrase)
+      }],
       [/^(?:you )?venture into the dungeon(?: NW times?)?$/, (m) => { for (let k = 0; k < (m[1] ? N(m[1], it) : 1); k++) venture(s, ctrl); }],
       [/^(?:you )?venture into undercity$/, () => venture(s, ctrl, 'undercity')],
       [/^(?:you )?get the city's blessing$/, () => checkAscend(s, ctrl, true)],
@@ -6868,8 +6885,12 @@
     p.dungeon = { key, room: idx, name: d.name, roomName: r.n };
     L(s, pid, `🗺 ${pn(s, pid)} entre dans « ${r.n} » (${d.name}) : ${r.t}`, [], 'sys');
     applyEffects(s, { ctrl: pid, targets: [], key: null, x: 0 }, r.t, null);
+    if (bfCards(s).some((o) => o.ctrl === pid && info(s.db, o).statics.some((x) => x.roomTrigExtra))) {
+      L(s, pid, `🗺 Une capacité de salle se déclenche une fois de plus (${r.n}).`, [], 'sys');
+      applyEffects(s, { ctrl: pid, targets: [], key: null, x: 0 }, r.t, null);
+    }
     if (!r.next.length) {
-      p.dungeon = null; p.dungeonsDone = (p.dungeonsDone || 0) + 1; fire(s, 'F:DungeonCompleted', { pid });
+      p.dungeon = null; p.dungeonsDone = (p.dungeonsDone || 0) + 1; p.doneKeys = Object.assign({}, p.doneKeys, { [key]: true }); fire(s, 'F:DungeonCompleted', { pid });
       L(s, pid, `🗺 ${pn(s, pid)} a terminé le donjon ${d.name} (${p.dungeonsDone} terminé(s)).`, [], 'sys');
     }
   }
@@ -7963,5 +7984,5 @@
       forgeRun(s, { ctrl: o.ctrl, key: o.key, srcId: o.id, ctxPid: pid, text: '' }, sc, rp.ref, { me: o, lki: [], ti: 0 }); return true; },
     drawWin: (s, pid) => { if (!fgRepls(s, 'draw').some(([o, , rp]) => rp.win && o.ctrl === pid) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return false;
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
-    onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); }, cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
+    onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); }, cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();
