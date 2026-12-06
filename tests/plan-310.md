@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1588/1747 cartes des 25 decks (90.9 %), 930/1073 cartes uniques (86.7 %).
-143 cartes concernées, 195 problèmes distincts.
+Couverture : 1595/1747 cartes des 25 decks (91.3 %), 936/1073 cartes uniques (87.2 %).
+137 cartes concernées, 189 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -49,9 +49,6 @@ Couverture : 1588/1747 cartes des 25 decks (90.9 %), 930/1073 cartes uniques (86
 
 ## Silent-Blade Oni — 2 deck(s)
 - M [déclencheur] cast a spell from among those cards without paying its mana cost
-
-## Super State — 2 deck(s)
-- M [déclencheur] it deals that much damage to each other opponent
 
 ## Acererak the Archlich — 1 deck(s)
 - M [déclencheur] if you haven't completed Tomb of Annihilation, return Acererak to its owner's hand and venture into the dungeon
@@ -381,9 +378,6 @@ Couverture : 1588/1747 cartes des 25 decks (90.9 %), 930/1073 cartes uniques (86
 ## Stuffy Doll — 1 deck(s)
 - O As CARDNAME enters, choose a player.
 
-## Sundering Eruption // Volcanic Fissure — 1 deck(s)
-- M creatures without flying can't block this turn
-
 ## Sunfall — 1 deck(s)
 - M incubate X, where X is the number of creatures exiled this way
 
@@ -430,12 +424,6 @@ Couverture : 1588/1747 cartes des 25 decks (90.9 %), 930/1073 cartes uniques (86
 ## Tiamat — 1 deck(s)
 - M [déclencheur] if you cast it, search your library for up to five Dragon cards not named CARDNAME that each have different names, reveal them, put them into your hand
 
-## Tinder Wall — 1 deck(s)
-- M [capacité] it deals 2 damage to target creature it's blocking
-
-## Tinybones, Trinket Thief — 1 deck(s)
-- M [capacité] each opponent with no cards in hand loses 10 life
-
 ## Torment of Hailfire — 1 deck(s)
 - M repeat the following process X times
 - M each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card
@@ -445,12 +433,6 @@ Couverture : 1588/1747 cartes des 25 decks (90.9 %), 930/1073 cartes uniques (86
 
 ## Triskaidekaphile — 1 deck(s)
 - M [déclencheur] if you have exactly thirteen cards in your hand, you win the game
-
-## Unstoppable Slasher — 1 deck(s)
-- M [déclencheur] they lose half their life, rounded up
-
-## Untimely Malfunction — 1 deck(s)
-- M one or two target creatures can't block this turn
 
 ## Vraska, Betrayal's Sting — 1 deck(s)
 - M [capacité] target creature becomes a Treasure artifact with "{T}, Sacrifice CARDNAME: Add one mana of any color" and loses all other card types and abilities

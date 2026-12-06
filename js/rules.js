@@ -4375,6 +4375,41 @@
         const n = /^x$/i.test(m[1]) ? ((cc && cc.sunN) || 0) : N(m[1], it);
         if (n > 0) loseLife(s, ctrl, n);
       }],
+      // « it deals N damage to target creature it's blocking » (Tinder Wall)
+      [/^(?:it|CARDNAME) deals (NW) damage to target creature (?:it's blocking|blocking it)$/, (m) => {
+        const t = tCard(); if (!t) return false;
+        dealDamage(s, src, ctrl, { id: t.id }, N(m[1], it));
+      }],
+      // « one or two target creatures can't block this turn » (Untimely Malfunction)
+      [/^(?:one or two )?target creatures? can't block this turn$/, () => {
+        const list = (it.targets || []).map((t) => t && t.id && s.cards[t.id] && zoneOf(s, t.id) === 'battlefield' ? s.cards[t.id] : null).filter(Boolean);
+        if (!list.length) return false;
+        for (const c of list) c.kwTemp = Object.assign({}, c.kwTemp, { cantBlock: true });
+        L(s, ctrl, `${list.length} créature(s) ne peuvent pas bloquer ce tour.`, list.map((c) => c.key));
+      }],
+      // « creatures without flying can't block this turn » (Sundering Eruption)
+      [/^creatures without flying can't block this turn$/, () => {
+        let n = 0; for (const c of bfCards(s)) if (isCreature(s.db, c) && !kwOf(s, c).flying) { c.kwTemp = Object.assign({}, c.kwTemp, { cantBlock: true }); n++; }
+        L(s, ctrl, `${n} créature(s) sans le vol ne peuvent pas bloquer ce tour.`, []);
+      }],
+      // « each opponent with no cards in hand loses N life » (Tinybones, Trinket Thief)
+      [/^(?:each opponent|each player) with no cards in hand loses (NW) life$/, (m) => {
+        const who = /each player/.test(m[0]) ? living(s) : opps;
+        let n = 0;
+        for (const q of who) if (!s.players[q].zones.hand.length) { loseLife(s, q, N(m[1], it)); n++; }
+        L(s, ctrl, `${n} joueur(s) sans carte en main perdent ${N(m[1], it)} PV.`, [], 'life');
+      }],
+      // « they lose half their life, rounded up » (Unstoppable Slasher)
+      [/^(?:they|that player) loses? half (?:their|his or her) life,? rounded up$/, () => {
+        const q = it.ctxPid || (lastC && lastC.ctrl); if (!q || !s.players[q]) return false;
+        const n = Math.ceil(s.players[q].life / 2); loseLife(s, q, n);
+        L(s, q, `${pn(s, q)} perd la moitié de ses PV (${n}).`, [], 'life');
+      }],
+      // « it deals that much damage to each other opponent » (Super State)
+      [/^it deals that much damage to each other opponent$/, () => {
+        const n = it.dmg; if (!n) return false;
+        for (const q of opps) dealDamage(s, src, ctrl, { pid: q }, n);
+      }],
       // Cour de l'ambition : « each opponent loses N life unless they discard a card »
       [/^(?:each opponent|that player|target opponent) loses? NW life unless (?:they|that player) discards? a card$/, (m) => {
         const n = N(m[1], it);

@@ -1111,5 +1111,38 @@ t('The Scorpion God : -1/-1 sur une autre créature ciblée', () => {
   return c === 1 ? true : `marqueurs sur la cible : ${c} (1)`;
 });
 
+// 94-97. Lots de phrases simples
+t('Tinder Wall : 2 blessures à la créature qu’il bloque', () => {
+  const s = H.game(db);
+  const mur = H.add(s, 'A', k('Tinder Wall'), 'battlefield');
+  const cible = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Tinder Wall'), targets: [{ id: cible }] }, "it deals 2 damage to target creature it's blocking", s.cards[mur]);
+  return (s.cards[cible].damage || 0) === 2 ? true : `blessures : ${s.cards[cible].damage}`;
+});
+
+t('Untimely Malfunction : les créatures ciblées ne peuvent pas bloquer', () => {
+  const s = H.game(db);
+  const c1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const c2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: k('Untimely Malfunction'), targets: [{ id: c1 }, { id: c2 }] }, "one or two target creatures can't block this turn", null);
+  const ok = !!MT.Rules.kwOf(s, s.cards[c1]).cantBlock && !!MT.Rules.kwOf(s, s.cards[c2]).cantBlock;
+  return ok ? true : 'cantBlock non posé sur les deux cibles';
+});
+
+t('Tinybones : 10 PV perdus si l’adversaire a la main vide', () => {
+  const s = H.game(db);
+  s.players.B.zones.hand = [];
+  const vie = s.players.B.life;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Tinybones, Trinket Thief'), targets: [] }, 'each opponent with no cards in hand loses 10 life', null);
+  return vie - s.players.B.life === 10 ? true : `perdu ${vie - s.players.B.life} (10)`;
+});
+
+t('Unstoppable Slasher : la moitié des PV arrondie au supérieur', () => {
+  const s = H.game(db);
+  s.players.B.life = 31;
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Unstoppable Slasher'), ctxPid: 'B', targets: [] }, 'they lose half their life, rounded up', null);
+  return s.players.B.life === 15 ? true : `PV restants ${s.players.B.life} (15)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
