@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1611/1747 cartes des 25 decks (92.2 %), 949/1073 cartes uniques (88.4 %).
-124 cartes concernées, 175 problèmes distincts.
+Couverture : 1612/1747 cartes des 25 decks (92.3 %), 950/1073 cartes uniques (88.5 %).
+123 cartes concernées, 174 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -92,9 +92,6 @@ Couverture : 1611/1747 cartes des 25 decks (92.2 %), 949/1073 cartes uniques (88
 
 ## Cursed Mirror — 1 deck(s)
 - O As CARDNAME enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste.
-
-## Dakmor Salvage — 1 deck(s)
-- O Dredge 2
 
 ## Dawnhand Dissident — 1 deck(s)
 - O During your turn, you may cast creature spells from among cards you own exiled with CARDNAME by removing three counters from among creatures you control in addition to paying their other costs.

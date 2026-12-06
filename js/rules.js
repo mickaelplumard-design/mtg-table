@@ -935,6 +935,7 @@
       if ((m = l.match(/^Unearth ((?:\{[^}]+\})+)/i))) out.push({ k: 'unearth', cost: m[1] });
       if ((m = l.match(/^Encore ((?:\{[^}]+\})+)/i))) out.push({ k: 'encore', cost: m[1] }); // Encore {3}{R}
       if ((m = l.match(/^Impending (\d+) ?[—-] ?((?:\{[^}]+\})+)/i))) out.push({ k: 'impending', n: +m[1], cost: m[2] }); // Impending 4—{2}{W}{W}
+      if ((m = l.match(/^Dredge (\d+)\b/i))) out.push({ k: 'dredge', n: +m[1] }); // Dredge 2
       if ((m = l.match(/^(Embalm|Eternalize) ((?:\{[^}]+\})+)/i))) out.push({ k: m[1].toLowerCase(), cost: m[2] });
       // Cyclage (« Cycling {2} », « Swampcycling {2} », « Basic landcycling {1} »)
       if ((m = l.match(/^(?:([A-Za-z ]+?)cycling|Cycling) ((?:\{[^}]+\})+)/i))) out.push({ k: 'cycling', cost: m[2], find: m[1] ? m[1].trim().toLowerCase() : null });
@@ -6329,6 +6330,17 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'dredge') { // choix Dredge : meuler et reprendre la carte, ou piocher normalement
+      const P2 = s.players[ch.pid]; if (P2) P2.dredgeAsk = false;
+      if (value === 'none') { if (P2) P2.noDredgeOnce = true; St().draw(s, ch.pid, 1); return true; }
+      const card = s.cards[value];
+      const rm = card && info(s.db, card).rmods.find((m) => m.k === 'dredge');
+      if (!card || !rm) return false;
+      mill(s, ch.pid, rm.n);
+      St().moveCard(s, card.owner, card.id, { zone: 'hand' }, true);
+      L(s, ch.pid, `Dredge ${rm.n} : ${pn(s, ch.pid)} meule ${rm.n} carte(s) et renvoie §0 dans sa main.`, [card.key]);
+      return true;
+    }
     if (o.op === 'detach') { const card = s.cards[value]; if (card) ldetach(s, ch.pid, card); return true; }
     if (o.op === 'ctrRemove') { // « retire jusqu'à N marqueurs » : type choisi
       const card = s.cards[o.id]; const k = String(value);
@@ -8034,6 +8046,20 @@
   MT.Rules = { sba, drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
       const k = fgRepls(s, 'draw').filter(([o, , rp]) => rp.more && o.ctrl === pid && !(rp.nf && first)).length; return k ? 2 ** k - 1 : 0; },
     drawRep: (s, pid) => { // 614.11 : la pioche est remplacée (le joueur choisirait l'ordre ; le premier remplacement s'applique)
+      // Dredge : « if you would draw a card, you may mill N cards instead… » (Dakmor Salvage)
+      { const P = s.players[pid];
+        if (P && s.turn && s.turn.step !== 'mulligan') {
+          if (P.noDredgeOnce) P.noDredgeOnce = false;
+          else {
+            const cands = (P.zones.graveyard || []).filter((id) => s.cards[id] && info(s.db, s.cards[id]).rmods.some((m) => m.k === 'dredge'));
+            if (cands.length && !P.dredgeAsk) {
+              P.dredgeAsk = true;
+              addPick(s, pid, 'Dredge : meuler à la place de piocher ?', cands.concat('none'), { op: 'dredge' }, null, 0,
+                cands.map((id) => `${St().cardName(s, s.cards[id])} — meuler ${info(s.db, s.cards[id]).rmods.find((m) => m.k === 'dredge').n}`).concat('Non, piocher normalement'));
+              return true; // la pioche est suspendue jusqu'au choix
+            }
+          }
+        } }
       const r = fgRepls(s, 'drawRep').find(([o, p]) => fgValid(s, o, p.ValidPlayer, { pid })); if (!r) return false;
       const [o, , rp] = r; const sc = fgScript(s.db[o.copyOf || o.key], info(s.db, o).name); if (!sc) return false;
       L(s, pid, `${pn(s, pid)} ne pioche pas : effet de remplacement de §0.`, [o.key]);

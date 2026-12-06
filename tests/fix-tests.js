@@ -1362,5 +1362,33 @@ t('Impending (Overlord of the Mistmoors) : 4 marqueurs temps, puis créature', (
     : `marqueurs=${n0} (4), pas créature=${pasCreature}, créature après 4 fins de tour=${creature}`;
 });
 
+// 112. Dredge : la pioche est remplacée par meule + retour en main
+t('Dredge 2 (Dakmor Salvage) : meule 2 et revient en main à la place de la pioche', () => {
+  const s = H.game(db);
+  const dak = H.add(s, 'A', k('Dakmor Salvage'), 'graveyard');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'library');
+  s.turn.pid = 'A'; s.turn.step = 'draw';
+  const main = s.players.A.zones.hand.length;
+  MT.State._.draw(s, 'A', 1);
+  const suspendu = s.players.A.zones.hand.length === main && (s.choices || []).length > 0;
+  const ch = (s.choices || [])[0];
+  if (!suspendu || !ch) return `pioche non suspendue (main ${s.players.A.zones.hand.length}) ou pas de choix`;
+  MT.Rules._answerPick(s, ch, dak);
+  const enMain = s.players.A.zones.hand.includes(dak);
+  const meules = s.players.A.zones.graveyard.length;
+  // refus : la pioche a bien lieu, et une seule fois (pas de boucle de questions)
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Dakmor Salvage'), 'graveyard');
+  for (let i = 0; i < 5; i++) H.add(s2, 'A', k('Forest'), 'library');
+  s2.turn.pid = 'A'; s2.turn.step = 'draw';
+  MT.State._.draw(s2, 'A', 1);
+  const ch2 = (s2.choices || [])[0];
+  MT.Rules._answerPick(s2, ch2, 'none');
+  const pioche = s2.players.A.zones.hand.length;
+  const boucle = (s2.choices || []).filter((x) => x !== ch2).length; // le choix déjà répondu reste dans la file du test
+  return enMain && meules === 2 && pioche === 1 && boucle === 0 ? true
+    : `dredge : main=${enMain}, meulées=${meules} (2) | refus : pioché=${pioche} (1), questions restantes=${boucle} (0)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
