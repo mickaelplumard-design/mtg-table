@@ -1594,5 +1594,21 @@ t('Soulless Jailer : bloque l’arrivée depuis le cimetière et les sorts non-c
     : `reste au cimetière=${reste}, lancer refusé=${cast.ok === false} (${cast.why || ''})`;
 });
 
+// 127. Curse of Opulence : jeton Or quand le joueur enchanté est attaqué
+t('Curse of Opulence : le contrôleur crée un jeton Or quand le joueur enchanté est attaqué', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'combat' });
+  s.combat = { attackers: {}, blockers: {}, blocked: {} };
+  const aura = H.add(s, 'A', k('Curse of Opulence'), 'battlefield');
+  s.cards[aura].enchPlayer = 'B';
+  const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const avant = s.players.A.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].token).length;
+  MT.Rules._fg.fire(s, 'attackedP', { pid: 'B', attackers: [atk] });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  H.resolve(s);
+  const jetons = s.players.A.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].token).length - avant;
+  return jetons === 1 ? true : `${jetons} jeton(s) créé(s) (1)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

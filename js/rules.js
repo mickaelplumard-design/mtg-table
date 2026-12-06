@@ -173,6 +173,7 @@
         else { evs.push('allyAttacks'); f.filter = fl; f.another = /another|other/.test(w[1] + (w[2] || '')); f.nontoken = !!w[3]; }
       } else if (/^whenever you attack\b/.test(cond)) evs.push('youAttack');
       if (/^whenever (?:a|an|another) creature an opponent controls attacks?\s*$/.test(cond)) { evs.push('attacks'); f.oppCtl = true; } // Kazuul
+      if (/^whenever enchanted player is attacked$/.test(cond)) { evs.push('attackedP'); f.enchPlayer = true; } // Curse of Opulence
       if ((w = cond.match(/^whenever you cast (?:(?:a|an|your first|your second|your) )?(.*?)spell/))) { evs.push('cast'); f.filter = w[1].trim(); }
       if (/^whenever an opponent casts/.test(cond)) evs.push('oppcast');
       if (/^whenever an opponent draws (a|one or more) cards?/.test(cond)) evs.push('oppdraw');
@@ -2496,6 +2497,8 @@
         { const gm = it.giftAsk && i.text.match(GIFT_RE); if (gm) { const q = it.giftTo && s.players[it.giftTo] && !s.players[it.giftTo].lost ? it.giftTo : null; giftGive(s, it.ctrl, gm[1], q, c.key); } }
         St().placeCard(s, it.cardId, it.ctrl, 'battlefield', tgt ? { x: Math.min(0.94, tgt.x + 0.015), y: Math.max(0, tgt.y - 0.06) } : null);
         if (tgt) c.attachedTo = tgt.id;
+        { const tp = /enchant player/i.test(i.text) && it.targets[0] && it.targets[0].pid; // « Enchant player » (Curse of Opulence)
+          if (tp && s.players[tp] && s.players[tp].lost !== true) { c.enchPlayer = tp; L(s, it.ctrl, `§0 est attaché(e) au joueur ${pn(s, tp)}.`, [c.key]); } }
         if (it.giftAsk) c.giftP = !!it.giftTo;
         if (it.bestow) { c.bestow = true; L(s, c.ctrl, `Bestow : §0 est une aura tant qu'elle est attachée.`, [c.key]); }
         if (c.morphCast) { c.faceDown = true; c.cloaked = c.morphCast === 'disguise'; c.morphCast = null; } // arrive face cachée (déguisement : protection {2})
@@ -4479,6 +4482,12 @@
         }
         L(s, ctrl, `${pn(s, ctrl)} peut payer ce mana comme s'il était de n'importe quelle couleur.`, ids.map((id) => s.cards[id].key));
       }],
+      // « Each opponent attacking that player does the same » (Curse of Opulence) : un jeton Or pour chaque attaquant adverse
+      [/^each opponent attacking that player does the same$/, () => {
+        const q = it.ctxPid; const who = (it.attackers || []).map((id) => s.cards[id] && s.cards[id].ctrl).filter((x) => x && x !== ctrl && x !== q);
+        const uniq = [...new Set(who)];
+        for (const x of uniq) { makeTokens(s, x, Object.assign({ key: 'tok:gold', power: null, toughness: null, img: null }, (typeof NAMED_TOKENS !== 'undefined' && NAMED_TOKENS.gold) || {}), 1); L(s, x, `${pn(s, x)} crée un jeton Or (attaque du joueur enchanté).`, []); }
+      }],
       // « if you're the defending player, … » (Kazuul) : déjà garanti par le déclencheur
       [/^if you(?:['’]| a)re the defending player, (.+)$/, (m) => { applyEffects(s, it, m[1], src); }],
       // « create … unless that creature's controller pays {N} » (Kazuul, tyran des Falaises) : choix proposé à l'attaquant
@@ -6073,6 +6082,7 @@
       case 'selfSac': return !!ctx.card && ctx.card.ctrl === c.ctrl && (!f.filter || matchF(s, ctx.card, f.filter));
       case 'counterOnAny': return !!ctx.card;
       case 'selfDiscard': return !!ctx.pid && ctx.pid === c.ctrl;
+      case 'attackedP': return !!(c.enchPlayer && ctx.pid && c.enchPlayer === ctx.pid);
       case 'attacks': { // « Whenever a creature an opponent controls attacks … if you're the defending player » (Kazuul)
         const o = ctx.card;
         if (f.oppCtl && (!o || o.ctrl === c.ctrl)) return false;
@@ -8021,6 +8031,8 @@
         L(s, pid, `⚔ ${p.name} attaque : ${parts.join(', ')}.`, refs, 'combat');
         startPrio(s);
         for (const id of ids) fire(s, 'attacks', { card: s.cards[id], pid: cb.attackers[id] }); // pid = joueur défenseur (annihilateur)
+        { const dp = new Set(ids.map((id) => cb.attackers[id])); // « whenever enchanted player is attacked » (Curse of Opulence)
+          for (const q of dp) if (q) fire(s, 'attackedP', { pid: q, attackers: ids.filter((id) => cb.attackers[id] === q) }); }
         for (const id of ids) { const x = s.cards[id]; const em = x && info(s.db, x).text.match(/^(If CARDNAME hasn't been exerted this turn, )?you may exert (?:CARDNAME|it) as it attacks\. When you do, (.+?)(?: \(An exerted [^)]*\))?$/im);
           if (em && !(em[1] && x.exertT === s.turn.n)) addAsk(s, x.ctrl, `Épuiser ${St().cardName(s, x)} en attaquant ? (Il ne se dégagera pas lors de ton prochain dégagement.)`, { op: 'exert', id, then: em[2] }, x.key); }
         for (const id of ids) fire(s, 'allyAttacks', { card: s.cards[id] });
