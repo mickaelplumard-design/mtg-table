@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1545/1747 cartes des 25 decks (88.4 %), 900/1073 cartes uniques (83.9 %).
-173 cartes concernées, 236 problèmes distincts.
+Couverture : 1547/1747 cartes des 25 decks (88.6 %), 901/1073 cartes uniques (84 %).
+172 cartes concernées, 233 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -66,10 +66,6 @@ Couverture : 1545/1747 cartes des 25 decks (88.4 %), 900/1073 cartes uniques (83
 ## Opposition Agent — 2 deck(s)
 - O You control your opponents while they're searching their libraries.
 - O While an opponent is searching their library, they exile each card they find. You may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them.
-
-## Pest Infestation — 2 deck(s)
-- M destroy up to X target artifacts and/or enchantments
-- M create twice X 1/1 black and green Pest creature tokens with "When CARDNAME dies, you gain 1 life."
 
 ## Puresteel Paladin — 2 deck(s)
 - O Metalcraft — Equipment you control have equip {0} as long as you control three or more artifacts.
@@ -152,7 +148,6 @@ Couverture : 1545/1747 cartes des 25 decks (88.4 %), 900/1073 cartes uniques (83
 ## Conduit of Worlds — 1 deck(s)
 - M [capacité] choose target nonland permanent card in your graveyard
 - M [capacité] if you haven't cast a spell this turn, you may cast that card
-- M [capacité] you can't cast additional spells this turn
 
 ## Cool but Rude — 1 deck(s)
 - T Whenever you discard a card, this Class deals 2 damage to each opponent.

@@ -659,5 +659,29 @@ t('Chevalier de la fleur blanche : recherche si un adversaire a plus de terrains
   return sr && /Plains/i.test(sr.filter || '') ? true : 'recherche = ' + JSON.stringify(sr && sr.filter);
 });
 
+// 58. Infestation de nuisibles : détruire jusqu'à X artefacts/enchantements, créer 2X jetons
+t('Infestation de nuisibles : « destroy up to X » et « create twice X »', () => {
+  const s = H.game(db);
+  const a1 = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const a2 = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const me = H.add(s, 'A', k('Pest Infestation'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, x: 2, targets: [{ id: a1 }, { id: a2 }] }, 'Destroy up to X target artifacts and/or enchantments.', s.cards[me]);
+  const detruits = !s.players.B.zones.battlefield.includes(a1) && !s.players.B.zones.battlefield.includes(a2);
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, x: 2, targets: [] }, 'Create twice X 1/1 black and green Pest creature tokens with "When this token dies, you gain 1 life."', s.cards[me]);
+  const jetons = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token).length;
+  return detruits && jetons === 4 ? true : `détruits=${detruits} (true), jetons=${jetons} (4 attendus : 2 × X=2)`;
+});
+
+// 59. Puits des mondes : « you can't cast additional spells this turn »
+t("Puits des mondes : plus aucun sort après l'effet", () => {
+  const s = H.game(db);
+  const me = H.add(s, 'A', k('Conduit of Worlds'), 'battlefield');
+  const sp = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  const avant = MT.Rules.castCheck(s, 'A', sp, {});
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, "You can't cast additional spells this turn.", s.cards[me]);
+  const apres = MT.Rules.castCheck(s, 'A', sp, {});
+  return !apres.ok && /plus lancer de sorts/.test(apres.why || '') ? true : `après=${apres.ok} / ${apres.why}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1949,6 +1949,11 @@
     opts = opts || {};
     const c = s.cards[id];
     { const w = c && c.key && s.turn && !isType(s.db, c, 'Land') && fgNoCast(s, pid, c); if (w) return { ok: false, why: w }; }
+    { // « You can't cast additional spells this turn » (Puits des mondes)
+      const PC = s.players[pid];
+      if (PC && PC.noMoreSpellT != null && s.turn && PC.noMoreSpellT === s.turn.n && !isType(s.db, c, 'Land') && !(opts && opts.force))
+        return { ok: false, why: 'Tu ne peux plus lancer de sorts ce tour-ci.' };
+    }
     if (!c || !c.key) return { ok: false, why: 'Carte inconnue.' };
     const loc = St().locate(s, id);
     if (!loc) return { ok: false, why: 'Carte introuvable.' };
@@ -4602,6 +4607,24 @@
       [/^(?:CARDNAME )?deals? NW damage to each creature except (?:for )?(tokens|creatures) you control$/, (m) => {
         const n = N(m[1], it), tok = m[2] === 'tokens';
         for (const c of creaturesOf()) if (!(c.ctrl === ctrl && !!c.token === tok)) dealDamage(s, src, ctrl, { id: c.id }, n);
+      }],
+      // Puits des mondes : « you can't cast additional spells this turn »
+      [/^you can't cast additional spells this turn$/, () => { s.players[ctrl].noMoreSpellT = s.turn ? s.turn.n : null; L(s, ctrl, `${pn(s, ctrl)} ne peut plus lancer de sorts ce tour-ci.`, [], 'sys'); }],
+      // « destroy up to X target artifacts and/or enchantments » (Infestation de nuisibles)
+      [/^destroy up to (?:x|NW) target artifacts? and\/or enchantments?$/, (m) => {
+        const n = m[1] ? N(m[1], it) : (it.x || 0);
+        let k = 0;
+        for (const t of (it.targets || [])) {
+          if (k >= n) break;
+          const c = t.id && s.cards[t.id];
+          if (c && zoneOf(s, c.id) === 'battlefield') { destroy(s, c.id, ctrl); k++; }
+        }
+        L(s, ctrl, `${k} artefact(s)/enchantement(s) détruit(s).`, []);
+      }],
+      // Infestation de nuisibles : « create twice X 1/1 … tokens »
+      [/^(?:you )?create twice x (\d+)\/(\d+) ([a-z and]+?) creature tokens?(?: with (.+?))?$/, (m) => {
+        const n = 2 * (it.x || 0); if (!n) return;
+        makeTokens(s, ctrl, tokenData(n, m[1], m[2], m[3], m[4] && 'with ' + m[4]), n);
       }],
       // Morsure : « target creature you control deals 1 damage to target creature or planeswalker you don't control »
       [/^(target creature you control|CARDNAME|it) deals NW damage to target (?:creature|planeswalker)(?: or planeswalker)? you don't control$/, (m) => {
