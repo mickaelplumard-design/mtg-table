@@ -163,6 +163,9 @@ Le moteur lit le texte Oracle anglais des cartes, aidé par les scripts de carte
 - lot 10 (langage Forge) : effets RemoveCounter, Shuffle, LosesGame, SetLife, AddTurn (tours supplémentaires), FlipCoin, ChooseColor /
   ChoosePlayer / ChooseNumber, ImmediateTrigger (capacité réflexive), RevealHand, TapOrUntap, Explore, Connive, Discover ;
   explorer / conspirer / « take an extra turn » aussi depuis le texte. 72 effets Forge sur 132 utilisés. Couverture : 78,0 %.
+- lot 11 (langage Forge) : effets Play, ChooseCard, SetState (transformer), GenericChoice, CopySpellAbility, Repeat, RemoveFromCombat,
+  ExchangeControl, StoreSVar, Goad (+ « attacks each combat if able » enfin appliqué au combat) ; déclencheurs TapsForMana (mana : sans
+  la pile), Taps, Untaps, Scry, Surveil, Explores, Connive, Proliferate, LosesGame, TurnBegin, RolledDie(Once), Transformed.
 - tour automatique (dégagement, pioche, phases), priorité et pile ;
 - mana : coûts vérifiés et payés automatiquement avec les terrains et sources de mana (hybride, phyrexian, X,
   taxe de commandant), réserve de mana qui se vide à chaque étape ; les cartes jouables sont entourées de vert ;
