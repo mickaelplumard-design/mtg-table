@@ -1032,5 +1032,16 @@ t('Anger : les créatures ont la hâte depuis le cimetière, avec une montagne',
   return sans === false && avec === true ? true : `sans montagne → hâte=${sans}, avec → hâte=${avec}`;
 });
 
+// 87. Classe : la montée au niveau 3 pousse bien sa capacité déclenchée
+t('Cool but Rude : passer au niveau 3 déclenche « cherche une carte »', () => {
+  const s = H.game(db);
+  const cls = H.add(s, 'A', k('Cool but Rude'), 'battlefield');
+  s.cards[cls].level = 2;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Cool but Rude'), targets: [] }, 'Level 3', s.cards[cls]);
+  const lvl = s.cards[cls].level;
+  const it2 = s.stack.find((x) => x.srcId === cls && /search your library/i.test(x.text || ''));
+  return lvl === 3 && it2 ? true : `niveau=${lvl} (3), déclencheur poussé=${!!it2}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

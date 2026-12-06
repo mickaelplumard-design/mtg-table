@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1580/1747 cartes des 25 decks (90.4 %), 922/1073 cartes uniques (85.9 %).
-151 cartes concernées, 204 problèmes distincts.
+Couverture : 1582/1747 cartes des 25 decks (90.6 %), 924/1073 cartes uniques (86.1 %).
+149 cartes concernées, 202 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -99,9 +99,6 @@ Couverture : 1580/1747 cartes des 25 decks (90.4 %), 922/1073 cartes uniques (85
 ## Conduit of Worlds — 1 deck(s)
 - M [capacité] choose target nonland permanent card in your graveyard
 - M [capacité] if you haven't cast a spell this turn, you may cast that card
-
-## Cool but Rude — 1 deck(s)
-- T When this Class becomes level 3, search your library for a card, put it into your hand, shuffle, then discard a card at random.
 
 ## Corrupted Shapeshifter — 1 deck(s)
 - O As CARDNAME enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with vigilance, or a 0/12 creature with defender.
@@ -491,9 +488,6 @@ Couverture : 1580/1747 cartes des 25 decks (90.4 %), 922/1073 cartes uniques (85
 
 ## Winds of Rath — 1 deck(s)
 - M destroy all creatures that aren't enchanted
-
-## Wizard Class — 1 deck(s)
-- T When this Class becomes level 2, draw two cards.
 
 ## World Shaper — 1 deck(s)
 - M [déclencheur] return all land cards from your graveyard to the battlefield tapped

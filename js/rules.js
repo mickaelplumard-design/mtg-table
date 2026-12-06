@@ -5212,7 +5212,7 @@
         if (s.turn && s.players[ctrl] && s.players[ctrl].atkTurn === s.turn.n) { L(s, ctrl, `${pn(s, ctrl)} a attaqué ce tour : rien n'est défaussé.`, [], 'sys'); return; }
         addChoice(s, ctrl, 'discard', m[1] ? N(m[1], it) : 1, null, reason);
       }],
-      [/^(?:you )?discard NW cards? at random$/, (m) => randomDiscard(s, ctrl, N(m[1], it))],
+      [/^(?:then )?(?:you )?discard NW cards? at random$/, (m) => randomDiscard(s, ctrl, N(m[1], it))],
       [/^each (player|opponent) discards NW cards?$/, (m) => { for (const q of m[1] === 'player' ? living(s) : opps) addChoice(s, q, 'discard', N(m[2], it), null, reason); }],
       [/^target (?:player|opponent) discards NW cards?$/, (m) => { const t = tPlayer(); if (!t) return false; addChoice(s, t, 'discard', N(m[1], it), null, reason); }],
       [/^target (?:player|opponent) discards NW cards? at random$/, (m) => { const t = tPlayer(); if (!t) return false; randomDiscard(s, t, N(m[1], it)); }],
@@ -7794,6 +7794,9 @@
     for (let l of lines2(i.text)) {
       if (!l.trim()) continue;
       const l2 = l.replace(/^[A-Z][\w' -]{2,30} — /, '');
+      // « When this Class becomes level N, … » : poussé dynamiquement à la montée de niveau (motif « level N »), pas dans i.trig
+      const lc = l2.match(/^When this Class becomes level \d+, (.+)$/i);
+      if (lc) { out.manual.push(...left(null, '', dry(lc[1])).map((x) => '[niveau] ' + x)); continue; }
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
       if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring) \{|^\/\/$|enters(?: the battlefield)? tapped|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) [+-]1\/[+-]1 counters? on it|^Echo\b|^Dash \{|^Daybound\b|^A deck can have any number of cards named/i.test(l)) continue;
