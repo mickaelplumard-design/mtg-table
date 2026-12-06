@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1619/1747 cartes des 25 decks (92.7 %), 957/1073 cartes uniques (89.2 %).
-116 cartes concernées, 166 problèmes distincts.
+Couverture : 1621/1747 cartes des 25 decks (92.8 %), 958/1073 cartes uniques (89.3 %).
+115 cartes concernées, 165 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -30,9 +30,6 @@ Couverture : 1619/1747 cartes des 25 decks (92.7 %), 957/1073 cartes uniques (89
 ## Opposition Agent — 2 deck(s)
 - O You control your opponents while they're searching their libraries.
 - O While an opponent is searching their library, they exile each card they find. You may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them.
-
-## Rivaz of the Claw — 2 deck(s)
-- M [déclencheur] it gains "When CARDNAME dies, exile it."
 
 ## Saw in Half — 2 deck(s)
 - M if that creature dies this way, its controller creates two tokens that are copies of that creature, except their power is half that creature's power and their toughness is half that creature's toughness

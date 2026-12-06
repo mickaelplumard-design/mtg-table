@@ -1536,5 +1536,17 @@ t('Devour land (Famished Worldsire) : le choix porte sur tes terrains', () => {
   return aTerrains ? true : `options proposées : ${JSON.stringify(opts).slice(0, 120)}`;
 });
 
+// 124. « When CARDNAME dies, exile it. » accordé (Rivaz of the Claw)
+t('Rivaz : la créature qui meurt est exilée au lieu d’aller au cimetière', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Rivaz of the Claw'), ctxId: cre, targets: [] }, 'it gains "When CARDNAME dies, exile it."', s.cards[cre]);
+  const pose = s.cards[cre].diesExile === true;
+  MT.State._.moveCard(s, 'A', cre, { zone: 'graveyard' }, true);
+  const exile = s.players.A.zones.exile.includes(cre);
+  return pose && exile ? true : `marque posée=${pose}, exilée=${exile}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

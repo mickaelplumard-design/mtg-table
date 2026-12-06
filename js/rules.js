@@ -4468,6 +4468,12 @@
         }
         L(s, ctrl, `${pn(s, ctrl)} peut payer ce mana comme s'il était de n'importe quelle couleur.`, ids.map((id) => s.cards[id].key));
       }],
+      // « it gains "When CARDNAME dies, exile it." » (Rivaz of the Claw)
+      [/^it gains "when CARDNAME dies, exile it\."$/, () => {
+        const c = refCard() || lastC; if (!c) return false;
+        c.diesExile = true;
+        L(s, ctrl, `§0 : quand elle meurt, elle est exilée.`, [c.key]);
+      }],
       // « CARDNAME escapes with three +1/+1 counters on it » (Chainweb Aracnir)
       [/^CARDNAME escapes with (NW) \+1\/\+1 counters? on it$/, (m) => {
         const c = self() || (src && s.cards[src.id]); if (!c) return false;
@@ -6872,6 +6878,12 @@
       if (c.reanim) { const r = c.reanim; c.reanim = null; pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'Le contrôleur de la créature la sacrifie', cond: 'quitte le champ de bataille', op: 'reanimSac', rid: r, needT: false, nT: 0 }); if (s.prio) startPrio(s, s.turn.pid); }
       if (c.earthRet && (to === 'graveyard' || to === 'exile')) { c.earthRet = false; St().moveCard(s, c.owner, c.id, { zone: 'battlefield', pid: c.owner }, true); c.tapped = true; L(s, c.owner, `§0 revient sur le champ de bataille engagé(e) (terrabattement).`, [c.key]); return; }
       if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; }
+      if (to === 'graveyard' && c.diesExile) { // « When CARDNAME dies, exile it. » (accordé par Rivaz)
+        c.diesExile = false;
+        St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true);
+        L(s, c.owner, `§0 est exilée au lieu d'aller au cimetière.`, [c.key]);
+        return;
+      }
       if (to === 'graveyard') { fire(s, 'dies', { card: c }); fire(s, 'creatureDies', { card: c, wasCreature }); }
       // Persistance / Sans mort : revient avec un marqueur -1/-1 / +1/+1 s'il n'en avait pas
       if (to === 'graveyard' && wasCreature && !c.token && s.cards[c.id]) {
