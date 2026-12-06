@@ -369,5 +369,31 @@ t("Rev : regarder le dessus adverse puis exiler face cachée", () => {
     : `exil B=${s.players.B.zones.exile.includes(top)}, face cachée=${s.cards[top].faceDown}`;
 });
 
+// 32. Ob Nixilis : « you gain 1 life for each creature destroyed this way »
+t('« you gain N life for each creature destroyed this way » (Ob Nixilis)', () => {
+  const s = H.game(db); s.players.A.life = 20;
+  const a = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[a].tapped = true;
+  const b = H.add(s, 'B', k('Hill Giant'), 'battlefield'); s.cards[b].tapped = true;
+  const me = H.add(s, 'A', k('Ob Nixilis, the Ascended'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Destroy all tapped creatures your opponents control. You gain 1 life for each creature destroyed this way.', s.cards[me]);
+  return s.players.A.life === 22 ? true : 'vie A = ' + s.players.A.life + ' (22 attendu)';
+});
+
+// 33. Rempart martial : « If X is 5 or more, destroy all other creatures »
+t('« If X is 5 or more, destroy all other creatures » (Rempart martial)', () => {
+  const s = H.game(db);
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const me = H.add(s, 'A', k('Martial Coup'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, x: 5, targets: [] }, 'If X is 5 or more, destroy all other creatures.', s.cards[me]);
+  const tous = !s.players.A.zones.battlefield.includes(mine) && !s.players.B.zones.battlefield.includes(theirs);
+  // avec X = 3, rien ne doit être détruit
+  const s2 = H.game(db);
+  const m2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s2, { kind: 'spell', ctrl: 'A', key: k('Martial Coup'), x: 3, targets: [] }, 'If X is 5 or more, destroy all other creatures.', null);
+  const garde = s2.players.A.zones.battlefield.includes(m2);
+  return tous && garde ? true : `X=5 détruit=${tous} (true), X=3 garde=${garde} (true)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

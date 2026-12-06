@@ -4257,6 +4257,18 @@
         s.cards[id].faceDown = true; s.players[ctrl].peek = [];
         L(s, ctrl, `§0 est exilée face cachée.`, [s.cards[id].key]);
       }],
+      // Rempart martial : « destroy all other creatures »
+      [/^destroy all other creatures$/, () => {
+        let n = 0;
+        for (const c of creaturesOf()) if (!src || c.id !== src.id) { destroy(s, c.id, ctrl); n++; }
+        it.destroyed = (it.destroyed || 0) + n;
+      }],
+      // Ob Nixilis : « you gain 1 life for each creature destroyed this way »
+      [/^you gain NW life for each creature destroyed this way$/, (m) => {
+        const k = N(m[1], it) * (it.destroyed || 0);
+        if (!k) { L(s, ctrl, `Aucune créature détruite : aucun PV gagné.`, [], 'sys'); return; }
+        gainLife(s, ctrl, k); L(s, ctrl, `${pn(s, ctrl)} gagne ${k} PV (${it.destroyed} créature(s) détruite(s)).`, [], 'life');
+      }],
       [/^untap all creatures you control$/,() => { for (const o of bfCards(s)) if (o.ctrl === ctrl && isCreature(s.db, o)) o.tapped = false; L(s, ctrl, `${pn(s, ctrl)} dégage ses créatures.`); }],
       [/^(?:you )?discover (NW|x)$/, (m) => revealUntil(s, ctrl, N(m[1], it), it.key, 'discover')],
       [/^(?:that token|those tokens|the tokens?) gains? ([a-z ,]+?)(?: until end of turn)?$/, (m) => {
@@ -4845,6 +4857,7 @@
       [/^destroy all tapped creatures your opponents control$/, () => {
         let n = 0;
         for (const c of creaturesOf()) if (c.ctrl !== ctrl && c.tapped) { destroy(s, c.id, ctrl); n++; }
+        it.destroyed = (it.destroyed || 0) + n;
         L(s, ctrl, `${n} créature(s) engagée(s) adverse(s) détruite(s).`, []);
       }],
       [/^(?:you )?discard (?:a|NW) cards? unless you attacked this turn$/, (m) => {
@@ -5043,6 +5056,14 @@
         const me2 = src && s.cards[src.id];
         if (!me2 || !!me2.tapped !== !cond[1]) continue;
         sent = cond[2];
+      }
+      // « If X is 5 or more, … » (Rempart martial)
+      const xc = sent.match(/^if x is (\d+) or (more|less), (.+)$/i);
+      if (xc && it.dry) sent = xc[3];
+      else if (xc) {
+        const v = it.x || 0;
+        if (/more/.test(xc[2]) ? v < +xc[1] : v > +xc[1]) continue;
+        sent = xc[3];
       }
       if (/^(?:you may )?search your library for /i.test(sent)) { if (!it.dry) startSearch(s, ctrl, sent, it); continue; }
       // Sorts « Choose a creature type / a color. … » : on demande, puis la suite est appliquée avec le choix

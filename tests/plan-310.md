@@ -1,10 +1,9 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1516/1747 cartes des 25 decks (86.8 %), 878/1073 cartes uniques (81.8 %).
-195 cartes concernées, 282 problèmes distincts.
+Couverture : 1524/1747 cartes des 25 decks (87.2 %), 884/1073 cartes uniques (82.4 %).
+189 cartes concernées, 264 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
-- M [déclencheur] sacrifice an artifact, creature, enchantment, land, or planeswalker
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
 - M [déclencheur] for each opponent who doesn't, that player loses 2 life
 
@@ -14,11 +13,6 @@ Couverture : 1516/1747 cartes des 25 decks (86.8 %), 878/1073 cartes uniques (81
 
 ## Training Grounds — 3 deck(s)
 - O Activated abilities of creatures you control cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana.
-
-## Urza's Saga — 3 deck(s)
-- O I — This Saga gains "{T}: Add {C}."
-- O II — This Saga gains "{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'CARDNAME gets +1/+1 for each artifact you control.'"
-- O III — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.
 
 ## Arcane Lighthouse — 2 deck(s)
 - M [capacité] until end of turn, creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud
@@ -240,11 +234,6 @@ Couverture : 1516/1747 cartes des 25 decks (86.8 %), 878/1073 cartes uniques (81
 ## Eldritch Evolution — 1 deck(s)
 - M put that card onto the battlefield
 
-## Elspeth Conquers Death — 1 deck(s)
-- O I — Exile target permanent an opponent controls with mana value 3 or greater.
-- O II — Noncreature spells your opponents cast cost {2} more to cast until your next turn.
-- O III — Return target creature or planeswalker card from your graveyard to the battlefield. Put a +1/+1 counter or a loyalty counter on it.
-
 ## Entropic Battlecruiser — 1 deck(s)
 - T Whenever this Spacecraft attacks, each opponent discards a card. Each opponent who can't loses 3 life.
 
@@ -334,7 +323,6 @@ Couverture : 1516/1747 cartes des 25 decks (86.8 %), 878/1073 cartes uniques (81
 ## Kamiz, Obscura Oculus — 1 deck(s)
 - M [déclencheur] target attacking creature can't be blocked this turn
 - M [déclencheur] choose another attacking creature with lesser power
-- M [déclencheur] that creature gains double strike until end of turn
 
 ## Karumonix, the Rat King — 1 deck(s)
 - M [déclencheur] put the revealed cards into your hand
@@ -392,9 +380,6 @@ Couverture : 1516/1747 cartes des 25 decks (86.8 %), 878/1073 cartes uniques (81
 ## Mari, the Killing Quill — 1 deck(s)
 - O Assassins, Mercenaries, and Rogues you control have deathtouch and "Whenever CARDNAME deals combat damage to a player, you may remove a hit counter from a card that player owns in exile. If you do, draw a card and create two Treasure tokens."
 
-## Martial Coup — 1 deck(s)
-- M if X is 5 or more, destroy all other creatures
-
 ## Mikaeus, the Unhallowed — 1 deck(s)
 - O Other non-Human creatures you control get +1/+1 and have undying.
 
@@ -424,7 +409,6 @@ Couverture : 1516/1747 cartes des 25 decks (86.8 %), 878/1073 cartes uniques (81
 - M [déclencheur] put that card onto the battlefield and the rest on the bottom of your library in a random order
 
 ## Ob Nixilis, the Ascended — 1 deck(s) (pas de script Forge)
-- M [déclencheur] you gain 1 life for each creature destroyed this way
 - M [déclencheur] if you gained life this turn, create a 4/4 white Angel creature token with flying
 
 ## Oft-Nabbed Goat — 1 deck(s)
@@ -450,10 +434,6 @@ Couverture : 1516/1747 cartes des 25 decks (86.8 %), 878/1073 cartes uniques (81
 ## Persistent Constrictor — 1 deck(s)
 - M [déclencheur] you put a -1/-1 counter on up to one target creature they control
 
-## Plaguecrafter — 1 deck(s)
-- M [déclencheur] each player sacrifices a creature or planeswalker of their choice
-- M [déclencheur] each player who can't discards a card
-
 ## Planetary Annihilation — 1 deck(s)
 - M each player chooses six lands they control
 - M each player sacrifices the rest
@@ -464,7 +444,6 @@ Couverture : 1516/1747 cartes des 25 decks (86.8 %), 878/1073 cartes uniques (81
 
 ## Puppeteer Clique — 1 deck(s)
 - M [déclencheur] put target creature card from an opponent's graveyard onto the battlefield under your control
-- M [déclencheur] it gains haste
 - M [déclencheur] at the beginning of your next end step, exile it
 
 ## Ram Through — 1 deck(s)
@@ -476,10 +455,6 @@ Couverture : 1516/1747 cartes des 25 decks (86.8 %), 878/1073 cartes uniques (81
 
 ## Reflector Mage — 1 deck(s)
 - M [déclencheur] that creature's owner can't cast spells with the same name as that creature until your next turn
-
-## Rev, Tithe Extractor — 1 deck(s)
-- M [déclencheur] look at the top card of that player's library
-- M [déclencheur] exile it face down
 
 ## Ripples of Undeath — 1 deck(s)
 - M [déclencheur] you may pay {1} and 3 life
@@ -548,11 +523,6 @@ Couverture : 1516/1747 cartes des 25 decks (86.8 %), 878/1073 cartes uniques (81
 
 ## Stuffy Doll — 1 deck(s)
 - O As CARDNAME enters, choose a player.
-
-## Summon: Primal Odin — 1 deck(s)
-- O I — Gungnir — Destroy target creature an opponent controls.
-- O II — Zantetsuken — CARDNAME gains "Whenever CARDNAME deals combat damage to a player, that player loses the game."
-- O III — Hall of Sorrow — Draw two cards. Each player loses 2 life.
 
 ## Sundering Eruption // Volcanic Fissure — 1 deck(s)
 - M creatures without flying can't block this turn
