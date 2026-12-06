@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1629/1747 cartes des 25 decks (93.2 %), 963/1073 cartes uniques (89.7 %).
-110 cartes concernées, 160 problèmes distincts.
+Couverture : 1631/1747 cartes des 25 decks (93.4 %), 964/1073 cartes uniques (89.8 %).
+109 cartes concernées, 159 problèmes distincts.
 
 ## Gemstone Caverns — 2 deck(s)
 - O If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with CARDNAME on the battlefield with a luck counter on it. If you do, exile a card from your hand.
@@ -14,9 +14,6 @@ Couverture : 1629/1747 cartes des 25 decks (93.2 %), 963/1073 cartes uniques (89
 
 ## Mox Diamond — 2 deck(s)
 - O If CARDNAME would enter, you may discard a land card instead. If you do, put CARDNAME onto the battlefield. If you don't, put it into its owner's graveyard.
-
-## Nashi, Moon Sage's Scion — 2 deck(s)
-- M [déclencheur] if you cast a spell this way, pay life equal to its mana value rather than paying its mana cost
 
 ## Opposition Agent — 2 deck(s)
 - O You control your opponents while they're searching their libraries.

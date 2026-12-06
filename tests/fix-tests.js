@@ -1642,5 +1642,15 @@ t('Chrome Mox : seules les cartes non-artefact et non-terrain sont proposées', 
   return s.players.A.zones.exile.includes(cre) ? true : 'la carte n’a pas été exilée';
 });
 
+// 130. Nashi : la carte exilée se lance en payant des PV au lieu du mana
+t('Nashi : la carte exilée porte le mode « payer des PV = valeur de mana »', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const ex = H.add(s, 'A', k('Grizzly Bears'), 'exile');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k("Nashi, Moon Sage's Scion"), lastEx: [ex], targets: [] }, 'if you cast a spell this way, pay life equal to its mana value rather than paying its mana cost', null);
+  const mp = s.cards[ex].mayPlay || {};
+  return mp.lifeMV === true && mp.pid === 'A' ? true : `mayPlay=${JSON.stringify(mp)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

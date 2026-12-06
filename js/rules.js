@@ -4494,6 +4494,13 @@
         }
         L(s, ctrl, `${pn(s, ctrl)} peut payer ce mana comme s'il était de n'importe quelle couleur.`, ids.map((id) => s.cards[id].key));
       }],
+      // « if you cast a spell this way, pay life equal to its mana value rather than paying its mana cost » (Nashi)
+      [/^if you cast a spell this way, pay life equal to its mana value rather than paying its mana cost$/, () => {
+        const ids = (it.lastEx || []).filter((id) => s.cards[id]);
+        if (!ids.length) return false;
+        for (const id of ids) s.cards[id].mayPlay = Object.assign({ pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, land: false }, s.cards[id].mayPlay || {}, { lifeMV: true });
+        L(s, ctrl, `§0 se lance en payant des PV égaux à sa valeur de mana.`, ids.map((id) => s.cards[id].key));
+      }],
       // « exile a nonartifact, nonland card from your hand » (Chrome Mox, empreinte)
       [/^exile a nonartifact, nonland card from your hand$/, () => {
         const P = s.players[ctrl]; if (!P) return false;
