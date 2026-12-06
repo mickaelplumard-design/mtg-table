@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1532/1747 cartes des 25 decks (87.7 %), 891/1073 cartes uniques (83 %).
-182 cartes concernées, 248 problèmes distincts.
+Couverture : 1534/1747 cartes des 25 decks (87.8 %), 893/1073 cartes uniques (83.2 %).
+180 cartes concernées, 246 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -325,9 +325,6 @@ Couverture : 1532/1747 cartes des 25 decks (87.7 %), 891/1073 cartes uniques (83
 ## Koth, the Geomancer — 1 deck(s) (pas de script Forge)
 - M [déclencheur] if that land is a Mountain, add {R}
 
-## Kulrath Knight — 1 deck(s)
-- O Creatures your opponents control with counters on them can't attack or block.
-
 ## Lagomos, Hand of Hatred — 1 deck(s)
 - M [capacité] activate only if five or more creatures died this turn
 
@@ -356,9 +353,6 @@ Couverture : 1532/1747 cartes des 25 decks (87.7 %), 891/1073 cartes uniques (83
 
 ## Mari, the Killing Quill — 1 deck(s)
 - O Assassins, Mercenaries, and Rogues you control have deathtouch and "Whenever CARDNAME deals combat damage to a player, you may remove a hit counter from a card that player owns in exile. If you do, draw a card and create two Treasure tokens."
-
-## Mikaeus, the Unhallowed — 1 deck(s)
-- O Other non-Human creatures you control get +1/+1 and have undying.
 
 ## Minthara, Merciless Soul — 1 deck(s)
 - O CARDNAME has ward {X}, where X is the number of experience counters you have.

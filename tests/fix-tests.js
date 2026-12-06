@@ -510,5 +510,31 @@ t('« Enchanted creature has base power and toughness 9/9 » (Super State)', () 
     : `force/endurance = ${p.p}/${p.t} (11/11), vol=${!!kw.flying}, piétinement=${!!kw.trample}`;
 });
 
+// 45. Chevalier de Kulrath : « Creatures your opponents control with counters on them can't attack or block »
+t("Kulrath : créatures adverses avec marqueurs ne peuvent ni attaquer ni bloquer", () => {
+  const s = H.game(db);
+  const a = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[a].counters = { '+1/+1': 1 };
+  const b = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  H.add(s, 'A', k('Kulrath Knight'), 'battlefield');
+  const kA = MT.Rules.kwOf(s, s.cards[a]), kB = MT.Rules.kwOf(s, s.cards[b]);
+  return kA.cantBlock && kA.defender && !kB.cantBlock && !kB.defender ? true
+    : `avec marqueurs: block=${!!kA.cantBlock} attack=${!!kA.defender} ; sans: block=${!!kB.cantBlock} attack=${!!kB.defender}`;
+});
+
+// 46. Mikaeus : « Other non-Human creatures you control get +1/+1 and have undying »
+t('« Other non-Human creatures you control get +1/+1 and have undying » (Mikaeus)', () => {
+  const s = H.game(db);
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const human = H.add(s, 'A', k('Mother of Runes'), 'battlefield'); // Humain
+  H.add(s, 'A', k('Mikaeus, the Unhallowed'), 'battlefield');
+  const pOurs = MT.Rules.pt(s, s.cards[ours]), pHum = MT.Rules.pt(s, s.cards[human]);
+  const kOurs = MT.Rules.kwOf(s, s.cards[ours]);
+  // mourir avec le sans-mort accordé : la créature revient avec un marqueur +1/+1
+  MT.State._.moveCard(s, 'A', ours, { zone: 'graveyard' }, true);
+  const revenu = s.players.A.zones.battlefield.includes(ours) && ((s.cards[ours].counters || {})['+1/+1'] || 0) === 1;
+  return pOurs.p === 3 && pOurs.t === 3 && kOurs.undying && pHum.p === 1 && revenu ? true
+    : `ours=${pOurs.p}/${pOurs.t} (3/3), humain=${pHum.p} (1), undying=${!!kOurs.undying}, revient=${revenu}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

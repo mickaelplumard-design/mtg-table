@@ -12,7 +12,7 @@
   };
   const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
   const KW = ['flying', 'reach', 'vigilance', 'trample', 'deathtouch', 'lifelink', 'first strike', 'double strike', 'menace', 'indestructible',
-    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'dethrone', 'melee', 'myriad', 'flanking', 'mentor', 'enlist', 'skulk', 'shadow', 'horsemanship', 'split second'];
+    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'dethrone', 'melee', 'myriad', 'flanking', 'mentor', 'enlist', 'skulk', 'shadow', 'horsemanship', 'split second', 'undying', 'persist'];
   const KW_FR = { shadow: 'ombre', horsemanship: 'équitation', toxic: 'toxique', flying: 'vol', reach: 'portée', vigilance: 'vigilance', trample: 'piétinement', deathtouch: 'contact mortel', lifelink: 'lien de vie',
     'first strike': 'initiative', 'double strike': 'double initiative', menace: 'menace', indestructible: 'indestructible', haste: 'célérité',
     defender: 'défenseur', infect: 'infection', hexproof: 'défense talismanique', shroud: 'linceul', flash: 'flash', wither: 'flétrissure', prowess: 'prouesse', fear: 'peur', intimidate: 'intimidation' };
@@ -828,12 +828,18 @@
       if ((m = l.match(/^Each (legendary|token) creature you control gets ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', sub: m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(), p: +m[2], t: +m[3], kw: [] }); continue; }
       if ((m = l.match(/^(Other )?creatures you control with (\w+) get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', other: !!m[1], withKw: m[2].toLowerCase(), p: +m[3], t: +m[4], kw: [] }); continue; }
       const color = (w) => /^(white|blue|black|red|green|colorless|multicolored|nontoken|token|attacking|blocking|tapped|untapped|legendary)$/i.test(w || '');
-      if ((m = l.match(/^(Other )?(?:(\w+) )?creatures you control get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?$/i))) {
+      if ((m = l.match(/^(Other )?(?:([A-Za-z-]+) )?creatures you control get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?$/i))) {
         if (!color(m[2])) out.push({ scope: 'you', other: !!m[1], sub: m[2] || null, p: +m[3], t: +m[4], kw: m[5] ? kwList(m[5]) : [] });
-      } else if ((m = l.match(/^(Other )?(?:(\w+) )?creatures you control have ([a-z ,]+)$/i))) {
+      } else if ((m = l.match(/^(Other )?(?:([A-Za-z-]+) )?creatures you control have ([a-z ,]+)$/i))) {
         if (!color(m[2])) out.push({ scope: 'you', other: !!m[1], sub: m[2] || null, p: 0, t: 0, kw: kwList(m[3]) });
       } else if ((m = l.match(/^(Other )?([A-Z][a-z]+?)s you control (?:get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?|have ([a-z ,]+))$/)) && !/^(Creature|Permanent|Land|Artifact|Enchantment|Token|Spell)$/.test(m[2])) {
         out.push({ scope: 'you', other: !!m[1], sub: m[2], p: m[3] ? +m[3] : 0, t: m[4] ? +m[4] : 0, kw: kwList(m[5] || m[6] || '') });
+      } else if ((m = l.match(/^Creatures your opponents control with counters on them can't attack or block$/i))) {
+        out.push({ scope: 'opp', withCounters: true, p: 0, t: 0, kw: ['defender', 'cantBlock'] });
+      } else if ((m = l.match(/^Creatures your opponents control with counters on them can't attack$/i))) {
+        out.push({ scope: 'opp', withCounters: true, p: 0, t: 0, kw: ['defender'] });
+      } else if ((m = l.match(/^Creatures your opponents control with counters on them can't block$/i))) {
+        out.push({ scope: 'opp', withCounters: true, p: 0, t: 0, kw: ['cantBlock'] });
       } else if ((m = l.match(/^Creatures your opponents control get ([+-]\d+)\/([+-]\d+)$/i))) {
         out.push({ scope: 'opp', p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^All creatures get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?$/i))) {
@@ -1071,11 +1077,12 @@
         }
         if (st.scope === 'att') ok = o.attachedTo === c.id;
         else if (!cre) ok = false;
-        else if (st.scope === 'you') ok = o.ctrl === c.ctrl && !(st.other && o === c) && (!st.sub || new RegExp('\\b' + st.sub + '\\b', 'i').test(info(s.db, c).type));
+        else if (st.scope === 'you') ok = o.ctrl === c.ctrl && !(st.other && o === c) && (!st.sub || (/^non-/.test(st.sub) ? !new RegExp('\\b' + st.sub.slice(4) + '\\b', 'i').test(info(s.db, c).type) : new RegExp('\\b' + st.sub + '\\b', 'i').test(info(s.db, c).type)));
         else if (st.scope === 'opp') ok = o.ctrl !== c.ctrl;
         else if (st.scope === 'all') ok = true;
         if (ok && st.withKw) ok = !!(info(s.db, c).kw[st.withKw] || (c.kwTemp || {})[st.withKw]);
         if (ok && st.attCond) ok = bfCards(s).some((o2) => o2.attachedTo === c.id); // « créatures enchantées ou équipées »
+        if (ok && st.withCounters) ok = Object.keys(c.counters || {}).some((k) => (c.counters[k] || 0) > 0); // « avec des marqueurs »
         if (!ok) continue;
         if (st.setP != null) { r.setP = st.setP; r.setT = st.setT; }
         if (st.perAtt) { // « +2/+0 pour chaque équipement attaché »
@@ -6258,7 +6265,8 @@
       // Persistance / Sans mort : revient avec un marqueur -1/-1 / +1/+1 s'il n'en avait pas
       if (to === 'graveyard' && wasCreature && !c.token && s.cards[c.id]) {
         const rm2 = info(s.db, c).rmods; const lc = c.lastCounters || {};
-        const k = rm2.some((m) => m.k === 'persist') && !(lc['-1/-1'] > 0) ? '-1/-1' : rm2.some((m) => m.k === 'undying') && !(lc['+1/+1'] > 0) ? '+1/+1' : null;
+        let kk = {}; try { kk = kwOf(s, c) || {}; } catch (e) { kk = {}; } // sans mort / persistance accordés par une statique (Mikaeus)
+        const k = (rm2.some((m) => m.k === 'persist') || kk.persist) && !(lc['-1/-1'] > 0) ? '-1/-1' : (rm2.some((m) => m.k === 'undying') || kk.undying) && !(lc['+1/+1'] > 0) ? '+1/+1' : null;
         if (k) {
           St().moveCard(s, c.owner, c.id, { zone: 'battlefield', pid: c.owner }, true);
           c.counters[k] = (c.counters[k] || 0) + 1;
