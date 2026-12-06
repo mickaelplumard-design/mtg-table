@@ -1,10 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1627/1747 cartes des 25 decks (93.1 %), 962/1073 cartes uniques (89.7 %).
-111 cartes concernées, 161 problèmes distincts.
-
-## Chrome Mox — 2 deck(s)
-- M [déclencheur] exile a nonartifact, nonland card from your hand
+Couverture : 1629/1747 cartes des 25 decks (93.2 %), 963/1073 cartes uniques (89.7 %).
+110 cartes concernées, 160 problèmes distincts.
 
 ## Gemstone Caverns — 2 deck(s)
 - O If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with CARDNAME on the battlefield with a luck counter on it. If you do, exile a card from your hand.

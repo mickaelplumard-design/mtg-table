@@ -1627,5 +1627,20 @@ t('Commander’s Plate : protection sur les couleurs hors identité du commandan
   return ok && v.p >= 5 ? true : `protections : ${Object.keys(kwo).filter((x) => x.startsWith('pro:')).join(',')} | ${v.p}/${v.t}`;
 });
 
+// 129. Chrome Mox : exiler une carte non-artefact, non-terrain de la main
+t('Chrome Mox : seules les cartes non-artefact et non-terrain sont proposées', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const land = H.add(s, 'A', k('Forest'), 'hand');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Chrome Mox'), targets: [] }, 'exile a nonartifact, nonland card from your hand', null);
+  const ch = (s.choices || []).find((x) => x.op && x.op.op === 'exileHandPick');
+  if (!ch) return 'aucun choix proposé';
+  const opts = (ch.items || []).map((o) => o.v);
+  if (!opts.includes(cre) || opts.includes(land)) return `options : ${JSON.stringify(opts.length)} (attendu : la créature seule)`;
+  MT.Rules._answerPick(s, ch, cre);
+  return s.players.A.zones.exile.includes(cre) ? true : 'la carte n’a pas été exilée';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

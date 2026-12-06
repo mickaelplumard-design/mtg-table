@@ -4494,6 +4494,14 @@
         }
         L(s, ctrl, `${pn(s, ctrl)} peut payer ce mana comme s'il était de n'importe quelle couleur.`, ids.map((id) => s.cards[id].key));
       }],
+      // « exile a nonartifact, nonland card from your hand » (Chrome Mox, empreinte)
+      [/^exile a nonartifact, nonland card from your hand$/, () => {
+        const P = s.players[ctrl]; if (!P) return false;
+        const cands = P.zones.hand.filter((id) => s.cards[id] && !isType(s.db, s.cards[id], 'Artifact') && !isType(s.db, s.cards[id], 'Land'));
+        if (!cands.length) return false;
+        addPick(s, ctrl, `Exiler une carte non-artefact et non-terrain de ta main ?`, cands.concat('none'), { op: 'exileHandPick' },
+          it.key, 0, cands.map((id) => St().cardName(s, s.cards[id])).concat('Non, ne rien exiler'));
+      }],
       // « Each opponent attacking that player does the same » (Curse of Opulence) : un jeton Or pour chaque attaquant adverse
       [/^each opponent attacking that player does the same$/, () => {
         const q = it.ctxPid; const who = (it.attackers || []).map((id) => s.cards[id] && s.cards[id].ctrl).filter((x) => x && x !== ctrl && x !== q);
@@ -6478,6 +6486,14 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'exileHandPick') { // « exile a nonartifact, nonland card from your hand »
+      if (value === 'none') return true;
+      const card = s.cards[value];
+      if (!card) return false;
+      St().moveCard(s, ch.pid, card.id, { zone: 'exile' }, true);
+      L(s, ch.pid, `§0 est exilée de la main.`, [card.key]);
+      return true;
+    }
     if (o.op === 'payUnless') { // choix : payer le coût, ou laisser l'effet avoir lieu
       let paid = false;
       if (value === 'pay') {
