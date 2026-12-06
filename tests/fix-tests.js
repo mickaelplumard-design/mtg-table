@@ -536,5 +536,18 @@ t('« Other non-Human creatures you control get +1/+1 and have undying » (Mikae
     : `ours=${pOurs.p}/${pOurs.t} (3/3), humain=${pHum.p} (1), undying=${!!kOurs.undying}, revient=${revenu}`;
 });
 
+// 47. Ange d'acier noir : « Creatures you control can't have -1/-1 counters put on them »
+t("Ange d'acier noir : pas de marqueurs -1/-1 sur mes créatures", () => {
+  const s = H.game(db);
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  H.add(s, 'A', k('Darksteel Angel'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Grizzly Bears'), targets: [{ id: mine }] }, 'Put two -1/-1 counters on target creature.', null);
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Grizzly Bears'), targets: [{ id: theirs }] }, 'Put two -1/-1 counters on target creature.', null);
+  const a = (s.cards[mine].counters || {})['-1/-1'] || 0;
+  const b = (s.cards[theirs].counters || {})['-1/-1'] || 0;
+  return a === 0 && b === 2 ? true : `mes marqueurs=${a} (0), adverses=${b} (2 : la statique ne s'applique qu'à mes créatures)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

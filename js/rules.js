@@ -840,6 +840,8 @@
         out.push({ scope: 'opp', withCounters: true, p: 0, t: 0, kw: ['defender'] });
       } else if ((m = l.match(/^Creatures your opponents control with counters on them can't block$/i))) {
         out.push({ scope: 'opp', withCounters: true, p: 0, t: 0, kw: ['cantBlock'] });
+      } else if ((m = l.match(/^Creatures (you|your opponents) control can't have ([+-]\d+\/[+-]\d+) counters? put on them$/i))) {
+        out.push({ scope: m[1].toLowerCase() === 'you' ? 'you' : 'opp', noCtr: m[2], p: 0, t: 0, kw: [] }); // Ange d'acier noir
       } else if ((m = l.match(/^Creatures your opponents control get ([+-]\d+)\/([+-]\d+)$/i))) {
         out.push({ scope: 'opp', p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^All creatures get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?$/i))) {
@@ -2531,8 +2533,23 @@
       && (!p.ValidCounterType || p.ValidCounterType === fk) && (!p.ValidSource || (p.ValidSource === 'You') === (who === o.ctrl))));
   }
   function pctr(s, q, n) { if (!(n > 0) || !s.players[q]) return; const who = s.resCtrl != null ? s.resCtrl : q; const b = (s.ctrBatchP = s.ctrBatchP || {}); (b[who] = b[who] || []).push(q); }
+  // « Creatures you / your opponents control can't have -1/-1 counters put on them » (statique lue par addCtr)
+  function noCtrStatic(s, c, k) {
+    if (!s.db || !s.players || !c.ctrl) return false;
+    for (const o of bfCards(s)) {
+      if (!o || !o.key) continue;
+      for (const st of info(s.db, o).statics) {
+        if (!st.noCtr || st.noCtr !== k) continue;
+        const sameCtrl = o.ctrl === c.ctrl;
+        if (st.scope === 'you' ? !sameCtrl : st.scope === 'opp' ? sameCtrl : false) continue;
+        return true;
+      }
+    }
+    return false;
+  }
   function addCtr(s, c, k, n) {
     if (!c || !n) return 0;
+    if (n > 0 && s.players && zoneOf(s, c.id) === 'battlefield' && noCtrStatic(s, c, k)) return 0; // « ne peut pas recevoir de marqueurs -1/-1 » (Ange d'acier noir)
     if (n > 0 && s.players && zoneOf(s, c.id) === 'battlefield' && (fgStat(s, 'CantPutCounter', { card: c }) || fgStat(s, 'CantPutCounter', { card: c, ctr: Object.keys(FG_CTR).find((x) => FG_CTR[x] === k) || String(k).toUpperCase() }))) return 0; // Solemnity, Melira
     if (n > 0 && s.players && s.players[c.ctrl]) {
       const rm = ruleMods(s, c.ctrl);
