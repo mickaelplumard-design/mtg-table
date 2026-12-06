@@ -359,5 +359,15 @@ t('« It gains haste » : le mot-clé est accordé', () => {
   return kw.haste ? true : 'mots-clés = ' + JSON.stringify(kw);
 });
 
+// 31. Rev, extracteur de dîme : regarder le dessus d'une bibliothèque adverse puis l'exiler face cachée
+t("Rev : regarder le dessus adverse puis exiler face cachée", () => {
+  const s = H.game(db);
+  const top = H.add(s, 'B', k('Hill Giant'), 'library');
+  const me = H.add(s, 'A', k('Rev, Tithe Extractor'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', ctxPid: 'B', key: s.cards[me].key, targets: [] }, "Look at the top card of that player's library, then exile it face down.", s.cards[me]);
+  return s.players.B.zones.exile.includes(top) && s.cards[top].faceDown ? true
+    : `exil B=${s.players.B.zones.exile.includes(top)}, face cachée=${s.cards[top].faceDown}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

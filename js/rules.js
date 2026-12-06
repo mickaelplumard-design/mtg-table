@@ -4243,6 +4243,20 @@
         c.kwTemp = Object.assign({}, c.kwTemp, kw);
         L(s, ctrl, `§0 gagne ${m[1]}${/until end/i.test(m[0]) ? ' jusqu’à la fin du tour' : ''}.`, [c.key]);
       }],
+      // Rev, extracteur de dîme : regarder le dessus de la bibliothèque d'un adversaire, puis l'exiler face cachée
+      [/^look at the top card of (?:that player's|an opponent's|their) library$/, () => {
+        const q = it.ctxPid || opps[0]; if (!q || !s.players[q]) return false;
+        const id = s.players[q].zones.library[0]; if (!id) return false;
+        s.players[ctrl].peek = [id];
+        L(s, ctrl, `${pn(s, ctrl)} regarde la carte du dessus de la bibliothèque de ${pn(s, q)}.`, [], 'sys');
+      }],
+      [/^exile it face down$/, () => {
+        const id = ((s.players[ctrl].peek || [])[0]);
+        if (!id || !s.cards[id]) return false;
+        St().moveCard(s, ctrl, id, { zone: 'exile' }, true);
+        s.cards[id].faceDown = true; s.players[ctrl].peek = [];
+        L(s, ctrl, `§0 est exilée face cachée.`, [s.cards[id].key]);
+      }],
       [/^untap all creatures you control$/,() => { for (const o of bfCards(s)) if (o.ctrl === ctrl && isCreature(s.db, o)) o.tapped = false; L(s, ctrl, `${pn(s, ctrl)} dégage ses créatures.`); }],
       [/^(?:you )?discover (NW|x)$/, (m) => revealUntil(s, ctrl, N(m[1], it), it.key, 'discover')],
       [/^(?:that token|those tokens|the tokens?) gains? ([a-z ,]+?)(?: until end of turn)?$/, (m) => {
