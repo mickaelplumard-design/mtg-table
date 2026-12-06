@@ -1841,10 +1841,11 @@
   // Coûts alternatifs depuis la main : « (If …, ) you may <coût> rather than pay this spell's mana cost » (Force of Will, Snuff Out…), Évocation.
   // Renvoie [{ via, cost (mana) | free, life, pick: 'exile'|'return'|null, pf (filtre), cands (ids), evoke, ok, why }]
   function altParse(l) {
-    let m = l.match(/^(?:If (.+?), )?you may (.+?) rather than pay (?:this spell's|CARDNAME's) mana cost\.?$/i); let evoke = false;
+    // « pay {1}{B} rather than pay CARDNAME's mana cost » sans « you may » (Baleful Mastery)
+    let m = l.match(/^(?:If (.+?), )?(?:you may )?(.+?) rather than pay (?:this spell's|CARDNAME's) mana cost\.?$/i); let evoke = false;
     if (!m) { const e = l.match(/^Evoke(?: ((?:\{[^}]+\})+)|—(.+?)\.)\s*(?:\(.*)?$/); if (!e) return null; evoke = true; m = [l, null, e[1] || e[2]]; }
     if (m[1] && !/^(it's not your turn|it's your turn|(you|an opponent) controls? (a|an) .+)$/i.test(m[1])) return null;
-    const parts = String(m[2]).split(/,? and |, /).map((x) => x.trim().replace(/\.$/, ''));
+    const parts = String(m[2]).split(/,? and |, /).map((x) => x.trim().replace(/\.$/, '').replace(/^pay (?=\{)/i, ''));
     if (!parts.every((x) => /^(?:\{[^}]+\})+$|^pay \d+ life$|^exile (?:a|an) .*?card from your hand$|^return (?:a|an) .+? you control to its owner's hand$/i.test(x))) return null;
     return { cond: m[1] || null, parts, evoke };
   }
@@ -4008,6 +4009,13 @@
 
     const P = [
       [/^its controller gains NW life$/, (m) => { if (!lastC) return false; gainLife(s, lastC.ctrl, N(m[1], it)); }],
+      // Décalage de réalité : « Its controller manifests the top card of their library. »
+      [/^its controller manifests the top card of (?:their|his or her) library$/, () => {
+        const q = lastC ? lastC.ctrl : (it.targets.find((x) => x.id) && s.cards[it.targets.find((x) => x.id).id] || {}).ctrl;
+        if (!q || !s.players[q]) return false;
+        const id = s.players[q].zones.library[0]; if (!id) return false;
+        manifest(s, q, id, src);
+      }],
       // Cimetière : « Return target Dragon creature card from your graveyard to your hand » (choix dans une fenêtre filtrée)
       [/^(?:return|put) (?!all )(up to (?:one|two|three|\d+) )?(?:another )?(?:target )?(?:a |an |one |two |three )?((?:[a-z-]+ )*?cards?(?: with [^,]+?)?|[a-z ]+? card or [a-z ]+? card) from (?:your|a) graveyard (?:to|onto) (your hand|the battlefield(?: tapped)?)(?: under your control)?$/, (m) => {
         startZonePick(s, ctrl, { what: m[2], n: m[1] ? N(m[1].replace(/^up to /, '').trim(), it) : 1, dest: /hand/.test(m[3]) ? 'hand' : /tapped/.test(m[3]) ? 'bft' : 'bf', optional: !!m[1] }, it);
@@ -4272,11 +4280,18 @@
       }],
       [/^\/\/$/, () => {}],
       // Réanimation, Nourrir l'essaim : « You lose life equal to that card's / that permanent's mana value »
-      [/^you lose life equal to (?:that|the exiled|the destroyed) (?:card|permanent|creature)'s mana value$/, () => {
+      // Imposture de l'imp : « that spell's mana value » (le sort ciblé sur la pile)
+      [/^you lose life equal to (?:that|the exiled|the destroyed) (?:card|permanent|creature|spell)'s mana value$/, () => {
         const p = s.players[ctrl];
         if (p.search && p.search.zone) { p.search.loseMV = true; return; }
-        if (!lastC || !lastC.key) return false;
-        const mv = (s.db[lastC.key] || {}).cmc || 0; loseLife(s, ctrl, mv); L(s, ctrl, `${pn(s, ctrl)} perd ${mv} PV (valeur de mana de §0).`, [lastC.key], 'life');
+        let key = lastC && lastC.key ? lastC.key : null;
+        if (!key) { // cible = sort sur la pile
+          const t = it.targets.find((x) => x.sid);
+          const sp = t && s.stack.find((y) => y.sid === t.sid);
+          key = sp ? sp.key : null;
+        }
+        if (!key) return false;
+        const mv = (s.db[key] || {}).cmc || 0; loseLife(s, ctrl, mv); L(s, ctrl, `${pn(s, ctrl)} perd ${mv} PV (valeur de mana de §0).`, [key], 'life');
       }],
       // « Destroy all nonland permanents your opponents control »
       [/^destroy all (nonland permanents|creatures|artifacts|enchantments|permanents) (?:your opponents control|you don't control)$/, (m) => {
