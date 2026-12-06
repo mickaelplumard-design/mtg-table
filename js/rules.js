@@ -8024,7 +8024,19 @@
       }
       case 'cast': cast(s, pid, a.id, a); return true;
       case 'special': specialAct(s, pid, a.id, a.kind, a.x); return true;
-      case 'searchPick': searchPick(s, pid, a.id); return true;
+      case 'searchPick': { // Opposition Agent : c'est le contrôleur de l'Agent qui choisit
+        const oa = oaCtrl(s);
+        if (oa) {
+          const chercheur = living(s).find((x) => x !== oa && s.players[x].searching && s.players[x].search);
+          if (chercheur) {
+            if (pid === oa) searchPick(s, chercheur, a.id);
+            else if (pid === chercheur) warn(s, pid, `${pn(s, oa)} contrôle ta recherche (Opposition Agent) : c'est lui qui choisit.`);
+            else searchPick(s, pid, a.id);
+            return true;
+          }
+        }
+        searchPick(s, pid, a.id); return true;
+      }
       case 'endLook': if (p.search) { finishSearch(s, pid); return true; } return false;
       case 'choose': {
         const ch = (s.choices || []).find((x) => x.cid === a.cid);
