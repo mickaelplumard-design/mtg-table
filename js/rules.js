@@ -869,6 +869,8 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if (/^You may pay \{0\} rather than pay the equip cost of the first equip ability you activate (?:during each of your turns?|each turn)\.?$/i.test(l)) {
+        out.push({ scope: 'player', firstEquipFree: true }); // Bruenor Battlehammer, Forge Anew
       } else if ((m = l.match(/^(?:Metalcraft — )?Equipment you control have equip \{(\d+)\}(?: as long as you control (\w+) or more artifacts)?/i))) {
         const NA = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
         out.push({ scope: 'player', equipOverride: +m[1], needArtifacts: m[2] ? (NA[m[2].toLowerCase()] || +m[2] || 0) : null }); // Puresteel Paladin
@@ -7349,7 +7351,11 @@
     if ((ab.loyalty !== undefined || ab.loyX) && (c.counters['loyauté'] || 0) + loyD < 0) return { ok: false, why: 'Pas assez de loyauté sur §0.' };
     let manaPart = (ab.cost.match(/\{[^}]+\}/g) || []).filter((x) => x !== '{T}' && x !== '{Q}').join('');
     // « Equipment you control have equip {0} as long as you control three or more artifacts » (Puresteel Paladin)
+    let freeEquip = false;
     if (ab.equip) {
+      // « You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn »
+      const me = s.players[pid];
+      if (s.turn && s.turn.pid === pid && me && me.freeEqTurn !== s.turn.n && bfCards(s).some((o) => o.ctrl === pid && info(s.db, o).statics.some((x) => x.firstEquipFree))) { manaPart = '{0}'; freeEquip = true; }
       const arts = bfCards(s).filter((o) => o.ctrl === pid && /\bArtifact\b/.test(info(s.db, o).type)).length;
       for (const o of bfCards(s)) {
         if (o.ctrl !== pid) continue;
@@ -7366,7 +7372,7 @@
       plan = planPay(s, pid, fgConv(s, pid, c, 'Activated') ? manaPart.replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}') : manaPart, opts.x || 0, -red, ab.tap ? c.id : null);
       if (!plan.ok) return { ok: false, why: `Pas assez de mana pour activer §0 (coût ${manaPart}).` };
     }
-    return { ok: true, plan, loyD, ab };
+    return { ok: true, plan, loyD, ab, freeEquip };
   }
 
   // ---------- Actions des joueurs (appelées depuis State.apply) ----------
@@ -7499,6 +7505,7 @@
         const ab = info(s.db, c).acts[a.idx]; if (!ab) return true;
         const chk = activateCheck(s, pid, a.id, a.idx, a);
         if (!chk.ok) { warn(s, pid, chk.why, [c.key]); return true; }
+        if (chk.freeEquip) { p.freeEqTurn = s.turn.n; L(s, pid, `Équiper §0 ne coûte rien (première fois ce tour).`, [c.key]); }
         if (zoneOf(s, a.id) === 'hand') { // coût « Discard CARDNAME »
           if (chk.plan) execPay(s, pid, chk.plan);
           St().moveCard(s, pid, c.id, { zone: 'graveyard' }, true);

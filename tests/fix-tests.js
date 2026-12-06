@@ -1005,5 +1005,21 @@ t('Convergence (Painful Truths) : X couleurs → X cartes piochées et X PV perd
   return pioche === 3 && perdu === 3 ? true : `pioché ${pioche} (3), PV perdus ${perdu} (3)`;
 });
 
+// 85. « première capacité d'équipement gratuite » (Forge Anew, Bruenor)
+t('Forge Anew : le premier équipement du tour est gratuit, le second non', () => {
+  const s = H.game(db);
+  const epee = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Forge Anew'), 'battlefield');
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.turn.phase = 'main'; s.turn.n = 3;
+  const idx = (MT.Rules.info(s.db, s.cards[epee]).acts || []).findIndex((a) => a.equip);
+  if (idx < 0) return 'capacité d’équipement introuvable';
+  const premier = MT.Rules.activateCheck(s, 'A', epee, idx, {});
+  s.players.A.freeEqTurn = s.turn.n; // effet de l'activation réelle (rules.js, action)
+  const second = MT.Rules.activateCheck(s, 'A', epee, idx, {});
+  return premier.ok === true && premier.freeEquip === true && second.ok === false
+    ? true : `1er → ok=${premier.ok}/gratuit=${premier.freeEquip}, 2e → ok=${second.ok}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

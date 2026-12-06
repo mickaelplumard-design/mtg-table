@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1576/1747 cartes des 25 decks (90.2 %), 919/1073 cartes uniques (85.6 %).
-154 cartes concernées, 207 problèmes distincts.
+Couverture : 1579/1747 cartes des 25 decks (90.4 %), 921/1073 cartes uniques (85.8 %).
+152 cartes concernées, 205 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -14,9 +14,6 @@ Couverture : 1576/1747 cartes des 25 decks (90.2 %), 919/1073 cartes uniques (85
 
 ## Dungeon Delver — 2 deck(s)
 - O Commander creatures you own have "Room abilities of dungeons you own trigger an additional time."
-
-## Forge Anew — 2 deck(s)
-- O You may pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns.
 
 ## Gemstone Caverns — 2 deck(s)
 - O If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with CARDNAME on the battlefield with a luck counter on it. If you do, exile a card from your hand.
@@ -91,9 +88,6 @@ Couverture : 1576/1747 cartes des 25 decks (90.2 %), 919/1073 cartes uniques (85
 
 ## Breena, the Demagogue — 1 deck(s)
 - T Whenever a player attacks one of your opponents, if that opponent has more life than another of your opponents, that attacking player draws a card and you put two +1/+1 counters on a creature you control.
-
-## Bruenor Battlehammer — 1 deck(s)
-- O You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn.
 
 ## Caduceus, Staff of Hermes — 1 deck(s)
 - O As long as you have 30 or more life, equipped creature gets +5/+5 and has indestructible and "Prevent all damage that would be dealt to CARDNAME."
