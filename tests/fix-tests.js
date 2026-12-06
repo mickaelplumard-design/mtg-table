@@ -989,5 +989,21 @@ t('Puresteel Paladin : équiper gratuit avec trois artefacts, payant sinon', () 
   return avant.ok === false && apres.ok === true ? true : `2 artefacts → ok=${avant.ok}, 3 artefacts → ok=${apres.ok}`;
 });
 
+// 84. Convergence : X = nombre de couleurs de mana dépensées
+t('Convergence (Painful Truths) : X couleurs → X cartes piochées et X PV perdus', () => {
+  const s = H.game(db);
+  const pt2 = H.add(s, 'A', k('Painful Truths'), 'hand');
+  const it = { kind: 'spell', cardId: pt2, ctrl: 'A', key: k('Painful Truths'), x: 0, targets: [] };
+  s.cards[pt2].sunN = 3; // trois couleurs dépensées au lancement
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'library'); // de quoi piocher
+  const main = s.players.A.zones.hand.length;
+  const vie = s.players.A.life;
+  MT.Rules._apply(s, it, 'Converge — You draw X cards', s.cards[pt2]);
+  MT.Rules._apply(s, it, 'lose X life, where X is the number of colors of mana spent to cast CARDNAME', s.cards[pt2]);
+  const pioche = s.players.A.zones.hand.length - main;
+  const perdu = vie - s.players.A.life;
+  return pioche === 3 && perdu === 3 ? true : `pioché ${pioche} (3), PV perdus ${perdu} (3)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

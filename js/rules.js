@@ -4335,6 +4335,18 @@
         if (!lastTok || !lastTok.length) return false;
         for (const k of new Set(lastTok.map((id) => s.cards[id] && s.cards[id].key).filter(Boolean))) if (!/Add \{C\}/.test(s.db[k].text || '')) { s.db[k] = Object.assign({}, s.db[k], { text: ((s.db[k].text || '') + '\nSacrifice this creature: Add {C}.').trim() }); s.dbRev++; }
       }],
+      // Convergence (Painful Truths) : X = nombre de couleurs de mana dépensées (calculé au lancement → c.sunN)
+      [/^converge — you draw (x|NW) cards?$/, (m) => {
+        const cc = (it.cardId && s.cards[it.cardId]) || src;
+        const n = /^x$/i.test(m[1]) ? ((cc && cc.sunN) || 0) : N(m[1], it);
+        if (n > 0) St().draw(s, ctrl, n);
+        L(s, ctrl, `Convergence de §0 : ${n} couleur(s) de mana dépensée(s).`, [it.key], 'draw');
+      }],
+      [/^lose (x|NW) life, where x is the number of colors of mana spent to cast CARDNAME$/, (m) => {
+        const cc = (it.cardId && s.cards[it.cardId]) || src;
+        const n = /^x$/i.test(m[1]) ? ((cc && cc.sunN) || 0) : N(m[1], it);
+        if (n > 0) loseLife(s, ctrl, n);
+      }],
       // Cour de l'ambition : « each opponent loses N life unless they discard a card »
       [/^(?:each opponent|that player|target opponent) loses? NW life unless (?:they|that player) discards? a card$/, (m) => {
         const n = N(m[1], it);

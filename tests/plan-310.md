@@ -1,11 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1573/1747 cartes des 25 decks (90 %), 918/1073 cartes uniques (85.6 %).
-155 cartes concernées, 209 problèmes distincts.
-
-## Painful Truths — 3 deck(s)
-- M converge — You draw X cards
-- M lose X life, where X is the number of colors of mana spent to cast CARDNAME
+Couverture : 1576/1747 cartes des 25 decks (90.2 %), 919/1073 cartes uniques (85.6 %).
+154 cartes concernées, 207 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
