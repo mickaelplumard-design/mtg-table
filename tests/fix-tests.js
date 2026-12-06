@@ -1578,5 +1578,21 @@ t('Kazuul : payer {3} évite le jeton Ogre, ne pas payer le crée', () => {
   return jetons1 === 1 && jetons2 === 0 ? true : `sans payer → ${jetons1} jeton(s) (1), en payant → ${jetons2} (0)`;
 });
 
+// 126. Soulless Jailer : ni arrivée depuis le cimetière, ni sort non-créature depuis cimetière/exil
+t('Soulless Jailer : bloque l’arrivée depuis le cimetière et les sorts non-créature', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  H.add(s, 'A', k('Soulless Jailer'), 'battlefield');
+  // 1) une créature au cimetière ne peut pas revenir
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  MT.State._.moveCard(s, 'A', cre, { zone: 'battlefield', pid: 'A' }, true);
+  const reste = s.players.A.zones.graveyard.includes(cre);
+  // 2) un rituel depuis le cimetière ne peut pas être lancé
+  const rit = H.add(s, 'A', k('Winds of Rath'), 'graveyard');
+  const cast = MT.Rules.castCheck(s, 'A', rit, { force: true });
+  return reste && cast.ok === false && /interdit/i.test(cast.why || '') ? true
+    : `reste au cimetière=${reste}, lancer refusé=${cast.ok === false} (${cast.why || ''})`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -870,6 +870,10 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if (/^Permanent cards in graveyards can't enter the battlefield\.?$/i.test(l)) {
+        out.push({ scope: 'player', noGyEnter: true }); // Soulless Jailer
+      } else if (/^Players can't cast noncreature spells from graveyards or exile\.?$/i.test(l)) {
+        out.push({ scope: 'player', noGyCast: true }); // Soulless Jailer
       } else if ((m = l.match(/^Devour (land )?(\d+)(?: \(|$)/i))) {
         out.push({ scope: 'self', devour: +m[2], devourLand: !!m[1] }); // Devour / Devour land (traité à l'arrivée)
       } else if (/^As (?:CARDNAME|this [a-z]+) enters?, you may have it become a copy of any [a-z]+/i.test(l)) {
@@ -2048,6 +2052,12 @@
     opts = opts || {};
     const c = s.cards[id];
     { const w = c && c.key && s.turn && !isType(s.db, c, 'Land') && fgNoCast(s, pid, c); if (w) return { ok: false, why: w }; }
+    { // « Players can't cast noncreature spells from graveyards or exile » (Soulless Jailer)
+      const z0 = c && c.id ? zoneOf(s, c.id) : null;
+      if ((z0 === 'graveyard' || z0 === 'exile') && c.key && !/\bCreature\b/.test(info(s.db, c).type)
+        && bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyCast)))
+        return { ok: false, why: 'Un effet interdit de lancer des sorts non-créature depuis le cimetière ou l’exil.' };
+    }
     { // « can't cast spells with the same name … until your next turn » (Reflector Mage)
       const nm = c && c.key ? (s.db[c.key] || {}).name : null;
       const lk = nm && (s.castLock || []).find((x) => x.pid === pid && x.name === nm && !(s.turn && s.turn.pid === x.untilPid && s.turn.n > x.turnN));
@@ -8205,5 +8215,6 @@
       forgeRun(s, { ctrl: o.ctrl, key: o.key, srcId: o.id, ctxPid: pid, text: '' }, sc, rp.ref, { me: o, lki: [], ti: 0 }); return true; },
     drawWin: (s, pid) => { if (!fgRepls(s, 'draw').some(([o, , rp]) => rp.win && o.ctrl === pid) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return false;
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
-    onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); }, cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
+    onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); },    cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),
+    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();

@@ -108,6 +108,10 @@
       return;
     }
     if (from.zone === to.zone && from.pid === dest && to.zone !== 'library') return;
+    // « Permanent cards in graveyards can't enter the battlefield » (Soulless Jailer)
+    if (to.zone === 'battlefield' && from.zone === 'graveyard' && s.phase === 'game' && MT.Rules && MT.Rules.cantGyEnter && MT.Rules.cantGyEnter(s, c)) {
+      log(s, actor, `§0 reste au cimetière (elle ne peut pas entrer sur le champ de bataille).`, [c.key], 'warn'); return;
+    }
     // Exhumée : « exile it if it would leave the battlefield »
     if (from.zone === 'battlefield' && c.unearthed && to.zone !== 'exile') { c.unearthed = false; log(s, actor, `§0 (exhumée) est exilée au lieu de quitter le champ de bataille autrement.`, [c.key]); return moveCard(s, actor, id, { zone: 'exile' }, true); }
     if (to.zone === 'graveyard' && s.phase === 'game' && !c.token && MT.Rules && MT.Rules.gyRepl) { // « exilez-la à la place » (Forge R: Moved)

@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1622/1747 cartes des 25 decks (92.8 %), 959/1073 cartes uniques (89.4 %).
-114 cartes concernées, 164 problèmes distincts.
+Couverture : 1623/1747 cartes des 25 decks (92.9 %), 960/1073 cartes uniques (89.5 %).
+113 cartes concernées, 163 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -297,9 +297,6 @@ Couverture : 1622/1747 cartes des 25 decks (92.8 %), 959/1073 cartes uniques (89
 ## Songbirds' Blessing — 1 deck(s)
 - M [déclencheur] reveal cards from the top of your library until you reveal an Aura card
 - M [déclencheur] if you don't, put it into your hand
-
-## Soulless Jailer — 1 deck(s)
-- O Permanent cards in graveyards can't enter the battlefield.
 
 ## Sting, the Glinting Dagger — 1 deck(s)
 - O Equipped creature has first strike as long as it's blocking or blocked by a Goblin or Orc.
