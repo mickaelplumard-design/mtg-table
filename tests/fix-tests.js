@@ -1636,8 +1636,8 @@ t('Chrome Mox : seules les cartes non-artefact et non-terrain sont proposées', 
   MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Chrome Mox'), targets: [] }, 'exile a nonartifact, nonland card from your hand', null);
   const ch = (s.choices || []).find((x) => x.op && x.op.op === 'exileHandPick');
   if (!ch) return 'aucun choix proposé';
-  const opts = (ch.items || []).map((o) => o.v);
-  if (!opts.includes(cre) || opts.includes(land)) return `options : ${JSON.stringify(opts.length)} (attendu : la créature seule)`;
+  const opts = (ch.options || []).filter((x) => x !== 'none');
+  if (!opts.includes(cre) || opts.includes(land)) return `options : ${opts.length} (attendu : la créature seule)`;
   MT.Rules._answerPick(s, ch, cre);
   return s.players.A.zones.exile.includes(cre) ? true : 'la carte n’a pas été exilée';
 });
