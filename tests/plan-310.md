@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1524/1747 cartes des 25 decks (87.2 %), 884/1073 cartes uniques (82.4 %).
-189 cartes concernées, 264 problèmes distincts.
+Couverture : 1526/1747 cartes des 25 decks (87.3 %), 886/1073 cartes uniques (82.6 %).
+187 cartes concernées, 260 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -130,7 +130,6 @@ Couverture : 1524/1747 cartes des 25 decks (87.2 %), 884/1073 cartes uniques (82
 - T Whenever you put one or more counters on a permanent or player, CARDNAME deals that much damage to target opponent, creature an opponent controls, or planeswalker an opponent controls.
 
 ## All-Out Assault — 1 deck(s)
-- M [déclencheur] if it's your main phase, there is an additional combat phase after this phase followed by an additional main phase
 - M [déclencheur] when you next attack this turn, untap each creature you control
 
 ## Altar of Dementia — 1 deck(s)
@@ -386,11 +385,7 @@ Couverture : 1524/1747 cartes des 25 decks (87.2 %), 884/1073 cartes uniques (82
 ## Minthara, Merciless Soul — 1 deck(s)
 - O CARDNAME has ward {X}, where X is the number of experience counters you have.
 
-## Molten Echoes — 1 deck(s)
-- M [déclencheur] exile it at the beginning of the next end step
-
 ## Moraug, Fury of Akoum — 1 deck(s)
-- M [déclencheur] if it's your main phase, there's an additional combat phase after this phase
 - M [déclencheur] at the beginning of that combat, untap all creatures you control
 - O Each creature you control gets +1/+0 for each time it has attacked this turn.
 
@@ -529,9 +524,6 @@ Couverture : 1524/1747 cartes des 25 decks (87.2 %), 884/1073 cartes uniques (82
 
 ## Sunfall — 1 deck(s)
 - M incubate X, where X is the number of creatures exiled this way
-
-## Teferi, Hero of Dominaria — 1 deck(s)
-- M [capacité] at the beginning of the next end step, untap up to two lands
 
 ## Teferi's Puzzle Box — 1 deck(s)
 - M [déclencheur] that player puts the cards in their hand on the bottom of their library in any order

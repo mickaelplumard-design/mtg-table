@@ -4226,6 +4226,27 @@
       }],
       [/^(?:(?:you|target player) )?takes? an extra turn after this one$/, (m) => { const q = /^target/.test(m[0]) ? tPlayer() : ctrl; if (!q) return false; s.extraTurns = (s.extraTurns || []).concat(q); L(s, q, `${pn(s, q)} jouera un tour supplémentaire après celui-ci.`, [it.key]); }],
       [/^after this (?:phase|main phase), there is an additional combat phase(?: followed by an additional main phase)?$/, () => { s.turn.extraCombat = (s.turn.extraCombat || 0) + 1; L(s, ctrl, `Il y aura une phase de combat supplémentaire.`, [], 'combat'); }],
+      // Moraug / Assaut général : « if it's your main phase, there's an additional combat phase after this phase »
+      [/^if it's your main phase, (?:there's|there is) an additional combat phase after this phase( followed by an additional main phase)?$/, (m) => {
+        const step = s.turn && s.turn.step;
+        if (step !== 'main1' && step !== 'main2') return; // seulement pendant une phase principale
+        s.turn.extraCombat = (s.turn.extraCombat || 0) + 1;
+        if (m[1]) s.turn.extraMain = (s.turn.extraMain || 0) + 1;
+        L(s, ctrl, `⚔ Une phase de combat supplémentaire${m[1] ? ' suivie d’une phase principale' : ''}.`, [], 'combat');
+      }],
+      // Effet différé : « exile it at the beginning of the next end step » (Échos de fonte)
+      [/^exile it at the beginning of the next end step$/, () => {
+        const t = (it.targets || []).find((x) => x.id);
+        const c = itCard() || (t && s.cards[t.id]) || (it.ctxId && s.cards[it.ctxId]);
+        if (!c) return false;
+        s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'exile', key: c.key });
+        L(s, ctrl, `§0 sera exilée au début de la prochaine étape de fin.`, [c.key], 'sys');
+      }],
+      // Effet différé : « at the beginning of the next end step, untap up to two lands »
+      [/^at the beginning of the next end step, untap up to NW lands$/, (m) => {
+        s.delayed = (s.delayed || []).concat({ end: true, untap: N(m[1], it), pid: ctrl, key: it.key });
+        L(s, ctrl, `Jusqu’à ${N(m[1], it)} terrain(s) seront dégagés au début de la prochaine étape de fin.`, [], 'sys');
+      }],
       // Rejeton éldrazi : « It has "Sacrifice CARDNAME: Add {C}." »
       [/^(?:it|they) (?:has|have) "sacrifice (?:CARDNAME|this creature|this token): add \{c\}\.?"$/, () => {
         if (!lastTok || !lastTok.length) return false;
@@ -6592,6 +6613,11 @@
         if (s.delayed && s.delayed.some((d) => d.end)) {
           const due = s.delayed.filter((d) => d.end); s.delayed = s.delayed.filter((d) => !d.end);
           for (const d of due) {
+            if (d.untap) { // « au début de la prochaine étape de fin, dégage jusqu'à N terrains »
+              const lands = s.players[d.pid].zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.ctrl === d.pid && c.tapped && isType(s.db, c, 'Land')).slice(0, d.untap);
+              for (const c of lands) c.tapped = false;
+              L(s, d.pid, `${lands.length} terrain(s) dégagé(s) (effet retardé de §0).`, [d.key]); continue;
+            }
             const c = s.cards[d.id]; if (!c || zoneOf(s, d.id) !== d.from) continue;
             St().moveCard(s, c.owner, d.id, { zone: d.to }, true);
             if (d.to === 'graveyard') { L(s, c.owner, `§0 est sacrifié (effet retardé de §1).`, [c.key, d.key]); continue; }

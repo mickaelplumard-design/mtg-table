@@ -395,5 +395,28 @@ t('« If X is 5 or more, destroy all other creatures » (Rempart martial)', () =
   return tous && garde ? true : `X=5 détruit=${tous} (true), X=3 garde=${garde} (true)`;
 });
 
+// 34. Moraug : phase de combat supplémentaire pendant la phase principale
+t('« if it\'s your main phase, there\'s an additional combat phase » (Moraug)', () => {
+  const s = H.game(db); s.turn.step = 'main1';
+  const me = H.add(s, 'A', k('Moraug, Fury of Akoum'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[me].key, targets: [] }, "If it's your main phase, there's an additional combat phase after this phase.", s.cards[me]);
+  const enMain = s.turn.extraCombat || 0;
+  const s2 = H.game(db); s2.turn.step = 'begcombat';
+  MT.Rules._apply(s2, { kind: 'trigger', ctrl: 'A', key: s.cards[me].key, targets: [] }, "If it's your main phase, there's an additional combat phase after this phase.", s.cards[me]);
+  const horsMain = s2.turn.extraCombat || 0;
+  return enMain === 1 && horsMain === 0 ? true : `en main=${enMain} (1), hors main=${horsMain} (0)`;
+});
+
+// 35 et 36. Effets différés de fin de tour
+t('Effets différés : exiler une carte / dégager des terrains à la fin du tour', () => {
+  const s = H.game(db);
+  const c = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Molten Echoes'), targets: [{ id: c }] }, 'Exile it at the beginning of the next end step.', null);
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Molten Echoes'), targets: [] }, 'At the beginning of the next end step, untap up to two lands.', null);
+  const ex = (s.delayed || []).find((d) => d.end && d.to === 'exile' && d.id === c);
+  const un = (s.delayed || []).find((d) => d.end && d.untap === 2);
+  return ex && un ? true : 'effets enregistrés = ' + JSON.stringify((s.delayed || []).map((d) => d.untap || d.to));
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
