@@ -86,7 +86,10 @@
   addEventListener('keyup', (e) => { if (e.key === 'Shift') shiftDown = false; });
   addEventListener('blur', () => { shiftDown = false; });
   const inGame = () => V && V.phase === 'game' && V.turn && V.turn.step !== 'mulligan';
-  const act = (a) => net && net.dispatch((manualNext || (shiftDown && inGame() && !['pass', 'skipTurn', 'undo', 'undoAnswer', 'chat'].includes(a.type))) && !a.manual ? Object.assign({ manual: true }, a) : a);
+  let MIND_AS = null, MIND_SEEN = null; // 722 : joueur contrôlé dont on prend les décisions
+  const mindWrap = (a) => (MIND_AS && PID === MIND_AS && a ? Object.assign({ as: MIND_AS }, a) : a);
+  const act = (a0) => { const a = mindWrap(a0); if (V && V.mind && V.mind.active && V.mind.q === PID && !MIND_AS && a && !['chat', 'toLobby', 'undoAnswer', 'concede'].includes(a.type)) { toast('Un autre joueur prend tes décisions en ce moment.'); return; } return actRaw(a); };
+  const actRaw = (a) => net && net.dispatch((manualNext || (shiftDown && inGame() && !['pass', 'skipTurn', 'undo', 'undoAnswer', 'chat'].includes(a.type))) && !a.manual ? Object.assign({ manual: true }, a) : a);
   const actM = (a) => act(Object.assign({ manual: true }, a));
   // Exécute une action de menu comme « correction manuelle »
   const asManual = (fn) => () => { manualNext = true; try { fn(); } finally { manualNext = false; } };
@@ -333,10 +336,15 @@
     return `<span class="solo-seat">${net.localPids().map((q) => `<button class="small ${q === PID ? 'primary' : 'ghost'}" data-seat="${esc(q)}" title="Jouer ce joueur">${esc(V.players[q].name)}</button>`).join('')}</span>`;
   }
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-seat]'); if (b) soloSwitch(b.dataset.seat); });
+  function mindHTML() { const m = V && V.mind; if (!m || !m.active) return ''; const real = MIND_AS ? m.by : PID; if (real !== m.by) return m.q === PID ? `<span class="solo-seat">🧠 ${esc(V.players[m.by].name)} prend tes décisions</span>` : '';
+    return `<span class="solo-seat">🧠 <button class="small ${MIND_AS ? 'primary' : 'ghost'}" data-mind="1">${esc(V.players[m.q].name)}</button><button class="small ${MIND_AS ? 'ghost' : 'primary'}" data-mind="0">${esc(V.players[m.by].name)}</button></span>`; }
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-mind]'); if (!b || !V || !V.mind) return; MIND_AS = b.dataset.mind === '1' ? V.mind.q : null; onState(V, DB); });
 
   function onState(view, db) {
     V = view; DB = db;
-    if (net && net.isHost && net.viewPid) PID = net.viewPid;
+    if (net && net.isHost && net.viewPid) PID = net.viewPid; else if (!(net && net.isHost)) PID = sessionStorage.getItem('mt.pid') || PID;
+    { const m = V.mind; const me0 = PID; // contrôle d'un autre joueur : on passe sur ses cartes au début, bouton pour revenir à soi
+      if (m && m.active && m.by === me0) { const k = m.q + '#' + m.tn + m.kind; if (MIND_SEEN !== k) { MIND_SEEN = k; MIND_AS = m.q; } if (MIND_AS === m.q) PID = m.q; } else MIND_AS = null; }
     if (soloOn()) { // le joueur qui doit agir passe à l'écran tout seul
       const w = whoActs();
       if (w && w !== PID && net.localPids().includes(w)) { net.setView(w); return; }
@@ -1318,7 +1326,7 @@
       ctl = pr.pid === PID ? `<button class="primary pulse" data-top="pass">${passLabel()} <span class="kbd">Espace</span></button>`
         : `<span class="chip">Priorité : <b>${esc(V.players[pr.pid].name)}</b></span>`;
     }
-    return `<span class="phases">${chips}</span>${ctl}${soloSeatHTML()}
+    return `<span class="phases">${chips}</span>${ctl}${soloSeatHTML()}${mindHTML()}
       <button data-top="skipTurn" title="Passe automatiquement jusqu'à la fin de ce tour">Passer le tour</button>`;
   }
   function passLabel() {

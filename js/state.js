@@ -126,6 +126,7 @@
     if (from.zone === 'battlefield' && to.zone === 'battlefield') c.sick = true;
     const wasPublic = PUBLIC[from.zone] && !(from.zone === 'battlefield' && c.faceDown);
     s.players[from.pid].zones[from.zone].splice(from.i, 1);
+    if (c.meldK && from.zone === 'battlefield' && to.zone !== 'battlefield') { c.copyOf = null; c.meldK = false; } // 712.4c : chaque carte reprend sa face
     if (c.mutU && from.zone === 'battlefield' && to.zone !== 'battlefield') { for (const x of c.mutU) { const o = s.cards[x]; if (!o) continue; if (o.token) { delete s.cards[x]; continue; } o.ctrl = o.owner; s.players[o.owner].zones[to.zone].push(x); } c.mutU = null; c.mutK = null; } // mutation : toutes les cartes partent ensemble
     c.mayPlay = null; c.onAdventure = false; c.foretold = 0; c.plotted = 0; // permissions liées à la zone quittée
     const p = s.players[from.pid];
@@ -138,7 +139,7 @@
     }
     if (to.zone !== 'battlefield') {
       c.lastCounters = c.counters || {}; c.gyFromBf = from.zone === 'battlefield' && to.zone === 'graveyard' && s.turn ? s.turn.n : 0; // Revivify : « mis au cimetière depuis le champ de bataille ce tour-ci »
-      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.doors = null; c.suspected = false; c.solved = false; c.prepared = false; c.bkTxt = null; c.giftP = null; c.echoDue = false; c.lmOn = false; c.pair = null; c.pairTxt = null; c.maxSpd = false; c.cipherOn = null; c.ctrlSeen = null; c.ctrSeen = null; if (to.zone !== 'graveyard') c.notCre = false;
+      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.doors = null; c.suspected = false; c.solved = false; c.prepared = false; c.bkTxt = null; c.giftP = null; c.txtKey = null; c.txtBy = null; c.txtRep = null; c.echoDue = false; c.lmOn = false; c.pair = null; c.pairTxt = null; c.maxSpd = false; c.cipherOn = null; c.ctrlSeen = null; c.ctrSeen = null; if (to.zone !== 'graveyard') c.notCre = false;
     } else {
       c.ctrl = dest; if (from.zone !== 'battlefield') c.notCre = false; c.faceDown = !!to.faceDown;
       if (from.zone !== 'battlefield') { c.tapped = false; c.back = !!to.back; } // « return it to the battlefield transformed »
@@ -182,7 +183,7 @@
     c.mayPlay = vmp; c.onAdventure = false; c.foretold = 0; c.plotted = 0;
     if (zone !== 'battlefield') {
       if (c.token) { delete s.cards[id]; return; }
-      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.doors = null; c.suspected = false; c.solved = false; c.prepared = false; c.bkTxt = null; c.giftP = null; c.echoDue = false; c.lmOn = false; c.pair = null; c.pairTxt = null; c.maxSpd = false; c.cipherOn = null; c.ctrlSeen = null; c.ctrSeen = null; pid = c.owner;
+      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.doors = null; c.suspected = false; c.solved = false; c.prepared = false; c.bkTxt = null; c.giftP = null; c.txtKey = null; c.txtBy = null; c.txtRep = null; c.echoDue = false; c.lmOn = false; c.pair = null; c.pairTxt = null; c.maxSpd = false; c.cipherOn = null; c.ctrlSeen = null; c.ctrSeen = null; pid = c.owner;
     } else {
       c.ctrl = pid; c.tapped = false; c.notCre = false;
       if (pos) { c.x = pos.x; c.y = pos.y; } else autoPlace(s, pid, c);
@@ -310,6 +311,10 @@
 
   // Applique une action d'un joueur. hostPid : joueur qui héberge (droits d'admin).
   function apply(s, pid, a, hostPid) {
+    if (s.mind && s.mind.active && a) { // 722.3 : le joueur contrôlé ne prend plus de décision ; son contrôleur agit pour lui
+      if (a.as && pid === s.mind.by && a.as === s.mind.q) pid = a.as;
+      else if (pid === s.mind.q && !['chat', 'toLobby', 'undoAnswer', 'concede'].includes(a.type)) { s.lastWarn = { pid, msg: `${pn(s, s.mind.by)} prend tes décisions en ce moment.`, t: Date.now() }; return; }
+    }
     const p = s.players[pid];
     if (!p || !a || !a.type) return;
     if (!s.stack) s.stack = [];
@@ -584,26 +589,28 @@
     for (const it of v.stack) if (it.cardId && s.cards[it.cardId]) v.cards[it.cardId] = s.cards[it.cardId];
     // emblèmes et effets Forge en cours (pseudo-cartes sans zone, publiques)
     v.fgEmb = (s.fgEmb || []).filter((id) => s.cards[id]); for (const id of v.fgEmb) v.cards[id] = s.cards[id];
+    const sees = (q) => q === viewer || !!(s.mind && s.mind.active && s.mind.by === viewer && s.mind.q === q); // 722.2 : le contrôleur voit ce que voit le joueur contrôlé
+    v.mind = s.mind || null;
     const hide = (c) => ({ id: c.id, hidden: true, owner: c.owner, ctrl: c.ctrl, tapped: c.tapped, x: c.x, y: c.y, faceDown: c.faceDown, counters: c.counters, token: c.token });
     for (const pid of s.order) {
       const p = s.players[pid];
       const rm = s.phase === 'game' && MT.Rules && MT.Rules.ruleMods ? MT.Rules.ruleMods(s, pid) : null;
-      const topVis = rm && (rm.revealTop || (pid === viewer && rm.lookTop));
+      const topVis = rm && (rm.revealTop || (sees(pid) && rm.lookTop));
       v.players[pid] = Object.assign({}, p, {
         deck: p.deck ? { id: p.deck.id, name: p.deck.name, author: p.deck.author,
           cmds: s.phase === 'game' ? undefined : p.deck.cards.filter((e) => e.cmd).map((e) => { const d = (p.deck.db || {})[e.key] || s.db[e.key] || {}; return { key: e.key, name: d.name, nameFr: d.nameFr, type: d.type, typeFr: d.typeFr, img: d.img }; }),
           cmdN: p.deck.cards.filter((e) => e.cmd).reduce((t, e) => t + e.n, 0), count: p.deck.cards.reduce((t, e) => t + e.n, 0) } : null,
         zones: Object.fromEntries(ZONES.map((k) => [k, p.zones[k].slice()])),
-        peek: pid === viewer ? p.peek : [],
+        peek: sees(pid) ? p.peek : [],
       });
       for (const k of ZONES) {
         p.zones[k].forEach((id, idx) => {
           const c = s.cards[id];
           let vis = true;
-          if (k === 'library') vis = (pid === viewer && ((p.searching && !(p.search && p.search.top)) || p.peek.includes(id))) || (idx === 0 && !!topVis);
-          else if (k === 'hand') vis = pid === viewer || p.handRevealed || String(viewer).startsWith('spec:'); // les spectateurs voient toutes les mains
-          else if (k === 'battlefield') vis = !c.faceDown || c.ctrl === viewer;
-          else if (k === 'exile' && c.faceDown) vis = pid === viewer; // exilée face cachée (Dissimulation) : visible par son propriétaire
+          if (k === 'library') vis = (sees(pid) && ((p.searching && !(p.search && p.search.top)) || p.peek.includes(id))) || (idx === 0 && !!topVis);
+          else if (k === 'hand') vis = sees(pid) || p.handRevealed || String(viewer).startsWith('spec:'); // les spectateurs voient toutes les mains
+          else if (k === 'battlefield') vis = !c.faceDown || sees(c.ctrl);
+          else if (k === 'exile' && c.faceDown) vis = sees(pid); // exilée face cachée (Dissimulation) : visible par son propriétaire
           v.cards[id] = vis ? c : hide(c);
         });
       }

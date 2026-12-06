@@ -915,13 +915,21 @@
     }
     return out;
   }
+  // Mot remplacé dans un texte (« replacing all instances of one creature type with Vampire ») : singulier et pluriel
+  function repWords(str, reps) { let x = String(str || ''); for (const r of reps || []) x = x.replace(new RegExp('\\b' + r.from + '(s?)\\b', 'g'), (m0, pl) => r.to + pl); return x; }
+  // Fiche de carte servant aux capacités (texte et script Forge) : boîte de texte échangée, mots remplacés
+  function txtDb(db, c) { let d = db[c.txtKey || c.copyOf || c.key]; if (!d) return d; if (c.txtKey) d = Object.assign({}, d, { text: String(d.text || '').split(d.name).join(db[c.copyOf || c.key] ? db[c.copyOf || c.key].name : d.name) });
+    if (c.txtRep && c.txtRep.length) d = Object.assign({}, d, { forge: repWords(d.forge, c.txtRep), text: repWords(d.text, c.txtRep) }); return d; }
   function info(db, c) {
     if (!c || !c.key) return EMPTY;
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
     const k = base + (c.back ? '#b' : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + c.tyMod.add + '|' + c.tyMod.rm + '|' + c.tyMod.rmLand : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
-    if (cache[k] && cache[k].src === db[base]) return cache[k];
+    const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '');
+    if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
+    const dt = (c.txtKey || (c.txtRep && c.txtRep.length)) ? txtDb(db, c) : null; // 612 : texte changé (le nom, le type et la force restent ceux de la carte)
+    if (dt) { if (c.txtKey) f.text = dt.text; else f.text = repWords(f.text, c.txtRep); if (c.txtRep && c.txtRep.length) f.type = repWords(f.type, c.txtRep); }
     if (c.nonLeg) f.type = String(f.type || '').replace(/\bLegendary\s+/g, '');
     if (c.notCre) f.type = String(f.type || '').replace(/\s*\bCreature\b/, '').replace(/\s+—.*$/, ''); // Enduring revenu : enchantement non-créature // copie « sauf qu'elle n'est pas légendaire » (Spark Double…)
     if (c.ringB && !/\bLegendary\b/.test(f.type)) f.type = 'Legendary ' + f.type; // porteur de l'Anneau
@@ -981,11 +989,11 @@
     if (c.bkTxt) text += '\n' + c.bkTxt;
     if (c.giftP != null) text = giftPerm(text, c.giftP); // promesse du cadeau // Backup : capacités gagnées jusqu'à la fin du tour
     if (c.mutK) for (const k2 of c.mutK) if (db[k2]) text += '\n' + clean(db[k2].text || '', db[k2].name); // mutation : toutes les capacités du dessous
-    const fst = forgeStatics(db[base], f.name, text); const otx = fst.drop.length ? lines2(text).filter((x) => !fst.drop.includes(x)).join('\n') : text;
+    const dsc = dt || db[base]; const fst = forgeStatics(dsc, f.name, text); const otx = fst.drop.length ? lines2(text).filter((x) => !fst.drop.includes(x)).join('\n') : text;
     const r = { src: db[base], type, name: f.name, text, cost: f.cost || '', power: f.power, toughness: f.toughness, loyalty: f.loyalty,
-      kw: parseKw(otx), trig: forgeTriggers(db[base], f.name, text, parseTriggers(text)), acts: forgeActs(db[base], f.name, parseActs(text)), statics: parseStatics(otx), rmods: parseRuleMods(otx) };
+      kw: parseKw(otx), trig: forgeTriggers(dsc, f.name, text, parseTriggers(text)), acts: forgeActs(dsc, f.name, parseActs(text)), statics: parseStatics(otx), rmods: parseRuleMods(otx) };
     r.statics = r.statics.concat(fst.statics); r.rmods = r.rmods.concat(fst.rmods); r.fgCov = fst.lines;
-    cache[k] = r; return r;
+    cache[kt] = r; return r;
   }
   const num = (v) => { const n = parseInt(v, 10); return isNaN(n) ? 0 : n; };
   const isType = (db, c, t) => new RegExp('\\b' + t + '\\b').test(info(db, c).type);
@@ -2334,6 +2342,9 @@
       if (rc) { const k = rc[2].ctr; const m = Math.min(rc[2].num != null ? rc[2].num : n, (tc.counters || {})[k] || 0);
         if (m && !ctrLocked(s, tc, k)) { tc.counters[k] -= m; if (!tc.counters[k]) delete tc.counters[k]; fire(s, 'F:CounterRemoved', { card: tc, ctr: k, dmg: m }); }
         L(s, srcCtrl, `Les blessures sont prévenues : ${m} marqueur(s) ${k} retiré(s) de §0.`, [tc.key]); return prev(); } }
+    if (!noPrev && tgt.pid && src && s.players[tgt.pid]) { const P = s.players[tgt.pid]; const j = (P.srcShields || []).findIndex((x) => x.srcId === src.id && s.turn && x.n === s.turn.n);
+      if (j >= 0) { const sh = P.srcShields.splice(j, 1)[0]; L(s, srcCtrl, `🛡 Les blessures infligées par §0 à ${pn(s, tgt.pid)} sont prévenues.`, [src.key]);
+        const fr = s.cards[sh.from]; if (sh.reflect && fr && s.players[src.ctrl]) dealDamage(s, fr, tgt.pid, { pid: src.ctrl }, n); return prev(); } }
     // Boucliers « prevent the next N damage » (PreventDamage) ; protection contre la source
     { const sh = tgt.pid ? s.players[tgt.pid] : s.cards[tgt.id]; if (!noPrev && sh && sh.prevShield > 0) { const k = Math.min(sh.prevShield, n); sh.prevShield -= k; n -= k; if (n <= 0) { L(s, srcCtrl, `Les blessures infligées par §0 sont prévenues.`, src ? [src.key] : []); return prev(); } } }
     if (!noPrev && tgt.id && src && protects(s, s.cards[tgt.id], src)) { L(s, srcCtrl, `§1 a la protection : les blessures de §0 sont prévenues.`, [src.key, s.cards[tgt.id].key]); return prev(); }
@@ -2523,7 +2534,7 @@
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
     ChooseType: ['Type'], Clone: ['CloneTarget', 'Duration', 'AddKeywords'],
     Effect: ['Triggers', 'StaticAbilities', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic'],
-    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'],
+    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard'],
@@ -2823,7 +2834,7 @@
   function fgEntry(s, it) {
     const c = it.kind === 'spell' ? s.cards[it.cardId] : s.cards[it.srcId];
     if (!c || !c.key) return null;
-    const i = info(s.db, c); const sd = it.fgSrcKey && s.db[it.fgSrcKey]; const sc = sd ? fgScript(sd, sd.name) : fgScript(s.db[c.copyOf || c.key], i.name); if (!sc) return null;
+    const i = info(s.db, c); const sd = it.fgSrcKey && s.db[it.fgSrcKey]; const sc = sd ? fgScript(sd, sd.name) : fgScript(txtDb(s.db, c), i.name); if (!sc) return null;
     let ref = null, opt = false, desc = '';
     if (it.fgRef) { ref = it.fgRef; opt = !!it.fgOpt; desc = it.fgDesc || ''; } // déclencheur immédiat (ImmediateTrigger) : la sous-capacité Execute
     else if (it.kind === 'spell') { const k = sc.abil.findIndex((p) => p.SP); if (k >= 0 && !sc.abil.some((p, j) => p.SP && j !== k)) ref = 'A#' + k; }
@@ -3254,6 +3265,9 @@
           break;
         }
         case 'Effect': {
+          if (p.ReplacementEffects && !p.StaticAbilities && !p.Triggers) { const rs = String(sc.svar[p.ReplacementEffects] || ''); const rp = fgParams(rs); const b = sc.svar[rp.ReplaceWith] ? fgParams(sc.svar[rp.ReplaceWith]) : null;
+            if (rp.Event === 'DamageDone' && rp.PreventionEffect === 'True' && /ChosenCard/.test(rp.ValidSource || '') && rp.ValidTarget === 'You') { // Deflecting Palm
+              const ch = ((cardOf(me.id) || me).chosenCards || [])[0]; if (ch) srcShield(s, ctrl, ch, me.id, !!(b && b.DB === 'DealDamage' && b.Defined === 'ChosenCardController')); break; } }
           const ef = fgEff(sc, p); if (typeof ef === 'string') break;
           const du = FG_EDUR[p.Duration || '']; const n0 = s.turn ? s.turn.n : 0;
           const until = du === 'endStep' ? (s.turn && s.turn.pid === ctrl ? 'turn' : 'next') : du;
@@ -3314,6 +3328,15 @@
         case 'Shuffle': for (const q of players('You')) { St().shuffleLib(s, q); L(s, q, `${pn(s, q)} mélange sa bibliothèque (§0).`, [me.key]); } break;
         case 'LosesGame': for (const q of players('You')) { if (fgRepls(s, 'loss').some(([o, rp, r]) => !r.life && fgValid(s, o, rp.ValidPlayer, { pid: q }))) { L(s, q, `${pn(s, q)} ne peut pas perdre la partie.`, [me.key], 'sys'); continue; } s.players[q].lost = true; L(s, q, `☠ ${pn(s, q)} perd la partie (§0).`, [me.key], 'sys'); } break;
         case 'SetLife': for (const q of players('You')) { const n = amt('LifeAmount'); s.players[q].life = n; L(s, q, `${pn(s, q)} a maintenant ${n} PV (§0).`, [me.key], 'life'); } break;
+        case 'ExchangeTextBox': { const cs = cards('Targeted').filter(onBf); if (cs.length !== 2) break; const [a, b] = cs; const ka = a.txtKey || a.copyOf || a.key, kb = b.txtKey || b.copyOf || b.key;
+          a.txtKey = kb; b.txtKey = ka; if (p.Duration === 'AsLongAsInPlay') { a.txtBy = me.id; b.txtBy = me.id; } else { a.txtBy = null; b.txtBy = null; }
+          L(s, ctrl, `Les boîtes de texte de §0 et §1 sont échangées${p.Duration === 'AsLongAsInPlay' ? ' tant que §2 reste sur le champ de bataille' : ''}.`, [a.key, b.key, me.key]); break; }
+        case 'ChangeText': { const m = String(p.ChangeTypeWord || '').match(/^ChooseCreatureType (\w+)$/); if (!m) break; const tg = cards('Targeted').filter(onBf);
+          if (tg.length) { addPick(s, ctrl, `${St().cardName(s, me)} : quel type de créature remplacer par « ${m[1]} » ?`, typeSuggestions(s, ctrl).all, { op: 'chText', ids: tg.map((x) => x.id), to: m[1], it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0); return; } break; }
+        case 'Meld': meldDo(s, ctrl, me, p.Name, p.Primary, p.Secondary, p.Tapped === 'True', p.Attacking === 'True'); break;
+        case 'ChooseSource': { const ids = srcCands(s, me, p.Choices || 'Card', null);
+          if (srcPick(s, ctrl, me, ids, { op: 'fgSrc', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null })) return; break; }
+        case 'ControlPlayer': for (const q of players('Targeted')) mindAdd(s, ctrl, q, p.Combat === 'True' ? 'combat' : 'turn', me.key); break;
         case 'AddTurn': for (const q of players('You')) { const n = p.NumTurns ? amt('NumTurns') : 1; for (let j = 0; j < n; j++) s.extraTurns = (s.extraTurns || []).concat(q); L(s, q, `${pn(s, q)} jouera ${n} tour(s) supplémentaire(s) après celui-ci (§0).`, [me.key]); } break;
         case 'FlipCoin': {
           const win = Math.random() < 0.5; // le joueur annonce pile ou face : une chance sur deux de gagner
@@ -4150,6 +4173,12 @@
       [/^(?:you )?create NW (tapped )?(treasure|food|clue|blood|map|powerstone|gold) tokens?$/, (m) => {
         const d = NAMED_TOKENS[m[3].toLowerCase()]; makeTokens(s, ctrl, Object.assign({ key: 'tok:named:' + m[3].toLowerCase(), power: null, toughness: null, img: null }, d), N(m[1], it), !!m[2]);
       }],
+      [/^the next time an? (?:(white|blue|black|red|green|colorless) )?source of your choice would deal damage to you this turn, prevent that damage$/, (m) => {
+        const col = m[1] ? ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: '' })[m[1]] : null; const me2 = src || { id: null, key: it.key, ctrl };
+        let ids = srcCands(s, me2, null, col || null); if (m[1] === 'colorless') ids = ids.filter((x) => !permColors(s, s.cards[x]).length);
+        srcPick(s, ctrl, me2, ids, { op: 'srcShield', pid: ctrl, from: src ? src.id : null, reflect: /If damage is prevented this way, (?:CARDNAME|~) deals that much damage to that source's controller/i.test(it.text || '') }); }],
+      [/^if damage is prevented this way, CARDNAME deals that much damage to that source's controller$/, () => {}], // fait par le bouclier
+      [/^(?:you )?(?:gain )?control (?:of )?target (?:opponent|player) during (?:their|that player's) next (turn|combat phase)$/, (m) => { const q = tPlayer(); if (!q) return false; mindAdd(s, ctrl, q, m[1] === 'turn' ? 'turn' : 'combat', it.key); }],
       [/^(?:you )?investigate(?: NW times?)?$/, (m) => { makeTokens(s, ctrl, Object.assign({ key: 'tok:named:clue', power: null, toughness: null, img: null }, NAMED_TOKENS.clue), m[1] ? N(m[1], it) : 1); }],
       // Dés : « roll a d20 » (le résultat sert ensuite : « equal to the result », tables « 1—9 | … »)
       [/^(?:you )?roll (?:a|one) d(\d+)$/, (m) => {
@@ -4948,7 +4977,7 @@
     if (s.phase === 'game' && /^Exploit\b/m.test(info(s.db, c).text || '')) { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'You may sacrifice a creature.', exploit: true, targets: [] }); L(s, c.ctrl, '⚡ Capacité déclenchée de §0 : « Exploiter »', [c.key], 'trigger'); }
     const etbTap = s.phase === 'game' && fgRepls(s, 'etbTap').some(([o, p]) => o !== c && fgValid(s, o, p.ValidCard, { card: c }));
     c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.attachedTo = c.attachedTo && from === 'stack' ? c.attachedTo : null;
-    c.sick = true; c.copyOf = null; c.setT = null; c.setP = null; c.anim = null; c.tyMod = null; c.skipUntap = 0; const h0 = c.half; c.half = null; { const dd = s.db[c.key] || {}; c.doors = /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1 ? (from === 'stack' && h0 != null ? [h0 === 0, h0 === 1] : [false, false]) : null; } // Room : la porte lancée est déverrouillée c.nonLeg = false; c.unearthed = false; if (from !== 'stack') c.escaped = false; if (!c.token) c.permKw = null;
+    c.sick = true; c.copyOf = c.meldPend || null; c.meldK = !!c.meldPend; c.meldPend = null; c.setT = null; c.setP = null; c.anim = null; c.tyMod = null; c.skipUntap = 0; const h0 = c.half; c.half = null; { const dd = s.db[c.key] || {}; c.doors = /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1 ? (from === 'stack' && h0 != null ? [h0 === 0, h0 === 1] : [false, false]) : null; } // Room : la porte lancée est déverrouillée c.nonLeg = false; c.unearthed = false; if (from !== 'stack') c.escaped = false; if (!c.token) c.permKw = null;
     // Lancée par suspension : la créature a la célérité (702.62a)
     if (c.suspHaste) { c.suspHaste = false; if (from === 'stack') c.permKw = Object.assign({}, c.permKw, { haste: true }); }
     const i = info(s.db, c);
@@ -5366,6 +5395,12 @@
       const hd = P && P.rollHold; if (P) P.rollHold = null;
       if (hd && hd.then) { hd.then.it.lastRoll = r; applyEffects(s, hd.then.it, hd.then.text, s.cards[hd.then.srcId] || null); }
       return true; }
+    if (o.op === 'chText') { const v = String(value || '').trim(); if (!/^[A-Z][A-Za-z-]+$/.test(v)) return false;
+      for (const id of o.ids) { const x = s.cards[id]; if (!x || zoneOf(s, id) !== 'battlefield') continue; x.txtRep = (x.txtRep || []).filter((r) => r.from !== v).concat({ from: v, to: o.to }); L(s, ch.pid, `Le texte de §0 change : « ${v} » devient « ${o.to} ».`, [x.key]); }
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (fe && o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); return true; }
+    if (o.op === 'fgSrc') { const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!me || !s.cards[value]) return false; me.chosenCards = [value];
+      L(s, ch.pid, `${pn(s, ch.pid)} choisit la source §0.`, [s.cards[value].key]); if (fe && o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); return true; }
+    if (o.op === 'srcShield') { if (!s.cards[value]) return false; srcShield(s, o.pid, value, o.from, o.reflect); return true; }
     if (o.op === 'fgPick') { // ChooseColor / ChoosePlayer / ChooseNumber, puis suite de la chaîne Forge
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (value == null || value === '' || !me) return false;
       if (o.what === 'color') { me.chosenColor = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit la couleur « ${value} » (§0).`, [ch.key]); }
@@ -5799,6 +5834,7 @@
   }
   function sba(s) {
     if (s.tapBatch && s.tapBatch.length) { const ids = s.tapBatch; s.tapBatch = []; fire(s, 'F:TapAll', { ids }); } // « one or more … become tapped » (Forge TapAll)
+    for (const c of bfCards(s)) if (c.txtBy && zoneOf(s, c.txtBy) !== 'battlefield') { c.txtKey = null; c.txtBy = null; L(s, c.ctrl, `§0 retrouve sa boîte de texte.`, [c.key]); }
     if (s.pendAR && s.pendAR.length) { const keep = []; for (const x of s.pendAR) { if ((s.choices || []).length > x.n0) keep.push(x); else if (s.cards[x.id]) fire(s, 'F:AbilityResolves', { card: s.cards[x.id], pid: x.pid, last: x.last }); } s.pendAR = keep; }
     if (s.ctrBatch || s.ctrBatchP) { const b = s.ctrBatch || {}, bp = s.ctrBatchP || {}; s.ctrBatch = null; s.ctrBatchP = null; for (const q of new Set(Object.keys(b).concat(Object.keys(bp)))) fire(s, 'F:CounterPlayerAddedAll', { pid: q, ids: b[q] || [], pids: bp[q] || [] }); }
     s.resCtrl = null; s.resTrig = null;
@@ -5904,6 +5940,8 @@
     if (SKIP[step] && skipNow(SKIP[step][0])) { L(s, s.turn.pid, `${pn(s, s.turn.pid)} passe sa ${SKIP[step][2]}.`, [], 'sys'); if (step === 'bcombat') s.combat = null; return enter(s, SKIP[step][1]); }
     for (const q in s.players) if (s.players[q].lifeSeen == null) s.players[q].lifeSeen = s.players[q].life;
     s.turn.step = step; s.prio = null;
+    if (s.mind && s.mind.kind === 'combat' && !['bcombat', 'attackers', 'blockers', 'fsdamage', 'damage', 'ecombat'].includes(step)) mindEnd(s);
+    if (step === 'bcombat' && !(s.mind && s.mind.q === s.turn.pid)) mindStart(s, 'combat');
     emptyPools(s);
     if (step !== 'upkeep') fire(s, 'F:Phase', { step, pid: s.turn.pid });
     if (step === 'ecombat' && s.combat && s.combat.myriad) { for (const id of s.combat.myriad) if (s.cards[id] && zoneOf(s, id) === 'battlefield' && !fgStat(s, 'CantExile', { card: s.cards[id], trig: true, trigCtrl: s.cards[id].ctrl })) St().moveCard(s, s.turn.pid, id, { zone: 'exile' }, true); s.combat.myriad = []; }
@@ -6020,7 +6058,7 @@
   }
   function finishCleanup(s) {
     for (const c of bfCards(s)) { if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
-    for (const q of s.order) if (s.players[q]) s.players[q].prevShield = 0;
+    for (const q of s.order) if (s.players[q]) { s.players[q].prevShield = 0; s.players[q].srcShields = []; }
     s.combat = null;
     newTurn(s);
   }
@@ -6031,6 +6069,40 @@
     for (const c of bfCards(s)) if (isDaybound(s, c) && !!c.back !== (v === 'Night')) { c.back = v === 'Night'; fire(s, 'F:Transformed', { card: c, pid: c.ctrl }); }
     fire(s, 'F:DayTimeChanges', {});
   }
+  // 722 : contrôler un autre joueur pendant son prochain tour (ou sa prochaine phase de combat)
+  // Sources choisissables : permanents et sorts sur la pile (filtre de couleur facultatif)
+  function srcCands(s, me, spec, col) { const out = [];
+    for (const c of bfCards(s)) out.push(c); for (const it of s.stack || []) if (it.cardId && s.cards[it.cardId]) out.push(s.cards[it.cardId]);
+    return out.filter((c) => (!col || permColors(s, c).includes(col)) && (!spec || fgValid(s, me, spec.replace(/,?Emblem[^,]*/g, '') || 'Card', { card: c }))).map((c) => c.id); }
+  function srcPick(s, pid, me, ids, then) { if (!ids.length) { L(s, pid, `Aucune source à choisir (§0).`, [me.key]); return false; }
+    addPick(s, pid, `${St().cardName(s, me)} : choisis une source`, ids, then, me.key, 0, ids.map((x) => St().cardName(s, s.cards[x]) + (zoneOf(s, x) === 'battlefield' ? '' : ' (pile)'))); return true; }
+  // Bouclier : la prochaine fois que cette source infligerait des blessures à ce joueur ce tour-ci, elles sont prévenues (et éventuellement renvoyées)
+  function srcShield(s, pid, srcId, from, reflect) { const P = s.players[pid]; if (!P || !s.cards[srcId]) return;
+    P.srcShields = (P.srcShields || []).concat({ srcId, from, reflect: !!reflect, n: s.turn ? s.turn.n : 0 });
+    L(s, pid, `🛡 La prochaine fois que §0 infligerait des blessures à ${pn(s, pid)} ce tour-ci, elles seront prévenues.`, [s.cards[srcId].key]); }
+  // Fusion : exiler les deux cartes (qu'on possède et contrôle), puis elles reviennent ensemble comme la carte fusionnée
+  function meldDo(s, pid, me, into, pName, sName, tapped, attacking) {
+    const mine = (nm) => bfCards(s).find((o) => o.ctrl === pid && o.owner === pid && info(s.db, o).name === nm && !o.token);
+    const A = mine(pName), B = mine(sName); if (!A || !B) return;
+    const def = attacking && s.combat ? (s.combat.attackers[A.id] != null ? s.combat.attackers[A.id] : s.combat.attackers[B.id]) : null;
+    St().moveCard(s, pid, A.id, { zone: 'exile' }, true); St().moveCard(s, pid, B.id, { zone: 'exile' }, true);
+    L(s, pid, `${pn(s, pid)} exile §0 et §1 pour les fusionner.`, [A.key, B.key]);
+    if (zoneOf(s, A.id) !== 'exile' || zoneOf(s, B.id) !== 'exile') return; // 701.42c : une des deux a quitté l'exil, pas de fusion
+    const md = [A, B].map((o) => (s.db[o.key] || {}).meld).find((m) => m && m.name === into);
+    if (!md) { L(s, pid, `Fusion en « ${into} » : les données de la carte fusionnée manquent (recharger le deck) ; les cartes restent en exil.`, [A.key, B.key], 'warn'); return; }
+    const mk = 'meld:' + A.key; const alt = String((s.db[A.key] || {}).forge || '').split(/^ALTERNATE$/m)[1] || '';
+    s.db[mk] = Object.assign({}, md.data, { key: mk, forge: alt.trim() || null, layout: 'normal', faces: null });
+    const ex = s.players[B.owner].zones.exile; const j = ex.indexOf(B.id); if (j >= 0) ex.splice(j, 1);
+    A.meldPend = mk; A.mutU = [B.id]; B.ctrl = pid;
+    St().moveCard(s, pid, A.id, { zone: 'battlefield', pid }, true);
+    if (tapped) A.tapped = true; if (attacking && s.combat && def != null) { s.combat.attackers[A.id] = def; A.atkTurn = s.turn.n; }
+    L(s, pid, `§0 et §1 fusionnent en « ${into} ».`, [A.key, B.key]); }
+  function mindAdd(s, by, q, kind, key) { if (!s.players[q] || q === by) return; (s.mindNext = s.mindNext || []).push({ q, by, kind });
+    L(s, by, `🧠 ${pn(s, by)} contrôlera ${pn(s, q)} pendant ${kind === 'combat' ? 'sa prochaine phase de combat' : 'son prochain tour'}.`, key ? [key] : [], 'sys'); }
+  function mindStart(s, kind) { const q = s.turn.pid; const k = (s.mindNext || []).map((x, j) => [x, j]).filter(([x]) => x.q === q && x.kind === kind).pop(); if (!k) return; // le dernier effet créé l'emporte (722.4)
+    s.mindNext = s.mindNext.filter((x) => !(x.q === q && x.kind === kind)); if (!s.players[k[0].by] || s.players[k[0].by].lost) return;
+    s.mind = { q, by: k[0].by, kind, active: true, tn: s.turn.n }; L(s, k[0].by, `🧠 ${pn(s, k[0].by)} contrôle ${pn(s, q)} ${kind === 'combat' ? 'pendant cette phase de combat' : 'pendant ce tour'}.`, [], 'sys'); }
+  function mindEnd(s) { if (!s.mind) return; L(s, s.mind.by, `🧠 ${pn(s, s.mind.q)} reprend le contrôle de ses décisions.`, [], 'sys'); s.mind = null; }
   function newTurn(s) {
     const L2 = living(s); if (!L2.length) { s.prio = null; return; }
     // Tours supplémentaires : le dernier ajouté est joué en premier
@@ -6049,7 +6121,9 @@
     if (s.fgEmb) s.fgEmb = s.fgEmb.filter((id) => { const e = s.cards[id] && s.cards[id].emblem; return e && !((e.until === 'turn' && old.n >= e.n) || (e.until === 'next' && old.pid === s.cards[id].ctrl && old.n > e.n) || (e.until === 'yourTurn' && next === s.cards[id].ctrl)); });
     if (s.fgEff) s.fgEff = s.fgEff.filter((e) => !(e.until === 'turn' && old.n >= e.n) && !(e.until === 'next' && old.pid === e.pid && old.n > e.n) && !(e.until === 'yourTurn' && next === e.pid));
     for (const c of bfCards(s)) if (c.lmods) { c.lmods = c.lmods.filter((e) => !(e.until === 'next' && old.pid === e.pid && old.n > e.n) && !(e.until === 'yourTurn' && next === e.pid)); if (!c.lmods.length) c.lmods = null; }
+    if (s.mind) mindEnd(s);
     s.turn = { pid: next, n: s.turn.n + 1, step: 'untap' };
+    mindStart(s, 'turn');
     L(s, null, `— Tour ${s.turn.n} : ${pn(s, next)} —`, [], 'turn');
     fire(s, 'F:TurnBegin', { pid: next });
     for (const c of bfCards(s)) { if ((c.goads || []).length) c.goads = c.goads.filter((g) => g.by !== next); if (c.detained && c.detained.by === next) c.detained = null; } // provocation : jusqu'au prochain tour de celui qui provoque

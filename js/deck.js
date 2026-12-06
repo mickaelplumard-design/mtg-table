@@ -332,9 +332,16 @@
         if (progress) progress(`Scripts Forge… (${++done}/${keys.length})`);
       }
     }));
+    for (const k of Object.keys(db).filter((x) => db[x] && db[x].layout === 'meld' && db[x].meld === undefined)) { // 712.4 : la carte fusionnée
+      let j; try { j = await sf(`${API}/cards/named?exact=${encodeURIComponent(db[k].name)}`); } catch (e) { continue; }
+      const part = ((j && j.all_parts) || []).find((x) => x.component === 'meld_result');
+      if (!part) continue; if (part.name === db[k].name) { db[k].meld = null; continue; }
+      let r; try { r = await sf(part.uri); } catch (e) { continue; } if (!r || r.object !== 'card') continue;
+      db[k].meld = { name: r.name, data: toData(r, null) }; added++;
+    }
     return added;
   }
-  const needsForge = (db) => Object.keys(db || {}).some((k) => !/^tok:/.test(k) && db[k] && db[k].forge == null && !(db[k].forgeMiss && Date.now() - db[k].forgeMiss < 7 * 864e5));
+  const needsForge = (db) => Object.keys(db || {}).some((k) => !/^tok:/.test(k) && db[k] && ((db[k].forge == null && !(db[k].forgeMiss && Date.now() - db[k].forgeMiss < 7 * 864e5)) || (db[k].layout === 'meld' && db[k].meld === undefined)));
 
   // Re-traduit les cartes d'un deck restées en anglais. Renvoie le nombre de cartes corrigées.
   async function refreshFr(db, progress) {
