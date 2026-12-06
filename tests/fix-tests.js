@@ -1666,5 +1666,24 @@ t('Mana Drain : le mana incolore arrive à la phase principale suivante', () => 
   return pose && apres - avant === 1 ? true : `effet posé=${pose}, mana ajouté=${apres - avant} (1)`;
 });
 
+// 132. Mox Diamond : défausser un terrain pour le garder, sinon cimetière
+t('Mox Diamond : un terrain défaussé le garde en jeu, le refus l’envoie au cimetière', () => {
+  const essai = (garde) => {
+    const s = H.game(db);
+    s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+    const land = H.add(s, 'A', k('Forest'), 'hand');
+    const mox = H.add(s, 'A', k('Mox Diamond'), 'hand');
+    MT.State._.moveCard(s, 'A', mox, { zone: 'battlefield', pid: 'A' }, true);
+    const ch = (s.choices || []).find((x) => x.op && x.op.op === 'moxDiscard');
+    if (!ch) return { err: 'aucun choix proposé' };
+    MT.Rules._answerPick(s, ch, garde ? land : 'none');
+    return { mox: s.players.A.zones.battlefield.includes(mox), cim: s.players.A.zones.graveyard.includes(mox), land: s.players.A.zones.graveyard.includes(land) };
+  };
+  const a = essai(true), b = essai(false);
+  if (a.err || b.err) return a.err || b.err;
+  return a.mox && a.land && !a.cim && !b.mox && b.cim ? true
+    : `garde → mox=${a.mox}, terrain défaussé=${a.land} | refus → mox=${b.mox}, cimetière=${b.cim}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1,16 +1,13 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1633/1747 cartes des 25 decks (93.5 %), 965/1073 cartes uniques (89.9 %).
-108 cartes concernées, 158 problèmes distincts.
+Couverture : 1635/1747 cartes des 25 decks (93.6 %), 966/1073 cartes uniques (90 %).
+107 cartes concernées, 157 problèmes distincts.
 
 ## Gemstone Caverns — 2 deck(s)
 - O If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with CARDNAME on the battlefield with a luck counter on it. If you do, exile a card from your hand.
 
 ## Grasp of Fate — 2 deck(s)
 - M [déclencheur] for each opponent, exile up to one target nonland permanent that player controls until CARDNAME leaves the battlefield
-
-## Mox Diamond — 2 deck(s)
-- O If CARDNAME would enter, you may discard a land card instead. If you do, put CARDNAME onto the battlefield. If you don't, put it into its owner's graveyard.
 
 ## Opposition Agent — 2 deck(s)
 - O You control your opponents while they're searching their libraries.

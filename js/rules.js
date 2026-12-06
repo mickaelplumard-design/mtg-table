@@ -871,6 +871,10 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if (/^If CARDNAME would enter, you may discard a land card instead/i.test(l)) {
+        out.push({ scope: 'self', moxDiscard: true }); // Mox Diamond (traité à l'arrivée)
+      } else if (/^If (?:you do, put CARDNAME onto the battlefield|you don't, put it into its owner's graveyard)\.?$/i.test(l)) {
+        out.push({ scope: 'self', moxDiscardFollow: true }); // suites de Mox Diamond, déjà gérées par le choix
       } else if (/^Permanent cards in graveyards can't enter the battlefield\.?$/i.test(l)) {
         out.push({ scope: 'player', noGyEnter: true }); // Soulless Jailer
       } else if (/^Players can't cast noncreature spells from graveyards or exile\.?$/i.test(l)) {
@@ -6191,6 +6195,15 @@
         }
       }
     }
+    { // « If CARDNAME would enter, you may discard a land card instead … » (Mox Diamond)
+      const mx = s.phase === 'game' && /^If CARDNAME would enter, you may discard a land card instead/im.test(i.text);
+      if (mx) {
+        const lands = (s.players[c.ctrl].zones.hand || []).filter((id) => s.cards[id] && isType(s.db, s.cards[id], 'Land'));
+        if (!lands.length) { St().moveCard(s, c.owner, c.id, { zone: 'graveyard' }, true); L(s, c.owner, `§0 va au cimetière (aucun terrain à défausser).`, [c.key]); }
+        else addPick(s, c.ctrl, `${St().cardName(s, c)} : défausser un terrain pour le garder ?`, lands.concat('none'), { op: 'moxDiscard', id: c.id },
+          c.key, 0, lands.map((id) => St().cardName(s, s.cards[id])).concat('Non, l’envoyer au cimetière'));
+      }
+    }
     if (/CARDNAME enters(?: the battlefield)? tapped\.?$/im.test(i.text)) c.tapped = true;
     enterTappedUnless(s, c, i);
     const ec = i.text.match(/CARDNAME enters(?: the battlefield)? with (a|an|one|two|three|four|five|six|X|\d+) ([+-]1\/[+-]1) counters? on it\.?$/im);
@@ -6501,6 +6514,15 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'moxDiscard') { // Mox Diamond : défausser un terrain pour rester en jeu
+      const mox = s.cards[o.id];
+      if (value === 'none') { if (mox) { St().moveCard(s, mox.owner, mox.id, { zone: 'graveyard' }, true); L(s, ch.pid, `§0 va au cimetière.`, [mox.key]); } return true; }
+      const land = s.cards[value];
+      if (!land || !mox) return false;
+      St().moveCard(s, ch.pid, land.id, { zone: 'graveyard' }, true);
+      L(s, ch.pid, `${pn(s, ch.pid)} défausse §1 et garde §0.`, [mox.key, land.key]);
+      return true;
+    }
     if (o.op === 'exileHandPick') { // « exile a nonartifact, nonland card from your hand »
       if (value === 'none') return true;
       const card = s.cards[value];
