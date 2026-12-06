@@ -4327,6 +4327,21 @@
         else return false;
         L(s, ctrl, `§0 inflige ${n} blessure(s) (marqueurs posés).`, [src ? src.key : it.key]);
       }],
+      // Drakuseth : « deals 4 damage to any target and 3 damage to each of up to two other targets »
+      [/^(?:CARDNAME|it) deals NW damage to any target and NW damage to each of up to (one|two|three) other targets$/, (m) => {
+        const n1 = N(m[1], it), n2 = N(m[2], it), k = N(m[3], it) || 1;
+        const t1 = nextT(); if (!t1) return false;
+        dealDamage(s, src, ctrl, t1, n1);
+        for (let j = 0; j < k; j++) { const t = nextT(); if (!t || (!t.id && !t.pid)) break; dealDamage(s, src, ctrl, t, n2); }
+        L(s, ctrl, `§0 inflige ${n1} puis ${n2} blessure(s) à ${1 + k} cible(s).`, [src ? src.key : it.key]);
+      }],
+      // Eldritch Evolution / Nissa : « put that card onto the battlefield » (carte exilée par la phrase précédente)
+      [/^put that card onto the battlefield$/, () => {
+        const id = (lastEx || [])[0]; if (!id) return false;
+        const c = s.cards[id]; if (!c) return false;
+        St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: it.ctxPid || ctrl }, true);
+        L(s, ctrl, `§0 arrive sur le champ de bataille.`, [c.key]);
+      }],
       // Dragon de feu de bûcher : « it deals that much damage to each creature that player controls »
       [/^(?:it|CARDNAME) deals that much damage to each creature (?:that player|they|target player) controls$/, () => {
         const n = it.dmg; const q = it.ctxPid;

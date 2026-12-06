@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1552/1747 cartes des 25 decks (88.8 %), 906/1073 cartes uniques (84.4 %).
-167 cartes concernées, 227 problèmes distincts.
+Couverture : 1554/1747 cartes des 25 decks (89 %), 908/1073 cartes uniques (84.6 %).
+165 cartes concernées, 224 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -172,14 +172,8 @@ Couverture : 1552/1747 cartes des 25 decks (88.8 %), 906/1073 cartes uniques (84
 ## Doom Weaver — 1 deck(s)
 - O As long as CARDNAME is paired with another creature, each of those creatures has "When CARDNAME dies, draw cards equal to its power."
 
-## Drakuseth, Maw of Flames — 1 deck(s)
-- M [déclencheur] CARDNAME deals 4 damage to any target and 3 damage to each of up to two other targets
-
 ## Eidolon of Countless Battles — 1 deck(s)
 - O Bestow {2}{W}{W}
-
-## Eldritch Evolution — 1 deck(s)
-- M put that card onto the battlefield
 
 ## Entropic Battlecruiser — 1 deck(s)
 - T Whenever this Spacecraft attacks, each opponent discards a card. Each opponent who can't loses 3 life.
@@ -425,7 +419,6 @@ Couverture : 1552/1747 cartes des 25 decks (88.8 %), 906/1073 cartes uniques (84
 
 ## Songbirds' Blessing — 1 deck(s)
 - M [déclencheur] reveal cards from the top of your library until you reveal an Aura card
-- M [déclencheur] put that card onto the battlefield
 - M [déclencheur] if you don't, put it into your hand
 
 ## Soul Shatter — 1 deck(s)

@@ -754,5 +754,25 @@ t("Station 8+ : le déclencheur de Cœur-de-terre n'apparaît qu'avec les marque
   return sans === 0 && avec > 0 ? true : `sans marqueurs=${sans} (0), avec 8=${avec} (>0)`;
 });
 
+// 67. Drakuseth : 4 blessures à une cible et 3 à deux autres
+t('Drakuseth : « 4 damage to any target and 3 damage to each of up to two other targets »', () => {
+  const s = H.game(db); s.players.B.life = 40;
+  const c1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const c2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const me = H.add(s, 'A', k('Drakuseth, Maw of Flames'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[me].key, targets: [{ pid: 'B' }, { id: c1 }, { id: c2 }] }, 'CARDNAME deals 4 damage to any target and 3 damage to each of up to two other targets.', s.cards[me]);
+  return s.players.B.life === 36 && (s.cards[c1].damage || 0) === 3 && (s.cards[c2].damage || 0) === 3 ? true
+    : `B=${s.players.B.life} (36), c1=${s.cards[c1].damage} (3), c2=${s.cards[c2].damage} (3)`;
+});
+
+// 68. « put that card onto the battlefield » après un exil
+t('« put that card onto the battlefield » (Évolution eldritch)', () => {
+  const s = H.game(db);
+  const c = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const me = H.add(s, 'A', k('Eldritch Evolution'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[me].key, targets: [{ id: c }] }, 'Exile target creature. Put that card onto the battlefield.', s.cards[me]);
+  return s.players.A.zones.battlefield.includes(c) ? true : 'la carte n’est pas arrivée (zone = ' + (MT.State._.locate(s, c) || {}).zone + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
