@@ -2008,6 +2008,8 @@
       else if ((m = t2.match(/^reveal an? (\w+) card from your hand or choose an? (\w+) you control$/i))) { const ty = m[1];
         const cands = P.zones.hand.filter((x) => x !== c.id && s.cards[x] && isType(s.db, s.cards[x], ty)).concat(bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, ty)).map((o) => o.id));
         if (cands.length) out.push({ k: 'reveal', ty, cands, lab: `révéler / choisir : ${ty}` }); } }
+    { const om = i.text.match(/^Offspring (\{[^}]+(?:\}\{[^}]+)*\})/m);
+      if (om) out.push({ k: 'offspring', cost: om[1], lab: `offspring ${om[1]}` }); } // Starscape Cleric
     if (/\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && /\{G\}/.test(spellCost(s, c) || '') && P.life >= 2
       && bfCards(s).some((o) => o.ctrl === pid && /^As an additional cost to cast green permanent spells, you may pay 2 life/m.test(info(s.db, o).text))) out.push({ k: 'defiler', lab: 'payer 2 PV ({G} de moins)' });
     return out; }
@@ -2081,6 +2083,7 @@
     const oc = opts.opt ? optCosts(s, pid, c).find((o) => o.k === opts.opt) : null; if (opts.opt && !oc) return { ok: false, why: 'Ce coût additionnel ne peut pas être payé.' };
     if (oc && oc.k === 'reveal' && !oc.cands.includes(opts.optPick)) return { ok: false, why: 'Choisis la carte à révéler (ou le permanent).' };
     if (oc && oc.k === 'waterbend') cost = String(cost || '') + '{' + oc.n + '}';
+    if (oc && oc.k === 'offspring') cost = String(cost || '') + oc.cost;
     if (oc && oc.k === 'defiler') cost = String(cost).replace('{G}', '');
     // « mana of any type can be spent » : les symboles de couleur se paient avec n'importe quel mana.
     if (way && way.anyMana) cost = String(cost).replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}');
@@ -2186,6 +2189,7 @@
       if (oc) { item.optPaid = true;
         if (oc.k === 'defiler') { loseLife(s, pid, 2); paidLife(s, pid, 2); L(s, pid, `${pn(s, pid)} paie 2 PV : §0 coûte {G} de moins.`, [c.key], 'life'); }
         if (oc.k === 'waterbend') L(s, pid, `${pn(s, pid)} paie waterbend {${oc.n}} pour §0.`, [c.key]);
+        if (oc.k === 'offspring') { c.optOffspring = true; L(s, pid, `${pn(s, pid)} paie l'offspring ${oc.cost} de §0.`, [c.key]); }
         if (oc.k === 'reveal') { const r = s.cards[opts.optPick]; if (r) { item.optPow = zoneOf(s, r.id) === 'battlefield' ? pt(s, r).p : +info(s.db, r).power || 0; L(s, pid, `${pn(s, pid)} ${zoneOf(s, r.id) === 'hand' ? 'révèle' : 'choisit'} §1 pour §0 (force ${item.optPow}).`, [c.key, r.key]); } }
         if (oc.k === 'blight') { const cre = bfCards(s).filter((x) => x.ctrl === pid && isCreature(s.db, x));
           if (cre.length === 1) { const got = addCtr(s, cre[0], '-1/-1', oc.n); L(s, pid, `${pn(s, pid)} : ${got} marqueur(s) -1/-1 sur §1 (§0).`, [c.key, cre[0].key]); }
@@ -6732,9 +6736,17 @@
     const dc = s.cards[P.zones.hand[P.zones.hand.length - 1]]; if (dc) fire(s, 'F:Drawn', { pid, card: dc, nth: P.drawT.k });
   }
 
+  // Offspring (Starscape Cleric) : « when this creature enters, create a 1/1 token copy of it »
+  function offspringToken(s, c) {
+    if (!c || !c.optOffspring) return;
+    c.optOffspring = false;
+    const d = s.db[c.key] || {};
+    makeTokens(s, c.ctrl, Object.assign({}, d, { key: 'tok:offspring:' + c.key, typeFr: null, faces: null, power: '1', toughness: '1' }), 1);
+    L(s, c.ctrl, `Offspring : un jeton 1/1 copie de §0 arrive.`, [c.key]);
+  }
   function onMove(s, c, from, to) {
     if (s.phase !== 'game') return;
-    if (to === 'battlefield' && from !== 'battlefield') onEnter(s, c, from);
+    if (to === 'battlefield' && from !== 'battlefield') { onEnter(s, c, from); offspringToken(s, c); }
     else if (to !== 'battlefield' && from !== to) { fire(s, 'F:ChangesZone', { card: c, from, to }); fire(s, 'F:ChangesZoneAll', { card: c, from, to }); }
     if (from === 'battlefield' && to !== 'battlefield') {
       const wasCreature = isCreature(s.db, c);

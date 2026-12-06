@@ -1323,5 +1323,24 @@ t('Encore (Impulsive Pilferer) : un jeton copie par adversaire, avec célérité
   return nouveaux.length === adversaires && haste ? true : `jetons=${nouveaux.length} (${adversaires}), célérité=${haste}, coût=${rm.cost}`;
 });
 
+// 110. Offspring : coût additionnel facultatif et jeton 1/1 à l'arrivée
+t('Offspring (Starscape Cleric) : coût facultatif payé → jeton 1/1 à l’arrivée', () => {
+  const s = H.game(db);
+  const cle = k('Starscape Cleric');
+  const cartes = H.add(s, 'A', cle, 'hand');
+  const oc = (MT.Rules.optCosts(s, 'A', s.cards[cartes]) || []).find((x) => x.k === 'offspring');
+  if (!oc) return 'l’offspring n’est pas proposé comme coût additionnel';
+  if (oc.cost !== '{2}{B}') return `coût lu : ${oc.cost} (attendu {2}{B})`;
+  // coût payé : la carte arrive avec le marqueur, l'arrivée crée le jeton
+  s.cards[cartes].optOffspring = true;
+  const avant = s.players.A.zones.battlefield.length;
+  MT.State._.moveCard(s, 'A', cartes, { zone: 'battlefield', pid: 'A' }, true);
+  const nouveaux = s.players.A.zones.battlefield.slice(avant).map((id) => s.cards[id]).filter(Boolean);
+  const jeton = nouveaux.find((c) => c.token && c.key && String(c.key).startsWith('tok:offspring:'));
+  if (!jeton) return `aucun jeton créé (nouveaux : ${nouveaux.length})`;
+  const v = MT.Rules.pt(s, jeton);
+  return v.p === 1 && v.t === 1 ? true : `jeton ${v.p}/${v.t} (attendu 1/1)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
