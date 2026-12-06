@@ -1058,5 +1058,39 @@ t('Ashcoat : les autres rats gagnent +X/+X (X = nombre de rats)', () => {
   return attendu ? true : `rats +${mods(r1)}/+${mods(r2)} (3), Ashcoat +${mods(ash)} (0), ours +${mods(bear)} (0)`;
 });
 
+// 89. World Shaper : tous les terrains du cimetière reviennent engagés
+t('World Shaper : les terrains du cimetière reviennent engagés', () => {
+  const s = H.game(db);
+  const a = H.add(s, 'A', k('Forest'), 'graveyard');
+  const b = H.add(s, 'A', k('Island'), 'graveyard');
+  const src = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Grizzly Bears'), targets: [] }, 'return all land cards from your graveyard to the battlefield tapped', s.cards[src]);
+  const bf = s.players.A.zones.battlefield;
+  const ok = [a, b].every((id) => bf.includes(id) && s.cards[id].tapped);
+  return ok ? true : `champ de bataille ${JSON.stringify(bf.length)}, engagés ${[a, b].map((id) => !!s.cards[id].tapped)}`;
+});
+
+// 90. Spit Flame : retour du cimetière dans la main
+t('Spit Flame : revient du cimetière dans la main', () => {
+  const s = H.game(db);
+  const c = H.add(s, 'A', k('Spit Flame'), 'graveyard');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Spit Flame'), targets: [] }, 'return CARDNAME from your graveyard to your hand', s.cards[c]);
+  const ok = s.players.A.zones.hand.includes(c) && !s.players.A.zones.graveyard.includes(c);
+  return ok ? true : `main=${s.players.A.zones.hand.includes(c)}, cimetière=${s.players.A.zones.graveyard.includes(c)}`;
+});
+
+// 91. Winds of Rath : seules les créatures non enchantées meurent
+t('Winds of Rath : les créatures enchantées survivent', () => {
+  const s = H.game(db);
+  const nue = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const ench = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const aura = H.add(s, 'A', k('Rancor'), 'battlefield');
+  s.cards[aura].attachedTo = ench;
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Winds of Rath'), targets: [] }, "destroy all creatures that aren't enchanted", null);
+  const bf = s.players.A.zones.battlefield;
+  const ok = !bf.includes(nue) && bf.includes(ench);
+  return ok ? true : `non enchantée vivante=${bf.includes(nue)}, enchantée vivante=${bf.includes(ench)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

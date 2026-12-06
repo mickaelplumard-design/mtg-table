@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1583/1747 cartes des 25 decks (90.6 %), 925/1073 cartes uniques (86.2 %).
-148 cartes concernées, 200 problèmes distincts.
+Couverture : 1586/1747 cartes des 25 decks (90.8 %), 928/1073 cartes uniques (86.5 %).
+145 cartes concernées, 197 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -372,9 +372,6 @@ Couverture : 1583/1747 cartes des 25 decks (90.6 %), 925/1073 cartes uniques (86
 ## Soulless Jailer — 1 deck(s)
 - O Permanent cards in graveyards can't enter the battlefield.
 
-## Spit Flame — 1 deck(s)
-- M [déclencheur] return CARDNAME from your graveyard to your hand
-
 ## Sting, the Glinting Dagger — 1 deck(s)
 - O Equipped creature has first strike as long as it's blocking or blocked by a Goblin or Orc.
 
@@ -481,12 +478,6 @@ Couverture : 1583/1747 cartes des 25 decks (90.6 %), 925/1073 cartes uniques (86
 
 ## Willbreaker — 1 deck(s)
 - T Whenever a creature an opponent controls becomes the target of a spell or ability you control, gain control of that creature for as long as you control CARDNAME.
-
-## Winds of Rath — 1 deck(s)
-- M destroy all creatures that aren't enchanted
-
-## World Shaper — 1 deck(s)
-- M [déclencheur] return all land cards from your graveyard to the battlefield tapped
 
 ## Yedora, Grave Gardener — 1 deck(s)
 - M [déclencheur] return it to the battlefield face down under its owner's control

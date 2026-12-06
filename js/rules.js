@@ -4117,15 +4117,26 @@
         const id = s.players[q].zones.library[0]; if (!id) return false;
         manifest(s, q, id, src);
       }],
+      // « return CARDNAME from your graveyard to your hand » (Spit Flame)
+      [/^return CARDNAME from your graveyard to your hand$/, () => {
+        const c = (src && zoneOf(s, src.id) === 'graveyard' && src) || self() || itCard(); if (!c || zoneOf(s, c.id) !== 'graveyard') return false;
+        St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true); L(s, c.owner, `§0 revient dans la main.`, [c.key]);
+      }],
+      // « destroy all creatures that aren't enchanted » (Winds of Rath)
+      [/^destroy all creatures that aren't enchanted$/, () => {
+        let n = 0;
+        for (const o of bfCards(s).slice()) if (isCreature(s.db, o) && !bfCards(s).some((e) => e.attachedTo === o.id && /\bAura\b/.test(info(s.db, e).type))) { destroy(s, o.id, ctrl); n++; }
+        L(s, ctrl, `${n} créature(s) non enchantée(s) détruite(s).`, []);
+      }],
       // Cimetière : « Return target Dragon creature card from your graveyard to your hand » (choix dans une fenêtre filtrée)
       [/^(?:return|put) (?!all )(up to (?:one|two|three|\d+) )?(?:another )?(?:target )?(?:a |an |one |two |three )?((?:[a-z-]+ )*?cards?(?: with [^,]+?)?|[a-z ]+? card or [a-z ]+? card) from (?:your|a) graveyard (?:to|onto) (your hand|the battlefield(?: tapped)?)(?: under your control)?$/, (m) => {
         startZonePick(s, ctrl, { what: m[2], n: m[1] ? N(m[1].replace(/^up to /, '').trim(), it) : 1, dest: /hand/.test(m[3]) ? 'hand' : /tapped/.test(m[3]) ? 'bft' : 'bf', optional: !!m[1] }, it);
       }],
-      [/^return all ((?:[a-z-]+ )*?cards?(?: with [^,]+?)?) from your graveyard to (your hand|the battlefield)$/, (m) => {
+      [/^return all ((?:[a-z-]+ )*?cards?(?: with [^,]+?)?) from your graveyard to (your hand|the battlefield)( tapped)?$/, (m) => {
         const spec = cardSpec(m[1]); const ids = s.players[ctrl].zones.graveyard.filter((id) => matchSearch(s, s.cards[id], spec));
         const keys = ids.map((id) => s.cards[id].key);
-        for (const id of ids) St().moveCard(s, ctrl, id, /hand/.test(m[2]) ? { zone: 'hand' } : { zone: 'battlefield', pid: ctrl }, true);
-        L(s, ctrl, `${pn(s, ctrl)} renvoie ${ids.length} carte(s) de son cimetière ${/hand/.test(m[2]) ? 'dans sa main' : 'sur le champ de bataille'}${ids.length ? ' : ' + keys.map((_, k) => '§' + k).join(', ') : ''}.`, keys);
+        for (const id of ids) { St().moveCard(s, ctrl, id, /hand/.test(m[2]) ? { zone: 'hand' } : { zone: 'battlefield', pid: ctrl }, true); if (m[3] && /battlefield/.test(m[2]) && s.cards[id]) s.cards[id].tapped = true; }
+        L(s, ctrl, `${pn(s, ctrl)} renvoie ${ids.length} carte(s) de son cimetière ${/hand/.test(m[2]) ? 'dans sa main' : 'sur le champ de bataille'}${m[3] ? ' engagée(s)' : ''}${ids.length ? ' : ' + keys.map((_, k) => '§' + k).join(', ') : ''}.`, keys);
       }],
       // « Destroy all creatures with power 3 or greater », « … greater than or equal to the chosen number »
       [/^destroy all creatures with power (?:(greater than or equal to|less than or equal to|greater than|less than) )?(\d+)(?: or (greater|less))?$/, (m) => {
