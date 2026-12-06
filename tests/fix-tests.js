@@ -960,5 +960,20 @@ t('Rebond : la carte exilée est relançable à l’entretien suivant', () => {
   return relance ? true : 'aucune relance proposée à l’entretien';
 });
 
+// 82. Training Grounds : capacité activée d'une créature coûtant {5} ramenée à {3}
+t('Training Grounds : {2} de moins sur les capacités activées des créatures', () => {
+  const s = H.game(db);
+  const sun = H.add(s, 'A', k('Sun Warriors'), 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'battlefield');
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.turn.phase = 'main';
+  const acts = MT.Rules.info(s.db, s.cards[sun]).acts || [];
+  const idx = acts.findIndex((a) => /\{5\}/.test(a.cost || ''));
+  if (idx < 0) return 'capacité {5} introuvable sur Sun Warriors';
+  const sans = MT.Rules.activateCheck(s, 'A', sun, idx, {});
+  H.add(s, 'A', k('Training Grounds'), 'battlefield');
+  const avec = MT.Rules.activateCheck(s, 'A', sun, idx, {});
+  return sans.ok === false && avec.ok === true ? true : `sans → « ${sans.why} », avec → ok=${avec.ok}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -869,6 +869,8 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if ((m = l.match(/^Activated abilities of creatures you control cost \{(\d+)\} less to activate/i))) {
+        out.push({ scope: 'player', actReduce: +m[1] }); // Training Grounds (plancher : 1 mana, géré par planPay)
       } else if (/^During your turn, you may activate equip abilities any time you could cast an instant\.?$/i.test(l)) {
         out.push({ scope: 'self', equipInstant: true });
       } else if (/^As long as CARDNAME is equipped, if a triggered ability of CARDNAME or an Equipment attached to it triggers, that ability triggers an additional time$/.test(l)) {
@@ -7335,6 +7337,8 @@
     // « This ability costs {1} less to activate for each legendary creature you control » (Boseiju, Otawara…)
     let red = 0; const rm = ab.effect.match(/This ability costs \{(\d+)\} less to activate for each (.+?) you control/i);
     if (rm) red = +rm[1] * bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, rm[2])).length;
+    // « Activated abilities of creatures you control cost {N} less to activate » (Training Grounds)
+    if (c.ctrl === pid && isCreature(s.db, c)) for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.actReduce) red += st.actReduce;
     if (manaPart && !opts.free) {
       plan = planPay(s, pid, fgConv(s, pid, c, 'Activated') ? manaPart.replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}') : manaPart, opts.x || 0, -red, ab.tap ? c.id : null);
       if (!plan.ok) return { ok: false, why: `Pas assez de mana pour activer §0 (coût ${manaPart}).` };

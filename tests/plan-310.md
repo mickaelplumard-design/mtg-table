@@ -1,14 +1,11 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1568/1747 cartes des 25 decks (89.8 %), 916/1073 cartes uniques (85.4 %).
-157 cartes concernées, 211 problèmes distincts.
+Couverture : 1571/1747 cartes des 25 decks (89.9 %), 917/1073 cartes uniques (85.5 %).
+156 cartes concernées, 210 problèmes distincts.
 
 ## Painful Truths — 3 deck(s)
 - M converge — You draw X cards
 - M lose X life, where X is the number of colors of mana spent to cast CARDNAME
-
-## Training Grounds — 3 deck(s)
-- O Activated abilities of creatures you control cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
