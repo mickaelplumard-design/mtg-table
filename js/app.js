@@ -2127,6 +2127,7 @@
       if (mine && artItem) items.push(artItem);
       const man = [];
       if (mine) {
+        { const mm = c.faceDown && d && /^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m.exec(d.text || ''); if (mm) items.push({ label: `🎭 Retourner face visible (${mm[1]} ${mm[2]})`, fn: () => act({ type: 'special', id, kind: 'unmorph' }) }); }
         man.push({ label: c.tapped ? 'Dégager' : 'Engager', fn: () => act({ type: 'tap', id }) });
         man.push({ label: c.faceDown ? 'Retourner face visible' : 'Retourner face cachée', fn: () => act({ type: 'faceDown', id }) });
         if (d && d.imgBack) man.push({ label: 'Transformer (autre face)', fn: () => act({ type: 'transform', id }) });

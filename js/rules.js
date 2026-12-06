@@ -873,6 +873,7 @@
       if ((m = l.match(/^Disturb ((?:\{[^}]+\})+)/i))) out.push({ k: 'disturb', cost: m[1] });
       if ((m = l.match(/^Harmonize ((?:\{[^}]+\})+)/i))) out.push({ k: 'harmonize', cost: m[1] });
       if ((m = l.match(/^Foretell ((?:\{[^}]+\})+)/i))) out.push({ k: 'foretell', cost: m[1] });
+      if ((m = l.match(/^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/i))) out.push({ k: 'morph', kind: m[1].toLowerCase(), cost: m[2] });
       if ((m = l.match(/^(Commander )?Ninjutsu ((?:\{[^}]+\})+)/i))) out.push({ k: 'ninjutsu', cost: m[2], cmd: !!m[1] });
       if ((m = l.match(/^Plot ((?:\{[^}]+\})+)/i))) out.push({ k: 'plot', cost: m[1] });
       if ((m = l.match(/^Unearth ((?:\{[^}]+\})+)/i))) out.push({ k: 'unearth', cost: m[1] });
@@ -1861,6 +1862,7 @@
       out.push(h);
     }
     { let m; const nm = { free: false, life: 0, pick: null, pf: '', cands: [], ok: true, why: '' };
+      if ((m = i.text.match(/^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m))) out.push(Object.assign({}, nm, { via: 'face cachée (' + m[1].toLowerCase() + ', créature 2/2 sans nom)', cost: '{3}', morph: m[1].toLowerCase() }));
       if ((m = i.text.match(/^Dash ((?:\{[^}]+\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec Dash (célérité, revient en main à la fin du tour)', cost: m[1], dash: true }));
       if ((m = i.text.match(/^Web-slinging ((?:\{[^}]+\})+)/m))) { const cands = bfCards(s).filter((o) => o.ctrl === pid && o.tapped && isCreature(s.db, o)).map((o) => o.id); // 702.188
         out.push(Object.assign({}, nm, { via: 'avec web-slinging', cost: m[1], pick: 'return', pf: 'tapped creature', cands, ok: cands.length > 0, why: 'Il faut renvoyer une de tes créatures engagées.' })); }
@@ -2085,6 +2087,7 @@
       else warn(s, pid, 'Aucune carte de créature dans les cimetières : le sort n’aura pas de cible.', [c.key]);
     }
     if (chk.lifeMV) { loseLife(s, pid, chk.lifeMV); paidLife(s, pid, chk.lifeMV); L(s, pid, `${pn(s, pid)} paie ${chk.lifeMV} PV au lieu du coût de mana de §0.`, [c.key], 'life'); }
+    c.morphCast = way && way.hAlt && way.hAlt.morph || null; if (c.morphCast) { item.text = ''; item.needT = false; item.nT = 0; }
     c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash);
     if (way && way.hAlt) {
       const h = way.hAlt; const pk = s.cards[way.pick];
@@ -2141,6 +2144,11 @@
       if (!s.turn || pending(s) || !s.prio || s.prio.pid !== pid || !sorceryTime(s, pid)) return { ok: false, why: 'On déverrouille une porte pendant sa phase principale, pile vide.' };
       const plan = planPay(s, pid, fc.cost || '', 0, 0); if (!plan.ok) return { ok: false, why: 'Pas assez de mana pour déverrouiller cette porte.' };
       return { ok: true, plan, door: i }; }
+    if (kind === 'unmorph') { const mm = (s.db[c.key] && (s.db[c.key].text || '').match(/^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m)) || null;
+      if (loc.zone !== 'battlefield' || c.ctrl !== pid || !c.faceDown || !mm) return { ok: false, why: 'Cette carte ne peut pas être retournée ainsi.' };
+      if (!s.prio || s.prio.pid !== pid) return { ok: false, why: 'Tu n’as pas la priorité.' };
+      const plan = planPay(s, pid, mm[2], 0, 0); if (!plan.ok) return { ok: false, why: 'Pas assez de mana pour la retourner.' };
+      return { ok: true, plan, mk: mm[1].toLowerCase(), cost: mm[2] }; }
     if (kind === 'prep') { const d = s.db[c.key] || {}; const fc = d.layout === 'prepare' && (d.faces || [])[1];
       if (loc.zone !== 'battlefield' || c.ctrl !== pid || !c.prepared || !fc) return { ok: false, why: 'Cette carte n’est pas prête.' };
       if (!s.prio || s.prio.pid !== pid) return { ok: false, why: 'Tu n’as pas la priorité.' };
@@ -2208,6 +2216,10 @@
     const chk = specialCheck(s, pid, id, kind, x); const c = s.cards[id];
     if (!chk.ok) { warn(s, pid, chk.why); return; }
     if (/^unlock[01]$/.test(kind)) { const paid = execPay(s, pid, chk.plan); unlockDoor(s, pid, c, chk.door, paid); if (s.prio) startPrio(s, pid); return; }
+    if (kind === 'unmorph') { execPay(s, pid, chk.plan); c.faceDown = false; c.cloaked = false; c.manifested = false;
+      L(s, pid, `${pn(s, pid)} paie ${chk.cost} et retourne §0 face visible (${chk.mk}).`, [c.key]);
+      if (chk.mk === 'megamorph') addCtr(s, c, '+1/+1', 1);
+      MT.Rules.onFaceUp(s, c, pid); if (s.prio) startPrio(s, pid); return; }
     if (kind === 'prep') { execPay(s, pid, chk.plan); c.prepared = false; const tx = clean(chk.fc.text || '', chk.fc.name); const nT = countTargets(tx);
       pushItem(s, { kind: 'spell', copy: true, cardId: null, key: c.key, ctrl: pid, text: tx, x: x || 0, nT, needT: nT > 0, from: 'prep' }); L(s, pid, `✨ ${pn(s, pid)} lance une copie de « ${chk.fc.name} » (§0 n’est plus prêt).`, [c.key]); if (s.prio) startPrio(s, pid); return; }
     if (kind === 'station') {
@@ -2313,6 +2325,7 @@
         St().placeCard(s, it.cardId, it.ctrl, 'battlefield', tgt ? { x: Math.min(0.94, tgt.x + 0.015), y: Math.max(0, tgt.y - 0.06) } : null);
         if (tgt) c.attachedTo = tgt.id;
         if (it.giftAsk) c.giftP = !!it.giftTo;
+        if (c.morphCast) { c.faceDown = true; c.cloaked = c.morphCast === 'disguise'; c.morphCast = null; } // arrive face cachée (déguisement : protection {2})
         L(s, it.ctrl, `§0 se résout et arrive sur le champ de bataille.`, [c.key], 'resolve');
         if (c.dashed) { c.dashed = false; c.permKw = Object.assign({}, c.permKw, { haste: true }); s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'hand', key: c.key }); L(s, it.ctrl, `§0 a été lancé(e) avec Dash : célérité, et retour dans la main au début de la prochaine étape de fin.`, [c.key]); }
         if (c.evoked) { c.evoked = false; pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: it.ctrl, text: 'Sacrifice CARDNAME.', cond: 'évocation', needT: false, nT: 0 }); }
