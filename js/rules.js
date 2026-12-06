@@ -869,6 +869,10 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if ((m = l.match(/^Creatures you don't control get -1\/-1 for each ([a-z]+) counter on (?:them|it)\.?$/i))) {
+        out.push({ scope: 'opp', perOwnCtr: m[1].toLowerCase(), p: -1, t: -1, kw: [] }); // Toxrill, the Corrosive
+      } else if (/^Each creature you control with toughness greater than its power assigns combat damage equal to its toughness rather than its power\.?$/i.test(l)) {
+        out.push({ scope: 'self', toughGtPow: true }); // Ghalta the Immovable
       } else if ((m = l.match(/^As long as CARDNAME is in your graveyard and you control (?:a|an) ([A-Z][a-z]+), creatures you control have ([a-z ]+?)\.?$/i))) {
         out.push({ scope: 'self', gyKw: { need: m[1], kw: m[2].toLowerCase() } }); // Anger
       } else if (/^You may pay \{0\} rather than pay the equip cost of the first equip ability you activate (?:during each of your turns?|each turn)\.?$/i.test(l)) {
@@ -1133,6 +1137,10 @@
         if (ok && st.withCounters) ok = Object.keys(c.counters || {}).some((k) => (c.counters[k] || 0) > 0); // « avec des marqueurs »
         if (!ok) continue;
         if (st.setP != null) { r.setP = st.setP; r.setT = st.setT; }
+        if (st.perOwnCtr) { // « Creatures you don't control get -1/-1 for each slime counter on them » (Toxrill)
+          const n = (c.counters || {})[st.perOwnCtr] || 0;
+          r.p += st.p * n; r.t += st.t * n; for (const k of st.kw) r.kw[k] = true; continue;
+        }
         if (st.perAtt) { // « +2/+0 pour chaque équipement attaché »
           const n = bfCards(s).filter((o2) => o2.attachedTo === c.id).length;
           r.p += st.p * n; r.t += st.t * n; for (const k of st.kw) r.kw[k] = true; continue;
@@ -1222,6 +1230,17 @@
   // Détacher un équipement / une aura de son porteur (Akiri, « unattach »)
   function ldetach(s, pid, c) { if (!c) return; const host = c.attachedTo && s.cards[c.attachedTo]; c.attachedTo = null; L(s, pid, `§0 est détaché${host ? ' de §1' : ''}.`, host ? [c.key, host.key] : [c.key]); }
   function kwOf(s, c) { const lk = {}; for (const m of c.lmods || []) for (const k of m.kw || []) lk[k] = true; for (const k in c.counters || {}) if (c.counters[k] > 0 && KW.includes(k)) lk[k] = true; /* marqueurs mot-clé (122.1b) */ return Object.assign({}, info(s.db, c).kw, fx(s, c).kw, c.permKw || {}, lk, c.kwTemp || {}); }
+  // « … with toughness greater than its power assigns combat damage equal to its toughness » (Ghalta the Immovable)
+  function toughDmgStatic(s, c) {
+    if (!c || !s.players) return false;
+    const v = pt(s, c); // appelé depuis les blessures de combat : fx n'est pas actif, pas de récursion
+    if (v.t <= v.p) return false;
+    for (const o of bfCards(s)) {
+      if (o.ctrl !== c.ctrl) continue;
+      if (info(s.db, o).statics.some((x) => x.toughGtPow)) return true;
+    }
+    return false;
+  }
   function pt(s, c) {
     const i = info(s.db, c);
     let p = num(i.power), t = num(i.toughness);
@@ -7330,7 +7349,7 @@
     for (const aid of Object.keys(cb.attackers)) {
       const a = s.cards[aid]; if (!a || zoneOf(s, aid) !== 'battlefield' || !deals(a)) continue;
       const k = kwOf(s, a);
-      const dmgOf = (c) => { const v = pt(s, c); return Math.max(0, kwOf(s, c).toughDmg || fgStat(s, 'CombatDamageToughness', { card: c }) ? v.t : v.p); };
+      const dmgOf = (c) => { const v = pt(s, c); return Math.max(0, kwOf(s, c).toughDmg || toughDmgStatic(s, c) || fgStat(s, 'CombatDamageToughness', { card: c }) ? v.t : v.p); };
       let dmg = dmgOf(a);
       const pwId = cb.pw && cb.pw[aid];
       const defT = pwId && zoneOf(s, pwId) === 'battlefield' ? { id: pwId } : { pid: cb.attackers[aid] };
@@ -7352,7 +7371,7 @@
       const b = s.cards[bid];
       if (!b || zoneOf(s, bid) !== 'battlefield' || !deals(b)) continue;
       const as = blockedBy(s, bid).map((id) => s.cards[id]).filter((a) => a && zoneOf(s, a.id) === 'battlefield');
-      let dmg = Math.max(0, kwOf(s, b).toughDmg || fgStat(s, 'CombatDamageToughness', { card: b }) ? pt(s, b).t : pt(s, b).p);
+      let dmg = Math.max(0, kwOf(s, b).toughDmg || toughDmgStatic(s, b) || fgStat(s, 'CombatDamageToughness', { card: b }) ? pt(s, b).t : pt(s, b).p);
       // Plusieurs attaquants bloqués : blessures mortelles à chacun dans l'ordre, le reste au dernier
       for (let j = 0; j < as.length && dmg > 0; j++) {
         const a = as[j]; const lethal = kwOf(s, b).deathtouch ? 1 : Math.max(0, pt(s, a).t - (a.damage || 0));

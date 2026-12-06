@@ -1180,5 +1180,40 @@ t('Grenzo : le mana peut être payé comme mana de n’importe quelle couleur', 
   return mp.anyMana === true && mp.pid === 'A' ? true : `mayPlay=${JSON.stringify(mp)}`;
 });
 
+// 100. Ghalta l'Inébranlable : les blessures de combat viennent de l'endurance
+t('Ghalta : une 0/7 attribue 7 blessures de combat (endurance) et non 0', () => {
+  const s = H.game(db);
+  const att = H.add(s, 'A', k('Wall of Frost'), 'battlefield'); // 0/7
+  const pv = MT.Rules.pt(s, s.cards[att]);
+  if (pv.p !== 0 || pv.t < 7) return `Wall of Frost inattendue : ${pv.p}/${pv.t}`;
+  s.turn.pid = 'A'; s.turn.step = 'combat'; s.turn.phase = 'combat';
+  s.cards[att].sick = false; s.cards[att].tapped = true;
+  s.combat = { attackers: {}, blockers: {}, blocked: {} };
+  s.combat.attackers[att] = 'B';
+  const sans = s.players.B.life;
+  MT.Rules._combatDamage(s, false);
+  const dmgSans = sans - s.players.B.life;
+  // avec Ghalta sur le champ de bataille
+  H.add(s, 'A', k('Ghalta the Immovable'), 'battlefield');
+  const avant2 = s.players.B.life;
+  MT.Rules._combatDamage(s, false);
+  const dmgAvec = avant2 - s.players.B.life;
+  return dmgSans === 0 && dmgAvec === 7 ? true : `sans Ghalta → ${dmgSans} (0), avec → ${dmgAvec} (7)`;
+});
+
+// 101. Toxrill : -1/-1 par marqueur gluant sur les créatures adverses
+t('Toxrill : -1/-1 par marqueur gluant, seulement chez l’adversaire', () => {
+  const s = H.game(db);
+  const leur = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const notre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[leur].counters = { slime: 2 };
+  const sans = MT.Rules.pt(s, s.cards[leur]);
+  H.add(s, 'A', k('Toxrill, the Corrosive'), 'battlefield');
+  const avec = MT.Rules.pt(s, s.cards[leur]);
+  const chezNous = MT.Rules.pt(s, s.cards[notre]);
+  return sans.p === 2 && avec.p === 0 && avec.t === 0 && chezNous.p === 2
+    ? true : `sans → ${sans.p}/${sans.t}, avec → ${avec.p}/${avec.t}, chez nous ${chezNous.p}/${chezNous.t}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

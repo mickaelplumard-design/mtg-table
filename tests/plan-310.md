@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1599/1747 cartes des 25 decks (91.5 %), 940/1073 cartes uniques (87.6 %).
-133 cartes concernées, 185 problèmes distincts.
+Couverture : 1601/1747 cartes des 25 decks (91.6 %), 942/1073 cartes uniques (87.8 %).
+131 cartes concernées, 183 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -148,9 +148,6 @@ Couverture : 1599/1747 cartes des 25 decks (91.5 %), 940/1073 cartes uniques (87
 ## Fury — 1 deck(s)
 - M [déclencheur] it deals 4 damage divided as you choose among any number of target creatures and/or planeswalkers
 - O Evoke—Exile a red card from your hand.
-
-## Ghalta the Immovable — 1 deck(s)
-- O Each creature you control with toughness greater than its power assigns combat damage equal to its toughness rather than its power.
 
 ## Hateful Eidolon — 1 deck(s)
 - T Whenever an enchanted creature dies, draw a card for each Aura you controlled that was attached to it.
@@ -415,9 +412,6 @@ Couverture : 1599/1747 cartes des 25 decks (91.5 %), 940/1073 cartes uniques (87
 ## Torment of Hailfire — 1 deck(s)
 - M repeat the following process X times
 - M each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card
-
-## Toxrill, the Corrosive — 1 deck(s)
-- O Creatures you don't control get -1/-1 for each slime counter on them.
 
 ## Triskaidekaphile — 1 deck(s)
 - M [déclencheur] if you have exactly thirteen cards in your hand, you win the game
