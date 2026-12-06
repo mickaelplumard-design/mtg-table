@@ -734,5 +734,25 @@ t('« Whenever you discard a card, this Class deals 2 damage to each opponent »
   return reconnu && s.players.B.life === 18 ? true : `déclencheur=${reconnu}, vie B=${s.players.B.life} (18)`;
 });
 
+// 65. Œil de Nidhogg : « Enchanted creature is a black Dragon with base power and toughness 4/2, has flying and deathtouch, and is goaded »
+t("Œil de Nidhogg : 4/2, vol, contact mortel et provoquée", () => {
+  const s = H.game(db);
+  const c = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const aura = H.add(s, 'A', k('Eye of Nidhogg'), 'battlefield');
+  s.cards[aura].attachedTo = c;
+  const p = MT.Rules.pt(s, s.cards[c]), kw = MT.Rules.kwOf(s, s.cards[c]);
+  const st = MT.Rules._fg.parseStatics("Enchanted creature is a black Dragon with base power and toughness 4/2, has flying and deathtouch, and is goaded.").length;
+  return p.p === 4 && p.t === 2 && kw.flying && kw.deathtouch && kw.goaded && st === 1 ? true
+    : `${p.p}/${p.t} (4/2), vol=${!!kw.flying}, contact=${!!kw.deathtouch}, provoquée=${!!kw.goaded}, statique lue=${st}`;
+});
+
+// 66. Cœur-de-terre : le déclencheur Station n'existe qu'à 8 marqueurs de charge
+t("Station 8+ : le déclencheur de Cœur-de-terre n'apparaît qu'avec les marqueurs", () => {
+  const s = H.game(db); const key = k('Hearthhull, the Worldseed');
+  const sans = MT.Rules.info(s.db, { key, counters: {} }).trig.length;
+  const avec = MT.Rules.info(s.db, { key, counters: { charge: 8 } }).trig.length;
+  return sans === 0 && avec > 0 ? true : `sans marqueurs=${sans} (0), avec 8=${avec} (>0)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

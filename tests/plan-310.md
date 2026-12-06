@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1551/1747 cartes des 25 decks (88.8 %), 905/1073 cartes uniques (84.3 %).
-168 cartes concernées, 228 problèmes distincts.
+Couverture : 1552/1747 cartes des 25 decks (88.8 %), 906/1073 cartes uniques (84.4 %).
+167 cartes concernées, 227 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -198,9 +198,6 @@ Couverture : 1551/1747 cartes des 25 decks (88.8 %), 905/1073 cartes uniques (84
 ## Expressive Iteration — 1 deck(s)
 - M put one of them into your hand, put one of them on the bottom of your library
 - M exile one of them
-
-## Eye of Nidhogg — 1 deck(s)
-- O Enchanted creature is a black Dragon with base power and toughness 4/2, has flying and deathtouch, and is goaded.
 
 ## Famished Worldsire — 1 deck(s)
 - M [déclencheur] put any number of land cards from among them onto the battlefield tapped

@@ -864,6 +864,8 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if ((m = l.match(/^(?:Equipped|Enchanted) creature is a(?: [a-z]+)? ([A-Z][a-z]+)? ?with base power and toughness (\d+)\/(\d+), has ([a-z ,]+), and is goaded$/))) {
+        out.push({ scope: 'att', setP: +m[2], setT: +m[3], p: 0, t: 0, kw: kwList(m[4]).concat(['goaded']) }); // Œil de Nidhogg
       } else if ((m = l.match(/^(?:Equipped|Enchanted) creature has base power and toughness (\d+)\/(\d+)(?: and has ([a-z ,]+))?$/i))) {
         out.push({ scope: 'att', setP: +m[1], setT: +m[2], p: 0, t: 0, kw: m[3] ? kwList(m[3]) : [] });
       } else if ((m = l.match(/^(?:Equipped|Enchanted) creature has ([a-z ,]+)$/i))) {
@@ -1154,7 +1156,8 @@
   function fgAff(s, scope, c) { const out = []; if (!s.players || !s.order) return out; for (const o of bfCards(s)) for (const st of info(s.db, o).statics)
     if (st.scope === scope && (!st.fg.Affected || fgValid(s, o, st.fg.Affected, { card: c })) && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) out.push([o, st]); return out; }
   // Provocations : effets ponctuels (c.goads) + statiques « is goaded » (Forge Goad$ True, 701.15)
-  const goadsOf = (s, c) => (c.goads || []).concat(fgAff(s, 'fg', c).filter(([, st]) => st.fg.Goad === 'True').map(([o]) => ({ by: o.ctrl })));
+  const goadsOf = (s, c) => (c.goads || []).concat(fgAff(s, 'fg', c).filter(([, st]) => st.fg.Goad === 'True').map(([o]) => ({ by: o.ctrl })))
+    .concat((() => { try { return (fx(s, c).kw || {}).goaded ? [{ by: (bfCards(s).find((o) => o.attachedTo === c.id) || {}).ctrl || null }] : []; } catch (e) { return []; } })()); // « is goaded » (Œil de Nidhogg)
   // Toutes les statiques Forge simples d'un mode dont la condition est remplie : [[source, paramètres]]
   function fgStatsAll(s, mode) { const out = []; for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fg:' + mode && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) out.push([o, st.fg, st.sc]); return out; }
   const fgForPid = (s, mode, pid) => fgStatsAll(s, mode).filter(([o, p]) => fgValid(s, o, p.ValidPlayer || 'You', { pid }));
