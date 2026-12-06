@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
 Couverture : 1618/1747 cartes des 25 decks (92.6 %), 956/1073 cartes uniques (89.1 %).
-117 cartes concernées, 168 problèmes distincts.
+117 cartes concernées, 167 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -45,7 +45,6 @@ Couverture : 1618/1747 cartes des 25 decks (92.6 %), 956/1073 cartes uniques (89
 - M [déclencheur] for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a creature of their choice
 
 ## Ad Nauseam — 1 deck(s)
-- M you lose life equal to its mana value
 - M repeat this process any number of times
 
 ## Alexios, Deimos of Kosmos — 1 deck(s)

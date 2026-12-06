@@ -4466,6 +4466,18 @@
         }
         L(s, ctrl, `${pn(s, ctrl)} peut payer ce mana comme s'il était de n'importe quelle couleur.`, ids.map((id) => s.cards[id].key));
       }],
+      // « CARDNAME escapes with three +1/+1 counters on it » (Chainweb Aracnir)
+      [/^CARDNAME escapes with (NW) \+1\/\+1 counters? on it$/, (m) => {
+        const c = self() || (src && s.cards[src.id]); if (!c) return false;
+        c.escCtr = N(m[1], it);
+      }],
+      // « you lose life equal to its mana value » (Ad Nauseam)
+      [/^you lose life equal to its mana value$/, () => {
+        const c = refCard() || lastC || (it.ctxId && s.cards[it.ctxId]);
+        if (!c) return false;
+        const n = mvOf(s, c); loseLife(s, ctrl, n);
+        L(s, ctrl, `${pn(s, ctrl)} perd ${n} PV (valeur de mana de §0).`, [c.key], 'life');
+      }],
       // « the next spell you cast this turn has improvise » (Archway of Innovation)
       [/^the next spell you cast this turn has improvise$/, () => {
         const P3 = s.players[ctrl]; if (!P3 || !s.turn) return false;
@@ -6843,7 +6855,11 @@
   }
   function onMove(s, c, from, to) {
     if (s.phase !== 'game') return;
-    if (to === 'battlefield' && from !== 'battlefield') { onEnter(s, c, from); impendingEnter(s, c); offspringToken(s, c); }
+    if (to === 'battlefield' && from !== 'battlefield') {
+      onEnter(s, c, from); impendingEnter(s, c); offspringToken(s, c);
+      // « escapes with N +1/+1 counters on it » (Chainweb Aracnir)
+      if (c.escCtr && c.escaped) { c.counters = Object.assign({}, c.counters, { '+1/+1': (c.counters['+1/+1'] || 0) + c.escCtr }); L(s, c.ctrl, `§0 arrive avec ${c.escCtr} marqueur(s) +1/+1 (évasion).`, [c.key]); c.escCtr = 0; }
+    }
     else if (to !== 'battlefield' && from !== to) { fire(s, 'F:ChangesZone', { card: c, from, to }); fire(s, 'F:ChangesZoneAll', { card: c, from, to }); }
     if (from === 'battlefield' && to !== 'battlefield') {
       const wasCreature = isCreature(s.db, c);

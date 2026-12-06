@@ -1501,5 +1501,25 @@ t('Improvise accordé pour le tour (Archway of Innovation) : un artefact paie {2
     : `avant → ${avant.ok} (false), drapeau=${drapeau}, après → ok=${apres.ok} (${apres.why || 'ok'})`;
 });
 
+// 121-122. Deux effets isolés
+t('Ad Nauseam : perdre des PV égaux à la valeur de mana de la carte exilée', () => {
+  const s = H.game(db);
+  const ex = H.add(s, 'A', k('Colossus Hammer'), 'exile'); // valeur de mana 1
+  const vie = s.players.A.life;
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Ad Nauseam'), ctxId: ex, targets: [] }, 'you lose life equal to its mana value', null);
+  return vie - s.players.A.life === 1 ? true : `perdu ${vie - s.players.A.life} (1)`;
+});
+
+t('Chainweb Aracnir : arrive avec trois +1/+1 après évasion', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Chainweb Aracnir'), 'exile');
+  s.cards[id].escaped = true;
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Chainweb Aracnir'), targets: [] }, 'CARDNAME escapes with three +1/+1 counters on it', s.cards[id]);
+  s.cards[id].escaped = true;
+  MT.State._.moveCard(s, 'A', id, { zone: 'battlefield', pid: 'A' }, true);
+  const cpt = (s.cards[id].counters || {})['+1/+1'] || 0;
+  return cpt === 3 ? true : `marqueurs +1/+1 : ${cpt} (3)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
