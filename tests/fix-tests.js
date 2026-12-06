@@ -1279,5 +1279,33 @@ t('Acererak : revient en main seulement si la Tombe de l’annihilation est inac
   return enMain && reste ? true : `inachevée → en main=${enMain}, terminée → reste en jeu=${reste}`;
 });
 
+// 107. Découpage des propositions : un verbe comme « venture » ouvre bien une nouvelle proposition
+t('Une proposition qui commence par « venture » est traitée séparément', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+  const src = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const main = s.players.A.zones.hand.length;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Grizzly Bears'), targets: [] }, 'draw a card and venture into the dungeon', s.cards[src]);
+  const pioche = s.players.A.zones.hand.length - main;
+  const choix = (s.choices || []).length; // choix du donjon
+  return pioche === 1 && choix >= 1 ? true : `pioché ${pioche} (1), choix de donjon ${choix} (≥1)`;
+});
+
+// 108. Donjons : le nom français du moteur et le nom anglais du texte mènent au même donjon
+t('« completed » reconnaît le nom anglais comme le nom français du donjon', () => {
+  const en = "if you haven't completed Tomb of Annihilation, draw a card";
+  const fr = "if you haven't completed Tombe de l’annihilation, draw a card";
+  const essai = (txt, done) => {
+    const s = H.game(db);
+    for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+    s.players.A.doneKeys = done ? { tomb: true } : {};
+    const n = s.players.A.zones.hand.length;
+    MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Acererak the Archlich'), targets: [] }, txt, null);
+    return s.players.A.zones.hand.length - n;
+  };
+  const ok = essai(en, false) === 1 && essai(en, true) === 0 && essai(fr, false) === 1 && essai(fr, true) === 0;
+  return ok ? true : `en: ${essai(en, false)}/${essai(en, true)}, fr: ${essai(fr, false)}/${essai(fr, true)} (attendu 1/0 et 1/0)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

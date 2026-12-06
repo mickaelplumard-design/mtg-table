@@ -4730,9 +4730,8 @@
       [/^target (?:player|opponent) becomes the monarch$/, () => { const t = tPlayer(); if (!t) return false; setMonarch(s, t); }],
       [/^(?:you )?take the initiative$/, () => takeInitiative(s, ctrl)],
       // « if you haven't completed Tomb of Annihilation, … » (Acererak the Archlich)
-      [/^if you haven't completed ([a-z ]+?), (.+)$/, (m) => {
-        const DKS = { 'tomb of annihilation': 'tomb', 'lost mine of phandelver': 'phandelver', 'dungeon of the mad mage': 'madmage', undercity: 'undercity' };
-        const k = DKS[m[1].toLowerCase().trim()] || Object.keys(DUNGEONS).find((x) => DUNGEONS[x].name.toLowerCase() === m[1].toLowerCase().trim());
+      [/^if you haven't completed ([a-z'’ ]+?), (.+)$/, (m) => {
+        const k = dungeonBy(m[1]);
         if (!k) return false;
         if ((s.players[ctrl].doneKeys || {})[k]) L(s, ctrl, `${DUNGEONS[k].name} est déjà terminé : rien ne se passe.`, [it.key], 'sys');
         else applyEffects(s, it, m[2], src);
@@ -5586,7 +5585,7 @@
       }
       const clauses = sent.replace(/\.$/, '').replace(/\b(gets? [+-]\w+\/[+-]\w+) and (gains?) /gi, '$1 AND_$2 ')
         .replace(/\b(gains?) ([a-z ,' -]+?) and (gets? [+-]\w+\/[+-]\w+)/gi, '$3 AND_$1 $2') // « gain trample and get +X/+X » (Charge écrasante)
-        .replace(/, can attack as though it didn't have defender, and assigns/gi, ', can attack as though it didn\'t have defender, AND_assigns').replace(/^you may /i, '').replace(/^if you do, /i, '').split(/,? and (?=(?:you |each |target |CARDNAME |it |draw |gain |lose |create |put |untap |scry |surveil |discard |mill |return |exile |sacrifice ))|,? then /i);
+        .replace(/, can attack as though it didn't have defender, and assigns/gi, ', can attack as though it didn\'t have defender, AND_assigns').replace(/^you may /i, '').replace(/^if you do, /i, '').split(/,? and (?=(?:you |each |target |CARDNAME |it |add |amass |choose |connive |counter |destroy |detain |distribute |discard |draw |exile |explore |fight |gain |goad |incubate |investigate |lose |manifest |mill |proliferate |put |regenerate |return |reveal |roll |sacrifice |scry |shuffle |surveil |suspect |tap |transform |untap |venture ))|,? then /i);
       let prevVerb = null, prevSubj = null;
       for (let cl of clauses) {
         if (stop) break;
@@ -6843,22 +6842,22 @@
 
   // ---------- Donjons ----------
   const DUNGEONS = {
-    phandelver: { name: 'Mine perdue de Phandelver', rooms: [
+    phandelver: { name: 'Mine perdue de Phandelver', en: 'Lost Mine of Phandelver', rooms: [
       { n: 'Entrée de la caverne', t: 'Scry 1.', next: [1, 2] }, { n: 'Repaire des gobelins', t: 'Create a 1/1 red Goblin creature token.', next: [3, 4] },
       { n: 'Tunnels de la mine', t: 'Create a Treasure token.', next: [4, 5] }, { n: 'Réserve', t: 'Put a +1/+1 counter on target creature.', next: [6] },
       { n: 'Bassin sombre', t: 'Each opponent loses 1 life and you gain 1 life.', next: [6] }, { n: 'Caverne fongique', t: 'Target creature gets -4/-0 until your next turn.', next: [6] },
       { n: 'Temple de Dumathoin', t: 'Draw a card.', next: [] }] },
-    madmage: { name: 'Donjon du Mage fou', rooms: [
+    madmage: { name: 'Donjon du Mage fou', en: 'Dungeon of the Mad Mage', rooms: [
       { n: 'Portail béant', t: 'You gain 1 life.', next: [1] }, { n: 'Niveau du donjon', t: 'Scry 1.', next: [2, 3] },
       { n: 'Bazar gobelin', t: 'Create a Treasure token.', next: [4] }, { n: 'Cavernes tortueuses', t: 'Target creature can\'t attack until your next turn.', next: [4] },
       { n: 'Niveau perdu', t: 'Scry 2.', next: [5, 6] }, { n: 'Cavernes runiques', t: 'Exile the top two cards of your library. You may play them.', next: [7] },
       { n: 'Cimetière de Muiral', t: 'Create two 1/1 black Skeleton creature tokens.', next: [7] }, { n: 'Mines profondes', t: 'Scry 3.', next: [8] },
       { n: 'Antre du Mage fou', t: 'Draw three cards and reveal them. You may cast one of them without paying its mana cost.', next: [] }] },
-    tomb: { name: 'Tombe de l’annihilation', rooms: [
+    tomb: { name: 'Tombe de l’annihilation', en: 'Tomb of Annihilation', rooms: [
       { n: 'Entrée piégée', t: 'Each player loses 1 life.', next: [1, 2] }, { n: 'Voiles de la peur', t: 'Each player loses 2 life unless they discard a card.', next: [3] },
       { n: 'Oubliette', t: 'Discard a card and sacrifice an artifact, a creature, and a land.', next: [4] }, { n: 'Cellule de sable', t: 'Each player loses 2 life unless they sacrifice an artifact, a creature, or a land.', next: [4] },
       { n: 'Berceau du dieu de la mort', t: 'Create a 4/4 black God Horror creature token with deathtouch.', next: [] }] },
-    undercity: { name: 'Undercity', rooms: [
+    undercity: { name: 'Undercity', en: 'Undercity', rooms: [
       { n: 'Entrée secrète', t: 'Search your library for a basic land card, reveal it, put it into your hand, then shuffle.', next: [1, 2] },
       { n: 'Forge', t: 'Put two +1/+1 counters on target creature.', next: [3, 4] }, { n: 'Puits perdu', t: 'Scry 2.', next: [4, 5] },
       { n: 'Piège !', t: 'Target player loses 5 life.', next: [6, 7] }, { n: 'Arène', t: 'Goad target creature.', next: [6, 7] },
@@ -6866,6 +6865,15 @@
       { n: 'Catacombes', t: 'Create a 4/1 black Skeleton creature token with menace.', next: [8] },
       { n: 'Trône des trois morts', t: 'Reveal the top ten cards of your library. Put a creature card from among them onto the battlefield with three +1/+1 counters on it. It gains hexproof until your next turn. Then shuffle.', next: [] }] },
   };
+  // Retrouve un donjon par son nom, en français (moteur) ou en anglais (texte Oracle)
+  function dungeonBy(name) {
+    const x = String(name || '').toLowerCase().trim().replace(/^the /, '');
+    for (const k of Object.keys(DUNGEONS)) {
+      const d = DUNGEONS[k];
+      if (String(d.en || '').toLowerCase().replace(/^the /, '') === x || String(d.name).toLowerCase() === x) return k;
+    }
+    return null;
+  }
   // S'aventurer dans le donjon : entrer dans un donjon (au choix, ou l'Undercity pour l'initiative) ou avancer d'une salle.
   function venture(s, pid, only) {
     const p = s.players[pid]; if (!p) return;
