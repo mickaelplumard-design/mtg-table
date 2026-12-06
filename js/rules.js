@@ -203,7 +203,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|wasCast|wasCastByYou|token|nonToken|attacking|blocking|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|attackedThisTurn|ControlledBy TriggeredPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+)$/;
+  const FG_PROP = /^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|wasCast|wasCastByYou|token|nonToken|attacking|blocking|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|ControlledBy TriggeredPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -266,6 +266,12 @@
         if (x === 'attackedThisTurn') return !!s.turn && c.atkTurn === s.turn.n;
         if (x === 'ControlledBy TriggeredPlayer') return !!o.tp && c.ctrl === o.tp;
         if (x === 'ThisTurnEnteredFrom_Battlefield') return !!s.turn && c.gyFromBf === s.turn.n && zoneOf(s, c.id) === 'graveyard';
+        if ((m = x.match(/^ChosenMode([A-Za-z]+)$/))) return c.chosenMode === m[1]; // Sièges : mode choisi en arrivant
+        if (x === 'ExiledWithSource') return !!src && c.exBy === src.id && zoneOf(s, c.id) === 'exile'; // exilée par un effet de la source
+        if (x === 'ThisTurnEntered') return !!s.turn && c.zT === s.turn.n;
+        if ((m = x.match(/^ThisTurnEnteredFrom_(\w+)$/))) return !!s.turn && c.zT === s.turn.n && c.zFrom === m[1].toLowerCase();
+        if (x === 'milledThisTurn') return !!s.turn && c.millT === s.turn.n && zoneOf(s, c.id) === 'graveyard';
+        if ((m = x.match(/^hasKeyword([A-Z][A-Za-z]+)$/))) return !!kwOf(s, c)[m[1].toLowerCase()];
         if (/^(EquippedBy|EnchantedBy|AttachedBy)$/.test(x)) return src.attachedTo === c.id;
         if ((m = x.match(/^ManaCost(\d+)$/))) return String((s.db[c.key] || {}).cost || '') === '{' + m[1] + '}';
         if (x === 'cmcEven' || x === 'cmcOdd') return ((s.db[c.key] || {}).cmc || 0) % 2 === (x === 'cmcEven' ? 0 : 1);
@@ -517,7 +523,7 @@
     for (const p of sc.stat) if (p.AffectedDefined === 'Self' && !p.Affected) { p.Affected = 'Card.Self'; delete p.AffectedDefined; }
     sc.stat.forEach((p, k) => { if (!p.Description && k && (sc.stat[k - 1].Description || sc.stat[k - 1].__desc)) Object.defineProperty(p, '__desc', { value: sc.stat[k - 1].Description || sc.stat[k - 1].__desc, enumerable: false }); }); // statique sans texte : même ligne que la précédente (Khârn)
     const oset = new Set(lines2(text).map(strip)); const fz = [];
-    for (const l of lines2(text)) {
+    for (const l of lines2(text).flatMap((x) => (/^As CARDNAME enters(?: the battlefield)?, choose [A-Z]\w* or [A-Z]\w*\.\n•/.test(x) ? x.split('\n') : [x]))) { // Sièges : une ligne par mode
       if (!l.trim() || /^(When|Whenever|At)\b/i.test(l) || /^[^:"]{1,90}:/.test(l)) continue;
       const orc = parseStatics(l).length || Object.keys(parseKw(l)).length || parseRuleMods(l).length;
       if (orc && !sc.stat.some((p) => (p.Description || p.__desc) && FG_PREFER.has(p.Mode) && strip(p.Description || p.__desc) === strip(l))) continue;
@@ -565,8 +571,8 @@
         && (!p.ValidCause || fgKnown(p.ValidCause)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
         && (!p.ValidMode || String(p.ValidMode).split(',').every((x) => /^(ChangesZone|ChangesZoneAll|Attacks|AttackersDeclared|SpellCast)$/.test(x.trim()))) && /^(Battlefield|Graveyard)?$/.test(p.Origin || '') && /^(Battlefield|Graveyard)?$/.test(p.Destination || '');
       // « Each land is a Swamp in addition… », « As long as your devotion… is less than seven, ~ isn't a creature » : évalué dans sba (card.tyMod)
-      const tyOk = (p) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor) && only(p, ['Mode', 'Affected', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
-        && safe(p.Affected || 'Card.Self') && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare) && cmp2(p.PresentCompare) && safe(p.IsPresent) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
+      const tyOk = (p) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor) && only(p, ['Mode', 'Affected', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'AddPower', 'AddToughness', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+        && safe(p.Affected || 'Card.Self') && amtOk(p.AddPower) && amtOk(p.AddToughness) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare) && cmp2(p.PresentCompare) && safe(p.IsPresent) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
         && String(p.AddType || '').split(' & ').every((x) => !x.trim() || x.trim() === 'ChosenType' || /^[A-Z][a-z]+$/.test(x.trim())) && (!p.RemoveType || /^(Creature|Artifact|Enchantment)$/.test(p.RemoveType))
         && /^(True)?$/.test(p.RemoveCardTypes || '') && /^(True)?$/.test(p.RemoveCreatureTypes || '') && /^(True)?$/.test(p.RemoveAllAbilities || '') && /^(\d+)?$/.test(p.SetPower || '') && /^(\d+)?$/.test(p.SetToughness || '')
         && /^((White|Blue|Black|Red|Green|Colorless)( & |,)?)*$/.test(p.SetColor || '') && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim())));
@@ -601,9 +607,17 @@
       // « can block an additional seven creatures » / « can block any number of creatures » (lu par blockCap)
       const blk = (p) => p.Mode === 'Continuous' && (p.CanBlockAny === 'True' || /^\d+$/.test(p.CanBlockAmount || '')) && only(p, ['Mode', 'Affected', 'CanBlockAny', 'CanBlockAmount', 'Description', 'EffectZone'])
         && safe(p.Affected) && (p.EffectZone == null || p.EffectZone === 'Battlefield');
-      const kind = (p) => (tyOk(p) ? 'fgty' : cda(p) ? 'fgcda' : nocast(p) ? 'fgnc' : simple(p) ? 'fg:' + p.Mode : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : null);
+      const MAYK = ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayWithFlash', 'MayPlayAltManaCost', 'MayPlayText', 'MayLookAt', 'ValidAfterStack', 'Condition', 'EffectZone', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Secondary', 'ReplaceGraveyard', '__desc'];
+      const may = (p) => p.Mode === 'Continuous' && (p.MayPlay === 'True' || (p.MayLookAt && !p.MayPlay)) && only(p, MAYK) && /^(Graveyard|Exile|Library)$/.test(p.AffectedZone || '')
+        && String(p.Affected || '').split(',').every((a) => fgKnown(topF(a))) && /^(PlayerTurn)?$/.test(p.Condition || '') && /^(Battlefield|Graveyard|Exile)?$/.test(p.EffectZone || '')
+        && /^(\d+)?$/.test(p.MayPlayLimit || '') && /^(True)?$/.test(p.MayPlayWithoutManaCost || '') && /^(True)?$/.test(p.MayPlayWithFlash || '') && /^(PayLife<ConvertedManaCost>|0)?$/.test(p.MayPlayAltManaCost || '') && /^(Exile)?$/.test(p.ReplaceGraveyard || '')
+        && (!p.ValidAfterStack || (/^Spell(\.[A-Za-z0-9+_]+)?$/.test(p.ValidAfterStack) && fgKnown('Card' + p.ValidAfterStack.replace(/^Spell/, '')))) && safe(p.IsPresent) && cmp2(p.PresentCompare) && cmp2(p.SVarCompare) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar));
+      const zkw = (p) => p.Mode === 'Continuous' && p.AddKeyword && only(p, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Condition', 'EffectZone', 'Description', 'CheckSVar', 'SVarCompare', '__desc']) && /^(Hand|Graveyard|Exile|Stack)$/.test(p.AffectedZone || '')
+        && fgKnown(String(p.Affected || '').replace(/\+wasCastFrom(Hand|Exile|Graveyard)/g, '')) && /^(PlayerTurn)?$/.test(p.Condition || '') && /^(Battlefield)?$/.test(p.EffectZone || '') && cmp2(p.SVarCompare) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar))
+        && String(p.AddKeyword).split(' & ').every((k) => zkwTxt(k));
+      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : tyOk(p) ? 'fgty' : cda(p) ? 'fgcda' : nocast(p) ? 'fgnc' : simple(p) ? 'fg:' + p.Mode : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : null);
       const mk = mineD.length && mine.length && mine.concat(mineD).every(kind) ? mine.concat(mineD) : mine;
-      if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) out.statics.push({ scope: kind(p), fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
+      if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { out.statics.push({ scope: kind(p), fg: p, sc, p: 0, t: 0, kw: [] }); if (kind(p) === 'fgty' && (p.AddPower || p.AddToughness)) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: [] }); } continue; }
       if (orc) continue;
       // « Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color." » (Goldspan Dragon)
       const sacMana = (p) => { if (!(p.Mode === 'Continuous' && p.AddAbility && only(p, ['Mode', 'Affected', 'AddAbility', 'Description', 'EffectZone']) && safe(p.Affected) && (p.EffectZone == null || p.EffectZone === 'Battlefield'))) return null;
@@ -929,7 +943,7 @@
     if (!c || !c.key) return EMPTY;
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
-    const k = base + (c.back || c.mdfcB ? '#b' : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
+    const k = base + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
     const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '');
     if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
@@ -996,6 +1010,7 @@
     if (c.pairTxt) text += '\n' + c.pairTxt; // engagement d'âme
     if (c.bkTxt) text += '\n' + c.bkTxt;
     if (c.giftP != null) text = giftPerm(text, c.giftP); // promesse du cadeau // Backup : capacités gagnées jusqu'à la fin du tour
+    if (c.zKw) text += '\n' + c.zKw.join('\n'); // mots-clés accordés hors du champ (fgZoneKw)
     if (c.mutK) for (const k2 of c.mutK) if (db[k2]) text += '\n' + clean(db[k2].text || '', db[k2].name); // mutation : toutes les capacités du dessous
     if (c.tyMod && c.tyMod.noAb) text = ''; // 613.1f : perd toutes ses capacités
     const dsc = c.tyMod && c.tyMod.noAb ? null : (dt || db[base]); const fst = forgeStatics(dsc, f.name, text); const otx = fst.drop.length ? lines2(text).filter((x) => !fst.drop.includes(x)).join('\n') : text;
@@ -1153,6 +1168,13 @@
     });
   }
   // Règles modifiées pour un joueur, d'après les permanents en jeu.
+  // Statiques « fgmay » actives : [source, paramètres, script, index] (sur le champ, ou dans le cimetière / l'exil si EffectZone le dit)
+  function fgMays(s) { const out = []; const zs = (o, z) => { const st = info(s.db, o).statics; st.forEach((x, j) => { if (x.scope === 'fgmay' && (x.fg.EffectZone || 'Battlefield') === z) out.push([o, x.fg, x.sc, j]); }); };
+    for (const o of bfCards(s)) zs(o, 'Battlefield');
+    for (const q of s.order || []) for (const z of ['graveyard', 'exile']) for (const id of s.players[q].zones[z]) { const o = s.cards[id]; const fs2 = o && String((s.db[o.key] || {}).forge || ''); if (fs2 && /MayPlay\$/.test(fs2) && new RegExp('EffectZone\\$ ' + (z === 'graveyard' ? 'Graveyard' : 'Exile')).test(fs2)) zs(Object.assign({}, o, { ctrl: o.owner }), z === 'graveyard' ? 'Graveyard' : 'Exile'); }
+    return out; }
+  function mayMark(s, pid, k) { const P = s.players[pid]; P.fgMayU = P.fgMayU || {}; const u = P.fgMayU[k]; P.fgMayU[k] = { t: s.turn.n, n: u && u.t === s.turn.n ? u.n + 1 : 1 }; }
+  const topF0 = (a) => String(a).trim().replace(/TopLibrary\+?|\+TopLibrary/g, '').replace(/\.$/, '');
   function ruleMods(s, pid) {
     const r = { lands: 1, flash: [], nomax: false, maxHand: 7, gyLands: false, topLands: false, topAll: false, topSpells: [], fgTop: [], lookTop: false, revealTop: false, reduce: [], tax: [], free: [], gyCast: [], stash: [], noLegend: false, tokDouble: 0, landsAny: false, noCounter: [], src: [] };
     const p = s.players && s.players[pid]; if (!p) return r;
@@ -1204,7 +1226,7 @@
         r.reduce.push(m2); r.src.push({ k: m.k, key: c.key, id: c.id, m: m2 });
       }
     }
-    if (r.topAll || r.topLands || r.topSpells.length || r.fgTop.length) r.lookTop = true;
+    if (r.topAll || r.topLands || r.topSpells.length || r.fgTop.length || fgMays(s).some(([o, p]) => o.ctrl === pid && p.AffectedZone === 'Library')) r.lookTop = true;
     return r;
   }
 
@@ -1734,6 +1756,16 @@
       if (rm.topAll || (land ? rm.topLands : rm.topSpells.some((f) => matchF(s, c, f))) || ft.some((m) => !m.lifeMV)) out.push({ alt: 'top', via: 'du dessus de sa bibliothèque', land });
       else if (ft.length) out.push(land ? { alt: 'top', via: 'du dessus de sa bibliothèque', land } : { alt: 'top', via: 'du dessus de sa bibliothèque, en payant des PV', free: true, lifeMV: true, land });
     }
+    const ZN = { graveyard: 'Graveyard', exile: 'Exile', library: 'Library' };
+    if (ZN[loc.zone] && !(loc.zone === 'library' && (loc.pid !== pid || loc.i !== 0))) for (const [o, fp, sc, j] of fgMays(s)) {
+      if (!fp.MayPlay || fp.AffectedZone !== ZN[loc.zone] || o.ctrl !== pid || (fp.Condition === 'PlayerTurn' && !my)) continue;
+      if (!String(fp.Affected).split(',').some((a) => fgValid(s, o, topF0(a), { card: c }))) continue;
+      if (!land && fp.ValidAfterStack) { const r2 = fp.ValidAfterStack.replace(/^Spell\.?/, ''); if (r2 && !fgValid(s, o, 'Card.' + r2, { card: c })) continue; }
+      if (!fgCond(s, o, sc, fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+      const key = o.id + ':' + j; const lim = +(fp.MayPlayLimit || 0); const u = (p.fgMayU || {})[key]; if (lim && u && u.t === s.turn.n && u.n >= lim) continue;
+      const life = !land && /PayLife/.test(fp.MayPlayAltManaCost || '');
+      out.push({ alt: 'fgmay', via: `${{ graveyard: 'depuis son cimetière', exile: 'depuis l’exil', library: 'du dessus de sa bibliothèque' }[loc.zone]} (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', lifeMV: life, anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null });
+    }
     return out;
   }
   // « for each creature card in your graveyard / artifact you control / opponent you have … » → nombre
@@ -1982,6 +2014,7 @@
     if (!chk.ok) { warn(s, pid, chk.why + (c && c.key ? ' (§0)' : ''), c && c.key ? [c.key] : []); return null; }
     const fromEx = (St().locate(s, id) || {}).zone === 'exile';
     if (chk.back) c.mdfcB = true;
+    if (chk.way && chk.way.mayKey) mayMark(s, pid, chk.way.mayKey);
     if (chk.land) { playLand(s, pid, id, chk.via); if (fromEx) fire(s, 'playExile', { pid }); return null; }
     if (chk.half != null) c.half = chk.half;
     const loc = St().locate(s, id);
@@ -2225,7 +2258,7 @@
     for (const q in s.players) if (s.players[q].lifeSeen == null) s.players[q].lifeSeen = s.players[q].life;
     const it = s.stack.pop();
     if (!it) return;
-    s.resCtrl = it.ctrl; s.resTrig = it.trig ? it.ctrl : null;
+    s.resCtrl = it.ctrl; s.resTrig = it.trig ? it.ctrl : null; s.resSrc = it.srcId || it.cardId || null;
     if (it.kind === 'spell' && it.copy) { // copie de sort : pas de carte ; un permanent copié devient un jeton
       const c = { id: null, key: it.key, ctrl: it.ctrl, owner: it.ctrl, half: it.half };
       const i = info(s.db, c);
@@ -4836,7 +4869,7 @@
   function mill(s, pid, n) {
     n = fgApplyN(n, fgRepls(s, 'mill').filter(([o, q]) => fgValid(s, o, q.ValidPlayer, { pid })));
     const p = s.players[pid]; const keys = [], ids = [];
-    for (let k = 0; k < n && p.zones.library.length; k++) { const id = p.zones.library[0]; keys.push(s.cards[id].key); ids.push(id); St().moveCard(s, pid, id, { zone: 'graveyard' }, true); }
+    for (let k = 0; k < n && p.zones.library.length; k++) { const id = p.zones.library[0]; keys.push(s.cards[id].key); ids.push(id); St().moveCard(s, pid, id, { zone: 'graveyard' }, true); if (s.turn && s.cards[id]) s.cards[id].millT = s.turn.n; }
     if (keys.length) L(s, pid, `${p.name} meule ${keys.length} carte(s) : ${keys.map((_, i) => '§' + i).join(', ')}.`, keys);
     for (const id of ids) { fire(s, 'F:Milled', { pid, card: s.cards[id] }); fire(s, 'F:MilledAll', { pid, card: s.cards[id] }); fire(s, 'F:MilledOnce', { pid, card: s.cards[id] }); }
   }
@@ -5072,6 +5105,9 @@
       c.chosenType = null;
       const sug = typeSuggestions(s, c.ctrl);
       addPick(s, c.ctrl, `Choisis un type de créature pour ${St().cardName(s, c)}`, sug.all, { op: 'ctype', id: c.id }, c.key, sug.mine.length);
+    } else if (s.phase === 'game' && /As CARDNAME enters(?: the battlefield)?, choose ([A-Z][A-Za-z]*) or ([A-Z][A-Za-z]*)\./.test(i.text)) { // Sièges, Mirrodin Besieged…
+      const mm = i.text.match(/As CARDNAME enters(?: the battlefield)?, choose ([A-Z][A-Za-z]*) or ([A-Z][A-Za-z]*)\./); c.chosenMode = null;
+      addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis un mode`, [mm[1], mm[2]], { op: 'cmode', id: c.id }, c.key);
     } else if (s.phase === 'game' && new RegExp('As CARDNAME enters(?: the battlefield)?,(?: you)? choose a colou?r', 'i').test(i.text)) {
       c.chosenColor = null;
       addPick(s, c.ctrl, `Choisis une couleur pour ${St().cardName(s, c)}`, ['White', 'Blue', 'Black', 'Red', 'Green'], { op: 'color', id: c.id }, c.key);
@@ -5492,6 +5528,7 @@
     if (!value) return false;
     value = value.charAt(0).toUpperCase() + value.slice(1);
     if (o.op === 'ctype' && c) { c.chosenType = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit le type de créature « ${value} » pour §0.`, [c.key]); }
+    if (o.op === 'cmode' && c) { c.chosenMode = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit « ${value} » pour §0.`, [c.key]); }
     if (o.op === 'color' && c) { c.chosenColor = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit la couleur « ${value} » pour §0.`, [c.key]); }
     return true;
   }
@@ -5851,6 +5888,28 @@
   }
 
   // Types changés par les statiques Forge (AddType / RemoveType) : recalculés à chaque vérification d'état
+  // Mot-clé Forge → ligne de texte comprise par le moteur (%C = coût de mana de la carte)
+  const fgMc = (x) => String(x).trim().split(/\s+/).map((y) => '{' + y + '}').join('');
+  function zkwTxt(k) {
+    const [n, a, b] = String(k).trim().split(':');
+    if (/^(Convoke|Improvise|Cascade|Storm|Split second|Retrace|Delve|Deathtouch|Lifelink)$/.test(n) && a == null) return n;
+    if (n === 'Affinity' && /^[A-Z][a-z]+$/.test(a || '') && b == null) return 'Affinity for ' + a.toLowerCase() + 's';
+    if (/^(Flashback|Evoke|Cycling)$/.test(n) && b == null) { if (a == null || a === 'CardManaCost') return n === 'Flashback' ? n + ' %C' : null; return /^[0-9WUBRGCX ]+$/.test(a) ? n + ' ' + fgMc(a) : null; }
+    return null; }
+  const ZKW_Z = { hand: 'Hand', graveyard: 'Graveyard', exile: 'Exile', stack: 'Stack' };
+  // « wasCast… » : pour une carte pas encore lancée (main, cimetière, exil), on vérifie comme si elle l'était
+  const zkwSpec = (a, zone) => String(a).split(',').filter((x) => { const m = x.match(/\+wasCastFrom(Hand|Exile|Graveyard)/); return !m || zone === 'stack' || m[1].toLowerCase() === zone; }).map((x) => x.replace(/\+wasCastFrom(Hand|Exile|Graveyard)/g, '').replace(/\+wasCast(ByYou)?/g, zone === 'stack' ? '+wasCast$1' : '')).join(',');
+  function fgZoneKw(s) {
+    const src = []; for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgzkw') src.push([o, st]);
+    const zs = (q) => ['hand', 'graveyard', 'exile'].map((z) => [z, s.players[q].zones[z]]).concat([['stack', (s.stack || []).filter((it) => it.kind === 'spell' && it.cardId && s.cards[it.cardId] && s.cards[it.cardId].ctrl === q).map((it) => it.cardId)]]);
+    for (const q of s.order || []) for (const [z, ids] of zs(q)) for (const id of ids) {
+      const c = s.cards[id]; if (!c || !c.key) continue; const d = s.db[c.key] || {}; const out = [];
+      for (const [o, st] of src) { const p = st.fg; if (p.AffectedZone !== ZKW_Z[z] || (p.Condition === 'PlayerTurn' && (!s.turn || s.turn.pid !== o.ctrl))) continue;
+        const own = Object.assign({}, c, { ctrl: z === 'stack' ? c.ctrl : c.owner });
+        const spec = zkwSpec(p.Affected, z); if (!spec || !fgValid(s, o, spec, { card: own }) || !fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+        for (const k of String(p.AddKeyword).split(' & ')) { const l = zkwTxt(k); if (l) out.push(l.replace('%C', String(d.cost || '').split('//')[0].trim() || '{0}')); } }
+      const v = out.length ? out : null; if (JSON.stringify(v) !== JSON.stringify(c.zKw || null)) c.zKw = v; }
+  }
   function fgTypes(s) {
     const src = []; for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgty') src.push([o, st]);
     let ch = false;
@@ -5877,9 +5936,10 @@
     for (const c of bfCards(s)) if (c.txtBy && zoneOf(s, c.txtBy) !== 'battlefield') { c.txtKey = null; c.txtBy = null; L(s, c.ctrl, `§0 retrouve sa boîte de texte.`, [c.key]); }
     if (s.pendAR && s.pendAR.length) { const keep = []; for (const x of s.pendAR) { if ((s.choices || []).length > x.n0) keep.push(x); else if (s.cards[x.id]) fire(s, 'F:AbilityResolves', { card: s.cards[x.id], pid: x.pid, last: x.last }); } s.pendAR = keep; }
     if (s.ctrBatch || s.ctrBatchP) { const b = s.ctrBatch || {}, bp = s.ctrBatchP || {}; s.ctrBatch = null; s.ctrBatchP = null; for (const q of new Set(Object.keys(b).concat(Object.keys(bp)))) fire(s, 'F:CounterPlayerAddedAll', { pid: q, ids: b[q] || [], pids: bp[q] || [] }); }
-    s.resCtrl = null; s.resTrig = null;
+    s.resCtrl = null; s.resTrig = null; s.resSrc = null;
     if (!s.dayTime && s.phase === 'game' && bfCards(s).some((c) => isDaybound(s, c))) setDay(s, 'Day'); // un permanent jour-lié arrive : il fait jour
-    for (let k = 0; k < 3 && fgTypes(s); k++); // Blood Moon retire la capacité d'Urborg : on recalcule jusqu'à stabilité
+    for (let k = 0; k < 3 && fgTypes(s); k++);
+    fgZoneKw(s); // Blood Moon retire la capacité d'Urborg : on recalcule jusqu'à stabilité
     for (const pid of living(s)) { const p = s.players[pid]; if (p.lifeSeen != null && p.life < p.lifeSeen) {
       fire(s, 'F:LifeLost', { pid, dmg: p.lifeSeen - p.life }); fire(s, 'F:LifeLostAll', { pid, dmg: p.lifeSeen - p.life }); } p.lifeSeen = p.life; }
     for (const c of bfCards(s)) { const sg = c.counters && c.counters.lore && sagaSc(s, c); // 714.4 : dernier chapitre atteint et résolu → sacrifiée
@@ -6866,5 +6926,5 @@
       forgeRun(s, { ctrl: o.ctrl, key: o.key, srcId: o.id, ctxPid: pid, text: '' }, sc, rp.ref, { me: o, lki: [], ti: 0 }); return true; },
     drawWin: (s, pid) => { if (!fgRepls(s, 'draw').some(([o, , rp]) => rp.win && o.ctrl === pid) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return false;
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
-    onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); }, cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
+    onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); }, cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();
