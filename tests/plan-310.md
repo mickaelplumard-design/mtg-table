@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1566/1747 cartes des 25 decks (89.6 %), 915/1073 cartes uniques (85.3 %).
-158 cartes concernées, 212 problèmes distincts.
+Couverture : 1568/1747 cartes des 25 decks (89.8 %), 916/1073 cartes uniques (85.4 %).
+157 cartes concernées, 211 problèmes distincts.
 
 ## Painful Truths — 3 deck(s)
 - M converge — You draw X cards
@@ -21,9 +21,6 @@ Couverture : 1566/1747 cartes des 25 decks (89.6 %), 915/1073 cartes uniques (85
 
 ## Dungeon Delver — 2 deck(s)
 - O Commander creatures you own have "Room abilities of dungeons you own trigger an additional time."
-
-## Ephemerate — 2 deck(s)
-- M rebound
 
 ## Forge Anew — 2 deck(s)
 - O You may pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns.

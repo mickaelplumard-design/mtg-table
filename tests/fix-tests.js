@@ -949,5 +949,16 @@ t("Forge Anew : équiper hors phase principale, seulement avec la carte en jeu",
   return blocagePhase && plusDePhase ? true : `sans → « ${sans.why} », avec → « ${avec.why} »`;
 });
 
+// 81. Rebond : à l'entretien suivant, la carte exilée est proposée gratuitement
+t('Rebond : la carte exilée est relançable à l’entretien suivant', () => {
+  const s = H.game(db);
+  const eph = H.add(s, 'A', k('Ephemerate'), 'exile');
+  s.cards[eph].rebound = true; // posé par la résolution (rules.js, sortie de pile)
+  s.turn.pid = 'A';
+  MT.Rules._fg.enter(s, 'upkeep');
+  const relance = s.stack.find((x) => x.op === 'rebound' && x.cid === eph);
+  return relance ? true : 'aucune relance proposée à l’entretien';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
