@@ -1443,5 +1443,20 @@ t('Reflector Mage : plus de lancer du même nom jusqu’au prochain tour de l’
     ? true : `bloqué=${bloque.ok} (${bloque.why}), ensuite=${libre.why}`;
 });
 
+// 116. Cour de l'ambition : variante « si tu es le monarque, à la place … »
+t('Court of Ambition : 3 PV perdus, ou 6 si tu es le monarque', () => {
+  const eff = 'each opponent loses 3 life unless they discard a card. If you’re the monarch, instead each opponent loses 6 life unless they discard two cards.';
+  const essai = (monarque) => {
+    const s = H.game(db);
+    s.players.B.zones.hand = [];
+    s.monarch = monarque ? 'A' : 'B';
+    const vie = s.players.B.life;
+    MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: k('Court of Ambition'), targets: [] }, eff, null);
+    return vie - s.players.B.life;
+  };
+  const sans = essai(false), avec = essai(true);
+  return sans === 3 && avec === 6 ? true : `sans monarchie → ${sans} PV (3), avec → ${avec} PV (6)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

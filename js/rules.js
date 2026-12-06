@@ -4529,11 +4529,11 @@
         for (const q of opps) dealDamage(s, src, ctrl, { pid: q }, n);
       }],
       // Cour de l'ambition : « each opponent loses N life unless they discard a card »
-      [/^(?:each opponent|that player|target opponent) loses? NW life unless (?:they|that player) discards? a card$/, (m) => {
+      [/^(?:each opponent|that player|target opponent) loses? NW life unless (?:they|that player) discards? (a card|NW cards?)$/, (m) => {
         const n = N(m[1], it);
         const who = /^each opponent/.test(m[0]) ? opps : [it.ctxPid || s.turn.pid].filter(Boolean);
         for (const q of who) {
-          if (s.players[q].zones.hand.length) addAsk(s, q, `${pn(s, q)} : défausser une carte pour éviter ${n} PV perdus ?`, { op: 'discardOr', pid: q, n }, it.key);
+          if (s.players[q].zones.hand.length) addAsk(s, q, `${pn(s, q)} : défausser ${/^a card$/i.test(m[2]) ? 'une carte' : N(m[2].replace(/ cards?$/i, ''), it) + ' carte(s)'} pour éviter ${n} PV perdus ?`, { op: 'discardOr', pid: q, n, nc: /^a card$/i.test(m[2]) ? 1 : N(m[2].replace(/ cards?$/i, ''), it) }, it.key);
           else { loseLife(s, q, n); L(s, q, `${pn(s, q)} perd ${n} PV (aucune carte à défausser).`, [], 'life'); }
         }
       }],
@@ -5510,6 +5510,10 @@
       { const ps = s.players[ctrl]; if (!it.dry && ps && ps.rollHold && ps.rollHold.pending && !ps.rollHold.then) { ps.rollHold.then = { it: Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), text: sentences.slice(sentences.indexOf(sent0)).join('. '), srcId: src ? src.id : null }; break; } }
       { const ps = s.players[ctrl]; if (!it.dry && ps && ps.search && ps.search.hold) { ps.search.hold = false; ps.search.then = { it: Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), text: sentences.slice(sentences.indexOf(sent0)).join('. '), srcId: src ? src.id : null }; break; } }
       let sent = sent0;
+      // « … unless they discard a card. If you're the monarch, instead … » (Court of Ambition) : la variante remplace la phrase
+      { const k0m = sentences.indexOf(sent0); const nxm = sentences[k0m + 1];
+        const altm = nxm && nxm.match(/^if you(?:['’]| a)re the monarch, instead (.+)$/i);
+        if (altm) { if (s.monarch === ctrl) { sentences[k0m + 1] = altm[1]; continue; } sentences[k0m + 1] = ''; } }
       if (/^Ascend\b/i.test(sent)) continue;
       // « You may pay {2}/3 life. If you do, X. » : le joueur choisit (op mayPay) ; la suite du texte reprend après la réponse
       { const k0 = sentences.indexOf(sent0); const mp = sent.match(/^you may pay ((?:\{[^}]+\})+|\d+ life)\.?$/i); const nx2 = sentences[k0 + 1]; const ido = nx2 && nx2.match(/^if you do, (.+?)\.?$/i);
@@ -6612,7 +6616,7 @@
     }
     if (o.op === 'discardOr') { // « à moins de défausser une carte » (Cour de l'ambition)
       const P = s.players[o.pid];
-      if (yes && P && P.zones.hand.length) { addChoice(s, o.pid, 'discard', 1, null, 'à la place d’une perte de points de vie'); L(s, o.pid, `${pn(s, o.pid)} défausse une carte au lieu de perdre ${o.n} PV.`, [], 'sys'); return; }
+      if (yes && P && P.zones.hand.length) { const nc = o.nc || 1; addChoice(s, o.pid, 'discard', nc, null, `à la place de ${o.n} point(s) de vie`); L(s, o.pid, `${pn(s, o.pid)} défausse ${nc} carte(s) au lieu de perdre ${o.n} PV.`, [], 'sys'); return; }
       if (P) { loseLife(s, o.pid, o.n); L(s, o.pid, `${pn(s, o.pid)} perd ${o.n} PV.`, [], 'life'); }
       return;
     }

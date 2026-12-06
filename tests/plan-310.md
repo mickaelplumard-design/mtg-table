@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1614/1747 cartes des 25 decks (92.4 %), 952/1073 cartes uniques (88.7 %).
-121 cartes concernées, 172 problèmes distincts.
+Couverture : 1615/1747 cartes des 25 decks (92.4 %), 953/1073 cartes uniques (88.8 %).
+120 cartes concernées, 171 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -82,9 +82,6 @@ Couverture : 1614/1747 cartes des 25 decks (92.4 %), 952/1073 cartes uniques (88
 
 ## Corrupted Shapeshifter — 1 deck(s)
 - O As CARDNAME enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with vigilance, or a 0/12 creature with defender.
-
-## Court of Ambition — 1 deck(s)
-- M [déclencheur] if you're the monarch, instead each opponent loses 6 life unless they discard two cards
 
 ## Crypt Rats — 1 deck(s)
 - M [capacité] each player
