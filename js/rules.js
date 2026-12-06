@@ -2598,7 +2598,7 @@
   // Utilisés seulement quand la lecture du texte Oracle laisserait une partie « à faire à la main » et que toute la chaîne
   // d'effets du script est comprise (API, paramètres, filtres, quantités) ; sinon on garde la lecture du texte.
   const FG_BASE = ['UnlessCost', 'UnlessPayer', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
-    'TargetMax', 'Optional', 'Cost', 'PrecostDesc', 'CostDesc', 'SorcerySpeed', 'ActivationLimit', 'Planeswalker', 'Ultimate', 'TargetUnique', 'TgtPromptMessage',
+    'TargetMax', 'TargetsForEachPlayer', 'Optional', 'Cost', 'PrecostDesc', 'CostDesc', 'SorcerySpeed', 'ActivationLimit', 'Planeswalker', 'Ultimate', 'TargetUnique', 'TgtPromptMessage',
     'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
   const FG_API = {
@@ -2634,7 +2634,7 @@
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
     PeekAndReveal: ['PeekAmount', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: [], StoreSVar: ['SVar', 'Type', 'Expression'],
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
-    VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: [], PermanentCreature: ['ManaRestriction'],
+    Empower: ['Type', 'Num'], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: [], PermanentCreature: ['ManaRestriction'],
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
     DamageResolve: [], Blight: ['Num'], AddOrRemoveCounter: ['CounterType', 'CounterNum'], MustBlock: ['DefinedAttacker', 'Duration', 'BlockAllDefined'], GainControlVariant: ['AllValid', 'ChangeController'],
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
@@ -2743,7 +2743,7 @@
     const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+)?$/); return !!(cv && fgKnown(cv[2]));
   }
   function fgAmountOk(sc, v, d) {
-    if (v == null) return true;
+    if (v == null || v === 'OneEach') return true;
     const m = String(v).match(/^([+-]?)(\d+|[A-Za-z]\w*)$/); if (!m) return false;
     if (/^\d+$/.test(m[2])) return true;
     if (m[2] === 'VoteNum') return true; // nombre de voix (Vote StoreVoteNum)
@@ -2753,6 +2753,7 @@
   }
   function fgAmount(s, it, sc, v, ctx) {
     if (v == null) return 1;
+    if (v === 'OneEach') return living(s).filter((q) => q !== it.ctrl).length; // « for each opponent, up to one target … that player controls »
     const m = String(v).match(/^([+-]?)(\d+|[A-Za-z]\w*)$/); const sign = m[1] === '-' ? -1 : 1;
     if (/^\d+$/.test(m[2])) return sign * +m[2];
     { const me0 = ctx && (ctx.me || ctx.src); const c0 = me0 && (s.cards[me0.id] || me0); if (c0 && c0.fgSv && c0.fgSv[m[2]] != null) return sign * c0.fgSv[m[2]]; } // StoreSVar
@@ -2882,7 +2883,7 @@
     const seen = new Set(); if (!fgNode(sc, ref)) return 'noeud ' + ref;
     for (let p = fgNode(sc, ref); p; p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
       if (seen.has(p) || seen.size > 12) return 'r0'; seen.add(p);
-      if (p.Cost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && /^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      if (p.Cost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p); const extra = FG_API[api]; if (!extra) return 'api ' + api;
       if (p.Activation && !/^(Threshold|Metalcraft|Hellbent)$/.test(p.Activation)) return 'activation ' + p.Activation;
       if (Object.keys(p).some((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k))) return 'param ' + api + '.' + Object.keys(p).find((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k));
@@ -3093,8 +3094,9 @@
       ctx.ok = false;
       // « you may pay N life / any amount of life. If you do, … » : coût payé à la résolution d'une capacité déclenchée (Necrodominance, Niv-Mizzet, Ghost Counsel)
       if (p.Cost && !(/^A#/.test(ref) && name === ref) && ctx.cpaid !== name) {
-        const lc = /^PayLife<(\w+)>$/.exec(p.Cost); const P = s.players[ctrl]; if (!lc || !P) return;
+        const lc = /^PayLife<(\w+)>$/.exec(p.Cost); const P = s.players[ctrl]; if (!P) return;
         const desc = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140); const o0 = { op: 'fgCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti };
+        if (!lc) { const cost = '{' + p.Cost + '}'; if (/^\d+$/.test(p.Cost) && planPay(s, ctrl, cost, 0, 0).ok) addAsk(s, ctrl, `${St().cardName(s, me)} : payer ${cost} ? (« ${desc} »)`, Object.assign(o0, { cost }), it.key); return; }
         if (sc.svar[lc[1]] === 'Count$xPaid') { addPick(s, ctrl, `${St().cardName(s, me)} : payer combien de points de vie ? (« ${desc} »)`, Array.from({ length: Math.max(0, P.life) + 1 }, (_, k) => String(k)), Object.assign(o0, { xLife: true }), it.key); return; }
         const n = /^\d+$/.test(lc[1]) ? +lc[1] : fgAmount(s, it, sc, lc[1], ctx);
         if (n > 0 && P.life >= n) addAsk(s, ctrl, `${St().cardName(s, me)} : payer ${n} PV ? (« ${desc} »)`, Object.assign(o0, { life: n }), it.key);
@@ -3213,7 +3215,14 @@
           if (p.PumpKeywords) for (const id of made) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase());
           break;
         }
-        case 'Destroy': for (const c of cards('Self').filter(onBf)) destroy(s, c.id, ctrl); break;
+        case 'Empower': { // « empower Jace N » : N marqueurs loyauté sur un jeton Jace qu'on contrôle, créé d'abord si besoin (Way of the Healer)
+          if (p.Type !== 'Jace') break; const N = amt('Num');
+          const mine = () => s.players[ctrl].zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token && c.ctrl === ctrl && /\bPlaneswalker\b/.test(info(s.db, c).type) && /\bJace\b/.test(info(s.db, c).type));
+          if (!mine().length) makeTokens(s, ctrl, { key: 'tok:empower:jace', name: 'Jace', nameFr: 'Jace', colors: 'U', type: 'Token Legendary Planeswalker — Jace', typeFr: 'Jeton planeswalker légendaire — Jace', text: '[−1]: Surveil 1.\n[−3]: Draw a card.', loyalty: '0', img: null }, 1);
+          const j = mine()[0]; if (j) { const got = addCtr(s, j, FG_CTR.LOYALTY, N); L(s, ctrl, `§0 reçoit ${got} marqueur(s) loyauté (renforcement).`, [j.key]); }
+          break;
+        }
+        case 'Destroy': { const seenC = new Set(); for (const c of cards('Self').filter(onBf)) { if (p.TargetsForEachPlayer === 'True') { if (seenC.has(c.ctrl)) continue; seenC.add(c.ctrl); } destroy(s, c.id, ctrl); } break; } // TargetsForEachPlayer : une cible par joueur
         case 'DestroyAll': { const l = all(p.ValidCards); for (const c of l) destroy(s, c.id, ctrl); if (p.RememberDestroyed) me.fgMem = (me.fgMem || []).concat(l.filter((c) => zoneOf(s, c.id) !== 'battlefield').map((c) => c.id)); break; }
         case 'Tap': case 'Untap': for (const c of cards('Self').filter(onBf)) { tapSet(s, c, api === 'Tap'); L(s, ctrl, `§1 est ${api === 'Tap' ? 'engagé(e)' : 'dégagé(e)'} (§0).`, [me.key, c.key]); } break;
         case 'TapAll': case 'UntapAll': for (const c of all(p.ValidCards)) tapSet(s, c, api === 'TapAll'); break;
@@ -5793,6 +5802,8 @@
     }
     if (o.op === 'fgCost') {
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
+      if (o.cost) { const plan = yes && planPay(s, ch.pid, o.cost, 0, 0); if (!plan || !plan.ok) { L(s, ch.pid, `${pn(s, ch.pid)} ne paie pas ${o.cost} (§0).`, [ch.key]); return; }
+        execPay(s, ch.pid, plan); L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.cost} (§0).`, [ch.key]); forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); return; }
       const n = yes ? o.life : 0; const P = s.players[ch.pid];
       if (!(n > 0) || !P || P.life < n) { L(s, ch.pid, `${pn(s, ch.pid)} ne paie pas de points de vie (§0).`, [ch.key]); return; }
       loseLife(s, ch.pid, n); paidLife(s, ch.pid, n); L(s, ch.pid, `${pn(s, ch.pid)} paie ${n} PV (§0).`, [ch.key], 'life');

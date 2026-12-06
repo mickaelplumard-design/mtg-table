@@ -2176,6 +2176,8 @@
       items.push(castItem(`Lancer « ${d.faces[0].nameFr || d.faces[0].name} » (créature)`, { half: 0 }));
       items.push(castItem(`🗺 Lancer l’aventure « ${d.faces[1].nameFr || d.faces[1].name} » ${d.faces[1].cost || ''}`, { half: 1 }));
     }
+    // Commander ninjutsu (Yuriko) : aussi depuis la zone de commandement
+    if (loc.zone === 'command' && d) for (const m of R().info(DB, c).rmods) if (m.k === 'ninjutsu' && m.cmd) items.push({ label: `🥷 Ninjutsu de commandant ${m.cost} : renvoyer un attaquant non bloqué, ce commandant arrive engagé et attaquant`, fn: () => act({ type: 'special', id, kind: 'ninjutsu' }) });
     // Prédire / préparer depuis la main
     if (loc.zone === 'hand' && d) for (const m of R().info(DB, c).rmods) {
       if (m.k === 'ninjutsu') items.push({ label: `🥷 Ninjutsu ${m.cost} : renvoyer un attaquant non bloqué, cette carte arrive engagée et attaquante`, fn: () => act({ type: 'special', id, kind: 'ninjutsu' }) });
