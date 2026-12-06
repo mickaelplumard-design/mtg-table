@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1535/1747 cartes des 25 decks (87.9 %), 894/1073 cartes uniques (83.3 %).
-179 cartes concernées, 244 problèmes distincts.
+Couverture : 1537/1747 cartes des 25 decks (88 %), 896/1073 cartes uniques (83.5 %).
+177 cartes concernées, 241 problèmes distincts.
 
 ## Braids, Arisen Nightmare — 3 deck(s)
 - M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
@@ -206,9 +206,6 @@ Couverture : 1535/1747 cartes des 25 decks (87.9 %), 894/1073 cartes uniques (83
 ## Doom Weaver — 1 deck(s)
 - O As long as CARDNAME is paired with another creature, each of those creatures has "When CARDNAME dies, draw cards equal to its power."
 
-## Dragonstorm Globe — 1 deck(s)
-- O Each Dragon you control enters with an additional +1/+1 counter on it.
-
 ## Drakuseth, Maw of Flames — 1 deck(s)
 - M [déclencheur] CARDNAME deals 4 damage to any target and 3 damage to each of up to two other targets
 
@@ -261,10 +258,6 @@ Couverture : 1535/1747 cartes des 25 decks (87.9 %), 894/1073 cartes uniques (83
 
 ## Hateful Eidolon — 1 deck(s)
 - T Whenever an enchanted creature dies, draw a card for each Aura you controlled that was attached to it.
-
-## Hauntwoods Shrieker — 1 deck(s)
-- M [capacité] reveal target face-down permanent
-- M [capacité] if it's a creature card, you may turn it face up
 
 ## Hearthhull, the Worldseed — 1 deck(s)
 - T Whenever you sacrifice a land, each opponent loses 2 life.

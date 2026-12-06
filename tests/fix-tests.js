@@ -563,5 +563,30 @@ t("Ange d'acier noir : on ne perd pas la partie", () => {
   return protege && !!s2.players.B.lost ? true : `protégé=${protege} (true), témoin perdu=${s2.players.B.lost} (true)`;
 });
 
+// 49. Globe de tempête draconique : « Each Dragon you control enters with an additional +1/+1 counter »
+t('Globe de tempête draconique : marqueur en plus pour chaque Dragon', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Dragonstorm Globe'), 'battlefield');
+  const drag = H.add(s, 'A', k("Astral Dragon"), 'hand');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  MT.State._.moveCard(s, 'A', drag, { zone: 'battlefield', pid: 'A' });
+  MT.State._.moveCard(s, 'A', ours, { zone: 'battlefield', pid: 'A' });
+  const cd = (s.cards[drag].counters || {})['+1/+1'] || 0;
+  const co = (s.cards[ours].counters || {})['+1/+1'] || 0;
+  return cd === 1 && co === 0 ? true : `dragon=${cd} (1), non-dragon=${co} (0)`;
+});
+
+// 50. Hurleur de bois hanté : révéler puis retourner un permanent face cachée
+t('Hurleur de bois hanté : révéler un permanent face cachée et le retourner', () => {
+  const s = H.game(db);
+  const hidden = H.add(s, 'A', k('Grizzly Bears'), 'battlefield', { faceDown: true });
+  const me = H.add(s, 'A', k('Hauntwoods Shrieker'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [{ id: hidden }] }, "Reveal target face-down permanent. If it's a creature card, you may turn it face up.", s.cards[me]);
+  const ch = (s.choices || []).find((c) => c.kind === 'ask');
+  if (!ch) return 'aucune question posée';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: true });
+  return !s.cards[hidden].faceDown ? true : 'la carte est restée face cachée';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

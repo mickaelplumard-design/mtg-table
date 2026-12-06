@@ -844,6 +844,8 @@
         out.push({ scope: m[1].toLowerCase() === 'you' ? 'you' : 'opp', noCtr: m[2], p: 0, t: 0, kw: [] }); // Ange d'acier noir
       } else if (/^You can't lose the game and your opponents can't win the game$/i.test(l)) {
         out.push({ scope: 'self', noLose: true, p: 0, t: 0, kw: [] }, { scope: 'self', noWin: true, p: 0, t: 0, kw: [] });
+      } else if ((m = l.match(/^Each ([A-Z][a-z]+) you control enters with an additional ([+-]1\/[+-]1) counter on it$/i))) {
+        out.push({ scope: 'self', etbCtr: m[2], etbSub: m[1], p: 0, t: 0, kw: [] }); // Globe de tempête draconique
       } else if ((m = l.match(/^Creatures your opponents control get ([+-]\d+)\/([+-]\d+)$/i))) {
         out.push({ scope: 'opp', p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^All creatures get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?$/i))) {
@@ -4339,6 +4341,17 @@
         c.ctrl = q;
         L(s, ctrl, `§0 passe sous le contrôle de ${pn(s, q)}.`, [c.key]);
       }],
+      // Hurleur de bois hanté : révéler un permanent face cachée, puis le retourner si c'est une créature
+      [/^reveal target face-down permanent$/, () => {
+        const c = tCard(); if (!c) return false;
+        L(s, ctrl, `§0 est révélée (elle était face cachée).`, [c.key]);
+      }],
+      [/^if it's a creature card, you may turn it face up$/, () => {
+        const c = itCard(); if (!c) return false;
+        if (!c.faceDown) return;
+        if (!isCreature(s.db, c)) { L(s, ctrl, `§0 n’est pas une carte de créature : elle reste face cachée.`, [c.key], 'sys'); return; }
+        addAsk(s, ctrl, `${St().cardName(s, src || { key: it.key })} : retourner §0 face visible ?`, { op: 'turnUp', id: c.id }, c.key);
+      }],
       [/^(?:it|that creature|CARDNAME|that token) gains? ([a-z' -]+?)(?: until end of turn)?$/, (m) => {
         const c = itCard() || self(); if (!c) return false;
         const kw = {};
@@ -5587,6 +5600,15 @@
     if (ec) addCtr(s, c, ec[2], N(ec[1], { x: from === 'stack' ? c.castX || 0 : 0 }));
     // Multikicker : « enters with a charge counter on it for each time it was kicked » (Everflowing Chalice)
     { const km = i.text.match(/CARDNAME enters(?: the battlefield)? with an? ([a-z+\/1-]+) counter on it for each time it was kicked/i); if (km && c.kickN && from === 'stack') addCtr(s, c, km[1], c.kickN); }
+    // « Each Dragon you control enters with an additional +1/+1 counter on it » (Globe de tempête draconique)
+    if (s.phase === 'game') for (const o of bfCards(s)) {
+      if (!o || o.id === c.id || !o.key) continue;
+      for (const st of info(s.db, o).statics) {
+        if (!st.etbCtr || o.ctrl !== c.ctrl) continue;
+        if (st.etbSub && !new RegExp('\\b' + st.etbSub + '\\b', 'i').test(info(s.db, c).type)) continue;
+        addCtr(s, c, st.etbCtr, 1);
+      }
+    }
     // Progéniture (offspring) payée : un jeton copie 1/1
     if (s.phase === 'game' && from === 'stack' && c.kicked && /^Offspring \{/m.test(i.text) && !c.token) { for (const tid of copyToken(s, c.ctrl, c, 1, '')) { const t = s.cards[tid]; t.setP = 1; t.setT = 1; } L(s, c.ctrl, `Progéniture : un jeton copie 1/1 de §0.`, [c.key]); }
     // Émeute (riot) : marqueur +1/+1 ou célérité (Rythme de la nature pour toutes les créatures non-jetons)
@@ -6105,6 +6127,7 @@
       applyEffects(s, o.sub, o.eff, src);
       return;
     }
+    if (o.op === 'turnUp') { const card = s.cards[o.id]; if (!yes || !card || !card.faceDown) return; card.faceDown = false; card.manifested = false; card.cloaked = false; L(s, ch.pid, `§0 est retournée face visible.`, [card.key]); MT.Rules.onFaceUp(s, card, card.ctrl); return; }
     if (o.op === 'ward') {
       const k = s.stack.findIndex((x) => x.sid === o.sid); if (k < 0) return;
       const x = s.stack[k];
