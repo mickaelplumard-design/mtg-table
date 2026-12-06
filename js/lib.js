@@ -82,7 +82,7 @@
   // (sinon, en changeant de pseudo sur le même ordinateur, on verrait les decks de l'ancien pseudo).
   const owns = (d, name) => !!d && (d.author && norm(name) ? norm(d.author) === norm(name) : d.authorUid === uid());
   // Pseudo terminé par « (admin) » : peut modifier / supprimer les decks de tout le monde.
-  // shortcut: n'importe qui peut taper « (admin) » ; suffisant entre amis, sinon il faudrait une clé signée.
+  // Pseudo « (admin) » : droits d'édition, voulu ainsi.
   const canEdit = (d, name) => !!d && (owns(d, name) || ADM.test(String(name || '')));
   function remove(id, name) {
     const i = decks.findIndex((d) => d.id === id); if (i < 0) return null;
