@@ -889,5 +889,24 @@ t('Marqueur -1/-1 : pioche si je contrôle, sinon 1 PV perdu par le contrôleur'
   return pioche && s.players.B.life === 19 ? true : `pioche=${s.players.A.zones.hand.length - main0} (1), B=${s.players.B.life} (19)`;
 });
 
+// 78. « If you control seven or more lands with different names, … » (Champ des morts)
+t('7 terrains de noms différents → jeton Zombie ; 7 terrains identiques → rien', () => {
+  const txt = 'If you control seven or more lands with different names, create a 2/2 black Zombie creature token.';
+  const s = H.game(db);
+  ['Forest', 'Island', 'Mountain', 'Plains', 'Swamp', 'Wastes', 'Savannah'].forEach((n) => H.add(s, 'A', k(n), 'battlefield'));
+  const src = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const av = s.players.A.zones.battlefield.length;
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[src].key, targets: [] }, txt, s.cards[src]);
+  const avec = s.players.A.zones.battlefield.length - av;
+  // 7 terrains mais tous identiques (mêmes noms)
+  const s2 = H.game(db);
+  ['Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest'].forEach((n) => H.add(s2, 'A', k(n), 'battlefield'));
+  const src2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const av2 = s2.players.A.zones.battlefield.length;
+  MT.Rules._apply(s2, { kind: 'trigger', ctrl: 'A', key: s2.cards[src2].key, targets: [] }, txt, s2.cards[src2]);
+  const sans = s2.players.A.zones.battlefield.length - av2;
+  return avec === 1 && sans === 0 ? true : `noms différents → ${avec} (1), tous identiques → ${sans} (0)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

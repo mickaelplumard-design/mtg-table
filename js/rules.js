@@ -162,6 +162,7 @@
         evs.push(w[4] === 'enters' ? 'creatureEtb' : w[4] === 'blocks' ? 'allyBlocks' : 'allyAttacks'); f.you = true; f.withKw = w[3]; f.another = w[1] === 'another'; f.nontoken = !!w[2];
       }
       if (/^whenever (a|one or more) lands? (you control )?enters?/.test(cond) || /^whenever a land enters the battlefield under your control/.test(cond)) evs.push('landfall');
+      if (/^whenever (?:CARDNAME or )?another land (?:you control )?enters/.test(cond)) evs.push('landfall'); // Champ des morts
       if (/^whenever (a|an|another|one or more)( other)?( nontoken)? creatures?( you control)? dies?/.test(cond)) {
         evs.push('creatureDies'); f.another = /another|other/.test(cond); f.you = /you control/.test(cond); f.nontoken = /nontoken/.test(cond);
       }
@@ -5327,9 +5328,11 @@
       if (ifc && !/^if you control a commander/i.test(sent)) {
         if (it.dry) sent = ifc[3];
         else {
-          let fl = ifc[2].replace(/s$/, ''); let minP = null, mm;
+          let fl = ifc[2].replace(/s$/, ''); let minP = null, mm, diffNames = false;
+          if (/ with different names?$/i.test(fl)) { diffNames = true; fl = fl.replace(/ with different names?$/i, ''); } // Champ des morts (le « s » final a déjà été retiré)
           if ((mm = fl.match(/^(.+?) with power (\d+) or greater$/i))) { fl = mm[1]; minP = +mm[2]; }
-          const have = bfCards(s).filter((o) => o.ctrl === ctrl && !(ifc[1] === 'another' && src && o.id === src.id) && (/^permanent$/i.test(fl) || matchF(s, o, fl)) && (minP == null || pt(s, o).p >= minP)).length;
+          const pool = bfCards(s).filter((o) => o.ctrl === ctrl && !(ifc[1] === 'another' && src && o.id === src.id) && (/^permanent$/i.test(fl) || matchF(s, o, fl)) && (minP == null || pt(s, o).p >= minP));
+          const have = diffNames ? new Set(pool.map((o) => (s.db[o.key] || {}).name)).size : pool.length;
           const q = ifc[1].toLowerCase(); const k = parseInt(q, 10) || NUM[q.split(' ')[0]] || 1;
           const ok = q === 'no' ? have === 0 : /fewer/.test(q) ? have <= k : have >= k;
           if (!ok) continue;

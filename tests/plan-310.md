@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1563/1747 cartes des 25 decks (89.5 %), 913/1073 cartes uniques (85.1 %).
-160 cartes concernées, 215 problèmes distincts.
+Couverture : 1564/1747 cartes des 25 decks (89.5 %), 914/1073 cartes uniques (85.2 %).
+159 cartes concernées, 214 problèmes distincts.
 
 ## Painful Truths — 3 deck(s)
 - M converge — You draw X cards
@@ -177,9 +177,6 @@ Couverture : 1563/1747 cartes des 25 decks (89.5 %), 913/1073 cartes uniques (85
 
 ## Famished Worldsire — 1 deck(s)
 - O Devour land 3
-
-## Field of the Dead — 1 deck(s)
-- T Whenever CARDNAME or another land you control enters, if you control seven or more lands with different names, create a 2/2 black Zombie creature token.
 
 ## Flickering Ward — 1 deck(s)
 - O Enchanted creature has protection from the chosen color. This effect doesn't remove CARDNAME.
