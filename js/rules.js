@@ -4231,6 +4231,18 @@
         if (!lastTok || !lastTok.length) return false;
         for (const k of new Set(lastTok.map((id) => s.cards[id] && s.cards[id].key).filter(Boolean))) if (!/Add \{C\}/.test(s.db[k].text || '')) { s.db[k] = Object.assign({}, s.db[k], { text: ((s.db[k].text || '') + '\nSacrifice this creature: Add {C}.').trim() }); s.dbRev++; }
       }],
+      // « It gains haste / indestructible until end of turn » (Puppeteer Clique, Akiri…)
+      [/^(?:it|that creature|CARDNAME|that token) gains? ([a-z' -]+?)(?: until end of turn)?$/, (m) => {
+        const c = itCard() || self(); if (!c) return false;
+        const kw = {};
+        for (const w of m[1].split(/,? and |, /).map((x) => x.trim())) {
+          const k = KW.find((x) => x === w || w.startsWith(x + ' '));
+          if (!k) return false;
+          kw[k] = true;
+        }
+        c.kwTemp = Object.assign({}, c.kwTemp, kw);
+        L(s, ctrl, `§0 gagne ${m[1]}${/until end/i.test(m[0]) ? ' jusqu’à la fin du tour' : ''}.`, [c.key]);
+      }],
       [/^untap all creatures you control$/,() => { for (const o of bfCards(s)) if (o.ctrl === ctrl && isCreature(s.db, o)) o.tapped = false; L(s, ctrl, `${pn(s, ctrl)} dégage ses créatures.`); }],
       [/^(?:you )?discover (NW|x)$/, (m) => revealUntil(s, ctrl, N(m[1], it), it.key, 'discover')],
       [/^(?:that token|those tokens|the tokens?) gains? ([a-z ,]+?)(?: until end of turn)?$/, (m) => {

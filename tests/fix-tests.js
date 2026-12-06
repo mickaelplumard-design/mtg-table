@@ -350,5 +350,14 @@ t("Saga : marqueur de lore et chapitre I déclenché (Urza's Saga)", () => {
   return lore === 1 && chap ? true : `marqueurs lore=${lore} (1), chapitre journalisé=${chap} (true)`;
 });
 
+// 30. « It gains haste » (Clique de marionnettiste)
+t('« It gains haste » : le mot-clé est accordé', () => {
+  const s = H.game(db);
+  const c = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[c].key, targets: [{ id: c }] }, 'It gains haste.', s.cards[c]);
+  const kw = MT.Rules.kwOf(s, s.cards[c]);
+  return kw.haste ? true : 'mots-clés = ' + JSON.stringify(kw);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
