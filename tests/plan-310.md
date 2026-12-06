@@ -1,11 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1559/1747 cartes des 25 decks (89.2 %), 911/1073 cartes uniques (84.9 %).
-162 cartes concernées, 219 problèmes distincts.
-
-## Braids, Arisen Nightmare — 3 deck(s)
-- M [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it
-- M [déclencheur] for each opponent who doesn't, that player loses 2 life
+Couverture : 1562/1747 cartes des 25 decks (89.4 %), 912/1073 cartes uniques (85 %).
+161 cartes concernées, 217 problèmes distincts.
 
 ## Painful Truths — 3 deck(s)
 - M converge — You draw X cards

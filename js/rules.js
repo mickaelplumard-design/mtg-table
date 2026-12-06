@@ -4350,6 +4350,27 @@
         for (const id of lastEx.slice()) { const c = s.cards[id]; if (c && isType(s.db, c, 'Land')) { St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); c.tapped = true; k++; } }
         L(s, ctrl, `${k} terrain(s) mis(es) sur le champ de bataille engagé(s).`, []);
       }],
+      // Braids : « each opponent may sacrifice a permanent of their choice that shares a card type with it »
+      [/^each opponent may sacrifice a permanent of their choice that shares a card type with it$/, () => {
+        const t = itCard() || (it.ctxId ? s.cards[it.ctxId] : null) || (it.targets || []).map((x) => s.cards[x.id]).filter(Boolean)[0];
+        if (!t) return false;
+        const TYPES = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'instant', 'sorcery', 'kindred', 'tribal'];
+        const words = (ty) => String(ty || '').toLowerCase().split(/[^a-z]+/).filter((w) => TYPES.includes(w));
+        const ty = words(info(s.db, t).type);
+        s.braidsNo = s.braidsNo || [];
+        for (const q of opps) {
+          const cands = bfCards(s).filter((o) => o.ctrl === q && words(info(s.db, o).type).some((w) => ty.includes(w)));
+          if (!cands.length) { s.braidsNo.push(q); continue; }
+          addAsk(s, q, `${pn(s, q)} : sacrifier un permanent partageant un type avec ${St().cardName(s, t)} ? (sinon 2 PV et un carte pour ${pn(s, ctrl)})`, { op: 'braidsSac', pid: q, ty, n: 2, ctrl }, t.key);
+        }
+      }],
+      // Braids : « for each opponent who doesn't, that player loses 2 life and you draw a card »
+      // (la phrase est coupée par le séparateur à « and you draw a card » : la pioche du 1er cas est faite par le motif générique)
+      [/^for each opponent who doesn't, that player loses 2 life$/, () => {
+        const list = s.braidsNo || []; s.braidsNo = [];
+        for (const q of list) { loseLife(s, q, 2); L(s, q, `${pn(s, q)} ne peut pas sacrifier : 2 PV perdus.`, [], 'life'); }
+        if (list.length > 1) { St().draw(s, ctrl, list.length - 1); L(s, ctrl, `§0 pioche ${list.length - 1} carte(s) de plus.`, []); }
+      }],
       // « CARDNAME deals damage to each opponent equal to the number of tapped creatures that opponent controls »
       [/^(?:CARDNAME|it) deals damage to each opponent equal to the number of tapped creatures that opponent controls$/, () => {
         for (const q of opps) {
@@ -6280,6 +6301,13 @@
         L(s, o.payer, `${pn(s, o.payer)} ne peut finalement pas payer ${o.cost}.`, [], 'sys');
       } else L(s, o.payer, `${pn(s, o.payer)} ne paie pas ${o.cost}.`, []);
       applyEffects(s, o.sub, o.eff, src);
+      return;
+    }
+    if (o.op === 'braidsSac') { // Braids : sacrifier un permanent de même type, sinon 2 PV + pioche pour le contrôleur
+      const P = s.players[o.pid];
+      if (yes && P) { addChoice(s, o.pid, 'sacrifice', 1, null, 'un permanent partageant un type avec ' + St().cardName(s, ch.key)); return; }
+      if (P) { loseLife(s, o.pid, o.n); L(s, o.pid, `${pn(s, o.pid)} ne sacrifie rien : ${o.n} PV perdus.`, [], 'life'); }
+      if (o.ctrl) { St().draw(s, o.ctrl, 1); L(s, o.ctrl, `${pn(s, o.ctrl)} pioche une carte.`, [], 'draw'); }
       return;
     }
     if (o.op === 'discardOr') { // « à moins de défausser une carte » (Cour de l'ambition)

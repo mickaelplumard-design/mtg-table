@@ -847,5 +847,26 @@ t('Maha : Ward—Discard a card oblige à défausser (sinon le sort saute)', () 
   return wd && wd.disc === 1 ? true : 'ward de Maha = ' + JSON.stringify(wd);
 });
 
+// 75. Braids : chaque adversaire peut sacrifier un permanent de même type, sinon 2 PV + pioche
+t('Braids, Arisen Nightmare : sacrifice de même type, sinon 2 PV et une carte', () => {
+  const s = H.game(db); s.players.B.life = 20;
+  const braids = H.add(s, 'A', k('Braids, Arisen Nightmare'), 'battlefield');
+  const monCreature = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const saCreature = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  // B possède un permanent du même type : il peut choisir
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[braids].key, ctxId: monCreature, targets: [] }, 'Each opponent may sacrifice a permanent of their choice that shares a card type with it.', s.cards[braids]);
+  const ask = (s.choices || []).find((c) => c.kind === 'ask' && c.pid === 'B');
+  if (!ask) return 'aucune question posée à B (il devrait pouvoir choisir)';
+  MT.Rules.action(s, 'B', { type: 'choose', cid: ask.cid, answer: false });
+  const refuse = s.players.B.life === 18;
+  // variante : B n'a aucun permanent du même type → perte sèche via la phrase suivante
+  const s2 = H.game(db); s2.players.B.life = 20;
+  const b2 = H.add(s2, 'A', k('Braids, Arisen Nightmare'), 'battlefield');
+  const m2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s2, 'B', k('Island'), 'battlefield');
+  MT.Rules._apply(s2, { kind: 'trigger', ctrl: 'A', key: s2.cards[b2].key, ctxId: m2, targets: [] }, 'Each opponent may sacrifice a permanent of their choice that shares a card type with it. For each opponent who doesn\'t, that player loses 2 life and you draw a card.', s2.cards[b2]);
+  return refuse && s2.players.B.life === 18 ? true : `refus → ${s.players.B.life} PV (18), sans candidat → ${s2.players.B.life} PV (18)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
