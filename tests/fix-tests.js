@@ -1215,5 +1215,39 @@ t('Toxrill : -1/-1 par marqueur gluant, seulement chez l’adversaire', () => {
     ? true : `sans → ${sans.p}/${sans.t}, avec → ${avec.p}/${avec.t}, chez nous ${chezNous.p}/${chezNous.t}`;
 });
 
+// 102. Soul Shatter : l'adversaire sacrifie la plus grosse valeur de mana
+t('Soul Shatter : chaque adversaire sacrifie sa plus grosse valeur de mana', () => {
+  const s = H.game(db);
+  const petit = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); // mv 2
+  const gros = H.add(s, 'B', k('Colossus Hammer'), 'battlefield'); // artefact mv 1
+  const gros2 = H.add(s, 'B', k('The Scorpion God'), 'battlefield'); // créature, mv élevée
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Soul Shatter'), targets: [] }, 'each opponent sacrifices a creature or planeswalker with the greatest mana value among creatures and planeswalkers they control', null);
+  const cim = s.players.B.zones.graveyard;
+  return cim.includes(gros2) && !cim.includes(petit) && !cim.includes(gros) ? true
+    : `cimetière contient : ${cim.map((id) => (s.cards[id] && s.cards[id].key === k('The Scorpion God') ? 'Scorpion' : s.cards[id] && s.cards[id].key === k('Grizzly Bears') ? 'Ours' : 'autre')).join(', ')}`;
+});
+
+// 103. Koth : mana rouge ajouté seulement si le terrain arrivé est une montagne
+t('Koth : ajoute {R} si le terrain arrivé est une montagne', () => {
+  const s = H.game(db);
+  const mont = H.add(s, 'A', k('Mountain'), 'battlefield');
+  const foret = H.add(s, 'A', k('Forest'), 'battlefield');
+  const pool = () => (s.players.A.pool || {}).R || 0;
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', ctxId: foret, key: k('Koth, the Geomancer'), targets: [] }, 'if that land is a Mountain, add {R}', null);
+  const apresForet = pool();
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', ctxId: mont, key: k('Koth, the Geomancer'), targets: [] }, 'if that land is a Mountain, add {R}', null);
+  const apresMont = pool();
+  return apresForet === 0 && apresMont >= 1 ? true : `forêt → ${apresForet} (0), montagne → ${apresMont} (≥1)`;
+});
+
+// 104. Altar of Dementia : meule autant de cartes que la force sacrifiée
+t('Altar of Dementia : meule X cartes, X = force de la créature sacrifiée', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 6; i++) H.add(s, 'B', k('Forest'), 'library');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Altar of Dementia'), targets: [{ pid: 'B' }], sacPow: 3 }, "Target player mills cards equal to the sacrificed creature's power.", null);
+  const meules = s.players.B.zones.graveyard.length;
+  return meules === 3 ? true : `cartes meulées : ${meules} (3)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

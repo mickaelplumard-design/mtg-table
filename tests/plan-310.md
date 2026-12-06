@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1601/1747 cartes des 25 decks (91.6 %), 942/1073 cartes uniques (87.8 %).
-131 cartes concernées, 183 problèmes distincts.
+Couverture : 1604/1747 cartes des 25 decks (91.8 %), 945/1073 cartes uniques (88.1 %).
+128 cartes concernées, 180 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -63,9 +63,6 @@ Couverture : 1601/1747 cartes des 25 decks (91.6 %), 942/1073 cartes uniques (87
 
 ## All-Out Assault — 1 deck(s)
 - M [déclencheur] when you next attack this turn, untap each creature you control
-
-## Altar of Dementia — 1 deck(s)
-- M [capacité] target player  1 cards
 
 ## Approach of the Second Sun — 1 deck(s)
 - M if CARDNAME was cast from your hand and you've cast another spell named CARDNAME this game, you win the game
@@ -200,9 +197,6 @@ Couverture : 1601/1747 cartes des 25 decks (91.6 %), 942/1073 cartes uniques (87
 
 ## Klauth, Unrivaled Ancient — 1 deck(s)
 - M [déclencheur] you don't lose this mana as steps and phases end until end of turn
-
-## Koth, the Geomancer — 1 deck(s) (pas de script Forge)
-- M [déclencheur] if that land is a Mountain, add {R}
 
 ## Lagomos, Hand of Hatred — 1 deck(s)
 - M [capacité] activate only if five or more creatures died this turn
@@ -347,9 +341,6 @@ Couverture : 1601/1747 cartes des 25 decks (91.6 %), 942/1073 cartes uniques (87
 ## Songbirds' Blessing — 1 deck(s)
 - M [déclencheur] reveal cards from the top of your library until you reveal an Aura card
 - M [déclencheur] if you don't, put it into your hand
-
-## Soul Shatter — 1 deck(s)
-- M each opponent sacrifices a creature or planeswalker with the greatest mana value among creatures and planeswalkers they control
 
 ## Soulless Jailer — 1 deck(s)
 - O Permanent cards in graveyards can't enter the battlefield.

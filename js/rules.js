@@ -5333,6 +5333,23 @@
       [new RegExp('^(?:you )?sacrifice NW ' + PERM + '$'), (m) => addChoice(s, ctrl, 'sacrifice', N(m[1], it), m[2], reason)],
       [new RegExp('^each (player|opponent) sacrifices NW ' + PERM + '$'), (m) => { for (const q of m[1] === 'player' ? living(s) : opps) addChoice(s, q, 'sacrifice', N(m[2], it), m[3], reason); }],
       // Décret craquant : « each opponent sacrifices a creature with the greatest power among creatures that player controls »
+      // « If that land is a Mountain, add {R} » (Koth, the Geomancer)
+      [/^if that land is (?:a|an) ([a-z]+), add (\{[^}]+\})$/, (m) => {
+        const c = (it.ctxId && s.cards[it.ctxId]) || refCard() || lastC;
+        if (!c || !isType(s.db, c, m[1])) return false;
+        addMana(s, ctrl, [m[2].slice(1, -1)], null);
+        L(s, ctrl, `§0 est bien ${m[1]} : ajout de ${m[2]}.`, [c.key]);
+      }],
+      // « each opponent sacrifices a creature or planeswalker with the greatest mana value among … » (Soul Shatter)
+      [/^each opponent sacrifices a creature or planeswalker with the greatest mana value among creatures and planeswalkers they control$/, () => {
+        for (const q of opps) {
+          const list = bfCards(s).filter((o) => o.ctrl === q && (isCreature(s.db, o) || isType(s.db, o, 'Planeswalker')));
+          if (!list.length) continue;
+          const max = Math.max(...list.map((o) => mvOf(s, o)));
+          const pickC = list.filter((o) => mvOf(s, o) === max)[0];
+          if (pickC) { St().moveCard(s, q, pickC.id, { zone: 'graveyard' }, true); L(s, q, `${pn(s, q)} sacrifie §0 (valeur de mana la plus élevée).`, [pickC.key]); fire(s, 'F:Sacrificed', { pid: q, card: pickC }); }
+        }
+      }],
       [/^each opponent sacrifices a creature with the greatest power among creatures (?:that player|they) controls?$/, () => {
         for (const q of opps) {
           const list = bfCards(s).filter((o) => o.ctrl === q && isCreature(s.db, o));
@@ -5389,7 +5406,7 @@
       if ((m = t.match(/^(.*?\b(?:draws?))\s+cards equal to (.+?)\.?$/i)) && (v = qtyOf(m[2])) != null) t = `${m[1]} ${v} cards`;
       if ((m = t.match(/^(.*?\b(?:gains?|loses?)) life equal to (.+?)\.?$/i)) && (v = qtyOf(m[2])) != null) t = `${m[1]} ${v} life`;
       if ((m = t.match(/^(.*?\bdeals?) damage equal to (.+?) to (.+?)\.?$/i)) && (v = qtyOf(m[2])) != null) t = `${m[1]} ${v} damage to ${m[3]}`;
-      if ((m = t.match(/^(.*?)\bmills? cards equal to (.+?)\.?$/i)) && (v = qtyOf(m[2])) != null) t = `${m[1]} ${v} cards`;
+      if ((m = t.match(/^(.*?)\bmills? cards equal to (.+?)\.?$/i)) && (v = qtyOf(m[2])) != null) t = `${m[1]}mills ${v} cards`; // bug : le verbe « mills » disparaissait (Altar of Dementia)
       // « Draw a card for each creature you control » (Ajani) → « Draw N cards »
       if ((m = t.match(/^(.*?)\b(?:a|one|two|three) (\w+) for each (.+?)\.?$/i)) && (v = countEach(s, ctrl, m[3], src)) != null) {
         const one = /^(a|one)$/i.test(m[2]) ? 1 : NUM[m[2].toLowerCase()] || 1;
