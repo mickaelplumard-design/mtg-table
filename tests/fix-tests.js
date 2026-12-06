@@ -1728,5 +1728,18 @@ t('Acererak : jeton Zombie 2/2 contre un adversaire sans créature', () => {
   return jetons.length === 1 && v && v.p === 2 && v.t === 2 ? true : `${jetons.length} jeton(s) ${v ? v.p + '/' + v.t : ''}`;
 });
 
+// 136. Inventory Management : attacher toutes ses auras et équipements à une créature
+t('Inventory Management : toutes les auras et équipements vont sur la créature choisie', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const host = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const eq1 = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  const eq2 = H.add(s, 'A', k("Commander's Plate"), 'battlefield');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Inventory Management'), targets: [{ id: host }] },
+    'for each Aura and Equipment you control, you may attach it to a creature you control', null);
+  const ok = s.cards[eq1].attachedTo === host && s.cards[eq2].attachedTo === host;
+  return ok ? true : `équipement 1 → ${!!s.cards[eq1].attachedTo}, équipement 2 → ${!!s.cards[eq2].attachedTo}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

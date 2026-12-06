@@ -4506,6 +4506,14 @@
         s.delayed = (s.delayed || []).concat({ main1: true, pid: ctrl, mana: n, key: it.key });
         L(s, ctrl, `${n} mana incolore ajouté à ta prochaine phase principale.`, [it.key]);
       }],
+      // « for each Aura and Equipment you control, you may attach it to a creature you control » (Inventory Management)
+      [/^for each Aura and Equipment you control, you may attach it to a creature you control$/, () => {
+        const host = tCard(); if (!host) return false;
+        const list = bfCards(s).filter((o) => o.ctrl === ctrl && o.id !== host.id && /\b(Aura|Equipment)\b/.test(info(s.db, o).type));
+        if (!list.length) return false;
+        for (const o of list) { o.attachedTo = host.id; o.x = Math.min(0.94, host.x + 0.015); o.y = Math.max(0, host.y - 0.06); }
+        L(s, ctrl, `${list.length} aura(s)/équipement(s) attaché(s) à §0.`, [host.key]);
+      }],
       // « for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a creature of their choice » (Acererak)
       [/^for each opponent, you create a 2\/2 black Zombie creature token unless that player sacrifices a creature of their choice$/, () => {
         const tok = { key: 'tok:zombie22', name: 'Zombie', nameFr: 'Zombie', type: 'Token Creature — Zombie', typeFr: 'Jeton créature — Zombie', text: '', cost: '', cmc: 0, power: '2', toughness: '2', colors: 'B', faces: null };

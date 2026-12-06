@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1640/1747 cartes des 25 decks (93.9 %), 969/1073 cartes uniques (90.3 %).
-104 cartes concernées, 154 problèmes distincts.
+Couverture : 1641/1747 cartes des 25 decks (93.9 %), 970/1073 cartes uniques (90.4 %).
+103 cartes concernées, 153 problèmes distincts.
 
 ## Gemstone Caverns — 2 deck(s)
 - O If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with CARDNAME on the battlefield with a luck counter on it. If you do, exile a card from your hand.
@@ -103,9 +103,6 @@ Couverture : 1640/1747 cartes des 25 decks (93.9 %), 969/1073 cartes uniques (90
 
 ## Ink-Eyes, Servant of Oni — 1 deck(s)
 - M [déclencheur] put target creature card from that player's graveyard onto the battlefield under your control
-
-## Inventory Management — 1 deck(s)
-- M for each Aura and Equipment you control, you may attach it to a creature you control
 
 ## Jin Sakai, Ghost of Tsushima — 1 deck(s)
 - M [déclencheur] if no other creatures are attacking that player, choose one —
