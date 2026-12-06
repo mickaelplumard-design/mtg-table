@@ -1888,5 +1888,19 @@ t('Gemstone Caverns : en jeu au départ avec un marqueur chance, puis exil d’u
   return enJeu && chance === 1 && exile ? true : `enJeu=${enJeu}, chance=${chance}, exil=${exile}`;
 });
 
+// 146. Gemstone Caverns : mana conditionné au marqueur « chance »
+t('Gemstone Caverns : {C} sans marqueur, n’importe quelle couleur avec', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const id = H.add(s, 'A', k('Gemstone Caverns'), 'battlefield');
+  const sans = MT.Rules._fg.manaUnits(s, s.cards[id]) || [];
+  s.cards[id].counters = { luck: 1 };
+  const avec = MT.Rules._fg.manaUnits(s, s.cards[id]) || [];
+  const plat = (u) => u.map((x) => x.join(''));
+  const okSans = plat(sans).join() === 'C';
+  const okAvec = plat(avec).join() === 'W,U,B,R,G';
+  return okSans && okAvec ? true : `sans=${plat(sans).join()} (C), avec=${plat(avec).join()} (W,U,B,R,G)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
