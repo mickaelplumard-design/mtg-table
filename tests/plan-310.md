@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1564/1747 cartes des 25 decks (89.5 %), 914/1073 cartes uniques (85.2 %).
-159 cartes concernées, 214 problèmes distincts.
+Couverture : 1566/1747 cartes des 25 decks (89.6 %), 915/1073 cartes uniques (85.3 %).
+158 cartes concernées, 213 problèmes distincts.
 
 ## Painful Truths — 3 deck(s)
 - M converge — You draw X cards
@@ -12,9 +12,6 @@ Couverture : 1564/1747 cartes des 25 decks (89.5 %), 914/1073 cartes uniques (85
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
-
-## Cloud, Midgar Mercenary — 2 deck(s)
-- O As long as CARDNAME is equipped, if a triggered ability of CARDNAME or an Equipment attached to it triggers, that ability triggers an additional time.
 
 ## Commander's Plate — 2 deck(s)
 - O Equipped creature gets +3/+3 and has protection from each color that's not in your commander's color identity.

@@ -869,6 +869,8 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if (/^As long as CARDNAME is equipped, if a triggered ability of CARDNAME or an Equipment attached to it triggers, that ability triggers an additional time$/.test(l)) {
+        out.push({ scope: 'self', extraTrig: true }); // Cloud, mercenaire de Midgar
       } else if ((m = l.match(/^(?:Equipped|Enchanted) creature is a(?: [a-z]+)? ([A-Z][a-z]+)? ?with base power and toughness (\d+)\/(\d+), has ([a-z ,]+), and is goaded$/))) {
         out.push({ scope: 'att', setP: +m[2], setT: +m[3], p: 0, t: 0, kw: kwList(m[4]).concat(['goaded']) }); // Œil de Nidhogg
       } else if ((m = l.match(/^(?:Equipped|Enchanted) creature has base power and toughness (\d+)\/(\d+)(?: and has ([a-z ,]+))?$/i))) {
@@ -5618,6 +5620,17 @@
     P.ringB = c ? id : null; if (c) { c.ringB = true; L(s, q, `💍 ${pn(s, q)} choisit §0 comme porteur de l'Anneau.`, [c.key]); }
     fire(s, 'F:RingTemptsYou', { pid: q, card: c || null });
   }
+  // « tant que CARDNAME est équipée, ses capacités déclenchées (et celles de l'équipement) se déclenchent une fois de plus »
+  function extraTrigFor(s, c) {
+    if (!c || !s.players) return false;
+    for (const p of bfCards(s)) {
+      if (!info(s.db, p).statics.some((x) => x.extraTrig)) continue;
+      const eq = bfCards(s).filter((e) => e.attachedTo === p.id && /\bEquipment\b/.test(info(s.db, e).type));
+      if (!eq.length) continue;
+      if (c.id === p.id || eq.some((e) => e.id === c.id)) return true;
+    }
+    return false;
+  }
   function fire(s, ev, ctx) {
     if (s.phase !== 'game' || !s.turn || s.turn.step === 'mulligan') return;
     if (ev === 'oppdiscard') { fire(s, 'F:Discarded', ctx); fire(s, 'F:DiscardedAll', ctx); }
@@ -5685,6 +5698,11 @@
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined });
       L(s, c.ctrl, `⚡ Capacité déclenchée de §0 : « ${t.text.replace(/CARDNAME/g, '~')} »`, [c.key], 'trigger');
+      // « … that ability triggers an additional time » (Cloud, mercenaire de Midgar)
+      if (item && ev !== 'F:AbilityTriggered' && extraTrigFor(s, c)) {
+        const dup = pushItem(s, Object.assign({}, item, { sid: undefined, targets: (item.targets || []).slice() }));
+        if (dup) { L(s, c.ctrl, `↺ La capacité de §0 se déclenche une fois de plus.`, [c.key], 'trigger'); (byCtrl[c.ctrl] = byCtrl[c.ctrl] || []).push(dup); }
+      }
       if (item) (byCtrl[c.ctrl] = byCtrl[c.ctrl] || []).push(item);
       if (item && ev !== 'F:AbilityTriggered' && /^F:/.test(ev)) fire(s, 'F:AbilityTriggered', { card: c, mode: ev.slice(2), to: ctx.to });
     }
@@ -7758,5 +7776,5 @@
       forgeRun(s, { ctrl: o.ctrl, key: o.key, srcId: o.id, ctxPid: pid, text: '' }, sc, rp.ref, { me: o, lki: [], ti: 0 }); return true; },
     drawWin: (s, pid) => { if (!fgRepls(s, 'draw').some(([o, , rp]) => rp.win && o.ctrl === pid) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return false;
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
-    onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); }, cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
+    onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); }, cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();

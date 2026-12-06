@@ -908,5 +908,27 @@ t('7 terrains de noms différents → jeton Zombie ; 7 terrains identiques → r
   return avec === 1 && sans === 0 ? true : `noms différents → ${avec} (1), tous identiques → ${sans} (0)`;
 });
 
+// 79. « tant qu'elle est équipée, ses capacités déclenchées se déclenchent une fois de plus »
+t('Cloud : déclencheur doublé quand il est équipé (et pas pour les autres créatures)', () => {
+  // carte de test dédiée : la vraie Cloud n'a qu'une capacité d'arrivée exécutée sans pile
+  const cle = 'zz-cloud-test';
+  db[cle] = { key: cle, name: 'Cloud de test', nameFr: null, img: null, type: 'Creature — Human', cost: '{2}', cmc: 2, power: '2', toughness: '2', layout: 'normal', faces: null,
+    text: "When CARDNAME enters, each opponent loses 2 life.\nAs long as CARDNAME is equipped, if a triggered ability of CARDNAME or an Equipment attached to it triggers, that ability triggers an additional time.",
+    forge: 'Name:Cloud de test' };
+  const s = H.game(db);
+  const cloud = H.add(s, 'A', cle, 'battlefield');
+  const epee = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  const st = MT.Rules.info(s.db, s.cards[cloud]).statics.some((x) => x.extraTrig);
+  if (!st) return 'la statique « triggers an additional time » n’est pas lue';
+  MT.Rules._fg.fire(s, 'etb', { card: s.cards[cloud], pid: 'A' });
+  const seul = s.stack.filter((x) => x.srcId === cloud).length;
+  s.cards[epee].attachedTo = cloud;
+  MT.Rules._fg.fire(s, 'etb', { card: s.cards[cloud], pid: 'A' });
+  const double = s.stack.filter((x) => x.srcId === cloud).length - seul;
+  const autre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const pasDouble = !MT.Rules._fg.extraTrigFor(s, s.cards[autre]);
+  return seul === 1 && double === 2 && pasDouble ? true : `non équipé → ${seul} (1), équipé → ${double} (2), autre créature doublée=${!pasDouble}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
