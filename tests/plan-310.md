@@ -1,7 +1,7 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 1616/1747 cartes des 25 decks (92.5 %), 954/1073 cartes uniques (88.9 %).
-119 cartes concernées, 170 problèmes distincts.
+Couverture : 1617/1747 cartes des 25 decks (92.6 %), 955/1073 cartes uniques (89 %).
+118 cartes concernées, 169 problèmes distincts.
 
 ## Chrome Mox — 2 deck(s)
 - M [déclencheur] exile a nonartifact, nonland card from your hand
@@ -86,9 +86,6 @@ Couverture : 1616/1747 cartes des 25 decks (92.5 %), 954/1073 cartes uniques (88
 ## Crypt Rats — 1 deck(s)
 - M [capacité] each player
 - M [capacité] spend only black mana on X
-
-## Cursed Mirror — 1 deck(s)
-- O As CARDNAME enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste.
 
 ## Dawnhand Dissident — 1 deck(s)
 - O During your turn, you may cast creature spells from among cards you own exiled with CARDNAME by removing three counters from among creatures you control in addition to paying their other costs.

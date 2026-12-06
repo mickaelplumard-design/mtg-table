@@ -869,6 +869,8 @@
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
       } else if ((m = l.match(/^Creatures you control that are (?:enchanted or equipped|equipped or enchanted) have ([a-z ,]+)$/i))) {
         out.push({ scope: 'you', attCond: true, p: 0, t: 0, kw: kwList(m[1]) });
+      } else if (/^As (?:CARDNAME|this [a-z]+) enters?, you may have it become a copy of any [a-z]+/i.test(l)) {
+        out.push({ scope: 'self', copyOnEnter: true }); // Cursed Mirror (traité à l'arrivée dans onEnter)
       } else if ((m = l.match(/^(?:CARDNAME|This creature) and enchanted creature each get \+(\d+)\/\+(\d+) for each ([a-z]+) you control and \+(\d+)\/\+(\d+) for each ([a-z]+) you control$/i))) {
         out.push({ scope: 'self', alsoAttached: true, perKinds: [{ f: m[3], p: +m[1], t: +m[2] }, { f: m[6], p: +m[4], t: +m[5] }] }); // Eidolon of Countless Battles
       } else if (/^Room abilities of dungeons you own trigger an additional time\.?$/i.test(l)
@@ -6072,6 +6074,19 @@
       if (cands.length) addPick(s, c.ctrl, `${St().cardName(s, c)} : copier quelle ${cp[1] === 'creature' ? 'créature' : 'carte'} ?`, cands.map((o) => o.id).concat('none'),
         { op: 'copyEnter', id: c.id, except: cp[2] || '', extra: cp[3] || '' }, c.key, null, cands.map((o) => `${St().cardName(s, o)} (${pn(s, o.ctrl)})`).concat('Ne rien copier'));
     }
+    { // « As CARDNAME enters, you may have it become a copy of any creature … until end of turn, except it has haste » (Cursed Mirror)
+      const cp2 = s.phase === 'game' && !c.copyPending && i.text.match(/As (?:CARDNAME|this [a-z]+) enters?, you may have it become a copy of any ([a-z]+)(?: on the battlefield)?(?: until end of turn)?,? except ([^.]*)\.?/i);
+      if (cp2) {
+        const ty = cp2[1].charAt(0).toUpperCase() + cp2[1].slice(1);
+        const cands = bfCards(s).filter((o) => o.id !== c.id && isType(s.db, o, ty));
+        if (cands.length) {
+          c.copyPending = true;
+          const except = cp2[2] + (/until end of turn/i.test(cp2[0]) ? ' until end of turn' : '');
+          addPick(s, c.ctrl, `${St().cardName(s, c)} : copier quelle ${cp2[1]} ?`, cands.map((o) => o.id).concat('none'),
+            { op: 'copyEnter', id: c.id, except }, c.key, null, cands.map((o) => `${St().cardName(s, o)} (${pn(s, o.ctrl)})`).concat('Ne rien copier'));
+        }
+      }
+    }
     if (/CARDNAME enters(?: the battlefield)? tapped\.?$/im.test(i.text)) c.tapped = true;
     enterTappedUnless(s, c, i);
     const ec = i.text.match(/CARDNAME enters(?: the battlefield)? with (a|an|one|two|three|four|five|six|X|\d+) ([+-]1\/[+-]1) counters? on it\.?$/im);
@@ -6438,6 +6453,8 @@
       c.copyOf = t.copyOf || t.key;
       if (/has defender/i.test(o.except || '')) c.permKw = Object.assign({}, c.permKw, { defender: true });
       if (/isn't legendary|not legendary/i.test(o.except || '')) c.nonLeg = true;
+      if (/\bhas haste\b/i.test(o.except || '')) c.permKw = Object.assign({}, c.permKw, { haste: true });
+      if (/until end of turn/i.test(o.except || '')) c.cloneEot = true;
       const isCre = isCreature(s.db, c);
       if (/additional \+1\/\+1 counter/i.test(o.except || '') && (isCre || !/if it's a creature/i.test(o.except))) c.counters['+1/+1'] = (c.counters['+1/+1'] || 0) + 1;
       if (isType(s.db, c, 'Planeswalker') && !c.counters['loyauté']) { c.counters['loyauté'] = num(info(s.db, c).loyalty) + (/additional loyalty/i.test(o.except || '') ? 1 : 0); c.pw = true; }
@@ -7292,7 +7309,7 @@
   }
   function finishCleanup(s) {
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !(x.eot || (x.next && s.turn.pid === x.by && s.turn.n > x.n))); if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
-    for (const c of bfCards(s)) { if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
+    for (const c of bfCards(s)) { if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.permKw = null; } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
     for (const q of s.order) if (s.players[q]) { s.players[q].prevShield = 0; s.players[q].srcShields = []; }
     s.combat = null;
     newTurn(s);

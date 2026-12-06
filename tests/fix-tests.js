@@ -1470,5 +1470,22 @@ t('Restless Anchorage : le terrain devient une 2/3 volante jusqu’à la fin du 
   return est && v.p === 2 && v.t === 3 && vol ? true : `créature=${est}, ${v.p}/${v.t}, vol=${vol}`;
 });
 
+// 119. Cursed Mirror : copie d'une créature à l'arrivée, avec célérité, jusqu'à la fin du tour
+t('Cursed Mirror : arrive en copie d’une créature, avec célérité et pour le tour', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const mir = H.add(s, 'A', k('Cursed Mirror'), 'hand');
+  MT.State._.moveCard(s, 'A', mir, { zone: 'battlefield', pid: 'A' }, true);
+  const pick = (s.choices || []).find((x) => x.op && x.op.op === 'copyEnter');
+  if (!pick) return 'aucun choix de copie proposé à l’arrivée';
+  MT.Rules._answerPick(s, pick, ours);
+  const c = s.cards[mir];
+  const copie = c.copyOf === k('Grizzly Bears');
+  const haste = !!MT.Rules.kwOf(s, c).haste;
+  const eot = c.cloneEot === true;
+  return copie && haste && eot ? true : `copie=${copie}, célérité=${haste}, jusqu'au tour=${eot}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
