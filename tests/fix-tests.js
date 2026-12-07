@@ -2639,5 +2639,16 @@ t('Likeness Looter : devient une copie, garde le vol', () => {
   return c.copyOf === s.cards[dead].key && vol ? true : `copyOf=${c.copyOf}, vol=${vol}`;
 });
 
+// 198. Sarkhan : copie jusqu'à la fin du tour
+t('Sarkhan, Soul Aflame : copie temporaire d’une créature', () => {
+  const s = H.game(db);
+  const sk = H.add(s, 'A', k('Sarkhan, Soul Aflame'), 'battlefield');
+  const tg = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[sk].key, targets: [{ id: tg }] },
+    "have CARDNAME become a copy of it until end of turn, except its name is CARDNAME and it's legendary in addition to its other types.", s.cards[sk]);
+  const c = s.cards[sk];
+  return c.copyOf === s.cards[tg].key && c.cloneEot === true ? true : `copyOf=${c.copyOf}, eot=${c.cloneEot}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

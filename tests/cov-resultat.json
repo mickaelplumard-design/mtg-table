@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1698,
-  "pct": 97.2,
+  "okInDecks": 1699,
+  "pct": 97.3,
   "uniq": 1073,
-  "uniqOk": 1024,
-  "pctUniq": 95.4,
-  "issues": 72
+  "uniqOk": 1025,
+  "pctUniq": 95.5,
+  "issues": 71
  },
  "list": [
   {
@@ -170,13 +170,6 @@
    "cards": "Rith, Liberated Primeval",
    "nCards": 1,
    "ex": "M [déclencheur] if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying"
-  },
-  {
-   "k": "M [déclencheur] have CARDNAME become a copy of it until end of turn, except its name is CARDNAME and it's legendary in addition to its other",
-   "decks": 1,
-   "cards": "Sarkhan, Soul Aflame",
-   "nCards": 1,
-   "ex": "M [déclencheur] have CARDNAME become a copy of it until end of turn, except its name is CARDNAME and it's legendary in addition to its other types"
   },
   {
    "k": "O Spells of the chosen type you cast cost {C}{C}{C}{C}{C} less to cast. This effect reduces only the amount of colored mana you pay.",

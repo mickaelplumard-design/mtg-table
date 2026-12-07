@@ -4810,6 +4810,14 @@
       // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
       [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
       [/^as cardname enters, choose a player\.?$/i, () => {}], // Stuffy Doll : traité à l'arrivée (onEnter)
+      // Sarkhan : devient une copie d'une créature jusqu'à la fin du tour (garde son nom, reste légendaire)
+      [/^have cardname become a copy of it until end of turn, except its name is cardname and it['’]s legendary in addition to its other types\.?$/i, () => {
+        if (it.dry) return;
+        const me0 = self(); const tg = (it.targets && it.targets[0] && s.cards[it.targets[0].id]) || (it.ctxId ? s.cards[it.ctxId] : null);
+        if (!me0 || !tg) return false;
+        me0.copyOf = tg.copyOf || tg.key; me0.cloneEot = true;
+        L(s, ctrl, `§0 devient une copie de ${St().cardName(s, tg)} jusqu'à la fin du tour.`, [me0.key]);
+      }],
       // Likeness Looter : devient une copie d'une carte de créature du cimetière, avec le vol et ses capacités
       [/^cardname becomes a copy of target creature card in your graveyard with mana value x, except it has flying and (?:this|its) ability/i, () => {
         if (it.dry) return;

@@ -175,16 +175,6 @@
  },
  {
   "deck": "Pokémon : Dragons",
-  "name": "Sarkhan, Soul Aflame",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": true,
-  "stat": false,
-  "ex": "M [déclencheur] have CARDNAME become a copy of it until end of turn, e"
- },
- {
-  "deck": "Pokémon : Dragons",
   "name": "Morophon, the Boundless",
   "nfrag": 1,
   "cats": [
