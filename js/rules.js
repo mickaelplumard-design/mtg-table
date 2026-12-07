@@ -4623,6 +4623,8 @@
         const c = itCard() || refCard(); const n = ((c && c.counters) || {})['-1/-1'] || 0; if (!(n > 0)) return;
         for (const q of living(s).filter((x) => x !== ((c && c.owner) || ctrl))) { loseLife(s, q, n); L(s, q, `${pn(s, q)} perd ${n} PV.`, [c ? c.key : it.key], 'life'); }
       }],
+      // restriction d'activation (appliquée au moment d'activer) : reconnue ici pour la mesure
+      [/^only your opponents may activate this ability(?: and only as a sorcery)?\.?$/i, () => {}],
       // « put a -1/-1 counter on it » (Oft-Nabbed Goat) : marqueur sur la carte du déclencheur / la cible
       [/^put (?:a|an|one|\d+) ([+-]\d+\/[+-]\d+) counters? on it\.?$/i, (m) => {
         const c = itCard() || refCard(); if (!c) return false;
@@ -8517,6 +8519,10 @@
       case 'activate': {
         const c = s.cards[a.id]; if (!c) return true;
         const ab = info(s.db, c).acts[a.idx]; if (!ab) return true;
+        // « Only your opponents may activate this ability » (Oft-Nabbed Goat) : le contrôleur ne peut pas l'activer
+        if ((info(s.db, c).rmods.some((m) => m.k === 'oppOnly') || /only your opponents may activate this ability/i.test(info(s.db, c).text || '')) && pid === c.ctrl) {
+          warn(s, pid, `Seuls tes adversaires peuvent activer cette capacité de §0.`, [c.key]); return true;
+        }
         const chk = activateCheck(s, pid, a.id, a.idx, a);
         if (!chk.ok) { warn(s, pid, chk.why, [c.key]); return true; }
         if (chk.freeEquip) { p.freeEqTurn = s.turn.n; L(s, pid, `Équiper §0 ne coûte rien (première fois ce tour).`, [c.key]); }

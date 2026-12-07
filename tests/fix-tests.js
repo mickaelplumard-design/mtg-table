@@ -2217,5 +2217,16 @@ t('Ravenloft : le défenseur perd 1 PV par carte exilée avec un marqueur « hit
   return s.players.B.life === 18 ? true : `vie de B = ${s.players.B.life} (18 attendu)`;
 });
 
+// 168. Oft-Nabbed Goat : seuls les adversaires peuvent activer
+t('Oft-Nabbed Goat : le contrôleur ne peut pas activer la capacité', () => {
+  const s = H.game(db);
+  const goat = H.add(s, 'A', k('Oft-Nabbed Goat'), 'battlefield');
+  H.add(s, 'B', k('Mountain'), 'battlefield'); H.add(s, 'B', k('Mountain'), 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: goat, idx: 0 });
+  const ctrl1 = s.cards[goat].ctrl;
+  return ctrl1 === 'A' ? true : `le contrôleur a pu activer (contrôleur = ${ctrl1})`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
