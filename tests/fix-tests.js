@@ -3227,5 +3227,28 @@ t('Scriv, the Obligator : crée le jeton-aura Contract attaché à la créature 
   return toks[0].attachedTo === prey ? true : 'le jeton n’est pas attaché à la créature ciblée';
 });
 
+// 237. Dawnhand Dissident : lancer une créature exilée en retirant 3 marqueurs d'une créature
+t('Dawnhand Dissident : lance depuis l’exil en retirant trois marqueurs', () => {
+  const s = H.game(db);
+  const dawn = H.add(s, 'A', k('Dawnhand Dissident'), 'battlefield');
+  const host = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[host].counters = { '+1/+1': 3 };
+  const l1 = H.add(s, 'A', k('Plains'), 'battlefield'), l2 = H.add(s, 'A', k('Plains'), 'battlefield');
+  const prey = H.add(s, 'A', k('Wall of Omens'), 'exile');
+  s.cards[prey].exBy = dawn; // exilée par Dawnhand (ExiledWithSource)
+  H.act(s, 'A', { type: 'tapMana', id: l1 }); H.act(s, 'A', { type: 'tapMana', id: l2 });
+  const chk = MT.Rules.castCheck(s, 'A', prey);
+  if (!chk || !chk.ok) return 'lancement refusé : ' + (chk && chk.why);
+  if (!chk.way || chk.way.raiseCtr !== 3) return 'coût supplémentaire non détecté : ' + JSON.stringify(chk.way);
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: prey, alt: chk.way });
+  if (!(s.choices || []).length) return 'aucune question sur les marqueurs à retirer';
+  H.answer(s);
+  const left = Object.values(s.cards[host].counters || {}).reduce((a, b) => a + b, 0);
+  if (left !== 0) return left + ' marqueur(s) restant(s) (0 attendu)';
+  H.resolve(s);
+  return H.zone(s, prey) === 'battlefield' ? true : 'la créature n’est pas arrivée (' + H.zone(s, prey) + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

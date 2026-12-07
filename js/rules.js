@@ -663,7 +663,7 @@
       // « can block an additional seven creatures » / « can block any number of creatures » (lu par blockCap)
       const blk = (p) => p.Mode === 'Continuous' && (p.CanBlockAny === 'True' || /^\d+$/.test(p.CanBlockAmount || '')) && only(p, ['Mode', 'Affected', 'CanBlockAny', 'CanBlockAmount', 'Description', 'EffectZone'])
         && safe(p.Affected) && (p.EffectZone == null || p.EffectZone === 'Battlefield');
-      const MAYK = ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayWithFlash', 'MayPlayAltManaCost', 'MayPlayText', 'MayLookAt', 'ValidAfterStack', 'Condition', 'EffectZone', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Secondary', 'ReplaceGraveyard', '__desc'];
+      const MAYK = ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayWithFlash', 'MayPlayAltManaCost', 'MayPlayText', 'MayLookAt', 'ValidAfterStack', 'Condition', 'EffectZone', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Secondary', 'ReplaceGraveyard', 'RaiseCost', '__desc'];
       const may = (p) => p.Mode === 'Continuous' && (p.MayPlay === 'True' || (p.MayLookAt && !p.MayPlay)) && only(p, MAYK) && /^(Graveyard|Exile|Library)$/.test(p.AffectedZone || '')
         && String(p.Affected || '').split(',').every((a) => fgKnown(topF(a))) && /^(PlayerTurn)?$/.test(p.Condition || '') && /^(Battlefield|Graveyard|Exile)?$/.test(p.EffectZone || '')
         && /^(\d+)?$/.test(p.MayPlayLimit || '') && /^(True)?$/.test(p.MayPlayWithoutManaCost || '') && /^(True)?$/.test(p.MayPlayWithFlash || '') && /^(PayLife<ConvertedManaCost>|0)?$/.test(p.MayPlayAltManaCost || '') && /^(Exile)?$/.test(p.ReplaceGraveyard || '')
@@ -2183,7 +2183,8 @@
       const key = o.id + ':' + j; const lim = +(fp.MayPlayLimit || 0); const u = (p.fgMayU || {})[key]; if (lim && u && u.t === s.turn.n && u.n >= lim) continue;
       const life = !land && /PayLife/.test(fp.MayPlayAltManaCost || '');
       // Créatures face cachée que je peux retourner face visible (mue / méga mue / déguisement)
-      out.push({ raiseSacLand: /Sac<\d+\/Land>/i.test(String(fp.RaiseCost || '')) ? 1 : 0, alt: 'fgmay', via: `${{ graveyard: 'depuis son cimetière', exile: 'depuis l’exil', library: 'du dessus de sa bibliothèque' }[loc.zone]} (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', lifeMV: life, anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null });
+      out.push({ raiseCtr: (function () { const mm = /RemoveAnyCounter<(\d+)\/Any\/Creature>/i.exec(String(fp.RaiseCost || '')); return mm ? +mm[1] : 0; })(),
+        raiseSacLand: /Sac<\d+\/Land>/i.test(String(fp.RaiseCost || '')) ? 1 : 0, alt: 'fgmay', via: `${{ graveyard: 'depuis son cimetière', exile: 'depuis l’exil', library: 'du dessus de sa bibliothèque' }[loc.zone]} (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', lifeMV: life, anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null });
     }
     return out;
   }
@@ -2557,6 +2558,17 @@
     const sacSrc = (way && way.alt === 'fgmay')
       ? bfCards(s).find((o) => o.ctrl === pid && (info(s.db, o).statics || []).some((st) => st.fg && /Sac<\d+\/Land>/i.test(String(st.fg.RaiseCost || ''))))
       : null;
+    // Dawnhand Dissident : « by removing three counters from among creatures you control »
+    const ctrSrc = (way && way.alt === 'fgmay')
+      ? bfCards(s).find((o) => o.ctrl === pid && (info(s.db, o).statics || []).some((st) => st.fg && /RemoveAnyCounter<\d+\/Any\/Creature>/i.test(String(st.fg.RaiseCost || ''))))
+      : null;
+    if (way && way.raiseCtr && ctrSrc) {
+      const n = way.raiseCtr, tot = (o) => Object.values(o.counters || {}).reduce((a, b) => a + b, 0);
+      const cands = bfCards(s).filter((o) => o.ctrl === pid && tot(o) >= n);
+      if (cands.length) addPick(s, pid, `Retirer ${n} marqueur(s) de quelle créature (coût supplémentaire) ?`,
+        cands.map((o) => o.id), { op: 'ctrCostCast', n, srcId: c.id }, c.key, 0);
+      else L(s, pid, `Aucune créature avec ${n} marqueurs : §0 ne peut pas être lancé ainsi.`, [c.key], 'sys');
+    }
     if (way && (way.raiseSacLand || (way.alt === 'fgmay' && sacSrc))) {
       const lands = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Land'));
       // Sans étiquettes : la réponse est l'identifiant du terrain (avec des étiquettes, c'est le libellé qui revient
@@ -7928,6 +7940,12 @@
       { const cost = (o.costs || [])[ch.options.indexOf(String(value))]; if (cost) { const plan = planPay(s, ch.pid, cost, 0, 0); if (!plan.ok) { warn(s, ch.pid, `Pas assez de mana pour ${cost}.`); return false; } const paid = execPay(s, ch.pid, plan); expend(s, ch.pid, plan.spent); L(s, ch.pid, `${pn(s, ch.pid)} paie ${cost} pour les modes${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [ch.key]); } }
       L(s, ch.pid, `${pn(s, ch.pid)} choisit : « ${(ch.labels || [])[ch.options.indexOf(String(value))] || idx.join(', ')} » (§0).`, [ch.key]);
       applyEffects(s, o.sub, idx.map((k) => o.bullets[k]).join('\n'), o.srcId ? s.cards[o.srcId] : null);
+      return true;
+    }
+    if (o.op === 'ctrCostCast') { // coût supplémentaire : retirer N marqueurs d'une créature (Dawnhand)
+      const cr = s.cards[value]; if (!cr) return false;
+      let need = o.n; for (const k of Object.keys(cr.counters || {})) { while (need > 0 && (cr.counters[k] || 0) > 0) { cr.counters[k]--; need--; } }
+      L(s, ch.pid, `§0 : ${o.n} marqueur(s) retiré(s) pour lancer un sort depuis l’exil.`, [cr.key]);
       return true;
     }
     if (o.op === 'fgAttach') { // aura arrivée sur le champ de bataille : choix de ce qu'elle enchante
