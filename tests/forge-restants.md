@@ -31,10 +31,6 @@ Classement par nature du blocage.
 
 - **Damping Sphere** — trig 0/0, cap 0/0 , statique RaiseCost , R:ProduceMana — `If a land is tapped for two or more mana, it produces {C} instead of any other t`
 
-## A. Statique seule (ReduceCost) (1)
-
-- **Dream Chisel** — trig 0/0, cap 0/0 , statique ReduceCost — `Face-down creature spells you cast cost {1} less to cast.`
-
 ## B. Déclencheur/capacité refusé (15)
 
 - **Death Kiss** — trig 2/2, cap 0/1 — `[déclencheur] double its power until end of turn`
