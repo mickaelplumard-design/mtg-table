@@ -719,6 +719,11 @@
     if (c.phased) cls.push('phased');
     if (where === 'alt' && d) { const a = altOf(id); const w = a && a.ways[0]; cls.push('alt'); if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || (where === 'hand' && canCycle(id)))) cls.push('playable');
+    // Surbrillance : vaisseau « Station » dont on peut engager une créature pour poser des charges
+    if (where === 'bf' && d && c.ctrl === PID && V.turn && !cls.includes('playable')
+      && (R().info(DB, c).rmods || []).some((m) => m.k === 'station')) {
+      try { if (R().specialCheck(shim(), PID, id, 'station').ok) cls.push('playable'); } catch (e) { /* ignore */ }
+    }
     // Surbrillance : un permanent dont une capacité activée (hors mana) est payable (fetchland, etc.)
     if (where === 'bf' && d && c.ctrl === PID && V.turn && V.turn.step !== 'mulligan' && !cls.includes('playable')) {
       const acts = R().info(DB, c).acts || [];

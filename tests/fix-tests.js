@@ -2923,5 +2923,41 @@ t('Evendo Brushrazer : carte exilée avec lui jouable après un sacrifice', () =
   return avec && !sans ? true : `avec sacrifice=${avec} (attendu vrai), sans=${sans} (attendu faux)`;
 });
 
+// 219. Kadena : premier sort face cachée du tour moins cher de {3}
+t('Kadena : face cachée lançable sans mana', () => {
+  const KK = 'test:kadena';
+  db[KK] = { key: KK, name: 'Kadena, Slinking Sorcerer', nameFr: 'Kadena', type: 'Legendary Creature — Snake Wizard', typeFr: null, cost: '{1}{B}{G}', power: '2', toughness: '4', colors: 'BG',
+    text: 'The first face-down creature spell you cast each turn costs {3} less to cast.', cmc: 3 };
+  function essai(avec) {
+    const s = H.game(db);
+    if (avec) H.add(s, 'A', KK, 'battlefield');
+    const sp = H.add(s, 'A', k('Deathmist Raptor'), 'hand');
+    const ha = MT.Rules.handAlts(s, 'A', s.cards[sp]) || [];
+    const mi = ha.findIndex((h) => h && h.morph);
+    if (mi < 0) return 'aucune alternative mue';
+    H.act(s, 'A', { type: 'cast', id: sp, hAlt: mi });
+    return H.zone(s, sp) !== 'hand';
+  }
+  const avec = essai(true), sans = essai(false);
+  return avec && sans === false ? true : `avec Kadena=${avec} (attendu vrai), sans=${sans} (attendu faux)`;
+});
+
+// 220. Station : le joueur choisit la créature à engager
+t('Station : choix de la créature à engager', () => {
+  const ST = 'test:station';
+  db[ST] = { key: ST, name: 'Station test', type: 'Artifact', typeFr: null, cost: '{3}', cmc: 3, text: 'Station' };
+  const s = H.game(db);
+  const st = H.add(s, 'A', ST, 'battlefield');
+  const c1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const c2 = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'special', id: st, kind: 'station' });
+  const ch = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'station');
+  if (!ch) return 'aucun choix proposé (la créature est engagée d office)';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: c1 });
+  const ok = s.cards[c1].tapped && !s.cards[c2].tapped && (s.cards[st].counters.charge || 0) === 2;
+  return ok ? true : `engagée c1=${s.cards[c1].tapped}, c2=${s.cards[c2].tapped}, charges=${s.cards[st].counters.charge}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

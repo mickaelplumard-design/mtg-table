@@ -989,6 +989,8 @@
         out.push({ scope: 'self', p: 0, t: 0, kw: [], costLessColored: 'WUBRG' }); // Morophon, the Boundless
       } else if (/^During your turn, as long as you['’]ve sacrificed a nontoken permanent this turn, you may play cards exiled with CARDNAME\.?$/i.test(l)) {
         out.push({ scope: 'self', p: 0, t: 0, kw: [], playLinked: true, myTurn: true, needsSac: true }); // Evendo Brushrazer
+      } else if ((m = l.match(/^The first face-down creature spell you cast each turn costs \{(\d+)\} less to cast\.?$/i))) {
+        out.push({ scope: 'self', p: 0, t: 0, kw: [], costLessFaceDown: +m[1] }); // Kadena, Slinking Sorcerer
       } else if (/^Evoke—/i.test(l)) {
         out.push({ scope: 'self', evokeLine: true }); // Evoke : coût alternatif déjà géré par optCosts (hAlt.evoke)
       } else if ((m = l.match(/^Abilities you activate that aren't mana abilities cost \{(\d+)\} less to activate\.?(?: This effect can't reduce the mana in that cost to less than one mana\.?)?$/i))) {
@@ -2313,6 +2315,12 @@
     for (const m of i.rmods) if (m.k === 'selfReduce') { const k = countEach(s, pid, m.what, c); if (k) { adj -= m.n * k; adjTxt.push('−' + m.n * k); } }
     for (const m of i.rmods) if (m.k === 'fgSelfReduce' && (!m.fp || fgCond(s, Object.assign({}, c, { ctrl: pid }), m.sc, m.fp, { ctrl: pid }, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] }))) { const k = Math.max(0, fgAmount(s, { ctrl: pid }, m.sc, m.amt, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] })); if (k) { adj -= k; adjTxt.push('−' + k); } }
     let cost = way && way.cost && !opts.aftermath ? way.cost : (opts.force && flashback && fb ? fb.cost : spellCost(s, c));
+    // Kadena : le premier sort de créature face cachée du tour coûte {N} de moins
+    if (way && way.hAlt && way.hAlt.morph && !(s.players[pid].fdCast === (s.turn && s.turn.n))) {
+      let redFD = 0;
+      for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.costLessFaceDown) redFD += st.costLessFaceDown;
+      if (redFD) { const g = parseCost(cost).generic || 0; if (g > 0) { const kept = Math.max(0, g - redFD); cost = kept ? String(cost).replace('{' + g + '}', '{' + kept + '}') : String(cost).replace('{' + g + '}', ''); way.fdReduced = true; } }
+    }
     // Kicker : coût supplémentaire facultatif
     if (opts.kick) { const kc = kickerCost(s, c); if (kc) cost = String(cost || '') + kc.repeat(typeof opts.kick === 'number' ? Math.max(1, opts.kick) : 1); }
     const oc = opts.opt ? optCosts(s, pid, c).find((o) => o.k === opts.opt) : null; if (opts.opt && !oc) return { ok: false, why: 'Ce coût additionnel ne peut pas être payé.' };
@@ -2453,7 +2461,8 @@
     if (chk.lifeMV) { loseLife(s, pid, chk.lifeMV); paidLife(s, pid, chk.lifeMV); L(s, pid, `${pn(s, pid)} paie ${chk.lifeMV} PV au lieu du coût de mana de §0.`, [c.key], 'life'); }
     if (way && way.alt === 'bestow') { item.bestow = true; item.nT = 1; item.needT = true; L(s, pid, `${pn(s, pid)} lance §0 avec bestow : c'est un sort d'aura.`, [c.key]); }
     if (way && way.alt === 'impending') { const im = i.rmods.find((x) => x.k === 'impending'); item.impending = im ? im.n : 4; c.optImpending = item.impending; }
-    c.morphCast = way && way.hAlt && way.hAlt.morph || null; if (c.morphCast) { item.text = ''; item.needT = false; item.nT = 0; }
+    c.morphCast = way && way.hAlt && way.hAlt.morph || null;
+    if (c.morphCast && s.players[pid] && s.turn) s.players[pid].fdCast = s.turn.n; // Kadena : un seul sort face cachée par tour if (c.morphCast) { item.text = ''; item.needT = false; item.nT = 0; }
     c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash);
     if (way && way.hAlt) { item.altPaid = true;
       const h = way.hAlt; const pk = s.cards[way.pick];
@@ -2540,7 +2549,7 @@
       if (!sorceryTime(s, pid)) return { ok: false, why: 'La station se fait pendant ta phase principale, pile vide.' };
       const crew = bfCards(s).filter((o) => o.ctrl === pid && o.id !== c.id && !o.tapped && isCreature(s.db, o)).sort((a, b) => pt(s, b).p - pt(s, a).p);
       if (!crew.length) return { ok: false, why: 'Il faut une autre créature dégagée.' };
-      return { ok: true, plan: null, crew: [crew[0].id] };
+      return { ok: true, plan: null, crew: crew.map((o) => o.id) }; // le joueur choisit laquelle engager
     }
     else if (kind === 'crew') {
       if (loc.zone !== 'battlefield' || c.ctrl !== pid) return { ok: false, why: 'Le véhicule doit être en jeu sous ton contrôle.' };
@@ -2598,10 +2607,10 @@
     if (kind === 'prep') { execPay(s, pid, chk.plan); c.prepared = false; const tx = clean(chk.fc.text || '', chk.fc.name); const nT = countTargets(tx);
       pushItem(s, { kind: 'spell', copy: true, cardId: null, key: c.key, ctrl: pid, text: tx, x: x || 0, nT, needT: nT > 0, from: 'prep' }); L(s, pid, `✨ ${pn(s, pid)} lance une copie de « ${chk.fc.name} » (§0 n’est plus prêt).`, [c.key]); if (s.prio) startPrio(s, pid); return; }
     if (kind === 'station') {
-      const o = s.cards[chk.crew[0]]; tapSet(s, o, true); const n = Math.max(0, pt(s, o).p);
-      if (n) addCtr(s, c, 'charge', n);
-      L(s, pid, `${pn(s, pid)} engage §1 pour la station de §0 : ${n} marqueur(s) charge (total ${c.counters.charge || 0}).`, [c.key, o.key]);
-      if (s.prio) startPrio(s, pid);
+      const cands = (chk.crew || []).filter((x) => s.cards[x]);
+      if (!cands.length) return;
+      addPick(s, pid, 'Quelle créature engager pour la station ?', cands, { op: 'station', id: c.id }, c.key, 0,
+        cands.map((x) => St().cardName(s, s.cards[x]) + ' (' + pt(s, s.cards[x]).p + '/' + pt(s, s.cards[x]).t + ')'));
       return;
     }
     if (kind === 'crew') {
@@ -7887,6 +7896,15 @@
       const src2 = o.srcId ? s.cards[o.srcId] : null;
       if (keep && s.cards[keep] && (ch.options || []).includes(keep)) { manifest(s, ch.pid, keep, src2);
         for (const other of ch.options || []) if (other !== keep && s.cards[other]) St().moveCard(s, ch.pid, other, { zone: 'graveyard' }, true); }
+    }
+    if (o.op === 'station') { // la créature choisie est engagée pour la station
+      const st0 = s.cards[o.id]; const cr = value ? s.cards[value] : null;
+      if (st0 && cr && (ch.options || []).includes(String(value))) {
+        tapSet(s, cr, true); const n = Math.max(0, pt(s, cr).p);
+        if (n) addCtr(s, st0, 'charge', n);
+        L(s, ch.pid, `${pn(s, ch.pid)} engage §1 pour la station de §0 : ${n} marqueur(s) charge (total ${st0.counters.charge || 0}).`, [st0.key, cr.key]);
+        if (s.prio) startPrio(s, ch.pid);
+      }
     }
     if (o.op === 'copyTrig') { // Strionic Resonator : copie d'une capacité déclenchée
       const src0 = (s.stack || []).find((x) => String(x.sid) === String(value));
