@@ -2890,5 +2890,21 @@ t('Rith : aucun dragon sans blessures en trop', () => {
   return (s.players.A.zones.battlefield || []).length === avant ? true : 'jeton créé à tort';
 });
 
+// 217. Manifest dread (They Came from the Pipes)
+t('They Came from the Pipes : manifest dread manifeste la carte choisie', () => {
+  const s = H.game(db);
+  const tc = H.add(s, 'A', k('They Came from the Pipes'), 'battlefield');
+  const c1 = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const c2 = H.add(s, 'A', k('Hill Giant'), 'library');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[tc].key, targets: [] }, 'manifest dread', s.cards[tc]);
+  const ch = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'dreadPick');
+  if (!ch) return 'aucun choix proposé';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: c1 });
+  const fd = (s.players.A.zones.battlefield || []).map((id) => s.cards[id]).filter((c) => c && c.faceDown);
+  const gyIds = s.players.A.zones.graveyard || [];
+  return fd.length === 1 && fd[0].id === c1 && gyIds.includes(c2) && !gyIds.includes(c1) ? true
+    : `face cachée=${fd.length}${fd[0] ? ' (choisie=' + (fd[0].id === c1) + ')' : ''}, autre au cimetière=${gyIds.includes(c2)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

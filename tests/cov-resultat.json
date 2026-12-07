@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1713,
-  "pct": 98.1,
+  "okInDecks": 1716,
+  "pct": 98.2,
   "uniq": 1073,
-  "uniqOk": 1039,
-  "pctUniq": 96.8,
-  "issues": 57
+  "uniqOk": 1042,
+  "pctUniq": 97.1,
+  "issues": 54
  },
  "list": [
   {
@@ -128,13 +128,6 @@
    "cards": "Wear // Tear",
    "nCards": 1,
    "ex": "M fuse"
-  },
-  {
-   "k": "M [déclencheur] if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a N/N red Dragon creature tok",
-   "decks": 1,
-   "cards": "Rith, Liberated Primeval",
-   "nCards": 1,
-   "ex": "M [déclencheur] if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying"
   },
   {
    "k": "M [déclencheur] if no other creatures are attacking that player, choose N —",
@@ -352,20 +345,6 @@
    "cards": "Thousand-Faced Shadow",
    "nCards": 1,
    "ex": "M [déclencheur] the token enters tapped and attacking"
-  },
-  {
-   "k": "M [déclencheur] manifest dread twice",
-   "decks": 1,
-   "cards": "They Came from the Pipes",
-   "nCards": 1,
-   "ex": "M [déclencheur] manifest dread twice"
-  },
-  {
-   "k": "M [capacité] copy target triggered ability you control",
-   "decks": 1,
-   "cards": "Strionic Resonator",
-   "nCards": 1,
-   "ex": "M [capacité] copy target triggered ability you control"
   },
   {
    "k": "M [déclencheur] return it to the battlefield face down under its owner's control",

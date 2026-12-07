@@ -1883,6 +1883,15 @@
     c.faceDown = true; St().moveCard(s, pid, id, { zone: 'battlefield', pid }, true); c.faceDown = true; c.manifested = true; c.ctrl = pid; // face cachée avant d'arriver : pas de capacité d'arrivée
     L(s, pid, `${pn(s, pid)} manifeste une carte (créature 2/2 face cachée)${src ? ' (§0)' : ''}.`, src ? [src.key] : []);
   }
+  // « Manifest dread » : regarder les deux cartes du dessus, en manifester une, l'autre au cimetière
+  function manifestDread(s, pid, src) {
+    const p = s.players[pid]; const lib = (p.zones.library || []).slice();
+    if (!lib.length) return;
+    if (lib.length === 1) { manifest(s, pid, lib[0], src); return; }
+    const two = lib.slice(0, 2);
+    addPick(s, pid, `Manifest dread : quelle carte garder face cachée ? (${two.map((id) => St().cardName(s, s.cards[id])).join(' / ')})`,
+      two, { op: 'dreadPick', srcId: src ? src.id : null }, src ? src.key : null, 0);
+  }
   // Engager / dégager un permanent : déclencheurs Forge Taps / Untaps (ex.attacker : engagé pour attaquer)
   // Forge RemoveCounter CantHappen (Fear of Sleep Paralysis)
   const ctrLocked = (s, c, k) => fgRepls(s, 'rmctr').some(([o, q]) => fgValid(s, o, q.ValidCard || 'Card', { card: c }) && (FG_CTR[q.ValidCounterType] || String(q.ValidCounterType).toLowerCase()) === k);
@@ -5936,6 +5945,8 @@
         L(s, ctrl, `${pn(s, t)} exile les ${lib.length} cartes du dessus de sa bibliothèque.`, []);
       }],
       [/^(?:you may )?cast any number of ((?:[a-z]+ )?)spells with mana value (NW|x) or less from among them without paying their mana costs$/, () => {}], // fait dans la boucle des phrases (op castAmong)
+      // « manifest dread » / « manifest dread twice » (They Came from the Pipes)
+      [/^manifest dread( twice)?$/, (m) => { manifestDread(s, ctrl, src); if (m[1]) manifestDread(s, ctrl, src); }],
       // Rith : dragon 4/4 volant si un adversaire a subi des blessures en trop ce tour
       [/^if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4\/4 red Dragon creature token with flying$/, () => {
         const x = s.excessT; if (!x || !s.turn || x.n !== s.turn.n || (x.by && x.by !== ctrl)) return false;
@@ -7848,13 +7859,23 @@
       else enterRoom(s, ch.pid, s.players[ch.pid].dungeon.key, +value);
       return true;
     }
-    value = String(value || '').trim().replace(/[^A-Za-zÀ-ÿ' -]/g, '').slice(0, 30);
-    if (!value) return false;
-    value = value.charAt(0).toUpperCase() + value.slice(1);
+    // La saisie libre (type de créature, nom de carte) est nettoyée et capitalisée ; une valeur qui
+    // correspond exactement à une option est laissée telle quelle (sinon « c2 » deviendrait « C »).
+    if (!(ch.options || []).includes(value)) {
+      value = String(value || '').trim().replace(/[^A-Za-zÀ-ÿ' -]/g, '').slice(0, 30);
+      if (!value) return false;
+      value = value.charAt(0).toUpperCase() + value.slice(1);
+    }
     if (o.op === 'ctype' && c) { c.chosenType = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit le type de créature « ${value} » pour §0.`, [c.key]); }
     if (o.op === 'fgDisc') { const dc = s.cards[value]; if (dc && zoneOf(s, value) === 'hand') { St().moveCard(s, o.q, value, { zone: 'graveyard' }, true); L(s, o.q, `${pn(s, o.q)} défausse §0.`, [dc.key]); fire(s, 'oppdiscard', { pid: o.q, card: dc }); } }
+    if (o.op === 'dreadPick') { // Manifest dread : la carte choisie reste face cachée, l'autre au cimetière
+      const keep = value ? String(value) : null;
+      const src2 = o.srcId ? s.cards[o.srcId] : null;
+      if (keep && s.cards[keep] && (ch.options || []).includes(keep)) { manifest(s, ch.pid, keep, src2);
+        for (const other of ch.options || []) if (other !== keep && s.cards[other]) St().moveCard(s, ch.pid, other, { zone: 'graveyard' }, true); }
+    }
     if (o.op === 'copyTrig') { // Strionic Resonator : copie d'une capacité déclenchée
-      const src0 = (s.stack || []).find((x) => String(x.sid).replace(/[^a-z]/gi, '').toUpperCase() === String(value).replace(/[^a-z]/gi, '').toUpperCase());
+      const src0 = (s.stack || []).find((x) => String(x.sid) === String(value));
       if (src0) { const cp = Object.assign({}, src0, { sidTrg: true }); pushItem(s, cp);
         L(s, ch.pid, `§0 copie la capacité déclenchée${src0.key ? ' de §1' : ''}.`, src0.key ? [ch.key, src0.key] : [ch.key]); }
     }

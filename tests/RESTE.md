@@ -73,12 +73,12 @@ inférieure → double initiative), **Pain for All** (voir piège de normalisati
 `planPay`), **Zirda** (`costLessAbil`, plafond « pas moins d'un mana »), **Fury** (ligne Evoke
 reconnue, coût alternatif déjà géré).
 
-**Piège des choix (`pick`)** : le moteur **normalise** la valeur rendue par le harnais — `sTest`
-revient `STest`, `c2` revient `C` (les chiffres sont perdus). Conséquence : une comparaison par
-lettre est **ambiguë** dès que les identifiants se ressemblent (`c2` et `c12` donnent tous deux `C`).
-Pour un choix où la carte est désignée, préférer une comparaison stricte et vérifier que le test
-distingue bien deux cartes différentes (piège rencontré sur « manifest dread » : la mauvaise carte
-était manifestée sans que rien ne le signale — mécanique laissée de côté pour cette raison).
+**Choix (`pick`) — corrigé** : `answerPick` nettoyait *toute* valeur comme une saisie libre
+(`replace(/[^A-Za-zÀ-ÿ' -]/g)` puis capitalisation), ce qui transformait un identifiant en lettre
+(`c2` → `C`, `sTest` → `STest`) : la carte ou la capacité désignée n'était alors jamais retrouvée.
+Désormais le nettoyage ne s'applique **que si la valeur ne correspond pas exactement à une option**
+(`if (!(ch.options || []).includes(value))`). Les identifiants arrivent intacts : comparer
+directement (`x.sid === value`). C'est ce qui débloquait « manifest dread ».
 
 **Pour tester un coût** : engager les terrains avec `H.act(s, pid, { type: 'tapMana', id })`
 **avant** de lancer ; sans ça le moteur répond « Pas assez de mana » (comportement correct).

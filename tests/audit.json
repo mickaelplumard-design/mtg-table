@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1715,
+  "okInDecks": 1716,
   "pct": 98.2,
   "uniq": 1073,
-  "uniqOk": 1041,
-  "pctUniq": 97,
-  "issues": 55
+  "uniqOk": 1042,
+  "pctUniq": 97.1,
+  "issues": 54
  },
  "decks": [
   {
@@ -353,13 +353,6 @@
    "commander": "Kadina, sorcière ondoyante - Tribal mue",
    "cards": 55,
    "probs": [
-    {
-     "name": "They Came from the Pipes",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] manifest dread twice"
-     ]
-    },
     {
      "name": "Yedora, Grave Gardener",
      "n": 1,
