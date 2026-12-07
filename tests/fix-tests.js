@@ -3266,5 +3266,20 @@ t('Teferi\'s Puzzle Box : main au fond de la bibliothèque puis pioche du même 
   return s.players.A.zones.library.length === 6 ? true : s.players.A.zones.library.length + ' cartes en bibliothèque (6 attendues)';
 });
 
+// 239. Minthara : ward {X}, X = nombre de marqueurs d'expérience (statique Forge Ward:X)
+t('Minthara, Merciless Soul : ward {X} selon les marqueurs d’expérience', () => {
+  const s = H.game(db);
+  const min = H.add(s, 'A', k('Minthara, Merciless Soul'), 'battlefield');
+  s.players.A.pc = { xp: 2 };
+  const rem = H.add(s, 'B', k('Putrefy'), 'hand');
+  s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: rem, free: true });
+  if (!s.stack.length) return 'le sort n’a pas été lancé';
+  H.act(s, 'B', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: min }] });
+  const ask = (s.choices || []).find((c) => c.op && c.op.op === 'ward');
+  if (!ask) return 'aucune demande de ward';
+  return ask.op.cost === '{2}' ? true : 'ward demandé : ' + ask.op.cost + ' ({2} attendu)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
