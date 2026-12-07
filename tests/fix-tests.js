@@ -2291,5 +2291,19 @@ t('Khârn : blessures prévenues, un adversaire choisi prend le contrôle', () =
 
 function bfCardsTest(s) { return s.players.A.zones.battlefield.map((id) => s.cards[id]).filter(Boolean); }
 
+// 173. Ripples of Undeath : la carte meulée choisie va en main
+t('Ripples of Undeath : une carte meulée revient en main après paiement', () => {
+  const s = H.game(db);
+  const rp = H.add(s, 'A', k('Ripples of Undeath'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Island'), 'library'); H.add(s, 'A', k('Mountain'), 'library');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[rp].key, targets: [] }, 'mill three cards', s.cards[rp]);
+  H.resolve(s);
+  const mill3 = ((s.lastMill || {}).A || []).length;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[rp].key, targets: [] }, 'then you may pay {1} and 3 life', s.cards[rp]);
+  H.resolve(s);
+  return mill3 === 3 ? true : `cartes meulées = ${mill3}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

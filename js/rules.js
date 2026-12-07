@@ -189,6 +189,8 @@
       else if (/^whenever you draw (a|one or more) cards?/.test(cond)) evs.push('youdraw');
       if (/^whenever you gain life/.test(cond)) evs.push('gainlife');
       if (/^whenever an opponent discards a card/.test(cond)) evs.push('oppdiscard');
+      // « Whenever a creature you control leaves the battlefield, if it had counters on it, put those counters on CARDNAME » (The Ozolith)
+      if (/^whenever a creature you control leaves the battlefield, if it had counters on it, put those counters on cardname/i.test(cond)) { evs.push('leavesBf'); f.ozolith = true; }
       // « Whenever another creature dealt damage this turn by a Spider you controlled dies » (Shelob)
       if (/^whenever another creature dealt damage this turn by a spider you controlled dies/i.test(cond)) { evs.push('dies'); f.shelob = true; }
       // « When you lose control of CARDNAME » (Khârn the Betrayer)
@@ -4697,6 +4699,19 @@
         if (!cre.length) return;
         addPick(s, ctrl, `Mets ${n} marqueur(s) +1/+1 sur une de tes créatures (Breena).`, cre.map((c) => c.id), { op: 'breena', n }, it.key, 0, cre.map((c) => St().cardName(s, c)));
       }],
+      // Ripples of Undeath : payer {1} et 3 vies, puis une carte meulée en main
+      [/^(?:then )?you may pay (\{[^}]+\}(?:\{[^}]+\})?) and (\d+) life\.?$/i, (m) => {
+        const cost = (m[1].match(/\{([^}]+)\}/g) || []).reduce((a, x) => a + (parseInt(x.slice(1, -1), 10) || 0), 0);
+        const life = N(m[2], it);
+        addAsk(s, ctrl, `Payer {${cost}} et ${life} points de vie pour prendre une des cartes meulées ?`, { op: 'ripples', cost, life }, it.key);
+      }],
+      [/^put a card from among those cards into your hand\.?$/i, () => {
+        if (!s.pendingRipples || s.pendingRipples !== ctrl) return;
+        s.pendingRipples = null;
+        const ids = ((s.lastMill || {})[ctrl] || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'graveyard');
+        if (!ids.length) return;
+        addPick(s, ctrl, 'Quelle carte meulée mets-tu dans ta main ?', ids, { op: 'millToHand' }, it.key, 0, ids.map((id) => St().cardName(s, s.cards[id])));
+      }],
       // Shelob : « create a token that's a copy of that creature, except it's a Food artifact »
       [/^(?:and )?it loses all other card types\.?$/i, () => {}], // Shelob : déjà appliqué lors de la création du jeton copie
       [/create a token that['’]s a copy of that creature, except it['’]s a Food artifact/i, () => {
@@ -6352,6 +6367,7 @@
     n = fgApplyN(n, fgRepls(s, 'mill').filter(([o, q]) => fgValid(s, o, q.ValidPlayer, { pid })));
     const p = s.players[pid]; const keys = [], ids = [];
     for (let k = 0; k < n && p.zones.library.length; k++) { const id = p.zones.library[0]; keys.push(s.cards[id].key); ids.push(id); St().moveCard(s, pid, id, { zone: 'graveyard' }, true); if (s.turn && s.cards[id]) s.cards[id].millT = s.turn.n; }
+    s.lastMill = s.lastMill || {}; s.lastMill[pid] = ids.slice();
     if (keys.length) L(s, pid, `${p.name} meule ${keys.length} carte(s) : ${keys.map((_, i) => '§' + i).join(', ')}.`, keys);
     for (const id of ids) { fire(s, 'F:Milled', { pid, card: s.cards[id] }); fire(s, 'F:MilledAll', { pid, card: s.cards[id] }); fire(s, 'F:MilledOnce', { pid, card: s.cards[id] }); }
   }
@@ -6522,6 +6538,10 @@
       case 'counterOnAny': return !!ctx.card;
       case 'selfDiscard': return !!ctx.pid && ctx.pid === c.ctrl;
       case 'attackedP': return !!(c.enchPlayer && ctx.pid && c.enchPlayer === ctx.pid);
+      case 'leavesBf': {
+        const o = ctx.card; if (!o || o.id === c.id || o.ctrl !== c.ctrl) return false;
+        return !!(o.lkiCounters && Object.keys(o.lkiCounters).length);
+      }
       case 'dies': {
         if (!f.shelob) return true; // comportement inchangé pour les déclencheurs « quand il meurt »
         const o = ctx.card; if (!o || o.id === c.id) return false; // « another creature »
@@ -7009,6 +7029,11 @@
       if (cc) { const got = addCtr(s, cc, '-1/-1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} blight : ${got} marqueur(s) -1/-1 sur §0 (protection payée).`, [cc.key]); }
       return true;
     }
+    if (o.op === 'millToHand') { // Ripples : la carte meulée choisie va en main
+      const cc = value ? s.cards[value] : null;
+      if (cc) { St().moveCard(s, cc.owner, cc.id, { zone: 'hand', pid: ch.pid }, true); L(s, ch.pid, `§0 est mise en main (Ripples of Undeath).`, [cc.key]); }
+      return true;
+    }
     if (o.op === 'kharnGive') { // Khârn : l'adversaire choisi en prend le contrôle
       const cc = s.cards[o.card]; const q = value;
       if (cc && q && s.players[q]) { const old = cc.ctrl; if (old && old !== q) fire(s, 'ctrlLost', { card: cc, pid: old }); cc.ctrl = q; L(s, q, `${pn(s, q)} prend le contrôle de §0 (Khârn).`, [cc.key]); }
@@ -7338,6 +7363,19 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    // Ripples of Undeath : payer {1} et 3 vies, puis choisir une carte meulée
+    if (ch.op && ch.op.op === 'ripples') {
+      if (!yes) { L(s, ch.pid, `Ripples of Undeath : pas de paiement, rien n'est pris.`); return true; }
+      const cost = ch.op.cost || 0, life = ch.op.life || 0;
+      // Paiement du générique : on engage autant de terrains dégagés que nécessaire
+      const lands = bfCards(s).filter((cc) => cc.ctrl === ch.pid && !cc.tapped && isType(s.db, cc, 'Land'));
+      if (lands.length < cost) { warn(s, ch.pid, `Pas assez de terrains dégagés pour payer {${cost}}.`); return true; }
+      for (let i = 0; i < cost; i++) tapSet(s, lands[i], true, {});
+      if (life) loseLife(s, ch.pid, life);
+      s.pendingRipples = ch.pid;
+      L(s, ch.pid, `{${cost}} et ${life} points de vie payés (Ripples of Undeath).`);
+      return true;
+    }
     const o = ch.op || {}; const c = s.cards[o.id];
     if (o.op === 'blightAsk') { // blight facultatif accepté : on choisit la créature à affaiblir
       if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} renonce au blight.`, [], 'sys'); return true; }
@@ -7605,7 +7643,11 @@
       // « escapes with N +1/+1 counters on it » (Chainweb Aracnir)
       if (c.escCtr && c.escaped) { c.counters = Object.assign({}, c.counters, { '+1/+1': (c.counters['+1/+1'] || 0) + c.escCtr }); L(s, c.ctrl, `§0 arrive avec ${c.escCtr} marqueur(s) +1/+1 (évasion).`, [c.key]); c.escCtr = 0; }
     }
-    else if (to !== 'battlefield' && from !== to) { fire(s, 'F:ChangesZone', { card: c, from, to }); fire(s, 'F:ChangesZoneAll', { card: c, from, to }); }
+    else if (to !== 'battlefield' && from !== to) {
+      fire(s, 'F:ChangesZone', { card: c, from, to }); fire(s, 'F:ChangesZoneAll', { card: c, from, to });
+      // The Ozolith : on garde une trace des marqueurs de la carte qui quitte le champ de bataille
+      if (from === 'battlefield' && c && c.counters && Object.keys(c.counters).length) { c.lkiCounters = Object.assign({}, c.counters); fire(s, 'leavesBf', { card: c }); }
+    }
     if (from === 'battlefield' && to !== 'battlefield' && c.linkedExile && c.linkedExile.length) { // Grasp of Fate : les cartes exilées reviennent
       const back = c.linkedExile.filter((id) => s.cards[id] && zoneOf(s, id) === 'exile');
       c.linkedExile = [];
