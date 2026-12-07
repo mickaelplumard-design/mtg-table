@@ -3043,5 +3043,20 @@ t('Face cachée : 2/2 et non les caractéristiques de la carte', () => {
   return avant.p === 3 && apres.p === 2 && apres.t === 2 ? true : `avant=${avant.p}/${avant.t}, après=${apres.p}/${apres.t}`;
 });
 
+// 228. Force/endurance d'une face cachée : 2/2 + Plans secrets
+t('Face cachée : 2/2 puis 2/3 avec Plans secrets', () => {
+  const SP = 'test:secretplans2';
+  db[SP] = { key: SP, name: 'Secret Plans', type: 'Enchantment', typeFr: null, cost: '{G}{U}', cmc: 2,
+    text: 'Face-down creatures you control get +0/+1.\nWhenever a permanent you control is turned face up, draw a card.' };
+  const s = H.game(db);
+  const c = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  s.cards[c].faceDown = true;
+  const sans = MT.Rules.faceDownPT(s, s.cards[c]);
+  H.add(s, 'A', SP, 'battlefield');
+  const avec = MT.Rules.faceDownPT(s, s.cards[c]);
+  return sans.p === 2 && sans.t === 2 && avec.p === 2 && avec.t === 3 ? true
+    : `sans=${sans.p}/${sans.t}, avec=${avec.p}/${avec.t}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
