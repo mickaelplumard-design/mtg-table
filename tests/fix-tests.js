@@ -4362,5 +4362,20 @@ t('Guardian Project : pas de pioche si le nom est déjà présent', () => {
   return dup === 0 ? true : 'nom déjà en jeu : a pioché ' + dup + ' carte(s)';
 });
 
+// 304. Gogo : au début du combat, devient une copie de l'autre créature, les deux gagnent +2/+0 et la hâte
+t('Gogo : copie l’autre créature et donne +2/+0 et hâte', () => {
+  const s = H.game(db);
+  const g = H.add(s, 'A', k('Gogo, Mysterious Mime'), 'battlefield');
+  const ours = H.add(s, 'A', k('Grave Titan'), 'battlefield');
+  H.yes = true;
+  s.turn = { pid: 'A', n: 3, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  H.resolve(s);
+  if (!s.cards[g].copyOf) return 'Gogo n’a pas copié de créature';
+  const mod = (s.cards[g].mods || []).some((m) => m.p === 2 && m.t === 0);
+  if (!mod) return 'le +2/+0 n’est pas appliqué à Gogo';
+  return (s.cards[g].kwTemp || {}).haste ? true : 'la hâte n’est pas appliquée';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

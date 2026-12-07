@@ -4465,7 +4465,19 @@
           break;
         }
         case 'Clone': { // « CARDNAME becomes a copy of target … (until end of turn) »
-          const me2 = cardOf(me.id); const from = cards()[0]; if (!onBf(me2) || !from || !from.key) break;
+          const me2 = cardOf(me.id); const from = cards()[0]; if (!onBf(me2)) break;
+          if (!from && p.ValidTgts) { // aucune cible choisie : c'est au joueur de désigner la créature à copier
+            const okf = (c) => !!c && c.id !== me2.id && fgValid(s, Object.assign({}, me, { ctrl }), p.ValidTgts, { card: c });
+            if (bfCards(s).some((c) => c.ctrl === ctrl && okf(c))) {
+              askPick(s, ctrl, 'Choisis la créature à copier', okf, (id) => {
+                const t2 = s.cards[id]; const m2 = s.cards[me.id]; if (!t2 || !m2) return;
+                m2.copyOf = t2.copyOf || t2.key; m2.cloneEot = p.Duration === 'UntilEndOfTurn';
+                L(s, ctrl, `§0 devient une copie de §1${m2.cloneEot ? " jusqu'à la fin du tour" : ''}.`, [me.key, t2.key]);
+              });
+              break;
+            }
+          }
+          if (!from || !from.key) break;
           me2.copyOf = from.copyOf || from.key; me2.cloneEot = p.Duration === 'UntilEndOfTurn';
           if (p.AddKeywords) { const ks = String(p.AddKeywords).split(' & ').map((k) => k.trim().toLowerCase()); if (me2.cloneEot) grantKw(me2, ks.join(', ')); else { me2.permKw = Object.assign({}, me2.permKw); for (const k of ks) me2.permKw[k] = true; } }
           L(s, ctrl, `§0 devient une copie de §1${me2.cloneEot ? " jusqu'à la fin du tour" : ''}.`, [me.key, me2.copyOf]);
@@ -5219,6 +5231,17 @@
         const c = m[1] === 'target creature' ? tCard() : m[1] === 'CARDNAME' ? self() : m[1] === 'that creature' ? (it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard() : itCard();
         if (!c) return false; c.skipUntap = (c.skipUntap || 0) + 1;
         L(s, ctrl, `§0 ne se dégagera pas lors de la prochaine étape de dégagement de son contrôleur.`, [c.key]);
+      }],
+      // « have CARDNAME become a copy of another target creature you control until end of turn, except its name is CARDNAME »
+      [/^have (?:cardname|~) become a copy of another target creature you control until end of turn(?:, except its name is (?:cardname|~))?$/i, () => {
+        const self2 = src && s.cards[src.id]; if (!self2) return false;
+        const okc = (c) => !!c && c.id !== self2.id;
+        if (!bfCards(s).some((c) => c.ctrl === ctrl && okc(c))) return true;
+        const go = (id) => { const t2 = s.cards[id]; const m2 = s.cards[self2.id]; if (!t2 || !m2) return; m2.copyOf = t2.copyOf || t2.key; m2.cloneEot = true; L(s, ctrl, `§0 devient une copie de §1 jusqu'à la fin du tour.`, [m2.key, t2.key]); };
+        const only = bfCards(s).filter((c) => c.ctrl === ctrl && okc(c));
+        if (only.length === 1) { go(only[0].id); return true; }
+        askPick(s, ctrl, 'Choisis la créature à copier', okc, go);
+        return true;
       }],
       // « Create a Mutagen token » et autres jetons nommés : le nom du texte renvoie au script Forge du jeton
       [/^create (a|an|one|two|three|\d+) (mutagen) tokens?\.?$/i, (m) => {
