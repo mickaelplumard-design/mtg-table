@@ -2121,7 +2121,19 @@
       if (!fgCond(s, o, sc, fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
       const key = o.id + ':' + j; const lim = +(fp.MayPlayLimit || 0); const u = (p.fgMayU || {})[key]; if (lim && u && u.t === s.turn.n && u.n >= lim) continue;
       const life = !land && /PayLife/.test(fp.MayPlayAltManaCost || '');
+      // Créatures face cachée que je peux retourner face visible (mue / méga mue / déguisement)
       out.push({ raiseSacLand: /Sac<\d+\/Land>/i.test(String(fp.RaiseCost || '')) ? 1 : 0, alt: 'fgmay', via: `${{ graveyard: 'depuis son cimetière', exile: 'depuis l’exil', library: 'du dessus de sa bibliothèque' }[loc.zone]} (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', lifeMV: life, anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null });
+    }
+    // Créatures face cachée sous mon contrôle que je peux retourner face visible (mue / méga mue / déguisement)
+    for (const o of bfCards(s)) {
+      if (o.ctrl !== pid || !o.faceDown) continue;
+      const mm = ((s.db[o.key] && s.db[o.key].text) || '').match(/^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m);
+      if (!mm) continue;
+      const chk = specialCheck(s, pid, o.id, 'unmorph');
+      if (!chk.ok) continue;
+      seen.add(o.id);
+      out.push({ id: o.id, zone: 'battlefield', ways: [{ alt: 'unmorph', special: true, cost: mm[2],
+        via: `retourner face visible (${mm[1].toLowerCase()} ${mm[2]})` }] });
     }
     return out;
   }
