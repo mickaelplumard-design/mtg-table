@@ -2391,7 +2391,12 @@
     }
     const card = e.target.closest('.grid .card[data-id]');
     if (card && card.closest('.grid.search')) {
-      if (card.classList.contains('match')) act({ type: 'searchPick', id: card.dataset.id });
+      if (card.classList.contains('match')) {
+        act({ type: 'searchPick', id: card.dataset.id });
+        // Ferme la fenêtre tout de suite : si la recherche continue, autoUI la rouvrira au rendu suivant.
+        modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = '';
+        renderGame();
+      }
       else toast('Cette carte ne correspond pas à la recherche.');
       return;
     }
