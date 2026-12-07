@@ -3431,5 +3431,22 @@ t('Captain America : Throw détache l’équipement et répartit ses dégâts', 
   return s.players.B.life === life0 - 1 ? true : 'joueur : ' + (life0 - s.players.B.life) + ' blessure(s) (1 attendue)';
 });
 
+// 247. Omnath : le mana non dépensé devient incolore au lieu d'être perdu
+t('Omnath, Locus of the Void : le mana non dépensé devient incolore', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Omnath, Locus of the Void'), 'battlefield');
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 2, G: 1, C: 0 };
+  MT.Rules.emptyPools(s);
+  const pool = s.players.A.pool || {};
+  if ((pool.C || 0) !== 3) return 'incolore : ' + (pool.C || 0) + ' (3 attendus)';
+  if ((pool.R || 0) || (pool.G || 0)) return 'du mana coloré subsiste : ' + JSON.stringify(pool);
+  // Sans Omnath, le mana est bien perdu
+  const s2 = H.game(db);
+  s2.players.A.pool = { W: 0, U: 0, B: 0, R: 2, G: 1, C: 0 };
+  MT.Rules.emptyPools(s2);
+  const p2 = s2.players.A.pool || {};
+  return ((p2.C || 0) === 0 && (p2.R || 0) === 0) ? true : 'sans Omnath, le mana n’est pas perdu : ' + JSON.stringify(p2);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1854,7 +1854,11 @@
   function emptyPools(s) {
     const MT2 = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Colorless: 'C' };
     for (const pid of s.order) { const p = s.players[pid]; const np = emptyPool(); let n = 0;
-      const keep = s.phase === 'game' ? fgForPid(s, 'UnspentMana', pid) : []; const conv = s.phase === 'game' ? fgRepls(s, 'losemana').find(([o, q]) => fgValid(s, o, q.ValidPlayer, { pid })) : null;
+      const keep = s.phase === 'game' ? fgForPid(s, 'UnspentMana', pid) : [];
+      // Omnath, Locus of the Void : « If you would lose unspent mana, that mana becomes colorless instead »
+      const convTxt = s.phase === 'game' && bfCards(s).some((o) => o.ctrl === pid
+        && /If you would lose unspent mana, that mana becomes colorless instead/i.test(info(s.db, o).text || '')) ? [null, null, { to: 'C' }] : null;
+      const conv = convTxt || (s.phase === 'game' ? fgRepls(s, 'losemana').find(([o, q]) => fgValid(s, o, q.ValidPlayer, { pid })) : null);
       const fb = s.turn && /^(bcombat|attackers|blockers|fsdamage|damage|ecombat)$/.test(s.turn.step) ? p.fbKeep || 0 : 0; if (!fb) p.fbKeep = 0; // Firebending
       if (fb) { const k2 = Math.min(fb, (p.pool || {}).R || 0); np.R += k2; p.pool = Object.assign({}, p.pool, { R: ((p.pool || {}).R || 0) - k2 }); p.fbKeep = k2; }
       for (const k in np) { const v = (p.pool || {})[k] || 0; if (!v) continue;
@@ -9969,6 +9973,7 @@
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
     onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); },    cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),
     protects: (s, a, b) => protects(s, a, b), // exposé pour les tests (protection contre un type choisi)
+    emptyPools: (s) => emptyPools(s),         // exposé pour les tests (mana non dépensé)
     cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands,
     setCards,
     cardTypes: (s, c) => {
