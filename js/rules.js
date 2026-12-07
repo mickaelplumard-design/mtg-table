@@ -3628,7 +3628,10 @@
     for (let p = fgNode(sc, ref); p; p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
       if (seen.has(p) || seen.size > 12) return 'r0'; seen.add(p);
       if (p.Cost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
-      const api = fgApi(p); const extra = FG_API[api]; if (!extra) return 'api ' + api;
+      const api = fgApi(p);
+      // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
+      if (!api) continue;
+      const extra = FG_API[api]; if (!extra) return 'api ' + api;
       if (p.Activation && !/^(Threshold|Metalcraft|Hellbent)$/.test(p.Activation)) return 'activation ' + p.Activation;
       // ReplacementEffects n'est honoré que si la règle est reconnue (sinon on laisse le chemin texte faire le travail)
       if (p.ReplacementEffects && !fgRepl(sc, fgParams(sc.svar[p.ReplacementEffects] || ''), true)) return 'param ' + api + '.ReplacementEffects';
