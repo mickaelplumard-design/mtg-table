@@ -412,6 +412,7 @@ body:has(#game:not([hidden])) #bugBox:not(.open) #bugTab { display: none; }
 #bugTab { border-radius: 999px; padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 20px #0007; opacity: .75; }
 #bugTab:hover { opacity: 1; border-color: var(--accent); }
 #verTag { margin-top: 3px; text-align: center; font-size: 10px; color: var(--muted, #8a94a6); letter-spacing: .4px; user-select: text; }
+body:has(#game:not([hidden])) #verTag { display: none; } /* en partie : la version est dans la barre latérale */
 #bugPanel { display: none; width: min(340px, calc(100vw - 24px)); background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; padding: 12px; box-shadow: 0 16px 50px #000a; }
 #bugBox.open #bugTab { display: none; }
 #bugBox.open #bugPanel { display: block; }

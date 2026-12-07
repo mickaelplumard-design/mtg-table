@@ -714,7 +714,7 @@
     if (where === 'bf' && fdCard) {
       let pp = 2, tt = 2;
       try { const r0 = R().pt(shim(), Object.assign({}, c, { faceDown: true })); if (r0 && isFinite(r0.p)) { pp = r0.p; tt = r0.t; } } catch (e) { /* 2/2 par défaut */ }
-      pt = `<span class="ptbox">${pp}/${tt}</span>`;
+      pt = `<span class="ptbox fd ${pp > 2 || tt > 2 ? 'up' : ''}" title="Créature face cachée (2/2 + effets)">🎭 ${pp}/${tt}</span>`;
       if (c.damage) pt += `<span class="dmg" title="Blessures marquées">💥${c.damage}</span>`;
     }
     if (where === 'bf' && d && !fdCard && R().isCreature(DB, c)) {
