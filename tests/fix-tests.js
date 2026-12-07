@@ -3250,5 +3250,21 @@ t('Dawnhand Dissident : lance depuis l’exil en retirant trois marqueurs', () =
   return H.zone(s, prey) === 'battlefield' ? true : 'la créature n’est pas arrivée (' + H.zone(s, prey) + ')';
 });
 
+// 238. Teferi's Puzzle Box : chaque joueur met sa main au fond puis pioche autant
+t('Teferi\'s Puzzle Box : main au fond de la bibliothèque puis pioche du même nombre', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k("Teferi's Puzzle Box"), 'battlefield');
+  const hand0 = [];
+  for (let i = 0; i < 3; i++) hand0.push(H.add(s, 'A', k('Grizzly Bears'), 'hand'));
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'draw', pid: 'A' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  H.resolve(s);
+  const hand = s.players.A.zones.hand;
+  if (hand.length !== 3) return hand.length + ' carte(s) en main (3 attendues)';
+  if (hand0.some((id) => hand.includes(id))) return 'les cartes d’origine sont encore en main (main non mise au fond)';
+  return s.players.A.zones.library.length === 6 ? true : s.players.A.zones.library.length + ' cartes en bibliothèque (6 attendues)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

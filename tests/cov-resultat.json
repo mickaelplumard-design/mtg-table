@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1718,
-  "pct": 98.3,
+  "okInDecks": 1721,
+  "pct": 98.5,
   "uniq": 1073,
-  "uniqOk": 1044,
-  "pctUniq": 97.3,
-  "issues": 52
+  "uniqOk": 1047,
+  "pctUniq": 97.6,
+  "issues": 45
  },
  "list": [
   {
@@ -172,53 +172,11 @@
    "ex": "M [déclencheur] sacrifice those tokens at end of combat"
   },
   {
-   "k": "M [déclencheur] reveal cards from the top of your library until you reveal an Aura card",
-   "decks": 1,
-   "cards": "Songbirds' Blessing",
-   "nCards": 1,
-   "ex": "M [déclencheur] reveal cards from the top of your library until you reveal an Aura card"
-  },
-  {
-   "k": "M [déclencheur] if you don't, put it into your hand",
-   "decks": 1,
-   "cards": "Songbirds' Blessing",
-   "nCards": 1,
-   "ex": "M [déclencheur] if you don't, put it into your hand"
-  },
-  {
    "k": "M [déclencheur] return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creatur",
    "decks": 1,
    "cards": "Mantle of the Ancients",
    "nCards": 1,
    "ex": "M [déclencheur] return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creature"
-  },
-  {
-   "k": "O Enchanted creature gets +N/+N for each Aura and Equipment attached to it.",
-   "decks": 1,
-   "cards": "Mantle of the Ancients",
-   "nCards": 1,
-   "ex": "O Enchanted creature gets +1/+1 for each Aura and Equipment attached to it."
-  },
-  {
-   "k": "M [déclencheur] create a white Aura enchantment token named Contract attached to target creature an opponent controls",
-   "decks": 1,
-   "cards": "Scriv, the Obligator",
-   "nCards": 1,
-   "ex": "M [déclencheur] create a white Aura enchantment token named Contract attached to target creature an opponent controls"
-  },
-  {
-   "k": "M [déclencheur] the token has enchant creature and \"Whenever enchanted creature attacks, it gets +N/+N until end of turn if it's attacking N",
-   "decks": 1,
-   "cards": "Scriv, the Obligator",
-   "nCards": 1,
-   "ex": "M [déclencheur] the token has enchant creature and \"Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents"
-  },
-  {
-   "k": "M [déclencheur] otherwise, its controller loses N life.\"",
-   "decks": 1,
-   "cards": "Scriv, the Obligator",
-   "nCards": 1,
-   "ex": "M [déclencheur] otherwise, its controller loses 2 life.\""
   },
   {
    "k": "M put N of them into your hand, put N of them on the bottom of your library",
@@ -233,13 +191,6 @@
    "cards": "Expressive Iteration",
    "nCards": 1,
    "ex": "M exile one of them"
-  },
-  {
-   "k": "O During your turn, you may cast creature spells from among cards you own exiled with CARDNAME by removing N counters from among creatures y",
-   "decks": 1,
-   "cards": "Dawnhand Dissident",
-   "nCards": 1,
-   "ex": "O During your turn, you may cast creature spells from among cards you own exiled with CARDNAME by removing three counters from among creatures you control in addition to paying their other costs."
   },
   {
    "k": "M remove any number of counters from among permanents on the battlefield",
