@@ -57,7 +57,9 @@
     const conns = new Map(); // pid -> {conn, sent:Set}
     let peer, tries = 0, saveTimer = null, closed = false;
     let viewPid = opts.pid; // mode solo : siège joué en ce moment sur cet ordinateur
-    S.addPlayer(state, opts.pid, opts.name);
+    // Reprise d'une partie sauvegardée : le joueur existe déjà — ne pas le recréer (sinon main vide,
+    // plateau et tours perdus : la partie repartait du début après un F5).
+    if (!(state.players && state.players[opts.pid])) S.addPlayer(state, opts.pid, opts.name);
     state.hostPid = opts.pid;
     state.spectators = {};
 

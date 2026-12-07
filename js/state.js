@@ -223,6 +223,9 @@
       }
       shuffleLib(s, pid);
       draw(s, pid, 7);
+      // Main de départ : les terrains à gauche. Tri stable, fait une seule fois : les cartes
+      // piochées ensuite s'ajoutent à la fin du tableau, donc à droite.
+      p.zones.hand.sort((a, b) => (isLand(s, s.cards[a]) ? 0 : 1) - (isLand(s, s.cards[b]) ? 0 : 1));
     }
     s.phase = 'game';
     const playing = playingPids(s);
