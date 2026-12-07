@@ -2898,13 +2898,13 @@
   const FG_API = {
     Draw: ['NumCards', 'NumCardsDesc'], DealDamage: ['NumDmg', 'DamageSource'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
-    PutCounter: ['Placer', 'CounterType', 'CounterNum', 'Monstrosity'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum'],
+    PutCounter: ['Placer', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum'],
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration'],
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed'],
     ChangeZone: ['AttachedTo', 'Transformed', 'DefinedPlayer', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid'],
-    Tap: [], Untap: ['UntapType', 'UntapExactly', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition'], Cleanup: ['ClearRemembered'],
+    Tap: [], Untap: ['UntapType', 'UntapExactly', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered'], Cleanup: ['ClearRemembered'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'RememberFound'],
     Attach: ['Object'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid'],
@@ -3508,6 +3508,15 @@
             break;
           }
           const list = api === 'PutCounterAll' ? all(p.ValidCards) : cards('Self').filter(onBf);
+          // « CounterType$ EachFromSource | EachFromSource$ TriggeredCardLKICopy » (The Ozolith) :
+          // on reprend chaque type de marqueur que la carte du déclencheur avait en quittant le champ
+          if (p.CounterType === 'EachFromSource') {
+            const lk = (it.ctxId && s.cards[it.ctxId]) || null;
+            const fromCtr = (lk && (lk.lastCounters || lk.lkiCounters || lk.counters)) || {};
+            for (const c of list) for (const kk of Object.keys(fromCtr)) { const nn = fromCtr[kk]; if (nn > 0) addCtr(s, c, kk, nn); }
+            if (lk) L(s, ctrl, `Marqueurs de §0 transférés sur §1 (Ozolith).`, [lk.key, (list[0] || me).key]);
+            break;
+          }
           const ks = String(p.CounterType).split(',').map((x) => FG_CTR[x.trim()] || x.trim().toLowerCase()); const n = p.CounterNum ? amt('CounterNum') : 1;
           for (const c of list) { const k = ks.length < 2 ? ks[0] : (ks.find((x) => (x === '+1/+1' && isCreature(s.db, c)) || (x === 'loyauté' && /Planeswalker/.test(info(s.db, c).type))) || ks[0]); const got = addCtr(s, c, k, n); L(s, ctrl, `§0 : ${got} marqueur(s) ${k} sur §1.`, [me.key, c.key]); }
           break;
@@ -3571,6 +3580,9 @@
           const x = s.stack.splice(k, 1)[0]; const dz = { Exile: 'exile', Hand: 'hand', Library: 'library' }[p.Destination] || 'graveyard';
           if (x.kind === 'spell') { St().placeCard(s, x.cardId, s.cards[x.cardId].owner, dz); if (dz === 'library' && p.LibraryPosition === '-1') { const lib = s.players[s.cards[x.cardId].owner].zones.library; const j = lib.indexOf(x.cardId); if (j >= 0) { lib.splice(j, 1); lib.push(x.cardId); } } }
           L(s, ctrl, `§0 est contrecarré(e).`, [x.key]);
+          // RememberCountered$ True (Kheru Spellsnatcher) : la carte contrecarrée est mémorisée pour la suite de la chaîne
+          if (p.RememberCountered === 'True' && x.cardId) me.fgMem = (me.fgMem || []).concat([x.cardId]);
+          if (x.cardId) s.lastCountered = { pid: ctrl, cardId: x.cardId };
           fire(s, 'F:Countered', { card: s.cards[x.cardId || x.srcId], pid: ctrl, spell: x.kind === 'spell' });
         } break;
         case 'Cleanup': if (p.ClearRemembered) me.fgMem = []; break;
@@ -4698,6 +4710,15 @@
         const cre = bfCards(s).filter((c) => c.ctrl === ctrl && isCreature(s.db, c));
         if (!cre.length) return;
         addPick(s, ctrl, `Mets ${n} marqueur(s) +1/+1 sur une de tes créatures (Breena).`, cre.map((c) => c.id), { op: 'breena', n }, it.key, 0, cre.map((c) => St().cardName(s, c)));
+      }],
+      // Kheru Spellsnatcher : « cast that card without paying its mana cost for as long as it remains exiled »
+      [/^(?:you may )?cast that card without paying its mana cost for as long as it remains exiled\.?$/i, () => {
+        if (it.dry) return;
+        const lc = s.lastCountered;
+        const cc = (lc && s.cards[lc.cardId]) || null;
+        if (!cc) return;
+        cc.mayPlay = Object.assign({ pid: ctrl, until: 'forever', n: 0, land: true, free: true }, cc.mayPlay || {});
+        L(s, ctrl, `§0 (exilée) peut être lancée sans payer son coût, tant qu'elle reste en exil.`, [cc.key]);
       }],
       // The Key to the Vault : regarder les N cartes du dessus, exiler un non-terrain, le lancer gratuitement
       [/^look at that many cards from the top of your library\.?$/i, () => {
