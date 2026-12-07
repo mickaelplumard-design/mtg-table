@@ -3322,5 +3322,18 @@ t('Jin Sakai : attaque seule → Standoff donne l’initiative à l’attaquante
   return kw['double strike'] ? true : 'l’attaquante n’a pas l’initiative';
 });
 
+// 242. Captain America : « … Catch — au début du combat, attacher un équipement » (capacité nommée)
+t('Captain America : attache un équipement au début du combat', () => {
+  const s = H.game(db);
+  const cap = H.add(s, 'A', k('Captain America, First Avenger'), 'battlefield');
+  const eq = H.add(s, 'A', k('Lightning Greaves'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  const it = s.stack[s.stack.length - 1];
+  if (it.nT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: eq }] });
+  H.resolve(s);
+  return s.cards[eq].attachedTo === cap ? true : 'l’équipement n’est pas attaché';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

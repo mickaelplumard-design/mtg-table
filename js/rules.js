@@ -378,7 +378,10 @@
     const sc = fgScript(d, name); const fts = sc.trig; const ok = (p) => fgTOk(sc, p);
     const words = (x) => new Set(fgNorm(x).split(' '));
     const sim =(a, b) => { const A = words(a), B = words(b); let n = 0; for (const w of A) if (B.has(w)) n++; return n / (A.size + B.size - n); };
-    const lines = lines2(text).map((l) => l.replace(/^[A-Z][\w' -]{2,30} — /, '')).filter((l) => /^((?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i.test(l));
+    // « … Catch — At the beginning of combat … » : une capacité nommée peut être précédée d'une ellipse
+    // (« ... » ou « . . . »), que le texte Oracle utilise alors que le script Forge écrit « . . . ».
+    const stripName = (l) => String(l).replace(/^\s*(?:\.{3}|…|\.(?:\s*\.){2,})\s*/, '').replace(/^[A-Z][\w' -]{2,30} — /, '');
+    const lines = lines2(text).map(stripName).filter((l) => /^((?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i.test(l));
     const exact = (l) => { const cond = fgNorm(l.match(/^((?:When|Whenever|At)\b[^,]*?),/i)[1]); return fts.filter((p) => p.TriggerDescription && fgNorm(String(p.TriggerDescription).split(',')[0]) === cond); };
     const used = new Set(); for (const l of lines) exact(l).forEach((p) => used.add(p));
     const out = []; const replaced = new Set();
@@ -3584,7 +3587,7 @@
       if (p.ConditionDefined && !String(p.ConditionDefined).split(' & ').every((x) => FG_DEF.test(x.trim()))) return 'def ' + p.ConditionDefined;
       if (p.OptionalDecider && p.OptionalDecider !== 'You') return 'optionnel ' + p.OptionalDecider;
       if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination || 'Hand') || !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination || 'Graveyard') || (p.Defined && p.Defined !== 'You') || !fgAmountOk(sc, p.Amount))) return 'digUntil';
-      if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered)$/.test(p.Object)) return 'attach ' + p.Object;
+      if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)) return 'attach ' + p.Object;
       if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.BranchConditionSVarCompare))) return 'branch'; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
       if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))))) return 'contrôle';
       if (/^Animate/.test(api) && ((p.Duration && p.Duration !== 'Permanent') || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';

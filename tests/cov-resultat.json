@@ -2,28 +2,14 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1721,
-  "pct": 98.5,
+  "okInDecks": 1723,
+  "pct": 98.6,
   "uniq": 1073,
-  "uniqOk": 1047,
-  "pctUniq": 97.6,
-  "issues": 45
+  "uniqOk": 1049,
+  "pctUniq": 97.8,
+  "issues": 39
  },
  "list": [
-  {
-   "k": "M [déclencheur] that player puts the cards in their hand on the bottom of their library in any order",
-   "decks": 1,
-   "cards": "Teferi's Puzzle Box",
-   "nCards": 1,
-   "ex": "M [déclencheur] that player puts the cards in their hand on the bottom of their library in any order"
-  },
-  {
-   "k": "M [déclencheur] draws that many cards",
-   "decks": 1,
-   "cards": "Teferi's Puzzle Box",
-   "nCards": 1,
-   "ex": "M [déclencheur] draws that many cards"
-  },
   {
    "k": "M repeat this process any number of times",
    "decks": 1,
@@ -65,13 +51,6 @@
    "cards": "Serra's Emissary",
    "nCards": 1,
    "ex": "O As CARDNAME enters, choose a card type."
-  },
-  {
-   "k": "O You and creatures you control have protection from the chosen card type.",
-   "decks": 1,
-   "cards": "Serra's Emissary",
-   "nCards": 1,
-   "ex": "O You and creatures you control have protection from the chosen card type."
   },
   {
    "k": "M [déclencheur] if this is the first time this ability has resolved this turn, reveal cards from the top of your library until you reveal a ",
@@ -116,13 +95,6 @@
    "ex": "O ... Catch — At the beginning of combat on your turn, attach up to one target Equipment you control to CARDNAME."
   },
   {
-   "k": "O CARDNAME has ward {C}, where X is the number of experience counters you have.",
-   "decks": 1,
-   "cards": "Minthara, Merciless Soul",
-   "nCards": 1,
-   "ex": "O CARDNAME has ward {X}, where X is the number of experience counters you have."
-  },
-  {
    "k": "M fuse",
    "decks": 1,
    "cards": "Wear // Tear",
@@ -135,20 +107,6 @@
    "cards": "Jin Sakai, Ghost of Tsushima",
    "nCards": 1,
    "ex": "M [déclencheur] if no other creatures are attacking that player, choose one —"
-  },
-  {
-   "k": "M [déclencheur] • Standoff — It gains double strike until end of turn",
-   "decks": 1,
-   "cards": "Jin Sakai, Ghost of Tsushima",
-   "nCards": 1,
-   "ex": "M [déclencheur] • Standoff — It gains double strike until end of turn"
-  },
-  {
-   "k": "M [déclencheur] • Ghost — It can't be blocked this turn",
-   "decks": 1,
-   "cards": "Jin Sakai, Ghost of Tsushima",
-   "nCards": 1,
-   "ex": "M [déclencheur] • Ghost — It can't be blocked this turn"
   },
   {
    "k": "M [déclencheur] if there are N or more chorus counters on CARDNAME, you may cast the discarded card without paying its mana cost",
