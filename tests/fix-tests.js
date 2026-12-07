@@ -3102,8 +3102,8 @@ t('Ciblage : base allégée fusionnée (cas de la vraie partie)', () => {
   db[K] = { key: K, name: 'Bête test', type: 'Creature — Bear', cost: '{1}{G}', power: '2', toughness: '2', colors: 'G', cmc: 2, text: '' };
   const full = { [K]: db[K] };
   const slim = { [K]: { key: K, name: 'Bête test', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2' } };
-  const s = H.game(slim);
-  s.db = Object.assign({}, s.db || {}, full); // ce que fait onState()
+  MT.Rules.setCards(full); // ce que fait onState() : base complète enregistrée côté moteur
+  const s = H.game(slim);  // état allégé, comme celui envoyé par le moteur en partie
   const cre = H.add(s, 'A', K, 'battlefield');
   const put = H.add(s, 'A', k('Forest'), 'hand');
   const txt = "Destroy target artifact or creature. It can't be regenerated.";

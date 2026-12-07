@@ -360,6 +360,7 @@
     // (type, texte, coût). Sans ça, V.db ne contient que des fiches allégées : les types sont
     // vides, donc aucun sort ciblé ne trouve de cible légale.
     if (V && DB) V.db = Object.assign({}, V.db || {}, DB);
+    try { MT.Rules.setCards && MT.Rules.setCards(DB); } catch (e) { /* base indisponible : le moteur garde sa fiche */ }
     try { hideMenu(); } catch (e) { /* le menu ne survit pas à un changement d'état */ }
     if (net && net.isHost && net.viewPid) PID = net.viewPid; else if (!(net && net.isHost)) PID = sessionStorage.getItem('mt.pid') || PID;
     { const m = V.mind; const me0 = PID; // contrôle d'un autre joueur : on passe sur ses cartes au début, bouton pour revenir à soi

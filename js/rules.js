@@ -1274,7 +1274,25 @@
     cache[kt] = r; return r;
   }
   const num = (v) => { const n = parseInt(v, 10); return isNaN(n) ? 0 : n; };
-  const isType = (db, c, t) => new RegExp('\\b' + t + '\\b').test(info(db, c).type);
+  // Base de cartes de référence (celle de l'interface : nom, type, texte…). L'état envoyé au moteur
+  // peut ne contenir que des fiches allégées (sans type) : on complète alors avec celle-ci.
+  let EXTDB = {};
+  function setCards(db) { EXTDB = db || {}; }
+  const fullDb = (db, key) => {
+    const a = (db || {})[key]; if (a && a.type) return db;
+    if (EXTDB[key] && (!a || !a.type)) return Object.assign({}, db || {}, EXTDB);
+    return db;
+  };
+  const isType = (db, c, t) => new RegExp('\\b' + t + '\\b').test(info(fullDb(db, c && (c.copyOf || c.key)), c).type);
+  // Type brut d'une carte, sans passer par info() ni son cache : cherche la fiche complète si besoin
+  const typeOfCard = (db, c) => {
+    if (!c) return '';
+    if (c.faceDown) return 'Creature';
+    const key = c.copyOf || c.key;
+    const a = (db || {})[key] || {};
+    const d = a.type ? a : (EXTDB[key] || a);
+    return String(d.type || d.typeFr || d.typeLine || '');
+  };
   const isCreature = (db, c) => isType(db, c, 'Creature');
   // Permanents en jeu (sans ceux « hors phase », traités comme s'ils n'existaient pas)
   function bfCards(s) { const out = []; for (const pid of s.order) for (const id of s.players[pid].zones.battlefield) if (s.cards[id] && s.cards[id].key && !s.cards[id].phased) out.push(s.cards[id]); return out; }
@@ -2058,9 +2076,7 @@
       // Type normalisé en anglais : la base du site peut renvoyer les types en français (« Créature », « Artefact »…),
       // auquel cas aucune comparaison ne correspondait et le sort n'avait jamais de cible.
       // Type déduit avec le même prédicat que le reste du moteur (info().type est vide sur ces cartes)
-      const ty = c.faceDown ? 'creature'
-        : (PTYPES.filter((t) => isType(s.db, c, t)).join(' ').toLowerCase()
-           || normTy(typeStringOf(s.db[c.key]) || typeStringOf(info(s.db, c))));
+      const ty = c.faceDown ? 'creature' : normTy(typeOfCard(s.db, c));
       const isPerm = PTYPES.some((t) => ty.includes(t.toLowerCase()));
       if (!isPerm) return false;
       for (const t of PTYPES) if (new RegExp('\\bnon' + t + '\\b').test(d) && ty.includes(t)) return false;
@@ -9739,8 +9755,11 @@
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
     onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); },    cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),
     cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands,
-    cardTypes: (s, c) => (c && c.faceDown) ? 'Creature'
-      : (PTYPES.filter((t) => isType(s.db, c, t)).join(' ') || normTy(typeStringOf(s.db[c.key]))),
+    setCards,
+    cardTypes: (s, c) => {
+      const ty = typeOfCard(s.db, c);
+      return PTYPES.filter((t) => new RegExp('\\b' + t + '\\b').test(ty)).join(' ') || normTy(ty);
+    },
     tgtDbg: (s, pid, sid) => {
       const it = (s.stack || []).find((x) => x.sid === sid); if (!it) return ['objet absent'];
       const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = ['texte=' + String(txt).slice(0, 60)];
