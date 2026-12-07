@@ -308,7 +308,7 @@ button.disabled { opacity: .55; }
 #handCards::-webkit-scrollbar-track { background: transparent; }
 #handCards::-webkit-scrollbar-thumb { background: #4a5568; border-radius: 6px; }
 #handCards::-webkit-scrollbar-thumb:hover { background: #5c6b82; }
-#handCards .card { position: relative; flex: none; margin-right: -14px; transition: transform .1s, margin .1s; }
+#handCards .card { position: relative; flex: none; margin-right: 4px; transition: transform .1s, margin .1s; }
 #handCards .card:hover { transform: translateY(-10px); z-index: 5; margin-right: 2px; }
 .opp-hand { display: inline-flex; gap: 2px; }
 .opp-hand .mini { width: 12px; height: 17px; border-radius: 2px; background: #3c2a6b; border: 1px solid #c3802f88; }
@@ -453,7 +453,8 @@ h1.brand img { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 3px 
 /* Cartes jouables depuis une autre zone (cimetière, exil, dessus de bibliothèque) : à droite de la main */
 #handCards .alt-zone { display: flex; align-items: flex-end; flex: none; margin-left: 30px; padding: 4px 8px 0 18px; border-left: 2px dashed rgba(255,255,255,.28); position: relative; }
 #handCards .alt-zone::before { content: 'Hors main'; position: absolute; top: -4px; left: 8px; font-size: 10px; color: var(--muted, #9aa); letter-spacing: .5px; text-transform: uppercase; }
-#handCards .alt-zone .card { opacity: .55; filter: saturate(.6); outline: 1px dashed rgba(255,255,255,.45); outline-offset: 1px; }
+#handCards .alt-zone .card { opacity: .55; filter: saturate(.6); outline: 1px dashed rgba(255,255,255,.45); outline-offset: 1px; margin-right: 6px; }
+#handCards .alt-zone { gap: 2px; }
 #handCards .alt-zone .altcost { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,.75); color: #ffd76a;
   font-size: 10px; padding: 1px 4px; border-radius: 5px; z-index: 3; }
 #handCards .alt-zone .card.playable { opacity: .72; }
