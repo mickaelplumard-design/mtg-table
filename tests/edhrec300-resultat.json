@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5151,
- "bad": 1467,
+ "ok": 5157,
+ "bad": 1461,
  "noforge": 0,
  "causes": {
   "airbend up to one other target creature or spell": {
@@ -4592,10 +4592,6 @@
    "cards": 1,
    "decks": 2
   },
-  "create a Mutagen token": {
-   "cards": 5,
-   "decks": 5
-  },
   "When the twelfth hour counter is put on ~, shuffle your hand and grave": {
    "cards": 1,
    "decks": 1
@@ -4797,14 +4793,6 @@
    "decks": 4
   },
   "create a tapped Mutavault token": {
-   "cards": 1,
-   "decks": 1
-  },
-  "create X Mutagen tokens": {
-   "cards": 1,
-   "decks": 1
-  },
-  "Activated abilities of artifact tokens you control cost {N} less to ac": {
    "cards": 1,
    "decks": 1
   },
@@ -7211,10 +7199,6 @@
   "Land cards in your graveyard have dredge N.": {
    "cards": 1,
    "decks": 2
-  },
-  "create a Mutagen token for each +N/+N counter on it": {
-   "cards": 1,
-   "decks": 1
   },
   "copy target activated or triggered ability you control from another le": {
    "cards": 1,
@@ -15980,21 +15964,6 @@
    ]
   },
   {
-   "name": "Michelangelo, Mutant BFF",
-   "n": 1,
-   "iss": [
-    "create a Mutagen token",
-    "create a Mutagen token"
-   ]
-  },
-  {
-   "name": "Michelangelo, Weirdness to 11",
-   "n": 1,
-   "iss": [
-    "create a Mutagen token"
-   ]
-  },
-  {
    "name": "Midnight Clock",
    "n": 1,
    "iss": [
@@ -16127,14 +16096,6 @@
    "n": 1,
    "iss": [
     "create a tapped Mutavault token"
-   ]
-  },
-  {
-   "name": "Mutagen Man, Living Ooze",
-   "n": 1,
-   "iss": [
-    "create X Mutagen tokens",
-    "Activated abilities of artifact tokens you control cost {N} less to ac"
    ]
   },
   {
@@ -17017,13 +16978,6 @@
    ]
   },
   {
-   "name": "Raphael, the Muscle",
-   "n": 1,
-   "iss": [
-    "create a Mutagen token"
-   ]
-  },
-  {
    "name": "Raphael, the Nightwatcher",
    "n": 1,
    "iss": [
@@ -17746,13 +17700,6 @@
    ]
   },
   {
-   "name": "Splinter, the Mentor",
-   "n": 1,
-   "iss": [
-    "create a Mutagen token"
-   ]
-  },
-  {
    "name": "Split Decision",
    "n": 1,
    "iss": [
@@ -18324,14 +18271,6 @@
    "iss": [
     "choose target opponent",
     "you get an amount of {E} equal to the number of nonbasic lands that pl"
-   ]
-  },
-  {
-   "name": "The Ooze",
-   "n": 1,
-   "iss": [
-    "create a Mutagen token for each +N/+N counter on it",
-    "create a Mutagen token"
    ]
   },
   {

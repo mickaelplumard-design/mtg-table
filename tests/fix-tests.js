@@ -4318,5 +4318,17 @@ t('Storied : histoire durable à partir de trois permanents éligibles', () => {
   return true;
 });
 
+// 301. Jeton nommé « Mutagen » : créé par le script Forge (TokenScript c_a_mutagen_sac) et par le texte
+t('Mutagen : jeton artefact créé à l’arrivée de Michelangelo', () => {
+  const s = H.game(db);
+  const c = H.add(s, 'A', k('Michelangelo, Mutant BFF'), 'hand');
+  MT.State._.moveCard(s, 'A', c, { zone: 'battlefield' }, true);
+  H.resolve(s);
+  const toks = s.players.A.zones.battlefield.map((i) => s.cards[i]).filter((x) => x && x.token);
+  if (!toks.length) return 'aucun jeton créé';
+  const d = s.db[toks[0].key] || {};
+  return /Artifact/i.test(String(d.type || '')) ? true : 'type du jeton : ' + d.type;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -3625,6 +3625,9 @@
   // Jetons nommés définis par un script Forge (TokenScript$ <nom>) : le jeton n'est pas décrit par
   // la chaîne « w_1_1_soldier » mais par un nom seul. On les déclare ici, texte compris.
   const FG_NAMED_TOKENS = {
+    // Mutagen (TMNT) : artefact incolore, {1}{T} sacrifiable pour un marqueur +1/+1
+    c_a_mutagen_sac: { name: 'Mutagen', nameFr: 'Mutagène', colors: 'C', type: 'Token Artifact', typeFr: 'Jeton artefact',
+      text: '{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery.' },
     contract: { name: 'Contract', nameFr: 'Contrat', colors: 'W', type: 'Token Enchantment — Aura', typeFr: 'Jeton enchantement — aura',
       text: 'Enchant creature\nWhenever enchanted creature attacks, it gets +2/+0 until end of turn if it\'s attacking one of your opponents. Otherwise, its controller loses 2 life.' },
   };
@@ -5202,6 +5205,16 @@
         const c = m[1] === 'target creature' ? tCard() : m[1] === 'CARDNAME' ? self() : m[1] === 'that creature' ? (it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard() : itCard();
         if (!c) return false; c.skipUntap = (c.skipUntap || 0) + 1;
         L(s, ctrl, `§0 ne se dégagera pas lors de la prochaine étape de dégagement de son contrôleur.`, [c.key]);
+      }],
+      // « Create a Mutagen token » et autres jetons nommés : le nom du texte renvoie au script Forge du jeton
+      [/^create (a|an|one|two|three|\d+) (mutagen) tokens?\.?$/i, (m) => {
+        const NM = { mutagen: 'c_a_mutagen_sac' };            // jeton nommé -> script (liste explicite)
+        const key = NM[String(m[2]).toLowerCase()]; if (!key) return false;
+        const n = ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[String(m[1]).toLowerCase()] || parseInt(m[1], 10) || 1;
+        const before = new Set(Object.keys(s.cards)); makeTokens(s, ctrl, fgToken(key), n, false);
+        lastTok = Object.keys(s.cards).filter((id) => !before.has(id) && s.cards[id].token);
+        L(s, ctrl, `${n} jeton(s) ${m[2]} créé(s).`, [], 'sys');
+        return true;
       }],
       // « Clash with an opponent » (texte) : même mécanique que l'API Forge ; le résultat sert aux « if you win » suivants
       [/^clash with an opponent\.?$/i, () => {
