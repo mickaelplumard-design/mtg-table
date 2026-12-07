@@ -2574,6 +2574,7 @@
     const box = $('#modal');
     if (modal.type === 'targets') {
       if (!targeting) { closeModal(); return; }
+      try {
       const cands = MT.Rules.tgtCands(V, PID, targeting.sid); const sel = (x) => targeting.list.some((y) => JSON.stringify(y) === JSON.stringify(x));
       const who = (c) => { const ctl = V.players[c.ctrl], own = V.players[c.owner]; return `à ${esc(ctl ? ctl.name : '?')}${own && c.owner !== c.ctrl ? ` <span class="muted">(propriétaire : ${esc(own.name)})</span>` : ''}`; };
       const pl = cands.filter((x) => x.pid), cs = cands.filter((x) => x.id && V.cards[x.id]), st = cands.filter((x) => x.sid).map((x) => [x, V.stack.find((o) => o.sid === x.sid)]);
@@ -2605,6 +2606,14 @@
       if (qi) { qi.oninput = () => { modal.tq = qi.value; renderModal(); }; if (document.activeElement && document.activeElement.id === 'tgQ') { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } }
       box.querySelectorAll('[data-tta]').forEach((b) => { b.onclick = () => { modal.tTy = b.dataset.tta === 'valid' ? 'valid' : b.dataset.tta; renderModal(); }; });
       box.querySelectorAll('[data-ttc]').forEach((b) => { b.onclick = () => { modal.tCtrl = modal.tCtrl === b.dataset.ttc ? null : b.dataset.ttc; renderModal(); }; });
+      } catch (e) { // repli minimal : la fenêtre doit toujours proposer les cibles
+        const cands2 = MT.Rules.tgtCands(V, PID, targeting.sid) || [];
+        const list2 = cands2.filter((x) => x.id && V.cards[x.id]);
+        box.innerHTML = `<div class="mh"><h3>🎯 Cibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3><button data-close>Annuler</button></div>
+          <div class="mb"><div class="muted" style="font-size:11px">Fenêtre simplifiée (${esc(e.message)})</div>
+          <div class="row">${list2.map((x) => `<button class="${targeting.list.some((y) => y.id === x.id) ? 'primary' : 'ghost'}" data-tgc='${esc(JSON.stringify(x))}'>${esc(cname(V.cards[x.id].key))}</button>`).join('') || '<span class="muted">Aucune cible légale.</span>'}</div>
+          <div class="row" style="margin-top:8px"><button class="primary" data-tgok>Valider</button><button data-tgnone>Sans cible</button></div></div>`;
+      }
       return;
     }
     if (modal.type === 'zone') {
