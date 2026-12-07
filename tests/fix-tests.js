@@ -2615,5 +2615,17 @@ t('Don Andres : bonus seulement aux créatures non possédées', () => {
     : `volée ${p1.p}/${p1.t}, mienne ${p2.p}/${p2.t}, menace=${!!kw.menace}`;
 });
 
+// 196. Gitrog : sacrifie un terrain, sinon il est sacrifié
+t('The Gitrog Monster : sacrifie un terrain pour se sauver', () => {
+  const s = H.game(db);
+  const gm = H.add(s, 'A', k('The Gitrog Monster'), 'battlefield');
+  const land = H.add(s, 'A', k('Forest'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[gm].key, targets: [] }, 'sacrifice CARDNAME unless you sacrifice a land.', s.cards[gm]);
+  const ch = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'gitrogLand');
+  if (!ch) return 'aucun choix de terrain';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: land });
+  return H.zone(s, land) === 'graveyard' && H.zone(s, gm) === 'battlefield' ? true : `terrain=${H.zone(s, land)}, gitrog=${H.zone(s, gm)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

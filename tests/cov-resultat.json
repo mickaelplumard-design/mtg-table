@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1696,
+  "okInDecks": 1697,
   "pct": 97.1,
   "uniq": 1073,
-  "uniqOk": 1022,
-  "pctUniq": 95.2,
-  "issues": 74
+  "uniqOk": 1023,
+  "pctUniq": 95.3,
+  "issues": 73
  },
  "list": [
   {
@@ -520,13 +520,6 @@
    "cards": "Moraug, Fury of Akoum",
    "nCards": 1,
    "ex": "O Each creature you control gets +1/+0 for each time it has attacked this turn."
-  },
-  {
-   "k": "M [déclencheur] sacrifice CARDNAME unless you sacrifice a land",
-   "decks": 1,
-   "cards": "The Gitrog Monster",
-   "nCards": 1,
-   "ex": "M [déclencheur] sacrifice CARDNAME unless you sacrifice a land"
   }
  ]
 }

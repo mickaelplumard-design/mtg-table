@@ -542,15 +542,5 @@
   "meca": false,
   "stat": true,
   "ex": "M [déclencheur] at the beginning of that combat, untap all creatures y"
- },
- {
-  "deck": "Coquefoyer, la Semence de monde",
-  "name": "The Gitrog Monster",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] sacrifice CARDNAME unless you sacrifice a land"
  }
 ]

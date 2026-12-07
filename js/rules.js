@@ -4810,6 +4810,20 @@
       // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
       [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
       [/^as cardname enters, choose a player\.?$/i, () => {}], // Stuffy Doll : traité à l'arrivée (onEnter)
+      // The Gitrog Monster : « sacrifice CARDNAME unless you sacrifice a land »
+      [/^sacrifice cardname unless you sacrifice a land\.?$/i, () => {
+        if (it.dry) return;
+        const me0 = self(); if (!me0) return false;
+        const lands = bfCards(s).filter((c) => c.ctrl === ctrl && isType(s.db, c, 'Land') && c.id !== me0.id);
+        if (!lands.length) {
+          St().moveCard(s, me0.owner, me0.id, { zone: 'graveyard' }, true);
+          fire(s, 'F:Sacrificed', { pid: ctrl, card: me0 });
+          L(s, ctrl, `Aucun terrain à sacrifier : §0 est sacrifié.`, [me0.key]);
+          return;
+        }
+        addPick(s, ctrl, `Sacrifier un terrain (sinon ${St().cardName(s, me0)} est sacrifié) ?`, lands.map((c) => c.id).concat(['__none']),
+          { op: 'gitrogLand', card: me0.id }, it.key, 0, lands.map((c) => St().cardName(s, c)).concat(['Ne pas sacrifier de terrain']));
+      }],
       // Ink-Eyes : ramener une carte de créature du cimetière du joueur défenseur sous ton contrôle
       [/^put target creature card from that player['’]s graveyard onto the battlefield under your control\.?$/i, () => {
         if (it.dry) return;
@@ -7272,6 +7286,17 @@
         cc.ctrl = ch.pid; cc.tapped = true; cc.sick = false;
         if (s.combat) { s.combat.attackers[cc.id] = o.who; }
         L(s, ch.pid, `§0 arrive engagée et attaque ${pn(s, o.who)} (Zara).`, [cc.key]);
+      }
+      return true;
+    }
+    if (o.op === 'gitrogLand') { // Gitrog : terrain sacrifié, sinon le monstre l'est
+      const cc = o.card ? s.cards[o.card] : null;
+      if (value && value !== '__none' && s.cards[value]) {
+        const ld = s.cards[value]; St().moveCard(s, ld.owner, ld.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid: ch.pid, card: ld });
+        L(s, ch.pid, `§0 est sacrifié : le monstre est épargné.`, [ld.key]);
+      } else if (cc) {
+        St().moveCard(s, cc.owner, cc.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid: ch.pid, card: cc });
+        L(s, ch.pid, `§0 est sacrifié (pas de terrain sacrifié).`, [cc.key]);
       }
       return true;
     }
