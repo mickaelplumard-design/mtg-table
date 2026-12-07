@@ -2338,5 +2338,29 @@ t('Key to the Vault : exile un non-terrain et autorise son lancer gratuit', () =
   return ex.length === 1 && ex[0].mayPlay.free ? true : `cartes exilées lançables = ${ex.length}`;
 });
 
+// 175. The Ozolith : marqueurs LKI repris d'une créature qui quitte le champ
+t('The Ozolith : reprend les marqueurs d’une créature qui quitte le champ', () => {
+  const s = H.game(db);
+  const oz = H.add(s, 'A', k('The Ozolith'), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[cre].counters = { '+1/+1': 2 };
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[oz].key, targets: [{ id: cre }] }, 'destroy target creature', s.cards[oz]);
+  H.resolve(s);
+  const got = (s.cards[oz].counters || {})['+1/+1'] || 0;
+  return got === 2 ? true : `marqueurs sur l'Ozolith = ${got}`;
+});
+
+// 176. Kheru : la carte contrecarrée devient lançable gratuitement depuis l'exil
+t('Kheru : le sort contrecarré peut être lancé gratuitement depuis l’exil', () => {
+  const s = H.game(db);
+  const kh = H.add(s, 'A', k('Kheru Spellsnatcher'), 'battlefield');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'exile');
+  s.lastCountered = { pid: 'A', cardId: bolt };
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[kh].key, targets: [] },
+    'cast that card without paying its mana cost for as long as it remains exiled', s.cards[kh]);
+  const mp = s.cards[bolt].mayPlay || {};
+  return mp.free === true && mp.until === 'forever' ? true : `mayPlay=${JSON.stringify(mp)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -287,7 +287,8 @@
         if (x === 'untapped') return !c.tapped;
         if (x === 'FullyUnlocked') return !!(c.doors && c.doors[0] && c.doors[1]);
         if (x === 'IsSuspected') return !!c.suspected; if (x === 'IsSolved') return !!c.solved; if (x === 'IsPrepared') return !!c.prepared;
-        if (x === 'HasCounters') return Object.values(c.counters || {}).some((v) => v > 0);
+        // LKI : une carte qui vient de quitter le champ a ses marqueurs dans lastCounters (The Ozolith)
+        if (x === 'HasCounters') return Object.values(c.counters || {}).some((v) => v > 0) || Object.values(c.lastCounters || {}).some((v) => v > 0);
         if (x === 'StrictlySelf') return c.id === src.id;
         if (x === 'greatestPower') { const mx = Math.max(...bfCards(s).filter((o) => isCreature(s.db, o)).map((o) => pt(s, o).p)); return isCreature(s.db, c) && pt(s, c).p >= mx; }
         if (x === 'ChosenType' || x === 'IsNotChosenType') { const T = src && s.cards[src.id] && s.cards[src.id].chosenType; const has = !!T && (new RegExp('\\b' + T + '\\b', 'i').test(i.type) || !!kwOf(s, c).changeling); return x === 'ChosenType' ? has : !has; }
