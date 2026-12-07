@@ -906,6 +906,8 @@
         out.push({ scope: 'player', noGyEnter: true }); // Soulless Jailer
       } else if (/^Players can't cast noncreature spells from graveyards or exile\.?$/i.test(l)) {
         out.push({ scope: 'player', noGyCast: true }); // Soulless Jailer
+      } else if ((m = l.match(/^Abilities you activate that aren't mana abilities cost \{(\d+)\} less to activate\.?$/i))) {
+        out.push({ scope: 'self', costLessAbil: +m[1] }); // Zirda, the Dawnwaker
       } else if ((m = l.match(/^Spells you cast that target a creature cost \{(\d+)\} less to cast\.?$/i))) {
         out.push({ scope: 'self', costLessTgtCreature: +m[1] }); // Killian, Ink Duelist
       } else if ((m = l.match(/^Each creature you control but don't own gets \+(\d+)\/\+(\d+), has ([a-z]+) and ([a-z]+), and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
@@ -2440,7 +2442,10 @@
     }
     if (kind === 'crew') return { ok: false };
     const cost = kind === 'foretell' ? '{2}' : m.cost;
-    const plan = planPay(s, pid, cost, 0, 0);
+    // « Abilities you activate that aren't mana abilities cost {N} less » (Zirda, the Dawnwaker)
+    let abilRed = 0;
+    if (!/\bMana\b/.test(String(kind || ''))) for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.costLessAbil) abilRed -= st.costLessAbil;
+    const plan = planPay(s, pid, cost, 0, abilRed);
     if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost}.` };
     return { ok: true, plan, cost };
   }

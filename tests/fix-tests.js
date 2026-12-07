@@ -2676,5 +2676,19 @@ t('Killian : sort ciblant une créature moins cher de {2}', () => {
   return H.zone(s, mur) !== 'hand' ? true : `sort non lancé (reste en main, coût {1}{B}{B} non réduit)`;
 });
 
+// 201. Zirda : les capacités activées coûtent {2} de moins
+t('Zirda : capacité à {1} activable sans mana', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Zirda, the Dawnwaker'), 'battlefield');
+  const ng = H.add(s, 'A', k('Nesting Grounds'), 'battlefield');
+  const a = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  s.cards[a].counters = { '+1/+1': 1 };
+  H.act(s, 'A', { type: 'activate', id: ng, idx: 0, targets: [{ id: a }, { id: b }] });
+  const lg = H.log(s, 4).join(' | ');
+  // sans Zirda, {1} est impayable sans mana : l'activation doit donc être refusée
+  return /active Nesting Grounds/.test(lg) ? true : `activation refusée : ${lg.slice(-110)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
