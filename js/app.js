@@ -942,9 +942,6 @@
     drawArrows();
     if (modal && !modal.static) renderModal();
     autoUI();
-    // Le menu (Jetons, Dés, Trier…) vit dans la colonne de droite, sous la pile Commandant
-    { const zc = document.getElementById('myZcol'); const tl = document.querySelector('#handBar .tools');
-      if (zc && tl && tl.parentElement !== zc) zc.appendChild(tl); }
   }
 
   function renderLog() {
