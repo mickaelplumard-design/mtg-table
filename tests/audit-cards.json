@@ -108,16 +108,6 @@
   "ex": "O Abilities you activate that aren't mana abilities cost {2} less to a"
  },
  {
-  "deck": "Solo Leveling : Sefris",
-  "name": "Likeness Looter",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [capacité] CARDNAME becomes a copy of target creature card in your g"
- },
- {
   "deck": "Kelsien - Dégâts Mortels",
   "name": "Thornbite Staff",
   "nfrag": 1,

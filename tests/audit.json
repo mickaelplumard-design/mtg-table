@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1697,
-  "pct": 97.1,
+  "okInDecks": 1698,
+  "pct": 97.2,
   "uniq": 1073,
-  "uniqOk": 1023,
-  "pctUniq": 95.3,
-  "issues": 73
+  "uniqOk": 1024,
+  "pctUniq": 95.4,
+  "issues": 72
  },
  "decks": [
   {
@@ -136,15 +136,7 @@
   {
    "commander": "Solo Leveling : Sefris",
    "cards": 90,
-   "probs": [
-    {
-     "name": "Likeness Looter",
-     "n": 1,
-     "bad": [
-      "M [capacité] CARDNAME becomes a copy of target creature card in your graveyard with mana value X, except it has flying and this ability"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Kelsien - Dégâts Mortels",

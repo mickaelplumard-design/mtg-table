@@ -4810,6 +4810,15 @@
       // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
       [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
       [/^as cardname enters, choose a player\.?$/i, () => {}], // Stuffy Doll : traité à l'arrivée (onEnter)
+      // Likeness Looter : devient une copie d'une carte de créature du cimetière, avec le vol et ses capacités
+      [/^cardname becomes a copy of target creature card in your graveyard with mana value x, except it has flying and (?:this|its) ability/i, () => {
+        if (it.dry) return;
+        const me0 = self(); const tg = (it.targets && it.targets[0] && s.cards[it.targets[0].id]) || null;
+        if (!me0 || !tg) return false;
+        me0.copyOf = tg.copyOf || tg.key;
+        me0.kwTemp = Object.assign({}, me0.kwTemp, { flying: true });
+        L(s, ctrl, `§0 devient une copie de ${St().cardName(s, tg)} (elle garde le vol et ses capacités).`, [me0.key]);
+      }],
       // The Gitrog Monster : « sacrifice CARDNAME unless you sacrifice a land »
       [/^sacrifice cardname unless you sacrifice a land\.?$/i, () => {
         if (it.dry) return;

@@ -2627,5 +2627,17 @@ t('The Gitrog Monster : sacrifie un terrain pour se sauver', () => {
   return H.zone(s, land) === 'graveyard' && H.zone(s, gm) === 'battlefield' ? true : `terrain=${H.zone(s, land)}, gitrog=${H.zone(s, gm)}`;
 });
 
+// 197. Likeness Looter : devient une copie d'une créature du cimetière
+t('Likeness Looter : devient une copie, garde le vol', () => {
+  const s = H.game(db);
+  const ll = H.add(s, 'A', k('Likeness Looter'), 'battlefield');
+  const dead = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[ll].key, targets: [{ id: dead }] },
+    'CARDNAME becomes a copy of target creature card in your graveyard with mana value X, except it has flying and this ability.', s.cards[ll]);
+  const c = s.cards[ll];
+  const vol = !!(MT.Rules._fg.kwOf(s, c).flying);
+  return c.copyOf === s.cards[dead].key && vol ? true : `copyOf=${c.copyOf}, vol=${vol}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

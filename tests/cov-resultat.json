@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1697,
-  "pct": 97.1,
+  "okInDecks": 1698,
+  "pct": 97.2,
   "uniq": 1073,
-  "uniqOk": 1023,
-  "pctUniq": 95.3,
-  "issues": 73
+  "uniqOk": 1024,
+  "pctUniq": 95.4,
+  "issues": 72
  },
  "list": [
   {
@@ -128,13 +128,6 @@
    "cards": "Zirda, the Dawnwaker",
    "nCards": 1,
    "ex": "O Abilities you activate that aren't mana abilities cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana."
-  },
-  {
-   "k": "M [capacité] CARDNAME becomes a copy of target creature card in your graveyard with mana value X, except it has flying and this ability",
-   "decks": 1,
-   "cards": "Likeness Looter",
-   "nCards": 1,
-   "ex": "M [capacité] CARDNAME becomes a copy of target creature card in your graveyard with mana value X, except it has flying and this ability"
   },
   {
    "k": "O Equipped creature has \"{C}, {C}: CARDNAME deals N damage to any target\" and \"Whenever a creature dies, untap CARDNAME.\"",
