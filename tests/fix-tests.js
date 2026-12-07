@@ -2959,5 +2959,21 @@ t('Station : choix de la créature à engager', () => {
   return ok ? true : `engagée c1=${s.cards[c1].tapped}, c2=${s.cards[c2].tapped}, charges=${s.cards[st].counters.charge}`;
 });
 
+// 221. Ixidor : les créatures face cachée ont +1/+1
+t('Ixidor : +1/+1 aux créatures face cachée seulement', () => {
+  const IX = 'test:ixidor';
+  db[IX] = { key: IX, name: 'Ixidor, Reality Sculptor', nameFr: 'Ixidor', type: 'Legendary Creature — Wizard', typeFr: null,
+    cost: '{3}{U}{U}', power: '3', toughness: '4', colors: 'U', cmc: 5, text: 'Face-down creatures get +1/+1.' };
+  const s = H.game(db);
+  H.add(s, 'A', IX, 'battlefield');
+  const fd = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[fd].faceDown = true;
+  const fu = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const st = (MT.Rules._fg.parseStatics('Face-down creatures get +1/+1.') || [])[0];
+  const ok1 = st && st.faceDownOnly && st.p === 1 && st.t === 1;
+  const ok2 = !!(s.cards[fd].faceDown && !s.cards[fu].faceDown);
+  return ok1 && ok2 ? true : `statique=${JSON.stringify(st)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

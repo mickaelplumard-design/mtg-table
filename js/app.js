@@ -700,7 +700,8 @@
       else if (selBlocker && V.cards[selBlocker] && mineAtk.includes(id) && R().canBlockAtt(S, V.cards[selBlocker], c)) cls.push('canblk');
     }
     if (selBlocker === id || (targeting && targeting.list.some((x) => x.id === id))) cls.push('sel');
-    if (targeting && where === 'bf') cls.push('targetable');
+    const onlySpell = !!(targeting && targeting.onlySpell);
+    if (targeting && where === 'bf' && !onlySpell) cls.push('targetable'); // « copier un sort éphémère/rituel » : pas les permanents
     let style = '';
     if (where === 'bf') {
       const pos = bfPos(c, id);
@@ -779,7 +780,7 @@
   const KW_SKIP = new Set(['Rituel', 'Éphémère', 'Créature', 'Artefact', 'Enchantement', 'Planeswalker', 'Bataille', 'Terrain', 'Terrain de base', 'Permanent', 'Sort', 'Pile', 'Priorité', 'Cible', 'Champ de bataille', 'Cimetière', 'Bibliothèque', 'Zone de commandement', 'Commandant', 'Identité de couleur', 'Valeur de mana', 'Mana incolore', 'Réserve de mana', 'Mulligan', 'Force / endurance', 'Blessures', 'Mourir', 'Détruire', 'Renvoyer', 'Défausser', 'Révéler', 'Propriétaire / contrôleur', 'Copie', 'Défaite', 'Jeton', 'Légendaire', 'Engager / dégager', 'Sacrifier', 'Exiler', 'Contrecarrer', 'Mal d’invocation', 'Aura', 'Saga', 'Véhicule', 'Initiative (Undercity)', 'Blessures de commandant', 'Taxe de commandant', 'Loyauté', 'Double face / transformer', 'Face cachée', 'Marqueur +1/+1', 'Marqueur -1/-1']);
   const KW_LEX = { 'Protection (ward)': 'Parade', 'Ne peut pas être bloquée': null, 'Bouclier de régénération': 'Régénération', 'Flétrissure': null };
   function kwBubblesHTML(key, c) {
-    const d = DB[key]; const LEX = (lexEntries().rows || MT.LEXICON || []); if (!d) return '';
+    const d = DB[key]; const LEX = MT.LEXICON || []; if (!d) return '';
     const byFr = new Map(LEX.map((x) => [x[0], x]));
     const out = new Map(); // nom → { desc, granted }
     const text = (c ? R().info(DB, c).text : d.text) || '';
@@ -1540,7 +1541,8 @@
     if (bottomLeft && V.turn && V.turn.step !== 'mulligan') bottomLeft = null;
   }
   function startTargeting(it) {
-    targeting = { sid: it.sid, n: it.nT || 1, list: [], name: cname(it.key) };
+    const tx = String(it.text || '');
+    targeting = { sid: it.sid, n: it.nT || 1, list: [], name: cname(it.key), onlySpell: /copy target (?:instant or sorcery |instant |sorcery )?spell/i.test(tx) };
     renderGame();
     if (!modal) openModal({ type: 'targets' }); // fenêtre des cibles possibles (on peut aussi cliquer sur le plateau)
   }

@@ -931,6 +931,10 @@
       if ((m = l.match(/^Each (legendary|token) creature you control gets ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', sub: m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(), p: +m[2], t: +m[3], kw: [] }); continue; }
       if ((m = l.match(/^(Other )?creatures you control with (\w+) get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', other: !!m[1], withKw: m[2].toLowerCase(), p: +m[3], t: +m[4], kw: [] }); continue; }
       const color = (w) => /^(white|blue|black|red|green|colorless|multicolored|nontoken|token|attacking|blocking|tapped|untapped|legendary)$/i.test(w || '');
+      if ((m = l.match(/^Face-down creatures get ([+-]\d+)\/([+-]\d+)$/i))) {
+        out.push({ scope: 'all', p: +m[1], t: +m[2], kw: [], faceDownOnly: true }); // Ixidor, Reality Sculptor
+        continue;
+      }
       if ((m = l.match(/^(Other )?(?:([A-Za-z-]+) )?creatures you control get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?$/i))) {
         if (!color(m[2])) out.push({ scope: 'you', other: !!m[1], sub: m[2] || null, p: +m[3], t: +m[4], kw: m[5] ? kwList(m[5]) : [] });
       } else if ((m = l.match(/^(Other )?(?:([A-Za-z-]+) )?creatures you control have ([a-z0-9 ,]+)$/i))) {
@@ -1329,6 +1333,7 @@
         if (ok && st.withCounters) ok = Object.keys(c.counters || {}).some((k) => (c.counters[k] || 0) > 0); // « avec des marqueurs »
         if (ok && st.minLife != null) ok = ((s.players[c.ctrl] || {}).life || 0) >= st.minLife; // « As long as you have 30 or more life » (Caduceus)
         if (ok && st.notOwned) ok = c.owner !== c.ctrl; // « Each creature you control but don't own » (Don Andres)
+        if (ok && st.faceDownOnly) ok = !!c.faceDown; // « Face-down creatures get +1/+1 » (Ixidor)
         if (ok && st.condBlocking) { // « as long as it's blocking or blocked by … » (Sting)
           const cb0 = s.combat || {};
           const foes = [];
@@ -5982,7 +5987,7 @@
         addPick(s, ctrl, 'Quelle capacité déclenchée copier ?', cands.map((x) => x.sid), { op: 'copyTrig' }, it.key, 0);
       }],
       // Copier un sort : « copy target instant or sorcery spell (you control) », « copy that spell » (déclencheur de lancement)
-      [/^copy target (?:instant or sorcery |instant |sorcery )?spell(?: you control| an opponent controls)?$/, () => {
+      [/^copy target (?:instant or sorcery |instant |sorcery )?spell(?: you control| an opponent controls)?\.?(?: You may choose new targets for (?:that|the) copy\.?)?$/, () => {
         const t = nextT(); if (!t || !t.sid) return false; copySpell(s, ctrl, s.stack.find((x) => x.sid === t.sid));
       }],
       [/^copy (?:that spell|it)(?: (NW) times)?$/, (m) => {
