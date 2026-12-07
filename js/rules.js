@@ -3606,12 +3606,12 @@
       if (p.CounterType && !String(p.CounterType).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase()))) return 'r10'; // marqueurs mot-clé (Indestructible, Flying…)
       if (api === 'Token' && (!fgToken(p.TokenScript) || (p.TokenOwner && !FG_DEF.test(p.TokenOwner)))) return 'jeton ' + p.TokenScript;
       if (api === 'ChangeZone' || api === 'ChangeZoneAll') {
-        const Z = /^(Battlefield|Graveyard|Hand|Library|Exile|Command)$/;
+        const Z = /^(Battlefield|Graveyard|Hand|Library|Exile|Command|Stack)$/;
         const multiO = api === 'ChangeZone' && (/^(Hand|Graveyard)(,(Hand|Graveyard))+$/.test(p.Origin || '') || p.Origin === 'Command') && /^(Battlefield|Hand)$/.test(p.Destination || '') && p.ChangeType && !p.Defined && !p.ValidTgts; // « from your hand and/or graveyard » (Worldsoul's Rage, Dread Tiller)
         if (!(multiO || Z.test(p.Origin || '') || (api === 'ChangeZone' && p.Defined === 'Parent' && p.Origin === 'Stack' && p.Destination === 'Library') || (api === 'ChangeZone' && p.Defined && (!p.Origin || p.Origin === 'All' || String(p.Origin || '').split(',').every((z) => Z.test(z.trim()))))) || !Z.test(p.Destination || '')) return 'r12';
         // Recherche (zone cachée) : seulement bibliothèque → main / champ de bataille / cimetière, avec ChangeType
         const hid = (p.Origin === 'Library' && (p.Destination !== 'Library' || p.RememberChanged)) || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.RememberChanged) || (p.Origin === 'Hand' && p.Destination === 'Battlefield') || (p.Origin === 'Graveyard' && /^(Hand|Battlefield)$/.test(p.Destination)) || (p.Origin === 'Hand' && p.Destination === 'Library' && p.LibraryPosition === '-1');
-        if (api === 'ChangeZone' && !multiO && !p.Defined && !p.ValidTgts && p.Origin !== 'Battlefield' && (!hid || !p.ChangeType)) return 'r13';
+        if (api === 'ChangeZone' && !multiO && !p.Defined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType)) return 'r13';
         // cibles dans son propre cimetière : choisies à la résolution (fenêtre du cimetière) ; autres zones / cimetières adverses : non
         if (p.ValidTgts && p.Origin !== 'Battlefield' && !(api === 'ChangeZone' && p.Origin === 'Graveyard' && /^(Hand|Battlefield|Library|Exile)$/.test(p.Destination))) return 'cible hors jeu ' + p.Origin;
       }
@@ -4018,6 +4018,12 @@
           break;
         case 'ChangeZone': case 'ChangeZoneAll': {
           const from = ZN[p.Origin], to = ZN[p.Destination];
+          // « Exile CARDNAME » écrit comme un déplacement depuis la pile (Teferi's Protection)
+          if (api === 'ChangeZone' && p.Origin === 'Stack' && !p.Defined && !p.ValidTgts && to) {
+            const it2 = (s.stack || []).find((x) => x.sid === it.sid); const cid = (it2 && it2.cardId) || (me && me.id); const cc = cid && s.cards[cid];
+            if (cc) { const ow = cc.owner || ctrl; St().moveCard(s, ow, cc.id, { zone: to }, true); L(s, ow, `§0 est exilé(e) en se résolvant.`, [cc.key], 'sys'); }
+            break;
+          }
           // « exile target … until CARDNAME leaves the battlefield » (Banishing Light, Ossification, Grasp of Fate)
           if (api === 'ChangeZone' && p.Duration === 'UntilHostLeavesPlay' && to === 'exile' && (it.targets || []).length) {
             const tg = (it.targets || []).map((x) => s.cards[x.id]).filter((c) => c && zoneOf(s, c.id) === 'battlefield');

@@ -93,14 +93,6 @@
   ]
  },
  {
-  "name": "Teferi's Protection",
-  "bad": [
-   "DBPump: r12",
-   "DBPhases: r12",
-   "DBChange: r12"
-  ]
- },
- {
   "name": "Mari, the Killing Quill",
   "bad": [
    "TrigRemove: param RemoveCounter.ChoiceZone"
@@ -582,12 +574,6 @@
   "name": "Call the Spirit Dragons",
   "bad": [
    "PutCounter: param PutCounter.RememberPut"
-  ]
- },
- {
-  "name": "Eldritch Evolution",
-  "bad": [
-   "DBChange: r12"
   ]
  },
  {
