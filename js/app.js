@@ -631,7 +631,7 @@
     return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${esc(d.textFr || d.text || '')}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
   }
   function countersHTML(c) {
-    const ks = Object.keys(c.counters || {}); if (!ks.length) return '';
+    const ks = Object.keys(c.counters || {}).filter((k) => k !== '+1/+1' && k !== '-1/-1'); if (!ks.length) return ''; // déjà reflétés dans le badge force/endurance
     return '<div class="counters">' + ks.map((k) => {
       const n = c.counters[k];
       const cls = k === '+1/+1' ? 'p' : k === '-1/-1' ? 'm' : '';
@@ -748,6 +748,8 @@
         if (cst) tag += `<span class="altcost" title="Coût à payer : ${esc(cst)}">${costDots(cst)}</span>`;
       }
       if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
+    if (where === 'hand' && d && /\bCreature\b/.test(d.type || '') && d.power != null && d.power !== '')
+      tag += `<span class="ptbox" title="Force/endurance">${esc(String(d.power))}/${esc(String(d.toughness))}</span>`;
     if (where === 'hand' && d && d.cost) tag += `<span class="costbadge" title="Coût ${esc(d.cost)}">${costDots(d.cost)}</span>`;
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || (where === 'hand' && canCycle(id)))) cls.push('playable');
     // Surbrillance : carte face cachée sous mon contrôle que je peux retourner face visible
