@@ -299,7 +299,7 @@ button.disabled { opacity: .55; }
 
 /* Main */
 #handBar { --cw: 84px; flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 4px 10px 2px; background: #0d1410;
-  border-top: 1px solid var(--line); min-height: calc(var(--cw) * 1.396 + 22px); padding-bottom: 10px; }
+  border-top: 1px solid var(--line); min-height: calc(var(--cw) * 1.396 + 34px); padding-bottom: 18px; }
 #handBar .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: none; order: 2; } /* à droite, sous la colonne exil/commdt */
 #handCards { order: 1; }
 #handBar .tools button:last-child { grid-column: span 2; }

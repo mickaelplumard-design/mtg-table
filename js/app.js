@@ -876,7 +876,7 @@
       </div>
       <div class="bbody">
         <div class="bf" data-zone="battlefield" data-pid="${pid}">${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div>
-        <div class="zcol">
+        <div class="zcol"${mine ? ' id="myZcol"' : ''}>
           <div class="pile" data-zone="library" data-pid="${pid}" title="Bibliothèque${mine ? ' : clic pour piocher, clic droit pour plus' : ''}">${top('library')}<span class="lbl">Bibli. ${z.library.length}</span></div>
           <div class="pile" data-zone="graveyard" data-pid="${pid}" title="Cimetière : clic pour voir">${top('graveyard')}<span class="lbl">Cimetière ${z.graveyard.length}</span></div>
           <div class="pile" data-zone="exile" data-pid="${pid}" title="Exil : clic pour voir">${top('exile')}<span class="lbl">Exil ${z.exile.length}</span></div>
@@ -942,6 +942,9 @@
     drawArrows();
     if (modal && !modal.static) renderModal();
     autoUI();
+    // Le menu (Jetons, Dés, Trier…) vit dans la colonne de droite, sous la pile Commandant
+    { const zc = document.getElementById('myZcol'); const tl = document.querySelector('#handBar .tools');
+      if (zc && tl && tl.parentElement !== zc) zc.appendChild(tl); }
   }
 
   function renderLog() {
