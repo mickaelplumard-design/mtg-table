@@ -2582,15 +2582,17 @@
       const hasTy = (id, t) => new RegExp('\\b' + t + '\\b', 'i').test(tyOf(id));
       const TYL = [['Creature', 'Créatures'], ['Artifact', 'Artefacts'], ['Enchantment', 'Enchantements'], ['Land', 'Terrains'],
         ['Planeswalker', 'Planeswalkers'], ['Battle', 'Batailles'], ['Instant', 'Éphémères'], ['Sorcery', 'Rituels']];
-      const csF = csQ.filter((x) => (!modal.tTy || modal.tTy === 'valid' || hasTy(x.id, modal.tTy)) && (!modal.tCtrl || V.cards[x.id].ctrl === modal.tCtrl));
+      csF = csQ.filter((x) => (!modal.tTy || modal.tTy === 'valid' || hasTy(x.id, modal.tTy)) && (!modal.tCtrl || V.cards[x.id].ctrl === modal.tCtrl));
       const ctrls = [...new Set(cs.map((x) => V.cards[x.id].ctrl))];
+      let chips = '', csF = cs; // si le calcul des filtres échoue, la fenêtre reste utilisable
       const qq = String(modal.tq || '').toLowerCase().trim();
       const hay = (id) => { const c = V.cards[id], d = V.db[(c || {}).key] || {};
         return [cname(c && c.key), d.name, d.type, d.typeFr, d.text, tyOf(id)].filter(Boolean).join(' ').toLowerCase(); };
       const csQ = qq ? cs.filter((x) => hay(x.id).includes(qq)) : cs;
-      const chips = cs.length ? `<div class="lib-bar"><input id="tgQ" type="search" placeholder="🔍 Nom, type ou texte" value="${esc(modal.tq || '')}" autocomplete="off"><button class="small ${!modal.tTy || modal.tTy === 'valid' ? 'primary' : 'ghost'}" data-tta="valid">✓ Valides (${cs.length})</button>` +
+      try { chips = cs.length ? `<div class="lib-bar"><input id="tgQ" type="search" placeholder="🔍 Nom, type ou texte" value="${esc(modal.tq || '')}" autocomplete="off"><button class="small ${!modal.tTy || modal.tTy === 'valid' ? 'primary' : 'ghost'}" data-tta="valid">✓ Valides (${cs.length})</button>` +
         TYL.filter(([t]) => cs.some((x) => hasTy(x.id, t))).map(([t, l]) => `<button class="small ${modal.tTy === t ? 'primary' : 'ghost'}" data-tta="${t}">${l} (${cs.filter((x) => hasTy(x.id, t)).length})</button>`).join('') +
         ctrls.map((cp) => `<button class="small ${modal.tCtrl === cp ? 'primary' : 'ghost'}" data-ttc="${cp}">${esc((V.players[cp] || {}).name || '?')} (${cs.filter((x) => V.cards[x.id].ctrl === cp).length})</button>`).join('') + '</div>' : '';
+      } catch (e) { chips = `<span class="muted">Filtres indisponibles : ${esc(e.message)}</span>`; }
       // regroupées par contrôleur, moi d'abord
       cs.sort((a, b) => (V.cards[a.id].ctrl === PID ? 0 : 1) - (V.cards[b.id].ctrl === PID ? 0 : 1) || V.order.indexOf(V.cards[a.id].ctrl) - V.order.indexOf(V.cards[b.id].ctrl));
       box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3><button class="small primary" data-tgok>Valider</button><button class="small" data-tgnone>Sans cible</button><button data-close>Fermer</button></div>
