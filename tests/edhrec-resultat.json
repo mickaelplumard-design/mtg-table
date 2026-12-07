@@ -1,0 +1,4521 @@
+{
+ "total": 3271,
+ "ok": 2534,
+ "noforge": 47,
+ "bad": 690,
+ "issues": [
+  {
+   "name": "Aang's Journey",
+   "bad": [
+    "M reveal those cards, put them into your hand"
+   ]
+  },
+  {
+   "name": "Aang, Swift Savior",
+   "bad": [
+    "M [déclencheur] airbend up to one other target creature or spell"
+   ]
+  },
+  {
+   "name": "Aboleth Spawn",
+   "bad": [
+    "M [déclencheur] copy that ability"
+   ]
+  },
+  {
+   "name": "Abstruse Archaic",
+   "bad": [
+    "M [capacité] copy target activated or triggered ability you control from a colorless source"
+   ]
+  },
+  {
+   "name": "Abundance",
+   "bad": [
+    "O If you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library until you reveal a card of the chosen kind. Put that card into your hand and put all other cards revealed this way on the bottom of your library in any order."
+   ]
+  },
+  {
+   "name": "Adeline, Resplendent Cathar",
+   "bad": [
+    "M [déclencheur] for each opponent, create a 1/1 white Human creature token that's tapped and attacking that player or a planeswalker they control"
+   ]
+  },
+  {
+   "name": "Aerial Surveyor",
+   "bad": [
+    "M [déclencheur] if defending player controls more lands than you, search your library for a basic Plains card, put it onto the battlefield tapped"
+   ]
+  },
+  {
+   "name": "Aerith, Last Ancient",
+   "bad": [
+    "M [déclencheur] if you gained 7 or more life this turn, return that card to the battlefield instead"
+   ]
+  },
+  {
+   "name": "Afterlife from the Loam",
+   "bad": [
+    "M for each player, choose up to one target creature card in that player's graveyard",
+    "M put those cards onto the battlefield under your control",
+    "M they're Zombies in addition to their other types"
+   ]
+  },
+  {
+   "name": "Agadeem's Awakening",
+   "bad": [
+    "M return from your graveyard to the battlefield any number of target creature cards that each have a different mana value X or less"
+   ]
+  },
+  {
+   "name": "Agatha of the Vile Cauldron",
+   "bad": [
+    "O Activated abilities of creatures you control cost {X} less to activate, where X is CARDNAME's power. This effect can't reduce the mana in that cost to less than one mana."
+   ]
+  },
+  {
+   "name": "Agatha's Soul Cauldron",
+   "bad": [
+    "O Creatures you control with +1/+1 counters on them have all activated abilities of all creature cards exiled with CARDNAME."
+   ]
+  },
+  {
+   "name": "Ainok Strike Leader",
+   "bad": [
+    "M [déclencheur] for each opponent, create a 1/1 red Goblin creature token that's tapped and attacking that player"
+   ]
+  },
+  {
+   "name": "Ajani, Sleeper Agent",
+   "bad": [
+    "M [capacité] if it's a creature or planeswalker card, put it into your hand",
+    "M [capacité] otherwise, you may put it on the bottom of your library",
+    "M [capacité] distribute three +1/+1 counters among up to three target creatures",
+    "M [capacité] they gain vigilance until end of turn"
+   ]
+  },
+  {
+   "name": "Ajani, Strength of the Pride",
+   "bad": [
+    "M [capacité] create a 2/2 white Cat Soldier creature token named CARDNAME's Pridemate with \"Whenever you gain life, put a +1/+1 counter on CARDNAME.\""
+   ]
+  },
+  {
+   "name": "Alesha, Who Laughs at Fate",
+   "bad": [
+    "M [déclencheur] if you attacked this turn, return target creature card with mana value less than or equal to CARDNAME's power from your graveyard to the battlefield"
+   ]
+  },
+  {
+   "name": "Alibou, Ancient Witness",
+   "bad": [
+    "M [déclencheur] you scry 0"
+   ]
+  },
+  {
+   "name": "Alpha Deathclaw",
+   "bad": [
+    "M [capacité] monstrosity 4"
+   ]
+  },
+  {
+   "name": "Ancient Cellarspawn",
+   "bad": [
+    "M [déclencheur] if the amount of mana spent to cast it was less than its mana value, target opponent loses life equal to the difference"
+   ]
+  },
+  {
+   "name": "Angel of Destiny",
+   "bad": [
+    "M [déclencheur] if you have at least 15 life more than your starting life total, each player CARDNAME attacked this turn loses the game"
+   ]
+  },
+  {
+   "name": "Angel of Serenity",
+   "bad": [
+    "M [déclencheur] exile up to three other target creatures from the battlefield and/or creature cards from graveyards"
+   ]
+  },
+  {
+   "name": "Angelic Accord",
+   "bad": [
+    "M [déclencheur] if you gained 4 or more life this turn, create a 4/4 white Angel creature token with flying"
+   ]
+  },
+  {
+   "name": "Angelic Arbiter",
+   "bad": [
+    "O Each opponent who cast a spell this turn can't attack with creatures.",
+    "O Each opponent who attacked with a creature this turn can't cast spells."
+   ]
+  },
+  {
+   "name": "Animist's Awakening",
+   "bad": [
+    "M put all land cards from among them onto the battlefield tapped and the rest on the bottom of your library in a random order",
+    "M spell mastery — If there are two or more instant and/or sorcery cards in your graveyard, untap those lands"
+   ]
+  },
+  {
+   "name": "Apex Devastator",
+   "bad": [
+    "O Cascade, cascade, cascade, cascade"
+   ]
+  },
+  {
+   "name": "Apothecary White",
+   "bad": [
+    "M [déclencheur] you create a Food token for each player being attacked"
+   ]
+  },
+  {
+   "name": "Aragorn, Hornburg Hero",
+   "bad": [
+    "T Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it.",
+    "O Attacking creatures you control have first strike and renown 1."
+   ]
+  },
+  {
+   "name": "Aragorn, King of Gondor",
+   "bad": [
+    "M [déclencheur] up to one target creature can't block this turn",
+    "M [déclencheur] if you're the monarch, creatures can't block this turn"
+   ]
+  },
+  {
+   "name": "Arch of Orazca",
+   "bad": [
+    "M [capacité] activate only if you have the city's blessing"
+   ]
+  },
+  {
+   "name": "Archaeomancer's Map",
+   "bad": [
+    "T Whenever a land an opponent controls enters, if that player controls more lands than you, you may put a land card from your hand onto the battlefield."
+   ]
+  },
+  {
+   "name": "Archfiend of Depravity",
+   "bad": [
+    "M [déclencheur] that player chooses up to two creatures they control",
+    "M [déclencheur] sacrifices the rest"
+   ]
+  },
+  {
+   "name": "Artist's Talent",
+   "bad": [
+    "O If a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead."
+   ]
+  },
+  {
+   "name": "Arwen, Mortal Queen",
+   "bad": [
+    "M [capacité] another target creature gains indestructible until end of turn",
+    "M [capacité] put a +1/+1 counter and a lifelink counter on that creature and a +1/+1 counter and a lifelink counter on CARDNAME",
+    "O CARDNAME enters with an indestructible counter on her."
+   ]
+  },
+  {
+   "name": "Arzakon",
+   "bad": [
+    "M [capacité] create a Black Lotus token",
+    "M [capacité] each player shuffles their hand and graveyard into their library"
+   ]
+  },
+  {
+   "name": "Ashiok, Dream Render",
+   "bad": [
+    "O Spells and abilities your opponents control can't cause their controller to search their library."
+   ]
+  },
+  {
+   "name": "Ashling's Command",
+   "bad": [
+    "M CARDNAME deals 2 damage to each creature target player controls",
+    "M target player creates two Treasure tokens"
+   ]
+  },
+  {
+   "name": "Asmodeus the Archfiend",
+   "bad": [
+    "M [capacité] return all cards exiled with Asmodeus to their owner's hand"
+   ]
+  },
+  {
+   "name": "Assemble the Entmoot",
+   "bad": [
+    "M [capacité] create three tapped X/X green Treefolk creature tokens, where X is the amount of life you gained this turn",
+    "M [capacité] put a reach counter on each of them"
+   ]
+  },
+  {
+   "name": "Astral Cornucopia",
+   "bad": [
+    "O CARDNAME enters with X charge counters on it."
+   ]
+  },
+  {
+   "name": "Athreos, God of Passage",
+   "bad": [
+    "M [déclencheur] return it to your hand unless target opponent pays 3 life"
+   ]
+  },
+  {
+   "name": "Attempted Murder",
+   "bad": [
+    "M choose target creature",
+    "M roll X six-sided dice",
+    "M for each even result, put two -1/-1 counters on that creature",
+    "M for each odd result, create a 1/2 blue Bird creature token with flying named Storm Crow"
+   ]
+  },
+  {
+   "name": "Avatar's Wrath",
+   "bad": [
+    "M choose up to one target creature",
+    "M airbend all other creatures",
+    "M until your next turn, your opponents can't cast spells from anywhere other than their hands"
+   ]
+  },
+  {
+   "name": "Aven Interrupter",
+   "bad": [
+    "M [déclencheur] it becomes plotted",
+    "O Spells your opponents cast from graveyards or from exile cost {2} more to cast."
+   ]
+  },
+  {
+   "name": "Aven Mindcensor",
+   "bad": [
+    "O If an opponent would search a library, that player searches the top four cards of that library instead."
+   ]
+  },
+  {
+   "name": "Azula, Cunning Usurper",
+   "bad": [
+    "M [déclencheur] target opponent exiles a nontoken creature they control",
+    "M [déclencheur] they exile a nonland card from their graveyard",
+    "O During your turn, you may cast cards exiled with CARDNAME and you may cast them as though they had flash. Mana of any type can be spent to cast those spells."
+   ]
+  },
+  {
+   "name": "Baldin, Century Herdmaster",
+   "bad": [
+    "M [déclencheur] up to one hundred target creatures each get +0/+0 until end of turn",
+    "O During your turn, each creature assigns combat damage equal to its toughness rather than its power."
+   ]
+  },
+  {
+   "name": "Bane of Bala Ged",
+   "bad": [
+    "M [déclencheur] defending player exiles two permanents they control"
+   ]
+  },
+  {
+   "name": "Banquet Guests",
+   "bad": [
+    "O CARDNAME enters with twice X +1/+1 counters on it."
+   ]
+  },
+  {
+   "name": "Barad-dûr",
+   "bad": [
+    "M [capacité] activate only if a creature died this turn"
+   ]
+  },
+  {
+   "name": "Barbara Wright",
+   "bad": [
+    "O History Teacher — Sagas you control have read ahead.",
+    "O Doctor's companion"
+   ]
+  },
+  {
+   "name": "Barbarian Class",
+   "bad": [
+    "T Whenever you roll one or more dice, target creature you control gets +2/+0 and gains menace until end of turn."
+   ]
+  },
+  {
+   "name": "Barret, Avalanche Leader",
+   "bad": [
+    "O Avalanche! — Whenever an Equipment you control enters, create a 2/2 red Rebel creature token."
+   ]
+  },
+  {
+   "name": "Bartz and Boko",
+   "bad": [
+    "M [déclencheur] each other Bird you control deals 1 damage to target creature an opponent controls"
+   ]
+  },
+  {
+   "name": "Battle Angels of Tyr",
+   "bad": [
+    "M [déclencheur] draw a card if that player has more cards in hand than each other player",
+    "M [déclencheur] you create a Treasure token if that player controls more lands than each other player",
+    "M [déclencheur] you gain 3 life if that player has more life than each other player"
+   ]
+  },
+  {
+   "name": "Battle Cry Goblin",
+   "bad": [
+    "M [déclencheur] if you attacked with creatures with total power 6 or greater this combat, create a 1/1 red Goblin creature token that's tapped and attacking"
+   ]
+  },
+  {
+   "name": "Battle of Hoover Dam",
+   "bad": [
+    "O As CARDNAME enters, choose NCR or Legion.\n• NCR — At the beginning of your end step, return target creature card with mana value 3 or less from your graveyard to the battlefield with a finality counter on it.\n• Legion — Whenever a creature you control dies, put two +1/+1 counters on target creature you control."
+   ]
+  },
+  {
+   "name": "Benthic Anomaly",
+   "bad": [
+    "M [déclencheur] for each opponent, choose a creature that player controls",
+    "M [déclencheur] create a token that's a copy of one of those creatures, except its power is equal to the total power of those creatures, its toughness is equal to the total toughness of those creatures, and it's a colorless Eldrazi creature"
+   ]
+  },
+  {
+   "name": "Berserker's Frenzy",
+   "bad": [
+    "M cast CARDNAME only before combat or during combat before blockers are declared",
+    "M roll two d20 and ignore the lower roll",
+    "M choose any number of creatures",
+    "M they block this turn if able",
+    "M you choose which creatures block this turn and how those creatures block"
+   ]
+  },
+  {
+   "name": "Beseech the Mirror",
+   "bad": [
+    "M if CARDNAME was bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less",
+    "M put the exiled card into your hand if it wasn't cast this way"
+   ]
+  },
+  {
+   "name": "Bident of Thassa",
+   "bad": [
+    "M [capacité] creatures your opponents control attack this turn if able"
+   ]
+  },
+  {
+   "name": "Biomancer's Familiar",
+   "bad": [
+    "M [capacité] the next time target creature adapts this turn, it adapts as though it had no +1/+1 counters on it"
+   ]
+  },
+  {
+   "name": "Biorhythm",
+   "bad": [
+    "M each player's life total becomes the number of creatures they control"
+   ]
+  },
+  {
+   "name": "Birgi, God of Storytelling",
+   "bad": [
+    "O Creatures you control can boast twice during each of your turns rather than once."
+   ]
+  },
+  {
+   "name": "Birthing Ritual",
+   "bad": [
+    "M [déclencheur] put a creature card with mana value X or less from among those cards onto the battlefield, where X is 1 plus the sacrificed creature's mana value"
+   ]
+  },
+  {
+   "name": "Bismuth Mindrender",
+   "bad": [
+    "M [déclencheur] that player exiles cards from the top of their library until they exile a nonland card",
+    "M [déclencheur] cast that card by paying life equal to the spell's mana value rather than paying its mana cost"
+   ]
+  },
+  {
+   "name": "Bitter Work",
+   "bad": [
+    "M [capacité] earthbend 4"
+   ]
+  },
+  {
+   "name": "Bitterbloom Bearer",
+   "bad": [
+    "M [déclencheur] you lose 1 life and create a 1/1 blue and black Faerie creature token with flying"
+   ]
+  },
+  {
+   "name": "Black Mage's Rod",
+   "bad": [
+    "O Job select",
+    "O Equipped creature gets +1/+0, has \"Whenever you cast a noncreature spell, CARDNAME deals 1 damage to each opponent,\" and is a Wizard in addition to its other types."
+   ]
+  },
+  {
+   "name": "Blasphemous Edict",
+   "bad": [
+    "M pay {B} rather than pay CARDNAME's mana cost if there are thirteen or more creatures on the battlefield"
+   ]
+  },
+  {
+   "name": "Blast Zone",
+   "bad": [
+    "M [capacité] destroy each nonland permanent with mana value equal to the number of charge counters on CARDNAME",
+    "O CARDNAME enters with a charge counter on it."
+   ]
+  },
+  {
+   "name": "Blitzball Stadium",
+   "bad": [
+    "M [capacité] target creature gains \"Whenever CARDNAME deals combat damage to a player, draw a card for each kind of counter on it\" until end of turn"
+   ]
+  },
+  {
+   "name": "Bloatfly Swarm",
+   "bad": [
+    "O If damage would be dealt to CARDNAME while it has a +1/+1 counter on it, prevent that damage, remove that many +1/+1 counters from it, then give each player a rad counter for each +1/+1 counter removed this way."
+   ]
+  },
+  {
+   "name": "Bonehoard Dracosaur",
+   "bad": [
+    "M [déclencheur] if you exiled a land card this way, create a 3/1 red Dinosaur creature token",
+    "M [déclencheur] if you exiled a nonland card this way, create a Treasure token"
+   ]
+  },
+  {
+   "name": "Boromir, Warden of the Tower",
+   "bad": [
+    "M [déclencheur] if no mana was spent to cast it, counter that spell"
+   ]
+  },
+  {
+   "name": "Breach the Multiverse",
+   "bad": [
+    "M each player mills ten cards",
+    "M for each player, choose a creature or planeswalker card in that player's graveyard",
+    "M put those cards onto the battlefield under your control",
+    "M each creature you control becomes a Phyrexian in addition to its other types"
+   ]
+  },
+  {
+   "name": "Brokers Charm",
+   "bad": [
+    "M it deals 1 damage to target creature or planeswalker an opponent controls"
+   ]
+  },
+  {
+   "name": "Brokkos, Apex of Forever",
+   "bad": [
+    "O Mutate {2}{U/B}{G}{G}"
+   ]
+  },
+  {
+   "name": "Bronzebeak Foragers",
+   "bad": [
+    "M [capacité] put target card with mana value X exiled with CARDNAME into its owner's graveyard"
+   ]
+  },
+  {
+   "name": "Broodcaller Scourge",
+   "bad": [
+    "M [déclencheur] put a permanent card with mana value less than or equal to that damage from your hand onto the battlefield"
+   ]
+  },
+  {
+   "name": "Brutal Hordechief",
+   "bad": [
+    "M [capacité] creatures your opponents control block this turn if able",
+    "M [capacité] you choose how those creatures block"
+   ]
+  },
+  {
+   "name": "Bulk Up",
+   "bad": [
+    "M double target creature's power until end of turn"
+   ]
+  },
+  {
+   "name": "Caesar, Legion's Emperor",
+   "bad": [
+    "M [déclencheur] • Create two 1/1 red and white Soldier creature tokens with haste that are tapped and attacking",
+    "M [déclencheur] • You draw a card",
+    "M [déclencheur] • CARDNAME deals 0 damage to target opponent"
+   ]
+  },
+  {
+   "name": "Call the Coppercoats",
+   "bad": [
+    "M strive — CARDNAME costs {1}{W} more to cast for each target beyond the first",
+    "M choose any number of target opponents",
+    "M create X 1/1 white Human Soldier creature tokens, where X is the number of creatures those opponents control"
+   ]
+  },
+  {
+   "name": "Captain Howler, Sea Scourge",
+   "bad": [
+    "O Ward—{2}, Pay 2 life."
+   ]
+  },
+  {
+   "name": "Caretaker's Talent",
+   "bad": [
+    "O Creature tokens you control get +2/+2."
+   ]
+  },
+  {
+   "name": "Carnage, Crimson Chaos",
+   "bad": [
+    "M [déclencheur] it gains \"CARDNAME attacks each combat if able\" and \"When CARDNAME deals combat damage to a player, sacrifice it.\"",
+    "O Mayhem {B}{R}"
+   ]
+  },
+  {
+   "name": "Carth the Lion",
+   "bad": [
+    "O Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate."
+   ]
+  },
+  {
+   "name": "Case of the Locked Hothouse",
+   "bad": [
+    "O To solve — You control seven or more lands."
+   ]
+  },
+  {
+   "name": "Cavalier of Thorns",
+   "bad": [
+    "M [déclencheur] put another target card from your graveyard on top of your library"
+   ]
+  },
+  {
+   "name": "Celebr-8000",
+   "bad": [
+    "M [déclencheur] roll two six-sided dice",
+    "M [déclencheur] for each result of 1, CARDNAME gets +1/+1 until end of turn",
+    "M [déclencheur] for each other result, it gains the indicated ability until end of turn",
+    "M [déclencheur] if you rolled doubles, it also gains double strike until end of turn",
+    "M [déclencheur] • 2 — menace",
+    "M [déclencheur] • 3 — vigilance",
+    "M [déclencheur] • 4 — lifelink",
+    "M [déclencheur] • 5 — flying",
+    "M [déclencheur] • 6 — indestructible"
+   ]
+  },
+  {
+   "name": "Celes, Rune Knight",
+   "bad": [
+    "M [déclencheur] if one or more of them entered from a graveyard or was cast from a graveyard, put a +1/+1 counter on each creature you control",
+    "M [déclencheur] discard any number of cards",
+    "M [déclencheur] draw that many cards plus one"
+   ]
+  },
+  {
+   "name": "Chainer, Dementia Master",
+   "bad": [
+    "M [capacité] that creature is black and is a Nightmare in addition to its other creature types",
+    "O All Nightmares get +1/+1."
+   ]
+  },
+  {
+   "name": "Chainer, Nightmare Adept",
+   "bad": [
+    "M [déclencheur] if you didn't cast it from your hand, it gains haste until your next turn",
+    "M [capacité] cast a creature spell from your graveyard this turn"
+   ]
+  },
+  {
+   "name": "Chameleon, Master of Disguise",
+   "bad": [
+    "O Mayhem {2}{U}"
+   ]
+  },
+  {
+   "name": "Champion of the Path",
+   "bad": [
+    "M [déclencheur] return the exiled card to its owner's hand",
+    "O As an additional cost to cast CARDNAME, behold an Elemental and exile it."
+   ]
+  },
+  {
+   "name": "Champions of Minas Tirith",
+   "bad": [
+    "T At the beginning of combat on each opponent's turn, if you're the monarch, that opponent may pay {X}, where X is the number of cards in their hand. If they don't, they can't attack you this combat."
+   ]
+  },
+  {
+   "name": "Champions of the Perfect",
+   "bad": [
+    "M [déclencheur] return the exiled card to its owner's hand",
+    "O As an additional cost to cast CARDNAME, behold an Elf and exile it."
+   ]
+  },
+  {
+   "name": "Chandra's Ignition",
+   "bad": [
+    "M target creature you control deals 1 damage to each other creature",
+    "M each opponent"
+   ]
+  },
+  {
+   "name": "Chandra's Incinerator",
+   "bad": [
+    "M [déclencheur] CARDNAME deals that much damage to target creature or planeswalker that player controls",
+    "O CARDNAME costs {X} less to cast, where X is the total amount of noncombat damage dealt to your opponents this turn."
+   ]
+  },
+  {
+   "name": "Chandra, Awakened Inferno",
+   "bad": [
+    "M [capacité] each opponent gets an emblem with \"At the beginning of your upkeep, this emblem deals 1 damage to you.\"",
+    "M [capacité] if a permanent dealt damage this way would die this turn, exile it instead"
+   ]
+  },
+  {
+   "name": "Changing Loyalty",
+   "bad": [
+    "O Replicate {2}"
+   ]
+  },
+  {
+   "name": "Chaos Channeler",
+   "bad": [
+    "O 1—9 | Exile the top card of your library. You may play it this turn.",
+    "O 10—19 | Exile the top two cards of your library. You may play them this turn.",
+    "O 20 | Exile the top three cards of your library. You may play them this turn."
+   ]
+  },
+  {
+   "name": "Chaos Dragon",
+   "bad": [
+    "M [déclencheur] each player rolls a d20",
+    "M [déclencheur] if one or more opponents had the highest result, CARDNAME can't attack those players or planeswalkers they control this combat"
+   ]
+  },
+  {
+   "name": "Charismatic Conqueror",
+   "bad": [
+    "M [déclencheur] they may tap that permanent",
+    "M [déclencheur] if they don't, you create a 1/1 white Vampire creature token with lifelink"
+   ]
+  },
+  {
+   "name": "Children of Korlis",
+   "bad": [
+    "M [capacité] you gain life equal to the life you've lost this turn"
+   ]
+  },
+  {
+   "name": "Chitterspitter",
+   "bad": [
+    "M [déclencheur] sacrifice a token"
+   ]
+  },
+  {
+   "name": "Chocobo Kick",
+   "bad": [
+    "M target creature you control deals 1 damage to target creature an opponent controls",
+    "M the creature you control deals twice that much damage"
+   ]
+  },
+  {
+   "name": "Circle of Flame",
+   "bad": [
+    "T Whenever a creature without flying attacks you or a planeswalker you control, CARDNAME deals 1 damage to that creature."
+   ]
+  },
+  {
+   "name": "Circle of Power",
+   "bad": [
+    "M wizards you control get +1/+0 and gain lifelink until end of turn"
+   ]
+  },
+  {
+   "name": "Circuits Act",
+   "bad": [
+    "M roll three six-sided dice",
+    "M for each different result, create a 1/1 white Clown Robot artifact creature token"
+   ]
+  },
+  {
+   "name": "Clavileño, First of the Blessed",
+   "bad": [
+    "M [déclencheur] target attacking Vampire that isn't a Demon becomes a Demon in addition to its other types",
+    "M [déclencheur] it gains \"When CARDNAME dies, draw a card and create a tapped 4/3 white and black Vampire Demon creature token with flying.\""
+   ]
+  },
+  {
+   "name": "Clawing Torment",
+   "bad": [
+    "O As long as enchanted permanent is a creature, it gets -1/-1 and can't block."
+   ]
+  },
+  {
+   "name": "Cleaver Skaab",
+   "bad": [
+    "M [capacité] create two tokens that are copies of the sacrificed creature"
+   ]
+  },
+  {
+   "name": "Clockspinning",
+   "bad": [
+    "M choose a counter on target permanent or suspended card",
+    "M remove that counter from that permanent or card or put another of those counters on it"
+   ]
+  },
+  {
+   "name": "Cloud Key",
+   "bad": [
+    "O As CARDNAME enters, choose artifact, creature, enchantment, instant, or sorcery."
+   ]
+  },
+  {
+   "name": "Cloud's Limit Break",
+   "bad": [
+    "M destroy any number of target tapped creatures with different controllers"
+   ]
+  },
+  {
+   "name": "Clown Car",
+   "bad": [
+    "M [déclencheur] roll X six-sided dice",
+    "M [déclencheur] for each odd result, create a 1/1 white Clown Robot artifact creature token",
+    "M [déclencheur] for each even result, put a +1/+1 counter on CARDNAME"
+   ]
+  },
+  {
+   "name": "Colfenor's Urn",
+   "bad": [
+    "M [déclencheur] if three or more cards have been exiled with CARDNAME, sacrifice it"
+   ]
+  },
+  {
+   "name": "Colonel Autumn",
+   "bad": [
+    "O Exploit",
+    "O Other legendary creatures you control have exploit."
+   ]
+  },
+  {
+   "name": "Colossal Grave-Reaver",
+   "bad": [
+    "M [déclencheur] put one of them onto the battlefield"
+   ]
+  },
+  {
+   "name": "Comet, Stellar Pup",
+   "bad": [
+    "M [capacité] roll a six-sided die",
+    "O 1 or 2 — [+2], then create two 1/1 green Squirrel creature tokens. They gain haste until end of turn.",
+    "O 3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand.",
+    "O 4 or 5 — CARDNAME deals damage equal to the number of loyalty counters on him to a creature or player, then [−2].",
+    "O 6 — [+1], and you may activate CARDNAME's loyalty ability two more times this turn."
+   ]
+  },
+  {
+   "name": "Comeuppance",
+   "bad": [
+    "M prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control",
+    "M if damage from a creature source is prevented this way, CARDNAME deals that much damage to that creature",
+    "M if damage from a noncreature source is prevented this way, CARDNAME deals that much damage to the source's controller"
+   ]
+  },
+  {
+   "name": "Commandeer",
+   "bad": [
+    "M exile two blue cards from your hand rather than pay CARDNAME's mana cost"
+   ]
+  },
+  {
+   "name": "Communal Brewing",
+   "bad": [
+    "M [déclencheur] any number of target opponents each draw a card",
+    "M [déclencheur] put an ingredient counter on it for each card drawn this way",
+    "M [déclencheur] that creature enters with X additional +1/+1 counters on it, where X is the number of ingredient counters on CARDNAME"
+   ]
+  },
+  {
+   "name": "Component Pouch",
+   "bad": [
+    "O 1—9 | Put a component counter on CARDNAME.",
+    "O 10—20 | Put two component counters on CARDNAME."
+   ]
+  },
+  {
+   "name": "Conspicuous Snoop",
+   "bad": [
+    "O As long as the top card of your library is a Goblin card, CARDNAME has all activated abilities of that card."
+   ]
+  },
+  {
+   "name": "Consuming Aberration",
+   "bad": [
+    "M [déclencheur] each opponent reveals cards from the top of their library until they reveal a land card",
+    "M [déclencheur] each opponent puts those cards into their graveyard"
+   ]
+  },
+  {
+   "name": "Contaminant Grafter",
+   "bad": [
+    "M [déclencheur] if an opponent has three or more poison counters, draw a card"
+   ]
+  },
+  {
+   "name": "Cosima, God of the Voyage",
+   "bad": [
+    "M [déclencheur] it gains \"Whenever a land you control enters, if CARDNAME is exiled, you may put a voyage counter on it",
+    "M [déclencheur] if you don't, return CARDNAME to the battlefield with X +1/+1 counters on it",
+    "M [déclencheur] draw X cards, where X is the number of voyage counters on it.\""
+   ]
+  },
+  {
+   "name": "Counterbalance",
+   "bad": [
+    "M [déclencheur] counter that spell if it has the same mana value as the revealed card"
+   ]
+  },
+  {
+   "name": "Court of Embereth",
+   "bad": [
+    "M [déclencheur] if you're the monarch, CARDNAME deals 0 damage to each opponent"
+   ]
+  },
+  {
+   "name": "Crashing Wave",
+   "bad": [
+    "M tap up to X target creatures",
+    "M distribute three stun counters among any number of tapped creatures your opponents control"
+   ]
+  },
+  {
+   "name": "Crawling Sensation",
+   "bad": [
+    "T Whenever one or more land cards are put into your graveyard from anywhere for the first time each turn, create a 1/1 green Insect creature token."
+   ]
+  },
+  {
+   "name": "Cream of the Crop",
+   "bad": [
+    "M [déclencheur] put one of those cards on top of your library and the rest on the bottom of your library in any order"
+   ]
+  },
+  {
+   "name": "Crescent Island Temple",
+   "bad": [
+    "M [déclencheur] for each Shrine you control, create a 1/1 red Monk creature token with prowess"
+   ]
+  },
+  {
+   "name": "Crypt Incursion",
+   "bad": [
+    "M exile all creature cards from target player's graveyard",
+    "M you gain 3 life for each card exiled this way"
+   ]
+  },
+  {
+   "name": "Crypt Sliver",
+   "bad": [
+    "O All Slivers have \"{T}: Regenerate target Sliver.\""
+   ]
+  },
+  {
+   "name": "Cultist of the Absolute",
+   "bad": [
+    "O Commander creatures you own get +3/+3 and have flying, deathtouch, \"Ward—Pay 3 life,\" and \"At the beginning of your upkeep, sacrifice a creature.\""
+   ]
+  },
+  {
+   "name": "Cultivator Colossus",
+   "bad": [
+    "M [déclencheur] draw a card and repeat this process"
+   ]
+  },
+  {
+   "name": "Curse of the Swine",
+   "bad": [
+    "M exile X target creatures",
+    "M for each creature exiled this way, its controller creates a 2/2 green Boar creature token"
+   ]
+  },
+  {
+   "name": "Cut a Deal",
+   "bad": [
+    "M you draw a card for each opponent who drew a card this way"
+   ]
+  },
+  {
+   "name": "Dance of the Manse",
+   "bad": [
+    "M return up to X target artifact and/or non-Aura enchantment cards each with mana value X or less from your graveyard to the battlefield",
+    "M those permanents are 4/4 creatures in addition to their other types"
+   ]
+  },
+  {
+   "name": "Dancer's Chakrams",
+   "bad": [
+    "O Job select",
+    "O Equipped creature gets +2/+2, has lifelink and \"Other commanders you control get +2/+2 and have lifelink,\" and is a Performer in addition to its other types.",
+    "O Krishna — Equip {3}"
+   ]
+  },
+  {
+   "name": "Darksteel Monolith",
+   "bad": [
+    "O Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand."
+   ]
+  },
+  {
+   "name": "Darksteel Reactor",
+   "bad": [
+    "T When CARDNAME has twenty or more charge counters on it, you win the game."
+   ]
+  },
+  {
+   "name": "Dawn's Truce",
+   "bad": [
+    "M gift a card",
+    "M you and permanents you control gain hexproof until end of turn",
+    "M if the gift was promised, permanents you control also gain indestructible until end of turn"
+   ]
+  },
+  {
+   "name": "Deadpool, Trading Card",
+   "bad": [
+    "O As CARDNAME enters, you may exchange his text box and another creature's."
+   ]
+  },
+  {
+   "name": "Delina, Wild Mage",
+   "bad": [
+    "M [déclencheur] choose target creature you control",
+    "O 1—14 | Create a tapped and attacking token that's a copy of that creature, except it's not legendary and it has \"At end of combat, exile CARDNAME.\"",
+    "O 15—20 | Create one of those tokens. You may roll again."
+   ]
+  },
+  {
+   "name": "Den of the Bugbear",
+   "bad": [
+    "M [capacité] CARDNAME becomes a 3/2 red Goblin creature with \"Whenever CARDNAME attacks, create a 1/1 red Goblin creature token that's tapped and attacking.\" It's still a land until end of turn"
+   ]
+  },
+  {
+   "name": "Derevi, Empyrial Tactician",
+   "bad": [
+    "M [capacité] put CARDNAME onto the battlefield from the command zone"
+   ]
+  },
+  {
+   "name": "Descendants' Fury",
+   "bad": [
+    "M [déclencheur] sacrifice one of them",
+    "M [déclencheur] reveal cards from the top of your library until you reveal a creature card that shares a creature type with the sacrificed creature"
+   ]
+  },
+  {
+   "name": "Descendants' Path",
+   "bad": [
+    "M [déclencheur] if it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost",
+    "M [déclencheur] if you don't cast it, put it on the bottom of your library"
+   ]
+  },
+  {
+   "name": "Desecrate Reality",
+   "bad": [
+    "M for each opponent, exile up to one target permanent that player controls with an even mana value",
+    "M adamant — If at least three colorless mana was spent to cast CARDNAME, return a permanent card with an odd mana value from your graveyard to the battlefield"
+   ]
+  },
+  {
+   "name": "Destiny Spinner",
+   "bad": [
+    "M [capacité] target land you control becomes an 0/0 Elemental creature with trample and haste until end of turn"
+   ]
+  },
+  {
+   "name": "Diamond City",
+   "bad": [
+    "M [capacité] move a shield counter from CARDNAME onto target creature",
+    "M [capacité] activate only if two or more creatures entered the battlefield under your control this turn",
+    "O CARDNAME enters with a shield counter on it."
+   ]
+  },
+  {
+   "name": "Diffusion Sliver",
+   "bad": [
+    "T Whenever a Sliver creature you control becomes the target of a spell or ability an opponent controls, counter that spell or ability unless its controller pays {2}."
+   ]
+  },
+  {
+   "name": "Dihada, Binder of Wills",
+   "bad": [
+    "M [capacité] put any number of legendary cards from among them into your hand and the rest into your graveyard",
+    "M [capacité] create a Treasure token for each card put into your graveyard this way",
+    "M [capacité] gain control of all nonland permanents until end of turn"
+   ]
+  },
+  {
+   "name": "Dispatch",
+   "bad": [
+    "M metalcraft — If you control three or more artifacts, exile that creature"
+   ]
+  },
+  {
+   "name": "Doc Aurlock, Grizzled Genius",
+   "bad": [
+    "O Spells you cast from your graveyard or from exile cost {2} less to cast.",
+    "O Plotting cards from your hand costs {2} less."
+   ]
+  },
+  {
+   "name": "Doran, Besieged by Time",
+   "bad": [
+    "M [déclencheur] it gets +X/+X until end of turn, where X is the difference between its power and toughness",
+    "M [déclencheur] it gets +X/+X until end of turn, where X is the difference between its power and toughness",
+    "O Each creature spell you cast with toughness greater than its power costs {1} less to cast."
+   ]
+  },
+  {
+   "name": "Dragonlord Atarka",
+   "bad": [
+    "M [déclencheur] it deals 5 damage divided as you choose among any number of target creatures and/or planeswalkers your opponents control"
+   ]
+  },
+  {
+   "name": "Drana and Linvala",
+   "bad": [
+    "O CARDNAME has all activated abilities of all creatures your opponents control. You may spend mana as though it were mana of any color to activate those abilities."
+   ]
+  },
+  {
+   "name": "Drown in Dreams",
+   "bad": [
+    "M target player mills twice X cards"
+   ]
+  },
+  {
+   "name": "Drown in the Loch",
+   "bad": [
+    "M counter target spell with mana value less than or equal to the number of cards in its controller's graveyard"
+   ]
+  },
+  {
+   "name": "Druid Class",
+   "bad": [
+    "M [niveau] target land you control becomes a creature with haste and \"CARDNAME's power and toughness are each equal to the number of lands you control.\" It's still a land"
+   ]
+  },
+  {
+   "name": "Druid of Purification",
+   "bad": [
+    "M [déclencheur] starting with you, each player may choose an artifact or enchantment you don't control",
+    "M [déclencheur] destroy each permanent chosen this way"
+   ]
+  },
+  {
+   "name": "Echo of Eons",
+   "bad": [
+    "M each player shuffles their hand and graveyard into their library"
+   ]
+  },
+  {
+   "name": "Echoes of Eternity",
+   "bad": [
+    "O If a triggered ability of a colorless spell you control or another colorless permanent you control triggers, that ability triggers an additional time."
+   ]
+  },
+  {
+   "name": "Eclipsed Realms",
+   "bad": [
+    "O As CARDNAME enters, choose Elemental, Elf, Faerie, Giant, Goblin, Kithkin, Merfolk, or Treefolk."
+   ]
+  },
+  {
+   "name": "Elanor Gardner",
+   "bad": [
+    "M [déclencheur] if you sacrificed a Food this turn, you may search your library for a basic land card, put that card onto the battlefield tapped"
+   ]
+  },
+  {
+   "name": "Elder Arthur Maxson",
+   "bad": [
+    "O Creature tokens you control have training."
+   ]
+  },
+  {
+   "name": "Eldrazi Confluence",
+   "bad": [
+    "M return it to the battlefield tapped under its owner's control"
+   ]
+  },
+  {
+   "name": "Electrolyze",
+   "bad": [
+    "M CARDNAME deals 2 damage divided as you choose among one or two targets"
+   ]
+  },
+  {
+   "name": "Eliminate the Competition",
+   "bad": [
+    "M destroy X target creatures"
+   ]
+  },
+  {
+   "name": "Elspeth Resplendent",
+   "bad": [
+    "M [capacité] choose up to one target creature",
+    "M [capacité] put a +1/+1 counter and a counter from among flying, first strike, lifelink, or vigilance on it",
+    "M [capacité] put a permanent card with mana value 3 or less from among them onto the battlefield with a shield counter on it"
+   ]
+  },
+  {
+   "name": "Emberwilde Captain",
+   "bad": [
+    "T Whenever an opponent attacks you while you're the monarch, CARDNAME deals damage to that player equal to the number of cards in their hand."
+   ]
+  },
+  {
+   "name": "Emeria Shepherd",
+   "bad": [
+    "M [déclencheur] if that land is a Plains, you may return that nonland permanent card to the battlefield instead"
+   ]
+  },
+  {
+   "name": "Emet-Selch of the Third Seat",
+   "bad": [
+    "O Spells you cast from your graveyard cost {2} less to cast."
+   ]
+  },
+  {
+   "name": "Emiel the Blessed",
+   "bad": [
+    "M [déclencheur] if it's a Unicorn, put two +1/+1 counters on it instead"
+   ]
+  },
+  {
+   "name": "Emrakul, the Exigent Doom",
+   "bad": [
+    "M [capacité] target land gains \"{T}: Add {C}{C}\" until CARDNAME is cast from exile",
+    "M [capacité] cast CARDNAME for as long as it remains exiled",
+    "O Ward—Sacrifice three permanents."
+   ]
+  },
+  {
+   "name": "Emrakul, the Promised End",
+   "bad": [
+    "M [déclencheur] after that turn, that player takes an extra turn"
+   ]
+  },
+  {
+   "name": "Emrakul, the World Anew",
+   "bad": [
+    "O Madness—Pay six {C}."
+   ]
+  },
+  {
+   "name": "Endurance",
+   "bad": [
+    "M [déclencheur] up to one target player puts all the cards from their graveyard on the bottom of their library in a random order"
+   ]
+  },
+  {
+   "name": "Enter the Avatar State",
+   "bad": [
+    "M target creature you control becomes an Avatar in addition to its other types and gains flying, first strike, lifelink, and hexproof until end of turn"
+   ]
+  },
+  {
+   "name": "Ertai Resurrected",
+   "bad": [
+    "M [déclencheur] counter target spell, activated ability, or triggered ability",
+    "M [déclencheur] its controller draws a card",
+    "M [déclencheur] destroy another target creature or planeswalker",
+    "M [déclencheur] its controller draws a card"
+   ]
+  },
+  {
+   "name": "Eruth, Tormented Prophet",
+   "bad": [
+    "O If you would draw a card, exile the top two cards of your library instead. You may play those cards this turn."
+   ]
+  },
+  {
+   "name": "Esior, Wardwing Familiar",
+   "bad": [
+    "O Spells your opponents cast that target one or more commanders you control cost {3} more to cast."
+   ]
+  },
+  {
+   "name": "Esper Origins",
+   "bad": [
+    "M if CARDNAME was cast from a graveyard, exile it",
+    "M put it onto the battlefield transformed under its owner's control with a finality counter on it"
+   ]
+  },
+  {
+   "name": "Essence Flux",
+   "bad": [
+    "M if it's a Spirit, put a +1/+1 counter on it"
+   ]
+  },
+  {
+   "name": "Etali, Primal Conqueror",
+   "bad": [
+    "M [déclencheur] each player exiles cards from the top of their library until they exile a nonland card",
+    "M [déclencheur] cast any number of spells from among the nonland cards exiled this way without paying their mana costs"
+   ]
+  },
+  {
+   "name": "Exalted Flamer of Tzeentch",
+   "bad": [
+    "M [déclencheur] return an instant or sorcery card at random from your graveyard to your hand"
+   ]
+  },
+  {
+   "name": "Ezuri's Predation",
+   "bad": [
+    "M for each creature your opponents control, create a 4/4 green Phyrexian Beast creature token",
+    "M each of those tokens fights a different one of those creatures"
+   ]
+  },
+  {
+   "name": "Fade from History",
+   "bad": [
+    "M each player who controls an artifact or enchantment creates a 2/2 green Bear creature token",
+    "M destroy all artifacts and enchantments"
+   ]
+  },
+  {
+   "name": "Fallaji Wayfarer",
+   "bad": [
+    "O CARDNAME is all colors. This ability doesn't affect its color identity."
+   ]
+  },
+  {
+   "name": "Faramir, Prince of Ithilien",
+   "bad": [
+    "M [déclencheur] choose an opponent",
+    "M [déclencheur] at the beginning of that player's next end step, you draw a card if they didn't attack you that turn",
+    "M [déclencheur] otherwise, create three 1/1 white Human Soldier creature tokens"
+   ]
+  },
+  {
+   "name": "Faramir, Steward of Gondor",
+   "bad": [
+    "M [déclencheur] if you're the monarch, create two 1/1 white Human Soldier creature tokens"
+   ]
+  },
+  {
+   "name": "Farmer Cotton",
+   "bad": [
+    "M [déclencheur] create X 1/1 white Halfling creature tokens and X Food tokens"
+   ]
+  },
+  {
+   "name": "Fated Firepower",
+   "bad": [
+    "O CARDNAME enters with X fire counters on it.",
+    "O If a source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus an amount of damage equal to the number of fire counters on CARDNAME instead."
+   ]
+  },
+  {
+   "name": "Fear of Missing Out",
+   "bad": [
+    "M [déclencheur] if there are four or more card types among cards in your graveyard, untap target creature"
+   ]
+  },
+  {
+   "name": "Feasting Hobbit",
+   "bad": [
+    "O Devour Food 3",
+    "O Creatures with power less than CARDNAME's power can't block it."
+   ]
+  },
+  {
+   "name": "Fecund Greenshell",
+   "bad": [
+    "T Whenever CARDNAME or another creature you control with toughness greater than its power enters, look at the top card of your library. If it's a land card, you may put it onto the battlefield tapped. Otherwise, put it into your hand."
+   ]
+  },
+  {
+   "name": "Feline Sovereign",
+   "bad": [
+    "M [déclencheur] destroy up to one target artifact or enchantment that player controls"
+   ]
+  },
+  {
+   "name": "Felix Five-Boots",
+   "bad": [
+    "O If a creature you control dealing combat damage to a player causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
+   ]
+  },
+  {
+   "name": "Fevered Visions",
+   "bad": [
+    "M [déclencheur] that player draws a card",
+    "M [déclencheur] if the player is your opponent and has four or more cards in hand, CARDNAME deals 2 damage to that player"
+   ]
+  },
+  {
+   "name": "Fight Rigging",
+   "bad": [
+    "M [déclencheur] if you control a creature with power 7 or greater, you may play the exiled card without paying its mana cost"
+   ]
+  },
+  {
+   "name": "Final Parting",
+   "bad": [
+    "M put one into your hand and the other into your graveyard"
+   ]
+  },
+  {
+   "name": "Finale of Devastation",
+   "bad": [
+    "M search your library and/or graveyard for a creature card with mana value X or less",
+    "M put it onto the battlefield",
+    "M if you search your library this way, shuffle",
+    "M creatures you control get +X/+X and gain haste until end of turn"
+   ]
+  },
+  {
+   "name": "Finale of Revelation",
+   "bad": [
+    "M instead shuffle your graveyard into your library, draw X cards, untap up to five lands",
+    "M you have no maximum hand size for the rest of the game"
+   ]
+  },
+  {
+   "name": "Find // Finality",
+   "bad": [
+    "M put two +1/+1 counters on a creature you control"
+   ]
+  },
+  {
+   "name": "Fire Covenant",
+   "bad": [
+    "M CARDNAME deals X damage divided as you choose among any number of target creatures"
+   ]
+  },
+  {
+   "name": "Fire Lord Zuko",
+   "bad": [
+    "O Firebending X, where X is CARDNAME's power."
+   ]
+  },
+  {
+   "name": "Fire Nation Palace",
+   "bad": [
+    "M [capacité] target creature you control gains firebending 4 until end of turn"
+   ]
+  },
+  {
+   "name": "Firebender Ascension",
+   "bad": [
+    "T Whenever a creature you control attacking causes a triggered ability of that creature to trigger, put a quest counter on CARDNAME. Then if it has four or more quest counters on it, you may copy that ability. You may choose new targets for the copy."
+   ]
+  },
+  {
+   "name": "Firebending Student",
+   "bad": [
+    "O Firebending X, where X is CARDNAME's power."
+   ]
+  },
+  {
+   "name": "Firemane Commando",
+   "bad": [
+    "T Whenever another player attacks with two or more creatures, they draw a card if none of those creatures attacked you."
+   ]
+  },
+  {
+   "name": "Fists of Flame",
+   "bad": [
+    "M target creature gets +1/+0 and gains trample for each card you've drawn this turn until end of turn"
+   ]
+  },
+  {
+   "name": "Flare of Denial",
+   "bad": [
+    "M sacrifice a nontoken blue creature rather than pay CARDNAME's mana cost"
+   ]
+  },
+  {
+   "name": "Flare of Fortitude",
+   "bad": [
+    "M sacrifice a nontoken white creature rather than pay CARDNAME's mana cost",
+    "M your life total can't change, and permanents you control gain hexproof and indestructible until end of turn"
+   ]
+  },
+  {
+   "name": "Flare of Malice",
+   "bad": [
+    "M sacrifice a nontoken black creature rather than pay CARDNAME's mana cost"
+   ]
+  },
+  {
+   "name": "Flayer of Loyalties",
+   "bad": [
+    "M [déclencheur] gain control of target creature until end of turn",
+    "M [déclencheur] untap that creature",
+    "M [déclencheur] it has base power and toughness 10/10 and gains trample, annihilator 2, and haste until end of turn"
+   ]
+  },
+  {
+   "name": "Fleshwrither",
+   "bad": [
+    "O Transfigure {1}{B}{B}"
+   ]
+  },
+  {
+   "name": "Forensic Gadgeteer",
+   "bad": [
+    "O Activated abilities of artifacts you control cost {1} less to activate. This effect can't reduce the mana in that cost to less than one mana."
+   ]
+  },
+  {
+   "name": "Forgotten Ancient",
+   "bad": [
+    "M [déclencheur] move any number of +1/+1 counters from CARDNAME onto other creatures"
+   ]
+  },
+  {
+   "name": "Forth Eorlingas!",
+   "bad": [
+    "T Whenever one or more creatures you control deal combat damage to one or more players this turn, you become the monarch."
+   ]
+  },
+  {
+   "name": "Fraying Sanity",
+   "bad": [
+    "M [déclencheur] enchanted player mills X cards, where X is the number of cards put into their graveyard from anywhere this turn"
+   ]
+  },
+  {
+   "name": "Friendly Rivalry",
+   "bad": [
+    "M target creature you control and up to one other target legendary creature you control each deal damage equal to their power to target creature you don't control"
+   ]
+  },
+  {
+   "name": "Frontier Siege",
+   "bad": [
+    "O As CARDNAME enters, choose Khans or Dragons.\n• Khans — At the beginning of each of your main phases, add {G}{G}.\n• Dragons — Whenever a creature you control with flying enters, you may have it fight target creature you don't control."
+   ]
+  },
+  {
+   "name": "Galadhrim Ambush",
+   "bad": [
+    "M create X 1/1 green Elf Warrior creature tokens, where X is the number of attacking creatures"
+   ]
+  },
+  {
+   "name": "Gandalf, Goblins' Bane",
+   "bad": [
+    "M [déclencheur] CARDNAME gets +1/+1 until end of turn and deals 1 damage to each opponent"
+   ]
+  },
+  {
+   "name": "Gatta and Luzzu",
+   "bad": [
+    "M [déclencheur] choose target creature you control",
+    "M [déclencheur] if damage would be dealt to that creature this turn, prevent that damage",
+    "M [déclencheur] put that many +1/+1 counters on it"
+   ]
+  },
+  {
+   "name": "Gau, Feral Youth",
+   "bad": [
+    "M [déclencheur] if a card left your graveyard this turn, CARDNAME deals 1 damage to each opponent"
+   ]
+  },
+  {
+   "name": "Gempalm Incinerator",
+   "bad": [
+    "M [déclencheur] have it deal 0 damage to target creature"
+   ]
+  },
+  {
+   "name": "Gemrazer",
+   "bad": [
+    "O Mutate {1}{G}{G}"
+   ]
+  },
+  {
+   "name": "Ghalta and Mavren",
+   "bad": [
+    "M [déclencheur] create a tapped and attacking X/X green Dinosaur creature token with trample, where X is the greatest power among other attacking creatures"
+   ]
+  },
+  {
+   "name": "Gingerbrute",
+   "bad": [
+    "M [capacité] CARDNAME can't be blocked this turn except by creatures with haste"
+   ]
+  },
+  {
+   "name": "Gishath, Sun's Avatar",
+   "bad": [
+    "M [déclencheur] reveal that many cards from the top of your library",
+    "M [déclencheur] put any number of Dinosaur creature cards from among them onto the battlefield and the rest on the bottom of your library in a random order"
+   ]
+  },
+  {
+   "name": "Gix, Yawgmoth Praetor",
+   "bad": [
+    "M [déclencheur] its controller may pay 1 life",
+    "M [déclencheur] if they do, they draw a card"
+   ]
+  },
+  {
+   "name": "Glen Elendra's Answer",
+   "bad": [
+    "M counter all spells your opponents control and all abilities your opponents control"
+   ]
+  },
+  {
+   "name": "Glorious Sunrise",
+   "bad": [
+    "M [déclencheur] target land gains \"{T}: Add {G}{G}{G}\" until end of turn",
+    "M [déclencheur] draw a card if you control a creature with power 3 or greater"
+   ]
+  },
+  {
+   "name": "Gluntch, the Bestower",
+   "bad": [
+    "M [déclencheur] choose a player",
+    "M [déclencheur] they put two +1/+1 counters on a creature they control",
+    "M [déclencheur] choose a second player to draw a card",
+    "M [déclencheur] choose a third player to create two Treasure tokens"
+   ]
+  },
+  {
+   "name": "Goblin King",
+   "bad": [
+    "O Other Goblins get +1/+1 and have mountainwalk."
+   ]
+  },
+  {
+   "name": "Goblin Piledriver",
+   "bad": [
+    "M [déclencheur] it gets +2/+0 until end of turn for each other attacking CARDNAME"
+   ]
+  },
+  {
+   "name": "Gogo, Mysterious Mime",
+   "bad": [
+    "M [déclencheur] have CARDNAME become a copy of another target creature you control until end of turn, except its name is CARDNAME",
+    "M [déclencheur] CARDNAME and that creature each get +2/+0 and gain haste until end of turn and attack this turn if able"
+   ]
+  },
+  {
+   "name": "Goldberry, River-Daughter",
+   "bad": [
+    "M [capacité] move one or more counters from CARDNAME onto another target permanent you control"
+   ]
+  },
+  {
+   "name": "Gollum, Obsessed Stalker",
+   "bad": [
+    "M [déclencheur] each opponent dealt combat damage this game by a creature named CARDNAME loses life equal to the amount of life you gained this turn"
+   ]
+  },
+  {
+   "name": "Gonti, Night Minister",
+   "bad": [
+    "M [déclencheur] its controller looks at the top card of that opponent's library and exiles it face down",
+    "M [déclencheur] they may play that card for as long as it remains exiled",
+    "M [déclencheur] mana of any type can be spent to cast a spell this way",
+    "T Whenever a player casts a spell they don't own, that player creates a Treasure token."
+   ]
+  },
+  {
+   "name": "Goreclaw, Terror of Qal Sisma",
+   "bad": [
+    "O Creature spells you cast with power 4 or greater cost {2} less to cast."
+   ]
+  },
+  {
+   "name": "Grab the Prize",
+   "bad": [
+    "M if the discarded card wasn't a land card, CARDNAME deals 2 damage to each opponent"
+   ]
+  },
+  {
+   "name": "Gratuitous Violence",
+   "bad": [
+    "O If a creature you control would deal damage to a permanent or player, it deals double that damage instead."
+   ]
+  },
+  {
+   "name": "Grave Endeavor",
+   "bad": [
+    "M roll two d10",
+    "M choose one result",
+    "M return a creature card from your graveyard to the battlefield with a number of +1/+1 counters on it equal to that result",
+    "M you gain X life, where X is the other result"
+   ]
+  },
+  {
+   "name": "Grave Venerations",
+   "bad": [
+    "M [déclencheur] if you're the monarch, return up to one target creature card from your graveyard to your hand"
+   ]
+  },
+  {
+   "name": "Gravebreaker Lamia",
+   "bad": [
+    "O Spells you cast from your graveyard cost {1} less to cast."
+   ]
+  },
+  {
+   "name": "Green Goblin, Revenant",
+   "bad": [
+    "M [déclencheur] draw a card for each card you've discarded this turn"
+   ]
+  },
+  {
+   "name": "Grell Philosopher",
+   "bad": [
+    "M [déclencheur] each Horror you control gains all activated abilities of target artifact an opponent controls until end of turn",
+    "M [déclencheur] spend blue mana as though it were mana of any color to activate those abilities",
+    "M [déclencheur] each Horror you control gains all activated abilities of target artifact an opponent controls until end of turn",
+    "M [déclencheur] spend blue mana as though it were mana of any color to activate those abilities"
+   ]
+  },
+  {
+   "name": "Grishnákh, Brash Instigator",
+   "bad": [
+    "M [déclencheur] untap that creature"
+   ]
+  },
+  {
+   "name": "Guardian Project",
+   "bad": [
+    "M [déclencheur] if it doesn't have the same name as another creature you control or a creature card in your graveyard, draw a card"
+   ]
+  },
+  {
+   "name": "Guide of Souls",
+   "bad": [
+    "M [déclencheur] it becomes an Angel in addition to its other types"
+   ]
+  },
+  {
+   "name": "Guiltfeeder",
+   "bad": [
+    "M [déclencheur] defending player loses 1 life for each card in their graveyard"
+   ]
+  },
+  {
+   "name": "Gwaihir, Greatest of the Eagles",
+   "bad": [
+    "M [déclencheur] if you gained 3 or more life this turn, create a 3/3 white Bird creature token with flying and \"Whenever CARDNAME attacks, target attacking creature gains flying until end of turn.\""
+   ]
+  },
+  {
+   "name": "Gyome, Master Chef",
+   "bad": [
+    "M [déclencheur] create a number of Food tokens equal to the number of nontoken creatures you had enter the battlefield under your control this turn"
+   ]
+  },
+  {
+   "name": "Haliya, Guided by Light",
+   "bad": [
+    "M [déclencheur] draw a card if you've gained 3 or more life this turn",
+    "O Warp {W}"
+   ]
+  },
+  {
+   "name": "Hare Apparent",
+   "bad": [
+    "M [déclencheur] create a number of 1/1 white Rabbit creature tokens equal to the number of other creatures you control named CARDNAME"
+   ]
+  },
+  {
+   "name": "Hatchery Sliver",
+   "bad": [
+    "O Replicate {1}{G}",
+    "O Each Sliver spell you cast has replicate. The replicate cost is equal to its mana cost."
+   ]
+  },
+  {
+   "name": "Haunting Voyage",
+   "bad": [
+    "M return up to two creature cards of that type from your graveyard to the battlefield",
+    "M if CARDNAME was foretold, return all creature cards of that type from your graveyard to the battlefield instead"
+   ]
+  },
+  {
+   "name": "Hazel of the Rootbloom",
+   "bad": [
+    "M [déclencheur] if that token is a Squirrel, instead create two tokens that are copies of it"
+   ]
+  },
+  {
+   "name": "Hazel's Brewmaster",
+   "bad": [
+    "O Foods you control have all activated abilities of all creature cards exiled with CARDNAME."
+   ]
+  },
+  {
+   "name": "Hedge Shredder",
+   "bad": [
+    "M [déclencheur] put them onto the battlefield tapped"
+   ]
+  },
+  {
+   "name": "Hei Bai, Forest Guardian",
+   "bad": [
+    "M [capacité] for each legendary enchantment you control, create a 1/1 colorless Spirit creature token with \"CARDNAME can't block or be blocked by non-Spirit creatures.\""
+   ]
+  },
+  {
+   "name": "Hero of Bladehold",
+   "bad": [
+    "M [déclencheur] each other attacking creature gets +1/+0 until end of turn"
+   ]
+  },
+  {
+   "name": "Hibernation Sliver",
+   "bad": [
+    "O All Slivers have \"Pay 2 life: Return CARDNAME to its owner's hand.\""
+   ]
+  },
+  {
+   "name": "Hideous Taskmaster",
+   "bad": [
+    "M [déclencheur] for each opponent, gain control of up to one target creature that player controls until end of turn",
+    "M [déclencheur] they gain trample, haste, and annihilator 1 until end of turn",
+    "O Trample, haste, annihilator 1"
+   ]
+  },
+  {
+   "name": "Hoarding Ogre",
+   "bad": [
+    "O 1—9 | Create a Treasure token.",
+    "O 10—19 | Create two Treasure tokens.",
+    "O 20 | Create three Treasure tokens."
+   ]
+  },
+  {
+   "name": "Hobgoblin Bandit Lord",
+   "bad": [
+    "M [capacité] CARDNAME deals damage equal to the number of Goblins that entered the battlefield under your control this turn to any target"
+   ]
+  },
+  {
+   "name": "Hollowmurk Siege",
+   "bad": [
+    "O As CARDNAME enters, choose Sultai or Abzan.\n• Sultai — Whenever a counter is put on a creature you control, draw a card. This ability triggers only once each turn.\n• Abzan — Whenever you attack, put a +1/+1 counter on target attacking creature. It gains menace until end of turn."
+   ]
+  },
+  {
+   "name": "Hordewing Skaab",
+   "bad": [
+    "M [déclencheur] draw cards equal to the number of opponents dealt damage this way",
+    "M [déclencheur] discard that many cards"
+   ]
+  },
+  {
+   "name": "Horizon Explorer",
+   "bad": [
+    "M [déclencheur] create a Lander token"
+   ]
+  },
+  {
+   "name": "Howlsquad Heavy",
+   "bad": [
+    "M [déclencheur] that token attacks this combat if able",
+    "O Start your engines!"
+   ]
+  },
+  {
+   "name": "Hungering Hydra",
+   "bad": [
+    "M [déclencheur] put that many +1/+1 counters on it"
+   ]
+  },
+  {
+   "name": "Hunted Horror",
+   "bad": [
+    "M [déclencheur] target opponent creates two 3/3 green Centaur creature tokens with protection from black"
+   ]
+  },
+  {
+   "name": "Hunting Velociraptor",
+   "bad": [
+    "O Dinosaur spells you cast have prowl {2}{R}."
+   ]
+  },
+  {
+   "name": "Idol of Oblivion",
+   "bad": [
+    "M [capacité] activate only if you created a token this turn"
+   ]
+  },
+  {
+   "name": "Ilharg, the Raze-Boar",
+   "bad": [
+    "M [déclencheur] put a creature card from your hand onto the battlefield tapped and attacking",
+    "M [déclencheur] return that creature to your hand at the beginning of the next end step"
+   ]
+  },
+  {
+   "name": "Illusionist's Gambit",
+   "bad": [
+    "M cast CARDNAME only during the declare blockers step on an opponent's turn",
+    "M remove all attacking creatures from combat",
+    "M untap them",
+    "M each of those creatures attacks that combat if able",
+    "M they can't attack you or planeswalkers you control that combat"
+   ]
+  },
+  {
+   "name": "Indulgent Aristocrat",
+   "bad": [
+    "M [capacité] put a +1/+1 counter on each Vampire you control"
+   ]
+  },
+  {
+   "name": "Infesting Radroach",
+   "bad": [
+    "M [déclencheur] if CARDNAME is in your graveyard, you may return it to your hand"
+   ]
+  },
+  {
+   "name": "Inga and Esika",
+   "bad": [
+    "M [déclencheur] if three or more mana from creatures was spent to cast it, draw a card"
+   ]
+  },
+  {
+   "name": "Innkeeper's Talent",
+   "bad": [
+    "O Permanents you control with counters on them have ward {1}.",
+    "O If you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead."
+   ]
+  },
+  {
+   "name": "Inspirit, Flagship Vessel",
+   "bad": [
+    "M [déclencheur] put your choice of a +1/+1 counter or two charge counters on up to one other target artifact",
+    "O Other artifacts you control have hexproof and indestructible."
+   ]
+  },
+  {
+   "name": "Invigorate",
+   "bad": [
+    "M rather than pay CARDNAME's mana cost, you may have an opponent gain 3 life"
+   ]
+  },
+  {
+   "name": "Irenicus's Vile Duplication",
+   "bad": [
+    "M it isn't legendary"
+   ]
+  },
+  {
+   "name": "Iron Mastiff",
+   "bad": [
+    "M [déclencheur] roll a d20 for each player being attacked and ignore all but the highest roll",
+    "O 1—9 | CARDNAME deals damage equal to its power to you.",
+    "O 10—19 | CARDNAME deals damage equal to its power to defending player.",
+    "O 20 | CARDNAME deals damage equal to its power to each opponent."
+   ]
+  },
+  {
+   "name": "Ironwill Forger",
+   "bad": [
+    "M [déclencheur] if you control your commander, target nonlegendary creature you control gains myriad until end of turn"
+   ]
+  },
+  {
+   "name": "Isochron Scepter",
+   "bad": [
+    "M [déclencheur] exile an instant card with mana value 2 or less from your hand",
+    "M [capacité] copy the exiled card",
+    "M [capacité] cast the copy without paying its mana cost"
+   ]
+  },
+  {
+   "name": "Isshin, Two Heavens as One",
+   "bad": [
+    "O If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
+   ]
+  },
+  {
+   "name": "It That Heralds the End",
+   "bad": [
+    "O Colorless spells you cast with mana value 7 or greater cost {1} less to cast."
+   ]
+  },
+  {
+   "name": "Ixhel, Scion of Atraxa",
+   "bad": [
+    "M [déclencheur] each opponent who has three or more poison counters exiles the top card of their library face down",
+    "M [déclencheur] look at and play those cards for as long as they remain exiled"
+   ]
+  },
+  {
+   "name": "Jacked Rabbit",
+   "bad": [
+    "O Ravenous"
+   ]
+  },
+  {
+   "name": "Jaws of Defeat",
+   "bad": [
+    "M [déclencheur] target opponent loses life equal to the difference between that creature's power and its toughness"
+   ]
+  },
+  {
+   "name": "Jin-Gitaxias, Core Augur",
+   "bad": [
+    "O Each opponent's maximum hand size is reduced by seven."
+   ]
+  },
+  {
+   "name": "Jinnie Fay, Jetmir's Second",
+   "bad": [
+    "O If you would create one or more tokens, you may instead create that many 2/2 green Cat creature tokens with haste or that many 3/1 green Dog creature tokens with vigilance."
+   ]
+  },
+  {
+   "name": "Jodah, the Unifier",
+   "bad": [
+    "M [déclencheur] exile cards from the top of your library until you exile a legendary nonland card with lesser mana value",
+    "M [déclencheur] cast that card without paying its mana cost"
+   ]
+  },
+  {
+   "name": "Jolrael, Mwonvuli Recluse",
+   "bad": [
+    "M [capacité] creatures you control have base power and toughness 0/0 until end of turn"
+   ]
+  },
+  {
+   "name": "Junji, the Midnight Sky",
+   "bad": [
+    "M [déclencheur] each opponent discards two cards and loses 2 life"
+   ]
+  },
+  {
+   "name": "Kambal, Profiteering Mayor",
+   "bad": [
+    "M [déclencheur] for each of them, create a tapped token that's a copy of it"
+   ]
+  },
+  {
+   "name": "Karazikar, the Eye Tyrant",
+   "bad": [
+    "M [déclencheur] you and the attacking player each draw a card"
+   ]
+  },
+  {
+   "name": "Kardur, Doomscourge",
+   "bad": [
+    "M [déclencheur] until your next turn, creatures your opponents control attack each combat if able and attack a player other than you if able"
+   ]
+  },
+  {
+   "name": "Katara, Bending Prodigy",
+   "bad": [
+    "M [déclencheur] put a +1/+1 counter on her"
+   ]
+  },
+  {
+   "name": "Katara, Water Tribe's Hope",
+   "bad": [
+    "M [capacité] creatures you control have base power and toughness X/X until end of turn",
+    "M [capacité] X can't be 0"
+   ]
+  },
+  {
+   "name": "Katilda, Dawnhart Prime",
+   "bad": [
+    "O Protection from Werewolves"
+   ]
+  },
+  {
+   "name": "Katsumasa, the Animator",
+   "bad": [
+    "M [capacité] target noncreature artifact you control becomes an artifact creature and gains flying until end of turn",
+    "M [capacité] if it's not a Vehicle, it has base power and toughness 1/1 until end of turn"
+   ]
+  },
+  {
+   "name": "Kaya, Geist Hunter",
+   "bad": [
+    "M [capacité] if one or more tokens would be created under your control, twice that many of those tokens are created instead until end of turn"
+   ]
+  },
+  {
+   "name": "Keeper of the Accord",
+   "bad": [
+    "M [déclencheur] if that player controls more creatures than you, create a 1/1 white Soldier creature token",
+    "M [déclencheur] if that player controls more lands than you, you may search your library for a basic Plains card, put it onto the battlefield tapped"
+   ]
+  },
+  {
+   "name": "Kefka, Dancing Mad",
+   "bad": [
+    "M [déclencheur] exile a card at random from each opponent's graveyard",
+    "M [déclencheur] cast any number of spells from among cards exiled this way without paying their mana costs",
+    "M [déclencheur] each player who owns a spell you cast this way loses life equal to its mana value"
+   ]
+  },
+  {
+   "name": "Kellan, the Kid",
+   "bad": [
+    "M [déclencheur] cast a permanent spell with equal or lesser mana value from your hand without paying its mana cost",
+    "M [déclencheur] if you don't, you may put a land card from your hand onto the battlefield"
+   ]
+  },
+  {
+   "name": "Keranos, God of Storms",
+   "bad": [
+    "O Reveal the first card you draw on each of your turns. Whenever you reveal a land card this way, draw a card. Whenever you reveal a nonland card this way, CARDNAME deals 3 damage to any target."
+   ]
+  },
+  {
+   "name": "Kethis, the Hidden Hand",
+   "bad": [
+    "M [capacité] each legendary card in your graveyard gains \"You may play CARDNAME from your graveyard.\" until end of turn"
+   ]
+  },
+  {
+   "name": "Kheru Goldkeeper",
+   "bad": [
+    "M [capacité] put two +1/+1 counters and a flying counter on target creature"
+   ]
+  },
+  {
+   "name": "Kimahri, Valiant Guardian",
+   "bad": [
+    "M [déclencheur] you may have CARDNAME become a copy of that creature, except its name is CARDNAME",
+    "M [déclencheur] it has vigilance and this ability"
+   ]
+  },
+  {
+   "name": "Kitsa, Otterball Elite",
+   "bad": [
+    "M [capacité] activate only if CARDNAME's power is 3 or greater"
+   ]
+  },
+  {
+   "name": "Knight of the Ebon Legion",
+   "bad": [
+    "M [déclencheur] if a player lost 4 or more life this turn, put a +1/+1 counter on CARDNAME"
+   ]
+  },
+  {
+   "name": "Kodama of the East Tree",
+   "bad": [
+    "T Whenever another permanent you control enters, if it wasn't put onto the battlefield with this ability, you may put a permanent card with equal or lesser mana value from your hand onto the battlefield."
+   ]
+  },
+  {
+   "name": "Koma, Cosmos Serpent",
+   "bad": [
+    "M [capacité] its activated abilities can't be activated this turn"
+   ]
+  },
+  {
+   "name": "Kopala, Warden of Waves",
+   "bad": [
+    "O Spells your opponents cast that target a Merfolk you control cost {2} more to cast.",
+    "O Abilities your opponents activate that target a Merfolk you control cost {2} more to activate."
+   ]
+  },
+  {
+   "name": "Kotis, Sibsig Champion",
+   "bad": [
+    "M [déclencheur] if one or more of them entered from a graveyard or was cast from a graveyard, put two +1/+1 counters on CARDNAME"
+   ]
+  },
+  {
+   "name": "Kozilek's Command",
+   "bad": [
+    "M target player creates X 0/1 colorless Eldrazi Spawn creature tokens with \"Sacrifice CARDNAME: Add {C}.\"",
+    "M target player scries X",
+    "M exile up to X target cards from graveyards"
+   ]
+  },
+  {
+   "name": "Kozilek's Return",
+   "bad": [
+    "M devoid",
+    "M [déclencheur] exile CARDNAME from your graveyard"
+   ]
+  },
+  {
+   "name": "Kozilek's Unsealing",
+   "bad": [
+    "M [déclencheur] 5, or 6, create two 0/1 colorless Eldrazi Spawn creature tokens with \"Sacrifice CARDNAME: Add {C}.\""
+   ]
+  },
+  {
+   "name": "Kozilek, the Broken Reality",
+   "bad": [
+    "M [déclencheur] up to two target players each manifest two cards from their hands",
+    "M [déclencheur] for each card manifested this way, you draw a card"
+   ]
+  },
+  {
+   "name": "Kuja, Genome Sorcerer",
+   "bad": [
+    "M [déclencheur] if you control four or more Wizards, transform CARDNAME"
+   ]
+  },
+  {
+   "name": "Kutzil, Malamet Exemplar",
+   "bad": [
+    "T Whenever one or more creatures you control each with power greater than its base power deals combat damage to a player, draw a card."
+   ]
+  },
+  {
+   "name": "Kwain, Itinerant Meddler",
+   "bad": [
+    "M [capacité] each player may draw a card",
+    "M [capacité] each player who drew a card this way gains 1 life"
+   ]
+  },
+  {
+   "name": "Kwia Vigorbloom",
+   "bad": [
+    "M [déclencheur] create a colorless artifact token named Lotus with \"{T}, Sacrifice CARDNAME: Add three mana of any one color.\" This ability triggers only once each turn"
+   ]
+  },
+  {
+   "name": "Lavinia, Azorius Renegade",
+   "bad": [
+    "M [déclencheur] if no mana was spent to cast it, counter that spell",
+    "O Each opponent can't cast noncreature spells with mana value greater than the number of lands that player controls."
+   ]
+  },
+  {
+   "name": "Lethal Scheme",
+   "bad": [
+    "M each creature that convoked CARDNAME connives"
+   ]
+  },
+  {
+   "name": "Leyline of the Guildpact",
+   "bad": [
+    "O Each nonland permanent you control is all colors."
+   ]
+  },
+  {
+   "name": "Liberator, Urza's Battlethopter",
+   "bad": [
+    "M [déclencheur] if the amount of mana spent to cast that spell is greater than CARDNAME's power, put a +1/+1 counter on CARDNAME"
+   ]
+  },
+  {
+   "name": "Life Finds a Way",
+   "bad": [
+    "M [déclencheur] populate"
+   ]
+  },
+  {
+   "name": "Lightfoot Rogue",
+   "bad": [
+    "O 1—9 | CARDNAME gains deathtouch until end of turn.",
+    "O 10—19 | It gets +1/+0 and gains deathtouch until end of turn.",
+    "O 20 | It gets +3/+0 and gains first strike and deathtouch until end of turn."
+   ]
+  },
+  {
+   "name": "Liliana, Death's Majesty",
+   "bad": [
+    "M [capacité] that creature is a black Zombie in addition to its other colors and types"
+   ]
+  },
+  {
+   "name": "Liliana, Dreadhorde General",
+   "bad": [
+    "M [capacité] each opponent chooses a permanent they control of each permanent type and sacrifices the rest"
+   ]
+  },
+  {
+   "name": "Lim-Dûl's Vault",
+   "bad": [
+    "M as many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order",
+    "M put the last cards you looked at this way on top in any order"
+   ]
+  },
+  {
+   "name": "Living Death",
+   "bad": [
+    "M each player sacrifices all creatures they control",
+    "M each player puts all cards they exiled this way onto the battlefield"
+   ]
+  },
+  {
+   "name": "Lobelia, Defender of Bag End",
+   "bad": [
+    "M [déclencheur] look at the top card of each opponent's library",
+    "M [déclencheur] exile those cards face down",
+    "M [capacité] you may play a card exiled with CARDNAME without paying its mana cost until end of turn"
+   ]
+  },
+  {
+   "name": "Locke, Treasure Hunter",
+   "bad": [
+    "M [déclencheur] each player mills a card",
+    "M [déclencheur] if a land card was milled this way, create a Treasure token",
+    "M [déclencheur] you may cast a spell from among those cards until end of turn"
+   ]
+  },
+  {
+   "name": "Long River's Pull",
+   "bad": [
+    "M gift a card",
+    "M if the gift was promised, instead counter target spell"
+   ]
+  },
+  {
+   "name": "Lord Skitter's Blessing",
+   "bad": [
+    "M [déclencheur] create a Wicked Role token attached to target creature you control"
+   ]
+  },
+  {
+   "name": "Lord of the Nazgûl",
+   "bad": [
+    "O Wraiths you control have protection from Ring-bearers."
+   ]
+  },
+  {
+   "name": "Luck Bobblehead",
+   "bad": [
+    "M [capacité] roll 0 six-sided dice",
+    "M [capacité] create a tapped Treasure token for each even result",
+    "M [capacité] if you rolled 6 exactly seven times, you win the game"
+   ]
+  },
+  {
+   "name": "Lulu, Stern Guardian",
+   "bad": [
+    "M [déclencheur] choose target creature attacking you"
+   ]
+  },
+  {
+   "name": "Luminarch Ascension",
+   "bad": [
+    "M [déclencheur] if you didn't lose life this turn, you may put a quest counter on CARDNAME"
+   ]
+  },
+  {
+   "name": "Luminous Broodmoth",
+   "bad": [
+    "T Whenever a creature you control without flying dies, return it to the battlefield under its owner's control with a flying counter on it."
+   ]
+  },
+  {
+   "name": "Lunar Convocation",
+   "bad": [
+    "M [déclencheur] if you gained and lost life this turn, create a 1/1 black Bat creature token with flying"
+   ]
+  },
+  {
+   "name": "Maddening Cacophony",
+   "bad": [
+    "M each opponent mills half their library, rounded up"
+   ]
+  },
+  {
+   "name": "Maddening Hex",
+   "bad": [
+    "T Whenever enchanted player casts a noncreature spell, roll a d6. CARDNAME deals damage to that player equal to the result. Then attach CARDNAME to another one of your opponents chosen at random."
+   ]
+  },
+  {
+   "name": "Maelstrom Wanderer",
+   "bad": [
+    "O Cascade, cascade"
+   ]
+  },
+  {
+   "name": "Maester Seymour",
+   "bad": [
+    "M [déclencheur] put a number of +1/+1 counters equal to CARDNAME's power on another target creature you control",
+    "M [capacité] monstrosity 0"
+   ]
+  },
+  {
+   "name": "Malakir Rebirth",
+   "bad": [
+    "M choose target creature",
+    "M that creature gains \"When CARDNAME dies, return it to the battlefield tapped under its owner's control.\" until end of turn"
+   ]
+  },
+  {
+   "name": "Mangara, the Diplomat",
+   "bad": [
+    "T Whenever an opponent attacks with creatures, if two or more of those creatures are attacking you and/or planeswalkers you control, draw a card."
+   ]
+  },
+  {
+   "name": "Marauding Raptor",
+   "bad": [
+    "M [déclencheur] CARDNAME deals 2 damage to it",
+    "M [déclencheur] if a Dinosaur is dealt damage this way, CARDNAME gets +2/+0 until end of turn"
+   ]
+  },
+  {
+   "name": "Mardu Siegebreaker",
+   "bad": [
+    "M [déclencheur] at the beginning of your next end step, sacrifice those tokens"
+   ]
+  },
+  {
+   "name": "Mariposa Military Base",
+   "bad": [
+    "M [capacité] this ability costs {1} less to activate for each rad counter you have",
+    "O You may have CARDNAME enter tapped. If you do, you get two rad counters."
+   ]
+  },
+  {
+   "name": "Marisi, Breaker of the Coil",
+   "bad": [
+    "O Your opponents can't cast spells during combat."
+   ]
+  },
+  {
+   "name": "Markov Baron",
+   "bad": [
+    "O Madness {2}{B}"
+   ]
+  },
+  {
+   "name": "Martial Impetus",
+   "bad": [
+    "M [déclencheur] each other creature that's attacking one of your opponents gets +1/+1 until end of turn"
+   ]
+  },
+  {
+   "name": "Marvin, Murderous Mimic",
+   "bad": [
+    "O CARDNAME has all activated abilities of creatures you control that don't have the same name as CARDNAME."
+   ]
+  },
+  {
+   "name": "Maskwood Nexus",
+   "bad": [
+    "O Creatures you control are every creature type. The same is true for creature spells you control and creature cards you own that aren't on the battlefield."
+   ]
+  },
+  {
+   "name": "Master of Ceremonies",
+   "bad": [
+    "M [déclencheur] each opponent chooses money, friends, or secrets",
+    "M [déclencheur] for each player who chose money, you and that player each create a Treasure token",
+    "M [déclencheur] for each player who chose friends, you and that player each create a 1/1 green and white Citizen creature token",
+    "M [déclencheur] for each player who chose secrets, you and that player each draw a card"
+   ]
+  },
+  {
+   "name": "Master of Cruelties",
+   "bad": [
+    "M [déclencheur] that player's life total becomes 1",
+    "M [déclencheur] CARDNAME assigns no combat damage this combat",
+    "O CARDNAME can only attack alone."
+   ]
+  },
+  {
+   "name": "Mechanized Production",
+   "bad": [
+    "M [déclencheur] create a token that's a copy of enchanted artifact",
+    "M [déclencheur] if you control eight or more artifacts with the same name as one another, you win the game"
+   ]
+  },
+  {
+   "name": "Mechtitan Core",
+   "bad": [
+    "M [capacité] create CARDNAME, a legendary 10/10 Construct artifact creature token with flying, vigilance, trample, lifelink, and haste that's all colors",
+    "M [capacité] when that token leaves the battlefield, return all cards exiled with CARDNAME except CARDNAME to the battlefield tapped under their owners' control"
+   ]
+  },
+  {
+   "name": "Mental Misstep",
+   "bad": [
+    "M counter target spell with mana value 1"
+   ]
+  },
+  {
+   "name": "Metallic Mimic",
+   "bad": [
+    "O Each other creature you control of the chosen type enters with an additional +1/+1 counter on it."
+   ]
+  },
+  {
+   "name": "Metamorphosis Fanatic",
+   "bad": [
+    "M [déclencheur] return up to one target creature card from your graveyard to the battlefield with a lifelink counter on it",
+    "O Miracle {1}{B}"
+   ]
+  },
+  {
+   "name": "Minas Morgul, Dark Fortress",
+   "bad": [
+    "M [capacité] for as long as that creature has a shadow counter on it, it's a Wraith in addition to its other types"
+   ]
+  },
+  {
+   "name": "Minas Tirith",
+   "bad": [
+    "M [capacité] activate only if you attacked with two or more creatures this turn"
+   ]
+  },
+  {
+   "name": "Mind Grind",
+   "bad": [
+    "M each opponent reveals cards from the top of their library until they reveal X land cards",
+    "M each opponent puts all cards revealed this way into their graveyard",
+    "M X can't be 0"
+   ]
+  },
+  {
+   "name": "Mindbreak Trap",
+   "bad": [
+    "M if an opponent cast three or more spells this turn, you may pay {0} rather than pay CARDNAME's mana cost",
+    "M exile any number of target spells"
+   ]
+  },
+  {
+   "name": "Mirri, Weatherlight Duelist",
+   "bad": [
+    "M [déclencheur] each opponent can't block with more than one creature this combat"
+   ]
+  },
+  {
+   "name": "Mirror Entity",
+   "bad": [
+    "M [capacité] creatures you control have base power and toughness X/X until end of turn",
+    "M [capacité] gain all creature types"
+   ]
+  },
+  {
+   "name": "Mishra, Claimed by Gix",
+   "bad": [
+    "M [déclencheur] you gain X life, where X is the number of attacking creatures",
+    "M [déclencheur] if CARDNAME and a creature named Phyrexian Dragon Engine are attacking",
+    "M [déclencheur] you both own and control them, exile them",
+    "M [déclencheur] meld them into CARDNAME, Lost to Phyrexia",
+    "M [déclencheur] it enters tapped and attacking"
+   ]
+  },
+  {
+   "name": "Mistrise Village",
+   "bad": [
+    "M [capacité] the next spell you cast this turn can't be countered"
+   ]
+  },
+  {
+   "name": "Mizzix's Mastery",
+   "bad": [
+    "M for each card exiled this way, copy it",
+    "M cast the copy without paying its mana cost"
+   ]
+  },
+  {
+   "name": "Mog, Moogle Warrior",
+   "bad": [
+    "M [déclencheur] each player may discard a card",
+    "M [déclencheur] each player who discarded a card this way draws a card",
+    "M [déclencheur] if a creature card was discarded this way, you create a 1/2 white Moogle creature token with lifelink",
+    "M [déclencheur] if a noncreature card was discarded this way, put a +1/+1 counter on each Moogle you control"
+   ]
+  },
+  {
+   "name": "Molten Psyche",
+   "bad": [
+    "M each player shuffles the cards from their hand into their library",
+    "M each player draws that many cards",
+    "M metalcraft — If you control three or more artifacts, CARDNAME deals damage to each opponent equal to the number of cards that player has drawn this turn"
+   ]
+  },
+  {
+   "name": "Moonmist",
+   "bad": [
+    "M transform all Humans",
+    "M prevent all combat damage that would be dealt this turn by creatures other than Werewolves and Wolves"
+   ]
+  },
+  {
+   "name": "Moria Scavenger",
+   "bad": [
+    "M [capacité] if the discarded card was a creature card, amass Orcs 1"
+   ]
+  },
+  {
+   "name": "Motivated Pony",
+   "bad": [
+    "M [déclencheur] attacking creatures get +1/+1 until end of turn",
+    "M [déclencheur] if a Food entered the battlefield under your control this turn, untap those creatures and they get an additional +2/+2 until end of turn"
+   ]
+  },
+  {
+   "name": "Moxite Refinery",
+   "bad": [
+    "M [capacité] put X charge counters on target artifact"
+   ]
+  },
+  {
+   "name": "Murmuration",
+   "bad": [
+    "M [déclencheur] for each spell you've cast this turn, create a 1/2 blue Bird creature token with flying named Storm Crow"
+   ]
+  },
+  {
+   "name": "Mutational Advantage",
+   "bad": [
+    "M permanents you control with counters on them gain hexproof and indestructible until end of turn",
+    "M prevent all damage that would be dealt to those permanents this turn"
+   ]
+  },
+  {
+   "name": "Mycosynth Lattice",
+   "bad": [
+    "O All cards that aren't on the battlefield, spells, and permanents are colorless."
+   ]
+  },
+  {
+   "name": "Myr Battlesphere",
+   "bad": [
+    "M [déclencheur] tap X untapped Myr you control",
+    "M [déclencheur] CARDNAME gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking"
+   ]
+  },
+  {
+   "name": "Myrkul's Edict",
+   "bad": [
+    "M choose an opponent",
+    "M that player sacrifices a creature of their choice"
+   ]
+  },
+  {
+   "name": "Najeela, the Blade-Blossom",
+   "bad": [
+    "M [déclencheur] have its controller create a 1/1 white Warrior creature token that's tapped and attacking"
+   ]
+  },
+  {
+   "name": "Narset's Reversal",
+   "bad": [
+    "M return it to its owner's hand"
+   ]
+  },
+  {
+   "name": "Nature's Will",
+   "bad": [
+    "M [déclencheur] tap all lands that player controls"
+   ]
+  },
+  {
+   "name": "Nazgûl",
+   "bad": [
+    "O A deck can have up to nine cards named CARDNAME."
+   ]
+  },
+  {
+   "name": "Necrotic Ooze",
+   "bad": [
+    "O As long as CARDNAME is on the battlefield, it has all activated abilities of all creature cards in all graveyards."
+   ]
+  },
+  {
+   "name": "Necrotic Sliver",
+   "bad": [
+    "O All Slivers have \"{3}, Sacrifice CARDNAME: Destroy target permanent.\""
+   ]
+  },
+  {
+   "name": "Needle Drop",
+   "bad": [
+    "M CARDNAME deals 1 damage to any target that was dealt damage this turn"
+   ]
+  },
+  {
+   "name": "Nelly Borca, Impulsive Accuser",
+   "bad": [
+    "M [déclencheur] you and the controller of those creatures each draw a card"
+   ]
+  },
+  {
+   "name": "Neriv, Crackling Vanguard",
+   "bad": [
+    "M [déclencheur] exile 0 cards from the top of your library",
+    "M [déclencheur] during any turn you attacked with a commander, you may play those cards"
+   ]
+  },
+  {
+   "name": "Neverwinter Hydra",
+   "bad": [
+    "O As CARDNAME enters, roll X d6. It enters with a number of +1/+1 counters on it equal to the total of those results."
+   ]
+  },
+  {
+   "name": "Nicol Bolas, Dragon-God",
+   "bad": [
+    "M [capacité] each opponent exiles a card from their hand or a permanent they control",
+    "M [capacité] each opponent who doesn't control a legendary creature or planeswalker loses the game",
+    "O CARDNAME has all loyalty abilities of all other planeswalkers on the battlefield."
+   ]
+  },
+  {
+   "name": "Nicol Bolas, God-Pharaoh",
+   "bad": [
+    "M [capacité] each opponent exiles two cards from their hand"
+   ]
+  },
+  {
+   "name": "Night Shift of the Living Dead",
+   "bad": [
+    "O After you roll a die, you may pay 1 life. If you do, increase or decrease the result by 1. Do this only once each turn."
+   ]
+  },
+  {
+   "name": "Nightkin Ambusher",
+   "bad": [
+    "O CARDNAME can't be blocked as long as defending player has a rad counter."
+   ]
+  },
+  {
+   "name": "Nine-Lives Familiar",
+   "bad": [
+    "M [déclencheur] if it had a revival counter on it, return it to the battlefield with one fewer revival counter on it at the beginning of the next end step",
+    "O CARDNAME enters with eight revival counters on it if you cast it."
+   ]
+  },
+  {
+   "name": "Ninja Pizza",
+   "bad": [
+    "T At the beginning of your second main phase, create a Food token."
+   ]
+  },
+  {
+   "name": "Norn's Decree",
+   "bad": [
+    "M [déclencheur] that opponent gets a poison counter",
+    "T Whenever a player attacks, if one or more players being attacked are poisoned, the attacking player draws a card."
+   ]
+  },
+  {
+   "name": "Not Dead After All",
+   "bad": [
+    "M target creature you control gains \"When CARDNAME dies, return it to the battlefield tapped under its owner's control until end of turn",
+    "M create a Wicked Role token attached to it.\""
+   ]
+  },
+  {
+   "name": "Not of This World",
+   "bad": [
+    "M counter target spell or ability that targets a permanent you control"
+   ]
+  },
+  {
+   "name": "Noxious Gearhulk",
+   "bad": [
+    "M [déclencheur] destroy another target creature",
+    "M [déclencheur] if a creature is destroyed this way, you gain 1 life"
+   ]
+  },
+  {
+   "name": "Nuka-Nuke Launcher",
+   "bad": [
+    "M [déclencheur] until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell"
+   ]
+  },
+  {
+   "name": "Oblivion Sower",
+   "bad": [
+    "M [déclencheur] put any number of land cards that player owns from exile onto the battlefield under your control"
+   ]
+  },
+  {
+   "name": "Ocelot Pride",
+   "bad": [
+    "M [déclencheur] if you have the city's blessing, for each token you control that entered this turn, create a token that's a copy of it"
+   ]
+  },
+  {
+   "name": "Odric, Lunarch Marshal",
+   "bad": [
+    "M [déclencheur] creatures you control gain first strike until end of turn if a creature you control has first strike",
+    "M [déclencheur] the same is true for flying, deathtouch, double strike, haste, hexproof, indestructible, lifelink, menace, reach, skulk, trample, and vigilance"
+   ]
+  },
+  {
+   "name": "Ogre Battledriver",
+   "bad": [
+    "M [déclencheur] that creature gets +2/+0 and gains haste until end of turn"
+   ]
+  },
+  {
+   "name": "Oko, Thief of Crowns",
+   "bad": [
+    "M [capacité] target artifact or creature loses all abilities and becomes a green Elk creature with base power and toughness 3/3"
+   ]
+  },
+  {
+   "name": "Oona, Queen of the Fae",
+   "bad": [
+    "M [capacité] for each card of the chosen color exiled this way, create a 1/1 blue and black Faerie Rogue creature token with flying"
+   ]
+  },
+  {
+   "name": "Oscorp Industries",
+   "bad": [
+    "O Mayhem"
+   ]
+  },
+  {
+   "name": "Overcharged Amalgam",
+   "bad": [
+    "M [déclencheur] counter target spell, activated ability, or triggered ability",
+    "O Exploit"
+   ]
+  },
+  {
+   "name": "Ozai, the Phoenix King",
+   "bad": [
+    "O Trample, firebending 4, haste"
+   ]
+  },
+  {
+   "name": "Pack Leader",
+   "bad": [
+    "M [déclencheur] prevent all combat damage that would be dealt this turn to Dogs you control"
+   ]
+  },
+  {
+   "name": "Pact of Negation",
+   "bad": [
+    "T At the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
+   ]
+  },
+  {
+   "name": "Padeem, Consul of Innovation",
+   "bad": [
+    "M [déclencheur] if you control the artifact with the greatest mana value or tied for the greatest mana value, draw a card"
+   ]
+  },
+  {
+   "name": "Papalymo Totolymo",
+   "bad": [
+    "M [capacité] each opponent who lost life this turn sacrifices a creature with the greatest power among creatures they control"
+   ]
+  },
+  {
+   "name": "Paradox Haze",
+   "bad": [
+    "T At the beginning of enchanted player's first upkeep each turn, that player gets an additional upkeep step after this step."
+   ]
+  },
+  {
+   "name": "Parapet Thrasher",
+   "bad": [
+    "M [déclencheur] CARDNAME deals 4 damage to each other opponent"
+   ]
+  },
+  {
+   "name": "Peerless Recycling",
+   "bad": [
+    "M gift a card",
+    "M if the gift was promised, instead return two target permanent cards from your graveyard to your hand"
+   ]
+  },
+  {
+   "name": "Pentad Prism",
+   "bad": [
+    "O Sunburst"
+   ]
+  },
+  {
+   "name": "Perch Protection",
+   "bad": [
+    "M gift an extra turn",
+    "M if the gift was promised, all permanents you control phase out, and until your next turn, your life total can't change"
+   ]
+  },
+  {
+   "name": "Phelia, Exuberant Shepherd",
+   "bad": [
+    "M [déclencheur] exile up to one other target nonland permanent",
+    "M [déclencheur] at the beginning of the next end step, return that card to the battlefield under its owner's control",
+    "M [déclencheur] if it entered under your control, put a +1/+1 counter on CARDNAME"
+   ]
+  },
+  {
+   "name": "Phyresis Outbreak",
+   "bad": [
+    "M each creature your opponents control gets -1/-1 until end of turn for each poison counter its controller has"
+   ]
+  },
+  {
+   "name": "Planar Genesis",
+   "bad": [
+    "M if you don't, put a card from among them into your hand"
+   ]
+  },
+  {
+   "name": "Portal to Phyrexia",
+   "bad": [
+    "M [déclencheur] it's a Phyrexian in addition to its other types"
+   ]
+  },
+  {
+   "name": "Powder Ganger",
+   "bad": [
+    "O Squad {2}"
+   ]
+  },
+  {
+   "name": "Power Conduit",
+   "bad": [
+    "M [capacité] put a charge counter on target artifact"
+   ]
+  },
+  {
+   "name": "Prishe's Wanderings",
+   "bad": [
+    "M when you search your library this way, put a +1/+1 counter on target creature you control"
+   ]
+  },
+  {
+   "name": "Profane Command",
+   "bad": [
+    "M up to X target creatures gain fear until end of turn"
+   ]
+  },
+  {
+   "name": "Professor Hojo",
+   "bad": [
+    "O The first activated ability you activate during your turn that targets a creature you control costs {2} less to activate."
+   ]
+  },
+  {
+   "name": "Professor Onyx",
+   "bad": [
+    "M [capacité] each opponent may discard a card",
+    "M [capacité] if they don't, they lose 3 life",
+    "M [capacité] repeat this process six more times"
+   ]
+  },
+  {
+   "name": "Psionic Ritual",
+   "bad": [
+    "M cast the copy without paying its mana cost"
+   ]
+  },
+  {
+   "name": "PuPu UFO",
+   "bad": [
+    "M [capacité] CARDNAME's base power becomes equal to the number of Towns you control until end of turn"
+   ]
+  },
+  {
+   "name": "Putrid Imp",
+   "bad": [
+    "O Threshold — As long as there are seven or more cards in your graveyard, CARDNAME gets +1/+1 and can't block."
+   ]
+  },
+  {
+   "name": "Queen Marchesa",
+   "bad": [
+    "M [déclencheur] if an opponent is the monarch, create a 1/1 black Assassin creature token with deathtouch and haste"
+   ]
+  },
+  {
+   "name": "Quicksilver Elemental",
+   "bad": [
+    "O You may spend blue mana as though it were mana of any color to pay the activation costs of CARDNAME's abilities."
+   ]
+  },
+  {
+   "name": "Radagast of Rhosgobel",
+   "bad": [
+    "O The first creature spell you cast each turn costs {2} less to cast and can be cast as though it had flash."
+   ]
+  },
+  {
+   "name": "Raging Ravine",
+   "bad": [
+    "M [capacité] CARDNAME becomes a 3/3 red and green Elemental creature with \"Whenever CARDNAME attacks, put a +1/+1 counter on it.\" It's still a land until end of turn"
+   ]
+  },
+  {
+   "name": "Raid Bombardment",
+   "bad": [
+    "M [déclencheur] CARDNAME deals 1 damage to the player or planeswalker that creature is attacking"
+   ]
+  },
+  {
+   "name": "Raise the Palisade",
+   "bad": [
+    "M return all non-Elf creatures to their owners' hands"
+   ]
+  },
+  {
+   "name": "Rakdos, Lord of Riots",
+   "bad": [
+    "O You can't cast CARDNAME unless an opponent lost life this turn."
+   ]
+  },
+  {
+   "name": "Ral, Storm Conduit",
+   "bad": [
+    "M [capacité] when you next cast an instant or sorcery spell this turn, copy that spell"
+   ]
+  },
+  {
+   "name": "Rampaging Yao Guai",
+   "bad": [
+    "M [déclencheur] destroy any number of target artifacts and/or enchantments with total mana value X or less"
+   ]
+  },
+  {
+   "name": "Rancor",
+   "bad": [
+    "M [déclencheur] return it to its owner's hand"
+   ]
+  },
+  {
+   "name": "Ratchet, Field Medic",
+   "bad": [
+    "M [déclencheur] convert CARDNAME",
+    "O More Than Meets the Eye {1}{W}"
+   ]
+  },
+  {
+   "name": "Reckless Endeavor",
+   "bad": [
+    "M roll two d12",
+    "M choose one result",
+    "M CARDNAME deals damage equal to that result to each creature",
+    "M create a number of Treasure tokens equal to the other result"
+   ]
+  },
+  {
+   "name": "Regal Behemoth",
+   "bad": [
+    "T Whenever you tap a land for mana while you're the monarch, add an additional one mana of any color."
+   ]
+  },
+  {
+   "name": "Rejoin the Fight",
+   "bad": [
+    "M starting with the next opponent in turn order, each opponent chooses a creature card in your graveyard that hasn't been chosen",
+    "M return each card chosen this way to the battlefield under your control"
+   ]
+  },
+  {
+   "name": "Relentless Dead",
+   "bad": [
+    "M [déclencheur] return it to its owner's hand",
+    "M [déclencheur] return it to its owner's hand"
+   ]
+  },
+  {
+   "name": "Repulsive Mutation",
+   "bad": [
+    "M counter up to one target spell unless its controller pays mana equal to the greatest power among creatures you control"
+   ]
+  },
+  {
+   "name": "Resourceful Defense",
+   "bad": [
+    "M [capacité] move any number of counters from target permanent you control onto a second target permanent you control"
+   ]
+  },
+  {
+   "name": "Resplendent Angel",
+   "bad": [
+    "M [déclencheur] if you gained 5 or more life this turn, create a 4/4 white Angel creature token with flying and vigilance"
+   ]
+  },
+  {
+   "name": "Restoration Magic",
+   "bad": [
+    "M target permanent gains hexproof and indestructible until end of turn",
+    "M target permanent gains hexproof and indestructible until end of turn"
+   ]
+  },
+  {
+   "name": "Rikku, Resourceful Guardian",
+   "bad": [
+    "T Whenever you put one or more counters on a creature, until end of turn, that creature can't be blocked by creatures your opponents control."
+   ]
+  },
+  {
+   "name": "Ringsight",
+   "bad": [
+    "M the Ring tempts you"
+   ]
+  },
+  {
+   "name": "Riot Control",
+   "bad": [
+    "M you gain 1 life for each creature your opponents control",
+    "M prevent all damage that would be dealt to you this turn"
+   ]
+  },
+  {
+   "name": "Ripples of Potential",
+   "bad": [
+    "M choose any number of permanents you control that had a counter put on them this way",
+    "M those permanents phase out"
+   ]
+  },
+  {
+   "name": "Rise of the Dark Realms",
+   "bad": [
+    "M put all creature cards from all graveyards onto the battlefield under your control"
+   ]
+  },
+  {
+   "name": "Risen Reef",
+   "bad": [
+    "M [déclencheur] look at the top card of your library",
+    "M [déclencheur] if it's a land card, you may put it onto the battlefield tapped",
+    "M [déclencheur] if you don't put the card onto the battlefield, put it into your hand"
+   ]
+  },
+  {
+   "name": "Rivendell",
+   "bad": [
+    "M [capacité] activate only if you control a legendary creature"
+   ]
+  },
+  {
+   "name": "River Kelpie",
+   "bad": [
+    "T Whenever a player casts a spell from a graveyard, draw a card."
+   ]
+  },
+  {
+   "name": "Riverchurn Monument",
+   "bad": [
+    "M [capacité] any number of target players each mill cards equal to the number of cards in their graveyard"
+   ]
+  },
+  {
+   "name": "Rockalanche",
+   "bad": [
+    "M earthbend 0"
+   ]
+  },
+  {
+   "name": "Rocket-Powered Goblin Glider",
+   "bad": [
+    "M [déclencheur] if it was cast from your graveyard, attach it to target creature you control",
+    "O Mayhem {2}"
+   ]
+  },
+  {
+   "name": "Roiling Vortex",
+   "bad": [
+    "M [capacité] your opponents can't gain life this turn",
+    "T Whenever a player casts a spell, if no mana was spent to cast that spell, CARDNAME deals 5 damage to that player."
+   ]
+  },
+  {
+   "name": "Rooftop Storm",
+   "bad": [
+    "O You may pay {0} rather than pay the mana cost for Zombie creature spells you cast."
+   ]
+  },
+  {
+   "name": "Rootborn Defenses",
+   "bad": [
+    "M populate"
+   ]
+  },
+  {
+   "name": "Rosie Cotton of South Lane",
+   "bad": [
+    "M [déclencheur] put a +1/+1 counter on target creature you control other than Rosie Cotton",
+    "T When Rosie Cotton enters, create a Food token."
+   ]
+  },
+  {
+   "name": "Roxanne, Starfall Savant",
+   "bad": [
+    "M [déclencheur] create a tapped colorless artifact token named Meteorite with \"When CARDNAME enters, it deals 2 damage to any target\" and \"{T}: Add one mana of any color.\"",
+    "M [déclencheur] create a tapped colorless artifact token named Meteorite with \"When CARDNAME enters, it deals 2 damage to any target\" and \"{T}: Add one mana of any color.\""
+   ]
+  },
+  {
+   "name": "Rundvelt Hordemaster",
+   "bad": [
+    "M [déclencheur] if it's a Goblin creature card, you may cast that card until the end of your next turn"
+   ]
+  },
+  {
+   "name": "Sadistic Shell Game",
+   "bad": [
+    "M starting with the next opponent in turn order, each player chooses a creature you don't control",
+    "M destroy the chosen creatures"
+   ]
+  },
+  {
+   "name": "Sanctum of All",
+   "bad": [
+    "M [déclencheur] search your library and/or graveyard for a Shrine card",
+    "M [déclencheur] put it onto the battlefield",
+    "M [déclencheur] if you search your library this way, shuffle"
+   ]
+  },
+  {
+   "name": "Satoru Umezawa",
+   "bad": [
+    "T Whenever you activate a ninjutsu ability, look at the top three cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order. This ability triggers only once each turn.",
+    "O Each creature card in your hand has ninjutsu {2}{U}{B}."
+   ]
+  },
+  {
+   "name": "Satoru, the Infiltrator",
+   "bad": [
+    "T Whenever CARDNAME and/or one or more other nontoken creatures you control enter, if none of them were cast or no mana was spent to cast them, draw a card."
+   ]
+  },
+  {
+   "name": "Satsuki, the Living Lore",
+   "bad": [
+    "M [capacité] put a lore counter on each Saga you control"
+   ]
+  },
+  {
+   "name": "Sauron, the Necromancer",
+   "bad": [
+    "M [déclencheur] create a tapped and attacking token that's a copy of that card, except it's a 3/3 black Wraith with menace",
+    "M [déclencheur] at the beginning of the next end step, exile that token unless CARDNAME is your Ring-bearer"
+   ]
+  },
+  {
+   "name": "Scavenger's Talent",
+   "bad": [
+    "M [déclencheur] sacrifice three other nonland permanents",
+    "M [déclencheur] return a creature card from your graveyard to the battlefield with a finality counter on it"
+   ]
+  },
+  {
+   "name": "Scheming Silvertongue",
+   "bad": [
+    "T At the beginning of your second main phase, if you gained 2 or more life this turn, CARDNAME becomes prepared."
+   ]
+  },
+  {
+   "name": "Scholar of New Horizons",
+   "bad": [
+    "M [capacité] if an opponent controls more lands than you, you may put that card onto the battlefield tapped",
+    "M [capacité] if you don't put the card onto the battlefield, put it into your hand"
+   ]
+  },
+  {
+   "name": "Scion of Draco",
+   "bad": [
+    "O Each creature you control has vigilance if it's white, hexproof if it's blue, lifelink if it's black, first strike if it's red, and trample if it's green."
+   ]
+  },
+  {
+   "name": "Scourge of the Throne",
+   "bad": [
+    "M [déclencheur] if it's attacking the player with the most life or tied for most life, untap all attacking creatures"
+   ]
+  },
+  {
+   "name": "Screeching Scorchbeast",
+   "bad": [
+    "M [déclencheur] create that many 2/2 black Zombie Mutant creature tokens"
+   ]
+  },
+  {
+   "name": "Season of Gathering",
+   "bad": [
+    "M put a +1/+1 counter on a creature you control",
+    "M choose artifact or enchantment",
+    "M destroy all permanents of the chosen type"
+   ]
+  },
+  {
+   "name": "Season of the Burrow",
+   "bad": [
+    "M its controller draws a card",
+    "M return target permanent card with mana value 3 or less from your graveyard to the battlefield with an indestructible counter on it"
+   ]
+  },
+  {
+   "name": "Secret Tunnel",
+   "bad": [
+    "M [capacité] two target creatures you control that share a creature type can't be blocked this turn"
+   ]
+  },
+  {
+   "name": "Securitron Squadron",
+   "bad": [
+    "O Squad {3}"
+   ]
+  },
+  {
+   "name": "Selective Obliteration",
+   "bad": [
+    "M each player chooses a color",
+    "M exile each permanent unless it's colorless or it's only the color its controller chose"
+   ]
+  },
+  {
+   "name": "Selfless Squire",
+   "bad": [
+    "M [déclencheur] prevent all damage that would be dealt to you this turn"
+   ]
+  },
+  {
+   "name": "Selvala, Explorer Returned",
+   "bad": [
+    "M [capacité] each player reveals the top card of their library",
+    "M [capacité] for each nonland card revealed this way, add {G}"
+   ]
+  },
+  {
+   "name": "Selvala, Heart of the Wilds",
+   "bad": [
+    "M [déclencheur] its controller may draw a card if its power is greater than each other creature's power"
+   ]
+  },
+  {
+   "name": "Sephara, Sky's Blade",
+   "bad": [
+    "O You may pay {W} and tap four untapped creatures you control with flying rather than pay CARDNAME's mana cost."
+   ]
+  },
+  {
+   "name": "Sephiroth, Fallen Hero",
+   "bad": [
+    "M [déclencheur] each modified creature you control has base power and toughness 7/5 until end of turn"
+   ]
+  },
+  {
+   "name": "Serra the Benevolent",
+   "bad": [
+    "M [capacité] you get an emblem with \"If you control a creature, damage that would reduce your life total to less than 1 reduces it to 1 instead.\""
+   ]
+  },
+  {
+   "name": "Sevinne's Reclamation",
+   "bad": [
+    "M if CARDNAME was cast from a graveyard, you may copy CARDNAME and may choose a new target for the copy"
+   ]
+  },
+  {
+   "name": "Sewer Nemesis",
+   "bad": [
+    "T Whenever the chosen player casts a spell, that player mills a card.",
+    "O CARDNAME's power and toughness are each equal to the number of cards in the chosen player's graveyard."
+   ]
+  },
+  {
+   "name": "Shadow of Mortality",
+   "bad": [
+    "O If your life total is less than your starting life total, CARDNAME costs {X} less to cast, where X is the difference."
+   ]
+  },
+  {
+   "name": "Shadow of the Goblin",
+   "bad": [
+    "T Whenever you play a land or cast a spell from anywhere other than your hand, CARDNAME deals 1 damage to each opponent."
+   ]
+  },
+  {
+   "name": "Shadow, Mysterious Assassin",
+   "bad": [
+    "M [déclencheur] each opponent loses life equal to the mana value of the sacrificed permanent"
+   ]
+  },
+  {
+   "name": "Shared Animosity",
+   "bad": [
+    "M [déclencheur] it gets +1/+0 until end of turn for each other attacking creature that shares a creature type with it"
+   ]
+  },
+  {
+   "name": "Shelinda, Yevon Acolyte",
+   "bad": [
+    "M [déclencheur] put a +1/+1 counter on that creature if its power is less than CARDNAME's power",
+    "M [déclencheur] otherwise, put a +1/+1 counter on CARDNAME"
+   ]
+  },
+  {
+   "name": "Shifting Woodland",
+   "bad": [
+    "M [capacité] CARDNAME becomes a copy of target permanent card in your graveyard until end of turn",
+    "M [capacité] activate only if there are four or more card types among cards in your graveyard"
+   ]
+  },
+  {
+   "name": "Sidar Kondo of Jamuraa",
+   "bad": [
+    "O Creatures your opponents control without flying or reach can't block creatures with power 2 or less."
+   ]
+  },
+  {
+   "name": "Sigurd, Jarl of Ravensthorpe",
+   "bad": [
+    "M [capacité] put a lore counter on target Saga you control or remove one from it"
+   ]
+  },
+  {
+   "name": "Silence",
+   "bad": [
+    "M your opponents can't cast spells this turn"
+   ]
+  },
+  {
+   "name": "Singularity Rupture",
+   "bad": [
+    "M any number of target players each mill half their library, rounded down"
+   ]
+  },
+  {
+   "name": "Siren Stormtamer",
+   "bad": [
+    "M [capacité] counter target spell or ability that targets you or a creature you control"
+   ]
+  },
+  {
+   "name": "Sister Hospitaller",
+   "bad": [
+    "M [déclencheur] you gain life equal to its mana value"
+   ]
+  },
+  {
+   "name": "Six",
+   "bad": [
+    "O During your turn, nonland permanent cards in your graveyard have retrace."
+   ]
+  },
+  {
+   "name": "Skemfar Shadowsage",
+   "bad": [
+    "M [déclencheur] each opponent loses X life, where X is the greatest number of creatures you control that have a creature type in common",
+    "M [déclencheur] you gain X life, where X is the greatest number of creatures you control that have a creature type in common"
+   ]
+  },
+  {
+   "name": "Skittering Cicada",
+   "bad": [
+    "M [déclencheur] CARDNAME gets +X/+X and gains trample, where X is that spell's mana value until end of turn"
+   ]
+  },
+  {
+   "name": "Skrelv, Defector Mite",
+   "bad": [
+    "M [capacité] another target creature you control gains toxic 1 and hexproof from that color until end of turn",
+    "M [capacité] it can't be blocked by creatures of that color this turn"
+   ]
+  },
+  {
+   "name": "Skyline Despot",
+   "bad": [
+    "M [déclencheur] if you're the monarch, create a 5/5 red Dragon creature token with flying"
+   ]
+  },
+  {
+   "name": "Sliver Gravemother",
+   "bad": [
+    "O Each Sliver creature card in your graveyard has encore {X}, where X is its mana value."
+   ]
+  },
+  {
+   "name": "Smuggler's Surprise",
+   "bad": [
+    "M put up to two creature and/or land cards from among the milled cards into your hand",
+    "M creatures you control with power 4 or greater gain hexproof and indestructible until end of turn"
+   ]
+  },
+  {
+   "name": "Sozin's Comet",
+   "bad": [
+    "M each creature you control gains firebending 5 until end of turn"
+   ]
+  },
+  {
+   "name": "Spellskite",
+   "bad": [
+    "M [capacité] change a target of target spell or ability to CARDNAME"
+   ]
+  },
+  {
+   "name": "Spellstutter Sprite",
+   "bad": [
+    "M [déclencheur] counter target spell with mana value 0 or less"
+   ]
+  },
+  {
+   "name": "Spelunking",
+   "bad": [
+    "M [déclencheur] if you put a Cave onto the battlefield this way, you gain 4 life"
+   ]
+  },
+  {
+   "name": "Sphinx of the Second Sun",
+   "bad": [
+    "M [déclencheur] there is an additional beginning phase after this phase"
+   ]
+  },
+  {
+   "name": "Spikefield Hazard",
+   "bad": [
+    "M if a permanent dealt damage this way would die this turn, exile it instead"
+   ]
+  },
+  {
+   "name": "Spirit Loop",
+   "bad": [
+    "M [déclencheur] return it to its owner's hand"
+   ]
+  },
+  {
+   "name": "Springheart Nantuko",
+   "bad": [
+    "M [déclencheur] pay {1}{G} if CARDNAME is attached to a creature you control",
+    "M [déclencheur] if you didn't create a token this way, create a 1/1 green Insect creature token"
+   ]
+  },
+  {
+   "name": "Squirrel Nest",
+   "bad": [
+    "O Enchanted land has \"{T}: Create a 1/1 green Squirrel creature token.\""
+   ]
+  },
+  {
+   "name": "Starfield of Nyx",
+   "bad": [
+    "O As long as you control five or more enchantments, each other non-Aura enchantment you control is a creature in addition to its other types and has base power and base toughness each equal to its mana value."
+   ]
+  },
+  {
+   "name": "Static Orb",
+   "bad": [
+    "O As long as CARDNAME is untapped, players can't untap more than two permanents during their untap steps."
+   ]
+  },
+  {
+   "name": "Stensian Sanguinist",
+   "bad": [
+    "M [déclencheur] whenever that creature deals combat damage to a player this combat, CARDNAME becomes prepared"
+   ]
+  },
+  {
+   "name": "Stinging Study",
+   "bad": [
+    "M you lose X life, where X is the mana value of a commander you own on the battlefield or in the command zone"
+   ]
+  },
+  {
+   "name": "Strength-Testing Hammer",
+   "bad": [
+    "M [déclencheur] that creature gets +1/+0 until end of turn"
+   ]
+  },
+  {
+   "name": "Strong Back",
+   "bad": [
+    "O Aura spells you cast that target enchanted creature cost {3} less to cast."
+   ]
+  },
+  {
+   "name": "Struggle for Project Purity",
+   "bad": [
+    "O As CARDNAME enters, choose Brotherhood or Enclave.\n• Brotherhood — At the beginning of your upkeep, each opponent draws a card. You draw a card for each card drawn this way.\n• Enclave — Whenever a player attacks you with one or more creatures, that player gets twice that many rad counters."
+   ]
+  },
+  {
+   "name": "Studious First-Year",
+   "bad": [
+    "O CARDNAME enters prepared."
+   ]
+  },
+  {
+   "name": "Subira, Tulzidi Caravanner",
+   "bad": [
+    "M [capacité] whenever a creature you control with power 2 or less deals combat damage to a player, draw a card until end of turn"
+   ]
+  },
+  {
+   "name": "Subterfuge",
+   "bad": [
+    "M [déclencheur] target creature gains flying and \"Whenever CARDNAME deals combat damage to a player, draw that many cards\" until end of turn"
+   ]
+  },
+  {
+   "name": "Summoner's Grimoire",
+   "bad": [
+    "O Job select",
+    "O Abraxas — Equip {3}"
+   ]
+  },
+  {
+   "name": "Summoning Materia",
+   "bad": [
+    "O Equipped creature gets +2/+2 and has vigilance and \"{T}: Add {G}.\""
+   ]
+  },
+  {
+   "name": "Sun Warriors",
+   "bad": [
+    "O Firebending X, where X is the number of creatures you control."
+   ]
+  },
+  {
+   "name": "Sunbird's Invocation",
+   "bad": [
+    "M [déclencheur] reveal the top X cards of your library, where X is that spell's mana value",
+    "M [déclencheur] cast a spell with mana value X or less from among cards revealed this way without paying its mana cost"
+   ]
+  },
+  {
+   "name": "Sundering Growth",
+   "bad": [
+    "M populate"
+   ]
+  },
+  {
+   "name": "Sunfrill Imitator",
+   "bad": [
+    "M [déclencheur] have it become a copy of another target Dinosaur you control, except its name is CARDNAME",
+    "M [déclencheur] it has this ability"
+   ]
+  },
+  {
+   "name": "Sylvan Library",
+   "bad": [
+    "M [déclencheur] choose two cards in your hand drawn this turn",
+    "M [déclencheur] for each of those cards, pay 4 life or put the card on top of your library"
+   ]
+  },
+  {
+   "name": "Sylvan Offering",
+   "bad": [
+    "M choose an opponent",
+    "M you and that player each create an X/X green Treefolk creature token",
+    "M choose an opponent",
+    "M you and that player each create X 1/1 green Elf Warrior creature tokens"
+   ]
+  },
+  {
+   "name": "Szat's Will",
+   "bad": [
+    "M each opponent sacrifices a creature they control with the greatest power",
+    "M exile all opponents' graveyards",
+    "M create X 0/1 black Thrull creature tokens, where X is the greatest power among creature cards exiled this way"
+   ]
+  },
+  {
+   "name": "Take the Bait",
+   "bad": [
+    "M cast CARDNAME only during combat on an opponent's turn",
+    "M prevent all combat damage that would be dealt to you and planeswalkers you control this turn",
+    "M untap all attacking creatures",
+    "M goad them"
+   ]
+  },
+  {
+   "name": "Talion, the Kindly Lord",
+   "bad": [
+    "M [déclencheur] power, or toughness equal to the chosen number, that player loses 2 life",
+    "O As CARDNAME enters, choose a number between 1 and 10."
+   ]
+  },
+  {
+   "name": "Tam, Mindful First-Year",
+   "bad": [
+    "O Each other creature you control has hexproof from each of its colors."
+   ]
+  },
+  {
+   "name": "Tamiyo, Field Researcher",
+   "bad": [
+    "M [capacité] you get an emblem with \"You may cast spells from your hand without paying their mana costs.\""
+   ]
+  },
+  {
+   "name": "Tasha's Hideous Laughter",
+   "bad": [
+    "M each opponent exiles cards from the top of their library until that player has exiled cards with total mana value 20 or greater"
+   ]
+  },
+  {
+   "name": "Tataru Taru",
+   "bad": [
+    "M [déclencheur] if it isn't that player's turn, create a tapped Treasure token",
+    "M [déclencheur] target opponent may draw a card"
+   ]
+  },
+  {
+   "name": "Tato Farmer",
+   "bad": [
+    "M [capacité] put target land card in a graveyard that was milled this turn onto the battlefield tapped under your control"
+   ]
+  },
+  {
+   "name": "Taunt from the Rampart",
+   "bad": [
+    "M goad all creatures your opponents control",
+    "M until your next turn, those creatures can't block"
+   ]
+  },
+  {
+   "name": "Tawnos, the Toymaker",
+   "bad": [
+    "M [déclencheur] copy it, except the copy is an artifact in addition to its other types"
+   ]
+  },
+  {
+   "name": "Teferi, Master of Time",
+   "bad": [
+    "O You may activate loyalty abilities of CARDNAME on any player's turn any time you could cast an instant."
+   ]
+  },
+  {
+   "name": "Tekuthal, Inquiry Dominus",
+   "bad": [
+    "O {1}{U/P}{U/P}, Remove three counters from among other artifacts, creatures, and planeswalkers you control: Put an indestructible counter on CARDNAME."
+   ]
+  },
+  {
+   "name": "Tempt with Bunnies",
+   "bad": [
+    "M tempting Offer — Draw a card and create a 1/1 white Rabbit creature token",
+    "M each opponent may draw a card and create a 1/1 white Rabbit creature token",
+    "M for each opponent who does, you draw a card"
+   ]
+  },
+  {
+   "name": "Tempt with Discovery",
+   "bad": [
+    "M tempting offer — Search your library for a land card",
+    "M put it onto the battlefield",
+    "M each opponent may search their library for a land card",
+    "M put it onto the battlefield",
+    "M for each opponent who searches a library this way, search your library for a land card",
+    "M put it onto the battlefield",
+    "M each player who searched a library this way shuffles"
+   ]
+  },
+  {
+   "name": "Tempt with Vengeance",
+   "bad": [
+    "M tempting offer — Create X 1/1 red Elemental creature tokens with haste",
+    "M each opponent may create X 1/1 red Elemental creature tokens with haste",
+    "M for each opponent who does, create X 1/1 red Elemental creature tokens with haste"
+   ]
+  },
+  {
+   "name": "Tenuous Truce",
+   "bad": [
+    "T At the beginning of enchanted opponent's end step, you and that player each draw a card.",
+    "T When you attack enchanted opponent or a planeswalker they control or when they attack you or a planeswalker you control, sacrifice CARDNAME."
+   ]
+  },
+  {
+   "name": "Terra, Magical Adept",
+   "bad": [
+    "M [déclencheur] put up to one enchantment card milled this way into your hand"
+   ]
+  },
+  {
+   "name": "Tezzeret, Betrayer of Flesh",
+   "bad": [
+    "M [capacité] discard two cards unless you discard an artifact card",
+    "M [capacité] target artifact becomes an artifact creature",
+    "M [capacité] if it isn't a Vehicle, it has base power and toughness 4/4",
+    "O The first activated ability of an artifact you activate each turn costs {2} less to activate."
+   ]
+  },
+  {
+   "name": "Tezzeret, Cruel Captain",
+   "bad": [
+    "M [capacité] if it's an artifact creature, put a +1/+1 counter on it",
+    "M [capacité] you get an emblem with \"At the beginning of combat on your turn, put three +1/+1 counters on target artifact you control",
+    "M [capacité] if it's not a creature, it becomes a 0/0 Robot artifact creature.\""
+   ]
+  },
+  {
+   "name": "Thassa's Oracle",
+   "bad": [
+    "M [déclencheur] put up to one of them on top of your library and the rest on the bottom of your library in a random order",
+    "M [déclencheur] if X is greater than or equal to the number of cards in your library, you win the game"
+   ]
+  },
+  {
+   "name": "The Black Gate",
+   "bad": [
+    "M [capacité] choose a player with the most life or tied for most life",
+    "M [capacité] target creature can't be blocked by creatures that player controls this turn"
+   ]
+  },
+  {
+   "name": "The Book of Exalted Deeds",
+   "bad": [
+    "M [déclencheur] if you gained 3 or more life this turn, create a 3/3 white Angel creature token with flying",
+    "M [capacité] put an enlightened counter on target Angel",
+    "M [capacité] it gains \"You can't lose the game and your opponents can't win the game.\""
+   ]
+  },
+  {
+   "name": "The Chain Veil",
+   "bad": [
+    "M [déclencheur] if you didn't activate a loyalty ability of a planeswalker this turn, you lose 2 life",
+    "M [capacité] for each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn"
+   ]
+  },
+  {
+   "name": "The Cruelty of Gix",
+   "bad": [
+    "O Read ahead"
+   ]
+  },
+  {
+   "name": "The Deck of Many Things",
+   "bad": [
+    "M [capacité] roll a d20 and subtract the number of cards in your hand",
+    "M [capacité] if the result is 0 or less, discard your hand",
+    "O 1—9 | Return a card at random from your graveyard to your hand.",
+    "O 10—19 | Draw two cards.",
+    "O 20 | Put a creature card from any graveyard onto the battlefield under your control. When that creature dies, its owner loses the game."
+   ]
+  },
+  {
+   "name": "The Earth Crystal",
+   "bad": [
+    "M [capacité] distribute two +1/+1 counters among one or two target creatures you control"
+   ]
+  },
+  {
+   "name": "The Gaffer",
+   "bad": [
+    "M [déclencheur] if you gained 3 or more life this turn, draw a card"
+   ]
+  },
+  {
+   "name": "The Goose Mother",
+   "bad": [
+    "M [déclencheur] sacrifice a Food"
+   ]
+  },
+  {
+   "name": "The Jolly Balloon Man",
+   "bad": [
+    "M [capacité] create a token that's a copy of another target creature you control, except it's a 1/1 red Balloon creature in addition to its other colors and types",
+    "M [capacité] it has flying and haste"
+   ]
+  },
+  {
+   "name": "The Last Agni Kai",
+   "bad": [
+    "M if the creature the opponent controls is dealt excess damage this way, add that much {R}",
+    "M you don't lose unspent red mana as steps and phases end until end of turn"
+   ]
+  },
+  {
+   "name": "The Lord of Pain",
+   "bad": [
+    "M [déclencheur] choose another target player",
+    "M [déclencheur] CARDNAME deals damage equal to that spell's mana value to the chosen player"
+   ]
+  },
+  {
+   "name": "The Masamune",
+   "bad": [
+    "O As long as equipped creature is attacking, it has first strike and must be blocked if able."
+   ]
+  },
+  {
+   "name": "The Master, Transcendent",
+   "bad": [
+    "M [capacité] put target creature card in a graveyard that was milled this turn onto the battlefield under your control",
+    "M [capacité] it's a green Mutant with base power and toughness 3/3"
+   ]
+  },
+  {
+   "name": "The Mindskinner",
+   "bad": [
+    "O If a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards."
+   ]
+  },
+  {
+   "name": "The Mouth of Sauron",
+   "bad": [
+    "M [déclencheur] amass Orcs X, where X is the number of instant and sorcery cards in that player's graveyard"
+   ]
+  },
+  {
+   "name": "The Necrobloom",
+   "bad": [
+    "O Land cards in your graveyard have dredge 2."
+   ]
+  },
+  {
+   "name": "The Sackville-Bagginses",
+   "bad": [
+    "M [déclencheur] sacrifice another creature or artifact",
+    "M [déclencheur] draw a card and create a Treasure token"
+   ]
+  },
+  {
+   "name": "The Scarab God",
+   "bad": [
+    "M [déclencheur] you scry 0"
+   ]
+  },
+  {
+   "name": "The Skullspore Nexus",
+   "bad": [
+    "M [déclencheur] create a green Fungus Dinosaur creature token with base power and toughness each equal to the total power of those creatures",
+    "M [capacité] double target creature's power until end of turn"
+   ]
+  },
+  {
+   "name": "The Unbeatable Squirrel Girl",
+   "bad": [
+    "O Do You Like Squirrels? — Whenever CARDNAME enters or attacks, create a 1/1 green Squirrel creature token."
+   ]
+  },
+  {
+   "name": "The Weatherseed Treaty",
+   "bad": [
+    "O Read ahead"
+   ]
+  },
+  {
+   "name": "Thespian's Stage",
+   "bad": [
+    "M [capacité] CARDNAME becomes a copy of target land, except it has this ability"
+   ]
+  },
+  {
+   "name": "Thirst for Knowledge",
+   "bad": [
+    "M discard two cards unless you discard an artifact card"
+   ]
+  },
+  {
+   "name": "Thrakkus the Butcher",
+   "bad": [
+    "M [déclencheur] double the power of each Dragon you control until end of turn"
+   ]
+  },
+  {
+   "name": "Thrasios, Triton Hero",
+   "bad": [
+    "M [capacité] if it's a land card, put it onto the battlefield tapped",
+    "M [capacité] otherwise, draw a card"
+   ]
+  },
+  {
+   "name": "Thryx, the Sudden Storm",
+   "bad": [
+    "O Spells you cast with mana value 5 or greater cost {1} less to cast and can't be countered."
+   ]
+  },
+  {
+   "name": "Thunderwave",
+   "bad": [
+    "M choose a creature",
+    "M CARDNAME deals 3 damage to each creature not chosen this way"
+   ]
+  },
+  {
+   "name": "Tifa, Martial Artist",
+   "bad": [
+    "M [déclencheur] if it's the first combat phase of your turn, there is an additional combat phase after this phase"
+   ]
+  },
+  {
+   "name": "Tishana's Tidebinder",
+   "bad": [
+    "M [déclencheur] counter up to one target activated or triggered ability",
+    "M [déclencheur] if an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as CARDNAME remains on the battlefield"
+   ]
+  },
+  {
+   "name": "Together Forever",
+   "bad": [
+    "M [capacité] choose target creature with a counter on it",
+    "M [capacité] when that creature dies this turn, return that card to its owner's hand"
+   ]
+  },
+  {
+   "name": "Tomb Tyrant",
+   "bad": [
+    "M [capacité] return a Zombie creature card at random from your graveyard to the battlefield"
+   ]
+  },
+  {
+   "name": "Toph, Earthbending Master",
+   "bad": [
+    "M [déclencheur] earthbend 0"
+   ]
+  },
+  {
+   "name": "Toph, Greatest Earthbender",
+   "bad": [
+    "M [déclencheur] earthbend X, where X is the amount of mana spent to cast her"
+   ]
+  },
+  {
+   "name": "Torrential Gearhulk",
+   "bad": [
+    "M [déclencheur] if that spell would be put into your graveyard, exile it instead"
+   ]
+  },
+  {
+   "name": "Town Greeter",
+   "bad": [
+    "M [déclencheur] if you put a Town card into your hand this way, you gain 2 life"
+   ]
+  },
+  {
+   "name": "Tragic Arrogance",
+   "bad": [
+    "M for each player, you choose from among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker",
+    "M each player sacrifices all other nonland permanents they control"
+   ]
+  },
+  {
+   "name": "Transmute Artifact",
+   "bad": [
+    "M if that card's mana value is less than or equal to the sacrificed artifact's mana value, put it onto the battlefield",
+    "M if it's greater, you may pay {X}, where X is the difference",
+    "M put it onto the battlefield",
+    "M if you don't, put it into its owner's graveyard"
+   ]
+  },
+  {
+   "name": "Transpose",
+   "bad": [
+    "M if CARDNAME was cast from your hand, create a 0/1 black Wizard creature token with \"Whenever you cast a noncreature spell, CARDNAME deals 1 damage to each opponent.\""
+   ]
+  },
+  {
+   "name": "Treasure Chest",
+   "bad": [
+    "O 1 | Trapped! — You lose 3 life.",
+    "O 2—9 | Create five Treasure tokens.",
+    "O 10—19 | You gain 3 life and draw three cards.",
+    "O 20 | Search your library for a card. If it's an artifact card, you may put it onto the battlefield. Otherwise, put that card into your hand. Then shuffle."
+   ]
+  },
+  {
+   "name": "Treeshaker Chimera",
+   "bad": [
+    "O All creatures able to block CARDNAME do so."
+   ]
+  },
+  {
+   "name": "Trespasser's Curse",
+   "bad": [
+    "T Whenever a creature enchanted player controls enters, that player loses 1 life and you gain 1 life."
+   ]
+  },
+  {
+   "name": "Tromell, Seymour's Butler",
+   "bad": [
+    "M [capacité] proliferate X times, where X is the number of nontoken creatures you control that entered this turn",
+    "O Each other nontoken creature you control enters with an additional +1/+1 counter on it."
+   ]
+  },
+  {
+   "name": "Trystan's Command",
+   "bad": [
+    "M untap them"
+   ]
+  },
+  {
+   "name": "Twenty-Toed Toad",
+   "bad": [
+    "M [déclencheur] you win the game if there are twenty or more counters on it or you have twenty or more cards in hand"
+   ]
+  },
+  {
+   "name": "Twilight Diviner",
+   "bad": [
+    "M [déclencheur] if they entered or were cast from a graveyard, create a token that's a copy of one of them"
+   ]
+  },
+  {
+   "name": "Twins of Discord",
+   "bad": [
+    "M [déclencheur] choose odd or even",
+    "M [déclencheur] creatures with mana value of that quality can't block this turn",
+    "O Each other colorless creature you control has bloodthirst 2."
+   ]
+  },
+  {
+   "name": "Ugin's Binding",
+   "bad": [
+    "M devoid",
+    "M [déclencheur] exile CARDNAME from your graveyard"
+   ]
+  },
+  {
+   "name": "Ugin's Labyrinth",
+   "bad": [
+    "M [déclencheur] exile a colorless card with mana value 7 or greater from your hand",
+    "M [capacité] return the exiled card to its owner's hand"
+   ]
+  },
+  {
+   "name": "Ugin, the Ineffable",
+   "bad": [
+    "M [capacité] exile the top card of your library face down and look at it",
+    "M [capacité] when that token leaves the battlefield, put the exiled card into your hand"
+   ]
+  },
+  {
+   "name": "Ugin, the Spirit Dragon",
+   "bad": [
+    "M [capacité] exile each permanent with mana value X or less that's one or more colors"
+   ]
+  },
+  {
+   "name": "Ulamog, the Defiler",
+   "bad": [
+    "M [déclencheur] target opponent exiles the top half of their library, rounded up",
+    "O Ward—Sacrifice two permanents.",
+    "O CARDNAME enters with a number of +1/+1 counters on it equal to the greatest mana value among cards in exile.",
+    "O CARDNAME has annihilator X, where X is the number of +1/+1 counters on it."
+   ]
+  },
+  {
+   "name": "Ultima, Origin of Oblivion",
+   "bad": [
+    "M [déclencheur] put a blight counter on target land",
+    "M [déclencheur] for as long as that land has a blight counter on it, it loses all land types and abilities and has \"{T}: Add {C}.\""
+   ]
+  },
+  {
+   "name": "Ultimate Green Goblin",
+   "bad": [
+    "O Mayhem {2}{B/R}"
+   ]
+  },
+  {
+   "name": "Ultimate Magic: Holy",
+   "bad": [
+    "M if CARDNAME was cast from exile, prevent all damage that would be dealt to you this turn"
+   ]
+  },
+  {
+   "name": "Underdark Rift",
+   "bad": [
+    "M [capacité] put target artifact, creature, or planeswalker into its owner's library just beneath the top 1 cards of that library"
+   ]
+  },
+  {
+   "name": "Unnatural Growth",
+   "bad": [
+    "M [déclencheur] double the power and toughness of each creature you control until end of turn"
+   ]
+  },
+  {
+   "name": "Ureni, the Song Unending",
+   "bad": [
+    "M [déclencheur] it deals 0 damage divided as you choose among any number of target creatures and/or planeswalkers your opponents control"
+   ]
+  },
+  {
+   "name": "Urza's Ruinous Blast",
+   "bad": [
+    "M exile all nonland permanents that aren't legendary"
+   ]
+  },
+  {
+   "name": "Urza, Chief Artificer",
+   "bad": [
+    "O Affinity for artifact creatures"
+   ]
+  },
+  {
+   "name": "Uthros Research Craft",
+   "bad": [
+    "O CARDNAME gets +1/+0 for each artifact you control."
+   ]
+  },
+  {
+   "name": "Utopia Sprawl",
+   "bad": [
+    "M [déclencheur] its controller adds an additional one mana of the chosen color"
+   ]
+  },
+  {
+   "name": "V.A.T.S.",
+   "bad": [
+    "M choose any number of target creatures with equal toughness",
+    "M destroy the chosen creatures"
+   ]
+  },
+  {
+   "name": "Valgavoth, Terror Eater",
+   "bad": [
+    "O Ward—Sacrifice three nonland permanents."
+   ]
+  },
+  {
+   "name": "Valkyrie Harbinger",
+   "bad": [
+    "M [déclencheur] if you gained 4 or more life this turn, create a 4/4 white Angel creature token with flying and vigilance"
+   ]
+  },
+  {
+   "name": "Vampire Socialite",
+   "bad": [
+    "M [déclencheur] if an opponent lost life this turn, put a +1/+1 counter on each other Vampire you control",
+    "O As long as an opponent lost life this turn, each other Vampire you control enters with an additional +1/+1 counter on it."
+   ]
+  },
+  {
+   "name": "Vastwood Hydra",
+   "bad": [
+    "M [déclencheur] distribute 0 +1/+1 counters"
+   ]
+  },
+  {
+   "name": "Veil of Summer",
+   "bad": [
+    "M draw a card if an opponent has cast a blue or black spell this turn",
+    "M spells you control can't be countered this turn",
+    "M you and permanents you control gain hexproof from blue and from black until end of turn"
+   ]
+  },
+  {
+   "name": "Verdant Command",
+   "bad": [
+    "M target player creates two tapped 1/1 green Squirrel creature tokens",
+    "M counter target loyalty ability of a planeswalker"
+   ]
+  },
+  {
+   "name": "Vernal Sovereign",
+   "bad": [
+    "M [déclencheur] create a green and white Elemental creature token with \"CARDNAME's power and toughness are each equal to the number of creatures you control.\"",
+    "M [déclencheur] create a green and white Elemental creature token with \"CARDNAME's power and toughness are each equal to the number of creatures you control.\""
+   ]
+  },
+  {
+   "name": "Vesuva",
+   "bad": [
+    "O You may have CARDNAME enter tapped as a copy of any land on the battlefield."
+   ]
+  },
+  {
+   "name": "Vexing Radgull",
+   "bad": [
+    "M [déclencheur] that player gets two rad counters if they don't have any rad counters",
+    "M [déclencheur] otherwise, proliferate"
+   ]
+  },
+  {
+   "name": "Veyran, Voice of Duality",
+   "bad": [
+    "O If you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
+   ]
+  },
+  {
+   "name": "Vial Smasher the Fierce",
+   "bad": [
+    "M [déclencheur] choose an opponent at random",
+    "M [déclencheur] vial Smasher deals damage equal to that spell's mana value to that player or a planeswalker that player controls"
+   ]
+  },
+  {
+   "name": "Vincent, Vengeful Atoner",
+   "bad": [
+    "M [déclencheur] it deals that much damage to each other opponent if CARDNAME's power is 7 or greater"
+   ]
+  },
+  {
+   "name": "Vizier of the Menagerie",
+   "bad": [
+    "O You can spend mana of any type to cast creature spells."
+   ]
+  },
+  {
+   "name": "Voidwing Hybrid",
+   "bad": [
+    "T When you proliferate, return CARDNAME from your graveyard to your hand."
+   ]
+  },
+  {
+   "name": "Wakening Sun's Avatar",
+   "bad": [
+    "M [déclencheur] if you cast it from your hand, destroy all non-Dinosaur creatures"
+   ]
+  },
+  {
+   "name": "Wakka, Devoted Guardian",
+   "bad": [
+    "M [déclencheur] if a counter was put on CARDNAME this turn, put a +1/+1 counter on each other creature you control",
+    "M [déclencheur] destroy up to one target artifact that player controls"
+   ]
+  },
+  {
+   "name": "Wand of Wonder",
+   "bad": [
+    "M [capacité] each opponent exiles cards from the top of their library until they exile an instant or sorcery card",
+    "M [capacité] each opponent shuffles the rest into their library",
+    "M [capacité] cast up to X instant and/or sorcery spells from among cards exiled this way without paying their mana costs",
+    "O 1—9 | X is one.",
+    "O 10—19 | X is two.",
+    "O 20 | X is three."
+   ]
+  },
+  {
+   "name": "Wastescape Battlemage",
+   "bad": [
+    "T When you cast CARDNAME, if it was kicked with its {G} kicker, exile target artifact or enchantment an opponent controls.",
+    "T When you cast CARDNAME, if it was kicked with its {1}{U} kicker, return target creature an opponent controls to its owner's hand."
+   ]
+  },
+  {
+   "name": "Waterbender's Restoration",
+   "bad": [
+    "M exile X target creatures you control",
+    "M return those cards to the battlefield under their owner's control at the beginning of the next end step"
+   ]
+  },
+  {
+   "name": "Waterbending Lesson",
+   "bad": [
+    "M discard a card unless you waterbend {2}"
+   ]
+  },
+  {
+   "name": "Weapons Manufacturing",
+   "bad": [
+    "M [déclencheur] create a colorless artifact token named Munitions with \"When CARDNAME leaves the battlefield, it deals 2 damage to any target.\""
+   ]
+  },
+  {
+   "name": "Wear Down",
+   "bad": [
+    "M gift a card",
+    "M if the gift was promised, instead destroy two target artifacts and/or enchantments"
+   ]
+  },
+  {
+   "name": "Weathered Sentinels",
+   "bad": [
+    "O CARDNAME can attack players who attacked you during their last turn as though it didn't have defender."
+   ]
+  },
+  {
+   "name": "Weaver of Harmony",
+   "bad": [
+    "M [capacité] copy target activated or triggered ability you control from an enchantment source"
+   ]
+  },
+  {
+   "name": "Wedding Ring",
+   "bad": [
+    "M [déclencheur] if it was cast, target opponent creates a token that's a copy of it",
+    "T Whenever an opponent who controls an artifact named CARDNAME draws a card during their turn, you draw a card.",
+    "T Whenever an opponent who controls an artifact named CARDNAME gains life during their turn, you gain that much life."
+   ]
+  },
+  {
+   "name": "Weftstalker Ardent",
+   "bad": [
+    "O Warp {R}"
+   ]
+  },
+  {
+   "name": "Welcome the Dead",
+   "bad": [
+    "M create X tapped 2/2 black Zombie Druid creature tokens, where X is the number of cards that were put into your graveyard from your hand or library this turn"
+   ]
+  },
+  {
+   "name": "Well of Lost Dreams",
+   "bad": [
+    "M [déclencheur] pay {X}, where X is less than or equal to the amount of life you gained"
+   ]
+  },
+  {
+   "name": "Whirlpool Warrior",
+   "bad": [
+    "M [capacité] each player draws that many cards"
+   ]
+  },
+  {
+   "name": "Whispering Madness",
+   "bad": [
+    "M cipher"
+   ]
+  },
+  {
+   "name": "Will of the Abzan",
+   "bad": [
+    "M any number of target opponents each sacrifice a creature with the greatest power among creatures that player controls"
+   ]
+  },
+  {
+   "name": "Will of the Jeskai",
+   "bad": [
+    "M each player may discard their hand",
+    "M each instant and sorcery card in your graveyard gains flashback until end of turn"
+   ]
+  },
+  {
+   "name": "Will of the Mardu",
+   "bad": [
+    "M create a number of 1/1 red Warrior creature tokens equal to the number of creatures target player controls",
+    "M CARDNAME deals damage to target creature equal to the number of creatures you control"
+   ]
+  },
+  {
+   "name": "Will of the Temur",
+   "bad": [
+    "M target player draws cards equal to the greatest mana value among permanents you control"
+   ]
+  },
+  {
+   "name": "Will, Scion of Peace",
+   "bad": [
+    "M [capacité] spells you cast this turn that are white and/or blue cost {X} less to cast, where X is the amount of life you gained this turn"
+   ]
+  },
+  {
+   "name": "Windcrag Siege",
+   "bad": [
+    "O As CARDNAME enters, choose Mardu or Jeskai.\n• Mardu — If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.\n• Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token. It gains lifelink and haste until end of turn."
+   ]
+  },
+  {
+   "name": "Winds of Change",
+   "bad": [
+    "M each player draws that many cards"
+   ]
+  },
+  {
+   "name": "Winged Portent",
+   "bad": [
+    "M draw a card for each creature you control [with flying]"
+   ]
+  },
+  {
+   "name": "Winter Orb",
+   "bad": [
+    "O As long as CARDNAME is untapped, players can't untap more than one land during their untap steps."
+   ]
+  },
+  {
+   "name": "Wishclaw Talisman",
+   "bad": [
+    "M [capacité] an opponent gains control of CARDNAME",
+    "O CARDNAME enters with three wish counters on it."
+   ]
+  },
+  {
+   "name": "Witch of the Moors",
+   "bad": [
+    "M [déclencheur] you return up to one target creature card from your graveyard to your hand"
+   ]
+  },
+  {
+   "name": "Witch-king of Angmar",
+   "bad": [
+    "M [déclencheur] each opponent sacrifices a creature of their choice that dealt combat damage to you this turn",
+    "M [déclencheur] the Ring tempts you"
+   ]
+  },
+  {
+   "name": "Within Range",
+   "bad": [
+    "M [déclencheur] each opponent loses life equal to the number of creatures attacking them"
+   ]
+  },
+  {
+   "name": "Wyll's Reversal",
+   "bad": [
+    "M choose target spell or ability with one or more targets",
+    "M choose new targets for that spell or ability",
+    "M 15+ | You may choose new targets for that spell or ability"
+   ]
+  },
+  {
+   "name": "Xantcha, Sleeper Agent",
+   "bad": [
+    "M [capacité] CARDNAME's controller loses 2 life",
+    "M [capacité] any player may activate this ability",
+    "O CARDNAME enters under the control of an opponent of your choice.",
+    "O CARDNAME attacks each combat if able and can't attack its owner or planeswalkers its owner controls."
+   ]
+  },
+  {
+   "name": "Xenagos, God of Revels",
+   "bad": [
+    "M [déclencheur] another target creature you control gets +1/+1 and gains haste until end of turn"
+   ]
+  },
+  {
+   "name": "Y'shtola Rhul",
+   "bad": [
+    "M [déclencheur] if it's the first end step of the turn, there is an additional end step after this step"
+   ]
+  },
+  {
+   "name": "Yuffie, Materia Hunter",
+   "bad": [
+    "M [déclencheur] you may attach an Equipment you control to CARDNAME"
+   ]
+  },
+  {
+   "name": "Zack Fair",
+   "bad": [
+    "M [capacité] put CARDNAME's counters on that creature and attach an Equipment that was attached to CARDNAME to that creature"
+   ]
+  },
+  {
+   "name": "Zodiark, Umbral God",
+   "bad": [
+    "M [déclencheur] each player sacrifices half the non-God creatures they control of their choice, rounded down"
+   ]
+  },
+  {
+   "name": "Zombie Master",
+   "bad": [
+    "O Other Zombies have \"{B}: Regenerate CARDNAME.\""
+   ]
+  },
+  {
+   "name": "Zul Ashur, Lich Lord",
+   "bad": [
+    "M [capacité] cast target Zombie creature card from your graveyard this turn"
+   ]
+  },
+  {
+   "name": "Zur, Eternal Schemer",
+   "bad": [
+    "M [capacité] target non-Aura enchantment you control becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value"
+   ]
+  },
+  {
+   "name": "Zurgo Stormrender",
+   "bad": [
+    "M [déclencheur] draw a card if it was attacking",
+    "M [déclencheur] otherwise, each opponent loses 1 life"
+   ]
+  },
+  {
+   "name": "Éowyn, Fearless Knight",
+   "bad": [
+    "M [déclencheur] legendary creatures you control gain protection from each of that creature's colors until end of turn"
+   ]
+  },
+  {
+   "name": "Éowyn, Shieldmaiden",
+   "bad": [
+    "M [déclencheur] if another Human entered the battlefield under your control this turn, create two 2/2 red Human Knight creature tokens with trample and haste",
+    "M [déclencheur] if you control six or more Humans, draw a card"
+   ]
+  }
+ ]
+}
