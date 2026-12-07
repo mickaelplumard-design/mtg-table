@@ -720,6 +720,9 @@
     if (c.phased) cls.push('phased');
     if (where === 'alt' && d) { const a = altOf(id); const w = a && a.ways[0]; cls.push('alt'); if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || (where === 'hand' && canCycle(id)))) cls.push('playable');
+    // Surbrillance : carte face cachée sous mon contrôle que je peux retourner face visible
+    if (where === 'bf' && d && c.faceDown && c.ctrl === PID && !cls.includes('playable')
+      && /^(Morph|Megamorph|Disguise) \{/m.test(String(d.text || ''))) cls.push('playable');
     // Surbrillance : vaisseau « Station » dont on peut engager une créature pour poser des charges
     if (where === 'bf' && d && c.ctrl === PID && V.turn && !cls.includes('playable')
       && (R().info(DB, c).rmods || []).some((m) => m.k === 'station')) {
@@ -785,7 +788,7 @@
     const d = DB[key]; const LEX = MT.LEXICON || []; if (!d) return '';
     const byFr = new Map(LEX.map((x) => [x[0], x]));
     const out = new Map(); // nom → { desc, granted }
-    const text = (c ? R().info(DB, c).text : d.text) || '';
+    const text = (c ? (R().info(DB, c).text || d.text) : d.text) || ''; // face cachée : info() est vide, on lit la carte
     for (const [fr, en, desc] of LEX) {
       if (!en || KW_SKIP.has(fr)) continue;
       const enMain = en.split(' / ')[0];
