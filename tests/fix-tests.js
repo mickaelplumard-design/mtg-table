@@ -4024,5 +4024,20 @@ t('Spectacular Showdown : marqueur double strike et goad', () => {
   return MT.Rules.kwOf(s, s.cards[cre])['double strike'] ? true : 'le mot-clé double strike n’est pas actif';
 });
 
+// 282. Staggering Insight : +1/+1, lifelink et pioche sur blessures de combat au joueur
+t('Staggering Insight : capacité accordée par l’aura', () => {
+  const s = H.game(db);
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const au = H.add(s, 'A', k('Staggering Insight'), 'battlefield');
+  s.cards[au].attachedTo = cre;
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  if (MT.Rules.pt(s, s.cards[cre]).p !== 3) return 'la force n’est pas 3';
+  if (!MT.Rules.kwOf(s, s.cards[cre]).lifelink) return 'lifelink absent';
+  const h0 = s.players.A.zones.hand.length;
+  MT.Rules._fg.fire(s, 'F:DamageDone', { card: s.cards[cre], pid: 'B', combat: true, dmg: 2 });
+  H.resolve(s);
+  return s.players.A.zones.hand.length === h0 + 1 ? true : 'aucune carte piochée';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

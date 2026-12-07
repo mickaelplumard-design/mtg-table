@@ -727,7 +727,7 @@
         continue;
       }
       const grantT = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition'])
-        && (!p.AffectedDefined || p.Affected || (p.Affected = 'Creature'))
+        && (!p.AffectedDefined || p.Affected || (p.Affected = p.AffectedDefined === 'Enchanted' ? 'Creature.EnchantedBy' : p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : 'Creature'))
         && safe(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && safe(p.IsPresent) && cmp2(p.PresentCompare))) return null;
         const trs = []; for (const n of String(p.AddTrigger).split(' & ')) { const v = sc.svar[n.trim()]; const tp = v && fgParams(v); if (!tp || !tp.Mode || !tp.Execute || !fgTOk(sc, tp) || !fgChainOk(sc, tp.Execute)) return null;
