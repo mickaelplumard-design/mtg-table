@@ -2126,5 +2126,23 @@ t('Auntie Ool : le ward se paie en deux marqueurs -1/-1', () => {
   return ctr === 2 ? true : `marqueurs = ${ctr} (2 attendus)`;
 });
 
+// 161. Scuzzback Scrounger : blight facultatif puis jeton Trésor
+t('Scuzzback Scrounger : blight 1 accepté donne un jeton Trésor', () => {
+  const s = H.game(db);
+  const self = H.add(s, 'A', k('Scuzzback Scrounger'), 'battlefield');
+  const cre = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[self].key, targets: [] },
+    'you may blight 1. If you do, create a Treasure token.', s.cards[self]);
+  const ask = (s.choices || []).find((x) => x.kind === 'ask' && x.op && x.op.op === 'blightAsk');
+  if (!ask) return 'aucune question de blight';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ask.cid, answer: true });
+  const pk = (s.choices || []).find((x) => x.op && x.op.op === 'blightPick');
+  if (!pk) return 'aucun choix de créature';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: pk.cid, value: cre });
+  const ctr = (s.cards[cre].counters || {})['-1/-1'];
+  const toks = s.players.A.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].token);
+  return ctr === 1 && toks.length === 1 ? true : `marqueurs=${ctr}, jetons=${toks.length}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

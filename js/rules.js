@@ -4179,6 +4179,13 @@
     // « if you cast it, search your library for … » (Tiamat) : recherche avec filtre
     { const sc2 = String(text || '').match(/^if you cast it, (search your library for [\s\S]+)$/i);
       if (sc2) { if (it.dry) return; startSearch(s, ctrl, sc2[1], it); return; } }
+    // Blight facultatif : « you may blight N. If you do, create a Treasure token » (Scuzzback Scrounger)
+    { const bm = String(text || '').match(/^you may blight (\d+)\.[\s\S]*?create (?:a|an|two|three) ([A-Za-z]+) tokens?/i);
+      if (bm) {
+        if (it.dry) return;
+        addAsk(s, ctrl, `Blight ${bm[1]} (mettre ${bm[1]} marqueur(s) -1/-1 sur une de tes créatures) pour créer un jeton ${(NAMED_TOKENS[bm[2].toLowerCase()] && (NAMED_TOKENS[bm[2].toLowerCase()].nameFr || NAMED_TOKENS[bm[2].toLowerCase()].name)) || bm[2]} ?`, { op: 'blightAsk', n: +bm[1], tok: bm[2].toLowerCase() }, src ? src.key : null);
+        return;
+      } }
     // « … deals N damage divided as you choose among any number of target creatures and/or planeswalkers » (Fury)
     { const md = String(text || '').trim().match(/^(?:it|CARDNAME) deals (\d+|X) damage divided as you choose among any number of target creatures and\/or planeswalkers\.?$/i);
       if (md) {
@@ -6800,6 +6807,13 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'blightPick') { // marqueurs puis jeton
+      const cc = value ? s.cards[value] : null;
+      if (cc) { const got = addCtr(s, cc, '-1/-1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} blight : ${got} marqueur(s) -1/-1 sur §0.`, [cc.key]); }
+      const nk = o.tok && NAMED_TOKENS[o.tok] ? o.tok : null;
+      if (nk) { makeTokens(s, ch.pid, Object.assign({ key: 'tok:named:' + nk, power: null, toughness: null, img: null }, NAMED_TOKENS[nk]), 1); L(s, ch.pid, `${pn(s, ch.pid)} crée un jeton ${(NAMED_TOKENS[nk] && (NAMED_TOKENS[nk].nameFr || NAMED_TOKENS[nk].name)) || nk}.`, []); }
+      return true;
+    }
     if (o.op === 'wardBlight') { // paiement du ward par blight : N marqueurs -1/-1 sur la créature choisie
       const cc = value ? s.cards[value] : null;
       if (cc) { const got = addCtr(s, cc, '-1/-1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} blight : ${got} marqueur(s) -1/-1 sur §0 (protection payée).`, [cc.key]); }
@@ -7125,6 +7139,13 @@
   }
   function answerAsk(s, ch, yes) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'blightAsk') { // blight facultatif accepté : on choisit la créature à affaiblir
+      if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} renonce au blight.`, [], 'sys'); return true; }
+      const cre = bfCards(s).filter((q) => q.ctrl === ch.pid && isCreature(s.db, q));
+      if (!cre.length) { L(s, ch.pid, `${pn(s, ch.pid)} n'a aucune créature : pas de blight.`, [], 'sys'); return true; }
+      addPick(s, ch.pid, `Blight ${o.n} : sur quelle créature ?`, cre.map((q) => q.id), { op: 'blightPick', n: o.n, tok: o.tok }, ch.key, 0, cre.map((q) => St().cardName(s, q)));
+      return true;
+    }
     if (o.op === 'tergrid') { if (!c) return false; if (yes) { St().moveCard(s, ch.pid, c.id, { zone: 'battlefield' }, true); L(s, ch.pid, `${pn(s, ch.pid)} met §0 sur le champ de bataille (Tergrid).`, [c.key]); } return true; }
     if (o.op === 'gemstone') { // Gemstone Caverns : départ en jeu + marqueur chance, puis exiler une carte
       const c = s.cards[o.id];
