@@ -2161,6 +2161,14 @@
   // Capacités d'un de mes permanents (menu du clic gauche) : mana, pilotage, station, capacités activées.
   function abilityItems(id) {
     const c = V.cards[id]; if (!c || c.hidden || c.ctrl !== PID) return [];
+    // Carte face cachée : la seule action est de la retourner (mue / méga mue / déguisement)
+    if (c.faceDown) {
+      const mm = /^(Morph|Megamorph|Disguise) (\{[^}]+\})/m.exec(String((DB[c.key] || {}).text || ''));
+      if (!mm) return [];
+      return [{ label: `🎭 Retourner face visible (${mm[1]} ${mm[2]})`,
+        html: `🎭 Retourner face visible — ${manaTxt(mm[2])}`,
+        fn: () => { const chk = R().specialCheck(shim(), PID, id, 'unmorph'); if (!chk.ok) { toast(chk.why); return; } act({ type: 'special', id, kind: 'unmorph' }); } }];
+    }
     const inf = R().info(DB, c); const items = [];
     if (!c.tapped && R().manaUnits(shim(), c)) items.push({ label: 'Engager pour du mana', html: `💧 Engager pour du mana`, fn: () => tapForMana(id, menuPos.x, menuPos.y), mana: true });
     const crew = inf.rmods.find((m) => m.k === 'crew');
