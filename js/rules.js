@@ -3447,6 +3447,7 @@
     if (base === 'Count$RollResult' || base === 'Count$ChosenNumber' || base === 'DungeonsCompleted$Amount' || base === 'Count$ResolvedThisTurn' || /^Count\$AltCost\.\d+\.\d+$/.test(base)) return true;
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (base === 'Count$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn') return true;
+    if (/^Sacrificed\$(CardPower|CardToughness)$/.test(base)) return true; // Rite of Consumption
     if (base === 'Revealed$CardPower') return true;
     { const m = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
@@ -3483,6 +3484,8 @@
     const card = (c) => (c && s.cards[c.id] ? s.cards[c.id] : c);
     const me = ctx.me || ctx.src; const you = it.ctrl || (me && me.ctrl); let mm;
     if (base === 'Count$xPaid') n = it.x || 0;
+    else if (base === 'Sacrificed$CardPower') n = (s.lastSac && s.lastSac.pow) || 0;
+    else if (base === 'Sacrificed$CardToughness') n = (s.lastSac && s.lastSac.tou) || 0;
     else if (base === 'Count$TotalDamageDoneByThisTurn') { const T = s.dmgByTurn; n = (T && s.turn && T.n === s.turn.n && it && it.srcId) ? (T.by[it.srcId] || 0) : 0; }
     else if (base === 'Count$CastTotalManaSpent') { const cc0 = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null); n = (cc0 && cc0.castSpent) || 0; } // mana total dépensé pour lancer le sort
     else if ((mm = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/))) { const w = it.optPaid ? mm[1] : mm[2]; n = /^\d+$/.test(w) ? +w : fgAmount(s, it, sc, w, ctx); }
@@ -7394,7 +7397,10 @@
     if (s.phase !== 'game' || !s.turn || s.turn.step === 'mulligan') return;
     if (ev === 'oppdiscard') { fire(s, 'F:Discarded', ctx); fire(s, 'F:DiscardedAll', ctx); }
     if (ev === 'targeted') { fire(s, 'F:BecomesTarget', ctx); fire(s, 'F:BecomesTargetOnce', ctx); }
-    if (ev === 'F:Sacrificed') { const P = s.players[ctx.pid]; if (P && s.turn) { if (P.sacTn !== s.turn.n) { P.sacTn = s.turn.n; P.sacN = 0; } P.sacN++;
+    if (ev === 'F:Sacrificed') { // force/valeur de la créature sacrifiée (SVar Sacrificed$CardPower) : mémorisée au passage
+      if (ctx.card && ctx.card.key) { const d0 = s.db[ctx.card.key] || {}; const num = (v) => { const m = String(v == null ? '' : v).match(/-?\d+/); return m ? +m[0] : 0; };
+        s.lastSac = { id: ctx.card.id, key: ctx.card.key, pid: ctx.pid, turn: s.turn ? s.turn.n : 0, pow: num((d0.power != null ? d0.power : pt(s, ctx.card).p)), tou: num((d0.toughness != null ? d0.toughness : pt(s, ctx.card).t)) }; }
+      const P = s.players[ctx.pid]; if (P && s.turn) { if (P.sacTn !== s.turn.n) { P.sacTn = s.turn.n; P.sacN = 0; } P.sacN++;
         if (!ctx.card || !(ctx.card.token || ctx.card.isToken)) { P.sacNTn = s.turn.n; P.sacNTN = (P.sacNTN || 0) + 1; } // Evendo : permanent non-jeton
         } fire(s, 'F:SacrificedOnce', ctx); fire(s, 'selfSac', ctx); fire(s, 'oppSacrifice', ctx); }
     if (ev === 'F:CounterAdded') fire(s, 'counterOnAny', ctx);
