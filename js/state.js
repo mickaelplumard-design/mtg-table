@@ -264,7 +264,9 @@
       if (!list.length) return;
       const w = list.some((c) => c.tapped) ? cw * 1.4 : cw; // une carte engagée prend plus de place
       const step = list.length > 1 ? Math.min(w * 1.08, (0.97 - w) / (list.length - 1)) : 0;
-      list.forEach((c, i) => { c.x = Math.min(0.94, 0.01 + i * step + (w - cw) / 2); c.y = Math.max(0, Math.min(0.94, y)); });
+      const total = (list.length - 1) * step + w;           // largeur occupée par la rangée
+      const start = Math.max(0.01, (1 - total) / 2);        // centrée horizontalement
+      list.forEach((c, i) => { c.x = Math.min(0.94, start + i * step + (w - cw) / 2); c.y = Math.max(0, Math.min(0.94, y)); });
     };
     row(cre, 0.02);
     row(other, 0.5 - ch / 2); // entre les deux (se chevauche un peu si le plateau est très bas)
@@ -373,7 +375,7 @@
 
   // ---------- Mode strict ----------
   const FREE = ['keep', 'handOrder', 'pass', 'pmode', 'autoOpp', 'skipTurn', 'cast', 'special', 'choose', 'tapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
-    'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'forceEnd', 'concede', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
+    'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'sortHand', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'forceEnd', 'concede', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   function strictOk(s, pid, a) {
     if (FREE.includes(a.type)) return true;
     if (a.type === 'mulligan') return !!(s.turn && s.turn.step === 'mulligan');
