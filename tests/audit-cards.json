@@ -118,18 +118,6 @@
   "ex": "M [déclencheur] if a creature or planeswalker an opponent controlled w"
  },
  {
-  "deck": "Pokémon : Dragons",
-  "name": "Morophon, the Boundless",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Spells of the chosen type you cast cost {W}{U}{B}{R}{G} less to cast"
- },
- {
   "deck": "Jin Sakai",
   "name": "Jin Sakai, Ghost of Tsushima",
   "nfrag": 3,
@@ -300,18 +288,6 @@
   "meca": true,
   "stat": false,
   "ex": "M incubate X, where X is the number of creatures exiled this way"
- },
- {
-  "deck": "Yuriko*",
-  "name": "Silver-Fur Master",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Ninjutsu abilities you activate cost {1} less to activate."
  },
  {
   "deck": "Yuriko*",

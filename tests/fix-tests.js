@@ -2817,5 +2817,41 @@ t('Klauth : le mana reste d’une étape à l’autre', () => {
   return garde && vide ? true : `gardé=${garde}, vidé sans effet=${vide}`;
 });
 
+// 212. Silver-Fur Master : ninjutsu moins cher d'un mana générique
+t('Silver-Fur Master : ninjutsu à {1}{U}{B} payable avec trois terrains', () => {
+  function essai(avec) {
+    const s = H.game(db);
+    if (avec) H.add(s, 'A', k('Silver-Fur Master'), 'battlefield');
+    const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const sh = H.add(s, 'A', k('Fallen Shinobi'), 'hand');
+    const l1 = H.add(s, 'A', k('Island'), 'battlefield'), l2 = H.add(s, 'A', k('Swamp'), 'battlefield'), l3 = H.add(s, 'A', k('Swamp'), 'battlefield');
+    for (const l of [l1, l2, l3]) H.act(s, 'A', { type: 'tapMana', id: l });
+    s.turn = { pid: 'A', n: 5, step: 'damage' };
+    s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: true };
+    s.combat.attackers[atk] = 'B';
+    H.act(s, 'A', { type: 'special', id: sh, kind: 'ninjutsu' });
+    // le ninjutsu coûte {2}{U}{B} : trois terrains ne suffisent qu'avec la réduction
+    return (s.choices || []).some((c) => c.kind === 'pick' && c.op && c.op.op === 'ninja');
+  }
+  const avec = essai(true), sans = essai(false);
+  return avec && !sans ? true : `avec=${avec} (attendu vrai), sans=${sans} (attendu faux)`;
+});
+
+// 213. Morophon : sorts du type choisi moins chers d'une manne de chaque couleur
+t('Morophon : un Elfe à {1}{G}{G} lançable avec deux terrains', () => {
+  function essai(avec) {
+    const s = H.game(db);
+    if (avec) { const mo = H.add(s, 'A', k('Morophon, the Boundless'), 'battlefield'); s.cards[mo].chosenType = 'Elf'; }
+    const l1 = H.add(s, 'A', k('Forest'), 'battlefield'), l2 = H.add(s, 'A', k('Forest'), 'battlefield');
+    H.act(s, 'A', { type: 'tapMana', id: l1 }); H.act(s, 'A', { type: 'tapMana', id: l2 });
+    const sp = H.add(s, 'A', k('Elvish Archdruid'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: sp });
+    return H.zone(s, sp) !== 'hand';
+  }
+  const avec = essai(true), sans = essai(false);
+  return avec && !sans ? true : `avec=${avec} (attendu vrai), sans=${sans} (attendu faux)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

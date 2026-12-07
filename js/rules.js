@@ -983,6 +983,10 @@
         out.push({ scope: 'att', kw: [], attMoon: true }); // Imprisoned in the Moon
       } else if (/^Each creature that['’]s enchanted by an Aura you control can['’]t attack you or planeswalkers you control\.?$/i.test(l)) {
         out.push({ scope: 'you', p: 0, t: 0, kw: [], enchAuraNoAtk: true }); // Eriette of the Charmed Apple
+      } else if ((m = l.match(/^Ninjutsu abilities you activate cost \{(\d+)\} less to activate\.?$/i))) {
+        out.push({ scope: 'self', p: 0, t: 0, kw: [], costLessNinjutsu: +m[1] }); // Silver-Fur Master
+      } else if (/^Spells of the chosen type you cast cost \{W\}\{U\}\{B\}\{R\}\{G\} less to cast\.?(?: This effect reduces only the amount of colored mana you pay\.?)?$/i.test(l)) {
+        out.push({ scope: 'self', p: 0, t: 0, kw: [], costLessColored: 'WUBRG' }); // Morophon, the Boundless
       } else if (/^Evoke—/i.test(l)) {
         out.push({ scope: 'self', evokeLine: true }); // Evoke : coût alternatif déjà géré par optCosts (hAlt.evoke)
       } else if ((m = l.match(/^Abilities you activate that aren't mana abilities cost \{(\d+)\} less to activate\.?(?: This effect can't reduce the mana in that cost to less than one mana\.?)?$/i))) {
@@ -2304,6 +2308,13 @@
     let red = 0;
     { const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
       if (tgs.some((c) => isCreature(s.db, c))) for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.costLessTgtCreature) red -= st.costLessTgtCreature; }
+    // Réduction colorée « Spells of the chosen type you cast cost {W}{U}{B}{R}{G} less » (Morophon)
+    for (const o of bfCards(s)) {
+      if (o.ctrl !== pid || !o.chosenType) continue;
+      if (!(info(s.db, o).statics || []).some((st) => st.costLessColored)) continue;
+      if (!new RegExp('\\b' + o.chosenType + '\\b', 'i').test(info(s.db, c).type || '')) continue;
+      for (const col of 'WUBRG') { const n0 = String(cost); const nx = n0.replace('{' + col + '}', ''); if (nx !== n0) cost = nx; }
+    }
     let plan = planPay(s, pid, cost, opts.x || 0, tax + adj + red, mRes ? (id) => isType(s.db, s.cards[id], mRes) : undefined);
     // Convocation : chaque créature dégagée engagée paie {1}
     let convoke = null, delve = null;
@@ -2529,6 +2540,7 @@
     if (!/\bMana\b/.test(String(kind || ''))) {
       for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.costLessAbil) abilRed -= st.costLessAbil;
       // « ne peut pas réduire le coût à moins d'un mana » : le générique reste ≥ 1
+      if (kind === 'ninjutsu') for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.costLessNinjutsu) abilRed -= st.costLessNinjutsu;
       if (abilRed < 0) { const g0 = parseCost(cost).generic || 0; if (g0 > 0) abilRed = Math.max(abilRed, 1 - g0); }
     }
     const plan = planPay(s, pid, cost, 0, abilRed);

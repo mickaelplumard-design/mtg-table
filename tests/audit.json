@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1711,
-  "pct": 97.9,
+  "okInDecks": 1713,
+  "pct": 98.1,
   "uniq": 1073,
-  "uniqOk": 1037,
-  "pctUniq": 96.6,
-  "issues": 59
+  "uniqOk": 1039,
+  "pctUniq": 96.8,
+  "issues": 57
  },
  "decks": [
   {
@@ -153,13 +153,6 @@
      "n": 1,
      "bad": [
       "M [déclencheur] if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying"
-     ]
-    },
-    {
-     "name": "Morophon, the Boundless",
-     "n": 1,
-     "bad": [
-      "O Spells of the chosen type you cast cost {W}{U}{B}{R}{G} less to cast. This effect reduces only the amount of colored mana you pay."
      ]
     }
    ]
@@ -354,13 +347,6 @@
    "commander": "Yuriko*",
    "cards": 59,
    "probs": [
-    {
-     "name": "Silver-Fur Master",
-     "n": 1,
-     "bad": [
-      "O Ninjutsu abilities you activate cost {1} less to activate."
-     ]
-    },
     {
      "name": "Thousand-Faced Shadow",
      "n": 1,

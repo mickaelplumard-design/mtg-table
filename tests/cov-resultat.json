@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1710,
-  "pct": 97.9,
+  "okInDecks": 1713,
+  "pct": 98.1,
   "uniq": 1073,
-  "uniqOk": 1036,
-  "pctUniq": 96.6,
-  "issues": 60
+  "uniqOk": 1039,
+  "pctUniq": 96.8,
+  "issues": 57
  },
  "list": [
   {
@@ -130,25 +130,11 @@
    "ex": "M fuse"
   },
   {
-   "k": "M [déclencheur] you don't lose this mana as steps and phases end until end of turn",
-   "decks": 1,
-   "cards": "Klauth, Unrivaled Ancient",
-   "nCards": 1,
-   "ex": "M [déclencheur] you don't lose this mana as steps and phases end until end of turn"
-  },
-  {
    "k": "M [déclencheur] if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a N/N red Dragon creature tok",
    "decks": 1,
    "cards": "Rith, Liberated Primeval",
    "nCards": 1,
    "ex": "M [déclencheur] if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying"
-  },
-  {
-   "k": "O Spells of the chosen type you cast cost {C}{C}{C}{C}{C} less to cast. This effect reduces only the amount of colored mana you pay.",
-   "decks": 1,
-   "cards": "Morophon, the Boundless",
-   "nCards": 1,
-   "ex": "O Spells of the chosen type you cast cost {W}{U}{B}{R}{G} less to cast. This effect reduces only the amount of colored mana you pay."
   },
   {
    "k": "M [déclencheur] if no other creatures are attacking that player, choose N —",
@@ -352,13 +338,6 @@
    "cards": "Sunfall",
    "nCards": 1,
    "ex": "M incubate X, where X is the number of creatures exiled this way"
-  },
-  {
-   "k": "O Ninjutsu abilities you activate cost {C} less to activate.",
-   "decks": 1,
-   "cards": "Silver-Fur Master",
-   "nCards": 1,
-   "ex": "O Ninjutsu abilities you activate cost {1} less to activate."
   },
   {
    "k": "M [déclencheur] if it's attacking, create a token that's a copy of another target attacking creature",
