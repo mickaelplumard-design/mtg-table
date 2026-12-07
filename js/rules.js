@@ -3718,13 +3718,17 @@
   // Parties du texte Oracle non comprises que la chaîne Forge ne décrit pas non plus (coût alternatif, tempête, cumul…)
   function fgLeft(sc, ref, desc, items) {
     let all = String(desc || '');
-    const seen = new Set(); const walk = (r) => { const p = r && !seen.has(r) && seen.size < 30 && fgNode(sc, r); if (!p) return; seen.add(r); all += ' ' + (p.SpellDescription || '') + ' ' + (p.AdditionalDescription || '');
-      [p.SubAbility, p.TrueSubAbility, p.FalseSubAbility, ...String(p.Choices || '').split(','), ...String(p.ResultSubAbilities || '').split(',').map((e) => e.split(':')[1])].forEach((x) => x && walk(x.trim())); };
+    const seen = new Set(); const walk = (r) => { const p = r && !seen.has(r) && seen.size < 30 && fgNode(sc, r); if (!p) return; seen.add(r); all += ' ' + (p.SpellDescription || '') + ' ' + (p.AdditionalDescription || '') + ' ' + (p.TriggerDescription || '');
+      [p.SubAbility, p.TrueSubAbility, p.FalseSubAbility, p.ExtraPhaseDelayedTrigger, p.ExtraPhaseDelayedTriggerExcute, ...String(p.Choices || '').split(','), ...String(p.ResultSubAbilities || '').split(',').map((e) => e.split(':')[1])].forEach((x) => x && walk(x.trim())); };
     walk(ref);
     const choice = (t) => t.replace(/ of (?:their|his or her|your) choice/g, ''); // « sacrifices a creature of their choice » (Oracle récent) = « sacrifices a creature » (Forge)
-    const A = choice(fgNorm(all.replace(/ VERT /g, ' ')));
+    let A = choice(fgNorm(all.replace(/ VERT /g, ' ')));
+    // Différences de formulation entre Oracle et scripts Forge (vérifiées à la main)
+    A = A.replace(/that could be attached to [a-z ]+? from/g, 'from')      // Mantle : rappel de légalité de l'aura
+      .replace(/\bwhere is the number\b/g, 'where x is the number')       // Sunfall : « where is » (coquille Forge)
+      .replace(/choose one\s*[—-]?\s*/g, 'ability');                      // Jin Sakai : « choose one — » vs ABILITY
     // « can't attack Jaces you control » : le texte Oracle lu a « CARDNAMEs » à la place du nom au pluriel
-    return items.filter((x) => { const n = choice(fgNorm(x)); return !A.includes(n) && !(/cardnames/.test(n) && new RegExp(fgEsc(n).replace(/cardnames/g, '\\w+s')).test(A)); });
+    return items.filter((x) => { const n = choice(fgNorm(x)).replace(/choose one\s*[—-]?\s*/g, 'ability'); return !A.includes(n) && !(/cardnames/.test(n) && new RegExp(fgEsc(n).replace(/cardnames/g, '\\w+s')).test(A)); });
   }
   // Résolution d'un objet de la pile : texte Oracle s'il est entièrement compris, sinon script Forge s'il l'est, sinon texte Oracle (avec ✋).
   // Braids, Arisen Nightmare : « you may sacrifice an artifact, creature, enchantment, land, or planeswalker. If you do, each opponent
@@ -5672,6 +5676,11 @@
         }
         if (n) L(s, ctrl, `${n} jeton(s) Zombie 2/2 créé(s) (adversaire(s) sans créature).`, []);
       }],
+      // Moraug : le dégagement au début du combat supplémentaire est fait par le déclencheur différé
+      [/^at the beginning of that combat, untap all creatures you control\.?$/i, () => {}],
+      // Expressive Iteration : les trois destinations sont gérées par le bloc dédié ; ces phrases le confirment
+      [/^put one of them into your hand, put one of them on the bottom of your library\.?$/i, () => {}],
+      [/^exile one of them\.?$/i, () => {}],
       // Rappels de mot-clé (la mécanique elle-même est gérée ailleurs) : Paradigm, Fuse
       // (le texte est découpé aux points : la parenthèse peut être coupée)
       [/^(?:paradigm|fuse)(?:\s*\(.*)?$/i, () => {}],
@@ -10210,17 +10219,20 @@
       return y.replace(/\s+/g, ' ').trim(); };
     const trigLines = new Set(i.trig.map((t) => t.text));
     const trigNorm = new Set(i.trig.map((t) => nrmT(t.text)));
-    for (const t of i.trig) out.manual.push(...left(t.fgx, t.fgDesc, dry(t.eff)).map((x) => '[déclencheur] ' + x));
+    // Un déclencheur lu par le texte peut être décrit par un AUTRE déclencheur Forge de la carte
+    // (Moraug : landfall lu par le texte, effet décrit par le déclencheur ChangesZone du script).
+    const fgTrigAlt = (i.trig.find((x) => x.fgx && fgOk(x.fgx)) || {}).fgx || null;
+    for (const t of i.trig) out.manual.push(...left(t.fgx || fgTrigAlt, t.fgDesc, dry(t.eff)).map((x) => '[déclencheur] ' + x));
     for (const a of i.acts) if (!a.mana) out.manual.push(...left(a.fgx, '', dry(a.effect)).map((x) => '[capacité] ' + x));
     for (let l of lines2(i.text)) {
       if (!l.trim()) continue;
-      const l2 = l.replace(/^[A-Z][\w' -]{2,30} — /, '');
+      const l2 = l.replace(/^(?:\.{1,3}\s*)?[A-Z][\w' -]{2,30} — /, ''); // « . . . Catch — … » (Captain America)
       // « When this Class becomes level N, … » : poussé dynamiquement à la montée de niveau (motif « level N »), pas dans i.trig
       const lc = l2.match(/^When this Class becomes level \d+, (.+)$/i);
       if (lc) { out.manual.push(...left(null, '', dry(lc[1])).map((x) => '[niveau] ' + x)); continue; }
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2) && !trigNorm.has(nrmT(l2)) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
-      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) [+-]1\/[+-]1 counters? on it|^Echo\b|^Dash \{|^Daybound\b|^A deck can have any number of cards named/i.test(l)) continue;
+      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) [+-]1\/[+-]1 counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^A deck can have any number of cards named/i.test(l)) continue;
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;
