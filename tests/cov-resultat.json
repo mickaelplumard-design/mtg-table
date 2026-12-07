@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1671,
-  "pct": 95.6,
+  "okInDecks": 1677,
+  "pct": 96,
   "uniq": 1073,
-  "uniqOk": 997,
-  "pctUniq": 92.9,
-  "issues": 108
+  "uniqOk": 1003,
+  "pctUniq": 93.5,
+  "issues": 96
  },
  "list": [
   {
@@ -114,34 +114,6 @@
    "cards": "Way of the Necromancer",
    "nCards": 1,
    "ex": "M [déclencheur] put a loyalty counter on each planeswalker you control"
-  },
-  {
-   "k": "M [capacité] separate all permanents target player controls into N piles",
-   "decks": 1,
-   "cards": "Liliana of the Veil",
-   "nCards": 1,
-   "ex": "M [capacité] separate all permanents target player controls into two piles"
-  },
-  {
-   "k": "M [capacité] that player sacrifices all permanents in the pile of their choice",
-   "decks": 1,
-   "cards": "Liliana of the Veil",
-   "nCards": 1,
-   "ex": "M [capacité] that player sacrifices all permanents in the pile of their choice"
-  },
-  {
-   "k": "M repeat the following process X times",
-   "decks": 1,
-   "cards": "Torment of Hailfire",
-   "nCards": 1,
-   "ex": "M repeat the following process X times"
-  },
-  {
-   "k": "M each opponent loses N life unless that player sacrifices a nonland permanent of their choice or discards a card",
-   "decks": 1,
-   "cards": "Torment of Hailfire",
-   "nCards": 1,
-   "ex": "M each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card"
   },
   {
    "k": "M [capacité] he deals damage equal to that Equipment's mana value divided as you choose among N, N, or N targets",
@@ -282,27 +254,6 @@
    "cards": "Jin Sakai, Ghost of Tsushima",
    "nCards": 1,
    "ex": "M [déclencheur] • Ghost — It can't be blocked this turn"
-  },
-  {
-   "k": "M [déclencheur] look at that many cards from the top of your library",
-   "decks": 1,
-   "cards": "The Key to the Vault",
-   "nCards": 1,
-   "ex": "M [déclencheur] look at that many cards from the top of your library"
-  },
-  {
-   "k": "M [déclencheur] exile a nonland card from among them",
-   "decks": 1,
-   "cards": "The Key to the Vault",
-   "nCards": 1,
-   "ex": "M [déclencheur] exile a nonland card from among them"
-  },
-  {
-   "k": "M [déclencheur] cast the exiled card without paying its mana cost",
-   "decks": 1,
-   "cards": "The Key to the Vault",
-   "nCards": 1,
-   "ex": "M [déclencheur] cast the exiled card without paying its mana cost"
   },
   {
    "k": "M [déclencheur] choose another attacking creature with lesser power",
@@ -501,13 +452,6 @@
    "ex": "M [capacité] move a counter from target permanent you control onto a second target permanent"
   },
   {
-   "k": "M [déclencheur] if it had counters on it, put those counters on CARDNAME",
-   "decks": 1,
-   "cards": "The Ozolith",
-   "nCards": 1,
-   "ex": "M [déclencheur] if it had counters on it, put those counters on CARDNAME"
-  },
-  {
    "k": "O Spells you cast have ripple N.",
    "decks": 1,
    "cards": "Thrumming Stone",
@@ -562,20 +506,6 @@
    "cards": "Necromancy",
    "nCards": 1,
    "ex": "O You may cast CARDNAME as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step."
-  },
-  {
-   "k": "M [déclencheur] you may pay {C} and N life",
-   "decks": 1,
-   "cards": "Ripples of Undeath",
-   "nCards": 1,
-   "ex": "M [déclencheur] you may pay {1} and 3 life"
-  },
-  {
-   "k": "M [déclencheur] put a card from among those cards into your hand",
-   "decks": 1,
-   "cards": "Ripples of Undeath",
-   "nCards": 1,
-   "ex": "M [déclencheur] put a card from among those cards into your hand"
   },
   {
    "k": "O As long as CARDNAME is paired with another creature, each of those creatures has \"When CARDNAME dies, draw cards equal to its power.\"",
@@ -646,20 +576,6 @@
    "cards": "Thousand-Faced Shadow",
    "nCards": 1,
    "ex": "M [déclencheur] the token enters tapped and attacking"
-  },
-  {
-   "k": "M [déclencheur] if that spell is countered this way, exile it instead of putting it into its owner's graveyard",
-   "decks": 1,
-   "cards": "Kheru Spellsnatcher",
-   "nCards": 1,
-   "ex": "M [déclencheur] if that spell is countered this way, exile it instead of putting it into its owner's graveyard"
-  },
-  {
-   "k": "M [déclencheur] cast that card without paying its mana cost for as long as it remains exiled",
-   "decks": 1,
-   "cards": "Kheru Spellsnatcher",
-   "nCards": 1,
-   "ex": "M [déclencheur] cast that card without paying its mana cost for as long as it remains exiled"
   },
   {
    "k": "M [déclencheur] manifest dread twice",
