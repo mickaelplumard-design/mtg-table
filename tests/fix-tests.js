@@ -3543,5 +3543,28 @@ t('Way of the Necromancer : empower Jace 2', () => {
   return loy === 5 ? true : 'loyauté ' + loy + ' (5 attendue : 3 du jeton + 2 empower)';
 });
 
+// 254. Nissa, Leyline Tamer : landfall — pioche, puis une seule fois par tour révéler jusqu'à une créature
+t('Nissa, Leyline Tamer : landfall pioche et pose une créature une fois par tour', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Nissa, Leyline Tamer'), 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Plains'), 'library');
+  H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const hand0 = s.players.A.zones.hand.length;
+  const land = H.add(s, 'A', k('Plains'), 'battlefield');
+  MT.Rules._fg.fire(s, 'landfall', { card: s.cards[land], pid: 'A', to: 'battlefield' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== hand0 + 1) return 'pas de pioche';
+  const bf = s.players.A.zones.battlefield.some((id) => s.cards[id] && s.cards[id].key === k('Grizzly Bears'));
+  if (!bf) return 'la créature révélée n’est pas arrivée sur le champ de bataille';
+  // Deuxième terrain du même tour : pioche mais ne révèle plus
+  const creatures = () => s.players.A.zones.battlefield.filter((id) => s.cards[id] && /\bCreature\b/.test((s.db[s.cards[id].key] || {}).type || '')).length;
+  const land2 = H.add(s, 'A', k('Plains'), 'battlefield');
+  const crBefore = creatures();
+  MT.Rules._fg.fire(s, 'landfall', { card: s.cards[land2], pid: 'A', to: 'battlefield' });
+  H.resolve(s);
+  return creatures() === crBefore ? true : 'la capacité a révélé une deuxième fois dans le même tour';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

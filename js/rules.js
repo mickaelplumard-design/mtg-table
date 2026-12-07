@@ -6114,6 +6114,22 @@
         for (const c of pw) addCtr(s, c, FG_CTR.LOYALTY, 1);
         if (pw.length) L(s, ctrl, `Un marqueur loyauté sur ${pw.length} planeswalker(s) (§0).`, [src ? src.key : null]);
       }],
+      // Nissa, Leyline Tamer : « Then if this is the first time this ability has resolved this turn,
+      // reveal … until you reveal a creature card » (une fois par tour)
+      [/^if this is the first time this ability has resolved this turn, reveal cards from the top of your library until you reveal a creature card\.?$/i, () => {
+        const src0 = src && s.cards[src.id]; const tn = s.turn ? s.turn.n : 0;
+        if (!src0 || src0.landfallT === tn) return;
+        src0.landfallT = tn;
+        const P = s.players[ctrl]; const lib = P.zones.library.slice();
+        const idx = lib.findIndex((id) => s.cards[id] && /\bCreature\b/.test(info(s.db, s.cards[id]).type));
+        if (idx < 0) return;
+        const found = lib[idx];
+        St().moveCard(s, ctrl, found, { zone: 'battlefield', pid: ctrl }, true); // d'abord la mettre en jeu
+        P.zones.library = lib.filter((x) => x !== found); // le reste au fond de la bibliothèque
+        L(s, ctrl, `Nissa révèle jusqu’à §0 et la met sur le champ de bataille ; le reste au fond de la bibliothèque.`, [s.cards[found].key]);
+      }],
+      // phrase de conclusion de la même capacité : décrit ce qui vient d'être fait
+      [/^put that card onto the battlefield and the rest on the bottom of your library in a random order\.?$/i, () => {}],
       // Crypt Rats : « CARDNAME deals X damage to each creature and each player. » (le texte continue par
       // « Spend only black mana on X. » — d'où la fin ouverte). Marquer l'effet comme compris suffit :
       // le script Forge (DamageAll) prend ensuite la main.
