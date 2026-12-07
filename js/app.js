@@ -2590,9 +2590,16 @@
         return [cname(c && c.key), d.name, d.type, d.typeFr, d.text, tyOf(id)].filter(Boolean).join(' ').toLowerCase(); };
       const csQ = qq ? cs.filter((x) => hay(x.id).includes(qq)) : cs;
       csF = csQ.filter((x) => (!modal.tTy || modal.tTy === 'valid' || hasTy(x.id, modal.tTy)) && (!modal.tCtrl || V.cards[x.id].ctrl === modal.tCtrl));
-      try { chips = cs.length ? `<div class="lib-bar"><input id="tgQ" type="search" placeholder="🔍 Nom, type ou texte" value="${esc(modal.tq || '')}" autocomplete="off"><button class="small ${!modal.tTy || modal.tTy === 'valid' ? 'primary' : 'ghost'}" data-tta="valid">✓ Valides (${cs.length})</button>` +
-        TYL.filter(([t]) => cs.some((x) => hasTy(x.id, t))).map(([t, l]) => `<button class="small ${modal.tTy === t ? 'primary' : 'ghost'}" data-tta="${t}">${l} (${cs.filter((x) => hasTy(x.id, t)).length})</button>`).join('') +
-        ctrls.map((cp) => `<button class="small ${modal.tCtrl === cp ? 'primary' : 'ghost'}" data-ttc="${cp}">${esc((V.players[cp] || {}).name || '?')} (${cs.filter((x) => V.cards[x.id].ctrl === cp).length})</button>`).join('') + '</div>' : '';
+      try {
+        const nTy = (t) => cs.filter((x) => hasTy(x.id, t)).length;
+        const nCt = (cp) => cs.filter((x) => V.cards[x.id].ctrl === cp).length;
+        const fbtn = (act, attrs, label) => `<button class="small fchip ${act ? 'primary' : 'ghost'}" ${attrs}>${label}</button>`;
+        chips = `<div class="fbar">
+          <input id="tgQ" type="search" placeholder="\ud83d\udd0d Nom, type ou texte" value="${esc(modal.tq || '')}" autocomplete="off">
+          <div class="frow"><b>Type :</b>${fbtn(!modal.tTy || modal.tTy === 'valid', 'data-tta="valid"', `Tous (${cs.length})`)}${TYL.filter(([t]) => nTy(t)).map(([t, l]) => fbtn(modal.tTy === t, `data-tta="${t}"`, `${l} (${nTy(t)})`)).join('')}</div>
+          <div class="frow"><b>Joueur :</b>${fbtn(!modal.tCtrl, 'data-ttc=""', `Tous (${cs.length})`)}${ctrls.map((cp) => fbtn(modal.tCtrl === cp, `data-ttc="${cp}"`, `${esc((V.players[cp] || {}).name || '?')} (${nCt(cp)})`)).join('')}</div>
+          <div class="frow"><button class="small ghost" data-treset>\u21ba R\u00e9initialiser</button><span class="muted" style="margin-left:8px">${csF.length} carte(s) affich\u00e9e(s)</span></div>
+        </div>`;
       } catch (e) { chips = `<span class="muted">Filtres indisponibles : ${esc(e.message)}</span>`; }
       // regroupées par contrôleur, moi d'abord
       cs.sort((a, b) => (V.cards[a.id].ctrl === PID ? 0 : 1) - (V.cards[b.id].ctrl === PID ? 0 : 1) || V.order.indexOf(V.cards[a.id].ctrl) - V.order.indexOf(V.cards[b.id].ctrl));
@@ -2605,7 +2612,9 @@
       const qi = box.querySelector('#tgQ');
       if (qi) { qi.oninput = () => { modal.tq = qi.value; renderModal(); }; if (document.activeElement && document.activeElement.id === 'tgQ') { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } }
       box.querySelectorAll('[data-tta]').forEach((b) => { b.onclick = () => { modal.tTy = b.dataset.tta === 'valid' ? 'valid' : b.dataset.tta; renderModal(); }; });
-      box.querySelectorAll('[data-ttc]').forEach((b) => { b.onclick = () => { modal.tCtrl = modal.tCtrl === b.dataset.ttc ? null : b.dataset.ttc; renderModal(); }; });
+      box.querySelectorAll('[data-ttc]').forEach((b) => { b.onclick = () => { const v = b.dataset.ttc || null; modal.tCtrl = (!v || modal.tCtrl === v) ? null : v; renderModal(); }; });
+      const rst = box.querySelector('[data-treset]');
+      if (rst) rst.onclick = () => { modal.tTy = null; modal.tCtrl = null; modal.tq = ''; renderModal(); };
       } catch (e) { // repli minimal : la fenêtre doit toujours proposer les cibles
         const cands2 = MT.Rules.tgtCands(V, PID, targeting.sid) || [];
         const list2 = cands2.filter((x) => x.id && V.cards[x.id]);
