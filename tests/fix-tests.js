@@ -2325,5 +2325,18 @@ t('Liliana −6 : répartit en deux piles et sacrifie la pile choisie', () => {
     ? true : `sacrifiée=${z1}, autres=${z2}/${z3}`;
 });
 
+// 174. Key to the Vault : exil d'un non-terrain puis lancer gratuit
+t('Key to the Vault : exile un non-terrain et autorise son lancer gratuit', () => {
+  const s = H.game(db);
+  const key = H.add(s, 'A', k('The Key to the Vault'), 'battlefield');
+  H.add(s, 'A', k('Lightning Bolt'), 'library'); H.add(s, 'A', k('Forest'), 'library');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[key].key, targets: [], dmg: 2 }, 'look at that many cards from the top of your library.', s.cards[key]);
+  const ch = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'keyVaultExile');
+  if (!ch) return 'aucun choix d’exil';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: ch.options[0] });
+  const ex = Object.values(s.cards).filter((c) => c && c.owner === 'A' && H.zone(s, c.id) === 'exile' && c.mayPlay);
+  return ex.length === 1 && ex[0].mayPlay.free ? true : `cartes exilées lançables = ${ex.length}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

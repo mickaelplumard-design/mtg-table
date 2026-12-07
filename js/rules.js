@@ -4699,6 +4699,20 @@
         if (!cre.length) return;
         addPick(s, ctrl, `Mets ${n} marqueur(s) +1/+1 sur une de tes créatures (Breena).`, cre.map((c) => c.id), { op: 'breena', n }, it.key, 0, cre.map((c) => St().cardName(s, c)));
       }],
+      // The Key to the Vault : regarder les N cartes du dessus, exiler un non-terrain, le lancer gratuitement
+      [/^look at that many cards from the top of your library\.?$/i, () => {
+        if (it.dry) return;
+        const n0 = Math.max(0, it.dmg || it.x || (it.ctx && (it.ctx.dmg || it.ctx.n)) || 0);
+        const lib = s.players[ctrl].zones.library || [];
+        const take = lib.slice(0, n0).filter((id) => s.cards[id]);
+        s.topLook = Object.assign({}, s.topLook || {}, { [ctrl]: take });
+        L(s, ctrl, `Tu regardes les ${take.length} carte(s) du dessus de ta bibliothèque.`, take.map((id) => s.cards[id].key));
+        const nonland = take.filter((id) => !isType(s.db, s.cards[id], 'Land'));
+        if (!nonland.length) { L(s, ctrl, `Aucune carte non-terrain à exiler.`); return; }
+        addPick(s, ctrl, 'Exiler une carte non-terrain parmi celles regardées ? (tu pourras la lancer gratuitement)', nonland, { op: 'keyVaultExile' }, it.key, 0, nonland.map((id) => St().cardName(s, s.cards[id])));
+      }],
+      [/^exile a nonland card from among them\.?$/i, () => {}], // traité par le choix ci-dessus
+      [/^(?:you may )?cast the exiled card without paying its mana cost\.?$/i, () => {}], // idem (mayPlay posé à l'exil)
       // Liliana of the Veil −6 : répartir les permanents du joueur ciblé en deux piles
       [/^separate all permanents target player controls into two piles\.?$/i, () => {
         const q = tPlayer(); if (!q) return false;
@@ -7045,6 +7059,11 @@
     if (o.op === 'wardBlight') { // paiement du ward par blight : N marqueurs -1/-1 sur la créature choisie
       const cc = value ? s.cards[value] : null;
       if (cc) { const got = addCtr(s, cc, '-1/-1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} blight : ${got} marqueur(s) -1/-1 sur §0 (protection payée).`, [cc.key]); }
+      return true;
+    }
+    if (o.op === 'keyVaultExile') { // Key to the Vault : exil + autorisation de lancer gratuitement
+      const cc = value ? s.cards[value] : null;
+      if (cc) { St().moveCard(s, cc.owner, cc.id, { zone: 'exile' }, true); cc.mayPlay = Object.assign({ pid: ch.pid, until: 'forever', n: 0, land: false, free: true }, cc.mayPlay || {}); L(s, ch.pid, `§0 est exilée : tu peux la lancer gratuitement.`, [cc.key]); }
       return true;
     }
     if (o.op === 'pilesPick') { // Liliana : sacrifice de la pile choisie
