@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1717,
+  "okInDecks": 1718,
   "pct": 98.3,
   "uniq": 1073,
-  "uniqOk": 1043,
-  "pctUniq": 97.2,
-  "issues": 53
+  "uniqOk": 1044,
+  "pctUniq": 97.3,
+  "issues": 52
  },
  "list": [
   {
@@ -184,13 +184,6 @@
    "cards": "Songbirds' Blessing",
    "nCards": 1,
    "ex": "M [déclencheur] if you don't, put it into your hand"
-  },
-  {
-   "k": "T Whenever an enchanted creature dies, draw a card for each Aura you controlled that was attached to it.",
-   "decks": 1,
-   "cards": "Hateful Eidolon",
-   "nCards": 1,
-   "ex": "T Whenever an enchanted creature dies, draw a card for each Aura you controlled that was attached to it."
   },
   {
    "k": "M [déclencheur] return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creatur",

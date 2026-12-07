@@ -235,7 +235,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|wasCast|wasCastByYou|faceDown|faceUp|token|nonToken|attacking|blocking|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|ControlledBy TriggeredPlayer|ControlledBy TriggeredDefendingPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+)$/;
+  const FG_PROP = /^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|wasCast|wasCastByYou|faceDown|faceUp|enchanted|equipped|token|nonToken|attacking|blocking|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|ControlledBy TriggeredPlayer|ControlledBy TriggeredDefendingPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -311,6 +311,13 @@
         if ((m = x.match(/^ManaCost(\d+)$/))) return String((s.db[c.key] || {}).cost || '') === '{' + m[1] + '}';
         if (x === 'cmcEven' || x === 'cmcOdd') return ((s.db[c.key] || {}).cmc || 0) % 2 === (x === 'cmcEven' ? 0 : 1);
         if (x === 'Attached') return !!src && c.attachedTo === src.id; // attaché(e) à la source
+        // « Creature.enchanted / .equipped » : la carte a au moins une aura / un équipement attaché.
+        // On regarde aussi le cimetière : au moment du déclencheur de mort, les auras ont déjà bougé.
+        if (x === 'enchanted' || x === 'equipped') {
+          const t = x === 'enchanted' ? 'Enchantment' : 'Artifact';
+          return [].concat(bfCards(s), ...s.order.map((q) => (s.players[q].zones.graveyard || []).map((id) => s.cards[id])))
+            .filter(Boolean).some((a) => a.attachedTo === c.id && isType(s.db, a, t));
+        }
         if ((m = x.match(/^AttachedTo (.+)$/))) { const h = c.attachedTo && s.cards[c.attachedTo]; return !!h && fgValid(s, src, m[1], { card: h }); }
         if (x === 'sharesNameWith') { const S = src && s.cards[src.id]; return !!S && info(s.db, S).name === i.name; }
         if (x === 'sharesCreatureTypeWith') { const S = src && s.cards[src.id]; if (!S) return false; const sub = (y) => (String(info(s.db, y).type).split('—')[1] || '').trim().split(/\s+/).filter(Boolean); const a = sub(S); return sub(c).some((w) => a.includes(w)) || (!!kwOf(s, c).changeling && a.length > 0); }
@@ -3293,6 +3300,7 @@
     { const m = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
+    if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
     if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
@@ -3344,6 +3352,11 @@
     else if ((mm = base.match(/^SVar\$(\w+)$/))) n = fgAmount(s, it, sc, mm[1], ctx);
     else if (/^ParentTargeted\$/.test(base)) { const t = ((ctx.prevLast && ctx.prevLast.length ? ctx.prevLast : ctx.last) || []).find((x) => x.id); const lc = t && s.cards[t.id] && zoneOf(s, t.id) === 'battlefield' ? pt(s, s.cards[t.id]) : null; n = !t ? 0 : /Power$/.test(base) ? (lc ? lc.p : t.pow) : /Toughness$/.test(base) ? (lc ? lc.t : t.tou) : t.mv; } // Master's Rebuke : cible de l'effet précédent
     else if (/^Targeted\$/.test(base)) { const t = (ctx.lki || []).find((x) => x.id); n = !t ? 0 : /Power$/.test(base) ? t.pow : /Toughness$/.test(base) ? t.tou : t.mv; }
+    else if ((mm = base.match(/^TriggeredCard\$AttachedTo (.+)$/))) {
+      // Nombre de permanents attachés à la carte déclencheuse, sur l'état figé au déclenchement
+      const list = ((it && it.ctxAttached) || []).map((id) => s.cards[id]).filter(Boolean);
+      n = list.filter((a) => fgValid(s, Object.assign({}, me || {}, { ctrl: you }), mm[1].trim(), { card: a })).length;
+    }
     else if (/^TriggeredCard\$/.test(base)) {
       // carte partie du champ de bataille : dernière information connue (ses marqueurs au moment du départ)
       const c = card(it.ctxId && s.cards[it.ctxId]); const gone = c && zoneOf(s, c.id) !== 'battlefield'; const lc = (gone && c.lastCounters) || {};
@@ -7039,7 +7052,9 @@
       const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || null, once: once || undefined,
         ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, votes: ctx.votes || undefined,
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
-        ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined });
+        ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
+        // Permanents attachés à la carte déclencheuse au moment du déclenchement (auras, équipements)
+        ctxAttached: ctx.card ? [].concat(bfCards(s), ...s.order.map((q) => (s.players[q].zones.graveyard || []).map((id) => s.cards[id]))).filter((a) => a && a.attachedTo === ctx.card.id).map((a) => a.id) : undefined });
       L(s, c.ctrl, `⚡ Capacité déclenchée de §0 : « ${t.text.replace(/CARDNAME/g, '~')} »`, [c.key], 'trigger');
       // « … that ability triggers an additional time » (Cloud, mercenaire de Midgar)
       if (item && ev !== 'F:AbilityTriggered' && extraTrigFor(s, c)) {

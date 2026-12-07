@@ -1939,23 +1939,31 @@ t('Tergrid : un permanent adverse sacrifié revient sous ton contrôle', () => {
   return s.cards[bears].ctrl === 'A' ? true : `contrôleur = ${s.cards[bears].ctrl}, zone = ${H.zone(s, bears)}`;
 });
 
-t('Hateful Eidolon : une créature enchantée qui meurt fait piocher', () => {
+// Hateful Eidolon (script Forge) : une pioche par aura alliée attachée à la créature morte.
+// Mesuré sur la bibliothèque (et non sur la main : un sort lancé depuis la main faussait le compte,
+// l'ancien test passait au vert même quand aucune pioche n'avait lieu).
+function eidolonDraw(nAuras) {
   const s = H.game(db);
   H.add(s, 'A', k('Hateful Eidolon'), 'battlefield');
-  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
-  const pac = H.add(s, 'A', k('Guilty Conscience'), 'hand');
-  H.add(s, 'A', k('Forest'), 'library');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  for (const nm of ['Guilty Conscience', 'Stoneskin'].slice(0, nAuras)) {
+    const a = H.add(s, 'A', k(nm), 'battlefield'); s.cards[a].attachedTo = bear;
+  }
+  MT.Rules.sba(s);
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const lib0 = s.players.A.zones.library.length;
+  const rem = H.add(s, 'A', k('Putrefy'), 'hand');
   s.prio = { pid: 'A', passed: [] };
-  H.act(s, 'A', { type: 'cast', id: pac, free: true });
-  H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: bears }] });
+  H.act(s, 'A', { type: 'cast', id: rem, free: true });
+  if (!(s.stack || []).length) return 'le sort n’a pas été lancé';
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: bear }] });
   H.resolve(s);
-  const main = s.players.A.zones.hand.length;
-  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
-  H.act(s, 'A', { type: 'cast', id: bolt, free: true });
-  H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: bears }] });
-  H.resolve(s);
-  const apres = s.players.A.zones.hand.length;
-  return apres === main ? true : `main ${main} -> ${apres} (attendu inchangée : Bolt jouée, 1 piochée)`;
+  if (H.zone(s, bear) !== 'graveyard') return 'la créature n’est pas morte';
+  return lib0 - s.players.A.zones.library.length;
+}
+t('Hateful Eidolon : une pioche par aura attachée à la créature morte', () => {
+  const a1 = eidolonDraw(1), a2 = eidolonDraw(2), a0 = eidolonDraw(0);
+  return a1 === 1 && a2 === 2 && a0 === 0 ? true : `1 aura=${a1} (1), 2 auras=${a2} (2), sans aura=${a0} (0)`;
 });
 
 // 151-153. « Chaque joueur choisit » (étape 3)
