@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1686,
-  "pct": 96.5,
+  "okInDecks": 1687,
+  "pct": 96.6,
   "uniq": 1073,
-  "uniqOk": 1012,
-  "pctUniq": 94.3,
-  "issues": 84
+  "uniqOk": 1013,
+  "pctUniq": 94.4,
+  "issues": 83
  },
  "list": [
   {
@@ -142,13 +142,6 @@
    "cards": "Kiora, the Rising Tide",
    "nCards": 1,
    "ex": "M [déclencheur] if there are seven or more cards in your graveyard, you may create Scion of the Deep, a legendary 8/8 blue Octopus creature token"
-  },
-  {
-   "k": "O Equipped creature has first strike as long as it's blocking or blocked by a Goblin or Orc.",
-   "decks": 1,
-   "cards": "Sting, the Glinting Dagger",
-   "nCards": 1,
-   "ex": "O Equipped creature has first strike as long as it's blocking or blocked by a Goblin or Orc."
   },
   {
    "k": "O Equipped creature has \"{C}, {C}: CARDNAME deals N damage to any target\" and \"Whenever a creature dies, untap CARDNAME.\"",

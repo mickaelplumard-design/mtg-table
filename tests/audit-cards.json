@@ -129,18 +129,6 @@
  },
  {
   "deck": "Kelsien - Dégâts Mortels",
-  "name": "Sting, the Glinting Dagger",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Equipped creature has first strike as long as it's blocking or block"
- },
- {
-  "deck": "Kelsien - Dégâts Mortels",
   "name": "Thornbite Staff",
   "nfrag": 1,
   "cats": [

@@ -2479,5 +2479,21 @@ t('Caduceus : équipement conditionné aux 30 points de vie', () => {
   return pt1.p === 7 && pt1.t === 7 && pt2.p === 2 ? true : `à 35 vies ${pt1.p}/${pt1.t}, à 20 vies ${pt2.p}/${pt2.t}`;
 });
 
+// 186. Sting : « first strike » seulement face à un Gobelin ou un Orc
+t('Sting : première frappe conditionnée au blocage par un Gobelin', () => {
+  const s = H.game(db);
+  const eq = H.add(s, 'A', k('Sting, the Glinting Dagger'), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const gob = H.add(s, 'B', k('Skirk Prospector'), 'battlefield');
+  const ours = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.cards[eq].attachedTo = cre;
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  s.combat.blockers[cre] = gob;
+  const avec = !!MT.Rules._fg.kwOf(s, s.cards[cre])['first strike'];
+  s.combat.blockers[cre] = ours;
+  const sans = !!MT.Rules._fg.kwOf(s, s.cards[cre])['first strike'];
+  return avec && !sans ? true : `face au gobelin=${avec}, face au géant=${sans}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
