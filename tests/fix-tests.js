@@ -2853,5 +2853,18 @@ t('Morophon : un Elfe à {1}{G}{G} lançable avec deux terrains', () => {
   return avec && !sans ? true : `avec=${avec} (attendu vrai), sans=${sans} (attendu faux)`;
 });
 
+// 214. Strionic Resonator : copie d'une capacité déclenchée
+t('Strionic Resonator : la capacité déclenchée est copiée', () => {
+  const s = H.game(db);
+  const sr = H.add(s, 'A', k('Strionic Resonator'), 'battlefield');
+  const src = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.stack = [{ kind: 'ability', ctrl: 'A', srcId: src, key: s.cards[src].key, text: 'Pioche une carte', sid: 'sTest', targets: [] }];
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[sr].key, targets: [] }, 'copy target triggered ability you control', s.cards[sr]);
+  const ch = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'copyTrig');
+  if (!ch) return 'aucun choix proposé';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'sTest' });
+  return (s.stack || []).length === 2 ? true : `pile=${(s.stack || []).length}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

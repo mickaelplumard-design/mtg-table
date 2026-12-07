@@ -5932,6 +5932,12 @@
         L(s, ctrl, `${pn(s, t)} exile les ${lib.length} cartes du dessus de sa bibliothèque.`, []);
       }],
       [/^(?:you may )?cast any number of ((?:[a-z]+ )?)spells with mana value (NW|x) or less from among them without paying their mana costs$/, () => {}], // fait dans la boucle des phrases (op castAmong)
+      // « copy target triggered ability you control » (Strionic Resonator) : la copie a les mêmes cibles
+      [/^copy target triggered ability you control$/, () => {
+        const cands = (s.stack || []).filter((x) => x.kind === 'ability' && x.ctrl === ctrl && !x.sidTrg);
+        if (!cands.length) return false;
+        addPick(s, ctrl, 'Quelle capacité déclenchée copier ?', cands.map((x) => x.sid), { op: 'copyTrig' }, it.key, 0);
+      }],
       // Copier un sort : « copy target instant or sorcery spell (you control) », « copy that spell » (déclencheur de lancement)
       [/^copy target (?:instant or sorcery |instant |sorcery )?spell(?: you control| an opponent controls)?$/, () => {
         const t = nextT(); if (!t || !t.sid) return false; copySpell(s, ctrl, s.stack.find((x) => x.sid === t.sid));
@@ -7835,6 +7841,11 @@
     value = value.charAt(0).toUpperCase() + value.slice(1);
     if (o.op === 'ctype' && c) { c.chosenType = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit le type de créature « ${value} » pour §0.`, [c.key]); }
     if (o.op === 'fgDisc') { const dc = s.cards[value]; if (dc && zoneOf(s, value) === 'hand') { St().moveCard(s, o.q, value, { zone: 'graveyard' }, true); L(s, o.q, `${pn(s, o.q)} défausse §0.`, [dc.key]); fire(s, 'oppdiscard', { pid: o.q, card: dc }); } }
+    if (o.op === 'copyTrig') { // Strionic Resonator : copie d'une capacité déclenchée
+      const src0 = (s.stack || []).find((x) => String(x.sid).toLowerCase() === String(value).toLowerCase()); // le harnais capitalise la valeur
+      if (src0) { const cp = Object.assign({}, src0, { sidTrg: true }); pushItem(s, cp);
+        L(s, ch.pid, `§0 copie la capacité déclenchée${src0.key ? ' de §1' : ''}.`, src0.key ? [ch.key, src0.key] : [ch.key]); }
+    }
     if (o.op === 'ninja') { const a = s.cards[value], nj = s.cards[o.id]; // coût : l'attaquant non bloqué retourne en main ; l'effet va sur la pile
       if (a && nj && s.combat && s.combat.attackers[value] != null) { const def = s.combat.attackers[value]; delete s.combat.attackers[value]; St().moveCard(s, ch.pid, value, { zone: 'hand' }, true);
         L(s, ch.pid, `${pn(s, ch.pid)} active le ninjutsu de §0 en renvoyant §1 dans sa main.`, [nj.key, a.key], 'cast');

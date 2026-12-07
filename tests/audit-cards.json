@@ -311,16 +311,6 @@
  },
  {
   "deck": "Kadina, sorcière ondoyante - Tribal mue",
-  "name": "Strionic Resonator",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": true,
-  "stat": false,
-  "ex": "M [capacité] copy target triggered ability you control"
- },
- {
-  "deck": "Kadina, sorcière ondoyante - Tribal mue",
   "name": "Yedora, Grave Gardener",
   "nfrag": 2,
   "cats": [],

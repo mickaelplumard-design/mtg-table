@@ -73,6 +73,10 @@ inférieure → double initiative), **Pain for All** (voir piège de normalisati
 `planPay`), **Zirda** (`costLessAbil`, plafond « pas moins d'un mana »), **Fury** (ligne Evoke
 reconnue, coût alternatif déjà géré).
 
+**Piège des choix (`pick`)** : le moteur **capitalise** la valeur rendue par le harnais — on
+demande `sTest`, on reçoit `STest`. Toute comparaison d'identifiant doit être insensible à la casse
+(`String(x).toLowerCase() === String(value).toLowerCase()`), sinon le choix est consommé sans effet.
+
 **Pour tester un coût** : engager les terrains avec `H.act(s, pid, { type: 'tapMana', id })`
 **avant** de lancer ; sans ça le moteur répond « Pas assez de mana » (comportement correct).
 Attention aussi : la **première** capacité listée d'un permanent est souvent celle qui produit du

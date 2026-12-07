@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1713,
+  "okInDecks": 1714,
   "pct": 98.1,
   "uniq": 1073,
-  "uniqOk": 1039,
-  "pctUniq": 96.8,
-  "issues": 57
+  "uniqOk": 1040,
+  "pctUniq": 96.9,
+  "issues": 56
  },
  "decks": [
   {
@@ -366,13 +366,6 @@
      "n": 1,
      "bad": [
       "M [déclencheur] manifest dread twice"
-     ]
-    },
-    {
-     "name": "Strionic Resonator",
-     "n": 1,
-     "bad": [
-      "M [capacité] copy target triggered ability you control"
      ]
     },
     {
