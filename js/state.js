@@ -260,7 +260,9 @@
     const step = Math.min(cw * 1.05, lands.length > 1 ? (0.99 - cw) / (lands.length - 1) : 0); // jamais moins que la largeur d'une carte
     const total = (lands.length - 1) * step + cw;
     let x = Math.max(0.01, (1 - total) / 2);
-    const ly = Math.max(0.02, 1 - ch - 0.02);
+    const vgap = ch * 0.12, vtot = ch * 3 + vgap * 2;
+    const y0 = Math.max(0.01, Math.min(Math.max(0.01, 1 - ch), (1 - vtot) / 2));
+    const ly = Math.max(0.01, Math.min(1 - ch, y0 + 2 * (ch + vgap)));
     for (const c of tl.concat(ul)) { c.x = Math.min(0.94, x); c.y = ly; x += step; }
   }
   function arrange(s, pid, cw, ch) {
@@ -282,10 +284,14 @@
       const start = Math.max(0.01, (1 - total) / 2);        // centrée horizontalement
       list.forEach((c, i) => { c.x = Math.min(0.94, start + i * step + (w - cw) / 2); c.y = Math.max(0, Math.min(0.94, y)); });
     };
-    row(cre, 0.02);
-    row(other, 0.5 - ch / 2); // entre les deux (se chevauche un peu si le plateau est très bas)
+    // Trois rangées serrées (créatures / autres / terrains), centrées verticalement :
+    // l'écart vaut 12 % d'une carte, la hauteur totale des trois rangées est centrée dans le plateau.
+    const vgap = ch * 0.12, vstep = ch + vgap, vtot = ch * 3 + vgap * 2;
+    const y0 = Math.max(0.01, Math.min(Math.max(0.01, 1 - ch), (1 - vtot) / 2));
+    row(cre, y0);
+    row(other, y0 + vstep);
     // Terrains : les engagés empilés à gauche (légèrement décalés pour tous les voir), les dégagés alignés à côté.
-    const ly = Math.max(0.02, 1 - ch - 0.02);
+    const ly = Math.max(0.01, Math.min(1 - ch, y0 + 2 * vstep));
     const tl = lands.filter((c) => c.tapped), ul = lands.filter((c) => !c.tapped); // engagés d'abord (à gauche), puis dégagés
     const tw = cw * 1.4, side = (tw - cw) / 2; // largeur visuelle d'une carte engagée
     // Rangée de terrains centrée : engagés empilés à gauche, dégagés à côté
