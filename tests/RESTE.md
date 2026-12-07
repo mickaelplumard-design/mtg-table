@@ -2,8 +2,8 @@
 
 État au dernier commit (voir `git log -1`) :
 
-- 25 decks, 1747 cartes ; audit : **44 cartes à problème, 71 fragments**
-- `node tests/fix-tests.js` → **201 tests, 0 échec**
+- 25 decks, 1747 cartes ; audit : **42 cartes à problème, 69 fragments**
+- `node tests/fix-tests.js` → **204 tests, 0 échec**
 - `node tests/run-fg.js .` → **92 scénarios, 0 erreur**
 - `node tests/run-cov.js . decks-site.json db-forge.json` → `issues` 91
 
@@ -43,6 +43,16 @@ du refus d'une chaîne ; `fgScript` / `fgEntry` sont exportés pour reconstruire
 
 Bugs de robustesse corrigés au passage : `fgAmount` ne plante plus sur une valeur non
 numérique ; un `case 'GenericChoice'` en double a été supprimé.
+
+## Mécanique « octroi de capacité citée » (juin 2026)
+
+`grantLine()` (analyse) + `gselOk()` + `fgGrant(s)` (recopie à chaque passe, appelée dans `sba` juste
+avant `fgTypes`) : une ligne « X has/gains "…" » pose `c.grantTxt` sur la carte visée, et `info()`
+ajoute ce texte à `f.text` (clé de cache `#g…`). Les mots-clés de la même ligne vont dans `permKw`
+(retirés quand la source part). Débloque **Thornbite Staff** (équipée) et **Mari, the Killing Quill**
+(subtypes + contact mortel). Restent, pour la même mécanique : **Whisperwood Elemental** et
+**The Pride of Hull Clade**, dont l'octroi est temporaire (« until end of turn ») → à traiter côté
+effet, pas côté statique.
 
 ## Lot « 45 cartes à fragment unique » — 23 livrées
 

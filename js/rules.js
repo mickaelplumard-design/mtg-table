@@ -848,10 +848,58 @@
     }
     return out;
   }
+  // Octroi d'une capacité citée : « Equipped creature has "{2}, {T}: …" », « Assassins … you control have deathtouch and "…" »
+  function grantLine(l) {
+    const grab = (t) => { const a = []; const re = /"([^"]+)"/g; let x; while ((x = re.exec(t))) a.push(x[1]); return a; };
+    let sel = null, body = null, m2;
+    if ((m2 = l.match(/^Equipped creature (?:has|gains?) (.+)$/i))) { sel = { att: 'equip' }; body = m2[1]; }
+    else if ((m2 = l.match(/^Enchanted creature (?:has|gains?) (.+)$/i))) { sel = { att: 'aura' }; body = m2[1]; }
+    else if ((m2 = l.match(/^(.+?) you control (?:have|gains?) (.+)$/i))) { sel = { ctrl: 'you', sub: m2[1] }; body = m2[2]; }
+    if (!sel || !body || body.indexOf('"') < 0) return null;
+    const txt = grab(body); if (!txt.length) return null;
+    const head = body.slice(0, body.indexOf('"')).replace(/\band\s*$/i, '').replace(/^gains?\s+/i, '').trim();
+    const kw = head ? kwList(head) : [];
+    if (sel.sub) { // « Face-up nontoken creatures », « Assassins, Mercenaries, and Rogues »
+      if (/creatures?\b/i.test(sel.sub)) sel.creature = true;
+      else { sel.subs = sel.sub.split(/,|\band\b/i).map((x) => x.trim()).filter(Boolean); sel.creature = true; }
+      if (/face-up/i.test(sel.sub)) sel.faceUp = true;
+      if (/nontoken/i.test(sel.sub)) sel.nonToken = true;
+    }
+    return { scope: 'you', p: 0, t: 0, kw: [], grant: { sel, txt, kw } };
+  }
+  function gselOk(s, o, c, sel) {
+    if (!sel || zoneOf(s, c.id) !== 'battlefield') return false;
+    const ot = String(info(s.db, o).type || '');
+    if (sel.att) { if (o.attachedTo !== c.id) return false; return sel.att === 'equip' ? /\bEquipment\b/i.test(ot) : /\bAura\b/i.test(ot); }
+    if (sel.ctrl && c.ctrl !== o.ctrl) return false;
+    const ty = String(info(s.db, c).type || '');
+    if (sel.creature && !/\bCreature\b/.test(ty)) return false;
+    if (sel.faceUp && c.faceDown) return false;
+    if (sel.nonToken && (c.token || c.isToken)) return false;
+    if (sel.subs && sel.subs.length && !sel.subs.some((x) => new RegExp('\\b' + String(x).replace(/ies$/i, 'y').replace(/s$/i, '') + 's?\\b', 'i').test(ty))) return false;
+    return true;
+  }
+  function fgGrant(s) { // octroi des capacités citées (recopié à chaque passe, comme les types)
+    for (const c of bfCards(s)) {
+      const T = [], K = [];
+      for (const o of bfCards(s)) {
+        if (o.id === c.id) continue;
+        for (const st of info(s.db, o).statics) { if (!st.grant || !gselOk(s, o, c, st.grant.sel)) continue;
+          for (const x of st.grant.txt || []) T.push(x); for (const k of st.grant.kw || []) K.push(k); }
+      }
+      const sig = T.join('|') + '#' + K.join(',');
+      if (c.gSig === sig) continue;
+      c.gSig = sig;
+      for (const k of c.gKw || []) if (c.permKw) delete c.permKw[k];
+      c.gKw = K; for (const k of K) c.permKw = Object.assign({}, c.permKw, { [k]: true });
+      c.grantTxt = T.length ? T : null;
+    }
+  }
   function parseStatics(text) {
     const out = [];
     for (let l of text.split('\n')) {
       l = l.replace(/\.$/, '');
+      { const g = grantLine(l); if (g) { out.push(g); continue; } }
       let m;
       if ((m = l.match(/^Each creature you control(?: with (\w+))? assigns combat damage equal to its toughness rather than its power( and can attack as though it didn't have \w+)?$/i))) {
         out.push({ scope: 'you', withKw: m[1] ? m[1].toLowerCase() : null, p: 0, t: 0, kw: m[2] ? ['toughDmg', 'attackDef'] : ['toughDmg'] }); continue;
@@ -1090,11 +1138,12 @@
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
     const k = base + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
-    const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '');
+    const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '') + (c.grantTxt && c.grantTxt.length ? '#g' + c.grantTxt.join('|') : '');
     if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
     const dt = (c.txtKey || (c.txtRep && c.txtRep.length)) ? txtDb(db, c) : null; // 612 : texte changé (le nom, le type et la force restent ceux de la carte)
     if (dt) { if (c.txtKey) f.text = dt.text; else f.text = repWords(f.text, c.txtRep); if (c.txtRep && c.txtRep.length) f.type = repWords(f.type, c.txtRep); }
+    if (c.grantTxt && c.grantTxt.length) f.text = String(f.text || '') + '\n' + c.grantTxt.join('\n'); // capacités octroyées (« has "…" »)
     if (c.nonLeg) f.type = String(f.type || '').replace(/\bLegendary\s+/g, '');
     if (c.notCre) f.type = String(f.type || '').replace(/\s*\bCreature\b/, '').replace(/\s+—.*$/, ''); // Enduring revenu : enchantement non-créature // copie « sauf qu'elle n'est pas légendaire » (Spark Double…)
     if (c.ringB && !/\bLegendary\b/.test(f.type)) f.type = 'Legendary ' + f.type; // porteur de l'Anneau
@@ -8294,6 +8343,7 @@
     if (s.ctrBatch || s.ctrBatchP) { const b = s.ctrBatch || {}, bp = s.ctrBatchP || {}; s.ctrBatch = null; s.ctrBatchP = null; for (const q of new Set(Object.keys(b).concat(Object.keys(bp)))) fire(s, 'F:CounterPlayerAddedAll', { pid: q, ids: b[q] || [], pids: bp[q] || [] }); }
     s.resCtrl = null; s.resTrig = null; s.resSrc = null;
     if (!s.dayTime && s.phase === 'game' && bfCards(s).some((c) => isDaybound(s, c))) setDay(s, 'Day'); // un permanent jour-lié arrive : il fait jour
+    fgGrant(s);
     for (let k = 0; k < 3 && fgTypes(s); k++);
     fgZoneKw(s); // Blood Moon retire la capacité d'Urborg : on recalcule jusqu'à stabilité
     for (const pid of living(s)) { const p = s.players[pid]; if (p.lifeSeen != null && p.life < p.lifeSeen) {

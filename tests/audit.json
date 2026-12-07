@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1703,
-  "pct": 97.5,
+  "okInDecks": 1705,
+  "pct": 97.6,
   "uniq": 1073,
-  "uniqOk": 1029,
-  "pctUniq": 95.9,
-  "issues": 67
+  "uniqOk": 1031,
+  "pctUniq": 96.1,
+  "issues": 65
  },
  "decks": [
   {
@@ -136,24 +136,10 @@
    "cards": 62,
    "probs": [
     {
-     "name": "Thornbite Staff",
-     "n": 1,
-     "bad": [
-      "O Equipped creature has \"{2}, {T}: CARDNAME deals 1 damage to any target\" and \"Whenever a creature dies, untap CARDNAME.\""
-     ]
-    },
-    {
      "name": "Minthara, Merciless Soul",
      "n": 1,
      "bad": [
       "O CARDNAME has ward {X}, where X is the number of experience counters you have."
-     ]
-    },
-    {
-     "name": "Mari, the Killing Quill",
-     "n": 1,
-     "bad": [
-      "O Assassins, Mercenaries, and Rogues you control have deathtouch and \"Whenever CARDNAME deals combat damage to a player, you may remove a hit counter from a card that player owns in exile. If you do, draw a card and create two Treasure tokens.\""
      ]
     },
     {

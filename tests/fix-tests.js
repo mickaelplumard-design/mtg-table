@@ -2690,5 +2690,42 @@ t('Zirda : {1} ne devient pas gratuit', () => {
   return refuse && accepte ? true : `sans mana refusé=${refuse} (attendu vrai), avec mana=${accepte}`;
 });
 
+// 202. Octroi de capacités citées : Thornbite Staff / Mari
+t('Thornbite Staff : la créature équipée gagne la capacité citée', () => {
+  const s = H.game(db);
+  const st = H.add(s, 'A', k('Thornbite Staff'), 'battlefield');
+  const cr = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[st].attachedTo = cr;
+  MT.Rules.sba(s);
+  const acts = MT.Rules.info(db, s.cards[cr]).acts || [];
+  const has = acts.some((a) => /deals 1 damage to any target/i.test(String(a.effect || '')));
+  const trigs = MT.Rules.info(db, s.cards[cr]).trig || [];
+  const untap = trigs.some((x) => /untap cardname/i.test(String(x.text || '')));
+  return has && untap ? true : `capacité=${has}, déclencheur=${untap}`;
+});
+
+t('Mari : les Rogue que tu contrôles gagnent la capacité citée', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Mari, the Killing Quill'), 'battlefield');
+  const rogue = Object.values(db).find((d) => /\bCreature\b/.test(d.type || '') && /\bRogue\b/.test(d.type || ''));
+  const rc = H.add(s, 'A', rogue.key, 'battlefield');
+  MT.Rules.sba(s);
+  const trigs = MT.Rules.info(db, s.cards[rc]).trig || [];
+  const ok = trigs.some((x) => /combat damage/i.test(String(x.text || '')));
+  const dt = !!(MT.Rules._fg.kwOf(s, s.cards[rc]) || {}).deathtouch;
+  return ok && dt ? true : `déclencheur=${ok}, contact mortel=${dt}`;
+});
+
+t('Octroi de capacité : retiré quand l’équipement se détache', () => {
+  const s = H.game(db);
+  const st = H.add(s, 'A', k('Thornbite Staff'), 'battlefield');
+  const cr = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[st].attachedTo = cr; MT.Rules.sba(s);
+  const avant = (MT.Rules.info(db, s.cards[cr]).acts || []).length;
+  s.cards[st].attachedTo = null; MT.Rules.sba(s);
+  const apres = (MT.Rules.info(db, s.cards[cr]).acts || []).length;
+  return avant > apres ? true : `capacités avant=${avant}, après=${apres}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1703,
-  "pct": 97.5,
+  "okInDecks": 1705,
+  "pct": 97.6,
   "uniq": 1073,
-  "uniqOk": 1029,
-  "pctUniq": 95.9,
-  "issues": 67
+  "uniqOk": 1031,
+  "pctUniq": 96.1,
+  "issues": 65
  },
  "list": [
   {
@@ -123,25 +123,11 @@
    "ex": "O ... Catch — At the beginning of combat on your turn, attach up to one target Equipment you control to CARDNAME."
   },
   {
-   "k": "O Equipped creature has \"{C}, {C}: CARDNAME deals N damage to any target\" and \"Whenever a creature dies, untap CARDNAME.\"",
-   "decks": 1,
-   "cards": "Thornbite Staff",
-   "nCards": 1,
-   "ex": "O Equipped creature has \"{2}, {T}: CARDNAME deals 1 damage to any target\" and \"Whenever a creature dies, untap CARDNAME.\""
-  },
-  {
    "k": "O CARDNAME has ward {C}, where X is the number of experience counters you have.",
    "decks": 1,
    "cards": "Minthara, Merciless Soul",
    "nCards": 1,
    "ex": "O CARDNAME has ward {X}, where X is the number of experience counters you have."
-  },
-  {
-   "k": "O Assassins, Mercenaries, and Rogues you control have deathtouch and \"Whenever CARDNAME deals combat damage to a player, you may remove a hi",
-   "decks": 1,
-   "cards": "Mari, the Killing Quill",
-   "nCards": 1,
-   "ex": "O Assassins, Mercenaries, and Rogues you control have deathtouch and \"Whenever CARDNAME deals combat damage to a player, you may remove a hit counter from a card that player owns in exile. If you do, draw a card and create two Treasure tokens.\""
   },
   {
    "k": "M fuse",
