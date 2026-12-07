@@ -9735,7 +9735,7 @@
     tgtDbg: (s, pid, sid) => {
       const it = (s.stack || []).find((x) => x.sid === sid); if (!it) return ['objet absent'];
       const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = ['texte=' + String(txt).slice(0, 60)];
-      for (const c of bfCards(s)) out.push(`${c.key.slice(0, 12)} type=${c.faceDown ? 'creature' : PTYPES.filter((t) => isType(s.db, c, t)).join(' ')} legal=${targetLegal(s, txt, { id: c.id })} prot=${protects(s, c, src)}`);
+      for (const c of bfCards(s)) out.push(`${c.key.slice(0, 12)} type=${c.faceDown ? 'creature' : PTYPES.filter((t) => isType(s.db, c, t)).join(' ')} legal=${targetLegal(s, txt, { id: c.id })} champs=${Object.keys((s.db[c.key] || {})).join(',')}`);
       return out.slice(0, 6);
     }, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();
