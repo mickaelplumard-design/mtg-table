@@ -715,18 +715,6 @@
       // 2/2 de base + bonus continus « face cachée » + marqueurs, calculés par le moteur
       let pp = 2, tt = 2;
       try { const r1 = R().faceDownPT(shim(), c); if (r1) { pp = r1.p; tt = r1.t; } } catch (e) { /* 2/2 par défaut */ }
-      try { // diagnostic temporaire : d'où viennent les bonus ?
-        if (!window.__fdSeen) window.__fdSeen = new Set();
-        if (!window.__fdSeen.has(c.id)) {
-          window.__fdSeen.add(c.id);
-          const srcs = [];
-          for (const o of Object.values(V.cards || {})) {
-            if (!o || o.ctrl !== c.ctrl) continue;
-            for (const st of (R().info(DB, o).statics || [])) if (st && st.faceDownOnly) srcs.push((DB[o.key] || {}).name + ' ' + st.p + '/' + st.t);
-          }
-          console.log('[face cachée]', (DB[c.key] || {}).name || c.id, '→', pp + '/' + tt, '| compteurs', JSON.stringify(c.counters || {}), '| statiques face cachée :', srcs);
-        }
-      } catch (e) {}
       pt = `<span class="ptbox fd ${pp > 2 || tt > 2 ? 'up' : ''}" title="Créature face cachée (2/2 + effets)">🎭 ${pp}/${tt}</span>`;
       if (c.damage) pt += `<span class="dmg" title="Blessures marquées">💥${c.damage}</span>`;
     }
