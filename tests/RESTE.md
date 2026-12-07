@@ -2,10 +2,37 @@
 
 État au dernier commit (voir `git log -1`) :
 
-- 25 decks, 1747 cartes, **1639 gérées (94,2 %)** ; uniques 968/1073 (90,2 %)
-- **144 points restants** dans `tests/plan-310.md` (départ : 310)
-- `node tests/fix-tests.js` → **140 tests, 0 échec**
+- 25 decks, 1747 cartes, **1653 gérées (94,6 %)** ; uniques 980/1073 (91,3 %)
+- **130 points restants** dans `tests/plan-310.md` (départ : 310)
+- `node tests/fix-tests.js` → **155 tests, 0 échec**
 - `node tests/run-fg.js .` → **92 scénarios, 0 erreur**
+
+## Session « étapes 1 à 6 » — état
+
+Fait (tests de comportement à chaque carte) :
+- **Étape 1 (déclencheurs)** : Thunderbreak Regent, Hateful Eidolon, Willbreaker (gain de
+  contrôle), Tergrid (sacrifice/défausse adverse). Restent **Breena** (3 joueurs),
+  **Shelob** (copie de jeton « Food »), **Khârn** (« quand tu perds le contrôle »).
+- **Étape 2 (répartition)** : Fury (montant demandé cible par cible). Reste
+  **Captain America** (seconde capacité). Piège corrigé : les branches à effet
+  s'exécutaient en double pendant la passe à blanc de `runEffects` (`it.dry`).
+- **Étape 3 (chaque joueur choisit)** : Slaughter the Strong, Planetary Annihilation,
+  Patriarch's Bidding. Reste **Liliana of the Veil** (les deux piles).
+- **Étape 4 (fouille guidée)** : Expressive Iteration, Tiamat. Restent
+  **The Key to the Vault**, **Songbirds' Blessing**, **Conduit of Worlds**,
+  **Ripples of Undeath**, **Zara**.
+
+Non commencé : **étape 5** (effets différés liés : Puppeteer Clique, Kheru Spellsnatcher,
+Saw in Half, The Ozolith, Oft-Nabbed Goat) et **étape 6** (compteurs nommés + Ward—Blight :
+Auntie Ool, Scuzzback, Lasting Tarfire, Vraska, Ravenloft, Karumonix).
+
+Pièges rencontrés (à ne pas réapprendre) :
+- une ligne de déclencheur n'existe que si `parseTriggers` la comprend : le script Forge
+  ne fait que fournir l'effet ;
+- pour « une créature/un dragon devient la cible », il faut ajouter le porteur du
+  déclencheur aux candidats dans `fire()` (SELF ne contient que la carte ciblée) ;
+- dans `answerPick`, **retourner `true`** sinon le choix reste en attente et se rejoue ;
+- l'effet arrive découpé par « · » quand la carte est traitée en « manuel ».
 
 ## Les trois familles de ce qui reste
 
