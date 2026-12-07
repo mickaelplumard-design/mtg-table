@@ -942,6 +942,9 @@
     drawArrows();
     if (modal && !modal.static) renderModal();
     autoUI();
+    // Le bandeau de l'adversaire vit dans la même bande que le mien, à sa droite
+    { const mb = document.querySelector('.board.me'); const ob = document.querySelector('.board.opp > .bhead');
+      if (mb && ob && ob.parentElement !== mb) { ob.classList.add('oppband'); mb.appendChild(ob); } }
   }
 
   function renderLog() {
