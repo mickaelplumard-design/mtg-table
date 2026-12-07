@@ -3175,21 +3175,33 @@ t('Songbirds\' Blessing : révèle jusqu’à une aura et met le reste au fond d
 });
 
 // 236. Scriv, the Obligator : l'arrivée crée le jeton-aura « Contract » (Forge TokenScript$ contract)
-t('Scriv, the Obligator : crée le jeton-aura Contract', () => {
+t('Scriv, the Obligator : crée le jeton-aura Contract attaché à la créature ciblée', () => {
   const s = H.game(db);
   const prey = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
   const scriv = H.add(s, 'A', k('Scriv, the Obligator'), 'hand');
   s.prio = { pid: 'A', passed: [] };
   H.act(s, 'A', { type: 'cast', id: scriv, free: true });
-  const sid = s.stack[s.stack.length - 1].sid;
-  H.act(s, 'A', { type: 'setTargets', sid, targets: [{ id: prey }] });
-  H.resolve(s);
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: prey }] });
+  // On avance pas à pas : le déclencheur réclame sa propre cible (créature adverse)
+  let posed = false;
+  for (let i = 0; i < 24; i++) {
+    const top = s.stack[s.stack.length - 1];
+    if (top && top.nT && !(top.targets || []).length) {
+      H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: prey }] });
+      posed = true;
+      continue;
+    }
+    if (!s.stack.length && !(s.choices || []).length) break;
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
   const toks = Object.values(s.cards).filter((c) => c && c.token);
   if (toks.length !== 1) return toks.length + ' jeton(s) créé(s) (1 attendu)';
   const d = s.db[toks[0].key] || {};
   if (d.name !== 'Contract') return 'nom du jeton : ' + d.name;
   if (!/Aura/.test(d.type || '')) return 'type du jeton : ' + d.type;
-  return toks[0].ctrl === 'A' ? true : 'contrôleur du jeton : ' + toks[0].ctrl;
+  if (toks[0].ctrl !== 'A') return 'contrôleur du jeton : ' + toks[0].ctrl;
+  if (!posed) return 'le déclencheur n’a pas demandé de cible';
+  return toks[0].attachedTo === prey ? true : 'le jeton n’est pas attaché à la créature ciblée';
 });
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
