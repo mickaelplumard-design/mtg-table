@@ -3501,5 +3501,34 @@ t('Thousand-Faced Shadow : copie une attaquante, le jeton arrive engagé et atta
   return s.combat.attackers[toks[0].id] ? true : 'le jeton n’est pas attaquant';
 });
 
+// 251. Malcolm : dégâts de combat → marqueur chorus, pioche puis défausse
+t('Malcolm, Alluring Scoundrel : marqueur chorus, pioche et défausse', () => {
+  const s = H.game(db);
+  const mal = H.add(s, 'A', k('Malcolm, Alluring Scoundrel'), 'battlefield');
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const hand0 = s.players.A.zones.hand.length;
+  MT.Rules._fg.fire(s, 'F:DamageDone', { card: s.cards[mal], other: null, pid: 'A', dmg: 2, combat: true });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  H.resolve(s);
+  const ch = (s.cards[mal].counters || {}).chorus || 0;
+  if (ch !== 1) return ch + ' marqueur(s) chorus (1 attendu)';
+  return s.players.A.zones.hand.length === hand0 ? true : 'main ' + s.players.A.zones.hand.length + ' (' + hand0 + ' attendue : pioche puis défausse)';
+});
+
+// 252. Improvisation Capstone : exile jusqu'à une valeur de mana totale de 4 ou plus
+t('Improvisation Capstone : exile jusqu’à une valeur totale de 4', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const sp = H.add(s, 'A', k('Improvisation Capstone'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: sp, free: true });
+  H.resolve(s);
+  const ex = s.players.A.zones.exile;
+  const tot = ex.reduce((a, id) => a + ((s.db[s.cards[id].key] || {}).cmc || 0), 0);
+  if (!ex.length) return 'aucune carte exilée';
+  return tot >= 4 ? true : 'valeur totale exilée : ' + tot + ' (4 minimum)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
