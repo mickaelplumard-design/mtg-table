@@ -2,95 +2,95 @@
 
 État au dernier commit (voir `git log -1`) :
 
-- 25 decks, 1747 cartes, **1653 gérées (94,6 %)** ; uniques 980/1073 (91,3 %)
-- **130 points restants** dans `tests/plan-310.md` (départ : 310)
-- `node tests/fix-tests.js` → **155 tests, 0 échec**
+- 25 decks, 1747 cartes ; audit : **67 cartes à problème, 95 fragments**
+- `node tests/fix-tests.js` → **179 tests, 0 échec**
 - `node tests/run-fg.js .` → **92 scénarios, 0 erreur**
+- `node tests/run-cov.js . decks-site.json db-forge.json` → `issues` 91
 
-## Session « étapes 1 à 6 » — état
+## Étapes 1 à 6 du plan de départ
 
-Fait (tests de comportement à chaque carte) :
-- **Étape 1 (déclencheurs)** : Thunderbreak Regent, Hateful Eidolon, Willbreaker (gain de
-  contrôle), Tergrid (sacrifice/défausse adverse). Restent **Breena** (3 joueurs),
-  **Shelob** (copie de jeton « Food »), **Khârn** (« quand tu perds le contrôle »).
-- **Étape 2 (répartition)** : Fury (montant demandé cible par cible). Reste
-  **Captain America** (seconde capacité). Piège corrigé : les branches à effet
-  s'exécutaient en double pendant la passe à blanc de `runEffects` (`it.dry`).
-- **Étape 3 (chaque joueur choisit)** : Slaughter the Strong, Planetary Annihilation,
-  Patriarch's Bidding. Reste **Liliana of the Veil** (les deux piles).
-- **Étape 4 (fouille guidée)** : Expressive Iteration, Tiamat. Restent
-  **The Key to the Vault**, **Songbirds' Blessing**, **Conduit of Worlds**,
-  **Ripples of Undeath**, **Zara**.
+- **Étape 1 — TERMINÉE** : Thunderbreak Regent, Hateful Eidolon, Willbreaker, Tergrid,
+  **Breena** (banc 3 joueurs, condition de vies, pioche + deux +1/+1 au choix),
+  **Khârn the Betrayer** (déclencheur `ctrlLost` émis AVANT le changement de contrôle ;
+  remplacement « The Betrayer » : blessures prévenues + adversaire choisi qui en prend le
+  contrôle via `addPick` op `kharnGive`), **Shelob** (suivi `c.dmgBy`, jeton copie « artefact
+  Food qui perd ses autres types »).
+- **Étape 2 — 1/2** : Fury (répartition cible par cible). Reste **Captain America**
+  (dégâts = valeur de mana de l'équipement, répartis sur 1 à 3 cibles).
+- **Étape 3 — TERMINÉE** : Slaughter the Strong, Planetary Annihilation, Patriarch's Bidding,
+  **Liliana of the Veil** (`addMulti` op `piles` puis `addPick` op `pilesPick`).
+- **Étape 4 — 3/5** : Expressive Iteration, Tiamat, **The Key to the Vault** (regarder N,
+  exiler un non-terrain au choix, lancer gratuit via `mayPlay`), **Ripples of Undeath**
+  (meule 3, paie {1} + 3 vies, choix de la carte meulée ; suivi `s.lastMill`).
+  Restent **Songbirds' Blessing**, **Conduit of Worlds**, **Zara** (texte reconnu, exécution KO).
+- **Étape 5 — TERMINÉE** : Puppeteer Clique, Saw in Half, **Kheru Spellsnatcher**,
+  **The Ozolith**, **Oft-Nabbed Goat**.
+- **Étape 6 — TERMINÉE** : Persistent Constrictor, Auntie Ool, Scuzzback Scrounger, Karumonix,
+  Lasting Tarfire, Vraska, **Ravenloft Adventurer**, **Oft-Nabbed Goat**.
 
-Fait depuis (mêmes règles de vérification) :
-- **Étape 5** : **Puppeteer Clique** (ramener du cimetière adverse + exil différé),
-  **Saw in Half** (deux jetons copies à moitié de force/endurance, arrondi supérieur).
-- **Étape 6** : **Persistent Constrictor**, **Auntie Ool** (Ward—Blight 2),
-  **Scuzzback Scrounger** (blight facultatif + jeton Trésor), **Karumonix** (Rats révélés),
-  **Lasting Tarfire** (marqueur posé ce tour), **Vraska** (poison à neuf, créature → artefact
-  Trésor). Motifs génériques ajoutés au moteur : « put a +1/+1 counter on target creature »,
-  ward payé en blight, répartition de blessures cible par cible.
+## Chantier « scripts Forge » (les 4 points demandés)
 
-Reste des étapes 1 à 6 :
-- **Étape 1** : **Breena** ✅ (banc 3 joueurs, condition « le défenseur a plus de vies qu'un autre
-  adversaire », pioche de l'attaquant + deux +1/+1 sur une créature de ton choix) et **Khârn** ✅
-  (déclencheur « quand tu perds le contrôle », événement `ctrlLost` émis avant le changement de
-  contrôle) et le remplacement de Khârn « The Betrayer » ✅ (blessures prévenues, un adversaire
-  choisi en prend le contrôle via `addPick` op `kharnGive`, ce qui redéclenche la perte de contrôle).
-  **Shelob** ✅ aussi (suivi `c.dmgBy` des blessures par araignée ce tour, jeton copie « artefact
-  Food qui perd ses autres types »). Étape 1 TERMINÉE.
+1. **`Effect` + `StaticAbilities`/`MayPlay` — ✅** pont de lancement gratuit depuis l'exil.
+2. **`Counter` + `Destination$ Exile` — ✅** `RememberCountered` + `s.lastCountered`.
+3. **`ChangesZone` + `PutCounter` — ✅** `Defined`, `EachFromSource$ TriggeredCardLKICopy`, et
+   **`HasCounters` évalué en LKI** (`lastCounters`) : sans ça les marqueurs étaient déjà effacés.
+4. **`Choices`/`Chooser` — ✅** `GenericChoice` adressé au joueur désigné (`Defined$ Opponent`),
+   `UnlessCost$ Sac<N/filtre>` (op `fgUnlessSac`), `UnlessPayer$ Remembered` accepté.
+   Test de bout en bout : **Torment of Hailfire** (X=1 → l'adversaire choisit, paie ou subit).
 
-  Piège à retenir (Shelob) : quand une carte a un script Forge, `runEffects` prend le chemin Forge
-  et ignore les motifs de texte ; `CopyPermanent` avec `Defined$ TriggeredCardLKICopy` +
-  `AddTypes/RemoveCardTypes/AddAbilities` n'est pas exécutable, d'où le contournement explicite
-  placé dans `runEffects` avant `fgEntry`. Attention aussi : `copyToken` teste l'exception avec
-  `/a Food artifact/i` et non `/is a Food artifact/` (« it's a Food… » ne contient pas « is a »).
-- **Étape 2** : Captain America, seconde capacité (dégâts = valeur de mana répartis).
-- **Étape 3** : Liliana of the Veil (deux piles).
-- **Étape 4** : The Key to the Vault, Songbirds' Blessing, Conduit of Worlds,
-  Ripples of Undeath, Zara.
-- **Étape 5** : Kheru Spellsnatcher, The Ozolith, Oft-Nabbed Goat.
-- **Étape 6** : **Ravenloft Adventurer**, **Oft-Nabbed Goat**.
+Outils de diagnostic (à réutiliser) : `MT.Rules._fg.fgWhy(sc, ref)` donne la **raison exacte**
+du refus d'une chaîne ; `fgScript` / `fgEntry` sont exportés pour reconstruire un cas.
 
-Piste pour Ravenloft (rien n'existe encore) : le remplacement « If a creature an opponent
-controls would die, instead exile it and put a hit counter on it » demande (1) un mod lisible
-par `parseRuleMods`, (2) un point d'accroche dans le chemin de mort (là où `dies` est émis)
-pour exiler au lieu du cimetière, (3) le marqueur nommé `hit` sur la carte exilée, et (4) le
-déclencheur d'attaque qui compte les cartes exilées du joueur défenseur avec ce marqueur.
+Bugs de robustesse corrigés au passage : `fgAmount` ne plante plus sur une valeur non
+numérique ; un `case 'GenericChoice'` en double a été supprimé.
 
-Pièges rencontrés (à ne pas réapprendre) :
-- une ligne de déclencheur n'existe que si `parseTriggers` la comprend : le script Forge
-  ne fait que fournir l'effet ;
-- pour « une créature/un dragon devient la cible », il faut ajouter le porteur du
-  déclencheur aux candidats dans `fire()` (SELF ne contient que la carte ciblée) ;
+## Fait hors plan (cette session)
+
+Ravenloft Adventurer, Vraska, Scroll of Fate (manifeste la carte de main choisie),
+Promise of Loyalty (marqueur « vow » + sacrifice des autres + interdiction d'attaque appliquée),
+The Key to the Vault, Ripples of Undeath, Kheru, The Ozolith, Oft-Nabbed Goat, Breena,
+Shelob, Khârn, Liliana.
+
+## Reste à faire, par mécanique
+
+- **Zara, Renegade Recruiter** — texte reconnu, mais **c'est un déclencheur FORGE** (`F:Attacks`) :
+  mes motifs de texte ne s'exécutent donc jamais (vérifié : la pile reste vide, `lookHand` nul).
+  Il faut traiter `F:Attacks` + ses SVar (`LookAt`/`Dig` puis `ChangeZone` avec
+  `Tapped$ True` et `TokenAttacking`), pas le texte. C'est le même famille que le point 4.
+- **Stuffy Doll** — « As CARDNAME enters, choose a player » : choix à l'arrivée, non branché.
+- **Kamiz, Obscura Oculus** — « choose another attacking creature with lesser power ».
+- **Jin Sakai**, **Eventide's Shadow** — retrait de marqueurs sur plusieurs permanents.
+- **Songbirds' Blessing** — révéler jusqu'à un Aura, la mettre en jeu attachée ou en main.
+- **Conduit of Worlds** — jouer des terrains depuis le cimetière + lancer une carte du cimetière.
+- **Captain America** — dégâts égaux à la valeur de mana de l'équipement répartis 1 à 3 cibles ;
+  et « au début du combat, attacher un équipement ».
+- 27 des 67 cartes restantes n'ont qu'un fragment de type **statique (O)** :
+  `Teferi's Puzzle Box`, `Serra's Emissary`, `Zirda`, `Caduceus`, `Nissa, Leyline Tamer`,
+  `Way of the Necromancer`…
+
+## Pièges rencontrés (à ne pas réapprendre)
+
+- une ligne de déclencheur n'existe que si `parseTriggers` la comprend ; le script Forge ne
+  fournit que l'effet ;
+- pour « une créature devient la cible », ajouter le porteur du déclencheur aux candidats dans
+  `fire()` (SELF ne contient que la carte ciblée) ; idem pour `attacks`/`dies` avec `f.breena`,
+  `f.oppCtl`, `f.shelob` ;
 - dans `answerPick`, **retourner `true`** sinon le choix reste en attente et se rejoue ;
-- l'effet arrive découpé par « · » quand la carte est traitée en « manuel ».
+- l'effet arrive découpé par « · » quand la carte est traitée en « manuel » ;
+- **quand une carte a un script Forge, `runEffects` prend le chemin Forge et ignore les motifs
+  de texte** ; un motif qui ne sert qu'à la couverture sans rien exécuter est du maquillage ;
+- `H.add(..., 'battlefield')` n'émet **aucun** événement `ChangesZone` : piège de test ;
+- `copyToken` teste l'exception en `/a Food artifact/i` (« it's a Food… » ne contient pas « is a ») ;
+- un choix se répond avec `{ type: 'choose', cid, value }` (et non `answer`).
 
-## Les trois familles de ce qui reste
+## Méthode
 
-1. **Fragments d'analyseur** — bouts de phrase découpés dans une carte dont l'effet
-   principal est déjà géré (« each player », « round up each time », « you draw cards »,
-   « exile one of them », « paradigm », « repeat this process any number of times »).
-   **Ne pas ajouter de motif vide pour les faire disparaître** : ça maquille le compteur
-   sans rien faire fonctionner. À trier et à documenter comme tels.
-
-2. **Mesure à corriger** — mécanique déjà implémentée et testée, mais que l'analyseur ne
-   reconnaît pas (cas de Chainweb Aracnir, lot 71). Légitime, mais ce n'est pas du code.
-
-3. **Vraies cartes à faire** — gros morceaux :
-   - **Opposition Agent** (2 decks) : contrôler la recherche adverse, exiler les cartes trouvées.
-   - **Gemstone Caverns** (2 decks) : mécanique de main de départ, avant le début de partie.
-   - **Saw in Half** : moitié de force/endurance arrondie au supérieur, jetons copies.
-   - **Breena** : comparer les vies entre deux adversaires (nécessite 3 joueurs au test).
-   - **Auntie Ool** : Ward payée en 2 marqueurs -1/-1 sur ses propres créatures.
-   - **Ink-Eyes** / **Clique de marionnettiste** : choix dans la main ou le cimetière adverse.
-
-## Méthode (validée par 95 lots)
-
-- Un lot = une carte ou une mécanique, un test de comportement, une sortie de tests relue
+- Un lot = une carte ou une mécanique, un test de comportement, la sortie des tests relue
   **en entier** avant `commit` + `push`.
 - Toujours vérifier si le **test** est faux avant de toucher au moteur.
 - Les conditions « If you control … » sont traitées **avant** la boucle de motifs (bloc `ifc`).
 - Pour un effet différé, pousser un champ dans `s.delayed` et le traiter dans le hook
   correspondant (`enter` pour une phase, `resolveAttackDelayed` pour une attaque).
-- Un `/skill` utile : la fiche `mtg-table-web-game` contient le détail des pièges du harnais.
+- Un test qui échoue mais dont la cause est comprise se **retire** du dépôt (suite verte) et se
+  documente ici ; jamais une assertion complaisante.
+- La fiche `mtg-table-web-game` contient le détail des pièges du harnais.
