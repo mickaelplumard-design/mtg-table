@@ -281,6 +281,12 @@
         if (/^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow)$/.test(x)) return new RegExp('\\b' + x + '\\b').test(i.type);
         if (x === 'Self') return c.id === src.id || (!!src.selfId && c.id === src.selfId); // déclencheur différé : « Self » = la carte source
         if (x === 'Other' || x === 'StrictlyOther') return c.id !== src.id;
+        if (/^cmc(LE|GE|LT|GT|EQ)/i.test(x)) { // « cmcLEX » : valeur de mana comparée à X (ou à un nombre)
+          const m = x.match(/^cmc(LE|GE|LT|GT|EQ)(.+)$/i); const v = (s.db[c.key] || {}).cmc || 0;
+          const num = /^X$/i.test(m[2]) ? ((src && src.id && s.cards[src.id] ? s.cards[src.id].castX : 0) || (s.curX || 0)) : (parseInt(m[2], 10) || 0);
+          const op = m[1].toUpperCase();
+          return op === 'LE' ? v <= num : op === 'LT' ? v < num : op === 'GE' ? v >= num : op === 'GT' ? v > num : v === num;
+        }
         if (x === 'YouCtrl') return c.ctrl === src.ctrl;
         if (x === 'faceDown' || x === 'faceUp') return !!c.faceDown === (x === 'faceDown');
         if (x === 'wasCast' || x === 'wasCastByYou') return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && (x === 'wasCast' || it.ctrl === src.ctrl));
