@@ -853,9 +853,9 @@
       const color = (w) => /^(white|blue|black|red|green|colorless|multicolored|nontoken|token|attacking|blocking|tapped|untapped|legendary)$/i.test(w || '');
       if ((m = l.match(/^(Other )?(?:([A-Za-z-]+) )?creatures you control get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?$/i))) {
         if (!color(m[2])) out.push({ scope: 'you', other: !!m[1], sub: m[2] || null, p: +m[3], t: +m[4], kw: m[5] ? kwList(m[5]) : [] });
-      } else if ((m = l.match(/^(Other )?(?:([A-Za-z-]+) )?creatures you control have ([a-z ,]+)$/i))) {
+      } else if ((m = l.match(/^(Other )?(?:([A-Za-z-]+) )?creatures you control have ([a-z0-9 ,]+)$/i))) {
         if (!color(m[2])) out.push({ scope: 'you', other: !!m[1], sub: m[2] || null, p: 0, t: 0, kw: kwList(m[3]) });
-      } else if ((m = l.match(/^(Other )?([A-Z][a-z]+?)s you control (?:get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?|have ([a-z ,]+))$/)) && !/^(Creature|Permanent|Land|Artifact|Enchantment|Token|Spell)$/.test(m[2])) {
+      } else if ((m = l.match(/^(Other )?([A-Z][a-z]+?)s you control (?:get ([+-]\d+)\/([+-]\d+)(?: and have ([a-z ,]+))?|have ([a-z0-9 ,]+))$/)) && !/^(Creature|Permanent|Land|Artifact|Enchantment|Token|Spell)$/.test(m[2])) {
         out.push({ scope: 'you', other: !!m[1], sub: m[2], p: m[3] ? +m[3] : 0, t: m[4] ? +m[4] : 0, kw: kwList(m[5] || m[6] || '') });
       } else if ((m = l.match(/^Creatures your opponents control with counters on them can't attack or block$/i))) {
         out.push({ scope: 'opp', withCounters: true, p: 0, t: 0, kw: ['defender', 'cantBlock'] });
@@ -4179,6 +4179,18 @@
     // « if you cast it, search your library for … » (Tiamat) : recherche avec filtre
     { const sc2 = String(text || '').match(/^if you cast it, (search your library for [\s\S]+)$/i);
       if (sc2) { if (it.dry) return; startSearch(s, ctrl, sc2[1], it); return; } }
+    // « look at the top N cards … reveal any number of <type> cards … put them into your hand » (Karumonix)
+    { const km = String(text || '').match(/^look at the top (\d+|one|two|three|four|five) cards? of your library\. you may reveal any number of ([A-Z][a-z]+) cards? from among them/i);
+      if (km) {
+        if (it.dry) return;
+        const n = N(km[1], it); const top = s.players[ctrl].zones.library.slice(0, n);
+        const pat = new RegExp('\\b' + km[2] + '\\b', 'i');
+        const cands = top.filter((id) => s.cards[id] && pat.test(String(info(s.db, s.cards[id]).type || '')));
+        if (!cands.length) { L(s, ctrl, `Aucune carte « ${km[2]} » parmi les ${n} du dessus.`, [], 'sys'); return; }
+        addMulti(s, ctrl, `Parmi les ${n} cartes du dessus, choisis les cartes « ${km[2]} » à mettre en main (le reste ira au-dessous).`,
+          cands.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: false })), { op: 'revealDig', top }, src ? src.key : null);
+        return;
+      } }
     // Blight facultatif : « you may blight N. If you do, create a Treasure token » (Scuzzback Scrounger)
     { const bm = String(text || '').match(/^you may blight (\d+)\.[\s\S]*?create (?:a|an|two|three) ([A-Za-z]+) tokens?/i);
       if (bm) {
@@ -6677,6 +6689,15 @@
       const gone = bfCards(s).filter((cc) => cc.ctrl === ch.pid && isCreature(s.db, cc) && !keep.has(cc.id));
       for (const cc of gone) { St().moveCard(s, ch.pid, cc.id, { zone: 'graveyard' }, true); L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0.`, [cc.key]); }
       if (!gone.length) L(s, ch.pid, `${pn(s, ch.pid)} ne sacrifie aucune créature.`, []);
+      return;
+    }
+    if (o.op === 'revealDig') { // les cartes choisies vont en main, le reste au-dessous de la bibliothèque
+      const take = new Set((values || []).filter((v) => s.cards[v]));
+      for (const id of take) { St().moveCard(s, ch.pid, id, { zone: 'hand' }, true); L(s, ch.pid, `${pn(s, ch.pid)} met §0 dans sa main.`, [s.cards[id].key]); }
+      const rest = (o.top || []).filter((id) => !take.has(id) && s.cards[id]);
+      rest.sort(() => Math.random() - 0.5);
+      for (const id of rest) St().moveCard(s, ch.pid, id, { zone: 'bottom' }, true);
+      if (rest.length) L(s, ch.pid, `${rest.length} carte(s) au-dessous de la bibliothèque.`, [], 'sys');
       return;
     }
     if (o.op === 'divide') { // répartition de blessures (Fury) : on demande le montant cible par cible

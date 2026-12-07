@@ -2144,5 +2144,20 @@ t('Scuzzback Scrounger : blight 1 accepté donne un jeton Trésor', () => {
   return ctr === 1 && toks.length === 1 ? true : `marqueurs=${ctr}, jetons=${toks.length}`;
 });
 
+// 162. Karumonix : révéler les rats du dessus, le reste au-dessous
+t('Karumonix : les rats montrés montent en main, le reste au-dessous', () => {
+  const s = H.game(db);
+  const self = H.add(s, 'A', k('Karumonix, the Rat King'), 'battlefield');
+  const rat = H.add(s, 'A', k('Rat Colony'), 'library');
+  const autre = H.add(s, 'A', k('Forest'), 'library');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[self].key, targets: [] },
+    'look at the top five cards of your library. you may reveal any number of Rat cards from among them and put the revealed cards into your hand', s.cards[self]);
+  const ch = (s.choices || []).find((x) => x.kind === 'multi' && x.op && x.op.op === 'revealDig');
+  if (!ch) return 'aucun choix de cartes';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [rat] });
+  const enMain = H.zone(s, rat) === 'hand', reste = H.zone(s, autre) === 'library';
+  return enMain && reste ? true : `rat en main=${enMain}, forêt en bib=${reste}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
