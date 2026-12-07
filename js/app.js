@@ -1506,7 +1506,8 @@
       const own = V.cards[it.cardId || it.srcId]; const art = artOf(own ? own.owner : it.ctrl, it.key);
       const d = art ? Object.assign({}, d0, { img: art.img }) : d0;
       const sel = targeting && targeting.list.some((x) => x.sid === it.sid);
-      const txt = (it.kind === 'spell' ? '' : (it.cond ? it.cond.replace(/CARDNAME/g, '~') + ' : ' : '')) + String(it.text || '').replace(/CARDNAME/g, '~');
+      const raw = String(it.text || '').replace(/CARDNAME/g, '~');
+      const txt = (it.kind === 'spell' ? '' : (it.cond ? it.cond.replace(/CARDNAME/g, '~') + ' : ' : '')) + (frLine(raw) || raw);
       return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? p.color : '#888'}">
         ${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}
         <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="muted">· ${esc(p ? p.name : '')}</span>
@@ -1638,6 +1639,19 @@
   const TR_FIX = [[/\bVoler\b/g, 'Vol'], [/\bPiétiner\b/g, 'Piétinement'], [/\bToucher mortel\b/gi, 'Contact mortel'], [/\bPremière frappe\b/gi, 'Initiative'],
     [/\bDouble frappe\b/gi, 'Double initiative'], [/\bAtteindre\b/g, 'Portée'], [/\bLien vital\b/gi, 'Lien de vie'], [/\bHâte\b/g, 'Célérité'],
     [/\b(entre|entrent) sur le champ de bataille\b/g, (m, v) => (v === 'entre' ? 'arrive' : 'arrivent') + ' sur le champ de bataille']];
+  // Traduction à la volée d'une ligne isolée (capacités de la pile), avec cache — même service que le zoom de carte
+  const trLine = {}, trLineBusy = new Set();
+  function frLine(txt) {
+    const t = String(txt || '').trim(); if (!t) return null;
+    if (trLine[t]) return trLine[t];
+    if (!trLineBusy.has(t)) {
+      trLineBusy.add(t);
+      fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=fr&dt=t&q=' + encodeURIComponent(t))
+        .then((r) => r.json()).then((j) => { trLine[t] = (j[0] || []).map((x) => x[0]).join('').trim(); try { renderStack(); } catch (e) {} })
+        .catch(() => { trLine[t] = t; });
+    }
+    return null;
+  }
   function trOf(d) {
     if (!needsTr(d)) return null;
     if (trCache[d.name]) return trCache[d.name];
