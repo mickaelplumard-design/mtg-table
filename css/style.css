@@ -450,6 +450,8 @@ h1.brand img { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 3px 
 #handCards .alt-zone { display: flex; align-items: flex-end; flex: none; margin-left: 30px; padding: 4px 8px 0 18px; border-left: 2px dashed rgba(255,255,255,.28); position: relative; }
 #handCards .alt-zone::before { content: 'Hors main'; position: absolute; top: -4px; left: 8px; font-size: 10px; color: var(--muted, #9aa); letter-spacing: .5px; text-transform: uppercase; }
 #handCards .alt-zone .card { opacity: .55; filter: saturate(.6); outline: 1px dashed rgba(255,255,255,.45); outline-offset: 1px; }
+#handCards .alt-zone .altcost { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,.75); color: #ffd76a;
+  font-size: 10px; padding: 1px 4px; border-radius: 5px; z-index: 3; }
 #handCards .alt-zone .card.playable { opacity: .72; }
 #handCards .alt-zone .card:hover { opacity: 1; filter: none; }
 #handCards .alt-zone .lvl-ghost { display: contents; cursor: pointer; }
