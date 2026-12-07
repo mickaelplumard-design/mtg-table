@@ -2117,7 +2117,7 @@
         const st = (info(s.db, o).statics || []).find((x) => x.playLinked); if (!st) continue;
         if (st.myTurn && !my) continue;
         if (st.needsSac && !(s.players[pid].sacNTn === (s.turn && s.turn.n))) continue;
-        out.push({ alt: 'linked', via: `exilée avec ${St().cardName(s, o)}` });
+        out.push({ alt: 'linked', land, via: `exilée avec ${St().cardName(s, o)}` });
       }
     } else if (loc.zone === 'library' && loc.pid === pid && loc.i === 0) {
       const ft = rm.fgTop.filter((m) => fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid }, m.fg, { card: c }));
@@ -6028,6 +6028,13 @@
         const cols = ['W', 'U', 'B', 'R', 'G'];
         addPick(s, ctrl, 'Quelle couleur de mana ajouter à ta réserve ?', cols, { op: 'manaAny' }, it.key, 0,
           ['blanc', 'bleu', 'noir', 'rouge', 'vert']);
+      }],
+      // « exile the top card of your library » (Rasebroussailles d'Évendo) : on mémorise le lien avec la source
+      [/^exile the top card of your library\.?$/i, () => {
+        const lib = s.players[ctrl] && s.players[ctrl].zones.library; if (!lib || !lib.length) return false;
+        const id = lib[0]; St().moveCard(s, ctrl, id, { zone: 'exile' }, true);
+        const src2 = self(); if (src2) src2.linkedExile = (src2.linkedExile || []).concat([id]);
+        L(s, ctrl, `${pn(s, ctrl)} exile §0 du dessus de sa bibliothèque${src2 ? ' (§1)' : ''}.`, src2 ? [id, src2.key] : [id]);
       }],
       // Rith : dragon 4/4 volant si un adversaire a subi des blessures en trop ce tour
       [/^if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4\/4 red Dragon creature token with flying$/, () => {

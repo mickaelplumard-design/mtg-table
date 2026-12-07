@@ -3058,5 +3058,19 @@ t('Face cachée : 2/2 puis 2/3 avec Plans secrets', () => {
     : `sans=${sans.p}/${sans.t}, avec=${avec.p}/${avec.t}`;
 });
 
+// 229. Évendo : un terrain exilé avec lui est jouable
+t('Évendo : terrain exilé jouable après un sacrifice', () => {
+  const EV = 'test:evendo2';
+  db[EV] = { key: EV, name: 'Evendo Brushrazer', type: 'Creature — Insect Warrior', typeFr: null, cost: '{2}{R}', power: '2', toughness: '2', colors: 'R', cmc: 3,
+    text: 'During your turn, as long as you\'ve sacrificed a nontoken permanent this turn, you may play cards exiled with CARDNAME.' };
+  const s = H.game(db);
+  const ev = H.add(s, 'A', EV, 'battlefield');
+  const taiga = H.add(s, 'A', k('Forest'), 'exile');
+  s.cards[ev].linkedExile = [taiga];
+  s.players.A.sacNTn = s.turn.n;
+  const ways = (MT.Rules.altPlays(s, 'A') || []).find((o) => o.id === taiga);
+  return ways && ways.ways.some((w) => w.alt === 'linked') ? true : `entrées=${(MT.Rules.altPlays(s, 'A') || []).length}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
