@@ -4222,5 +4222,25 @@ t('Boast : limite d’une activation par tour, portée à deux par Birgi', () =>
   return avec === 0 ? true : 'Birgi n’a pas relevé la limite (' + avec + ' refus)';
 });
 
+// 295. Metalcraft (Dispatch) : Condition$ Metalcraft sur une sous-capacité Forge — exil avec 3 artefacts, simple engagement sinon
+t('Dispatch : exil si metalcraft (3 artefacts), sinon seulement engagée', () => {
+  const essai = (nArt) => {
+    const s = H.game(db);
+    for (let i = 0; i < nArt; i++) H.add(s, 'A', k('Lightning Greaves'), 'battlefield');
+    const cible = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const sp = H.add(s, 'A', k('Dispatch'), 'hand');
+    s.players.A.pool = { W: 1, U: 0, B: 0, R: 0, G: 0, C: 0 };
+    MT.Rules.action(s, 'A', { type: 'cast', id: sp }, 'A');
+    if (s.stack[0]) s.stack[0].targets = [{ id: cible }];
+    H.resolve(s);
+    return { exile: s.players.B.zones.exile.includes(cible), tap: !!s.cards[cible].tapped };
+  };
+  const trois = essai(3);
+  if (!trois.exile) return 'avec 3 artefacts, la créature n’est pas exilée (' + JSON.stringify(trois) + ')';
+  const deux = essai(2);
+  if (deux.exile) return 'avec 2 artefacts, la créature est exilée à tort';
+  return deux.tap ? true : 'avec 2 artefacts, la créature n’est même pas engagée';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

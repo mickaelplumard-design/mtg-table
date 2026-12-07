@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5028,
- "bad": 1477,
+ "ok": 5029,
+ "bad": 1476,
  "noforge": 113,
  "causes": {
   "reveal those cards, put them into your hand": {
@@ -2043,10 +2043,6 @@
   "if one or more of the chosen permanents are still on the battlefield, ": {
    "cards": 1,
    "decks": 1
-  },
-  "metalcraft — If you control three or more artifacts, exile that creatu": {
-   "cards": 1,
-   "decks": 13
   },
   "As a historic permanent you control enters, it becomes a N/N Dinosaur ": {
    "cards": 1,
@@ -8462,13 +8458,6 @@
    "n": 13,
    "iss": [
     "Creatures you control can boast twice during each of your turns rather"
-   ]
-  },
-  {
-   "name": "Dispatch",
-   "n": 13,
-   "iss": [
-    "metalcraft — If you control three or more artifacts, exile that creatu"
    ]
   },
   {
