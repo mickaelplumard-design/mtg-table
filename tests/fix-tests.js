@@ -2026,5 +2026,44 @@ t('Fury : 4 blessures réparties entre deux cibles', () => {
   return d1 + d2 === 4 && d1 === 1 && d2 === 3 ? true : `dégâts ${d1} + ${d2} (1 + 3 attendus)`;
 });
 
+// 155-156. Fouille guidée (étape 4)
+t('Expressive Iteration : une en main, une au-dessous, une en exil', () => {
+  const s = H.game(db);
+  const a = H.add(s, 'A', k('Forest'), 'library');
+  const b = H.add(s, 'A', k('Island'), 'library');
+  const c = H.add(s, 'A', k('Mountain'), 'library');
+  const self = H.add(s, 'A', k('Expressive Iteration'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[self].key, targets: [] },
+    'Look at the top three cards of your library. Put one of them into your hand, put one of them on the bottom of your library, and exile one of them.', s.cards[self]);
+  const p1 = (s.choices || []).find((x) => x.kind === 'pick' && x.op && x.op.op === 'eiHand');
+  if (!p1) return 'aucun choix de carte pour la main';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: p1.cid, value: a });
+  const p2 = (s.choices || []).find((x) => x.kind === 'pick' && x.op && x.op.op === 'eiBottom');
+  if (!p2) return 'aucun choix pour le dessous';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: p2.cid, value: b });
+  const okHand = H.zone(s, a) === 'hand', okEx = H.zone(s, c) === 'exile', okLib = H.zone(s, b) === 'library';
+  return okHand && okEx && okLib ? true : `main=${okHand}, exil=${okEx}, bib=${okLib}`;
+});
+
+t('Tiamat : recherche de cinq dragons dans la bibliothèque', () => {
+  const s = H.game(db);
+  const drags = [];
+  for (const n of ['Terror of the Peaks', 'Thunderbreak Regent', 'Shivan Devastator']) drags.push(H.add(s, 'A', k(n), 'library'));
+  H.add(s, 'A', k('Forest'), 'library');
+  const self = H.add(s, 'A', k('Tiamat'), 'hand');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[self].key, targets: [] },
+    'if you cast it, search your library for up to five Dragon cards not named CARDNAME that each have different names, reveal them, put them into your hand, then shuffle.', s.cards[self]);
+  const oui = (s.choices || []).find((x) => x.kind === 'ask');
+  if (oui) MT.Rules.action(s, 'A', { type: 'choose', cid: oui.cid, answer: true });
+  for (let j = 0; j < 6 && s.players.A.searching; j++) {
+    const libre = drags.find((id) => H.zone(s, id) === 'library');
+    if (!libre) break;
+    MT.Rules.action(s, 'A', { type: 'searchPick', id: libre });
+  }
+  if (s.players.A.searching) MT.Rules.action(s, 'A', { type: 'searchDone' });
+  const enMain = s.players.A.zones.hand.filter((id) => drags.includes(id)).length;
+  return enMain >= 3 ? true : `dragons pris: ${enMain} (recherche: ${!!s.players.A.searching})`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

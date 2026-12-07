@@ -4161,6 +4161,17 @@
     const creaturesOf = (pid) => bfCards(s).filter((c) => isCreature(s.db, c) && (!pid || c.ctrl === pid));
     const self = () => (src && zoneOf(s, src.id) === 'battlefield' ? src : null);
     const reason = `effet de ${St().cardName(s, src || { key: it.key })}`;
+    // Expressive Iteration : une carte en main, une au-dessous, une en exil
+    if (!it.dry && /^look at the top three cards of your library\. put one of them into your hand, put one of them on the bottom of your library, and exile one of them/i.test(String(text || ''))) {
+      const lib = s.players[ctrl].zones.library.slice(0, 3);
+      if (!lib.length) return;
+      addPick(s, ctrl, `Regarde les 3 cartes du dessus de ta bibliothèque : laquelle prends-tu en main ?`, lib.slice(),
+        { op: 'eiHand', ids: lib.slice() }, src ? src.key : null, 0, lib.map((id) => St().cardName(s, s.cards[id])));
+      return;
+    }
+    // « if you cast it, search your library for … » (Tiamat) : recherche avec filtre
+    { const sc2 = String(text || '').match(/^if you cast it, (search your library for [\s\S]+)$/i);
+      if (sc2) { if (it.dry) return; startSearch(s, ctrl, sc2[1], it); return; } }
     // « … deals N damage divided as you choose among any number of target creatures and/or planeswalkers » (Fury)
     { const md = String(text || '').trim().match(/^(?:it|CARDNAME) deals (\d+|X) damage divided as you choose among any number of target creatures and\/or planeswalkers\.?$/i);
       if (md) {
@@ -6749,6 +6760,21 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'eiHand') { // Expressive Iteration : la carte choisie va en main, puis choix de celle du dessous
+      const id = value; if (!s.cards[id]) return true;
+      St().moveCard(s, ch.pid, id, { zone: 'hand' }, true); L(s, ch.pid, `${pn(s, ch.pid)} met §0 dans sa main.`, [s.cards[id].key]);
+      const rest = (o.ids || []).filter((x) => x !== id && s.cards[x]);
+      if (rest.length > 1) addPick(s, ch.pid, `Laquelle mets-tu au-dessous de ta bibliothèque ?`, rest.slice(), { op: 'eiBottom', ids: rest }, null, 0, rest.map((x) => St().cardName(s, s.cards[x])));
+      else if (rest.length === 1) { St().moveCard(s, ch.pid, rest[0], { zone: 'exile' }, true); L(s, ch.pid, `§0 est exilée.`, [s.cards[rest[0]].key]); }
+      return true;
+    }
+    if (o.op === 'eiBottom') { // la carte choisie va au-dessous, l'autre part en exil
+      const id = value; if (!s.cards[id]) return true;
+      St().moveCard(s, ch.pid, id, { zone: 'bottom' }, true); L(s, ch.pid, `§0 est mise au-dessous de la bibliothèque.`, [s.cards[id].key]);
+      const rest = (o.ids || []).filter((x) => x !== id && s.cards[x]);
+      for (const x of rest) { St().moveCard(s, ch.pid, x, { zone: 'exile' }, true); L(s, ch.pid, `§0 est exilée.`, [s.cards[x].key]); }
+      return true;
+    }
     if (o.op === 'divideAmt') { // montant de blessures sur une cible de la répartition
       const n = Math.max(0, Math.min(o.left, parseInt(value, 10) || 0)); if (o.done) return; o.done = true;
       const c = s.cards[o.id]; const src = o.srcId ? s.cards[o.srcId] : null;
