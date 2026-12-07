@@ -168,6 +168,8 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 #topbar .turn b { color: var(--accent); }
 #gamebody { flex: 1; display: flex; min-height: 0; }
 #game { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+html, body { height: 100%; margin: 0; overflow: hidden; } /* pas de barre de defilement de page : la main reste entiere */
+#gamebody .board { overflow: hidden; } /* un plateau ne deborde plus sur l'autre */
 #table { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--felt); }
 #opponents { display: flex; gap: 2px; flex: 0 0 40%; min-height: 0; }
 #opponents:empty { display: none; }
