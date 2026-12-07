@@ -712,7 +712,9 @@
     if (where === 'bf' && d && !c.faceDown && R().isCreature(DB, c)) {
       const r = R().pt(shim(), c);
       const P = parseInt(d.power, 10), T = parseInt(d.toughness, 10);
-      if (r.p !== P || r.t !== T || isNaN(P)) pt = `<span class="ptbox ${r.p > P || r.t > T ? 'up' : r.p < P || r.t < T ? 'down' : ''}">${r.p}/${r.t}</span>`;
+      // La force/endurance s'affiche toujours sur une créature ; la couleur ne change que si elle est modifiée
+      const diff = !isNaN(P) && (r.p !== P || r.t !== T);
+      pt = `<span class="ptbox ${diff ? (r.p > P || r.t > T ? 'up' : 'down') : ''}">${r.p}/${r.t}</span>`;
       if (c.damage) pt += `<span class="dmg" title="Blessures marquées">💥${c.damage}</span>`;
       if (c.sick && !R().kwOf(shim(), c).haste && V.turn && c.ctrl === V.turn.pid) pt += '<span class="zzz" title="Mal d’invocation">zz</span>';
       pt += kwTagsHTML(c);
