@@ -3,6 +3,7 @@
   const MT = (window.MT = window.MT || {});
   MT.LEXICON = [
     ['Vol', 'Flying', 'Ne peut être bloquée que par des créatures avec le vol ou la portée.'],
+    ['Voiler', 'Cloak', "Poser une carte face cachée comme créature 2/2 avec parade {2} ; on peut la retourner face visible à tout moment en payant son coût de mana si c'est une carte de créature."],
     ['Portée', 'Reach', 'Peut bloquer des créatures avec le vol.'],
     ['Célérité', 'Haste', 'Peut attaquer et utiliser ses capacités avec {T} dès le tour où elle arrive.'],
     ['Vigilance', 'Vigilance', 'Attaquer ne la fait pas s’engager.'],

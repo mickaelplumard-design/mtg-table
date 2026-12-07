@@ -285,9 +285,8 @@ button.disabled { opacity: .55; }
 .card.mine-hidden::after { content: "face cachée"; position: absolute; top: 4px; left: 4px; font-size: 9px; background: #000c; padding: 1px 4px; border-radius: 3px; }
 .card.token::before { content: "JETON"; position: absolute; top: -6px; left: 50%; transform: translateX(-50%); font-size: 8px; background: var(--accent2); color: #fff; padding: 0 4px; border-radius: 3px; z-index: 2; }
 .back { width: 100%; height: 100%; border-radius: inherit; border: 3px solid #2a1d10;
-  background: radial-gradient(circle at 50% 50%, #c3802f 0 12%, transparent 13%), radial-gradient(circle at 50% 50%, #3c2a6b 0 34%, #1d1535 35% 100%);
+  background: url("../img/back.png") center / cover no-repeat, #1d1535;
   display: grid; place-items: center; }
-.back::after { content: "✦"; color: #f6d9a0; font-size: calc(var(--cw) * .22); }
 .tcard { width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(#3b3f46, #24272c); border: 2px solid #777; padding: 4px; font-size: 9px; display: flex; flex-direction: column; overflow: hidden; }
 .tcard b { font-size: 10px; } .tcard .tt { color: #bbb; margin-top: 2px; } .tcard > * { min-height: 0; overflow: hidden; flex-shrink: 1; } .tcard .pt { flex-shrink: 0; overflow: visible; margin-top: auto; text-align: right; font-weight: 700; font-size: 12px; }
 .counters { position: absolute; left: 2px; right: 2px; bottom: 2px; display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; z-index: 3; }

@@ -522,6 +522,7 @@
       case 'mulligan': {
         while (p.zones.hand.length) p.zones.library.push(p.zones.hand.pop());
         shuffleLib(s, pid); draw(s, pid, 7); p.mulls++;
+        p.zones.hand.sort((a, b) => (isLand(s, s.cards[a]) ? 0 : 1) - (isLand(s, s.cards[b]) ? 0 : 1)); // terrains à gauche, comme la main de départ
         const nb = mullCost(s, p.mulls);
         log(s, pid, `${who} fait un mulligan (n°${p.mulls})${nb ? ` et devra mettre ${nb} carte${nb > 1 ? 's' : ''} au-dessous de sa bibliothèque` : ' (gratuit : aucune carte à remettre)'}.`);
         break;

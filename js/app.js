@@ -774,7 +774,7 @@
   const KW_SKIP = new Set(['Rituel', 'Éphémère', 'Créature', 'Artefact', 'Enchantement', 'Planeswalker', 'Bataille', 'Terrain', 'Terrain de base', 'Permanent', 'Sort', 'Pile', 'Priorité', 'Cible', 'Champ de bataille', 'Cimetière', 'Bibliothèque', 'Zone de commandement', 'Commandant', 'Identité de couleur', 'Valeur de mana', 'Mana incolore', 'Réserve de mana', 'Mulligan', 'Force / endurance', 'Blessures', 'Mourir', 'Détruire', 'Renvoyer', 'Défausser', 'Révéler', 'Propriétaire / contrôleur', 'Copie', 'Défaite', 'Jeton', 'Légendaire', 'Engager / dégager', 'Sacrifier', 'Exiler', 'Contrecarrer', 'Mal d’invocation', 'Aura', 'Saga', 'Véhicule', 'Initiative (Undercity)', 'Blessures de commandant', 'Taxe de commandant', 'Loyauté', 'Double face / transformer', 'Face cachée', 'Marqueur +1/+1', 'Marqueur -1/-1']);
   const KW_LEX = { 'Protection (ward)': 'Parade', 'Ne peut pas être bloquée': null, 'Bouclier de régénération': 'Régénération', 'Flétrissure': null };
   function kwBubblesHTML(key, c) {
-    const d = DB[key]; const LEX = MT.LEXICON || []; if (!d) return '';
+    const d = DB[key]; const LEX = (lexEntries().rows || MT.LEXICON || []); if (!d) return '';
     const byFr = new Map(LEX.map((x) => [x[0], x]));
     const out = new Map(); // nom → { desc, granted }
     const text = (c ? R().info(DB, c).text : d.text) || '';
