@@ -715,7 +715,7 @@
       // 2/2 de base + bonus continus « face cachée » + marqueurs, calculés par le moteur
       let pp = 2, tt = 2;
       try { const r1 = R().faceDownPT(shim(), c); if (r1) { pp = r1.p; tt = r1.t; } } catch (e) { /* 2/2 par défaut */ }
-      pt = `<span class="ptbox fd ${pp > 2 || tt > 2 ? 'up' : ''}" title="Créature face cachée (2/2 + effets)">🎭 ${pp}/${tt}</span>`;
+      pt = `<span class="ptbox fd ${pp > 2 || tt > 2 ? 'up' : ''}" title="Créature face cachée (2/2 + effets)">${pp}/${tt}</span>`;
       if (c.damage) pt += `<span class="dmg" title="Blessures marquées">💥${c.damage}</span>`;
     }
     if (where === 'bf' && d && !fdCard && R().isCreature(DB, c)) {
@@ -762,7 +762,7 @@
     // Station : la créature à engager se choisit directement sur le plateau
     if (where === 'bf' && myChoice() && myChoice().op && myChoice().op.op === 'station' && (myChoice().options || []).includes(id)) cls.push('targetable');
     if (where === 'hand' && myChoice() && (myChoice().kind === 'discard' || /[|]disc$/.test(myChoice().filter || ''))) cls.push('targetable');
-    return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''} style="${style}">${faceHTML(where === 'alt' && (altOf(id) || { ways: [] }).ways.some((w) => w.back) ? Object.assign({}, c, { back: true }) : c, d)}${where === 'bf' ? countersHTML(c) + pt + tag : (where === 'alt' ? tag : pileTag)}${(extra && extra.inner) || ''}</div>`;
+    return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''} style="${style}">${faceHTML(where === 'alt' && (altOf(id) || { ways: [] }).ways.some((w) => w.back) ? Object.assign({}, c, { back: true }) : c, d)}${where === 'bf' ? (fdCard ? '' : countersHTML(c)) + pt + tag : (where === 'alt' ? tag : pileTag)}${(extra && extra.inner) || ''}</div>`;
   }
 
   // Marqueurs du joueur : affichés seulement s'il en a (clic : +1, clic droit : −1) ; « ＋ » pour en ajouter
