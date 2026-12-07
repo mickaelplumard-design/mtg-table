@@ -3402,5 +3402,34 @@ t('Omnath, Locus of the Void : +1/+1 par mana non dépensé', () => {
   return b.t === base.t + 3 ? true : 'endurance ' + b.t + ' (attendu ' + (base.t + 3) + ')';
 });
 
+// 246. Captain America — « Throw » : coût (détacher un équipement, X = valeur de mana) + dégâts répartis
+t('Captain America : Throw détache l’équipement et répartit ses dégâts', () => {
+  const s = H.game(db);
+  const cap = H.add(s, 'A', k('Captain America, First Avenger'), 'battlefield');
+  const eq = H.add(s, 'A', k('Lightning Greaves'), 'battlefield');
+  s.cards[eq].attachedTo = cap; MT.Rules.sba(s);
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const l1 = H.add(s, 'A', k('Plains'), 'battlefield'), l2 = H.add(s, 'A', k('Plains'), 'battlefield'), l3 = H.add(s, 'A', k('Plains'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: l1 }); H.act(s, 'A', { type: 'tapMana', id: l2 }); H.act(s, 'A', { type: 'tapMana', id: l3 });
+  const life0 = s.players.B.life;
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: cap, idx: 0 });
+  if (s.cards[eq].attachedTo) return 'le coût n’a pas détaché l’équipement';
+  if (!s.stack.length) return 'l’aptitude n’est pas allée sur la pile';
+  let sawMulti = false;
+  for (let i = 0; i < 16; i++) {
+    const ch = (s.choices || [])[0];
+    if (ch) {
+      if (ch.kind === 'multi') { sawMulti = true; H.act(s, 'A', { type: 'choose', cid: ch.cid, values: [foe, 'p:B'] }); continue; }
+      H.act(s, 'A', { type: 'choose', cid: ch.cid, value: '1' }); continue;
+    }
+    if (!s.stack.length) break;
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (!sawMulti) return 'aucune répartition demandée';
+  if ((s.cards[foe].damage || 0) !== 1) return 'créature : ' + (s.cards[foe].damage || 0) + ' blessure(s) (1 attendue)';
+  return s.players.B.life === life0 - 1 ? true : 'joueur : ' + (life0 - s.players.B.life) + ' blessure(s) (1 attendue)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

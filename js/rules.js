@@ -4668,6 +4668,17 @@
           cands.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })), { op: 'divide', total, srcId: src ? src.id : null }, src ? src.key : null);
         return;
       } }
+    // Captain America — « Throw » : dégâts = valeur de mana de l'équipement détaché, répartis sur 1 à 3 cibles
+    if (/deals damage equal to that Equipment['’]s mana value divided as you choose among one, two, or three targets/i.test(String(text || ''))) {
+      if (it.dry) return;
+      const total = it.x || 0;
+      const items = bfCards(s).filter((c) => isCreature(s.db, c) || isType(s.db, c, 'Planeswalker'))
+        .map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false }))
+        .concat(living(s).map((q) => ({ v: 'p:' + q, label: pn(s, q), sel: false })));
+      if (total <= 0 || !items.length) return;
+      addMulti(s, ctrl, `Répartis ${total} blessures sur une à trois cibles (le partage est demandé ensuite).`, items, { op: 'divideAny', total, srcId: src ? src.id : null }, src ? src.key : null);
+      return;
+    }
     // Planetary Annihilation : chaque joueur garde six terrains, sacrifie les autres, puis 6 blessures à chaque créature
     if (/^each player chooses six lands they control,? then sacrifices the rest/i.test(String(text || '').replace(/\s*·\s*/g, ' then ').trim())) {
       for (const q of s.order) {
@@ -7549,10 +7560,13 @@
   }
   // Répartition de blessures : on demande la quantité pour chaque cible, l'une après l'autre
   function divideAsk(s, pid, left, ids, srcId) {
-    const id = ids[0]; const c = id && s.cards[id];
-    if (!c || left <= 0) return;
+    const id = ids[0];
+    const pl = /^p:/.test(String(id || '')) ? String(id).slice(2) : null; // « any target » : un joueur aussi
+    const c = !pl && id && s.cards[id];
+    if ((!c && !pl) || left <= 0) return;
     const opts = []; for (let j = 0; j <= left; j++) opts.push(String(j));
-    addPick(s, pid, `Combien de blessures sur ${St().cardName(s, c)} ? (${left} à répartir)`, opts, { op: 'divideAmt', left, ids: ids.slice(1), srcId, id: c.id }, null, 1, opts);
+    const who = pl ? pn(s, pl) : St().cardName(s, c);
+    addPick(s, pid, `Combien de blessures sur ${who} ? (${left} à répartir)`, opts, { op: 'divideAmt', left, ids: ids.slice(1), srcId, id: pl ? null : c.id, pl }, null, 1, opts);
   }
   function answerMulti(s, ch, values) {
     if (ch.op && ch.op.op === 'linkedExile') { // Grasp of Fate : exil lié au départ de la source
@@ -7592,6 +7606,13 @@
       rest.sort(() => Math.random() - 0.5);
       for (const id of rest) St().moveCard(s, ch.pid, id, { zone: 'bottom' }, true);
       if (rest.length) L(s, ch.pid, `${rest.length} carte(s) au-dessous de la bibliothèque.`, [], 'sys');
+      return;
+    }
+    if (o.op === 'divideAny') { // « any target » : créatures, planeswalkers et joueurs, trois cibles au maximum
+      const ids = (values || []).filter((v) => /^p:/.test(v) || s.cards[v]);
+      if (!ids.length) return;
+      if (ids.length > 3) { warn(s, ch.pid, `Trois cibles au maximum.`, []); return; }
+      divideAsk(s, ch.pid, o.total, ids, o.srcId);
       return;
     }
     if (o.op === 'divide') { // répartition de blessures (Fury) : on demande le montant cible par cible
@@ -7852,10 +7873,11 @@
     }
     if (o.op === 'divideAmt') { // montant de blessures sur une cible de la répartition
       const n = Math.max(0, Math.min(o.left, parseInt(value, 10) || 0)); if (o.done) return; o.done = true;
-      const c = s.cards[o.id]; const src = o.srcId ? s.cards[o.srcId] : null;
-      if (c && n > 0) { dealDamage(s, src, ch.pid, { id: c.id }, n); L(s, ch.pid, `${n} blessure(s) sur §0.`, [c.key]); }
+      const c = o.pl ? null : s.cards[o.id]; const src = o.srcId ? s.cards[o.srcId] : null;
+      if (o.pl && n > 0) { dealDamage(s, src, ch.pid, { pid: o.pl }, n); L(s, ch.pid, `${n} blessure(s) sur ${pn(s, o.pl)}.`, []); }
+      else if (c && n > 0) { dealDamage(s, src, ch.pid, { id: c.id }, n); L(s, ch.pid, `${n} blessure(s) sur §0.`, [c.key]); }
       if (o.ids && o.ids.length) divideAsk(s, ch.pid, o.left - n, o.ids, o.srcId);
-      else if (o.left - n > 0 && c) { dealDamage(s, src, ch.pid, { id: c.id }, o.left - n); }
+      else if (o.left - n > 0) { if (o.pl) { dealDamage(s, src, ch.pid, { pid: o.pl }, o.left - n); L(s, ch.pid, `${o.left - n} blessure(s) sur ${pn(s, o.pl)}.`, []); } else if (c) { dealDamage(s, src, ch.pid, { id: c.id }, o.left - n); L(s, ch.pid, `${o.left - n} blessure(s) sur §0.`, [c.key]); } }
       return true;
     }
     if (o.op === 'bidding') { // Patriarch's Bidding : le type choisi revient du cimetière
@@ -8352,6 +8374,12 @@
       if (yes) { const n = addCtr(s, c, '+1/+1', 1); L(s, ch.pid, `§0 arrive avec ${n} marqueur(s) +1/+1 (émeute).`, [c.key]); }
       else { c.permKw = Object.assign({}, c.permKw, { haste: true }); L(s, ch.pid, `§0 a la célérité (émeute).`, [c.key]); }
       return;
+    }
+    if (o.op === 'throwEq') { // Captain America : équipement détaché comme coût, puis l'aptitude repart avec X
+      const e = s.cards[value]; if (!e) return false;
+      e.attachedTo = null;
+      L(s, ch.pid, `§0 est détaché (coût de l’aptitude).`, [e.key]);
+      return action(s, ch.pid, { type: 'activate', id: o.id, idx: o.idx, x: (s.db[e.key] || {}).cmc || 0, force: true });
     }
     if (o.op === 'rippleCast') { // Ripple : lancer sans payer la carte révélée, sinon fond de bibliothèque
       const c = s.cards[o.id];
@@ -9372,6 +9400,9 @@
     if (zn === 'battlefield' && /\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost + ' ' + ab.effect)) return { ok: false, why: 'Cette capacité s’active depuis le cimetière.' };
     if (zn === 'battlefield' && (c.detained || fgStat(s, 'CantBeActivated', { card: c, pid }))) return { ok: false, why: c.detained ? '§0 est détenu(e) : ses capacités ne peuvent pas être activées.' : 'Les capacités de §0 ne peuvent pas être activées.' };
     if (ab.sacSelf && fgStat(s, 'CantSacrifice', { card: c, cost: true })) return { ok: false, why: '§0 ne peut pas être sacrifié(e).' };
+    // « Unattach an Equipment from CARDNAME » : il faut un équipement attaché
+    if (/unattach an equipment/i.test(ab.cost || '') && !bfCards(s).some((o) => o.attachedTo === id && /\bEquipment\b/.test(info(s.db, o).type || '')))
+      return { ok: false, why: '§0 doit avoir un équipement attaché pour payer ce coût.' };
     const scm = !ab.sacSelf && ab.cost.match(/\bsacrifice (?:an?|another|one) ((?:non[a-z]+ )?(?:creature|artifact|enchantment|land|permanent|[A-Z][a-z]+))\b/i);
     if (scm && !opts.force && !bfCards(s).some((o) => o.ctrl === pid && (!/another/i.test(ab.cost) || o.id !== id) && (/^permanent$/i.test(scm[1]) || matchF(s, o, scm[1].toLowerCase())))) return { ok: false, why: `Il faut un(e) ${scm[1].toLowerCase()} à sacrifier.` };
     if (!opts.force) {
@@ -9634,6 +9665,15 @@
           return true;
         }
         const nT = countTargets(ab.effect);
+        // Coût « Unattach<Equipment.Attached+cmcEQX> » (Captain America — Throw) : détacher un équipement,
+        // X = sa valeur de mana. Plusieurs équipements attachés → c'est le joueur qui choisit.
+        if (/unattach an equipment/i.test(ab.cost || '') && a.x == null) {
+          const eqs = bfCards(s).filter((o) => o.attachedTo === c.id && /\bEquipment\b/.test(info(s.db, o).type || ''));
+          if (!eqs.length) { warn(s, pid, `§0 doit avoir un équipement attaché pour payer ce coût.`, [c.key]); return true; }
+          if (eqs.length > 1) { addPick(s, pid, `${St().cardName(s, c)} : quel équipement détacher (coût) ?`, eqs.map((o) => o.id), { op: 'throwEq', id: c.id, idx: a.idx }, c.key, 0, eqs.map((o) => St().cardName(s, o))); return true; }
+          const e0 = eqs[0]; e0.attachedTo = null; a.x = (s.db[e0.key] || {}).cmc || 0;
+          L(s, pid, `§0 est détaché (coût de l’aptitude).`, [e0.key]);
+        }
         // Coût « Sacrifice a creature » (Greater Good, Ashnod's Altar…) : le joueur choisit, puis la capacité va sur la pile
         const sc = ab.cost.match(/\bsacrifice (an?|another|one|two|three|four|five|six|seven|eight|nine|ten) ((?:non[a-z]+ )?(?:creature|artifact|enchantment|land|permanent|[A-Z][a-z]+))s?\b/i);
         if (sc && !ab.sacSelf) {
