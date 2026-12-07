@@ -1346,7 +1346,8 @@
           if (FX_IN) continue; FX_IN++;
           try {
             if (!fgValid(s, o, st.fg.Affected, { card: c }) || !fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
-            const a = (v) => (v == null ? 0 : fgAmount(s, { ctrl: o.ctrl }, st.sc, v, { me: o, src: o, lki: [] }));
+            // « AffectedX » se calcule par carte affectée (Moraug : +1/+0 par attaque de CETTE créature)
+            const a = (v) => (v == null ? 0 : fgAmount(s, { ctrl: o.ctrl }, st.sc, v, { me: v === 'AffectedX' ? c : o, src: o, lki: [] }));
             if (cre) { r.p += a(st.fg.AddPower); r.t += a(st.fg.AddToughness); } for (const k of st.kw) r.kw[k] = true;
           } finally { FX_IN--; }
           continue;
@@ -3258,7 +3259,7 @@
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat'], RemoveFromCombat: [], Goad: [],
-    AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
+    AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
     PeekAndReveal: ['PeekAmount', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: [], StoreSVar: ['SVar', 'Type', 'Expression'],
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
     Empower: ['Type', 'Num'], TargetOnly: [], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: [], PermanentCreature: ['ManaRestriction'],
@@ -3362,7 +3363,7 @@
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
     if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
-    if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
+    if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
     if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
     { const m = base.match(/^Count\$ThisTurnCast_(.+)$/); if (m) return fgKnown(m[1]); }
@@ -3403,6 +3404,7 @@
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.gyFromBf === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
     else if (base === 'Count$CardPower' || base === 'Count$CardToughness') { const c = ctx.src; n = c ? (base.endsWith('Power') ? pt(s, c).p : pt(s, c).t) : 0; }
     else if (base === 'Count$CardManaCost') n = me ? (s.db[me.key] || {}).cmc || 0 : 0;
+    else if (base === 'Count$CardNumAttacksThisTurn') n = (me && s.turn && me.atkTurn === s.turn.n) ? (me.atkC || 0) : 0; // Moraug
     else if (base === 'Count$RememberedNumber') n = (me && me.fgSv && me.fgSv.RememberedNumber) || 0; // « RememberAmount$ True »
     else if (base === 'Count$RememberedSize' || base === 'Remembered$Amount') n = ((me && me.fgMem) || []).length;
     else if (base === 'Count$YourLifeTotal') n = s.players[you] ? s.players[you].life : 0;
@@ -3579,7 +3581,7 @@
       if (api === 'ChooseCard' && (!fgKnown(p.Choices || 'Card') || !/^(Battlefield|Graveyard|Hand|Exile|Library)?$/.test(p.ChoiceZone || ''))) return 'choix ' + p.Choices;
       if (api === 'Play' && (!fgKnown(p.Valid || 'Card') || !/^(Exile|Graveyard|Hand|Library|Battlefield)?$/.test(p.ValidZone || '') || (p.Controller && p.Controller !== 'You') || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
       if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'TurnFaceUp') return 'état ' + p.Mode;
-      if (api === 'AddPhase' && !(p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2')) && /^(Main2)?$/.test(p.FollowedBy || '') && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
+      if (api === 'AddPhase' && !(p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
       if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
       if ((api === 'Protection' || api === 'ProtectionAll') && (!/^(Permanent)?$/.test(p.Duration || '') || !(p.Gains === 'Choice' ? /^AnyColor(,colorless)?$/.test(p.Choices || '')
         : String(p.Gains || '').split(',').every((w) => PRO_W[w.trim().toLowerCase()])))) return 'protection ' + p.Gains;
@@ -4449,7 +4451,11 @@
           const n = p.NumPhases ? amt('NumPhases') : 1; const t = s.turn;
           for (let j = 0; j < n; j++) {
             if (p.AfterPhase === 'Main2') t.extraCombatMain = (t.extraCombatMain || 0) + 1;
-            else { t.extraCombat = (t.extraCombat || 0) + 1; if (p.FollowedBy === 'Main2') t.extraMain = (t.extraMain || 0) + 1; }
+            else {
+              t.extraCombat = (t.extraCombat || 0) + 1; if (p.FollowedBy === 'Main2') t.extraMain = (t.extraMain || 0) + 1;
+              // « At the beginning of that combat, … » (Moraug) : le déclencheur différé du script Forge
+              if (p.ExtraPhaseDelayedTriggerExcute) { t.extraCombatDelayed = (t.extraCombatDelayed || []).concat([{ srcId: me.id, ctrl, ref: p.ExtraPhaseDelayedTriggerExcute }]); }
+            }
           }
           L(s, ctrl, `${n > 1 ? n + ' phases' : 'Une phase'} de combat supplémentaire(s)${p.FollowedBy ? ', suivie(s) d’une phase principale,' : ''} ce tour-ci (§0).`, [me.key]);
           break;
@@ -5067,6 +5073,10 @@
         if (step !== 'main1' && step !== 'main2') return; // seulement pendant une phase principale
         s.turn.extraCombat = (s.turn.extraCombat || 0) + 1;
         if (m[1]) s.turn.extraMain = (s.turn.extraMain || 0) + 1;
+        // « At the beginning of that combat, … » : déclencheur différé déclaré par le script Forge (Moraug)
+        { const fgTxt = String((s.db[src && src.key] || {}).forge || '');
+          const dm = fgTxt.match(/ExtraPhaseDelayedTriggerExcute\$ (\w+)/);
+          if (dm && src) s.turn.extraCombatDelayed = (s.turn.extraCombatDelayed || []).concat([{ srcId: src.id, ctrl, ref: dm[1] }]); }
         L(s, ctrl, `⚔ Une phase de combat supplémentaire${m[1] ? ' suivie d’une phase principale' : ''}.`, [], 'combat');
       }],
       // Effet différé : « exile it at the beginning of the next end step » (Échos de fonte)
@@ -7723,7 +7733,7 @@
       c.devoured = k; if (k) { const got = addCtr(s, c, '+1/+1', k * o.n); L(s, ch.pid, `${pn(s, ch.pid)} dévore ${k} créature(s) : ${got} marqueur(s) +1/+1 sur §0.`, [c.key]); } return; }
     if (o.op === 'myriad') { const c = s.cards[o.id]; const cb = s.combat; if (!c || !cb) return;
       for (const q of values) { if (!s.players[q] || s.players[q].lost) continue; const ids = copyToken(s, ch.pid, c, 1, '') || [];
-        for (const id of ids) { const x = s.cards[id]; if (!x) continue; x.tapped = true; cb.attackers[id] = q; x.atkTurn = s.turn.n; (cb.myriad = cb.myriad || []).push(id); }
+        for (const id of ids) { const x = s.cards[id]; if (!x) continue; x.tapped = true; cb.attackers[id] = q; x.atkC = (x.atkTurn === s.turn.n ? (x.atkC || 0) : 0) + 1; x.atkTurn = s.turn.n; (cb.myriad = cb.myriad || []).push(id); }
         if (ids.length) L(s, ch.pid, `Myriade : une copie de §0 attaque ${pn(s, q)}.`, [c.key], 'combat'); } return; }
     if (o.op === 'fgDigMulti') { const me = s.cards[o.srcId]; const P = s.players[ch.pid];
       const sel = values.filter((x) => o.top.includes(x) && P.zones.library.includes(x));
@@ -8972,7 +8982,14 @@
   function enter(s, step) {
     s.fgEvt = (s.fgEvt || 0) + 1;
     // « After this phase, there is an additional combat phase » (Aurelia…) : on repart en début de combat au lieu de la 2e phase principale
-    if (step === 'main2' && s.turn.extraCombat > 0) { s.turn.extraCombat--; s.combat = null; L(s, s.turn.pid, '⚔ Phase de combat supplémentaire.', [], 'combat'); step = 'bcombat'; }
+    if (step === 'main2' && s.turn.extraCombat > 0) { s.turn.extraCombat--; s.combat = null; L(s, s.turn.pid, '⚔ Phase de combat supplémentaire.', [], 'combat'); step = 'bcombat';
+      // « At the beginning of that combat, … » (Moraug) : le déclencheur différé du script Forge
+      const delayed = s.turn.extraCombatDelayed || []; s.turn.extraCombatDelayed = [];
+      for (const d of delayed) { const srcCard = s.cards[d.srcId]; if (!srcCard) continue;
+        const sc2 = fgScript(s.db[srcCard.key], (s.db[srcCard.key] || {}).name);
+        if (sc2 && sc2.svar[d.ref]) forgeRun(s, { kind: 'ability', trig: true, srcId: srcCard.id, key: srcCard.key, ctrl: d.ctrl, targets: [], text: '', fgRef: d.ref }, sc2, d.ref, { me: srcCard, src: srcCard, lki: [], ti: 0 });
+      }
+    }
     // AddPhase « … followed by an additional main phase » : la phase principale en plus passe avant la fin du tour
     else if (step === 'end' && s.turn.extraMain > 0) { s.turn.extraMain--; L(s, s.turn.pid, 'Phase principale supplémentaire.', [], 'sys'); step = 'main2'; }
     // AddPhase après la 2e phase principale : combat (puis principale) en plus avant la fin du tour

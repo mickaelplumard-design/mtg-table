@@ -3566,5 +3566,27 @@ t('Nissa, Leyline Tamer : landfall pioche et pose une créature une fois par tou
   return creatures() === crBefore ? true : 'la capacité a révélé une deuxième fois dans le même tour';
 });
 
+// 255. Moraug, Fury of Akoum : combat supplémentaire + dégagement au début de ce combat + bonus par attaque
+t('Moraug, Fury of Akoum : combat supplémentaire et bonus par attaque', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Moraug, Fury of Akoum'), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  // statique : +1/+0 par attaque de cette créature ce tour
+  s.cards[cre].atkTurn = s.turn.n; s.cards[cre].atkC = 1;
+  const pt1 = MT.Rules.pt(s, s.cards[cre]);
+  if (pt1.p !== 3) return 'force ' + pt1.p + ' après une attaque (3 attendue)';
+  // landfall pendant la phase principale → combat supplémentaire + déclencheur différé
+  const land = H.add(s, 'A', k('Plains'), 'battlefield');
+  MT.Rules._fg.fire(s, 'landfall', { card: s.cards[land], pid: 'A', to: 'battlefield' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  H.resolve(s);
+  if (!(s.turn.extraCombat > 0)) return 'aucun combat supplémentaire programmé';
+  if (!(s.turn.extraCombatDelayed || []).length) return 'déclencheur « au début de ce combat » non enregistré';
+  // on saute à la seconde phase principale : l'extra combat doit dégager les créatures
+  s.turn.step = 'main2'; s.prio = { pid: 'A', passed: [] };
+  for (let i = 0; i < 4 && s.cards[cre].tapped; i++) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  return !s.cards[cre].tapped ? true : 'les créatures n’ont pas été dégagées au début du combat supplémentaire (step ' + s.turn.step + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
