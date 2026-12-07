@@ -3391,5 +3391,16 @@ t('Thrumming Stone : Ripple 4 révèle et propose les cartes de même nom', () =
   return (!lib.slice(0, 2).includes(d1) && !lib.slice(0, 2).includes(d2)) ? true : 'les éclairs ne sont pas au fond';
 });
 
+// 245. Omnath, Locus of the Void : +1/+1 par mana non dépensé
+t('Omnath, Locus of the Void : +1/+1 par mana non dépensé', () => {
+  const s = H.game(db);
+  const om = H.add(s, 'A', k('Omnath, Locus of the Void'), 'battlefield');
+  const base = MT.Rules.pt(s, s.cards[om]);
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 2, G: 1, C: 0 };
+  const b = MT.Rules.pt(s, s.cards[om]);
+  if (b.p !== base.p + 3) return 'force ' + b.p + ' (attendu ' + (base.p + 3) + ')';
+  return b.t === base.t + 3 ? true : 'endurance ' + b.t + ' (attendu ' + (base.t + 3) + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

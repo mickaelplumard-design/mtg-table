@@ -1529,6 +1529,12 @@
     for (const k in c.counters || {}) { const m = /^([+-]\d+)\/([+-]\d+)$/.exec(k); if (m && k !== '+1/+1' && k !== '-1/-1') { p += +m[1] * c.counters[k]; t += +m[2] * c.counters[k]; } } // +2/+1, +1/+2, +1/+0…
     for (const m of (c.mods || []).concat(c.lmods || [])) { p += m.p || 0; t += m.t || 0; }
     p += f.p; t += f.t;
+    // Omnath, Locus of the Void : « CARDNAME gets +1/+1 for each unspent mana you have » (pas de script Forge)
+    if (/gets \+1\/\+1 for each unspent mana you have/i.test(i.text || '')) {
+      const pool = (s.players[c.ctrl] || {}).pool || {};
+      const tot = ['W', 'U', 'B', 'R', 'G', 'C'].reduce((a, k) => a + (pool[k] || 0), 0);
+      p += tot; t += tot;
+    }
     return { p, t, base: i.power != null };
   }
 

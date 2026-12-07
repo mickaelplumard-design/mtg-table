@@ -181,7 +181,7 @@ revivify → Elfes hand
     Llanowar Elves meurt (blessures mortelles).
     Micka lance Revivify sans payer son coût.
     Revivify se résout.
-    🎲 Micka lance un d20 : 2 + 1 = 3 (Revivify).
+    🎲 Micka lance un d20 : 1 + 1 = 2 (Revivify).
     Llanowar Elves retourne dans la main de son propriétaire (Revivify).
 lichRelic → Kratos graveyard (graveyard attendu)
     🎯 Cibles de Lich's Relic : Kratos, God of War.
@@ -494,6 +494,6 @@ danse → A[Grizzly Bears, Hill Giant] B[] | cimetières A Danse Macabre B
     ✋ Bob doit sacrifier 1 creature(s) (effet de Danse Macabre).
     Micka sacrifie Grizzly Bears.
     Bob sacrifie Hill Giant.
-    🎲 Micka lance un d20 : 14 + 2 = 16 (Danse Macabre).
+    🎲 Micka lance un d20 : 13 + 2 = 15 (Danse Macabre).
     Grizzly Bears arrive sur le champ de bataille sous le contrôle de Micka.
     Hill Giant arrive sur le champ de bataille sous le contrôle de Micka.
