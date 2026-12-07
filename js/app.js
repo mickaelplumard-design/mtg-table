@@ -2163,8 +2163,14 @@
     const c = V.cards[id]; if (!c || c.hidden || c.ctrl !== PID) return [];
     // Carte face cachée : la seule action est de la retourner (mue / méga mue / déguisement)
     if (c.faceDown) {
-      const mm = /^(Morph|Megamorph|Disguise) (\{[^}]+\})/m.exec(String((DB[c.key] || {}).text || ''));
-      if (!mm) return [];
+      const dd0 = DB[c.key] || {};
+      const mm = /^(Morph|Megamorph|Disguise) (\{[^}]+\})/m.exec(String(dd0.text || ''));
+      if (!mm) { // voilée / manifestée : retournable en payant son coût de mana si c'est une créature
+        if (!(c.cloaked || c.manifested) || !/\bCreature\b/.test(dd0.type || '')) return [];
+        const cs = dd0.cost || '{0}';
+        return [{ label: `🎭 Retourner face visible (${cs})`, html: `🎭 Retourner face visible — ${manaTxt(cs)}`,
+          fn: () => { const chk = R().specialCheck(shim(), PID, id, 'unmorph'); if (!chk.ok) { toast(chk.why); return; } act({ type: 'special', id, kind: 'unmorph' }); } }];
+      }
       return [{ label: `🎭 Retourner face visible (${mm[1]} ${mm[2]})`,
         html: `🎭 Retourner face visible — ${manaTxt(mm[2])}`,
         fn: () => { const chk = R().specialCheck(shim(), PID, id, 'unmorph'); if (!chk.ok) { toast(chk.why); return; } act({ type: 'special', id, kind: 'unmorph' }); } }];

@@ -3011,5 +3011,27 @@ t('Plans secrets : statique et déclencheur reconnus', () => {
   return okStat && okTrg ? true : `statique=${JSON.stringify(st)}, déclencheurs=${JSON.stringify(trg)}`;
 });
 
+// 225. La mue apparaît dans la zone « hors main »
+t('Mue : la créature face cachée est proposée hors de la main', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Forest'), 'battlefield');
+  const c = H.add(s, 'A', k('Deathmist Raptor'), 'battlefield');
+  s.cards[c].faceDown = true;
+  const l = MT.Rules.altPlays(s, 'A') || [];
+  const hit = l.find((a) => a.id === c);
+  return hit && hit.zone === 'battlefield' && hit.ways.some((w) => w.alt === 'unmorph' && w.special) ? true
+    : `entrées=${l.length}, trouvée=${!!hit}`;
+});
+
+// 226. Carte voilée : retournable en payant son coût
+t('Carte voilée : retournable face visible', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Forest'), 'battlefield');
+  const c = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[c].faceDown = true; s.cards[c].cloaked = true;
+  const chk = MT.Rules.specialCheck(s, 'A', c, 'unmorph');
+  return chk.ok && chk.cost === '{1}{G}' ? true : `ok=${chk.ok}, coût=${chk.cost}, why=${chk.why || ''}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

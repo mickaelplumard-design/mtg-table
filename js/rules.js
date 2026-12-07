@@ -2124,17 +2124,6 @@
       // Créatures face cachée que je peux retourner face visible (mue / méga mue / déguisement)
       out.push({ raiseSacLand: /Sac<\d+\/Land>/i.test(String(fp.RaiseCost || '')) ? 1 : 0, alt: 'fgmay', via: `${{ graveyard: 'depuis son cimetière', exile: 'depuis l’exil', library: 'du dessus de sa bibliothèque' }[loc.zone]} (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', lifeMV: life, anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null });
     }
-    // Créatures face cachée sous mon contrôle que je peux retourner face visible (mue / méga mue / déguisement)
-    for (const o of bfCards(s)) {
-      if (o.ctrl !== pid || !o.faceDown) continue;
-      const mm = ((s.db[o.key] && s.db[o.key].text) || '').match(/^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m);
-      if (!mm) continue;
-      const chk = specialCheck(s, pid, o.id, 'unmorph');
-      if (!chk.ok) continue;
-      seen.add(o.id);
-      out.push({ id: o.id, zone: 'battlefield', ways: [{ alt: 'unmorph', special: true, cost: mm[2],
-        via: `retourner face visible (${mm[1].toLowerCase()} ${mm[2]})` }] });
-    }
     return out;
   }
   // « for each creature card in your graveyard / artifact you control / opponent you have … » → nombre
@@ -2156,6 +2145,19 @@
   function altPlays(s, pid) {
     const p = s.players && s.players[pid]; if (!p) return [];
     const out = []; const seen = new Set();
+    // Créatures face cachée sous mon contrôle que je peux retourner face visible (mue / méga mue / déguisement)
+    for (const o of bfCards(s)) {
+      if (o.ctrl !== pid || !o.faceDown) continue;
+      const d0 = s.db[o.key] || {};
+      const mm = (d0.text || '').match(/^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m);
+      const cloaked = !mm && (o.cloaked || o.manifested) && /\bCreature\b/.test(d0.type || '');
+      if (!mm && !cloaked) continue;
+      const chk = specialCheck(s, pid, o.id, 'unmorph');
+      if (!chk.ok) continue;
+      seen.add(o.id);
+      out.push({ id: o.id, zone: 'battlefield', ways: [{ alt: 'unmorph', special: true, cost: mm ? mm[2] : (d0.cost || '{0}'),
+        via: mm ? `retourner face visible (${mm[1].toLowerCase()} ${mm[2]})` : 'retourner face visible (voilée)' }] });
+    }
     const add = (id, zone) => {
       const c = s.cards[id]; if (!c || !c.key || seen.has(id)) return;
       const loc = St().locate(s, id); if (!loc) return;
@@ -2551,11 +2553,16 @@
       if (!s.turn || pending(s) || !s.prio || s.prio.pid !== pid || !sorceryTime(s, pid)) return { ok: false, why: 'On déverrouille une porte pendant sa phase principale, pile vide.' };
       const plan = planPay(s, pid, fc.cost || '', 0, 0); if (!plan.ok) return { ok: false, why: 'Pas assez de mana pour déverrouiller cette porte.' };
       return { ok: true, plan, door: i }; }
-    if (kind === 'unmorph') { const mm = (s.db[c.key] && (s.db[c.key].text || '').match(/^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m)) || null;
-      if (loc.zone !== 'battlefield' || c.ctrl !== pid || !c.faceDown || !mm) return { ok: false, why: 'Cette carte ne peut pas être retournée ainsi.' };
+    if (kind === 'unmorph') {
+      const d0 = s.db[c.key] || {}; const mm = (d0.text || '').match(/^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m);
+      // Carte voilée ou manifestée : on la retourne en payant son coût de mana (si c'est une carte de créature)
+      let cost0 = mm ? mm[2] : null, mk0 = mm ? mm[1].toLowerCase() : null;
+      if (!cost0 && (c.cloaked || c.manifested) && /\bCreature\b/.test(d0.type || '')) { cost0 = d0.cost || '{0}'; mk0 = c.cloaked ? 'cloak' : 'manifest'; }
+      if (loc.zone !== 'battlefield' || c.ctrl !== pid || !c.faceDown || !cost0) return { ok: false, why: 'Cette carte ne peut pas être retournée ainsi.' };
+      const mm2 = [null, mk0, cost0];
       if (!s.prio || s.prio.pid !== pid) return { ok: false, why: 'Tu n’as pas la priorité.' };
-      const plan = planPay(s, pid, mm[2], 0, 0); if (!plan.ok) return { ok: false, why: `Pas assez de mana pour la retourner (coût ${mm[2]}).` };
-      return { ok: true, plan, mk: mm[1].toLowerCase(), cost: mm[2] }; }
+      const plan = planPay(s, pid, mm2[2], 0, 0); if (!plan.ok) return { ok: false, why: `Pas assez de mana pour la retourner (coût ${mm2[2]}).` };
+      return { ok: true, plan, mk: mm2[1], cost: mm2[2] }; }
     if (kind === 'prep') { const d = s.db[c.key] || {}; const fc = d.layout === 'prepare' && (d.faces || [])[1];
       if (loc.zone !== 'battlefield' || c.ctrl !== pid || !c.prepared || !fc) return { ok: false, why: 'Cette carte n’est pas prête.' };
       if (!s.prio || s.prio.pid !== pid) return { ok: false, why: 'Tu n’as pas la priorité.' };
