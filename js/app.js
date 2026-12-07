@@ -1566,7 +1566,8 @@
         <div class="muted" style="font-size:13px">On ne peut rien jouer tant que tout le monde n’a pas gardé sa main.</div>`;
     }
     else if (targeting) h = `🎯 Cibles pour <b>${esc(targeting.name)}</b> (${targeting.list.length}/${targeting.n}) : clique sur le nom d'un joueur, une carte ou un sort de la pile.
-      <button class="small primary" data-top="tgtOk">Valider</button><button class="small" data-top="tgtNone">Sans cible</button><button class="small ghost" data-top="tgtList">📋 Cibles possibles</button>`;
+      <button class="small primary" data-top="tgtOk">Valider</button><button class="small" data-top="tgtNone">Sans cible</button><button class="small ghost" data-top="tgtList">📋 Cibles possibles</button>
+      <span class="muted" style="font-size:10px;opacity:.75">${esc((MT.Rules.tgtDbg ? MT.Rules.tgtDbg(V, PID, targeting.sid) : []).join(' | '))}</span>`;
     else if (myChoice()) {
       const ch = myChoice();
       h = ch.kind === 'discard' ? `🗑 Défausse <b>${ch.n}</b> carte(s)${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur des cartes de ta main.`

@@ -2032,6 +2032,13 @@
   // Capacité « pour chaque adversaire » : la cible doit être contrôlée par cet adversaire
   const ownerTOk = (s, it, t) => !it.tOwner || !t || !t.id || (s.cards[t.id] || {}).ctrl === it.tOwner;
   // Type d'une carte ramené en anglais minuscule, accents retirés (« Créature — Guerrier » → « creature ... »)
+  // Chaîne de types d'une fiche, quel que soit le champ utilisé par la base (type, typeFr, types[], faces…)
+  const typeStringOf = (d) => {
+    if (!d) return '';
+    const cand = [d.type, d.typeFr, d.typeLine, d.type_line, Array.isArray(d.types) ? d.types.join(' ') : d.types]
+      .concat((d.faces || []).map((f) => f && (f.type || f.typeFr)) ).filter(Boolean);
+    return cand.join(' ');
+  };
   const normTy = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/artefacts?/g, 'artifact').replace(/creatures?/g, 'creature').replace(/enchantements?/g, 'enchantment')
     .replace(/terrains?/g, 'land').replace(/ephemeres?/g, 'instant').replace(/rituels?/g, 'sorcery')
@@ -2053,7 +2060,7 @@
       // Type déduit avec le même prédicat que le reste du moteur (info().type est vide sur ces cartes)
       const ty = c.faceDown ? 'creature'
         : (PTYPES.filter((t) => isType(s.db, c, t)).join(' ').toLowerCase()
-           || normTy((info(s.db, c).type || info(s.db, c).typeFr || '')));
+           || normTy(typeStringOf(s.db[c.key]) || typeStringOf(info(s.db, c))));
       const isPerm = PTYPES.some((t) => ty.includes(t.toLowerCase()));
       if (!isPerm) return false;
       for (const t of PTYPES) if (new RegExp('\\bnon' + t + '\\b').test(d) && ty.includes(t)) return false;
