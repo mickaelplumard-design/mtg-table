@@ -356,6 +356,10 @@
 
   function onState(view, db) {
     V = view; DB = db;
+    // Le moteur lit les fiches de cartes dans l'état (V.db) : on y garantit la base complète
+    // (type, texte, coût). Sans ça, V.db ne contient que des fiches allégées : les types sont
+    // vides, donc aucun sort ciblé ne trouve de cible légale.
+    if (V && DB) V.db = Object.assign({}, V.db || {}, DB);
     try { hideMenu(); } catch (e) { /* le menu ne survit pas à un changement d'état */ }
     if (net && net.isHost && net.viewPid) PID = net.viewPid; else if (!(net && net.isHost)) PID = sessionStorage.getItem('mt.pid') || PID;
     { const m = V.mind; const me0 = PID; // contrôle d'un autre joueur : on passe sur ses cartes au début, bouton pour revenir à soi
@@ -1568,7 +1572,13 @@
         <div class="muted" style="font-size:13px">On ne peut rien jouer tant que tout le monde n’a pas gardé sa main.</div>`;
     }
     else if (targeting) h = `🎯 Cibles pour <b>${esc(targeting.name)}</b> (${targeting.list.length}/${targeting.n}) : clique sur le nom d'un joueur, une carte ou un sort de la pile.
-      <button class="small primary" data-top="tgtOk">Valider</button><button class="small" data-top="tgtNone">Sans cible</button><button class="small ghost" data-top="tgtList">📋 Cibles possibles</button>`;
+      <button class="small primary" data-top="tgtOk">Valider</button><button class="small" data-top="tgtNone">Sans cible</button><button class="small ghost" data-top="tgtList">📋 Cibles possibles</button>
+      <span class="muted" style="font-size:10px;opacity:.7">${(() => { try {
+        const it = (V.stack || []).find((o) => o.sid === targeting.sid) || {};
+        const k0 = Object.keys(V.cards || {}).map((i) => V.cards[i]).filter((c) => c && c.key && V.players[PID] && V.players[PID].zones.battlefield.includes(c.id))[0];
+        const d0 = k0 ? ((V.db || {})[k0.key] || {}) : {};
+        return `db=${Object.keys(V.db || {}).length} nT=${it.nT} tText=${String(it.tText || it.text || '').slice(0, 24)} type=${d0.type || '-'} champs=${Object.keys(d0).slice(0, 6).join(',')}`;
+      } catch (e) { return 'dbg erreur: ' + e.message; } })()}</span>`;
     else if (myChoice()) {
       const ch = myChoice();
       h = ch.kind === 'discard' ? `🗑 Défausse <b>${ch.n}</b> carte(s)${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur des cartes de ta main.`
