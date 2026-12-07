@@ -2975,5 +2975,21 @@ t('Ixidor : +1/+1 aux créatures face cachée seulement', () => {
   return ok1 && ok2 ? true : `statique=${JSON.stringify(st)}`;
 });
 
+// 222. « Add one mana of any color » : le joueur choisit la couleur
+t('Cobra de lotus : la couleur du mana est choisie', () => {
+  const LC = 'test:cobra';
+  db[LC] = { key: LC, name: 'Lotus Cobra', nameFr: 'Cobra de lotus', type: 'Creature — Snake', typeFr: null, cost: '{1}{G}', power: '2', toughness: '1', colors: 'G', cmc: 2,
+    text: 'Landfall — Whenever a land you control enters, add one mana of any color.' };
+  const s = H.game(db);
+  const lc = H.add(s, 'A', LC, 'battlefield');
+  const r0 = (s.players.A.pool || {}).R || 0;
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'A', key: s.cards[lc].key, targets: [] }, 'add one mana of any color', s.cards[lc]);
+  const ch = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'manaAny');
+  if (!ch) return 'aucun choix de couleur proposé';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'R' });
+  const r1 = (s.players.A.pool || {}).R || 0;
+  return r1 === r0 + 1 ? true : `rouge : ${r0} -> ${r1}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

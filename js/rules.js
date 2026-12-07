@@ -5972,6 +5972,12 @@
       [/^(?:you may )?cast any number of ((?:[a-z]+ )?)spells with mana value (NW|x) or less from among them without paying their mana costs$/, () => {}], // fait dans la boucle des phrases (op castAmong)
       // « manifest dread » / « manifest dread twice » (They Came from the Pipes)
       [/^manifest dread( twice)?$/, (m) => { manifestDread(s, ctrl, src); if (m[1]) manifestDread(s, ctrl, src); }],
+      // « add one mana of any color » (Cobra de lotus) : le joueur choisit la couleur
+      [/^(?:you )?add one mana of any colou?r\.?$/i, () => {
+        const cols = ['W', 'U', 'B', 'R', 'G'];
+        addPick(s, ctrl, 'Quelle couleur de mana ajouter à ta réserve ?', cols, { op: 'manaAny' }, it.key, 0,
+          ['blanc', 'bleu', 'noir', 'rouge', 'vert']);
+      }],
       // Rith : dragon 4/4 volant si un adversaire a subi des blessures en trop ce tour
       [/^if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4\/4 red Dragon creature token with flying$/, () => {
         const x = s.excessT; if (!x || !s.turn || x.n !== s.turn.n || (x.by && x.by !== ctrl)) return false;
@@ -7901,6 +7907,15 @@
       const src2 = o.srcId ? s.cards[o.srcId] : null;
       if (keep && s.cards[keep] && (ch.options || []).includes(keep)) { manifest(s, ch.pid, keep, src2);
         for (const other of ch.options || []) if (other !== keep && s.cards[other]) St().moveCard(s, ch.pid, other, { zone: 'graveyard' }, true); }
+    }
+    if (o.op === 'manaAny') { // couleur choisie : un mana de cette couleur dans la réserve
+      const col = String(value || '').toUpperCase().charAt(0);
+      const pp = s.players[ch.pid];
+      if (pp && 'WUBRG'.includes(col)) {
+        pp.pool = Object.assign({}, pp.pool || {});
+        pp.pool[col] = (pp.pool[col] || 0) + 1;
+        L(s, ch.pid, `${pn(s, ch.pid)} ajoute un mana {${col}} à sa réserve.`);
+      }
     }
     if (o.op === 'station') { // la créature choisie est engagée pour la station
       const st0 = s.cards[o.id]; const cr = value ? s.cards[value] : null;
