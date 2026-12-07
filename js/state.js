@@ -274,16 +274,16 @@
     const ly = Math.max(0.02, 1 - ch - 0.02);
     const tl = lands.filter((c) => c.tapped), ul = lands.filter((c) => !c.tapped);
     const tw = cw * 1.4, side = (tw - cw) / 2; // largeur visuelle d'une carte engagée
-    let nx = 0.01;
-    if (tl.length) {
-      const st = tl.length > 1 ? Math.min(cw * 0.32, 0.3 / (tl.length - 1)) : 0;
-      tl.forEach((c, i) => { c.x = 0.01 + side + i * st; c.y = ly; });
-      nx = 0.01 + (tl.length - 1) * st + tw + 0.015;
-    }
-    if (ul.length) {
-      const st = ul.length > 1 ? Math.min(cw * 1.08, (0.99 - nx - cw) / (ul.length - 1)) : 0;
-      ul.forEach((c, i) => { c.x = Math.min(0.94, nx + i * Math.max(cw * 0.25, st)); c.y = ly; });
-    }
+    // Rangée de terrains centrée : engagés empilés à gauche, dégagés à côté
+    const st = tl.length > 1 ? Math.min(cw * 0.32, 0.3 / (tl.length - 1)) : 0;
+    const tappedW = tl.length ? (tl.length - 1) * st + tw : 0;
+    const ustep = ul.length > 1 ? Math.min(cw * 1.08, (0.97 - cw) / (ul.length - 1)) : 0;
+    const untappedW = ul.length ? (ul.length - 1) * ustep + cw : 0;
+    const gapW = tl.length && ul.length ? 0.015 : 0;
+    const totalW = tappedW + gapW + untappedW;
+    let nx = Math.max(0.01, (1 - totalW) / 2);
+    if (tl.length) { tl.forEach((c, i) => { c.x = Math.min(0.94, nx + side + i * st); c.y = ly; }); nx += tappedW + gapW; }
+    if (ul.length) { ul.forEach((c, i) => { c.x = Math.min(0.94, nx + i * ustep); c.y = ly; }); }
     for (const c of attached) { const h = s.cards[c.attachedTo]; c.x = Math.min(0.94, h.x + cw * 0.18); c.y = Math.min(0.94, h.y + ch * 0.18); }
     log(s, pid, `${pn(s, pid)} range son champ de bataille.`, [], 'sys');
   }

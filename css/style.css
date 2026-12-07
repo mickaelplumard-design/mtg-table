@@ -259,7 +259,7 @@ button.disabled { opacity: .55; }
 .bf { flex: 1; position: relative; overflow: hidden; min-width: 0;
   background-image: radial-gradient(#ffffff08 1px, transparent 1px); background-size: 22px 22px; }
 .bf.drop, .pile.drop, #handBar.drop { outline: 2px dashed var(--accent); outline-offset: -3px; }
-.zcol { --pw: calc(var(--cw) * 0.82); display: grid; grid-template-columns: repeat(2, var(--pw)); grid-auto-rows: calc(var(--pw) * 1.396); gap: 6px; padding: 6px; background: #0003; flex: none; overflow: hidden; align-content: start; }
+.zcol { --pw: var(--cw); display: grid; grid-template-columns: repeat(2, var(--pw)); grid-auto-rows: calc(var(--pw) * 1.396); gap: 6px; padding: 6px; background: #0003; flex: none; overflow: hidden; align-content: start; }
 .pile { position: relative; width: var(--pw); height: calc(var(--pw) * 1.396); border: 1px dashed #ffffff22; border-radius: 6px; flex: none; cursor: pointer; }
 .pile .lbl { position: absolute; left: 0; right: 0; bottom: -1px; text-align: center; font-size: 10px; background: #000b; border-radius: 0 0 6px 6px; pointer-events: none; z-index: 2; }
 .pile .card { position: absolute; inset: 0; width: 100%; height: 100%; }
