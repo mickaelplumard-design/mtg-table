@@ -3272,7 +3272,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness'], MoveCounter: ['Source', 'CounterType', 'CounterNum'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT'], MoveCounter: ['Source', 'CounterType', 'CounterNum'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
@@ -3609,7 +3609,7 @@
       if (api === 'ChooseCard' && (!fgKnown(p.Choices || 'Card') || !/^(Battlefield|Graveyard|Hand|Exile|Library)?$/.test(p.ChoiceZone || ''))) return 'choix ' + p.Choices;
       if (api === 'Play' && (!fgKnown(p.Valid || 'Card') || !/^(Exile|Graveyard|Hand|Library|Battlefield)?$/.test(p.ValidZone || '') || (p.Controller && p.Controller !== 'You') || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
       if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'TurnFaceUp') return 'état ' + p.Mode;
-      if (api === 'AddPhase' && !(p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
+      if (api === 'AddPhase' && !(p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.FollowedBy === 'Main2' && !p.AfterPhase) || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
       if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
       if ((api === 'Protection' || api === 'ProtectionAll') && (!/^(Permanent)?$/.test(p.Duration || '') || !(p.Gains === 'Choice' ? /^AnyColor(,colorless)?$/.test(p.Choices || '')
         : String(p.Gains || '').split(',').every((w) => PRO_W[w.trim().toLowerCase()])))) return 'protection ' + p.Gains;
@@ -4179,6 +4179,7 @@
             }
             for (const id of made) {
               // AddTypes$ / RemoveCardTypes$ / RemoveSubTypes$ / AddAbilities$ (Shelob : « artefact Food, perd ses autres types »)
+              if (p.AtEOT === 'Exile') s.cards[id].eotExile = true; // « exile it at the beginning of the next end step » (Molten Echoes)
               if (p.SetPower != null) s.cards[id].setP = +p.SetPower; // « c'est un 1/1 » (Nightmare Shepherd)
               if (p.SetToughness != null) s.cards[id].setT = +p.SetToughness;
               if (p.AddTypes || p.RemoveCardTypes === 'True' || p.RemoveSubTypes === 'True') {
@@ -9209,6 +9210,11 @@
         return startPrio(s);
       case 'main2': s.combat = null; return startPrio(s);
       case 'end':
+        for (const c of bfCards(s).slice()) { // « exile it at the beginning of the next end step » (Molten Echoes)
+          if (!c.eotExile) continue; const who = c.owner; c.eotExile = false;
+          St().moveCard(s, who, c.id, { zone: 'exile' }, true);
+          L(s, who, `§0 est exilé(e) à la fin du tour.`, [c.key], 'sys');
+        }
         // « Return that creature to its owner's hand at the beginning of the next end step » (Zara)
         for (const c of bfCards(s).slice()) {
           if (!c.eotHome) continue;

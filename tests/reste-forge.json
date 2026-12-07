@@ -34,12 +34,6 @@
   ]
  },
  {
-  "name": "Molten Echoes",
-  "bad": [
-   "TrigCopyPermanent: param CopyPermanent.AtEOT"
-  ]
- },
- {
   "name": "Soul Shatter",
   "bad": [
    "DBChoose: choix Creature.RememberedPlayerCtrl+cmcEQX,Planeswalker.RememberedPlayerCtrl+cmcEQX"
@@ -49,12 +43,6 @@
   "name": "Kiora, the Rising Tide",
   "bad": [
    "TrigToken: jeton scion_of_the_deep"
-  ]
- },
- {
-  "name": "All-Out Assault",
-  "bad": [
-   "TrigAddPhase: phase Combat"
   ]
  },
  {
