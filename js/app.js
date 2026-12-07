@@ -1360,6 +1360,15 @@
 
   const autoTargeted = new Set();
   const R = () => MT.Rules;
+  // Version réellement chargée par le navigateur (paramètre ?v= du script app.js) — utile pour vérifier les mises à jour
+  try {
+    const sc = [...document.querySelectorAll('script[src*="app.js"]')].pop();
+    const vv = sc && (/\?v=(\d+)/.exec(sc.src) || [])[1];
+    const vt = document.getElementById('verTag');
+    if (vt) vt.textContent = vv ? 'v' + vv : 'v?';
+    const vt2 = document.getElementById('verTag2');
+    if (vt2) vt2.textContent = vv ? 'v' + vv : 'v?';
+  } catch (e) { /* jamais bloquant */ }
   const attackMode = () => V.turn && V.turn.step === 'attackers' && V.combat && !V.combat.declared && V.turn.pid === PID;
   const blockMode = () => V.turn && V.turn.step === 'blockers' && V.combat && V.combat.pending && V.combat.pending.includes(PID);
   function defOptions() {
