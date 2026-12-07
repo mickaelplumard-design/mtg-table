@@ -3126,5 +3126,32 @@ t('Fiches sans type : détection (jetons exclus)', () => {
   return miss === 'b,c' ? true : 'détecté : ' + miss;
 });
 
+// 234. Mantle of the Ancients : l'aura rendue du cimetière arrive attachée à la créature enchantée
+t('Mantle of the Ancients : retourne une aura du cimetière attachée à la créature enchantée', () => {
+  const s = H.game(db);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const aura = H.add(s, 'A', k('Guilty Conscience'), 'graveyard');
+  const m = H.add(s, 'A', k('Mantle of the Ancients'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: m, free: true });
+  if (!(s.stack || []).length) return 'le sort n’a pas été lancé';
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: bear }] });
+  let picked = false;
+  for (let i = 0; i < 20; i++) {
+    if (s.players.A.search) {
+      if (!s.players.A.search.group) {} // la fenêtre de choix est ouverte
+      H.act(s, 'A', { type: 'searchPick', id: aura });
+      H.act(s, 'A', { type: 'searchDone' });
+      picked = true;
+      continue;
+    }
+    if (!(s.stack || []).length && !(s.choices || []).length && s.phase === 'game' && picked) break;
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (!picked) return 'aucune fenêtre de choix du cimetière';
+  if (H.zone(s, aura) !== 'battlefield') return 'l’aura n’est pas revenue (' + H.zone(s, aura) + ')';
+  return s.cards[aura].attachedTo === bear ? true : 'l’aura n’est pas attachée à la créature enchantée';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
