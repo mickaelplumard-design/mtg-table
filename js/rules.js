@@ -988,6 +988,7 @@
       else if ((m = l.match(/^Ward—Discard a card/i))) out.push({ k: 'ward', disc: 1 });
       else if ((m = l.match(/^Ward—Blight (\d+)/i))) out.push({ k: 'ward', blight: +m[1] }); // Auntie Ool : blight 2
       if (/^If a creature an opponent controls would die, instead exile it and put a hit counter on it\.?$/i.test(l)) out.push({ k: 'dieExile' }); // Ravenloft Adventurer
+      if (/^only your opponents may activate this ability(?: and only as a sorcery)?\.?$/i.test(l)) out.push({ k: 'oppOnly' }); // Oft-Nabbed Goat (mesure)
       else if ((m = l.match(/^Ward—Sacrifice a (\w+)/i))) out.push({ k: 'ward', sac: m[1] });
       if (/(?:^|, )Convoke(?: \(|,|$)/i.test(l)) out.push({ k: 'convoke' });
       if (/^Improvise(?: \(|$)/i.test(l)) out.push({ k: 'improvise' });
@@ -4604,6 +4605,31 @@
         L(s, q, `${pn(s, q)} crée deux jetons copies de §0, de force et d'endurance réduites de moitié.`, [c.key]);
       }],
       [/^round up each time\.?$/i, () => {}],
+      // Oft-Nabbed Goat : condition + pioche dans la même phrase
+      [/^if it had one or more -1\/-1 counters on it, its owner draws that many cards\.?$/i, () => {
+        const c = itCard() || refCard(); const n = ((c && c.counters) || {})['-1/-1'] || 0; if (!(n > 0)) return;
+        const q = (c && c.owner) || ctrl;
+        for (let j = 0; j < n; j++) drawCard(s, q, { src: it.key });
+        L(s, q, `${pn(s, q)} pioche ${n} carte(s) (marqueurs -1/-1 de §0).`, [c ? c.key : it.key]);
+      }],
+      // Oft-Nabbed Goat, déclencheur de mort : « its owner draws that many cards » / « each other player loses that much life »
+      [/^its owner draws that many cards\.?$/i, () => {
+        const c = itCard() || refCard(); const n = ((c && c.counters) || {})['-1/-1'] || 0; if (!(n > 0)) return;
+        const q = (c && c.owner) || ctrl; const p2 = s.players[q];
+        for (let j = 0; j < n; j++) drawCard(s, q, { src: it.key });
+        L(s, q, `${pn(s, q)} pioche ${n} carte(s) (marqueurs -1/-1 de §0).`, [c ? c.key : it.key]);
+      }],
+      [/^each other player loses that much life\.?$/i, () => {
+        const c = itCard() || refCard(); const n = ((c && c.counters) || {})['-1/-1'] || 0; if (!(n > 0)) return;
+        for (const q of living(s).filter((x) => x !== ((c && c.owner) || ctrl))) { loseLife(s, q, n); L(s, q, `${pn(s, q)} perd ${n} PV.`, [c ? c.key : it.key], 'life'); }
+      }],
+      // « put a -1/-1 counter on it » (Oft-Nabbed Goat) : marqueur sur la carte du déclencheur / la cible
+      [/^put (?:a|an|one|\d+) ([+-]\d+\/[+-]\d+) counters? on it\.?$/i, (m) => {
+        const c = itCard() || refCard(); if (!c) return false;
+        const got = addCtr(s, c, m[1], 1); L(s, ctrl, `${got} marqueur(s) ${m[1]} sur §0.`, [c.key]);
+      }],
+      // « gain control of CARDNAME » (Oft-Nabbed Goat)
+      [/^(?:you )?gain control of CARDNAME\.?$/i, () => { const c = self(); if (!c) return false; c.ctrl = ctrl; L(s, ctrl, `${pn(s, ctrl)} prend le contrôle de §0.`, [c.key]); }],
       // Ravenloft Adventurer : le joueur défenseur perd 1 PV par carte qu'il possède en exil avec un marqueur « hit »
       [/^if you['’]ve completed a dungeon, defending player loses (\d+) life for each card they own in exile with a hit counter on it\.?$/i, (m) => {
         const q = it.ctxPid || living(s).find((x) => x !== ctrl);
