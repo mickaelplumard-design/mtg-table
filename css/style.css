@@ -196,11 +196,10 @@ html.touch #sideToggle { display: block; flex: none; width: 34px; padding: 0; bo
 
 /* Plateau d'un joueur */
 .board { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-top: 3px solid var(--pc); background: var(--felt2); position: relative; }
-/* Les deux bandeaux sur la même ligne, en haut : le mien à gauche, celui de l'adversaire à droite */
-.board.me > .bhead { position: fixed; left: 8px; top: 40px; z-index: 420; width: max-content; max-width: 40vw;
-  background: #0b0f0dd9; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
-.board.opp > .bhead { position: fixed; right: 8px; top: 40px; z-index: 420; width: max-content; max-width: 40vw;
-  background: #0b0f0dd9; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+/* Bandeaux : bande fine d'origine. Le mien à gauche de son plateau, celui de l'adversaire
+   à l'opposé (droite), sans passer sous le journal. */
+.board.opp > .bhead { justify-content: flex-end; padding-right: 6px; }
+.board.opp > .bhead > *:first-child { margin-left: auto; }
 .board.active { box-shadow: inset 0 0 0 2px var(--accent); }
 .board.opp { --cw: 84px; } /* même taille que tes cartes, y compris les terrains */
 #opponents.many .board.opp { --cw: 76px; } /* plusieurs adversaires : léger retrait, jamais plus petit que ça */
