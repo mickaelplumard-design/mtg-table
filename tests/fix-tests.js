@@ -3033,5 +3033,15 @@ t('Carte voilée : retournable face visible', () => {
   return chk.ok && chk.cost === '{1}{G}' ? true : `ok=${chk.ok}, coût=${chk.cost}, why=${chk.why || ''}`;
 });
 
+// 227. Une créature face cachée est un 2/2, pas la carte retournée
+t('Face cachée : 2/2 et non les caractéristiques de la carte', () => {
+  const s = H.game(db);
+  const c = H.add(s, 'A', k('Hill Giant'), 'battlefield'); // 3/3 face visible
+  const avant = MT.Rules.pt(s, s.cards[c]);
+  s.cards[c].faceDown = true;
+  const apres = MT.Rules.pt(s, s.cards[c]);
+  return avant.p === 3 && apres.p === 2 && apres.t === 2 ? true : `avant=${avant.p}/${avant.t}, après=${apres.p}/${apres.t}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
