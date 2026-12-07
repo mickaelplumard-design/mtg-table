@@ -22,9 +22,29 @@ Fait (tests de comportement à chaque carte) :
   **The Key to the Vault**, **Songbirds' Blessing**, **Conduit of Worlds**,
   **Ripples of Undeath**, **Zara**.
 
-Non commencé : **étape 5** (effets différés liés : Puppeteer Clique, Kheru Spellsnatcher,
-Saw in Half, The Ozolith, Oft-Nabbed Goat) et **étape 6** (compteurs nommés + Ward—Blight :
-Auntie Ool, Scuzzback, Lasting Tarfire, Vraska, Ravenloft, Karumonix).
+Fait depuis (mêmes règles de vérification) :
+- **Étape 5** : **Puppeteer Clique** (ramener du cimetière adverse + exil différé),
+  **Saw in Half** (deux jetons copies à moitié de force/endurance, arrondi supérieur).
+- **Étape 6** : **Persistent Constrictor**, **Auntie Ool** (Ward—Blight 2),
+  **Scuzzback Scrounger** (blight facultatif + jeton Trésor), **Karumonix** (Rats révélés),
+  **Lasting Tarfire** (marqueur posé ce tour), **Vraska** (poison à neuf, créature → artefact
+  Trésor). Motifs génériques ajoutés au moteur : « put a +1/+1 counter on target creature »,
+  ward payé en blight, répartition de blessures cible par cible.
+
+Reste des étapes 1 à 6 :
+- **Étape 1** : Breena (banc 3 joueurs), Shelob (jeton copie « Food »), Khârn (perte de contrôle).
+- **Étape 2** : Captain America, seconde capacité (dégâts = valeur de mana répartis).
+- **Étape 3** : Liliana of the Veil (deux piles).
+- **Étape 4** : The Key to the Vault, Songbirds' Blessing, Conduit of Worlds,
+  Ripples of Undeath, Zara.
+- **Étape 5** : Kheru Spellsnatcher, The Ozolith, Oft-Nabbed Goat.
+- **Étape 6** : **Ravenloft Adventurer**, **Oft-Nabbed Goat**.
+
+Piste pour Ravenloft (rien n'existe encore) : le remplacement « If a creature an opponent
+controls would die, instead exile it and put a hit counter on it » demande (1) un mod lisible
+par `parseRuleMods`, (2) un point d'accroche dans le chemin de mort (là où `dies` est émis)
+pour exiler au lieu du cimetière, (3) le marqueur nommé `hit` sur la carte exilée, et (4) le
+déclencheur d'attaque qui compte les cartes exilées du joueur défenseur avec ce marqueur.
 
 Pièges rencontrés (à ne pas réapprendre) :
 - une ligne de déclencheur n'existe que si `parseTriggers` la comprend : le script Forge
