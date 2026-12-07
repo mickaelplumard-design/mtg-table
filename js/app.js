@@ -749,8 +749,6 @@
         if (cst) tag += `<span class="altcost" title="Coût à payer : ${esc(cst)}">${costDots(cst)}</span>`;
       }
       if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
-    if (where === 'hand' && d && /\bCreature\b/.test(d.type || '') && d.power != null && d.power !== '')
-      tag += `<span class="ptbox" title="Force/endurance">${esc(String(d.power))}/${esc(String(d.toughness))}</span>`;
     if (where === 'hand' && d && d.cost) tag += `<span class="costbadge" title="Coût ${esc(d.cost)}">${costDots(d.cost)}</span>`;
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || (where === 'hand' && canCycle(id)))) cls.push('playable');
     // Surbrillance : carte face cachée sous mon contrôle que je peux retourner face visible
