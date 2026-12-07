@@ -119,12 +119,6 @@
   ]
  },
  {
-  "name": "Memory Deluge",
-  "list": [
-   "put two of them into your hand and the rest on the bottom of your library in a random order"
-  ]
- },
- {
   "name": "The Soul Stone",
   "list": [
    "[capacité] harness CARDNAME",
@@ -488,12 +482,6 @@
   "name": "Seasoned Pyromancer",
   "list": [
    "[déclencheur] for each nonland card discarded this way, create a 1/1 red Elemental creature token"
-  ]
- },
- {
-  "name": "Rite of Consumption",
-  "list": [
-   "you gain life equal to the damage dealt this way"
   ]
  },
  {
