@@ -235,7 +235,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|wasCast|wasCastByYou|faceDown|faceUp|enchanted|equipped|CanEnchantEquippedBy|IsRemembered|token|nonToken|attacking|blocking|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|ControlledBy TriggeredPlayer|ControlledBy TriggeredDefendingPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+)$/;
+  const FG_PROP = /^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|wasCast|wasCastByYou|faceDown|faceUp|enchanted|equipped|CanEnchantEquippedBy|IsRemembered|token|nonToken|attacking|blocking|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|ControlledBy TriggeredPlayer|ControlledBy TriggeredDefendingPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -329,6 +329,23 @@
         }
         if ((m = x.match(/^AttachedTo (.+)$/))) { const h = c.attachedTo && s.cards[c.attachedTo]; return !!h && fgValid(s, src, m[1], { card: h }); }
         if (x === 'sharesNameWith') { const S = src && s.cards[src.id]; return !!S && info(s.db, S).name === i.name; }
+        // « …+sharesNameWith Targeted / RememberedCard » (Echoing Return, Rat King)
+        if ((m = x.match(/^sharesNameWith (.+)$/))) {
+          const ref = m[1] === 'RememberedCard' ? (src && (src.fgMem || []).map((id) => s.cards[id])[0]) : (o.tg && o.tg.map((t) => t.id && s.cards[t.id]).filter(Boolean)[0]);
+          return !!ref && St().cardName(s, ref) === St().cardName(s, c);
+        }
+        // « …+sharesCardTypeWith RememberedCard » (Braids, Arisen Nightmare)
+        if ((m = x.match(/^sharesCardTypeWith (.+)$/))) {
+          const ref = m[1] === 'RememberedCard' ? (src && (src.fgMem || []).map((id) => s.cards[id])[0]) : (src && s.cards[src.id]);
+          if (!ref) return false;
+          const ty = (y) => String(info(s.db, y).type).split('—')[0].split(/\s+/).filter((w) => /^(Artifact|Creature|Enchantment|Land|Planeswalker|Instant|Sorcery|Battle)$/.test(w));
+          return ty(ref).some((w) => ty(c).includes(w));
+        }
+        // « Land.nonChosenCard » / « Creature.!ChosenCard » (Planetary Annihilation, Slaughter the Strong)
+        if (x === 'nonChosenCard') { const ch = (src && src.chosenCards) || []; return !ch.includes(c.id); }
+        if (x === 'ChosenCard') { const ch = (src && src.chosenCards) || []; return ch.includes(c.id); }
+        // types de terrain de base lus comme propriété (« Card.Plains », Knight of the White Orchid)
+        if (/^(Plains|Island|Swamp|Mountain|Forest)$/.test(x)) return new RegExp('\\b' + x + '\\b').test(i.type);
         if (x === 'sharesCreatureTypeWith') { const S = src && s.cards[src.id]; if (!S) return false; const sub = (y) => (String(info(s.db, y).type).split('—')[1] || '').trim().split(/\s+/).filter(Boolean); const a = sub(S); return sub(c).some((w) => a.includes(w)) || (!!kwOf(s, c).changeling && a.length > 0); }
         if ((m = x.match(/^base(Power|Toughness)(GE|LE|EQ|GT|LT)(\d+)$/))) return fgCmp(+(m[1] === 'Power' ? i.power : i.toughness) || 0, m[2], +m[3]);
         const cols = permColors(s, c);
@@ -3571,7 +3588,7 @@
       for (const k of ['ValidTgts', 'ValidCards', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
       if (p.TargetType && p.TargetType !== 'Spell') return 'r7';
       for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin']) if (p[k] !== 'All' && p[k] !== 'Any' && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
-      if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k))) return 'r9';
+      if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^HIDDEN /i.test(k.trim()))) return 'r9';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
       if (p.CounterType && !String(p.CounterType).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase()))) return 'r10'; // marqueurs mot-clé (Indestructible, Flying…)
       if (api === 'Token' && (!fgToken(p.TokenScript) || (p.TokenOwner && !FG_DEF.test(p.TokenOwner)))) return 'jeton ' + p.TokenScript;
@@ -3886,6 +3903,8 @@
           const a = p.NumAtt ? amt('NumAtt') : 0, d = p.NumDef ? amt('NumDef') : 0;
           const pdu = FG_EDUR[p.Duration || '']; const long = api === 'Pump' && p.Duration && pdu !== 'turn'; // « until your next turn » / permanent : c.lmods
           for (const c of list) {
+            // mot-clé caché « HIDDEN This card doesn't untap during your next untap step. » (Mur de givre)
+            if (p.KW && /doesn't untap during (?:your|its controller['’]s) next untap step/i.test(String(p.KW))) c.skipUntap = (c.skipUntap || 0) + 1;
             if (long) { c.lmods = (c.lmods || []).concat({ p: a, t: d, kw: p.KW ? fgKwArr(p.KW) : [], pid: ctrl, until: pdu, n: s.turn ? s.turn.n : 0 }); continue; }
             if (a || d) c.mods = (c.mods || []).concat({ p: a, t: d }); if (p.KW) { c.kwTemp = c.kwTemp || {}; for (const k of fgKwArr(p.KW)) c.kwTemp[k] = true; }
           }

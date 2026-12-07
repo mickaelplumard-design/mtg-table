@@ -28,9 +28,9 @@
  {
   "name": "Braids, Arisen Nightmare",
   "bad": [
-   "TrigSac: répété: filtre Permanent.sharesCardTypeWith RememberedCard",
-   "DBRepeatEach: répété: filtre Permanent.sharesCardTypeWith RememberedCard",
-   "DBMaySac: filtre Permanent.sharesCardTypeWith RememberedCard"
+   "TrigSac: répété: condition X",
+   "DBRepeatEach: répété: condition X",
+   "DBMaySac: condition X"
   ]
  },
  {
@@ -58,21 +58,9 @@
   ]
  },
  {
-  "name": "Wall of Frost",
-  "bad": [
-   "TrigPump: r9"
-  ]
- },
- {
   "name": "Forsaken Miner",
   "bad": [
    "TrigChange: cout ChangeZone.B"
-  ]
- },
- {
-  "name": "Planetary Annihilation",
-  "bad": [
-   "DBSac: filtre Land.nonChosenCard"
   ]
  },
  {
@@ -210,12 +198,6 @@
    "TrigCopy: repeat OppNonTriggeredDefender",
    "DBCopy: param CopyPermanent.ImprintTokens",
    "DelTrig: def ImprintedLKI"
-  ]
- },
- {
-  "name": "Knight of the White Orchid",
-  "bad": [
-   "TrigChange: filtre Card.Plains"
   ]
  },
  {
@@ -368,12 +350,6 @@
   "name": "Sarkhan, Soul Aflame",
   "bad": [
    "SarkanCopy: param Clone.NewName"
-  ]
- },
- {
-  "name": "Slaughter the Strong",
-  "bad": [
-   "SacAllOthers: filtre Creature.!ChosenCard"
   ]
  },
  {
