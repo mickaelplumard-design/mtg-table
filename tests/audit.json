@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1690,
-  "pct": 96.7,
+  "okInDecks": 1691,
+  "pct": 96.8,
   "uniq": 1073,
-  "uniqOk": 1016,
-  "pctUniq": 94.7,
-  "issues": 80
+  "uniqOk": 1017,
+  "pctUniq": 94.8,
+  "issues": 79
  },
  "decks": [
   {
@@ -332,13 +332,6 @@
    "commander": "Nin, l'artiste en souffrances",
    "cards": 63,
    "probs": [
-    {
-     "name": "Pain for All",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] enchanted creature deals 1 damage to any other target"
-     ]
-    },
     {
      "name": "Expressive Iteration",
      "n": 1,

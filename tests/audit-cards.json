@@ -347,16 +347,6 @@
  },
  {
   "deck": "Nin, l'artiste en souffrances",
-  "name": "Pain for All",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] enchanted creature deals 1 damage to any other target"
- },
- {
-  "deck": "Nin, l'artiste en souffrances",
   "name": "Expressive Iteration",
   "nfrag": 2,
   "cats": [],

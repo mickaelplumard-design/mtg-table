@@ -2532,5 +2532,19 @@ t('Kiora : crée Scion of the Deep si sept cartes au cimetière', () => {
   return tok ? true : 'jeton non créé';
 });
 
+// 190. Pain for All : la créature enchantée inflige sa force
+t('Pain for All : la créature enchantée inflige sa force', () => {
+  const s = H.game(db);
+  const au = H.add(s, 'A', k('Pain for All'), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const tgt = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.cards[au].attachedTo = cre;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[au].key, targets: [{ id: tgt }] },
+    'enchanted creature deals damage equal to its power to any other target.', s.cards[au]);
+  const dm = s.cards[tgt].damage || 0;
+  const log = H.log(s, 3).join(' | ');
+  return dm === 2 ? true : `blessures=${dm} · ${log.slice(-120)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

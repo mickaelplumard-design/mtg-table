@@ -4807,6 +4807,19 @@
       // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
       [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
       [/^as cardname enters, choose a player\.?$/i, () => {}], // Stuffy Doll : traité à l'arrivée (onEnter)
+      // Pain for All : la créature enchantée inflige sa force à une autre cible
+      [/^enchanted creature deals (?:damage equal to its power|(\d+) damage) to any other target\.?$/i, (m) => {
+        if (it.dry) return;
+        const a = self(); const ec = a && a.attachedTo && s.cards[a.attachedTo];
+        const tg = tCard();
+        if (!ec || !tg) return false;
+        const base = pt(s, ec).p;
+        // le texte est normalisé avant le match (« damage equal to its power » → « 0 damage ») : on tranche sur le texte de la carte
+        const parForce = /damage equal to its power/i.test(String(info(s.db, a).text || ''));
+        const n = parForce ? base : ((m && m[1] != null) ? +m[1] : base);
+        if (n > 0) dealDamage(s, ec, ec.ctrl, { id: tg.id }, n);
+        L(s, ctrl, `§0 inflige ${n} blessure(s) à §1 (Pain for All).`, [ec.key, tg.key]);
+      }],
       // Triskaidekaphile : exactement treize cartes en main → tu gagnes la partie
       [/^if you have exactly (\w+) cards in your hand, you win the game\.?$/i, (m) => {
         const n = ({ one: 1, seven: 7, ten: 10, thirteen: 13 })[m[1].toLowerCase()] || +m[1];
