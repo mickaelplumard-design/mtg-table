@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1714,
-  "pct": 98.1,
+  "okInDecks": 1715,
+  "pct": 98.2,
   "uniq": 1073,
-  "uniqOk": 1040,
-  "pctUniq": 96.9,
-  "issues": 56
+  "uniqOk": 1041,
+  "pctUniq": 97,
+  "issues": 55
  },
  "decks": [
   {
@@ -147,15 +147,7 @@
   {
    "commander": "Pokémon : Dragons",
    "cards": 89,
-   "probs": [
-    {
-     "name": "Rith, Liberated Primeval",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Jin Sakai",

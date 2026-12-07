@@ -108,16 +108,6 @@
   "ex": "M fuse"
  },
  {
-  "deck": "Pokémon : Dragons",
-  "name": "Rith, Liberated Primeval",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] if a creature or planeswalker an opponent controlled w"
- },
- {
   "deck": "Jin Sakai",
   "name": "Jin Sakai, Ghost of Tsushima",
   "nfrag": 3,

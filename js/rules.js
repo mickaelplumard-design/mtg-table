@@ -2871,7 +2871,11 @@
     if (kw.lifelink && srcCtrl) gainLife(s, srcCtrl, n);
     if (src) fire(s, 'F:DamageDone', { card: src, other: tgt.id ? s.cards[tgt.id] : null, pid: tgt.pid || null, dmg: n, combat: !!combat });
     if (src && !combat) fire(s, 'F:DamageDealtOnce', { card: src, dmg: n, combat: false });
-    if (src && excess > 0) for (const e of ['F:ExcessDamage', 'F:ExcessDamageAll']) fire(s, e, { card: src, other: s.cards[tgt.id], dmg: excess, combat: !!combat });
+    if (src && excess > 0) {
+      { const vic = tgt.id ? s.cards[tgt.id] : null; // Rith : « a creature or planeswalker an opponent controlled was dealt excess damage this turn »
+        if (vic && (isCreature(s.db, vic) || isType(s.db, vic, 'Planeswalker'))) s.excessT = { n: s.turn ? s.turn.n : null, by: srcCtrl, vic: tgt.id }; }
+      for (const e of ['F:ExcessDamage', 'F:ExcessDamageAll']) fire(s, e, { card: src, other: s.cards[tgt.id], dmg: excess, combat: !!combat });
+    }
     if (src && !combat) fire(s, 'F:DamageDoneOnce', { card: src, srcs: [src], other: tgt.id ? s.cards[tgt.id] : null, pid: tgt.pid || null, dmg: n, combat: false });
     return n;
   }
@@ -5932,6 +5936,14 @@
         L(s, ctrl, `${pn(s, t)} exile les ${lib.length} cartes du dessus de sa bibliothèque.`, []);
       }],
       [/^(?:you may )?cast any number of ((?:[a-z]+ )?)spells with mana value (NW|x) or less from among them without paying their mana costs$/, () => {}], // fait dans la boucle des phrases (op castAmong)
+      // Rith : dragon 4/4 volant si un adversaire a subi des blessures en trop ce tour
+      [/^if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4\/4 red Dragon creature token with flying$/, () => {
+        const x = s.excessT; if (!x || !s.turn || x.n !== s.turn.n || (x.by && x.by !== ctrl)) return false;
+        const key = 'tok:dragon44';
+        if (!s.db[key]) s.db[key] = { key, name: 'Dragon', nameFr: 'Dragon', colors: 'R', type: 'Token Creature — Dragon', typeFr: 'Jeton créature — Dragon', power: '4', toughness: '4', kw: { flying: true }, text: 'Flying', textFr: 'Vol' };
+        makeTokens(s, ctrl, { key, name: 'Dragon', nameFr: 'Dragon', colors: 'R', type: 'Token Creature — Dragon', typeFr: 'Jeton créature — Dragon', power: '4', toughness: '4', kw: { flying: true } }, 1);
+        L(s, ctrl, `${pn(s, ctrl)} crée un jeton Dragon 4/4 rouge avec le vol (Rith).`);
+      }],
       // « copy target triggered ability you control » (Strionic Resonator) : la copie a les mêmes cibles
       [/^copy target triggered ability you control$/, () => {
         const cands = (s.stack || []).filter((x) => x.kind === 'ability' && x.ctrl === ctrl && !x.sidTrg);
@@ -7842,7 +7854,7 @@
     if (o.op === 'ctype' && c) { c.chosenType = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit le type de créature « ${value} » pour §0.`, [c.key]); }
     if (o.op === 'fgDisc') { const dc = s.cards[value]; if (dc && zoneOf(s, value) === 'hand') { St().moveCard(s, o.q, value, { zone: 'graveyard' }, true); L(s, o.q, `${pn(s, o.q)} défausse §0.`, [dc.key]); fire(s, 'oppdiscard', { pid: o.q, card: dc }); } }
     if (o.op === 'copyTrig') { // Strionic Resonator : copie d'une capacité déclenchée
-      const src0 = (s.stack || []).find((x) => String(x.sid).toLowerCase() === String(value).toLowerCase()); // le harnais capitalise la valeur
+      const src0 = (s.stack || []).find((x) => String(x.sid).replace(/[^a-z]/gi, '').toUpperCase() === String(value).replace(/[^a-z]/gi, '').toUpperCase());
       if (src0) { const cp = Object.assign({}, src0, { sidTrg: true }); pushItem(s, cp);
         L(s, ch.pid, `§0 copie la capacité déclenchée${src0.key ? ' de §1' : ''}.`, src0.key ? [ch.key, src0.key] : [ch.key]); }
     }

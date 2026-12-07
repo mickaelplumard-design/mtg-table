@@ -2866,5 +2866,29 @@ t('Strionic Resonator : la capacité déclenchée est copiée', () => {
   return (s.stack || []).length === 2 ? true : `pile=${(s.stack || []).length}`;
 });
 
+// 215. Rith : dragon si blessures en trop ce tour
+t('Rith : jeton Dragon après des blessures en trop', () => {
+  const s = H.game(db);
+  const ri = H.add(s, 'A', k('Rith, Liberated Primeval'), 'battlefield');
+  const dragon = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const avant = (s.players.A.zones.battlefield || []).length;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[dragon].key, targets: [{ id: foe }] }, 'CARDNAME deals 6 damage to target creature', s.cards[dragon]);
+  const suivi = !!s.excessT && s.excessT.by === 'A';
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[ri].key, targets: [] },
+    'if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying', s.cards[ri]);
+  const apres = (s.players.A.zones.battlefield || []).length;
+  return suivi && apres > avant ? true : `suivi=${suivi}, jetons=${apres - avant}`;
+});
+
+t('Rith : aucun dragon sans blessures en trop', () => {
+  const s = H.game(db);
+  const ri = H.add(s, 'A', k('Rith, Liberated Primeval'), 'battlefield');
+  const avant = (s.players.A.zones.battlefield || []).length;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[ri].key, targets: [] },
+    'if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying', s.cards[ri]);
+  return (s.players.A.zones.battlefield || []).length === avant ? true : 'jeton créé à tort';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
