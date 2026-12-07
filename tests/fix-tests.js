@@ -3174,5 +3174,23 @@ t('Songbirds\' Blessing : révèle jusqu’à une aura et met le reste au fond d
   return true;
 });
 
+// 236. Scriv, the Obligator : l'arrivée crée le jeton-aura « Contract » (Forge TokenScript$ contract)
+t('Scriv, the Obligator : crée le jeton-aura Contract', () => {
+  const s = H.game(db);
+  const prey = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const scriv = H.add(s, 'A', k('Scriv, the Obligator'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: scriv, free: true });
+  const sid = s.stack[s.stack.length - 1].sid;
+  H.act(s, 'A', { type: 'setTargets', sid, targets: [{ id: prey }] });
+  H.resolve(s);
+  const toks = Object.values(s.cards).filter((c) => c && c.token);
+  if (toks.length !== 1) return toks.length + ' jeton(s) créé(s) (1 attendu)';
+  const d = s.db[toks[0].key] || {};
+  if (d.name !== 'Contract') return 'nom du jeton : ' + d.name;
+  if (!/Aura/.test(d.type || '')) return 'type du jeton : ' + d.type;
+  return toks[0].ctrl === 'A' ? true : 'contrôleur du jeton : ' + toks[0].ctrl;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

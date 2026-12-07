@@ -3179,7 +3179,8 @@
     Draw: ['NumCards', 'NumCardsDesc'], DealDamage: ['NumDmg', 'DamageSource'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['Placer', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum'],
-    Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration'],
+    Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
+      'AttachedTo'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed'],
     ChangeZone: ['AttachedTo', 'Transformed', 'DefinedPlayer', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl'],
@@ -3406,7 +3407,14 @@
     return sign * n;
   }
   // Jeton d'après le nom de son script Forge (« b_2_2_zombie », « c_1_1_a_thopter_flying », « c_a_treasure_sac »)
+  // Jetons nommés définis par un script Forge (TokenScript$ <nom>) : le jeton n'est pas décrit par
+  // la chaîne « w_1_1_soldier » mais par un nom seul. On les déclare ici, texte compris.
+  const FG_NAMED_TOKENS = {
+    contract: { name: 'Contract', nameFr: 'Contrat', colors: 'W', type: 'Token Enchantment — Aura', typeFr: 'Jeton enchantement — aura',
+      text: 'Enchant creature\nWhenever enchanted creature attacks, it gets +2/+0 until end of turn if it\'s attacking one of your opponents. Otherwise, its controller loses 2 life.' },
+  };
   function fgToken(name) {
+    if (FG_NAMED_TOKENS[name]) return Object.assign({ key: 'tok:fg:' + name }, FG_NAMED_TOKENS[name]);
     const parts = String(name).split('_'); const col = parts[0];
     if (!/^[wubrgc]+$/.test(col)) return null;
     if (parts[1] === 'a' && NAMED_TOKENS[parts[2]]) return Object.assign({ key: 'tok:' + parts[2] }, NAMED_TOKENS[parts[2]]);
@@ -3827,6 +3835,10 @@
           const before = new Set(Object.keys(s.cards));
           for (const q of (p.TokenOwner ? defd(p.TokenOwner).map((o) => o.pid || (o.card && o.card.ctrl)).filter(Boolean) : [ctrl])) makeTokens(s, q, data, n, p.TokenTapped === 'True');
           const made = Object.keys(s.cards).filter((id) => !before.has(id) && s.cards[id].token);
+          if (p.AttachedTo) { // jeton-aura : il arrive attaché à la cible (« AttachedTo$ Targeted »)
+            const h = (defd(p.AttachedTo)[0] || {}); const hid = h.card ? h.card.id : h.id;
+            if (hid) for (const id of made) s.cards[id].attachedTo = hid;
+          }
           if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
           if (p.PumpKeywords) for (const id of made) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase());
           break;
