@@ -73,6 +73,12 @@ inférieure → double initiative), **Pain for All** (voir piège de normalisati
 `planPay`), **Zirda** (`costLessAbil`, plafond « pas moins d'un mana »), **Fury** (ligne Evoke
 reconnue, coût alternatif déjà géré).
 
+**Exil lié** : `c.linkedExile` (liste d'ids) existe déjà (Grasp of Fate). Pour « tu peux jouer les
+cartes exilées avec ~ » (Evendo Brushrazer), l'alternative de lancement est ajoutée dans la branche
+`loc.zone === 'exile'` de `castCheck0`, conditionnée par le statique `playLinked` (+ `myTurn`,
+`needsSac`). Les sacrifices de permanents **non-jeton** sont déjà suivis par le moteur :
+`s.players[pid].sacNTn` (renseigné sur `F:Sacrificed`, ignoré si `ctx.card.token`).
+
 **Choix (`pick`) — corrigé** : `answerPick` nettoyait *toute* valeur comme une saisie libre
 (`replace(/[^A-Za-zÀ-ÿ' -]/g)` puis capitalisation), ce qui transformait un identifiant en lettre
 (`c2` → `C`, `sTest` → `STest`) : la carte ou la capacité désignée n'était alors jamais retrouvée.

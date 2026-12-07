@@ -1,0 +1,499 @@
+austere → A[Llanowar Elves] B[]
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Austere Command sans payer son coût.
+    Micka choisit : « Destroy all artifacts.  +  Destroy all enchantments. » (Austere Command).
+    Austere Command se résout.
+    Sol Ring est détruit(e).
+kozilek → A[] B[]
+    Bob rejoint la partie.
+    Micka lance Kozilek's Return sans payer son coût.
+    Kozilek's Return se résout.
+    Kozilek's Return inflige 2 blessure(s) à 2 permanent(s).
+    Llanowar Elves meurt (blessures mortelles).
+    Llanowar Elves meurt (blessures mortelles).
+ringleader → main: Skirk Prospector, Goblin Lackey | dessous: Island, Forest
+    Micka lance Goblin Ringleader sans payer son coût.
+    Goblin Ringleader se résout et arrive sur le champ de bataille.
+    ⚡ Capacité déclenchée de Goblin Ringleader : « When ~ enters, reveal the top four cards of your library. Put all Goblin cards revealed this way into your hand and the rest on the bottom of your library in any order. »
+    La capacité de Goblin Ringleader se résout.
+    Micka révèle les 4 cartes du dessus et prend Skirk Prospector, Goblin Lackey.
+    Micka met les 2 autre(s) carte(s) au-dessous de sa bibliothèque, dans un ordre aléatoire.
+bowmasters → A[Orcish Bowmasters, Orc Army] B[] | B 19
+    Orcish Bowmasters se résout et arrive sur le champ de bataille.
+    ⚡ Capacité déclenchée de Orcish Bowmasters : « When ~ enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, ~ deals 1 damage to any target. Then amass Orcs 1. »
+    🎯 Cibles de Orcish Bowmasters : Bob.
+    La capacité de Orcish Bowmasters se résout.
+    Micka crée un jeton Orc Army.
+    Micka amasse 1 (Orc Army).
+marchesa → monarque A
+    Bob rejoint la partie.
+    Micka lance Queen Marchesa sans payer son coût.
+    Queen Marchesa se résout et arrive sur le champ de bataille.
+    ⚡ Capacité déclenchée de Queen Marchesa : « When ~ enters, you become the monarch. »
+    La capacité de Queen Marchesa se résout.
+    👑 Micka devient le monarque (il piochera une carte à chaque étape de fin).
+exquisite → A 23 B 17
+    Micka lance Lightning Bolt sans payer son coût.
+    🎯 Cibles de Lightning Bolt : Bob.
+    Lightning Bolt se résout.
+    ⚡ Capacité déclenchée de Exquisite Blood : « Whenever an opponent loses life, you gain that much life. »
+    La capacité de Exquisite Blood se résout.
+    Micka gagne 3 PV (Exquisite Blood).
+wasteNot → A[Waste Not, Pest, Zombie] B[] | mainA 0
+    ✋ Bob doit défausser 1 carte(s) (effet de Send in the Pest).
+    Micka crée un jeton Pest.
+    Bob défausse Llanowar Elves.
+    ⚡ Capacité déclenchée de Waste Not : « Whenever an opponent discards a creature card, create a 2/2 black Zombie creature token. »
+    La capacité de Waste Not se résout.
+    Micka crée un jeton Zombie.
+korvold → mainA 3 ctr {"+1/+1":1}
+    ✋ Micka doit sacrifier 1 creature(s) (coût additionnel de Village Rites).
+    Micka lance Village Rites sans payer son coût.
+    Micka sacrifie Llanowar Elves.
+    ⚡ Capacité déclenchée de Korvold, Fae-Cursed King : « Whenever you sacrifice a permanent, put a +1/+1 counter on ~ and draw a card. »
+    La capacité de Korvold, Fae-Cursed King se résout.
+    Village Rites se résout.
+loam → main  | gy Forest, Island, Mountain, Life from the Loam
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Life from the Loam sans payer son coût.
+    Life from the Loam se résout.
+    🪦 Micka choisit dans son cimetière : 3 cartes de ton cimetière → dans ta main.
+quartz → A[Quartzwood Crasher, Llanowar Elves, Dinosaur Beast] B[] B 13
+    • Quartzwood Crasher → Bob : 6
+    • Llanowar Elves → Bob : 1
+    Micka : 20 PV.
+    Bob : 20 − 6 (Quartzwood Crasher) − 1 (Llanowar Elves) = 13 PV.
+    La capacité de Quartzwood Crasher se résout.
+    Micka crée un jeton Dinosaur Beast.
+mastermind → mainA 1 | — Tour 4 : Bob — / ⚡ Capacité déclenchée de Faerie Mastermind : « Whenever an opponent draws their second card each turn, you draw a card. » / La capacité de Faerie Mastermind se résout.
+    Night's Whisper se résout.
+    ☠ Micka a dû piocher dans une bibliothèque vide et perd la partie.
+    🏆 Bob gagne la partie !
+    — Tour 4 : Bob —
+    ⚡ Capacité déclenchée de Faerie Mastermind : « Whenever an opponent draws their second card each turn, you draw a card. »
+    La capacité de Faerie Mastermind se résout.
+krenko → A[Krenko, Tin Street Kingpin, Goblin, Goblin] B[]
+    Bob rejoint la partie.
+    ⚔ Micka attaque : Krenko, Tin Street Kingpin → Bob.
+    ⚡ Capacité déclenchée de Krenko, Tin Street Kingpin : « Whenever ~ attacks, put a +1/+1 counter on it, then create a number of 1/1 red Goblin creature tokens equal to ~'s power. »
+    La capacité de Krenko, Tin Street Kingpin se résout.
+    1 marqueur(s) +1/+1 sur Krenko, Tin Street Kingpin.
+    Micka crée 2 jetons Goblin.
+lightUp → jouables 2
+    Bob rejoint la partie.
+    Micka lance Light Up the Stage sans payer son coût.
+    Light Up the Stage se résout.
+    Micka exile les 2 cartes du dessus.
+    Micka peut jouer Island jusqu'à la fin de son prochain tour (Light Up the Stage).
+    Micka peut jouer Lightning Bolt jusqu'à la fin de son prochain tour (Light Up the Stage).
+ajani → poison B 2
+    Micka lance Llanowar Elves sans payer son coût.
+    ⚡ Capacité déclenchée de Ajani, Sleeper Agent : « Whenever you cast a creature or planeswalker spell, target opponent gets two poison counters. »
+    🎯 Cibles de Ajani, Sleeper Agent : Bob.
+    La capacité de Ajani, Sleeper Agent se résout.
+    Bob reçoit 2 marqueur(s) poison (Ajani, Sleeper Agent).
+    Llanowar Elves se résout et arrive sur le champ de bataille.
+melody → main 2
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Distant Melody sans payer son coût.
+    Distant Melody se résout.
+    Micka choisit le type « Elf » (Distant Melody).
+    Micka pioche 2 carte(s) (Distant Melody).
+condescend → A 20
+    🎯 Cibles de Lightning Bolt : Micka.
+    Micka lance Condescend (X = 2) sans payer son coût.
+    🎯 Cibles de Condescend : Lightning Bolt (pile).
+    Condescend se résout.
+    Bob ne paie pas {2}.
+    Lightning Bolt est contrecarré(e).
+flickerwisp → exilé true revenu true (end)
+    🎯 Cibles de Flickerwisp : Llanowar Elves.
+    La capacité de Flickerwisp se résout.
+    Llanowar Elves est exilé(e) (Flickerwisp).
+    ⚡ Capacité déclenchée de Flickerwisp : « Return exiled permanent to the battlefield. »
+    La capacité de Flickerwisp se résout.
+    Llanowar Elves arrive sur le champ de bataille (Flickerwisp).
+scalesMondrak → marqueurs {"+1/+1":2} gobelins 6 (6 attendu)
+    Bob rejoint la partie.
+    ⚔ Micka attaque : Krenko, Tin Street Kingpin → Bob.
+    ⚡ Capacité déclenchée de Krenko, Tin Street Kingpin : « Whenever ~ attacks, put a +1/+1 counter on it, then create a number of 1/1 red Goblin creature tokens equal to ~'s power. »
+    La capacité de Krenko, Tin Street Kingpin se résout.
+    2 marqueur(s) +1/+1 sur Krenko, Tin Street Kingpin.
+    Micka crée 6 jetons Goblin.
+angel → A 22 (22 attendu)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Llanowar Elves sans payer son coût.
+    Llanowar Elves se résout et arrive sur le champ de bataille.
+    ⚡ Capacité déclenchée de Soul Warden : « Whenever another creature enters, you gain 1 life. »
+    La capacité de Soul Warden se résout.
+twinflame → B 14 (14 attendu)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Lightning Bolt sans payer son coût.
+    🎯 Cibles de Lightning Bolt : Bob.
+    Lightning Bolt se résout.
+blind → engagé true (true attendu)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Bob lance Llanowar Elves sans payer son coût.
+    Llanowar Elves se résout et arrive sur le champ de bataille.
+yarok → main 2 (2 attendu)
+    Micka lance Helpful Hunter sans payer son coût.
+    Helpful Hunter se résout et arrive sur le champ de bataille.
+    ⚡ Capacité déclenchée de Helpful Hunter : « When ~ enters, draw a card. »
+    ⚡ Capacité déclenchée de Helpful Hunter : « When ~ enters, draw a card. »
+    La capacité de Helpful Hunter se résout.
+    La capacité de Helpful Hunter se résout.
+barricade → Elfes battlefield (battlefield attendu)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Lightning Bolt sans payer son coût.
+    🎯 Cibles de Lightning Bolt : Llanowar Elves.
+    Lightning Bolt se résout.
+    Les blessures infligées par Lightning Bolt sont prévenues.
+vortex → PV 20 → 20
+    Micka lance Lightning Bolt sans payer son coût.
+    🎯 Cibles de Lightning Bolt : Bob.
+    Lightning Bolt se résout.
+    ⚡ Capacité déclenchée de Exquisite Blood : « Whenever an opponent loses life, you gain that much life. »
+    La capacité de Exquisite Blood se résout.
+    Micka ne gagne pas de points de vie (effet de remplacement).
+liesa → Elfes exile (exile attendu)
+    Bob rejoint la partie.
+    Micka lance Lightning Bolt sans payer son coût.
+    🎯 Cibles de Lightning Bolt : Llanowar Elves.
+    Lightning Bolt se résout.
+    Llanowar Elves est détruite (blessures mortelles).
+    Llanowar Elves est exilée au lieu d'aller au cimetière (Liesa, Forgotten Archangel).
+dauthi → Elfes exile {"void":1}
+    Bob rejoint la partie.
+    Micka lance Lightning Bolt sans payer son coût.
+    🎯 Cibles de Lightning Bolt : Llanowar Elves.
+    Lightning Bolt se résout.
+    Llanowar Elves est détruite (blessures mortelles).
+    Llanowar Elves est exilée au lieu d'aller au cimetière (Dauthi Voidwalker).
+revivify → Elfes hand
+    Lightning Bolt se résout.
+    Llanowar Elves meurt (blessures mortelles).
+    Micka lance Revivify sans payer son coût.
+    Revivify se résout.
+    🎲 Micka lance un d20 : 12 + 1 = 13 (Revivify).
+    Llanowar Elves retourne dans la main de son propriétaire (Revivify).
+lichRelic → Kratos graveyard (graveyard attendu)
+    🎯 Cibles de Lich's Relic : Kratos, God of War.
+    La capacité de Lich's Relic se résout.
+    Micka paie {2} — engage : Swamp, Swamp.
+    ⚡ Capacité réflexive de Lich's Relic : « destroy target creature or planeswalker an opponent controls » (permanent de Bob).
+    La capacité de Lich's Relic se résout.
+    Kratos, God of War est détruit(e).
+kratos → A 20 → 19 (19 attendu : le Géant n’a pas attaqué) | B 18
+    Micka : 20 PV.
+    Bob : 20 − 2 (Grizzly Bears) = 18 PV.
+    ⚡ Capacité déclenchée de Kratos, God of War : « At the beginning of each player's end step, ~ deals damage to that player equal to the number of creatures that player controls that didn't attack this turn. »
+    La capacité de Kratos, God of War se résout.
+    Kratos, God of War inflige 1 blessure(s) à Micka.
+    — Tour 4 : Bob —
+jacePlus → main 1 (1) | dessous Island | loyauté 5
+    Bob rejoint la partie.
+    Micka active Jace, Multiverse Architect : « +1: Draw two cards, then put a card from your hand on the bottom of your library. »
+    La capacité de Jace, Multiverse Architect se résout.
+    Micka pioche 2 carte(s) (Jace, Multiverse Architect).
+    ✋ Micka choisit dans sa main : une carte de ta main → au-dessous de ta bibliothèque.
+    Micka met une carte de sa main au-dessous de sa bibliothèque.
+jaceMinus → A[Jace, Multiverse Architect, Grizzly Bears] B[] | Elfes exile | loyauté 1
+    Bob rejoint la partie.
+    Micka active Jace, Multiverse Architect : « −3: Exile another target planeswalker or creature you control. Reveal cards from the top of your library until you reveal a creature or planeswalker card. Put that card onto the battlefield and the rest on the bottom of your library in a random order. »
+    🎯 Cibles de Jace, Multiverse Architect : Llanowar Elves.
+    La capacité de Jace, Multiverse Architect se résout.
+    Llanowar Elves est exilé(e) (Jace, Multiverse Architect).
+    Micka révèle 2 carte(s) : Grizzly Bears → champ de bataille ; les autres → dessous de la bibliothèque.
+valgavoth → Elfes exile (exile attendu)
+    Bob rejoint la partie.
+    Micka lance Lightning Bolt sans payer son coût.
+    🎯 Cibles de Lightning Bolt : Llanowar Elves.
+    Lightning Bolt se résout.
+    Llanowar Elves est détruite (blessures mortelles).
+    Llanowar Elves est exilée au lieu d'aller au cimetière (Valgavoth, Terror Eater).
+valgavothPlay → voies may | A 16 PV | A[Valgavoth, Terror Eater, Hill Giant] B[]
+    Lightning Bolt se résout.
+    Hill Giant est détruite (blessures mortelles).
+    Hill Giant est exilée au lieu d'aller au cimetière (Valgavoth, Terror Eater).
+    Micka paie 4 PV au lieu du coût de mana de Hill Giant.
+    Micka lance Hill Giant depuis l’exil, en payant des PV.
+    Hill Giant se résout et arrive sur le champ de bataille.
+razorkin → initiative tour A true / tour B false (true/false attendu)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+jaceTax → attaque sur Jace acceptée : false (false attendu sans paiement) | effets ["noAtk"]
+    Bob rejoint la partie.
+    ⚡ Capacité déclenchée de Jace, Multiverse Architect : « At the beginning of combat on each opponent's turn, they may pay {2}. If they don't, creatures they control can't attack ~s you control this turn. »
+    La capacité de Jace, Multiverse Architect se résout.
+    Micka ne peut pas payer {2}.
+    Micka ne paie pas : ses créatures ne peuvent pas attaquer ce que protège Jace, Multiverse Architect ce tour-ci.
+    ⚠ Jace, Multiverse Architect ne peut pas être attaqué(e) par tes créatures ce tour-ci (Jace, Multiverse Architect).
+forceOfWill → voies 1 cands 1 | A 19 PV | pile 1 | exil Brainstorm
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka paie 1 PV pour lancer Force of Will avec son coût alternatif.
+    Micka exile Brainstorm de sa main pour lancer Force of Will.
+    Micka lance Force of Will avec son coût alternatif.
+snuffOut → sans Marais false / avec true (false/true)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+forceNeg → mon tour false (false)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+daze → Île hand | pile 1
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka renvoie Island dans sa main pour lancer Daze.
+    Micka lance Daze avec son coût alternatif.
+evoke → évoc {2}{U} | Mulldrifter graveyard | main 2
+    Micka lance Mulldrifter avec évocation — engage : Island, Island, Island.
+    Mulldrifter se résout et arrive sur le champ de bataille.
+    ⚡ Capacité déclenchée de Mulldrifter : « When ~ enters, draw two cards. »
+    La capacité de Mulldrifter se résout.
+    La capacité de Mulldrifter se résout.
+    Micka met Mulldrifter au cimetière.
+oliviaWrath → A[Mavren Fein, Dusk Apostle, Elenda, the Dusk Rose] B[Hill Giant] (Géant 3/3 -2/-2 survit)
+    Bob rejoint la partie.
+    Micka lance Olivia's Wrath sans payer son coût.
+    Olivia's Wrath se résout.
+    Grizzly Bears meurt (endurance 0).
+    ⚡ Capacité déclenchée de Elenda, the Dusk Rose : « Whenever another creature dies, put a +1/+1 counter on ~. »
+    La capacité de Elenda, the Dusk Rose se résout.
+digThrough → pile 1 | cimetière 5 | exil 0 (5)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Dig Through Time.
+brainstorm → main 4 → 2 (4 → 2) | dessus Island, Grizzly Bears | recherche false
+    Bob rejoint la partie.
+    Micka lance Brainstorm sans payer son coût.
+    Brainstorm se résout.
+    ✋ Micka choisit dans sa main : 2 cartes de ta main → sur le dessus de ta bibliothèque.
+    Micka met une carte de sa main sur le dessus de sa bibliothèque.
+    Micka met une carte de sa main sur le dessus de sa bibliothèque.
+affinity → pile 1 (1)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Myr Enforcer (coût -3) — engage : Sol Ring, Sol Ring.
+improvise → pile 1 (1) | Myr engagé true
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Whir of Invention (X = 1) — engage : Island, Island, Island, Myr Enforcer (improvisation).
+dualcaster → B 14 PV (14)
+    ⚡ Capacité déclenchée de Dualcaster Mage : « When ~ enters, copy target instant or sorcery spell. You may choose new targets for the copy. »
+    🎯 Cibles de Dualcaster Mage : Lightning Bolt (pile).
+    La capacité de Dualcaster Mage se résout.
+    Micka copie Lightning Bolt (cibles modifiables).
+    La copie de Lightning Bolt se résout.
+    Lightning Bolt se résout.
+storm → pile 3 (3) | B 11 PV (11)
+    🎯 Cibles de Grapeshot : Bob.
+    🎯 Cibles de Grapeshot : Bob.
+    🎯 Cibles de Grapeshot : Bob.
+    La copie de Grapeshot se résout.
+    La copie de Grapeshot se résout.
+    Grapeshot se résout.
+tapBonus → réserve {"W":0,"U":0,"B":2,"R":0,"G":3,"C":0} (B2 G2)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka engage Swamp : {B}{B}.
+    ✋ À faire à la main pour Crypt Ghast : « add an additional {B} »
+    Micka engage Forest : {G}{G}.
+    Micka ajoute {G} à sa réserve.
+mirari → réserve U 2 (2)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka engage Island : {U}{U}.
+    Micka ajoute {W} à sa réserve.
+extort → question 1 | A 21 B 19 (21 / 19)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Lightning Bolt sans payer son coût.
+    🎯 Cibles de Lightning Bolt : Bob.
+    ✋ À faire à la main pour Crypt Ghast : « add an additional {B} »
+    Micka paie {W/B}.
+electro → choix false | B 17 (17) | A[] B[]
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Electrodominance (X = 3) sans payer son coût.
+    🎯 Cibles de Electrodominance : Bob.
+    Electrodominance se résout.
+    Micka choisit de ne pas le faire (Electrodominance).
+villainous → jouables 0 (2) | exil B 3 (3)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Villainous Wealth (X = 3) sans payer son coût.
+    🎯 Cibles de Villainous Wealth : Bob.
+    Villainous Wealth se résout.
+    Bob exile les 3 cartes du dessus de sa bibliothèque.
+ooze → Ours exile | marqueurs {"+1/+1":1} | A 21 (21)
+    Bob rejoint la partie.
+    Micka active Scavenging Ooze : « {G}: Exile target card from a graveyard. If it was a creature card, put a +1/+1 counter on ~ and you gain 1 life. » — paie : Forest
+    La capacité de Scavenging Ooze se résout.
+    Grizzly Bears est exilé(e) (Scavenging Ooze).
+    Scavenging Ooze : 1 marqueur(s) +1/+1 sur Scavenging Ooze.
+    Micka gagne 1 PV (Scavenging Ooze).
+klothys → Ours exile | A 22 (22) B 18 (18)
+    Micka pioche une carte (étape de pioche).
+    ⚡ Capacité déclenchée de Klothys, God of Destiny : « At the beginning of your first main phase, exile target card from a graveyard. If it was a land card, add {R} or {G}. Otherwise, you gain 2 life and ~ deals 2 damage to each opponent. »
+    La capacité de Klothys, God of Destiny se résout.
+    Grizzly Bears est exilé(e) (Klothys, God of Destiny).
+    Micka gagne 2 PV (Klothys, God of Destiny).
+    Klothys, God of Destiny inflige 2 blessure(s) à Bob.
+elspethEmb → Ours 4/4 vol true (4/4 true)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka active Elspeth, Sun's Champion : « −7: You get an emblem with "Creatures you control get +2/+2 and have flying." »
+    La capacité de Elspeth, Sun's Champion se résout.
+    Micka obtient un emblème : « Creatures you control get +2/+2 and have flying. » (Elspeth, Sun's Champion).
+jacePM → Géant 0 puis tour B 0 (0 / 0)
+    Bob rejoint la partie.
+    Micka active Jace, the Perfected Mind : « +1: Until your next turn, up to one target creature gets -3/-0. »
+    🎯 Cibles de Jace, the Perfected Mind : Hill Giant.
+    La capacité de Jace, the Perfected Mind se résout.
+    Hill Giant gagne -3/+0 jusqu’à son prochain tour (Jace, the Perfected Mind).
+    — Tour 4 : Bob —
+archon → cible artefact refusée true | A[Archon of Cruelty] B[Komainu Battle Armor] | main B 0 | A 23 B 17 (23 / 17)
+    Bob sacrifie Grizzly Bears.
+    ✋ Bob doit défausser 1 carte(s) (effet de Archon of Cruelty).
+    Bob défausse Island.
+    Bob perd 3 PV (Archon of Cruelty).
+    Micka pioche 1 carte(s) (Archon of Cruelty).
+    Micka gagne 3 PV (Archon of Cruelty).
+annihil → B garde 5 (1)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    ⚔ Micka attaque : Kozilek, Butcher of Truth → Bob.
+mobilize → A[Zurgo Stormrender] B[] | attaquants 1
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    ⚔ Micka attaque : Zurgo Stormrender → Bob.
+suspend → suspendue exile 2 (exile 2) | après : graveyard | Suspension : Resurgent Belief perd un marqueur temps (reste 0). / Micka lance Resurgent Belief sans payer son coût.
+    Suspension : Resurgent Belief perd un marqueur temps (reste 0).
+    La capacité de Resurgent Belief se résout.
+    Micka lance Resurgent Belief sans payer son coût.
+    Resurgent Belief se résout.
+    Micka renvoie 0 carte(s) de son cimetière sur le champ de bataille.
+    Micka pioche une carte (étape de pioche).
+ponder → choix true | main Mountain (Swamp? non : Mountain) | bibli Island, Forest, Swamp
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Ponder sans payer son coût.
+    Ponder se résout.
+    🔎 Micka regarde les 3 cartes du dessus de sa bibliothèque : jusqu’à 3 cartes parmi les 3 du dessus → sur le dessus, dans l’ordre (la 1re choisie au-dessus).
+    Micka remet 3 carte(s) sur sa bibliothèque dans l’ordre choisi.
+cascade → B 17 PV (17) | bibli Island, Forest | A[Bloodbraid Elf] B[]
+    La capacité de Bloodbraid Elf se résout.
+    Cascade de Bloodbraid Elf : 2 carte(s) exilée(s), on trouve Lightning Bolt.
+    Micka lance Lightning Bolt sans payer son coût.
+    🎯 Cibles de Lightning Bolt : Bob.
+    Lightning Bolt se résout.
+    Bloodbraid Elf se résout et arrive sur le champ de bataille.
+faeburrow → Faeburrow 2/2 (2/2)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+ghalta → Pas assez de mana : coût {10}{G}{G} (modifié −5). (−5)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+goldspan → R 1 (2)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka crée un jeton Treasure.
+    Micka active Treasure : {R}.
+manufactor → jetons 9 (9)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka crée 3 jetons Clue.
+    Micka crée 3 jetons Food.
+    Micka crée 3 jetons Treasure.
+citadel → A 18 (18) | A[Bolas's Citadel, Grizzly Bears] B[]
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka paie 2 PV au lieu du coût de mana de Grizzly Bears.
+    Micka lance Grizzly Bears du dessus de sa bibliothèque, en payant des PV.
+    Grizzly Bears se résout et arrive sur le champ de bataille.
+breach → B 17 (17) | exil 3 (3)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Lightning Bolt avec évasion — engage : Mountain.
+    Micka exile 3 carte(s) de son cimetière pour l'évasion : Island, Forest, Mountain.
+    🎯 Cibles de Lightning Bolt : Bob.
+    Lightning Bolt se résout.
+animate → ours battlefield A (battlefield A) puis graveyard (graveyard)
+    ⚡ Capacité déclenchée de Animate Dead : « When ~ enters, if it's on the battlefield, it loses "enchant creature card in a graveyard" and gains "enchant creature put onto the battlefield with ~." Return enchanted creature card to the battlefield under your control and attach ~ to it. When ~ leaves the battlefield, that creature's controller sacrifices it. »
+    La capacité de Animate Dead se résout.
+    Grizzly Bears revient sur le champ de bataille sous le contrôle de Micka, enchanté(e) par Animate Dead.
+    Micka met Animate Dead au cimetière.
+    La capacité de Animate Dead se résout.
+    Micka sacrifie Grizzly Bears.
+eternalize → jeton 4/4 (4/4) | carte exile (exile)
+    Micka éternise Timeless Witness (exilée) — engage : Forest, Forest, Forest, Forest, Forest, Forest, Forest.
+    La capacité de Timeless Witness se résout.
+    ⚡ Capacité déclenchée de Timeless Witness : « When ~ enters, return target card from your graveyard to your hand. »
+    Micka crée un jeton Timeless Witness.
+    La capacité de Timeless Witness se résout.
+    Aucune carte valide dans le cimetière de Micka (une carte de ton cimetière → dans ta main).
+braids → B 18 (18) | main A 1 (1)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    La capacité de Braids, Arisen Nightmare se résout.
+    ✋ Micka doit sacrifier 1 artifact or creature or enchantment or land or planeswalker(s) (effet de Braids, Arisen Nightmare).
+    Micka sacrifie Braids, Arisen Nightmare.
+    Bob ne sacrifie rien : perd 2 PV, Micka pioche une carte (Braids, Arisen Nightmare).
+fabricate → A[Marionette Master, Servo, Servo, Servo] B[]
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Marionette Master sans payer son coût.
+    Marionette Master se résout et arrive sur le champ de bataille.
+    Micka crée 3 jetons Servo.
+    Fabrication : 3 Servo(s) 1/1 pour Marionette Master.
+chalice → charge 2 (2)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Everflowing Chalice avec kicker — engage : Forest, Forest, Forest, Forest.
+    Everflowing Chalice se résout et arrive sur le champ de bataille.
+aurelia → combats en plus 0 (1) | B 17 PV (14)
+    Aucun bloqueur possible.
+    ⚔ Blessures de combat :
+    • Aurelia, the Warleader → Bob : 3
+    Micka : 20 PV.
+    Bob : 20 − 3 (Aurelia, the Warleader) = 17 PV.
+    — Tour 4 : Bob —
+windfall → mains A 3 B 3 (3 3)
+    Bob rejoint la partie.
+    Micka lance Windfall sans payer son coût.
+    Windfall se résout.
+    Micka défausse sa main (1 carte(s)).
+    Bob défausse sa main (3 carte(s)).
+    Chaque joueur pioche 3 carte(s).
+kalitas → Elfes exile | A[Kalitas, Traitor of Ghet, Zombie] B[]
+    Micka lance Lightning Bolt sans payer son coût.
+    🎯 Cibles de Lightning Bolt : Llanowar Elves.
+    Lightning Bolt se résout.
+    Llanowar Elves est détruite (blessures mortelles).
+    Llanowar Elves est exilée au lieu d'aller au cimetière (Kalitas, Traitor of Ghet).
+    Micka crée un jeton Zombie.
+blightsteel → bibliothèque B : Blightsteel Colossus | cimetière : 
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Blightsteel Colossus est mélangée dans la bibliothèque de son propriétaire au lieu d'aller au cimetière (Blightsteel Colossus).
+restInPeace → Elfes exile | Bolt Lightning Bolt
+    Micka lance Lightning Bolt sans payer son coût.
+    🎯 Cibles de Lightning Bolt : Llanowar Elves.
+    Lightning Bolt se résout.
+    Lightning Bolt est exilée au lieu d'aller au cimetière (Rest in Peace).
+    Llanowar Elves est détruite (blessures mortelles).
+    Llanowar Elves est exilée au lieu d'aller au cimetière (Rest in Peace).
+danse → A[Grizzly Bears] B[] | cimetières A Danse Macabre B Hill Giant
+    ✋ Micka doit sacrifier 1 creature(s) (effet de Danse Macabre).
+    ✋ Bob doit sacrifier 1 creature(s) (effet de Danse Macabre).
+    Micka sacrifie Grizzly Bears.
+    Bob sacrifie Hill Giant.
+    🎲 Micka lance un d20 : 12 + 2 = 14 (Danse Macabre).
+    Grizzly Bears arrive sur le champ de bataille sous le contrôle de Micka.

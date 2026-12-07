@@ -2906,5 +2906,22 @@ t('They Came from the Pipes : manifest dread manifeste la carte choisie', () => 
     : `face cachée=${fd.length}${fd[0] ? ' (choisie=' + (fd[0].id === c1) + ')' : ''}, autre au cimetière=${gyIds.includes(c2)}`;
 });
 
+// 218. Evendo : jouer une carte exilée avec lui
+t('Evendo Brushrazer : carte exilée avec lui jouable après un sacrifice', () => {
+  function essai(sac) {
+    const s = H.game(db);
+    const ev = H.add(s, 'A', k('Evendo Brushrazer'), 'battlefield');
+    const sp = H.add(s, 'A', k('Grizzly Bears'), 'exile');
+    s.cards[ev].linkedExile = [sp];
+    if (sac) s.players.A.sacNTn = s.turn.n;
+    const l1 = H.add(s, 'A', k('Forest'), 'battlefield'), l2 = H.add(s, 'A', k('Forest'), 'battlefield'), l3 = H.add(s, 'A', k('Forest'), 'battlefield');
+    for (const l of [l1, l2, l3]) H.act(s, 'A', { type: 'tapMana', id: l });
+    H.act(s, 'A', { type: 'cast', id: sp });
+    return H.zone(s, sp) !== 'exile';
+  }
+  const avec = essai(true), sans = essai(false);
+  return avec && !sans ? true : `avec sacrifice=${avec} (attendu vrai), sans=${sans} (attendu faux)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

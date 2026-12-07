@@ -1,0 +1,369 @@
+# Cartes des decks publiés non entièrement gérées
+
+- Deck Murs : Arcades, the Strategist (Micka) : 81/85 cartes entièrement gérées
+- Test 1 (Diam) : 56/78 cartes entièrement gérées
+- Dragon (Ali’) : 87/100 cartes entièrement gérées
+- Kratos God Of War (Thony) : 36/65 cartes entièrement gérées
+- Brago (Yuuki) : 68/80 cartes entièrement gérées
+- Jace (Yuuki) : 72/90 cartes entièrement gérées
+- Tinybones - Discard (Micka) : 59/73 cartes entièrement gérées
+- Captain América (Micka) : 74/93 cartes entièrement gérées
+- Solo Leveling : Sefris (Micka) : 84/93 cartes entièrement gérées
+- Kelsien - Dégâts Mortels (Micka) : 59/83 cartes entièrement gérées
+- Pokémon : Dragons (Micka) : 82/96 cartes entièrement gérées
+- Jin Sakai (Micka) : 73/89 cartes entièrement gérées
+- Killian, mentor décisif (Micka) : 68/85 cartes entièrement gérées
+- Nin, l'artiste en souffrances (Micka) : 60/74 cartes entièrement gérées
+- Tantine Ool : -1/-1 (Micka) : 72/91 cartes entièrement gérées
+- Roi des rats - Tribal rat (Micka) : 43/49 cartes entièrement gérées
+- Edea, Possessed Sorceress (Micka) : 74/88 cartes entièrement gérées
+- Rivaz of the claw (Drakrys) : 73/84 cartes entièrement gérées
+- Arachne, fille d'Ungoliant (Yuuki) : 67/79 cartes entièrement gérées
+- Liesa (Yuuki) : 72/80 cartes entièrement gérées
+- Galea, Kindler of Hope (Drakrys) : 63/76 cartes entièrement gérées
+- Yuriko* (Thony) : 57/78 cartes entièrement gérées
+- Kadina, sorcière ondoyante - Tribal mue (Micka) : 64/89 cartes entièrement gérées
+- Juri, maître de la Revue (Micka) : 72/88 cartes entièrement gérées
+- Coquefoyer, la Semence de monde (Micka) : 75/92 cartes entièrement gérées
+
+## Détail (339 cartes)
+
+- **Acererak the Archlich** : à la main : [déclencheur] if you haven't completed Tomb of Annihilation, return Acererak to its owner's hand and venture into the dungeon ; à la main : [déclencheur] for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a creature of their choice
+- **Aclazotz, Deepest Betrayal // Temple of the Dead** : à la main : [déclencheur] for each opponent who can't, you draw a card
+- **Ad Nauseam** : à la main : you lose life equal to its mana value ; à la main : repeat this process any number of times
+- **Agitator Ant** : à la main : [déclencheur] each player may put two +1/+1 counters on a creature they control ; à la main : [déclencheur] goad each creature that had counters put on it this way
+- **Ajani Unrelenting** : à la main : [capacité] discard your hand ; à la main : [capacité] draw a card for each creature you control ; à la main : [capacité] CARDNAME deals 4 damage to each creature except for tokens you control ; déclencheur non compris : Whenever you activate a loyalty ability, create a 2/2 colorless Wizard Soldier creature token named Cadet. ; pas de script Forge
+- **Akiri, Fearless Voyager** : à la main : [capacité] unattach an Equipment from a creature you control ; à la main : [capacité] tap that creature and it gains indestructible until end of turn
+- **Alexios, Deimos of Kosmos** : ligne non comprise : CARDNAME attacks each combat if able, can't be sacrificed, and can't attack its owner.
+- **All Will Be One** : déclencheur non compris : Whenever you put one or more counters on a permanent or player, CARDNAME deals that much damage to target opponent, creature an opponent controls, or planeswalker an opponent controls.
+- **All-Out Assault** : à la main : [déclencheur] if it's your main phase, there is an additional combat phase after this phase followed by an additional main phase ; à la main : [déclencheur] when you next attack this turn, untap each creature you control
+- **Anger** : ligne non comprise : As long as CARDNAME is in your graveyard and you control a Mountain, creatures you control have haste.
+- **Approach of the Second Sun** : à la main : if CARDNAME was cast from your hand and you've cast another spell named CARDNAME this game, you win the game ; à la main : otherwise, put CARDNAME into its owner's library seventh from the top
+- **Arachnogenesis** : à la main : prevent all combat damage that would be dealt this turn by non-Spider creatures
+- **Arcane Adaptation** : ligne non comprise : Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.
+- **Arcane Lighthouse** : à la main : [capacité] until end of turn, creatures your opponents control lose hexproof and shroud and can't have hexproof or shroud
+- **Arcbond** : à la main : choose target creature ; à la main : whenever that creature is dealt damage this turn, it deals that much damage to each other creature ; à la main : each player
+- **Archfiend of Despair** : à la main : [déclencheur] each opponent loses life equal to the life that player lost this turn
+- **Archway of Innovation** : à la main : [capacité] the next spell you cast this turn has improvise
+- **Ardenn, Intrepid Archaeologist** : à la main : [déclencheur] attach any number of Auras and Equipment you control to target permanent or player
+- **Armored Skyhunter** : à la main : [déclencheur] if an Equipment is put onto the battlefield this way, you may attach it to a creature you control ; à la main : [déclencheur] put the rest of those cards on the bottom of your library in a random order
+- **Ashcoat of the Shadow Swarm** : à la main : [déclencheur] other Rats you control get +0/+0 until end of turn ; à la main : [déclencheur] other Rats you control get +0/+0 until end of turn
+- **Auntie Ool, Cursewretch** : déclencheur non compris : Whenever one or more -1/-1 counters are put on a creature, draw a card if you control that creature. If you don't control it, its controller loses 1 life. ; ligne non comprise : Ward—Blight 2.
+- **Avatar Roku, Firebender** : à la main : [déclencheur] until end of combat, you don't lose this mana as steps end
+- **Balefire Dragon** : à la main : [déclencheur] it deals that much damage to each creature that player controls
+- **Baleful Mastery** : à la main : pay {1}{B} rather than pay CARDNAME's mana cost
+- **Bandit's Talent** : à la main : [déclencheur] if that player has one or fewer cards in hand, they lose 2 life ; à la main : [déclencheur] draw an additional card for each opponent who has one or fewer cards in hand ; à la main : [déclencheur] each opponent discards two cards unless they discard a nonland card
+- **Bant Charm** : à la main : put target creature on the bottom of its owner's library
+- **Battlemage's Bracers** : déclencheur non compris : Whenever an ability of equipped creature is activated, if it isn't a mana ability, you may pay {1}. If you do, copy that ability. You may choose new targets for the copy.
+- **Become Anonymous** : à la main : cloak those cards ; à la main : they enter tapped
+- **Bite Down** : à la main : target creature you control deals 1 damage to target creature or planeswalker you don't control
+- **Blazing Sunsteel** : ligne non comprise : Equipped creature gets +1/+0 for each opponent you have.
+- **Bloodsoaked Champion** : à la main : [capacité] activate only if you attacked this turn
+- **Bothersome Quasit** : ligne non comprise : Goaded creatures your opponents control can't block.
+- **Bounty Board** : à la main : [déclencheur] each of its controller's opponents draws a card and gains 2 life
+- **Braids, Arisen Nightmare** : à la main : [déclencheur] sacrifice an artifact, creature, enchantment, land, or planeswalker ; à la main : [déclencheur] each opponent may sacrifice a permanent of their choice that shares a card type with it ; à la main : [déclencheur] for each opponent who doesn't, that player loses 2 life
+- **Breena, the Demagogue** : déclencheur non compris : Whenever a player attacks one of your opponents, if that opponent has more life than another of your opponents, that attacking player draws a card and you put two +1/+1 counters on a creature you control.
+- **Brine Elemental** : à la main : [déclencheur] each opponent skips their next untap step
+- **Bruenor Battlehammer** : ligne non comprise : Each creature you control gets +2/+0 for each Equipment attached to it. ; ligne non comprise : You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn.
+- **Caduceus, Staff of Hermes** : ligne non comprise : As long as you have 30 or more life, equipped creature gets +5/+5 and has indestructible and "Prevent all damage that would be dealt to CARDNAME."
+- **Captain America, First Avenger** : à la main : [capacité] he deals damage equal to that Equipment's mana value divided as you choose among one, two, or three targets ; ligne non comprise : ... Catch — At the beginning of combat on your turn, attach up to one target Equipment you control to CARDNAME.
+- **Careful Cultivation** : ligne non comprise : As long as enchanted permanent is a creature, it gets +1/+3 and has reach and "{T}: Add {G}{G}."
+- **Cavern-Hoard Dragon** : à la main : [déclencheur] you create a Treasure token for each artifact that player controls
+- **Cephalid Facetaker** : à la main : [déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's 1/4 and has "CARDNAME can't be blocked."
+- **Chain of Smog** : à la main : that player may copy CARDNAME and may choose a new target for that copy
+- **Chains of Mephistopheles** : ligne non comprise : If a player would draw a card except the first one they draw in each of their draw steps, that player discards a card instead. If the player discards a card this way, they draw a card. If the player doesn't discard a card this way, they mill a card.
+- **Chainweb Aracnir** : à la main : [déclencheur] it deals 1 damage to target creature with flying an opponent controls ; ligne non comprise : CARDNAME escapes with three +1/+1 counters on it.
+- **Chaos Shrine's Black Crystal** : à la main : [déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it
+- **Chart a Course** : à la main : discard a card unless you attacked this turn
+- **Chrome Mox** : à la main : [déclencheur] exile a nonartifact, nonland card from your hand
+- **Cloud, Midgar Mercenary** : ligne non comprise : As long as CARDNAME is equipped, if a triggered ability of CARDNAME or an Equipment attached to it triggers, that ability triggers an additional time.
+- **Colossus Hammer** : ligne non comprise : Equipped creature gets +10/+10 and loses flying.
+- **Commander's Plate** : ligne non comprise : Equipped creature gets +3/+3 and has protection from each color that's not in your commander's color identity.
+- **Conduit of Worlds** : à la main : [capacité] choose target nonland permanent card in your graveyard ; à la main : [capacité] if you haven't cast a spell this turn, you may cast that card ; à la main : [capacité] you can't cast additional spells this turn
+- **Conjurer's Closet** : à la main : [déclencheur] return that card to the battlefield under your control
+- **Cool but Rude** : déclencheur non compris : Whenever you discard a card, this Class deals 2 damage to each opponent. ; déclencheur non compris : When this Class becomes level 3, search your library for a card, put it into your hand, shuffle, then discard a card at random.
+- **Corrupted Shapeshifter** : ligne non comprise : As CARDNAME enters, it becomes your choice of a 3/3 creature with flying, a 2/5 creature with vigilance, or a 0/12 creature with defender.
+- **Court of Ambition** : à la main : [déclencheur] each opponent loses 3 life unless they discard a card ; à la main : [déclencheur] if you're the monarch, instead each opponent loses 6 life unless they discard two cards
+- **Crackling Doom** : à la main : each opponent sacrifices a creature with the greatest power among creatures that player controls
+- **Crypt Rats** : à la main : [capacité] each player ; à la main : [capacité] spend only black mana on X
+- **Cult Conscript** : à la main : [capacité] activate only if a non-Skeleton creature died under your control this turn
+- **Curse of Opulence** : déclencheur non compris : Whenever enchanted player is attacked, create a Gold token. Each opponent attacking that player does the same.
+- **Cursed Mirror** : ligne non comprise : As CARDNAME enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste.
+- **Dakmor Salvage** : ligne non comprise : Dredge 2
+- **Damping Sphere** : ligne non comprise : If a land is tapped for two or more mana, it produces {C} instead of any other type and amount. ; ligne non comprise : Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn.
+- **Dark Deal** : à la main : each player draws that many cards minus one
+- **Darksteel Angel** : ligne non comprise : You can't lose the game and your opponents can't win the game. ; ligne non comprise : Creatures you control can't have -1/-1 counters put on them. ; pas de script Forge
+- **Dawnhand Dissident** : ligne non comprise : During your turn, you may cast creature spells from among cards you own exiled with CARDNAME by removing three counters from among creatures you control in addition to paying their other costs.
+- **Daxos the Returned** : à la main : [capacité] create a white and black Spirit enchantment creature token ; à la main : [capacité] it has "CARDNAME's power and toughness are each equal to the number of experience counters you have."
+- **Dead of Winter** : à la main : all nonsnow creatures get -0/-0 until end of turn
+- **Deadly Tempest** : à la main : each player loses life equal to the number of creatures they controlled that were destroyed this way
+- **Death Kiss** : à la main : [déclencheur] double its power until end of turn ; à la main : [capacité] monstrosity X
+- **Deathmist Raptor** : à la main : [déclencheur] return CARDNAME from your graveyard to the battlefield face up or face down
+- **Don Andres, the Renegade** : ligne non comprise : Each creature you control but don't own gets +2/+2, has menace and deathtouch, and is a Pirate in addition to its other types.
+- **Donna Noble** : déclencheur non compris : Whenever CARDNAME or a creature it's paired with is dealt damage, CARDNAME deals that much damage to target opponent. ; ligne non comprise : Doctor's companion
+- **Doom Weaver** : ligne non comprise : As long as CARDNAME is paired with another creature, each of those creatures has "When CARDNAME dies, draw cards equal to its power."
+- **Dragonlord Ojutai** : ligne non comprise : CARDNAME has hexproof as long as it's untapped.
+- **Dragonstorm Globe** : ligne non comprise : Each Dragon you control enters with an additional +1/+1 counter on it.
+- **Drakuseth, Maw of Flames** : à la main : [déclencheur] CARDNAME deals 4 damage to any target and 3 damage to each of up to two other targets
+- **Dream Chisel** : ligne non comprise : Face-down creature spells you cast cost {1} less to cast.
+- **Dungeon Delver** : ligne non comprise : Commander creatures you own have "Room abilities of dungeons you own trigger an additional time."
+- **Edea, Possessed Sorceress** : déclencheur non compris : Whenever a creature you control but don't own dies, return it to the battlefield under its owner's control and you draw a card.
+- **Eidolon of Countless Battles** : ligne non comprise : Bestow {2}{W}{W}
+- **Eldritch Evolution** : à la main : put that card onto the battlefield
+- **Ellywick Tumblestrum** : à la main : [capacité] if it's legendary, you gain 3 life ; à la main : [capacité] you get an emblem with "Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed."
+- **Elspeth Conquers Death** : ligne non comprise : I — Exile target permanent an opponent controls with mana value 3 or greater. ; ligne non comprise : II — Noncreature spells your opponents cast cost {2} more to cast until your next turn. ; ligne non comprise : III — Return target creature or planeswalker card from your graveyard to the battlefield. Put a +1/+1 counter or a loyalty counter on it.
+- **Entropic Battlecruiser** : déclencheur non compris : Whenever this Spacecraft attacks, each opponent discards a card. Each opponent who can't loses 3 life.
+- **Ephemerate** : à la main : return it to the battlefield under its owner's control ; à la main : rebound
+- **Eriette of the Charmed Apple** : ligne non comprise : Each creature that's enchanted by an Aura you control can't attack you or planeswalkers you control.
+- **Etrata, Deadly Fugitive** : à la main : [déclencheur] cloak the top card of that player's library ; ligne non comprise : Face-down creatures you control have "{2}{U}{B}: Turn CARDNAME face up. If you can't, exile it, then you may cast the exiled card without paying its mana cost."
+- **Evendo Brushrazer** : ligne non comprise : During your turn, as long as you've sacrificed a nontoken permanent this turn, you may play cards exiled with CARDNAME.
+- **Eventide's Shadow** : à la main : remove any number of counters from among permanents on the battlefield ; à la main : you draw cards ; à la main : lose life equal to the number of counters removed this way
+- **Expressive Iteration** : à la main : put one of them into your hand, put one of them on the bottom of your library ; à la main : exile one of them
+- **Extinction Event** : à la main : choose odd or even ; à la main : exile each creature with mana value of the chosen quality
+- **Eye of Nidhogg** : ligne non comprise : Enchanted creature is a black Dragon with base power and toughness 4/2, has flying and deathtouch, and is goaded.
+- **Fable of the Mirror-Breaker // Reflection of Kiki-Jiki** : ligne non comprise : I — Create a 2/2 red Goblin Shaman creature token with "Whenever CARDNAME attacks, create a Treasure token." ; ligne non comprise : II — You may discard up to two cards. If you do, draw that many cards. ; ligne non comprise : III — Exile this Saga, then return it to the battlefield transformed under your control.
+- **Fallen Shinobi** : à la main : [déclencheur] that player exiles the top two cards of their library ; à la main : [déclencheur] until end of turn, you may play those cards without paying their mana costs
+- **Famished Worldsire** : à la main : [déclencheur] put any number of land cards from among them onto the battlefield tapped ; ligne non comprise : Devour land 3
+- **Fatal Grudge** : à la main : each opponent chooses a permanent they control that shares a card type with the sacrificed permanent and sacrifices it
+- **Feywild Caretaker** : à la main : [déclencheur] if you have the initiative, create a 1/1 blue Faerie Dragon creature token with flying
+- **Field of Ruin** : à la main : [capacité] each player shuffles
+- **Field of the Dead** : déclencheur non compris : Whenever CARDNAME or another land you control enters, if you control seven or more lands with different names, create a 2/2 black Zombie creature token.
+- **Fighter Class** : à la main : [déclencheur] up to one target creature blocks it this combat if able
+- **Find the Path** : ligne non comprise : Enchanted land has "{T}: Add {G}{G}."
+- **Flickering Ward** : ligne non comprise : Enchanted creature has protection from the chosen color. This effect doesn't remove CARDNAME.
+- **Forge Anew** : ligne non comprise : During your turn, you may activate equip abilities any time you could cast an instant. ; ligne non comprise : You may pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns.
+- **Fury** : à la main : [déclencheur] it deals 4 damage divided as you choose among any number of target creatures and/or planeswalkers ; ligne non comprise : Evoke—Exile a red card from your hand.
+- **Garland, Royal Kidnapper** : déclencheur non compris : Whenever an opponent becomes the monarch, gain control of target creature that player controls for as long as they're the monarch. ; ligne non comprise : Creatures you control but don't own get +2/+2 and can't be sacrificed.
+- **Gemstone Caverns** : ligne non comprise : If CARDNAME is in your opening hand and you're not the starting player, you may begin the game with CARDNAME on the battlefield with a luck counter on it. If you do, exile a card from your hand.
+- **Generous Patron** : à la main : [déclencheur] support 2
+- **Geyadrone Dihada** : ligne non comprise : Protection from permanents with corruption counters on them
+- **Ghalta the Immovable** : ligne non comprise : Each creature you control with toughness greater than its power assigns combat damage equal to its toughness rather than its power.
+- **Ghastly Conscription** : à la main : exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile ; à la main : manifest those cards
+- **Gift of Doom** : ligne non comprise : Morph—Sacrifice another creature. ; ligne non comprise : As CARDNAME is turned face up, you may attach it to a creature.
+- **Glacial Chasm** : ligne non comprise : Cumulative upkeep—Pay 2 life.
+- **Glissa Sunslayer** : à la main : [déclencheur] remove up to three counters from target permanent
+- **God-Eternal Bontu** : à la main : [déclencheur] put her into her owner's library third from the top
+- **Gogo, Master of Mimicry** : à la main : [capacité] copy target activated or triggered ability you control X times ; à la main : [capacité] this ability can't be copied and X can't be 0
+- **Grafdigger's Cage** : ligne non comprise : Creature cards in graveyards and libraries can't enter the battlefield.
+- **Grasp of Fate** : à la main : [déclencheur] for each opponent, exile up to one target nonland permanent that player controls until CARDNAME leaves the battlefield
+- **Grenzo, Havoc Raiser** : à la main : [déclencheur] goad target creature that player controls ; à la main : [déclencheur] spend mana as though it were mana of any color to cast that spell
+- **Gut, True Soul Zealot** : à la main : [déclencheur] sacrifice another creature or an artifact
+- **Halvar, God of Battle // Sword of the Realms** : ligne non comprise : Creatures you control that are enchanted or equipped have double strike.
+- **Hama Pashar, Ruin Seeker** : ligne non comprise : Room abilities of dungeons you own trigger an additional time.
+- **Hateful Eidolon** : déclencheur non compris : Whenever an enchanted creature dies, draw a card for each Aura you controlled that was attached to it.
+- **Hauntwoods Shrieker** : à la main : [capacité] reveal target face-down permanent ; à la main : [capacité] if it's a creature card, you may turn it face up
+- **Hearthhull, the Worldseed** : déclencheur non compris : Whenever you sacrifice a land, each opponent loses 2 life.
+- **Helm of Obedience** : à la main : [capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first ; à la main : [capacité] if one or more creature cards were put into that graveyard this way, sacrifice CARDNAME ; à la main : [capacité] put one of them onto the battlefield under your control ; à la main : [capacité] X can't be 0
+- **Hoarding Broodlord** : à la main : [déclencheur] for as long as that card remains exiled, you may play it
+- **Humble Defector** : à la main : [capacité] target opponent gains control of CARDNAME
+- **Hunter's Blowgun** : ligne non comprise : Equipped creature has deathtouch during your turn. Otherwise, it has reach.
+- **Hunter's Insight** : à la main : choose target creature you control ; à la main : whenever that creature deals combat damage to a player or planeswalker this turn, draw that many cards
+- **Illusionist's Bracers** : déclencheur non compris : Whenever an ability of equipped creature is activated, if it isn't a mana ability, copy that ability. You may choose new targets for the copy.
+- **Imoen, Mystic Trickster** : à la main : [déclencheur] if you have the initiative, draw a card ; à la main : [déclencheur] draw another card if you've completed a dungeon
+- **Imp's Mischief** : à la main : you lose life equal to that spell's mana value
+- **Imprisoned in the Moon** : ligne non comprise : Enchanted permanent is a colorless land with "{T}: Add {C}" and loses all other card types and abilities.
+- **Improvisation Capstone** : à la main : exile cards from the top of your library until you exile cards with total mana value 4 or greater ; à la main : paradigm
+- **Impulsive Pilferer** : ligne non comprise : Encore {3}{R}
+- **Infinite Coursework** : ligne non comprise : Enchanted creature loses all abilities and doesn't untap during its controller's untap step.
+- **Ink-Eyes, Servant of Oni** : à la main : [déclencheur] put target creature card from that player's graveyard onto the battlefield under your control
+- **Inkshield** : à la main : prevent all combat damage that would be dealt to you this turn ; à la main : for each 1 damage prevented this way, create a 2/1 white and black Inkling creature token with flying
+- **Inventory Management** : à la main : for each Aura and Equipment you control, you may attach it to a creature you control
+- **Ixidron** : ligne non comprise : As CARDNAME enters, turn all other nontoken creatures face down.
+- **Iymrith, Desert Doom** : ligne non comprise : CARDNAME has ward {4} as long as it's untapped.
+- **Jin Sakai, Ghost of Tsushima** : à la main : [déclencheur] if no other creatures are attacking that player, choose one — ; à la main : [déclencheur] • Standoff — It gains double strike until end of turn ; à la main : [déclencheur] • Ghost — It can't be blocked this turn
+- **Kadena's Silencer** : à la main : [déclencheur] counter all abilities your opponents control
+- **Kaito, Bane of Nightmares** : à la main : [capacité] draw a card for each opponent who lost life this turn
+- **Kamiz, Obscura Oculus** : à la main : [déclencheur] target attacking creature can't be blocked this turn ; à la main : [déclencheur] choose another attacking creature with lesser power ; à la main : [déclencheur] that creature gains double strike until end of turn
+- **Karumonix, the Rat King** : à la main : [déclencheur] put the revealed cards into your hand ; ligne non comprise : Other Rats you control have toxic 1.
+- **Kazuul, Tyrant of the Cliffs** : déclencheur non compris : Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}.
+- **Kelsien, the Plague** : à la main : [capacité] CARDNAME deals 1 damage to target creature you don't control ; à la main : [capacité] when that creature dies this turn, you get an experience counter
+- **Kethek, Crucible Goliath** : à la main : [déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature card with lesser mana value, put it onto the battlefield
+- **Khan, Vengeful Heart** : à la main : [déclencheur] sacrifice another creature or artifact
+- **Kher Keep** : à la main : [capacité] create a 0/1 red Kobold creature token named Kobolds of CARDNAME
+- **Kheru Spellsnatcher** : à la main : [déclencheur] if that spell is countered this way, exile it instead of putting it into its owner's graveyard ; à la main : [déclencheur] cast that card without paying its mana cost for as long as it remains exiled
+- **Khârn the Betrayer** : déclencheur non compris : When you lose control of CARDNAME, draw two cards. ; ligne non comprise : The Betrayer — If damage would be dealt to CARDNAME, prevent that damage and an opponent of your choice gains control of it.
+- **Killian, Ink Duelist** : ligne non comprise : Spells you cast that target a creature cost {2} less to cast.
+- **Kindred Dominance** : à la main : destroy all creatures that aren't of the chosen type
+- **Kiora, the Rising Tide** : à la main : [déclencheur] if there are seven or more cards in your graveyard, you may create Scion of the Deep, a legendary 8/8 blue Octopus creature token
+- **Knight of the White Orchid** : à la main : [déclencheur] if an opponent controls more lands than you, you may search your library for a Plains card, put it onto the battlefield
+- **Komainu Battle Armor** : à la main : [déclencheur] goad each creature that player controls
+- **Koth, the Geomancer** : à la main : [déclencheur] if that land is a Mountain, add {R} ; pas de script Forge
+- **Kulrath Knight** : ligne non comprise : Creatures your opponents control with counters on them can't attack or block.
+- **Lagomos, Hand of Hatred** : à la main : [capacité] activate only if five or more creatures died this turn
+- **Lasting Tarfire** : à la main : [déclencheur] if you put a counter on a creature this turn, CARDNAME deals 2 damage to each opponent
+- **Leyline of Transformation** : ligne non comprise : Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.
+- **Light-Paws, Emperor's Voice** : à la main : [déclencheur] if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura and with a different name than each Aura you control, put that card onto the battlefield attached to CARDNAME
+- **Likeness Looter** : à la main : [capacité] CARDNAME becomes a copy of target creature card in your graveyard with mana value X, except it has flying and this ability
+- **Liliana of the Veil** : à la main : [capacité] separate all permanents target player controls into two piles ; à la main : [capacité] that player sacrifices all permanents in the pile of their choice
+- **Lion Sash** : ligne non comprise : Equipped creature gets +1/+1 for each +1/+1 counter on CARDNAME.
+- **Lord Windgrace** : à la main : [capacité] destroy up to six target nonland permanents
+- **Lozhan, Dragons' Legacy** : à la main : [déclencheur] CARDNAME deals damage equal to that spell's mana value to any target that isn't a commander
+- **Maha, Its Feathers Night** : ligne non comprise : Ward—Discard a card.
+- **Malcolm, Alluring Scoundrel** : à la main : [déclencheur] if there are four or more chorus counters on CARDNAME, you may cast the discarded card without paying its mana cost
+- **Mana Drain** : à la main : at the beginning of your next main phase, add an amount of {C} equal to that spell's mana value
+- **Mantle of the Ancients** : à la main : [déclencheur] return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creature ; ligne non comprise : Enchanted creature gets +1/+1 for each Aura and Equipment attached to it.
+- **Mari, the Killing Quill** : ligne non comprise : Assassins, Mercenaries, and Rogues you control have deathtouch and "Whenever CARDNAME deals combat damage to a player, you may remove a hit counter from a card that player owns in exile. If you do, draw a card and create two Treasure tokens."
+- **Martial Coup** : à la main : if X is 5 or more, destroy all other creatures
+- **Massacre** : à la main : if an opponent controls a Plains ; à la main : you control a Swamp, you may cast CARDNAME without paying its mana cost
+- **Master's Rebuke** : à la main : target creature you control deals 1 damage to target creature or planeswalker you don't control
+- **Mathas, Fiend Seeker** : à la main : [déclencheur] put a bounty counter on target creature an opponent controls ; à la main : [déclencheur] for as long as that creature has a bounty counter on it, it has "When CARDNAME dies, each opponent draws a card and gains 2 life."
+- **Maximum Carnage** : ligne non comprise : I — Until your next turn, each creature attacks each combat if able and attacks a player other than you if able. ; ligne non comprise : II — Add {R}{R}{R}. ; ligne non comprise : III — This Saga deals 5 damage to each opponent.
+- **Melira, Sylvok Outcast** : ligne non comprise : Creatures your opponents control lose infect.
+- **Memnarch, the Warden** : à la main : [déclencheur] draw a card for each artifact you control ; pas de script Forge
+- **Memory Deluge** : à la main : put two of them into your hand and the rest on the bottom of your library in a random order
+- **Mercurial Spelldancer** : à la main : [déclencheur] remove two oil counters from it ; à la main : [déclencheur] when you next cast an instant or sorcery spell this turn, copy that spell
+- **Midnight Clock** : déclencheur non compris : When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME.
+- **Mikaeus, the Unhallowed** : ligne non comprise : Other non-Human creatures you control get +1/+1 and have undying.
+- **Minthara, Merciless Soul** : ligne non comprise : CARDNAME has ward {X}, where X is the number of experience counters you have.
+- **Mischievous Quanar** : à la main : [capacité] turn CARDNAME face down
+- **Mjölnir, Storm Hammer** : à la main : [déclencheur] CARDNAME deals damage to each opponent equal to the number of tapped creatures that opponent controls
+- **Mob Rule** : à la main : untap those creatures ; à la main : untap those creatures
+- **Molten Echoes** : à la main : [déclencheur] exile it at the beginning of the next end step
+- **Moon-Circuit Hacker** : à la main : [déclencheur] discard a card unless CARDNAME entered this turn
+- **Moraug, Fury of Akoum** : à la main : [déclencheur] if it's your main phase, there's an additional combat phase after this phase ; à la main : [déclencheur] at the beginning of that combat, untap all creatures you control ; ligne non comprise : Each creature you control gets +1/+0 for each time it has attacked this turn.
+- **Morophon, the Boundless** : ligne non comprise : Spells of the chosen type you cast cost {W}{U}{B}{R}{G} less to cast. This effect reduces only the amount of colored mana you pay.
+- **Mortuary Mire** : à la main : [déclencheur] put target creature card from your graveyard on top of your library
+- **Mox Diamond** : ligne non comprise : If CARDNAME would enter, you may discard a land card instead. If you do, put CARDNAME onto the battlefield. If you don't, put it into its owner's graveyard.
+- **Mythos of Snapdax** : à la main : each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control ; à la main : each player sacrifices the rest ; à la main : if {B}{R} was spent to cast CARDNAME, you choose the permanents for each player instead
+- **Naktamun Lorespinner // Wheel of Fortune** : à la main : [déclencheur] if a player has one or fewer cards in hand, CARDNAME becomes prepared
+- **Nashi, Moon Sage's Scion** : à la main : [déclencheur] if you cast a spell this way, pay life equal to its mana value rather than paying its mana cost
+- **Nasty End** : à la main : if the sacrificed creature was legendary, draw three cards instead
+- **Necromancy** : à la main : [déclencheur] if it's on the battlefield, it becomes an Aura with "enchant creature put onto the battlefield with CARDNAME." Put target creature card from a graveyard onto the battlefield under your control and attach CARDNAME to it ; ligne non comprise : You may cast CARDNAME as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step.
+- **Neheb, Dreadhorde Champion** : à la main : [déclencheur] discard any number of cards ; à la main : [déclencheur] draw that many cards and add that much {R}
+- **Nesting Grounds** : à la main : [capacité] move a counter from target permanent you control onto a second target permanent
+- **Nissa, Leyline Tamer** : à la main : [déclencheur] if this is the first time this ability has resolved this turn, reveal cards from the top of your library until you reveal a creature card ; à la main : [déclencheur] put that card onto the battlefield and the rest on the bottom of your library in a random order ; pas de script Forge
+- **Nurgle's Rot** : à la main : [déclencheur] you create a 1/3 black Demon creature token named Plaguebearer of Nurgle
+- **Ob Nixilis, the Ascended** : à la main : [déclencheur] destroy all tapped creatures your opponents control ; à la main : [déclencheur] you gain 1 life for each creature destroyed this way ; à la main : [déclencheur] if you gained life this turn, create a 4/4 white Angel creature token with flying ; pas de script Forge
+- **Oblivion Ring** : à la main : [déclencheur] return the exiled card to the battlefield under its owner's control
+- **Oft-Nabbed Goat** : à la main : [déclencheur] if it had one or more -1/-1 counters on it, its owner draws that many cards ; à la main : [déclencheur] each other player loses that much life ; à la main : [capacité] gain control of CARDNAME ; à la main : [capacité] only your opponents may activate this ability and only as a sorcery
+- **Omnath, Locus of the Void** : ligne non comprise : CARDNAME gets +1/+1 for each unspent mana you have. ; ligne non comprise : If you would lose unspent mana, that mana becomes colorless instead. ; pas de script Forge
+- **Opposition Agent** : ligne non comprise : You control your opponents while they're searching their libraries. ; ligne non comprise : While an opponent is searching their library, they exile each card they find. You may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them.
+- **Orochi Soul-Reaver** : à la main : [déclencheur] create a Treasure token and manifest the top card of that player's library
+- **Oubliette** : à la main : [déclencheur] target creature phases out until CARDNAME leaves the battlefield ; à la main : [déclencheur] tap that creature as it phases in this way
+- **Overlord of the Mistmoors** : ligne non comprise : Impending 4—{2}{W}{W}
+- **Overwhelming Stampede** : à la main : until end of turn, creatures you control gain trample and get +0/+0
+- **Pain for All** : à la main : [déclencheur] enchanted creature deals 1 damage to any other target
+- **Painful Truths** : à la main : converge — You draw X cards ; à la main : lose X life, where X is the number of colors of mana spent to cast CARDNAME
+- **Panoptic Projektor** : à la main : [capacité] the next face-down creature spell you cast this turn costs {3} less to cast ; ligne non comprise : If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.
+- **Patriarch's Bidding** : à la main : each player chooses a creature type ; à la main : each player returns all creature cards of a type chosen this way from their graveyard to the battlefield
+- **Persistent Constrictor** : à la main : [déclencheur] you put a -1/-1 counter on up to one target creature they control
+- **Pest Infestation** : à la main : destroy up to X target artifacts and/or enchantments ; à la main : create twice X 1/1 black and green Pest creature tokens with "When CARDNAME dies, you gain 1 life."
+- **Pithing Needle** : ligne non comprise : As CARDNAME enters, choose a card name. ; ligne non comprise : Activated abilities of sources with the chosen name can't be activated unless they're mana abilities.
+- **Plaguecrafter** : à la main : [déclencheur] each player sacrifices a creature or planeswalker of their choice ; à la main : [déclencheur] each player who can't discards a card
+- **Planetary Annihilation** : à la main : each player chooses six lands they control ; à la main : each player sacrifices the rest
+- **Printlifter Ooze** : à la main : [déclencheur] the token enters with 0 +1/+1 counters on it
+- **Promise of Loyalty** : à la main : each player puts a vow counter on a creature they control and sacrifices the rest ; à la main : each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it
+- **Puppeteer Clique** : à la main : [déclencheur] put target creature card from an opponent's graveyard onto the battlefield under your control ; à la main : [déclencheur] it gains haste ; à la main : [déclencheur] at the beginning of your next end step, exile it
+- **Puresteel Paladin** : ligne non comprise : Metalcraft — Equipment you control have equip {0} as long as you control three or more artifacts.
+- **Pyre Rhymer // Molten Tide** : ligne non comprise : CARDNAME enters prepared.
+- **Rakdos Charm** : à la main : each creature deals 1 damage to its controller
+- **Ram Through** : à la main : target creature you control deals 1 damage to target creature you don't control ; à la main : if the creature you control has trample, excess damage is dealt to that creature's controller instead
+- **Raphael's Technique** : à la main : sneak {2}{R} ; à la main : each player may discard their hand
+- **Ravenloft Adventurer** : à la main : [déclencheur] if you've completed a dungeon, defending player loses 1 life for each card they own in exile with a hit counter on it ; ligne non comprise : If a creature an opponent controls would die, instead exile it and put a hit counter on it.
+- **Reality Shift** : à la main : its controller manifests the top card of their library
+- **Reflector Mage** : à la main : [déclencheur] that creature's owner can't cast spells with the same name as that creature until your next turn
+- **Repercussion** : à la main : [déclencheur] CARDNAME deals that much damage to that creature's controller
+- **Restless Spire** : à la main : [capacité] until end of turn, CARDNAME becomes a 2/1 blue and red Elemental creature with "During your turn, CARDNAME has first strike." It's still a land
+- **Restoration Angel** : à la main : [déclencheur] return that card to the battlefield under your control
+- **Rev, Tithe Extractor** : à la main : [déclencheur] look at the top card of that player's library ; à la main : [déclencheur] exile it face down
+- **Ripples of Undeath** : à la main : [déclencheur] you may pay {1} and 3 life ; à la main : [déclencheur] put a card from among those cards into your hand
+- **Rite of Consumption** : à la main : you gain life equal to the damage dealt this way
+- **Rith, Liberated Primeval** : à la main : [déclencheur] if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying
+- **Rivaz of the Claw** : à la main : [déclencheur] it gains "When CARDNAME dies, exile it."
+- **Rune of Might** : ligne non comprise : As long as enchanted permanent is a creature, it gets +1/+1 and has trample. ; ligne non comprise : As long as enchanted permanent is an Equipment, it has "Equipped creature gets +1/+1 and has trample."
+- **Rune of Mortality** : ligne non comprise : As long as enchanted permanent is a creature, it has deathtouch. ; ligne non comprise : As long as enchanted permanent is an Equipment, it has "Equipped creature has deathtouch."
+- **Sarkhan, Soul Aflame** : à la main : [déclencheur] have CARDNAME become a copy of it until end of turn, except its name is CARDNAME and it's legendary in addition to its other types
+- **Saw in Half** : à la main : if that creature dies this way, its controller creates two tokens that are copies of that creature, except their power is half that creature's power and their toughness is half that creature's toughness ; à la main : round up each time
+- **Screaming Nemesis** : à la main : [déclencheur] it deals that much damage to any other target ; à la main : [déclencheur] if a player is dealt damage this way, they can't gain life for the rest of the game
+- **Scriv, the Obligator** : à la main : [déclencheur] create a white Aura enchantment token named Contract attached to target creature an opponent controls ; à la main : [déclencheur] the token has enchant creature and "Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents ; à la main : [déclencheur] otherwise, its controller loses 2 life." ; à la main : [déclencheur] create a white Aura enchantment token named Contract attached to target creature an opponent controls ; à la main : [déclencheur] the token has enchant creature and "Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents ; à la main : [déclencheur] otherwise, its controller loses 2 life."
+- **Scroll of Fate** : à la main : [capacité] manifest a card from your hand
+- **Scuzzback Scrounger** : à la main : [déclencheur] blight 1
+- **Seasoned Pyromancer** : à la main : [déclencheur] for each nonland card discarded this way, create a 1/1 red Elemental creature token
+- **Secrets of the Golden City** : à la main : draw three cards instead
+- **Seize the Spotlight** : à la main : each opponent chooses fame or fortune ; à la main : for each player who chose fame, gain control of a creature that player controls until end of turn ; à la main : untap those creatures and they gain haste until end of turn ; à la main : for each player who chose fortune, you draw a card
+- **Serra's Emissary** : ligne non comprise : As CARDNAME enters, choose a card type. ; ligne non comprise : You and creatures you control have protection from the chosen card type.
+- **Shay Cormac** : à la main : [capacité] permanents your opponents control lose hexproof, indestructible, protection, shroud, and ward until end of turn ; déclencheur non compris : Whenever a creature an opponent controls becomes the target of a spell or ability you control, put a bounty counter on that creature.
+- **Shelob, Child of Ungoliant** : déclencheur non compris : Whenever another creature dealt damage this turn by a Spider you controlled dies, create a token that's a copy of that creature, except it's a Food artifact with "{2}, {T}, Sacrifice CARDNAME: You gain 3 life," and it loses all other card types.
+- **Shredder, Shadow Master** : à la main : [déclencheur] for each other opponent, create a token that's a copy of CARDNAME tapped and attacking that player, except it isn't legendary ; à la main : [déclencheur] sacrifice those tokens at end of combat
+- **Silent Hallcreeper** : à la main : [déclencheur] CARDNAME becomes a copy of another target creature you control
+- **Silent-Blade Oni** : à la main : [déclencheur] look at that player's hand ; à la main : [déclencheur] cast a spell from among those cards without paying its mana cost
+- **Silver-Fur Master** : ligne non comprise : Ninjutsu abilities you activate cost {1} less to activate.
+- **Slaughter the Strong** : à la main : each player chooses any number of creatures they control with total power 4 or less ; à la main : each player sacrifices all other creatures they control
+- **Songbirds' Blessing** : à la main : [déclencheur] reveal cards from the top of your library until you reveal an Aura card ; à la main : [déclencheur] put that card onto the battlefield ; à la main : [déclencheur] if you don't, put it into your hand
+- **Soul Partition** : à la main : for as long as that card remains exiled, its owner may play it ; à la main : A spell cast by an opponent this way costs {2} more to cast
+- **Soul Shatter** : à la main : each opponent sacrifices a creature or planeswalker with the greatest mana value among creatures and planeswalkers they control
+- **Soulherder** : à la main : [déclencheur] return that card to the battlefield under its owner's control
+- **Soulless Jailer** : ligne non comprise : Permanent cards in graveyards can't enter the battlefield.
+- **Spectacular Showdown** : à la main : put a double strike counter on target creature ; à la main : goad each creature that had a double strike counter put on it this way
+- **Spit Flame** : à la main : [déclencheur] return CARDNAME from your graveyard to your hand
+- **Staff of the Storyteller** : déclencheur non compris : Whenever you create one or more creature tokens, put a story counter on CARDNAME.
+- **Staggering Insight** : ligne non comprise : Enchanted creature gets +1/+1 and has lifelink and "Whenever CARDNAME deals combat damage to a player, draw a card."
+- **Sting, the Glinting Dagger** : ligne non comprise : Equipped creature has first strike as long as it's blocking or blocked by a Goblin or Orc.
+- **Strionic Resonator** : à la main : [capacité] copy target triggered ability you control
+- **Stuffy Doll** : ligne non comprise : As CARDNAME enters, choose a player.
+- **Summon: Primal Odin** : ligne non comprise : I — Gungnir — Destroy target creature an opponent controls. ; ligne non comprise : II — Zantetsuken — CARDNAME gains "Whenever CARDNAME deals combat damage to a player, that player loses the game." ; ligne non comprise : III — Hall of Sorrow — Draw two cards. Each player loses 2 life.
+- **Sundering Eruption // Volcanic Fissure** : à la main : creatures without flying can't block this turn
+- **Sunfall** : à la main : incubate X, where X is the number of creatures exiled this way
+- **Super State** : à la main : [déclencheur] it deals that much damage to each other opponent ; ligne non comprise : Enchanted creature has base power and toughness 9/9 and has flying, first strike, trample, and haste.
+- **Swift Reconfiguration** : ligne non comprise : Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types.
+- **Tangle Wire** : à la main : [déclencheur] that player taps an untapped artifact, creature, or land they control for each fade counter on CARDNAME ; ligne non comprise : Fading 4
+- **Teferi's Puzzle Box** : à la main : [déclencheur] that player puts the cards in their hand on the bottom of their library in any order ; à la main : [déclencheur] draws that many cards
+- **Teferi, Hero of Dominaria** : à la main : [capacité] at the beginning of the next end step, untap up to two lands
+- **Tergrid, God of Fright // Tergrid's Lantern** : déclencheur non compris : Whenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that card from a graveyard onto the battlefield under your control.
+- **Terror of the Peaks** : ligne non comprise : Spells your opponents cast that target CARDNAME cost an additional 3 life to cast.
+- **The Beast, Deathless Prince** : déclencheur non compris : Whenever a creature deals combat damage to its owner, untap CARDNAME and draw a card.
+- **The Enigma Jewel // Locus of Enlightenment** : ligne non comprise : Craft with four or more nonlands with activated abilities {8}{U}
+- **The Gitrog Monster** : à la main : [déclencheur] sacrifice CARDNAME unless you sacrifice a land
+- **The Key to the Vault** : à la main : [déclencheur] look at that many cards from the top of your library ; à la main : [déclencheur] exile a nonland card from among them ; à la main : [déclencheur] cast the exiled card without paying its mana cost
+- **The Master of Lake-town** : à la main : [déclencheur] draw a card for each graveyard with seven or more cards in it
+- **The Ozolith** : à la main : [déclencheur] if it had counters on it, put those counters on CARDNAME
+- **The Pride of Hull Clade** : à la main : [capacité] until end of turn, target creature you control gets +1/+0, gains "Whenever CARDNAME deals combat damage to a player, draw cards equal to its toughness," and can attack as though it didn't have defender
+- **The Scorpion God** : à la main : [capacité] put a -1/-1 counter on another target creature
+- **The Soul Stone** : à la main : [capacité] harness CARDNAME ; ligne non comprise : ∞ — At the beginning of your upkeep, return target creature card from your graveyard to the battlefield.
+- **The Wandering Emperor** : ligne non comprise : As long as CARDNAME entered this turn, you may activate her loyalty abilities any time you could cast an instant.
+- **They Came from the Pipes** : à la main : [déclencheur] manifest dread twice
+- **Thieving Amalgam** : à la main : [déclencheur] you manifest the top card of that player's library ; déclencheur non compris : Whenever a creature you control but don't own dies, its owner loses 2 life and you gain 2 life.
+- **Thornbite Staff** : ligne non comprise : Equipped creature has "{2}, {T}: CARDNAME deals 1 damage to any target" and "Whenever a creature dies, untap CARDNAME."
+- **Thousand-Faced Shadow** : à la main : [déclencheur] if it's attacking, create a token that's a copy of another target attacking creature ; à la main : [déclencheur] the token enters tapped and attacking
+- **Thrumming Stone** : ligne non comprise : Spells you cast have ripple 4.
+- **Thunderbreak Regent** : déclencheur non compris : Whenever a Dragon you control becomes the target of a spell or ability an opponent controls, CARDNAME deals 3 damage to that player.
+- **Tiamat** : à la main : [déclencheur] if you cast it, search your library for up to five Dragon cards not named CARDNAME that each have different names, reveal them, put them into your hand
+- **Tinder Wall** : à la main : [capacité] it deals 2 damage to target creature it's blocking
+- **Tinybones, Trinket Thief** : à la main : [capacité] each opponent with no cards in hand loses 10 life
+- **Tome of Legends** : ligne non comprise : CARDNAME enters with a page counter on it.
+- **Torment of Hailfire** : à la main : repeat the following process X times ; à la main : each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card
+- **Totentanz, Swarm Piper** : à la main : [capacité] target attacking Rat you control gains deathtouch until end of turn
+- **Toxrill, the Corrosive** : ligne non comprise : Creatures you don't control get -1/-1 for each slime counter on them.
+- **Trailblazer's Torch** : à la main : [déclencheur] it deals 2 damage to each creature blocking it
+- **Training Grounds** : ligne non comprise : Activated abilities of creatures you control cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana.
+- **Triskaidekaphile** : à la main : [déclencheur] if you have exactly thirteen cards in your hand, you win the game
+- **Unstoppable Slasher** : à la main : [déclencheur] they lose half their life, rounded up
+- **Untimely Malfunction** : à la main : one or two target creatures can't block this turn
+- **Urza's Bauble** : à la main : [capacité] look at a card at random in target player's hand
+- **Urza's Saga** : ligne non comprise : I — This Saga gains "{T}: Add {C}." ; ligne non comprise : II — This Saga gains "{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'CARDNAME gets +1/+1 for each artifact you control.'" ; ligne non comprise : III — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.
+- **Valakut, the Molten Pinnacle** : à la main : [déclencheur] if you control at least five other Mountains, you may have CARDNAME deal 3 damage to any target
+- **Varchild, Betrayer of Kjeldor** : ligne non comprise : Survivors your opponents control can't block, and they can't attack you or planeswalkers you control.
+- **Vengeful Ancestor** : déclencheur non compris : Whenever a goaded creature attacks, it deals 1 damage to its controller.
+- **Vesuvan Shapeshifter** : ligne non comprise : As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down, it becomes a copy of that creature, except it has "At the beginning of your upkeep, you may turn CARDNAME face down."
+- **Vexing Bauble** : déclencheur non compris : Whenever a player casts a spell, if no mana was spent to cast it, counter that spell.
+- **Vivien, Champion of the Wilds** : à la main : [capacité] until your next turn, up to one target creature gains reach and vigilance ; à la main : [capacité] exile one face down ; à la main : [capacité] for as long as it remains exiled, you may cast it if it's a creature spell
+- **Vorpal Sword** : à la main : [capacité] until end of turn, CARDNAME gains "Whenever equipped creature deals combat damage to a player, that player loses the game."
+- **Vraska, Betrayal's Sting** : à la main : [capacité] target creature becomes a Treasure artifact with "{T}, Sacrifice CARDNAME: Add one mana of any color" and loses all other card types and abilities ; à la main : [capacité] if target player has fewer than nine poison counters, they get a number of poison counters equal to the difference
+- **Walk-In Closet // Forgotten Cellar** : à la main : [déclencheur] cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it instead
+- **Way of the Healer** : ligne non comprise : Planeswalkers you control have "[−2]: Create a 2/2 colorless Wizard Soldier creature token named Cadet. Surveil 1."
+- **Way of the Necromancer** : à la main : [déclencheur] empower Jace 2 ; à la main : [déclencheur] put a loyalty counter on each planeswalker you control ; pas de script Forge
+- **Wear // Tear** : à la main : fuse ; à la main : fuse
+- **Weathered Runestone** : ligne non comprise : Nonland permanent cards in graveyards and libraries can't enter the battlefield.
+- **Wheel of Misfortune** : à la main : each player secretly chooses a number 0 or greater ; à la main : all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way ; à la main : CARDNAME deals damage equal to the highest number to each player who chose that number ; à la main : each player who didn't choose the lowest number discards their hand
+- **Whisperwood Elemental** : à la main : [capacité] until end of turn, face-up nontoken creatures you control gain "When CARDNAME dies, manifest the top card of your library."
+- **Willbreaker** : déclencheur non compris : Whenever a creature an opponent controls becomes the target of a spell or ability you control, gain control of that creature for as long as you control CARDNAME.
+- **Winding Canyons** : à la main : [capacité] cast creature spells this turn as though they had flash
+- **Winds of Rath** : à la main : destroy all creatures that aren't enchanted
+- **Winter Moon** : ligne non comprise : Players can't untap more than one nonbasic land during their untap steps.
+- **Wizard Class** : déclencheur non compris : When this Class becomes level 2, draw two cards.
+- **Word of Command** : à la main : look at target opponent's hand and choose a card from it ; à la main : you control that player until CARDNAME finishes resolving ; à la main : the player plays that card if able ; à la main : while doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and/or to play that card ; à la main : if the chosen card is cast as a spell, you control the player while that spell is resolving
+- **World Shaper** : à la main : [déclencheur] return all land cards from your graveyard to the battlefield tapped
+- **Yedora, Grave Gardener** : à la main : [déclencheur] return it to the battlefield face down under its owner's control ; à la main : [déclencheur] it's a Forest land
+- **Zara, Renegade Recruiter** : à la main : [déclencheur] look at defending player's hand ; à la main : [déclencheur] put a creature card from it onto the battlefield under your control tapped and attacking that player or a planeswalker they control
+- **Zirda, the Dawnwaker** : ligne non comprise : Abilities you activate that aren't mana abilities cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana.
+- **Zurgo and Ojutai** : à la main : [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order ; à la main : [déclencheur] return one of those Dragons to its owner's hand ; ligne non comprise : CARDNAME has hexproof as long as it entered this turn.

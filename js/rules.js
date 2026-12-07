@@ -987,6 +987,8 @@
         out.push({ scope: 'self', p: 0, t: 0, kw: [], costLessNinjutsu: +m[1] }); // Silver-Fur Master
       } else if (/^Spells of the chosen type you cast cost \{W\}\{U\}\{B\}\{R\}\{G\} less to cast\.?(?: This effect reduces only the amount of colored mana you pay\.?)?$/i.test(l)) {
         out.push({ scope: 'self', p: 0, t: 0, kw: [], costLessColored: 'WUBRG' }); // Morophon, the Boundless
+      } else if (/^During your turn, as long as you['’]ve sacrificed a nontoken permanent this turn, you may play cards exiled with CARDNAME\.?$/i.test(l)) {
+        out.push({ scope: 'self', p: 0, t: 0, kw: [], playLinked: true, myTurn: true, needsSac: true }); // Evendo Brushrazer
       } else if (/^Evoke—/i.test(l)) {
         out.push({ scope: 'self', evokeLine: true }); // Evoke : coût alternatif déjà géré par optCosts (hAlt.evoke)
       } else if ((m = l.match(/^Abilities you activate that aren't mana abilities cost \{(\d+)\} less to activate\.?(?: This effect can't reduce the mana in that cost to less than one mana\.?)?$/i))) {
@@ -2085,6 +2087,14 @@
       const fo = rmk('foretell'); if (c.foretold && c.owner === pid && fo && s.turn && s.turn.n > c.foretold) out.push({ alt: 'foretell', via: 'prédite', cost: fo.cost });
       if (c.plotted && c.owner === pid && s.turn && s.turn.n > c.plotted && my) out.push({ alt: 'plot', via: 'préparée (plot), sans payer son coût', free: true, sorcery: true });
       if (my && c.owner !== pid && rm.stash.some((k) => (c.counters || {})[k] > 0)) out.push({ alt: 'stash', via: 'depuis l’exil (marqueur)', anyMana: true, land });
+      // « you may play cards exiled with CARDNAME » (Evendo Brushrazer)
+      for (const o of bfCards(s)) {
+        if (o.ctrl !== pid || !(o.linkedExile || []).includes(c.id)) continue;
+        const st = (info(s.db, o).statics || []).find((x) => x.playLinked); if (!st) continue;
+        if (st.myTurn && !my) continue;
+        if (st.needsSac && !(s.players[pid].sacNTn === (s.turn && s.turn.n))) continue;
+        out.push({ alt: 'linked', via: `exilée avec ${St().cardName(s, o)}` });
+      }
     } else if (loc.zone === 'library' && loc.pid === pid && loc.i === 0) {
       const ft = rm.fgTop.filter((m) => fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid }, m.fg, { card: c }));
       if (rm.topAll || (land ? rm.topLands : rm.topSpells.some((f) => matchF(s, c, f))) || ft.some((m) => !m.lifeMV)) out.push({ alt: 'top', via: 'du dessus de sa bibliothèque', land });
@@ -6829,7 +6839,9 @@
     if (s.phase !== 'game' || !s.turn || s.turn.step === 'mulligan') return;
     if (ev === 'oppdiscard') { fire(s, 'F:Discarded', ctx); fire(s, 'F:DiscardedAll', ctx); }
     if (ev === 'targeted') { fire(s, 'F:BecomesTarget', ctx); fire(s, 'F:BecomesTargetOnce', ctx); }
-    if (ev === 'F:Sacrificed') { const P = s.players[ctx.pid]; if (P && s.turn) { if (P.sacTn !== s.turn.n) { P.sacTn = s.turn.n; P.sacN = 0; } P.sacN++; } fire(s, 'F:SacrificedOnce', ctx); fire(s, 'selfSac', ctx); fire(s, 'oppSacrifice', ctx); }
+    if (ev === 'F:Sacrificed') { const P = s.players[ctx.pid]; if (P && s.turn) { if (P.sacTn !== s.turn.n) { P.sacTn = s.turn.n; P.sacN = 0; } P.sacN++;
+        if (!ctx.card || !(ctx.card.token || ctx.card.isToken)) { P.sacNTn = s.turn.n; P.sacNTN = (P.sacNTN || 0) + 1; } // Evendo : permanent non-jeton
+        } fire(s, 'F:SacrificedOnce', ctx); fire(s, 'selfSac', ctx); fire(s, 'oppSacrifice', ctx); }
     if (ev === 'F:CounterAdded') fire(s, 'counterOnAny', ctx);
     if (ev === 'oppdiscard') fire(s, 'selfDiscard', ctx);
     if (ev === 'F:Attacks' && ringLvl(s, ctx.card) >= 2) ringTrig(s, ctx.card, 'Draw a card, then discard a card.');

@@ -311,18 +311,6 @@
  },
  {
   "deck": "Coquefoyer, la Semence de monde",
-  "name": "Evendo Brushrazer",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O During your turn, as long as you've sacrificed a nontoken permanent "
- },
- {
-  "deck": "Coquefoyer, la Semence de monde",
   "name": "Moraug, Fury of Akoum",
   "nfrag": 2,
   "cats": [

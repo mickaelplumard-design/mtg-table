@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1716,
-  "pct": 98.2,
+  "okInDecks": 1717,
+  "pct": 98.3,
   "uniq": 1073,
-  "uniqOk": 1042,
-  "pctUniq": 97.1,
-  "issues": 54
+  "uniqOk": 1043,
+  "pctUniq": 97.2,
+  "issues": 53
  },
  "decks": [
   {
@@ -377,13 +377,6 @@
      "n": 1,
      "bad": [
       "M [déclencheur] cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it instead"
-     ]
-    },
-    {
-     "name": "Evendo Brushrazer",
-     "n": 1,
-     "bad": [
-      "O During your turn, as long as you've sacrificed a nontoken permanent this turn, you may play cards exiled with CARDNAME."
      ]
     },
     {
