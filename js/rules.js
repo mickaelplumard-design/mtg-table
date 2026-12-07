@@ -906,6 +906,8 @@
         out.push({ scope: 'player', noGyEnter: true }); // Soulless Jailer
       } else if (/^Players can't cast noncreature spells from graveyards or exile\.?$/i.test(l)) {
         out.push({ scope: 'player', noGyCast: true }); // Soulless Jailer
+      } else if ((m = l.match(/^Equipped creature has ([a-z ]+?) as long as it's blocking or blocked by ([^.]+)\.?$/i))) {
+        out.push({ scope: 'att', kw: [m[1].toLowerCase()], condBlocking: m[2].split(/or|,/).map((x) => x.trim()).filter(Boolean) }); // Sting, the Glinting Dagger
       } else if ((m = l.match(/^As long as you have (\d+) or more life, equipped creature gets \+(\d+)\/\+(\d+) and has ([a-z]+)(?: and "([^"]*)")?\.?$/i))) {
         out.push({ scope: 'att', p: +m[2], t: +m[3], kw: [m[4].toLowerCase()], minLife: +m[1], preventAll: /^prevent all damage/i.test(m[5] || '') }); // Caduceus, Staff of Hermes
       } else if (/^Equipped creature gets \+(\d+)\/\+(\d+) and has protection from each color that's not in your commander's color identity\.?$/i.test(l)) {
@@ -1332,7 +1334,10 @@
   function giveProt(c, cols, perm) { const add = {}; for (const x of cols) if (x) add['pro:' + x] = true; if (perm) c.permKw = Object.assign({}, c.permKw, add); else c.kwTemp = Object.assign({}, c.kwTemp, add); }
   // Détacher un équipement / une aura de son porteur (Akiri, « unattach »)
   function ldetach(s, pid, c) { if (!c) return; const host = c.attachedTo && s.cards[c.attachedTo]; c.attachedTo = null; L(s, pid, `§0 est détaché${host ? ' de §1' : ''}.`, host ? [c.key, host.key] : [c.key]); }
-  function kwOf(s, c) { const lk = {}; for (const m of c.lmods || []) for (const k of m.kw || []) lk[k] = true; for (const k in c.counters || {}) if (c.counters[k] > 0 && KW.includes(k)) lk[k] = true; /* marqueurs mot-clé (122.1b) */ return Object.assign({}, info(s.db, c).kw, fx(s, c).kw, c.permKw || {}, lk, c.kwTemp || {}); }
+  function kwOf(s, c) {
+    const lk = {}; for (const m of c.lmods || []) for (const k of m.kw || []) lk[k] = true;
+    // Mots-clés accordés par une statique de texte (équipement, aura) : lus via fx(); FX_IN évite la récursion
+    if (!FX_IN && s.players && s.order && c && c.id) { try { const fr = fx(s, c); if (fr && fr.kw) for (const k in fr.kw) lk[k] = true; } catch (e) {} } for (const k in c.counters || {}) if (c.counters[k] > 0 && KW.includes(k)) lk[k] = true; /* marqueurs mot-clé (122.1b) */ return Object.assign({}, info(s.db, c).kw, fx(s, c).kw, c.permKw || {}, lk, c.kwTemp || {}); }
   // « … with toughness greater than its power assigns combat damage equal to its toughness » (Ghalta the Immovable)
   function toughDmgStatic(s, c) {
     if (!c || !s.players) return false;
