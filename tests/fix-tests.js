@@ -3150,7 +3150,10 @@ t('Mantle of the Ancients : retourne une aura du cimetière attachée à la cré
   }
   if (!picked) return 'aucune fenêtre de choix du cimetière';
   if (H.zone(s, aura) !== 'battlefield') return 'l’aura n’est pas revenue (' + H.zone(s, aura) + ')';
-  return s.cards[aura].attachedTo === bear ? true : 'l’aura n’est pas attachée à la créature enchantée';
+  if (s.cards[aura].attachedTo !== bear) return 'l’aura n’est pas attachée à la créature enchantée';
+  // Statique : +1/+1 par aura ET équipement attaché (le Mantle lui-même compte), base 2/2
+  const pt = MT.Rules.pt(s, s.cards[bear]);
+  return pt.p === 4 && pt.t === 4 ? true : `P/T = ${pt.p}/${pt.t} (4/4 attendu : 2/2 + 2 attachements)`;
 });
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);

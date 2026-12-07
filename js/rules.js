@@ -421,7 +421,7 @@
   }
   // Statiques Forge « S:Mode$ Continuous | Affected$ Creature.Elf+YouCtrl | AddPower$ 1 | AddToughness$ 1 | AddKeyword$ Flying » : pour les lignes
   // que parseStatics / parseKw / parseRuleMods ne comprennent pas. Pas de filtre sur la force (fx → pt → fx : boucle).
-  const FG_SPARAMS = new Set(['Mode', 'Affected', 'AddPower', 'AddToughness', 'AddKeyword', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'PresentZone', 'CheckSVar', 'SVarCompare', 'Condition', 'Goad']);
+  const FG_SPARAMS = new Set(['Mode', 'Affected', 'AddPower', 'AddToughness', 'AddKeyword', 'AddSVar', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'PresentZone', 'CheckSVar', 'SVarCompare', 'Condition', 'Goad']);
   // Remplacement Forge (R:) compris : { k: 'tok' | 'ctr' | 'dmg' | 'life' | 'etbTap', mult, plus } ou null
   const FG_RNAME = { DoubleToken: { mult: 2 }, DoubleCounters: { mult: 2 }, AddOneMoreCounters: { plus: 1 }, DmgTwice: { mult: 2 }, GainDouble: { mult: 2 } };
   function fgRepl(sc, p) {
