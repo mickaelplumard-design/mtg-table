@@ -3999,6 +3999,15 @@
           const rd = ZD[p.RevealedDestination || 'Graveyard'];
           if (rd === 'library') { P.zones.library = P.zones.library.filter((id) => !shown.includes(id)); const o = shown.slice(); if (p.RevealRandomOrder === 'True') o.sort(() => Math.random() - 0.5); if (p.RevealedLibraryPosition === '0') P.zones.library.unshift(...o); else P.zones.library.push(...o); }
           else for (const id of shown) St().moveCard(s, ctrl, id, { zone: rd }, true);
+          // Une aura qui arrive sur le champ de bataille doit enchâter quelque chose (règle 303.4f) :
+          // un seul hôte possible → on l'attache ; plusieurs → le joueur choisit.
+          for (const id of found) {
+            const c = s.cards[id]; if (!c || c.attachedTo || zoneOf(s, id) !== 'battlefield') continue;
+            if (!/\bAura\b/.test(String(info(s.db, c).type || ''))) continue;
+            const hosts = bfCards(s).filter((h) => h.id !== c.id && isCreature(s.db, h));
+            if (hosts.length === 1) { c.attachedTo = hosts[0].id; L(s, ctrl, `§0 enchante §1.`, [c.key, hosts[0].key]); }
+            else if (hosts.length > 1) addPick(s, ctrl, `§0 : choisis ce qu'elle enchante`, hosts.map((h) => h.id), { op: 'fgAttach', card: c.id }, c.key, null, hosts.map((h) => St().cardName(s, h)));
+          }
           if (p.RememberFound === 'True') me.fgMem = (me.fgMem || []).concat(found);
           if (p.Shuffle === 'True') St().shuffleLib(s, ctrl);
           L(s, ctrl, `${pn(s, ctrl)} révèle ${found.length + shown.length} carte(s)${found.length ? ' : ' + keys.map((_, k) => '§' + k).join(', ') + ' → ' + ({ Hand: 'main', Battlefield: 'champ de bataille', Graveyard: 'cimetière', Exile: 'exil' })[p.FoundDestination || 'Hand'] : ' (aucune carte trouvée)'} ; les autres → ${({ library: 'dessous de la bibliothèque', graveyard: 'cimetière', exile: 'exil' })[rd]}.`, keys);
@@ -7919,6 +7928,13 @@
       { const cost = (o.costs || [])[ch.options.indexOf(String(value))]; if (cost) { const plan = planPay(s, ch.pid, cost, 0, 0); if (!plan.ok) { warn(s, ch.pid, `Pas assez de mana pour ${cost}.`); return false; } const paid = execPay(s, ch.pid, plan); expend(s, ch.pid, plan.spent); L(s, ch.pid, `${pn(s, ch.pid)} paie ${cost} pour les modes${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [ch.key]); } }
       L(s, ch.pid, `${pn(s, ch.pid)} choisit : « ${(ch.labels || [])[ch.options.indexOf(String(value))] || idx.join(', ')} » (§0).`, [ch.key]);
       applyEffects(s, o.sub, idx.map((k) => o.bullets[k]).join('\n'), o.srcId ? s.cards[o.srcId] : null);
+      return true;
+    }
+    if (o.op === 'fgAttach') { // aura arrivée sur le champ de bataille : choix de ce qu'elle enchante
+      const c = s.cards[o.card], h = s.cards[value];
+      if (!c || !h || zoneOf(s, h.id) !== 'battlefield') return false;
+      c.attachedTo = h.id;
+      L(s, ch.pid, `§0 enchante §1.`, [c.key, h.key]);
       return true;
     }
     if (o.op === 'fgEarth') {

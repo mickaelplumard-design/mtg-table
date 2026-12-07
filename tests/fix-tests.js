@@ -3157,7 +3157,7 @@ t('Mantle of the Ancients : retourne une aura du cimetière attachée à la cré
 });
 
 // 235. Songbirds' Blessing : révèle jusqu'à une aura, la met sur le champ de bataille, le reste au fond
-t('Songbirds\' Blessing : révèle jusqu’à une aura et met le reste au fond de la bibliothèque', () => {
+t('Songbirds\' Blessing : révèle jusqu’à une aura, la pose et l’attache', () => {
   const s = H.game(db);
   const aura = H.add(s, 'A', k('Guilty Conscience'), 'library');
   H.add(s, 'A', k('Grizzly Bears'), 'library'); H.add(s, 'A', k('Grizzly Bears'), 'library');
@@ -3171,7 +3171,30 @@ t('Songbirds\' Blessing : révèle jusqu’à une aura et met le reste au fond d
   H.resolve(s);
   if (H.zone(s, aura) !== 'battlefield') return 'l’aura n’est pas arrivée sur le champ de bataille (' + H.zone(s, aura) + ')';
   if (s.players.A.zones.library.length !== lib0 - 1) return `${s.players.A.zones.library.length} cartes en bibliothèque (${lib0 - 1} attendues : seule l’aura la quitte)`;
-  return true;
+  return s.cards[aura].attachedTo === cre ? true : 'l’aura n’est pas attachée (303.4f)';
+
+});
+
+// Variante : deux hôtes possibles → le joueur choisit (aucun attachement automatique au hasard)
+t('Songbirds\' Blessing : plusieurs hôtes possibles → la cible est demandée', () => {
+  const s = H.game(db);
+  const aura = H.add(s, 'A', k('Guilty Conscience'), 'library');
+  const ob = H.add(s, 'A', k("Songbirds' Blessing"), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const other = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.cards[ob].attachedTo = cre; MT.Rules.sba(s);
+  MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[cre], pid: 'A' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  // Une question est posée avant résolution complète : on y répond comme le ferait le joueur
+  let asked = false;
+  for (let i = 0; i < 20; i++) {
+    if ((s.choices || []).length) { asked = true; H.answer(s); continue; }
+    if (!s.stack.length) break;
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (H.zone(s, aura) !== 'battlefield') return 'l’aura n’est pas arrivée sur le champ de bataille';
+  if (!asked) return 'aucune question posée alors que deux hôtes existent';
+  return s.cards[aura].attachedTo === cre || s.cards[aura].attachedTo === other ? true : 'l’aura n’est attachée à aucun des deux hôtes';
 });
 
 // 236. Scriv, the Obligator : l'arrivée crée le jeton-aura « Contract » (Forge TokenScript$ contract)
