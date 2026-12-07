@@ -4097,5 +4097,20 @@ t('Populate : copie le jeton choisi, et demande quand il y en a plusieurs', () =
   return true;
 });
 
+// 288. Forgotten Ancient : « move any number of +1/+1 counters » via Forge (CounterNum$ Any) au début de l'entretien
+t('Forgotten Ancient : les marqueurs partent sur une autre créature à l’entretien', () => {
+  const s = H.game(db);
+  const fa = H.add(s, 'A', k('Forgotten Ancient'), 'battlefield');
+  s.cards[fa].counters = { '+1/+1': 3 };
+  const other = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 8; i++) {
+    H.nextTurn(s);
+    if (((s.cards[other].counters || {})['+1/+1'] || 0) > 0) break;
+  }
+  const a = (s.cards[fa].counters || {})['+1/+1'] || 0;
+  const b = (s.cards[other].counters || {})['+1/+1'] || 0;
+  return b === 3 && a === 0 ? true : 'FA : ' + a + ' | receveur : ' + b + ' (3 attendus sur le receveur)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5008,
- "bad": 1497,
+ "ok": 5010,
+ "bad": 1495,
  "noforge": 113,
  "causes": {
   "reveal those cards, put them into your hand": {
@@ -2811,10 +2811,6 @@
   "cast any number of spells from among cards exiled with ~ without payin": {
    "cards": 1,
    "decks": 1
-  },
-  "move any number of +N/+N counters from ~ onto other creatures": {
-   "cards": 1,
-   "decks": 13
   },
   "discard all the cards in your hand": {
    "cards": 1,
@@ -6324,10 +6320,6 @@
    "cards": 1,
    "decks": 1
   },
-  "move any number of +N/+N counters from ~ onto another target creature": {
-   "cards": 1,
-   "decks": 1
-  },
   "target creature becomes the color or colors of your choice until end o": {
    "cards": 1,
    "decks": 1
@@ -8580,13 +8572,6 @@
    "n": 13,
    "iss": [
     "metalcraft — If you control three or more artifacts, exile that creatu"
-   ]
-  },
-  {
-   "name": "Forgotten Ancient",
-   "n": 13,
-   "iss": [
-    "move any number of +N/+N counters from ~ onto other creatures"
    ]
   },
   {
@@ -17863,13 +17848,6 @@
    "n": 1,
    "iss": [
     "create that many N/N black Zombie Mutant creature tokens"
-   ]
-  },
-  {
-   "name": "Scrounging Bandar",
-   "n": 1,
-   "iss": [
-    "move any number of +N/+N counters from ~ onto another target creature"
    ]
   },
   {
