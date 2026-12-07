@@ -64,11 +64,12 @@
   }
   async function checkUpdate() {
     if (location.hostname === 'localhost') return;
-    const cur = ((document.querySelector('script[src*="js/app.js"]') || {}).src || '').match(/v=(\d+)/);
+    const VER = /v=([0-9A-Za-z._-]+)/; // format AAAA.MM.JJ-NNN : comparable comme du texte
+    const cur = ((document.querySelector('script[src*="js/app.js"]') || {}).src || '').match(VER);
     if (!cur) return;
     try {
       const html = await (await fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' })).text();
-      const m = html.match(/js\/app\.js\?v=(\d+)/);
+      const m = html.match(/js\/app\.js\?v=([0-9A-Za-z._-]+)/);
       if (!m || !(m[1] > cur[1])) return;
       if (V && V.phase === 'game') { updBanner(m[1]); return; }
       // adresse différente (?v=…) : contourne le cache de l'iPhone ; une seule tentative par version
