@@ -1300,7 +1300,23 @@
   // Base de cartes de référence (celle de l'interface : nom, type, texte…). L'état envoyé au moteur
   // peut ne contenir que des fiches allégées (sans type) : on complète alors avec celle-ci.
   let EXTDB = {};
-  function setCards(db) { EXTDB = db || {}; }
+  // Filet de sécurité : une fiche sans type n'est jamais ciblable (aucun sort cible ne la trouve).
+  // On complète avec la table de types (données Forge quand disponibles) et on garde la liste
+  // de ce qui reste vide, pour ne plus jamais échouer en silence (cf. « Putréfier »).
+  const MISSING_TYPES = new Set();
+  function fillTypes(db) {
+    const TY = (typeof window !== 'undefined' && window.MT && window.MT.CardTypes) || null;
+    let n = 0;
+    for (const k of Object.keys(db || {})) {
+      const d = db[k]; if (!d || typeof d !== 'object') continue;
+      if (String(d.type || '').trim()) continue;
+      const t = TY ? (TY.byName(d.name) || TY.byName(d.nameFr) || '') : '';
+      if (t) { d.type = t; n++; } else if (d.name) MISSING_TYPES.add(d.name);
+    }
+    return n;
+  }
+  const missingTypes = () => Array.from(MISSING_TYPES);
+  function setCards(db) { EXTDB = db || {}; try { fillTypes(EXTDB); } catch (e) { /* jamais bloquant */ } }
   const fullDb = (db, key) => {
     const a = (db || {})[key]; if (a && a.type) return db;
     if (EXTDB[key] && (!a || !a.type)) return Object.assign({}, db || {}, EXTDB);
@@ -3237,7 +3253,7 @@
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed'],
-    ChangeZone: ['AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
+    ChangeZone: ['AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid'],
     Tap: [], Untap: ['UntapType', 'UntapExactly', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered'], Cleanup: ['ClearRemembered'],
@@ -3540,7 +3556,7 @@
       if (p.Activation && !/^(Threshold|Metalcraft|Hellbent)$/.test(p.Activation)) return 'activation ' + p.Activation;
       if (Object.keys(p).some((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k))) return 'param ' + api + '.' + Object.keys(p).find((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k));
       if ((api === 'ControlSpell' && p.Mode !== 'Gain') || (api === 'DayTime' && !/^(Day|Night|Switch)$/.test(p.Value || '')) || (api === 'GainControlVariant' && !/^(CardOwner|NextPlayerInChosenDirection)$/.test(p.ChangeController || ''))) return 'mode ' + api;
-      if (p.DefinedPlayer && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer))) return 'param DefinedPlayer';
+      if (p.DefinedPlayer && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True')) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
       if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => FG_DEF.test(x.trim()) || (/^Valid(Graveyard|Hand|Exile)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
@@ -3995,6 +4011,16 @@
             if (!ids.length || n <= 0) break;
             addMulti(s, ctrl, `${St().cardName(s, me)} : choisis jusqu’à ${n} carte(s) (${p.ChangeTypeDesc || p.ChangeType}).`, ids.map((id) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} (${{ hand: 'main', graveyard: 'cimetière', command: 'zone de commandement' }[zoneOf(s, id)]})`, sel: p.Mandatory === 'True' && n >= ids.length })), { op: 'fgRemPick', n, to: p.Destination.toLowerCase(), tapped: p.Tapped === 'True', ctrl, zones: zs, mem: p.RememberChanged ? me.id : null, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
             return;
+          }
+          // « look at defending player's hand. You may put a creature card from it onto the battlefield under
+          // your control tapped and attacking » (Zara, Renegade Recruiter)
+          if (api === 'ChangeZone' && /^TriggeredDefendingPlayer$/.test(String(p.DefinedPlayer || '')) && from === 'hand' && to === 'battlefield' && p.GainControl === 'True') {
+            const def = it.ctxTgt || (it.ctx && it.ctx.tgt) || null;
+            if (!def || !s.players[def]) break;
+            const ids = s.players[def].zones.hand.filter((id) => s.cards[id] && fgValid(s, me, p.ChangeType || 'Card', { card: s.cards[id] }));
+            if (!ids.length) { L(s, ctrl, `${pn(s, def)} n’a aucune carte de créature en main.`, [], 'sys'); break; }
+            addMulti(s, ctrl, `${St().cardName(s, me)} : tu peux mettre une carte de créature de la main de ${pn(s, def)} sur le champ de bataille, engagée et attaquant ${pn(s, def)}.`, ids.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: false })), { op: 'fgRemPick', n: 1, to: 'battlefield', tapped: true, ctrl, zones: ['hand'], gain: true, def, eot: true }, me.key);
+            break;
           }
           if (api === 'ChangeZone' && !p.Defined && !p.ValidTgts && from !== 'library') { // « put a creature card from your hand onto the battlefield »
             const who = p.DefinedPlayer === 'TriggeredPlayer' && it.ctxPid && s.players[it.ctxPid] ? it.ctxPid : ctrl; // Braids, Conjurer Adept : le joueur de l'entretien
@@ -7232,10 +7258,10 @@
       const nT = countTargets(t.eff);
       // Déclencheur de mana Forge (Static$ True, « Whenever you tap … for mana, add … ») : résolu tout de suite, sans la pile
       if (t.fg && t.fg.Static === 'True' && !nT) {
-        runEffects(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, targets: [], ctxPid: ctx.pid || null, ctxId: ctx.card ? ctx.card.id : null, produced: ctx.produced }, t.eff, c);
+        runEffects(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, targets: [], ctxPid: ctx.pid || null, ctxId: ctx.card ? ctx.card.id : null, ctxTgt: ctx.tgt || null, produced: ctx.produced }, t.eff, c);
         continue;
       }
-      const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || null, once: once || undefined,
+      const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || null, ctxTgt: ctx.tgt || null, once: once || undefined,
         ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, votes: ctx.votes || undefined,
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
@@ -7791,7 +7817,13 @@
       if (o.mem && s.cards[o.mem]) s.cards[o.mem].fgMem = (s.cards[o.mem].fgMem || []).concat(got);
       for (const v of got) {
         const c = s.cards[v]; if (!c || !(o.zones || ['graveyard']).includes(zoneOf(s, v))) continue;
-        if (o.to === 'battlefield') { St().moveCard(s, o.ctrl, v, { zone: 'battlefield', pid: o.ctrl }, true); if (o.tapped) c.tapped = true; L(s, o.ctrl, `§0 arrive sur le champ de bataille sous le contrôle de ${pn(s, o.ctrl)}.`, [c.key]); }
+        if (o.to === 'battlefield') {
+          St().moveCard(s, o.ctrl, v, { zone: 'battlefield', pid: o.gain ? o.ctrl : (c.owner || o.ctrl) }, true);
+          if (o.tapped) c.tapped = true;
+          if (o.def && s.combat) { s.combat.attackers = s.combat.attackers || {}; s.combat.attackers[v] = o.def; }
+          if (o.eot) c.eotHome = c.owner; // retour en main au début de la prochaine étape de fin
+          L(s, o.ctrl, `§0 arrive sur le champ de bataille sous le contrôle de ${pn(s, o.ctrl)}${o.tapped ? ', engagée' : ''}${o.def ? ', attaquante' : ''}.`, [c.key]);
+        }
         else { St().moveCard(s, o.ctrl, v, { zone: 'hand' }, true); L(s, o.ctrl, `§0 retourne dans la main de ${pn(s, c.owner)}.`, [c.key]); }
       }
       if (o.rest && o.it) { const me = s.cards[o.srcId]; const fe = fgEntry(s, o.it); if (me && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
@@ -9115,6 +9147,13 @@
         return startPrio(s);
       case 'main2': s.combat = null; return startPrio(s);
       case 'end':
+        // « Return that creature to its owner's hand at the beginning of the next end step » (Zara)
+        for (const c of bfCards(s).slice()) {
+          if (!c.eotHome) continue;
+          const who = c.eotHome; c.eotHome = null;
+          St().moveCard(s, who, c.id, { zone: 'hand' }, true);
+          L(s, who, `§0 retourne dans la main de son propriétaire (fin de tour).`, [c.key], 'sys');
+        }
         fire(s, 'end', {});
         if (s.castLock) s.castLock = s.castLock.filter((x) => !(s.turn && s.turn.pid === x.untilPid && s.turn.n > x.turnN));
         // Impending : un marqueur temps en moins à chaque fin de tour ; au dernier, la carte redevient une créature
@@ -10053,6 +10092,8 @@
     emptyPools: (s) => emptyPools(s),         // exposé pour les tests (mana non dépensé)
     cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands,
     setCards,
+    fillTypes,
+    missingTypes,
     cardTypes: (s, c) => {
       const ty = typeOfCard(s.db, c);
       return PTYPES.filter((t) => new RegExp('\\b' + t + '\\b').test(ty)).join(' ') || normTy(ty);

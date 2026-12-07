@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1717,
-  "pct": 98.3,
+  "okInDecks": 1731,
+  "pct": 99.1,
   "uniq": 1073,
-  "uniqOk": 1043,
-  "pctUniq": 97.2,
-  "issues": 53
+  "uniqOk": 1057,
+  "pctUniq": 98.5,
+  "issues": 20
  },
  "decks": [
   {
@@ -18,16 +18,7 @@
   {
    "commander": "Test 1",
    "cards": 55,
-   "probs": [
-    {
-     "name": "Teferi's Puzzle Box",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] that player puts the cards in their hand on the bottom of their library in any order",
-      "M [déclencheur] draws that many cards"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Dragon",
@@ -50,7 +41,6 @@
      "name": "Improvisation Capstone",
      "n": 1,
      "bad": [
-      "M exile cards from the top of your library until you exile cards with total mana value 4 or greater",
       "M paradigm"
      ]
     }
@@ -77,24 +67,7 @@
      "name": "Serra's Emissary",
      "n": 1,
      "bad": [
-      "O As CARDNAME enters, choose a card type.",
-      "O You and creatures you control have protection from the chosen card type."
-     ]
-    },
-    {
-     "name": "Nissa, Leyline Tamer",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if this is the first time this ability has resolved this turn, reveal cards from the top of your library until you reveal a creature card",
-      "M [déclencheur] put that card onto the battlefield and the rest on the bottom of your library in a random order"
-     ]
-    },
-    {
-     "name": "Way of the Necromancer",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] empower Jace 2",
-      "M [déclencheur] put a loyalty counter on each planeswalker you control"
+      "O As CARDNAME enters, choose a card type."
      ]
     }
    ]
@@ -112,7 +85,6 @@
      "name": "Captain America, First Avenger",
      "n": 1,
      "bad": [
-      "M [capacité] he deals damage equal to that Equipment's mana value divided as you choose among one, two, or three targets",
       "O ... Catch — At the beginning of combat on your turn, attach up to one target Equipment you control to CARDNAME."
      ]
     }
@@ -127,13 +99,6 @@
    "commander": "Kelsien - Dégâts Mortels",
    "cards": 62,
    "probs": [
-    {
-     "name": "Minthara, Merciless Soul",
-     "n": 1,
-     "bad": [
-      "O CARDNAME has ward {X}, where X is the number of experience counters you have."
-     ]
-    },
     {
      "name": "Wear // Tear",
      "n": 1,
@@ -157,16 +122,7 @@
      "name": "Jin Sakai, Ghost of Tsushima",
      "n": 1,
      "bad": [
-      "M [déclencheur] if no other creatures are attacking that player, choose one —",
-      "M [déclencheur] • Standoff — It gains double strike until end of turn",
-      "M [déclencheur] • Ghost — It can't be blocked this turn"
-     ]
-    },
-    {
-     "name": "Malcolm, Alluring Scoundrel",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if there are four or more chorus counters on CARDNAME, you may cast the discarded card without paying its mana cost"
+      "M [déclencheur] if no other creatures are attacking that player, choose one —"
      ]
     },
     {
@@ -184,38 +140,10 @@
    "cards": 80,
    "probs": [
     {
-     "name": "Songbirds' Blessing",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] reveal cards from the top of your library until you reveal an Aura card",
-      "M [déclencheur] if you don't, put it into your hand"
-     ]
-    },
-    {
-     "name": "Hateful Eidolon",
-     "n": 1,
-     "bad": [
-      "T Whenever an enchanted creature dies, draw a card for each Aura you controlled that was attached to it."
-     ]
-    },
-    {
      "name": "Mantle of the Ancients",
      "n": 1,
      "bad": [
-      "M [déclencheur] return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creature",
-      "O Enchanted creature gets +1/+1 for each Aura and Equipment attached to it."
-     ]
-    },
-    {
-     "name": "Scriv, the Obligator",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] create a white Aura enchantment token named Contract attached to target creature an opponent controls",
-      "M [déclencheur] the token has enchant creature and \"Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents",
-      "M [déclencheur] otherwise, its controller loses 2 life.\"",
-      "M [déclencheur] create a white Aura enchantment token named Contract attached to target creature an opponent controls",
-      "M [déclencheur] the token has enchant creature and \"Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents",
-      "M [déclencheur] otherwise, its controller loses 2 life.\""
+      "M [déclencheur] return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creature"
      ]
     }
    ]
@@ -237,41 +165,16 @@
   {
    "commander": "Tantine Ool : -1/-1",
    "cards": 90,
-   "probs": [
-    {
-     "name": "Dawnhand Dissident",
-     "n": 1,
-     "bad": [
-      "O During your turn, you may cast creature spells from among cards you own exiled with CARDNAME by removing three counters from among creatures you control in addition to paying their other costs."
-     ]
-    },
-    {
-     "name": "Eventide's Shadow",
-     "n": 1,
-     "bad": [
-      "M remove any number of counters from among permanents on the battlefield",
-      "M you draw cards",
-      "M lose life equal to the number of counters removed this way"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Roi des rats - Tribal rat",
    "cards": 48,
    "probs": [
     {
-     "name": "Thrumming Stone",
-     "n": 1,
-     "bad": [
-      "O Spells you cast have ripple 4."
-     ]
-    },
-    {
      "name": "Crypt Rats",
      "n": 1,
      "bad": [
-      "M [capacité] each player",
       "M [capacité] spend only black mana on X"
      ]
     }
@@ -306,14 +209,6 @@
      "bad": [
       "O As long as CARDNAME is paired with another creature, each of those creatures has \"When CARDNAME dies, draw cards equal to its power.\""
      ]
-    },
-    {
-     "name": "Hunter's Insight",
-     "n": 1,
-     "bad": [
-      "M choose target creature you control",
-      "M whenever that creature deals combat damage to a player or planeswalker this turn, draw that many cards"
-     ]
     }
    ]
   },
@@ -338,30 +233,12 @@
   {
    "commander": "Yuriko*",
    "cards": 59,
-   "probs": [
-    {
-     "name": "Thousand-Faced Shadow",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if it's attacking, create a token that's a copy of another target attacking creature",
-      "M [déclencheur] the token enters tapped and attacking"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Kadina, sorcière ondoyante - Tribal mue",
    "cards": 55,
-   "probs": [
-    {
-     "name": "Yedora, Grave Gardener",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] return it to the battlefield face down under its owner's control",
-      "M [déclencheur] it's a Forest land"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Juri, maître de la Revue",
@@ -383,8 +260,7 @@
      "name": "Moraug, Fury of Akoum",
      "n": 1,
      "bad": [
-      "M [déclencheur] at the beginning of that combat, untap all creatures you control",
-      "O Each creature you control gets +1/+0 for each time it has attacked this turn."
+      "M [déclencheur] at the beginning of that combat, untap all creatures you control"
      ]
     }
    ]

@@ -15,7 +15,7 @@ global.fetch = async (url, opts) => {
   const txt = fs.readFileSync(path.join(SITE, u), 'utf8');
   return { ok: true, status: 200, json: async () => JSON.parse(txt), text: async () => txt };
 };
-for (const f of ['js/lib.js', 'js/deck.js', 'js/state.js', 'js/rules.js', 'tests/harness.js']) new Function(fs.readFileSync(path.join(SITE, f), 'utf8')).call(global);
+for (const f of ['js/lib.js', 'js/card-types.js', 'js/deck.js', 'js/state.js', 'js/rules.js', 'tests/harness.js']) new Function(fs.readFileSync(path.join(SITE, f), 'utf8')).call(global);
 
 const db = JSON.parse(fs.readFileSync(path.join(SITE, 'tests/db-forge.json'), 'utf8'));
 const K = {}; for (const d of Object.values(db)) K[d.name] = d.key;
@@ -3623,6 +3623,40 @@ t('Way of the Necromancer : marqueur loyauté à chaque créature morte', () => 
   H.resolve(s);
   const loy1 = (s.cards[jw()].counters || {}).loyauté;
   return loy1 === loy0 + 1 ? true : 'loyauté ' + loy1 + ' (' + (loy0 + 1) + ' attendue)';
+});
+
+// 258. Fiche sans type : complétée depuis la table de types (sinon jamais ciblable)
+t('Fiche sans type : complétée depuis la table (Putréfier retrouve la cible)', () => {
+  const K = 'test:notype';
+  db[K] = { key: K, name: 'Anvil of Bogardan', cost: '{2}', cmc: 2, text: '' }; // ni type ni texte
+  const s = H.game(db);
+  MT.Rules.setCards(s.db); // remplit les types manquants
+  const art = H.add(s, 'A', K, 'battlefield');
+  const ty = MT.Rules.info(s.db, s.cards[art]).type;
+  if (!/Artifact/.test(ty)) return 'type non complété : « ' + ty + ' »';
+  const put = H.add(s, 'A', k('Forest'), 'hand');
+  const txt = "Destroy target artifact or creature. It can't be regenerated.";
+  s.stack = [{ sid: 's1', cardId: put, srcId: put, text: txt, tText: txt, op: 'destroy', ctrl: 'A', name: 'Putréfier' }];
+  return MT.Rules.tgtCands(s, 'A', 's1').some((x) => x.id === art) ? true : 'l’artefact complété n’est pas ciblable';
+});
+
+// 259. Zara, Renegade Recruiter : le déclencheur F:Attacks est enfin porté par un effet qui marche
+t('Zara, Renegade Recruiter : créature volée en attaque, rendue en fin de tour', () => {
+  const s = H.game(db);
+  const z = H.add(s, 'A', k('Zara, Renegade Recruiter'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+  s.combat = { attackers: {}, pw: {} };
+  MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[z], tgt: 'B', pid: 'A' });
+  if (!(s.stack || []).length) return 'le déclencheur ne s’est pas levé';
+  let ch = null;
+  for (let i = 0; i < 20 && !ch; i++) { ch = (s.choices || [])[0] || null; if (!ch) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); }
+  if (!ch) return 'aucun choix proposé (le script Forge est refusé)';
+  H.multiValues = [bear]; H.answer(s); H.multiValues = null;
+  if (!s.players.A.zones.battlefield.includes(bear)) return 'la créature n’arrive pas sous le contrôle de l’attaquant';
+  if (!s.cards[bear].tapped) return 'la créature n’arrive pas engagée';
+  if (s.cards[bear].eotHome !== 'B') return 'le retour en main n’est pas programmé';
+  H.nextTurn(s);
+  return s.players.B.zones.hand.includes(bear) ? true : 'la créature n’est pas revenue en main à la fin du tour';
 });
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);

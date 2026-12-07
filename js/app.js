@@ -365,6 +365,15 @@
     // (type, texte, coût). Sans ça, V.db ne contient que des fiches allégées : les types sont
     // vides, donc aucun sort ciblé ne trouve de cible légale.
     if (V && DB) V.db = Object.assign({}, V.db || {}, DB);
+    // Une fiche sans type n'est jamais ciblable : on complète la vue avec la table de types
+    // (données Forge/Scryfall) et on signale ce qui resterait vide.
+    if (V && V.db) {
+      try { MT.Rules.fillTypes && MT.Rules.fillTypes(V.db); } catch (e) { /* jamais bloquant */ }
+      try {
+        const miss = (MT.Rules.missingTypes && MT.Rules.missingTypes()) || [];
+        if (miss.length && !window.__mtMissingTypes) { window.__mtMissingTypes = true; console.warn('[mtg-table] fiches sans type :', miss.slice(0, 12).join(', ')); }
+      } catch (e) { /* jamais bloquant */ }
+    }
     try { MT.Rules.setCards && MT.Rules.setCards(DB); } catch (e) { /* base indisponible : le moteur garde sa fiche */ }
     try { hideMenu(); } catch (e) { /* le menu ne survit pas à un changement d'état */ }
     if (net && net.isHost && net.viewPid) PID = net.viewPid; else if (!(net && net.isHost)) PID = sessionStorage.getItem('mt.pid') || PID;
