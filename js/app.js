@@ -709,11 +709,14 @@
       style = `left:${(pos.x * 100).toFixed(2)}%;top:${bfTop(pos.ly, !extra || extra.mine !== false)};z-index:${pos.combat ? 200 : (extra && extra.z) || 1}`;
     }
     let pt = '';
-    if (where === 'bf' && d && R().isCreature(DB, c)) {
-      const r = R().pt(shim(), c);
+    // Dans la vue, une carte face cachée arrive sans `faceDown` (elle est `hidden`) : on la traite comme telle
+    const fdCard = !!(c.faceDown || c.hidden);
+    const cFD = fdCard ? Object.assign({}, c, { faceDown: true }) : c;
+    if (where === 'bf' && d && R().isCreature(DB, cFD)) {
+      const r = R().pt(shim(), cFD);
       const P = parseInt(d.power, 10), T = parseInt(d.toughness, 10);
       // La force/endurance s'affiche toujours sur une créature ; la couleur ne change que si elle est modifiée
-      const diff = !c.faceDown && !isNaN(P) && (r.p !== P || r.t !== T); // face cachée : 2/2, pas de coloration
+      const diff = !fdCard && !isNaN(P) && (r.p !== P || r.t !== T); // face cachée : 2/2, pas de coloration
       pt = `<span class="ptbox ${diff ? (r.p > P || r.t > T ? 'up' : 'down') : ''}">${r.p}/${r.t}</span>`;
       if (c.damage) pt += `<span class="dmg" title="Blessures marquées">💥${c.damage}</span>`;
       if (c.sick && !R().kwOf(shim(), c).haste && V.turn && c.ctrl === V.turn.pid) pt += '<span class="zzz" title="Mal d’invocation">zz</span>';
@@ -721,7 +724,8 @@
     }
     if (c.phased) cls.push('phased');
     if (where === 'alt' && d) { const a = altOf(id); const w = a && a.ways[0]; cls.push('alt');
-      if (w && w.cost) tag += `<span class="altcost" title="Coût à payer">${esc(manaTxt(w.cost))}</span>`; if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
+      if (w && w.cost) tag += `<span class="altcost" title="Coût à payer">${manaTxt(w.cost)}</span>`; // manaTxt rend déjà du HTML
+      if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || (where === 'hand' && canCycle(id)))) cls.push('playable');
     // Surbrillance : carte face cachée sous mon contrôle que je peux retourner face visible
     if (where === 'bf' && d && c.faceDown && c.ctrl === PID && !cls.includes('playable')
