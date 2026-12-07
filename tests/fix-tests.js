@@ -3918,5 +3918,46 @@ t('Wear // Tear : les deux moitiés en un seul sort (fuse)', () => {
   return s.players.B.zones.graveyard.includes(art) && s.players.B.zones.graveyard.includes(ench) ? true : 'l’artefact ou l’enchantement n’est pas détruit';
 });
 
+// 274. Grafdigger's Cage : une créature ne peut pas arriver depuis le cimetière, un artefact si
+t('Grafdigger’s Cage : pas d’arrivée depuis le cimetière, sorts bloqués', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Grafdigger\'s Cage'), 'battlefield');
+  const be = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const ar = H.add(s, 'A', k('Lightning Greaves'), 'graveyard');
+  MT.State._.moveCard(s, 'A', be, { zone: 'battlefield' });
+  MT.State._.moveCard(s, 'A', ar, { zone: 'battlefield' });
+  if (s.players.A.zones.battlefield.includes(be)) return 'la créature est entrée malgré la Cage';
+  if (!s.players.A.zones.battlefield.includes(ar)) return 'l’artefact aurait dû entrer (la Cage ne vise que les créatures)';
+  const sp = H.add(s, 'A', k('Lightning Bolt'), 'graveyard'); s.cards[sp].mayPlay = { pid: 'A', until: 'turn', n: s.turn.n };
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp }, 'A');
+  return s.players.A.zones.graveyard.includes(sp) ? true : 'le sort a été lancé depuis le cimetière';
+});
+
+// 275. Weathered Runestone : permanents non-terrain bloqués, terrains autorisés
+t('Weathered Runestone : permanents non-terrain bloqués', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Weathered Runestone'), 'battlefield');
+  const ar = H.add(s, 'A', k('Lightning Greaves'), 'graveyard');
+  const la = H.add(s, 'A', k('Forest'), 'graveyard');
+  MT.State._.moveCard(s, 'A', ar, { zone: 'battlefield' });
+  MT.State._.moveCard(s, 'A', la, { zone: 'battlefield' });
+  if (s.players.A.zones.battlefield.includes(ar)) return 'l’artefact est entré';
+  return s.players.A.zones.battlefield.includes(la) ? true : 'le terrain aurait dû entrer';
+});
+
+// 276. Winter Moon : un seul terrain non-base se dégage
+t('Winter Moon : un seul terrain non-base se dégage', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Winter Moon'), 'battlefield');
+  const f = H.add(s, 'A', k('Forest'), 'battlefield');
+  const g1 = H.add(s, 'A', k('Godless Shrine'), 'battlefield');
+  const g2 = H.add(s, 'A', k('Watery Grave'), 'battlefield');
+  for (const id of [f, g1, g2]) s.cards[id].tapped = true;
+  for (let i = 0; i < 40 && s.cards[g1].tapped && s.cards[g2].tapped; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' }, 'A');
+  if (s.cards[f].tapped) return 'la forêt de base ne s’est pas dégagée';
+  if (!s.cards[g1].tapped && !s.cards[g2].tapped) return 'les deux terrains non-base se sont dégagés';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

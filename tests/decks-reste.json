@@ -7,12 +7,6 @@
   ]
  },
  {
-  "name": "Grafdigger's Cage",
-  "list": [
-   "Creature cards in graveyards and libraries can't enter the battlefield."
-  ]
- },
- {
   "name": "Helm of Obedience",
   "list": [
    "[capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first",
@@ -33,18 +27,6 @@
   "list": [
    "[déclencheur] that player taps an untapped artifact, creature, or land they control for each fade counter on CARDNAME",
    "Fading 4"
-  ]
- },
- {
-  "name": "Weathered Runestone",
-  "list": [
-   "Nonland permanent cards in graveyards and libraries can't enter the battlefield."
-  ]
- },
- {
-  "name": "Winter Moon",
-  "list": [
-   "Players can't untap more than one nonbasic land during their untap steps."
   ]
  },
  {

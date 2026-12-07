@@ -6,18 +6,12 @@ Classement par nature du blocage.
 
 - **Pithing Needle** — trig 0/0, cap 0/0 , statique CantBeActivated — `As CARDNAME enters, choose a card name.`
 
-## A. Statique seule (CantBeCast) (2)
-
-- **Grafdigger's Cage** — trig 0/0, cap 0/0 , statique CantBeCast , R:Moved — `Creature cards in graveyards and libraries can't enter the battlefield.`
-- **Weathered Runestone** — trig 0/0, cap 0/0 , statique CantBeCast , R:Moved — `Nonland permanent cards in graveyards and libraries can't enter the battlefield.`
-
 ## A. Statique seule (CantPutCounter+CantPutCounter+Continuous+Continuous) (1)
 
 - **Melira, Sylvok Outcast** — trig 0/0, cap 0/0 , statique CantPutCounter+CantPutCounter+Continuous+Continuous — `Creatures your opponents control lose infect.`
 
-## A. Statique seule (Continuous) (7)
+## A. Statique seule (Continuous) (6)
 
-- **Winter Moon** — trig 0/0, cap 0/0 , statique Continuous — `Players can't untap more than one nonbasic land during their untap steps.`
 - **Gift of Doom** — trig 0/0, cap 0/0 , statique Continuous , R:TurnFaceUp — `Morph—Sacrifice another creature.`
 - **Staggering Insight** — trig 0/0, cap 0/0 , statique Continuous — `Enchanted creature gets +1/+1 and has lifelink and "Whenever CARDNAME deals comb`
 - **Swift Reconfiguration** — trig 0/0, cap 0/0 , statique Continuous — `Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other car`

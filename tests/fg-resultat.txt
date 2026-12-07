@@ -490,10 +490,10 @@ restInPeace → Elfes exile | Bolt Lightning Bolt
     Lightning Bolt est exilée au lieu d'aller au cimetière (Rest in Peace).
     Llanowar Elves est détruite (blessures mortelles).
     Llanowar Elves est exilée au lieu d'aller au cimetière (Rest in Peace).
-danse → A[Grizzly Bears] B[Hill Giant] | cimetières A Danse Macabre B 
+danse → A[Grizzly Bears] B[] | cimetières A Danse Macabre B Hill Giant
+    ✋ Micka doit sacrifier 1 creature(s) (effet de Danse Macabre).
     ✋ Bob doit sacrifier 1 creature(s) (effet de Danse Macabre).
     Micka sacrifie Grizzly Bears.
     Bob sacrifie Hill Giant.
-    🎲 Micka lance un d20 : 18 + 2 = 20 (Danse Macabre).
+    🎲 Micka lance un d20 : 4 + 2 = 6 (Danse Macabre).
     Grizzly Bears arrive sur le champ de bataille sous le contrôle de Micka.
-    Hill Giant arrive sur le champ de bataille sous le contrôle de Micka.

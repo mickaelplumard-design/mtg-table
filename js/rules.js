@@ -1029,6 +1029,14 @@
         out.push({ scope: 'player', noGyEnter: true }); // Soulless Jailer
       } else if (/^Players can't cast noncreature spells from graveyards or exile\.?$/i.test(l)) {
         out.push({ scope: 'player', noGyCast: true }); // Soulless Jailer
+      } else if (/^Creature cards in graveyards and libraries can['’]t enter the battlefield\.?$/i.test(l)) {
+        out.push({ scope: 'player', noGyLibEnter: true, creatureOnly: true }); // Grafdigger's Cage
+      } else if (/^Nonland permanent cards in graveyards and libraries can['’]t enter the battlefield\.?$/i.test(l)) {
+        out.push({ scope: 'player', noGyLibEnter: true, nonland: true }); // Weathered Runestone
+      } else if (/^Players can['’]t cast spells from graveyards or libraries\.?$/i.test(l)) {
+        out.push({ scope: 'player', noGyLibCast: true }); // Grafdigger's Cage, Weathered Runestone
+      } else if (/^Players can['’]t untap more than one nonbasic land during their untap steps\.?$/i.test(l)) {
+        out.push({ scope: 'player', untapOneNonbasic: true }); // Winter Moon
       } else if (/^Enchanted creature has protection from the chosen colou?r\.?(?: This effect doesn't remove CARDNAME\.?)?$/i.test(l)) {
         out.push({ scope: 'att', kw: [], attProChosenColor: true }); // Flickering Ward
       } else if (/^Enchanted permanent is a colorless land with "\{T\}: Add \{C\}" and loses all other card types and abilities\.?$/i.test(l)) {
@@ -2411,6 +2419,12 @@
       if ((z0 === 'graveyard' || z0 === 'exile') && c.key && !/\bCreature\b/.test(info(s.db, c).type)
         && bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyCast)))
         return { ok: false, why: 'Un effet interdit de lancer des sorts non-créature depuis le cimetière ou l’exil.' };
+    }
+    { // « Players can't cast spells from graveyards or libraries » (Grafdigger's Cage, Weathered Runestone)
+      const z1 = c && c.id ? zoneOf(s, c.id) : null;
+      if ((z1 === 'graveyard' || z1 === 'library') && c.key
+        && bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyLibCast)))
+        return { ok: false, why: 'Un effet interdit de lancer des sorts depuis le cimetière ou la bibliothèque.' };
     }
     { // « can't cast spells with the same name … until your next turn » (Reflector Mage)
       const nm = c && c.key ? (s.db[c.key] || {}).name : null;
@@ -9240,6 +9254,8 @@
         {
           // « Creatures with power 3 or greater don't untap during their controllers' untap steps » (Pierre de Meek)
           const noUntapPow = bfCards(s).map((o) => (info(s.db, o).text.match(/Creatures with power (\d+) or greater don't untap during their controllers' untap steps/i) || [])[1]).filter(Boolean).map(Number);
+          // « Players can't untap more than one nonbasic land during their untap steps » (Winter Moon)
+          const oneNb = bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.untapOneNonbasic)); let nbDone = 0;
           for (const id of p.zones.battlefield) {
             const c = s.cards[id]; c.sick = false;
             if (c.skipUntap > 0) { c.skipUntap--; if (c.tapped) L(s, act, `§0 ne se dégage pas (effet de carte).`, [c.key], 'sys'); continue; }
@@ -9247,6 +9263,10 @@
             if (c.tapped && noUntapPow.length && isCreature(s.db, c) && noUntapPow.some((n) => pt(s, c).p >= n)) { L(s, act, `§0 ne se dégage pas (force ${pt(s, c).p}).`, [c.key], 'sys'); continue; }
             if (c.tapped && fgRepls(s, 'untap').some(([o, rp]) => fgValid(s, o, rp.ValidCard || 'Card', { card: c }))) { L(s, act, `§0 ne se dégage pas pendant l'étape de dégagement.`, [c.key], 'sys'); continue; }
             if (c.tapped && info(s.db, c).rmods.some((m) => m.k === 'noUntap')) { L(s, act, `§0 ne se dégage pas pendant l'étape de dégagement (il faut une capacité).`, [c.key], 'sys'); continue; }
+            if (c.tapped && oneNb && /\bLand\b/.test(info(s.db, c).type) && !/\bBasic\b/.test(info(s.db, c).type)) {
+              if (nbDone >= 1) { L(s, act, `§0 reste engagé : un seul terrain non-base se dégage par étape (Winter Moon).`, [c.key], 'sys'); continue; }
+              nbDone++;
+            }
             tapSet(s, c, false);
           }
           // « Untap CARDNAME / all artifacts you control during each other player's untap step » (Seedborn Muse, Unwinding Clock…)
@@ -10286,6 +10306,16 @@
     drawWin: (s, pid) => { if (!fgRepls(s, 'draw').some(([o, , rp]) => rp.win && o.ctrl === pid) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return false;
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
     onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); },    cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),
+    // « … cards in graveyards (and libraries) can't enter the battlefield » (Soulless Jailer, Grafdigger's Cage, Weathered Runestone)
+    cantGyEnter: (s, c, fromZone) => { if (!c || !c.key) return false; const ty = info(s.db, c).type || '';
+      for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
+        if (!st.noGyEnter && !st.noGyLibEnter) continue;
+        const lib = fromZone === 'library';
+        if (lib && !st.noGyLibEnter) continue;              // Soulless Jailer : cimetières seulement
+        if (st.creatureOnly && !/\bCreature\b/.test(ty)) continue;
+        if (st.nonland && /\bLand\b/.test(ty)) continue;
+        return true; }
+      return false; },
     protects: (s, a, b) => protects(s, a, b), // exposé pour les tests (protection contre un type choisi)
     emptyPools: (s) => emptyPools(s),         // exposé pour les tests (mana non dépensé)
     cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands,

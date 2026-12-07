@@ -119,7 +119,7 @@
     }
     if (from.zone === to.zone && from.pid === dest && to.zone !== 'library') return;
     // « Permanent cards in graveyards can't enter the battlefield » (Soulless Jailer)
-    if (to.zone === 'battlefield' && from.zone === 'graveyard' && s.phase === 'game' && MT.Rules && MT.Rules.cantGyEnter && MT.Rules.cantGyEnter(s, c)) {
+    if (to.zone === 'battlefield' && (from.zone === 'graveyard' || from.zone === 'library') && s.phase === 'game' && MT.Rules && MT.Rules.cantGyEnter && MT.Rules.cantGyEnter(s, c, from.zone)) {
       log(s, actor, `§0 reste au cimetière (elle ne peut pas entrer sur le champ de bataille).`, [c.key], 'warn'); return;
     }
     // Exhumée : « exile it if it would leave the battlefield »
