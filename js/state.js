@@ -158,6 +158,9 @@
       c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; if (to.zone !== 'stack') c.mdfcB = false; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.doors = null; c.suspected = false; c.solved = false; c.prepared = false; c.bkTxt = null; c.giftP = null; c.txtKey = null; c.txtBy = null; c.txtRep = null; c.ctrlTmp = null; c.echoDue = false; c.lmOn = false; c.pair = null; c.pairTxt = null; c.maxSpd = false; c.cipherOn = null; c.ctrlSeen = null; c.ctrSeen = null; if (to.zone !== 'graveyard') c.notCre = false;
     } else {
       c.ctrl = dest; if (from.zone !== 'battlefield') c.notCre = false; c.faceDown = !!to.faceDown;
+      // Room : la moitié lancée est la porte déverrouillée (sans lancer : les deux restent verrouillées)
+      { const dd = s.db[c.key] || {}; if (from.zone !== 'battlefield' && /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1) {
+          c.doors = [c.half === 0, c.half === 1]; if (c.half == null) c.doors = [false, false]; } }
       if (from.zone !== 'battlefield') { c.tapped = false; c.back = !!to.back; } // « return it to the battlefield transformed »
       if (to.x != null) { c.x = clamp(to.x); c.y = clamp(to.y); } else autoPlace(s, dest, c);
     }

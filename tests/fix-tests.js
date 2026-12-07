@@ -3782,5 +3782,49 @@ t('Shredder, Shadow Master : copies attaquantes pour les autres adversaires', ()
   return (s.combat.myriad || []).length === 2 ? true : 'les jetons ne sont pas programmés pour être sacrifiés en fin de combat';
 });
 
+// 267. Room : la porte lancée est déverrouillée, l'autre s'ouvre en payant, et son effet s'applique
+t('Walk-In Closet (Room) : portes, déverrouillage et effets', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+  const w = H.add(s, 'A', k('Walk-In Closet // Forgotten Cellar'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: w, half: 0, free: true });
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(w)) return 'le Room n’arrive pas en jeu';
+  if (JSON.stringify(s.cards[w].doors) !== '[true,false]') return 'portes : ' + JSON.stringify(s.cards[w].doors) + ' ([true,false] attendu)';
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 9, C: 9 };
+  MT.Rules.action(s, 'A', { type: 'special', id: w, kind: 'unlock1' });
+  H.resolve(s);
+  if (JSON.stringify(s.cards[w].doors) !== '[true,true]') return 'la seconde porte ne s’est pas déverrouillée';
+  if (!(s.players.A.gyCastTmp && s.players.A.gyCastTmp.n === s.turn.n)) return '« lancer des sorts depuis le cimetière » non accordé';
+  // « exile it instead » : une carte qui irait au cimetière est exilée
+  const top = s.players.A.zones.library[0];
+  MT.State._.moveCard(s, 'A', top, { zone: 'graveyard' }, true);
+  return s.players.A.zones.exile.includes(top) ? true : 'la carte n’est pas exilée à la place du cimetière';
+});
+
+// 268. Necromancy : la créature revient sous contrôle, l'enchantement devient une aura, et la créature est sacrifiée au départ
+t('Necromancy : réanimation en aura, sacrifice au départ', () => {
+  const s = H.game(db);
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+  const nc = H.add(s, 'A', k('Necromancy'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: nc, free: true });
+  for (let i = 0; i < 14; i++) {
+    const it = (s.stack || [])[0]; const ch = (s.choices || [])[0];
+    if (ch) { MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: ch.options ? ch.options[0] : true }); continue; }
+    if (it && it.trig && !(it.targets || []).length) { MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] }); continue; }
+    if (!(s.stack || []).length) break;
+    MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(bear)) return 'la créature ne revient pas sous ton contrôle';
+  if (!(s.cards[nc] && s.cards[nc].attachedTo === bear)) return 'Necromancy ne s’attache pas à la créature';
+  if (!/Aura/.test(MT.Rules.info(s.db, s.cards[nc]).type)) return 'Necromancy n’est pas devenue une aura';
+  MT.State._.moveCard(s, 'A', nc, { zone: 'graveyard' }, true);
+  H.resolve(s);
+  return s.players.B.zones.graveyard.includes(bear) ? true : 'la créature n’est pas sacrifiée au départ de Necromancy';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

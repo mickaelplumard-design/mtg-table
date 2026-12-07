@@ -112,7 +112,7 @@ condescend → A 20
 flickerwisp → exilé true revenu true (end)
     🎯 Cibles de Flickerwisp : Llanowar Elves.
     La capacité de Flickerwisp se résout.
-    Llanowar Elves est exilé(e) (Flickerwisp).
+    Llanowar Elves est exilé(e).
     ⚡ Capacité déclenchée de Flickerwisp : « Return exiled permanent to the battlefield. »
     La capacité de Flickerwisp se résout.
     Llanowar Elves arrive sur le champ de bataille (Flickerwisp).
@@ -181,7 +181,7 @@ revivify → Elfes hand
     Llanowar Elves meurt (blessures mortelles).
     Micka lance Revivify sans payer son coût.
     Revivify se résout.
-    🎲 Micka lance un d20 : 9 + 1 = 10 (Revivify).
+    🎲 Micka lance un d20 : 4 + 1 = 5 (Revivify).
     Llanowar Elves retourne dans la main de son propriétaire (Revivify).
 lichRelic → Kratos graveyard (graveyard attendu)
     🎯 Cibles de Lich's Relic : Kratos, God of War.
@@ -209,7 +209,7 @@ jaceMinus → A[Jace, Multiverse Architect, Grizzly Bears] B[] | Elfes exile | l
     Micka active Jace, Multiverse Architect : « −3: Exile another target planeswalker or creature you control. Reveal cards from the top of your library until you reveal a creature or planeswalker card. Put that card onto the battlefield and the rest on the bottom of your library in a random order. »
     🎯 Cibles de Jace, Multiverse Architect : Llanowar Elves.
     La capacité de Jace, Multiverse Architect se résout.
-    Llanowar Elves est exilé(e) (Jace, Multiverse Architect).
+    Llanowar Elves est exilé(e).
     Micka révèle 2 carte(s) : Grizzly Bears → champ de bataille ; les autres → dessous de la bibliothèque.
 valgavoth → Elfes exile (exile attendu)
     Bob rejoint la partie.
@@ -495,5 +495,5 @@ danse → A[Grizzly Bears] B[] | cimetières A Danse Macabre B Hill Giant
     ✋ Bob doit sacrifier 1 creature(s) (effet de Danse Macabre).
     Micka sacrifie Grizzly Bears.
     Bob sacrifie Hill Giant.
-    🎲 Micka lance un d20 : 2 + 2 = 4 (Danse Macabre).
+    🎲 Micka lance un d20 : 6 + 2 = 8 (Danse Macabre).
     Grizzly Bears arrive sur le champ de bataille sous le contrôle de Micka.

@@ -139,6 +139,12 @@
    "textBad": []
   },
   {
+   "name": "Shredder, Shadow Master",
+   "cause": "TrigCopy: repeat OppNonTriggeredDefender",
+   "textOk": true,
+   "textBad": []
+  },
+  {
    "name": "Halvar, God of Battle // Sword of the Realms",
    "cause": "TrigReturn: noeud TrigReturn",
    "textOk": true,
@@ -614,15 +620,6 @@
    "textOk": false,
    "textBad": [
     "[déclencheur] cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it instead"
-   ]
-  },
-  {
-   "name": "Shredder, Shadow Master",
-   "cause": "TrigCopy: repeat OppNonTriggeredDefender",
-   "textOk": false,
-   "textBad": [
-    "[déclencheur] for each other opponent, create a token that's a copy of CARDNAME tapped and attacking that player, except it isn't legendary",
-    "[déclencheur] sacrifice those tokens at end of combat"
    ]
   },
   {
