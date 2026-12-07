@@ -3070,6 +3070,8 @@
   }
   function dealDamage(s, src, srcCtrl, tgt, n, combat) {
     if (n <= 0 || !tgt) return 0;
+    // Blessures infligées ce tour par cette source (Count$TotalDamageDoneByThisTurn : Rite of Consumption)
+    if (s.turn && src && src.id) { const T = s.dmgByTurn; if (!T || T.n !== s.turn.n) s.dmgByTurn = { n: s.turn.n, by: {} }; s.dmgByTurn.by[src.id] = (s.dmgByTurn.by[src.id] || 0) + n; }
     // CantPreventDamage (Questing Beast…) : aucune prévention ; DamagePreventedOnce quand des blessures sont prévenues
     const noPrev = !!src && fgStatsAll(s, 'CantPreventDamage').some(([o, p]) => (!p.ValidSource || fgValid(s, o, p.ValidSource, { card: src })) && (p.IsCombat !== 'True' || !!combat));
     const n0 = n; const prev = () => { fire(s, 'F:DamagePreventedOnce', { card: src, other: tgt.id ? s.cards[tgt.id] : null, pid: tgt.pid || null, dmg: n0 }); return 0; };
@@ -3481,6 +3483,7 @@
     const card = (c) => (c && s.cards[c.id] ? s.cards[c.id] : c);
     const me = ctx.me || ctx.src; const you = it.ctrl || (me && me.ctrl); let mm;
     if (base === 'Count$xPaid') n = it.x || 0;
+    else if (base === 'Count$TotalDamageDoneByThisTurn') { const T = s.dmgByTurn; n = (T && s.turn && T.n === s.turn.n && it && it.srcId) ? (T.by[it.srcId] || 0) : 0; }
     else if (base === 'Count$CastTotalManaSpent') { const cc0 = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null); n = (cc0 && cc0.castSpent) || 0; } // mana total dépensé pour lancer le sort
     else if ((mm = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/))) { const w = it.optPaid ? mm[1] : mm[2]; n = /^\d+$/.test(w) ? +w : fgAmount(s, it, sc, w, ctx); }
     else if (base === 'Revealed$CardPower') n = it.optPow || 0;
