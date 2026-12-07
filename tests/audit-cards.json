@@ -425,18 +425,6 @@
  },
  {
   "deck": "Nin, l'artiste en souffrances",
-  "name": "Stuffy Doll",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": true,
-  "meca": false,
-  "stat": true,
-  "ex": "O As CARDNAME enters, choose a player."
- },
- {
-  "deck": "Nin, l'artiste en souffrances",
   "name": "Expressive Iteration",
   "nfrag": 2,
   "cats": [],

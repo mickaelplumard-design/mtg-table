@@ -2417,5 +2417,16 @@ t('Lagomos : compte les créatures mortes ce tour-ci', () => {
   return c >= 5 ? true : `créatures mortes ce tour = ${c}`;
 });
 
+// 181. Stuffy Doll : le joueur est choisi à l'arrivée
+t('Stuffy Doll : choisis un joueur à l’arrivée', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Stuffy Doll'), 'hand');
+  MT.State._.moveCard(s, 'A', id, { zone: 'battlefield', pid: 'A' }, true);
+  const ch = (s.choices || []).find((c) => c.op && c.op.op === 'choosePlayerOnEnter');
+  if (!ch) return 'aucun choix de joueur';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'B' });
+  return s.cards[id].chosenPlayer === 'B' ? true : `chosenPlayer=${s.cards[id].chosenPlayer}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

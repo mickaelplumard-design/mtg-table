@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1681,
-  "pct": 96.2,
+  "okInDecks": 1682,
+  "pct": 96.3,
   "uniq": 1073,
-  "uniqOk": 1007,
-  "pctUniq": 93.8,
-  "issues": 90
+  "uniqOk": 1008,
+  "pctUniq": 93.9,
+  "issues": 89
  },
  "list": [
   {
@@ -380,13 +380,6 @@
    "cards": "Pain for All",
    "nCards": 1,
    "ex": "M [déclencheur] enchanted creature deals 1 damage to any other target"
-  },
-  {
-   "k": "O As CARDNAME enters, choose a player.",
-   "decks": 1,
-   "cards": "Stuffy Doll",
-   "nCards": 1,
-   "ex": "O As CARDNAME enters, choose a player."
   },
   {
    "k": "M put N of them into your hand, put N of them on the bottom of your library",

@@ -998,6 +998,7 @@
       else if ((m = l.match(/^Ward—Blight (\d+)/i))) out.push({ k: 'ward', blight: +m[1] }); // Auntie Ool : blight 2
       if (/^If a creature an opponent controls would die, instead exile it and put a hit counter on it\.?$/i.test(l)) out.push({ k: 'dieExile' }); // Ravenloft Adventurer
       if (/^only your opponents may activate this ability(?: and only as a sorcery)?\.?$/i.test(l)) out.push({ k: 'oppOnly' }); // Oft-Nabbed Goat (mesure)
+      if (/^as cardname enters, choose a player\.?$/i.test(l)) out.push({ k: 'choosePlayerOnEnter' }); // Stuffy Doll
       if ((m = l.match(/^activate only if (\w+) or more creatures died this turn\.?$/i))) out.push({ k: 'needsDeaths', n: ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[m[1].toLowerCase()] || +m[1] || 1 }); // Lagomos
       if (/if damage would be dealt to cardname, prevent that damage and an opponent of your choice gains control of it/i.test(l)) out.push({ k: 'dmgCtrl' }); // Khârn, The Betrayer
       else if ((m = l.match(/^Ward—Sacrifice a (\w+)/i))) out.push({ k: 'ward', sac: m[1] });
@@ -4780,6 +4781,7 @@
       [/^each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it\.?$/i, () => {}],
       // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
       [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
+      [/^as cardname enters, choose a player\.?$/i, () => {}], // Stuffy Doll : traité à l'arrivée (onEnter)
       // « manifest a card from your hand » (Scroll of Fate) : le joueur choisit la carte
       [/^manifest a card from your hand\.?$/i, () => {
         const hand = (s.players[ctrl].zones.hand || []).filter((id) => s.cards[id]);
@@ -6702,6 +6704,10 @@
 
   // Appelé quand une carte arrive sur le champ de bataille.
   function onEnter(s, c, from) {
+    // Stuffy Doll : « As CARDNAME enters, choose a player »
+    if (s.phase === 'game' && c.ctrl && /^as cardname enters, choose a player\.?$/im.test(info(s.db, c).text || '') && !c.chosenPlayer) {
+      addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis un joueur.`, living(s), { op: 'choosePlayerOnEnter', card: c.id }, c.key, 0, living(s).map((q) => pn(s, q)));
+    }
     if (s.phase === 'game' && /^Exploit\b/m.test(info(s.db, c).text || '')) { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'You may sacrifice a creature.', exploit: true, targets: [] }); L(s, c.ctrl, '⚡ Capacité déclenchée de §0 : « Exploiter »', [c.key], 'trigger'); }
     const etbTap = s.phase === 'game' && fgRepls(s, 'etbTap').some(([o, p]) => o !== c && fgValid(s, o, p.ValidCard, { card: c }));
     c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.attachedTo = c.attachedTo && from === 'stack' ? c.attachedTo : null;
@@ -7142,6 +7148,10 @@
         if (s.combat) { s.combat.attackers[cc.id] = o.who; }
         L(s, ch.pid, `§0 arrive engagée et attaque ${pn(s, o.who)} (Zara).`, [cc.key]);
       }
+      return true;
+    }
+    if (o.op === 'choosePlayerOnEnter') { // Stuffy Doll : joueur choisi à l'arrivée
+      const cc = s.cards[o.card]; if (cc && s.players[value]) { cc.chosenPlayer = value; L(s, ch.pid, `§0 a choisi ${pn(s, value)}.`, [cc.key]); }
       return true;
     }
     if (o.op === 'vowPick') { // Promise of Loyalty : marqueur vow + sacrifice des autres créatures

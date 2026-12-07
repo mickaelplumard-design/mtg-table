@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1681,
-  "pct": 96.2,
+  "okInDecks": 1682,
+  "pct": 96.3,
   "uniq": 1073,
-  "uniqOk": 1007,
-  "pctUniq": 93.8,
-  "issues": 90
+  "uniqOk": 1008,
+  "pctUniq": 93.9,
+  "issues": 89
  },
  "decks": [
   {
@@ -379,13 +379,6 @@
      "n": 1,
      "bad": [
       "M [déclencheur] enchanted creature deals 1 damage to any other target"
-     ]
-    },
-    {
-     "name": "Stuffy Doll",
-     "n": 1,
-     "bad": [
-      "O As CARDNAME enters, choose a player."
      ]
     },
     {
