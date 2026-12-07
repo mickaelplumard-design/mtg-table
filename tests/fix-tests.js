@@ -3530,5 +3530,18 @@ t('Improvisation Capstone : exile jusqu’à une valeur totale de 4', () => {
   return tot >= 4 ? true : 'valeur totale exilée : ' + tot + ' (4 minimum)';
 });
 
+// 253. Way of the Necromancer : « empower Jace 2 » crée le jeton Jace et pose deux marqueurs loyauté
+t('Way of the Necromancer : empower Jace 2', () => {
+  const s = H.game(db);
+  const w = H.add(s, 'A', k('Way of the Necromancer'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: w, free: true });
+  H.resolve(s);
+  const pw = Object.values(s.cards).filter((c) => c && c.token && /Planeswalker/.test((s.db[c.key] || {}).type || ''));
+  if (pw.length !== 1) return pw.length + ' planeswalker(s) (1 attendu)';
+  const loy = (pw[0].counters || {}).loyauté || 0;
+  return loy === 5 ? true : 'loyauté ' + loy + ' (5 attendue : 3 du jeton + 2 empower)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -6100,6 +6100,20 @@
       // « Whenever an opponent draws a card, ~ deals 1 damage to them » (Razorkin Needlehead) : le joueur du déclencheur
       [/^(?:CARDNAME )?deals? NW damage to (?:them|that player)$/, (m) => { const q = it.ctxPid; if (!q || !s.players[q]) return false; dealDamage(s, src, ctrl, { pid: q }, N(m[1], it)); }],
       [/^(?:CARDNAME )?deals? NW damage to each player$/, (m) => { for (const q of living(s)) dealDamage(s, src, ctrl, { pid: q }, N(m[1], it)); }],
+      // Way of the Necromancer : « empower Jace 2 » (texte Oracle seul) — jeton Jace créé au besoin
+      [/^empower Jace (\d+)$/i, (m) => {
+        const N = +m[1];
+        const mine = () => bfCards(s).filter((c) => c.ctrl === ctrl && c.token && /\bPlaneswalker\b/.test(info(s.db, c).type) && /\bJace\b/.test(info(s.db, c).type));
+        if (!mine().length) makeTokens(s, ctrl, { key: 'tok:empower:jace', name: 'Jace', nameFr: 'Jace', colors: 'U', type: 'Token Legendary Planeswalker — Jace', typeFr: 'Jeton planeswalker légendaire — Jace', text: '[-1]: Surveil 1.\n[-3]: Draw a card.', loyalty: '3' }, 1, false);
+        const j = mine()[0];
+        if (j) { const got = addCtr(s, j, FG_CTR.LOYALTY, N); L(s, ctrl, `§0 reçoit ${got} marqueur(s) loyauté (empower).`, [j.key]); }
+      }],
+      // Way of the Necromancer : « put a loyalty counter on each planeswalker you control »
+      [/^put a loyalty counter on each planeswalker you control$/, () => {
+        const pw = bfCards(s).filter((c) => c.ctrl === ctrl && /\bPlaneswalker\b/.test(info(s.db, c).type));
+        for (const c of pw) addCtr(s, c, FG_CTR.LOYALTY, 1);
+        if (pw.length) L(s, ctrl, `Un marqueur loyauté sur ${pw.length} planeswalker(s) (§0).`, [src ? src.key : null]);
+      }],
       // Crypt Rats : « CARDNAME deals X damage to each creature and each player. » (le texte continue par
       // « Spend only black mana on X. » — d'où la fin ouverte). Marquer l'effet comme compris suffit :
       // le script Forge (DamageAll) prend ensuite la main.
