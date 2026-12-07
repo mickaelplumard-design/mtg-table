@@ -3448,5 +3448,22 @@ t('Omnath, Locus of the Void : le mana non dépensé devient incolore', () => {
   return ((p2.C || 0) === 0 && (p2.R || 0) === 0) ? true : 'sans Omnath, le mana n’est pas perdu : ' + JSON.stringify(p2);
 });
 
+// 248. Sunfall : exiler toutes les créatures puis incuber X (X = nombre de créatures exilées)
+t('Sunfall : exile les créatures et incube autant de marqueurs', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const sf = H.add(s, 'A', k('Sunfall'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: sf, free: true });
+  H.resolve(s);
+  const left = s.players.A.zones.battlefield.concat(s.players.B.zones.battlefield).filter((id) => s.cards[id] && !s.cards[id].token && /Creature/.test((s.db[s.cards[id].key] || {}).type || '')).length;
+  if (left) return left + ' créature(s) encore sur le champ de bataille';
+  const tok = Object.values(s.cards).find((c) => c && c.token);
+  if (!tok) return 'aucun jeton Incubateur créé';
+  const ctr = (tok.counters || {})['+1/+1'] || 0;
+  return ctr === 2 ? true : ctr + ' marqueur(s) sur l’incubateur (2 attendus)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
