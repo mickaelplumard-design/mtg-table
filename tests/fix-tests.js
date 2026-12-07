@@ -3588,5 +3588,24 @@ t('Moraug, Fury of Akoum : combat supplémentaire et bonus par attaque', () => {
   return !s.cards[cre].tapped ? true : 'les créatures n’ont pas été dégagées au début du combat supplémentaire (step ' + s.turn.step + ')';
 });
 
+// 256. Yedora : une créature qui meurt revient face cachée en terrain Forêt
+t('Yedora, Grave Gardener : retour face cachée en terrain Forêt', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Yedora, Grave Gardener'), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[cre].damage = 5; MT.Rules.sba(s);
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  H.resolve(s);
+  if (s.players.A.zones.graveyard.includes(cre)) return 'la créature est restée au cimetière';
+  const back = s.players.A.zones.battlefield.find((id) => s.cards[id] && s.cards[id].fdForest);
+  if (!back) return 'la carte n’est pas revenue face cachée en Forêt';
+  if (!s.cards[back].faceDown) return 'la carte n’est pas face cachée';
+  const ty = MT.Rules.info(s.db, s.cards[back]).type;
+  if (!/^Land/.test(ty) || !/Forest/.test(ty)) return 'type « ' + ty + ' » (terrain Forêt attendu)';
+  // une Forêt face cachée engage pour {G}
+  H.act(s, 'A', { type: 'tapMana', id: back, color: 'G' });
+  return (s.players.A.pool || {}).G === 1 ? true : 'la Forêt face cachée ne produit pas de mana vert';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

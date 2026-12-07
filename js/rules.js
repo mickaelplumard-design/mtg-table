@@ -1204,6 +1204,7 @@
   function info(db, c) {
     if (!db) return EMPTY; // UI sans db (shim) : ne jamais jeter au milieu d'un rendu
     if (!c || !c.key) return EMPTY;
+    if (c.faceDown && c.fdForest) return { type: 'Land — Forest', typeFr: 'Terrain — Forêt', name: '', text: '', power: '', toughness: '', kw: {}, trig: [], acts: [], statics: [], rmods: [] }; // Yedora
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
     const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
@@ -1309,6 +1310,7 @@
   // Type brut d'une carte, sans passer par info() ni son cache : cherche la fiche complète si besoin
   const typeOfCard = (db, c) => {
     if (!c) return '';
+    if (c.faceDown && c.fdForest) return 'Land';
     if (c.faceDown) return 'Creature';
     const key = c.copyOf || c.key;
     const a = (db || {})[key] || {};
@@ -1681,6 +1683,7 @@
     return out;
   }
   function manaUnits0(s, c) {
+    if (c && c.fdForest) return [['G']]; // face cachée « terrain Forêt » (Yedora) : {T} : ajouter {G}
     if (!c || !c.key || c.faceDown) return null;
     const i = info(s.db, c);
     // Gemstone Caverns : « Add {C}. If CARDNAME has a luck counter on it, instead add one mana of any color. »
@@ -3234,7 +3237,7 @@
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed'],
-    ChangeZone: ['AttachedTo', 'Transformed', 'DefinedPlayer', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
+    ChangeZone: ['AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid'],
     Tap: [], Untap: ['UntapType', 'UntapExactly', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered'], Cleanup: ['ClearRemembered'],
@@ -4034,6 +4037,10 @@
           for (const c of list) {
             if (to === 'battlefield') {
               St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: p.GainControl === 'True' ? ctrl : c.owner, back: p.Transformed === 'True' && ((s.db[c.key] || {}).faces || []).length > 1 }, true); if (p.Tapped === 'True') c.tapped = true;
+              // « return it to the battlefield face down … It's a Forest land » (Yedora)
+              if (p.FaceDown === 'True') { c.faceDown = true; const ft = String(p.FaceDownSetType || '');
+                if (/\bForest\b/i.test(ft)) c.fdForest = true;
+                else if (/\bCreature\b/i.test(ft)) c.fdForest = false; }
               if (p.WithCountersType) addCtr(s, c, FG_CTR[p.WithCountersType] || p.WithCountersType.toLowerCase(), p.WithCountersAmount ? amt('WithCountersAmount') : 1);
             }
             else if (to === 'library') { St().moveCard(s, ctrl, c.id, { zone: 'library', pos: p.LibraryPosition === '-1' ? 'bottom' : null }, true); if (p.Shuffle === 'True' && api === 'ChangeZone') St().shuffleLib(s, c.owner); }
