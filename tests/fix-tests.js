@@ -2006,5 +2006,25 @@ t("Patriarch's Bidding : le type choisi revient du cimetière", () => {
   return H.zone(s, v) === 'battlefield' && H.zone(s, g) === 'graveyard' ? true : `vampire=${H.zone(s, v)}, bears=${H.zone(s, g)}`;
 });
 
+// 154. Répartition de blessures (Fury)
+t('Fury : 4 blessures réparties entre deux cibles', () => {
+  const s = H.game(db);
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const fury = H.add(s, 'A', k('Fury'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[fury].key, targets: [] },
+    'it deals 4 damage divided as you choose among any number of target creatures and/or planeswalkers.', s.cards[fury]);
+  const ch = (s.choices || []).find((c) => c.kind === 'multi' && c.op && c.op.op === 'divide');
+  if (!ch) return 'aucun choix de cibles';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [b1, b2] });
+  const q1 = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'divideAmt');
+  if (!q1) return 'aucune question de montant';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: q1.cid, value: '1' });
+  const q2 = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'divideAmt');
+  if (q2) MT.Rules.action(s, 'A', { type: 'choose', cid: q2.cid, value: '3' });
+  const d1 = s.cards[b1].damage || 0, d2 = s.cards[b2].damage || 0;
+  return d1 + d2 === 4 && d1 === 1 && d2 === 3 ? true : `dégâts ${d1} + ${d2} (1 + 3 attendus)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -4161,10 +4161,21 @@
     const creaturesOf = (pid) => bfCards(s).filter((c) => isCreature(s.db, c) && (!pid || c.ctrl === pid));
     const self = () => (src && zoneOf(s, src.id) === 'battlefield' ? src : null);
     const reason = `effet de ${St().cardName(s, src || { key: it.key })}`;
+    // « … deals N damage divided as you choose among any number of target creatures and/or planeswalkers » (Fury)
+    { const md = String(text || '').trim().match(/^(?:it|CARDNAME) deals (\d+|X) damage divided as you choose among any number of target creatures and\/or planeswalkers\.?$/i);
+      if (md) {
+        if (it.dry) return;
+        const total = N(md[1], it);
+        const cands = bfCards(s).filter((c) => isCreature(s.db, c) || isType(s.db, c, 'Planeswalker'));
+        if (!cands.length || total <= 0) return;
+        addMulti(s, ctrl, `Répartis ${total} blessures : choisis les cibles (le partage est demandé ensuite).`,
+          cands.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })), { op: 'divide', total, srcId: src ? src.id : null }, src ? src.key : null);
+        return;
+      } }
     // Planetary Annihilation : chaque joueur garde six terrains, sacrifie les autres, puis 6 blessures à chaque créature
     if (/^each player chooses six lands they control,? then sacrifices the rest/i.test(String(text || '').replace(/\s*·\s*/g, ' then ').trim())) {
       for (const q of s.order) {
-        const lands = bfCards(s).filter((c) => c.ctrl === q && isType(s.db, c, 'Land'));
+        if (it.dry) return; const lands = bfCards(s).filter((c) => c.ctrl === q && isType(s.db, c, 'Land'));
         if (lands.length <= 6) continue;
         addMulti(s, q, `Choisis six terrains à garder : les autres seront sacrifiés.`,
           lands.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })), { op: 'annihilate', n: 6 }, src ? src.key : null);
@@ -4176,7 +4187,7 @@
     // Slaughter the Strong : chaque joueur garde des créatures pour une force totale ≤ 4, puis sacrifie les autres
     if (/^each player chooses any number of creatures they control with total power 4 or less, then sacrifices all other creatures they control\.?$/i.test(String(text || '').trim())) {
       for (const q of s.order) {
-        const cre = bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c));
+        if (it.dry) return; const cre = bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c));
         if (!cre.length) continue;
         addMulti(s, q, `Force totale ≤ 4 : garde les créatures de ton choix, les autres seront sacrifiées.`,
           cre.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })), { op: 'slaughter' }, ctrl && (src ? src.key : null));
@@ -4195,6 +4206,7 @@
     }
     // Tergrid : « … , you may put that card from a graveyard onto the battlefield under your control » — la carte du déclencheur
     if (/^you may put that card from a graveyard onto the battlefield under your control\.?\s*$/i.test(String(text || '').trim())) {
+      if (it.dry) return;
       const cc = it.ctxId ? s.cards[it.ctxId] : null;
       if (cc && zoneOf(s, cc.id) === 'graveyard') { addAsk(s, ctrl, `Mettre ${St().cardName(s, cc)} sur le champ de bataille sous ton contrôle (${St().cardName(s, src || { key: it.key })}) ?`, { op: 'tergrid', id: cc.id }, cc.key); return; }
     }
@@ -6579,6 +6591,13 @@
     if (!items.length) { L(s, pid, `${pn(s, pid)} prolifère, mais rien n’a de marqueur.`, [], 'sys'); return; }
     addMulti(s, pid, 'Prolifération : choisis les permanents et joueurs qui reçoivent un marqueur de chaque type qu’ils ont déjà.', items, { op: 'prolif' }, key);
   }
+  // Répartition de blessures : on demande la quantité pour chaque cible, l'une après l'autre
+  function divideAsk(s, pid, left, ids, srcId) {
+    const id = ids[0]; const c = id && s.cards[id];
+    if (!c || left <= 0) return;
+    const opts = []; for (let j = 0; j <= left; j++) opts.push(String(j));
+    addPick(s, pid, `Combien de blessures sur ${St().cardName(s, c)} ? (${left} à répartir)`, opts, { op: 'divideAmt', left, ids: ids.slice(1), srcId, id: c.id }, null, 1, opts);
+  }
   function answerMulti(s, ch, values) {
     if (ch.op && ch.op.op === 'linkedExile') { // Grasp of Fate : exil lié au départ de la source
       const src0 = ch.op.id ? s.cards[ch.op.id] : null;
@@ -6600,6 +6619,12 @@
       const gone = bfCards(s).filter((cc) => cc.ctrl === ch.pid && isCreature(s.db, cc) && !keep.has(cc.id));
       for (const cc of gone) { St().moveCard(s, ch.pid, cc.id, { zone: 'graveyard' }, true); L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0.`, [cc.key]); }
       if (!gone.length) L(s, ch.pid, `${pn(s, ch.pid)} ne sacrifie aucune créature.`, []);
+      return;
+    }
+    if (o.op === 'divide') { // répartition de blessures (Fury) : on demande le montant cible par cible
+      const ids = (values || []).filter((v) => s.cards[v]);
+      if (!ids.length) return;
+      divideAsk(s, ch.pid, o.total, ids, o.srcId);
       return;
     }
     if (o.op === 'annihilate') { // Planetary Annihilation : six terrains gardés, les autres sacrifiés
@@ -6724,13 +6749,21 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'divideAmt') { // montant de blessures sur une cible de la répartition
+      const n = Math.max(0, Math.min(o.left, parseInt(value, 10) || 0)); if (o.done) return; o.done = true;
+      const c = s.cards[o.id]; const src = o.srcId ? s.cards[o.srcId] : null;
+      if (c && n > 0) { dealDamage(s, src, ch.pid, { id: c.id }, n); L(s, ch.pid, `${n} blessure(s) sur §0.`, [c.key]); }
+      if (o.ids && o.ids.length) divideAsk(s, ch.pid, o.left - n, o.ids, o.srcId);
+      else if (o.left - n > 0 && c) { dealDamage(s, src, ch.pid, { id: c.id }, o.left - n); }
+      return true;
+    }
     if (o.op === 'bidding') { // Patriarch's Bidding : le type choisi revient du cimetière
       const ty = String(value || '');
       const gy = s.players[ch.pid].zones.graveyard.filter((id) => s.cards[id] && isCreature(s.db, s.cards[id])
         && new RegExp('\\b' + ty.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(String(info(s.db, s.cards[id]).type || '')));
       for (const id of gy) { St().moveCard(s, ch.pid, id, { zone: 'battlefield' }, true); }
       L(s, ch.pid, `${pn(s, ch.pid)} choisit « ${ty} »${gy.length ? ' : ' + gy.length + ' carte(s) reviennent du cimetière' : ' (aucune carte de ce type)'}.`, gy.map((id) => s.cards[id].key));
-      return;
+      return true;
     }
     if (o.op === 'sacrificeOr') { // Acererak : sacrifier une créature, sinon jeton Zombie pour l'adversaire
       if (yes) addChoice(s, o.pid, 'sacrifice', 1, null, 'créature à sacrifier pour éviter le jeton Zombie');
