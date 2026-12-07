@@ -1,0 +1,784 @@
+{
+ "res": {
+  "decks": 25,
+  "cardsInDecks": 1747,
+  "okInDecks": 1669,
+  "pct": 95.5,
+  "uniq": 1073,
+  "uniqOk": 995,
+  "pctUniq": 92.7,
+  "issues": 110
+ },
+ "list": [
+  {
+   "k": "M [capacité] target creature you control gets +N/+N, gains \"Whenever CARDNAME deals combat damage to a player, draw cards equal to its tough",
+   "decks": 1,
+   "cards": "The Pride of Hull Clade",
+   "nCards": 1,
+   "ex": "M [capacité] target creature you control gets +1/+0, gains \"Whenever CARDNAME deals combat damage to a player, draw cards equal to its toughness,\" and can attack as though it didn't have defender until end of turn"
+  },
+  {
+   "k": "M [déclencheur] that player puts the cards in their hand on the bottom of their library in any order",
+   "decks": 1,
+   "cards": "Teferi's Puzzle Box",
+   "nCards": 1,
+   "ex": "M [déclencheur] that player puts the cards in their hand on the bottom of their library in any order"
+  },
+  {
+   "k": "M [déclencheur] draws that many cards",
+   "decks": 1,
+   "cards": "Teferi's Puzzle Box",
+   "nCards": 1,
+   "ex": "M [déclencheur] draws that many cards"
+  },
+  {
+   "k": "M repeat this process any number of times",
+   "decks": 1,
+   "cards": "Ad Nauseam",
+   "nCards": 1,
+   "ex": "M repeat this process any number of times"
+  },
+  {
+   "k": "O CARDNAME attacks each combat if able, can't be sacrificed, and can't attack its owner.",
+   "decks": 1,
+   "cards": "Alexios, Deimos of Kosmos",
+   "nCards": 1,
+   "ex": "O CARDNAME attacks each combat if able, can't be sacrificed, and can't attack its owner."
+  },
+  {
+   "k": "O The Betrayer — If damage would be dealt to CARDNAME, prevent that damage and an opponent of your choice gains control of it.",
+   "decks": 1,
+   "cards": "Khârn the Betrayer",
+   "nCards": 1,
+   "ex": "O The Betrayer — If damage would be dealt to CARDNAME, prevent that damage and an opponent of your choice gains control of it."
+  },
+  {
+   "k": "M exile cards from the top of your library until you exile cards with total mana value N or greater",
+   "decks": 1,
+   "cards": "Improvisation Capstone",
+   "nCards": 1,
+   "ex": "M exile cards from the top of your library until you exile cards with total mana value 4 or greater"
+  },
+  {
+   "k": "M paradigm",
+   "decks": 1,
+   "cards": "Improvisation Capstone",
+   "nCards": 1,
+   "ex": "M paradigm"
+  },
+  {
+   "k": "O CARDNAME gets +N/+N for each unspent mana you have.",
+   "decks": 1,
+   "cards": "Omnath, Locus of the Void",
+   "nCards": 1,
+   "ex": "O CARDNAME gets +1/+1 for each unspent mana you have."
+  },
+  {
+   "k": "O If you would lose unspent mana, that mana becomes colorless instead.",
+   "decks": 1,
+   "cards": "Omnath, Locus of the Void",
+   "nCards": 1,
+   "ex": "O If you would lose unspent mana, that mana becomes colorless instead."
+  },
+  {
+   "k": "O As CARDNAME enters, choose a card type.",
+   "decks": 1,
+   "cards": "Serra's Emissary",
+   "nCards": 1,
+   "ex": "O As CARDNAME enters, choose a card type."
+  },
+  {
+   "k": "O You and creatures you control have protection from the chosen card type.",
+   "decks": 1,
+   "cards": "Serra's Emissary",
+   "nCards": 1,
+   "ex": "O You and creatures you control have protection from the chosen card type."
+  },
+  {
+   "k": "M [déclencheur] if this is the first time this ability has resolved this turn, reveal cards from the top of your library until you reveal a ",
+   "decks": 1,
+   "cards": "Nissa, Leyline Tamer",
+   "nCards": 1,
+   "ex": "M [déclencheur] if this is the first time this ability has resolved this turn, reveal cards from the top of your library until you reveal a creature card"
+  },
+  {
+   "k": "M [déclencheur] put that card onto the battlefield and the rest on the bottom of your library in a random order",
+   "decks": 1,
+   "cards": "Nissa, Leyline Tamer",
+   "nCards": 1,
+   "ex": "M [déclencheur] put that card onto the battlefield and the rest on the bottom of your library in a random order"
+  },
+  {
+   "k": "M [déclencheur] empower Jace N",
+   "decks": 1,
+   "cards": "Way of the Necromancer",
+   "nCards": 1,
+   "ex": "M [déclencheur] empower Jace 2"
+  },
+  {
+   "k": "M [déclencheur] put a loyalty counter on each planeswalker you control",
+   "decks": 1,
+   "cards": "Way of the Necromancer",
+   "nCards": 1,
+   "ex": "M [déclencheur] put a loyalty counter on each planeswalker you control"
+  },
+  {
+   "k": "M [capacité] separate all permanents target player controls into N piles",
+   "decks": 1,
+   "cards": "Liliana of the Veil",
+   "nCards": 1,
+   "ex": "M [capacité] separate all permanents target player controls into two piles"
+  },
+  {
+   "k": "M [capacité] that player sacrifices all permanents in the pile of their choice",
+   "decks": 1,
+   "cards": "Liliana of the Veil",
+   "nCards": 1,
+   "ex": "M [capacité] that player sacrifices all permanents in the pile of their choice"
+  },
+  {
+   "k": "M repeat the following process X times",
+   "decks": 1,
+   "cards": "Torment of Hailfire",
+   "nCards": 1,
+   "ex": "M repeat the following process X times"
+  },
+  {
+   "k": "M each opponent loses N life unless that player sacrifices a nonland permanent of their choice or discards a card",
+   "decks": 1,
+   "cards": "Torment of Hailfire",
+   "nCards": 1,
+   "ex": "M each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card"
+  },
+  {
+   "k": "M [capacité] he deals damage equal to that Equipment's mana value divided as you choose among N, N, or N targets",
+   "decks": 1,
+   "cards": "Captain America, First Avenger",
+   "nCards": 1,
+   "ex": "M [capacité] he deals damage equal to that Equipment's mana value divided as you choose among one, two, or three targets"
+  },
+  {
+   "k": "O ... Catch — At the beginning of combat on your turn, attach up to N target Equipment you control to CARDNAME.",
+   "decks": 1,
+   "cards": "Captain America, First Avenger",
+   "nCards": 1,
+   "ex": "O ... Catch — At the beginning of combat on your turn, attach up to one target Equipment you control to CARDNAME."
+  },
+  {
+   "k": "O As long as you have N or more life, equipped creature gets +N/+N and has indestructible and \"Prevent all damage that would be dealt to CAR",
+   "decks": 1,
+   "cards": "Caduceus, Staff of Hermes",
+   "nCards": 1,
+   "ex": "O As long as you have 30 or more life, equipped creature gets +5/+5 and has indestructible and \"Prevent all damage that would be dealt to CARDNAME.\""
+  },
+  {
+   "k": "O Abilities you activate that aren't mana abilities cost {C} less to activate. This effect can't reduce the mana in that cost to less than N",
+   "decks": 1,
+   "cards": "Zirda, the Dawnwaker",
+   "nCards": 1,
+   "ex": "O Abilities you activate that aren't mana abilities cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana."
+  },
+  {
+   "k": "M [capacité] CARDNAME becomes a copy of target creature card in your graveyard with mana value X, except it has flying and this ability",
+   "decks": 1,
+   "cards": "Likeness Looter",
+   "nCards": 1,
+   "ex": "M [capacité] CARDNAME becomes a copy of target creature card in your graveyard with mana value X, except it has flying and this ability"
+  },
+  {
+   "k": "M [déclencheur] if there are N or more cards in your graveyard, you may create Scion of the Deep, a legendary N/N blue Octopus creature toke",
+   "decks": 1,
+   "cards": "Kiora, the Rising Tide",
+   "nCards": 1,
+   "ex": "M [déclencheur] if there are seven or more cards in your graveyard, you may create Scion of the Deep, a legendary 8/8 blue Octopus creature token"
+  },
+  {
+   "k": "O Equipped creature has first strike as long as it's blocking or blocked by a Goblin or Orc.",
+   "decks": 1,
+   "cards": "Sting, the Glinting Dagger",
+   "nCards": 1,
+   "ex": "O Equipped creature has first strike as long as it's blocking or blocked by a Goblin or Orc."
+  },
+  {
+   "k": "O Equipped creature has \"{C}, {C}: CARDNAME deals N damage to any target\" and \"Whenever a creature dies, untap CARDNAME.\"",
+   "decks": 1,
+   "cards": "Thornbite Staff",
+   "nCards": 1,
+   "ex": "O Equipped creature has \"{2}, {T}: CARDNAME deals 1 damage to any target\" and \"Whenever a creature dies, untap CARDNAME.\""
+  },
+  {
+   "k": "O CARDNAME has ward {C}, where X is the number of experience counters you have.",
+   "decks": 1,
+   "cards": "Minthara, Merciless Soul",
+   "nCards": 1,
+   "ex": "O CARDNAME has ward {X}, where X is the number of experience counters you have."
+  },
+  {
+   "k": "O Assassins, Mercenaries, and Rogues you control have deathtouch and \"Whenever CARDNAME deals combat damage to a player, you may remove a hi",
+   "decks": 1,
+   "cards": "Mari, the Killing Quill",
+   "nCards": 1,
+   "ex": "O Assassins, Mercenaries, and Rogues you control have deathtouch and \"Whenever CARDNAME deals combat damage to a player, you may remove a hit counter from a card that player owns in exile. If you do, draw a card and create two Treasure tokens.\""
+  },
+  {
+   "k": "M fuse",
+   "decks": 1,
+   "cards": "Wear // Tear",
+   "nCards": 1,
+   "ex": "M fuse"
+  },
+  {
+   "k": "O Spells your opponents cast that target CARDNAME cost an additional N life to cast.",
+   "decks": 1,
+   "cards": "Terror of the Peaks",
+   "nCards": 1,
+   "ex": "O Spells your opponents cast that target CARDNAME cost an additional 3 life to cast."
+  },
+  {
+   "k": "M [déclencheur] you don't lose this mana as steps and phases end until end of turn",
+   "decks": 1,
+   "cards": "Klauth, Unrivaled Ancient",
+   "nCards": 1,
+   "ex": "M [déclencheur] you don't lose this mana as steps and phases end until end of turn"
+  },
+  {
+   "k": "M [déclencheur] CARDNAME deals damage equal to that spell's mana value to any target that isn't a commander",
+   "decks": 1,
+   "cards": "Lozhan, Dragons' Legacy",
+   "nCards": 1,
+   "ex": "M [déclencheur] CARDNAME deals damage equal to that spell's mana value to any target that isn't a commander"
+  },
+  {
+   "k": "M [déclencheur] if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a N/N red Dragon creature tok",
+   "decks": 1,
+   "cards": "Rith, Liberated Primeval",
+   "nCards": 1,
+   "ex": "M [déclencheur] if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4/4 red Dragon creature token with flying"
+  },
+  {
+   "k": "M [déclencheur] have CARDNAME become a copy of it until end of turn, except its name is CARDNAME and it's legendary in addition to its other",
+   "decks": 1,
+   "cards": "Sarkhan, Soul Aflame",
+   "nCards": 1,
+   "ex": "M [déclencheur] have CARDNAME become a copy of it until end of turn, except its name is CARDNAME and it's legendary in addition to its other types"
+  },
+  {
+   "k": "O Spells of the chosen type you cast cost {C}{C}{C}{C}{C} less to cast. This effect reduces only the amount of colored mana you pay.",
+   "decks": 1,
+   "cards": "Morophon, the Boundless",
+   "nCards": 1,
+   "ex": "O Spells of the chosen type you cast cost {W}{U}{B}{R}{G} less to cast. This effect reduces only the amount of colored mana you pay."
+  },
+  {
+   "k": "M [déclencheur] if no other creatures are attacking that player, choose N —",
+   "decks": 1,
+   "cards": "Jin Sakai, Ghost of Tsushima",
+   "nCards": 1,
+   "ex": "M [déclencheur] if no other creatures are attacking that player, choose one —"
+  },
+  {
+   "k": "M [déclencheur] • Standoff — It gains double strike until end of turn",
+   "decks": 1,
+   "cards": "Jin Sakai, Ghost of Tsushima",
+   "nCards": 1,
+   "ex": "M [déclencheur] • Standoff — It gains double strike until end of turn"
+  },
+  {
+   "k": "M [déclencheur] • Ghost — It can't be blocked this turn",
+   "decks": 1,
+   "cards": "Jin Sakai, Ghost of Tsushima",
+   "nCards": 1,
+   "ex": "M [déclencheur] • Ghost — It can't be blocked this turn"
+  },
+  {
+   "k": "M [déclencheur] look at that many cards from the top of your library",
+   "decks": 1,
+   "cards": "The Key to the Vault",
+   "nCards": 1,
+   "ex": "M [déclencheur] look at that many cards from the top of your library"
+  },
+  {
+   "k": "M [déclencheur] exile a nonland card from among them",
+   "decks": 1,
+   "cards": "The Key to the Vault",
+   "nCards": 1,
+   "ex": "M [déclencheur] exile a nonland card from among them"
+  },
+  {
+   "k": "M [déclencheur] cast the exiled card without paying its mana cost",
+   "decks": 1,
+   "cards": "The Key to the Vault",
+   "nCards": 1,
+   "ex": "M [déclencheur] cast the exiled card without paying its mana cost"
+  },
+  {
+   "k": "M [déclencheur] choose another attacking creature with lesser power",
+   "decks": 1,
+   "cards": "Kamiz, Obscura Oculus",
+   "nCards": 1,
+   "ex": "M [déclencheur] choose another attacking creature with lesser power"
+  },
+  {
+   "k": "M [déclencheur] if there are N or more chorus counters on CARDNAME, you may cast the discarded card without paying its mana cost",
+   "decks": 1,
+   "cards": "Malcolm, Alluring Scoundrel",
+   "nCards": 1,
+   "ex": "M [déclencheur] if there are four or more chorus counters on CARDNAME, you may cast the discarded card without paying its mana cost"
+  },
+  {
+   "k": "M [déclencheur] for each other opponent, create a token that's a copy of CARDNAME tapped and attacking that player, except it isn't legendar",
+   "decks": 1,
+   "cards": "Shredder, Shadow Master",
+   "nCards": 1,
+   "ex": "M [déclencheur] for each other opponent, create a token that's a copy of CARDNAME tapped and attacking that player, except it isn't legendary"
+  },
+  {
+   "k": "M [déclencheur] sacrifice those tokens at end of combat",
+   "decks": 1,
+   "cards": "Shredder, Shadow Master",
+   "nCards": 1,
+   "ex": "M [déclencheur] sacrifice those tokens at end of combat"
+  },
+  {
+   "k": "M [déclencheur] reveal cards from the top of your library until you reveal an Aura card",
+   "decks": 1,
+   "cards": "Songbirds' Blessing",
+   "nCards": 1,
+   "ex": "M [déclencheur] reveal cards from the top of your library until you reveal an Aura card"
+  },
+  {
+   "k": "M [déclencheur] if you don't, put it into your hand",
+   "decks": 1,
+   "cards": "Songbirds' Blessing",
+   "nCards": 1,
+   "ex": "M [déclencheur] if you don't, put it into your hand"
+  },
+  {
+   "k": "T Whenever an enchanted creature dies, draw a card for each Aura you controlled that was attached to it.",
+   "decks": 1,
+   "cards": "Hateful Eidolon",
+   "nCards": 1,
+   "ex": "T Whenever an enchanted creature dies, draw a card for each Aura you controlled that was attached to it."
+  },
+  {
+   "k": "O Each creature that's enchanted by an Aura you control can't attack you or planeswalkers you control.",
+   "decks": 1,
+   "cards": "Eriette of the Charmed Apple",
+   "nCards": 1,
+   "ex": "O Each creature that's enchanted by an Aura you control can't attack you or planeswalkers you control."
+  },
+  {
+   "k": "O Spells you cast that target a creature cost {C} less to cast.",
+   "decks": 1,
+   "cards": "Killian, Ink Duelist",
+   "nCards": 1,
+   "ex": "O Spells you cast that target a creature cost {2} less to cast."
+  },
+  {
+   "k": "M [déclencheur] return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creatur",
+   "decks": 1,
+   "cards": "Mantle of the Ancients",
+   "nCards": 1,
+   "ex": "M [déclencheur] return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creature"
+  },
+  {
+   "k": "O Enchanted creature gets +N/+N for each Aura and Equipment attached to it.",
+   "decks": 1,
+   "cards": "Mantle of the Ancients",
+   "nCards": 1,
+   "ex": "O Enchanted creature gets +1/+1 for each Aura and Equipment attached to it."
+  },
+  {
+   "k": "M each player puts a vow counter on a creature they control and sacrifices the rest",
+   "decks": 1,
+   "cards": "Promise of Loyalty",
+   "nCards": 1,
+   "ex": "M each player puts a vow counter on a creature they control and sacrifices the rest"
+  },
+  {
+   "k": "M each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it",
+   "decks": 1,
+   "cards": "Promise of Loyalty",
+   "nCards": 1,
+   "ex": "M each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it"
+  },
+  {
+   "k": "O Enchanted creature has protection from the chosen color. This effect doesn't remove CARDNAME.",
+   "decks": 1,
+   "cards": "Flickering Ward",
+   "nCards": 1,
+   "ex": "O Enchanted creature has protection from the chosen color. This effect doesn't remove CARDNAME."
+  },
+  {
+   "k": "M [déclencheur] create a white Aura enchantment token named Contract attached to target creature an opponent controls",
+   "decks": 1,
+   "cards": "Scriv, the Obligator",
+   "nCards": 1,
+   "ex": "M [déclencheur] create a white Aura enchantment token named Contract attached to target creature an opponent controls"
+  },
+  {
+   "k": "M [déclencheur] the token has enchant creature and \"Whenever enchanted creature attacks, it gets +N/+N until end of turn if it's attacking N",
+   "decks": 1,
+   "cards": "Scriv, the Obligator",
+   "nCards": 1,
+   "ex": "M [déclencheur] the token has enchant creature and \"Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents"
+  },
+  {
+   "k": "M [déclencheur] otherwise, its controller loses N life.\"",
+   "decks": 1,
+   "cards": "Scriv, the Obligator",
+   "nCards": 1,
+   "ex": "M [déclencheur] otherwise, its controller loses 2 life.\""
+  },
+  {
+   "k": "M [déclencheur] if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura and with a diff",
+   "decks": 1,
+   "cards": "Light-Paws, Emperor's Voice",
+   "nCards": 1,
+   "ex": "M [déclencheur] if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura and with a different name than each Aura you control, put that card onto the battlefield attached to CARDNAME"
+  },
+  {
+   "k": "M [déclencheur] if you have exactly thirteen cards in your hand, you win the game",
+   "decks": 1,
+   "cards": "Triskaidekaphile",
+   "nCards": 1,
+   "ex": "M [déclencheur] if you have exactly thirteen cards in your hand, you win the game"
+  },
+  {
+   "k": "M [déclencheur] enchanted creature deals N damage to any other target",
+   "decks": 1,
+   "cards": "Pain for All",
+   "nCards": 1,
+   "ex": "M [déclencheur] enchanted creature deals 1 damage to any other target"
+  },
+  {
+   "k": "O As CARDNAME enters, choose a player.",
+   "decks": 1,
+   "cards": "Stuffy Doll",
+   "nCards": 1,
+   "ex": "O As CARDNAME enters, choose a player."
+  },
+  {
+   "k": "M put N of them into your hand, put N of them on the bottom of your library",
+   "decks": 1,
+   "cards": "Expressive Iteration",
+   "nCards": 1,
+   "ex": "M put one of them into your hand, put one of them on the bottom of your library"
+  },
+  {
+   "k": "M exile N of them",
+   "decks": 1,
+   "cards": "Expressive Iteration",
+   "nCards": 1,
+   "ex": "M exile one of them"
+  },
+  {
+   "k": "O During your turn, you may cast creature spells from among cards you own exiled with CARDNAME by removing N counters from among creatures y",
+   "decks": 1,
+   "cards": "Dawnhand Dissident",
+   "nCards": 1,
+   "ex": "O During your turn, you may cast creature spells from among cards you own exiled with CARDNAME by removing three counters from among creatures you control in addition to paying their other costs."
+  },
+  {
+   "k": "M remove any number of counters from among permanents on the battlefield",
+   "decks": 1,
+   "cards": "Eventide's Shadow",
+   "nCards": 1,
+   "ex": "M remove any number of counters from among permanents on the battlefield"
+  },
+  {
+   "k": "M you draw cards",
+   "decks": 1,
+   "cards": "Eventide's Shadow",
+   "nCards": 1,
+   "ex": "M you draw cards"
+  },
+  {
+   "k": "M lose life equal to the number of counters removed this way",
+   "decks": 1,
+   "cards": "Eventide's Shadow",
+   "nCards": 1,
+   "ex": "M lose life equal to the number of counters removed this way"
+  },
+  {
+   "k": "M [capacité] move a counter from target permanent you control onto a second target permanent",
+   "decks": 1,
+   "cards": "Nesting Grounds",
+   "nCards": 1,
+   "ex": "M [capacité] move a counter from target permanent you control onto a second target permanent"
+  },
+  {
+   "k": "M [déclencheur] if it had counters on it, put those counters on CARDNAME",
+   "decks": 1,
+   "cards": "The Ozolith",
+   "nCards": 1,
+   "ex": "M [déclencheur] if it had counters on it, put those counters on CARDNAME"
+  },
+  {
+   "k": "O Spells you cast have ripple N.",
+   "decks": 1,
+   "cards": "Thrumming Stone",
+   "nCards": 1,
+   "ex": "O Spells you cast have ripple 4."
+  },
+  {
+   "k": "M [capacité] each player",
+   "decks": 1,
+   "cards": "Crypt Rats",
+   "nCards": 1,
+   "ex": "M [capacité] each player"
+  },
+  {
+   "k": "M [capacité] spend only black mana on X",
+   "decks": 1,
+   "cards": "Crypt Rats",
+   "nCards": 1,
+   "ex": "M [capacité] spend only black mana on X"
+  },
+  {
+   "k": "O Each creature you control but don't own gets +N/+N, has menace and deathtouch, and is a Pirate in addition to its other types.",
+   "decks": 1,
+   "cards": "Don Andres, the Renegade",
+   "nCards": 1,
+   "ex": "O Each creature you control but don't own gets +2/+2, has menace and deathtouch, and is a Pirate in addition to its other types."
+  },
+  {
+   "k": "M [déclencheur] look at defending player's hand",
+   "decks": 1,
+   "cards": "Zara, Renegade Recruiter",
+   "nCards": 1,
+   "ex": "M [déclencheur] look at defending player's hand"
+  },
+  {
+   "k": "M [déclencheur] put a creature card from it onto the battlefield under your control tapped and attacking that player or a planeswalker they ",
+   "decks": 1,
+   "cards": "Zara, Renegade Recruiter",
+   "nCards": 1,
+   "ex": "M [déclencheur] put a creature card from it onto the battlefield under your control tapped and attacking that player or a planeswalker they control"
+  },
+  {
+   "k": "M [déclencheur] if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with CARDNAME.\" Put target cr",
+   "decks": 1,
+   "cards": "Necromancy",
+   "nCards": 1,
+   "ex": "M [déclencheur] if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with CARDNAME.\" Put target creature card from a graveyard onto the battlefield under your control and attach CARDNAME to it"
+  },
+  {
+   "k": "O You may cast CARDNAME as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent i",
+   "decks": 1,
+   "cards": "Necromancy",
+   "nCards": 1,
+   "ex": "O You may cast CARDNAME as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step."
+  },
+  {
+   "k": "M [déclencheur] you may pay {C} and N life",
+   "decks": 1,
+   "cards": "Ripples of Undeath",
+   "nCards": 1,
+   "ex": "M [déclencheur] you may pay {1} and 3 life"
+  },
+  {
+   "k": "M [déclencheur] put a card from among those cards into your hand",
+   "decks": 1,
+   "cards": "Ripples of Undeath",
+   "nCards": 1,
+   "ex": "M [déclencheur] put a card from among those cards into your hand"
+  },
+  {
+   "k": "T Whenever another creature dealt damage this turn by a Spider you controlled dies, create a token that's a copy of that creature, except it",
+   "decks": 1,
+   "cards": "Shelob, Child of Ungoliant",
+   "nCards": 1,
+   "ex": "T Whenever another creature dealt damage this turn by a Spider you controlled dies, create a token that's a copy of that creature, except it's a Food artifact with \"{2}, {T}, Sacrifice CARDNAME: You gain 3 life,\" and it loses all other card types."
+  },
+  {
+   "k": "O As long as CARDNAME is paired with another creature, each of those creatures has \"When CARDNAME dies, draw cards equal to its power.\"",
+   "decks": 1,
+   "cards": "Doom Weaver",
+   "nCards": 1,
+   "ex": "O As long as CARDNAME is paired with another creature, each of those creatures has \"When CARDNAME dies, draw cards equal to its power.\""
+  },
+  {
+   "k": "M if the creature you control has trample, excess damage is dealt to that creature's controller instead",
+   "decks": 1,
+   "cards": "Ram Through",
+   "nCards": 1,
+   "ex": "M if the creature you control has trample, excess damage is dealt to that creature's controller instead"
+  },
+  {
+   "k": "M choose target creature you control",
+   "decks": 1,
+   "cards": "Hunter's Insight",
+   "nCards": 1,
+   "ex": "M choose target creature you control"
+  },
+  {
+   "k": "M whenever that creature deals combat damage to a player or planeswalker this turn, draw that many cards",
+   "decks": 1,
+   "cards": "Hunter's Insight",
+   "nCards": 1,
+   "ex": "M whenever that creature deals combat damage to a player or planeswalker this turn, draw that many cards"
+  },
+  {
+   "k": "M incubate X, where X is the number of creatures exiled this way",
+   "decks": 1,
+   "cards": "Sunfall",
+   "nCards": 1,
+   "ex": "M incubate X, where X is the number of creatures exiled this way"
+  },
+  {
+   "k": "O Enchanted permanent is a colorless land with \"{C}: Add {C}\" and loses all other card types and abilities.",
+   "decks": 1,
+   "cards": "Imprisoned in the Moon",
+   "nCards": 1,
+   "ex": "O Enchanted permanent is a colorless land with \"{T}: Add {C}\" and loses all other card types and abilities."
+  },
+  {
+   "k": "M [déclencheur] put target creature card from that player's graveyard onto the battlefield under your control",
+   "decks": 1,
+   "cards": "Ink-Eyes, Servant of Oni",
+   "nCards": 1,
+   "ex": "M [déclencheur] put target creature card from that player's graveyard onto the battlefield under your control"
+  },
+  {
+   "k": "O Ninjutsu abilities you activate cost {C} less to activate.",
+   "decks": 1,
+   "cards": "Silver-Fur Master",
+   "nCards": 1,
+   "ex": "O Ninjutsu abilities you activate cost {1} less to activate."
+  },
+  {
+   "k": "M [déclencheur] if it's attacking, create a token that's a copy of another target attacking creature",
+   "decks": 1,
+   "cards": "Thousand-Faced Shadow",
+   "nCards": 1,
+   "ex": "M [déclencheur] if it's attacking, create a token that's a copy of another target attacking creature"
+  },
+  {
+   "k": "M [déclencheur] the token enters tapped and attacking",
+   "decks": 1,
+   "cards": "Thousand-Faced Shadow",
+   "nCards": 1,
+   "ex": "M [déclencheur] the token enters tapped and attacking"
+  },
+  {
+   "k": "M [déclencheur] if that spell is countered this way, exile it instead of putting it into its owner's graveyard",
+   "decks": 1,
+   "cards": "Kheru Spellsnatcher",
+   "nCards": 1,
+   "ex": "M [déclencheur] if that spell is countered this way, exile it instead of putting it into its owner's graveyard"
+  },
+  {
+   "k": "M [déclencheur] cast that card without paying its mana cost for as long as it remains exiled",
+   "decks": 1,
+   "cards": "Kheru Spellsnatcher",
+   "nCards": 1,
+   "ex": "M [déclencheur] cast that card without paying its mana cost for as long as it remains exiled"
+  },
+  {
+   "k": "M [déclencheur] manifest dread twice",
+   "decks": 1,
+   "cards": "They Came from the Pipes",
+   "nCards": 1,
+   "ex": "M [déclencheur] manifest dread twice"
+  },
+  {
+   "k": "M [capacité] manifest a card from your hand",
+   "decks": 1,
+   "cards": "Scroll of Fate",
+   "nCards": 1,
+   "ex": "M [capacité] manifest a card from your hand"
+  },
+  {
+   "k": "M [capacité] copy target triggered ability you control",
+   "decks": 1,
+   "cards": "Strionic Resonator",
+   "nCards": 1,
+   "ex": "M [capacité] copy target triggered ability you control"
+  },
+  {
+   "k": "M [déclencheur] return it to the battlefield face down under its owner's control",
+   "decks": 1,
+   "cards": "Yedora, Grave Gardener",
+   "nCards": 1,
+   "ex": "M [déclencheur] return it to the battlefield face down under its owner's control"
+  },
+  {
+   "k": "M [déclencheur] it's a Forest land",
+   "decks": 1,
+   "cards": "Yedora, Grave Gardener",
+   "nCards": 1,
+   "ex": "M [déclencheur] it's a Forest land"
+  },
+  {
+   "k": "M [capacité] face-up nontoken creatures you control gain \"When CARDNAME dies, manifest the top card of your library.\" until end of turn",
+   "decks": 1,
+   "cards": "Whisperwood Elemental",
+   "nCards": 1,
+   "ex": "M [capacité] face-up nontoken creatures you control gain \"When CARDNAME dies, manifest the top card of your library.\" until end of turn"
+  },
+  {
+   "k": "M [capacité] activate only if N or more creatures died this turn",
+   "decks": 1,
+   "cards": "Lagomos, Hand of Hatred",
+   "nCards": 1,
+   "ex": "M [capacité] activate only if five or more creatures died this turn"
+  },
+  {
+   "k": "O Evoke—Exile a red card from your hand.",
+   "decks": 1,
+   "cards": "Fury",
+   "nCards": 1,
+   "ex": "O Evoke—Exile a red card from your hand."
+  },
+  {
+   "k": "M [capacité] choose target nonland permanent card in your graveyard",
+   "decks": 1,
+   "cards": "Conduit of Worlds",
+   "nCards": 1,
+   "ex": "M [capacité] choose target nonland permanent card in your graveyard"
+  },
+  {
+   "k": "M [capacité] if you haven't cast a spell this turn, you may cast that card",
+   "decks": 1,
+   "cards": "Conduit of Worlds",
+   "nCards": 1,
+   "ex": "M [capacité] if you haven't cast a spell this turn, you may cast that card"
+  },
+  {
+   "k": "M [déclencheur] cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it ",
+   "decks": 1,
+   "cards": "Walk-In Closet // Forgotten Cellar",
+   "nCards": 1,
+   "ex": "M [déclencheur] cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it instead"
+  },
+  {
+   "k": "O During your turn, as long as you've sacrificed a nontoken permanent this turn, you may play cards exiled with CARDNAME.",
+   "decks": 1,
+   "cards": "Evendo Brushrazer",
+   "nCards": 1,
+   "ex": "O During your turn, as long as you've sacrificed a nontoken permanent this turn, you may play cards exiled with CARDNAME."
+  },
+  {
+   "k": "M [déclencheur] at the beginning of that combat, untap all creatures you control",
+   "decks": 1,
+   "cards": "Moraug, Fury of Akoum",
+   "nCards": 1,
+   "ex": "M [déclencheur] at the beginning of that combat, untap all creatures you control"
+  },
+  {
+   "k": "O Each creature you control gets +N/+N for each time it has attacked this turn.",
+   "decks": 1,
+   "cards": "Moraug, Fury of Akoum",
+   "nCards": 1,
+   "ex": "O Each creature you control gets +1/+0 for each time it has attacked this turn."
+  },
+  {
+   "k": "M [déclencheur] sacrifice CARDNAME unless you sacrifice a land",
+   "decks": 1,
+   "cards": "The Gitrog Monster",
+   "nCards": 1,
+   "ex": "M [déclencheur] sacrifice CARDNAME unless you sacrifice a land"
+  }
+ ]
+}

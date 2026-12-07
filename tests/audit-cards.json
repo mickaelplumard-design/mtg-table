@@ -1,0 +1,842 @@
+[
+ {
+  "deck": "Deck Murs : Arcades, the Strategist",
+  "name": "The Pride of Hull Clade",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "M [capacité] target creature you control gets +1/+0, gains \"Whenever C"
+ },
+ {
+  "deck": "Test 1",
+  "name": "Teferi's Puzzle Box",
+  "nfrag": 2,
+  "cats": [],
+  "choix": true,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] that player puts the cards in their hand on the bottom"
+ },
+ {
+  "deck": "Dragon",
+  "name": "Ad Nauseam",
+  "nfrag": 1,
+  "cats": [],
+  "choix": true,
+  "meca": false,
+  "stat": false,
+  "ex": "M repeat this process any number of times"
+ },
+ {
+  "deck": "Kratos God Of War",
+  "name": "Alexios, Deimos of Kosmos",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O CARDNAME attacks each combat if able, can't be sacrificed, and can't"
+ },
+ {
+  "deck": "Kratos God Of War",
+  "name": "Khârn the Betrayer",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O The Betrayer — If damage would be dealt to CARDNAME, prevent that da"
+ },
+ {
+  "deck": "Kratos God Of War",
+  "name": "Improvisation Capstone",
+  "nfrag": 2,
+  "cats": [],
+  "choix": false,
+  "meca": true,
+  "stat": false,
+  "ex": "M exile cards from the top of your library until you exile cards with "
+ },
+ {
+  "deck": "Jace",
+  "name": "Omnath, Locus of the Void",
+  "nfrag": 2,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O CARDNAME gets +1/+1 for each unspent mana you have."
+ },
+ {
+  "deck": "Jace",
+  "name": "Serra's Emissary",
+  "nfrag": 2,
+  "cats": [
+   "O"
+  ],
+  "choix": true,
+  "meca": false,
+  "stat": true,
+  "ex": "O As CARDNAME enters, choose a card type."
+ },
+ {
+  "deck": "Jace",
+  "name": "Nissa, Leyline Tamer",
+  "nfrag": 2,
+  "cats": [],
+  "choix": true,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] if this is the first time this ability has resolved th"
+ },
+ {
+  "deck": "Jace",
+  "name": "Way of the Necromancer",
+  "nfrag": 2,
+  "cats": [],
+  "choix": false,
+  "meca": true,
+  "stat": false,
+  "ex": "M [déclencheur] empower Jace 2"
+ },
+ {
+  "deck": "Tinybones - Discard",
+  "name": "Liliana of the Veil",
+  "nfrag": 2,
+  "cats": [],
+  "choix": true,
+  "meca": false,
+  "stat": false,
+  "ex": "M [capacité] separate all permanents target player controls into two p"
+ },
+ {
+  "deck": "Tinybones - Discard",
+  "name": "Torment of Hailfire",
+  "nfrag": 2,
+  "cats": [],
+  "choix": true,
+  "meca": false,
+  "stat": false,
+  "ex": "M repeat the following process X times"
+ },
+ {
+  "deck": "Captain América",
+  "name": "Captain America, First Avenger",
+  "nfrag": 2,
+  "cats": [
+   "O"
+  ],
+  "choix": true,
+  "meca": false,
+  "stat": true,
+  "ex": "M [capacité] he deals damage equal to that Equipment's mana value divi"
+ },
+ {
+  "deck": "Captain América",
+  "name": "Caduceus, Staff of Hermes",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O As long as you have 30 or more life, equipped creature gets +5/+5 an"
+ },
+ {
+  "deck": "Captain América",
+  "name": "Zirda, the Dawnwaker",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O Abilities you activate that aren't mana abilities cost {2} less to a"
+ },
+ {
+  "deck": "Solo Leveling : Sefris",
+  "name": "Likeness Looter",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [capacité] CARDNAME becomes a copy of target creature card in your g"
+ },
+ {
+  "deck": "Solo Leveling : Sefris",
+  "name": "Kiora, the Rising Tide",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] if there are seven or more cards in your graveyard, yo"
+ },
+ {
+  "deck": "Kelsien - Dégâts Mortels",
+  "name": "Sting, the Glinting Dagger",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O Equipped creature has first strike as long as it's blocking or block"
+ },
+ {
+  "deck": "Kelsien - Dégâts Mortels",
+  "name": "Thornbite Staff",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O Equipped creature has \"{2}, {T}: CARDNAME deals 1 damage to any targ"
+ },
+ {
+  "deck": "Kelsien - Dégâts Mortels",
+  "name": "Minthara, Merciless Soul",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O CARDNAME has ward {X}, where X is the number of experience counters "
+ },
+ {
+  "deck": "Kelsien - Dégâts Mortels",
+  "name": "Mari, the Killing Quill",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": true,
+  "stat": true,
+  "ex": "O Assassins, Mercenaries, and Rogues you control have deathtouch and \""
+ },
+ {
+  "deck": "Kelsien - Dégâts Mortels",
+  "name": "Wear // Tear",
+  "nfrag": 2,
+  "cats": [],
+  "choix": false,
+  "meca": true,
+  "stat": false,
+  "ex": "M fuse"
+ },
+ {
+  "deck": "Pokémon : Dragons",
+  "name": "Terror of the Peaks",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O Spells your opponents cast that target CARDNAME cost an additional 3"
+ },
+ {
+  "deck": "Pokémon : Dragons",
+  "name": "Klauth, Unrivaled Ancient",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "M [déclencheur] you don't lose this mana as steps and phases end until"
+ },
+ {
+  "deck": "Pokémon : Dragons",
+  "name": "Lozhan, Dragons' Legacy",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] CARDNAME deals damage equal to that spell's mana value"
+ },
+ {
+  "deck": "Pokémon : Dragons",
+  "name": "Rith, Liberated Primeval",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] if a creature or planeswalker an opponent controlled w"
+ },
+ {
+  "deck": "Pokémon : Dragons",
+  "name": "Sarkhan, Soul Aflame",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": true,
+  "stat": false,
+  "ex": "M [déclencheur] have CARDNAME become a copy of it until end of turn, e"
+ },
+ {
+  "deck": "Pokémon : Dragons",
+  "name": "Morophon, the Boundless",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O Spells of the chosen type you cast cost {W}{U}{B}{R}{G} less to cast"
+ },
+ {
+  "deck": "Jin Sakai",
+  "name": "Jin Sakai, Ghost of Tsushima",
+  "nfrag": 3,
+  "cats": [],
+  "choix": true,
+  "meca": false,
+  "stat": true,
+  "ex": "M [déclencheur] if no other creatures are attacking that player, choos"
+ },
+ {
+  "deck": "Jin Sakai",
+  "name": "The Key to the Vault",
+  "nfrag": 3,
+  "cats": [],
+  "choix": true,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] look at that many cards from the top of your library"
+ },
+ {
+  "deck": "Jin Sakai",
+  "name": "Kamiz, Obscura Oculus",
+  "nfrag": 1,
+  "cats": [],
+  "choix": true,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] choose another attacking creature with lesser power"
+ },
+ {
+  "deck": "Jin Sakai",
+  "name": "Malcolm, Alluring Scoundrel",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": true,
+  "stat": true,
+  "ex": "M [déclencheur] if there are four or more chorus counters on CARDNAME,"
+ },
+ {
+  "deck": "Jin Sakai",
+  "name": "Shredder, Shadow Master",
+  "nfrag": 2,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] for each other opponent, create a token that's a copy "
+ },
+ {
+  "deck": "Killian, mentor décisif",
+  "name": "Songbirds' Blessing",
+  "nfrag": 2,
+  "cats": [],
+  "choix": true,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] reveal cards from the top of your library until you re"
+ },
+ {
+  "deck": "Killian, mentor décisif",
+  "name": "Hateful Eidolon",
+  "nfrag": 1,
+  "cats": [
+   "T"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "T Whenever an enchanted creature dies, draw a card for each Aura you c"
+ },
+ {
+  "deck": "Killian, mentor décisif",
+  "name": "Eriette of the Charmed Apple",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O Each creature that's enchanted by an Aura you control can't attack y"
+ },
+ {
+  "deck": "Killian, mentor décisif",
+  "name": "Killian, Ink Duelist",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O Spells you cast that target a creature cost {2} less to cast."
+ },
+ {
+  "deck": "Killian, mentor décisif",
+  "name": "Mantle of the Ancients",
+  "nfrag": 2,
+  "cats": [
+   "O"
+  ],
+  "choix": true,
+  "meca": false,
+  "stat": true,
+  "ex": "M [déclencheur] return any number of target Aura and/or Equipment card"
+ },
+ {
+  "deck": "Killian, mentor décisif",
+  "name": "Promise of Loyalty",
+  "nfrag": 2,
+  "cats": [],
+  "choix": false,
+  "meca": true,
+  "stat": true,
+  "ex": "M each player puts a vow counter on a creature they control and sacrif"
+ },
+ {
+  "deck": "Killian, mentor décisif",
+  "name": "Flickering Ward",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O Enchanted creature has protection from the chosen color. This effect"
+ },
+ {
+  "deck": "Killian, mentor décisif",
+  "name": "Scriv, the Obligator",
+  "nfrag": 6,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "M [déclencheur] create a white Aura enchantment token named Contract a"
+ },
+ {
+  "deck": "Killian, mentor décisif",
+  "name": "Light-Paws, Emperor's Voice",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] if you cast it, you may search your library for an Aur"
+ },
+ {
+  "deck": "Nin, l'artiste en souffrances",
+  "name": "Triskaidekaphile",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": true,
+  "stat": false,
+  "ex": "M [déclencheur] if you have exactly thirteen cards in your hand, you w"
+ },
+ {
+  "deck": "Nin, l'artiste en souffrances",
+  "name": "Pain for All",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] enchanted creature deals 1 damage to any other target"
+ },
+ {
+  "deck": "Nin, l'artiste en souffrances",
+  "name": "Stuffy Doll",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": true,
+  "meca": false,
+  "stat": true,
+  "ex": "O As CARDNAME enters, choose a player."
+ },
+ {
+  "deck": "Nin, l'artiste en souffrances",
+  "name": "Expressive Iteration",
+  "nfrag": 2,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M put one of them into your hand, put one of them on the bottom of you"
+ },
+ {
+  "deck": "Tantine Ool : -1/-1",
+  "name": "Dawnhand Dissident",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O During your turn, you may cast creature spells from among cards you "
+ },
+ {
+  "deck": "Tantine Ool : -1/-1",
+  "name": "Eventide's Shadow",
+  "nfrag": 3,
+  "cats": [],
+  "choix": true,
+  "meca": false,
+  "stat": false,
+  "ex": "M remove any number of counters from among permanents on the battlefie"
+ },
+ {
+  "deck": "Tantine Ool : -1/-1",
+  "name": "Nesting Grounds",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": true,
+  "stat": false,
+  "ex": "M [capacité] move a counter from target permanent you control onto a s"
+ },
+ {
+  "deck": "Tantine Ool : -1/-1",
+  "name": "The Ozolith",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] if it had counters on it, put those counters on CARDNA"
+ },
+ {
+  "deck": "Roi des rats - Tribal rat",
+  "name": "Thrumming Stone",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": true,
+  "stat": true,
+  "ex": "O Spells you cast have ripple 4."
+ },
+ {
+  "deck": "Roi des rats - Tribal rat",
+  "name": "Crypt Rats",
+  "nfrag": 2,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [capacité] each player"
+ },
+ {
+  "deck": "Edea, Possessed Sorceress",
+  "name": "Don Andres, the Renegade",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O Each creature you control but don't own gets +2/+2, has menace and d"
+ },
+ {
+  "deck": "Edea, Possessed Sorceress",
+  "name": "Zara, Renegade Recruiter",
+  "nfrag": 2,
+  "cats": [],
+  "choix": true,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] look at defending player's hand"
+ },
+ {
+  "deck": "Rivaz of the claw",
+  "name": "Necromancy",
+  "nfrag": 2,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "M [déclencheur] if it's on the battlefield, it becomes an Aura with \"e"
+ },
+ {
+  "deck": "Rivaz of the claw",
+  "name": "Ripples of Undeath",
+  "nfrag": 2,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] you may pay {1} and 3 life"
+ },
+ {
+  "deck": "Arachne, fille d'Ungoliant",
+  "name": "Shelob, Child of Ungoliant",
+  "nfrag": 1,
+  "cats": [
+   "T"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "T Whenever another creature dealt damage this turn by a Spider you con"
+ },
+ {
+  "deck": "Arachne, fille d'Ungoliant",
+  "name": "Doom Weaver",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O As long as CARDNAME is paired with another creature, each of those c"
+ },
+ {
+  "deck": "Arachne, fille d'Ungoliant",
+  "name": "Ram Through",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M if the creature you control has trample, excess damage is dealt to t"
+ },
+ {
+  "deck": "Arachne, fille d'Ungoliant",
+  "name": "Hunter's Insight",
+  "nfrag": 2,
+  "cats": [],
+  "choix": true,
+  "meca": false,
+  "stat": false,
+  "ex": "M choose target creature you control"
+ },
+ {
+  "deck": "Liesa",
+  "name": "Sunfall",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": true,
+  "stat": false,
+  "ex": "M incubate X, where X is the number of creatures exiled this way"
+ },
+ {
+  "deck": "Galea, Kindler of Hope",
+  "name": "Imprisoned in the Moon",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O Enchanted permanent is a colorless land with \"{T}: Add {C}\" and lose"
+ },
+ {
+  "deck": "Yuriko*",
+  "name": "Ink-Eyes, Servant of Oni",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] put target creature card from that player's graveyard "
+ },
+ {
+  "deck": "Yuriko*",
+  "name": "Silver-Fur Master",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O Ninjutsu abilities you activate cost {1} less to activate."
+ },
+ {
+  "deck": "Yuriko*",
+  "name": "Thousand-Faced Shadow",
+  "nfrag": 2,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] if it's attacking, create a token that's a copy of ano"
+ },
+ {
+  "deck": "Kadina, sorcière ondoyante - Tribal mue",
+  "name": "Kheru Spellsnatcher",
+  "nfrag": 2,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "M [déclencheur] if that spell is countered this way, exile it instead "
+ },
+ {
+  "deck": "Kadina, sorcière ondoyante - Tribal mue",
+  "name": "They Came from the Pipes",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": true,
+  "stat": false,
+  "ex": "M [déclencheur] manifest dread twice"
+ },
+ {
+  "deck": "Kadina, sorcière ondoyante - Tribal mue",
+  "name": "Scroll of Fate",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": true,
+  "stat": false,
+  "ex": "M [capacité] manifest a card from your hand"
+ },
+ {
+  "deck": "Kadina, sorcière ondoyante - Tribal mue",
+  "name": "Strionic Resonator",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": true,
+  "stat": false,
+  "ex": "M [capacité] copy target triggered ability you control"
+ },
+ {
+  "deck": "Kadina, sorcière ondoyante - Tribal mue",
+  "name": "Yedora, Grave Gardener",
+  "nfrag": 2,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] return it to the battlefield face down under its owner"
+ },
+ {
+  "deck": "Kadina, sorcière ondoyante - Tribal mue",
+  "name": "Whisperwood Elemental",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": true,
+  "stat": false,
+  "ex": "M [capacité] face-up nontoken creatures you control gain \"When CARDNAM"
+ },
+ {
+  "deck": "Juri, maître de la Revue",
+  "name": "Lagomos, Hand of Hatred",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [capacité] activate only if five or more creatures died this turn"
+ },
+ {
+  "deck": "Juri, maître de la Revue",
+  "name": "Fury",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O Evoke—Exile a red card from your hand."
+ },
+ {
+  "deck": "Coquefoyer, la Semence de monde",
+  "name": "Conduit of Worlds",
+  "nfrag": 2,
+  "cats": [],
+  "choix": true,
+  "meca": false,
+  "stat": true,
+  "ex": "M [capacité] choose target nonland permanent card in your graveyard"
+ },
+ {
+  "deck": "Coquefoyer, la Semence de monde",
+  "name": "Walk-In Closet // Forgotten Cellar",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] cast spells from your graveyard this turn, and if a ca"
+ },
+ {
+  "deck": "Coquefoyer, la Semence de monde",
+  "name": "Evendo Brushrazer",
+  "nfrag": 1,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "O During your turn, as long as you've sacrificed a nontoken permanent "
+ },
+ {
+  "deck": "Coquefoyer, la Semence de monde",
+  "name": "Moraug, Fury of Akoum",
+  "nfrag": 2,
+  "cats": [
+   "O"
+  ],
+  "choix": false,
+  "meca": false,
+  "stat": true,
+  "ex": "M [déclencheur] at the beginning of that combat, untap all creatures y"
+ },
+ {
+  "deck": "Coquefoyer, la Semence de monde",
+  "name": "The Gitrog Monster",
+  "nfrag": 1,
+  "cats": [],
+  "choix": false,
+  "meca": false,
+  "stat": false,
+  "ex": "M [déclencheur] sacrifice CARDNAME unless you sacrifice a land"
+ }
+]

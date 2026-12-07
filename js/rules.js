@@ -189,6 +189,8 @@
       else if (/^whenever you draw (a|one or more) cards?/.test(cond)) evs.push('youdraw');
       if (/^whenever you gain life/.test(cond)) evs.push('gainlife');
       if (/^whenever an opponent discards a card/.test(cond)) evs.push('oppdiscard');
+      // « When you lose control of CARDNAME » (Khârn the Betrayer)
+      if (/^when you lose control of cardname/i.test(cond)) { evs.push('ctrlLost'); f.self = true; }
       // « Whenever a player attacks one of your opponents, if that opponent has more life than another of your opponents » (Breena)
       if (/^whenever a player attacks one of your opponents/i.test(cond)) { evs.push('attacks'); f.breena = true; }
       // « Whenever an opponent sacrifices a nontoken permanent or discards a permanent card » (Tergrid)
@@ -4625,6 +4627,16 @@
         const c = itCard() || refCard(); const n = ((c && c.counters) || {})['-1/-1'] || 0; if (!(n > 0)) return;
         for (const q of living(s).filter((x) => x !== ((c && c.owner) || ctrl))) { loseLife(s, q, n); L(s, q, `${pn(s, q)} perd ${n} PV.`, [c ? c.key : it.key], 'life'); }
       }],
+      // Breena : phrase complète (condition + pioche + deux marqueurs dans la même phrase)
+      [/^if that opponent has more life than another of your opponents, that attacking player draws a card and you put (two|three|\d+) \+1\/\+1 counters? on a creature you control\.?$/i, (m) => {
+        const def = it.ctxPid; const autres = living(s).filter((q) => q !== ctrl && q !== def);
+        if (!def || !autres.length || !autres.some((q) => (s.players[def].life || 0) > (s.players[q].life || 0))) return;
+        const atk = it.ctxId ? s.cards[it.ctxId] : null; const q = atk ? atk.ctrl : null;
+        if (q) { St().draw(s, q, 1); L(s, q, `${pn(s, q)} pioche une carte (Breena).`, [it.key]); }
+        const n0 = N(m[1], it);
+        const cre0 = bfCards(s).filter((c) => c.ctrl === ctrl && isCreature(s.db, c));
+        if (cre0.length) addPick(s, ctrl, `Mets ${n0} marqueur(s) +1/+1 sur une de tes créatures (Breena).`, cre0.map((c) => c.id), { op: 'breena', n: n0 }, it.key, 0, cre0.map((c) => St().cardName(s, c)));
+      }],
       // Breena : le joueur attaquant pioche (condition : le défenseur a plus de vies qu'un autre adversaire)
       [/^if that opponent has more life than another of your opponents, that attacking player draws a card\.?$/i, () => {
         const def = it.ctxPid; const autres = living(s).filter((q) => q !== ctrl && q !== def);
@@ -4647,7 +4659,12 @@
         const got = addCtr(s, c, m[1], 1); L(s, ctrl, `${got} marqueur(s) ${m[1]} sur §0.`, [c.key]);
       }],
       // « gain control of CARDNAME » (Oft-Nabbed Goat)
-      [/^(?:you )?gain control of CARDNAME\.?$/i, () => { const c = self(); if (!c) return false; c.ctrl = ctrl; L(s, ctrl, `${pn(s, ctrl)} prend le contrôle de §0.`, [c.key]); }],
+      [/^(?:you )?gain control of CARDNAME\.?$/i, () => {
+        const c = self(); if (!c) return false;
+        const old = c.ctrl;
+        if (old && old !== ctrl) fire(s, 'ctrlLost', { card: c, pid: old }); // Khârn the Betrayer : déclenché AVANT le changement de contrôle
+        c.ctrl = ctrl; L(s, ctrl, `${pn(s, ctrl)} prend le contrôle de §0.`, [c.key]);
+      }],
       // Ravenloft Adventurer : le joueur défenseur perd 1 PV par carte qu'il possède en exil avec un marqueur « hit »
       [/^if you['’]ve completed a dungeon, defending player loses (\d+) life for each card they own in exile with a hit counter on it\.?$/i, (m) => {
         const q = it.ctxPid || living(s).find((x) => x !== ctrl);
@@ -6451,6 +6468,7 @@
       case 'counterOnAny': return !!ctx.card;
       case 'selfDiscard': return !!ctx.pid && ctx.pid === c.ctrl;
       case 'attackedP': return !!(c.enchPlayer && ctx.pid && c.enchPlayer === ctx.pid);
+      case 'ctrlLost': return !ctx.pid || ctx.pid === c.ctrl;
       case 'attacks': { // « Whenever a creature an opponent controls attacks … if you're the defending player » (Kazuul)
         const o = ctx.card;
         if (f.breena) { // Breena : un joueur attaque l'un de MES adversaires, plus riche qu'un autre de mes adversaires
@@ -6458,7 +6476,8 @@
           if (!def || def === c.ctrl) return false;
           const autres = living(s).filter((q) => q !== c.ctrl && q !== def);
           if (!autres.length) return false; // à deux joueurs, la condition ne peut pas être remplie
-          return autres.some((q) => (s.players[def].life || 0) > (s.players[q].life || 0));
+          if (!autres.some((q) => (s.players[def].life || 0) > (s.players[q].life || 0))) return false;
+          return true;
         }
         if (f.oppCtl && (!o || o.ctrl === c.ctrl)) return false;
         if (ctx.pid && ctx.pid !== c.ctrl) return false;

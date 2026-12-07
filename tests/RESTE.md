@@ -32,10 +32,12 @@ Fait depuis (mêmes règles de vérification) :
   ward payé en blight, répartition de blessures cible par cible.
 
 Reste des étapes 1 à 6 :
-- **Étape 1** : **Breena** (le déclencheur et la pioche de l'attaquant fonctionnent à 3 joueurs, mais
-  la seconde moitié « tu poses deux +1/+1 sur une de tes créatures » ne se déclenche pas : la
-  phrase arrive dans un fragment séparé que les motifs n'attrapent pas). Shelob (jeton copie
-  « Food »), Khârn (perte de contrôle).
+- **Étape 1** : **Breena** ✅ (banc 3 joueurs, condition « le défenseur a plus de vies qu'un autre
+  adversaire », pioche de l'attaquant + deux +1/+1 sur une créature de ton choix) et **Khârn** ✅
+  (déclencheur « quand tu perds le contrôle », événement `ctrlLost` émis avant le changement de
+  contrôle). Restent : **Shelob** (jeton copie de type Food, demande le suivi des blessures
+  infligées par une araignée ce tour) et le remplacement de Khârn « The Betrayer » (prévenir les
+  blessures et faire choisir un adversaire qui en prend le contrôle).
 - **Étape 2** : Captain America, seconde capacité (dégâts = valeur de mana répartis).
 - **Étape 3** : Liliana of the Veil (deux piles).
 - **Étape 4** : The Key to the Vault, Songbirds' Blessing, Conduit of Worlds,

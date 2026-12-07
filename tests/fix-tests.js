@@ -2231,7 +2231,7 @@ t('Oft-Nabbed Goat : le contrôleur ne peut pas activer la capacité', () => {
 // 169. Breena : à trois joueurs, un attaquant contre l'adversaire le plus riche
 t('Breena : l’attaquant pioche et tu poses deux +1/+1 (3 joueurs)', () => {
   const s = H.game3(db);
-  H.add(s, 'A', k('Breena, the Demagogue'), 'battlefield');
+  const br = H.add(s, 'A', k('Breena, the Demagogue'), 'battlefield');
   const elfe = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
   const atk = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
   H.add(s, 'B', k('Forest'), 'library');
@@ -2242,7 +2242,21 @@ t('Breena : l’attaquant pioche et tu poses deux +1/+1 (3 joueurs)', () => {
   MT.Rules._fg.fire(s, 'attacks', { card: s.cards[atk], pid: 'C' });
   H.resolve(s);
   const pio = s.players.B.zones.hand.length > main0;
-  return pio ? true : `pioche=${pio} (l'attribution des deux +1/+1 reste à faire)`;
+  const tot = [elfe, br].reduce((a, id) => a + (((s.cards[id].counters || {})['+1/+1']) || 0), 0);
+  return pio && tot === 2 ? true : `pioche=${pio}, marqueurs posés=${tot}`;
+});
+
+// 169. Khârn the Betrayer : quand tu perds le contrôle, tu pioches deux cartes
+t('Khârn the Betrayer : perte de contrôle → l’ancien contrôleur pioche deux cartes', () => {
+  const s = H.game(db);
+  const kh = H.add(s, 'A', '3246eff5-8739-469f-a401-e5de927dd6bb', 'battlefield');
+  H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Forest'), 'library');
+  const main0 = s.players.A.zones.hand.length;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'B', key: s.cards[kh].key, targets: [] }, 'gain control of CARDNAME', s.cards[kh]);
+  H.resolve(s);
+  const gained = s.cards[kh].ctrl === 'B';
+  const pio = s.players.A.zones.hand.length - main0;
+  return gained && pio === 2 ? true : `contrôle=${s.cards[kh].ctrl}, pioche=${pio}`;
 });
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
