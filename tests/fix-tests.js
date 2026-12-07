@@ -2452,5 +2452,16 @@ t('Alexios : ne peut pas attaquer son propriétaire et ne peut pas être sacrifi
     ? true : `attaqué=${attaques}, rmods=${rm.join(',')}`;
 });
 
+// 184. Terror of the Peaks : cibler coûte 3 vies de plus aux adversaires
+t('Terror of the Peaks : un sort adverse qui le cible coûte 3 points de vie', () => {
+  const s = H.game(db);
+  const tp = H.add(s, 'A', k('Terror of the Peaks'), 'battlefield');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  const vie0 = s.players.B.life;
+  H.act(s, 'B', { type: 'cast', id: bolt, free: true, targets: [{ id: tp }] });
+  const perdu = vie0 - s.players.B.life;
+  return perdu === 3 ? true : `points de vie perdus = ${perdu}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

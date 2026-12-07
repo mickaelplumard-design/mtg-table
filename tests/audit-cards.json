@@ -199,18 +199,6 @@
  },
  {
   "deck": "Pokémon : Dragons",
-  "name": "Terror of the Peaks",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Spells your opponents cast that target CARDNAME cost an additional 3"
- },
- {
-  "deck": "Pokémon : Dragons",
   "name": "Klauth, Unrivaled Ancient",
   "nfrag": 1,
   "cats": [],

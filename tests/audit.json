@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1684,
-  "pct": 96.4,
+  "okInDecks": 1685,
+  "pct": 96.5,
   "uniq": 1073,
-  "uniqOk": 1010,
-  "pctUniq": 94.1,
-  "issues": 86
+  "uniqOk": 1011,
+  "pctUniq": 94.2,
+  "issues": 85
  },
  "decks": [
   {
@@ -206,13 +206,6 @@
    "commander": "Pokémon : Dragons",
    "cards": 89,
    "probs": [
-    {
-     "name": "Terror of the Peaks",
-     "n": 1,
-     "bad": [
-      "O Spells your opponents cast that target CARDNAME cost an additional 3 life to cast."
-     ]
-    },
     {
      "name": "Klauth, Unrivaled Ancient",
      "n": 1,

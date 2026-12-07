@@ -999,6 +999,7 @@
       if (/^If a creature an opponent controls would die, instead exile it and put a hit counter on it\.?$/i.test(l)) out.push({ k: 'dieExile' }); // Ravenloft Adventurer
       if (/^only your opponents may activate this ability(?: and only as a sorcery)?\.?$/i.test(l)) out.push({ k: 'oppOnly' }); // Oft-Nabbed Goat (mesure)
       if (/^as cardname enters, choose a player\.?$/i.test(l)) out.push({ k: 'choosePlayerOnEnter' }); // Stuffy Doll
+      if ((m = l.match(/^spells your opponents cast that target cardname cost an additional (\d+) life to cast\.?$/i))) out.push({ k: 'taxTarget', n: +m[1] }); // Terror of the Peaks
       if (/^cardname attacks each combat if able, can't be sacrificed, and can't attack its owner/i.test(l)) { // Alexios
         out.push({ k: 'mustAttack' }); out.push({ k: 'cantSac' }); out.push({ k: 'noAtkOwner' });
       }
@@ -8745,7 +8746,18 @@
         if (s.prio && s.prio.pid === pid) pass(s, pid);
         return true;
       }
-      case 'cast': cast(s, pid, a.id, a); return true;
+      case 'cast': {
+        // Terror of the Peaks : « Spells your opponents cast that target CARDNAME cost an additional 3 life »
+        for (const tg of (a.targets || [])) {
+          const tc = tg && tg.id && s.cards[tg.id]; if (!tc) continue;
+          const mod = info(s.db, tc).rmods.find((m) => m.k === 'taxTarget');
+          if (!mod || tc.ctrl === pid) continue;
+          const n = mod.n || 3;
+          if ((s.players[pid].life || 0) < n) { warn(s, pid, `Cibler §0 coûte ${n} points de vie de plus : tu n'en as pas assez.`, [tc.key]); return true; }
+          loseLife(s, pid, n); L(s, pid, `${n} points de vie payés pour cibler §0 (Terror of the Peaks).`, [tc.key]);
+        }
+        cast(s, pid, a.id, a); return true;
+      }
       case 'special': specialAct(s, pid, a.id, a.kind, a.x); return true;
       case 'searchDone': { // fin de recherche (y compris « ne rien trouver » pour l'Opposition Agent)
         const oa = oaCtrl(s);

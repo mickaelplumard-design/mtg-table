@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1684,
-  "pct": 96.4,
+  "okInDecks": 1685,
+  "pct": 96.5,
   "uniq": 1073,
-  "uniqOk": 1010,
-  "pctUniq": 94.1,
-  "issues": 86
+  "uniqOk": 1011,
+  "pctUniq": 94.2,
+  "issues": 85
  },
  "list": [
   {
@@ -184,13 +184,6 @@
    "cards": "Wear // Tear",
    "nCards": 1,
    "ex": "M fuse"
-  },
-  {
-   "k": "O Spells your opponents cast that target CARDNAME cost an additional N life to cast.",
-   "decks": 1,
-   "cards": "Terror of the Peaks",
-   "nCards": 1,
-   "ex": "O Spells your opponents cast that target CARDNAME cost an additional 3 life to cast."
   },
   {
    "k": "M [déclencheur] you don't lose this mana as steps and phases end until end of turn",
