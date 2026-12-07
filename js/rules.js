@@ -2502,10 +2502,17 @@
     if (way && way.alt === 'impending') { const im = i.rmods.find((x) => x.k === 'impending'); item.impending = im ? im.n : 4; c.optImpending = item.impending; }
     c.morphCast = way && way.hAlt && way.hAlt.morph || null;
     if (c.morphCast && s.players[pid] && s.turn) s.players[pid].fdCast = s.turn.n; // Kadena : un seul sort face cachée par tour
-    if (way && way.raiseSacLand) { // Vaisseau-couvée : sacrifier un terrain en plus du coût
+    // Vaisseau-couvée : « by sacrificing a land in addition to paying its other costs ».
+    // On ne se fie pas au drapeau : on relit le coût dans la statique de la source qui autorise le lancement.
+    const sacSrc = (way && way.alt === 'fgmay')
+      ? bfCards(s).find((o) => o.ctrl === pid && (info(s.db, o).statics || []).some((st) => st.fg && /Sac<\d+\/Land>/i.test(String(st.fg.RaiseCost || ''))))
+      : null;
+    if (way && (way.raiseSacLand || (way.alt === 'fgmay' && sacSrc))) {
       const lands = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Land'));
-      if (lands.length) addPick(s, pid, 'Quel terrain sacrifier (coût supplémentaire) ?', lands.map((o) => o.id),
-        { op: 'sacLandCast', srcId: c.id }, c.key, 0, lands.map((o) => St().cardName(s, o)));
+      // Sans étiquettes : la réponse est l'identifiant du terrain (avec des étiquettes, c'est le libellé qui revient
+      // et le sacrifice ne retrouvait pas la carte).
+      if (lands.length) addPick(s, pid, `Quel terrain sacrifier (coût supplémentaire) ? ${lands.map((o) => St().cardName(s, o)).join(' / ')}`,
+        lands.map((o) => o.id), { op: 'sacLandCast', srcId: c.id }, c.key, 0);
     } if (c.morphCast) { item.text = ''; item.needT = false; item.nT = 0; }
     c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash);
     if (way && way.hAlt) { item.altPaid = true;
