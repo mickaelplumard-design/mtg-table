@@ -3363,7 +3363,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT'], MoveCounter: ['Source', 'CounterType', 'CounterNum'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
@@ -4380,10 +4380,26 @@
         case 'MoveCounter': {
           const k = FG_CTR[p.CounterType] || String(p.CounterType || 'P1P1').toLowerCase();
           const from = p.Source ? (defd(p.Source)[0] || {}).card : cardOf(me.id);
+          if (!onBf(from)) break;
+          const have = (from.counters || {})[k] || 0;
+          if (!have) break;
+          // CounterNum$ Any : « n'importe quel nombre » → on déplace tous les marqueurs présents
+          const n = (p.CounterNum === 'Any' || p.CounterNum === 'All') ? have : p.CounterNum ? amt('CounterNum') : 1;
+          const move = (toId) => {
+            const to = s.cards[toId]; if (!to) return;
+            const q = Math.min(n, (from.counters || {})[k] || 0); if (q <= 0) return;
+            from.counters[k] -= q; addCtr(s, to, k, q);
+            L(s, ctrl, `${q} marqueur(s) ${k} passent de §0 à §1.`, [from.key, to.key]);
+          };
+          if (p.ValidDefined && /Creature/i.test(p.ValidDefined)) { // « onto other creatures » : le joueur choisit laquelle
+            const ok = (c) => !!c && c.id !== from.id && isType(s.db, c, 'Creature');
+            if (!bfCards(s).some((c) => c.ctrl === ctrl && ok(c))) break;
+            askPick(s, ctrl, 'Choisis la créature qui reçoit les marqueurs', ok, move);
+            break;
+          }
           const to = cards('Self').filter(onBf).find((c) => !from || c.id !== from.id);
-          if (!onBf(from) || !to) break;
-          const have = (from.counters || {})[k] || 0; const n = Math.min(have, p.CounterNum === 'All' ? have : p.CounterNum ? amt('CounterNum') : 1);
-          if (n > 0) { from.counters[k] -= n; addCtr(s, to, k, n); L(s, ctrl, `${n} marqueur(s) ${k} passent de §0 à §1.`, [from.key, to.key]); }
+          if (!to) break;
+          move(to.id);
           break;
         }
         case 'DelayedTrigger': { // « … at the beginning of the next end step » : pseudo-carte qui se déclenche une fois
