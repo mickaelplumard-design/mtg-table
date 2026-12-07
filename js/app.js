@@ -712,8 +712,14 @@
     // Carte face cachée sur le champ de bataille : toujours 2/2 (+ effets continus), quoi qu'en dise la vue
     const fdCard = !!(c.faceDown || c.hidden);
     if (where === 'bf' && fdCard) {
+      // Base 2/2 + bonus continus « face cachée » (Plans secrets, Ixidor) + marqueurs
       let pp = 2, tt = 2;
-      try { const r0 = R().pt(shim(), Object.assign({}, c, { faceDown: true })); if (r0 && isFinite(r0.p)) { pp = r0.p; tt = r0.t; } } catch (e) { /* 2/2 par défaut */ }
+      for (const o of Object.values(V.cards || {})) {
+        if (!o || o === c || (o.ctrl !== c.ctrl)) continue;
+        for (const st of (R().info(DB, o).statics || [])) if (st && st.faceDownOnly) { pp += st.p || 0; tt += st.t || 0; }
+      }
+      const plus = (c.counters || {})['+1/+1'] || 0, minus = (c.counters || {})['-1/-1'] || 0;
+      pp += plus - minus; tt += plus - minus;
       pt = `<span class="ptbox fd ${pp > 2 || tt > 2 ? 'up' : ''}" title="Créature face cachée (2/2 + effets)">🎭 ${pp}/${tt}</span>`;
       if (c.damage) pt += `<span class="dmg" title="Blessures marquées">💥${c.damage}</span>`;
     }
