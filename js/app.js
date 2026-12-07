@@ -1008,6 +1008,20 @@
       for (const o of ocs) { if (o.k === 'reveal') { for (const x of o.cands.slice(0, 12)) items.push({ label: `Avec ${o.lab} : ${cname(V.cards[x].key)}`, fn: () => tryCast(id, Object.assign({}, opts, { opt: o.k, optPick: x })) }); }
         else if (R().castCheck(shim(), PID, id, Object.assign({}, opts, { opt: o.k })).ok) items.push({ label: `Avec ${o.lab}`, fn: () => tryCast(id, Object.assign({}, opts, { opt: o.k })) }); }
       if (items.length > 1) { items.push({ label: 'Sans coût additionnel', fn: () => tryCast(id, Object.assign({}, opts, { opt: false })) }); setTimeout(() => showMenu(ptr.x, ptr.y, items), 0); return; } }
+    // Mue / méga mue / déguisement : proposer la face cachée au lieu de jouer face visible d'office
+    if (opts.hAlt == null && !opts.noMorph && V.players[PID] && V.players[PID].zones.hand.includes(id) && R().handAlts) {
+      const ha = R().handAlts(shim(), PID, c) || [];
+      const mi = ha.findIndex((h) => h && h.morph);
+      if (mi >= 0) {
+        const h = ha[mi];
+        setTimeout(() => showMenu(ptr.x, ptr.y, [
+          { title: cname(c.key) },
+          { label: '🕶 Jouer face cachée', html: `🕶 Face cachée (${h.morph}) : ${manaTxt(h.cost || '{3}')} — créature 2/2 sans nom`, fn: () => tryCast(id, Object.assign({}, opts, { hAlt: mi })) },
+          { label: '✨ Jouer face visible', html: `✨ Face visible : ${manaTxt(d.cost || '')}`, fn: () => tryCast(id, Object.assign({}, opts, { noMorph: true })) },
+        ]), 0);
+        return;
+      }
+    }
     act(Object.assign({ type: 'cast', id }, opts));
   }
   // Engager une source de mana (demande la couleur si plusieurs choix)
