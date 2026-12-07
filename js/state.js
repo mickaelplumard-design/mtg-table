@@ -252,12 +252,12 @@
   // Range uniquement la ligne de terrains : engagés à gauche, puis dégagés, centrée
   function sortLandRow(s, pid) {
     const p = s.players[pid]; if (!p) return;
-    const ch = p.cardH || 0.3, cw = Math.max(0.02, ch / 1.396);
+    const ch = p.cardH || 0.3, cw = Math.max(0.02, Math.min(0.12, p.cardW || 0.06)); // largeur réelle (fraction de la largeur du plateau)
     const lands = p.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && isLand(s, c));
     if (!lands.length) return;
     const tl = lands.filter((c) => c.tapped).sort((a, b) => cardName(s, a).localeCompare(cardName(s, b)));
     const ul = lands.filter((c) => !c.tapped).sort((a, b) => cardName(s, a).localeCompare(cardName(s, b)));
-    const step = Math.min(cw * 1.08, lands.length > 1 ? (0.97 - cw) / (lands.length - 1) : 0);
+    const step = Math.min(cw * 1.05, lands.length > 1 ? (0.99 - cw) / (lands.length - 1) : 0); // jamais moins que la largeur d'une carte
     const total = (lands.length - 1) * step + cw;
     let x = Math.max(0.01, (1 - total) / 2);
     const ly = Math.max(0.02, 1 - ch - 0.02);
@@ -265,7 +265,7 @@
   }
   function arrange(s, pid, cw, ch) {
     cw = Math.max(0.02, Math.min(0.3, cw)); ch = Math.max(0.05, Math.min(0.6, ch));
-    const p = s.players[pid]; p.cardH = ch;
+    const p = s.players[pid]; p.cardH = ch; p.cardW = cw;
     const all = p.zones.battlefield.map((id) => s.cards[id]).filter(Boolean);
     const typeOf = (c) => (c.faceDown ? 'Creature' : ((s.db[c.key] || {}).type || ''));
     const attached = all.filter((c) => c.attachedTo && all.some((o) => o.id === c.attachedTo));
