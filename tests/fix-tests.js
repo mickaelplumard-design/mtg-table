@@ -2428,5 +2428,16 @@ t('Stuffy Doll : choisis un joueur à l’arrivée', () => {
   return s.cards[id].chosenPlayer === 'B' ? true : `chosenPlayer=${s.cards[id].chosenPlayer}`;
 });
 
+// 182. Conduit of Worlds : lancer une carte du cimetière si aucun sort lancé ce tour
+t('Conduit of Worlds : autorise le lancement depuis le cimetière', () => {
+  const s = H.game(db);
+  const cw = H.add(s, 'A', k('Conduit of Worlds'), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[cw].key, targets: [{ id: cre }] },
+    "if you haven't cast a spell this turn, you may cast that card.", s.cards[cw]);
+  const mp = s.cards[cre].mayPlay || {};
+  return mp.pid === 'A' && mp.free === false ? true : `mayPlay=${JSON.stringify(mp)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

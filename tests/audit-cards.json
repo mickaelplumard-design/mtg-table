@@ -651,16 +651,6 @@
  },
  {
   "deck": "Coquefoyer, la Semence de monde",
-  "name": "Conduit of Worlds",
-  "nfrag": 2,
-  "cats": [],
-  "choix": true,
-  "meca": false,
-  "stat": true,
-  "ex": "M [capacité] choose target nonland permanent card in your graveyard"
- },
- {
-  "deck": "Coquefoyer, la Semence de monde",
   "name": "Walk-In Closet // Forgotten Cellar",
   "nfrag": 1,
   "cats": [],

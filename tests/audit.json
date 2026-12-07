@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1682,
+  "okInDecks": 1683,
   "pct": 96.3,
   "uniq": 1073,
-  "uniqOk": 1008,
-  "pctUniq": 93.9,
-  "issues": 89
+  "uniqOk": 1009,
+  "pctUniq": 94,
+  "issues": 87
  },
  "decks": [
   {
@@ -602,14 +602,6 @@
    "commander": "Coquefoyer, la Semence de monde",
    "cards": 86,
    "probs": [
-    {
-     "name": "Conduit of Worlds",
-     "n": 1,
-     "bad": [
-      "M [capacité] choose target nonland permanent card in your graveyard",
-      "M [capacité] if you haven't cast a spell this turn, you may cast that card"
-     ]
-    },
     {
      "name": "Walk-In Closet // Forgotten Cellar",
      "n": 1,

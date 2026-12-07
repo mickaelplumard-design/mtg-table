@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1682,
+  "okInDecks": 1683,
   "pct": 96.3,
   "uniq": 1073,
-  "uniqOk": 1008,
-  "pctUniq": 93.9,
-  "issues": 89
+  "uniqOk": 1009,
+  "pctUniq": 94,
+  "issues": 87
  },
  "list": [
   {
@@ -583,20 +583,6 @@
    "cards": "Fury",
    "nCards": 1,
    "ex": "O Evoke—Exile a red card from your hand."
-  },
-  {
-   "k": "M [capacité] choose target nonland permanent card in your graveyard",
-   "decks": 1,
-   "cards": "Conduit of Worlds",
-   "nCards": 1,
-   "ex": "M [capacité] choose target nonland permanent card in your graveyard"
-  },
-  {
-   "k": "M [capacité] if you haven't cast a spell this turn, you may cast that card",
-   "decks": 1,
-   "cards": "Conduit of Worlds",
-   "nCards": 1,
-   "ex": "M [capacité] if you haven't cast a spell this turn, you may cast that card"
   },
   {
    "k": "M [déclencheur] cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it ",

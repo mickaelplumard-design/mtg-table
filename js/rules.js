@@ -4782,6 +4782,18 @@
       // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
       [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
       [/^as cardname enters, choose a player\.?$/i, () => {}], // Stuffy Doll : traité à l'arrivée (onEnter)
+      // Conduit of Worlds : lancer depuis le cimetière si aucun sort n'a été lancé ce tour
+      [/^choose target nonland permanent card in your graveyard\.?$/i, () => {}], // la cible est choisie par l'action
+      [/^if you haven't cast a spell this turn, you may cast that card\.?$/i, () => {
+        if (it.dry) return;
+        const tn = s.turn ? s.turn.n : 0;
+        const PC = s.players[ctrl];
+        if (PC && PC.castT && PC.castT.n === tn && PC.castT.k > 0) { L(s, ctrl, `Tu as déjà lancé un sort ce tour : Conduit of Worlds ne permet pas de lancer cette carte.`); return; }
+        const tg = (it.targets && it.targets[0] && s.cards[it.targets[0].id]) || null;
+        if (!tg) return;
+        tg.mayPlay = Object.assign({ pid: ctrl, until: 'turn', n: tn, land: false, free: false }, tg.mayPlay || {});
+        L(s, ctrl, `Tu peux lancer §0 depuis ton cimetière ce tour-ci (Conduit of Worlds).`, [tg.key]);
+      }],
       // « manifest a card from your hand » (Scroll of Fate) : le joueur choisit la carte
       [/^manifest a card from your hand\.?$/i, () => {
         const hand = (s.players[ctrl].zones.hand || []).filter((id) => s.cards[id]);
