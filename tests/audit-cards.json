@@ -373,16 +373,6 @@
  },
  {
   "deck": "Killian, mentor décisif",
-  "name": "Promise of Loyalty",
-  "nfrag": 2,
-  "cats": [],
-  "choix": false,
-  "meca": true,
-  "stat": true,
-  "ex": "M each player puts a vow counter on a creature they control and sacrif"
- },
- {
-  "deck": "Killian, mentor décisif",
   "name": "Flickering Ward",
   "nfrag": 1,
   "cats": [
@@ -638,16 +628,6 @@
   "meca": true,
   "stat": false,
   "ex": "M [déclencheur] manifest dread twice"
- },
- {
-  "deck": "Kadina, sorcière ondoyante - Tribal mue",
-  "name": "Scroll of Fate",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": true,
-  "stat": false,
-  "ex": "M [capacité] manifest a card from your hand"
  },
  {
   "deck": "Kadina, sorcière ondoyante - Tribal mue",

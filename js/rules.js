@@ -4749,6 +4749,23 @@
       }],
       [/^exile a nonland card from among them\.?$/i, () => {}], // traité par le choix ci-dessus
       [/^(?:you may )?cast the exiled card without paying its mana cost\.?$/i, () => {}], // idem (mayPlay posé à l'exil)
+      // Promise of Loyalty : chaque joueur met un marqueur « vow » sur une créature, sacrifie les autres
+      [/^each player puts a vow counter on a creature they control and sacrifices the rest\.?$/i, () => {
+        for (const q of living(s)) {
+          const cre = bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c));
+          if (!cre.length) continue;
+          addPick(s, q, 'Sur quelle créature mets-tu un marqueur « vow » ? (toutes les autres seront sacrifiées)', cre.map((c) => c.id),
+            { op: 'vowPick', who: q, srcCtrl: ctrl }, it.key, 0, cre.map((c) => St().cardName(s, c)));
+        }
+      }],
+      // Promise of Loyalty : restriction d'attaque (appliquée dans l'action « attack »)
+      [/^each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it\.?$/i, () => {}],
+      // « manifest a card from your hand » (Scroll of Fate) : le joueur choisit la carte
+      [/^manifest a card from your hand\.?$/i, () => {
+        const hand = (s.players[ctrl].zones.hand || []).filter((id) => s.cards[id]);
+        if (!hand.length) { L(s, ctrl, `Aucune carte en main à manifester.`); return; }
+        addPick(s, ctrl, 'Quelle carte de ta main veux-tu manifester (2/2 face cachée) ?', hand, { op: 'manifestHand' }, it.key, 0, hand.map((id) => St().cardName(s, s.cards[id])));
+      }],
       // Liliana of the Veil −6 : répartir les permanents du joueur ciblé en deux piles
       [/^separate all permanents target player controls into two piles\.?$/i, () => {
         const q = tPlayer(); if (!q) return false;
@@ -7097,6 +7114,19 @@
       if (cc) { const got = addCtr(s, cc, '-1/-1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} blight : ${got} marqueur(s) -1/-1 sur §0 (protection payée).`, [cc.key]); }
       return true;
     }
+    if (o.op === 'vowPick') { // Promise of Loyalty : marqueur vow + sacrifice des autres créatures
+      const cc = value ? s.cards[value] : null;
+      if (cc) { cc.counters = Object.assign({}, cc.counters, { vow: 1 }); cc.vowBy = o.srcCtrl; L(s, ch.pid, `Marqueur « vow » sur §0 : elle ne pourra pas attaquer §1.`, [cc.key, (s.cards[o.srcCtrl] || {}).key || 'toi']); }
+      for (const x of bfCards(s).filter((c) => c.ctrl === ch.pid && isCreature(s.db, c) && (!cc || c.id !== cc.id))) {
+        St().moveCard(s, x.owner, x.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid: ch.pid, card: x });
+      }
+      return true;
+    }
+    if (o.op === 'manifestHand') { // Scroll of Fate : la carte choisie est manifestée
+      const cc = value ? s.cards[value] : null;
+      if (cc && zoneOf(s, cc.id) === 'hand') manifest(s, ch.pid, cc.id, s.cards[o.srcId] || null);
+      return true;
+    }
     if (o.op === 'keyVaultExile') { // Key to the Vault : exil + autorisation de lancer gratuitement
       const cc = value ? s.cards[value] : null;
       if (cc) { St().moveCard(s, cc.owner, cc.id, { zone: 'exile' }, true); cc.mayPlay = Object.assign({ pid: ch.pid, until: 'forever', n: 0, land: false, free: true }, cc.mayPlay || {}); L(s, ch.pid, `§0 est exilée : tu peux la lancer gratuitement.`, [cc.key]); }
@@ -8839,6 +8869,7 @@
         if (t.step !== 'attackers' || !cb || cb.declared || pid !== t.pid) return true;
         const c = s.cards[a.id]; if (!c || c.ctrl !== pid) return true;
         if (cb.attackers[a.id] && !a.def) { delete cb.attackers[a.id]; delete cb.pw[a.id]; return true; }
+        if (c.counters && c.counters.vow && c.vowBy && a.def === c.vowBy) { warn(s, pid, '§0 a un marqueur « vow » : elle ne peut pas attaquer ce joueur (Promise of Loyalty).', [c.key]); return true; }
         if (!canAttack(s, c)) { warn(s, pid, '§0 ne peut pas attaquer (engagé·e, mal d’invocation ou défenseur).', [c.key]); return true; }
         let def = a.def && s.players[a.def] && a.def !== pid ? a.def : null;
         if (a.def && /^pw:/.test(a.def)) {

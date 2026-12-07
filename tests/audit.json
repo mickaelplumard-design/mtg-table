@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1677,
-  "pct": 96,
+  "okInDecks": 1679,
+  "pct": 96.1,
   "uniq": 1073,
-  "uniqOk": 1003,
-  "pctUniq": 93.5,
-  "issues": 96
+  "uniqOk": 1005,
+  "pctUniq": 93.7,
+  "issues": 93
  },
  "decks": [
   {
@@ -336,14 +336,6 @@
      ]
     },
     {
-     "name": "Promise of Loyalty",
-     "n": 1,
-     "bad": [
-      "M each player puts a vow counter on a creature they control and sacrifices the rest",
-      "M each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it"
-     ]
-    },
-    {
      "name": "Flickering Ward",
      "n": 1,
      "bad": [
@@ -582,13 +574,6 @@
      "n": 1,
      "bad": [
       "M [déclencheur] manifest dread twice"
-     ]
-    },
-    {
-     "name": "Scroll of Fate",
-     "n": 1,
-     "bad": [
-      "M [capacité] manifest a card from your hand"
      ]
     },
     {

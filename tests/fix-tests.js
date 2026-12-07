@@ -2377,5 +2377,34 @@ t('Torment of Hailfire : l’adversaire reçoit le choix et le subit s’il ne p
   return (offered || handled) ? true : `aucun choix pour B (log: ${lg.slice(0, 120)})`;
 });
 
+// 178. Scroll of Fate : la carte choisie en main est manifestée
+t('Scroll of Fate : manifeste la carte de main choisie', () => {
+  const s = H.game(db);
+  const sc = H.add(s, 'A', k('Scroll of Fate'), 'battlefield');
+  const c1 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const z0 = H.zone(s, c1);
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[sc].key, targets: [] }, 'manifest a card from your hand.', s.cards[sc]);
+  const ch = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'manifestHand');
+  if (!ch) return `aucun choix de carte (zone initiale ${z0})`;
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: c1 });
+  const c = s.cards[c1];
+  return H.zone(s, c1) === 'battlefield' && c.faceDown === true ? true : `zone=${H.zone(s, c1)}, faceDown=${c.faceDown}`;
+});
+
+// 179. Promise of Loyalty : marqueur vow + sacrifice des autres créatures
+t('Promise of Loyalty : garde une créature avec un marqueur vow, sacrifie les autres', () => {
+  const s = H.game(db);
+  const sp = H.add(s, 'A', k('Promise of Loyalty'), 'hand');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', cardId: sp, key: s.cards[sp].key, targets: [] },
+    'Each player puts a vow counter on a creature they control and sacrifices the rest.', s.cards[sp]);
+  const ch = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'vowPick' && c.pid === 'B');
+  if (!ch) return 'aucun choix pour B';
+  MT.Rules.action(s, 'B', { type: 'choose', cid: ch.cid, value: b1 });
+  const keep = H.zone(s, b1), gone = H.zone(s, b2), vow = (s.cards[b1].counters || {}).vow;
+  return keep === 'battlefield' && gone === 'graveyard' && vow === 1 ? true : `gardée=${keep}, autre=${gone}, vow=${vow}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

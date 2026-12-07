@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1677,
-  "pct": 96,
+  "okInDecks": 1679,
+  "pct": 96.1,
   "uniq": 1073,
-  "uniqOk": 1003,
-  "pctUniq": 93.5,
-  "issues": 96
+  "uniqOk": 1005,
+  "pctUniq": 93.7,
+  "issues": 93
  },
  "list": [
   {
@@ -333,20 +333,6 @@
    "ex": "O Enchanted creature gets +1/+1 for each Aura and Equipment attached to it."
   },
   {
-   "k": "M each player puts a vow counter on a creature they control and sacrifices the rest",
-   "decks": 1,
-   "cards": "Promise of Loyalty",
-   "nCards": 1,
-   "ex": "M each player puts a vow counter on a creature they control and sacrifices the rest"
-  },
-  {
-   "k": "M each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it",
-   "decks": 1,
-   "cards": "Promise of Loyalty",
-   "nCards": 1,
-   "ex": "M each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it"
-  },
-  {
    "k": "O Enchanted creature has protection from the chosen color. This effect doesn't remove CARDNAME.",
    "decks": 1,
    "cards": "Flickering Ward",
@@ -583,13 +569,6 @@
    "cards": "They Came from the Pipes",
    "nCards": 1,
    "ex": "M [déclencheur] manifest dread twice"
-  },
-  {
-   "k": "M [capacité] manifest a card from your hand",
-   "decks": 1,
-   "cards": "Scroll of Fate",
-   "nCards": 1,
-   "ex": "M [capacité] manifest a card from your hand"
   },
   {
    "k": "M [capacité] copy target triggered ability you control",
