@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1693,
-  "pct": 96.9,
+  "okInDecks": 1694,
+  "pct": 97,
   "uniq": 1073,
-  "uniqOk": 1019,
-  "pctUniq": 95,
-  "issues": 77
+  "uniqOk": 1020,
+  "pctUniq": 95.1,
+  "issues": 76
  },
  "decks": [
   {
@@ -310,13 +310,6 @@
       "M [déclencheur] create a white Aura enchantment token named Contract attached to target creature an opponent controls",
       "M [déclencheur] the token has enchant creature and \"Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents",
       "M [déclencheur] otherwise, its controller loses 2 life.\""
-     ]
-    },
-    {
-     "name": "Light-Paws, Emperor's Voice",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura and with a different name than each Aura you control, put that card onto the battlefield attached to CARDNAME"
      ]
     }
    ]

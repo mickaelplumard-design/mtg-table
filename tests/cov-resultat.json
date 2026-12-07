@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1693,
-  "pct": 96.9,
+  "okInDecks": 1694,
+  "pct": 97,
   "uniq": 1073,
-  "uniqOk": 1019,
-  "pctUniq": 95,
-  "issues": 77
+  "uniqOk": 1020,
+  "pctUniq": 95.1,
+  "issues": 76
  },
  "list": [
   {
@@ -317,13 +317,6 @@
    "cards": "Scriv, the Obligator",
    "nCards": 1,
    "ex": "M [déclencheur] otherwise, its controller loses 2 life.\""
-  },
-  {
-   "k": "M [déclencheur] if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura and with a diff",
-   "decks": 1,
-   "cards": "Light-Paws, Emperor's Voice",
-   "nCards": 1,
-   "ex": "M [déclencheur] if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura and with a different name than each Aura you control, put that card onto the battlefield attached to CARDNAME"
   },
   {
    "k": "M put N of them into your hand, put N of them on the bottom of your library",

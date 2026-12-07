@@ -4807,6 +4807,20 @@
       // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
       [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
       [/^as cardname enters, choose a player\.?$/i, () => {}], // Stuffy Doll : traité à l'arrivée (onEnter)
+      // Light-Paws : chercher une Aura de valeur de mana ≤ celle de l'aura arrivée, nom différent, l'attacher au même permanent
+      [/^if you cast it, you may search your library for an Aura card/i, () => {
+        if (it.dry) return;
+        const aura = (it.ctxId && s.cards[it.ctxId]) || (s.lastAura && s.cards[s.lastAura]) || null;
+        if (!aura) { L(s, ctrl, `Light-Paws : aura déclencheuse introuvable.`); return; }
+        const mvMax = (s.db[aura.key] || {}).cmc || 0;
+        const noms = new Set(bfCards(s).filter((c) => c.ctrl === ctrl && /Aura/.test(info(s.db, c).type)).map((c) => info(s.db, c).name));
+        const lib = (s.players[ctrl].zones.library || []).filter((id) => {
+          const c = s.cards[id]; if (!c) return false; const i = info(s.db, c);
+          return /Aura/.test(i.type) && ((s.db[c.key] || {}).cmc || 0) <= mvMax && !noms.has(i.name);
+        });
+        if (!lib.length) { L(s, ctrl, `Light-Paws : aucune Aura éligible dans la bibliothèque.`); return; }
+        addPick(s, ctrl, `Chercher quelle Aura ? (valeur de mana ≤ ${mvMax}, nom différent)`, lib, { op: 'lpAura', host: aura.attachedTo || null }, it.key, 0, lib.map((id) => St().cardName(s, s.cards[id])));
+      }],
       // Lozhan : blessures égales à la valeur de mana du sort lancé
       [/^(?:CARDNAME|it) deals damage equal to (?:that spell|the spell)['’]s mana value(?: to any target(?: that isn['’]t a commander)?)?\.?$/i, () => {
         if (it.dry) return;
@@ -7247,6 +7261,15 @@
         cc.ctrl = ch.pid; cc.tapped = true; cc.sick = false;
         if (s.combat) { s.combat.attackers[cc.id] = o.who; }
         L(s, ch.pid, `§0 arrive engagée et attaque ${pn(s, o.who)} (Zara).`, [cc.key]);
+      }
+      return true;
+    }
+    if (o.op === 'lpAura') { // Light-Paws : l'Aura choisie arrive attachée au même permanent
+      const cc = value ? s.cards[value] : null;
+      if (cc) {
+        St().moveCard(s, ch.pid, cc.id, { zone: 'battlefield', pid: ch.pid }, true);
+        if (o.host && s.cards[o.host]) cc.attachedTo = o.host;
+        L(s, ch.pid, `§0 arrive attachée (Light-Paws).`, [cc.key]);
       }
       return true;
     }

@@ -2573,5 +2573,23 @@ t('Lozhan : blessures égales à la valeur de mana du sort', () => {
   return dm === 1 ? true : `blessures = ${dm} (1 attendue pour un éclair)`;
 });
 
+// 193. Light-Paws : cherche une Aura et l'attache au même permanent
+t('Light-Paws : cherche une Aura de valeur ≤ et l’attache', () => {
+  const s = H.game(db);
+  const lp = H.add(s, 'A', k("Light-Paws, Emperor's Voice"), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const aura = H.add(s, 'A', k('Flickering Ward'), 'battlefield');
+  s.cards[aura].attachedTo = cre;
+  s.lastAura = aura;
+  const lib = H.add(s, 'A', k('Guilty Conscience'), 'library');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[lp].key, targets: [] },
+    'if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura', s.cards[lp]);
+  const ch = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'lpAura');
+  if (!ch) return 'aucune Aura proposée';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: lib });
+  const c2 = s.cards[lib];
+  return c2 && c2.attachedTo === cre ? true : `attachedTo=${c2 && c2.attachedTo} (${cre} attendu)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

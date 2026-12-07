@@ -326,16 +326,6 @@
   "ex": "M [déclencheur] create a white Aura enchantment token named Contract a"
  },
  {
-  "deck": "Killian, mentor décisif",
-  "name": "Light-Paws, Emperor's Voice",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] if you cast it, you may search your library for an Aur"
- },
- {
   "deck": "Nin, l'artiste en souffrances",
   "name": "Expressive Iteration",
   "nfrag": 2,
