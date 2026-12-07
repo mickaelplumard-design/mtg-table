@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5029,
- "bad": 1476,
+ "ok": 5031,
+ "bad": 1474,
  "noforge": 113,
  "causes": {
   "reveal those cards, put them into your hand": {
@@ -21,8 +21,8 @@
    "decks": 1
   },
   "Ravenous": {
-   "cards": 6,
-   "decks": 6
+   "cards": 5,
+   "decks": 5
   },
   "copy that ability": {
    "cards": 1,
@@ -3068,14 +3068,6 @@
    "cards": 1,
    "decks": 1
   },
-  "have ~ become a copy of another target creature you control until end ": {
-   "cards": 1,
-   "decks": 1
-  },
-  "~ and that creature each get +N/+N and gain haste until end of turn an": {
-   "cards": 1,
-   "decks": 1
-  },
   "if you control eight or more artifacts, each opponent loses life equal": {
    "cards": 1,
    "decks": 2
@@ -5865,10 +5857,6 @@
    "decks": 1
   },
   "As long as ~ hasn't dealt damage yet, it has hexproof and can't be blo": {
-   "cards": 1,
-   "decks": 1
-  },
-  "target creature attacks target opponent this turn if able": {
    "cards": 1,
    "decks": 1
   },
@@ -14772,14 +14760,6 @@
    ]
   },
   {
-   "name": "Gogo, Mysterious Mime",
-   "n": 1,
-   "iss": [
-    "have ~ become a copy of another target creature you control until end ",
-    "~ and that creature each get +N/+N and gain haste until end of turn an"
-   ]
-  },
-  {
    "name": "Goldberry, River-Daughter",
    "n": 1,
    "iss": [
@@ -17240,14 +17220,6 @@
    "n": 1,
    "iss": [
     "As long as ~ hasn't dealt damage yet, it has hexproof and can't be blo"
-   ]
-  },
-  {
-   "name": "Ravener",
-   "n": 1,
-   "iss": [
-    "target creature attacks target opponent this turn if able",
-    "Ravenous"
    ]
   },
   {
