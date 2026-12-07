@@ -97,9 +97,10 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 .lib-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; position: sticky; top: 0; z-index: 2; background: var(--panel, #1b2028); padding: 4px 0; }
 .lib-bar input { flex: 1 1 220px; min-width: 160px; font-size: 15px; padding: 6px 10px; }
 .chip.badge-gold { color: #ffd76a; border-color: #8a6d1f; background: #2b2410; }
-#banner.big .pick-opts { max-width: 640px; }
-#banner.big .pick-opts.col { flex-direction: column; align-items: stretch; }
-#banner.big .pick-opts.col button { text-align: left; font-size: 14px; }
+#banner.big { max-width: calc(100vw - 24px); box-sizing: border-box; }
+#banner.big .pick-opts { max-width: min(680px, calc(100vw - 80px)); }
+#banner.big .pick-opts.col { flex-direction: column; align-items: stretch; max-height: 46vh; overflow-y: auto; overflow-x: hidden; }
+#banner.big .pick-opts.col button { text-align: left; font-size: 14px; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
 #arrows { position: fixed; inset: 0; pointer-events: none; z-index: 550; }
 #arrows path.atk, #arrows path.blk { fill: none; stroke-width: 3.5; stroke-dasharray: 9 7; stroke-linecap: round; animation: dashMove 0.8s linear infinite; filter: drop-shadow(0 0 3px #000); }
 #arrows path.atk { stroke: #ff5a4f; }
