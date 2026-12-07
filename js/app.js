@@ -355,6 +355,7 @@
 
   function onState(view, db) {
     V = view; DB = db;
+    try { hideMenu(); } catch (e) { /* le menu ne survit pas à un changement d'état */ }
     if (net && net.isHost && net.viewPid) PID = net.viewPid; else if (!(net && net.isHost)) PID = sessionStorage.getItem('mt.pid') || PID;
     { const m = V.mind; const me0 = PID; // contrôle d'un autre joueur : on passe sur ses cartes au début, bouton pour revenir à soi
       if (m && m.active && m.by === me0) { const k = m.q + '#' + m.tn + m.kind; if (MIND_SEEN !== k) { MIND_SEEN = k; MIND_AS = m.q; } if (MIND_AS === m.q) PID = m.q; } else MIND_AS = null; }
@@ -718,6 +719,11 @@
     if (c.phased) cls.push('phased');
     if (where === 'alt' && d) { const a = altOf(id); const w = a && a.ways[0]; cls.push('alt'); if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || (where === 'hand' && canCycle(id)))) cls.push('playable');
+    // Surbrillance : un permanent dont une capacité activée (hors mana) est payable (fetchland, etc.)
+    if (where === 'bf' && d && c.ctrl === PID && V.turn && V.turn.step !== 'mulligan' && !cls.includes('playable')) {
+      const acts = R().info(DB, c).acts || [];
+      if (acts.some((ab, ai) => ab && !ab.mana && R().activateCheck(shim(), PID, id, ai, {}).ok)) cls.push('playable');
+    }
     // Classe : entourée de vert quand on peut payer le niveau suivant (clic droit → « ⚡ … : Level N »)
     if (where === 'bf' && d && c.ctrl === PID && /\bClass\b/.test(d.type || '') && V.turn) {
       const ai = R().info(DB, c).acts.findIndex((ab) => /^Level \d+$/i.test(ab.effect));
