@@ -4062,5 +4062,20 @@ t('Way of the Healer : empower Jace sur un Jace réel', () => {
   return after === before + 5 ? true : 'loyauté : ' + before + ' → ' + after + ' (5 attendus)';
 });
 
+// 285. Yuriko : ninjutsu depuis la zone de commandement → arrive engagée, attaquante, et reste le commandant
+t('Yuriko : ninjutsu garde le statut de commandant', () => {
+  const s = H.game(db);
+  const yur = H.add(s, 'A', k("Yuriko, the Tiger's Shadow"), 'command'); s.cards[yur].isCmd = true;
+  const atk = H.add(s, 'A', k('Mist-Syndicate Naga'), 'battlefield'); s.cards[atk].sick = false; s.cards[atk].tapped = true;
+  s.turn = { pid: 'A', n: 3, step: 'blockers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: { [atk]: 'B' }, blockers: {}, pw: {} };
+  s.players.A.pool = { W: 0, U: 1, B: 1, R: 0, G: 0, C: 0 };
+  MT.Rules.action(s, 'A', { type: 'special', id: yur, kind: 'ninjutsu' }, 'A');
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(yur)) return 'Yuriko n’est pas arrivée';
+  if (!s.cards[yur].isCmd) return 'le statut de commandant est perdu';
+  return s.combat && s.combat.attackers && s.combat.attackers[yur] ? true : 'Yuriko n’attaque pas';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
