@@ -249,6 +249,20 @@
 
   // Range le champ de bataille d'un joueur : créatures en haut (devant), autres permanents au milieu, terrains en bas.
   // cw / ch : largeur et hauteur d'une carte en fraction du plateau (mesurées par l'interface).
+  // Range uniquement la ligne de terrains : engagés à gauche, puis dégagés, centrée
+  function sortLandRow(s, pid) {
+    const p = s.players[pid]; if (!p) return;
+    const ch = p.cardH || 0.3, cw = Math.max(0.02, ch / 1.396);
+    const lands = p.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && isLand(s, c));
+    if (!lands.length) return;
+    const tl = lands.filter((c) => c.tapped).sort((a, b) => cardName(s, a).localeCompare(cardName(s, b)));
+    const ul = lands.filter((c) => !c.tapped).sort((a, b) => cardName(s, a).localeCompare(cardName(s, b)));
+    const step = Math.min(cw * 1.08, lands.length > 1 ? (0.97 - cw) / (lands.length - 1) : 0);
+    const total = (lands.length - 1) * step + cw;
+    let x = Math.max(0.01, (1 - total) / 2);
+    const ly = Math.max(0.02, 1 - ch - 0.02);
+    for (const c of tl.concat(ul)) { c.x = Math.min(0.94, x); c.y = ly; x += step; }
+  }
   function arrange(s, pid, cw, ch) {
     cw = Math.max(0.02, Math.min(0.3, cw)); ch = Math.max(0.05, Math.min(0.6, ch));
     const p = s.players[pid]; p.cardH = ch;
@@ -272,7 +286,7 @@
     row(other, 0.5 - ch / 2); // entre les deux (se chevauche un peu si le plateau est très bas)
     // Terrains : les engagés empilés à gauche (légèrement décalés pour tous les voir), les dégagés alignés à côté.
     const ly = Math.max(0.02, 1 - ch - 0.02);
-    const tl = lands.filter((c) => c.tapped), ul = lands.filter((c) => !c.tapped);
+    const tl = lands.filter((c) => c.tapped), ul = lands.filter((c) => !c.tapped); // engagés d'abord (à gauche), puis dégagés
     const tw = cw * 1.4, side = (tw - cw) / 2; // largeur visuelle d'une carte engagée
     // Rangée de terrains centrée : engagés empilés à gauche, dégagés à côté
     const st = tl.length > 1 ? Math.min(cw * 0.32, 0.3 / (tl.length - 1)) : 0;
@@ -281,7 +295,7 @@
     const untappedW = ul.length ? (ul.length - 1) * ustep + cw : 0;
     const gapW = tl.length && ul.length ? 0.015 : 0;
     const totalW = tappedW + gapW + untappedW;
-    let nx = Math.max(0.01, (1 - totalW) / 2);
+    let nx = Math.max(0.01, (1 - totalW) / 2); // rangée centrée, engagés à gauche
     if (tl.length) { tl.forEach((c, i) => { c.x = Math.min(0.94, nx + side + i * st); c.y = ly; }); nx += tappedW + gapW; }
     if (ul.length) { ul.forEach((c, i) => { c.x = Math.min(0.94, nx + i * ustep); c.y = ly; }); }
     for (const c of attached) { const h = s.cards[c.attachedTo]; c.x = Math.min(0.94, h.x + cw * 0.18); c.y = Math.min(0.94, h.y + ch * 0.18); }
@@ -476,6 +490,7 @@
       case 'tap': if (canTouch(c, pid)) {
         c.tapped = a.v != null ? !!a.v : !c.tapped;
         if (!c.faceDown) log(s, pid, `${who} ${c.tapped ? 'engage' : 'dégage'} §0.`, [c.key], 'tap');
+        if (isLand(s, c)) sortLandRow(s, c.ctrl); // les terrains engagés passent à gauche
       } break;
       case 'untapAll':
         for (const id of p.zones.battlefield) s.cards[id].tapped = false;
