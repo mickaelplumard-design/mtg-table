@@ -31,9 +31,8 @@ Classement par nature du blocage.
 
 - **Damping Sphere** — trig 0/0, cap 0/0 , statique RaiseCost , R:ProduceMana — `If a land is tapped for two or more mana, it produces {C} instead of any other t`
 
-## B. Déclencheur/capacité refusé (15)
+## B. Déclencheur/capacité refusé (14)
 
-- **Death Kiss** — trig 2/2, cap 0/1 — `[déclencheur] double its power until end of turn`
 - **The Soul Stone** — trig 0/0, cap 1/2 — `[capacité] harness CARDNAME`
 - **Bandit's Talent** — trig 1/1, cap 0/1 — `[déclencheur] if that player has one or fewer cards in hand, they lose 2 life`
 - **Illusionist's Bracers** — trig 0/0, cap 0/1 — `Whenever an ability of equipped creature is activated, if it isn't a mana abilit`
@@ -49,15 +48,13 @@ Classement par nature du blocage.
 - **Trailblazer's Torch** — trig 2/2, cap 0/1 — `[déclencheur] it deals 2 damage to each creature blocking it`
 - **Midnight Clock** — trig 1/1, cap 1/2 — `When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyar`
 
-## C. Sort/capacité refusée (17)
+## C. Sort/capacité refusée (14)
 
 - **Word of Command** — trig 0/0, cap 0/0 — `look at target opponent's hand`
 - **Chain of Smog** — trig 0/0, cap 0/0 — `that player may copy CARDNAME and may choose a new target for that copy`
 - **Raphael's Technique** — trig 0/0, cap 0/0 — `sneak {2}{R}`
 - **Seize the Spotlight** — trig 0/0, cap 0/0 — `each opponent chooses fame or fortune`
-- **Spectacular Showdown** — trig 0/0, cap 0/0 — `put a double strike counter on target creature`
 - **Wheel of Misfortune** — trig 0/0, cap 0/0 — `each player secretly chooses a number 0 or greater`
-- **Memory Deluge** — trig 0/0, cap 0/0 — `put two of them into your hand and the rest on the bottom of your library in a r`
 - **Mythos of Snapdax** — trig 0/0, cap 0/0 — `each player chooses an artifact, a creature, an enchantment, and a planeswalker `
 - **Donna Noble** — trig 0/0, cap 0/0 — `Whenever CARDNAME or a creature it's paired with is dealt damage, CARDNAME deals`
 - **Nasty End** — trig 0/0, cap 0/0 — `if the sacrificed creature was legendary, draw three cards instead`
@@ -67,7 +64,6 @@ Classement par nature du blocage.
 - **Secrets of the Golden City** — trig 0/0, cap 0/0 — `draw three cards instead`
 - **Become Anonymous** — trig 0/0, cap 0/0 — `cloak those cards`
 - **Ghastly Conscription** — trig 0/0, cap 0/0 — `exile all creature cards from target player's graveyard in a face-down pile, shu`
-- **Rite of Consumption** — trig 0/0, cap 0/0 — `you gain life equal to the damage dealt this way`
 
 ## D. Texte seulement (36)
 
