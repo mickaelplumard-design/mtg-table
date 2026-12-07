@@ -5622,6 +5622,12 @@
         const c = tCard(); if (!c) return false;
         L(s, ctrl, `§0 est révélée (elle était face cachée).`, [c.key]);
       }],
+      // « turn CARDNAME face down » (Quénar espiègle) : la créature redevient une 2/2 face cachée
+      [/^turn cardname face down\.?$/i, () => {
+        const c0 = self(); if (!c0) return false;
+        c0.faceDown = true; c0.manifested = false; c0.cloaked = false;
+        L(s, ctrl, `§0 est retournée face cachée (2/2 sans nom).`, [c0.key]);
+      }],
       [/^if it's a creature card, you may turn it face up$/, () => {
         const c = itCard(); if (!c) return false;
         if (!c.faceDown) return;

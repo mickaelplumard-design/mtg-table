@@ -2991,5 +2991,13 @@ t('Cobra de lotus : la couleur du mana est choisie', () => {
   return r1 === r0 + 1 ? true : `rouge : ${r0} -> ${r1}`;
 });
 
+// 223. « Turn CARDNAME face down » (Quénar)
+t('Quénar : la capacité retourne la créature face cachée', () => {
+  const s = H.game(db);
+  const q = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[q].key, targets: [] }, 'turn CARDNAME face down.', s.cards[q]);
+  return s.cards[q].faceDown === true ? true : 'la carte est restée face visible';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
