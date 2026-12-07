@@ -709,11 +709,16 @@
       style = `left:${(pos.x * 100).toFixed(2)}%;top:${bfTop(pos.ly, !extra || extra.mine !== false)};z-index:${pos.combat ? 200 : (extra && extra.z) || 1}`;
     }
     let pt = '';
-    // Dans la vue, une carte face cachée arrive sans `faceDown` (elle est `hidden`) : on la traite comme telle
+    // Carte face cachée sur le champ de bataille : toujours 2/2 (+ effets continus), quoi qu'en dise la vue
     const fdCard = !!(c.faceDown || c.hidden);
-    const cFD = fdCard ? Object.assign({}, c, { faceDown: true }) : c;
-    if (where === 'bf' && d && R().isCreature(DB, cFD)) {
-      const r = R().pt(shim(), cFD);
+    if (where === 'bf' && fdCard) {
+      let pp = 2, tt = 2;
+      try { const r0 = R().pt(shim(), Object.assign({}, c, { faceDown: true })); if (r0 && isFinite(r0.p)) { pp = r0.p; tt = r0.t; } } catch (e) { /* 2/2 par défaut */ }
+      pt = `<span class="ptbox">${pp}/${tt}</span>`;
+      if (c.damage) pt += `<span class="dmg" title="Blessures marquées">💥${c.damage}</span>`;
+    }
+    if (where === 'bf' && d && !fdCard && R().isCreature(DB, c)) {
+      const r = R().pt(shim(), c);
       const P = parseInt(d.power, 10), T = parseInt(d.toughness, 10);
       // La force/endurance s'affiche toujours sur une créature ; la couleur ne change que si elle est modifiée
       const diff = !fdCard && !isNaN(P) && (r.p !== P || r.t !== T); // face cachée : 2/2, pas de coloration
