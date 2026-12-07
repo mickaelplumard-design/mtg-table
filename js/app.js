@@ -732,6 +732,7 @@
     if (where === 'alt' && d) { const a = altOf(id); const w = a && a.ways[0]; cls.push('alt');
       if (w && w.cost) tag += `<span class="altcost" title="Coût à payer">${manaTxt(w.cost)}</span>`; // manaTxt rend déjà du HTML
       if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
+    if (where === 'hand' && d && d.cost) tag += `<span class="costbadge" title="Coût">${manaTxt(d.cost)}</span>`;
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || (where === 'hand' && canCycle(id)))) cls.push('playable');
     // Surbrillance : carte face cachée sous mon contrôle que je peux retourner face visible
     if (where === 'bf' && d && c.faceDown && c.ctrl === PID && !cls.includes('playable')

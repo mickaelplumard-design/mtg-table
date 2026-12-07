@@ -88,8 +88,12 @@
     const ch = s.players[pid].cardH || 0.3; const mid = Math.max(0.12, 0.5 - ch / 2);
     const rows = land ? [0.66, 0.5] : cre ? [0.02, mid, 0.5] : [mid, 0.02, 0.5];
     for (const y of rows) {
-      for (let x = 0.01; x < 0.92; x += 0.065) {
-        if (!bf.some((o) => Math.abs(o.x - x) < 0.05 && Math.abs(o.y - y) < 0.12)) { c.x = x; c.y = y; return; }
+      // Placement depuis le centre vers l'extérieur : les cartes restent groupées au milieu du plateau
+      const xs = [];
+      for (let d = 0; d < 0.47; d += 0.065) { xs.push(0.5 - d); if (d) xs.push(0.5 + d); }
+      for (const x of xs) {
+        const xx = Math.min(0.9, Math.max(0.02, x));
+        if (!bf.some((o) => Math.abs(o.x - xx) < 0.05 && Math.abs(o.y - y) < 0.12)) { c.x = xx; c.y = y; return; }
       }
     }
     c.x = 0.02 + Math.random() * 0.8; c.y = 0.1 + Math.random() * 0.5;
