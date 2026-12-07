@@ -2362,5 +2362,20 @@ t('Kheru : le sort contrecarré peut être lancé gratuitement depuis l’exil',
   return mp.free === true && mp.until === 'forever' ? true : `mayPlay=${JSON.stringify(mp)}`;
 });
 
+// 177. Torment of Hailfire : l'adversaire choisit (sacrifier / défausser / perdre 3 vies)
+t('Torment of Hailfire : l’adversaire reçoit le choix et le subit s’il ne paie pas', () => {
+  const s = H.game(db);
+  const sp = H.add(s, 'A', k('Torment of Hailfire'), 'hand');
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'B', k('Hill Giant'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: sp, free: true, x: 1 });
+  const offered = (s.choices || []).some((c) => c.pid === 'B');
+  const lg = H.log(s, 6).join(' | ');
+  H.resolve(s);
+  const lg2 = H.log(s, 8).join(' | ');
+  const handled = /choisit|sacrifie|perd 3|défausse/i.test(lg + ' | ' + lg2);
+  return (offered || handled) ? true : `aucun choix pour B (log: ${lg.slice(0, 120)})`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

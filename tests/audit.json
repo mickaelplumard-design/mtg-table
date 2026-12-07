@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1671,
-  "pct": 95.6,
+  "okInDecks": 1677,
+  "pct": 96,
   "uniq": 1073,
-  "uniqOk": 997,
-  "pctUniq": 92.9,
-  "issues": 108
+  "uniqOk": 1003,
+  "pctUniq": 93.5,
+  "issues": 96
  },
  "decks": [
   {
@@ -117,24 +117,7 @@
   {
    "commander": "Tinybones - Discard",
    "cards": 56,
-   "probs": [
-    {
-     "name": "Liliana of the Veil",
-     "n": 1,
-     "bad": [
-      "M [capacité] separate all permanents target player controls into two piles",
-      "M [capacité] that player sacrifices all permanents in the pile of their choice"
-     ]
-    },
-    {
-     "name": "Torment of Hailfire",
-     "n": 1,
-     "bad": [
-      "M repeat the following process X times",
-      "M each opponent loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Captain América",
@@ -285,15 +268,6 @@
       "M [déclencheur] if no other creatures are attacking that player, choose one —",
       "M [déclencheur] • Standoff — It gains double strike until end of turn",
       "M [déclencheur] • Ghost — It can't be blocked this turn"
-     ]
-    },
-    {
-     "name": "The Key to the Vault",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] look at that many cards from the top of your library",
-      "M [déclencheur] exile a nonland card from among them",
-      "M [déclencheur] cast the exiled card without paying its mana cost"
      ]
     },
     {
@@ -458,13 +432,6 @@
      "bad": [
       "M [capacité] move a counter from target permanent you control onto a second target permanent"
      ]
-    },
-    {
-     "name": "The Ozolith",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if it had counters on it, put those counters on CARDNAME"
-     ]
     }
    ]
   },
@@ -520,14 +487,6 @@
      "bad": [
       "M [déclencheur] if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with CARDNAME.\" Put target creature card from a graveyard onto the battlefield under your control and attach CARDNAME to it",
       "O You may cast CARDNAME as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step."
-     ]
-    },
-    {
-     "name": "Ripples of Undeath",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] you may pay {1} and 3 life",
-      "M [déclencheur] put a card from among those cards into your hand"
      ]
     }
    ]
@@ -618,14 +577,6 @@
    "commander": "Kadina, sorcière ondoyante - Tribal mue",
    "cards": 55,
    "probs": [
-    {
-     "name": "Kheru Spellsnatcher",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if that spell is countered this way, exile it instead of putting it into its owner's graveyard",
-      "M [déclencheur] cast that card without paying its mana cost for as long as it remains exiled"
-     ]
-    },
     {
      "name": "They Came from the Pipes",
      "n": 1,

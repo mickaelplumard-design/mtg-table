@@ -96,26 +96,6 @@
   "ex": "M [déclencheur] empower Jace 2"
  },
  {
-  "deck": "Tinybones - Discard",
-  "name": "Liliana of the Veil",
-  "nfrag": 2,
-  "cats": [],
-  "choix": true,
-  "meca": false,
-  "stat": false,
-  "ex": "M [capacité] separate all permanents target player controls into two p"
- },
- {
-  "deck": "Tinybones - Discard",
-  "name": "Torment of Hailfire",
-  "nfrag": 2,
-  "cats": [],
-  "choix": true,
-  "meca": false,
-  "stat": false,
-  "ex": "M repeat the following process X times"
- },
- {
   "deck": "Captain América",
   "name": "Captain America, First Avenger",
   "nfrag": 2,
@@ -302,16 +282,6 @@
   "meca": false,
   "stat": true,
   "ex": "M [déclencheur] if no other creatures are attacking that player, choos"
- },
- {
-  "deck": "Jin Sakai",
-  "name": "The Key to the Vault",
-  "nfrag": 3,
-  "cats": [],
-  "choix": true,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] look at that many cards from the top of your library"
  },
  {
   "deck": "Jin Sakai",
@@ -518,16 +488,6 @@
   "ex": "M [capacité] move a counter from target permanent you control onto a s"
  },
  {
-  "deck": "Tantine Ool : -1/-1",
-  "name": "The Ozolith",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] if it had counters on it, put those counters on CARDNA"
- },
- {
   "deck": "Roi des rats - Tribal rat",
   "name": "Thrumming Stone",
   "nfrag": 1,
@@ -582,16 +542,6 @@
   "meca": false,
   "stat": true,
   "ex": "M [déclencheur] if it's on the battlefield, it becomes an Aura with \"e"
- },
- {
-  "deck": "Rivaz of the claw",
-  "name": "Ripples of Undeath",
-  "nfrag": 2,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] you may pay {1} and 3 life"
  },
  {
   "deck": "Arachne, fille d'Ungoliant",
@@ -678,16 +628,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [déclencheur] if it's attacking, create a token that's a copy of ano"
- },
- {
-  "deck": "Kadina, sorcière ondoyante - Tribal mue",
-  "name": "Kheru Spellsnatcher",
-  "nfrag": 2,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "M [déclencheur] if that spell is countered this way, exile it instead "
  },
  {
   "deck": "Kadina, sorcière ondoyante - Tribal mue",
