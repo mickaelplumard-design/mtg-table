@@ -4330,5 +4330,18 @@ t('Mutagen : jeton artefact créé à l’arrivée de Michelangelo', () => {
   return /Artifact/i.test(String(d.type || '')) ? true : 'type du jeton : ' + d.type;
 });
 
+// 302. Ravenous : entre avec X marqueurs +1/+1 et fait piocher si X atteint le seuil de la carte
+t('Ravenous (Tervigon) : marqueurs selon le mana dépensé, pioche au seuil', () => {
+  const s = H.game(db);
+  s.players.A.zones.hand = []; s.players.A.zones.library = [k('Grizzly Bears'), k('Grizzly Bears'), k('Grizzly Bears')];
+  const c = H.add(s, 'A', k('Tervigon'), 'hand');
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 1, C: 6 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: c, x: 5 }, 'A');
+  H.resolve(s);
+  const ctr = (s.cards[c].counters || {})['+1/+1'] || 0;
+  if (ctr !== 5) return 'marqueurs : ' + ctr + ' (5 attendus)';
+  return s.players.A.zones.hand.length === 1 ? true : 'main : ' + s.players.A.zones.hand.length + ' (1 pioche attendue)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1222,6 +1222,7 @@
       if (/^Start your engines!?/i.test(l)) out.push({ k: 'noop' }); // vitesse gérée par la statique (ligne 7853)
       if (/^Devoid(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // 702.114 : la carte est incolore (aucun effet à exécuter)
       if (/^Storied(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // la « histoire durable » est accordée par le test ci-dessous
+      if (/^Ravenous \(/i.test(l)) out.push({ k: 'noop' }); // marqueurs et pioche appliqués à l'arrivée
       if (/^(Choose a Background|CARDNAME can be your commander|Compleated)(?: \(|$)/i.test(l)) out.push({ k: 'noop' });
       // lus ailleurs : kickerCost / onEnter
       if (/^(Multikicker|Offspring) \{|^CARDNAME enters(?: the battlefield)? with an? [a-z+\/1-]+ counter on it for each time it was kicked/i.test(l)) out.push({ k: 'noop' });
@@ -2665,6 +2666,8 @@
     const paid = chk.plan && !chk.delve ? execPay(s, pid, chk.plan) : null; if (paid) expend(s, pid, chk.plan.spent);
     c.castSpent = chk.plan ? (chk.plan.spent || 0) : 0; // « where X is the amount of mana spent to cast this spell » (Memory Deluge)
     c.sunN = chk.plan && chk.plan.cols ? chk.plan.cols.filter((x) => x !== 'C').length : 0; // Sunburst
+    // Mana effectivement dépensé (Ravenous : « X marqueurs, X = mana dépensé »)
+    if (chk.plan && chk.plan.spent) { const tot = Object.values(chk.plan.spent).reduce((a2, b2) => a2 + (+b2 || 0), 0); if (tot > 0) c.spentMana = tot; }
     if (chk.convoke) for (const x of chk.convoke) { tapSet(s, s.cards[x], true); if (paid) paid.push(St().cardName(s, s.cards[x]) + (isCreature(s.db, s.cards[x]) && info(s.db, c).rmods.some((m) => m.k === 'convoke') ? ' (convocation)' : ' (improvisation)')); }
     const p = s.players[pid];
     s.players[loc.pid].zones[loc.zone].splice(loc.i, 1);
@@ -7893,6 +7896,14 @@
     c.prepared = /\benters prepared\b/i.test(i.text); // « This creature enters prepared »
     c.echoDue = /^Echo\b/m.test(i.text) && s.phase === 'game';
     if (s.phase === 'game' && /^Sunburst\b/m.test(i.text) && c.sunN > 0) addCtr(s, c, isCreature(s.db, c) ? '+1/+1' : 'charge', c.sunN); c.sunN = 0; // 702.44
+    { // Ravenous : « entre avec X marqueurs +1/+1, X = mana dépensé ; si X ≥ N, pioche »
+      const rv = i.text.match(/^Ravenous \(This creature enters with X \+1\/\+1 counters on it\.? If X is (\d+) or more, draw a card when it enters\.\)/im);
+      if (rv && s.phase === 'game') {
+        const X = c.spentMana != null ? c.spentMana : ((s.db[c.key] || {}).cmc || 0);
+        if (X > 0) { addCtr(s, c, '+1/+1', X); L(s, c.ctrl, `Ravenous : §0 arrive avec ${X} marqueur(s) +1/+1.`, [c.key]); }
+        if (X >= (+rv[1])) { drawMore(s, c.ctrl, 1); L(s, c.ctrl, `Ravenous : §0 fait piocher une carte (X = ${X}).`, [c.key]); }
+      }
+    }
     if (s.phase === 'game' && /^Start your engines!?/m.test(i.text) && s.players[c.ctrl] && !(s.players[c.ctrl].speed > 0)) { s.players[c.ctrl].speed = 1; L(s, c.ctrl, `🏁 ${pn(s, c.ctrl)} a maintenant une vitesse de 1.`, [c.key]); }
     if (s.phase === 'game' && isCreature(s.db, c)) { const un = (o) => isCreature(s.db, o) && o.ctrl === c.ctrl && !(o.pair && s.cards[o.pair] && zoneOf(s, o.pair) === 'battlefield');
       const others = bfCards(s).filter((o) => o.id !== c.id && un(o));
