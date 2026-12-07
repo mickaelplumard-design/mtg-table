@@ -3972,5 +3972,18 @@ t('Dream Chisel : sort face cachée à {2} au lieu de {3}', () => {
   return s.players.A.zones.hand.includes(id) ? 'le sort n’a pas été lancé avec 2 mana' : true;
 });
 
+// 278. Ixidron : les autres créatures non-jeton arrivent face cachée (2/2)
+t('Ixidron : retourne les autres créatures face cachée', () => {
+  const s = H.game(db);
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const ix = H.add(s, 'A', k('Ixidron'), 'hand');
+  s.players.A.pool = { W: 0, U: 6, B: 0, R: 0, G: 0, C: 6 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: ix }, 'A');
+  H.resolve(s);
+  if (!s.cards[mine].faceDown || !s.cards[foe].faceDown) return 'les créatures ne sont pas face cachée';
+  return s.cards[ix].faceDown ? 'Ixidron s’est retourné lui-même' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

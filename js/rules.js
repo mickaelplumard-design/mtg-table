@@ -3670,7 +3670,7 @@
       if (api === 'ChoosePlayer' && p.Choices && !fgKnown(p.Choices)) return 'filtre ' + p.Choices;
       if (api === 'ChooseCard' && (!fgKnown(p.Choices || 'Card') || !/^(Battlefield|Graveyard|Hand|Exile|Library)?$/.test(p.ChoiceZone || ''))) return 'choix ' + p.Choices;
       if (api === 'Play' && (!fgKnown(p.Valid || 'Card') || !/^(Exile|Graveyard|Hand|Library|Battlefield)?$/.test(p.ValidZone || '') || (p.Controller && p.Controller !== 'You') || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
-      if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'TurnFaceUp') return 'état ' + p.Mode;
+      if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'TurnFaceUp' && p.Mode !== 'TurnFaceDown') return 'état ' + p.Mode;
       if (api === 'AddPhase' && !(p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.FollowedBy === 'Main2' && !p.AfterPhase) || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
       if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
       if ((api === 'Protection' || api === 'ProtectionAll') && (!/^(Permanent)?$/.test(p.Duration || '') || !(p.Gains === 'Choice' ? /^AnyColor(,colorless)?$/.test(p.Choices || '')
@@ -4590,6 +4590,11 @@
           break; }
         case 'ChooseDirection': addPick(s, players('You')[0] || ctrl, `${St().cardName(s, me)} : choisis une direction`, ['Left', 'Right'], { op: 'fgPick', what: 'dir', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, ['Gauche', 'Droite']); return;
         case 'Detain': for (const c of cards('Self').filter(onBf)) { c.detained = { by: ctrl }; L(s, ctrl, `§1 est détenu(e) jusqu'au prochain tour de ${pn(s, ctrl)} (§0).`, [me.key, c.key]); } break;
+        case 'SetState': if (p.Mode === 'TurnFaceDown') { // « turn all other nontoken creatures face down » (Ixidron)
+          const tds = defd(p.Defined || 'Self').map((o) => o.card).filter((c) => c && onBf(c) && !c.token && !c.faceDown);
+          for (const c of tds) { c.faceDown = true; c.cloaked = false; c.manifested = false; L(s, ctrl, `§1 est retourné(e) face cachée (§0).`, [me.key, c.key]); }
+          break;
+        }
         case 'SetState': if (p.Mode === 'TurnFaceUp') { // « turn a face-down permanent you control face up » (Zimone, Ugin's Mastery)
           const up = (c) => { c.faceDown = false; c.cloaked = false; c.manifested = false; L(s, ctrl, `§1 est retourné(e) face visible (§0).`, [me.key, c.key]); MT.Rules.onFaceUp(s, c, c.ctrl); };
           if (!p.Choices) { for (const c of cards('Self').filter(onBf).filter((c) => c.faceDown)) up(c); break; }
