@@ -3745,5 +3745,42 @@ t('Plaguecrafter : chaque joueur sacrifie une créature', () => {
   return s.players.B.zones.graveyard.includes(bc) ? true : 'la créature de B n’est pas au cimetière';
 });
 
+// 265. Expressive Iteration : une en main, une au fond, une en exil jouable ce tour
+t('Expressive Iteration : main, fond de bibliothèque, exil jouable', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Forest'), 'library');
+  const sp = H.add(s, 'A', k('Expressive Iteration'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: sp, free: true });
+  let ch = null;
+  for (let i = 0; i < 12 && !ch; i++) { ch = (s.choices || [])[0] || null; if (!ch) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); }
+  if (!ch) return 'aucun choix proposé';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: ch.options[0] });
+  const ch2 = (s.choices || [])[0];
+  if (!ch2) return 'pas de choix pour la carte du dessous';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch2.cid, value: ch2.options[0] });
+  if (s.players.A.zones.exile.length !== 1) return s.players.A.zones.exile.length + ' carte(s) en exil (1 attendue)';
+  const ex = s.cards[s.players.A.zones.exile[0]];
+  return ex && ex.mayPlay && ex.mayPlay.pid === 'A' ? true : 'la carte exilée n’est pas jouable ce tour-ci';
+});
+
+// 266. Shredder : un jeton copie par autre adversaire, engagé et attaquant, sacrifié en fin de combat
+t('Shredder, Shadow Master : copies attaquantes pour les autres adversaires', () => {
+  const s = H.game(db);
+  s.order = ['A', 'B', 'C', 'D'];
+  for (const q of ['B', 'C', 'D']) { s.players[q] = JSON.parse(JSON.stringify(s.players.A)); s.players[q].name = q; s.players[q].zones = { hand: [], library: [], graveyard: [], exile: [], battlefield: [], command: [] }; }
+  s.combat = { attackers: {}, pw: {} };
+  const sh = H.add(s, 'A', k('Shredder, Shadow Master'), 'battlefield');
+  s.combat.attackers[sh] = 'B';
+  MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[sh], tgt: 'B', pid: 'A' });
+  for (let i = 0; i < 8 && (s.stack || []).length; i++) H.resolve(s);
+  const toks = s.players.A.zones.battlefield.filter((id) => s.cards[id].token);
+  if (toks.length !== 2) return toks.length + ' jeton(s) (2 attendus : C et D)';
+  if (!toks.every((id) => s.cards[id].tapped)) return 'les jetons ne sont pas engagés';
+  const tg = toks.map((id) => s.combat.attackers[id]).sort().join(',');
+  if (tg !== 'C,D') return 'attaquants : ' + tg;
+  return (s.combat.myriad || []).length === 2 ? true : 'les jetons ne sont pas programmés pour être sacrifiés en fin de combat';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

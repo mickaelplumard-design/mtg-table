@@ -5635,6 +5635,22 @@
         }
         if (n) L(s, ctrl, `${n} jeton(s) Zombie 2/2 créé(s) (adversaire(s) sans créature).`, []);
       }],
+      // « for each other opponent, create a token that's a copy of CARDNAME tapped and attacking that player,
+      // except it isn't legendary » + « sacrifice those tokens at end of combat » (Shredder, Shadow Master)
+      [/^for each other opponent, create a token that(?:'s| is) a copy of CARDNAME tapped and attacking that player, except it isn['’]t legendary\.?$/i, () => {
+        const me0 = self(); if (!me0 || !s.combat) return false;
+        const attacked = it.ctxTgt || (s.combat.attackers || {})[me0.id] || null;
+        const others = living(s).filter((q) => q !== ctrl && q !== attacked);
+        const before = new Set(Object.keys(s.cards));
+        for (const q of others) copyToken(s, ctrl, me0, 1, "it isn't legendary");
+        const made = Object.keys(s.cards).filter((id) => !before.has(id));
+        let k = 0;
+        for (const id of made) { const q = others[Math.min(k++, others.length - 1)]; s.cards[id].tapped = true; s.cards[id].nonLeg = true;
+          if (q) { s.combat.attackers = s.combat.attackers || {}; s.combat.attackers[id] = q; }
+          s.combat.myriad = (s.combat.myriad || []).concat(id); } // sacrifiés à la fin du combat
+        if (made.length) L(s, ctrl, `${made.length} jeton(s) copie de §0, engagé(s) et attaquant, sacrifié(s) à la fin du combat.`, [me0.key]);
+      }],
+      [/^sacrifice those tokens at end of combat\.?$/i, () => {}],
       // « for each opponent, exile up to one target nonland permanent that player controls until CARDNAME leaves the battlefield » (Grasp of Fate)
       [/^for each opponent, exile up to one target nonland permanent that player controls until CARDNAME leaves the battlefield$/, () => {
         const src0 = self() || (src && s.cards[src.id]);
@@ -8069,14 +8085,14 @@
       St().moveCard(s, ch.pid, id, { zone: 'hand' }, true); L(s, ch.pid, `${pn(s, ch.pid)} met §0 dans sa main.`, [s.cards[id].key]);
       const rest = (o.ids || []).filter((x) => x !== id && s.cards[x]);
       if (rest.length > 1) addPick(s, ch.pid, `Laquelle mets-tu au-dessous de ta bibliothèque ?`, rest.slice(), { op: 'eiBottom', ids: rest }, null, 0, rest.map((x) => St().cardName(s, s.cards[x])));
-      else if (rest.length === 1) { St().moveCard(s, ch.pid, rest[0], { zone: 'exile' }, true); L(s, ch.pid, `§0 est exilée.`, [s.cards[rest[0]].key]); }
+      else if (rest.length === 1) { St().moveCard(s, ch.pid, rest[0], { zone: 'exile' }, true); s.cards[rest[0]].mayPlay = { pid: ch.pid, until: 'turn', n: s.turn ? s.turn.n : 0, free: false, land: false }; L(s, ch.pid, `§0 est exilée : tu peux la jouer ce tour-ci.`, [s.cards[rest[0]].key]); }
       return true;
     }
     if (o.op === 'eiBottom') { // la carte choisie va au-dessous, l'autre part en exil
       const id = value; if (!s.cards[id]) return true;
       St().moveCard(s, ch.pid, id, { zone: 'bottom' }, true); L(s, ch.pid, `§0 est mise au-dessous de la bibliothèque.`, [s.cards[id].key]);
       const rest = (o.ids || []).filter((x) => x !== id && s.cards[x]);
-      for (const x of rest) { St().moveCard(s, ch.pid, x, { zone: 'exile' }, true); L(s, ch.pid, `§0 est exilée.`, [s.cards[x].key]); }
+      for (const x of rest) { St().moveCard(s, ch.pid, x, { zone: 'exile' }, true); s.cards[x].mayPlay = { pid: ch.pid, until: 'turn', n: s.turn ? s.turn.n : 0, free: false, land: false }; L(s, ch.pid, `§0 est exilée : tu peux la jouer ce tour-ci.`, [s.cards[x].key]); }
       return true;
     }
     if (o.op === 'divideAmt') { // montant de blessures sur une cible de la répartition
