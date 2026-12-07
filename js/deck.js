@@ -275,6 +275,13 @@
       if (!d.nameFr) d.nameFr = fr.printed_name || null;
       cache.db[d.key] = d; cache.names[k] = d.key; byName.set(k, d.key);
     }
+    // Alias des faces : une liste de deck qui écrit « Awoken Horror » (verso) doit trouver
+    // « Thing in the Ice // Awoken Horror ». Idem pour chaque moitié d'une carte double.
+    for (const d of Object.values(cache.db)) {
+      if (!d) continue;
+      const parts = d.faces ? d.faces.map((f) => f.name) : (/ \/\/ /.test(d.name || '') ? d.name.split(' // ') : []);
+      for (const part of parts) { const np = norm(part); if (np && !byName.has(np)) byName.set(np, d.key); }
+    }
     saveCache(cache);
     // Assemblage
     const cards = [];

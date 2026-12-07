@@ -1,16 +1,16 @@
 {
  "total": 6618,
- "ok": 5053,
- "bad": 1452,
- "noforge": 113,
+ "ok": 5142,
+ "bad": 1476,
+ "noforge": 0,
  "causes": {
+  "airbend up to one other target creature or spell": {
+   "cards": 2,
+   "decks": 4
+  },
   "reveal those cards, put them into your hand": {
    "cards": 3,
    "decks": 5
-  },
-  "airbend up to one other target creature or spell": {
-   "cards": 1,
-   "decks": 2
   },
   "exile any number of other nonland permanents you control until ~ leave": {
    "cards": 1,
@@ -169,8 +169,8 @@
    "decks": 1
   },
   "return from your graveyard to the battlefield any number of target cre": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "copy that ability for each other creature you control that ability cou": {
    "cards": 1,
@@ -421,12 +421,12 @@
    "decks": 2
   },
   "until your next turn, you may cast creature spells as though they had ": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "each creature you control enters with an additional +N/+N counter on i": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "put a creature card from among them onto the battlefield tapped and at": {
    "cards": 1,
@@ -513,8 +513,8 @@
    "decks": 2
   },
   "choose target creature": {
-   "cards": 4,
-   "decks": 8
+   "cards": 5,
+   "decks": 12
   },
   "roll X six-sided dice": {
    "cards": 2,
@@ -579,6 +579,22 @@
   "As you cascade, you may put a land card from among the exiled cards on": {
    "cards": 1,
    "decks": 1
+  },
+  "exile cards from the top of your library until you exile two nonland c": {
+   "cards": 2,
+   "decks": 2
+  },
+  "cast one of those two cards without paying its mana cost": {
+   "cards": 2,
+   "decks": 2
+  },
+  "put one of them into your hand": {
+   "cards": 2,
+   "decks": 2
+  },
+  "put the other cards exiled this way on the bottom of your library in a": {
+   "cards": 2,
+   "decks": 2
   },
   "target opponent exiles a nontoken creature they control": {
    "cards": 1,
@@ -695,6 +711,14 @@
   "As long as equipped creature's toughness is greater than its power, it": {
    "cards": 1,
    "decks": 1
+  },
+  "create a white Gnome Soldier artifact creature token with \"~'s power a": {
+   "cards": 2,
+   "decks": 4
+  },
+  "tap five untapped artifacts and/or creatures you control": {
+   "cards": 2,
+   "decks": 4
   },
   "mill that many cards": {
    "cards": 1,
@@ -825,8 +849,8 @@
    "decks": 1
   },
   "Creatures you control can boast twice during each of your turns rather": {
-   "cards": 1,
-   "decks": 13
+   "cards": 2,
+   "decks": 26
   },
   "put a creature card with mana value X or less from among those cards o": {
    "cards": 1,
@@ -949,24 +973,24 @@
    "decks": 2
   },
   "if you descended this turn, put a bore counter on ~": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "if there are three or more bore counters on it, remove those counters": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "transform it": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "discard any number of cards": {
-   "cards": 4,
-   "decks": 4
+   "cards": 5,
+   "decks": 5
   },
   "draw that many cards plus one": {
-   "cards": 3,
-   "decks": 3
+   "cards": 4,
+   "decks": 4
   },
   "~ can block only creatures with flying.": {
    "cards": 1,
@@ -1305,8 +1329,8 @@
    "decks": 1
   },
   "if a permanent dealt damage this way would die this turn, exile it ins": {
-   "cards": 2,
-   "decks": 3
+   "cards": 3,
+   "decks": 5
   },
   "if you put a noncreature, nonland card into your graveyard this way, p": {
    "cards": 1,
@@ -1633,16 +1657,16 @@
    "decks": 2
   },
   "it gains \"Whenever a land you control enters, if ~ is exiled, you may ": {
-   "cards": 1,
-   "decks": 2
+   "cards": 2,
+   "decks": 4
   },
   "if you don't, return ~ to the battlefield with X +N/+N counters on it": {
-   "cards": 1,
-   "decks": 2
+   "cards": 2,
+   "decks": 4
   },
   "draw X cards, where X is the number of voyage counters on it.\"": {
-   "cards": 1,
-   "decks": 2
+   "cards": 2,
+   "decks": 4
   },
   "cast a spell from among them with mana value less than or equal to the": {
    "cards": 1,
@@ -2004,6 +2028,10 @@
    "cards": 1,
    "decks": 2
   },
+  "it deals N damage to each of up to one target creature, up to one targ": {
+   "cards": 2,
+   "decks": 2
+  },
   "for each opponent, choose up to one target artifact or enchantment tha": {
    "cards": 1,
    "decks": 1
@@ -2113,8 +2141,8 @@
    "decks": 2
   },
   "When you cast ~, if {C} was spent to cast it, create two N/N colorless": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "starting with you, each player may choose an artifact or enchantment y": {
    "cards": 1,
@@ -2393,24 +2421,28 @@
    "decks": 3
   },
   "if ~ was cast from a graveyard, exile it": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "put it onto the battlefield transformed under its owner's control with": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
+  },
+  "put up to one enchantment card milled this way into your hand": {
+   "cards": 2,
+   "decks": 2
   },
   "if it's a Spirit, put a +N/+N counter on it": {
    "cards": 1,
    "decks": 6
   },
   "each player exiles cards from the top of their library until they exil": {
-   "cards": 2,
-   "decks": 10
+   "cards": 3,
+   "decks": 18
   },
   "cast any number of spells from among the nonland cards exiled this way": {
-   "cards": 1,
-   "decks": 8
+   "cards": 2,
+   "decks": 16
   },
   "put a hit counter on that card": {
    "cards": 1,
@@ -2900,6 +2932,10 @@
    "cards": 1,
    "decks": 1
   },
+  "play that card for as long as you control ~": {
+   "cards": 2,
+   "decks": 2
+  },
   "Each other Angel you control enters with an additional +N/+N counter o": {
    "cards": 1,
    "decks": 1
@@ -3232,10 +3268,6 @@
    "cards": 1,
    "decks": 1
   },
-  "play that card for as long as you control ~": {
-   "cards": 1,
-   "decks": 1
-  },
   "you may look at the top card of your library any time until end of tur": {
    "cards": 2,
    "decks": 3
@@ -3291,6 +3323,10 @@
   "if ~ was foretold, return all creature cards of that type from your gr": {
    "cards": 1,
    "decks": 1
+  },
+  "Enchanted creature gets +N/+N for each creature and/or enchantment you": {
+   "cards": 2,
+   "decks": 2
   },
   "if that token is a Squirrel, instead create two tokens that are copies": {
    "cards": 1,
@@ -3429,8 +3465,8 @@
    "decks": 3
   },
   "change the target of target instant or sorcery spell with a single tar": {
-   "cards": 1,
-   "decks": 2
+   "cards": 2,
+   "decks": 4
   },
   "this ability costs {N} less to activate during your turn": {
    "cards": 1,
@@ -3605,22 +3641,6 @@
    "decks": 1
   },
   "put that card into your hand and the rest into your graveyard": {
-   "cards": 1,
-   "decks": 1
-  },
-  "exile cards from the top of your library until you exile two nonland c": {
-   "cards": 1,
-   "decks": 1
-  },
-  "cast one of those two cards without paying its mana cost": {
-   "cards": 1,
-   "decks": 1
-  },
-  "put one of them into your hand": {
-   "cards": 1,
-   "decks": 1
-  },
-  "put the other cards exiled this way on the bottom of your library in a": {
    "cards": 1,
    "decks": 1
   },
@@ -4141,8 +4161,8 @@
    "decks": 1
   },
   "if you control four or more Wizards, transform ~": {
-   "cards": 1,
-   "decks": 2
+   "cards": 2,
+   "decks": 4
   },
   "each player may draw a card": {
    "cards": 2,
@@ -4278,6 +4298,10 @@
   },
   "put the last cards you looked at this way on top in any order": {
    "cards": 1,
+   "decks": 2
+  },
+  "If a nontoken creature an opponent controls would die, exile it instea": {
+   "cards": 2,
    "decks": 2
   },
   "for each card you've discarded this turn, create a token that's a copy": {
@@ -4445,8 +4469,8 @@
    "decks": 1
   },
   "that creature gains \"When ~ dies, return it to the battlefield tapped ": {
-   "cards": 1,
-   "decks": 4
+   "cards": 2,
+   "decks": 8
   },
   "you create a Treasure token for each opponent dealt damage": {
    "cards": 1,
@@ -4585,8 +4609,8 @@
    "decks": 1
   },
   "activate only if there are four or more permanent types among cards in": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "cast target instant or sorcery card from your graveyard this turn": {
    "cards": 1,
@@ -5813,12 +5837,12 @@
    "decks": 1
   },
   "convert ~": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "More Than Meets the Eye {N}{W}": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "As long as ~ hasn't dealt damage yet, it has hexproof and can't be blo": {
    "cards": 1,
@@ -5857,8 +5881,8 @@
    "decks": 1
   },
   "Noncreature spells your opponents cast with mana value N or greater co": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "untap all creatures you control and all creatures target opponent cont": {
    "cards": 1,
@@ -6337,12 +6361,12 @@
    "decks": 7
   },
   "~ deals X damage divided as you choose among up to two target creature": {
-   "cards": 1,
-   "decks": 2
+   "cards": 2,
+   "decks": 4
   },
   "~ deals twice X damage divided as you choose among them instead": {
-   "cards": 1,
-   "decks": 2
+   "cards": 2,
+   "decks": 4
   },
   "put a +N/+N counter on that creature if its power is less than ~'s pow": {
    "cards": 1,
@@ -6728,10 +6752,6 @@
    "cards": 1,
    "decks": 2
   },
-  "Enchanted creature gets +N/+N for each creature and/or enchantment you": {
-   "cards": 1,
-   "decks": 1
-  },
   "that creature gets +N/+N until end of turn": {
    "cards": 1,
    "decks": 1
@@ -7041,10 +7061,6 @@
    "decks": 2
   },
   "defending player mills half their library, rounded up": {
-   "cards": 1,
-   "decks": 1
-  },
-  "put up to one enchantment card milled this way into your hand": {
    "cards": 1,
    "decks": 1
   },
@@ -7375,14 +7391,6 @@
   "when one or more Equipment become attached to that creature this way, ": {
    "cards": 1,
    "decks": 1
-  },
-  "create a white Gnome Soldier artifact creature token with \"~'s power a": {
-   "cards": 1,
-   "decks": 2
-  },
-  "tap five untapped artifacts and/or creatures you control": {
-   "cards": 1,
-   "decks": 2
   },
   "copy it for each other instant and sorcery spell you've cast before it": {
    "cards": 1,
@@ -7804,10 +7812,6 @@
    "cards": 1,
    "decks": 4
   },
-  "If a nontoken creature an opponent controls would die, exile it instea": {
-   "cards": 1,
-   "decks": 1
-  },
   "Whenever an opponent loses life for the first time during each of thei": {
    "cards": 1,
    "decks": 1
@@ -7933,10 +7937,6 @@
    "decks": 1
   },
   "When you proliferate, return ~ from your graveyard to your hand.": {
-   "cards": 1,
-   "decks": 1
-  },
-  "it deals N damage to each of up to one target creature, up to one targ": {
    "cards": 1,
    "decks": 1
   },
@@ -8409,6 +8409,13 @@
    ]
   },
   {
+   "name": "Harnfel, Horn of Bounty",
+   "n": 13,
+   "iss": [
+    "Creatures you control can boast twice during each of your turns rather"
+   ]
+  },
+  {
    "name": "Sevinne's Reclamation",
    "n": 13,
    "iss": [
@@ -8519,6 +8526,14 @@
   },
   {
    "name": "Etali, Primal Conqueror",
+   "n": 8,
+   "iss": [
+    "each player exiles cards from the top of their library until they exil",
+    "cast any number of spells from among the nonland cards exiled this way"
+   ]
+  },
+  {
+   "name": "Etali, Primal Sickness",
    "n": 8,
    "iss": [
     "each player exiles cards from the top of their library until they exil",
@@ -9142,6 +9157,14 @@
    "n": 4,
    "iss": [
     "its activated abilities can't be activated this turn"
+   ]
+  },
+  {
+   "name": "Malakir Mire",
+   "n": 4,
+   "iss": [
+    "choose target creature",
+    "that creature gains \"When ~ dies, return it to the battlefield tapped "
    ]
   },
   {
@@ -10228,6 +10251,13 @@
    ]
   },
   {
+   "name": "Aang and La, Ocean's Fury",
+   "n": 2,
+   "iss": [
+    "airbend up to one other target creature or spell"
+   ]
+  },
+  {
    "name": "Aang's Journey",
    "n": 2,
    "iss": [
@@ -10375,6 +10405,14 @@
    "n": 2,
    "iss": [
     "activate only if a creature died this turn"
+   ]
+  },
+  {
+   "name": "Barracks of the Thousand",
+   "n": 2,
+   "iss": [
+    "create a white Gnome Soldier artifact creature token with \"~'s power a",
+    "tap five untapped artifacts and/or creatures you control"
    ]
   },
   {
@@ -11109,6 +11147,13 @@
    ]
   },
   {
+   "name": "Hydroelectric Laboratory",
+   "n": 2,
+   "iss": [
+    "change the target of target instant or sorcery spell with a single tar"
+   ]
+  },
+  {
    "name": "Hydroelectric Specimen",
    "n": 2,
    "iss": [
@@ -11754,6 +11799,14 @@
    ]
   },
   {
+   "name": "Shatterskull, the Hammer Pass",
+   "n": 2,
+   "iss": [
+    "~ deals X damage divided as you choose among up to two target creature",
+    "~ deals twice X damage divided as you choose among them instead"
+   ]
+  },
+  {
    "name": "Shelinda, Yevon Acolyte",
    "n": 2,
    "iss": [
@@ -11818,6 +11871,13 @@
    "n": 2,
    "iss": [
     "if two nonland cards that share a color were milled this way, repeat t"
+   ]
+  },
+  {
+   "name": "Spikefield Cave",
+   "n": 2,
+   "iss": [
+    "if a permanent dealt damage this way would die this turn, exile it ins"
    ]
   },
   {
@@ -11908,6 +11968,15 @@
    ]
   },
   {
+   "name": "The Omenkeel",
+   "n": 2,
+   "iss": [
+    "it gains \"Whenever a land you control enters, if ~ is exiled, you may ",
+    "if you don't, return ~ to the battlefield with X +N/+N counters on it",
+    "draw X cards, where X is the number of voyage counters on it.\""
+   ]
+  },
+  {
    "name": "The Theorist, Jace Beleren",
    "n": 2,
    "iss": [
@@ -11949,6 +12018,13 @@
    "iss": [
     "for each player, you choose from among the permanents that player cont",
     "each player sacrifices all other nonland permanents they control"
+   ]
+  },
+  {
+   "name": "Trance Kuja, Fate Defied",
+   "n": 2,
+   "iss": [
+    "if you control four or more Wizards, transform ~"
    ]
   },
   {
@@ -12354,6 +12430,13 @@
    ]
   },
   {
+   "name": "Agadeem, the Undercrypt",
+   "n": 1,
+   "iss": [
+    "return from your graveyard to the battlefield any number of target cre"
+   ]
+  },
+  {
    "name": "Agrus Kos, Eternal Soldier",
    "n": 1,
    "iss": [
@@ -12559,6 +12642,14 @@
    ]
   },
   {
+   "name": "Arlinn, the Moon's Fury",
+   "n": 1,
+   "iss": [
+    "until your next turn, you may cast creature spells as though they had ",
+    "each creature you control enters with an additional +N/+N counter on i"
+   ]
+  },
+  {
    "name": "Arlinn, the Pack's Hope",
    "n": 1,
    "iss": [
@@ -12680,6 +12771,15 @@
    "n": 1,
    "iss": [
     "As you cascade, you may put a land card from among the exiled cards on"
+   ]
+  },
+  {
+   "name": "Awaken the Maelstrom",
+   "n": 1,
+   "iss": [
+    "exile cards from the top of your library until you exile two nonland c",
+    "cast one of those two cards without paying its mana cost",
+    "put one of them into your hand"
    ]
   },
   {
@@ -13783,6 +13883,13 @@
    ]
   },
   {
+   "name": "Dire-Strain Anarchist",
+   "n": 1,
+   "iss": [
+    "it deals N damage to each of up to one target creature, up to one targ"
+   ]
+  },
+  {
    "name": "Disorienting Choice",
    "n": 1,
    "iss": [
@@ -13862,6 +13969,13 @@
    "n": 1,
    "iss": [
     "for as long as it remains exiled, you may play it, and mana of any typ"
+   ]
+  },
+  {
+   "name": "Drowned Jungle",
+   "n": 1,
+   "iss": [
+    "When you cast ~, if {C} was spent to cast it, create two N/N colorless"
    ]
   },
   {
@@ -14161,6 +14275,13 @@
    "iss": [
     "if ~ was cast from a graveyard, exile it",
     "put it onto the battlefield transformed under its owner's control with"
+   ]
+  },
+  {
+   "name": "Esper Terra",
+   "n": 1,
+   "iss": [
+    "put up to one enchantment card milled this way into your hand"
    ]
   },
   {
@@ -14526,6 +14647,13 @@
    ]
   },
   {
+   "name": "Ghost-Spider",
+   "n": 1,
+   "iss": [
+    "play that card for as long as you control ~"
+   ]
+  },
+  {
    "name": "Giada, Font of Hope",
    "n": 1,
    "iss": [
@@ -14830,6 +14958,13 @@
    "iss": [
     "return up to two creature cards of that type from your graveyard to th",
     "if ~ was foretold, return all creature cards of that type from your gr"
+   ]
+  },
+  {
+   "name": "Haven of the Harvest",
+   "n": 1,
+   "iss": [
+    "Enchanted creature gets +N/+N for each creature and/or enchantment you"
    ]
   },
   {
@@ -15640,6 +15775,13 @@
    "n": 1,
    "iss": [
     "you win the game"
+   ]
+  },
+  {
+   "name": "Lisette, Dean of the Root",
+   "n": 1,
+   "iss": [
+    "If a nontoken creature an opponent controls would die, exile it instea"
    ]
   },
   {
@@ -17049,6 +17191,14 @@
    ]
   },
   {
+   "name": "Ratchet, Rescue Racer",
+   "n": 1,
+   "iss": [
+    "convert ~",
+    "More Than Meets the Eye {N}{W}"
+   ]
+  },
+  {
    "name": "Ratonhnhaké꞉ton",
    "n": 1,
    "iss": [
@@ -17927,6 +18077,14 @@
    ]
   },
   {
+   "name": "Summon: Esper Maduin",
+   "n": 1,
+   "iss": [
+    "if ~ was cast from a graveyard, exile it",
+    "put it onto the battlefield transformed under its owner's control with"
+   ]
+  },
+  {
    "name": "Summoner's Grimoire",
    "n": 1,
    "iss": [
@@ -18081,6 +18239,15 @@
    ]
   },
   {
+   "name": "Tecutlan, the Searing Rift",
+   "n": 1,
+   "iss": [
+    "if you descended this turn, put a bore counter on ~",
+    "if there are three or more bore counters on it, remove those counters",
+    "transform it"
+   ]
+  },
+  {
    "name": "Teferi's Time Twist",
    "n": 1,
    "iss": [
@@ -18207,6 +18374,13 @@
    "n": 1,
    "iss": [
     "If it's neither day nor night, it becomes day as ~ enters."
+   ]
+  },
+  {
+   "name": "The Core",
+   "n": 1,
+   "iss": [
+    "activate only if there are four or more permanent types among cards in"
    ]
   },
   {
@@ -18824,6 +18998,13 @@
    "n": 1,
    "iss": [
     "Whenever an opponent loses life for the first time during each of thei"
+   ]
+  },
+  {
+   "name": "Valkmira, Protector's Shield",
+   "n": 1,
+   "iss": [
+    "Noncreature spells your opponents cast with mana value N or greater co"
    ]
   },
   {
