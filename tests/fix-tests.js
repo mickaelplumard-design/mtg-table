@@ -2999,5 +2999,17 @@ t('Quénar : la capacité retourne la créature face cachée', () => {
   return s.cards[q].faceDown === true ? true : 'la carte est restée face visible';
 });
 
+// 224. Plans secrets : +0/+1 aux face cachée + déclencheur au retournement
+t('Plans secrets : statique et déclencheur reconnus', () => {
+  const st = (MT.Rules._fg.parseStatics('Face-down creatures you control get +0/+1.') || [])[0];
+  const okStat = st && st.scope === 'you' && st.faceDownOnly && st.p === 0 && st.t === 1;
+  const SP = 'test:secretplans';
+  db[SP] = { key: SP, name: 'Secret Plans', type: 'Enchantment', typeFr: null, cost: '{G}{U}', cmc: 2,
+    text: 'Face-down creatures you control get +0/+1.\nWhenever a permanent you control is turned face up, draw a card.' };
+  const trg = (MT.Rules.info(db, { key: SP }).trig || []).map((t) => t.ev);
+  const okTrg = trg.includes('permFaceUp');
+  return okStat && okTrg ? true : `statique=${JSON.stringify(st)}, déclencheurs=${JSON.stringify(trg)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

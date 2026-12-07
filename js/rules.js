@@ -201,6 +201,7 @@
       if (/^whenever an opponent sacrifices a nontoken permanent or discards a permanent card/i.test(cond)) { evs.push('oppSacrifice'); evs.push('oppPermDiscard'); f.oppPerm = true; }
       if (/^whenever (equipped|enchanted) creature dies/.test(cond)) { evs.push('creatureDies'); f.equipped = true; }
       if (/^whenever you play a card from exile|^whenever you cast a spell from exile/.test(cond)) evs.push('playExile');
+      if (/^whenever (?:a|one or more) permanents? you control (?:is|are) turned face up/i.test(cond)) evs.push('permFaceUp'); // Plans secrets
       // « Whenever you activate a loyalty ability » (Ajani) / « Whenever you sacrifice a land » (Cœur-de-terre)
       if (/^whenever you activate a loyalty ability/.test(cond)) evs.push('loyaltyAct');
       if ((w = cond.match(/^whenever you sacrifice (a|an|another|one or more) ([a-z]+)s?$/))) { evs.push('selfSac'); f.filter = w[2]; }
@@ -931,6 +932,10 @@
       if ((m = l.match(/^Each (legendary|token) creature you control gets ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', sub: m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(), p: +m[2], t: +m[3], kw: [] }); continue; }
       if ((m = l.match(/^(Other )?creatures you control with (\w+) get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', other: !!m[1], withKw: m[2].toLowerCase(), p: +m[3], t: +m[4], kw: [] }); continue; }
       const color = (w) => /^(white|blue|black|red|green|colorless|multicolored|nontoken|token|attacking|blocking|tapped|untapped|legendary)$/i.test(w || '');
+      if ((m = l.match(/^Face-down creatures you control get ([+-]\d+)\/([+-]\d+)$/i))) {
+        out.push({ scope: 'you', p: +m[1], t: +m[2], kw: [], faceDownOnly: true }); // Plans secrets (Secret Plans)
+        continue;
+      }
       if ((m = l.match(/^Face-down creatures get ([+-]\d+)\/([+-]\d+)$/i))) {
         out.push({ scope: 'all', p: +m[1], t: +m[2], kw: [], faceDownOnly: true }); // Ixidor, Reality Sculptor
         continue;
@@ -2617,6 +2622,7 @@
     if (kind === 'unmorph') { execPay(s, pid, chk.plan); c.faceDown = false; c.cloaked = false; c.manifested = false;
       L(s, pid, `${pn(s, pid)} paie ${chk.cost} et retourne §0 face visible (${chk.mk}).`, [c.key]);
       if (chk.mk === 'megamorph') addCtr(s, c, '+1/+1', 1);
+      fire(s, 'permFaceUp', { card: c, pid });
       MT.Rules.onFaceUp(s, c, pid); if (s.prio) startPrio(s, pid); return; }
     if (kind === 'prep') { execPay(s, pid, chk.plan); c.prepared = false; const tx = clean(chk.fc.text || '', chk.fc.name); const nT = countTargets(tx);
       pushItem(s, { kind: 'spell', copy: true, cardId: null, key: c.key, ctrl: pid, text: tx, x: x || 0, nT, needT: nT > 0, from: 'prep' }); L(s, pid, `✨ ${pn(s, pid)} lance une copie de « ${chk.fc.name} » (§0 n’est plus prêt).`, [c.key]); if (s.prio) startPrio(s, pid); return; }
@@ -8036,7 +8042,7 @@
       if (P) { loseLife(s, o.pid, o.n); L(s, o.pid, `${pn(s, o.pid)} perd ${o.n} PV.`, [], 'life'); }
       return;
     }
-    if (o.op === 'turnUp') { const card = s.cards[o.id]; if (!yes || !card || !card.faceDown) return; card.faceDown = false; card.manifested = false; card.cloaked = false; L(s, ch.pid, `§0 est retournée face visible.`, [card.key]); MT.Rules.onFaceUp(s, card, card.ctrl); return; }
+    if (o.op === 'turnUp') { const card = s.cards[o.id]; if (!yes || !card || !card.faceDown) return; card.faceDown = false; fire(s, 'permFaceUp', { card, pid: ch.pid }); card.manifested = false; card.cloaked = false; L(s, ch.pid, `§0 est retournée face visible.`, [card.key]); MT.Rules.onFaceUp(s, card, card.ctrl); return; }
     if (o.op === 'ward') {
       const k = s.stack.findIndex((x) => x.sid === o.sid); if (k < 0) return;
       const x = s.stack[k];
