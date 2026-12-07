@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1679,
-  "pct": 96.1,
+  "okInDecks": 1680,
+  "pct": 96.2,
   "uniq": 1073,
-  "uniqOk": 1005,
-  "pctUniq": 93.7,
-  "issues": 93
+  "uniqOk": 1006,
+  "pctUniq": 93.8,
+  "issues": 91
  },
  "list": [
   {
@@ -464,20 +464,6 @@
    "cards": "Don Andres, the Renegade",
    "nCards": 1,
    "ex": "O Each creature you control but don't own gets +2/+2, has menace and deathtouch, and is a Pirate in addition to its other types."
-  },
-  {
-   "k": "M [déclencheur] look at defending player's hand",
-   "decks": 1,
-   "cards": "Zara, Renegade Recruiter",
-   "nCards": 1,
-   "ex": "M [déclencheur] look at defending player's hand"
-  },
-  {
-   "k": "M [déclencheur] put a creature card from it onto the battlefield under your control tapped and attacking that player or a planeswalker they ",
-   "decks": 1,
-   "cards": "Zara, Renegade Recruiter",
-   "nCards": 1,
-   "ex": "M [déclencheur] put a creature card from it onto the battlefield under your control tapped and attacking that player or a planeswalker they control"
   },
   {
    "k": "M [déclencheur] if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with CARDNAME.\" Put target cr",

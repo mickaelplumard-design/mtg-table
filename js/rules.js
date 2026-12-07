@@ -4749,6 +4749,23 @@
       }],
       [/^exile a nonland card from among them\.?$/i, () => {}], // traité par le choix ci-dessus
       [/^(?:you may )?cast the exiled card without paying its mana cost\.?$/i, () => {}], // idem (mayPlay posé à l'exil)
+      // Zara, Renegade Recruiter : regarder la main du joueur défenseur
+      [/^look at defending player['’]s hand\.?$/i, () => {
+        if (it.dry) return;
+        const q = it.ctxPid || (living(s).find((x) => x !== ctrl));
+        if (!q || !s.players[q]) return;
+        const hand = (s.players[q].zones.hand || []).filter((id) => s.cards[id]);
+        s.lookHand = Object.assign({}, s.lookHand || {}, { [ctrl]: { who: q, ids: hand } });
+        L(s, ctrl, `Tu regardes la main de ${pn(s, q)} : ${hand.map((id) => '§' + hand.indexOf(id)).join(', ') || 'vide'}.`, hand.map((id) => s.cards[id].key));
+      }],
+      // Zara : mettre une carte de créature de cette main sur le champ de bataille, engagée et attaquante
+      [/^put a creature card from it onto the battlefield under your control tapped and attacking (?:that player|defending player)(?: or a planeswalker they control)?\.?$/i, () => {
+        if (it.dry) return;
+        const lh = (s.lookHand || {})[ctrl]; const q = lh && lh.who;
+        const ids = ((lh && lh.ids) || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'hand' && isCreature(s.db, s.cards[id]));
+        if (!q || !ids.length) return;
+        addPick(s, ctrl, `Quelle créature de la main de ${pn(s, q)} mets-tu en jeu, engagée et attaquante ?`, ids, { op: 'zaraPlay', who: q }, it.key, 0, ids.map((id) => St().cardName(s, s.cards[id])));
+      }],
       // Promise of Loyalty : chaque joueur met un marqueur « vow » sur une créature, sacrifie les autres
       [/^each player puts a vow counter on a creature they control and sacrifices the rest\.?$/i, () => {
         for (const q of living(s)) {
@@ -7112,6 +7129,16 @@
     if (o.op === 'wardBlight') { // paiement du ward par blight : N marqueurs -1/-1 sur la créature choisie
       const cc = value ? s.cards[value] : null;
       if (cc) { const got = addCtr(s, cc, '-1/-1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} blight : ${got} marqueur(s) -1/-1 sur §0 (protection payée).`, [cc.key]); }
+      return true;
+    }
+    if (o.op === 'zaraPlay') { // Zara : la créature arrive engagée, contrôlée par toi, et attaque le défenseur
+      const cc = value ? s.cards[value] : null;
+      if (cc) {
+        St().moveCard(s, ch.pid, cc.id, { zone: 'battlefield', pid: ch.pid }, true);
+        cc.ctrl = ch.pid; cc.tapped = true; cc.sick = false;
+        if (s.combat) { s.combat.attackers[cc.id] = o.who; }
+        L(s, ch.pid, `§0 arrive engagée et attaque ${pn(s, o.who)} (Zara).`, [cc.key]);
+      }
       return true;
     }
     if (o.op === 'vowPick') { // Promise of Loyalty : marqueur vow + sacrifice des autres créatures
