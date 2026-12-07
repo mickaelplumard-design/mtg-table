@@ -2562,14 +2562,27 @@
       if (!targeting) { closeModal(); return; }
       const cands = MT.Rules.tgtCands(V, PID, targeting.sid); const sel = (x) => targeting.list.some((y) => JSON.stringify(y) === JSON.stringify(x));
       const who = (c) => { const ctl = V.players[c.ctrl], own = V.players[c.owner]; return `à ${esc(ctl ? ctl.name : '?')}${own && c.owner !== c.ctrl ? ` <span class="muted">(propriétaire : ${esc(own.name)})</span>` : ''}`; };
-      const pl = cands.filter((x) => x.pid), cs = cands.filter((x) => x.id && V.cards[x.id]), st = cands.filter((x) => x.sid).map((x) => [x, V.stack.find((o) => o.sid === x.sid)]).filter(([, o]) => o);
+      const pl = cands.filter((x) => x.pid), cs = cands.filter((x) => x.id && V.cards[x.id]), st = cands.filter((x) => x.sid).map((x) => [x, V.stack.find((o) => o.sid === x.sid)]);
+      // Filtres : « valides », par type, par joueur (comme la recherche dans la bibliothèque)
+      const tyOf = (id) => (MT.Rules.cardTypes ? MT.Rules.cardTypes(V, V.cards[id]) : '');
+      const hasTy = (id, t) => new RegExp('\\b' + t + '\\b', 'i').test(tyOf(id));
+      const TYL = [['Creature', 'Créatures'], ['Artifact', 'Artefacts'], ['Enchantment', 'Enchantements'], ['Land', 'Terrains'],
+        ['Planeswalker', 'Planeswalkers'], ['Battle', 'Batailles'], ['Instant', 'Éphémères'], ['Sorcery', 'Rituels']];
+      const csF = cs.filter((x) => (!modal.tTy || modal.tTy === 'valid' || hasTy(x.id, modal.tTy)) && (!modal.tCtrl || V.cards[x.id].ctrl === modal.tCtrl));
+      const ctrls = [...new Set(cs.map((x) => V.cards[x.id].ctrl))];
+      const chips = cs.length ? `<div class="lib-bar"><button class="small ${!modal.tTy || modal.tTy === 'valid' ? 'primary' : 'ghost'}" data-tta="valid">✓ Valides (${cs.length})</button>` +
+        TYL.filter(([t]) => cs.some((x) => hasTy(x.id, t))).map(([t, l]) => `<button class="small ${modal.tTy === t ? 'primary' : 'ghost'}" data-tta="${t}">${l} (${cs.filter((x) => hasTy(x.id, t)).length})</button>`).join('') +
+        ctrls.map((cp) => `<button class="small ${modal.tCtrl === cp ? 'primary' : 'ghost'}" data-ttc="${cp}">${esc((V.players[cp] || {}).name || '?')} (${cs.filter((x) => V.cards[x.id].ctrl === cp).length})</button>`).join('') + '</div>' : '';
       // regroupées par contrôleur, moi d'abord
       cs.sort((a, b) => (V.cards[a.id].ctrl === PID ? 0 : 1) - (V.cards[b.id].ctrl === PID ? 0 : 1) || V.order.indexOf(V.cards[a.id].ctrl) - V.order.indexOf(V.cards[b.id].ctrl));
       box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3><button class="small primary" data-tgok>Valider</button><button class="small" data-tgnone>Sans cible</button><button data-close>Fermer</button></div>
-        <div class="mb">${!cands.length ? `<span class="muted">Aucune cible légale.</span>` : ''}
+        <div class="mb">${chips}${!cands.length ? `<span class="muted">Aucune cible légale.</span>` : ''}
         ${pl.length ? `<div class="row">${pl.map((x) => `<button class="${sel(x) ? 'primary' : 'ghost'}" data-tgc='${esc(JSON.stringify(x))}'>👤 ${esc(V.players[x.pid].name)} (${V.players[x.pid].life} PV)</button>`).join('')}</div>` : ''}
         ${st.length ? `<div class="row">${st.map(([x, o]) => `<button class="${sel(x) ? 'primary' : 'ghost'}" data-tgc='${esc(JSON.stringify(x))}'>📜 ${esc(cname(o.key))} <span class="muted">(pile, ${esc((V.players[o.ctrl] || {}).name || '?')})</span></button>`).join('')}</div>` : ''}
-        <div class="grid">${cs.map((x) => `<div class="tgc ${sel(x) ? 'sel' : ''}" data-tgc='${esc(JSON.stringify(x))}' style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:3px;border-radius:8px;${sel(x) ? 'outline:3px solid var(--accent);' : ''}">${cardHTML(x.id, 'grid')}<span style="font-size:12px;text-align:center;max-width:140px">${who(V.cards[x.id])}</span></div>`).join('')}</div></div>`;
+        <div class="grid">${csF.map((x) => `<div class="tgc ${sel(x) ? 'sel' : ''}" data-tgc='${esc(JSON.stringify(x))}' style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:3px;border-radius:8px;${sel(x) ? 'outline:3px solid var(--accent);' : ''}">${cardHTML(x.id, 'grid')}<span style="font-size:12px;text-align:center;max-width:140px">${who(V.cards[x.id])}</span></div>`).join('') || '<span class="muted">Aucune carte ne correspond au filtre.</span>'}</div></div>`;
+      // Puces de filtre : type et joueur
+      box.querySelectorAll('[data-tta]').forEach((b) => { b.onclick = () => { modal.tTy = b.dataset.tta === 'valid' ? 'valid' : b.dataset.tta; renderModal(); }; });
+      box.querySelectorAll('[data-ttc]').forEach((b) => { b.onclick = () => { modal.tCtrl = modal.tCtrl === b.dataset.ttc ? null : b.dataset.ttc; renderModal(); }; });
       return;
     }
     if (modal.type === 'zone') {
