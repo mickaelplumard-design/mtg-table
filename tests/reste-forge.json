@@ -456,13 +456,6 @@
   ]
  },
  {
-  "name": "Hoarding Broodlord",
-  "bad": [
-   "TrigSearch: effet statique Continuous",
-   "DBEffect: effet statique Continuous"
-  ]
- },
- {
   "name": "Lagomos, Hand of Hatred",
   "bad": [
    "TrigToken: param Token.AtEOT"
