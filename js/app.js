@@ -1504,7 +1504,12 @@
     const m = me(); if (!m) return;
     if ((m.peek.length || m.searching) && !modal) openModal({ type: 'library' });
     { const scx = searchCtx(); if (scx && scx.other && !modal) openModal({ type: 'library' }); }
-    if (modal && modal.type === 'library' && modal.wasSearch && !m.searching) { modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = ''; }
+    // La fenêtre de bibliothèque ne sert qu'à chercher/regarder : dès qu'il n'y a plus de recherche
+    // en cours (ni carte à regarder), elle doit disparaître — sans dépendre de wasSearch, qui restait
+    // faux quand la fenêtre avait été ouverte avant l'arrivée de la recherche (fetchland).
+    if (modal && modal.type === 'library' && !m.searching && !(m.peek || []).length && !searchCtx()) {
+      modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = '';
+    }
     if (modal && modal.type === 'library' && m.search) modal.wasSearch = true;
     if (targeting && !V.stack.some((x) => x.sid === targeting.sid)) { targeting = null; renderBanner(); }
     if (!targeting) {
