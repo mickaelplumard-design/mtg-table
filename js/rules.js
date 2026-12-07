@@ -3899,7 +3899,9 @@
       const players = (dflt) => objs(dflt).map((o) => o.pid || (o.card && o.card.ctrl)).filter(Boolean);
       const cards = (dflt) => objs(dflt).map((o) => o.card).filter(Boolean);
       const amt = (k) => fgAmount(s, it, sc, p[k], ctx);
-      const all = (spec) => bfCards(s).filter((c) => fgValid(s, me, spec, { card: c }));
+      // le joueur défendu du déclencheur, pour les filtres « ControlledBy TriggeredDefendingPlayer » (Silumgar)
+      const dpT = (it && it.ctxTgt) || (it && it.ctxId && s.combat && s.combat.attackers ? s.combat.attackers[it.ctxId] : null) || null;
+      const all = (spec) => bfCards(s).filter((c) => fgValid(s, me, spec, { card: c, dp: dpT }));
       const ZN = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Command: 'command' };
       switch (api) {
         case 'Draw': for (const q of players('You')) { const n = St().draw(s, q, amt('NumCards')); if (n) L(s, q, `${pn(s, q)} pioche ${n} carte(s) (§0).`, [me.key]); } break;
