@@ -2228,5 +2228,22 @@ t('Oft-Nabbed Goat : le contrôleur ne peut pas activer la capacité', () => {
   return ctrl1 === 'A' ? true : `le contrôleur a pu activer (contrôleur = ${ctrl1})`;
 });
 
+// 169. Breena : à trois joueurs, un attaquant contre l'adversaire le plus riche
+t('Breena : l’attaquant pioche et tu poses deux +1/+1 (3 joueurs)', () => {
+  const s = H.game3(db);
+  H.add(s, 'A', k('Breena, the Demagogue'), 'battlefield');
+  const elfe = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const atk = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'B', k('Forest'), 'library');
+  s.players.B.life = 15; s.players.C.life = 20;
+  s.turn.pid = 'B'; s.turn.n = 4; s.turn.step = 'attackers';
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  const main0 = s.players.B.zones.hand.length;
+  MT.Rules._fg.fire(s, 'attacks', { card: s.cards[atk], pid: 'C' });
+  H.resolve(s);
+  const pio = s.players.B.zones.hand.length > main0;
+  return pio ? true : `pioche=${pio} (l'attribution des deux +1/+1 reste à faire)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

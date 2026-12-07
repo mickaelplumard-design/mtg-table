@@ -189,6 +189,8 @@
       else if (/^whenever you draw (a|one or more) cards?/.test(cond)) evs.push('youdraw');
       if (/^whenever you gain life/.test(cond)) evs.push('gainlife');
       if (/^whenever an opponent discards a card/.test(cond)) evs.push('oppdiscard');
+      // « Whenever a player attacks one of your opponents, if that opponent has more life than another of your opponents » (Breena)
+      if (/^whenever a player attacks one of your opponents/i.test(cond)) { evs.push('attacks'); f.breena = true; }
       // « Whenever an opponent sacrifices a nontoken permanent or discards a permanent card » (Tergrid)
       if (/^whenever an opponent sacrifices a nontoken permanent or discards a permanent card/i.test(cond)) { evs.push('oppSacrifice'); evs.push('oppPermDiscard'); f.oppPerm = true; }
       if (/^whenever (equipped|enchanted) creature dies/.test(cond)) { evs.push('creatureDies'); f.equipped = true; }
@@ -4609,19 +4611,33 @@
       [/^if it had one or more -1\/-1 counters on it, its owner draws that many cards\.?$/i, () => {
         const c = itCard() || refCard(); const n = ((c && c.counters) || {})['-1/-1'] || 0; if (!(n > 0)) return;
         const q = (c && c.owner) || ctrl;
-        for (let j = 0; j < n; j++) drawCard(s, q, { src: it.key });
+        for (let j = 0; j < n; j++) St().draw(s, q, 1);
         L(s, q, `${pn(s, q)} pioche ${n} carte(s) (marqueurs -1/-1 de §0).`, [c ? c.key : it.key]);
       }],
       // Oft-Nabbed Goat, déclencheur de mort : « its owner draws that many cards » / « each other player loses that much life »
       [/^its owner draws that many cards\.?$/i, () => {
         const c = itCard() || refCard(); const n = ((c && c.counters) || {})['-1/-1'] || 0; if (!(n > 0)) return;
         const q = (c && c.owner) || ctrl; const p2 = s.players[q];
-        for (let j = 0; j < n; j++) drawCard(s, q, { src: it.key });
+        for (let j = 0; j < n; j++) St().draw(s, q, 1);
         L(s, q, `${pn(s, q)} pioche ${n} carte(s) (marqueurs -1/-1 de §0).`, [c ? c.key : it.key]);
       }],
       [/^each other player loses that much life\.?$/i, () => {
         const c = itCard() || refCard(); const n = ((c && c.counters) || {})['-1/-1'] || 0; if (!(n > 0)) return;
         for (const q of living(s).filter((x) => x !== ((c && c.owner) || ctrl))) { loseLife(s, q, n); L(s, q, `${pn(s, q)} perd ${n} PV.`, [c ? c.key : it.key], 'life'); }
+      }],
+      // Breena : le joueur attaquant pioche (condition : le défenseur a plus de vies qu'un autre adversaire)
+      [/^if that opponent has more life than another of your opponents, that attacking player draws a card\.?$/i, () => {
+        const def = it.ctxPid; const autres = living(s).filter((q) => q !== ctrl && q !== def);
+        if (!def || !autres.length || !autres.some((q) => (s.players[def].life || 0) > (s.players[q].life || 0))) return;
+        const atk = it.ctxId ? s.cards[it.ctxId] : null; const q = atk ? atk.ctrl : null;
+        if (q) { St().draw(s, q, 1); L(s, q, `${pn(s, q)} pioche une carte (Breena).`, [it.key]); }
+      }],
+      // Breena : deux +1/+1 sur une créature que tu contrôles
+      [/^(?:and )?you put (two|three|\d+) \+1\/\+1 counters? on a creature you control\.?$/i, (m) => {
+        const n = N(m[1], it);
+        const cre = bfCards(s).filter((c) => c.ctrl === ctrl && isCreature(s.db, c));
+        if (!cre.length) return;
+        addPick(s, ctrl, `Mets ${n} marqueur(s) +1/+1 sur une de tes créatures (Breena).`, cre.map((c) => c.id), { op: 'breena', n }, it.key, 0, cre.map((c) => St().cardName(s, c)));
       }],
       // restriction d'activation (appliquée au moment d'activer) : reconnue ici pour la mesure
       [/^only your opponents may activate this ability(?: and only as a sorcery)?\.?$/i, () => {}],
@@ -6321,7 +6337,7 @@
     let cands = SELF[ev] ? (ctx.card ? [ctx.card] : []) : bfCards(s);
     if ((ev === 'attacks' || ev === 'blocks') && ctx.card) for (const o of bfCards(s)) {
       if (o === ctx.card || cands.includes(o)) continue;
-      if (info(s.db, o).trig.some((t) => t.ev === ev && t.f && t.f.oppCtl)) cands = cands.concat([o]);
+      if (info(s.db, o).trig.some((t) => t.ev === ev && t.f && (t.f.oppCtl || t.f.breena))) cands = cands.concat([o]);
     }
     // « Whenever a Dragon you control / a creature an opponent controls becomes the target … » : le porteur du déclencheur n'est pas la cible
     if (ev === 'targeted' && ctx.card) for (const o of bfCards(s)) {
@@ -6437,6 +6453,13 @@
       case 'attackedP': return !!(c.enchPlayer && ctx.pid && c.enchPlayer === ctx.pid);
       case 'attacks': { // « Whenever a creature an opponent controls attacks … if you're the defending player » (Kazuul)
         const o = ctx.card;
+        if (f.breena) { // Breena : un joueur attaque l'un de MES adversaires, plus riche qu'un autre de mes adversaires
+          const def = ctx.pid;
+          if (!def || def === c.ctrl) return false;
+          const autres = living(s).filter((q) => q !== c.ctrl && q !== def);
+          if (!autres.length) return false; // à deux joueurs, la condition ne peut pas être remplie
+          return autres.some((q) => (s.players[def].life || 0) > (s.players[q].life || 0));
+        }
         if (f.oppCtl && (!o || o.ctrl === c.ctrl)) return false;
         if (ctx.pid && ctx.pid !== c.ctrl) return false;
         return true;
@@ -6906,6 +6929,11 @@
     if (o.op === 'wardBlight') { // paiement du ward par blight : N marqueurs -1/-1 sur la créature choisie
       const cc = value ? s.cards[value] : null;
       if (cc) { const got = addCtr(s, cc, '-1/-1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} blight : ${got} marqueur(s) -1/-1 sur §0 (protection payée).`, [cc.key]); }
+      return true;
+    }
+    if (o.op === 'breena') { // deux marqueurs +1/+1 sur la créature choisie
+      const cc = value ? s.cards[value] : null;
+      if (cc) { const got = addCtr(s, cc, '+1/+1', o.n || 2); L(s, ch.pid, `${got} marqueur(s) +1/+1 sur §0 (Breena).`, [cc.key]); }
       return true;
     }
     if (o.op === 'constrictor') { // Persistent Constrictor : -1/-1 sur la créature choisie
@@ -8860,5 +8888,5 @@
     drawWin: (s, pid) => { if (!fgRepls(s, 'draw').some(([o, , rp]) => rp.win && o.ctrl === pid) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return false;
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
     onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); },    cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),
-    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
+    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr, fire }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();

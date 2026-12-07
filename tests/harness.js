@@ -44,6 +44,15 @@
       s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
       return s;
     },
+    // Partie de test à 3 joueurs (nécessaire pour les cartes qui comparent deux adversaires)
+    game3(db) {
+      const s = MT.State.create();
+      MT.State.addPlayer(s, 'A', 'Micka'); MT.State.addPlayer(s, 'B', 'Bob'); MT.State.addPlayer(s, 'C', 'Carla');
+      s.db = Object.assign({}, db); s.phase = 'game'; s.startLife = 20;
+      for (const p of Object.values(s.players)) { p.life = 20; p.deck = { cards: [] }; }
+      s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+      return s;
+    },
     add(s, pid, key, zone, extra) {
       const id = MT.State._.newCard(s, key, pid, extra);
       if (zone === 'battlefield') { MT.State._.autoPlace(s, pid, s.cards[id]); s.cards[id].sick = false; }
