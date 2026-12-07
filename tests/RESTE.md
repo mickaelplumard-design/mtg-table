@@ -2,8 +2,8 @@
 
 État au dernier commit (voir `git log -1`) :
 
-- 25 decks, 1747 cartes ; audit : **67 cartes à problème, 95 fragments**
-- `node tests/fix-tests.js` → **179 tests, 0 échec**
+- 25 decks, 1747 cartes ; audit : **56 cartes à problème, 83 fragments**
+- `node tests/fix-tests.js` → **190 tests, 0 échec**
 - `node tests/run-fg.js .` → **92 scénarios, 0 erreur**
 - `node tests/run-cov.js . decks-site.json db-forge.json` → `issues` 91
 
@@ -44,6 +44,17 @@ du refus d'une chaîne ; `fgScript` / `fgEntry` sont exportés pour reconstruire
 Bugs de robustesse corrigés au passage : `fgAmount` ne plante plus sur une valeur non
 numérique ; un `case 'GenericChoice'` en double a été supprimé.
 
+## Lot « 45 cartes à fragment unique » — 11 livrées
+
+Lagomos (compteur `s.diedT` de morts par tour + condition d'activation), Stuffy Doll
+(`choosePlayerOnEnter`), Conduit of Worlds (lancer depuis le cimetière si aucun sort lancé),
+Alexios (`mustAttack` + `cantSac` filtré au centre + `noAtkOwner`), Terror of the Peaks
+(`taxTarget` payé au lancement, refus si la vie manque), Caduceus (statique `att` conditionnée
+`minLife` + `preventAll`), Sting (`condBlocking` + mots-clés lus via `kwOf → fx`),
+Nesting Grounds (déplacement de marqueur avec choix du type), Triskaidekaphile (13 cartes =
+victoire), Kiora (jeton nommé facultatif), **Pain for All** (blessures = force de la créature
+enchantée).
+
 ## Fait hors plan (cette session)
 
 Ravenloft Adventurer, Vraska, Scroll of Fate (manifeste la carte de main choisie),
@@ -80,6 +91,12 @@ Shelob, Khârn, Liliana.
 - **quand une carte a un script Forge, `runEffects` prend le chemin Forge et ignore les motifs
   de texte** ; un motif qui ne sert qu'à la couverture sans rien exécuter est du maquillage ;
 - `H.add(..., 'battlefield')` n'émet **aucun** événement `ChangesZone` : piège de test ;
+- **le texte est normalisé AVANT d'être confronté aux motifs** : « deals damage equal to its
+  power » devient « deals **0** damage ». Un motif qui capture un montant lira donc `0`. Il faut
+  trancher sur `info(s.db, c).text` (texte d'origine), pas sur la phrase transformée — c'est ce qui
+  bloquait Pain for All et probablement Ram Through / Lozhan ;
+- quand une carte a un script Forge, son déclencheur peut être en `F:…` (ex. Zara `F:Attacks`) :
+  les motifs de texte ne s'exécutent alors jamais, il faut traiter le chemin Forge ;
 - `copyToken` teste l'exception en `/a Food artifact/i` (« it's a Food… » ne contient pas « is a ») ;
 - un choix se répond avec `{ type: 'choose', cid, value }` (et non `answer`).
 
