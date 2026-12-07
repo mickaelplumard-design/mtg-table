@@ -3826,5 +3826,97 @@ t('Necromancy : réanimation en aura, sacrifice au départ', () => {
   return s.players.B.zones.graveyard.includes(bear) ? true : 'la créature n’est pas sacrifiée au départ de Necromancy';
 });
 
+// 269. Jin Sakai : le choix Standoff / Ghost est proposé (script Forge)
+t('Jin Sakai : choix Standoff / Ghost au combat', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Jin Sakai, Ghost of Tsushima'), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: { [cre]: 'B' }, pw: {} };
+  MT.Rules._fg.fire(s, 'F:AttackersDeclaredOneTarget', { pid: 'A', ids: [cre], tgt: 'B' });
+  let ch = null;
+  for (let i = 0; i < 10 && !ch; i++) { ch = (s.choices || [])[0] || null; if (!ch) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); }
+  if (!ch) return 'aucun choix proposé';
+  if ((ch.labels || []).length !== 2) return 'libellés : ' + JSON.stringify(ch.labels);
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: ch.options[1] }); // Ghost
+  H.resolve(s);
+  return (s.cards[cre].kwTemp || {}).unblockable ? true : 'le mode Ghost n’a pas rendu la créature imblocable';
+});
+
+// 270. Ad Nauseam : répétition demandée au joueur, une carte et la perte de PV à chaque fois
+t('Ad Nauseam : répétition au choix du joueur', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const sp = H.add(s, 'A', k('Ad Nauseam'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: sp, free: true });
+  let asked = 0, life0 = s.players.A.life;
+  for (let i = 0; i < 20; i++) {
+    const ch = (s.choices || [])[0];
+    if (ch) { asked++; MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: asked <= 2 }); continue; }
+    if (!(s.stack || []).length) break;
+    MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (asked < 3) return asked + ' question(s) posée(s) (au moins 3 attendues)';
+  if (s.players.A.zones.hand.length !== 2) return s.players.A.zones.hand.length + ' carte(s) en main (2 attendues)';
+  return s.players.A.life < life0 ? true : 'aucun point de vie perdu';
+});
+
+// 271. Crypt Rats : X ne se paie qu'avec du mana noir
+t('Crypt Rats : X payé uniquement en mana noir', () => {
+  const s = H.game(db);
+  const cr = H.add(s, 'A', k('Crypt Rats'), 'battlefield');
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 5, C: 0 };
+  MT.Rules.action(s, 'A', { type: 'activate', id: cr, idx: 0, x: 3 });
+  H.resolve(s);
+  if (s.players.B.life !== 20) return 'dégâts infligés avec du mana vert (X devrait être refusé)';
+  s.players.A.pool = { W: 0, U: 0, B: 5, R: 0, G: 0, C: 0 };
+  s.cards[cr].tapped = false;
+  MT.Rules.action(s, 'A', { type: 'activate', id: cr, idx: 0, x: 3 });
+  H.resolve(s);
+  return s.players.B.life === 17 ? true : 'vie de B : ' + s.players.B.life + ' (17 attendue)';
+});
+
+// 272. Mantle of the Ancients : auras et équipements du cimetière reviennent attachés
+t('Mantle of the Ancients : retour attaché depuis le cimetière', () => {
+  const s = H.game(db);
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const a1 = H.add(s, 'A', k('Lightning Greaves'), 'graveyard');
+  const a2 = H.add(s, 'A', k('All That Glitters'), 'graveyard');
+  const mant = H.add(s, 'A', k('Mantle of the Ancients'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: mant, free: true });
+  for (let i = 0; i < 20; i++) {
+    const it = (s.stack || [])[0]; const ch = (s.choices || [])[0];
+    if (ch) { const vals = (ch.items || []).filter((x) => x.sel).map((x) => x.v); if (ch.kind === 'multi' && vals.length) { MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: vals }); } else if (ch.options) { MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: ch.options[0] }); } else { MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: true }); } continue; }
+    if (it && it.trig && !(it.targets || []).length && /graveyard/i.test(it.text || '')) { MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: a1 }, { id: a2 }] }); continue; }
+    if (it && !(it.targets || []).length && /creature/i.test(it.text || '')) { MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: cre }] }); continue; }
+    if (!(s.stack || []).length) break;
+    MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(a1) || !s.players.A.zones.battlefield.includes(a2)) return 'les cartes ne reviennent pas du cimetière';
+  return s.cards[a1].attachedTo === cre && s.cards[a2].attachedTo === cre ? true : 'les cartes ne sont pas attachées à la créature';
+});
+
+// 273. Wear // Tear : fusion des deux moitiés (fuse)
+t('Wear // Tear : les deux moitiés en un seul sort (fuse)', () => {
+  const s = H.game(db);
+  const art = H.add(s, 'B', k('Lightning Greaves'), 'battlefield');
+  const ench = H.add(s, 'B', k('All That Glitters'), 'battlefield');
+  const w = H.add(s, 'A', k('Wear // Tear'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: w, fuse: true, free: true });
+  for (let i = 0; i < 12; i++) {
+    const it = (s.stack || [])[0];
+    if (it && !(it.targets || []).length) { MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: art }, { id: ench }] }); continue; }
+    if (!(s.stack || []).length) break;
+    MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  H.resolve(s);
+  return s.players.B.zones.graveyard.includes(art) && s.players.B.zones.graveyard.includes(ench) ? true : 'l’artefact ou l’enchantement n’est pas détruit';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

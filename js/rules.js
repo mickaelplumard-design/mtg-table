@@ -2380,7 +2380,8 @@
     if (sp.veng && sp.half === 1 && loc.zone !== 'graveyard' && !(opts && opts.force)) return { ok: false, why: 'Cette moitié se lance seulement depuis ton cimetière (puis elle est exilée).' };
     if (sp.veng && sp.half === 1 && loc.pid !== pid && !(opts && opts.force)) return { ok: false, why: 'Seulement depuis ton propre cimetière.' };
     if (!sp.veng && sp.adventure && sp.half === 1 && loc.zone !== 'hand' && !(opts && opts.force)) return { ok: false, why: 'L’aventure se lance depuis la main.' };
-    const half = sp.adventure && sp.half === 0 ? null : sp.half;
+    const fuseOk = /(?:^|\n)Fuse \(/i.test(String((s.db[c.key] || {}).text || ''));
+    const half = (opts && opts.fuse && fuseOk) ? null : (sp.adventure && sp.half === 0 ? null : sp.half);
     const prev = c.half; c.half = half;
     const r = castCheck0(s, pid, id, Object.assign({}, opts, (sp.aftermath || sp.veng) && sp.half === 1 ? { aftermath: true, alt: undefined } : {}));
     c.half = prev;
@@ -3284,7 +3285,7 @@
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed'],
-    ChangeZone: ['AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
+    ChangeZone: ['AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid'],
     Tap: ['ETB', 'Defined'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
@@ -3308,7 +3309,7 @@
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller'],
-    Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat'], RemoveFromCombat: [], Goad: [],
+    Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional'], RemoveFromCombat: [], Goad: [],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
     PeekAndReveal: ['PeekAmount', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: [], StoreSVar: ['SVar', 'Type', 'Expression'],
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
@@ -3574,7 +3575,8 @@
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description'])) out.push({ k: 'may', st });
       else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && /^Card\.YouCtrl(\+nonLand)?$/.test(st.Affected || '') && st.AffectedZone === 'Graveyard'
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'Description'])) out.push({ k: 'gyPlay', st }); // Yawgmoth's Will (Walk-In Closet)
-      else if (st.Mode === 'CantBlockBy' && /^(Card|Creature)\.IsRemembered$/.test(st.ValidAttacker || '') && only(st, ['Mode', 'ValidAttacker', 'Description']) && p.RememberObjects && eot) out.push({ k: 'unb', st });
+      // « EFFECTSOURCE can't be blocked this turn » : durée implicite quand l'effet est exilé au départ du champ (Jin Sakai)
+      else if (st.Mode === 'CantBlockBy' && /^(Card|Creature)\.IsRemembered$/.test(st.ValidAttacker || '') && only(st, ['Mode', 'ValidAttacker', 'Description']) && p.RememberObjects && (eot || p.ExileOnMoved === 'Battlefield')) out.push({ k: 'unb', st });
       else if (st.Mode === 'Continuous' && /^(Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && eot
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
         && (!st.AddKeyword || String(st.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) out.push({ k: 'pump', st });
@@ -4051,7 +4053,9 @@
               St().moveCard(s, ctrl, c.id, to === 'battlefield' ? { zone: 'battlefield', pid: pid2 } : { zone: to }, true);
               if (p.Tapped === 'True') c.tapped = true;
               if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(c.id);
-              L(s, ctrl, `§0 ${FR2[to] || 'change de zone'}${to === 'battlefield' && p.GainControl === 'True' ? ' sous ton contrôle' : ''}.`, [c.key]);
+              // « … to the battlefield attached to enchanted creature » (Mantle of the Ancients)
+              if (/^Valid /i.test(String(p.AttachedTo || '')) && to === 'battlefield') { const host = me.attachedTo && s.cards[me.attachedTo]; if (host) { c.attachedTo = host.id; fire(s, 'F:Attached', { card: c, other: host }); } }
+              L(s, ctrl, `§0 ${FR2[to] || 'change de zone'}${to === 'battlefield' && p.GainControl === 'True' ? ' sous ton contrôle' : ''}${c.attachedTo ? ' et s’attache' : ''}.`, [c.key]);
             }
             break;
           }
@@ -4581,7 +4585,12 @@
           for (const o of (p.Defined ? defd(p.Defined) : defd('Targeted'))) { const src = o.sid && s.stack.find((y) => y.sid === o.sid); if (src) copySpell(s, ctrl, src, n); }
           break;
         }
-        case 'Repeat': { const n = p.RepeatCount ? amt('RepeatCount') : amt('MaxRepeat'); for (let j = 0; j < n; j++) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.RepeatSubAbility, cx); } break; }
+        case 'Repeat': {
+          if (p.RepeatOptional === 'True') { // « you may repeat this process any number of times » (Ad Nauseam)
+            addAsk(s, ctrl, `${St().cardName(s, me)} : répéter le processus ?`, { op: 'fgRepeat', srcId: me.id, ref: p.RepeatSubAbility, sub: p.SubAbility || null, it }, me.key);
+            break;
+          }
+          const n = p.RepeatCount ? amt('RepeatCount') : amt('MaxRepeat'); for (let j = 0; j < n; j++) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.RepeatSubAbility, cx); } break; }
         case 'AddPhase': {
           const n = p.NumPhases ? amt('NumPhases') : 1; const t = s.turn;
           for (let j = 0; j < n; j++) {
@@ -5663,6 +5672,10 @@
         }
         if (n) L(s, ctrl, `${n} jeton(s) Zombie 2/2 créé(s) (adversaire(s) sans créature).`, []);
       }],
+      // Rappels de mot-clé (la mécanique elle-même est gérée ailleurs) : Paradigm, Fuse
+      // (le texte est découpé aux points : la parenthèse peut être coupée)
+      [/^(?:paradigm|fuse)(?:\s*\(.*)?$/i, () => {}],
+      [/^\)\s*\.?$/, () => {}],
       // « for each other opponent, create a token that's a copy of CARDNAME tapped and attacking that player,
       // except it isn't legendary » + « sacrifice those tokens at end of combat » (Shredder, Shadow Master)
       [/^for each other opponent, create a token that(?:'s| is) a copy of CARDNAME tapped and attacking that player, except it isn['’]t legendary\.?$/i, () => {
@@ -8760,6 +8773,16 @@
       else { const top = o.top.filter((id) => s.players[ch.pid].zones.library.includes(id)); if (top.length > 1) startDig(s, ch.pid, top, { dest: 'top', n: top.length }, o.it); }
       return;
     }
+    if (o.op === 'fgRepeat') { // « répéter ce processus » : on redemande tant que le joueur dit oui
+      const me2 = s.cards[o.srcId]; const fe = me2 && fgEntry(s, o.it);
+      if (yes) {
+        if (fe) forgeRun(s, o.it, fe.sc, o.ref, { me: me2, src: me2, lki: o.lki || [], ti: o.ti || 0 });
+        addAsk(s, ch.pid, `${St().cardName(s, me2)} : répéter encore ?`, { op: 'fgRepeat', srcId: o.srcId, ref: o.ref, sub: o.sub, it: o.it }, me2 ? me2.key : null);
+        return true;
+      }
+      if (o.sub && fe) forgeRun(s, o.it, fe.sc, o.sub, { me: me2, src: me2, lki: o.lki || [], ti: o.ti || 0 });
+      return true;
+    }
     if (o.op === 'payLifeUntap' && c) {
       if (yes) { loseLife(s, ch.pid, o.n); paidLife(s, ch.pid, o.n); c.tapped = false; L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.n} PV : §0 arrive dégagé(e).`, [c.key]); }
       else { c.tapped = true; L(s, ch.pid, `§0 arrive engagé(e).`, [c.key]); }
@@ -9887,6 +9910,11 @@
       case 'activate': {
         const c = s.cards[a.id]; if (!c) return true;
         const ab = info(s.db, c).acts[a.idx]; if (!ab) return true;
+        // « Spend only black mana on X » (Crypt Rats) : X ne peut venir que du mana de cette couleur
+        { const mm = String(info(s.db, c).text || '').match(/spend only (\w+) mana on x\b/i);
+          if (mm) { const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[mm[1].toLowerCase()];
+            const have = COL ? ((s.players[pid].pool || {})[COL] || 0) : 0;
+            if (COL && a.x != null && +a.x > have) { warn(s, pid, `X ne peut être payé qu'avec du mana ${mm[1]} : tu n'en as que ${have}.`, [c.key]); return true; } } }
         // « Only your opponents may activate this ability » (Oft-Nabbed Goat) : le contrôleur ne peut pas l'activer
         if ((info(s.db, c).rmods.some((m) => m.k === 'oppOnly') || /only your opponents may activate this ability/i.test(info(s.db, c).text || '')) && pid === c.ctrl) {
           warn(s, pid, `Seuls tes adversaires peuvent activer cette capacité de §0.`, [c.key]); return true;

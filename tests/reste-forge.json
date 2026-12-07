@@ -77,7 +77,7 @@
  {
   "name": "Arachnogenesis",
   "bad": [
-   "DBCurseNonSpiders: param Effect.ReplacementEffects"
+   "DBCurseNonSpiders: effet sans statique"
   ]
  },
  {
@@ -309,13 +309,6 @@
   "name": "Rivaz of the Claw",
   "bad": [
    "DBAnimate: param Animate.Triggers"
-  ]
- },
- {
-  "name": "Necromancy",
-  "bad": [
-   "RaiseDead: animate",
-   "Aurify: animate"
   ]
  },
  {
