@@ -2,21 +2,14 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1705,
-  "pct": 97.6,
+  "okInDecks": 1707,
+  "pct": 97.7,
   "uniq": 1073,
-  "uniqOk": 1031,
-  "pctUniq": 96.1,
-  "issues": 65
+  "uniqOk": 1033,
+  "pctUniq": 96.3,
+  "issues": 63
  },
  "list": [
-  {
-   "k": "M [capacité] target creature you control gets +N/+N, gains \"Whenever CARDNAME deals combat damage to a player, draw cards equal to its tough",
-   "decks": 1,
-   "cards": "The Pride of Hull Clade",
-   "nCards": 1,
-   "ex": "M [capacité] target creature you control gets +1/+0, gains \"Whenever CARDNAME deals combat damage to a player, draw cards equal to its toughness,\" and can attack as though it didn't have defender until end of turn"
-  },
   {
    "k": "M [déclencheur] that player puts the cards in their hand on the bottom of their library in any order",
    "decks": 1,
@@ -429,13 +422,6 @@
    "cards": "Yedora, Grave Gardener",
    "nCards": 1,
    "ex": "M [déclencheur] it's a Forest land"
-  },
-  {
-   "k": "M [capacité] face-up nontoken creatures you control gain \"When CARDNAME dies, manifest the top card of your library.\" until end of turn",
-   "decks": 1,
-   "cards": "Whisperwood Elemental",
-   "nCards": 1,
-   "ex": "M [capacité] face-up nontoken creatures you control gain \"When CARDNAME dies, manifest the top card of your library.\" until end of turn"
   },
   {
    "k": "M [déclencheur] cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it ",

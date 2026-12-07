@@ -1138,12 +1138,13 @@
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
     const k = base + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
-    const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '') + (c.grantTxt && c.grantTxt.length ? '#g' + c.grantTxt.join('|') : '');
+    const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '') + (c.grantTxt && c.grantTxt.length ? '#g' + c.grantTxt.join('|') : '') + (c.grantTmp && c.grantTmp.length ? '#t' + c.grantTmp.join('|') : '');
     if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
     const dt = (c.txtKey || (c.txtRep && c.txtRep.length)) ? txtDb(db, c) : null; // 612 : texte changé (le nom, le type et la force restent ceux de la carte)
     if (dt) { if (c.txtKey) f.text = dt.text; else f.text = repWords(f.text, c.txtRep); if (c.txtRep && c.txtRep.length) f.type = repWords(f.type, c.txtRep); }
     if (c.grantTxt && c.grantTxt.length) f.text = String(f.text || '') + '\n' + c.grantTxt.join('\n'); // capacités octroyées (« has "…" »)
+    if (c.grantTmp && c.grantTmp.length) f.text = String(f.text || '') + '\n' + c.grantTmp.join('\n'); // octroi temporaire (jusqu'à la fin du tour)
     if (c.nonLeg) f.type = String(f.type || '').replace(/\bLegendary\s+/g, '');
     if (c.notCre) f.type = String(f.type || '').replace(/\s*\bCreature\b/, '').replace(/\s+—.*$/, ''); // Enduring revenu : enchantement non-créature // copie « sauf qu'elle n'est pas légendaire » (Spark Double…)
     if (c.ringB && !/\bLegendary\b/.test(f.type)) f.type = 'Legendary ' + f.type; // porteur de l'Anneau
@@ -5600,6 +5601,22 @@
         if (/can attack/.test(m[2])) c.kwTemp.attackDef = true;
         if (/assigns combat damage/.test(m[2])) c.kwTemp.toughDmg = true;
       }],
+      // « face-up nontoken creatures you control gain "…" until end of turn » (Whisperwood Elemental)
+      [/^(face-up )?(nontoken )?creatures you control gain (.+?) until end of turn$/, (m) => {
+        const txt = (String(m[3]).match(/"([^"]+)"/g) || []).map((x) => x.slice(1, -1));
+        if (!txt.length) return false;
+        const cs = bfCards(s).filter((c) => c.ctrl === ctrl && isCreature(s.db, c) && (!m[1] || !c.faceDown) && (!m[2] || !(c.token || c.isToken)));
+        for (const c of cs) c.grantTmp = (c.grantTmp || []).concat(txt);
+        if (cs.length) L(s, ctrl, `${cs.length === 1 ? 'Une créature gagne' : cs.length + ' créatures gagnent'} la capacité citée jusqu'à la fin du tour.`, cs.map((c) => c.key));
+      }],
+      // « target creature you control gets +1/+0, gains "…" and can attack as though it didn't have defender until end of turn » (The Pride of Hull Clade)
+      [/^target creature you control gets ([+-]\d+)\/([+-]\d+), gains "(.+?),?" and can attack as though it didn['’]t have defender until end of turn$/, (m) => {
+        const c = tCard(); if (!c) return false;
+        c.mods = (c.mods || []).concat({ p: +m[1], t: +m[2] });
+        c.grantTmp = (c.grantTmp || []).concat([m[3]]);
+        c.kwTemp = Object.assign({}, c.kwTemp, { attackDef: true });
+        L(s, ctrl, `§0 gagne ${m[1]}/${m[2]}, la capacité citée et peut attaquer malgré le défenseur jusqu'à la fin du tour.`, [c.key]);
+      }],
       [/^it (?:gains ([a-z ,]+?)|gets ([+-]\d+)\/([+-]\d+)) until end of turn$/, (m) => {
         const c = itCard(); if (!c) return false;
         if (m[1]) grantKw(c, m[1]); else c.mods = (c.mods || []).concat({ p: +m[2], t: +m[3] });
@@ -8584,7 +8601,7 @@
   }
   function finishCleanup(s) {
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !(x.eot || (x.next && s.turn.pid === x.by && s.turn.n > x.n))); if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
-    for (const c of bfCards(s)) { if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.permKw = null; } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
+    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.permKw = null; } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
     for (const q of s.order) if (s.players[q]) { s.players[q].prevShield = 0; s.players[q].srcShields = []; }
     s.combat = null;
     newTurn(s);

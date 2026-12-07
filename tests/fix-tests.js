@@ -2727,5 +2727,30 @@ t('Octroi de capacité : retiré quand l’équipement se détache', () => {
   return avant > apres ? true : `capacités avant=${avant}, après=${apres}`;
 });
 
+// 205-206. Octroi temporaire de capacité citée
+t('Whisperwood : octroi temporaire aux créatures face visible', () => {
+  const s = H.game(db);
+  const we = H.add(s, 'A', k('Whisperwood Elemental'), 'battlefield');
+  const a = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[we].key, targets: [] },
+    'face-up nontoken creatures you control gain "When CARDNAME dies, manifest the top card of your library." until end of turn', s.cards[we]);
+  const ta = (MT.Rules.info(db, s.cards[a]).trig || []).some((x) => /manifest/i.test(String(x.text || '')));
+  const tb = (MT.Rules.info(db, s.cards[b]).trig || []).some((x) => /manifest/i.test(String(x.text || '')));
+  return ta && tb ? true : `ours=${ta}, elfe=${tb}`;
+});
+
+t('The Pride of Hull Clade : +1/+0, capacité citée, attaque malgré le défenseur', () => {
+  const s = H.game(db);
+  const pr = H.add(s, 'A', k('The Pride of Hull Clade'), 'battlefield');
+  const c = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[pr].key, targets: [{ id: c }] },
+    'target creature you control gets +1/+0, gains "Whenever CARDNAME deals combat damage to a player, draw cards equal to its toughness," and can attack as though it didn\'t have defender until end of turn', s.cards[pr]);
+  const kw = MT.Rules._fg.kwOf(s, s.cards[c]) || {};
+  const trg = (MT.Rules.info(db, s.cards[c]).trig || []).some((x) => /combat damage/i.test(String(x.text || '')));
+  const boost = (s.cards[c].mods || []).some((x) => x.p === 1 && x.t === 0);
+  return trg && boost && (kw.attackDef || (s.cards[c].kwTemp || {}).attackDef) ? true : `déclencheur=${trg}, +1/+0=${boost}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

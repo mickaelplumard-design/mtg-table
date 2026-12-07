@@ -1,15 +1,5 @@
 [
  {
-  "deck": "Deck Murs : Arcades, the Strategist",
-  "name": "The Pride of Hull Clade",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "M [capacité] target creature you control gets +1/+0, gains \"Whenever C"
- },
- {
   "deck": "Test 1",
   "name": "Teferi's Puzzle Box",
   "nfrag": 2,
@@ -408,16 +398,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [déclencheur] return it to the battlefield face down under its owner"
- },
- {
-  "deck": "Kadina, sorcière ondoyante - Tribal mue",
-  "name": "Whisperwood Elemental",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": true,
-  "stat": false,
-  "ex": "M [capacité] face-up nontoken creatures you control gain \"When CARDNAM"
  },
  {
   "deck": "Coquefoyer, la Semence de monde",

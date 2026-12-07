@@ -2,26 +2,18 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1705,
-  "pct": 97.6,
+  "okInDecks": 1707,
+  "pct": 97.7,
   "uniq": 1073,
-  "uniqOk": 1031,
-  "pctUniq": 96.1,
-  "issues": 65
+  "uniqOk": 1033,
+  "pctUniq": 96.3,
+  "issues": 63
  },
  "decks": [
   {
    "commander": "Deck Murs : Arcades, the Strategist",
    "cards": 79,
-   "probs": [
-    {
-     "name": "The Pride of Hull Clade",
-     "n": 1,
-     "bad": [
-      "M [capacité] target creature you control gets +1/+0, gains \"Whenever CARDNAME deals combat damage to a player, draw cards equal to its toughness,\" and can attack as though it didn't have defender until end of turn"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Test 1",
@@ -432,13 +424,6 @@
      "bad": [
       "M [déclencheur] return it to the battlefield face down under its owner's control",
       "M [déclencheur] it's a Forest land"
-     ]
-    },
-    {
-     "name": "Whisperwood Elemental",
-     "n": 1,
-     "bad": [
-      "M [capacité] face-up nontoken creatures you control gain \"When CARDNAME dies, manifest the top card of your library.\" until end of turn"
      ]
     }
    ]

@@ -2,8 +2,8 @@
 
 État au dernier commit (voir `git log -1`) :
 
-- 25 decks, 1747 cartes ; audit : **42 cartes à problème, 69 fragments**
-- `node tests/fix-tests.js` → **204 tests, 0 échec**
+- 25 decks, 1747 cartes ; audit : **40 cartes à problème, 67 fragments**
+- `node tests/fix-tests.js` → **206 tests, 0 échec**
 - `node tests/run-fg.js .` → **92 scénarios, 0 erreur**
 - `node tests/run-cov.js . decks-site.json db-forge.json` → `issues` 91
 
@@ -50,9 +50,13 @@ numérique ; un `case 'GenericChoice'` en double a été supprimé.
 avant `fgTypes`) : une ligne « X has/gains "…" » pose `c.grantTxt` sur la carte visée, et `info()`
 ajoute ce texte à `f.text` (clé de cache `#g…`). Les mots-clés de la même ligne vont dans `permKw`
 (retirés quand la source part). Débloque **Thornbite Staff** (équipée) et **Mari, the Killing Quill**
-(subtypes + contact mortel). Restent, pour la même mécanique : **Whisperwood Elemental** et
-**The Pride of Hull Clade**, dont l'octroi est temporaire (« until end of turn ») → à traiter côté
-effet, pas côté statique.
+(subtypes + contact mortel), **Whisperwood Elemental** (octroi temporaire à toutes tes créatures
+face visible) et **The Pride of Hull Clade** (+1/+0, capacité citée et attaque malgré le défenseur).
+
+Octroi **temporaire** : champ `c.grantTmp` (texte ajouté à `f.text`, clé de cache `#t…`), posé par
+les effets et **effacé dans `finishCleanup`**, à côté du `cloneEot` existant. Attention : le harnais
+n'a **aucune action `endTurn`** — l'effacement n'est donc pas couvert par un test, seulement par
+l'emplacement du code.
 
 ## Lot « 45 cartes à fragment unique » — 23 livrées
 
