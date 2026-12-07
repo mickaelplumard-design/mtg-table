@@ -4039,5 +4039,15 @@ t('Staggering Insight : capacité accordée par l’aura', () => {
   return s.players.A.zones.hand.length === h0 + 1 ? true : 'aucune carte piochée';
 });
 
+// 283. Lion Sash : la créature équipée gagne +1/+1 par marqueur sur l'équipement
+t('Lion Sash : +1/+1 par marqueur de l’équipement', () => {
+  const s = H.game(db);
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const ls = H.add(s, 'A', k('Lion Sash'), 'battlefield');
+  s.cards[ls].attachedTo = cre; s.cards[ls].counters = { '+1/+1': 2 };
+  const v = MT.Rules.pt(s, s.cards[cre]);
+  return v.p === 4 && v.t === 4 ? true : 'force : ' + v.p + '/' + v.t + ' (4/4 attendue)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

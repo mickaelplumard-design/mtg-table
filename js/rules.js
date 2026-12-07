@@ -602,6 +602,8 @@
       && (p.SVarCompare == null || (/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.SVarCompare) && (/\d$/.test(p.SVarCompare) || amtOk(p.SVarCompare.slice(2))))) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare));
     const strip = (x) => fgNorm(String(x).replace(/\([^)]*\)/g, '').replace(/\bthat opponent\b/gi, 'that player')); // War's Toll : Description « that player », Oracle « that opponent »
     for (const p of sc.stat) if (p.AffectedDefined === 'Self' && !p.Affected) { p.Affected = 'Card.Self'; delete p.AffectedDefined; }
+    // « Equipped / Enchanted creature gets … » : la cible est la créature équipée ou enchantée (Hunter's Blowgun, Lion Sash, Blazing Sunsteel)
+    for (const p of sc.stat) if (p.AffectedDefined && !p.Affected) { p.Affected = p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : p.AffectedDefined === 'Enchanted' ? 'Creature.EnchantedBy' : 'Creature'; delete p.AffectedDefined; }
     sc.stat.forEach((p, k) => { if (!p.Description && k && (sc.stat[k - 1].Description || sc.stat[k - 1].__desc)) Object.defineProperty(p, '__desc', { value: sc.stat[k - 1].Description || sc.stat[k - 1].__desc, enumerable: false }); }); // statique sans texte : même ligne que la précédente (Khârn)
     const oset = new Set(lines2(text).map(strip)); const fz = []; let grantTFn = null;
     for (const l of lines2(text).flatMap((x) => (/^As CARDNAME enters(?: the battlefield)?, choose [A-Z]\w* or [A-Z]\w*\.\n•/.test(x) ? x.split('\n') : [x]))) { // Sièges : une ligne par mode
@@ -3461,6 +3463,8 @@
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (base === 'Count$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn') return true;
     if (/^Sacrificed\$(CardPower|CardToughness)$/.test(base)) return true; // Rite of Consumption
+    if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
+    if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
     if (base === 'Revealed$CardPower') return true;
     { const m = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
@@ -3497,6 +3501,8 @@
     const card = (c) => (c && s.cards[c.id] ? s.cards[c.id] : c);
     const me = ctx.me || ctx.src; const you = it.ctrl || (me && me.ctrl); let mm;
     if (base === 'Count$xPaid') n = it.x || 0;
+    else if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) { const t2 = base.split('.')[1]; const key2 = /^P1P1$/i.test(t2) ? '+1/+1' : /^M1M1$/i.test(t2) ? '-1/-1' : t2.toLowerCase(); n = ((me && s.cards[me.id] ? s.cards[me.id] : me) || {}).counters ? (((me && s.cards[me.id] ? s.cards[me.id] : me).counters[key2]) || 0) : 0; }
+    else if (base === 'PlayerCountOpponents$Amount') n = Math.max(0, living(s).length - 1);
     else if (base === 'Sacrificed$CardPower') n = (s.lastSac && s.lastSac.pow) || 0;
     else if (base === 'Sacrificed$CardToughness') n = (s.lastSac && s.lastSac.tou) || 0;
     else if (base === 'Count$TotalDamageDoneByThisTurn') { const T = s.dmgByTurn; n = (T && s.turn && T.n === s.turn.n && it && it.srcId) ? (T.by[it.srcId] || 0) : 0; }

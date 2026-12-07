@@ -270,12 +270,6 @@
   ]
  },
  {
-  "name": "Lion Sash",
-  "list": [
-   "Equipped creature gets +1/+1 for each +1/+1 counter on CARDNAME."
-  ]
- },
- {
   "name": "Soul Partition",
   "list": [
    "for as long as that card remains exiled, its owner may play it",
