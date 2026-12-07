@@ -1380,7 +1380,7 @@
   // Version réellement chargée par le navigateur (paramètre ?v= du script app.js) — utile pour vérifier les mises à jour
   try {
     const sc = [...document.querySelectorAll('script[src*="app.js"]')].pop();
-    const vv = sc && (/\?v=(\d+)/.exec(sc.src) || [])[1];
+    const vv = sc && (/\?v=([0-9A-Za-z._-]+)/.exec(sc.src) || [])[1];
     const vt = document.getElementById('verTag');
     if (vt) vt.textContent = vv ? 'v' + vv : 'v?';
     const vt2 = document.getElementById('verTag2');
