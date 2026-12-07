@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5014,
- "bad": 1491,
+ "ok": 5022,
+ "bad": 1483,
  "noforge": 113,
  "causes": {
   "reveal those cards, put them into your hand": {
@@ -2012,14 +2012,6 @@
    "cards": 1,
    "decks": 1
   },
-  "move a shield counter from ~ onto target creature": {
-   "cards": 1,
-   "decks": 1
-  },
-  "activate only if two or more creatures entered the battlefield under y": {
-   "cards": 1,
-   "decks": 1
-  },
   "~ enters with a shield counter on it.": {
    "cards": 1,
    "decks": 1
@@ -3296,10 +3288,6 @@
    "cards": 1,
    "decks": 2
   },
-  "create a number of Food tokens equal to the number of nontoken creatur": {
-   "cards": 1,
-   "decks": 1
-  },
   "each player mills four cards": {
    "cards": 1,
    "decks": 1
@@ -3421,10 +3409,6 @@
    "decks": 1
   },
   "if you win, repeat this process": {
-   "cards": 1,
-   "decks": 1
-  },
-  "~ deals damage equal to the number of Goblins that entered the battlef": {
    "cards": 1,
    "decks": 1
   },
@@ -3739,10 +3723,6 @@
   "copy it, except the copy isn't legendary": {
    "cards": 2,
    "decks": 2
-  },
-  "if an artifact entered the battlefield under your control this turn, d": {
-   "cards": 1,
-   "decks": 1
   },
   "roll a d20 for each player being attacked and ignore all but the highe": {
    "cards": 1,
@@ -4340,10 +4320,6 @@
    "cards": 1,
    "decks": 5
   },
-  "activate only if a Bird, Frog, Otter, or Rat entered the battlefield u": {
-   "cards": 1,
-   "decks": 2
-  },
   "as many times as you choose, you may pay N life, put those cards on th": {
    "cards": 1,
    "decks": 2
@@ -4519,10 +4495,6 @@
   "that creature gains \"When ~ dies, return it to the battlefield tapped ": {
    "cards": 1,
    "decks": 4
-  },
-  "if three or more artifacts entered the battlefield under your control ": {
-   "cards": 1,
-   "decks": 1
   },
   "you create a Treasure token for each opponent dealt damage": {
    "cards": 1,
@@ -4909,14 +4881,6 @@
    "decks": 4
   },
   "if the discarded card was a creature card, amass Orcs N": {
-   "cards": 1,
-   "decks": 1
-  },
-  "attacking creatures get +N/+N until end of turn": {
-   "cards": 1,
-   "decks": 1
-  },
-  "if a Food entered the battlefield under your control this turn, untap ": {
    "cards": 1,
    "decks": 1
   },
@@ -6709,14 +6673,6 @@
    "decks": 1
   },
   "counter target instant spell, sorcery spell, or triggered ability": {
-   "cards": 1,
-   "decks": 1
-  },
-  "if two or more creatures entered the battlefield under your control th": {
-   "cards": 1,
-   "decks": 1
-  },
-  "Web-slinging {N}{W}": {
    "cards": 1,
    "decks": 1
   },
@@ -8515,14 +8471,6 @@
   "legendary creatures you control gain protection from each of that crea": {
    "cards": 1,
    "decks": 3
-  },
-  "if another Human entered the battlefield under your control this turn,": {
-   "cards": 1,
-   "decks": 1
-  },
-  "if you control six or more Humans, draw a card": {
-   "cards": 1,
-   "decks": 1
   }
  },
  "badCards": [
@@ -11510,13 +11458,6 @@
    ]
   },
   {
-   "name": "Lilypad Village",
-   "n": 2,
-   "iss": [
-    "activate only if a Bird, Frog, Otter, or Rat entered the battlefield u"
-   ]
-  },
-  {
    "name": "Lim-Dûl's Vault",
    "n": 2,
    "iss": [
@@ -14008,8 +13949,6 @@
    "name": "Diamond City",
    "n": 1,
    "iss": [
-    "move a shield counter from ~ onto target creature",
-    "activate only if two or more creatures entered the battlefield under y",
     "~ enters with a shield counter on it."
    ]
   },
@@ -15056,13 +14995,6 @@
    ]
   },
   {
-   "name": "Gyome, Master Chef",
-   "n": 1,
-   "iss": [
-    "create a number of Food tokens equal to the number of nontoken creatur"
-   ]
-  },
-  {
    "name": "Gyruda, Doom of Depths",
    "n": 1,
    "iss": [
@@ -15214,13 +15146,6 @@
    "iss": [
     "clash with an opponent",
     "if you win, repeat this process"
-   ]
-  },
-  {
-   "name": "Hobgoblin Bandit Lord",
-   "n": 1,
-   "iss": [
-    "~ deals damage equal to the number of Goblins that entered the battlef"
    ]
   },
   {
@@ -15545,13 +15470,6 @@
    "n": 1,
    "iss": [
     "copy it, except the copy isn't legendary"
-   ]
-  },
-  {
-   "name": "Iron Man, Master of Machines",
-   "n": 1,
-   "iss": [
-    "if an artifact entered the battlefield under your control this turn, d"
    ]
   },
   {
@@ -16138,13 +16056,6 @@
    ]
   },
   {
-   "name": "Malcator, Purity Overseer",
-   "n": 1,
-   "iss": [
-    "if three or more artifacts entered the battlefield under your control "
-   ]
-  },
-  {
    "name": "Mana Bloom",
    "n": 1,
    "iss": [
@@ -16432,14 +16343,6 @@
    "n": 1,
    "iss": [
     "if the discarded card was a creature card, amass Orcs N"
-   ]
-  },
-  {
-   "name": "Motivated Pony",
-   "n": 1,
-   "iss": [
-    "attacking creatures get +N/+N until end of turn",
-    "if a Food entered the battlefield under your control this turn, untap "
    ]
   },
   {
@@ -18128,14 +18031,6 @@
    ]
   },
   {
-   "name": "Spider-UK",
-   "n": 1,
-   "iss": [
-    "if two or more creatures entered the battlefield under your control th",
-    "Web-slinging {N}{W}"
-   ]
-  },
-  {
    "name": "Spider-Verse",
    "n": 1,
    "iss": [
@@ -19740,14 +19635,6 @@
    "n": 1,
    "iss": [
     "each player sacrifices half the non-God creatures they control of thei"
-   ]
-  },
-  {
-   "name": "Éowyn, Shieldmaiden",
-   "n": 1,
-   "iss": [
-    "if another Human entered the battlefield under your control this turn,",
-    "if you control six or more Humans, draw a card"
    ]
   }
  ]

@@ -318,6 +318,7 @@
         if (x === 'ExiledWithSource') return !!src && c.exBy === src.id && zoneOf(s, c.id) === 'exile'; // exilée par un effet de la source
         if (x === 'IsRemembered') return !!src && (src.fgMem || []).includes(c.id); // « Card.IsRemembered » (Malcolm, Improvisation)
         if (x === 'ThisTurnEntered') return !!s.turn && c.zT === s.turn.n;
+        if (x === 'tokenCreated') return !!c.token && !!s.turn && c.zT === s.turn.n; // jeton arrivé ce tour
         if ((m = x.match(/^ThisTurnEnteredFrom_(\w+)$/))) return !!s.turn && c.zT === s.turn.n && c.zFrom === m[1].toLowerCase();
         if (x === 'milledThisTurn') return !!s.turn && c.millT === s.turn.n && zoneOf(s, c.id) === 'graveyard';
         if ((m = x.match(/^hasKeyword([A-Z][A-Za-z]+)$/))) return !!kwOf(s, c)[m[1].toLowerCase()];
@@ -3494,6 +3495,7 @@
     if (base === 'Revealed$CardPower') return true;
     { const m = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
+    { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
     if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
@@ -3543,6 +3545,7 @@
     else if ((mm = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/))) { // Danse Macabre : la créature sacrifiée (au cimetière, contrôleur = propriétaire)
       for (const id of (me && me.fgMem) || []) { const c = s.cards[id]; if (c && fgValid(s, Object.assign({}, me, { ctrl: you }), mm[1], { card: c })) n += mm[2] === 'Power' ? pt(s, c).p : pt(s, c).t; }
     }
+    else if ((mm = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.battlefield)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.zT === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.gyFromBf === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
     else if (base === 'Count$CardPower' || base === 'Count$CardToughness') { const c = ctx.src; n = c ? (base.endsWith('Power') ? pt(s, c).p : pt(s, c).t) : 0; }
     else if (base === 'Count$CardManaCost') n = me ? (s.db[me.key] || {}).cmc || 0 : 0;
@@ -9842,6 +9845,13 @@
       const mm = ab0 && String(ab0.effect || '').match(/activate only if (\w+) or more creatures died this turn/i);
       if (mm) { const need = ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[mm[1].toLowerCase()] || +mm[1] || 1; const have = (s.diedT && s.turn && s.diedT.n === s.turn.n) ? s.diedT.c : 0;
         if (have < need) return { ok: false, why: `§0 ne peut être activée que si ${need} créatures sont mortes ce tour-ci (${have} pour l'instant).` }; }
+    }
+    { // Idol of Oblivion : « Activate only if you created a token this turn » (script Forge : CheckSVar sur un Count)
+      const ab1 = info(s.db, s.cards[id]).acts && info(s.db, s.cards[id]).acts[idx];
+      if (ab1 && /activate only if you created a token this turn/i.test(String(ab1.effect || ''))) {
+        const cnt = bfCards(s).filter((x) => x.token && s.turn && x.zT === s.turn.n && x.ctrl === pid).length;
+        if (!cnt) return { ok: false, why: '§0 ne peut être activée que si tu as créé un jeton ce tour-ci.' };
+      }
     }
     opts = opts || {};
     const c = s.cards[id]; const t = s.turn;

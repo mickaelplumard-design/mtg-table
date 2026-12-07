@@ -4145,5 +4145,27 @@ t('Demonic Tutor : la recherche reste dans la bibliothèque', () => {
   return s.players.A.zones.graveyard.includes(gy) ? true : 'la carte du cimetière a bougé';
 });
 
+// 291. Idol of Oblivion : « Activate only if you created a token this turn » (CheckSVar sur Count$ThisTurnEntered_Battlefield)
+t('Idol of Oblivion : activation conditionnée au jeton créé ce tour', () => {
+  // sans jeton : refusée, aucune carte piochée
+  let s = H.game(db);
+  const idol = H.add(s, 'A', k('Idol of Oblivion'), 'battlefield');
+  s.players.A.zones.hand = [];
+  s.players.A.zones.library = [k('Grizzly Bears'), k('Grizzly Bears')];
+  MT.Rules.action(s, 'A', { type: 'activate', id: idol, idx: 0 }, 'A');
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== 0) return 'elle a pioché sans jeton créé';
+  // avec un jeton arrivé ce tour : autorisée, une carte piochée
+  s = H.game(db);
+  const idol2 = H.add(s, 'A', k('Idol of Oblivion'), 'battlefield');
+  const tk = 'tk1'; s.cards[tk] = { id: tk, key: k('Grizzly Bears'), ctrl: 'A', owner: 'A', token: true, tapped: false, counters: {}, zT: s.turn.n };
+  s.players.A.zones.battlefield.push(tk);
+  s.players.A.zones.hand = [];
+  s.players.A.zones.library = [k('Grizzly Bears'), k('Grizzly Bears')];
+  MT.Rules.action(s, 'A', { type: 'activate', id: idol2, idx: 0 }, 'A');
+  H.resolve(s);
+  return s.players.A.zones.hand.length === 1 ? true : 'main : ' + s.players.A.zones.hand.length + ' carte(s) au lieu de 1';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
