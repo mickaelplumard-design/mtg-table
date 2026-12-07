@@ -1,0 +1,532 @@
+[
+ {
+  "name": "Damping Sphere",
+  "frag": "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.",
+  "n": 2
+ },
+ {
+  "name": "Grafdigger's Cage",
+  "frag": "Creature cards in graveyards and libraries can't enter the battlefield.",
+  "n": 1
+ },
+ {
+  "name": "Helm of Obedience",
+  "frag": "[capacité] repeats this process until a creature card or X cards have been put into their graveyard ",
+  "n": 4
+ },
+ {
+  "name": "Pithing Needle",
+  "frag": "As CARDNAME enters, choose a card name.",
+  "n": 2
+ },
+ {
+  "name": "Tangle Wire",
+  "frag": "[déclencheur] that player taps an untapped artifact, creature, or land they control for each fade co",
+  "n": 2
+ },
+ {
+  "name": "Vexing Bauble",
+  "frag": "Whenever a player casts a spell, if no mana was spent to cast it, counter that spell.",
+  "n": 1
+ },
+ {
+  "name": "Weathered Runestone",
+  "frag": "Nonland permanent cards in graveyards and libraries can't enter the battlefield.",
+  "n": 1
+ },
+ {
+  "name": "Winter Moon",
+  "frag": "Players can't untap more than one nonbasic land during their untap steps.",
+  "n": 1
+ },
+ {
+  "name": "Chains of Mephistopheles",
+  "frag": "If a player would draw a card except the first one they draw in each of their draw steps, that playe",
+  "n": 1
+ },
+ {
+  "name": "The Master of Lake-town",
+  "frag": "[déclencheur] draw a card for each graveyard with seven or more cards in it",
+  "n": 1
+ },
+ {
+  "name": "Word of Command",
+  "frag": "look at target opponent's hand",
+  "n": 6
+ },
+ {
+  "name": "Massacre",
+  "frag": "if an opponent controls a Plains",
+  "n": 2
+ },
+ {
+  "name": "Khan, Vengeful Heart",
+  "frag": "[déclencheur] sacrifice another creature or artifact",
+  "n": 1
+ },
+ {
+  "name": "Melira, Sylvok Outcast",
+  "frag": "Creatures your opponents control lose infect.",
+  "n": 1
+ },
+ {
+  "name": "Chain of Smog",
+  "frag": "that player may copy CARDNAME and may choose a new target for that copy",
+  "n": 1
+ },
+ {
+  "name": "Raphael's Technique",
+  "frag": "sneak {2}{R}",
+  "n": 2
+ },
+ {
+  "name": "Agitator Ant",
+  "frag": "[déclencheur] each player may put two +1/+1 counters on a creature they control",
+  "n": 2
+ },
+ {
+  "name": "Avatar Roku, Firebender",
+  "frag": "[déclencheur] until end of combat, you don't lose this mana as steps end",
+  "n": 1
+ },
+ {
+  "name": "Bothersome Quasit",
+  "frag": "Goaded creatures your opponents control can't block.",
+  "n": 1
+ },
+ {
+  "name": "Death Kiss",
+  "frag": "[déclencheur] double its power until end of turn",
+  "n": 2
+ },
+ {
+  "name": "Naktamun Lorespinner",
+  "frag": "[déclencheur] if a player has one or fewer cards in hand, CARDNAME becomes prepared",
+  "n": 1
+ },
+ {
+  "name": "Neheb, Dreadhorde Champion",
+  "frag": "[déclencheur] discard any number of cards",
+  "n": 1
+ },
+ {
+  "name": "Pyre Rhymer",
+  "frag": "CARDNAME enters prepared.",
+  "n": 1
+ },
+ {
+  "name": "Varchild, Betrayer of Kjeldor",
+  "frag": "Survivors your opponents control can't block, and they can't attack you or planeswalkers you control",
+  "n": 1
+ },
+ {
+  "name": "Vengeful Ancestor",
+  "frag": "Whenever a goaded creature attacks, it deals 1 damage to its controller.",
+  "n": 1
+ },
+ {
+  "name": "Seize the Spotlight",
+  "frag": "each opponent chooses fame or fortune",
+  "n": 4
+ },
+ {
+  "name": "Spectacular Showdown",
+  "frag": "put a double strike counter on target creature",
+  "n": 2
+ },
+ {
+  "name": "Wheel of Misfortune",
+  "frag": "each player secretly chooses a number 0 or greater",
+  "n": 4
+ },
+ {
+  "name": "Repercussion",
+  "frag": "[déclencheur] CARDNAME deals that much damage to that creature's controller",
+  "n": 1
+ },
+ {
+  "name": "The Wandering Emperor",
+  "frag": "As long as CARDNAME entered this turn, you may activate her loyalty abilities any time you could cas",
+  "n": 1
+ },
+ {
+  "name": "Memory Deluge",
+  "frag": "put two of them into your hand and the rest on the bottom of your library in a random order",
+  "n": 1
+ },
+ {
+  "name": "Staff of the Storyteller",
+  "frag": "Whenever you create one or more creature tokens, put a story counter on CARDNAME.",
+  "n": 1
+ },
+ {
+  "name": "Infinite Coursework",
+  "frag": "Enchanted creature loses all abilities and doesn't untap during its controller's untap step.",
+  "n": 1
+ },
+ {
+  "name": "Dead of Winter",
+  "frag": "all nonsnow creatures get -0/-0 until end of turn",
+  "n": 1
+ },
+ {
+  "name": "The Soul Stone",
+  "frag": "[capacité] harness CARDNAME",
+  "n": 2
+ },
+ {
+  "name": "Bandit's Talent",
+  "frag": "[déclencheur] if that player has one or fewer cards in hand, they lose 2 life",
+  "n": 3
+ },
+ {
+  "name": "Illusionist's Bracers",
+  "frag": "Whenever an ability of equipped creature is activated, if it isn't a mana ability, copy that ability",
+  "n": 1
+ },
+ {
+  "name": "Battlemage's Bracers",
+  "frag": "Whenever an ability of equipped creature is activated, if it isn't a mana ability, you may pay {1}. ",
+  "n": 1
+ },
+ {
+  "name": "Kelsien, the Plague",
+  "frag": "[capacité] when that creature dies this turn, you get an experience counter",
+  "n": 1
+ },
+ {
+  "name": "Gift of Doom",
+  "frag": "Morph—Sacrifice another creature.",
+  "n": 2
+ },
+ {
+  "name": "Daxos the Returned",
+  "frag": "[capacité] create a white and black Spirit enchantment creature token",
+  "n": 2
+ },
+ {
+  "name": "Mathas, Fiend Seeker",
+  "frag": "[déclencheur] put a bounty counter on target creature an opponent controls",
+  "n": 2
+ },
+ {
+  "name": "Bounty Board",
+  "frag": "[déclencheur] each of its controller's opponents draws a card and gains 2 life",
+  "n": 1
+ },
+ {
+  "name": "Mythos of Snapdax",
+  "frag": "each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonla",
+  "n": 3
+ },
+ {
+  "name": "Hunter's Blowgun",
+  "frag": "Equipped creature has deathtouch during your turn. Otherwise, it has reach.",
+  "n": 1
+ },
+ {
+  "name": "Rune of Mortality",
+  "frag": "As long as enchanted permanent is a creature, it has deathtouch.",
+  "n": 2
+ },
+ {
+  "name": "Shay Cormac",
+  "frag": "[capacité] permanents your opponents control lose hexproof, indestructible, protection, shroud, and ",
+  "n": 1
+ },
+ {
+  "name": "Vorpal Sword",
+  "frag": "[capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player l",
+  "n": 1
+ },
+ {
+  "name": "Iymrith, Desert Doom",
+  "frag": "CARDNAME has ward {4} as long as it's untapped.",
+  "n": 1
+ },
+ {
+  "name": "Dragonlord Ojutai",
+  "frag": "CARDNAME has hexproof as long as it's untapped.",
+  "n": 1
+ },
+ {
+  "name": "Zurgo and Ojutai",
+  "frag": "[déclencheur] put one of them into your hand and the rest on the bottom of your library in any order",
+  "n": 3
+ },
+ {
+  "name": "Donna Noble",
+  "frag": "Whenever CARDNAME or a creature it's paired with is dealt damage, CARDNAME deals that much damage to",
+  "n": 2
+ },
+ {
+  "name": "Blazing Sunsteel",
+  "frag": "Equipped creature gets +1/+0 for each opponent you have.",
+  "n": 1
+ },
+ {
+  "name": "Screaming Nemesis",
+  "frag": "[déclencheur] it deals that much damage to any other target",
+  "n": 2
+ },
+ {
+  "name": "Edea, Possessed Sorceress",
+  "frag": "Whenever a creature you control but don't own dies, return it to the battlefield under its owner's c",
+  "n": 1
+ },
+ {
+  "name": "Chaos Shrine's Black Crystal",
+  "frag": "[déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with ",
+  "n": 1
+ },
+ {
+  "name": "Garland, Royal Kidnapper",
+  "frag": "Whenever an opponent becomes the monarch, gain control of target creature that player controls for a",
+  "n": 2
+ },
+ {
+  "name": "Geyadrone Dihada",
+  "frag": "Protection from permanents with corruption counters on them",
+  "n": 1
+ },
+ {
+  "name": "Gogo, Master of Mimicry",
+  "frag": "[capacité] copy target activated or triggered ability you control X times",
+  "n": 2
+ },
+ {
+  "name": "Kethek, Crucible Goliath",
+  "frag": "[déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature car",
+  "n": 1
+ },
+ {
+  "name": "The Beast, Deathless Prince",
+  "frag": "Whenever a creature deals combat damage to its owner, untap CARDNAME and draw a card.",
+  "n": 1
+ },
+ {
+  "name": "Nasty End",
+  "frag": "if the sacrificed creature was legendary, draw three cards instead",
+  "n": 1
+ },
+ {
+  "name": "Cavern-Hoard Dragon",
+  "frag": "[déclencheur] you create a Treasure token for each artifact that player controls",
+  "n": 1
+ },
+ {
+  "name": "Deadly Tempest",
+  "frag": "each player loses life equal to the number of creatures they controlled that were destroyed this way",
+  "n": 1
+ },
+ {
+  "name": "Lion Sash",
+  "frag": "Equipped creature gets +1/+1 for each +1/+1 counter on CARDNAME.",
+  "n": 1
+ },
+ {
+  "name": "Soul Partition",
+  "frag": "for as long as that card remains exiled, its owner may play it",
+  "n": 2
+ },
+ {
+  "name": "Oubliette",
+  "frag": "[déclencheur] target creature phases out until CARDNAME leaves the battlefield",
+  "n": 2
+ },
+ {
+  "name": "Extinction Event",
+  "frag": "choose odd or even",
+  "n": 2
+ },
+ {
+  "name": "Feywild Caretaker",
+  "frag": "[déclencheur] if you have the initiative, create a 1/1 blue Faerie Dragon creature token with flying",
+  "n": 1
+ },
+ {
+  "name": "Imoen, Mystic Trickster",
+  "frag": "[déclencheur] if you have the initiative, draw a card",
+  "n": 2
+ },
+ {
+  "name": "Careful Cultivation",
+  "frag": "As long as enchanted permanent is a creature, it gets +1/+3 and has reach and \"{T}: Add {G}{G}.\"",
+  "n": 1
+ },
+ {
+  "name": "Find the Path",
+  "frag": "Enchanted land has \"{T}: Add {G}{G}.\"",
+  "n": 1
+ },
+ {
+  "name": "Rune of Might",
+  "frag": "As long as enchanted permanent is a creature, it gets +1/+1 and has trample.",
+  "n": 2
+ },
+ {
+  "name": "Staggering Insight",
+  "frag": "Enchanted creature gets +1/+1 and has lifelink and \"Whenever CARDNAME deals combat damage to a playe",
+  "n": 1
+ },
+ {
+  "name": "Swift Reconfiguration",
+  "frag": "Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types.",
+  "n": 1
+ },
+ {
+  "name": "Tome of Legends",
+  "frag": "CARDNAME enters with a page counter on it.",
+  "n": 1
+ },
+ {
+  "name": "Trailblazer's Torch",
+  "frag": "[déclencheur] it deals 2 damage to each creature blocking it",
+  "n": 1
+ },
+ {
+  "name": "Ellywick Tumblestrum",
+  "frag": "[capacité] you get an emblem with \"Creatures you control have trample and haste and get +2/+2 for ea",
+  "n": 1
+ },
+ {
+  "name": "Arcane Adaptation",
+  "frag": "Creatures you control are the chosen type in addition to their other types. The same is true for cre",
+  "n": 1
+ },
+ {
+  "name": "Leyline of Transformation",
+  "frag": "Creatures you control are the chosen type in addition to their other types. The same is true for cre",
+  "n": 1
+ },
+ {
+  "name": "Midnight Clock",
+  "frag": "When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library,",
+  "n": 1
+ },
+ {
+  "name": "The Enigma Jewel",
+  "frag": "Craft with four or more nonlands with activated abilities {8}{U}",
+  "n": 1
+ },
+ {
+  "name": "Cephalid Facetaker",
+  "frag": "[déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's ",
+  "n": 1
+ },
+ {
+  "name": "Mercurial Spelldancer",
+  "frag": "[déclencheur] remove two oil counters from it",
+  "n": 2
+ },
+ {
+  "name": "Orochi Soul-Reaver",
+  "frag": "[déclencheur] manifest the top card of that player's library",
+  "n": 1
+ },
+ {
+  "name": "Secrets of the Golden City",
+  "frag": "draw three cards instead",
+  "n": 1
+ },
+ {
+  "name": "Thieving Amalgam",
+  "frag": "[déclencheur] you manifest the top card of that player's library",
+  "n": 2
+ },
+ {
+  "name": "Become Anonymous",
+  "frag": "cloak those cards",
+  "n": 2
+ },
+ {
+  "name": "Vesuvan Shapeshifter",
+  "frag": "As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you ",
+  "n": 1
+ },
+ {
+  "name": "Dream Chisel",
+  "frag": "Face-down creature spells you cast cost {1} less to cast.",
+  "n": 1
+ },
+ {
+  "name": "Ghastly Conscription",
+  "frag": "exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile",
+  "n": 2
+ },
+ {
+  "name": "Etrata, Deadly Fugitive",
+  "frag": "[déclencheur] cloak the top card of that player's library",
+  "n": 1
+ },
+ {
+  "name": "Ixidron",
+  "frag": "As CARDNAME enters, turn all other nontoken creatures face down.",
+  "n": 1
+ },
+ {
+  "name": "Printlifter Ooze",
+  "frag": "[déclencheur] the token enters with 0 +1/+1 counters on it",
+  "n": 1
+ },
+ {
+  "name": "Kadena's Silencer",
+  "frag": "[déclencheur] counter all abilities your opponents control",
+  "n": 1
+ },
+ {
+  "name": "Panoptic Projektor",
+  "frag": "[capacité] the next face-down creature spell you cast this turn costs {3} less to cast",
+  "n": 2
+ },
+ {
+  "name": "Vivien, Champion of the Wilds",
+  "frag": "[capacité] until your next turn, up to one target creature gains reach and vigilance",
+  "n": 3
+ },
+ {
+  "name": "Brine Elemental",
+  "frag": "[déclencheur] each opponent skips their next untap step",
+  "n": 1
+ },
+ {
+  "name": "Gut, True Soul Zealot",
+  "frag": "[déclencheur] sacrifice another creature or an artifact",
+  "n": 1
+ },
+ {
+  "name": "Bloodsoaked Champion",
+  "frag": "[capacité] activate only if you attacked this turn",
+  "n": 1
+ },
+ {
+  "name": "Cult Conscript",
+  "frag": "[capacité] activate only if a non-Skeleton creature died under your control this turn",
+  "n": 1
+ },
+ {
+  "name": "Urza's Bauble",
+  "frag": "[capacité] look at a card at random in target player's hand",
+  "n": 1
+ },
+ {
+  "name": "Seasoned Pyromancer",
+  "frag": "[déclencheur] for each nonland card discarded this way, create a 1/1 red Elemental creature token",
+  "n": 1
+ },
+ {
+  "name": "Fatal Grudge",
+  "frag": "each opponent chooses a permanent they control that shares a card type with the sacrificed permanent",
+  "n": 1
+ },
+ {
+  "name": "Rite of Consumption",
+  "frag": "you gain life equal to the damage dealt this way",
+  "n": 1
+ },
+ {
+  "name": "Lord Windgrace",
+  "frag": "[capacité] destroy up to six target nonland permanents",
+  "n": 1
+ }
+]

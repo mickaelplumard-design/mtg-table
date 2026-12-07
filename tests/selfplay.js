@@ -1,0 +1,70 @@
+
+const fs=require('fs'),path=require('path');const SITE='/root/mtg-table';
+global.window=global;global.self=global;
+global.document={createElement:()=>({style:{},classList:{add(){},remove(){}},setAttribute(){},appendChild(){}}),querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){},body:{appendChild(){},classList:{add(){},remove(){}}}};
+global.location={href:'http://localhost/',search:'',hash:'',reload(){}};global.navigator={userAgent:'node',language:'fr'};
+const store={};global.localStorage={getItem:k=>(k in store?store[k]:null),setItem:(k,v)=>{store[k]=String(v)},removeItem:k=>{delete store[k]}};
+global.fetch=async(url)=>{const u=String(url).split('?')[0];const p=path.join(SITE,u);const txt=fs.readFileSync(p,'utf8');return{ok:true,status:200,json:async()=>JSON.parse(txt),text:async()=>txt}};
+for(const f of ['js/lib.js','js/card-types.js','js/state.js','js/rules.js','tests/harness.js']) new Function(fs.readFileSync(path.join(SITE,f),'utf8')).call(global);
+const DBF=JSON.parse(fs.readFileSync(path.join(SITE,'tests/db-forge.json'),'utf8'));
+const DBS=JSON.parse(fs.readFileSync(path.join(SITE,'tests/db-site.json'),'utf8'));
+const DB=Object.assign({},DBF); const have=new Set(Object.values(DB).map(v=>v.name));
+for(const k of Object.keys(DBS)){ const v=DBS[k]; if(!have.has(v.name)){ DB['site_'+k]=v; } }
+const by={}; for(const k of Object.keys(DB)){ by[DB[k].name]=k; const f=DB[k].name.split(' // ')[0]; if(!by[f]) by[f]=k; }
+const decks=JSON.parse(fs.readFileSync(path.join(SITE,'tests/decks-site.json'),'utf8'));
+const isC=(d)=>/Creature/.test(d.type||''); const isL=(d)=>/Land/.test(d.type||'');
+const mk=(d)=>({cards:d.cards.map(c=>({key:by[c.name]||by[c.name.split(' // ')[0]],n:c.n,cmd:!!c.cmd})).filter(x=>x.key)});
+function play(da,db_,turns){
+  const s=MT.State.create(); MT.State.addPlayer(s,'A','Micka'); MT.State.addPlayer(s,'B','Bob');
+  s.db=Object.assign({},DB); s.players.A.deck=mk(da); s.players.B.deck=mk(db_);
+  MT.State.apply(s,'A',{type:'start'},'A');
+  MT.Rules.action(s,'A',{type:'keep'}); MT.Rules.action(s,'B',{type:'keep'});
+  const errs=[], manual=new Set(); let acts=0, casts=0, lastCast=null;
+  let curStep='', done=new Set(); let stuck=0, lastSig='';
+  for(let i=0;i<6000;i++){
+    if(s.phase!=='game'||!s.turn||s.turn.n>turns) break;
+    const st=s.turn.n+':'+s.turn.step;
+    if(st!==curStep){ curStep=st; done=new Set(); }
+    if((s.choices||[]).length){ try{ H.answer(s); }catch(e){ errs.push({at:st,err:e.message}); } continue; }
+    const pid=(s.prio&&s.prio.pid)||s.turn.pid;
+    const step=s.turn.step, me=s.players[pid], hand=me.zones.hand||[];
+    try{
+      let acted=false;
+      if(s.turn.pid===pid && (step==='main1'||step==='main2')){
+        const cards=hand.map(id=>({id,d:s.db[s.cards[id].key]||{}}));
+        const cmdIds=(me.zones.command||[]);
+        for(const id of cmdIds){ if(!done.has('C'+id)){ done.add('C'+id); try{ MT.Rules.action(s,pid,{type:'cast',id},'A'); }catch(e){ errs.push({at:st,card:(s.db[s.cards[id].key]||{}).name,err:e.message}); } } }
+        const land=cards.find(x=>isL(x.d)&&!done.has('L'+x.id));
+        if(land && !done.has('LAND')){ done.add('LAND'); done.add('L'+land.id); const nm=land.d.name; lastCast=nm;
+          const n0=me.zones.hand.length; MT.Rules.action(s,pid,{type:'cast',id:land.id},'A'); if(me.zones.hand.length!==n0){ acted=true; casts++; } }
+        if(!acted){
+          const sp=cards.filter(x=>!isL(x.d)&&!done.has(x.id)).sort((a,b)=>(a.d.cmc||0)-(b.d.cmc||0));
+          let cnt=0;
+          for(const x of sp){ if(cnt>=3) break; done.add(x.id); const n0=me.zones.hand.length; lastCast=x.d.name;
+            try{ MT.Rules.action(s,pid,{type:'cast',id:x.id},'A'); }catch(e){ errs.push({at:st,card:x.d.name,err:e.message}); }
+            if(me.zones.hand.length!==n0){ acted=true; casts++; cnt++; } }
+        }
+      } else if(step==='bcombat' && s.turn.pid===pid && !s.combat){
+        const mine=me.zones.battlefield.filter(id=>{const c=s.cards[id]; return isC(s.db[c.key]||{})&&!c.tapped&&!c.sick;});
+        if(mine.length){ for(const id of mine){ try{ MT.Rules.action(s,pid,{type:'attack',id,def:'B'},'A'); }catch(e){ errs.push({at:st,card:(s.db[s.cards[id].key]||{}).name,err:e.message}); } } acted=mine.length>0; }
+      }
+      if(!acted) MT.Rules.action(s,pid,{type:'pass'},'A');
+    }catch(e){ errs.push({at:st,card:lastCast,err:e.message}); }
+    acts++;
+    for(const e of (s.log||[])){ if(/✋/.test(e.t||'')) manual.add(String(e.t).slice(0,150)); }
+    const sig=st+'|'+((s.stack||[]).length)+'|'+me.zones.hand.length+'|'+s.players[s.turn.pid].zones.battlefield.length;
+    if(sig===lastSig){ if(++stuck>80){ try{ MT.Rules.action(s,(s.prio&&s.prio.pid)||s.turn.pid,{type:'pass'},'A'); }catch(e){} stuck=0; } } else { stuck=0; lastSig=sig; }
+  }
+  return {errs,manual:[...manual],acts,casts,turn:s.turn?s.turn.n:null,phase:s.phase,
+    bf:{A:s.players.A.zones.battlefield.length,B:s.players.B.zones.battlefield.length},
+    life:{A:s.players.A.life,B:s.players.B.life}, poison:{A:s.players.A.poison,B:s.players.B.poison}};
+}
+const out=[];
+for(let i=0;i<decks.length;i++){
+  const a=decks[i], b=decks[(i+1)%decks.length];
+  let r; try{ r=play(a,b,22); }catch(e){ r={errs:[{err:'CRASH: '+e.message}],manual:[],casts:0}; }
+  out.push({deck:a.name,author:a.author,vs:b.name,...r});
+  console.log((r.errs.length?'ERR ':'ok  ')+a.name.slice(0,38)+' | sorts:'+r.casts+' tours:'+r.turn+' | erreurs:'+r.errs.length+' | ✋:'+(r.manual||[]).length+' | '+(r.life?('PV A/B '+r.life.A+'/'+r.life.B):'CRASH')+(r.errs[0]?(' | 1re: '+String(r.errs[0].err).slice(0,90)):''));
+}
+fs.writeFileSync(path.join(SITE,'tests/selfplay-resultat.json'), JSON.stringify(out,null,1));
+console.log('--- total erreurs:', out.reduce((n,x)=>n+x.errs.length,0), '| total ✋ distincts:', [...new Set(out.flatMap(x=>x.manual))].length);

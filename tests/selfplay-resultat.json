@@ -1,0 +1,577 @@
+[
+ {
+  "deck": "Deck Murs : Arcades, the Strategist",
+  "author": "Micka",
+  "vs": "Test 1",
+  "errs": [],
+  "manual": [],
+  "acts": 5998,
+  "casts": 6,
+  "turn": 4,
+  "phase": "game",
+  "bf": {
+   "A": 3,
+   "B": 5
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Test 1",
+  "author": "Diam",
+  "vs": "Dragon",
+  "errs": [],
+  "manual": [],
+  "acts": 312,
+  "casts": 16,
+  "turn": 23,
+  "phase": "game",
+  "bf": {
+   "A": 5,
+   "B": 3
+  },
+  "life": {
+   "A": 16,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Dragon",
+  "author": "Ali’",
+  "vs": "Kratos God Of War",
+  "errs": [],
+  "manual": [],
+  "acts": 5998,
+  "casts": 8,
+  "turn": 6,
+  "phase": "game",
+  "bf": {
+   "A": 1,
+   "B": 5
+  },
+  "life": {
+   "A": 18,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Kratos God Of War",
+  "author": "Thony",
+  "vs": "Brago",
+  "errs": [],
+  "manual": [],
+  "acts": 5998,
+  "casts": 6,
+  "turn": 5,
+  "phase": "game",
+  "bf": {
+   "A": 4,
+   "B": 3
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Brago",
+  "author": "Yuuki",
+  "vs": "Jace",
+  "errs": [],
+  "manual": [],
+  "acts": 5998,
+  "casts": 8,
+  "turn": 8,
+  "phase": "game",
+  "bf": {
+   "A": 1,
+   "B": 7
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Jace",
+  "author": "Yuuki",
+  "vs": "Tinybones - Discard",
+  "errs": [],
+  "manual": [],
+  "acts": 5998,
+  "casts": 8,
+  "turn": 6,
+  "phase": "game",
+  "bf": {
+   "A": 3,
+   "B": 4
+  },
+  "life": {
+   "A": 19,
+   "B": 21
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Tinybones - Discard",
+  "author": "Micka",
+  "vs": "Captain América",
+  "errs": [],
+  "manual": [],
+  "acts": 5998,
+  "casts": 10,
+  "turn": 9,
+  "phase": "game",
+  "bf": {
+   "A": 4,
+   "B": 8
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Captain América",
+  "author": "Micka",
+  "vs": "Solo Leveling : Sefris",
+  "errs": [],
+  "manual": [],
+  "acts": 5999,
+  "casts": 14,
+  "turn": 7,
+  "phase": "game",
+  "bf": {
+   "A": 7,
+   "B": 6
+  },
+  "life": {
+   "A": 20,
+   "B": 18
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Solo Leveling : Sefris",
+  "author": "Micka",
+  "vs": "Kelsien - Dégâts Mortels",
+  "errs": [],
+  "manual": [],
+  "acts": 5998,
+  "casts": 14,
+  "turn": 7,
+  "phase": "game",
+  "bf": {
+   "A": 8,
+   "B": 5
+  },
+  "life": {
+   "A": 18,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Kelsien - Dégâts Mortels",
+  "author": "Micka",
+  "vs": "Pokémon : Dragons",
+  "errs": [],
+  "manual": [],
+  "acts": 6000,
+  "casts": 16,
+  "turn": 10,
+  "phase": "game",
+  "bf": {
+   "A": 7,
+   "B": 9
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Pokémon : Dragons",
+  "author": "Micka",
+  "vs": "Jin Sakai",
+  "errs": [],
+  "manual": [],
+  "acts": 6000,
+  "casts": 6,
+  "turn": 5,
+  "phase": "game",
+  "bf": {
+   "A": 3,
+   "B": 3
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Jin Sakai",
+  "author": "Micka",
+  "vs": "Killian, mentor décisif",
+  "errs": [],
+  "manual": [],
+  "acts": 6000,
+  "casts": 12,
+  "turn": 8,
+  "phase": "game",
+  "bf": {
+   "A": 3,
+   "B": 6
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Killian, mentor décisif",
+  "author": "Micka",
+  "vs": "Nin, l'artiste en souffrances",
+  "errs": [],
+  "manual": [],
+  "acts": 6000,
+  "casts": 11,
+  "turn": 8,
+  "phase": "game",
+  "bf": {
+   "A": 3,
+   "B": 5
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Nin, l'artiste en souffrances",
+  "author": "Micka",
+  "vs": "Tantine Ool : -1/-1",
+  "errs": [],
+  "manual": [],
+  "acts": 5998,
+  "casts": 11,
+  "turn": 7,
+  "phase": "game",
+  "bf": {
+   "A": 5,
+   "B": 4
+  },
+  "life": {
+   "A": 20,
+   "B": 18
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Tantine Ool : -1/-1",
+  "author": "Micka",
+  "vs": "Roi des rats - Tribal rat",
+  "errs": [],
+  "manual": [],
+  "acts": 5999,
+  "casts": 14,
+  "turn": 8,
+  "phase": "game",
+  "bf": {
+   "A": 3,
+   "B": 8
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Roi des rats - Tribal rat",
+  "author": "Micka",
+  "vs": "Edea, Possessed Sorceress",
+  "errs": [],
+  "manual": [],
+  "acts": 5997,
+  "casts": 9,
+  "turn": 8,
+  "phase": "game",
+  "bf": {
+   "A": 6,
+   "B": 4
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Edea, Possessed Sorceress",
+  "author": "Micka",
+  "vs": "Rivaz of the claw",
+  "errs": [],
+  "manual": [],
+  "acts": 5994,
+  "casts": 9,
+  "turn": 13,
+  "phase": "game",
+  "bf": {
+   "A": 2,
+   "B": 7
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Rivaz of the claw",
+  "author": "Drakrys",
+  "vs": "Arachne, fille d'Ungoliant",
+  "errs": [],
+  "manual": [],
+  "acts": 5996,
+  "casts": 16,
+  "turn": 9,
+  "phase": "game",
+  "bf": {
+   "A": 8,
+   "B": 4
+  },
+  "life": {
+   "A": 18,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Arachne, fille d'Ungoliant",
+  "author": "Yuuki",
+  "vs": "Liesa",
+  "errs": [],
+  "manual": [],
+  "acts": 5999,
+  "casts": 12,
+  "turn": 8,
+  "phase": "game",
+  "bf": {
+   "A": 3,
+   "B": 5
+  },
+  "life": {
+   "A": 21,
+   "B": 18
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Liesa",
+  "author": "Yuuki",
+  "vs": "Galea, Kindler of Hope",
+  "errs": [],
+  "manual": [],
+  "acts": 6000,
+  "casts": 7,
+  "turn": 5,
+  "phase": "game",
+  "bf": {
+   "A": 5,
+   "B": 2
+  },
+  "life": {
+   "A": 20,
+   "B": 21
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Galea, Kindler of Hope",
+  "author": "Drakrys",
+  "vs": "Yuriko*",
+  "errs": [],
+  "manual": [],
+  "acts": 5999,
+  "casts": 7,
+  "turn": 6,
+  "phase": "game",
+  "bf": {
+   "A": 1,
+   "B": 6
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Yuriko*",
+  "author": "Thony",
+  "vs": "Kadina, sorcière ondoyante - Tribal mue",
+  "errs": [],
+  "manual": [],
+  "acts": 6000,
+  "casts": 7,
+  "turn": 5,
+  "phase": "game",
+  "bf": {
+   "A": 4,
+   "B": 3
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Kadina, sorcière ondoyante - Tribal mue",
+  "author": "Micka",
+  "vs": "Juri, maître de la Revue",
+  "errs": [],
+  "manual": [],
+  "acts": 6000,
+  "casts": 13,
+  "turn": 8,
+  "phase": "game",
+  "bf": {
+   "A": 5,
+   "B": 7
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Juri, maître de la Revue",
+  "author": "Micka",
+  "vs": "Coquefoyer, la Semence de monde",
+  "errs": [],
+  "manual": [],
+  "acts": 5994,
+  "casts": 7,
+  "turn": 13,
+  "phase": "game",
+  "bf": {
+   "A": 5,
+   "B": 2
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Coquefoyer, la Semence de monde",
+  "author": "Micka",
+  "vs": "Deck Murs : Arcades, the Strategist",
+  "errs": [],
+  "manual": [],
+  "acts": 6000,
+  "casts": 15,
+  "turn": 10,
+  "phase": "game",
+  "bf": {
+   "A": 5,
+   "B": 8
+  },
+  "life": {
+   "A": 20,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ }
+]
