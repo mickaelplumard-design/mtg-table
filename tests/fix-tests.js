@@ -2676,5 +2676,19 @@ t('Killian : sort ciblant une créature moins cher de {2}', () => {
   return H.zone(s, mur) !== 'hand' ? true : `sort non lancé (reste en main, coût {1}{B}{B} non réduit)`;
 });
 
+// 201. Zirda : la réduction ne descend pas sous un mana
+t('Zirda : {1} ne devient pas gratuit', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Zirda, the Dawnwaker'), 'battlefield');
+  const ng = H.add(s, 'A', k('Nesting Grounds'), 'battlefield');
+  // capacité n°2 de Nesting Grounds = « {1}, {T} : déplacer un marqueur »
+  H.act(s, 'A', { type: 'activate', id: ng, idx: 1 });
+  const refuse = !/active Nesting Grounds/.test(H.log(s, 3).join(' | '));
+  const l1 = H.add(s, 'A', k('Swamp'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l1 });
+  H.act(s, 'A', { type: 'activate', id: ng, idx: 1 });
+  const accepte = /active Nesting Grounds/.test(H.log(s, 6).join(' | '));
+  return refuse && accepte ? true : `sans mana refusé=${refuse} (attendu vrai), avec mana=${accepte}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
