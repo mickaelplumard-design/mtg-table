@@ -1,25 +1,15 @@
 [
  {
   "name": "Damping Sphere",
-  "why": [
-   "ProduceC: api ReplaceMana",
-   "X: api undefined",
-   "NonStackingEffect: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Grafdigger's Cage",
-  "why": [
-   "NonStackingEffect: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Helm of Obedience",
-  "why": [
-   "DBCleanBeforeRepeat: svar CountSVar",
-   "DBMill: svar CountSVar",
-   "DBAccumulateX: svar CountSVar"
-  ]
+  "why": []
  },
  {
   "name": "Pithing Needle",
@@ -27,9 +17,7 @@
  },
  {
   "name": "Tangle Wire",
-  "why": [
-   "TrigChooseToTap: param Tap.Tapper"
-  ]
+  "why": []
  },
  {
   "name": "Vexing Bauble",
@@ -37,61 +25,39 @@
  },
  {
   "name": "Weathered Runestone",
-  "why": [
-   "NonStackingEffect: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Winter Moon",
-  "why": [
-   "NonStackingEffect: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Chains of Mephistopheles",
-  "why": [
-   "DiscardOne: param Discard.Mandatory"
-  ]
+  "why": []
  },
  {
   "name": "The Master of Lake-town",
-  "why": [
-   "TrigDraw: qte PlayerCountPlayers$HasPropertyHasCardsInGraveyard_Card_GE7"
-  ]
+  "why": []
  },
  {
   "name": "Word of Command",
-  "why": [
-   "DBChoose: param Effect.EffectOwner",
-   "DBManaLandOnlyEffect: param Effect.EffectOwner",
-   "DBLimitMana: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Massacre",
-  "why": [
-   "X: api undefined",
-   "Y: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Khan, Vengeful Heart",
-  "why": [
-   "TrigDraw: cout Draw.Sac<1/Creature.Other;Artifact.Other/another creature or artifact>"
-  ]
+  "why": []
  },
  {
   "name": "Melira, Sylvok Outcast",
-  "why": [
-   "Sac: api undefined",
-   "PlayMain1: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Chain of Smog",
-  "why": [
-   "DBCopy: def Parent"
-  ]
+  "why": []
  },
  {
   "name": "Raphael's Technique",
@@ -99,40 +65,27 @@
  },
  {
   "name": "Agitator Ant",
-  "why": [
-   "DBChoice: param ChooseCard.MinAmount"
-  ]
+  "why": []
  },
  {
   "name": "Avatar Roku, Firebender",
-  "why": [
-   "TrigMana: param Mana.CombatMana"
-  ]
+  "why": []
  },
  {
   "name": "Bothersome Quasit",
-  "why": [
-   "BuffedBy: api undefined",
-   "HasAttackEffect: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Death Kiss",
-  "why": [
-   "TrigPump: qte Double"
-  ]
+  "why": []
  },
  {
   "name": "Neheb, Dreadhorde Champion",
-  "why": [
-   "TrigDiscard: param Discard.AnyNumber"
-  ]
+  "why": []
  },
  {
   "name": "Varchild, Betrayer of Kjeldor",
-  "why": [
-   "X: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Vengeful Ancestor",
@@ -140,11 +93,7 @@
  },
  {
   "name": "Seize the Spotlight",
-  "why": [
-   "Fame: api Bookkeeping",
-   "Fortune: api Bookkeeping",
-   "DBFame: repeat Player.NotedForFame"
-  ]
+  "why": []
  },
  {
   "name": "Spectacular Showdown",
@@ -152,15 +101,11 @@
  },
  {
   "name": "Wheel of Misfortune",
-  "why": [
-   "DBLoseLife: qte Count$ChosenNumber"
-  ]
+  "why": []
  },
  {
   "name": "Repercussion",
-  "why": [
-   "TrigDamage: def TriggeredTargetController"
-  ]
+  "why": []
  },
  {
   "name": "The Wandering Emperor",
@@ -168,10 +113,7 @@
  },
  {
   "name": "Memory Deluge",
-  "why": [
-   "X: api undefined",
-   "AINoCopy: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Staff of the Storyteller",
@@ -179,27 +121,19 @@
  },
  {
   "name": "Infinite Coursework",
-  "why": [
-   "AttachAILogic: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Dead of Winter",
-  "why": [
-   "X: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "The Soul Stone",
-  "why": [
-   "PlayMain1: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Bandit's Talent",
-  "why": [
-   "TrigDiscard: param Discard.UnlessType"
-  ]
+  "why": []
  },
  {
   "name": "Illusionist's Bracers",
@@ -211,42 +145,27 @@
  },
  {
   "name": "Kelsien, the Plague",
-  "why": [
-   "X: api undefined",
-   "DBDelayedTrigger: différé ChangesZone"
-  ]
+  "why": []
  },
  {
   "name": "Gift of Doom",
-  "why": [
-   "AttachAILogic: api undefined",
-   "DBAttach: param Attach.Choices"
-  ]
+  "why": []
  },
  {
   "name": "Daxos the Returned",
-  "why": [
-   "BuffedBy: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Mathas, Fiend Seeker",
-  "why": [
-   "TrigPutCounter: param Effect.ForgetCounter"
-  ]
+  "why": []
  },
  {
   "name": "Bounty Board",
-  "why": [
-   "TrigGainLife: def Player.OpponentOf TriggeredCardController"
-  ]
+  "why": []
  },
  {
   "name": "Mythos of Snapdax",
-  "why": [
-   "YouChoose: param ChooseCard.ChooseEach",
-   "AllChoose: param ChooseCard.ConditionManaNotSpent"
-  ]
+  "why": []
  },
  {
   "name": "Hunter's Blowgun",
@@ -254,10 +173,7 @@
  },
  {
   "name": "Rune of Mortality",
-  "why": [
-   "AttachAILogic: api undefined",
-   "RuneMortalityST: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Shay Cormac",
@@ -265,18 +181,11 @@
  },
  {
   "name": "Vorpal Sword",
-  "why": [
-   "DBAddSVar: param Animate.sVars",
-   "MustBeBlocked: api undefined",
-   "TrigDamageDone: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Iymrith, Desert Doom",
-  "why": [
-   "X: api undefined",
-   "Difference: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Dragonlord Ojutai",
@@ -284,28 +193,19 @@
  },
  {
   "name": "Zurgo and Ojutai",
-  "why": [
-   "TrigDig: param ChangeZone.ChooseFromDefined"
-  ]
+  "why": []
  },
  {
   "name": "Donna Noble",
-  "why": [
-   "X: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Blazing Sunsteel",
-  "why": [
-   "Y: api undefined",
-   "X: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Screaming Nemesis",
-  "why": [
-   "TrigDamage: param DealDamage.RememberDamaged"
-  ]
+  "why": []
  },
  {
   "name": "Edea, Possessed Sorceress",
@@ -313,15 +213,11 @@
  },
  {
   "name": "Chaos Shrine's Black Crystal",
-  "why": [
-   "TrigReturn: r13"
-  ]
+  "why": []
  },
  {
   "name": "Garland, Royal Kidnapper",
-  "why": [
-   "TrigEffect: param Effect.ImprintCards"
-  ]
+  "why": []
  },
  {
   "name": "Geyadrone Dihada",
@@ -329,70 +225,43 @@
  },
  {
   "name": "Gogo, Master of Mimicry",
-  "why": [
-   "X: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Kethek, Crucible Goliath",
-  "why": [
-   "TrigSac: cout DigUntil.Sac<1/Creature.StrictlyOther/another creature>"
-  ]
+  "why": []
  },
  {
   "name": "The Beast, Deathless Prince",
-  "why": [
-   "ETBTapped: param PutCounter.ETB",
-   "DBAddCounter: param PutCounter.ETB"
-  ]
+  "why": []
  },
  {
   "name": "Nasty End",
-  "why": [
-   "AIPreference: api undefined",
-   "Y: api undefined",
-   "X: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Cavern-Hoard Dragon",
-  "why": [
-   "TrigTreasure: qte Count$Valid Artifact.ControlledBy TriggeredTarget"
-  ]
+  "why": []
  },
  {
   "name": "Deadly Tempest",
-  "why": [
-   "DBRepeat: répété: qte RememberedLKI$Valid Card.RememberedPlayerCtrl",
-   "DBLoseLife: qte RememberedLKI$Valid Card.RememberedPlayerCtrl",
-   "X: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Lion Sash",
-  "why": [
-   "X: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Soul Partition",
-  "why": [
-   "DBEffect: effet statique Continuous",
-   "MayPlay: api undefined",
-   "CostsMore: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Oubliette",
-  "why": [
-   "TrigPhaseOut: param Phases.WontPhaseInNormal"
-  ]
+  "why": []
  },
  {
   "name": "Extinction Event",
-  "why": [
-   "DBExile: filtre Creature.cmcChosenEvenOdd"
-  ]
+  "why": []
  },
  {
   "name": "Feywild Caretaker",
@@ -400,65 +269,39 @@
  },
  {
   "name": "Imoen, Mystic Trickster",
-  "why": [
-   "X: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Careful Cultivation",
-  "why": [
-   "AttachAITgts: api undefined",
-   "AttachAILogic: api undefined",
-   "ABManaGG: cout Mana.T"
-  ]
+  "why": []
  },
  {
   "name": "Find the Path",
-  "why": [
-   "AttachAILogic: api undefined",
-   "ABMana: cout Mana.T"
-  ]
+  "why": []
  },
  {
   "name": "Rune of Might",
-  "why": [
-   "AttachAILogic: api undefined",
-   "RuneMightST: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Staggering Insight",
-  "why": [
-   "AttachAILogic: api undefined",
-   "TriggerDamageDone: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Swift Reconfiguration",
-  "why": [
-   "AttachAITgts: api undefined",
-   "AttachAILogic: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Tome of Legends",
-  "why": [
-   "HasAttackEffect: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Trailblazer's Torch",
-  "why": [
-   "TrigDamage: filtre Creature.blockingEquipped"
-  ]
+  "why": []
  },
  {
   "name": "Ellywick Tumblestrum",
-  "why": [
-   "IsLegendary: api undefined",
-   "STOverrun: api undefined",
-   "X: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Arcane Adaptation",
@@ -470,55 +313,35 @@
  },
  {
   "name": "Midnight Clock",
-  "why": [
-   "TrigChangeAll: r12"
-  ]
+  "why": []
  },
  {
   "name": "Cephalid Facetaker",
-  "why": [
-   "TrigClone: param Clone.SetPower"
-  ]
+  "why": []
  },
  {
   "name": "Mercurial Spelldancer",
-  "why": [
-   "TrigDelayTrig: cout DelayedTrigger.SubCounter<2/OIL>"
-  ]
+  "why": []
  },
  {
   "name": "Orochi Soul-Reaver",
-  "why": [
-   "TrigTreasure: def ValidLibrary Card.TopLibrary+ControlledBy TriggeredTarget"
-  ]
+  "why": []
  },
  {
   "name": "Secrets of the Golden City",
-  "why": [
-   "X: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Thieving Amalgam",
-  "why": [
-   "TrigManifest: def ValidLibrary Card.TopLibrary+ControlledBy TriggeredPlayer"
-  ]
+  "why": []
  },
  {
   "name": "Become Anonymous",
-  "why": [
-   "DBExileTopCard: param Dig.NoLooking",
-   "ExileAll: param Cloak.Tapped",
-   "DBCloak: param Cloak.Tapped"
-  ]
+  "why": []
  },
  {
   "name": "Vesuvan Shapeshifter",
-  "why": [
-   "DBCopy: param Clone.AddTriggers",
-   "VesShapeUpkeepTrig: api undefined",
-   "VesShapeTurn: état TurnFaceDown"
-  ]
+  "why": []
  },
  {
   "name": "Dream Chisel",
@@ -526,76 +349,47 @@
  },
  {
   "name": "Ghastly Conscription",
-  "why": [
-   "DBManifest: param Manifest.DefinedPlayer"
-  ]
+  "why": []
  },
  {
   "name": "Etrata, Deadly Fugitive",
-  "why": [
-   "TrigCloak: def ValidLibrary Card.TopLibrary+OwnedBy TriggeredTarget"
-  ]
+  "why": []
  },
  {
   "name": "Ixidron",
-  "why": [
-   "TrigTurnFaceDown: état TurnFaceDown",
-   "X: api undefined",
-   "NeedsToPlay: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Printlifter Ooze",
-  "why": [
-   "TrigToken: param Token.WithCountersType"
-  ]
+  "why": []
  },
  {
   "name": "Kadena's Silencer",
-  "why": [
-   "TrigCounter: def ValidStack Activated.OppCtrl,Triggered.OppCtrl"
-  ]
+  "why": []
  },
  {
   "name": "Panoptic Projektor",
-  "why": [
-   "ReduceCost: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Vivien, Champion of the Wilds",
-  "why": [
-   "DBEffect: effet statique Continuous",
-   "STPlay: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Brine Elemental",
-  "why": [
-   "TrigSkipUntap: sauter Untap"
-  ]
+  "why": []
  },
  {
   "name": "Gut, True Soul Zealot",
-  "why": [
-   "TrigToken: cout Token.Sac<1/Creature.Other;Artifact/another creature or an artifact>"
-  ]
+  "why": []
  },
  {
   "name": "Bloodsoaked Champion",
-  "why": [
-   "RaidTest: api undefined",
-   "DiscardMe: api undefined",
-   "SacMe: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Cult Conscript",
-  "why": [
-   "X: api undefined",
-   "DiscardMe: api undefined",
-   "SacMe: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Urza's Bauble",
@@ -603,9 +397,7 @@
  },
  {
   "name": "Seasoned Pyromancer",
-  "why": [
-   "TrigDiscard: qte Remembered$Valid Card.nonLand"
-  ]
+  "why": []
  },
  {
   "name": "Fatal Grudge",
@@ -613,16 +405,10 @@
  },
  {
   "name": "Rite of Consumption",
-  "why": [
-   "DBGainLife: qte Count$TotalDamageDoneByThisTurn",
-   "X: api undefined",
-   "Y: api undefined"
-  ]
+  "why": []
  },
  {
   "name": "Lord Windgrace",
-  "why": [
-   "DBToken: jeton g_2_2_cat_warrior_forestwalk"
-  ]
+  "why": []
  }
 ]

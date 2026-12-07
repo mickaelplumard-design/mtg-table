@@ -1,0 +1,1032 @@
+[
+ {
+  "name": "Damping Sphere",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 1,
+  "hasSc": true
+ },
+ {
+  "name": "Grafdigger's Cage",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 1,
+  "hasSc": true
+ },
+ {
+  "name": "Helm of Obedience",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Pithing Needle",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Tangle Wire",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Vexing Bauble",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Weathered Runestone",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 1,
+  "hasSc": true
+ },
+ {
+  "name": "Winter Moon",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Chains of Mephistopheles",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 1,
+  "hasSc": true
+ },
+ {
+  "name": "The Master of Lake-town",
+  "trigTotal": 2,
+  "trigForge": 2,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Word of Command",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Massacre",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Khan, Vengeful Heart",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Melira, Sylvok Outcast",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 4,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Chain of Smog",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Raphael's Technique",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Agitator Ant",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Avatar Roku, Firebender",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Bothersome Quasit",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Death Kiss",
+  "trigTotal": 2,
+  "trigForge": 2,
+  "actTotal": 1,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Neheb, Dreadhorde Champion",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Varchild, Betrayer of Kjeldor",
+  "trigTotal": 2,
+  "trigForge": 2,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 2,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Vengeful Ancestor",
+  "trigTotal": 2,
+  "trigForge": 2,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Seize the Spotlight",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Spectacular Showdown",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Wheel of Misfortune",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Repercussion",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "The Wandering Emperor",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 3,
+  "actForge": 3,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Memory Deluge",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Staff of the Storyteller",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Infinite Coursework",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 1,
+  "hasSc": true
+ },
+ {
+  "name": "Dead of Winter",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "The Soul Stone",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 2,
+  "actForge": 1,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Bandit's Talent",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 1,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Illusionist's Bracers",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 1,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Battlemage's Bracers",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 1,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Kelsien, the Plague",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Gift of Doom",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 1,
+  "hasSc": true
+ },
+ {
+  "name": "Daxos the Returned",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Mathas, Fiend Seeker",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Bounty Board",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 2,
+  "actForge": 1,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Mythos of Snapdax",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Hunter's Blowgun",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 1,
+  "actForge": 0,
+  "stat": 3,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Rune of Mortality",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 2,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Shay Cormac",
+  "trigTotal": 2,
+  "trigForge": 1,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Vorpal Sword",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 2,
+  "actForge": 1,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Iymrith, Desert Doom",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Dragonlord Ojutai",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Zurgo and Ojutai",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Donna Noble",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Blazing Sunsteel",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 1,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Screaming Nemesis",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Edea, Possessed Sorceress",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Chaos Shrine's Black Crystal",
+  "trigTotal": 2,
+  "trigForge": 2,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Garland, Royal Kidnapper",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 2,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Geyadrone Dihada",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 3,
+  "actForge": 3,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Gogo, Master of Mimicry",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Kethek, Crucible Goliath",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "The Beast, Deathless Prince",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 1,
+  "hasSc": true
+ },
+ {
+  "name": "Nasty End",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Cavern-Hoard Dragon",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Deadly Tempest",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Lion Sash",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 3,
+  "actForge": 1,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Soul Partition",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Oubliette",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Extinction Event",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Feywild Caretaker",
+  "trigTotal": 2,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Imoen, Mystic Trickster",
+  "trigTotal": 1,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Careful Cultivation",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Find the Path",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Rune of Might",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 2,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Staggering Insight",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Swift Reconfiguration",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Tome of Legends",
+  "trigTotal": 2,
+  "trigForge": 2,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Trailblazer's Torch",
+  "trigTotal": 2,
+  "trigForge": 2,
+  "actTotal": 1,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Ellywick Tumblestrum",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 3,
+  "actForge": 3,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Arcane Adaptation",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Leyline of Transformation",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Midnight Clock",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 2,
+  "actForge": 1,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Cephalid Facetaker",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Mercurial Spelldancer",
+  "trigTotal": 2,
+  "trigForge": 2,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Orochi Soul-Reaver",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Secrets of the Golden City",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Thieving Amalgam",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Become Anonymous",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Vesuvan Shapeshifter",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 1,
+  "hasSc": true
+ },
+ {
+  "name": "Dream Chisel",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Ghastly Conscription",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Etrata, Deadly Fugitive",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Ixidron",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Printlifter Ooze",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Kadena's Silencer",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Panoptic Projektor",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Vivien, Champion of the Wilds",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 2,
+  "actForge": 2,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Brine Elemental",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Gut, True Soul Zealot",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Bloodsoaked Champion",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 1,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Cult Conscript",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 0,
+  "repl": 1,
+  "hasSc": true
+ },
+ {
+  "name": "Urza's Bauble",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Seasoned Pyromancer",
+  "trigTotal": 1,
+  "trigForge": 1,
+  "actTotal": 1,
+  "actForge": 1,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Fatal Grudge",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Rite of Consumption",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 0,
+  "actForge": 0,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ },
+ {
+  "name": "Lord Windgrace",
+  "trigTotal": 0,
+  "trigForge": 0,
+  "actTotal": 3,
+  "actForge": 3,
+  "stat": 0,
+  "repl": 0,
+  "hasSc": true
+ }
+]

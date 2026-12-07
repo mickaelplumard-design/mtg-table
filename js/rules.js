@@ -10209,6 +10209,12 @@
     const spRef = sc && sc.abil.filter((p) => p.SP).length === 1 ? 'A#' + sc.abil.findIndex((p) => p.SP) : null;
     // ce que Forge ne décrit pas (coût alternatif, tempête…) reste « à la main »
     const left = (ref, desc, items) => (fgOk(ref) ? fgLeft(sc, ref, desc, items) : items);
+    // Carte entièrement pilotée par son script Forge (tous ses déclencheurs et capacités acceptés) :
+    // le texte Oracle n'est jamais lu, ses fragments ne sont donc pas des manques.
+    const fgDriven = sc && (i.trig.length + i.acts.length > 0
+      ? i.trig.every((t) => t.fgx && fgOk(t.fgx)) && i.acts.every((a) => a.fgx && fgOk(a.fgx))
+      : !!(spRef && fgOk(spRef)));
+    if (fgDriven) return out;
     if (/\b(Instant|Sorcery)\b/.test(i.type)) {
       const body = i.text.split('\n').filter((l) => !/^(When|Whenever|At)\b/i.test(l) && !/^[^:"]{1,90}:/.test(l) && !Object.keys(parseKw(l)).length && !parseRuleMods(l).length).join('\n');
       out.manual.push(...left(spRef, '', dry(body)));

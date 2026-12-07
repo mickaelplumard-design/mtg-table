@@ -36,12 +36,6 @@
   ]
  },
  {
-  "name": "Vexing Bauble",
-  "list": [
-   "Whenever a player casts a spell, if no mana was spent to cast it, counter that spell."
-  ]
- },
- {
   "name": "Weathered Runestone",
   "list": [
    "Nonland permanent cards in graveyards and libraries can't enter the battlefield."
@@ -72,13 +66,6 @@
    "choose a card from it",
    "you control that player until CARDNAME finishes resolving",
    "the player plays that card if able"
-  ]
- },
- {
-  "name": "Massacre",
-  "list": [
-   "if an opponent controls a Plains",
-   "you control a Swamp, you may cast CARDNAME without paying its mana cost"
   ]
  },
  {
@@ -120,12 +107,6 @@
   ]
  },
  {
-  "name": "Bothersome Quasit",
-  "list": [
-   "Goaded creatures your opponents control can't block."
-  ]
- },
- {
   "name": "Death Kiss",
   "list": [
    "[déclencheur] double its power until end of turn",
@@ -136,18 +117,6 @@
   "name": "Neheb, Dreadhorde Champion",
   "list": [
    "[déclencheur] discard any number of cards"
-  ]
- },
- {
-  "name": "Varchild, Betrayer of Kjeldor",
-  "list": [
-   "Survivors your opponents control can't block, and they can't attack you or planeswalkers you control."
-  ]
- },
- {
-  "name": "Vengeful Ancestor",
-  "list": [
-   "Whenever a goaded creature attacks, it deals 1 damage to its controller."
   ]
  },
  {
@@ -182,33 +151,9 @@
   ]
  },
  {
-  "name": "The Wandering Emperor",
-  "list": [
-   "As long as CARDNAME entered this turn, you may activate her loyalty abilities any time you could cast an instant."
-  ]
- },
- {
   "name": "Memory Deluge",
   "list": [
    "put two of them into your hand and the rest on the bottom of your library in a random order"
-  ]
- },
- {
-  "name": "Staff of the Storyteller",
-  "list": [
-   "Whenever you create one or more creature tokens, put a story counter on CARDNAME."
-  ]
- },
- {
-  "name": "Infinite Coursework",
-  "list": [
-   "Enchanted creature loses all abilities and doesn't untap during its controller's untap step."
-  ]
- },
- {
-  "name": "Dead of Winter",
-  "list": [
-   "all nonsnow creatures get -0/-0 until end of turn"
   ]
  },
  {
@@ -286,13 +231,6 @@
   ]
  },
  {
-  "name": "Rune of Mortality",
-  "list": [
-   "As long as enchanted permanent is a creature, it has deathtouch.",
-   "As long as enchanted permanent is an Equipment, it has \"Equipped creature has deathtouch.\""
-  ]
- },
- {
   "name": "Shay Cormac",
   "list": [
    "[capacité] permanents your opponents control lose hexproof, indestructible, protection, shroud, and ward until end of turn"
@@ -302,18 +240,6 @@
   "name": "Vorpal Sword",
   "list": [
    "[capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn"
-  ]
- },
- {
-  "name": "Iymrith, Desert Doom",
-  "list": [
-   "CARDNAME has ward {4} as long as it's untapped."
-  ]
- },
- {
-  "name": "Dragonlord Ojutai",
-  "list": [
-   "CARDNAME has hexproof as long as it's untapped."
   ]
  },
  {
@@ -345,28 +271,9 @@
   ]
  },
  {
-  "name": "Edea, Possessed Sorceress",
-  "list": [
-   "Whenever a creature you control but don't own dies, return it to the battlefield under its owner's control and you draw a card."
-  ]
- },
- {
   "name": "Chaos Shrine's Black Crystal",
   "list": [
    "[déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it"
-  ]
- },
- {
-  "name": "Garland, Royal Kidnapper",
-  "list": [
-   "Whenever an opponent becomes the monarch, gain control of target creature that player controls for as long as they're the monarch.",
-   "Creatures you control but don't own get +2/+2 and can't be sacrificed."
-  ]
- },
- {
-  "name": "Geyadrone Dihada",
-  "list": [
-   "Protection from permanents with corruption counters on them"
   ]
  },
  {
@@ -380,12 +287,6 @@
   "name": "Kethek, Crucible Goliath",
   "list": [
    "[déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature card with lesser mana value, put it onto the battlefield"
-  ]
- },
- {
-  "name": "The Beast, Deathless Prince",
-  "list": [
-   "Whenever a creature deals combat damage to its owner, untap CARDNAME and draw a card."
   ]
  },
  {
@@ -453,19 +354,6 @@
   ]
  },
  {
-  "name": "Find the Path",
-  "list": [
-   "Enchanted land has \"{T}: Add {G}{G}.\""
-  ]
- },
- {
-  "name": "Rune of Might",
-  "list": [
-   "As long as enchanted permanent is a creature, it gets +1/+1 and has trample.",
-   "As long as enchanted permanent is an Equipment, it has \"Equipped creature gets +1/+1 and has trample.\""
-  ]
- },
- {
   "name": "Staggering Insight",
   "list": [
    "Enchanted creature gets +1/+1 and has lifelink and \"Whenever CARDNAME deals combat damage to a player, draw a card.\""
@@ -475,12 +363,6 @@
   "name": "Swift Reconfiguration",
   "list": [
    "Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
-  ]
- },
- {
-  "name": "Tome of Legends",
-  "list": [
-   "CARDNAME enters with a page counter on it."
   ]
  },
  {
@@ -644,12 +526,6 @@
   "name": "Seasoned Pyromancer",
   "list": [
    "[déclencheur] for each nonland card discarded this way, create a 1/1 red Elemental creature token"
-  ]
- },
- {
-  "name": "Fatal Grudge",
-  "list": [
-   "each opponent chooses a permanent they control that shares a card type with the sacrificed permanent and sacrifices it"
   ]
  },
  {
