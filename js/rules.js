@@ -3225,7 +3225,7 @@
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
     ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords'],
     Effect: ['Triggers', 'StaticAbilities', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic'],
-    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
+    RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA'],
@@ -3336,7 +3336,7 @@
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
     if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
-    if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
+    if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
     if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
     { const m = base.match(/^Count\$ThisTurnCast_(.+)$/); if (m) return fgKnown(m[1]); }
@@ -3377,6 +3377,7 @@
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.gyFromBf === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
     else if (base === 'Count$CardPower' || base === 'Count$CardToughness') { const c = ctx.src; n = c ? (base.endsWith('Power') ? pt(s, c).p : pt(s, c).t) : 0; }
     else if (base === 'Count$CardManaCost') n = me ? (s.db[me.key] || {}).cmc || 0 : 0;
+    else if (base === 'Count$RememberedNumber') n = (me && me.fgSv && me.fgSv.RememberedNumber) || 0; // « RememberAmount$ True »
     else if (base === 'Count$RememberedSize' || base === 'Remembered$Amount') n = ((me && me.fgMem) || []).length;
     else if (base === 'Count$YourLifeTotal') n = s.players[you] ? s.players[you].life : 0;
     else if ((mm = base.match(/^Count\$InYour(Hand|Yard|Library)$/))) n = s.players[you] ? s.players[you].zones[{ Hand: 'hand', Yard: 'graveyard', Library: 'library' }[mm[1]]].length : 0;
@@ -3513,7 +3514,7 @@
       if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => FG_DEF.test(x.trim()) || (/^Valid(Graveyard|Hand|Exile)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
       if (p.TargetType && p.TargetType !== 'Spell') return 'r7';
-      for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin']) if (p[k] !== 'All' && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
+      for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin']) if (p[k] !== 'All' && p[k] !== 'Any' && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
       if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k))) return 'r9';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
       if (p.CounterType && !String(p.CounterType).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase()))) return 'r10'; // marqueurs mot-clé (Indestructible, Flying…)
@@ -4238,11 +4239,25 @@
         }
         case 'RemoveCounter': {
           const k = FG_CTR[p.CounterType] || String(p.CounterType || '').toLowerCase();
-          for (const c of cards('Self').filter(onBf)) {
+          // « Defined$ ReplacedTarget / Self » : on retire sur les permanents désignés (pas seulement la source)
+          // « Remove any number of counters from among permanents » (Eventide's Shadow) : le joueur choisit
+          const anyN = String(p.CounterNum || '') === 'Any';
+          if (anyN && p.Choices) {
+            const cands = all(p.Choices).filter((c) => Object.values(c.counters || {}).some((v) => v > 0));
+            if (!cands.length) break;
+            addPick(s, ctrl, `${St().cardName(s, me)} : de quel permanent retirer des marqueurs ?`, cands.map((c) => c.id),
+              { op: 'fgCtrWhich', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, me.key, null, cands.map((c) => St().cardName(s, c)));
+            return;
+          }
+          const srcs = p.Defined ? defd(p.Defined).map((o) => (o.card ? cardOf(o.card.id) : null)).filter(Boolean) : cards('Self').filter(onBf);
+          for (const c of srcs.filter(onBf)) {
             if (ctrLocked(s, c, k)) continue;
             const cur = (c.counters || {})[k] || 0; const n = Math.min(cur, p.CounterNum === 'All' ? cur : p.CounterNum ? amt('CounterNum') : 1); if (!n) continue;
             c.counters[k] = cur - n; if (!c.counters[k]) delete c.counters[k];
             if (p.RememberRemoved) ctx.removed = (ctx.removed || 0) + n;
+            if (p.RememberAmount === 'True') { // « RememberAmount$ True » puis « Count$RememberedNumber »
+              me.fgSv = Object.assign({}, me.fgSv, { RememberedNumber: ((me.fgSv || {}).RememberedNumber || 0) + n });
+            }
             L(s, ctrl, `§0 : ${n} marqueur(s) ${k} retiré(s) de §1.`, [me.key, c.key]);
           }
           break;
@@ -7979,6 +7994,33 @@
       const cr = s.cards[value]; if (!cr) return false;
       let need = o.n; for (const k of Object.keys(cr.counters || {})) { while (need > 0 && (cr.counters[k] || 0) > 0) { cr.counters[k]--; need--; } }
       L(s, ch.pid, `§0 : ${o.n} marqueur(s) retiré(s) pour lancer un sort depuis l’exil.`, [cr.key]);
+      return true;
+    }
+    if (o.op === 'fgCtrWhich') { // quel permanent, puis combien de marqueurs
+      const c = s.cards[value]; if (!c) return false;
+      const ks = Object.keys(c.counters || {}).filter((x) => (c.counters[x] || 0) > 0);
+      if (!ks.length) return false;
+      const k0 = ks[0];
+      const opts = Array.from({ length: c.counters[k0] }, (_, i) => String(i + 1));
+      addPick(s, ch.pid, `Combien de marqueurs ${k0} retirer de §0 ?`, opts,
+        { op: 'fgCtrHowMany', card: c.id, k: k0, it: o.it, srcId: o.srcId, lki: o.lki, ti: o.ti, rest: o.rest }, ch.key, null);
+      return true;
+    }
+    if (o.op === 'fgCtrHowMany') { // retirer N marqueurs, mémoriser, puis continuer (ou redemander)
+      const c = s.cards[o.card]; const n = +value;
+      if (!c || !(n > 0) || (c.counters[o.k] || 0) < n) return false;
+      c.counters[o.k] -= n; if (!c.counters[o.k]) delete c.counters[o.k];
+      const me = s.cards[o.srcId];
+      if (me) me.fgSv = Object.assign({}, me.fgSv, { RememberedNumber: ((me.fgSv || {}).RememberedNumber || 0) + n });
+      L(s, ch.pid, `${n} marqueur(s) ${o.k} retiré(s) de §0.`, [c.key]);
+      const rest = bfCards(s).filter((x) => x.id !== c.id && Object.values(x.counters || {}).some((v) => v > 0));
+      if (rest.length) { // encore des marqueurs : le joueur peut continuer ou s'arrêter
+        addPick(s, ch.pid, `${St().cardName(s, me)} : retirer d'autres marqueurs ?`, ['0'].concat(rest.map((x) => x.id)),
+          { op: 'fgCtrWhich', it: o.it, srcId: o.srcId, lki: o.lki, ti: o.ti, rest: o.rest }, ch.key, null,
+          ['Terminer'].concat(rest.map((x) => St().cardName(s, x))));
+        return true;
+      }
+      const fe = me && fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true;
     }
     if (o.op === 'fgAttach') { // aura arrivée sur le champ de bataille : choix de ce qu'elle enchante

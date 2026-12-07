@@ -3335,5 +3335,35 @@ t('Captain America : attache un équipement au début du combat', () => {
   return s.cards[eq].attachedTo === cap ? true : 'l’équipement n’est pas attaché';
 });
 
+// 243. Eventide's Shadow : retirer N marqueurs d'un permanent, piocher et perdre autant de PV
+t('Eventide\'s Shadow : retire des marqueurs choisis, pioche et perd autant de vie', () => {
+  const s = H.game(db);
+  const spell = H.add(s, 'A', k("Eventide's Shadow"), 'hand');
+  const host = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[host].counters = { '+1/+1': 3 };
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const lib0 = s.players.A.zones.library.length, life0 = s.players.A.life;
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: spell, free: true });
+  for (let i = 0; i < 20; i++) {
+    const ch = (s.choices || [])[0];
+    if (ch) {
+      let v;
+      if (/de quel permanent/i.test(String(ch.q))) v = host;
+      else if (/Combien de marqueurs/i.test(String(ch.q))) v = '2';
+      else if (/d’autres marqueurs|d'autres marqueurs/i.test(String(ch.q))) v = '0';
+      else v = (ch.options || ['0'])[0];
+      H.act(s, 'A', { type: 'choose', cid: ch.cid, value: v });
+      continue;
+    }
+    if (!(s.stack || []).length) break;
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  const left = (s.cards[host].counters || {})['+1/+1'] || 0;
+  if (left !== 1) return left + ' marqueur(s) restant(s) (1 attendu : 3 − 2)';
+  if (lib0 - s.players.A.zones.library.length !== 2) return (lib0 - s.players.A.zones.library.length) + ' carte(s) piochée(s) (2 attendues)';
+  return s.players.A.life === life0 - 2 ? true : 'vie ' + s.players.A.life + ' (' + (life0 - 2) + ' attendue)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
