@@ -1037,6 +1037,8 @@
         out.push({ scope: 'player', noGyLibCast: true }); // Grafdigger's Cage, Weathered Runestone
       } else if (/^Players can['’]t untap more than one nonbasic land during their untap steps\.?$/i.test(l)) {
         out.push({ scope: 'player', untapOneNonbasic: true }); // Winter Moon
+      } else if ((m = l.match(/^Face-down creature spells you cast cost \{(\d+)\} less to cast\.?$/i))) {
+        out.push({ scope: 'self', chiselFaceDown: +m[1] }); // Dream Chisel
       } else if (/^Enchanted creature has protection from the chosen colou?r\.?(?: This effect doesn't remove CARDNAME\.?)?$/i.test(l)) {
         out.push({ scope: 'att', kw: [], attProChosenColor: true }); // Flickering Ward
       } else if (/^Enchanted permanent is a colorless land with "\{T\}: Add \{C\}" and loses all other card types and abilities\.?$/i.test(l)) {
@@ -2501,6 +2503,11 @@
       let redFD = 0;
       for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.costLessFaceDown) redFD += st.costLessFaceDown;
       if (redFD) { const g = parseCost(cost).generic || 0; if (g > 0) { const kept = Math.max(0, g - redFD); cost = kept ? String(cost).replace('{' + g + '}', '{' + kept + '}') : String(cost).replace('{' + g + '}', ''); way.fdReduced = true; } }
+    }
+    // Dream Chisel : « Face-down creature spells you cast cost {1} less to cast » (tous les sorts face cachée)
+    if (way && way.hAlt && way.hAlt.morph && !way.fdReduced) {
+      let red = 0; for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.chiselFaceDown) red += st.chiselFaceDown;
+      if (red) { const g = parseCost(cost).generic || 0; if (g > 0) { const kept = Math.max(0, g - red); cost = kept ? String(cost).replace('{' + g + '}', '{' + kept + '}') : String(cost).replace('{' + g + '}', ''); way.fdReduced = true; } }
     }
     // Kicker : coût supplémentaire facultatif
     if (opts.kick) { const kc = kickerCost(s, c); if (kc) cost = String(cost || '') + kc.repeat(typeof opts.kick === 'number' ? Math.max(1, opts.kick) : 1); }

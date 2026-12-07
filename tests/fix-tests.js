@@ -3959,5 +3959,18 @@ t('Winter Moon : un seul terrain non-base se dégage', () => {
   return true;
 });
 
+// 277. Dream Chisel : un sort de créature face cachée coûte {1} de moins
+t('Dream Chisel : sort face cachée à {2} au lieu de {3}', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Dream Chisel'), 'battlefield');
+  const id = H.add(s, 'A', k('Grim Haruspex'), 'hand');
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 2 };
+  const ha = MT.Rules.handAlts(s, 'A', s.cards[id]) || [];
+  const mi = ha.findIndex((h) => h && h.morph);
+  if (mi < 0) return 'aucune option face cachée';
+  MT.Rules.action(s, 'A', { type: 'cast', id, hAlt: mi }, 'A');
+  return s.players.A.zones.hand.includes(id) ? 'le sort n’a pas été lancé avec 2 mana' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
