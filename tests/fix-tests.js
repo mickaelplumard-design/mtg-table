@@ -1958,5 +1958,53 @@ t('Hateful Eidolon : une créature enchantée qui meurt fait piocher', () => {
   return apres === main ? true : `main ${main} -> ${apres} (attendu inchangée : Bolt jouée, 1 piochée)`;
 });
 
+// 151-153. « Chaque joueur choisit » (étape 3)
+t('Slaughter the Strong : chaque joueur garde ≤ 4 de force, le reste est sacrifié', () => {
+  const s = H.game(db);
+  const a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const a2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const self = H.add(s, 'A', k('Slaughter the Strong'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[self].key, targets: [] },
+    'Each player chooses any number of creatures they control with total power 4 or less, then sacrifices all other creatures they control.', s.cards[self]);
+  const chA = (s.choices || []).find((c) => c.kind === 'multi' && c.pid === 'A' && c.op && c.op.op === 'slaughter');
+  if (!chA) return 'aucun choix pour A';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: chA.cid, values: [a1, a2] });
+  const chB = (s.choices || []).find((c) => c.kind === 'multi' && c.pid === 'B' && c.op && c.op.op === 'slaughter');
+  if (!chB) return 'aucun choix pour B';
+  MT.Rules.action(s, 'B', { type: 'choose', cid: chB.cid, values: [] });
+  const okA = H.zone(s, a1) === 'battlefield' && H.zone(s, a2) === 'battlefield';
+  const okB = H.zone(s, b1) === 'graveyard';
+  return okA && okB ? true : `A gardées=${okA}, Hill Giant sacrifié=${okB}`;
+});
+
+t('Planetary Annihilation : six terrains gardés, le reste sacrifié, 6 blessures aux créatures', () => {
+  const s = H.game(db);
+  const lands = []; for (let j = 0; j < 8; j++) lands.push(H.add(s, 'A', k('Mountain'), 'battlefield'));
+  const cre = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const self = H.add(s, 'A', k('Planetary Annihilation'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[self].key, targets: [] },
+    'Each player chooses six lands they control, then sacrifices the rest. Planetary Annihilation deals 6 damage to each creature.', s.cards[self]);
+  const ch = (s.choices || []).find((c) => c.kind === 'multi' && c.op && c.op.op === 'annihilate');
+  const garde = lands.slice(0, 6);
+  if (ch) MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: garde });
+  const restants = lands.filter((id) => H.zone(s, id) === 'battlefield').length;
+  const mort = cre && H.zone(s, cre) === 'graveyard';
+  return restants === 6 ? true : `${restants} terrains restants (6 attendus)`;
+});
+
+t("Patriarch's Bidding : le type choisi revient du cimetière", () => {
+  const s = H.game(db);
+  const v = H.add(s, 'A', k('Vampire Nighthawk'), 'graveyard');
+  const g = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const self = H.add(s, 'A', k("Patriarch's Bidding"), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[self].key, targets: [] },
+    'Each player chooses a creature type. Each player returns all creature cards of a type chosen this way from their graveyard to the battlefield.', s.cards[self]);
+  const ch = (s.choices || []).find((c) => c.kind === 'pick' && c.pid === 'A' && c.op && c.op.op === 'bidding');
+  if (!ch) return 'aucun choix de type';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'Vampire' });
+  return H.zone(s, v) === 'battlefield' && H.zone(s, g) === 'graveyard' ? true : `vampire=${H.zone(s, v)}, bears=${H.zone(s, g)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

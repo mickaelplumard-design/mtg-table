@@ -4161,6 +4161,38 @@
     const creaturesOf = (pid) => bfCards(s).filter((c) => isCreature(s.db, c) && (!pid || c.ctrl === pid));
     const self = () => (src && zoneOf(s, src.id) === 'battlefield' ? src : null);
     const reason = `effet de ${St().cardName(s, src || { key: it.key })}`;
+    // Planetary Annihilation : chaque joueur garde six terrains, sacrifie les autres, puis 6 blessures à chaque créature
+    if (/^each player chooses six lands they control,? then sacrifices the rest/i.test(String(text || '').replace(/\s*·\s*/g, ' then ').trim())) {
+      for (const q of s.order) {
+        const lands = bfCards(s).filter((c) => c.ctrl === q && isType(s.db, c, 'Land'));
+        if (lands.length <= 6) continue;
+        addMulti(s, q, `Choisis six terrains à garder : les autres seront sacrifiés.`,
+          lands.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })), { op: 'annihilate', n: 6 }, src ? src.key : null);
+      }
+      for (const cc of bfCards(s).filter((c) => isCreature(s.db, c))) dealDamage(s, src, ctrl, { id: cc.id }, 6);
+      L(s, ctrl, `${St().cardName(s, src || { key: it.key })} : 6 blessures à chaque créature.`, src ? [src.key] : []);
+      return;
+    }
+    // Slaughter the Strong : chaque joueur garde des créatures pour une force totale ≤ 4, puis sacrifie les autres
+    if (/^each player chooses any number of creatures they control with total power 4 or less, then sacrifices all other creatures they control\.?$/i.test(String(text || '').trim())) {
+      for (const q of s.order) {
+        const cre = bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c));
+        if (!cre.length) continue;
+        addMulti(s, q, `Force totale ≤ 4 : garde les créatures de ton choix, les autres seront sacrifiées.`,
+          cre.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })), { op: 'slaughter' }, ctrl && (src ? src.key : null));
+      }
+      return;
+    }
+    // Patriarch's Bidding : chaque joueur choisit un type de créature, puis récupère ses cartes de ce type
+    if (/^each player chooses a creature type\./i.test(String(text || '').trim()) && /of a type chosen this way from their graveyard/i.test(String(text || ''))) {
+      for (const q of s.order) {
+        const gy = s.players[q].zones.graveyard.filter((id) => s.cards[id] && isCreature(s.db, s.cards[id]));
+        const types = [...new Set(gy.flatMap((id) => String(info(s.db, s.cards[id]).type || '').split(/\s+—\s+/)[1] ? String(info(s.db, s.cards[id]).type).split(/\s+—\s+/)[1].split(/\s+/).filter((x) => /^[A-Z]/.test(x)) : []))];
+        if (!types.length) continue;
+        addPick(s, q, `Choisis un type de créature : tes cartes de créature de ce type dans ton cimetière reviendront sur le champ de bataille.`, types, { op: 'bidding' }, src ? src.key : null, 0, types);
+      }
+      return;
+    }
     // Tergrid : « … , you may put that card from a graveyard onto the battlefield under your control » — la carte du déclencheur
     if (/^you may put that card from a graveyard onto the battlefield under your control\.?\s*$/i.test(String(text || '').trim())) {
       const cc = it.ctxId ? s.cards[it.ctxId] : null;
@@ -6557,6 +6589,26 @@
       return;
     }
     const o = ch.op || {};
+    if (o.op === 'slaughter') { // Slaughter the Strong : garder des créatures (force totale ≤ 4), sacrifier les autres
+      const keep = new Set((values || []).filter((v) => s.cards[v]));
+      let tot = 0; for (const id of keep) { const cc = s.cards[id]; if (cc && cc.ctrl === ch.pid && isCreature(s.db, cc)) tot += pt(s, cc).p; }
+      if (tot > 4) {
+        warn(s, ch.pid, `Force totale ${tot} : il faut 4 ou moins.`, []);
+        addMulti(s, ch.pid, ch.q, ch.items.map((x) => Object.assign({}, x, { sel: false })), ch.op, ch.key);
+        return;
+      }
+      const gone = bfCards(s).filter((cc) => cc.ctrl === ch.pid && isCreature(s.db, cc) && !keep.has(cc.id));
+      for (const cc of gone) { St().moveCard(s, ch.pid, cc.id, { zone: 'graveyard' }, true); L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0.`, [cc.key]); }
+      if (!gone.length) L(s, ch.pid, `${pn(s, ch.pid)} ne sacrifie aucune créature.`, []);
+      return;
+    }
+    if (o.op === 'annihilate') { // Planetary Annihilation : six terrains gardés, les autres sacrifiés
+      const keep = new Set((values || []).filter((v) => s.cards[v] && s.cards[v].ctrl === ch.pid && isType(s.db, s.cards[v], 'Land')));
+      if (keep.size > (o.n || 6)) { warn(s, ch.pid, `Six terrains au maximum.`, []); addMulti(s, ch.pid, ch.q, ch.items.map((x) => Object.assign({}, x, { sel: false })), ch.op, ch.key); return; }
+      const gone = bfCards(s).filter((cc) => cc.ctrl === ch.pid && isType(s.db, cc, 'Land') && !keep.has(cc.id));
+      for (const cc of gone) { St().moveCard(s, ch.pid, cc.id, { zone: 'graveyard' }, true); L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0.`, [cc.key]); }
+      return;
+    }
     if (o.op === 'support') { // Soutien N : un marqueur +1/+1 par créature choisie
       const picked = values.filter((x) => ch.items.some((y) => y.v === x)).slice(0, o.n);
       for (const v of picked) { const c = s.cards[v]; if (c && isCreature(s.db, c)) { addCtr(s, c, '+1/+1', 1); L(s, ch.pid, `${pn(s, ch.pid)} met un marqueur +1/+1 sur §0 (soutien).`, [c.key]); } }
@@ -6672,6 +6724,14 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'bidding') { // Patriarch's Bidding : le type choisi revient du cimetière
+      const ty = String(value || '');
+      const gy = s.players[ch.pid].zones.graveyard.filter((id) => s.cards[id] && isCreature(s.db, s.cards[id])
+        && new RegExp('\\b' + ty.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(String(info(s.db, s.cards[id]).type || '')));
+      for (const id of gy) { St().moveCard(s, ch.pid, id, { zone: 'battlefield' }, true); }
+      L(s, ch.pid, `${pn(s, ch.pid)} choisit « ${ty} »${gy.length ? ' : ' + gy.length + ' carte(s) reviennent du cimetière' : ' (aucune carte de ce type)'}.`, gy.map((id) => s.cards[id].key));
+      return;
+    }
     if (o.op === 'sacrificeOr') { // Acererak : sacrifier une créature, sinon jeton Zombie pour l'adversaire
       if (yes) addChoice(s, o.pid, 'sacrifice', 1, null, 'créature à sacrifier pour éviter le jeton Zombie');
       else { makeTokens(s, o.ctrl, o.tok, 1); L(s, o.ctrl, `${pn(s, o.pid)} ne sacrifie rien : jeton Zombie 2/2 pour ${pn(s, o.ctrl)}.`, []); }
