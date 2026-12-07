@@ -942,6 +942,8 @@
     drawArrows();
     if (modal && !modal.static) renderModal();
     autoUI();
+    // La fenêtre des cibles s'ouvre d'elle-même dès qu'un choix de cible est en attente
+    if (targeting && !modal && targeting.list.length < targeting.n) openModal({ type: 'targets' });
     // Le bandeau de l'adversaire vit dans la même bande que le mien, à sa droite
     { const mb = document.querySelector('.board.me'); const ob = document.querySelector('.board.opp > .bhead');
       if (mb && ob && ob.parentElement !== mb) { ob.classList.add('oppband'); mb.appendChild(ob); } }
@@ -2568,9 +2570,13 @@
       const hasTy = (id, t) => new RegExp('\\b' + t + '\\b', 'i').test(tyOf(id));
       const TYL = [['Creature', 'Créatures'], ['Artifact', 'Artefacts'], ['Enchantment', 'Enchantements'], ['Land', 'Terrains'],
         ['Planeswalker', 'Planeswalkers'], ['Battle', 'Batailles'], ['Instant', 'Éphémères'], ['Sorcery', 'Rituels']];
-      const csF = cs.filter((x) => (!modal.tTy || modal.tTy === 'valid' || hasTy(x.id, modal.tTy)) && (!modal.tCtrl || V.cards[x.id].ctrl === modal.tCtrl));
+      const csF = csQ.filter((x) => (!modal.tTy || modal.tTy === 'valid' || hasTy(x.id, modal.tTy)) && (!modal.tCtrl || V.cards[x.id].ctrl === modal.tCtrl));
       const ctrls = [...new Set(cs.map((x) => V.cards[x.id].ctrl))];
-      const chips = cs.length ? `<div class="lib-bar"><button class="small ${!modal.tTy || modal.tTy === 'valid' ? 'primary' : 'ghost'}" data-tta="valid">✓ Valides (${cs.length})</button>` +
+      const qq = String(modal.tq || '').toLowerCase().trim();
+      const hay = (id) => { const c = V.cards[id], d = V.db[(c || {}).key] || {};
+        return [cname(c && c.key), d.name, d.type, d.typeFr, d.text, tyOf(id)].filter(Boolean).join(' ').toLowerCase(); };
+      const csQ = qq ? cs.filter((x) => hay(x.id).includes(qq)) : cs;
+      const chips = cs.length ? `<div class="lib-bar"><input id="tgQ" type="search" placeholder="🔍 Nom, type ou texte" value="${esc(modal.tq || '')}" autocomplete="off"><button class="small ${!modal.tTy || modal.tTy === 'valid' ? 'primary' : 'ghost'}" data-tta="valid">✓ Valides (${cs.length})</button>` +
         TYL.filter(([t]) => cs.some((x) => hasTy(x.id, t))).map(([t, l]) => `<button class="small ${modal.tTy === t ? 'primary' : 'ghost'}" data-tta="${t}">${l} (${cs.filter((x) => hasTy(x.id, t)).length})</button>`).join('') +
         ctrls.map((cp) => `<button class="small ${modal.tCtrl === cp ? 'primary' : 'ghost'}" data-ttc="${cp}">${esc((V.players[cp] || {}).name || '?')} (${cs.filter((x) => V.cards[x.id].ctrl === cp).length})</button>`).join('') + '</div>' : '';
       // regroupées par contrôleur, moi d'abord
@@ -2580,7 +2586,9 @@
         ${pl.length ? `<div class="row">${pl.map((x) => `<button class="${sel(x) ? 'primary' : 'ghost'}" data-tgc='${esc(JSON.stringify(x))}'>👤 ${esc(V.players[x.pid].name)} (${V.players[x.pid].life} PV)</button>`).join('')}</div>` : ''}
         ${st.length ? `<div class="row">${st.map(([x, o]) => `<button class="${sel(x) ? 'primary' : 'ghost'}" data-tgc='${esc(JSON.stringify(x))}'>📜 ${esc(cname(o.key))} <span class="muted">(pile, ${esc((V.players[o.ctrl] || {}).name || '?')})</span></button>`).join('')}</div>` : ''}
         <div class="grid">${csF.map((x) => `<div class="tgc ${sel(x) ? 'sel' : ''}" data-tgc='${esc(JSON.stringify(x))}' style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:3px;border-radius:8px;${sel(x) ? 'outline:3px solid var(--accent);' : ''}">${cardHTML(x.id, 'grid')}<span style="font-size:12px;text-align:center;max-width:140px">${who(V.cards[x.id])}</span></div>`).join('') || '<span class="muted">Aucune carte ne correspond au filtre.</span>'}</div></div>`;
-      // Puces de filtre : type et joueur
+      // Recherche texte + puces de filtre (type, joueur)
+      const qi = box.querySelector('#tgQ');
+      if (qi) { qi.oninput = () => { modal.tq = qi.value; renderModal(); }; if (document.activeElement && document.activeElement.id === 'tgQ') { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } }
       box.querySelectorAll('[data-tta]').forEach((b) => { b.onclick = () => { modal.tTy = b.dataset.tta === 'valid' ? 'valid' : b.dataset.tta; renderModal(); }; });
       box.querySelectorAll('[data-ttc]').forEach((b) => { b.onclick = () => { modal.tCtrl = modal.tCtrl === b.dataset.ttc ? null : b.dataset.ttc; renderModal(); }; });
       return;
