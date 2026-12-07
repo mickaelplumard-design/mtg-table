@@ -1,0 +1,667 @@
+[
+ {
+  "name": "Damping Sphere",
+  "list": [
+   "If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.",
+   "Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn."
+  ]
+ },
+ {
+  "name": "Grafdigger's Cage",
+  "list": [
+   "Creature cards in graveyards and libraries can't enter the battlefield."
+  ]
+ },
+ {
+  "name": "Helm of Obedience",
+  "list": [
+   "[capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first",
+   "[capacité] if one or more creature cards were put into that graveyard this way, sacrifice CARDNAME",
+   "[capacité] put one of them onto the battlefield under your control",
+   "[capacité] X can't be 0"
+  ]
+ },
+ {
+  "name": "Pithing Needle",
+  "list": [
+   "As CARDNAME enters, choose a card name.",
+   "Activated abilities of sources with the chosen name can't be activated unless they're mana abilities."
+  ]
+ },
+ {
+  "name": "Tangle Wire",
+  "list": [
+   "[déclencheur] that player taps an untapped artifact, creature, or land they control for each fade counter on CARDNAME",
+   "Fading 4"
+  ]
+ },
+ {
+  "name": "Vexing Bauble",
+  "list": [
+   "Whenever a player casts a spell, if no mana was spent to cast it, counter that spell."
+  ]
+ },
+ {
+  "name": "Weathered Runestone",
+  "list": [
+   "Nonland permanent cards in graveyards and libraries can't enter the battlefield."
+  ]
+ },
+ {
+  "name": "Winter Moon",
+  "list": [
+   "Players can't untap more than one nonbasic land during their untap steps."
+  ]
+ },
+ {
+  "name": "Chains of Mephistopheles",
+  "list": [
+   "If a player would draw a card except the first one they draw in each of their draw steps, that player discards a card instead. If the player discards a card this way, they draw a card. If the player doesn't discard a card this way, they mill a card."
+  ]
+ },
+ {
+  "name": "The Master of Lake-town",
+  "list": [
+   "[déclencheur] draw a card for each graveyard with seven or more cards in it"
+  ]
+ },
+ {
+  "name": "Word of Command",
+  "list": [
+   "look at target opponent's hand",
+   "choose a card from it",
+   "you control that player until CARDNAME finishes resolving",
+   "the player plays that card if able"
+  ]
+ },
+ {
+  "name": "Massacre",
+  "list": [
+   "if an opponent controls a Plains",
+   "you control a Swamp, you may cast CARDNAME without paying its mana cost"
+  ]
+ },
+ {
+  "name": "Khan, Vengeful Heart",
+  "list": [
+   "[déclencheur] sacrifice another creature or artifact"
+  ]
+ },
+ {
+  "name": "Melira, Sylvok Outcast",
+  "list": [
+   "Creatures your opponents control lose infect."
+  ]
+ },
+ {
+  "name": "Chain of Smog",
+  "list": [
+   "that player may copy CARDNAME and may choose a new target for that copy"
+  ]
+ },
+ {
+  "name": "Raphael's Technique",
+  "list": [
+   "sneak {2}{R}",
+   "each player may discard their hand"
+  ]
+ },
+ {
+  "name": "Agitator Ant",
+  "list": [
+   "[déclencheur] each player may put two +1/+1 counters on a creature they control",
+   "[déclencheur] goad each creature that had counters put on it this way"
+  ]
+ },
+ {
+  "name": "Avatar Roku, Firebender",
+  "list": [
+   "[déclencheur] until end of combat, you don't lose this mana as steps end"
+  ]
+ },
+ {
+  "name": "Bothersome Quasit",
+  "list": [
+   "Goaded creatures your opponents control can't block."
+  ]
+ },
+ {
+  "name": "Death Kiss",
+  "list": [
+   "[déclencheur] double its power until end of turn",
+   "[capacité] monstrosity X"
+  ]
+ },
+ {
+  "name": "Neheb, Dreadhorde Champion",
+  "list": [
+   "[déclencheur] discard any number of cards"
+  ]
+ },
+ {
+  "name": "Varchild, Betrayer of Kjeldor",
+  "list": [
+   "Survivors your opponents control can't block, and they can't attack you or planeswalkers you control."
+  ]
+ },
+ {
+  "name": "Vengeful Ancestor",
+  "list": [
+   "Whenever a goaded creature attacks, it deals 1 damage to its controller."
+  ]
+ },
+ {
+  "name": "Seize the Spotlight",
+  "list": [
+   "each opponent chooses fame or fortune",
+   "for each player who chose fame, gain control of a creature that player controls until end of turn",
+   "untap those creatures and they gain haste until end of turn",
+   "for each player who chose fortune, you draw a card and create a Treasure token"
+  ]
+ },
+ {
+  "name": "Spectacular Showdown",
+  "list": [
+   "put a double strike counter on target creature",
+   "goad each creature that had a double strike counter put on it this way"
+  ]
+ },
+ {
+  "name": "Wheel of Misfortune",
+  "list": [
+   "each player secretly chooses a number 0 or greater",
+   "all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way",
+   "CARDNAME deals damage equal to the highest number to each player who chose that number",
+   "each player who didn't choose the lowest number discards their hand"
+  ]
+ },
+ {
+  "name": "Repercussion",
+  "list": [
+   "[déclencheur] CARDNAME deals that much damage to that creature's controller"
+  ]
+ },
+ {
+  "name": "The Wandering Emperor",
+  "list": [
+   "As long as CARDNAME entered this turn, you may activate her loyalty abilities any time you could cast an instant."
+  ]
+ },
+ {
+  "name": "Memory Deluge",
+  "list": [
+   "put two of them into your hand and the rest on the bottom of your library in a random order"
+  ]
+ },
+ {
+  "name": "Staff of the Storyteller",
+  "list": [
+   "Whenever you create one or more creature tokens, put a story counter on CARDNAME."
+  ]
+ },
+ {
+  "name": "Infinite Coursework",
+  "list": [
+   "Enchanted creature loses all abilities and doesn't untap during its controller's untap step."
+  ]
+ },
+ {
+  "name": "Dead of Winter",
+  "list": [
+   "all nonsnow creatures get -0/-0 until end of turn"
+  ]
+ },
+ {
+  "name": "The Soul Stone",
+  "list": [
+   "[capacité] harness CARDNAME",
+   "∞ — At the beginning of your upkeep, return target creature card from your graveyard to the battlefield."
+  ]
+ },
+ {
+  "name": "Bandit's Talent",
+  "list": [
+   "[déclencheur] if that player has one or fewer cards in hand, they lose 2 life",
+   "[déclencheur] draw an additional card for each opponent who has one or fewer cards in hand",
+   "[déclencheur] each opponent discards two cards unless they discard a nonland card"
+  ]
+ },
+ {
+  "name": "Illusionist's Bracers",
+  "list": [
+   "Whenever an ability of equipped creature is activated, if it isn't a mana ability, copy that ability. You may choose new targets for the copy."
+  ]
+ },
+ {
+  "name": "Battlemage's Bracers",
+  "list": [
+   "Whenever an ability of equipped creature is activated, if it isn't a mana ability, you may pay {1}. If you do, copy that ability. You may choose new targets for the copy."
+  ]
+ },
+ {
+  "name": "Kelsien, the Plague",
+  "list": [
+   "[capacité] when that creature dies this turn, you get an experience counter"
+  ]
+ },
+ {
+  "name": "Gift of Doom",
+  "list": [
+   "Morph—Sacrifice another creature.",
+   "As CARDNAME is turned face up, you may attach it to a creature."
+  ]
+ },
+ {
+  "name": "Daxos the Returned",
+  "list": [
+   "[capacité] create a white and black Spirit enchantment creature token",
+   "[capacité] it has \"CARDNAME's power and toughness are each equal to the number of experience counters you have.\""
+  ]
+ },
+ {
+  "name": "Mathas, Fiend Seeker",
+  "list": [
+   "[déclencheur] put a bounty counter on target creature an opponent controls",
+   "[déclencheur] for as long as that creature has a bounty counter on it, it has \"When CARDNAME dies, each opponent draws a card and gains 2 life.\""
+  ]
+ },
+ {
+  "name": "Bounty Board",
+  "list": [
+   "[déclencheur] each of its controller's opponents draws a card and gains 2 life"
+  ]
+ },
+ {
+  "name": "Mythos of Snapdax",
+  "list": [
+   "each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control",
+   "each player sacrifices the rest",
+   "if {B}{R} was spent to cast CARDNAME, you choose the permanents for each player instead"
+  ]
+ },
+ {
+  "name": "Hunter's Blowgun",
+  "list": [
+   "Equipped creature has deathtouch during your turn. Otherwise, it has reach."
+  ]
+ },
+ {
+  "name": "Rune of Mortality",
+  "list": [
+   "As long as enchanted permanent is a creature, it has deathtouch.",
+   "As long as enchanted permanent is an Equipment, it has \"Equipped creature has deathtouch.\""
+  ]
+ },
+ {
+  "name": "Shay Cormac",
+  "list": [
+   "[capacité] permanents your opponents control lose hexproof, indestructible, protection, shroud, and ward until end of turn"
+  ]
+ },
+ {
+  "name": "Vorpal Sword",
+  "list": [
+   "[capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn"
+  ]
+ },
+ {
+  "name": "Iymrith, Desert Doom",
+  "list": [
+   "CARDNAME has ward {4} as long as it's untapped."
+  ]
+ },
+ {
+  "name": "Dragonlord Ojutai",
+  "list": [
+   "CARDNAME has hexproof as long as it's untapped."
+  ]
+ },
+ {
+  "name": "Zurgo and Ojutai",
+  "list": [
+   "[déclencheur] put one of them into your hand and the rest on the bottom of your library in any order",
+   "[déclencheur] return one of those Dragons to its owner's hand",
+   "CARDNAME has hexproof as long as it entered this turn."
+  ]
+ },
+ {
+  "name": "Donna Noble",
+  "list": [
+   "Whenever CARDNAME or a creature it's paired with is dealt damage, CARDNAME deals that much damage to target opponent.",
+   "Doctor's companion"
+  ]
+ },
+ {
+  "name": "Blazing Sunsteel",
+  "list": [
+   "Equipped creature gets +1/+0 for each opponent you have."
+  ]
+ },
+ {
+  "name": "Screaming Nemesis",
+  "list": [
+   "[déclencheur] it deals that much damage to any other target",
+   "[déclencheur] if a player is dealt damage this way, they can't gain life for the rest of the game"
+  ]
+ },
+ {
+  "name": "Edea, Possessed Sorceress",
+  "list": [
+   "Whenever a creature you control but don't own dies, return it to the battlefield under its owner's control and you draw a card."
+  ]
+ },
+ {
+  "name": "Chaos Shrine's Black Crystal",
+  "list": [
+   "[déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it"
+  ]
+ },
+ {
+  "name": "Garland, Royal Kidnapper",
+  "list": [
+   "Whenever an opponent becomes the monarch, gain control of target creature that player controls for as long as they're the monarch.",
+   "Creatures you control but don't own get +2/+2 and can't be sacrificed."
+  ]
+ },
+ {
+  "name": "Geyadrone Dihada",
+  "list": [
+   "Protection from permanents with corruption counters on them"
+  ]
+ },
+ {
+  "name": "Gogo, Master of Mimicry",
+  "list": [
+   "[capacité] copy target activated or triggered ability you control X times",
+   "[capacité] this ability can't be copied and X can't be 0"
+  ]
+ },
+ {
+  "name": "Kethek, Crucible Goliath",
+  "list": [
+   "[déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature card with lesser mana value, put it onto the battlefield"
+  ]
+ },
+ {
+  "name": "The Beast, Deathless Prince",
+  "list": [
+   "Whenever a creature deals combat damage to its owner, untap CARDNAME and draw a card."
+  ]
+ },
+ {
+  "name": "Nasty End",
+  "list": [
+   "if the sacrificed creature was legendary, draw three cards instead"
+  ]
+ },
+ {
+  "name": "Cavern-Hoard Dragon",
+  "list": [
+   "[déclencheur] you create a Treasure token for each artifact that player controls"
+  ]
+ },
+ {
+  "name": "Deadly Tempest",
+  "list": [
+   "each player loses life equal to the number of creatures they controlled that were destroyed this way"
+  ]
+ },
+ {
+  "name": "Lion Sash",
+  "list": [
+   "Equipped creature gets +1/+1 for each +1/+1 counter on CARDNAME."
+  ]
+ },
+ {
+  "name": "Soul Partition",
+  "list": [
+   "for as long as that card remains exiled, its owner may play it",
+   "A spell cast by an opponent this way costs {2} more to cast"
+  ]
+ },
+ {
+  "name": "Oubliette",
+  "list": [
+   "[déclencheur] target creature phases out until CARDNAME leaves the battlefield",
+   "[déclencheur] tap that creature as it phases in this way"
+  ]
+ },
+ {
+  "name": "Extinction Event",
+  "list": [
+   "choose odd or even",
+   "exile each creature with mana value of the chosen quality"
+  ]
+ },
+ {
+  "name": "Feywild Caretaker",
+  "list": [
+   "[déclencheur] if you have the initiative, create a 1/1 blue Faerie Dragon creature token with flying"
+  ]
+ },
+ {
+  "name": "Imoen, Mystic Trickster",
+  "list": [
+   "[déclencheur] if you have the initiative, draw a card",
+   "[déclencheur] draw another card if you've completed a dungeon"
+  ]
+ },
+ {
+  "name": "Careful Cultivation",
+  "list": [
+   "As long as enchanted permanent is a creature, it gets +1/+3 and has reach and \"{T}: Add {G}{G}.\""
+  ]
+ },
+ {
+  "name": "Find the Path",
+  "list": [
+   "Enchanted land has \"{T}: Add {G}{G}.\""
+  ]
+ },
+ {
+  "name": "Rune of Might",
+  "list": [
+   "As long as enchanted permanent is a creature, it gets +1/+1 and has trample.",
+   "As long as enchanted permanent is an Equipment, it has \"Equipped creature gets +1/+1 and has trample.\""
+  ]
+ },
+ {
+  "name": "Staggering Insight",
+  "list": [
+   "Enchanted creature gets +1/+1 and has lifelink and \"Whenever CARDNAME deals combat damage to a player, draw a card.\""
+  ]
+ },
+ {
+  "name": "Swift Reconfiguration",
+  "list": [
+   "Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
+  ]
+ },
+ {
+  "name": "Tome of Legends",
+  "list": [
+   "CARDNAME enters with a page counter on it."
+  ]
+ },
+ {
+  "name": "Trailblazer's Torch",
+  "list": [
+   "[déclencheur] it deals 2 damage to each creature blocking it"
+  ]
+ },
+ {
+  "name": "Ellywick Tumblestrum",
+  "list": [
+   "[capacité] you get an emblem with \"Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed.\""
+  ]
+ },
+ {
+  "name": "Arcane Adaptation",
+  "list": [
+   "Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield."
+  ]
+ },
+ {
+  "name": "Leyline of Transformation",
+  "list": [
+   "Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield."
+  ]
+ },
+ {
+  "name": "Midnight Clock",
+  "list": [
+   "When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME."
+  ]
+ },
+ {
+  "name": "Cephalid Facetaker",
+  "list": [
+   "[déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's 1/4 and has \"CARDNAME can't be blocked.\""
+  ]
+ },
+ {
+  "name": "Mercurial Spelldancer",
+  "list": [
+   "[déclencheur] remove two oil counters from it",
+   "[déclencheur] when you next cast an instant or sorcery spell this turn, copy that spell"
+  ]
+ },
+ {
+  "name": "Orochi Soul-Reaver",
+  "list": [
+   "[déclencheur] manifest the top card of that player's library"
+  ]
+ },
+ {
+  "name": "Secrets of the Golden City",
+  "list": [
+   "draw three cards instead"
+  ]
+ },
+ {
+  "name": "Thieving Amalgam",
+  "list": [
+   "[déclencheur] you manifest the top card of that player's library",
+   "Whenever a creature you control but don't own dies, its owner loses 2 life and you gain 2 life."
+  ]
+ },
+ {
+  "name": "Become Anonymous",
+  "list": [
+   "cloak those cards",
+   "they enter tapped"
+  ]
+ },
+ {
+  "name": "Vesuvan Shapeshifter",
+  "list": [
+   "As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down, it becomes a copy of that creature, except it has \"At the beginning of your upkeep, you may turn CARDNAME face down.\""
+  ]
+ },
+ {
+  "name": "Dream Chisel",
+  "list": [
+   "Face-down creature spells you cast cost {1} less to cast."
+  ]
+ },
+ {
+  "name": "Ghastly Conscription",
+  "list": [
+   "exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile",
+   "manifest those cards"
+  ]
+ },
+ {
+  "name": "Etrata, Deadly Fugitive",
+  "list": [
+   "[déclencheur] cloak the top card of that player's library"
+  ]
+ },
+ {
+  "name": "Ixidron",
+  "list": [
+   "As CARDNAME enters, turn all other nontoken creatures face down."
+  ]
+ },
+ {
+  "name": "Printlifter Ooze",
+  "list": [
+   "[déclencheur] the token enters with 0 +1/+1 counters on it"
+  ]
+ },
+ {
+  "name": "Kadena's Silencer",
+  "list": [
+   "[déclencheur] counter all abilities your opponents control"
+  ]
+ },
+ {
+  "name": "Panoptic Projektor",
+  "list": [
+   "[capacité] the next face-down creature spell you cast this turn costs {3} less to cast",
+   "If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
+  ]
+ },
+ {
+  "name": "Vivien, Champion of the Wilds",
+  "list": [
+   "[capacité] until your next turn, up to one target creature gains reach and vigilance",
+   "[capacité] exile one face down",
+   "[capacité] for as long as it remains exiled, you may cast it if it's a creature spell"
+  ]
+ },
+ {
+  "name": "Brine Elemental",
+  "list": [
+   "[déclencheur] each opponent skips their next untap step"
+  ]
+ },
+ {
+  "name": "Gut, True Soul Zealot",
+  "list": [
+   "[déclencheur] sacrifice another creature or an artifact"
+  ]
+ },
+ {
+  "name": "Bloodsoaked Champion",
+  "list": [
+   "[capacité] activate only if you attacked this turn"
+  ]
+ },
+ {
+  "name": "Cult Conscript",
+  "list": [
+   "[capacité] activate only if a non-Skeleton creature died under your control this turn"
+  ]
+ },
+ {
+  "name": "Urza's Bauble",
+  "list": [
+   "[capacité] look at a card at random in target player's hand"
+  ]
+ },
+ {
+  "name": "Seasoned Pyromancer",
+  "list": [
+   "[déclencheur] for each nonland card discarded this way, create a 1/1 red Elemental creature token"
+  ]
+ },
+ {
+  "name": "Fatal Grudge",
+  "list": [
+   "each opponent chooses a permanent they control that shares a card type with the sacrificed permanent and sacrifices it"
+  ]
+ },
+ {
+  "name": "Rite of Consumption",
+  "list": [
+   "you gain life equal to the damage dealt this way"
+  ]
+ },
+ {
+  "name": "Lord Windgrace",
+  "list": [
+   "[capacité] destroy up to six target nonland permanents"
+  ]
+ }
+]
