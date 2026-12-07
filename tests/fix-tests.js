@@ -2560,5 +2560,18 @@ t('Ram Through : piétinement, excédent au contrôleur de la cible', () => {
   return perdu === 1 ? true : `vie perdue par B = ${perdu}`;
 });
 
+// 192. Lozhan : blessures égales à la valeur de mana du sort lancé
+t('Lozhan : blessures égales à la valeur de mana du sort', () => {
+  const s = H.game(db);
+  const lo = H.add(s, 'A', k("Lozhan, Dragons' Legacy"), 'battlefield');
+  const foe = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const sp = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+  s.lastCast = sp;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[lo].key, targets: [{ id: foe }] },
+    "CARDNAME deals damage equal to that spell's mana value to any target that isn't a commander", s.cards[lo]);
+  const dm = s.cards[foe].damage || 0;
+  return dm === 1 ? true : `blessures = ${dm} (1 attendue pour un éclair)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

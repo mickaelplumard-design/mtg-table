@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1692,
+  "okInDecks": 1693,
   "pct": 96.9,
   "uniq": 1073,
-  "uniqOk": 1018,
-  "pctUniq": 94.9,
-  "issues": 78
+  "uniqOk": 1019,
+  "pctUniq": 95,
+  "issues": 77
  },
  "list": [
   {
@@ -170,13 +170,6 @@
    "cards": "Klauth, Unrivaled Ancient",
    "nCards": 1,
    "ex": "M [déclencheur] you don't lose this mana as steps and phases end until end of turn"
-  },
-  {
-   "k": "M [déclencheur] CARDNAME deals damage equal to that spell's mana value to any target that isn't a commander",
-   "decks": 1,
-   "cards": "Lozhan, Dragons' Legacy",
-   "nCards": 1,
-   "ex": "M [déclencheur] CARDNAME deals damage equal to that spell's mana value to any target that isn't a commander"
   },
   {
    "k": "M [déclencheur] if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a N/N red Dragon creature tok",

@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1692,
+  "okInDecks": 1693,
   "pct": 96.9,
   "uniq": 1073,
-  "uniqOk": 1018,
-  "pctUniq": 94.9,
-  "issues": 78
+  "uniqOk": 1019,
+  "pctUniq": 95,
+  "issues": 77
  },
  "decks": [
   {
@@ -190,13 +190,6 @@
      "n": 1,
      "bad": [
       "M [déclencheur] you don't lose this mana as steps and phases end until end of turn"
-     ]
-    },
-    {
-     "name": "Lozhan, Dragons' Legacy",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] CARDNAME deals damage equal to that spell's mana value to any target that isn't a commander"
      ]
     },
     {

@@ -175,16 +175,6 @@
  },
  {
   "deck": "Pokémon : Dragons",
-  "name": "Lozhan, Dragons' Legacy",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] CARDNAME deals damage equal to that spell's mana value"
- },
- {
-  "deck": "Pokémon : Dragons",
   "name": "Rith, Liberated Primeval",
   "nfrag": 1,
   "cats": [],

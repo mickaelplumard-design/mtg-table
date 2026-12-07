@@ -4807,6 +4807,16 @@
       // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
       [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
       [/^as cardname enters, choose a player\.?$/i, () => {}], // Stuffy Doll : traité à l'arrivée (onEnter)
+      // Lozhan : blessures égales à la valeur de mana du sort lancé
+      [/^(?:CARDNAME|it) deals damage equal to (?:that spell|the spell)['’]s mana value(?: to any target(?: that isn['’]t a commander)?)?\.?$/i, () => {
+        if (it.dry) return;
+        const me0 = self(); const sp0 = it.ctxId ? s.cards[it.ctxId] : (s.lastCast && s.cards[s.lastCast]);
+        const tg = tCard();
+        const n = sp0 ? (((s.db[sp0.key] || {}).cmc) || info(s.db, sp0).cmc || 0) : 0;
+        if (!me0 || !tg || !(n > 0) || tg.isCmd) return; // « that isn't a commander »
+        dealDamage(s, me0, ctrl, { id: tg.id }, n);
+        L(s, ctrl, `§0 inflige ${n} blessure(s) à §1 (valeur de mana de ${St().cardName(s, sp0)}).`, [me0.key, tg.key]);
+      }],
       // Ram Through : si la créature a le piétinement, l'excédent part sur le contrôleur de la cible
       [/^if the creature you control has trample, excess damage is dealt to that creature['’]s controller instead\.?$/i, () => {
         if (it.dry) return;
