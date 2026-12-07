@@ -61,6 +61,19 @@
     },
     lands(s, pid, key, n) { const out = []; for (let k = 0; k < n; k++) out.push(H.add(s, pid, key, 'battlefield')); return out; },
     act: (s, pid, a) => MT.Rules.action(s, pid, a),
+    // Avance jusqu'au tour suivant (tous les joueurs passent), en répondant aux choix en attente.
+    // Sert à tester les effets « jusqu'à la fin du tour », effacés à l'étape de nettoyage.
+    nextTurn(s, max = 80) {
+      const n0 = s.turn.n;
+      if (s.players[s.turn.pid]) s.players[s.turn.pid].skipTurn = n0; // pas d'attaque : le tour se déroule sans choix
+      for (let i = 0; i < max; i++) {
+        if (s.turn.n !== n0) return s.turn.n;
+        if ((s.choices || []).length) { if (!H.answer(s)) return s.turn.n; continue; }
+        const pid = (s.prio && s.prio.pid) || s.turn.pid;
+        H.act(s, pid, { type: 'pass' });
+      }
+      return s.turn.n;
+    },
     // Tout le monde passe jusqu'à ce que la pile soit vide.
     // Répond aux choix en attente : ordre (dans l'ordre), oui/non (H.yes), défausse/sacrifice (première carte valide), pick (1re option).
     yes: true,

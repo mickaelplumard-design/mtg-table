@@ -2752,5 +2752,16 @@ t('The Pride of Hull Clade : +1/+0, capacité citée, attaque malgré le défens
   return trg && boost && (kw.attackDef || (s.cards[c].kwTemp || {}).attackDef) ? true : `déclencheur=${trg}, +1/+0=${boost}`;
 });
 
+// 207. Octroi temporaire effacé à l'étape de nettoyage
+t('Octroi temporaire : effacé à la fin du tour', () => {
+  const s = H.game(db);
+  const c = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[c].grantTmp = ['Whenever CARDNAME deals combat damage to a player, draw a card.'];
+  const avant = (MT.Rules.info(db, s.cards[c]).trig || []).some((x) => /combat damage/i.test(String(x.text || '')));
+  const n = H.nextTurn(s);
+  const apres = (MT.Rules.info(db, s.cards[c]).trig || []).some((x) => /combat damage/i.test(String(x.text || '')));
+  return avant && !apres && !s.cards[c].grantTmp ? true : `avant=${avant}, après=${apres}, tour=${n}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

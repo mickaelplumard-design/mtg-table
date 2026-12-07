@@ -54,9 +54,12 @@ ajoute ce texte à `f.text` (clé de cache `#g…`). Les mots-clés de la même 
 face visible) et **The Pride of Hull Clade** (+1/+0, capacité citée et attaque malgré le défenseur).
 
 Octroi **temporaire** : champ `c.grantTmp` (texte ajouté à `f.text`, clé de cache `#t…`), posé par
-les effets et **effacé dans `finishCleanup`**, à côté du `cloneEot` existant. Attention : le harnais
-n'a **aucune action `endTurn`** — l'effacement n'est donc pas couvert par un test, seulement par
-l'emplacement du code.
+les effets et **effacé dans `finishCleanup`**, à côté du `cloneEot` existant — couvert par un test.
+
+**Faire avancer un tour dans un test** : `H.nextTurn(s)`. Il pose `skipTurn` pour le joueur actif
+(sinon la déclaration d'attaquants bloque : `s.prio` vaut `null` à cette étape et rien ne repart)
+puis passe jusqu'au tour suivant, en répondant aux choix. Sans `skipTurn`, les `pass` tournent en
+boucle indéfiniment à l'étape `attackers`.
 
 ## Lot « 45 cartes à fragment unique » — 23 livrées
 
