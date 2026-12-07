@@ -572,7 +572,7 @@
     const amtOk = (v) => v == null || /^[+-]?\d+$/.test(v) || (fgAmountOk(sc, v) && !/^(Targeted|Triggered)/.test(String(sc.svar[String(v).replace(/^[+-]/, '')] || ''))); // récursion fx → pt bloquée par FX_IN
     const ok = (p) => p.Mode === 'Continuous' && p.Affected && Object.keys(p).every((k) => FG_SPARAMS.has(k)) && safe(p.Affected) && safe(p.IsPresent)
       && (p.EffectZone == null || p.EffectZone === 'Battlefield') && (p.AddPower || p.AddToughness || p.AddKeyword || p.Goad === 'True') && amtOk(p.AddPower) && amtOk(p.AddToughness) && /^(True)?$/.test(p.Goad || '')
-      && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^Ward:X$/i.test(k.trim())))
+      && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^Ward:X$/i.test(k.trim()) || /^Protection:ChosenType$/i.test(k.trim())))
       && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && (p.CheckSVar == null || amtOk(p.CheckSVar))
       && (p.SVarCompare == null || (/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.SVarCompare) && (/\d$/.test(p.SVarCompare) || amtOk(p.SVarCompare.slice(2))))) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare));
     const strip = (x) => fgNorm(String(x).replace(/\([^)]*\)/g, '').replace(/\bthat opponent\b/gi, 'that player')); // War's Toll : Description « that player », Oracle « that opponent »
@@ -713,7 +713,8 @@
       out.lines.push(l);
       for (const p of mine) { const ks = p.AddKeyword ? String(p.AddKeyword).split(' & ').map((k) => k.trim()) : []; const wd = ks.map((k) => k.match(FG_WARD)).find(Boolean);
         const wdx = ks.some((k) => /^Ward:X$/i.test(k)); // « Ward:X », X = marqueurs d'expérience (Minthara)
-        out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: ks.filter((k) => !FG_WARD.test(k) && fgKwKey(k)).map(fgKwKey), wardX: wdx, ward: wd ? (wd[2] ? { life: +wd[2] } : { cost: '{' + wd[1] + '}' }) : null });
+        const proCh = ks.some((k) => /^Protection:ChosenType$/i.test(k)); // protection contre le type choisi (Serra's Emissary)
+        out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, proChosen: proCh, kw: ks.filter((k) => !FG_WARD.test(k) && !/^(Ward:X|Protection:ChosenType)$/i.test(k) && fgKwKey(k)).map(fgKwKey), wardX: wdx, ward: wd ? (wd[2] ? { life: +wd[2] } : { cost: '{' + wd[1] + '}' }) : null });
         const kt = ks.map(fgKwTrig).filter(Boolean); // mots-clés déclencheurs accordés : capacités déclenchées de la créature elle-même (fire → granted)
         if (kt.length) out.statics.push({ scope: 'fgtrig', fg: p, sc, trs: [].concat(...kt.map((l2) => parseTriggers(l2).map((o) => Object.assign(o, { kwT: true })))), p: 0, t: 0, kw: [] }); }
     }
@@ -1470,7 +1471,11 @@
   }
   // c a-t-il la protection contre la carte src ? (blessures prévenues, pas bloqué par, pas ciblé par)
   function protects(s, c, src) {
-    if (!c || !src || !src.key) return false; const k = kwOf(s, c); if (!Object.keys(k).some((x) => /^pro:/.test(x))) return false;
+    if (!c || !src || !src.key) return false;
+    // Protection contre un type choisi (« You and creatures you control have protection from the chosen card type »)
+    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.proChosen && o.chosenType
+      && fgValid(s, o, st.fg.Affected, { card: c }) && isType(s.db, src, o.chosenType)) return true;
+    const k = kwOf(s, c); if (!Object.keys(k).some((x) => /^pro:/.test(x))) return false;
     if (k['pro:all'] || (k['pro:creatures'] && isCreature(s.db, src))) return true;
     const cols = permColors(s, src);
     if (Object.keys(k).some((x) => k[x] && /^pro:t:/.test(x) && isType(s.db, src, x.slice(6)))) return true;
@@ -3215,7 +3220,7 @@
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
-    ChooseType: ['Type'], Clone: ['CloneTarget', 'Duration', 'AddKeywords'],
+    ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords'],
     Effect: ['Triggers', 'StaticAbilities', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
@@ -3573,7 +3578,7 @@
         if (!/^\d+$/.test(p.Sides || '6') || !fgAmountOk(sc, p.Modifier) || (p.Amount && !/^\d+$/.test(p.Amount))) return 'dé';
         for (const e of String(p.ResultSubAbilities || '').split(',').filter(Boolean)) { const m = e.match(/^(?:\d+(?:-\d+)?|Else):(\w+)$/); if (!m) return 'dé résultat'; const w = fgWhy(sc, m[1]); if (w) return 'dé: ' + w; }
       }
-      if (api === 'ChooseType' && (p.Type !== 'Creature' || (p.Defined && p.Defined !== 'You'))) return 'type ' + p.Type;
+      if (api === 'ChooseType' && (!/^(Creature|Card)$/.test(p.Type) || (p.Defined && p.Defined !== 'You'))) return 'type ' + p.Type;
       if (api === 'Effect') { const e = fgEff(sc, p); if (typeof e === 'string') return 'effet ' + e; }
       if (api === 'Dig' && (!(p.ChangeNum === 'All' ? /^(Hand|Battlefield|Exile)$/ : /^(Hand|Battlefield)$/).test(p.DestinationZone || 'Hand') || !/^(Library|Graveyard)$/.test(p.DestinationZone2 || 'Library') || (p.ChangeNum && !/^(\d+|All)$/.test(p.ChangeNum) && !fgAmountOk(sc, p.ChangeNum)))) return 'dig zones';
       if (p.ConditionDefined && !String(p.ConditionDefined).split(' & ').every((x) => FG_DEF.test(x.trim()))) return 'def ' + p.ConditionDefined;
@@ -4132,6 +4137,13 @@
           break;
         }
         case 'ChooseType': { // « Choose a creature type. … » : la suite de la chaîne attend le choix
+          if (p.Type === 'Card') { // « As CARDNAME enters, choose a card type » (Serra's Emissary)
+            const T = [['Artifact', 'artefact'], ['Battle', 'bataille'], ['Creature', 'créature'], ['Enchantment', 'enchantement'],
+              ['Instant', 'éphémère'], ['Land', 'terrain'], ['Planeswalker', 'planeswalker'], ['Sorcery', 'rituel']];
+            addPick(s, ctrl, `${St().cardName(s, me)} : choisis un type de carte`, T.map((x) => x[0]),
+              { op: 'fgType', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, null, T.map((x) => x[1]));
+            return;
+          }
           const sug = typeSuggestions(s, ctrl);
           addPick(s, ctrl, `${St().cardName(s, me)} : choisis un type de créature`, sug.all, { op: 'fgType', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, sug.mine.length);
           return;
@@ -7238,6 +7250,17 @@
     if (s.phase === 'game' && c.ctrl && /^as cardname enters, choose a player\.?$/im.test(info(s.db, c).text || '') && !c.chosenPlayer) {
       addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis un joueur.`, living(s), { op: 'choosePlayerOnEnter', card: c.id }, c.key, 0, living(s).map((q) => pn(s, q)));
     }
+    // « As CARDNAME enters, choose … » : remplacement d'arrivée Forge (K:ETBReplacement:Other:<SVar>)
+    if (s.phase === 'game' && c.ctrl && !c.etbDone) {
+      const fm = /^K:ETBReplacement:Other:(\w+)$/m.exec(String((s.db[c.key] || {}).forge || ''));
+      if (fm) {
+        const sc2 = fgScript(s.db[c.key], (s.db[c.key] || {}).name);
+        if (sc2 && sc2.svar[fm[1]] && fgChainOk(sc2, fm[1])) {
+          c.etbDone = true;
+          forgeRun(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, targets: [], text: '', fgRef: fm[1] }, sc2, fm[1], { me: c, src: c, lki: [], ti: 0 });
+        }
+      }
+    }
     if (s.phase === 'game' && /^Exploit\b/m.test(info(s.db, c).text || '')) { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'You may sacrifice a creature.', exploit: true, targets: [] }); L(s, c.ctrl, '⚡ Capacité déclenchée de §0 : « Exploiter »', [c.key], 'trigger'); }
     const etbTap = s.phase === 'game' && fgRepls(s, 'etbTap').some(([o, p]) => o !== c && fgValid(s, o, p.ValidCard, { card: c }));
     c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.attachedTo = c.attachedTo && from === 'stack' ? c.attachedTo : null;
@@ -9831,6 +9854,7 @@
     drawWin: (s, pid) => { if (!fgRepls(s, 'draw').some(([o, , rp]) => rp.win && o.ctrl === pid) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return false;
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
     onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); },    cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),
+    protects: (s, a, b) => protects(s, a, b), // exposé pour les tests (protection contre un type choisi)
     cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands,
     setCards,
     cardTypes: (s, c) => {

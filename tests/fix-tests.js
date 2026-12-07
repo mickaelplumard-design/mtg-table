@@ -3281,5 +3281,28 @@ t('Minthara, Merciless Soul : ward {X} selon les marqueurs d’expérience', () 
   return ask.op.cost === '{2}' ? true : 'ward demandé : ' + ask.op.cost + ' ({2} attendu)';
 });
 
+// 240. Serra's Emissary : choix d'un type de carte à l'arrivée + protection contre ce type
+t('Serra\'s Emissary : type de carte choisi à l’arrivée et protection appliquée', () => {
+  const s = H.game(db);
+  const em = H.add(s, 'A', k("Serra's Emissary"), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: em, free: true });
+  // Le sort se résout, puis le choix « type de carte » est demandé
+  let picked = null;
+  for (let i = 0; i < 20; i++) {
+    const pick = (s.choices || []).find((c) => /type de carte/i.test(String(c.q || '')));
+    if (pick) { picked = pick; H.act(s, 'A', { type: 'choose', cid: pick.cid, value: 'Creature' }); continue; }
+    if (!(s.stack || []).length && picked) break;
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (!picked) return 'aucun choix de type de carte à l’arrivée';
+  if (s.cards[em].chosenType !== 'Creature') return 'type retenu : ' + s.cards[em].chosenType;
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const art = H.add(s, 'B', k('Lightning Greaves'), 'battlefield');
+  if (!MT.Rules.protects(s, s.cards[em], s.cards[bear])) return 'pas de protection contre les créatures';
+  if (MT.Rules.protects(s, s.cards[em], s.cards[art])) return 'protection appliquée à tort contre un artefact';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
