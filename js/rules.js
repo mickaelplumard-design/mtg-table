@@ -788,7 +788,14 @@
     let r;
     switch (p.Mode) {
       case 'ChangesZone': case 'ChangesZoneAll': r = zoneIn(p.Origin, ctx.from) && zoneIn(p.Destination, ctx.to) && vc('ValidCard', { card: o }) && vc('ValidCards', { card: o }); break;
-      case 'Attacks': case 'AttackerBlocked': case 'AttackerUnblocked': r = vc('ValidCard', { card: o }) && (p.Attacked == null || (ctx.tgt != null && vc('Attacked', s.players[ctx.tgt] ? { pid: ctx.tgt } : { card: s.cards[ctx.tgt] }))); break;
+      case 'Attacks': case 'AttackerBlocked': case 'AttackerUnblocked': r = vc('ValidCard', { card: o }) && (p.Attacked == null || (ctx.tgt != null && String(p.Attacked).split(',').some((x) => {
+        const v = x.trim();
+        if (v === 'Opponent') return !!s.players[ctx.tgt] && ctx.tgt !== c.ctrl;   // « attacks one of your opponents » (Death Kiss)
+        if (v === 'Player') return !!s.players[ctx.tgt];
+        if (v === 'You' || v === 'Self') return ctx.tgt === c.ctrl;
+        if (v === 'Planeswalker') return !!s.cards[ctx.tgt] && /Planeswalker/.test(info(s.db, s.cards[ctx.tgt]).type);
+        return fgValid(s, c, v, s.players[ctx.tgt] ? { pid: ctx.tgt } : { card: s.cards[ctx.tgt] });
+      }))); break;
       case 'AttackerBlockedByCreature': r = vc('ValidCard', { card: o }) && vc('ValidBlocker', { card: ctx.other }); break;
       case 'Blocks': r = vc('ValidCard', { card: o }) && vc('ValidBlocked', { card: ctx.other }); break;
       case 'DamageDone': case 'DamageDoneOnce': case 'DamageAll':
@@ -3632,7 +3639,7 @@
       if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => FG_DEF.test(x.trim()) || (/^Valid(Graveyard|Hand|Exile)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
       if (p.TargetType && p.TargetType !== 'Spell') return 'r7';
-      for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin']) if (p[k] !== 'All' && p[k] !== 'Any' && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
+      for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
       if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^HIDDEN /i.test(k.trim()))) return 'r9';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
       if (p.CounterType && !String(p.CounterType).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase()))) return 'r10'; // marqueurs mot-clé (Indestructible, Flying…)
@@ -3951,15 +3958,20 @@
         case 'Mill': for (const q of players('You')) { const n = amt('NumCards'); const top = s.players[q].zones.library.slice(0, n); mill(s, q, n); if (p.RememberMilled) me.fgMem = (me.fgMem || []).concat(top.filter((id) => zoneOf(s, id) === 'graveyard')); } break;
         case 'Pump': case 'PumpAll': {
           const list = api === 'PumpAll' ? all(p.ValidCards) : cards('Self').filter(onBf);
-          const a = p.NumAtt ? amt('NumAtt') : 0, d = p.NumDef ? amt('NumDef') : 0;
+          // « double its power until end of turn » (Death Kiss) : X = la force actuelle de chaque carte
+          const isDbl = (v) => /^double$/i.test(String(v || ''));
+          const dblA = isDbl(p.NumAtt), dblD = isDbl(p.NumDef);
+          const a = p.NumAtt && !dblA ? amt('NumAtt') : 0, d = p.NumDef && !dblD ? amt('NumDef') : 0;
           const pdu = FG_EDUR[p.Duration || '']; const long = api === 'Pump' && p.Duration && pdu !== 'turn'; // « until your next turn » / permanent : c.lmods
           for (const c of list) {
+            const a1 = dblA ? Math.max(0, pt(s, c).p) : a, d1 = dblD ? Math.max(0, pt(s, c).t) : d;
             // mot-clé caché « HIDDEN This card doesn't untap during your next untap step. » (Mur de givre)
             if (p.KW && /doesn't untap during (?:your|its controller['’]s) next untap step/i.test(String(p.KW))) c.skipUntap = (c.skipUntap || 0) + 1;
-            if (long) { c.lmods = (c.lmods || []).concat({ p: a, t: d, kw: p.KW ? fgKwArr(p.KW) : [], pid: ctrl, until: pdu, n: s.turn ? s.turn.n : 0 }); continue; }
-            if (a || d) c.mods = (c.mods || []).concat({ p: a, t: d }); if (p.KW) { c.kwTemp = c.kwTemp || {}; for (const k of fgKwArr(p.KW)) c.kwTemp[k] = true; }
+            if (long) { c.lmods = (c.lmods || []).concat({ p: a1, t: d1, kw: p.KW ? fgKwArr(p.KW) : [], pid: ctrl, until: pdu, n: s.turn ? s.turn.n : 0 }); continue; }
+            if (a1 || d1) c.mods = (c.mods || []).concat({ p: a1, t: d1 }); if (p.KW) { c.kwTemp = c.kwTemp || {}; for (const k of fgKwArr(p.KW)) c.kwTemp[k] = true; }
           }
-          if (list.length && (a || d || p.KW)) L(s, ctrl, `${list.length > 1 ? list.length + ' créatures gagnent' : '§1 gagne'} ${a || d ? (a < 0 ? '' : '+') + a + '/' + (d < 0 ? '' : '+') + d : ''}${p.KW ? ' ' + String(p.KW).toLowerCase() : ''} ${!long ? "jusqu'à la fin du tour" : pdu === 'yourTurn' ? 'jusqu’à son prochain tour' : pdu === 'next' ? 'jusqu’à la fin de son prochain tour' : 'définitivement'} (§0).`, [me.key, list[0].key]);
+          const fA = dblA && list.length ? Math.max(0, pt(s, list[0]).p) : a, fD = dblD && list.length ? Math.max(0, pt(s, list[0]).t) : d;
+          if (list.length && (fA || fD || p.KW)) L(s, ctrl, `${list.length > 1 ? list.length + ' créatures gagnent' : '§1 gagne'} ${fA || fD ? (fA < 0 ? '' : '+') + fA + '/' + (fD < 0 ? '' : '+') + fD : ''}${p.KW ? ' ' + String(p.KW).toLowerCase() : ''} ${!long ? "jusqu'à la fin du tour" : pdu === 'yourTurn' ? 'jusqu’à son prochain tour' : pdu === 'next' ? 'jusqu’à la fin de son prochain tour' : 'définitivement'} (§0).`, [me.key, list[0].key]);
           break;
         }
         case 'PutCounter': case 'PutCounterAll': {
