@@ -2874,7 +2874,7 @@
     }
     if (nonLeg) { data.type = String(d.type || '').replace(/\bLegendary\s+/g, ''); data.typeFr = String(d.typeFr || '').replace(/\s*légendaire/gi, ''); }
     if (!/^Token\b/.test(data.type || '')) { data.type = 'Token ' + (data.type || ''); }
-    if (/is a Food artifact/i.test(except)) { // Shelob : jeton copie « except it's a Food artifact »
+    if (/a Food artifact/i.test(except)) { // Shelob : jeton copie « except it's a Food artifact »
       data.type = /loses all other card types/i.test(except) ? 'Token Artifact Food' : String(data.type || '').replace(/\bArtifact\b/, '').trim() + ' Artifact Food';
       data.text = ((data.text || '') + '\n{2}, {T}, Sacrifice this artifact: You gain 3 life.').trim();
       data.key = key + ':food'; s.db[data.key] = data;
@@ -2910,7 +2910,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'PumpKeywords', 'RememberTokens'], MoveCounter: ['Source', 'CounterType', 'CounterNum'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'PumpKeywords', 'RememberTokens', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities'], MoveCounter: ['Source', 'CounterType', 'CounterNum'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
@@ -3346,6 +3346,13 @@
       if (gm) return addAsk(s, it.ctrl, `${St().cardName(s, src || { key: it.key })} : promettre « ${gm[1]} » à un adversaire ?`, { op: 'gift', it, text, srcId: src ? src.id : null, gift: gm[1] }, it.key); }
     const bm = String(text || '').trim().match(BRAIDS_RE);
     if (bm) return addAsk(s, it.ctrl, `${St().cardName(s, src || { key: it.key })} : sacrifier un artefact, une créature, un enchantement, un terrain ou un planeswalker ?`, { op: 'braidsMe', b: { ctrl: it.ctrl, key: it.key, n: +bm[1], step: 'me' } }, it.key);
+    // Shelob : le script Forge (CopyPermanent + AddTypes/RemoveCardTypes) n'est pas encore exécutable ;
+    // on traite le texte directement, jeton copie « artefact Food » qui perd ses autres types.
+    if (!it.dry && it.ctxId && /create a token that['’]s a copy of that creature, except it['’]s a Food artifact/i.test(String(text || ''))) {
+      const o = s.cards[it.ctxId];
+      if (o) { const ids = copyToken(s, it.ctrl, o, 1, "it's a Food artifact and it loses all other card types"); if (ids.length) L(s, it.ctrl, `Jeton copie de §0, artefact Food (Shelob).`, [o.key]); }
+      return;
+    }
     const fe = fgEntry(s, it);
     if (fe) {
       const dry = { ctrl: it.ctrl, targets: [], key: it.key, x: it.x || 0, dry: true, dryOut: [] };
@@ -3708,11 +3715,33 @@
         }
         case 'CopyPermanent': {
           const n = p.NumCopies ? amt('NumCopies') : 1;
-          for (const c of cards('Self').filter((x) => x && zoneOf(s, x.id) === 'battlefield')) {
+          // Defined$ TriggeredCard / TriggeredCardLKICopy : la carte du déclencheur (Shelob : la créature morte)
+          const fromTrig = p.Defined && /TriggeredCard/i.test(p.Defined);
+          const trigCard = fromTrig ? ((it.ctxId && s.cards[it.ctxId]) || (lki && lki[0] && lki[0].id ? s.cards[lki[0].id] : null)) : null;
+          for (const c of (fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && zoneOf(s, x.id) === 'battlefield'))) {
             const before = new Set(Object.keys(s.cards));
             copyToken(s, ctrl, c, n, p.NonLegendary === 'True' ? "it isn't legendary" : '');
             const made = Object.keys(s.cards).filter((id) => !before.has(id));
-            for (const id of made) { if (p.TokenTapped === 'True') s.cards[id].tapped = true; if (p.PumpKeywords) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase()); }
+            for (const id of made) {
+              // AddTypes$ / RemoveCardTypes$ / RemoveSubTypes$ / AddAbilities$ (Shelob : « artefact Food, perd ses autres types »)
+              if (p.AddTypes || p.RemoveCardTypes === 'True' || p.RemoveSubTypes === 'True') {
+                const d = s.db[s.cards[id].key] || (s.db[s.cards[id].key] = { type: '' });
+                const add = String(p.AddTypes || '').split(' & ').map((x) => x.trim()).filter(Boolean);
+                if (p.RemoveCardTypes === 'True') d.type = 'Token ' + add.join(' ');
+                else for (const a of add) if (!new RegExp('\\b' + a + '\\b').test(String(d.type || ''))) d.type = String(d.type || '').trim() + ' ' + a;
+                if (p.RemoveSubTypes === 'True') d.type = String(d.type || '').split(' ').filter((w) => /^Token$/.test(w) || add.includes(w)).join(' ');
+              }
+              if (p.AddAbilities) for (const an of String(p.AddAbilities).split(' & ')) {
+                const sv = sc['SVar:' + an] || '';
+                const life = (sv.match(/LifeAmount\$ (-?\d+)/) || [])[1];
+                const cost = (sv.match(/Cost\$ ([^|]+)/) || [])[1];
+                if (/GainLife/.test(sv) && life) {
+                  const d = s.db[s.cards[id].key] || (s.db[s.cards[id].key] = { type: '' });
+                  const c2 = (cost || '').replace(/\bT\b/, '{T}').replace(/^2\s/, '{2}, ').replace(/Sac<1\/CARDNAME\/this creature>/i, 'Sacrifice this artifact');
+                  d.text = String(d.text || '').trim() + '\n' + `{${(cost || '').match(/^2/) ? '2' : '0'}}, {T}, Sacrifice this artifact: You gain ${life} life.`;
+                }
+              }
+              if (p.TokenTapped === 'True') s.cards[id].tapped = true; if (p.PumpKeywords) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase()); }
             if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
           }
           break;

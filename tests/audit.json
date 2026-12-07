@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1669,
-  "pct": 95.5,
+  "okInDecks": 1671,
+  "pct": 95.6,
   "uniq": 1073,
-  "uniqOk": 995,
-  "pctUniq": 92.7,
-  "issues": 110
+  "uniqOk": 997,
+  "pctUniq": 92.9,
+  "issues": 108
  },
  "decks": [
   {
@@ -59,13 +59,6 @@
      "n": 1,
      "bad": [
       "O CARDNAME attacks each combat if able, can't be sacrificed, and can't attack its owner."
-     ]
-    },
-    {
-     "name": "Khârn the Betrayer",
-     "n": 1,
-     "bad": [
-      "O The Betrayer — If damage would be dealt to CARDNAME, prevent that damage and an opponent of your choice gains control of it."
      ]
     },
     {
@@ -543,13 +536,6 @@
    "commander": "Arachne, fille d'Ungoliant",
    "cards": 66,
    "probs": [
-    {
-     "name": "Shelob, Child of Ungoliant",
-     "n": 1,
-     "bad": [
-      "T Whenever another creature dealt damage this turn by a Spider you controlled dies, create a token that's a copy of that creature, except it's a Food artifact with \"{2}, {T}, Sacrifice CARDNAME: You gain 3 life,\" and it loses all other card types."
-     ]
-    },
     {
      "name": "Doom Weaver",
      "n": 1,

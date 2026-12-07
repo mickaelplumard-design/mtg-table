@@ -2271,8 +2271,10 @@ t('Shelob : jeton copie Food d’une créature blessée par une araignée', () =
   const blessé = (s.cards[giant].dmgBy || []).some((e) => e.spider);
   MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[spi].key, targets: [{ id: giant }] }, 'destroy target creature', s.cards[spi]);
   H.resolve(s);
-  // la création du jeton reste à faire (le chemin Forge de la carte renvoie encore « à faire à la main »)
-  return blessé ? true : 'la blessure par araignée n’est pas mémorisée';
+  const toks = bfCardsTest(s).filter((c) => /^tok:copy:/.test(String(c.key)));
+  const t0 = toks[0] ? MT.Rules.info(s.db, toks[0]) : null;
+  return blessé && t0 && /Artifact/.test(t0.type) && /Food/.test(t0.type) && !/Creature/.test(t0.type)
+    ? true : `blessé=${blessé}, jetons=${toks.length}, type=${t0 ? t0.type : '-'}`;
 });
 
 // 171. Khârn : les blessures sont prévenues et un adversaire choisi en prend le contrôle

@@ -37,11 +37,14 @@ Reste des étapes 1 à 6 :
   (déclencheur « quand tu perds le contrôle », événement `ctrlLost` émis avant le changement de
   contrôle) et le remplacement de Khârn « The Betrayer » ✅ (blessures prévenues, un adversaire
   choisi en prend le contrôle via `addPick` op `kharnGive`, ce qui redéclenche la perte de contrôle).
-  Reste : **Shelob** — le suivi des blessures par araignée est en place (`c.dmgBy`) et le
-  déclencheur se déclenche, mais la création du jeton copie « Food » reste « à faire à la main » :
-  le chemin Forge de la carte (`fgEntry`) compare sa description script par script et mon motif
-  d'effet n'est pas reconnu dans ce mode. Piste : traiter la copie dans `forgeRun` plutôt que dans
-  les motifs de texte, ou ajouter le SubAbility `CopyPermanent` correspondant.
+  **Shelob** ✅ aussi (suivi `c.dmgBy` des blessures par araignée ce tour, jeton copie « artefact
+  Food qui perd ses autres types »). Étape 1 TERMINÉE.
+
+  Piège à retenir (Shelob) : quand une carte a un script Forge, `runEffects` prend le chemin Forge
+  et ignore les motifs de texte ; `CopyPermanent` avec `Defined$ TriggeredCardLKICopy` +
+  `AddTypes/RemoveCardTypes/AddAbilities` n'est pas exécutable, d'où le contournement explicite
+  placé dans `runEffects` avant `fgEntry`. Attention aussi : `copyToken` teste l'exception avec
+  `/a Food artifact/i` et non `/is a Food artifact/` (« it's a Food… » ne contient pas « is a »).
 - **Étape 2** : Captain America, seconde capacité (dégâts = valeur de mana répartis).
 - **Étape 3** : Liliana of the Veil (deux piles).
 - **Étape 4** : The Key to the Vault, Songbirds' Blessing, Conduit of Worlds,

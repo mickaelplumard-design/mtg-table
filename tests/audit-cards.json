@@ -43,18 +43,6 @@
  },
  {
   "deck": "Kratos God Of War",
-  "name": "Khârn the Betrayer",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O The Betrayer — If damage would be dealt to CARDNAME, prevent that da"
- },
- {
-  "deck": "Kratos God Of War",
   "name": "Improvisation Capstone",
   "nfrag": 2,
   "cats": [],
@@ -604,18 +592,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [déclencheur] you may pay {1} and 3 life"
- },
- {
-  "deck": "Arachne, fille d'Ungoliant",
-  "name": "Shelob, Child of Ungoliant",
-  "nfrag": 1,
-  "cats": [
-   "T"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "T Whenever another creature dealt damage this turn by a Spider you con"
  },
  {
   "deck": "Arachne, fille d'Ungoliant",
