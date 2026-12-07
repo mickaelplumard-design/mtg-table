@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5157,
- "bad": 1461,
+ "ok": 5161,
+ "bad": 1457,
  "noforge": 0,
  "causes": {
   "airbend up to one other target creature or spell": {
@@ -3172,10 +3172,6 @@
    "cards": 1,
    "decks": 3
   },
-  "if it doesn't have the same name as another creature you control or a ": {
-   "cards": 1,
-   "decks": 12
-  },
   "for each player, choose target nonenchantment, nonland permanent that ": {
    "cards": 1,
    "decks": 1
@@ -4596,14 +4592,6 @@
    "cards": 1,
    "decks": 1
   },
-  "draw a card if it has flying": {
-   "cards": 1,
-   "decks": 1
-  },
-  "otherwise, put a flying counter on it": {
-   "cards": 1,
-   "decks": 1
-  },
   "for as long as that creature has a shadow counter on it, it's a Wraith": {
    "cards": 1,
    "decks": 2
@@ -5143,10 +5131,6 @@
   "put those land cards onto the battlefield tapped and the rest on the b": {
    "cards": 1,
    "decks": 2
-  },
-  "if that land is a Forest, put two +N/+N counters on ~ instead": {
-   "cards": 1,
-   "decks": 1
   },
   "Whenever equipped creature deals combat damage to a player, choose a c": {
    "cards": 1,
@@ -8276,14 +8260,6 @@
    "cards": 1,
    "decks": 4
   },
-  "draw a card if it was attacking": {
-   "cards": 1,
-   "decks": 2
-  },
-  "otherwise, each opponent loses N life": {
-   "cards": 1,
-   "decks": 2
-  },
   "legendary creatures you control gain protection from each of that crea": {
    "cards": 1,
    "decks": 3
@@ -8316,13 +8292,6 @@
    "n": 13,
    "iss": [
     "if ~ was cast from a graveyard, you may copy ~ and may choose a new ta"
-   ]
-  },
-  {
-   "name": "Guardian Project",
-   "n": 12,
-   "iss": [
-    "if it doesn't have the same name as another creature you control or a "
    ]
   },
   {
@@ -12171,14 +12140,6 @@
    ]
   },
   {
-   "name": "Zurgo Stormrender",
-   "n": 2,
-   "iss": [
-    "draw a card if it was attacking",
-    "otherwise, each opponent loses N life"
-   ]
-  },
-  {
    "name": "Abdel Adrian, Gorion's Ward",
    "n": 1,
    "iss": [
@@ -15971,14 +15932,6 @@
    ]
   },
   {
-   "name": "Miles \"Tails\" Prower",
-   "n": 1,
-   "iss": [
-    "draw a card if it has flying",
-    "otherwise, put a flying counter on it"
-   ]
-  },
-  {
    "name": "Minds Aglow",
    "n": 1,
    "iss": [
@@ -16405,13 +16358,6 @@
    "n": 1,
    "iss": [
     "for each card of the chosen color exiled this way, create a N/N blue a"
-   ]
-  },
-  {
-   "name": "Oran-Rief Hydra",
-   "n": 1,
-   "iss": [
-    "if that land is a Forest, put two +N/+N counters on ~ instead"
    ]
   },
   {

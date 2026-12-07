@@ -4343,5 +4343,24 @@ t('Ravenous (Tervigon) : marqueurs selon le mana dépensé, pioche au seuil', ()
   return s.players.A.zones.hand.length === 1 ? true : 'main : ' + s.players.A.zones.hand.length + ' (1 pioche attendue)';
 });
 
+// 303. Guardian Project : pioche seulement si la créature qui arrive n'a pas le même nom qu'une autre
+t('Guardian Project : pas de pioche si le nom est déjà présent', () => {
+  const essai = (doublon) => {
+    const s = H.game(db);
+    H.add(s, 'A', k('Guardian Project'), 'battlefield');
+    if (doublon) H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.players.A.zones.hand = []; s.players.A.zones.library = [];
+    for (let i = 0; i < 3; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+    const c = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    MT.State._.moveCard(s, 'A', c, { zone: 'battlefield' }, true); // moveCard déclenche l'arrivée
+    H.resolve(s);
+    return s.players.A.zones.hand.length;
+  };
+  const unique = essai(false);
+  if (unique !== 1) return 'nom unique : ' + unique + ' carte(s) piochée(s) au lieu de 1';
+  const dup = essai(true);
+  return dup === 0 ? true : 'nom déjà en jeu : a pioché ' + dup + ' carte(s)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
