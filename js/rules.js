@@ -3461,6 +3461,7 @@
     const m = String(v).match(/^([+-]?)(\d+|[A-Za-z]\w*)$/); if (!m) return false;
     if (/^\d+$/.test(m[2])) return true;
     if (m[2] === 'VoteNum') return true; // nombre de voix (Vote StoreVoteNum)
+    if (/^(X|XPaid)$/.test(m[2]) && !(sc.svar && sc.svar[m[2]])) return true; // X payé (Memory Deluge) — sauf si un SVar X décrit la valeur
     const e = sc.svar[m[2]]; if (e == null) return false;
     const [base, ...ops] = String(e).split('/');
     return ops.every((o) => FG_AOPS.test(o) || (/^(Times|Plus|Minus)\.[A-Za-z]\w*$/.test(o) && (d || 0) < 4 && fgAmountOk(sc, o.split('.')[1], (d || 0) + 1))) && fgBaseOk(sc, base, d || 0);
@@ -3471,6 +3472,7 @@
     const m = String(v).match(/^([+-]?)(\d+|[A-Za-z]\w*)$/); if (!m) return 1; // valeur Forge non numérique (filtre, coût) : on ne casse pas
     const sign = m[1] === '-' ? -1 : 1;
     if (/^\d+$/.test(m[2])) return sign * +m[2];
+    if (/^(X|XPaid)$/.test(m[2]) && !(sc.svar && sc.svar[m[2]])) { const xx = it ? (it.x != null ? it.x : it.xPaid) : 0; return sign * (xx || 0); }
     { const me0 = ctx && (ctx.me || ctx.src); const c0 = me0 && (s.cards[me0.id] || me0); if (c0 && c0.fgSv && c0.fgSv[m[2]] != null) return sign * c0.fgSv[m[2]]; } // StoreSVar
     const [base, ...ops] = String(sc.svar[m[2]]).split('/'); let n = 0;
     const card = (c) => (c && s.cards[c.id] ? s.cards[c.id] : c);
