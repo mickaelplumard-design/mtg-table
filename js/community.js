@@ -150,5 +150,18 @@
     });
   }
 
-  MT.Community = { sync, full, watch, isLoaded: () => loaded, isMine, myKey, exportCode, importCode };
+  // ---------- Signalement des cartes non automatisées ----------
+  // Chaque import de deck envoie la liste des cartes que le moteur ne joue pas entièrement.
+  // Elles arrivent dans la même feuille Google que les decks (tag #CARTES v1) et servent à
+  // récupérer les scripts Forge manquants (tools/fetch-cartes.js).
+  const TAG_CARTES = '#CARTES v1';
+  function reportCards(rows, deckName) {
+    if (LOCAL || !rows || !rows.length) return Promise.resolve(false);
+    const body = new URLSearchParams();
+    body.set(F_NAME, MT.Lib.myName() || 'Anonyme');
+    body.set(F_TAG, TAG_CARTES);
+    body.set(F_DATA, JSON.stringify({ v: 1, deck: String(deckName || '').slice(0, 80), t: Date.now(), cards: rows.slice(0, 400) }));
+    return fetch(FORM, { method: 'POST', mode: 'no-cors', body }).then(() => true).catch(() => false);
+  }
+  MT.Community = { sync, full, watch, isLoaded: () => loaded, isMine, myKey, exportCode, importCode, reportCards };
 })();

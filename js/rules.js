@@ -10392,6 +10392,7 @@
     protects: (s, a, b) => protects(s, a, b), // exposé pour les tests (protection contre un type choisi)
     emptyPools: (s) => emptyPools(s),         // exposé pour les tests (mana non dépensé)
     cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands,
+    coverage, // bilan d'automatisation d'une carte (utilisé par le rapport d'import)
     setCards,
     fillTypes,
     missingTypes,

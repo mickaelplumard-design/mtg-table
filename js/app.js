@@ -566,6 +566,32 @@
     const d = MT.Lib.get(LS.get('mt.selDeck', null));
     if (d && V && V.phase === 'lobby' && me() && sentDeckV !== d.v) { if (!d.stub) pickDeck(d); else { sentDeckV = d.v; fullDeck(d).then((f) => { if (f) pickDeck(f); }); } }
   });
+  // Bilan d'automatisation d'un deck importé : quelles cartes le moteur ne joue pas entièrement.
+  // Les cartes concernées sont signalées dans la feuille Google (tag #CARTES v1) pour récupération.
+  function deckAutomation(db, cards, deck) {
+    const st = $('#importStatus'); if (!st || !MT.Rules || !MT.Rules.coverage) return;
+    const seen = new Set(); let total = 0, ok = 0; const gaps = [];
+    for (const c of cards) {
+      const d = db[c.key] || {};
+      if (/\bLand\b/.test(d.type || '') || seen.has(c.key)) continue;
+      seen.add(c.key);
+      if (!d.key) continue;
+      total++;
+      let iss = [];
+      try { const r = MT.Rules.coverage(db, c.key); if (r) iss = [].concat(r.manual || [], r.trigUnknown || [], r.other || []); } catch (e) { iss = []; }
+      if (iss.length) gaps.push({ n: d.name || '', w: String(iss[0]).slice(0, 120) }); else ok++;
+    }
+    if (!total) return;
+    const box = document.createElement('div');
+    box.className = 'status ' + (gaps.length ? 'warn' : 'ok');
+    box.innerHTML = `<b>Automatisation : ${ok}/${total} cartes jouées entièrement.</b>` + (gaps.length
+      ? `<br>${gaps.length} carte(s) demanderont ton arbitrage à la main :<br>• ` + gaps.slice(0, 12).map((g) => esc(g.n) + ' — <i>' + esc(g.w) + '</i>').join('<br>• ') + (gaps.length > 12 ? `<br>… et ${gaps.length - 12} autres.` : '')
+      : '');
+    st.parentNode.insertBefore(box, st.nextSibling);
+    if (gaps.length && MT.Community && MT.Community.reportCards) {
+      MT.Community.reportCards(gaps, deck && deck.name).then((sent) => { if (sent) box.innerHTML += '<br><small>Cartes signalées pour amélioration automatique.</small>'; });
+    }
+  }
   $('#importBtn').onclick = async () => {
     const cmdText = $('#deckCmd').value.trim();
     const text = (cmdText ? 'Commandant\n' + cmdText + '\n\nDeck\n' : '') + $('#deckText').value;
@@ -607,6 +633,7 @@
       st.className = res.missing.length ? 'status warn' : 'status ok';
       st.innerHTML = `Deck importé : ${n} cartes (${fr}/${Object.keys(res.db).length} en français).` +
         (res.missing.length ? `<br>Introuvables : ${res.missing.map(esc).join(', ')}` : '');
+      try { deckAutomation(res.db, res.cards, deck); } catch (e) { console.warn('[mtg-table] bilan automatisation', e); }
       $('#deckText').value = ''; $('#deckName').value = ''; $('#deckCmd').value = '';
       renderDeckList();
     } catch (err) {
