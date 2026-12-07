@@ -2537,7 +2537,7 @@
     if (kind === 'unmorph') { const mm = (s.db[c.key] && (s.db[c.key].text || '').match(/^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m)) || null;
       if (loc.zone !== 'battlefield' || c.ctrl !== pid || !c.faceDown || !mm) return { ok: false, why: 'Cette carte ne peut pas être retournée ainsi.' };
       if (!s.prio || s.prio.pid !== pid) return { ok: false, why: 'Tu n’as pas la priorité.' };
-      const plan = planPay(s, pid, mm[2], 0, 0); if (!plan.ok) return { ok: false, why: 'Pas assez de mana pour la retourner.' };
+      const plan = planPay(s, pid, mm[2], 0, 0); if (!plan.ok) return { ok: false, why: `Pas assez de mana pour la retourner (coût ${mm[2]}).` };
       return { ok: true, plan, mk: mm[1].toLowerCase(), cost: mm[2] }; }
     if (kind === 'prep') { const d = s.db[c.key] || {}; const fc = d.layout === 'prepare' && (d.faces || [])[1];
       if (loc.zone !== 'battlefield' || c.ctrl !== pid || !c.prepared || !fc) return { ok: false, why: 'Cette carte n’est pas prête.' };
