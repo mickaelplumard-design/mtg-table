@@ -2305,5 +2305,25 @@ t('Ripples of Undeath : une carte meulée revient en main après paiement', () =
   return mill3 === 3 ? true : `cartes meulées = ${mill3}`;
 });
 
+// 173. Liliana −6 : deux piles, le joueur ciblé sacrifie celle qu'il choisit
+t('Liliana −6 : répartit en deux piles et sacrifie la pile choisie', () => {
+  const s = H.game(db);
+  const lil = H.add(s, 'A', k('Liliana of the Veil'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const b3 = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[lil].key, targets: [{ pid: 'B' }] },
+    'Separate all permanents target player controls into two piles. That player sacrifices all permanents in the pile of their choice.', s.cards[lil]);
+  const ch = (s.choices || []).find((c) => c.kind === 'multi' && c.pid === 'B' && c.op && c.op.op === 'piles');
+  if (!ch) return 'aucun choix de piles pour B';
+  MT.Rules.action(s, 'B', { type: 'choose', cid: ch.cid, values: [b1] });
+  const pk = (s.choices || []).find((c) => c.kind === 'pick' && c.pid === 'B' && c.op && c.op.op === 'pilesPick');
+  if (!pk) return 'aucun choix de pile à sacrifier';
+  MT.Rules.action(s, 'B', { type: 'choose', cid: pk.cid, value: 'pile1' });
+  const z1 = H.zone(s, b1), z2 = H.zone(s, b2), z3 = H.zone(s, b3);
+  return z1 === 'graveyard' && z2 === 'battlefield' && z3 === 'battlefield'
+    ? true : `sacrifiée=${z1}, autres=${z2}/${z3}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

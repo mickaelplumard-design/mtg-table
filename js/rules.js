@@ -4699,6 +4699,16 @@
         if (!cre.length) return;
         addPick(s, ctrl, `Mets ${n} marqueur(s) +1/+1 sur une de tes créatures (Breena).`, cre.map((c) => c.id), { op: 'breena', n }, it.key, 0, cre.map((c) => St().cardName(s, c)));
       }],
+      // Liliana of the Veil −6 : répartir les permanents du joueur ciblé en deux piles
+      [/^separate all permanents target player controls into two piles\.?$/i, () => {
+        const q = tPlayer(); if (!q) return false;
+        const perms = bfCards(s).filter((c) => c.ctrl === q);
+        if (!perms.length) { L(s, q, `${pn(s, q)} n'a aucun permanent à répartir.`); return; }
+        addMulti(s, q, 'Pile 1 : sélectionne les permanents à y placer (le reste formera la pile 2).', 
+          perms.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })), { op: 'piles', who: q }, it.key);
+      }],
+      // Liliana −6, seconde phrase : traitée par le flux de choix ci-dessus
+      [/^that player sacrifices all permanents in the pile of their choice\.?$/i, () => {}],
       // Ripples of Undeath : payer {1} et 3 vies, puis une carte meulée en main
       [/^(?:then )?you may pay (\{[^}]+\}(?:\{[^}]+\})?) and (\d+) life\.?$/i, (m) => {
         const cost = (m[1].match(/\{([^}]+)\}/g) || []).reduce((a, x) => a + (parseInt(x.slice(1, -1), 10) || 0), 0);
@@ -6867,6 +6877,14 @@
       return;
     }
     const o = ch.op || {};
+    if (o.op === 'piles') { // Liliana of the Veil : deux piles, puis le joueur sacrifie celle qu'il choisit
+      const who = o.who || ch.pid;
+      const p1 = (values || []).filter((v) => s.cards[v] && zoneOf(s, v) === 'battlefield');
+      const p2 = bfCards(s).filter((c) => c.ctrl === who && !p1.includes(c.id)).map((c) => c.id);
+      if (!p1.length || !p2.length) { L(s, who, `Liliana : une pile est vide, aucun sacrifice.`); return; }
+      addPick(s, who, `Tu as ${p1.length} permanent(s) en pile 1 et ${p2.length} en pile 2. Quelle pile sacrifies-tu ?`, ['pile1', 'pile2'], { op: 'pilesPick', who, p1, p2 }, ch.key, 0, ['Pile 1', 'Pile 2']);
+      return;
+    }
     if (o.op === 'slaughter') { // Slaughter the Strong : garder des créatures (force totale ≤ 4), sacrifier les autres
       const keep = new Set((values || []).filter((v) => s.cards[v]));
       let tot = 0; for (const id of keep) { const cc = s.cards[id]; if (cc && cc.ctrl === ch.pid && isCreature(s.db, cc)) tot += pt(s, cc).p; }
@@ -7027,6 +7045,14 @@
     if (o.op === 'wardBlight') { // paiement du ward par blight : N marqueurs -1/-1 sur la créature choisie
       const cc = value ? s.cards[value] : null;
       if (cc) { const got = addCtr(s, cc, '-1/-1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} blight : ${got} marqueur(s) -1/-1 sur §0 (protection payée).`, [cc.key]); }
+      return true;
+    }
+    if (o.op === 'pilesPick') { // Liliana : sacrifice de la pile choisie
+      const who = o.who || ch.pid;
+      const ids = (value === 'pile1' ? o.p1 : o.p2) || [];
+      let n = 0;
+      for (const id of ids) { const c = s.cards[id]; if (!c || zoneOf(s, id) !== 'battlefield') continue; St().moveCard(s, c.owner, id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid: who, card: c }); n++; }
+      L(s, who, `Liliana : ${pn(s, who)} sacrifie ${n} permanent(s) de la pile choisie.`);
       return true;
     }
     if (o.op === 'millToHand') { // Ripples : la carte meulée choisie va en main
