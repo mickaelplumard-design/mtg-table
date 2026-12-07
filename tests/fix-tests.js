@@ -3985,5 +3985,27 @@ t('Ixidron : retourne les autres créatures face cachée', () => {
   return s.cards[ix].faceDown ? 'Ixidron s’est retourné lui-même' : true;
 });
 
+// 279. Death Kiss : une créature adverse qui attaque un autre adversaire voit sa force doublée
+t('Death Kiss : la force de l’attaquant est doublée', () => {
+  const s = H.game3(db);
+  H.add(s, 'A', k('Death Kiss'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[foe], tgt: 'C' });
+  H.resolve(s);
+  return MT.Rules.pt(s, s.cards[foe]).p === 4 ? true : 'force : ' + MT.Rules.pt(s, s.cards[foe]).p + ' (4 attendue)';
+});
+
+// 280. Death Kiss : monstruosité X pose X marqueurs +1/+1, une seule fois
+t('Death Kiss : monstruosité X', () => {
+  const s = H.game(db);
+  const dk = H.add(s, 'A', k('Death Kiss'), 'battlefield');
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 3, G: 0, C: 3 };
+  MT.Rules.action(s, 'A', { type: 'activate', id: dk, idx: 0, x: 2 }, 'A');
+  H.resolve(s);
+  const kk = (s.cards[dk].counters || {})['+1/+1'] || 0;
+  if (kk !== 2) return kk + ' marqueur(s) (2 attendus)';
+  return s.cards[dk].monstrous ? true : 'le permanent n’est pas marqué monstrueux';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

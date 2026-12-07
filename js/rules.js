@@ -3966,6 +3966,7 @@
           const dblA = isDbl(p.NumAtt), dblD = isDbl(p.NumDef);
           const a = p.NumAtt && !dblA ? amt('NumAtt') : 0, d = p.NumDef && !dblD ? amt('NumDef') : 0;
           const pdu = FG_EDUR[p.Duration || '']; const long = api === 'Pump' && p.Duration && pdu !== 'turn'; // « until your next turn » / permanent : c.lmods
+          const fA0 = dblA && list.length ? Math.max(0, pt(s, list[0]).p) : a, fD0 = dblD && list.length ? Math.max(0, pt(s, list[0]).t) : d;
           for (const c of list) {
             const a1 = dblA ? Math.max(0, pt(s, c).p) : a, d1 = dblD ? Math.max(0, pt(s, c).t) : d;
             // mot-clé caché « HIDDEN This card doesn't untap during your next untap step. » (Mur de givre)
@@ -3973,7 +3974,7 @@
             if (long) { c.lmods = (c.lmods || []).concat({ p: a1, t: d1, kw: p.KW ? fgKwArr(p.KW) : [], pid: ctrl, until: pdu, n: s.turn ? s.turn.n : 0 }); continue; }
             if (a1 || d1) c.mods = (c.mods || []).concat({ p: a1, t: d1 }); if (p.KW) { c.kwTemp = c.kwTemp || {}; for (const k of fgKwArr(p.KW)) c.kwTemp[k] = true; }
           }
-          const fA = dblA && list.length ? Math.max(0, pt(s, list[0]).p) : a, fD = dblD && list.length ? Math.max(0, pt(s, list[0]).t) : d;
+          const fA = fA0, fD = fD0;
           if (list.length && (fA || fD || p.KW)) L(s, ctrl, `${list.length > 1 ? list.length + ' créatures gagnent' : '§1 gagne'} ${fA || fD ? (fA < 0 ? '' : '+') + fA + '/' + (fD < 0 ? '' : '+') + fD : ''}${p.KW ? ' ' + String(p.KW).toLowerCase() : ''} ${!long ? "jusqu'à la fin du tour" : pdu === 'yourTurn' ? 'jusqu’à son prochain tour' : pdu === 'next' ? 'jusqu’à la fin de son prochain tour' : 'définitivement'} (§0).`, [me.key, list[0].key]);
           break;
         }
@@ -10039,6 +10040,15 @@
           fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || '') });
           return true;
         }
+        // « Monstrosity N » (Death Kiss…) : posé à l'activation, une seule fois par permanent
+        if (/^monstrosity (\d+|[xX])\.?$/i.test(String(ab.effect || '').trim())) {
+          const m = /^monstrosity (\d+|[xX])\.?$/i.exec(String(ab.effect || '').trim());
+          const n = /x/i.test(m[1]) ? (a.x || 0) : +m[1];
+          if (!c.monstrous && n > 0) { const got = addCtr(s, c, '+1/+1', n); c.monstrous = true;
+            L(s, pid, `§0 devient monstrueux/monstrueuse : ${got} marqueur(s) +1/+1.`, [c.key], 'cast');
+            fire(s, 'F:BecomeMonstrous', { card: c, pid }); }
+          return true;
+        }
         pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x });
         L(s, pid, `${p.name} active §0 : « ${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
         if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: c }); }
@@ -10276,7 +10286,7 @@
     // (Moraug : landfall lu par le texte, effet décrit par le déclencheur ChangesZone du script).
     const fgTrigAlt = (i.trig.find((x) => x.fgx && fgOk(x.fgx)) || {}).fgx || null;
     for (const t of i.trig) out.manual.push(...left(t.fgx || fgTrigAlt, t.fgDesc, dry(t.eff)).map((x) => '[déclencheur] ' + x));
-    for (const a of i.acts) if (!a.mana) out.manual.push(...left(a.fgx, '', dry(a.effect)).map((x) => '[capacité] ' + x));
+    for (const a of i.acts) if (!a.mana && !/^monstrosity (\d+|x)\.?$/i.test(String(a.effect || '').trim())) out.manual.push(...left(a.fgx, '', dry(a.effect)).map((x) => '[capacité] ' + x)); // Monstruosité : posée à l'activation
     for (let l of lines2(i.text)) {
       if (!l.trim()) continue;
       const l2 = l.replace(/^(?:\.{1,3}\s*)?[A-Z][\w' -]{2,30} — /, ''); // « . . . Catch — … » (Captain America)
@@ -10343,6 +10353,7 @@
         if (st.nonland && /\bLand\b/.test(ty)) continue;
         return true; }
       return false; },
+    fgMatch: (s, c, t, ctx) => fgMatch(s, c, t, ctx), // exposé pour les tests de déclencheurs Forge
     protects: (s, a, b) => protects(s, a, b), // exposé pour les tests (protection contre un type choisi)
     emptyPools: (s) => emptyPools(s),         // exposé pour les tests (mana non dépensé)
     cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands,
