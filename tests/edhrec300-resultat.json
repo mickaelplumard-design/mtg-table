@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5000,
- "bad": 1505,
+ "ok": 5008,
+ "bad": 1497,
  "noforge": 113,
  "causes": {
   "reveal those cards, put them into your hand": {
@@ -363,10 +363,6 @@
   "if you're the monarch, creatures can't block this turn": {
    "cards": 1,
    "decks": 2
-  },
-  "populate": {
-   "cards": 10,
-   "decks": 22
   },
   "exile an instant or sorcery card at random from your graveyard": {
    "cards": 1,
@@ -9127,13 +9123,6 @@
    ]
   },
   {
-   "name": "Rootborn Defenses",
-   "n": 5,
-   "iss": [
-    "populate"
-   ]
-  },
-  {
    "name": "Sephara, Sky's Blade",
    "n": 5,
    "iss": [
@@ -9891,13 +9880,6 @@
    ]
   },
   {
-   "name": "Growing Ranks",
-   "n": 3,
-   "iss": [
-    "populate"
-   ]
-  },
-  {
    "name": "Gríma, Saruman's Footman",
    "n": 3,
    "iss": [
@@ -10077,13 +10059,6 @@
    "n": 3,
    "iss": [
     "tap all lands that player controls"
-   ]
-  },
-  {
-   "name": "Nesting Dovehawk",
-   "n": 3,
-   "iss": [
-    "populate"
    ]
   },
   {
@@ -10326,13 +10301,6 @@
    "n": 3,
    "iss": [
     "Enchanted land has \"{T}: Create a N/N green Squirrel creature token.\""
-   ]
-  },
-  {
-   "name": "Sundering Growth",
-   "n": 3,
-   "iss": [
-    "populate"
    ]
   },
   {
@@ -10738,7 +10706,6 @@
    "name": "Cayth, Famed Mechanist",
    "n": 2,
    "iss": [
-    "populate",
     "Other nontoken creatures you control have fabricate N."
    ]
   },
@@ -12068,13 +12035,6 @@
    ]
   },
   {
-   "name": "Song of the Worldsoul",
-   "n": 2,
-   "iss": [
-    "populate"
-   ]
-  },
-  {
    "name": "Sower of Discord",
    "n": 2,
    "iss": [
@@ -12803,13 +12763,6 @@
    "iss": [
     "Whenever a renowned creature you control deals combat damage to a play",
     "Attacking creatures you control have first strike and renown N."
-   ]
-  },
-  {
-   "name": "Arboreal Alliance",
-   "n": 1,
-   "iss": [
-    "populate"
    ]
   },
   {
@@ -16046,13 +15999,6 @@
    ]
   },
   {
-   "name": "Life Finds a Way",
-   "n": 1,
-   "iss": [
-    "populate"
-   ]
-  },
-  {
    "name": "Liliana's Contract",
    "n": 1,
    "iss": [
@@ -17306,8 +17252,7 @@
    "name": "Promise of Aclazotz",
    "n": 1,
    "iss": [
-    "sacrifice a non-Demon creature",
-    "populate"
+    "sacrifice a non-Demon creature"
    ]
   },
   {
@@ -19158,13 +19103,6 @@
    "iss": [
     "~ has hexproof unless it's attacking or blocking.",
     "~ can't be blocked unless all creatures defending player controls bloc"
-   ]
-  },
-  {
-   "name": "Trostani, Selesnya's Voice",
-   "n": 1,
-   "iss": [
-    "populate"
    ]
   },
   {

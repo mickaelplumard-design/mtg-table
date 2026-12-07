@@ -1979,6 +1979,18 @@
     const ids = ch.kind === 'discard' ? p.zones.hand : bfCards(s).filter((c) => c.ctrl === ch.pid).map((c) => c.id).concat(/[|]disc$/.test(ch.filter || '') ? p.zones.hand : []);
     return ids.filter((id) => validFor(s, ch, s.cards[id]) && !(ch.kind === 'sacrifice' && info(s.db, s.cards[id]).rmods.some((mm) => mm.k === 'cantSac')) && !(ch.kind === 'sacrifice' && fgStat(s, 'CantSacrifice', { card: s.cards[id], cost: !!(ch.then && ch.then.op === 'abSac'), trig: ch.trigCtrl != null, trigCtrl: ch.trigCtrl })));
   }
+  // Choix NON destructif : le joueur désigne une carte (sans la déplacer) ; fn(id) est exécuté ensuite.
+  // Un seul candidat possible → pas de choix réel, on applique directement.
+  function askPick(s, pid, q, okFn, fn, zone) {
+    const z = zone || 'battlefield';
+    const pool = z === 'battlefield' ? bfCards(s).filter((c) => c.ctrl === pid && okFn(c)) : (s.players[pid].zones[z] || []).map((id) => s.cards[id]).filter((c) => c && okFn(c));
+    if (!pool.length) { warn(s, pid, `${q} : aucune carte possible.`); return; }
+    if (pool.length === 1) { fn(pool[0].id); return; }
+    s.choices = s.choices || []; s.nextCid = (s.nextCid || 0) + 1;
+    const ch = { cid: 'h' + s.nextCid, pid, kind: 'pickBf', q, ok: okFn, zone: z, then: { op: 'cb', fn } };
+    s.choices.push(ch);
+    L(s, pid, `✋ ${pn(s, pid)} : ${q}`, [], 'manual');
+  }
   const CHV = { discard: 'défausse', sacrifice: 'sacrifie', bounce: 'renvoie en main' };
   const CHI = { discard: 'défausser', sacrifice: 'sacrifier', bounce: 'renvoyer en main' };
   function addChoice(s, pid, kind, n, filter, why, then) {
@@ -2009,6 +2021,14 @@
     const ch = (s.choices || []).find((x) => x.cid === cid);
     if (!ch || ch.pid !== pid) return;
     const c = s.cards[id];
+    if (ch.kind === 'pickBf') { // choix non destructif (populate, marqueurs, …)
+      const loc0 = St().locate(s, id) || {};
+      if (!c || !ch.ok(c) || loc0.zone !== (ch.zone || 'battlefield') || (loc0.zone === 'battlefield' && c.ctrl !== pid)) { warn(s, pid, 'Cette carte ne convient pas pour ce choix.'); return; }
+      s.choices = s.choices.filter((x) => x !== ch);
+      L(s, pid, `${pn(s, pid)} choisit §0.`, [c.key]);
+      if (ch.then && ch.then.op === 'cb') ch.then.fn(id);
+      return;
+    }
     if (!validFor(s, ch, c)) { warn(s, pid, 'Cette carte ne convient pas pour ce choix.'); return; }
     const abSac = ch.then && ch.then.op === 'abSac' ? ch.then : null;
     if (abSac && abSac.self === id) { warn(s, pid, 'Il faut sacrifier une autre carte.'); return; }
@@ -5100,6 +5120,14 @@
         const c = m[1] === 'target creature' ? tCard() : m[1] === 'CARDNAME' ? self() : m[1] === 'that creature' ? (it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard() : itCard();
         if (!c) return false; c.skipUntap = (c.skipUntap || 0) + 1;
         L(s, ctrl, `§0 ne se dégagera pas lors de la prochaine étape de dégagement de son contrôleur.`, [c.key]);
+      }],
+      // Populate (701.36) : « create a token that's a copy of a creature token you control » — le joueur choisit le jeton
+      [/^(?:populate\.?|create a token that(?:'s| is) a copy of a creature token you control)$/i, () => {
+        const toks = () => bfCards(s).filter((c) => c.ctrl === ctrl && c.token && isType(s.db, c, 'Creature'));
+        if (!toks().length) { L(s, ctrl, 'Populate : aucun jeton de créature à copier.', [], 'sys'); return true; }
+        askPick(s, ctrl, 'Populate : choisis le jeton de créature à copier', (c) => !!(c.token && isType(s.db, c, 'Creature')),
+          (id) => { const t = s.cards[id]; if (!t) return; lastTok = copyToken(s, ctrl, t, 1, ''); L(s, ctrl, `Populate : une copie de §0 arrive.`, [t.key]); });
+        return true;
       }],
       // Copies : « create a token that's a copy of it / target creature, except it isn't legendary »
       [/^(?:you )?create (a|one|two|three|NW) tokens? that(?:'s| are) (?:a )?cop(?:y|ies) of (it|that creature|CARDNAME|target [a-z ]+?|equipped creature|enchanted creature)(?:, except (.+))?$/, (m) => {
