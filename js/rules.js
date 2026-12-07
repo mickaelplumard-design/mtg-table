@@ -5201,6 +5201,8 @@
         if (!c) return false; c.skipUntap = (c.skipUntap || 0) + 1;
         L(s, ctrl, `§0 ne se dégagera pas lors de la prochaine étape de dégagement de son contrôleur.`, [c.key]);
       }],
+      // « Flip a coin » : le résultat est retenu pour les phrases « if you win/lose, … » qui suivent
+      [/^flip a coin\.?$/i, () => { it.coinWin = Math.random() < 0.5; L(s, ctrl, `🪙 ${pn(s, ctrl)} lance une pièce et ${it.coinWin ? 'gagne' : 'perd'}.`, [], 'roll'); return true; }],
       // Populate (701.36) : « create a token that's a copy of a creature token you control » — le joueur choisit le jeton
       [/^(?:populate\.?|create a token that(?:'s| is) a copy of a creature token you control)$/i, () => {
         const toks = () => bfCards(s).filter((c) => c.ctrl === ctrl && c.token && isType(s.db, c, 'Creature'));
@@ -7277,6 +7279,13 @@
         // « Until end of turn, creatures you control get +2/+2 » : les motifs attendent la durée en fin de phrase
         if (/^until end of turn, /i.test(cl)) cl = cl.replace(/^until end of turn, /i, '').replace(/\.?$/, '') + ' until end of turn';
         if (!cl) continue;
+        // « If you win, … » / « If you lose, … » : la condition vient du dernier pile-ou-face ou clash
+        { const mw = cl.match(/^if you (win|lose)(?: the flip| the clash)?, (.+)$/i);
+          if (mw) { const want = mw[1].toLowerCase() === 'win'; const got = (it.coinWin !== undefined) ? it.coinWin : it.clashWin;
+            if (got === undefined) continue;            // aucun résultat connu : on ne devine pas
+            if (got !== want) continue;                 // condition non remplie
+            cl = mw[2]; }
+        }
         cl = cl.replace(/^([A-Z])(?=[a-z])/, (x) => x.toLowerCase()); // « Each player… » → comparaisons en minuscules
         if (lastTok && lastTok.length && /^it gains /.test(cl)) cl = cl.replace(/^it gains /, 'that token gains '); // « It gains haste » après une mise en jeu
         if (/^target /i.test(cl) && prevVerb) cl = prevVerb + ' ' + cl; // « Destroy target artifact and target enchantment »

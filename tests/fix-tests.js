@@ -4286,5 +4286,23 @@ t('Start your engines! : vitesse 1 puis montée à 4 maximum', () => {
   return true;
 });
 
+// 299. « Flip a coin. If you win, … » : mécanisme générique (pas une carte en particulier)
+t('Pile ou face : la suite « if you win » dépend du résultat', () => {
+  const run = (rnd) => {
+    const s = H.game(db);
+    const c = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.players.A.zones.hand = []; s.players.A.zones.library = [k('Grizzly Bears'), k('Grizzly Bears'), k('Grizzly Bears')];
+    const old = Math.random; Math.random = () => rnd;
+    try { MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[c].key, targets: [] }, 'Flip a coin. If you win, draw a card.'); }
+    finally { Math.random = old; }
+    H.resolve(s);
+    return s.players.A.zones.hand.length;
+  };
+  const gain = run(0.1);   // < 0.5 → gagne
+  if (gain !== 1) return 'pièce gagnée : ' + gain + ' carte(s) piochée(s) au lieu de 1';
+  const perdu = run(0.9);  // ≥ 0.5 → perd
+  return perdu === 0 ? true : 'pièce perdue : elle a pioché ' + perdu + ' carte(s)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

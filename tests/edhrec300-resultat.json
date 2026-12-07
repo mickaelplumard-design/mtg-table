@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5142,
- "bad": 1476,
+ "ok": 5144,
+ "bad": 1474,
  "noforge": 0,
  "causes": {
   "airbend up to one other target creature or spell": {
@@ -1744,18 +1744,6 @@
    "cards": 1,
    "decks": 1
   },
-  "flip a coin": {
-   "cards": 6,
-   "decks": 6
-  },
-  "if you win the flip, destroy target creature an opponent controls": {
-   "cards": 1,
-   "decks": 1
-  },
-  "if you lose the flip, destroy target creature you control unless you p": {
-   "cards": 1,
-   "decks": 1
-  },
   "When a legendary creature you control enters, if there is no monarch, ": {
    "cards": 1,
    "decks": 1
@@ -1997,14 +1985,6 @@
    "decks": 2
   },
   "choose a source you control and flip a coin": {
-   "cards": 1,
-   "decks": 1
-  },
-  "if you win the flip, the next time that source would deal damage this ": {
-   "cards": 1,
-   "decks": 1
-  },
-  "if you lose the flip, the next time it would deal damage this turn, pr": {
    "cards": 1,
    "decks": 1
   },
@@ -2664,10 +2644,6 @@
    "cards": 1,
    "decks": 1
   },
-  "if you win the flip, prevent all combat damage that would be dealt by ": {
-   "cards": 1,
-   "decks": 1
-  },
   "at the beginning of that turn's end step, you lose the game": {
    "cards": 2,
    "decks": 3
@@ -2864,15 +2840,7 @@
    "cards": 1,
    "decks": 2
   },
-  "if you win the flip, you gain N life": {
-   "cards": 1,
-   "decks": 1
-  },
   "you decide whether to flip again": {
-   "cards": 1,
-   "decks": 1
-  },
-  "if you lose the flip, you lose N life and that opponent gains N life, ": {
    "cards": 1,
    "decks": 1
   },
@@ -3057,10 +3025,6 @@
    "decks": 3
   },
   "create a colorless artifact token named Land Mine with \"{R}, Sacrifice": {
-   "cards": 1,
-   "decks": 1
-  },
-  "if you lose the flip, ~ deals N damage to itself": {
    "cards": 1,
    "decks": 1
   },
@@ -3408,10 +3372,6 @@
    "cards": 5,
    "decks": 5
   },
-  "if you win, repeat this process": {
-   "cards": 1,
-   "decks": 1
-  },
   "it has \"When ~ leaves the battlefield, return the exiled card to its o": {
    "cards": 1,
    "decks": 1
@@ -3556,14 +3516,6 @@
    "cards": 1,
    "decks": 1
   },
-  "if you win the flip, the next time that creature would deal combat dam": {
-   "cards": 1,
-   "decks": 1
-  },
-  "if you lose the flip, the next time that creature would deal combat da": {
-   "cards": 1,
-   "decks": 1
-  },
   "put a +N/+N counter on each Vampire you control": {
    "cards": 1,
    "decks": 2
@@ -3644,15 +3596,7 @@
    "cards": 1,
    "decks": 1
   },
-  "if you win the flip, gain control of that spell": {
-   "cards": 1,
-   "decks": 1
-  },
   "choose new targets for it": {
-   "cards": 1,
-   "decks": 1
-  },
-  "if you lose the flip, counter that spell": {
    "cards": 1,
    "decks": 1
   },
@@ -4800,14 +4744,6 @@
    "cards": 1,
    "decks": 1
   },
-  "if you win the flip, destroy the creature you chose": {
-   "cards": 1,
-   "decks": 1
-  },
-  "if you lose the flip, destroy the creature your opponent chose": {
-   "cards": 1,
-   "decks": 1
-  },
   "create a N/N green Minion creature token named Moloid with \"Whenever ~": {
    "cards": 1,
    "decks": 1
@@ -5948,10 +5884,6 @@
    "cards": 1,
    "decks": 1
   },
-  "if you win, return ~ to its owner's hand": {
-   "cards": 2,
-   "decks": 2
-  },
   "move any number of counters from target permanent you control onto a s": {
    "cards": 1,
    "decks": 4
@@ -6181,10 +6113,6 @@
    "decks": 1
   },
   "Sensational Save — If ~ was cast using web-slinging, he enters with X ": {
-   "cards": 1,
-   "decks": 1
-  },
-  "if you win, at the beginning of your next main phase, you may add an a": {
    "cards": 1,
    "decks": 1
   },
@@ -8115,10 +8043,6 @@
   "if it would leave the battlefield, exile it instead of putting it anyw": {
    "cards": 1,
    "decks": 3
-  },
-  "if you win, you may put that creature on top of its owner's library in": {
-   "cards": 1,
-   "decks": 1
   },
   "the Army you amassed deals N damage to each non-Army creature": {
    "cards": 1,
@@ -13696,15 +13620,6 @@
    ]
   },
   {
-   "name": "Crooked Scales",
-   "n": 1,
-   "iss": [
-    "flip a coin",
-    "if you win the flip, destroy target creature an opponent controls",
-    "if you lose the flip, destroy target creature you control unless you p"
-   ]
-  },
-  {
    "name": "Crown of Gondor",
    "n": 1,
    "iss": [
@@ -13870,9 +13785,7 @@
    "name": "Desperate Gambit",
    "n": 1,
    "iss": [
-    "choose a source you control and flip a coin",
-    "if you win the flip, the next time that source would deal damage this ",
-    "if you lose the flip, the next time it would deal damage this turn, pr"
+    "choose a source you control and flip a coin"
    ]
   },
   {
@@ -14437,8 +14350,7 @@
    "name": "Fighting Chance",
    "n": 1,
    "iss": [
-    "for each blocking creature, flip a coin",
-    "if you win the flip, prevent all combat damage that would be dealt by "
+    "for each blocking creature, flip a coin"
    ]
   },
   {
@@ -14626,9 +14538,8 @@
    "name": "Game of Chaos",
    "n": 1,
    "iss": [
-    "flip a coin",
-    "if you win the flip, you gain N life",
-    "you decide whether to flip again"
+    "you decide whether to flip again",
+    "double the life stakes with each flip"
    ]
   },
   {
@@ -14752,9 +14663,7 @@
    "name": "Goblin Kaboomist",
    "n": 1,
    "iss": [
-    "create a colorless artifact token named Land Mine with \"{R}, Sacrifice",
-    "flip a coin",
-    "if you lose the flip, ~ deals N damage to itself"
+    "create a colorless artifact token named Land Mine with \"{R}, Sacrifice"
    ]
   },
   {
@@ -15080,8 +14989,7 @@
    "name": "Hoarder's Greed",
    "n": 1,
    "iss": [
-    "clash with an opponent",
-    "if you win, repeat this process"
+    "clash with an opponent"
    ]
   },
   {
@@ -15213,15 +15121,6 @@
    ]
   },
   {
-   "name": "Impulsive Maneuvers",
-   "n": 1,
-   "iss": [
-    "flip a coin",
-    "if you win the flip, the next time that creature would deal combat dam",
-    "if you lose the flip, the next time that creature would deal combat da"
-   ]
-  },
-  {
    "name": "Indulging Patrician",
    "n": 1,
    "iss": [
@@ -15317,8 +15216,7 @@
    "n": 1,
    "iss": [
     "choose target spell",
-    "flip a coin",
-    "if you win the flip, gain control of that spell"
+    "choose new targets for it"
    ]
   },
   {
@@ -16211,9 +16109,7 @@
    "name": "Mogg Assassin",
    "n": 1,
    "iss": [
-    "you choose target creature an opponent controls, and that opponent cho",
-    "flip a coin",
-    "if you win the flip, destroy the creature you chose"
+    "you choose target creature an opponent controls, and that opponent cho"
    ]
   },
   {
@@ -17319,8 +17215,7 @@
    "name": "Research the Deep",
    "n": 1,
    "iss": [
-    "clash with an opponent",
-    "if you win, return ~ to its owner's hand"
+    "clash with an opponent"
    ]
   },
   {
@@ -17341,8 +17236,7 @@
    "name": "Revive the Fallen",
    "n": 1,
    "iss": [
-    "clash with an opponent",
-    "if you win, return ~ to its owner's hand"
+    "clash with an opponent"
    ]
   },
   {
@@ -17520,8 +17414,7 @@
    "name": "Scattering Stroke",
    "n": 1,
    "iss": [
-    "clash with an opponent",
-    "if you win, at the beginning of your next main phase, you may add an a"
+    "clash with an opponent"
    ]
   },
   {
@@ -19276,8 +19169,7 @@
    "name": "Whirlpool Whelm",
    "n": 1,
    "iss": [
-    "clash with an opponent",
-    "if you win, you may put that creature on top of its owner's library in"
+    "clash with an opponent"
    ]
   },
   {
