@@ -2799,5 +2799,23 @@ t('Eriette : une créature enchantée par ton aura ne peut pas t’attaquer', ()
   return atk === 0 ? true : `attaquants=${atk}`;
 });
 
+// 211. Klauth : le mana non dépensé ne se vide pas
+t('Klauth : le mana reste d’une étape à l’autre', () => {
+  const s = H.game(db);
+  const kl = H.add(s, 'A', k('Klauth, Unrivaled Ancient'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[kl].key, targets: [] },
+    "you don't lose this mana as steps and phases end until end of turn", s.cards[kl]);
+  s.players.A.pool = Object.assign({}, s.players.A.pool, { R: 2 });
+  H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' });
+  const garde = (s.players.A.pool.R || 0) >= 2;
+  // témoin : sans l'effet, le mana se vide au changement d'étape
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  s2.players.A.pool = Object.assign({}, s2.players.A.pool, { R: 2 });
+  H.act(s2, 'A', { type: 'pass' }); H.act(s2, 'B', { type: 'pass' });
+  const vide = (s2.players.A.pool.R || 0) === 0;
+  return garde && vide ? true : `gardé=${garde}, vidé sans effet=${vide}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

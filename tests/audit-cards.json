@@ -109,16 +109,6 @@
  },
  {
   "deck": "Pokémon : Dragons",
-  "name": "Klauth, Unrivaled Ancient",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "M [déclencheur] you don't lose this mana as steps and phases end until"
- },
- {
-  "deck": "Pokémon : Dragons",
   "name": "Rith, Liberated Primeval",
   "nfrag": 1,
   "cats": [],

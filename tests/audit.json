@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1710,
+  "okInDecks": 1711,
   "pct": 97.9,
   "uniq": 1073,
-  "uniqOk": 1036,
+  "uniqOk": 1037,
   "pctUniq": 96.6,
-  "issues": 60
+  "issues": 59
  },
  "decks": [
   {
@@ -148,13 +148,6 @@
    "commander": "Pokémon : Dragons",
    "cards": 89,
    "probs": [
-    {
-     "name": "Klauth, Unrivaled Ancient",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] you don't lose this mana as steps and phases end until end of turn"
-     ]
-    },
     {
      "name": "Rith, Liberated Primeval",
      "n": 1,

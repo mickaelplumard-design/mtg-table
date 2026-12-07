@@ -1774,7 +1774,8 @@
       const fb = s.turn && /^(bcombat|attackers|blockers|fsdamage|damage|ecombat)$/.test(s.turn.step) ? p.fbKeep || 0 : 0; if (!fb) p.fbKeep = 0; // Firebending
       if (fb) { const k2 = Math.min(fb, (p.pool || {}).R || 0); np.R += k2; p.pool = Object.assign({}, p.pool, { R: ((p.pool || {}).R || 0) - k2 }); p.fbKeep = k2; }
       for (const k in np) { const v = (p.pool || {})[k] || 0; if (!v) continue;
-        if (keep.some(([o, q]) => !q.ManaType || MT2[q.ManaType] === k)) np[k] += v; else if (conv) np[conv[2].to] += v; else n += v; }
+        const ka = p.keepMana != null && s.turn && p.keepMana === s.turn.n; // Klauth : le mana reste
+        if (ka || keep.some(([o, q]) => !q.ManaType || MT2[q.ManaType] === k)) np[k] += v; else if (conv) np[conv[2].to] += v; else n += v; }
       // Forge ManaBurn (Yurlok) : le mana non dépensé fait perdre autant de PV
       if (n > 0 && !p.lost && s.phase === 'game' && fgStat(s, 'ManaBurn', { pid })) { loseLife(s, pid, n); L(s, pid, `${pn(s, pid)} perd ${n} PV (mana non dépensé, brûlure de mana).`, [], 'life'); }
       p.pool = np; }
@@ -5667,7 +5668,12 @@
       }],
       [/^destroy all (non-?)?([a-z]+) creatures$/, (m) => { for (const c of creaturesOf()) if (matchF(s, c, (m[1] ? 'non' : '') + m[2]) || (m[1] && !matchF(s, c, m[2]))) destroy(s, c.id, ctrl); }],
       [/^spend this mana only .+$/, () => {}],
-      [/^until end of turn, you don't lose this mana .+$/, () => {}],      [/^(?:you )?become the monarch$/, () => setMonarch(s, ctrl)],
+      // Klauth : le mana produit ne se vide pas à la fin des étapes et des phases
+      [/^(?:until end of turn, )?you don['’]t lose this mana .+?(?: until end of turn)?$/, () => {
+        const pp = s.players[ctrl]; if (!pp || !s.turn) return false;
+        pp.keepMana = s.turn.n; L(s, ctrl, `${pn(s, ctrl)} garde son mana non dépensé jusqu'à la fin du tour.`);
+      }],
+      [/^(?:you )?become the monarch$/, () => setMonarch(s, ctrl)],
       [/^target (?:player|opponent) becomes the monarch$/, () => { const t = tPlayer(); if (!t) return false; setMonarch(s, t); }],
       [/^(?:you )?take the initiative$/, () => takeInitiative(s, ctrl)],
       // « if you haven't completed Tomb of Annihilation, … » (Acererak the Archlich)
