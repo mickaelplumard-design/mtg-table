@@ -2116,7 +2116,7 @@
       if (!fgCond(s, o, sc, fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
       const key = o.id + ':' + j; const lim = +(fp.MayPlayLimit || 0); const u = (p.fgMayU || {})[key]; if (lim && u && u.t === s.turn.n && u.n >= lim) continue;
       const life = !land && /PayLife/.test(fp.MayPlayAltManaCost || '');
-      out.push({ alt: 'fgmay', via: `${{ graveyard: 'depuis son cimetière', exile: 'depuis l’exil', library: 'du dessus de sa bibliothèque' }[loc.zone]} (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', lifeMV: life, anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null });
+      out.push({ raiseSacLand: /Sac<\d+\/Land>/i.test(String(fp.RaiseCost || '')) ? 1 : 0, alt: 'fgmay', via: `${{ graveyard: 'depuis son cimetière', exile: 'depuis l’exil', library: 'du dessus de sa bibliothèque' }[loc.zone]} (${St().cardName(s, o)})${life ? ', en payant des PV' : ''}`, land, free: life || fp.MayPlayWithoutManaCost === 'True' || fp.MayPlayAltManaCost === '0', lifeMV: life, anyTime: fp.MayPlayWithFlash === 'True', exileAfter: fp.ReplaceGraveyard === 'Exile', mayKey: lim ? key : null });
     }
     return out;
   }
@@ -2282,6 +2282,10 @@
       if (!h.ok && !opts.force) return { ok: false, why: h.why };
       if (h.pick && !h.cands.includes(opts.pick)) return { ok: false, why: h.pick === 'mutate' ? 'Choisis la créature sur laquelle muter.' : 'Choisis la carte à ' + (h.pick === 'exile' ? 'exiler.' : 'renvoyer.') };
       way = { alt: 'hand', via: h.via, cost: h.cost, free: h.free, hAlt: h, pick: opts.pick, back: !!h.back };
+    }
+    if (way && way.raiseSacLand) { // « by sacrificing a land in addition to paying its other costs »
+      const lands = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Land'));
+      if (lands.length < way.raiseSacLand) return { ok: false, why: `Il faut sacrifier ${way.raiseSacLand} terrain(s) en plus du coût.` };
     }
     if (loc.pid !== pid && !way && !opts.byEffect) return { ok: false, why: 'Ce n’est pas ta carte.' }; // byEffect : « cast … from among them » (Villainous Wealth)
     if (way) { via = way.via; flashback = !!way.exileAfter; }
@@ -2467,7 +2471,12 @@
     if (way && way.alt === 'bestow') { item.bestow = true; item.nT = 1; item.needT = true; L(s, pid, `${pn(s, pid)} lance §0 avec bestow : c'est un sort d'aura.`, [c.key]); }
     if (way && way.alt === 'impending') { const im = i.rmods.find((x) => x.k === 'impending'); item.impending = im ? im.n : 4; c.optImpending = item.impending; }
     c.morphCast = way && way.hAlt && way.hAlt.morph || null;
-    if (c.morphCast && s.players[pid] && s.turn) s.players[pid].fdCast = s.turn.n; // Kadena : un seul sort face cachée par tour if (c.morphCast) { item.text = ''; item.needT = false; item.nT = 0; }
+    if (c.morphCast && s.players[pid] && s.turn) s.players[pid].fdCast = s.turn.n; // Kadena : un seul sort face cachée par tour
+    if (way && way.raiseSacLand) { // Vaisseau-couvée : sacrifier un terrain en plus du coût
+      const lands = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Land'));
+      if (lands.length) addPick(s, pid, 'Quel terrain sacrifier (coût supplémentaire) ?', lands.map((o) => o.id),
+        { op: 'sacLandCast', srcId: c.id }, c.key, 0, lands.map((o) => St().cardName(s, o)));
+    } if (c.morphCast) { item.text = ''; item.needT = false; item.nT = 0; }
     c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash);
     if (way && way.hAlt) { item.altPaid = true;
       const h = way.hAlt; const pk = s.cards[way.pick];
@@ -7907,6 +7916,14 @@
       const src2 = o.srcId ? s.cards[o.srcId] : null;
       if (keep && s.cards[keep] && (ch.options || []).includes(keep)) { manifest(s, ch.pid, keep, src2);
         for (const other of ch.options || []) if (other !== keep && s.cards[other]) St().moveCard(s, ch.pid, other, { zone: 'graveyard' }, true); }
+    }
+    if (o.op === 'sacLandCast') { // terrain sacrifié comme coût supplémentaire
+      const ld = s.cards[value] || s.cards[String(value || '')];
+      if (ld && /\bLand\b/i.test(info(s.db, ld).type || '')) {
+        St().moveCard(s, ld.owner, ld.id, { zone: 'graveyard' }, true);
+        L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 (coût supplémentaire).`, [ld.key]);
+        sba(s);
+      }
     }
     if (o.op === 'manaAny') { // couleur choisie : un mana de cette couleur dans la réserve
       const col = String(value || '').toUpperCase().charAt(0);
