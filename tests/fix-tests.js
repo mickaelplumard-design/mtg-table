@@ -3096,5 +3096,20 @@ t('Cible légale avec type français (Putréfier)', () => {
   return c.length === 1 ? true : `candidats=${JSON.stringify(MT.Rules.tgtCands(s, 'A', 's1'))}`;
 });
 
+// 232. Base allégée + fusion avec la base complète : le ciblage retrouve ses cibles
+t('Ciblage : base allégée fusionnée (cas de la vraie partie)', () => {
+  const K = 'test:slimcre';
+  db[K] = { key: K, name: 'Bête test', type: 'Creature — Bear', cost: '{1}{G}', power: '2', toughness: '2', colors: 'G', cmc: 2, text: '' };
+  const full = { [K]: db[K] };
+  const slim = { [K]: { key: K, name: 'Bête test', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2' } };
+  const s = H.game(slim);
+  s.db = Object.assign({}, s.db || {}, full); // ce que fait onState()
+  const cre = H.add(s, 'A', K, 'battlefield');
+  const put = H.add(s, 'A', k('Forest'), 'hand');
+  const txt = "Destroy target artifact or creature. It can't be regenerated.";
+  s.stack = [{ sid: 's1', cardId: put, srcId: put, text: txt, tText: txt, op: 'destroy', ctrl: 'A', name: 'Putréfier' }];
+  return MT.Rules.tgtCands(s, 'A', 's1').some((x) => x.id === cre) ? true : 'aucune cible après fusion';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

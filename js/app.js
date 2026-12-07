@@ -947,7 +947,7 @@
     if (modal && !modal.static) renderModal();
     autoUI();
     // La fenêtre des cibles s'ouvre d'elle-même dès qu'un choix de cible est en attente
-    if (targeting && !modal && targeting.list.length < targeting.n) openModal({ type: 'targets' });
+    if (targeting && (!modal || modal.type !== 'targets') && targeting.list.length < targeting.n) openModal({ type: 'targets' });
     // Le bandeau de l'adversaire vit dans la même bande que le mien, à sa droite
     { const mb = document.querySelector('.board.me'); const ob = document.querySelector('.board.opp > .bhead');
       if (mb && ob && ob.parentElement !== mb) { ob.classList.add('oppband'); mb.appendChild(ob); } }
@@ -1624,7 +1624,7 @@
     const tx = String(it.text || '');
     targeting = { sid: it.sid, n: it.nT || 1, list: [], name: cname(it.key), onlySpell: /copy target (?:instant or sorcery |instant |sorcery )?spell/i.test(tx) };
     renderGame();
-    if (!modal) openModal({ type: 'targets' }); // fenêtre des cibles possibles (on peut aussi cliquer sur le plateau)
+    openModal({ type: 'targets' }); // fenêtre des cibles (elle s'impose, même si une autre était ouverte)
   }
   function toggleTarget(tg) {
     const k = JSON.stringify(tg);
