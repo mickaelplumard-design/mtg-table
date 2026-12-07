@@ -8482,7 +8482,16 @@
       if (!src.length && !c.tyMod) continue;
       const add = []; let rm = null, rmLand = false, rmCard = false, rmCre = false, noAb = false, col = null, sp = null, st2 = null; const kw = [];
       for (const [o, st] of src) {
-        const p = st.fg; if (!fgValid(s, o, p.Affected || 'Card.Self', { card: c }) || !fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+        const p = st.fg;
+        let affOk = fgValid(s, o, p.Affected || 'Card.Self', { card: c });
+        if (!affOk) { // « Card.Self+counters_GE8_CHARGE » (vaisseaux Station) : condition sur les marqueurs
+          const cm = String(p.Affected || '').match(/^(.*)counters_GE(\d+)_(\w+)$/i);
+          if (cm) { const need = +cm[2]; const k = cm[3].toLowerCase() === 'charge' ? 'charge' : cm[3].toLowerCase();
+            const have = (c.counters || {})[k] || 0;
+            const base = String(p.Affected).replace(/\+counters_GE\d+_\w+/i, '');
+            affOk = have >= need && (!base || base === 'Card.Self' ? true : fgValid(s, o, base, { card: c })); }
+        }
+        if (!affOk || !fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
         for (const x of String(p.AddType || '').split(' & ').map((y) => y.trim()).filter(Boolean)) { const T = x === 'ChosenType' ? o.chosenType : x; if (T && !add.includes(T)) add.push(T); }
         if (p.RemoveType) rm = p.RemoveType; if (p.RemoveLandTypes === 'True') rmLand = true;
         if (p.RemoveCardTypes === 'True') rmCard = true; if (p.RemoveCreatureTypes === 'True') rmCre = true; if (p.RemoveAllAbilities === 'True') noAb = true;
