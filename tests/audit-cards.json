@@ -444,18 +444,6 @@
   "ex": "M [capacité] face-up nontoken creatures you control gain \"When CARDNAM"
  },
  {
-  "deck": "Juri, maître de la Revue",
-  "name": "Fury",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Evoke—Exile a red card from your hand."
- },
- {
   "deck": "Coquefoyer, la Semence de monde",
   "name": "Walk-In Closet // Forgotten Cellar",
   "nfrag": 1,

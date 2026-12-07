@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1701,
-  "pct": 97.4,
+  "okInDecks": 1703,
+  "pct": 97.5,
   "uniq": 1073,
-  "uniqOk": 1027,
-  "pctUniq": 95.7,
-  "issues": 69
+  "uniqOk": 1029,
+  "pctUniq": 95.9,
+  "issues": 67
  },
  "list": [
   {
@@ -121,13 +121,6 @@
    "cards": "Captain America, First Avenger",
    "nCards": 1,
    "ex": "O ... Catch — At the beginning of combat on your turn, attach up to one target Equipment you control to CARDNAME."
-  },
-  {
-   "k": "O Abilities you activate that aren't mana abilities cost {C} less to activate. This effect can't reduce the mana in that cost to less than N",
-   "decks": 1,
-   "cards": "Zirda, the Dawnwaker",
-   "nCards": 1,
-   "ex": "O Abilities you activate that aren't mana abilities cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana."
   },
   {
    "k": "O Equipped creature has \"{C}, {C}: CARDNAME deals N damage to any target\" and \"Whenever a creature dies, untap CARDNAME.\"",
@@ -457,13 +450,6 @@
    "cards": "Whisperwood Elemental",
    "nCards": 1,
    "ex": "M [capacité] face-up nontoken creatures you control gain \"When CARDNAME dies, manifest the top card of your library.\" until end of turn"
-  },
-  {
-   "k": "O Evoke—Exile a red card from your hand.",
-   "decks": 1,
-   "cards": "Fury",
-   "nCards": 1,
-   "ex": "O Evoke—Exile a red card from your hand."
   },
   {
    "k": "M [déclencheur] cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it ",

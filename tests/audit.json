@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1702,
-  "pct": 97.4,
+  "okInDecks": 1703,
+  "pct": 97.5,
   "uniq": 1073,
-  "uniqOk": 1028,
-  "pctUniq": 95.8,
-  "issues": 68
+  "uniqOk": 1029,
+  "pctUniq": 95.9,
+  "issues": 67
  },
  "decks": [
   {
@@ -460,15 +460,7 @@
   {
    "commander": "Juri, maître de la Revue",
    "cards": 59,
-   "probs": [
-    {
-     "name": "Fury",
-     "n": 1,
-     "bad": [
-      "O Evoke—Exile a red card from your hand."
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Coquefoyer, la Semence de monde",

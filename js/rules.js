@@ -906,6 +906,8 @@
         out.push({ scope: 'player', noGyEnter: true }); // Soulless Jailer
       } else if (/^Players can't cast noncreature spells from graveyards or exile\.?$/i.test(l)) {
         out.push({ scope: 'player', noGyCast: true }); // Soulless Jailer
+      } else if (/^Evoke—/i.test(l)) {
+        out.push({ scope: 'self', evokeLine: true }); // Evoke : coût alternatif déjà géré par optCosts (hAlt.evoke)
       } else if ((m = l.match(/^Abilities you activate that aren't mana abilities cost \{(\d+)\} less to activate\.?(?: This effect can't reduce the mana in that cost to less than one mana\.?)?$/i))) {
         out.push({ scope: 'self', costLessAbil: +m[1] }); // Zirda, the Dawnwaker
       } else if ((m = l.match(/^Spells you cast that target a creature cost \{(\d+)\} less to cast\.?$/i))) {
