@@ -424,7 +424,7 @@
   }
   // Statiques Forge « S:Mode$ Continuous | Affected$ Creature.Elf+YouCtrl | AddPower$ 1 | AddToughness$ 1 | AddKeyword$ Flying » : pour les lignes
   // que parseStatics / parseKw / parseRuleMods ne comprennent pas. Pas de filtre sur la force (fx → pt → fx : boucle).
-  const FG_SPARAMS = new Set(['Mode', 'Affected', 'AddPower', 'AddToughness', 'AddKeyword', 'AddSVar', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'PresentZone', 'CheckSVar', 'SVarCompare', 'Condition', 'Goad']);
+  const FG_SPARAMS = new Set(['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'AddSVar', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'PresentZone', 'CheckSVar', 'SVarCompare', 'Condition', 'Goad']);
   // Remplacement Forge (R:) compris : { k: 'tok' | 'ctr' | 'dmg' | 'life' | 'etbTap', mult, plus } ou null
   const FG_RNAME = { DoubleToken: { mult: 2 }, DoubleCounters: { mult: 2 }, AddOneMoreCounters: { plus: 1 }, DmgTwice: { mult: 2 }, GainDouble: { mult: 2 } };
   function fgRepl(sc, p) {
@@ -575,7 +575,7 @@
     const amtOk = (v) => v == null || /^[+-]?\d+$/.test(v) || (fgAmountOk(sc, v) && !/^(Targeted|Triggered)/.test(String(sc.svar[String(v).replace(/^[+-]/, '')] || ''))); // récursion fx → pt bloquée par FX_IN
     const ok = (p) => p.Mode === 'Continuous' && p.Affected && Object.keys(p).every((k) => FG_SPARAMS.has(k)) && safe(p.Affected) && safe(p.IsPresent)
       && (p.EffectZone == null || p.EffectZone === 'Battlefield') && (p.AddPower || p.AddToughness || p.AddKeyword || p.Goad === 'True') && amtOk(p.AddPower) && amtOk(p.AddToughness) && /^(True)?$/.test(p.Goad || '')
-      && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^Ward:X$/i.test(k.trim()) || /^Protection:ChosenType$/i.test(k.trim())))
+      && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^Ward:X$/i.test(k.trim()) || /^Protection:ChosenType$/i.test(k.trim()) || /^Ripple:\d+$/i.test(k.trim())))
       && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && (p.CheckSVar == null || amtOk(p.CheckSVar))
       && (p.SVarCompare == null || (/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.SVarCompare) && (/\d$/.test(p.SVarCompare) || amtOk(p.SVarCompare.slice(2))))) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare));
     const strip = (x) => fgNorm(String(x).replace(/\([^)]*\)/g, '').replace(/\bthat opponent\b/gi, 'that player')); // War's Toll : Description « that player », Oracle « that opponent »
@@ -717,7 +717,8 @@
       for (const p of mine) { const ks = p.AddKeyword ? String(p.AddKeyword).split(' & ').map((k) => k.trim()) : []; const wd = ks.map((k) => k.match(FG_WARD)).find(Boolean);
         const wdx = ks.some((k) => /^Ward:X$/i.test(k)); // « Ward:X », X = marqueurs d'expérience (Minthara)
         const proCh = ks.some((k) => /^Protection:ChosenType$/i.test(k)); // protection contre le type choisi (Serra's Emissary)
-        out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, proChosen: proCh, kw: ks.filter((k) => !FG_WARD.test(k) && !/^(Ward:X|Protection:ChosenType)$/i.test(k) && fgKwKey(k)).map(fgKwKey), wardX: wdx, ward: wd ? (wd[2] ? { life: +wd[2] } : { cost: '{' + wd[1] + '}' }) : null });
+        const rip = ks.map((k) => /^Ripple:(\d+)$/i.exec(k)).find(Boolean); // « Ripple:N » (Thrumming Stone)
+        out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, proChosen: proCh, rippleN: rip ? +rip[1] : 0, kw: ks.filter((k) => !FG_WARD.test(k) && !/^(Ward:X|Protection:ChosenType)$/i.test(k) && fgKwKey(k)).map(fgKwKey), wardX: wdx, ward: wd ? (wd[2] ? { life: +wd[2] } : { cost: '{' + wd[1] + '}' }) : null });
         const kt = ks.map(fgKwTrig).filter(Boolean); // mots-clés déclencheurs accordés : capacités déclenchées de la créature elle-même (fire → granted)
         if (kt.length) out.statics.push({ scope: 'fgtrig', fg: p, sc, trs: [].concat(...kt.map((l2) => parseTriggers(l2).map((o) => Object.assign(o, { kwT: true })))), p: 0, t: 0, kw: [] }); }
     }
@@ -2628,6 +2629,10 @@
     if (/^Demonstrate\b/m.test(i.text)) addAsk(s, pid, `Démonstration (${St().cardName(s, c)}) : copier ce sort ? (un adversaire choisi en aura aussi une copie)`, { op: 'demo', sid: item.sid }, c.key); // 702.144
     { const spent = chk.plan ? chk.plan.spent || 0 : 0; for (const o of bfCards(s)) if (o.ctrl === pid && /^Increment\b/m.test(info(s.db, o).text) && spent > Math.min(pt(s, o).p, pt(s, o).t)) pushItem(s, { kind: 'ability', trig: true, srcId: o.id, key: o.key, ctrl: pid, text: 'Put a +1/+1 counter on CARDNAME.', cond: 'incrément', needT: false, nT: 0 }); } // 702.181
     if (i.rmods.some((m) => m.k === 'storm')) { const n = s.order.reduce((a, q) => a + (s.players[q].castT && s.players[q].castT.n === s.turn.n ? s.players[q].castT.k : 0), 0) - 1; if (n > 0) { L(s, pid, `Tempête : ${n} copie(s) de §0.`, [c.key]); copySpell(s, pid, item, n); } }
+    // Ripple (702.59) : « Ripple N » accordé aux sorts que tu lances (Thrumming Stone)
+    { let rn = 0; for (const o of bfCards(s)) { if (o.ctrl !== pid) continue;
+        for (const st of info(s.db, o).statics) if (st.rippleN && fgValid(s, o, st.fg.Affected || 'Card.YouCtrl', { card: c })) rn = Math.max(rn, st.rippleN); }
+      if (rn) pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: pid, text: 'Ripple ' + rn, cond: 'lancement', op: 'ripple', max: rn, cname: i.name, needT: false, nT: 0 }); }
     // Cascade : capacité déclenchée au lancement, mise sur la pile au-dessus du sort (702.85a)
     for (const m of i.rmods) if (m.k === 'cascade') { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: pid, text: 'Cascade', cond: 'lancement', op: 'cascade', max: mvOf(s, c) - 1, needT: false, nT: 0 }); L(s, pid, `⚡ Cascade de §0 sur la pile.`, [c.key], 'trigger'); }
     if (fromEx) fire(s, 'playExile', { pid });
@@ -2873,6 +2878,16 @@
       if (it.targets.length && !it.targets.some((t) => targetOk(s, t) && ownerTOk(s, it, t))) { L(s, it.ctrl, `La capacité de §0 n'a plus de cible valide.`, [it.key]); return; }
       L(s, it.ctrl, `La capacité de §0 se résout.`, [it.key], 'resolve');
       if (it.op === 'cascade') return revealUntil(s, it.ctrl, it.max, it.key, 'cascade');
+      if (it.op === 'ripple') { // Ripple N : révéler N, proposer les cartes de même nom, le reste au fond
+        const pid = it.ctrl, P = s.players[pid], n = it.max;
+        const top = P.zones.library.slice(0, n);
+        if (!top.length) return;
+        const same = top.filter((id) => s.cards[id] && info(s.db, s.cards[id]).name === it.cname);
+        L(s, pid, `Ripple ${n} : ${top.length} carte(s) révélée(s)${same.length ? `, dont ${same.length} au même nom` : ', aucune au même nom'}.`, [it.key]);
+        for (const id of same) addAsk(s, pid, `${St().cardName(s, s.cards[id])} : la lancer sans payer son coût ? (Non → au-dessous de la bibliothèque)`, { op: 'rippleCast', id });
+        for (const id of top) if (!same.includes(id)) { St().moveCard(s, pid, id, { zone: 'library' }, true); const lib = P.zones.library; const k2 = lib.indexOf(id); if (k2 >= 0) { lib.splice(k2, 1); lib.push(id); } }
+        return;
+      }
       if (it.op === 'reanimSac') {
         const t = s.cards[it.rid]; if (!t || zoneOf(s, t.id) !== 'battlefield') return;
         const q = t.ctrl; St().moveCard(s, q, t.id, { zone: 'graveyard' }, true); L(s, q, `${pn(s, q)} sacrifie §0.`, [t.key]); fire(s, 'F:Sacrificed', { pid: q, card: t });
@@ -8330,6 +8345,12 @@
       const c = s.cards[o.id]; if (!c) return;
       if (yes) { const n = addCtr(s, c, '+1/+1', 1); L(s, ch.pid, `§0 arrive avec ${n} marqueur(s) +1/+1 (émeute).`, [c.key]); }
       else { c.permKw = Object.assign({}, c.permKw, { haste: true }); L(s, ch.pid, `§0 a la célérité (émeute).`, [c.key]); }
+      return;
+    }
+    if (o.op === 'rippleCast') { // Ripple : lancer sans payer la carte révélée, sinon fond de bibliothèque
+      const c = s.cards[o.id];
+      if (c && yes && zoneOf(s, c.id) === 'library') { action(s, ch.pid, { type: 'cast', id: c.id, free: true }); return; }
+      if (c) { St().moveCard(s, ch.pid, c.id, { zone: 'library' }, true); const lib = s.players[ch.pid].zones.library; const k2 = lib.indexOf(c.id); if (k2 >= 0) { lib.splice(k2, 1); lib.push(c.id); } }
       return;
     }
     if (o.op === 'demo') { const it = s.stack.find((x) => x.sid === o.sid); if (!yes || !it) return; copySpell(s, ch.pid, it, 1); const opps = living(s).filter((q) => q !== ch.pid);

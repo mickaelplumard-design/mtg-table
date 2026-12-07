@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1723,
-  "pct": 98.6,
+  "okInDecks": 1724,
+  "pct": 98.7,
   "uniq": 1073,
-  "uniqOk": 1049,
-  "pctUniq": 97.8,
-  "issues": 39
+  "uniqOk": 1050,
+  "pctUniq": 97.9,
+  "issues": 36
  },
  "list": [
   {
@@ -149,27 +149,6 @@
    "cards": "Expressive Iteration",
    "nCards": 1,
    "ex": "M exile one of them"
-  },
-  {
-   "k": "M remove any number of counters from among permanents on the battlefield",
-   "decks": 1,
-   "cards": "Eventide's Shadow",
-   "nCards": 1,
-   "ex": "M remove any number of counters from among permanents on the battlefield"
-  },
-  {
-   "k": "M you draw cards",
-   "decks": 1,
-   "cards": "Eventide's Shadow",
-   "nCards": 1,
-   "ex": "M you draw cards"
-  },
-  {
-   "k": "M lose life equal to the number of counters removed this way",
-   "decks": 1,
-   "cards": "Eventide's Shadow",
-   "nCards": 1,
-   "ex": "M lose life equal to the number of counters removed this way"
   },
   {
    "k": "O Spells you cast have ripple N.",

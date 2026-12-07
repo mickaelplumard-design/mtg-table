@@ -3365,5 +3365,31 @@ t('Eventide\'s Shadow : retire des marqueurs choisis, pioche et perd autant de v
   return s.players.A.life === life0 - 2 ? true : 'vie ' + s.players.A.life + ' (' + (life0 - 2) + ' attendue)';
 });
 
+// 244. Thrumming Stone : Ripple 4 — révéler 4, proposer les cartes de même nom, le reste au fond
+t('Thrumming Stone : Ripple 4 révèle et propose les cartes de même nom', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Thrumming Stone'), 'battlefield');
+  const d1 = H.add(s, 'A', k('Lightning Bolt'), 'library'), d2 = H.add(s, 'A', k('Lightning Bolt'), 'library');
+  H.add(s, 'A', k('Grizzly Bears'), 'library'); H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.players.A.zones.library = [d1, d2, s.players.A.zones.library[2], s.players.A.zones.library[3]];
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: bolt, free: true });
+  const rip = (s.stack || []).find((x) => x.op === 'ripple');
+  if (!rip) return 'aucune capacité Ripple sur la pile';
+  if (rip.max !== 4) return 'Ripple ' + rip.max + ' (4 attendu)';
+  let asked = 0;
+  for (let i = 0; i < 12; i++) {
+    const ch = (s.choices || [])[0];
+    if (ch && /la lancer sans payer/i.test(String(ch.q))) { asked++; H.act(s, 'A', { type: 'choose', cid: ch.cid, value: 'Non' }); continue; }
+    if (!(s.stack || []).length) break;
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (asked !== 2) return asked + ' proposition(s) (2 attendues : les deux éclairs)';
+  const lib = s.players.A.zones.library;
+  if (lib.length !== 4) return lib.length + ' cartes en bibliothèque (4 attendues)';
+  return (!lib.slice(0, 2).includes(d1) && !lib.slice(0, 2).includes(d2)) ? true : 'les éclairs ne sont pas au fond';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
