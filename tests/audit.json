@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1683,
-  "pct": 96.3,
+  "okInDecks": 1684,
+  "pct": 96.4,
   "uniq": 1073,
-  "uniqOk": 1009,
-  "pctUniq": 94,
-  "issues": 87
+  "uniqOk": 1010,
+  "pctUniq": 94.1,
+  "issues": 86
  },
  "decks": [
   {
@@ -54,13 +54,6 @@
    "commander": "Kratos God Of War",
    "cards": 41,
    "probs": [
-    {
-     "name": "Alexios, Deimos of Kosmos",
-     "n": 1,
-     "bad": [
-      "O CARDNAME attacks each combat if able, can't be sacrificed, and can't attack its owner."
-     ]
-    },
     {
      "name": "Improvisation Capstone",
      "n": 1,

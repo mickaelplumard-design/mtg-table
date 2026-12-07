@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1683,
-  "pct": 96.3,
+  "okInDecks": 1684,
+  "pct": 96.4,
   "uniq": 1073,
-  "uniqOk": 1009,
-  "pctUniq": 94,
-  "issues": 87
+  "uniqOk": 1010,
+  "pctUniq": 94.1,
+  "issues": 86
  },
  "list": [
   {
@@ -37,13 +37,6 @@
    "cards": "Ad Nauseam",
    "nCards": 1,
    "ex": "M repeat this process any number of times"
-  },
-  {
-   "k": "O CARDNAME attacks each combat if able, can't be sacrificed, and can't attack its owner.",
-   "decks": 1,
-   "cards": "Alexios, Deimos of Kosmos",
-   "nCards": 1,
-   "ex": "O CARDNAME attacks each combat if able, can't be sacrificed, and can't attack its owner."
   },
   {
    "k": "M exile cards from the top of your library until you exile cards with total mana value N or greater",

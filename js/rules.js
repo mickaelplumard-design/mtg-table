@@ -999,6 +999,9 @@
       if (/^If a creature an opponent controls would die, instead exile it and put a hit counter on it\.?$/i.test(l)) out.push({ k: 'dieExile' }); // Ravenloft Adventurer
       if (/^only your opponents may activate this ability(?: and only as a sorcery)?\.?$/i.test(l)) out.push({ k: 'oppOnly' }); // Oft-Nabbed Goat (mesure)
       if (/^as cardname enters, choose a player\.?$/i.test(l)) out.push({ k: 'choosePlayerOnEnter' }); // Stuffy Doll
+      if (/^cardname attacks each combat if able, can't be sacrificed, and can't attack its owner/i.test(l)) { // Alexios
+        out.push({ k: 'mustAttack' }); out.push({ k: 'cantSac' }); out.push({ k: 'noAtkOwner' });
+      }
       if ((m = l.match(/^activate only if (\w+) or more creatures died this turn\.?$/i))) out.push({ k: 'needsDeaths', n: ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[m[1].toLowerCase()] || +m[1] || 1 }); // Lagomos
       if (/if damage would be dealt to cardname, prevent that damage and an opponent of your choice gains control of it/i.test(l)) out.push({ k: 'dmgCtrl' }); // Khârn, The Betrayer
       else if ((m = l.match(/^Ward—Sacrifice a (\w+)/i))) out.push({ k: 'ward', sac: m[1] });
@@ -1702,7 +1705,7 @@
   function candidates(s, ch) {
     const p = s.players[ch.pid];
     const ids = ch.kind === 'discard' ? p.zones.hand : bfCards(s).filter((c) => c.ctrl === ch.pid).map((c) => c.id).concat(/[|]disc$/.test(ch.filter || '') ? p.zones.hand : []);
-    return ids.filter((id) => validFor(s, ch, s.cards[id]) && !(ch.kind === 'sacrifice' && fgStat(s, 'CantSacrifice', { card: s.cards[id], cost: !!(ch.then && ch.then.op === 'abSac'), trig: ch.trigCtrl != null, trigCtrl: ch.trigCtrl })));
+    return ids.filter((id) => validFor(s, ch, s.cards[id]) && !(ch.kind === 'sacrifice' && info(s.db, s.cards[id]).rmods.some((mm) => mm.k === 'cantSac')) && !(ch.kind === 'sacrifice' && fgStat(s, 'CantSacrifice', { card: s.cards[id], cost: !!(ch.then && ch.then.op === 'abSac'), trig: ch.trigCtrl != null, trigCtrl: ch.trigCtrl })));
   }
   const CHV = { discard: 'défausse', sacrifice: 'sacrifie', bounce: 'renvoie en main' };
   const CHI = { discard: 'défausser', sacrifice: 'sacrifier', bounce: 'renvoyer en main' };
@@ -8929,6 +8932,7 @@
         const c = s.cards[a.id]; if (!c || c.ctrl !== pid) return true;
         if (cb.attackers[a.id] && !a.def) { delete cb.attackers[a.id]; delete cb.pw[a.id]; return true; }
         if (c.counters && c.counters.vow && c.vowBy && a.def === c.vowBy) { warn(s, pid, '§0 a un marqueur « vow » : elle ne peut pas attaquer ce joueur (Promise of Loyalty).', [c.key]); return true; }
+        if (a.def && a.def === c.owner && info(s.db, c).rmods.some((mm) => mm.k === 'noAtkOwner')) { warn(s, pid, '§0 ne peut pas attaquer son propriétaire.', [c.key]); return true; }
         if (!canAttack(s, c)) { warn(s, pid, '§0 ne peut pas attaquer (engagé·e, mal d’invocation ou défenseur).', [c.key]); return true; }
         let def = a.def && s.players[a.def] && a.def !== pid ? a.def : null;
         if (a.def && /^pw:/.test(a.def)) {

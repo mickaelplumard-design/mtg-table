@@ -31,18 +31,6 @@
  },
  {
   "deck": "Kratos God Of War",
-  "name": "Alexios, Deimos of Kosmos",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O CARDNAME attacks each combat if able, can't be sacrificed, and can't"
- },
- {
-  "deck": "Kratos God Of War",
   "name": "Improvisation Capstone",
   "nfrag": 2,
   "cats": [],

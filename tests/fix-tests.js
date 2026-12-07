@@ -2439,5 +2439,18 @@ t('Conduit of Worlds : autorise le lancement depuis le cimetière', () => {
   return mp.pid === 'A' && mp.free === false ? true : `mayPlay=${JSON.stringify(mp)}`;
 });
 
+// 183. Alexios : ne peut pas attaquer son propriétaire, ni être sacrifié
+t('Alexios : ne peut pas attaquer son propriétaire et ne peut pas être sacrifié', () => {
+  const s = H.game(db);
+  const al = H.add(s, 'A', k('Alexios, Deimos of Kosmos'), 'battlefield');
+  const rm = MT.Rules.info(s.db, s.cards[al]).rmods.map((m) => m.k);
+  s.turn.pid = 'A'; s.turn.step = 'attackers';
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: al, def: 'A' });
+  const attaques = !!s.combat.attackers[al];
+  return !attaques && rm.includes('cantSac') && rm.includes('mustAttack')
+    ? true : `attaqué=${attaques}, rmods=${rm.join(',')}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
