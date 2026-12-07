@@ -3049,7 +3049,8 @@
   function fgAmount(s, it, sc, v, ctx) {
     if (v == null) return 1;
     if (v === 'OneEach') return living(s).filter((q) => q !== it.ctrl).length; // « for each opponent, up to one target … that player controls »
-    const m = String(v).match(/^([+-]?)(\d+|[A-Za-z]\w*)$/); const sign = m[1] === '-' ? -1 : 1;
+    const m = String(v).match(/^([+-]?)(\d+|[A-Za-z]\w*)$/); if (!m) return 1; // valeur Forge non numérique (filtre, coût) : on ne casse pas
+    const sign = m[1] === '-' ? -1 : 1;
     if (/^\d+$/.test(m[2])) return sign * +m[2];
     { const me0 = ctx && (ctx.me || ctx.src); const c0 = me0 && (s.cards[me0.id] || me0); if (c0 && c0.fgSv && c0.fgSv[m[2]] != null) return sign * c0.fgSv[m[2]]; } // StoreSVar
     const [base, ...ops] = String(sc.svar[m[2]]).split('/'); let n = 0;
