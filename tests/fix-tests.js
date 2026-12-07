@@ -2509,5 +2509,28 @@ t('Nesting Grounds : déplace un marqueur +1/+1', () => {
   return src === 1 && dst === 1 ? true : `source=${src}, destination=${dst}`;
 });
 
+// 188. Triskaidekaphile : treize cartes en main → victoire
+t('Triskaidekaphile : gagne avec exactement treize cartes en main', () => {
+  const s = H.game(db);
+  const tr = H.add(s, 'A', k('Triskaidekaphile'), 'battlefield');
+  for (let i = 0; i < 13; i++) H.add(s, 'A', k('Forest'), 'hand');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[tr].key, targets: [] }, 'if you have exactly thirteen cards in your hand, you win the game', s.cards[tr]);
+  return s.players.B.lost === true ? true : `B perdu = ${s.players.B.lost}`;
+});
+
+// 189. Kiora : sept cartes au cimetière → Scion of the Deep
+t('Kiora : crée Scion of the Deep si sept cartes au cimetière', () => {
+  const s = H.game(db);
+  const ki = H.add(s, 'A', k('Kiora, the Rising Tide'), 'battlefield');
+  for (let i = 0; i < 7; i++) H.add(s, 'A', k('Forest'), 'graveyard');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[ki].key, targets: [] },
+    'if there are seven or more cards in your graveyard, you may create Scion of the Deep, a legendary 8/8 blue Octopus creature token', s.cards[ki]);
+  const ch = (s.choices || []).find((c) => c.kind === 'ask' && c.op && c.op.op === 'makeNamed');
+  if (!ch) return 'aucune proposition de jeton';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: true });
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => /scion/i.test(String(c.key || '')));
+  return tok ? true : 'jeton non créé';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

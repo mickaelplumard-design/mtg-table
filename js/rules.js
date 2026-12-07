@@ -4807,6 +4807,21 @@
       // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
       [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
       [/^as cardname enters, choose a player\.?$/i, () => {}], // Stuffy Doll : traité à l'arrivée (onEnter)
+      // Triskaidekaphile : exactement treize cartes en main → tu gagnes la partie
+      [/^if you have exactly (\w+) cards in your hand, you win the game\.?$/i, (m) => {
+        const n = ({ one: 1, seven: 7, ten: 10, thirteen: 13 })[m[1].toLowerCase()] || +m[1];
+        if ((s.players[ctrl].zones.hand || []).length !== n) return;
+        for (const q of living(s)) if (q !== ctrl) s.players[q].lost = true;
+        L(s, ctrl, `🏆 ${pn(s, ctrl)} gagne la partie (${n} cartes en main).`);
+      }],
+      // Kiora : sept cartes ou plus au cimetière → Scion of the Deep (facultatif)
+      [/^if there are (\w+) or more cards in your graveyard, you may create (.+?), a legendary (\d+)\/(\d+) (blue|black|red|green|white) ([a-z]+) creature token/i, (m) => {
+        const need = ({ seven: 7, five: 5, ten: 10 })[m[1].toLowerCase()] || +m[1];
+        if ((s.players[ctrl].zones.graveyard || []).length < need) return;
+        const key = 'tok:named:' + String(m[2]).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        if (!s.db[key]) s.db[key] = { key, name: m[2], type: 'Token Legendary Creature — ' + m[6], power: m[3], toughness: m[4] };
+        addAsk(s, ctrl, 'Créer ' + m[2] + ' ?', { op: 'makeNamed', key }, it.key);
+      }],
       // Nesting Grounds : déplacer un marqueur d'un permanent vers un autre (deux cibles)
       [/^move a counter from target permanent you control onto a second target permanent\.?$/i, () => {
         const tg = (it.targets || []).map((x) => x && x.id).filter((id) => id && s.cards[id]);
@@ -7569,6 +7584,10 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    if (ch.op && ch.op.op === 'makeNamed') { // Kiora : jeton nommé
+      if (yes) { makeTokens(s, ch.pid, s.db[ch.op.key], 1); L(s, ch.pid, `Jeton créé : ${s.db[ch.op.key].name}.`); }
+      return true;
+    }
     // Ripples of Undeath : payer {1} et 3 vies, puis choisir une carte meulée
     if (ch.op && ch.op.op === 'ripples') {
       if (!yes) { L(s, ch.pid, `Ripples of Undeath : pas de paiement, rien n'est pris.`); return true; }

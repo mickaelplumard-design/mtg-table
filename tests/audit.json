@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1688,
-  "pct": 96.6,
+  "okInDecks": 1690,
+  "pct": 96.7,
   "uniq": 1073,
-  "uniqOk": 1014,
-  "pctUniq": 94.5,
-  "issues": 82
+  "uniqOk": 1016,
+  "pctUniq": 94.7,
+  "issues": 80
  },
  "decks": [
   {
@@ -142,13 +142,6 @@
      "n": 1,
      "bad": [
       "M [capacité] CARDNAME becomes a copy of target creature card in your graveyard with mana value X, except it has flying and this ability"
-     ]
-    },
-    {
-     "name": "Kiora, the Rising Tide",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if there are seven or more cards in your graveyard, you may create Scion of the Deep, a legendary 8/8 blue Octopus creature token"
      ]
     }
    ]
@@ -339,13 +332,6 @@
    "commander": "Nin, l'artiste en souffrances",
    "cards": 63,
    "probs": [
-    {
-     "name": "Triskaidekaphile",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if you have exactly thirteen cards in your hand, you win the game"
-     ]
-    },
     {
      "name": "Pain for All",
      "n": 1,

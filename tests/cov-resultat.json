@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1688,
-  "pct": 96.6,
+  "okInDecks": 1690,
+  "pct": 96.7,
   "uniq": 1073,
-  "uniqOk": 1014,
-  "pctUniq": 94.5,
-  "issues": 82
+  "uniqOk": 1016,
+  "pctUniq": 94.7,
+  "issues": 80
  },
  "list": [
   {
@@ -135,13 +135,6 @@
    "cards": "Likeness Looter",
    "nCards": 1,
    "ex": "M [capacité] CARDNAME becomes a copy of target creature card in your graveyard with mana value X, except it has flying and this ability"
-  },
-  {
-   "k": "M [déclencheur] if there are N or more cards in your graveyard, you may create Scion of the Deep, a legendary N/N blue Octopus creature toke",
-   "decks": 1,
-   "cards": "Kiora, the Rising Tide",
-   "nCards": 1,
-   "ex": "M [déclencheur] if there are seven or more cards in your graveyard, you may create Scion of the Deep, a legendary 8/8 blue Octopus creature token"
   },
   {
    "k": "O Equipped creature has \"{C}, {C}: CARDNAME deals N damage to any target\" and \"Whenever a creature dies, untap CARDNAME.\"",
@@ -338,13 +331,6 @@
    "cards": "Light-Paws, Emperor's Voice",
    "nCards": 1,
    "ex": "M [déclencheur] if you cast it, you may search your library for an Aura card with mana value less than or equal to that Aura and with a different name than each Aura you control, put that card onto the battlefield attached to CARDNAME"
-  },
-  {
-   "k": "M [déclencheur] if you have exactly thirteen cards in your hand, you win the game",
-   "decks": 1,
-   "cards": "Triskaidekaphile",
-   "nCards": 1,
-   "ex": "M [déclencheur] if you have exactly thirteen cards in your hand, you win the game"
   },
   {
    "k": "M [déclencheur] enchanted creature deals N damage to any other target",
