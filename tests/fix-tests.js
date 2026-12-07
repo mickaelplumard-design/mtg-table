@@ -2193,5 +2193,29 @@ t('Vraska −2 : la créature devient un artefact Trésor sans ses autres capaci
   return art && sac ? true : `type="${i.type}", texte="${String(i.text).slice(0, 40)}"`;
 });
 
+// 166-167. Ravenloft Adventurer
+t('Ravenloft : la créature adverse est exilée avec un marqueur « hit »', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Ravenloft Adventurer'), 'battlefield');
+  const b = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[bolt].key, targets: [{ id: b }] }, 'destroy target creature', s.cards[bolt]);
+  const zone = H.zone(s, b);
+  const hit = ((s.cards[b] || {}).counters || {}).hit;
+  return zone === 'exile' && hit === 1 ? true : `zone=${zone}, hit=${hit}`;
+});
+
+t('Ravenloft : le défenseur perd 1 PV par carte exilée avec un marqueur « hit »', () => {
+  const s = H.game(db);
+  const self = H.add(s, 'A', k('Ravenloft Adventurer'), 'battlefield');
+  const b = H.add(s, 'B', k('Grizzly Bears'), 'exile');
+  s.cards[b].counters = { hit: 1 };
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'exile');
+  s.cards[b2].counters = { hit: 1 };
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[self].key, targets: [], ctxPid: 'B' },
+    "if you've completed a dungeon, defending player loses 1 life for each card they own in exile with a hit counter on it", s.cards[self]);
+  return s.players.B.life === 18 ? true : `vie de B = ${s.players.B.life} (18 attendu)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

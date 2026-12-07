@@ -987,6 +987,7 @@
       else if ((m = l.match(/^Ward—Discard (\d+) cards?/i))) out.push({ k: 'ward', disc: +m[1] });
       else if ((m = l.match(/^Ward—Discard a card/i))) out.push({ k: 'ward', disc: 1 });
       else if ((m = l.match(/^Ward—Blight (\d+)/i))) out.push({ k: 'ward', blight: +m[1] }); // Auntie Ool : blight 2
+      if (/^If a creature an opponent controls would die, instead exile it and put a hit counter on it\.?$/i.test(l)) out.push({ k: 'dieExile' }); // Ravenloft Adventurer
       else if ((m = l.match(/^Ward—Sacrifice a (\w+)/i))) out.push({ k: 'ward', sac: m[1] });
       if (/(?:^|, )Convoke(?: \(|,|$)/i.test(l)) out.push({ k: 'convoke' });
       if (/^Improvise(?: \(|$)/i.test(l)) out.push({ k: 'improvise' });
@@ -4603,6 +4604,14 @@
         L(s, q, `${pn(s, q)} crée deux jetons copies de §0, de force et d'endurance réduites de moitié.`, [c.key]);
       }],
       [/^round up each time\.?$/i, () => {}],
+      // Ravenloft Adventurer : le joueur défenseur perd 1 PV par carte qu'il possède en exil avec un marqueur « hit »
+      [/^if you['’]ve completed a dungeon, defending player loses (\d+) life for each card they own in exile with a hit counter on it\.?$/i, (m) => {
+        const q = it.ctxPid || living(s).find((x) => x !== ctrl);
+        if (!q) return false;
+        const cnt = Object.keys(s.cards).filter((id) => s.cards[id] && s.cards[id].owner === q && zoneOf(s, id) === 'exile' && ((s.cards[id].counters || {}).hit || 0) > 0).length;
+        const n = cnt * N(m[1], it);
+        if (n > 0) { loseLife(s, q, n); L(s, ctrl, `${pn(s, q)} perd ${n} PV (${cnt} carte(s) exilée(s) avec un marqueur « hit »).`, [it.key], 'life'); }
+      }],
       // Vraska −9 : poison jusqu'à neuf
       [/^if target player has fewer than nine poison counters, they get a number of poison counters equal to the difference\.?$/i, () => {
         const q = tPlayer(); if (!q) return false;
@@ -7477,7 +7486,18 @@
         L(s, c.owner, `§0 est exilée au lieu d'aller au cimetière.`, [c.key]);
         return;
       }
-      if (to === 'graveyard') { fire(s, 'dies', { card: c }); fire(s, 'creatureDies', { card: c, wasCreature }); }
+      if (to === 'graveyard') {
+        // Ravenloft Adventurer : « If a creature an opponent controls would die, instead exile it and put a hit counter on it. »
+        const raven = /\bCreature\b/.test(String((s.db[c.key] || {}).type || '')) ? bfCards(s).find((o) => o.id !== c.id && o.ctrl !== c.ctrl && info(s.db, o).rmods.some((m) => m.k === 'dieExile')) : null;
+        if (raven) {
+          St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true);
+          const ex = s.cards[c.id];
+          if (ex) ex.counters = Object.assign({}, ex.counters || {}, { hit: ((ex.counters || {}).hit || 0) + 1 });
+          L(s, raven.ctrl, `§0 est exilée au lieu d'aller au cimetière (marqueur « hit »).`, [c.key]);
+          return;
+        }
+        fire(s, 'dies', { card: c }); fire(s, 'creatureDies', { card: c, wasCreature });
+      }
       // Persistance / Sans mort : revient avec un marqueur -1/-1 / +1/+1 s'il n'en avait pas
       if (to === 'graveyard' && wasCreature && !c.token && s.cards[c.id]) {
         const rm2 = info(s.db, c).rmods; const lc = c.lastCounters || {};
