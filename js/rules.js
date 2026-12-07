@@ -9852,6 +9852,18 @@
       if (mm) { const need = ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[mm[1].toLowerCase()] || +mm[1] || 1; const have = (s.diedT && s.turn && s.diedT.n === s.turn.n) ? s.diedT.c : 0;
         if (have < need) return { ok: false, why: `§0 ne peut être activée que si ${need} créatures sont mortes ce tour-ci (${have} pour l'instant).` }; }
     }
+    { // Boast : « Activate this ability only if this creature attacked this turn and only once each turn »
+      const abB = info(s.db, s.cards[id]).acts && info(s.db, s.cards[id]).acts[idx];
+      if (abB && /^Boast\b/i.test(String(abB.cost || ''))) {
+        const cc = s.cards[id];
+        if (!(cc && s.turn && cc.atkTurn === s.turn.n)) return { ok: false, why: '§0 ne peut se vanter que si elle a attaqué ce tour-ci.' };
+        // Birgi : « Creatures you control can boast twice during each of your turns » (statique Activations, MinLimit 2)
+        const lim = bfCards(s).filter((x) => x.ctrl === pid && /Mode\$ Activations/.test(String((s.db[x.key] || {}).forge || '')) && /Activated\.Boast/.test(String((s.db[x.key] || {}).forge || '')) && /MinLimit\$ 2/.test(String((s.db[x.key] || {}).forge || ''))).length ? 2 : 1;
+        cc.boastT = (cc.boastT && cc.boastT.n === s.turn.n) ? cc.boastT : { n: s.turn.n, c: 0 };
+        if (cc.boastT.c >= lim) return { ok: false, why: `§0 ne peut se vanter que ${lim} fois par tour.` };
+        cc.boastT.c++;
+      }
+    }
     { // Idol of Oblivion : « Activate only if you created a token this turn » (script Forge : CheckSVar sur un Count)
       const ab1 = info(s.db, s.cards[id]).acts && info(s.db, s.cards[id]).acts[idx];
       if (ab1 && /activate only if you created a token this turn/i.test(String(ab1.effect || ''))) {

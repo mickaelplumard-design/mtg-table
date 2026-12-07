@@ -4206,5 +4206,21 @@ t('Kutzil : déclenche sur une créature renforcée, pas sur une créature à sa
   return base === 0 ? true : 'créature à sa force de base : elle a pioché ' + base + ' carte(s)';
 });
 
+// 294. Boast : une fois par tour (et seulement si la créature a attaqué) ; Birgi autorise deux fois
+t('Boast : limite d’une activation par tour, portée à deux par Birgi', () => {
+  const essai = (birgi) => {
+    const s = H.game(db);
+    const v = H.add(s, 'A', k('Varragoth, Bloodsky Sire'), 'battlefield');
+    s.cards[v].sick = false; s.cards[v].atkTurn = s.turn.n;
+    if (birgi) H.add(s, 'A', k('Birgi, God of Storytelling // Harnfel, Horn of Bounty'), 'battlefield');
+    for (let i = 0; i < 2; i++) { s.players.A.pool = { W: 0, U: 0, B: 4, R: 0, G: 0, C: 0 }; MT.Rules.action(s, 'A', { type: 'activate', id: v, idx: 0 }, 'A'); H.resolve(s); }
+    return (s.log || []).map((e) => String(e.msg)).filter((m) => /ne peut se vanter/.test(m)).length;
+  };
+  const sans = essai(false);
+  if (sans < 1) return 'la deuxième activation n’a pas été refusée sans Birgi';
+  const avec = essai(true);
+  return avec === 0 ? true : 'Birgi n’a pas relevé la limite (' + avec + ' refus)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
