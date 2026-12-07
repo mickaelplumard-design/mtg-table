@@ -3304,5 +3304,23 @@ t('Serra\'s Emissary : type de carte choisi à l’arrivée et protection appliq
   return true;
 });
 
+// 241. Jin Sakai : « si aucune autre créature n'attaque ce joueur » → choix Standoff / Ghost
+t('Jin Sakai : attaque seule → Standoff donne l’initiative à l’attaquante', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Jin Sakai, Ghost of Tsushima'), 'battlefield');
+  const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:AttackersDeclaredOneTarget', { pid: 'A', ids: [atk], tgt: 'B' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  let asked = false;
+  for (let i = 0; i < 12; i++) {
+    if ((s.choices || []).length) { asked = true; H.answer(s); continue; }
+    if (!s.stack.length) break;
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (!asked) return 'aucun choix Standoff / Ghost proposé';
+  const kw = MT.Rules.kwOf(s, s.cards[atk]) || {};
+  return kw['double strike'] ? true : 'l’attaquante n’a pas l’initiative';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
