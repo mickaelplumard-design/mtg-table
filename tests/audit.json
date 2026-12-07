@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1701,
+  "okInDecks": 1702,
   "pct": 97.4,
   "uniq": 1073,
-  "uniqOk": 1027,
-  "pctUniq": 95.7,
-  "issues": 69
+  "uniqOk": 1028,
+  "pctUniq": 95.8,
+  "issues": 68
  },
  "decks": [
   {
@@ -122,13 +122,6 @@
      "bad": [
       "M [capacité] he deals damage equal to that Equipment's mana value divided as you choose among one, two, or three targets",
       "O ... Catch — At the beginning of combat on your turn, attach up to one target Equipment you control to CARDNAME."
-     ]
-    },
-    {
-     "name": "Zirda, the Dawnwaker",
-     "n": 1,
-     "bad": [
-      "O Abilities you activate that aren't mana abilities cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana."
      ]
     }
    ]

@@ -96,18 +96,6 @@
   "ex": "M [capacité] he deals damage equal to that Equipment's mana value divi"
  },
  {
-  "deck": "Captain América",
-  "name": "Zirda, the Dawnwaker",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Abilities you activate that aren't mana abilities cost {2} less to a"
- },
- {
   "deck": "Kelsien - Dégâts Mortels",
   "name": "Thornbite Staff",
   "nfrag": 1,
