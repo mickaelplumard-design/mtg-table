@@ -3314,7 +3314,7 @@
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount'],
   };
-  const FG_DEF = /^(RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredDefendingPlayer|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController)$/;
+  const FG_DEF = /^(RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredDefendingPlayer|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
   const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore' };
   const FG_KW = { flying: 'Flying', haste: 'Haste', lifelink: 'Lifelink', deathtouch: 'Deathtouch', vigilance: 'Vigilance', trample: 'Trample', reach: 'Reach', menace: 'Menace', defender: 'Defender', firststrike: 'First strike', indestructible: 'Indestructible', hexproof: 'Hexproof' };
   // Types de créature (liste de Forge, res/lists/TypeLists.txt) : pour lire les noms de jetons
@@ -3379,6 +3379,12 @@
         case 'Remembered': case 'RememberedCard': case 'RememberedLKI': return ctx.remP ? [{ pid: ctx.remP }] : ((me && me.fgMem) || []).filter((id) => C(id)).map((id) => ({ card: C(id) }));
         case 'Enchanted': case 'Equipped': return me && me.attachedTo && C(me.attachedTo) ? [{ card: C(me.attachedTo) }] : [];
         case 'You': return [{ pid: you }];
+        // « chaque joueur qui n'a pas pu … » : ceux dont aucune carte n'est retenue (Plaguecrafter)
+        case 'NonRememberedController': case 'OppNonRememberedController': {
+          const mem = new Set(((me && me.fgMem) || []).map((id) => C(id) && C(id).ctrl).filter(Boolean));
+          return living(s).filter((q) => !mem.has(q) && (d === 'NonRememberedController' || q !== you)).map((q) => ({ pid: q }));
+        }
+        case 'TriggeredSourceController': return it.ctxOtherId && C(it.ctxOtherId) ? [{ pid: C(it.ctxOtherId).ctrl }] : [];
         case 'Self': return me ? [{ card: s.cards[me.id] || me }] : [];
         default: return []; } };
     if ((m = base.match(/^Sacrificed\$Card(Power|Toughness|ManaCost)$/))) return m[1] === 'Power' ? it.sacPow || 0 : m[1] === 'Toughness' ? it.sacTough || 0 : it.sacMV || 0;
@@ -3513,13 +3519,20 @@
   function fgToken(name) {
     if (FG_NAMED_TOKENS[name]) return Object.assign({ key: 'tok:fg:' + name }, FG_NAMED_TOKENS[name]);
     const parts = String(name).split('_'); const col = parts[0];
+    // jetons au nom propre (leur script Forge ne suit pas la convention couleur_puissance_endurance_type)
+    const nt = {
+      kobolds_of_kher_keep: ['r', 0, 1, 'Kobold', 'Kobolds of Kher Keep', ''],
+      plaguebearer_of_nurgle: ['b', 1, 3, 'Demon', 'Plaguebearer of Nurgle', ''],
+      scion_of_the_deep: ['U', 1, 1, 'Merfolk', 'Scion of the Deep', ''],
+    }[name];
+    if (nt) return { key: 'tok:fg:' + name, name: nt[4], nameFr: nt[4], colors: nt[0].toUpperCase(), type: 'Token Creature — ' + nt[3], typeFr: 'Jeton créature — ' + nt[3], text: nt[5] || '', power: String(nt[1]), toughness: String(nt[2]), img: null };
     if (!/^[wubrgc]+$/.test(col)) return null;
     if (parts[1] === 'a' && NAMED_TOKENS[parts[2]]) return Object.assign({ key: 'tok:' + parts[2] }, NAMED_TOKENS[parts[2]]);
-    const nt = { kobolds_of_kher_keep: ['r', 0, 1, 'Kobold', 'Kobolds of Kher Keep'], plaguebearer_of_nurgle: ['b', 1, 3, 'Demon', 'Plaguebearer of Nurgle'] }[name];
-    if (nt) return { key: 'tok:fg:' + name, name: nt[4], nameFr: nt[4], colors: nt[0].toUpperCase(), type: 'Token Creature — ' + nt[3], typeFr: 'Jeton créature — ' + nt[3], text: '', power: String(nt[1]), toughness: String(nt[2]), img: null };
     if (!/^(\d+|x)$/.test(parts[1] || '') || !/^(\d+|x)$/.test(parts[2] || '')) return null;
     let art = false; const types = [], kws = [];
-    for (const w of parts.slice(3)) { if (w === 'a') art = true; else if (w === 'noblock') kws.push("CARDNAME can't block."); else if (FG_KW[w]) kws.push(FG_KW[w]); else if (FG_CTYPES.has(w)) types.push(w.charAt(0).toUpperCase() + w.slice(1)); else return null; } // « sac », « draw »… : capacité du jeton, non gérée
+    // mots-clés Forge sans équivalent direct dans FG_KW
+    const EXTRA_KW = { decayed: 'Decayed', toxic: 'Toxic 1', lifelink: 'Lifelink', wither: 'Wither', indestructible: 'Indestructible', firststrike: 'First strike', doublestrike: 'Double strike' };
+    for (const w of parts.slice(3)) { if (w === 'a') art = true; else if (w === 'noblock') kws.push("CARDNAME can't block."); else if (FG_KW[w]) kws.push(FG_KW[w]); else if (EXTRA_KW[w]) kws.push(EXTRA_KW[w]); else if (FG_CTYPES.has(w)) types.push(w.charAt(0).toUpperCase() + w.slice(1)); else return null; } // « sac », « draw »… : capacité du jeton, non gérée
     if (!types.length) return null;
     const nm = types.join(' ');
     return { key: 'tok:fg:' + name, name: nm, nameFr: nm, colors: col === 'c' ? 'c' : col.toUpperCase(), type: 'Token ' + (art ? 'Artifact ' : '') + 'Creature — ' + nm,

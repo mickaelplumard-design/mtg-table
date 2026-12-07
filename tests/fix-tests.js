@@ -3729,5 +3729,21 @@ t('Cloud of Faeries : le joueur choisit les terrains à dégager', () => {
   return s.cards[ls[2]].tapped ? true : 'le troisième terrain a été dégagé sans être choisi';
 });
 
+// 264. Plaguecrafter : chaque joueur sacrifie (Sacrifice | Defined$ Player)
+t('Plaguecrafter : chaque joueur sacrifie une créature', () => {
+  const s = H.game(db);
+  const bc = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'B', k('Forest'), 'hand');
+  const pc = H.add(s, 'A', k('Plaguecrafter'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: pc, free: true });
+  for (let i = 0; i < 12 && !(s.choices || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const chs = s.choices || [];
+  if (!chs.some((c) => c.pid === 'B' && c.kind === 'sacrifice')) return 'B n’a pas de sacrifice à faire (choix : ' + JSON.stringify(chs.map((c) => c.pid + ':' + c.kind)) + ')';
+  H.yes = true;
+  for (let i = 0; i < 8 && (s.choices || []).length; i++) H.answer(s);
+  return s.players.B.zones.graveyard.includes(bc) ? true : 'la créature de B n’est pas au cimetière';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

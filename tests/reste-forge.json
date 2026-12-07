@@ -12,13 +12,6 @@
   ]
  },
  {
-  "name": "Plaguecrafter",
-  "bad": [
-   "TrigSac: def NonRememberedController",
-   "Discard: def NonRememberedController"
-  ]
- },
- {
   "name": "Aclazotz, Deepest Betrayal // Temple of the Dead",
   "bad": [
    "TrigDiscard: qte PlayerCountOpponents$Amount/Minus.Remembered$Amount",
@@ -37,12 +30,6 @@
   "name": "Soul Shatter",
   "bad": [
    "DBChoose: choix Creature.RememberedPlayerCtrl+cmcEQX,Planeswalker.RememberedPlayerCtrl+cmcEQX"
-  ]
- },
- {
-  "name": "Kiora, the Rising Tide",
-  "bad": [
-   "TrigToken: jeton scion_of_the_deep"
   ]
  },
  {
@@ -114,22 +101,9 @@
   ]
  },
  {
-  "name": "Thunderbreak Regent",
-  "bad": [
-   "TrigDamage: def TriggeredSourceController"
-  ]
- },
- {
   "name": "Mari, the Killing Quill",
   "bad": [
    "TrigRemove: param RemoveCounter.ChoiceZone"
-  ]
- },
- {
-  "name": "Nurgle's Rot",
-  "bad": [
-   "TrigChangeZone: jeton plaguebearer_of_nurgle",
-   "DBToken: jeton plaguebearer_of_nurgle"
   ]
  },
  {
@@ -207,19 +181,6 @@
   ]
  },
  {
-  "name": "Entropic Battlecruiser",
-  "bad": [
-   "TrigDiscard: def OppNonRememberedController",
-   "DBLoseLife: def OppNonRememberedController"
-  ]
- },
- {
-  "name": "White Sun's Twilight",
-  "bad": [
-   "DBToken: jeton c_1_1_a_phyrexian_mite_toxic_noblock"
-  ]
- },
- {
   "name": "Brainstorm",
   "bad": [
    "ChangeZoneDB: param ChangeZone.Reorder"
@@ -261,12 +222,6 @@
   "name": "Kindred Dominance",
   "bad": [
    "DBDestroyOther: param DestroyAll.Zone"
-  ]
- },
- {
-  "name": "Jadar, Ghoulcaller of Nephalia",
-  "bad": [
-   "TrigToken: jeton b_2_2_zombie_decayed"
   ]
  },
  {
