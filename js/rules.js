@@ -1219,6 +1219,7 @@
       if (/^Lands you control enter untapped/i.test(l)) out.push({ k: 'landsUntapped' });
       // Lignes sans effet de jeu ici (déjà gérées ailleurs ou seulement pour la construction du deck)
       if (/^CARDNAME attacks each (?:combat|turn) if able\.?$/i.test(l)) out.push({ k: 'mustAttack' });
+      if (/^Start your engines!?/i.test(l)) out.push({ k: 'noop' }); // vitesse gérée par la statique (ligne 7853)
       if (/^(Choose a Background|CARDNAME can be your commander|Compleated)(?: \(|$)/i.test(l)) out.push({ k: 'noop' });
       // lus ailleurs : kickerCost / onEnter
       if (/^(Multikicker|Offspring) \{|^CARDNAME enters(?: the battlefield)? with an? [a-z+\/1-]+ counter on it for each time it was kicked/i.test(l)) out.push({ k: 'noop' });

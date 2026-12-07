@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5048,
- "bad": 1457,
+ "ok": 5053,
+ "bad": 1452,
  "noforge": 113,
  "causes": {
   "reveal those cards, put them into your hand": {
@@ -239,10 +239,6 @@
   "for each nonland card type, you may cast a spell of that type from amo": {
    "cards": 1,
    "decks": 1
-  },
-  "Start your engines!": {
-   "cards": 6,
-   "decks": 11
   },
   "if you cast it from your hand, exile cards from the top of your librar": {
    "cards": 1,
@@ -10297,13 +10293,6 @@
    ]
   },
   {
-   "name": "Amonkhet Raceway",
-   "n": 2,
-   "iss": [
-    "Start your engines!"
-   ]
-  },
-  {
    "name": "Amped Raptor",
    "n": 2,
    "iss": [
@@ -11116,8 +11105,7 @@
    "name": "Howlsquad Heavy",
    "n": 2,
    "iss": [
-    "that token attacks this combat if able",
-    "Start your engines!"
+    "that token attacks this combat if able"
    ]
   },
   {
@@ -11427,13 +11415,6 @@
    ]
   },
   {
-   "name": "Mendicant Core, Guidelight",
-   "n": 2,
-   "iss": [
-    "Start your engines!"
-   ]
-  },
-  {
    "name": "Metamorphosis Fanatic",
    "n": 2,
    "iss": [
@@ -11494,13 +11475,6 @@
    "n": 2,
    "iss": [
     "put X charge counters on target artifact"
-   ]
-  },
-  {
-   "name": "Muraganda Raceway",
-   "n": 2,
-   "iss": [
-    "Start your engines!"
    ]
   },
   {
@@ -12087,13 +12061,6 @@
    "iss": [
     "target player creates two tapped N/N green Squirrel creature tokens",
     "counter target loyalty ability of a planeswalker"
-   ]
-  },
-  {
-   "name": "Vnwxt, Verbose Host",
-   "n": 2,
-   "iss": [
-    "Start your engines!"
    ]
   },
   {
@@ -12713,13 +12680,6 @@
    "n": 1,
    "iss": [
     "As you cascade, you may put a land card from among the exiled cards on"
-   ]
-  },
-  {
-   "name": "Avishkar Raceway",
-   "n": 1,
-   "iss": [
-    "Start your engines!"
    ]
   },
   {

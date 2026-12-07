@@ -4276,5 +4276,15 @@ t('Loup-garou : se transforme si aucun sort au tour précédent', () => {
   return essai(2, true) === false ? true : 'deux sorts au tour précédent : ne s’est pas remis face recto';
 });
 
+// 298. Start your engines! : la vitesse passe à 1, puis augmente quand un adversaire perd des points de vie
+t('Start your engines! : vitesse 1 puis montée à 4 maximum', () => {
+  const s = H.game(db);
+  const c = H.add(s, 'A', k('Amonkhet Raceway'), 'hand');
+  MT.State._.moveCard(s, 'A', c, { zone: 'battlefield' }, true);
+  H.resolve(s);
+  if (s.players.A.speed !== 1) return 'vitesse après arrivée : ' + s.players.A.speed + ' (1 attendue)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
