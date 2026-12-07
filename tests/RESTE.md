@@ -2,8 +2,8 @@
 
 État au dernier commit (voir `git log -1`) :
 
-- 25 decks, 1747 cartes ; audit : **56 cartes à problème, 83 fragments**
-- `node tests/fix-tests.js` → **190 tests, 0 échec**
+- 25 decks, 1747 cartes ; audit : **44 cartes à problème, 71 fragments**
+- `node tests/fix-tests.js` → **201 tests, 0 échec**
 - `node tests/run-fg.js .` → **92 scénarios, 0 erreur**
 - `node tests/run-cov.js . decks-site.json db-forge.json` → `issues` 91
 
@@ -44,7 +44,25 @@ du refus d'une chaîne ; `fgScript` / `fgEntry` sont exportés pour reconstruire
 Bugs de robustesse corrigés au passage : `fgAmount` ne plante plus sur une valeur non
 numérique ; un `case 'GenericChoice'` en double a été supprimé.
 
-## Lot « 45 cartes à fragment unique » — 11 livrées
+## Lot « 45 cartes à fragment unique » — 23 livrées
+
+Ajoutées depuis : **Lozhan** (blessures = valeur de mana, cible non-commandant), **Light-Paws**
+(recherche d'Aura ≤ valeur de mana, nom différent, attachée au même permanent), **Ink-Eyes**
+(carte du cimetière adverse sous ton contrôle — lire `it.targets[0]`, `tCard()` ne rend pas une
+carte au cimetière), **Don Andres** (`notOwned` : owner ≠ ctrl), **Likeness Looter** et
+**Sarkhan** (copies, `copyOf` + `cloneEot`), **Kamiz** (choix d'une attaquante de force
+inférieure → double initiative), **Pain for All** (voir piège de normalisation ci-dessous),
+**Ram Through** (excédent de piétinement), **Killian** (`costLessTgtCreature`, réduction dans
+`planPay`), **Zirda** (`costLessAbil`, plafond « pas moins d'un mana »), **Fury** (ligne Evoke
+reconnue, coût alternatif déjà géré).
+
+**Pour tester un coût** : engager les terrains avec `H.act(s, pid, { type: 'tapMana', id })`
+**avant** de lancer ; sans ça le moteur répond « Pas assez de mana » (comportement correct).
+Attention aussi : la **première** capacité listée d'un permanent est souvent celle qui produit du
+mana — vérifier `idx` et le champ `mana` avant de tester une activation (piège rencontré sur
+Nesting Grounds).
+
+## Lot « 45 cartes à fragment unique » — 11 premières livrées
 
 Lagomos (compteur `s.diedT` de morts par tour + condition d'activation), Stuffy Doll
 (`choosePlayerOnEnter`), Conduit of Worlds (lancer depuis le cimetière si aucun sort lancé),
