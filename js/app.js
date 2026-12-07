@@ -743,6 +743,8 @@
       if (cls.includes('playable')) cls.push('cmd-ok');
     }
     if (where === 'bf' && myChoice() && (myChoice().kind === 'sacrifice' || myChoice().kind === 'bounce') && c.ctrl === PID) cls.push('targetable');
+    // Station : la créature à engager se choisit directement sur le plateau
+    if (where === 'bf' && myChoice() && myChoice().op && myChoice().op.op === 'station' && (myChoice().options || []).includes(id)) cls.push('targetable');
     if (where === 'hand' && myChoice() && (myChoice().kind === 'discard' || /[|]disc$/.test(myChoice().filter || ''))) cls.push('targetable');
     return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''} style="${style}">${faceHTML(where === 'alt' && (altOf(id) || { ways: [] }).ways.some((w) => w.back) ? Object.assign({}, c, { back: true }) : c, d)}${where === 'bf' ? countersHTML(c) + pt + tag : pileTag}${(extra && extra.inner) || ''}</div>`;
   }
@@ -1294,6 +1296,17 @@
   document.querySelector('.side-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-stab]'); if (b) setSideTab(b.dataset.stab); });
   setSideTab(LS.get('mt.sideTab', 'log'));
   $('#sideToggle').onclick = (e) => { const off = $('#gamebody').classList.toggle('side-off'); e.currentTarget.textContent = off ? '‹' : '›'; };
+  // Main : molette (y compris les molettes latérales) pour défiler, uniquement si les cartes débordent
+  (function () {
+    const hc = document.getElementById('handCards');
+    if (!hc) return;
+    hc.addEventListener('wheel', (e) => {
+      if (hc.scrollWidth <= hc.clientWidth + 2) return; // tout tient : on laisse la page défiler
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (!d) return;
+      hc.scrollLeft += d; e.preventDefault();
+    }, { passive: false });
+  })();
   $('#sideBugBtn').onclick = () => $('#bugTab').click(); // en partie : le bouton flottant est caché, celui-ci le remplace
   // Lexique complet : nos définitions (MT.LEXICON) + tous les mots de smfcorp.net (MT.LEXICON_SMF_ALL), sans doublons
   var lexAll = null; // var : renderLex peut être appelé avant cette ligne (onglet restauré au démarrage)
@@ -1920,6 +1933,9 @@
     const ch = myChoice();
     if (ch && (((ch.kind === 'discard' || /[|]disc$/.test(ch.filter || '')) && zone === 'hand') || ((ch.kind === 'sacrifice' || ch.kind === 'bounce') && zone === 'battlefield' && c.ctrl === PID))) {
       act({ type: 'choose', cid: ch.cid, id }); return;
+    }
+    if (ch && ch.op && ch.op.op === 'station' && zone === 'battlefield' && (ch.options || []).includes(id)) {
+      act({ type: 'choose', cid: ch.cid, id, value: id }); return; // clic direct sur la créature à engager
     }
     if (bottomLeft && zone === 'hand') {
       act({ type: 'move', id, to: { zone: 'library', pos: 'bottom' } });
