@@ -3309,7 +3309,7 @@
   const FG_API = {
     Draw: ['NumCards', 'NumCardsDesc'], DealDamage: ['NumDmg', 'DamageSource'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
-    PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum'],
+    PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum'],
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed'],
@@ -3645,7 +3645,7 @@
       for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
       if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^HIDDEN /i.test(k.trim()))) return 'r9';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
-      if (p.CounterType && !String(p.CounterType).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase()))) return 'r10'; // marqueurs mot-clé (Indestructible, Flying…)
+      if (p.CounterType && !String(p.CounterType).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9 ]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase()))) return 'r10'; // marqueurs mot-clé (Double Strike, Indestructible, Flying…) et marqueurs nommés
       if (api === 'Token' && (!fgToken(p.TokenScript) || (p.TokenOwner && !FG_DEF.test(p.TokenOwner)))) return 'jeton ' + p.TokenScript;
       if (api === 'ChangeZone' || api === 'ChangeZoneAll') {
         const Z = /^(Battlefield|Graveyard|Hand|Library|Exile|Command|Stack)$/;
@@ -3995,6 +3995,7 @@
             break;
           }
           const ks = String(p.CounterType).split(',').map((x) => FG_CTR[x.trim()] || x.trim().toLowerCase()); const n = p.CounterNum ? amt('CounterNum') : 1;
+          if (p.RememberPut === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id)); // Spectacular Showdown : goad des créatures marquées
           for (const c of list) { const k = ks.length < 2 ? ks[0] : (ks.find((x) => (x === '+1/+1' && isCreature(s.db, c)) || (x === 'loyauté' && /Planeswalker/.test(info(s.db, c).type))) || ks[0]); const got = addCtr(s, c, k, n); L(s, ctrl, `§0 : ${got} marqueur(s) ${k} sur §1.`, [me.key, c.key]); }
           break;
         }

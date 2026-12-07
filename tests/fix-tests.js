@@ -4007,5 +4007,22 @@ t('Death Kiss : monstruosité X', () => {
   return s.cards[dk].monstrous ? true : 'le permanent n’est pas marqué monstrueux';
 });
 
+// 281. Spectacular Showdown : marqueur « double strike » (mot-clé) puis provocation
+t('Spectacular Showdown : marqueur double strike et goad', () => {
+  const s = H.game(db);
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const sp = H.add(s, 'A', k('Spectacular Showdown'), 'hand');
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 2, G: 0, C: 0 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp }, 'A');
+  for (let i = 0; i < 15 && (s.stack || []).length; i++) {
+    const it = (s.stack || [])[0];
+    if (it && !(it.targets || []).length) { MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: cre }] }, 'A'); continue; }
+    MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }, 'A');
+  }
+  const ctr = (s.cards[cre].counters || {})['double strike'] || 0;
+  if (ctr !== 1) return ctr + ' marqueur(s) double strike';
+  return MT.Rules.kwOf(s, s.cards[cre])['double strike'] ? true : 'le mot-clé double strike n’est pas actif';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
