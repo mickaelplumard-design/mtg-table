@@ -2050,7 +2050,10 @@
       const c = s.cards[x.id]; if (!c) return false;
       // Type normalisé en anglais : la base du site peut renvoyer les types en français (« Créature », « Artefact »…),
       // auquel cas aucune comparaison ne correspondait et le sort n'avait jamais de cible.
-      const ty = normTy(c.faceDown ? 'Creature' : info(s.db, c).type);
+      // Type déduit avec le même prédicat que le reste du moteur (info().type est vide sur ces cartes)
+      const ty = c.faceDown ? 'creature'
+        : (PTYPES.filter((t) => isType(s.db, c, t)).join(' ').toLowerCase()
+           || normTy((info(s.db, c).type || info(s.db, c).typeFr || '')));
       const isPerm = PTYPES.some((t) => ty.includes(t.toLowerCase()));
       if (!isPerm) return false;
       for (const t of PTYPES) if (new RegExp('\\bnon' + t + '\\b').test(d) && ty.includes(t)) return false;
@@ -9732,7 +9735,7 @@
     tgtDbg: (s, pid, sid) => {
       const it = (s.stack || []).find((x) => x.sid === sid); if (!it) return ['objet absent'];
       const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = ['texte=' + String(txt).slice(0, 60)];
-      for (const c of bfCards(s)) out.push(`${c.key.slice(0, 12)} type=${String(c.faceDown ? 'Creature' : info(s.db, c).type)} legal=${targetLegal(s, txt, { id: c.id })} prot=${protects(s, c, src)}`);
+      for (const c of bfCards(s)) out.push(`${c.key.slice(0, 12)} type=${c.faceDown ? 'creature' : PTYPES.filter((t) => isType(s.db, c, t)).join(' ')} legal=${targetLegal(s, txt, { id: c.id })} prot=${protects(s, c, src)}`);
       return out.slice(0, 6);
     }, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();
