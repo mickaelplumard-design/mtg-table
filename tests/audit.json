@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1707,
-  "pct": 97.7,
+  "okInDecks": 1710,
+  "pct": 97.9,
   "uniq": 1073,
-  "uniqOk": 1033,
-  "pctUniq": 96.3,
-  "issues": 63
+  "uniqOk": 1036,
+  "pctUniq": 96.6,
+  "issues": 60
  },
  "decks": [
   {
@@ -221,25 +221,11 @@
      ]
     },
     {
-     "name": "Eriette of the Charmed Apple",
-     "n": 1,
-     "bad": [
-      "O Each creature that's enchanted by an Aura you control can't attack you or planeswalkers you control."
-     ]
-    },
-    {
      "name": "Mantle of the Ancients",
      "n": 1,
      "bad": [
       "M [déclencheur] return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creature",
       "O Enchanted creature gets +1/+1 for each Aura and Equipment attached to it."
-     ]
-    },
-    {
-     "name": "Flickering Ward",
-     "n": 1,
-     "bad": [
-      "O Enchanted creature has protection from the chosen color. This effect doesn't remove CARDNAME."
      ]
     },
     {
@@ -369,15 +355,7 @@
   {
    "commander": "Galea, Kindler of Hope",
    "cards": 50,
-   "probs": [
-    {
-     "name": "Imprisoned in the Moon",
-     "n": 1,
-     "bad": [
-      "O Enchanted permanent is a colorless land with \"{T}: Add {C}\" and loses all other card types and abilities."
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Yuriko*",

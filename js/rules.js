@@ -895,6 +895,29 @@
       c.grantTxt = T.length ? T : null;
     }
   }
+  function enchAuraNoAtk(s, c, def) { // Eriette : une créature enchantée par une aura du défenseur ne peut pas l'attaquer
+    if (!c || !def) return false;
+    for (const o of bfCards(s)) { if (o.ctrl !== def) continue;
+      if (!(info(s.db, o).statics || []).some((x) => x.enchAuraNoAtk)) continue;
+      for (const a of bfCards(s)) if (a.attachedTo === c.id && a.ctrl === def && /\bAura\b/i.test(info(s.db, a).type || '')) return true; }
+    return false;
+  }
+  function fgAttMod(s) { // effet d'une aura / d'un équipement sur son hôte (protection, transformation en terrain)
+    for (const o of bfCards(s)) {
+      const sts = (info(s.db, o).statics || []).filter((x) => x.attProChosenColor || x.attMoon);
+      if (!sts.length) continue;
+      const c = o.attachedTo && s.cards[o.attachedTo]; if (!c || zoneOf(s, c.id) !== 'battlefield') continue;
+      for (const x of sts) {
+        if (x.attProChosenColor && o.chosenColor) { c.permKw = Object.assign({}, c.permKw, { ['pro:' + o.chosenColor]: true }); c.proBy = o.id; }
+        if (x.attMoon) { c.anim = { types: 'Land', replace: true }; c.tyMod = Object.assign({}, c.tyMod, { noAb: true }); c.moonBy = o.id;
+          L(s, c.ctrl, `§0 devient un terrain incolore sans capacité (Imprisoned in the Moon).`, [c.key]); }
+      }
+    }
+    for (const c of bfCards(s)) {
+      if (c.proBy && zoneOf(s, c.proBy) !== 'battlefield') { const o = c.proBy; c.proBy = null; if (s.cards[o] && s.cards[o].chosenColor) { c.permKw = Object.assign({}, c.permKw); delete c.permKw['pro:' + s.cards[o].chosenColor]; } }
+      if (c.moonBy && zoneOf(s, c.moonBy) !== 'battlefield') { c.anim = null; if (c.tyMod) delete c.tyMod.noAb; c.moonBy = null; }
+    }
+  }
   function parseStatics(text) {
     const out = [];
     for (let l of text.split('\n')) {
@@ -954,6 +977,12 @@
         out.push({ scope: 'player', noGyEnter: true }); // Soulless Jailer
       } else if (/^Players can't cast noncreature spells from graveyards or exile\.?$/i.test(l)) {
         out.push({ scope: 'player', noGyCast: true }); // Soulless Jailer
+      } else if (/^Enchanted creature has protection from the chosen colou?r\.?(?: This effect doesn't remove CARDNAME\.?)?$/i.test(l)) {
+        out.push({ scope: 'att', kw: [], attProChosenColor: true }); // Flickering Ward
+      } else if (/^Enchanted permanent is a colorless land with "\{T\}: Add \{C\}" and loses all other card types and abilities\.?$/i.test(l)) {
+        out.push({ scope: 'att', kw: [], attMoon: true }); // Imprisoned in the Moon
+      } else if (/^Each creature that['’]s enchanted by an Aura you control can['’]t attack you or planeswalkers you control\.?$/i.test(l)) {
+        out.push({ scope: 'you', p: 0, t: 0, kw: [], enchAuraNoAtk: true }); // Eriette of the Charmed Apple
       } else if (/^Evoke—/i.test(l)) {
         out.push({ scope: 'self', evokeLine: true }); // Evoke : coût alternatif déjà géré par optCosts (hAlt.evoke)
       } else if ((m = l.match(/^Abilities you activate that aren't mana abilities cost \{(\d+)\} less to activate\.?(?: This effect can't reduce the mana in that cost to less than one mana\.?)?$/i))) {
@@ -8362,6 +8391,7 @@
     if (!s.dayTime && s.phase === 'game' && bfCards(s).some((c) => isDaybound(s, c))) setDay(s, 'Day'); // un permanent jour-lié arrive : il fait jour
     fgGrant(s);
     for (let k = 0; k < 3 && fgTypes(s); k++);
+    fgAttMod(s);
     fgZoneKw(s); // Blood Moon retire la capacité d'Urborg : on recalcule jusqu'à stabilité
     for (const pid of living(s)) { const p = s.players[pid]; if (p.lifeSeen != null && p.life < p.lifeSeen) {
       fire(s, 'F:LifeLost', { pid, dmg: p.lifeSeen - p.life }); fire(s, 'F:LifeLostAll', { pid, dmg: p.lifeSeen - p.life }); } p.lifeSeen = p.life; }
@@ -9215,6 +9245,7 @@
         if (t.step !== 'attackers' || !cb || cb.declared || pid !== t.pid) return true;
         const c = s.cards[a.id]; if (!c || c.ctrl !== pid) return true;
         if (cb.attackers[a.id] && !a.def) { delete cb.attackers[a.id]; delete cb.pw[a.id]; return true; }
+        if (enchAuraNoAtk(s, c, a.def)) { warn(s, pid, '§0 est enchantée par une aura de ce joueur (Eriette) : elle ne peut pas l’attaquer.', [c.key]); return true; }
         if (c.counters && c.counters.vow && c.vowBy && a.def === c.vowBy) { warn(s, pid, '§0 a un marqueur « vow » : elle ne peut pas attaquer ce joueur (Promise of Loyalty).', [c.key]); return true; }
         if (a.def && a.def === c.owner && info(s.db, c).rmods.some((mm) => mm.k === 'noAtkOwner')) { warn(s, pid, '§0 ne peut pas attaquer son propriétaire.', [c.key]); return true; }
         if (!canAttack(s, c)) { warn(s, pid, '§0 ne peut pas attaquer (engagé·e, mal d’invocation ou défenseur).', [c.key]); return true; }

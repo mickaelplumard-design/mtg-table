@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1707,
-  "pct": 97.7,
+  "okInDecks": 1710,
+  "pct": 97.9,
   "uniq": 1073,
-  "uniqOk": 1033,
-  "pctUniq": 96.3,
-  "issues": 63
+  "uniqOk": 1036,
+  "pctUniq": 96.6,
+  "issues": 60
  },
  "list": [
   {
@@ -214,13 +214,6 @@
    "ex": "T Whenever an enchanted creature dies, draw a card for each Aura you controlled that was attached to it."
   },
   {
-   "k": "O Each creature that's enchanted by an Aura you control can't attack you or planeswalkers you control.",
-   "decks": 1,
-   "cards": "Eriette of the Charmed Apple",
-   "nCards": 1,
-   "ex": "O Each creature that's enchanted by an Aura you control can't attack you or planeswalkers you control."
-  },
-  {
    "k": "M [déclencheur] return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creatur",
    "decks": 1,
    "cards": "Mantle of the Ancients",
@@ -233,13 +226,6 @@
    "cards": "Mantle of the Ancients",
    "nCards": 1,
    "ex": "O Enchanted creature gets +1/+1 for each Aura and Equipment attached to it."
-  },
-  {
-   "k": "O Enchanted creature has protection from the chosen color. This effect doesn't remove CARDNAME.",
-   "decks": 1,
-   "cards": "Flickering Ward",
-   "nCards": 1,
-   "ex": "O Enchanted creature has protection from the chosen color. This effect doesn't remove CARDNAME."
   },
   {
    "k": "M [déclencheur] create a white Aura enchantment token named Contract attached to target creature an opponent controls",
@@ -366,13 +352,6 @@
    "cards": "Sunfall",
    "nCards": 1,
    "ex": "M incubate X, where X is the number of creatures exiled this way"
-  },
-  {
-   "k": "O Enchanted permanent is a colorless land with \"{C}: Add {C}\" and loses all other card types and abilities.",
-   "decks": 1,
-   "cards": "Imprisoned in the Moon",
-   "nCards": 1,
-   "ex": "O Enchanted permanent is a colorless land with \"{T}: Add {C}\" and loses all other card types and abilities."
   },
   {
    "k": "O Ninjutsu abilities you activate cost {C} less to activate.",

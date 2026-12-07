@@ -2763,5 +2763,41 @@ t('Octroi temporaire : effacé à la fin du tour', () => {
   return avant && !apres && !s.cards[c].grantTmp ? true : `avant=${avant}, après=${apres}, tour=${n}`;
 });
 
+// 208-210. Auras : effet sur l'hôte (Flickering Ward, Imprisoned in the Moon) et restriction d'attaque (Eriette)
+t('Flickering Ward : protection contre la couleur choisie', () => {
+  const s = H.game(db);
+  const fw = H.add(s, 'A', k('Flickering Ward'), 'battlefield');
+  const cr = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[fw].attachedTo = cr; s.cards[fw].chosenColor = 'W';
+  MT.Rules.sba(s);
+  const kw = MT.Rules._fg.kwOf(s, s.cards[cr]) || {};
+  return kw['pro:W'] ? true : `protection=${JSON.stringify(Object.keys(kw).filter((x) => /pro/.test(x)))}`;
+});
+
+t('Imprisoned in the Moon : l’hôte devient un terrain sans capacité', () => {
+  const s = H.game(db);
+  const im = H.add(s, 'A', k('Imprisoned in the Moon'), 'battlefield');
+  const cr = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.cards[im].attachedTo = cr;
+  MT.Rules.sba(s);
+  const land = MT.Rules.info(db, s.cards[cr]).type || '';
+  const sansCap = (MT.Rules.info(db, s.cards[cr]).acts || []).length === 0 && String(MT.Rules.info(db, s.cards[cr]).text) === '';
+  return /\bLand\b/.test(land) && sansCap ? true : `type=${land}, sans capacité=${sansCap}`;
+});
+
+t('Eriette : une créature enchantée par ton aura ne peut pas t’attaquer', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Eriette of the Charmed Apple'), 'battlefield');
+  const aura = H.add(s, 'A', k('Flickering Ward'), 'battlefield');
+  const cr = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.cards[aura].attachedTo = cr; s.cards[aura].chosenColor = 'G';
+  MT.Rules.sba(s);
+  s.turn = { pid: 'B', n: 5, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, pw: {}, declared: false, pending: [] };
+  H.act(s, 'B', { type: 'attack', id: cr, def: 'A' });
+  const atk = Object.keys(s.combat.attackers || {}).length;
+  return atk === 0 ? true : `attaquants=${atk}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

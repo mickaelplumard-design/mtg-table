@@ -193,18 +193,6 @@
  },
  {
   "deck": "Killian, mentor décisif",
-  "name": "Eriette of the Charmed Apple",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Each creature that's enchanted by an Aura you control can't attack y"
- },
- {
-  "deck": "Killian, mentor décisif",
   "name": "Mantle of the Ancients",
   "nfrag": 2,
   "cats": [
@@ -214,18 +202,6 @@
   "meca": false,
   "stat": true,
   "ex": "M [déclencheur] return any number of target Aura and/or Equipment card"
- },
- {
-  "deck": "Killian, mentor décisif",
-  "name": "Flickering Ward",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Enchanted creature has protection from the chosen color. This effect"
  },
  {
   "deck": "Killian, mentor décisif",
@@ -334,18 +310,6 @@
   "meca": true,
   "stat": false,
   "ex": "M incubate X, where X is the number of creatures exiled this way"
- },
- {
-  "deck": "Galea, Kindler of Hope",
-  "name": "Imprisoned in the Moon",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Enchanted permanent is a colorless land with \"{T}: Add {C}\" and lose"
  },
  {
   "deck": "Yuriko*",
