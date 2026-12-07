@@ -2171,5 +2171,27 @@ t('Lasting Tarfire : 2 blessures à chaque adversaire après un marqueur posé',
   return s.players.B.life === 18 ? true : `vie de B = ${s.players.B.life} (18 attendu)`;
 });
 
+// 164-165. Vraska : poison à neuf, et créature transformée en Trésor
+t('Vraska −9 : le joueur ciblé monte à neuf marqueurs de poison', () => {
+  const s = H.game(db);
+  s.players.B.poison = 3;
+  const self = H.add(s, 'A', k("Vraska, Betrayal's Sting"), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[self].key, targets: [{ pid: 'B' }] },
+    'if target player has fewer than nine poison counters, they get a number of poison counters equal to the difference.', s.cards[self]);
+  return s.players.B.poison === 9 ? true : `poison = ${s.players.B.poison} (9 attendu)`;
+});
+
+t('Vraska −2 : la créature devient un artefact Trésor sans ses autres capacités', () => {
+  const s = H.game(db);
+  const b = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const self = H.add(s, 'A', k("Vraska, Betrayal's Sting"), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[self].key, targets: [{ id: b }] },
+    'target creature becomes a Treasure artifact with "{T}, Sacrifice this artifact: Add one mana of any color" and loses all other card types and abilities.', s.cards[self]);
+  const i = MT.Rules.info(s.db, s.cards[b]);
+  const art = /Artifact/.test(i.type) && !/Creature/.test(i.type);
+  const sac = /Sacrifice/i.test(i.text);
+  return art && sac ? true : `type="${i.type}", texte="${String(i.text).slice(0, 40)}"`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -4603,6 +4603,21 @@
         L(s, q, `${pn(s, q)} crée deux jetons copies de §0, de force et d'endurance réduites de moitié.`, [c.key]);
       }],
       [/^round up each time\.?$/i, () => {}],
+      // Vraska −9 : poison jusqu'à neuf
+      [/^if target player has fewer than nine poison counters, they get a number of poison counters equal to the difference\.?$/i, () => {
+        const q = tPlayer(); if (!q) return false;
+        const cur = s.players[q].poison || 0; if (cur >= 9) return;
+        const add = 9 - cur; s.players[q].poison = 9;
+        L(s, ctrl, `${pn(s, q)} reçoit ${add} marqueur(s) de poison (total 9).`, []);
+      }],
+      // Vraska −2 : la créature devient un artefact Trésor et perd ses autres types et capacités
+      [/^target creature becomes a Treasure artifact with "[^"]*" and loses all other card types and abilities\.?$/i, () => {
+        const c = tCard(); if (!c) return false;
+        c.anim = { types: 'Artifact', replace: true };
+        if (!s.db['tok:named:treasure']) s.db['tok:named:treasure'] = Object.assign({ key: 'tok:named:treasure' }, NAMED_TOKENS.treasure);
+        c.txtKey = 'tok:named:treasure';
+        L(s, ctrl, `§0 devient un artefact Trésor (plus une créature, sans ses autres capacités).`, [c.key]);
+      }],
       // « Put a +1/+1 counter on target creature [you control]. » (très courant, absent jusqu'ici)
       [/^(?:put|you put) (a|an|one|two|three|four|five|x|\d+) ([+-]\d+\/[+-]\d+) counters? on (?:up to (?:one|two) )?target (?:creature|permanent)(?: you control| an opponent controls)?\.?$/i, (m) => {
         const c = tCard(); if (!c) return false;
