@@ -2406,5 +2406,16 @@ t('Promise of Loyalty : garde une créature avec un marqueur vow, sacrifie les a
   return keep === 'battlefield' && gone === 'graveyard' && vow === 1 ? true : `gardée=${keep}, autre=${gone}, vow=${vow}`;
 });
 
+// 180. Lagomos : le compteur de créatures mortes ce tour est tenu
+t('Lagomos : compte les créatures mortes ce tour-ci', () => {
+  const s = H.game(db);
+  const lg = H.add(s, 'A', k('Lagomos, Hand of Hatred'), 'battlefield');
+  const victims = [];
+  for (let i = 0; i < 5; i++) victims.push(H.add(s, (i % 2) ? 'A' : 'B', k('Grizzly Bears'), 'battlefield'));
+  for (const v of victims) MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[lg].key, targets: [{ id: v }] }, 'destroy target creature', s.cards[lg]);
+  const c = (s.diedT && s.diedT.c) || 0;
+  return c >= 5 ? true : `créatures mortes ce tour = ${c}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

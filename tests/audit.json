@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1679,
-  "pct": 96.1,
+  "okInDecks": 1681,
+  "pct": 96.2,
   "uniq": 1073,
-  "uniqOk": 1005,
-  "pctUniq": 93.7,
-  "issues": 93
+  "uniqOk": 1007,
+  "pctUniq": 93.8,
+  "issues": 90
  },
  "decks": [
   {
@@ -458,14 +458,6 @@
      "bad": [
       "O Each creature you control but don't own gets +2/+2, has menace and deathtouch, and is a Pirate in addition to its other types."
      ]
-    },
-    {
-     "name": "Zara, Renegade Recruiter",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] look at defending player's hand",
-      "M [déclencheur] put a creature card from it onto the battlefield under your control tapped and attacking that player or a planeswalker they control"
-     ]
     }
    ]
   },
@@ -604,13 +596,6 @@
    "commander": "Juri, maître de la Revue",
    "cards": 59,
    "probs": [
-    {
-     "name": "Lagomos, Hand of Hatred",
-     "n": 1,
-     "bad": [
-      "M [capacité] activate only if five or more creatures died this turn"
-     ]
-    },
     {
      "name": "Fury",
      "n": 1,

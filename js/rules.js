@@ -998,6 +998,7 @@
       else if ((m = l.match(/^Ward—Blight (\d+)/i))) out.push({ k: 'ward', blight: +m[1] }); // Auntie Ool : blight 2
       if (/^If a creature an opponent controls would die, instead exile it and put a hit counter on it\.?$/i.test(l)) out.push({ k: 'dieExile' }); // Ravenloft Adventurer
       if (/^only your opponents may activate this ability(?: and only as a sorcery)?\.?$/i.test(l)) out.push({ k: 'oppOnly' }); // Oft-Nabbed Goat (mesure)
+      if ((m = l.match(/^activate only if (\w+) or more creatures died this turn\.?$/i))) out.push({ k: 'needsDeaths', n: ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[m[1].toLowerCase()] || +m[1] || 1 }); // Lagomos
       if (/if damage would be dealt to cardname, prevent that damage and an opponent of your choice gains control of it/i.test(l)) out.push({ k: 'dmgCtrl' }); // Khârn, The Betrayer
       else if ((m = l.match(/^Ward—Sacrifice a (\w+)/i))) out.push({ k: 'ward', sac: m[1] });
       if (/(?:^|, )Convoke(?: \(|,|$)/i.test(l)) out.push({ k: 'convoke' });
@@ -4777,6 +4778,8 @@
       }],
       // Promise of Loyalty : restriction d'attaque (appliquée dans l'action « attack »)
       [/^each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it\.?$/i, () => {}],
+      // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
+      [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
       // « manifest a card from your hand » (Scroll of Fate) : le joueur choisit la carte
       [/^manifest a card from your hand\.?$/i, () => {
         const hand = (s.players[ctrl].zones.hand || []).filter((id) => s.cards[id]);
@@ -7829,6 +7832,7 @@
           L(s, raven.ctrl, `§0 est exilée au lieu d'aller au cimetière (marqueur « hit »).`, [c.key]);
           return;
         }
+        { const tn = s.turn ? s.turn.n : 0; if (!s.diedT || s.diedT.n !== tn) s.diedT = { n: tn, c: 0 }; s.diedT.c++; } // « five or more creatures died this turn » (Lagomos)
         fire(s, 'dies', { card: c }); fire(s, 'creatureDies', { card: c, wasCreature });
       }
       // Persistance / Sans mort : revient avec un marqueur -1/-1 / +1/+1 s'il n'en avait pas
@@ -8610,6 +8614,12 @@
 
   // Vérifie qu'une capacité activée peut être activée maintenant. opts: {x, force, free}
   function activateCheck(s, pid, id, idx, opts) {
+    { // Lagomos : « Activate only if five or more creatures died this turn »
+      const ab0 = info(s.db, s.cards[id]).acts && info(s.db, s.cards[id]).acts[idx];
+      const mm = ab0 && String(ab0.effect || '').match(/activate only if (\w+) or more creatures died this turn/i);
+      if (mm) { const need = ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[mm[1].toLowerCase()] || +mm[1] || 1; const have = (s.diedT && s.turn && s.diedT.n === s.turn.n) ? s.diedT.c : 0;
+        if (have < need) return { ok: false, why: `§0 ne peut être activée que si ${need} créatures sont mortes ce tour-ci (${have} pour l'instant).` }; }
+    }
     opts = opts || {};
     const c = s.cards[id]; const t = s.turn;
     const zn = c && zoneOf(s, id);

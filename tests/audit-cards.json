@@ -512,16 +512,6 @@
   "ex": "O Each creature you control but don't own gets +2/+2, has menace and d"
  },
  {
-  "deck": "Edea, Possessed Sorceress",
-  "name": "Zara, Renegade Recruiter",
-  "nfrag": 2,
-  "cats": [],
-  "choix": true,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] look at defending player's hand"
- },
- {
   "deck": "Rivaz of the claw",
   "name": "Necromancy",
   "nfrag": 2,
@@ -658,16 +648,6 @@
   "meca": true,
   "stat": false,
   "ex": "M [capacité] face-up nontoken creatures you control gain \"When CARDNAM"
- },
- {
-  "deck": "Juri, maître de la Revue",
-  "name": "Lagomos, Hand of Hatred",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [capacité] activate only if five or more creatures died this turn"
  },
  {
   "deck": "Juri, maître de la Revue",

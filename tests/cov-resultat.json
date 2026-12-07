@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1680,
+  "okInDecks": 1681,
   "pct": 96.2,
   "uniq": 1073,
-  "uniqOk": 1006,
+  "uniqOk": 1007,
   "pctUniq": 93.8,
-  "issues": 91
+  "issues": 90
  },
  "list": [
   {
@@ -583,13 +583,6 @@
    "cards": "Whisperwood Elemental",
    "nCards": 1,
    "ex": "M [capacité] face-up nontoken creatures you control gain \"When CARDNAME dies, manifest the top card of your library.\" until end of turn"
-  },
-  {
-   "k": "M [capacité] activate only if N or more creatures died this turn",
-   "decks": 1,
-   "cards": "Lagomos, Hand of Hatred",
-   "nCards": 1,
-   "ex": "M [capacité] activate only if five or more creatures died this turn"
   },
   {
    "k": "O Evoke—Exile a red card from your hand.",
