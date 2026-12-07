@@ -4304,5 +4304,19 @@ t('Pile ou face : la suite « if you win » dépend du résultat', () => {
   return perdu === 0 ? true : 'pièce perdue : elle a pioché ' + perdu + ' carte(s)';
 });
 
+// 300. Storied : « histoire durable » acquise avec trois artefacts/légendaires/Sagas ou plus, définitivement
+t('Storied : histoire durable à partir de trois permanents éligibles', () => {
+  const essai = (nArt) => {
+    const s = H.game(db);
+    H.add(s, 'A', k('Kíli the Resourceful'), 'battlefield'); // légendaire : compte pour 1
+    for (let i = 0; i < nArt; i++) H.add(s, 'A', k('Lightning Greaves'), 'battlefield');
+    MT.Rules.sba(s);
+    return !!s.players.A.story;
+  };
+  if (!essai(2)) return 'avec 2 artefacts + Kíli (3 au total) : pas d’histoire durable';
+  if (essai(1)) return 'avec 1 artefact + Kíli (2 au total) : histoire durable à tort';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

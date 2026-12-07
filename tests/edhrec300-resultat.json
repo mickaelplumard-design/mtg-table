@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5144,
- "bad": 1474,
+ "ok": 5151,
+ "bad": 1467,
  "noforge": 0,
  "causes": {
   "airbend up to one other target creature or spell": {
@@ -632,10 +632,6 @@
    "cards": 1,
    "decks": 1
   },
-  "Storied": {
-   "cards": 7,
-   "decks": 8
-  },
   "While voting, you may vote an additional time.": {
    "cards": 2,
    "decks": 2
@@ -1163,10 +1159,6 @@
   "create X N/N white Human Soldier creature tokens, where X is the numbe": {
    "cards": 1,
    "decks": 3
-  },
-  "devoid": {
-   "cards": 4,
-   "decks": 5
   },
   "Polymorphine — You may have ~ enter tapped as a copy of any creature o": {
    "cards": 1,
@@ -3367,10 +3359,6 @@
   "create a Treasure token for each artifact they control": {
    "cards": 1,
    "decks": 1
-  },
-  "clash with an opponent": {
-   "cards": 5,
-   "decks": 5
   },
   "it has \"When ~ leaves the battlefield, return the exiled card to its o": {
    "cards": 1,
@@ -11260,7 +11248,6 @@
    "n": 2,
    "iss": [
     "Whenever another Dwarf or Equipment you control enters, draw a card. T",
-    "Storied",
     "As long as you have an enduring story, you may pay {N} rather than pay"
    ]
   },
@@ -11984,7 +11971,6 @@
    "name": "Ugin's Binding",
    "n": 2,
    "iss": [
-    "devoid",
     "exile ~ from your graveyard"
    ]
   },
@@ -12720,8 +12706,7 @@
    "n": 1,
    "iss": [
     "draw X cards, where X is the number of cards discarded this way",
-    "if you have an enduring story, ~ deals X damage to each opponent",
-    "Storied"
+    "if you have an enduring story, ~ deals X damage to each opponent"
    ]
   },
   {
@@ -12906,7 +12891,6 @@
    "name": "Bifur, Melodic Rider",
    "n": 1,
    "iss": [
-    "Storied",
     "As long as you have an enduring story, if a triggered ability of a Dwa"
    ]
   },
@@ -13004,13 +12988,6 @@
    "n": 1,
    "iss": [
     "it deals N damage to each creature without flying"
-   ]
-  },
-  {
-   "name": "Bombur, Gentle Dreamer",
-   "n": 1,
-   "iss": [
-    "Storied"
    ]
   },
   {
@@ -13190,13 +13167,6 @@
    "iss": [
     "put a deathtouch counter on either of them",
     "put a menace counter on either of them"
-   ]
-  },
-  {
-   "name": "Call the Scions",
-   "n": 1,
-   "iss": [
-    "devoid"
    ]
   },
   {
@@ -13969,7 +13939,6 @@
    "name": "Dáin, Lord of the Iron Hills",
    "n": 1,
    "iss": [
-    "Storied",
     "As long as you have an enduring story, creatures can't attack you unle"
    ]
   },
@@ -14508,7 +14477,6 @@
    "n": 1,
    "iss": [
     "Whenever Fíli or another nontoken Dwarf you control enters, create a N",
-    "Storied",
     "As long as you have an enduring story, creatures you control get +N/+N"
    ]
   },
@@ -14983,13 +14951,6 @@
    "n": 1,
    "iss": [
     "create a Treasure token for each artifact they control"
-   ]
-  },
-  {
-   "name": "Hoarder's Greed",
-   "n": 1,
-   "iss": [
-    "clash with an opponent"
    ]
   },
   {
@@ -15583,7 +15544,6 @@
    "name": "Kozilek's Return",
    "n": 1,
    "iss": [
-    "devoid",
     "exile ~ from your graveyard"
    ]
   },
@@ -17212,13 +17172,6 @@
    ]
   },
   {
-   "name": "Research the Deep",
-   "n": 1,
-   "iss": [
-    "clash with an opponent"
-   ]
-  },
-  {
    "name": "Return to Dust",
    "n": 1,
    "iss": [
@@ -17230,13 +17183,6 @@
    "n": 1,
    "iss": [
     "Creatures with power N or less can't attack you."
-   ]
-  },
-  {
-   "name": "Revive the Fallen",
-   "n": 1,
-   "iss": [
-    "clash with an opponent"
    ]
   },
   {
@@ -17408,13 +17354,6 @@
    "iss": [
     "Web-slinging {R}{G}",
     "Sensational Save — If ~ was cast using web-slinging, he enters with X "
-   ]
-  },
-  {
-   "name": "Scattering Stroke",
-   "n": 1,
-   "iss": [
-    "clash with an opponent"
    ]
   },
   {
@@ -18490,7 +18429,6 @@
    "name": "Thorin Oakenshield",
    "n": 1,
    "iss": [
-    "Storied",
     "As long as you have an enduring story, artifacts and creatures you con"
    ]
   },
@@ -18823,7 +18761,6 @@
    "name": "Unfathomable Truths",
    "n": 1,
    "iss": [
-    "devoid",
     "draw three cards and create a N/N colorless Eldrazi Spawn creature tok"
    ]
   },
@@ -19163,13 +19100,6 @@
    "n": 1,
    "iss": [
     "change the text of target permanent by replacing all instances of one "
-   ]
-  },
-  {
-   "name": "Whirlpool Whelm",
-   "n": 1,
-   "iss": [
-    "clash with an opponent"
    ]
   },
   {

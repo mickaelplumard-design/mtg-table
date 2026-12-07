@@ -1220,6 +1220,8 @@
       // Lignes sans effet de jeu ici (déjà gérées ailleurs ou seulement pour la construction du deck)
       if (/^CARDNAME attacks each (?:combat|turn) if able\.?$/i.test(l)) out.push({ k: 'mustAttack' });
       if (/^Start your engines!?/i.test(l)) out.push({ k: 'noop' }); // vitesse gérée par la statique (ligne 7853)
+      if (/^Devoid(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // 702.114 : la carte est incolore (aucun effet à exécuter)
+      if (/^Storied(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // la « histoire durable » est accordée par le test ci-dessous
       if (/^(Choose a Background|CARDNAME can be your commander|Compleated)(?: \(|$)/i.test(l)) out.push({ k: 'noop' });
       // lus ailleurs : kickerCost / onEnter
       if (/^(Multikicker|Offspring) \{|^CARDNAME enters(?: the battlefield)? with an? [a-z+\/1-]+ counter on it for each time it was kicked/i.test(l)) out.push({ k: 'noop' });
@@ -5201,6 +5203,20 @@
         if (!c) return false; c.skipUntap = (c.skipUntap || 0) + 1;
         L(s, ctrl, `§0 ne se dégagera pas lors de la prochaine étape de dégagement de son contrôleur.`, [c.key]);
       }],
+      // « Clash with an opponent » (texte) : même mécanique que l'API Forge ; le résultat sert aux « if you win » suivants
+      [/^clash with an opponent\.?$/i, () => {
+        const opps = s.order.filter((q) => q !== ctrl && s.players[q] && !s.players[q].lost);
+        if (!opps.length) return true;
+        if (opps.length > 1) { L(s, ctrl, '✋ Clash : choisis à la main l’adversaire avec qui t’opposer.', [], 'manual'); return true; }
+        const foe = opps[0];
+        const topOf = (q) => { const z = s.players[q].zones.library; return z.length ? s.cards[z[0]] : null; };
+        const mine = topOf(ctrl), theirs = topOf(foe);
+        if (!mine || !theirs) return true;
+        const cmcOf = (c2) => (s.db[c2.key] || {}).cmc || 0; const a = cmcOf(mine), b = cmcOf(theirs);
+        it.clashWin = a === b ? undefined : a > b;
+        L(s, ctrl, `⚔ Clash avec ${pn(s, foe)} : §0 (coût converti ${a}) contre §1 (${b})${a === b ? ' — égalité' : it.clashWin ? ' — tu gagnes' : ' — tu perds'}.`, [mine.key, theirs.key], 'combat');
+        return true;
+      }],
       // « Flip a coin » : le résultat est retenu pour les phrases « if you win/lose, … » qui suivent
       [/^flip a coin\.?$/i, () => { it.coinWin = Math.random() < 0.5; L(s, ctrl, `🪙 ${pn(s, ctrl)} lance une pièce et ${it.coinWin ? 'gagne' : 'perd'}.`, [], 'roll'); return true; }],
       // Populate (701.36) : « create a token that's a copy of a creature token you control » — le joueur choisit le jeton
@@ -7279,6 +7295,10 @@
         // « Until end of turn, creatures you control get +2/+2 » : les motifs attendent la durée en fin de phrase
         if (/^until end of turn, /i.test(cl)) cl = cl.replace(/^until end of turn, /i, '').replace(/\.?$/, '') + ' until end of turn';
         if (!cl) continue;
+        // « As long as you have an enduring story, … » (Storied) : condition permanente
+        { const ms = cl.match(/^as long as you have an enduring story, (.+)$/i);
+          if (ms) { if (!(s.players[ctrl] && s.players[ctrl].story)) continue; cl = ms[1]; }
+        }
         // « If you win, … » / « If you lose, … » : la condition vient du dernier pile-ou-face ou clash
         { const mw = cl.match(/^if you (win|lose)(?: the flip| the clash)?, (.+)$/i);
           if (mw) { const want = mw[1].toLowerCase() === 'win'; const got = (it.coinWin !== undefined) ? it.coinWin : it.clashWin;
@@ -9299,6 +9319,15 @@
     return ch;
   }
   function sba(s) {
+    // Storied : « si tu contrôles trois artefacts, légendaires et/ou Sagas ou plus, tu as une histoire durable
+    // pour le reste de la partie » — on la retient définitivement dès qu'elle est acquise.
+    if (s.phase === 'game' && s.turn) for (const q of s.order) {
+      const P2 = s.players[q]; if (!P2 || P2.story) continue;
+      const bf2 = bfCards(s).filter((x) => x.ctrl === q);
+      if (!bf2.some((x) => /^Storied/m.test((s.db[x.key] || {}).text || ''))) continue;
+      const nSt = bf2.filter((x) => isType(s.db, x, 'Artifact') || /\bLegendary\b/.test(info(s.db, x).type) || isType(s.db, x, 'Saga')).length;
+      if (nSt >= 3) { P2.story = true; L(s, q, `📖 ${pn(s, q)} a maintenant une histoire durable (Storied).`, [], 'sys'); }
+    }
     if (s.tapBatch && s.tapBatch.length) { const ids = s.tapBatch; s.tapBatch = []; fire(s, 'F:TapAll', { ids }); } // « one or more … become tapped » (Forge TapAll)
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !((x.leaves && zoneOf(s, x.src) !== 'battlefield') || (x.lose && (!s.cards[x.src] || zoneOf(s, x.src) !== 'battlefield' || s.cards[x.src].ctrl !== x.by))));
       if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
