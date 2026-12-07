@@ -1572,6 +1572,7 @@
         <div class="row"><button class="primary" data-top="keep">Garder ma main</button><button data-top="mull">Mulligan (${nb2 ? nb2 + ' carte(s) à remettre dessous' : 'gratuit'})</button></div>
         <div class="muted" style="font-size:13px">On ne peut rien jouer tant que tout le monde n’a pas gardé sa main.</div>`;
     }
+    else if (targeting && modal && modal.type === 'targets') h = ''; // la fenêtre de ciblage est ouverte : pas de bandeau derrière
     else if (targeting) h = `🎯 Cibles pour <b>${esc(targeting.name)}</b> (${targeting.list.length}/${targeting.n}) : clique sur le nom d'un joueur, une carte ou un sort de la pile.
       <button class="small primary" data-top="tgtOk">Valider</button><button class="small" data-top="tgtNone">Sans cible</button><button class="small ghost" data-top="tgtList">📋 Cibles possibles</button>
       <span style="display:none">${(() => { try {
