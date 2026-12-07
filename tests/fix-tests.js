@@ -2463,5 +2463,21 @@ t('Terror of the Peaks : un sort adverse qui le cible coûte 3 points de vie', (
   return perdu === 3 ? true : `points de vie perdus = ${perdu}`;
 });
 
+// 185. Caduceus : +5/+5 et indestructible au-dessus de 30 vies
+t('Caduceus : équipement conditionné aux 30 points de vie', () => {
+  const s = H.game(db);
+  const eq = H.add(s, 'A', k('Caduceus, Staff of Hermes'), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[eq].attachedTo = cre;
+  s.players.A.life = 35;
+  const p1 = MT.Rules._fg ? null : null;
+  const inf1 = MT.Rules.info(s.db, s.cards[cre]);
+  const pt1 = MT.Rules.pt ? MT.Rules.pt(s, s.cards[cre]) : null;
+  s.players.A.life = 20;
+  const pt2 = MT.Rules.pt ? MT.Rules.pt(s, s.cards[cre]) : null;
+  if (!pt1) return 'pt() indisponible pour le test';
+  return pt1.p === 7 && pt1.t === 7 && pt2.p === 2 ? true : `à 35 vies ${pt1.p}/${pt1.t}, à 20 vies ${pt2.p}/${pt2.t}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1685,
+  "okInDecks": 1686,
   "pct": 96.5,
   "uniq": 1073,
-  "uniqOk": 1011,
-  "pctUniq": 94.2,
-  "issues": 85
+  "uniqOk": 1012,
+  "pctUniq": 94.3,
+  "issues": 84
  },
  "decks": [
   {
@@ -122,13 +122,6 @@
      "bad": [
       "M [capacité] he deals damage equal to that Equipment's mana value divided as you choose among one, two, or three targets",
       "O ... Catch — At the beginning of combat on your turn, attach up to one target Equipment you control to CARDNAME."
-     ]
-    },
-    {
-     "name": "Caduceus, Staff of Hermes",
-     "n": 1,
-     "bad": [
-      "O As long as you have 30 or more life, equipped creature gets +5/+5 and has indestructible and \"Prevent all damage that would be dealt to CARDNAME.\""
      ]
     },
     {

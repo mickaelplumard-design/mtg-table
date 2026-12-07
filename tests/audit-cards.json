@@ -97,18 +97,6 @@
  },
  {
   "deck": "Captain América",
-  "name": "Caduceus, Staff of Hermes",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O As long as you have 30 or more life, equipped creature gets +5/+5 an"
- },
- {
-  "deck": "Captain América",
   "name": "Zirda, the Dawnwaker",
   "nfrag": 1,
   "cats": [

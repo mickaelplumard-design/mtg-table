@@ -906,6 +906,8 @@
         out.push({ scope: 'player', noGyEnter: true }); // Soulless Jailer
       } else if (/^Players can't cast noncreature spells from graveyards or exile\.?$/i.test(l)) {
         out.push({ scope: 'player', noGyCast: true }); // Soulless Jailer
+      } else if ((m = l.match(/^As long as you have (\d+) or more life, equipped creature gets \+(\d+)\/\+(\d+) and has ([a-z]+)(?: and "([^"]*)")?\.?$/i))) {
+        out.push({ scope: 'att', p: +m[2], t: +m[3], kw: [m[4].toLowerCase()], minLife: +m[1], preventAll: /^prevent all damage/i.test(m[5] || '') }); // Caduceus, Staff of Hermes
       } else if (/^Equipped creature gets \+(\d+)\/\+(\d+) and has protection from each color that's not in your commander's color identity\.?$/i.test(l)) {
         const pm = l.match(/^Equipped creature gets \+(\d+)\/\+(\d+)/i);
         out.push({ scope: 'att', p: pm ? +pm[1] : 0, t: pm ? +pm[2] : 0, proNotCmdr: true }); // Commander's Plate
@@ -1227,6 +1229,7 @@
         if (ok && st.withKw) ok = !!(info(s.db, c).kw[st.withKw] || (c.kwTemp || {})[st.withKw]);
         if (ok && st.attCond) ok = bfCards(s).some((o2) => o2.attachedTo === c.id); // « créatures enchantées ou équipées »
         if (ok && st.withCounters) ok = Object.keys(c.counters || {}).some((k) => (c.counters[k] || 0) > 0); // « avec des marqueurs »
+        if (ok && st.minLife != null) ok = ((s.players[c.ctrl] || {}).life || 0) >= st.minLife; // « As long as you have 30 or more life » (Caduceus)
         if (!ok) continue;
         if (st.setP != null) { r.setP = st.setP; r.setT = st.setT; }
         if (st.perOwnCtr) { // « Creatures you don't control get -1/-1 for each slime counter on them » (Toxrill)
@@ -2698,6 +2701,11 @@
         const fr = s.cards[sh.from]; if (sh.reflect && fr && s.players[src.ctrl]) dealDamage(s, fr, tgt.pid, { pid: src.ctrl }, n); return prev(); } }
     // Boucliers « prevent the next N damage » (PreventDamage) ; protection contre la source
     { const sh = tgt.pid ? s.players[tgt.pid] : s.cards[tgt.id]; if (!noPrev && sh && sh.prevShield > 0) { const k = Math.min(sh.prevShield, n); sh.prevShield -= k; n -= k; if (n <= 0) { L(s, srcCtrl, `Les blessures infligées par §0 sont prévenues.`, src ? [src.key] : []); return prev(); } } }
+    if (!noPrev && tgt.id) { // « Prevent all damage that would be dealt to CARDNAME » (Caduceus, via l'équipement attaché)
+      const tc0 = s.cards[tgt.id];
+      const pre = tc0 && bfCards(s).some((o2) => o2.attachedTo === tc0.id && info(s.db, o2).statics.some((st) => st.preventAll && ((s.players[o2.ctrl] || {}).life || 0) >= st.minLife));
+      if (pre) { L(s, tc0.ctrl, `Les blessures infligées à §0 sont prévenues (Caduceus).`, [tc0.key]); return prev(); }
+    }
     if (!noPrev && tgt.id && src && protects(s, s.cards[tgt.id], src)) { L(s, srcCtrl, `§1 a la protection : les blessures de §0 sont prévenues.`, [src.key, s.cards[tgt.id].key]); return prev(); }
     const kw = src ? kwOf(s, src) : {}; let excess = 0;
     if (tgt.pid) {
