@@ -4242,5 +4242,22 @@ t('Dispatch : exil si metalcraft (3 artefacts), sinon seulement engagée', () =>
   return deux.tap ? true : 'avec 2 artefacts, la créature n’est même pas engagée';
 });
 
+// 296. Clash (Paperfin Rascal) : chacun révèle le dessus, le coût converti le plus élevé gagne
+t('Clash : gagne avec la carte la plus chère, perd sinon', () => {
+  const essai = (topA) => {
+    const s = H.game(db);
+    const c = H.add(s, 'A', k('Paperfin Rascal'), 'hand');
+    H.add(s, 'A', k(topA), 'library'); H.add(s, 'A', k('Grizzly Bears'), 'library');
+    H.add(s, 'B', k('Grizzly Bears'), 'library'); H.add(s, 'B', k('Grizzly Bears'), 'library');
+    MT.State._.moveCard(s, 'A', c, { zone: 'battlefield' }, true); // moveCard déclenche déjà l'arrivée
+    H.resolve(s);
+    return (s.cards[c].counters || {})['+1/+1'] || 0;
+  };
+  const gagne = essai('Grave Titan');   // 6 contre 2 → gagne
+  if (gagne !== 1) return 'avec 6 contre 2 : ' + gagne + ' marqueur(s) au lieu de 1';
+  const perd = essai('Grizzly Bears');  // 2 contre 2 → égalité, personne ne gagne
+  return perd === 0 ? true : 'à égalité : ' + perd + ' marqueur(s) posés à tort';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

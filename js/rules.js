@@ -3379,6 +3379,7 @@
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
+    Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
@@ -4599,6 +4600,21 @@
           const win = Math.random() < 0.5; // le joueur annonce pile ou face : une chance sur deux de gagner
           L(s, ctrl, `🪙 ${pn(s, ctrl)} lance une pièce et ${win ? 'gagne' : 'perd'} (§0).`, [me.key], 'roll');
           const sub = win ? p.WinSubAbility : p.LoseSubAbility;
+          if (sub) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, sub, cx); ctx.ti = cx.ti; }
+          break;
+        }
+        case 'Clash': { // Clash (701.30) : chacun révèle la carte du dessus, le coût converti le plus élevé l'emporte
+          const opps = s.order.filter((q) => q !== ctrl && s.players[q] && !s.players[q].lost);
+          if (!opps.length) break;
+          if (opps.length > 1) { L(s, ctrl, '✋ Clash : choisis à la main l’adversaire avec qui t’opposer.', [me.key], 'manual'); break; }
+          const foe = opps[0];
+          const topOf = (q) => { const z = s.players[q].zones.library; return z.length ? s.cards[z[0]] : null; };
+          const mine = topOf(ctrl), theirs = topOf(foe);
+          if (!mine || !theirs) break;
+          const cmcOf = (c) => (s.db[c.key] || {}).cmc || 0; const a = cmcOf(mine), b = cmcOf(theirs);
+          L(s, ctrl, `⚔ Clash avec ${pn(s, foe)} : §0 (coût converti ${a}) contre §1 (${b}).`, [mine.key, theirs.key], 'combat');
+          if (p.RememberClasher === 'True') { me.fgMem = (me.fgMem || []).concat(foe); }
+          const sub = a > b ? p.WinSubAbility : b > a ? p.OtherwiseSubAbility : null;
           if (sub) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, sub, cx); ctx.ti = cx.ti; }
           break;
         }

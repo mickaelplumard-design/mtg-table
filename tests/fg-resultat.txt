@@ -12,7 +12,7 @@ kozilek → A[] B[]
     Kozilek's Return inflige 2 blessure(s) à 2 permanent(s).
     Llanowar Elves meurt (blessures mortelles).
     Llanowar Elves meurt (blessures mortelles).
-ringleader → main: Skirk Prospector, Goblin Lackey | dessous: Forest, Island
+ringleader → main: Skirk Prospector, Goblin Lackey | dessous: Island, Forest
     Micka lance Goblin Ringleader sans payer son coût.
     Goblin Ringleader se résout et arrive sur le champ de bataille.
     ⚡ Capacité déclenchée de Goblin Ringleader : « When ~ enters, reveal the top four cards of your library. Put all Goblin cards revealed this way into your hand and the rest on the bottom of your library in any order. »
@@ -176,13 +176,13 @@ dauthi → Elfes exile {"void":1}
     Lightning Bolt se résout.
     Llanowar Elves est détruite (blessures mortelles).
     Llanowar Elves est exilée au lieu d'aller au cimetière (Dauthi Voidwalker).
-revivify → Elfes battlefield
+revivify → Elfes hand
     Lightning Bolt se résout.
     Llanowar Elves meurt (blessures mortelles).
     Micka lance Revivify sans payer son coût.
     Revivify se résout.
-    🎲 Micka lance un d20 : 17 + 1 = 18 (Revivify).
-    Llanowar Elves arrive sur le champ de bataille (Revivify).
+    🎲 Micka lance un d20 : 9 + 1 = 10 (Revivify).
+    Llanowar Elves retourne dans la main de son propriétaire (Revivify).
 lichRelic → Kratos graveyard (graveyard attendu)
     🎯 Cibles de Lich's Relic : Kratos, God of War.
     La capacité de Lich's Relic se résout.
@@ -490,10 +490,10 @@ restInPeace → Elfes exile | Bolt Lightning Bolt
     Lightning Bolt est exilée au lieu d'aller au cimetière (Rest in Peace).
     Llanowar Elves est détruite (blessures mortelles).
     Llanowar Elves est exilée au lieu d'aller au cimetière (Rest in Peace).
-danse → A[Grizzly Bears] B[] | cimetières A Danse Macabre B Hill Giant
-    ✋ Micka doit sacrifier 1 creature(s) (effet de Danse Macabre).
+danse → A[Grizzly Bears] B[Hill Giant] | cimetières A Danse Macabre B 
     ✋ Bob doit sacrifier 1 creature(s) (effet de Danse Macabre).
     Micka sacrifie Grizzly Bears.
     Bob sacrifie Hill Giant.
-    🎲 Micka lance un d20 : 6 + 2 = 8 (Danse Macabre).
+    🎲 Micka lance un d20 : 16 + 2 = 18 (Danse Macabre).
     Grizzly Bears arrive sur le champ de bataille sous le contrôle de Micka.
+    Hill Giant arrive sur le champ de bataille sous le contrôle de Micka.

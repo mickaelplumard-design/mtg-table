@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5031,
- "bad": 1474,
+ "ok": 5037,
+ "bad": 1468,
  "noforge": 113,
  "causes": {
   "reveal those cards, put them into your hand": {
@@ -1012,18 +1012,6 @@
    "cards": 1,
    "decks": 1
   },
-  "counter target spell unless its controller pays {X}": {
-   "cards": 1,
-   "decks": 1
-  },
-  "clash with an opponent": {
-   "cards": 11,
-   "decks": 11
-  },
-  "if you win, that spell's controller mills four cards": {
-   "cards": 1,
-   "decks": 1
-  },
   "Mutate {N}{U/B}{G}{G}": {
    "cards": 1,
    "decks": 1
@@ -1165,14 +1153,6 @@
    "decks": 5
   },
   "Polymorphine — You may have ~ enter tapped as a copy of any creature o": {
-   "cards": 1,
-   "decks": 1
-  },
-  "if you win, gain control of enchanted creature": {
-   "cards": 1,
-   "decks": 1
-  },
-  "otherwise, that player gains control of enchanted creature": {
    "cards": 1,
    "decks": 1
   },
@@ -3396,6 +3376,10 @@
    "cards": 1,
    "decks": 1
   },
+  "clash with an opponent": {
+   "cards": 5,
+   "decks": 5
+  },
   "if you win, repeat this process": {
    "cards": 1,
    "decks": 1
@@ -5348,10 +5332,6 @@
    "cards": 1,
    "decks": 1
   },
-  "if you win, put a +N/+N counter on ~": {
-   "cards": 1,
-   "decks": 1
-  },
   "At the beginning of enchanted player's first upkeep each turn, that pl": {
    "cards": 1,
    "decks": 3
@@ -5696,14 +5676,6 @@
    "cards": 1,
    "decks": 1
   },
-  "if you win, target player discards two cards": {
-   "cards": 1,
-   "decks": 1
-  },
-  "otherwise, that player discards a card": {
-   "cards": 1,
-   "decks": 1
-  },
   "put a flying counter, a deathtouch counter, and a lifelink counter on ": {
    "cards": 1,
    "decks": 2
@@ -5961,8 +5933,8 @@
    "decks": 1
   },
   "if you win, return ~ to its owner's hand": {
-   "cards": 3,
-   "decks": 3
+   "cards": 2,
+   "decks": 2
   },
   "move any number of counters from target permanent you control onto a s": {
    "cards": 1,
@@ -8119,10 +8091,6 @@
   "Whenever an opponent who controls an artifact named ~ gains life durin": {
    "cards": 1,
    "decks": 2
-  },
-  "if you win, you gain N life": {
-   "cards": 1,
-   "decks": 1
   },
   "create X tapped N/N black Zombie Druid creature tokens, where X is the": {
    "cards": 1,
@@ -13139,15 +13107,6 @@
    ]
   },
   {
-   "name": "Broken Ambitions",
-   "n": 1,
-   "iss": [
-    "counter target spell unless its controller pays {X}",
-    "clash with an opponent",
-    "if you win, that spell's controller mills four cards"
-   ]
-  },
-  {
    "name": "Brokkos, Apex of Forever",
    "n": 1,
    "iss": [
@@ -13272,15 +13231,6 @@
    "n": 1,
    "iss": [
     "Polymorphine — You may have ~ enter tapped as a copy of any creature o"
-   ]
-  },
-  {
-   "name": "Captivating Glance",
-   "n": 1,
-   "iss": [
-    "clash with an opponent",
-    "if you win, gain control of enchanted creature",
-    "otherwise, that player gains control of enchanted creature"
    ]
   },
   {
@@ -16726,14 +16676,6 @@
    ]
   },
   {
-   "name": "Paperfin Rascal",
-   "n": 1,
-   "iss": [
-    "clash with an opponent",
-    "if you win, put a +N/+N counter on ~"
-   ]
-  },
-  {
    "name": "Paranormal Analyst",
    "n": 1,
    "iss": [
@@ -17051,15 +16993,6 @@
    ]
   },
   {
-   "name": "Pulling Teeth",
-   "n": 1,
-   "iss": [
-    "clash with an opponent",
-    "if you win, target player discards two cards",
-    "otherwise, that player discards a card"
-   ]
-  },
-  {
    "name": "Quandrix, the Proof",
    "n": 1,
    "iss": [
@@ -17367,14 +17300,6 @@
    "n": 1,
    "iss": [
     "Whenever you discard one or more cards for the first time each turn, d"
-   ]
-  },
-  {
-   "name": "Ringskipper",
-   "n": 1,
-   "iss": [
-    "clash with an opponent",
-    "if you win, return ~ to its owner's hand"
    ]
   },
   {
@@ -19255,14 +19180,6 @@
    "iss": [
     "that player may exile a card from their graveyard",
     "if the player doesn't, creatures they control can't attack you this tu"
-   ]
-  },
-  {
-   "name": "Weed Strangle",
-   "n": 1,
-   "iss": [
-    "clash with an opponent",
-    "if you win, you gain N life"
    ]
   },
   {
