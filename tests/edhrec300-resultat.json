@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5037,
- "bad": 1468,
+ "ok": 5048,
+ "bad": 1457,
  "noforge": 113,
  "causes": {
   "reveal those cards, put them into your hand": {
@@ -991,10 +991,6 @@
   "create a Junk token": {
    "cards": 1,
    "decks": 1
-  },
-  "if no spells were cast last turn, transform ~": {
-   "cards": 11,
-   "decks": 11
   },
   "sacrifice it and attach ~ to a creature you control": {
    "cards": 1,
@@ -13078,13 +13074,6 @@
    ]
   },
   {
-   "name": "Breakneck Rider",
-   "n": 1,
-   "iss": [
-    "if no spells were cast last turn, transform ~"
-   ]
-  },
-  {
    "name": "Breath of Fury",
    "n": 1,
    "iss": [
@@ -13931,13 +13920,6 @@
    ]
   },
   {
-   "name": "Duskwatch Recruiter",
-   "n": 1,
-   "iss": [
-    "if no spells were cast last turn, transform ~"
-   ]
-  },
-  {
    "name": "Dwalin, Weaponmaster",
    "n": 1,
    "iss": [
@@ -14576,13 +14558,6 @@
    ]
   },
   {
-   "name": "Geier Reach Bandit",
-   "n": 1,
-   "iss": [
-    "if no spells were cast last turn, transform ~"
-   ]
-  },
-  {
    "name": "Ghost of Ramirez DePietro",
    "n": 1,
    "iss": [
@@ -14969,13 +14944,6 @@
    ]
   },
   {
-   "name": "Hermit of the Natterknolls",
-   "n": 1,
-   "iss": [
-    "if no spells were cast last turn, transform ~"
-   ]
-  },
-  {
    "name": "Heroes in a Half Shell",
    "n": 1,
    "iss": [
@@ -15069,13 +15037,6 @@
    "n": 1,
    "iss": [
     "target attacking creature gets +N/+N and gains trample until end of tu"
-   ]
-  },
-  {
-   "name": "Huntmaster of the Fells",
-   "n": 1,
-   "iss": [
-    "if no spells were cast last turn, transform ~"
    ]
   },
   {
@@ -15213,13 +15174,6 @@
    "n": 1,
    "iss": [
     "you may put a land card from your hand onto the battlefield tapped"
-   ]
-  },
-  {
-   "name": "Instigator Gang",
-   "n": 1,
-   "iss": [
-    "if no spells were cast last turn, transform ~"
    ]
   },
   {
@@ -15648,13 +15602,6 @@
    ]
   },
   {
-   "name": "Kruin Outlaw",
-   "n": 1,
-   "iss": [
-    "if no spells were cast last turn, transform ~"
-   ]
-  },
-  {
    "name": "Last Chance",
    "n": 1,
    "iss": [
@@ -16062,13 +16009,6 @@
    "iss": [
     "if that creature would die this turn, exile it instead",
     "Ravenous"
-   ]
-  },
-  {
-   "name": "Mayor of Avabruck",
-   "n": 1,
-   "iss": [
-    "if no spells were cast last turn, transform ~"
    ]
   },
   {
@@ -17413,13 +17353,6 @@
    ]
   },
   {
-   "name": "Sage of Ancient Lore",
-   "n": 1,
-   "iss": [
-    "if no spells were cast last turn, transform ~"
-   ]
-  },
-  {
    "name": "Sage of the Maze",
    "n": 1,
    "iss": [
@@ -17508,13 +17441,6 @@
    "n": 1,
    "iss": [
     "it deals N damage to the player or planeswalker it's attacking"
-   ]
-  },
-  {
-   "name": "Scorned Villager",
-   "n": 1,
-   "iss": [
-    "if no spells were cast last turn, transform ~"
    ]
   },
   {
@@ -18813,13 +18739,6 @@
    "iss": [
     "copy all spells you control",
     "copy all other activated and triggered abilities you control"
-   ]
-  },
-  {
-   "name": "Ulrich of the Krallenhorde",
-   "n": 1,
-   "iss": [
-    "if no spells were cast last turn, transform ~"
    ]
   },
   {

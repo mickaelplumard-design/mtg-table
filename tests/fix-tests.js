@@ -4259,5 +4259,22 @@ t('Clash : gagne avec la carte la plus chère, perd sinon', () => {
   return perd === 0 ? true : 'à égalité : ' + perd + ' marqueur(s) posés à tort';
 });
 
+// 297. Loups-garous : « if no spells were cast last turn, transform » (Breakneck Rider)
+t('Loup-garou : se transforme si aucun sort au tour précédent', () => {
+  const essai = (spellsPrev, dejaRetourne) => {
+    const s = H.game(db);
+    const w = H.add(s, 'A', k('Breakneck Rider // Neck Breaker'), 'battlefield');
+    if (dejaRetourne) s.cards[w].back = true;
+    s.spellT = { [s.turn.n - 1]: spellsPrev };
+    s.turn.step = 'upkeep'; s.prio = { pid: 'A', passed: [] };
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+    H.resolve(s);
+    return !!s.cards[w].back;
+  };
+  if (!essai(0, false)) return 'aucun sort au tour précédent : ne s’est pas transformé';
+  if (essai(2, false)) return 'deux sorts au tour précédent : s’est transformé à tort';
+  return essai(2, true) === false ? true : 'deux sorts au tour précédent : ne s’est pas remis face recto';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -229,7 +229,7 @@
     'LosesGame', 'TurnBegin', 'RolledDie', 'RolledDieOnce', 'Connive', 'Transformed', 'Mutates',
     'SacrificedOnce', 'MilledOnce', 'LifeLostAll', 'SpellCastOrCopy', 'SpellCopy', 'Countered', 'CounterRemoved', 'PayLife', 'BecomesCrewed', 'ChangesController', 'SearchedLibrary',
     'BecomeMonstrous', 'CommitCrime', 'AbilityCast', 'BecomesTargetOnce', 'AttackersDeclaredOneTarget', 'DamageAll', 'Exiled', 'DungeonCompleted', 'SpellAbilityCast', 'Foretell', 'Always', 'TurnFaceUp', 'ExcessDamage', 'ExcessDamageAll', 'DamagePreventedOnce', 'RingTemptsYou', 'TapAll', 'ManifestDread', 'ManaExpend', 'CounterPlayerAddedAll', 'AbilityTriggered', 'DayTimeChanges', 'ElementalBend', 'Exploited', 'UnlockDoor', 'FullyUnlock', 'AbilityResolves', 'Vote']);
-  for (const x of ['ValidSpellAbility', 'List', 'Attacked', 'FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'DamageAmount']) FG_PARAMS.add(x);
+  for (const x of ['ValidSpellAbility', 'List', 'Attacked', 'FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'DamageAmount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition']) FG_PARAMS.add(x);
   const FG_VPARAMS = ['ValidAttackers', 'ValidCard', 'ValidSource', 'ValidTarget', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'TargetsValid', 'ValidPlayer', 'IsPresent', 'ValidToken', 'ValidCards', 'AttackingPlayer', 'ValidOriginalController'];
   const FG_PHASE = { Upkeep: 'upkeep', Draw: 'draw', Main1: 'main1', BeginCombat: 'bcombat', EndCombat: 'ecombat', Main2: 'main2', 'End of Turn': 'end', 'End Of Turn': 'end' };
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
@@ -804,6 +804,11 @@
   }
   function fgMatch(s, c, t, ctx) {
     const p = t.fg; const o = ctx.card;
+    { // Loups-garous : transformation selon les sorts lancés au tour précédent
+      const prev = (s.spellT && s.turn) ? (s.spellT[(s.turn.n || 1) - 1] || 0) : 0;
+      if (p.WerewolfTransformCondition === 'True' && prev > 0) return false;
+      if (p.WerewolfUntransformCondition === 'True' && prev < 2) return false;
+    }
     const vc = (k, x) => p[k] == null || (!!x && fgValid(s, c, p[k], x));
     // La source doit être en jeu, sauf déclencheur sur elle-même (« When CARDNAME dies / is put into exile… ») ou TriggerZones
     const where = zoneOf(s, c.id);
@@ -2631,6 +2636,8 @@
   }
   function cast(s, pid, id, opts) {
     opts = opts || {};
+    // Compteur de sorts lancés par tour (« if no spells were cast last turn » — loups-garous)
+    if (s.turn && !opts.copy) { s.spellT = s.spellT || {}; s.spellT[s.turn.n] = (s.spellT[s.turn.n] || 0) + 1; }
     let chk = castCheck(s, pid, id, opts);
     const c = s.cards[id];
     // Maj enfoncée (action « manuelle ») : on passe outre les règles, sans rien payer automatiquement.
@@ -4725,6 +4732,11 @@
           break; }
         case 'ChooseDirection': addPick(s, players('You')[0] || ctrl, `${St().cardName(s, me)} : choisis une direction`, ['Left', 'Right'], { op: 'fgPick', what: 'dir', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, ['Gauche', 'Droite']); return;
         case 'Detain': for (const c of cards('Self').filter(onBf)) { c.detained = { by: ctrl }; L(s, ctrl, `§1 est détenu(e) jusqu'au prochain tour de ${pn(s, ctrl)} (§0).`, [me.key, c.key]); } break;
+        case 'SetState': if (p.Mode === 'Transform') { // loups-garous : on retourne la carte (face verso)
+          const cs = defd('Self')[0]; const cc = cs && cs.card;
+          if (cc) { cc.back = !cc.back; L(s, ctrl, `§0 se transforme (${cc.back ? 'face verso' : 'face recto'}).`, [cc.key]); }
+          break;
+        }
         case 'SetState': if (p.Mode === 'TurnFaceDown') { // « turn all other nontoken creatures face down » (Ixidron)
           const tds = defd(p.Defined || 'Self').map((o) => o.card).filter((c) => c && onBf(c) && !c.token && !c.faceDown);
           for (const c of tds) { c.faceDown = true; c.cloaked = false; c.manifested = false; L(s, ctrl, `§1 est retourné(e) face cachée (§0).`, [me.key, c.key]); }
