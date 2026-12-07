@@ -4047,7 +4047,7 @@
         case 'TargetOnly': break; // « Target creature you control deals damage … » : la cible sert aux effets suivants (ParentTarget)
         case 'Empower': { // « empower Jace N » : N marqueurs loyauté sur un jeton Jace qu'on contrôle, créé d'abord si besoin (Way of the Healer)
           if (p.Type !== 'Jace') break; const N = amt('Num');
-          const mine = () => s.players[ctrl].zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token && c.ctrl === ctrl && /\bPlaneswalker\b/.test(info(s.db, c).type) && /\bJace\b/.test(info(s.db, c).type));
+          const mine = () => s.players[ctrl].zones.battlefield.map((id) => s.cards[id]).filter((c) => { if (!c || c.ctrl !== ctrl) return false; const d0 = info(s.db, c); return /\bPlaneswalker\b/.test(d0.type) && (/\bJace\b/.test(d0.type) || /\bJace\b/.test(d0.name || '')); }); // un Jace réel compte aussi
           if (!mine().length) makeTokens(s, ctrl, { key: 'tok:empower:jace', name: 'Jace', nameFr: 'Jace', colors: 'U', type: 'Token Legendary Planeswalker — Jace', typeFr: 'Jeton planeswalker légendaire — Jace', text: '[−1]: Surveil 1.\n[−3]: Draw a card.', loyalty: '0', img: null }, 1);
           const j = mine()[0]; if (j) { const got = addCtr(s, j, FG_CTR.LOYALTY, N); L(s, ctrl, `§0 reçoit ${got} marqueur(s) loyauté (renforcement).`, [j.key]); }
           break;
@@ -6365,7 +6365,7 @@
       // Way of the Necromancer : « empower Jace 2 » (texte Oracle seul) — jeton Jace créé au besoin
       [/^empower Jace (\d+)$/i, (m) => {
         const N = +m[1];
-        const mine = () => bfCards(s).filter((c) => c.ctrl === ctrl && c.token && /\bPlaneswalker\b/.test(info(s.db, c).type) && /\bJace\b/.test(info(s.db, c).type));
+        const mine = () => bfCards(s).filter((c) => { if (!c || c.ctrl !== ctrl) return false; const d0 = info(s.db, c); return /\bPlaneswalker\b/.test(d0.type) && (/\bJace\b/.test(d0.type) || /\bJace\b/.test(d0.name || '')); }); // un Jace réel compte aussi (Way of the Healer)
         if (!mine().length) makeTokens(s, ctrl, { key: 'tok:empower:jace', name: 'Jace', nameFr: 'Jace', colors: 'U', type: 'Token Legendary Planeswalker — Jace', typeFr: 'Jeton planeswalker légendaire — Jace', text: '[-1]: Surveil 1.\n[-3]: Draw a card.', loyalty: '3' }, 1, false);
         const j = mine()[0];
         if (j) { const got = addCtr(s, j, FG_CTR.LOYALTY, N); L(s, ctrl, `§0 reçoit ${got} marqueur(s) loyauté (empower).`, [j.key]); }

@@ -4049,5 +4049,18 @@ t('Lion Sash : +1/+1 par marqueur de l’équipement', () => {
   return v.p === 4 && v.t === 4 ? true : 'force : ' + v.p + '/' + v.t + ' (4/4 attendue)';
 });
 
+// 284. Way of the Healer : « empower Jace 5 » ajoute 5 loyauté au Jace en jeu (pas de jeton)
+t('Way of the Healer : empower Jace sur un Jace réel', () => {
+  const s = H.game(db);
+  const jace = H.add(s, 'A', k('Jace, Multiverse Architect'), 'battlefield');
+  const w = H.add(s, 'A', k('Way of the Healer'), 'hand');
+  s.players.A.pool = { W: 1, U: 0, B: 0, R: 0, G: 0, C: 3 };
+  const before = (s.cards[jace].counters || {})['loyauté'] || 0;
+  MT.Rules.action(s, 'A', { type: 'cast', id: w }, 'A');
+  H.resolve(s);
+  const after = (s.cards[jace].counters || {})['loyauté'] || 0;
+  return after === before + 5 ? true : 'loyauté : ' + before + ' → ' + after + ' (5 attendus)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
