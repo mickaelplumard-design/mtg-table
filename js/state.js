@@ -78,6 +78,12 @@
   }
 
   const isLand = (s, c) => { const d = s.db[c.key]; return !!d && /\bLand\b/.test(d.type || ''); };
+  // Tri d'une main : terrains d'abord (à gauche), puis par valeur de mana croissante, puis par nom
+  function sortHandByCost(s, p) {
+    const cmc = (id) => { const c = s.cards[id]; if (!c) return 0; return isLand(s, c) ? -1 : (Number((s.db[c.key] || {}).cmc) || 0); };
+    const nm = (id) => String(((s.db[(s.cards[id] || {}).key] || {}).name) || '');
+    p.zones.hand.sort((a, b) => (cmc(a) - cmc(b)) || nm(a).localeCompare(nm(b), 'fr'));
+  }
 
   // Trouve une place libre sur le champ de bataille.
   function autoPlace(s, pid, c) {
@@ -229,7 +235,7 @@
       draw(s, pid, 7);
       // Main de départ : les terrains à gauche. Tri stable, fait une seule fois : les cartes
       // piochées ensuite s'ajoutent à la fin du tableau, donc à droite.
-      p.zones.hand.sort((a, b) => (isLand(s, s.cards[a]) ? 0 : 1) - (isLand(s, s.cards[b]) ? 0 : 1));
+      sortHandByCost(s, p);
     }
     s.phase = 'game';
     const playing = playingPids(s);
@@ -526,7 +532,7 @@
       case 'mulligan': {
         while (p.zones.hand.length) p.zones.library.push(p.zones.hand.pop());
         shuffleLib(s, pid); draw(s, pid, 7); p.mulls++;
-        p.zones.hand.sort((a, b) => (isLand(s, s.cards[a]) ? 0 : 1) - (isLand(s, s.cards[b]) ? 0 : 1)); // terrains à gauche, comme la main de départ
+        sortHandByCost(s, p); // terrains à gauche puis par coût, comme la main de départ
         const nb = mullCost(s, p.mulls);
         log(s, pid, `${who} fait un mulligan (n°${p.mulls})${nb ? ` et devra mettre ${nb} carte${nb > 1 ? 's' : ''} au-dessous de sa bibliothèque` : ' (gratuit : aucune carte à remettre)'}.`);
         break;
@@ -544,6 +550,12 @@
         break;
       }
       case 'revealHand': p.handRevealed = !p.handRevealed; log(s, pid, p.handRevealed ? `${who} révèle sa main.` : `${who} cache à nouveau sa main.`); break;
+      case 'sortHand': { // terrains à gauche, puis par coût de mana croissant
+        const cmcOf = (id) => { const cc = s.cards[id]; if (!cc) return 0; const dd = s.db[cc.key] || {}; return isLand(s, cc) ? -1 : (Number(dd.cmc) || 0); };
+        p.zones.hand.sort((a, b) => (cmcOf(a) - cmcOf(b)) || String((s.db[(s.cards[a] || {}).key] || {}).name || '').localeCompare(String((s.db[(s.cards[b] || {}).key] || {}).name || ''), 'fr'));
+        log(s, pid, `${who} trie sa main.`);
+        break;
+      }
       case 'reveal': if (canTouch(c, pid)) log(s, pid, `${who} révèle §0.`, [c.key], 'reveal'); break;
       case 'revealTop': { const id = p.zones.library[0]; if (id) log(s, pid, `${who} révèle le dessus de sa bibliothèque : §0.`, [s.cards[id].key], 'reveal'); break; }
       case 'mill': {

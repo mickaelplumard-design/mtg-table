@@ -920,6 +920,8 @@
         <button class="small" data-top="coin">🪙 Pièce</button>
         ${V.strict === false ? '<button class="small" data-top="untap" title="Dégage tous tes permanents (manuel)">Dégager tout</button>' : '<button class="small" data-top="undo" title="Annuler ta dernière action (Ctrl+Z)">↶ Annuler</button>'}
         <button class="small ${m.handRevealed ? 'primary' : ''}" data-top="reveal">${m.handRevealed ? 'Cacher main' : 'Révéler main'}</button>
+        <button class="small" data-top="sortHand" title="Trier ta main : terrains à gauche, puis par coût">🃏 Trier la main</button>
+        <button class="small" data-top="sortBf" title="Ranger ton plateau : créatures en haut, autres au milieu, terrains en bas">🧹 Trier le plateau</button>
       </div><div id="handCards">${m.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}${altHTML()}</div>` : '';
     const gs = $('#gameStatus'); gs.textContent = lastStatus[0]; gs.className = 'status ' + lastStatus[1];
     const pm = $('#pmode'); if (pm) pm.value = (m && m.pmode) || 'auto';
@@ -2145,6 +2147,8 @@
       case 'first1': act({ type: 'chooseFirst', go: true }); break;
       case 'first0': act({ type: 'chooseFirst', go: false }); break;
       case 'reveal': act({ type: 'revealHand' }); break;
+      case 'sortHand': act({ type: 'sortHand' }); break;
+      case 'sortBf': { const el = document.querySelector('[data-zone="battlefield"][data-pid="' + PID + '"]'); if (el) arrangeBoard(el); break; }
     }
   });
 
