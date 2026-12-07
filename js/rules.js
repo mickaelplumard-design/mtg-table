@@ -555,7 +555,10 @@
   }
   // « Spell.YouCtrl » / « Spell.Creature+YouCtrl » → filtre de carte
   function fgSaSpec(x) { const r = String(x).trim().slice(6); const a = r.replace('+', '.'); return fgKnown(a) ? a : 'Card.' + r; }
-  function fgRepls(s, k) { const out = []; if (!s.players || !s.order) return out; for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgrep' && st.rp.k === k) out.push([o, st.fg, st.rp]); return out; }
+  function fgRepls(s, k) { const out = []; if (!s.players || !s.order) return out;
+    // règles de remplacement portées par un emblème (DB$ Effect | ReplacementEffects$ …)
+    for (const id of (s.fgEmb || [])) { const e = s.cards[id]; if (!e) continue; for (const r of (e.fgRepl || [])) if (r.rp && r.rp.k === k) out.push([e, r.fg, r.rp]); }
+    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgrep' && st.rp.k === k) out.push([o, st.fg, st.rp]); return out; }
   const fgApplyN = (n, list) => { if (list.some(([, , r]) => r.prevent)) return 0; for (const [, , r] of list) if (r.plus) n += r.plus; for (const [, , r] of list) if (r.mult) n *= r.mult;
     for (const [, , r] of list) { if (r.minus) n = Math.max(0, n - r.minus); if (r.keep) n = r.keep === 'down' ? Math.floor(n / 2) : Math.ceil(n / 2); if (r.cap != null) n = Math.min(n, r.cap); } return n; }; // préventions partielles après les augmentations
   const FG_WARD = /^Ward:(?:(\d+)|PayLife<(\d+)>)$/;
@@ -3274,7 +3277,7 @@
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
     ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic'],
-    Effect: ['Triggers', 'StaticAbilities', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic'],
+    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
@@ -3558,6 +3561,8 @@
       if (p.Cost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p); const extra = FG_API[api]; if (!extra) return 'api ' + api;
       if (p.Activation && !/^(Threshold|Metalcraft|Hellbent)$/.test(p.Activation)) return 'activation ' + p.Activation;
+      // ReplacementEffects n'est honoré que si la règle est reconnue (sinon on laisse le chemin texte faire le travail)
+      if (p.ReplacementEffects && !fgRepl(sc, fgParams(sc.svar[p.ReplacementEffects] || ''))) return 'param ' + api + '.ReplacementEffects';
       if (Object.keys(p).some((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k))) return 'param ' + api + '.' + Object.keys(p).find((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k));
       if ((api === 'ControlSpell' && p.Mode !== 'Gain') || (api === 'DayTime' && !/^(Day|Night|Switch)$/.test(p.Value || '')) || (api === 'GainControlVariant' && !/^(CardOwner|NextPlayerInChosenDirection)$/.test(p.ChangeController || ''))) return 'mode ' + api;
       if (p.DefinedPlayer && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True')) return 'param DefinedPlayer';
@@ -4276,7 +4281,16 @@
         case 'Effect': {
           if (p.ReplacementEffects && !p.StaticAbilities && !p.Triggers) { const rs = String(sc.svar[p.ReplacementEffects] || ''); const rp = fgParams(rs); const b = sc.svar[rp.ReplaceWith] ? fgParams(sc.svar[rp.ReplaceWith]) : null;
             if (rp.Event === 'DamageDone' && rp.PreventionEffect === 'True' && /ChosenCard/.test(rp.ValidSource || '') && rp.ValidTarget === 'You') { // Deflecting Palm
-              const ch = ((cardOf(me.id) || me).chosenCards || [])[0]; if (ch) srcShield(s, ctrl, ch, me.id, !!(b && b.DB === 'DealDamage' && b.Defined === 'ChosenCardController')); break; } }
+              const ch = ((cardOf(me.id) || me).chosenCards || [])[0]; if (ch) srcShield(s, ctrl, ch, me.id, !!(b && b.DB === 'DealDamage' && b.Defined === 'ChosenCardController')); break; }
+            // règle reconnue → emblème qui la porte (Inkshield : « prevent all combat damage »)
+            const rr = fgRepl(sc, rp);
+            if (rr) {
+              const id = 'c' + s.nextId++; const n0 = s.turn ? s.turn.n : 0;
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: /EndOfTurn|UntilEndOfTurn/.test(p.Duration || '') ? 'turn' : null, n: n0 }, fgRepl: [{ fg: rp, rp: rr }], counters: {}, mods: [], kwTemp: {} };
+              s.fgEmb = (s.fgEmb || []).concat(id);
+            }
+            break;
+          }
           const ef = fgEff(sc, p); if (typeof ef === 'string') break;
           const du = FG_EDUR[p.Duration || '']; const n0 = s.turn ? s.turn.n : 0;
           const until = du === 'endStep' ? (s.turn && s.turn.pid === ctrl ? 'turn' : 'next') : du;
