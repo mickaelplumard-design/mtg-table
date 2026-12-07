@@ -906,6 +906,8 @@
         out.push({ scope: 'player', noGyEnter: true }); // Soulless Jailer
       } else if (/^Players can't cast noncreature spells from graveyards or exile\.?$/i.test(l)) {
         out.push({ scope: 'player', noGyCast: true }); // Soulless Jailer
+      } else if ((m = l.match(/^Each creature you control but don't own gets \+(\d+)\/\+(\d+), has ([a-z]+) and ([a-z]+), and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
+        out.push({ scope: 'you', notOwned: true, p: +m[1], t: +m[2], kw: [m[3].toLowerCase(), m[4].toLowerCase()] }); // Don Andres
       } else if ((m = l.match(/^Equipped creature has ([a-z ]+?) as long as it's blocking or blocked by ([^.]+)\.?$/i))) {
         out.push({ scope: 'att', kw: [m[1].toLowerCase()], condBlocking: m[2].split(/or|,/).map((x) => x.trim()).filter(Boolean) }); // Sting, the Glinting Dagger
       } else if ((m = l.match(/^As long as you have (\d+) or more life, equipped creature gets \+(\d+)\/\+(\d+) and has ([a-z]+)(?: and "([^"]*)")?\.?$/i))) {
@@ -1232,6 +1234,7 @@
         if (ok && st.attCond) ok = bfCards(s).some((o2) => o2.attachedTo === c.id); // « créatures enchantées ou équipées »
         if (ok && st.withCounters) ok = Object.keys(c.counters || {}).some((k) => (c.counters[k] || 0) > 0); // « avec des marqueurs »
         if (ok && st.minLife != null) ok = ((s.players[c.ctrl] || {}).life || 0) >= st.minLife; // « As long as you have 30 or more life » (Caduceus)
+        if (ok && st.notOwned) ok = c.owner !== c.ctrl; // « Each creature you control but don't own » (Don Andres)
         if (ok && st.condBlocking) { // « as long as it's blocking or blocked by … » (Sting)
           const cb0 = s.combat || {};
           const foes = [];
@@ -4807,6 +4810,14 @@
       // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
       [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
       [/^as cardname enters, choose a player\.?$/i, () => {}], // Stuffy Doll : traité à l'arrivée (onEnter)
+      // Ink-Eyes : ramener une carte de créature du cimetière du joueur défenseur sous ton contrôle
+      [/^put target creature card from that player['’]s graveyard onto the battlefield under your control\.?$/i, () => {
+        if (it.dry) return;
+        const tg = (it.targets && it.targets[0] && s.cards[it.targets[0].id]) || tCard(); if (!tg) return false;
+        St().moveCard(s, ctrl, tg.id, { zone: 'battlefield', pid: ctrl }, true);
+        const now = s.cards[tg.id]; if (now) now.ctrl = ctrl;
+        L(s, ctrl, `§0 revient du cimetière sous ton contrôle (Ink-Eyes).`, [tg.key]);
+      }],
       // Light-Paws : chercher une Aura de valeur de mana ≤ celle de l'aura arrivée, nom différent, l'attacher au même permanent
       [/^if you cast it, you may search your library for an Aura card/i, () => {
         if (it.dry) return;

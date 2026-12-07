@@ -2591,5 +2591,29 @@ t('Light-Paws : cherche une Aura de valeur ≤ et l’attache', () => {
   return c2 && c2.attachedTo === cre ? true : `attachedTo=${c2 && c2.attachedTo} (${cre} attendu)`;
 });
 
+// 194. Ink-Eyes : ramène une créature du cimetière adverse sous ton contrôle
+t('Ink-Eyes : ramène une créature du cimetière adverse', () => {
+  const s = H.game(db);
+  const ie = H.add(s, 'A', k('Ink-Eyes, Servant of Oni'), 'battlefield');
+  const dead = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[ie].key, targets: [{ id: dead }] },
+    "put target creature card from that player's graveyard onto the battlefield under your control.", s.cards[ie]);
+  const c = s.cards[dead];
+  return H.zone(s, dead) === 'battlefield' && c.ctrl === 'A' ? true : `zone=${H.zone(s, dead)}, ctrl=${c.ctrl}`;
+});
+
+// 195. Don Andres : +2/+2 aux créatures que tu contrôles mais que tu ne possèdes pas
+t('Don Andres : bonus seulement aux créatures non possédées', () => {
+  const s = H.game(db);
+  const da = H.add(s, 'A', k('Don Andres, the Renegade'), 'battlefield');
+  const stolen = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.cards[stolen].ctrl = 'A';
+  const mine = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const p1 = MT.Rules.pt(s, s.cards[stolen]), p2 = MT.Rules.pt(s, s.cards[mine]);
+  const kw = MT.Rules._fg.kwOf(s, s.cards[stolen]);
+  return p1.p === 4 && p1.t === 4 && p2.p === 1 && !!kw.menace ? true
+    : `volée ${p1.p}/${p1.t}, mienne ${p2.p}/${p2.t}, menace=${!!kw.menace}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

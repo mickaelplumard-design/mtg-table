@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1694,
-  "pct": 97,
+  "okInDecks": 1696,
+  "pct": 97.1,
   "uniq": 1073,
-  "uniqOk": 1020,
-  "pctUniq": 95.1,
-  "issues": 76
+  "uniqOk": 1022,
+  "pctUniq": 95.2,
+  "issues": 74
  },
  "decks": [
   {
@@ -374,15 +374,7 @@
   {
    "commander": "Edea, Possessed Sorceress",
    "cards": 71,
-   "probs": [
-    {
-     "name": "Don Andres, the Renegade",
-     "n": 1,
-     "bad": [
-      "O Each creature you control but don't own gets +2/+2, has menace and deathtouch, and is a Pirate in addition to its other types."
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Rivaz of the claw",
@@ -449,13 +441,6 @@
    "commander": "Yuriko*",
    "cards": 59,
    "probs": [
-    {
-     "name": "Ink-Eyes, Servant of Oni",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] put target creature card from that player's graveyard onto the battlefield under your control"
-     ]
-    },
     {
      "name": "Silver-Fur Master",
      "n": 1,

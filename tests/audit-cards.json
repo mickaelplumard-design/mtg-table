@@ -380,18 +380,6 @@
   "ex": "M [capacité] each player"
  },
  {
-  "deck": "Edea, Possessed Sorceress",
-  "name": "Don Andres, the Renegade",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Each creature you control but don't own gets +2/+2, has menace and d"
- },
- {
   "deck": "Rivaz of the claw",
   "name": "Necromancy",
   "nfrag": 2,
@@ -446,16 +434,6 @@
   "meca": false,
   "stat": true,
   "ex": "O Enchanted permanent is a colorless land with \"{T}: Add {C}\" and lose"
- },
- {
-  "deck": "Yuriko*",
-  "name": "Ink-Eyes, Servant of Oni",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] put target creature card from that player's graveyard "
  },
  {
   "deck": "Yuriko*",

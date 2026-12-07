@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1694,
-  "pct": 97,
+  "okInDecks": 1696,
+  "pct": 97.1,
   "uniq": 1073,
-  "uniqOk": 1020,
-  "pctUniq": 95.1,
-  "issues": 76
+  "uniqOk": 1022,
+  "pctUniq": 95.2,
+  "issues": 74
  },
  "list": [
   {
@@ -382,13 +382,6 @@
    "ex": "M [capacité] spend only black mana on X"
   },
   {
-   "k": "O Each creature you control but don't own gets +N/+N, has menace and deathtouch, and is a Pirate in addition to its other types.",
-   "decks": 1,
-   "cards": "Don Andres, the Renegade",
-   "nCards": 1,
-   "ex": "O Each creature you control but don't own gets +2/+2, has menace and deathtouch, and is a Pirate in addition to its other types."
-  },
-  {
    "k": "M [déclencheur] if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with CARDNAME.\" Put target cr",
    "decks": 1,
    "cards": "Necromancy",
@@ -436,13 +429,6 @@
    "cards": "Imprisoned in the Moon",
    "nCards": 1,
    "ex": "O Enchanted permanent is a colorless land with \"{T}: Add {C}\" and loses all other card types and abilities."
-  },
-  {
-   "k": "M [déclencheur] put target creature card from that player's graveyard onto the battlefield under your control",
-   "decks": 1,
-   "cards": "Ink-Eyes, Servant of Oni",
-   "nCards": 1,
-   "ex": "M [déclencheur] put target creature card from that player's graveyard onto the battlefield under your control"
   },
   {
    "k": "O Ninjutsu abilities you activate cost {C} less to activate.",
