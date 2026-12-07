@@ -16,9 +16,14 @@
   // Decks déjà enregistrés : on ajoute en arrière-plan les scripts Forge qui manquent (sans changer la version du deck).
   async function forgeAll() {
     for (const d of MT.Lib.all()) {
-      if (d.stub || !MT.Deck.needsForge(d.db)) continue;
+      if (d.stub) continue;
+      const noType = MT.Deck.missingType ? MT.Deck.missingType(d.db).length : 0;
+      if (!MT.Deck.needsForge(d.db) && !noType) continue;
       const db = JSON.parse(JSON.stringify(d.db));
-      try { await MT.Deck.addForge(db); } catch (e) { continue; }
+      try {
+        if (noType) await MT.Deck.repairTypes(db);   // fiches sans type : plus ciblables sinon
+        if (MT.Deck.needsForge(db)) await MT.Deck.addForge(db);
+      } catch (e) { continue; }
       const nd = MT.Lib.fill(d.id, { db }); if (!nd) continue;
       if (LS.get('mt.selDeck', null) === d.id && V && V.phase === 'lobby') act({ type: 'setDeck', id: nd.id, name: nd.name, author: nd.author, cards: nd.cards, db: nd.db });
     }
@@ -497,10 +502,24 @@
     try { const f = await MT.Community.full(d, (m) => { st.textContent = m; }); st.textContent = ''; return f; }
     catch (e) { st.className = 'status err'; st.textContent = 'Impossible de charger ce deck : ' + e.message; return null; }
   }
-  const frTried = new Set();
+  const frTried = new Set(), tyTried = new Set();
   let sentDeckV = null;
   function pickDeck(d) {
     LS.set('mt.selDeck', d.id); autoDeckSent = true; sentDeckV = d.v;
+    // Fiches sans type : réparées avant/avec la partie, sinon ces cartes ne sont jamais ciblables
+    const noT = (MT.Deck.missingType ? MT.Deck.missingType(d.db) : []);
+    if (noT.length && !tyTried.has(d.id)) {
+      tyTried.add(d.id);
+      const db = JSON.parse(JSON.stringify(d.db));
+      toast(`Réparation de ${noT.length} fiche(s) de carte sans type…`);
+      MT.Deck.repairTypes(db).then((n) => {
+        if (!n) return;
+        const nd = MT.Lib.update(d.id, { db }); if (!nd) return;
+        if (net && net.shareDecks) net.shareDecks([nd]);
+        if (LS.get('mt.selDeck', null) === d.id && V && V.phase === 'lobby') act({ type: 'setDeck', id: nd.id, name: nd.name, author: nd.author, cards: nd.cards, db: nd.db });
+        toast(`${n} fiche(s) de carte réparée(s).`);
+      }).catch(() => {});
+    }
     act({ type: 'setDeck', id: d.id, name: d.name, author: d.author, cards: d.cards, db: d.db });
     // Cartes restées en anglais : on retente la traduction en arrière-plan
     const en = Object.keys(d.db || {}).filter((k) => !/^tok:/.test(k) && d.db[k] && !d.db[k].nameFr && !(d.db[k].noFr && Date.now() - d.db[k].noFr < 30 * 864e5));

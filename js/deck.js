@@ -341,6 +341,37 @@
     }
     return added;
   }
+  // Fiches sans type : deck construit quand Scryfall n'a pas répondu (ou carte ajoutée à la main).
+  // Sans type, la carte n'est ni créature, ni terrain, ni cible légale : le jeu devient faux.
+  const missingType = (db) => Object.keys(db || {}).filter((k) => !/^tok:/.test(k) && db[k] && !String(db[k].type || '').trim());
+  async function repairTypes(db, progress) {
+    const keys = missingType(db);
+    if (!keys.length) return 0;
+    const cache = loadCache(); let fixed = 0;
+    for (let i = 0; i < keys.length; i += 75) {
+      const batch = keys.slice(i, i + 75);
+      if (progress) progress(`Réparation des fiches… (${Math.min(i + 75, keys.length)}/${keys.length})`);
+      let j; try {
+        j = await sf(`${API}/cards/collection`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifiers: batch.map((k) => ({ name: db[k].name })) }) });
+      } catch (e) { continue; }
+      const idx = new Map();
+      for (const c of ((j && j.data) || [])) { idx.set(norm(c.name), c); for (const f of faces(c)) idx.set(norm(f.name), c); }
+      for (const k of batch) {
+        const nm = String(db[k].name || '');
+        const c = idx.get(norm(nm)) || idx.get(norm(nm.split('//')[0].trim()));
+        if (!c) continue;
+        const d = toData(c, null);
+        for (const f of ['type', 'text', 'cost', 'cmc', 'power', 'toughness', 'loyalty', 'layout', 'faces', 'img', 'imgBack', 'colors']) {
+          if (d[f] != null && d[f] !== '' && (db[k][f] == null || db[k][f] === '')) db[k][f] = d[f];
+        }
+        if (String(db[k].type || '').trim()) { delete db[k].typeMiss; cache.db[k] = db[k]; fixed++; }
+      }
+    }
+    saveCache(cache);
+    return fixed;
+  }
+
   const needsForge = (db) => Object.keys(db || {}).some((k) => !/^tok:/.test(k) && db[k] && ((db[k].forge == null && !(db[k].forgeMiss && Date.now() - db[k].forgeMiss < 7 * 864e5)) || (db[k].layout === 'meld' && db[k].meld === undefined)));
 
   // Re-traduit les cartes d'un deck restées en anglais. Renvoie le nombre de cartes corrigées.
@@ -433,5 +464,5 @@
     return img;
   }
 
-  MT.Deck = { parseList, resolve, checkCommander,searchTokens, refreshFr, prints, findTokenArt, addForge, needsForge };
+  MT.Deck = { parseList, resolve, checkCommander,searchTokens, refreshFr, prints, findTokenArt, addForge, needsForge, missingType, repairTypes };
 })();

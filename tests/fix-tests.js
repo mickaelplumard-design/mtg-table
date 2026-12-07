@@ -15,7 +15,7 @@ global.fetch = async (url, opts) => {
   const txt = fs.readFileSync(path.join(SITE, u), 'utf8');
   return { ok: true, status: 200, json: async () => JSON.parse(txt), text: async () => txt };
 };
-for (const f of ['js/lib.js', 'js/state.js', 'js/rules.js', 'tests/harness.js']) new Function(fs.readFileSync(path.join(SITE, f), 'utf8')).call(global);
+for (const f of ['js/lib.js', 'js/deck.js', 'js/state.js', 'js/rules.js', 'tests/harness.js']) new Function(fs.readFileSync(path.join(SITE, f), 'utf8')).call(global);
 
 const db = JSON.parse(fs.readFileSync(path.join(SITE, 'tests/db-forge.json'), 'utf8'));
 const K = {}; for (const d of Object.values(db)) K[d.name] = d.key;
@@ -3109,6 +3109,13 @@ t('Ciblage : base allégée fusionnée (cas de la vraie partie)', () => {
   const txt = "Destroy target artifact or creature. It can't be regenerated.";
   s.stack = [{ sid: 's1', cardId: put, srcId: put, text: txt, tText: txt, op: 'destroy', ctrl: 'A', name: 'Putréfier' }];
   return MT.Rules.tgtCands(s, 'A', 's1').some((x) => x.id === cre) ? true : 'aucune cible après fusion';
+});
+
+// 233. Fiches sans type détectées (jetons ignorés) : sinon ces cartes ne sont jamais ciblables
+t('Fiches sans type : détection (jetons exclus)', () => {
+  const db = { a: { name: 'A', type: 'Creature — Bear' }, b: { name: 'B', type: '' }, c: { name: 'C' }, 'tok:x': { name: 'Jeton' } };
+  const miss = MT.Deck.missingType(db).sort().join(',');
+  return miss === 'b,c' ? true : 'détecté : ' + miss;
 });
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
