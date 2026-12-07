@@ -3607,5 +3607,23 @@ t('Yedora, Grave Gardener : retour face cachée en terrain Forêt', () => {
   return (s.players.A.pool || {}).G === 1 ? true : 'la Forêt face cachée ne produit pas de mana vert';
 });
 
+// 257. Way of the Necromancer : quand une créature meurt, un marqueur loyauté sur chaque planeswalker
+t('Way of the Necromancer : marqueur loyauté à chaque créature morte', () => {
+  const s = H.game(db);
+  const w = H.add(s, 'A', k('Way of the Necromancer'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: w, free: true });
+  H.resolve(s);
+  const jw = () => s.players.A.zones.battlefield.find((id) => s.cards[id].token && /Jace/.test((s.db[s.cards[id].key] || {}).type || ''));
+  if (!jw()) return 'le jeton Jace n’a pas été créé';
+  const loy0 = (s.cards[jw()].counters || {}).loyauté;
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[cre].damage = 9; MT.Rules.sba(s);
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé à la mort';
+  H.resolve(s);
+  const loy1 = (s.cards[jw()].counters || {}).loyauté;
+  return loy1 === loy0 + 1 ? true : 'loyauté ' + loy1 + ' (' + (loy0 + 1) + ' attendue)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
