@@ -1578,7 +1578,8 @@
         const it = (V.stack || []).find((o) => o.sid === targeting.sid) || {};
         const k0 = Object.keys(V.cards || {}).map((i) => V.cards[i]).filter((c) => c && c.key && V.players[PID] && V.players[PID].zones.battlefield.includes(c.id))[0];
         const d0 = k0 ? ((V.db || {})[k0.key] || {}) : {};
-        return `db=${Object.keys(V.db || {}).length} nT=${it.nT} tText=${String(it.tText || it.text || '').slice(0, 24)} type=${d0.type || '-'} champs=${Object.keys(d0).slice(0, 6).join(',')}`;
+        const dg = (MT.Rules.tgtDbg ? MT.Rules.tgtDbg(V, PID, targeting.sid) : []);
+        return `db=${Object.keys(V.db || {}).length} DB=${Object.keys(DB || {}).length} :: ` + dg.slice(0, 4).join(' | ');
       } catch (e) { return 'dbg erreur: ' + e.message; } })()}</span>`;
     else if (myChoice()) {
       const ch = myChoice();
