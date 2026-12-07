@@ -3156,5 +3156,23 @@ t('Mantle of the Ancients : retourne une aura du cimetière attachée à la cré
   return pt.p === 4 && pt.t === 4 ? true : `P/T = ${pt.p}/${pt.t} (4/4 attendu : 2/2 + 2 attachements)`;
 });
 
+// 235. Songbirds' Blessing : révèle jusqu'à une aura, la met sur le champ de bataille, le reste au fond
+t('Songbirds\' Blessing : révèle jusqu’à une aura et met le reste au fond de la bibliothèque', () => {
+  const s = H.game(db);
+  const aura = H.add(s, 'A', k('Guilty Conscience'), 'library');
+  H.add(s, 'A', k('Grizzly Bears'), 'library'); H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.players.A.zones.library = [s.players.A.zones.library[1], s.players.A.zones.library[2], aura];
+  const ob = H.add(s, 'A', k("Songbirds' Blessing"), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[ob].attachedTo = cre; MT.Rules.sba(s);
+  const lib0 = s.players.A.zones.library.length;
+  MT.Rules._fg.fire(s, 'F:Attacks', { card: s.cards[cre], pid: 'A' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  H.resolve(s);
+  if (H.zone(s, aura) !== 'battlefield') return 'l’aura n’est pas arrivée sur le champ de bataille (' + H.zone(s, aura) + ')';
+  if (s.players.A.zones.library.length !== lib0 - 1) return `${s.players.A.zones.library.length} cartes en bibliothèque (${lib0 - 1} attendues : seule l’aura la quitte)`;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
