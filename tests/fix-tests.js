@@ -4077,5 +4077,25 @@ t('Yuriko : ninjutsu garde le statut de commandant', () => {
   return s.combat && s.combat.attackers && s.combat.attackers[yur] ? true : 'Yuriko n’attaque pas';
 });
 
+// 286. Populate via script Forge (CopyPermanent.Populate) : un jeton → copie directe ; deux jetons → le jeu demande
+t('Populate : copie le jeton choisi, et demande quand il y en a plusieurs', () => {
+  const mkTok = (s, name) => { const id = 'tk' + Math.random().toString(36).slice(2, 7); s.cards[id] = { id, key: k(name), ctrl: 'A', owner: 'A', token: true, tapped: false, counters: {} }; s.players.A.zones.battlefield.push(id); return id; };
+  // cas 1 : un seul jeton
+  let s = H.game(db); mkTok(s, 'Grizzly Bears');
+  let sp = H.add(s, 'A', k('Rootborn Defenses'), 'hand'); s.players.A.pool = { W: 1, U: 0, B: 0, R: 0, G: 0, C: 2 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp }, 'A'); H.resolve(s);
+  const n1 = s.players.A.zones.battlefield.filter((i) => s.cards[i].token).length;
+  if (n1 !== 2) return 'un jeton : ' + n1 + ' jeton(s) au lieu de 2';
+  // cas 2 : deux jetons → une question doit être posée
+  s = H.game(db); mkTok(s, 'Grizzly Bears'); mkTok(s, 'Grizzly Bears');
+  sp = H.add(s, 'A', k('Rootborn Defenses'), 'hand'); s.players.A.pool = { W: 1, U: 0, B: 0, R: 0, G: 0, C: 2 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp }, 'A');
+  for (let i = 0; i < 20 && !(s.choices || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }, 'A');
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucune question posée avec deux jetons';
+  if (ch.kind !== 'pickBf') return 'type de choix inattendu : ' + ch.kind;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

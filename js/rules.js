@@ -3363,7 +3363,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT'], MoveCounter: ['Source', 'CounterType', 'CounterNum'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT'], MoveCounter: ['Source', 'CounterType', 'CounterNum'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
@@ -4330,6 +4330,14 @@
         }
         case 'CopyPermanent': {
           const n = p.NumCopies ? amt('NumCopies') : 1;
+          // Populate (701.36) : copier un jeton de créature que tu contrôles — le joueur choisit lequel
+          if (p.Populate === 'True') {
+            const isTok = (c) => !!(c && c.token && isType(s.db, c, 'Creature'));
+            if (!bfCards(s).some((c) => c.ctrl === ctrl && isTok(c))) { L(s, ctrl, 'Populate : aucun jeton de créature à copier.', [], 'sys'); break; }
+            askPick(s, ctrl, 'Populate : choisis le jeton de créature à copier', isTok,
+              (id) => { const t = s.cards[id]; if (t) { copyToken(s, ctrl, t, n, ''); L(s, ctrl, `Populate : une copie de §0 arrive.`, [t.key]); } });
+            break;
+          }
           // Defined$ TriggeredCard / TriggeredCardLKICopy : la carte du déclencheur (Shelob : la créature morte)
           const fromTrig = p.Defined && /TriggeredCard/i.test(p.Defined);
           const trigCard = fromTrig ? ((it.ctxId && s.cards[it.ctxId]) || (lki && lki[0] && lki[0].id ? s.cards[lki[0].id] : null)) : null;
