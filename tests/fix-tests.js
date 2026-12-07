@@ -4167,5 +4167,21 @@ t('Idol of Oblivion : activation conditionnée au jeton créé ce tour', () => {
   return s.players.A.zones.hand.length === 1 ? true : 'main : ' + s.players.A.zones.hand.length + ' carte(s) au lieu de 1';
 });
 
+// 292. Mizzix's Mastery : exile la carte du cimetière puis lance la COPIE gratuitement (Play.CopyCard)
+t("Mizzix's Mastery : la copie de la carte exilée est lancée sans payer", () => {
+  const s = H.game(db);
+  const sor = H.add(s, 'A', k('Demonic Tutor'), 'graveyard');
+  const mz = H.add(s, 'A', k("Mizzix's Mastery"), 'hand');
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 2, G: 0, C: 2 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: mz }, 'A');
+  for (let i = 0; i < 6 && (s.stack || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }, 'A');
+  const ch = (s.choices || []).find((c) => c.kind === 'multi');
+  if (!ch) return 'aucun choix de carte au cimetière';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [sor] }, 'A');
+  H.resolve(s);
+  if (s.players.A.zones.graveyard.includes(sor)) return 'la carte n’a pas été exilée';
+  return /lance §\d+ sans payer/.test((s.log || []).map((e) => String(e.msg)).join(' ')) ? true : 'la copie n’a pas été lancée';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

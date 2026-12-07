@@ -3379,7 +3379,7 @@
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
-    Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc'],
+    Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional'], RemoveFromCombat: [], Goad: [],
@@ -4241,7 +4241,7 @@
           }
           if (gyT && (to === 'exile' || (to === 'library' && p.LibraryPosition === '-1') || !String(p.ValidTgts).split(',').every((x) => /\b(YouCtrl|YouOwn)\b/.test(x)))) { // cible dans n'importe quel cimetière (Scavenging Ooze, Klothys…) : liste de choix, la chaîne reprend après
             const n = p.TargetMax ? Math.max(1, amt('TargetMax')) : 1;
-            const ids = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).filter((id) => s.cards[id] && fgValid(s, me, p.ValidTgts, { card: s.cards[id] }));
+            const ids = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).filter((id) => s.cards[id] && fgValid(s, Object.assign({}, me, { ctrl }), p.ValidTgts, { card: s.cards[id] }));
             if (!ids.length) { L(s, ctrl, `Aucune carte valide dans les cimetières (§0).`, [me.key], 'sys'); ctx.last = []; break; }
             const items = ids.map((id) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} (cimetière de ${pn(s, s.cards[id].owner)})`, sel: false }));
             addMulti(s, ctrl, `${St().cardName(s, me)} : choisis ${n > 1 ? 'jusqu’à ' + n + ' cartes' : 'une carte'} dans un cimetière (${to === 'exile' ? 'exilée' : to === 'hand' ? 'mise en main' : to === 'library' ? 'mise sur la bibliothèque' : 'mise sur le champ de bataille'}).`, items,
@@ -4624,7 +4624,8 @@
           if (p.ValidSA) { const rest = String(p.ValidSA).replace(/^Spell\.?/, ''); for (let j = cands.length - 1; j >= 0; j--) if (isType(s.db, cands[j], 'Land') || (rest && !fgValid(s, me, 'Card.' + rest, { card: cands[j] }))) cands.splice(j, 1); }
           if (!cands.length) break;
           const n = p.Amount === 'All' ? cands.length : p.Amount ? amt('Amount') : 1;
-          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True', exile: p.ReplaceGraveyard === 'Exile', mem: !!p.RememberPlayed, srcId: me.id, n };
+          // CopyCard$ True : on lance une copie — la carte physique reste en exil (jamais au cimetière)
+          const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True', exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, srcId: me.id, n };
           if (cands.length === 1 && n >= 1) { fgPlay(s, ctrl, [cands[0].id], o); break; }
           addMulti(s, ctrl, `${St().cardName(s, me)} : choisis ${n > 1 ? "jusqu'à " + n + ' cartes' : 'la carte'} à ${o.free ? 'lancer sans payer son coût' : 'jouer'}.`,
             cands.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })), o, me.key);

@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5022,
- "bad": 1483,
+ "ok": 5027,
+ "bad": 1478,
  "noforge": 113,
  "causes": {
   "reveal those cards, put them into your hand": {
@@ -3761,8 +3761,8 @@
    "decks": 1
   },
   "cast the copy without paying its mana cost": {
-   "cards": 5,
-   "decks": 15
+   "cards": 1,
+   "decks": 1
   },
   "If a creature attacking causes a triggered ability of a permanent you ": {
    "cards": 1,
@@ -3817,14 +3817,6 @@
    "decks": 1
   },
   "that player shuffles their hand into their library": {
-   "cards": 1,
-   "decks": 1
-  },
-  "exile up to one target Assassin card or card with freerunning from you": {
-   "cards": 1,
-   "decks": 1
-  },
-  "cast the copy": {
    "cards": 1,
    "decks": 1
   },
@@ -4787,10 +4779,6 @@
   "the next spell you cast this turn can't be countered": {
    "cards": 1,
    "decks": 1
-  },
-  "for each card exiled this way, copy it": {
-   "cards": 1,
-   "decks": 10
   },
   "exile all opponents' graveyards": {
    "cards": 2,
@@ -6876,14 +6864,6 @@
    "cards": 1,
    "decks": 1
   },
-  "creatures you control get +X/+N until end of turn, where X is that car": {
-   "cards": 1,
-   "decks": 1
-  },
-  "whenever a creature you control deals combat damage to a player this t": {
-   "cards": 1,
-   "decks": 1
-  },
   "target player mills X cards, where X is the amassed Army's power": {
    "cards": 1,
    "decks": 1
@@ -8550,14 +8530,6 @@
    "iss": [
     "target creature you control deals N damage to each other creature",
     "each opponent"
-   ]
-  },
-  {
-   "name": "Mizzix's Mastery",
-   "n": 10,
-   "iss": [
-    "for each card exiled this way, copy it",
-    "cast the copy without paying its mana cost"
    ]
   },
   {
@@ -11607,13 +11579,6 @@
    "iss": [
     "permanents you control with counters on them gain hexproof and indestr",
     "prevent all damage that would be dealt to those permanents this turn"
-   ]
-  },
-  {
-   "name": "Narset, Enlightened Exile",
-   "n": 2,
-   "iss": [
-    "cast the copy without paying its mana cost"
    ]
   },
   {
@@ -15522,14 +15487,6 @@
    ]
   },
   {
-   "name": "Jacob Frye",
-   "n": 1,
-   "iss": [
-    "exile up to one target Assassin card or card with freerunning from you",
-    "cast the copy"
-   ]
-  },
-  {
    "name": "Jaya's Phoenix",
    "n": 1,
    "iss": [
@@ -17128,13 +17085,6 @@
    ]
   },
   {
-   "name": "Psionic Ritual",
-   "n": 1,
-   "iss": [
-    "cast the copy without paying its mana cost"
-   ]
-  },
-  {
    "name": "Puca's Mischief",
    "n": 1,
    "iss": [
@@ -18243,15 +18193,6 @@
    "iss": [
     "put onto the battlefield under your control all creature cards in your",
     "they are Food artifacts with \"{N}, {T}, Sacrifice ~: You gain N life.\""
-   ]
-  },
-  {
-   "name": "Surge to Victory",
-   "n": 1,
-   "iss": [
-    "creatures you control get +X/+N until end of turn, where X is that car",
-    "whenever a creature you control deals combat damage to a player this t",
-    "cast the copy without paying its mana cost"
    ]
   },
   {
