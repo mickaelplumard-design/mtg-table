@@ -3843,17 +3843,6 @@
           }
           break;
         }
-        case 'GenericChoice': { // Torment of Hailfire : « sacrifice a nonland permanent or discard a card, sinon tu perds 3 vies »
-          const who = p.Defined === 'Opponent' ? opps : (p.Defined === 'You' ? [ctrl] : living(s));
-          const opts = String(p.Choices || '').split(',').map((x) => x.trim()).filter(Boolean);
-          const labels = opts.map((o2) => (String(sc.svar[o2] || '').match(/SpellDescription\$ ([^|]+)/) || [])[1] || o2);
-          for (const q of who) {
-            if (!opts.length) break;
-            addPick(s, q, `Choisis : ${labels.join(' / ')} (sinon tu subis la conséquence).`, opts,
-              { op: 'genericChoice', sc, opts, fallback: p.FallbackAbility || null, who: q, it }, me.key, 0, labels);
-          }
-          break;
-        }
         case 'Effect': {
           if (p.ReplacementEffects && !p.StaticAbilities && !p.Triggers) { const rs = String(sc.svar[p.ReplacementEffects] || ''); const rp = fgParams(rs); const b = sc.svar[rp.ReplaceWith] ? fgParams(sc.svar[rp.ReplaceWith]) : null;
             if (rp.Event === 'DamageDone' && rp.PreventionEffect === 'True' && /ChosenCard/.test(rp.ValidSource || '') && rp.ValidTarget === 'You') { // Deflecting Palm
@@ -4054,7 +4043,8 @@
         for (const c of cards('Self').filter(onBf).filter((c) => !fgStat(s, 'CantTransform', { card: c }))) { c.back = !c.back; L(s, ctrl, `§1 se transforme (§0).`, [me.key, c.key]); fire(s, 'F:Transformed', { card: c, pid: c.ctrl }); } break;
         case 'GenericChoice': {
           const ch = String(p.Choices).split(',').map((x) => x.trim()); const lab = (r) => String((fgNode(sc, r) || {}).SpellDescription || r).replace(/CARDNAME/g, St().cardName(s, me));
-          addPick(s, players('You')[0] || ctrl, `${St().cardName(s, me)} : choisis`, ch, { op: 'fgChoice', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, ch.map(lab));
+          // « Defined$ Opponent » : c'est l'adversaire qui choisit (Torment of Hailfire), pas le contrôleur
+          addPick(s, /Opponent/i.test(String(p.Defined || '')) ? (opps[0] || ctrl) : (players('You')[0] || ctrl), `${St().cardName(s, me)} : choisis`, ch, { op: 'fgChoice', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, ch.map(lab));
           return;
         }
         case 'CopySpellAbility': {
@@ -7104,11 +7094,6 @@
     if (o.op === 'wardBlight') { // paiement du ward par blight : N marqueurs -1/-1 sur la créature choisie
       const cc = value ? s.cards[value] : null;
       if (cc) { const got = addCtr(s, cc, '-1/-1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} blight : ${got} marqueur(s) -1/-1 sur §0 (protection payée).`, [cc.key]); }
-      return true;
-    }
-    if (o.op === 'genericChoice') { // Torment of Hailfire : on exécute la sous-capacité choisie
-      const sub = value && o.sc && o.sc.svar[value] ? value : o.fallback;
-      if (sub) { try { forgeRun(s, o.it || { }, o.sc, sub, { ctrl: ch.pid, me: o.it && o.it.me ? o.it.me : null, lki: [], ti: 0, opt: false }); } catch (e) { L(s, ch.pid, `Sous-capacité « ${sub} » non exécutée.`); } }
       return true;
     }
     if (o.op === 'keyVaultExile') { // Key to the Vault : exil + autorisation de lancer gratuitement
