@@ -2159,5 +2159,17 @@ t('Karumonix : les rats montrés montent en main, le reste au-dessous', () => {
   return enMain && reste ? true : `rat en main=${enMain}, forêt en bib=${reste}`;
 });
 
+// 163. Lasting Tarfire : 2 blessures à chaque adversaire si un marqueur a été posé
+t('Lasting Tarfire : 2 blessures à chaque adversaire après un marqueur posé', () => {
+  const s = H.game(db);
+  const tf = H.add(s, 'A', k('Lasting Tarfire'), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[tf].key, targets: [{ id: cre }] },
+    'put a +1/+1 counter on target creature you control', s.cards[tf]);
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[tf].key, targets: [] },
+    'if you put a counter on a creature this turn, CARDNAME deals 2 damage to each opponent', s.cards[tf]);
+  return s.players.B.life === 18 ? true : `vie de B = ${s.players.B.life} (18 attendu)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

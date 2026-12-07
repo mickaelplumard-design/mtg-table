@@ -2757,7 +2757,9 @@
     c.counters = c.counters || {}; c.counters[k] = (c.counters[k] || 0) + n;
     if (k === 'lore' && n > 0 && s.players && s.cards && s.cards[c.id] && zoneOf(s, c.id) === 'battlefield') chapterTrig(s, c, c.counters[k] - n, c.counters[k]);
     if (n > 0 && s.players && s.cards && s.cards[c.id]) { const who = s.resCtrl != null ? s.resCtrl : c.ctrl; const b = (s.ctrBatch = s.ctrBatch || {}); (b[who] = b[who] || []).push(c.id); } // qui met le marqueur : contrôleur de ce qui se résout, sinon celui qui paie le coût (contrôleur du permanent)
-    if (n > 0 && s.cards && s.cards[c.id]) { fire(s, 'F:CounterAdded', { card: c, ctr: k, dmg: n }); fire(s, 'F:CounterAddedOnce', { card: c, ctr: k, dmg: n }); }
+    if (n > 0 && s.cards && s.cards[c.id]) { fire(s, 'F:CounterAdded', { card: c, ctr: k, dmg: n }); fire(s, 'F:CounterAddedOnce', { card: c, ctr: k, dmg: n });
+      // « if you put a counter on a creature this turn » (Lasting Tarfire) : on retient pour qui
+      if (s.turn && /\bCreature\b/.test(String((s.db[c.key] || {}).type || ''))) { s.ctrOn = s.ctrOn || {}; const tn = s.turn.n; (s.ctrOn[tn] = s.ctrOn[tn] || {})[c.ctrl] = true; } }
     return n;
   }
   // Mentor : créature attaquante de force inférieure à celle de la source (vérifié au ciblage et à la résolution)
@@ -4585,6 +4587,13 @@
         L(s, ctrl, `⚔ Une phase de combat supplémentaire${m[1] ? ' suivie d’une phase principale' : ''}.`, [], 'combat');
       }],
       // Effet différé : « exile it at the beginning of the next end step » (Échos de fonte)
+      // Lasting Tarfire : 2 blessures à chaque adversaire si tu as posé un marqueur sur une créature ce tour-ci
+      [/^if you put a counter on a creature this turn, (?:it|CARDNAME) deals (\d+|X) damage to each opponent\.?$/i, (m) => {
+        const okCtr = !!(s.ctrOn && s.ctrOn[s.turn.n] && s.ctrOn[s.turn.n][ctrl]);
+        if (!okCtr) return;
+        const n = N(m[1], it); const srcc = self() || (src && s.cards[src.id]);
+        for (const q of living(s).filter((x) => x !== ctrl)) { dealDamage(s, srcc, ctrl, { pid: q }, n); L(s, ctrl, `${n} blessure(s) à ${pn(s, q)} (marqueur posé ce tour).`, [it.key]); }
+      }],
       // Saw in Half : la créature détruite laisse deux jetons copies, force et endurance réduites de moitié
       [/^if that creature dies this way, its controller creates two tokens that are copies of that creature, except their power is half that creature['’]s power and their toughness is half that creature['’]s toughness/i, () => {
         const c = lastC || itCard() || ((it.targets || []).find((x) => x.id) ? s.cards[(it.targets || []).find((x) => x.id).id] : null);
@@ -4594,6 +4603,13 @@
         L(s, q, `${pn(s, q)} crée deux jetons copies de §0, de force et d'endurance réduites de moitié.`, [c.key]);
       }],
       [/^round up each time\.?$/i, () => {}],
+      // « Put a +1/+1 counter on target creature [you control]. » (très courant, absent jusqu'ici)
+      [/^(?:put|you put) (a|an|one|two|three|four|five|x|\d+) ([+-]\d+\/[+-]\d+) counters? on (?:up to (?:one|two) )?target (?:creature|permanent)(?: you control| an opponent controls)?\.?$/i, (m) => {
+        const c = tCard(); if (!c) return false;
+        const n = N(m[1], it); if (!(n > 0)) return;
+        const got = addCtr(s, c, m[2], n);
+        L(s, ctrl, `${got} marqueur(s) ${m[2]} sur §0.`, [c.key]);
+      }],
       // Persistent Constrictor : l'adversaire perd 1 PV et tu poses un marqueur -1/-1 sur une de ses créatures
       [/^(?:they lose (\d+) life and )?you put a (?:-1\/-1 )?counter on up to one target creature they control\.?$/i, (m) => {
         const q = it.ctxPid; if (!q) return false;
@@ -8777,5 +8793,5 @@
     drawWin: (s, pid) => { if (!fgRepls(s, 'draw').some(([o, , rp]) => rp.win && o.ctrl === pid) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return false;
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
     onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); },    cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),
-    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
+    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays, tgtCands, specialCheck, activateCheck, ruleMods, matchF, matchSearch, manaUnits, canTapForMana, planPay, parseCost };
 })();
