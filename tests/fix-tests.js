@@ -2546,5 +2546,19 @@ t('Pain for All : la créature enchantée inflige sa force', () => {
   return dm === 2 ? true : `blessures=${dm} · ${log.slice(-120)}`;
 });
 
+// 191. Ram Through : l'excédent de piétinement part sur le contrôleur
+t('Ram Through : piétinement, excédent au contrôleur de la cible', () => {
+  const s = H.game(db);
+  const sp = H.add(s, 'A', k('Ram Through'), 'hand');
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  s.cards[mine].kwTemp = { trample: true };
+  const vie0 = s.players.B.life;
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', cardId: sp, key: s.cards[sp].key, targets: [{ id: mine }, { id: foe }] },
+    'Target creature you control deals damage equal to its power to target creature you don\'t control. If the creature you control has trample, excess damage is dealt to that creature\'s controller instead.', s.cards[sp]);
+  const perdu = vie0 - s.players.B.life;
+  return perdu === 1 ? true : `vie perdue par B = ${perdu}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

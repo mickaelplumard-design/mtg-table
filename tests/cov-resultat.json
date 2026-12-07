@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1691,
-  "pct": 96.8,
+  "okInDecks": 1692,
+  "pct": 96.9,
   "uniq": 1073,
-  "uniqOk": 1017,
-  "pctUniq": 94.8,
-  "issues": 79
+  "uniqOk": 1018,
+  "pctUniq": 94.9,
+  "issues": 78
  },
  "list": [
   {
@@ -422,13 +422,6 @@
    "cards": "Doom Weaver",
    "nCards": 1,
    "ex": "O As long as CARDNAME is paired with another creature, each of those creatures has \"When CARDNAME dies, draw cards equal to its power.\""
-  },
-  {
-   "k": "M if the creature you control has trample, excess damage is dealt to that creature's controller instead",
-   "decks": 1,
-   "cards": "Ram Through",
-   "nCards": 1,
-   "ex": "M if the creature you control has trample, excess damage is dealt to that creature's controller instead"
   },
   {
    "k": "M choose target creature you control",

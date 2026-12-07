@@ -4807,6 +4807,21 @@
       // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
       [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
       [/^as cardname enters, choose a player\.?$/i, () => {}], // Stuffy Doll : traité à l'arrivée (onEnter)
+      // Ram Through : si la créature a le piétinement, l'excédent part sur le contrôleur de la cible
+      [/^if the creature you control has trample, excess damage is dealt to that creature['’]s controller instead\.?$/i, () => {
+        if (it.dry) return;
+        const tg = (it.targets || []).map((x) => x && x.id).filter((id) => id && s.cards[id]);
+        if (tg.length < 2) return false;
+        const mine = s.cards[tg[0]], foe = s.cards[tg[1]];
+        if (!mine || !foe) return false;
+        if (!kwOf(s, mine).trample) return;
+        // excédent = force de ma créature au-delà de l'endurance de la cible (elle est généralement détruite)
+        const dmg = pt(s, mine).p || parseInt(String(info(s.db, mine).power), 10) || 0;
+        let end = 0; try { end = pt(s, foe).t; } catch (e) { end = 0; }
+        if (!end) end = parseInt(String(info(s.db, foe).toughness), 10) || 0;
+        const exc = Math.max(0, dmg - end);
+        if (exc > 0 && foe.ctrl) { loseLife(s, foe.ctrl, exc); L(s, ctrl, `Piétinement : ${exc} blessure(s) excédentaire(s) à ${pn(s, foe.ctrl)} (Ram Through).`, [mine.key], 'life'); }
+      }],
       // Pain for All : la créature enchantée inflige sa force à une autre cible
       [/^enchanted creature deals (?:damage equal to its power|(\d+) damage) to any other target\.?$/i, (m) => {
         if (it.dry) return;

@@ -437,16 +437,6 @@
  },
  {
   "deck": "Arachne, fille d'Ungoliant",
-  "name": "Ram Through",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M if the creature you control has trample, excess damage is dealt to t"
- },
- {
-  "deck": "Arachne, fille d'Ungoliant",
   "name": "Hunter's Insight",
   "nfrag": 2,
   "cats": [],
