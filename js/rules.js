@@ -2924,7 +2924,7 @@
     ImmediateTrigger: ['Execute', 'TriggerDescription'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
-    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller'],
+    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat'], RemoveFromCombat: [], Goad: [],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
     PeekAndReveal: ['PeekAmount', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: [], StoreSVar: ['SVar', 'Type', 'Expression'],
@@ -3828,6 +3828,17 @@
             const wait = !!p.RememberChanged; // la suite de la chaîne (Play, Attach…) attend le choix : cartes prises retenues (The Key to the Vault, Armored Skyhunter)
             startDig(s, q, top, { what: 'card', n: m, dest: p.DestinationZone === 'Battlefield' ? 'bf' : p.DestinationZone === 'Exile' ? 'ex' : 'hand', rest, fg: p.ChangeValid || null, fgSrc: { id: me.id, ctrl }, mem: wait ? me.id : null, fgThen: wait ? { it, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (wait) return;
+          }
+          break;
+        }
+        case 'GenericChoice': { // Torment of Hailfire : « sacrifice a nonland permanent or discard a card, sinon tu perds 3 vies »
+          const who = p.Defined === 'Opponent' ? opps : (p.Defined === 'You' ? [ctrl] : living(s));
+          const opts = String(p.Choices || '').split(',').map((x) => x.trim()).filter(Boolean);
+          const labels = opts.map((o2) => (String(sc.svar[o2] || '').match(/SpellDescription\$ ([^|]+)/) || [])[1] || o2);
+          for (const q of who) {
+            if (!opts.length) break;
+            addPick(s, q, `Choisis : ${labels.join(' / ')} (sinon tu subis la conséquence).`, opts,
+              { op: 'genericChoice', sc, opts, fallback: p.FallbackAbility || null, who: q, it }, me.key, 0, labels);
           }
           break;
         }
@@ -7081,6 +7092,11 @@
     if (o.op === 'wardBlight') { // paiement du ward par blight : N marqueurs -1/-1 sur la créature choisie
       const cc = value ? s.cards[value] : null;
       if (cc) { const got = addCtr(s, cc, '-1/-1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} blight : ${got} marqueur(s) -1/-1 sur §0 (protection payée).`, [cc.key]); }
+      return true;
+    }
+    if (o.op === 'genericChoice') { // Torment of Hailfire : on exécute la sous-capacité choisie
+      const sub = value && o.sc && o.sc.svar[value] ? value : o.fallback;
+      if (sub) { try { forgeRun(s, o.it || { }, o.sc, sub, { ctrl: ch.pid, me: o.it && o.it.me ? o.it.me : null, lki: [], ti: 0, opt: false }); } catch (e) { L(s, ch.pid, `Sous-capacité « ${sub} » non exécutée.`); } }
       return true;
     }
     if (o.op === 'keyVaultExile') { // Key to the Vault : exil + autorisation de lancer gratuitement
