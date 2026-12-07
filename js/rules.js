@@ -287,7 +287,7 @@
           const op = m[1].toUpperCase();
           return op === 'LE' ? v <= num : op === 'LT' ? v < num : op === 'GE' ? v >= num : op === 'GT' ? v > num : v === num;
         }
-        if (x === 'YouCtrl') return c.ctrl === src.ctrl;
+        if (x === 'YouCtrl') return c.ctrl === src.ctrl || (zoneOf(s, c.id) !== 'battlefield' && c.owner === src.ctrl); // hors du champ, « tu contrôles » = tu possèdes
         if (x === 'faceDown' || x === 'faceUp') return !!c.faceDown === (x === 'faceDown');
         if (x === 'wasCast' || x === 'wasCastByYou') return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && (x === 'wasCast' || it.ctrl === src.ctrl));
         if (x === 'OppCtrl') return c.ctrl !== src.ctrl;
@@ -3357,7 +3357,7 @@
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed'],
-    ChangeZone: ['AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
+    ChangeZone: ['OriginAlternative', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid'],
     Tap: ['ETB', 'Defined'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
@@ -4166,7 +4166,7 @@
               break;
             }
           }
-          { const subX = (v) => v && String(v).replace(/(power|toughness|cmc)(GE|LE|EQ|GT|LT)X\b/g, (_, a, b) => a + b + Math.max(0, amt('X'))); if (/(GE|LE|EQ|GT|LT)X\b/.test((p.ChangeType || '') + (p.ValidTgts || ''))) p = Object.assign({}, p, { ChangeType: subX(p.ChangeType), ValidTgts: p.ValidTgts }); }
+          { const subX = (v) => v && String(v).replace(/(power|toughness|cmc)(GE|LE|EQ|GT|LT)X\b/g, (_, a, b) => a + b + Math.max(0, it.x || 0)); if (/(GE|LE|EQ|GT|LT)X\b/.test((p.ChangeType || '') + (p.ValidTgts || ''))) p = Object.assign({}, p, { ChangeType: subX(p.ChangeType), ValidTgts: p.ValidTgts }); }
           if (api === 'ChangeZoneAll' && from === 'exile' && to === 'library' && /IsRemembered/.test(p.ChangeType || '')) { // « put them on top of your library in any order » (Scroll Rack)
             const ids = ((me && me.fgMem) || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'exile' && fgValid(s, me, fgNoRem(p.ChangeType), { card: s.cards[id] }));
             const byO = {}; for (const id of ids) (byO[s.cards[id].owner] = byO[s.cards[id].owner] || []).push(id);
@@ -4212,6 +4212,17 @@
             startZonePick(s, who, { what: 'card', n: p.ChangeNum ? amt('ChangeNum') : 1, dest: to === 'hand' ? 'hand' : to === 'library' ? 'bottom' : to === 'exile' ? 'ex' : p.Tapped === 'True' ? 'bft' : 'bf', optional: p.Mandatory !== 'True', zone: from, fg: p.ChangeType, fgSrc: { id: me.id, ctrl: who }, mem: wait ? me.id : null, fgThen: wait ? { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (wait) return;
             break;
+          }
+          // OriginAlternative$ Graveyard : « search your library and/or graveyard ».
+          // Si la bibliothèque ne peut rien fournir, la recherche se fait au cimetière (choix du joueur).
+          if (api === 'ChangeZone' && !p.Defined && !p.ValidTgts && p.OriginAlternative && /Graveyard/i.test(p.OriginAlternative)) {
+            s.curX = it.x || 0; // X du sort, lu par les filtres « cmcLEX »
+            const libOk = (s.players[it.ctrl].zones.library || []).some((id) => { const c0 = s.cards[id]; return !!c0 && fgValid(s, me, p.ChangeType, { card: c0 }); });
+            if (!libOk) {
+              const w = it.ctrl;
+              startZonePick(s, w, { what: 'card', n: p.ChangeNum ? amt('ChangeNum') : 1, dest: to === 'hand' ? 'hand' : to === 'battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : 'ex', zone: 'graveyard', fg: p.ChangeType, fgSrc: { id: me.id, ctrl: w }, optional: p.Mandatory !== 'True', fgThen: { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } }, it);
+              break;
+            }
           }
           if (api === 'ChangeZone' && !p.Defined && !p.ValidTgts) { // recherche dans la bibliothèque
             const n = p.ChangeNum ? amt('ChangeNum') : 1; // DefinedPlayer Player/Opponent : chaque joueur cherche (Field of Ruin)

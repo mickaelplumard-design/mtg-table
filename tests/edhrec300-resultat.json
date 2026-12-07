@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5010,
- "bad": 1495,
+ "ok": 5014,
+ "bad": 1491,
  "noforge": 113,
  "causes": {
   "reveal those cards, put them into your hand": {
@@ -2684,22 +2684,6 @@
    "cards": 1,
    "decks": 1
   },
-  "search your library and/or graveyard for a creature card with mana val": {
-   "cards": 1,
-   "decks": 12
-  },
-  "put it onto the battlefield": {
-   "cards": 5,
-   "decks": 21
-  },
-  "if you search your library this way, shuffle": {
-   "cards": 6,
-   "decks": 18
-  },
-  "creatures you control get +X/+X and gain haste until end of turn": {
-   "cards": 1,
-   "decks": 12
-  },
   "instead shuffle your graveyard into your library, draw X cards, untap ": {
    "cards": 1,
    "decks": 5
@@ -3276,6 +3260,10 @@
    "cards": 1,
    "decks": 1
   },
+  "if you search your library this way, shuffle": {
+   "cards": 2,
+   "decks": 2
+  },
   "tap any number of untapped Gates you control": {
    "cards": 1,
    "decks": 1
@@ -3687,10 +3675,6 @@
   "put the other cards exiled this way on the bottom of your library in a": {
    "cards": 1,
    "decks": 1
-  },
-  "search your library and/or graveyard for a non-Human creature card wit": {
-   "cards": 1,
-   "decks": 2
   },
   "if you win the flip, gain control of that spell": {
    "cards": 1,
@@ -6244,10 +6228,6 @@
    "cards": 1,
    "decks": 3
   },
-  "search your library and/or graveyard for a Shrine card": {
-   "cards": 1,
-   "decks": 1
-  },
   "if that player has more cards in hand than you, draw cards equal to th": {
    "cards": 1,
    "decks": 1
@@ -7044,10 +7024,6 @@
    "cards": 1,
    "decks": 1
   },
-  "search your library and/or graveyard for an Ally creature card, reveal": {
-   "cards": 1,
-   "decks": 1
-  },
   "power, or toughness equal to the chosen number, that player loses N li": {
    "cards": 1,
    "decks": 3
@@ -7135,6 +7111,10 @@
   "tempting offer — Search your library for a land card": {
    "cards": 1,
    "decks": 5
+  },
+  "put it onto the battlefield": {
+   "cards": 2,
+   "decks": 6
   },
   "each opponent may search their library for a land card": {
    "cards": 1,
@@ -8579,15 +8559,6 @@
    "n": 13,
    "iss": [
     "if ~ was cast from a graveyard, you may copy ~ and may choose a new ta"
-   ]
-  },
-  {
-   "name": "Finale of Devastation",
-   "n": 12,
-   "iss": [
-    "search your library and/or graveyard for a creature card with mana val",
-    "put it onto the battlefield",
-    "if you search your library this way, shuffle"
    ]
   },
   {
@@ -11333,15 +11304,6 @@
    "iss": [
     "put your choice of a +N/+N counter or two charge counters on up to one",
     "Other artifacts you control have hexproof and indestructible."
-   ]
-  },
-  {
-   "name": "Invasion of Ikoria",
-   "n": 2,
-   "iss": [
-    "search your library and/or graveyard for a non-Human creature card wit",
-    "put it onto the battlefield",
-    "if you search your library this way, shuffle"
    ]
   },
   {
@@ -17746,15 +17708,6 @@
    ]
   },
   {
-   "name": "Sanctum of All",
-   "n": 1,
-   "iss": [
-    "search your library and/or graveyard for a Shrine card",
-    "put it onto the battlefield",
-    "if you search your library this way, shuffle"
-   ]
-  },
-  {
    "name": "Sandstone Oracle",
    "n": 1,
    "iss": [
@@ -18493,14 +18446,6 @@
     "cast ~ only during combat on an opponent's turn",
     "prevent all combat damage that would be dealt to you and planeswalkers",
     "untap all attacking creatures"
-   ]
-  },
-  {
-   "name": "Tale of Momo",
-   "n": 1,
-   "iss": [
-    "search your library and/or graveyard for an Ally creature card, reveal",
-    "if you search your library this way, shuffle"
    ]
   },
   {

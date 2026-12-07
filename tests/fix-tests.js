@@ -4112,5 +4112,38 @@ t('Forgotten Ancient : les marqueurs partent sur une autre créature à l’entr
   return b === 3 && a === 0 ? true : 'FA : ' + a + ' | receveur : ' + b + ' (3 attendus sur le receveur)';
 });
 
+// 289. Finale of Devastation : « search your library and/or graveyard » — quand la bibliothèque ne peut rien
+//      fournir, la recherche se fait au cimetière (OriginAlternative + filtre cmcLEX + YouCtrl hors champ)
+t('Finale of Devastation : cherche au cimetière quand la bibliothèque ne peut rien', () => {
+  const s = H.game(db);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  s.players.A.zones.library = [];
+  const sp = H.add(s, 'A', k('Finale of Devastation'), 'hand');
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 2, C: 2 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp, x: 2 }, 'A');
+  H.resolve(s);
+  if (!(s.players.A.search)) return 'aucune recherche proposée';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: bear }, 'A');
+  H.resolve(s);
+  return s.players.A.zones.battlefield.includes(bear) ? true : 'la créature n’est pas arrivée au champ de bataille';
+});
+
+// 290. Non-régression : une recherche de bibliothèque simple ne propose pas le cimetière
+t('Demonic Tutor : la recherche reste dans la bibliothèque', () => {
+  const s = H.game(db);
+  const lib = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const gy = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const sp = H.add(s, 'A', k('Demonic Tutor'), 'hand');
+  s.players.A.pool = { W: 0, U: 0, B: 1, R: 0, G: 0, C: 1 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp }, 'A');
+  H.resolve(s);
+  if (!(s.players.A.search)) return 'aucune recherche proposée';
+  if (s.players.A.search.zone === 'graveyard') return 'la recherche porte sur le cimetière !';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: lib }, 'A');
+  H.resolve(s);
+  if (!s.players.A.zones.hand.includes(lib)) return 'la carte de bibliothèque n’est pas venue en main';
+  return s.players.A.zones.graveyard.includes(gy) ? true : 'la carte du cimetière a bougé';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

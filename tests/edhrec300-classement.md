@@ -1,25 +1,17 @@
 # EDHREC 300 commandants — classement des mécanismes manquants
 
-- Decks : **300** (pages 1-3, average deck) · cartes uniques : **6618**
-- Entièrement comprises : **5000** (75.6 %)
-- Avec au moins un fragment non compris : **1505**
-- Sans script Forge : **113**
-- Causes distinctes : **2138**
+- Decks : **300** · cartes uniques : **6618**
+- Entièrement comprises : **5014** (75.8 %)
+- En défaut : **1491** · sans script Forge : **113** · causes distinctes : **2130**
 
 | Decks | Cartes | Cause |
 |---|---|---|
-| 22 | 10 | `populate` |
-| 21 | 5 | `put it onto the battlefield` |
-| 18 | 6 | `if you search your library this way, shuffle` |
 | 18 | 1 | `activate only if you created a token this turn` |
 | 15 | 5 | `cast the copy without paying its mana cost` |
 | 14 | 1 | `Whenever one or more creatures you control each with power greater tha` |
 | 13 | 1 | `Creatures you control can boast twice during each of your turns rather` |
 | 13 | 1 | `metalcraft — If you control three or more artifacts, exile that creatu` |
-| 13 | 1 | `move any number of +N/+N counters from ~ onto other creatures` |
 | 13 | 1 | `if ~ was cast from a graveyard, you may copy ~ and may choose a new ta` |
-| 12 | 1 | `search your library and/or graveyard for a creature card with mana val` |
-| 12 | 1 | `creatures you control get +X/+X and gain haste until end of turn` |
 | 12 | 1 | `if it doesn't have the same name as another creature you control or a ` |
 | 12 | 1 | `its controller may draw a card if its power is greater than each other` |
 | 11 | 11 | `if no spells were cast last turn, transform ~` |
@@ -48,3 +40,9 @@
 | 8 | 4 | `choose target creature` |
 | 8 | 2 | `if no mana was spent to cast it, counter that spell` |
 | 8 | 2 | `creatures you control have base power and toughness X/X until end of t` |
+| 8 | 1 | `cast any number of spells from among the nonland cards exiled this way` |
+| 8 | 1 | `choose two cards in your hand drawn this turn` |
+| 8 | 1 | `for each of those cards, pay N life or put the card on top of your lib` |
+| 8 | 1 | `As ~ enters, choose Mardu or Jeskai. • Mardu — If a creature attacking` |
+| 7 | 4 | `gift a card` |
+| 7 | 3 | `return it to its owner's hand` |
