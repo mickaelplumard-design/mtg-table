@@ -3481,5 +3481,25 @@ t('Crypt Rats : X blessures à chaque créature et à chaque joueur', () => {
   return H.zone(s, cr) === 'graveyard' ? true : 'Crypt Rats n’a pas été sacrifié (coût)';
 });
 
+// 250. Thousand-Faced Shadow : arrivée en attaque depuis la main → copie d'une autre attaquante, engagée et attaquante
+t('Thousand-Faced Shadow : copie une attaquante, le jeton arrive engagé et attaquant', () => {
+  const s = H.game(db);
+  const tfs = H.add(s, 'A', k('Thousand-Faced Shadow'), 'battlefield');
+  const other = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.turn = { pid: 'A', n: 3, step: 'attackers' };
+  s.combat = { attackers: {}, blockers: {}, blocked: {} };
+  s.combat.attackers[other] = 'B'; s.combat.attackers[tfs] = 'B';
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[tfs], pid: 'A', to: 'battlefield', from: 'hand' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  const it = s.stack[s.stack.length - 1];
+  if (!it.nT) return 'aucune cible demandée';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: other }] });
+  H.resolve(s);
+  const toks = Object.values(s.cards).filter((c) => c && c.token);
+  if (toks.length !== 1) return toks.length + ' jeton(s) (1 attendu)';
+  if (!toks[0].tapped) return 'le jeton n’arrive pas engagé';
+  return s.combat.attackers[toks[0].id] ? true : 'le jeton n’est pas attaquant';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
