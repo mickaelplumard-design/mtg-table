@@ -1604,6 +1604,7 @@
   // Unités de mana que produit une source en s'engageant ({T}: Add …), ou null.
   // Couleurs d'un permanent (d'après son coût de mana, ou la couleur indiquée pour les jetons)
   function permColors(s, o) {
+    if (o.faceDown) return []; // une carte face cachée n'a pas de coût de mana : elle est incolore
     if (o.tyMod && o.tyMod.col != null) return o.tyMod.col.split(''); // 613.1d : couleur fixée par un effet
     const d = s.db[o.key] || {}; const out = new Set(); if (/^Devoid\b/m.test(d.text || "")) return []; // 702.114 : incolore
     const cost = (o.back && d.faces && d.faces[1] ? d.faces[1].cost : d.cost) || '';
@@ -6042,6 +6043,12 @@
         const id = lib[0]; St().moveCard(s, ctrl, id, { zone: 'exile' }, true);
         const src2 = self(); if (src2) src2.linkedExile = (src2.linkedExile || []).concat([id]);
         L(s, ctrl, `${pn(s, ctrl)} exile §0 du dessus de sa bibliothèque${src2 ? ' (§1)' : ''}.`, src2 ? [id, src2.key] : [id]);
+      }],
+      // « Put a +1/+1 counter on each colorless creature you control » (Vannifar, énigme évoluée)
+      [/^put a \+1\/\+1 counter on each colorless creature you control\.?$/i, () => {
+        const cs = bfCards(s).filter((o) => o.ctrl === ctrl && isCreature(s.db, o) && permColors(s, o).length === 0);
+        for (const o of cs) addCtr(s, o, '+1/+1', 1);
+        if (cs.length) L(s, ctrl, `${cs.length} créature(s) incolore(s) reçoivent un marqueur +1/+1 (§0).`, [it.key]);
       }],
       // Rith : dragon 4/4 volant si un adversaire a subi des blessures en trop ce tour
       [/^if a creature or planeswalker an opponent controlled was dealt excess damage this turn, create a 4\/4 red Dragon creature token with flying$/, () => {

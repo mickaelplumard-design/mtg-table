@@ -3072,5 +3072,16 @@ t('Évendo : terrain exilé jouable après un sacrifice', () => {
   return ways && ways.ways.some((w) => w.alt === 'linked') ? true : `entrées=${(MT.Rules.altPlays(s, 'A') || []).length}`;
 });
 
+// 230. Une carte face cachée est incolore
+t('Face cachée : créature incolore (marqueur de Vannifar)', () => {
+  const s = H.game(db);
+  const fd = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[fd].faceDown = true;
+  const col = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[fd].key, targets: [] },
+    'Put a +1/+1 counter on each colorless creature you control.', s.cards[fd]);
+  const a = (s.cards[fd].counters || {})['+1/+1'] || 0, b = (s.cards[col].counters || {})['+1/+1'] || 0;
+  return a === 1 && b === 0 ? true : `face cachée=${a}, colorée=${b}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
