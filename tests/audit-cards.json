@@ -197,16 +197,6 @@
  },
  {
   "deck": "Jin Sakai",
-  "name": "Kamiz, Obscura Oculus",
-  "nfrag": 1,
-  "cats": [],
-  "choix": true,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] choose another attacking creature with lesser power"
- },
- {
-  "deck": "Jin Sakai",
   "name": "Malcolm, Alluring Scoundrel",
   "nfrag": 1,
   "cats": [],

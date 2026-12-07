@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1699,
+  "okInDecks": 1700,
   "pct": 97.3,
   "uniq": 1073,
-  "uniqOk": 1025,
-  "pctUniq": 95.5,
-  "issues": 71
+  "uniqOk": 1026,
+  "pctUniq": 95.6,
+  "issues": 70
  },
  "list": [
   {
@@ -198,13 +198,6 @@
    "cards": "Jin Sakai, Ghost of Tsushima",
    "nCards": 1,
    "ex": "M [déclencheur] • Ghost — It can't be blocked this turn"
-  },
-  {
-   "k": "M [déclencheur] choose another attacking creature with lesser power",
-   "decks": 1,
-   "cards": "Kamiz, Obscura Oculus",
-   "nCards": 1,
-   "ex": "M [déclencheur] choose another attacking creature with lesser power"
   },
   {
    "k": "M [déclencheur] if there are N or more chorus counters on CARDNAME, you may cast the discarded card without paying its mana cost",

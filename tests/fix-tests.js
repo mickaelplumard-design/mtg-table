@@ -2650,5 +2650,19 @@ t('Sarkhan, Soul Aflame : copie temporaire d’une créature', () => {
   return c.copyOf === s.cards[tg].key && c.cloneEot === true ? true : `copyOf=${c.copyOf}, eot=${c.cloneEot}`;
 });
 
+// 199. Kamiz : une autre attaquante de force inférieure gagne double initiative
+t('Kamiz : double initiative à une attaquante de force inférieure', () => {
+  const s = H.game(db);
+  const km = H.add(s, 'A', k('Kamiz, Obscura Oculus'), 'battlefield');
+  const small = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  s.combat.attackers[km] = 'B'; s.combat.attackers[small] = 'B';
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[km].key, targets: [] }, 'choose another attacking creature with lesser power.', s.cards[km]);
+  const ch = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'kamizDs');
+  if (!ch) return 'aucun choix proposé';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: small });
+  return MT.Rules._fg.kwOf(s, s.cards[small])['double strike'] ? true : 'double initiative non accordée';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

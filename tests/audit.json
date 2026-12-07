@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1699,
+  "okInDecks": 1700,
   "pct": 97.3,
   "uniq": 1073,
-  "uniqOk": 1025,
-  "pctUniq": 95.5,
-  "issues": 71
+  "uniqOk": 1026,
+  "pctUniq": 95.6,
+  "issues": 70
  },
  "decks": [
   {
@@ -211,13 +211,6 @@
       "M [déclencheur] if no other creatures are attacking that player, choose one —",
       "M [déclencheur] • Standoff — It gains double strike until end of turn",
       "M [déclencheur] • Ghost — It can't be blocked this turn"
-     ]
-    },
-    {
-     "name": "Kamiz, Obscura Oculus",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] choose another attacking creature with lesser power"
      ]
     },
     {

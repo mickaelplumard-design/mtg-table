@@ -4810,6 +4810,17 @@
       // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
       [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
       [/^as cardname enters, choose a player\.?$/i, () => {}], // Stuffy Doll : traité à l'arrivée (onEnter)
+      // Kamiz : choisir une autre créature attaquante de force inférieure (elle gagne double initiative)
+      [/^choose another attacking creature with lesser power\.?$/i, () => {
+        if (it.dry) return;
+        const me0 = self(); const cb0 = s.combat || {};
+        const foes = Object.keys(cb0.attackers || {}).map((id) => s.cards[id]).filter((c) => c && (!me0 || c.id !== me0.id));
+        const mine = me0 ? (pt(s, me0).p || 0) : 0;
+        const cand = foes.filter((c) => (pt(s, c).p || 0) < (mine || 99));
+        if (!cand.length) return;
+        addPick(s, ctrl, 'Quelle autre créature attaquante (force inférieure) gagne double initiative ?', cand.map((c) => c.id),
+          { op: 'kamizDs', src: me0 ? me0.id : null }, it.key, 0, cand.map((c) => St().cardName(s, c) + ' (' + pt(s, c).p + ')'));
+      }],
       // Sarkhan : devient une copie d'une créature jusqu'à la fin du tour (garde son nom, reste légendaire)
       [/^have cardname become a copy of it until end of turn, except its name is cardname and it['’]s legendary in addition to its other types\.?$/i, () => {
         if (it.dry) return;
@@ -7304,6 +7315,11 @@
         if (s.combat) { s.combat.attackers[cc.id] = o.who; }
         L(s, ch.pid, `§0 arrive engagée et attaque ${pn(s, o.who)} (Zara).`, [cc.key]);
       }
+      return true;
+    }
+    if (o.op === 'kamizDs') { // Kamiz : la créature choisie gagne double initiative
+      const cc = value ? s.cards[value] : null;
+      if (cc) { cc.kwTemp = Object.assign({}, cc.kwTemp, { 'double strike': true }); L(s, ch.pid, `§0 gagne la double initiative (Kamiz).`, [cc.key]); }
       return true;
     }
     if (o.op === 'gitrogLand') { // Gitrog : terrain sacrifié, sinon le monstre l'est
