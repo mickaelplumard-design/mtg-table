@@ -1169,6 +1169,7 @@
   function txtDb(db, c) { let d = db[c.txtKey || c.copyOf || c.key]; if (!d) return d; if (c.txtKey) d = Object.assign({}, d, { text: String(d.text || '').split(d.name).join(db[c.copyOf || c.key] ? db[c.copyOf || c.key].name : d.name) });
     if (c.txtRep && c.txtRep.length) d = Object.assign({}, d, { forge: repWords(d.forge, c.txtRep), text: repWords(d.text, c.txtRep) }); return d; }
   function info(db, c) {
+    if (!db) return EMPTY; // UI sans db (shim) : ne jamais jeter au milieu d'un rendu
     if (!c || !c.key) return EMPTY;
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
@@ -6733,6 +6734,7 @@
   }
   // Opposition Agent : « You control your opponents while they're searching their libraries »
   function oaCtrl(s) {
+    if (!s || !s.db) return null;
     for (const o of bfCards(s)) {
       const t = (info(s.db, o).text || '');
       if (/You control your opponents while they['’]re searching their libraries/i.test(t)) return o.ctrl;

@@ -101,7 +101,7 @@
     const m = me(); if (!m) return null;
     if (m.searching && m.search) return { p: m, other: false };
     if (!V || !MT.Rules || !MT.Rules._fg || !MT.Rules._fg.oaCtrl) return { p: m, other: false };
-    const oa = MT.Rules._fg.oaCtrl(V);
+    const oa = MT.Rules._fg.oaCtrl(Object.assign({}, V, { db: DB })); // la vue n'a pas db : oaCtrl en a besoin
     if (oa && oa === PID) {
       const q = Object.keys(V.players).find((x) => x !== PID && V.players[x] && V.players[x].searching && V.players[x].search);
       if (q) return { p: V.players[q], other: true, pid: q };
