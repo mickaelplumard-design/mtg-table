@@ -2093,5 +2093,38 @@ t('Saw in Half : deux jetons copies à moitié de force et d’endurance', () =>
   return toks.length === 2 && pow.every((x) => x === '2/2') ? true : `jetons=${toks.length}, ${JSON.stringify(pow)}`;
 });
 
+// 159. Persistent Constrictor : l'adversaire perd 1 PV, tu poses un -1/-1
+t('Persistent Constrictor : perte de vie et marqueur -1/-1 sur une créature adverse', () => {
+  const s = H.game(db);
+  const self = H.add(s, 'A', k('Persistent Constrictor'), 'battlefield');
+  const cre = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[self].key, targets: [], ctxPid: 'B' },
+    'you put a -1/-1 counter on up to one target creature they control', s.cards[self]);
+  const pk = (s.choices || []).find((x) => x.kind === 'pick' && x.op && x.op.op === 'constrictor');
+  if (!pk) return 'aucun choix de créature';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: pk.cid, value: cre });
+  const ctr = (s.cards[cre].counters || {})['-1/-1'];
+  return ctr === 1 ? true : `marqueurs -1/-1 = ${ctr}`;
+});
+
+// 160. Auntie Ool : ward payé en blight 2
+t('Auntie Ool : le ward se paie en deux marqueurs -1/-1', () => {
+  const s = H.game(db);
+  const ool = H.add(s, 'A', k('Auntie Ool, Cursewretch'), 'battlefield');
+  const bear = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+  H.act(s, 'B', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: ool }] });
+  const ask = (s.choices || []).find((x) => x.kind === 'ask' && x.op && x.op.op === 'ward');
+  if (!ask) return 'aucune question de ward';
+  H.act(s, 'B', { type: 'choose', cid: ask.cid, answer: true });
+  const pk = (s.choices || []).find((x) => x.op && x.op.op === 'wardBlight');
+  if (!pk) return 'aucun choix de créature pour le blight';
+  H.act(s, 'B', { type: 'choose', cid: pk.cid, value: bear });
+  const ctr = (s.cards[bear].counters || {})['-1/-1'];
+  return ctr === 2 ? true : `marqueurs = ${ctr} (2 attendus)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

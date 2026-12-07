@@ -986,6 +986,7 @@
       else if ((m = l.match(/^Ward—Pay (\d+) life/i))) out.push({ k: 'ward', life: +m[1] });
       else if ((m = l.match(/^Ward—Discard (\d+) cards?/i))) out.push({ k: 'ward', disc: +m[1] });
       else if ((m = l.match(/^Ward—Discard a card/i))) out.push({ k: 'ward', disc: 1 });
+      else if ((m = l.match(/^Ward—Blight (\d+)/i))) out.push({ k: 'ward', blight: +m[1] }); // Auntie Ool : blight 2
       else if ((m = l.match(/^Ward—Sacrifice a (\w+)/i))) out.push({ k: 'ward', sac: m[1] });
       if (/(?:^|, )Convoke(?: \(|,|$)/i.test(l)) out.push({ k: 'convoke' });
       if (/^Improvise(?: \(|$)/i.test(l)) out.push({ k: 'improvise' });
@@ -4574,6 +4575,16 @@
         L(s, q, `${pn(s, q)} crée deux jetons copies de §0, de force et d'endurance réduites de moitié.`, [c.key]);
       }],
       [/^round up each time\.?$/i, () => {}],
+      // Persistent Constrictor : l'adversaire perd 1 PV et tu poses un marqueur -1/-1 sur une de ses créatures
+      [/^(?:they lose (\d+) life and )?you put a (?:-1\/-1 )?counter on up to one target creature they control\.?$/i, (m) => {
+        const q = it.ctxPid; if (!q) return false;
+        if (m[1]) { loseLife(s, q, N(m[1], it)); L(s, q, `${pn(s, q)} perd ${N(m[1], it)} point(s) de vie.`, [], 'life'); }
+        const cre = bfCards(s).filter((c) => c.ctrl === q && isCreature(s.db, c));
+        if (!cre.length) return;
+        const opts = ['none'].concat(cre.map((c) => c.id));
+        addPick(s, ctrl, `Marqueur -1/-1 sur une créature de ${pn(s, q)} ? (facultatif)`, opts, { op: 'constrictor' }, it.key, 0,
+          ['Aucune'].concat(cre.map((c) => St().cardName(s, c))));
+      }],
       // Puppeteer Clique : ramener une carte de créature du cimetière adverse, puis l'exiler à la fin
       [/^put target creature card from an opponent['’]s graveyard onto the battlefield under your control$/, () => {
         const ids = s.order.filter((q) => q !== ctrl).flatMap((q) => s.players[q].zones.graveyard).filter((id) => s.cards[id] && isCreature(s.db, s.cards[id]));
@@ -6789,6 +6800,16 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'wardBlight') { // paiement du ward par blight : N marqueurs -1/-1 sur la créature choisie
+      const cc = value ? s.cards[value] : null;
+      if (cc) { const got = addCtr(s, cc, '-1/-1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} blight : ${got} marqueur(s) -1/-1 sur §0 (protection payée).`, [cc.key]); }
+      return true;
+    }
+    if (o.op === 'constrictor') { // Persistent Constrictor : -1/-1 sur la créature choisie
+      const cc = value && value !== 'none' ? s.cards[value] : null;
+      if (cc) { const got = addCtr(s, cc, '-1/-1', 1); L(s, ch.pid, `${got} marqueur(s) -1/-1 sur §0 (Persistent Constrictor).`, [cc.key]); }
+      return true;
+    }
     if (o.op === 'clique') { // Puppeteer Clique : la carte revient en jeu sous ton contrôle, avec la célérité, exilée à la fin
       const id = value; const cc = s.cards[id]; if (!cc) return true;
       St().moveCard(s, ch.pid, cc.id, { zone: 'battlefield' }, true);
@@ -7160,6 +7181,11 @@
         if (o.disc) { if (!s.players[ch.pid].zones.hand.length) { L(s, ch.pid, `${pn(s, ch.pid)} n'a aucune carte à défausser (ward).`, [], 'sys'); } else { addChoice(s, ch.pid, 'discard', o.disc, null, 'pour la protection (ward) de ' + St().cardName(s, ch.key)); return; } }
         if (o.sac) { const cands = bfCards(s).filter((q) => q.ctrl === ch.pid && isType(s.db, q, o.sac)); if (cands.length) { addChoice(s, ch.pid, 'sacrifice', 1, o.sac, 'pour la protection (ward) de ' + St().cardName(s, ch.key)); return; } L(s, ch.pid, `${pn(s, ch.pid)} n'a rien à sacrifier (ward).`, [], 'sys'); }
         if (o.life) { loseLife(s, ch.pid, o.life); paidLife(s, ch.pid, o.life); L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.life} PV (protection de §0).`, [ch.key], 'life'); return; }
+        if (o.blight) { // Ward—Blight N : N marqueurs -1/-1 sur une créature du joueur qui cible
+          const cre = bfCards(s).filter((q) => q.ctrl === ch.pid && isCreature(s.db, q));
+          if (cre.length) { addPick(s, ch.pid, `Blight ${o.blight} : mets ${o.blight} marqueur(s) -1/-1 sur une de tes créatures (protection de ${St().cardName(s, ch.key)}).`, cre.map((q) => q.id), { op: 'wardBlight', n: o.blight }, ch.key, 0, cre.map((q) => St().cardName(s, q))); return; }
+          L(s, ch.pid, `${pn(s, ch.pid)} n'a aucune créature pour payer le blight (ward).`, [], 'sys');
+        }
         if (o.cost) {
           const plan = planPay(s, ch.pid, o.cost, 0, 0);
           if (plan.ok) { const paid = execPay(s, ch.pid, plan); L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.cost} pour la protection de §0${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [ch.key]); return; }
@@ -8355,8 +8381,8 @@
           fire(s, 'targeted', { card: s.cards[x.id], spell: it.kind === 'spell', pid: it.ctrl, other: s.cards[it.cardId] || (it.srcId && s.cards[it.srcId]) || null });
           if (it.kind === 'spell' && !it.firedHero) { it.firedHero = true; fire(s, 'F:SpellCastT', { pid: it.ctrl, item: it, card: s.cards[it.cardId], tids: it.targets.map((y) => y.id).filter(Boolean) }); }
           // Protection (ward) : payer, sinon le sort / la capacité est contrecarré(e)
-          const tc = s.cards[x.id]; const wd = tc.ctrl !== it.ctrl && (info(s.db, tc).rmods.find((m) => m.k === 'ward') || fgWard(s, tc));
-          if (wd) { const wl = wd.life ? wd.life + ' PV' : wd.disc ? 'défausser ' + wd.disc + ' carte(s)' : wd.sac ? 'sacrifier un ' + wd.sac : wd.cost; addAsk(s, it.ctrl, `${St().cardName(s, tc)} a la protection (ward ${wl}) : accepter de ${wl} ? Sinon ${it.kind === 'spell' ? 'ton sort' : 'ta capacité'} est contrecarré(e).`, { op: 'ward', sid: it.sid, cost: wd.cost, life: wd.life, disc: wd.disc, sac: wd.sac, id: tc.id }, tc.key); }
+          const tc = s.cards[x.id];          const wd = tc.ctrl !== it.ctrl && (info(s.db, tc).rmods.find((m) => m.k === 'ward') || fgWard(s, tc));
+          if (wd) { const wl = wd.life ? wd.life + ' PV' : wd.disc ? 'défausser ' + wd.disc + ' carte(s)' : wd.sac ? 'sacrifier un ' + wd.sac : wd.blight ? 'blight ' + wd.blight : wd.cost; addAsk(s, it.ctrl, `${St().cardName(s, tc)} a la protection (ward ${wl}) : accepter de ${wl} ? Sinon ${it.kind === 'spell' ? 'ton sort' : 'ta capacité'} est contrecarré(e).`, { op: 'ward', sid: it.sid, cost: wd.cost, life: wd.life, disc: wd.disc, sac: wd.sac, blight: wd.blight, id: tc.id }, tc.key); }
         }
         return true;
       }
