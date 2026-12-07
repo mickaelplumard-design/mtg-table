@@ -3659,5 +3659,43 @@ t('Zara, Renegade Recruiter : créature volée en attaque, rendue en fin de tour
   return s.players.B.zones.hand.includes(bear) ? true : 'la créature n’est pas revenue en main à la fin du tour';
 });
 
+// 260. « You may have CARDNAME enter as a copy » (K:ETBReplacement:Copy) — chemin Forge
+t('Clever Impersonator : copie choisie à l’arrivée (script Forge)', () => {
+  const s = H.game(db);
+  const b = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const x = H.add(s, 'A', k('Clever Impersonator'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: x, free: true });
+  let ch = null;
+  for (let i = 0; i < 15 && !ch; i++) { ch = (s.choices || [])[0] || null; if (!ch) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); }
+  if (!ch) return 'aucun choix de copie proposé';
+  const val = (ch.options || []).includes(b) ? b : (ch.options || []).filter((v) => v !== 'none')[0];
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: val });
+  if (!s.cards[x] || s.cards[x].copyOf !== k('Grizzly Bears')) return 'la carte n’est pas devenue une copie';
+  return /Bear/.test(MT.Rules.info(s.db, s.cards[x]).type) ? true : 'type de la copie : ' + MT.Rules.info(s.db, s.cards[x]).type;
+});
+
+// 261. « exile target … until CARDNAME leaves the battlefield » (Duration$ UntilHostLeavesPlay)
+t('Banishing Light : exil puis retour au départ de l’enchantement', () => {
+  const s = H.game(db);
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const bl = H.add(s, 'A', k('Banishing Light'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: bl, free: true });
+  for (let i = 0; i < 15; i++) {
+    const ch = (s.choices || [])[0];
+    if (ch) { MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: (ch.options || [])[0] }); continue; }
+    const it = (s.stack || [])[0];
+    if (it && !(it.targets || []).length) { MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] }); continue; }
+    if (!s.stack.length) break;
+    MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  H.resolve(s);
+  if (!s.players.B.zones.exile.includes(bear)) return 'la créature n’est pas exilée';
+  if (!((s.cards[bl] || {}).linkedExile || []).includes(bear)) return 'l’exil n’est pas lié au départ de l’enchantement';
+  MT.State._.moveCard(s, 'A', bl, { zone: 'graveyard' }, true);
+  return s.players.B.zones.battlefield.includes(bear) ? true : 'la créature n’est pas revenue';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

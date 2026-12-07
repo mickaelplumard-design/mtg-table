@@ -1199,7 +1199,7 @@
   // Mot remplacé dans un texte (« replacing all instances of one creature type with Vampire ») : singulier et pluriel
   function repWords(str, reps) { let x = String(str || ''); for (const r of reps || []) x = x.replace(new RegExp('\\b' + r.from + '(s?)\\b', 'g'), (m0, pl) => r.to + pl); return x; }
   // Fiche de carte servant aux capacités (texte et script Forge) : boîte de texte échangée, mots remplacés
-  function txtDb(db, c) { let d = db[c.txtKey || c.copyOf || c.key]; if (!d) return d; if (c.txtKey) d = Object.assign({}, d, { text: String(d.text || '').split(d.name).join(db[c.copyOf || c.key] ? db[c.copyOf || c.key].name : d.name) });
+  function txtDb(db, c) { let d = db[c.txtKey || c.copyOf || c.key]; if (!d) return d; if (c.copyTypes) d = Object.assign({}, d, { type: String(d.type || '').trim() + ' ' + c.copyTypes }); if (c.txtKey) d = Object.assign({}, d, { text: String(d.text || '').split(d.name).join(db[c.copyOf || c.key] ? db[c.copyOf || c.key].name : d.name) });
     if (c.txtRep && c.txtRep.length) d = Object.assign({}, d, { forge: repWords(d.forge, c.txtRep), text: repWords(d.text, c.txtRep) }); return d; }
   function info(db, c) {
     if (!db) return EMPTY; // UI sans db (shim) : ne jamais jeter au milieu d'un rendu
@@ -1207,10 +1207,14 @@
     if (c.faceDown && c.fdForest) return { type: 'Land — Forest', typeFr: 'Terrain — Forêt', name: '', text: '', power: '', toughness: '', kw: {}, trig: [], acts: [], statics: [], rmods: [] }; // Yedora
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
-    const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
+    const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.copyTypes ? '#ct' + c.copyTypes : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
     const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '') + (c.grantTxt && c.grantTxt.length ? '#g' + c.grantTxt.join('|') : '') + (c.grantTmp && c.grantTmp.length ? '#t' + c.grantTmp.join('|') : '');
     if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
+    if (c.copyTypes) { // copie qui « est aussi un artefact » (Phyrexian Metamorph) : type avant le tiret
+      const t0 = String(f.type || ''); const pi = t0.indexOf(' — ');
+      f.type = pi > 0 ? t0.slice(0, pi).trim() + ' ' + c.copyTypes + t0.slice(pi) : t0.trim() + ' ' + c.copyTypes;
+    }
     const dt = (c.txtKey || (c.txtRep && c.txtRep.length)) ? txtDb(db, c) : null; // 612 : texte changé (le nom, le type et la force restent ceux de la carte)
     if (dt) { if (c.txtKey) f.text = dt.text; else f.text = repWords(f.text, c.txtRep); if (c.txtRep && c.txtRep.length) f.type = repWords(f.type, c.txtRep); }
     if (c.grantTxt && c.grantTxt.length) f.text = String(f.text || '') + '\n' + c.grantTxt.join('\n'); // capacités octroyées (« has "…" »)
@@ -3253,10 +3257,10 @@
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed'],
-    ChangeZone: ['AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
+    ChangeZone: ['AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid'],
-    Tap: [], Untap: ['UntapType', 'UntapExactly', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered'], Cleanup: ['ClearRemembered'],
+    Tap: ['ETB', 'Defined'], Untap: ['UntapType', 'UntapExactly', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'RememberFound', 'MinTotalCMC', 'RememberRevealed',
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
@@ -3269,7 +3273,7 @@
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
-    ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords'],
+    ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic'],
     Effect: ['Triggers', 'StaticAbilities', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
@@ -3971,9 +3975,18 @@
           if (x.cardId) s.lastCountered = { pid: ctrl, cardId: x.cardId };
           fire(s, 'F:Countered', { card: s.cards[x.cardId || x.srcId], pid: ctrl, spell: x.kind === 'spell' });
         } break;
-        case 'Cleanup': if (p.ClearRemembered) me.fgMem = []; break;
+        case 'Cleanup':
+          if (p.ClearRemembered) me.fgMem = [];
+          if (p.ClearChosenCard === 'True') { (cardOf(me.id) || me).chosenCards = []; } // Kamiz : la carte choisie n'est plus retenue
+          break;
         case 'ChangeZone': case 'ChangeZoneAll': {
           const from = ZN[p.Origin], to = ZN[p.Destination];
+          // « exile target … until CARDNAME leaves the battlefield » (Banishing Light, Ossification, Grasp of Fate)
+          if (api === 'ChangeZone' && p.Duration === 'UntilHostLeavesPlay' && to === 'exile' && (it.targets || []).length) {
+            const tg = (it.targets || []).map((x) => s.cards[x.id]).filter((c) => c && zoneOf(s, c.id) === 'battlefield');
+            for (const c of tg) { St().moveCard(s, ctrl, c.id, { zone: 'exile' }, true); (me.linkedExile = me.linkedExile || []).push(c.id); L(s, ctrl, `§0 est exilé(e) jusqu’au départ de §1 du champ de bataille.`, [c.key, me.key]); }
+            if (tg.length) break;
+          }
           // « Defined$ TriggeredCard » : la carte du déclencheur (Tergrid : un permanent adverse sacrifié qui revient sous ton contrôle)
           if (api === 'ChangeZone' && /^TriggeredCard/.test(String(p.Defined || '')) && to === 'battlefield' && it.ctxId && s.cards[it.ctxId]) {
             const cc = s.cards[it.ctxId];
@@ -4070,7 +4083,11 @@
               if (p.WithCountersType) addCtr(s, c, FG_CTR[p.WithCountersType] || p.WithCountersType.toLowerCase(), p.WithCountersAmount ? amt('WithCountersAmount') : 1);
             }
             else if (to === 'library') { St().moveCard(s, ctrl, c.id, { zone: 'library', pos: p.LibraryPosition === '-1' ? 'bottom' : null }, true); if (p.Shuffle === 'True' && api === 'ChangeZone') St().shuffleLib(s, c.owner); }
-            else { St().moveCard(s, ctrl, c.id, { zone: to }, true); if (to === 'exile' && p.ExileFaceDown === 'True') c.faceDown = true; }
+            else {
+              St().moveCard(s, ctrl, c.id, { zone: to }, true); if (to === 'exile' && p.ExileFaceDown === 'True') c.faceDown = true;
+              // « … until CARDNAME leaves the battlefield » (Banishing Light, Ossification) : la carte exilée revient au départ de la source
+              if (to === 'exile' && p.Duration === 'UntilHostLeavesPlay' && me && zoneOf(s, me.id) === 'battlefield') (me.linkedExile = me.linkedExile || []).push(c.id);
+            }
             if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(c.id);
             const FR = { battlefield: 'arrive sur le champ de bataille', graveyard: 'va au cimetière', hand: 'retourne dans la main de son propriétaire', library: 'va dans la bibliothèque de son propriétaire', exile: 'est exilé(e)' };
             L(s, ctrl, `§1 ${FR[to]} (§0).`, [me.key, c.key]);
@@ -6233,7 +6250,12 @@
         const T = { creatures: 'Creature', artifacts: 'Artifact', enchantments: 'Enchantment', lands: 'Land', planeswalkers: 'Planeswalker' }[m[1]];
         for (const c of bfCards(s)) if (T ? isType(s.db, c, T) : m[1] === 'permanents' || !isType(s.db, c, 'Land')) destroy(s, c.id, ctrl);
       }],
-      [/^exile (?:another )?target .+$/, () => { const c = tCard(); if (!c) return false; St().moveCard(s, ctrl, c.id, { zone: 'exile' }); lastEx = [c.id]; }],
+      [/^exile (?:another )?target .+$/, () => {
+        const c = tCard(); if (!c) return false;
+        St().moveCard(s, ctrl, c.id, { zone: 'exile' }); lastEx = [c.id];
+        // « … until CARDNAME leaves the battlefield » (Banishing Light, Ossification) : la carte revient au départ de la source
+        if (/until (?:CARDNAME|this \w+) leaves the battlefield/i.test(String(text || ''))) { const sr = self() || (src && s.cards[src.id]); if (sr) (sr.linkedExile = sr.linkedExile || []).push(c.id); }
+      }],
       // « Exile the top card of your library / of that player's library » (Ragavan, Prosper, Siège de l'avant-poste…)
       [/^exile the top (card|NW cards) of (your|that player's|target player's|target opponent's|each player's|each opponent's|defending player's|their) library(?: face down)?$/, (m) => {
         const who = m[m.length - 1]; const n = m[1] === 'card' ? 1 : N(m[2], it);
@@ -7420,6 +7442,24 @@
     // Lancée par suspension : la créature a la célérité (702.62a)
     if (c.suspHaste) { c.suspHaste = false; if (from === 'stack') c.permKw = Object.assign({}, c.permKw, { haste: true }); }
     const i = info(s.db, c);
+    { // « You may have CARDNAME enter as a copy of … » par le script Forge (K:ETBReplacement:Copy:<SVar>:Optional)
+      const fcp = s.phase === 'game' && !c.copyPending ? /^K:ETBReplacement:Copy:(\w+)(?::(\w+))?$/m.exec(String((s.db[c.key] || {}).forge || '')) : null;
+      if (fcp) {
+        const sc2 = fgScript(s.db[c.copyOf || c.key], i.name);
+        const b = sc2 && sc2.svar[fcp[1]] ? fgParams(sc2.svar[fcp[1]]) : null;
+        const cands = b && b.Choices ? bfCards(s).filter((o) => o.id !== c.id && fgValid(s, c, b.Choices, { card: o })) : [];
+        if (cands.length) {
+          c.copyPending = true;
+          const ex = [];
+          if (b.NonLegendary === 'True') ex.push("it isn't legendary");
+          if (b.AddKeywords) ex.push('it has ' + String(b.AddKeywords).split(' & ').join(' and ').toLowerCase());
+          if (b.Duration === 'UntilEndOfTurn') ex.push('until end of turn');
+          addPick(s, c.ctrl, `${St().cardName(s, c)} : copier quel permanent ?`, cands.map((o) => o.id).concat('none'),
+            { op: 'copyEnter', id: c.id, except: ex.join(', '), extra: '', addTypes: b.AddTypes || '' }, c.key, null,
+            cands.map((o) => `${St().cardName(s, o)} (${pn(s, o.ctrl)})`).concat('Ne rien copier'));
+        }
+      }
+    }
     // « You may have CARDNAME enter as a copy of any creature on the battlefield[, except …] » (Clone, Mur d'identité volée…)
     // « … as a copy of a creature or planeswalker you control, except … and it isn't legendary » (Spark Double)
     const cp = s.phase === 'game' && i.text.match(/You may have CARDNAME enter(?: the battlefield)? as a copy of (?:any|an?) (creature|artifact|enchantment|permanent|land|planeswalker)((?: or (?:an? )?(?:creature|artifact|enchantment|land|planeswalker))*)(?: [a-z ]+?)?( you control| an opponent controls| your opponents control)?(?: on the battlefield)?(?:, except ([^.]+))?\.\s*(When you do, [^.]+\.)?/i);
@@ -8109,6 +8149,7 @@
       if (value === 'none') { L(s, ch.pid, `§0 n'en copie aucune.`, [c.key]); return true; }
       const t = s.cards[value]; if (!t || zoneOf(s, t.id) !== 'battlefield') return false;
       c.copyOf = t.copyOf || t.key;
+      if (o.addTypes) c.copyTypes = String(o.addTypes).split(' & ').join(' '); // « c'est aussi un artefact »
       if (/has defender/i.test(o.except || '')) c.permKw = Object.assign({}, c.permKw, { defender: true });
       if (/isn't legendary|not legendary/i.test(o.except || '')) c.nonLeg = true;
       if (/\bhas haste\b/i.test(o.except || '')) c.permKw = Object.assign({}, c.permKw, { haste: true });
