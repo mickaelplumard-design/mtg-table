@@ -2031,6 +2031,11 @@
   const PTYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle'];
   // Capacité « pour chaque adversaire » : la cible doit être contrôlée par cet adversaire
   const ownerTOk = (s, it, t) => !it.tOwner || !t || !t.id || (s.cards[t.id] || {}).ctrl === it.tOwner;
+  // Type d'une carte ramené en anglais minuscule, accents retirés (« Créature — Guerrier » → « creature ... »)
+  const normTy = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/artefacts?/g, 'artifact').replace(/creatures?/g, 'creature').replace(/enchantements?/g, 'enchantment')
+    .replace(/terrains?/g, 'land').replace(/ephemeres?/g, 'instant').replace(/rituels?/g, 'sorcery')
+    .replace(/batailles?/g, 'battle').replace(/planeswalkers?/g, 'planeswalker');
   function targetLegal(s, text, x) {
     const descs = [...String(text || '').matchAll(/\b(any target|target (?:[a-z]+, )+(?:or|and\/or|and) [a-z]+|target [^.,;:]*)/gi)].map((m) => m[1].toLowerCase().split(/\b(?:that|with|you|an opponent|to|from|on|in|and|it|this|among|which|whose|if|sacrifices?|discards?|loses?|gains?|draws?|mills?|reveals?|exiles?|creates?|searches|shuffles|chooses|may)\b/)[0]);
     if (!descs.length) return true;
@@ -2038,12 +2043,15 @@
       if (/any target/.test(d)) return x.pid || (x.id && /\b(Creature|Planeswalker|Battle)\b/.test(info(s.db, s.cards[x.id]).type));
       if (/\b(spell|ability|card|cards)\b/.test(d)) return true; // pile / cimetière : pas vérifié ici
       const wantsPlayer = /\b(player|opponent)\b/.test(d);
-      const types = PTYPES.filter((t) => new RegExp('\\b(?<!non)' + t + 's?\\b').test(d));
+      const types = PTYPES.filter((t) => new RegExp('\\b(?<!non)' + t.toLowerCase() + 's?\\b').test(d));
       const perm = /\bpermanents?\b/.test(d);
       if (!types.length && !perm) return wantsPlayer ? !!x.pid : true; // « target opponent » : un joueur ; descripteur inconnu (type de créature seul…) : accepté
       if (x.pid) return wantsPlayer;
-      const c = s.cards[x.id]; if (!c) return false; const ty = (c.faceDown ? 'Creature' : info(s.db, c).type).toLowerCase();
-      const isPerm = PTYPES.some((t) => ty.includes(t));
+      const c = s.cards[x.id]; if (!c) return false;
+      // Type normalisé en anglais : la base du site peut renvoyer les types en français (« Créature », « Artefact »…),
+      // auquel cas aucune comparaison ne correspondait et le sort n'avait jamais de cible.
+      const ty = normTy(c.faceDown ? 'Creature' : info(s.db, c).type);
+      const isPerm = PTYPES.some((t) => ty.includes(t.toLowerCase()));
       if (!isPerm) return false;
       for (const t of PTYPES) if (new RegExp('\\bnon' + t + '\\b').test(d) && ty.includes(t)) return false;
       return perm || types.some((t) => ty.includes(t));

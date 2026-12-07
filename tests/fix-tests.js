@@ -3083,5 +3083,18 @@ t('Face cachée : créature incolore (marqueur de Vannifar)', () => {
   return a === 1 && b === 0 ? true : `face cachée=${a}, colorée=${b}`;
 });
 
+// 231. Cible légale quand la base renvoie les types en français
+t('Cible légale avec type français (Putréfier)', () => {
+  const K = 'test:frtype';
+  db[K] = { key: K, name: 'Bête test', type: 'Créature — Guerrier', cost: '{1}{G}', power: '2', toughness: '2', colors: 'G', cmc: 2, text: '' };
+  const s = H.game(db);
+  const cre = H.add(s, 'A', K, 'battlefield');
+  const put = H.add(s, 'A', k('Forest'), 'hand');
+  const txt = "Destroy target artifact or creature. It can't be regenerated.";
+  s.stack = [{ sid: 's1', cardId: put, srcId: put, text: txt, tText: txt, op: 'destroy', ctrl: 'A', name: 'Putréfier' }];
+  const c = MT.Rules.tgtCands(s, 'A', 's1').filter((x) => x.id === cre);
+  return c.length === 1 ? true : `candidats=${JSON.stringify(MT.Rules.tgtCands(s, 'A', 's1'))}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
