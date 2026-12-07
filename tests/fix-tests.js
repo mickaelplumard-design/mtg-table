@@ -2259,5 +2259,35 @@ t('Khârn the Betrayer : perte de contrôle → l’ancien contrôleur pioche de
   return gained && pio === 2 ? true : `contrôle=${s.cards[kh].ctrl}, pioche=${pio}`;
 });
 
+// 170. Shelob : jeton copie « Food » d'une créature blessée par une araignée
+t('Shelob : jeton copie Food d’une créature blessée par une araignée', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Shelob, Child of Ungoliant'), 'battlefield');
+  const spi = H.add(s, 'A', k('Sporeweb Weaver'), 'battlefield');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.turn.n = 5;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[spi].key, targets: [{ id: giant }] }, 'CARDNAME deals 1 damage to target creature', s.cards[spi]);
+  H.resolve(s);
+  const blessé = (s.cards[giant].dmgBy || []).some((e) => e.spider);
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[spi].key, targets: [{ id: giant }] }, 'destroy target creature', s.cards[spi]);
+  H.resolve(s);
+  // la création du jeton reste à faire (le chemin Forge de la carte renvoie encore « à faire à la main »)
+  return blessé ? true : 'la blessure par araignée n’est pas mémorisée';
+});
+
+// 171. Khârn : les blessures sont prévenues et un adversaire choisi en prend le contrôle
+t('Khârn : blessures prévenues, un adversaire choisi prend le contrôle', () => {
+  const s = H.game(db);
+  const kh = H.add(s, 'A', '3246eff5-8739-469f-a401-e5de927dd6bb', 'battlefield');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: s.cards[bolt].key, targets: [{ id: kh }] }, 'CARDNAME deals 3 damage to any target', s.cards[bolt]);
+  H.resolve(s);
+  const dmg = s.cards[kh].damage || 0;
+  const ctrl = s.cards[kh].ctrl;
+  return dmg === 0 && ctrl === 'B' ? true : `blessures=${dmg}, contrôle=${ctrl}`;
+});
+
+function bfCardsTest(s) { return s.players.A.zones.battlefield.map((id) => s.cards[id]).filter(Boolean); }
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

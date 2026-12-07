@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1669,
-  "pct": 95.5,
+  "okInDecks": 1671,
+  "pct": 95.6,
   "uniq": 1073,
-  "uniqOk": 995,
-  "pctUniq": 92.7,
-  "issues": 110
+  "uniqOk": 997,
+  "pctUniq": 92.9,
+  "issues": 108
  },
  "list": [
   {
@@ -44,13 +44,6 @@
    "cards": "Alexios, Deimos of Kosmos",
    "nCards": 1,
    "ex": "O CARDNAME attacks each combat if able, can't be sacrificed, and can't attack its owner."
-  },
-  {
-   "k": "O The Betrayer — If damage would be dealt to CARDNAME, prevent that damage and an opponent of your choice gains control of it.",
-   "decks": 1,
-   "cards": "Khârn the Betrayer",
-   "nCards": 1,
-   "ex": "O The Betrayer — If damage would be dealt to CARDNAME, prevent that damage and an opponent of your choice gains control of it."
   },
   {
    "k": "M exile cards from the top of your library until you exile cards with total mana value N or greater",
@@ -583,13 +576,6 @@
    "cards": "Ripples of Undeath",
    "nCards": 1,
    "ex": "M [déclencheur] put a card from among those cards into your hand"
-  },
-  {
-   "k": "T Whenever another creature dealt damage this turn by a Spider you controlled dies, create a token that's a copy of that creature, except it",
-   "decks": 1,
-   "cards": "Shelob, Child of Ungoliant",
-   "nCards": 1,
-   "ex": "T Whenever another creature dealt damage this turn by a Spider you controlled dies, create a token that's a copy of that creature, except it's a Food artifact with \"{2}, {T}, Sacrifice CARDNAME: You gain 3 life,\" and it loses all other card types."
   },
   {
    "k": "O As long as CARDNAME is paired with another creature, each of those creatures has \"When CARDNAME dies, draw cards equal to its power.\"",

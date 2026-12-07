@@ -189,6 +189,8 @@
       else if (/^whenever you draw (a|one or more) cards?/.test(cond)) evs.push('youdraw');
       if (/^whenever you gain life/.test(cond)) evs.push('gainlife');
       if (/^whenever an opponent discards a card/.test(cond)) evs.push('oppdiscard');
+      // « Whenever another creature dealt damage this turn by a Spider you controlled dies » (Shelob)
+      if (/^whenever another creature dealt damage this turn by a spider you controlled dies/i.test(cond)) { evs.push('dies'); f.shelob = true; }
       // « When you lose control of CARDNAME » (Khârn the Betrayer)
       if (/^when you lose control of cardname/i.test(cond)) { evs.push('ctrlLost'); f.self = true; }
       // « Whenever a player attacks one of your opponents, if that opponent has more life than another of your opponents » (Breena)
@@ -993,6 +995,7 @@
       else if ((m = l.match(/^Ward—Blight (\d+)/i))) out.push({ k: 'ward', blight: +m[1] }); // Auntie Ool : blight 2
       if (/^If a creature an opponent controls would die, instead exile it and put a hit counter on it\.?$/i.test(l)) out.push({ k: 'dieExile' }); // Ravenloft Adventurer
       if (/^only your opponents may activate this ability(?: and only as a sorcery)?\.?$/i.test(l)) out.push({ k: 'oppOnly' }); // Oft-Nabbed Goat (mesure)
+      if (/if damage would be dealt to cardname, prevent that damage and an opponent of your choice gains control of it/i.test(l)) out.push({ k: 'dmgCtrl' }); // Khârn, The Betrayer
       else if ((m = l.match(/^Ward—Sacrifice a (\w+)/i))) out.push({ k: 'ward', sac: m[1] });
       if (/(?:^|, )Convoke(?: \(|,|$)/i.test(l)) out.push({ k: 'convoke' });
       if (/^Improvise(?: \(|$)/i.test(l)) out.push({ k: 'improvise' });
@@ -2710,6 +2713,15 @@
       } else if (kw.infect || kw.wither || (src && fgStat(s, 'WitherDamage', { card: src }))) {
         if (!fgStat(s, 'CantPutCounter', { card: c }) && !fgStat(s, 'CantPutCounter', { card: c, ctr: 'M1M1' })) c.counters['-1/-1'] = (c.counters['-1/-1'] || 0) + n;
       } else {
+        // Khârn, « The Betrayer » : les blessures sont prévenues et un adversaire choisi en prend le contrôle
+        if (!noPrev && info(s.db, c).rmods.some((m) => m.k === 'dmgCtrl')) {
+          L(s, c.ctrl, `Les blessures infligées à §0 sont prévenues ; un adversaire de ton choix en prend le contrôle.`, [c.key]);
+          const opps = living(s).filter((q) => q !== c.ctrl);
+          if (opps.length) addPick(s, c.ctrl, `Qui prend le contrôle de ${St().cardName(s, c)} ?`, opps, { op: 'kharnGive', card: c.id }, c.key, 0, opps.map((q) => pn(s, q)));
+          return prev();
+        }
+        // Shelob : noter la source des blessures de ce tour (araignée ou non)
+        c.dmgBy = (c.dmgBy || []).concat([{ srcId: src ? src.id : null, ctrl: srcCtrl, spider: !!(src && /\bSpider\b/.test(info(s.db, src).type)), turn: s.turn ? s.turn.n : 0 }]);
         c.damage = (c.damage || 0) + n;
         if (kw.deathtouch) c.dt = true;
       }
@@ -2862,6 +2874,11 @@
     }
     if (nonLeg) { data.type = String(d.type || '').replace(/\bLegendary\s+/g, ''); data.typeFr = String(d.typeFr || '').replace(/\s*légendaire/gi, ''); }
     if (!/^Token\b/.test(data.type || '')) { data.type = 'Token ' + (data.type || ''); }
+    if (/is a Food artifact/i.test(except)) { // Shelob : jeton copie « except it's a Food artifact »
+      data.type = /loses all other card types/i.test(except) ? 'Token Artifact Food' : String(data.type || '').replace(/\bArtifact\b/, '').trim() + ' Artifact Food';
+      data.text = ((data.text || '') + '\n{2}, {T}, Sacrifice this artifact: You gain 3 life.').trim();
+      data.key = key + ':food'; s.db[data.key] = data;
+    }
     const before = s.players[pid].zones.battlefield.length;
     makeTokens(s, pid, data, n);
     const ids = s.players[pid].zones.battlefield.slice(before);
@@ -4651,6 +4668,14 @@
         if (!cre.length) return;
         addPick(s, ctrl, `Mets ${n} marqueur(s) +1/+1 sur une de tes créatures (Breena).`, cre.map((c) => c.id), { op: 'breena', n }, it.key, 0, cre.map((c) => St().cardName(s, c)));
       }],
+      // Shelob : « create a token that's a copy of that creature, except it's a Food artifact »
+      [/^(?:and )?it loses all other card types\.?$/i, () => {}], // Shelob : déjà appliqué lors de la création du jeton copie
+      [/create a token that['’]s a copy of that creature, except it['’]s a Food artifact/i, () => {
+        if (it.dry) return; // en mode vérification, la carte mourante n'existe pas encore
+        const o = it.ctxId ? s.cards[it.ctxId] : null; if (!o) return false;
+        const ids = copyToken(s, ctrl, o, 1, "it's a Food artifact and it loses all other card types");
+        if (ids.length) L(s, ctrl, `Jeton copie de §0, artefact Food (Shelob).`, [o.key]);
+      }],
       // restriction d'activation (appliquée au moment d'activer) : reconnue ici pour la mesure
       [/^only your opponents may activate this ability(?: and only as a sorcery)?\.?$/i, () => {}],
       // « put a -1/-1 counter on it » (Oft-Nabbed Goat) : marqueur sur la carte du déclencheur / la cible
@@ -6352,9 +6377,9 @@
     if (ev === 'youAttack') fire(s, 'F:AttackersDeclared', ctx);
     const SELF = { etb: 1, dies: 1, attacks: 1, blocks: 1, blocked: 1, mutates: 1, cdmg: 1, targeted: 1 };
     let cands = SELF[ev] ? (ctx.card ? [ctx.card] : []) : bfCards(s);
-    if ((ev === 'attacks' || ev === 'blocks') && ctx.card) for (const o of bfCards(s)) {
+    if ((ev === 'attacks' || ev === 'blocks' || ev === 'dies') && ctx.card) for (const o of bfCards(s)) {
       if (o === ctx.card || cands.includes(o)) continue;
-      if (info(s.db, o).trig.some((t) => t.ev === ev && t.f && (t.f.oppCtl || t.f.breena))) cands = cands.concat([o]);
+      if (info(s.db, o).trig.some((t) => t.ev === ev && t.f && (t.f.oppCtl || t.f.breena || t.f.shelob))) cands = cands.concat([o]);
     }
     // « Whenever a Dragon you control / a creature an opponent controls becomes the target … » : le porteur du déclencheur n'est pas la cible
     if (ev === 'targeted' && ctx.card) for (const o of bfCards(s)) {
@@ -6468,6 +6493,11 @@
       case 'counterOnAny': return !!ctx.card;
       case 'selfDiscard': return !!ctx.pid && ctx.pid === c.ctrl;
       case 'attackedP': return !!(c.enchPlayer && ctx.pid && c.enchPlayer === ctx.pid);
+      case 'dies': {
+        if (!f.shelob) return true; // comportement inchangé pour les déclencheurs « quand il meurt »
+        const o = ctx.card; if (!o || o.id === c.id) return false; // « another creature »
+        return (o.dmgBy || []).some((e) => e.spider && e.ctrl === c.ctrl && (!s.turn || e.turn === s.turn.n));
+      }
       case 'ctrlLost': return !ctx.pid || ctx.pid === c.ctrl;
       case 'attacks': { // « Whenever a creature an opponent controls attacks … if you're the defending player » (Kazuul)
         const o = ctx.card;
@@ -6948,6 +6978,11 @@
     if (o.op === 'wardBlight') { // paiement du ward par blight : N marqueurs -1/-1 sur la créature choisie
       const cc = value ? s.cards[value] : null;
       if (cc) { const got = addCtr(s, cc, '-1/-1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} blight : ${got} marqueur(s) -1/-1 sur §0 (protection payée).`, [cc.key]); }
+      return true;
+    }
+    if (o.op === 'kharnGive') { // Khârn : l'adversaire choisi en prend le contrôle
+      const cc = s.cards[o.card]; const q = value;
+      if (cc && q && s.players[q]) { const old = cc.ctrl; if (old && old !== q) fire(s, 'ctrlLost', { card: cc, pid: old }); cc.ctrl = q; L(s, q, `${pn(s, q)} prend le contrôle de §0 (Khârn).`, [cc.key]); }
       return true;
     }
     if (o.op === 'breena') { // deux marqueurs +1/+1 sur la créature choisie
