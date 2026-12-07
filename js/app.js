@@ -645,7 +645,11 @@
   //  - pendant un combat, les attaquants passent en première ligne et les bloqueurs se placent en face.
   let combatPos = null, combatPosKey = '';
   const blocksOf = (cb, bid) => (cb && cb.blockers[bid] ? [cb.blockers[bid], ...((cb.extra || {})[bid] || [])] : []);
+  // Pendant un combat, on ne déplace plus les permanents : le plateau reste stable.
+  // Les attaquants sont signalés par le liseré et la flèche ; les bloqueurs par leur liseré.
+  const COMBAT_REFLOW = false;
   function computeCombatPos() {
+    if (!COMBAT_REFLOW) { combatPosKey = ''; return (combatPos = null); }
     const cb = V.combat; if (!cb || !cb.attackers) { combatPosKey = ''; return (combatPos = null); }
     const key = JSON.stringify([cb.attackers, cb.blockers, cb.extra]);
     if (key === combatPosKey) return combatPos;
