@@ -3465,5 +3465,21 @@ t('Sunfall : exile les créatures et incube autant de marqueurs', () => {
   return ctr === 2 ? true : ctr + ' marqueur(s) sur l’incubateur (2 attendus)';
 });
 
+// 249. Crypt Rats : X blessures à chaque créature et à chaque joueur (capacité activée)
+t('Crypt Rats : X blessures à chaque créature et à chaque joueur', () => {
+  const s = H.game(db);
+  const cr = H.add(s, 'A', k('Crypt Rats'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 3; i++) H.act(s, 'A', { type: 'tapMana', id: H.add(s, 'A', k('Swamp'), 'battlefield') });
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: cr, idx: 0, x: 2 });
+  if (!s.stack.length) return 'l’aptitude n’est pas allée sur la pile';
+  H.resolve(s);
+  const a = s.players.A.life, b = s.players.B.life;
+  if (a !== 18 || b !== 18) return `vies ${a}/${b} (18/18 attendues)`;
+  if (H.zone(s, foe) !== 'graveyard') return 'la créature adverse n’est pas morte';
+  return H.zone(s, cr) === 'graveyard' ? true : 'Crypt Rats n’a pas été sacrifié (coût)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

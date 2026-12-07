@@ -6089,6 +6089,15 @@
       // « Whenever an opponent draws a card, ~ deals 1 damage to them » (Razorkin Needlehead) : le joueur du déclencheur
       [/^(?:CARDNAME )?deals? NW damage to (?:them|that player)$/, (m) => { const q = it.ctxPid; if (!q || !s.players[q]) return false; dealDamage(s, src, ctrl, { pid: q }, N(m[1], it)); }],
       [/^(?:CARDNAME )?deals? NW damage to each player$/, (m) => { for (const q of living(s)) dealDamage(s, src, ctrl, { pid: q }, N(m[1], it)); }],
+      // Crypt Rats : « CARDNAME deals X damage to each creature and each player. » (le texte continue par
+      // « Spend only black mana on X. » — d'où la fin ouverte). Marquer l'effet comme compris suffit :
+      // le script Forge (DamageAll) prend ensuite la main.
+      [/^(?:CARDNAME )?deals? (X|NW) damage to each creature and each player\b/i, (m) => {
+        const n = /^x$/i.test(String(m[1] || '')) ? (it.x || 0) : N(m[1], it);
+        for (const c of creaturesOf()) dealDamage(s, src, ctrl, { id: c.id }, n);
+        for (const q of living(s)) dealDamage(s, src, ctrl, { pid: q }, n);
+        L(s, ctrl, `${n} blessure(s) à chaque créature et à chaque joueur (§0).`, [src ? src.key : null]);
+      }],
       [/^(?:CARDNAME )?deals? NW damage to each (other )?creature( and each player)?$/, (m) => {
         for (const c of creaturesOf()) if (!(m[2] && c === src)) dealDamage(s, src, ctrl, { id: c.id }, N(m[1], it));
         if (m[3]) for (const q of living(s)) dealDamage(s, src, ctrl, { pid: q }, N(m[1], it));
@@ -6841,6 +6850,9 @@
       }
       const clauses = sent.replace(/\.$/, '').replace(/\b(gets? [+-]\w+\/[+-]\w+) and (gains?) /gi, '$1 AND_$2 ')
         .replace(/\b(gains?) ([a-z ,' -]+?) and (gets? [+-]\w+\/[+-]\w+)/gi, '$3 AND_$1 $2') // « gain trample and get +X/+X » (Charge écrasante)
+        // « … damage to each creature and each player » (Crypt Rats) : ne pas couper à « and each »,
+        // sinon la phrase se scinde en deux moitiés qu'aucun motif ne reconnaît
+        .replace(/damage to each creature and each player/gi, 'damage to each creature AND_each player')
         .replace(/, can attack as though it didn't have defender, and assigns/gi, ', can attack as though it didn\'t have defender, AND_assigns').replace(/^you may /i, '').replace(/^if you do, /i, '').split(/,? and (?=(?:you |each |target |CARDNAME |it |add |amass |choose |connive |counter |destroy |detain |distribute |discard |draw |exile |explore |fight |gain |goad |incubate |investigate |lose |manifest |mill |proliferate |put |regenerate |return |reveal |roll |sacrifice |scry |shuffle |surveil |suspect |tap |transform |untap |venture ))|,? then /i);
       let prevVerb = null, prevSubj = null;
       for (let cl of clauses) {
