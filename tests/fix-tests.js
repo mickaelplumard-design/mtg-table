@@ -2495,5 +2495,19 @@ t('Sting : première frappe conditionnée au blocage par un Gobelin', () => {
   return avec && !sans ? true : `face au gobelin=${avec}, face au géant=${sans}`;
 });
 
+// 187. Nesting Grounds : déplace un marqueur d'un permanent à un autre
+t('Nesting Grounds : déplace un marqueur +1/+1', () => {
+  const s = H.game(db);
+  const ng = H.add(s, 'A', k('Nesting Grounds'), 'battlefield');
+  const a = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  s.cards[a].counters = { '+1/+1': 2 };
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[ng].key, targets: [{ id: a }, { id: b }] },
+    'move a counter from target permanent you control onto a second target permanent.', s.cards[ng]);
+  const src = (s.cards[a].counters || {})['+1/+1'] || 0;
+  const dst = (s.cards[b].counters || {})['+1/+1'] || 0;
+  return src === 1 && dst === 1 ? true : `source=${src}, destination=${dst}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1687,
+  "okInDecks": 1688,
   "pct": 96.6,
   "uniq": 1073,
-  "uniqOk": 1013,
-  "pctUniq": 94.4,
-  "issues": 83
+  "uniqOk": 1014,
+  "pctUniq": 94.5,
+  "issues": 82
  },
  "decks": [
   {
@@ -381,13 +381,6 @@
       "M remove any number of counters from among permanents on the battlefield",
       "M you draw cards",
       "M lose life equal to the number of counters removed this way"
-     ]
-    },
-    {
-     "name": "Nesting Grounds",
-     "n": 1,
-     "bad": [
-      "M [capacité] move a counter from target permanent you control onto a second target permanent"
      ]
     }
    ]

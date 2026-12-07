@@ -408,16 +408,6 @@
   "ex": "M remove any number of counters from among permanents on the battlefie"
  },
  {
-  "deck": "Tantine Ool : -1/-1",
-  "name": "Nesting Grounds",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": true,
-  "stat": false,
-  "ex": "M [capacité] move a counter from target permanent you control onto a s"
- },
- {
   "deck": "Roi des rats - Tribal rat",
   "name": "Thrumming Stone",
   "nfrag": 1,

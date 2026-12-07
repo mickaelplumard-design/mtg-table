@@ -4807,6 +4807,16 @@
       // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
       [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
       [/^as cardname enters, choose a player\.?$/i, () => {}], // Stuffy Doll : traité à l'arrivée (onEnter)
+      // Nesting Grounds : déplacer un marqueur d'un permanent vers un autre (deux cibles)
+      [/^move a counter from target permanent you control onto a second target permanent\.?$/i, () => {
+        const tg = (it.targets || []).map((x) => x && x.id).filter((id) => id && s.cards[id]);
+        if (tg.length < 2) return false;
+        const from = s.cards[tg[0]], to = s.cards[tg[1]];
+        const ks = Object.keys(from.counters || {}).filter((k) => (from.counters[k] || 0) > 0);
+        if (!ks.length) { L(s, ctrl, `§0 n'a aucun marqueur à déplacer.`, [from.key]); return; }
+        if (ks.length === 1) { from.counters[ks[0]]--; if (!from.counters[ks[0]]) delete from.counters[ks[0]]; addCtr(s, to, ks[0], 1); L(s, ctrl, `1 marqueur ${ks[0]} passe de §0 à §1 (Nesting Grounds).`, [from.key, to.key]); return; }
+        addPick(s, ctrl, `Quel marqueur déplacer de ${St().cardName(s, from)} ?`, ks, { op: 'moveCtrPick', from: from.id, to: to.id }, it.key, 0, ks);
+      }],
       // Conduit of Worlds : lancer depuis le cimetière si aucun sort n'a été lancé ce tour
       [/^choose target nonland permanent card in your graveyard\.?$/i, () => {}], // la cible est choisie par l'action
       [/^if you haven't cast a spell this turn, you may cast that card\.?$/i, () => {
@@ -7184,6 +7194,14 @@
         cc.ctrl = ch.pid; cc.tapped = true; cc.sick = false;
         if (s.combat) { s.combat.attackers[cc.id] = o.who; }
         L(s, ch.pid, `§0 arrive engagée et attaque ${pn(s, o.who)} (Zara).`, [cc.key]);
+      }
+      return true;
+    }
+    if (o.op === 'moveCtrPick') { // Nesting Grounds : le type de marqueur choisi est déplacé
+      const from = s.cards[o.from], to = s.cards[o.to];
+      if (from && to && value && (from.counters || {})[value] > 0) {
+        from.counters[value]--; if (!from.counters[value]) delete from.counters[value];
+        addCtr(s, to, value, 1); L(s, ch.pid, `1 marqueur ${value} passe de §0 à §1.`, [from.key, to.key]);
       }
       return true;
     }
