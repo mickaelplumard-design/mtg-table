@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1747,
-  "okInDecks": 1700,
-  "pct": 97.3,
+  "okInDecks": 1701,
+  "pct": 97.4,
   "uniq": 1073,
-  "uniqOk": 1026,
-  "pctUniq": 95.6,
-  "issues": 70
+  "uniqOk": 1027,
+  "pctUniq": 95.7,
+  "issues": 69
  },
  "list": [
   {
@@ -247,13 +247,6 @@
    "cards": "Eriette of the Charmed Apple",
    "nCards": 1,
    "ex": "O Each creature that's enchanted by an Aura you control can't attack you or planeswalkers you control."
-  },
-  {
-   "k": "O Spells you cast that target a creature cost {C} less to cast.",
-   "decks": 1,
-   "cards": "Killian, Ink Duelist",
-   "nCards": 1,
-   "ex": "O Spells you cast that target a creature cost {2} less to cast."
   },
   {
    "k": "M [déclencheur] return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creatur",

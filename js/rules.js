@@ -906,6 +906,8 @@
         out.push({ scope: 'player', noGyEnter: true }); // Soulless Jailer
       } else if (/^Players can't cast noncreature spells from graveyards or exile\.?$/i.test(l)) {
         out.push({ scope: 'player', noGyCast: true }); // Soulless Jailer
+      } else if ((m = l.match(/^Spells you cast that target a creature cost \{(\d+)\} less to cast\.?$/i))) {
+        out.push({ scope: 'self', costLessTgtCreature: +m[1] }); // Killian, Ink Duelist
       } else if ((m = l.match(/^Each creature you control but don't own gets \+(\d+)\/\+(\d+), has ([a-z]+) and ([a-z]+), and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
         out.push({ scope: 'you', notOwned: true, p: +m[1], t: +m[2], kw: [m[3].toLowerCase(), m[4].toLowerCase()] }); // Don Andres
       } else if ((m = l.match(/^Equipped creature has ([a-z ]+?) as long as it's blocking or blocked by ([^.]+)\.?$/i))) {
@@ -2214,7 +2216,11 @@
     if (way && way.anyMana) cost = String(cost).replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}');
     if (fgConv(s, pid, c, 'Spell')) cost = String(cost).replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}');
     const mRes = (/\bManaRestriction\$\s*(\w+)/.exec(((s.db[c.key] || {}).forge) || '') || [])[1];
-    let plan = planPay(s, pid, cost, opts.x || 0, tax + adj, mRes ? (id) => isType(s.db, s.cards[id], mRes) : undefined);
+    // Réduction « Spells you cast that target a creature cost {N} less » (Killian, Ink Duelist)
+    let red = 0;
+    { const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
+      if (tgs.some((c) => isCreature(s.db, c))) for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.costLessTgtCreature) red -= st.costLessTgtCreature; }
+    let plan = planPay(s, pid, cost, opts.x || 0, tax + adj + red, mRes ? (id) => isType(s.db, s.cards[id], mRes) : undefined);
     // Convocation : chaque créature dégagée engagée paie {1}
     let convoke = null, delve = null;
     // Fouille (delve) : chaque carte exilée du cimetière paie {1} ; le joueur choisit les cartes (entre min, pour pouvoir payer, et max)

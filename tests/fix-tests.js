@@ -2664,5 +2664,17 @@ t('Kamiz : double initiative à une attaquante de force inférieure', () => {
   return MT.Rules._fg.kwOf(s, s.cards[small])['double strike'] ? true : 'double initiative non accordée';
 });
 
+// 200. Killian : sort ciblant une créature moins cher de {2}
+t('Killian : sort ciblant une créature moins cher de {2}', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Killian, Ink Duelist'), 'battlefield');
+  const l1 = H.add(s, 'A', k('Swamp'), 'battlefield'), l2 = H.add(s, 'A', k('Swamp'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: l1 }); H.act(s, 'A', { type: 'tapMana', id: l2 });
+  const mur = H.add(s, 'A', k('Murder'), 'hand');
+  const foe = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  H.act(s, 'A', { type: 'cast', id: mur, targets: [{ id: foe }] });
+  return H.zone(s, mur) !== 'hand' ? true : `sort non lancé (reste en main, coût {1}{B}{B} non réduit)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

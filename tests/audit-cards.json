@@ -251,18 +251,6 @@
  },
  {
   "deck": "Killian, mentor décisif",
-  "name": "Killian, Ink Duelist",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Spells you cast that target a creature cost {2} less to cast."
- },
- {
-  "deck": "Killian, mentor décisif",
   "name": "Mantle of the Ancients",
   "nfrag": 2,
   "cats": [
