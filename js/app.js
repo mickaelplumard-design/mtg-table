@@ -743,7 +743,10 @@
     }
     if (c.phased) cls.push('phased');
     if (where === 'alt' && d) { const a = altOf(id); const w = a && a.ways[0]; cls.push('alt');
-      if (w && w.cost) tag += `<span class="altcost" title="Coût à payer">${manaTxt(w.cost)}</span>`; // manaTxt rend déjà du HTML
+      { // coût à payer : celui du mode alternatif s'il est connu, sinon le coût de mana de la carte
+        const cst = (w && w.cost) || (d && d.cost) || '';
+        if (cst) tag += `<span class="altcost" title="Coût à payer : ${esc(cst)}">${costDots(cst)}</span>`;
+      }
       if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
     if (where === 'hand' && d && d.cost) tag += `<span class="costbadge" title="Coût ${esc(d.cost)}">${costDots(d.cost)}</span>`;
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || (where === 'hand' && canCycle(id)))) cls.push('playable');
