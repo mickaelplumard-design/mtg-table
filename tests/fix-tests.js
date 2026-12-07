@@ -2065,5 +2065,33 @@ t('Tiamat : recherche de cinq dragons dans la bibliothèque', () => {
   return enMain >= 3 ? true : `dragons pris: ${enMain} (recherche: ${!!s.players.A.searching})`;
 });
 
+// 157. Puppeteer Clique : ramener une créature adverse, l'exiler à la fin du tour
+t('Puppeteer Clique : la créature revient sous ton contrôle puis est exilée', () => {
+  const s = H.game(db);
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+  const self = H.add(s, 'A', k('Puppeteer Clique'), 'hand');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[self].key, targets: [] },
+    "put target creature card from an opponent's graveyard onto the battlefield under your control", s.cards[self]);
+  const pk = (s.choices || []).find((x) => x.kind === 'pick' && x.op && x.op.op === 'clique');
+  if (!pk) return 'aucun choix dans le cimetière adverse';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: pk.cid, value: bears });
+  const enJeu = H.zone(s, bears) === 'battlefield' && s.cards[bears].ctrl === 'A';
+  const haste = !!(s.cards[bears].permKw || {}).haste;
+  const differe = (s.delayed || []).some((d) => d.id === bears && d.to === 'exile');
+  return enJeu && haste && differe ? true : `enJeu=${enJeu}, célérité=${haste}, exil différé=${differe}`;
+});
+
+// 158. Saw in Half : deux jetons copies de la créature détruite, moitié de force
+t('Saw in Half : deux jetons copies à moitié de force et d’endurance', () => {
+  const s = H.game(db);
+  const big = H.add(s, 'B', k('Hill Giant'), 'battlefield'); // 3/3
+  const self = H.add(s, 'A', k('Saw in Half'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[self].key, targets: [{ id: big }] },
+    "Destroy target creature. If that creature dies this way, its controller creates two tokens that are copies of that creature, except their power is half that creature's power and their toughness is half that creature's toughness. Round up each time.", s.cards[self]);
+  const toks = s.players.B.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].token);
+  const pow = toks.map((id) => s.db[s.cards[id].key] || {}).map((d) => d.power + '/' + d.toughness);
+  return toks.length === 2 && pow.every((x) => x === '2/2') ? true : `jetons=${toks.length}, ${JSON.stringify(pow)}`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

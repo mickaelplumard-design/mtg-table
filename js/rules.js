@@ -2843,8 +2843,14 @@
   function copyToken(s, pid, c, n, except) {
     const base = c.copyOf || c.key; const d = s.db[base] || {};
     const nonLeg = /isn't legendary|aren't legendary|not legendary/i.test(except);
-    const key = 'tok:copy:' + base + (nonLeg ? ':nl' : '');
+    const half = /half .*power|power is half/i.test(except);
+    const key = 'tok:copy:' + base + (nonLeg ? ':nl' : '') + (half ? ':half' : '');
     const data = Object.assign({}, d, { key, faces: d.faces && ['transform', 'modal_dfc'].includes(d.layout) ? null : d.faces });
+    if (half) { // Saw in Half : force et endurance réduites de moitié, arrondies au supérieur
+      const p0 = parseInt(d.power, 10), t0 = parseInt(d.toughness, 10);
+      if (!isNaN(p0)) data.power = String(Math.ceil(p0 / 2));
+      if (!isNaN(t0)) data.toughness = String(Math.ceil(t0 / 2));
+    }
     if (nonLeg) { data.type = String(d.type || '').replace(/\bLegendary\s+/g, ''); data.typeFr = String(d.typeFr || '').replace(/\s*légendaire/gi, ''); }
     if (!/^Token\b/.test(data.type || '')) { data.type = 'Token ' + (data.type || ''); }
     const before = s.players[pid].zones.battlefield.length;
@@ -4559,6 +4565,29 @@
         L(s, ctrl, `⚔ Une phase de combat supplémentaire${m[1] ? ' suivie d’une phase principale' : ''}.`, [], 'combat');
       }],
       // Effet différé : « exile it at the beginning of the next end step » (Échos de fonte)
+      // Saw in Half : la créature détruite laisse deux jetons copies, force et endurance réduites de moitié
+      [/^if that creature dies this way, its controller creates two tokens that are copies of that creature, except their power is half that creature['’]s power and their toughness is half that creature['’]s toughness/i, () => {
+        const c = lastC || itCard() || ((it.targets || []).find((x) => x.id) ? s.cards[(it.targets || []).find((x) => x.id).id] : null);
+        if (!c || zoneOf(s, c.id) !== 'graveyard') return false;
+        const q = c.ctrl || c.owner;
+        copyToken(s, q, c, 2, 'its power is half its power and its toughness is half its toughness');
+        L(s, q, `${pn(s, q)} crée deux jetons copies de §0, de force et d'endurance réduites de moitié.`, [c.key]);
+      }],
+      [/^round up each time\.?$/i, () => {}],
+      // Puppeteer Clique : ramener une carte de créature du cimetière adverse, puis l'exiler à la fin
+      [/^put target creature card from an opponent['’]s graveyard onto the battlefield under your control$/, () => {
+        const ids = s.order.filter((q) => q !== ctrl).flatMap((q) => s.players[q].zones.graveyard).filter((id) => s.cards[id] && isCreature(s.db, s.cards[id]));
+        if (!ids.length) return false;
+        addPick(s, ctrl, `Choisis une carte de créature dans le cimetière d'un adversaire (elle arrivera en jeu sous ton contrôle).`, ids.slice(), { op: 'clique' }, it.key, 0, ids.map((id) => St().cardName(s, s.cards[id])));
+      }],
+      // « At the beginning of your next end step, exile it » (Puppeteer Clique)
+      [/^at the beginning of your next end step, exile it\.?$/i, () => {
+        const t = (it.targets || []).find((x) => x.id);
+        const c = lastC || itCard() || (t && s.cards[t.id]) || (it.ctxId && s.cards[it.ctxId]);
+        if (!c) return false;
+        s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'exile', key: c.key });
+        L(s, ctrl, `§0 sera exilée au début de ta prochaine étape de fin.`, [c.key], 'sys');
+      }],
       [/^exile it at the beginning of the next end step$/, () => {
         const t = (it.targets || []).find((x) => x.id);
         const c = itCard() || (t && s.cards[t.id]) || (it.ctxId && s.cards[it.ctxId]);
@@ -6760,6 +6789,14 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'clique') { // Puppeteer Clique : la carte revient en jeu sous ton contrôle, avec la célérité, exilée à la fin
+      const id = value; const cc = s.cards[id]; if (!cc) return true;
+      St().moveCard(s, ch.pid, cc.id, { zone: 'battlefield' }, true);
+      cc.ctrl = ch.pid; cc.permKw = Object.assign({}, cc.permKw, { haste: true }); cc.tapped = false;
+      s.delayed = (s.delayed || []).concat({ end: true, id: cc.id, from: 'battlefield', to: 'exile', key: cc.key });
+      L(s, ch.pid, `${pn(s, ch.pid)} remet §0 en jeu sous son contrôle (célérité) ; elle sera exilée à la fin de son tour.`, [cc.key]);
+      return true;
+    }
     if (o.op === 'eiHand') { // Expressive Iteration : la carte choisie va en main, puis choix de celle du dessous
       const id = value; if (!s.cards[id]) return true;
       St().moveCard(s, ch.pid, id, { zone: 'hand' }, true); L(s, ch.pid, `${pn(s, ch.pid)} met §0 dans sa main.`, [s.cards[id].key]);
