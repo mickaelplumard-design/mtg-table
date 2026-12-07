@@ -1,16 +1,24 @@
 {
  "total": 6618,
- "ok": 4285,
- "bad": 1184,
- "noforge": 1149,
+ "ok": 5000,
+ "bad": 1505,
+ "noforge": 113,
  "causes": {
   "reveal those cards, put them into your hand": {
-   "cards": 2,
-   "decks": 4
+   "cards": 3,
+   "decks": 5
   },
   "airbend up to one other target creature or spell": {
    "cards": 1,
    "decks": 2
+  },
+  "exile any number of other nonland permanents you control until ~ leave": {
+   "cards": 1,
+   "decks": 1
+  },
+  "create a N/N white Soldier creature token for each permanent exiled th": {
+   "cards": 1,
+   "decks": 1
   },
   "Ravenous": {
    "cards": 6,
@@ -25,6 +33,10 @@
    "decks": 1
   },
   "If you would draw a card, you may instead choose land or nonland and r": {
+   "cards": 1,
+   "decks": 1
+  },
+  "exile all other Nightmare tokens you control": {
    "cards": 1,
    "decks": 1
   },
@@ -56,6 +68,18 @@
    "cards": 1,
    "decks": 1
   },
+  "exile a card from your graveyard at random": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Whenever one or more cards leave your graveyard, this Class deals N da": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Spells you cast from anywhere other than your hand cost {N} less to ca": {
+   "cards": 2,
+   "decks": 3
+  },
   "exile up to one target nonland permanent": {
    "cards": 1,
    "decks": 3
@@ -81,8 +105,8 @@
    "decks": 1
   },
   "pay one or more {E}": {
-   "cards": 2,
-   "decks": 3
+   "cards": 3,
+   "decks": 4
   },
   "create an X/X black Aetherborn creature token, where X is the amount o": {
    "cards": 1,
@@ -97,8 +121,8 @@
    "decks": 2
   },
   "choose target spell": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "pay any amount of {E}": {
    "cards": 3,
@@ -108,13 +132,29 @@
    "cards": 1,
    "decks": 1
   },
+  "you get an amount of {E} equal to the amount of mana spent to cast tha": {
+   "cards": 1,
+   "decks": 1
+  },
+  "double the number of each kind of counter on target permanent": {
+   "cards": 1,
+   "decks": 1
+  },
+  "double the number of each kind of counter you have": {
+   "cards": 1,
+   "decks": 1
+  },
   "tap up to one target creature defending player controls": {
    "cards": 1,
    "decks": 1
   },
   "cast a spell from among them without paying its mana cost": {
+   "cards": 2,
+   "decks": 3
+  },
+  "Equipped creature has base power and toughness X/X, where X is your li": {
    "cards": 1,
-   "decks": 2
+   "decks": 1
   },
   "for each player, choose up to one target creature card in that player'": {
    "cards": 1,
@@ -131,6 +171,14 @@
   "return from your graveyard to the battlefield any number of target cre": {
    "cards": 1,
    "decks": 1
+  },
+  "copy that ability for each other creature you control that ability cou": {
+   "cards": 1,
+   "decks": 1
+  },
+  "each copy targets a different one of those creatures": {
+   "cards": 2,
+   "decks": 2
   },
   "for each opponent, create a N/N red Goblin creature token that's tappe": {
    "cards": 1,
@@ -156,7 +204,15 @@
    "cards": 1,
    "decks": 2
   },
+  "Descend N — As long as there are eight or more permanent cards in your": {
+   "cards": 1,
+   "decks": 1
+  },
   "an opponent gains control of it": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if it's the first instant spell, the first sorcery spell, or the first": {
    "cards": 1,
    "decks": 1
   },
@@ -168,13 +224,25 @@
    "cards": 1,
    "decks": 5
   },
+  "up to two target creatures you control each deal damage equal to their": {
+   "cards": 1,
+   "decks": 1
+  },
+  "If an opponent would draw two or more cards, instead you and that play": {
+   "cards": 1,
+   "decks": 1
+  },
   "it gets +X/+X until end of turn, where X is the number of card types a": {
    "cards": 1,
    "decks": 1
   },
+  "for each nonland card type, you may cast a spell of that type from amo": {
+   "cards": 1,
+   "decks": 1
+  },
   "Start your engines!": {
-   "cards": 5,
-   "decks": 10
+   "cards": 6,
+   "decks": 11
   },
   "if you cast it from your hand, exile cards from the top of your librar": {
    "cards": 1,
@@ -196,6 +264,10 @@
    "cards": 1,
    "decks": 1
   },
+  "put a +N/+N counter on target creature you control if it's legendary": {
+   "cards": 1,
+   "decks": 1
+  },
   "if the amount of mana spent to cast it was less than its mana value, t": {
    "cards": 1,
    "decks": 5
@@ -205,6 +277,10 @@
    "decks": 1
   },
   "exile up to three other target creatures from the battlefield and/or c": {
+   "cards": 1,
+   "decks": 1
+  },
+  "If damage would be dealt to you, prevent that damage and mill twice th": {
    "cards": 1,
    "decks": 1
   },
@@ -225,8 +301,8 @@
    "decks": 4
   },
   "spell mastery — If there are two or more instant and/or sorcery cards ": {
-   "cards": 1,
-   "decks": 4
+   "cards": 2,
+   "decks": 5
   },
   "exile the top X cards of your library, where X is the number of artifa": {
    "cards": 1,
@@ -240,9 +316,21 @@
    "cards": 2,
    "decks": 2
   },
+  "When Ao dies, choose one — • Look at the top seven cards of your libra": {
+   "cards": 1,
+   "decks": 1
+  },
   "Cascade, cascade, cascade, cascade": {
    "cards": 1,
    "decks": 6
+  },
+  "you may cast spells from among them until end of turn": {
+   "cards": 1,
+   "decks": 2
+  },
+  "if ~ was cast from your hand, add ten mana of any one color": {
+   "cards": 1,
+   "decks": 2
   },
   "you create a Food token for each player being attacked": {
    "cards": 1,
@@ -277,8 +365,8 @@
    "decks": 2
   },
   "populate": {
-   "cards": 9,
-   "decks": 21
+   "cards": 10,
+   "decks": 22
   },
   "exile an instant or sorcery card at random from your graveyard": {
    "cards": 1,
@@ -295,6 +383,22 @@
   "activate only if you have the city's blessing": {
    "cards": 2,
    "decks": 2
+  },
+  "put it onto the battlefield tapped if it's a land card": {
+   "cards": 1,
+   "decks": 2
+  },
+  "otherwise, put it into your hand": {
+   "cards": 3,
+   "decks": 5
+  },
+  "Creatures your opponents control lose trample and can't have or gain t": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Creatures your opponents control lose hexproof and can't have or gain ": {
+   "cards": 1,
+   "decks": 1
   },
   "Creatures your opponents control lose flying and can't have or gain fl": {
    "cards": 1,
@@ -372,6 +476,14 @@
    "cards": 1,
    "decks": 1
   },
+  "that player exiles a card from their hand": {
+   "cards": 1,
+   "decks": 1
+  },
+  "cast up to three spells from among face-up cards your opponents own fr": {
+   "cards": 1,
+   "decks": 1
+  },
   "~ deals N damage to each creature target player controls": {
    "cards": 1,
    "decks": 1
@@ -409,8 +521,8 @@
    "decks": 2
   },
   "choose target creature": {
-   "cards": 2,
-   "decks": 5
+   "cards": 4,
+   "decks": 8
   },
   "roll X six-sided dice": {
    "cards": 2,
@@ -424,13 +536,21 @@
    "cards": 1,
    "decks": 1
   },
+  "each player exiles a card from their graveyard": {
+   "cards": 1,
+   "decks": 1
+  },
+  "when one or more nonland cards are exiled this way, put that many +N/+": {
+   "cards": 1,
+   "decks": 1
+  },
   "if it's a Spider, put a +N/+N counter on it": {
    "cards": 1,
    "decks": 1
   },
   "you get that many {E}": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "choose up to one target creature": {
    "cards": 2,
@@ -463,6 +583,10 @@
   "If an opponent would search a library, that player searches the top fo": {
    "cards": 1,
    "decks": 5
+  },
+  "As you cascade, you may put a land card from among the exiled cards on": {
+   "cards": 1,
+   "decks": 1
   },
   "target opponent exiles a nontoken creature they control": {
    "cards": 1,
@@ -536,9 +660,21 @@
    "cards": 1,
    "decks": 1
   },
+  "each opponent loses life equal to that card's mana value": {
+   "cards": 1,
+   "decks": 1
+  },
   "activate only if a creature died this turn": {
    "cards": 1,
    "decks": 2
+  },
+  "cast a spell with lesser mana value that shares a card type with it fr": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you don't, create First Mate Ragavan, a legendary N/N red Monkey Pi": {
+   "cards": 1,
+   "decks": 1
   },
   "History Teacher — Sagas you control have read ahead.": {
    "cards": 1,
@@ -580,6 +716,10 @@
    "cards": 1,
    "decks": 1
   },
+  "All Slivers have \"Sacrifice ~: Add {B}{B}.\"": {
+   "cards": 1,
+   "decks": 1
+  },
   "draw a card if that player has more cards in hand than each other play": {
    "cards": 1,
    "decks": 3
@@ -597,6 +737,14 @@
    "decks": 1
   },
   "As ~ enters, choose NCR or Legion. • NCR — At the beginning of your en": {
+   "cards": 1,
+   "decks": 1
+  },
+  "attach any number of Equipment you control to target creature you cont": {
+   "cards": 1,
+   "decks": 1
+  },
+  "draw X cards, where X is the number of counters on ~": {
    "cards": 1,
    "decks": 1
   },
@@ -619,6 +767,14 @@
   "create a token that's a copy of one of those creatures, except its pow": {
    "cards": 1,
    "decks": 2
+  },
+  "cast ~ only before the combat damage step": {
+   "cards": 1,
+   "decks": 1
+  },
+  "at the beginning of the next end step, destroy that creature if it att": {
+   "cards": 1,
+   "decks": 1
   },
   "cast ~ only before combat or during combat before blockers are declare": {
    "cards": 1,
@@ -653,6 +809,10 @@
    "decks": 11
   },
   "As long as you have an enduring story, if a triggered ability of a Dwa": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Enchanted permanent has \"{T}: Target player adds two mana of any one c": {
    "cards": 1,
    "decks": 1
   },
@@ -708,9 +868,21 @@
    "cards": 1,
    "decks": 1
   },
+  "Artifact offering": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Creatures attacking your opponents have double strike.": {
+   "cards": 1,
+   "decks": 1
+  },
   "pay eight {E}": {
    "cards": 2,
    "decks": 3
+  },
+  "~ enters prepared.": {
+   "cards": 3,
+   "decks": 4
   },
   "creatures you control gain flying until end of turn if a creature card": {
    "cards": 1,
@@ -840,11 +1012,39 @@
    "cards": 1,
    "decks": 1
   },
+  "that creature can't be blocked by creatures with power N or less this ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "counter target spell unless its controller pays {X}": {
+   "cards": 1,
+   "decks": 1
+  },
+  "clash with an opponent": {
+   "cards": 11,
+   "decks": 11
+  },
+  "if you win, that spell's controller mills four cards": {
+   "cards": 1,
+   "decks": 1
+  },
   "Mutate {N}{U/B}{G}{G}": {
    "cards": 1,
    "decks": 1
   },
   "put target card with mana value X exiled with ~ into its owner's grave": {
+   "cards": 1,
+   "decks": 1
+  },
+  "return it to the battlefield": {
+   "cards": 1,
+   "decks": 1
+  },
+  "it's an Aura enchantment with enchant creature you control and \"{G}{W}": {
+   "cards": 1,
+   "decks": 1
+  },
+  "it loses all other abilities": {
    "cards": 1,
    "decks": 1
   },
@@ -857,6 +1057,10 @@
    "decks": 1
   },
   "distribute X +N/+N counters among any number of other target creatures": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you descended this turn, create a N/N black Fungus creature token w": {
    "cards": 1,
    "decks": 1
   },
@@ -896,7 +1100,15 @@
    "cards": 1,
    "decks": 1
   },
+  "Warp {N}": {
+   "cards": 1,
+   "decks": 1
+  },
   "put a permanent card from among the cards milled this way into your ha": {
+   "cards": 1,
+   "decks": 1
+  },
+  "~ becomes an X/X green Plant creature with reach, where X is the great": {
    "cards": 1,
    "decks": 1
   },
@@ -912,6 +1124,14 @@
    "cards": 1,
    "decks": 2
   },
+  "Whenever a land's ability causes you to add one or more mana of the ch": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Creatures you control of the chosen color get +N/+N.": {
+   "cards": 2,
+   "decks": 2
+  },
   "when you exile a card this way, target creature you control gets +X/+N": {
    "cards": 1,
    "decks": 1
@@ -919,6 +1139,18 @@
   "create a token that's a copy of a nonlegendary enchantment you control": {
    "cards": 1,
    "decks": 2
+  },
+  "~ deals damage to each creature your opponents control equal to the to": {
+   "cards": 1,
+   "decks": 2
+  },
+  "put a deathtouch counter on either of them": {
+   "cards": 1,
+   "decks": 1
+  },
+  "put a menace counter on either of them": {
+   "cards": 1,
+   "decks": 1
   },
   "strive — ~ costs {N}{W} more to cast for each target beyond the first": {
    "cards": 1,
@@ -940,6 +1172,14 @@
    "cards": 1,
    "decks": 1
   },
+  "if you win, gain control of enchanted creature": {
+   "cards": 1,
+   "decks": 1
+  },
+  "otherwise, that player gains control of enchanted creature": {
+   "cards": 1,
+   "decks": 1
+  },
   "it gains \"~ attacks each combat if able\" and \"When ~ deals combat dama": {
    "cards": 1,
    "decks": 2
@@ -948,9 +1188,17 @@
    "cards": 1,
    "decks": 2
   },
+  "return it to its owner's hand": {
+   "cards": 3,
+   "decks": 7
+  },
   "To solve — You control seven or more lands.": {
    "cards": 1,
    "decks": 3
+  },
+  "for each mana from a Desert spent to cast ~, create a tapped Treasure ": {
+   "cards": 1,
+   "decks": 1
   },
   "put another target card from your graveyard on top of your library": {
    "cards": 1,
@@ -963,6 +1211,10 @@
   "Other nontoken creatures you control have fabricate N.": {
    "cards": 1,
    "decks": 2
+  },
+  "create a N/N red and white Spirit creature token for each nontoken cre": {
+   "cards": 1,
+   "decks": 1
   },
   "roll two six-sided dice": {
    "cards": 1,
@@ -1007,6 +1259,10 @@
   "exile a card from a graveyard": {
    "cards": 1,
    "decks": 2
+  },
+  "if there are twenty or more cards in your graveyard, you may play the ": {
+   "cards": 1,
+   "decks": 1
   },
   "you win the game if there are eight or more different names among unlo": {
    "cards": 1,
@@ -1120,6 +1376,18 @@
    "cards": 1,
    "decks": 1
   },
+  "target opponent exiles cards from the top of their library until they ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "cast that card without paying its mana cost": {
+   "cards": 3,
+   "decks": 5
+  },
+  "put the exiled cards that weren't cast this way on the bottom of that ": {
+   "cards": 1,
+   "decks": 1
+  },
   "they may tap that permanent": {
    "cards": 1,
    "decks": 5
@@ -1141,8 +1409,8 @@
    "decks": 3
   },
   "target creature you control deals N damage to target creature an oppon": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "the creature you control deals twice that much damage": {
    "cards": 1,
@@ -1171,6 +1439,14 @@
   "~ deals X damage to that player, where X is the number of untapped lan": {
    "cards": 2,
    "decks": 2
+  },
+  "any opponent may sacrifice a creature of their choice": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if a player does, tap ~, you gain N life": {
+   "cards": 1,
+   "decks": 1
   },
   "target attacking Vampire that isn't a Demon becomes a Demon in additio": {
    "cards": 1,
@@ -1201,6 +1477,10 @@
    "decks": 4
   },
   "destroy any number of target tapped creatures with different controlle": {
+   "cards": 1,
+   "decks": 1
+  },
+  "return another permanent you control that shares a permanent type with": {
    "cards": 1,
    "decks": 1
   },
@@ -1292,6 +1572,10 @@
    "cards": 1,
    "decks": 1
   },
+  "sacrifice it unless you tap an untapped permanent you control": {
+   "cards": 1,
+   "decks": 1
+  },
   "spells you cast from exile this turn cost {X} less to cast, where X is": {
    "cards": 1,
    "decks": 1
@@ -1324,6 +1608,10 @@
    "cards": 1,
    "decks": 1
   },
+  "that player discards two cards unless they discard a land card": {
+   "cards": 1,
+   "decks": 1
+  },
   "tap all creatures your opponents control": {
    "cards": 1,
    "decks": 1
@@ -1343,6 +1631,14 @@
   "pay an amount of {E} equal to that permanent's mana value": {
    "cards": 1,
    "decks": 2
+  },
+  "creature, or enchantment enters, its controller chooses target permane": {
+   "cards": 1,
+   "decks": 1
+  },
+  "exchange control of those permanents": {
+   "cards": 1,
+   "decks": 1
   },
   "reveal a card that shares a creature type with that creature from amon": {
    "cards": 1,
@@ -1380,6 +1676,10 @@
    "cards": 1,
    "decks": 2
   },
+  "cast a spell from among them with mana value less than or equal to the": {
+   "cards": 1,
+   "decks": 1
+  },
   "target creature you control deals N damage to another target creature,": {
    "cards": 1,
    "decks": 1
@@ -1409,6 +1709,14 @@
    "decks": 1
   },
   "draw a card for each one they gained control of this way": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Whenever one or more creatures an opponent controls attack you and are": {
+   "cards": 1,
+   "decks": 2
+  },
+  "Prototype {N}{G} — N/N": {
    "cards": 1,
    "decks": 1
   },
@@ -1444,7 +1752,23 @@
    "cards": 1,
    "decks": 1
   },
+  "flip a coin": {
+   "cards": 6,
+   "decks": 6
+  },
+  "if you win the flip, destroy target creature an opponent controls": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you lose the flip, destroy target creature you control unless you p": {
+   "cards": 1,
+   "decks": 1
+  },
   "When a legendary creature you control enters, if there is no monarch, ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "draw X cards, where X is the number of cards that were put into target": {
    "cards": 1,
    "decks": 1
   },
@@ -1467,6 +1791,14 @@
   "draw a card and repeat this process": {
    "cards": 1,
    "decks": 3
+  },
+  "spend mana as though it were mana of any color to cast it": {
+   "cards": 1,
+   "decks": 1
+  },
+  "forage": {
+   "cards": 1,
+   "decks": 1
   },
   "put a card exiled with ~ into its owner's graveyard": {
    "cards": 1,
@@ -1516,9 +1848,13 @@
    "cards": 1,
    "decks": 1
   },
-  "sacrifice it": {
+  "put X +N/+N counters on target creature you control, where X is that s": {
    "cards": 1,
-   "decks": 2
+   "decks": 1
+  },
+  "sacrifice it": {
+   "cards": 2,
+   "decks": 3
   },
   "create Marit Lage, a legendary N/N black Avatar creature token with fl": {
    "cards": 1,
@@ -1557,10 +1893,6 @@
    "decks": 2
   },
   "if it's a creature card, put it onto the battlefield": {
-   "cards": 1,
-   "decks": 2
-  },
-  "otherwise, put it into your hand": {
    "cards": 2,
    "decks": 3
   },
@@ -1569,6 +1901,10 @@
    "decks": 2
   },
   "put all permanent cards exiled this way onto the battlefield": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Each spell costs {N} more to cast except during its controller's turn.": {
    "cards": 1,
    "decks": 1
   },
@@ -1587,6 +1923,26 @@
   "N—N | Create one of those tokens. You may roll again.": {
    "cards": 1,
    "decks": 2
+  },
+  "choose up to four target cards in your graveyard": {
+   "cards": 1,
+   "decks": 1
+  },
+  "return those cards to your hand": {
+   "cards": 1,
+   "decks": 1
+  },
+  "otherwise, an opponent chooses two of them": {
+   "cards": 1,
+   "decks": 1
+  },
+  "leave the chosen cards in your graveyard": {
+   "cards": 1,
+   "decks": 1
+  },
+  "put the rest into your hand": {
+   "cards": 1,
+   "decks": 1
   },
   "for each player, destroy up to one target creature that player control": {
    "cards": 1,
@@ -1648,6 +2004,18 @@
    "cards": 1,
    "decks": 2
   },
+  "choose a source you control and flip a coin": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you win the flip, the next time that source would deal damage this ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you lose the flip, the next time it would deal damage this turn, pr": {
+   "cards": 1,
+   "decks": 1
+  },
   "move a shield counter from ~ onto target creature": {
    "cards": 1,
    "decks": 1
@@ -1704,15 +2072,23 @@
    "cards": 1,
    "decks": 3
   },
+  "If one or more tokens would be created under your control, those token": {
+   "cards": 1,
+   "decks": 1
+  },
   "if it doesn't have suspend, it gains suspend": {
-   "cards": 2,
-   "decks": 2
+   "cards": 3,
+   "decks": 3
   },
   "it gets +X/+X until end of turn, where X is the difference between its": {
    "cards": 1,
    "decks": 2
   },
   "Each creature spell you cast with toughness greater than its power cos": {
+   "cards": 1,
+   "decks": 2
+  },
+  "copy target creature spell you control, except it isn't legendary if t": {
    "cards": 1,
    "decks": 2
   },
@@ -1757,6 +2133,18 @@
    "decks": 2
   },
   "target attacking creature gets +N/+N and gains trample and \"Whenever ~": {
+   "cards": 1,
+   "decks": 1
+  },
+  "each opponent exiles cards from the top of their library until they ha": {
+   "cards": 1,
+   "decks": 1
+  },
+  "you may cast cards exiled this way without paying their mana costs unt": {
+   "cards": 1,
+   "decks": 1
+  },
+  "for as long as it remains exiled, you may play it, and mana of any typ": {
    "cards": 1,
    "decks": 1
   },
@@ -1844,9 +2232,21 @@
    "cards": 1,
    "decks": 1
   },
+  "You may have ~ enter tapped as a copy of any land card in a graveyard,": {
+   "cards": 1,
+   "decks": 1
+  },
   "As ~ enters, choose Elemental, Elf, Faerie, Giant, Goblin, Kithkin, Me": {
    "cards": 1,
    "decks": 2
+  },
+  "Two-Headed Coin — The first time you flip one or more coins each turn,": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Cleric spells you cast cost {W}{B} less to cast. This effect reduces o": {
+   "cards": 1,
+   "decks": 1
   },
   "it deals N damage to target attacking or blocking creature": {
    "cards": 2,
@@ -1881,8 +2281,8 @@
    "decks": 2
   },
   "an opponent chooses two of those cards": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 3
   },
   "put the chosen cards into your graveyard and the rest onto the battlef": {
    "cards": 1,
@@ -1911,6 +2311,10 @@
   "Whenever you activate an ability of a creature, draw a card. This abil": {
    "cards": 1,
    "decks": 1
+  },
+  "create that many N/N white Monk creature tokens with prowess": {
+   "cards": 1,
+   "decks": 2
   },
   "put a +N/+N counter and a counter from among flying, first strike, lif": {
    "cards": 1,
@@ -1952,6 +2356,18 @@
    "cards": 1,
    "decks": 1
   },
+  "an opponent chooses one of those cards": {
+   "cards": 1,
+   "decks": 1
+  },
+  "shuffle that card into your library": {
+   "cards": 1,
+   "decks": 1
+  },
+  "cast the other cards without paying their mana costs": {
+   "cards": 1,
+   "decks": 1
+  },
   "if that land is a Plains, you may return that nonland permanent card t": {
    "cards": 1,
    "decks": 1
@@ -1959,6 +2375,10 @@
   "if it's a Unicorn, put two +N/+N counters on it instead": {
    "cards": 1,
    "decks": 3
+  },
+  "put a creature card exiled with ~ onto the battlefield under your cont": {
+   "cards": 2,
+   "decks": 2
   },
   "target land gains \"{T}: Add {C}{C}\" until ~ is cast from exile": {
    "cards": 1,
@@ -1973,6 +2393,14 @@
    "decks": 2
   },
   "after that turn, that player takes an extra turn": {
+   "cards": 1,
+   "decks": 1
+  },
+  "for each opponent, create a N/N black Ninja creature token that's tapp": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Squad {N}{W}": {
    "cards": 1,
    "decks": 1
   },
@@ -1994,6 +2422,10 @@
   },
   "destroy another target creature or planeswalker": {
    "cards": 1,
+   "decks": 2
+  },
+  "activate only as a sorcery.\"": {
+   "cards": 2,
    "decks": 2
   },
   "If you would draw a card, exile the top two cards of your library inst": {
@@ -2056,6 +2488,26 @@
    "cards": 1,
    "decks": 3
   },
+  "return up to one target artifact, creature, or non-Aura enchantment ca": {
+   "cards": 1,
+   "decks": 1
+  },
+  "it's a N/N Spirit creature with flying in addition to its other types": {
+   "cards": 1,
+   "decks": 1
+  },
+  "copy target instant or sorcery spell with mana value N or less": {
+   "cards": 1,
+   "decks": 1
+  },
+  "explosion deals X damage to any target": {
+   "cards": 1,
+   "decks": 1
+  },
+  "this ability costs {N} less to activate for each pressure counter on ~": {
+   "cards": 1,
+   "decks": 1
+  },
   "council's dilemma — Starting with you, each player votes for time or m": {
    "cards": 1,
    "decks": 1
@@ -2065,6 +2517,10 @@
    "decks": 1
   },
   "for each money vote, choose a permanent owned by the voter": {
+   "cards": 1,
+   "decks": 1
+  },
+  "You may play lands and cast spells from among cards in your graveyard ": {
    "cards": 1,
    "decks": 1
   },
@@ -2088,13 +2544,21 @@
    "cards": 1,
    "decks": 1
   },
+  "target creature gets +N/+N and gains \"When ~ dies, return it to the ba": {
+   "cards": 1,
+   "decks": 1
+  },
+  "you create a Treasure token.\"": {
+   "cards": 1,
+   "decks": 1
+  },
   "~ is all colors. This ability doesn't affect its color identity.": {
    "cards": 1,
    "decks": 3
   },
   "choose an opponent": {
-   "cards": 3,
-   "decks": 4
+   "cards": 4,
+   "decks": 5
   },
   "at the beginning of that player's next end step, you draw a card if th": {
    "cards": 1,
@@ -2184,13 +2648,41 @@
    "cards": 1,
    "decks": 1
   },
+  "flip a coin until you lose a flip or choose to stop flipping": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you lose a flip, ~ has no effect": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you win one or more flips, ~ deals N damage to target creature": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you win two or more flips, ~ deals N damage to each opponent": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you win three or more flips, draw nine cards": {
+   "cards": 1,
+   "decks": 1
+  },
   "if you control a creature with power N or greater, you may play the ex": {
    "cards": 1,
    "decks": 1
   },
-  "at the beginning of that turn's end step, you lose the game": {
+  "for each blocking creature, flip a coin": {
    "cards": 1,
-   "decks": 2
+   "decks": 1
+  },
+  "if you win the flip, prevent all combat damage that would be dealt by ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "at the beginning of that turn's end step, you lose the game": {
+   "cards": 2,
+   "decks": 3
   },
   "put one into your hand and the other into your graveyard": {
    "cards": 1,
@@ -2205,8 +2697,8 @@
    "decks": 21
   },
   "if you search your library this way, shuffle": {
-   "cards": 4,
-   "decks": 16
+   "cards": 6,
+   "decks": 18
   },
   "creatures you control get +X/+X and gain haste until end of turn": {
    "cards": 1,
@@ -2252,9 +2744,17 @@
    "cards": 1,
    "decks": 1
   },
+  "At the beginning of your second main phase, if an opponent lost life t": {
+   "cards": 1,
+   "decks": 1
+  },
   "You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells y": {
    "cards": 3,
    "decks": 6
+  },
+  "if an opponent lost life this turn, add {B}{R}": {
+   "cards": 1,
+   "decks": 1
   },
   "sacrifice a nontoken red creature rather than pay ~'s mana cost": {
    "cards": 1,
@@ -2273,14 +2773,18 @@
    "decks": 3
   },
   "gain control of target creature until end of turn": {
-   "cards": 2,
-   "decks": 2
+   "cards": 3,
+   "decks": 3
   },
   "untap that creature": {
-   "cards": 3,
-   "decks": 4
+   "cards": 4,
+   "decks": 5
   },
   "it has base power and toughness N/N and gains trample, annihilator N, ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "As long as ~ is monstrous, it has hexproof and indestructible.": {
    "cards": 1,
    "decks": 1
   },
@@ -2292,7 +2796,23 @@
    "cards": 1,
    "decks": 3
   },
+  "exile one of those cards": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Prevent all combat damage that would be dealt to and dealt by ~.": {
+   "cards": 1,
+   "decks": 1
+  },
   "each opponent mills cards equal to the number of cards in their hand": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Enchanted land has \"{T}: Target creature gains trample and haste until": {
+   "cards": 1,
+   "decks": 1
+  },
+  "cast any number of spells from among cards exiled with ~ without payin": {
    "cards": 1,
    "decks": 1
   },
@@ -2376,7 +2896,19 @@
    "cards": 1,
    "decks": 2
   },
-  "~ gets +N/+N until end of turn and deals N damage to each opponent": {
+  "if you win the flip, you gain N life": {
+   "cards": 1,
+   "decks": 1
+  },
+  "you decide whether to flip again": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you lose the flip, you lose N life and that opponent gains N life, ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "double the life stakes with each flip": {
    "cards": 1,
    "decks": 1
   },
@@ -2400,11 +2932,27 @@
    "cards": 2,
    "decks": 3
   },
+  "put any number of permanent cards with mana value X or less from among": {
+   "cards": 1,
+   "decks": 2
+  },
+  "put all cards revealed this way that weren't put onto the battlefield ": {
+   "cards": 1,
+   "decks": 2
+  },
   "create a tapped and attacking X/X green Dinosaur creature token with t": {
    "cards": 1,
    "decks": 4
   },
   "~ costs {X} less to cast, where X is the greatest power among creature": {
+   "cards": 1,
+   "decks": 2
+  },
+  "put each creature card exiled with ~ onto the battlefield under your c": {
+   "cards": 1,
+   "decks": 2
+  },
+  "each of them is a N/N Spirit in addition to its other types": {
    "cards": 1,
    "decks": 2
   },
@@ -2440,6 +2988,18 @@
    "cards": 1,
    "decks": 2
   },
+  "target opponent chooses two of those cards": {
+   "cards": 1,
+   "decks": 1
+  },
+  "put the chosen cards into your graveyard and the rest into your hand": {
+   "cards": 2,
+   "decks": 3
+  },
+  "blocks, or becomes the target of a spell, it deals N damage to each op": {
+   "cards": 1,
+   "decks": 1
+  },
   "if you don't, at the beginning of the next end step, return that card ": {
    "cards": 1,
    "decks": 1
@@ -2451,6 +3011,14 @@
   "~ can't be blocked this turn except by creatures with haste": {
    "cards": 1,
    "decks": 5
+  },
+  "put all creature cards exiled with ~ onto the battlefield under your c": {
+   "cards": 1,
+   "decks": 1
+  },
+  "they gain decayed": {
+   "cards": 1,
+   "decks": 1
   },
   "reveal that many cards from the top of your library": {
    "cards": 1,
@@ -2516,7 +3084,23 @@
    "cards": 1,
    "decks": 3
   },
+  "create a colorless artifact token named Land Mine with \"{R}, Sacrifice": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you lose the flip, ~ deals N damage to itself": {
+   "cards": 1,
+   "decks": 1
+  },
   "Other Goblins get +N/+N and have mountainwalk.": {
+   "cards": 1,
+   "decks": 1
+  },
+  "flip three coins": {
+   "cards": 1,
+   "decks": 1
+  },
+  "for each flip you win, create a N/N red Goblin creature token that's t": {
    "cards": 1,
    "decks": 1
   },
@@ -2536,7 +3120,19 @@
    "cards": 1,
    "decks": 1
   },
+  "exile that card with a dream counter on it instead of putting it into ": {
+   "cards": 1,
+   "decks": 1
+  },
   "each opponent dealt combat damage this game by a creature named ~ lose": {
+   "cards": 1,
+   "decks": 1
+  },
+  "look at the top four cards of target opponent's library, exile one of ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "put the rest on the bottom of that library in a random order": {
    "cards": 1,
    "decks": 1
   },
@@ -2596,6 +3192,10 @@
    "cards": 1,
    "decks": 1
   },
+  "Creatures without flying get -N/-N.": {
+   "cards": 1,
+   "decks": 1
+  },
   "if it's your combat phase, there is an additional combat phase after t": {
    "cards": 1,
    "decks": 2
@@ -2640,13 +3240,13 @@
    "cards": 1,
    "decks": 2
   },
-  "double its power and toughness until end of turn": {
+  "Each other non-Human creature you control enters with an additional +N": {
    "cards": 1,
    "decks": 1
   },
-  "cast that card without paying its mana cost": {
-   "cards": 2,
-   "decks": 4
+  "double its power and toughness until end of turn": {
+   "cards": 1,
+   "decks": 1
   },
   "that player puts the exiled cards that weren't cast this way on the bo": {
    "cards": 1,
@@ -2681,6 +3281,14 @@
    "decks": 2
   },
   "put it onto the battlefield if its mana value is N or less": {
+   "cards": 1,
+   "decks": 1
+  },
+  "tap any number of untapped Gates you control": {
+   "cards": 1,
+   "decks": 1
+  },
+  "draw a card for each Gate tapped this way": {
    "cards": 1,
    "decks": 1
   },
@@ -2760,10 +3368,6 @@
    "cards": 1,
    "decks": 1
   },
-  "~ enters prepared.": {
-   "cards": 2,
-   "decks": 3
-  },
   "each of that player's opponents may draw a card": {
    "cards": 1,
    "decks": 1
@@ -2780,7 +3384,19 @@
    "cards": 1,
    "decks": 1
   },
+  "create a number of tapped Treasure tokens equal to the amount of exces": {
+   "cards": 1,
+   "decks": 2
+  },
   "untap all attacking creatures and after this phase, there is an additi": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Other outlaws you control have haste.": {
+   "cards": 1,
+   "decks": 1
+  },
+  "cast an Aura spell from among them without paying its mana cost": {
    "cards": 1,
    "decks": 1
   },
@@ -2791,6 +3407,10 @@
   "each other attacking creature gets +N/+N until end of turn": {
    "cards": 2,
    "decks": 5
+  },
+  "ninjas, and/or Turtles you control deal combat damage to a player, put": {
+   "cards": 1,
+   "decks": 1
   },
   "All Slivers have \"Pay N life: Return ~ to its owner's hand.\"": {
    "cards": 1,
@@ -2808,11 +3428,27 @@
    "cards": 1,
    "decks": 1
   },
+  "activate only if an opponent lost life this turn and only once each tu": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if the discovered card's mana value is less than N, create a number of": {
+   "cards": 1,
+   "decks": 2
+  },
   "create a Treasure token for each artifact they control": {
    "cards": 1,
    "decks": 1
   },
+  "if you win, repeat this process": {
+   "cards": 1,
+   "decks": 1
+  },
   "~ deals damage equal to the number of Goblins that entered the battlef": {
+   "cards": 1,
+   "decks": 1
+  },
+  "it has \"When ~ leaves the battlefield, return the exiled card to its o": {
    "cards": 1,
    "decks": 1
   },
@@ -2840,7 +3476,23 @@
    "cards": 1,
    "decks": 2
   },
+  "target creature you control deals N damage to another target creature": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if ~'s additional cost was paid, destroy target noncreature artifact o": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Power-up abilities of other creatures you control cost {N} less to act": {
+   "cards": 1,
+   "decks": 1
+  },
   "target opponent creates two N/N green Centaur creature tokens with pro": {
+   "cards": 1,
+   "decks": 1
+  },
+  "target attacking creature gets +N/+N and gains trample until end of tu": {
    "cards": 1,
    "decks": 1
   },
@@ -2853,6 +3505,18 @@
    "decks": 2
   },
   "this ability costs {N} less to activate during your turn": {
+   "cards": 1,
+   "decks": 1
+  },
+  "you gain N life for each credit counter on ~": {
+   "cards": 1,
+   "decks": 1
+  },
+  "activate only during your upkeep": {
+   "cards": 1,
+   "decks": 1
+  },
+  "~ enters with three credit counters on it.": {
    "cards": 1,
    "decks": 1
   },
@@ -2928,6 +3592,14 @@
    "cards": 1,
    "decks": 1
   },
+  "if you win the flip, the next time that creature would deal combat dam": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you lose the flip, the next time that creature would deal combat da": {
+   "cards": 1,
+   "decks": 1
+  },
   "put a +N/+N counter on each Vampire you control": {
    "cards": 1,
    "decks": 2
@@ -2940,7 +3612,19 @@
    "cards": 1,
    "decks": 1
   },
+  "search target opponent's library for a creature card": {
+   "cards": 1,
+   "decks": 1
+  },
+  "put that card onto the battlefield under your control": {
+   "cards": 1,
+   "decks": 1
+  },
   "if ~ is in your graveyard, you may return it to your hand": {
+   "cards": 1,
+   "decks": 1
+  },
+  "target creature gains deathtouch and \"When ~ dies, return it to the ba": {
    "cards": 1,
    "decks": 1
   },
@@ -2960,6 +3644,14 @@
    "cards": 1,
    "decks": 1
   },
+  "target player gains X life, where X is the greatest power among creatu": {
+   "cards": 1,
+   "decks": 1
+  },
+  "you may put a land card from your hand onto the battlefield tapped": {
+   "cards": 1,
+   "decks": 1
+  },
   "put your choice of a +N/+N counter or two charge counters on up to one": {
    "cards": 1,
    "decks": 2
@@ -2969,8 +3661,8 @@
    "decks": 2
   },
   "gift a tapped Fish": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 3
   },
   "if the gift was promised, instead return target nonland permanent an o": {
    "cards": 1,
@@ -3008,6 +3700,26 @@
    "cards": 1,
    "decks": 2
   },
+  "if you win the flip, gain control of that spell": {
+   "cards": 1,
+   "decks": 1
+  },
+  "choose new targets for it": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you lose the flip, counter that spell": {
+   "cards": 1,
+   "decks": 1
+  },
+  "cast up to two instant and/or sorcery spells with total mana value N o": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if those spells would be put into your graveyard, exile them instead": {
+   "cards": 1,
+   "decks": 1
+  },
   "it isn't legendary": {
    "cards": 1,
    "decks": 3
@@ -3015,6 +3727,14 @@
   "create a N/N green Insect creature token for each +N/+N counter you've": {
    "cards": 1,
    "decks": 1
+  },
+  "~ becomes a copy of up to one other target creature you control, excep": {
+   "cards": 1,
+   "decks": 1
+  },
+  "put a +N/+N counter on her": {
+   "cards": 2,
+   "decks": 3
   },
   "each creature you control with a counter on it gains firebending N unt": {
    "cards": 1,
@@ -3029,6 +3749,22 @@
    "decks": 1
   },
   "put two +N/+N counters on target Dwarf you control": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if ~ isn't a creature, it becomes a N/N Construct Hero artifact creatu": {
+   "cards": 1,
+   "decks": 1
+  },
+  "other attacking modified creatures gain flying until end of turn": {
+   "cards": 1,
+   "decks": 1
+  },
+  "copy it, except the copy isn't legendary": {
+   "cards": 2,
+   "decks": 2
+  },
+  "if an artifact entered the battlefield under your control this turn, d": {
    "cards": 1,
    "decks": 1
   },
@@ -3052,6 +3788,14 @@
    "cards": 1,
    "decks": 1
   },
+  "put a +N/+N counter on each artifact creature and/or Vehicle you contr": {
+   "cards": 1,
+   "decks": 2
+  },
+  "If a creature would deal combat damage to ~, prevent that damage and p": {
+   "cards": 1,
+   "decks": 1
+  },
   "exile an instant card with mana value N or less from your hand": {
    "cards": 1,
    "decks": 1
@@ -3061,8 +3805,8 @@
    "decks": 1
   },
   "cast the copy without paying its mana cost": {
-   "cards": 3,
-   "decks": 12
+   "cards": 5,
+   "decks": 15
   },
   "If a creature attacking causes a triggered ability of a permanent you ": {
    "cards": 1,
@@ -3077,8 +3821,8 @@
    "decks": 1
   },
   "look at and play those cards for as long as they remain exiled": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "activate only if you've paid or lost four or more {E} this turn": {
    "cards": 1,
@@ -3156,6 +3900,10 @@
    "cards": 1,
    "decks": 3
   },
+  "copy the next loyalty ability you activate this turn when you activate": {
+   "cards": 1,
+   "decks": 1
+  },
   "put a number of +N/+N counters equal to ~'s power on up to one other t": {
    "cards": 1,
    "decks": 1
@@ -3196,6 +3944,10 @@
    "cards": 1,
    "decks": 1
   },
+  "that attacking player creates a Treasure token": {
+   "cards": 1,
+   "decks": 1
+  },
   "choose up to one target artifact or creature card in your graveyard": {
    "cards": 1,
    "decks": 1
@@ -3205,6 +3957,10 @@
    "decks": 1
   },
   "return it from your graveyard to the battlefield": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Creatures you control with flying have \"Spells your opponents cast tha": {
    "cards": 1,
    "decks": 1
   },
@@ -3240,9 +3996,21 @@
    "cards": 1,
    "decks": 5
   },
-  "put a +N/+N counter on her": {
+  "this mana can't be spent to cast nonartifact spells": {
    "cards": 1,
-   "decks": 2
+   "decks": 1
+  },
+  "Whenever you win a coin flip, ~ deals N damage to any target.": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Whenever you lose a coin flip, ~ deals N damage to any target of an op": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Cumulative upkeep—Flip a coin.": {
+   "cards": 1,
+   "decks": 1
   },
   "creatures you control have base power and toughness X/X until end of t": {
    "cards": 2,
@@ -3268,11 +4036,59 @@
    "cards": 1,
    "decks": 1
   },
+  "put a ghostform counter on up to one target nontoken creature": {
+   "cards": 1,
+   "decks": 1
+  },
+  "it gains \"When ~ dies or is put into exile, return it to its owner's h": {
+   "cards": 1,
+   "decks": 1
+  },
+  "you get an emblem with \"At the beginning of your upkeep, you may cast ": {
+   "cards": 1,
+   "decks": 1
+  },
   "if one or more tokens would be created under your control, twice that ": {
    "cards": 1,
    "decks": 1
   },
   "if it wasn't an Aura, create a token that's a copy of it, except it's ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "exile up to two target cards from a single graveyard": {
+   "cards": 2,
+   "decks": 3
+  },
+  "you gain N life if at least one creature card was exiled this way": {
+   "cards": 1,
+   "decks": 1
+  },
+  "~ deals damage to target player equal to the number of cards that play": {
+   "cards": 1,
+   "decks": 1
+  },
+  "you gain that much life": {
+   "cards": 2,
+   "decks": 2
+  },
+  "you": {
+   "cards": 2,
+   "decks": 2
+  },
+  "target opponent each reveal the top card of your library": {
+   "cards": 1,
+   "decks": 1
+  },
+  "you each lose life equal to the mana value of the card revealed by the": {
+   "cards": 1,
+   "decks": 1
+  },
+  "you each put the card you revealed into your hand": {
+   "cards": 1,
+   "decks": 1
+  },
+  "~ deals damage equal to that spell's mana value to target opponent": {
    "cards": 1,
    "decks": 1
   },
@@ -3340,9 +4156,17 @@
    "cards": 1,
    "decks": 4
   },
+  "Each other multicolored creature you control gets +N/+N for each of it": {
+   "cards": 1,
+   "decks": 2
+  },
   "if a player lost N or more life this turn, put a +N/+N counter on ~": {
    "cards": 1,
    "decks": 1
+  },
+  "draw cards equal to the damage dealt to target opponent this turn": {
+   "cards": 1,
+   "decks": 2
   },
   "Whenever another permanent you control enters, if it wasn't put onto t": {
    "cards": 1,
@@ -3353,8 +4177,8 @@
    "decks": 5
   },
   "destroy up to one target artifact or enchantment": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "shuffle ~ into your library from your graveyard": {
    "cards": 1,
@@ -3399,6 +4223,10 @@
   "for each card manifested this way, you draw a card": {
    "cards": 1,
    "decks": 2
+  },
+  "If you would flip a coin, instead flip two coins and ignore one.": {
+   "cards": 1,
+   "decks": 1
   },
   "if you control four or more Wizards, transform ~": {
    "cards": 1,
@@ -3448,7 +4276,43 @@
    "cards": 1,
    "decks": 2
   },
+  "~ becomes a copy of target creature card in your graveyard with mana v": {
+   "cards": 1,
+   "decks": 1
+  },
+  "it has this ability": {
+   "cards": 2,
+   "decks": 3
+  },
+  "it gains reach, hexproof, and \"Whenever ~ becomes tapped, it deals N d": {
+   "cards": 1,
+   "decks": 1
+  },
   "creatures you control with power less than ~'s power gain indestructib": {
+   "cards": 1,
+   "decks": 1
+  },
+  "You may activate equip abilities any time you could cast an instant.": {
+   "cards": 1,
+   "decks": 1
+  },
+  "delirium — Choose one": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if there are four or more card types among cards in your graveyard, ch": {
+   "cards": 1,
+   "decks": 1
+  },
+  "• Creatures your opponents control get -N/-N until end of turn": {
+   "cards": 1,
+   "decks": 1
+  },
+  "• Each opponent discards two cards": {
+   "cards": 1,
+   "decks": 1
+  },
+  "• Each opponent loses N life": {
    "cards": 1,
    "decks": 1
   },
@@ -3472,6 +4336,14 @@
    "cards": 1,
    "decks": 1
   },
+  "If an effect causes you to discard a card, discard it, but you may put": {
+   "cards": 1,
+   "decks": 1
+  },
+  "for each N life you lost, exile a permanent you control or a card from": {
+   "cards": 1,
+   "decks": 1
+  },
   "if you pay, untap all creatures you control, and after this phase, the": {
    "cards": 1,
    "decks": 2
@@ -3491,6 +4363,10 @@
   "each opponent chooses a permanent they control of each permanent type ": {
    "cards": 1,
    "decks": 5
+  },
+  "activate only if a Bird, Frog, Otter, or Rat entered the battlefield u": {
+   "cards": 1,
+   "decks": 2
   },
   "as many times as you choose, you may pay N life, put those cards on th": {
    "cards": 1,
@@ -3516,6 +4392,10 @@
    "cards": 1,
    "decks": 1
   },
+  "Warp {G}": {
+   "cards": 1,
+   "decks": 1
+  },
   "look at the top card of each opponent's library": {
    "cards": 1,
    "decks": 1
@@ -3529,6 +4409,10 @@
    "decks": 1
   },
   "each creature you control with power equal to the amount of {E} paid t": {
+   "cards": 1,
+   "decks": 1
+  },
+  "draw a card for each other instant and sorcery spell you've cast this ": {
    "cards": 1,
    "decks": 1
   },
@@ -3612,6 +4496,18 @@
    "cards": 1,
    "decks": 1
   },
+  "otherwise, you may put that card on the bottom of your library": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Equipped creature gets +N/+N for each counter on it.": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Equipped permanent isn't a planeswalker and is a creature in addition ": {
+   "cards": 1,
+   "decks": 1
+  },
   "each opponent mills half their library, rounded up": {
    "cards": 1,
    "decks": 6
@@ -3632,6 +4528,14 @@
    "cards": 1,
    "decks": 2
   },
+  "it deals N damage to the player or planeswalker it's attacking": {
+   "cards": 2,
+   "decks": 2
+  },
+  "~ deals damage to that player equal to the number of noncreature spell": {
+   "cards": 1,
+   "decks": 1
+  },
   "reveal the top X cards of your library, where X is the greatest mana v": {
    "cards": 1,
    "decks": 1
@@ -3640,9 +4544,37 @@
    "cards": 1,
    "decks": 4
   },
+  "if three or more artifacts entered the battlefield under your control ": {
+   "cards": 1,
+   "decks": 1
+  },
   "you create a Treasure token for each opponent dealt damage": {
    "cards": 1,
    "decks": 2
+  },
+  "that player returns a land they control to its owner's hand": {
+   "cards": 1,
+   "decks": 1
+  },
+  "target opponent each flip a coin": {
+   "cards": 1,
+   "decks": 1
+  },
+  "~ deals N damage to each player whose coin comes up tails": {
+   "cards": 1,
+   "decks": 1
+  },
+  "repeat this process until both players' coins come up heads on the sam": {
+   "cards": 1,
+   "decks": 1
+  },
+  "create an X/X red Dragon Illusion creature token with flying and haste": {
+   "cards": 1,
+   "decks": 1
+  },
+  "exile that token at the beginning of the next end step": {
+   "cards": 1,
+   "decks": 1
   },
   "~ deals N damage to it": {
    "cards": 1,
@@ -3704,6 +4636,10 @@
    "cards": 1,
    "decks": 11
   },
+  "until your next turn, creatures target player controls have base power": {
+   "cards": 1,
+   "decks": 1
+  },
   "Whenever one or more opponents are dealt noncombat damage, creatures y": {
    "cards": 1,
    "decks": 1
@@ -3736,7 +4672,19 @@
    "cards": 1,
    "decks": 1
   },
+  "if ~ is in your graveyard, you may pay N life": {
+   "cards": 1,
+   "decks": 1
+  },
+  "return it to your hand": {
+   "cards": 1,
+   "decks": 1
+  },
   "target player draws Nˣ cards": {
+   "cards": 1,
+   "decks": 1
+  },
+  "activate only if there are four or more permanent types among cards in": {
    "cards": 1,
    "decks": 1
   },
@@ -3749,8 +4697,8 @@
    "decks": 1
   },
   "if that spell would be put into your graveyard, exile it instead": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "if you control ten or more Gates with different names, you win the gam": {
    "cards": 1,
@@ -3787,6 +4735,10 @@
   "Miracle {N}{B}": {
    "cards": 1,
    "decks": 2
+  },
+  "create a Mutagen token": {
+   "cards": 5,
+   "decks": 5
   },
   "When the twelfth hour counter is put on ~, shuffle your hand and grave": {
    "cards": 1,
@@ -3880,6 +4832,10 @@
    "cards": 1,
    "decks": 1
   },
+  "choose an instant or sorcery card in your graveyard": {
+   "cards": 1,
+   "decks": 1
+  },
   "the next spell you cast this turn can't be countered": {
    "cards": 1,
    "decks": 1
@@ -3917,6 +4873,18 @@
    "decks": 1
   },
   "if a noncreature card was discarded this way, put a +N/+N counter on e": {
+   "cards": 1,
+   "decks": 1
+  },
+  "you choose target creature an opponent controls, and that opponent cho": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you win the flip, destroy the creature you chose": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you lose the flip, destroy the creature your opponent chose": {
    "cards": 1,
    "decks": 1
   },
@@ -3996,6 +4964,26 @@
    "cards": 1,
    "decks": 1
   },
+  "create X Mutagen tokens": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Activated abilities of artifact tokens you control cost {N} less to ac": {
+   "cards": 1,
+   "decks": 1
+  },
+  "flip N coins": {
+   "cards": 1,
+   "decks": 1
+  },
+  "for each flip you win, draw a card": {
+   "cards": 2,
+   "decks": 2
+  },
+  "for each flip you lose, ~ deals N damage to that player": {
+   "cards": 1,
+   "decks": 1
+  },
   "permanents you control with counters on them gain hexproof and indestr": {
    "cards": 1,
    "decks": 2
@@ -4016,6 +5004,14 @@
    "cards": 1,
    "decks": 1
   },
+  "copy target permanent spell you control three times": {
+   "cards": 1,
+   "decks": 1
+  },
+  "~ enters with an indestructible counter on it if you cast it from your": {
+   "cards": 1,
+   "decks": 1
+  },
   "tap X untapped Myr you control": {
    "cards": 1,
    "decks": 4
@@ -4032,25 +5028,37 @@
    "cards": 1,
    "decks": 1
   },
+  "for each land sacrificed this way, draw a card": {
+   "cards": 1,
+   "decks": 1
+  },
+  "play X additional lands this turn": {
+   "cards": 1,
+   "decks": 1
+  },
+  "lands you control enter tapped this turn": {
+   "cards": 1,
+   "decks": 1
+  },
   "have its controller create a N/N white Warrior creature token that's t": {
    "cards": 1,
    "decks": 1
   },
-  "return it to its owner's hand": {
-   "cards": 2,
-   "decks": 6
+  "if it's a permanent spell, the copy gains haste and \"At the beginning ": {
+   "cards": 1,
+   "decks": 1
   },
   "if the sacrificed creature was legendary, draw three cards instead": {
+   "cards": 1,
+   "decks": 1
+  },
+  "untap enchanted creature": {
    "cards": 1,
    "decks": 1
   },
   "tap all lands that player controls": {
    "cards": 1,
    "decks": 3
-  },
-  "put a creature card exiled with ~ onto the battlefield under your cont": {
-   "cards": 1,
-   "decks": 1
   },
   "As long as ~ is on the battlefield, it has all activated abilities of ": {
    "cards": 1,
@@ -4108,6 +5116,22 @@
    "cards": 1,
    "decks": 1
   },
+  "double target creature's power until end of turn": {
+   "cards": 1,
+   "decks": 2
+  },
+  "that creature must be blocked this combat if able": {
+   "cards": 1,
+   "decks": 2
+  },
+  "Whenever one or more creatures you control fight or become blocked, dr": {
+   "cards": 1,
+   "decks": 2
+  },
+  "sacrifice ~ unless you pay {U}{B}{R}": {
+   "cards": 1,
+   "decks": 1
+  },
   "each opponent exiles a card from their hand or a permanent they contro": {
    "cards": 1,
    "decks": 5
@@ -4123,6 +5147,30 @@
   "each opponent exiles two cards from their hand": {
    "cards": 1,
    "decks": 4
+  },
+  "that player or that planeswalker's controller discards seven cards": {
+   "cards": 1,
+   "decks": 1
+  },
+  "sacrifices seven permanents of their choice": {
+   "cards": 1,
+   "decks": 1
+  },
+  "create X Shard tokens": {
+   "cards": 1,
+   "decks": 1
+  },
+  "create a Shard token": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you control nine or more Gates, put the rest into your hand": {
+   "cards": 1,
+   "decks": 1
+  },
+  "otherwise, put the rest on the bottom of your library in a random orde": {
+   "cards": 1,
+   "decks": 1
   },
   "if it had a revival counter on it, return it to the battlefield with o": {
    "cards": 1,
@@ -4168,6 +5216,10 @@
    "cards": 1,
    "decks": 1
   },
+  "If an opponent would draw a card except the first one they draw in eac": {
+   "cards": 1,
+   "decks": 2
+  },
   "if ~'s prowl cost was paid, take an extra turn after this one": {
    "cards": 1,
    "decks": 1
@@ -4192,6 +5244,10 @@
    "cards": 1,
    "decks": 1
   },
+  "Casualty X. The copy isn't legendary and has starting loyalty X.": {
+   "cards": 1,
+   "decks": 1
+  },
   "put any number of land cards that player owns from exile onto the batt": {
    "cards": 1,
    "decks": 3
@@ -4212,13 +5268,17 @@
    "cards": 1,
    "decks": 2
   },
+  "you choose which creatures block this combat and how those creatures b": {
+   "cards": 1,
+   "decks": 1
+  },
   "choose a card from it": {
    "cards": 1,
    "decks": 1
   },
   "that player discards that card": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "target artifact or creature loses all abilities and becomes a green El": {
    "cards": 1,
@@ -4227,6 +5287,10 @@
   "Whenever one or more outlaws you control deal combat damage to a playe": {
    "cards": 1,
    "decks": 2
+  },
+  "each opponent exiles a creature with the greatest power among creature": {
+   "cards": 1,
+   "decks": 1
   },
   "reveal that card if it has three or more colored mana symbols in its m": {
    "cards": 1,
@@ -4256,9 +5320,21 @@
    "cards": 1,
    "decks": 2
   },
+  "if that land is a Forest, put two +N/+N counters on ~ instead": {
+   "cards": 1,
+   "decks": 1
+  },
   "Whenever equipped creature deals combat damage to a player, choose a c": {
    "cards": 1,
    "decks": 1
+  },
+  "each other creature gets -X/-X until end of turn": {
+   "cards": 1,
+   "decks": 1
+  },
+  "they gain haste until end of turn": {
+   "cards": 2,
+   "decks": 3
   },
   "destroy all artifacts and enchantments your opponents control": {
    "cards": 1,
@@ -4275,6 +5351,30 @@
   "Mayhem": {
    "cards": 1,
    "decks": 3
+  },
+  "if there are four or more card types among cards in your graveyard, ea": {
+   "cards": 1,
+   "decks": 1
+  },
+  "~ deals N damage to each opponent who didn't sacrifice a permanent or ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if ~ was cast from anywhere other than your hand, put a +N/+N counter ": {
+   "cards": 1,
+   "decks": 2
+  },
+  "As ~ enters, choose Khans or Dragons. • Khans — At the beginning of yo": {
+   "cards": 2,
+   "decks": 2
+  },
+  "target opponent exiles the top X cards of their library face down": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you cast a spell this way, you may spend mana as though it were man": {
+   "cards": 1,
+   "decks": 1
   },
   "Exploit": {
    "cards": 1,
@@ -4328,11 +5428,15 @@
    "cards": 1,
    "decks": 9
   },
-  "As ~ enters, choose Khans or Dragons. • Khans — At the beginning of yo": {
+  "that creature's controller may have it deal N damage to any target of ": {
    "cards": 1,
    "decks": 1
   },
   "each opponent who lost life this turn sacrifices a creature with the g": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you win, put a +N/+N counter on ~": {
    "cards": 1,
    "decks": 1
   },
@@ -4348,6 +5452,10 @@
    "cards": 1,
    "decks": 1
   },
+  "if the gift wasn't promised, return that card to the battlefield under": {
+   "cards": 1,
+   "decks": 2
+  },
   "choose one of them": {
    "cards": 1,
    "decks": 5
@@ -4360,7 +5468,19 @@
    "cards": 2,
    "decks": 6
   },
+  "you get an amount of {E} equal to the greatest power among creatures y": {
+   "cards": 1,
+   "decks": 1
+  },
+  "target creature blocks this turn if able": {
+   "cards": 1,
+   "decks": 1
+  },
   "if the gift was promised, instead return two target permanent cards fr": {
+   "cards": 1,
+   "decks": 1
+  },
+  "the next time a black or red source of your choice would deal damage t": {
    "cards": 1,
    "decks": 1
   },
@@ -4436,9 +5556,29 @@
    "cards": 1,
    "decks": 1
   },
+  "return it to the battlefield tapped under its owner's control at the b": {
+   "cards": 1,
+   "decks": 1
+  },
+  "create an X/X colorless Vehicle artifact token named Nalaar Aetherjet ": {
+   "cards": 1,
+   "decks": 1
+  },
   "Whenever you play a land from exile or cast a spell from exile, create": {
    "cards": 1,
    "decks": 2
+  },
+  "target opponent reveals their hand": {
+   "cards": 1,
+   "decks": 1
+  },
+  "you choose a nonland card from it": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Warp {U/R}": {
+   "cards": 1,
+   "decks": 1
   },
   "starting with you, each player may pay any amount of life": {
    "cards": 1,
@@ -4453,6 +5593,14 @@
    "decks": 1
   },
   "the owner of up to one other target nonland permanent puts it on their": {
+   "cards": 1,
+   "decks": 1
+  },
+  "that player flips a coin": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if they lose the flip, counter that spell": {
    "cards": 1,
    "decks": 1
   },
@@ -4497,8 +5645,8 @@
    "decks": 2
   },
   "its controller reveals cards from the top of their library until they ": {
-   "cards": 1,
-   "decks": 1
+   "cards": 2,
+   "decks": 2
   },
   "the player puts that card onto the battlefield": {
    "cards": 1,
@@ -4508,13 +5656,25 @@
    "cards": 1,
    "decks": 1
   },
+  "each creature target player controls loses all abilities and becomes a": {
+   "cards": 1,
+   "decks": 1
+  },
   "it's a Phyrexian in addition to its other types": {
    "cards": 1,
    "decks": 5
   },
+  "Whenever a player casts a spell from their hand, that player exiles it": {
+   "cards": 1,
+   "decks": 1
+  },
   "put a charge counter on target artifact": {
    "cards": 1,
    "decks": 4
+  },
+  "Modular N": {
+   "cards": 1,
+   "decks": 1
   },
   "each player loses a third of their life": {
    "cards": 1,
@@ -4532,6 +5692,10 @@
    "cards": 1,
    "decks": 1
   },
+  "search target opponent's library for a card": {
+   "cards": 1,
+   "decks": 1
+  },
   "As ~ enters, choose left or right.": {
    "cards": 1,
    "decks": 1
@@ -4540,7 +5704,19 @@
    "cards": 1,
    "decks": 1
   },
+  "look at and play that card for as long as it remains exiled": {
+   "cards": 1,
+   "decks": 1
+  },
+  "spend mana as though it were mana of any color to cast that spell.\"": {
+   "cards": 1,
+   "decks": 1
+  },
   "~ deals damage to each player equal to twice the number of nonbasic la": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if a card left your graveyard this turn, draw a card": {
    "cards": 1,
    "decks": 1
   },
@@ -4580,6 +5756,10 @@
    "cards": 1,
    "decks": 1
   },
+  "sacrifice a non-Demon creature": {
+   "cards": 1,
+   "decks": 1
+  },
   "Creature tokens you control have evolve.": {
    "cards": 1,
    "decks": 1
@@ -4604,6 +5784,22 @@
    "cards": 1,
    "decks": 1
   },
+  "if you win, target player discards two cards": {
+   "cards": 1,
+   "decks": 1
+  },
+  "otherwise, that player discards a card": {
+   "cards": 1,
+   "decks": 1
+  },
+  "put a flying counter, a deathtouch counter, and a lifelink counter on ": {
+   "cards": 1,
+   "decks": 2
+  },
+  "Instant and sorcery spells you cast from your hand have cascade.": {
+   "cards": 1,
+   "decks": 1
+  },
   "if an opponent is the monarch, create a N/N black Assassin creature to": {
    "cards": 1,
    "decks": 3
@@ -4616,7 +5812,35 @@
    "cards": 1,
    "decks": 1
   },
+  "choose target card exiled with ~": {
+   "cards": 1,
+   "decks": 1
+  },
+  "cast that card this turn without paying its mana cost": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if that spell would be put into a graveyard, put it on the bottom of i": {
+   "cards": 1,
+   "decks": 1
+  },
+  "create that many N/N green and white Citizen creature tokens": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you control ten or more creatures, you may play the exiled card wit": {
+   "cards": 1,
+   "decks": 1
+  },
   "The first creature spell you cast each turn costs {N} less to cast and": {
+   "cards": 1,
+   "decks": 1
+  },
+  "reveal a creature card that doesn't share a creature type with a creat": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Creatures you control of the chosen type get +N/+N. As long as you hav": {
    "cards": 1,
    "decks": 1
   },
@@ -4632,6 +5856,14 @@
    "cards": 1,
    "decks": 3
   },
+  "if you attacked this turn, target opponent discards a card": {
+   "cards": 1,
+   "decks": 1
+  },
+  "lands you control gain \"Sacrifice ~: Add {B}.\" until end of turn": {
+   "cards": 1,
+   "decks": 2
+  },
   "You can't cast ~ unless an opponent lost life this turn.": {
    "cards": 1,
    "decks": 2
@@ -4644,9 +5876,29 @@
    "cards": 1,
    "decks": 1
   },
+  "flip five coins": {
+   "cards": 1,
+   "decks": 1
+  },
+  "take an extra turn after this one for each coin that comes up heads": {
+   "cards": 1,
+   "decks": 1
+  },
   "you get an emblem with \"Instant and sorcery spells you cast have storm": {
    "cards": 1,
    "decks": 5
+  },
+  "you get an amount of {E} equal to ~'s power": {
+   "cards": 1,
+   "decks": 1
+  },
+  "you may pay one or more {E}": {
+   "cards": 2,
+   "decks": 2
+  },
+  "put that many +N/+N counters on ~": {
+   "cards": 1,
+   "decks": 1
   },
   "destroy any number of target artifacts and/or enchantments with total ": {
    "cards": 1,
@@ -4672,6 +5924,18 @@
    "cards": 1,
    "decks": 1
   },
+  "Sneak {N}{R}{R}": {
+   "cards": 1,
+   "decks": 1
+  },
+  "cast it without paying its mana cost if it's a spell with lesser mana ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you don't cast it, put it into your hand": {
+   "cards": 1,
+   "decks": 1
+  },
   "convert ~": {
    "cards": 1,
    "decks": 1
@@ -4693,6 +5957,10 @@
    "decks": 1
   },
   "enchanted permanent's controller sacrifices it": {
+   "cards": 1,
+   "decks": 1
+  },
+  "return up to X target cards from your graveyard to your hand, where X ": {
    "cards": 1,
    "decks": 1
   },
@@ -4740,11 +6008,31 @@
    "cards": 1,
    "decks": 1
   },
+  "if a card left your graveyard this turn, create a Treasure token": {
+   "cards": 1,
+   "decks": 1
+  },
+  "target player exiles a card from their graveyard": {
+   "cards": 2,
+   "decks": 2
+  },
   "its controller can't cast spells this turn": {
    "cards": 1,
    "decks": 1
   },
+  "each player creates a tapped N/N black Bird creature token with flying": {
+   "cards": 1,
+   "decks": 1
+  },
+  "the tokens are goaded for the rest of the game": {
+   "cards": 1,
+   "decks": 1
+  },
   "if it has eight or more night counters on it, remove all of them and c": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if that creature's power is N or less or if you control another Lizard": {
    "cards": 1,
    "decks": 1
   },
@@ -4760,6 +6048,14 @@
    "cards": 1,
    "decks": 1
   },
+  "put a +N/+N counter on each creature target player controls": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you win, return ~ to its owner's hand": {
+   "cards": 3,
+   "decks": 3
+  },
   "move any number of counters from target permanent you control onto a s": {
    "cards": 1,
    "decks": 4
@@ -4771,6 +6067,14 @@
   "copy target instant spell, sorcery spell, activated ability, or trigge": {
    "cards": 1,
    "decks": 3
+  },
+  "if you cast ~ during your main phase, you may exile up to one other ta": {
+   "cards": 1,
+   "decks": 1
+  },
+  "Creatures with power N or less can't attack you.": {
+   "cards": 1,
+   "decks": 1
   },
   "create a number of N/N black and green Pest creature tokens equal to t": {
    "cards": 1,
@@ -4844,6 +6148,14 @@
    "cards": 1,
    "decks": 1
   },
+  "look at it for as long as it remains exiled": {
+   "cards": 1,
+   "decks": 1
+  },
+  "You may play cards exiled with this Class, and you may spend mana as t": {
+   "cards": 1,
+   "decks": 1
+  },
   "if you control at least five other Forests, target creature you contro": {
    "cards": 1,
    "decks": 1
@@ -4904,6 +6216,10 @@
    "cards": 1,
    "decks": 1
   },
+  "if it has an odd number of counters on it, draw two cards": {
+   "cards": 1,
+   "decks": 1
+  },
   "starting with the next opponent in turn order, each player chooses a c": {
    "cards": 1,
    "decks": 1
@@ -4920,11 +6236,27 @@
    "cards": 1,
    "decks": 3
   },
+  "remove a counter from a creature or planeswalker you control": {
+   "cards": 1,
+   "decks": 1
+  },
+  "draw a card and create a N/N green and white Citizen creature token": {
+   "cards": 1,
+   "decks": 1
+  },
+  "~ enters with two shield counters on it.": {
+   "cards": 1,
+   "decks": 1
+  },
   "Planeswalkers you control aren't put into their owners' graveyards for": {
    "cards": 1,
    "decks": 3
   },
   "search your library and/or graveyard for a Shrine card": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if that player has more cards in hand than you, draw cards equal to th": {
    "cards": 1,
    "decks": 1
   },
@@ -4952,10 +6284,6 @@
    "cards": 1,
    "decks": 2
   },
-  "Spells you cast from anywhere other than your hand cost {N} less to ca": {
-   "cards": 1,
-   "decks": 2
-  },
   "Web-slinging {R}{G}": {
    "cards": 1,
    "decks": 1
@@ -4963,6 +6291,14 @@
   "Sensational Save — If ~ was cast using web-slinging, he enters with X ": {
    "cards": 1,
    "decks": 1
+  },
+  "if you win, at the beginning of your next main phase, you may add an a": {
+   "cards": 1,
+   "decks": 1
+  },
+  "put four +N/+N counters, a flying counter, a vigilance counter, a tram": {
+   "cards": 1,
+   "decks": 2
   },
   "sacrifice three other nonland permanents": {
    "cards": 1,
@@ -4996,6 +6332,10 @@
    "cards": 1,
    "decks": 1
   },
+  "target creature becomes the color or colors of your choice until end o": {
+   "cards": 1,
+   "decks": 1
+  },
   "Whenever a player casts a spell, if it's not their turn, ~ deals N dam": {
    "cards": 1,
    "decks": 1
@@ -5020,6 +6360,14 @@
    "cards": 1,
    "decks": 1
   },
+  "choose an artifact or creature you control": {
+   "cards": 1,
+   "decks": 1
+  },
+  "return each nonland, nontoken permanent to its owner's hand": {
+   "cards": 1,
+   "decks": 1
+  },
   "return target permanent card with mana value N or less from your grave": {
    "cards": 1,
    "decks": 1
@@ -5029,6 +6377,14 @@
    "decks": 3
   },
   "if ~'s additional cost was paid, you control that player during their ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "put one of those cards into your hand and the rest on the bottom of yo": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if ~ was cast from anywhere other than your hand, put each of those ca": {
    "cards": 1,
    "decks": 1
   },
@@ -5096,6 +6452,10 @@
    "cards": 1,
    "decks": 1
   },
+  "return to your hand all cards in your graveyard that you cycled or dis": {
+   "cards": 1,
+   "decks": 1
+  },
   "At the beginning of each of enchanted player's postcombat main phases,": {
    "cards": 1,
    "decks": 1
@@ -5128,6 +6488,18 @@
    "cards": 1,
    "decks": 2
   },
+  "for each opponent, choose up to one target creature that player contro": {
+   "cards": 1,
+   "decks": 1
+  },
+  "~ deals X damage to each of those creatures": {
+   "cards": 1,
+   "decks": 1
+  },
+  "you create a Mutagen token for each creature dealt damage this way": {
+   "cards": 1,
+   "decks": 1
+  },
   "put target creature card with mana value X exiled with ~ onto the batt": {
    "cards": 1,
    "decks": 1
@@ -5152,7 +6524,15 @@
    "cards": 1,
    "decks": 4
   },
+  "target land becomes the basic land type of your choice until end of tu": {
+   "cards": 1,
+   "decks": 1
+  },
   "untap up to X lands, where X is the greatest power among those creatur": {
+   "cards": 1,
+   "decks": 1
+  },
+  "target artifact you control becomes a copy of a second target artifact": {
    "cards": 1,
    "decks": 1
   },
@@ -5200,6 +6580,14 @@
    "cards": 1,
    "decks": 3
   },
+  "look at the top two cards of target opponent's library": {
+   "cards": 1,
+   "decks": 1
+  },
+  "put the other on the bottom of that library": {
+   "cards": 1,
+   "decks": 1
+  },
   "counter target spell or ability that targets you or a creature you con": {
    "cards": 1,
    "decks": 5
@@ -5228,6 +6616,10 @@
    "cards": 1,
    "decks": 2
   },
+  "move any number of counters from among creatures you control onto that": {
+   "cards": 1,
+   "decks": 1
+  },
   "Each Sliver creature card in your graveyard has encore {X}, where X is": {
    "cards": 1,
    "decks": 2
@@ -5239,6 +6631,10 @@
   "if mana from a Treasure was spent to cast it, you draw a card": {
    "cards": 1,
    "decks": 4
+  },
+  "if a card is exiled with it, you may cast the exiled card without payi": {
+   "cards": 1,
+   "decks": 1
   },
   "put up to two creature and/or land cards from among the milled cards i": {
    "cards": 1,
@@ -5252,9 +6648,33 @@
    "cards": 1,
    "decks": 3
   },
-  "they gain haste until end of turn": {
+  "that spell deals damage to each opponent equal to the number of instan": {
    "cards": 1,
-   "decks": 2
+   "decks": 3
+  },
+  "destroy up to three target creatures and/or other planeswalkers": {
+   "cards": 1,
+   "decks": 1
+  },
+  "return each card put into a graveyard this way to the battlefield unde": {
+   "cards": 1,
+   "decks": 1
+  },
+  "choose any number of target creatures, planeswalkers, and/or players": {
+   "cards": 1,
+   "decks": 1
+  },
+  "for each of them, exile the top card of your library": {
+   "cards": 1,
+   "decks": 1
+  },
+  "~ deals damage equal to that card's mana value to that permanent or pl": {
+   "cards": 1,
+   "decks": 1
+  },
+  "for each creature you control with power greater than that creature's ": {
+   "cards": 1,
+   "decks": 1
   },
   "Whenever damage is dealt to one of the chosen players, the other chose": {
    "cards": 1,
@@ -5272,6 +6692,14 @@
    "cards": 1,
    "decks": 1
   },
+  "put two +N/+N counters on target attacking or blocking creature you co": {
+   "cards": 1,
+   "decks": 1
+  },
+  "target creature you control deals N damage to any other target": {
+   "cards": 1,
+   "decks": 1
+  },
   "change a target of target spell or ability to ~": {
    "cards": 1,
    "decks": 5
@@ -5281,6 +6709,10 @@
    "decks": 10
   },
   "there is an additional beginning phase after this phase": {
+   "cards": 1,
+   "decks": 2
+  },
+  "if two nonland cards that share a color were milled this way, repeat t": {
    "cards": 1,
    "decks": 2
   },
@@ -5332,6 +6764,10 @@
    "cards": 1,
    "decks": 1
   },
+  "have ~ become a copy of an artifact or creature card from among those ": {
+   "cards": 1,
+   "decks": 1
+  },
   "will of the council — Choose target instant or sorcery spell": {
    "cards": 1,
    "decks": 1
@@ -5355,6 +6791,22 @@
   "if you didn't create a token this way, create a N/N green Insect creat": {
    "cards": 1,
    "decks": 3
+  },
+  "look at target player's hand, the top card of that player's library, a": {
+   "cards": 1,
+   "decks": 1
+  },
+  "choose a number": {
+   "cards": 1,
+   "decks": 1
+  },
+  "flip a coin that many times or until you lose a flip, whichever comes ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you win all the flips, draw two cards for each flip": {
+   "cards": 1,
+   "decks": 1
   },
   "Enchanted land has \"{T}: Create a N/N green Squirrel creature token.\"": {
    "cards": 1,
@@ -5408,7 +6860,7 @@
    "cards": 1,
    "decks": 1
   },
-  "copy it, except the copy isn't legendary": {
+  "exile any number of target players' graveyards": {
    "cards": 1,
    "decks": 1
   },
@@ -5419,6 +6871,10 @@
   "target creature you control gains indestructible and \"Whenever ~ is de": {
    "cards": 1,
    "decks": 2
+  },
+  "Enchanted creature gets +N/+N for each creature and/or enchantment you": {
+   "cards": 1,
+   "decks": 1
   },
   "that creature gets +N/+N until end of turn": {
    "cards": 1,
@@ -5445,6 +6901,10 @@
    "decks": 1
   },
   "target creature that crewed it this turn explores": {
+   "cards": 1,
+   "decks": 1
+  },
+  "creatures target player controls lose all abilities and have base powe": {
    "cards": 1,
    "decks": 1
   },
@@ -5476,11 +6936,11 @@
    "cards": 1,
    "decks": 4
   },
-  "have it become a copy of another target Dinosaur you control, except i": {
+  "end the turn": {
    "cards": 1,
-   "decks": 2
+   "decks": 1
   },
-  "it has this ability": {
+  "have it become a copy of another target Dinosaur you control, except i": {
    "cards": 1,
    "decks": 2
   },
@@ -5492,7 +6952,23 @@
    "cards": 1,
    "decks": 1
   },
+  "creatures you control get +X/+N until end of turn, where X is that car": {
+   "cards": 1,
+   "decks": 1
+  },
+  "whenever a creature you control deals combat damage to a player this t": {
+   "cards": 1,
+   "decks": 1
+  },
   "target player mills X cards, where X is the amassed Army's power": {
+   "cards": 1,
+   "decks": 1
+  },
+  "create a colorless snow artifact token named Icy Manalith with \"{T}: A": {
+   "cards": 1,
+   "decks": 1
+  },
+  "destroy each creature you don't control that was dealt damage this tur": {
    "cards": 1,
    "decks": 1
   },
@@ -5521,6 +6997,26 @@
    "decks": 1
   },
   "create X N/N black Thrull creature tokens, where X is the greatest pow": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if it's at least one of the chosen colors, you gain N life for each of": {
+   "cards": 1,
+   "decks": 1
+  },
+  "As ~ enters, choose two colors.": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if that creature was a Cleric, you may draw a card": {
+   "cards": 1,
+   "decks": 1
+  },
+  "~ has lifelink as long as it has five or more +N/+N counters on it.": {
+   "cards": 1,
+   "decks": 1
+  },
+  "exile the spell you cast with four time counters on it": {
    "cards": 1,
    "decks": 1
   },
@@ -5557,6 +7053,10 @@
    "decks": 1
   },
   "goad them": {
+   "cards": 1,
+   "decks": 1
+  },
+  "search your library and/or graveyard for an Ally creature card, reveal": {
    "cards": 1,
    "decks": 1
   },
@@ -5628,6 +7128,10 @@
    "cards": 1,
    "decks": 1
   },
+  "Enchanted creature gets +N/+N for each enchantment you control.": {
+   "cards": 1,
+   "decks": 2
+  },
   "tempting Offer — Draw a card and create a N/N white Rabbit creature to": {
    "cards": 1,
    "decks": 1
@@ -5680,6 +7184,18 @@
    "cards": 1,
    "decks": 1
   },
+  "destroy up to three target noncreature permanents": {
+   "cards": 1,
+   "decks": 2
+  },
+  "for each permanent put into a graveyard this way, its controller creat": {
+   "cards": 1,
+   "decks": 2
+  },
+  "defending player mills half their library, rounded up": {
+   "cards": 1,
+   "decks": 1
+  },
   "put up to one enchantment card milled this way into your hand": {
    "cards": 1,
    "decks": 1
@@ -5719,6 +7235,14 @@
   "if X is greater than or equal to the number of cards in your library, ": {
    "cards": 1,
    "decks": 9
+  },
+  "As long as ~ is attached to a creature, ~ can't be attacked and has \"W": {
+   "cards": 1,
+   "decks": 1
+  },
+  "when you discard a card this way, target player mills cards equal to i": {
+   "cards": 1,
+   "decks": 1
   },
   "until your next turn, target legendary creature you control becomes a ": {
    "cards": 1,
@@ -5768,6 +7292,10 @@
    "cards": 2,
    "decks": 2
   },
+  "put target creature card exiled with ~ onto the battlefield tapped und": {
+   "cards": 1,
+   "decks": 1
+  },
   "roll a d20 and subtract the number of cards in your hand": {
    "cards": 1,
    "decks": 1
@@ -5785,6 +7313,22 @@
    "decks": 1
   },
   "N | Put a creature card from any graveyard onto the battlefield under ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "choose target creature you own": {
+   "cards": 1,
+   "decks": 1
+  },
+  "choose any number of target creatures you own": {
+   "cards": 1,
+   "decks": 1
+  },
+  "return each chosen creature to your hand": {
+   "cards": 1,
+   "decks": 1
+  },
+  "at the beginning of the next upkeep, create a N/N white Bird Soldier c": {
    "cards": 1,
    "decks": 1
   },
@@ -5888,6 +7432,14 @@
    "cards": 1,
    "decks": 2
   },
+  "create a Mutagen token for each +N/+N counter on it": {
+   "cards": 1,
+   "decks": 1
+  },
+  "copy target activated or triggered ability you control from another le": {
+   "cards": 1,
+   "decks": 1
+  },
   "you recruit": {
    "cards": 1,
    "decks": 3
@@ -5936,9 +7488,25 @@
    "cards": 1,
    "decks": 1
   },
+  "target nonsnow permanent becomes snow until end of turn": {
+   "cards": 1,
+   "decks": 1
+  },
+  "target snow permanent isn't snow until end of turn": {
+   "cards": 1,
+   "decks": 1
+  },
   "~ becomes a copy of target land, except it has this ability": {
    "cards": 1,
    "decks": 4
+  },
+  "look at the top three cards of that player's library, exile one of the": {
+   "cards": 1,
+   "decks": 1
+  },
+  "put the rest into their graveyard": {
+   "cards": 1,
+   "decks": 1
   },
   "target creature's owner shuffles it into their library": {
    "cards": 1,
@@ -5984,6 +7552,10 @@
    "cards": 1,
    "decks": 1
   },
+  "spend only mana of the chosen color to activate this ability": {
+   "cards": 1,
+   "decks": 2
+  },
   "Spells you cast with mana value N or greater cost {N} less to cast and": {
    "cards": 1,
    "decks": 1
@@ -6004,6 +7576,26 @@
    "cards": 1,
    "decks": 1
   },
+  "choose N, N, or N at random": {
+   "cards": 1,
+   "decks": 1
+  },
+  "its controller mills that many cards": {
+   "cards": 1,
+   "decks": 1
+  },
+  "exiles cards from the top of their library until they exile a nonland ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "they may cast that card without paying its mana cost": {
+   "cards": 1,
+   "decks": 1
+  },
+  "they put the exiled cards on the bottom of their library in a random o": {
+   "cards": 1,
+   "decks": 1
+  },
   "double target creature's power and toughness until end of turn": {
    "cards": 1,
    "decks": 1
@@ -6013,6 +7605,10 @@
    "decks": 1
   },
   "if it's the first combat phase of your turn, there is an additional co": {
+   "cards": 1,
+   "decks": 1
+  },
+  "cast target nonland permanent card from that player's graveyard, and m": {
    "cards": 1,
    "decks": 1
   },
@@ -6056,11 +7652,19 @@
    "cards": 1,
    "decks": 1
   },
+  "Increment": {
+   "cards": 1,
+   "decks": 1
+  },
   "if there are four or more card types among cards in your graveyard, ta": {
    "cards": 1,
    "decks": 1
   },
   "that creature enters with an additional +N/+N counter on it for each D": {
+   "cards": 1,
+   "decks": 1
+  },
+  "search your library and/or graveyard for a card named Command ~, revea": {
    "cards": 1,
    "decks": 1
   },
@@ -6075,6 +7679,14 @@
   "each player sacrifices all other nonland permanents they control": {
    "cards": 1,
    "decks": 2
+  },
+  "change the text of target permanent by replacing all instances of one ": {
+   "cards": 2,
+   "decks": 2
+  },
+  "cipher": {
+   "cards": 2,
+   "decks": 3
   },
   "if that card's mana value is less than or equal to the sacrificed arti": {
    "cards": 1,
@@ -6120,11 +7732,23 @@
    "cards": 1,
    "decks": 2
   },
+  "~ has hexproof unless it's attacking or blocking.": {
+   "cards": 1,
+   "decks": 1
+  },
+  "~ can't be blocked unless all creatures defending player controls bloc": {
+   "cards": 1,
+   "decks": 1
+  },
   "Whenever an opponent attacks you with two or more creatures, draws the": {
    "cards": 1,
    "decks": 1
   },
   "if that artifact is put into a graveyard this way, ~ deals damage to t": {
+   "cards": 1,
+   "decks": 1
+  },
+  "target Ninja or ~ can't be blocked this turn": {
    "cards": 1,
    "decks": 1
   },
@@ -6164,7 +7788,19 @@
    "cards": 1,
    "decks": 1
   },
+  "create a Wicked Role token attached to up to one target creature": {
+   "cards": 1,
+   "decks": 1
+  },
   "for each Rat you control, create a Wicked Role token attached to that ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "tap up to one target creature": {
+   "cards": 1,
+   "decks": 1
+  },
+  "it doesn't untap during its controller's untap step for as long as you": {
    "cards": 1,
    "decks": 1
   },
@@ -6220,11 +7856,19 @@
    "cards": 1,
    "decks": 1
   },
+  "equipped creature gets +N/+N until end of turn": {
+   "cards": 1,
+   "decks": 1
+  },
   "addendum — If you cast ~ during your main phase, put a +N/+N counter o": {
    "cards": 1,
    "decks": 7
   },
   "put target artifact, creature, or planeswalker into its owner's librar": {
+   "cards": 1,
+   "decks": 1
+  },
+  "put a +N/+N counter and a lifelink counter on target creature": {
    "cards": 1,
    "decks": 1
   },
@@ -6256,10 +7900,6 @@
    "cards": 1,
    "decks": 2
   },
-  "exile up to two target cards from a single graveyard": {
-   "cards": 1,
-   "decks": 2
-  },
   "~'s power and toughness are each equal to the number of cards exiled w": {
    "cards": 1,
    "decks": 2
@@ -6275,6 +7915,10 @@
   "play it until you exile another card with ~": {
    "cards": 1,
    "decks": 2
+  },
+  "Creatures played by your opponents enter tapped.": {
+   "cards": 1,
+   "decks": 1
   },
   "create an X/N red Phyrexian Horror creature token with trample and has": {
    "cards": 1,
@@ -6312,6 +7956,10 @@
    "cards": 1,
    "decks": 4
   },
+  "If a nontoken creature an opponent controls would die, exile it instea": {
+   "cards": 1,
+   "decks": 1
+  },
   "Whenever an opponent loses life for the first time during each of thei": {
    "cards": 1,
    "decks": 1
@@ -6332,7 +7980,7 @@
    "cards": 1,
    "decks": 1
   },
-  "you gain that much life": {
+  "Spirits you control get +N/+N for each time you've cast your commander": {
    "cards": 1,
    "decks": 1
   },
@@ -6360,6 +8008,10 @@
    "cards": 1,
    "decks": 6
   },
+  "cast an instant or sorcery spell with mana value less than or equal to": {
+   "cards": 1,
+   "decks": 1
+  },
   "creatures can't be blocked this turn": {
    "cards": 1,
    "decks": 1
@@ -6380,6 +8032,10 @@
    "cards": 1,
    "decks": 3
   },
+  "create a token that's a copy of that artifact or creature, except it's": {
+   "cards": 1,
+   "decks": 1
+  },
   "that player gets two rad counters if they don't have any rad counters": {
    "cards": 1,
    "decks": 1
@@ -6393,6 +8049,14 @@
    "decks": 1
   },
   "vial Smasher deals damage equal to that spell's mana value to that pla": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if {R}{R} was spent to cast it, ~ deals N damage to any target": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if {G}{G} was spent to cast it, search your library for a land card, r": {
    "cards": 1,
    "decks": 1
   },
@@ -6440,6 +8104,14 @@
    "cards": 1,
    "decks": 2
   },
+  "create ~'s Journal, a legendary colorless Book artifact token with hex": {
+   "cards": 1,
+   "decks": 1
+  },
+  "draw a card for each creature type noted for target permanent you cont": {
+   "cards": 1,
+   "decks": 1
+  },
   "instead each opponent sacrifices half the creatures they control of th": {
    "cards": 1,
    "decks": 2
@@ -6477,6 +8149,30 @@
    "decks": 1
   },
   "N | X is three.": {
+   "cards": 1,
+   "decks": 1
+  },
+  "it endures X, where X is the number of counters on ~": {
+   "cards": 1,
+   "decks": 2
+  },
+  "each player shuffles all permanents they own into their library": {
+   "cards": 1,
+   "decks": 1
+  },
+  "reveals that many cards from the top of their library": {
+   "cards": 1,
+   "decks": 1
+  },
+  "each player puts all artifact, creature, and land cards revealed this ": {
+   "cards": 1,
+   "decks": 1
+  },
+  "does the same for enchantment cards": {
+   "cards": 1,
+   "decks": 1
+  },
+  "each player puts all cards revealed this way that weren't put onto the": {
    "cards": 1,
    "decks": 1
   },
@@ -6520,6 +8216,14 @@
    "cards": 1,
    "decks": 5
   },
+  "that player may exile a card from their graveyard": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if the player doesn't, creatures they control can't attack you this tu": {
+   "cards": 1,
+   "decks": 1
+  },
   "if it was cast, target opponent creates a token that's a copy of it": {
    "cards": 1,
    "decks": 2
@@ -6531,6 +8235,10 @@
   "Whenever an opponent who controls an artifact named ~ gains life durin": {
    "cards": 1,
    "decks": 2
+  },
+  "if you win, you gain N life": {
+   "cards": 1,
+   "decks": 1
   },
   "create X tapped N/N black Zombie Druid creature tokens, where X is the": {
    "cards": 1,
@@ -6564,11 +8272,15 @@
    "cards": 1,
    "decks": 3
   },
-  "cipher": {
+  "if you win, you may put that creature on top of its owner's library in": {
    "cards": 1,
-   "decks": 2
+   "decks": 1
   },
   "the Army you amassed deals N damage to each non-Army creature": {
+   "cards": 1,
+   "decks": 1
+  },
+  "they put that card onto the battlefield and the rest on the bottom of ": {
    "cards": 1,
    "decks": 1
   },
@@ -6612,11 +8324,27 @@
    "cards": 1,
    "decks": 8
   },
+  "for each creature exiled this way, its controller searches their libra": {
+   "cards": 1,
+   "decks": 1
+  },
+  "those players put those cards onto the battlefield tapped": {
+   "cards": 1,
+   "decks": 1
+  },
   "create a number of N/N green Elf Warrior creature tokens equal to the ": {
    "cards": 1,
    "decks": 1
   },
+  "~ deals damage to each player equal to twice the number of creatures t": {
+   "cards": 1,
+   "decks": 1
+  },
   "draw a card for each creature you control": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you attacked this turn, create a N/N white Bird creature token with": {
    "cards": 1,
    "decks": 1
   },
@@ -6660,6 +8388,10 @@
    "cards": 1,
    "decks": 2
   },
+  "investigate once for each opponent who has more cards in hand than you": {
+   "cards": 1,
+   "decks": 1
+  },
   "discard a card unless that land had a nonbasic land type": {
    "cards": 1,
    "decks": 1
@@ -6700,6 +8432,22 @@
    "cards": 1,
    "decks": 4
   },
+  "you get an emblem with \"Instant and sorcery cards in your graveyard ha": {
+   "cards": 1,
+   "decks": 1
+  },
+  "cast target instant or sorcery card from that player's graveyard witho": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if that spell would be put into a graveyard, exile it instead": {
+   "cards": 1,
+   "decks": 1
+  },
+  "If a creature you control attacking causes a triggered ability of a pe": {
+   "cards": 1,
+   "decks": 1
+  },
   "choose target spell or ability with one or more targets": {
    "cards": 1,
    "decks": 1
@@ -6724,9 +8472,17 @@
    "cards": 1,
    "decks": 3
   },
+  "it's a Skeleton in addition to its other types and has no abilities": {
+   "cards": 1,
+   "decks": 1
+  },
   "if it's the first end step of the turn, there is an additional end ste": {
    "cards": 1,
    "decks": 2
+  },
+  "each opponent exiles a card from their hand": {
+   "cards": 1,
+   "decks": 1
   },
   "when they do, you draw two cards": {
    "cards": 1,
@@ -6740,15 +8496,23 @@
    "cards": 1,
    "decks": 1
   },
+  "flip that many coins": {
+   "cards": 1,
+   "decks": 1
+  },
+  "for each flip you lose, ~ deals N damage to you": {
+   "cards": 1,
+   "decks": 1
+  },
+  "if you won five flips this way, you may cast spells from your hand thi": {
+   "cards": 1,
+   "decks": 1
+  },
   "put ~'s counters on that creature and attach an Equipment that was att": {
    "cards": 1,
    "decks": 2
   },
   "copy that spell for each other creature you control that the spell cou": {
-   "cards": 1,
-   "decks": 1
-  },
-  "each copy targets a different one of those creatures": {
    "cards": 1,
    "decks": 1
   },
