@@ -676,6 +676,19 @@
   }
   // Mon plateau : l'avant est en haut. Plateaux adverses : miroir exact (l'avant est en bas).
   const bfTop = (ly, mine) => (mine ? `${(ly * 100).toFixed(2)}%` : `calc(${((1 - ly) * 100).toFixed(2)}% - var(--cw) * 1.396)`);
+  // Coût compact en pastilles de couleur : ⚪ blanc, 🔵 bleu, ⚫ noir, 🔴 rouge, 🟢 vert (les génériques en chiffres)
+  const COST_DOT = { W: '⚪', U: '🔵', B: '⚫', R: '🔴', G: '🟢', C: '◇' };
+  function costDots(cost) {
+    const out = [];
+    for (const m of String(cost || '').matchAll(/\{([^}]+)\}/g)) {
+      const t = m[1].toUpperCase().trim();
+      if (/^\d+$/.test(t)) { if (t !== '0') out.push(t); continue; }
+      if (t === 'X') { out.push('X'); continue; }
+      const col = t.split('/')[0].replace(/[^WUBRGC]/g, '').charAt(0);
+      if (COST_DOT[col]) out.push(COST_DOT[col]);
+    }
+    return out.join('');
+  }
   function cardHTML(id, where, extra) {
     const c = V.cards[id]; if (!c) return '';
     const d = c.hidden ? null : DB[c.key];
@@ -732,7 +745,7 @@
     if (where === 'alt' && d) { const a = altOf(id); const w = a && a.ways[0]; cls.push('alt');
       if (w && w.cost) tag += `<span class="altcost" title="Coût à payer">${manaTxt(w.cost)}</span>`; // manaTxt rend déjà du HTML
       if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
-    if (where === 'hand' && d && d.cost) tag += `<span class="costbadge" title="Coût">${manaTxt(d.cost)}</span>`;
+    if (where === 'hand' && d && d.cost) tag += `<span class="costbadge" title="Coût ${esc(d.cost)}">${costDots(d.cost)}</span>`;
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || (where === 'hand' && canCycle(id)))) cls.push('playable');
     // Surbrillance : carte face cachée sous mon contrôle que je peux retourner face visible
     if (where === 'bf' && d && c.faceDown && c.ctrl === PID && !cls.includes('playable')
