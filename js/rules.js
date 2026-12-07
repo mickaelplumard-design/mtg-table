@@ -3254,16 +3254,16 @@
     'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
   const FG_API = {
-    Draw: ['NumCards', 'NumCardsDesc'], DealDamage: ['NumDmg', 'DamageSource'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'], Mill: ['NumCards', 'RememberMilled'],
+    Draw: ['NumCards', 'NumCardsDesc'], DealDamage: ['NumDmg', 'DamageSource'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
-    PutCounter: ['Placer', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum'],
+    PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum'],
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed'],
-    ChangeZone: ['AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
+    ChangeZone: ['AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid'],
-    Tap: ['ETB', 'Defined'], Untap: ['UntapType', 'UntapExactly', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
+    Tap: ['ETB', 'Defined'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'RememberFound', 'MinTotalCMC', 'RememberRevealed',
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
@@ -3272,7 +3272,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities'], MoveCounter: ['Source', 'CounterType', 'CounterNum'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness'], MoveCounter: ['Source', 'CounterType', 'CounterNum'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
@@ -3599,7 +3599,7 @@
       if (api === 'AlterAttribute' && !/^(Suspected|Solved|Prepared|Plotted)$/.test(p.Attributes || '')) return 'attribut ' + p.Attributes;
       if (api === 'Vote') for (const x of [...String(p.Choices || '').split(','), p.VoteSubAbility, p.VoteTiedAbility].map((y) => String(y || '').trim()).filter(Boolean)) { if (!sc.svar[x]) return 'vote ' + x; const w = fgWhy(sc, x); if (w) return 'vote: ' + w; }
       if (p.UnlessCost != null && (p.UnlessSwitched || p.UnlessResolveSubs || !(/^PayLife<\d+>$/.test(p.UnlessCost) || /^Discard<\d+\/Card>$/.test(p.UnlessCost) || /^Sac<\d+\/[^>]+>$/.test(p.UnlessCost) || /^\d+$/.test(p.UnlessCost) || (/^[A-Z]\w*$/.test(p.UnlessCost) && fgAmountOk(sc, p.UnlessCost)))
-        || (p.UnlessPayer && !/^(TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredAttackerController|Opponent|Player|Remembered|RememberedPlayer)$/.test(p.UnlessPayer)))) return 'à moins de ' + p.UnlessCost;
+        || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredAttackerController|Opponent|Player|Remembered|RememberedPlayer)$/.test(p.UnlessPayer)))) return 'à moins de ' + p.UnlessCost;
       // Sous-chaînes nommées (pile de pièce, déclencheur immédiat) : vérifiées comme le reste
       for (const k of ['WinSubAbility', 'LoseSubAbility', 'Execute']) if (p[k] != null && api !== 'DelayedTrigger') {
         if (!sc.svar[p[k]]) return 'r4'; if (FG_EFF_D > 3) return 'récursion';
@@ -3936,7 +3936,7 @@
         }
         case 'Destroy': { const seenC = new Set(); for (const c of cards('Self').filter(onBf)) { if (p.TargetsForEachPlayer === 'True') { if (seenC.has(c.ctrl)) continue; seenC.add(c.ctrl); } destroy(s, c.id, ctrl); } break; } // TargetsForEachPlayer : une cible par joueur
         case 'DestroyAll': { const l = all(p.ValidCards); for (const c of l) destroy(s, c.id, ctrl); if (p.RememberDestroyed) me.fgMem = (me.fgMem || []).concat(l.filter((c) => zoneOf(s, c.id) !== 'battlefield').map((c) => c.id)); break; }
-        case 'Untap': if (p.UntapType) { // « untap a creature you control » : le joueur choisit (exactement N si UntapExactly)
+        case 'Untap':         if (p.UntapType) { // « untap a creature you control » : le joueur choisit (exactement N si UntapExactly)
           const n = p.Amount ? amt('Amount') : 1; const cands = all(p.UntapType).filter(onBf); if (!cands.length) break;
           addMulti(s, ctrl, `${St().cardName(s, me)} : choisis ${p.UntapExactly === 'True' ? n : 'jusqu’à ' + n} permanent(s) à dégager.`, cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + (c.tapped ? ' (engagé)' : ''), sel: j < n && c.tapped })),
             { op: 'fgCard', n, untap: true, mand: p.UntapExactly === 'True', mem: false, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
@@ -4179,6 +4179,8 @@
             }
             for (const id of made) {
               // AddTypes$ / RemoveCardTypes$ / RemoveSubTypes$ / AddAbilities$ (Shelob : « artefact Food, perd ses autres types »)
+              if (p.SetPower != null) s.cards[id].setP = +p.SetPower; // « c'est un 1/1 » (Nightmare Shepherd)
+              if (p.SetToughness != null) s.cards[id].setT = +p.SetToughness;
               if (p.AddTypes || p.RemoveCardTypes === 'True' || p.RemoveSubTypes === 'True') {
                 const d = s.db[s.cards[id].key] || (s.db[s.cards[id].key] = { type: '' });
                 const add = String(p.AddTypes || '').split(' & ').map((x) => x.trim()).filter(Boolean);
@@ -6081,9 +6083,14 @@
       }],
       // « Untap up to three lands » (Recherche frénétique…)
       [/^untap (?:up to )?(NW) (lands|creatures|permanents|artifacts)(?: you control)?$/, (m) => {
-        const T = { lands: 'Land', creatures: 'Creature', artifacts: 'Artifact' }[m[m.length - 1]]; let n = N(m[1], it), k = 0;
-        for (const c of bfCards(s)) if (n > 0 && c.ctrl === ctrl && c.tapped && (!T || isType(s.db, c, T))) { c.tapped = false; n--; k++; }
-        L(s, ctrl, `${pn(s, ctrl)} dégage ${k} ${m[m.length - 1] === 'lands' ? 'terrain(s)' : 'permanent(s)'}.`);
+        const T = { lands: 'Land', creatures: 'Creature', artifacts: 'Artifact' }[m[m.length - 1]]; const n = N(m[1], it);
+        const cands = bfCards(s).filter((c) => c.ctrl === ctrl && c.tapped && (!T || isType(s.db, c, T)));
+        if (!cands.length) { L(s, ctrl, `Aucun permanent engagé à dégager.`, [], 'sys'); return; }
+        // « jusqu'à N » : le joueur choisit lesquels (le jeu ne choisit pas à sa place)
+        if (cands.length <= n) { for (const c of cands) c.tapped = false; L(s, ctrl, `${pn(s, ctrl)} dégage ${cands.length} ${m[m.length - 1] === 'lands' ? 'terrain(s)' : 'permanent(s)'}.`); return; }
+        addMulti(s, ctrl, `${St().cardName(s, src || { key: m[0] })} : choisis jusqu’à ${n} ${m[m.length - 1] === 'lands' ? 'terrain(s)' : 'permanent(s)'} à dégager.`,
+          cands.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: false })),
+          { op: 'fgCard', n, untap: true, mand: false, mem: false, it, srcId: src ? src.id : null }, src ? src.key : null);
       }],
       [/^\/\/$/, () => {}],
       // Réanimation, Nourrir l'essaim : « You lose life equal to that card's / that permanent's mana value »

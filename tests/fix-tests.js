@@ -3697,5 +3697,37 @@ t('Banishing Light : exil puis retour au départ de l’enchantement', () => {
   return s.players.B.zones.battlefield.includes(bear) ? true : 'la créature n’est pas revenue';
 });
 
+// 262. Terrain shock : arrive engagé, propose de payer 2 PV pour arriver dégagé
+t('Shockland : arrive engagé et propose de payer 2 PV', () => {
+  const s = H.game(db);
+  const v = H.add(s, 'A', k('Steam Vents'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: v });
+  if (!s.players.A.zones.battlefield.includes(v)) return 'le terrain n’arrive pas en jeu';
+  if (!s.cards[v].tapped) return 'le terrain n’arrive pas engagé';
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucune proposition de payer 2 PV';
+  const life0 = s.players.A.life;
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: true });
+  if (s.cards[v].tapped) return 'le terrain reste engagé après paiement';
+  return s.players.A.life === life0 - 2 ? true : 'vie ' + s.players.A.life + ' (' + (life0 - 2) + ' attendue)';
+});
+
+// 263. « Untap up to two lands » : le joueur choisit lesquels (le jeu ne choisit pas)
+t('Cloud of Faeries : le joueur choisit les terrains à dégager', () => {
+  const s = H.game(db);
+  const ls = [];
+  for (let i = 0; i < 3; i++) { const l = H.add(s, 'A', k('Forest'), 'battlefield'); s.cards[l].tapped = true; ls.push(l); }
+  const cf = H.add(s, 'A', k('Cloud of Faeries'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: cf, free: true });
+  for (let i = 0; i < 10 && !(s.choices || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucun choix de terrains proposé';
+  H.multiValues = [ls[0], ls[1]]; H.answer(s); H.multiValues = null;
+  if (s.cards[ls[0]].tapped || s.cards[ls[1]].tapped) return 'les terrains choisis ne sont pas dégagés';
+  return s.cards[ls[2]].tapped ? true : 'le troisième terrain a été dégagé sans être choisi';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

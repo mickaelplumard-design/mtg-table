@@ -1,0 +1,781 @@
+[
+ {
+  "name": "Spit Flame",
+  "bad": [
+   "TrigABChangeZone: cout ChangeZone.R"
+  ]
+ },
+ {
+  "name": "Silumgar, the Drifting Death",
+  "bad": [
+   "TrigMassacre: filtre TriggeredAttacker.Creature+ControlledBy TriggeredDefendingPlayer"
+  ]
+ },
+ {
+  "name": "Plaguecrafter",
+  "bad": [
+   "TrigSac: def NonRememberedController",
+   "Discard: def NonRememberedController"
+  ]
+ },
+ {
+  "name": "Aclazotz, Deepest Betrayal // Temple of the Dead",
+  "bad": [
+   "TrigDiscard: qte PlayerCountOpponents$Amount/Minus.Remembered$Amount",
+   "DBDraw: qte PlayerCountOpponents$Amount/Minus.Remembered$Amount"
+  ]
+ },
+ {
+  "name": "Braids, Arisen Nightmare",
+  "bad": [
+   "TrigSac: répété: filtre Permanent.sharesCardTypeWith RememberedCard",
+   "DBRepeatEach: répété: filtre Permanent.sharesCardTypeWith RememberedCard",
+   "DBMaySac: filtre Permanent.sharesCardTypeWith RememberedCard"
+  ]
+ },
+ {
+  "name": "Molten Echoes",
+  "bad": [
+   "TrigCopyPermanent: param CopyPermanent.AtEOT"
+  ]
+ },
+ {
+  "name": "Soul Shatter",
+  "bad": [
+   "DBChoose: choix Creature.RememberedPlayerCtrl+cmcEQX,Planeswalker.RememberedPlayerCtrl+cmcEQX"
+  ]
+ },
+ {
+  "name": "Kiora, the Rising Tide",
+  "bad": [
+   "TrigToken: jeton scion_of_the_deep"
+  ]
+ },
+ {
+  "name": "All-Out Assault",
+  "bad": [
+   "TrigAddPhase: phase Combat"
+  ]
+ },
+ {
+  "name": "Drakuseth, Maw of Flames",
+  "bad": [
+   "TrigDmg: param DealDamage.DamageMap"
+  ]
+ },
+ {
+  "name": "Hazoret's Monument",
+  "bad": [
+   "TrigDiscard: cout Draw.Discard<1/Card>"
+  ]
+ },
+ {
+  "name": "Wall of Frost",
+  "bad": [
+   "TrigPump: r9"
+  ]
+ },
+ {
+  "name": "Forsaken Miner",
+  "bad": [
+   "TrigChange: cout ChangeZone.B"
+  ]
+ },
+ {
+  "name": "Planetary Annihilation",
+  "bad": [
+   "DBSac: filtre Land.nonChosenCard"
+  ]
+ },
+ {
+  "name": "Fury",
+  "bad": [
+   "TrigDamage: param DealDamage.DividedAsYouChoose"
+  ]
+ },
+ {
+  "name": "Enduring Curiosity",
+  "bad": [
+   "DBReturn: param ChangeZone.StaticEffect"
+  ]
+ },
+ {
+  "name": "Walk-In Closet // Forgotten Cellar",
+  "bad": [
+   "TrigPlay: noeud TrigPlay"
+  ]
+ },
+ {
+  "name": "Generous Patron",
+  "bad": [
+   "TrigPut: param PutCounter.Support"
+  ]
+ },
+ {
+  "name": "Arachnogenesis",
+  "bad": [
+   "DBCurseNonSpiders: param Effect.ReplacementEffects"
+  ]
+ },
+ {
+  "name": "Walking Bulwark",
+  "bad": [
+   "DBEffect: effet statique CanAttackDefender"
+  ]
+ },
+ {
+  "name": "Echoing Return",
+  "bad": [
+   "DBReturn: filtre TargetedCard.Self,Card.NotDefinedTargeted+sharesNameWith Targeted"
+  ]
+ },
+ {
+  "name": "Teferi's Protection",
+  "bad": [
+   "DBPump: r12",
+   "DBPhases: r12",
+   "DBChange: r12"
+  ]
+ },
+ {
+  "name": "Thunderbreak Regent",
+  "bad": [
+   "TrigDamage: def TriggeredSourceController"
+  ]
+ },
+ {
+  "name": "Mari, the Killing Quill",
+  "bad": [
+   "TrigRemove: param RemoveCounter.ChoiceZone"
+  ]
+ },
+ {
+  "name": "Nurgle's Rot",
+  "bad": [
+   "TrigChangeZone: jeton plaguebearer_of_nurgle",
+   "DBToken: jeton plaguebearer_of_nurgle"
+  ]
+ },
+ {
+  "name": "Kamiz, Obscura Oculus",
+  "bad": [
+   "TrigPump: choix Creature.attacking+NotDefinedTargeted+powerLTX",
+   "DBConnive: choix Creature.attacking+NotDefinedTargeted+powerLTX",
+   "DBChooseCard: choix Creature.attacking+NotDefinedTargeted+powerLTX"
+  ]
+ },
+ {
+  "name": "Ancient Brass Dragon",
+  "bad": [
+   "TrigRoll: param ImmediateTrigger.RememberSVarAmount",
+   "DBImmediateTrigger: param ImmediateTrigger.RememberSVarAmount",
+   "TrigChangeZone: param ChangeZone.MaxTotalTargetCMC"
+  ]
+ },
+ {
+  "name": "Ravenloft Adventurer",
+  "bad": [
+   "TrigLoseLife: qte TriggeredDefendingPlayer$ValidExile Card.YouOwn+counters_GE1_HIT"
+  ]
+ },
+ {
+  "name": "The Key to the Vault",
+  "bad": [
+   "TrigDig: dig zones"
+  ]
+ },
+ {
+  "name": "Karumonix, the Rat King",
+  "bad": [
+   "TrigDig: dig zones"
+  ]
+ },
+ {
+  "name": "Painful Truths",
+  "bad": [
+   "DB1: qte Count$Converge"
+  ]
+ },
+ {
+  "name": "Glissa Sunslayer",
+  "bad": [
+   "TrigCharm: mode: param RemoveCounter.UpTo"
+  ]
+ },
+ {
+  "name": "Klauth, Unrivaled Ancient",
+  "bad": [
+   "TrigMana: param Mana.PersistentMana"
+  ]
+ },
+ {
+  "name": "Promise of Loyalty",
+  "bad": [
+   "DBPutCounter: param PutCounter.RememberCards",
+   "DBEffect: param Effect.ForgetCounter",
+   "SacAllOthers: filtre Creature.!IsRemembered+ControlledBy Player.IsRemembered"
+  ]
+ },
+ {
+  "name": "Shredder, Shadow Master",
+  "bad": [
+   "TrigCopy: repeat OppNonTriggeredDefender",
+   "DBCopy: param CopyPermanent.ImprintTokens",
+   "DelTrig: def ImprintedLKI"
+  ]
+ },
+ {
+  "name": "Knight of the White Orchid",
+  "bad": [
+   "TrigChange: filtre Card.Plains"
+  ]
+ },
+ {
+  "name": "Halvar, God of Battle // Sword of the Realms",
+  "bad": [
+   "TrigReturn: noeud TrigReturn"
+  ]
+ },
+ {
+  "name": "Entropic Battlecruiser",
+  "bad": [
+   "TrigDiscard: def OppNonRememberedController",
+   "DBLoseLife: def OppNonRememberedController"
+  ]
+ },
+ {
+  "name": "White Sun's Twilight",
+  "bad": [
+   "DBToken: jeton c_1_1_a_phyrexian_mite_toxic_noblock"
+  ]
+ },
+ {
+  "name": "Brainstorm",
+  "bad": [
+   "ChangeZoneDB: param ChangeZone.Reorder"
+  ]
+ },
+ {
+  "name": "Mjölnir, Storm Hammer",
+  "bad": [
+   "TrigTap: répété: qte Count$Valid Creature.RememberedPlayerCtrl+tapped",
+   "DBCounter: répété: qte Count$Valid Creature.RememberedPlayerCtrl+tapped",
+   "DBRepeat: répété: qte Count$Valid Creature.RememberedPlayerCtrl+tapped"
+  ]
+ },
+ {
+  "name": "Tiamat",
+  "bad": [
+   "TrigChangeZone: param ChangeZone.DifferentNames"
+  ]
+ },
+ {
+  "name": "Scuzzback Scrounger",
+  "bad": [
+   "TrigToken: cout Token.Blight<1>"
+  ]
+ },
+ {
+  "name": "Ram Through",
+  "bad": [
+   "SoulsDamage: param DealDamage.ExcessDamage"
+  ]
+ },
+ {
+  "name": "Bojuka Bog",
+  "bad": [
+   "TrigExile: cible hors jeu Graveyard"
+  ]
+ },
+ {
+  "name": "Kindred Dominance",
+  "bad": [
+   "DBDestroyOther: param DestroyAll.Zone"
+  ]
+ },
+ {
+  "name": "Jadar, Ghoulcaller of Nephalia",
+  "bad": [
+   "TrigToken: jeton b_2_2_zombie_decayed"
+  ]
+ },
+ {
+  "name": "Crackling Doom",
+  "bad": [
+   "DBRepeat: répété: choix Creature.greatestPowerControlledByRemembered",
+   "DBChooseCard: choix Creature.greatestPowerControlledByRemembered"
+  ]
+ },
+ {
+  "name": "Conduit of Worlds",
+  "bad": [
+   "DBEffect: effet statique CantBeCast"
+  ]
+ },
+ {
+  "name": "Ruthless Technomancer",
+  "bad": [
+   "TrigToken: cout Token.Sac<1/Creature.Other/another creature you control>"
+  ]
+ },
+ {
+  "name": "Angel of Finality",
+  "bad": [
+   "TrigExile: cible hors jeu Graveyard"
+  ]
+ },
+ {
+  "name": "Rat King, Verminister",
+  "bad": [
+   "DBReturn: filtre TargetedCard.Self,Card.NotDefinedTargeted+sharesNameWith Targeted"
+  ]
+ },
+ {
+  "name": "Super State",
+  "bad": [
+   "TrigDmg: filtre OppNonTriggeredTarget"
+  ]
+ },
+ {
+  "name": "Court of Ambition",
+  "bad": [
+   "TrigRepeat: répété: à moins de Discard<Y/Card>",
+   "DBDrain: à moins de Discard<Y/Card>"
+  ]
+ },
+ {
+  "name": "Deathmist Raptor",
+  "bad": [
+   "TrigChange: choix: r13"
+  ]
+ },
+ {
+  "name": "Ripples of Undeath",
+  "bad": [
+   "TrigMill: param ChangeZone.UnlessSwitched",
+   "DBReturn: param ChangeZone.UnlessSwitched"
+  ]
+ },
+ {
+  "name": "Chart a Course",
+  "bad": [
+   "DBDiscard: condition RaidTest"
+  ]
+ },
+ {
+  "name": "Approach of the Second Sun",
+  "bad": [
+   "ApproachingSuns: effet sans statique"
+  ]
+ },
+ {
+  "name": "Expressive Iteration",
+  "bad": [
+   "DBDig2: dig zones",
+   "DBDig1: param Dig.SkipReorder",
+   "DBEffect: effet statique Play"
+  ]
+ },
+ {
+  "name": "Sarkhan, Soul Aflame",
+  "bad": [
+   "SarkanCopy: param Clone.NewName"
+  ]
+ },
+ {
+  "name": "Slaughter the Strong",
+  "bad": [
+   "SacAllOthers: filtre Creature.!ChosenCard"
+  ]
+ },
+ {
+  "name": "Moon-Circuit Hacker",
+  "bad": [
+   "TrigDraw: cout Discard.Draw<1/You>"
+  ]
+ },
+ {
+  "name": "Pest Infestation",
+  "bad": [
+   "DBToken: jeton bg_1_1_pest_lifegain"
+  ]
+ },
+ {
+  "name": "Rivaz of the Claw",
+  "bad": [
+   "DBAnimate: param Animate.Triggers"
+  ]
+ },
+ {
+  "name": "Necromancy",
+  "bad": [
+   "RaiseDead: animate",
+   "Aurify: animate"
+  ]
+ },
+ {
+  "name": "Bloodghast",
+  "bad": [
+   "TrigChange: r13"
+  ]
+ },
+ {
+  "name": "Chrome Mox",
+  "bad": [
+   "TrigExile: param ChangeZone.Imprint",
+   "DBCleanup: param Cleanup.ClearImprinted",
+   "DBForget: param Pump.ForgetImprinted"
+  ]
+ },
+ {
+  "name": "Grenzo, Havoc Raiser",
+  "bad": [
+   "TrigCharm: mode: param Goad.TargetsWithDefinedController"
+  ]
+ },
+ {
+  "name": "The Ur-Dragon",
+  "bad": [
+   "TrigDraw: qte TriggerObjectsAttackers$Amount"
+  ]
+ },
+ {
+  "name": "Oft-Nabbed Goat",
+  "bad": [
+   "TrigDeath: def NonTriggeredCardOwner",
+   "TrigDrain: def NonTriggeredCardOwner"
+  ]
+ },
+ {
+  "name": "Pawn of Ulamog",
+  "bad": [
+   "TrigToken: jeton c_0_1_eldrazi_spawn_sac"
+  ]
+ },
+ {
+  "name": "Arcane Denial",
+  "bad": [
+   "DelTrigSlowtrip: différé: param Draw.Upto",
+   "DelTrigDrawTwo: différé: param Draw.Upto",
+   "DrawTwo: param Draw.Upto"
+  ]
+ },
+ {
+  "name": "Animate Dead",
+  "bad": [
+   "TrigReanimate: r9",
+   "DBAnimate: r9"
+  ]
+ },
+ {
+  "name": "Brainsurge",
+  "bad": [
+   "ChangeZoneDB: param ChangeZone.Reorder"
+  ]
+ },
+ {
+  "name": "Black Market Connections",
+  "bad": [
+   "TrigCharm: mode: jeton c_3_2_shapeshifter_changeling"
+  ]
+ },
+ {
+  "name": "They Came from the Pipes",
+  "bad": [
+   "TrigDread: effroi 2"
+  ]
+ },
+ {
+  "name": "Fallen Shinobi",
+  "bad": [
+   "TrigExile: effet statique Play",
+   "DBEffect: effet statique Play"
+  ]
+ },
+ {
+  "name": "Balefire Dragon",
+  "bad": [
+   "TrigDamage: filtre Creature.ControlledBy TriggeredTarget"
+  ]
+ },
+ {
+  "name": "The Pride of Hull Clade",
+  "bad": [
+   "DBEffect: effet statique CanAttackDefender",
+   "DBAnimate: param Animate.Triggers"
+  ]
+ },
+ {
+  "name": "Rev, Tithe Extractor",
+  "bad": [
+   "TrigToken: param Dig.ExileFaceDown",
+   "DBDig: param Dig.ExileFaceDown"
+  ]
+ },
+ {
+  "name": "Tergrid, God of Fright // Tergrid's Lantern",
+  "bad": [
+   "TrigGenericChoice: noeud TrigGenericChoice"
+  ]
+ },
+ {
+  "name": "Nykthos, Shrine to Nyx",
+  "bad": [
+   "DBMana: qte Count$Devotion.Chosen",
+   "DBCleanup: param Cleanup.ClearChosenColor"
+  ]
+ },
+ {
+  "name": "Boseiju, Who Endures",
+  "bad": [
+   "DBChangeZone: filtre Land.hasABasicLandType"
+  ]
+ },
+ {
+  "name": "Silent-Blade Oni",
+  "bad": [
+   "TrigReveal: param RevealHand.Look",
+   "TrigPlay: play"
+  ]
+ },
+ {
+  "name": "Inventory Management",
+  "bad": [
+   "DBAttach: param Attach.Choices"
+  ]
+ },
+ {
+  "name": "Saw in Half",
+  "bad": [
+   "DBCopy: param CopyPermanent.Controller"
+  ]
+ },
+ {
+  "name": "Hoarding Broodlord",
+  "bad": [
+   "TrigSearch: effet statique Continuous",
+   "DBEffect: effet statique Continuous"
+  ]
+ },
+ {
+  "name": "Lagomos, Hand of Hatred",
+  "bad": [
+   "TrigToken: param Token.AtEOT"
+  ]
+ },
+ {
+  "name": "Chasm Skulker",
+  "bad": [
+   "TrigToken: jeton u_1_1_squid_islandwalk"
+  ]
+ },
+ {
+  "name": "Rona, Herald of Invasion // Rona, Tolarian Obliterator",
+  "bad": [
+   "TrigExile: noeud TrigExile"
+  ]
+ },
+ {
+  "name": "Ashcoat of the Shadow Swarm",
+  "bad": [
+   "TrigChange: cout ChangeZone.Mill<4>"
+  ]
+ },
+ {
+  "name": "Nashi, Moon Sage's Scion",
+  "bad": [
+   "TrigExile: effet déclencheur Play1",
+   "DBEffect: effet déclencheur Play1"
+  ]
+ },
+ {
+  "name": "Sundering Eruption // Volcanic Fissure",
+  "bad": [
+   "DBChange: effet statique Continuous",
+   "CantBlockEffect: effet statique Continuous"
+  ]
+ },
+ {
+  "name": "Industrial Advancement",
+  "bad": [
+   "TrigDig: cout Dig.Sac<1/Creature>"
+  ]
+ },
+ {
+  "name": "Puppeteer Clique",
+  "bad": [
+   "TrigChangeZone: param Animate.AtEOT",
+   "DBPump: param Animate.AtEOT"
+  ]
+ },
+ {
+  "name": "Decadent Dragon // Expensive Taste",
+  "bad": [
+   "DBEffect: noeud DBEffect"
+  ]
+ },
+ {
+  "name": "Famished Worldsire",
+  "bad": [
+   "TrigDig: param Dig.Tapped"
+  ]
+ },
+ {
+  "name": "Breena, the Demagogue",
+  "bad": [
+   "TrigDraw: def AttackingPlayer",
+   "DBPutCounter: condition PlayerCountDefinedTriggeredAttackedTarget$HasPropertylifeGTX"
+  ]
+ },
+ {
+  "name": "Venser, Shaper Savant",
+  "bad": [
+   "VensersBounce: filtre Permanent,Card.inZoneStack"
+  ]
+ },
+ {
+  "name": "Acererak the Archlich",
+  "bad": [
+   "TrigRepeat: répété: à moins de Sac<1/Creature>",
+   "DBToken: à moins de Sac<1/Creature>"
+  ]
+ },
+ {
+  "name": "Ardenn, Intrepid Archaeologist",
+  "bad": [
+   "TrigAttach: attach Valid Aura.YouCtrl,Equipment.YouCtrl"
+  ]
+ },
+ {
+  "name": "Mana Drain",
+  "bad": [
+   "DBDelTrig: param DelayedTrigger.RememberNumber",
+   "AddMana: qte Count$TriggerRememberAmount"
+  ]
+ },
+ {
+  "name": "Kaito, Bane of Nightmares",
+  "bad": [
+   "DBDraw: qte PlayerCountRegisteredOpponents$HasPropertyLostLifeThisTurn"
+  ]
+ },
+ {
+  "name": "Call the Spirit Dragons",
+  "bad": [
+   "PutCounter: param PutCounter.RememberPut"
+  ]
+ },
+ {
+  "name": "Eldritch Evolution",
+  "bad": [
+   "DBChange: r12"
+  ]
+ },
+ {
+  "name": "Curse of Opulence",
+  "bad": [
+   "TrigToken: jeton c_a_gold_sac",
+   "DBToken: jeton c_a_gold_sac"
+  ]
+ },
+ {
+  "name": "Reality Shift",
+  "bad": [
+   "DBManifest: param Manifest.DefinedPlayer"
+  ]
+ },
+ {
+  "name": "Primordial Mist",
+  "bad": [
+   "Play: noeud Play"
+  ]
+ },
+ {
+  "name": "Patriarch's Bidding",
+  "bad": [
+   "DBChooseType: type Creature",
+   "DBRemember: param PumpAll.RememberPumped"
+  ]
+ },
+ {
+  "name": "Generous Plunderer",
+  "bad": [
+   "TrigTreasure: param Token.RememberOriginalTokens",
+   "DBImmediateTrigger: param ImmediateTrigger.TriggerAmount"
+  ]
+ },
+ {
+  "name": "Unholy Annex // Ritual Chamber",
+  "bad": [
+   "TrigToken: noeud TrigToken"
+  ]
+ },
+ {
+  "name": "Silent Hallcreeper",
+  "bad": [
+   "TrigCharm: param Charm.ChoiceRestriction"
+  ]
+ },
+ {
+  "name": "Otharri, Suns' Glory",
+  "bad": [
+   "TrigExperience: param Token.TokenAttacking",
+   "DBToken: param Token.TokenAttacking"
+  ]
+ },
+ {
+  "name": "Windfall",
+  "bad": [
+   "WindfallDraw: qte PlayerCountPlayers$HighestValidGraveyard,Library,Exile Card.IsRemembered+YouOwn"
+  ]
+ },
+ {
+  "name": "Springbloom Druid",
+  "bad": [
+   "TrigRamp: cout ChangeZone.Sac<1/Land>"
+  ]
+ },
+ {
+  "name": "Cool but Rude",
+  "bad": [
+   "TrigDraw: cout Draw.Discard<1/Card>"
+  ]
+ },
+ {
+  "name": "Puca's Covenant",
+  "bad": [
+   "TrigChangeZone: filtre Permanent.YouOwn+cmcLEX+NotDefinedTriggeredCard"
+  ]
+ },
+ {
+  "name": "Tear Asunder",
+  "bad": [
+   "DBChangeZone: param ChangeZone.Condition"
+  ]
+ },
+ {
+  "name": "Nether Traitor",
+  "bad": [
+   "TrigReturn: cout ChangeZone.B"
+  ]
+ },
+ {
+  "name": "Reflector Mage",
+  "bad": [
+   "TrigChangeZone: param ChangeZone.RememberLKI",
+   "DBEffect: effet statique CantBeCast"
+  ]
+ },
+ {
+  "name": "Send in the Pest",
+  "bad": [
+   "DBToken: jeton bg_1_1_pest_attack_lifegain"
+  ]
+ },
+ {
+  "name": "Komainu Battle Armor",
+  "bad": [
+   "TrigGoad: def Valid Creature.ControlledBy Player.TriggeredTarget"
+  ]
+ }
+]
