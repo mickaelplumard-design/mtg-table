@@ -4183,5 +4183,28 @@ t("Mizzix's Mastery : la copie de la carte exilée est lancée sans payer", () =
   return /lance §\d+ sans payer/.test((s.log || []).map((e) => String(e.msg)).join(' ')) ? true : 'la copie n’a pas été lancée';
 });
 
+// 293. Kutzil : « whenever one or more creatures you control each with power greater than its base power deals combat damage »
+//      → filtre powerGTbasePower (force actuelle > force de base imprimée)
+t('Kutzil : déclenche sur une créature renforcée, pas sur une créature à sa force de base', () => {
+  const run = (boost) => {
+    const s = H.game(db);
+    H.add(s, 'A', k('Kutzil, Malamet Exemplar'), 'battlefield');
+    const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.cards[atk].sick = false;
+    if (boost) s.cards[atk].counters = { '+1/+1': 2 };
+    s.players.A.zones.hand = [];
+    s.players.A.zones.library = [k('Grizzly Bears'), k('Grizzly Bears'), k('Grizzly Bears')];
+    s.turn = { pid: 'A', n: 3, step: 'damage' }; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: { [atk]: 'B' }, blockers: {}, pw: {} };
+    MT.Rules._combatDamage(s, false);
+    H.resolve(s);
+    return s.players.A.zones.hand.length;
+  };
+  const boosted = run(true);
+  if (boosted !== 1) return 'créature renforcée : ' + boosted + ' carte(s) piochée(s) au lieu de 1';
+  const base = run(false);
+  return base === 0 ? true : 'créature à sa force de base : elle a pioché ' + base + ' carte(s)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
