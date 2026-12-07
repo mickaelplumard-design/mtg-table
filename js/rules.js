@@ -3221,7 +3221,7 @@
       if (api === 'TwoPiles') { if (p.Zone && p.Zone !== 'Battlefield') return 'tas ' + p.Zone; if (p.DefinedCards && !/^(Remembered|Top_\d+_OfLibrary)$/.test(p.DefinedCards)) return 'tas ' + p.DefinedCards; if (!/^(You|Opponent)?$/.test(p.Separator || '') || !/^(You)?$/.test(p.Chooser || '')) return 'tas: qui'; for (const x of [p.ChosenPile, p.UnchosenPile].filter(Boolean)) { if (!sc.svar[x]) return 'tas ' + x; const w = fgWhy(sc, x); if (w) return 'tas: ' + w; } }
       if (api === 'AlterAttribute' && !/^(Suspected|Solved|Prepared|Plotted)$/.test(p.Attributes || '')) return 'attribut ' + p.Attributes;
       if (api === 'Vote') for (const x of [...String(p.Choices || '').split(','), p.VoteSubAbility, p.VoteTiedAbility].map((y) => String(y || '').trim()).filter(Boolean)) { if (!sc.svar[x]) return 'vote ' + x; const w = fgWhy(sc, x); if (w) return 'vote: ' + w; }
-      if (p.UnlessCost != null && (p.UnlessSwitched || p.UnlessResolveSubs || !(/^PayLife<\d+>$/.test(p.UnlessCost) || /^Discard<\d+\/Card>$/.test(p.UnlessCost) || /^\d+$/.test(p.UnlessCost) || (/^[A-Z]\w*$/.test(p.UnlessCost) && fgAmountOk(sc, p.UnlessCost)))
+      if (p.UnlessCost != null && (p.UnlessSwitched || p.UnlessResolveSubs || !(/^PayLife<\d+>$/.test(p.UnlessCost) || /^Discard<\d+\/Card>$/.test(p.UnlessCost) || /^Sac<\d+\/[^>]+>$/.test(p.UnlessCost) || /^\d+$/.test(p.UnlessCost) || (/^[A-Z]\w*$/.test(p.UnlessCost) && fgAmountOk(sc, p.UnlessCost)))
         || (p.UnlessPayer && !/^(TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredAttackerController|Opponent|Player)$/.test(p.UnlessPayer)))) return 'à moins de ' + p.UnlessCost;
       // Sous-chaînes nommées (pile de pièce, déclencheur immédiat) : vérifiées comme le reste
       for (const k of ['WinSubAbility', 'LoseSubAbility', 'Execute']) if (p[k] != null && api !== 'DelayedTrigger') {
@@ -3472,6 +3472,18 @@
           addAsk(s, payer, `${dc ? 'Défausser ' + n + ' carte(s)' : 'Payer ' + (lc ? n + ' PV' : cost)} pour empêcher l’effet de ${St().cardName(s, me)} (« ${String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140)} ») ?`,
             { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: lc ? n : 0, disc: dc ? n : 0, payer, nT: p.ValidTgts ? 1 : 0 }, it.key);
           return;
+        }
+        // « … unless that player sacrifices a permanent » (Torment of Hailfire) : le joueur choisit lequel sacrifier
+        const scx = /^Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(p.UnlessCost || '');
+        if (!lc && !dc && scx && payer && s.players[payer]) {
+          const need = +scx[1], spec = scx[2];
+          const cand = bfCards(s).filter((cc) => cc.ctrl === payer && fgValid(s, me, spec, { card: cc }));
+          if (cand.length >= need) {
+            addPick(s, payer, `Sacrifier ${spec.replace(/\./g, ' ').toLowerCase()} pour empêcher l'effet de ${St().cardName(s, me)} ?`,
+              cand.map((cc) => cc.id).concat(['__none']), { op: 'fgUnlessSac', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, need }, it.key, 0,
+              cand.map((cc) => St().cardName(s, cc)).concat(['Ne rien sacrifier']));
+            return;
+          }
         }
         if (payer) L(s, payer, `${pn(s, payer)} ne peut pas payer ${lc ? n + ' PV' : cost}.`, [], 'sys');
       }
@@ -7623,6 +7635,20 @@
       if (paid) onceDone(s, o.it);
       const tx = paid ? o.yes : o.no; if (tx) applyEffects(s, o.it, tx, (o.srcId && s.cards[o.srcId]) || null);
       return;
+    }
+    if (o.op === 'fgUnlessSac') { // Torment of Hailfire : sacrifice pour empêcher l'effet
+      const me0 = s.cards[o.srcId];
+      if (value && value !== '__none' && s.cards[value]) {
+        const cc = s.cards[value];
+        if (zoneOf(s, cc.id) === 'battlefield') { St().moveCard(s, cc.owner, cc.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid: ch.pid, card: cc }); }
+        L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 : l'effet est empêché.`, [cc.key]);
+        return true;
+      }
+      // pas de sacrifice : l'effet du nœud s'applique
+      const fe2 = me0 && fgEntry(s, o.it);
+      if (fe2) forgeRun(s, o.it, fe2.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref, ctrl: ch.pid });
+      L(s, ch.pid, `${pn(s, ch.pid)} ne sacrifie rien : l'effet s'applique.`);
+      return true;
     }
     if (o.op === 'fgUnless') {
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
