@@ -1566,8 +1566,7 @@
         <div class="muted" style="font-size:13px">On ne peut rien jouer tant que tout le monde n’a pas gardé sa main.</div>`;
     }
     else if (targeting) h = `🎯 Cibles pour <b>${esc(targeting.name)}</b> (${targeting.list.length}/${targeting.n}) : clique sur le nom d'un joueur, une carte ou un sort de la pile.
-      <button class="small primary" data-top="tgtOk">Valider</button><button class="small" data-top="tgtNone">Sans cible</button><button class="small ghost" data-top="tgtList">📋 Cibles possibles</button>
-      <span class="muted" style="font-size:10px;opacity:.75">${esc((MT.Rules.tgtDbg ? MT.Rules.tgtDbg(V, PID, targeting.sid) : []).join(' | '))}</span>`;
+      <button class="small primary" data-top="tgtOk">Valider</button><button class="small" data-top="tgtNone">Sans cible</button><button class="small ghost" data-top="tgtList">📋 Cibles possibles</button>`;
     else if (myChoice()) {
       const ch = myChoice();
       h = ch.kind === 'discard' ? `🗑 Défausse <b>${ch.n}</b> carte(s)${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur des cartes de ta main.`
@@ -2567,7 +2566,7 @@
       // regroupées par contrôleur, moi d'abord
       cs.sort((a, b) => (V.cards[a.id].ctrl === PID ? 0 : 1) - (V.cards[b.id].ctrl === PID ? 0 : 1) || V.order.indexOf(V.cards[a.id].ctrl) - V.order.indexOf(V.cards[b.id].ctrl));
       box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3><button class="small primary" data-tgok>Valider</button><button class="small" data-tgnone>Sans cible</button><button data-close>Fermer</button></div>
-        <div class="mb">${!cands.length ? `<span class="muted">Aucune cible légale.</span><div class="muted" style="font-size:11px;opacity:.7">Diagnostic : ${esc((MT.Rules.tgtDbg ? MT.Rules.tgtDbg(V, PID, targeting.sid) : []).join(' | '))}</div>` : ''}
+        <div class="mb">${!cands.length ? `<span class="muted">Aucune cible légale.</span>` : ''}
         ${pl.length ? `<div class="row">${pl.map((x) => `<button class="${sel(x) ? 'primary' : 'ghost'}" data-tgc='${esc(JSON.stringify(x))}'>👤 ${esc(V.players[x.pid].name)} (${V.players[x.pid].life} PV)</button>`).join('')}</div>` : ''}
         ${st.length ? `<div class="row">${st.map(([x, o]) => `<button class="${sel(x) ? 'primary' : 'ghost'}" data-tgc='${esc(JSON.stringify(x))}'>📜 ${esc(cname(o.key))} <span class="muted">(pile, ${esc((V.players[o.ctrl] || {}).name || '?')})</span></button>`).join('')}</div>` : ''}
         <div class="grid">${cs.map((x) => `<div class="tgc ${sel(x) ? 'sel' : ''}" data-tgc='${esc(JSON.stringify(x))}' style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:3px;border-radius:8px;${sel(x) ? 'outline:3px solid var(--accent);' : ''}">${cardHTML(x.id, 'grid')}<span style="font-size:12px;text-align:center;max-width:140px">${who(V.cards[x.id])}</span></div>`).join('')}</div></div>`;
