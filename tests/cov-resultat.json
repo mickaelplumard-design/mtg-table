@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1872,
-  "pct": 98.3,
+  "okInDecks": 1888,
+  "pct": 99.1,
   "uniq": 1220,
-  "uniqOk": 1187,
-  "pctUniq": 97.3,
-  "issues": 62
+  "uniqOk": 1203,
+  "pctUniq": 98.6,
+  "issues": 31
  },
  "list": [
   {
@@ -39,125 +39,6 @@
    "ex": "M [capacité] X can't be 0"
   },
   {
-   "k": "O As CARDNAME enters, choose a card name.",
-   "decks": 1,
-   "cards": "Pithing Needle",
-   "nCards": 1,
-   "ex": "O As CARDNAME enters, choose a card name."
-  },
-  {
-   "k": "O Activated abilities of sources with the chosen name can't be activated unless they're mana abilities.",
-   "decks": 1,
-   "cards": "Pithing Needle",
-   "nCards": 1,
-   "ex": "O Activated abilities of sources with the chosen name can't be activated unless they're mana abilities."
-  },
-  {
-   "k": "M look at target opponent's hand",
-   "decks": 1,
-   "cards": "Word of Command",
-   "nCards": 1,
-   "ex": "M look at target opponent's hand"
-  },
-  {
-   "k": "M choose a card from it",
-   "decks": 1,
-   "cards": "Word of Command",
-   "nCards": 1,
-   "ex": "M choose a card from it"
-  },
-  {
-   "k": "M you control that player until CARDNAME finishes resolving",
-   "decks": 1,
-   "cards": "Word of Command",
-   "nCards": 1,
-   "ex": "M you control that player until CARDNAME finishes resolving"
-  },
-  {
-   "k": "M the player plays that card if able",
-   "decks": 1,
-   "cards": "Word of Command",
-   "nCards": 1,
-   "ex": "M the player plays that card if able"
-  },
-  {
-   "k": "M while doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is sp",
-   "decks": 1,
-   "cards": "Word of Command",
-   "nCards": 1,
-   "ex": "M while doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and/or to play that card"
-  },
-  {
-   "k": "M if the chosen card is cast as a spell, you control the player while that spell is resolving",
-   "decks": 1,
-   "cards": "Word of Command",
-   "nCards": 1,
-   "ex": "M if the chosen card is cast as a spell, you control the player while that spell is resolving"
-  },
-  {
-   "k": "M [déclencheur] sacrifice another creature or artifact",
-   "decks": 1,
-   "cards": "Khan, Vengeful Heart",
-   "nCards": 1,
-   "ex": "M [déclencheur] sacrifice another creature or artifact"
-  },
-  {
-   "k": "M that player may copy CARDNAME and may choose a new target for that copy",
-   "decks": 1,
-   "cards": "Chain of Smog",
-   "nCards": 1,
-   "ex": "M that player may copy CARDNAME and may choose a new target for that copy"
-  },
-  {
-   "k": "M sneak {C}{C}",
-   "decks": 1,
-   "cards": "Raphael's Technique",
-   "nCards": 1,
-   "ex": "M sneak {2}{R}"
-  },
-  {
-   "k": "M each player may discard their hand",
-   "decks": 1,
-   "cards": "Raphael's Technique",
-   "nCards": 1,
-   "ex": "M each player may discard their hand"
-  },
-  {
-   "k": "M each player secretly chooses a number N or greater",
-   "decks": 1,
-   "cards": "Wheel of Misfortune",
-   "nCards": 1,
-   "ex": "M each player secretly chooses a number 0 or greater"
-  },
-  {
-   "k": "M all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way",
-   "decks": 1,
-   "cards": "Wheel of Misfortune",
-   "nCards": 1,
-   "ex": "M all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way"
-  },
-  {
-   "k": "M CARDNAME deals damage equal to the highest number to each player who chose that number",
-   "decks": 1,
-   "cards": "Wheel of Misfortune",
-   "nCards": 1,
-   "ex": "M CARDNAME deals damage equal to the highest number to each player who chose that number"
-  },
-  {
-   "k": "M each player who didn't choose the lowest number discards their hand",
-   "decks": 1,
-   "cards": "Wheel of Misfortune",
-   "nCards": 1,
-   "ex": "M each player who didn't choose the lowest number discards their hand"
-  },
-  {
-   "k": "M [déclencheur] if you control at least N other Mountains, you may have CARDNAME deal N damage to any target",
-   "decks": 1,
-   "cards": "Valakut, the Molten Pinnacle",
-   "nCards": 1,
-   "ex": "M [déclencheur] if you control at least five other Mountains, you may have CARDNAME deal 3 damage to any target"
-  },
-  {
    "k": "M [déclencheur] if that player has N or fewer cards in hand, they lose N life",
    "decks": 1,
    "cards": "Bandit's Talent",
@@ -179,20 +60,6 @@
    "ex": "M [déclencheur] each opponent discards two cards unless they discard a nonland card"
   },
   {
-   "k": "M [capacité] create a white and black Spirit enchantment creature token",
-   "decks": 1,
-   "cards": "Daxos the Returned",
-   "nCards": 1,
-   "ex": "M [capacité] create a white and black Spirit enchantment creature token"
-  },
-  {
-   "k": "M [capacité] it has \"CARDNAME's power and toughness are each equal to the number of experience counters you have.\"",
-   "decks": 1,
-   "cards": "Daxos the Returned",
-   "nCards": 1,
-   "ex": "M [capacité] it has \"CARDNAME's power and toughness are each equal to the number of experience counters you have.\""
-  },
-  {
    "k": "M [déclencheur] put a bounty counter on target creature an opponent controls",
    "decks": 1,
    "cards": "Mathas, Fiend Seeker",
@@ -205,34 +72,6 @@
    "cards": "Mathas, Fiend Seeker",
    "nCards": 1,
    "ex": "M [déclencheur] for as long as that creature has a bounty counter on it, it has \"When CARDNAME dies, each opponent draws a card and gains 2 life.\""
-  },
-  {
-   "k": "M [déclencheur] each of its controller's opponents draws a card and gains N life",
-   "decks": 1,
-   "cards": "Bounty Board",
-   "nCards": 1,
-   "ex": "M [déclencheur] each of its controller's opponents draws a card and gains 2 life"
-  },
-  {
-   "k": "M each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control",
-   "decks": 1,
-   "cards": "Mythos of Snapdax",
-   "nCards": 1,
-   "ex": "M each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control"
-  },
-  {
-   "k": "M each player sacrifices the rest",
-   "decks": 1,
-   "cards": "Mythos of Snapdax",
-   "nCards": 1,
-   "ex": "M each player sacrifices the rest"
-  },
-  {
-   "k": "M if {C}{C} was spent to cast CARDNAME, you choose the permanents for each player instead",
-   "decks": 1,
-   "cards": "Mythos of Snapdax",
-   "nCards": 1,
-   "ex": "M if {B}{R} was spent to cast CARDNAME, you choose the permanents for each player instead"
   },
   {
    "k": "M [capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn",
@@ -284,27 +123,6 @@
    "ex": "M [capacité] this ability can't be copied and X can't be 0"
   },
   {
-   "k": "M [déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature card with lesser mana value, put it onto ",
-   "decks": 1,
-   "cards": "Kethek, Crucible Goliath",
-   "nCards": 1,
-   "ex": "M [déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature card with lesser mana value, put it onto the battlefield"
-  },
-  {
-   "k": "M for as long as that card remains exiled, its owner may play it",
-   "decks": 1,
-   "cards": "Soul Partition",
-   "nCards": 1,
-   "ex": "M for as long as that card remains exiled, its owner may play it"
-  },
-  {
-   "k": "M A spell cast by an opponent this way costs {C} more to cast",
-   "decks": 1,
-   "cards": "Soul Partition",
-   "nCards": 1,
-   "ex": "M A spell cast by an opponent this way costs {2} more to cast"
-  },
-  {
    "k": "M [déclencheur] target creature phases out until CARDNAME leaves the battlefield",
    "decks": 1,
    "cards": "Oubliette",
@@ -317,13 +135,6 @@
    "cards": "Oubliette",
    "nCards": 1,
    "ex": "M [déclencheur] tap that creature as it phases in this way"
-  },
-  {
-   "k": "O As long as enchanted permanent is a creature, it gets +N/+N and has reach and \"{C}: Add {C}{C}.\"",
-   "decks": 1,
-   "cards": "Careful Cultivation",
-   "nCards": 1,
-   "ex": "O As long as enchanted permanent is a creature, it gets +1/+3 and has reach and \"{T}: Add {G}{G}.\""
   },
   {
    "k": "O Enchanted permanent is a Vehicle artifact with crew N and it loses all other card types.",
@@ -375,27 +186,6 @@
    "ex": "O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down, it becomes a copy of that creature, except it has \"At the beginning of your upkeep, you may turn CARDNAME face down.\""
   },
   {
-   "k": "M exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile",
-   "decks": 1,
-   "cards": "Ghastly Conscription",
-   "nCards": 1,
-   "ex": "M exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile"
-  },
-  {
-   "k": "M manifest those cards",
-   "decks": 1,
-   "cards": "Ghastly Conscription",
-   "nCards": 1,
-   "ex": "M manifest those cards"
-  },
-  {
-   "k": "O As CARDNAME enters, turn all other nontoken creatures face down.",
-   "decks": 1,
-   "cards": "Ixidron",
-   "nCards": 1,
-   "ex": "O As CARDNAME enters, turn all other nontoken creatures face down."
-  },
-  {
    "k": "M [déclencheur] counter all abilities your opponents control",
    "decks": 1,
    "cards": "Kadena's Silencer",
@@ -436,13 +226,6 @@
    "cards": "Vivien, Champion of the Wilds",
    "nCards": 1,
    "ex": "M [capacité] for as long as it remains exiled, you may cast it if it's a creature spell"
-  },
-  {
-   "k": "M [déclencheur] sacrifice another creature or an artifact",
-   "decks": 1,
-   "cards": "Gut, True Soul Zealot",
-   "nCards": 1,
-   "ex": "M [déclencheur] sacrifice another creature or an artifact"
   }
  ]
 }

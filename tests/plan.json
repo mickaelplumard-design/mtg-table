@@ -14,30 +14,6 @@
   ]
  },
  {
-  "key": "e40c66cf-0a4a-4833-98bf-c685d35b9309",
-  "name": "Bounty Board",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] each of its controller's opponents draws a card and gains 2 life"
-  ]
- },
- {
-  "key": "83959c3d-053c-4d95-a1b0-fe92f2b906db",
-  "name": "Careful Cultivation",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "O As long as enchanted permanent is a creature, it gets +1/+3 and has reach and \"{T}: Add {G}{G}.\""
-  ]
- },
- {
   "key": "cfb41a2b-4d8b-47e3-a074-95a1bd502227",
   "name": "Cephalid Facetaker",
   "decks": 1,
@@ -47,18 +23,6 @@
   "forge": true,
   "bad": [
    "M [déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's 1/4 and has \"CARDNAME can't be blocked.\""
-  ]
- },
- {
-  "key": "ea14c26b-bf2f-48b4-b879-6e63069ded1f",
-  "name": "Chain of Smog",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M that player may copy CARDNAME and may choose a new target for that copy"
   ]
  },
  {
@@ -74,19 +38,6 @@
   ]
  },
  {
-  "key": "8a9e8f60-eb13-4ae8-82df-d4c46da74451",
-  "name": "Daxos the Returned",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [capacité] create a white and black Spirit enchantment creature token",
-   "M [capacité] it has \"CARDNAME's power and toughness are each equal to the number of experience counters you have.\""
-  ]
- },
- {
   "key": "d0375311-b0ea-4870-bc2c-4894da088dc3",
   "name": "Ellywick Tumblestrum",
   "decks": 1,
@@ -96,31 +47,6 @@
   "forge": true,
   "bad": [
    "M [capacité] you get an emblem with \"Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed.\""
-  ]
- },
- {
-  "key": "f319b671-0388-48e8-ba98-04161a3e7f1a",
-  "name": "Feywild Caretaker",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] if you have the initiative, create a 1/1 blue Faerie Dragon creature token with flying"
-  ]
- },
- {
-  "key": "3bf20e68-0e19-4242-bfba-a8a1bb244685",
-  "name": "Ghastly Conscription",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile",
-   "M manifest those cards"
   ]
  },
  {
@@ -134,18 +60,6 @@
   "bad": [
    "M [capacité] copy target activated or triggered ability you control X times",
    "M [capacité] this ability can't be copied and X can't be 0"
-  ]
- },
- {
-  "key": "60e7130a-d321-4e50-93a4-999013c76054",
-  "name": "Gut, True Soul Zealot",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] sacrifice another creature or an artifact"
   ]
  },
  {
@@ -164,31 +78,6 @@
   ]
  },
  {
-  "key": "280e05c5-7ab4-45bf-aa15-e594cec49ef3",
-  "name": "Imoen, Mystic Trickster",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] if you have the initiative, draw a card",
-   "M [déclencheur] draw another card if you've completed a dungeon"
-  ]
- },
- {
-  "key": "a86587ea-14ec-45db-8bac-10b6b9eaeb25",
-  "name": "Ixidron",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "O As CARDNAME enters, turn all other nontoken creatures face down."
-  ]
- },
- {
   "key": "02095128-82cd-4531-b47e-471307746f81",
   "name": "Kadena's Silencer",
   "decks": 1,
@@ -198,42 +87,6 @@
   "forge": true,
   "bad": [
    "M [déclencheur] counter all abilities your opponents control"
-  ]
- },
- {
-  "key": "5b3326a5-18c5-4d45-90e1-f6d00ca2bced",
-  "name": "Kelsien, the Plague",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [capacité] when that creature dies this turn, you get an experience counter"
-  ]
- },
- {
-  "key": "26747bdc-6bd4-4218-ae83-bd46c7668880",
-  "name": "Kethek, Crucible Goliath",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature card with lesser mana value, put it onto the battlefield"
-  ]
- },
- {
-  "key": "d2a86d0c-a4fe-434c-a45c-812cdec9169f",
-  "name": "Khan, Vengeful Heart",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] sacrifice another creature or artifact"
   ]
  },
  {
@@ -275,20 +128,6 @@
   ]
  },
  {
-  "key": "4b0b4d16-1d2b-497e-a1ae-bfb89eece665",
-  "name": "Mythos of Snapdax",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control",
-   "M each player sacrifices the rest",
-   "M if {B}{R} was spent to cast CARDNAME, you choose the permanents for each player instead"
-  ]
- },
- {
   "key": "c753e9e3-9374-4e3c-8622-94576a8c1da3",
   "name": "Oubliette",
   "decks": 1,
@@ -315,45 +154,6 @@
   ]
  },
  {
-  "key": "a188fe7e-68de-4c7c-806c-bfe8fc7b44bf",
-  "name": "Pithing Needle",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "O As CARDNAME enters, choose a card name.",
-   "O Activated abilities of sources with the chosen name can't be activated unless they're mana abilities."
-  ]
- },
- {
-  "key": "f58a5f8b-254c-4206-bdbe-55a23798ed2d",
-  "name": "Raphael's Technique",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M sneak {2}{R}",
-   "M each player may discard their hand"
-  ]
- },
- {
-  "key": "2cfd5c18-47d0-4549-aacc-2428db21df2f",
-  "name": "Soul Partition",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M for as long as that card remains exiled, its owner may play it",
-   "M A spell cast by an opponent this way costs {2} more to cast"
-  ]
- },
- {
   "key": "5d47e820-913f-441a-a6cc-37ab3181d79a",
   "name": "Swift Reconfiguration",
   "decks": 1,
@@ -363,18 +163,6 @@
   "forge": true,
   "bad": [
    "O Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
-  ]
- },
- {
-  "key": "1bc44216-4e06-4f66-89b7-5c327004604e",
-  "name": "Valakut, the Molten Pinnacle",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] if you control at least five other Mountains, you may have CARDNAME deal 3 damage to any target"
   ]
  },
  {
@@ -413,38 +201,6 @@
   "forge": true,
   "bad": [
    "M [capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn"
-  ]
- },
- {
-  "key": "10aff3f6-8347-4e1b-b8e7-c204c9e46657",
-  "name": "Wheel of Misfortune",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M each player secretly chooses a number 0 or greater",
-   "M all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way",
-   "M CARDNAME deals damage equal to the highest number to each player who chose that number",
-   "M each player who didn't choose the lowest number discards their hand"
-  ]
- },
- {
-  "key": "e8ad3a77-b293-4d69-b080-27ca9f95d443",
-  "name": "Word of Command",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M look at target opponent's hand",
-   "M choose a card from it",
-   "M you control that player until CARDNAME finishes resolving",
-   "M the player plays that card if able",
-   "M while doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and/or to play that card",
-   "M if the chosen card is cast as a spell, you control the player while that spell is resolving"
   ]
  },
  {

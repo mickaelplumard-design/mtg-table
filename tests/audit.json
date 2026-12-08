@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1872,
-  "pct": 98.3,
+  "okInDecks": 1888,
+  "pct": 99.1,
   "uniq": 1220,
-  "uniqOk": 1187,
-  "pctUniq": 97.3,
-  "issues": 62
+  "uniqOk": 1203,
+  "pctUniq": 98.6,
+  "issues": 31
  },
  "decks": [
   {
@@ -28,79 +28,18 @@
       "M [capacité] put one of them onto the battlefield under your control",
       "M [capacité] X can't be 0"
      ]
-    },
-    {
-     "name": "Pithing Needle",
-     "n": 1,
-     "bad": [
-      "O As CARDNAME enters, choose a card name.",
-      "O Activated abilities of sources with the chosen name can't be activated unless they're mana abilities."
-     ]
-    },
-    {
-     "name": "Word of Command",
-     "n": 1,
-     "bad": [
-      "M look at target opponent's hand",
-      "M choose a card from it",
-      "M you control that player until CARDNAME finishes resolving",
-      "M the player plays that card if able",
-      "M while doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and/or to play that card",
-      "M if the chosen card is cast as a spell, you control the player while that spell is resolving"
-     ]
     }
    ]
   },
   {
    "commander": "Dragon",
    "cards": 98,
-   "probs": [
-    {
-     "name": "Khan, Vengeful Heart",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] sacrifice another creature or artifact"
-     ]
-    },
-    {
-     "name": "Chain of Smog",
-     "n": 1,
-     "bad": [
-      "M that player may copy CARDNAME and may choose a new target for that copy"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Kratos God Of War",
    "cards": 58,
-   "probs": [
-    {
-     "name": "Raphael's Technique",
-     "n": 1,
-     "bad": [
-      "M sneak {2}{R}",
-      "M each player may discard their hand"
-     ]
-    },
-    {
-     "name": "Wheel of Misfortune",
-     "n": 1,
-     "bad": [
-      "M each player secretly chooses a number 0 or greater",
-      "M all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way",
-      "M CARDNAME deals damage equal to the highest number to each player who chose that number",
-      "M each player who didn't choose the lowest number discards their hand"
-     ]
-    },
-    {
-     "name": "Valakut, the Molten Pinnacle",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if you control at least five other Mountains, you may have CARDNAME deal 3 damage to any target"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Brago",
@@ -142,35 +81,11 @@
    "cards": 77,
    "probs": [
     {
-     "name": "Daxos the Returned",
-     "n": 1,
-     "bad": [
-      "M [capacité] create a white and black Spirit enchantment creature token",
-      "M [capacité] it has \"CARDNAME's power and toughness are each equal to the number of experience counters you have.\""
-     ]
-    },
-    {
      "name": "Mathas, Fiend Seeker",
      "n": 1,
      "bad": [
       "M [déclencheur] put a bounty counter on target creature an opponent controls",
       "M [déclencheur] for as long as that creature has a bounty counter on it, it has \"When CARDNAME dies, each opponent draws a card and gains 2 life.\""
-     ]
-    },
-    {
-     "name": "Bounty Board",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] each of its controller's opponents draws a card and gains 2 life"
-     ]
-    },
-    {
-     "name": "Mythos of Snapdax",
-     "n": 1,
-     "bad": [
-      "M each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control",
-      "M each player sacrifices the rest",
-      "M if {B}{R} was spent to cast CARDNAME, you choose the permanents for each player instead"
      ]
     },
     {
@@ -240,13 +155,6 @@
       "M [capacité] copy target activated or triggered ability you control X times",
       "M [capacité] this ability can't be copied and X can't be 0"
      ]
-    },
-    {
-     "name": "Kethek, Crucible Goliath",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature card with lesser mana value, put it onto the battlefield"
-     ]
     }
    ]
   },
@@ -265,14 +173,6 @@
    "cards": 70,
    "probs": [
     {
-     "name": "Soul Partition",
-     "n": 1,
-     "bad": [
-      "M for as long as that card remains exiled, its owner may play it",
-      "M A spell cast by an opponent this way costs {2} more to cast"
-     ]
-    },
-    {
      "name": "Oubliette",
      "n": 1,
      "bad": [
@@ -286,13 +186,6 @@
    "commander": "Galea, Kindler of Hope",
    "cards": 60,
    "probs": [
-    {
-     "name": "Careful Cultivation",
-     "n": 1,
-     "bad": [
-      "O As long as enchanted permanent is a creature, it gets +1/+3 and has reach and \"{T}: Add {G}{G}.\""
-     ]
-    },
     {
      "name": "Swift Reconfiguration",
      "n": 1,
@@ -349,21 +242,6 @@
      ]
     },
     {
-     "name": "Ghastly Conscription",
-     "n": 1,
-     "bad": [
-      "M exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile",
-      "M manifest those cards"
-     ]
-    },
-    {
-     "name": "Ixidron",
-     "n": 1,
-     "bad": [
-      "O As CARDNAME enters, turn all other nontoken creatures face down."
-     ]
-    },
-    {
      "name": "Kadena's Silencer",
      "n": 1,
      "bad": [
@@ -392,15 +270,7 @@
   {
    "commander": "Juri, maître de la Revue",
    "cards": 68,
-   "probs": [
-    {
-     "name": "Gut, True Soul Zealot",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] sacrifice another creature or an artifact"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Coquefoyer, la Semence de monde",

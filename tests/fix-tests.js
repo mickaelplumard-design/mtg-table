@@ -5907,5 +5907,24 @@ t("Champions of the Perfect : la carte exilée revient en main à son départ", 
   return true;
 });
 
+// 398. Rumeurs vicieuses : on défausse AVANT de meuler (la question en attente bloque la suite de la phrase)
+t('Rumeurs vicieuses : défausse puis meule, dans cet ordre', () => {
+  const db2 = Object.assign({}, db, {
+    rum: { key: 'rum', name: 'Vicious Rumors', type: 'Sorcery', cmc: 1, text: 'Vicious Rumors deals 1 damage to each opponent. Each opponent discards a card, then mills a card.' },
+    bear8: { key: 'bear8', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  for (let i = 0; i < 5; i++) { H.add(s, 'B', 'bear8', 'library'); H.add(s, 'B', 'bear8', 'hand'); }
+  const r = H.add(s, 'A', 'rum', 'hand');
+  H.act(s, 'A', { type: 'cast', id: r, free: true }); H.resolve(s, 4);
+  const logs = (s.log || []).map((x) => String(x.m || x.msg || x));
+  const iDisc = logs.findIndex((x) => /défausse/.test(x));
+  const iMill = logs.findIndex((x) => /meule/.test(x));
+  if (iDisc < 0) return 'aucune défausse dans le journal';
+  if (iMill < 0) return 'aucune meule dans le journal (la suite de la phrase est perdue)';
+  if (iDisc > iMill) return 'la meule est résolue avant la défausse';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

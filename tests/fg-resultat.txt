@@ -41,14 +41,14 @@ exquisite → A 23 B 17
     La capacité de Exquisite Blood se résout.
     Micka gagne 3 PV (Exquisite Blood).
 wasteNot → A[Waste Not, Pest, Zombie] B[] | mainA 0
-    ✋ Bob doit défausser 1 carte(s) (effet de Send in the Pest).
+    Send in the Pest se résout.
     Micka crée un jeton Pest.
     Bob défausse Llanowar Elves.
     ⚡ Capacité déclenchée de Waste Not : « Whenever an opponent discards a creature card, create a 2/2 black Zombie creature token. »
     La capacité de Waste Not se résout.
     Micka crée un jeton Zombie.
 korvold → mainA 3 ctr {"+1/+1":1}
-    ✋ Micka doit sacrifier 1 creature(s) (coût additionnel de Village Rites).
+    Bob rejoint la partie.
     Micka lance Village Rites sans payer son coût.
     Micka sacrifie Llanowar Elves.
     ⚡ Capacité déclenchée de Korvold, Fae-Cursed King : « Whenever you sacrifice a permanent, put a +1/+1 counter on ~ and draw a card. »
@@ -176,13 +176,13 @@ dauthi → Elfes exile {"void":1}
     Lightning Bolt se résout.
     Llanowar Elves est détruite (blessures mortelles).
     Llanowar Elves est exilée au lieu d'aller au cimetière (Dauthi Voidwalker).
-revivify → Elfes hand
+revivify → Elfes battlefield
     Lightning Bolt se résout.
     Llanowar Elves meurt (blessures mortelles).
     Micka lance Revivify sans payer son coût.
     Revivify se résout.
-    🎲 Micka lance un d20 : 2 + 1 = 3 (Revivify).
-    Llanowar Elves retourne dans la main de son propriétaire (Revivify).
+    🎲 Micka lance un d20 : 18 + 1 = 19 (Revivify).
+    Llanowar Elves arrive sur le champ de bataille (Revivify).
 lichRelic → Kratos graveyard (graveyard attendu)
     🎯 Cibles de Lich's Relic : Kratos, God of War.
     La capacité de Lich's Relic se résout.
@@ -235,23 +235,20 @@ jaceTax → attaque sur Jace acceptée : false (false attendu sans paiement) | e
     Micka ne peut pas payer {2}.
     Micka ne paie pas : ses créatures ne peuvent pas attaquer ce que protège Jace, Multiverse Architect ce tour-ci.
     ⚠ Jace, Multiverse Architect ne peut pas être attaqué(e) par tes créatures ce tour-ci (Jace, Multiverse Architect).
-forceOfWill → voies 1 cands 1 | A 19 PV | pile 1 | exil Brainstorm
+forceOfWill → voies 1 cands 1 | A 20 PV | pile 0 | exil 
     Micka rejoint la partie.
     Bob rejoint la partie.
-    Micka paie 1 PV pour lancer Force of Will avec son coût alternatif.
-    Micka exile Brainstorm de sa main pour lancer Force of Will.
-    Micka lance Force of Will avec son coût alternatif.
+    ⚠ Il n’y a aucun sort à cibler. (Force of Will)
 snuffOut → sans Marais false / avec true (false/true)
     Micka rejoint la partie.
     Bob rejoint la partie.
 forceNeg → mon tour false (false)
     Micka rejoint la partie.
     Bob rejoint la partie.
-daze → Île hand | pile 1
+daze → Île battlefield | pile 0
     Micka rejoint la partie.
     Bob rejoint la partie.
-    Micka renvoie Island dans sa main pour lancer Daze.
-    Micka lance Daze avec son coût alternatif.
+    ⚠ Il n’y a aucun sort à cibler. (Daze)
 evoke → évoc {2}{U} | Mulldrifter graveyard | main 2
     Micka lance Mulldrifter avec évocation — engage : Island, Island, Island.
     Mulldrifter se résout et arrive sur le champ de bataille.
@@ -360,8 +357,8 @@ jacePM → Géant 0 puis tour B 0 (0 / 0)
     Hill Giant gagne -3/+0 jusqu’à son prochain tour (Jace, the Perfected Mind).
     — Tour 4 : Bob —
 archon → cible artefact refusée true | A[Archon of Cruelty] B[Komainu Battle Armor] | main B 0 | A 23 B 17 (23 / 17)
+    La capacité de Archon of Cruelty se résout.
     Bob sacrifie Grizzly Bears.
-    ✋ Bob doit défausser 1 carte(s) (effet de Archon of Cruelty).
     Bob défausse Island.
     Bob perd 3 PV (Archon of Cruelty).
     Micka pioche 1 carte(s) (Archon of Cruelty).
@@ -443,7 +440,6 @@ braids → B 18 (18) | main A 1 (1)
     Micka rejoint la partie.
     Bob rejoint la partie.
     La capacité de Braids, Arisen Nightmare se résout.
-    ✋ Micka doit sacrifier 1 artifact or creature or enchantment or land or planeswalker(s) (effet de Braids, Arisen Nightmare).
     Micka sacrifie Braids, Arisen Nightmare.
     Bob ne sacrifie rien : perd 2 PV, Micka pioche une carte (Braids, Arisen Nightmare).
 fabricate → A[Marionette Master, Servo, Servo, Servo] B[]
@@ -495,5 +491,5 @@ danse → A[Grizzly Bears] B[Hill Giant] | cimetières A Danse Macabre B
     Bob rejoint la partie.
     Micka lance Danse Macabre sans payer son coût.
     Danse Macabre se résout.
-    🎲 Micka lance un d20 : 10.
+    🎲 Micka lance un d20 : 6.
     ✋ À faire à la main pour Danse Macabre : « each player sacrifices a nontoken creature of their choice · add the toughness of the creature you sacrificed this way · return a creature card put into a graveyard this way to the battlefield under your control · 15+ | Return up to two creature cards put into graveyards this way to the battlefield  »

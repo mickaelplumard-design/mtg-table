@@ -127,6 +127,14 @@
     L.push('Page : ' + location.href.split('#')[0] + ' · ' + new Date().toISOString() + ' · ' + navigator.userAgent.slice(0, 120));
     const scr = [...document.querySelectorAll('.screen')].find((s) => !s.hidden);
     L.push('Écran : ' + (scr ? scr.id : '?') + (V ? ' · phase ' + V.phase : '') + (net && net.code ? ' · salle ' + net.code + (isHost() ? ' (hôte)' : '') : ''));
+    try { // la taille réelle de la fenêtre : c'est ce qui casse une disposition, jamais « l'ordinateur »
+      const bd0 = document.querySelector('.board.me .bbody') || document.querySelector('.board .bbody');
+      const cw0 = (getComputedStyle(document.documentElement).getPropertyValue('--cw') || '').trim();
+      L.push('Fenêtre : ' + innerWidth + '×' + innerHeight + ' px · écran ' + (screen.width || 0) + '×' + (screen.height || 0) + ' · densité ' + (devicePixelRatio || 1)
+        + ' · zoom page ' + Math.round((outerWidth / (screen.width || outerWidth)) * 100) + '%'
+        + (cw0 ? ' · --cw ' + cw0 : '') + (bd0 ? ' · plateau ' + bd0.offsetWidth + '×' + bd0.offsetHeight : '')
+        + (document.documentElement.scrollHeight > innerHeight + 2 ? ' · ⚠ DÉBORDEMENT vertical' : ''));
+    } catch (e) { /* un contexte de bug ne doit jamais échouer */ }
     const st = ['#homeStatus', '#roomStatus', '#importStatus', '#gameStatus'].map((s) => $(s) && $(s).textContent.trim()).filter(Boolean);
     if (st.length) L.push('Messages affichés : ' + st.join(' | '));
     if (jsErrors.length) L.push('Erreurs JS :\n' + jsErrors.join('\n'));
@@ -1131,6 +1139,20 @@
     // Le bandeau de l'adversaire vit dans la même bande que le mien, à sa droite
     { const mb = document.querySelector('.board.me'); const ob = document.querySelector('.board.opp > .bhead');
       if (mb && ob && ob.parentElement !== mb) { ob.classList.add('oppband'); mb.appendChild(ob); } }
+    fitZones();
+  }
+  // La colonne des zones (bibliothèque, cimetière, exil, commandement) est une grille de 2 rangées : si le
+  // plateau est bas, la 2e rangée (le commandant) dépasse et se fait couper par `overflow:hidden`.
+  // On réduit `--pw` (largeur des piles) pour que les deux rangées tiennent dans la hauteur disponible.
+  function fitZones() {
+    document.querySelectorAll('.zcol').forEach((z) => {
+      const host = z.parentElement; if (!host) return;
+      const h = host.clientHeight - 8;                     // padding du .zcol
+      if (h <= 0) return;
+      const cw = parseFloat(getComputedStyle(z).getPropertyValue('--cw')) || 84;
+      const fit = Math.floor((h - 4) / (2 * 1.396));        // 2 rangées + l'interligne
+      z.style.setProperty('--pw', Math.max(34, Math.min(cw, fit)) + 'px');
+    });
   }
 
   // Textes de capacités écrits en anglais par le moteur (affichage seulement : le moteur les analyse tels quels)
@@ -1362,7 +1384,7 @@
     arrowSvg.setAttribute('width', innerWidth); arrowSvg.setAttribute('height', innerHeight);
     arrowSvg.innerHTML = `<defs>${mk('atk', '#ff5a4f')}${mk('blk', '#4fa8ff')}</defs>${paths.join('')}`;
   }
-  addEventListener('resize', () => drawArrows());
+  addEventListener('resize', () => { drawArrows(); fitZones(); });
   document.addEventListener('scroll', () => drawArrows(), true);
 
   // ---------- Bulle de rappels ----------
@@ -2132,6 +2154,16 @@
       if (c && c.copyOf && DB[c.key] && DB[c.copyOf]) {
         const od = DB[c.key]; const oi = (artOf(c.owner, c.key) || {}).img || od.img || '';
         copyHtml = `<div class="muted">🪞 Copie de</div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(od.nameFr || od.name)}</div>`;
+      }
+    }
+    // Carte recto/verso : la face non affichée part dans le panneau voisin (même place que « Copie de »)
+    if (!copyHtml) { const c = V && V.cards && V.cards[card.dataset.id]; const d = c && DB[c.key];
+      if (c && d && d.faces && d.faces.length > 1) {
+        const cur = (c.back || c.mdfcB) ? 1 : 0, o = d.faces[1 - cur] || null;
+        if (o) { const art = artOf(c.owner, c.key) || {};
+          const oi = (1 - cur) === 1 ? (art.imgBack || d.imgBack || '') : (art.img || d.img || '');
+          copyHtml = `<div class="muted">🔄 ${cur === 1 ? 'Face recto' : 'Face verso'}</div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(o.nameFr || o.name || '')}</div>`;
+        }
       }
     }
     { // bulles des mots-clés

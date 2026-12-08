@@ -7984,8 +7984,9 @@
         // sinon la phrase se scinde en deux moitiés qu'aucun motif ne reconnaît
         .replace(/damage to each creature and each player/gi, 'damage to each creature AND_each player')
         .replace(/, can attack as though it didn't have defender, and assigns/gi, ', can attack as though it didn\'t have defender, AND_assigns').replace(/^you may /i, '').replace(/^if you do, /i, '').split(/,? and (?=(?:you |each |target |CARDNAME |it |add |amass |choose |connive |counter |destroy |detain |distribute |discard |draw |exile |explore |fight |gain |goad |incubate |investigate |lose |manifest |mill |proliferate |put |regenerate |return |reveal |roll |sacrifice |scry |shuffle |surveil |suspect |tap |transform |untap |venture ))|,? then /i);
-      let prevVerb = null, prevSubj = null;
-      for (let cl of clauses) {
+      let prevVerb = null, prevSubj = null, restTxt = null;
+      for (let ci = 0; ci < clauses.length; ci++) {
+        let cl = clauses[ci];
         if (stop) break;
         cl = qtyRewrite(cl.trim().replace(/AND_/g, 'and ').replace(/^you may /i, '').replace(/^then /i, ''));
         // « Until end of turn, creatures you control get +2/+2 » : les motifs attendent la durée en fin de phrase
@@ -8009,22 +8010,40 @@
         if (prevSubj && /^(draws|discards|loses|gains|sacrifices|mills|creates|shuffles|returns|puts)\b/i.test(cl)) cl = prevSubj + ' ' + cl;
         const sj = cl.match(/^(each player|each opponent)\b/i); if (sj) prevSubj = sj[1];
         const vb = cl.match(/^(destroy|exile|tap|untap)\b/i); prevVerb = vb ? vb[1] : null;
-        let done = false;
+        let done = false, queued = false;
         for (const [re, fn] of compiled) {
           const m = cl.match(re);
           if (m) {
-            const n0 = it.dry ? 0 : s.nextId; const r = it.dry ? true : fn(m); done = r !== false;
+            const n0 = it.dry ? 0 : s.nextId, chN = (s.choices || []).length;
+            const r = it.dry ? true : fn(m); done = r !== false;
+            if (!it.dry && (s.choices || []).length > chN) queued = true; // une question attend : la suite de la phrase doit attendre
             // jetons créés par cette phrase → « Sacrifice them / That token gains … » dans la suivante
             if (!it.dry && s.nextId !== n0) { const nt = bfCards(s).filter((o) => o.token && +o.id.slice(1) >= n0).map((o) => o.id); if (nt.length) lastTok = nt; }
             break;
           }
         }
         if (!done) manual.push(cl);
+        // « chaque adversaire défausse une carte, PUIS meule une carte » : ne pas résoudre la suite avant la réponse
+        if (queued) {
+          const pieces = clauses.slice(ci + 1).map((x) => String(x).trim().replace(/^then /i, '')).filter(Boolean);
+          if (prevSubj && pieces.length && /^(draws|discards|loses|gains|sacrifices|mills|creates|shuffles|returns|puts)\b/i.test(pieces[0])) pieces[0] = prevSubj + ' ' + pieces[0];
+          restTxt = pieces.join('. ');
+          break;
+        }
       }
+      if (restTxt && s.choices && s.choices.length) { const lc = s.choices[s.choices.length - 1]; lc.restText = restTxt; lc.restIt = it; lc.restCard = src; }
     }
     const nameKey = src ? src.key : it.key;
     if (manual.length && it.dry) { it.dryOut.push(...manual); return; }
     if (manual.length) L(s, ctrl, `✋ À faire à la main pour §0 : « ${manual.join(' · ').slice(0, 300)} »`, [nameKey], 'manual');
+  }
+  // Suite d'une phrase suspendue à une question (« … défausse une carte, PUIS meule une carte »)
+  function resumeRest(s, ch) {
+    if (!ch || !ch.restText) return;
+    if ((s.choices || []).length) return;              // d'autres questions du même groupe attendent encore
+    const t = ch.restText; delete ch.restText;
+    try { applyEffects(s, ch.restIt || { ctrl: ch.pid, key: ch.restCard ? ch.restCard.key : null, kind: 'ability' }, t, ch.restCard || null); }
+    catch (e) { /* une reprise ne doit jamais bloquer la partie */ }
   }
   // Phrase française correspondant à une phrase anglaise du texte Oracle : même ligne (les textes FR / EN ont en général
   // les mêmes paragraphes), puis la phrase française de même rang dans la ligne ; sinon la ligne entière.
@@ -10970,7 +10989,7 @@
       case 'endLook': if (p.search) { finishSearch(s, pid); return true; } return false;
       case 'choose': {
         const ch = (s.choices || []).find((x) => x.cid === a.cid);
-        if (ch && ch.kind === 'ask') { if (ch.pid !== pid) return true; s.choices = s.choices.filter((x) => x !== ch); answerAsk(s, ch, !!a.answer); return true; }
+        if (ch && ch.kind === 'ask') { if (ch.pid !== pid) return true; s.choices = s.choices.filter((x) => x !== ch); answerAsk(s, ch, !!a.answer); resumeRest(s, ch); return true; }
         if (ch && ch.kind === 'order') {
           if (ch.pid !== pid || !ch.sids.includes(a.sid) || ch.picked.includes(a.sid)) return true;
           ch.picked.push(a.sid);
@@ -10988,9 +11007,9 @@
           }
           return true;
         }
-        if (ch && ch.kind === 'pick') { if (ch.pid !== pid) return true; if (answerPick(s, ch, a.value)) s.choices = s.choices.filter((x) => x !== ch); return true; }
+        if (ch && ch.kind === 'pick') { if (ch.pid !== pid) return true; if (answerPick(s, ch, a.value)) s.choices = s.choices.filter((x) => x !== ch); resumeRest(s, ch); return true; }
         if (ch && ch.kind === 'multi') { if (ch.pid !== pid) return true; s.choices = s.choices.filter((x) => x !== ch); answerMulti(s, ch, Array.isArray(a.values) ? a.values : []); return true; }
-        choose(s, pid, a.cid, a.id); return true;
+        choose(s, pid, a.cid, a.id); resumeRest(s, ch); return true;
       }
       case 'tapMana': {
         const c = s.cards[a.id]; if (!c || c.ctrl !== pid || zoneOf(s, a.id) !== 'battlefield') return true;
