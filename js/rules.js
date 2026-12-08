@@ -4225,7 +4225,23 @@
           } catch (e) { /* condition illisible : on demande comme avant */ }
           if (!condOk) { ctx.ok = false; continue; }
         }
-        const q = `${St().cardName(s, me)} : « ${String(p.SpellDescription || (it.text || '')).replace(/CARDNAME/g, '~').slice(0, 160)} » — le faire ?`;
+        // Question courte : « Voulez-vous jouer la carte défaussée ? » plutôt que tout le texte de la capacité
+        const DBFR = { Play: 'jouer', Cast: 'lancer', Draw: 'piocher une carte', Discard: 'défausser', Sacrifice: 'sacrifier', Mill: 'meuler',
+          Exile: 'exiler', Destroy: 'détruire', Tap: 'engager', Untap: 'dégager', Search: 'chercher', Shuffle: 'mélanger',
+          GainLife: 'gagner des points de vie', LoseLife: 'perdre des points de vie', Proliferate: 'proliférer', Scry: 'regarder',
+          Surveil: 'surveiller', Token: 'créer un jeton', ShuffleLibrary: 'mélanger', AddMana: 'ajouter du mana', Attach: 'attacher',
+          UntapAll: 'dégager', TapAll: 'engager', PutCounter: 'poser un marqueur sur', PutCounterAll: 'poser des marqueurs sur' };
+        const DFRNAME = { 'the exiled card': 'la carte exilée', 'the exiled creature': 'la créature exilée', 'the discarded card': 'la carte défaussée',
+          'the sacrificed creature': 'la créature sacrifiée', 'the revealed card': 'la carte révélée', 'the card': 'la carte', 'CARDNAME': 'cette carte' };
+        const verb = DBFR[p.DB] || '';
+        let thing = DFRNAME[String(p.DefinedDesc || '').trim()] || '';
+        if (!thing && p.Defined === 'Remembered') {
+          // carte mémorisée au cimetière = carte défaussée (Malcolm : « RememberDiscarded »)
+          try { const rem = defd('Remembered') || []; if (rem.some((o) => o.card && zoneOf(s, o.card.id) === 'graveyard')) thing = 'la carte défaussée'; } catch (e) { /* pas de mémorisé */ }
+        }
+        if (!thing) thing = String(p.DefinedDesc || '').trim() || 'cette carte';
+        const q = verb && thing ? `Voulez-vous ${verb} ${thing} ?`
+          : `${St().cardName(s, me)} : « ${frSentence(s, me && me.key, it.text || '') || String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 160)} » — le faire ?`;
         addAsk(s, ctrl, q, { op: 'fgMay', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, it.key);
         return;
       }
@@ -8241,7 +8257,8 @@
         let nC = 1; try { nC = tgtCands(s, c.ctrl, item.sid).length; } catch (e) { nC = 1; }
         if (!nC) { s.stack = s.stack.filter((x) => x !== item); L(s, c.ctrl, `Capacité de §0 ignorée : aucune cible légale.`, [c.key], 'sys'); continue; }
       }
-      L(s, c.ctrl, `⚡ Capacité déclenchée de §0 : « ${t.text.replace(/CARDNAME/g, '~')} »`, [c.key], 'trigger');
+      // Le journal parle français quand la carte a un texte français (le texte Forge est en anglais)
+      L(s, c.ctrl, `⚡ Capacité déclenchée de §0 : « ${frSentence(s, c.key, t.text) || t.text.replace(/CARDNAME/g, '~')} »`, [c.key], 'trigger');
       // « … that ability triggers an additional time » (Cloud, mercenaire de Midgar)
       if (item && ev !== 'F:AbilityTriggered' && extraTrigFor(s, c)) {
         const dup = pushItem(s, Object.assign({}, item, { sid: undefined, targets: (item.targets || []).slice() }));
