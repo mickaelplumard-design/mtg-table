@@ -1481,7 +1481,17 @@
 
   // Effets continus (bonus, équipements, auras)
   let FX_IN = 0;
+  // Garde anti-récursion : kwOf() appelle fx(), et fx() (via isCreature/info) rappelle kwOf().
+  // Sur certaines cartes (Diabolic Intent), la boucle ne s'arrêtait jamais : kwOf → fx → kwOf → fx…
+  // On refuse de recalculer fx pour une carte déjà en cours de calcul (profondeur 1 par carte).
+  const FX_STACK = new Set();
   function fx(s, c) {
+    if (!c || !c.id) return fx0(s, c);
+    if (FX_STACK.has(c.id)) return { p: 0, t: 0, kw: {} };
+    FX_STACK.add(c.id);
+    try { return fx0(s, c); } finally { FX_STACK.delete(c.id); }
+  }
+  function fx0(s, c) {
     const r = { p: 0, t: 0, kw: {} };
     if (!c || !c.key || !s.players) return r;
     const cre = isCreature(s.db, c);
