@@ -5863,5 +5863,28 @@ t('Don de contrôle : Yes Man fait piocher 2 cartes et pose un marqueur quête',
   return true;
 });
 
+// 396. Arwen, Tisseuse d'espoir : chaque autre créature arrive avec des +1/+1 égaux à son endurance
+t("Arwen : les créatures que tu contrôles arrivent avec des marqueurs +1/+1", () => {
+  const db2 = Object.assign({}, db, {
+    arwen: { key: 'arwen', name: 'Arwen, Weaver of Hope', type: 'Legendary Creature — Elf Noble', power: '2', toughness: '1', cmc: 3, text: "Each other creature you control enters with a number of additional +1/+1 counters on it equal to Arwen's toughness." },
+    bear6: { key: 'bear6', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const a = H.add(s, 'A', 'arwen', 'battlefield');
+  const b1 = H.add(s, 'A', 'bear6', 'hand');
+  H.act(s, 'A', { type: 'cast', id: b1, free: true }); H.resolve(s);
+  const c1 = (s.cards[b1].counters || {})['+1/+1'] || 0;
+  if (c1 !== 1) return `1re créature : ${c1} marqueur(s) au lieu de 1 (endurance d'Arwen)`;
+  s.cards[a].counters = { '+1/+1': 2 };              // Arwen 4/3
+  const b2 = H.add(s, 'A', 'bear6', 'hand');
+  H.act(s, 'A', { type: 'cast', id: b2, free: true }); H.resolve(s);
+  const c2 = (s.cards[b2].counters || {})['+1/+1'] || 0;
+  if (c2 !== 3) return `2e créature : ${c2} marqueur(s) au lieu de 3 (endurance 3)`;
+  const b3 = H.add(s, 'B', 'bear6', 'hand'); s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: b3, free: true }); H.resolve(s);
+  if (((s.cards[b3].counters || {})['+1/+1'] || 0) !== 0) return 'la créature adverse ne doit rien recevoir';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

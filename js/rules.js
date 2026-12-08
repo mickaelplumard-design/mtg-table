@@ -1117,6 +1117,8 @@
         out.push({ scope: m[1].toLowerCase() === 'you' ? 'you' : 'opp', noCtr: m[2], p: 0, t: 0, kw: [] }); // Ange d'acier noir
       } else if (/^You can't lose the game and your opponents can't win the game$/i.test(l)) {
         out.push({ scope: 'self', noLose: true, p: 0, t: 0, kw: [] }, { scope: 'self', noWin: true, p: 0, t: 0, kw: [] });
+      } else if ((m = l.match(/^Each other creature you control enters with a number of additional ([+-]1\/[+-]1) counters on it equal to (?:CARDNAME|this creature)['\u2019]s (toughness|power)$/i))) {
+        out.push({ scope: 'self', etbCtr: m[1], etbN: m[2].toLowerCase(), p: 0, t: 0, kw: [] }); // Arwen, Tisseuse d'espoir
       } else if ((m = l.match(/^Each ([A-Z][a-z]+) you control enters with an additional ([+-]1\/[+-]1) counter on it$/i))) {
         out.push({ scope: 'self', etbCtr: m[2], etbSub: m[1], p: 0, t: 0, kw: [] }); // Globe de tempête draconique
       } else if ((m = l.match(/^Creatures your opponents control get ([+-]\d+)\/([+-]\d+)$/i))) {
@@ -8561,7 +8563,7 @@
       for (const st of info(s.db, o).statics) {
         if (!st.etbCtr || o.ctrl !== c.ctrl) continue;
         if (st.etbSub && !new RegExp('\\b' + st.etbSub + '\\b', 'i').test(info(s.db, c).type)) continue;
-        addCtr(s, c, st.etbCtr, 1);
+        addCtr(s, c, st.etbCtr, st.etbN ? Math.max(0, st.etbN === 'power' ? pt(s, o).p : pt(s, o).t) : 1);
       }
     }
     // Progéniture (offspring) payée : un jeton copie 1/1
