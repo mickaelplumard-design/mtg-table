@@ -2393,7 +2393,7 @@
     try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; } catch (e) { vtg = null; }
     const moveFromFirst = /^(?:move a counter from target permanent you control|d[ée]place (?:un|une) marqueur (?:d'un|du) permanent cibl[ée] que tu contr[oô]les)/i.test(String(txt));
     const ok = (x) => {
-      if (vtg) {
+      if (vtg && !(moveFromFirst && nPicked > 0)) { // 2e cible de « déplace un marqueur » : « un second permanent ciblé », sans restriction de contrôle
         const oo = x.pid ? { pid: x.pid } : { card: s.cards[x.id] };
         if (!s.cards[x.id] && !x.pid) return false;
         if (!fgValid(s, src || (s.cards[it.srcId] || null), vtg, oo)) return false;
@@ -2401,6 +2401,11 @@
       if (it.op === 'mentor' && x.id && !mentorOk(s, s.cards[it.srcId], s.cards[x.id])) return false;
       // « Déplace un marqueur depuis un permanent ciblé que tu contrôles » : seule la PREMIÈRE cible doit
       // porter un marqueur (la seconde peut n'en avoir aucun, c'est elle qui le reçoit).
+      // 2e cible : une créature (n'importe quel camp) — déplacer un marqueur sur un terrain ne sert à rien
+      if (x.id && moveFromFirst && nPicked > 0) {
+        const cx2 = s.cards[x.id];
+        if (!cx2 || !isType(s.db, cx2, 'Creature')) return false;
+      }
       if (x.id && moveFromFirst && nPicked === 0) {
         const cx = s.cards[x.id];
         if (cx && !Object.values(cx.counters || {}).some((n) => (n || 0) > 0)) return false;

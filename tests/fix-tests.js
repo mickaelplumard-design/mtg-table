@@ -5754,6 +5754,7 @@ t('Nesting Grounds : seule la première cible exige un marqueur', () => {
   const land = H.add(s, 'A', k('Nesting Grounds'), 'battlefield');
   const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
   s.cards[bear].counters = { '+1/+1': 1 };
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
   const s1 = H.add(s, 'A', k('Swamp'), 'battlefield');
   H.add(s, 'A', k('Swamp'), 'battlefield'); H.add(s, 'A', k('Swamp'), 'battlefield');
   H.act(s, 'A', { type: 'tapMana', id: s1 });
@@ -5763,8 +5764,11 @@ t('Nesting Grounds : seule la première cible exige un marqueur', () => {
   const c1 = MT.Rules.tgtCands(s, 'A', it.sid, 0);
   if (c1.length !== 1 || c1[0].id !== bear) return `première cible : ${c1.length} proposition(s), seul le permanent avec marqueur est attendu`;
   const c2 = MT.Rules.tgtCands(s, 'A', it.sid, 1);
-  if (!c2.some((x) => x.id !== bear && x.id)) return 'la seconde cible peut être n’importe quel autre permanent (même sans marqueur)';
+  if (!c2.some((x) => x.id !== bear && x.id)) return 'la seconde cible peut être un autre permanent (même sans marqueur)';
   if (c2.every((x) => s.cards[x.id] && Object.keys(s.cards[x.id].counters || {}).length)) return 'la seconde cible ne doit pas exiger un marqueur';
+  if (!c2.some((x) => x.id === foe)) return 'les créatures adverses doivent être proposées comme seconde cible';
+  const landIds = c2.filter((x) => x.id && /\bLand\b/.test(String((db[s.cards[x.id].key] || {}).type || '')));
+  if (landIds.length) return `les terrains ne doivent pas être proposés (${landIds.length})`;
   return true;
 });
 
