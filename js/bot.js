@@ -94,7 +94,8 @@
 
   // Declare les cibles d'un sort sur la pile : le moteur valide, on essaie les candidats un par un.
   Bot.declareTargets = function (s) {
-    const it = (s.stack || []).find((x) => x.needT && !((x.targets || []).length));
+    // priorite au sommet de la pile : c'est la reponse qu'on vient de lancer qui doit etre ciblee
+    const it = [...(s.stack || [])].reverse().find((x) => x.needT && !((x.targets || []).length));
     if (!it) return false;
     const cands = [];
     // un sort sur la pile peut etre une cible legitime (contresort)
