@@ -10754,6 +10754,22 @@
       }
       case 'setTargets': {
         const it = s.stack.find((x) => x.sid === a.sid); if (!it || (it.ctrl !== pid && it.retarget !== pid)) return true;
+        // « Sans cible » sur une capacité qui EXIGE une cible = annuler l'activation : on rend le mana et les permanents payés
+        if (it.kind === 'ability' && !it.retarget && it.needT && (it.nT || 0) > 0 && !(a.targets || []).length && it.paySnap) {
+          const P3 = s.players[it.ctrl];
+          if (P3) {
+            P3.pool = Object.assign({}, it.paySnap.pool || {});
+            if (it.paySnap.life != null && P3.life < it.paySnap.life) P3.life = it.paySnap.life;
+            for (const id of bfCards(s).filter((o) => o.ctrl === it.ctrl && o.tapped).map((o) => o.id)) {
+              if ((it.paySnap.tapped || []).includes(id)) continue;
+              if (s.cards[id]) s.cards[id].tapped = false;
+            }
+          }
+          s.stack = s.stack.filter((x) => x !== it);
+          if (it.sid) s.prio = s.prio || { pid: it.ctrl, passed: [] };
+          L(s, it.ctrl, `Capacité de §0 annulée faute de cible : mana et permanents rendus.`, [it.key], 'sys');
+          return true;
+        }
         delete it.retarget;
         const list = (a.targets || []).slice(0, 10).filter((x) => {
           if (!a.manual && !(it.mutT && x.id === it.mutT) && (x.id || x.pid) && !targetLegal(s, it.tText || it.text, x, pid)) {
@@ -10832,6 +10848,9 @@
         if (ab.payLife && fgStat(s, 'CantPayLife', { pid })) { warn(s, pid, `Tu ne peux pas payer de points de vie (effet de carte).`, [c.key]); return true; }
         if (ab.payLife && p.life < ab.payLife) { warn(s, pid, `Il faut au moins ${ab.payLife} PV pour activer §0.`, [c.key]); return true; }
         let paid = [];
+        // instantané : si le joueur annule au choix des cibles (« Sans cible »), on rend mana et permanents
+        const paySnap = { pool: Object.assign({}, (s.players[pid] || {}).pool || {}), life: (s.players[pid] || {}).life,
+          tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id) };
         if (chk.plan) paid = execPay(s, pid, chk.plan);
         if (ab.tap) tapSet(s, c, true);
         if (ab.payLife) { loseLife(s, pid, ab.payLife); paidLife(s, pid, ab.payLife); paid.push(ab.payLife + ' PV payés'); }
@@ -10899,6 +10918,7 @@
           return true;
         }
         const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x });
+        if (abItem) abItem.paySnap = paySnap;
         L(s, pid, `${p.name} active §0 : « ${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
         if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: c }); }
         if (/\bexile (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost) && zoneOf(s, c.id) === 'graveyard') St().moveCard(s, pid, c.id, { zone: 'exile' });

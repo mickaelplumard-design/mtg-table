@@ -5390,5 +5390,41 @@ t('Ixidron : autres créatures face cachée, P/T selon le nombre de faces caché
   return v2.p === 3 && v2.t === 3 ? true : 'P/T après une 3e face cachée : ' + v2.p + '/' + v2.t;
 });
 
+// 370. Annuler une capacité au choix des cibles rend le mana et dégage les permanents
+t('Capacité annulée faute de cible : mana et terrains rendus', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const sg = H.add(s, 'A', k('The Scorpion God'), 'battlefield');
+  H.add(s, 'A', k('Swamp'), 'battlefield'); H.add(s, 'A', k('Swamp'), 'battlefield'); H.add(s, 'A', k('Mountain'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const ai = MT.Rules.info(db, s.cards[sg]).acts.findIndex((a) => /counter/i.test(String(a.effect)));
+  MT.Rules.action(s, 'A', { type: 'activate', id: sg, idx: ai });
+  const it = (s.stack || [])[0];
+  if (!it) return 'la capacité n’est pas allée sur la pile';
+  const tappedBefore = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.tapped).length;
+  if (!tappedBefore) return 'aucun terrain n’a été engagé pour payer';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [] });
+  const tappedAfter = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.tapped).length;
+  if ((s.stack || []).length) return 'la capacité est restée sur la pile';
+  if (tappedAfter) return tappedAfter + ' terrain(s) restent engagés';
+  if ((s.cards[bear].counters || {})['-1/-1']) return 'un marqueur a été posé sans cible';
+  return true;
+});
+
+// 371. Avec une cible, la capacité se résout normalement et les terrains restent engagés
+t('Capacité avec cible : marqueur posé et mana dépensé', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const sg = H.add(s, 'A', k('The Scorpion God'), 'battlefield');
+  H.add(s, 'A', k('Swamp'), 'battlefield'); H.add(s, 'A', k('Swamp'), 'battlefield'); H.add(s, 'A', k('Mountain'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const ai = MT.Rules.info(db, s.cards[sg]).acts.findIndex((a) => /counter/i.test(String(a.effect)));
+  MT.Rules.action(s, 'A', { type: 'activate', id: sg, idx: ai });
+  const it = (s.stack || [])[0]; if (!it) return 'pas de capacité sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s, 20);
+  if ((s.cards[bear].counters || {})['-1/-1'] !== 1) return 'marqueur non posé : ' + JSON.stringify(s.cards[bear].counters);
+  const tapped = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.tapped).length;
+  return tapped === 3 ? true : tapped + ' terrain(s) engagés (attendu 3)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
