@@ -13,18 +13,6 @@
   ]
  },
  {
-  "key": "2188c03f-11b6-4651-914a-b4fdd59127e3",
-  "name": "Arcane Adaptation",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "O Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield."
-  ]
- },
- {
   "key": "9eb9e4c1-fabf-45ff-a584-fbe4b94fb41c",
   "name": "Avatar Roku, Firebender",
   "decks": 1,
@@ -333,18 +321,6 @@
   "forge": true,
   "bad": [
    "M [déclencheur] sacrifice another creature or artifact"
-  ]
- },
- {
-  "key": "cfaa13d6-9992-4223-8bd7-c44046505555",
-  "name": "Leyline of Transformation",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "O Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield."
   ]
  },
  {

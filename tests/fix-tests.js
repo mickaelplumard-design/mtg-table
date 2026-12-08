@@ -4802,5 +4802,21 @@ t('Leyline of Transformation : le type choisi s’ajoute à mes créatures', () 
   return MT.Rules.isType(s, s.cards[foe], 'Wizard') ? 'la créature adverse est un Wizard à tort' : true;
 });
 
+// 335. Become Anonymous : la créature et les deux cartes du dessus partent face cachée, engagées
+t('Become Anonymous : trois cartes voilées, engagées, avec la protection ward', () => {
+  const s = H.game(db); H.yes = true;
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Hill Giant'), 'library');
+  const sp = H.add(s, 'A', k('Become Anonymous'), 'hand'); s.players.A.pool = { U: 2, C: 2 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp }, 'A');
+  const it = s.stack.find((x) => x.cardId === sp) || {};
+  if (it.sid) MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] }, 'A');
+  H.resolve(s);
+  const fd = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.faceDown);
+  if (fd.length !== 3) return fd.length + ' carte(s) face cachée au lieu de 3';
+  if (!fd.every((c) => c.tapped)) return 'les cartes voilées ne sont pas toutes engagées';
+  return (s.players.A.zones.exile || []).length === 0 ? true : 'des cartes restent en exil';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

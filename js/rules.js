@@ -3463,7 +3463,7 @@
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed'],
     ChangeZone: ['OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered'],
-    Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional'],
+    Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'RememberFound', 'MinTotalCMC', 'RememberRevealed',
@@ -3473,7 +3473,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
@@ -3490,7 +3490,7 @@
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
     PeekAndReveal: ['PeekAmount', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: [], StoreSVar: ['SVar', 'Type', 'Expression'],
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
-    Empower: ['Type', 'Num'], TargetOnly: [], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: [], PermanentCreature: ['ManaRestriction'],
+    Empower: ['Type', 'Num'], TargetOnly: ['Origin', 'RememberTargets'], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked', 'Defined', 'Tapped', 'Shuffle'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: [], PermanentCreature: ['ManaRestriction'],
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
     DamageResolve: [], Blight: ['Num'], AddOrRemoveCounter: ['CounterType', 'CounterNum'], MustBlock: ['DefinedAttacker', 'Duration', 'BlockAllDefined'], GainControlVariant: ['AllValid', 'ChangeController'],
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
@@ -4222,7 +4222,9 @@
           if (p.PumpKeywords) for (const id of made) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase());
           break;
         }
-        case 'TargetOnly': break; // « Target creature you control deals damage … » : la cible sert aux effets suivants (ParentTarget)
+        case 'TargetOnly': // « Target creature you control deals damage … » : la cible sert aux effets suivants (ParentTarget)
+          if (p.RememberTargets === 'True') me.fgMem = (me.fgMem || []).concat((tg || []).map((t) => t.id).filter(Boolean)); // Become Anonymous
+          break;
         case 'Empower': { // « empower Jace N » : N marqueurs loyauté sur un jeton Jace qu'on contrôle, créé d'abord si besoin (Way of the Healer)
           if (p.Type !== 'Jace') break; const N = amt('Num');
           const mine = () => s.players[ctrl].zones.battlefield.map((id) => s.cards[id]).filter((c) => { if (!c || c.ctrl !== ctrl) return false; const d0 = info(s.db, c); return /\bPlaneswalker\b/.test(d0.type) && (/\bJace\b/.test(d0.type) || /\bJace\b/.test(d0.name || '')); }); // un Jace réel compte aussi
@@ -4887,6 +4889,13 @@
           return;
         }
         case 'Cloak': { // voiler : manifester avec la protection (ward) {2}
+          if (p.Defined) { // voiler des cartes désignées (Become Anonymous : celles qui viennent d'être exilées)
+            const ids = defd(p.Defined).map((o) => o.card && o.card.id).filter(Boolean);
+            for (const id of ids) { if (!s.cards[id]) continue; cloak(s, ctrl, id, me); if (p.Tapped === 'True' && s.cards[id]) s.cards[id].tapped = true; }
+            if (p.Shuffle === 'True') St().shuffleLib(s, ctrl);
+            if (p.RememberCloaked) me.fgMem = (me.fgMem || []).concat(ids);
+            break;
+          }
           if (p.Choices) { const cands = s.players[ctrl].zones.hand.map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.Choices, { card: c })); if (!cands.length) break;
             addMulti(s, ctrl, `${St().cardName(s, me)} : voiler une carte de ta main`, cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c), sel: !j })),
               { op: 'fgCloak', it, srcId: me.id, mem: !!p.RememberCloaked, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);

@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1857,
+  "okInDecks": 1858,
   "pct": 97.5,
   "uniq": 1220,
-  "uniqOk": 1172,
+  "uniqOk": 1173,
   "pctUniq": 96.1,
-  "issues": 81
+  "issues": 79
  },
  "decks": [
   {
@@ -414,14 +414,6 @@
    "commander": "Kadina, sorcière ondoyante - Tribal mue",
    "cards": 69,
    "probs": [
-    {
-     "name": "Become Anonymous",
-     "n": 1,
-     "bad": [
-      "M cloak those cards",
-      "M they enter tapped"
-     ]
-    },
     {
      "name": "Vesuvan Shapeshifter",
      "n": 1,

@@ -375,16 +375,6 @@
  },
  {
   "deck": "Kadina, sorcière ondoyante - Tribal mue",
-  "name": "Become Anonymous",
-  "nfrag": 2,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M cloak those cards"
- },
- {
-  "deck": "Kadina, sorcière ondoyante - Tribal mue",
   "name": "Vesuvan Shapeshifter",
   "nfrag": 1,
   "cats": [

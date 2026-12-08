@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1857,
+  "okInDecks": 1858,
   "pct": 97.5,
   "uniq": 1220,
-  "uniqOk": 1172,
+  "uniqOk": 1173,
   "pctUniq": 96.1,
-  "issues": 81
+  "issues": 79
  },
  "list": [
   {
@@ -457,20 +457,6 @@
    "cards": "Secrets of the Golden City",
    "nCards": 1,
    "ex": "M draw three cards instead"
-  },
-  {
-   "k": "M cloak those cards",
-   "decks": 1,
-   "cards": "Become Anonymous",
-   "nCards": 1,
-   "ex": "M cloak those cards"
-  },
-  {
-   "k": "M they enter tapped",
-   "decks": 1,
-   "cards": "Become Anonymous",
-   "nCards": 1,
-   "ex": "M they enter tapped"
   },
   {
    "k": "O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down",
