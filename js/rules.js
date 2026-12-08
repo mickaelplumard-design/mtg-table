@@ -242,7 +242,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|token|nonToken|attacking|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|harnessed|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|harnessed|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -383,6 +383,7 @@
         // « Land.nonChosenCard » / « Creature.!ChosenCard » (Planetary Annihilation, Slaughter the Strong)
         if (x === 'nonChosenCard') { const ch = (src && src.chosenCards) || []; return !ch.includes(c.id); }
         if (x === 'ChosenCard') { const ch = (src && src.chosenCards) || []; return ch.includes(c.id); }
+        if (x === 'NotDefinedTargeted' || /^powerLT/.test(x)) return true; // filtré plus finement dans ChooseCard (Kamiz)
         if (x === 'IsTriggerRemembered') { const mem = (src && src.fgMem) || []; return mem.includes(c.id) || (!!src && !!src.selfId && c.id === src.selfId); } // Kelsien : « when that creature dies this turn »
         // types de terrain de base lus comme propriété (« Card.Plains », Knight of the White Orchid)
         if (/^(Plains|Island|Swamp|Mountain|Forest)$/.test(x)) return new RegExp('\\b' + x + '\\b').test(i.type);
@@ -4909,7 +4910,18 @@
           const who0 = /Triggered(Player|Activator|Target)/.test(String(p.Defined || '')) ? (it.ctxPid || (players('You')[0] || ctrl)) : (players('You')[0] || ctrl);
           const chooser = p.Defined ? who0 : (players('You')[0] || ctrl);
           const pool = zn === 'battlefield' ? bfCards(s) : [].concat(...s.order.map((q) => s.players[q].zones[zn] || [])).map((id) => s.cards[id]);
-          const cands = pool.filter((c) => c && fgValid(s, me, p.Choices || 'Card', { card: c, tp: it.ctxPid })); const n = p.Amount === 'All' ? cands.length : p.Amount ? amt('Amount') : 1;
+          let cands = pool.filter((c) => c && fgValid(s, me, p.Choices || 'Card', { card: c, tp: it.ctxPid }));
+          { // « another attacking creature with lesser power » (Kamiz) : hors cible déjà désignée, force strictement inférieure
+            const chs = String(p.Choices || '');
+            try {
+              const tids = (tg || []).map((t) => t.id).concat((ctx.last || []).map((t) => t.id)).concat(me.fgMem || [])
+                .filter((id) => id && s.cards[id] && zoneOf(s, id) === 'battlefield');
+              if (/NotDefinedTargeted/.test(chs) && tids.length) cands = cands.filter((c) => !tids.includes(c.id));
+              if (/powerLT/i.test(chs) && tids.length) { const tc0 = s.cards[tids[0]];
+                if (tc0) { const xp = pt(s, tc0).p; cands = cands.filter((c) => pt(s, c).p < xp); } }
+            } catch (e) { /* filtre indicatif : jamais bloquant */ }
+          }
+          const n = p.Amount === 'All' ? cands.length : p.Amount ? amt('Amount') : 1;
           if (!cands.length) { (cardOf(me.id) || me).chosenCards = []; break; }
           addMulti(s, chooser, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis ' + n + ' carte(s)'}`, cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + (zn === 'battlefield' ? ' (' + pn(s, c.ctrl) + ')' : ''), sel: p.Mandatory === 'True' && j < n })),
             { op: 'fgCard', n, mand: p.Mandatory === 'True', mem: !!p.RememberChosen, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
