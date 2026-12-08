@@ -6763,7 +6763,7 @@
       }],
       [/^(?:you may )?choose new targets for (?:the|that|those) cop(?:y|ies)$/, () => {}],
       [/^storm$/, () => {}], // géré au lancement (cast)
-      [/^counter target .*spell$/, () => {
+      [/^counter target [^.]*spell\.?$/, () => {
         const t = nextT(); if (!t || !t.sid) return false;
         const k = s.stack.findIndex((x) => x.sid === t.sid); if (k < 0) return;
         const tc = s.stack[k].kind === 'spell' && s.cards[s.stack[k].cardId];
