@@ -1703,7 +1703,14 @@
         if (k2 < 0) k2 = en.findIndex((x) => x.length > 20 && needle.startsWith(x.replace(/CARDNAME/g, '~').slice(0, 20)));
         return k2 >= 0 && fr[k2] ? fr[k2].replace(/CARDNAME/g, '~').replace(/NICKNAME/g, '~') : '';
       })();
-      const txt = (it.kind === 'spell' ? '' : (it.cond ? it.cond.replace(/CARDNAME/g, '~') + ' : ' : '')) + frAbil(frPara || frLine(raw) || raw);
+      // Le déclencheur (« Whenever you attack ») est traduit via la phrase française correspondante, réduite à sa proposition
+      let condFr = '';
+      if (it.cond) {
+        let cf = it.cond;
+        try { cf = (d0 && d0.key && R().frSentence(shim(), d0.key, it.cond)) || it.cond; } catch (e) { cf = it.cond; }
+        condFr = String(cf).split(',')[0].replace(/CARDNAME/g, '~') + ' : ';
+      }
+      const txt = (it.kind === 'spell' ? '' : condFr) + frAbil(frPara || frLine(raw) || raw);
       return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? p.color : '#888'}">
         ${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}
         <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="muted">· ${esc(p ? p.name : '')}</span>
@@ -1762,7 +1769,15 @@
         <div class="row pick-opts col">${ch.items.map((it) => { const k = ch.picked.indexOf(it.sid); return `<button ${k >= 0 ? 'disabled' : `data-order="${esc(it.sid)}"`} class="${k >= 0 ? 'primary' : ''}" data-key="${esc(it.key)}">${k >= 0 ? `<b>${k + 1}.</b> ` : ''}<b>${esc(cname(it.key))}</b> — ${esc(String(it.text).replace(/CARDNAME/g, '~').slice(0, 140))}</button>`; }).join('')}</div>`;
     } else if (myChoice() && myChoice().kind === 'pick') {
       big = true; const ch = myChoice();
-      if (ch.labels) h = `<div>❓ ${esc(ch.q)}</div><div class="row pick-opts col">${ch.options.map((o, i) => `<button data-pickv="${esc(o)}">${esc(ch.labels[i])}</button>`).join('')}</div>`;
+      if (ch.labels) {
+        // Choix portant sur des cartes : on montre l'image (comme les menus à options multiples)
+        const optHTML = (o, i) => {
+          const cc = V.cards && V.cards[o]; const dd0 = cc ? (DB[cc.key] || {}) : null;
+          const im = dd0 ? (dd0.img || '') : '';
+          return `<button data-pickv="${esc(o)}" class="${im ? 'mvopt' : ''}">${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${esc(ch.labels[i])}</span></button>`;
+        };
+        h = `<div>❓ ${esc(ch.q)}</div><div class="row pick-opts col">${ch.options.map(optHTML).join('')}</div>`;
+      }
       else h = `<div>❓ ${esc(ch.q)}</div><div class="row"><input id="pickVal" list="pickList" placeholder="Tape ou choisis (en anglais : Dragon, Elf…)" style="min-width:240px">
         <datalist id="pickList">${(ch.options || []).map((o) => `<option value="${esc(o)}">`).join('')}</datalist><button class="primary" data-pick="1">Valider</button></div>
         ${ch.nMine ? `<div class="muted" style="font-size:13px">Types de créature de ton deck :</div>` : ''}

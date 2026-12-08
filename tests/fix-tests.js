@@ -5661,5 +5661,41 @@ t('Mode « passer hors de mon tour » : aucune priorité demandée à l’advers
   void bolt; return true;
 });
 
+// 384. Sakashima : « la règle des légendes ne s'applique pas » — même quand la copie affiche un autre nom
+t('Sakashima : la copie du commandant ne déclenche pas la règle des légendes', () => {
+  const db2 = Object.assign({}, db, {
+    'test-jin': { key: 'test-jin', name: 'Jin Sakai, Ghost of Tsushima', type: 'Legendary Creature — Human Samurai', text: '', cost: '{2}{W}', cmc: 3, power: '3', toughness: '4' },
+    'test-sak': { key: 'test-sak', name: 'Sakashima of a Thousand Faces', type: 'Legendary Creature — Human Wizard',
+      text: 'You may have Sakashima of a Thousand Faces enter the battlefield as a copy of another creature you control, except it has Sakashima’s other abilities.\nThe "legend rule" doesn’t apply to permanents you control.',
+      cost: '{3}{U}', cmc: 4, power: '2', toughness: '4' },
+  });
+  const s = H.game(db2); s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', 'test-jin', 'battlefield');
+  const sak = H.add(s, 'A', 'test-sak', 'battlefield');
+  s.cards[sak].copyOf = 'test-jin';
+  MT.Rules.sba(s);
+  if (s.players.A.zones.battlefield.length !== 2) return 'la règle des légendes a retiré une carte';
+  if ((s.choices || []).length) return 'une question a été posée alors que la règle ne s’applique pas';
+  return true;
+});
+
+// 385. Règle des légendes : c'est le contrôleur qui choisit laquelle garder
+t('Règle des légendes : le contrôleur choisit le légendaire qu’il garde', () => {
+  const db2 = Object.assign({}, db, {
+    'test-jin': { key: 'test-jin', name: 'Jin Sakai, Ghost of Tsushima', type: 'Legendary Creature — Human Samurai', text: '', cost: '{2}{W}', cmc: 3, power: '3', toughness: '4' },
+  });
+  const s = H.game(db2); s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const a = H.add(s, 'A', 'test-jin', 'battlefield');
+  H.add(s, 'A', 'test-jin', 'battlefield');
+  MT.Rules.sba(s);
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucune question posée : le jeu a choisi tout seul';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, id: a });
+  if (s.players.A.zones.battlefield.length !== 1) return 'il devrait rester un seul légendaire';
+  if (s.players.A.zones.battlefield[0] !== a) return 'ce n’est pas celui que le joueur a choisi qui reste';
+  if (s.players.A.zones.graveyard.length !== 1) return 'l’autre devrait aller au cimetière';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

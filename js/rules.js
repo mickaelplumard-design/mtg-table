@@ -1347,7 +1347,7 @@
         if (/play a land and cast/i.test(l)) out.push({ k: 'gyLands' });
       }
       if ((m = l.match(/you may play cards you don't own with (\w+) counters on them from exile/i))) out.push({ k: 'stash', counter: m[1].toLowerCase() });
-      if (/^The "legend rule" doesn't apply to permanents you control/i.test(l)) out.push({ k: 'noLegend' });
+      if (/^The ["“]legend rule["”] doesn['’]?t apply to permanents you control/i.test(l)) out.push({ k: 'noLegend' });
       // « This spell costs {1} less to cast for each creature card in your graveyard » (Karador, Ghalta, Scion de Draco…)
       if ((m = l.match(/^(?:[A-Z][a-z]+ — )?CARDNAME costs \{(\d+)\} less to cast for each (.+)$/i))) out.push({ k: 'selfReduce', n: +m[1], what: m[2] });
     }
@@ -1790,6 +1790,9 @@
     if (p.extraLands) r.src.push({ k: 'land', txt: `+${p.extraLands} terrain(s) ce tour`, key: p.extraLandsKey });
     for (const c of bfCards(s)) {
       if (c.faceDown) continue;
+      // « The "legend rule" doesn't apply to permanents you control » (Sakashima) : on lit le texte de la carte
+      // d'origine, car une copie garde ses capacités tout en affichant un autre nom.
+      if (c.ctrl === pid) { const ow = String((s.db[c.key] || {}).text || ''); if (/legend rule["”]?\s*doesn['’]?t apply to permanents you control/i.test(ow)) r.noLegend = true; }
       for (const m of info(s.db, c).rmods) {
         const mine = c.ctrl === pid;
         let used = true;
@@ -10114,8 +10117,15 @@
       for (const c of bfCards(s)) if (/\bLegendary\b/.test(info(s.db, c).type)) (leg[c.ctrl + '|' + info(s.db, c).name] = leg[c.ctrl + '|' + info(s.db, c).name] || []).push(c);
       for (const k in leg) {
         const g = leg[k]; if (g.length < 2) continue;
-        if (ruleMods(s, g[0].ctrl).noLegend || g.every((x) => fgStat(s, 'IgnoreLegendRule', { card: x }))) continue; // Boîte à miroirs
-        for (const c of g.slice(0, -1)) { St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); L(s, c.ctrl, `Règle des légendes : §0 (le plus ancien) va au cimetière.`, [c.key]); }
+        if (s.legendPend === k) continue; // question posée, on attend la réponse
+        if (ruleMods(s, g[0].ctrl).noLegend || g.every((x) => fgStat(s, 'IgnoreLegendRule', { card: x }))) continue; // Boîte à miroirs, Sakashima
+        // Règle 704.5j : c'est le contrôleur qui choisit le légendaire qu'il garde (pas forcément le plus ancien)
+        const pidL = g[0].ctrl, nmL = info(s.db, g[0]).name;
+        s.legendPend = k;
+        askPick(s, pidL, `Règle des légendes : quel « ${nmL} » garder ?`, (c) => g.some((x) => x.id === c.id), (keepId) => {
+          s.legendPend = null;
+          for (const c of g) { if (c.id === keepId) continue; St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); L(s, c.ctrl, `Règle des légendes : §0 va au cimetière.`, [c.key]); }
+        });
         changed = true;
       }
       for (const pid of living(s)) {
@@ -11329,7 +11339,7 @@
     }
     return null;
   }
-  MT.Rules = { shouldAutoPass, dealDamage, absorbOf, addCtr, annihilateCtr, sba, isType: (s, c, t) => isType(s.db, c, t), drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
+  MT.Rules = { shouldAutoPass, frSentence, dealDamage, absorbOf, addCtr, annihilateCtr, sba, isType: (s, c, t) => isType(s.db, c, t), drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
       const k = fgRepls(s, 'draw').filter(([o, , rp]) => rp.more && o.ctrl === pid && !(rp.nf && first)).length; return k ? 2 ** k - 1 : 0; },
     drawRep: (s, pid) => { // 614.11 : la pioche est remplacée (le joueur choisirait l'ordre ; le premier remplacement s'applique)
       // Dredge : « if you would draw a card, you may mill N cards instead… » (Dakmor Salvage)
