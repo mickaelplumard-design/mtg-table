@@ -5730,5 +5730,23 @@ t('Fin de partie : rejouer demande l’accord, retour au salon ramène au salon'
   return true;
 });
 
+// 388. Terrestres de nidification : pas d'activation possible sans marqueur à déplacer
+t('Nesting Grounds : inactive sans marqueur, débloquée dès qu’un marqueur existe', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const land = H.add(s, 'A', k('Nesting Grounds'), 'battlefield');
+  // Surlignage : sans marqueur, la carte ne doit pas être marquée jouable…
+  const r1 = MT.Rules.activateCheck(s, 'A', land, 1, { lint: true });
+  if (r1.ok) return 'la carte ne devrait pas être surlignée sans marqueur';
+  if (!/marqueur/.test(String(r1.why || ''))) return 'le refus d’affichage devrait parler des marqueurs';
+  // …mais l'activation reste permise par les règles (elle ne fait rien)
+  const r0 = MT.Rules.activateCheck(s, 'A', land, 1, {});
+  if (/marqueur/.test(String(r0.why || ''))) return 'l’activation réelle ne doit pas être bloquée par ce contrôle d’affichage';
+  const cr = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[cr].counters = { '+1/+1': 1 };
+  const r2 = MT.Rules.activateCheck(s, 'A', land, 1, { lint: true });
+  if (!r2.ok && /marqueur/.test(String(r2.why || ''))) return 'avec un marqueur, le surlignage ne doit plus être bloqué';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

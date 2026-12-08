@@ -918,7 +918,7 @@
       // Une capacité de mana ne surligne pas les terrains (tout le plateau s'allumerait), mais elle
       // surligne les autres permanents : un mana dork est utilisable dès qu'on a de quoi payer.
       const isLandCard2 = /\bLand\b/.test(String((DB[c.key] || {}).type || ''));
-      if (acts.some((ab, ai) => ab && (!ab.mana || !isLandCard2) && R().activateCheck(shim(), PID, id, ai, {}).ok)) cls.push('playable');
+      if (acts.some((ab, ai) => ab && (!ab.mana || !isLandCard2) && R().activateCheck(shim(), PID, id, ai, { lint: true }).ok)) cls.push('playable');
     }
     // Classe : entourée de vert quand on peut payer le niveau suivant (clic droit → « ⚡ … : Level N »)
     if (where === 'bf' && d && c.ctrl === PID && /\bClass\b/.test(d.type || '') && V.turn) {

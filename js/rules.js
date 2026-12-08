@@ -10710,6 +10710,15 @@
         if (!cnt) return { ok: false, why: '§0 ne peut être activée que si tu as créé un jeton ce tour-ci.' };
       }
     }
+    { // Nesting Grounds : « Déplace un marqueur d'un permanent ciblé que tu contrôles… » — rien à déplacer
+      const abM = info(s.db, s.cards[id]).acts && info(s.db, s.cards[id]).acts[idx];
+      if (abM && /^move a counter from target permanent you control/i.test(String(abM.effect || ''))) {
+        // Uniquement pour l'affichage (surlignage « jouable ») : l'activation reste permise par les règles,
+        // elle ne fait simplement rien ; on ne met pas la carte en vert tant qu'il n'y a rien à déplacer.
+        const has = bfCards(s).some((x) => x.ctrl === pid && x.counters && Object.values(x.counters).some((n) => n > 0));
+        if (!has && opts && opts.lint) return { ok: false, why: '§0 ne peut rien déplacer : aucun de tes permanents n’a de marqueur.' };
+      }
+    }
     opts = opts || {};
     const c = s.cards[id]; const t = s.turn;
     const zn = c && zoneOf(s, id);
