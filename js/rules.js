@@ -3361,7 +3361,7 @@
     if (tgt.id && !noPrev) { const tc = s.cards[tgt.id]; const rc = fgRepls(s, 'dmgCtr').find(([o, p]) => o.id === tc.id && fgValid(s, o, p.ValidTarget, { card: tc }));
       if (rc) { const k = rc[2].ctr; const m = Math.min(rc[2].num != null ? rc[2].num : n, (tc.counters || {})[k] || 0);
         if (m && !ctrLocked(s, tc, k)) { tc.counters[k] -= m; if (!tc.counters[k]) delete tc.counters[k]; fire(s, 'F:CounterRemoved', { card: tc, ctr: k, dmg: m }); }
-        L(s, srcCtrl, `Les blessures sont prévenues : ${m} marqueur(s) ${k} retiré(s) de §0.`, [tc.key]); return prev(); } }
+        L(s, srcCtrl, `Les blessures sont prévenues : ${m} marqueur(s) ${CTRL(k)} retiré(s) de §0.`, [tc.key]); return prev(); } }
     if (!noPrev && tgt.pid && src && s.players[tgt.pid]) { const P = s.players[tgt.pid]; const j = (P.srcShields || []).findIndex((x) => x.srcId === src.id && s.turn && x.n === s.turn.n);
       if (j >= 0) { const sh = P.srcShields.splice(j, 1)[0]; L(s, srcCtrl, `🛡 Les blessures infligées par §0 à ${pn(s, tgt.pid)} sont prévenues.`, [src.key]);
         const fr = s.cards[sh.from]; if (sh.reflect && fr && s.players[src.ctrl]) dealDamage(s, fr, tgt.pid, { pid: src.ctrl }, n); return prev(); } }
@@ -4429,7 +4429,7 @@
           }
           const ks = String(p.CounterType).split(',').map((x) => FG_CTR[x.trim()] || x.trim().toLowerCase()); const n = p.CounterNum ? amt('CounterNum') : 1;
           if (p.RememberPut === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id)); // Spectacular Showdown : goad des créatures marquées
-          for (const c of list) { const k = ks.length < 2 ? ks[0] : (ks.find((x) => (x === '+1/+1' && isCreature(s.db, c)) || (x === 'loyauté' && /Planeswalker/.test(info(s.db, c).type))) || ks[0]); const got = addCtr(s, c, k, n); L(s, ctrl, `§0 : ${got} marqueur(s) ${k} sur §1.`, [me.key, c.key]); }
+          for (const c of list) { const k = ks.length < 2 ? ks[0] : (ks.find((x) => (x === '+1/+1' && isCreature(s.db, c)) || (x === 'loyauté' && /Planeswalker/.test(info(s.db, c).type))) || ks[0]); const got = addCtr(s, c, k, n); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(k)} sur §1.`, [me.key, c.key]); }
           break;
         }
         case 'Token': {
@@ -4800,7 +4800,7 @@
             const to = s.cards[toId]; if (!to) return;
             const q = Math.min(n, (from.counters || {})[k] || 0); if (q <= 0) return;
             from.counters[k] -= q; addCtr(s, to, k, q);
-            L(s, ctrl, `${q} marqueur(s) ${k} passent de §0 à §1.`, [from.key, to.key]);
+            L(s, ctrl, `${q} marqueur(s) ${CTRL(k)} passent de §0 à §1.`, [from.key, to.key]);
           };
           if (p.ValidDefined && /Creature/i.test(p.ValidDefined)) { // « onto other creatures » : le joueur choisit laquelle
             const ok = (c) => !!c && c.id !== from.id && isType(s.db, c, 'Creature');
@@ -4985,7 +4985,7 @@
             if (p.RememberAmount === 'True') { // « RememberAmount$ True » puis « Count$RememberedNumber »
               me.fgSv = Object.assign({}, me.fgSv, { RememberedNumber: ((me.fgSv || {}).RememberedNumber || 0) + n });
             }
-            L(s, ctrl, `§0 : ${n} marqueur(s) ${k} retiré(s) de §1.`, [me.key, c.key]);
+            L(s, ctrl, `§0 : ${n} marqueur(s) ${CTRL(k)} retiré(s) de §1.`, [me.key, c.key]);
           }
           break;
         }
@@ -5923,7 +5923,7 @@
         if (!c) return false;
         const types = Object.keys(c.counters || {}).filter((k) => (c.counters[k] || 0) > 0);
         if (!types.length) { L(s, ctrl, `Aucun marqueur à retirer de §0.`, [c.key], 'sys'); return; }
-        if (types.length === 1) { const k = types[0]; const d = Math.min(n, c.counters[k]); c.counters[k] -= d; if (!c.counters[k]) delete c.counters[k]; L(s, ctrl, `${d} marqueur(s) ${k} retiré(s) de §0.`, [c.key]); return; }
+        if (types.length === 1) { const k = types[0]; const d = Math.min(n, c.counters[k]); c.counters[k] -= d; if (!c.counters[k]) delete c.counters[k]; L(s, ctrl, `${d} marqueur(s) ${CTRL(k)} retiré(s) de §0.`, [c.key]); return; }
         addPick(s, ctrl, `Quel marqueur retirer de §0 ?`, types, { op: 'ctrRemove', id: c.id, n }, it.key, null, types.map((k) => k + ' (' + c.counters[k] + ')'));
       }],
       [/^double the number of ([+-]1\/[+-]1|[a-z]+) counters on (CARDNAME|target creature|it|each creature you control)$/, (m) => {
@@ -5958,7 +5958,7 @@
         if (!lastTok || !lastTok.length) return false;
         for (const id of lastTok) s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: it.key });
       }],
-      [/^remove (a|an|one|two|three|NW) ([a-z]+) counters? from CARDNAME$/, (m) => { const c = self(); if (!c) return false; c.counters[m[2]] = Math.max(0, (c.counters[m[2]] || 0) - N(m[1], it)); L(s, ctrl, `§0 perd ${N(m[1], it)} marqueur(s) ${m[2]} (reste ${c.counters[m[2]]}).`, [c.key]); }],
+      [/^remove (a|an|one|two|three|NW) ([a-z]+) counters? from CARDNAME$/, (m) => { const c = self(); if (!c) return false; c.counters[m[2]] = Math.max(0, (c.counters[m[2]] || 0) - N(m[1], it)); L(s, ctrl, `§0 perd ${N(m[1], it)} marqueur(s) ${CTRL(m[2])} (reste ${c.counters[m[2]]}).`, [c.key]); }],
       [/^if there are no ([a-z]+) counters on (?:it|CARDNAME), sacrifice (?:it|CARDNAME)$/, (m) => { const c = self(); if (!c || zoneOf(s, c.id) !== 'battlefield' || (c.counters[m[1]] || 0) > 0) return; St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }); L(s, ctrl, `§0 n'a plus de marqueur ${m[1]} : il est sacrifié.`, [c.key]); }],
       [/^do this only once each turn$/, () => {}], // compté quand c'est fait (onceDone)
       // Animate Dead / Necromancy : « if it's on the battlefield, it loses "enchant creature card in a graveyard" … Return enchanted creature card to the battlefield under your control and attach CARDNAME to it »
@@ -6316,7 +6316,7 @@
       // « put a -1/-1 counter on it » (Oft-Nabbed Goat) : marqueur sur la carte du déclencheur / la cible
       [/^put (?:a|an|one|\d+) ([+-]\d+\/[+-]\d+) counters? on it\.?$/i, (m) => {
         const c = itCard() || refCard(); if (!c) return false;
-        const got = addCtr(s, c, m[1], 1); L(s, ctrl, `${got} marqueur(s) ${m[1]} sur §0.`, [c.key]);
+        const got = addCtr(s, c, m[1], 1); L(s, ctrl, `${got} marqueur(s) ${CTRL(m[1])} sur §0.`, [c.key]);
       }],
       // « gain control of CARDNAME » (Oft-Nabbed Goat)
       [/^(?:you )?gain control of CARDNAME\.?$/i, () => {
@@ -6353,7 +6353,7 @@
         const c = tCard(); if (!c) return false;
         const n = N(m[1], it); if (!(n > 0)) return;
         const got = addCtr(s, c, m[2], n);
-        L(s, ctrl, `${got} marqueur(s) ${m[2]} sur §0.`, [c.key]);
+        L(s, ctrl, `${got} marqueur(s) ${CTRL(m[2])} sur §0.`, [c.key]);
       }],
       // Persistent Constrictor : l'adversaire perd 1 PV et tu poses un marqueur -1/-1 sur une de ses créatures
       [/^(?:they lose (\d+) life and )?you put a (?:-1\/-1 )?counter on up to one target creature they control\.?$/i, (m) => {
@@ -7569,7 +7569,7 @@
         const list = /^each/.test(who) ? creaturesOf(ctrl).filter((c) => !(/other/.test(who) && src && c.id === src.id)) : /^target/.test(who) ? [tCard()] : [who === 'that creature' ? ((it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard()) : itCard()];
         if (!list.length || !list[0]) return false;
         let got = n; for (const c of list) got = addCtr(s, c, k, n);
-        L(s, ctrl, `${list.length > 1 ? list.length + ' créatures reçoivent' : '§0 reçoit'} ${got} marqueur(s) ${k}${got !== n ? (got === 2 * n ? ' (doublés)' : ' (modifiés)') : ''}.`, [list[0].key]);
+        L(s, ctrl, `${list.length > 1 ? list.length + ' créatures reçoivent' : '§0 reçoit'} ${got} marqueur(s) ${CTRL(k)}${got !== n ? (got === 2 * n ? ' (doublés)' : ' (modifiés)') : ''}.`, [list[0].key]);
       }],
       // « All creatures get -X/-X until end of turn » (Déluge toxique), « Creatures your opponents control get -1/-1 »
       [/^all creatures get ([+-]\d+)\/([+-]\d+) until end of turn$/, (m) => { for (const c of creaturesOf()) c.mods = (c.mods || []).concat({ p: +m[1], t: +m[2] }); }],
@@ -9124,7 +9124,7 @@
       if (!card || !card.counters || !card.counters[k]) return false;
       const d = Math.min(o.n || 1, card.counters[k]);
       card.counters[k] -= d; if (!card.counters[k]) delete card.counters[k];
-      L(s, ch.pid, `${d} marqueur(s) ${k} retiré(s) de §0.`, [card.key]);
+      L(s, ch.pid, `${d} marqueur(s) ${CTRL(k)} retiré(s) de §0.`, [card.key]);
       return true;
     }
     if (o.op === 'number') {
@@ -9231,7 +9231,7 @@
       c.counters[o.k] -= n; if (!c.counters[o.k]) delete c.counters[o.k];
       const me = s.cards[o.srcId];
       if (me) me.fgSv = Object.assign({}, me.fgSv, { RememberedNumber: ((me.fgSv || {}).RememberedNumber || 0) + n });
-      L(s, ch.pid, `${n} marqueur(s) ${o.k} retiré(s) de §0.`, [c.key]);
+      L(s, ch.pid, `${n} marqueur(s) ${CTRL(o.k)} retiré(s) de §0.`, [c.key]);
       const rest = bfCards(s).filter((x) => x.id !== c.id && Object.values(x.counters || {}).some((v) => v > 0));
       if (rest.length) { // encore des marqueurs : le joueur peut continuer ou s'arrêter
         addPick(s, ch.pid, `${St().cardName(s, me)} : retirer d'autres marqueurs ?`, ['0'].concat(rest.map((x) => x.id)),
@@ -9334,8 +9334,8 @@
       if (o.what === 'reatk') { const cb = s.combat; if (cb && cb.attackers[o.id]) { if (s.players[value]) { cb.attackers[o.id] = value; delete cb.pw[o.id]; } else if (s.cards[value]) { cb.attackers[o.id] = s.cards[value].ctrl; cb.pw[o.id] = value; } L(s, ch.pid, `§1 attaque maintenant ${s.players[value] ? pn(s, value) : St().cardName(s, s.cards[value])} (§0).`, [ch.key, s.cards[o.id].key]); } }
       if (o.what === 'blight') { const c = s.cards[value]; if (!c || zoneOf(s, value) !== 'battlefield' || c.ctrl !== ch.pid) return false; const got = addCtr(s, c, '-1/-1', o.n); L(s, ch.pid, `${pn(s, ch.pid)} : ${got} marqueur(s) -1/-1 sur §1 (§0).`, [ch.key, c.key]); }
       if (o.what === 'aorc') { const c = s.cards[o.id]; const k = String(value).slice(1); if (!c || !k) return false;
-        if (value[0] === '+') { const got = addCtr(s, c, k, o.n); L(s, ch.pid, `§0 : ${got} marqueur(s) ${k} ajouté(s) sur §1.`, [ch.key, c.key]); }
-        else if (!ctrLocked(s, c, k)) { const m = Math.min(o.n, (c.counters || {})[k] || 0); if (m) { c.counters[k] -= m; if (!c.counters[k]) delete c.counters[k]; fire(s, 'F:CounterRemoved', { card: c, ctr: k, dmg: m }); L(s, ch.pid, `§0 : ${m} marqueur(s) ${k} retiré(s) de §1.`, [ch.key, c.key]); } } }
+        if (value[0] === '+') { const got = addCtr(s, c, k, o.n); L(s, ch.pid, `§0 : ${got} marqueur(s) ${CTRL(k)} ajouté(s) sur §1.`, [ch.key, c.key]); }
+        else if (!ctrLocked(s, c, k)) { const m = Math.min(o.n, (c.counters || {})[k] || 0); if (m) { c.counters[k] -= m; if (!c.counters[k]) delete c.counters[k]; fire(s, 'F:CounterRemoved', { card: c, ctr: k, dmg: m }); L(s, ch.pid, `§0 : ${m} marqueur(s) ${CTRL(k)} retiré(s) de §1.`, [ch.key, c.key]); } } }
       if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true;
     }
@@ -10421,6 +10421,18 @@
     } else s.prio.pid = nextLiving(s, pid);
   }
 
+  // Nom français des marqueurs (le moteur garde les clés Forge en anglais : CHORUS, M1M1…)
+  function CTRL(k) {
+    const M = { '+1/+1': '+1/+1', '-1/-1': '-1/-1', chorus: 'chœur', charge: 'charge', oil: 'huile', stun: 'commotion',
+      shield: 'bouclier', lore: 'savoir', quest: 'quête', time: 'temps', ki: 'ki', experience: 'expérience', level: 'niveau',
+      loyalty: 'loyauté', poison: 'poison', finality: 'finitude', depletion: 'épuisement', age: 'âge', fade: 'déclin',
+      corpse: 'cadavre', blood: 'sang', gold: 'or', treasure: 'trésor', vitality: 'vitalité', brick: 'brique', page: 'page',
+      fuse: 'mèche', flood: 'déluge', mining: 'extraction', wish: 'vœu', ice: 'glace', feather: 'plume', sleep: 'sommeil',
+      study: 'étude', stash: 'réserve', echo: 'écho', hoard: 'magot', plague: 'peste', shell: 'coquille', spore: 'spore',
+      divinity: 'divinité', ember: 'braise', soul: 'âme', pin: 'épingle', judgment: 'jugement', magnet: 'aimant', omen: 'présage' };
+    const key = String(k || '').toLowerCase();
+    return M[key] || String(k || '');
+  }
   function shouldAutoPass(s, pid) {
     const p = s.players[pid];
     if (!p || p.lost || !p.deck) return true;
@@ -10688,7 +10700,7 @@
     if (zn === 'battlefield' && (c.detained || fgStat(s, 'CantBeActivated', { card: c, pid, manaAct: !!ab.mana }))) return { ok: false, why: c.detained ? '§0 est détenu(e) : ses capacités ne peuvent pas être activées.' : 'Les capacités de §0 ne peuvent pas être activées.' };
     { const cc0 = ctrCostOf(ab.cost); // « retirez un marqueur -1/-1 de CARDNAME » (coût)
       if (cc0 && !opts.force && ((c.counters || {})[cc0.k] || 0) < cc0.n)
-        return { ok: false, why: `Il faut ${cc0.n} marqueur(s) ${cc0.k} sur §0 pour cette capacité.` }; }
+        return { ok: false, why: `Il faut ${cc0.n} marqueur(s) ${CTRL(cc0.k)} sur §0 pour cette capacité.` }; }
     if (ab.sacSelf && fgStat(s, 'CantSacrifice', { card: c, cost: true })) return { ok: false, why: '§0 ne peut pas être sacrifié(e).' };
     // « Unattach an Equipment from CARDNAME » : il faut un équipement attaché
     if (/unattach an equipment/i.test(ab.cost || '') && !bfCards(s).some((o) => o.attachedTo === id && /\bEquipment\b/.test(info(s.db, o).type || '')))
@@ -10972,7 +10984,7 @@
           if (cc1) { const cur1 = (c.counters || {})[cc1.k] || 0; const rm1 = Math.min(cur1, cc1.n);
             if (rm1) { c.counters[cc1.k] = cur1 - rm1; if (!c.counters[cc1.k]) delete c.counters[cc1.k];
               fire(s, 'F:CounterRemoved', { card: c, ctr: cc1.k, dmg: rm1 });
-              L(s, pid, `§0 : ${rm1} marqueur(s) ${cc1.k} retiré(s) (coût).`, [c.key], 'sys'); } } }
+              L(s, pid, `§0 : ${rm1} marqueur(s) ${CTRL(cc1.k)} retiré(s) (coût).`, [c.key], 'sys'); } } }
         if (ab.payLife) { loseLife(s, pid, ab.payLife); paidLife(s, pid, ab.payLife); paid.push(ab.payLife + ' PV payés'); }
         if (ab.loyalty !== undefined || ab.loyX) { c.counters['loyauté'] = (c.counters['loyauté'] || 0) + loyD; c.loyN = c.loyTurn === t.n ? (c.loyN || 1) + 1 : 1; c.loyTurn = t.n; fire(s, 'loyaltyAct', { card: c, pid }); }
         // « Choose a color. Add … of that color equal to your devotion / for each charge counter » (Nykthos, Queen's Diamond…)
@@ -11343,7 +11355,7 @@
       forgeRun(s, { ctrl: o.ctrl, key: o.key, srcId: o.id, ctxPid: pid, text: '', repChain: true }, sc, rp.ref, { me: o, lki: [], ti: 0 }); return true; },
     drawWin: (s, pid) => { if (!fgRepls(s, 'draw').some(([o, , rp]) => rp.win && o.ctrl === pid) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return false;
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
-    onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${rp.ctr}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); },    cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),
+    onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${CTRL(rp.ctr)}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); },    cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),
     // « … cards in graveyards (and libraries) can't enter the battlefield » (Soulless Jailer, Grafdigger's Cage, Weathered Runestone)
     cantGyEnter: (s, c, fromZone) => { if (!c || !c.key) return false; const ty = info(s.db, c).type || '';
       for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {

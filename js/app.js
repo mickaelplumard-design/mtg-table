@@ -692,6 +692,13 @@
     return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${esc(d.textFr || d.text || '')}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
   }
   // Noms de marqueurs en français (le moteur les garde en anglais, comme Forge)
+  // Émoji affiché sur la carte à la place du nom du marqueur (le nom reste dans l'infobulle)
+  const CTR_EMO = { chorus: '🩷', charge: '⚡', oil: '🛢️', stun: '💫', shield: '🛡️', lore: '📖', quest: '🗺️', time: '⌛',
+    ki: '🌀', experience: '✨', level: '⬆️', loyalty: '🛡️', poison: '☠️', finality: '💀', depletion: '🪫', age: '🕰️',
+    corpse: '🧟', blood: '🩸', gold: '🪙', treasure: '💰', vitality: '💚', brick: '🧱', page: '📄', fuse: '🧨',
+    flood: '💧', mining: '⛏️', wish: '🌟', ice: '❄️', feather: '🪶', sleep: '😴', study: '📚', stash: '📦', echo: '🔁',
+    hoard: '💎', plague: '🦠', shell: '🐚', spore: '🍄', divinity: '✨', ember: '🔥', soul: '👻', pin: '📌',
+    judgment: '⚖️', magnet: '🧲', omen: '🔮', corpse_counter: '🧟' };
   const CTR_FR = { chorus: 'chœur', chorus_counter: 'chœur', charge: 'charge', oil: 'huile', stun: 'commotion', shield: 'bouclier',
     lore: 'savoir', quest: 'quête', time: 'temps', ki: 'ki', experience: 'expérience', level: 'niveau', loyalty: 'loyauté',
     poison: 'poison', suspekt: 'suspect', finality: 'finitude', depletion: 'épuisement', age: 'âge', fade: 'déclin',
@@ -706,8 +713,10 @@
     return '<div class="counters">' + pm + ks.map((k) => {
       const n = c.counters[k];
       const cls = k === '+1/+1' ? 'p' : k === '-1/-1' ? 'm' : '';
-      const label = k === '+1/+1' ? `+${n}/+${n}` : k === '-1/-1' ? `-${n}/-${n}` : `${esc(CTR_FR[k] || k)} ${n}`;
-      return `<span class="ctr ${cls}" data-ctr="${esc(k)}" title="Clic : +1 · Clic droit : −1">${label}</span>`;
+      const emo = CTR_EMO[k];
+      const label = k === '+1/+1' ? `+${n}/+${n}` : k === '-1/-1' ? `-${n}/-${n}` : emo ? `${emo} ${n}` : `${esc(CTR_FR[k] || k)} ${n}`;
+      const ttl = `${esc(CTR_FR[k] || k)} : ${n} — clic : +1 · clic droit : −1`;
+      return `<span class="ctr ${cls}" data-ctr="${esc(k)}" title="${ttl}">${label}</span>`;
     }).join('') + '</div>';
   }
   // Position affichée d'un permanent :
@@ -942,7 +951,13 @@
     ['trample', '🦶', 'Piét', 'Piétinement'], ['first strike', '🗡', 'Init', 'Initiative'], ['double strike', '⚔', 'Dbl', 'Double initiative'], ['deathtouch', '☠', 'Mort', 'Contact mortel'],
     ['lifelink', '💗', 'Lien', 'Lien de vie'], ['menace', '👹', 'Men', 'Menace'], ['indestructible', '💎', 'Indes', 'Indestructible'], ['hexproof', '🛡', 'Talis', 'Défense talismanique'],
     ['shroud', '🌫', 'Linc', 'Linceul'], ['ward', '🔰', 'Ward', 'Protection (ward)'], ['defender', '🧱', 'Déf', 'Défenseur'], ['infect', '🧪', 'Inf', 'Infection'],
-    ['wither', '🥀', 'Flét', 'Flétrissure'], ['prowess', '🔥', 'Prou', 'Prouesse'], ['unblockable', '👻', 'Imbl', 'Ne peut pas être bloquée'], ['regen', '♻', 'Régé', 'Bouclier de régénération']];
+    ['wither', '🥀', 'Flét', 'Flétrissure'], ['prowess', '🔥', 'Prou', 'Prouesse'], ['unblockable', '👻', 'Imbl', 'Ne peut pas être bloquée'], ['regen', '♻', 'Régé', 'Bouclier de régénération'],
+    ['protection', '🔒', 'Prot', 'Protection'], ['fear', '😨', 'Peur', 'Peur'], ['intimidate', '😱', 'Intim', 'Intimidation'],
+    ['shadow', '🌑', 'Omb', 'Ombre'], ['flanking', '🐎', 'Flanc', 'Flanquement'], ['bushido', '🗾', 'Bush', 'Bushido'],
+    ['absorb', '🫧', 'Abs', 'Absorption'], ['annihilator', '💥', 'Annih', 'Annihilateur'], ['melee', '🤺', 'Mêl', 'Mêlée'],
+    ['skulk', '🕵️', 'Furt', 'Furtivité'], ['horsemanship', '🐴', 'Cav', 'Équitation'], ['rampage', '🐗', 'Sacc', 'Saccage'],
+    ['exalted', '👑', 'Exalt', 'Exaltation'], ['exploit', '⚰️', 'Expl', 'Exploitation'], ['persist', '💠', 'Persist', 'Persistance'],
+    ['undying', '🧿', 'Reven', 'Revenance'], ['phasing', '👓', 'Phase', 'Phasage'], ['battle cry', '📣', 'Cri', 'Cri de guerre']];
   function kwTagsHTML(c) {
     let kw = {}; try { kw = R().kwOf(shim(), c) || {}; } catch (e) { return ''; }
     const i = R().info(DB, c);
@@ -1014,10 +1029,10 @@
       <div class="bbody">
         <div class="bf" data-zone="battlefield" data-pid="${pid}">${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div>
         <div class="zcol"${mine ? ' id="myZcol"' : ''}>
-          <div class="pile" data-zone="library" data-pid="${pid}" title="Bibliothèque${mine ? ' : clic pour piocher, clic droit pour plus' : ''}">${top('library')}<span class="lbl">Bibli. ${z.library.length}</span></div>
-          <div class="pile" data-zone="graveyard" data-pid="${pid}" title="Cimetière : clic pour voir">${top('graveyard')}<span class="lbl">Cimetière ${z.graveyard.length}</span></div>
-          <div class="pile" data-zone="exile" data-pid="${pid}" title="Exil : clic pour voir">${top('exile')}<span class="lbl">Exil ${z.exile.length}</span></div>
-          <div class="pile cmd" data-zone="command" data-pid="${pid}" title="Zone de commandement">${z.command.map((id) => cardHTML(id, 'pile')).join('')}<span class="lbl">Cmdt ${z.command.length}</span></div>
+          <div class="pile" data-zone="library" data-pid="${pid}" title="Bibliothèque${mine ? ' : clic pour piocher, clic droit pour plus' : ''}">${top('library')}<span class="lbl">📚 ${z.library.length}</span></div>
+          <div class="pile" data-zone="graveyard" data-pid="${pid}" title="Cimetière : clic pour voir">${top('graveyard')}<span class="lbl">🪦 ${z.graveyard.length}</span></div>
+          <div class="pile" data-zone="exile" data-pid="${pid}" title="Exil : clic pour voir">${top('exile')}<span class="lbl">🌀 ${z.exile.length}</span></div>
+          <div class="pile cmd" data-zone="command" data-pid="${pid}" title="Zone de commandement">${z.command.map((id) => cardHTML(id, 'pile')).join('')}<span class="lbl">👑 ${z.command.length}</span></div>
         </div>
       </div>
     </div>`;
