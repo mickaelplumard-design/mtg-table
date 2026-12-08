@@ -1,8 +1,8 @@
 {
  "total": 6344,
- "ok": 2316,
- "manual": 43,
- "inert": 3385,
+ "ok": 2325,
+ "manual": 39,
+ "inert": 3380,
  "err": 0,
  "lands": 600,
  "cards": [
@@ -2357,13 +2357,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Mirror Entity",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {X}: Until end of turn, creatures you control have"
   },
   {
    "name": "Spirited Companion",
@@ -5187,13 +5180,6 @@
    "first": ""
   },
   {
-   "name": "Katara, Water Tribe's Hope",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Waterbend {X}: Creatures you control have base pow"
-  },
-  {
    "name": "Goldnight Commander",
    "decks": 3,
    "cls": "inert",
@@ -6244,13 +6230,6 @@
    "first": ""
   },
   {
-   "name": "Magus of the Candelabra",
-   "decks": 3,
-   "cls": "inert",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {X}, {T}: Untap X target lands. »"
-  },
-  {
    "name": "Mana Reflection",
    "decks": 3,
    "cls": "inert",
@@ -7012,13 +6991,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Heroes' Podium",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {X}, {T}: Look at the top X cards of your library."
   },
   {
    "name": "Vraska Joins Up",
@@ -14182,13 +14154,6 @@
    "first": ""
   },
   {
-   "name": "Rydia, Summoner of Mist",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Summon — {X}, {T}: Return target Saga card with ma"
-  },
-  {
    "name": "Summon: Anima",
    "decks": 1,
    "cls": "inert",
@@ -15398,13 +15363,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Folio of Fancies",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {X}{X}, {T}: Each player draws X cards. »"
   },
   {
    "name": "Orcish Lumberjack",
@@ -17234,13 +17192,6 @@
    "first": ""
   },
   {
-   "name": "Crypt Rats",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {X}: ~ deals X damage to each creature and each pl"
-  },
-  {
    "name": "Ratcatcher",
    "decks": 1,
    "cls": "inert",
@@ -17477,13 +17428,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Scroll of Fate",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}: Manifest a card from your hand. »"
   },
   {
    "name": "Growing Dread",
@@ -18443,13 +18387,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Helix Pinnacle",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {X}: Put X tower counters on ~. »"
   },
   {
    "name": "Overabundance",
@@ -21994,6 +21931,13 @@
    "first": ""
   },
   {
+   "name": "Frenetic Efreet",
+   "decks": 1,
+   "cls": "inert",
+   "why": "",
+   "first": "Micka active §0 : « {0}: Flip a coin. If you win the flip, ~ phases ou"
+  },
+  {
    "name": "Goblin Kaboomist",
    "decks": 1,
    "cls": "inert",
@@ -22041,6 +21985,13 @@
    "cls": "inert",
    "why": "",
    "first": ""
+  },
+  {
+   "name": "Boompile",
+   "decks": 1,
+   "cls": "inert",
+   "why": "",
+   "first": "Micka active §0 : « {T}: Flip a coin. If you win the flip, destroy all"
   },
   {
    "name": "Krark's Thumb",
@@ -22687,13 +22638,6 @@
    "first": ""
   },
   {
-   "name": "Candelabra of Tawnos",
-   "decks": 1,
-   "cls": "inert",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {X}, {T}: Untap X target lands. »"
-  },
-  {
    "name": "Moonshadow",
    "decks": 1,
    "cls": "inert",
@@ -23315,13 +23259,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Lazav, the Multifarious",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {X}: ~ becomes a copy of target creature card in y"
   },
   {
    "name": "Master of Death",
