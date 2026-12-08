@@ -5228,5 +5228,23 @@ t('Lymph Sliver : absorption 1 prévient 1 blessure', () => {
   return s.cards[lys].damage === 2 ? true : 'blessures marquées : ' + s.cards[lys].damage + ' (attendu 2)';
 });
 
+// 361. Règle 122.3 : les marqueurs +1/+1 et -1/-1 s'annulent deux à deux
+t('Marqueurs +1/+1 et -1/-1 : annihilation (122.3)', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const id = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); const c = s.cards[id];
+  MT.Rules.addCtr(s, c, '+1/+1', 2); MT.Rules.sba(s);
+  MT.Rules.addCtr(s, c, '-1/-1', 1); MT.Rules.sba(s);
+  if (c.counters['+1/+1'] !== 1 || c.counters['-1/-1']) return 'annulation ratée : ' + JSON.stringify(c.counters);
+  const v1 = MT.Rules.pt(s, c); if (v1.p !== 3 || v1.t !== 3) return 'P/T ' + v1.p + '/' + v1.t + ' (attendu 3/3)';
+  MT.Rules.addCtr(s, c, '-1/-1', 2); MT.Rules.sba(s);
+  if (c.counters['-1/-1'] !== 1 || c.counters['+1/+1']) return 'second sens raté : ' + JSON.stringify(c.counters);
+  const v2 = MT.Rules.pt(s, c); if (v2.p !== 1 || v2.t !== 1) return 'P/T ' + v2.p + '/' + v2.t + ' (attendu 1/1)';
+  // et par le chemin d'un effet réel : « Put a -1/-1 counter on target creature »
+  MT.Rules.addCtr(s, c, '+1/+1', 3); MT.Rules.sba(s);
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Grizzly Bears'), targets: [{ id }] }, 'Put a -1/-1 counter on target creature.', c);
+  MT.Rules.sba(s);
+  return c.counters['+1/+1'] === 1 && !c.counters['-1/-1'] ? true : 'effet réel : ' + JSON.stringify(c.counters);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -3411,10 +3411,27 @@
     c.counters = c.counters || {}; c.counters[k] = (c.counters[k] || 0) + n;
     if (k === 'lore' && n > 0 && s.players && s.cards && s.cards[c.id] && zoneOf(s, c.id) === 'battlefield') chapterTrig(s, c, c.counters[k] - n, c.counters[k]);
     if (n > 0 && s.players && s.cards && s.cards[c.id]) { const who = s.resCtrl != null ? s.resCtrl : c.ctrl; const b = (s.ctrBatch = s.ctrBatch || {}); (b[who] = b[who] || []).push(c.id); } // qui met le marqueur : contrôleur de ce qui se résout, sinon celui qui paie le coût (contrôleur du permanent)
+    if (k === '+1/+1' || k === '-1/-1') annihilateCtr(s, c); // 122.3
     if (n > 0 && s.cards && s.cards[c.id]) { fire(s, 'F:CounterAdded', { card: c, ctr: k, dmg: n }); fire(s, 'F:CounterAddedOnce', { card: c, ctr: k, dmg: n });
       // « if you put a counter on a creature this turn » (Lasting Tarfire) : on retient pour qui
       if (s.turn && /\bCreature\b/.test(String((s.db[c.key] || {}).type || ''))) { s.ctrOn = s.ctrOn || {}; const tn = s.turn.n; (s.ctrOn[tn] = s.ctrOn[tn] || {})[c.ctrl] = true; } }
     return n;
+  }
+  // Règle 122.3 : sur un même permanent, les marqueurs +1/+1 et -1/-1 s'annulent deux à deux.
+  // Sans ça, pt() donnait la bonne force/endurance (il soustrait) mais les marqueurs restaient
+  // tous les deux : « pour chaque marqueur +1/+1 » comptait des marqueurs qui ne devraient plus exister.
+  function annihilateCtr(s, c) {
+    const ct = c && c.counters; if (!ct) return 0;
+    const plus = Number(ct['+1/+1'] || 0), minus = Number(ct['-1/-1'] || 0);
+    const m = Math.min(plus, minus); if (!m) return 0;
+    if (plus - m > 0) ct['+1/+1'] = plus - m; else delete ct['+1/+1'];
+    if (minus - m > 0) ct['-1/-1'] = minus - m; else delete ct['-1/-1'];
+    if (s && s.cards && s.cards[c.id]) {
+      fire(s, 'F:CounterRemoved', { card: c, ctr: '+1/+1', dmg: m });
+      fire(s, 'F:CounterRemoved', { card: c, ctr: '-1/-1', dmg: m });
+      L(s, c.ctrl, `Marqueurs sur §0 : ${m} +1/+1 et ${m} -1/-1 s’annulent (règle 122.3).`, [c.key], 'sys');
+    }
+    return m;
   }
   // Mentor : créature attaquante de force inférieure à celle de la source (vérifié au ciblage et à la résolution)
   function mentorOk(s, c, x) { return !!(c && x && s.combat && s.combat.attackers[x.id] != null && x.id !== c.id && zoneOf(s, x.id) === 'battlefield' && pt(s, x).p < pt(s, c).p); }
@@ -9860,6 +9877,9 @@
     return ch;
   }
   function sba(s) {
+    // Règle 122.3 : annuler les marqueurs opposés sur un même permanent (y compris posés hors addCtr)
+    if (s.players && s.order) for (const q3 of s.order) { const P4 = s.players[q3]; if (!P4) continue;
+      for (const id3 of (P4.zones.battlefield || [])) { const c3 = s.cards[id3]; if (c3 && c3.counters && c3.counters['+1/+1'] && c3.counters['-1/-1']) annihilateCtr(s, c3); } }
     // Storied : « si tu contrôles trois artefacts, légendaires et/ou Sagas ou plus, tu as une histoire durable
     // pour le reste de la partie » — on la retient définitivement dès qu'elle est acquise.
     if (s.phase === 'game' && s.turn) for (const q of s.order) {
@@ -11085,7 +11105,7 @@
     }
     return null;
   }
-  MT.Rules = { dealDamage, absorbOf, sba, isType: (s, c, t) => isType(s.db, c, t), drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
+  MT.Rules = { dealDamage, absorbOf, addCtr, annihilateCtr, sba, isType: (s, c, t) => isType(s.db, c, t), drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
       const k = fgRepls(s, 'draw').filter(([o, , rp]) => rp.more && o.ctrl === pid && !(rp.nf && first)).length; return k ? 2 ** k - 1 : 0; },
     drawRep: (s, pid) => { // 614.11 : la pioche est remplacée (le joueur choisirait l'ordre ; le premier remplacement s'applique)
       // Dredge : « if you would draw a card, you may mill N cards instead… » (Dakmor Salvage)
