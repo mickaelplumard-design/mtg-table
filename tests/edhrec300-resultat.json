@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5168,
- "bad": 1450,
+ "ok": 5169,
+ "bad": 1449,
  "noforge": 0,
  "causes": {
   "airbend up to one other target creature or spell": {
@@ -6340,10 +6340,6 @@
    "cards": 1,
    "decks": 5
   },
-  "During your turn, nonland permanent cards in your graveyard have retra": {
-   "cards": 1,
-   "decks": 11
-  },
   "each opponent loses X life, where X is the greatest number of creature": {
    "cards": 1,
    "decks": 1
@@ -8124,10 +8120,6 @@
    "cards": 1,
    "decks": 4
   },
-  "you get an emblem with \"You have no maximum hand size.\"": {
-   "cards": 1,
-   "decks": 4
-  },
   "you get an emblem with \"Instant and sorcery cards in your graveyard ha": {
    "cards": 1,
    "decks": 1
@@ -8257,13 +8249,6 @@
    "n": 12,
    "iss": [
     "its controller may draw a card if its power is greater than each other"
-   ]
-  },
-  {
-   "name": "Six",
-   "n": 11,
-   "iss": [
-    "During your turn, nonland permanent cards in your graveyard have retra"
    ]
   },
   {
@@ -9201,8 +9186,7 @@
    "name": "Wrenn and Seven",
    "n": 4,
    "iss": [
-    "create a green Treefolk creature token with reach and \"~'s power and t",
-    "you get an emblem with \"You have no maximum hand size.\""
+    "create a green Treefolk creature token with reach and \"~'s power and t"
    ]
   },
   {

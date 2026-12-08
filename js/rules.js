@@ -235,7 +235,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|faceDown|faceUp|enchanted|equipped|CanEnchantEquippedBy|IsRemembered|token|nonToken|attacking|blocking|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|ControlledBy TriggeredPlayer|ControlledBy TriggeredDefendingPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|faceDown|faceUp|enchanted|equipped|CanEnchantEquippedBy|IsRemembered|token|nonToken|attacking|blocking|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|ControlledBy TriggeredPlayer|ControlledBy TriggeredDefendingPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -292,6 +292,8 @@
         if (x === 'wasCast' || x === 'wasCastByYou') return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && (x === 'wasCast' || it.ctrl === src.ctrl));
         if (x === 'OppCtrl') return c.ctrl !== src.ctrl;
         if (x === 'YouOwn') return c.owner === src.ctrl;
+        if (x === 'nonLand') return !isType(s.db, c, 'Land');                                  // « Card.nonLand+Permanent »
+        if (x === 'Permanent') return ['Artifact', 'Creature', 'Enchantment', 'Land', 'Planeswalker', 'Battle'].some((ty2) => isType(s.db, c, ty2));
         if (x === 'OppOwn') return c.owner !== src.ctrl;
         if (x === 'token') return !!c.token;
         if (x === 'nonToken') return !c.token;
@@ -730,10 +732,15 @@
       // « Each nonland card in your graveyard has escape … » (Underworld Breach)
       const gyEsc = (p) => p.Mode === 'Continuous' && p.AffectedZone === 'Graveyard' && only(p, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Description', 'EffectZone']) && fgKnown(p.Affected)
         && /^Escape:CardManaCost ExileFromGrave<\d+\/Card\.Other\/[^>]*>$/.test(p.AddKeyword || '');
+      // « Merfolk and Druid cards in your graveyard have retrace » (Deeproot Historian, Six, Wrenn and Six)
+      const gyRetr = (p) => p.Mode === 'Continuous' && p.AffectedZone === 'Graveyard' && /^Retrace$/i.test(String(p.AddKeyword || ''))
+        && only(p, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Description', 'EffectZone', 'Condition']) && fgKnown(p.Affected)
+        && (p.Condition == null || p.Condition === 'PlayerTurn') && (p.EffectZone == null || p.EffectZone === 'Battlefield');
       // « Players have no maximum hand size » (Anvil of Bogardan) / « You have no maximum hand size » (Reliquary Tower)
       const noMax = (p) => p.Mode === 'Continuous' && /^(You|Player|Opponent)$/.test(p.Affected || '') && p.SetMaxHandSize === 'Unlimited' && only(p, ['Mode', 'Affected', 'SetMaxHandSize', 'Description', 'EffectZone']) && (p.EffectZone || 'Battlefield') === 'Battlefield';
       if (mine.length && mine.every(noMax)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'nomax', who: p.Affected }); continue; }
       if (mine.length && mine.every(gyEsc)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'fgEscape', fg: p.Affected, n: +p.AddKeyword.match(/ExileFromGrave<(\d+)/)[1] }); continue; }
+      if (mine.length && mine.every(gyRetr)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'fgRetrace', fg: p.Affected, turnOnly: p.Condition === 'PlayerTurn' }); continue; }
       if (mine.length && mine.every(sacMana)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgSacMana', fg: p, sc, n: sacMana(p), p: 0, t: 0, kw: [] }); continue; }
       if (mine.length && mine.every(harm)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgharm', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
       if (mine.length && mine.every((p) => cb(p) || mab(p) || top(p))) {
@@ -1702,6 +1709,7 @@
           case 'topSpells': if (mine) r.topSpells.push(m.f); else used = false; break;
           case 'fgTop': if (mine) r.fgTop.push(Object.assign({ srcId: c.id }, m)); else used = false; break;
           case 'fgEscape': if (mine) (r.fgEscape = r.fgEscape || []).push(Object.assign({ srcId: c.id }, m)); else used = false; break;
+          case 'fgRetrace': if (mine) (r.fgRetrace = r.fgRetrace || []).push(Object.assign({ srcId: c.id }, m)); else used = false; break;
           case 'free': if (mine) r.free.push(m.f); else used = false; break;
           case 'gyCast': if (mine) r.gyCast.push(Object.assign({ srcId: c.id, key: c.key }, m)); else used = false; break;
           case 'stash': if (mine) r.stash.push(m.counter); else used = false; break;
@@ -2306,7 +2314,8 @@
       // Évasion accordée (Underworld Breach : coût de mana de la carte + exiler N autres cartes)
       for (const m of rm.fgEscape || []) if (!land && fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid }, m.fg, { card: c }) && p.zones.graveyard.length - 1 >= m.n) { out.push({ alt: 'escape', via: 'avec évasion', cost: spellCost(s, c), exileN: m.n }); break; }
       if (rmk('jumpstart') && p.zones.hand.length) out.push({ alt: 'jumpstart', via: 'avec saut (défausse une carte)', exileAfter: true, discard: 'card' });
-      if (rmk('retrace') && p.zones.hand.some((h) => s.cards[h] && isType(s.db, s.cards[h], 'Land'))) out.push({ alt: 'retrace', via: 'avec rétrospection (défausse un terrain)', discard: 'land' });
+      const retrG = (rm.fgRetrace || []).some((m) => (!m.turnOnly || (s.turn && s.turn.pid === pid)) && fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid }, m.fg, { card: c }));
+      if ((rmk('retrace') || retrG) && p.zones.hand.some((h) => s.cards[h] && isType(s.db, s.cards[h], 'Land'))) out.push({ alt: 'retrace', via: 'avec rétrospection (défausse un terrain)', discard: 'land' });
       const di = rmk('disturb'); if (di) out.push({ alt: 'disturb', via: 'avec perturbation (face arrière)', cost: di.cost, back: true });
       const hz = rmk('harmonize'); if (hz) out.push({ alt: 'harmonize', via: 'avec harmonisation', cost: hz.cost, exileAfter: true });
       // « you may cast spells from your graveyard this turn » (Walk-In Closet) : effet temporaire, pas une statique de carte
