@@ -497,6 +497,7 @@
         <span class="grow"><b>${esc(d.name)}</b>${statsHTML(d.id)} <span class="by">par <b>${esc(pubN(d.author) || '?')}</b>${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
         <button class="small ${d.id === sel ? 'primary' : ''}" data-pick="${d.id}">${d.id === sel ? 'Choisi ✓' : 'Choisir'}</button>
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
+        ${d.stub ? '' : `<button class="small ghost" data-gaps="${d.id}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>`}
         ${mine ? `<button class="small ghost" data-del="${d.id}" title="Supprimer (pour tout le monde)">🗑</button>` : ''}</li>`;
     }).join('') : `<li class="muted">${who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : all.length ? 'Aucun deck ne correspond.' : 'Aucun deck. Importe ta liste ci-dessous.'}</li>`;
     $('#importBox').open = $('#importBox').open || !all.length;
@@ -547,7 +548,12 @@
     }
   }
   $('#deckList').onclick = async (e) => {
-    const pick = e.target.closest('[data-pick]'), del = e.target.closest('[data-del]'), view = e.target.closest('[data-view]'), cp = e.target.closest('[data-cmdpick]');
+    const pick = e.target.closest('[data-pick]'), del = e.target.closest('[data-del]'), view = e.target.closest('[data-view]'), cp = e.target.closest('[data-cmdpick]'), gp = e.target.closest('[data-gaps]');
+    if (gp) {
+      const d = await fullDeck(MT.Lib.get(gp.dataset.gaps)); if (!d) return;
+      if (!MT.Rules || !MT.Rules.coverage) { toast('Le moteur n’est pas encore chargé.'); return; }
+      gapReport = Object.assign({ name: d.name }, auditDeck(d.db, d.cards)); openModal({ type: 'gaps' }); return;
+    }
     if (cp) { const d = await fullDeck(MT.Lib.get(cp.dataset.cmdpick)); if (d) openModal({ type: 'cmdPick', deckId: d.id, static: true }); return; }
     if (pick) { const d = await fullDeck(MT.Lib.get(pick.dataset.pick)); if (d) { pickDeck(d); renderDeckList(); } }
     else if (view) { const d = await fullDeck(MT.Lib.get(view.dataset.view)); if (d) openModal({ type: 'deckView', deck: d, static: true }); }
@@ -568,10 +574,11 @@
   });
   // Bilan d'automatisation d'un deck importé : quelles cartes le moteur ne joue pas entièrement.
   // Les cartes concernées sont signalées dans la feuille Google (tag #CARTES v1) pour récupération.
-  function deckAutomation(db, cards, deck) {
-    const st = $('#importStatus'); if (!st || !MT.Rules || !MT.Rules.coverage) return;
+  let gapReport = null; // dernier bilan d'automatisation affiché (panneau « 🔍 »)
+  // Quelles cartes du deck le moteur ne joue pas entièrement (une seule fois par nom de carte, terrains exclus)
+  function auditDeck(db, cards) {
     const seen = new Set(); let total = 0, ok = 0; const gaps = [];
-    for (const c of cards) {
+    for (const c of cards || []) {
       const d = db[c.key] || {};
       if (/\bLand\b/.test(d.type || '') || seen.has(c.key)) continue;
       seen.add(c.key);
@@ -579,17 +586,34 @@
       total++;
       let iss = [];
       try { const r = MT.Rules.coverage(db, c.key); if (r) iss = [].concat(r.manual || [], r.trigUnknown || [], r.other || []); } catch (e) { iss = []; }
-      if (iss.length) gaps.push({ n: d.name || '', w: String(iss[0]).slice(0, 120) }); else ok++;
+      if (iss.length) gaps.push({ n: d.name || '', w: String(iss[0]).slice(0, 160) }); else ok++;
     }
+    return { total, ok, gaps };
+  }
+  function deckAutomation(db, cards, deck) {
+    const st = $('#importStatus'); if (!st || !MT.Rules || !MT.Rules.coverage) return;
+    const r0 = auditDeck(db, cards);
+    const total = r0.total, ok = r0.ok, gaps = r0.gaps;
     if (!total) return;
+    gapReport = { name: deck && deck.name, total, ok, gaps };
     const box = document.createElement('div');
     box.className = 'status ' + (gaps.length ? 'warn' : 'ok');
     box.innerHTML = `<b>Automatisation : ${ok}/${total} cartes jouées entièrement.</b>` + (gaps.length
       ? `<br>${gaps.length} carte(s) demanderont ton arbitrage à la main :<br>• ` + gaps.slice(0, 12).map((g) => esc(g.n) + ' — <i>' + esc(g.w) + '</i>').join('<br>• ') + (gaps.length > 12 ? `<br>… et ${gaps.length - 12} autres.` : '')
       : '');
     st.parentNode.insertBefore(box, st.nextSibling);
+    if (gaps.length) { // la liste complète (le résumé est coupé à 12)
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'small ghost';
+      b.textContent = `📋 Voir les ${gaps.length} cartes`; b.title = 'Liste complète des cartes à arbitrer à la main';
+      b.onclick = () => openModal({ type: 'gaps' });
+      box.appendChild(document.createElement('br')); box.appendChild(b);
+    }
     if (gaps.length && MT.Community && MT.Community.reportCards) {
-      MT.Community.reportCards(gaps, deck && deck.name).then((sent) => { if (sent) box.innerHTML += '<br><small>Cartes signalées pour amélioration automatique.</small>'; });
+      MT.Community.reportCards(gaps, deck && deck.name).then((sent) => {
+        if (!sent) return;
+        const sm = document.createElement('small'); sm.textContent = ' — Cartes signalées pour amélioration automatique.';
+        box.appendChild(sm); // pas innerHTML += : cela effacerait le bouton
+      });
     }
   }
   $('#importBtn').onclick = async () => {
@@ -3120,6 +3144,11 @@
         closeModal();
       };
       setTimeout(() => $('#tokQ').focus(), 30);
+    } else if (modal.type === 'gaps') {
+      const g = gapReport || { gaps: [], total: 0, ok: 0 };
+      box.innerHTML = `<div class="mh"><h3>🔍 Automatisation — ${esc(g.name || 'deck')}</h3><button data-close>Fermer</button></div><div class="mb">
+        <p><b>${g.ok}/${g.total} cartes jouées entièrement.</b>${g.gaps.length === 1 ? ' Cette carte demandera ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).' : g.gaps.length ? ` Les ${g.gaps.length} autres demanderont ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).` : ' Rien à faire à la main.'}</p>
+        ${g.gaps.length ? `<ul class="gaplist">${g.gaps.map((x) => `<li><b>${esc(x.n)}</b> — <i>${esc(x.w)}</i></li>`).join('')}</ul>` : ''}</div>`;
     } else if (modal.type === 'help') {
       box.innerHTML = `<div class="mh"><h3>Commandes</h3><button data-close>Fermer</button></div><div class="mb">
         <h4>Déroulement automatique</h4>
