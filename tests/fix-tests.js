@@ -5127,5 +5127,23 @@ t('Jin Sakai : la condition du choix est évaluée par joueur attaqué', () => {
   return (!same.a && !same.b) ? true : 'même joueur : aucun attaquant ne devrait gagner la double initiative';
 });
 
+// 354. Kamiz : « target attacking creature » ne propose que les créatures qui attaquent
+t('Kamiz : seules les créatures attaquantes sont des cibles légales', () => {
+  const s = H.game3(db);
+  s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Kamiz, Obscura Oculus'), 'battlefield');
+  const jin = H.add(s, 'A', k('Jin Sakai, Ghost of Tsushima'), 'battlefield'); s.cards[jin].sick = false;
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');     // non attaquante
+  H.add(s, 'B', k('Hill Giant'), 'battlefield');        // adverse, non attaquante
+  s.combat = { attackers: {}, pw: {} };
+  MT.Rules.action(s, 'A', { type: 'attack', id: jin, def: 'B' }, 'A');
+  MT.Rules.action(s, 'A', { type: 'confirmAttack' }, 'A');
+  const it = (s.stack || []).find((x) => /target attacking creature/i.test(String(x.text || '')));
+  if (!it) return 'la capacité de Kamiz n’est pas sur la pile';
+  const cands = (MT.Rules.tgtCands(s, 'A', it.sid) || []).filter((c) => c.id);
+  if (cands.length !== 1) return cands.length + ' cible(s) proposée(s) au lieu de 1';
+  return cands[0].id === jin ? true : 'la cible proposée n’est pas l’attaquant';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

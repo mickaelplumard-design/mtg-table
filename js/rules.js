@@ -2327,6 +2327,11 @@
       if (!types.length && !perm) return wantsPlayer ? !!x.pid : true; // « target opponent » : un joueur ; descripteur inconnu (type de créature seul…) : accepté
       if (x.pid) return wantsPlayer;
       const c = s.cards[x.id]; if (!c) return false;
+      // Qualificatifs d'état du descripteur : « target attacking creature » (Kamiz), « tapped », « blocking »
+      if (/\battacking\b/.test(d) && !(s.combat && s.combat.attackers && s.combat.attackers[c.id])) return false;
+      if (/\bblocking\b/.test(d) && !(s.combat && s.combat.blockers && Object.values(s.combat.blockers).some((v) => v === c.id || (Array.isArray(v) && v.includes(c.id))))) return false;
+      if (/(?<!un)\btapped\b/.test(d) && !c.tapped) return false;
+      if (/\buntapped\b/.test(d) && c.tapped) return false;
       // Type normalisé en anglais : la base du site peut renvoyer les types en français (« Créature », « Artefact »…),
       // auquel cas aucune comparaison ne correspondait et le sort n'avait jamais de cible.
       // Type déduit avec le même prédicat que le reste du moteur (info().type est vide sur ces cartes)
