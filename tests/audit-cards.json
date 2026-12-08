@@ -35,18 +35,6 @@
  },
  {
   "deck": "Test 1",
-  "name": "Chains of Mephistopheles",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O If a player would draw a card except the first one they draw in each"
- },
- {
-  "deck": "Test 1",
   "name": "The Master of Lake-town",
   "nfrag": 1,
   "cats": [],

@@ -4828,5 +4828,38 @@ t('Avatar Roku : six {R} à la déclaration des attaquants, gardés pendant le c
   return s.players.A.keepManaC === s.turn.n ? true : 'le mana ne survit pas à la fin des étapes du combat';
 });
 
+// 337. Chains of Mephistopheles : chaque pioche (hors première de l'étape) devient défausse + pioche
+t('Chains of Mephistopheles : la pioche hors étape de pioche est remplacée', () => {
+  const s = H.game(db); H.yes = true;
+  H.add(s, 'A', k('Chains of Mephistopheles'), 'battlefield');
+  for (let i = 0; i < 6; i++) H.add(s, 'B', k('Forest'), 'library');
+  H.add(s, 'B', k('Forest'), 'hand'); H.add(s, 'B', k('Grizzly Bears'), 'hand'); H.add(s, 'B', k('Hill Giant'), 'hand');
+  s.turn = { pid: 'B', n: 2, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  s.players.B.pool = { B: 2, C: 1 }; s.players.B.life = 20;
+  const sp = H.add(s, 'B', k('Sign in Blood'), 'hand');
+  MT.Rules.action(s, 'B', { type: 'cast', id: sp }, 'B');
+  const it = s.stack.find((x) => x.cardId === sp) || {};
+  if (it.sid) MT.Rules.action(s, 'B', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] }, 'B');
+  H.resolve(s);
+  // 4 cartes en main − 1 lancée = 3 ; chaque pioche remplacée : défausse 1 puis pioche 1 (net 0)
+  if (s.players.B.zones.hand.length !== 3) return 'main de B = ' + s.players.B.zones.hand.length + ' (3 attendues)';
+  if (s.players.B.zones.graveyard.length !== 3) return 'cimetière = ' + s.players.B.zones.graveyard.length + ' (3 attendus : sort + 2 défausses)';
+  return s.players.B.life === 18 ? true : 'vie de B = ' + s.players.B.life + ' (18 attendue)';
+});
+
+// 338. Chains of Mephistopheles : la PREMIÈRE carte piochée à l'étape de pioche n'est pas remplacée
+t('Chains of Mephistopheles : la première pioche de l’étape de pioche est normale', () => {
+  const s = H.game(db); H.yes = true;
+  H.add(s, 'A', k('Chains of Mephistopheles'), 'battlefield');
+  for (let i = 0; i < 6; i++) H.add(s, 'B', k('Forest'), 'library');
+  H.add(s, 'B', k('Grizzly Bears'), 'hand'); H.add(s, 'B', k('Hill Giant'), 'hand');
+  s.turn = { pid: 'B', n: 2, step: 'draw' }; s.prio = { pid: 'B', passed: [] };
+  const n1 = MT.State._.draw(s, 'B', 1);
+  const n2 = MT.State._.draw(s, 'B', 1);
+  H.resolve(s);
+  if (n1 !== 1) return 'la première pioche a été remplacée (' + n1 + ')';
+  return n2 === 0 ? true : 'la deuxième pioche de l’étape n’a pas été remplacée (' + n2 + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

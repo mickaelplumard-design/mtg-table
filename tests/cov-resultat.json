@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1859,
+  "okInDecks": 1860,
   "pct": 97.6,
   "uniq": 1220,
-  "uniqOk": 1174,
-  "pctUniq": 96.2,
-  "issues": 78
+  "uniqOk": 1175,
+  "pctUniq": 96.3,
+  "issues": 77
  },
  "list": [
   {
@@ -65,13 +65,6 @@
    "cards": "Pithing Needle",
    "nCards": 1,
    "ex": "O Activated abilities of sources with the chosen name can't be activated unless they're mana abilities."
-  },
-  {
-   "k": "O If a player would draw a card except the first N they draw in each of their draw steps, that player discards a card instead. If the player",
-   "decks": 1,
-   "cards": "Chains of Mephistopheles",
-   "nCards": 1,
-   "ex": "O If a player would draw a card except the first one they draw in each of their draw steps, that player discards a card instead. If the player discards a card this way, they draw a card. If the player doesn't discard a card this way, they mill a card."
   },
   {
    "k": "M [déclencheur] draw a card for each graveyard with N or more cards in it",
