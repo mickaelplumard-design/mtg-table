@@ -886,7 +886,10 @@
     // Surbrillance : un permanent dont une capacité activée (hors mana) est payable (fetchland, etc.)
     if (where === 'bf' && d && c.ctrl === PID && V.turn && V.turn.step !== 'mulligan' && !cls.includes('playable')) {
       const acts = R().info(DB, c).acts || [];
-      if (acts.some((ab, ai) => ab && !ab.mana && R().activateCheck(shim(), PID, id, ai, {}).ok)) cls.push('playable');
+      // Une capacité de mana ne surligne pas les terrains (tout le plateau s'allumerait), mais elle
+      // surligne les autres permanents : un mana dork est utilisable dès qu'on a de quoi payer.
+      const isLandCard2 = /\bLand\b/.test(String((DB[c.key] || {}).type || ''));
+      if (acts.some((ab, ai) => ab && (!ab.mana || !isLandCard2) && R().activateCheck(shim(), PID, id, ai, {}).ok)) cls.push('playable');
     }
     // Classe : entourée de vert quand on peut payer le niveau suivant (clic droit → « ⚡ … : Level N »)
     if (where === 'bf' && d && c.ctrl === PID && /\bClass\b/.test(d.type || '') && V.turn) {
@@ -1232,7 +1235,8 @@
     const any = /any color|any type|^choose a color/i.test(ab.effect);
     const cols = any ? ['W', 'U', 'B', 'R', 'G'] : / or /i.test(ab.effect) ? (ab.effect.match(/\{([WUBRGC])\}/g) || []).map((t) => t[1]) : [];
     if (ab.mana && cols.length > 1) {
-      setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Quelle couleur ?' }, ...cols.map((col) => ({ label: COLOR_FR[col], html: `${manaTxt('{' + col + '}')} ${COLOR_FR[col]}`, fn: () => act({ type: 'activate', id, idx, x, color: col }) }))]), 0);
+      setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Quelle couleur ?' }, ...cols.map((col) => ({ label: COLOR_FR[col], html: `${manaTxt('{' + col + '}')} ${COLOR_FR[col]}`, fn: () => act({ type: 'activate', id, idx, x, color: col }) })),
+        '-', { label: '✖ Annuler', fn: () => hideMenu() }]), 0); // rien n'est payé tant que la couleur n'est pas choisie
       return;
     }
     act({ type: 'activate', id, idx, x });

@@ -5570,5 +5570,19 @@ t('Réorganisation : équipements empilés vers le haut, rangées non chevauché
   return h.y + 0.2 <= topOther + 1e-6 ? true : 'la rangée du dessous chevauche la créature (' + (h.y + 0.2).toFixed(3) + ' > ' + topOther.toFixed(3) + ')';
 });
 
+// 379. « Contrez un sort ciblé » : une capacité sur la pile ne suffit pas
+t('Contresort : refusé si la pile ne contient qu’une capacité', () => {
+  const s = H.game(db); s.turn = { pid: 'B', n: 3, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  const md = H.add(s, 'B', k('Mana Drain'), 'hand');
+  s.players.B.pool = { C: 8, U: 8 };
+  s.stack = [{ sid: 'a1', kind: 'ability', trig: true, srcId: 'c99', key: k('Forest'), ctrl: 'A', text: 'x', targets: [] }];
+  const v1 = MT.Rules.castCheck(s, 'B', md, {});
+  if (v1.ok) return 'le contresort est proposé alors que la pile n’a qu’une capacité';
+  if (!/aucun sort/i.test(v1.why || '')) return 'message : ' + v1.why;
+  const sp = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  s.stack.push({ sid: 's1', kind: 'spell', cardId: sp, key: k('Grizzly Bears'), ctrl: 'A', text: 'x', targets: [] });
+  return MT.Rules.castCheck(s, 'B', md, {}).ok ? true : 'refusé alors qu’un sort est sur la pile';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

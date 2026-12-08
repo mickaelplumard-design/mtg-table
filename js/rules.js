@@ -2674,10 +2674,21 @@
     const land = /\bLand\b/.test(i.type) && !/\b(Instant|Sorcery|Creature)\b/.test(i.type);
     // Un sort qui exige un sort / une capacité en cible ne peut pas être lancé sur une pile vide (601.2c) :
     // le jeu proposait les contresorts alors que rien n'était sur la pile.
-    if (!opts.force && !land && /\btarget\b[^.]*\b(?:spell|ability)\b/i.test(i.text || '') && !/\bup to\b/i.test(i.text || '')
-      && !/\bor (?:permanent|creature|artifact|enchantment|land|player|planeswalker)\b/i.test(i.text || '')
-      && !(s.stack || []).some((o) => o.cardId !== id && (o.kind === 'spell' || o.kind === 'ability')))
-      return { ok: false, why: 'Il n’y a aucun sort ni capacité à cibler.' };
+    if (!opts.force && !land) {
+      // Le texte peut être en français : on lit aussi le ValidTgts du script Forge.
+      let vtg0 = '', ttype = '';
+      try { const sc0 = fgScript(txtDb(s.db, c), i.name); const sp0 = sc0 && sc0.abil.filter((x) => x.SP);
+        if (sp0 && sp0.length === 1) { vtg0 = String(sp0[0].ValidTgts || ''); ttype = String(sp0[0].TargetType || ''); } } catch (e) { /* pas de script */ }
+      const tAll = String(i.text || '') + ' ' + vtg0;
+      // « TargetType$ Spell » du script : le texte peut être en français (« Contrecarrez un sort ciblé »)
+      // Proximité exigée : « Whenever you cast a creature spell » (Champions of the Perfect) ne cible rien
+      const onlySpell = /^Spell$/i.test(ttype) || (/\btarget\b[^.]*\bspell\b/i.test(tAll) && !/\btarget\b[^.]*\bability\b/i.test(tAll));
+      const wantAbil = !onlySpell && (/^Ability$/i.test(ttype) || /\btarget\b[^.]*\bability\b/i.test(tAll));
+      if ((onlySpell || wantAbil) && !/\bup to\b/i.test(tAll) && !/\bor (?:permanent|creature|artifact|enchantment|land|player|planeswalker)\b/i.test(tAll)) {
+        const has = (s.stack || []).some((o) => o.cardId !== id && (onlySpell ? o.kind === 'spell' : true));
+        if (!has) return { ok: false, why: onlySpell ? 'Il n’y a aucun sort à cibler.' : 'Il n’y a aucune capacité à cibler.' };
+      }
+    }
     const rm = ruleMods(s, pid);
     const fb = i.rmods.find((m) => m.k === 'flashback');
     let via = '', flashback = false, way = null;
