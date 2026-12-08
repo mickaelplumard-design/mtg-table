@@ -1,18 +1,11 @@
 {
  "total": 6344,
- "ok": 2327,
- "manual": 39,
- "inert": 3378,
+ "ok": 2343,
+ "manual": 37,
+ "inert": 3364,
  "err": 0,
  "lands": 600,
  "cards": [
-  {
-   "name": "Lightning Greaves",
-   "decks": 138,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {0}: Attach ~ to target creature you control. »"
-  },
   {
    "name": "Rhystic Study",
    "decks": 74,
@@ -1741,13 +1734,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Ghostly Pilferer",
-   "decks": 6,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Discard a card: ~ can't be blocked this turn. »"
   },
   {
    "name": "Springleaf Parade",
@@ -6601,13 +6587,6 @@
    "first": ""
   },
   {
-   "name": "Witch-king of Angmar",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Discard a card: ~ gains indestructible until end o"
-  },
-  {
    "name": "Relic of Sauron",
    "decks": 2,
    "cls": "inert",
@@ -6795,13 +6774,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Otepec Huntmaster",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}: Target Dinosaur gains haste until end of turn"
   },
   {
    "name": "Regal Behemoth",
@@ -7119,13 +7091,6 @@
    "first": ""
   },
   {
-   "name": "Mothdust Changeling",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Tap an untapped creature you control: ~ gains flyi"
-  },
-  {
    "name": "Prosperous Thief",
    "decks": 2,
    "cls": "inert",
@@ -7159,13 +7124,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Putrid Imp",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Discard a card: ~ gains flying until end of turn. "
   },
   {
    "name": "Rhet-Tomb Mystic",
@@ -8153,13 +8111,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Key to the City",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}, Discard a card: Up to one target creature can"
   },
   {
    "name": "Goldlust Triad",
@@ -9849,13 +9800,6 @@
    "first": ""
   },
   {
-   "name": "Whirler Rogue",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Tap two untapped artifacts you control: Target cre"
-  },
-  {
    "name": "Unquestioned Authority",
    "decks": 2,
    "cls": "inert",
@@ -10647,13 +10591,6 @@
    "first": ""
   },
   {
-   "name": "Tyvar, the Pummeler",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Tap another untapped creature you control: ~ gains"
-  },
-  {
    "name": "Conspiracy Theorist",
    "decks": 2,
    "cls": "inert",
@@ -11044,13 +10981,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Dream Trawler",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Discard a card: ~ gains hexproof until end of turn"
   },
   {
    "name": "Smaug the Magnificent",
@@ -12593,13 +12523,6 @@
    "first": ""
   },
   {
-   "name": "Kumena, Tyrant of Orazca",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Tap another untapped Merfolk you control: ~ can't "
-  },
-  {
    "name": "Lord of Atlantis",
    "decks": 1,
    "cls": "inert",
@@ -12619,13 +12542,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Merfolk Sovereign",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}: Target Merfolk creature can't be blocked this"
   },
   {
    "name": "Merrow Reejerey",
@@ -14917,13 +14833,6 @@
    "first": ""
   },
   {
-   "name": "Axgard Cavalry",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}: Target creature gains haste until end of turn"
-  },
-  {
    "name": "Battered Golem",
    "decks": 1,
    "cls": "inert",
@@ -16940,13 +16849,6 @@
    "first": "Micka active §0 : « Metalcraft — {T}: You get {E} . »"
   },
   {
-   "name": "Dr. Madison Li",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}, Pay {E}: Target creature gets +1/+0 and gains"
-  },
-  {
    "name": "Overclocked Electromancer",
    "decks": 1,
    "cls": "inert",
@@ -16973,13 +16875,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Scurry of Gremlins",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Pay {E}{E}{E}{E}: Creatures you control get +1/+0 "
   },
   {
    "name": "Azor's Elocutors",
@@ -18359,13 +18254,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Umbral Mantle",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {0}: Attach ~ to target creature you control. »"
   },
   {
    "name": "Citadel of Pain",
@@ -20601,13 +20489,6 @@
    "first": ""
   },
   {
-   "name": "Hardened Academic",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Discard a card: ~ gains lifelink until end of turn"
-  },
-  {
    "name": "Hofri Ghostforge",
    "decks": 1,
    "cls": "inert",
@@ -21929,6 +21810,13 @@
    "cls": "inert",
    "why": "",
    "first": ""
+  },
+  {
+   "name": "Frenetic Efreet",
+   "decks": 1,
+   "cls": "inert",
+   "why": "",
+   "first": "Micka active §0 : « {0}: Flip a coin. If you win the flip, ~ phases ou"
   },
   {
    "name": "Goblin Kaboomist",
