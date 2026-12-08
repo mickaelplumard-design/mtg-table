@@ -1,0 +1,7 @@
+# Fichiers créés par Windows / Google Drive / macOS dans le dossier de travail
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# Sorties temporaires
+*.tmp
