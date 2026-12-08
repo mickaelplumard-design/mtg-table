@@ -1866,9 +1866,13 @@
   function cmdrIdentity(s, pid) {
     const p = s.players && s.players[pid]; if (!p) return null;
     const out = new Set();
-    const ids = [].concat(p.zones.command || [], (p.zones.battlefield || []).filter((id) => s.cards[id] && s.cards[id].isCmd), (p.zones.graveyard || []).filter((id) => s.cards[id] && s.cards[id].isCmd), (p.zones.exile || []).filter((id) => s.cards[id] && s.cards[id].isCmd));
-    for (const id of ids) {
-      const c = s.cards[id]; if (!c) continue; const i = info(s.db, c);
+    const infos = [];
+    // Un commandant garde son drapeau dans toutes les zones : en jeu, au cimetière, en exil, dans la bibliothèque
+    for (const id in s.cards) { const c = s.cards[id]; if (c && c.isCmd && !c.token && (c.owner === pid || c.ctrl === pid)) infos.push(info(s.db, c)); }
+    // Sinon (drapeau absent) : le commandant déclaré dans le deck, même s'il n'est pas encore en jeu
+    if (!infos.length && p.deck && p.deck.cards) for (const e of p.deck.cards) if (e && e.cmd && s.db[e.key]) infos.push(info(s.db, { key: e.key }));
+    if (!infos.length) for (const id of (p.zones && p.zones.command) || []) { const c = s.cards[id]; if (c) infos.push(info(s.db, c)); }
+    for (const i of infos) {
       const src = [i.cost || '', i.text || ''].concat((i.faces || []).map((f) => (f.cost || '') + ' ' + (f.text || ''))).join(' ');
       for (const m of src.matchAll(/\{([WUBRG](?:\/[WUBRG])?)\}/g)) for (const ch of m[1].split('/')) out.add(ch);
     }
@@ -1935,7 +1939,7 @@
       if (!ab.mana || ab.cost.replace(/\s/g, '') !== '{T}') continue;
       let u = parseManaEffect(ab.effect); if (!u) continue;
       // « Add one mana of any color in your commander's color identity. » (Tour de commandant)
-      if (/commander['’]s color identity/i.test(ab.effect)) { const ci = cmdrIdentity(s, c.ctrl); if (ci && ci.length) u = u.map((x) => (x.filter((k) => ci.includes(k)).length ? x.filter((k) => ci.includes(k)) : x)); }
+      if (/commander['’]s color identity/i.test(ab.effect + ' ' + (i.text || ''))) { const ci = cmdrIdentity(s, c.ctrl); if (ci && ci.length) u = u.map((x) => (x.filter((k) => ci.includes(k)).length ? x.filter((k) => ci.includes(k)) : x)); }
       if (u.length === 1) u[0].forEach((x) => single.add(x)); else if (!units) units = u;
     }
     if (!units && /\bLand\b/.test(i.type)) {
@@ -11544,7 +11548,16 @@
     }
     return null;
   }
-  MT.Rules = { shouldAutoPass, frSentence, dealDamage, absorbOf, addCtr, annihilateCtr, sba, isType: (s, c, t) => isType(s.db, c, t), drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
+  MT.Rules = { cmdrIdentity, shouldAutoPass,
+    // Couleurs proposées pour une capacité « Add one mana of any color… » : jamais les cinq quand le texte
+    // parle de l'identité du commandant (Tour de commandant), même si le commandant est déjà en jeu.
+    manaColors: (s, pid, effect) => {
+      const e = String(effect || '');
+      const any = /any color|any type|^choose a color/i.test(e);
+      let cols = any ? ['W', 'U', 'B', 'R', 'G'] : / or /i.test(e) ? (e.match(/\{([WUBRGC])\}/g) || []).map((t) => t[1]) : [];
+      if (any && /commander['’]s color identity/i.test(e)) { const ci = cmdrIdentity(s, pid); if (ci && ci.length) cols = cols.filter((k) => ci.includes(k)); }
+      return cols;
+    }, frSentence, dealDamage, absorbOf, addCtr, annihilateCtr, sba, isType: (s, c, t) => isType(s.db, c, t), drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
       const k = fgRepls(s, 'draw').filter(([o, , rp]) => rp.more && o.ctrl === pid && !(rp.nf && first)).length; return k ? 2 ** k - 1 : 0; },
     drawRep: (s, pid) => { // 614.11 : la pioche est remplacée (le joueur choisirait l'ordre ; le premier remplacement s'applique)
       // Dredge : « if you would draw a card, you may mill N cards instead… » (Dakmor Salvage)

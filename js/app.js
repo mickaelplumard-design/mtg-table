@@ -1439,7 +1439,8 @@
     const c = V.cards[id]; const ab = c && R().info(DB, c).acts[idx]; if (!ab) return;
     let x; if (/\{X\}|\bX\b/.test(ab.cost + ab.effect)) { x = askNum('Valeur de X ?', 1); if (x == null) return; }
     const any = /any color|any type|^choose a color/i.test(ab.effect);
-    const cols = any ? ['W', 'U', 'B', 'R', 'G'] : / or /i.test(ab.effect) ? (ab.effect.match(/\{([WUBRGC])\}/g) || []).map((t) => t[1]) : [];
+    // « … in your commander's color identity » : les cinq couleurs ne sont jamais proposées (cf. Rules.manaColors)
+    const cols = R().manaColors ? R().manaColors(shim(), PID, ab.effect + ' ' + (R().info(DB, c) || {}).text || '') : (any ? ['W', 'U', 'B', 'R', 'G'] : []);
     if (ab.mana && cols.length > 1) {
       setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Quelle couleur ?' }, ...cols.map((col) => ({ label: COLOR_FR[col], html: `${manaTxt('{' + col + '}')} ${COLOR_FR[col]}`, fn: () => act({ type: 'activate', id, idx, x, color: col }) })),
         '-', { label: '✖ Annuler', fn: () => hideMenu() }]), 0); // rien n'est payé tant que la couleur n'est pas choisie

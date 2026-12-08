@@ -6165,5 +6165,33 @@ t('Poser une carte depuis la main : rangée du type', () => {
   return true;
 });
 
+// 408. Tour de commandant : les cinq couleurs ne reviennent pas quand le commandant est en jeu
+t('Tour de commandant : identité respectée avec le commandant en jeu (drapeau ou deck)', () => {
+  const AB = "Add one mana of any color in your commander's color identity";
+  const dbC = Object.assign({}, db, {
+    towerC: { key: 'towerC', name: 'Command Tower', type: 'Land', text: "{T}: Add one mana of any color in your commander's color identity." },
+    kujaC: { key: 'kujaC', name: 'Kuja, Genome Sorcerer', type: 'Legendary Creature — Human Wizard', cost: '{2}{B}{R}', cmc: 4, power: '3', toughness: '3', text: 'x' }
+  });
+  const mk = () => { const o = H.game(dbC); o.phase = 'game'; o.turn = { pid: 'A', n: 3, step: 'main1' }; o.prio = { pid: 'A', passed: [] }; return o; };
+  // a) drapeau de commandant, en jeu
+  let s = mk(); const k = H.add(s, 'A', 'kujaC', 'battlefield'); s.cards[k].isCmd = true;
+  let tw = H.add(s, 'A', 'towerC', 'battlefield'); s.cards[tw].sick = false;
+  let u = JSON.stringify(MT.Rules.manaUnits(s, s.cards[tw]));
+  if (u !== '[["B","R"]]') return 'en jeu : produit ' + u;
+  if (JSON.stringify(MT.Rules.manaColors(s, 'A', AB)) !== '["B","R"]') return 'menu des couleurs non filtré (en jeu)';
+  // b) en jeu sans drapeau, mais déclaré commandant dans le deck
+  s = mk(); s.players.A.deck = { name: 'D', cards: [{ key: 'kujaC', n: 1, cmd: true }], main: [] };
+  H.add(s, 'A', 'kujaC', 'battlefield');
+  tw = H.add(s, 'A', 'towerC', 'battlefield'); s.cards[tw].sick = false;
+  u = JSON.stringify(MT.Rules.manaUnits(s, s.cards[tw]));
+  if (u !== '[["B","R"]]') return 'sans drapeau : produit ' + u;
+  if (JSON.stringify(MT.Rules.manaColors(s, 'A', AB)) !== '["B","R"]') return 'menu des couleurs non filtré (deck)';
+  // c) pas de commandant : les cinq couleurs restent proposées
+  s = mk(); tw = H.add(s, 'A', 'towerC', 'battlefield'); s.cards[tw].sick = false;
+  u = MT.Rules.manaColors(s, 'A', AB);
+  if (u.length !== 5) return 'sans commandant : ' + JSON.stringify(u) + ' au lieu des cinq couleurs';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
