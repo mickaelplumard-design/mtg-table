@@ -903,7 +903,8 @@
     for (const [fr, en, desc] of LEX) {
       if (!en || KW_SKIP.has(fr)) continue;
       const enMain = en.split(' / ')[0];
-      if (new RegExp('(^|[^A-Za-z])' + enMain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-z]|$)', 'i').test(text)) out.set(fr, { desc, granted: false });
+      // « connives » / « connived » doivent déclencher « Connive » : on tolère les formes verbales/pluriel
+      if (new RegExp('(^|[^A-Za-z])' + enMain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:s|es|d|ed|ing)?([^A-Za-z]|$)', 'i').test(text)) out.set(fr, { desc, granted: false });
     }
     if (c && V && V.cards[c.id]) { // sur le champ de bataille : mots-clés gagnés grâce à d'autres cartes
       let kw = {}; try { kw = R().kwOf(shim(), c) || {}; } catch (e) { kw = {}; }
