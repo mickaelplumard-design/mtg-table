@@ -883,6 +883,12 @@
       tag += costb;
     }
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || (where === 'hand' && canCycle(id)))) cls.push('playable');
+    // Ninjutsu utilisable maintenant : on le montre (surlignage + pastille), sinon le moment passe inaperçu
+    if (where === 'hand' && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan'
+      && (R().info(DB, c).rmods || []).some((m) => m && m.k === 'ninjutsu' && R().specialCheck(shim(), PID, id, 'ninjutsu').ok)) {
+      if (!cls.includes('playable')) cls.push('playable');
+      tag += '<span class="nin-badge" title="Ninjutsu possible maintenant : renvoie un attaquant non bloqué en main">🥷</span>';
+    }
     // Surbrillance : carte face cachée sous mon contrôle que je peux retourner face visible
     if (where === 'bf' && d && c.faceDown && c.ctrl === PID && !cls.includes('playable')
       && /^(Morph|Megamorph|Disguise) \{/m.test(String(d.text || ''))) cls.push('playable');
@@ -1179,7 +1185,18 @@
     const cost = String(d.cost || '');
     if (/\{X\}/.test(cost) && opts.x == null && !/\bLand\b/.test(d.type || '')) { const x = askNum('Valeur de X ?', 1); if (x == null) return; opts.x = x; }
     const chk = R().castCheck(shim(), PID, id, opts);
-    if (!chk.ok && !shiftDown) { toast(chk.why + ' (maintiens Maj pour le faire quand même)'); return; }
+    if (!chk.ok && !shiftDown) {
+      // Carte injouable mais qui a une autre façon d'arriver : ninjutsu (Yuriko), prédire, cyclage…
+      // Le double-clic, geste naturel, ne doit pas se contenter d'un refus.
+      const sp = (R().info(DB, c).rmods || []).filter((m) => m && ['ninjutsu', 'foretell'].includes(m.k)
+        && R().specialCheck(shim(), PID, id, m.k).ok);
+      if (sp.length === 1) { act({ type: 'special', id, kind: sp[0].k }); return; }
+      if (sp.length > 1) {
+        setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, ...sp.map((m) => ({ label: m.k === 'ninjutsu' ? `🥷 Ninjutsu ${m.cost}` : `🔮 Prédire (${m.cost})`, fn: () => act({ type: 'special', id, kind: m.k }) }))]), 0);
+        return;
+      }
+      toast(chk.why + ' (maintiens Maj pour le faire quand même)'); return;
+    }
     // Kicker : si on peut aussi payer le coût de kicker, on demande
     const k0 = opts.kick == null && (R().info(DB, c).text || '').match(/^(Multikicker|Kicker|Offspring) ((?:\{[^}]+\})+)\s*(?:\(|$)/m);
     const km = k0 && { 1: k0[2], multi: k0[1] === 'Multikicker', lbl: k0[1] === 'Offspring' ? 'progéniture' : 'kicker' };
