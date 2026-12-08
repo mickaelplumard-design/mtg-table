@@ -684,10 +684,15 @@
     MT.Deck.prints(key).then((list) => { if (modal && modal.type === 'arts' && modal.key === key) { modal.list = list; renderModal(); } })
       .catch(() => { toast('Impossible de charger les illustrations (connexion à Scryfall ?).'); });
   }
+  // Jeton sans illustration en base : Scryfall fournit l'image du jeton par son nom anglais (Treasure, Clue, Soldier…)
+  function tokArt(c, d) {
+    if (!c || !(c.token || c.isToken) || !d || d.img || !d.name) return '';
+    return `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(String(d.name))}&format=image&version=normal`;
+  }
   function faceHTML(c, d) {
     if (c.hidden || !d) return '<div class="back"></div>';
     const art = artOf(c.owner, c.key);
-    const img = c.back || c.mdfcB ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img);
+    const img = c.back || c.mdfcB ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img || tokArt(c, d));
     if (img) return `<img src="${esc(img)}" alt="${esc(d.nameFr || d.name)}" loading="lazy" draggable="false">`;
     return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${esc(d.textFr || d.text || '')}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
   }
@@ -775,7 +780,8 @@
   }
   function cardHTML(id, where, extra) {
     const c = V.cards[id]; if (!c) return '';
-    const d = c.hidden ? null : DB[c.key];
+    // Une copie affiche la carte copiée (la carte d'origine reste visible au zoom)
+    const d = c.hidden ? null : (c.copyOf && DB[c.copyOf]) || DB[c.key];
     const cls = ['card']; if (extra && extra.cls) cls.push(extra.cls);
     if (where === 'bf' && c.tapped) cls.push('tapped');
     if (c.token) cls.push('token');
@@ -1687,7 +1693,9 @@
       return '?';
     };
     el.innerHTML = `<div class="sp-title">Pile (${st.length}) · le haut se résout en premier</div>` + st.slice().reverse().map((it, i) => {
-      const d0 = DB[it.key] || {}; const p = V.players[it.ctrl]; const mine = it.ctrl === PID;
+      // Copie : la pile parle de la carte copiée (nom, texte français), pas de la carte d'origine
+      const srcC = it.srcId ? V.cards[it.srcId] : (it.cardId ? V.cards[it.cardId] : null);
+      const d0 = (srcC && srcC.copyOf && DB[srcC.copyOf]) || DB[it.key] || {}; const p = V.players[it.ctrl]; const mine = it.ctrl === PID;
       const own = V.cards[it.cardId || it.srcId]; const art = artOf(own ? own.owner : it.ctrl, it.key);
       const d = art ? Object.assign({}, d0, { img: art.img }) : d0;
       const sel = targeting && targeting.list.some((x) => x.sid === it.sid);
@@ -1766,15 +1774,18 @@
     else if (myChoice() && myChoice().kind === 'order') {
       big = true; const ch = myChoice();
       h = `<div>⚡ Plusieurs capacités se déclenchent en même temps.<br><b>Clique-les dans l’ordre où tu veux qu’elles se résolvent</b> (la 1re cliquée se résout en premier).</div>
-        <div class="row pick-opts col">${ch.items.map((it) => { const k = ch.picked.indexOf(it.sid); return `<button ${k >= 0 ? 'disabled' : `data-order="${esc(it.sid)}"`} class="${k >= 0 ? 'primary' : ''}" data-key="${esc(it.key)}">${k >= 0 ? `<b>${k + 1}.</b> ` : ''}<b>${esc(cname(it.key))}</b> — ${esc(String(it.text).replace(/CARDNAME/g, '~').slice(0, 140))}</button>`; }).join('')}</div>`;
+        <div class="row pick-opts col">${ch.items.map((it) => { const k = ch.picked.indexOf(it.sid);
+          let tx = String(it.text); try { tx = R().frSentence(V, it.key, tx) || frAbil(tx); } catch (e) { tx = frAbil(tx); }
+          return `<button ${k >= 0 ? 'disabled' : `data-order="${esc(it.sid)}"`} class="${k >= 0 ? 'primary' : ''}" data-key="${esc(it.key)}">${k >= 0 ? `<b>${k + 1}.</b> ` : ''}<b>${esc(cname(it.key))}</b> — ${esc(tx.replace(/CARDNAME/g, '~').slice(0, 140))}</button>`; }).join('')}</div>`;
     } else if (myChoice() && myChoice().kind === 'pick') {
       big = true; const ch = myChoice();
-      if (ch.labels) {
-        // Choix portant sur des cartes : on montre l'image (comme les menus à options multiples)
+      // Choix portant sur des cartes (ou étiqueté) : on montre l'image, comme les menus à options multiples
+      const pickImg = (o) => { const cc = V.cards && V.cards[o]; const dd0 = cc ? (DB[cc.key] || null) : null; return dd0 ? (dd0.img || '') : ''; };
+      if (ch.labels || (ch.options || []).some(pickImg)) {
         const optHTML = (o, i) => {
-          const cc = V.cards && V.cards[o]; const dd0 = cc ? (DB[cc.key] || {}) : null;
-          const im = dd0 ? (dd0.img || '') : '';
-          return `<button data-pickv="${esc(o)}" class="${im ? 'mvopt' : ''}">${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${esc(ch.labels[i])}</span></button>`;
+          const im = pickImg(o);
+          const lab = ch.labels ? ch.labels[i] : (V.cards && V.cards[o] ? cname(V.cards[o].key) : String(o));
+          return `<button data-pickv="${esc(o)}" class="${im ? 'mvopt' : ''}">${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${esc(lab)}</span></button>`;
         };
         h = `<div>❓ ${esc(ch.q)}</div><div class="row pick-opts col">${ch.options.map(optHTML).join('')}</div>`;
       }
@@ -1920,12 +1931,21 @@
     previewKey = key; previewBack = !!back; previewOwner = owner;
     const d = DB[key];
     const art = owner ? artOf(owner, key) : null;
-    const img = back ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img);
+    const img = back ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img || tokArt({ token: /^Token\b/.test(String(d.type || '')) }, d));
     const wantTr = trLang() === 'fr'; // traduction auto UNIQUEMENT si on la demande (bouton FR)
     const tr = wantTr ? trOf(d) : null, showTr = !!tr;
     const trBtn = needsTr(d) ? `<div class="trbar"><span class="muted">${showTr ? '🌐 Traduction automatique (pas de version française officielle)' : (wantTr ? '🌐 Traduction en cours…' : 'Texte officiel en anglais')}</span>${(showTr || !wantTr) ? `<button class="small" id="trToggle">${showTr ? '🇬🇧 Voir en anglais' : '🇫🇷 Voir en français'}</button>` : ''}</div>` : '';
+    // Copie sur le champ de bataille : on montre aussi la carte copiée
+    let copyInfo = '';
+    try {
+      const cc = Object.keys(V.cards || {}).map((x) => V.cards[x]).find((x) => x && x.key === key && x.copyOf && DB[x.copyOf]);
+      if (cc) {
+        const od = DB[cc.copyOf]; const a2 = artOf(cc.owner, cc.copyOf) || {}; const oi = a2.img || od.img || '';
+        copyInfo = `<div class="copyinfo"><div class="muted">🪞 Copie de</div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(od.nameFr || od.name)}</div></div>`;
+      }
+    } catch (e) { copyInfo = ''; }
     $('#preview').innerHTML = `${img ? `<img src="${esc(img)}" alt="">` : ''}
-      <div class="pname">${esc(d.nameFr || d.name)}${d.nameFr && d.nameFr !== d.name ? ` <span class="muted">(${esc(d.name)})</span>` : ''}</div>
+      <div class="pname">${esc(d.nameFr || d.name)}${d.nameFr && d.nameFr !== d.name ? ` <span class="muted">(${esc(d.name)})</span>` : ''}</div>${copyInfo}
       ${d.imgBack ? `<button class="small" id="flipPrev">Voir l’autre face</button>` : ''}${trBtn}
       <div class="ptext">${showTr ? esc(d.typeFr || d.type || '') + '\n' + esc(tr.x) : esc(d.typeFr || d.type || '') + '\n' + esc(d.textFr || d.text || '')}</div>${markersInfo(key)}${autoInfo(key, back)}`;
     const b = $('#flipPrev'); if (b) b.onclick = () => showPreview(key, !previewBack, owner);

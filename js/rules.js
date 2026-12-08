@@ -2685,8 +2685,14 @@
       const tAll = String(i.text || '') + ' ' + vtg0;
       // « TargetType$ Spell » du script : le texte peut être en français (« Contrecarrez un sort ciblé »)
       // Proximité exigée : « Whenever you cast a creature spell » (Champions of the Perfect) ne cible rien
-      const onlySpell = /^Spell$/i.test(ttype) || (/\btarget\b[^.]*\bspell\b/i.test(tAll) && !/\btarget\b[^.]*\bability\b/i.test(tAll));
-      const wantAbil = !onlySpell && (/^Ability$/i.test(ttype) || /\btarget\b[^.]*\bability\b/i.test(tAll));
+      let onlySpell = /^Spell$/i.test(ttype) || (/\btarget\b[^.]*\bspell\b/i.test(tAll) && !/\btarget\b[^.]*\bability\b/i.test(tAll));
+      let wantAbil = !onlySpell && (/^Ability$/i.test(ttype) || /\btarget\b[^.]*\bability\b/i.test(tAll));
+      // Repli sur le texte seul : script absent ou carte avec plusieurs capacités (le contresort restait jouable pile vide)
+      if (!onlySpell && !wantAbil) {
+        const tx0 = String(i.text || '').trim();
+        if (/^(?:contrecarrez|counter target)\b[^.]*\b(?:sort|spell)\b/i.test(tx0) && !/\b(?:capacité|ability)\b/i.test(tx0)) onlySpell = true;
+        else if (/^(?:contrecarrez|counter target)\b[^.]*\b(?:capacité|ability)\b/i.test(tx0)) wantAbil = true;
+      }
       if ((onlySpell || wantAbil) && !/\bup to\b/i.test(tAll) && !/\bor (?:permanent|creature|artifact|enchantment|land|player|planeswalker)\b/i.test(tAll)) {
         const has = (s.stack || []).some((o) => o.cardId !== id && (onlySpell ? o.kind === 'spell' : true));
         if (!has) return { ok: false, why: onlySpell ? 'Il n’y a aucun sort à cibler.' : 'Il n’y a aucune capacité à cibler.' };
