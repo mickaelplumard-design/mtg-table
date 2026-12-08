@@ -2,6 +2,7 @@
 (function () {
   const MT = (window.MT = window.MT || {});
   MT.LEXICON = [
+    ['Absorption', 'Absorb', 'Absorption N : si une source devait infliger des blessures à cette créature, préviens-en N.', 'kw'],
     ['Récupération', 'Scavenge', 'Récupération {N} : exile cette carte de ton cimetière et paie {N} : mets un nombre de marqueurs +1/+1 égal à sa force sur une créature ciblée.', 'kw'],
     ['Fourrager', 'Forage', 'Exile trois cartes de ton cimetière ou sacrifie une nourriture.', 'action'],
     ['Endurer', 'Endure', 'Endurer N : mets N marqueurs +1/+1 sur cette créature, ou crée un jeton de créature Esprit N/N blanche.', 'action'],

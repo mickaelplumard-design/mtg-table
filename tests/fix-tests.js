@@ -5175,7 +5175,7 @@ t('Tante Ool : un +1/+1 ne déclenche pas la perte de vie', () => {
 });
 
 // 357. Lexique : intégrité des données (pas de doublon, catégorie valide, définition présente)
-t('Lexique : 228 termes, sans doublon ni définition vide', () => {
+t('Lexique : plus de 240 termes, sans doublon ni définition vide', () => {
   const L = MT.LEXICON || [];
   if (L.length < 200) return 'lexique trop court : ' + L.length;
   const cats = new Set(['kw', 'action', 'word', 'concept']);
@@ -5208,6 +5208,24 @@ t('Homonyme Initiative : frappe en premier ≠ donjon', () => {
   if (a.some((x) => /Undercity/i.test(x))) return 'first strike affiche le donjon';
   if (!b.some((x) => /Undercity/i.test(x))) return 'donjon non détecté : ' + b.join(', ');
   return true;
+});
+
+// 360. Absorption N (Lymph Sliver) : la statique Forge est lue et les blessures sont prévenues
+t('Lymph Sliver : absorption 1 prévient 1 blessure', () => {
+  const db2 = Object.assign({}, db, {
+    tlymph: { key: 'tlymph', name: 'Lymph Sliver', type: 'Creature — Sliver', cost: '{4}{W}', cmc: 5, power: '3', toughness: '3',
+      text: 'All Sliver creatures have absorb 1 (If a source would deal damage to this creature, prevent 1 of that damage.)',
+      forge: 'S:Mode$ Continuous | Affected$ Creature.Sliver | AddKeyword$ Absorb:1 | Description$ All Sliver creatures have absorb 1.' },
+    tbeast: { key: 'tbeast', name: 'Test Beast', type: 'Creature — Sliver', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+  });
+  const s = H.game(db2); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const lys = H.add(s, 'A', 'tlymph', 'battlefield');
+  const beast = H.add(s, 'A', 'tbeast', 'battlefield');
+  const kw = MT.Rules.kwOf(s, s.cards[lys]) || {};
+  if (!Object.keys(kw).some((k) => /^absorb:1$/.test(k))) return 'la statique AddKeyword$ Absorb:1 n’est pas lue';
+  if (MT.Rules.absorbOf(s, s.cards[lys]) !== 1) return 'absorption = ' + MT.Rules.absorbOf(s, s.cards[lys]);
+  MT.Rules.dealDamage(s, s.cards[beast], 'A', { id: lys }, 3, false);
+  return s.cards[lys].damage === 2 ? true : 'blessures marquées : ' + s.cards[lys].damage + ' (attendu 2)';
 });
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);

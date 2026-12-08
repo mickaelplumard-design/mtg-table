@@ -650,6 +650,7 @@
     if (/^Ward$/i.test(k)) return 'ward';
     if ((m = k.match(/^Protection(?::| from )(White|Blue|Black|Red|Green)$/i))) return 'pro:' + FG_COL[m[1].toLowerCase()];
     if ((m = k.match(/^Landwalk:(Plains|Island|Swamp|Mountain|Forest|Desert)$/i))) return 'walk:' + m[1].toLowerCase();
+    if ((m = k.match(/^Absorb:(\d+)$/i))) return 'absorb:' + m[1]; // Lymph Sliver
     if ((m = k.match(/^Protection:([A-Z][a-z]+)(?::[a-z ]+)?$/)) && proType(m[1])) return 'pro:' + proType(m[1]); // Protection:Assassin, Protection:Instant:instants
     return null; }
   // Mot-clé déclencheur accordé (« have afflict 3 », « have poisonous 1 ») : ligne de mot-clé relue par kwRules / parseTriggers
@@ -1683,6 +1684,14 @@
   function giveProt(c, cols, perm) { const add = {}; for (const x of cols) if (x) add['pro:' + x] = true; if (perm) c.permKw = Object.assign({}, c.permKw, add); else c.kwTemp = Object.assign({}, c.kwTemp, add); }
   // Détacher un équipement / une aura de son porteur (Akiri, « unattach »)
   function ldetach(s, pid, c) { if (!c) return; const host = c.attachedTo && s.cards[c.attachedTo]; c.attachedTo = null; L(s, pid, `§0 est détaché${host ? ' de §1' : ''}.`, host ? [c.key, host.key] : [c.key]); }
+  // Absorption N (Lymph Sliver) : nombre de blessures prévenues
+  function absorbOf(s, c) {
+    let n = 0; const kw = (c && c.id ? kwOf(s, c) : {}) || {};
+    for (const k in kw) { const m = /^absorb:(\d+)$/.exec(k); if (m) n += +m[1]; }
+    if (n) return n; // mot-clé posé par une statique : source de vérité
+    for (const m of String(c && (s.db[c.key] || {}).text || '').matchAll(/\babsorb (\d+)/gi)) n += +m[1];
+    return n;
+  }
   function kwOf(s, c) {
     const lk = {}; for (const m of c.lmods || []) for (const k of m.kw || []) lk[k] = true;
     // Mots-clés accordés par une statique de texte (équipement, aura) : lus via fx(); FX_IN évite la récursion
@@ -3309,6 +3318,10 @@
       if (pre) { L(s, tc0.ctrl, `Les blessures infligées à §0 sont prévenues (Caduceus).`, [tc0.key]); return prev(); }
     }
     if (!noPrev && tgt.id && src && protects(s, s.cards[tgt.id], src)) { L(s, srcCtrl, `§1 a la protection : les blessures de §0 sont prévenues.`, [src.key, s.cards[tgt.id].key]); return prev(); }
+    if (!noPrev && tgt.id && s.cards[tgt.id]) { // Absorption N : prévient N blessures
+      const ab = absorbOf(s, s.cards[tgt.id]);
+      if (ab > 0) { const k = Math.min(ab, n); n -= k; L(s, srcCtrl, `🛡 Absorption : ${k} blessure(s) prévenue(s) sur §0.`, [s.cards[tgt.id].key]); if (n <= 0) return prev(); }
+    }
     const kw = src ? kwOf(s, src) : {}; let excess = 0;
     if (tgt.pid) {
       const p = s.players[tgt.pid]; if (!p) return 0; if (n > 0 && s.turn) p.dmgT = s.turn.n;
@@ -11072,7 +11085,7 @@
     }
     return null;
   }
-  MT.Rules = { sba, isType: (s, c, t) => isType(s.db, c, t), drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
+  MT.Rules = { dealDamage, absorbOf, sba, isType: (s, c, t) => isType(s.db, c, t), drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
       const k = fgRepls(s, 'draw').filter(([o, , rp]) => rp.more && o.ctrl === pid && !(rp.nf && first)).length; return k ? 2 ** k - 1 : 0; },
     drawRep: (s, pid) => { // 614.11 : la pioche est remplacée (le joueur choisirait l'ordre ; le premier remplacement s'applique)
       // Dredge : « if you would draw a card, you may mill N cards instead… » (Dakmor Salvage)
