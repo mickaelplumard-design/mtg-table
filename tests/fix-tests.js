@@ -5697,5 +5697,20 @@ t('Règle des légendes : le contrôleur choisit le légendaire qu’il garde', 
   return true;
 });
 
+// 386. Une copie qui quitte le champ de bataille redevient la carte d'origine
+t('Copie : en mourant, la carte reprend son identité (pas de doublon au cimetière)', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const a = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[b].copyOf = k('Grizzly Bears');
+  // On la tue par des blessures : même chemin que le moteur (St().moveCard)
+  MT.Rules.dealDamage(s, s.cards[a], 'A', s.cards[b], 5, false);
+  MT.Rules.sba(s);
+  if (s.cards[b].copyOf) return 'la copie garde copyOf au cimetière';
+  const gyKey = s.cards[b].key;
+  if (gyKey !== s.cards[a].key) return 'la carte au cimetière devrait être la carte d’origine';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

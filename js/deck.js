@@ -414,7 +414,10 @@
       const prev = byArt.get(art);
       if (!prev || (prev.lang !== 'fr' && c.lang === 'fr')) byArt.set(art, c);
     }
-    return [...byArt.values()].map((c) => { const [img, imgBack] = faceImgs(c); return { img, imgBack, set: c.set_name, lang: c.lang, artist: c.artist, year: (c.released_at || '').slice(0, 4) }; });
+    // Les illustrations françaises d'abord (l'utilisateur tourne avec ← → : la 1re doit être la version FR)
+    return [...byArt.values()]
+      .sort((a, b) => (b.lang === 'fr') - (a.lang === 'fr') || String(b.released_at || '').localeCompare(String(a.released_at || '')))
+      .map((c) => { const [img, imgBack] = faceImgs(c); return { img, imgBack, set: c.set_name, lang: c.lang, artist: c.artist, year: (c.released_at || '').slice(0, 4) }; });
   }
 
   // Noms français des jetons courants (Scryfall n'a presque pas de jetons en français)

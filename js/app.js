@@ -780,8 +780,8 @@
   }
   function cardHTML(id, where, extra) {
     const c = V.cards[id]; if (!c) return '';
-    // Une copie affiche la carte copiée (la carte d'origine reste visible au zoom)
-    const d = c.hidden ? null : (c.copyOf && DB[c.copyOf]) || DB[c.key];
+    // Une copie affiche la carte copiée (la carte d'origine reste visible au zoom), seulement en jeu
+    const d = c.hidden ? null : (where === 'bf' && c.copyOf && DB[c.copyOf]) || DB[c.key];
     const cls = ['card']; if (extra && extra.cls) cls.push(extra.cls);
     if (where === 'bf' && c.tapped) cls.push('tapped');
     if (c.token) cls.push('token');

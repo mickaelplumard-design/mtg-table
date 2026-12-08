@@ -7966,7 +7966,15 @@
     const en = d.text.split('\n').map(strip), fr = d.textFr.split('\n').map(strip);
     if (en.length !== fr.length) return null;
     const nm = d.name ? d.name.split(' // ')[0] : '';
-    const nrm = (t) => t.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    // Le texte Oracle récent dit « this creature » là où le script Forge dit « CARDNAME » : on ramène
+    // les deux formes, et le nom de la carte, à un même jeton avant de comparer.
+    const nmRe = nm ? new RegExp('\\b' + nm.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim() + '\\b', 'g') : null;
+    const nrm = (t) => {
+      let x = String(t).toLowerCase().replace(/\bcardname\b/g, 'selfref')
+        .replace(/\bthis (?:creature|permanent|artifact|enchantment|land|spell|card|vehicle)\b/g, 'selfref');
+      if (nmRe) x = x.replace(nmRe, 'selfref');
+      return x.replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    };
     const target = nrm(sent.replace(/CARDNAME/g, nm));
     for (let i = 0; i < en.length; i++) {
       const ss = en[i].split(/(?<=\.)\s+/); const j = ss.findIndex((x) => { const a = nrm(x); return a && (a.includes(target) || target.includes(a)); });
