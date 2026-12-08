@@ -807,11 +807,9 @@
       if (minus) bits.push(`marqueurs -1/-1 : ${minus}`);
       for (const k in ct) if (k !== '+1/+1' && k !== '-1/-1' && ct[k]) bits.push(`marqueur ${k} : ${ct[k]}`);
       if (c.damage) bits.push(`blessures marquées : ${c.damage}`);
-      const kwl = (MT.LEX_MATCH ? MT.LEX_MATCH(d.text || '', d.textFr || '', 6) : []).filter((e) => e.cat !== 'concept');
-      if (bits.length || kwl.length || c.tapped) {
-        if (kwl.length) bits.push(kwl.map((e) => `${e.fr} : ${e.desc}`).join(' · '));
-        ttl = `${d.nameFr || d.name}${c.tapped ? ' (engagée)' : ''}${bits.length ? ' — ' + bits.join(' · ') : ''}`;
-      }
+      // Pas d'explication des mots-clés ici : ils ont déjà leurs bulles dans le panneau de droite,
+      // et l'infobulle native venait se superposer au texte de la carte. On ne garde que les marqueurs.
+      if (bits.length) ttl = `${d.nameFr || d.name}${c.tapped ? ' (engagée)' : ''} — ${bits.join(' · ')}`;
     }
     let style = '';
     if (where === 'bf') {
