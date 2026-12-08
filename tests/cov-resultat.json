@@ -1,266 +1,812 @@
 {
  "res": {
   "decks": 25,
-  "cardsInDecks": 1747,
-  "okInDecks": 1724,
-  "pct": 98.7,
-  "uniq": 1073,
-  "uniqOk": 1050,
-  "pctUniq": 97.9,
-  "issues": 36
+  "cardsInDecks": 1905,
+  "okInDecks": 1829,
+  "pct": 96,
+  "uniq": 1220,
+  "uniqOk": 1148,
+  "pctUniq": 94.1,
+  "issues": 114
  },
  "list": [
   {
-   "k": "M repeat this process any number of times",
+   "k": "O Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature ",
    "decks": 1,
-   "cards": "Ad Nauseam",
-   "nCards": 1,
-   "ex": "M repeat this process any number of times"
+   "cards": "Arcane Adaptation | Leyline of Transformation",
+   "nCards": 2,
+   "ex": "O Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield."
   },
   {
-   "k": "M exile cards from the top of your library until you exile cards with total mana value N or greater",
+   "k": "O If a land is tapped for N or more mana, it produces {C} instead of any other type and amount.",
    "decks": 1,
-   "cards": "Improvisation Capstone",
+   "cards": "Damping Sphere",
    "nCards": 1,
-   "ex": "M exile cards from the top of your library until you exile cards with total mana value 4 or greater"
+   "ex": "O If a land is tapped for two or more mana, it produces {C} instead of any other type and amount."
   },
   {
-   "k": "M paradigm",
+   "k": "O Each spell a player casts costs {C} more to cast for each other spell that player has cast this turn.",
    "decks": 1,
-   "cards": "Improvisation Capstone",
+   "cards": "Damping Sphere",
    "nCards": 1,
-   "ex": "M paradigm"
+   "ex": "O Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn."
   },
   {
-   "k": "O CARDNAME gets +N/+N for each unspent mana you have.",
+   "k": "M [capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first",
    "decks": 1,
-   "cards": "Omnath, Locus of the Void",
+   "cards": "Helm of Obedience",
    "nCards": 1,
-   "ex": "O CARDNAME gets +1/+1 for each unspent mana you have."
+   "ex": "M [capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first"
   },
   {
-   "k": "O If you would lose unspent mana, that mana becomes colorless instead.",
+   "k": "M [capacité] if N or more creature cards were put into that graveyard this way, sacrifice CARDNAME",
    "decks": 1,
-   "cards": "Omnath, Locus of the Void",
+   "cards": "Helm of Obedience",
    "nCards": 1,
-   "ex": "O If you would lose unspent mana, that mana becomes colorless instead."
+   "ex": "M [capacité] if one or more creature cards were put into that graveyard this way, sacrifice CARDNAME"
   },
   {
-   "k": "O As CARDNAME enters, choose a card type.",
+   "k": "M [capacité] put N of them onto the battlefield under your control",
    "decks": 1,
-   "cards": "Serra's Emissary",
+   "cards": "Helm of Obedience",
    "nCards": 1,
-   "ex": "O As CARDNAME enters, choose a card type."
+   "ex": "M [capacité] put one of them onto the battlefield under your control"
   },
   {
-   "k": "M [déclencheur] if this is the first time this ability has resolved this turn, reveal cards from the top of your library until you reveal a ",
+   "k": "M [capacité] X can't be N",
    "decks": 1,
-   "cards": "Nissa, Leyline Tamer",
+   "cards": "Helm of Obedience",
    "nCards": 1,
-   "ex": "M [déclencheur] if this is the first time this ability has resolved this turn, reveal cards from the top of your library until you reveal a creature card"
+   "ex": "M [capacité] X can't be 0"
   },
   {
-   "k": "M [déclencheur] put that card onto the battlefield and the rest on the bottom of your library in a random order",
+   "k": "O As CARDNAME enters, choose a card name.",
    "decks": 1,
-   "cards": "Nissa, Leyline Tamer",
+   "cards": "Pithing Needle",
    "nCards": 1,
-   "ex": "M [déclencheur] put that card onto the battlefield and the rest on the bottom of your library in a random order"
+   "ex": "O As CARDNAME enters, choose a card name."
   },
   {
-   "k": "M [déclencheur] empower Jace N",
+   "k": "O Activated abilities of sources with the chosen name can't be activated unless they're mana abilities.",
    "decks": 1,
-   "cards": "Way of the Necromancer",
+   "cards": "Pithing Needle",
    "nCards": 1,
-   "ex": "M [déclencheur] empower Jace 2"
+   "ex": "O Activated abilities of sources with the chosen name can't be activated unless they're mana abilities."
   },
   {
-   "k": "M [déclencheur] put a loyalty counter on each planeswalker you control",
+   "k": "M [déclencheur] that player taps an untapped artifact, creature, or land they control for each fade counter on CARDNAME",
    "decks": 1,
-   "cards": "Way of the Necromancer",
+   "cards": "Tangle Wire",
    "nCards": 1,
-   "ex": "M [déclencheur] put a loyalty counter on each planeswalker you control"
+   "ex": "M [déclencheur] that player taps an untapped artifact, creature, or land they control for each fade counter on CARDNAME"
   },
   {
-   "k": "M [capacité] he deals damage equal to that Equipment's mana value divided as you choose among N, N, or N targets",
+   "k": "O Fading N",
    "decks": 1,
-   "cards": "Captain America, First Avenger",
+   "cards": "Tangle Wire",
    "nCards": 1,
-   "ex": "M [capacité] he deals damage equal to that Equipment's mana value divided as you choose among one, two, or three targets"
+   "ex": "O Fading 4"
   },
   {
-   "k": "O ... Catch — At the beginning of combat on your turn, attach up to N target Equipment you control to CARDNAME.",
+   "k": "O If a player would draw a card except the first N they draw in each of their draw steps, that player discards a card instead. If the player",
    "decks": 1,
-   "cards": "Captain America, First Avenger",
+   "cards": "Chains of Mephistopheles",
    "nCards": 1,
-   "ex": "O ... Catch — At the beginning of combat on your turn, attach up to one target Equipment you control to CARDNAME."
+   "ex": "O If a player would draw a card except the first one they draw in each of their draw steps, that player discards a card instead. If the player discards a card this way, they draw a card. If the player doesn't discard a card this way, they mill a card."
   },
   {
-   "k": "M fuse",
+   "k": "M [déclencheur] draw a card for each graveyard with N or more cards in it",
    "decks": 1,
-   "cards": "Wear // Tear",
+   "cards": "The Master of Lake-town",
    "nCards": 1,
-   "ex": "M fuse"
+   "ex": "M [déclencheur] draw a card for each graveyard with seven or more cards in it"
   },
   {
-   "k": "M [déclencheur] if no other creatures are attacking that player, choose N —",
+   "k": "M look at target opponent's hand",
    "decks": 1,
-   "cards": "Jin Sakai, Ghost of Tsushima",
+   "cards": "Word of Command",
    "nCards": 1,
-   "ex": "M [déclencheur] if no other creatures are attacking that player, choose one —"
+   "ex": "M look at target opponent's hand"
   },
   {
-   "k": "M [déclencheur] if there are N or more chorus counters on CARDNAME, you may cast the discarded card without paying its mana cost",
+   "k": "M choose a card from it",
    "decks": 1,
-   "cards": "Malcolm, Alluring Scoundrel",
+   "cards": "Word of Command",
    "nCards": 1,
-   "ex": "M [déclencheur] if there are four or more chorus counters on CARDNAME, you may cast the discarded card without paying its mana cost"
+   "ex": "M choose a card from it"
   },
   {
-   "k": "M [déclencheur] for each other opponent, create a token that's a copy of CARDNAME tapped and attacking that player, except it isn't legendar",
+   "k": "M you control that player until CARDNAME finishes resolving",
    "decks": 1,
-   "cards": "Shredder, Shadow Master",
+   "cards": "Word of Command",
    "nCards": 1,
-   "ex": "M [déclencheur] for each other opponent, create a token that's a copy of CARDNAME tapped and attacking that player, except it isn't legendary"
+   "ex": "M you control that player until CARDNAME finishes resolving"
   },
   {
-   "k": "M [déclencheur] sacrifice those tokens at end of combat",
+   "k": "M the player plays that card if able",
    "decks": 1,
-   "cards": "Shredder, Shadow Master",
+   "cards": "Word of Command",
    "nCards": 1,
-   "ex": "M [déclencheur] sacrifice those tokens at end of combat"
+   "ex": "M the player plays that card if able"
   },
   {
-   "k": "M [déclencheur] return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creatur",
+   "k": "M while doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is sp",
    "decks": 1,
-   "cards": "Mantle of the Ancients",
+   "cards": "Word of Command",
    "nCards": 1,
-   "ex": "M [déclencheur] return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creature"
+   "ex": "M while doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and/or to play that card"
   },
   {
-   "k": "M put N of them into your hand, put N of them on the bottom of your library",
+   "k": "M if the chosen card is cast as a spell, you control the player while that spell is resolving",
    "decks": 1,
-   "cards": "Expressive Iteration",
+   "cards": "Word of Command",
    "nCards": 1,
-   "ex": "M put one of them into your hand, put one of them on the bottom of your library"
+   "ex": "M if the chosen card is cast as a spell, you control the player while that spell is resolving"
   },
   {
-   "k": "M exile N of them",
+   "k": "M [déclencheur] sacrifice another creature or artifact",
    "decks": 1,
-   "cards": "Expressive Iteration",
+   "cards": "Khan, Vengeful Heart",
    "nCards": 1,
-   "ex": "M exile one of them"
+   "ex": "M [déclencheur] sacrifice another creature or artifact"
   },
   {
-   "k": "O Spells you cast have ripple N.",
+   "k": "O Creatures your opponents control lose infect.",
    "decks": 1,
-   "cards": "Thrumming Stone",
+   "cards": "Melira, Sylvok Outcast",
    "nCards": 1,
-   "ex": "O Spells you cast have ripple 4."
+   "ex": "O Creatures your opponents control lose infect."
   },
   {
-   "k": "M [capacité] each player",
+   "k": "M that player may copy CARDNAME and may choose a new target for that copy",
    "decks": 1,
-   "cards": "Crypt Rats",
+   "cards": "Chain of Smog",
    "nCards": 1,
-   "ex": "M [capacité] each player"
+   "ex": "M that player may copy CARDNAME and may choose a new target for that copy"
   },
   {
-   "k": "M [capacité] spend only black mana on X",
+   "k": "M sneak {C}{C}",
    "decks": 1,
-   "cards": "Crypt Rats",
+   "cards": "Raphael's Technique",
    "nCards": 1,
-   "ex": "M [capacité] spend only black mana on X"
+   "ex": "M sneak {2}{R}"
   },
   {
-   "k": "M [déclencheur] if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with CARDNAME.\" Put target cr",
+   "k": "M each player may discard their hand",
    "decks": 1,
-   "cards": "Necromancy",
+   "cards": "Raphael's Technique",
    "nCards": 1,
-   "ex": "M [déclencheur] if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with CARDNAME.\" Put target creature card from a graveyard onto the battlefield under your control and attach CARDNAME to it"
+   "ex": "M each player may discard their hand"
   },
   {
-   "k": "O You may cast CARDNAME as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent i",
+   "k": "M [déclencheur] each player may put N +N/+N counters on a creature they control",
    "decks": 1,
-   "cards": "Necromancy",
+   "cards": "Agitator Ant",
    "nCards": 1,
-   "ex": "O You may cast CARDNAME as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step."
+   "ex": "M [déclencheur] each player may put two +1/+1 counters on a creature they control"
   },
   {
-   "k": "O As long as CARDNAME is paired with another creature, each of those creatures has \"When CARDNAME dies, draw cards equal to its power.\"",
+   "k": "M [déclencheur] goad each creature that had counters put on it this way",
    "decks": 1,
-   "cards": "Doom Weaver",
+   "cards": "Agitator Ant",
    "nCards": 1,
-   "ex": "O As long as CARDNAME is paired with another creature, each of those creatures has \"When CARDNAME dies, draw cards equal to its power.\""
+   "ex": "M [déclencheur] goad each creature that had counters put on it this way"
   },
   {
-   "k": "M choose target creature you control",
+   "k": "M [déclencheur] until end of combat, you don't lose this mana as steps end",
    "decks": 1,
-   "cards": "Hunter's Insight",
+   "cards": "Avatar Roku, Firebender",
    "nCards": 1,
-   "ex": "M choose target creature you control"
+   "ex": "M [déclencheur] until end of combat, you don't lose this mana as steps end"
   },
   {
-   "k": "M whenever that creature deals combat damage to a player or planeswalker this turn, draw that many cards",
+   "k": "M [déclencheur] discard any number of cards",
    "decks": 1,
-   "cards": "Hunter's Insight",
+   "cards": "Neheb, Dreadhorde Champion",
    "nCards": 1,
-   "ex": "M whenever that creature deals combat damage to a player or planeswalker this turn, draw that many cards"
+   "ex": "M [déclencheur] discard any number of cards"
   },
   {
-   "k": "M incubate X, where X is the number of creatures exiled this way",
+   "k": "M each opponent chooses fame or fortune",
    "decks": 1,
-   "cards": "Sunfall",
+   "cards": "Seize the Spotlight",
    "nCards": 1,
-   "ex": "M incubate X, where X is the number of creatures exiled this way"
+   "ex": "M each opponent chooses fame or fortune"
   },
   {
-   "k": "M [déclencheur] if it's attacking, create a token that's a copy of another target attacking creature",
+   "k": "M for each player who chose fame, gain control of a creature that player controls until end of turn",
    "decks": 1,
-   "cards": "Thousand-Faced Shadow",
+   "cards": "Seize the Spotlight",
    "nCards": 1,
-   "ex": "M [déclencheur] if it's attacking, create a token that's a copy of another target attacking creature"
+   "ex": "M for each player who chose fame, gain control of a creature that player controls until end of turn"
   },
   {
-   "k": "M [déclencheur] the token enters tapped and attacking",
+   "k": "M untap those creatures and they gain haste until end of turn",
    "decks": 1,
-   "cards": "Thousand-Faced Shadow",
+   "cards": "Seize the Spotlight",
    "nCards": 1,
-   "ex": "M [déclencheur] the token enters tapped and attacking"
+   "ex": "M untap those creatures and they gain haste until end of turn"
   },
   {
-   "k": "M [déclencheur] return it to the battlefield face down under its owner's control",
+   "k": "M for each player who chose fortune, you draw a card and create a Treasure token",
    "decks": 1,
-   "cards": "Yedora, Grave Gardener",
+   "cards": "Seize the Spotlight",
    "nCards": 1,
-   "ex": "M [déclencheur] return it to the battlefield face down under its owner's control"
+   "ex": "M for each player who chose fortune, you draw a card and create a Treasure token"
   },
   {
-   "k": "M [déclencheur] it's a Forest land",
+   "k": "M each player secretly chooses a number N or greater",
    "decks": 1,
-   "cards": "Yedora, Grave Gardener",
+   "cards": "Wheel of Misfortune",
    "nCards": 1,
-   "ex": "M [déclencheur] it's a Forest land"
+   "ex": "M each player secretly chooses a number 0 or greater"
   },
   {
-   "k": "M [déclencheur] cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it ",
+   "k": "M all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way",
    "decks": 1,
-   "cards": "Walk-In Closet // Forgotten Cellar",
+   "cards": "Wheel of Misfortune",
    "nCards": 1,
-   "ex": "M [déclencheur] cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it instead"
+   "ex": "M all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way"
   },
   {
-   "k": "M [déclencheur] at the beginning of that combat, untap all creatures you control",
+   "k": "M CARDNAME deals damage equal to the highest number to each player who chose that number",
    "decks": 1,
-   "cards": "Moraug, Fury of Akoum",
+   "cards": "Wheel of Misfortune",
    "nCards": 1,
-   "ex": "M [déclencheur] at the beginning of that combat, untap all creatures you control"
+   "ex": "M CARDNAME deals damage equal to the highest number to each player who chose that number"
   },
   {
-   "k": "O Each creature you control gets +N/+N for each time it has attacked this turn.",
+   "k": "M each player who didn't choose the lowest number discards their hand",
    "decks": 1,
-   "cards": "Moraug, Fury of Akoum",
+   "cards": "Wheel of Misfortune",
    "nCards": 1,
-   "ex": "O Each creature you control gets +1/+0 for each time it has attacked this turn."
+   "ex": "M each player who didn't choose the lowest number discards their hand"
+  },
+  {
+   "k": "M [déclencheur] CARDNAME deals that much damage to that creature's controller",
+   "decks": 1,
+   "cards": "Repercussion",
+   "nCards": 1,
+   "ex": "M [déclencheur] CARDNAME deals that much damage to that creature's controller"
+  },
+  {
+   "k": "M [déclencheur] if you control at least N other Mountains, you may have CARDNAME deal N damage to any target",
+   "decks": 1,
+   "cards": "Valakut, the Molten Pinnacle",
+   "nCards": 1,
+   "ex": "M [déclencheur] if you control at least five other Mountains, you may have CARDNAME deal 3 damage to any target"
+  },
+  {
+   "k": "M [capacité] harness CARDNAME",
+   "decks": 1,
+   "cards": "The Soul Stone",
+   "nCards": 1,
+   "ex": "M [capacité] harness CARDNAME"
+  },
+  {
+   "k": "O ∞ — At the beginning of your upkeep, return target creature card from your graveyard to the battlefield.",
+   "decks": 1,
+   "cards": "The Soul Stone",
+   "nCards": 1,
+   "ex": "O ∞ — At the beginning of your upkeep, return target creature card from your graveyard to the battlefield."
+  },
+  {
+   "k": "M [déclencheur] if that player has N or fewer cards in hand, they lose N life",
+   "decks": 1,
+   "cards": "Bandit's Talent",
+   "nCards": 1,
+   "ex": "M [déclencheur] if that player has one or fewer cards in hand, they lose 2 life"
+  },
+  {
+   "k": "M [déclencheur] draw an additional card for each opponent who has N or fewer cards in hand",
+   "decks": 1,
+   "cards": "Bandit's Talent",
+   "nCards": 1,
+   "ex": "M [déclencheur] draw an additional card for each opponent who has one or fewer cards in hand"
+  },
+  {
+   "k": "M [déclencheur] each opponent discards N cards unless they discard a nonland card",
+   "decks": 1,
+   "cards": "Bandit's Talent",
+   "nCards": 1,
+   "ex": "M [déclencheur] each opponent discards two cards unless they discard a nonland card"
+  },
+  {
+   "k": "M [capacité] when that creature dies this turn, you get an experience counter",
+   "decks": 1,
+   "cards": "Kelsien, the Plague",
+   "nCards": 1,
+   "ex": "M [capacité] when that creature dies this turn, you get an experience counter"
+  },
+  {
+   "k": "O Morph—Sacrifice another creature.",
+   "decks": 1,
+   "cards": "Gift of Doom",
+   "nCards": 1,
+   "ex": "O Morph—Sacrifice another creature."
+  },
+  {
+   "k": "O As CARDNAME is turned face up, you may attach it to a creature.",
+   "decks": 1,
+   "cards": "Gift of Doom",
+   "nCards": 1,
+   "ex": "O As CARDNAME is turned face up, you may attach it to a creature."
+  },
+  {
+   "k": "M [capacité] create a white and black Spirit enchantment creature token",
+   "decks": 1,
+   "cards": "Daxos the Returned",
+   "nCards": 1,
+   "ex": "M [capacité] create a white and black Spirit enchantment creature token"
+  },
+  {
+   "k": "M [capacité] it has \"CARDNAME's power and toughness are each equal to the number of experience counters you have.\"",
+   "decks": 1,
+   "cards": "Daxos the Returned",
+   "nCards": 1,
+   "ex": "M [capacité] it has \"CARDNAME's power and toughness are each equal to the number of experience counters you have.\""
+  },
+  {
+   "k": "M [déclencheur] put a bounty counter on target creature an opponent controls",
+   "decks": 1,
+   "cards": "Mathas, Fiend Seeker",
+   "nCards": 1,
+   "ex": "M [déclencheur] put a bounty counter on target creature an opponent controls"
+  },
+  {
+   "k": "M [déclencheur] for as long as that creature has a bounty counter on it, it has \"When CARDNAME dies, each opponent draws a card and gains N ",
+   "decks": 1,
+   "cards": "Mathas, Fiend Seeker",
+   "nCards": 1,
+   "ex": "M [déclencheur] for as long as that creature has a bounty counter on it, it has \"When CARDNAME dies, each opponent draws a card and gains 2 life.\""
+  },
+  {
+   "k": "M [déclencheur] each of its controller's opponents draws a card and gains N life",
+   "decks": 1,
+   "cards": "Bounty Board",
+   "nCards": 1,
+   "ex": "M [déclencheur] each of its controller's opponents draws a card and gains 2 life"
+  },
+  {
+   "k": "M each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control",
+   "decks": 1,
+   "cards": "Mythos of Snapdax",
+   "nCards": 1,
+   "ex": "M each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control"
+  },
+  {
+   "k": "M each player sacrifices the rest",
+   "decks": 1,
+   "cards": "Mythos of Snapdax",
+   "nCards": 1,
+   "ex": "M each player sacrifices the rest"
+  },
+  {
+   "k": "M if {C}{C} was spent to cast CARDNAME, you choose the permanents for each player instead",
+   "decks": 1,
+   "cards": "Mythos of Snapdax",
+   "nCards": 1,
+   "ex": "M if {B}{R} was spent to cast CARDNAME, you choose the permanents for each player instead"
+  },
+  {
+   "k": "O Equipped creature has deathtouch during your turn. Otherwise, it has reach.",
+   "decks": 1,
+   "cards": "Hunter's Blowgun",
+   "nCards": 1,
+   "ex": "O Equipped creature has deathtouch during your turn. Otherwise, it has reach."
+  },
+  {
+   "k": "M [capacité] permanents your opponents control lose hexproof, indestructible, protection, shroud, and ward until end of turn",
+   "decks": 1,
+   "cards": "Shay Cormac",
+   "nCards": 1,
+   "ex": "M [capacité] permanents your opponents control lose hexproof, indestructible, protection, shroud, and ward until end of turn"
+  },
+  {
+   "k": "M [capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn",
+   "decks": 1,
+   "cards": "Vorpal Sword",
+   "nCards": 1,
+   "ex": "M [capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn"
+  },
+  {
+   "k": "M [déclencheur] put N of them into your hand and the rest on the bottom of your library in any order",
+   "decks": 1,
+   "cards": "Zurgo and Ojutai",
+   "nCards": 1,
+   "ex": "M [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order"
+  },
+  {
+   "k": "M [déclencheur] return N of those Dragons to its owner's hand",
+   "decks": 1,
+   "cards": "Zurgo and Ojutai",
+   "nCards": 1,
+   "ex": "M [déclencheur] return one of those Dragons to its owner's hand"
+  },
+  {
+   "k": "O CARDNAME has hexproof as long as it entered this turn.",
+   "decks": 1,
+   "cards": "Zurgo and Ojutai",
+   "nCards": 1,
+   "ex": "O CARDNAME has hexproof as long as it entered this turn."
+  },
+  {
+   "k": "T Whenever CARDNAME or a creature it's paired with is dealt damage, CARDNAME deals that much damage to target opponent.",
+   "decks": 1,
+   "cards": "Donna Noble",
+   "nCards": 1,
+   "ex": "T Whenever CARDNAME or a creature it's paired with is dealt damage, CARDNAME deals that much damage to target opponent."
+  },
+  {
+   "k": "O Doctor's companion",
+   "decks": 1,
+   "cards": "Donna Noble",
+   "nCards": 1,
+   "ex": "O Doctor's companion"
+  },
+  {
+   "k": "O Equipped creature gets +N/+N for each opponent you have.",
+   "decks": 1,
+   "cards": "Blazing Sunsteel",
+   "nCards": 1,
+   "ex": "O Equipped creature gets +1/+0 for each opponent you have."
+  },
+  {
+   "k": "M [déclencheur] it deals that much damage to any other target",
+   "decks": 1,
+   "cards": "Screaming Nemesis",
+   "nCards": 1,
+   "ex": "M [déclencheur] it deals that much damage to any other target"
+  },
+  {
+   "k": "M [déclencheur] if a player is dealt damage this way, they can't gain life for the rest of the game",
+   "decks": 1,
+   "cards": "Screaming Nemesis",
+   "nCards": 1,
+   "ex": "M [déclencheur] if a player is dealt damage this way, they can't gain life for the rest of the game"
+  },
+  {
+   "k": "M [déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it",
+   "decks": 1,
+   "cards": "Chaos Shrine's Black Crystal",
+   "nCards": 1,
+   "ex": "M [déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it"
+  },
+  {
+   "k": "M [capacité] copy target activated or triggered ability you control X times",
+   "decks": 1,
+   "cards": "Gogo, Master of Mimicry",
+   "nCards": 1,
+   "ex": "M [capacité] copy target activated or triggered ability you control X times"
+  },
+  {
+   "k": "M [capacité] this ability can't be copied and X can't be N",
+   "decks": 1,
+   "cards": "Gogo, Master of Mimicry",
+   "nCards": 1,
+   "ex": "M [capacité] this ability can't be copied and X can't be 0"
+  },
+  {
+   "k": "M [déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature card with lesser mana value, put it onto ",
+   "decks": 1,
+   "cards": "Kethek, Crucible Goliath",
+   "nCards": 1,
+   "ex": "M [déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature card with lesser mana value, put it onto the battlefield"
+  },
+  {
+   "k": "M if the sacrificed creature was legendary, draw N cards instead",
+   "decks": 1,
+   "cards": "Nasty End",
+   "nCards": 1,
+   "ex": "M if the sacrificed creature was legendary, draw three cards instead"
+  },
+  {
+   "k": "M [déclencheur] you create a Treasure token for each artifact that player controls",
+   "decks": 1,
+   "cards": "Cavern-Hoard Dragon",
+   "nCards": 1,
+   "ex": "M [déclencheur] you create a Treasure token for each artifact that player controls"
+  },
+  {
+   "k": "M each player loses life equal to the number of creatures they controlled that were destroyed this way",
+   "decks": 1,
+   "cards": "Deadly Tempest",
+   "nCards": 1,
+   "ex": "M each player loses life equal to the number of creatures they controlled that were destroyed this way"
+  },
+  {
+   "k": "M for as long as that card remains exiled, its owner may play it",
+   "decks": 1,
+   "cards": "Soul Partition",
+   "nCards": 1,
+   "ex": "M for as long as that card remains exiled, its owner may play it"
+  },
+  {
+   "k": "M A spell cast by an opponent this way costs {C} more to cast",
+   "decks": 1,
+   "cards": "Soul Partition",
+   "nCards": 1,
+   "ex": "M A spell cast by an opponent this way costs {2} more to cast"
+  },
+  {
+   "k": "M [déclencheur] target creature phases out until CARDNAME leaves the battlefield",
+   "decks": 1,
+   "cards": "Oubliette",
+   "nCards": 1,
+   "ex": "M [déclencheur] target creature phases out until CARDNAME leaves the battlefield"
+  },
+  {
+   "k": "M [déclencheur] tap that creature as it phases in this way",
+   "decks": 1,
+   "cards": "Oubliette",
+   "nCards": 1,
+   "ex": "M [déclencheur] tap that creature as it phases in this way"
+  },
+  {
+   "k": "M choose odd or even",
+   "decks": 1,
+   "cards": "Extinction Event",
+   "nCards": 1,
+   "ex": "M choose odd or even"
+  },
+  {
+   "k": "M exile each creature with mana value of the chosen quality",
+   "decks": 1,
+   "cards": "Extinction Event",
+   "nCards": 1,
+   "ex": "M exile each creature with mana value of the chosen quality"
+  },
+  {
+   "k": "M [déclencheur] if you have the initiative, create a N/N blue Faerie Dragon creature token with flying",
+   "decks": 1,
+   "cards": "Feywild Caretaker",
+   "nCards": 1,
+   "ex": "M [déclencheur] if you have the initiative, create a 1/1 blue Faerie Dragon creature token with flying"
+  },
+  {
+   "k": "M [déclencheur] if you have the initiative, draw a card",
+   "decks": 1,
+   "cards": "Imoen, Mystic Trickster",
+   "nCards": 1,
+   "ex": "M [déclencheur] if you have the initiative, draw a card"
+  },
+  {
+   "k": "M [déclencheur] draw another card if you've completed a dungeon",
+   "decks": 1,
+   "cards": "Imoen, Mystic Trickster",
+   "nCards": 1,
+   "ex": "M [déclencheur] draw another card if you've completed a dungeon"
+  },
+  {
+   "k": "O As long as enchanted permanent is a creature, it gets +N/+N and has reach and \"{C}: Add {C}{C}.\"",
+   "decks": 1,
+   "cards": "Careful Cultivation",
+   "nCards": 1,
+   "ex": "O As long as enchanted permanent is a creature, it gets +1/+3 and has reach and \"{T}: Add {G}{G}.\""
+  },
+  {
+   "k": "O Enchanted permanent is a Vehicle artifact with crew N and it loses all other card types.",
+   "decks": 1,
+   "cards": "Swift Reconfiguration",
+   "nCards": 1,
+   "ex": "O Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
+  },
+  {
+   "k": "M [déclencheur] it deals N damage to each creature blocking it",
+   "decks": 1,
+   "cards": "Trailblazer's Torch",
+   "nCards": 1,
+   "ex": "M [déclencheur] it deals 2 damage to each creature blocking it"
+  },
+  {
+   "k": "M [capacité] you get an emblem with \"Creatures you control have trample and haste and get +N/+N for each differently named dungeon you've co",
+   "decks": 1,
+   "cards": "Ellywick Tumblestrum",
+   "nCards": 1,
+   "ex": "M [capacité] you get an emblem with \"Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed.\""
+  },
+  {
+   "k": "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw N cards. Exile CARDNAME.",
+   "decks": 1,
+   "cards": "Midnight Clock",
+   "nCards": 1,
+   "ex": "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME."
+  },
+  {
+   "k": "M [déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's N/N and has \"CARDNAME can't be blocked",
+   "decks": 1,
+   "cards": "Cephalid Facetaker",
+   "nCards": 1,
+   "ex": "M [déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's 1/4 and has \"CARDNAME can't be blocked.\""
+  },
+  {
+   "k": "M [déclencheur] remove N oil counters from it",
+   "decks": 1,
+   "cards": "Mercurial Spelldancer",
+   "nCards": 1,
+   "ex": "M [déclencheur] remove two oil counters from it"
+  },
+  {
+   "k": "M [déclencheur] when you next cast an instant or sorcery spell this turn, copy that spell",
+   "decks": 1,
+   "cards": "Mercurial Spelldancer",
+   "nCards": 1,
+   "ex": "M [déclencheur] when you next cast an instant or sorcery spell this turn, copy that spell"
+  },
+  {
+   "k": "M [déclencheur] manifest the top card of that player's library",
+   "decks": 1,
+   "cards": "Orochi Soul-Reaver",
+   "nCards": 1,
+   "ex": "M [déclencheur] manifest the top card of that player's library"
+  },
+  {
+   "k": "M draw N cards instead",
+   "decks": 1,
+   "cards": "Secrets of the Golden City",
+   "nCards": 1,
+   "ex": "M draw three cards instead"
+  },
+  {
+   "k": "M [déclencheur] you manifest the top card of that player's library",
+   "decks": 1,
+   "cards": "Thieving Amalgam",
+   "nCards": 1,
+   "ex": "M [déclencheur] you manifest the top card of that player's library"
+  },
+  {
+   "k": "T Whenever a creature you control but don't own dies, its owner loses N life and you gain N life.",
+   "decks": 1,
+   "cards": "Thieving Amalgam",
+   "nCards": 1,
+   "ex": "T Whenever a creature you control but don't own dies, its owner loses 2 life and you gain 2 life."
+  },
+  {
+   "k": "M cloak those cards",
+   "decks": 1,
+   "cards": "Become Anonymous",
+   "nCards": 1,
+   "ex": "M cloak those cards"
+  },
+  {
+   "k": "M they enter tapped",
+   "decks": 1,
+   "cards": "Become Anonymous",
+   "nCards": 1,
+   "ex": "M they enter tapped"
+  },
+  {
+   "k": "O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down",
+   "decks": 1,
+   "cards": "Vesuvan Shapeshifter",
+   "nCards": 1,
+   "ex": "O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down, it becomes a copy of that creature, except it has \"At the beginning of your upkeep, you may turn CARDNAME face down.\""
+  },
+  {
+   "k": "M exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile",
+   "decks": 1,
+   "cards": "Ghastly Conscription",
+   "nCards": 1,
+   "ex": "M exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile"
+  },
+  {
+   "k": "M manifest those cards",
+   "decks": 1,
+   "cards": "Ghastly Conscription",
+   "nCards": 1,
+   "ex": "M manifest those cards"
+  },
+  {
+   "k": "M [déclencheur] cloak the top card of that player's library",
+   "decks": 1,
+   "cards": "Etrata, Deadly Fugitive",
+   "nCards": 1,
+   "ex": "M [déclencheur] cloak the top card of that player's library"
+  },
+  {
+   "k": "O As CARDNAME enters, turn all other nontoken creatures face down.",
+   "decks": 1,
+   "cards": "Ixidron",
+   "nCards": 1,
+   "ex": "O As CARDNAME enters, turn all other nontoken creatures face down."
+  },
+  {
+   "k": "M [déclencheur] the token enters with N +N/+N counters on it",
+   "decks": 1,
+   "cards": "Printlifter Ooze",
+   "nCards": 1,
+   "ex": "M [déclencheur] the token enters with 0 +1/+1 counters on it"
+  },
+  {
+   "k": "M [déclencheur] counter all abilities your opponents control",
+   "decks": 1,
+   "cards": "Kadena's Silencer",
+   "nCards": 1,
+   "ex": "M [déclencheur] counter all abilities your opponents control"
+  },
+  {
+   "k": "M [capacité] the next face-down creature spell you cast this turn costs {C} less to cast",
+   "decks": 1,
+   "cards": "Panoptic Projektor",
+   "nCards": 1,
+   "ex": "M [capacité] the next face-down creature spell you cast this turn costs {3} less to cast"
+  },
+  {
+   "k": "O If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additi",
+   "decks": 1,
+   "cards": "Panoptic Projektor",
+   "nCards": 1,
+   "ex": "O If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
+  },
+  {
+   "k": "M [capacité] until your next turn, up to N target creature gains reach and vigilance",
+   "decks": 1,
+   "cards": "Vivien, Champion of the Wilds",
+   "nCards": 1,
+   "ex": "M [capacité] until your next turn, up to one target creature gains reach and vigilance"
+  },
+  {
+   "k": "M [capacité] exile N face down",
+   "decks": 1,
+   "cards": "Vivien, Champion of the Wilds",
+   "nCards": 1,
+   "ex": "M [capacité] exile one face down"
+  },
+  {
+   "k": "M [capacité] for as long as it remains exiled, you may cast it if it's a creature spell",
+   "decks": 1,
+   "cards": "Vivien, Champion of the Wilds",
+   "nCards": 1,
+   "ex": "M [capacité] for as long as it remains exiled, you may cast it if it's a creature spell"
+  },
+  {
+   "k": "M [déclencheur] each opponent skips their next untap step",
+   "decks": 1,
+   "cards": "Brine Elemental",
+   "nCards": 1,
+   "ex": "M [déclencheur] each opponent skips their next untap step"
+  },
+  {
+   "k": "M [déclencheur] sacrifice another creature or an artifact",
+   "decks": 1,
+   "cards": "Gut, True Soul Zealot",
+   "nCards": 1,
+   "ex": "M [déclencheur] sacrifice another creature or an artifact"
+  },
+  {
+   "k": "M [capacité] activate only if you attacked this turn",
+   "decks": 1,
+   "cards": "Bloodsoaked Champion",
+   "nCards": 1,
+   "ex": "M [capacité] activate only if you attacked this turn"
+  },
+  {
+   "k": "M [capacité] activate only if a non-Skeleton creature died under your control this turn",
+   "decks": 1,
+   "cards": "Cult Conscript",
+   "nCards": 1,
+   "ex": "M [capacité] activate only if a non-Skeleton creature died under your control this turn"
+  },
+  {
+   "k": "M [capacité] look at a card at random in target player's hand",
+   "decks": 1,
+   "cards": "Urza's Bauble",
+   "nCards": 1,
+   "ex": "M [capacité] look at a card at random in target player's hand"
+  },
+  {
+   "k": "M [déclencheur] for each nonland card discarded this way, create a N/N red Elemental creature token",
+   "decks": 1,
+   "cards": "Seasoned Pyromancer",
+   "nCards": 1,
+   "ex": "M [déclencheur] for each nonland card discarded this way, create a 1/1 red Elemental creature token"
+  },
+  {
+   "k": "M [capacité] destroy up to N target nonland permanents",
+   "decks": 1,
+   "cards": "Lord Windgrace",
+   "nCards": 1,
+   "ex": "M [capacité] destroy up to six target nonland permanents"
   }
  ]
 }

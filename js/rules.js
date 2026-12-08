@@ -246,9 +246,11 @@
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/ (him|her)( |$)/g, ' it$2').trim();
   function fgParams(line) { const p = {}; for (const part of line.split('|')) { const m = part.match(/^\s*([A-Za-z]+)\$\s?(.*?)\s*$/); if (m) p[m[1]] = m[2]; } return p; }
   // Un filtre « Creature.Other+YouCtrl,Artifact.YouCtrl » / « You » / « Player.Opponent » est-il compris ?
+  // « +inRealZoneBattlefield » (carte réelle, pas un jeton-copie) : sans effet ici, on l'ignore
+  const fgReal = (x) => String(x).replace(/\+inRealZoneBattlefield/g, '');
   function fgKnown(spec) {
     return String(spec).split(',').every((alt) => {
-      const [ty, ...rest] = alt.trim().split('.');
+      const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (/^(You|Opponent|Player)$/.test(ty)) return rest.every((x) => /^(You|Opponent)$/.test(x));
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
@@ -256,7 +258,7 @@
   // Un objet (carte ou {pid}) correspond-il au filtre, vu depuis la carte src ?
   function fgValid(s, src, spec, o) {
     return String(spec).split(',').some((alt) => {
-      const [ty, ...rest] = alt.trim().split('.');
+      const [ty, ...rest] = fgReal(alt).trim().split('.');
       // « Aura.AttachedTo Creature.EnchantedBy » : le filtre passé à AttachedTo garde ses propres
       // qualificatifs (sinon le découpage sur « . » casse la propriété en deux)
       const rawProps = rest.join('.').split('+').filter(Boolean); const props = [];
@@ -2170,16 +2172,25 @@
   }
 
   // ---------- Pile ----------
-  // Copie d'un sort sur la pile (mêmes cibles, modifiables avec « Changer les cibles ») ; une copie n'a pas de carte.
+  // Copie d'un sort ou d'une capacité activée sur la pile (mêmes cibles, modifiables avec « Changer les cibles ») ; une copie n'a pas de carte.
   function copySpell(s, pid, src, n) {
-    if (!src || src.kind !== 'spell') return;
+    if (!src || (src.kind !== 'spell' && src.kind !== 'ability')) return [];
     n = (n || 1) + fgRepls(s, 'copy').filter(([o]) => o.ctrl === pid).length; // Twinning Staff
+    const out = [];
     for (let k = 0; k < (n || 1); k++) {
+      if (src.kind === 'ability') { // copie d'une capacité : même texte, mêmes cibles, contrôlée par celui qui copie
+        const tg0 = (src.targets || []).map((t) => Object.assign({}, t));
+        out.push(pushItem(s, Object.assign({}, src, { sid: undefined, ctrl: pid, trig: false, copy: true, from: 'copy',
+          targets: tg0, needT: false, nT: Math.max(src.nT || 0, tg0.length), retarget: undefined, once: undefined })));
+        continue;
+      }
       const cp = pushItem(s, { kind: 'spell', copy: true, cardId: null, key: src.key, ctrl: pid, text: src.text, x: src.x, nT: src.nT || 0, needT: !!src.nT && !(src.targets || []).length, from: 'copy', kicked: src.kicked, half: src.half, targets: (src.targets || []).map((t) => Object.assign({}, t)) });
       if (src.modeSel) { cp.modeSel = src.modeSel.slice(); cp.tText = src.tText; }
       if (s.cards[src.cardId]) fire(s, 'F:SpellCopy', { pid, item: cp, card: s.cards[src.cardId] });
+      out.push(cp);
     }
-    L(s, pid, `${pn(s, pid)} copie §0${(n || 1) > 1 ? ' ' + n + ' fois' : ''}${src.nT ? ' (cibles modifiables)' : ''}.`, [src.key]);
+    L(s, pid, `${pn(s, pid)} copie ${src.kind === 'ability' ? 'la capacité' : '§0'}${(n || 1) > 1 ? ' ' + n + ' fois' : ''}${src.nT ? ' (cibles modifiables)' : ''}.`, [src.key]);
+    return out;
   }
   function pushItem(s, item) {
     s.nextSid = (s.nextSid || 0) + 1;
@@ -3957,8 +3968,8 @@
     const cardOf = (id) => (id && s.cards[id] ? s.cards[id] : null);
     const onBf = (c) => c && zoneOf(s, c.id) === 'battlefield';
     for (let p = fgNode(sc, ref), name = ref; p; name = p.SubAbility, p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
-      // « You may … » (Optional, ou OptionalDecider du déclencheur pour le premier effet)
-      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref)) && !ctx.ok) {
+      // « You may … » (Optional, ou OptionalDecider du déclencheur pour le premier effet) — sauf « you may choose new targets »
+      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref)) && p.MayChooseTarget !== 'True' && !ctx.ok) {
         const q = `${St().cardName(s, me)} : « ${String(p.SpellDescription || (it.text || '')).replace(/CARDNAME/g, '~').slice(0, 160)} » — le faire ?`;
         addAsk(s, ctrl, q, { op: 'fgMay', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, it.key);
         return;
@@ -4822,7 +4833,12 @@
         }
         case 'CopySpellAbility': {
           const n = p.Amount ? amt('Amount') : 1;
-          for (const o of (p.Defined ? defd(p.Defined) : defd('Targeted'))) { const src = o.sid && s.stack.find((y) => y.sid === o.sid); if (src) copySpell(s, ctrl, src, n); }
+          for (const o of (p.Defined ? defd(p.Defined) : defd('Targeted'))) { const src = o.sid && s.stack.find((y) => y.sid === o.sid); if (!src) continue;
+            const cps = copySpell(s, ctrl, src, n) || [];
+            // « You may choose new targets for the copy » : on demande au joueur, sans le forcer
+            if (p.MayChooseTarget === 'True') for (const cp of cps) if ((cp.targets || []).length)
+              addAsk(s, ctrl, `${St().cardName(s, me)} : choisir de nouvelles cibles pour la copie ?`, { op: 'copyRetarget', sid: cp.sid }, it.key);
+          }
           break;
         }
         case 'Repeat': {
@@ -8856,6 +8872,13 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    if (ch.op && ch.op.op === 'copyRetarget') { // « You may choose new targets for the copy » (Illusionist's Bracers)
+      const cp = (s.stack || []).find((x) => x.sid === ch.op.sid);
+      // Facultatif : la copie garde ses cibles ; le bouton « Changer les cibles » reste offert, sans bloquer la partie
+      if (cp && yes) { cp.nT = Math.max(1, (cp.targets || []).length); cp.needT = false;
+        L(s, ch.pid, `🎯 ${pn(s, ch.pid)} peut choisir de nouvelles cibles pour la copie (bouton sur la pile).`, [cp.key], 'sys'); }
+      return true;
+    }
     if (ch.op && ch.op.op === 'makeNamed') { // Kiora : jeton nommé
       if (yes) { makeTokens(s, ch.pid, s.db[ch.op.key], 1); L(s, ch.pid, `Jeton créé : ${s.db[ch.op.key].name}.`); }
       return true;
@@ -10367,7 +10390,7 @@
           const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x };
           L(s, pid, `${p.name} active §0 : « ${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
           addChoice(s, pid, 'sacrifice', N(sc[1].replace(/another/i, 'one'), {}), sc[2].toLowerCase(), `coût de ${St().cardName(s, c)}`, { op: 'abSac', item, self: /another/i.test(sc[1]) ? c.id : null });
-          fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || '') });
+          fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item });
           return true;
         }
         // « Monstrosity N » (Death Kiss…) : posé à l'activation, une seule fois par permanent
@@ -10379,11 +10402,11 @@
             fire(s, 'F:BecomeMonstrous', { card: c, pid }); }
           return true;
         }
-        pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x });
+        const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x });
         L(s, pid, `${p.name} active §0 : « ${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
         if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: c }); }
         if (/\bexile (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost) && zoneOf(s, c.id) === 'graveyard') St().moveCard(s, pid, c.id, { zone: 'exile' });
-        fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || '') });
+        fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item: abItem });
         if (s.prio) startPrio(s, pid);
         return true;
       }

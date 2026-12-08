@@ -1,0 +1,913 @@
+[
+ {
+  "key": "2dd1450e-902e-480a-9c42-1c47549d2eeb",
+  "name": "Gift of Doom",
+  "decks": 2,
+  "deckNames": [
+   "?",
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O Morph—Sacrifice another creature.",
+   "O As CARDNAME is turned face up, you may attach it to a creature."
+  ]
+ },
+ {
+  "key": "f73da5d8-fd15-4315-ad3c-c86c28087285",
+  "name": "Nasty End",
+  "decks": 2,
+  "deckNames": [
+   "?",
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M if the sacrificed creature was legendary, draw three cards instead"
+  ]
+ },
+ {
+  "key": "3d1b09a3-f151-4218-974b-02bb6159247a",
+  "name": "Seize the Spotlight",
+  "decks": 2,
+  "deckNames": [
+   "?",
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M each opponent chooses fame or fortune",
+   "M for each player who chose fame, gain control of a creature that player controls until end of turn",
+   "M untap those creatures and they gain haste until end of turn",
+   "M for each player who chose fortune, you draw a card and create a Treasure token"
+  ]
+ },
+ {
+  "key": "92cfba68-12f6-4f97-9187-0f6a39656a0f",
+  "name": "The Soul Stone",
+  "decks": 2,
+  "deckNames": [
+   "?",
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] harness CARDNAME",
+   "O ∞ — At the beginning of your upkeep, return target creature card from your graveyard to the battlefield."
+  ]
+ },
+ {
+  "key": "abe377f8-35f0-4dea-a681-91d31a36815c",
+  "name": "Agitator Ant",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] each player may put two +1/+1 counters on a creature they control",
+   "M [déclencheur] goad each creature that had counters put on it this way"
+  ]
+ },
+ {
+  "key": "2188c03f-11b6-4651-914a-b4fdd59127e3",
+  "name": "Arcane Adaptation",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield."
+  ]
+ },
+ {
+  "key": "9eb9e4c1-fabf-45ff-a584-fbe4b94fb41c",
+  "name": "Avatar Roku, Firebender",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] until end of combat, you don't lose this mana as steps end"
+  ]
+ },
+ {
+  "key": "bcbe879a-4609-4493-bd7d-47c26d27e83c",
+  "name": "Bandit's Talent",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] if that player has one or fewer cards in hand, they lose 2 life",
+   "M [déclencheur] draw an additional card for each opponent who has one or fewer cards in hand",
+   "M [déclencheur] each opponent discards two cards unless they discard a nonland card"
+  ]
+ },
+ {
+  "key": "bac0fcee-9c1a-46b7-86c8-ffbfcc1e96de",
+  "name": "Become Anonymous",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M cloak those cards",
+   "M they enter tapped"
+  ]
+ },
+ {
+  "key": "46c77100-ab2e-43eb-b1cb-c22ed114213e",
+  "name": "Blazing Sunsteel",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O Equipped creature gets +1/+0 for each opponent you have."
+  ]
+ },
+ {
+  "key": "cad09970-14c8-4d80-82fe-6c855efb0191",
+  "name": "Bloodsoaked Champion",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] activate only if you attacked this turn"
+  ]
+ },
+ {
+  "key": "e40c66cf-0a4a-4833-98bf-c685d35b9309",
+  "name": "Bounty Board",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] each of its controller's opponents draws a card and gains 2 life"
+  ]
+ },
+ {
+  "key": "0e7b02fd-f2a3-493c-939b-ff9bca337774",
+  "name": "Brine Elemental",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] each opponent skips their next untap step"
+  ]
+ },
+ {
+  "key": "83959c3d-053c-4d95-a1b0-fe92f2b906db",
+  "name": "Careful Cultivation",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O As long as enchanted permanent is a creature, it gets +1/+3 and has reach and \"{T}: Add {G}{G}.\""
+  ]
+ },
+ {
+  "key": "939e8448-013a-4aef-9a92-7c883a77a1a0",
+  "name": "Cavern-Hoard Dragon",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] you create a Treasure token for each artifact that player controls"
+  ]
+ },
+ {
+  "key": "cfb41a2b-4d8b-47e3-a074-95a1bd502227",
+  "name": "Cephalid Facetaker",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's 1/4 and has \"CARDNAME can't be blocked.\""
+  ]
+ },
+ {
+  "key": "ea14c26b-bf2f-48b4-b879-6e63069ded1f",
+  "name": "Chain of Smog",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M that player may copy CARDNAME and may choose a new target for that copy"
+  ]
+ },
+ {
+  "key": "eae87919-6322-4bd2-ae9c-b1ce25d686da",
+  "name": "Chains of Mephistopheles",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O If a player would draw a card except the first one they draw in each of their draw steps, that player discards a card instead. If the player discards a card this way, they draw a card. If the player doesn't discard a card this way, they mill a card."
+  ]
+ },
+ {
+  "key": "b1ffba56-1c1b-44a5-ad8c-097c417ab276",
+  "name": "Chaos Shrine's Black Crystal",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it"
+  ]
+ },
+ {
+  "key": "e5762815-5fc3-4ae7-abee-69f27c5e4e90",
+  "name": "Cult Conscript",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] activate only if a non-Skeleton creature died under your control this turn"
+  ]
+ },
+ {
+  "key": "fd50d76c-7654-47b9-a5b6-d075874e4357",
+  "name": "Damping Sphere",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.",
+   "O Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn."
+  ]
+ },
+ {
+  "key": "8a9e8f60-eb13-4ae8-82df-d4c46da74451",
+  "name": "Daxos the Returned",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] create a white and black Spirit enchantment creature token",
+   "M [capacité] it has \"CARDNAME's power and toughness are each equal to the number of experience counters you have.\""
+  ]
+ },
+ {
+  "key": "b5516bc9-ec8d-4323-8748-96c49d7d0622",
+  "name": "Deadly Tempest",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M each player loses life equal to the number of creatures they controlled that were destroyed this way"
+  ]
+ },
+ {
+  "key": "0d6e76aa-2966-48b7-be4e-2d3e2cc94fc1",
+  "name": "Donna Noble",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "T Whenever CARDNAME or a creature it's paired with is dealt damage, CARDNAME deals that much damage to target opponent.",
+   "O Doctor's companion"
+  ]
+ },
+ {
+  "key": "d0375311-b0ea-4870-bc2c-4894da088dc3",
+  "name": "Ellywick Tumblestrum",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] you get an emblem with \"Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed.\""
+  ]
+ },
+ {
+  "key": "87957d09-7e22-40fe-8770-ff66d1934a38",
+  "name": "Etrata, Deadly Fugitive",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] cloak the top card of that player's library"
+  ]
+ },
+ {
+  "key": "0a11a3a8-ee5f-4caf-bf84-c8248e07c825",
+  "name": "Extinction Event",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M choose odd or even",
+   "M exile each creature with mana value of the chosen quality"
+  ]
+ },
+ {
+  "key": "f319b671-0388-48e8-ba98-04161a3e7f1a",
+  "name": "Feywild Caretaker",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] if you have the initiative, create a 1/1 blue Faerie Dragon creature token with flying"
+  ]
+ },
+ {
+  "key": "3bf20e68-0e19-4242-bfba-a8a1bb244685",
+  "name": "Ghastly Conscription",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile",
+   "M manifest those cards"
+  ]
+ },
+ {
+  "key": "61586052-7d69-489c-84c4-0359228d131b",
+  "name": "Gogo, Master of Mimicry",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] copy target activated or triggered ability you control X times",
+   "M [capacité] this ability can't be copied and X can't be 0"
+  ]
+ },
+ {
+  "key": "60e7130a-d321-4e50-93a4-999013c76054",
+  "name": "Gut, True Soul Zealot",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] sacrifice another creature or an artifact"
+  ]
+ },
+ {
+  "key": "16cadebf-c484-41f8-9e38-5c2c528f5b54",
+  "name": "Helm of Obedience",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first",
+   "M [capacité] if one or more creature cards were put into that graveyard this way, sacrifice CARDNAME",
+   "M [capacité] put one of them onto the battlefield under your control",
+   "M [capacité] X can't be 0"
+  ]
+ },
+ {
+  "key": "a0292e0b-7bb3-46d3-a29f-b54bce5b20f0",
+  "name": "Hunter's Blowgun",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O Equipped creature has deathtouch during your turn. Otherwise, it has reach."
+  ]
+ },
+ {
+  "key": "280e05c5-7ab4-45bf-aa15-e594cec49ef3",
+  "name": "Imoen, Mystic Trickster",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] if you have the initiative, draw a card",
+   "M [déclencheur] draw another card if you've completed a dungeon"
+  ]
+ },
+ {
+  "key": "a86587ea-14ec-45db-8bac-10b6b9eaeb25",
+  "name": "Ixidron",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O As CARDNAME enters, turn all other nontoken creatures face down."
+  ]
+ },
+ {
+  "key": "02095128-82cd-4531-b47e-471307746f81",
+  "name": "Kadena's Silencer",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] counter all abilities your opponents control"
+  ]
+ },
+ {
+  "key": "5b3326a5-18c5-4d45-90e1-f6d00ca2bced",
+  "name": "Kelsien, the Plague",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] when that creature dies this turn, you get an experience counter"
+  ]
+ },
+ {
+  "key": "26747bdc-6bd4-4218-ae83-bd46c7668880",
+  "name": "Kethek, Crucible Goliath",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature card with lesser mana value, put it onto the battlefield"
+  ]
+ },
+ {
+  "key": "d2a86d0c-a4fe-434c-a45c-812cdec9169f",
+  "name": "Khan, Vengeful Heart",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] sacrifice another creature or artifact"
+  ]
+ },
+ {
+  "key": "cfaa13d6-9992-4223-8bd7-c44046505555",
+  "name": "Leyline of Transformation",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield."
+  ]
+ },
+ {
+  "key": "38a55562-1e2d-4240-9454-219a4a25d38d",
+  "name": "Lord Windgrace",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] destroy up to six target nonland permanents"
+  ]
+ },
+ {
+  "key": "1e8d9d0c-185b-4149-9ec9-74a2f2fe8764",
+  "name": "Mathas, Fiend Seeker",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] put a bounty counter on target creature an opponent controls",
+   "M [déclencheur] for as long as that creature has a bounty counter on it, it has \"When CARDNAME dies, each opponent draws a card and gains 2 life.\""
+  ]
+ },
+ {
+  "key": "a6f72f15-d103-49fb-a808-054b278d00a8",
+  "name": "Melira, Sylvok Outcast",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O Creatures your opponents control lose infect."
+  ]
+ },
+ {
+  "key": "5b90f8ed-84b2-4306-9dfa-b5654ea0e4cd",
+  "name": "Mercurial Spelldancer",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] remove two oil counters from it",
+   "M [déclencheur] when you next cast an instant or sorcery spell this turn, copy that spell"
+  ]
+ },
+ {
+  "key": "c68faebc-b2cd-461b-b93e-e1fcd4816810",
+  "name": "Midnight Clock",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME."
+  ]
+ },
+ {
+  "key": "4b0b4d16-1d2b-497e-a1ae-bfb89eece665",
+  "name": "Mythos of Snapdax",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control",
+   "M each player sacrifices the rest",
+   "M if {B}{R} was spent to cast CARDNAME, you choose the permanents for each player instead"
+  ]
+ },
+ {
+  "key": "ed8e9a2e-5fb8-4f39-b954-dbcbc96d909f",
+  "name": "Neheb, Dreadhorde Champion",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] discard any number of cards"
+  ]
+ },
+ {
+  "key": "6d9ab641-ba99-4b27-a84e-8c2ae57a2fc1",
+  "name": "Orochi Soul-Reaver",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] manifest the top card of that player's library"
+  ]
+ },
+ {
+  "key": "c753e9e3-9374-4e3c-8622-94576a8c1da3",
+  "name": "Oubliette",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] target creature phases out until CARDNAME leaves the battlefield",
+   "M [déclencheur] tap that creature as it phases in this way"
+  ]
+ },
+ {
+  "key": "1e1a787a-2294-472d-908d-d4d72821a7cc",
+  "name": "Panoptic Projektor",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] the next face-down creature spell you cast this turn costs {3} less to cast",
+   "O If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
+  ]
+ },
+ {
+  "key": "a188fe7e-68de-4c7c-806c-bfe8fc7b44bf",
+  "name": "Pithing Needle",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O As CARDNAME enters, choose a card name.",
+   "O Activated abilities of sources with the chosen name can't be activated unless they're mana abilities."
+  ]
+ },
+ {
+  "key": "3cbed112-9f2b-46b4-a9c3-bfd8a6856f79",
+  "name": "Printlifter Ooze",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] the token enters with 0 +1/+1 counters on it"
+  ]
+ },
+ {
+  "key": "f58a5f8b-254c-4206-bdbe-55a23798ed2d",
+  "name": "Raphael's Technique",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M sneak {2}{R}",
+   "M each player may discard their hand"
+  ]
+ },
+ {
+  "key": "f6069a4f-744e-43e8-9f8b-7c13b8b0187f",
+  "name": "Repercussion",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] CARDNAME deals that much damage to that creature's controller"
+  ]
+ },
+ {
+  "key": "fcb7c93c-46ab-49b5-a6e0-35d73f3be8f0",
+  "name": "Screaming Nemesis",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] it deals that much damage to any other target",
+   "M [déclencheur] if a player is dealt damage this way, they can't gain life for the rest of the game"
+  ]
+ },
+ {
+  "key": "02238355-9c84-4ae0-b850-269f460144a8",
+  "name": "Seasoned Pyromancer",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] for each nonland card discarded this way, create a 1/1 red Elemental creature token"
+  ]
+ },
+ {
+  "key": "c0dda0d0-1fae-4777-ba86-9fe7990bf3a8",
+  "name": "Secrets of the Golden City",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M draw three cards instead"
+  ]
+ },
+ {
+  "key": "95892392-2ed3-4c1a-bbaa-4083f526769c",
+  "name": "Shay Cormac",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] permanents your opponents control lose hexproof, indestructible, protection, shroud, and ward until end of turn"
+  ]
+ },
+ {
+  "key": "2cfd5c18-47d0-4549-aacc-2428db21df2f",
+  "name": "Soul Partition",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M for as long as that card remains exiled, its owner may play it",
+   "M A spell cast by an opponent this way costs {2} more to cast"
+  ]
+ },
+ {
+  "key": "5d47e820-913f-441a-a6cc-37ab3181d79a",
+  "name": "Swift Reconfiguration",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
+  ]
+ },
+ {
+  "key": "c4ea0931-43e0-4214-9e0b-213eee3a7e69",
+  "name": "Tangle Wire",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] that player taps an untapped artifact, creature, or land they control for each fade counter on CARDNAME",
+   "O Fading 4"
+  ]
+ },
+ {
+  "key": "89c3c81b-8960-4f79-b2ec-f13560058071",
+  "name": "The Master of Lake-town",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] draw a card for each graveyard with seven or more cards in it"
+  ]
+ },
+ {
+  "key": "f60cd1d8-eeb6-41a3-af32-3e2a54937ca2",
+  "name": "Thieving Amalgam",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] you manifest the top card of that player's library",
+   "T Whenever a creature you control but don't own dies, its owner loses 2 life and you gain 2 life."
+  ]
+ },
+ {
+  "key": "1cdac498-3c94-48d6-b94c-1d98697370ea",
+  "name": "Trailblazer's Torch",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] it deals 2 damage to each creature blocking it"
+  ]
+ },
+ {
+  "key": "17dbbca3-ac1c-4d4e-9618-3e66ac3ccd24",
+  "name": "Urza's Bauble",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] look at a card at random in target player's hand"
+  ]
+ },
+ {
+  "key": "1bc44216-4e06-4f66-89b7-5c327004604e",
+  "name": "Valakut, the Molten Pinnacle",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] if you control at least five other Mountains, you may have CARDNAME deal 3 damage to any target"
+  ]
+ },
+ {
+  "key": "ec577886-fb25-455b-9c3d-5fd610959436",
+  "name": "Vesuvan Shapeshifter",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down, it becomes a copy of that creature, except it has \"At the beginning of your upkeep, you may turn CARDNAME face down.\""
+  ]
+ },
+ {
+  "key": "146eb8c8-93d5-4dd5-af7a-46d5acd4a89d",
+  "name": "Vivien, Champion of the Wilds",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] until your next turn, up to one target creature gains reach and vigilance",
+   "M [capacité] exile one face down",
+   "M [capacité] for as long as it remains exiled, you may cast it if it's a creature spell"
+  ]
+ },
+ {
+  "key": "61bfab3f-d8f0-4ff5-9ddf-3fd605070c8f",
+  "name": "Vorpal Sword",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn"
+  ]
+ },
+ {
+  "key": "10aff3f6-8347-4e1b-b8e7-c204c9e46657",
+  "name": "Wheel of Misfortune",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M each player secretly chooses a number 0 or greater",
+   "M all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way",
+   "M CARDNAME deals damage equal to the highest number to each player who chose that number",
+   "M each player who didn't choose the lowest number discards their hand"
+  ]
+ },
+ {
+  "key": "e8ad3a77-b293-4d69-b080-27ca9f95d443",
+  "name": "Word of Command",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M look at target opponent's hand",
+   "M choose a card from it",
+   "M you control that player until CARDNAME finishes resolving",
+   "M the player plays that card if able",
+   "M while doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and/or to play that card",
+   "M if the chosen card is cast as a spell, you control the player while that spell is resolving"
+  ]
+ },
+ {
+  "key": "941c9acd-2773-456a-88d5-0537735f93c6",
+  "name": "Zurgo and Ojutai",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order",
+   "M [déclencheur] return one of those Dragons to its owner's hand",
+   "O CARDNAME has hexproof as long as it entered this turn."
+  ]
+ }
+]

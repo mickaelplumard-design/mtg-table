@@ -1,6 +1,6 @@
 // Scénarios Forge (non publié) : await import('/tests/fgtest.js?'+Date.now()); await FGT()
 window.FGT = async function (only) {
-  
+  // import retiré : le banc Node charge déjà harness.js
   const db = window.__dbf || (window.__dbf = await fetch('/tests/db-forge.json').then((r) => r.json()));
   const K = {}; for (const d of Object.values(db)) K[d.name] = d.key;
   const k = (n) => { if (!K[n]) throw new Error('carte absente : ' + n); return K[n]; };

@@ -4459,5 +4459,19 @@ t('Selfless Spirit : indestructibilité à tes créatures', () => {
   return (s.cards[bear].kwTemp || {}).indestructible ? true : 'la créature n’a pas gagné l’indestructibilité';
 });
 
+// 311. Illusionist's Bracers : la capacité activée de la créature équipée est copiée
+t('Illusionist’s Bracers : copie de la capacité activée de la créature équipée', () => {
+  const s = H.game(db); H.yes = false;
+  const cre = H.add(s, 'A', k('Thermo-Alchemist'), 'battlefield');
+  const br = H.add(s, 'A', k("Illusionist's Bracers"), 'battlefield');
+  s.cards[br].attachedTo = cre;
+  const life0 = s.players.B.life;
+  MT.Rules.action(s, 'A', { type: 'activate', id: cre, idx: 0 }, 'A');
+  H.resolve(s);
+  const lost = life0 - s.players.B.life;
+  if (!s.cards[cre].tapped) return 'la créature n’a pas été engagée (capacité non activée)';
+  return lost === 2 ? true : 'l’adversaire a perdu ' + lost + ' PV au lieu de 2 (capacité + copie)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

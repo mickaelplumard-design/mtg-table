@@ -1,13 +1,13 @@
 {
  "res": {
   "decks": 25,
-  "cardsInDecks": 1747,
-  "okInDecks": 1731,
-  "pct": 99.1,
-  "uniq": 1073,
-  "uniqOk": 1057,
-  "pctUniq": 98.5,
-  "issues": 20
+  "cardsInDecks": 1905,
+  "okInDecks": 1829,
+  "pct": 96,
+  "uniq": 1220,
+  "uniqOk": 1148,
+  "pctUniq": 94.1,
+  "issues": 114
  },
  "decks": [
   {
@@ -17,78 +17,204 @@
   },
   {
    "commander": "Test 1",
-   "cards": 55,
-   "probs": []
+   "cards": 73,
+   "probs": [
+    {
+     "name": "Damping Sphere",
+     "n": 1,
+     "bad": [
+      "O If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.",
+      "O Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn."
+     ]
+    },
+    {
+     "name": "Helm of Obedience",
+     "n": 1,
+     "bad": [
+      "M [capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first",
+      "M [capacité] if one or more creature cards were put into that graveyard this way, sacrifice CARDNAME",
+      "M [capacité] put one of them onto the battlefield under your control",
+      "M [capacité] X can't be 0"
+     ]
+    },
+    {
+     "name": "Pithing Needle",
+     "n": 1,
+     "bad": [
+      "O As CARDNAME enters, choose a card name.",
+      "O Activated abilities of sources with the chosen name can't be activated unless they're mana abilities."
+     ]
+    },
+    {
+     "name": "Tangle Wire",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] that player taps an untapped artifact, creature, or land they control for each fade counter on CARDNAME",
+      "O Fading 4"
+     ]
+    },
+    {
+     "name": "Chains of Mephistopheles",
+     "n": 1,
+     "bad": [
+      "O If a player would draw a card except the first one they draw in each of their draw steps, that player discards a card instead. If the player discards a card this way, they draw a card. If the player doesn't discard a card this way, they mill a card."
+     ]
+    },
+    {
+     "name": "The Master of Lake-town",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] draw a card for each graveyard with seven or more cards in it"
+     ]
+    },
+    {
+     "name": "Word of Command",
+     "n": 1,
+     "bad": [
+      "M look at target opponent's hand",
+      "M choose a card from it",
+      "M you control that player until CARDNAME finishes resolving",
+      "M the player plays that card if able",
+      "M while doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and/or to play that card",
+      "M if the chosen card is cast as a spell, you control the player while that spell is resolving"
+     ]
+    }
+   ]
   },
   {
    "commander": "Dragon",
-   "cards": 93,
+   "cards": 98,
    "probs": [
     {
-     "name": "Ad Nauseam",
+     "name": "Khan, Vengeful Heart",
      "n": 1,
      "bad": [
-      "M repeat this process any number of times"
+      "M [déclencheur] sacrifice another creature or artifact"
+     ]
+    },
+    {
+     "name": "Melira, Sylvok Outcast",
+     "n": 1,
+     "bad": [
+      "O Creatures your opponents control lose infect."
+     ]
+    },
+    {
+     "name": "Chain of Smog",
+     "n": 1,
+     "bad": [
+      "M that player may copy CARDNAME and may choose a new target for that copy"
      ]
     }
    ]
   },
   {
    "commander": "Kratos God Of War",
-   "cards": 41,
+   "cards": 58,
    "probs": [
     {
-     "name": "Improvisation Capstone",
+     "name": "Raphael's Technique",
      "n": 1,
      "bad": [
-      "M paradigm"
+      "M sneak {2}{R}",
+      "M each player may discard their hand"
+     ]
+    },
+    {
+     "name": "Agitator Ant",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] each player may put two +1/+1 counters on a creature they control",
+      "M [déclencheur] goad each creature that had counters put on it this way"
+     ]
+    },
+    {
+     "name": "Avatar Roku, Firebender",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] until end of combat, you don't lose this mana as steps end"
+     ]
+    },
+    {
+     "name": "Neheb, Dreadhorde Champion",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] discard any number of cards"
+     ]
+    },
+    {
+     "name": "Seize the Spotlight",
+     "n": 1,
+     "bad": [
+      "M each opponent chooses fame or fortune",
+      "M for each player who chose fame, gain control of a creature that player controls until end of turn",
+      "M untap those creatures and they gain haste until end of turn",
+      "M for each player who chose fortune, you draw a card and create a Treasure token"
+     ]
+    },
+    {
+     "name": "Wheel of Misfortune",
+     "n": 1,
+     "bad": [
+      "M each player secretly chooses a number 0 or greater",
+      "M all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way",
+      "M CARDNAME deals damage equal to the highest number to each player who chose that number",
+      "M each player who didn't choose the lowest number discards their hand"
+     ]
+    },
+    {
+     "name": "Repercussion",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] CARDNAME deals that much damage to that creature's controller"
+     ]
+    },
+    {
+     "name": "Valakut, the Molten Pinnacle",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] if you control at least five other Mountains, you may have CARDNAME deal 3 damage to any target"
      ]
     }
    ]
   },
   {
    "commander": "Brago",
-   "cards": 66,
+   "cards": 71,
    "probs": []
   },
   {
    "commander": "Jace",
-   "cards": 72,
-   "probs": [
-    {
-     "name": "Omnath, Locus of the Void",
-     "n": 1,
-     "bad": [
-      "O CARDNAME gets +1/+1 for each unspent mana you have.",
-      "O If you would lose unspent mana, that mana becomes colorless instead."
-     ]
-    },
-    {
-     "name": "Serra's Emissary",
-     "n": 1,
-     "bad": [
-      "O As CARDNAME enters, choose a card type."
-     ]
-    }
-   ]
-  },
-  {
-   "commander": "Tinybones - Discard",
-   "cards": 56,
+   "cards": 75,
    "probs": []
   },
   {
-   "commander": "Captain América",
-   "cards": 88,
+   "commander": "Tinybones - Discard",
+   "cards": 67,
    "probs": [
     {
-     "name": "Captain America, First Avenger",
+     "name": "The Soul Stone",
      "n": 1,
      "bad": [
-      "O ... Catch — At the beginning of combat on your turn, attach up to one target Equipment you control to CARDNAME."
+      "M [capacité] harness CARDNAME",
+      "O ∞ — At the beginning of your upkeep, return target creature card from your graveyard to the battlefield."
+     ]
+    },
+    {
+     "name": "Bandit's Talent",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] if that player has one or fewer cards in hand, they lose 2 life",
+      "M [déclencheur] draw an additional card for each opponent who has one or fewer cards in hand",
+      "M [déclencheur] each opponent discards two cards unless they discard a nonland card"
      ]
     }
    ]
+  },
+  {
+   "commander": "Captain América",
+   "cards": 91,
+   "probs": []
   },
   {
    "commander": "Solo Leveling : Sefris",
@@ -97,67 +223,128 @@
   },
   {
    "commander": "Kelsien - Dégâts Mortels",
-   "cards": 62,
+   "cards": 77,
    "probs": [
     {
-     "name": "Wear // Tear",
+     "name": "Kelsien, the Plague",
      "n": 1,
      "bad": [
-      "M fuse",
-      "M fuse"
+      "M [capacité] when that creature dies this turn, you get an experience counter"
+     ]
+    },
+    {
+     "name": "Gift of Doom",
+     "n": 1,
+     "bad": [
+      "O Morph—Sacrifice another creature.",
+      "O As CARDNAME is turned face up, you may attach it to a creature."
+     ]
+    },
+    {
+     "name": "Daxos the Returned",
+     "n": 1,
+     "bad": [
+      "M [capacité] create a white and black Spirit enchantment creature token",
+      "M [capacité] it has \"CARDNAME's power and toughness are each equal to the number of experience counters you have.\""
+     ]
+    },
+    {
+     "name": "Mathas, Fiend Seeker",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] put a bounty counter on target creature an opponent controls",
+      "M [déclencheur] for as long as that creature has a bounty counter on it, it has \"When CARDNAME dies, each opponent draws a card and gains 2 life.\""
+     ]
+    },
+    {
+     "name": "Bounty Board",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] each of its controller's opponents draws a card and gains 2 life"
+     ]
+    },
+    {
+     "name": "Mythos of Snapdax",
+     "n": 1,
+     "bad": [
+      "M each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control",
+      "M each player sacrifices the rest",
+      "M if {B}{R} was spent to cast CARDNAME, you choose the permanents for each player instead"
+     ]
+    },
+    {
+     "name": "Hunter's Blowgun",
+     "n": 1,
+     "bad": [
+      "O Equipped creature has deathtouch during your turn. Otherwise, it has reach."
+     ]
+    },
+    {
+     "name": "Shay Cormac",
+     "n": 1,
+     "bad": [
+      "M [capacité] permanents your opponents control lose hexproof, indestructible, protection, shroud, and ward until end of turn"
+     ]
+    },
+    {
+     "name": "Vorpal Sword",
+     "n": 1,
+     "bad": [
+      "M [capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn"
      ]
     }
    ]
   },
   {
    "commander": "Pokémon : Dragons",
+   "cards": 93,
+   "probs": [
+    {
+     "name": "Zurgo and Ojutai",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order",
+      "M [déclencheur] return one of those Dragons to its owner's hand",
+      "O CARDNAME has hexproof as long as it entered this turn."
+     ]
+    }
+   ]
+  },
+  {
+   "commander": "Jin Sakai",
    "cards": 89,
    "probs": []
   },
   {
-   "commander": "Jin Sakai",
-   "cards": 88,
-   "probs": [
-    {
-     "name": "Jin Sakai, Ghost of Tsushima",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if no other creatures are attacking that player, choose one —"
-     ]
-    },
-    {
-     "name": "Shredder, Shadow Master",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] for each other opponent, create a token that's a copy of CARDNAME tapped and attacking that player, except it isn't legendary",
-      "M [déclencheur] sacrifice those tokens at end of combat"
-     ]
-    }
-   ]
-  },
-  {
    "commander": "Killian, mentor décisif",
-   "cards": 80,
-   "probs": [
-    {
-     "name": "Mantle of the Ancients",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] return any number of target Aura and/or Equipment cards from your graveyard to the battlefield attached to enchanted creature"
-     ]
-    }
-   ]
+   "cards": 85,
+   "probs": []
   },
   {
    "commander": "Nin, l'artiste en souffrances",
-   "cards": 63,
+   "cards": 69,
    "probs": [
     {
-     "name": "Expressive Iteration",
+     "name": "Donna Noble",
      "n": 1,
      "bad": [
-      "M put one of them into your hand, put one of them on the bottom of your library",
-      "M exile one of them"
+      "T Whenever CARDNAME or a creature it's paired with is dealt damage, CARDNAME deals that much damage to target opponent.",
+      "O Doctor's companion"
+     ]
+    },
+    {
+     "name": "Blazing Sunsteel",
+     "n": 1,
+     "bad": [
+      "O Equipped creature gets +1/+0 for each opponent you have."
+     ]
+    },
+    {
+     "name": "Screaming Nemesis",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] it deals that much damage to any other target",
+      "M [déclencheur] if a player is dealt damage this way, they can't gain life for the rest of the game"
      ]
     }
    ]
@@ -170,97 +357,376 @@
   {
    "commander": "Roi des rats - Tribal rat",
    "cards": 48,
+   "probs": []
+  },
+  {
+   "commander": "Edea, Possessed Sorceress",
+   "cards": 81,
    "probs": [
     {
-     "name": "Crypt Rats",
+     "name": "Chaos Shrine's Black Crystal",
      "n": 1,
      "bad": [
-      "M [capacité] spend only black mana on X"
+      "M [déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it"
+     ]
+    },
+    {
+     "name": "Gogo, Master of Mimicry",
+     "n": 1,
+     "bad": [
+      "M [capacité] copy target activated or triggered ability you control X times",
+      "M [capacité] this ability can't be copied and X can't be 0"
+     ]
+    },
+    {
+     "name": "Kethek, Crucible Goliath",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature card with lesser mana value, put it onto the battlefield"
+     ]
+    },
+    {
+     "name": "Seize the Spotlight",
+     "n": 1,
+     "bad": [
+      "M each opponent chooses fame or fortune",
+      "M for each player who chose fame, gain control of a creature that player controls until end of turn",
+      "M untap those creatures and they gain haste until end of turn",
+      "M for each player who chose fortune, you draw a card and create a Treasure token"
+     ]
+    },
+    {
+     "name": "Nasty End",
+     "n": 1,
+     "bad": [
+      "M if the sacrificed creature was legendary, draw three cards instead"
      ]
     }
    ]
   },
   {
-   "commander": "Edea, Possessed Sorceress",
-   "cards": 71,
-   "probs": []
-  },
-  {
    "commander": "Rivaz of the claw",
-   "cards": 77,
+   "cards": 79,
    "probs": [
     {
-     "name": "Necromancy",
+     "name": "Cavern-Hoard Dragon",
      "n": 1,
      "bad": [
-      "M [déclencheur] if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with CARDNAME.\" Put target creature card from a graveyard onto the battlefield under your control and attach CARDNAME to it",
-      "O You may cast CARDNAME as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step."
+      "M [déclencheur] you create a Treasure token for each artifact that player controls"
      ]
     }
    ]
   },
   {
    "commander": "Arachne, fille d'Ungoliant",
-   "cards": 66,
+   "cards": 67,
    "probs": [
     {
-     "name": "Doom Weaver",
+     "name": "Deadly Tempest",
      "n": 1,
      "bad": [
-      "O As long as CARDNAME is paired with another creature, each of those creatures has \"When CARDNAME dies, draw cards equal to its power.\""
+      "M each player loses life equal to the number of creatures they controlled that were destroyed this way"
      ]
     }
    ]
   },
   {
    "commander": "Liesa",
-   "cards": 64,
+   "cards": 70,
    "probs": [
     {
-     "name": "Sunfall",
+     "name": "Soul Partition",
      "n": 1,
      "bad": [
-      "M incubate X, where X is the number of creatures exiled this way"
+      "M for as long as that card remains exiled, its owner may play it",
+      "M A spell cast by an opponent this way costs {2} more to cast"
+     ]
+    },
+    {
+     "name": "Oubliette",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] target creature phases out until CARDNAME leaves the battlefield",
+      "M [déclencheur] tap that creature as it phases in this way"
+     ]
+    },
+    {
+     "name": "Extinction Event",
+     "n": 1,
+     "bad": [
+      "M choose odd or even",
+      "M exile each creature with mana value of the chosen quality"
      ]
     }
    ]
   },
   {
    "commander": "Galea, Kindler of Hope",
-   "cards": 50,
-   "probs": []
-  },
-  {
-   "commander": "Yuriko*",
-   "cards": 59,
-   "probs": []
-  },
-  {
-   "commander": "Kadina, sorcière ondoyante - Tribal mue",
-   "cards": 55,
-   "probs": []
-  },
-  {
-   "commander": "Juri, maître de la Revue",
-   "cards": 59,
-   "probs": []
-  },
-  {
-   "commander": "Coquefoyer, la Semence de monde",
-   "cards": 86,
+   "cards": 60,
    "probs": [
     {
-     "name": "Walk-In Closet // Forgotten Cellar",
+     "name": "Feywild Caretaker",
      "n": 1,
      "bad": [
-      "M [déclencheur] cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it instead"
+      "M [déclencheur] if you have the initiative, create a 1/1 blue Faerie Dragon creature token with flying"
      ]
     },
     {
-     "name": "Moraug, Fury of Akoum",
+     "name": "Imoen, Mystic Trickster",
      "n": 1,
      "bad": [
-      "M [déclencheur] at the beginning of that combat, untap all creatures you control"
+      "M [déclencheur] if you have the initiative, draw a card",
+      "M [déclencheur] draw another card if you've completed a dungeon"
+     ]
+    },
+    {
+     "name": "Careful Cultivation",
+     "n": 1,
+     "bad": [
+      "O As long as enchanted permanent is a creature, it gets +1/+3 and has reach and \"{T}: Add {G}{G}.\""
+     ]
+    },
+    {
+     "name": "Swift Reconfiguration",
+     "n": 1,
+     "bad": [
+      "O Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
+     ]
+    },
+    {
+     "name": "Trailblazer's Torch",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] it deals 2 damage to each creature blocking it"
+     ]
+    },
+    {
+     "name": "Ellywick Tumblestrum",
+     "n": 1,
+     "bad": [
+      "M [capacité] you get an emblem with \"Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed.\""
+     ]
+    }
+   ]
+  },
+  {
+   "commander": "Yuriko*",
+   "cards": 68,
+   "probs": [
+    {
+     "name": "Arcane Adaptation",
+     "n": 1,
+     "bad": [
+      "O Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield."
+     ]
+    },
+    {
+     "name": "Leyline of Transformation",
+     "n": 1,
+     "bad": [
+      "O Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield."
+     ]
+    },
+    {
+     "name": "Midnight Clock",
+     "n": 1,
+     "bad": [
+      "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME."
+     ]
+    },
+    {
+     "name": "The Soul Stone",
+     "n": 1,
+     "bad": [
+      "M [capacité] harness CARDNAME",
+      "O ∞ — At the beginning of your upkeep, return target creature card from your graveyard to the battlefield."
+     ]
+    },
+    {
+     "name": "Cephalid Facetaker",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's 1/4 and has \"CARDNAME can't be blocked.\""
+     ]
+    },
+    {
+     "name": "Mercurial Spelldancer",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] remove two oil counters from it",
+      "M [déclencheur] when you next cast an instant or sorcery spell this turn, copy that spell"
+     ]
+    },
+    {
+     "name": "Orochi Soul-Reaver",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] manifest the top card of that player's library"
+     ]
+    },
+    {
+     "name": "Secrets of the Golden City",
+     "n": 1,
+     "bad": [
+      "M draw three cards instead"
+     ]
+    }
+   ]
+  },
+  {
+   "commander": "Kadina, sorcière ondoyante - Tribal mue",
+   "cards": 69,
+   "probs": [
+    {
+     "name": "Thieving Amalgam",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] you manifest the top card of that player's library",
+      "T Whenever a creature you control but don't own dies, its owner loses 2 life and you gain 2 life."
+     ]
+    },
+    {
+     "name": "Become Anonymous",
+     "n": 1,
+     "bad": [
+      "M cloak those cards",
+      "M they enter tapped"
+     ]
+    },
+    {
+     "name": "Vesuvan Shapeshifter",
+     "n": 1,
+     "bad": [
+      "O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down, it becomes a copy of that creature, except it has \"At the beginning of your upkeep, you may turn CARDNAME face down.\""
+     ]
+    },
+    {
+     "name": "Ghastly Conscription",
+     "n": 1,
+     "bad": [
+      "M exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile",
+      "M manifest those cards"
+     ]
+    },
+    {
+     "name": "Gift of Doom",
+     "n": 1,
+     "bad": [
+      "O Morph—Sacrifice another creature.",
+      "O As CARDNAME is turned face up, you may attach it to a creature."
+     ]
+    },
+    {
+     "name": "Etrata, Deadly Fugitive",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] cloak the top card of that player's library"
+     ]
+    },
+    {
+     "name": "Ixidron",
+     "n": 1,
+     "bad": [
+      "O As CARDNAME enters, turn all other nontoken creatures face down."
+     ]
+    },
+    {
+     "name": "Printlifter Ooze",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] the token enters with 0 +1/+1 counters on it"
+     ]
+    },
+    {
+     "name": "Kadena's Silencer",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] counter all abilities your opponents control"
+     ]
+    },
+    {
+     "name": "Panoptic Projektor",
+     "n": 1,
+     "bad": [
+      "M [capacité] the next face-down creature spell you cast this turn costs {3} less to cast",
+      "O If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
+     ]
+    },
+    {
+     "name": "Vivien, Champion of the Wilds",
+     "n": 1,
+     "bad": [
+      "M [capacité] until your next turn, up to one target creature gains reach and vigilance",
+      "M [capacité] exile one face down",
+      "M [capacité] for as long as it remains exiled, you may cast it if it's a creature spell"
+     ]
+    },
+    {
+     "name": "Brine Elemental",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] each opponent skips their next untap step"
+     ]
+    }
+   ]
+  },
+  {
+   "commander": "Juri, maître de la Revue",
+   "cards": 68,
+   "probs": [
+    {
+     "name": "Gut, True Soul Zealot",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] sacrifice another creature or an artifact"
+     ]
+    },
+    {
+     "name": "Bloodsoaked Champion",
+     "n": 1,
+     "bad": [
+      "M [capacité] activate only if you attacked this turn"
+     ]
+    },
+    {
+     "name": "Cult Conscript",
+     "n": 1,
+     "bad": [
+      "M [capacité] activate only if a non-Skeleton creature died under your control this turn"
+     ]
+    },
+    {
+     "name": "Urza's Bauble",
+     "n": 1,
+     "bad": [
+      "M [capacité] look at a card at random in target player's hand"
+     ]
+    },
+    {
+     "name": "Seasoned Pyromancer",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] for each nonland card discarded this way, create a 1/1 red Elemental creature token"
+     ]
+    },
+    {
+     "name": "Nasty End",
+     "n": 1,
+     "bad": [
+      "M if the sacrificed creature was legendary, draw three cards instead"
+     ]
+    }
+   ]
+  },
+  {
+   "commander": "Coquefoyer, la Semence de monde",
+   "cards": 90,
+   "probs": [
+    {
+     "name": "Lord Windgrace",
+     "n": 1,
+     "bad": [
+      "M [capacité] destroy up to six target nonland permanents"
      ]
     }
    ]
