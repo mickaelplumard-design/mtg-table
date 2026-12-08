@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1829,
-  "pct": 96,
+  "okInDecks": 1841,
+  "pct": 96.6,
   "uniq": 1220,
-  "uniqOk": 1148,
-  "pctUniq": 94.1,
-  "issues": 114
+  "uniqOk": 1159,
+  "pctUniq": 95,
+  "issues": 102
  },
  "decks": [
   {
@@ -93,13 +93,6 @@
      ]
     },
     {
-     "name": "Melira, Sylvok Outcast",
-     "n": 1,
-     "bad": [
-      "O Creatures your opponents control lose infect."
-     ]
-    },
-    {
      "name": "Chain of Smog",
      "n": 1,
      "bad": [
@@ -160,13 +153,6 @@
       "M all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way",
       "M CARDNAME deals damage equal to the highest number to each player who chose that number",
       "M each player who didn't choose the lowest number discards their hand"
-     ]
-    },
-    {
-     "name": "Repercussion",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] CARDNAME deals that much damage to that creature's controller"
      ]
     },
     {
@@ -273,13 +259,6 @@
      ]
     },
     {
-     "name": "Hunter's Blowgun",
-     "n": 1,
-     "bad": [
-      "O Equipped creature has deathtouch during your turn. Otherwise, it has reach."
-     ]
-    },
-    {
      "name": "Shay Cormac",
      "n": 1,
      "bad": [
@@ -330,13 +309,6 @@
      "bad": [
       "T Whenever CARDNAME or a creature it's paired with is dealt damage, CARDNAME deals that much damage to target opponent.",
       "O Doctor's companion"
-     ]
-    },
-    {
-     "name": "Blazing Sunsteel",
-     "n": 1,
-     "bad": [
-      "O Equipped creature gets +1/+0 for each opponent you have."
      ]
     },
     {
@@ -394,28 +366,13 @@
       "M untap those creatures and they gain haste until end of turn",
       "M for each player who chose fortune, you draw a card and create a Treasure token"
      ]
-    },
-    {
-     "name": "Nasty End",
-     "n": 1,
-     "bad": [
-      "M if the sacrificed creature was legendary, draw three cards instead"
-     ]
     }
    ]
   },
   {
    "commander": "Rivaz of the claw",
    "cards": 79,
-   "probs": [
-    {
-     "name": "Cavern-Hoard Dragon",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] you create a Treasure token for each artifact that player controls"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Arachne, fille d'Ungoliant",
@@ -494,13 +451,6 @@
      ]
     },
     {
-     "name": "Trailblazer's Torch",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] it deals 2 damage to each creature blocking it"
-     ]
-    },
-    {
      "name": "Ellywick Tumblestrum",
      "n": 1,
      "bad": [
@@ -558,13 +508,6 @@
      ]
     },
     {
-     "name": "Orochi Soul-Reaver",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] manifest the top card of that player's library"
-     ]
-    },
-    {
      "name": "Secrets of the Golden City",
      "n": 1,
      "bad": [
@@ -577,14 +520,6 @@
    "commander": "Kadina, sorcière ondoyante - Tribal mue",
    "cards": 69,
    "probs": [
-    {
-     "name": "Thieving Amalgam",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] you manifest the top card of that player's library",
-      "T Whenever a creature you control but don't own dies, its owner loses 2 life and you gain 2 life."
-     ]
-    },
     {
      "name": "Become Anonymous",
      "n": 1,
@@ -614,13 +549,6 @@
      "bad": [
       "O Morph—Sacrifice another creature.",
       "O As CARDNAME is turned face up, you may attach it to a creature."
-     ]
-    },
-    {
-     "name": "Etrata, Deadly Fugitive",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] cloak the top card of that player's library"
      ]
     },
     {
@@ -659,13 +587,6 @@
       "M [capacité] until your next turn, up to one target creature gains reach and vigilance",
       "M [capacité] exile one face down",
       "M [capacité] for as long as it remains exiled, you may cast it if it's a creature spell"
-     ]
-    },
-    {
-     "name": "Brine Elemental",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] each opponent skips their next untap step"
      ]
     }
    ]
@@ -707,13 +628,6 @@
      "n": 1,
      "bad": [
       "M [déclencheur] for each nonland card discarded this way, create a 1/1 red Elemental creature token"
-     ]
-    },
-    {
-     "name": "Nasty End",
-     "n": 1,
-     "bad": [
-      "M if the sacrificed creature was legendary, draw three cards instead"
      ]
     }
    ]

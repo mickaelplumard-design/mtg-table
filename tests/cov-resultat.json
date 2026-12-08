@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1829,
-  "pct": 96,
+  "okInDecks": 1841,
+  "pct": 96.6,
   "uniq": 1220,
-  "uniqOk": 1148,
-  "pctUniq": 94.1,
-  "issues": 114
+  "uniqOk": 1159,
+  "pctUniq": 95,
+  "issues": 102
  },
  "list": [
   {
@@ -151,13 +151,6 @@
    "ex": "M [déclencheur] sacrifice another creature or artifact"
   },
   {
-   "k": "O Creatures your opponents control lose infect.",
-   "decks": 1,
-   "cards": "Melira, Sylvok Outcast",
-   "nCards": 1,
-   "ex": "O Creatures your opponents control lose infect."
-  },
-  {
    "k": "M that player may copy CARDNAME and may choose a new target for that copy",
    "decks": 1,
    "cards": "Chain of Smog",
@@ -261,13 +254,6 @@
    "cards": "Wheel of Misfortune",
    "nCards": 1,
    "ex": "M each player who didn't choose the lowest number discards their hand"
-  },
-  {
-   "k": "M [déclencheur] CARDNAME deals that much damage to that creature's controller",
-   "decks": 1,
-   "cards": "Repercussion",
-   "nCards": 1,
-   "ex": "M [déclencheur] CARDNAME deals that much damage to that creature's controller"
   },
   {
    "k": "M [déclencheur] if you control at least N other Mountains, you may have CARDNAME deal N damage to any target",
@@ -389,13 +375,6 @@
    "ex": "M if {B}{R} was spent to cast CARDNAME, you choose the permanents for each player instead"
   },
   {
-   "k": "O Equipped creature has deathtouch during your turn. Otherwise, it has reach.",
-   "decks": 1,
-   "cards": "Hunter's Blowgun",
-   "nCards": 1,
-   "ex": "O Equipped creature has deathtouch during your turn. Otherwise, it has reach."
-  },
-  {
    "k": "M [capacité] permanents your opponents control lose hexproof, indestructible, protection, shroud, and ward until end of turn",
    "decks": 1,
    "cards": "Shay Cormac",
@@ -445,13 +424,6 @@
    "ex": "O Doctor's companion"
   },
   {
-   "k": "O Equipped creature gets +N/+N for each opponent you have.",
-   "decks": 1,
-   "cards": "Blazing Sunsteel",
-   "nCards": 1,
-   "ex": "O Equipped creature gets +1/+0 for each opponent you have."
-  },
-  {
    "k": "M [déclencheur] it deals that much damage to any other target",
    "decks": 1,
    "cards": "Screaming Nemesis",
@@ -492,20 +464,6 @@
    "cards": "Kethek, Crucible Goliath",
    "nCards": 1,
    "ex": "M [déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature card with lesser mana value, put it onto the battlefield"
-  },
-  {
-   "k": "M if the sacrificed creature was legendary, draw N cards instead",
-   "decks": 1,
-   "cards": "Nasty End",
-   "nCards": 1,
-   "ex": "M if the sacrificed creature was legendary, draw three cards instead"
-  },
-  {
-   "k": "M [déclencheur] you create a Treasure token for each artifact that player controls",
-   "decks": 1,
-   "cards": "Cavern-Hoard Dragon",
-   "nCards": 1,
-   "ex": "M [déclencheur] you create a Treasure token for each artifact that player controls"
   },
   {
    "k": "M each player loses life equal to the number of creatures they controlled that were destroyed this way",
@@ -592,13 +550,6 @@
    "ex": "O Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
   },
   {
-   "k": "M [déclencheur] it deals N damage to each creature blocking it",
-   "decks": 1,
-   "cards": "Trailblazer's Torch",
-   "nCards": 1,
-   "ex": "M [déclencheur] it deals 2 damage to each creature blocking it"
-  },
-  {
    "k": "M [capacité] you get an emblem with \"Creatures you control have trample and haste and get +N/+N for each differently named dungeon you've co",
    "decks": 1,
    "cards": "Ellywick Tumblestrum",
@@ -634,32 +585,11 @@
    "ex": "M [déclencheur] when you next cast an instant or sorcery spell this turn, copy that spell"
   },
   {
-   "k": "M [déclencheur] manifest the top card of that player's library",
-   "decks": 1,
-   "cards": "Orochi Soul-Reaver",
-   "nCards": 1,
-   "ex": "M [déclencheur] manifest the top card of that player's library"
-  },
-  {
    "k": "M draw N cards instead",
    "decks": 1,
    "cards": "Secrets of the Golden City",
    "nCards": 1,
    "ex": "M draw three cards instead"
-  },
-  {
-   "k": "M [déclencheur] you manifest the top card of that player's library",
-   "decks": 1,
-   "cards": "Thieving Amalgam",
-   "nCards": 1,
-   "ex": "M [déclencheur] you manifest the top card of that player's library"
-  },
-  {
-   "k": "T Whenever a creature you control but don't own dies, its owner loses N life and you gain N life.",
-   "decks": 1,
-   "cards": "Thieving Amalgam",
-   "nCards": 1,
-   "ex": "T Whenever a creature you control but don't own dies, its owner loses 2 life and you gain 2 life."
   },
   {
    "k": "M cloak those cards",
@@ -695,13 +625,6 @@
    "cards": "Ghastly Conscription",
    "nCards": 1,
    "ex": "M manifest those cards"
-  },
-  {
-   "k": "M [déclencheur] cloak the top card of that player's library",
-   "decks": 1,
-   "cards": "Etrata, Deadly Fugitive",
-   "nCards": 1,
-   "ex": "M [déclencheur] cloak the top card of that player's library"
   },
   {
    "k": "O As CARDNAME enters, turn all other nontoken creatures face down.",
@@ -758,13 +681,6 @@
    "cards": "Vivien, Champion of the Wilds",
    "nCards": 1,
    "ex": "M [capacité] for as long as it remains exiled, you may cast it if it's a creature spell"
-  },
-  {
-   "k": "M [déclencheur] each opponent skips their next untap step",
-   "decks": 1,
-   "cards": "Brine Elemental",
-   "nCards": 1,
-   "ex": "M [déclencheur] each opponent skips their next untap step"
   },
   {
    "k": "M [déclencheur] sacrifice another creature or an artifact",

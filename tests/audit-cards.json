@@ -89,18 +89,6 @@
  },
  {
   "deck": "Dragon",
-  "name": "Melira, Sylvok Outcast",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Creatures your opponents control lose infect."
- },
- {
-  "deck": "Dragon",
   "name": "Chain of Smog",
   "nfrag": 1,
   "cats": [],
@@ -168,16 +156,6 @@
   "meca": false,
   "stat": false,
   "ex": "M each player secretly chooses a number 0 or greater"
- },
- {
-  "deck": "Kratos God Of War",
-  "name": "Repercussion",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] CARDNAME deals that much damage to that creature's con"
  },
  {
   "deck": "Kratos God Of War",
@@ -275,18 +253,6 @@
  },
  {
   "deck": "Kelsien - Dégâts Mortels",
-  "name": "Hunter's Blowgun",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Equipped creature has deathtouch during your turn. Otherwise, it has"
- },
- {
-  "deck": "Kelsien - Dégâts Mortels",
   "name": "Shay Cormac",
   "nfrag": 1,
   "cats": [],
@@ -329,18 +295,6 @@
   "meca": false,
   "stat": true,
   "ex": "T Whenever CARDNAME or a creature it's paired with is dealt damage, CA"
- },
- {
-  "deck": "Nin, l'artiste en souffrances",
-  "name": "Blazing Sunsteel",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Equipped creature gets +1/+0 for each opponent you have."
  },
  {
   "deck": "Nin, l'artiste en souffrances",
@@ -391,26 +345,6 @@
   "meca": false,
   "stat": false,
   "ex": "M each opponent chooses fame or fortune"
- },
- {
-  "deck": "Edea, Possessed Sorceress",
-  "name": "Nasty End",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M if the sacrificed creature was legendary, draw three cards instead"
- },
- {
-  "deck": "Rivaz of the claw",
-  "name": "Cavern-Hoard Dragon",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] you create a Treasure token for each artifact that pla"
  },
  {
   "deck": "Arachne, fille d'Ungoliant",
@@ -498,16 +432,6 @@
  },
  {
   "deck": "Galea, Kindler of Hope",
-  "name": "Trailblazer's Torch",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] it deals 2 damage to each creature blocking it"
- },
- {
-  "deck": "Galea, Kindler of Hope",
   "name": "Ellywick Tumblestrum",
   "nfrag": 1,
   "cats": [],
@@ -586,16 +510,6 @@
  },
  {
   "deck": "Yuriko*",
-  "name": "Orochi Soul-Reaver",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": true,
-  "stat": false,
-  "ex": "M [déclencheur] manifest the top card of that player's library"
- },
- {
-  "deck": "Yuriko*",
   "name": "Secrets of the Golden City",
   "nfrag": 1,
   "cats": [],
@@ -603,18 +517,6 @@
   "meca": false,
   "stat": false,
   "ex": "M draw three cards instead"
- },
- {
-  "deck": "Kadina, sorcière ondoyante - Tribal mue",
-  "name": "Thieving Amalgam",
-  "nfrag": 2,
-  "cats": [
-   "T"
-  ],
-  "choix": false,
-  "meca": true,
-  "stat": false,
-  "ex": "M [déclencheur] you manifest the top card of that player's library"
  },
  {
   "deck": "Kadina, sorcière ondoyante - Tribal mue",
@@ -659,16 +561,6 @@
   "meca": false,
   "stat": true,
   "ex": "O Morph—Sacrifice another creature."
- },
- {
-  "deck": "Kadina, sorcière ondoyante - Tribal mue",
-  "name": "Etrata, Deadly Fugitive",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] cloak the top card of that player's library"
  },
  {
   "deck": "Kadina, sorcière ondoyante - Tribal mue",
@@ -725,16 +617,6 @@
   "ex": "M [capacité] until your next turn, up to one target creature gains rea"
  },
  {
-  "deck": "Kadina, sorcière ondoyante - Tribal mue",
-  "name": "Brine Elemental",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] each opponent skips their next untap step"
- },
- {
   "deck": "Juri, maître de la Revue",
   "name": "Gut, True Soul Zealot",
   "nfrag": 1,
@@ -783,16 +665,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [déclencheur] for each nonland card discarded this way, create a 1/1"
- },
- {
-  "deck": "Juri, maître de la Revue",
-  "name": "Nasty End",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M if the sacrificed creature was legendary, draw three cards instead"
  },
  {
   "deck": "Coquefoyer, la Semence de monde",

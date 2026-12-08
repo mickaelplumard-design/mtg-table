@@ -4473,5 +4473,79 @@ t('Illusionist’s Bracers : copie de la capacité activée de la créature équ
   return lost === 2 ? true : 'l’adversaire a perdu ' + lost + ' PV au lieu de 2 (capacité + copie)';
 });
 
+// 312. Repercussion : les blessures à une créature sont aussi infligées à son contrôleur
+t('Repercussion : blessures à une créature → autant à son contrôleur', () => {
+  const s = H.game(db); H.yes = true;
+  H.add(s, 'A', k('Repercussion'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.players.A.pool = { R: 1 }; s.players.B.life = 20;
+  const bo = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  MT.Rules.action(s, 'A', { type: 'cast', id: bo }, 'A');
+  const sid = (s.stack.find((x) => x.cardId === bo) || {}).sid;
+  if (sid) MT.Rules.action(s, 'A', { type: 'setTargets', sid, targets: [{ id: foe }] }, 'A');
+  H.resolve(s);
+  return s.players.B.life === 17 ? true : 'vie de B = ' + s.players.B.life + ' (17 attendu : 3 de Repercussion)';
+});
+
+// 313. Brine Elemental : retournée face visible → les adversaires passent leur étape de dégagement
+t('Brine Elemental : les adversaires sautent leur étape de dégagement', () => {
+  const s = H.game(db); H.yes = true;
+  const br = H.add(s, 'A', k('Brine Elemental'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:TurnFaceUp', { card: s.cards[br] });
+  H.resolve(s);
+  const sk = s.players.B.skip || {};
+  return sk.untap && sk.untap.n === 1 ? true : 'skip de B = ' + JSON.stringify(sk);
+});
+
+// 314. Cavern-Hoard Dragon : un trésor par artefact du joueur blessé
+t('Cavern-Hoard Dragon : un trésor par artefact de l’adversaire blessé', () => {
+  const s = H.game(db); H.yes = true;
+  const dr = H.add(s, 'A', k('Cavern-Hoard Dragon'), 'battlefield');
+  H.add(s, 'B', k('Sol Ring'), 'battlefield'); H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  s.players.B.life = 20;
+  s.combat = { attackers: { [dr]: 'B' }, pw: {}, blockers: {}, declared: true };
+  s.cards[dr].atkTurn = s.turn.n;
+  MT.Rules._combatDamage(s, false); H.resolve(s);
+  const tre = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && /Treasure/.test((s.db[c.key] || {}).name || ''));
+  return tre.length === 2 ? true : tre.length + ' trésor(s) créé(s) au lieu de 2';
+});
+
+// 315. Thieving Amalgam : manifeste la carte du dessus de la bibliothèque de l'adversaire
+t('Thieving Amalgam : manifeste le dessus de la bibliothèque adverse', () => {
+  const s = H.game(db); H.yes = true;
+  H.add(s, 'A', k('Thieving Amalgam'), 'battlefield');
+  H.add(s, 'B', k('Grizzly Bears'), 'library'); H.add(s, 'B', k('Forest'), 'library');
+  s.turn = { pid: 'B', n: 2, step: 'upkeep' }; s.prio = { pid: 'B', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'B' }); H.resolve(s);
+  const fd = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.manifested);
+  if (!fd.length) return 'aucune carte manifestée chez A';
+  return s.players.B.zones.library.length === 1 ? true : 'la bibliothèque de B n’a pas perdu exactement une carte';
+});
+
+// 316. Orochi Soul-Reaver : trésor + manifeste le dessus de la bibliothèque du joueur blessé
+t('Orochi Soul-Reaver : trésor et manifeste la carte du joueur blessé', () => {
+  const s = H.game(db); H.yes = true;
+  const or = H.add(s, 'A', k('Orochi Soul-Reaver'), 'battlefield');
+  H.add(s, 'B', k('Grizzly Bears'), 'library'); s.players.B.life = 20;
+  s.combat = { attackers: { [or]: 'B' }, pw: {}, blockers: {}, declared: true }; s.cards[or].atkTurn = s.turn.n;
+  MT.Rules._combatDamage(s, false); H.resolve(s);
+  const fd = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.manifested);
+  const tre = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && /Treasure/.test((s.db[c.key] || {}).name || ''));
+  if (!tre.length) return 'aucun trésor créé';
+  return fd.length === 1 ? true : 'carte(s) manifestée(s) : ' + fd.length;
+});
+
+// 317. Trailblazer's Torch : la créature équipée bloquée inflige 2 blessures aux bloqueurs
+t('Trailblazer’s Torch : 2 blessures aux créatures qui bloquent l’équipée', () => {
+  const s = H.game(db); H.yes = true;
+  const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const blk = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const to = H.add(s, 'A', k("Trailblazer's Torch"), 'battlefield'); s.cards[to].attachedTo = atk;
+  s.turn = { pid: 'A', n: 3, step: 'blockers' };
+  s.combat = { attackers: { [atk]: 'B' }, pw: {}, blockers: { [blk]: atk }, declared: true };
+  MT.Rules._fg.fire(s, 'F:AttackerBlocked', { card: s.cards[atk], other: s.cards[blk] }); H.resolve(s);
+  return (s.cards[blk].damage || 0) >= 2 ? true : 'blessures sur le bloqueur : ' + (s.cards[blk].damage || 0);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
