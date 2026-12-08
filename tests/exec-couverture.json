@@ -1,8 +1,8 @@
 {
  "total": 6344,
- "ok": 2262,
+ "ok": 2265,
  "manual": 221,
- "inert": 3261,
+ "inert": 3258,
  "err": 0,
  "lands": 600,
  "cards": [
@@ -11977,13 +11977,6 @@
    "first": "Micka lance §0 (X = 2)."
   },
   {
-   "name": "Timberwatch Elf",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka lance §0 (X = 2)."
-  },
-  {
    "name": "Wirewood Channeler",
    "decks": 1,
    "cls": "inert",
@@ -15226,13 +15219,6 @@
   },
   {
    "name": "Battered Golem",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka lance §0 (X = 2)."
-  },
-  {
-   "name": "Dwarven Bloodboiler",
    "decks": 1,
    "cls": "inert",
    "why": "",
@@ -24361,13 +24347,6 @@
   },
   {
    "name": "Lifecrafter's Bestiary",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka lance §0 (X = 2)."
-  },
-  {
-   "name": "Fires of Yavimaya",
    "decks": 1,
    "cls": "inert",
    "why": "",
