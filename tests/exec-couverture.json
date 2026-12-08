@@ -1,8 +1,8 @@
 {
  "total": 6344,
- "ok": 2265,
- "manual": 227,
- "inert": 3252,
+ "ok": 2268,
+ "manual": 223,
+ "inert": 3253,
  "err": 0,
  "lands": 600,
  "cards": [
@@ -1004,13 +1004,6 @@
    "name": "Thopter Spy Network",
    "decks": 9,
    "cls": "inert",
-   "why": "",
-   "first": "Micka lance §0 (X = 2)."
-  },
-  {
-   "name": "Selfless Spirit",
-   "decks": 9,
-   "cls": "manual",
    "why": "",
    "first": "Micka lance §0 (X = 2)."
   },
@@ -3454,13 +3447,6 @@
    "name": "Teysa Karlov",
    "decks": 4,
    "cls": "inert",
-   "why": "",
-   "first": "Micka lance §0 (X = 2)."
-  },
-  {
-   "name": "Crashing Drawbridge",
-   "decks": 4,
-   "cls": "manual",
    "why": "",
    "first": "Micka lance §0 (X = 2)."
   },
@@ -20169,7 +20155,7 @@
   {
    "name": "Hero of Goma Fada",
    "decks": 1,
-   "cls": "manual",
+   "cls": "inert",
    "why": "",
    "first": "Micka lance §0 (X = 2)."
   },
@@ -20183,7 +20169,7 @@
   {
    "name": "Resolute Blademaster",
    "decks": 1,
-   "cls": "manual",
+   "cls": "inert",
    "why": "",
    "first": "Micka lance §0 (X = 2)."
   },
@@ -22359,13 +22345,6 @@
   },
   {
    "name": "Yusri, Fortune's Flame",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka lance §0 (X = 2)."
-  },
-  {
-   "name": "Boompile",
    "decks": 1,
    "cls": "inert",
    "why": "",

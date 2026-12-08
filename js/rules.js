@@ -5263,6 +5263,15 @@
         if (!c) return false; c.skipUntap = (c.skipUntap || 0) + 1;
         L(s, ctrl, `§0 ne se dégagera pas lors de la prochaine étape de dégagement de son contrôleur.`, [c.key]);
       }],
+      // « then you may put a land card from your hand onto the battlefield » (Spelunking, Exploration-like)
+      [/^then you may put a land card from your hand onto the battlefield(?: tapped)?\.?$/i, () => {
+        const lands = ((s.players[ctrl].zones.hand || [])).map((id) => s.cards[id]).filter((c2) => c2 && isType(s.db, c2, 'Land'));
+        if (!lands.length) return true;
+        const put = (id) => { const z2 = s.cards[id]; St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); L(s, ctrl, `🗺 §0 est posé(e) sur le champ de bataille.`, [z2.key]); };
+        if (lands.length === 1) put(lands[0].id);
+        else askPick(s, ctrl, 'Quel terrain poser ?', (c2) => isType(s.db, c2, 'Land'), put, 'hand');
+        return true;
+      }],
       // « Creatures you control gain X until end of turn » (Selfless Spirit, Dauntless Bodyguard)
       [/^creatures you control gain ([a-z ,]+?) until end of turn\.?$/i, (m) => {
         const ks = String(m[1]).split(/,| and /).map((x) => x.trim()).filter(Boolean);
