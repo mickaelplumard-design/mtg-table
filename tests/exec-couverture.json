@@ -1,7 +1,7 @@
 {
  "total": 6344,
- "ok": 1772,
- "manual": 587,
+ "ok": 2316,
+ "manual": 43,
  "inert": 3385,
  "err": 0,
  "lands": 600,
@@ -12,13 +12,6 @@
    "cls": "inert",
    "why": "",
    "first": "Micka active §0 : « {0}: Attach ~ to target creature you control. »"
-  },
-  {
-   "name": "An Offer You Can't Refuse",
-   "decks": 92,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Rhystic Study",
@@ -33,20 +26,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Negate",
-   "decks": 49,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Swan Song",
-   "decks": 48,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
   },
   {
    "name": "Esper Sentinel",
@@ -70,25 +49,11 @@
    "first": ""
   },
   {
-   "name": "Deflecting Swat",
-   "decks": 34,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Mystic Remora",
    "decks": 34,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Jeska's Will",
-   "decks": 32,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
   },
   {
    "name": "Propaganda",
@@ -103,13 +68,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Fierce Guardianship",
-   "decks": 29,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Herald's Horn",
@@ -166,13 +124,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Dovin's Veto",
-   "decks": 24,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Baleful Strix",
@@ -299,13 +250,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Akroma's Will",
-   "decks": 18,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Phyrexian Metamorph",
@@ -469,20 +413,6 @@
    "first": ""
   },
   {
-   "name": "Mana Geyser",
-   "decks": 14,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Flawless Maneuver",
-   "decks": 14,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Kutzil, Malamet Exemplar",
    "decks": 14,
    "cls": "inert",
@@ -581,13 +511,6 @@
    "first": ""
   },
   {
-   "name": "Rakdos Charm",
-   "decks": 13,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Seedborn Muse",
    "decks": 13,
    "cls": "inert",
@@ -614,13 +537,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Sevinne's Reclamation",
-   "decks": 13,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Hexing Squelcher",
@@ -712,13 +628,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Vito, Thorn of the Dusk Rose",
-   "decks": 11,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {3}{B}{B}: Creatures you control gain lifelink unt"
   },
   {
    "name": "Welcoming Vampire",
@@ -826,13 +735,6 @@
    "first": ""
   },
   {
-   "name": "Chandra's Ignition",
-   "decks": 10,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Psychosis Crawler",
    "decks": 10,
    "cls": "inert",
@@ -908,13 +810,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Silence",
-   "decks": 10,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Sphere of Safety",
@@ -1015,13 +910,6 @@
    "first": ""
   },
   {
-   "name": "Ripples of Potential",
-   "decks": 9,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Danitha Capashen, Paragon",
    "decks": 9,
    "cls": "inert",
@@ -1050,13 +938,6 @@
    "first": ""
   },
   {
-   "name": "Deathrite Shaman",
-   "decks": 9,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {T}: Exile target land card from a graveyard. Add "
-  },
-  {
    "name": "Adeline, Resplendent Cathar",
    "decks": 9,
    "cls": "inert",
@@ -1078,25 +959,11 @@
    "first": "Micka active §0 : « Sacrifice three Foods: Draw a card. »"
   },
   {
-   "name": "Reality Shift",
-   "decks": 9,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Leyline of the Guildpact",
    "decks": 9,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Curse of the Swine",
-   "decks": 9,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Taurean Mauler",
@@ -1134,13 +1001,6 @@
    "first": ""
   },
   {
-   "name": "Selfless Spirit",
-   "decks": 9,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice CARDNAME: Creatures you control gain ind"
-  },
-  {
    "name": "Mesa Enchantress",
    "decks": 9,
    "cls": "inert",
@@ -1160,13 +1020,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Force of Negation",
-   "decks": 8,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Exquisite Blood",
@@ -1428,13 +1281,6 @@
    "first": "Micka active §0."
   },
   {
-   "name": "Rite of Flame",
-   "decks": 7,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Springbloom Druid",
    "decks": 7,
    "cls": "inert",
@@ -1447,13 +1293,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Living Death",
-   "decks": 7,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Dreadhorde Invasion",
@@ -1475,13 +1314,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Redirect Lightning",
-   "decks": 7,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Land Tax",
@@ -1547,13 +1379,6 @@
    "first": ""
   },
   {
-   "name": "Grand Crescendo",
-   "decks": 7,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Maelstrom Wanderer",
    "decks": 7,
    "cls": "inert",
@@ -1566,13 +1391,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Mindbreak Trap",
-   "decks": 7,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Firebrand Archer",
@@ -1673,39 +1491,11 @@
    "first": ""
   },
   {
-   "name": "Red Elemental Blast",
-   "decks": 7,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Unbreakable Formation",
-   "decks": 7,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Eldritch Evolution",
-   "decks": 7,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka sacrifie §0."
-  },
-  {
    "name": "Combat Celebrant",
    "decks": 7,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Ram Through",
-   "decks": 7,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Thousand-Year Storm",
@@ -1813,13 +1603,6 @@
    "first": ""
   },
   {
-   "name": "The Scarab God",
-   "decks": 6,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}{U}{B}: Exile target creature card from a grave"
-  },
-  {
    "name": "Hedge Shredder",
    "decks": 6,
    "cls": "inert",
@@ -1862,13 +1645,6 @@
    "first": ""
   },
   {
-   "name": "The Earth Crystal",
-   "decks": 6,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {4}{G}{G}, {T}: Distribute two +1/+1 counters amon"
-  },
-  {
    "name": "Marwyn, the Nurturer",
    "decks": 6,
    "cls": "inert",
@@ -1895,13 +1671,6 @@
    "cls": "inert",
    "why": "",
    "first": "Micka active §0."
-  },
-  {
-   "name": "Essence Flux",
-   "decks": 6,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Waste Not",
@@ -2030,13 +1799,6 @@
    "first": ""
   },
   {
-   "name": "Raise the Palisade",
-   "decks": 6,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Aesi, Tyrant of Gyre Strait",
    "decks": 6,
    "cls": "inert",
@@ -2086,13 +1848,6 @@
    "first": ""
   },
   {
-   "name": "Veil of Summer",
-   "decks": 6,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Ravenous Chupacabra",
    "decks": 6,
    "cls": "inert",
@@ -2105,13 +1860,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Avatar's Wrath",
-   "decks": 6,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Karmic Guide",
@@ -2163,13 +1911,6 @@
    "first": ""
   },
   {
-   "name": "Tezzeret, Cruel Captain",
-   "decks": 6,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « 0: Untap target artifact or creature. If it's an a"
-  },
-  {
    "name": "Aqueous Form",
    "decks": 6,
    "cls": "inert",
@@ -2182,13 +1923,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Wishclaw Talisman",
-   "decks": 6,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}, {T}, Remove a wish counter from CARDNAME: Sea"
   },
   {
    "name": "Enduring Innocence",
@@ -2282,20 +2016,6 @@
    "first": ""
   },
   {
-   "name": "Prismari Command",
-   "decks": 6,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Ranger-Captain of Eos",
-   "decks": 6,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice CARDNAME: Your opponents can't cast nonc"
-  },
-  {
    "name": "Monastery Mentor",
    "decks": 6,
    "cls": "inert",
@@ -2315,13 +2035,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Lethal Scheme",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Charismatic Conqueror",
@@ -2378,27 +2091,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Narset's Reversal",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "The Last Agni Kai",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Twinning Staff",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {7}, {T}: Copy target instant or sorcery spell you"
   },
   {
    "name": "Gisela, Blade of Goldnight",
@@ -2478,13 +2170,6 @@
    "first": ""
   },
   {
-   "name": "Tempt with Discovery",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Tannuk, Memorial Ensign",
    "decks": 5,
    "cls": "inert",
@@ -2504,13 +2189,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Galadhrim Ambush",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Banner of Kinship",
@@ -2553,13 +2231,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Rise of the Dark Realms",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Liliana's Caress",
@@ -2611,13 +2282,6 @@
    "first": ""
   },
   {
-   "name": "Gingerbrute",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}: ~ can't be blocked this turn except by creatu"
-  },
-  {
    "name": "Slither Blade",
    "decks": 5,
    "cls": "inert",
@@ -2653,13 +2317,6 @@
    "first": ""
   },
   {
-   "name": "Grab the Prize",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Manabarbs",
    "decks": 5,
    "cls": "inert",
@@ -2681,13 +2338,6 @@
    "first": ""
   },
   {
-   "name": "Night of the Sweets' Revenge",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {5}{G}{G}, Sacrifice CARDNAME: Creatures you contr"
-  },
-  {
    "name": "Artisan of Kozilek",
    "decks": 5,
    "cls": "inert",
@@ -2707,13 +2357,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Nicol Bolas, Dragon-God",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « +1: You draw a card. Each opponent exiles a card f"
   },
   {
    "name": "Mirror Entity",
@@ -2758,13 +2401,6 @@
    "first": ""
   },
   {
-   "name": "Spellskite",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {U/P}: Change a target of target spell or ability "
-  },
-  {
    "name": "Ulamog, the Infinite Gyre",
    "decks": 5,
    "cls": "inert",
@@ -2791,13 +2427,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Taunt from the Rampart",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Black Market",
@@ -2891,13 +2520,6 @@
    "first": ""
   },
   {
-   "name": "Rootborn Defenses",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Portal to Phyrexia",
    "decks": 5,
    "cls": "inert",
@@ -2910,13 +2532,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Weaver of Harmony",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {G}, {T}: Copy target activated or triggered abili"
   },
   {
    "name": "Alexios, Deimos of Kosmos",
@@ -2975,20 +2590,6 @@
    "first": ""
   },
   {
-   "name": "Imp's Mischief",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Destiny Spinner",
-   "decks": 5,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {3}{G}: Target land you control becomes an X/X Ele"
-  },
-  {
    "name": "Doomwake Giant",
    "decks": 5,
    "cls": "inert",
@@ -3036,13 +2637,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Ezuri's Predation",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Ethereal Armor",
@@ -3108,13 +2702,6 @@
    "first": ""
   },
   {
-   "name": "One with the Machine",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Uro, Titan of Nature's Wrath",
    "decks": 5,
    "cls": "inert",
@@ -3127,13 +2714,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Comet Storm",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Laelia, the Blade Reforged",
@@ -3162,13 +2742,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Crash Through",
-   "decks": 5,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Kambal, Consul of Allocation",
@@ -3311,13 +2884,6 @@
    "first": ""
   },
   {
-   "name": "Fists of Flame",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Firebender Ascension",
    "decks": 4,
    "cls": "inert",
@@ -3409,20 +2975,6 @@
    "first": ""
   },
   {
-   "name": "Dawn's Truce",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Perch Protection",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Rites of Flourishing",
    "decks": 4,
    "cls": "inert",
@@ -3479,13 +3031,6 @@
    "first": ""
   },
   {
-   "name": "Urza's Ruinous Blast",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Cloud, Midgar Mercenary",
    "decks": 4,
    "cls": "inert",
@@ -3540,13 +3085,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Baleful Mastery",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Underworld Dreams",
@@ -3703,13 +3241,6 @@
    "first": ""
   },
   {
-   "name": "Decimate",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Fiery Emancipation",
    "decks": 4,
    "cls": "inert",
@@ -3766,13 +3297,6 @@
    "first": ""
   },
   {
-   "name": "Glen Elendra Archmage",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {U}, Sacrifice CARDNAME: Counter target noncreatur"
-  },
-  {
    "name": "World Shaper",
    "decks": 4,
    "cls": "inert",
@@ -3813,13 +3337,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Resourceful Defense",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {4}{W}: Move any number of counters from target pe"
   },
   {
    "name": "Crime Novelist",
@@ -3925,13 +3442,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Cemetery Reaper",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}{B}, {T}: Exile target creature card from a gra"
   },
   {
    "name": "Death Baron",
@@ -4060,13 +3570,6 @@
    "first": ""
   },
   {
-   "name": "Moonmist",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Meteor Golem",
    "decks": 4,
    "cls": "inert",
@@ -4093,13 +3596,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Dance of the Manse",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Power Conduit",
@@ -4228,13 +3724,6 @@
    "first": ""
   },
   {
-   "name": "Invigorate",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Agatha's Soul Cauldron",
    "decks": 4,
    "cls": "inert",
@@ -4270,13 +3759,6 @@
    "first": ""
   },
   {
-   "name": "Animist's Awakening",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Unbound Flourishing",
    "decks": 4,
    "cls": "inert",
@@ -4303,20 +3785,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Restoration Magic",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Tasha's Hideous Laughter",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Caltrops",
@@ -4438,13 +3906,6 @@
    "first": ""
   },
   {
-   "name": "Approach of the Second Sun",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Aether Channeler",
    "decks": 4,
    "cls": "inert",
@@ -4536,13 +3997,6 @@
    "first": ""
   },
   {
-   "name": "Chandra, Torch of Defiance",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « +1: Exile the top card of your library. You may ca"
-  },
-  {
    "name": "Krang, Utrom Warlord",
    "decks": 4,
    "cls": "inert",
@@ -4571,13 +4025,6 @@
    "first": ""
   },
   {
-   "name": "Bolt Bend",
-   "decks": 4,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Balmor, Battlemage Captain",
    "decks": 4,
    "cls": "inert",
@@ -4597,27 +4044,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Snuff Out",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Circle of Power",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Irenicus's Vile Duplication",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Elenda, the Dusk Rose",
@@ -4669,13 +4095,6 @@
    "first": ""
   },
   {
-   "name": "Skrelv, Defector Mite",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {W/P}, {T}: Choose a color. Another target creatur"
-  },
-  {
    "name": "Vorinclex, Monstrous Raider",
    "decks": 3,
    "cls": "inert",
@@ -4688,20 +4107,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Battle Hymn",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Brightstone Ritual",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Coat of Arms",
@@ -4765,13 +4170,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Ringsight",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Call of the Ring",
@@ -4849,13 +4247,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Flare of Fortitude",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Earthshaker Dreadmaw",
@@ -4954,13 +4345,6 @@
    "cls": "manual",
    "why": "",
    "first": "Micka active §0 : « {T}: Each player may draw a card, then each player"
-  },
-  {
-   "name": "Selvala, Explorer Returned",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Parley — {T}: Each player reveals the top card of "
   },
   {
    "name": "Great Divide Guide",
@@ -5122,20 +4506,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Flare of Malice",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Blasphemous Edict",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Kami of the Crescent Moon",
@@ -5355,13 +4725,6 @@
    "first": ""
   },
   {
-   "name": "Roiling Vortex",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {R}: Your opponents can't gain life this turn. »"
-  },
-  {
    "name": "Sulfuric Vortex",
    "decks": 3,
    "cls": "inert",
@@ -5474,20 +4837,6 @@
    "first": ""
   },
   {
-   "name": "Null Elemental Blast",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Rise of the Eldrazi",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Eldrazi Monument",
    "decks": 3,
    "cls": "inert",
@@ -5500,13 +4849,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Ugin, the Ineffable",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « +1: Exile the top card of your library face down a"
   },
   {
    "name": "Bootleggers' Stash",
@@ -5563,13 +4905,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "The Chain Veil",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {4}, {T}: For each planeswalker you control, you m"
   },
   {
    "name": "Paradox Haze",
@@ -5663,13 +4998,6 @@
    "first": ""
   },
   {
-   "name": "Together Forever",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}: Choose target creature with a counter on it. "
-  },
-  {
    "name": "Éowyn, Fearless Knight",
    "decks": 3,
    "cls": "inert",
@@ -5703,13 +5031,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Brokers Charm",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Ancient Brass Dragon",
@@ -5985,32 +5306,11 @@
    "first": ""
   },
   {
-   "name": "Fire Covenant",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka paie 0 PV (coût additionnel de Fire Covenant)."
-  },
-  {
    "name": "Selfless Squire",
    "decks": 3,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Xantcha, Sleeper Agent",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {3}: ~'s controller loses 2 life and you draw a ca"
-  },
-  {
-   "name": "Derevi, Empyrial Tactician",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}{G}{W}{U}: Put ~ onto the battlefield from the "
   },
   {
    "name": "Esior, Wardwing Familiar",
@@ -6032,13 +5332,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Muddle the Mixture",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Weatherlight",
@@ -6067,13 +5360,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Thirst for Knowledge",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Clock of Omens",
@@ -6139,20 +5425,6 @@
    "first": ""
   },
   {
-   "name": "Zur, Eternal Schemer",
-   "decks": 3,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {1}{W}: Target non-Aura enchantment you control be"
-  },
-  {
-   "name": "Call the Coppercoats",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Lifeblood Hydra",
    "decks": 3,
    "cls": "inert",
@@ -6179,13 +5451,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Repulsive Mutation",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Cloudshredder Sliver",
@@ -6235,13 +5500,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Will of the Jeskai",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Cryptcaller Chariot",
@@ -6312,13 +5570,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Not Dead After All",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Angelic Destiny",
@@ -6419,27 +5670,6 @@
    "first": ""
   },
   {
-   "name": "Breach the Multiverse",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Mind Grind",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Singularity Rupture",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Psychic Corrosion",
    "decks": 3,
    "cls": "inert",
@@ -6503,13 +5733,6 @@
    "first": ""
   },
   {
-   "name": "Return the Favor",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Sculpting Steel",
    "decks": 3,
    "cls": "inert",
@@ -6531,39 +5754,11 @@
    "first": ""
   },
   {
-   "name": "Run Away Together",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Jaxis, the Troublemaker",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {R}, {T}, Discard a card: Create a token that's a "
-  },
-  {
    "name": "Rionya, Fire Dancer",
    "decks": 3,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Undying Malice",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Twinflame",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "The Queen of Dale",
@@ -6622,20 +5817,6 @@
    "first": ""
   },
   {
-   "name": "Desperate Ritual",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Flare of Duplication",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Exalted Sunborn",
    "decks": 3,
    "cls": "inert",
@@ -6692,13 +5873,6 @@
    "first": ""
   },
   {
-   "name": "Bite Down",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Rhonas's Monument",
    "decks": 3,
    "cls": "inert",
@@ -6711,13 +5885,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Past in Flames",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Longshot, Rebel Bowman",
@@ -6788,13 +5955,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Whip of Erebos",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}{B}{B}, {T}: Return target creature card from y"
   },
   {
    "name": "Gríma, Saruman's Footman",
@@ -7021,13 +6181,6 @@
    "first": ""
   },
   {
-   "name": "Sneak Attack",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {R}: You may put a creature card from your hand on"
-  },
-  {
    "name": "Maelstrom Archangel",
    "decks": 3,
    "cls": "inert",
@@ -7154,32 +6307,11 @@
    "first": ""
   },
   {
-   "name": "Single Combat",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Mantle of the Ancients",
    "decks": 3,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Chain of Vapor",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Tainted Pact",
-   "decks": 3,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Armored Skyhunter",
@@ -7224,20 +6356,6 @@
    "first": ""
   },
   {
-   "name": "Transpose",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Unwind",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Captivating Vampire",
    "decks": 2,
    "cls": "inert",
@@ -7257,13 +6375,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Indulgent Aristocrat",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}, Sacrifice a creature: Put a +1/+1 counter on "
   },
   {
    "name": "Legion Lieutenant",
@@ -7348,13 +6459,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Infectious Bite",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Beetleback Chief",
@@ -7525,13 +6629,6 @@
    "first": "Micka active §0 : « Discard a card: ~ gains indestructible until end o"
   },
   {
-   "name": "Foray of Orcs",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Relic of Sauron",
    "decks": 2,
    "cls": "inert",
@@ -7579,13 +6676,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Sozin's Comet",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Fated Firepower",
@@ -7777,13 +6867,6 @@
    "first": ""
   },
   {
-   "name": "Riot Control",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Wedding Ring",
    "decks": 2,
    "cls": "inert",
@@ -7896,13 +6979,6 @@
    "first": ""
   },
   {
-   "name": "Mutational Advantage",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Altar of the Brood",
    "decks": 2,
    "cls": "inert",
@@ -7959,13 +7035,6 @@
    "first": ""
   },
   {
-   "name": "Zack Fair",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}, Sacrifice CARDNAME: Target creature you contr"
-  },
-  {
    "name": "Merciless Executioner",
    "decks": 2,
    "cls": "inert",
@@ -7985,27 +7054,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Molten Psyche",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Whispering Madness",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Winds of Change",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Spiteful Visions",
@@ -8034,13 +7082,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Brutal Hordechief",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {3}{R/W}{R/W}: Creatures your opponents control bl"
   },
   {
    "name": "Caesar, Legion's Emperor",
@@ -8139,13 +7180,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Lim-Dûl's Vault",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Metamorphosis Fanatic",
@@ -8281,13 +7315,6 @@
    "first": ""
   },
   {
-   "name": "Verdant Command",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Banquet Guests",
    "decks": 2,
    "cls": "inert",
@@ -8344,13 +7371,6 @@
    "first": ""
   },
   {
-   "name": "Crypt Incursion",
-   "decks": 2,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Benthic Anomaly",
    "decks": 2,
    "cls": "inert",
@@ -8363,13 +7383,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Emrakul, the Exigent Doom",
-   "decks": 2,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {3}, Exile CARDNAME from your hand: Target land ga"
   },
   {
    "name": "Emrakul, the World Anew",
@@ -8412,20 +7425,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Eldrazi Confluence",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Kozilek's Command",
-   "decks": 2,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
   },
   {
    "name": "Eldrazi Conscription",
@@ -8638,13 +7637,6 @@
    "first": ""
   },
   {
-   "name": "Underrealm Lich",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Pay 4 life: ~ gains indestructible until end of tu"
-  },
-  {
    "name": "Perpetual Timepiece",
    "decks": 2,
    "cls": "inert",
@@ -8785,13 +7777,6 @@
    "first": ""
   },
   {
-   "name": "Maester Seymour",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {3}{G}{G}: Monstrosity X, where X is the number of"
-  },
-  {
    "name": "Scholar of New Horizons",
    "decks": 2,
    "cls": "manual",
@@ -8813,25 +7798,11 @@
    "first": ""
   },
   {
-   "name": "Tromell, Seymour's Butler",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}, {T}: Proliferate X times, where X is the numb"
-  },
-  {
    "name": "Wakka, Devoted Guardian",
    "decks": 2,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Blitzball Stadium",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Go for the Goal! — {3}, {T}: Until end of turn, ta"
   },
   {
    "name": "Bred for the Hunt",
@@ -8909,13 +7880,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Reckless Endeavor",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Clown Car",
@@ -9037,13 +8001,6 @@
    "first": ""
   },
   {
-   "name": "The Wind Crystal",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {4}{W}{W}, {T}: Creatures you control gain flying "
-  },
-  {
    "name": "Cleaver Skaab",
    "decks": 2,
    "cls": "inert",
@@ -9077,13 +8034,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Tormod's Crypt",
-   "decks": 2,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {T}, Sacrifice CARDNAME: Exile target player's gra"
   },
   {
    "name": "Song of Creation",
@@ -9198,20 +8148,6 @@
    "first": ""
   },
   {
-   "name": "Enter the Avatar State",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Waterbending Lesson",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "White Lotus Tile",
    "decks": 2,
    "cls": "inert",
@@ -9247,13 +8183,6 @@
    "first": ""
   },
   {
-   "name": "Tragic Arrogance",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Key to the City",
    "decks": 2,
    "cls": "inert",
@@ -9266,13 +8195,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Will of the Mardu",
-   "decks": 2,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
   },
   {
    "name": "Arboreal Grazer",
@@ -9406,13 +8328,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Clockspinning",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Birth of the Imperium",
@@ -9646,25 +8561,11 @@
    "first": ""
   },
   {
-   "name": "Empowered Autogenerator",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {T}: Put a charge counter on ~. Add X mana of any "
-  },
-  {
    "name": "Inspirit, Flagship Vessel",
    "decks": 2,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Moxite Refinery",
-   "decks": 2,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {2}, {T}, Remove X counters from an artifact or cr"
   },
   {
    "name": "Gemrazer",
@@ -9728,20 +8629,6 @@
    "cls": "inert",
    "why": "",
    "first": "Micka active §0 : « {T}: Target creature you control becomes all color"
-  },
-  {
-   "name": "Beseech the Mirror",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Aang's Journey",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Sanctum of Stone Fangs",
@@ -10129,13 +9016,6 @@
    "first": ""
   },
   {
-   "name": "Electrickery",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Witherbloom Apprentice",
    "decks": 2,
    "cls": "inert",
@@ -10325,13 +9205,6 @@
    "first": ""
   },
   {
-   "name": "Drown in the Loch",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Endless Evil",
    "decks": 2,
    "cls": "inert",
@@ -10472,32 +9345,11 @@
    "first": ""
   },
   {
-   "name": "Jace's Machinations",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Overwrite the Multiverse",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Skrelv's Hive",
    "decks": 2,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Jace, Reality Sculptor",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « +1: Empower ~ X, where X is the number of Islands "
   },
   {
    "name": "Adaptive Automaton",
@@ -10526,13 +9378,6 @@
    "cls": "inert",
    "why": "",
    "first": "Micka active §0 : « Sacrifice three Treasures: Create a 4/4 red Scorpi"
-  },
-  {
-   "name": "Bottle-Cap Blast",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "God-Pharaoh's Statue",
@@ -10631,13 +9476,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Feign Death",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Mirror Box",
@@ -10983,27 +9821,6 @@
    "first": ""
   },
   {
-   "name": "Gift of the Viper",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Blazing Crescendo",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Boomerang Basics",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Blade Historian",
    "decks": 2,
    "cls": "inert",
@@ -11123,13 +9940,6 @@
    "first": ""
   },
   {
-   "name": "Strength of Will",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Ingenious Prodigy",
    "decks": 2,
    "cls": "inert",
@@ -11142,13 +9952,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Open the Way",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Depthshaker Titan",
@@ -11214,13 +10017,6 @@
    "first": ""
   },
   {
-   "name": "Feral Appetite",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}{G}: Exile target card from a graveyard. If a c"
-  },
-  {
    "name": "Bloodline Necromancer",
    "decks": 2,
    "cls": "inert",
@@ -11275,13 +10071,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Dread Summons",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Demon of Fate's Design",
@@ -11361,20 +10150,6 @@
    "first": ""
   },
   {
-   "name": "Galvanic Discharge",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Confiscation Coup",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Aether Refinery",
    "decks": 2,
    "cls": "manual",
@@ -11401,13 +10176,6 @@
    "cls": "inert",
    "why": "",
    "first": "Micka active §0 : « Pay eight {E}, Exile CARDNAME: Take an extra turn "
-  },
-  {
-   "name": "Izzet Generatorium",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {T}: Draw a card. Activate only if you've paid or "
   },
   {
    "name": "Unstable Amulet",
@@ -11480,32 +10248,11 @@
    "first": ""
   },
   {
-   "name": "Great Train Heist",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Aquitect's Will",
-   "decks": 2,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Djeru and Hazoret",
    "decks": 2,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "World at War",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Rat King, Verminister",
@@ -11613,27 +10360,6 @@
    "first": ""
   },
   {
-   "name": "Genesis Ultimatum",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Doubling Cube",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {3}, {T}: Double the amount of each type of unspen"
-  },
-  {
-   "name": "Wrenn and Realmbreaker",
-   "decks": 2,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « +1: Up to one target land you control becomes a 3/"
-  },
-  {
    "name": "Hydra Omnivore",
    "decks": 2,
    "cls": "inert",
@@ -11711,13 +10437,6 @@
    "first": ""
   },
   {
-   "name": "Prizefight",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Deathreap Ritual",
    "decks": 2,
    "cls": "inert",
@@ -11739,13 +10458,6 @@
    "first": ""
   },
   {
-   "name": "Thunderclap Drake",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}{U}, Sacrifice CARDNAME: When you next cast an "
-  },
-  {
    "name": "Primeval Spawn",
    "decks": 2,
    "cls": "inert",
@@ -11758,20 +10470,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Unite the Coalition",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Conflux",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Murderous Redcap",
@@ -11814,20 +10512,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Reins of Power",
-   "decks": 2,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Shifting Grift",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Crawlspace",
@@ -11949,13 +10633,6 @@
    "first": ""
   },
   {
-   "name": "Blood Money",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Blossoming Bogbeast",
    "decks": 2,
    "cls": "inert",
@@ -11970,13 +10647,6 @@
    "first": ""
   },
   {
-   "name": "Deadly Brew",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Trudge Garden",
    "decks": 2,
    "cls": "inert",
@@ -11989,13 +10659,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Fungal Rebirth",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Ouroboroid",
@@ -12052,20 +10715,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Final Fortune",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Mnemonic Betrayal",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Avatar Enthusiasts",
@@ -12173,20 +10822,6 @@
    "first": ""
   },
   {
-   "name": "Grist, the Hunger Tide",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « +1: Create a 1/1 black and green Insect creature t"
-  },
-  {
-   "name": "Soul's Fire",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Leyline of the Void",
    "decks": 2,
    "cls": "inert",
@@ -12199,27 +10834,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Apex of Power",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Call Forth the Tempest",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Hit the Mother Lode",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Arcane Bombardment",
@@ -12299,13 +10913,6 @@
    "first": ""
   },
   {
-   "name": "Archive Trap",
-   "decks": 2,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Memory Erosion",
    "decks": 2,
    "cls": "inert",
@@ -12346,13 +10953,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Otterball Antics",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Angel of Indemnity",
@@ -12432,20 +11032,6 @@
    "first": ""
   },
   {
-   "name": "Archdruid's Charm",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Devastating Onslaught",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Throne of Eldraine",
    "decks": 2,
    "cls": "inert",
@@ -12481,13 +11067,6 @@
    "first": "Micka active §0 : « {T}: Put a +1/+1 counter on each artifact creature"
   },
   {
-   "name": "Double Major",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Imoti, Celebrant of Bounty",
    "decks": 2,
    "cls": "inert",
@@ -12507,13 +11086,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Hell to Pay",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Elsha, Threefold Master",
@@ -12558,13 +11130,6 @@
    "first": ""
   },
   {
-   "name": "Rain of Filth",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Koth, the Geomancer",
    "decks": 2,
    "cls": "inert",
@@ -12593,25 +11158,11 @@
    "first": ""
   },
   {
-   "name": "Realms Uncharted",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Notion Thief",
    "decks": 2,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Genesis Wave",
-   "decks": 2,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Maja, Bretagard Protector",
@@ -12696,13 +11247,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Papalymo Totolymo",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {4}, {T}, Sacrifice CARDNAME: Each opponent who lo"
   },
   {
    "name": "Dancer's Chakrams",
@@ -12845,25 +11389,11 @@
    "first": ""
   },
   {
-   "name": "Phyresis Outbreak",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Norn's Decree",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Ajani, Sleeper Agent",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « +1: Reveal the top card of your library. If it's a"
   },
   {
    "name": "Conspicuous Snoop",
@@ -12950,13 +11480,6 @@
    "first": ""
   },
   {
-   "name": "Quicksilver Elemental",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {U}: ~ gains all activated abilities of target cre"
-  },
-  {
    "name": "Kishla Skimmer",
    "decks": 1,
    "cls": "inert",
@@ -12978,13 +11501,6 @@
    "first": ""
   },
   {
-   "name": "Welcome the Dead",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Crawling Sensation",
    "decks": 1,
    "cls": "inert",
@@ -12997,13 +11513,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Moria Scavenger",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {T}, Discard a card: Draw a card. If the discarded"
   },
   {
    "name": "Saruman, the White Hand",
@@ -13153,13 +11662,6 @@
    "first": ""
   },
   {
-   "name": "The Book of Exalted Deeds",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {W}{W}{W}, {T}, Exile CARDNAME: Put an enlightened"
-  },
-  {
    "name": "Angelic Accord",
    "decks": 1,
    "cls": "inert",
@@ -13174,13 +11676,6 @@
    "first": ""
   },
   {
-   "name": "Bronzebeak Foragers",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {X}{W}: Put target card with mana value X exiled w"
-  },
-  {
    "name": "Scion of Calamity",
    "decks": 1,
    "cls": "inert",
@@ -13193,34 +11688,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Jolrael, Mwonvuli Recluse",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {4}{G}{G}: Until end of turn, creatures you contro"
-  },
-  {
-   "name": "Illusionist's Gambit",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Tempt with Bunnies",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Wear Down",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
   },
   {
    "name": "Communal Brewing",
@@ -13279,32 +11746,11 @@
    "first": ""
   },
   {
-   "name": "Earth Rumble",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Rockalanche",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Mycosynth Lattice",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Bitter Work",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Exhaust — {4}: Earthbend 4. »"
   },
   {
    "name": "Terra Eternal",
@@ -13608,13 +12054,6 @@
    "first": ""
   },
   {
-   "name": "Ultimate Magic: Holy",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Endrek Sahr, Master Breeder",
    "decks": 1,
    "cls": "inert",
@@ -13650,13 +12089,6 @@
    "first": ""
   },
   {
-   "name": "Echo of Eons",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Fevered Visions",
    "decks": 1,
    "cls": "inert",
@@ -13685,25 +12117,11 @@
    "first": ""
   },
   {
-   "name": "Ingris Stingerquill",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {4}: Create a 2/2 colorless Wizard Soldier creatur"
-  },
-  {
    "name": "Mishra, Claimed by Gix",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Mardu Ascendancy",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice CARDNAME: Creatures you control get +0/+"
   },
   {
    "name": "Mist-Syndicate Naga",
@@ -13760,20 +12178,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Commandeer",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Misdirection",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Smoke Shroud",
@@ -13860,13 +12264,6 @@
    "first": ""
   },
   {
-   "name": "Incandescent Soulstoke",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}{R}, {T}: You may put an Elemental creature car"
-  },
-  {
    "name": "Ingot Chewer",
    "decks": 1,
    "cls": "inert",
@@ -13923,20 +12320,6 @@
    "first": ""
   },
   {
-   "name": "Ashling's Command",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Haunting Voyage",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Cream of the Crop",
    "decks": 1,
    "cls": "inert",
@@ -13972,13 +12355,6 @@
    "first": ""
   },
   {
-   "name": "Sadistic Shell Game",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Ankh of Mishra",
    "decks": 1,
    "cls": "inert",
@@ -13991,13 +12367,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Chandra, Awakened Inferno",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « +2: Each opponent gets an emblem with \"At the begi"
   },
   {
    "name": "Astral Dragon",
@@ -14063,13 +12432,6 @@
    "first": ""
   },
   {
-   "name": "Lobelia, Defender of Bag End",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {T}, Sacrifice an artifact: Choose one —\n• Until e"
-  },
-  {
    "name": "Meriadoc Brandybuck",
    "decks": 1,
    "cls": "inert",
@@ -14103,13 +12465,6 @@
    "cls": "inert",
    "why": "",
    "first": "Micka active §0."
-  },
-  {
-   "name": "Assemble the Entmoot",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice CARDNAME: Create three tapped X/X green "
   },
   {
    "name": "Of Herbs and Stewed Rabbit",
@@ -14166,13 +12521,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Selective Obliteration",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Pyreswipe Hawk",
@@ -14448,32 +12796,11 @@
    "first": ""
   },
   {
-   "name": "Force of Vigor",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Counterbalance",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Oona, Queen of the Fae",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {X}{U/B}: Choose a color. Target opponent exiles t"
-  },
-  {
-   "name": "Glen Elendra's Answer",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Queen Brahne",
@@ -14488,13 +12815,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Vivi's Persistence",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Ancestral Statue",
@@ -14567,13 +12887,6 @@
    "first": ""
   },
   {
-   "name": "Smuggler's Surprise",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Frontier Siege",
    "decks": 1,
    "cls": "inert",
@@ -14581,25 +12894,11 @@
    "first": ""
   },
   {
-   "name": "Arwen, Mortal Queen",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}, Remove an indestructible counter from CARDNAM"
-  },
-  {
    "name": "Fight Rigging",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Elspeth Resplendent",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « +1: Choose up to one target creature. Put a +1/+1 "
   },
   {
    "name": "Aragorn, Hornburg Hero",
@@ -14635,13 +12934,6 @@
    "cls": "inert",
    "why": "",
    "first": "Micka active §0 : « {T}: Another target creature you control gains pro"
-  },
-  {
-   "name": "Friendly Rivalry",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Trace of Abundance",
@@ -14714,74 +13006,11 @@
    "first": ""
   },
   {
-   "name": "Berserker's Frenzy",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Grave Endeavor",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Wyll's Reversal",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Attempted Murder",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Circuits Act",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Myrkul's Edict",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Thunderwave",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Component Pouch",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": "Micka active §0."
-  },
-  {
-   "name": "The Deck of Many Things",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}, {T}: Roll a d20 and subtract the number of ca"
-  },
-  {
-   "name": "Wand of Wonder",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {4}, {T}: Roll a d20. Each opponent exiles cards f"
   },
   {
    "name": "Maddening Hex",
@@ -14796,13 +13025,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Comet, Stellar Pup",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « 0: Roll a six-sided die. »"
   },
   {
    "name": "Cauldron Familiar",
@@ -14838,20 +13060,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Fade from History",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Season of Gathering",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Trail of Crumbs",
@@ -14901,13 +13109,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "V.A.T.S.",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Battle of Hoover Dam",
@@ -15008,13 +13209,6 @@
    "first": ""
   },
   {
-   "name": "Bar the Door",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Meekstone",
    "decks": 1,
    "cls": "inert",
@@ -15048,13 +13242,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Tomb Tyrant",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}{B}, {T}, Sacrifice a creature: Return a Zombie"
   },
   {
    "name": "Vengeful Dead",
@@ -15099,25 +13286,11 @@
    "first": ""
   },
   {
-   "name": "Thrasios, Triton Hero",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {4}: Scry 1, then reveal the top card of your libr"
-  },
-  {
    "name": "Tidespout Tyrant",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Transmute Artifact",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Urza, Chief Artificer",
@@ -15146,20 +13319,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Planar Genesis",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Prishe's Wanderings",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Aang, the Last Airbender",
@@ -15232,20 +13391,6 @@
    "first": ""
   },
   {
-   "name": "Waterbender's Restoration",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Crashing Wave",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Celes, Rune Knight",
    "decks": 1,
    "cls": "inert",
@@ -15316,13 +13461,6 @@
    "first": ""
   },
   {
-   "name": "Rejoin the Fight",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Ironwill Forger",
    "decks": 1,
    "cls": "inert",
@@ -15365,20 +13503,6 @@
    "first": ""
   },
   {
-   "name": "Eliminate the Competition",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Tempt with Vengeance",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "All-Out Assault",
    "decks": 1,
    "cls": "inert",
@@ -15398,13 +13522,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Will of the Abzan",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Smile at Death",
@@ -15491,13 +13608,6 @@
    "first": ""
   },
   {
-   "name": "Abstruse Archaic",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}, {T}: Copy target activated or triggered abili"
-  },
-  {
    "name": "Bane of Bala Ged",
    "decks": 1,
    "cls": "inert",
@@ -15547,13 +13657,6 @@
    "first": ""
   },
   {
-   "name": "Desecrate Reality",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Akroma's Memorial",
    "decks": 1,
    "cls": "inert",
@@ -15573,13 +13676,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Children of Korlis",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice CARDNAME: You gain life equal to the lif"
   },
   {
    "name": "Barbara Wright",
@@ -15834,27 +13930,6 @@
    "first": ""
   },
   {
-   "name": "Comeuppance",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Take the Bait",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Cut a Deal",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Marchesa's Decree",
    "decks": 1,
    "cls": "inert",
@@ -15918,20 +13993,6 @@
    "first": ""
   },
   {
-   "name": "Winged Portent",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Chocobo Kick",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Trinket Mage",
    "decks": 1,
    "cls": "inert",
@@ -15944,13 +14005,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Isochron Scepter",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}, {T}: You may copy the exiled card. If you do,"
   },
   {
    "name": "Rings of Brighthearth",
@@ -15974,13 +14028,6 @@
    "first": ""
   },
   {
-   "name": "Katsumasa, the Animator",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {2}{U}: Until end of turn, target noncreature arti"
-  },
-  {
    "name": "Kotori, Pilot Prodigy",
    "decks": 1,
    "cls": "inert",
@@ -16000,13 +14047,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Mechtitan Core",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {5}, Exile CARDNAME and four other artifact creatu"
   },
   {
    "name": "Mobilizer Mech",
@@ -16042,13 +14082,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Tezzeret, Betrayer of Flesh",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « +1: Draw two cards. Then discard two cards unless "
   },
   {
    "name": "Chakram Retriever",
@@ -16233,13 +14266,6 @@
    "first": ""
   },
   {
-   "name": "Chainer, Dementia Master",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {B}{B}{B}, Pay 3 life: Put target creature card fr"
-  },
-  {
    "name": "Hoarding Broodlord",
    "decks": 1,
    "cls": "inert",
@@ -16266,20 +14292,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Sacrifice",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka sacrifie §0."
-  },
-  {
-   "name": "Final Parting",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Go-Shintai of Ancient Wars",
@@ -16315,13 +14327,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Hei Bai, Forest Guardian",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {W}{U}{B}{R}{G}, {T}: For each legendary enchantme"
   },
   {
    "name": "Shrine Steward",
@@ -16436,25 +14441,11 @@
    "first": ""
   },
   {
-   "name": "The Jolly Balloon Man",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}, {T}: Create a token that's a copy of another "
-  },
-  {
    "name": "Gargos, Vicious Watcher",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Profane Command",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Blur Sliver",
@@ -16548,13 +14539,6 @@
    "first": ""
   },
   {
-   "name": "Whirlpool Warrior",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {R}, Sacrifice CARDNAME: Each player shuffles the "
-  },
-  {
    "name": "Aerith Gainsborough",
    "decks": 1,
    "cls": "inert",
@@ -16611,53 +14595,11 @@
    "first": "Micka active §0 : « {T}: ~ deals 1 damage to any target. »"
   },
   {
-   "name": "Electrolyze",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Needle Drop",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Circle of Flame",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Stinging Study",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Szat's Will",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Biorhythm",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Sylvan Offering",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Ashiok's Reaper",
@@ -17003,32 +14945,11 @@
    "first": ""
   },
   {
-   "name": "Polymorph",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Proteus Staff",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}{U}, {T}: Put target creature on the bottom of "
-  },
-  {
    "name": "Plan for All Outcomes",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Jace, the Mind Sculptor",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « +2: Look at the top card of target player's librar"
   },
   {
    "name": "Axgard Cavalry",
@@ -17045,20 +14966,6 @@
    "first": ""
   },
   {
-   "name": "Bloodfire Dwarf",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {R}, Sacrifice CARDNAME: It deals 1 damage to each"
-  },
-  {
-   "name": "Dwarven Armorer",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {R}, {T}, Discard a card: Put a +0/+1 counter or a"
-  },
-  {
    "name": "Dwarven Bloodboiler",
    "decks": 1,
    "cls": "inert",
@@ -17071,13 +14978,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Dwarven Scorcher",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice CARDNAME: ~ deals 1 damage to target cre"
   },
   {
    "name": "Dwarven Trader",
@@ -17101,13 +15001,6 @@
    "first": ""
   },
   {
-   "name": "Galvanic Blast",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "High-Speed Hoverbike",
    "decks": 1,
    "cls": "inert",
@@ -17127,20 +15020,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Jhoira of the Ghitu",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}, Exile a nonland card from your hand: Put four"
-  },
-  {
-   "name": "Rousing Refrain",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
   },
   {
    "name": "As Foretold",
@@ -17211,27 +15090,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Faerie Fencing",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Notorious Throng",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Tegwyll's Scouring",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Dalek Squadron",
@@ -17323,13 +15181,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "And They Shall Know No Fear",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Thunderhawk Gunship",
@@ -17479,13 +15330,6 @@
    "first": ""
   },
   {
-   "name": "The Eternal Wanderer",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « +1: Exile up to one target artifact or creature. R"
-  },
-  {
    "name": "Elrond, Master of Healing",
    "decks": 1,
    "cls": "inert",
@@ -17505,20 +15349,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Haldir, Lórien Lieutenant",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {5}{G}: Until end of turn, other Elves you control"
-  },
-  {
-   "name": "Windswift Slice",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Arboreal Alliance",
@@ -17570,27 +15400,6 @@
    "first": ""
   },
   {
-   "name": "Everybody Lives!",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Collective Voyage",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Minds Aglow",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Folio of Fancies",
    "decks": 1,
    "cls": "inert",
@@ -17612,13 +15421,6 @@
    "first": "⚠ Pas assez de mana : coût {R}{R}{R}{R}. (§0)"
   },
   {
-   "name": "Metamorphosis",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka sacrifie §0."
-  },
-  {
    "name": "Boss's Chauffeur",
    "decks": 1,
    "cls": "inert",
@@ -17631,13 +15433,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Storm of Souls",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Digsite Engineer",
@@ -17666,13 +15461,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Emergency Regeneration",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Achilles Davenport",
@@ -17801,41 +15589,6 @@
    "first": ""
   },
   {
-   "name": "Chain Assassination",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Eagle Vision",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Overpowering Attack",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Restart Sequence",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Viewpoint Synchronization",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Smoke Bomb",
    "decks": 1,
    "cls": "inert",
@@ -17892,13 +15645,6 @@
    "first": ""
   },
   {
-   "name": "Scale Up",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Roaring Earth",
    "decks": 1,
    "cls": "inert",
@@ -17946,13 +15692,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Shapesharer",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}{U}: Target Shapeshifter becomes a copy of targ"
   },
   {
    "name": "Ambush Viper",
@@ -18053,60 +15792,11 @@
    "first": ""
   },
   {
-   "name": "Noxious Assault",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Planewide Celebration",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Smell Fear",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Searslicer Goblin",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Monstrous Rage",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Ancestral Anger",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Kick in the Door",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Witch's Mark",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Frontline Heroism",
@@ -18151,34 +15841,6 @@
    "first": ""
   },
   {
-   "name": "Werewolf Pack Leader",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {3}{G}: Until end of turn, ~ has base power and to"
-  },
-  {
-   "name": "Moonlight Hunt",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Into the Night",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Unnatural Moonrise",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Howlpack Resurgence",
    "decks": 1,
    "cls": "inert",
@@ -18219,55 +15881,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Combustion Technique",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Elemental Teachings",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Energybending",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Lost Days",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Overwhelming Victory",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Illuminate History",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Introduction to Annihilation",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Secret of Bloodbending",
@@ -18382,13 +15995,6 @@
    "first": ""
   },
   {
-   "name": "Gilraen, Dúnedain Protector",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}, {T}: Exile another target creature you contro"
-  },
-  {
    "name": "Lossarnach Captain",
    "decks": 1,
    "cls": "inert",
@@ -18485,13 +16091,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Strionic Resonator",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}, {T}: Copy target triggered ability you contro"
   },
   {
    "name": "Reality Acid",
@@ -18739,20 +16338,6 @@
    "first": ""
   },
   {
-   "name": "Signature Slam",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Anzrag's Rampage",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Monkey Cage",
    "decks": 1,
    "cls": "inert",
@@ -18905,20 +16490,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Spider-Sense",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Villainous Wrath",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
   },
   {
    "name": "Impostor Syndrome",
@@ -19117,20 +16688,6 @@
    "first": ""
   },
   {
-   "name": "Hope of Ghirapur",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « Sacrifice CARDNAME: Until your next turn, target p"
-  },
-  {
-   "name": "Lena, Selfless Champion",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice CARDNAME: Creatures you control with pow"
-  },
-  {
    "name": "Magus of the Moon",
    "decks": 1,
    "cls": "inert",
@@ -19229,25 +16786,11 @@
    "first": ""
   },
   {
-   "name": "Root Manipulation",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Comforting Counsel",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Apprentice Necromancer",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {B}, {T}, Sacrifice CARDNAME: Return target creatu"
   },
   {
    "name": "Kess, Dissident Mage",
@@ -19278,13 +16821,6 @@
    "first": ""
   },
   {
-   "name": "Timestream Navigator",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}{U}{U}, {T}, Put CARDNAME on the bottom of its "
-  },
-  {
    "name": "Vedalken Aethermage",
    "decks": 1,
    "cls": "inert",
@@ -19297,13 +16833,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Burnt Offering",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka sacrifie §0."
   },
   {
    "name": "Bosk Banneret",
@@ -19369,13 +16898,6 @@
    "first": ""
   },
   {
-   "name": "Inventory Management",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Super-Soldier Serum",
    "decks": 1,
    "cls": "inert",
@@ -19395,13 +16917,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Telling Time",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Cast Out",
@@ -19500,34 +17015,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Aether Spike",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Jolted Awake",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Localized Destruction",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Wrath of the Skies",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Scurry of Gremlins",
@@ -19663,13 +17150,6 @@
    "first": ""
   },
   {
-   "name": "Fire Lord Ozai",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {6}: Exile the top card of each opponent's library"
-  },
-  {
    "name": "Hellkite Charger",
    "decks": 1,
    "cls": "inert",
@@ -19712,20 +17192,6 @@
    "first": ""
   },
   {
-   "name": "Teferi's Time Twist",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Spectral Deluge",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Ephara, God of the Polis",
    "decks": 1,
    "cls": "inert",
@@ -19759,13 +17225,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Purphoros, Bronze-Blooded",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}{R}: You may put a red creature card or an arti"
   },
   {
    "name": "Surtr, Fiery Jötun",
@@ -19871,27 +17330,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Fevered Suspicion",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Ignite the Future",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Reckless Impulse",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Ajani's Chosen",
@@ -20041,20 +17479,6 @@
    "first": ""
   },
   {
-   "name": "Zimone's Hypothesis",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Disorienting Choice",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Scroll of Fate",
    "decks": 1,
    "cls": "inert",
@@ -20146,13 +17570,6 @@
    "first": ""
   },
   {
-   "name": "This Is How It Ends",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Damocles Base, Sword of Kang",
    "decks": 1,
    "cls": "inert",
@@ -20200,20 +17617,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Guff Rewrites History",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Escape to the Wilds",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Uba Mask",
@@ -20433,34 +17836,6 @@
    "first": ""
   },
   {
-   "name": "Unfathomable Truths",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Brood Birthing",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Call the Scions",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Glimpse the Impossible",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Brood Weaver",
    "decks": 1,
    "cls": "inert",
@@ -20559,20 +17934,6 @@
    "first": ""
   },
   {
-   "name": "Cosmic Hunger",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Supper for Spiders",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Arachnus Web",
    "decks": 1,
    "cls": "inert",
@@ -20599,34 +17960,6 @@
    "cls": "inert",
    "why": "",
    "first": "Micka active §0 : « {T}: ~ deals 1 damage to itself. »"
-  },
-  {
-   "name": "Gideon's Sacrifice",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Martyrdom",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Valor Made Real",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Wave of Reckoning",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Entangler",
@@ -20662,13 +17995,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Ice Storm",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
   },
   {
    "name": "Iron Monger, Sadistic Tycoon",
@@ -20881,13 +18207,6 @@
    "first": ""
   },
   {
-   "name": "Esper Charm",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Indulging Patrician",
    "decks": 1,
    "cls": "inert",
@@ -21014,13 +18333,6 @@
    "first": ""
   },
   {
-   "name": "Dreadmaw's Ire",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Graduation Day",
    "decks": 1,
    "cls": "inert",
@@ -21096,13 +18408,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Lavalanche",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
   },
   {
    "name": "Horizon Stone",
@@ -21320,20 +18625,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Fateful Handoff",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Modify Memory",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Curse of Verbosity",
@@ -21567,13 +18858,6 @@
    "first": ""
   },
   {
-   "name": "Pox",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Acererak the Archlich",
    "decks": 1,
    "cls": "inert",
@@ -21658,13 +18942,6 @@
    "first": ""
   },
   {
-   "name": "Bar the Gate",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Dungeon Delver",
    "decks": 1,
    "cls": "inert",
@@ -21693,13 +18970,6 @@
    "first": ""
   },
   {
-   "name": "Baru, Wurmspeaker",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {7}{G}, {T}: Create a 4/4 green Wurm creature toke"
-  },
-  {
    "name": "Hakbal of the Surging Soul",
    "decks": 1,
    "cls": "inert",
@@ -21714,32 +18984,11 @@
    "first": ""
   },
   {
-   "name": "Wonderscape Sage",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {T}, Return a land you control to its owner's hand"
-  },
-  {
    "name": "Xolatoyac, the Smiling Flood",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "March from Velis Vel",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Replication Technique",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
   },
   {
    "name": "Copy Land",
@@ -21805,13 +19054,6 @@
    "first": ""
   },
   {
-   "name": "Stiltzkin, Moogle Merchant",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {2}, {T}: Target opponent gains control of another"
-  },
-  {
    "name": "Vedalken Plotter",
    "decks": 1,
    "cls": "inert",
@@ -21819,60 +19061,11 @@
    "first": ""
   },
   {
-   "name": "Yes Man, Personal Securitron",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {T}: Target opponent gains control of ~. When they"
-  },
-  {
    "name": "Zidane, Tantalus Thief",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Sudden Substitution",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Fractured Identity",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Role Reversal",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Bucknard's Everfull Purse",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}, {T}: Roll a d4 and create a number of Treasur"
-  },
-  {
-   "name": "Hithlain Rope",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}, {T}: Search your library for a basic land car"
-  },
-  {
-   "name": "Pendant of Prosperity",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}, {T}: Draw a card, then you may put a land car"
   },
   {
    "name": "Aggressive Mining",
@@ -21936,20 +19129,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Force of Despair",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Crippling Fear",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Adéwalé, Breaker of Chains",
@@ -22162,27 +19341,6 @@
    "first": ""
   },
   {
-   "name": "Illusion of Choice",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Split Decision",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Expropriate",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Creakwood Liege",
    "decks": 1,
    "cls": "inert",
@@ -22209,13 +19367,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Ominous Harvest",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
   },
   {
    "name": "Altered Ego",
@@ -22267,41 +19418,6 @@
    "first": ""
   },
   {
-   "name": "Commander's Insight",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "March of Swirling Mist",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Nexus Mentality",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Silkguard",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Mathemagics",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Lattice Library",
    "decks": 1,
    "cls": "inert",
@@ -22344,27 +19460,6 @@
    "first": ""
   },
   {
-   "name": "Echoing Courage",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Get a Leg Up",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Saproling Symbiosis",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Verdant Embrace",
    "decks": 1,
    "cls": "inert",
@@ -22377,13 +19472,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Yuna's Decision",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Bramble Sovereign",
@@ -22426,27 +19514,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Break Down",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Eladamri, Korvecdal",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {G}, {T}, Tap two untapped creatures you control: "
-  },
-  {
-   "name": "Elrond, Moon-Reader",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {5}{U}{U}: Exile up to two other target nonland pe"
   },
   {
    "name": "Maralen, Fae Ascendant",
@@ -22510,13 +19577,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Change of Fortune",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Boosted Sloop",
@@ -22631,34 +19691,6 @@
    "first": ""
   },
   {
-   "name": "Borrowing 100,000 Arrows",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Cone of Cold",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Theft of Dreams",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Hylda's Crown of Winter",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}, {T}: Tap target creature. This ability costs "
-  },
-  {
    "name": "Bitter Chill",
    "decks": 1,
    "cls": "inert",
@@ -22713,13 +19745,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Karametra's Blessing",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Armored Ascension",
@@ -22827,13 +19852,6 @@
    "first": ""
   },
   {
-   "name": "Intuition",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Charming Scoundrel",
    "decks": 1,
    "cls": "inert",
@@ -22918,27 +19936,6 @@
    "first": ""
   },
   {
-   "name": "Atarka's Command",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Price of Progress",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Tail Swipe",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Requiem Monolith",
    "decks": 1,
    "cls": "manual",
@@ -23016,20 +20013,6 @@
    "first": ""
   },
   {
-   "name": "Kolaghan's Command",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Riveteers Charm",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Altar of the Goyf",
    "decks": 1,
    "cls": "inert",
@@ -23079,13 +20062,6 @@
    "first": ""
   },
   {
-   "name": "Plague of Vermin",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Pestilent Spirit",
    "decks": 1,
    "cls": "inert",
@@ -23100,13 +20076,6 @@
    "first": ""
   },
   {
-   "name": "Cache Grab",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Bothersome Noisemaker",
    "decks": 1,
    "cls": "inert",
@@ -23119,20 +20088,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Surrounded by Orcs",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Widespread Brutality",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Book of Mazarbul",
@@ -23170,20 +20125,6 @@
    "first": ""
   },
   {
-   "name": "Stone of Erech",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {2}, {T}, Sacrifice CARDNAME: Exile target player'"
-  },
-  {
-   "name": "The Darkness Crystal",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {4}{B}{B}, {T}: Put target creature card exiled wi"
-  },
-  {
    "name": "Planar Void",
    "decks": 1,
    "cls": "inert",
@@ -23219,20 +20160,6 @@
    "first": ""
   },
   {
-   "name": "Reap",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Wing Storm",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Bad Moon",
    "decks": 1,
    "cls": "inert",
@@ -23245,20 +20172,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Afterlife Insurance",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Moment of Reckoning",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Chief Engineer",
@@ -23359,48 +20272,6 @@
    "first": ""
   },
   {
-   "name": "Shimmering Mirage",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Thermal Flux",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Whim of Volrath",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Energy Tap",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Hidden Strings",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Trait Doctoring",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Vesuvan Duplimancy",
    "decks": 1,
    "cls": "inert",
@@ -23492,20 +20363,6 @@
    "first": "⚠ Pas assez de mana : coût {1}{R}{R}{R}{R}. (§0)"
   },
   {
-   "name": "Olórin's Searing Light",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Soulfire Eruption",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Library of Leng",
    "decks": 1,
    "cls": "inert",
@@ -23525,20 +20382,6 @@
    "cls": "manual",
    "why": "",
    "first": "Micka active §0 : « Put a card from your hand on top of your library: "
-  },
-  {
-   "name": "Lock and Load",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Twisted Fealty",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Frenzied Baloth",
@@ -23583,20 +20426,6 @@
    "first": ""
   },
   {
-   "name": "Majestic Genesis",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Ulvenwald Tracker",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}{G}, {T}: Target creature you control fights an"
-  },
-  {
    "name": "Wolverine, Claws Out",
    "decks": 1,
    "cls": "inert",
@@ -23609,27 +20438,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Ancient Animus",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Berserk",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Titanic Brawl",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Season of Growth",
@@ -23744,27 +20552,6 @@
    "first": ""
   },
   {
-   "name": "Fake Your Own Death",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Let's Play a Game",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Pilfer",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Raiders' Wake",
    "decks": 1,
    "cls": "inert",
@@ -23826,13 +20613,6 @@
    "cls": "inert",
    "why": "",
    "first": "Micka active §0 : « {T}: Each player mills a card. »"
-  },
-  {
-   "name": "Cruel Calculations",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
   },
   {
    "name": "Alania's Pathmaker",
@@ -23947,13 +20727,6 @@
    "first": ""
   },
   {
-   "name": "Ceaseless Conflict",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Ark of Hunger",
    "decks": 1,
    "cls": "manual",
@@ -23994,13 +20767,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Nasty End",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka sacrifie §0."
   },
   {
    "name": "Guild Summit",
@@ -24073,41 +20839,6 @@
    "first": ""
   },
   {
-   "name": "Outrageous Robbery",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Siphon Insight",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Arcane Heist",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Predators' Hour",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Chaos Wand",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {4}, {T}: Target opponent exiles cards from the to"
-  },
-  {
    "name": "Cunning Rhetoric",
    "decks": 1,
    "cls": "inert",
@@ -24129,25 +20860,11 @@
    "first": ""
   },
   {
-   "name": "The Peregrine Dynamo",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}, {T}: Copy target activated or triggered abili"
-  },
-  {
    "name": "Rakdos Joins Up",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Kaya the Inexorable",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « +1: Put a ghostform counter on up to one target no"
   },
   {
    "name": "April O'Neil, Live on the Scene",
@@ -24290,53 +21007,11 @@
    "first": ""
   },
   {
-   "name": "Double Jump // Flying Kick",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Shellshock",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Special Move",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Swift Demise",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Super Combo",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Arcade Cabinet",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "The Ooze",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {T}: Exile target card from a graveyard. Create a "
   },
   {
    "name": "Endless Foot Assault",
@@ -24372,13 +21047,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Feldon of the Third Path",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}{R}, {T}: Create a token that's a copy of targe"
   },
   {
    "name": "Kresh the Bloodbraided",
@@ -24598,13 +21266,6 @@
    "first": ""
   },
   {
-   "name": "Allies at Last",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Invasion Tactics",
    "decks": 1,
    "cls": "inert",
@@ -24640,13 +21301,6 @@
    "first": ""
   },
   {
-   "name": "Emperor of Bones",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}{B}: Adapt 2. »"
-  },
-  {
    "name": "Obzedat, Ghost Council",
    "decks": 1,
    "cls": "inert",
@@ -24668,13 +21322,6 @@
    "first": ""
   },
   {
-   "name": "Winds of Abandon",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Relic of Progenitus",
    "decks": 1,
    "cls": "manual",
@@ -24687,13 +21334,6 @@
    "cls": "manual",
    "why": "",
    "first": "Micka active §0 : « {T}: Target player exiles a card from their gravey"
-  },
-  {
-   "name": "Kaya, Orzhov Usurper",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « +1: Exile up to two target cards from a single gra"
   },
   {
    "name": "Archetype of Endurance",
@@ -24801,13 +21441,6 @@
    "first": ""
   },
   {
-   "name": "Sundial of the Infinite",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}, {T}: End the turn. »"
-  },
-  {
    "name": "Carmen, Cruel Skymarcher",
    "decks": 1,
    "cls": "inert",
@@ -24843,13 +21476,6 @@
    "first": ""
   },
   {
-   "name": "Return to Dust",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "March of the Canonized",
    "decks": 1,
    "cls": "inert",
@@ -24883,13 +21509,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Venom, Deadly Devourer",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {3}: Exile target creature card from a graveyard. "
   },
   {
    "name": "Xu-Ifit, Osteoharmonist",
@@ -25004,13 +21623,6 @@
    "first": ""
   },
   {
-   "name": "Volo, Itinerant Scholar",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}, {T}: Draw a card for each creature type noted"
-  },
-  {
    "name": "Onakke Oathkeeper",
    "decks": 1,
    "cls": "inert",
@@ -25065,13 +21677,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Chandra, Chill of Compliance",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « +1: Surveil 1. If you put a noncreature, nonland c"
   },
   {
    "name": "Abaddon the Despoiler",
@@ -25142,13 +21747,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Inevitable Betrayal",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Bigger on the Inside",
@@ -25242,32 +21840,11 @@
    "first": ""
   },
   {
-   "name": "The Eagles Are Coming!",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Migratory Route",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Gravitational Shift",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Seize the Spotlight",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Baral and Kari Zev",
@@ -25296,20 +21873,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Expansion // Explosion",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Compulsive Research",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
   },
   {
    "name": "Shiny Impetus",
@@ -25359,13 +21922,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "See the Truth",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Agrus Kos, Eternal Soldier",
@@ -25485,55 +22041,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Desperate Gambit",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Fighting Chance",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Invert Polarity",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Fiery Gambit",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Game of Chaos",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Mana Clash",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Squee's Revenge",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Krark's Thumb",
@@ -25704,13 +22211,6 @@
    "first": ""
   },
   {
-   "name": "Hired Claw",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {1}{R}: Put a +1/+1 counter on ~. Activate only if"
-  },
-  {
    "name": "Hissing Iguanar",
    "decks": 1,
    "cls": "inert",
@@ -25788,20 +22288,6 @@
    "first": ""
   },
   {
-   "name": "Dark Intimations",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Deliver Unto Evil",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Liliana's Talent",
    "decks": 1,
    "cls": "inert",
@@ -25858,13 +22344,6 @@
    "first": ""
   },
   {
-   "name": "Ghostway",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Firja's Retribution",
    "decks": 1,
    "cls": "inert",
@@ -25877,13 +22356,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Aerid Konstrari",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {6}: Create a Heartwood token. Then ~ gets +X/+0 u"
   },
   {
    "name": "Displaced Dinosaurs",
@@ -25905,13 +22377,6 @@
    "cls": "inert",
    "why": "",
    "first": "Micka active §0 : « Sacrifice five Treasures: Put five +1/+1 counters "
-  },
-  {
-   "name": "Svella, Ice Shaper",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {3}, {T}: Create a colorless snow artifact token n"
   },
   {
    "name": "Wulfgar of Icewind Dale",
@@ -26054,13 +22519,6 @@
    "first": "Micka active §0 : « {T}: You may put a land card from your hand onto t"
   },
   {
-   "name": "Gifts Ungiven",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Ayula, Queen Among Bears",
    "decks": 1,
    "cls": "inert",
@@ -26073,13 +22531,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "King Darien XLVIII",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {3}{G}{W}: Put a +1/+1 counter on King Darien and "
   },
   {
    "name": "Anthem of Champions",
@@ -26173,27 +22624,6 @@
    "first": ""
   },
   {
-   "name": "Wild Magic Surge",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Warp World",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Wheel of Misfortune",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Confusion in the Ranks",
    "decks": 1,
    "cls": "inert",
@@ -26243,13 +22673,6 @@
    "first": ""
   },
   {
-   "name": "Oboro Breezecaller",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {2}, Return a land you control to its owner's hand"
-  },
-  {
    "name": "Phantasmal Image",
    "decks": 1,
    "cls": "inert",
@@ -26269,13 +22692,6 @@
    "cls": "inert",
    "why": "⚠ §0 n'est pas une cible légale pour §1.",
    "first": "Micka active §0 : « {X}, {T}: Untap X target lands. »"
-  },
-  {
-   "name": "Icatian Moneychanger",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice CARDNAME: You gain 1 life for each credi"
   },
   {
    "name": "Moonshadow",
@@ -26446,13 +22862,6 @@
    "first": ""
   },
   {
-   "name": "Infuse with Vitality",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Tablet of the Guilds",
    "decks": 1,
    "cls": "inert",
@@ -26572,13 +22981,6 @@
    "first": ""
   },
   {
-   "name": "Thorin, Company's Leader",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {10}: Creatures you control gain double strike unt"
-  },
-  {
    "name": "Thorin, Mountain-king",
    "decks": 1,
    "cls": "inert",
@@ -26591,20 +22993,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Bilbo's Gambit",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Vow to Erebor",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "The Misty Mountains Cold",
@@ -26656,27 +23044,6 @@
    "first": ""
   },
   {
-   "name": "Solidarity of Heroes",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Unexpected Fangs",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Call of the Death-Dweller",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Ordeal of Nylea",
    "decks": 1,
    "cls": "inert",
@@ -26689,13 +23056,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Emergent Ultimatum",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Leyline Immersion",
@@ -26766,34 +23126,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Spy Network",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Aminatou's Augury",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Dream Harvest",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Revive the Fallen",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Baneful Omen",
@@ -26873,13 +23205,6 @@
    "first": ""
   },
   {
-   "name": "Shadow of the Grave",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Oversold Cemetery",
    "decks": 1,
    "cls": "inert",
@@ -26899,13 +23224,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Heap Doll",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice CARDNAME: Exile target card from a grave"
   },
   {
    "name": "One-Eyed Scarecrow",
@@ -27048,13 +23366,6 @@
    "first": ""
   },
   {
-   "name": "Mission Briefing",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Case of the Shifting Visage",
    "decks": 1,
    "cls": "inert",
@@ -27074,13 +23385,6 @@
    "cls": "inert",
    "why": "",
    "first": "Micka active §0 : « {0}: If ~ is tapped, exile target creature card fr"
-  },
-  {
-   "name": "The Ancient One",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {2}{U}{B}: Draw a card, then discard a card. When "
   },
   {
    "name": "Wight of Precinct Six",
@@ -27116,27 +23420,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Last Chance",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Praetor's Grasp",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Yawgmoth's Will",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Defense Grid",
@@ -27193,20 +23476,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Cataclysmic Prospecting",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Nahiri's Lithoforming",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
   },
   {
    "name": "Alandra, Sky Dreamer",
@@ -27284,27 +23553,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Polymorphist's Jest",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Sudden Spoiling",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Mass Diminish",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka lance §0."
   },
   {
    "name": "Blossoming Tortoise",
@@ -27433,27 +23681,6 @@
    "first": ""
   },
   {
-   "name": "She-Hulk, Jade Defender",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « Power-up — {4}{G}{G}: Destroy up to one target art"
-  },
-  {
-   "name": "Legolas's Quick Reflexes",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
-   "name": "Hulk's Thunderclap",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "World War Hulk",
    "decks": 1,
    "cls": "inert",
@@ -27580,32 +23807,11 @@
    "first": ""
   },
   {
-   "name": "Shuri, Wakandan Inventor",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {1}, {T}: Target artifact you control becomes a co"
-  },
-  {
-   "name": "I Am Iron Man",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Cosmic Cube",
    "decks": 1,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Iron Man Armor",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka active §0 : « {2}: If ~ isn't a creature, it becomes a 0/0 Const"
   },
   {
    "name": "The Ten Rings",
@@ -27755,13 +23961,6 @@
    "first": ""
   },
   {
-   "name": "Secret Salvage",
-   "decks": 1,
-   "cls": "manual",
-   "why": "",
-   "first": "Micka lance §0."
-  },
-  {
    "name": "Remembrance",
    "decks": 1,
    "cls": "inert",
@@ -27774,13 +23973,6 @@
    "cls": "inert",
    "why": "",
    "first": "Micka active §0."
-  },
-  {
-   "name": "Kamahl, Heart of Krosa",
-   "decks": 1,
-   "cls": "manual",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {1}{G}: Until end of turn, target land you control"
   },
   {
    "name": "Topiary Lecturer",
