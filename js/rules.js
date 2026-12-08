@@ -2502,6 +2502,8 @@
     opts = opts || {};
     const c = s.cards[id];
     { const w = c && c.key && s.turn && !isType(s.db, c, 'Land') && fgNoCast(s, pid, c); if (w) return { ok: false, why: w }; }
+    // « Your opponents can't cast spells this turn » (Silence, Orim's Chant) : valable pour le tour en cours
+    if (s.noCastTurn && s.turn && s.noCastTurn.n === s.turn.n && s.noCastTurn.by !== pid) return { ok: false, why: 'Tes adversaires ne peuvent pas lancer de sorts ce tour-ci.' };
     { // « Players can't cast noncreature spells from graveyards or exile » (Soulless Jailer)
       const z0 = c && c.id ? zoneOf(s, c.id) : null;
       if ((z0 === 'graveyard' || z0 === 'exile') && c.key && !/\bCreature\b/.test(info(s.db, c).type)
@@ -5260,6 +5262,12 @@
         const c = m[1] === 'target creature' ? tCard() : m[1] === 'CARDNAME' ? self() : m[1] === 'that creature' ? (it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard() : itCard();
         if (!c) return false; c.skipUntap = (c.skipUntap || 0) + 1;
         L(s, ctrl, `§0 ne se dégagera pas lors de la prochaine étape de dégagement de son contrôleur.`, [c.key]);
+      }],
+      // « Your opponents can't cast spells this turn » (Silence) : le tour en cours seulement
+      [/^your opponents can't cast spells this turn\.?$/i, () => {
+        s.noCastTurn = { n: s.turn.n, by: ctrl };
+        L(s, ctrl, `🚫 Tes adversaires ne peuvent pas lancer de sorts ce tour-ci.`, [], 'sys');
+        return true;
       }],
       // « Creatures your opponents control attack this turn if able » (Bident of Thassa) : attaque forcée
       [/^creatures your opponents control attack this turn if able\.?$/i, () => {

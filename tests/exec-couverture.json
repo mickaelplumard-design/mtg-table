@@ -1,8 +1,8 @@
 {
  "total": 6344,
- "ok": 2325,
+ "ok": 2327,
  "manual": 39,
- "inert": 3380,
+ "inert": 3378,
  "err": 0,
  "lands": 600,
  "cards": [
@@ -21931,13 +21931,6 @@
    "first": ""
   },
   {
-   "name": "Frenetic Efreet",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {0}: Flip a coin. If you win the flip, ~ phases ou"
-  },
-  {
    "name": "Goblin Kaboomist",
    "decks": 1,
    "cls": "inert",
@@ -21985,13 +21978,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Boompile",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}: Flip a coin. If you win the flip, destroy all"
   },
   {
    "name": "Krark's Thumb",
