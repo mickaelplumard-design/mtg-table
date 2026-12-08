@@ -2383,8 +2383,16 @@
   function tgtCands(s, pid, sid) {
     const it = (s.stack || []).find((x) => x.sid === sid); if (!it) return [];
     const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = [];
+    // Cible décrite par le script Forge : on filtre avec SON ValidTgts (précis et indépendant de la
+    // langue du texte — une base en français faisait échouer targetLegal et la fenêtre restait vide).
+    let vtg = null;
+    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; } catch (e) { vtg = null; }
     const ok = (x) => {
-      if (!(it.mutT && x.id === it.mutT) && !targetLegal(s, txt, x, pid)) return false;
+      if (vtg) {
+        const oo = x.pid ? { pid: x.pid } : { card: s.cards[x.id] };
+        if (!s.cards[x.id] && !x.pid) return false;
+        if (!fgValid(s, src || (s.cards[it.srcId] || null), vtg, oo)) return false;
+      } else if (!(it.mutT && x.id === it.mutT) && !targetLegal(s, txt, x, pid)) return false;
       if (it.op === 'mentor' && x.id && !mentorOk(s, s.cards[it.srcId], s.cards[x.id])) return false;
       if (!ownerTOk(s, it, x) || !x.id) return true;
       const c = s.cards[x.id]; const k = kwOf(s, c);
@@ -5031,6 +5039,7 @@
               const tids = (tg || []).map((t) => t.id).concat((ctx.last || []).map((t) => t.id)).concat(me.fgMem || [])
                 .filter((id) => id && s.cards[id] && zoneOf(s, id) === 'battlefield');
               if (/NotDefinedTargeted/.test(chs) && tids.length) cands = cands.filter((c) => !tids.includes(c.id));
+             
               if (/powerLT/i.test(chs) && tids.length) { const tc0 = s.cards[tids[0]];
                 if (tc0) { const xp = pt(s, tc0).p; cands = cands.filter((c) => pt(s, c).p < xp); } }
             } catch (e) { /* filtre indicatif : jamais bloquant */ }
@@ -5298,7 +5307,9 @@
           for (const q of players('You')) applyEffects(s, Object.assign({}, it, { targets: [], ctrl: q }), 'Add {' + col + '}.', me);
           break; }
         case 'Explore': for (const c of cards('Self').filter(onBf)) explore(s, c.ctrl, c); break;
-        case 'Connive': for (const c of cards('Self').filter(onBf)) connive(s, c.ctrl, c, p.ConniveNum ? amt('ConniveNum') : 1); break;
+        case 'Connive': { // « Defined$ Targeted » (Kamiz) et pas seulement la source
+          const li0 = p.Defined ? defd(p.Defined).map((o) => o.card).filter(Boolean).filter(onBf) : cards('Self').filter(onBf);
+          for (const c of li0) connive(s, c.ctrl, c, p.ConniveNum ? amt('ConniveNum') : 1); break; }
         case 'Discover': revealUntil(s, players('You')[0] || ctrl, amt('Num'), me.key, 'discover'); break;
         case 'RevealHand': for (const q of players('You')) { const h = s.players[q].zones.hand; L(s, q, `👁 ${pn(s, q)} révèle sa main (§0) : ${h.map((_, j) => '§' + (j + 1)).join(', ') || 'vide'}.`, [me.key].concat(h.map((id) => s.cards[id].key))); } break;
         case 'TapOrUntap': for (const c of cards('Self').filter(onBf)) addAsk(s, ctrl, `${St().cardName(s, me)} : engager ${St().cardName(s, c)} ? (Non → le dégager)`, { op: 'fgTapUntap', id: c.id }, c.key); break;
@@ -8194,6 +8205,12 @@
         ctxIds: ctx.ids || undefined,
         // Permanents attachés à la carte déclencheuse au moment du déclenchement (auras, équipements)
         ctxAttached: ctx.card ? [].concat(bfCards(s), ...s.order.map((q) => (s.players[q].zones.graveyard || []).map((id) => s.cards[id]))).filter((a) => a && a.attachedTo === ctx.card.id).map((a) => a.id) : undefined });
+      // Une capacité qui exige une cible mais n'en a AUCUNE ne va pas sur la pile (603.3b) :
+      // sinon la fenêtre de ciblage s'ouvre vide (Kamiz sur une créature protégée).
+      if (item && nT > 0 && !(item.targets || []).length) {
+        let nC = 1; try { nC = tgtCands(s, c.ctrl, item.sid).length; } catch (e) { nC = 1; }
+        if (!nC) { s.stack = s.stack.filter((x) => x !== item); L(s, c.ctrl, `Capacité de §0 ignorée : aucune cible légale.`, [c.key], 'sys'); continue; }
+      }
       L(s, c.ctrl, `⚡ Capacité déclenchée de §0 : « ${t.text.replace(/CARDNAME/g, '~')} »`, [c.key], 'trigger');
       // « … that ability triggers an additional time » (Cloud, mercenaire de Midgar)
       if (item && ev !== 'F:AbilityTriggered' && extraTrigFor(s, c)) {

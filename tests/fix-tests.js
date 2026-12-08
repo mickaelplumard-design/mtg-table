@@ -5511,5 +5511,44 @@ t('Équipements : deux sur la même créature ne se superposent pas et suivent l
   return (Math.abs(a2.x - b2.x) > 1e-6 || Math.abs(a2.y - b2.y) > 1e-6) ? true : 'après réorganisation, les deux équipements se superposent';
 });
 
+// 376. Kamiz : enchaînement complet (imblocable, connive, double initiative à une autre créature)
+t('Kamiz : imblocable + connive + double initiative à une autre attaquante', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Kamiz, Obscura Oculus'), 'battlefield');
+  const jin = H.add(s, 'A', k('Jin Sakai, Ghost of Tsushima'), 'battlefield');
+  const small = H.add(s, 'A', k('Skirk Prospector') || k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Forest'), 'library');
+  s.combat = { attackers: { [jin]: 'B', [small]: 'B' }, blockers: {}, extra: {}, pw: {} };
+  MT.Rules._fg.fire(s, 'F:AttackersDeclared', { pid: 'A', ids: [jin, small] });
+  const it = (s.stack || []).find((x) => /attacking creature/i.test(String(x.text)));
+  if (!it) return 'le déclencheur de Kamiz n’est pas sur la pile';
+  if (MT.Rules.tgtCands(s, 'A', it.sid).length !== 2) return 'les deux attaquantes devraient être proposées';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: jin }] });
+  H.multiValues = [small]; H.resolve(s, 40); H.multiValues = null;
+  const kwJ = MT.Rules.kwOf(s, s.cards[jin]);
+  if (!(kwJ.unblockable || Object.keys(kwJ).some((x) => /unblock/.test(x)))) {
+    // l'imblocable est posé par une statique « CantBlockBy » : on vérifie via les statiques
+    const st = MT.Rules.info(s.db, s.cards[jin]).statics || [];
+    if (!st.some((x) => /CantBlockBy|cantblk/i.test(String(x.scope)))) return 'Jin Sakai n’est pas devenu imblocable';
+  }
+  if (!MT.Rules.kwOf(s, s.cards[small])['double strike']) return 'la seconde créature n’a pas reçu la double initiative';
+  return true;
+});
+
+// 377. Kamiz : une attaquante protégée du noir ne peut pas être ciblée → le déclencheur ne va pas sur la pile
+t('Kamiz : aucune cible légale → déclencheur ignoré (pas de fenêtre vide)', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Kamiz, Obscura Oculus'), 'battlefield');
+  const jin = H.add(s, 'A', k('Jin Sakai, Ghost of Tsushima'), 'battlefield');
+  s.combat = { attackers: { [jin]: 'B' }, blockers: {}, extra: {}, pw: {} };
+  // protection contre le noir : Kamiz est blanc/bleu/noir, il ne peut plus la cibler
+  MT.Rules.addCtr(s, s.cards[jin], '+1/+1', 0);
+  s.cards[jin].lmods = [{ kw: ['pro:B'], p: 0, t: 0 }];
+  MT.Rules._fg.fire(s, 'F:AttackersDeclared', { pid: 'A', ids: [jin] });
+  if ((s.stack || []).length) return 'le déclencheur est allé sur la pile sans cible légale';
+  const log = H.log(s, 4).join(' | ');
+  return /aucune cible légale/i.test(log) ? true : 'message absent : ' + log.slice(0, 160);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
