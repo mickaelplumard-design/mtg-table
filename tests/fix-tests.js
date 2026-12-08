@@ -5762,9 +5762,9 @@ t('Nesting Grounds : seule la première cible exige un marqueur', () => {
   if (!it || !it.sid) return 'la capacité activée devrait être sur la pile';
   const c1 = MT.Rules.tgtCands(s, 'A', it.sid, 0);
   if (c1.length !== 1 || c1[0].id !== bear) return `première cible : ${c1.length} proposition(s), seul le permanent avec marqueur est attendu`;
-  const c2 = MT.Rules.tgtCands(s, 'A', it.sid, 1, [bear]);
-  if (c2.some((x) => x.id === bear)) return 'le permanent déjà choisi ne doit pas être proposé comme seconde cible';
-  if (c2.length < 2) return 'les autres permanents restent des secondes cibles valides';
+  const c2 = MT.Rules.tgtCands(s, 'A', it.sid, 1);
+  if (!c2.some((x) => x.id !== bear && x.id)) return 'la seconde cible peut être n’importe quel autre permanent (même sans marqueur)';
+  if (c2.every((x) => s.cards[x.id] && Object.keys(s.cards[x.id].counters || {}).length)) return 'la seconde cible ne doit pas exiger un marqueur';
   return true;
 });
 

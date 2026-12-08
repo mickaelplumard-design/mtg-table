@@ -1881,7 +1881,9 @@
     const k = JSON.stringify(tg);
     const i = targeting.list.findIndex((x) => JSON.stringify(x) === k);
     if (i >= 0) targeting.list.splice(i, 1); else targeting.list.push(tg);
-    if (targeting.list.length >= targeting.n && targeting.n === 1) { finishTargets(true); return; }
+    // Toutes les cibles sont choisies → on valide tout de suite (avant, seule la cible unique se validait
+    // automatiquement : avec 2 cibles il n'y avait aucun bouton pour confirmer et la capacité restait bloquée)
+    if (targeting.list.length >= targeting.n) { finishTargets(true); return; }
     renderGame();
   }
   function finishTargets(ok) {
@@ -2896,7 +2898,7 @@
     if (modal.type === 'targets') {
       if (!targeting) { closeModal(); return; }
       try {
-      const cands = MT.Rules.tgtCands(V, PID, targeting.sid, targeting.list.length, targeting.list.map((y) => y.id).filter(Boolean)); const sel = (x) => targeting.list.some((y) => JSON.stringify(y) === JSON.stringify(x));
+      const cands = MT.Rules.tgtCands(V, PID, targeting.sid, targeting.list.length); const sel = (x) => targeting.list.some((y) => JSON.stringify(y) === JSON.stringify(x));
       const who = (c) => { const ctl = V.players[c.ctrl], own = V.players[c.owner]; return `à ${esc(ctl ? ctl.name : '?')}${own && c.owner !== c.ctrl ? ` <span class="muted">(propriétaire : ${esc(own.name)})</span>` : ''}`; };
       const pl = cands.filter((x) => x.pid), cs = cands.filter((x) => x.id && V.cards[x.id]), st = cands.filter((x) => x.sid).map((x) => [x, V.stack.find((o) => o.sid === x.sid)]);
       // Filtres : « valides », par type, par joueur (comme la recherche dans la bibliothèque)
@@ -2924,7 +2926,7 @@
       } catch (e) { chips = `<span class="muted">Filtres indisponibles : ${esc(e.message)}</span>`; }
       // regroupées par contrôleur, moi d'abord
       cs.sort((a, b) => (V.cards[a.id].ctrl === PID ? 0 : 1) - (V.cards[b.id].ctrl === PID ? 0 : 1) || V.order.indexOf(V.cards[a.id].ctrl) - V.order.indexOf(V.cards[b.id].ctrl));
-      box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3><button data-tgnone>Annuler</button><button data-close data-reduce>Réduire</button></div>
+      box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3>${targeting.n > 1 ? `<button class="primary" data-tgok ${targeting.list.length ? '' : 'disabled'}>Valider</button>` : ''}<button data-tgnone>Annuler</button><button data-close data-reduce>Réduire</button></div>
         <div class="mb">${chips}${!cands.length ? `<span class="muted">Aucune cible légale.</span>` : ''}
         ${pl.length ? `<div class="row">${pl.map((x) => `<button class="${sel(x) ? 'primary' : 'ghost'}" data-tgc='${esc(JSON.stringify(x))}'>👤 ${esc(V.players[x.pid].name)} (${V.players[x.pid].life} PV)</button>`).join('')}</div>` : ''}
 
@@ -2937,7 +2939,7 @@
       const rst = box.querySelector('[data-treset]');
       if (rst) rst.onclick = () => { modal.tTy = null; modal.tCtrl = null; modal.tq = ''; renderModal(); };
       } catch (e) { // repli minimal : la fenêtre doit toujours proposer les cibles
-        const cands2 = MT.Rules.tgtCands(V, PID, targeting.sid, targeting.list.length, targeting.list.map((y) => y.id).filter(Boolean)) || [];
+        const cands2 = MT.Rules.tgtCands(V, PID, targeting.sid, targeting.list.length) || [];
         const list2 = cands2.filter((x) => x.id && V.cards[x.id]);
         box.innerHTML = `<div class="mh"><h3>🎯 Cibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3><button data-close>Annuler</button></div>
           <div class="mb"><div class="muted" style="font-size:11px">Fenêtre simplifiée (${esc(e.message)})</div>

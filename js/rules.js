@@ -2383,7 +2383,7 @@
     });
   }
   // Cibles possibles d'un objet de la pile (pour la fenêtre de choix) : mêmes contrôles que setTargets, sans message
-  function tgtCands(s, pid, sid, picked, chosenIds) {
+  function tgtCands(s, pid, sid, picked) {
     const it = (s.stack || []).find((x) => x.sid === sid); if (!it) return [];
     const nPicked = picked || 0; // nombre de cibles déjà choisies (app.js passe targeting.list.length)
     const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = [];
@@ -2405,8 +2405,6 @@
         const cx = s.cards[x.id];
         if (cx && !Object.values(cx.counters || {}).some((n) => (n || 0) > 0)) return false;
       }
-      // « … vers un SECOND permanent ciblé » : on ne peut pas reprendre le permanent déjà choisi
-      if (x.id && moveFromFirst && nPicked > 0 && chosenIds && chosenIds.includes(x.id)) return false;
       if (!ownerTOk(s, it, x) || !x.id) return true;
       const c = s.cards[x.id]; const k = kwOf(s, c);
       return !(k.shroud || (k.hexproof && c.ctrl !== pid)) && !protects(s, c, src);
