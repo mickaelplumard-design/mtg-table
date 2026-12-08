@@ -1186,7 +1186,9 @@
       const p = V && V.players && V.players[pid]; if (!p) return 1;
       const cards = (p.zones.battlefield || []).map((id) => V.cards[id]).filter(Boolean);
       const ty = (c) => String((DB[c.key] || {}).type || '');
-      const isCre = (c) => /\bCreature\b/.test(ty(c)), isLand = (c) => /\bLand\b/.test(ty(c));
+      // les cailloux (artefacts à mana) comptent avec les terrains : ils partagent la rangée du bas
+      const isRock = (c) => /\bArtifact\b/.test(ty(c)) && !/\bCreature\b/.test(ty(c)) && /\{T\}[^\n]{0,60}?\bAdd\b/i.test(String((DB[c.key] || {}).text || ''));
+      const isCre = (c) => /\bCreature\b/.test(ty(c)), isLand = (c) => /\bLand\b/.test(ty(c)) || isRock(c);
       return Math.max(1, (cards.some(isCre) ? 1 : 0) + (cards.some((c) => !isCre(c) && !isLand(c)) ? 1 : 0) + (cards.some(isLand) ? 1 : 0));
     };
     const bfs = [...document.querySelectorAll('.bf[data-pid]')].filter((bf) => bf.clientHeight > 0);
@@ -1265,7 +1267,13 @@
   let altCache = null;
   function altList() {
     if (!V || V.phase !== 'game' || !V.players[PID] || !V.turn || V.turn.step === 'mulligan') return [];
-    if (!altCache || altCache.V !== V) { let list = []; try { list = R().altPlays(shim(), PID); } catch (e) { console.error(e); } altCache = { V, list }; }
+    if (!altCache || altCache.V !== V) {
+      let list = []; try { list = R().altPlays(shim(), PID); } catch (e) { console.error(e); }
+      // Une carte en MAIN est déjà visible dans la main : le panneau de droite ne sert qu'aux autres zones
+      // (exil, cimetière, bibliothèque). L'aventure d'une carte en main ne s'y affiche donc pas.
+      list = (list || []).filter((a) => a && a.zone !== 'hand');
+      altCache = { V, list };
+    }
     return altCache.list;
   }
   const altOf = (id) => altList().find((a) => a.id === id) || null;

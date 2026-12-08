@@ -6114,5 +6114,56 @@ t('Jetons Sorcier et Charme de Radkos : détail des blessures dans l’historiqu
   return true;
 });
 
+// 406. Arrangement : les cailloux (artefacts à mana) vont avec les terrains, à droite et espacés
+t('Arrangement : cailloux rangés avec les terrains, à droite et espacés', () => {
+  const dbA = Object.assign({}, db, {
+    lanA: { key: 'lanA', name: 'Swamp', type: 'Basic Land — Swamp', text: '({T}: Add {B}.)' },
+    rockA: { key: 'rockA', name: 'Arcane Signet', type: 'Artifact', cost: '{2}', text: '{T}: Add one mana of any color.' },
+    chalA: { key: 'chalA', name: 'Chalice', type: 'Artifact', cost: '{1}', text: '{1}, {T}: Add one mana of any color.' },
+    enchA: { key: 'enchA', name: 'Enchant', type: 'Enchantment', cost: '{2}{W}', text: 'x' },
+    creA: { key: 'creA', name: 'Wizard', type: 'Creature — Wizard', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(dbA); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  for (let i = 0; i < 4; i++) H.add(s, 'A', 'lanA', 'battlefield');
+  for (let i = 0; i < 2; i++) H.add(s, 'A', 'creA', 'battlefield');
+  H.add(s, 'A', 'enchA', 'battlefield');
+  const r1 = H.add(s, 'A', 'rockA', 'battlefield'), r2 = H.add(s, 'A', 'chalA', 'battlefield');
+  MT.State.apply(s, 'A', { type: 'arrange', cw: 0.06, ch: 0.28 });
+  const lands = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.key === 'lanA').sort((a, b) => a.x - b.x);
+  const rocks = [s.cards[r1], s.cards[r2]].sort((a, b) => a.x - b.x);
+  if (!rocks.every((c) => Math.abs(c.y - lands[0].y) < 0.001)) return 'les cailloux ne sont pas sur la rangée des terrains';
+  if (rocks[0].x <= lands[lands.length - 1].x) return 'les cailloux ne sont pas à droite des terrains';
+  const gap = rocks[0].x - lands[lands.length - 1].x;
+  if (gap < 0.06) return 'cailloux collés aux terrains (écart ' + gap.toFixed(3) + ')';
+  const left = lands[0].x, right = rocks[rocks.length - 1].x + 0.06;
+  const mid = (left + right) / 2;
+  if (Math.abs(mid - 0.5) > 0.02) return 'rangée du bas non centrée (centre ' + mid.toFixed(3) + ')';
+  const oth = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.key === 'enchA');
+  if (Math.abs(oth.y - lands[0].y) < 0.01) return 'un enchantement a été rangé avec les terrains';
+  return true;
+});
+
+// 407. Poser une carte depuis la main : elle va dans la rangée de son type, pas au milieu du plateau
+t('Poser une carte depuis la main : rangée du type', () => {
+  const dbB = Object.assign({}, db, {
+    lanB: { key: 'lanB', name: 'Island', type: 'Basic Land — Island', text: '({T}: Add {U}.)' },
+    creB: { key: 'creB', name: 'Wizard', type: 'Creature — Wizard', power: '2', toughness: '2', cmc: 2, text: '' },
+    rockB: { key: 'rockB', name: 'Signet', type: 'Artifact', cost: '{2}', text: '{T}: Add {C}.' }
+  });
+  const s = H.game(dbB); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  for (let i = 0; i < 3; i++) H.add(s, 'A', 'lanB', 'battlefield');
+  H.add(s, 'A', 'creB', 'battlefield');
+  MT.State.apply(s, 'A', { type: 'arrange', cw: 0.06, ch: 0.28 });
+  const ry = s.players.A.rowY || {};
+  if (ry.lan == null || ry.cre == null) return 'rangées non mémorisées';
+  const l = H.add(s, 'A', 'lanB', 'hand'); MT.State._.placeCard(s, l, 'A', 'battlefield');
+  if (Math.abs(s.cards[l].y - ry.lan) > 0.001) return 'terrain posé y=' + s.cards[l].y.toFixed(3) + ' au lieu de ' + ry.lan.toFixed(3);
+  const k = H.add(s, 'A', 'rockB', 'hand'); MT.State._.placeCard(s, k, 'A', 'battlefield');
+  if (Math.abs(s.cards[k].y - ry.lan) > 0.001) return 'caillou posé hors de la rangée des terrains';
+  const c = H.add(s, 'A', 'creB', 'hand'); MT.State._.placeCard(s, c, 'A', 'battlefield');
+  if (Math.abs(s.cards[c].y - ry.cre) > 0.001) return 'créature posée hors de sa rangée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

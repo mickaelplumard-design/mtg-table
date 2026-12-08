@@ -88,11 +88,18 @@
   // Trouve une place libre sur le champ de bataille.
   function autoPlace(s, pid, c) {
     const bf = s.players[pid].zones.battlefield.map((id) => s.cards[id]).filter((o) => o && o !== c);
-    const land = isLand(s, c);
-    const cre = c.faceDown || /\bCreature\b/.test((s.db[c.key] || {}).type || '');
-    // Même rangées que « Réorganiser mon plateau » : créatures en haut, artefacts / enchantements / autres au milieu, terrains en bas
+    const d0 = s.db[c.key] || {};
+    const rock = /\bArtifact\b/.test(String(d0.type || '')) && /\{T\}[^\n]{0,60}?\bAdd\b/i.test(String(d0.text || ''));
+    const land = isLand(s, c) || rock;
+    const cre = c.faceDown || /\bCreature\b/.test(String(d0.type || ''));
+    // Même rangées que « Réorganiser mon plateau » : créatures en haut, artefacts / enchantements / autres au milieu,
+    // terrains et cailloux en bas. Les hauteurs mémorisées par l'arrangement évitent de poser la carte au milieu.
     const ch = s.players[pid].cardH || 0.3; const mid = Math.max(0.12, 0.5 - ch / 2);
-    const rows = land ? [0.66, 0.5] : cre ? [0.02, mid, 0.5] : [mid, 0.02, 0.5];
+    const ry = s.players[pid].rowY || {};
+    const yLan = ry.lan != null ? ry.lan : Math.max(0.02, 1 - ch - 0.02);
+    const yCre = ry.cre != null ? ry.cre : 0.02;
+    const yOth = ry.oth != null ? ry.oth : mid;
+    const rows = land ? [yLan, 0.66, 0.5] : cre ? [yCre, yOth, 0.5] : [yOth, yCre, 0.5];
     for (const y of rows) {
       // Placement depuis le centre vers l'extérieur : les cartes restent groupées au milieu du plateau
       const xs = [];
@@ -311,6 +318,11 @@
     const cre = free.filter((c) => /\bCreature\b/.test(typeOf(c))).sort(byName);
     const lands = free.filter((c) => !cre.includes(c) && /\bLand\b/.test(typeOf(c))).sort(byName);
     let other = free.filter((c) => !cre.includes(c) && !lands.includes(c)).sort(byName);
+    // Les artefacts qui produisent du mana (« cailloux », pierres de mana) se rangent AVEC les terrains,
+    // un peu à l'écart à droite : ils s'engagent comme des terrains, pas comme des permanents divers.
+    const rockTxt = (c) => String((s.db[c.key] || {}).text || '');
+    const isRock = (c) => /\bArtifact\b/.test(typeOf(c)) && !/\bCreature\b/.test(typeOf(c)) && /\{T\}[^\n]{0,60}?\bAdd\b/i.test(rockTxt(c));
+    const rocks = other.filter(isRock).sort(byName); other = other.filter((c) => !isRock(c));
     // Petit écran : deux rangées seulement (créatures + autres ensemble), pour garder des cartes lisibles
     if (opts && +opts.rows === 2) { cre.push(...other); other = []; }
     const row = (list, y) => {
@@ -331,7 +343,7 @@
     const vgap = ch * 0.12;
     // Hauteur réellement occupée : une rangée vide ne réserve pas de place (sinon les cartes restaient
     // tassées en haut d'un plateau presque vide)
-    const hasCre = cre.length > 0, hasOth = other.length > 0, hasLan = lands.length > 0;
+    const hasCre = cre.length > 0, hasOth = other.length > 0, hasLan = lands.length > 0 || rocks.length > 0;
     const vtot = (hasCre ? exCre + ch : 0) + (hasOth ? (hasCre ? vgap : 0) + exOth + ch : 0) + (hasLan ? ((hasCre || hasOth) ? vgap : 0) + ch : 0);
     const yA = Math.max(0.01, Math.min(Math.max(0.01, 1 - vtot), (1 - vtot) / 2));
     const y0 = yA + exCre;
@@ -348,10 +360,18 @@
     const ustep = ul.length > 1 ? Math.min(cw * 1.08, (0.97 - cw) / (ul.length - 1)) : 0;
     const untappedW = ul.length ? (ul.length - 1) * ustep + cw : 0;
     const gapW = tl.length && ul.length ? 0.015 : 0;
+    // Cailloux : posés à droite des terrains, avec un écart net (pas collés), l'ensemble restant centré
+    const rstep = rocks.length > 1 ? Math.min(cw * 1.08, (0.97 - cw) / (rocks.length - 1)) : 0;
+    const rocksW = rocks.length ? (rocks.length - 1) * rstep + cw : 0;
+    const rockGap = rocks.length && (tl.length || ul.length) ? Math.max(0.02, cw * 0.45) : 0;
     const totalW = tappedW + gapW + untappedW;
-    let nx = Math.max(0.01, (1 - totalW) / 2); // rangée centrée, engagés à gauche
+    const totalAll = totalW + rockGap + rocksW;
+    let nx = Math.max(0.01, (1 - totalAll) / 2); // rangée du bas centrée : engagés, dégagés, puis cailloux
     if (tl.length) { tl.forEach((c, i) => { c.x = Math.min(0.94, nx + side + i * st); c.y = ly; }); nx += tappedW + gapW; }
-    if (ul.length) { ul.forEach((c, i) => { c.x = Math.min(0.94, nx + i * ustep); c.y = ly; }); }
+    if (ul.length) { ul.forEach((c, i) => { c.x = Math.min(0.94, nx + i * ustep); c.y = ly; }); nx += untappedW; }
+    if (rocks.length) { const rx = nx + rockGap; rocks.forEach((c, i) => { c.x = Math.min(0.94, rx + i * rstep); c.y = ly; }); }
+    // Rangées mémorisées : « poser » une carte depuis la main la met dans la rangée de son type
+    p.rowY = { cre: hasCre ? y0 : null, oth: hasOth ? y1 : null, lan: hasLan ? ly : null };
     const attI = {};
     for (const c of attached) {
       const h = s.cards[c.attachedTo]; if (!h) continue;
