@@ -5748,5 +5748,25 @@ t('Nesting Grounds : inactive sans marqueur, débloquée dès qu’un marqueur e
   return true;
 });
 
+// 389. Nesting Grounds : la 1re cible doit porter un marqueur, la 2e peut n'en avoir aucun
+t('Nesting Grounds : seule la première cible exige un marqueur', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const land = H.add(s, 'A', k('Nesting Grounds'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[bear].counters = { '+1/+1': 1 };
+  const s1 = H.add(s, 'A', k('Swamp'), 'battlefield');
+  H.add(s, 'A', k('Swamp'), 'battlefield'); H.add(s, 'A', k('Swamp'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: s1 });
+  H.act(s, 'A', { type: 'activate', id: land, idx: 1 });
+  const it = (s.stack || [])[s.stack.length - 1];
+  if (!it || !it.sid) return 'la capacité activée devrait être sur la pile';
+  const c1 = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (c1.length !== 1 || c1[0].id !== bear) return `première cible : ${c1.length} proposition(s), seul le permanent avec marqueur est attendu`;
+  const c2 = MT.Rules.tgtCands(s, 'A', it.sid, 1, [bear]);
+  if (c2.some((x) => x.id === bear)) return 'le permanent déjà choisi ne doit pas être proposé comme seconde cible';
+  if (c2.length < 2) return 'les autres permanents restent des secondes cibles valides';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

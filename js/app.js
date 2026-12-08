@@ -2896,7 +2896,7 @@
     if (modal.type === 'targets') {
       if (!targeting) { closeModal(); return; }
       try {
-      const cands = MT.Rules.tgtCands(V, PID, targeting.sid); const sel = (x) => targeting.list.some((y) => JSON.stringify(y) === JSON.stringify(x));
+      const cands = MT.Rules.tgtCands(V, PID, targeting.sid, targeting.list.length, targeting.list.map((y) => y.id).filter(Boolean)); const sel = (x) => targeting.list.some((y) => JSON.stringify(y) === JSON.stringify(x));
       const who = (c) => { const ctl = V.players[c.ctrl], own = V.players[c.owner]; return `à ${esc(ctl ? ctl.name : '?')}${own && c.owner !== c.ctrl ? ` <span class="muted">(propriétaire : ${esc(own.name)})</span>` : ''}`; };
       const pl = cands.filter((x) => x.pid), cs = cands.filter((x) => x.id && V.cards[x.id]), st = cands.filter((x) => x.sid).map((x) => [x, V.stack.find((o) => o.sid === x.sid)]);
       // Filtres : « valides », par type, par joueur (comme la recherche dans la bibliothèque)
@@ -2937,7 +2937,7 @@
       const rst = box.querySelector('[data-treset]');
       if (rst) rst.onclick = () => { modal.tTy = null; modal.tCtrl = null; modal.tq = ''; renderModal(); };
       } catch (e) { // repli minimal : la fenêtre doit toujours proposer les cibles
-        const cands2 = MT.Rules.tgtCands(V, PID, targeting.sid) || [];
+        const cands2 = MT.Rules.tgtCands(V, PID, targeting.sid, targeting.list.length, targeting.list.map((y) => y.id).filter(Boolean)) || [];
         const list2 = cands2.filter((x) => x.id && V.cards[x.id]);
         box.innerHTML = `<div class="mh"><h3>🎯 Cibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3><button data-close>Annuler</button></div>
           <div class="mb"><div class="muted" style="font-size:11px">Fenêtre simplifiée (${esc(e.message)})</div>

@@ -2383,13 +2383,15 @@
     });
   }
   // Cibles possibles d'un objet de la pile (pour la fenêtre de choix) : mêmes contrôles que setTargets, sans message
-  function tgtCands(s, pid, sid) {
+  function tgtCands(s, pid, sid, picked, chosenIds) {
     const it = (s.stack || []).find((x) => x.sid === sid); if (!it) return [];
+    const nPicked = picked || 0; // nombre de cibles déjà choisies (app.js passe targeting.list.length)
     const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = [];
     // Cible décrite par le script Forge : on filtre avec SON ValidTgts (précis et indépendant de la
     // langue du texte — une base en français faisait échouer targetLegal et la fenêtre restait vide).
     let vtg = null;
     try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; } catch (e) { vtg = null; }
+    const moveFromFirst = /^(?:move a counter from target permanent you control|d[ée]place (?:un|une) marqueur (?:d'un|du) permanent cibl[ée] que tu contr[oô]les)/i.test(String(txt));
     const ok = (x) => {
       if (vtg) {
         const oo = x.pid ? { pid: x.pid } : { card: s.cards[x.id] };
@@ -2397,6 +2399,14 @@
         if (!fgValid(s, src || (s.cards[it.srcId] || null), vtg, oo)) return false;
       } else if (!(it.mutT && x.id === it.mutT) && !targetLegal(s, txt, x, pid)) return false;
       if (it.op === 'mentor' && x.id && !mentorOk(s, s.cards[it.srcId], s.cards[x.id])) return false;
+      // « Déplace un marqueur depuis un permanent ciblé que tu contrôles » : seule la PREMIÈRE cible doit
+      // porter un marqueur (la seconde peut n'en avoir aucun, c'est elle qui le reçoit).
+      if (x.id && moveFromFirst && nPicked === 0) {
+        const cx = s.cards[x.id];
+        if (cx && !Object.values(cx.counters || {}).some((n) => (n || 0) > 0)) return false;
+      }
+      // « … vers un SECOND permanent ciblé » : on ne peut pas reprendre le permanent déjà choisi
+      if (x.id && moveFromFirst && nPicked > 0 && chosenIds && chosenIds.includes(x.id)) return false;
       if (!ownerTOk(s, it, x) || !x.id) return true;
       const c = s.cards[x.id]; const k = kwOf(s, c);
       return !(k.shroud || (k.hexproof && c.ctrl !== pid)) && !protects(s, c, src);
