@@ -4891,5 +4891,40 @@ t('Damping Sphere : +{1} par sort déjà lancé ce tour', () => {
   return after && after.adj === 1 ? true : 'adj = ' + (after && after.adj) + ' au lieu de 1';
 });
 
+// 341. Bloodsoaked Champion : Raid — la capacité ne s'active que si tu as attaqué
+t('Bloodsoaked Champion : retour du cimetière seulement après une attaque', () => {
+  const mk = (atk) => { const s = H.game(db); H.yes = true; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; s.players.A.pool = { B: 9, C: 9 };
+    if (atk) s.players.A.atkTurn = s.turn.n; const id = H.add(s, 'A', k('Bloodsoaked Champion'), 'graveyard');
+    MT.Rules.action(s, 'A', { type: 'activate', id, idx: 0 }, 'A'); H.resolve(s);
+    return !!s.players.A.zones.battlefield.find((x) => x === id); };
+  if (mk(false)) return 'la capacité s’est activée sans attaque';
+  return mk(true) ? true : 'la capacité n’a pas pu s’activer après une attaque';
+});
+
+// 342. Cult Conscript : il faut qu'une créature non-Squelette soit morte sous ton contrôle
+t('Cult Conscript : dépend d’une mort de créature non-Squelette', () => {
+  const mk = (die) => { const s = H.game(db); H.yes = true; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; s.players.A.pool = { B: 9, C: 9 };
+    if (die) { const c = H.add(s, 'A', k(die), 'graveyard'); s.cards[c].gyFromBf = s.turn.n; s.cards[c].gyCtrl = 'A'; }
+    const id = H.add(s, 'A', k('Cult Conscript'), 'graveyard');
+    MT.Rules.action(s, 'A', { type: 'activate', id, idx: 0 }, 'A'); H.resolve(s);
+    return !!s.players.A.zones.battlefield.find((x) => x === id); };
+  if (mk(null)) return 'la capacité s’est activée sans aucune mort';
+  if (mk('Cult Conscript')) return 'une mort de Squelette a suffi';
+  return mk('Grizzly Bears') ? true : 'la capacité n’a pas pu s’activer après une mort de créature';
+});
+
+// 343. Printlifter Ooze : le jeton arrive avec X +1/+1 marqueurs (et ne meurt donc pas)
+t('Printlifter Ooze : le jeton Ooze arrive avec ses marqueurs', () => {
+  const s = H.game(db); H.yes = true; s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Printlifter Ooze'), 'battlefield');
+  const fd = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[fd].faceDown = true; s.cards[fd].faceDown = false;
+  MT.Rules._fg.fire(s, 'F:TurnFaceUp', { card: s.cards[fd], pid: 'A' });
+  H.resolve(s);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token);
+  if (toks.length !== 1) return toks.length + ' jeton(s) au lieu de 1';
+  const p = toks[0].counters['+1/+1'] || 0;
+  return p === 2 ? true : p + ' marqueur(s) +1/+1 au lieu de 2';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

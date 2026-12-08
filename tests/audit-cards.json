@@ -375,16 +375,6 @@
  },
  {
   "deck": "Kadina, sorcière ondoyante - Tribal mue",
-  "name": "Printlifter Ooze",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] the token enters with 0 +1/+1 counters on it"
- },
- {
-  "deck": "Kadina, sorcière ondoyante - Tribal mue",
   "name": "Kadena's Silencer",
   "nfrag": 1,
   "cats": [],
@@ -424,26 +414,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [déclencheur] sacrifice another creature or an artifact"
- },
- {
-  "deck": "Juri, maître de la Revue",
-  "name": "Bloodsoaked Champion",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [capacité] activate only if you attacked this turn"
- },
- {
-  "deck": "Juri, maître de la Revue",
-  "name": "Cult Conscript",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [capacité] activate only if a non-Skeleton creature died under your "
  },
  {
   "deck": "Coquefoyer, la Semence de monde",

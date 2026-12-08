@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1861,
-  "pct": 97.7,
+  "okInDecks": 1864,
+  "pct": 97.8,
   "uniq": 1220,
-  "uniqOk": 1176,
-  "pctUniq": 96.4,
-  "issues": 75
+  "uniqOk": 1179,
+  "pctUniq": 96.6,
+  "issues": 72
  },
  "decks": [
   {
@@ -415,13 +415,6 @@
      ]
     },
     {
-     "name": "Printlifter Ooze",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] the token enters with 0 +1/+1 counters on it"
-     ]
-    },
-    {
      "name": "Kadena's Silencer",
      "n": 1,
      "bad": [
@@ -456,20 +449,6 @@
      "n": 1,
      "bad": [
       "M [déclencheur] sacrifice another creature or an artifact"
-     ]
-    },
-    {
-     "name": "Bloodsoaked Champion",
-     "n": 1,
-     "bad": [
-      "M [capacité] activate only if you attacked this turn"
-     ]
-    },
-    {
-     "name": "Cult Conscript",
-     "n": 1,
-     "bad": [
-      "M [capacité] activate only if a non-Skeleton creature died under your control this turn"
      ]
     }
    ]

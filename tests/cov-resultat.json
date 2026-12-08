@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1861,
-  "pct": 97.7,
+  "okInDecks": 1864,
+  "pct": 97.8,
   "uniq": 1220,
-  "uniqOk": 1176,
-  "pctUniq": 96.4,
-  "issues": 75
+  "uniqOk": 1179,
+  "pctUniq": 96.6,
+  "issues": 72
  },
  "list": [
   {
@@ -459,13 +459,6 @@
    "ex": "O As CARDNAME enters, turn all other nontoken creatures face down."
   },
   {
-   "k": "M [déclencheur] the token enters with N +N/+N counters on it",
-   "decks": 1,
-   "cards": "Printlifter Ooze",
-   "nCards": 1,
-   "ex": "M [déclencheur] the token enters with 0 +1/+1 counters on it"
-  },
-  {
    "k": "M [déclencheur] counter all abilities your opponents control",
    "decks": 1,
    "cards": "Kadena's Silencer",
@@ -513,20 +506,6 @@
    "cards": "Gut, True Soul Zealot",
    "nCards": 1,
    "ex": "M [déclencheur] sacrifice another creature or an artifact"
-  },
-  {
-   "k": "M [capacité] activate only if you attacked this turn",
-   "decks": 1,
-   "cards": "Bloodsoaked Champion",
-   "nCards": 1,
-   "ex": "M [capacité] activate only if you attacked this turn"
-  },
-  {
-   "k": "M [capacité] activate only if a non-Skeleton creature died under your control this turn",
-   "decks": 1,
-   "cards": "Cult Conscript",
-   "nCards": 1,
-   "ex": "M [capacité] activate only if a non-Skeleton creature died under your control this turn"
   },
   {
    "k": "M [capacité] destroy up to N target nonland permanents",

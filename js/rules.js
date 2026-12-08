@@ -960,8 +960,11 @@
       let effect = m[2].trim();
       const sorcery = /Activate only as a sorcery/i.test(effect) || !!loy;
       const myTurn = /Activate only during your turn/i.test(effect);
-      const actIf = /Activate only if seven or more cards are in your graveyard/i.test(effect) ? 'Threshold' : /Activate only if you control three or more artifacts/i.test(effect) ? 'Metalcraft' : /Activate only if you have no cards in hand/i.test(effect) ? 'Hellbent' : null;
+      const actIf = /Activate only if seven or more cards are in your graveyard/i.test(effect) ? 'Threshold' : /Activate only if you control three or more artifacts/i.test(effect) ? 'Metalcraft' : /Activate only if you have no cards in hand/i.test(effect) ? 'Hellbent'
+        : /Activate only if you attacked this turn/i.test(effect) ? 'Raid'
+        : /Activate only if a non-Skeleton creature died under your control this turn/i.test(effect) ? 'Deaths' : null;
       effect = effect.replace(/\s*Activate only if (seven or more cards are in your graveyard|you control three or more artifacts|you have no cards in hand)\.?/gi, '').trim();
+      effect = effect.replace(/\s*Activate only if (you attacked this turn|a non-Skeleton creature died under your control this turn)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only (as a sorcery|once each turn|during your turn)[^.]*\.?/gi, '').trim();
       out.push({ myTurn, actIf,
         cost, effect, tap: /\{T\}/.test(cost), mana: /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
@@ -2980,7 +2983,7 @@
       const turnUp = (paidTxt) => { c.faceDown = false; c.cloaked = false; c.manifested = false;
         L(s, pid, `${pn(s, pid)} ${paidTxt || 'paie ' + chk.cost} et retourne §0 face visible (${chk.mk}).`, [c.key]);
         if (chk.mk === 'megamorph') addCtr(s, c, '+1/+1', 1);
-        fire(s, 'permFaceUp', { card: c, pid });
+        fire(s, 'permFaceUp', { card: c, pid }); fire(s, 'F:TurnFaceUp', { card: c, pid });
         // « As this Aura is turned face up, you may attach it to a creature » (Gift of Doom)
         const ia = info(s.db, c);
         if (!c.attachedTo && /\bAura\b/.test(ia.type || '') && ia.statics.some((st) => st.scope === 'flipAttach'))
@@ -3420,14 +3423,17 @@
     const rd = rdone || []; const fresh = (k) => fgRepls(s, k).filter(([o, p]) => !rd.includes(o.id) && tokOk(o, p, data.key));
     if (n > 0) { const rp = fresh('tokRep')[0]; if (rp) { const d2 = fgToken(rp[2].tok); if (d2) return makeTokens(s, pid, d2, n, tapped, noEach, rd.concat(rp[0].id)); } }
     const adds = n > 0 ? fresh('tokAdd') : [];
+    const ids = [];
     for (let k = 0; k < n; k++) {
       const id = St().newCard(s, data.key, pid, { token: true });
+      ids.push(id);
       St().autoPlace(s, pid, s.cards[id]);
       s.players[pid].zones.battlefield.push(id);
       onEnter(s, s.cards[id], null);
       if (tapped) s.cards[id].tapped = true;
       fire(s, 'F:TokenCreated', { card: s.cards[id], pid });
     }
+    s.lastTokIds = ids.slice();
     if (n > 0) L(s, pid, `${pn(s, pid)} crée ${n > 1 ? n + ' jetons' : 'un jeton'} §0${tapped ? ' (engagé)' : ''}.`, [data.key]);
     for (const [o, , r] of adds) { const d2 = fgToken(r.tok); if (d2) makeTokens(s, pid, d2, r.amt != null ? r.amt : n, false, noEach, rd.concat(adds.map(([x]) => x.id))); }
   }
@@ -3470,7 +3476,7 @@
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum'],
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
-      'AttachedTo'], // jeton-aura attaché à la cible (Scriv, the Obligator)
+      'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed'],
     ChangeZone: ['OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered'],
@@ -4233,6 +4239,8 @@
           }
           if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
           if (p.PumpKeywords) for (const id of made) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase());
+          if (p.WithCountersType) { const ck = FG_CTR[p.WithCountersType] || String(p.WithCountersType).toLowerCase(); const cn = amt('WithCountersAmount') || 0;
+            if (cn > 0) for (const id of made) { s.cards[id].counters = Object.assign({}, s.cards[id].counters, { [ck]: cn }); fire(s, 'F:CounterAdded', { card: s.cards[id], ctr: ck, dmg: cn }); } }
           break;
         }
         case 'TargetOnly': // « Target creature you control deals damage … » : la cible sert aux effets suivants (ParentTarget)
@@ -5749,6 +5757,15 @@
       }],
       [/^round up each time\.?$/i, () => {}],
       // Oft-Nabbed Goat : condition + pioche dans la même phrase
+      // « The token enters with X +1/+1 counters on it, where X is the number of other creatures you control » (Printlifter Ooze)
+      [/^the tokens? enters? with (\w+) \+1\/\+1 counters? on it(?:,? where x is the number of (other )?creatures you control)?\.?$/i, (m) => {
+        const other = !!m[2];
+        const cnt = /^x$/i.test(m[1]) ? Math.max(0, creaturesOf().length - (other ? 1 : 0)) : N(m[1], it);
+        for (const id of (s.lastTokIds || [])) { const c = s.cards[id]; if (!c) continue;
+          c.counters = Object.assign({}, c.counters, { '+1/+1': (c.counters['+1/+1'] || 0) + cnt });
+          if (cnt) fire(s, 'F:CounterAdded', { card: c, ctr: '+1/+1', dmg: cnt }); }
+        if (cnt) L(s, ctrl, `Les jetons arrivent avec ${cnt} marqueur(s) +1/+1.`, []);
+      }],
       [/^if it had one or more -1\/-1 counters on it, its owner draws that many cards\.?$/i, () => {
         const c = itCard() || refCard(); const n = ((c && c.counters) || {})['-1/-1'] || 0; if (!(n > 0)) return;
         const q = (c && c.owner) || ctrl;
@@ -9169,7 +9186,7 @@
       if (P) { loseLife(s, o.pid, o.n); L(s, o.pid, `${pn(s, o.pid)} perd ${o.n} PV.`, [], 'life'); }
       return;
     }
-    if (o.op === 'turnUp') { const card = s.cards[o.id]; if (!yes || !card || !card.faceDown) return; card.faceDown = false; fire(s, 'permFaceUp', { card, pid: ch.pid }); card.manifested = false; card.cloaked = false; L(s, ch.pid, `§0 est retournée face visible.`, [card.key]); MT.Rules.onFaceUp(s, card, card.ctrl); return; }
+    if (o.op === 'turnUp') { const card = s.cards[o.id]; if (!yes || !card || !card.faceDown) return; card.faceDown = false; fire(s, 'permFaceUp', { card, pid: ch.pid }); fire(s, 'F:TurnFaceUp', { card, pid: ch.pid }); card.manifested = false; card.cloaked = false; L(s, ch.pid, `§0 est retournée face visible.`, [card.key]); MT.Rules.onFaceUp(s, card, card.ctrl); return; }
     if (o.op === 'ward') {
       const k = s.stack.findIndex((x) => x.sid === o.sid); if (k < 0) return;
       const x = s.stack[k];
@@ -10337,6 +10354,12 @@
       const fastEquip = ab.equip && s.turn && s.turn.pid === pid && bfCards(s).some((o) => o.ctrl === pid && info(s.db, o).statics.some((x) => x.equipInstant));
       if (ab.sorcery && !fastEquip && !sorceryTime(s, pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ta phase principale, pile vide.' };
       if (ab.myTurn && (!s.turn || s.turn.pid !== pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ton tour.' };
+      if (ab.actIf === 'Raid' && !(s.turn && s.players[pid].atkTurn === s.turn.n)) return { ok: false, why: 'Raid : cette capacité ne s’active que si tu as attaqué ce tour-ci.' };
+      if (ab.actIf === 'Deaths') { // Cult Conscript : une créature non-Squelette doit être morte sous ton contrôle ce tour
+        const ok = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).map((id) => s.cards[id])
+          .some((c) => c && s.turn && c.gyFromBf === s.turn.n && c.gyCtrl === pid && !/Skeleton/i.test(info(s.db, c).type || '')
+            && /Creature/i.test(info(s.db, c).type || ''));
+        if (!ok) return { ok: false, why: 'Il faut qu’une créature non-Squelette soit morte sous ton contrôle ce tour-ci.' }; }
       if (ab.actIf && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.' }[ab.actIf] };
       if (ab.loyalty !== undefined && c.loyTurn === t.n && (c.loyN || 1) >= (fgStat(s, 'NumLoyaltyAct', { card: c }) ? 2 : 1)) return { ok: false, why: 'Une seule capacité de loyauté par tour et par planeswalker.' };
     }

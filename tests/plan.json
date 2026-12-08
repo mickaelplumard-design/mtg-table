@@ -111,19 +111,6 @@
   ]
  },
  {
-  "key": "fd50d76c-7654-47b9-a5b6-d075874e4357",
-  "name": "Damping Sphere",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "O If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.",
-   "O Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn."
-  ]
- },
- {
   "key": "8a9e8f60-eb13-4ae8-82df-d4c46da74451",
   "name": "Daxos the Returned",
   "decks": 1,
