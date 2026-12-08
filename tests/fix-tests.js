@@ -4391,5 +4391,17 @@ t('Plargg and Nassari : exil «jusqu’à» pour chaque joueur, puis lancer sans
   return bfN >= 2 ? true : 'aucune carte lancée gratuitement (champ : ' + bfN + ')';
 });
 
+// 306. Bident of Thassa : les créatures adverses attaquent ce tour-ci, les siennes non
+t('Bident of Thassa : attaque forcée des créatures adverses', () => {
+  const s = H.game(db);
+  const bid = H.add(s, 'A', k('Bident of Thassa'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const own = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.players.A.pool = { U: 1, C: 1 };
+  MT.Rules.action(s, 'A', { type: 'activate', id: bid, idx: 0 }, 'A'); H.resolve(s);
+  if (!s.cards[foe].forceAtk) return 'la créature adverse n’est pas forcée d’attaquer';
+  return s.cards[own].forceAtk ? 'la créature du contrôleur est forcée à tort' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

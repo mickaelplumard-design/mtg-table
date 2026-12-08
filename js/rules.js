@@ -4548,6 +4548,11 @@
           break;
         }
         case 'Effect': {
+          // « StaticAbilities$ MustAttack » sans cible désignée : les créatures adverses attaquent ce tour-ci (Bident de Thassa)
+          if (/\bMustAttack\b/.test(String(p.StaticAbilities || '')) && !p.Affected && !p.ValidTgts && !p.Defined) {
+            for (const c2 of bfCards(s)) if (c2.ctrl !== ctrl && isCreature(s.db, c2)) c2.forceAtk = s.turn.n;
+            L(s, ctrl, `⚔ Les créatures adverses attaquent ce tour-ci si elles le peuvent.`, [], 'combat');
+          }
           if (p.ReplacementEffects) { // règle de remplacement portée par l'effet (Inkshield, Walk-In Closet)
             const rs = String(sc.svar[p.ReplacementEffects] || ''); const rp = fgParams(rs); const b = sc.svar[rp.ReplaceWith] ? fgParams(sc.svar[rp.ReplaceWith]) : null;
             if (!p.StaticAbilities && !p.Triggers && rp.Event === 'DamageDone' && rp.PreventionEffect === 'True' && /ChosenCard/.test(rp.ValidSource || '') && rp.ValidTarget === 'You') { // Deflecting Palm
@@ -5242,6 +5247,12 @@
         const c = m[1] === 'target creature' ? tCard() : m[1] === 'CARDNAME' ? self() : m[1] === 'that creature' ? (it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard() : itCard();
         if (!c) return false; c.skipUntap = (c.skipUntap || 0) + 1;
         L(s, ctrl, `§0 ne se dégagera pas lors de la prochaine étape de dégagement de son contrôleur.`, [c.key]);
+      }],
+      // « Creatures your opponents control attack this turn if able » (Bident of Thassa) : attaque forcée
+      [/^creatures your opponents control attack this turn if able\.?$/i, () => {
+        for (const c2 of bfCards(s)) if (c2.ctrl !== ctrl && isCreature(s.db, c2)) c2.forceAtk = s.turn.n;
+        L(s, ctrl, `⚔ Les créatures de tes adversaires attaquent ce tour-ci si elles le peuvent.`, [], 'combat');
+        return true;
       }],
       // « have CARDNAME become a copy of another target creature you control until end of turn, except its name is CARDNAME »
       [/^have (?:cardname|~) become a copy of another target creature you control until end of turn(?:, except its name is (?:cardname|~))?$/i, () => {
@@ -10353,7 +10364,7 @@
         const ids = Object.keys(cb.attackers);
         // « attacks each combat if able » / provoquée (goad) : doit attaquer si elle le peut ; provoquée : un autre joueur que celui qui l'a provoquée si possible
         if (!a.manual) {
-          const must = bfCards(s).filter((c) => c.ctrl === pid && isCreature(s.db, c) && !c.tapped && canAttack(s, c) && (info(s.db, c).rmods.some((m) => m.k === 'mustAttack') || goadsOf(s, c).length || fgStat(s, 'MustAttack', { card: c })));
+          const must = bfCards(s).filter((c) => c.ctrl === pid && isCreature(s.db, c) && !c.tapped && canAttack(s, c) && (info(s.db, c).rmods.some((m) => m.k === 'mustAttack') || goadsOf(s, c).length || fgStat(s, 'MustAttack', { card: c }) || c.forceAtk === s.turn.n));
           const miss = must.find((c) => !cb.attackers[c.id]);
           if (miss) { warn(s, pid, '§0 doit attaquer ce combat (s’il le peut).', [miss.key]); return true; }
           const others = (c) => living(s).filter((q) => q !== pid && !goadsOf(s, c).some((g) => g.by === q));

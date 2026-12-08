@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5166,
- "bad": 1452,
+ "ok": 5167,
+ "bad": 1451,
  "noforge": 0,
  "causes": {
   "airbend up to one other target creature or spell": {
@@ -815,10 +815,6 @@
   "put the exiled card into your hand if it wasn't cast this way": {
    "cards": 1,
    "decks": 2
-  },
-  "creatures your opponents control attack this turn if able": {
-   "cards": 1,
-   "decks": 11
   },
   "As long as you have an enduring story, if a triggered ability of a Dwa": {
    "cards": 1,
@@ -8265,13 +8261,6 @@
    "n": 12,
    "iss": [
     "its controller may draw a card if its power is greater than each other"
-   ]
-  },
-  {
-   "name": "Bident of Thassa",
-   "n": 11,
-   "iss": [
-    "creatures your opponents control attack this turn if able"
    ]
   },
   {
