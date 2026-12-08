@@ -6070,5 +6070,49 @@ t('Pyroforme : exile 2 cartes face cachée, jouables si un sorcier est en jeu', 
   return true;
 });
 
+// 404. Tour de commandant : identité respectée même quand le commandant est sur le champ de bataille
+t('Tour de commandant : commandant sur le board -> couleurs du commandant', () => {
+  const dbT = Object.assign({}, db, {
+    towerT: { key: 'towerT', name: 'Command Tower', type: 'Land', text: "{T}: Add one mana of any color in your commander's color identity." },
+    kujaT: { key: 'kujaT', name: 'Kuja, Genome Sorcerer', type: 'Legendary Creature — Human Mutant Wizard', cost: '{2}{B}{R}', cmc: 4, power: '3', toughness: '3', text: 'x' }
+  });
+  const o = H.game(dbT); o.phase = 'game'; o.turn = { pid: 'A', n: 3, step: 'main1' }; o.prio = { pid: 'A', passed: [] };
+  const k = H.add(o, 'A', 'kujaT', 'battlefield'); o.cards[k].isCmd = true;
+  const tw = H.add(o, 'A', 'towerT', 'battlefield'); o.cards[tw].sick = false;
+  const u = JSON.stringify(MT.Rules.manaUnits(o, o.cards[tw]));
+  if (u !== '[["B","R"]]') return 'produit ' + u + ' au lieu de B,R';
+  return true;
+});
+
+// 405. Jetons Sorcier + Charme de Radkos : les pertes de PV sont détaillées dans l'historique
+t('Jetons Sorcier et Charme de Radkos : détail des blessures dans l’historique', () => {
+  const db9 = Object.assign({}, db, {
+    wiz9: { key: 'wiz9', name: 'Wizard', type: 'Token Creature — Wizard', power: '0', toughness: '1', text: 'Whenever you cast a noncreature spell, this token deals 1 damage to each opponent.' },
+    charm9: { key: 'charm9', name: 'Rakdos Charm', type: 'Instant', cost: '{B}{R}', cmc: 2, text: "Choose one —\n• Exile target player's graveyard.\n• Each creature deals 1 damage to its controller.\n• Destroy target artifact." },
+    sw9: { key: 'sw9', name: 'Swamp', type: 'Basic Land — Swamp', text: '({T}: Add {B}.)' },
+    mt9: { key: 'mt9', name: 'Mountain', type: 'Basic Land — Mountain', text: '({T}: Add {R}.)' },
+    bear9: { key: 'bear9', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(db9); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  for (let i = 0; i < 3; i++) H.add(s, 'A', 'sw9', 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', 'mt9', 'battlefield');
+  for (let i = 0; i < 3; i++) { const x = H.add(s, 'A', 'wiz9', 'battlefield'); s.cards[x].token = true; }
+  H.add(s, 'B', 'bear9', 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', 'bear9', 'library');
+  const ch = H.add(s, 'A', 'charm9', 'hand');
+  const life0 = s.players.B.life;
+  H.act(s, 'A', { type: 'cast', id: ch, free: true });
+  const ch0 = (s.choices || [])[0];
+  if (!ch0) return 'aucun choix proposé pour le Charme';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch0.cid, value: '1' });
+  H.resolve(s, 12);
+  const lost = life0 - s.players.B.life;
+  if (lost !== 4) return 'Bob perd ' + lost + ' PV (attendu 4 : 3 jetons + 1 créature)';
+  const logs = (s.log || []).map((x) => x.msg || '').join(' | ');
+  if (!/🔥[^|]*perd 1 PV/.test(logs)) return 'la perte de PV des jetons n’est pas détaillée';
+  if (!/💥[^|]*3 créature\(s\)/.test(logs)) return 'le calcul du Charme n’est pas détaillé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

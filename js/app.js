@@ -932,12 +932,18 @@
       return '{' + g + '}' + String(cost).replace(/\{\d+\}/, '');
     };
     let costb = '';
+    // Coût alternatif en PV (« pay 4 life rather than pay this spell's mana cost ») : le prix réel s'affiche
+    // sur la carte — « 3🔴 / 4 PV » — et la carte est surlignée jouable même sans mana
+    let lifeAlt = null;
+    if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && R().handAlts) {
+      try { lifeAlt = (R().handAlts(shim(), PID, c) || []).find((h) => h && h.ok && (h.life || 0) > 0 && !h.morph && !h.pick) || null; } catch (e) { lifeAlt = null; }
+    }
     if ((where === 'hand' || where === 'pile') && d && d.cost) {
       const ec = effCost(d.cost);
-      costb = `<span class="costbadge" title="${ec !== d.cost ? 'Coût réel ' + esc(ec) + ' (imprimé ' + esc(d.cost) + ')' : 'Coût ' + esc(d.cost)}">${costDots(ec)}</span>`;
+      costb = `<span class="costbadge" title="${ec !== d.cost ? 'Coût réel ' + esc(ec) + ' (imprimé ' + esc(d.cost) + ')' : 'Coût ' + esc(d.cost)}${lifeAlt ? ' — ou ' + lifeAlt.life + ' PV' : ''}">${costDots(ec)}${lifeAlt ? `<span class="altpv" title="Ou payer ${lifeAlt.life} points de vie">/${lifeAlt.life} PV</span>` : ''}</span>`;
       tag += costb;
     }
-    if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || (where === 'hand' && canCycle(id)))) cls.push('playable');
+    if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || !!lifeAlt || (where === 'hand' && canCycle(id)))) cls.push('playable');
     // Ninjutsu utilisable maintenant : on le montre (surlignage + pastille), sinon le moment passe inaperçu
     if (where === 'hand' && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan'
       && (R().info(DB, c).rmods || []).some((m) => m && m.k === 'ninjutsu' && R().specialCheck(shim(), PID, id, 'ninjutsu').ok)) {
@@ -988,6 +994,8 @@
   // Marqueurs du joueur : affichés seulement s'il en a (clic : +1, clic droit : −1) ; « ＋ » pour en ajouter
   const PCTR = [['poison', 'Marqueurs poison (10 = défaite)'], ['xp', 'Marqueurs expérience'], ['energy', 'Énergie {E}'], ['rad', 'Marqueurs rad (meule à ton premier écran principal)'], ['ticket', 'Tickets']];
   const PCTR_IC = { xp: '⭐', energy: '⚡', rad: '☢', ticket: '🎟' };
+  // Emblème « The Ring » (l'Anneau te tente) : l'image vient de Scryfall, elle ne change jamais
+  const RING_IMG = 'https://cards.scryfall.io/normal/front/7/2/7215460e-8c06-47d0-94e5-d1832d0218af.jpg';
   const pcVal = (p, k) => (k === 'poison' ? p.poison : (p.pc && p.pc[k])) || 0;
   function playerCtrsHTML(p, pid) {
     const chips = PCTR.filter(([k]) => pcVal(p, k) > 0).map(([k, t]) => `<span class="chip pctr pc-${k}" data-pc="${k}" data-pid="${pid}" title="${esc(t)} — clic : +1, clic droit : −1">${k === 'poison' ? POISON_SVG : PCTR_IC[k]}<b>${pcVal(p, k)}</b></span>`).join('');
@@ -1085,7 +1093,7 @@
     const top = (zone) => { const arr = z[zone]; return arr.length ? cardHTML(arr[zone === 'library' ? 0 : arr.length - 1], 'pile') : ''; };
     return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${p.color}" data-board="${pid}">
       <div class="bhead">
-        <span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}${active ? '<span class="chip" style="color:var(--accent)">son tour</span>' : ''}${V.prio && V.prio.pid === pid ? '<span class="chip prio">priorité</span>' : ''}
+        <span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${(p.ring || 0) > 0 ? `<span class="chip ringchip" data-ring="${pid}" title="L’Anneau te tente — niveau ${p.ring} sur 4 (clic : voir l’emblème)">💍<b>${p.ring}</b>/4</span>` : ''}${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}${active ? '<span class="chip" style="color:var(--accent)">son tour</span>' : ''}${V.prio && V.prio.pid === pid ? '<span class="chip prio">priorité</span>' : ''}
         <span class="life" title="Points de vie (Maj+clic : ±5)"><button data-life="-1" data-pid="${pid}">−</button><b>${p.life}</b><button data-life="1" data-pid="${pid}">+</button></span>
         ${playerCtrsHTML(p, pid)}
         ${handInfo}<span class="chip">📚 ${z.library.length}</span>${cmd}
@@ -2233,8 +2241,14 @@
     }
     // Copie : la carte d'origine part dans le panneau voisin (côte à côte, pas l'une sous l'autre)
     let copyHtml = '';
+    { // Porteur de l'Anneau : l'emblème de l'Anneau s'affiche à côté, avec le niveau atteint
+      const c = V && V.cards && V.cards[card.dataset.id];
+      if (c && c.ringB) { const lv = Math.max(1, Math.min(4, ((V.players[c.ctrl] || {}).ring) || 1));
+        copyHtml = `<div class="muted">💍 L’Anneau — niveau ${lv}/4</div><img src="${RING_IMG}" alt=""><div class="pname">Porté par ${esc(cname(c.key))}</div>`;
+      }
+    }
     { const c = V && V.cards && V.cards[card.dataset.id];
-      if (c && c.copyOf && DB[c.key] && DB[c.copyOf]) {
+      if (!copyHtml && c && c.copyOf && DB[c.key] && DB[c.copyOf]) {
         const od = DB[c.key]; const oi = (artOf(c.owner, c.key) || {}).img || od.img || '';
         copyHtml = `<div class="muted">🪞 Copie de</div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(od.nameFr || od.name)}</div>`;
       }
@@ -2263,6 +2277,20 @@
     }, 250);
   });
   document.addEventListener('mousedown', () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true; });
+  // Pastille de l'Anneau : l'emblème en grand, au centre (se referme au clic suivant ou après 5 s)
+  document.addEventListener('click', (e) => {
+    const rc = e.target.closest('[data-ring]'); if (!rc || !V) return;
+    const pid = rc.dataset.ring; const lv = Math.max(1, Math.min(4, ((V.players[pid] || {}).ring) || 1));
+    const nm = (V.players[pid] || {}).name || '';
+    zoomCopyEl.innerHTML = `<div class="muted">💍 L’Anneau — niveau ${lv}/4</div><img src="${RING_IMG}" alt=""><div class="pname">${esc(nm)}</div>`;
+    zoomCopyEl.style.width = '300px';
+    zoomCopyEl.querySelectorAll('img').forEach((x) => { x.style.width = '300px'; x.style.height = 'auto'; });
+    zoomCopyEl.hidden = false;
+    zoomCopyEl.style.left = Math.max(8, Math.round((innerWidth - 300) / 2)) + 'px';
+    zoomCopyEl.style.top = Math.max(8, Math.round((innerHeight - 430) / 2)) + 'px';
+    clearTimeout(zoomCopyEl._ringT);
+    zoomCopyEl._ringT = setTimeout(() => { zoomCopyEl.hidden = true; }, 5000);
+  });
   // Écran tactile (pas de survol) : toucher une carte en jeu ou en main = la carte en grand, avec « Utiliser » / « Plus… » ;
   // pincer l'agrandit ; toucher ailleurs ferme. Pour jouer ou déplacer : glisser la carte. Ailleurs (salon, historique) : appui long.
   const zoomBg = document.createElement('div'); zoomBg.id = 'zoomBg'; zoomBg.hidden = true; document.body.appendChild(zoomBg);

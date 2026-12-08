@@ -1866,7 +1866,8 @@
   function cmdrIdentity(s, pid) {
     const p = s.players && s.players[pid]; if (!p) return null;
     const out = new Set();
-    for (const id of (p.zones.command || [])) {
+    const ids = [].concat(p.zones.command || [], (p.zones.battlefield || []).filter((id) => s.cards[id] && s.cards[id].isCmd), (p.zones.graveyard || []).filter((id) => s.cards[id] && s.cards[id].isCmd), (p.zones.exile || []).filter((id) => s.cards[id] && s.cards[id].isCmd));
+    for (const id of ids) {
       const c = s.cards[id]; if (!c) continue; const i = info(s.db, c);
       const src = [i.cost || '', i.text || ''].concat((i.faces || []).map((f) => (f.cost || '') + ' ' + (f.text || ''))).join(' ');
       for (const m of src.matchAll(/\{([WUBRG](?:\/[WUBRG])?)\}/g)) for (const ch of m[1].split('/')) out.add(ch);
@@ -7176,7 +7177,15 @@
       // Rakdos Charm : « each creature deals 1 damage to its controller »
       [/^each creature deals NW damage to its controller$/, (m) => {
         const n = N(m[1], it);
-        for (const c of creaturesOf()) dealDamage(s, c, c.ctrl, { pid: c.ctrl }, n);
+        const byPid = new Map();
+        for (const c of creaturesOf()) {
+          const q = c.ctrl, b = s.players[q] ? s.players[q].life : 0;
+          dealDamage(s, c, q, { pid: q }, n);
+          const rec = byPid.get(q) || { k: 0, b };
+          rec.k++; byPid.set(q, rec);
+        }
+        // Détail du calcul dans l'historique : qui perd combien, et à cause de quoi
+        for (const [q, rec] of byPid) L(s, q, `💥 ${rec.k} créature(s) infligent ${n} blessure(s) chacune à leur contrôleur : ${pn(s, q)} perd ${rec.k * n} PV (PV : ${rec.b} → ${s.players[q].life}) (§0).`, [it.key], 'life');
       }],
       // Mobilisation (Mob Rule) : « untap those creatures »
       [/^(?:then )?untap those creatures$/, () => {
@@ -7217,7 +7226,10 @@
       [/^(?:CARDNAME )?deals? NW damage to (?:any target|target (?:creature|player|opponent|planeswalker|battle)(?: or (?:creature|player|planeswalker|battle))*)$/, (m) => {
         const t = nextT(); if (!t) return false; dealDamage(s, src, ctrl, t, N(m[1], it));
       }],
-      [/^(?:CARDNAME |this Class |it )?deals? NW damage to each opponent$/, (m) => { for (const q of opps) dealDamage(s, src, ctrl, { pid: q }, N(m[1], it)); }],
+      [/^(?:CARDNAME |this Class |it )?deals? NW damage to each opponent$/, (m) => {
+        const n = N(m[1], it);
+        for (const q of opps) { const b = s.players[q] ? s.players[q].life : 0; dealDamage(s, src, ctrl, { pid: q }, n); L(s, q, `🔥 §0 inflige ${n} blessure(s) : ${pn(s, q)} perd ${n} PV (PV : ${b} → ${s.players[q].life}).`, [it.key], 'life'); }
+      }],
       // « Whenever an opponent draws a card, ~ deals 1 damage to them » (Razorkin Needlehead) : le joueur du déclencheur
       [/^(?:CARDNAME )?deals? NW damage to (?:them|that player)$/, (m) => { const q = it.ctxPid; if (!q || !s.players[q]) return false; dealDamage(s, src, ctrl, { pid: q }, N(m[1], it)); }],
       [/^(?:CARDNAME )?deals? NW damage to each player$/, (m) => { for (const q of living(s)) dealDamage(s, src, ctrl, { pid: q }, N(m[1], it)); }],
