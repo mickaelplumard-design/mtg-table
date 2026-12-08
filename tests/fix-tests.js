@@ -4639,5 +4639,31 @@ t('Tangle Wire : engagement forcé puis retrait d’un marqueur fade', () => {
   return (s.cards[tw].counters || {}).fade === 3 ? true : 'marqueurs fade = ' + JSON.stringify(s.cards[tw].counters);
 });
 
+// 323. Screaming Nemesis : renvoie les blessures reçues et interdit de gagner des PV au joueur touché
+t('Screaming Nemesis : renvoi des blessures et « ne peut plus gagner de PV »', () => {
+  const s = H.game(db); H.yes = true;
+  const nem = H.add(s, 'A', k('Screaming Nemesis'), 'battlefield');
+  s.players.A.life = 20; s.players.B.life = 20;
+  s.players.B.pool = { R: 1 }; s.prio = { pid: 'B', passed: [] };
+  const bo = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  MT.Rules.action(s, 'B', { type: 'cast', id: bo }, 'B');
+  const sid = (s.stack.find((x) => x.cardId === bo) || {}).sid;
+  if (sid) MT.Rules.action(s, 'B', { type: 'setTargets', sid, targets: [{ id: nem }] }, 'B');
+  // laisser le sort se résoudre (les deux joueurs passent) jusqu'à ce que le déclencheur arrive sur la pile
+  for (let i = 0; i < 8; i++) {
+    if ((s.stack || []).some((x) => x.srcId === nem)) break;
+    const q = (s.prio && s.prio.pid) || 'B';
+    MT.Rules.action(s, q, { type: 'pass' }, q);
+  }
+  const trig = (s.stack || []).find((x) => x.srcId === nem);
+  if (!trig) return 'le déclencheur n’est pas sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: trig.sid, targets: [{ pid: 'B' }] }, 'A');
+  H.resolve(s);
+  if (s.players.B.life !== 17) return 'Bob a ' + s.players.B.life + ' PV (17 attendus)';
+  if (!s.players.B.noGain) return 'Bob peut encore gagner des points de vie';
+  const before = s.players.B.life; MT.Rules._apply(s, { kind: 'ability', ctrl: 'B', key: k('Forest'), targets: [] }, 'You gain 3 life.', null);
+  return s.players.B.life === before ? true : 'Bob a gagné des PV malgré l’interdiction';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

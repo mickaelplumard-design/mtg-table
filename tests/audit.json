@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1849,
+  "okInDecks": 1850,
   "pct": 97.1,
   "uniq": 1220,
-  "uniqOk": 1164,
-  "pctUniq": 95.4,
-  "issues": 91
+  "uniqOk": 1165,
+  "pctUniq": 95.5,
+  "issues": 89
  },
  "decks": [
   {
@@ -275,14 +275,6 @@
      "bad": [
       "T Whenever CARDNAME or a creature it's paired with is dealt damage, CARDNAME deals that much damage to target opponent.",
       "O Doctor's companion"
-     ]
-    },
-    {
-     "name": "Screaming Nemesis",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] it deals that much damage to any other target",
-      "M [déclencheur] if a player is dealt damage this way, they can't gain life for the rest of the game"
      ]
     }
    ]

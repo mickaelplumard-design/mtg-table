@@ -251,16 +251,6 @@
   "ex": "T Whenever CARDNAME or a creature it's paired with is dealt damage, CA"
  },
  {
-  "deck": "Nin, l'artiste en souffrances",
-  "name": "Screaming Nemesis",
-  "nfrag": 2,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] it deals that much damage to any other target"
- },
- {
   "deck": "Edea, Possessed Sorceress",
   "name": "Chaos Shrine's Black Crystal",
   "nfrag": 1,

@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1849,
+  "okInDecks": 1850,
   "pct": 97.1,
   "uniq": 1220,
-  "uniqOk": 1164,
-  "pctUniq": 95.4,
-  "issues": 91
+  "uniqOk": 1165,
+  "pctUniq": 95.5,
+  "issues": 89
  },
  "list": [
   {
@@ -352,20 +352,6 @@
    "cards": "Donna Noble",
    "nCards": 1,
    "ex": "O Doctor's companion"
-  },
-  {
-   "k": "M [déclencheur] it deals that much damage to any other target",
-   "decks": 1,
-   "cards": "Screaming Nemesis",
-   "nCards": 1,
-   "ex": "M [déclencheur] it deals that much damage to any other target"
-  },
-  {
-   "k": "M [déclencheur] if a player is dealt damage this way, they can't gain life for the rest of the game",
-   "decks": 1,
-   "cards": "Screaming Nemesis",
-   "nCards": 1,
-   "ex": "M [déclencheur] if a player is dealt damage this way, they can't gain life for the rest of the game"
   },
   {
    "k": "M [déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it",

@@ -3192,7 +3192,7 @@
 
   function gainLife(s, pid, n) {
     if (n <= 0 || !s.players[pid]) return 0;
-    if (fgStat(s, 'CantGainLife', { pid })) { L(s, pid, `${pn(s, pid)} ne peut pas gagner de points de vie.`, []); return 0; }
+    if (s.players[pid].noGain || fgStat(s, 'CantGainLife', { pid })) { L(s, pid, `${pn(s, pid)} ne peut pas gagner de points de vie.`, []); return 0; }
     if (fgRepls(s, 'lifeLoss').some(([o, p]) => fgValid(s, o, p.ValidPlayer || 'Player', { pid }))) { L(s, pid, `${pn(s, pid)} perd ${n} PV au lieu d'en gagner (effet de remplacement).`, []); loseLife(s, pid, n); return 0; } // Plague Drone
     n = fgApplyN(n, fgRepls(s, 'life').filter(([o, p]) => !p.ValidPlayer || p.ValidPlayer === 'Player' || (p.ValidPlayer === 'You') === (pid === o.ctrl)));
     if (n <= 0) { L(s, pid, `${pn(s, pid)} ne gagne pas de points de vie (effet de remplacement).`, []); return 0; }
@@ -3442,7 +3442,7 @@
     'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
   const FG_API = {
-    Draw: ['NumCards', 'NumCardsDesc'], DealDamage: ['NumDmg', 'DamageSource'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc'], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum'],
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
@@ -3779,6 +3779,9 @@
       // « … creatures they control can't attack Jaces you control this turn » (Jace, Multiverse Architect)
       else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature.ControlledBy Remembered' && st.Target && fgKnown(st.Target) && only(st, ['Mode', 'ValidCard', 'Target', 'Description']) && p.RememberObjects && eot) out.push({ k: 'noAtk', st });
       else if (st.Mode === 'Continuous' && /^(You|Player|Opponent)$/.test(st.Affected || '') && st.SetMaxHandSize === 'Unlimited' && FG_EDUR[dur] === null && only(st, ['Mode', 'Affected', 'SetMaxHandSize', 'Description'])) out.push({ k: 'nomax', st });
+      // « If a player is dealt damage this way, they can't gain life for the rest of the game » (Screaming Nemesis)
+      else if (st.Mode === 'CantGainLife' && /^Player\.IsRemembered$/.test(String(p.RememberObjects || '')) && st.ValidPlayer === 'Player.IsRemembered'
+        && only(st, ['Mode', 'ValidPlayer', 'Description'])) out.push({ k: 'noGain', st });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -4069,7 +4072,7 @@
             case 'TriggeredDefendingPlayer': { const dq = tc && s.combat && s.combat.attackers ? s.combat.attackers[tc.id] : null; add(dq && s.players[dq] ? { pid: dq } : null); break; } // joueur attaqué par la créature déclencheuse
             case 'TargetedAndYou': (tg.length ? tg : ctx.last || []).forEach((t) => add(t.pid ? { pid: t.pid } : { card: cardOf(t.id) })); add({ pid: ctrl }); break;
             case 'Player.Other': opps.forEach((q) => add({ pid: q })); break;
-            case 'Player.IsRemembered': if (ctx.remP) add({ pid: ctx.remP }); break;
+            case 'Player.IsRemembered': if (ctx.remP) add({ pid: ctx.remP }); else for (const q of it.fgMemP || []) add({ pid: q }); break;
             case 'TriggeredCardController': add(tc ? { pid: tc.ctrl } : null); break;
             case 'TriggeredOpponentVotedDiff': { const vs = it.votes || []; const mine = new Set(vs.filter(([q]) => q === ctrl).map(([, x]) => x)); opps.forEach((q) => { if (vs.some(([q2, x]) => q2 === q && !mine.has(x))) add({ pid: q }); }); break; } // Grudge Keeper
             case 'ReplacedPlayer': case 'TriggeredPlayer': case 'TriggeredActivator': add(it.ctxPid ? { pid: it.ctxPid } : null); break;
@@ -4123,7 +4126,12 @@
         case 'Draw': for (const q of players('You')) { const n = St().draw(s, q, amt('NumCards')); if (n) L(s, q, `${pn(s, q)} pioche ${n} carte(s) (§0).`, [me.key]); } break;
         case 'DealDamage': {
           const n = amt('NumDmg'); const from = p.DamageSource ? (defd(p.DamageSource)[0] || {}).card : cardOf(me.id) || me;
-          for (const o of objs('Self')) { dealDamage(s, from, ctrl, o.pid ? { pid: o.pid } : { id: o.card.id }, n); L(s, ctrl, `§0 inflige ${n} blessure(s) à ${o.pid ? pn(s, o.pid) : '§1'}.`, o.pid ? [me.key] : [me.key, o.card.key]); }
+          for (const o of objs('Self')) { dealDamage(s, from, ctrl, o.pid ? { pid: o.pid } : { id: o.card.id }, n);
+            if (p.RememberDamaged === 'True') { // « … if a player is dealt damage this way » (Screaming Nemesis)
+              if (o.pid) it.fgMemP = (it.fgMemP || []).concat(o.pid);
+              else if (o.card && s.cards[o.card.id]) it.fgMemP = (it.fgMemP || []).concat(s.cards[o.card.id].ctrl);
+            }
+            L(s, ctrl, `§0 inflige ${n} blessure(s) à ${o.pid ? pn(s, o.pid) : '§1'}.`, o.pid ? [me.key] : [me.key, o.card.key]); }
           break;
         }
         case 'GainLife': for (const q of players('You')) { const n = gainLife(s, q, amt('LifeAmount')); if (n) L(s, q, `${pn(s, q)} gagne ${n} PV (§0).`, [me.key], 'life'); } break;
@@ -4620,6 +4628,11 @@
           if (/\bMustAttack\b/.test(String(p.StaticAbilities || '')) && !p.Affected && !p.ValidTgts && !p.Defined) {
             for (const c2 of bfCards(s)) if (c2.ctrl !== ctrl && isCreature(s.db, c2)) c2.forceAtk = s.turn.n;
             L(s, ctrl, `⚔ Les créatures adverses attaquent ce tour-ci si elles le peuvent.`, [], 'combat');
+          }
+          if (p.StaticAbilities && /\bCantGainLife\b/.test(String(p.StaticAbilities))) { // Screaming Nemesis : « they can't gain life for the rest of the game »
+            const ps = defd(p.RememberObjects || 'Player.IsRemembered').map((o) => o.pid).filter((q) => q && s.players[q]);
+            for (const q of ps) { s.players[q].noGain = true; L(s, q, `${pn(s, q)} ne peut plus gagner de points de vie (le reste de la partie).`, [me.key]); }
+            break;
           }
           if (p.ReplacementEffects) { // règle de remplacement portée par l'effet (Inkshield, Walk-In Closet)
             const rs = String(sc.svar[p.ReplacementEffects] || ''); const rp = fgParams(rs); const b = sc.svar[rp.ReplaceWith] ? fgParams(sc.svar[rp.ReplaceWith]) : null;
