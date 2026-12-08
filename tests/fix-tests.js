@@ -4415,5 +4415,19 @@ t('Maskwood Nexus : toutes les types de créature pour tes créatures', () => {
   return MT.Rules.isType(s, s.cards[foe], 'Elf') ? 'la créature adverse est un Elfe à tort' : true;
 });
 
+// 308. Massacre Wurm : -2/-2 aux créatures adverses, puis l'adversaire perd 2 PV quand elle meurt
+t('Massacre Wurm : -2/-2 puis perte de 2 points de vie de l’adversaire', () => {
+  const s = H.game(db); H.yes = true;
+  s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.players.A.pool = { B: 5, C: 4 };
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const c = H.add(s, 'A', k('Massacre Wurm'), 'hand');
+  const life0 = s.players.B.life;
+  MT.Rules.action(s, 'A', { type: 'cast', id: c }, 'A'); H.resolve(s);
+  if (s.players.B.zones.battlefield.includes(foe)) return 'la créature adverse a survécu au -2/-2';
+  const lost = life0 - s.players.B.life;
+  return lost === 2 ? true : 'l’adversaire a perdu ' + lost + ' point(s) de vie au lieu de 2';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

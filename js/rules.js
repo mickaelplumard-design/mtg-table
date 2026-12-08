@@ -5788,6 +5788,12 @@
       }],
       // Liliana −6, seconde phrase : traitée par le flux de choix ci-dessus
       [/^that player sacrifices all permanents in the pile of their choice\.?$/i, () => {}],
+      // « that player loses N life » (Massacre Wurm, Bastion of Remembrance) : le joueur vient du déclencheur
+      [/^that player loses (\d+) life\.?$/i, (m) => {
+        const q = it.ctxPid || ctrl; loseLife(s, q, +m[1]);
+        L(s, q, `💔 ${pn(s, q)} perd ${m[1]} point(s) de vie.`, [], 'life');
+        return true;
+      }],
       // Ripples of Undeath : payer {1} et 3 vies, puis une carte meulée en main
       [/^(?:then )?you may pay (\{[^}]+\}(?:\{[^}]+\})?) and (\d+) life\.?$/i, (m) => {
         const cost = (m[1].match(/\{([^}]+)\}/g) || []).reduce((a, x) => a + (parseInt(x.slice(1, -1), 10) || 0), 0);
@@ -7715,10 +7721,10 @@
       const nT = countTargets(t.eff);
       // Déclencheur de mana Forge (Static$ True, « Whenever you tap … for mana, add … ») : résolu tout de suite, sans la pile
       if (t.fg && t.fg.Static === 'True' && !nT) {
-        runEffects(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, targets: [], ctxPid: ctx.pid || null, ctxId: ctx.card ? ctx.card.id : null, ctxTgt: ctx.tgt || null, produced: ctx.produced }, t.eff, c);
+        runEffects(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, targets: [], ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxId: ctx.card ? ctx.card.id : null, ctxTgt: ctx.tgt || null, produced: ctx.produced }, t.eff, c);
         continue;
       }
-      const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || null, ctxTgt: ctx.tgt || null, once: once || undefined,
+      const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
         ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, votes: ctx.votes || undefined,
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
