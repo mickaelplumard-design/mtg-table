@@ -132,6 +132,22 @@
     return n;
   };
 
+  // L'adversaire joue un vrai sort : tour + priorite a lui, le sort part sur la pile.
+  // Sert a exercer les contresorts et les declencheurs « quand un adversaire lance/pioche ».
+  Bot.opponentPlays = function (s, pid, key) {
+    if (!(global.H && H.add)) return null; // reserve aux tests
+    s.turn = { pid, n: ((s.turn && s.turn.n) || 1) + 1, step: 'main1' };
+    s.prio = { pid, passed: [] };
+    const P = s.players[pid]; if (!P) return null;
+    P.pool = P.pool && Object.keys(P.pool).length ? P.pool : { W: 3, U: 3, B: 3, R: 3, G: 3, C: 6 };
+    if (!(P.zones.library || []).length) for (let i = 0; i < 8; i++) H.add(s, pid, DBkey(s, 'Forest') || key, 'library');
+    const id = H.add(s, pid, key, 'hand');
+    safe(() => R().action(s, pid, { type: 'cast', id }, pid), null);
+    return (s.stack || []).find((x) => x.cardId === id) || null;
+  };
+  // cle d'une carte par son nom, si la base est accessible
+  function DBkey(s, nm) { const db = s.db || {}; for (const k of Object.keys(db)) if ((db[k] || {}).name === nm) return k; return null; }
+
   // -------------------------------------------------------- tour (v0, simple)
   // 1) poser un terrain  2) lancer/activer tant que possible  3) rendre la main
   Bot.turn = function (s, pid, steps) {
