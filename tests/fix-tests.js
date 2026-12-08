@@ -5926,5 +5926,52 @@ t('Rumeurs vicieuses : défausse puis meule, dans cet ordre', () => {
   return true;
 });
 
+// 399. Défaillance inopportune (sort modal) : lançable, le mode « détruire un artefact » a sa cible
+t('Untimely Malfunction : lançable, mode 1 détruit l’artefact, mode 3 empêche de bloquer', () => {
+  const db3 = Object.assign({}, db, {
+    unt: { key: 'unt', name: 'Untimely Malfunction', type: 'Instant', cmc: 2, cost: '{1}{U}',
+      text: "Choose one —\n• Destroy target artifact.\n• Replace the target of a spell or ability with a single target.\n• One or two target creatures can't block this turn." },
+    art3: { key: 'art3', name: 'Torche', type: 'Artifact', cmc: 1, text: '' },
+    br3: { key: 'br3', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' },
+    cnt3: { key: 'cnt3', name: 'Counterspell', type: 'Instant', cmc: 2, cost: '{U}{U}', text: 'Counter target spell.' }
+  });
+  const scene = () => {
+    const s = H.game(db3); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const art = H.add(s, 'A', 'art3', 'battlefield'); const b1 = H.add(s, 'B', 'br3', 'battlefield'); H.add(s, 'B', 'br3', 'battlefield');
+    for (let i = 0; i < 4; i++) H.add(s, 'A', 'br3', 'library');
+    return { s, art, b1 };
+  };
+  { // mode 1 : détruire l'artefact (le « target of a spell or ability » du mode 2 ne doit plus bloquer le lancement)
+    const { s, art } = scene(); const id = H.add(s, 'A', 'unt', 'hand');
+    const why = MT.Rules.castCheck(s, 'A', id, {}).why;
+    if (why && /capacité à cibler/.test(why)) return 'le sort est encore refusé : ' + why;
+    H.act(s, 'A', { type: 'cast', id, free: true });
+    const ch = (s.choices || [])[0]; if (!ch) return 'aucun choix de mode';
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: '0' });
+    const itp = s.stack.find((x) => x.key === 'unt'); if (!itp) return 'sort absent de la pile';
+    const cands = MT.Rules.tgtCands(s, 'A', itp.sid, 0);
+    if (!cands.some((x) => x.id === art)) return 'l’artefact n’est pas proposé comme cible du mode 1';
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: itp.sid, targets: [{ id: art }] });
+    H.resolve(s, 6);
+    if ((s.players.A.zones.battlefield || []).includes(art)) return 'l’artefact est toujours sur le champ';
+  }
+  { // mode 3 : une créature ne peut pas bloquer ce tour
+    const { s, b1 } = scene(); const id = H.add(s, 'A', 'unt', 'hand');
+    H.act(s, 'A', { type: 'cast', id, free: true });
+    const ch = (s.choices || [])[0]; if (!ch) return 'aucun choix de mode (2e essai)';
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: '2' });
+    const itp = s.stack.find((x) => x.key === 'unt');
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: itp.sid, targets: [{ id: b1 }] });
+    H.resolve(s, 6);
+    if (!MT.Rules.kwOf(s, s.cards[b1]).cantBlock) return 'la créature ciblée peut encore bloquer';
+  }
+  { // non-régression : un vrai contresort reste refusé sur une pile vide
+    const { s } = scene(); const cs = H.add(s, 'A', 'cnt3', 'hand');
+    const why = MT.Rules.castCheck(s, 'A', cs, {}).why || '';
+    if (!/sort à cibler/.test(why)) return 'le contresort n’est plus refusé sur pile vide : ' + why;
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

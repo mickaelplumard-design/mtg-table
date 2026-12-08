@@ -459,15 +459,29 @@
   const tokArtCache = {};
   // Illustrations disponibles pour un jeton (plusieurs impressions du même jeton) : sert aux flèches ← →
   const tokPrintsCache = {};
+  // Deux jetons peuvent porter le même nom avec des capacités différentes (« Wizard » 0/1 qui blesse,
+  // « Wizard » 1/1 qui produit du mana) : le choix d'illustration compare donc le TEXTE et la force/endurance.
+  const tokSig = (t, pt) => (String(t || '').toLowerCase()
+    .replace(/\bthis (?:token|creature|permanent)\b/g, '~')
+    .replace(/[\u2019']/g, "'").replace(/[^a-z0-9{}:+/~ ]/g, ' ').replace(/\s+/g, ' ').trim())
+    + '|' + String(pt || '').trim();
   async function tokenPrints(d) {
     const name = String((d && d.name) || '').trim(); if (!name || name === 'Jeton') return [];
-    if (tokPrintsCache[name]) return tokPrintsCache[name];
-    let out = [];
+    const sig = tokSig(d.text, d.power != null && d.power !== '' ? d.power + '/' + d.toughness : '');
+    const ck = name + '#' + sig;
+    if (tokPrintsCache[ck]) return tokPrintsCache[ck];
+    let out = [], all = [];
     try {
       const j = await sf(`${API}/cards/search?q=${encodeURIComponent(`t:token !"${name}"`)}&unique=prints&include_extras=true&order=released&dir=desc`);
-      out = ((j && j.data) || []).map((x) => ({ img: faceImgs(x)[0], imgBack: faceImgs(x)[1] || null, name: x.name })).filter((p) => p.img && p.name === name);
+      all = ((j && j.data) || []).map((x) => ({ img: faceImgs(x)[0], imgBack: faceImgs(x)[1] || null, name: x.name,
+        sig: tokSig(x.oracle_text, x.power != null ? x.power + '/' + x.toughness : '') })).filter((p) => p.img && p.name === name);
+      // 1) mêmes capacités, 2) à défaut même force/endurance (le texte du jeton peut venir d'une autre
+      // impression), 3) en dernier recours la liste entière — jamais tous les homonymes d'emblée.
+      out = d.text ? all.filter((p) => p.sig === sig) : [];
+      if (!out.length && d.power != null && d.power !== '') { const pt = d.power + '/' + d.toughness; out = all.filter((p) => p.sig.slice(-pt.length - 1) === '|' + pt); }
+      if (!out.length) out = all;
     } catch (e) { out = []; }
-    tokPrintsCache[name] = out; return out;
+    tokPrintsCache[ck] = out; return out;
   }
   async function findTokenArt(d) {
     const name = String(d.name || '').trim(); if (!name || name === 'Jeton') return null;

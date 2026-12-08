@@ -958,6 +958,11 @@
       if (ai >= 0 && R().activateCheck(shim(), PID, id, ai, {}).ok) { cls.push('playable'); tag += `<span class="lvl-up" data-lvl="${id}:${ai}" title="Passer au niveau suivant (${esc(R().info(DB, c).acts[ai].cost)})">⬆ Niv. ${(c.level || 1) + 1}</span>`; }
       if (c.level > 1) tag += `<span class="lvl-cur" title="Niveau actuel">Niv. ${c.level}</span>`;
     }
+    // L'Anneau te tente : le porteur porte l'Anneau — pastille 💍 + niveau sur la carte elle-même
+    if (where === 'bf' && c.ringB) {
+      const lv = Math.max(1, Math.min(4, ((V.players[c.ctrl] || {}).ring) || 1));
+      tag += `<span class="ringb lv${lv}">💍<b>${lv}</b></span>`;
+    }
     // Commandant dans la zone de commandement : taxe affichée (+2 par lancement précédent)
     let pileTag = '';
     if (where === 'pile' && d && V.players[c.owner] && (V.players[c.owner].zones.command || []).includes(id) && (c.isCmd || R().isCreature(DB, c))) {

@@ -2701,8 +2701,11 @@
       const tAll = String(i.text || '') + ' ' + vtg0;
       // « TargetType$ Spell » du script : le texte peut être en français (« Contrecarrez un sort ciblé »)
       // Proximité exigée : « Whenever you cast a creature spell » (Champions of the Perfect) ne cible rien
-      let onlySpell = /^Spell$/i.test(ttype) || (/\btarget\b[^.]*\bspell\b/i.test(tAll) && !/\btarget\b[^.]*\bability\b/i.test(tAll));
-      let wantAbil = !onlySpell && (/^Ability$/i.test(ttype) || /\btarget\b[^.]*\bability\b/i.test(tAll));
+      // « Replace the target of a spell or ability… » (Untimely Malfunction) ne vise RIEN sur la pile :
+      // sans ce retrait, cette phrase faisait refuser toute la carte (« aucune capacité à cibler »).
+      const tTg = tAll.replace(/\b(?:a |an |the )?target of\b[^.]*/gi, ' ');
+      let onlySpell = /^Spell$/i.test(ttype) || (/\btarget\b[^.]*\bspell\b/i.test(tTg) && !/\btarget\b[^.]*\bability\b/i.test(tTg));
+      let wantAbil = !onlySpell && (/^Ability$/i.test(ttype) || /\btarget\b[^.]*\bability\b/i.test(tTg));
       // Repli sur le texte seul : script absent ou carte avec plusieurs capacités (le contresort restait jouable pile vide)
       if (!onlySpell && !wantAbil) {
         const tx0 = String(i.text || '').trim();
