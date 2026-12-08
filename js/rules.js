@@ -626,7 +626,8 @@
   const FG_PREFER = new Set(['CantAttackUnless', 'CanAttackDefender', 'CombatDamageToughness', 'MustBlock', 'MustAttack']); // statiques Forge préférées à la lecture Oracle de la même ligne
   const FG_COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
   function fgKwKey(k) { k = String(k).trim(); let m; if (KW.includes(k.toLowerCase())) return k.toLowerCase();
-    if (/^Protection from everything$/i.test(k)) return 'pro:all';
+    if (/^Protection from everything$/i.test(k) || /^Protection$/i.test(k)) return 'pro:all'; // « lose … protection … » (Shay Cormac)
+    if (/^Ward$/i.test(k)) return 'ward';
     if ((m = k.match(/^Protection(?::| from )(White|Blue|Black|Red|Green)$/i))) return 'pro:' + FG_COL[m[1].toLowerCase()];
     if ((m = k.match(/^Landwalk:(Plains|Island|Swamp|Mountain|Forest|Desert)$/i))) return 'walk:' + m[1].toLowerCase();
     if ((m = k.match(/^Protection:([A-Z][a-z]+)(?::[a-z ]+)?$/)) && proType(m[1])) return 'pro:' + proType(m[1]); // Protection:Assassin, Protection:Instant:instants

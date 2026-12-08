@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1867,
-  "pct": 98,
+  "okInDecks": 1868,
+  "pct": 98.1,
   "uniq": 1220,
-  "uniqOk": 1182,
-  "pctUniq": 96.9,
-  "issues": 69
+  "uniqOk": 1183,
+  "pctUniq": 97,
+  "issues": 68
  },
  "decks": [
   {
@@ -186,13 +186,6 @@
       "M each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control",
       "M each player sacrifices the rest",
       "M if {B}{R} was spent to cast CARDNAME, you choose the permanents for each player instead"
-     ]
-    },
-    {
-     "name": "Shay Cormac",
-     "n": 1,
-     "bad": [
-      "M [capacité] permanents your opponents control lose hexproof, indestructible, protection, shroud, and ward until end of turn"
      ]
     },
     {

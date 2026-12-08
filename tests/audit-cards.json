@@ -153,16 +153,6 @@
  },
  {
   "deck": "Kelsien - Dégâts Mortels",
-  "name": "Shay Cormac",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [capacité] permanents your opponents control lose hexproof, indestru"
- },
- {
-  "deck": "Kelsien - Dégâts Mortels",
   "name": "Vorpal Sword",
   "nfrag": 1,
   "cats": [],

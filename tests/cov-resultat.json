@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1867,
-  "pct": 98,
+  "okInDecks": 1868,
+  "pct": 98.1,
   "uniq": 1220,
-  "uniqOk": 1182,
-  "pctUniq": 96.9,
-  "issues": 69
+  "uniqOk": 1183,
+  "pctUniq": 97,
+  "issues": 68
  },
  "list": [
   {
@@ -254,13 +254,6 @@
    "cards": "Mythos of Snapdax",
    "nCards": 1,
    "ex": "M if {B}{R} was spent to cast CARDNAME, you choose the permanents for each player instead"
-  },
-  {
-   "k": "M [capacité] permanents your opponents control lose hexproof, indestructible, protection, shroud, and ward until end of turn",
-   "decks": 1,
-   "cards": "Shay Cormac",
-   "nCards": 1,
-   "ex": "M [capacité] permanents your opponents control lose hexproof, indestructible, protection, shroud, and ward until end of turn"
   },
   {
    "k": "M [capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn",

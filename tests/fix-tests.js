@@ -4972,5 +4972,17 @@ t('Lord Windgrace : six cibles non-terrain, les terrains sont épargnés', () =>
   return cats === 6 ? true : cats + ' jeton(s) au lieu de 6';
 });
 
+// 347. Shay Cormac : les cinq protections adverses tombent jusqu'à la fin du tour
+t('Shay Cormac : hexproof, indestructible, protection, shroud et ward retirés', () => {
+  const s = H.game(db); H.yes = true; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; s.players.A.pool = { C: 9 };
+  const sh = H.add(s, 'A', k('Shay Cormac'), 'battlefield');
+  const be = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.cards[be].permKw = { hexproof: true, ward: 2, indestructible: true };
+  MT.Rules.action(s, 'A', { type: 'activate', id: sh, idx: 0 }, 'A'); H.resolve(s);
+  const kw = s.cards[be].kwTemp || {};
+  const manquants = ['hexproof', 'indestructible', 'pro:all', 'shroud', 'ward'].filter((x) => kw[x] !== false);
+  return manquants.length === 0 ? true : 'non retiré(s) : ' + manquants.join(', ');
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
