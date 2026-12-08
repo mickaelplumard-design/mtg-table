@@ -5623,5 +5623,28 @@ t('Ninjutsu à la fin de combat : renvoie l’attaquant et arrive engagée et at
   return s.combat && s.combat.attackers[nj] ? true : 'le ninja devrait arriver attaquant';
 });
 
+// 382. « draw a card for each -1/-1 counter on it » : dernière information connue (la carte est déjà au cimetière)
+t('Déclencheur de mort : compte les marqueurs de la carte morte, pas son coût converti', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const id = H.add(s, 'A', k('Dusk Urchins'), 'battlefield');
+  s.cards[id].counters = { '-1/-1': 2 };
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const before = s.players.A.zones.hand.length;
+  const wr = H.add(s, 'A', k('Wrath of God'), 'hand'); s.players.A.pool = { C: 9, W: 9 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: wr });
+  H.resolve(s, 20);
+  const drawn = s.players.A.zones.hand.length - before;
+  if (drawn !== 2) return 'il pioche ' + drawn + ' cartes au lieu de 2';
+  // sans marqueur : aucune carte
+  const s2 = H.game(db); s2.turn = { pid: 'A', n: 3, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const id2 = H.add(s2, 'A', k('Dusk Urchins'), 'battlefield'); s2.cards[id2].counters = {};
+  for (let i = 0; i < 6; i++) H.add(s2, 'A', k('Grizzly Bears'), 'library');
+  const b2 = s2.players.A.zones.hand.length;
+  const wr2 = H.add(s2, 'A', k('Wrath of God'), 'hand'); s2.players.A.pool = { C: 9, W: 9 };
+  MT.Rules.action(s2, 'A', { type: 'cast', id: wr2 }); H.resolve(s2, 20);
+  const d2 = s2.players.A.zones.hand.length - b2;
+  return d2 === 0 ? true : 'sans marqueur, il pioche ' + d2 + ' carte(s)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

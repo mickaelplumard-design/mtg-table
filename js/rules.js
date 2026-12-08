@@ -3761,6 +3761,7 @@
     { const m = base.match(/^TriggeredCard\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Guardian Project
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
     if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
+    if (/^TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Dusk Urchins : « draw a card for each -1/-1 counter on it »
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
     if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
@@ -3848,7 +3849,12 @@
       // carte partie du champ de bataille : dernière information connue (ses marqueurs au moment du départ)
       const c = card(it.ctxId && s.cards[it.ctxId]); const gone = c && zoneOf(s, c.id) !== 'battlefield'; const lc = (gone && c.lastCounters) || {};
       const adj = (lc['+1/+1'] || 0) - (lc['-1/-1'] || 0);
-      n = !c ? 0 : /Power$/.test(base) ? pt(s, c).p + adj : /Toughness$/.test(base) ? pt(s, c).t + adj : ((s.db[c.key] || {}).cmc || 0);
+      // « TriggeredCard$CardCounters.M1M1 » : nombre de marqueurs de cette carte à sa dernière information
+      // connue (Dusk Urchins : « draw a card for each -1/-1 counter on it » — la carte est déjà au cimetière)
+      const ck = base.match(/^TriggeredCard\$CardCounters\.([A-Za-z0-9]+)$/);
+      const kk = ck ? ((typeof FG_CTR !== 'undefined' && FG_CTR[ck[1]]) || (/^M1M1$/i.test(ck[1]) ? '-1/-1' : /^P1P1$/i.test(ck[1]) ? '+1/+1' : ck[1].toLowerCase())) : null;
+      n = !c ? 0 : ck ? ((gone ? (c.lastCounters || {})[kk] : (c.counters || {})[kk]) || 0)
+        : /Power$/.test(base) ? pt(s, c).p + adj : /Toughness$/.test(base) ? pt(s, c).t + adj : ((s.db[c.key] || {}).cmc || 0);
     }
     else if ((mm = base.match(/^Count\$Devotion(?:Dual)?\.(\w+)(?:\.(\w+))?$/))) { // dévotion : symboles de mana des permanents contrôlés
       const W = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' }; const cols = [mm[1], mm[2]].filter(Boolean).map((x) => W[x]);
@@ -4208,6 +4214,17 @@
     for (let p = fgNode(sc, ref), name = ref; p; name = p.SubAbility, p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
       // « You may … » (Optional, ou OptionalDecider du déclencheur pour le premier effet) — sauf « you may choose new targets »
       if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref)) && p.MayChooseTarget !== 'True' && !ctx.ok) {
+        // Condition du nœud : sans elle, l'effet optionnel n'existe même pas (Malcolm : 4 marqueurs chœur)
+        {
+          const it2 = Object.assign({}, it, { ctxId: it.ctxId || (me && me.id) });
+          const ctx2 = { me, src: me, lki: ctx.lki || [], it: it2, ti: ctx.ti };
+          let condOk = true;
+          try {
+            if (p.Condition && !fgCond(s, me, sc, p, it2, ctx2)) condOk = false;
+            else if ((p.ConditionPresent || p.ConditionCheckSVar || p.ConditionCompare) && !fgCond(s, me, sc, p, it2, ctx2, 'Condition')) condOk = false;
+          } catch (e) { /* condition illisible : on demande comme avant */ }
+          if (!condOk) { ctx.ok = false; continue; }
+        }
         const q = `${St().cardName(s, me)} : « ${String(p.SpellDescription || (it.text || '')).replace(/CARDNAME/g, '~').slice(0, 160)} » — le faire ?`;
         addAsk(s, ctrl, q, { op: 'fgMay', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, it.key);
         return;

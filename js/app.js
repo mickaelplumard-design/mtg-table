@@ -691,6 +691,11 @@
     if (img) return `<img src="${esc(img)}" alt="${esc(d.nameFr || d.name)}" loading="lazy" draggable="false">`;
     return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${esc(d.textFr || d.text || '')}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
   }
+  // Noms de marqueurs en français (le moteur les garde en anglais, comme Forge)
+  const CTR_FR = { chorus: 'chœur', chorus_counter: 'chœur', charge: 'charge', oil: 'huile', stun: 'commotion', shield: 'bouclier',
+    lore: 'savoir', quest: 'quête', time: 'temps', ki: 'ki', experience: 'expérience', level: 'niveau', loyalty: 'loyauté',
+    poison: 'poison', suspekt: 'suspect', finality: 'finitude', depletion: 'épuisement', age: 'âge', fade: 'déclin',
+    corpse: 'cadavre', blood: 'sang', gold: 'or', treasure: 'trésor', vitality: 'vitalité', brick: 'brique', page: 'page' };
   function countersHTML(c) {
     const ct = c.counters || {};
     const plus = Number(ct['+1/+1'] || 0), minus = Number(ct['-1/-1'] || 0);
@@ -701,7 +706,7 @@
     return '<div class="counters">' + pm + ks.map((k) => {
       const n = c.counters[k];
       const cls = k === '+1/+1' ? 'p' : k === '-1/-1' ? 'm' : '';
-      const label = k === '+1/+1' ? `+${n}/+${n}` : k === '-1/-1' ? `-${n}/-${n}` : `${esc(k)} ${n}`;
+      const label = k === '+1/+1' ? `+${n}/+${n}` : k === '-1/-1' ? `-${n}/-${n}` : `${esc(CTR_FR[k] || k)} ${n}`;
       return `<span class="ctr ${cls}" data-ctr="${esc(k)}" title="Clic : +1 · Clic droit : −1">${label}</span>`;
     }).join('') + '</div>';
   }
@@ -862,7 +867,9 @@
     const effCost = (cost) => {
       let adj = 0;
       // force:true → l'aperçu de coût ne dépend pas de la priorité ni de la phase (sinon Excalibur restait à {12} pendant le combat)
-      try { const chk = R().castCheck(shim(), PID, id, { force: true }); if (chk) adj = (chk.adj || 0) + (chk.tax || 0); } catch (e) {}
+      // le coût effectif est celui du PROPRIÉTAIRE (taxe de commandant incluse) : sinon, vu d'un autre
+      // joueur, la carte s'affichait sans sa taxe
+      try { const chk = R().castCheck(shim(), (c && c.owner) || PID, id, { force: true }); if (chk) adj = (chk.adj || 0) + (chk.tax || 0); } catch (e) {}
       if (!adj) return cost;
       const m = String(cost).match(/\{(\d+)\}/);
       if (!m) return adj < 0 ? cost : '{' + adj + '}' + cost;
@@ -1635,7 +1642,17 @@
       const d = art ? Object.assign({}, d0, { img: art.img }) : d0;
       const sel = targeting && targeting.list.some((x) => x.sid === it.sid);
       const raw = String(it.text || '').replace(/CARDNAME/g, '~');
-      const txt = (it.kind === 'spell' ? '' : (it.cond ? it.cond.replace(/CARDNAME/g, '~') + ' : ' : '')) + (frLine(raw) || raw);
+      // Texte français de la carte quand il existe : on retrouve le paragraphe correspondant
+      const frPara = (() => {
+        const dd = d0; const tf = String(dd.textFr || ''); if (!tf) return '';
+        const en = String(dd.text || '').split('\n').map((x) => x.trim()).filter(Boolean);
+        const fr = tf.split('\n').map((x) => x.trim()).filter(Boolean);
+        const needle = String(it.text || '').replace(/CARDNAME/g, '~');
+        let k2 = en.findIndex((x) => x.replace(/CARDNAME/g, '~') === needle);
+        if (k2 < 0) k2 = en.findIndex((x) => x.length > 20 && needle.startsWith(x.replace(/CARDNAME/g, '~').slice(0, 20)));
+        return k2 >= 0 && fr[k2] ? fr[k2].replace(/CARDNAME/g, '~').replace(/NICKNAME/g, '~') : '';
+      })();
+      const txt = (it.kind === 'spell' ? '' : (it.cond ? it.cond.replace(/CARDNAME/g, '~') + ' : ' : '')) + (frPara || frLine(raw) || raw);
       return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? p.color : '#888'}">
         ${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}
         <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="muted">· ${esc(p ? p.name : '')}</span>
@@ -1679,7 +1696,11 @@
   function renderBanner() {
     const b = $('#banner'); let h = ''; let big = false;
     const t = V.turn; const m = me();
-    if (V.winner) h = `🏆 <b>${esc(V.players[V.winner].name)}</b> gagne la partie !`;
+    if (V.winner) {
+      big = true;
+      h = `<div>🏆 <b>${esc(V.players[V.winner].name)}</b> gagne la partie !</div>
+        <div class="row"><button class="primary" data-top="restart">↻ Rejouer</button><button data-top="home">🏠 Retour au salon</button></div>`;
+    }
     else if (V.undoReq && V.undoReq.need.includes(PID) && !V.undoReq.ok.includes(PID)) {
       big = true;
       h = `<div>↶ <b>${esc(V.players[V.undoReq.by].name)}</b> veut annuler : « ${esc(V.undoReq.desc)} »</div><div class="row"><button class="primary" data-top="undoYes">Accepter</button><button data-top="undoNo">Refuser</button></div>`;

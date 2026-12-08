@@ -349,7 +349,11 @@
     for (const c of attached) {
       const h = s.cards[c.attachedTo]; if (!h) continue;
       const k = (attI[h.id] = (attI[h.id] || 0) + 1); // 1, 2, 3… : chaque équipement recule d'un cran
-      c.x = Math.max(0.01, h.x + 0.014 * k);
+      // On borne le décalage horizontal à l'espace libre jusqu'à la carte voisine de droite :
+      // un équipement ne doit jamais empiéter sur la créature suivante.
+      const rightX = free.map((o) => o.x).filter((x) => x > h.x + 0.001).sort((a, b) => a - b)[0];
+      const maxDx = rightX != null ? Math.max(0, rightX - h.x - cw - 0.004) : 0.06;
+      c.x = Math.max(0.01, h.x + Math.min(0.014 * k, maxDx));
       c.y = Math.max(0.01, h.y - STEP * k);
       c.attZ = k; h.hasAtt = true;
     }
