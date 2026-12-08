@@ -5550,5 +5550,25 @@ t('Kamiz : aucune cible légale → déclencheur ignoré (pas de fenêtre vide)'
   return /aucune cible légale/i.test(log) ? true : 'message absent : ' + log.slice(0, 160);
 });
 
+// 378. Réorganisation : les équipements se posent derrière l'hôte, vers le haut, sans déborder
+t('Réorganisation : équipements empilés vers le haut, rangées non chevauchées', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' };
+  const host = H.add(s, 'A', k('Jin Sakai, Ghost of Tsushima'), 'battlefield');
+  const eq = Object.values(db).find((x) => /\bEquipment\b/.test(x.type || ''));
+  if (!eq) return 'aucun équipement dans la base';
+  const e1 = H.add(s, 'A', eq.key, 'battlefield'), e2 = H.add(s, 'A', eq.key, 'battlefield');
+  s.cards[e1].attachedTo = host; s.cards[e2].attachedTo = host;
+  H.add(s, 'A', k('Sol Ring') || k('Forest'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'battlefield');
+  MT.State.apply(s, 'A', { type: 'arrange', cw: 0.09, ch: 0.2 });
+  const h = s.cards[host], a = s.cards[e1], b2 = s.cards[e2];
+  if (!(a.y < h.y && b2.y < a.y)) return 'les équipements ne montent pas au-dessus de l’hôte';
+  if (!(a.x <= h.x && b2.x <= a.x)) return 'un équipement dépasse à droite de son hôte';
+  if (b2.y < 0) return 'la pile sort du plateau par le haut';
+  const others = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.id !== host && c.id !== e1 && c.id !== e2);
+  const topOther = Math.min(...others.map((c) => c.y));
+  return h.y + 0.2 <= topOther + 1e-6 ? true : 'la rangée du dessous chevauche la créature (' + (h.y + 0.2).toFixed(3) + ' > ' + topOther.toFixed(3) + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

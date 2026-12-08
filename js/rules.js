@@ -2260,7 +2260,7 @@
   function connive(s, pid, c, n) {
     if (c && fgRepls(s, 'connive').some(([o, q]) => fgValid(s, o, q.ValidCard, { card: c }))) { St().draw(s, pid, 1); L(s, pid, `${pn(s, pid)} pioche une carte avant que §0 conspire.`, [c.key]); }
     const d = St().draw(s, pid, n || 1);
-    L(s, pid, `${c ? '§0' : pn(s, pid)} conspire : ${pn(s, pid)} pioche ${d} carte(s).`, [c ? c.key : '']);
+    L(s, pid, `${c ? '§0' : pn(s, pid)} connive : ${pn(s, pid)} pioche ${d} carte(s).`, [c ? c.key : '']);
     addChoice(s, pid, 'discard', n || 1, null, 'conspiration' + (c ? ' de ' + St().cardName(s, c) : ''), { op: 'connive', id: c && c.id, pid });
   }
   function conniveEnd(s, t, got) {

@@ -116,8 +116,10 @@
       const o = s.cards[id];
       if (!o || o === host || o.attachedTo !== host.id) continue;
       const l = locate(s, id); if (!l || l.zone !== 'battlefield') continue;
-      o.x = Math.max(0.01, Math.min(0.92, (host.x || 0) + 0.05 + i * 0.055));
-      o.y = Math.max(0.01, Math.min(0.92, (host.y || 0) + 0.06 + i * 0.05));
+      // derrière l'hôte : décalage vers le HAUT (on voit le haut de chaque carte) et très légèrement
+      // à gauche, jamais à droite — sinon on empiète sur la créature voisine
+      o.x = Math.max(0.01, Math.min(0.92, (host.x || 0) - 0.012 * i));
+      o.y = Math.max(0.01, Math.min(0.92, (host.y || 0) - 0.045 * i));
       i++;
     }
     return i;
@@ -316,12 +318,20 @@
     };
     // Trois rangées serrées (créatures / autres / terrains), centrées verticalement :
     // l'écart vaut 12 % d'une carte, la hauteur totale des trois rangées est centrée dans le plateau.
-    const vgap = ch * 0.12, vstep = ch + vgap, vtot = ch * 3 + vgap * 2;
-    const y0 = Math.max(0.01, Math.min(Math.max(0.01, 1 - ch), (1 - vtot) / 2));
+    // Les équipements/auras se posent AU-DESSUS de leur hôte : la rangée réserve cette hauteur,
+    // sinon la pile déborderait sur la rangée du dessus (artefacts, terrains).
+    const STEP = 0.045;
+    const attN = (list) => (list.length ? Math.max(...list.map((c) => attached.filter((a) => a.attachedTo === c.id).length)) : 0);
+    const exCre = attN(cre) * STEP, exOth = attN(other) * STEP;
+    const vgap = ch * 0.12;
+    const vtot = exCre + ch + vgap + exOth + ch + vgap + ch;
+    const yA = Math.max(0.01, Math.min(Math.max(0.01, 1 - vtot), (1 - vtot) / 2));
+    const y0 = yA + exCre;
     row(cre, y0);
-    row(other, y0 + vstep);
+    const y1 = y0 + ch + vgap + exOth;
+    row(other, y1);
     // Terrains : les engagés empilés à gauche (légèrement décalés pour tous les voir), les dégagés alignés à côté.
-    const ly = Math.max(0.01, Math.min(1 - ch, y0 + 2 * vstep));
+    const ly = Math.max(0.01, Math.min(1 - ch, y1 + ch + vgap));
     const tl = lands.filter((c) => c.tapped), ul = lands.filter((c) => !c.tapped); // engagés d'abord (à gauche), puis dégagés
     const tw = cw * 1.4, side = (tw - cw) / 2; // largeur visuelle d'une carte engagée
     // Rangée de terrains centrée : engagés empilés à gauche, dégagés à côté
@@ -334,11 +344,12 @@
     let nx = Math.max(0.01, (1 - totalW) / 2); // rangée centrée, engagés à gauche
     if (tl.length) { tl.forEach((c, i) => { c.x = Math.min(0.94, nx + side + i * st); c.y = ly; }); nx += tappedW + gapW; }
     if (ul.length) { ul.forEach((c, i) => { c.x = Math.min(0.94, nx + i * ustep); c.y = ly; }); }
-    const attN = {};
+    const attI = {};
     for (const c of attached) {
       const h = s.cards[c.attachedTo]; if (!h) continue;
-      const k = (attN[h.id] = (attN[h.id] || 0) + 1) - 1; // 0, 1, 2… : chaque équipement décale le suivant
-      c.x = Math.min(0.92, h.x + cw * 0.35 + k * cw * 0.45); c.y = Math.min(0.92, h.y + ch * 0.22 + k * ch * 0.3);
+      const k = (attI[h.id] = (attI[h.id] || 0) + 1); // 1, 2, 3… : chaque équipement monte d'un cran
+      c.x = Math.max(0.01, h.x - 0.012 * k);
+      c.y = Math.max(0.01, h.y - STEP * k);
     }
     log(s, pid, `${pn(s, pid)} range son champ de bataille.`, [], 'sys');
   }

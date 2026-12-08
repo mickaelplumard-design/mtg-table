@@ -692,8 +692,13 @@
     return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${esc(d.textFr || d.text || '')}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
   }
   function countersHTML(c) {
-    const ks = Object.keys(c.counters || {}).filter((k) => k !== '+1/+1' && k !== '-1/-1'); if (!ks.length) return ''; // déjà reflétés dans le badge force/endurance
-    return '<div class="counters">' + ks.map((k) => {
+    const ct = c.counters || {};
+    const plus = Number(ct['+1/+1'] || 0), minus = Number(ct['-1/-1'] || 0);
+    const ks = Object.keys(ct).filter((k) => k !== '+1/+1' && k !== '-1/-1');
+    const pm = (plus ? `<span class="ctr p" data-ctr="+1/+1" title="Marqueurs +1/+1 — clic : +1, clic droit : −1">+${plus}/+${plus}</span>` : '')
+      + (minus ? `<span class="ctr m" data-ctr="-1/-1" title="Marqueurs -1/-1 — clic : +1, clic droit : −1">−${minus}/−${minus}</span>` : '');
+    if (!ks.length && !pm) return '';
+    return '<div class="counters">' + pm + ks.map((k) => {
       const n = c.counters[k];
       const cls = k === '+1/+1' ? 'p' : k === '-1/-1' ? 'm' : '';
       const label = k === '+1/+1' ? `+${n}/+${n}` : k === '-1/-1' ? `-${n}/-${n}` : `${esc(k)} ${n}`;
@@ -772,6 +777,11 @@
       if (selAtk === id) cls.push('sel');
       if (cb.blockers[id]) { cls.push('blk'); const ns = blocksOf(cb, id).map((x) => V.cards[x]).filter((a) => a && !a.hidden).map((a) => esc(cname(a.key))); tag = `<span class="tag blk">🛡 ${ns.join(' + ')}</span>`; }
     }
+    // Déclaration des attaquantes : surligner celles qui peuvent attaquer
+    if (where === 'bf' && attackMode() && c.ctrl === PID && !(cb && cb.attackers && cb.attackers[id])) {
+      let okA = false; try { okA = R().canAttack(shim(), c); } catch (e) { okA = false; }
+      if (okA) cls.push('canatk');
+    }
     if (where === 'bf' && cb && !cb.blockers[id] && blockMode()) { // bloqueurs possibles / attaquants que le bloqueur choisi peut bloquer
       const S = shim(); const mineAtk = Object.keys(cb.attackers).filter((a) => cb.attackers[a] === PID && V.cards[a]);
       if (!selBlocker && c.ctrl === PID && !c.hidden && R().canBlockAny(S, c, PID) && mineAtk.some((a) => R().canBlockAtt(S, c, V.cards[a]))) cls.push('canblk');
@@ -797,27 +807,16 @@
         cls.push('stacked');
       }
     }
-    // Infobulle de la carte en jeu : marqueurs réellement posés + explication des mots-clés
-    // (le survol suffit, sans ouvrir de panneau)
-    let ttl = '';
-    if (where === 'bf' && d && !c.faceDown && !c.hidden) {
-      const bits = [], ct = c.counters || {};
-      const plus = Number(ct['+1/+1'] || 0), minus = Number(ct['-1/-1'] || 0);
-      if (plus) bits.push(`marqueurs +1/+1 : ${plus}`);
-      if (minus) bits.push(`marqueurs -1/-1 : ${minus}`);
-      for (const k in ct) if (k !== '+1/+1' && k !== '-1/-1' && ct[k]) bits.push(`marqueur ${k} : ${ct[k]}`);
-      if (c.damage) bits.push(`blessures marquées : ${c.damage}`);
-      // Pas d'explication des mots-clés ici : ils ont déjà leurs bulles dans le panneau de droite,
-      // et l'infobulle native venait se superposer au texte de la carte. On ne garde que les marqueurs.
-      if (bits.length) ttl = `${d.nameFr || d.name}${c.tapped ? ' (engagée)' : ''} — ${bits.join(' · ')}`;
-    }
+    // Plus d'infobulle native : les marqueurs sont dessinés sur la carte (pastilles verte / rouge)
+    const ttl = '';
     let style = '';
     if (where === 'bf') {
       const pos = bfPos(c, id);
       if (pos.combat) cls.push('in-combat');
       const mine = !extra || extra.mine !== false;
       const sx = stack >= 0 ? 0.008 : pos.x;
-      const sz = pos.combat ? 200 : (stack >= 0 ? 2 + stack : ((extra && extra.z) || 1));
+      // un équipement/aura attaché passe DERRIÈRE son hôte (z-index 0)
+      const sz = pos.combat ? 200 : (c.attachedTo ? 0 : (stack >= 0 ? 2 + stack : ((extra && extra.z) || 1)));
       // pile de gauche : chaque carte remonte de 22 px pour laisser voir son haut, la dernière au-dessus
       // pile ancrée au coin « arrière » du plateau (bas pour moi, haut pour l'adversaire) ; chaque
       // carte est tournée à 90° (comme une carte engagée) et décalée de 20 px pour laisser voir son haut
