@@ -1774,6 +1774,36 @@
     const b = $('#flipPrev'); if (b) b.onclick = () => showPreview(key, !previewBack, owner);
     const t = $('#trToggle'); if (t) t.onclick = () => { LS.set('mt.trLang2', trLang() === 'fr' ? 'en' : 'fr'); previewKey = null; showPreview(key, back, owner); };
   }
+  // Glossaire des mots-clés : au survol/aperçu, on explique les termes présents sur la carte
+  const KW_GLOSS = [
+    ['Historique', /\bhistoric\b|historique/i, "Artefact, légendaire ou saga : ces permanents sont « historiques »."],
+    ['Connive', /\bconnive/i, "Connive : pioche une carte, puis défausse une carte. Si la carte défaussée n'est pas un terrain, +1/+1 sur la créature."],
+    ['Double initiative', /double strike/i, "Double initiative : frappe deux fois — à l'étape d'initiative puis à l'étape des blessures normales."],
+    ['Initiative', /\bfirst strike\b/i, "Initiative : frappe avant les créatures sans initiative ni double initiative."],
+    ['Vigilance', /\bvigilance/i, "Vigilance : attaquer ne l'engage pas."],
+    ['Célérité', /\bhaste\b/i, "Célérité : peut attaquer et utiliser {T} dès qu'elle arrive en jeu."],
+    ['Piétinement', /\btrample\b/i, "Piétinement : l'excédent de blessures passe au joueur défenseur."],
+    ['Vol', /\bflying\b/i, "Vol : ne peut être bloquée que par une créature avec vol ou portée."],
+    ['Portée', /\breach\b/i, "Portée : peut bloquer les créatures avec vol."],
+    ['Contact mortel', /\bdeathtouch\b/i, "Contact mortel : toute quantité de blessures infligée est mortelle."],
+    ['Lien de vie', /\blifelink\b/i, "Lien de vie : les blessures infligées font gagner autant de points de vie."],
+    ['Menace', /\bmenace\b/i, "Menace : ne peut être bloquée que par au moins deux créatures."],
+    ['Garde', /\bward\b/i, "Garde {N} : un adversaire qui la cible doit payer {N}, sinon le ciblage est annulé."],
+    ['Défense talismanique', /\bhexproof\b/i, "Défense talismanique : ne peut pas être ciblée par les sorts et capacités de tes adversaires."],
+    ['Voile', /\bshroud\b/i, "Voile : ne peut pas être ciblée du tout."],
+    ['Indestructible', /\bindestructible\b/i, "Indestructible : ne peut être détruite ni par les blessures ni par « détruire »."],
+    ['Protection', /\bprotection\b/i, "Protection contre X : ne peut pas être bloquée, ciblée, équipée ni enchantée par X, et les blessures de X sont prévenues."],
+    ['Flash', /\bflash\b/i, "Flash : peut être lancée à tout moment, comme un éphémère."],
+    ['Équiper', /\bequip\b/i, "Équiper {N} : attache l'équipement à une créature que tu contrôles, à ta vitesse de rituel."],
+    ['Créature équipée', /equipped creature|c[ré]ature [ée]quip[ée]e/i, "« Créature équipée » : la créature à laquelle cet équipement est attaché."],
+    ['Défenseur', /\bdefender\b|d[ée]fenseur/i, "Défenseur : ne peut pas attaquer."],
+    ['Prouesse', /\bprowess\b/i, "Prouesse : +1/+1 jusqu'à la fin du tour à chaque sort non-créature lancé."],
+    ['Émeute', /\briot\b/i, "Émeute : arrive avec un marqueur +1/+1 ou avec célérité (ton choix)."],
+    ['Convocation', /\bconvoke\b/i, "Convocation : tu peux engager des créatures pour payer le sort."],
+    ['Fouille', /\bdelve\b/i, "Fouille : exile des cartes de ton cimetière pour payer {1} chacune."],
+    ['Cascade', /\bcascade\b/i, "Cascade : exile des cartes jusqu'à en trouver une de coût inférieur, tu peux la lancer gratuitement."],
+    ['Scry', /\bscry\b/i, "Scry N : regarde les N cartes du dessus, garde celles que tu veux, mets les autres au-dessous."],
+  ];
   function autoInfo(key, back) {
     const i = R().info(DB, { key, back, counters: {} });
     if (!i.text) return '';
@@ -1784,7 +1814,11 @@
     if (i.acts.length) parts.push(i.acts.length + ' capacité(s) activée(s)');
     const RM = { land: 'terrain(s) supplémentaire(s)', flash: 'flash pour tes sorts', nomax: 'pas de taille maximale de main', maxhand: 'taille de main', gyLands: 'terrains depuis le cimetière', topLands: 'terrains du dessus de la bibliothèque', topAll: 'joue le dessus de la bibliothèque', topSpells: 'sorts du dessus de la bibliothèque', lookTop: 'regarde le dessus de la bibliothèque', revealTop: 'dessus de la bibliothèque révélé', reduce: 'réduction de coût', tax: 'coût augmenté', selfGy: 'jouable depuis le cimetière', flashback: 'flashback' };
     for (const m of i.rmods || []) if (RM[m.k]) parts.push(RM[m.k]);
-    return `<div class="auto">🤖 ${parts.length ? 'Géré par le moteur : ' + esc(parts.join(' · ')) : 'Effets à appliquer à la main (le moteur tente les effets simples à la résolution)'}</div>`;
+    const dd = DB[key] || {};
+    const txt = [dd.text, dd.textFr, dd.type, dd.typeFr].filter(Boolean).join(' \n ');
+    const gl = KW_GLOSS.filter((e) => e[1].test(txt));
+    const gloss = gl.length ? `<div class="kwgloss"><b class="t">Mots-clés</b>${gl.map((e) => `<div><b>${esc(e[0])}</b> — ${esc(e[2])}</div>`).join('')}</div>` : '';
+    return `<div class="auto">🤖 ${parts.length ? 'Géré par le moteur : ' + esc(parts.join(' · ')) : 'Effets à appliquer à la main (le moteur tente les effets simples à la résolution)'}</div>${gloss}`;
   }
   // Zoom flottant : la carte en grand à côté de la souris.
   const zoomEl = document.createElement('div'); zoomEl.id = 'zoom'; zoomEl.hidden = true; document.body.appendChild(zoomEl);

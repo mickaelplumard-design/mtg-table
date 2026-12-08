@@ -405,6 +405,9 @@ body.dragging #stackPanel.empty { display: block; opacity: 1; max-width: 260px; 
 #log .l.trigger { color: #ffd98a; } #log .l.cast { color: #b9e1ff; } #log .l.combat { color: #ff9a9a; }
 #log .l.warn { color: #ffb36b; } #log .l.manual { color: #fff; background: #3a2d12; border-radius: 4px; padding: 2px 4px; } #log .l.resolve { color: #9be3b4; }
 #preview .auto { font-size: 11px; color: #9be3b4; margin-top: 6px; }
+#preview .kwgloss { font-size: 11px; color: #cfd8e3; margin-top: 6px; border-top: 1px solid #ffffff22; padding-top: 5px; }
+#preview .kwgloss b.t { color: #ffd479; font-weight: 600; }
+#preview .kwgloss div { margin: 2px 0; line-height: 1.35; }
 #tips { margin: 8px; border: 1px solid #6b5a2a; background: linear-gradient(#2a2412, #1d1a10); border-radius: 10px; font-size: 12.5px; box-shadow: 0 4px 14px #0008; max-height: 38vh; display: flex; flex-direction: column; }
 #tips .th { display: flex; align-items: center; gap: 6px; padding: 6px 10px; cursor: pointer; font-weight: 600; color: var(--accent); user-select: none; }
 #tips .th .n { background: var(--accent); color: #1b1407; border-radius: 9px; padding: 0 6px; font-size: 11px; }
