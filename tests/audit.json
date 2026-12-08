@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1864,
-  "pct": 97.8,
+  "okInDecks": 1866,
+  "pct": 98,
   "uniq": 1220,
-  "uniqOk": 1179,
-  "pctUniq": 96.6,
-  "issues": 72
+  "uniqOk": 1181,
+  "pctUniq": 96.8,
+  "issues": 70
  },
  "decks": [
   {
@@ -35,13 +35,6 @@
      "bad": [
       "O As CARDNAME enters, choose a card name.",
       "O Activated abilities of sources with the chosen name can't be activated unless they're mana abilities."
-     ]
-    },
-    {
-     "name": "The Master of Lake-town",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] draw a card for each graveyard with seven or more cards in it"
      ]
     },
     {
@@ -377,13 +370,6 @@
      "bad": [
       "M [déclencheur] remove two oil counters from it",
       "M [déclencheur] when you next cast an instant or sorcery spell this turn, copy that spell"
-     ]
-    },
-    {
-     "name": "Secrets of the Golden City",
-     "n": 1,
-     "bad": [
-      "M draw three cards instead"
      ]
     }
    ]

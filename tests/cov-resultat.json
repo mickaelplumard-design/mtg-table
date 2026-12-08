@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1864,
-  "pct": 97.8,
+  "okInDecks": 1866,
+  "pct": 98,
   "uniq": 1220,
-  "uniqOk": 1179,
-  "pctUniq": 96.6,
-  "issues": 72
+  "uniqOk": 1181,
+  "pctUniq": 96.8,
+  "issues": 70
  },
  "list": [
   {
@@ -51,13 +51,6 @@
    "cards": "Pithing Needle",
    "nCards": 1,
    "ex": "O Activated abilities of sources with the chosen name can't be activated unless they're mana abilities."
-  },
-  {
-   "k": "M [déclencheur] draw a card for each graveyard with N or more cards in it",
-   "decks": 1,
-   "cards": "The Master of Lake-town",
-   "nCards": 1,
-   "ex": "M [déclencheur] draw a card for each graveyard with seven or more cards in it"
   },
   {
    "k": "M look at target opponent's hand",
@@ -422,13 +415,6 @@
    "cards": "Mercurial Spelldancer",
    "nCards": 1,
    "ex": "M [déclencheur] when you next cast an instant or sorcery spell this turn, copy that spell"
-  },
-  {
-   "k": "M draw N cards instead",
-   "decks": 1,
-   "cards": "Secrets of the Golden City",
-   "nCards": 1,
-   "ex": "M draw three cards instead"
   },
   {
    "k": "O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down",

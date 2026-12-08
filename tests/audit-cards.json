@@ -23,16 +23,6 @@
  },
  {
   "deck": "Test 1",
-  "name": "The Master of Lake-town",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] draw a card for each graveyard with seven or more card"
- },
- {
-  "deck": "Test 1",
   "name": "Word of Command",
   "nfrag": 6,
   "cats": [],
@@ -328,16 +318,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [déclencheur] remove two oil counters from it"
- },
- {
-  "deck": "Yuriko*",
-  "name": "Secrets of the Golden City",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M draw three cards instead"
  },
  {
   "deck": "Kadina, sorcière ondoyante - Tribal mue",

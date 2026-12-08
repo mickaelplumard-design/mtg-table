@@ -3620,6 +3620,8 @@
     { const m = base.match(/^Remembered\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Seasoned Pyromancer
     { const m = base.match(/^RememberedLKI\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Deadly Tempest
     { const m = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/); if (m) return fgKnown(m[1]); }
+    { const m = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/); if (m) return true; } // X: Count$Blessing.3.2
+    { const m = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/); if (m) return true; } // The Master of Lake-town
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
     { const m = base.match(/^TriggeredCard\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Guardian Project
@@ -3678,6 +3680,8 @@
     else if ((mm = base.match(/^TriggeredCard\$Valid (.+)$/))) { const id0 = it && (it.ctxId || it.cardId); const c0 = id0 && s.cards[id0]; n = (c0 && fgValid(s, me, mm[1], { card: c0 })) ? 1 : 0; }
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.battlefield)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.zT === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.gyFromBf === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
+    else if ((mm = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/))) n = (me && s.players[me.ctrl] && s.players[me.ctrl].blessing) ? +mm[1] : +mm[2];
+    else if ((mm = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/))) n = s.order.filter((q) => (s.players[q].zones.graveyard || []).length >= +mm[1]).length;
     else if (base === 'Count$CardPower' || base === 'Count$CardToughness') { const c = ctx.src; n = c ? (base.endsWith('Power') ? pt(s, c).p : pt(s, c).t) : 0; }
     else if (base === 'Count$CardManaCost') n = me ? (s.db[me.key] || {}).cmc || 0 : 0;
     else if (base === 'Count$CardNumAttacksThisTurn') n = (me && s.turn && me.atkTurn === s.turn.n) ? (me.atkC || 0) : 0; // Moraug
@@ -6683,6 +6687,16 @@
       [/^(?:you )?venture into the dungeon(?: NW times?)?$/, (m) => { for (let k = 0; k < (m[1] ? N(m[1], it) : 1); k++) venture(s, ctrl); }],
       [/^(?:you )?venture into undercity$/, () => venture(s, ctrl, 'undercity')],
       [/^(?:you )?get the city's blessing$/, () => checkAscend(s, ctrl, true)],
+      // « draw a card for each graveyard with seven or more cards in it » (The Master of Lake-town)
+      [/^draw a card for each graveyard with (NW) or more cards in it\.?$/i, (m) => {
+        const seuil = N(m[1], it); const n2 = s.order.filter((q) => (s.players[q].zones.graveyard || []).length >= seuil).length;
+        const got = St().draw(s, ctrl, n2); if (got) L(s, ctrl, `${pn(s, ctrl)} pioche ${got} carte(s) (${n2} cimetière(s) à ${seuil}+ cartes).`, []);
+      }],
+      // « If you have the city's blessing, draw three cards instead » (Secrets of the Golden City)
+      [/^if you have the city's blessing, draw (NW) cards? instead\.?$/i, (m) => {
+        if (!s.players[ctrl] || !s.players[ctrl].blessing) { L(s, ctrl, `Pas de bénédiction de la cité : pas de pioche supplémentaire.`, [], 'sys'); return; }
+        const n2 = St().draw(s, ctrl, N(m[1], it)); if (n2) L(s, ctrl, `${pn(s, ctrl)} pioche ${n2} carte(s) (bénédiction de la cité).`, []);
+      }],
       [/^(?:you )?draws? NW cards?$/, (m) => { St().draw(s, ctrl, N(m[1], it)); }],
       [/^target (?:player|opponent) draws NW cards?$/, (m) => { const t = tPlayer(); if (!t) return false; St().draw(s, t, N(m[1], it)); }],
       [/^each player draws NW cards?$/, (m) => { for (const q of living(s)) St().draw(s, q, N(m[1], it)); }],

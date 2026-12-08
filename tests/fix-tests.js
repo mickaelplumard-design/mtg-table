@@ -4926,5 +4926,34 @@ t('Printlifter Ooze : le jeton Ooze arrive avec ses marqueurs', () => {
   return p === 2 ? true : p + ' marqueur(s) +1/+1 au lieu de 2';
 });
 
+// 344. Secrets of the Golden City : deux pioches, trois avec la bénédiction de la cité
+t('Secrets of the Golden City : 2 pioches, 3 avec la bénédiction', () => {
+  const mk = (bless) => { const s = H.game(db); H.yes = true; s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    s.players.A.pool = { U: 9, C: 9 }; s.players.A.blessing = bless;
+    for (let i = 0; i < 8; i++) H.add(s, 'A', k('Forest'), 'library');
+    const sp = H.add(s, 'A', k('Secrets of the Golden City'), 'hand'); const h0 = s.players.A.zones.hand.length;
+    MT.Rules.action(s, 'A', { type: 'cast', id: sp }, 'A'); H.resolve(s);
+    return s.players.A.zones.hand.length - (h0 - 1); };
+  const a = mk(false), b = mk(true);
+  if (a !== 2) return a + ' carte(s) sans bénédiction (2 attendues)';
+  return b === 3 ? true : b + ' carte(s) avec bénédiction (3 attendues)';
+});
+
+// 345. The Master of Lake-town : une carte par cimetière à sept cartes ou plus
+t('The Master of Lake-town : pioche par cimetière à 7+ cartes', () => {
+  const s = H.game(db); H.yes = true; s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const id = H.add(s, 'A', k('The Master of Lake-town'), 'battlefield');
+  for (let i = 0; i < 7; i++) H.add(s, 'A', k('Forest'), 'graveyard');
+  for (let i = 0; i < 6; i++) H.add(s, 'B', k('Forest'), 'graveyard');
+  for (let i = 0; i < 10; i++) H.add(s, 'A', k('Forest'), 'library');
+  const h0 = s.players.A.zones.hand.length;
+  s.players.A.zones.battlefield = s.players.A.zones.battlefield.filter((x) => x !== id);
+  s.players.A.zones.graveyard.push(id); s.cards[id].gyFromBf = s.turn.n; s.cards[id].gyCtrl = 'A';
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[id], from: 'battlefield', to: 'graveyard', pid: 'A' });
+  H.resolve(s);
+  const got = s.players.A.zones.hand.length - h0;
+  return got === 1 ? true : got + ' carte(s) piochée(s) au lieu de 1';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
