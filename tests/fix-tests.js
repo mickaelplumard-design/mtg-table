@@ -4547,5 +4547,66 @@ t('Trailblazer’s Torch : 2 blessures aux créatures qui bloquent l’équipée
   return (s.cards[blk].damage || 0) >= 2 ? true : 'blessures sur le bloqueur : ' + (s.cards[blk].damage || 0);
 });
 
+// 318. Gift of Doom : mue en sacrifiant une créature, puis attachement au retournement
+t('Gift of Doom : retournée face visible en sacrifiant, puis attachée', () => {
+  const s = H.game(db); H.yes = true;
+  for (let i = 0; i < 20; i++) H.add(s, 'A', k('Forest'), 'library');
+
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  s.players.A.pool = { C: 3 };
+  const gd = H.add(s, 'A', k('Gift of Doom'), 'hand');
+  const alts = MT.Rules.handAlts(s, 'A', s.cards[gd]);
+  if (!alts.length) return 'aucun coût alternatif « face cachée » proposé';
+  MT.Rules.action(s, 'A', { type: 'cast', id: gd, hAlt: 0 }, 'A'); H.resolve(s);
+  if (!s.cards[gd].faceDown) return 'la carte n’arrive pas face cachée';
+  const chk = MT.Rules.specialCheck(s, 'A', gd, 'unmorph');
+  if (!chk.ok || !chk.sac) return 'retournement refusé : ' + JSON.stringify(chk);
+  MT.Rules.action(s, 'A', { type: 'special', id: gd, kind: 'unmorph' }, 'A'); H.resolve(s);
+  if (s.cards[gd].faceDown) return 'la carte reste face cachée';
+  const host = s.cards[gd].attachedTo && s.cards[s.cards[gd].attachedTo];
+  if (!host) return 'l’aura n’est attachée à aucune créature';
+  return MT.Rules.isCreature(s.db, s.cards[gd]) ? 'elle est restée une créature' : true;
+});
+
+// 319. Seize the Spotlight : gloire = contrôle + célérité ; fortune = pioche + trésor
+t('Seize the Spotlight : gloire (contrôle) et fortune (pioche + trésor)', () => {
+  const s = H.game3(db); H.yes = true;
+  for (let i = 0; i < 10; i++) for (const q of ['A', 'B', 'C']) H.add(s, q, k('Forest'), 'library');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const sp = H.add(s, 'A', k('Seize the Spotlight'), 'hand');
+  s.players.A.pool = { R: 2, C: 1 };
+  H.pickValue = 'fame';
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp }, 'A'); H.resolve(s);
+  const ctrl1 = s.cards[bear].ctrl, haste1 = !!(s.cards[bear].kwTemp || {}).haste;
+  // deuxième partie : tout le monde choisit la fortune
+  const draw0 = s.players.A.zones.hand.length;
+  const tok0 = s.players.A.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].token).length;
+  const sp2 = H.add(s, 'A', k('Seize the Spotlight'), 'hand');
+  s.players.A.pool = { R: 2, C: 1 }; H.pickValue = 'fortune';
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp2 }, 'A'); H.resolve(s); H.pickValue = null;
+  const draw1 = s.players.A.zones.hand.length;
+  const tok1 = s.players.A.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].token).length;
+  if (ctrl1 !== 'A' || !haste1) return 'gloire : contrôle ' + ctrl1 + ', célérité ' + haste1;
+  if (draw1 - draw0 !== 2) return 'fortune : ' + (draw1 - draw0) + ' carte(s) piochée(s) au lieu de 2';
+  return tok1 - tok0 === 2 ? true : (tok1 - tok0) + ' trésor(s) au lieu de 2';
+});
+
+// 320. The Soul Stone : harnaché en exilant une créature, puis retour depuis le cimetière
+t('The Soul Stone : harnaché (exil d’une créature) puis retour à l’entretien', () => {
+  const s = H.game(db); H.yes = true;
+  const st = H.add(s, 'A', k('The Soul Stone'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const gy = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+  s.players.A.pool = { B: 1, C: 6 };
+  MT.Rules.action(s, 'A', { type: 'activate', id: st, idx: 1 }, 'A'); H.resolve(s);
+  if (!s.cards[st].harnessed) return 'la pierre n’est pas harnachée';
+  if (s.players.A.zones.exile.length !== 1) return 'la créature n’a pas été exilée en coût (' + s.players.A.zones.exile.length + ')';
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' }); H.resolve(s);
+  if (s.players.A.searching) MT.Rules.action(s, 'A', { type: 'searchPick', id: gy }, 'A');
+  H.resolve(s);
+  return s.players.A.zones.battlefield.includes(gy) ? true : 'la créature n’est pas revenue du cimetière';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

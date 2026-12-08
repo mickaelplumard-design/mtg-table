@@ -139,16 +139,6 @@
  },
  {
   "deck": "Kratos God Of War",
-  "name": "Seize the Spotlight",
-  "nfrag": 4,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M each opponent chooses fame or fortune"
- },
- {
-  "deck": "Kratos God Of War",
   "name": "Wheel of Misfortune",
   "nfrag": 4,
   "cats": [],
@@ -169,18 +159,6 @@
  },
  {
   "deck": "Tinybones - Discard",
-  "name": "The Soul Stone",
-  "nfrag": 2,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "M [capacité] harness CARDNAME"
- },
- {
-  "deck": "Tinybones - Discard",
   "name": "Bandit's Talent",
   "nfrag": 3,
   "cats": [],
@@ -198,18 +176,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [capacité] when that creature dies this turn, you get an experience "
- },
- {
-  "deck": "Kelsien - Dégâts Mortels",
-  "name": "Gift of Doom",
-  "nfrag": 2,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Morph—Sacrifice another creature."
  },
  {
   "deck": "Kelsien - Dégâts Mortels",
@@ -335,16 +301,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [déclencheur] reveal cards from the top of your library until you re"
- },
- {
-  "deck": "Edea, Possessed Sorceress",
-  "name": "Seize the Spotlight",
-  "nfrag": 4,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M each opponent chooses fame or fortune"
  },
  {
   "deck": "Arachne, fille d'Ungoliant",
@@ -478,18 +434,6 @@
  },
  {
   "deck": "Yuriko*",
-  "name": "The Soul Stone",
-  "nfrag": 2,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "M [capacité] harness CARDNAME"
- },
- {
-  "deck": "Yuriko*",
   "name": "Cephalid Facetaker",
   "nfrag": 1,
   "cats": [],
@@ -549,18 +493,6 @@
   "meca": true,
   "stat": false,
   "ex": "M exile all creature cards from target player's graveyard in a face-do"
- },
- {
-  "deck": "Kadina, sorcière ondoyante - Tribal mue",
-  "name": "Gift of Doom",
-  "nfrag": 2,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Morph—Sacrifice another creature."
  },
  {
   "deck": "Kadina, sorcière ondoyante - Tribal mue",
