@@ -5784,5 +5784,14 @@ t('Lexique : flétrissure, toxique, annihilateur… reconnus sur une carte', () 
   return true;
 });
 
+// 391. « (admin) » ne doit jamais entrer dans le pseudo d'un deck
+t('Deck : le pseudo « (admin) » n’est pas enregistré', () => {
+  const d = MT.Lib.add({ name: 'Test admin', author: 'Micka (admin)', cards: [], db: {} });
+  if (d.author !== 'Micka') return `auteur enregistré « ${d.author} » au lieu de « Micka »`;
+  if (!MT.Lib.owns(d, 'Micka')) return 'le deck doit être reconnu comme étant à moi (Micka)';
+  if (!MT.Lib.owns(d, 'Micka (admin)')) return 'le deck doit rester à moi quand je suis « Micka (admin) »';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

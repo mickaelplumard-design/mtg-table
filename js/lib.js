@@ -54,14 +54,20 @@
       try { localStorage.removeItem('mt.decks'); } catch (e) { /* ignore */ }
       save();
     }
+    // Anciens decks enregistrés avec « (admin) » dans le pseudo : on les remet au pseudo public
+    let mig = false;
+    for (const d of decks) { if (d.author && bare(d.author) !== d.author) { d.author = bare(d.author); mig = true; } }
+    if (mig) save();
     notify();
     return decks;
   }
 
   function all() { return decks.filter((d) => !d.deleted); }
   function get(id) { return decks.find((d) => d.id === id && !d.deleted) || null; }
+  // Pseudo « Mickey (admin) » → « Mickey » : un deck est toujours enregistré sous le pseudo public
+  const bare = (x) => String(x || '').replace(/\s*\(admin\)\s*$/i, '').trim();
   function add(d) {
-    const deck = Object.assign({}, d, { id: d.id || 'd' + Date.now() + Math.random().toString(36).slice(2, 6), v: Date.now(), authorUid: uid(), count: count(d) });
+    const deck = Object.assign({}, d, { id: d.id || 'd' + Date.now() + Math.random().toString(36).slice(2, 6), v: Date.now(), author: bare(d.author), authorUid: uid(), count: count(d) });
     decks.push(deck); save(); notify();
     return deck;
   }

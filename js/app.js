@@ -178,7 +178,7 @@
   const bugBox = $('#bugBox');
   function openBugReport() {
     const known = (V && V.players && V.players[PID] && V.players[PID].name) || LS.get('mt.name', '') || nameInput.value.trim();
-    if (!$('#bugName').value.trim()) $('#bugName').value = known || '';
+    if (!$('#bugName').value.trim()) $('#bugName').value = pubN(known) || '';
     bugBox.classList.add('open'); setTimeout(() => $(known ? '#bugDesc' : '#bugName').focus(), 30);
   }
   $('#bugTab').addEventListener('click', openBugReport);
