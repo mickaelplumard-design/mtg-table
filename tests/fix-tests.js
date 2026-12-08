@@ -5646,5 +5646,20 @@ t('Déclencheur de mort : compte les marqueurs de la carte morte, pas son coût 
   return d2 === 0 ? true : 'sans marqueur, il pioche ' + d2 + ' carte(s)';
 });
 
+// 383. Mode « jamais hors de mon tour » : le jeu ne s'arrête pas pour moi quand ce n'est pas mon tour
+t('Mode « passer hors de mon tour » : aucune priorité demandée à l’adversaire', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand'); s.players.B.pool = { C: 5, R: 5 };
+  const sp = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: sp });
+  s.players.B.pmode = 'idle';
+  const after = MT.Rules.shouldAutoPass(s, 'B');
+  if (!after) return 'en mode « hors de mon tour », il s’arrête encore';
+  // sur SON tour, il s'arrête comme avant
+  s.stack = []; s.turn.pid = 'B'; s.turn.step = 'main1'; s.prio = { pid: 'B', passed: [] };
+  if (MT.Rules.shouldAutoPass(s, 'B')) return 'sur son propre tour, il ne devrait pas passer tout seul';
+  void bolt; return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

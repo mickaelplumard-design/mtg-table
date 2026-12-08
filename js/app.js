@@ -2363,10 +2363,12 @@
         const items = [{ title: '⚙ Options' }];
         items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
         // Quand le jeu s'arrête pour me laisser jouer : auto (seulement si je peux faire quelque chose) ou partout
-        const full = ((me() && me().pmode) || 'auto') === 'full';
+        const modeNow = (me() && me().pmode) || 'auto';
+        const full = modeNow === 'full', idle = modeNow === 'idle';
         const setMode = (m) => { LS.set('mt.pmode', m); act({ type: 'pmode', mode: m }); };
         items.push('-', { title: '⏸ Quand le jeu s’arrête pour toi' });
-        items.push({ check: !full, cls: 'radio', label: 'Auto : seulement quand tu peux jouer quelque chose', hint: 'Sort, terrain, capacité, ou réponse à un sort adverse. Sinon le jeu avance tout seul.', fn: () => setMode('auto') });
+        items.push({ check: idle, cls: 'radio', label: 'Jamais hors de mon tour : je passe toujours', hint: 'Pour les tests : hors de ton tour, le jeu ne s’arrête jamais, même si tu aurais pu répondre ou jouer une capacité.', fn: () => setMode(idle ? 'auto' : 'idle') });
+        items.push({ check: !full && !idle, cls: 'radio', label: 'Auto : seulement quand tu peux jouer quelque chose', hint: 'Sort, terrain, capacité, ou réponse à un sort adverse. Sinon le jeu avance tout seul.', fn: () => setMode('auto') });
         items.push({ check: full, cls: 'radio', label: 'Partout : à chaque changement de priorité', hint: 'Chaque étape, chaque sort : pour tout contrôler toi-même.', fn: () => setMode('full') });
         items.push('-', { title: '🎮 Partie' });
         const ic = (svg, l) => `<span class="mic">${svg}</span>${esc(l)}`;

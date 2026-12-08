@@ -10412,6 +10412,9 @@
     // « Ne pas m'arrêter quand un adversaire joue » : ce que jouent les adversaires se résout sans rien me demander
     // « Partout » : on s'arrête à chaque changement de priorité
     if (mode === 'full') return s.stack.length ? false : p.skipTurn === s.turn.n;
+    // « Toujours passer quand ce n'est pas mon tour » : pour les tests, on ne joue volontairement
+    // rien hors de son tour, même si on pourrait répondre (un de mes déclencheurs à cibler arrête quand même).
+    if (mode === 'idle' && s.turn && pid !== s.turn.pid) return true;
     // « Auto » : on ne s'arrête que si on peut faire quelque chose
     if (s.stack.length) {
       const top = s.stack[s.stack.length - 1];
@@ -10757,7 +10760,7 @@
         if (rt && !a.manual) { warn(s, pid, rt.retarget === pid ? 'Choisis d’abord les nouvelles cibles de §0 (bouton sur la pile).' : `${pn(s, rt.retarget)} doit d’abord choisir les nouvelles cibles de §0.`, [rt.key]); return true; }
         pass(s, pid); return true;
       }
-      case 'pmode': p.pmode = ['auto', 'full'].includes(a.mode) ? a.mode : 'auto'; return true;
+      case 'pmode': p.pmode = ['auto', 'full', 'idle'].includes(a.mode) ? a.mode : 'auto'; return true;
       case 'autoOpp': p.autoOpp = !!a.on; return true;
       case 'skipTurn': {
         p.skipTurn = t.n;
@@ -11297,7 +11300,7 @@
     }
     return null;
   }
-  MT.Rules = { dealDamage, absorbOf, addCtr, annihilateCtr, sba, isType: (s, c, t) => isType(s.db, c, t), drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
+  MT.Rules = { shouldAutoPass, dealDamage, absorbOf, addCtr, annihilateCtr, sba, isType: (s, c, t) => isType(s.db, c, t), drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
       const k = fgRepls(s, 'draw').filter(([o, , rp]) => rp.more && o.ctrl === pid && !(rp.nf && first)).length; return k ? 2 ** k - 1 : 0; },
     drawRep: (s, pid) => { // 614.11 : la pioche est remplacée (le joueur choisirait l'ordre ; le premier remplacement s'applique)
       // Dredge : « if you would draw a card, you may mill N cards instead… » (Dakmor Salvage)
