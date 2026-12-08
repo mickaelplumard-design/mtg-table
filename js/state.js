@@ -116,10 +116,11 @@
       const o = s.cards[id];
       if (!o || o === host || o.attachedTo !== host.id) continue;
       const l = locate(s, id); if (!l || l.zone !== 'battlefield') continue;
-      // derrière l'hôte : décalage vers le HAUT (on voit le haut de chaque carte) et très légèrement
-      // à gauche, jamais à droite — sinon on empiète sur la créature voisine
-      o.x = Math.max(0.01, Math.min(0.92, (host.x || 0) - 0.012 * i));
-      o.y = Math.max(0.01, Math.min(0.92, (host.y || 0) - 0.045 * i));
+      // empilés dans le coin HAUT DROITE de l'hôte : l'hôte reste au premier plan, le 2e
+      // équipement au 2e plan, le 3e au 3e plan (attZ sert de z-index au rendu)
+      o.x = Math.max(0.01, Math.min(0.92, (host.x || 0) + 0.014 * i));
+      o.y = Math.max(0.01, Math.min(0.92, (host.y || 0) - 0.04 * i));
+      o.attZ = i; host.hasAtt = true;
       i++;
     }
     return i;
@@ -347,9 +348,10 @@
     const attI = {};
     for (const c of attached) {
       const h = s.cards[c.attachedTo]; if (!h) continue;
-      const k = (attI[h.id] = (attI[h.id] || 0) + 1); // 1, 2, 3… : chaque équipement monte d'un cran
-      c.x = Math.max(0.01, h.x - 0.012 * k);
+      const k = (attI[h.id] = (attI[h.id] || 0) + 1); // 1, 2, 3… : chaque équipement recule d'un cran
+      c.x = Math.max(0.01, h.x + 0.014 * k);
       c.y = Math.max(0.01, h.y - STEP * k);
+      c.attZ = k; h.hasAtt = true;
     }
     log(s, pid, `${pn(s, pid)} range son champ de bataille.`, [], 'sys');
   }

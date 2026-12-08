@@ -816,7 +816,8 @@
       const mine = !extra || extra.mine !== false;
       const sx = stack >= 0 ? 0.008 : pos.x;
       // un équipement/aura attaché passe DERRIÈRE son hôte (z-index 0)
-      const sz = pos.combat ? 200 : (c.attachedTo ? 0 : (stack >= 0 ? 2 + stack : ((extra && extra.z) || 1)));
+      // hôte avec équipements : au-dessus d'eux (45), chaque équipement recule (39, 38…)
+      const sz = pos.combat ? 200 : (c.attZ ? 40 - c.attZ : (c.hasAtt ? 45 : (stack >= 0 ? 2 + stack : ((extra && extra.z) || 1))));
       // pile de gauche : chaque carte remonte de 22 px pour laisser voir son haut, la dernière au-dessus
       // pile ancrée au coin « arrière » du plateau (bas pour moi, haut pour l'adversaire) ; chaque
       // carte est tournée à 90° (comme une carte engagée) et décalée de 20 px pour laisser voir son haut
@@ -1214,10 +1215,11 @@
     const own = ownColors(c).filter((col) => multi.includes(col));
     if (own.length && own.length < multi.length) {
       if (own.length === 1) { act({ type: 'tapMana', id, color: own[0] }); return true; }
-      showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...own.map(item), '-', { label: '🌈 Autre couleur…', fn: () => setTimeout(() => showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...multi.map(item)]), 0) }]);
+      showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...own.map(item), '-', { label: '🌈 Autre couleur…', fn: () => setTimeout(() => showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...multi.map(item), '-', { label: '✖ Annuler', fn: () => hideMenu() }]), 0) },
+        { label: '✖ Annuler', fn: () => hideMenu() }]);
       return true;
     }
-    showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...multi.map(item)]);
+    showMenu(x, y, [{ title: 'Quelle couleur ?' }, ...multi.map(item), '-', { label: '✖ Annuler', fn: () => hideMenu() }]);
     return true;
   }
   function ownColors(c) {
@@ -1696,7 +1698,11 @@
     } else if (myChoice() && myChoice().kind === 'multi') {
       big = true; const ch = myChoice();
       if (!multiSel || multiSel.cid !== ch.cid) multiSel = { cid: ch.cid, set: new Set(ch.items.filter((x) => x.sel).map((x) => x.v)) };
-      h = `<div>❓ ${esc(ch.q)}</div><div class="row pick-opts col">${ch.items.map((x) => `<button class="${multiSel.set.has(x.v) ? 'primary' : ''}" data-mv="${esc(x.v)}" ${x.key ? `data-key="${esc(x.key)}"` : ''}>${multiSel.set.has(x.v) ? '☑' : '☐'} ${esc(x.label)}</button>`).join('')}</div>
+      h = `<div>❓ ${esc(ch.q)}</div><div class="row pick-opts col mvrow">${ch.items.map((x) => {
+        const dl = x.key ? (DB[x.key] || {}) : null; const im = dl && (dl.img || dl.imgBack);
+        const sv = multiSel.set.has(x.v);
+        return `<button class="mvopt ${sv ? 'primary' : ''}" data-mv="${esc(x.v)}" ${x.key ? `data-key="${esc(x.key)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${sv ? '☑' : '☐'} ${esc(x.label)}</span></button>`;
+      }).join('')}</div>
         <div class="row"><button class="primary" data-mok="1">Valider (${multiSel.set.size})</button><button data-mnone="1">Aucun</button></div>`;
     } else if (myChoice() && myChoice().kind === 'ask') {
       big = true;

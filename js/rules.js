@@ -3026,7 +3026,9 @@
     if (kind === 'foretell') { if (loc.zone !== 'hand') return { ok: false, why: 'Se prédit depuis la main.' }; if (s.turn.pid !== pid) return { ok: false, why: 'On prédit pendant son propre tour.' }; }
     else if (kind === 'ninjutsu') { const mm = info(s.db, c).rmods.find((y) => y.k === 'ninjutsu');
       if (!(loc.zone === 'hand' || (mm && mm.cmd && loc.zone === 'command'))) return { ok: false, why: 'Le ninjutsu s’active depuis la main.' };
-      if (!s.combat || !['blockers', 'fsdamage', 'damage'].includes(s.turn.step) || !ninUnbl(s, pid).length) return { ok: false, why: 'Il faut une de tes créatures attaquantes non bloquées (une fois les bloqueurs déclarés).' }; }
+      // aussi pendant l'étape de fin de combat : quand aucun bloqueur n'est possible, le jeu saute
+      // directement à « ecombat » et le ninjutsu n'avait plus aucune fenêtre
+      if (!s.combat || !['blockers', 'fsdamage', 'damage', 'ecombat'].includes(s.turn.step) || !ninUnbl(s, pid).length) return { ok: false, why: 'Il faut une de tes créatures attaquantes non bloquées (après la déclaration des bloqueurs).' }; }
     else if (kind === 'plot') { if (loc.zone !== 'hand') return { ok: false, why: 'Se prépare depuis la main.' }; if (!sorceryTime(s, pid)) return { ok: false, why: 'Se prépare pendant ta phase principale, pile vide.' }; }
     else if (/^(unearth|embalm|eternalize|encore)$/.test(kind)) { if (loc.zone !== 'graveyard') return { ok: false, why: 'Depuis le cimetière seulement.' }; if (!sorceryTime(s, pid)) return { ok: false, why: 'Seulement pendant ta phase principale, pile vide (comme un rituel).' }; }
     else if (kind === 'cycling') { if (loc.zone !== 'hand') return { ok: false, why: 'Le cyclage se fait depuis la main.' }; }

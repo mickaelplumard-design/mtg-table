@@ -5551,7 +5551,7 @@ t('Kamiz : aucune cible légale → déclencheur ignoré (pas de fenêtre vide)'
 });
 
 // 378. Réorganisation : les équipements se posent derrière l'hôte, vers le haut, sans déborder
-t('Réorganisation : équipements empilés vers le haut, rangées non chevauchées', () => {
+t('Réorganisation : équipements empilés dans le coin haut-droit, rangées non chevauchées', () => {
   const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' };
   const host = H.add(s, 'A', k('Jin Sakai, Ghost of Tsushima'), 'battlefield');
   const eq = Object.values(db).find((x) => /\bEquipment\b/.test(x.type || ''));
@@ -5563,7 +5563,7 @@ t('Réorganisation : équipements empilés vers le haut, rangées non chevauché
   MT.State.apply(s, 'A', { type: 'arrange', cw: 0.09, ch: 0.2 });
   const h = s.cards[host], a = s.cards[e1], b2 = s.cards[e2];
   if (!(a.y < h.y && b2.y < a.y)) return 'les équipements ne montent pas au-dessus de l’hôte';
-  if (!(a.x <= h.x && b2.x <= a.x)) return 'un équipement dépasse à droite de son hôte';
+  if (!(a.x >= h.x && b2.x >= a.x)) return 'les équipements ne sont pas empilés vers le coin haut-droit';
   if (b2.y < 0) return 'la pile sort du plateau par le haut';
   const others = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.id !== host && c.id !== e1 && c.id !== e2);
   const topOther = Math.min(...others.map((c) => c.y));
@@ -5603,6 +5603,24 @@ t('Capacité à coût de marqueur : le -1/-1 est retiré, et refusée s’il n�
   MT.Rules.action(s, 'A', { type: 'activate', id, idx: ai });
   if ((c.counters['-1/-1'] || 0) !== 0) return 'le marqueur -1/-1 n’a pas été retiré : ' + JSON.stringify(c.counters);
   return (s.stack || []).length ? true : 'la capacité n’est pas allée sur la pile';
+});
+
+// 381. Ninjutsu : possible aussi à l'étape de fin de combat (quand les bloqueurs sont sautés)
+t('Ninjutsu à la fin de combat : renvoie l’attaquant et arrive engagée et attaquante', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'ecombat' }; s.prio = { pid: 'A', passed: [] };
+  const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const nj = H.add(s, 'A', k('Moon-Circuit Hacker'), 'hand');
+  s.players.A.pool = { C: 3, U: 3 };
+  s.combat = { attackers: { [atk]: 'B' }, blockers: {}, extra: {}, pw: {}, pending: [] };
+  const chk = MT.Rules.specialCheck(s, 'A', nj, 'ninjutsu');
+  if (!chk.ok) return 'refusé à la fin de combat : ' + chk.why;
+  MT.Rules.action(s, 'A', { type: 'special', id: nj, kind: 'ninjutsu' });
+  H.resolve(s, 20);
+  if (!s.players.A.zones.hand.includes(atk)) return 'l’attaquant n’est pas revenu en main';
+  const c = s.cards[nj];
+  if (!s.players.A.zones.battlefield.includes(nj)) return 'le ninja n’est pas arrivé';
+  if (!c.tapped) return 'le ninja devrait arriver engagé';
+  return s.combat && s.combat.attackers[nj] ? true : 'le ninja devrait arriver attaquant';
 });
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
