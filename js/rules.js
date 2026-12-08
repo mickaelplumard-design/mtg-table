@@ -1092,6 +1092,9 @@
       }
       if ((m = l.match(/^Creatures you control(?: with (\w+))? can attack as though they didn't have defender$/i))) { out.push({ scope: 'you', withKw: m[1] ? m[1].toLowerCase() : null, p: 0, t: 0, kw: ['attackDef'] }); continue; }
       if ((m = l.match(/^Each (legendary|token) creature you control gets ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', sub: m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(), p: +m[2], t: +m[3], kw: [] }); continue; }
+      if ((m = l.match(/^creatures with no abilities get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'all', noAb: true, p: +m[1], t: +m[2], kw: [] }); continue; } // Muraganda Petroglyphs
+      if ((m = l.match(/^creatures you control with no abilities get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', noAb: true, p: +m[1], t: +m[2], kw: [] }); continue; } // Ruxa, Patient Professor
+      if (/^creatures you control with no abilities can['\u2019]t be blocked by creatures with abilities$/i.test(l)) { out.push({ scope: 'you', noAbBlock: true, p: 0, t: 0, kw: [] }); continue; } // Jasmine Boreal
       if ((m = l.match(/^(Other )?creatures you control with (\w+) get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', other: !!m[1], withKw: m[2].toLowerCase(), p: +m[3], t: +m[4], kw: [] }); continue; }
       const color = (w) => /^(white|blue|black|red|green|colorless|multicolored|nontoken|token|attacking|blocking|tapped|untapped|legendary)$/i.test(w || '');
       if ((m = l.match(/^Face-down creatures you control get ([+-]\d+)\/([+-]\d+)$/i))) {
@@ -1574,6 +1577,7 @@
         else if (st.scope === 'opp') ok = o.ctrl !== c.ctrl;
         else if (st.scope === 'all') ok = true;
         if (ok && st.withKw) ok = !!(info(s.db, c).kw[st.withKw] || (c.kwTemp || {})[st.withKw]);
+        if (ok && st.noAb) ok = hasNoAbilities(s, c);
         if (ok && st.attCond) ok = bfCards(s).some((o2) => o2.attachedTo === c.id); // « créatures enchantées ou équipées »
         if (ok && st.withCounters) ok = Object.keys(c.counters || {}).some((k) => (c.counters[k] || 0) > 0); // « avec des marqueurs »
         if (ok && st.minLife != null) ok = ((s.players[c.ctrl] || {}).life || 0) >= st.minLife; // « As long as you have 30 or more life » (Caduceus)
@@ -1755,8 +1759,27 @@
 
   // Filtre du type « creature », « green creature », « noncreature », « instant and sorcery »
   const COLW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+  // « créature sans capacités » (Muraganda, Ruxa, Jasmine) : texte Oracle vide hors texte de rappel
+  function hasNoAbilities(s, c) {
+    if (!c || !c.key) return false;
+    const d = s.db[c.key] || {};
+    const txt = d.text != null ? d.text : ((d.faces && d.faces[0] && d.faces[0].text) || '');
+    if (String(txt).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()) return false;
+    if (c.grantTxt || Object.keys(c.kwTemp || {}).length || Object.keys(c.permKw || {}).length) return false;
+    return true;
+  }
+  // Jasmine Boreal : les créatures sans capacités ne peuvent pas être bloquées par des créatures qui en ont
+  function noAbBar(s, at, b) {
+    if (!hasNoAbilities(s, at) || hasNoAbilities(s, b)) return false;
+    for (const o of bfCards(s)) {
+      if (o.ctrl !== at.ctrl) continue;
+      if (((info(s.db, o) || {}).statics || []).some((x) => x.noAbBlock)) return true;
+    }
+    return false;
+  }
   function matchF(s, c, f) {
     f = String(f || '').toLowerCase().replace(/\b(a|an)\b/g, '').trim();
+    if (/\bno abilities\b|\bwithout abilities\b/.test(f)) { if (!hasNoAbilities(s, c)) return false; f = f.replace(/\b(?:with|that has|without) no abilities\b/g, '').trim(); if (!f) return true; }
     if (!f) return true;
     const i = info(s.db, c);
     if (/ (and|or) /.test(f)) return f.split(/ (?:and|or) /).some((x) => matchF(s, c, x));
@@ -11390,6 +11413,7 @@
         const ak = kwOf(s, at), bk = kwOf(s, b);
         if (ak.flying && !(bk.flying || bk.reach)) { warn(s, pid, '§0 a le vol : il faut le vol ou la portée pour la bloquer.', [at.key]); return true; }
         if (ak.unblockable || fgNoBlock(s, b, at)) { warn(s, pid, '§0 ne peut pas être bloqué(e)' + (ak.unblockable ? '' : ' par §1') + '.', [at.key, b.key]); return true; }
+        if (noAbBar(s, at, b)) { warn(s, pid, '§0 n’a aucune capacité : §1, qui en a, ne peut pas la bloquer.', [at.key, b.key]); return true; }
         // Wall of Glare & co : on ajoute l'attaquant à ceux déjà bloqués tant que la limite le permet
         setBlk(cur.length && cur.length < blockCap(s, b) ? cur.concat(a.att) : [a.att]);
         return true;

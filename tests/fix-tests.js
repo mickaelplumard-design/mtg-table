@@ -6221,5 +6221,41 @@ t('Capacité ∞ : marqueur posé à l’activation, pas en engageant pour du ma
   return true;
 });
 
+// 410. « Créatures sans capacités » : Muraganda (+2/+2 à toutes), Ruxa (+1/+1 aux miennes), Jasmine (blocage)
+t('Sans capacités : pompes et blocage interdit', () => {
+  const dbN = Object.assign({}, db, {
+    mura: { key: 'mura', name: 'Muraganda Petroglyphs', type: 'Enchantment', cmc: 4, text: 'Creatures with no abilities get +2/+2.' },
+    ruxa: { key: 'ruxa', name: 'Ruxa, Patient Professor', type: 'Legendary Creature — Bear', power: '5', toughness: '5', cmc: 4, text: 'Creatures you control with no abilities get +1/+1.' },
+    jas: { key: 'jas', name: 'Jasmine Boreal of the Seven', type: 'Legendary Creature — Human Druid', power: '3', toughness: '5', cmc: 4, text: "Creatures you control with no abilities can't be blocked by creatures with abilities." },
+    van: { key: 'van', name: 'Craw Wurm', type: 'Creature — Wurm', power: '6', toughness: '4', cmc: 6, text: '' },
+    sk: { key: 'sk', name: 'Serra Angel', type: 'Creature — Angel', power: '4', toughness: '4', cmc: 5, text: 'Flying, vigilance' }
+  });
+  const s = H.game(dbN); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  const van = H.add(s, 'A', 'van', 'battlefield');
+  const sk = H.add(s, 'A', 'sk', 'battlefield');
+  const mura = H.add(s, 'B', 'mura', 'battlefield'); s.cards[mura].ctrl = 'B';
+  const pVan = MT.Rules.pt(s, s.cards[van]), pSk = MT.Rules.pt(s, s.cards[sk]);
+  if (pVan.p !== 8 || pVan.t !== 6) return `Muraganda : vanille ${pVan.p}/${pVan.t} (attendu 8/6)`;
+  if (pSk.p !== 4) return `Muraganda ne doit pas toucher Serra Angel : ${pSk.p}/${pSk.t}`;
+  // Ruxa : +1/+1 seulement pour mes créatures sans capacités
+  const ruxa = H.add(s, 'A', 'ruxa', 'battlefield');
+  const a = MT.Rules.pt(s, s.cards[van]), b = MT.Rules.pt(s, s.cards[sk]);
+  if (a.p !== 9 || a.t !== 7) return `Ruxa : vanille ${a.p}/${a.t} (attendu 9/7)`;
+  if (b.p !== 4) return `Ruxa ne doit pas toucher Serra Angel : ${b.p}/${b.t}`;
+  // Jasmine : une créature avec capacités ne peut pas bloquer la mienne
+  const jas = H.add(s, 'A', 'jas', 'battlefield');
+  s.cards[van].tapped = false; s.cards[sk].tapped = false;
+  s.turn.step = 'blockers';
+  s.combat = { attackers: { [van]: 'B' }, blockers: {}, blocked: {}, pw: {}, pending: ['B'] };
+  s.cards[van].ctrl = 'A';
+  MT.Rules.action(s, 'B', { type: 'block', id: sk, att: van });
+  if (s.combat.blockers[sk]) return 'Jasmine : le blocage par une créature avec capacités a été accepté (' + JSON.stringify(s.combat.blockers) + ')';
+  // témoin : une créature SANS capacités bloque normalement
+  const bear = H.add(s, 'B', 'van', 'battlefield'); s.cards[bear].tapped = false;
+  MT.Rules.action(s, 'B', { type: 'block', id: bear, att: van });
+  if (s.combat.blockers[bear] !== van) return 'témoin : blocage sans capacités refusé — ' + ((s.lastWarn || {}).msg || '?') + ' | ' + JSON.stringify(s.combat.blockers);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
