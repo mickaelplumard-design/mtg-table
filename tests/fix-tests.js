@@ -4429,5 +4429,24 @@ t('Massacre Wurm : -2/-2 puis perte de 2 points de vie de l’adversaire', () =>
   return lost === 2 ? true : 'l’adversaire a perdu ' + lost + ' point(s) de vie au lieu de 2';
 });
 
+// 309. Swan Song : contre un sort non-créature réel lancé par l'adversaire, et ce joueur crée un oiseau
+t('Swan Song : contre un sort adverse (cible = objet de pile, sid seul)', () => {
+  const s = H.game(db); H.yes = true;
+  for (const q of ['A', 'B']) { s.players[q].zones.library = []; for (let i = 0; i < 10; i++) H.add(s, q, k('Forest'), 'library'); }
+  s.turn = { pid: 'B', n: 2, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  s.players.B.pool = { B: 3, C: 3 }; s.players.A.pool = { U: 3, C: 3 };
+  const sp = H.add(s, 'B', k('Sign in Blood'), 'hand');
+  MT.Rules.action(s, 'B', { type: 'cast', id: sp }, 'B');
+  s.prio = { pid: 'A', passed: [] };
+  const sw = H.add(s, 'A', k('Swan Song'), 'hand');
+  MT.Rules.action(s, 'A', { type: 'cast', id: sw }, 'A');
+  const target = (s.stack || []).find((x) => x.sid !== (s.stack.find((y) => y.cardId === sw) || {}).sid);
+  if (!target) return 'le sort adverse n’est pas sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: (s.stack.find((y) => y.cardId === sw) || {}).sid, targets: [{ sid: target.sid }] }, 'A');
+  H.resolve(s);
+  const toks = s.players.B.zones.battlefield.filter((i) => s.cards[i] && s.cards[i].token);
+  return toks.length ? true : 'le sort n’a pas été contré (aucun jeton Oiseau créé)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

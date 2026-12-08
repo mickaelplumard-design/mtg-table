@@ -101,7 +101,7 @@
     // un sort sur la pile peut etre une cible legitime (contresort)
     for (const x of (s.stack || [])) {
       if (x.sid === it.sid) continue;
-      cands.push({ sid: x.sid, id: x.cardId }); // un contresort a besoin du sid de l'objet de pile
+      cands.push({ sid: x.sid }); // un contresort vise l'objet de pile : le sid SEUL (ajouter id le rend illegal)
     }
     // si l'effet vise un SORT, on ne propose que des objets de pile (evite les cibles illegales)
     const spellOnly = /\bspell\b/i.test(String(it.text || ''));
