@@ -5426,5 +5426,29 @@ t('Capacité avec cible : marqueur posé et mana dépensé', () => {
   return tapped === 3 ? true : tapped + ' terrain(s) engagés (attendu 3)';
 });
 
+// 372. « Contrez le sort non-créature ciblé » : seuls les sorts de la pile sont des cibles
+t('Contresort : seuls les sorts de la pile sont proposés comme cibles', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'battlefield');
+  const inst = Object.values(db).find((x) => /\bInstant\b/.test(x.type || '') && !/Creature/.test(x.type || ''));
+  const sc1 = H.add(s, 'A', inst.key, 'hand');
+  const sc2 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const cs = H.add(s, 'B', inst.key, 'hand');
+  s.stack = [
+    { sid: 's1', kind: 'spell', cardId: sc1, key: inst.key, ctrl: 'A', text: 'x', targets: [] },
+    { sid: 's2', kind: 'spell', cardId: sc2, key: k('Grizzly Bears'), ctrl: 'A', text: 'x', targets: [] },
+    { sid: 's9', kind: 'spell', cardId: cs, key: inst.key, ctrl: 'B', text: 'Counter target noncreature spell.', tText: 'Counter target noncreature spell.', targets: [] },
+  ];
+  const cands = MT.Rules.tgtCands(s, 'B', 's9');
+  if (cands.some((x) => x.pid)) return 'des joueurs sont proposés';
+  if (cands.some((x) => x.id)) return 'des permanents sont proposés : ' + cands.filter((x) => x.id).length;
+  const sids = cands.filter((x) => x.sid).map((x) => x.sid);
+  if (sids.includes('s9')) return 'la capacité se propose elle-même';
+  if (!sids.includes('s1')) return 'le sort non-créature n’est pas proposé';
+  if (sids.includes('s2')) return 'un sort de créature est proposé à tort';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

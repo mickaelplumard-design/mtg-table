@@ -2390,13 +2390,29 @@
       const c = s.cards[x.id]; const k = kwOf(s, c);
       return !(k.shroud || (k.hexproof && c.ctrl !== pid)) && !protects(s, c, src);
     };
-    for (const q of living(s)) if (ok({ pid: q })) out.push({ pid: q });
-    for (const c of bfCards(s)) if (c.id !== it.cardId && ok({ id: c.id })) out.push({ id: c.id });
-    // « target creature card in a graveyard » (Necromancy, Mortuary Mire) : les cartes du cimetière sont des cibles
-    if (/\bgraveyards?\b/i.test(txt)) for (const q of living(s)) for (const id of (s.players[q].zones.graveyard || [])) {
-      const c = s.cards[id]; if (c && c.id !== it.cardId && ok({ id })) out.push({ id });
+    // « cible un SORT » : seuls les objets de la pile sont des cibles (Tutelle féroce proposait tout le plateau).
+    // « ou un permanent / ou un joueur » rouvre les deux autres familles (Return target spell or permanent…).
+    const wantsSpell = /\btarget\b[^.]*\b(?:spell|ability|activated ability|triggered ability)\b/i.test(txt);
+    const alsoPerm = !wantsSpell || /\b(?:or|and)\b[^.]*\b(?:permanent|creature|artifact|enchantment|land|planeswalker)\b/i.test(txt);
+    const alsoPlayer = !wantsSpell || /\b(?:or|and)\b[^.]*\bplayer\b/i.test(txt);
+    if (alsoPlayer) for (const q of living(s)) if (ok({ pid: q })) out.push({ pid: q });
+    if (alsoPerm) {
+      for (const c of bfCards(s)) if (c.id !== it.cardId && ok({ id: c.id })) out.push({ id: c.id });
+      // « target creature card in a graveyard » (Necromancy, Mortuary Mire) : les cartes du cimetière sont des cibles
+      if (/\bgraveyards?\b/i.test(txt)) for (const q of living(s)) for (const id of (s.players[q].zones.graveyard || [])) {
+        const cc2 = s.cards[id]; if (cc2 && cc2.id !== it.cardId && ok({ id })) out.push({ id });
+      }
     }
-    if (/\btarget (?:[a-z]+ )*(?:spell|ability|activated|triggered)\b/i.test(txt)) for (const o of s.stack) if (o.sid !== sid) out.push({ sid: o.sid });
+    if (wantsSpell) for (const o of s.stack) {
+      if (o.sid === sid) continue;
+      const isSpell = o.kind === 'spell' && !o.copy;
+      if (/\bspell\b/i.test(txt) && !isSpell) continue; // « cible un sort » ne vise pas une capacité
+      const oc = o.cardId && s.cards[o.cardId]; const oty = oc ? info(s.db, oc).type : '';
+      if (/non-?creature spell/i.test(txt) && /\bCreature\b/.test(oty)) continue;
+      if (/instant or sorcery spell/i.test(txt) && !/\b(Instant|Sorcery)\b/.test(oty)) continue;
+      if (/\bcreature spell/i.test(txt) && !/non-?creature/i.test(txt) && !/\bCreature\b/.test(oty)) continue;
+      out.push({ sid: o.sid });
+    }
     return out;
   }
   const countTargets = (text) => (String(text).replace(/\btarget\b[^.]*?\bcards?\b[^.]*?\bgraveyards?\b/gi, '').match(/\btarget\b/gi) || []).length;

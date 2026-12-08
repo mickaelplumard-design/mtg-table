@@ -1650,6 +1650,29 @@
     Insect: 'Insecte', Bird: 'Oiseau', Horror: 'Horreur', Giant: 'Géant', Dwarf: 'Nain', Wolf: 'Loup', Werewolf: 'Loup-garou', Avatar: 'Avatar', Construct: 'Assemblage', Artificer: 'Artificier',
     Advisor: 'Conseiller', Noble: 'Noble', Assassin: 'Assassin', Ninja: 'Ninja', Monk: 'Moine', Berserker: 'Berserker', Scout: 'Éclaireur', Kithkin: 'Kithkin', Treefolk: 'Sylvin', Fungus: 'Fongus',
     Kraken: 'Kraken', Octopus: 'Pieuvre', Fish: 'Poisson', Crab: 'Crabe', Frog: 'Grenouille', Ooze: 'Limon', Golem: 'Golem', Thopter: 'Thoptère', Wurm: 'Guivre', Drake: 'Drakôn', Hound: 'Chien', Dog: 'Chien' };
+  // Fenêtre de la pile : déplaçable en la saisissant par son titre (position mémorisée)
+  (function () {
+    const sp = $('#stackPanel'); if (!sp) return;
+    const put = (x, y) => { sp.style.left = Math.round(x) + 'px'; sp.style.right = 'auto'; sp.style.top = Math.round(y) + 'px'; sp.style.transform = 'none'; };
+    const save = LS.get('mt.stackPos', null);
+    if (save && typeof save.x === 'number') put(save.x, save.y);
+    let d = null;
+    sp.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !e.target.closest('.sp-title')) return; // le corps reste une zone de dépôt
+      const host = sp.offsetParent || document.body; const hb = host.getBoundingClientRect(); const pb = sp.getBoundingClientRect();
+      d = { dx: e.clientX - pb.left, dy: e.clientY - pb.top, hw: hb.width, hh: hb.height, hx: hb.left, hy: hb.top };
+      sp.classList.add('grabbing'); e.preventDefault();
+    });
+    document.addEventListener('pointermove', (e) => {
+      if (!d) return;
+      put(Math.max(0, Math.min(d.hw - 80, e.clientX - d.hx - d.dx)), Math.max(0, Math.min(d.hh - 40, e.clientY - d.hy - d.dy)));
+    });
+    document.addEventListener('pointerup', () => {
+      if (!d) return; d = null; sp.classList.remove('grabbing');
+      LS.set('mt.stackPos', { x: parseFloat(sp.style.left) || 0, y: parseFloat(sp.style.top) || 0 });
+    });
+  })();
+
   function renderBanner() {
     const b = $('#banner'); let h = ''; let big = false;
     const t = V.turn; const m = me();
@@ -2736,9 +2759,9 @@
         const fbtn = (act, attrs, label) => `<button class="small fchip ${act ? 'primary' : 'ghost'}" ${attrs}>${label}</button>`;
         chips = `<div class="fbar">
           <input id="tgQ" type="search" placeholder="\ud83d\udd0d Nom, type ou texte" value="${esc(modal.tq || '')}" autocomplete="off">
-          <div class="frow"><b>Type :</b>${fbtn(!modal.tTy || modal.tTy === 'valid', 'data-tta="valid"', `Tous (${cs.length})`)}${TYL.filter(([t]) => nTy(t)).map(([t, l]) => fbtn(modal.tTy === t, `data-tta="${t}"`, `${l} (${nTy(t)})`)).join('')}</div>
-          <div class="frow"><b>Joueur :</b>${fbtn(!modal.tCtrl, 'data-ttc=""', `Tous (${cs.length})`)}${ctrls.map((cp) => fbtn(modal.tCtrl === cp, `data-ttc="${cp}"`, `${esc((V.players[cp] || {}).name || '?')} (${nCt(cp)})`)).join('')}</div>
-          <div class="frow"><button class="small ghost" data-treset>\u21ba R\u00e9initialiser</button><span class="muted" style="margin-left:8px">${csF.length} carte(s) affich\u00e9e(s)</span></div>
+          <div class="frow"><b>Type :</b>${fbtn(!modal.tTy || modal.tTy === 'valid', 'data-tta="valid"', `Tous (${cs.length + st.length})`)}${TYL.filter(([t]) => nTy(t)).map(([t, l]) => fbtn(modal.tTy === t, `data-tta="${t}"`, `${l} (${nTy(t)})`)).join('')}</div>
+          <div class="frow"><b>Joueur :</b>${fbtn(!modal.tCtrl, 'data-ttc=""', `Tous (${cs.length + st.length})`)}${ctrls.map((cp) => fbtn(modal.tCtrl === cp, `data-ttc="${cp}"`, `${esc((V.players[cp] || {}).name || '?')} (${nCt(cp)})`)).join('')}</div>
+          <div class="frow"><button class="small ghost" data-treset>\u21ba R\u00e9initialiser</button><span class="muted" style="margin-left:8px">${csF.length + st.length} carte(s)/sort(s) affich\u00e9(s)</span></div>
         </div>`;
       } catch (e) { chips = `<span class="muted">Filtres indisponibles : ${esc(e.message)}</span>`; }
       // regroupées par contrôleur, moi d'abord
