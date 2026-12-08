@@ -821,12 +821,15 @@
       const sx = stack >= 0 ? 0.008 : pos.x;
       const sz = pos.combat ? 200 : (stack >= 0 ? 2 + stack : ((extra && extra.z) || 1));
       // pile de gauche : chaque carte remonte de 22 px pour laisser voir son haut, la dernière au-dessus
-      // pile ancrée au coin « arrière » du plateau (bas pour moi, haut pour l'adversaire), elle
-      // remonte/descend de 20 px par carte pour laisser voir le haut de chacune
+      // pile ancrée au coin « arrière » du plateau (bas pour moi, haut pour l'adversaire) ; chaque
+      // carte est tournée à 90° (comme une carte engagée) et décalée de 20 px pour laisser voir son haut
       const top = stack < 0 ? bfTop(pos.ly, mine)
-        : mine ? `calc(100% - var(--cw) * 1.396 - 6px - ${(stack * 20).toFixed(0)}px)`
-               : `calc(6px + ${(stack * 20).toFixed(0)}px)`;
+        : mine ? `calc(100% - 6px - ${(stack * 20).toFixed(0)}px)`
+               : `calc(6px - var(--cw) * 1.396 + ${(stack * 20).toFixed(0)}px)`;
       style = `left:${(sx * 100).toFixed(2)}%;top:${top};z-index:${sz}`;
+      if (stack >= 0) { // 90° : sens antihoraire pour moi (la carte monte), horaire pour l'adversaire (elle descend)
+        style += mine ? ';transform:rotate(-90deg);transform-origin:0% 0%' : ';transform:rotate(90deg);transform-origin:0% 100%';
+      }
     }
     let pt = '';
     // Carte face cachée sur le champ de bataille : toujours 2/2 (+ effets continus), quoi qu'en dise la vue
