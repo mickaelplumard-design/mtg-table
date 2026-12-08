@@ -1232,6 +1232,7 @@
       if (/^Devoid(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // 702.114 : la carte est incolore (aucun effet à exécuter)
       if (/^Storied(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // la « histoire durable » est accordée par le test ci-dessous
       if (/^Ravenous \(/i.test(l)) out.push({ k: 'noop' }); // marqueurs et pioche appliqués à l'arrivée
+      if (/^Creatures you control can boast twice/i.test(l)) out.push({ k: 'noop' }); // limite portée à 2 dans activateCheck
       if (/^(Choose a Background|CARDNAME can be your commander|Compleated)(?: \(|$)/i.test(l)) out.push({ k: 'noop' });
       // lus ailleurs : kickerCost / onEnter
       if (/^(Multikicker|Offspring) \{|^CARDNAME enters(?: the battlefield)? with an? [a-z+\/1-]+ counter on it for each time it was kicked/i.test(l)) out.push({ k: 'noop' });
@@ -9984,7 +9985,7 @@
         const cc = s.cards[id];
         if (!(cc && s.turn && cc.atkTurn === s.turn.n)) return { ok: false, why: '§0 ne peut se vanter que si elle a attaqué ce tour-ci.' };
         // Birgi : « Creatures you control can boast twice during each of your turns » (statique Activations, MinLimit 2)
-        const lim = bfCards(s).filter((x) => x.ctrl === pid && /Mode\$ Activations/.test(String((s.db[x.key] || {}).forge || '')) && /Activated\.Boast/.test(String((s.db[x.key] || {}).forge || '')) && /MinLimit\$ 2/.test(String((s.db[x.key] || {}).forge || ''))).length ? 2 : 1;
+        const lim = bfCards(s).filter((x) => x.ctrl === pid && (/Mode\$ Activations/.test(String((s.db[x.key] || {}).forge || '')) && /Activated\.Boast/.test(String((s.db[x.key] || {}).forge || '')) && /MinLimit\$ 2/.test(String((s.db[x.key] || {}).forge || '')) || /can boast twice/i.test(String((s.db[x.key] || {}).text || '')))).length ? 2 : 1;
         cc.boastT = (cc.boastT && cc.boastT.n === s.turn.n) ? cc.boastT : { n: s.turn.n, c: 0 };
         if (cc.boastT.c >= lim) return { ok: false, why: `§0 ne peut se vanter que ${lim} fois par tour.` };
         cc.boastT.c++;

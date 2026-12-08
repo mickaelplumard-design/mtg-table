@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5161,
- "bad": 1457,
+ "ok": 5163,
+ "bad": 1455,
  "noforge": 0,
  "causes": {
   "airbend up to one other target creature or spell": {
@@ -843,10 +843,6 @@
   "each player's life total becomes the number of creatures they control": {
    "cards": 1,
    "decks": 1
-  },
-  "Creatures you control can boast twice during each of your turns rather": {
-   "cards": 2,
-   "decks": 26
   },
   "put a creature card with mana value X or less from among those cards o": {
    "cards": 1,
@@ -8271,20 +8267,6 @@
    "n": 18,
    "iss": [
     "activate only if you created a token this turn"
-   ]
-  },
-  {
-   "name": "Birgi, God of Storytelling",
-   "n": 13,
-   "iss": [
-    "Creatures you control can boast twice during each of your turns rather"
-   ]
-  },
-  {
-   "name": "Harnfel, Horn of Bounty",
-   "n": 13,
-   "iss": [
-    "Creatures you control can boast twice during each of your turns rather"
    ]
   },
   {
