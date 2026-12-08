@@ -26,8 +26,9 @@ Il peut exister plusieurs clones (VPS d'Hermès, PC de Mickaël) ; c'est le dép
 - `node tests/fix-tests.js` → suite de comportement (350 tests). **C'est le juge de paix.**
 - `node tests/selfplay.js` → gauntlet des 25 decks ; `node tests/selfplay.js "Kadina" "Brago"` → un seul duel ;
   `node tests/selfplay.js "Kadina" "Brago" 30` → 30 tours max. Portable (racine déduite de `__dirname`).
-  Garde-fou : 20 s par partie (`SELFPLAY_MAXMS`), 6 000 actions, pas de détection de victoire — il mesure les plantages
-  et les cartes « ✋ », pas la force d'un deck.
+  Garde-fou : 20 s par partie (`SELFPLAY_MAXMS`), 6 000 actions. Combat déclaré à l'étape `attackers` (attack + confirmAttack),
+  pas de bloqueurs, arrêt dès qu'un joueur a `lost` (colonne « gagnant »). Choix toujours la 1re option : il mesure les
+  plantages et les cartes « ✋ », pas vraiment la force d'un deck.
 - `node tests/cast-all.js` → autres vérifications ponctuelles.
 - Les scripts `*.sh` (dont `verifier.sh` du skill Hermès) **ne tournent pas sous Windows** : ne pas conclure « tout va bien » sans `fix-tests.js`.
 

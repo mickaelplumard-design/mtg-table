@@ -5,17 +5,18 @@
   "vs": "Test 1",
   "errs": [],
   "manual": [],
-  "acts": 5998,
-  "casts": 6,
-  "turn": 4,
+  "acts": 359,
+  "casts": 27,
+  "turn": 22,
   "phase": "game",
+  "winner": "B",
   "bf": {
-   "A": 3,
-   "B": 5
+   "A": 12,
+   "B": 13
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": 0,
+   "B": 22
   },
   "poison": {
    "A": 0,
@@ -28,17 +29,18 @@
   "vs": "Dragon",
   "errs": [],
   "manual": [],
-  "acts": 312,
-  "casts": 16,
+  "acts": 478,
+  "casts": 29,
   "turn": 23,
   "phase": "game",
+  "winner": null,
   "bf": {
-   "A": 5,
-   "B": 3
+   "A": 8,
+   "B": 11
   },
   "life": {
-   "A": 16,
-   "B": 20
+   "A": 4,
+   "B": 4
   },
   "poison": {
    "A": 0,
@@ -51,17 +53,18 @@
   "vs": "Kratos God Of War",
   "errs": [],
   "manual": [],
-  "acts": 5998,
-  "casts": 8,
-  "turn": 6,
+  "acts": 237,
+  "casts": 19,
+  "turn": 12,
   "phase": "game",
+  "winner": "B",
   "bf": {
-   "A": 1,
-   "B": 5
+   "A": 14,
+   "B": 15
   },
   "life": {
-   "A": 18,
-   "B": 20
+   "A": -1,
+   "B": 11
   },
   "poison": {
    "A": 0,
@@ -74,17 +77,18 @@
   "vs": "Brago",
   "errs": [],
   "manual": [],
-  "acts": 5998,
-  "casts": 6,
-  "turn": 5,
+  "acts": 444,
+  "casts": 20,
+  "turn": 22,
   "phase": "game",
+  "winner": "B",
   "bf": {
-   "A": 4,
-   "B": 3
+   "A": 8,
+   "B": 15
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": -2,
+   "B": 4
   },
   "poison": {
    "A": 0,
@@ -97,17 +101,18 @@
   "vs": "Jace",
   "errs": [],
   "manual": [],
-  "acts": 5998,
-  "casts": 8,
-  "turn": 8,
+  "acts": 458,
+  "casts": 31,
+  "turn": 20,
   "phase": "game",
+  "winner": "B",
   "bf": {
-   "A": 1,
-   "B": 7
+   "A": 11,
+   "B": 15
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": -6,
+   "B": -3
   },
   "poison": {
    "A": 0,
@@ -120,17 +125,18 @@
   "vs": "Tinybones - Discard",
   "errs": [],
   "manual": [],
-  "acts": 5998,
-  "casts": 8,
-  "turn": 6,
+  "acts": 303,
+  "casts": 24,
+  "turn": 16,
   "phase": "game",
+  "winner": "B",
   "bf": {
-   "A": 3,
-   "B": 4
+   "A": 9,
+   "B": 14
   },
   "life": {
-   "A": 19,
-   "B": 21
+   "A": -4,
+   "B": 18
   },
   "poison": {
    "A": 0,
@@ -143,17 +149,18 @@
   "vs": "Captain América",
   "errs": [],
   "manual": [],
-  "acts": 5998,
-  "casts": 10,
-  "turn": 9,
+  "acts": 441,
+  "casts": 27,
+  "turn": 22,
   "phase": "game",
+  "winner": "B",
   "bf": {
-   "A": 4,
-   "B": 8
+   "A": 6,
+   "B": 15
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": -3,
+   "B": 8
   },
   "poison": {
    "A": 0,
@@ -166,17 +173,18 @@
   "vs": "Solo Leveling : Sefris",
   "errs": [],
   "manual": [],
-  "acts": 5999,
-  "casts": 14,
-  "turn": 7,
+  "acts": 256,
+  "casts": 15,
+  "turn": 15,
   "phase": "game",
+  "winner": "A",
   "bf": {
-   "A": 7,
-   "B": 6
+   "A": 11,
+   "B": 3
   },
   "life": {
-   "A": 20,
-   "B": 18
+   "A": 18,
+   "B": -7
   },
   "poison": {
    "A": 0,
@@ -189,17 +197,18 @@
   "vs": "Kelsien - Dégâts Mortels",
   "errs": [],
   "manual": [],
-  "acts": 5998,
-  "casts": 14,
-  "turn": 7,
+  "acts": 274,
+  "casts": 22,
+  "turn": 13,
   "phase": "game",
+  "winner": "A",
   "bf": {
-   "A": 8,
-   "B": 5
+   "A": 13,
+   "B": 8
   },
   "life": {
-   "A": 18,
-   "B": 20
+   "A": 10,
+   "B": 0
   },
   "poison": {
    "A": 0,
@@ -212,17 +221,18 @@
   "vs": "Pokémon : Dragons",
   "errs": [],
   "manual": [],
-  "acts": 6000,
-  "casts": 16,
-  "turn": 10,
+  "acts": 428,
+  "casts": 34,
+  "turn": 20,
   "phase": "game",
+  "winner": "B",
   "bf": {
-   "A": 7,
-   "B": 9
+   "A": 14,
+   "B": 16
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": -10,
+   "B": 9
   },
   "poison": {
    "A": 0,
@@ -235,17 +245,18 @@
   "vs": "Jin Sakai",
   "errs": [],
   "manual": [],
-  "acts": 6000,
-  "casts": 6,
-  "turn": 5,
+  "acts": 289,
+  "casts": 24,
+  "turn": 15,
   "phase": "game",
+  "winner": "A",
   "bf": {
-   "A": 3,
-   "B": 3
+   "A": 11,
+   "B": 12
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": 12,
+   "B": 0
   },
   "poison": {
    "A": 0,
@@ -258,17 +269,18 @@
   "vs": "Killian, mentor décisif",
   "errs": [],
   "manual": [],
-  "acts": 6000,
-  "casts": 12,
-  "turn": 8,
+  "acts": 348,
+  "casts": 29,
+  "turn": 15,
   "phase": "game",
+  "winner": "A",
   "bf": {
-   "A": 3,
-   "B": 6
+   "A": 14,
+   "B": 13
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": 6,
+   "B": -2
   },
   "poison": {
    "A": 0,
@@ -281,17 +293,18 @@
   "vs": "Nin, l'artiste en souffrances",
   "errs": [],
   "manual": [],
-  "acts": 6000,
-  "casts": 11,
-  "turn": 8,
+  "acts": 401,
+  "casts": 33,
+  "turn": 17,
   "phase": "game",
+  "winner": "A",
   "bf": {
-   "A": 3,
-   "B": 5
+   "A": 16,
+   "B": 13
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": 14,
+   "B": 0
   },
   "poison": {
    "A": 0,
@@ -304,17 +317,18 @@
   "vs": "Tantine Ool : -1/-1",
   "errs": [],
   "manual": [],
-  "acts": 5998,
-  "casts": 11,
-  "turn": 7,
+  "acts": 342,
+  "casts": 30,
+  "turn": 15,
   "phase": "game",
+  "winner": "A",
   "bf": {
-   "A": 5,
-   "B": 4
+   "A": 14,
+   "B": 11
   },
   "life": {
-   "A": 20,
-   "B": 18
+   "A": 8,
+   "B": -2
   },
   "poison": {
    "A": 0,
@@ -327,17 +341,18 @@
   "vs": "Roi des rats - Tribal rat",
   "errs": [],
   "manual": [],
-  "acts": 5999,
-  "casts": 14,
-  "turn": 8,
+  "acts": 203,
+  "casts": 17,
+  "turn": 10,
   "phase": "game",
+  "winner": "B",
   "bf": {
-   "A": 3,
-   "B": 8
+   "A": 8,
+   "B": 10
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": -7,
+   "B": 14
   },
   "poison": {
    "A": 0,
@@ -350,17 +365,18 @@
   "vs": "Edea, Possessed Sorceress",
   "errs": [],
   "manual": [],
-  "acts": 5997,
-  "casts": 9,
-  "turn": 8,
+  "acts": 424,
+  "casts": 30,
+  "turn": 19,
   "phase": "game",
+  "winner": "A",
   "bf": {
-   "A": 6,
-   "B": 4
+   "A": 13,
+   "B": 12
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": 10,
+   "B": -4
   },
   "poison": {
    "A": 0,
@@ -373,17 +389,18 @@
   "vs": "Rivaz of the claw",
   "errs": [],
   "manual": [],
-  "acts": 5994,
-  "casts": 9,
-  "turn": 13,
+  "acts": 297,
+  "casts": 18,
+  "turn": 18,
   "phase": "game",
+  "winner": "B",
   "bf": {
-   "A": 2,
-   "B": 7
+   "A": 1,
+   "B": 17
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": -4,
+   "B": 18
   },
   "poison": {
    "A": 0,
@@ -396,17 +413,18 @@
   "vs": "Arachne, fille d'Ungoliant",
   "errs": [],
   "manual": [],
-  "acts": 5996,
-  "casts": 16,
-  "turn": 9,
+  "acts": 340,
+  "casts": 28,
+  "turn": 17,
   "phase": "game",
+  "winner": "A",
   "bf": {
-   "A": 8,
-   "B": 4
+   "A": 13,
+   "B": 8
   },
   "life": {
-   "A": 18,
-   "B": 20
+   "A": 10,
+   "B": -2
   },
   "poison": {
    "A": 0,
@@ -419,17 +437,18 @@
   "vs": "Liesa",
   "errs": [],
   "manual": [],
-  "acts": 5999,
-  "casts": 12,
-  "turn": 8,
+  "acts": 339,
+  "casts": 31,
+  "turn": 17,
   "phase": "game",
+  "winner": "A",
   "bf": {
-   "A": 3,
-   "B": 5
+   "A": 14,
+   "B": 12
   },
   "life": {
-   "A": 21,
-   "B": 18
+   "A": 4,
+   "B": -4
   },
   "poison": {
    "A": 0,
@@ -442,17 +461,18 @@
   "vs": "Galea, Kindler of Hope",
   "errs": [],
   "manual": [],
-  "acts": 6000,
-  "casts": 7,
-  "turn": 5,
+  "acts": 251,
+  "casts": 21,
+  "turn": 13,
   "phase": "game",
+  "winner": "A",
   "bf": {
-   "A": 5,
-   "B": 2
+   "A": 11,
+   "B": 10
   },
   "life": {
    "A": 20,
-   "B": 21
+   "B": 0
   },
   "poison": {
    "A": 0,
@@ -465,20 +485,21 @@
   "vs": "Yuriko*",
   "errs": [],
   "manual": [],
-  "acts": 5999,
-  "casts": 7,
-  "turn": 6,
+  "acts": 408,
+  "casts": 35,
+  "turn": 18,
   "phase": "game",
+  "winner": "B",
   "bf": {
-   "A": 1,
-   "B": 6
+   "A": 18,
+   "B": 17
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": -4,
+   "B": 8
   },
   "poison": {
-   "A": 0,
+   "A": 1,
    "B": 0
   }
  },
@@ -488,17 +509,18 @@
   "vs": "Kadina, sorcière ondoyante - Tribal mue",
   "errs": [],
   "manual": [],
-  "acts": 6000,
-  "casts": 7,
-  "turn": 5,
+  "acts": 237,
+  "casts": 22,
+  "turn": 11,
   "phase": "game",
+  "winner": "A",
   "bf": {
-   "A": 4,
-   "B": 3
+   "A": 13,
+   "B": 8
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": 15,
+   "B": -1
   },
   "poison": {
    "A": 0,
@@ -511,17 +533,18 @@
   "vs": "Juri, maître de la Revue",
   "errs": [],
   "manual": [],
-  "acts": 6000,
-  "casts": 13,
-  "turn": 8,
+  "acts": 225,
+  "casts": 16,
+  "turn": 13,
   "phase": "game",
+  "winner": "A",
   "bf": {
-   "A": 5,
-   "B": 7
+   "A": 12,
+   "B": 5
   },
   "life": {
    "A": 20,
-   "B": 20
+   "B": -5
   },
   "poison": {
    "A": 0,
@@ -534,17 +557,18 @@
   "vs": "Coquefoyer, la Semence de monde",
   "errs": [],
   "manual": [],
-  "acts": 5994,
-  "casts": 7,
+  "acts": 246,
+  "casts": 19,
   "turn": 13,
   "phase": "game",
+  "winner": "A",
   "bf": {
-   "A": 5,
-   "B": 2
+   "A": 12,
+   "B": 7
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": 17,
+   "B": -8
   },
   "poison": {
    "A": 0,
@@ -557,17 +581,18 @@
   "vs": "Deck Murs : Arcades, the Strategist",
   "errs": [],
   "manual": [],
-  "acts": 6000,
-  "casts": 15,
-  "turn": 10,
+  "acts": 248,
+  "casts": 19,
+  "turn": 12,
   "phase": "game",
+  "winner": "B",
   "bf": {
-   "A": 5,
-   "B": 8
+   "A": 8,
+   "B": 10
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": -1,
+   "B": 15
   },
   "poison": {
    "A": 0,

@@ -25,7 +25,7 @@ function play(da,db_,turns){
   const errs=[], manual=new Set(); let acts=0, casts=0, lastCast=null;
   let curStep='', done=new Set(); let stuck=0, lastSig='';
   for(let i=0;i<6000;i++){
-    if(s.phase!=='game'||!s.turn||s.turn.n>turns) break;
+    if(s.phase!=='game'||!s.turn||s.turn.n>turns||s.players.A.lost||s.players.B.lost) break; // le moteur marque la défaite (p.lost) sans finir la partie
     if(Date.now()-T0>MAXMS){ return {errs,manual:[...manual],acts,casts,turn:s.turn?s.turn.n:null,phase:s.phase,timeout:true,bf:{A:s.players.A.zones.battlefield.length,B:s.players.B.zones.battlefield.length},life:{A:s.players.A.life,B:s.players.B.life}}; }
     const st=s.turn.n+':'+s.turn.step;
     if(st!==curStep){ curStep=st; done=new Set(); }
@@ -48,9 +48,17 @@ function play(da,db_,turns){
             try{ MT.Rules.action(s,pid,{type:'cast',id:x.id},'A'); }catch(e){ errs.push({at:st,card:x.d.name,err:e.message}); }
             if(me.zones.hand.length!==n0){ acted=true; casts++; cnt++; } }
         }
-      } else if(step==='bcombat' && s.turn.pid===pid && !s.combat){
-        const mine=me.zones.battlefield.filter(id=>{const c=s.cards[id]; return isC(s.db[c.key]||{})&&!c.tapped&&!c.sick;});
-        if(mine.length){ for(const id of mine){ try{ MT.Rules.action(s,pid,{type:'attack',id,def:'B'},'A'); }catch(e){ errs.push({at:st,card:(s.db[s.cards[id].key]||{}).name,err:e.message}); } } acted=mine.length>0; }
+      } else if(step==='attackers' && s.turn.pid===pid && s.combat && !s.combat.declared){
+        // Le moteur n'accepte les attaques qu'à l'étape « attackers », puis attend confirmAttack (sinon la partie reste bloquée là).
+        const opp=pid==='A'?'B':'A';
+        for(const id of me.zones.battlefield){ if(!MT.Rules.canAttack(s,s.cards[id])) continue;
+          try{ MT.Rules.action(s,pid,{type:'attack',id,def:opp},'A'); }catch(e){ errs.push({at:st,card:(s.db[s.cards[id].key]||{}).name,err:e.message}); } }
+        MT.Rules.action(s,pid,{type:'confirmAttack'},'A');
+        // Déclaration refusée (goad, « doit attaquer », coût d'attaque…) : on n'attaque pas, comme le bouton « Passer le tour ».
+        if(s.combat && !s.combat.declared){ s.combat.attackers={}; s.combat.pw={}; MT.Rules.action(s,pid,{type:'confirmAttack',manual:true},'A'); }
+        acted=true;
+      } else if(step==='blockers' && s.combat && (s.combat.pending||[]).length){
+        MT.Rules.action(s,s.combat.pending[0],{type:'confirmBlock'},'A'); acted=true; // défenseur : pas de bloqueurs
       }
       if(!acted) MT.Rules.action(s,pid,{type:'pass'},'A');
     }catch(e){ errs.push({at:st,card:lastCast,err:e.message}); }
@@ -59,7 +67,8 @@ function play(da,db_,turns){
     const sig=st+'|'+((s.stack||[]).length)+'|'+me.zones.hand.length+'|'+s.players[s.turn.pid].zones.battlefield.length;
     if(sig===lastSig){ if(++stuck>80){ try{ MT.Rules.action(s,(s.prio&&s.prio.pid)||s.turn.pid,{type:'pass'},'A'); }catch(e){} stuck=0; } } else { stuck=0; lastSig=sig; }
   }
-  return {errs,manual:[...manual],acts,casts,turn:s.turn?s.turn.n:null,phase:s.phase,
+  const winner=s.players.B.lost&&!s.players.A.lost?'A':s.players.A.lost&&!s.players.B.lost?'B':null;
+  return {errs,manual:[...manual],acts,casts,turn:s.turn?s.turn.n:null,phase:s.phase,winner,
     bf:{A:s.players.A.zones.battlefield.length,B:s.players.B.zones.battlefield.length},
     life:{A:s.players.A.life,B:s.players.B.life}, poison:{A:s.players.A.poison,B:s.players.B.poison}};
 }
@@ -82,9 +91,9 @@ if(ARGS.length && findDeck(ARGS[0])){
 else PAIRS=decks.map((a,i)=>[a,decks[(i+1)%decks.length]]);
 const out=[];
 for(const [a,b] of PAIRS){
-  let r; try{ r=play(a,b,22); }catch(e){ r={errs:[{err:'CRASH: '+e.message}],manual:[],casts:0}; }
+  let r; try{ r=play(a,b,TURNS); }catch(e){ r={errs:[{err:'CRASH: '+e.message}],manual:[],casts:0}; }
   out.push({deck:a.name,author:a.author,vs:b.name,...r});
-  console.log((r.errs.length?'ERR ':'ok  ')+a.name.slice(0,38)+' | sorts:'+r.casts+' tours:'+r.turn+' | erreurs:'+r.errs.length+' | ✋:'+(r.manual||[]).length+' | '+(r.life?('PV A/B '+r.life.A+'/'+r.life.B):'CRASH')+(r.errs[0]?(' | 1re: '+String(r.errs[0].err).slice(0,90)):''));
+  console.log((r.errs.length?'ERR ':'ok  ')+a.name.slice(0,38)+' | sorts:'+r.casts+' tours:'+r.turn+' | erreurs:'+r.errs.length+' | ✋:'+(r.manual||[]).length+' | '+(r.life?('PV A/B '+r.life.A+'/'+r.life.B):'CRASH')+' | gagnant: '+(r.winner?(r.winner==='A'?a.name:b.name).slice(0,24):'aucun')+(r.errs[0]?(' | 1re: '+String(r.errs[0].err).slice(0,90)):''));
 }
 fs.writeFileSync(path.join(SITE,'tests/selfplay-resultat.json'), JSON.stringify(out,null,1));
 console.log('--- total erreurs:', out.reduce((n,x)=>n+x.errs.length,0), '| total ✋ distincts:', [...new Set(out.flatMap(x=>x.manual))].length);
