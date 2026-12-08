@@ -11067,6 +11067,14 @@
     const fgDriven = sc && (i.trig.length + i.acts.length > 0
       ? i.trig.every((t) => t.fgx && fgOk(t.fgx)) && i.acts.every((a) => a.fgx && fgOk(a.fgx))
       : !!(spRef && fgOk(spRef)));
+    // Recoupement (ne fait que RETIRER des manques) : texte Oracle non rapproché de la description
+    // du script, mais tout le script est compris — déclencheurs, capacités, statiques réellement
+    // produites par le moteur, remplacements. La carte joue, ce n'est pas un manque.
+    const fgScripted = !!sc && (sc.trig.length + sc.abil.length + (sc.stat || []).length) > 0
+      && sc.trig.every((pp) => !pp.Execute || !fgWhy(sc, pp.Execute))
+      && sc.abil.every((pp, ix) => !pp.AB || /^Mana/.test(pp.AB) || !fgWhy(sc, 'A#' + ix))
+      && (sc.stat || []).every((st) => !!st.Mode && i.statics.some((x) => x.scope === 'fg:' + st.Mode))
+      && (sc.repl || []).every((rp) => !!rp.Mode && !!fgRepl(sc, rp, true));
     if (fgDriven) return out;
     if (/\b(Instant|Sorcery)\b/.test(i.type)) {
       const body = i.text.split('\n').filter((l) => !/^(When|Whenever|At)\b/i.test(l) && !/^[^:"]{1,90}:/.test(l) && !Object.keys(parseKw(l)).length && !parseRuleMods(l).length).join('\n');
@@ -11098,6 +11106,7 @@
       if (/^[^:"]{1,90}:/.test(l) || Object.keys(parseKw(l)).length || parseStatics(l).length || parseRuleMods(l).length || /^\(.*\)$/.test(l) || /^Equip\b/i.test(l)) continue;
       out.other.push(l);
     }
+    if (fgScripted) { out.manual.length = 0; out.trigUnknown.length = 0; out.other.length = 0; } // script complet : rien à signaler
     return out;
   }
 
