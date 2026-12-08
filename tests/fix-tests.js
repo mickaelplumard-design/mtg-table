@@ -5584,5 +5584,26 @@ t('Contresort : refusé si la pile ne contient qu’une capacité', () => {
   return MT.Rules.castCheck(s, 'B', md, {}).ok ? true : 'refusé alors qu’un sort est sur la pile';
 });
 
+// 380. Coût « retirez un marqueur -1/-1 de CARDNAME » (Wickerbough Elder / Doyen aux rameaux d'osier)
+t('Capacité à coût de marqueur : le -1/-1 est retiré, et refusée s’il n’y en a plus', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const id = H.add(s, 'A', k('Wickerbough Elder'), 'battlefield');
+  const c = s.cards[id];
+  s.players.A.pool = { C: 3, G: 3 };
+  const ai = (MT.Rules.info(db, c).acts || []).findIndex((a) => /destroy target/i.test(String(a.effect)));
+  if (ai < 0) return 'capacité de destruction introuvable';
+  // sans marqueur : refusée
+  c.counters = {};
+  const ko = MT.Rules.activateCheck(s, 'A', id, ai, {});
+  if (ko.ok) return 'la capacité est proposée sans marqueur -1/-1';
+  // avec un marqueur : payée et retirée
+  c.counters = { '-1/-1': 1 };
+  const okc = MT.Rules.activateCheck(s, 'A', id, ai, {});
+  if (!okc.ok) return 'refusée avec un marqueur : ' + okc.why;
+  MT.Rules.action(s, 'A', { type: 'activate', id, idx: ai });
+  if ((c.counters['-1/-1'] || 0) !== 0) return 'le marqueur -1/-1 n’a pas été retiré : ' + JSON.stringify(c.counters);
+  return (s.stack || []).length ? true : 'la capacité n’est pas allée sur la pile';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

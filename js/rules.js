@@ -10600,6 +10600,15 @@
   }
 
   // Vérifie qu'une capacité activée peut être activée maintenant. opts: {x, force, free}
+  // Coût « Remove a -1/-1 counter from CARDNAME » (Doyen aux rameaux d'osier) : lu sur le texte du coût
+  function ctrCostOf(cost) {
+    const m = /remove (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) ([a-z0-9]+(?:\/[a-z0-9]+)?|[+-]\d+\/[+-]\d+) counters? from (?:CARDNAME|this (?:creature|permanent|artifact|enchantment|land))\b/i.exec(String(cost || ''));
+    if (!m) return null;
+    const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+    const n = /^\d+$/.test(m[1]) ? +m[1] : NUM[m[1].toLowerCase()] || 0;
+    if (!n) return null;
+    return { k: m[2].includes('/') ? m[2] : m[2].toLowerCase(), n };
+  }
   function activateCheck(s, pid, id, idx, opts) {
     { // Lagomos : « Activate only if five or more creatures died this turn »
       const ab0 = info(s.db, s.cards[id]).acts && info(s.db, s.cards[id]).acts[idx];
@@ -10638,6 +10647,9 @@
     const ab = ab0; if (!ab) return { ok: false, why: 'Capacité inconnue.' };
     if (zn === 'battlefield' && /\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost + ' ' + ab.effect)) return { ok: false, why: 'Cette capacité s’active depuis le cimetière.' };
     if (zn === 'battlefield' && (c.detained || fgStat(s, 'CantBeActivated', { card: c, pid, manaAct: !!ab.mana }))) return { ok: false, why: c.detained ? '§0 est détenu(e) : ses capacités ne peuvent pas être activées.' : 'Les capacités de §0 ne peuvent pas être activées.' };
+    { const cc0 = ctrCostOf(ab.cost); // « retirez un marqueur -1/-1 de CARDNAME » (coût)
+      if (cc0 && !opts.force && ((c.counters || {})[cc0.k] || 0) < cc0.n)
+        return { ok: false, why: `Il faut ${cc0.n} marqueur(s) ${cc0.k} sur §0 pour cette capacité.` }; }
     if (ab.sacSelf && fgStat(s, 'CantSacrifice', { card: c, cost: true })) return { ok: false, why: '§0 ne peut pas être sacrifié(e).' };
     // « Unattach an Equipment from CARDNAME » : il faut un équipement attaché
     if (/unattach an equipment/i.test(ab.cost || '') && !bfCards(s).some((o) => o.attachedTo === id && /\bEquipment\b/.test(info(s.db, o).type || '')))
@@ -10917,6 +10929,11 @@
           tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id) };
         if (chk.plan) paid = execPay(s, pid, chk.plan);
         if (ab.tap) tapSet(s, c, true);
+        { const cc1 = ctrCostOf(ab.cost); // coût en marqueurs : on les retire vraiment
+          if (cc1) { const cur1 = (c.counters || {})[cc1.k] || 0; const rm1 = Math.min(cur1, cc1.n);
+            if (rm1) { c.counters[cc1.k] = cur1 - rm1; if (!c.counters[cc1.k]) delete c.counters[cc1.k];
+              fire(s, 'F:CounterRemoved', { card: c, ctr: cc1.k, dmg: rm1 });
+              L(s, pid, `§0 : ${rm1} marqueur(s) ${cc1.k} retiré(s) (coût).`, [c.key], 'sys'); } } }
         if (ab.payLife) { loseLife(s, pid, ab.payLife); paidLife(s, pid, ab.payLife); paid.push(ab.payLife + ' PV payés'); }
         if (ab.loyalty !== undefined || ab.loyX) { c.counters['loyauté'] = (c.counters['loyauté'] || 0) + loyD; c.loyN = c.loyTurn === t.n ? (c.loyN || 1) + 1 : 1; c.loyTurn = t.n; fire(s, 'loyaltyAct', { card: c, pid }); }
         // « Choose a color. Add … of that color equal to your devotion / for each charge counter » (Nykthos, Queen's Diamond…)
