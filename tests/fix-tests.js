@@ -4984,5 +4984,31 @@ t('Shay Cormac : hexproof, indestructible, protection, shroud et ward retirés',
   return manquants.length === 0 ? true : 'non retiré(s) : ' + manquants.join(', ');
 });
 
+// 348. Agitator Ant : chaque joueur choisit une de ses créatures, deux +1/+1 puis provocation
+t('Agitator Ant : un choix par joueur, marqueurs et provocation', () => {
+  const s = H.game(db);
+  s.turn = { pid: 'A', n: 2, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  const ant = H.add(s, 'A', k('Agitator Ant'), 'battlefield');
+  const a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:Phase', { pid: 'A', step: 'end' });
+  let guard = 0;
+  while (guard++ < 20) {
+    if ((s.choices || []).length) {
+      for (const ch of s.choices.slice()) {
+        const it0 = (ch.items || []).find((i) => i.v !== 'none');
+        MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: it0 ? [it0.v] : [] }, ch.pid);
+      }
+      continue;
+    }
+    if ((s.stack || []).length) { MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); continue; }
+    break;
+  }
+  const ca = (s.cards[ant].counters || {})['+1/+1'], cb = (s.cards[b1].counters || {})['+1/+1'];
+  if (ca !== 2 || cb !== 2) return `marqueurs : Ant=${ca}, Hill Giant=${cb} (2 et 2 attendus)`;
+  if (!(s.cards[ant].goads || []).length || !(s.cards[b1].goads || []).length) return 'les créatures choisies ne sont pas provoquées';
+  return (s.cards[a1].counters || {})['+1/+1'] === undefined ? true : 'une créature non choisie a reçu des marqueurs';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

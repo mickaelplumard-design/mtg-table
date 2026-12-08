@@ -27,18 +27,6 @@
   ]
  },
  {
-  "key": "cad09970-14c8-4d80-82fe-6c855efb0191",
-  "name": "Bloodsoaked Champion",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [capacité] activate only if you attacked this turn"
-  ]
- },
- {
   "key": "e40c66cf-0a4a-4833-98bf-c685d35b9309",
   "name": "Bounty Board",
   "decks": 1,
@@ -96,18 +84,6 @@
   "forge": true,
   "bad": [
    "M [déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it"
-  ]
- },
- {
-  "key": "e5762815-5fc3-4ae7-abee-69f27c5e4e90",
-  "name": "Cult Conscript",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [capacité] activate only if a non-Skeleton creature died under your control this turn"
   ]
  },
  {
@@ -274,18 +250,6 @@
   ]
  },
  {
-  "key": "38a55562-1e2d-4240-9454-219a4a25d38d",
-  "name": "Lord Windgrace",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [capacité] destroy up to six target nonland permanents"
-  ]
- },
- {
   "key": "1e8d9d0c-185b-4149-9ec9-74a2f2fe8764",
   "name": "Mathas, Fiend Seeker",
   "decks": 1,
@@ -377,18 +341,6 @@
   ]
  },
  {
-  "key": "3cbed112-9f2b-46b4-a9c3-bfd8a6856f79",
-  "name": "Printlifter Ooze",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] the token enters with 0 +1/+1 counters on it"
-  ]
- },
- {
   "key": "f58a5f8b-254c-4206-bdbe-55a23798ed2d",
   "name": "Raphael's Technique",
   "decks": 1,
@@ -399,30 +351,6 @@
   "bad": [
    "M sneak {2}{R}",
    "M each player may discard their hand"
-  ]
- },
- {
-  "key": "c0dda0d0-1fae-4777-ba86-9fe7990bf3a8",
-  "name": "Secrets of the Golden City",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M draw three cards instead"
-  ]
- },
- {
-  "key": "95892392-2ed3-4c1a-bbaa-4083f526769c",
-  "name": "Shay Cormac",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [capacité] permanents your opponents control lose hexproof, indestructible, protection, shroud, and ward until end of turn"
   ]
  },
  {
@@ -448,18 +376,6 @@
   "forge": true,
   "bad": [
    "O Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
-  ]
- },
- {
-  "key": "89c3c81b-8960-4f79-b2ec-f13560058071",
-  "name": "The Master of Lake-town",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] draw a card for each graveyard with seven or more cards in it"
   ]
  },
  {

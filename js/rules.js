@@ -3475,7 +3475,7 @@
   const FG_API = {
     Draw: ['NumCards', 'NumCardsDesc'], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
-    PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum'],
+    PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed'],
@@ -3502,7 +3502,7 @@
     FlipCoin: ['WinSubAbility', 'LoseSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard'],
-    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
+    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'Defined'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional'], RemoveFromCombat: [], Goad: [],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
@@ -4218,6 +4218,7 @@
             break;
           }
           const list = api === 'PutCounterAll' ? all(p.ValidCards) : cards('Self').filter(onBf);
+          if (p.RememberPut === 'True' && api === 'PutCounterAll') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
           // « CounterType$ EachFromSource | EachFromSource$ TriggeredCardLKICopy » (The Ozolith) :
           // on reprend chaque type de marqueur que la carte du déclencheur avait en quittant le champ
           if (p.CounterType === 'EachFromSource') {
@@ -4856,6 +4857,20 @@
           break;
         }
         case 'ChooseCard': {
+          // « each player may put two +1/+1 counters on a creature they control » (Agitator Ant) :
+          // un choix par joueur, chacun parmi SES permanents, puis la suite une seule fois
+          if (p.Defined === 'Player') {
+            const opened = fgWait(s, living(s), (q, then) => {
+              const cands = bfCards(s).filter((c) => fgValid(s, me, p.Choices || 'Card', { card: c }) && (p.ControlledByPlayer !== 'Chooser' || c.ctrl === q));
+              if (!cands.length) return;
+              const items = cands.map((c) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + ' (' + pn(s, q) + ')' }));
+              if (p.MinAmount === '0') items.push({ v: 'none', label: 'Non' });
+              addMulti(s, q, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis une carte'}`, items,
+                { op: 'fgCard', n: 1, mand: p.Mandatory === 'True', mem: false, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: null, g: then && then.op === 'fgRest' ? then.g : null }, it.key);
+            }, { it, ref: p.SubAbility || null, srcId: me.id, mem: true, lki: ctx.lki, ti: ctx.ti, last: ctx.last });
+            if (opened) return;
+            break;
+          }
           const zn = ZN[p.ChoiceZone || 'Battlefield'];
           const who0 = /Triggered(Player|Activator|Target)/.test(String(p.Defined || '')) ? (it.ctxPid || (players('You')[0] || ctrl)) : (players('You')[0] || ctrl);
           const chooser = p.Defined ? who0 : (players('You')[0] || ctrl);
@@ -8526,12 +8541,13 @@
       const fe = me && fgEntry(s, o.it); if (o.rest2 && fe) forgeRun(s, o.it, fe.sc, o.rest2, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return; }
     if (o.op === 'fgCard') { // ChooseCard : cartes choisies (complétées si obligatoire), puis suite de la chaîne
-      const pick = values.filter((x) => ch.items.some((y) => y.v === x)).slice(0, o.n);
+      const pick = values.filter((x) => x !== 'none' && ch.items.some((y) => y.v === x)).slice(0, o.n);
       if (o.mand) for (const y of ch.items) if (pick.length < Math.min(o.n, ch.items.length) && !pick.includes(y.v)) pick.push(y.v);
-      const me = s.cards[o.srcId]; if (!me) return; me.chosenCards = pick; if (o.mem) me.fgMem = (me.fgMem || []).concat(pick);
+      const me = s.cards[o.srcId]; if (!me) return; me.chosenCards = o.g ? (me.chosenCards || []).concat(pick) : pick; if (o.mem) me.fgMem = (me.fgMem || []).concat(pick);
       if (o.untap) for (const x of pick) { const c = s.cards[x]; if (c && zoneOf(s, x) === 'battlefield') { tapSet(s, c, false); L(s, ch.pid, `§0 est dégagé(e).`, [c.key]); } }
       if (o.up) for (const x of pick) { const c = s.cards[x]; if (c && c.faceDown) { c.faceDown = false; c.cloaked = false; c.manifested = false; L(s, ch.pid, `§0 est retourné(e) face visible.`, [c.key]); MT.Rules.onFaceUp(s, c, c.ctrl); } }
       if (pick.length && !o.up) L(s, ch.pid, `${pn(s, ch.pid)} choisit ${pick.map((_, j) => '§' + j).join(', ')}.`, pick.map((x) => s.cards[x].key));
+      if (o.g) fgDone(s, o.g, pick);
       const fe = fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return;
     }

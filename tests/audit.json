@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1868,
+  "okInDecks": 1869,
   "pct": 98.1,
   "uniq": 1220,
-  "uniqOk": 1183,
+  "uniqOk": 1184,
   "pctUniq": 97,
-  "issues": 68
+  "issues": 66
  },
  "decks": [
   {
@@ -81,14 +81,6 @@
      "bad": [
       "M sneak {2}{R}",
       "M each player may discard their hand"
-     ]
-    },
-    {
-     "name": "Agitator Ant",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] each player may put two +1/+1 counters on a creature they control",
-      "M [déclencheur] goad each creature that had counters put on it this way"
      ]
     },
     {
