@@ -3450,7 +3450,7 @@
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed'],
     ChangeZone: ['OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered'],
-    Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid'],
+    Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'RememberFound', 'MinTotalCMC', 'RememberRevealed',
@@ -3484,7 +3484,7 @@
     DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: [], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional'], ControlSpell: ['Mode', 'TargetType'],
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum'],
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
-    Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount'],
+    Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana'],
   };
   const FG_DEF = /^(RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredDefendingPlayer|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).split('.!')).every((y) => FG_DEF.test(y.trim())); // « Remembered.!ChosenCard » (jamais les filtres Valid)
@@ -3586,6 +3586,7 @@
     if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
     if (base === 'Revealed$CardPower') return true;
+    { const m = base.match(/^Remembered\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Seasoned Pyromancer
     { const m = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
@@ -3650,6 +3651,7 @@
     else if (base === 'Count$CardNumAttacksThisTurn') n = (me && s.turn && me.atkTurn === s.turn.n) ? (me.atkC || 0) : 0; // Moraug
     else if (base === 'Count$RememberedNumber') n = (me && me.fgSv && me.fgSv.RememberedNumber) || 0; // « RememberAmount$ True »
     else if (base === 'Count$RememberedSize' || base === 'Remembered$Amount') n = ((me && me.fgMem) || []).length;
+    else if ((mm = base.match(/^Remembered\$Valid (.+)$/))) n = ((me && me.fgMem) || []).filter((id) => s.cards[id] && fgValid(s, me, mm[1], { card: s.cards[id] })).length;
     else if (base === 'Count$YourLifeTotal') n = s.players[you] ? s.players[you].life : 0;
     else if ((mm = base.match(/^Count\$InYour(Hand|Yard|Library)$/))) n = s.players[you] ? s.players[you].zones[{ Hand: 'hand', Yard: 'graveyard', Library: 'library' }[mm[1]]].length : 0;
     else if (base === 'PlayerCountPlayers$Amount') n = living(s).length;
@@ -4227,6 +4229,13 @@
               continue; }
             if (p.Mode === 'Random') randomDiscard(s, q, n);
             else if (p.Mode === 'Hand') { for (const id of s.players[q].zones.hand.slice()) { const c = s.cards[id]; St().moveCard(s, q, id, { zone: 'graveyard' }, true); fire(s, 'oppdiscard', { pid: q, card: c }); } L(s, q, `${pn(s, q)} défausse sa main (§0).`, [me.key]); }
+            else if (p.AnyNumber === 'True') { // « you may discard any number of cards » (Neheb)
+              const hand = s.players[q].zones.hand.slice().filter((id) => s.cards[id] && (!p.DiscardValid || fgValid(s, me, p.DiscardValid, { card: s.cards[id] })));
+              const items = hand.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: false }));
+              if (!hand.length) { L(s, q, `${pn(s, q)} n’a aucune carte à défausser.`, [me.key], 'sys'); if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki, ti: ctx.ti }); continue; }
+              if (fgWait(s, [q], (q2, then) => addMulti(s, q2, `${St().cardName(s, me)} : défausse autant de cartes que tu veux (${hand.length} en main)`, items.map((x) => Object.assign({}, x)), { op: 'anyDiscard', then: then || null, srcId: me.id }, me.key),
+                { it, ref: p.SubAbility || null, srcId: me.id, lki: ctx.lki, ti: ctx.ti, mem: !!p.RememberDiscarded })) return;
+            }
             else if (p.SubAbility || p.RememberDiscarded) { if (fgWait(s, [q], (q2, then) => addChoice(s, q2, 'discard', n, null, `effet de ${St().cardName(s, me)}`, then), { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: ctx.last, mem: !!p.RememberDiscarded })) return; }
             else addChoice(s, q, 'discard', n, null, `effet de ${St().cardName(s, me)}`);
             if (p.RememberDiscarded && p.Mode) me.fgMem = (me.fgMem || []).concat(s.players[q].zones.graveyard.filter((id) => !before.includes(id)));
@@ -5061,6 +5070,7 @@
           break;
         }
         case 'Mana': {
+          if (p.PersistentMana === 'True' && s.turn) s.players[ctrl].keepMana = s.turn.n; // le mana reste jusqu'à la fin du tour (Neheb, Klauth)
           const n = p.Amount ? amt('Amount') : 1;
           const cmb = String(p.Produced).match(/^Combo ([WUBRG](?: [WUBRG])+)$/); // « Add {R} or {G} »
           const txt = cmb ? Array(n).fill('Add ' + cmb[1].split(' ').map((x) => '{' + x + '}').join(' or ') + '.').join(' ') : /Any/.test(p.Produced) ? Array(n).fill('Add one mana of any color.').join(' ') : 'Add ' + Array(n).fill(String(p.Produced).split(' ').map((x) => '{' + x + '}').join('')).join('') + '.';
@@ -8312,6 +8322,13 @@
       return;
     }
     const o = ch.op || {};
+    if (o.op === 'anyDiscard') { // « discard any number of cards » : 0 à N cartes
+      const ids = (values || []).filter((v) => s.cards[v] && (St().locate(s, v) || {}).zone === 'hand');
+      for (const id of ids) { const cc = s.cards[id]; St().moveCard(s, ch.pid, id, { zone: 'graveyard' }, true); L(s, ch.pid, `${pn(s, ch.pid)} défausse §0.`, [cc.key]); fire(s, 'oppdiscard', { pid: ch.pid, card: cc }); }
+      if (!ids.length) L(s, ch.pid, `${pn(s, ch.pid)} ne défausse aucune carte.`, [], 'sys');
+      if (o.then && o.then.op === 'fgRest') fgDone(s, o.then.g, ids);
+      return;
+    }
     if (o.op === 'piles') { // Liliana of the Veil : deux piles, puis le joueur sacrifie celle qu'il choisit
       const who = o.who || ch.pid;
       const p1 = (values || []).filter((v) => s.cards[v] && zoneOf(s, v) === 'battlefield');

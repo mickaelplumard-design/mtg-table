@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1850,
-  "pct": 97.1,
+  "okInDecks": 1852,
+  "pct": 97.2,
   "uniq": 1220,
-  "uniqOk": 1165,
-  "pctUniq": 95.5,
-  "issues": 89
+  "uniqOk": 1167,
+  "pctUniq": 95.7,
+  "issues": 87
  },
  "decks": [
   {
@@ -118,13 +118,6 @@
      "n": 1,
      "bad": [
       "M [déclencheur] until end of combat, you don't lose this mana as steps end"
-     ]
-    },
-    {
-     "name": "Neheb, Dreadhorde Champion",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] discard any number of cards"
      ]
     },
     {
@@ -546,13 +539,6 @@
      "n": 1,
      "bad": [
       "M [capacité] activate only if a non-Skeleton creature died under your control this turn"
-     ]
-    },
-    {
-     "name": "Seasoned Pyromancer",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] for each nonland card discarded this way, create a 1/1 red Elemental creature token"
      ]
     }
    ]

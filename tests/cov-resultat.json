@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1850,
-  "pct": 97.1,
+  "okInDecks": 1852,
+  "pct": 97.2,
   "uniq": 1220,
-  "uniqOk": 1165,
-  "pctUniq": 95.5,
-  "issues": 89
+  "uniqOk": 1167,
+  "pctUniq": 95.7,
+  "issues": 87
  },
  "list": [
   {
@@ -177,13 +177,6 @@
    "cards": "Avatar Roku, Firebender",
    "nCards": 1,
    "ex": "M [déclencheur] until end of combat, you don't lose this mana as steps end"
-  },
-  {
-   "k": "M [déclencheur] discard any number of cards",
-   "decks": 1,
-   "cards": "Neheb, Dreadhorde Champion",
-   "nCards": 1,
-   "ex": "M [déclencheur] discard any number of cards"
   },
   {
    "k": "M each player secretly chooses a number N or greater",
@@ -618,13 +611,6 @@
    "cards": "Cult Conscript",
    "nCards": 1,
    "ex": "M [capacité] activate only if a non-Skeleton creature died under your control this turn"
-  },
-  {
-   "k": "M [déclencheur] for each nonland card discarded this way, create a N/N red Elemental creature token",
-   "decks": 1,
-   "cards": "Seasoned Pyromancer",
-   "nCards": 1,
-   "ex": "M [déclencheur] for each nonland card discarded this way, create a 1/1 red Elemental creature token"
   },
   {
    "k": "M [capacité] destroy up to N target nonland permanents",

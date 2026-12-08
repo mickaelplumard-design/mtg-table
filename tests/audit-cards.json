@@ -117,16 +117,6 @@
  },
  {
   "deck": "Kratos God Of War",
-  "name": "Neheb, Dreadhorde Champion",
-  "nfrag": 1,
-  "cats": [],
-  "choix": true,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] discard any number of cards"
- },
- {
-  "deck": "Kratos God Of War",
   "name": "Wheel of Misfortune",
   "nfrag": 4,
   "cats": [],
@@ -555,16 +545,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [capacité] activate only if a non-Skeleton creature died under your "
- },
- {
-  "deck": "Juri, maître de la Revue",
-  "name": "Seasoned Pyromancer",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] for each nonland card discarded this way, create a 1/1"
  },
  {
   "deck": "Coquefoyer, la Semence de monde",

@@ -4665,5 +4665,34 @@ t('Screaming Nemesis : renvoi des blessures et « ne peut plus gagner de PV »',
   return s.players.B.life === before ? true : 'Bob a gagné des PV malgré l’interdiction';
 });
 
+// 324. Neheb, Dreadhorde Champion : défausser autant de cartes qu'on veut → pioche et mana persistants
+t('Neheb : défausse libre, pioche autant et mana qui reste', () => {
+  const s = H.game(db); H.yes = true;
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Forest'), 'library');
+  const ne = H.add(s, 'A', k('Neheb, Dreadhorde Champion'), 'battlefield');
+  const d1 = H.add(s, 'A', k('Grizzly Bears'), 'hand'), d2 = H.add(s, 'A', k('Hill Giant'), 'hand');
+  H.add(s, 'A', k('Forest'), 'hand');
+  H.multiValues = [d1, d2];
+  s.combat = { attackers: { [ne]: 'B' }, pw: {}, blockers: {}, declared: true }; s.cards[ne].atkTurn = s.turn.n;
+  MT.Rules._combatDamage(s, false); H.resolve(s); H.multiValues = null;
+  if (s.players.A.zones.graveyard.length < 2) return 'les cartes ne sont pas défaussées';
+  if (s.players.A.zones.hand.length !== 3) return 'main de A = ' + s.players.A.zones.hand.length + ' (3 attendues : 1 gardée + 2 piochées)';
+  if ((s.players.A.pool || {}).R !== 2) return 'mana R = ' + ((s.players.A.pool || {}).R || 0) + ' (2 attendus)';
+  return s.players.A.keepMana === s.turn.n ? true : 'le mana ne reste pas jusqu’à la fin du tour';
+});
+
+// 325. Seasoned Pyromancer : jetons uniquement pour les cartes non-terrain défaussées
+t('Seasoned Pyromancer : un jeton par carte non-terrain défaussée', () => {
+  const s = H.game(db); H.yes = true;
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Forest'), 'library');
+  H.add(s, 'A', k('Forest'), 'hand'); H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const py = H.add(s, 'A', k('Seasoned Pyromancer'), 'hand');
+  s.players.A.pool = { R: 2, C: 1 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: py }, 'A'); H.resolve(s);
+  const tok = s.players.A.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].token && /Elemental/.test(s.cards[id].key + (s.db[s.cards[id].key] || {}).name || ''));
+  const named = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token);
+  return named.length === 1 ? true : named.length + ' jeton(s) créé(s) au lieu de 1';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
