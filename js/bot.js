@@ -100,8 +100,7 @@
     // un sort sur la pile peut etre une cible legitime (contresort)
     for (const x of (s.stack || [])) {
       if (x.sid === it.sid) continue;
-      if (x.cardId) cands.push({ id: x.cardId });
-      cands.push({ sid: x.sid });
+      cands.push({ sid: x.sid, id: x.cardId }); // un contresort a besoin du sid de l'objet de pile
     }
     for (const q of (s.order || [])) {
       const P = s.players[q]; if (!P) continue;
