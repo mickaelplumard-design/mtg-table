@@ -102,7 +102,9 @@
       if (x.sid === it.sid) continue;
       cands.push({ sid: x.sid, id: x.cardId }); // un contresort a besoin du sid de l'objet de pile
     }
-    for (const q of (s.order || [])) {
+    // si l'effet vise un SORT, on ne propose que des objets de pile (evite les cibles illegales)
+    const spellOnly = /\bspell\b/i.test(String(it.text || ''));
+    if (!spellOnly) for (const q of (s.order || [])) {
       const P = s.players[q]; if (!P) continue;
       for (const id of (P.zones.battlefield || [])) cands.push({ id });
       cands.push({ pid: q });

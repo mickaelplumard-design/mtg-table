@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5169,
- "bad": 1449,
+ "ok": 5170,
+ "bad": 1448,
  "noforge": 0,
  "causes": {
   "airbend up to one other target creature or spell": {
@@ -6300,10 +6300,6 @@
    "cards": 1,
    "decks": 1
   },
-  "your opponents can't cast spells this turn": {
-   "cards": 1,
-   "decks": 10
-  },
   "put a +N/+N counter on each of up to X target creatures you control": {
    "cards": 1,
    "decks": 1
@@ -8257,13 +8253,6 @@
    "iss": [
     "target creature you control deals N damage to each other creature",
     "each opponent"
-   ]
-  },
-  {
-   "name": "Silence",
-   "n": 10,
-   "iss": [
-    "your opponents can't cast spells this turn"
    ]
   },
   {
