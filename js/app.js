@@ -780,11 +780,53 @@
     if (selBlocker === id || (targeting && targeting.list.some((x) => x.id === id))) cls.push('sel');
     const onlySpell = !!(targeting && targeting.onlySpell);
     if (targeting && where === 'bf' && !onlySpell) cls.push('targetable'); // « copier un sort éphémère/rituel » : pas les permanents
+    // Terrains engagés : empilés contre le bord gauche du plateau, inclinés et superposés
+    // (on ne voit que le haut de chaque carte), séparés des terrains encore disponibles.
+    const isLandCard = (x) => x && /(^|\s)Land(\s|$)/.test(String((DB[x.key] || {}).type || ''));
+    let stack = -1;
+    if (where === 'bf' && c.tapped && d && isLandCard(c) && !c.faceDown) {
+      let cre = false; try { cre = R().isCreature(DB, c); } catch (e) { cre = false; }
+      if (!cre) {
+        stack = 0;
+        for (const xid of ((V.players[c.ctrl] || { zones: {} }).zones.battlefield || [])) {
+          if (xid === id) break; // rang dans la zone : stable, sinon toutes les cartes reçoivent le même décalage
+          const xc = V.cards[xid]; if (!xc || !xc.tapped || !isLandCard(xc) || xc.faceDown) continue;
+          let cr2 = false; try { cr2 = R().isCreature(DB, xc); } catch (e) { cr2 = false; }
+          if (!cr2) stack++;
+        }
+        cls.push('stacked');
+      }
+    }
+    // Infobulle de la carte en jeu : marqueurs réellement posés + explication des mots-clés
+    // (le survol suffit, sans ouvrir de panneau)
+    let ttl = '';
+    if (where === 'bf' && d && !c.faceDown && !c.hidden) {
+      const bits = [], ct = c.counters || {};
+      const plus = Number(ct['+1/+1'] || 0), minus = Number(ct['-1/-1'] || 0);
+      if (plus) bits.push(`marqueurs +1/+1 : ${plus}`);
+      if (minus) bits.push(`marqueurs -1/-1 : ${minus}`);
+      for (const k in ct) if (k !== '+1/+1' && k !== '-1/-1' && ct[k]) bits.push(`marqueur ${k} : ${ct[k]}`);
+      if (c.damage) bits.push(`blessures marquées : ${c.damage}`);
+      const kwl = (MT.LEX_MATCH ? MT.LEX_MATCH(d.text || '', d.textFr || '', 6) : []).filter((e) => e.cat !== 'concept');
+      if (bits.length || kwl.length || c.tapped) {
+        if (kwl.length) bits.push(kwl.map((e) => `${e.fr} : ${e.desc}`).join(' · '));
+        ttl = `${d.nameFr || d.name}${c.tapped ? ' (engagée)' : ''}${bits.length ? ' — ' + bits.join(' · ') : ''}`;
+      }
+    }
     let style = '';
     if (where === 'bf') {
       const pos = bfPos(c, id);
       if (pos.combat) cls.push('in-combat');
-      style = `left:${(pos.x * 100).toFixed(2)}%;top:${bfTop(pos.ly, !extra || extra.mine !== false)};z-index:${pos.combat ? 200 : (extra && extra.z) || 1}`;
+      const mine = !extra || extra.mine !== false;
+      const sx = stack >= 0 ? 0.008 : pos.x;
+      const sz = pos.combat ? 200 : (stack >= 0 ? 2 + stack : ((extra && extra.z) || 1));
+      // pile de gauche : chaque carte remonte de 22 px pour laisser voir son haut, la dernière au-dessus
+      // pile ancrée au coin « arrière » du plateau (bas pour moi, haut pour l'adversaire), elle
+      // remonte/descend de 20 px par carte pour laisser voir le haut de chacune
+      const top = stack < 0 ? bfTop(pos.ly, mine)
+        : mine ? `calc(100% - var(--cw) * 1.396 - 6px - ${(stack * 20).toFixed(0)}px)`
+               : `calc(6px + ${(stack * 20).toFixed(0)}px)`;
+      style = `left:${(sx * 100).toFixed(2)}%;top:${top};z-index:${sz}`;
     }
     let pt = '';
     // Carte face cachée sur le champ de bataille : toujours 2/2 (+ effets continus), quoi qu'en dise la vue
@@ -826,9 +868,11 @@
       const g = Math.max(0, +m[1] + adj);
       return '{' + g + '}' + String(cost).replace(/\{\d+\}/, '');
     };
+    let costb = '';
     if ((where === 'hand' || where === 'pile') && d && d.cost) {
       const ec = effCost(d.cost);
-      tag += `<span class="costbadge" title="${ec !== d.cost ? 'Coût réel ' + esc(ec) + ' (imprimé ' + esc(d.cost) + ')' : 'Coût ' + esc(d.cost)}">${costDots(ec)}</span>`;
+      costb = `<span class="costbadge" title="${ec !== d.cost ? 'Coût réel ' + esc(ec) + ' (imprimé ' + esc(d.cost) + ')' : 'Coût ' + esc(d.cost)}">${costDots(ec)}</span>`;
+      tag += costb;
     }
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || (where === 'hand' && canCycle(id)))) cls.push('playable');
     // Surbrillance : carte face cachée sous mon contrôle que je peux retourner face visible
@@ -853,14 +897,15 @@
     // Commandant dans la zone de commandement : taxe affichée (+2 par lancement précédent)
     let pileTag = '';
     if (where === 'pile' && d && V.players[c.owner] && (V.players[c.owner].zones.command || []).includes(id) && (c.isCmd || R().isCreature(DB, c))) {
-      pileTag = `<span class="cmd-tax ${c.casts ? 'on' : ''}" title="Taxe de commandant : +2 par lancement depuis la zone de commandement">${c.casts ? 'Taxe +' + 2 * c.casts : 'Taxe 0'}</span>`;
+      // le badge de coût est construit plus haut pour 'pile' mais la ligne de retour ne rend, en pile, que pileTag : on le reprend ici
+      pileTag = costb + `<span class="cmd-tax ${c.casts ? 'on' : ''}" title="Taxe de commandant : +2 par lancement depuis la zone de commandement">${c.casts ? 'Taxe +' + 2 * c.casts : 'Taxe 0'}</span>`;
       if (cls.includes('playable')) cls.push('cmd-ok');
     }
     if (where === 'bf' && myChoice() && (myChoice().kind === 'sacrifice' || myChoice().kind === 'bounce') && c.ctrl === PID) cls.push('targetable');
     // Station : la créature à engager se choisit directement sur le plateau
     if (where === 'bf' && myChoice() && myChoice().op && myChoice().op.op === 'station' && (myChoice().options || []).includes(id)) cls.push('targetable');
     if (where === 'hand' && myChoice() && (myChoice().kind === 'discard' || /[|]disc$/.test(myChoice().filter || ''))) cls.push('targetable');
-    return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''} style="${style}">${faceHTML(where === 'alt' && (altOf(id) || { ways: [] }).ways.some((w) => w.back) ? Object.assign({}, c, { back: true }) : c, d)}${where === 'bf' ? (fdCard ? '' : countersHTML(c)) + pt + tag : ((where === 'alt' || where === 'hand') ? tag : pileTag)}${(extra && extra.inner) || ''}</div>`;
+    return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''}${ttl ? ` title="${esc(ttl)}"` : ''} style="${style}">${faceHTML(where === 'alt' && (altOf(id) || { ways: [] }).ways.some((w) => w.back) ? Object.assign({}, c, { back: true }) : c, d)}${where === 'bf' ? (fdCard ? '' : countersHTML(c)) + pt + tag : ((where === 'alt' || where === 'hand') ? tag : pileTag)}${(extra && extra.inner) || ''}</div>`;
   }
 
   // Marqueurs du joueur : affichés seulement s'il en a (clic : +1, clic droit : −1) ; « ＋ » pour en ajouter
@@ -1771,9 +1816,26 @@
     $('#preview').innerHTML = `${img ? `<img src="${esc(img)}" alt="">` : ''}
       <div class="pname">${esc(d.nameFr || d.name)}${d.nameFr && d.nameFr !== d.name ? ` <span class="muted">(${esc(d.name)})</span>` : ''}</div>
       ${d.imgBack ? `<button class="small" id="flipPrev">Voir l’autre face</button>` : ''}${trBtn}
-      <div class="ptext">${showTr ? esc(d.typeFr || d.type || '') + '\n' + esc(tr.x) : esc(d.typeFr || d.type || '') + '\n' + esc(d.textFr || d.text || '')}</div>${autoInfo(key, back)}`;
+      <div class="ptext">${showTr ? esc(d.typeFr || d.type || '') + '\n' + esc(tr.x) : esc(d.typeFr || d.type || '') + '\n' + esc(d.textFr || d.text || '')}</div>${markersInfo(key)}${autoInfo(key, back)}`;
     const b = $('#flipPrev'); if (b) b.onclick = () => showPreview(key, !previewBack, owner);
     const t = $('#trToggle'); if (t) t.onclick = () => { LS.set('mt.trLang2', trLang() === 'fr' ? 'en' : 'fr'); previewKey = null; showPreview(key, back, owner); };
+  }
+  // Marqueurs du permanent survolé : ce qui est réellement posé sur la carte (les +1/+1 et -1/-1
+  // s'annulent d'après la règle 122.3, donc un seul des deux apparaît normalement)
+  function markersInfo(key) {
+    if (!hoverId || !V || !V.cards || !V.cards[hoverId]) return '';
+    const c = V.cards[hoverId]; if (!c || c.key !== key) return '';
+    const onBf = Object.keys(V.players || {}).some((q) => ((V.players[q].zones || {}).battlefield || []).includes(hoverId));
+    if (!onBf) return '';
+    const rows = [], ct = c.counters || {};
+    const plus = Number(ct['+1/+1'] || 0), minus = Number(ct['-1/-1'] || 0);
+    if (plus) rows.push(`<b>+${plus}/+${plus}</b> — marqueur(s) +1/+1`);
+    if (minus) rows.push(`<b>−${minus}/−${minus}</b> — marqueur(s) −1/−1`);
+    for (const k in ct) if (k !== '+1/+1' && k !== '-1/-1' && ct[k]) rows.push(`<b>${esc(k)} ${ct[k]}</b>`);
+    if (c.damage) rows.push(`<b>💥 ${c.damage}</b> — blessures marquées`);
+    try { if (R().isCreature(DB, c)) { const r = R().pt(shim(), c); rows.push(`Force / endurance : <b>${r.p}/${r.t}</b>`); } } catch (e) { /* ignore */ }
+    if (!rows.length) return '';
+    return `<div class="kwgloss mk"><b class="t">Marqueurs</b>${rows.map((x) => `<div>${x}</div>`).join('')}</div>`;
   }
   function autoInfo(key, back) {
     const i = R().info(DB, { key, back, counters: {} });

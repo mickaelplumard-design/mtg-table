@@ -276,7 +276,8 @@
       if (MT.LEX_GUARD[fr] && !MT.LEX_GUARD[fr](enText, frText)) continue;
       if (cat === 'concept' && !MT.LEX_CONCEPT_OK.has(String(en).toLowerCase())) continue;
       let ok = false;
-      for (const x of String(en).split(' / ')) if (hit(x.trim(), enText)) { ok = true; break; }
+      const enBare = String(enText || '').replace(/\([^)]*\)/g, ' ');
+      for (const x of String(en).split(' / ')) if (hit(x.trim(), enBare)) { ok = true; break; }
       if (!ok) for (const x of String(fr).split(' / ')) if (hit(x.trim(), frText)) { ok = true; break; }
       if (ok) out.push({ fr: fr, en: en, desc: desc, cat: cat });
     }

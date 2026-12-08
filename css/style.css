@@ -282,6 +282,12 @@ button.disabled { opacity: .55; }
 .solo-box { margin: 8px 0; padding: 6px 8px; border: 1px dashed #e0a63b88; border-radius: 8px; }
 .pile .cmd-tax { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700; background: #000c; color: #ddd; padding: 0 5px; border-radius: 6px; white-space: nowrap; pointer-events: none; z-index: 3; }
 .pile .cmd-tax.on { color: #ffcf6b; border: 1px solid #e0a63b; }
+/* Le badge de coût n'avait de style que dans la main : en pile il s'affichait en texte, sous le
+   chip de taxe. Style propre aux piles + taxe déplacée en bas pour ne pas le recouvrir. */
+.pile .costbadge { position: absolute; top: 2px; right: 2px; left: auto; display: flex; gap: 1px; align-items: center;
+  background: rgba(0,0,0,.78); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 1px 4px;
+  font-size: 10px; line-height: 1.2; z-index: 6; white-space: nowrap; }
+.pile .card .cmd-tax { top: auto; bottom: 2px; }
 .pile.cmd:has(.card.cmd-ok) { border: 2px solid #4cd07d; }
 .pile .card.cmd-ok { box-shadow: 0 0 0 3px #4cd07d, 0 0 18px rgba(76, 208, 125, .9); animation: cmdGlow 1.6s ease-in-out infinite; }
 @keyframes cmdGlow { 50% { box-shadow: 0 0 0 3px #4cd07d, 0 0 6px rgba(76, 208, 125, .5); } }
@@ -291,6 +297,11 @@ button.disabled { opacity: .55; }
   transition: transform .12s; user-select: none; touch-action: pinch-zoom; cursor: grab; overflow: visible; }
 .card img { width: 100%; height: 100%; border-radius: inherit; display: block; pointer-events: none; }
 .card.tapped { transform: rotate(90deg); }
+/* Terrains engagés : empilés contre le bord gauche, rotation autour du bord gauche pour rester
+   dans le plateau, ombre portée vers la droite pour marquer la séparation avec les terrains libres */
+.card.stacked { transform: rotate(-12deg); transform-origin: 0% 0%; box-shadow: 3px 3px 9px #000a, 0 1px 4px #000a; }
+.card.stacked::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+  background: #0006; border-radius: inherit; pointer-events: none; }
 .card.mine-hidden::after { content: "face cachée"; position: absolute; top: 4px; left: 4px; font-size: 9px; background: #000c; padding: 1px 4px; border-radius: 3px; }
 .card.token::before { content: "JETON"; position: absolute; top: -6px; left: 50%; transform: translateX(-50%); font-size: 8px; background: var(--accent2); color: #fff; padding: 0 4px; border-radius: 3px; z-index: 2; }
 .back { width: 100%; height: 100%; border-radius: inherit; border: 3px solid #2a1d10;
