@@ -2664,6 +2664,12 @@
     if (loc.zone === 'battlefield') return { ok: false, why: 'Cette carte est déjà en jeu.' };
     const i = info(s.db, c);
     const land = /\bLand\b/.test(i.type) && !/\b(Instant|Sorcery|Creature)\b/.test(i.type);
+    // Un sort qui exige un sort / une capacité en cible ne peut pas être lancé sur une pile vide (601.2c) :
+    // le jeu proposait les contresorts alors que rien n'était sur la pile.
+    if (!opts.force && !land && /\btarget\b[^.]*\b(?:spell|ability)\b/i.test(i.text || '') && !/\bup to\b/i.test(i.text || '')
+      && !/\bor (?:permanent|creature|artifact|enchantment|land|player|planeswalker)\b/i.test(i.text || '')
+      && !(s.stack || []).some((o) => o.cardId !== id && (o.kind === 'spell' || o.kind === 'ability')))
+      return { ok: false, why: 'Il n’y a aucun sort ni capacité à cibler.' };
     const rm = ruleMods(s, pid);
     const fb = i.rmods.find((m) => m.k === 'flashback');
     let via = '', flashback = false, way = null;

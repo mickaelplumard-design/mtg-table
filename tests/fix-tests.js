@@ -5450,5 +5450,22 @@ t('Contresort : seuls les sorts de la pile sont proposés comme cibles', () => {
   return true;
 });
 
+// 373. Un contresort ne peut pas être lancé sur une pile vide
+t('Contresort : lancer refusé quand rien n’est sur la pile', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  const inst = Object.values(db).find((x) => /\bInstant\b/.test(x.type || '') && /counter target noncreature spell/i.test(x.text || ''));
+  if (!inst) return 'aucun contresort dans la base de test';
+  const cs = H.add(s, 'B', inst.key, 'hand');
+  s.players.B.pool = { C: 6, U: 6, W: 6, B: 6, R: 6, G: 6 };
+  const v1 = MT.Rules.castCheck(s, 'B', cs, {});
+  if (v1.ok) return 'le sort est proposé alors que la pile est vide';
+  if (!/aucun sort/i.test(v1.why || '')) return 'message inattendu : ' + v1.why;
+  // avec un sort sur la pile, il redevient lançable
+  const other = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  s.stack = [{ sid: 'x1', kind: 'spell', cardId: other, key: k('Grizzly Bears'), ctrl: 'A', text: '', targets: [] }];
+  const v2 = MT.Rules.castCheck(s, 'B', cs, {});
+  return v2.ok ? true : 'refusé alors qu’un sort est sur la pile : ' + v2.why;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
