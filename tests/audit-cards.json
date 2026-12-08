@@ -215,26 +215,6 @@
  },
  {
   "deck": "Galea, Kindler of Hope",
-  "name": "Feywild Caretaker",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] if you have the initiative, create a 1/1 blue Faerie D"
- },
- {
-  "deck": "Galea, Kindler of Hope",
-  "name": "Imoen, Mystic Trickster",
-  "nfrag": 2,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] if you have the initiative, draw a card"
- },
- {
-  "deck": "Galea, Kindler of Hope",
   "name": "Careful Cultivation",
   "nfrag": 1,
   "cats": [

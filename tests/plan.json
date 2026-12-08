@@ -1,18 +1,5 @@
 [
  {
-  "key": "abe377f8-35f0-4dea-a681-91d31a36815c",
-  "name": "Agitator Ant",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] each player may put two +1/+1 counters on a creature they control",
-   "M [déclencheur] goad each creature that had counters put on it this way"
-  ]
- },
- {
   "key": "bcbe879a-4609-4493-bd7d-47c26d27e83c",
   "name": "Bandit's Talent",
   "decks": 1,

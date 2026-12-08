@@ -1,0 +1,143 @@
+# Cartes non entièrement gérées — liste de travail
+
+Couverture : 1869/1905 cartes des 25 decks (98.1 %), 1184/1220 cartes uniques (97 %).
+36 cartes concernées, 66 problèmes distincts.
+
+## Bandit's Talent — 1 deck(s)
+- M [déclencheur] if that player has one or fewer cards in hand, they lose 2 life
+- M [déclencheur] draw an additional card for each opponent who has one or fewer cards in hand
+- M [déclencheur] each opponent discards two cards unless they discard a nonland card
+
+## Bounty Board — 1 deck(s)
+- M [déclencheur] each of its controller's opponents draws a card and gains 2 life
+
+## Careful Cultivation — 1 deck(s)
+- O As long as enchanted permanent is a creature, it gets +1/+3 and has reach and "{T}: Add {G}{G}."
+
+## Cephalid Facetaker — 1 deck(s)
+- M [déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's 1/4 and has "CARDNAME can't be blocked."
+
+## Chain of Smog — 1 deck(s)
+- M that player may copy CARDNAME and may choose a new target for that copy
+
+## Chaos Shrine's Black Crystal — 1 deck(s)
+- M [déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it
+
+## Daxos the Returned — 1 deck(s)
+- M [capacité] create a white and black Spirit enchantment creature token
+- M [capacité] it has "CARDNAME's power and toughness are each equal to the number of experience counters you have."
+
+## Ellywick Tumblestrum — 1 deck(s)
+- M [capacité] you get an emblem with "Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed."
+
+## Feywild Caretaker — 1 deck(s)
+- M [déclencheur] if you have the initiative, create a 1/1 blue Faerie Dragon creature token with flying
+
+## Ghastly Conscription — 1 deck(s)
+- M exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile
+- M manifest those cards
+
+## Gogo, Master of Mimicry — 1 deck(s)
+- M [capacité] copy target activated or triggered ability you control X times
+- M [capacité] this ability can't be copied and X can't be 0
+
+## Gut, True Soul Zealot — 1 deck(s)
+- M [déclencheur] sacrifice another creature or an artifact
+
+## Helm of Obedience — 1 deck(s)
+- M [capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first
+- M [capacité] if one or more creature cards were put into that graveyard this way, sacrifice CARDNAME
+- M [capacité] put one of them onto the battlefield under your control
+- M [capacité] X can't be 0
+
+## Imoen, Mystic Trickster — 1 deck(s)
+- M [déclencheur] if you have the initiative, draw a card
+- M [déclencheur] draw another card if you've completed a dungeon
+
+## Ixidron — 1 deck(s)
+- O As CARDNAME enters, turn all other nontoken creatures face down.
+
+## Kadena's Silencer — 1 deck(s)
+- M [déclencheur] counter all abilities your opponents control
+
+## Kelsien, the Plague — 1 deck(s)
+- M [capacité] when that creature dies this turn, you get an experience counter
+
+## Kethek, Crucible Goliath — 1 deck(s)
+- M [déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature card with lesser mana value, put it onto the battlefield
+
+## Khan, Vengeful Heart — 1 deck(s)
+- M [déclencheur] sacrifice another creature or artifact
+
+## Mathas, Fiend Seeker — 1 deck(s)
+- M [déclencheur] put a bounty counter on target creature an opponent controls
+- M [déclencheur] for as long as that creature has a bounty counter on it, it has "When CARDNAME dies, each opponent draws a card and gains 2 life."
+
+## Mercurial Spelldancer — 1 deck(s)
+- M [déclencheur] remove two oil counters from it
+- M [déclencheur] when you next cast an instant or sorcery spell this turn, copy that spell
+
+## Midnight Clock — 1 deck(s)
+- T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME.
+
+## Mythos of Snapdax — 1 deck(s)
+- M each player chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control
+- M each player sacrifices the rest
+- M if {B}{R} was spent to cast CARDNAME, you choose the permanents for each player instead
+
+## Oubliette — 1 deck(s)
+- M [déclencheur] target creature phases out until CARDNAME leaves the battlefield
+- M [déclencheur] tap that creature as it phases in this way
+
+## Panoptic Projektor — 1 deck(s)
+- M [capacité] the next face-down creature spell you cast this turn costs {3} less to cast
+- O If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.
+
+## Pithing Needle — 1 deck(s)
+- O As CARDNAME enters, choose a card name.
+- O Activated abilities of sources with the chosen name can't be activated unless they're mana abilities.
+
+## Raphael's Technique — 1 deck(s)
+- M sneak {2}{R}
+- M each player may discard their hand
+
+## Soul Partition — 1 deck(s)
+- M for as long as that card remains exiled, its owner may play it
+- M A spell cast by an opponent this way costs {2} more to cast
+
+## Swift Reconfiguration — 1 deck(s)
+- O Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types.
+
+## Valakut, the Molten Pinnacle — 1 deck(s)
+- M [déclencheur] if you control at least five other Mountains, you may have CARDNAME deal 3 damage to any target
+
+## Vesuvan Shapeshifter — 1 deck(s)
+- O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down, it becomes a copy of that creature, except it has "At the beginning of your upkeep, you may turn CARDNAME face down."
+
+## Vivien, Champion of the Wilds — 1 deck(s)
+- M [capacité] until your next turn, up to one target creature gains reach and vigilance
+- M [capacité] exile one face down
+- M [capacité] for as long as it remains exiled, you may cast it if it's a creature spell
+
+## Vorpal Sword — 1 deck(s)
+- M [capacité] CARDNAME gains "Whenever equipped creature deals combat damage to a player, that player loses the game." until end of turn
+
+## Wheel of Misfortune — 1 deck(s)
+- M each player secretly chooses a number 0 or greater
+- M all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way
+- M CARDNAME deals damage equal to the highest number to each player who chose that number
+- M each player who didn't choose the lowest number discards their hand
+
+## Word of Command — 1 deck(s)
+- M look at target opponent's hand
+- M choose a card from it
+- M you control that player until CARDNAME finishes resolving
+- M the player plays that card if able
+- M while doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and/or to play that card
+- M if the chosen card is cast as a spell, you control the player while that spell is resolving
+
+## Zurgo and Ojutai — 1 deck(s)
+- M [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order
+- M [déclencheur] return one of those Dragons to its owner's hand
+- O CARDNAME has hexproof as long as it entered this turn.
+

@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1869,
-  "pct": 98.1,
+  "okInDecks": 1871,
+  "pct": 98.2,
   "uniq": 1220,
-  "uniqOk": 1184,
-  "pctUniq": 97,
-  "issues": 66
+  "uniqOk": 1186,
+  "pctUniq": 97.2,
+  "issues": 63
  },
  "list": [
   {
@@ -324,27 +324,6 @@
    "cards": "Oubliette",
    "nCards": 1,
    "ex": "M [déclencheur] tap that creature as it phases in this way"
-  },
-  {
-   "k": "M [déclencheur] if you have the initiative, create a N/N blue Faerie Dragon creature token with flying",
-   "decks": 1,
-   "cards": "Feywild Caretaker",
-   "nCards": 1,
-   "ex": "M [déclencheur] if you have the initiative, create a 1/1 blue Faerie Dragon creature token with flying"
-  },
-  {
-   "k": "M [déclencheur] if you have the initiative, draw a card",
-   "decks": 1,
-   "cards": "Imoen, Mystic Trickster",
-   "nCards": 1,
-   "ex": "M [déclencheur] if you have the initiative, draw a card"
-  },
-  {
-   "k": "M [déclencheur] draw another card if you've completed a dungeon",
-   "decks": 1,
-   "cards": "Imoen, Mystic Trickster",
-   "nCards": 1,
-   "ex": "M [déclencheur] draw another card if you've completed a dungeon"
   },
   {
    "k": "O As long as enchanted permanent is a creature, it gets +N/+N and has reach and \"{C}: Add {C}{C}.\"",

@@ -12,7 +12,7 @@ kozilek → A[] B[]
     Kozilek's Return inflige 2 blessure(s) à 2 permanent(s).
     Llanowar Elves meurt (blessures mortelles).
     Llanowar Elves meurt (blessures mortelles).
-ringleader → main: Skirk Prospector, Goblin Lackey | dessous: Island, Forest
+ringleader → main: Skirk Prospector, Goblin Lackey | dessous: Forest, Island
     Micka lance Goblin Ringleader sans payer son coût.
     Goblin Ringleader se résout et arrive sur le champ de bataille.
     ⚡ Capacité déclenchée de Goblin Ringleader : « When ~ enters, reveal the top four cards of your library. Put all Goblin cards revealed this way into your hand and the rest on the bottom of your library in any order. »
@@ -176,13 +176,13 @@ dauthi → Elfes exile {"void":1}
     Lightning Bolt se résout.
     Llanowar Elves est détruite (blessures mortelles).
     Llanowar Elves est exilée au lieu d'aller au cimetière (Dauthi Voidwalker).
-revivify → Elfes battlefield
+revivify → Elfes hand
     Lightning Bolt se résout.
     Llanowar Elves meurt (blessures mortelles).
     Micka lance Revivify sans payer son coût.
     Revivify se résout.
-    🎲 Micka lance un d20 : 17 + 1 = 18 (Revivify).
-    Llanowar Elves arrive sur le champ de bataille (Revivify).
+    🎲 Micka lance un d20 : 9 + 1 = 10 (Revivify).
+    Llanowar Elves retourne dans la main de son propriétaire (Revivify).
 lichRelic → Kratos graveyard (graveyard attendu)
     🎯 Cibles de Lich's Relic : Kratos, God of War.
     La capacité de Lich's Relic se résout.
@@ -495,5 +495,5 @@ danse → A[Grizzly Bears] B[Hill Giant] | cimetières A Danse Macabre B
     Bob rejoint la partie.
     Micka lance Danse Macabre sans payer son coût.
     Danse Macabre se résout.
-    🎲 Micka lance un d20 : 16.
-    ✋ À faire à la main pour Danse Macabre : « each player sacrifices a nontoken creature of their choice · add the toughness of the creature you sacrificed this way · 15+ | Return up to two creature cards put into graveyards this way to the battlefield under your control »
+    🎲 Micka lance un d20 : 10.
+    ✋ À faire à la main pour Danse Macabre : « each player sacrifices a nontoken creature of their choice · add the toughness of the creature you sacrificed this way · return a creature card put into a graveyard this way to the battlefield under your control · 15+ | Return up to two creature cards put into graveyards this way to the battlefield  »

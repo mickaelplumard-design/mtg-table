@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1869,
-  "pct": 98.1,
+  "okInDecks": 1871,
+  "pct": 98.2,
   "uniq": 1220,
-  "uniqOk": 1184,
-  "pctUniq": 97,
-  "issues": 66
+  "uniqOk": 1186,
+  "pctUniq": 97.2,
+  "issues": 63
  },
  "decks": [
   {
@@ -293,21 +293,6 @@
    "commander": "Galea, Kindler of Hope",
    "cards": 60,
    "probs": [
-    {
-     "name": "Feywild Caretaker",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if you have the initiative, create a 1/1 blue Faerie Dragon creature token with flying"
-     ]
-    },
-    {
-     "name": "Imoen, Mystic Trickster",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if you have the initiative, draw a card",
-      "M [déclencheur] draw another card if you've completed a dungeon"
-     ]
-    },
     {
      "name": "Careful Cultivation",
      "n": 1,

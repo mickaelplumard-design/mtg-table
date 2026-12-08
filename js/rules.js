@@ -843,6 +843,15 @@
     }
     const sv = pre ? k('CheckSVar') : p.CheckSVar;
     if (sv != null && !cmp(amount(sv), pre ? k('SVarCompare') : p.SVarCompare)) return false;
+    // « if you have the initiative » (Imoen, Feywild Caretaker) : CheckDefinedPlayer$ You.hasInitiative
+    const cdp = pre ? k('CheckDefinedPlayer') : p.CheckDefinedPlayer;
+    if (cdp != null) {
+      const who = /^Opponent\./i.test(cdp) ? null : (c.ctrl || s.turn.pid);
+      if (/hasInitiative$/i.test(cdp)) {
+        if (!/^Opponent\./i.test(cdp) && s.initiative !== who) return false;
+        if (/^Opponent\./i.test(cdp) && s.initiative === who) return false;
+      } else return false;
+    }
     return true;
   }
   function fgMatch(s, c, t, ctx) {
@@ -3471,7 +3480,7 @@
   const FG_BASE = ['ActivationZone', 'UnlessCost', 'UnlessPayer', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
     'TargetMax', 'TargetsForEachPlayer', 'Optional', 'Cost', 'PrecostDesc', 'CostDesc', 'SorcerySpeed', 'ActivationLimit', 'Planeswalker', 'Ultimate', 'TargetUnique', 'TgtPromptMessage',
     'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'CheckSVar', 'SVarCompare', 'IsPresent',
-    'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
+    'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
   const FG_API = {
     Draw: ['NumCards', 'NumCardsDesc'], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
@@ -6703,6 +6712,10 @@
       [/^(?:you )?venture into the dungeon(?: NW times?)?$/, (m) => { for (let k = 0; k < (m[1] ? N(m[1], it) : 1); k++) venture(s, ctrl); }],
       [/^(?:you )?venture into undercity$/, () => venture(s, ctrl, 'undercity')],
       [/^(?:you )?get the city's blessing$/, () => checkAscend(s, ctrl, true)],
+      [/^draw another card if you['’]ve completed a dungeon\.?$/i, () => {
+        const pl = s.players[ctrl]; if (!pl || !(pl.dungeonsDone > 0)) { L(s, ctrl, `Aucun donjon terminé : pas de pioche supplémentaire.`, [], 'sys'); return; }
+        const got = St().draw(s, ctrl, 1); if (got) L(s, ctrl, `${pn(s, ctrl)} pioche 1 carte (donjon terminé).`, []);
+      }],
       // « draw a card for each graveyard with seven or more cards in it » (The Master of Lake-town)
       [/^draw a card for each graveyard with (NW) or more cards in it\.?$/i, (m) => {
         const seuil = N(m[1], it); const n2 = s.order.filter((q) => (s.players[q].zones.graveyard || []).length >= seuil).length;
@@ -7610,6 +7623,9 @@
       if (emi && it.dry) sent = emi[1]; else if (emi) { const z = src && zoneOf(s, src.id); if (z !== 'command' && z !== 'battlefield') continue; sent = emi[1]; }
       const bless = sent.match(/^if you have the city's blessing, (.+)$/i);
       if (bless) { if (!it.dry && !s.players[ctrl].blessing) continue; sent = bless[1]; }
+      // « At the beginning of your end step, if you have the initiative, draw a card » (Imoen, Feywild Caretaker)
+      const ini = sent.match(/^if you have the initiative, (.+)$/i);
+      if (ini) { if (!it.dry && s.initiative !== ctrl) continue; sent = ini[1]; }
       const cond = sent.match(/^if CARDNAME is (un)?tapped, (.+)$/i);
       if (cond && it.dry) sent = cond[2];
       else if (cond) {

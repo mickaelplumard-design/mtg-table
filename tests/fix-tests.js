@@ -5010,5 +5010,40 @@ t('Agitator Ant : un choix par joueur, marqueurs et provocation', () => {
   return (s.cards[a1].counters || {})['+1/+1'] === undefined ? true : 'une créature non choisie a reçu des marqueurs';
 });
 
+// 349. Imoen : « if you have the initiative, draw a card » + « another if you've completed a dungeon »
+t('Imoen, Mystic Trickster : initiative et donjon terminé', () => {
+  const run = (ini, dj) => {
+    const s = H.game(db); H.yes = true;
+    s.turn = { pid: 'A', n: 3, step: 'main2' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', k('Imoen, Mystic Trickster'), 'battlefield');
+    s.initiative = ini ? 'A' : 'B'; s.players.A.dungeonsDone = dj;
+    for (let i = 0; i < 8; i++) H.add(s, 'A', k('Forest'), 'library');
+    const h0 = s.players.A.zones.hand.length;
+    for (let i = 0; i < 10; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    H.resolve(s);
+    return s.players.A.zones.hand.length - h0;
+  };
+  const sans = run(false, 1), avec = run(true, 1);
+  if (sans !== 1) return sans + ' carte(s) sans initiative (1 : la pioche naturelle seulement)';
+  return avec === 2 ? true : avec + ' carte(s) avec initiative et donjon (2 attendues)';
+});
+
+// 350. Feywild Caretaker : jeton à la fin du tour si tu as l'initiative
+t('Feywild Caretaker : un jeton Faerie Dragon si tu as l’initiative', () => {
+  const run = (ini) => {
+    const s = H.game(db); H.yes = true;
+    s.turn = { pid: 'A', n: 3, step: 'main2' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', k('Feywild Caretaker'), 'battlefield');
+    s.initiative = ini ? 'A' : 'B';
+    const before = new Set(Object.keys(s.cards));
+    for (let i = 0; i < 10; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    H.resolve(s);
+    return Object.keys(s.cards).filter((id) => !before.has(id) && s.cards[id].token).length;
+  };
+  const sans = run(false), avec = run(true);
+  if (sans !== 0) return sans + ' jeton(s) sans initiative';
+  return avec === 1 ? true : avec + ' jeton(s) avec initiative (1 attendu)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
