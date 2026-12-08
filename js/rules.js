@@ -2131,8 +2131,7 @@
       for (const id of candidates(s, ch).slice()) { const c = s.cards[id]; St().moveCard(s, pid, id, { zone: kind === 'bounce' ? 'hand' : 'graveyard' }, true); L(s, pid, `${pn(s, pid)} ${CHV[kind]} §0.`, [c.key]); if (kind === 'sacrifice') fire(s, 'F:Sacrificed', { pid, card: c }); if (kind === 'discard') fire(s, 'oppdiscard', { pid, card: c }); }
       return;
     }
-    s.choices.push(ch);
-    L(s, pid, `✋ ${pn(s, pid)} doit ${CHI[kind]} ${ch.n} ${kind === 'discard' ? 'carte(s)' : (ch.filter || 'permanent') + '(s)'}${why ? ' (' + why + ')' : ''}.`, [], 'manual');
+    s.choices.push(ch); // le panneau de choix suffit : pas de ligne « ✋ doit défausser… » dans l'historique
   }
   function randomDiscard(s, pid, n) {
     const p = s.players[pid];
@@ -2334,7 +2333,7 @@
     .replace(/artefacts?/g, 'artifact').replace(/creatures?/g, 'creature').replace(/enchantements?/g, 'enchantment')
     .replace(/terrains?/g, 'land').replace(/ephemeres?/g, 'instant').replace(/rituels?/g, 'sorcery')
     .replace(/batailles?/g, 'battle').replace(/planeswalkers?/g, 'planeswalker');
-  function targetLegal(s, text, x) {
+  function targetLegal(s, text, x, pid) {
     const descs = [...String(text || '').matchAll(/\b(any target|target (?:[a-z]+, )+(?:or|and\/or|and) [a-z]+|target [^.,;:]*)/gi)].map((m) => m[1].toLowerCase().split(/\b(?:that|with|you|an opponent|to|from|on|in|and|it|this|among|which|whose|if|sacrifices?|discards?|loses?|gains?|draws?|mills?|reveals?|exiles?|creates?|searches|shuffles|chooses|may)\b/)[0]);
     if (!descs.length) return true;
     return descs.some((d) => {
@@ -2346,6 +2345,8 @@
       if (!types.length && !perm) return wantsPlayer ? !!x.pid : true; // « target opponent » : un joueur ; descripteur inconnu (type de créature seul…) : accepté
       if (x.pid) return wantsPlayer;
       const c = s.cards[x.id]; if (!c) return false;
+      // Équiper : « Attach CARDNAME to target creature you control » — on ne propose que SES créatures
+      if (pid && /^attach\b[^.]*\bto target creature\b/i.test(String(text || '')) && c.ctrl !== pid) return false;
       // Qualificatifs d'état du descripteur : « target attacking creature » (Kamiz), « tapped », « blocking »
       if (/\battacking\b/.test(d) && !(s.combat && s.combat.attackers && s.combat.attackers[c.id])) return false;
       if (/\bblocking\b/.test(d) && !(s.combat && s.combat.blockers && Object.values(s.combat.blockers).some((v) => v === c.id || (Array.isArray(v) && v.includes(c.id))))) return false;
@@ -2366,7 +2367,7 @@
     const it = (s.stack || []).find((x) => x.sid === sid); if (!it) return [];
     const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = [];
     const ok = (x) => {
-      if (!(it.mutT && x.id === it.mutT) && !targetLegal(s, txt, x)) return false;
+      if (!(it.mutT && x.id === it.mutT) && !targetLegal(s, txt, x, pid)) return false;
       if (it.op === 'mentor' && x.id && !mentorOk(s, s.cards[it.srcId], s.cards[x.id])) return false;
       if (!ownerTOk(s, it, x) || !x.id) return true;
       const c = s.cards[x.id]; const k = kwOf(s, c);
@@ -10659,7 +10660,7 @@
         const it = s.stack.find((x) => x.sid === a.sid); if (!it || (it.ctrl !== pid && it.retarget !== pid)) return true;
         delete it.retarget;
         const list = (a.targets || []).slice(0, 10).filter((x) => {
-          if (!a.manual && !(it.mutT && x.id === it.mutT) && (x.id || x.pid) && !targetLegal(s, it.tText || it.text, x)) {
+          if (!a.manual && !(it.mutT && x.id === it.mutT) && (x.id || x.pid) && !targetLegal(s, it.tText || it.text, x, pid)) {
             if (x.pid) warn(s, pid, `${pn(s, x.pid)} n'est pas une cible légale pour §0.`, [it.key]);
             else if (s.cards[x.id]) warn(s, pid, `§0 n'est pas une cible légale pour §1.`, [s.cards[x.id].key, it.key]);
             return false;
