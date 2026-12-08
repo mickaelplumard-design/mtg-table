@@ -3671,7 +3671,7 @@
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana'],
   };
-  const FG_DEF = /^(ExiledWith|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredDefendingPlayer|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(ExiledWith|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredDefendingPlayer|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).split('.!')).every((y) => FG_DEF.test(y.trim())
     || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
   const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore' };
@@ -4102,7 +4102,7 @@
       if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination || 'Hand') || !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination || 'Graveyard') || (p.Defined && !/^(You|Player|EachPlayer|All)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
       if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)) return 'attach ' + p.Object;
       if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.BranchConditionSVarCompare))) return 'branch'; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
-      if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))))) return 'contrôle';
+      if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))))) return 'contrôle';
       if (/^Animate/.test(api) && ((p.Duration && p.Duration !== 'Permanent') || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Enchant:/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
       if (api === 'RepeatEach') { if (!p.RepeatSubAbility || (!p.RepeatPlayers === !p.RepeatCards)) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player.Opponent|Opponent|You|Player.Other)$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
@@ -4319,7 +4319,13 @@
             case 'You': add({ pid: ctrl }); break;
             case 'ChosenCard': ((cardOf(me.id) || me).chosenCards || []).forEach((id) => add(cardOf(id) ? { card: cardOf(id) } : null)); break;
             case 'TriggeredSpellAbility': add(it.ctxSid && s.stack.some((y) => y.sid === it.ctxSid) ? { sid: it.ctxSid } : null); break;
-            case 'ChosenPlayer': { const cp = (cardOf(me.id) || me).chosenPlayer; add(cp && s.players[cp] ? { pid: cp } : null); break; }
+            case 'ChosenPlayer': case 'Player.Chosen': { const cp = (cardOf(me.id) || me).chosenPlayer; add(cp && s.players[cp] ? { pid: cp } : null); break; }
+            case 'NextPlayerToYourRight': case 'Player.ToYourRight': case 'Player.ToYourLeft': {
+              // « le joueur à ta droite » : voisin dans l'ordre de jeu (Hithlain Rope, Pendant of Prosperity)
+              let ord = living(s); if (!ord.length) ord = Object.keys(s.players).filter((q) => !(s.players[q] || {}).lost);
+              const i = ord.indexOf(ctrl);
+              if (i >= 0 && ord.length > 1) { const st = d0 === 'Player.ToYourLeft' ? -1 : 1; const q = ord[(i + st + ord.length) % ord.length]; add(q && q !== ctrl ? { pid: q } : null); }
+              break; }
             case 'Player': living(s).forEach((q) => add({ pid: q })); break;
             case 'Opponent': case 'Player.Opponent': opps.forEach((q) => add({ pid: q })); break;
             case 'Self': add({ card: cardOf(me.selfId || me.id) }); break;
@@ -4728,7 +4734,24 @@
           if (sub) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, sub, cx); ctx.ti = cx.ti; }
           break;
         }
-        case 'GainControl': { const nc = !p.NewController || p.NewController === 'You' ? ctrl : ((defd(p.NewController).find((o) => o.pid && s.players[o.pid]) || {}).pid || ctrl); for (const c of (p.AllValid ? all(p.AllValid) : cards('Self')).filter(onBf)) { if (p.LoseControl) { const lc = String(p.LoseControl).split(','); c.ctrlTmp = (c.ctrlTmp || []).concat({ by: nc, prev: c.ctrl, src: me.id, eot: lc.includes('EOT'), leaves: lc.includes('LeavesPlay'), lose: lc.includes('LoseControl'), next: lc.includes('UntilTheEndOfYourNextTurn'), n: s.turn ? s.turn.n : 0 }); } c.ctrl = nc; if (p.Untap === 'True') c.tapped = false; if (p.AddKWs) grantKw(c, String(p.AddKWs).split(' & ').join(', ').toLowerCase()); L(s, nc, `${pn(s, nc)} prend le contrôle de §1 (§0).`, [me.key, c.key]); } break; }
+        case 'GainControl': { const nc = !p.NewController || p.NewController === 'You' ? ctrl : (((defd(p.NewController).find((o) => o.pid && s.players[o.pid]) || {}).pid) || ((it.targets || []).find((t) => t.pid && s.players[t.pid]) || {}).pid || ctrl);
+          // Ce nœud porte son PROPRE ciblage (« donne un autre permanent que tu contrôles » — Stiltzkin) :
+          // sans cible choisie, il ne faut pas donner la carte elle-même (`cards('Self')`).
+          if (p.ValidTgts && !p.AllValid && nc) {
+            // « Permanent.Other+YouCtrl » : le suffixe après « + » filtre le contrôleur (fgValid ne le lit pas)
+            const rawT = String(p.ValidTgts), tBase = rawT.split('+')[0];
+            const cands = bfCards(s).filter((o) => {
+              if (o === me) return false;                                   // « another permanent »
+              if (/YouCtrl/i.test(rawT) && o.ctrl !== ctrl) return false;
+              if (/OppCtrl|NotYou/i.test(rawT) && o.ctrl === ctrl) return false;
+              return fgValid(s, me, tBase, { card: o });
+            });
+            if (!cands.length) { L(s, ctrl, `Aucun permanent valide à donner (§0).`, [me.key], 'warn'); break; }
+            const rem = !!p.RememberControlled;
+            if (cands.length === 1) { if (giveControl(s, cands[0], nc)) { if (rem) me.fgMem = (me.fgMem || []).concat([cands[0].id]); L(s, ctrl, `§0 passe sous le contrôle de ${pn(s, nc)}.`, [cands[0].key]); } }
+            else { addPick(s, ctrl, `Quel permanent passes-tu à ${pn(s, nc)} ? (§0)`, cands.map((o) => o.id), { op: 'fgCtl', to: nc, rem, srcId: me.id, it, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, me.key, 0, cands.map((o) => St().cardName(s, o))); return; }
+            if (!p.SubAbility) break; // la suite de la chaîne est traitée comme d'habitude plus bas
+          } for (const c of (p.AllValid ? all(p.AllValid) : cards('Self')).filter(onBf)) { if (p.LoseControl) { const lc = String(p.LoseControl).split(','); c.ctrlTmp = (c.ctrlTmp || []).concat({ by: nc, prev: c.ctrl, src: me.id, eot: lc.includes('EOT'), leaves: lc.includes('LeavesPlay'), lose: lc.includes('LoseControl'), next: lc.includes('UntilTheEndOfYourNextTurn'), n: s.turn ? s.turn.n : 0 }); } giveControl(s, c, nc); if (p.Untap === 'True') c.tapped = false; if (p.AddKWs) grantKw(c, String(p.AddKWs).split(' & ').join(', ').toLowerCase()); L(s, nc, `${pn(s, nc)} prend le contrôle de §1 (§0).`, [me.key, c.key]); } break; }
         case 'SacrificeAll': for (const c of all(p.ValidCards || 'Card').filter((x) => !fgStat(s, 'CantSacrifice', { card: x }))) { St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); L(s, c.ctrl, `${pn(s, c.ctrl)} sacrifie §0.`, [c.key]); fire(s, 'F:Sacrificed', { pid: c.ctrl, card: c }); if (p.RememberSacrificed) me.fgMem = (me.fgMem || []).concat(c.id); } break;
         case 'WinsGame': for (const q of players('You').slice(0, 1)) { if (fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid: q }))) { L(s, q, `${pn(s, q)} ne peut pas gagner la partie.`, [me.key], 'sys'); continue; } for (const o of living(s)) if (o !== q) s.players[o].lost = true; L(s, q, `🏆 ${pn(s, q)} gagne la partie (§0).`, [me.key], 'sys'); } break;
         case 'Animate': case 'AnimateAll': {
@@ -6827,11 +6850,34 @@
         if (eq.length === 1) { ldetach(s, ctrl, eq[0]); return; }
         addPick(s, ctrl, `Quel équipement détacher ?`, eq.map((o) => o.id), { op: 'detach' }, it.key, null, eq.map((o) => St().cardName(s, o)));
       }],
-      // Filou serviable : « target opponent gains control of CARDNAME »
-      [/^target opponent gains control of CARDNAME$/, () => {
-        const q = tPlayer() || opps[0]; const c = self(); if (!q || !c) return false;
-        c.ctrl = q;
-        L(s, ctrl, `§0 passe sous le contrôle de ${pn(s, q)}.`, [c.key]);
+      // Don de contrôle : « target opponent gains control of CARDNAME » (Filou serviable, Yes Man),
+      // « an opponent gains control of it » (Akroan Horse)
+      [/^(?:an opponent|target opponent) gains control of (?:it|CARDNAME)$/, () => {
+        const c = self(); if (!c) return false;
+        // `opps` peut être vide dans un état sans points de vie (harnais) : repli sur les joueurs de la table
+        const os = opps.length ? opps : Object.keys(s.players).filter((q) => q !== ctrl && !(s.players[q] || {}).lost);
+        const q = tPlayer() || (os.length === 1 ? os[0] : null);
+        if (!q) {
+          if (!os.length) return false;
+          addPick(s, ctrl, `Quel adversaire prend le contrôle de §0 ?`, os, { op: 'giveCtl', cid: c.id }, it.key, 0, os.map((x) => pn(s, x)));
+          return;
+        }
+        giveControl(s, c, q); L(s, ctrl, `§0 passe sous le contrôle de ${pn(s, q)}.`, [c.key]);
+      }],
+      // Yes Man, Personal Securitron : « When they do, you draw two cards and put a quest counter on CARDNAME »
+      [/^when they do, you draw (NW|\d+) cards?$/, (m) => {
+        const c = self(); const n = N(m[1], it) || 1;
+        St().draw(s, ctrl, n); L(s, ctrl, `${pn(s, ctrl)} pioche ${n} carte(s) (§0).`, [it.key]);
+        // (« … and put a quest counter on CARDNAME » est traité par le motif générique des marqueurs)
+      }],
+      // Hithlain Rope : « The player to your right gains control of CARDNAME »
+      [/^the player to your right gains control of CARDNAME$/, () => {
+        const c = self(); if (!c) return false;
+        let ord = living(s); if (!ord.length) ord = Object.keys(s.players).filter((q) => !(s.players[q] || {}).lost);
+        const i = ord.indexOf(ctrl);
+        if (i < 0 || ord.length < 2) return false;
+        const q = ord[(i + 1) % ord.length];
+        giveControl(s, c, q); L(s, ctrl, `§0 passe sous le contrôle de ${pn(s, q)} (joueur à ta droite).`, [c.key]);
       }],
       // Hurleur de bois hanté : révéler un permanent face cachée, puis le retourner si c'est une créature
       [/^reveal target face-down permanent$/, () => {
@@ -8534,6 +8580,13 @@
     if (/Planeswalker/.test(i.type) && i.loyalty != null && !c.counters['loyauté']) c.counters['loyauté'] = num(i.loyalty);
     if (/Planeswalker/.test(i.type)) c.pw = true;
     c.prepared = /\benters prepared\b/i.test(i.text); // « This creature enters prepared »
+    // « … enters under the control of an opponent of your choice » (Pendant of Prosperity)
+    if (s.phase === 'game' && /enters under the control of an opponent of your choice/i.test(i.text)) {
+      let ord = living(s); if (!ord.length) ord = Object.keys(s.players);
+      const os = ord.filter((q) => q !== c.ctrl && !(s.players[q] || {}).lost);
+      if (os.length === 1) { giveControl(s, c, os[0]); L(s, c.ctrl, `§0 est sous le contrôle de ${pn(s, os[0])}.`, [c.key]); }
+      else if (os.length > 1) addPick(s, c.ctrl, `§0 arrive sous le contrôle de quel adversaire ?`, os, { op: 'giveCtl', cid: c.id }, c.key, 0, os.map((q) => pn(s, q)));
+    }
     c.echoDue = /^Echo\b/m.test(i.text) && s.phase === 'game';
     if (s.phase === 'game' && /^Sunburst\b/m.test(i.text) && c.sunN > 0) addCtr(s, c, isCreature(s.db, c) ? '+1/+1' : 'charge', c.sunN); c.sunN = 0; // 702.44
     { // Ravenous : « entre avec X marqueurs +1/+1, X = mana dépensé ; si X ≥ N, pioche »
@@ -9149,6 +9202,10 @@
       return true;
     }
     if (o.op === 'detach') { const card = s.cards[value]; if (card) ldetach(s, ch.pid, card); return true; }
+    if (o.op === 'giveCtl') { // don de contrôle : quelle carte part chez quel adversaire
+      const card = s.cards[o.cid];
+      if (card && s.players[value] && value !== card.ctrl) { giveControl(s, card, value); L(s, ch.pid, `§0 passe sous le contrôle de ${pn(s, value)}.`, [card.key]); }
+      return true; }
     if (o.op === 'ctrRemove') { // « retire jusqu'à N marqueurs » : type choisi
       const card = s.cards[o.id]; const k = String(value);
       if (!card || !card.counters || !card.counters[k]) return false;
@@ -9342,6 +9399,12 @@
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (fe && o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); return true; }
     if (o.op === 'fgSrc') { const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!me || !s.cards[value]) return false; me.chosenCards = [value];
       L(s, ch.pid, `${pn(s, ch.pid)} choisit la source §0.`, [s.cards[value].key]); if (fe && o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); return true; }
+    if (o.op === 'fgCtl') { // GainControl avec sa propre cible (Stiltzkin), puis suite de la chaîne
+      const me = s.cards[o.srcId]; const card = s.cards[value]; const fe = me && fgEntry(s, o.it);
+      if (!card || !s.players[o.to] || zoneOf(s, value) !== 'battlefield') return false;
+      if (giveControl(s, card, o.to)) { if (o.rem) me.fgMem = (me.fgMem || []).concat([card.id]); L(s, ch.pid, `§0 passe sous le contrôle de ${pn(s, o.to)}.`, [card.key]); }
+      if (fe && o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
+      return true; }
     if (o.op === 'srcShield') { if (!s.cards[value]) return false; srcShield(s, o.pid, value, o.from, o.reflect); return true; }
     if (o.op === 'fgPick') { // ChooseColor / ChoosePlayer / ChooseNumber, puis suite de la chaîne Forge
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (value == null || value === '' || !me) return false;
@@ -10403,8 +10466,22 @@
     St().moveCard(s, pid, A.id, { zone: 'battlefield', pid }, true);
     if (tapped) A.tapped = true; if (attacking && s.combat && def != null) { s.combat.attackers[A.id] = def; A.atkTurn = s.turn.n; }
     L(s, pid, `§0 et §1 fusionnent en « ${into} ».`, [A.key, B.key]); }
+  // Changement de contrôle (800.4) : la carte change AUSSI de zone de champ de bataille.
+  // `bfCards`, le rendu et l'arrangement parcourent `players[pid].zones.battlefield` : régler
+  // seulement `c.ctrl` laissait la carte dans la rangée de son ancien camp.
+  function giveControl(s, c, toPid) {
+    if (!c || !s.players[toPid] || c.ctrl === toPid) return false;
+    if (zoneOf(s, c.id) === 'battlefield') {
+      const from = s.players[c.ctrl] && s.players[c.ctrl].zones && s.players[c.ctrl].zones.battlefield;
+      if (from) { const i = from.indexOf(c.id); if (i >= 0) from.splice(i, 1); }
+      const arr = s.players[toPid].zones.battlefield;
+      if (arr && !arr.includes(c.id)) arr.push(c.id);
+    }
+    c.ctrl = toPid;
+    return true;
+  }
   // Fin d'un contrôle temporaire : le dernier effet encore actif décide, sinon le propriétaire (613.1b, ordre chronologique)
-  function ctrlBack(s, c, keep) { c.ctrlTmp = keep; const last = keep[keep.length - 1]; const q = last ? last.by : c.owner; if (c.ctrl !== q && s.players[q]) { c.ctrl = q; L(s, q, `${pn(s, q)} reprend le contrôle de §0.`, [c.key]); } }
+  function ctrlBack(s, c, keep) { c.ctrlTmp = keep; const last = keep[keep.length - 1]; const q = last ? last.by : c.owner; if (c.ctrl !== q && s.players[q]) { giveControl(s, c, q); L(s, q, `${pn(s, q)} reprend le contrôle de §0.`, [c.key]); } }
   function mindAdd(s, by, q, kind, key) { if (!s.players[q] || q === by) return; (s.mindNext = s.mindNext || []).push({ q, by, kind });
     L(s, by, `🧠 ${pn(s, by)} contrôlera ${pn(s, q)} pendant ${kind === 'combat' ? 'sa prochaine phase de combat' : 'son prochain tour'}.`, key ? [key] : [], 'sys'); }
   function mindStart(s, kind) { const q = s.turn.pid; const k = (s.mindNext || []).map((x, j) => [x, j]).filter(([x]) => x.q === q && x.kind === kind).pop(); if (!k) return; // le dernier effet créé l'emporte (722.4)

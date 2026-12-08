@@ -5793,5 +5793,75 @@ t('Deck : le pseudo « (admin) » n’est pas enregistré', () => {
   return true;
 });
 
+// 392. Don de contrôle : le changement de camp déplace AUSSI la carte dans la zone du nouveau contrôleur
+t('Don de contrôle : Akroan Horse arrive et change de camp', () => {
+  const db2 = Object.assign({}, db, {
+    horse: { key: 'horse', name: 'Akroan Horse', type: 'Artifact Creature — Horse', power: '0', toughness: '4', cmc: 4, text: 'When this creature enters, an opponent gains control of it.' },
+    bear2: { key: 'bear2', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const h = H.add(s, 'A', 'horse', 'hand');
+  H.act(s, 'A', { type: 'cast', id: h, free: true }); H.resolve(s);
+  const c = s.cards[h];
+  if (c.ctrl !== 'B') return `contrôleur ${c.ctrl} au lieu de B`;
+  if (!s.players.B.zones.battlefield.includes(h)) return 'la carte doit rejoindre la zone de B';
+  if (s.players.A.zones.battlefield.includes(h)) return 'la carte ne doit plus être dans la zone de A';
+  return true;
+});
+
+// 393. « the player to your right gains control of CARDNAME » (Hithlain Rope)
+t('Don de contrôle : Hithlain Rope passe au joueur de droite', () => {
+  const db2 = Object.assign({}, db, {
+    rope: { key: 'rope', name: 'Hithlain Rope', type: 'Artifact', cmc: 2, text: '{T}: Draw a card. The player to your right gains control of this artifact.' },
+    bear3: { key: 'bear3', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const r = H.add(s, 'A', 'rope', 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', 'bear3', 'library');
+  const h0 = (s.players.A.zones.hand || []).length;
+  H.act(s, 'A', { type: 'activate', id: r, idx: 0 }); H.resolve(s, 3);
+  const c = s.cards[r];
+  if ((s.players.A.zones.hand || []).length - h0 !== 1) return `pioche ${(s.players.A.zones.hand || []).length - h0} carte(s)`;
+  if (c.ctrl !== 'B') return `contrôleur ${c.ctrl} au lieu de B`;
+  if (!s.players.B.zones.battlefield.includes(r)) return 'la carte doit rejoindre la zone de B';
+  return true;
+});
+
+// 394. « enters under the control of an opponent of your choice » (Pendant of Prosperity)
+t("Don de contrôle : Pendant of Prosperity arrive chez un adversaire", () => {
+  const db2 = Object.assign({}, db, {
+    pend: { key: 'pend', name: 'Pendant of Prosperity', type: 'Artifact', cmc: 3, text: 'This artifact enters under the control of an opponent of your choice.' },
+    bear4: { key: 'bear4', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const p2 = H.add(s, 'A', 'pend', 'hand');
+  H.act(s, 'A', { type: 'cast', id: p2, free: true }); H.resolve(s);
+  if (s.cards[p2].ctrl !== 'B') return `contrôleur ${s.cards[p2].ctrl} au lieu de B`;
+  if (!s.players.B.zones.battlefield.includes(p2)) return 'la carte doit arriver dans la zone de B';
+  return true;
+});
+
+// 395. « When they do, you draw two cards and put a quest counter on CARDNAME » (Yes Man)
+t('Don de contrôle : Yes Man fait piocher 2 cartes et pose un marqueur quête', () => {
+  const db2 = Object.assign({}, db, {
+    yes: { key: 'yes', name: 'Yes Man, Personal Securitron', type: 'Artifact Creature — Robot', power: '2', toughness: '2', cmc: 3, text: '{T}: Target opponent gains control of this creature. When they do, you draw two cards and put a quest counter on this creature.' },
+    bear5: { key: 'bear5', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const y = H.add(s, 'A', 'yes', 'battlefield');
+  for (let i = 0; i < 4; i++) H.add(s, 'A', 'bear5', 'library');
+  const h0 = (s.players.A.zones.hand || []).length;
+  H.act(s, 'A', { type: 'activate', id: y, idx: 0 });
+  const it = (s.stack || [])[s.stack.length - 1];
+  if (it && it.needT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s, 3);
+  const c = s.cards[y];
+  if (c.ctrl !== 'B') return `contrôleur ${c.ctrl} au lieu de B`;
+  const d = (s.players.A.zones.hand || []).length - h0;
+  if (d !== 2) return `pioche ${d} carte(s) au lieu de 2`;
+  if (((c.counters || {}).quest || 0) !== 1) return `marqueurs ${JSON.stringify(c.counters || {})}`;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
