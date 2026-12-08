@@ -181,7 +181,7 @@ revivify → Elfes hand
     Llanowar Elves meurt (blessures mortelles).
     Micka lance Revivify sans payer son coût.
     Revivify se résout.
-    🎲 Micka lance un d20 : 8 + 1 = 9 (Revivify).
+    🎲 Micka lance un d20 : 1 + 1 = 2 (Revivify).
     Llanowar Elves retourne dans la main de son propriétaire (Revivify).
 lichRelic → Kratos graveyard (graveyard attendu)
     🎯 Cibles de Lich's Relic : Kratos, God of War.
@@ -229,9 +229,9 @@ razorkin → initiative tour A true / tour B false (true/false attendu)
     Micka rejoint la partie.
     Bob rejoint la partie.
 jaceTax → attaque sur Jace acceptée : false (false attendu sans paiement) | effets ["noAtk"]
-    Bob rejoint la partie.
     ⚡ Capacité déclenchée de Jace, Multiverse Architect : « At the beginning of combat on each opponent's turn, they may pay {2}. If they don't, creatures they control can't attack ~s you control this turn. »
     La capacité de Jace, Multiverse Architect se résout.
+    ✋ À faire à la main pour Jace, Multiverse Architect : « if they don't, creatures they control can't attack CARDNAMEs you control this turn »
     Micka ne peut pas payer {2}.
     Micka ne paie pas : ses créatures ne peuvent pas attaquer ce que protège Jace, Multiverse Architect ce tour-ci.
     ⚠ Jace, Multiverse Architect ne peut pas être attaqué(e) par tes créatures ce tour-ci (Jace, Multiverse Architect).
@@ -495,5 +495,5 @@ danse → A[Grizzly Bears] B[Hill Giant] | cimetières A Danse Macabre B
     Bob rejoint la partie.
     Micka lance Danse Macabre sans payer son coût.
     Danse Macabre se résout.
-    🎲 Micka lance un d20 : 10.
+    🎲 Micka lance un d20 : 1.
     ✋ À faire à la main pour Danse Macabre : « each player sacrifices a nontoken creature of their choice · add the toughness of the creature you sacrificed this way · return a creature card put into a graveyard this way to the battlefield under your control · 15+ | Return up to two creature cards put into graveyards this way to the battlefield  »

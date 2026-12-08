@@ -186,31 +186,6 @@
   ]
  },
  {
-  "key": "b5516bc9-ec8d-4323-8748-96c49d7d0622",
-  "name": "Deadly Tempest",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M each player loses life equal to the number of creatures they controlled that were destroyed this way"
-  ]
- },
- {
-  "key": "0d6e76aa-2966-48b7-be4e-2d3e2cc94fc1",
-  "name": "Donna Noble",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "T Whenever CARDNAME or a creature it's paired with is dealt damage, CARDNAME deals that much damage to target opponent.",
-   "O Doctor's companion"
-  ]
- },
- {
   "key": "d0375311-b0ea-4870-bc2c-4894da088dc3",
   "name": "Ellywick Tumblestrum",
   "decks": 1,
@@ -220,19 +195,6 @@
   "forge": true,
   "bad": [
    "M [capacité] you get an emblem with \"Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed.\""
-  ]
- },
- {
-  "key": "0a11a3a8-ee5f-4caf-bf84-c8248e07c825",
-  "name": "Extinction Event",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M choose odd or even",
-   "M exile each creature with mana value of the chosen quality"
   ]
  },
  {

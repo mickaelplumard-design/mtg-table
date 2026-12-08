@@ -1299,6 +1299,8 @@
       if ((m = l.match(/^(Persist|Undying)(?: \(|$)/i))) out.push({ k: m[1].toLowerCase() });
       if ((m = l.match(/^([A-Za-z ]*?)spells you control can't be countered/i))) out.push({ k: 'noCounter', f: m[1].trim() });
       if ((m = l.match(/^As an additional cost to cast CARDNAME, (pay X life|pay (\d+) life|sacrifice (an?|one|two) ([a-z ]+?)|discard (an?|one|two) ([a-z ]*?)cards?|exile ([a-z ]+?) from your graveyard)$/i))) out.push({ k: 'addCost', txt: m[1] });
+      // « As an additional cost to cast CARDNAME, behold an Elf and exile it » (Champions of the Perfect)
+      if ((m = l.match(/^As an additional cost to cast CARDNAME, (behold .+ and exile it)$/i))) out.push({ k: 'addCost', txt: m[1], behold: true });
       // « Once during each of your turns, you may cast a creature spell from your graveyard » (Karador, Lurrus, Kess, Muldrotha…)
       if ((m = l.match(/you may (?:play a land and )?cast (?:an? |one )?([a-z ]*?) spells?(?: with mana value (\d+) or less)?(?: of each permanent type)? from your graveyard/i)) && !/CARDNAME from/i.test(l)) {
         out.push({ k: 'gyCast', f: m[1].replace(/\b(an?|one)\b/g, '').trim(), mv: m[2] != null ? +m[2] : null, once: /^Once\b|of each permanent type/i.test(l) });
@@ -2820,6 +2822,13 @@
       let m2; const why = `coût additionnel de ${St().cardName(s, c)}`;
       if (/^pay X life$/i.test(ac.txt)) { loseLife(s, pid, opts.x || 0); paidLife(s, pid, opts.x || 0); L(s, pid, `${pn(s, pid)} paie ${opts.x || 0} PV (${why}).`, [], 'life'); }
       else if ((m2 = ac.txt.match(/^pay (\d+) life$/i))) { loseLife(s, pid, +m2[1]); paidLife(s, pid, +m2[1]); L(s, pid, `${pn(s, pid)} paie ${m2[1]} PV (${why}).`, [], 'life'); }
+      else if ((m2 = ac.txt.match(/^behold (?:an?|one) (.+?) and exile it$/i))) { // Champions of the Perfect
+        const f = m2[1].trim();
+        const cands = bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, f)).map((o) => o.id)
+          .concat(s.players[pid].zones.hand.filter((id) => s.cards[id] && id !== c.id && matchF(s, s.cards[id], f)));
+        if (!cands.length) { warn(s, pid, `§0 : il faut exiler un ${f} (sur le champ de bataille ou en main) pour lancer ce sort.`, [c.key]); return true; }
+        addPick(s, pid, `${St().cardName(s, c)} : quel ${f} exiler (coût) ?`, cands, { op: 'behold', card: c.id }, c.key, 0, cands.map((id) => St().cardName(s, s.cards[id])));
+      }
       else if ((m2 = ac.txt.match(/^sacrifice (an?|one) ([a-z]+) or discard a card$/i))) addChoice(s, pid, 'sacrifice', 1, m2[2] + '|disc', why); // Demand Answers
       else if ((m2 = ac.txt.match(/^sacrifice (an?|one|two) ([a-z ]+?)$/i))) addChoice(s, pid, 'sacrifice', N(m2[1], {}), m2[2].replace(/s$/, ''), why);
       else if ((m2 = ac.txt.match(/^discard (an?|one|two) ([a-z ]*?)cards?$/i))) addChoice(s, pid, 'discard', N(m2[1], {}), /land/.test(m2[2]) ? 'land' : null, why);
@@ -3083,6 +3092,7 @@
         if (it.giftAsk) c.giftP = !!it.giftTo;
         if (it.bestow) { c.bestow = true; L(s, c.ctrl, `Bestow : §0 est une aura tant qu'elle est attachée.`, [c.key]); }
         if (c.morphCast) { c.faceDown = true; c.cloaked = c.morphCast === 'disguise'; c.morphCast = null; } // arrive face cachée (déguisement : protection {2})
+        if (c.beheld) { const b0 = s.cards[c.beheld]; if (b0) b0.exBy = c.id; c.beheld = null; } // « beholder » : la carte exilée est liée au permanent
         L(s, it.ctrl, `§0 se résout et arrive sur le champ de bataille.`, [c.key], 'resolve');
         if (c.dashed) { c.dashed = false; c.permKw = Object.assign({}, c.permKw, { haste: true }); s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'hand', key: c.key }); L(s, it.ctrl, `§0 a été lancé(e) avec Dash : célérité, et retour dans la main au début de la prochaine étape de fin.`, [c.key]); }
         if (c.evoked) { c.evoked = false; pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: it.ctrl, text: 'Sacrifice CARDNAME.', cond: 'évocation', needT: false, nT: 0 }); }
@@ -3489,7 +3499,7 @@
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana'],
   };
-  const FG_DEF = /^(RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredDefendingPlayer|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(ExiledWith|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredDefendingPlayer|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).split('.!')).every((y) => FG_DEF.test(y.trim())); // « Remembered.!ChosenCard » (jamais les filtres Valid)
   const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore' };
   const FG_KW = { flying: 'Flying', haste: 'Haste', lifelink: 'Lifelink', deathtouch: 'Deathtouch', vigilance: 'Vigilance', trample: 'Trample', reach: 'Reach', menace: 'Menace', defender: 'Defender', firststrike: 'First strike', indestructible: 'Indestructible', hexproof: 'Hexproof' };
@@ -3589,6 +3599,7 @@
     if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
     if (base === 'Revealed$CardPower') return true;
+    { const m = base.match(/^Count\$MostProminentCreatureType (.+)$/); if (m) return fgKnown(m[1]); } // Skemfar Shadowsage
     { const m = base.match(/^Remembered\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Seasoned Pyromancer
     { const m = base.match(/^RememberedLKI\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Deadly Tempest
     { const m = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/); if (m) return fgKnown(m[1]); }
@@ -3656,6 +3667,13 @@
     else if (base === 'Count$RememberedNumber') n = (me && me.fgSv && me.fgSv.RememberedNumber) || 0; // « RememberAmount$ True »
     else if (base === 'Count$RememberedSize' || base === 'Remembered$Amount') n = ((me && me.fgMem) || []).length;
     else if ((mm = base.match(/^Remembered\$Valid (.+)$/))) n = ((me && me.fgMem) || []).filter((id) => s.cards[id] && fgValid(s, me, mm[1], { card: s.cards[id] })).length;
+    else if ((mm = base.match(/^Count\$MostProminentCreatureType (.+)$/))) { // plus grand nombre de créatures partageant un type
+      const cnt = {};
+      for (const c of bfCards(s)) { if (!isCreature(s.db, c) || !fgValid(s, me, mm[1], { card: c })) continue;
+        const ty2 = String(info(s.db, c).type || ''); const seg = ty2.split(/\s+[—-]\s+/)[1] || '';
+        for (const t of new Set(seg.split(/\s+/).filter(Boolean))) cnt[t] = (cnt[t] || 0) + 1; }
+      n = Math.max(0, ...Object.values(cnt));
+    }
     else if ((mm = base.match(/^RememberedLKI\$Valid (.+)$/))) { const who = ctx.remP || it.ctxPid || null; n = ((me && me.fgMem) || []).filter((id) => s.cards[id] && fgValid(s, me, mm[1], { card: s.cards[id], remP: who })).length; }
     else if (base === 'Count$YourLifeTotal') n = s.players[you] ? s.players[you].life : 0;
     else if ((mm = base.match(/^Count\$InYour(Hand|Yard|Library)$/))) n = s.players[you] ? s.players[you].zones[{ Hand: 'hand', Yard: 'graveyard', Library: 'library' }[mm[1]]].length : 0;
@@ -3760,6 +3778,8 @@
       if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'déclencheur: ' + w;
       out.push({ k: 'trig', tp });
     }
+    if (!names.length && !out.length && p.ReplacementEffects) { // règle de remplacement portée par l'effet (Galadhrim Ambush)
+      const rp0 = fgParams(sc.svar[p.ReplacementEffects] || ''); return fgRepl(sc, rp0, true) ? [{ k: 'repl', rp: rp0 }] : 'remplacement ' + p.ReplacementEffects; }
     if (!names.length && !out.length) return 'sans statique';
     const REM = /^(Card|Permanent|Land|Creature)\.(IsRemembered(\+nonLand)?|nonLand\+IsRemembered)$/;
     const only = (st, ks) => Object.keys(st).every((k) => ks.includes(k));
@@ -3931,7 +3951,10 @@
       .replace(/\bwhere is the number\b/g, 'where x is the number')       // Sunfall : « where is » (coquille Forge)
       .replace(/choose one\s*[—-]?\s*/g, 'ability');                      // Jin Sakai : « choose one — » vs ABILITY
     // « can't attack Jaces you control » : le texte Oracle lu a « CARDNAMEs » à la place du nom au pluriel
-    return items.filter((x) => { const n = choice(fgNorm(x)).replace(/choose one\s*[—-]?\s*/g, 'ability'); return !A.includes(n) && !(/cardnames/.test(n) && new RegExp(fgEsc(n).replace(/cardnames/g, '\\w+s')).test(A)); });
+    return items.filter((x) => { const n = choice(fgNorm(x)).replace(/choose one\s*[—-]?\s*/g, 'ability'); if (A.includes(n)) return false;
+      // « … , where X is … » : Forge met souvent cette explication dans un SVar (Galadhrim Ambush) — la phrase est comprise
+      const n2 = n.replace(/,?\s*where x is .+$/, '').trim(); return !(n2 && n2 !== n && A.includes(n2));
+    });
   }
   // Résolution d'un objet de la pile : texte Oracle s'il est entièrement compris, sinon script Forge s'il l'est, sinon texte Oracle (avec ✋).
   // Braids, Arisen Nightmare : « you may sacrifice an artifact, creature, enchantment, land, or planeswalker. If you do, each opponent
@@ -4084,6 +4107,7 @@
             case 'TriggeredOpponentVotedDiff': { const vs = it.votes || []; const mine = new Set(vs.filter(([q]) => q === ctrl).map(([, x]) => x)); opps.forEach((q) => { if (vs.some(([q2, x]) => q2 === q && !mine.has(x))) add({ pid: q }); }); break; } // Grudge Keeper
             case 'ReplacedPlayer': case 'TriggeredPlayer': case 'TriggeredActivator': add(it.ctxPid ? { pid: it.ctxPid } : null); break;
             case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredPlayer': case 'ValidLibrary Card.TopLibrary+OwnedBy TriggeredTarget': case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredTarget': { const q2 = it.ctxPid; add(q2 && s.players[q2] ? { pid: q2 } : null); break; }
+            case 'ExiledWith': { for (const q2 of s.order) for (const id2 of s.players[q2].zones.exile || []) { const c2 = s.cards[id2]; if (c2 && me && c2.exBy === me.id) add({ card: c2 }); } break; }
             case 'TriggeredTargetController': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { pid: s.cards[it.ctxOtherId].ctrl } : it.ctxPid ? { pid: it.ctxPid } : null); break;
             case 'TriggeredTargetLKICopy': case 'TriggeredTarget': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { card: s.cards[it.ctxOtherId] } : it.ctxPid ? { pid: it.ctxPid } : null); break;
             case 'DelayTriggerRemembered': case 'DelayTriggerRememberedLKI': (me.fgMem || []).forEach((id) => add({ card: cardOf(id) })); break;
@@ -8509,6 +8533,12 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'behold') { // coût « behold an X and exile it » : la carte exilée reste liée au permanent
+      const cc = s.cards[value], sp = s.cards[o.card];
+      if (cc && sp) { St().moveCard(s, cc.owner, cc.id, { zone: 'exile' }, true); sp.beheld = cc.id;
+        L(s, ch.pid, `§0 est exilé(e) : coût de ${St().cardName(s, sp)}.`, [cc.key]); }
+      return true;
+    }
     if (o.op === 'evenOdd') { // Extinction Event : le choix « pair / impair » puis la suite Forge
       const me0 = o.srcId ? s.cards[o.srcId] : null;
       if (me0) { me0.chosenEvenOdd = value === 'odd' ? 'Odd' : 'Even'; L(s, ch.pid, `${St().cardName(s, me0)} : ${value === 'odd' ? 'impair' : 'pair'} choisi.`, [me0.key]); }

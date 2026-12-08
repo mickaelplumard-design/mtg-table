@@ -4734,5 +4734,48 @@ t('Donna Noble : renvoie les blessures subies par la créature appariée', () =>
   return s.players.B.life === 18 ? true : 'Bob a ' + s.players.B.life + ' PV (18 attendus)';
 });
 
+// 329. Champions of the Perfect : beholder un elfe (exil), et retour en main quand il quitte le champ
+t('Champions of the Perfect : coût « beholder un elfe » puis retour de la carte exilée', () => {
+  const s = H.game(db); H.yes = true;
+  const elf = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'library');
+  const ch = H.add(s, 'A', k('Champions of the Perfect'), 'hand'); s.players.A.pool = { G: 1, C: 3 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: ch }, 'A'); H.resolve(s);
+  if (s.players.A.zones.battlefield.includes(elf)) return 'l’elfe n’a pas été exilé (coût non payé)';
+  if (!s.players.A.zones.exile.includes(elf)) return 'l’elfe n’est pas en exil';
+  if (s.cards[elf].exBy !== ch) return 'la carte exilée n’est pas liée au champion';
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[ch], from: 'battlefield', to: 'graveyard' }); H.resolve(s);
+  return s.players.A.zones.hand.includes(elf) ? true : 'la carte exilée n’est pas revenue en main';
+});
+
+// 330. Skemfar Shadowsage : X = plus grand nombre de créatures partageant un type
+t('Skemfar Shadowsage : X = créatures partageant un type (3 elfes → 3 PV)', () => {
+  const s = H.game(db); H.yes = true; H.pickValue = null;
+  H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const elf2 = Object.keys(db).find((kk) => /Elf/.test(db[kk].type || '') && !['Llanowar Elves', 'Skemfar Shadowsage'].includes(db[kk].name));
+  H.add(s, 'A', elf2, 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.players.B.life = 20;
+  const sk = H.add(s, 'A', k('Skemfar Shadowsage'), 'hand'); s.players.A.pool = { B: 1, C: 3 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: sk }, 'A'); H.resolve(s);
+  return s.players.B.life === 17 ? true : 'Bob a ' + s.players.B.life + ' PV (17 attendus : 3 elfes)';
+});
+
+// 331. Galadhrim Ambush : un jeton par attaquant, et blessures de combat non-Elfes prévenues
+t('Galadhrim Ambush : jetons par attaquant et prévention des non-Elfes', () => {
+  const s = H.game(db); H.yes = true;
+  const a1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'), a2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.combat = { attackers: { [a1]: 'A', [a2]: 'A' }, pw: {}, blockers: {}, declared: true };
+  s.turn = { pid: 'A', n: 3, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+  const sp = H.add(s, 'A', k('Galadhrim Ambush'), 'hand'); s.players.A.pool = { G: 1, C: 3 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp }, 'A'); H.resolve(s);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token);
+  if (toks.length !== 2) return toks.length + ' jeton(s) créé(s) au lieu de 2';
+  s.players.A.life = 20;
+  s.combat = { attackers: { [a1]: 'A' }, pw: {}, blockers: {}, declared: true };
+  MT.Rules._combatDamage(s, false); H.resolve(s);
+  return s.players.A.life === 20 ? true : 'les blessures de combat non-Elfes n’ont pas été prévenues (' + s.players.A.life + ' PV)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
