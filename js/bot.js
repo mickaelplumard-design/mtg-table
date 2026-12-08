@@ -79,12 +79,31 @@
     return n;
   };
 
+  // Declare les cibles d'un sort sur la pile : le moteur valide, on essaie les candidats un par un.
+  Bot.declareTargets = function (s) {
+    const it = (s.stack || []).find((x) => x.needT && !((x.targets || []).length));
+    if (!it) return false;
+    const cands = [];
+    for (const q of (s.order || [])) {
+      const P = s.players[q]; if (!P) continue;
+      for (const id of (P.zones.battlefield || [])) cands.push({ id });
+      cands.push({ pid: q });
+    }
+    for (const t of cands) {
+      safe(() => R().action(s, it.ctrl, { type: 'setTargets', sid: it.sid, targets: [t] }, it.ctrl), null);
+      const now = (s.stack || []).find((x) => x.sid === it.sid);
+      if (!now || (now.targets || []).length) return true;
+    }
+    return false;
+  };
+
   // Laisse la pile se resoudre : repond aux questions et passe la priorite jusqu'a ce que la pile soit vide.
   Bot.resolveAll = function (s, max) {
     let n = 0;
     while ((s.stack || []).length && n < (max || 40)) {
       const chs = (s.choices || []);
       if (chs.length) { const pid = chs[0].pid; if (!Bot.answerAll(s, pid)) break; }
+      Bot.declareTargets(s);
       const pid = (s.prio && s.prio.pid) || 'A';
       safe(() => R().action(s, pid, { type: 'pass' }, pid), null);
       n++;
