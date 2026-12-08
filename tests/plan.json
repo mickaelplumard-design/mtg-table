@@ -39,19 +39,6 @@
   ]
  },
  {
-  "key": "bac0fcee-9c1a-46b7-86c8-ffbfcc1e96de",
-  "name": "Become Anonymous",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M cloak those cards",
-   "M they enter tapped"
-  ]
- },
- {
   "key": "cad09970-14c8-4d80-82fe-6c855efb0191",
   "name": "Bloodsoaked Champion",
   "decks": 1,

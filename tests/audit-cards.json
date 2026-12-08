@@ -107,16 +107,6 @@
  },
  {
   "deck": "Kratos God Of War",
-  "name": "Avatar Roku, Firebender",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "M [déclencheur] until end of combat, you don't lose this mana as steps"
- },
- {
-  "deck": "Kratos God Of War",
   "name": "Wheel of Misfortune",
   "nfrag": 4,
   "cats": [],

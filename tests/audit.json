@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1858,
-  "pct": 97.5,
+  "okInDecks": 1859,
+  "pct": 97.6,
   "uniq": 1220,
-  "uniqOk": 1173,
-  "pctUniq": 96.1,
-  "issues": 79
+  "uniqOk": 1174,
+  "pctUniq": 96.2,
+  "issues": 78
  },
  "decks": [
   {
@@ -111,13 +111,6 @@
      "bad": [
       "M [déclencheur] each player may put two +1/+1 counters on a creature they control",
       "M [déclencheur] goad each creature that had counters put on it this way"
-     ]
-    },
-    {
-     "name": "Avatar Roku, Firebender",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] until end of combat, you don't lose this mana as steps end"
      ]
     },
     {

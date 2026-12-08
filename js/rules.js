@@ -2012,7 +2012,8 @@
       const fb = s.turn && /^(bcombat|attackers|blockers|fsdamage|damage|ecombat)$/.test(s.turn.step) ? p.fbKeep || 0 : 0; if (!fb) p.fbKeep = 0; // Firebending
       if (fb) { const k2 = Math.min(fb, (p.pool || {}).R || 0); np.R += k2; p.pool = Object.assign({}, p.pool, { R: ((p.pool || {}).R || 0) - k2 }); p.fbKeep = k2; }
       for (const k in np) { const v = (p.pool || {})[k] || 0; if (!v) continue;
-        const ka = p.keepMana != null && s.turn && p.keepMana === s.turn.n; // Klauth : le mana reste
+        const ka = (p.keepMana != null && s.turn && p.keepMana === s.turn.n) // Klauth : le mana reste
+          || (p.keepManaC != null && s.turn && p.keepManaC === s.turn.n && /^(bcombat|attackers|blockers|fsdamage|damage|ecombat)$/.test(s.turn.step)); // Avatar Roku : jusqu'à la fin du combat
         if (ka || keep.some(([o, q]) => !q.ManaType || MT2[q.ManaType] === k)) np[k] += v; else if (conv) np[conv[2].to] += v; else n += v; }
       // Forge ManaBurn (Yurlok) : le mana non dépensé fait perdre autant de PV
       if (n > 0 && !p.lost && s.phase === 'game' && fgStat(s, 'ManaBurn', { pid })) { loseLife(s, pid, n); L(s, pid, `${pn(s, pid)} perd ${n} PV (mana non dépensé, brûlure de mana).`, [], 'life'); }
@@ -3497,7 +3498,7 @@
     DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: [], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional'], ControlSpell: ['Mode', 'TargetType'], ChooseEvenOdd: [],
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum'],
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
-    Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana'],
+    Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana'],
   };
   const FG_DEF = /^(ExiledWith|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredDefendingPlayer|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).split('.!')).every((y) => FG_DEF.test(y.trim())); // « Remembered.!ChosenCard » (jamais les filtres Valid)
@@ -5113,6 +5114,7 @@
         }
         case 'Mana': {
           if (p.PersistentMana === 'True' && s.turn) s.players[ctrl].keepMana = s.turn.n; // le mana reste jusqu'à la fin du tour (Neheb, Klauth)
+          if (p.CombatMana === 'True' && s.turn) s.players[ctrl].keepManaC = s.turn.n; // … jusqu'à la fin du combat (Avatar Roku)
           const n = p.Amount ? amt('Amount') : 1;
           const cmb = String(p.Produced).match(/^Combo ([WUBRG](?: [WUBRG])+)$/); // « Add {R} or {G} »
           const txt = cmb ? Array(n).fill('Add ' + cmb[1].split(' ').map((x) => '{' + x + '}').join(' or ') + '.').join(' ') : /Any/.test(p.Produced) ? Array(n).fill('Add one mana of any color.').join(' ') : 'Add ' + Array(n).fill(String(p.Produced).split(' ').map((x) => '{' + x + '}').join('')).join('') + '.';

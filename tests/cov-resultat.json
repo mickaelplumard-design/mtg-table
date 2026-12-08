@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1858,
-  "pct": 97.5,
+  "okInDecks": 1859,
+  "pct": 97.6,
   "uniq": 1220,
-  "uniqOk": 1173,
-  "pctUniq": 96.1,
-  "issues": 79
+  "uniqOk": 1174,
+  "pctUniq": 96.2,
+  "issues": 78
  },
  "list": [
   {
@@ -163,13 +163,6 @@
    "cards": "Agitator Ant",
    "nCards": 1,
    "ex": "M [déclencheur] goad each creature that had counters put on it this way"
-  },
-  {
-   "k": "M [déclencheur] until end of combat, you don't lose this mana as steps end",
-   "decks": 1,
-   "cards": "Avatar Roku, Firebender",
-   "nCards": 1,
-   "ex": "M [déclencheur] until end of combat, you don't lose this mana as steps end"
   },
   {
    "k": "M each player secretly chooses a number N or greater",

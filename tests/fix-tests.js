@@ -4818,5 +4818,15 @@ t('Become Anonymous : trois cartes voilées, engagées, avec la protection ward'
   return (s.players.A.zones.exile || []).length === 0 ? true : 'des cartes restent en exil';
 });
 
+// 336. Avatar Roku : six manas rouges quand un joueur attaque, conservés jusqu'à la fin du combat
+t('Avatar Roku : six {R} à la déclaration des attaquants, gardés pendant le combat', () => {
+  const s = H.game(db); H.yes = true;
+  H.add(s, 'A', k('Avatar Roku, Firebender'), 'battlefield');
+  s.prio = { pid: 'B', passed: [] };
+  MT.Rules._fg.fire(s, 'F:AttackersDeclared', { pid: 'B', ids: [] }); H.resolve(s);
+  if ((s.players.A.pool || {}).R !== 6) return 'mana R = ' + ((s.players.A.pool || {}).R || 0) + ' (6 attendus)';
+  return s.players.A.keepManaC === s.turn.n ? true : 'le mana ne survit pas à la fin des étapes du combat';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
