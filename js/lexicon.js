@@ -48,6 +48,7 @@
     ['Toxique', 'Toxic', 'Toxique N : quand elle blesse un joueur en combat, il reçoit aussi N marqueurs poison.', 'kw'],
     ['Poison', 'Poison', 'Un joueur avec 10 marqueurs poison ou plus perd la partie.', 'concept'],
     ['Flashback', 'Flashback', 'Peut être lancée depuis ton cimetière en payant son coût de flashback, puis elle est exilée.', 'kw'],
+    ['Anneau', 'The Ring tempts you', 'L’Anneau te tente et désigne un porteur : niveau 1, il est légendaire et ne peut pas être bloqué par une créature de force supérieure à la sienne ; niveau 2, quand il attaque tu pioches puis défausses ; niveau 3, la créature qui le bloque est sacrifiée en fin de combat ; niveau 4, ses blessures de combat font perdre 3 PV à chaque adversaire.', 'kw'],
     ['Aventure', 'Adventure', 'Tu peux lancer l’aventure ; la carte va alors en exil et tu pourras lancer la créature plus tard depuis l’exil.', 'kw'],
     ['Évasion', 'Escape', 'Peut être lancée depuis ton cimetière en payant son coût d’évasion et en exilant d’autres cartes de ton cimetière.', 'kw'],
     ['Saut', 'Jump-start', 'Peut être lancée depuis ton cimetière en payant son coût et en te défaussant d’une carte, puis elle est exilée.', 'kw'],

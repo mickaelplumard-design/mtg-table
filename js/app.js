@@ -1025,6 +1025,16 @@
     const out = new Map(); // nom → { desc, cat, granted }
     for (const e of (MT.LEX_MATCH ? MT.LEX_MATCH(enText, frText) : [])) out.set(e.fr, { desc: e.desc, cat: e.cat, granted: false });
     // Aventure : la mécanique est portée par la MISE EN PAGE (deux faces), aucun mot du texte ne la nomme
+    // Anneau : la pastille 💍niveau du porteur doit s'expliquer au survol (les niveaux sont ceux du moteur)
+    if (c && c.ringB) {
+      const lvr = Math.max(1, Math.min(4, ((V && V.players && V.players[c.ctrl]) || {}).ring || 1));
+      const RINGLV = [null,
+        'Niveau 1 : ton porteur de l’Anneau est légendaire et ne peut pas être bloqué par une créature de force supérieure à la sienne.',
+        'Niveau 2 : à chaque fois que ton porteur de l’Anneau attaque, pioche une carte puis défausse-toi d’une carte.',
+        'Niveau 3 : à chaque fois que ton porteur de l’Anneau est bloqué par une créature, son contrôleur la sacrifie à la fin du combat.',
+        'Niveau 4 : à chaque fois que ton porteur de l’Anneau inflige des blessures de combat à un joueur, chaque adversaire perd 3 points de vie.'];
+      out.set(`Anneau ${lvr}`, { desc: `L’Anneau te tente (niveau ${lvr} sur 4). ${RINGLV[lvr]}`, cat: 'kw', granted: true });
+    }
     if (String(d.layout || '') === 'adventure') {
       const e = (MT.LEXICON || []).find((x) => x[1] === 'Adventure');
       if (e) out.set(e[0], { desc: e[2], cat: e[3], granted: false });
@@ -1301,7 +1311,11 @@
     const cost = String(d.cost || '');
     if (/\{X\}/.test(cost) && opts.x == null && !/\bLand\b/.test(d.type || '')) { const x = askNum('Valeur de X ?', 1); if (x == null) return; opts.x = x; }
     const chk = R().castCheck(shim(), PID, id, opts);
-    if (!chk.ok && !shiftDown) {
+    // Coût alternatif en points de vie (« If you control a Swamp, you may pay 4 life rather than pay this
+    // spell's mana cost » — Dégommage) : sans ce choix, le sort était refusé faute de mana, ou payé en engageant.
+    const lifeAlts = (V.players[PID] && V.players[PID].zones.hand.includes(id) && opts.hAlt == null && !opts.noAlt && R().handAlts)
+      ? (R().handAlts(shim(), PID, c) || []).map((h, k) => ({ h, k })).filter((x) => x.h && x.h.ok && !x.h.morph && (x.h.life || 0) > 0) : [];
+    if (!chk.ok && !shiftDown && !lifeAlts.length) {
       // Carte injouable mais qui a une autre façon d'arriver : ninjutsu (Yuriko), prédire, cyclage…
       // Le double-clic, geste naturel, ne doit pas se contenter d'un refus.
       const sp = (R().info(DB, c).rmods || []).filter((m) => m && ['ninjutsu', 'foretell'].includes(m.k)
@@ -1312,6 +1326,12 @@
         return;
       }
       toast(chk.why + ' (maintiens Maj pour le faire quand même)'); return;
+    }
+    if (lifeAlts.length && (opts.castAlt == null)) {
+      const items = [{ title: cname(c.key) }];
+      if (chk.ok) items.push({ label: `Payer le coût normal ${d.cost || ''}`, fn: () => tryCast(id, Object.assign({}, opts, { castAlt: false, noAlt: true })) });
+      for (const { h, k } of lifeAlts.slice(0, 2)) items.push({ label: `🩸 Payer ${h.life} PV à la place du coût de mana`, fn: () => tryCast(id, Object.assign({}, opts, { hAlt: k, castAlt: true })) });
+      if (items.length > 1) { setTimeout(() => showMenu(ptr.x, ptr.y, items), 0); return; }
     }
     // Aventure : le double-clic (geste naturel) doit demander « créature » ou « aventure »
     if (chk.ok && d.layout === 'adventure' && d.faces && d.faces[1] && opts.half == null) {

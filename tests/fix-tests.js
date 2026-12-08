@@ -5973,5 +5973,76 @@ t('Untimely Malfunction : lançable, mode 1 détruit l’artefact, mode 3 empêc
   return true;
 });
 
+// 400. Kuja : « Then if you control four or more Wizards, transform Kuja »
+t('Kuja se transforme à la fin du tour avec quatre sorciers', () => {
+  const db4 = Object.assign({}, db, {
+    kuja: { key: 'kuja', name: 'Kuja, Genome Sorcerer', type: 'Legendary Creature — Human Mutant Wizard', cost: '{2}{B}{R}', cmc: 4, power: '2', toughness: '2', layout: 'transform',
+      text: 'At the beginning of your end step, create a tapped 0/1 black Wizard creature token with "Whenever you cast a noncreature spell, this token deals 1 damage to each opponent." Then if you control four or more Wizards, transform Kuja.',
+      faces: [{ name: 'Kuja, Genome Sorcerer', type: 'Legendary Creature — Human Mutant Wizard', text: 'At the beginning of your end step, create a tapped 0/1 black Wizard creature token with "Whenever you cast a noncreature spell, this token deals 1 damage to each opponent." Then if you control four or more Wizards, transform Kuja.', power: '2', toughness: '2' }, { name: 'Trance Kuja, Fate Defied', type: 'Legendary Creature — Avatar Wizard', text: 'x', power: '4', toughness: '4' }] },
+    wiz4: { key: 'wiz4', name: 'Sorcier', type: 'Creature — Wizard', power: '1', toughness: '1', cmc: 1, text: '' },
+    sw4: { key: 'sw4', name: 'Swamp', type: 'Basic Land — Swamp', text: '({T}: Add {B}.)' }
+  });
+  const run = (nb) => {
+    const s = H.game(db4); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main2' }; s.prio = { pid: 'A', passed: [] };
+    const k = H.add(s, 'A', 'kuja', 'battlefield');
+    for (let i = 0; i < nb; i++) H.add(s, 'A', 'wiz4', 'battlefield');
+    for (let i = 0; i < 8; i++) H.add(s, 'A', 'sw4', 'battlefield');
+    H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' }); H.resolve(s, 8);
+    for (let i = 0; i < 6 && (s.choices || []).length; i++) { const ch = (s.choices || [])[0]; MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: (ch.options || ['0'])[0] }); H.resolve(s, 6); }
+    return !!s.cards[k].back;
+  };
+  if (!run(3)) return 'Kuja ne se transforme pas avec 4 sorciers (lui compris)';
+  if (run(0)) return 'Kuja se transforme même avec un seul sorcier';
+  return true;
+});
+
+// 401. Coût alternatif en points de vie (Dégommage) : proposé, et payé en PV
+t('Dégommage : payé 4 PV au lieu du mana', () => {
+  const db5 = Object.assign({}, db, {
+    snuff: { key: 'snuff', name: 'Snuff Out', type: 'Instant', cost: '{3}{B}', cmc: 4, text: "If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost.\nDestroy target nonblack creature. It can't be regenerated." },
+    sw5: { key: 'sw5', name: 'Swamp', type: 'Basic Land — Swamp', text: '({T}: Add {B}.)' },
+    skel5: { key: 'skel5', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(db5); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', 'sw5', 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', 'bear3', 'library');
+  const tg = H.add(s, 'B', 'skel5', 'battlefield');
+  const id = H.add(s, 'A', 'snuff', 'hand');
+  const ha = (MT.Rules.handAlts ? MT.Rules.handAlts(s, 'A', s.cards[id]) : []) || [];
+  const h = ha.findIndex((x) => x.life === 4 && x.ok);
+  if (h < 0) return 'le coût alternatif 4 PV n’est pas proposé';
+  const life = s.players.A.life;
+  H.act(s, 'A', { type: 'cast', id, hAlt: h });
+  const it = (s.stack || []).find((x) => x.key === 'snuff');
+  if (!it) return 'le sort n’est pas parti sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: tg }] });
+  H.resolve(s, 6);
+  if (s.players.A.life !== life - 4) return 'les 4 PV n’ont pas été payés (' + s.players.A.life + ')';
+  if ((s.players.B.zones.battlefield || []).includes(tg)) return 'la cible est toujours en jeu';
+  return true;
+});
+
+// 402. Tour de commandant : uniquement les couleurs de l'identité du commandant
+t('Tour de commandant : les couleurs du commandant seulement', () => {
+  const db6 = Object.assign({}, db, {
+    tower6: { key: 'tower6', name: 'Command Tower', type: 'Land', text: "{T}: Add one mana of any color in your commander's color identity." },
+    kuja6: { key: 'kuja6', name: 'Kuja, Genome Sorcerer', type: 'Legendary Creature — Human Mutant Wizard', cost: '{2}{B}{R}', cmc: 4, power: '2', toughness: '2', text: 'x' }
+  });
+  const mk = () => { const s = H.game(db6); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    return { s, tw: H.add(s, 'A', 'tower6', 'battlefield') }; };
+  { // sans commandant : repli sur les cinq couleurs (le mana reste utilisable en partie sans commandant)
+    const { s, tw } = mk(); const u1 = JSON.stringify(MT.Rules.manaUnits(s, s.cards[tw]));
+    if (u1.indexOf('"W"') < 0) return 'sans commandant, la Tour ne propose plus les cinq couleurs : ' + u1;
+  }
+  { // avec Kuja en zone de commandement : noir et rouge seulement
+    const { s, tw } = (() => { const o = H.game(db6); o.phase = 'game'; o.turn = { pid: 'A', n: 3, step: 'main1' }; o.prio = { pid: 'A', passed: [] };
+      H.add(o, 'A', 'kuja6', 'command'); return { s: o, tw: H.add(o, 'A', 'tower6', 'battlefield') }; })();
+    const u2 = MT.Rules.manaUnits(s, s.cards[tw]) || [];
+    const cols = [].concat(...u2).sort().join('');
+    if (cols !== 'BR') return 'couleurs proposées : ' + cols + ' (attendu BR)';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

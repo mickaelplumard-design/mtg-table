@@ -1861,6 +1861,18 @@
     }
     return r;
   }
+  // Identité de couleur des commandants (zone de commandement) : « Tour de commandant » ne doit produire
+  // que ces couleurs, pas les cinq. L'identité comprend les symboles du coût et du texte, recto et verso.
+  function cmdrIdentity(s, pid) {
+    const p = s.players && s.players[pid]; if (!p) return null;
+    const out = new Set();
+    for (const id of (p.zones.command || [])) {
+      const c = s.cards[id]; if (!c) continue; const i = info(s.db, c);
+      const src = [i.cost || '', i.text || ''].concat((i.faces || []).map((f) => (f.cost || '') + ' ' + (f.text || ''))).join(' ');
+      for (const m of src.matchAll(/\{([WUBRG](?:\/[WUBRG])?)\}/g)) for (const ch of m[1].split('/')) out.add(ch);
+    }
+    return out.size ? [...out] : null;
+  }
   function parseManaEffect(e) {
     const s0 = String(e).split('.')[0].trim();
     let m;
@@ -1920,7 +1932,9 @@
     let units = null; const single = new Set();
     for (const ab of i.acts) {
       if (!ab.mana || ab.cost.replace(/\s/g, '') !== '{T}') continue;
-      const u = parseManaEffect(ab.effect); if (!u) continue;
+      let u = parseManaEffect(ab.effect); if (!u) continue;
+      // « Add one mana of any color in your commander's color identity. » (Tour de commandant)
+      if (/commander['’]s color identity/i.test(ab.effect)) { const ci = cmdrIdentity(s, c.ctrl); if (ci && ci.length) u = u.map((x) => (x.filter((k) => ci.includes(k)).length ? x.filter((k) => ci.includes(k)) : x)); }
       if (u.length === 1) u[0].forEach((x) => single.add(x)); else if (!units) units = u;
     }
     if (!units && /\bLand\b/.test(i.type)) {
@@ -1928,7 +1942,9 @@
       for (const k in bt) if (new RegExp('\\b' + k + '\\b').test(i.type)) single.add(bt[k]);
     }
     if (!units && single.size) units = [[...single]];
-    i.manaU = units;
+    // Tour de commandant : le résultat dépend du commandant → jamais mis en cache (le cache de `info` est
+    // partagé entre parties et figerait les couleurs de la première)
+    if (!/commander['’]s color identity/i.test(String(i.text || ''))) i.manaU = units;
     return fgManaMerge(s, c, units);
   }
   // Forge ManaReflected (« Add one mana of any type/color that a land you control / an opponent controls could produce ») : undefined si la carte n'en a pas
@@ -5537,7 +5553,9 @@
     if (it.dry && it.lastRoll == null) it.lastRoll = 1;
     const tPlayer = () => { const t = nextT(); return t && t.pid && s.players[t.pid] ? t.pid : null; };
     const manual = [];
-    const sentences = String(text || '').split(/(?<=\.)\s+|\n/).map((x) => x.trim()).filter(Boolean);
+    // « … each opponent." Then if you control four or more Wizards, transform Kuja. » : le « Then » après une
+    // citation fermante doit ouvrir une nouvelle phrase, sinon la condition (en tête de phrase) n'est jamais lue
+    const sentences = String(text || '').replace(/([.!?])(["”']?)\s+then\s+(?=if\b)/gi, '$1$2\n').split(/(?<=\.)\s+|\n/).map((x) => x.trim()).filter(Boolean);
     const creaturesOf = (pid) => bfCards(s).filter((c) => isCreature(s.db, c) && (!pid || c.ctrl === pid));
     const self = () => (src && zoneOf(s, src.id) === 'battlefield' ? src : null);
     const reason = `effet de ${St().cardName(s, src || { key: it.key })}`;
@@ -7843,6 +7861,9 @@
         const altm = nxm && nxm.match(/^if you(?:['’]| a)re the monarch, instead (.+)$/i);
         if (altm) { if (s.monarch === ctrl) { sentences[k0m + 1] = altm[1]; continue; } sentences[k0m + 1] = ''; } }
       if (/^Ascend\b/i.test(sent)) continue;
+      // « (If you control a Swamp,) you may pay 4 life rather than pay this spell's mana cost » : c'est un COÛT
+      // (handAlts s'en occupe), pas un effet — sinon la phrase qui suit (le texte du sort) ne se résout jamais
+      if (/rather than pay (?:this spell['’]s|CARDNAME['’]s) mana cost/i.test(sent) && /^(?:if .+?, )?(?:you may )?.+? rather than pay/i.test(sent)) continue;
       // « You may pay {2}/3 life. If you do, X. » : le joueur choisit (op mayPay) ; la suite du texte reprend après la réponse
       { const k0 = sentences.indexOf(sent0); const mp = sent.match(/^you may pay ((?:\{[^}]+\})+|\d+ life)\.?$/i); const nx2 = sentences[k0 + 1]; const ido = nx2 && nx2.match(/^if you do, (.+?)\.?$/i);
         if (mp && ido) {
