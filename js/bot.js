@@ -97,6 +97,12 @@
     const it = (s.stack || []).find((x) => x.needT && !((x.targets || []).length));
     if (!it) return false;
     const cands = [];
+    // un sort sur la pile peut etre une cible legitime (contresort)
+    for (const x of (s.stack || [])) {
+      if (x.sid === it.sid) continue;
+      if (x.cardId) cands.push({ id: x.cardId });
+      cands.push({ sid: x.sid });
+    }
     for (const q of (s.order || [])) {
       const P = s.players[q]; if (!P) continue;
       for (const id of (P.zones.battlefield || [])) cands.push({ id });
