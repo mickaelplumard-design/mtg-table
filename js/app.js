@@ -977,6 +977,10 @@
       const lv = Math.max(1, Math.min(4, ((V.players[c.ctrl] || {}).ring) || 1));
       tag += `<span class="ringb lv${lv}">💍<b>${lv}</b></span>`;
     }
+    // Capacité « ∞ » déjà utilisée (La Pierre de l'Âme) : pastille ∞ sur la carte, sinon son effet ne se voit pas
+    if (where === 'bf' && c.inf) {
+      tag += `<span class="infb" title="Capacité ∞ déjà résolue (dernière fois : tour ${c.inf})">∞</span>`;
+    }
     // Commandant dans la zone de commandement : taxe affichée (+2 par lancement précédent)
     let pileTag = '';
     if (where === 'pile' && d && V.players[c.owner] && (V.players[c.owner].zones.command || []).includes(id) && (c.isCmd || R().isCreature(DB, c))) {

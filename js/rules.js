@@ -3290,6 +3290,8 @@
     } else {
       if (it.targets.length && !it.targets.some((t) => targetOk(s, t, it) && ownerTOk(s, it, t))) { L(s, it.ctrl, `La capacité de §0 n'a plus de cible valide.`, [it.key]); return; }
       L(s, it.ctrl, `La capacité de §0 se résout.`, [it.key], 'resolve');
+      // Capacité « ∞ — … » (La Pierre de l'Âme, Marvel) : une fois résolue, la carte porte une pastille ∞
+      // pour qu'on voie qu'elle a servi (l'effet est un déclencheur d'entretien, rien ne le rappelait)
       if (it.op === 'cascade') return revealUntil(s, it.ctrl, it.max, it.key, 'cascade');
       if (it.op === 'ripple') { // Ripple N : révéler N, proposer les cartes de même nom, le reste au fond
         const pid = it.ctrl, P = s.players[pid], n = it.max;
@@ -11179,6 +11181,9 @@
         }
         const chk = activateCheck(s, pid, a.id, a.idx, a);
         if (!chk.ok) { warn(s, pid, chk.why, [c.key]); return true; }
+        // Capacité « ∞ — … » (La Pierre de l'Âme, Marvel) : une fois l'aptitude activée, la carte porte ∞
+        // sur le plateau (rien d'autre ne rappelait que son effet avait servi)
+        if (!ab.mana && /(?:^|\n)\s*(?:\.{1,3}\s*)?∞\s*—/.test(String(info(s.db, c).text || ''))) c.inf = (s.turn && s.turn.n) || 1;
         if (chk.freeEquip) { p.freeEqTurn = s.turn.n; L(s, pid, `Équiper §0 ne coûte rien (première fois ce tour).`, [c.key]); }
         if (zoneOf(s, a.id) === 'hand') { // coût « Discard CARDNAME »
           if (chk.plan) execPay(s, pid, chk.plan);

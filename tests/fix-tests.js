@@ -6193,5 +6193,33 @@ t('Tour de commandant : identité respectée avec le commandant en jeu (drapeau 
   return true;
 });
 
+// 409. Capacité « ∞ » (La Pierre de l'Âme) : la carte porte un marqueur une fois l'aptitude activée
+t('Capacité ∞ : marqueur posé à l’activation, pas en engageant pour du mana', () => {
+  const dbS = Object.assign({}, db, {
+    stone9: { key: 'stone9', name: 'The Soul Stone', type: 'Legendary Artifact — Infinity Stone', cost: '{1}{B}', cmc: 2,
+      text: 'Indestructible\n{T}: Add {B}.\n{6}, {T}, Exile a creature you control: Gain control of The Soul Stone. Once you gain control, its ∞ ability is active.\n∞ — At the beginning of your upkeep, draw a card.' },
+    lan9: { key: 'lan9', name: 'Swamp', type: 'Basic Land — Swamp', text: '({T}: Add {B}.)' },
+    bear9b: { key: 'bear9b', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(dbS); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const st = H.add(s, 'A', 'stone9', 'battlefield'); s.cards[st].sick = false;
+  const cre = H.add(s, 'A', 'bear9b', 'battlefield');
+  for (let i = 0; i < 7; i++) { const l = H.add(s, 'A', 'lan9', 'battlefield'); s.cards[l].sick = false; }
+  // engager pour du mana : la pastille ∞ ne doit pas apparaître
+  const acts = MT.Rules.info(s.db, s.cards[st]).acts;
+  const iMana = acts.findIndex((a) => a.mana);
+  if (iMana < 0) return 'capacité de mana introuvable';
+  MT.Rules.action(s, 'A', { type: 'activate', id: st, idx: iMana, color: 'B' });
+  if (s.cards[st].inf) return 'marqueur ∞ posé par un simple engagement pour du mana';
+  // la vraie aptitude : {6}, {T}, exiler une créature
+  const iAb = acts.findIndex((a) => /gain control/i.test(a.effect || ''));
+  if (iAb < 0) return 'capacité de contrôle introuvable';
+  s.cards[st].tapped = false; // la capacité précédente a engagé l'artefact
+  MT.Rules.action(s, 'A', { type: 'activate', id: st, idx: iAb });
+  H.resolve(s, 10);
+  if (!s.cards[st].inf) return 'marqueur ∞ absent après activation de la capacité';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

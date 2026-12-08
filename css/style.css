@@ -553,3 +553,5 @@ h1.brand img { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 3px 
 .altpv { color: #ffb36b; font-size: 10.5px; margin-left: 1px; }
 .ringchip { color: #ffd479; border-color: #e0a63b66; }
 .ringchip b { font-size: 12px; }
+.card .infb { position: absolute; bottom: -7px; left: -3px; z-index: 8; background: linear-gradient(180deg,#2b3a67,#141a2c);
+  color: #ffd75e; border: 1px solid #ffd75e88; border-radius: 9px; font-size: 12px; line-height: 1; padding: 2px 5px; font-weight: 700; }
