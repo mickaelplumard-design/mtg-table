@@ -5145,5 +5145,34 @@ t('Kamiz : seules les créatures attaquantes sont des cibles légales', () => {
   return cands[0].id === jin ? true : 'la cible proposée n’est pas l’attaquant';
 });
 
+// 355. Épée de Festin et de Famine : la protection accordée à la créature équipée est appliquée
+t('Épée de Festin et de Famine : protection noire/verte accordée', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const jin = H.add(s, 'A', k('Jin Sakai, Ghost of Tsushima'), 'battlefield');
+  const sw = H.add(s, 'A', k('Sword of Feast and Famine'), 'battlefield'); s.cards[sw].attachedTo = jin;
+  const sc = H.add(s, 'B', k('The Scorpion God'), 'battlefield');
+  const kw = MT.Rules.kwOf(s, s.cards[jin]) || {};
+  if (!kw['pro:B'] || !kw['pro:G']) return 'protection manquante : ' + JSON.stringify(Object.keys(kw).filter((x) => x.startsWith('pro:')));
+  return MT.Rules.protects(s, s.cards[jin], s.cards[sc]) ? true : 'la protection noire n’est pas effective contre Le Dieu-Scorpion';
+});
+
+// 356. Tante Ool : seul un marqueur -1/-1 déclenche, pas un +1/+1
+t('Tante Ool : un +1/+1 ne déclenche pas la perte de vie', () => {
+  const key = k('Auntie Ool, Cursewretch');
+  const mk = (ctr) => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'B', key, 'battlefield');
+    const c = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    for (let i = 0; i < 6; i++) H.add(s, 'B', k('Forest'), 'library');
+    const a0 = s.players.A.life;
+    MT.Rules._fg.fire(s, 'counterOnAny', { card: s.cards[c], ctr, dmg: 1 });
+    H.resolve(s);
+    return a0 - s.players.A.life;
+  };
+  const plus = mk('+1/+1'), minus = mk('-1/-1');
+  if (plus !== 0) return 'un marqueur +1/+1 a fait perdre ' + plus + ' PV';
+  return minus === 1 ? true : 'un marqueur -1/-1 n’a pas fait perdre 1 PV (' + minus + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

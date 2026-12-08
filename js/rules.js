@@ -63,7 +63,20 @@
   }
   // Mots-clés cachés de Forge (« HIDDEN CARDNAME can't block. ») → clés du moteur
   const HIDDEN_KW = { "hidden cardname can't block.": ['cantBlock'], "hidden cardname can't attack.": ['defender'], "hidden cardname can't attack or block.": ['defender', 'cantBlock'], "hidden cardname can't be blocked.": ['unblockable'], exalted: ['exalted'] };
-  function kwList(str) { return [].concat(...String(str).toLowerCase().split(/,\s*(?:and\s+)?|\s+and\s+/).map((k) => k.trim()).map((k) => HIDDEN_KW[k] || (KW.includes(k) ? [k] : []))); }
+  function kwList(str) {
+    const src = String(str || ''); const out = []; let rest = src;
+    // « has protection from black and from green » (Épée de Festin et de Famine) : une clé pro:<couleur> par qualité
+    const pm = src.match(/protection from ([^,]+)/i);
+    if (pm) {
+      for (const w of pm[1].toLowerCase().split(/\s+and\s+from\s+|\s+and\s+|,\s*(?:and\s+)?|\s+or\s+/)) {
+        const k = w.trim(); if (!k) continue;
+        const c1 = PRO_W[k]; if (c1) { out.push('pro:' + c1); continue; }
+        const t1 = proType(k); if (t1) out.push('pro:' + t1);
+      }
+      rest = src.replace(/protection from [^,]+/i, '');
+    }
+    return out.concat([].concat(...String(rest).toLowerCase().split(/,\s*(?:and\s+)?|\s+and\s+/).map((k) => k.trim()).map((k) => HIDDEN_KW[k] || (KW.includes(k) ? [k] : []))));
+  }
   // Protection : clés « pro:W/U/B/R/G/C/all/creatures/multi » dans les mots-clés (imprimés ou accordés via kwTemp)
   const PRO_W = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: 'C', everything: 'all', creatures: 'creatures', multicolored: 'multi', 'all colors': 'colors', 'each color': 'colors' };
   // Protection contre un type (« protection from Assassins / artifacts / instants ») : clé « t:<Type> » (702.16a)
@@ -216,7 +229,12 @@
       // « Whenever you put one or more counters on a permanent or player » (Tout ne sera qu'un)
       if (/^whenever you put one or more counters on a (permanent or player|creature or player|permanent|player)/.test(cond)) evs.push('counterOnAny');
       // forme passive : « Whenever one or more -1/-1 counters are put on a creature » (Tante Ool)
-      if (/^whenever one or more .{0,20}counters? (?:are|is) put on a (?:creature|permanent|player)/.test(cond)) evs.push('counterOnAny');
+      if (/^whenever one or more .{0,20}counters? (?:are|is) put on a (?:creature|permanent|player)/.test(cond)) {
+        evs.push('counterOnAny');
+        // type de marqueur exigé : sans ça, un +1/+1 déclenchait « -1/-1 » (Tante Ool)
+        const cts = (cond.match(/[+-]\d+\/[+-]\d+/g) || []).map((x) => x.replace(/\s/g, ''));
+        if (cts.length) f.ctr = cts;
+      }
       for (const ev of evs) out.push({ ev, f, cond: m[1] + m[2], eff, text: line });
     }
     return out;
@@ -8140,7 +8158,7 @@
       case 'landfall': return ctx.card && ctx.card.ctrl === c.ctrl && isType(s.db, ctx.card, 'Land');
       case 'loyaltyAct': return !!ctx.card && ctx.card.ctrl === c.ctrl;
       case 'selfSac': return !!ctx.card && ctx.card.ctrl === c.ctrl && (!f.filter || matchF(s, ctx.card, f.filter));
-      case 'counterOnAny': return !!ctx.card;
+      case 'counterOnAny': return !!ctx.card && (!f.ctr || f.ctr.includes(ctx.ctr));
       case 'selfDiscard': return !!ctx.pid && ctx.pid === c.ctrl;
       case 'attackedP': return !!(c.enchPlayer && ctx.pid && c.enchPlayer === ctx.pid);
       case 'leavesBf': {
