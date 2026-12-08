@@ -4448,5 +4448,16 @@ t('Swan Song : contre un sort adverse (cible = objet de pile, sid seul)', () => 
   return toks.length ? true : 'le sort n’a pas été contré (aucun jeton Oiseau créé)';
 });
 
+// 310. Selfless Spirit : sacrifice -> tes créatures gagnent l'indestructibilité
+t('Selfless Spirit : indestructibilité à tes créatures', () => {
+  const s = H.game(db); H.yes = true;
+  s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const ss = H.add(s, 'A', k('Selfless Spirit'), 'battlefield'); s.cards[ss].sick = false;
+  MT.Rules.action(s, 'A', { type: 'activate', id: ss, idx: 0 }, 'A'); H.resolve(s);
+  if (!s.players.A.zones.graveyard.includes(ss)) return 'le spirit n’a pas été sacrifié';
+  return (s.cards[bear].kwTemp || {}).indestructible ? true : 'la créature n’a pas gagné l’indestructibilité';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

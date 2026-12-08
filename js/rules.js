@@ -5263,6 +5263,13 @@
         if (!c) return false; c.skipUntap = (c.skipUntap || 0) + 1;
         L(s, ctrl, `§0 ne se dégagera pas lors de la prochaine étape de dégagement de son contrôleur.`, [c.key]);
       }],
+      // « Creatures you control gain X until end of turn » (Selfless Spirit, Dauntless Bodyguard)
+      [/^creatures you control gain ([a-z ,]+?) until end of turn\.?$/i, (m) => {
+        const ks = String(m[1]).split(/,| and /).map((x) => x.trim()).filter(Boolean);
+        for (const c2 of bfCards(s)) if (c2.ctrl === ctrl && isCreature(s.db, c2)) grantKw(c2, ks.join(', '));
+        L(s, ctrl, `✨ Tes créatures gagnent ${ks.join(', ')} jusqu'à la fin du tour.`, [], 'sys');
+        return true;
+      }],
       // « Your opponents can't cast spells this turn » (Silence) : le tour en cours seulement
       [/^your opponents can't cast spells this turn\.?$/i, () => {
         s.noCastTurn = { n: s.turn.n, by: ctrl };
