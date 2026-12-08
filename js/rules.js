@@ -3290,6 +3290,10 @@
     } else {
       if (it.targets.length && !it.targets.some((t) => targetOk(s, t, it) && ownerTOk(s, it, t))) { L(s, it.ctrl, `La capacité de §0 n'a plus de cible valide.`, [it.key]); return; }
       L(s, it.ctrl, `La capacité de §0 se résout.`, [it.key], 'resolve');
+      // Capacité « ∞ — … » (La Pierre de l'Âme) : sa résolution met aussi la pastille ∞ à jour (dernier tour)
+      { const sid = it.cardId || (it.key && s.players[it.ctrl] ? (s.players[it.ctrl].zones.battlefield || []).find((x) => s.cards[x] && s.cards[x].key === it.key) : null);
+        const src = sid ? s.cards[sid] : null;
+        if (src && !src.token && /(?:^|\n)\s*(?:\.{1,3}\s*)?∞\s*—/.test(String(info(s.db, src).text || ''))) src.inf = (s.turn && s.turn.n) || 1; }
       // Capacité « ∞ — … » (La Pierre de l'Âme, Marvel) : une fois résolue, la carte porte une pastille ∞
       // pour qu'on voie qu'elle a servi (l'effet est un déclencheur d'entretien, rien ne le rappelait)
       if (it.op === 'cascade') return revealUntil(s, it.ctrl, it.max, it.key, 'cascade');
