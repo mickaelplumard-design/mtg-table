@@ -2,6 +2,12 @@
 (function () {
   const MT = (window.MT = window.MT || {});
   MT.LEXICON = [
+    ['Maîtrise de la Terre', 'Earthbend', 'Maîtrise de la Terre N : un terrain ciblé que tu contrôles devient une créature 0/0 avec la célérité (il reste un terrain) et reçoit N marqueurs +1/+1 ; s’il meurt ou est exilé, renvoie-le engagé.', 'action'],
+    ['Maîtrise de l’Air', 'Airbend', 'Maîtrise de l’Air : exile un permanent non-terrain ciblé ; tant qu’il est exilé, son propriétaire peut le lancer pour {2} au lieu de son coût de mana.', 'action'],
+    ['Maîtrise de l’Eau', 'Waterbend', 'Maîtrise de l’Eau N : pour payer ce coût, tu peux engager tes artefacts et créatures ; chacun paie {1}.', 'action'],
+    ['Tactique de meute', 'Pack Tactics', 'Actif si tu as attaqué avec des créatures de force totale 6 ou plus pendant ce combat.', 'word'],
+    ['Heure fatidique', 'Fateful Hour', 'Actif si tu as 5 points de vie ou moins.', 'word'],
+    ['Groupe', 'Party', 'Ton groupe est constitué d’au plus un clerc, un gredin, un guerrier et un sorcier ; « groupe complet » = les quatre.', 'concept'],
     ['Absorption', 'Absorb', 'Absorption N : si une source devait infliger des blessures à cette créature, préviens-en N.', 'kw'],
     ['Récupération', 'Scavenge', 'Récupération {N} : exile cette carte de ton cimetière et paie {N} : mets un nombre de marqueurs +1/+1 égal à sa force sur une créature ciblée.', 'kw'],
     ['Fourrager', 'Forage', 'Exile trois cartes de ton cimetière ou sacrifie une nourriture.', 'action'],
