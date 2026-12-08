@@ -17,6 +17,7 @@ const decks=JSON.parse(fs.readFileSync(path.join(SITE,'tests/decks-site.json'),'
 const isC=(d)=>/Creature/.test(d.type||''); const isL=(d)=>/Land/.test(d.type||'');
 const mk=(d)=>({cards:d.cards.map(c=>({key:by[c.name]||by[c.name.split(' // ')[0]],n:c.n,cmd:!!c.cmd})).filter(x=>x.key)});
 function play(da,db_,turns){
+  const T0=Date.now(), MAXMS=(+process.env.SELFPLAY_MAXMS)||20000; // garde-fou : une partie ne doit jamais bloquer un test non surveillé
   const s=MT.State.create(); MT.State.addPlayer(s,'A','Micka'); MT.State.addPlayer(s,'B','Bob');
   s.db=Object.assign({},DB); s.players.A.deck=mk(da); s.players.B.deck=mk(db_);
   MT.State.apply(s,'A',{type:'start'},'A');
@@ -25,6 +26,7 @@ function play(da,db_,turns){
   let curStep='', done=new Set(); let stuck=0, lastSig='';
   for(let i=0;i<6000;i++){
     if(s.phase!=='game'||!s.turn||s.turn.n>turns) break;
+    if(Date.now()-T0>MAXMS){ return {errs,manual:[...manual],acts,casts,turn:s.turn?s.turn.n:null,phase:s.phase,timeout:true,bf:{A:s.players.A.zones.battlefield.length,B:s.players.B.zones.battlefield.length},life:{A:s.players.A.life,B:s.players.B.life}}; }
     const st=s.turn.n+':'+s.turn.step;
     if(st!==curStep){ curStep=st; done=new Set(); }
     if((s.choices||[]).length){ try{ H.answer(s); }catch(e){ errs.push({at:st,err:e.message}); } continue; }

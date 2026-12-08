@@ -2715,8 +2715,10 @@
   function revealUntil(s, pid, max, srcKey, mode) {
     const lib = s.players[pid].zones.library; const ex = []; let hit = null;
     while (lib.length) {
-      const id = lib[0]; St().moveCard(s, pid, id, { zone: 'exile' }, true); ex.push(id);
-      const c = s.cards[id]; if (!isType(s.db, c, 'Land') && mvOf(s, c) <= max) { hit = c; break; }
+      const id = lib[0]; const before = lib.length;
+      St().moveCard(s, pid, id, { zone: 'exile' }, true); ex.push(id);
+      if (lib.length >= before) lib.shift(); // id périmé : on l'écarte, sinon boucle infinie
+      const c = s.cards[id]; if (c && !isType(s.db, c, 'Land') && mvOf(s, c) <= max) { hit = c; break; }
     }
     L(s, pid, `${mode === 'cascade' ? 'Cascade' : 'Découverte ' + max} de §0 : ${ex.length} carte(s) exilée(s)${hit ? ', on trouve §1' : ', rien trouvé'}.`, [srcKey].concat(hit ? [hit.key] : []));
     for (const id of ex.filter((x) => !hit || x !== hit.id).sort(() => Math.random() - 0.5)) St().moveCard(s, pid, id, { zone: 'library', pos: 'bottom' }, true);

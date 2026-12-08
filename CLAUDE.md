@@ -3,6 +3,38 @@
 Site statique (HTML/CSS/JS sans build) de table Magic en ligne entre amis, en français. Utilisateur francophone :
 répondre en français, réponses courtes. README.md = liste détaillée des fonctionnalités (ne le lire qu'au besoin).
 
+## Collaboration Hermès ⇄ Claude Code (à lire avant de toucher au code)
+
+**Le dépôt GitHub `mickaelplumard-design/mtg-table` (branche `main`) est la seule source de vérité.**
+Il peut exister plusieurs clones (VPS d'Hermès, PC de Mickaël) ; c'est le dépôt qui arbitre.
+
+### Synchronisation
+- **Avant de travailler** : `git pull --rebase`. Jamais de modification sur un clone qui n'est pas à jour.
+- **Après avoir travaillé** : `node tests/fix-tests.js` doit afficher `350 OK, 0 échec(s)` (le chiffre monte à chaque lot),
+  puis `git commit` + `git push`. Un `push` sur `main` **met le site en ligne immédiatement** (GitHub Pages, ~1 min).
+- Pour une modification risquée du moteur : branche dédiée (`claude/<sujet>`) et PR, pas de push direct sur `main`.
+- **Ne jamais lancer `deploy.ps1`** : le dossier Windows `H:\Mon Drive\MTG\mtg-table` était figé au lot 39 et le script
+  remplace tout le contenu du dépôt (perte de `tests/`, `js/bot.js`, des 400+ commits). La mise en ligne se fait par `git push`.
+
+### Qui touche quoi (pour éviter les collisions)
+- **Hermès** : `js/rules.js`, `js/state.js`, `tests/fix-tests.js` (moteur et tests de comportement) — un lot = un thème = un commit.
+- **Claude Code** : documentation, outillage (`tests/*.js` hors `fix-tests.js`, `README.md`, `CLAUDE.md`), analyse, et
+  corrections ciblées **après accord**. Toute intervention dans `rules.js` se fait sur une branche, avec les tests verts.
+- En cas de doute : demander à Mickaël plutôt que de modifier un fichier hors de son périmètre.
+
+### Tests exécutables sous Windows (Node 26, sans bash)
+- `node tests/fix-tests.js` → suite de comportement (350 tests). **C'est le juge de paix.**
+- `node tests/selfplay.js` → gauntlet des 25 decks ; `node tests/selfplay.js "Kadina" "Brago"` → un seul duel ;
+  `node tests/selfplay.js "Kadina" "Brago" 30` → 30 tours max. Portable (racine déduite de `__dirname`).
+  Garde-fou : 20 s par partie (`SELFPLAY_MAXMS`), 6 000 actions, pas de détection de victoire — il mesure les plantages
+  et les cartes « ✋ », pas la force d'un deck.
+- `node tests/cast-all.js` → autres vérifications ponctuelles.
+- Les scripts `*.sh` (dont `verifier.sh` du skill Hermès) **ne tournent pas sous Windows** : ne pas conclure « tout va bien » sans `fix-tests.js`.
+
+### Conventions de commit
+`Lot NN : <carte ou mécanique> — <effet réel>. N tests OK, couverture X %, N cartes restantes.`
+Le compteur de lots est tenu par Hermès (dernier en date : **lot 86**). Un nouveau lot prend le suivant.
+
 ## Fichiers
 - `js/state.js` : état de partie, `apply(s, pid, action)` (actions, mulligan, historique), placement (`autoPlace`).
 - `js/rules.js` : moteur de règles par motifs sur le texte Oracle (`applyEffects`, `castCheck`, `activateCheck`,
