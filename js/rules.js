@@ -3191,7 +3191,7 @@
         c.castX = it.x || 0;
         { const gm = it.giftAsk && i.text.match(GIFT_RE); if (gm) { const q = it.giftTo && s.players[it.giftTo] && !s.players[it.giftTo].lost ? it.giftTo : null; giftGive(s, it.ctrl, gm[1], q, c.key); } }
         St().placeCard(s, it.cardId, it.ctrl, 'battlefield', tgt ? { x: Math.min(0.94, tgt.x + 0.015), y: Math.max(0, tgt.y - 0.06) } : null);
-        if (tgt) c.attachedTo = tgt.id;
+        if (tgt) { c.attachedTo = tgt.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, tgt); }
         { const tp = /enchant player/i.test(i.text) && it.targets[0] && it.targets[0].pid; // « Enchant player » (Curse of Opulence)
           if (tp && s.players[tp] && s.players[tp].lost !== true) { c.enchPlayer = tp; L(s, it.ctrl, `§0 est attaché(e) au joueur ${pn(s, tp)}.`, [c.key]); } }
         if (it.giftAsk) c.giftP = !!it.giftTo;
@@ -4645,7 +4645,7 @@
           for (const q2 of (eachP ? s.order.filter((x) => s.players[x] && !s.players[x].lost) : [ctrl])) digFor(q2);
           break;
         }
-        case 'Attach': { const e = p.Object === 'ParentTarget' && p.ValidTgts ? (ctx.prevLast || []).map((t) => cardOf(t.id)).filter(Boolean)[0] : p.Object && p.Object !== 'Self' ? defd(p.Object).map((o) => o.card).filter(Boolean)[0] : cardOf(me.id); const c = e && cards('Self').filter(onBf).find((x) => x.id !== e.id); if (onBf(e) && c) { e.attachedTo = c.id; e.x = Math.min(0.94, c.x + 0.015); e.y = Math.max(0, c.y - 0.06); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]); } break; }
+        case 'Attach': { const e = p.Object === 'ParentTarget' && p.ValidTgts ? (ctx.prevLast || []).map((t) => cardOf(t.id)).filter(Boolean)[0] : p.Object && p.Object !== 'Self' ? defd(p.Object).map((o) => o.card).filter(Boolean)[0] : cardOf(me.id); const c = e && cards('Self').filter(onBf).find((x) => x.id !== e.id); if (onBf(e) && c) { e.attachedTo = c.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, c); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]); } break; }
         case 'Branch': {
           const m = String(p.BranchConditionSVarCompare || 'GE1').match(/^(GE|LE|EQ|GT|LT|NE)(\d+)$/);
           const sub = fgCmp(fgAmount(s, it, sc, p.BranchConditionSVar, ctx), m[1], +m[2]) ? p.TrueSubAbility : p.FalseSubAbility;

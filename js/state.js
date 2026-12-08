@@ -107,13 +107,39 @@
 
   function cardName(s, c) { const d = s.db[c.key]; return d ? (d.nameFr || d.name) : '?'; }
 
+  // Équipements / auras attachés : disposés en cascade à côté de leur hôte.
+  // Sans ça, deux équipements sur la même créature atterrissent au même endroit et on n'en voit qu'un.
+  function fanAttached(s, host) {
+    if (!host || !s || !s.cards) return 0;
+    let i = 0;
+    for (const id of Object.keys(s.cards)) {
+      const o = s.cards[id];
+      if (!o || o === host || o.attachedTo !== host.id) continue;
+      const l = locate(s, id); if (!l || l.zone !== 'battlefield') continue;
+      o.x = Math.max(0.01, Math.min(0.92, (host.x || 0) + 0.05 + i * 0.055));
+      o.y = Math.max(0.01, Math.min(0.92, (host.y || 0) + 0.06 + i * 0.05));
+      i++;
+    }
+    return i;
+  }
+
   function moveCard(s, actor, id, to, quiet) {
     const c = s.cards[id]; const from = locate(s, id);
     if (!c || !from || !ZONES.includes(to.zone)) return;
     const dest = to.zone === 'battlefield' ? (to.pid && s.players[to.pid] ? to.pid : actor) : c.owner;
     const clamp = (v) => Math.max(0, Math.min(0.94, v));
     if (from.zone === 'battlefield' && to.zone === 'battlefield' && from.pid === dest) {
-      if (to.x != null) { c.x = clamp(to.x); c.y = clamp(to.y); }
+      if (to.x != null) {
+        const nx2 = clamp(to.x), ny2 = clamp(to.y);
+        const dx = nx2 - (c.x || 0), dy = ny2 - (c.y || 0);
+        c.x = nx2; c.y = ny2;
+        // un équipement / une aura attaché(e) suit son hôte
+        for (const o of Object.values(s.cards)) {
+          if (!o || o.attachedTo !== c.id) continue;
+          const l2 = locate(s, o.id); if (!l2 || l2.zone !== 'battlefield') continue;
+          o.x = clamp((o.x == null ? nx2 : o.x) + dx); o.y = clamp((o.y == null ? ny2 : o.y) + dy);
+        }
+      }
       const arr = s.players[dest].zones.battlefield; arr.splice(from.i, 1); arr.push(id);
       return;
     }
@@ -308,7 +334,12 @@
     let nx = Math.max(0.01, (1 - totalW) / 2); // rangée centrée, engagés à gauche
     if (tl.length) { tl.forEach((c, i) => { c.x = Math.min(0.94, nx + side + i * st); c.y = ly; }); nx += tappedW + gapW; }
     if (ul.length) { ul.forEach((c, i) => { c.x = Math.min(0.94, nx + i * ustep); c.y = ly; }); }
-    for (const c of attached) { const h = s.cards[c.attachedTo]; c.x = Math.min(0.94, h.x + cw * 0.18); c.y = Math.min(0.94, h.y + ch * 0.18); }
+    const attN = {};
+    for (const c of attached) {
+      const h = s.cards[c.attachedTo]; if (!h) continue;
+      const k = (attN[h.id] = (attN[h.id] || 0) + 1) - 1; // 0, 1, 2… : chaque équipement décale le suivant
+      c.x = Math.min(0.92, h.x + cw * 0.35 + k * cw * 0.45); c.y = Math.min(0.92, h.y + ch * 0.22 + k * ch * 0.3);
+    }
     log(s, pid, `${pn(s, pid)} range son champ de bataille.`, [], 'sys');
   }
 
@@ -672,5 +703,5 @@
   }
 
   MT.State = { create, addPlayer, addSpectator, removeSpectator, apply, viewFor, ZONES, deckProblems, mullCost };
-  MT.State._ = { log, pn, locate, moveCard, placeCard, draw, newCard, autoPlace, shuffleLib, cardName };
+  MT.State._ = { log, pn, locate, moveCard, placeCard, draw, newCard, autoPlace, shuffleLib, cardName, fanAttached };
 })();

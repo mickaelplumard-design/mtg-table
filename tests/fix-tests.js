@@ -5487,5 +5487,29 @@ t('Annuler un sort depuis la pile : carte en main et mana rendu', () => {
   return tapped2 === 0 ? true : tapped2 + ' terrain(s) restent engagés';
 });
 
+// 375. Équipements attachés : en cascade autour de leur hôte, et ils suivent le déplacement
+t('Équipements : deux sur la même créature ne se superposent pas et suivent le déplacement', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const host = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const eq = Object.values(db).find((x) => /\bEquipment\b/.test(x.type || ''));
+  if (!eq) return 'aucun équipement dans la base de test';
+  const e1 = H.add(s, 'A', eq.key, 'battlefield'), e2 = H.add(s, 'A', eq.key, 'battlefield');
+  s.cards[e1].attachedTo = host; s.cards[e2].attachedTo = host;
+  s.cards[host].x = 0.3; s.cards[host].y = 0.2;
+  MT.State._.fanAttached(s, s.cards[host]);
+  const a = s.cards[e1], b = s.cards[e2];
+  if (a.x === b.x && a.y === b.y) return 'les deux équipements sont au même endroit';
+  // déplacement de la créature : les deux équipements doivent suivre
+  const dx0 = a.x - s.cards[host].x, dy0 = a.y - s.cards[host].y, dx1 = b.x - s.cards[host].x, dy1 = b.y - s.cards[host].y;
+  MT.State._.moveCard(s, 'A', host, { zone: 'battlefield', x: 0.6, y: 0.55 });
+  if (Math.abs(s.cards[host].x - 0.6) > 1e-6) return 'la créature n’a pas bougé';
+  if (Math.abs((a.x - s.cards[host].x) - dx0) > 1e-6 || Math.abs((a.y - s.cards[host].y) - dy0) > 1e-6) return 'le premier équipement n’a pas suivi';
+  if (Math.abs((b.x - s.cards[host].x) - dx1) > 1e-6 || Math.abs((b.y - s.cards[host].y) - dy1) > 1e-6) return 'le second équipement n’a pas suivi';
+  // et « Réorganiser mon plateau » les garde séparés
+  MT.State.apply(s, 'A', { type: 'arrange', cw: 0.09, ch: 0.22 });
+  const a2 = s.cards[e1], b2 = s.cards[e2];
+  return (Math.abs(a2.x - b2.x) > 1e-6 || Math.abs(a2.y - b2.y) > 1e-6) ? true : 'après réorganisation, les deux équipements se superposent';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
