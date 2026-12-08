@@ -1,0 +1,101 @@
+// js/bot.js — v0 : joueur automatique minimal.
+// NE TOUCHE PAS au moteur : ce fichier ne fait qu'ENUMERER les actions legales
+// (castCheck / activateCheck du moteur) et REPONDRE aux questions du moteur
+// (s.choices) comme le ferait un joueur. Aucune modification de rules.js/state.js/app.js.
+(function () {
+  const MT = (window.MT = window.MT || {});
+  const Bot = (MT.Bot = MT.Bot || {});
+  const R = () => MT.Rules || {};
+  const St = () => MT.State._;
+
+  // Toute carte/zone : on reste defensif, le bot ne doit jamais faire planter la partie.
+  const safe = (fn, dflt) => { try { return fn(); } catch (e) { return dflt; } };
+
+  // ---------------------------------------------------------------- actions
+  // Liste ce que le joueur peut faire MAINTENANT : jouer un terrain, lancer un sort, activer une capacite.
+  Bot.actions = function (s, pid) {
+    const out = [];
+    const P = s.players[pid]; if (!P) return out;
+    const hand = (P.zones.hand || []).map((id) => s.cards[id]).filter(Boolean);
+
+    for (const c of hand) {
+      const d = s.db[c.key] || s.db[c.copyOf] || {};
+      const isLand = safe(() => R().isType ? R().isType(s, c, 'Land') : /\bLand\b/.test(String(d.type || '')), false);
+      if (isLand) { out.push({ type: 'play', id: c.id, card: c }); continue; }
+      const r = safe(() => (R().castCheck ? R().castCheck(s, pid, c.id) : null), null);
+      if (r && r.ok !== false) {
+        // plusieurs facons de lancer (alternatives) : on garde la premiere
+        const way = r.ways && r.ways.length ? r.ways[0] : null;
+        out.push({ type: 'cast', id: c.id, card: c, alt: way && way.alt, free: !!(way && way.free) });
+      }
+    }
+
+    // capacites activees des permanents
+    const bf = (P.zones.battlefield || []).map((id) => s.cards[id]).filter(Boolean);
+    for (const c of bf) {
+      for (let idx = 0; idx < 3; idx++) {
+        const r = safe(() => (R().activateCheck ? R().activateCheck(s, pid, c.id, idx) : null), null);
+        if (r && r.ok !== false) out.push({ type: 'activate', id: c.id, idx, card: c });
+      }
+    }
+    return out;
+  };
+
+  // ------------------------------------------------------------------ reply
+  // Repond a la premiere question en attente pour ce joueur, comme le ferait l'interface.
+  Bot.reply = function (s, pid) {
+    const chs = (s.choices || []).filter((ch) => ch.pid === pid);
+    const ch = chs[0]; if (!ch) return null;
+    const pick = (id) => ({ type: 'choose', cid: ch.cid, id });
+    const val = (v) => ({ type: 'choose', cid: ch.cid, value: v });
+
+    // choix d'une carte sur le champ de bataille (askPick)
+    if (ch.kind === 'pickBf') {
+      const P = s.players[pid];
+      const pool = (P.zones[(ch.zone || 'battlefield')] || []).map((id) => s.cards[id]).filter((c) => c && safe(() => ch.ok(c), false));
+      if (pool.length) return pick(pool[0].id);
+    }
+    // choix parmi une liste d'identifiants (addPick)
+    if (ch.ids && ch.ids.length) return pick(ch.ids[0]);
+    if (ch.options && ch.options.length) {
+      const o = ch.options[0];
+      return (typeof o === 'object' && o && o.id != null) ? pick(o.id) : val(o);
+    }
+    // question oui / non
+    if (ch.kind === 'ask' || ch.ask || ch.yes) return { type: 'choose', cid: ch.cid, answer: true };
+    // dernier recours : premier identifiant disponible
+    if (ch.list && ch.list.length) return pick(ch.list[0]);
+    return null;
+  };
+
+  // Repond tant qu'il y a des questions pour ce joueur (le moteur peut enchainer).
+  Bot.answerAll = function (s, pid, max) {
+    let n = 0;
+    while (n < (max || 20)) {
+      const a = Bot.reply(s, pid); if (!a) break;
+      safe(() => R().action && R().action(s, pid, a, pid), null);
+      n++;
+    }
+    return n;
+  };
+
+  // -------------------------------------------------------- tour (v0, simple)
+  // 1) poser un terrain  2) lancer/activer tant que possible  3) rendre la main
+  Bot.turn = function (s, pid, steps) {
+    const log = [];
+    const doIt = (a) => { const r = safe(() => R().action(s, pid, a, pid), null); Bot.answerAll(s, pid); return r; };
+    // terrain (un seul par tour)
+    const land = Bot.actions(s, pid).find((a) => a.type === 'play');
+    if (land) { doIt({ type: 'play', id: land.id }); log.push('terrain'); }
+    for (let i = 0; i < (steps || 8); i++) {
+      const acts = Bot.actions(s, pid).filter((a) => a.type !== 'play');
+      if (!acts.length) break;
+      const a = acts[0];
+      const before = (s.log || []).length;
+      doIt(a.type === 'cast' ? { type: 'cast', id: a.id, alt: a.alt } : { type: 'activate', id: a.id, idx: a.idx });
+      if ((s.log || []).length === before) break; // rien ne s'est passe : on s'arrete plutot que boucler
+      log.push(a.type + ':' + (s.db[a.card.key] || {}).name);
+    }
+    return log;
+  };
+})();
