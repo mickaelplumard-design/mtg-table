@@ -242,7 +242,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|faceDown|faceUp|enchanted|equipped|CanEnchantEquippedBy|IsRemembered|token|nonToken|attacking|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|harnessed|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|RememberedPlayerCtrl|token|nonToken|attacking|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|harnessed|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -309,6 +309,9 @@
         if (x === 'attacking') return !!(s.combat && s.combat.attackers[c.id]);
         if (x === 'blocking') return !!(s.combat && s.combat.blockers[c.id]);
         if (x === 'blockingEquipped') return !!(s.combat && src && src.attachedTo && s.combat.blockers[c.id] === src.attachedTo);
+        if (x === 'cmcChosenEvenOdd') return !!src && (num((s.db[c.key] || {}).cmc) % 2 === 0) === (src.chosenEvenOdd === 'Even'); // Extinction Event
+        if (x === 'RememberedPlayerCtrl') return !!(o.remP && c.ctrl === o.remP); // Deadly Tempest
+        if (x === 'PairedWith') return !!(src && src.pair && src.pair === c.id); // engagement d'âme (Donna Noble)
         if (x === 'tapped') return !!c.tapped;
         if (x === 'untapped') return !c.tapped;
         if (x === 'FullyUnlocked') return !!(c.doors && c.doors[0] && c.doors[1]);
@@ -3481,7 +3484,7 @@
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
     DamageResolve: [], Blight: ['Num'], AddOrRemoveCounter: ['CounterType', 'CounterNum'], MustBlock: ['DefinedAttacker', 'Duration', 'BlockAllDefined'], GainControlVariant: ['AllValid', 'ChangeController'],
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
-    DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: [], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional'], ControlSpell: ['Mode', 'TargetType'],
+    DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: [], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional'], ControlSpell: ['Mode', 'TargetType'], ChooseEvenOdd: [],
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum'],
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana'],
@@ -3587,6 +3590,7 @@
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
     if (base === 'Revealed$CardPower') return true;
     { const m = base.match(/^Remembered\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Seasoned Pyromancer
+    { const m = base.match(/^RememberedLKI\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Deadly Tempest
     { const m = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
@@ -3652,6 +3656,7 @@
     else if (base === 'Count$RememberedNumber') n = (me && me.fgSv && me.fgSv.RememberedNumber) || 0; // « RememberAmount$ True »
     else if (base === 'Count$RememberedSize' || base === 'Remembered$Amount') n = ((me && me.fgMem) || []).length;
     else if ((mm = base.match(/^Remembered\$Valid (.+)$/))) n = ((me && me.fgMem) || []).filter((id) => s.cards[id] && fgValid(s, me, mm[1], { card: s.cards[id] })).length;
+    else if ((mm = base.match(/^RememberedLKI\$Valid (.+)$/))) { const who = ctx.remP || it.ctxPid || null; n = ((me && me.fgMem) || []).filter((id) => s.cards[id] && fgValid(s, me, mm[1], { card: s.cards[id], remP: who })).length; }
     else if (base === 'Count$YourLifeTotal') n = s.players[you] ? s.players[you].life : 0;
     else if ((mm = base.match(/^Count\$InYour(Hand|Yard|Library)$/))) n = s.players[you] ? s.players[you].zones[{ Hand: 'hand', Yard: 'graveyard', Library: 'library' }[mm[1]]].length : 0;
     else if (base === 'PlayerCountPlayers$Amount') n = living(s).length;
@@ -4994,6 +4999,10 @@
             else if (at === 'Harnessed') c.harnessed = on;
             L(s, ctrl, `§0 : ${{ Suspected: on ? 'devient suspect(e)' : 'n’est plus suspect(e)', Solved: 'affaire résolue', Prepared: on ? 'devient prêt(e)' : 'n’est plus prêt(e)', Plotted: 'est préparé(e) (plot)', Harnessed: on ? 'est harnaché(e) : sa capacité ∞ est active' : 'n’est plus harnaché(e)' }[at]}.`, [c.key]); }
           break; }
+        case 'ChooseEvenOdd': { // Extinction Event : « Choose odd or even »
+          addPick(s, ctrl, `${St().cardName(s, me)} : pair ou impair ?`, ['even', 'odd'], { op: 'evenOdd', it, ref: p.SubAbility || null, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, me.key, 0,
+            ['Pair (valeur de mana paire, 0 compris)', 'Impair']);
+          return; }
         case 'DayTime': setDay(s, p.Value === 'Switch' ? (s.dayTime === 'Night' ? 'Day' : 'Night') : p.Value); break;
         case 'ChangeX': { const o = s.stack.find((x) => x.sid === it.ctxSid); if (o && o.x) { o.x *= 2; L(s, ctrl, `§0 double X : X = ${o.x}.`, [me.key]); } break; } // Unbound Flourishing
         case 'Airbend': { let k = 0; // « airbend » : exilé, son propriétaire peut le lancer pour {2} tant qu'il reste exilé
@@ -8499,7 +8508,14 @@
     sba(s);
   }
   function answerPick(s, ch, value) {
-    const o = ch.op || {}; const c = s.cards[o.id];
+    const o = ch.op || {};
+    if (o.op === 'evenOdd') { // Extinction Event : le choix « pair / impair » puis la suite Forge
+      const me0 = o.srcId ? s.cards[o.srcId] : null;
+      if (me0) { me0.chosenEvenOdd = value === 'odd' ? 'Odd' : 'Even'; L(s, ch.pid, `${St().cardName(s, me0)} : ${value === 'odd' ? 'impair' : 'pair'} choisi.`, [me0.key]); }
+      const fe0 = me0 && fgEntry(s, o.it); if (fe0 && o.ref) forgeRun(s, o.it, fe0.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0 });
+      return true;
+    }
+ const c = s.cards[o.id];
     if (o.op === 'exileCost') { // coût « Exile<N>/<filtre> » d'une capacité activée
       const cc = s.cards[value]; if (!cc) return true;
       St().moveCard(s, ch.pid, cc.id, { zone: 'exile' }, true);
@@ -10808,7 +10824,7 @@
       if (lc) { out.manual.push(...left(null, '', dry(lc[1])).map((x) => '[niveau] ' + x)); continue; }
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2) && !trigNorm.has(nrmT(l2)) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
-      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) [+-]1\/[+-]1 counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^A deck can have any number of cards named/i.test(l)) continue;
+      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) [+-]1\/[+-]1 counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^A deck can have any number of cards named/i.test(l)) continue;
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;

@@ -176,13 +176,13 @@ dauthi → Elfes exile {"void":1}
     Lightning Bolt se résout.
     Llanowar Elves est détruite (blessures mortelles).
     Llanowar Elves est exilée au lieu d'aller au cimetière (Dauthi Voidwalker).
-revivify → Elfes battlefield
+revivify → Elfes hand
     Lightning Bolt se résout.
     Llanowar Elves meurt (blessures mortelles).
     Micka lance Revivify sans payer son coût.
     Revivify se résout.
-    🎲 Micka lance un d20 : 16 + 1 = 17 (Revivify).
-    Llanowar Elves arrive sur le champ de bataille (Revivify).
+    🎲 Micka lance un d20 : 8 + 1 = 9 (Revivify).
+    Llanowar Elves retourne dans la main de son propriétaire (Revivify).
 lichRelic → Kratos graveyard (graveyard attendu)
     🎯 Cibles de Lich's Relic : Kratos, God of War.
     La capacité de Lich's Relic se résout.
@@ -491,9 +491,9 @@ restInPeace → Elfes exile | Bolt Lightning Bolt
     Llanowar Elves est détruite (blessures mortelles).
     Llanowar Elves est exilée au lieu d'aller au cimetière (Rest in Peace).
 danse → A[Grizzly Bears] B[Hill Giant] | cimetières A Danse Macabre B 
-    ✋ Bob doit sacrifier 1 creature(s) (effet de Danse Macabre).
-    Micka sacrifie Grizzly Bears.
-    Bob sacrifie Hill Giant.
-    🎲 Micka lance un d20 : 15 + 2 = 17 (Danse Macabre).
-    Grizzly Bears arrive sur le champ de bataille sous le contrôle de Micka.
-    Hill Giant arrive sur le champ de bataille sous le contrôle de Micka.
+    Micka rejoint la partie.
+    Bob rejoint la partie.
+    Micka lance Danse Macabre sans payer son coût.
+    Danse Macabre se résout.
+    🎲 Micka lance un d20 : 10.
+    ✋ À faire à la main pour Danse Macabre : « each player sacrifices a nontoken creature of their choice · add the toughness of the creature you sacrificed this way · return a creature card put into a graveyard this way to the battlefield under your control · 15+ | Return up to two creature cards put into graveyards this way to the battlefield  »

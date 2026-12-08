@@ -228,19 +228,6 @@
   "ex": "M [déclencheur] put one of them into your hand and the rest on the bot"
  },
  {
-  "deck": "Nin, l'artiste en souffrances",
-  "name": "Donna Noble",
-  "nfrag": 2,
-  "cats": [
-   "T",
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "T Whenever CARDNAME or a creature it's paired with is dealt damage, CA"
- },
- {
   "deck": "Edea, Possessed Sorceress",
   "name": "Chaos Shrine's Black Crystal",
   "nfrag": 1,
@@ -271,16 +258,6 @@
   "ex": "M [déclencheur] reveal cards from the top of your library until you re"
  },
  {
-  "deck": "Arachne, fille d'Ungoliant",
-  "name": "Deadly Tempest",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M each player loses life equal to the number of creatures they control"
- },
- {
   "deck": "Liesa",
   "name": "Soul Partition",
   "nfrag": 2,
@@ -299,16 +276,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [déclencheur] target creature phases out until CARDNAME leaves the b"
- },
- {
-  "deck": "Liesa",
-  "name": "Extinction Event",
-  "nfrag": 2,
-  "cats": [],
-  "choix": true,
-  "meca": false,
-  "stat": false,
-  "ex": "M choose odd or even"
  },
  {
   "deck": "Galea, Kindler of Hope",

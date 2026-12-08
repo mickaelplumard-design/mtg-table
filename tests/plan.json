@@ -450,18 +450,6 @@
   ]
  },
  {
-  "key": "ed8e9a2e-5fb8-4f39-b954-dbcbc96d909f",
-  "name": "Neheb, Dreadhorde Champion",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] discard any number of cards"
-  ]
- },
- {
   "key": "c753e9e3-9374-4e3c-8622-94576a8c1da3",
   "name": "Oubliette",
   "decks": 1,
@@ -523,18 +511,6 @@
   "bad": [
    "M sneak {2}{R}",
    "M each player may discard their hand"
-  ]
- },
- {
-  "key": "02238355-9c84-4ae0-b850-269f460144a8",
-  "name": "Seasoned Pyromancer",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] for each nonland card discarded this way, create a 1/1 red Elemental creature token"
   ]
  },
  {

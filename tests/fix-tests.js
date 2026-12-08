@@ -4694,5 +4694,45 @@ t('Seasoned Pyromancer : un jeton par carte non-terrain défaussée', () => {
   return named.length === 1 ? true : named.length + ' jeton(s) créé(s) au lieu de 1';
 });
 
+// 326. Extinction Event : pair ou impair, puis exil des créatures de cette valeur de mana
+t('Extinction Event : exile les créatures de parité choisie', () => {
+  const s = H.game(db); H.yes = true; H.pickValue = 'even';
+  const even2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const even4 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const odd1 = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const sp = H.add(s, 'A', k('Extinction Event'), 'hand'); s.players.A.pool = { B: 1, C: 3 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp }, 'A'); H.resolve(s); H.pickValue = null;
+  if (!s.players.A.zones.exile.includes(even2) || !s.players.B.zones.exile.includes(even4)) return 'les créatures de valeur de mana paire ne sont pas exilées';
+  return s.players.A.zones.battlefield.includes(odd1) ? true : 'la créature impaire (coût 1) a été exilée à tort';
+});
+
+// 327. Deadly Tempest : chaque joueur perd un PV par créature détruite sous son contrôle
+t('Deadly Tempest : perte de vie par créature détruite', () => {
+  const s = H.game(db); H.yes = true;
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.players.A.life = 20; s.players.B.life = 20;
+  const sp = H.add(s, 'A', k('Deadly Tempest'), 'hand'); s.players.A.pool = { B: 2, C: 4 };
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp }, 'A'); H.resolve(s);
+  if (s.players.A.zones.battlefield.length || s.players.B.zones.battlefield.length) return 'des créatures ont survécu';
+  if (s.players.A.life !== 18) return 'A a ' + s.players.A.life + ' PV (18 attendus : 2 créatures)';
+  return s.players.B.life === 19 ? true : 'B a ' + s.players.B.life + ' PV (19 attendus : 1 créature)';
+});
+
+// 328. Donna Noble : la créature appariée blessée renvoie autant de blessures à un adversaire
+t('Donna Noble : renvoie les blessures subies par la créature appariée', () => {
+  const s = H.game(db); H.yes = true;
+  const dn = H.add(s, 'A', k('Donna Noble'), 'battlefield');
+  const pl = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[dn].pair = pl; s.cards[pl].pair = dn;
+  s.players.B.life = 20;
+  MT.Rules._fg.fire(s, 'F:DamageDoneOnce', { card: s.cards[dn], other: s.cards[dn], dmg: 2, pid: 'A' });
+  const it = (s.stack || []).find((x) => x.srcId === dn);
+  if (!it) return 'le déclencheur n’est pas sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] }, 'A');
+  H.resolve(s);
+  return s.players.B.life === 18 ? true : 'Bob a ' + s.players.B.life + ' PV (18 attendus)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

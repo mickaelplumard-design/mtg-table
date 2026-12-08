@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1852,
-  "pct": 97.2,
+  "okInDecks": 1855,
+  "pct": 97.4,
   "uniq": 1220,
-  "uniqOk": 1167,
-  "pctUniq": 95.7,
-  "issues": 87
+  "uniqOk": 1170,
+  "pctUniq": 95.9,
+  "issues": 82
  },
  "decks": [
   {
@@ -261,16 +261,7 @@
   {
    "commander": "Nin, l'artiste en souffrances",
    "cards": 69,
-   "probs": [
-    {
-     "name": "Donna Noble",
-     "n": 1,
-     "bad": [
-      "T Whenever CARDNAME or a creature it's paired with is dealt damage, CARDNAME deals that much damage to target opponent.",
-      "O Doctor's companion"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Tantine Ool : -1/-1",
@@ -318,15 +309,7 @@
   {
    "commander": "Arachne, fille d'Ungoliant",
    "cards": 67,
-   "probs": [
-    {
-     "name": "Deadly Tempest",
-     "n": 1,
-     "bad": [
-      "M each player loses life equal to the number of creatures they controlled that were destroyed this way"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Liesa",
@@ -346,14 +329,6 @@
      "bad": [
       "M [déclencheur] target creature phases out until CARDNAME leaves the battlefield",
       "M [déclencheur] tap that creature as it phases in this way"
-     ]
-    },
-    {
-     "name": "Extinction Event",
-     "n": 1,
-     "bad": [
-      "M choose odd or even",
-      "M exile each creature with mana value of the chosen quality"
      ]
     }
    ]

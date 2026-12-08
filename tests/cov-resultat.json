@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1852,
-  "pct": 97.2,
+  "okInDecks": 1855,
+  "pct": 97.4,
   "uniq": 1220,
-  "uniqOk": 1167,
-  "pctUniq": 95.7,
-  "issues": 87
+  "uniqOk": 1170,
+  "pctUniq": 95.9,
+  "issues": 82
  },
  "list": [
   {
@@ -333,20 +333,6 @@
    "ex": "O CARDNAME has hexproof as long as it entered this turn."
   },
   {
-   "k": "T Whenever CARDNAME or a creature it's paired with is dealt damage, CARDNAME deals that much damage to target opponent.",
-   "decks": 1,
-   "cards": "Donna Noble",
-   "nCards": 1,
-   "ex": "T Whenever CARDNAME or a creature it's paired with is dealt damage, CARDNAME deals that much damage to target opponent."
-  },
-  {
-   "k": "O Doctor's companion",
-   "decks": 1,
-   "cards": "Donna Noble",
-   "nCards": 1,
-   "ex": "O Doctor's companion"
-  },
-  {
    "k": "M [déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it",
    "decks": 1,
    "cards": "Chaos Shrine's Black Crystal",
@@ -375,13 +361,6 @@
    "ex": "M [déclencheur] reveal cards from the top of your library until you reveal a nonlegendary creature card with lesser mana value, put it onto the battlefield"
   },
   {
-   "k": "M each player loses life equal to the number of creatures they controlled that were destroyed this way",
-   "decks": 1,
-   "cards": "Deadly Tempest",
-   "nCards": 1,
-   "ex": "M each player loses life equal to the number of creatures they controlled that were destroyed this way"
-  },
-  {
    "k": "M for as long as that card remains exiled, its owner may play it",
    "decks": 1,
    "cards": "Soul Partition",
@@ -408,20 +387,6 @@
    "cards": "Oubliette",
    "nCards": 1,
    "ex": "M [déclencheur] tap that creature as it phases in this way"
-  },
-  {
-   "k": "M choose odd or even",
-   "decks": 1,
-   "cards": "Extinction Event",
-   "nCards": 1,
-   "ex": "M choose odd or even"
-  },
-  {
-   "k": "M exile each creature with mana value of the chosen quality",
-   "decks": 1,
-   "cards": "Extinction Event",
-   "nCards": 1,
-   "ex": "M exile each creature with mana value of the chosen quality"
   },
   {
    "k": "M [déclencheur] if you have the initiative, create a N/N blue Faerie Dragon creature token with flying",
