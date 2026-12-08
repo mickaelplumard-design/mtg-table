@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1860,
-  "pct": 97.6,
+  "okInDecks": 1861,
+  "pct": 97.7,
   "uniq": 1220,
-  "uniqOk": 1175,
-  "pctUniq": 96.3,
-  "issues": 77
+  "uniqOk": 1176,
+  "pctUniq": 96.4,
+  "issues": 75
  },
  "decks": [
   {
@@ -19,14 +19,6 @@
    "commander": "Test 1",
    "cards": 73,
    "probs": [
-    {
-     "name": "Damping Sphere",
-     "n": 1,
-     "bad": [
-      "O If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.",
-      "O Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn."
-     ]
-    },
     {
      "name": "Helm of Obedience",
      "n": 1,

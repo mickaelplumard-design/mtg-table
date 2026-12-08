@@ -87,18 +87,6 @@
   ]
  },
  {
-  "key": "eae87919-6322-4bd2-ae9c-b1ce25d686da",
-  "name": "Chains of Mephistopheles",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "O If a player would draw a card except the first one they draw in each of their draw steps, that player discards a card instead. If the player discards a card this way, they draw a card. If the player doesn't discard a card this way, they mill a card."
-  ]
- },
- {
   "key": "b1ffba56-1c1b-44a5-ad8c-097c417ab276",
   "name": "Chaos Shrine's Black Crystal",
   "decks": 1,

@@ -498,6 +498,10 @@
       const b1 = sc.svar[b0.SubAbility] ? fgParams(sc.svar[b0.SubAbility]) : null;
       if (b1 && b1.DB === 'SetLife' && b1.Defined === 'You' && /^\d+$/.test(b1.LifeAmount || '') && Object.keys(b1).every((k) => ['DB', 'Defined', 'LifeAmount'].includes(k))) return { k: 'lossExile', life: +b1.LifeAmount };
     }
+    // « If a land is tapped for two or more mana, it produces {C} instead » (Damping Sphere)
+    if (p.Event === 'ProduceMana' && only(['ValidCard', 'ManaAmount']) && b0 && b0.DB === 'ReplaceMana' && /^[WUBRGC]$/.test(b0.ReplaceMana || '')
+      && Object.keys(b0).every((k) => ['DB', 'ReplaceMana', 'SubAbility'].includes(k)) && fgKnown(p.ValidCard || 'Land') && /^(GE|GT|LE|EQ)\d+$/.test(p.ManaAmount || ''))
+      return { k: 'manaC', to: b0.ReplaceMana, min: +(String(p.ManaAmount).match(/\d+/) || [2])[0] };
     // « Spells you cast with mana value 5 or greater … can't be countered » (Thryx : ValidCard non Self)
     if (p.Event === 'Counter' && p.Layer === 'CantHappen' && !p.ReplaceWith && only(['ValidCard', 'ValidSA', 'Layer', 'Secondary']) && p.ValidCard && p.ValidCard !== 'Card.Self' && fgKnown(p.ValidCard) && /^Spell$/.test(p.ValidSA || 'Spell')) return { k: 'nocounter' };
     // « As long as you're the monarch, damage doesn't cause you to lose life » (Archon of Coronation)
@@ -663,7 +667,7 @@
       if (mine.length && mine.every((p) => (p.Mode === 'OptionalCost' && /^(Blight<\d+>|Waterbend<\d+>|RevealOrChoose<1\/\w+>|PayLife<2>)$/.test(p.Cost || '')) || (p.Mode === 'OptionalAttackCost' && /^Exert<1\/CARDNAME>$/.test(p.Cost || '')))) { out.lines.push(l); continue; } // lus depuis l'Oracle (optCosts, épuisement)
       // « Creature spells you cast cost {1} less » / « Spells your opponents cast cost {1} more » (ReduceCost / RaiseCost)
       const costC = (p) => (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && [p.SVarCompare, p.PresentCompare].every((v) => v == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(v)) && safe(p.IsPresent) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && /^(True)?$/.test(p.OnlyFirstSpell || '');
-      const cost = (p) => /^(ReduceCost|RaiseCost)$/.test(p.Mode) && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'Activator', 'Amount', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition', 'OnlyFirstSpell'].includes(k))
+      const cost = (p) => /^(ReduceCost|RaiseCost)$/.test(p.Mode) && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'Activator', 'Amount', 'Relative', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition', 'OnlyFirstSpell'].includes(k))
         && costC(p) && (/^\d+$/.test(p.Amount || '1') || amtOk(p.Amount)) && p.ValidCard !== 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(You|Opponent|Player)$/.test(p.Activator || 'Player') && safe(p.ValidCard || 'Card') && (p.EffectZone == null || p.EffectZone === 'Battlefield');
       // « This spell costs {X} less to cast, where X is … » (Ghalta, The Great Henge) : montant variable, calculé au lancement
       const selfX = (p) => p.Mode === 'ReduceCost' && p.ValidCard === 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(All|Hand|Stack)?$/.test(p.EffectZone || '')
@@ -1995,7 +1999,13 @@
     const rest = riderOf(a); if (!rest) return;
     applyEffects(s, { kind: 'ability', ctrl: pid, key: c.key, srcId: c.id, targets: [], text: rest }, rest, c);
   }
-  function addMana(s, pid, units, color) {
+  function manaRep(s, card, units) { // remplacement de la production de mana (Damping Sphere)
+    if (!units || units.length < 2 || s.phase !== 'game') return units;
+    for (const [, p, rp] of fgRepls(s, 'manaC')) if (units.length >= (rp.min || 2) && fgValid(s, card, p.ValidCard || 'Land', { card })) return [rp.to];
+    return units;
+  }
+  function addMana(s, pid, units, color, card) {
+    if (card) units = manaRep(s, card, units);
     const p = s.players[pid]; p.pool = Object.assign(emptyPool(), p.pool || {});
     const got = [];
     for (const u of units) { const col = color && u.includes(color) ? color : u[0]; p.pool[col]++; got.push('{' + col + '}'); }
@@ -5556,7 +5566,7 @@
       }],
       // Mana « pour chaque couleur » : produit par manaUnits quand on engage la carte
       [/^for each color among permanents you control, add one mana of that color$/, () => {
-        const c = self(); if (!c) return; const u = manaUnits(s, c); if (u) addMana(s, ctrl, u);
+        const c = self(); if (!c) return; const u = manaUnits(s, c); if (u) addMana(s, ctrl, u, null, c);
       }],
       // « Return CARDNAME from your graveyard to the battlefield (tapped) » (Squelette réassemblé…)
       [/^return CARDNAME from your graveyard to the battlefield( tapped)?$/, (m) => {
@@ -7287,7 +7297,7 @@
       [/^(?:that player|he or she|they) draws? (an|one|two|three) additional cards?$/, (m) => { St().draw(s, it.ctxPid || s.turn.pid, N(m[1], it)); }],
       [/^(?:you )?draws? (an|one|two|three) additional cards?$/, (m) => { St().draw(s, ctrl, N(m[1], it)); }],
       [/^(?:they|it) can't be regenerated$/, () => {}],
-      [/^add (.+)$/, (m) => { const u = parseManaEffect('Add ' + m[1]); if (!u) return false; L(s, ctrl, `${pn(s, ctrl)} ajoute ${addMana(s, ctrl, u)} à sa réserve.`); }],
+      [/^add (.+)$/, (m) => { const u = parseManaEffect('Add ' + m[1]); if (!u) return false; L(s, ctrl, `${pn(s, ctrl)} ajoute ${addMana(s, ctrl, u, null, itCard())} à sa réserve.`); }],
       [/^sacrifice CARDNAME$/, () => { const c = self(); if (c) { St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid: ctrl, card: c }); } }],
       [/^firebend (\d+)$/, (m) => { const P = s.players[ctrl]; const n = +m[1]; P.pool = Object.assign(emptyPool(), P.pool || {}); P.pool.R += n; P.fbKeep = (P.fbKeep || 0) + n;
         L(s, ctrl, `🔥 Maîtrise du feu : ${pn(s, ctrl)} ajoute ${'{R}'.repeat(n)} (gardé jusqu'à la fin du combat).`, src ? [src.key] : []); }],
@@ -7348,7 +7358,7 @@
       [/^if that land is (?:a|an) ([a-z]+), add (\{[^}]+\})$/, (m) => {
         const c = (it.ctxId && s.cards[it.ctxId]) || refCard() || lastC;
         if (!c || !isType(s.db, c, m[1])) return false;
-        addMana(s, ctrl, [m[2].slice(1, -1)], null);
+        addMana(s, ctrl, [m[2].slice(1, -1)], null, itCard());
         L(s, ctrl, `§0 est bien ${m[1]} : ajout de ${m[2]}.`, [c.key]);
       }],
       // « each opponent sacrifices a creature or planeswalker with the greatest mana value among … » (Soul Shatter)
@@ -10470,7 +10480,7 @@
         if (!canTapForMana(s, c)) { warn(s, pid, '§0 ne peut pas produire de mana maintenant (mal d’invocation ?).', [c.key]); return true; }
         tapSet(s, c, true);
         const mu = manaUnits(s, c);
-        const got = addMana(s, pid, mu, a.color);
+        const got = addMana(s, pid, mu, a.color, c); // c : un remplacement de production (Damping Sphere) a besoin de la source
         L(s, pid, `${p.name} engage §0 : ${got}.`, [c.key], 'tap');
         { const cols = mu.map((u) => [a.color && u.includes(a.color) ? a.color : u[0]]); manaRider(s, pid, c, cols); manaMore(s, pid, c, cols.map((x) => x[0])); fire(s, 'F:TapsForMana', { card: c, pid, produced: cols.map((x) => x[0]) }); }
         return true;
@@ -10566,7 +10576,7 @@
           let n = 0;
           if (chc[1]) n = (c.counters || {})[chc[1].toLowerCase()] || 0;
           else for (const o of bfCards(s)) if (o.ctrl === pid) for (const sym of String(info(s.db, o).cost || '').matchAll(/\{([^}]+)\}/g)) if (sym[1].toUpperCase().includes(col)) n++;
-          p.pool[col] = (p.pool[col] || 0) + n;
+          addMana(s, pid, Array(n).fill(col), null, c);
           L(s, pid, `${p.name} active §0 : ${n} mana {${col}}${chc[1] ? '' : ' (dévotion)'}.`, [c.key], 'tap');
           return true;
         }
@@ -10577,7 +10587,7 @@
             const n = Math.max(1, ...bfCards(s).map((o) => Math.max(0, ...info(s.db, o).statics.filter((st) => st.scope === 'fgSacMana' && fgValid(s, o, st.fg.Affected, { card: c })).map((st) => st.n))));
             if (n > 1) u = Array(n).fill(['W', 'U', 'B', 'R', 'G']);
           }
-          const got = u ? addMana(s, pid, u, a.color || 'W') : '';
+          const got = u ? addMana(s, pid, u, a.color || 'W', c) : '';
           L(s, pid, `${p.name} active §0${got ? ' : ' + got : ''}${ab.payLife ? ' (paie ' + ab.payLife + ' PV)' : ''}.`, [c.key], 'tap');
           if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid, card: c }); }
           if (!u) L(s, pid, `✋ Mana à ajouter à la main : « ${ab.effect} »`, [], 'manual');

@@ -2,28 +2,14 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1860,
-  "pct": 97.6,
+  "okInDecks": 1861,
+  "pct": 97.7,
   "uniq": 1220,
-  "uniqOk": 1175,
-  "pctUniq": 96.3,
-  "issues": 77
+  "uniqOk": 1176,
+  "pctUniq": 96.4,
+  "issues": 75
  },
  "list": [
-  {
-   "k": "O If a land is tapped for N or more mana, it produces {C} instead of any other type and amount.",
-   "decks": 1,
-   "cards": "Damping Sphere",
-   "nCards": 1,
-   "ex": "O If a land is tapped for two or more mana, it produces {C} instead of any other type and amount."
-  },
-  {
-   "k": "O Each spell a player casts costs {C} more to cast for each other spell that player has cast this turn.",
-   "decks": 1,
-   "cards": "Damping Sphere",
-   "nCards": 1,
-   "ex": "O Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn."
-  },
   {
    "k": "M [capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first",
    "decks": 1,

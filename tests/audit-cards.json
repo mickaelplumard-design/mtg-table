@@ -1,18 +1,6 @@
 [
  {
   "deck": "Test 1",
-  "name": "Damping Sphere",
-  "nfrag": 2,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O If a land is tapped for two or more mana, it produces {C} instead of"
- },
- {
-  "deck": "Test 1",
   "name": "Helm of Obedience",
   "nfrag": 4,
   "cats": [],

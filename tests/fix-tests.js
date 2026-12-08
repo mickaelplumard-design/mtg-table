@@ -4861,5 +4861,35 @@ t('Chains of Mephistopheles : la première pioche de l’étape de pioche est no
   return n2 === 0 ? true : 'la deuxième pioche de l’étape n’a pas été remplacée (' + n2 + ')';
 });
 
+// 339. Damping Sphere : un terrain engagé pour deux manas ne produit qu'un seul {C}
+t('Damping Sphere : un terrain à deux manas ne produit qu’un {C}', () => {
+  const s = H.game(db); H.yes = true;
+  H.add(s, 'A', k('Damping Sphere'), 'battlefield');
+  const id = H.add(s, 'A', k('Gruul Turf'), 'battlefield');
+  s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules.action(s, 'A', { type: 'tapMana', id }, 'A'); H.resolve(s);
+  const pool = s.players.A.pool || {};
+  if ((pool.C || 0) !== 1) return 'mana incolore = ' + (pool.C || 0) + ' (1 attendu)';
+  return (!pool.R && !pool.G) ? true : 'le terrain a produit ' + JSON.stringify(pool) + ' au lieu d’un seul {C}';
+});
+
+// 340. Damping Sphere : chaque sort coûte {1} de plus par autre sort lancé ce tour
+t('Damping Sphere : +{1} par sort déjà lancé ce tour', () => {
+  const s = H.game(db); H.yes = true;
+  H.add(s, 'A', k('Damping Sphere'), 'battlefield');
+  s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const c1 = H.add(s, 'A', k('Lightning Bolt'), 'hand'); const c2 = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  s.players.A.pool = { R: 9, C: 9 };
+  const before = MT.Rules.castCheck(s, 'A', c2);
+  if (!before || before.adj !== 0) return 'sans sort préalable, adj = ' + (before && before.adj);
+  MT.Rules.action(s, 'A', { type: 'cast', id: c1 }, 'A');
+  const it = (s.stack || []).find((x) => x.cardId === c1) || {};
+  if (it.sid) MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] }, 'A');
+  H.resolve(s);
+  s.players.A.pool = { R: 9, C: 9 };
+  const after = MT.Rules.castCheck(s, 'A', c2);
+  return after && after.adj === 1 ? true : 'adj = ' + (after && after.adj) + ' au lieu de 1';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
