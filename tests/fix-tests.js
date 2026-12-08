@@ -4403,5 +4403,17 @@ t('Bident of Thassa : attaque forcée des créatures adverses', () => {
   return s.cards[own].forceAtk ? 'la créature du contrôleur est forcée à tort' : true;
 });
 
+// 307. Maskwood Nexus : « creatures you control are every creature type » (et seulement les siennes)
+t('Maskwood Nexus : toutes les types de créature pour tes créatures', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Maskwood Nexus'), 'battlefield');
+  const own = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.sba(s);
+  if (!MT.Rules.isType(s, s.cards[own], 'Elf')) return 'la créature du contrôleur n’est pas un Elfe';
+  if (MT.Rules.isType(s, s.cards[own], 'Creature') !== true) return 'elle n’est plus une créature';
+  return MT.Rules.isType(s, s.cards[foe], 'Elf') ? 'la créature adverse est un Elfe à tort' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

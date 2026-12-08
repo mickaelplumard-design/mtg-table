@@ -1233,6 +1233,7 @@
       if (/^Storied(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // la « histoire durable » est accordée par le test ci-dessous
       if (/^Ravenous \(/i.test(l)) out.push({ k: 'noop' }); // marqueurs et pioche appliqués à l'arrivée
       if (/^Creatures you control can boast twice/i.test(l)) out.push({ k: 'noop' }); // limite portée à 2 dans activateCheck
+      if (/^Creatures you control are every creature type/i.test(l)) out.push({ k: 'noop' }); // appliqué par sba (c.allTypes)
       if (/^(Choose a Background|CARDNAME can be your commander|Compleated)(?: \(|$)/i.test(l)) out.push({ k: 'noop' });
       // lus ailleurs : kickerCost / onEnter
       if (/^(Multikicker|Offspring) \{|^CARDNAME enters(?: the battlefield)? with an? [a-z+\/1-]+ counter on it for each time it was kicked/i.test(l)) out.push({ k: 'noop' });
@@ -1410,7 +1411,10 @@
     if (EXTDB[key] && (!a || !a.type)) return Object.assign({}, db || {}, EXTDB);
     return db;
   };
-  const isType = (db, c, t) => new RegExp('\\b' + t + '\\b').test(info(fullDb(db, c && (c.copyOf || c.key)), c).type);
+  // Sous-type de créature : tout ce qui n'est pas un type de carte
+  const FG_BASE_TYPE = /^(Artifact|Battle|Creature|Enchantment|Instant|Kindred|Land|Planeswalker|Sorcery|Tribal|Token|Legendary|Basic|Snow|World|Ongoing|Host|Conspiracy|Scheme|Vanguard|Phenomenon|Plane|Dungeon|Summon)$/i;
+  const isType = (db, c, t) => (c && c.allTypes && !FG_BASE_TYPE.test(String(t)) ? true // « creatures you control are every creature type »
+    : new RegExp('\\b' + t + '\\b').test(info(fullDb(db, c && (c.copyOf || c.key)), c).type));
   // Type brut d'une carte, sans passer par info() ni son cache : cherche la fiche complète si besoin
   const typeOfCard = (db, c) => {
     if (!c) return '';
@@ -9408,6 +9412,13 @@
       const nSt = bf2.filter((x) => isType(s.db, x, 'Artifact') || /\bLegendary\b/.test(info(s.db, x).type) || isType(s.db, x, 'Saga')).length;
       if (nSt >= 3) { P2.story = true; L(s, q, `📖 ${pn(s, q)} a maintenant une histoire durable (Storied).`, [], 'sys'); }
     }
+    // « Creatures you control are every creature type » (Maskwood Nexus) : marque les créatures du joueur
+    if (s.phase === 'game' && s.turn) for (const q of s.order) {
+      const P3 = s.players[q]; if (!P3) continue;
+      const bf3 = bfCards(s).filter((x) => x.ctrl === q);
+      const allT = bf3.some((x) => /are every creature type/i.test(String((s.db[x.key] || {}).text || '')));
+      for (const x of bf3) if (isCreature(s.db, x)) x.allTypes = allT;
+    }
     if (s.tapBatch && s.tapBatch.length) { const ids = s.tapBatch; s.tapBatch = []; fire(s, 'F:TapAll', { ids }); } // « one or more … become tapped » (Forge TapAll)
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !((x.leaves && zoneOf(s, x.src) !== 'battlefield') || (x.lose && (!s.cards[x.src] || zoneOf(s, x.src) !== 'battlefield' || s.cards[x.src].ctrl !== x.by))));
       if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
@@ -10599,7 +10610,7 @@
     }
     return null;
   }
-  MT.Rules = { sba, drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
+  MT.Rules = { sba, isType: (s, c, t) => isType(s.db, c, t), drawMore: (s, pid) => { const P = s.players[pid]; const ds = s.turn && s.turn.step === 'draw' && s.turn.pid === pid; const first = ds && P.dsFirst !== s.turn.n; if (ds) P.dsFirst = s.turn.n;
       const k = fgRepls(s, 'draw').filter(([o, , rp]) => rp.more && o.ctrl === pid && !(rp.nf && first)).length; return k ? 2 ** k - 1 : 0; },
     drawRep: (s, pid) => { // 614.11 : la pioche est remplacée (le joueur choisirait l'ordre ; le premier remplacement s'applique)
       // Dredge : « if you would draw a card, you may mill N cards instead… » (Dakmor Salvage)

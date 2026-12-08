@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5167,
- "bad": 1451,
+ "ok": 5168,
+ "bad": 1450,
  "noforge": 0,
  "causes": {
   "airbend up to one other target creature or spell": {
@@ -4468,10 +4468,6 @@
    "cards": 1,
    "decks": 2
   },
-  "Creatures you control are every creature type. The same is true for cr": {
-   "cards": 1,
-   "decks": 11
-  },
   "until your next turn, creatures target player controls have base power": {
    "cards": 1,
    "decks": 1
@@ -8261,13 +8257,6 @@
    "n": 12,
    "iss": [
     "its controller may draw a card if its power is greater than each other"
-   ]
-  },
-  {
-   "name": "Maskwood Nexus",
-   "n": 11,
-   "iss": [
-    "Creatures you control are every creature type. The same is true for cr"
    ]
   },
   {
