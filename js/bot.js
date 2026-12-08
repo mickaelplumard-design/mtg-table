@@ -49,6 +49,19 @@
     const pick = (id) => ({ type: 'choose', cid: ch.cid, id });
     const val = (v) => ({ type: 'choose', cid: ch.cid, value: v });
 
+    // cout a payer : sacrifier / defausser (kind 'sacrifice', 'discard'...)
+    if (ch.kind === 'sacrifice' || ch.kind === 'discard' || ch.filter) {
+      const P = s.players[pid];
+      const zone = ch.kind === 'discard' ? 'hand' : 'battlefield';
+      const f = String(ch.filter || '').trim();
+      const okType = (c) => {
+        if (!f) return true;
+        const t = f.charAt(0).toUpperCase() + f.slice(1);
+        return safe(() => (R().isType ? R().isType(s, c, t) : true), true);
+      };
+      const pool = ((P.zones[zone] || []).map((id) => s.cards[id]).filter(Boolean)).filter(okType);
+      if (pool.length) return pick(pool[0].id);
+    }
     // choix d'une carte sur le champ de bataille (askPick)
     if (ch.kind === 'pickBf') {
       const P = s.players[pid];
@@ -100,7 +113,7 @@
   // Laisse la pile se resoudre : repond aux questions et passe la priorite jusqu'a ce que la pile soit vide.
   Bot.resolveAll = function (s, max) {
     let n = 0;
-    while ((s.stack || []).length && n < (max || 40)) {
+    while (((s.stack || []).length || (s.choices || []).length) && n < (max || 40)) {
       const chs = (s.choices || []);
       if (chs.length) { const pid = chs[0].pid; if (!Bot.answerAll(s, pid)) break; }
       Bot.declareTargets(s);

@@ -1,8 +1,8 @@
 {
  "total": 6344,
- "ok": 1682,
- "manual": 628,
- "inert": 3434,
+ "ok": 1686,
+ "manual": 655,
+ "inert": 3403,
  "err": 0,
  "lands": 600,
  "cards": [
@@ -89,6 +89,13 @@
    "cls": "inert",
    "why": "",
    "first": ""
+  },
+  {
+   "name": "Deflecting Swat",
+   "decks": 34,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka lance §0."
   },
   {
    "name": "Mystic Remora",
@@ -644,13 +651,6 @@
    "first": "Micka lance §0."
   },
   {
-   "name": "Viscera Seer",
-   "decks": 12,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice a creature: Scry 1. »"
-  },
-  {
    "name": "Hexing Squelcher",
    "decks": 12,
    "cls": "inert",
@@ -768,13 +768,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Goblin Bombardment",
-   "decks": 11,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice a creature: ~ deals 1 damage to any targ"
   },
   {
    "name": "Six",
@@ -1316,13 +1309,6 @@
    "first": ""
   },
   {
-   "name": "Carrion Feeder",
-   "decks": 8,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice a creature: Put a +1/+1 counter on ~. »"
-  },
-  {
    "name": "Marionette Apprentice",
    "decks": 8,
    "cls": "inert",
@@ -1834,13 +1820,6 @@
    "first": ""
   },
   {
-   "name": "Yahenni, Undying Partisan",
-   "decks": 6,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice another creature: ~ gains indestructible"
-  },
-  {
    "name": "Twinflame Tyrant",
    "decks": 6,
    "cls": "inert",
@@ -2063,13 +2042,6 @@
    "cls": "inert",
    "why": "",
    "first": "Micka active §0 : « Discard a card: ~ can't be blocked this turn. »"
-  },
-  {
-   "name": "Greater Good",
-   "decks": 6,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice a creature: Draw cards equal to the sacr"
   },
   {
    "name": "Springleaf Parade",
@@ -3117,7 +3089,7 @@
   {
    "name": "Chainer, Nightmare Adept",
    "decks": 5,
-   "cls": "inert",
+   "cls": "manual",
    "why": "",
    "first": "Micka active §0 : « Discard a card: You may cast a creature spell from"
   },
@@ -4104,7 +4076,7 @@
   {
    "name": "Zul Ashur, Lich Lord",
    "decks": 4,
-   "cls": "inert",
+   "cls": "manual",
    "why": "",
    "first": "Micka active §0 : « {T}: You may cast target Zombie creature card from"
   },
@@ -4163,13 +4135,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Wight of the Reliquary",
-   "decks": 4,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}, Sacrifice another creature: Search your libra"
   },
   {
    "name": "Elvish Reclaimer",
@@ -4816,6 +4781,13 @@
    "first": ""
   },
   {
+   "name": "Skrelv, Defector Mite",
+   "decks": 3,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka active §0 : « {W/P}, {T}: Choose a color. Another target creatur"
+  },
+  {
    "name": "Vorinclex, Monstrous Raider",
    "decks": 3,
    "cls": "inert",
@@ -4989,6 +4961,13 @@
    "cls": "inert",
    "why": "",
    "first": ""
+  },
+  {
+   "name": "Flare of Fortitude",
+   "decks": 3,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka lance §0."
   },
   {
    "name": "Earthshaker Dreadmaw",
@@ -5269,6 +5248,13 @@
    "cls": "inert",
    "why": "",
    "first": ""
+  },
+  {
+   "name": "Flare of Malice",
+   "decks": 3,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka lance §0."
   },
   {
    "name": "Blasphemous Edict",
@@ -5747,13 +5733,6 @@
    "first": ""
   },
   {
-   "name": "Altar of Dementia",
-   "decks": 3,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice a creature: Target player mills cards eq"
-  },
-  {
    "name": "Kaya's Ghostform",
    "decks": 3,
    "cls": "inert",
@@ -6006,13 +5985,6 @@
    "first": ""
   },
   {
-   "name": "Time Sieve",
-   "decks": 3,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}, Sacrifice five artifacts: Take an extra turn "
-  },
-  {
    "name": "Grim Haruspex",
    "decks": 3,
    "cls": "inert",
@@ -6130,13 +6102,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Bartolomé del Presidio",
-   "decks": 3,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice another creature or artifact: Put a +1/+"
   },
   {
    "name": "Polyraptor",
@@ -6839,6 +6804,13 @@
    "first": "Micka lance §0."
   },
   {
+   "name": "Flare of Duplication",
+   "decks": 3,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka lance §0."
+  },
+  {
    "name": "Exalted Sunborn",
    "decks": 3,
    "cls": "inert",
@@ -7224,6 +7196,13 @@
    "first": ""
   },
   {
+   "name": "Sneak Attack",
+   "decks": 3,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka active §0 : « {R}: You may put a creature card from your hand on"
+  },
+  {
    "name": "Maelstrom Archangel",
    "decks": 3,
    "cls": "inert",
@@ -7378,6 +7357,13 @@
    "first": "Micka lance §0."
   },
   {
+   "name": "Tainted Pact",
+   "decks": 3,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka lance §0."
+  },
+  {
    "name": "Armored Skyhunter",
    "decks": 3,
    "cls": "inert",
@@ -7460,6 +7446,13 @@
    "cls": "inert",
    "why": "",
    "first": ""
+  },
+  {
+   "name": "Indulgent Aristocrat",
+   "decks": 2,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka active §0 : « {2}, Sacrifice a creature: Put a +1/+1 counter on "
   },
   {
    "name": "Legion Lieutenant",
@@ -7565,13 +7558,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Goblin Chirurgeon",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice a Goblin: Regenerate target creature. »"
   },
   {
    "name": "Goblin Instigator",
@@ -9177,13 +9163,6 @@
    "first": "Micka lance §0."
   },
   {
-   "name": "Witch's Oven",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}, Sacrifice a creature: Create a Food token. If"
-  },
-  {
    "name": "Viridian Revel",
    "decks": 2,
    "cls": "inert",
@@ -9506,13 +9485,6 @@
    "first": ""
   },
   {
-   "name": "The Warring Triad",
-   "decks": 2,
-   "cls": "inert",
-   "why": "⚠ §0 n'est pas une cible légale pour §1.",
-   "first": "Micka active §0 : « {T}, Mill a card: Target player adds one mana of a"
-  },
-  {
    "name": "Tragic Arrogance",
    "decks": 2,
    "cls": "manual",
@@ -9574,13 +9546,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Towering Titan",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice a creature with defender: All creatures "
   },
   {
    "name": "Athreos, God of Passage",
@@ -11727,7 +11692,7 @@
   {
    "name": "Unstable Amulet",
    "decks": 2,
-   "cls": "inert",
+   "cls": "manual",
    "why": "",
    "first": "Micka active §0 : « {T}, Pay {E}{E}: Exile the top card of your librar"
   },
@@ -11884,13 +11849,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Fain, the Broker",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}, Sacrifice a creature: Put two +1/+1 counters "
   },
   {
    "name": "Thundering Raiju",
@@ -12124,25 +12082,11 @@
    "first": ""
   },
   {
-   "name": "Umbral Collar Zealot",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice another creature or artifact: Surveil 1."
-  },
-  {
    "name": "Song of the Worldsoul",
    "decks": 2,
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Victory Chimes",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}: A player of your choice adds {C}. »"
   },
   {
    "name": "Wound Reflection",
@@ -12290,13 +12234,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Marrow-Gnawer",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}, Sacrifice a Rat: Create X 1/1 black Rat creat"
   },
   {
    "name": "Voracious Vermin",
@@ -12978,13 +12915,6 @@
    "first": "Micka lance §0."
   },
   {
-   "name": "Grinding Station",
-   "decks": 2,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}, Sacrifice an artifact: Target player mills th"
-  },
-  {
    "name": "Maja, Bretagard Protector",
    "decks": 2,
    "cls": "inert",
@@ -13295,8 +13225,8 @@
   {
    "name": "Goblin Trashmaster",
    "decks": 1,
-   "cls": "inert",
-   "why": "",
+   "cls": "manual",
+   "why": "⚠ §0 n'est pas une cible légale pour §1.",
    "first": "Micka active §0 : « Sacrifice a Goblin: Destroy target artifact. »"
   },
   {
@@ -14161,6 +14091,13 @@
    "first": "Micka lance §0."
   },
   {
+   "name": "Misdirection",
+   "decks": 1,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka lance §0."
+  },
+  {
    "name": "Smoke Shroud",
    "decks": 1,
    "cls": "inert",
@@ -14245,6 +14182,13 @@
    "first": ""
   },
   {
+   "name": "Incandescent Soulstoke",
+   "decks": 1,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka active §0 : « {1}{R}, {T}: You may put an Elemental creature car"
+  },
+  {
    "name": "Ingot Chewer",
    "decks": 1,
    "cls": "inert",
@@ -14302,6 +14246,13 @@
   },
   {
    "name": "Ashling's Command",
+   "decks": 1,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka lance §0."
+  },
+  {
+   "name": "Haunting Voyage",
    "decks": 1,
    "cls": "manual",
    "why": "",
@@ -14756,13 +14707,6 @@
    "first": ""
   },
   {
-   "name": "Vodalian Hexcatcher",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice a Merfolk: Counter target noncreature sp"
-  },
-  {
    "name": "Deeproot Pilgrimage",
    "decks": 1,
    "cls": "inert",
@@ -14838,6 +14782,13 @@
    "cls": "inert",
    "why": "",
    "first": ""
+  },
+  {
+   "name": "Oona, Queen of the Fae",
+   "decks": 1,
+   "cls": "manual",
+   "why": "⚠ §0 n'est pas une cible légale pour §1.",
+   "first": "Micka active §0 : « {X}{U/B}: Choose a color. Target opponent exiles t"
   },
   {
    "name": "Glen Elendra's Answer",
@@ -14936,6 +14887,13 @@
    "cls": "inert",
    "why": "",
    "first": ""
+  },
+  {
+   "name": "Smuggler's Surprise",
+   "decks": 1,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka lance §0."
   },
   {
    "name": "Frontier Siege",
@@ -15114,6 +15072,13 @@
   },
   {
    "name": "Myrkul's Edict",
+   "decks": 1,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka lance §0."
+  },
+  {
+   "name": "Thunderwave",
    "decks": 1,
    "cls": "manual",
    "why": "",
@@ -15405,6 +15370,13 @@
    "cls": "inert",
    "why": "",
    "first": ""
+  },
+  {
+   "name": "Tomb Tyrant",
+   "decks": 1,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka active §0 : « {2}{B}, {T}, Sacrifice a creature: Return a Zombie"
   },
   {
    "name": "Vengeful Dead",
@@ -15839,13 +15811,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Fanatical Devotion",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice a creature: Regenerate target creature. "
   },
   {
    "name": "Life Finds a Way",
@@ -16324,6 +16289,13 @@
    "first": ""
   },
   {
+   "name": "Isochron Scepter",
+   "decks": 1,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka active §0 : « {2}, {T}: You may copy the exiled card. If you do,"
+  },
+  {
    "name": "Rings of Brighthearth",
    "decks": 1,
    "cls": "inert",
@@ -16609,13 +16581,6 @@
    "cls": "manual",
    "why": "",
    "first": "Micka active §0 : « {B}{B}{B}, Pay 3 life: Put target creature card fr"
-  },
-  {
-   "name": "Dimir House Guard",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice a creature: Regenerate ~. »"
   },
   {
    "name": "Hoarding Broodlord",
@@ -16917,13 +16882,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Transmutation Font",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}: Create your choice of a Blood token, a Clue t"
   },
   {
    "name": "Spirit Loop",
@@ -18522,6 +18480,13 @@
    "first": "Micka lance §0."
   },
   {
+   "name": "Witch's Mark",
+   "decks": 1,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka lance §0."
+  },
+  {
    "name": "Frontline Heroism",
    "decks": 1,
    "cls": "inert",
@@ -18814,6 +18779,13 @@
    "cls": "inert",
    "why": "",
    "first": ""
+  },
+  {
+   "name": "Gilraen, Dúnedain Protector",
+   "decks": 1,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka active §0 : « {2}, {T}: Exile another target creature you contro"
   },
   {
    "name": "Lossarnach Captain",
@@ -20251,6 +20223,13 @@
    "first": ""
   },
   {
+   "name": "Purphoros, Bronze-Blooded",
+   "decks": 1,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka active §0 : « {2}{R}: You may put a red creature card or an arti"
+  },
+  {
    "name": "Surtr, Fiery Jötun",
    "decks": 1,
    "cls": "inert",
@@ -20536,6 +20515,13 @@
    "cls": "inert",
    "why": "",
    "first": ""
+  },
+  {
+   "name": "Zimone's Hypothesis",
+   "decks": 1,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka lance §0."
   },
   {
    "name": "Disorienting Choice",
@@ -20844,13 +20830,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Drowner of Hope",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice an Eldrazi Scion: Tap target creature. »"
   },
   {
    "name": "Eldrazi Repurposer",
@@ -21420,13 +21399,6 @@
    "first": ""
   },
   {
-   "name": "Blasting Station",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}, Sacrifice a creature: ~ deals 1 damage to any"
-  },
-  {
    "name": "Grim Guardian",
    "decks": 1,
    "cls": "inert",
@@ -21485,7 +21457,7 @@
   {
    "name": "Mavinda, Students' Advocate",
    "decks": 1,
-   "cls": "inert",
+   "cls": "manual",
    "why": "",
    "first": "Micka active §0 : « {0}: You may cast target instant or sorcery card f"
   },
@@ -22715,13 +22687,6 @@
    "first": ""
   },
   {
-   "name": "Woe Strider",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « Sacrifice another creature: Scry 1. »"
-  },
-  {
    "name": "Ominous Harvest",
    "decks": 1,
    "cls": "manual",
@@ -22965,13 +22930,6 @@
    "cls": "inert",
    "why": "",
    "first": ""
-  },
-  {
-   "name": "Prime Speaker Vannifar",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {T}, Sacrifice another creature: Search your libra"
   },
   {
    "name": "Thranduil's Company",
@@ -23623,6 +23581,13 @@
    "cls": "inert",
    "why": "",
    "first": ""
+  },
+  {
+   "name": "Cache Grab",
+   "decks": 1,
+   "cls": "manual",
+   "why": "",
+   "first": "Micka lance §0."
   },
   {
    "name": "Bothersome Noisemaker",
@@ -25340,6 +25305,13 @@
    "first": ""
   },
   {
+   "name": "Ingenuity Engine",
+   "decks": 1,
+   "cls": "manual",
+   "why": "⚠ §0 n'est pas une cible légale pour §1.",
+   "first": "Micka active §0 : « {1}, {T}, Sacrifice an artifact: Return target art"
+  },
+  {
    "name": "Sundial of the Infinite",
    "decks": 1,
    "cls": "manual",
@@ -25991,13 +25963,6 @@
    "first": ""
   },
   {
-   "name": "Frenetic Efreet",
-   "decks": 1,
-   "cls": "inert",
-   "why": "",
-   "first": "Micka active §0 : « {0}: Flip a coin. If you win the flip, ~ phases ou"
-  },
-  {
    "name": "Goblin Archaeologist",
    "decks": 1,
    "cls": "manual",
@@ -26101,6 +26066,13 @@
    "cls": "manual",
    "why": "",
    "first": "Micka lance §0."
+  },
+  {
+   "name": "Boompile",
+   "decks": 1,
+   "cls": "inert",
+   "why": "",
+   "first": "Micka active §0 : « {T}: Flip a coin. If you win the flip, destroy all"
   },
   {
    "name": "Krark's Thumb",
