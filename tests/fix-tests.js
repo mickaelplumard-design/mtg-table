@@ -5045,5 +5045,36 @@ t('Feywild Caretaker : un jeton Faerie Dragon si tu as l’initiative', () => {
   return avec === 1 ? true : avec + ' jeton(s) avec initiative (1 attendu)';
 });
 
+// 351. Kelsien : la créature blessée qui meurt ce tour donne un marqueur expérience
+t('Kelsien, the Plague : marqueur expérience quand la créature meurt ce tour', () => {
+  const mk = (killTarget) => {
+    const s = H.game(db); H.yes = true; s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const kel = H.add(s, 'A', k('Kelsien, the Plague'), 'battlefield');
+    const vic = H.add(s, 'B', k('Skirk Prospector'), 'battlefield');   // 1/1
+    const other = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    MT.Rules.action(s, 'A', { type: 'activate', id: kel, idx: 0 }, 'A');
+    const it = (s.stack || []).find((x) => x.srcId === kel);
+    if (it && it.sid) MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: vic }] }, 'A');
+    H.resolve(s);
+    if (killTarget) return (s.players.A.pc || {}).xp || 0;
+    // la créature visée survit : rien ne doit arriver
+    return (s.players.A.pc || {}).xp || 0;
+  };
+  const got = mk(true);
+  if (got !== 1) return 'marqueurs expérience = ' + got + ' (1 attendu)';
+  // témoin : aucune créature ne meurt → aucun marqueur
+  const s = H.game(db); H.yes = true; s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Kelsien, the Plague'), 'battlefield');
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const kel2 = s.players.A.zones.battlefield[0];
+  MT.Rules.action(s, 'A', { type: 'activate', id: kel2, idx: 0 }, 'A');
+  const it2 = (s.stack || []).find((x) => x.srcId === kel2);
+  const bear = s.players.B.zones.battlefield[0];
+  if (it2 && it2.sid) MT.Rules.action(s, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ id: bear }] }, 'A');
+  H.resolve(s);
+  const xp2 = (s.players.A.pc || {}).xp || 0;
+  return xp2 === 0 ? true : 'la créature survit mais un marqueur a été donné (' + xp2 + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1871,
-  "pct": 98.2,
+  "okInDecks": 1872,
+  "pct": 98.3,
   "uniq": 1220,
-  "uniqOk": 1186,
-  "pctUniq": 97.2,
-  "issues": 63
+  "uniqOk": 1187,
+  "pctUniq": 97.3,
+  "issues": 62
  },
  "list": [
   {
@@ -177,13 +177,6 @@
    "cards": "Bandit's Talent",
    "nCards": 1,
    "ex": "M [déclencheur] each opponent discards two cards unless they discard a nonland card"
-  },
-  {
-   "k": "M [capacité] when that creature dies this turn, you get an experience counter",
-   "decks": 1,
-   "cards": "Kelsien, the Plague",
-   "nCards": 1,
-   "ex": "M [capacité] when that creature dies this turn, you get an experience counter"
   },
   {
    "k": "M [capacité] create a white and black Spirit enchantment creature token",

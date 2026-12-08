@@ -93,16 +93,6 @@
  },
  {
   "deck": "Kelsien - Dégâts Mortels",
-  "name": "Kelsien, the Plague",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [capacité] when that creature dies this turn, you get an experience "
- },
- {
-  "deck": "Kelsien - Dégâts Mortels",
   "name": "Daxos the Returned",
   "nfrag": 2,
   "cats": [],
