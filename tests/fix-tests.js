@@ -6257,5 +6257,38 @@ t('Sans capacités : pompes et blocage interdit', () => {
   return true;
 });
 
+// 411. Cimetières : exil d'une carte (Relic of Progenitus) et de deux cartes d'un même cimetière (Kaya)
+t('Cimetières : exil (Relic, Kaya)', () => {
+  const dbG = Object.assign({}, db, {
+    rel: { key: 'rel', name: 'Relic of Progenitus', type: 'Artifact', cmc: 1, text: '{T}: Target player exiles a card from their graveyard.\n{1}, Exile this artifact: Exile all graveyards. Draw a card.' },
+    kaya: { key: 'kaya', name: 'Kaya, Orzhov Usurper', type: 'Legendary Planeswalker — Kaya', cmc: 3, loyalty: '3',
+      text: '+1: Exile up to two target cards from a single graveyard. You gain 2 life if at least one creature card was exiled this way.' },
+    bear1: { key: 'bear1', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' },
+    lan1: { key: 'lan1', name: 'Swamp', type: 'Basic Land — Swamp', text: '({T}: Add {B}.)' }
+  });
+  const s = H.game(dbG); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  const rel = H.add(s, 'A', 'rel', 'battlefield');
+  const gb = H.add(s, 'B', 'bear1', 'graveyard');   // créature au cimetière de B
+  const gl = H.add(s, 'B', 'lan1', 'graveyard');    // terrain au cimetière de B
+  // Relic : le joueur ciblé exile une carte de son cimetière
+  H.pickValue = gb;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'rel', srcId: rel, targets: [{ pid: 'B' }] }, 'Target player exiles a card from their graveyard.', s.cards[rel]);
+  H.resolve(s);
+  H.pickValue = null;
+  if (H.zone(s, gb) !== 'exile') return 'Relic : la carte choisie est en ' + H.zone(s, gb) + ' (attendu exile)';
+  // Kaya +1 : deux cartes d'un même cimetière, dont une créature → 2 PV
+  const kaya = H.add(s, 'A', 'kaya', 'battlefield');
+  const gb2 = H.add(s, 'B', 'bear1', 'graveyard');
+  const life0 = s.players.A.life || 0;
+  H.multiValues = [gl, gb2];
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'kaya', srcId: kaya, targets: [] }, 'Exile up to two target cards from a single graveyard.', s.cards[kaya]);
+  H.resolve(s);
+  H.multiValues = null;
+  if (H.zone(s, gl) !== 'exile' || H.zone(s, gb2) !== 'exile') return 'Kaya : ' + H.zone(s, gl) + '/' + H.zone(s, gb2) + ' (attendu exile/exile)';
+  const gain = (s.players.A.life || 0) - life0;
+  if (gain !== 2) return 'Kaya : gain de ' + gain + ' PV (attendu 2, une créature exilée)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

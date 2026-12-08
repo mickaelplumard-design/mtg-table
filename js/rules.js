@@ -1092,6 +1092,7 @@
       }
       if ((m = l.match(/^Creatures you control(?: with (\w+))? can attack as though they didn't have defender$/i))) { out.push({ scope: 'you', withKw: m[1] ? m[1].toLowerCase() : null, p: 0, t: 0, kw: ['attackDef'] }); continue; }
       if ((m = l.match(/^Each (legendary|token) creature you control gets ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', sub: m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(), p: +m[2], t: +m[3], kw: [] }); continue; }
+      if ((m = l.match(/^(?:CARDNAME|this [a-z]+)['\u2019]s power and toughness are each equal to the number of cards exiled with it$/i))) { out.push({ scope: 'self', cdaExile: true, p: 0, t: 0, kw: [] }); continue; } // Unlicensed Hearse
       if ((m = l.match(/^creatures with no abilities get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'all', noAb: true, p: +m[1], t: +m[2], kw: [] }); continue; } // Muraganda Petroglyphs
       if ((m = l.match(/^creatures you control with no abilities get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', noAb: true, p: +m[1], t: +m[2], kw: [] }); continue; } // Ruxa, Patient Professor
       if (/^creatures you control with no abilities can['\u2019]t be blocked by creatures with abilities$/i.test(l)) { out.push({ scope: 'you', noAbBlock: true, p: 0, t: 0, kw: [] }); continue; } // Jasmine Boreal
@@ -1747,6 +1748,12 @@
     // experience counters you have » (caractéristique définissante du jeton Esprit)
     if (/power and toughness are each equal to the number of experience counters you have/i.test(i.text || '')) {
       const xp = ((s.players[c.ctrl] || {}).pc || {}).xp || 0; p = xp; t = xp;
+    }
+    // Unlicensed Hearse : « power and toughness are each equal to the number of cards exiled with it »
+    if (/power and toughness are each equal to the number of cards exiled with (?:CARDNAME|it)/i.test(i.text || '')) {
+      const n = Object.keys(s.cards).filter((id) => { const cc = s.cards[id];
+        return cc && (c.linkedExile || []).includes(id) && (St().locate(s, id) || {}).zone === 'exile'; }).length;
+      p = n; t = n;
     }
     // Omnath, Locus of the Void : « CARDNAME gets +1/+1 for each unspent mana you have » (pas de script Forge)
     if (/gets \+1\/\+1 for each unspent mana you have/i.test(i.text || '')) {
@@ -5799,6 +5806,64 @@
         for (const o of bfCards(s).slice()) if (isCreature(s.db, o) && !bfCards(s).some((e) => e.attachedTo === o.id && /\bAura\b/.test(info(s.db, e).type))) { destroy(s, o.id, ctrl); n++; }
         L(s, ctrl, `${n} créature(s) non enchantée(s) détruite(s).`, []);
       }],
+      // Cimetières : exil (Relic of Progenitus, Scrabbling Claws, Kaya, Unlicensed Hearse, Kefka)
+      [/^you gain 2 life if at least one creature card was exiled this way$/, () => {
+        // Le gain est décidé à la réponse du choix « exile up to two … » (handler gyExile) : ici rien à faire.
+      }],
+      [/^CARDNAME deals damage to target player equal to the number of cards that player owns in exile$/, () => {
+        const q = tPlayer(); if (!q) return false;
+        const n = Object.keys(s.cards).filter((id) => { const cc = s.cards[id]; return cc && cc.owner === q && (St().locate(s, id) || {}).zone === 'exile'; }).length;
+        it.thatMuch = n;
+        if (n) { const before = (s.players[q] || {}).life || 0; dealDamage(s, q, n, src ? src.id : null); L(s, ctrl, `🔥 §0 inflige ${n} blessure(s) : ${pn(s, q)} perd ${n} PV (PV : ${before} → ${(s.players[q] || {}).life || 0}).`, [it.key]); }
+        else L(s, ctrl, `${pn(s, q)} n’a aucune carte en exil : aucune blessure.`, []);
+      }],
+      [/^(?:and )?you gain that much life$/, () => {
+        const n = it.thatMuch || 0;
+        if (!n) return true;
+        gainLife(s, ctrl, n); L(s, ctrl, `💚 ${pn(s, ctrl)} gagne ${n} PV.`, [], 'life');
+      }],
+      [/^exile all other ([a-z]+) tokens you control$/, (m) => {
+        const sub = m[1]; let n = 0;
+        for (const o of bfCards(s).slice()) { if (!o.token || o.ctrl !== ctrl || o === src) continue; if (!new RegExp('\\b' + sub + '\\b', 'i').test(info(s.db, o).type)) continue;
+          St().moveCard(s, o.owner || ctrl, o.id, { zone: 'exile' }, true); n++; }
+        L(s, ctrl, `${n} jeton(s) ${sub} exilé(s).`, []);
+      }],
+      [/^exile all graveyards$/, () => {
+        let n = 0;
+        for (const q of Object.keys(s.players)) { const gy = (s.players[q].zones.graveyard || []).slice();
+          for (const id of gy) { const cc = s.cards[id]; if (!cc) continue; St().moveCard(s, cc.owner, id, { zone: 'exile' }, true); n++; } }
+        L(s, ctrl, `🪦 Tous les cimetières sont exilés (${n} carte(s)).`, []);
+      }],
+      [/^target player exiles (a|one|two|three|four|\d+) cards? from their graveyard$/, (m) => {
+        const q = tPlayer(); if (!q) return false;
+        const n = N(m[1], it); const gy = ((s.players[q] || {}).zones || {}).graveyard || [];
+        if (!gy.length) { L(s, ctrl, `${pn(s, q)} n’a aucune carte dans son cimetière.`, []); return true; }
+        if (n <= 1) addPick(s, q, `${pn(s, q)} exile une carte de son cimetière.`, gy.slice(), { op: 'gyExile1' }, it.key, null, gy.map((id) => St().cardName(s, s.cards[id])));
+        else addMulti(s, q, `${pn(s, q)} exile ${Math.min(n, gy.length)} carte(s) de son cimetière.`,
+          gy.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: true })), { op: 'gyExile', max: n }, it.key);
+      }],
+      [/^exile (up to )?(one|two|three|four|\d+) target cards? from a single graveyard$/, (m) => {
+        const n = N(m[2], it); const ids = [];
+        for (const q of Object.keys(s.players)) for (const id of (s.players[q].zones.graveyard || [])) if (s.cards[id]) ids.push(id);
+        if (!ids.length) { L(s, ctrl, 'Aucune carte dans les cimetières.', []); return true; }
+        addMulti(s, ctrl, `Exile jusqu’à ${n} carte(s) d’un même cimetière.`,
+          ids.map((id) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} — ${pn(s, s.cards[id].owner || ctrl)}`, sel: true })),
+          { op: 'gyExile', max: n, same: true, link: src ? src.id : null, kaya: /gain 2 life/i.test(String((info(s.db, src) || {}).text || text || '')) }, it.key);
+      }],
+      [/^exile (a|one) card at random from each opponent['\u2019]s graveyard$/, () => {
+        let n = 0; const keys = [];
+        for (const q of living(s)) { if (q === ctrl) continue; const gy = (s.players[q].zones.graveyard || []).slice(); if (!gy.length) continue;
+          const id = gy[Math.floor(Math.random() * gy.length)]; keys.push(s.cards[id].key); St().moveCard(s, q, id, { zone: 'exile' }, true); n++; }
+        L(s, ctrl, `🎲 ${n} carte(s) exilée(s) au hasard dans les cimetières adverses.`, keys);
+      }],
+      [/^exile (up to )?((?:a|one|two|three) )?target cards? from a graveyard$/, (m) => {
+        const ids = [];
+        for (const q of Object.keys(s.players)) for (const id of (s.players[q].zones.graveyard || [])) if (s.cards[id]) ids.push(id);
+        if (!ids.length) { L(s, ctrl, 'Aucune carte dans les cimetières.', []); return true; }
+        const n = m[2] ? N(m[2].trim(), it) : 1;
+        addMulti(s, ctrl, `Exile ${n > 1 ? 'jusqu’à ' + n + ' carte(s)' : 'une carte'} d’un cimetière.`,
+          ids.map((id) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} — ${pn(s, s.cards[id].owner || ctrl)}`, sel: true })), { op: 'gyExile', max: n }, it.key);
+      }],
       // Cimetière : « Return target Dragon creature card from your graveyard to your hand » (choix dans une fenêtre filtrée)
       [/^(?:return|put) (?!all )(up to (?:one|two|three|\d+) )?(?:another )?(?:target )?(?:a |an |one |two |three )?((?:[a-z-]+ )*?cards?(?: with [^,]+?)?|[a-z ]+? card or [a-z ]+? card) from (?:your|a) graveyard (?:to|onto) (your hand|the battlefield(?: tapped)?)(?: under your control)?$/, (m) => {
         startZonePick(s, ctrl, { what: m[2], n: m[1] ? N(m[1].replace(/^up to /, '').trim(), it) : 1, dest: /hand/.test(m[3]) ? 'hand' : /tapped/.test(m[3]) ? 'bft' : 'bf', optional: !!m[1] }, it);
@@ -8908,6 +8973,22 @@
       if (o.then && o.then.op === 'fgRest') fgDone(s, o.then.g, ids);
       return;
     }
+    if (o.op === 'gyExile') { // « exile up to N target cards from a single graveyard »
+      let ids = (values || []).filter((v) => { const cc = s.cards[v]; const lc = cc && St().locate(s, v); return !!(lc && lc.zone === 'graveyard'); });
+      if (o.same && ids.length > 1) { const own = s.cards[ids[0]].owner; const keep = ids.filter((id) => s.cards[id].owner === own);
+        if (keep.length !== ids.length) { L(s, ch.pid, 'Un seul cimetière à la fois : les cartes des autres cimetières ne sont pas exilées.', [], 'warn'); ids = keep; } }
+      if (o.max && ids.length > o.max) ids = ids.slice(0, o.max);
+      let n = 0, crea = false;
+      for (const id of ids) { const cc = s.cards[id]; if (!cc) continue;
+        if (/^Creature/i.test(String((s.db[cc.key] || {}).type || '')) || /\bCreature\b/.test(String((s.db[cc.key] || {}).type || ''))) crea = true;
+        St().moveCard(s, cc.owner, id, { zone: 'exile' }, true);
+        L(s, ch.pid, '🪦 §0 est exilé(e) d’un cimetière.', [cc.key]); n++; }
+      if (o.link && s.cards[o.link] && n) { const ls = s.cards[o.link]; ls.linkedExile = (ls.linkedExile || []).concat(ids); }
+      if (!n) L(s, ch.pid, 'Aucune carte exilée.', [], 'sys');
+      if (o.kaya) { if (crea) { gainLife(s, ch.pid, 2); L(s, ch.pid, `💚 ${pn(s, ch.pid)} gagne 2 PV (une carte de créature exilée).`, [], 'life'); }
+        else L(s, ch.pid, 'Aucune carte de créature exilée : pas de gain de vie.', []); }
+      return;
+    }
     if (o.op === 'piles') { // Liliana of the Veil : deux piles, puis le joueur sacrifie celle qu'il choisit
       const who = o.who || ch.pid;
       const p1 = (values || []).filter((v) => s.cards[v] && zoneOf(s, v) === 'battlefield');
@@ -9100,6 +9181,13 @@
       return true;
     }
  const c = s.cards[o.id];
+    if (o.op === 'gyExile1') { // « target player exiles a card from their graveyard »
+      const cc = s.cards[value]; const lc = cc && St().locate(s, value);
+      if (!cc || !lc || lc.zone !== 'graveyard') { L(s, ch.pid, 'Carte de cimetière introuvable.', [], 'warn'); return true; }
+      St().moveCard(s, cc.owner, cc.id, { zone: 'exile' }, true);
+      L(s, ch.pid, `🪦 ${pn(s, ch.pid)} exile §0 de son cimetière.`, [cc.key]);
+      return true;
+    }
     if (o.op === 'exileCost') { // coût « Exile<N>/<filtre> » d'une capacité activée
       const cc = s.cards[value]; if (!cc) return true;
       St().moveCard(s, ch.pid, cc.id, { zone: 'exile' }, true);
