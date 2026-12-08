@@ -1066,7 +1066,7 @@
     if (modal && !modal.static) renderModal();
     autoUI();
     // La fenêtre des cibles s'ouvre d'elle-même dès qu'un choix de cible est en attente
-    if (targeting && (!modal || modal.type !== 'targets') && targeting.list.length < targeting.n) openModal({ type: 'targets' });
+    if (targeting && !targeting.reduced && (!modal || modal.type !== 'targets') && targeting.list.length < targeting.n) openModal({ type: 'targets' });
     // Le bandeau de l'adversaire vit dans la même bande que le mien, à sa droite
     { const mb = document.querySelector('.board.me'); const ob = document.querySelector('.board.opp > .bhead');
       if (mb && ob && ob.parentElement !== mb) { ob.classList.add('oppband'); mb.appendChild(ob); } }
@@ -1639,7 +1639,7 @@
           <div class="stext">${esc(txt.slice(0, 180))}</div>
           ${it.targets.length ? `<div class="stg">🎯 ${it.targets.map(tname).join(', ')}</div>` : ''}
           ${mine ? `<div class="sbtn">${it.nT || it.needT ? `<button class="small ${it.needT ? 'primary' : ''}" data-tgt="${it.sid}">🎯 ${it.needT ? 'Choisir les cibles' : 'Changer les cibles'}</button>` : ''}
-            <button class="small ghost" data-unstack="${it.sid}" title="${it.kind === 'spell' ? 'Annuler le sort (retour en main)' : 'Retirer (capacité facultative ou erronée)'}">✖ ${it.kind === 'spell' ? 'Annuler' : 'Retirer'}</button></div>` : it.retarget === PID ? `<div class="sbtn"><button class="small primary" data-tgt="${it.sid}">🎯 Choisir ses nouvelles cibles</button></div>` : ''}
+            <button class="small ghost" data-unstack="${it.sid}" title="${it.kind === 'spell' ? 'Annuler le lancement : la carte revient en main et le mana est rendu' : 'Annuler cette capacité : le mana payé est rendu'}">✖ Annuler</button></div>` : it.retarget === PID ? `<div class="sbtn"><button class="small primary" data-tgt="${it.sid}">🎯 Choisir ses nouvelles cibles</button></div>` : ''}
         </div></div>`;
     }).join('');
   }
@@ -1713,16 +1713,7 @@
         <div class="row"><button class="primary" data-top="keep">Garder ma main</button><button data-top="mull">Mulligan (${nb2 ? nb2 + ' carte(s) à remettre dessous' : 'gratuit'})</button></div>
         <div class="muted" style="font-size:13px">On ne peut rien jouer tant que tout le monde n’a pas gardé sa main.</div>`;
     }
-    else if (targeting && modal && modal.type === 'targets') h = ''; // la fenêtre de ciblage est ouverte : pas de bandeau derrière
-    else if (targeting) h = `🎯 Cibles pour <b>${esc(targeting.name)}</b> (${targeting.list.length}/${targeting.n}) : clique sur le nom d'un joueur, une carte ou un sort de la pile.
-      <button class="small primary" data-top="tgtOk">Valider</button><button class="small" data-top="tgtNone">Sans cible</button><button class="small ghost" data-top="tgtList">📋 Cibles possibles</button>
-      <span style="display:none">${(() => { try {
-        const it = (V.stack || []).find((o) => o.sid === targeting.sid) || {};
-        const k0 = Object.keys(V.cards || {}).map((i) => V.cards[i]).filter((c) => c && c.key && V.players[PID] && V.players[PID].zones.battlefield.includes(c.id))[0];
-        const d0 = k0 ? ((V.db || {})[k0.key] || {}) : {};
-        const dg = (MT.Rules.tgtDbg ? MT.Rules.tgtDbg(V, PID, targeting.sid) : []);
-        return `db=${Object.keys(V.db || {}).length} DB=${Object.keys(DB || {}).length} :: ` + dg.slice(0, 4).join(' | ');
-      } catch (e) { return 'dbg erreur: ' + e.message; } })()}</span>`;
+    else if (targeting) h = ''; // pas de bandeau : la fenêtre de ciblage est la seule interface (bouton « Réduire » pour la ranger)
     else if (myChoice()) {
       const ch = myChoice();
       h = ch.kind === 'discard' ? `🗑 Défausse <b>${ch.n}</b> carte(s)${ch.why ? ` (${esc(ch.why)})` : ''} : clique sur des cartes de ta main.`
@@ -2247,7 +2238,7 @@
     if (!e.target.closest('#ctxMenu') && Date.now() - menuOpenedAt > 250) hideMenu();
     if (!V) return;
     const tb = e.target.closest('[data-tgt]');
-    if (tb) { const it = V.stack.find((x) => x.sid === tb.dataset.tgt); if (it) startTargeting(it); return; }
+    if (tb) { const it = V.stack.find((x) => x.sid === tb.dataset.tgt); if (it) { if (targeting) targeting.reduced = false; startTargeting(it); } return; }
     if (selAtk && attackMode()) {
       const pnm = e.target.closest('.pname[data-tp]');
       if (pnm && pnm.dataset.tp !== PID) { const id = selAtk; selAtk = null; act({ type: 'attack', id, def: pnm.dataset.tp }); return; }
@@ -2636,7 +2627,10 @@
   }
   $('#modalWrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'modalWrap') closeModal(); });
   $('#modal').addEventListener('click', (e) => {
-    if (e.target.closest('[data-close]')) { const back = modal && modal.back; closeModal(); if (back) openModal(back); return; }
+    if (e.target.closest('[data-close]')) {
+      if (e.target.closest('[data-reduce]') && targeting) targeting.reduced = true; // « Réduire » : on garde le ciblage en cours
+      const back = modal && modal.back; closeModal(); if (back) openModal(back); return;
+    }
     if (modal && modal.type === 'targets') {
       e.stopPropagation();
       if (e.target.closest('[data-tgok]')) { finishTargets(true); return; }
@@ -2766,7 +2760,7 @@
       } catch (e) { chips = `<span class="muted">Filtres indisponibles : ${esc(e.message)}</span>`; }
       // regroupées par contrôleur, moi d'abord
       cs.sort((a, b) => (V.cards[a.id].ctrl === PID ? 0 : 1) - (V.cards[b.id].ctrl === PID ? 0 : 1) || V.order.indexOf(V.cards[a.id].ctrl) - V.order.indexOf(V.cards[b.id].ctrl));
-      box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3><button class="small primary" data-tgok>Valider</button><button class="small" data-tgnone>Sans cible</button><button data-close>Fermer</button></div>
+      box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3><button data-tgnone>Annuler</button><button data-close data-reduce>Réduire</button></div>
         <div class="mb">${chips}${!cands.length ? `<span class="muted">Aucune cible légale.</span>` : ''}
         ${pl.length ? `<div class="row">${pl.map((x) => `<button class="${sel(x) ? 'primary' : 'ghost'}" data-tgc='${esc(JSON.stringify(x))}'>👤 ${esc(V.players[x.pid].name)} (${V.players[x.pid].life} PV)</button>`).join('')}</div>` : ''}
 

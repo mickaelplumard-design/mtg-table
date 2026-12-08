@@ -2828,6 +2828,9 @@
     const loc = St().locate(s, id);
     const i = info(s.db, c);
     // Fouille : le paiement attend le choix des cartes exilées (op delve)
+    // instantané du paiement : « Annuler » depuis la pile doit rendre le mana (comme au ciblage)
+    const paySnapS = { pool: Object.assign({}, (s.players[pid] || {}).pool || {}), life: (s.players[pid] || {}).life,
+      tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id) };
     const paid = chk.plan && !chk.delve ? execPay(s, pid, chk.plan) : null; if (paid) expend(s, pid, chk.plan.spent);
     c.castSpent = chk.plan ? (chk.plan.spent || 0) : 0; // « where X is the amount of mana spent to cast this spell » (Memory Deluge)
     c.sunN = chk.plan && chk.plan.cols ? chk.plan.cols.filter((x) => x !== 'C').length : 0; // Sunburst
@@ -2862,6 +2865,7 @@
     c.kicked = kicked; c.kickN = kicked ? (typeof opts.kick === 'number' ? opts.kick : 1) : 0; // gardé sur le permanent (« When ~ enters, if it was kicked, … »)
     { const nmc = (s.db[c.key] || {}).name; if (nmc) { s.castNames = s.castNames || {}; s.castNames[nmc] = (s.castNames[nmc] || 0) + 1; } } // « you've cast another spell named … this game » (Approach of the Second Sun)
     const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked });
+    if (item) item.paySnap = paySnapS;
     { const oc = opts.opt && optCosts(s, pid, c).find((o) => o.k === opts.opt);
       if (oc) { item.optPaid = true;
         if (oc.k === 'defiler') { loseLife(s, pid, 2); paidLife(s, pid, 2); L(s, pid, `${pn(s, pid)} paie 2 PV : §0 coûte {G} de moins.`, [c.key], 'life'); }
@@ -10836,8 +10840,18 @@
         const k = s.stack.findIndex((x) => x.sid === a.sid); if (k < 0) return true;
         const it = s.stack[k]; if (it.ctrl !== pid && pid !== hostPid) return true;
         s.stack.splice(k, 1);
+        // Annuler, c'est revenir en arrière : la carte repart en main et le mana payé est rendu (comme au ciblage)
+        if (it.paySnap) {
+          const P9 = s.players[it.ctrl];
+          if (P9) {
+            P9.pool = Object.assign({}, it.paySnap.pool || {});
+            if (it.paySnap.life != null && P9.life < it.paySnap.life) P9.life = it.paySnap.life;
+            for (const id9 of bfCards(s).filter((o) => o.ctrl === it.ctrl && o.tapped).map((o) => o.id))
+              if (!(it.paySnap.tapped || []).includes(id9) && s.cards[id9]) s.cards[id9].tapped = false;
+          }
+        }
         if (it.kind === 'spell') { St().placeCard(s, it.cardId, s.cards[it.cardId].owner, it.from === 'command' ? 'command' : 'hand'); if (it.from === 'command') s.cards[it.cardId].casts--; }
-        L(s, pid, it.kind === 'spell' ? `${p.name} annule le lancement de §0 (le mana payé n'est pas rendu).` : `${p.name} retire la capacité de §0 de la pile.`, [it.key]);
+        L(s, pid, it.kind === 'spell' ? `${p.name} annule le lancement de §0 : la carte revient en main et le mana est rendu.` : `${p.name} annule §0 : le mana payé est rendu.`, [it.key]);
         if (s.prio) startPrio(s, s.prio.pid);
         return true;
       }

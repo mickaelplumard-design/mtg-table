@@ -5467,5 +5467,25 @@ t('Contresort : lancer refusé quand rien n’est sur la pile', () => {
   return v2.ok ? true : 'refusé alors qu’un sort est sur la pile : ' + v2.why;
 });
 
+// 374. « Annuler » depuis la pile rend le mana (sort) — la carte revient en main
+t('Annuler un sort depuis la pile : carte en main et mana rendu', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const spell = Object.values(db).find((x) => x.name === "Life's Legacy") || Object.values(db).find((x) => /\bSorcery\b/.test(x.type || '') && /\{1\}\{G\}/.test(x.cost || '') && !/Creature/.test(x.type || ''));
+  if (!spell) return 'aucun rituel jouable dans la base';
+  H.add(s, 'A', k('Forest'), 'battlefield'); H.add(s, 'A', k('Forest'), 'battlefield'); H.add(s, 'A', k('Forest'), 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+  const id = H.add(s, 'A', spell.key, 'hand');
+  MT.Rules.action(s, 'A', { type: 'cast', id, free: false });
+  const it = (s.stack || [])[0];
+  if (!it) return 'le sort n’est pas allé sur la pile (mana ?)';
+  const tapped1 = s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((c) => c.tapped).length;
+  if (!tapped1) return 'aucun terrain engagé : rien à rendre';
+  MT.Rules.action(s, 'A', { type: 'unstack', sid: it.sid });
+  const tapped2 = s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((c) => c.tapped).length;
+  if ((s.stack || []).length) return 'le sort est resté sur la pile';
+  if (!s.players.A.zones.hand.includes(id)) return 'la carte n’est pas revenue en main';
+  return tapped2 === 0 ? true : tapped2 + ' terrain(s) restent engagés';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
