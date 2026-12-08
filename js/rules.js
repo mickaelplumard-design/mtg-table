@@ -5264,6 +5264,28 @@
     const itCard = () => lastC || (it.ctxId && zoneOf(s, it.ctxId) === 'battlefield' ? s.cards[it.ctxId] : null);
     // Carte désignée par « it / that creature » : cible déjà choisie si « la dernière cible » n'est pas posée
     const refCard = () => itCard() || ((it.targets || []).find((x) => x.id) ? s.cards[(it.targets || []).find((x) => x.id).id] : null) || null;
+    // « … if no other creatures are attacking that player, choose one — • Standoff — … • Ghost — … » (Jin Sakai)
+    // Le script Forge couvre la carte ; ce chemin sert quand il n'a pas pu être chargé (texte Oracle seul).
+    { const mm = String(text || '').match(/^(if .*?),\s*choose one\s*—\s*([\s\S]+)$/i); // uniquement « if …, choose one — » (les sorts modaux ont leurs propres motifs)
+      if (mm && /•/.test(mm[2]) && !it.noModal) {
+        const condTxt = mm[1].trim();
+        const ids = (it.ctxIds || []).filter((id) => s.cards[id]);
+        if (/no other creatures are attacking/i.test(condTxt) && it.ctxIds && ids.length !== 1) return; // condition déjà portée par le déclencheur quand ctxIds est absent
+        const parts = mm[2].split(/\n?\s*•\s*/).map((x) => x.trim()).filter(Boolean).map((x) => {
+          const q = x.split(/\s+—\s+/); return { name: (q[0] || '').trim(), eff: (q.slice(1).join(' — ') || '').trim() };
+        });
+        if (parts.length >= 2) {
+          if (it.dry) return;
+          const atkId = ids[0] || it.ctxId || it.srcId; const atk = atkId && s.cards[atkId];
+          const nm = atk ? St().cardName(s, atk) : 'Choisis';
+          addPick(s, ctrl, `${nm} : choisis — ${parts.map((q) => q.name).join(' / ')}`, parts.map((q, i) => String(i)),
+            { op: 'modalBullet', effs: parts.map((q) => q.eff), atkId, key: it.key }, it.key, 0,
+            parts.map((q) => `${q.name} — ${q.eff}`));
+          return;
+        }
+        return;
+      }
+    }
     if (it.dry && it.lastRoll == null) it.lastRoll = 1;
     const tPlayer = () => { const t = nextT(); return t && t.pid && s.players[t.pid] ? t.pid : null; };
     const manual = [];
@@ -8647,6 +8669,13 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'modalBullet') { // suite du « choose one — » textuel (Jin Sakai)
+      const idx = parseInt(value, 10); const eff = (o.effs || [])[idx];
+      const src0 = o.atkId ? s.cards[o.atkId] : null;
+      if (eff && src0) { const it2 = { kind: 'ability', trig: true, srcId: src0.id, key: src0.key, ctrl: ch.pid, text: eff,
+        targets: [], ctxPid: ch.pid, ctxId: src0.id, noModal: true }; applyEffects(s, it2, eff, src0); }
+      return true;
+    }
     if (o.op === 'behold') { // coût « behold an X and exile it » : la carte exilée reste liée au permanent
       const cc = s.cards[value], sp = s.cards[o.card];
       if (cc && sp) { St().moveCard(s, cc.owner, cc.id, { zone: 'exile' }, true); sp.beheld = cc.id;

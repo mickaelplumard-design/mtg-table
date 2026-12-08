@@ -5076,5 +5076,30 @@ t('Kelsien, the Plague : marqueur expérience quand la créature meurt ce tour',
   return xp2 === 0 ? true : 'la créature survit mais un marqueur a été donné (' + xp2 + ')';
 });
 
+// 352. Jin Sakai : « choose one — Standoff / Ghost » joué par le texte quand le script Forge manque
+t('Jin Sakai : Standoff / Ghost sans script Forge', () => {
+  const key = k('Jin Sakai, Ghost of Tsushima');
+  const db2 = Object.assign({}, db); db2[key] = Object.assign({}, db2[key]); delete db2[key].forge;
+  const run = (pick) => {
+    const s = H.game(db2);
+    s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', key, 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false;
+    s.combat = { attackers: {}, pw: {} };
+    MT.Rules.action(s, 'A', { type: 'attack', id: bear, def: 'B' }, 'A');
+    MT.Rules.action(s, 'A', { type: 'confirmAttack' }, 'A');
+    for (let i = 0; i < 12 && !(s.choices || []).length && (s.stack || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    const ch = (s.choices || [])[0];
+    if (!ch) return { err: 'aucun choix proposé' };
+    if (pick != null) MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: String(pick) }, ch.pid);
+    H.resolve(s);
+    return { kw: MT.Rules.kwOf(s, s.cards[bear]) || {}, q: ch.q };
+  };
+  const a = run(0), b = run(1);
+  if (a.err || b.err) return a.err || b.err;
+  if (!a.kw['double strike']) return 'Standoff n’a pas donné double initiative';
+  return b.kw.unblockable ? true : 'Ghost n’a pas rendu la créature imblocable';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
