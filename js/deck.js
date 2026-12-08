@@ -454,6 +454,18 @@
 
   // Illustration d'un jeton créé par le moteur (nom anglais, force / endurance, couleurs)
   const tokArtCache = {};
+  // Illustrations disponibles pour un jeton (plusieurs impressions du même jeton) : sert aux flèches ← →
+  const tokPrintsCache = {};
+  async function tokenPrints(d) {
+    const name = String((d && d.name) || '').trim(); if (!name || name === 'Jeton') return [];
+    if (tokPrintsCache[name]) return tokPrintsCache[name];
+    let out = [];
+    try {
+      const j = await sf(`${API}/cards/search?q=${encodeURIComponent(`t:token !"${name}"`)}&unique=prints&include_extras=true&order=released&dir=desc`);
+      out = ((j && j.data) || []).map((x) => ({ img: faceImgs(x)[0], imgBack: faceImgs(x)[1] || null, name: x.name })).filter((p) => p.img && p.name === name);
+    } catch (e) { out = []; }
+    tokPrintsCache[name] = out; return out;
+  }
   async function findTokenArt(d) {
     const name = String(d.name || '').trim(); if (!name || name === 'Jeton') return null;
     const ck = d.key; if (ck in tokArtCache) return tokArtCache[ck];
@@ -471,5 +483,5 @@
     return img;
   }
 
-  MT.Deck = { parseList, resolve, checkCommander,searchTokens, refreshFr, prints, findTokenArt, addForge, needsForge, missingType, repairTypes };
+  MT.Deck = { parseList, resolve, checkCommander,searchTokens, refreshFr, prints, tokenPrints, findTokenArt, addForge, needsForge, missingType, repairTypes };
 })();

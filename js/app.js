@@ -979,6 +979,8 @@
   const KW_SKIP = new Set(['Rituel', 'Éphémère', 'Créature', 'Artefact', 'Enchantement', 'Planeswalker', 'Bataille', 'Terrain', 'Terrain de base', 'Permanent', 'Sort', 'Pile', 'Priorité', 'Cible', 'Champ de bataille', 'Cimetière', 'Bibliothèque', 'Zone de commandement', 'Commandant', 'Identité de couleur', 'Valeur de mana', 'Mana incolore', 'Réserve de mana', 'Mulligan', 'Force / endurance', 'Blessures', 'Mourir', 'Détruire', 'Renvoyer', 'Défausser', 'Révéler', 'Propriétaire / contrôleur', 'Copie', 'Défaite', 'Jeton', 'Légendaire', 'Engager / dégager', 'Sacrifier', 'Exiler', 'Contrecarrer', 'Mal d’invocation', 'Aura', 'Saga', 'Véhicule', 'Initiative (Undercity)', 'Blessures de commandant', 'Taxe de commandant', 'Loyauté', 'Double face / transformer', 'Face cachée', 'Marqueur +1/+1', 'Marqueur -1/-1']);
   const KW_LEX = { 'Protection (ward)': 'Parade', 'Ne peut pas être bloquée': null, 'Bouclier de régénération': 'Régénération', 'Flétrissure': null };
   function kwBubblesHTML(key, c) {
+    // Copie : les mots-clés affichés sont ceux de la carte copiée
+    if (c && c.copyOf && DB[c.copyOf]) key = c.copyOf;
     const d = DB[key]; if (!d) return '';
     const inf = c ? (R().info(DB, c) || {}) : {};
     const enText = d.text || '';
@@ -1050,7 +1052,7 @@
   // Drapeau blanc (abandon)
   const FLAG_SVG = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 2v17" stroke="#cfd6df" stroke-width="1.8" stroke-linecap="round"/><path d="M4.8 3.2c3-1.6 5.2 1.4 8.2 0 1-.5 2-.6 3-.4v8c-1-.2-2 0-3 .4-3 1.4-5.2-1.6-8.2 0z" fill="#f4f6f8" stroke="#cfd6df" stroke-width=".8" stroke-linejoin="round"/></svg>';
   // Accès de débogage (console) : lecture de la vue et re-rendu.
-  window.__mt = { get V() { return V; }, set V(x) { V = x; }, get DB() { return DB; }, render: () => renderGame(), feed: (v, db, spec) => { if (!net) net = { code: 'TEST', isHost: !spec, spectator: !!spec, send() {}, dispatch: (a) => { if (V && MT.Rules) { MT.Rules.action(V, PID, a); renderGame(); } }, close() {} }; onState(v, db); }, get PID() { return PID; }, setPID: (x) => setPid(x), act: (a) => act(a), openModal: (m) => openModal(m), closeModal: () => { modal = null; document.getElementById('modalWrap').hidden = true; } };
+  window.__mt = { get V() { return V; }, set V(x) { V = x; }, get DB() { return DB; }, render: () => renderGame(), feed: (v, db, spec) => { if (!net) net = { code: 'TEST', isHost: !spec, spectator: !!spec, send() {}, dispatch: (a) => { if (V && MT.Rules) { MT.Rules.action(V, PID, a); renderGame(); } }, close() {} }; onState(v, db); }, get PID() { return PID; }, setPID: (x) => setPid(x), act: (a) => act(a), openModal: (m) => openModal(m), preview: (k, b, o) => showPreview(k, b, o), closeModal: () => { modal = null; document.getElementById('modalWrap').hidden = true; } };
   let specSeat = null; // spectateur : joueur affiché en bas
   function renderGame() {
     const m = me();
@@ -1929,21 +1931,22 @@
     if (!key || !DB[key] || !$('#preview')) return;
     if (key === previewKey && !!back === previewBack && owner === previewOwner) return;
     previewKey = key; previewBack = !!back; previewOwner = owner;
-    const d = DB[key];
-    const art = owner ? artOf(owner, key) : null;
+    // Carte survolée : si c'est une copie, le zoom montre la carte copiée, plus la carte copieur à part
+    const hc = (hoverId && V.cards && V.cards[hoverId]) || Object.keys(V.cards || {}).map((x) => V.cards[x]).find((x) => x && x.key === key && x.copyOf) || null;
+    const copyKey = hc && hc.copyOf && DB[hc.copyOf] ? hc.copyOf : null;
+    const mKey = copyKey || key;
+    const d = DB[mKey];
+    const art = owner ? artOf(owner, mKey) : null;
     const img = back ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img || tokArt({ token: /^Token\b/.test(String(d.type || '')) }, d));
     const wantTr = trLang() === 'fr'; // traduction auto UNIQUEMENT si on la demande (bouton FR)
     const tr = wantTr ? trOf(d) : null, showTr = !!tr;
     const trBtn = needsTr(d) ? `<div class="trbar"><span class="muted">${showTr ? '🌐 Traduction automatique (pas de version française officielle)' : (wantTr ? '🌐 Traduction en cours…' : 'Texte officiel en anglais')}</span>${(showTr || !wantTr) ? `<button class="small" id="trToggle">${showTr ? '🇬🇧 Voir en anglais' : '🇫🇷 Voir en français'}</button>` : ''}</div>` : '';
-    // Copie sur le champ de bataille : on montre aussi la carte copiée
+    // Le copieur (Sakashima, Clone, …) reste visible sous la carte copiée
     let copyInfo = '';
-    try {
-      const cc = Object.keys(V.cards || {}).map((x) => V.cards[x]).find((x) => x && x.key === key && x.copyOf && DB[x.copyOf]);
-      if (cc) {
-        const od = DB[cc.copyOf]; const a2 = artOf(cc.owner, cc.copyOf) || {}; const oi = a2.img || od.img || '';
-        copyInfo = `<div class="copyinfo"><div class="muted">🪞 Copie de</div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(od.nameFr || od.name)}</div></div>`;
-      }
-    } catch (e) { copyInfo = ''; }
+    if (copyKey) {
+      const od = DB[key]; const a2 = artOf(owner, key) || {}; const oi = a2.img || od.img || '';
+      copyInfo = `<div class="copyinfo"><div class="muted">🪞 Carte copiée — le permanent est un <b>${esc(od.nameFr || od.name)}</b></div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(od.nameFr || od.name)}</div></div>`;
+    }
     $('#preview').innerHTML = `${img ? `<img src="${esc(img)}" alt="">` : ''}
       <div class="pname">${esc(d.nameFr || d.name)}${d.nameFr && d.nameFr !== d.name ? ` <span class="muted">(${esc(d.name)})</span>` : ''}</div>${copyInfo}
       ${d.imgBack ? `<button class="small" id="flipPrev">Voir l’autre face</button>` : ''}${trBtn}
@@ -2059,7 +2062,11 @@
       return;
     }
     zoomEl.classList.remove('wide', 'pinned', 'haskw');
-    const img = card.classList.contains('sitem') || card.classList.contains('cref') ? ((LS.get('mt.arts', {})[card.dataset.key] || {}).img || (DB[card.dataset.key] || {}).img) : zoomImg(card);
+    // Une copie s'affiche comme la carte copiée (comme sur le champ de bataille) ; l'original apparaît en dessous
+    const zc0 = V && V.cards && V.cards[card.dataset.id];
+    const zcp = zc0 && zc0.copyOf && DB[zc0.copyOf] ? zc0.copyOf : null;
+    const img = zcp ? (((artOf(zc0.owner, zcp) || {}).img) || DB[zcp].img || '')
+      : card.classList.contains('sitem') || card.classList.contains('cref') ? ((LS.get('mt.arts', {})[card.dataset.key] || {}).img || (DB[card.dataset.key] || {}).img) : zoomImg(card);
     let html = img ? `<img src="${esc(img)}" alt="">` : '';
     if (img) { // carte sans version française : traduction automatique par-dessus le texte anglais (bouton FR / EN dans l'aperçu)
       const c = V && V.cards[card.dataset.id]; const d = DB[card.dataset.key || (c && c.key)];
@@ -2071,6 +2078,13 @@
       if (!d || (c && c.hidden) || card.classList.contains('ghost')) return;
       const pt = d.power != null && d.power !== '' ? `<div class="zt-pt">${esc(d.power)}/${esc(d.toughness)}</div>` : '';
       html = `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name || '')}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div><div class="zt-body">${esc(d.textFr || d.text || '').replace(/\n/g, '<br>')}</div>${pt}</div>`;
+    }
+    { // copie : le zoom montre aussi la carte d'origine (le permanent affiche la carte copiée)
+      const c = V && V.cards && V.cards[card.dataset.id];
+      if (c && c.copyOf && DB[c.key] && DB[c.copyOf]) {
+        const od = DB[c.key]; const oi = (artOf(c.owner, c.key) || {}).img || od.img || '';
+        html += `<div class="zcopy"><div class="muted">🪞 Copie de</div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(od.nameFr || od.name)}</div></div>`;
+      }
     }
     { // bulles des mots-clés
       const c = V && V.cards && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key);
@@ -2173,9 +2187,13 @@
     const imgEl = zoomEl.querySelector('img'); const arts = LS.get('mt.arts', {});
     if (deckZoom && !defImg[key]) defImg[key] = (zoomEl.dataset.defs || '').split('|')[0] || null;
     if (!defImg[key]) defImg[key] = (DB[key] || {}).img || (!arts[key] && imgEl ? imgEl.src : null);
-    let list = printsCache.get(key);
-    if (!list) { try { list = await MT.Deck.prints(key); } catch (err) { toast('Impossible de charger les illustrations (connexion à Scryfall ?).'); return; } printsCache.set(key, list); }
-    const all = [{ img: defImg[key], def: true }].concat(list.filter((p) => p.img && p.img !== defImg[key]));
+    // Jeton : on ne propose que les impressions du MÊME jeton (les flèches montraient des jetons « Giant », « Elf »…)
+    const isTok = !!(c && (c.token || c.isToken)) || /^tok:/.test(key);
+    let list = isTok ? await MT.Deck.tokenPrints(DB[key] || {}) : printsCache.get(key);
+    if (!isTok && !list) { try { list = await MT.Deck.prints(key); } catch (err) { toast('Impossible de charger les illustrations (connexion à Scryfall ?).'); return; } printsCache.set(key, list); }
+    const all = isTok
+      ? ((DB[key] || {}).img ? [{ img: DB[key].img, def: true }] : []).concat(list.filter((p) => p.img && p.img !== (DB[key] || {}).img))
+      : [{ img: defImg[key], def: true }].concat(list.filter((p) => p.img && p.img !== defImg[key]));
     if (all.length < 2) { toast('Pas d’autre illustration pour cette carte.'); return; }
     const cur = (arts[key] && arts[key].img) || defImg[key];
     let i = all.findIndex((p) => p.img === cur); if (i < 0) i = 0;
