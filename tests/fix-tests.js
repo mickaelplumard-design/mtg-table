@@ -4608,5 +4608,36 @@ t('The Soul Stone : harnaché (exil d’une créature) puis retour à l’entret
   return s.players.A.zones.battlefield.includes(gy) ? true : 'la créature n’est pas revenue du cimetière';
 });
 
+// 321. Urza's Bauble : carte au hasard dans la main d'un joueur ciblé, pioche à l'entretien suivant
+t('Urza’s Bauble : regard au hasard puis pioche à l’entretien suivant', () => {
+  const s = H.game(db); H.yes = true;
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'library');
+  H.add(s, 'B', k('Grizzly Bears'), 'hand'); H.add(s, 'B', k('Hill Giant'), 'hand');
+  const ub = H.add(s, 'A', k("Urza's Bauble"), 'battlefield');
+  MT.Rules.action(s, 'A', { type: 'activate', id: ub, idx: 0 }, 'A');
+  const sid = (s.stack.find((x) => x.srcId === ub) || {}).sid;
+  if (!sid) return 'la capacité n’est pas allée sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid, targets: [{ pid: 'B' }] }, 'A');
+  H.resolve(s);
+  if (s.players.B.zones.hand.length !== 2) return 'les cartes de B ont bougé';
+  s.turn = { pid: 'B', n: 4, step: 'upkeep' };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'B' }); H.resolve(s);
+  return s.players.A.zones.hand.length === 1 ? true : 'pas de pioche à l’entretien suivant (' + s.players.A.zones.hand.length + ')';
+});
+
+// 322. Tangle Wire : fading, et chaque joueur engage autant de permanents qu'il y a de marqueurs fade
+t('Tangle Wire : engagement forcé puis retrait d’un marqueur fade', () => {
+  const s = H.game(db); H.yes = true;
+  const tw = H.add(s, 'A', k('Tangle Wire'), 'battlefield'); s.cards[tw].counters = { fade: 4 };
+  const l1 = H.add(s, 'B', k('Forest'), 'battlefield'), l2 = H.add(s, 'B', k('Forest'), 'battlefield');
+  const mine = H.add(s, 'A', k('Forest'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'B' }); H.resolve(s);
+  if (!s.cards[l1].tapped || !s.cards[l2].tapped) return 'les terrains de B ne sont pas engagés';
+  if (s.cards[mine].tapped) return 'un terrain du contrôleur a été engagé à tort';
+  s.turn = { pid: 'A', n: 4, step: 'upkeep' };
+  MT.Rules._fg.fire(s, 'upkeep', { pid: 'A' }); H.resolve(s);
+  return (s.cards[tw].counters || {}).fade === 3 ? true : 'marqueurs fade = ' + JSON.stringify(s.cards[tw].counters);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

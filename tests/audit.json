@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1847,
-  "pct": 97,
+  "okInDecks": 1849,
+  "pct": 97.1,
   "uniq": 1220,
-  "uniqOk": 1162,
-  "pctUniq": 95.2,
-  "issues": 94
+  "uniqOk": 1164,
+  "pctUniq": 95.4,
+  "issues": 91
  },
  "decks": [
   {
@@ -43,14 +43,6 @@
      "bad": [
       "O As CARDNAME enters, choose a card name.",
       "O Activated abilities of sources with the chosen name can't be activated unless they're mana abilities."
-     ]
-    },
-    {
-     "name": "Tangle Wire",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] that player taps an untapped artifact, creature, or land they control for each fade counter on CARDNAME",
-      "O Fading 4"
      ]
     },
     {
@@ -562,13 +554,6 @@
      "n": 1,
      "bad": [
       "M [capacité] activate only if a non-Skeleton creature died under your control this turn"
-     ]
-    },
-    {
-     "name": "Urza's Bauble",
-     "n": 1,
-     "bad": [
-      "M [capacité] look at a card at random in target player's hand"
      ]
     },
     {

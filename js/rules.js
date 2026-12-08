@@ -114,11 +114,15 @@
       if (hide) { out.push({ ev: 'etb', f: {}, cond: 'When CARDNAME enters', eff: `Look at the top ${hide[1]} cards of your library. Exile one of them face down. Put the rest on the bottom of your library in a random order.`, text: line }); continue; }
       // Mots-clés = capacités déclenchées (texte de rappel)
       const kx = kwRules(line); if (kx) { for (const l2 of kx) out.push(...parseTriggers(l2).map((o) => Object.assign(o, { text: line }))); continue; }
-      const kt = line.match(/^(Annihilator|Mobilize|Vanishing) (\d+)(?: \(|$)/);
+      const kt = line.match(/^(Annihilator|Mobilize|Vanishing|Fading) (\d+)(?: \(|$)/);
       if (kt) {
         const n = kt[2], atk = { ev: 'attacks', f: {}, cond: 'Whenever CARDNAME attacks', text: line };
         if (kt[1] === 'Annihilator') out.push(Object.assign(atk, { eff: `Defending player sacrifices ${n} permanents.` }));
         else if (kt[1] === 'Mobilize') out.push(Object.assign(atk, { eff: `Create ${n} 1/1 red Warrior creature tokens that are tapped and attacking. Sacrifice them at the beginning of the next end step.` }));
+        else if (kt[1] === 'Fading') { // 702.32 : compteurs « fade », sacrifice si on ne peut pas en retirer un
+          out.push({ ev: 'etb', f: {}, cond: 'When CARDNAME enters', eff: `Put ${n} fade counters on CARDNAME.`, text: line });
+          out.push({ ev: 'upkeep', f: { who: 'you' }, cond: 'At the beginning of your upkeep', eff: 'Remove a fade counter from CARDNAME. If there are no fade counters on it, sacrifice it.', text: line });
+        }
         else {
           out.push({ ev: 'etb', f: {}, cond: 'When CARDNAME enters', eff: `Put ${n} time counters on CARDNAME.`, text: line });
           out.push({ ev: 'upkeep', f: { who: 'you' }, cond: 'At the beginning of your upkeep', eff: 'Remove a time counter from CARDNAME. If there are no time counters on it, sacrifice it.', text: line });
@@ -1261,7 +1265,7 @@
       // lus ailleurs : kickerCost / onEnter
       if (/^(Multikicker|Offspring) \{|^CARDNAME enters(?: the battlefield)? with an? [a-z+\/1-]+ counter on it for each time it was kicked/i.test(l)) out.push({ k: 'noop' });
       // Mots-clés lus comme déclencheurs (parseTriggers)
-      if (/^(Annihilator|Mobilize|Vanishing) \d+(?: \(|$)/.test(l) || kwRules(l)) out.push({ k: 'kwTrig' });
+      if (/^(Annihilator|Mobilize|Vanishing|Fading) \d+(?: \(|$)/.test(l) || kwRules(l)) out.push({ k: 'kwTrig' });
       if (/^Outlast \{/.test(l)) out.push({ k: 'noop' }); // lu par parseActs
       if (/^If you control a commander, you may cast CARDNAME without paying its mana cost/i.test(l)) out.push({ k: 'freeCmd' });
       if (altParse(l)) out.push({ k: 'altHand' }); // coût alternatif depuis la main (handAlts)
@@ -3447,7 +3451,7 @@
     ChangeZone: ['OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid'],
-    Tap: ['ETB', 'Defined'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
+    Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'RememberFound', 'MinTotalCMC', 'RememberRevealed',
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
@@ -3479,7 +3483,7 @@
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
     DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: [], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional'], ControlSpell: ['Mode', 'TargetType'],
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum'],
-    Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
+    Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount'],
   };
   const FG_DEF = /^(RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredDefendingPlayer|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
@@ -3844,7 +3848,7 @@
       if ((api === 'Protection' || api === 'ProtectionAll') && (!/^(Permanent)?$/.test(p.Duration || '') || !(p.Gains === 'Choice' ? /^AnyColor(,colorless)?$/.test(p.Choices || '')
         : String(p.Gains || '').split(',').every((w) => PRO_W[w.trim().toLowerCase()])))) return 'protection ' + p.Gains;
       if (api === 'ExchangeLifeVariant' && p.Mode !== 'Toughness') return 'échange ' + p.Mode;
-      if (api === 'Reveal' && ((p.RevealValid && !fgKnown(p.RevealValid)) || (p.RevealDefined && !FG_DEF.test(p.RevealDefined)) || (!p.RevealValid && !p.RevealDefined))) return 'révéler';
+      if (api === 'Reveal' && ((p.RevealValid && !fgKnown(p.RevealValid)) || (p.RevealDefined && !FG_DEF.test(p.RevealDefined)) || (!p.RevealValid && !p.RevealDefined && p.Random !== 'True'))) return 'révéler';
       if (api === 'SkipPhase' && (!(p.Step === 'Draw' || p.Step === 'Untap' || /^(BeginCombat|Main)$/.test(p.Phase || '')) || !/^(EndOfTurn)?$/.test(p.Duration || ''))) return 'sauter ' + (p.Phase || p.Step);
       if (api === 'PutCounter' && p.Monstrosity != null && (p.CounterType || !fgAmountOk(sc, p.Monstrosity))) return 'monstruosité';
       if (api === 'PeekAndReveal' && ((p.RevealValid && !fgKnown(p.RevealValid)) || !fgAmountOk(sc, p.PeekAmount))) return 'regard';
@@ -4113,7 +4117,7 @@
       const amt = (k) => fgAmount(s, it, sc, p[k], ctx);
       // le joueur défendu du déclencheur, pour les filtres « ControlledBy TriggeredDefendingPlayer » (Silumgar)
       const dpT = (it && it.ctxTgt) || (it && it.ctxId && s.combat && s.combat.attackers ? s.combat.attackers[it.ctxId] : null) || null;
-      const all = (spec) => bfCards(s).filter((c) => fgValid(s, me, spec, { card: c, dp: dpT }));
+      const all = (spec) => bfCards(s).filter((c) => fgValid(s, me, spec, { card: c, dp: dpT, tp: it.ctxPid }));
       const ZN = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Command: 'command' };
       switch (api) {
         case 'Draw': for (const q of players('You')) { const n = St().draw(s, q, amt('NumCards')); if (n) L(s, q, `${pn(s, q)} pioche ${n} carte(s) (§0).`, [me.key]); } break;
@@ -4773,15 +4777,27 @@
           break;
         }
         case 'ChooseCard': {
-          const zn = ZN[p.ChoiceZone || 'Battlefield']; const chooser = players('You')[0] || ctrl;
+          const zn = ZN[p.ChoiceZone || 'Battlefield'];
+          const who0 = /Triggered(Player|Activator|Target)/.test(String(p.Defined || '')) ? (it.ctxPid || (players('You')[0] || ctrl)) : (players('You')[0] || ctrl);
+          const chooser = p.Defined ? who0 : (players('You')[0] || ctrl);
           const pool = zn === 'battlefield' ? bfCards(s) : [].concat(...s.order.map((q) => s.players[q].zones[zn] || [])).map((id) => s.cards[id]);
-          const cands = pool.filter((c) => c && fgValid(s, me, p.Choices || 'Card', { card: c })); const n = p.Amount === 'All' ? cands.length : p.Amount ? amt('Amount') : 1;
+          const cands = pool.filter((c) => c && fgValid(s, me, p.Choices || 'Card', { card: c, tp: it.ctxPid })); const n = p.Amount === 'All' ? cands.length : p.Amount ? amt('Amount') : 1;
           if (!cands.length) { (cardOf(me.id) || me).chosenCards = []; break; }
           addMulti(s, chooser, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis ' + n + ' carte(s)'}`, cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + (zn === 'battlefield' ? ' (' + pn(s, c.ctrl) + ')' : ''), sel: p.Mandatory === 'True' && j < n })),
             { op: 'fgCard', n, mand: p.Mandatory === 'True', mem: !!p.RememberChosen, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
           return;
         }
         case 'Reveal': {
+          if (p.Random === 'True') { // carte au hasard dans la main d'un joueur ciblé (Urza's Bauble)
+            const who = (tg || []).find((t) => t.pid && s.players[t.pid]) || (it.targets || []).find((t) => t.pid && s.players[t.pid]);
+            const q2 = who ? who.pid : ctrl;
+            const hand = (s.players[q2].zones.hand || []).filter((id) => s.cards[id] && (!p.RevealValid || fgValid(s, me, p.RevealValid, { card: s.cards[id] })));
+            if (!hand.length) { L(s, ctrl, `${pn(s, ctrl)} regarde au hasard dans la main de ${pn(s, q2)} : main vide.`, [me.key]); break; }
+            const pick = hand[Math.floor(Math.random() * hand.length)];
+            L(s, ctrl, `${pn(s, ctrl)} regarde au hasard dans la main de ${pn(s, q2)} : §0.`, [s.cards[pick].key]);
+            if (p.RememberRevealed) me.fgMem = (me.fgMem || []).concat(pick);
+            break;
+          }
           if (p.RevealDefined) { const cs = defd(p.RevealDefined).map((o) => o.card).filter(Boolean); L(s, ctrl, `👁 ${pn(s, ctrl)} révèle ${cs.map((_, j) => '§' + (j + 1)).join(', ') || 'rien'} (§0).`, [me.key].concat(cs.map((c) => c.key)));
             if (p.RememberRevealed) me.fgMem = (me.fgMem || []).concat(cs.map((c) => c.id)); break; }
           const q = players('You')[0] || ctrl; const cands = s.players[q].zones.hand.map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.RevealValid, { card: c }));
@@ -5533,6 +5549,17 @@
         if (s.fogP && s.fogP.n === s.turn.n) { s.fogP.make = { ctrl, data }; return; }
         const n = it.prevented || 0; if (!n) return;
         makeTokens(s, ctrl, data, n);
+      }],
+      // Fading / Vanishing : « Remove a fade counter from CARDNAME. If there are no fade counters on it, sacrifice it. »
+      [/^remove an? (fade|time) counters? from CARDNAME$/, (m) => {
+        const c = self(); if (!c) return; const k = m[1].toLowerCase();
+        if (((c.counters || {})[k] || 0) > 0) { c.counters[k]--; if (!c.counters[k]) delete c.counters[k]; fire(s, 'F:CounterRemoved', { card: c, ctr: k, dmg: 1 }); L(s, ctrl, `Un marqueur ${k} est retiré de §0.`, [c.key], 'sys'); }
+        else { L(s, ctrl, `Aucun marqueur ${k} sur §0 : il est sacrifié.`, [c.key], 'sys'); St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid: c.ctrl, card: c }); }
+      }],
+      [/^if there are no (fade|time) counters? on it, sacrifice it$/, (m) => {
+        const c = self(); if (!c || ((c.counters || {})[m[1].toLowerCase()] || 0) > 0) return;
+        L(s, ctrl, `Plus de marqueur ${m[1].toLowerCase()} sur §0 : il est sacrifié.`, [c.key], 'sys');
+        St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid: c.ctrl, card: c });
       }],
       // Glissa : « Remove up to three counters from target permanent »
       [/^remove up to NW counters? from (target permanent|target creature|target artifact|it|CARDNAME)$/, (m) => {
@@ -7124,7 +7151,7 @@
       [/^(?:then )?shuffle\.?$/, () => {}],
       [/^flashback\b.*$/, () => {}],
       // Lignes de mots-clés de lancement (gérées au lancement, pas à la résolution)
-      [/^(spectacle|escape|jump-start|retrace|disturb|foretell|plot|harmonize|unearth|madness|dash|evoke|buyback|surge|prowl|miracle|emerge|blitz|entwine|replicate|overload|encore|embalm|eternalize|bestow|cycling|[a-z]+cycling|morph|megamorph|disguise|offspring|impending|prototype|squad|casualty|bargain|channel|station|kicker|multikicker|cleave|ninjutsu|aftermath|adventure|convoke|exalted|changeling|ward|persist|undying|suspend|cascade|delve|improvise|affinity for [a-z]+|fabricate|evolve|annihilator|mobilize|vanishing|fear|intimidate)\b.*$/, () => {}],
+      [/^(spectacle|escape|jump-start|retrace|disturb|foretell|plot|harmonize|unearth|madness|dash|evoke|buyback|surge|prowl|miracle|emerge|blitz|entwine|replicate|overload|encore|embalm|eternalize|bestow|cycling|[a-z]+cycling|morph|megamorph|disguise|offspring|impending|prototype|squad|casualty|bargain|channel|station|kicker|multikicker|cleave|ninjutsu|aftermath|adventure|convoke|exalted|changeling|ward|persist|undying|suspend|cascade|delve|improvise|affinity for [a-z]+|fabricate|evolve|annihilator|mobilize|vanishing|fading|fear|intimidate)\b.*$/, () => {}],
       // « (you may) put a land card from your hand onto the battlefield (tapped) » (Uro, Explorer…) → choix dans la main
       [/^put (a|an|one|up to one|up to two|two|three) ([a-z ]+?) cards? from your hand onto the battlefield( tapped)?$/, (m) => {
         const n = /two/.test(m[1]) ? 2 : /three/.test(m[1]) ? 3 : 1;

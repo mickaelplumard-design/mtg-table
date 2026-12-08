@@ -35,18 +35,6 @@
  },
  {
   "deck": "Test 1",
-  "name": "Tangle Wire",
-  "nfrag": 2,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "M [déclencheur] that player taps an untapped artifact, creature, or la"
- },
- {
-  "deck": "Test 1",
   "name": "Chains of Mephistopheles",
   "nfrag": 1,
   "cats": [
@@ -577,16 +565,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [capacité] activate only if a non-Skeleton creature died under your "
- },
- {
-  "deck": "Juri, maître de la Revue",
-  "name": "Urza's Bauble",
-  "nfrag": 1,
-  "cats": [],
-  "choix": true,
-  "meca": false,
-  "stat": false,
-  "ex": "M [capacité] look at a card at random in target player's hand"
  },
  {
   "deck": "Juri, maître de la Revue",

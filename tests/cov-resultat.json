@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1847,
-  "pct": 97,
+  "okInDecks": 1849,
+  "pct": 97.1,
   "uniq": 1220,
-  "uniqOk": 1162,
-  "pctUniq": 95.2,
-  "issues": 94
+  "uniqOk": 1164,
+  "pctUniq": 95.4,
+  "issues": 91
  },
  "list": [
   {
@@ -72,20 +72,6 @@
    "cards": "Pithing Needle",
    "nCards": 1,
    "ex": "O Activated abilities of sources with the chosen name can't be activated unless they're mana abilities."
-  },
-  {
-   "k": "M [déclencheur] that player taps an untapped artifact, creature, or land they control for each fade counter on CARDNAME",
-   "decks": 1,
-   "cards": "Tangle Wire",
-   "nCards": 1,
-   "ex": "M [déclencheur] that player taps an untapped artifact, creature, or land they control for each fade counter on CARDNAME"
-  },
-  {
-   "k": "O Fading N",
-   "decks": 1,
-   "cards": "Tangle Wire",
-   "nCards": 1,
-   "ex": "O Fading 4"
   },
   {
    "k": "O If a player would draw a card except the first N they draw in each of their draw steps, that player discards a card instead. If the player",
@@ -646,13 +632,6 @@
    "cards": "Cult Conscript",
    "nCards": 1,
    "ex": "M [capacité] activate only if a non-Skeleton creature died under your control this turn"
-  },
-  {
-   "k": "M [capacité] look at a card at random in target player's hand",
-   "decks": 1,
-   "cards": "Urza's Bauble",
-   "nCards": 1,
-   "ex": "M [capacité] look at a card at random in target player's hand"
   },
   {
    "k": "M [déclencheur] for each nonland card discarded this way, create a N/N red Elemental creature token",
