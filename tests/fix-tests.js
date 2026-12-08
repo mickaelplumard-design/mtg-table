@@ -5246,5 +5246,36 @@ t('Marqueurs +1/+1 et -1/-1 : annihilation (122.3)', () => {
   return c.counters['+1/+1'] === 1 && !c.counters['-1/-1'] ? true : 'effet réel : ' + JSON.stringify(c.counters);
 });
 
+// 362. Valakut : « cinq AUTRES montagnes » — le filtre +!TriggeredCard exclut la montagne du déclencheur
+t('Valakut : 3 blessures avec six montagnes, rien avec cinq', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Valakut, the Molten Pinnacle'), 'battlefield');
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Mountain'), 'battlefield');
+  const m5 = H.add(s, 'A', k('Mountain'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[m5], pid: 'A', from: 'hand', to: 'battlefield' });
+  H.resolve(s, 20);
+  if (s.players.B.life !== 20) return 'cinq montagnes ont déclenché (' + s.players.B.life + ')';
+  const m6 = H.add(s, 'A', k('Mountain'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[m6], pid: 'A', from: 'hand', to: 'battlefield' });
+  if (!(s.stack || []).length) return 'six montagnes : aucun déclencheur';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: s.stack[0].sid, targets: [{ pid: 'B' }] });
+  H.resolve(s, 20);
+  return s.players.B.life === 17 ? true : 'vie de B : ' + s.players.B.life + ' (attendu 17)';
+});
+
+// 363. Bounty Board : « chacun des adversaires de son contrôleur pioche et gagne 2 PV »
+t('Bounty Board : créature à marqueur prime morte → adversaire pioche et gagne 2', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Bounty Board'), 'battlefield');
+  const beast = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[beast].counters = { bounty: 1 };
+  for (let i = 0; i < 3; i++) H.add(s, 'B', k('Forest'), 'library');
+  const life0 = s.players.B.life, hand0 = s.players.B.zones.hand.length;
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[beast], pid: 'A', from: 'battlefield', to: 'graveyard' });
+  H.resolve(s, 20);
+  if (s.players.B.life !== life0 + 2) return 'vie de B : ' + s.players.B.life + ' (attendu ' + (life0 + 2) + ')';
+  return s.players.B.zones.hand.length === hand0 + 1 ? true : 'main de B : ' + s.players.B.zones.hand.length;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
