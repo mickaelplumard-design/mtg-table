@@ -815,7 +815,20 @@
       if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
     if (where === 'hand' && d && /\bCreature\b/.test(d.type || '') && d.power != null && d.power !== '')
       tag += `<span class="ptbox" title="Force/endurance">${esc(String(d.power))}/${esc(String(d.toughness))}</span>`;
-    if (where === 'hand' && d && d.cost) tag += `<span class="costbadge" title="Coût ${esc(d.cost)}">${costDots(d.cost)}</span>`;
+    // Coût affiché = coût RÉEL (réductions d'Excalibur, de l'Ur-Dragon, des médaillons… + taxe de commandant)
+    const effCost = (cost) => {
+      let adj = 0;
+      try { const chk = R().castCheck(shim(), PID, id, {}); if (chk) adj = (chk.adj || 0) + (chk.tax || 0); } catch (e) {}
+      if (!adj) return cost;
+      const m = String(cost).match(/\{(\d+)\}/);
+      if (!m) return adj < 0 ? cost : '{' + adj + '}' + cost;
+      const g = Math.max(0, +m[1] + adj);
+      return '{' + g + '}' + String(cost).replace(/\{\d+\}/, '');
+    };
+    if ((where === 'hand' || where === 'pile') && d && d.cost) {
+      const ec = effCost(d.cost);
+      tag += `<span class="costbadge" title="${ec !== d.cost ? 'Coût réel ' + esc(ec) + ' (imprimé ' + esc(d.cost) + ')' : 'Coût ' + esc(d.cost)}">${costDots(ec)}</span>`;
+    }
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || (where === 'hand' && canCycle(id)))) cls.push('playable');
     // Surbrillance : carte face cachée sous mon contrôle que je peux retourner face visible
     if (where === 'bf' && d && c.faceDown && c.ctrl === PID && !cls.includes('playable')
