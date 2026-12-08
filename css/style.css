@@ -549,3 +549,4 @@ h1.brand img { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 3px 
 .gaplist{max-height:52vh;overflow:auto;margin:8px 0 0;padding-left:18px}
 .gaplist li{margin:4px 0;line-height:1.3}
 .gaplist i{color:#c9c9c9;font-size:12.5px}
+.costsep { color: #cfd6e4; font-size: 11px; opacity: .85; margin: 0 1px; align-self: center; }

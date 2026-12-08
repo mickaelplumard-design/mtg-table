@@ -800,16 +800,24 @@
   // Coût compact en pastilles de couleur : ⚪ blanc, 🔵 bleu, ⚫ noir, 🔴 rouge, 🟢 vert (les génériques en chiffres)
   const COST_DOT = { W: '⚪', U: '🔵', B: '⚫', R: '🔴', G: '🟢', C: '◇' };
   function costDots(cost) {
-    const out = [];
-    for (const m of String(cost || '').matchAll(/\{([^}]+)\}/g)) {
-      const t = m[1].toUpperCase().trim();
-      if (/^\d+$/.test(t)) { if (t !== '0') out.push(t); continue; }
-      if (t === 'X') { out.push('X'); continue; }
-      const col = t.split('/')[0].replace(/[^WUBRGC]/g, '').charAt(0);
-      if (COST_DOT[col]) out.push(COST_DOT[col]);
-    }
-    return out.join('');
+    // Une carte à deux coûts (aventure, scission) porte « {2}{R} // {1}{R} » : les deux coûts restent
+    // affichés, séparés par « / » — les symboles sont dans des accolades, jamais coupées par le « / »
+    const one = (str) => {
+      const out = [];
+      for (const m of String(str || '').matchAll(/\{([^}]+)\}/g)) {
+        const t = m[1].toUpperCase().trim();
+        if (/^\d+$/.test(t)) { if (t !== '0') out.push(t); continue; }
+        if (t === 'X') { out.push('X'); continue; }
+        const col = t.split('/')[0].replace(/[^WUBRGC]/g, '').charAt(0);
+        if (COST_DOT[col]) out.push(COST_DOT[col]);
+      }
+      return out.join('');
+    };
+    const parts = String(cost || '').split(/\s*\/\/\s*|\s+\/\s+/).map((x) => x.trim()).filter(Boolean);
+    if (parts.length < 2) return one(parts[0] || '');
+    return parts.map(one).join('<span class="costsep">/</span>');
   }
+
   function cardHTML(id, where, extra) {
     const c = V.cards[id]; if (!c) return '';
     // Une copie affiche la carte copiée (la carte d'origine reste visible au zoom), seulement en jeu
@@ -1165,20 +1173,27 @@
   // bas, la dernière rangée sortait par le bas et les rangées se chevauchaient. On réduit la taille des
   // cartes du plateau juste assez pour que les rangées présentes tiennent.
   function fitBoards() {
-    document.querySelectorAll('.bf[data-pid]').forEach((bf) => {
-      const p = V && V.players && V.players[bf.dataset.pid]; if (!p) return;
-      const h = bf.clientHeight, w = bf.clientWidth; if (!(h > 0)) return;
+    // Rangées nécessaires (créatures / autres / terrains réellement présents) sur un plateau
+    const rowsOf = (pid) => {
+      const p = V && V.players && V.players[pid]; if (!p) return 1;
       const cards = (p.zones.battlefield || []).map((id) => V.cards[id]).filter(Boolean);
       const ty = (c) => String((DB[c.key] || {}).type || '');
       const isCre = (c) => /\bCreature\b/.test(ty(c)), isLand = (c) => /\bLand\b/.test(ty(c));
-      const nCre = cards.some(isCre), nLan = cards.some(isLand), nOth = cards.some((c) => !isCre(c) && !isLand(c));
-      const rows = Math.max(1, (nCre ? 1 : 0) + (nOth ? 1 : 0) + (nLan ? 1 : 0));
-      // une carte fait 1,396 fois sa largeur ; il y a 12 % d'écart entre deux rangées
-      const base = parseFloat(getComputedStyle(bf).getPropertyValue('--cw')) || 84;
-      const fit = Math.floor((h - 4) / (rows * 1.396 + (rows - 1) * 0.12 * 1.396));
-      const cw = Math.max(30, Math.min(base, w ? Math.min(fit, Math.floor(w / 2.2)) : fit));
-      bf.style.setProperty('--cw', cw + 'px');
-    });
+      return Math.max(1, (cards.some(isCre) ? 1 : 0) + (cards.some((c) => !isCre(c) && !isLand(c)) ? 1 : 0) + (cards.some(isLand) ? 1 : 0));
+    };
+    const bfs = [...document.querySelectorAll('.bf[data-pid]')].filter((bf) => bf.clientHeight > 0);
+    if (!bfs.length) return;
+    const base = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw')) || 84;
+    // une carte fait 1,396 fois sa largeur, 12 % d'écart entre deux rangées
+    const fit = (rows, h) => Math.floor((h - 4) / (rows * 1.396 + (rows - 1) * 0.12 * 1.396));
+    const need = bfs.map((bf) => ({ bf, h: bf.clientHeight, need: rowsOf(bf.dataset.pid) }));
+    // Les cartes des deux plateaux doivent avoir la MÊME taille : on prend la plus petite qui convient à tous
+    const sizeFor = (rows) => Math.min(...need.map((x) => fit(Math.min(x.need, rows), x.h)));
+    const FIT_MIN = 54; // en dessous, deux rangées valent mieux que des cartes illisibles
+    let rows = 3, cw = sizeFor(3);
+    if (!(cw >= FIT_MIN)) { rows = 2; cw = sizeFor(2); }
+    cw = Math.max(30, Math.min(base, cw || 30));
+    for (const x of need) { x.bf.style.setProperty('--cw', cw + 'px'); x.bf.dataset.rows = String(rows); }
   }
   // La colonne des zones (bibliothèque, cimetière, exil, commandement) est une grille de 2 rangées : si le
   // plateau est bas, la 2e rangée (le commandant) dépasse et se fait couper par `overflow:hidden`.
@@ -1341,7 +1356,7 @@
         const n0 = d.faces[0].nameFr || d.faces[0].name, n1 = d.faces[1].nameFr || d.faces[1].name;
         setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) },
           { label: `Lancer « ${n0} » (créature)`, fn: () => tryCast(id, Object.assign({}, opts, { half: 0 })) },
-          { label: `🗺 Lancer l’aventure « ${n1} » ${d.faces[1].cost || ''}`, fn: () => tryCast(id, Object.assign({}, opts, { half: 1 })) }]), 0);
+          { label: `🗺 Lancer l’aventure « ${n1} » ${d.faces[1].cost || ''}`, html: `🗺 Lancer l’aventure « ${esc(n1)} » ${manaTxt(d.faces[1].cost || '')}`, fn: () => tryCast(id, Object.assign({}, opts, { half: 1 })) }]), 0);
         return;
       }
       if (advOk && !creOk) opts.half = 1;
@@ -2874,7 +2889,7 @@
     const r = bfEl.getBoundingClientRect();
     const sample = bfEl.querySelector('.card');
     const cw = (sample ? sample.offsetWidth : 70) / r.width, ch = (sample ? sample.offsetHeight : 98) / r.height;
-    act({ type: 'arrange', cw, ch });
+    act({ type: 'arrange', cw, ch, rows: +bfEl.dataset.rows || 3 });
   }
   document.addEventListener('contextmenu', (e) => {
     if (!V || V.phase !== 'game') return;

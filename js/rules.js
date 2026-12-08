@@ -2504,7 +2504,8 @@
       }
     } else if (loc.zone === 'exile') {
       if (c.onAdventure && c.owner === pid && !land) out.push({ alt: 'adventure', via: 'depuis l’exil (aventure)' });
-      if (mp && (!land || mp.land) && !(mp.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mp.free || (mp.lifeMV && !land), lifeMV: mp.lifeMV && !land, anyMana: mp.anyMana, anyTime: mp.anyTime, cost: mp.cost, land });
+      const mpSub = !mp || !mp.ifSub || bfCards(s).some((o) => o.ctrl === pid && new RegExp('\\b' + mp.ifSub + '\\b', 'i').test(info(s.db, o).type));
+      if (mp && mpSub && (!land || mp.land) && !(mp.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mp.free || (mp.lifeMV && !land), lifeMV: mp.lifeMV && !land, anyMana: mp.anyMana, anyTime: mp.anyTime, cost: mp.cost, land });
       const fo = rmk('foretell'); if (c.foretold && c.owner === pid && fo && s.turn && s.turn.n > c.foretold) out.push({ alt: 'foretell', via: 'prédite', cost: fo.cost });
       if (c.plotted && c.owner === pid && s.turn && s.turn.n > c.plotted && my) out.push({ alt: 'plot', via: 'préparée (plot), sans payer son coût', free: true, sorcery: true });
       if (my && c.owner !== pid && rm.stash.some((k) => (c.counters || {})[k] > 0)) out.push({ alt: 'stash', via: 'depuis l’exil (marqueur)', anyMana: true, land });
@@ -6956,6 +6957,31 @@
         St().moveCard(s, ctrl, id, { zone: 'exile' }, true);
         s.cards[id].faceDown = true; s.players[ctrl].peek = [];
         L(s, ctrl, `§0 est exilée face cachée.`, [s.cards[id].key]);
+      }],
+      // « Look at the top two cards of your library and exile them face down. » (Pyroforme, aventure de Gandalf)
+      [/^look at the top (two|three|four|five|\d+) cards? of your library and exile (?:them|it) face down$/, (m) => {
+        const n = N(m[1], it); const lib = (s.players[ctrl].zones.library || []).slice();
+        if (!lib.length) return false;
+        const ids = lib.slice(0, n);
+        for (const id of ids) { if (!s.cards[id]) continue; St().moveCard(s, ctrl, id, { zone: 'exile' }, true); s.cards[id].faceDown = true; s.cards[id].mayPlay = { pid: ctrl }; }
+        lastEx = ids; it.lastEx = ids;
+        L(s, ctrl, `§0 regarde ${ids.length} carte(s) du dessus de sa bibliothèque et les exile face cachée.`, ids.map((x) => s.cards[x] && s.cards[x].key), 'act');
+      }],
+      // « … et exile-les face cachée » (la phrase est coupée à « and exile » par le découpage en clauses)
+      [/^exile (?:them|it) face down$/, () => {
+        const ids = (s.players[ctrl].peek || []).slice();
+        if (!ids.length) return false;
+        for (const id of ids) { if (!s.cards[id]) continue; St().moveCard(s, ctrl, id, { zone: 'exile' }, true); s.cards[id].faceDown = true; s.cards[id].mayPlay = { pid: ctrl }; }
+        s.players[ctrl].peek = []; lastEx = ids; it.lastEx = ids;
+        L(s, ctrl, `§0 exile ${ids.length} carte(s) face cachée.`, ids.map((x) => s.cards[x] && s.cards[x].key), 'act');
+      }],
+      // « For as long as they remain exiled, you may play them if you control a Wizard. » : permission conditionnelle
+      [/^for as long as they remain exiled, you may play (?:them|it) if you control (?:a|an) ([A-Za-z ]+)$/, (m) => {
+        const sub = m[1].trim();
+        const ids = (it.lastEx || []).filter((id) => s.cards[id]);
+        if (!ids.length) return false;
+        for (const id of ids) s.cards[id].mayPlay = Object.assign({}, s.cards[id].mayPlay || { pid: ctrl }, { pid: ctrl, ifSub: sub });
+        L(s, ctrl, `Tant qu'elles restent exilées, §0 peut les jouer s'il contrôle : ${sub}.`, [], 'sys');
       }],
       // Rempart martial : « destroy all other creatures »
       [/^destroy all other creatures$/, () => {

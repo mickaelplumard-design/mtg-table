@@ -6044,5 +6044,31 @@ t('Tour de commandant : les couleurs du commandant seulement', () => {
   return true;
 });
 
+// 403. Pyroforme (aventure de Gandalf) : deux cartes exilées face cachée, jouables seulement avec un sorcier
+t('Pyroforme : exile 2 cartes face cachée, jouables si un sorcier est en jeu', () => {
+  const FLAME = 'Look at the top two cards of your library and exile them face down. For as long as they remain exiled, you may play them if you control a Wizard.';
+  const db7 = Object.assign({}, db, {
+    gand7: { key: 'gand7', name: "Gandalf, Goblins' Bane", type: 'Legendary Creature — Avatar Wizard', cost: '{2}{R}', cmc: 3, power: '2', toughness: '3', layout: 'adventure',
+      text: 'x', faces: [{ name: "Gandalf, Goblins' Bane", type: 'Legendary Creature — Avatar Wizard', text: 'x', power: '2', toughness: '3', cost: '{2}{R}' },
+        { name: 'Flameshape', type: 'Sorcery — Adventure', text: FLAME, cost: '{1}{R}' }] },
+    mnt7: { key: 'mnt7', name: 'Mountain', type: 'Basic Land — Mountain', text: '({T}: Add {R}.)' },
+    wiz7: { key: 'wiz7', name: 'Prodigal Sorcerer', type: 'Creature — Human Wizard', power: '1', toughness: '1', cmc: 3, text: '' }
+  });
+  const s = H.game(db7); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  for (let i = 0; i < 6; i++) H.add(s, 'A', 'mnt7', 'battlefield');
+  for (let i = 0; i < 4; i++) H.add(s, 'A', 'bear3', 'library');
+  const g = H.add(s, 'A', 'gand7', 'hand');
+  H.act(s, 'A', { type: 'cast', id: g, half: 1, free: true });
+  H.resolve(s, 8);
+  const ex = (s.players.A.zones.exile || []).map((id) => s.cards[id]).filter((c) => c.key === 'bear3');
+  if (ex.length !== 2) return 'cartes exilées : ' + ex.length + ' (attendu 2)';
+  if (!ex.every((c) => c.mayPlay && c.mayPlay.ifSub === 'Wizard')) return 'permission manquante sur les cartes exilées';
+  const has = (id) => (MT.Rules.altPlays(s, 'A') || []).some((a) => a.id === id);
+  if (ex.some((c) => has(c.id))) return 'jouables sans sorcier en jeu';
+  H.add(s, 'A', 'wiz7', 'battlefield');
+  if (!ex.every((c) => has(c.id))) return 'non jouables alors qu’un sorcier est en jeu';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

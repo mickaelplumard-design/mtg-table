@@ -300,7 +300,7 @@
     const ly = Math.max(0.01, Math.min(1 - ch, y0 + 2 * (ch + vgap)));
     for (const c of tl.concat(ul)) { c.x = Math.min(0.94, x); c.y = ly; x += step; }
   }
-  function arrange(s, pid, cw, ch) {
+  function arrange(s, pid, cw, ch, opts) {
     cw = Math.max(0.02, Math.min(0.3, cw)); ch = Math.max(0.05, Math.min(0.6, ch));
     const p = s.players[pid]; p.cardH = ch; p.cardW = cw;
     const all = p.zones.battlefield.map((id) => s.cards[id]).filter(Boolean);
@@ -310,7 +310,9 @@
     const byName = (a, b) => cardName(s, a).localeCompare(cardName(s, b)) || (a.id > b.id ? 1 : -1);
     const cre = free.filter((c) => /\bCreature\b/.test(typeOf(c))).sort(byName);
     const lands = free.filter((c) => !cre.includes(c) && /\bLand\b/.test(typeOf(c))).sort(byName);
-    const other = free.filter((c) => !cre.includes(c) && !lands.includes(c)).sort(byName);
+    let other = free.filter((c) => !cre.includes(c) && !lands.includes(c)).sort(byName);
+    // Petit écran : deux rangées seulement (créatures + autres ensemble), pour garder des cartes lisibles
+    if (opts && +opts.rows === 2) { cre.push(...other); other = []; }
     const row = (list, y) => {
       if (!list.length) return;
       const w = list.some((c) => c.tapped) ? cw * 1.4 : cw; // une carte engagée prend plus de place
@@ -327,7 +329,10 @@
     const attN = (list) => (list.length ? Math.max(...list.map((c) => attached.filter((a) => a.attachedTo === c.id).length)) : 0);
     const exCre = attN(cre) * STEP, exOth = attN(other) * STEP;
     const vgap = ch * 0.12;
-    const vtot = exCre + ch + vgap + exOth + ch + vgap + ch;
+    // Hauteur réellement occupée : une rangée vide ne réserve pas de place (sinon les cartes restaient
+    // tassées en haut d'un plateau presque vide)
+    const hasCre = cre.length > 0, hasOth = other.length > 0, hasLan = lands.length > 0;
+    const vtot = (hasCre ? exCre + ch : 0) + (hasOth ? (hasCre ? vgap : 0) + exOth + ch : 0) + (hasLan ? ((hasCre || hasOth) ? vgap : 0) + ch : 0);
     const yA = Math.max(0.01, Math.min(Math.max(0.01, 1 - vtot), (1 - vtot) / 2));
     const y0 = yA + exCre;
     row(cre, y0);
@@ -532,7 +537,7 @@
         if (s.phase !== 'game') for (const q of s.order) s.players[q].life = effLife(s);
       } break;
       case 'dieRoll': if (s.phase === 'game') dieRoll(s, pid); break;
-      case 'arrange': arrange(s, pid, +a.cw || 0.07, +a.ch || 0.3); break;
+      case 'arrange': arrange(s, pid, +a.cw || 0.07, +a.ch || 0.3, { rows: +a.rows || 3 }); break;
       case 'handOrder': { const h = s.players[pid] && s.players[pid].zones.hand; const i = h ? h.indexOf(a.id) : -1; if (i < 0) break; h.splice(i, 1); h.splice(Math.max(0, Math.min(h.length, +a.pos || 0)), 0, a.id); break; }
       case 'tokenArt': { const d = s.db[a.key]; if (d && /^tok:/.test(a.key) && !d.img && /^https:\/\/[\w.-]*scryfall\.io\//.test(a.img || '')) { d.img = a.img; s.dbRev++; } break; }
       case 'chooseFirst': if (s.phase === 'game') chooseFirst(s, pid, !!a.go); break;
