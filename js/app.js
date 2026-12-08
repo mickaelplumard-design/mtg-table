@@ -1086,13 +1086,31 @@
       if (mb && ob && ob.parentElement !== mb) { ob.classList.add('oppband'); mb.appendChild(ob); } }
   }
 
+  // Textes de capacités écrits en anglais par le moteur (affichage seulement : le moteur les analyse tels quels)
+  const ABIL_FR = {
+    'Put a +1/+1 counter on CARDNAME.': 'Met un marqueur +1/+1 sur ~.',
+    'Sacrifice CARDNAME.': 'Sacrifie ~.',
+    'Put a +1/+1 counter on target attacking creature with lesser power.': 'Met un marqueur +1/+1 sur une créature attaquante ciblée de force inférieure.',
+    'You may sacrifice a creature.': 'Tu peux sacrifier une créature.',
+    'Draw a card.': 'Pioche une carte.',
+    'Target creature gets -1/-1 until end of turn.': 'Une créature ciblée gagne -1/-1 jusqu’à la fin du tour.',
+    'Sacrifice this artifact: Add one mana of any color.': 'Sacrifie cet artefact : ajoute un mana de la couleur de ton choix.',
+  };
+  const frAbil = (t) => {
+    const s0 = String(t || '');
+    if (ABIL_FR[s0]) return ABIL_FR[s0];
+    let out = s0;
+    for (const [en, fr] of Object.entries(ABIL_FR)) if (out.includes(en)) out = out.split(en).join(fr);
+    return out;
+  };
+
   function renderLog() {
     if (V.seq === lastLogSeq) return;
     lastLogSeq = V.seq;
     const el = $('#log');
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
     el.innerHTML = V.log.slice(-150).map((l) => {
-      let msg = esc(l.msg).replace(/§(\d+)/g, (_, n) => { const k = l.refs[+n]; return `<span class="cref" data-key="${esc(k)}">${esc(cname(k))}</span>`; });
+      let msg = esc(frAbil(l.msg)).replace(/§(\d+)/g, (_, n) => { const k = l.refs[+n]; return `<span class="cref" data-key="${esc(k)}">${esc(cname(k))}</span>`; });
       if (l.kind === 'chat') { const p = V.players[l.pid]; msg = `<b style="color:${p ? p.color : '#fff'}">${esc(p ? p.name : '?')}</b> : ${msg}`; }
       return `<div class="l ${l.kind}">${msg}</div>`;
     }).join('');
@@ -1661,7 +1679,8 @@
       const raw = String(it.text || '').replace(/CARDNAME/g, '~');
       // Texte français de la carte quand il existe : on retrouve le paragraphe correspondant
       const frPara = (() => {
-        const dd = d0; const tf = String(dd.textFr || ''); if (!tf) return '';
+        const dd = d0; const tc = trCache[dd.name];
+        const tf = String(dd.textFr || (tc && tc.x) || ''); if (!tf) return '';
         const en = String(dd.text || '').split('\n').map((x) => x.trim()).filter(Boolean);
         const fr = tf.split('\n').map((x) => x.trim()).filter(Boolean);
         const needle = String(it.text || '').replace(/CARDNAME/g, '~');
@@ -1669,7 +1688,7 @@
         if (k2 < 0) k2 = en.findIndex((x) => x.length > 20 && needle.startsWith(x.replace(/CARDNAME/g, '~').slice(0, 20)));
         return k2 >= 0 && fr[k2] ? fr[k2].replace(/CARDNAME/g, '~').replace(/NICKNAME/g, '~') : '';
       })();
-      const txt = (it.kind === 'spell' ? '' : (it.cond ? it.cond.replace(/CARDNAME/g, '~') + ' : ' : '')) + (frPara || frLine(raw) || raw);
+      const txt = (it.kind === 'spell' ? '' : (it.cond ? it.cond.replace(/CARDNAME/g, '~') + ' : ' : '')) + frAbil(frPara || frLine(raw) || raw);
       return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? p.color : '#888'}">
         ${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}
         <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="muted">· ${esc(p ? p.name : '')}</span>
