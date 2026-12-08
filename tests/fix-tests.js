@@ -5768,5 +5768,17 @@ t('Nesting Grounds : seule la première cible exige un marqueur', () => {
   return true;
 });
 
+// 390. Lexique : la flétrissure (et d'autres mots-clés) s'expliquent dans les bulles
+t('Lexique : flétrissure, toxique, annihilateur… reconnus sur une carte', () => {
+  const fr = "Menace\nLes créatures que vous contrôlez ont la flétrissure. (Elles infligent des blessures aux créatures sous la forme de marqueurs -1/-1.)";
+  const en = 'Menace\nCreatures you control have wither. (They deal damage to creatures in the form of -1/-1 counters.)';
+  const got = MT.LEX_MATCH(en, fr).map((x) => x.fr);
+  if (!got.includes('Flétrissure')) return `flétrissure absente des bulles (${got.join(', ') || 'aucun terme'})`;
+  const miss = [];
+  for (const k of ['Infect', 'Toxic 2', 'Bushido 1', 'Annihilator 1', 'Exploit', 'Phasing', 'Battle cry', 'Rampage 2']) if (!MT.LEX_MATCH(k, k).length) miss.push(k);
+  if (miss.length) return `mots-clés sans explication : ${miss.join(', ')}`;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
