@@ -1997,6 +1997,17 @@
   }
   // Zoom flottant : la carte en grand à côté de la souris.
   const zoomEl = document.createElement('div'); zoomEl.id = 'zoom'; zoomEl.hidden = true; document.body.appendChild(zoomEl);
+  // Copie : la carte d'origine s'affiche dans un panneau à part, de l'autre côté du curseur
+  const zoomCopyEl = document.createElement('div'); zoomCopyEl.id = 'zoomCopy'; zoomCopyEl.hidden = true; document.body.appendChild(zoomCopyEl);
+  function placeZoomCopy() {
+    if (zoomEl.hidden) { zoomCopyEl.hidden = true; return; }
+    const r = zoomEl.getBoundingClientRect(); const w = 300;
+    const h = zoomCopyEl.offsetHeight || 418;
+    let left = r.left - w - 12;
+    if (left < 8) left = Math.min(innerWidth - w - 8, r.right + 12);
+    zoomCopyEl.style.left = Math.max(8, left) + 'px';
+    zoomCopyEl.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.top)) + 'px';
+  }
   let zoomT = null, zoomFor = null;
   function zoomImg(card) {
     const c = card && V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key);
@@ -2023,13 +2034,14 @@
     if (left + w > innerWidth - 8) left = x - w - 24;
     top = Math.max(8, Math.min(innerHeight - h - 8, top));
     zoomEl.style.left = Math.max(8, left) + 'px'; zoomEl.style.top = top + 'px';
+    if (!zoomCopyEl.hidden) placeZoomCopy();
   }
   document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden && !zoomEl.classList.contains('pinned')) placeZoom(e.clientX, e.clientY); });
   document.addEventListener('mouseover', (e) => {
     if (e.isTrusted && zoomEl.classList.contains('touch')) return; // zoom ouvert par appui long : il reste jusqu'au toucher suivant
     const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList li[data-deck], [data-pdeck], [data-zimg], [data-emb]');
     if (card === zoomFor) return;
-    zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true;
+    zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true;
     if (!card || !LS.get('mt.zoom', true) || drag) return;
     if (card.dataset.emb) { // emblème : carte emblème de Scryfall si elle existe, sinon une carte en texte
       const c = V && V.cards[card.dataset.emb]; const d = c && DB[c.key]; if (!d) return;
@@ -2088,11 +2100,12 @@
       const pt = d.power != null && d.power !== '' ? `<div class="zt-pt">${esc(d.power)}/${esc(d.toughness)}</div>` : '';
       html = `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name || '')}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div><div class="zt-body">${esc(d.textFr || d.text || '').replace(/\n/g, '<br>')}</div>${pt}</div>`;
     }
-    { // copie : le zoom montre aussi la carte d'origine (le permanent affiche la carte copiée)
-      const c = V && V.cards && V.cards[card.dataset.id];
+    // Copie : la carte d'origine part dans le panneau voisin (côte à côte, pas l'une sous l'autre)
+    let copyHtml = '';
+    { const c = V && V.cards && V.cards[card.dataset.id];
       if (c && c.copyOf && DB[c.key] && DB[c.copyOf]) {
         const od = DB[c.key]; const oi = (artOf(c.owner, c.key) || {}).img || od.img || '';
-        html += `<div class="zcopy"><div class="muted">🪞 Copie de</div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(od.nameFr || od.name)}</div></div>`;
+        copyHtml = `<div class="muted">🪞 Copie de</div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(od.nameFr || od.name)}</div>`;
       }
     }
     { // bulles des mots-clés
@@ -2101,9 +2114,13 @@
       html += kb; zoomEl.classList.toggle('haskw', !!kb);
     }
     const x = e.clientX, y = e.clientY;
-    zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = html; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
+    zoomT = setTimeout(() => {
+      if (zoomFor !== card) return;
+      zoomEl.innerHTML = html; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false;
+      zoomCopyEl.innerHTML = copyHtml; zoomCopyEl.hidden = !copyHtml; if (copyHtml) placeZoomCopy();
+    }, 250);
   });
-  document.addEventListener('mousedown', () => { clearTimeout(zoomT); zoomEl.hidden = true; });
+  document.addEventListener('mousedown', () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true; });
   // Écran tactile (pas de survol) : toucher une carte en jeu ou en main = la carte en grand, avec « Utiliser » / « Plus… » ;
   // pincer l'agrandit ; toucher ailleurs ferme. Pour jouer ou déplacer : glisser la carte. Ailleurs (salon, historique) : appui long.
   const zoomBg = document.createElement('div'); zoomBg.id = 'zoomBg'; zoomBg.hidden = true; document.body.appendChild(zoomBg);
@@ -2126,7 +2143,7 @@
     zoomEl.style.scale = zoomFit * zoomPinch;
   }
   if (window.visualViewport) for (const t of ['resize', 'scroll']) visualViewport.addEventListener(t, () => { if (zoomEl.classList.contains('touch') && !zoomEl.hidden) placeTouchZoom(); });
-  const closeTouchZoom = () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomEl.classList.remove('touch'); zoomEl.style.scale = ''; zoomBg.hidden = true; zoomBar.hidden = true; zoomFor = null; };
+  const closeTouchZoom = () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true; zoomEl.classList.remove('touch'); zoomEl.style.scale = ''; zoomBg.hidden = true; zoomBar.hidden = true; zoomFor = null; };
   function openTouchZoom(card, x, y, bar) {
     lpAt = Date.now(); lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1; zoomWH = null;
     zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !bar; placeTouchZoom();
