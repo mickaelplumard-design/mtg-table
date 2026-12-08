@@ -5712,5 +5712,23 @@ t('Copie : en mourant, la carte reprend son identité (pas de doublon au cimeti�
   return true;
 });
 
+// 387. Fin de partie : proposer de rejouer demande l'accord des autres ; « retour au salon » ramène au salon
+t('Fin de partie : rejouer demande l’accord, retour au salon ramène au salon', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 9, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; s.winner = 'A';
+  MT.State.apply(s, 'A', { type: 'restartAsk' });
+  if (!s.restartReq || !s.restartReq.need.includes('B')) return 'la demande de rejouer n’est pas posée à l’adversaire';
+  const v = MT.State.viewFor(s, 'B');
+  if (!v.restartReq || v.restartReq.by !== 'A') return 'l’adversaire ne voit pas la demande';
+  MT.State.apply(s, 'B', { type: 'restartAnswer', yes: true });
+  if (s.restartReq) return 'la demande devrait être effacée une fois acceptée';
+  if (!s.turn || s.turn.n !== 1) return 'une nouvelle partie aurait dû démarrer';
+  const s2 = H.game(db); s2.phase = 'game'; s2.turn = { pid: 'A', n: 3, step: 'main1' }; s2.winner = 'A';
+  MT.State.apply(s2, 'A', { type: 'restartAsk' }); MT.State.apply(s2, 'B', { type: 'restartAnswer', yes: false });
+  if (s2.restartReq) return 'un refus devrait annuler la demande';
+  MT.State.apply(s2, 'B', { type: 'toLobby' });
+  if (s2.phase !== 'lobby') return '« retour au salon » ne ramène pas au salon';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

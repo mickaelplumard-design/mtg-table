@@ -449,7 +449,7 @@
 
   // ---------- Mode strict ----------
   const FREE = ['keep', 'handOrder', 'pass', 'pmode', 'autoOpp', 'skipTurn', 'cast', 'special', 'choose', 'tapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
-    'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'sortHand', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'forceEnd', 'concede', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
+    'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'sortHand', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'restartAsk', 'restartAnswer', 'forceEnd', 'concede', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   function strictOk(s, pid, a) {
     if (FREE.includes(a.type)) return true;
     if (a.type === 'mulligan') return !!(s.turn && s.turn.step === 'mulligan');
@@ -466,10 +466,10 @@
 
   // ---------- Annuler ----------
   const PCTR_FR = { xp: 'Marqueurs expérience', energy: 'Énergie', rad: 'Marqueurs rad', ticket: 'Tickets' };
-  const NOHIST = ['chat', 'handOrder', 'pmode', 'autoOpp', 'undo', 'undoAnswer', 'setArt', 'setArts', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'keep', 'mulligan', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
+  const NOHIST = ['chat', 'handOrder', 'pmode', 'autoOpp', 'undo', 'undoAnswer', 'restartAsk', 'restartAnswer', 'toLobby', 'setArt', 'setArts', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'keep', 'mulligan', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   const HIST = new WeakMap(); let histId = 0;
   const hist = (s) => { let h = HIST.get(s); if (!h) { h = []; HIST.set(s, h); } return h; };
-  function snapshot(s) { const o = {}; for (const k in s) if (k !== 'db' && k !== 'log' && k !== 'seq' && k !== '_man' && k !== 'undoReq') o[k] = s[k]; return JSON.stringify(o); }
+  function snapshot(s) { const o = {}; for (const k in s) if (k !== 'db' && k !== 'log' && k !== 'seq' && k !== '_man' && k !== 'undoReq' && k !== 'restartReq') o[k] = s[k]; return JSON.stringify(o); }
   function requestUndo(s, pid) {
     const h = hist(s); const last = h[h.length - 1];
     if (!last) { s.lastWarn = { pid, msg: 'Rien à annuler.', t: Date.now() }; return; }
@@ -486,6 +486,20 @@
     if (!yes) { s.undoReq = null; log(s, pid, `${pn(s, pid)} refuse l’annulation.`, [], 'sys'); return; }
     r.ok.push(pid);
     if (r.need.every((q) => r.ok.includes(q))) doUndo(s, last);
+  }
+  // Proposer de rejouer : les autres joueurs doivent accepter (l'un refuse → on annule)
+  function askRestart(s, pid) {
+    if (s.restartReq) { s.lastWarn = { pid, msg: 'Une demande de rejouer est déjà en cours.', t: Date.now() }; return; }
+    const need = s.order.filter((q) => q !== pid && s.players[q].deck && s.players[q].online);
+    log(s, pid, `↻ ${pn(s, pid)} propose de rejouer.`, [], 'sys');
+    if (!need.length) { startGame(s); return; }
+    s.restartReq = { by: pid, need, ok: [] };
+  }
+  function answerRestart(s, pid, yes) {
+    const r = s.restartReq; if (!r || !r.need.includes(pid) || r.ok.includes(pid)) return;
+    if (!yes) { s.restartReq = null; log(s, pid, `${pn(s, pid)} ne veut pas rejouer.`, [], 'sys'); return; }
+    r.ok.push(pid);
+    if (r.need.every((q) => r.ok.includes(q))) { s.restartReq = null; startGame(s); }
   }
   function doUndo(s, last) {
     const h = hist(s); h.pop();
@@ -539,7 +553,9 @@
         for (const k in a.arts || {}) { const v = a.arts[k]; if (v && v.img) p.arts[k] = { img: String(v.img).slice(0, 300), imgBack: v.imgBack ? String(v.imgBack).slice(0, 300) : null }; }
         break;
       }
-      case 'toLobby': if (pid === hostPid) { s.phase = 'lobby'; log(s, pid, `${who} renvoie tout le monde au salon.`, [], 'sys'); } break;
+      case 'toLobby': if (pid === hostPid || s.winner) { s.phase = 'lobby'; s.restartReq = null; log(s, pid, `${who} renvoie tout le monde au salon.`, [], 'sys'); } break;
+      case 'restartAsk': askRestart(s, pid); break;
+      case 'restartAnswer': answerRestart(s, pid, !!a.yes); break;
       case 'draw': {
         const k = draw(s, pid, a.n || 1);
         const manual = s.phase === 'game' && s.turn && s.turn.step !== 'mulligan';
@@ -688,7 +704,7 @@
   }
   function viewFor(s, viewer) {
     const v = { phase: s.phase, startLife: s.phase === 'game' ? s.startLife : effLife(s), lifeAuto: s.lifeAuto !== false, cmdMode: cmdMode(s), roll: s.roll || null, firstNoDraw: !!s.firstNoDraw, mullFree: s.mullFree || 'first', monarch: s.monarch || null, initiative: s.initiative || null, order: s.order, turn: s.turn, log: s.log, seq: s.seq, dbRev: s.dbRev, players: {}, cards: {}, me: viewer,
-      stack: s.stack || [], prio: s.prio, combat: s.combat, keep: s.keep || [], winner: s.winner, choices: s.choices || [], lastWarn: s.lastWarn, strict: s.strict !== false, undoReq: s.undoReq || null, spectators: Object.values(s.spectators || {}) };
+      stack: s.stack || [], prio: s.prio, combat: s.combat, keep: s.keep || [], winner: s.winner, choices: s.choices || [], lastWarn: s.lastWarn, strict: s.strict !== false, undoReq: s.undoReq || null, restartReq: s.restartReq || null, spectators: Object.values(s.spectators || {}) };
     for (const it of v.stack) if (it.cardId && s.cards[it.cardId]) v.cards[it.cardId] = s.cards[it.cardId];
     // emblèmes et effets Forge en cours (pseudo-cartes sans zone, publiques)
     v.fgEmb = (s.fgEmb || []).filter((id) => s.cards[id]); for (const id of v.fgEmb) v.cards[id] = s.cards[id];

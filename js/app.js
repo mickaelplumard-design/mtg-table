@@ -1766,8 +1766,17 @@
     const t = V.turn; const m = me();
     if (V.winner) {
       big = true;
-      h = `<div>🏆 <b>${esc(V.players[V.winner].name)}</b> gagne la partie !</div>
-        <div class="row"><button class="primary" data-top="restart">↻ Rejouer</button><button data-top="home">🏠 Retour au salon</button></div>`;
+      const rq = V.restartReq;
+      const askMe = rq && rq.need.includes(PID) && !rq.ok.includes(PID);
+      h = `<div>🏆 <b>${esc(V.players[V.winner].name)}</b> gagne la partie !</div>`;
+      if (askMe) {
+        h += `<div>↻ <b>${esc(V.players[rq.by].name)}</b> a proposé de rejouer. Veux-tu rejouer ?</div>
+          <div class="row"><button class="primary" data-top="restartYes">Oui, rejouer</button><button data-top="restartNo">Non, merci</button></div>`;
+      } else {
+        if (rq && rq.by === PID) h += `<div class="muted">Demande envoyée : en attente des autres joueurs…</div>`;
+        else if (rq) h += `<div class="muted">${esc(V.players[rq.by].name)} veut rejouer — en attente des autres joueurs…</div>`;
+        h += `<div class="row"><button class="primary" data-top="restart">↻ Rejouer</button><button data-top="lobby">🏠 Retour au salon</button><button data-top="quit">🚪 Quitter</button></div>`;
+      }
     }
     else if (V.undoReq && V.undoReq.need.includes(PID) && !V.undoReq.ok.includes(PID)) {
       big = true;
@@ -2443,7 +2452,11 @@
       case 'dice': { const n = askNum('Nombre de faces du dé ?', LS.get('mt.dice', 20)); if (n) { LS.set('mt.dice', n); act({ type: 'roll', sides: n }); } break; }
       case 'coin': act({ type: 'coin' }); break;
       case 'link': copyLink(); break;
-      case 'restart': if (confirm('Recommencer une nouvelle partie avec les mêmes decks ?')) act({ type: 'start' }); break;
+      case 'restart': act({ type: 'restartAsk' }); break;
+      case 'restartYes': act({ type: 'restartAnswer', yes: true }); break;
+      case 'restartNo': act({ type: 'restartAnswer', yes: false }); break;
+      case 'lobby': act({ type: 'toLobby' }); break;
+      case 'quit': leave(); break;
       case 'lobby': if (confirm('Retourner au salon (pour changer de deck) ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); break;
       case 'help': openModal({ type: 'help', static: true }); break;      case 'more': {
         const r = b.getBoundingClientRect();
