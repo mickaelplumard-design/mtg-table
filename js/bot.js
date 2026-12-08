@@ -79,6 +79,19 @@
     return n;
   };
 
+  // Laisse la pile se resoudre : repond aux questions et passe la priorite jusqu'a ce que la pile soit vide.
+  Bot.resolveAll = function (s, max) {
+    let n = 0;
+    while ((s.stack || []).length && n < (max || 40)) {
+      const chs = (s.choices || []);
+      if (chs.length) { const pid = chs[0].pid; if (!Bot.answerAll(s, pid)) break; }
+      const pid = (s.prio && s.prio.pid) || 'A';
+      safe(() => R().action(s, pid, { type: 'pass' }, pid), null);
+      n++;
+    }
+    return n;
+  };
+
   // -------------------------------------------------------- tour (v0, simple)
   // 1) poser un terrain  2) lancer/activer tant que possible  3) rendre la main
   Bot.turn = function (s, pid, steps) {
@@ -95,7 +108,9 @@
       doIt(a.type === 'cast' ? { type: 'cast', id: a.id, alt: a.alt } : { type: 'activate', id: a.id, idx: a.idx });
       if ((s.log || []).length === before) break; // rien ne s'est passe : on s'arrete plutot que boucler
       log.push(a.type + ':' + (s.db[a.card.key] || {}).name);
+      Bot.resolveAll(s, 20);
     }
+    Bot.resolveAll(s, 30);
     return log;
   };
 })();
