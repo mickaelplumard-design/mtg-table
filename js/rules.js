@@ -5270,13 +5270,22 @@
       if (mm && /•/.test(mm[2]) && !it.noModal) {
         const condTxt = mm[1].trim();
         const ids = (it.ctxIds || []).filter((id) => s.cards[id]);
-        if (/no other creatures are attacking/i.test(condTxt) && it.ctxIds && ids.length !== 1) return; // condition déjà portée par le déclencheur quand ctxIds est absent
+        const atkId = ids[0] || it.ctxId || it.srcId;
+        // « if no other creatures are attacking THAT PLAYER » : vérifié par cible (multi-joueurs)
+        if (/no other creatures are attacking/i.test(condTxt)) {
+          if (it.ctxIds && ids.length !== 1) return;
+          if (s.combat && atkId && s.cards[atkId]) {
+            const tg = (s.combat.pw && s.combat.pw[atkId]) || (s.combat.attackers && s.combat.attackers[atkId]);
+            const sameTg = Object.keys(s.combat.attackers || {}).filter((id) => (((s.combat.pw || {})[id]) || s.combat.attackers[id]) === tg);
+            if (tg != null && sameTg.length !== 1) return;
+          }
+        }
         const parts = mm[2].split(/\n?\s*•\s*/).map((x) => x.trim()).filter(Boolean).map((x) => {
           const q = x.split(/\s+—\s+/); return { name: (q[0] || '').trim(), eff: (q.slice(1).join(' — ') || '').trim() };
         });
         if (parts.length >= 2) {
           if (it.dry) return;
-          const atkId = ids[0] || it.ctxId || it.srcId; const atk = atkId && s.cards[atkId];
+          const atk = atkId && s.cards[atkId];
           const nm = atk ? St().cardName(s, atk) : 'Choisis';
           addPick(s, ctrl, `${nm} : choisis — ${parts.map((q) => q.name).join(' / ')}`, parts.map((q, i) => String(i)),
             { op: 'modalBullet', effs: parts.map((q) => q.eff), atkId, key: it.key }, it.key, 0,

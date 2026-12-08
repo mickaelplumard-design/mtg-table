@@ -5101,5 +5101,31 @@ t('Jin Sakai : Standoff / Ghost sans script Forge', () => {
   return b.kw.unblockable ? true : 'Ghost n’a pas rendu la créature imblocable';
 });
 
+// 353. Jin Sakai en multi : la condition « aucune autre créature n'attaque CE joueur » est par cible
+t('Jin Sakai : la condition du choix est évaluée par joueur attaqué', () => {
+  const key = k('Jin Sakai, Ghost of Tsushima');
+  const db2 = Object.assign({}, db); db2[key] = Object.assign({}, db2[key]); delete db2[key].forge; // chemin texte
+  const run = (split) => {
+    const s = H.game3(db2);
+    s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', key, 'battlefield');
+    const c1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[c1].sick = false;
+    const c2 = H.add(s, 'A', k('Hill Giant'), 'battlefield'); s.cards[c2].sick = false;
+    s.combat = { attackers: {}, pw: {} };
+    MT.Rules.action(s, 'A', { type: 'attack', id: c1, def: 'B' }, 'A');
+    MT.Rules.action(s, 'A', { type: 'attack', id: c2, def: split ? 'C' : 'B' }, 'A');
+    MT.Rules.action(s, 'A', { type: 'confirmAttack' }, 'A');
+    for (let i = 0; i < 20 && (s.stack || []).length; i++) {
+      if ((s.choices || []).length) { const ch = s.choices[0]; MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: '0' }, ch.pid); continue; }
+      MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    H.resolve(s);
+    return { a: !!(MT.Rules.kwOf(s, s.cards[c1]) || {})['double strike'], b: !!(MT.Rules.kwOf(s, s.cards[c2]) || {})['double strike'] };
+  };
+  const sp = run(true), same = run(false);
+  if (!sp.a || !sp.b) return 'deux joueurs différents : les deux attaquants devraient gagner la double initiative';
+  return (!same.a && !same.b) ? true : 'même joueur : aucun attaquant ne devrait gagner la double initiative';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
