@@ -159,6 +159,7 @@
       if (self && /becomes blocked/.test(cond)) evs.push('blocked');
       if (self && /\bmutates\b/.test(cond)) evs.push('mutates');
       if (self && (/\bdies\b/.test(cond) || /put into a graveyard from the battlefield/.test(cond))) evs.push('dies');
+      if (self && /leaves the battlefield/.test(cond) && !/until .* leaves/.test(cond)) evs.push('selfLeaves'); // Champions of the Perfect
       if (self && /deals combat damage to a player/.test(cond)) evs.push('cdmg');
       let w;
       if (self && (w = cond.match(/becomes the target of (a spell or ability|a spell|an ability)( an opponent controls)?/))) {
@@ -6866,6 +6867,12 @@
         }
         giveControl(s, c, q); L(s, ctrl, `§0 passe sous le contrôle de ${pn(s, q)}.`, [c.key]);
       }],
+      // Champions of the Perfect : « When this creature leaves the battlefield, return the exiled card to its owner's hand »
+      [/^return the exiled cards? to (?:its|their) owner['\u2019]?s? hands?$/, () => {
+        const me0 = src && s.cards[src.id]; if (!me0) return false; // déjà hors du champ : self() serait nul
+        const gone = Object.values(s.cards).filter((x) => x && x !== me0 && x.exBy === me0.id && zoneOf(s, x.id) === 'exile');
+        for (const x of gone) { St().moveCard(s, x.owner, x.id, { zone: 'hand' }, true); L(s, x.owner, `§0 revient dans la main de ${pn(s, x.owner)} (§1 quitte le champ de bataille).`, [x.key, me0.key]); }
+      }],
       // Yes Man, Personal Securitron : « When they do, you draw two cards and put a quest counter on CARDNAME »
       [/^when they do, you draw (NW|\d+) cards?$/, (m) => {
         const c = self(); const n = N(m[1], it) || 1;
@@ -8271,7 +8278,7 @@
     if (ev === 'youAttack' && s.combat) { const by = {}; for (const id of ctx.ids || []) { const tg = (s.combat.pw && s.combat.pw[id]) || s.combat.attackers[id]; (by[tg] = by[tg] || []).push(id); }
       for (const tg in by) fire(s, 'F:AttackersDeclaredOneTarget', { pid: ctx.pid, ids: by[tg], tgt: tg }); }
     if (ev === 'youAttack') fire(s, 'F:AttackersDeclared', ctx);
-    const SELF = { etb: 1, dies: 1, attacks: 1, blocks: 1, blocked: 1, mutates: 1, cdmg: 1, targeted: 1 };
+    const SELF = { etb: 1, dies: 1, selfLeaves: 1, attacks: 1, blocks: 1, blocked: 1, mutates: 1, cdmg: 1, targeted: 1 };
     let cands = SELF[ev] ? (ctx.card ? [ctx.card] : []) : bfCards(s);
     if ((ev === 'attacks' || ev === 'blocks' || ev === 'dies') && ctx.card) for (const o of bfCards(s)) {
       if (o === ctx.card || cands.includes(o)) continue;
@@ -8399,6 +8406,7 @@
       case 'counterOnAny': return !!ctx.card && (!f.ctr || f.ctr.includes(ctx.ctr));
       case 'selfDiscard': return !!ctx.pid && ctx.pid === c.ctrl;
       case 'attackedP': return !!(c.enchPlayer && ctx.pid && c.enchPlayer === ctx.pid);
+      case 'selfLeaves': return !!(ctx.card && ctx.card.id === c.id);
       case 'leavesBf': {
         const o = ctx.card; if (!o || o.id === c.id || o.ctrl !== c.ctrl) return false;
         return !!(o.lkiCounters && Object.keys(o.lkiCounters).length);
@@ -9863,6 +9871,7 @@
       fire(s, 'F:ChangesZone', { card: c, from, to }); fire(s, 'F:ChangesZoneAll', { card: c, from, to });
       // The Ozolith : on garde une trace des marqueurs de la carte qui quitte le champ de bataille
       if (from === 'battlefield' && c && c.counters && Object.keys(c.counters).length) { c.lkiCounters = Object.assign({}, c.counters); fire(s, 'leavesBf', { card: c }); }
+      if (from === 'battlefield' && c) fire(s, 'selfLeaves', { card: c, to: to.zone }); // « quand il quitte le champ de bataille »
     }
     if (from === 'battlefield' && to !== 'battlefield' && c.linkedExile && c.linkedExile.length) { // Grasp of Fate : les cartes exilées reviennent
       const back = c.linkedExile.filter((id) => s.cards[id] && zoneOf(s, id) === 'exile');

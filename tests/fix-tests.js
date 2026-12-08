@@ -5886,5 +5886,26 @@ t("Arwen : les créatures que tu contrôles arrivent avec des marqueurs +1/+1", 
   return true;
 });
 
+// 397. Champions of the Perfect : la carte exilée pour « beholder » revient en main quand il quitte le champ
+t("Champions of the Perfect : la carte exilée revient en main à son départ", () => {
+  const db2 = Object.assign({}, db, {
+    champ: { key: 'champ', name: 'Champions of the Perfect', type: 'Creature — Elf Warrior', power: '6', toughness: '6', cmc: 4, text: "As an additional cost to cast this spell, behold an Elf and exile it. (Exile an Elf you control or an Elf card from your hand.)\nWhenever you cast a creature spell, draw a card.\nWhen this creature leaves the battlefield, return the exiled card to its owner's hand." },
+    elf7: { key: 'elf7', name: 'Elvish Mystic', type: 'Creature — Elf Druid', power: '1', toughness: '1', cmc: 1, text: '' },
+    bear7: { key: 'bear7', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  for (let i = 0; i < 4; i++) H.add(s, 'A', 'bear7', 'library');
+  const elf = H.add(s, 'A', 'elf7', 'battlefield');
+  const ch = H.add(s, 'A', 'champ', 'hand');
+  H.act(s, 'A', { type: 'cast', id: ch, free: true }); H.resolve(s, 3);
+  if ((s.players.A.zones.exile || []).length !== 1) return `exil : ${(s.players.A.zones.exile || []).length} carte(s) au lieu de 1`;
+  if ((s.players.A.zones.exile || [])[0] !== elf) return "l'elfe n'est pas la carte exilée";
+  if (!s.players.A.zones.battlefield.includes(ch)) return "Champions devrait être sur le champ de bataille";
+  MT.Rules.dealDamage(s, s.cards[ch], 'B', s.cards[ch], 8, false); MT.Rules.sba(s); H.resolve(s, 3);
+  if ((s.players.A.zones.exile || []).length !== 0) return "la carte exilée devrait avoir quitté l'exil";
+  if (!(s.players.A.zones.hand || []).includes(elf)) return "la carte exilée devrait être revenue en main";
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
