@@ -5352,5 +5352,43 @@ t('Gut : sacrifice puis jeton 4/1 engagé et attaquant', () => {
   return s.players.A.zones.battlefield.includes(bear) ? 'la créature n’a pas été sacrifiée' : true;
 });
 
+// 368. Pithing Needle : bloque les capacités activées non-mana de la carte nommée
+t('Pithing Needle : capacité activée bloquée, capacité de mana toujours possible', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const bb = H.add(s, 'A', k('Bounty Board'), 'battlefield');
+  const nd = H.add(s, 'A', k('Pithing Needle'), 'hand');
+  MT.Rules.action(s, 'A', { type: 'cast', id: nd, free: true });
+  H.pickValue = 'Bounty Board'; H.resolve(s, 40); H.pickValue = null;
+  const needle = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.key === k('Pithing Needle'));
+  if (!needle) return 'Pithing Needle n’est pas restée sur le champ';
+  if (needle.namedCard !== 'Bounty Board') return 'nom choisi : ' + needle.namedCard;
+  const acts = MT.Rules.info(db, s.cards[bb]).acts || [];
+  const mi = acts.findIndex((a) => a && a.mana), ai = acts.findIndex((a) => a && !a.mana);
+  if (mi < 0 || ai < 0) return 'capacités de Bounty Board introuvables';
+  const cm = MT.Rules.activateCheck(s, 'A', bb, mi, {});
+  if (!cm.ok) return 'la capacité de mana est bloquée à tort : ' + cm.why;
+  const ca = MT.Rules.activateCheck(s, 'A', bb, ai, {});
+  return ca.ok ? 'la capacité activée n’est pas bloquée' : true;
+});
+
+// 369. Ixidron : retourne les autres créatures face cachée, force/endurance = nombre de faces cachées
+t('Ixidron : autres créatures face cachée, P/T selon le nombre de faces cachées', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.players.A.pool = { U: 6, C: 6 };
+  const a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const ix = H.add(s, 'A', k('Ixidron'), 'hand');
+  MT.Rules.action(s, 'A', { type: 'cast', id: ix, free: true });
+  H.resolve(s, 40);
+  const ixid = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.key === k('Ixidron'));
+  if (!ixid) return 'Ixidron n’est pas arrivée';
+  if (!s.cards[a1].faceDown || !s.cards[b1].faceDown) return 'les autres créatures ne sont pas face cachée';
+  const v = MT.Rules.pt(s, ixid);
+  if (v.p !== 2 || v.t !== 2) return 'P/T ' + v.p + '/' + v.t + ' (2 faces cachées → attendu 2/2)';
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[s.players.A.zones.battlefield.slice(-1)[0]].faceDown = true;
+  const v2 = MT.Rules.pt(s, ixid);
+  return v2.p === 3 && v2.t === 3 ? true : 'P/T après une 3e face cachée : ' + v2.p + '/' + v2.t;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
