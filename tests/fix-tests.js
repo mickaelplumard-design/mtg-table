@@ -4777,5 +4777,30 @@ t('Galadhrim Ambush : jetons par attaquant et prévention des non-Elfes', () => 
   return s.players.A.life === 20 ? true : 'les blessures de combat non-Elfes n’ont pas été prévenues (' + s.players.A.life + ' PV)';
 });
 
+// 332. Arcane Adaptation : le type choisi s'ajoute à mes créatures (pas à celles de l'adversaire)
+t('Arcane Adaptation : type choisi pour mes créatures seulement', () => {
+  const s = H.game(db); H.yes = true;
+  const aa = H.add(s, 'A', k('Arcane Adaptation'), 'battlefield');
+  s.cards[aa].chosenType = 'Elf';
+  const own = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules.sba(s);
+  if (!MT.Rules.isType(s, s.cards[own], 'Elf')) return 'ma créature n’est pas un Elfe';
+  if (!MT.Rules.isType(s, s.cards[own], 'Creature')) return 'ma créature a perdu son type créature';
+  return MT.Rules.isType(s, s.cards[foe], 'Elf') ? 'la créature adverse est un Elfe à tort' : true;
+});
+
+// 333. Leyline of Transformation : même statique, type choisi
+t('Leyline of Transformation : le type choisi s’ajoute à mes créatures', () => {
+  const s = H.game(db); H.yes = true;
+  const ly = H.add(s, 'A', k('Leyline of Transformation'), 'battlefield');
+  s.cards[ly].chosenType = 'Wizard';
+  const own = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const foe = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  MT.Rules.sba(s);
+  if (!MT.Rules.isType(s, s.cards[own], 'Wizard')) return 'ma créature n’est pas un Wizard';
+  return MT.Rules.isType(s, s.cards[foe], 'Wizard') ? 'la créature adverse est un Wizard à tort' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

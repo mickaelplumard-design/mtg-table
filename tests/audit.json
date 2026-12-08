@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1855,
-  "pct": 97.4,
+  "okInDecks": 1857,
+  "pct": 97.5,
   "uniq": 1220,
-  "uniqOk": 1170,
-  "pctUniq": 95.9,
-  "issues": 82
+  "uniqOk": 1172,
+  "pctUniq": 96.1,
+  "issues": 81
  },
  "decks": [
   {
@@ -379,20 +379,6 @@
    "commander": "Yuriko*",
    "cards": 68,
    "probs": [
-    {
-     "name": "Arcane Adaptation",
-     "n": 1,
-     "bad": [
-      "O Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield."
-     ]
-    },
-    {
-     "name": "Leyline of Transformation",
-     "n": 1,
-     "bad": [
-      "O Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield."
-     ]
-    },
     {
      "name": "Midnight Clock",
      "n": 1,

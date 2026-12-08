@@ -333,30 +333,6 @@
  },
  {
   "deck": "Yuriko*",
-  "name": "Arcane Adaptation",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Creatures you control are the chosen type in addition to their other"
- },
- {
-  "deck": "Yuriko*",
-  "name": "Leyline of Transformation",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Creatures you control are the chosen type in addition to their other"
- },
- {
-  "deck": "Yuriko*",
   "name": "Midnight Clock",
   "nfrag": 1,
   "cats": [

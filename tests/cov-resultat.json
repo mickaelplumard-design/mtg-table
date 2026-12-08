@@ -2,21 +2,14 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1855,
-  "pct": 97.4,
+  "okInDecks": 1857,
+  "pct": 97.5,
   "uniq": 1220,
-  "uniqOk": 1170,
-  "pctUniq": 95.9,
-  "issues": 82
+  "uniqOk": 1172,
+  "pctUniq": 96.1,
+  "issues": 81
  },
  "list": [
-  {
-   "k": "O Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature ",
-   "decks": 1,
-   "cards": "Arcane Adaptation | Leyline of Transformation",
-   "nCards": 2,
-   "ex": "O Creatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield."
-  },
   {
    "k": "O If a land is tapped for N or more mana, it produces {C} instead of any other type and amount.",
    "decks": 1,
