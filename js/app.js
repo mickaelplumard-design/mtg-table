@@ -1024,6 +1024,11 @@
     const frText = d.textFr || inf.textFr || (inf.text && inf.text !== d.text ? inf.text : '') || '';
     const out = new Map(); // nom → { desc, cat, granted }
     for (const e of (MT.LEX_MATCH ? MT.LEX_MATCH(enText, frText) : [])) out.set(e.fr, { desc: e.desc, cat: e.cat, granted: false });
+    // Aventure : la mécanique est portée par la MISE EN PAGE (deux faces), aucun mot du texte ne la nomme
+    if (String(d.layout || '') === 'adventure') {
+      const e = (MT.LEXICON || []).find((x) => x[1] === 'Adventure');
+      if (e) out.set(e[0], { desc: e[2], cat: e[3], granted: false });
+    }
     if (c && V && V.cards[c.id]) { // sur le champ de bataille : mots-clés gagnés grâce à d'autres cartes
       const byFr = new Map((MT.LEXICON || []).map((x) => [x[0], x]));
       let kw = {}; try { kw = R().kwOf(shim(), c) || {}; } catch (e) { kw = {}; }
@@ -1144,7 +1149,26 @@
     // Le bandeau de l'adversaire vit dans la même bande que le mien, à sa droite
     { const mb = document.querySelector('.board.me'); const ob = document.querySelector('.board.opp > .bhead');
       if (mb && ob && ob.parentElement !== mb) { ob.classList.add('oppband'); mb.appendChild(ob); } }
-    fitZones();
+    fitZones(); fitBoards();
+  }
+  // Trois rangées (créatures / autres / terrains) doivent tenir dans la hauteur du plateau : sur un écran
+  // bas, la dernière rangée sortait par le bas et les rangées se chevauchaient. On réduit la taille des
+  // cartes du plateau juste assez pour que les rangées présentes tiennent.
+  function fitBoards() {
+    document.querySelectorAll('.bf[data-pid]').forEach((bf) => {
+      const p = V && V.players && V.players[bf.dataset.pid]; if (!p) return;
+      const h = bf.clientHeight, w = bf.clientWidth; if (!(h > 0)) return;
+      const cards = (p.zones.battlefield || []).map((id) => V.cards[id]).filter(Boolean);
+      const ty = (c) => String((DB[c.key] || {}).type || '');
+      const isCre = (c) => /\bCreature\b/.test(ty(c)), isLand = (c) => /\bLand\b/.test(ty(c));
+      const nCre = cards.some(isCre), nLan = cards.some(isLand), nOth = cards.some((c) => !isCre(c) && !isLand(c));
+      const rows = Math.max(1, (nCre ? 1 : 0) + (nOth ? 1 : 0) + (nLan ? 1 : 0));
+      // une carte fait 1,396 fois sa largeur ; il y a 12 % d'écart entre deux rangées
+      const base = parseFloat(getComputedStyle(bf).getPropertyValue('--cw')) || 84;
+      const fit = Math.floor((h - 4) / (rows * 1.396 + (rows - 1) * 0.12 * 1.396));
+      const cw = Math.max(30, Math.min(base, w ? Math.min(fit, Math.floor(w / 2.2)) : fit));
+      bf.style.setProperty('--cw', cw + 'px');
+    });
   }
   // La colonne des zones (bibliothèque, cimetière, exil, commandement) est une grille de 2 rangées : si le
   // plateau est bas, la 2e rangée (le commandant) dépasse et se fait couper par `overflow:hidden`.
@@ -1288,6 +1312,19 @@
         return;
       }
       toast(chk.why + ' (maintiens Maj pour le faire quand même)'); return;
+    }
+    // Aventure : le double-clic (geste naturel) doit demander « créature » ou « aventure »
+    if (chk.ok && d.layout === 'adventure' && d.faces && d.faces[1] && opts.half == null) {
+      const creOk = R().castCheck(shim(), PID, id, Object.assign({}, opts, { half: 0 })).ok;
+      const advOk = R().castCheck(shim(), PID, id, Object.assign({}, opts, { half: 1 })).ok;
+      if (creOk && advOk) {
+        const n0 = d.faces[0].nameFr || d.faces[0].name, n1 = d.faces[1].nameFr || d.faces[1].name;
+        setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) },
+          { label: `Lancer « ${n0} » (créature)`, fn: () => tryCast(id, Object.assign({}, opts, { half: 0 })) },
+          { label: `🗺 Lancer l’aventure « ${n1} » ${d.faces[1].cost || ''}`, fn: () => tryCast(id, Object.assign({}, opts, { half: 1 })) }]), 0);
+        return;
+      }
+      if (advOk && !creOk) opts.half = 1;
     }
     // Kicker : si on peut aussi payer le coût de kicker, on demande
     const k0 = opts.kick == null && (R().info(DB, c).text || '').match(/^(Multikicker|Kicker|Offspring) ((?:\{[^}]+\})+)\s*(?:\(|$)/m);
@@ -2054,8 +2091,14 @@
   const zoomCopyEl = document.createElement('div'); zoomCopyEl.id = 'zoomCopy'; zoomCopyEl.hidden = true; document.body.appendChild(zoomCopyEl);
   function placeZoomCopy() {
     if (zoomEl.hidden) { zoomCopyEl.hidden = true; return; }
-    const r = zoomEl.getBoundingClientRect(); const w = 300;
-    const h = zoomCopyEl.offsetHeight || 418;
+    // Même taille que la carte zoomée, quel que soit le mode (zoom simple, large, texte) : une copie
+    // ou une face verso plus petite que l'original se lit comme un défaut d'affichage.
+    const im = zoomEl.querySelector('img'), zt = zoomEl.querySelector('.ztext');
+    const w = Math.round((im && im.getBoundingClientRect().width) || (zt && zt.getBoundingClientRect().width) || 300);
+    zoomCopyEl.style.width = w + 'px';
+    zoomCopyEl.querySelectorAll('img').forEach((x) => { x.style.width = w + 'px'; x.style.height = 'auto'; });
+    const r = zoomEl.getBoundingClientRect();
+    const h = zoomCopyEl.offsetHeight || Math.round(w * 1.396);
     let left = r.left - w - 12;
     if (left < 8) left = Math.min(innerWidth - w - 8, r.right + 12);
     zoomCopyEl.style.left = Math.max(8, left) + 'px';
@@ -2163,7 +2206,8 @@
     }
     // Carte recto/verso : la face non affichée part dans le panneau voisin (même place que « Copie de »)
     if (!copyHtml) { const c = V && V.cards && V.cards[card.dataset.id]; const d = c && DB[c.key];
-      if (c && d && d.faces && d.faces.length > 1) {
+      const dfc = d && ['transform', 'modal_dfc', 'double_faced_token', 'meld'].includes(String(d.layout || ''));
+      if (c && d && dfc && d.faces && d.faces.length > 1) {
         const cur = (c.back || c.mdfcB) ? 1 : 0, o = d.faces[1 - cur] || null;
         if (o) { const art = artOf(c.owner, c.key) || {};
           const oi = (1 - cur) === 1 ? (art.imgBack || d.imgBack || '') : (art.img || d.img || '');
