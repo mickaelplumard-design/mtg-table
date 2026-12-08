@@ -1,7 +1,7 @@
 {
  "total": 6618,
- "ok": 5163,
- "bad": 1455,
+ "ok": 5166,
+ "bad": 1452,
  "noforge": 0,
  "causes": {
   "airbend up to one other target creature or spell": {
@@ -2403,14 +2403,6 @@
   "if it's a Spirit, put a +N/+N counter on it": {
    "cards": 1,
    "decks": 6
-  },
-  "each player exiles cards from the top of their library until they exil": {
-   "cards": 3,
-   "decks": 18
-  },
-  "cast any number of spells from among the nonland cards exiled this way": {
-   "cards": 2,
-   "decks": 16
   },
   "put a hit counter on that card": {
    "cards": 1,
@@ -5436,14 +5428,6 @@
    "cards": 1,
    "decks": 1
   },
-  "an opponent chooses a nonland card exiled this way": {
-   "cards": 1,
-   "decks": 2
-  },
-  "cast up to two spells from among the other cards exiled this way witho": {
-   "cards": 1,
-   "decks": 2
-  },
   "its controller reveals cards from the top of their library until they ": {
    "cards": 2,
    "decks": 2
@@ -8369,22 +8353,6 @@
    "iss": [
     "put up to one of them on top of your library and the rest on the botto",
     "if X is greater than or equal to the number of cards in your library, "
-   ]
-  },
-  {
-   "name": "Etali, Primal Conqueror",
-   "n": 8,
-   "iss": [
-    "each player exiles cards from the top of their library until they exil",
-    "cast any number of spells from among the nonland cards exiled this way"
-   ]
-  },
-  {
-   "name": "Etali, Primal Sickness",
-   "n": 8,
-   "iss": [
-    "each player exiles cards from the top of their library until they exil",
-    "cast any number of spells from among the nonland cards exiled this way"
    ]
   },
   {
@@ -11480,15 +11448,6 @@
    "n": 2,
    "iss": [
     "Whenever you play a land from exile or cast a spell from exile, create"
-   ]
-  },
-  {
-   "name": "Plargg and Nassari",
-   "n": 2,
-   "iss": [
-    "each player exiles cards from the top of their library until they exil",
-    "an opponent chooses a nonland card exiled this way",
-    "cast up to two spells from among the other cards exiled this way witho"
    ]
   },
   {

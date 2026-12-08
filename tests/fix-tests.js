@@ -4377,5 +4377,19 @@ t('Gogo : copie l’autre créature et donne +2/+0 et hâte', () => {
   return (s.cards[g].kwTemp || {}).haste ? true : 'la hâte n’est pas appliquée';
 });
 
+// 305. Plargg and Nassari : chaque joueur exile jusqu'à une carte non-terrain, puis on lance sans payer
+t('Plargg and Nassari : exil «jusqu’à» pour chaque joueur, puis lancer sans payer', () => {
+  const s = H.game(db); const yes0 = H.yes; H.yes = true; // restauré à la fin : il influe sur les tests suivants
+  H.add(s, 'A', k('Plargg and Nassari'), 'battlefield');
+  for (const q of ['A', 'B']) { s.players[q].zones.library = []; H.add(s, q, k('Forest'), 'library'); H.add(s, q, k('Grizzly Bears'), 'library'); H.add(s, q, k('Forest'), 'library'); }
+  s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' }); H.resolve(s);
+  if (s.players.A.zones.exile.length !== 2) return 'A a exilé ' + s.players.A.zones.exile.length + ' carte(s) (2 attendues : terrain + non-terrain)';
+  if (s.players.B.zones.exile.length !== 1) return 'B a exilé ' + s.players.B.zones.exile.length + ' carte(s) (1 attendue)';
+  H.yes = yes0;
+  const bfN = s.players.A.zones.battlefield.length;
+  return bfN >= 2 ? true : 'aucune carte lancée gratuitement (champ : ' + bfN + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
