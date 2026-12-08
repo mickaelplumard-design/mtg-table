@@ -15,7 +15,7 @@ global.fetch = async (url, opts) => {
   const txt = fs.readFileSync(path.join(SITE, u), 'utf8');
   return { ok: true, status: 200, json: async () => JSON.parse(txt), text: async () => txt };
 };
-for (const f of ['js/lib.js', 'js/card-types.js', 'js/deck.js', 'js/state.js', 'js/rules.js', 'tests/harness.js']) new Function(fs.readFileSync(path.join(SITE, f), 'utf8')).call(global);
+for (const f of ['js/lib.js', 'js/card-types.js', 'js/deck.js', 'js/state.js', 'js/rules.js', 'js/lexicon.js', 'tests/harness.js']) new Function(fs.readFileSync(path.join(SITE, f), 'utf8')).call(global);
 
 const db = JSON.parse(fs.readFileSync(path.join(SITE, 'tests/db-forge.json'), 'utf8'));
 const K = {}; for (const d of Object.values(db)) K[d.name] = d.key;
@@ -5172,6 +5172,42 @@ t('Tante Ool : un +1/+1 ne déclenche pas la perte de vie', () => {
   const plus = mk('+1/+1'), minus = mk('-1/-1');
   if (plus !== 0) return 'un marqueur +1/+1 a fait perdre ' + plus + ' PV';
   return minus === 1 ? true : 'un marqueur -1/-1 n’a pas fait perdre 1 PV (' + minus + ')';
+});
+
+// 357. Lexique : intégrité des données (pas de doublon, catégorie valide, définition présente)
+t('Lexique : 228 termes, sans doublon ni définition vide', () => {
+  const L = MT.LEXICON || [];
+  if (L.length < 200) return 'lexique trop court : ' + L.length;
+  const cats = new Set(['kw', 'action', 'word', 'concept']);
+  const fr = new Set(), en = new Set();
+  for (const e of L) {
+    if (!e[0] || !e[1] || !e[2] || e[2].length < 10) return 'entrée incomplète : ' + JSON.stringify(e);
+    if (!cats.has(e[3])) return 'catégorie inconnue pour ' + e[0] + ' : ' + e[3];
+    if (fr.has(e[0].toLowerCase())) return 'doublon FR : ' + e[0];
+    if (en.has(e[1].toLowerCase())) return 'doublon EN : ' + e[1];
+    fr.add(e[0].toLowerCase()); en.add(e[1].toLowerCase());
+  }
+  return true;
+});
+
+// 358. Détection : Excalibur explique « historique » et Kamiz « connive »
+t('Bulles de mots-clés : Excalibur → historique, Kamiz → connive', () => {
+  const of = (nom) => (MT.LEX_MATCH(db[k(nom)].text || '', db[k(nom)].textFr || '') || []).map((x) => x.fr);
+  const ex = of('Excalibur, Sword of Eden'), ka = of('Kamiz, Obscura Oculus');
+  if (!ex.includes('Historique')) return 'Excalibur ne détecte pas Historique : ' + ex.join(', ');
+  if (!ka.includes('Connive')) return 'Kamiz ne détecte pas Connive : ' + ka.join(', ');
+  if (ex.includes('Blessures')) return 'bruit : une notion générale s’affiche sur Excalibur';
+  return true;
+});
+
+// 359. Homonymes : « first strike » et « The Initiative » ne se confondent pas
+t('Homonyme Initiative : frappe en premier ≠ donjon', () => {
+  const a = (MT.LEX_MATCH('Creatures you control have first strike.', '') || []).map((x) => x.fr);
+  const b = (MT.LEX_MATCH('When you take the initiative, venture into Undercity.', '') || []).map((x) => x.fr);
+  if (!a.includes('Initiative')) return 'first strike non détecté';
+  if (a.some((x) => /Undercity/i.test(x))) return 'first strike affiche le donjon';
+  if (!b.some((x) => /Undercity/i.test(x))) return 'donjon non détecté : ' + b.join(', ');
+  return true;
 });
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);
