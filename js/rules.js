@@ -2741,7 +2741,7 @@
       const gen = parseCost(cost).generic + (opts.x || 0) * parseCost(cost).x + tax + adj;
       for (let j = 1; j <= Math.min(cre.length, gen); j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, cre.slice(0, j)); if (p2.ok) { plan = p2; convoke = cre.slice(0, j); break; } }
     }
-    if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost || '0'}${tax ? ' + taxe de commandant {' + tax + '}' : ''}${adjTxt.length ? ' (modifié ' + adjTxt.join(' ') + ')' : ''}.` };
+    if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost || '0'}${tax ? ' + taxe de commandant {' + tax + '}' : ''}${adjTxt.length ? ' (modifié ' + adjTxt.join(' ') + ')' : ''}.`, cost, adj, tax };
     return { ok: true, plan, tax, via, flashback, adj, way, convoke, delve };
   }
 

@@ -818,7 +818,8 @@
     // Coût affiché = coût RÉEL (réductions d'Excalibur, de l'Ur-Dragon, des médaillons… + taxe de commandant)
     const effCost = (cost) => {
       let adj = 0;
-      try { const chk = R().castCheck(shim(), PID, id, {}); if (chk) adj = (chk.adj || 0) + (chk.tax || 0); } catch (e) {}
+      // force:true → l'aperçu de coût ne dépend pas de la priorité ni de la phase (sinon Excalibur restait à {12} pendant le combat)
+      try { const chk = R().castCheck(shim(), PID, id, { force: true }); if (chk) adj = (chk.adj || 0) + (chk.tax || 0); } catch (e) {}
       if (!adj) return cost;
       const m = String(cost).match(/\{(\d+)\}/);
       if (!m) return adj < 0 ? cost : '{' + adj + '}' + cost;
