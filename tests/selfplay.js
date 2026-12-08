@@ -1,5 +1,7 @@
 
-const fs=require('fs'),path=require('path');const SITE='/root/mtg-table';
+const fs=require('fs'),path=require('path');
+// Racine du projet = dossier parent de tests/ : fonctionne sur Linux comme sur Windows, sans chemin en dur.
+const SITE=path.resolve(__dirname,'..');
 global.window=global;global.self=global;
 global.document={createElement:()=>({style:{},classList:{add(){},remove(){}},setAttribute(){},appendChild(){}}),querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){},body:{appendChild(){},classList:{add(){},remove(){}}}};
 global.location={href:'http://localhost/',search:'',hash:'',reload(){}};global.navigator={userAgent:'node',language:'fr'};
@@ -59,9 +61,25 @@ function play(da,db_,turns){
     bf:{A:s.players.A.zones.battlefield.length,B:s.players.B.zones.battlefield.length},
     life:{A:s.players.A.life,B:s.players.B.life}, poison:{A:s.players.A.poison,B:s.players.B.poison}};
 }
+// Ligne de commande : node tests/selfplay.js [deck A] [deck B] [tours]
+//   sans argument      -> les 25 decks s'affrontent en gauntlet (deck i contre deck i+1)
+//   un deck            -> ce deck contre le suivant de la liste
+//   deux decks         -> ce duel uniquement
+const ARGS=process.argv.slice(2);
+const findDeck=(q)=>{ const s0=String(q).toLowerCase(); return decks.find(d=>String(d.name).toLowerCase()===s0) || decks.find(d=>String(d.name).toLowerCase().startsWith(s0)) || decks.find(d=>String(d.name).toLowerCase().includes(s0)); };
+const TURNS=+(((ARGS.find(a=>/^\d+$/.test(a)))||22));
+let PAIRS;
+if(ARGS.length && findDeck(ARGS[0])){
+  const a=findDeck(ARGS[0]);
+  const b2=ARGS[1]?findDeck(ARGS[1]):null;
+  if(ARGS[1] && !b2){ console.log('Deck introuvable : '+ARGS[1]); console.log('Decks : '+decks.map(d=>d.name).join(' | ')); process.exit(1); }
+  const b=b2||decks[(decks.indexOf(a)+1)%decks.length];
+  PAIRS=[[a,b]];
+  console.log('Duel : '+a.name+' vs '+b.name+' (tours max '+TURNS+')');
+}else if(ARGS.length){ console.log('Deck introuvable : '+ARGS[0]); console.log('Decks : '+decks.map(d=>d.name).join(' | ')); process.exit(1); }
+else PAIRS=decks.map((a,i)=>[a,decks[(i+1)%decks.length]]);
 const out=[];
-for(let i=0;i<decks.length;i++){
-  const a=decks[i], b=decks[(i+1)%decks.length];
+for(const [a,b] of PAIRS){
   let r; try{ r=play(a,b,22); }catch(e){ r={errs:[{err:'CRASH: '+e.message}],manual:[],casts:0}; }
   out.push({deck:a.name,author:a.author,vs:b.name,...r});
   console.log((r.errs.length?'ERR ':'ok  ')+a.name.slice(0,38)+' | sorts:'+r.casts+' tours:'+r.turn+' | erreurs:'+r.errs.length+' | ✋:'+(r.manual||[]).length+' | '+(r.life?('PV A/B '+r.life.A+'/'+r.life.B):'CRASH')+(r.errs[0]?(' | 1re: '+String(r.errs[0].err).slice(0,90)):''));
