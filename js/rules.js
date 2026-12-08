@@ -272,9 +272,9 @@
   function fgParams(line) { const p = {}; for (const part of line.split('|')) { const m = part.match(/^\s*([A-Za-z]+)\$\s?(.*?)\s*$/); if (m) p[m[1]] = m[2]; } return p; }
   // Un filtre « Creature.Other+YouCtrl,Artifact.YouCtrl » / « You » / « Player.Opponent » est-il compris ?
   // « +inRealZoneBattlefield » (carte réelle, pas un jeton-copie) : sans effet ici, on l'ignore
-  const fgReal = (x) => String(x).replace(/\+inRealZoneBattlefield/g, '');
+  const fgReal = (x) => String(x).replace(/\+inRealZoneBattlefield/g, '').replace(/;/g, ','); // « A;B » = A ou B
   function fgKnown(spec) {
-    return String(spec).split(',').every((alt) => {
+    return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (/^(You|Opponent|Player)$/.test(ty)) return rest.every((x) => /^(You|Opponent)$/.test(x));
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
@@ -282,7 +282,7 @@
   }
   // Un objet (carte ou {pid}) correspond-il au filtre, vu depuis la carte src ?
   function fgValid(s, src, spec, o) {
-    return String(spec).split(',').some((alt) => {
+    return String(fgReal(spec)).split(',').some((alt) => {
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       // « Aura.AttachedTo Creature.EnchantedBy » : le filtre passé à AttachedTo garde ses propres
       // qualificatifs (sinon le découpage sur « . » casse la propriété en deux)
@@ -3560,7 +3560,7 @@
     Draw: ['NumCards', 'NumCardsDesc'], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum', 'Placer', 'RememberPut'],
-    Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
+    Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed'],
     ChangeZone: ['OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
@@ -3933,7 +3933,9 @@
     const seen = new Set(); if (!fgNode(sc, ref)) return 'noeud ' + ref;
     for (let p = fgNode(sc, ref); p; p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
       if (seen.has(p) || seen.size > 12) return 'r0'; seen.add(p);
-      if (p.Cost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      const sacCost = /^Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(p.Cost || '');
+      if (sacCost && !fgKnown(sacCost[2])) return 'cout ' + api0(p); // filtre de sacrifice inconnu
+      if (p.Cost && !sacCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -4165,6 +4167,16 @@
       ctx.ok = false;
       // « you may pay N life / any amount of life. If you do, … » : coût payé à la résolution d'une capacité déclenchée (Necrodominance, Niv-Mizzet, Ghost Counsel)
       if (p.Cost && !(/^A#/.test(ref) && name === ref) && ctx.cpaid !== name) {
+        const sacC = /^Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(p.Cost);
+        if (sacC) { // « you may sacrifice … If you do » (Gut, Khan) : payer, c'est choisir
+          const nSac = +sacC[1];
+          const cands = bfCards(s).filter((cc) => cc && cc.ctrl === ctrl && fgValid(s, me, sacC[2], { card: cc }) && !fgStat(s, 'CantSacrifice', { card: cc }));
+          if (cands.length < nSac) return; // rien à sacrifier : la capacité ne fait rien
+          const dsc = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
+          addAsk(s, ctrl, `${St().cardName(s, me)} : ${sacC[3] || 'sacrifier ' + nSac + ' permanent(s)'} ? (« ${dsc} »)`,
+            { op: 'fgSacCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, sac: sacC[2], nSac, done: 0 }, it.key);
+          return;
+        }
         const lc = /^PayLife<(\w+)>$/.exec(p.Cost); const P = s.players[ctrl]; if (!P) return;
         const desc = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140); const o0 = { op: 'fgCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti };
         if (!lc) { const cost = '{' + p.Cost + '}'; if (/^\d+$/.test(p.Cost) && planPay(s, ctrl, cost, 0, 0).ok) addAsk(s, ctrl, `${St().cardName(s, me)} : payer ${cost} ? (« ${desc} »)`, Object.assign(o0, { cost }), it.key); return; }
@@ -4348,6 +4360,10 @@
           if (p.AttachedTo) { // jeton-aura : il arrive attaché à la cible (« AttachedTo$ Targeted »)
             const h = (defd(p.AttachedTo)[0] || {}); const hid = h.card ? h.card.id : h.id;
             if (hid) for (const id of made) s.cards[id].attachedTo = hid;
+          }
+          if (p.TokenAttacking === 'True' && s.combat) { // « tapped and attacking » (Gut) : il attaque le même défenseur
+            const def = it.ctxPid || Object.values(s.combat.attackers || {})[0] || null;
+            for (const id of made) { s.cards[id].tapped = true; if (def && s.players[def]) s.combat.attackers[id] = def; }
           }
           if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
           if (p.PumpKeywords) for (const id of made) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase());
@@ -9035,6 +9051,21 @@
       if (o.rest) applyEffects(s, sub, o.rest, o.srcId ? s.cards[o.srcId] : null);
       return true;
     }
+    if (o.op === 'fgSacPick') {
+      const c0 = s.cards[value]; if (!c0 || zoneOf(s, value) !== 'battlefield') return false;
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it);
+      St().moveCard(s, c0.ctrl, c0.id, { zone: 'graveyard' }, true);
+      L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 (§1).`, [c0.key, ch.key]);
+      fire(s, 'F:Sacrificed', { pid: c0.ctrl, card: c0 });
+      const done = (o.done || 0) + 1;
+      if (fe && done < (o.nSac || 1)) {
+        const cands = bfCards(s).filter((cc) => cc && cc.ctrl === ch.pid && fgValid(s, me, o.sac, { card: cc })).map((cc) => cc.id);
+        if (cands.length) { const nm2 = (id) => (s.db[(s.cards[id] || {}).key] || {}).nameFr || (s.db[(s.cards[id] || {}).key] || {}).name || id;
+          addPick(s, ch.pid, `§0 : quel autre permanent sacrifier ?`, cands, Object.assign({}, o, { done }), ch.key, cands.length, cands.map(nm2)); return true; }
+      }
+      if (fe) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
+      return true;
+    }
     if (o.op === 'fgCost') {
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
       const n = parseInt(value, 10) || 0; const P = s.players[ch.pid];
@@ -9532,6 +9563,15 @@
       L(s, o.payer, `${pn(s, o.payer)} ${paid ? 'paie' : 'ne paie pas'} ${o.life ? o.life + ' PV' : o.disc ? 'la défausse de ' + o.disc + ' carte(s)' : o.cost}${paid ? ' : l’effet de §0 n’a pas lieu' : ''}.`, [ch.key], o.life ? 'life' : undefined);
       if (!paid) { forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, unl: o.ref, ok: true }); return; }
       const nx = (fgNode(fe.sc, o.ref) || {}).SubAbility; if (nx) forgeRun(s, o.it, fe.sc, nx, { me, src: me, lki: o.lki || [], ti: (o.ti || 0) + o.nT });
+      return;
+    }
+    if (o.op === 'fgSacCost') { // « you may sacrifice … If you do » (Gut, Khan)
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
+      if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} ne sacrifie rien (§0).`, [ch.key]); return; }
+      const cands = bfCards(s).filter((cc) => cc && cc.ctrl === ch.pid && fgValid(s, me, o.sac, { card: cc }) && !fgStat(s, 'CantSacrifice', { card: cc })).map((cc) => cc.id);
+      if (!cands.length) { L(s, ch.pid, `Rien à sacrifier pour §0.`, [ch.key]); return; }
+      const nm = (id) => (s.db[(s.cards[id] || {}).key] || {}).nameFr || (s.db[(s.cards[id] || {}).key] || {}).name || id;
+      addPick(s, ch.pid, `§0 : quel permanent sacrifier ?`, cands, { op: 'fgSacPick', it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti, sac: o.sac, nSac: o.nSac, done: o.done || 0 }, ch.key, cands.length, cands.map(nm));
       return;
     }
     if (o.op === 'fgCost') {

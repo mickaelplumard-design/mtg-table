@@ -5313,5 +5313,44 @@ t('Careful Cultivation : Channel crée un Humain moine 1/1 avec capacité de man
   return s.players.A.zones.hand.length === 0 ? true : 'la carte est restée en main';
 });
 
+// 366. Sacrifice comme coût à la résolution : Khan (les deux branches)
+t('Khan : sacrifier une créature pour piocher deux cartes (coût Sac<1/…>)', () => {
+  const run = (yes) => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'library');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const khan = H.add(s, 'A', k('Khan, Vengeful Heart'), 'hand');
+    const h0 = s.players.A.zones.hand.length;
+    MT.Rules.action(s, 'A', { type: 'cast', id: khan, free: true });
+    H.yes = yes; H.resolve(s, 40); H.yes = true;
+    return { main: s.players.A.zones.hand.length - h0, bear: s.players.A.zones.battlefield.includes(bear), gy: s.players.A.zones.graveyard.length };
+  };
+  const oui = run(true);
+  if (oui.bear) return 'la créature n’a pas été sacrifiée';
+  if (oui.main !== 1) return 'pioche : ' + oui.main + ' carte(s) nette(s) au lieu de 1 (jouer Khan −1, piocher 2)';
+  if (oui.gy !== 1) return 'cimetière : ' + oui.gy;
+  const non = run(false);
+  if (!non.bear) return 'refus : la créature a quand même été sacrifiée';
+  if (non.main !== -1) return 'refus : ' + non.main + ' (attendu −1, la carte jouée seulement)';
+  return true;
+});
+
+// 367. Gut : le jeton arrive engagé et attaquant, la créature est sacrifiée
+t('Gut : sacrifice puis jeton 4/1 engagé et attaquant', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const gut = H.add(s, 'A', k('Gut, True Soul Zealot'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: { [gut]: 'B' }, blockers: {}, extra: {} };
+  MT.Rules._fg.fire(s, 'F:AttackersDeclared', { pid: 'A', ids: [gut] });
+  H.resolve(s, 40);
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.token);
+  if (!tok) return 'aucun jeton créé';
+  const v = MT.Rules.pt(s, tok);
+  if (v.p !== 4 || v.t !== 1) return 'P/T ' + v.p + '/' + v.t + ' (attendu 4/1)';
+  if (!tok.tapped) return 'le jeton devrait arriver engagé';
+  if (!(s.combat && s.combat.attackers[tok.id])) return 'le jeton devrait être attaquant';
+  return s.players.A.zones.battlefield.includes(bear) ? 'la créature n’a pas été sacrifiée' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
