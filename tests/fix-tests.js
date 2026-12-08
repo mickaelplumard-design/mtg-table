@@ -4955,5 +4955,22 @@ t('The Master of Lake-town : pioche par cimetière à 7+ cartes', () => {
   return got === 1 ? true : got + ' carte(s) piochée(s) au lieu de 1';
 });
 
+// 346. Lord Windgrace : l'ultime détruit les permanents non-terrain choisis, pas les terrains
+t('Lord Windgrace : six cibles non-terrain, les terrains sont épargnés', () => {
+  const s = H.game(db); H.yes = true; s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const lw = H.add(s, 'A', k('Lord Windgrace'), 'battlefield'); s.cards[lw].counters = { loyauté: 11 };
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'), b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const f1 = H.add(s, 'B', k('Forest'), 'battlefield');
+  MT.Rules.action(s, 'A', { type: 'activate', id: lw, idx: 2 }, 'A');
+  const it = (s.stack || []).find((x) => x.srcId === lw);
+  if (it && it.sid) MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: b1 }, { id: b2 }, { id: f1 }] }, 'A');
+  H.resolve(s);
+  const bz = s.players.B.zones.battlefield;
+  if (bz.includes(b1) || bz.includes(b2)) return 'une créature visée a survécu';
+  if (!bz.includes(f1)) return 'le terrain a été détruit alors qu’il n’est pas une cible légale';
+  const cats = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token).length;
+  return cats === 6 ? true : cats + ' jeton(s) au lieu de 6';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -6901,6 +6901,13 @@
         }
         L(s, ctrl, `${k} artefact(s)/enchantement(s) détruit(s).`, []);
       }],
+      // « destroy up to six target nonland permanents » (Lord Windgrace)
+      [/^destroy up to (NW) target nonland permanents?\.?$/, (m) => {
+        const n = N(m[1], it); let k = 0;
+        for (const t of (it.targets || [])) { if (k >= n) break; const c = t.id && s.cards[t.id];
+          if (c && zoneOf(s, c.id) === 'battlefield' && !/Land/i.test(info(s.db, c).type || '')) { destroy(s, c.id, ctrl); k++; } }
+        L(s, ctrl, `${k} permanent(s) non-terrain détruit(s).`, []);
+      }],
       // Infestation de nuisibles : « create twice X 1/1 … tokens »
       [/^(?:you )?create twice x (\d+)\/(\d+) ([a-z and]+?) creature tokens?(?: with (.+?))?$/, (m) => {
         const n = 2 * (it.x || 0); if (!n) return;

@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1866,
+  "okInDecks": 1867,
   "pct": 98,
   "uniq": 1220,
-  "uniqOk": 1181,
-  "pctUniq": 96.8,
-  "issues": 70
+  "uniqOk": 1182,
+  "pctUniq": 96.9,
+  "issues": 69
  },
  "decks": [
   {
@@ -442,15 +442,7 @@
   {
    "commander": "Coquefoyer, la Semence de monde",
    "cards": 90,
-   "probs": [
-    {
-     "name": "Lord Windgrace",
-     "n": 1,
-     "bad": [
-      "M [capacité] destroy up to six target nonland permanents"
-     ]
-    }
-   ]
+   "probs": []
   }
  ]
 }

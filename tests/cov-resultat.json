@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1866,
+  "okInDecks": 1867,
   "pct": 98,
   "uniq": 1220,
-  "uniqOk": 1181,
-  "pctUniq": 96.8,
-  "issues": 70
+  "uniqOk": 1182,
+  "pctUniq": 96.9,
+  "issues": 69
  },
  "list": [
   {
@@ -492,13 +492,6 @@
    "cards": "Gut, True Soul Zealot",
    "nCards": 1,
    "ex": "M [déclencheur] sacrifice another creature or an artifact"
-  },
-  {
-   "k": "M [capacité] destroy up to N target nonland permanents",
-   "decks": 1,
-   "cards": "Lord Windgrace",
-   "nCards": 1,
-   "ex": "M [capacité] destroy up to six target nonland permanents"
   }
  ]
 }

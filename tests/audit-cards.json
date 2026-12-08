@@ -394,15 +394,5 @@
   "meca": false,
   "stat": false,
   "ex": "M [déclencheur] sacrifice another creature or an artifact"
- },
- {
-  "deck": "Coquefoyer, la Semence de monde",
-  "name": "Lord Windgrace",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [capacité] destroy up to six target nonland permanents"
  }
 ]
