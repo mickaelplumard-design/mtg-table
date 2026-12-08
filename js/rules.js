@@ -1735,6 +1735,11 @@
     for (const k in c.counters || {}) { const m = /^([+-]\d+)\/([+-]\d+)$/.exec(k); if (m && k !== '+1/+1' && k !== '-1/-1') { p += +m[1] * c.counters[k]; t += +m[2] * c.counters[k]; } } // +2/+1, +1/+2, +1/+0…
     for (const m of (c.mods || []).concat(c.lmods || [])) { p += m.p || 0; t += m.t || 0; }
     p += f.p; t += f.t;
+    // Daxos the Returned : « this creature's power and toughness are each equal to the number of
+    // experience counters you have » (caractéristique définissante du jeton Esprit)
+    if (/power and toughness are each equal to the number of experience counters you have/i.test(i.text || '')) {
+      const xp = ((s.players[c.ctrl] || {}).pc || {}).xp || 0; p = xp; t = xp;
+    }
     // Omnath, Locus of the Void : « CARDNAME gets +1/+1 for each unspent mana you have » (pas de script Forge)
     if (/gets \+1\/\+1 for each unspent mana you have/i.test(i.text || '')) {
       const pool = (s.players[c.ctrl] || {}).pool || {};
@@ -3463,7 +3468,7 @@
     const name = words ? words.replace(/\b\w/g, (m) => m.toUpperCase()) : 'Jeton';
     const CL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
     const colors = (desc.toLowerCase().match(/\b(white|blue|black|red|green)\b/g) || []).map((x) => CL[x]).join('') || (/colorless/i.test(desc) ? 'c' : '');
-    return { key: 'tok:gen:' + (p + '/' + t + ' ' + desc + ' ' + (extra || '')).toLowerCase(), name, nameFr: name, colors, type: (/\bartifact\b/i.test(desc) ? 'Token Artifact Creature — ' : 'Token Creature — ') + name, typeFr: (/\bartifact\b/i.test(desc) ? 'Jeton créature artefact — ' : 'Jeton créature — ') + name, text: extra ? extra.replace(/^with /, '').replace(/^./, (m) => m.toUpperCase()) : '', power: String(p), toughness: String(t), img: null };
+    return { key: 'tok:gen:' + (p + '/' + t + ' ' + desc + ' ' + (extra || '')).toLowerCase(), name, nameFr: name, colors, type: (/\bartifact\b/i.test(desc) ? 'Token Artifact Creature — ' : 'Token Creature — ') + name, typeFr: (/\bartifact\b/i.test(desc) ? 'Jeton créature artefact — ' : 'Jeton créature — ') + name, text: extra ? extra.replace(/^with /i, '').replace(/^["“'«]\s*|\s*["”'»]$/g, '').replace(/^./, (m) => m.toUpperCase()) : '', power: String(p), toughness: String(t), img: null };
   }
   const TOKFR = { food: 'jeton Nourriture', treasure: 'jeton Trésor', clue: 'jeton Indice', blood: 'jeton Sang' };
   const NAMED_TOKENS = {
@@ -3834,6 +3839,13 @@
   // Jetons nommés définis par un script Forge (TokenScript$ <nom>) : le jeton n'est pas décrit par
   // la chaîne « w_1_1_soldier » mais par un nom seul. On les déclare ici, texte compris.
   const FG_NAMED_TOKENS = {
+    // Careful Cultivation (Channel) : 1/1 vert Humain moine avec « {T} : ajoutez {G} »
+    g_1_1_human_monk_g: { name: 'Human Monk', nameFr: 'Humain moine', colors: 'G', power: '1', toughness: '1',
+      type: 'Token Creature — Human Monk', typeFr: 'Jeton créature — humain moine', text: '{T}: Add {G}.' },
+    // Daxos the Returned : esprit enchantement blanc et noir, force/endurance = marqueurs expérience
+    wb_x_x_e_spirit_experience: { name: 'Spirit', nameFr: 'Esprit', colors: 'WB', power: '0', toughness: '0',
+      type: 'Token Enchantment Creature — Spirit', typeFr: 'Jeton enchantement créature — esprit',
+      text: "CARDNAME's power and toughness are each equal to the number of experience counters you have." },
     // Mutagen (TMNT) : artefact incolore, {1}{T} sacrifiable pour un marqueur +1/+1
     c_a_mutagen_sac: { name: 'Mutagen', nameFr: 'Mutagène', colors: 'C', type: 'Token Artifact', typeFr: 'Jeton artefact',
       text: '{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery.' },

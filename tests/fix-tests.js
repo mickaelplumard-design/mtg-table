@@ -5277,5 +5277,41 @@ t('Bounty Board : créature à marqueur prime morte → adversaire pioche et gag
   return s.players.B.zones.hand.length === hand0 + 1 ? true : 'main de B : ' + s.players.B.zones.hand.length;
 });
 
+// 364. Daxos : le jeton Esprit a une force/endurance égale aux marqueurs expérience
+t('Daxos : jeton Esprit X/X selon les marqueurs expérience', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.players.A.pool = { C: 3, W: 2, B: 2 };
+  const dax = H.add(s, 'A', k('Daxos the Returned'), 'battlefield');
+  s.players.A.pc = { xp: 2 };
+  const ai = MT.Rules.info(db, s.cards[dax]).acts.findIndex((a) => a && /token/i.test(String(a.effect)));
+  if (ai < 0) return 'capacité de jeton introuvable';
+  MT.Rules.action(s, 'A', { type: 'activate', id: dax, idx: ai });
+  H.resolve(s, 20);
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.token);
+  if (!tok) return 'aucun jeton créé';
+  const v = MT.Rules.pt(s, tok);
+  if (v.p !== 2 || v.t !== 2) return 'P/T ' + v.p + '/' + v.t + ' (attendu 2/2 avec 2 marqueurs)';
+  s.players.A.pc.xp = 4; const v2 = MT.Rules.pt(s, tok);
+  return v2.p === 4 && v2.t === 4 ? true : 'P/T après 4 marqueurs : ' + v2.p + '/' + v2.t;
+});
+
+// 365. Careful Cultivation : Channel depuis la main → jeton 1/1 avec « {T}: Add {G}. »
+t('Careful Cultivation : Channel crée un Humain moine 1/1 avec capacité de mana', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.players.A.pool = { C: 2, G: 2 };
+  const cc = H.add(s, 'A', k('Careful Cultivation'), 'hand');
+  const ai = MT.Rules.info(db, s.cards[cc]).acts.findIndex((a) => /token/i.test(String(a.effect)));
+  if (ai < 0) return 'capacité Channel introuvable';
+  MT.Rules.action(s, 'A', { type: 'activate', id: cc, idx: ai });
+  H.resolve(s, 20);
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.token);
+  if (!tok) return 'aucun jeton créé';
+  const v = MT.Rules.pt(s, tok);
+  if (v.p !== 1 || v.t !== 1) return 'P/T ' + v.p + '/' + v.t + ' (attendu 1/1)';
+  const acts = MT.Rules.info(s.db, tok).acts || [];
+  if (!acts.some((a) => /Add \{G\}/i.test(String(a.effect)))) return 'le jeton n’a pas de capacité « {T}: Add {G} »';
+  return s.players.A.zones.hand.length === 0 ? true : 'la carte est restée en main';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
