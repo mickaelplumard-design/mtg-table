@@ -962,3 +962,18 @@ button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
 
 #deckPanel .deck-list li .dcmd, .deck-list li .dcmd { min-height: 0; height: 30px; }
 #playerList .pcmd { min-height: 0; height: 30px; }
+
+/* Bordures identiques : le bloc Parties en cours reprend celle des Statistiques */
+#room #roomsBox { border-top: 1px solid #2c333d; }
+/* « Bibliothèque » alignée sur le bord des lignes de decks */
+#deckPanel .panel-head h3 { margin-left: 2px; }
+/* Lignes de decks à la hauteur de la ligne du joueur (référence) */
+.deck-list li { height: 48px; padding: 8px 8px; }
+.rooms-list li { min-height: 48px; }
+
+.player-list li { min-height: 48px; }
+
+/* Lignes de decks compactes : deux lignes de texte qui tiennent dans 48 px */
+.deck-list li { padding: 6px 8px; }
+.deck-list li .dname { font-size: 13px; line-height: 1.15; }
+.deck-list li .by { font-size: 11px; line-height: 1.15; }
