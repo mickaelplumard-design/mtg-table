@@ -658,7 +658,7 @@
     const who = selEl.value;
     const inUse = {}; if (V) for (const pid of V.order) { const p = V.players[pid]; if (p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push(p.name); }
     const list = all.filter((d) => (who === 'all' || (who === 'mine' ? isMine(d) : norm(pubN(d.author)) === who.slice(2))) && (!q || norm(d.name).includes(q) || norm(d.author).includes(q)))
-      .sort((a, b) => (b.id === sel) - (a.id === sel) || isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
+      .sort((a, b) => isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
 
     // 🎲 Deck au hasard parmi ceux du filtre choisi (Mes decks, Tous, Decks de …)
     if (!$('#deckRand')) {
