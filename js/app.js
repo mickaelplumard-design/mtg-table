@@ -2199,15 +2199,26 @@
     // ou une face verso plus petite que l'original se lit comme un défaut d'affichage.
     const im = zoomEl.querySelector('img'), zt = zoomEl.querySelector('.ztext');
     const w = Math.round((im && im.getBoundingClientRect().width) || (zt && zt.getBoundingClientRect().width) || 300);
-    // Plusieurs cartes attachées : elles se partagent la largeur (sinon la pile dépasserait l'écran)
-    const za = zoomCopyEl.querySelectorAll('img'); const zn = Math.max(1, za.length);
-    const zw = zn > 1 ? Math.max(110, Math.round(w / zn)) : w;
-    zoomCopyEl.style.width = (zn > 1 ? zw : w) + 'px';
-    za.forEach((x) => { x.style.width = zw + 'px'; x.style.height = 'auto'; });
+    const grp = zoomCopyEl.querySelector('.zatt');
+    if (grp) {
+      // Équipements / auras : toutes visibles, 2 par colonne, les colonnes en plus partent vers la gauche
+      const n = grp.querySelectorAll('img').length;
+      const cols = Math.max(1, Math.ceil(n / 2));
+      const thumb = n === 1 ? w : Math.max(110, Math.round(w * 0.72));
+      zoomCopyEl.style.width = 'auto';
+      grp.style.gridTemplateColumns = `repeat(${cols}, ${thumb}px)`;
+      grp.querySelectorAll('img').forEach((x) => { x.style.width = thumb + 'px'; x.style.height = 'auto'; });
+    } else {
+      // Face verso / copie : même largeur que la carte zoomée
+      const za = zoomCopyEl.querySelectorAll('img');
+      zoomCopyEl.style.width = w + 'px';
+      za.forEach((x) => { x.style.width = w + 'px'; x.style.height = 'auto'; });
+    }
     const r = zoomEl.getBoundingClientRect();
+    const cw = Math.max(zoomCopyEl.offsetWidth || 0, grp ? 0 : w);
     const h = zoomCopyEl.offsetHeight || Math.round(w * 1.396);
-    let left = r.left - w - 12;
-    if (left < 8) left = Math.min(innerWidth - w - 8, r.right + 12);
+    let left = r.left - cw - 12;
+    if (left < 8) left = Math.min(innerWidth - cw - 8, r.right + 12);
     zoomCopyEl.style.left = Math.max(8, left) + 'px';
     zoomCopyEl.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.top)) + 'px';
   }
@@ -2320,14 +2331,15 @@
     // Créature équipée ou enchantée : les cartes attachées partent dans le panneau de gauche (comme une face verso)
     if (!copyHtml) { const c = V && V.cards && V.cards[card.dataset.id];
       if (c && c.id) {
-        const att = Object.values(V.cards).filter((o) => o && o.attachedTo === c.id && !o.hidden && !o.faceDown);
+        const att = Object.values(V.cards).filter((o) => o && o.attachedTo === c.id && !o.hidden && !o.faceDown)
+          .sort((a, b) => (a.attZ || 99) - (b.attZ || 99)); // même ordre que l'empilement sur le plateau
         if (att.length) {
           const arts0 = LS.get('mt.arts', {});
           const many = att.length > 1;
-          copyHtml = `<div class="muted">${many ? '⚔ Équipements / auras' : '⚔ Équipement / aura'}</div>` + att.slice(0, 3).map((o) => {
+          copyHtml = `<div class="muted">${many ? '⚔ Équipements / auras' : '⚔ Équipement / aura'}</div><div class="zatt">` + att.map((o) => {
             const d0 = DB[o.key] || {}; const a0 = arts0[o.key] || {}; const im = a0.img || d0.img || '';
             return (im ? `<img src="${esc(im)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(cname(o.key))}</div></div>`);
-          }).join('');
+          }).join('') + `</div>`;
         }
       }
     }

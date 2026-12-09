@@ -107,6 +107,10 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 #arrows path.atk { stroke: #ff5a4f; }
 #arrows path.blk { stroke: #4fa8ff; }
 @keyframes dashMove { to { stroke-dashoffset: -16; } }
+/* Aperçu : équipements / auras de la créature survolée (2 par colonne, colonnes vers la gauche) */
+#zoomCopy .zatt { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); gap: 6px;
+  justify-content: center; align-items: start; }
+#zoomCopy .zatt img { border-radius: 6px; box-shadow: 0 4px 14px #000a; display: block; }
 #zoomCopy { position: fixed; z-index: 3000; pointer-events: none; width: 300px; background: transparent; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
 #zoomCopy img { display: block; width: 300px; border-radius: 14px; box-shadow: 0 10px 40px #000c; }
 #zoomCopy .muted, #zoomCopy .pname { display: table; background: #0d1117ee; border: 1px solid #ffffff33; border-radius: 8px; padding: 2px 8px; font-size: 12px; margin: 4px auto 0; }
