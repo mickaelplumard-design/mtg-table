@@ -1092,6 +1092,9 @@
       }
       if ((m = l.match(/^Creatures you control(?: with (\w+))? can attack as though they didn't have defender$/i))) { out.push({ scope: 'you', withKw: m[1] ? m[1].toLowerCase() : null, p: 0, t: 0, kw: ['attackDef'] }); continue; }
       if ((m = l.match(/^Each (legendary|token) creature you control gets ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', sub: m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(), p: +m[2], t: +m[3], kw: [] }); continue; }
+      if (/^(?:prevent all combat damage that would be dealt to and dealt by CARDNAME|prevent all combat damage that would be dealt to or dealt by CARDNAME)$/i.test(l)) { out.push({ scope: 'self', fogSelf: true, p: 0, t: 0, kw: [] }); continue; } // Fog Bank
+      if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) { out.push({ scope: 'you', fogCre: true, p: 0, t: 0, kw: [] }); continue; } // Statecraft
+      if ((m = l.match(/^creatures with power (\d+) or less can['\u2019]t attack you(?: or planeswalkers you control)?$/i))) { out.push({ scope: 'self', noAtkPow: +m[1], p: 0, t: 0, kw: [] }); continue; } // Reverence
       if (/^if a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards$/i.test(l)) { out.push({ scope: 'self', dmgToMill: true, p: 0, t: 0, kw: [] }); continue; } // The Mindskinner
       if ((m = l.match(/^(?:CARDNAME|this [a-z]+)['\u2019]s power and toughness are each equal to the number of cards exiled with it$/i))) { out.push({ scope: 'self', cdaExile: true, p: 0, t: 0, kw: [] }); continue; } // Unlicensed Hearse
       if ((m = l.match(/^creatures with no abilities get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'all', noAb: true, p: +m[1], t: +m[2], kw: [] }); continue; } // Muraganda Petroglyphs
@@ -1777,6 +1780,14 @@
     return true;
   }
   // Jasmine Boreal : les créatures sans capacités ne peuvent pas être bloquées par des créatures qui en ont
+  // Fog Bank / Statecraft : blessures de combat prévenues (subies et infligées)
+  function combatFog(s, c) {
+    if (!c || !c.key) return false;
+    const st = (info(s.db, c) || {}).statics || [];
+    if (st.some((x) => x.fogSelf)) return true;
+    if (!isCreature(s.db, c)) return false;
+    return bfCards(s).some((o) => o.ctrl === c.ctrl && ((info(s.db, o) || {}).statics || []).some((x) => x.fogCre));
+  }
   function noAbBar(s, at, b) {
     if (!hasNoAbilities(s, at) || hasNoAbilities(s, b)) return false;
     for (const o of bfCards(s)) {
@@ -3439,6 +3450,10 @@
       }
     }
     const n0 = n; const prev = () => { fire(s, 'F:DamagePreventedOnce', { card: src, other: tgt.id ? s.cards[tgt.id] : null, pid: tgt.pid || null, dmg: n0 }); return 0; };
+    if (combat && (combatFog(s, tgt.id ? s.cards[tgt.id] : null) || combatFog(s, src))) {
+      L(s, srcCtrl, `🛡 Blessures de combat prévenues (${(tgt.id && s.cards[tgt.id] ? pn(s, s.cards[tgt.id].ctrl) : pn(s, tgt.pid))}).`, []);
+      return prev();
+    }
     if (!tgt.redir && src) { // 614.9 : redirection (une fois par événement)
       const tv = tgt.pid ? { pid: tgt.pid } : { card: s.cards[tgt.id] };
       for (const [o, p, r] of fgRepls(s, 'dmgRedir')) {
@@ -11458,6 +11473,10 @@
         if (enchAuraNoAtk(s, c, a.def)) { warn(s, pid, '§0 est enchantée par une aura de ce joueur (Eriette) : elle ne peut pas l’attaquer.', [c.key]); return true; }
         if (c.counters && c.counters.vow && c.vowBy && a.def === c.vowBy) { warn(s, pid, '§0 a un marqueur « vow » : elle ne peut pas attaquer ce joueur (Promise of Loyalty).', [c.key]); return true; }
         if (a.def && a.def === c.owner && info(s.db, c).rmods.some((mm) => mm.k === 'noAtkOwner')) { warn(s, pid, '§0 ne peut pas attaquer son propriétaire.', [c.key]); return true; }
+        if (a.def && s.players[a.def]) { // Reverence : « créatures de force N ou moins ne peuvent pas t'attaquer »
+          const lims = bfCards(s).filter((o) => o.ctrl === a.def).map((o) => ((info(s.db, o) || {}).statics || []).find((x) => x.noAtkPow)).filter(Boolean).map((x) => x.noAtkPow);
+          if (lims.length && pt(s, c).p <= Math.min.apply(null, lims)) { warn(s, pid, '§0 a une force trop faible pour attaquer ce joueur (force ≤ ' + Math.min.apply(null, lims) + ').', [c.key]); return true; }
+        }
         if (!canAttack(s, c)) { warn(s, pid, '§0 ne peut pas attaquer (engagé·e, mal d’invocation ou défenseur).', [c.key]); return true; }
         let def = a.def && s.players[a.def] && a.def !== pid ? a.def : null;
         if (a.def && /^pw:/.test(a.def)) {

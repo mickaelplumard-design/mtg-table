@@ -6329,5 +6329,56 @@ t('Meule : Terisian, Hope, Riverchurn, Mindskinner', () => {
   return true;
 });
 
+// 413. Prévention des blessures de combat (Fog Bank, Statecraft) et restriction d'attaque (Reverence)
+t('Combat : Fog Bank, Statecraft, Reverence', () => {
+  const dbF = Object.assign({}, db, {
+    fogb: { key: 'fogb', name: 'Fog Bank', type: 'Creature — Wall', power: '0', toughness: '2', cmc: 2,
+      text: 'Defender, flying\nPrevent all combat damage that would be dealt to and dealt by Fog Bank.' },
+    state: { key: 'state', name: 'Statecraft', type: 'Enchantment', cmc: 3,
+      text: 'Prevent all combat damage that would be dealt to and dealt by creatures you control.' },
+    rev: { key: 'rev', name: 'Reverence', type: 'Enchantment', cmc: 4, text: "Creatures with power 2 or less can't attack you." },
+    van2: { key: 'van2', name: 'Craw Wurm', type: 'Creature — Wurm', power: '6', toughness: '4', cmc: 6, text: '' },
+    sm: { key: 'sm', name: 'Elite Vanguard', type: 'Creature — Human Soldier', power: '2', toughness: '1', cmc: 1, text: '' }
+  });
+  const s = H.game(dbF); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  const worm = H.add(s, 'A', 'van2', 'battlefield');
+  const fog = H.add(s, 'B', 'fogb', 'battlefield');
+  // Fog Bank : ni elle ne blesse, ni elle n'est blessée
+  MT.Rules.dealDamage(s, s.cards[worm], 'A', { id: fog }, 5, true);
+  if ((s.cards[fog].damage || 0) !== 0) return 'Fog Bank blessée : ' + s.cards[fog].damage;
+  // témoin : sans la statique, la même blessure passe (Statecraft pas encore en jeu)
+  const worm2 = H.add(s, 'A', 'van2', 'battlefield');
+  const plain = H.add(s, 'B', 'van2', 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[worm2], 'A', { id: plain }, 5, true);
+  if ((s.cards[plain].damage || 0) !== 5) return 'témoin : une créature sans Fog Bank devrait prendre 5 (pris ' + (s.cards[plain].damage || 0) + ')';
+  // Fog Bank qui attaque : elle n'inflige rien
+  const lifeA0 = s.players.A.life || 0;
+  MT.Rules.dealDamage(s, s.cards[fog], 'B', { pid: 'A' }, 3, true);
+  if ((s.players.A.life || 0) !== lifeA0) return 'Fog Bank a infligé des blessures (' + lifeA0 + ' → ' + s.players.A.life + ')';
+  // Statecraft (contrôlé par B) : les créatures de B ne blessent plus et ne sont plus blessées
+  const st = H.add(s, 'B', 'state', 'battlefield');
+  const creB = H.add(s, 'B', 'van2', 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[worm], 'A', { id: creB }, 4, true);
+  if ((s.cards[creB].damage || 0) !== 0) return 'Statecraft : la créature de B a subi ' + s.cards[creB].damage + ' blessure(s)';
+  const lifeA1 = s.players.A.life || 0;
+  MT.Rules.dealDamage(s, s.cards[creB], 'B', { pid: 'A' }, 4, true);
+  if ((s.players.A.life || 0) !== lifeA1) return 'Statecraft : la créature de B a infligé des blessures (' + lifeA1 + ' → ' + s.players.A.life + ')';
+  // … mais une créature de A n'est pas protégée par le Statecraft de B
+  const creA = H.add(s, 'A', 'van2', 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[worm], 'A', { id: creA }, 4, true);
+  if ((s.cards[creA].damage || 0) !== 4) return 'Statecraft protège à tort les créatures de A (' + s.cards[creA].damage + ')';
+  // Reverence : une 2/2 ne peut pas attaquer son porteur, une 6/4 oui
+  const rev = H.add(s, 'B', 'rev', 'battlefield');
+  const small = H.add(s, 'A', 'sm', 'battlefield'); s.cards[small].sick = false;
+  const big = H.add(s, 'A', 'van2', 'battlefield'); s.cards[big].sick = false;
+  s.turn.step = 'attackers'; s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, pending: [], declared: false };
+  MT.Rules.action(s, 'A', { type: 'attack', id: small, def: 'B' });
+  if (s.combat.attackers[small]) return 'Reverence : une créature de force 2 a pu attaquer';
+  MT.Rules.action(s, 'A', { type: 'attack', id: big, def: 'B' });
+  if (!s.combat.attackers[big]) return 'Reverence : la créature de force 6 n’a pas pu attaquer — ' + ((s.lastWarn || {}).msg || '?');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
