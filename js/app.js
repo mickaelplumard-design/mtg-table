@@ -12,7 +12,32 @@
   const setPid = (id) => { PID = id; sessionStorage.setItem('mt.pid', id); };
 
   let net = null, V = null, DB = {}, modal = null, hoverId = null, lastLogSeq = -1, autoDeckSent = false, artsSent = false;
-  MT.Lib.load().then(() => { try { renderDeckList(); } catch (e) { /* écran pas prêt */ } MT.Community.watch(); MT.Community.sync(); setInterval(() => MT.Community.sync(), 5 * 60000); forgeAll(); });
+  MT.Lib.load().then(() => { try { renderDeckList(); } catch (e) { /* écran pas prêt */ } MT.Community.watch(); MT.Community.sync().then(() => { prefetchDecks(); }); setInterval(() => MT.Community.sync(), 5 * 60000); forgeAll(); });
+  // Tous les decks du site sont complétés en arrière-plan dès l'arrivée : un clic dans la bibliothèque est instantané.
+  let prefetching = false;
+  async function prefetchDecks() {
+    if (prefetching) return;
+    const stubs = MT.Lib.all().filter((d) => d.stub);
+    if (!stubs.length) return;
+    prefetching = true;
+    const tag = $('#deckLoad');
+    let done = 0, total = stubs.length, errs = 0;
+    const show = (txt) => { if (tag) tag.textContent = txt; };
+    for (const s0 of stubs) {
+      const d = MT.Lib.get(s0.id);
+      if (!d || !d.stub) { done++; continue; }
+      show(`chargement ${done + 1}/${total}…`);
+      try { await MT.Community.full(d); } catch (e) { errs++; }
+      done++;
+      if (done % 3 === 0) { try { renderDeckList(); } catch (e) { /* écran pas prêt */ } }
+      await new Promise((r) => setTimeout(r, 150)); // laisse le navigateur respirer
+    }
+    show('');
+    prefetching = false;
+    try { renderDeckList(); } catch (e) { /* écran pas prêt */ }
+    if (!errs) toast(`${total} decks chargés : la bibliothèque est prête.`);
+  }
+
   // Decks déjà enregistrés : on ajoute en arrière-plan les scripts Forge qui manquent (sans changer la version du deck).
   async function forgeAll() {
     for (const d of MT.Lib.all()) {
