@@ -1324,9 +1324,27 @@
     return out;
   };
 
+  let lastRevIdx = 0; let pendingReveal = null;
   function renderLog() {
     if (V.seq === lastLogSeq) return;
     lastLogSeq = V.seq;
+    // « révèle §0 » : la carte s'affiche en grand chez tout le monde, sauf chez celui qui la révèle
+    try {
+      if (lastRevIdx > V.log.length || !lastRevIdx) lastRevIdx = V.log.length;
+      const rev = [];
+      for (let i = lastRevIdx; i < V.log.length; i++) {
+        const l = V.log[i]; if (!l || !l.refs || !l.refs.length) continue;
+        if (l.pid === PID) continue;
+        if (/révél/i.test(l.msg || '') && !/face cachée/i.test(l.msg || '')) rev.push(...l.refs);
+      }
+      lastRevIdx = V.log.length;
+      if (rev.length) {
+        const ks = [...new Set(rev)];
+        if (!modal) openModal({ type: 'reveal', keys: ks });
+        else if (modal.type === 'reveal') openModal({ type: 'reveal', keys: [...new Set((modal.keys || []).concat(ks))] });
+        else pendingReveal = (pendingReveal || []).concat(ks); // une autre fenêtre est ouverte : on attend
+      }
+    } catch (e) { /* jamais bloquant */ }
     const el = $('#log');
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
     el.innerHTML = V.log.slice(-150).map((l) => {
@@ -2110,12 +2128,16 @@
 
   function autoUI() {
     const m = me(); if (!m) return;
-    if ((m.peek.length || m.searching) && !modal) openModal({ type: 'library' });
+    // Si un adversaire contrôle ma recherche (Opposition Agent), c'est lui qui a la fenêtre : pas moi
+    let oaMe = null; try { oaMe = MT.Rules._fg && MT.Rules._fg.oaCtrl ? MT.Rules._fg.oaCtrl(Object.assign({}, V, { db: DB })) : null; } catch (e) { oaMe = null; }
+    const mySearch = m.searching && (!oaMe || oaMe === PID);
+    if (pendingReveal && pendingReveal.length && !modal) { openModal({ type: 'reveal', keys: pendingReveal }); pendingReveal = null; }
+    if ((m.peek.length || mySearch) && !modal) openModal({ type: 'library' });
     { const scx = searchCtx(); if (scx && scx.other && !modal) openModal({ type: 'library' }); }
     // La fenêtre de bibliothèque ne sert qu'à chercher/regarder : dès qu'il n'y a plus de recherche
     // en cours (ni carte à regarder), elle doit disparaître — sans dépendre de wasSearch, qui restait
     // faux quand la fenêtre avait été ouverte avant l'arrivée de la recherche (fetchland).
-    if (modal && modal.type === 'library' && !m.searching && !(m.peek || []).length && !searchCtx()) {
+    if (modal && modal.type === 'library' && !m.searching && !(m.peek || []).length && !(searchCtx() && searchCtx().other)) {
       modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = '';
     }
     if (modal && modal.type === 'library' && m.search) modal.wasSearch = true;
@@ -3463,6 +3485,12 @@
       box.innerHTML = `<div class="mh"><h3>🔍 Automatisation — ${esc(g.name || 'deck')}</h3><button data-close>Fermer</button></div><div class="mb">
         <p><b>${g.ok}/${g.total} cartes jouées entièrement.</b>${g.gaps.length === 1 ? ' Cette carte demandera ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).' : g.gaps.length ? ` Les ${g.gaps.length} autres demanderont ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).` : ' Rien à faire à la main.'}</p>
         ${g.gaps.length ? `<ul class="gaplist">${g.gaps.map((x) => `<li><b>${esc(x.n)}</b> — <i>${esc(x.w)}</i></li>`).join('')}</ul>` : ''}</div>`;
+    } else if (modal.type === 'reveal') {
+      const ks = (modal.keys || []).filter((k) => DB[k]);
+      if (!ks.length) { closeModal(); return; }
+      box.innerHTML = `<div class="mh"><h3>👁 Carte révélée</h3><button data-close class="primary">Fermer</button></div>
+        <div class="mb"><div class="revrow">${ks.map((k) => `<figure class="revc"><img src="${esc((DB[k] || {}).img || '')}" alt=""><figcaption>${esc(cname(k))}</figcaption></figure>`).join('')}</div></div>`;
+      return;
     } else if (modal.type === 'pay') {
       const c = V.cards[modal.id]; const d = c && DB[c.key];
       const srcs = (R().paySources && R().paySources(shim(), PID)) || [];

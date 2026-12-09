@@ -8822,6 +8822,8 @@
     else dests = ['hand'];
     p.searching = true; p.peek = []; fire(s, 'F:SearchedLibrary', { pid });
     p.search = { n, filter, name, mv, dests, picked: 0, reveal: /reveal/i.test(rest) || dests[0] !== 'hand', key: it.key, toTop: [], optional: /^you may/i.test(sent) || /up to/i.test(body) };
+    // Opposition Agent : sa capacité s'active, c'est son contrôleur qui mène la recherche
+    { const oa = oaCtrl(s); if (oa && oa !== pid) { p.search.oaLog = true; L(s, oa, `L'Opposition Agent de ${pn(s, oa)} s'active : ${pn(s, oa)} contrôle la recherche de ${pn(s, pid)}.`, [], 'sys'); } }
     const DFR = { hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', top: 'sur le dessus de ta bibliothèque', gy: 'au cimetière', exile: 'en exil' };
     p.search.label = `${n > 1 ? n + ' cartes' : 'une carte'}${filter ? ' « ' + FILTER_FR(filter) + ' »' : ''}${name ? ' nommée ' + name : ''}${mv ? ` (valeur de mana ${mv.op === 'less' ? '≤' : mv.op === 'greater' ? '≥' : '='} ${mv.n})` : ''} → ${dests.map((d) => DFR[d]).join(' puis ')}`;
     L(s, pid, `🔎 ${pn(s, pid)} cherche dans sa bibliothèque : ${p.search.label}.`, [], 'sys');
@@ -8907,10 +8909,13 @@
     { // Opposition Agent : la carte trouvée est exilée, et son contrôleur peut la jouer
       const oa = oaCtrl(s);
       if (oa && oa !== pid) {
+        if (!sp.oaLog) { sp.oaLog = true; L(s, oa, `L'Opposition Agent de ${pn(s, oa)} s'active : ${pn(s, oa)} contrôle la recherche de ${pn(s, pid)}.`, [], 'sys'); }
         sp.picked++;
         St().moveCard(s, pid, id, { zone: 'exile' }, true);
         c.mayPlay = Object.assign({}, c.mayPlay || {}, { pid: oa, until: null, anyMana: true });
         L(s, oa, `${pn(s, pid)} cherche dans sa bibliothèque : §0 est exilée. ${pn(s, oa)} peut la jouer (mana de n'importe quelle couleur).`, [c.key], 'sys');
+        // La fenêtre de recherche doit se refermer une fois le nombre de cartes trouvées atteint
+        if (sp.picked >= (sp.n || 1)) finishSearch(s, pid);
         return;
       }
     }

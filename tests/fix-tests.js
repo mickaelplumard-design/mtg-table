@@ -7366,5 +7366,22 @@ t('Paiement manuel : seules les sources cochées sont engagées', () => {
   return s.cards[gb].zone === 'stack' || s.stack.length ? true : 'le sort n’est pas parti';
 });
 
+// Opposition Agent : la recherche contrôlée se termine après la carte trouvée (et c'est journalisé).
+t('Opposition Agent : la recherche se referme après une carte et le journal l’annonce', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'B', n: 5, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  H.add(s, 'A', k('Opposition Agent'), 'battlefield');
+  for (let i = 0; i < 4; i++) H.add(s, 'B', k('Plains'), 'library');
+  // Recherche d'un terrain de base par B (comme « fetch » de la Plaine)
+  const p = s.players.B;
+  p.searching = true; p.peek = [];
+  p.search = { n: 1, label: 'terrain de base', dests: ['bft'], picked: 0, reveal: true, key: 'test', toTop: [], zone: 'library' };
+  const land = p.zones.library[0];
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: land });
+  if (p.search || p.searching) return 'la recherche est restée ouverte après la carte trouvée';
+  if (s.players.B.zones.library.includes(land)) return 'la carte n’a pas quitté la bibliothèque';
+  if (!(s.log || []).some((l) => /contrôle la recherche/i.test(l.msg || ''))) return 'le journal ne dit pas que l’Agent prend le contrôle';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
