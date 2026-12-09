@@ -12,7 +12,7 @@
   };
   const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
   const KW = ['flying', 'reach', 'vigilance', 'trample', 'deathtouch', 'lifelink', 'first strike', 'double strike', 'menace', 'indestructible',
-    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'dethrone', 'melee', 'myriad', 'flanking', 'mentor', 'enlist', 'skulk', 'shadow', 'horsemanship', 'split second', 'undying', 'persist', 'rebound'];
+    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'dethrone', 'melee', 'myriad', 'flanking', 'mentor', 'enlist', 'skulk', 'shadow', 'horsemanship', 'split second', 'undying', 'persist', 'rebound', 'warp'];
   const KW_FR = { shadow: 'ombre', horsemanship: 'équitation', toxic: 'toxique', flying: 'vol', reach: 'portée', vigilance: 'vigilance', trample: 'piétinement', deathtouch: 'contact mortel', lifelink: 'lien de vie',
     'first strike': 'initiative', 'double strike': 'double initiative', menace: 'menace', indestructible: 'indestructible', haste: 'célérité',
     defender: 'défenseur', infect: 'infection', hexproof: 'défense talismanique', shroud: 'linceul', flash: 'flash', wither: 'flétrissure', prowess: 'prouesse', fear: 'peur', intimidate: 'intimidation' };
@@ -93,7 +93,7 @@
     const kw = {};
     for (const line of text.split('\n')) {
       const parts = line.toLowerCase().replace(/\.$/, '').split(/,\s*|;\s*/).map((p) => p.trim()).filter(Boolean);
-      const isKw = (p) => KW.some((k) => p === k || p.startsWith(k + ' ')) || /^(ward|protection|equip|enchant|.*walk$|cumulative|kicker|flashback|cycling|cascade|toxic \d+$)/.test(p);
+      const isKw = (p) => KW.some((k) => p === k || p.startsWith(k + ' ')) || /^(ward|protection|equip|enchant|warp|.*walk$|cumulative|kicker|flashback|cycling|cascade|toxic \d+$)/.test(p);
       if (parts.length && parts.every(isKw)) for (const p of parts) { const k = KW.find((k) => p === k || p.startsWith(k + ' ')); if (k) kw[k] = true;
         const tx = p.match(/^toxic (\d+)$/); if (tx) kw.toxic = (+kw.toxic || 0) + +tx[1]; // Toxique N (702.164)
         const lw = p.match(/^(plains|island|swamp|mountain|forest|desert|nonbasic land|legendary land|snow land|artifact land)walk$/); if (lw) kw['walk:' + lw[1]] = true; // traversée de terrain (702.14)
@@ -174,6 +174,7 @@
         evs.push('targeted'); f.spell = /spell/.test(w[1]); f.ability = /ability/.test(w[1]); f.mine = true; f.oppCreature = true;
       }
       if ((w = cond.match(/^at the beginning of (your|each|each player's|each opponent's|the) upkeep/))) { evs.push('upkeep'); f.who = who(w[1]); }
+      if ((w = cond.match(/^at the beginning of enchanted player's (?:first )?upkeep/))) { evs.push('upkeep'); f.who = 'ench'; } // Paradox Haze
       if ((w = cond.match(/^at the beginning of (your|each|each player's|each opponent's|the) draw step/))) { evs.push('draw'); f.who = who(w[1]); }
       if (/^at the beginning of (your )?(precombat|first) main phase/.test(cond)) { evs.push('main1'); f.who = 'you'; }
       if (/^at the beginning of combat on your turn/.test(cond)) { evs.push('combat'); f.who = 'you'; }
@@ -1292,6 +1293,7 @@
       if (/^as cardname enters, choose a player\.?$/i.test(l)) out.push({ k: 'choosePlayerOnEnter' }); // Stuffy Doll
       if (/^as cardname enters, choose left or right\.?$/i.test(l)) out.push({ k: 'chooseDirOnEnter' }); // Pramikon
       if (/^each player may attack only the nearest opponent in the chosen direction/i.test(l)) out.push({ k: 'attackDir' }); // Pramikon
+      if (/^the first instant or sorcery spell you cast each turn costs \{u\}/i.test(l)) out.push({ k: 'floodCut' }); // Eluge
       if ((m = l.match(/^spells your opponents cast that target cardname cost an additional (\d+) life to cast\.?$/i))) out.push({ k: 'taxTarget', n: +m[1] }); // Terror of the Peaks
       if (/^cardname attacks each combat if able, can't be sacrificed, and can't attack its owner/i.test(l)) { // Alexios
         out.push({ k: 'mustAttack' }); out.push({ k: 'cantSac' }); out.push({ k: 'noAtkOwner' });
@@ -2685,6 +2687,7 @@
     { let m; const nm = { free: false, life: 0, pick: null, pf: '', cands: [], ok: true, why: '' };
       if ((m = morphOf(i.text))) out.push(Object.assign({}, nm, { via: 'face cachée (' + m.kind + ', créature 2/2 sans nom)', cost: '{3}', morph: m.kind }));
       if ((m = i.text.match(/^Dash ((?:\{[^}]+\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec Dash (célérité, revient en main à la fin du tour)', cost: m[1], dash: true }));
+      if ((m = i.text.match(/^Warp ((?:\{[^}]+\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec warp (exilée à la fin du tour, relançable depuis l’exil)', cost: m[1], warp: true })); // Haliya
       if ((m = i.text.match(/^Web-slinging ((?:\{[^}]+\})+)/m))) { const cands = bfCards(s).filter((o) => o.ctrl === pid && o.tapped && isCreature(s.db, o)).map((o) => o.id); // 702.188
         out.push(Object.assign({}, nm, { via: 'avec web-slinging', cost: m[1], pick: 'return', pf: 'tapped creature', cands, ok: cands.length > 0, why: 'Il faut renvoyer une de tes créatures engagées.' })); }
       if ((m = i.text.match(/^Mutate ((?:\{[^}]+\})+)/m))) { const cands = bfCards(s).filter((o) => o.owner === pid && o.ctrl === pid && isCreature(s.db, o) && !/\bHuman\b/.test(info(s.db, o).type) && !protects(s, o, c) && !kwOf(s, o).hexproof && !kwOf(s, o).shroud).map((o) => o.id); // 702.140
@@ -2844,6 +2847,15 @@
       const cols = String(m.cols || ''); const cc = String((s.db[c.key] || {}).colors || String((s.db[c.key] || {}).cost || '').replace(/[^WUBRG]/g, ''));
       if (cols && cc && Array.from(cc).every((x) => cols.indexOf(x) >= 0)) { if (m.n) { adj -= m.n; adjTxt.push('−' + m.n + (m.from ? ' (' + m.from + ')' : '')); } }
     }
+    // Eluge, the Shoreless Sea : le premier éclair/sorcellerie du tour coûte {U} (ou {1}) de moins par terrain à marqueur flood
+    { const ty = String((s.db[c.key] || {}).type || '');
+      const isIS = /\b(Instant|Sorcery)\b/.test(ty);
+      const used = s.floodUsed && s.floodUsed.pid === pid && s.floodUsed.tn === (s.turn ? s.turn.n : 0);
+      const has = bfCards(s).some((o) => o.ctrl === pid && /the first instant or sorcery spell you cast each turn costs \{u\}/i.test(String((s.db[o.key] || {}).text || '')));
+      if (isIS && has && !used) {
+        const nfl = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Land') && (o.counters || {}).flood).length;
+        if (nfl) { adj -= nfl; adjTxt.push('−' + nfl + ' (Eluge)'); }
+      } }
     // Esior, Wardwing Familiar : les sorts adverses qui ciblent un commandant coûtent {3} de plus
     { const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
       if (tgs.length) for (const o of bfCards(s)) { if (o.ctrl === pid) continue;
@@ -2959,6 +2971,7 @@
     const paySnapS = { pool: Object.assign({}, (s.players[pid] || {}).pool || {}), life: (s.players[pid] || {}).life,
       tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id) };
     const paid = chk.plan && !chk.delve ? execPay(s, pid, chk.plan) : null; if (paid) expend(s, pid, chk.plan.spent);
+    { const ty0 = String((s.db[c.key] || {}).type || ''); if (/\b(Instant|Sorcery)\b/.test(ty0)) s.floodUsed = { pid, tn: s.turn ? s.turn.n : 0 }; } // Eluge : le premier éclair/sorcellerie du tour
     c.castSpent = chk.plan ? (chk.plan.spent || 0) : 0; // « where X is the amount of mana spent to cast this spell » (Memory Deluge)
     c.sunN = chk.plan && chk.plan.cols ? chk.plan.cols.filter((x) => x !== 'C').length : 0; // Sunburst
     // Mana effectivement dépensé (Ravenous : « X marqueurs, X = mana dépensé »)
@@ -3038,7 +3051,7 @@
       if (lands.length) addPick(s, pid, `Quel terrain sacrifier (coût supplémentaire) ? ${lands.map((o) => St().cardName(s, o)).join(' / ')}`,
         lands.map((o) => o.id), { op: 'sacLandCast', srcId: c.id }, c.key, 0);
     } if (c.morphCast) { item.text = ''; item.needT = false; item.nT = 0; }
-    c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash);
+    c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash); c.warped = !!(way && way.hAlt && way.hAlt.warp);
     if (way && way.hAlt) { item.altPaid = true;
       const h = way.hAlt; const pk = s.cards[way.pick];
       if (h.life) { loseLife(s, pid, h.life); paidLife(s, pid, h.life); L(s, pid, `${pn(s, pid)} paie ${h.life} PV pour lancer §0 ${h.via}.`, [c.key], 'life'); }
@@ -3329,6 +3342,7 @@
         if (c.beheld) { const b0 = s.cards[c.beheld]; if (b0) b0.exBy = c.id; c.beheld = null; } // « beholder » : la carte exilée est liée au permanent
         L(s, it.ctrl, `§0 se résout et arrive sur le champ de bataille.`, [c.key], 'resolve');
         if (c.dashed) { c.dashed = false; c.permKw = Object.assign({}, c.permKw, { haste: true }); s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'hand', key: c.key }); L(s, it.ctrl, `§0 a été lancé(e) avec Dash : célérité, et retour dans la main au début de la prochaine étape de fin.`, [c.key]); }
+        if (c.warped) { c.warped = false; s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'exile', key: c.key, warp: true, warpPid: c.ctrl }); L(s, it.ctrl, `§0 a été lancé(e) avec warp : exilée au début de la prochaine étape de fin, puis relançable depuis l’exil.`, [c.key]); }
         if (c.evoked) { c.evoked = false; pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: it.ctrl, text: 'Sacrifice CARDNAME.', cond: 'évocation', needT: false, nT: 0 }); }
         onEnter(s, c, 'stack');
       } else {
@@ -7900,6 +7914,27 @@
         const p = s.players[ctrl]; const top = p.zones.library.slice(0, N(m[1], it)); lastLook = it.look = { pid: ctrl, top };
         L(s, ctrl, `${pn(s, ctrl)} révèle ${top.map((_, k) => '§' + k).join(', ')}.`, top.map((id) => s.cards[id].key));
       }],
+      // Y'shtola Rhul : « then if it's the first end step of the turn, there is an additional end step after this step »
+      [/^(?:then )?if it's the first end step of the turn, there is an additional end step after this step\.?$/, () => {
+        if (s.turn.extraEndDone) { L(s, ctrl, 'Étape de fin supplémentaire déjà accordée ce tour.', [], 'sys'); return; }
+        s.turn.extraEndDone = true; s.turn.extraEnd = 1;
+        L(s, ctrl, 'Étape de fin supplémentaire après celle-ci.', [], 'trigger');
+      }],
+      // Paradox Haze : géré pendant l'étape d'entretien (voir `enter`), motif reconnu ici
+      [/^(?:at the beginning of enchanted player's first upkeep each turn, )?that player gets an additional upkeep step after this step\.?$/, () => {
+        if (s.turn.phDone) { L(s, ctrl, 'Entretien supplémentaire déjà accordé ce tour.', [], 'sys'); return; }
+        s.turn.phDone = true; s.turn.extraUpkeep = 1;
+        L(s, ctrl, `${pn(s, ctrl)} obtient un entretien supplémentaire après celui-ci.`, [], 'trigger');
+      }], // Paradox Haze
+      // Eluge, the Shoreless Sea : marqueur flood + le terrain devient une Island
+      [/^(?:put|you put) (a|an|one) flood counters? on (?:up to one )?target land$/, (m) => {
+        const c = tCard(); if (!c) return false;
+        const got = addCtr(s, c, 'flood', 1);
+        const add2 = [c.tyMod && c.tyMod.add, 'Island'].filter(Boolean).join(',');
+        c.tyMod = Object.assign({}, c.tyMod, { add: add2 });
+        L(s, ctrl, `§0 reçoit ${got} marqueur(s) flood : c'est aussi une Island.`, [c.key]);
+      }],
+      [/^it's an Island in addition to its other types for as long as it has a flood counter on it$/, () => {}], // déjà appliqué au marqueur
       // Owlbear Cub : « put a creature card from among them onto the battlefield tapped and attacking that player »
       [/^(?:you may )?put (a|an|one) ([a-z ,/-]+?) cards? from among them onto the battlefield tapped and attacking(?: that player)?$/, (m) => {
         if (!lastLook || lastLook.pid !== ctrl) return false;
@@ -8882,6 +8917,7 @@
     if (t.fg) return fgMatch(s, c, t, ctx);
     switch (t.ev) {
       case 'upkeep': case 'draw': case 'main1': case 'combat': case 'end':
+        if (f.who === 'ench') return !!(c.enchPlayer && c.enchPlayer === act);
         return f.who === 'you' ? c.ctrl === act : f.who === 'opp' ? c.ctrl !== act : true;
       case 'creatureEtb': case 'creatureDies': {
         const o = ctx.card; if (!o || (!ctx.wasCreature && !f.anyType)) return false;
@@ -10910,6 +10946,9 @@
   // ---------- Tour ----------
   function enter(s, step) {
     s.fgEvt = (s.fgEvt || 0) + 1;
+    // Étapes supplémentaires : entretien (Paradox Haze) et étape de fin (Y'shtola)
+    if (step === 'draw' && s.turn.extraUpkeep > 0) { s.turn.extraUpkeep--; L(s, s.turn.pid, '⟳ Entretien supplémentaire.', [], 'sys'); step = 'upkeep'; }
+    else if (step === 'cleanup' && s.turn.extraEnd > 0) { s.turn.extraEnd--; L(s, s.turn.pid, '⟳ Étape de fin supplémentaire.', [], 'sys'); step = 'end'; }
     // « After this phase, there is an additional combat phase » (Aurelia…) : on repart en début de combat au lieu de la 2e phase principale
     if (step === 'main2' && s.turn.extraCombat > 0) { s.turn.extraCombat--; s.combat = null; L(s, s.turn.pid, '⚔ Phase de combat supplémentaire.', [], 'combat'); step = 'bcombat';
       // « At the beginning of that combat, … » (Moraug) : le déclencheur différé du script Forge
@@ -11079,6 +11118,7 @@
             St().moveCard(s, c.owner, d.id, { zone: d.to }, true);
             if (d.condCtr && d.to === 'battlefield' && s.cards[d.condCtr] && zoneOf(s, d.condCtr) === 'battlefield' && s.cards[d.condCtr].ctrl === c.owner) { addCtr(s, s.cards[d.condCtr], '+1/+1', 1); L(s, c.owner, `§0 revient sous ton contrôle : §1 reçoit un marqueur +1/+1.`, [c.key, s.cards[d.condCtr].key]); }
             if (d.to === 'graveyard') { L(s, c.owner, `§0 est sacrifié (effet retardé de §1).`, [c.key, d.key]); continue; }
+            if (d.warp) { c.mayPlay = Object.assign({ pid: d.warpPid || c.owner, until: 'forever', n: 0, land: false }, c.mayPlay || {}); L(s, d.warpPid || c.owner, `§0 est exilée par warp : tu peux la lancer depuis l’exil à un tour ultérieur.`, [c.key]); }
             L(s, c.owner, `§0 retourne ${d.to === 'command' ? 'dans la zone de commandement' : d.to === 'hand' ? 'dans la main de son propriétaire' : d.to === 'battlefield' ? 'sur le champ de bataille' : 'en ' + d.to} (effet retardé de §1).`, [c.key, d.key]);
           }
         }

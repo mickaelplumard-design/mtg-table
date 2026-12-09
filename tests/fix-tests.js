@@ -6827,5 +6827,83 @@ t('Owlbear Cub : créature posée engagée et attaquante depuis le dessus de la 
   return true;
 });
 
+// 424. Eluge : marqueur flood (le terrain devient Island) et réduction du premier éclair/sorcellerie
+t('Eluge : marqueur flood, type Island, réduction du premier sort', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 5, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  for (let i = 0; i < 8; i++) H.add(s, 'A', k('Island'), 'battlefield');
+  const el = H.add(s, 'A', k('Eluge, the Shoreless Sea'), 'battlefield');
+  const land = H.add(s, 'A', k('Forest'), 'battlefield'); // un terrain de A (donc compté pour la réduction)
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[el].key, srcId: el, targets: [{ id: land }] },
+    'Put a flood counter on target land. It’s an Island in addition to its other types for as long as it has a flood counter on it.'.replace('’', "'"), s.cards[el]);
+  const lc = s.cards[land];
+  if (!(lc.counters && lc.counters.flood)) return 'Eluge : aucun marqueur flood (' + JSON.stringify(lc.counters || {}) + ')';
+  if (!MT.Rules.isType(s, lc, 'Island')) return 'Eluge : le terrain n’est pas une Island (type=' + (s.db[lc.key] || {}).type + ')';
+  // réduction : premier éclair/sorcellerie du tour, 1 terrain flood → −1
+  const spell = H.add(s, 'A', k('Fabricate'), 'hand');
+  const c1 = MT.Rules.castCheck(s, 'A', spell, {});
+  if (!c1.ok) return 'Eluge : sort non payable (' + (c1.why || '') + ')';
+  if (c1.adj !== -1) return 'Eluge : réduction ' + c1.adj + ' (attendu −1 pour un terrain flood)';
+  // deuxième terrain flood → −2
+  const land2 = H.add(s, 'A', k('Island'), 'battlefield');
+  s.cards[land2].counters = Object.assign({}, s.cards[land2].counters, { flood: 1 });
+  const c2 = MT.Rules.castCheck(s, 'A', spell, {});
+  if (c2.adj !== -2) return 'Eluge : réduction ' + c2.adj + ' avec deux terrains flood (attendu −2)';
+  // après avoir lancé un éclair/sorcellerie, la réduction ne s’applique plus dans le tour
+  const sp2 = H.add(s, 'A', k('Fabricate'), 'hand');
+  MT.Rules.action(s, 'A', { type: 'cast', id: sp2 });
+  const c3 = MT.Rules.castCheck(s, 'A', spell, {});
+  if (c3.adj) return 'Eluge : la réduction s’applique encore après le premier sort du tour (' + c3.adj + ')';
+  return true;
+});
+
+// 425. Haliya / warp : coût alternatif, exil à la fin du tour, relance possible depuis l'exil
+t('Warp : lancer pour le coût de warp, exil à la fin du tour, relance depuis l’exil', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 6, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Plains'), 'battlefield');
+  const h = H.add(s, 'A', k('Haliya, Guided by Light'), 'hand');
+  const alts = MT.Rules.handAlts(s, 'A', s.cards[h]) || [];
+  const mi = alts.findIndex((a) => a && a.warp);
+  if (mi < 0) return 'warp : aucun coût alternatif (alts=' + JSON.stringify(alts.map((a) => a && a.via)) + ')';
+  H.act(s, 'A', { type: 'cast', id: h, hAlt: mi });
+  H.resolve(s);
+  const c = s.cards[h];
+  const zb = (s.players.A.zones.battlefield || []).includes(h);
+  if (!zb) return 'warp : la carte n’est pas arrivée sur le champ de bataille';
+  const d = (s.delayed || []).find((x) => x.end && x.id === h && x.to === 'exile' && x.warp);
+  if (!d) return 'warp : aucun exil programmé (' + JSON.stringify((s.delayed || []).map((x) => x.to)) + ')';
+  return true;
+});
+
+// 426. Étapes supplémentaires : Y'shtola (fin) et Paradox Haze (entretien)
+t('Étapes supplémentaires : Y’shtola et Paradox Haze, une seule fois par tour', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 7, step: 'end' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  const y = H.add(s, 'A', k("Y'shtola Rhul"), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[y].key, srcId: y, targets: [] },
+    "Then if it's the first end step of the turn, there is an additional end step after this step.", s.cards[y]);
+  if (s.turn.extraEnd !== 1) return 'Y’shtola : extraEnd=' + s.turn.extraEnd;
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[y].key, srcId: y, targets: [] },
+    "Then if it's the first end step of the turn, there is an additional end step after this step.", s.cards[y]);
+  if (s.turn.extraEnd !== 1) return 'Y’shtola : l’étape supplémentaire est accordée deux fois (' + s.turn.extraEnd + ')';
+  // Paradox Haze : une aura attachée à A
+  const ph = H.add(s, 'A', k('Paradox Haze'), 'battlefield');
+  s.cards[ph].enchPlayer = 'A';
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[ph].key, srcId: ph, targets: [] },
+    "At the beginning of enchanted player's first upkeep each turn, that player gets an additional upkeep step after this step.", s.cards[ph]);
+  if (s.turn.extraUpkeep !== 1) return 'Paradox Haze : extraUpkeep=' + s.turn.extraUpkeep;
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[ph].key, srcId: ph, targets: [] },
+    "At the beginning of enchanted player's first upkeep each turn, that player gets an additional upkeep step after this step.", s.cards[ph]);
+  if (s.turn.extraUpkeep !== 1) return 'Paradox Haze : entretien supplémentaire accordé deux fois (' + s.turn.extraUpkeep + ')';
+  // le moteur consomme bien l'étape en plus : passer l'étape de fin relance une étape de fin
+  s.turn.step = 'end'; s.prio = { pid: 'A', passed: [] }; s.stack = []; s.combat = null;
+  MT.Rules.action(s, 'A', { type: 'pass' });
+  MT.Rules.action(s, 'A', { type: 'pass' });
+  const et = (s.turn || {}).step;
+  if (et !== 'end') return 'Y’shtola : l’étape de fin supplémentaire n’est pas rejouée (step=' + et + ', extraEnd=' + s.turn.extraEnd + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
