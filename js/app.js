@@ -396,15 +396,19 @@
     }).join('');
     // 2) Salles ouvertes par d'autres
     const mineCodes = new Set(saves.map((g) => g.code));
+    const curCode = ((document.querySelector('#roomCode') || {}).textContent || '').trim();
     const gone = LS.get('mt.gone', {}); // parties supprimées ici : masquées même si leur annonce « fermée » n'a pas pu partir
-    const othersHTML = rooms.filter((r) => !mineCodes.has(r.code) && !(Date.now() - (gone[r.code] || 0) < 10 * 60000)).map((r) => {
+    const othersHTML = rooms.filter((r) => !mineCodes.has(r.code) && !(curCode && r.code === curCode) && !(Date.now() - (gone[r.code] || 0) < 10 * 60000)).map((r) => {
       const inGame = r.phase === 'game';
       const back = last && last.code === r.code;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="warn">partie en cours (tour ${+r.turn || 1})</span>` : '<span class="ok">salle ouverte</span>'}
         <span class="muted">· ${plTxt(r.players || [], r.host)}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
         ${inGame ? `${back ? `<button class="small" data-rjoin="${esc(r.code)}">Revenir</button>` : ''}<button class="small" data-rspec="${esc(r.code)}">👁 Regarder</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}</li>`;
     }).join('');
-    const rl = $('#roomsList'); if (rl) rl.innerHTML = mineHTML + othersHTML || '<li class="muted">Aucune partie en cours.</li>';
+    // La salle où je suis (encore au salon) reste visible en tête de liste
+    const hereHTML = (curCode && V && V.phase !== 'game' && !saves.some((g) => g.code === curCode))
+      ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> · <span class="ok">salle ouverte</span> <span class="muted">· tu es dans cette salle</span></span></li>` : '';
+    const rl = $('#roomsList'); if (rl) rl.innerHTML = hereHTML + mineHTML + othersHTML || '<li class="muted">Aucune partie en cours.</li>';
   }
   const roomsListEl = $('#roomsList');
   if (roomsListEl) roomsListEl.onclick = (e) => {
@@ -684,15 +688,14 @@
   // Couleur du joueur d'après son pseudo (les noms s'affichent dans leur couleur, comme sur le plateau)
   let roomColorShown = '';
   let colorAppliedFor = '';
+  let lastRoomCode = '';
   const colorTries = {};
   // Palette du sélecteur de couleur : sert aussi à colorer un pseudo absent de la salle
   const NAME_COLORS = ['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'];
   function nameColor(name) {
     const inRoom = playerColor(name); if (inRoom) return inRoom;
     const memo = (LS.get('mt.colors', {}) || {})[name]; if (memo) return memo;
-    const n = norm(name || ''); if (!n) return '';
-    let h = 0; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
-    return NAME_COLORS[h % NAME_COLORS.length];
+    return ''; // pas de couleur inventée : un nom sans couleur choisie reste neutre
   }
   function playerColor(name) {
     const n = norm(name || ''); if (!n || !V || !V.players) return '';
@@ -714,7 +717,7 @@
         const col = memoCol || (meP && meP.color ? String(meP.color) : '');
         // Couleur retenue pour ce pseudo : on la remet à l'arrivée (réessayé tant que l'état ne l'a pas prise)
         if (meP && meP.name && ownPid === PID && V.phase !== 'game') {
-          const key = (V.code || '') + '|' + meP.name;
+          const key = ((net && net.code) || '') + '|' + meP.name;
           if (colorAppliedFor !== key) {
             const want = (LS.get('mt.colors', {}) || {})[meP.name];
             const has = String(meP.color || '').toLowerCase();
@@ -722,6 +725,9 @@
             else { colorTries[key] = (colorTries[key] || 0) + 1; act({ type: 'setColor', color: want }); }
           }
         }
+        // Nouvelle salle : on rafraîchit tout de suite « Parties en cours » (sinon il faut attendre 20 s)
+        const rcNow = ((document.querySelector('#roomCode') || {}).textContent || '').trim();
+        if (rcNow && rcNow !== lastRoomCode) { lastRoomCode = rcNow; setTimeout(() => { try { refreshRooms(); } catch (e) { /* pas prêt */ } }, 300); }
         if (col) { roomEl.style.setProperty('--accent', col); roomEl.classList.add('own-color'); }
         else { roomEl.style.removeProperty('--accent'); roomEl.classList.remove('own-color'); }
         // Noms colorés : on redessine bibliothèque et statistiques quand joueurs ou couleurs changent
@@ -866,7 +872,7 @@
   let sentDeckV = null;
   function pickDeck(d) {
     // Depuis l'accueil (onglet « Mes decks ») il n'y a pas de partie : on retient juste le deck
-    if (!V || !S) { LS.set('mt.selDeck', d.id); toast('Deck retenu : il sera utilisé à ta prochaine partie.'); return; }
+    if (!V) { LS.set('mt.selDeck', d.id); toast('Deck retenu : il sera utilisé à ta prochaine partie.'); return; }
     LS.set('mt.selDeck', d.id); autoDeckSent = true; sentDeckV = d.v;
     // Fiches sans type : réparées avant/avec la partie, sinon ces cartes ne sont jamais ciblables
     const noT = (MT.Deck.missingType ? MT.Deck.missingType(d.db) : []);

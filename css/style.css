@@ -321,10 +321,10 @@ button.disabled { opacity: .55; }
 .dv-r .dv-t button { padding: 0 7px; min-width: 24px; line-height: 20px; }
 .solo-seat { display: inline-flex; gap: 4px; align-items: center; margin: 0 6px; padding: 2px 6px; border: 1px dashed #e0a63b88; border-radius: 8px; font-size: 12px; }
 .solo-seat label { display: inline-flex; gap: 3px; align-items: center; }
-/* Ma ligne prend ma couleur ; le pseudo passe en noir pour rester lisible dessus */
-#playerList li.me { background: color-mix(in srgb, var(--accent) 72%, #0e1218); box-shadow: inset 3px 0 0 var(--accent); border-radius: 6px; }
-#playerList li.me .grow b { color: #0b0d10; }
-#playerList li.me .grow .muted, #playerList li.me > .muted { color: #0b0d10c4; }
+/* Ma ligne prend ma couleur, au style de la bulle « Semaine » */
+#playerList li.me { background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 6px; box-shadow: none; }
+#playerList li.me .grow b { color: var(--accent); }
+#playerList li.me .grow .muted, #playerList li.me > .muted { color: color-mix(in srgb, var(--accent) 70%, transparent); }
 .solo-box { margin: 8px 0; padding: 6px 8px; border: 1px dashed #e0a63b88; border-radius: 8px; }
 .pile .cmd-tax { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700; background: #000c; color: #ddd; padding: 0 5px; border-radius: 6px; white-space: nowrap; pointer-events: none; z-index: 3; }
 .pile .cmd-tax.on { color: #ffcf6b; border: 1px solid #e0a63b; }
@@ -833,3 +833,19 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #statsTip td, #statsTip th { padding: 2px 6px 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #statsTip th.n, #statsTip td.n { text-align: right; font-variant-numeric: tabular-nums; }
 #statsTip .v { color: #7dffa8; } #statsTip td.d { color: #ff9a9a; }
+
+/* Même habillage que la bulle « Semaine » : fond teinté, bordure et texte accentués */
+#importPanel #importBtn,
+#room #leaveBtn,
+#room #startBtn,
+#deckPanel .deck-list li.sel {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+  box-shadow: none;
+}
+#deckPanel .deck-list li.sel .dname { color: var(--accent); }
+#importPanel #importBtn:hover,
+#room #leaveBtn:hover,
+#room #startBtn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+#room #startBtn:disabled, #importPanel #importBtn:disabled { background: #ffffff06; color: var(--muted); border-color: #ffffff14; }
