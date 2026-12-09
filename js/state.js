@@ -758,6 +758,10 @@
     // emblèmes et effets Forge en cours (pseudo-cartes sans zone, publiques)
     v.fgEmb = (s.fgEmb || []).filter((id) => s.cards[id]); for (const id of v.fgEmb) v.cards[id] = s.cards[id];
     const sees = (q) => q === viewer || !!(s.mind && s.mind.active && s.mind.by === viewer && s.mind.q === q); // 722.2 : le contrôleur voit ce que voit le joueur contrôlé
+    // Opposition Agent : « You control your opponents while they're searching their libraries » → le contrôleur voit la bibliothèque cherchée
+    let oaBy = null;
+    try { oaBy = (s.phase === 'game' && MT.Rules && MT.Rules._fg && MT.Rules._fg.oaCtrl) ? MT.Rules._fg.oaCtrl(s) : null; } catch (e) { oaBy = null; }
+    const seesLib = (q) => sees(q) || (oaBy === viewer && q !== viewer && !!(s.players[q] && s.players[q].searching));
     v.mind = s.mind || null;
     const hide = (c) => ({ id: c.id, hidden: true, owner: c.owner, ctrl: c.ctrl, tapped: c.tapped, x: c.x, y: c.y, faceDown: c.faceDown, counters: c.counters, token: c.token });
     for (const pid of s.order) {
@@ -775,7 +779,7 @@
         p.zones[k].forEach((id, idx) => {
           const c = s.cards[id];
           let vis = true;
-          if (k === 'library') vis = (sees(pid) && ((p.searching && !(p.search && p.search.top)) || p.peek.includes(id))) || (idx === 0 && !!topVis);
+          if (k === 'library') vis = (seesLib(pid) && ((p.searching && !(p.search && p.search.top)) || p.peek.includes(id))) || (idx === 0 && !!topVis);
           else if (k === 'hand') vis = sees(pid) || p.handRevealed || String(viewer).startsWith('spec:'); // les spectateurs voient toutes les mains
           else if (k === 'battlefield') vis = !c.faceDown || sees(c.ctrl);
           else if (k === 'exile' && c.faceDown) vis = sees(pid); // exilée face cachée (Dissimulation) : visible par son propriétaire

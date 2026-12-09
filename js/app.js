@@ -344,6 +344,35 @@
       if (!V.winner) st.d++; else if (V.winner === q) st.w++; else st.l++;
     }
     LS.set('mt.stats', all);
+    // Statistiques par joueur (cet appareil) : parties, victoires, défaites, et le détail contre chaque adversaire
+    const ps = LS.get('mt.pstats', {});
+    for (const q of V.order) {
+      const p = V.players[q]; if (!p.deck) continue;
+      const rec = ps[p.name] = ps[p.name] || { g: 0, w: 0, l: 0, d: 0, vs: {} };
+      rec.g++;
+      if (!V.winner) rec.d++; else if (V.winner === q) rec.w++; else rec.l++;
+      for (const r of V.order) {
+        if (r === q) continue; const rp = V.players[r]; if (!rp.deck) continue;
+        const h = rec.vs[rp.name] = rec.vs[rp.name] || { w: 0, l: 0, d: 0 };
+        if (!V.winner) h.d++; else if (V.winner === q) h.w++; else h.l++;
+      }
+    }
+    LS.set('mt.pstats', ps);
+  }
+  function pstatsHTML() {
+    const ps = LS.get('mt.pstats', {});
+    const rows = Object.keys(ps).map((n) => {
+      const r = ps[n]; const dec = Math.max(0, r.g - r.d);
+      return { n, r, pct: dec ? Math.round(100 * r.w / dec) : 0 };
+    }).sort((x, y) => (y.pct - x.pct) || (y.r.g - x.r.g) || x.n.localeCompare(y.n));
+    if (!rows.length) return `<div class="mb"><p class="muted" style="margin:0">Aucune partie terminée sur cet appareil pour l’instant.<br>Les statistiques se remplissent à la fin de chaque partie (elles restent dans ce navigateur).</p></div>`;
+    return `<div class="mb"><table class="ptab"><thead><tr><th>Joueur</th><th>Parties</th><th>V</th><th>D</th><th>%</th><th>Détail</th></tr></thead><tbody>` +
+      rows.map(({ n, r, pct }) => {
+        const vs = Object.keys(r.vs || {}).sort().map((o) => { const h = r.vs[o]; return `<span class="vs"><b>${esc(o)}</b> ${h.w}-${h.l}${h.d ? '-' + h.d : ''}</span>`; }).join(' ');
+        return `<tr><td><b>${esc(n)}</b></td><td>${r.g}</td><td class="sw">${r.w}</td><td class="sl">${r.l}</td><td>${pct} %</td><td class="vsd">${vs || '<span class="muted">—</span>'}</td></tr>`;
+      }).join('') + `</tbody></table>` +
+      `<p class="muted" style="margin:8px 0 0;font-size:11px">V-D : tes victoires et défaites contre chaque adversaire (Détail). Seules les parties terminées comptent ; un abandon compte comme une défaite.</p>` +
+      `<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="small ghost" data-pstats-reset>Réinitialiser</button></div></div>`;
   }
   // ---------- Mode solo (test) : l'hôte joue aussi un 2ᵉ joueur depuis le même ordinateur ----------
   const soloOn = () => !!(net && net.isHost && net.localPids && net.localPids().length > 1);
@@ -903,16 +932,15 @@
       // 2/2 de base + bonus continus « face cachée » + marqueurs, calculés par le moteur
       let pp = 2, tt = 2;
       try { const r1 = R().faceDownPT(shim(), c); if (r1) { pp = r1.p; tt = r1.t; } } catch (e) { /* 2/2 par défaut */ }
-      pt = `<span class="ptbox fd ${pp > 2 || tt > 2 ? 'up' : ''}" title="Créature face cachée (2/2 + effets)">${pp}/${tt}</span>`;
-      if (c.damage) pt += `<span class="dmg" title="Blessures marquées">💥${c.damage}</span>`;
+      pt = `<span class="ptbox fd ${pp > 2 || tt > 2 ? 'up' : ''}" title="Créature face cachée (2/2 + effets)">${pp}/${tt}${c.damage ? `<i class="dmgN" title="Blessures marquées">💥${c.damage}</i>` : ''}</span>`;
     }
     if (where === 'bf' && d && !fdCard && R().isCreature(DB, c)) {
       const r = R().pt(shim(), c);
       const P = parseInt(d.power, 10), T = parseInt(d.toughness, 10);
       // La force/endurance s'affiche toujours sur une créature ; la couleur ne change que si elle est modifiée
       const diff = !fdCard && !isNaN(P) && (r.p !== P || r.t !== T); // face cachée : 2/2, pas de coloration
-      pt = `<span class="ptbox ${diff ? (r.p > P || r.t > T ? 'up' : 'down') : ''}">${r.p}/${r.t}</span>`;
-      if (c.damage) pt += `<span class="dmg" title="Blessures marquées">💥${c.damage}</span>`;
+      // Les blessures sont dans la même pastille que la force/endurance : les badges de marqueurs ne les masquent plus
+      pt = `<span class="ptbox ${diff ? (r.p > P || r.t > T ? 'up' : 'down') : ''}${c.damage ? ' hurt' : ''}" title="${c.damage ? `Blessures marquées : ${c.damage}` : ''}">${r.p}/${r.t}${c.damage ? `<i class="dmgN">💥${c.damage}</i>` : ''}</span>`;
       if (c.sick && !R().kwOf(shim(), c).haste && V.turn && c.ctrl === V.turn.pid) pt += '<span class="zzz" title="Mal d’invocation">zz</span>';
       pt += kwTagsHTML(c);
     }
@@ -1170,6 +1198,7 @@
       ${net && net.spectator ? '<span class="spec-badge">👁 Mode spectateur</span>' : (V.spectators && V.spectators.length ? `<span class="muted" title="Spectateurs : ${esc(V.spectators.join(', '))}">👁 ${V.spectators.length}</span>` : '')}
       <span id="gameStatus" class="status"></span>
       <button data-top="link" title="Copier le lien d'invitation">${esc(net.code)} 🔗</button>
+      <button data-top="pstats" title="Statistiques des joueurs (cet appareil)">📊</button>
       <button data-top="more" title="Plus d'options">⚙</button>      <button data-top="help">?</button>`;
     void myTurn;
     const order = V.order;
@@ -1280,7 +1309,14 @@
     const el = $('#log');
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
     el.innerHTML = V.log.slice(-150).map((l) => {
-      let msg = esc(frAbil(l.msg)).replace(/§(\d+)/g, (_, n) => { const k = l.refs[+n]; return `<span class="cref" data-key="${esc(k)}">${esc(cname(k))}</span>`; });
+      // Un texte d'aptitude resté en anglais entre guillemets (déclencheur sans traduction côté moteur) : on le traduit ici
+      const localize = (m) => String(m).replace(/«\s*([^»]+?)\s*»/g, (all, inner) => {
+        const q = inner.trim();
+        if (q.length < 12 || !/[A-Za-z]{3}/.test(q) || /[àâçéèêëîïôûùüÿœ]/i.test(q)) return all;
+        const c = trLine[q]; if (c) return `« ${c} »`;
+        frLine(q); return all;
+      });
+      let msg = esc(localize(frAbil(l.msg))).replace(/§(\d+)/g, (_, n) => { const k = l.refs[+n]; return `<span class="cref" data-key="${esc(k)}">${esc(cname(k))}</span>`; });
       if (l.kind === 'chat') { const p = V.players[l.pid]; msg = `<b style="color:${p ? p.color : '#fff'}">${esc(p ? p.name : '?')}</b> : ${msg}`; }
       return `<div class="l ${l.kind}">${msg}</div>`;
     }).join('');
@@ -2104,7 +2140,7 @@
     if (!trLineBusy.has(t)) {
       trLineBusy.add(t);
       fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=fr&dt=t&q=' + encodeURIComponent(t))
-        .then((r) => r.json()).then((j) => { trLine[t] = (j[0] || []).map((x) => x[0]).join('').trim(); try { renderStack(); } catch (e) {} })
+        .then((r) => r.json()).then((j) => { trLine[t] = (j[0] || []).map((x) => x[0]).join('').trim(); lastLogSeq = -1; try { renderStack(); renderLog(); } catch (e) {} })
         .catch(() => { trLine[t] = t; });
     }
     return null;
@@ -2745,7 +2781,8 @@
       case 'lobby': act({ type: 'toLobby' }); break;
       case 'quit': leave(); break;
       case 'lobby': if (confirm('Retourner au salon (pour changer de deck) ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); break;
-      case 'help': openModal({ type: 'help', static: true }); break;      case 'more': {
+      case 'help': openModal({ type: 'help', static: true }); break;
+      case 'pstats': openModal({ type: 'pstats' }); break;      case 'more': {
         const r = b.getBoundingClientRect();
         const items = [{ title: '⚙ Options' }];
         items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
@@ -3396,6 +3433,15 @@
       box.innerHTML = `<div class="mh"><h3>🔍 Automatisation — ${esc(g.name || 'deck')}</h3><button data-close>Fermer</button></div><div class="mb">
         <p><b>${g.ok}/${g.total} cartes jouées entièrement.</b>${g.gaps.length === 1 ? ' Cette carte demandera ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).' : g.gaps.length ? ` Les ${g.gaps.length} autres demanderont ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).` : ' Rien à faire à la main.'}</p>
         ${g.gaps.length ? `<ul class="gaplist">${g.gaps.map((x) => `<li><b>${esc(x.n)}</b> — <i>${esc(x.w)}</i></li>`).join('')}</ul>` : ''}</div>`;
+    } else if (modal.type === 'pstats') {
+      box.innerHTML = `<div class="mh"><h3>📊 Statistiques des joueurs</h3><button data-close class="primary">Fermer</button></div>` + pstatsHTML();
+      const rst = box.querySelector('[data-pstats-reset]');
+      if (rst) rst.onclick = () => {
+        if (!confirm('Effacer toutes les statistiques enregistrées sur cet appareil ?')) return;
+        LS.set('mt.pstats', {}); LS.set('mt.stats', {}); LS.set('mt.statLast', '');
+        renderModal();
+      };
+      return;
     } else if (modal.type === 'help') {
       box.innerHTML = `<div class="mh"><h3>Commandes</h3><button data-close>Fermer</button></div><div class="mb">
         <h4>Déroulement automatique</h4>

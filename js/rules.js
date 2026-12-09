@@ -4351,7 +4351,12 @@
     let ref = null, opt = false, desc = '';
     if (it.fgRef) { ref = it.fgRef; opt = !!it.fgOpt; desc = it.fgDesc || ''; } // déclencheur immédiat (ImmediateTrigger) : la sous-capacité Execute
     else if (it.kind === 'spell') { const k = sc.abil.findIndex((p) => p.SP); if (k >= 0 && !sc.abil.some((p, j) => p.SP && j !== k)) ref = 'A#' + k; }
-    else if (it.trig) { const t = (c.fgTrig || i.trig).find((x) => x.eff === it.text && x.fgx); if (t) { ref = t.fgx; opt = !!t.fgOpt; desc = t.fgDesc || ''; } }
+    else if (it.trig) {
+      // « return it to the battlefield tapped and TRANSFORMED » : ChangeZone du script Forge ignore Transformed$,
+      // la carte revenait face recto — le moteur de texte sait la faire revenir sur son autre face
+      const t = /tapped and transformed/i.test(String(it.text || '')) ? null : (c.fgTrig || i.trig).find((x) => x.eff === it.text && x.fgx);
+      if (t) { ref = t.fgx; opt = !!t.fgOpt; desc = t.fgDesc || ''; }
+    }
     else { const a = i.acts.find((x) => x.effect === it.text && x.fgx); if (a) ref = a.fgx; }
     // Carte qui « se souvient » (Fiend Hunter : exile, puis rend la carte exilée) : toutes ses capacités passent par Forge
     const mem = Object.values(sc.svar).some((v) => /Remember/.test(v)) || sc.abil.some((p) => Object.keys(p).some((k) => /Remember/.test(k)));
@@ -8225,6 +8230,17 @@
       }],
       // Fabled Passage :« Then if you control four or more lands, untap that land » (après le choix dans la bibliothèque)
       [/^(?:then )?if you control four or more lands, untap that land$/, () => { const p = s.players[ctrl]; if (!p.search) return false; p.search.untap4 = true; }],
+      // Aclazotz : « When Aclazotz dies, return it to the battlefield tapped and transformed under its owner's control »
+      [/^return (?:it|CARDNAME) to the battlefield tapped and transformed under (?:its|their) owner['’]s control\.?$/, () => {
+        // la carte est déjà au cimetière : itCard() ne la voit plus, on remonte par srcId
+        const c = itCard() || (it.srcId && s.cards[it.srcId]); if (!c) return false;
+        if (zoneOf(s, c.id) !== 'graveyard') return false;
+        const own = c.owner;
+        St().moveCard(s, own, c.id, { zone: 'battlefield' }, true);
+        const cc = s.cards[c.id]; if (!cc) return false;
+        cc.tapped = true; cc.back = !cc.back;
+        L(s, own, `§0 revient sur le champ de bataille engagé et transformé.`, [cc.key]);
+      }],
       // Victimize : « Choose two target creature cards in your graveyard » · « return the chosen cards to the battlefield tapped »
       [/^choose (one|two|three) target creature cards? in your graveyard$/, () => {}],
       [/^(?:if you do, )?return the chosen cards? to the battlefield( tapped)?$/, (m) => {
@@ -8681,6 +8697,8 @@
         // planeswalker your opponents control » (Fulminous Forte) : ne pas scinder en deux moitiés inconnues
         .replace(/damage to each creature without flying and each planeswalker/gi, 'damage to each creature without flying AND_each planeswalker')
         .replace(/damage to each creature and planeswalker/gi, 'damage to each creature AND_planeswalker')
+        // « return it to the battlefield tapped and transformed » (Aclazotz) : « and transform » couperait la phrase en deux
+        .replace(/tapped and transformed/gi, 'tapped AND_transformed')
         .replace(/, can attack as though it didn't have defender, and assigns/gi, ', can attack as though it didn\'t have defender, AND_assigns').replace(/^you may /i, '').replace(/^if you do, /i, '').split(/,? and (?=(?:you |each |target |CARDNAME |it |add |amass |choose |connive |counter |destroy |detain |distribute |discard |draw |exile |explore |fight |gain |goad |incubate |investigate |lose |manifest |mill |proliferate |put |regenerate |return |reveal |roll |sacrifice |scry |shuffle |surveil |suspect |tap |transform |untap |venture ))|,? then /i);
       let prevVerb = null, prevSubj = null, restTxt = null;
       for (let ci = 0; ci < clauses.length; ci++) {

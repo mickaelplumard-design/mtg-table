@@ -8,3 +8,4 @@ Thumbs.db
 
 # artefact de run (regénéré à chaque gauntlet)
 tests/selfplay-resultat.json
+js/*.pre*.js

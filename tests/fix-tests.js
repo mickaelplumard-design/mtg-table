@@ -7305,5 +7305,35 @@ t('Marteau colossal : +10/+10 et perte du vol', () => {
   return MT.Rules.kwOf(s, s.cards[c]).flying ? 'la créature garde le vol' : true;
 });
 
+// Aclazotz : « When Aclazotz dies, return it to the battlefield tapped and transformed »
+t('Aclazotz revient transformé (Temple des morts), engagé', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const nm = Object.keys(db).find((k) => /^Aclazotz, Deepest Betrayal \/\/ Temple of the Dead$/.test(db[k].name || ''));
+  if (!nm) return 'carte absente du corpus';
+  const id = H.add(s, 'A', nm, 'battlefield');
+  MT.State._.moveCard(s, 'A', id, { zone: 'graveyard' }, true);
+  if (!s.stack.length) return 'aucun déclencheur à la mort';
+  for (let g = 0; g < 10 && s.stack.length; g++) MT.Rules.action(s, s.prio.pid, { type: 'pass' });
+  if (!s.players.A.zones.battlefield.includes(id)) return 'la carte n’est pas revenue sur le champ de bataille';
+  const c = s.cards[id]; const inf = MT.Rules.info(s.db, c);
+  if (!c.back) return 'elle revient face recto (créature) au lieu de transformée';
+  if (!c.tapped) return 'elle revient dégagée';
+  return /\bLand\b/.test(inf.type || '') ? true : 'face verso inattendue : ' + inf.type;
+});
+// Opposition Agent : celui qui contrôle l'Agent voit la bibliothèque cherchée (sinon l'écran de recherche est vide).
+t('Opposition Agent : le contrôleur voit les cartes de la bibliothèque cherchée', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'B', n: 4, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  H.add(s, 'A', k('Opposition Agent'), 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s, 'B', k('Forest'), 'library');
+  const v0 = MT.State.viewFor(s, 'A');
+  if (v0.players.B.zones.library.some((id) => !v0.cards[id].hidden)) return 'la bibliothèque est visible sans recherche';
+  s.players.B.searching = true; s.players.B.search = { label: 'terrain de base', n: 1, picked: 0 };
+  const v1 = MT.State.viewFor(s, 'A');
+  const seen = v1.players.B.zones.library.filter((id) => !v1.cards[id].hidden).length;
+  if (!seen) return 'le contrôleur de l’Agent ne voit rien (écran de recherche vide)';
+  const voi = MT.Rules.matchSearch(s, v1.cards[v1.players.B.zones.library[0]], s.players.B.search);
+  return voi !== null ? true : 'les cartes ne sont pas reconnues comme valides';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
