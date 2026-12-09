@@ -2052,14 +2052,19 @@
     return true;
   }
   // Calcule comment payer un coût. Renvoie {ok, taps, pool, life, leftover}.
-  function planPay(s, pid, cost, x, extra, exclude) {
+  function planPay(s, pid, cost, x, extra, exclude, opt) {
     const p = s.players[pid];
     const req = parseCost(cost);
     let generic = Math.max(0, req.generic + req.x * (x || 0) + (extra || 0));
     const pool = Object.assign(emptyPool(), p.pool || {});
     const units = [];
     const only = typeof exclude === 'function' ? exclude : null;
-    if (!only) for (const k in pool) for (let n = 0; n < pool[k]; n++) units.push({ pool: k, o: [k] });
+    if (!only) { const PR = p.poolR || {}; const freeR = !!(opt && opt.restrictedOk);
+      for (const k in pool) {
+        const nr = Math.min(pool[k], PR[k] || 0); // mana restreint (Vermine voleuse) : utilisable seulement si autorisé
+        for (let n = 0; n < pool[k] - nr; n++) units.push({ pool: k, o: [k] });
+        if (freeR) for (let n = 0; n < nr; n++) units.push({ pool: k, o: [k], res: 1 });
+      } }
     for (const id of p.zones.battlefield) {
       const c = s.cards[id];
       if (!c || (only ? !only(id) : Array.isArray(exclude) ? exclude.includes(id) : id === exclude) || c.ctrl !== pid || !canTapForMana(s, c)) continue;
@@ -2154,6 +2159,7 @@
     const p = s.players[pid];
     p.pool = Object.assign(emptyPool(), p.pool || {});
     for (const k in plan.pool) p.pool[k] -= plan.pool[k];
+    if (p.poolR) for (const k in p.poolR) p.poolR[k] = Math.max(0, Math.min(p.poolR[k] || 0, p.pool[k] || 0));
     for (const id of plan.taps) tapSet(s, s.cards[id], true);
     for (const col of plan.leftover) p.pool[col]++;
     if (plan.life) { loseLife(s, pid, plan.life); paidLife(s, pid, plan.life); }
@@ -2189,7 +2195,9 @@
     if (card) units = manaRep(s, card, units);
     const p = s.players[pid]; p.pool = Object.assign(emptyPool(), p.pool || {});
     const got = [];
-    for (const u of units) { const col = color && u.includes(color) ? color : u[0]; p.pool[col]++; got.push('{' + col + '}'); }
+    // « Ne dépensez ce mana que pour lancer des sorts que vous ne possédez pas » (Vermine voleuse)
+    const notOwn = !!card && /spend this mana only to cast spells you don't own/i.test(String(info(s.db, card).text || '').replace(/[’‘]/g, "'"));
+    for (const u of units) { const col = color && u.includes(color) ? color : u[0]; p.pool[col]++; if (notOwn) { p.poolR = p.poolR || {}; p.poolR[col] = (p.poolR[col] || 0) + 1; } got.push('{' + col + '}'); }
     return got.join('');
   }
   function emptyPools(s) {
@@ -2208,7 +2216,7 @@
         if (ka || keep.some(([o, q]) => !q.ManaType || MT2[q.ManaType] === k)) np[k] += v; else if (conv) np[conv[2].to] += v; else n += v; }
       // Forge ManaBurn (Yurlok) : le mana non dépensé fait perdre autant de PV
       if (n > 0 && !p.lost && s.phase === 'game' && fgStat(s, 'ManaBurn', { pid })) { loseLife(s, pid, n); L(s, pid, `${pn(s, pid)} perd ${n} PV (mana non dépensé, brûlure de mana).`, [], 'life'); }
-      p.pool = np; }
+      p.pool = np; p.poolR = {}; }
   }
 
   // ---------- Outils ----------
@@ -2940,7 +2948,9 @@
       if (!new RegExp('\\b' + o.chosenType + '\\b', 'i').test(info(s.db, c).type || '')) continue;
       for (const col of 'WUBRG') { const n0 = String(cost); const nx = n0.replace('{' + col + '}', ''); if (nx !== n0) cost = nx; }
     }
-    let plan = planPay(s, pid, cost, opts.x || 0, tax + adj + red, mRes ? (id) => isType(s.db, s.cards[id], mRes) : undefined);
+    // Mana « restreint » (Vermine voleuse) : autorisé seulement si le sort n'appartient pas au lanceur
+    const castOpt = { restrictedOk: !!(c && c.owner && c.owner !== pid) };
+    let plan = planPay(s, pid, cost, opts.x || 0, tax + adj + red, mRes ? (id) => isType(s.db, s.cards[id], mRes) : undefined, castOpt);
     // Convocation : chaque créature dégagée engagée paie {1}
     let convoke = null, delve = null;
     // Fouille (delve) : chaque carte exilée du cimetière paie {1} ; le joueur choisit les cartes (entre min, pour pouvoir payer, et max)
@@ -2948,7 +2958,7 @@
       const gy = s.players[pid].zones.graveyard.filter((x) => x !== id); const pc = parseCost(cost);
       const max = Math.min(gy.length, Math.max(0, pc.generic + (opts.x || 0) * pc.x + tax + adj));
       let min = plan.ok ? 0 : -1;
-      for (let j = 1; min < 0 && j <= max; j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j); if (p2.ok) { plan = p2; min = j; } }
+      for (let j = 1; min < 0 && j <= max; j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, undefined, castOpt); if (p2.ok) { plan = p2; min = j; } }
       if (max > 0 && min >= 0) delve = { ids: gy, min, max, cost, x: opts.x || 0, extra: tax + adj };
     }
     const cvk = i.rmods.some((m) => m.k === 'convoke'), imp = i.rmods.some((m) => m.k === 'improvise')
@@ -6789,7 +6799,9 @@
       [/^attach up to one target Equipment you control to CARDNAME$/, () => {
         const c = self(); const t = tCard();
         if (!c || !t || zoneOf(s, c.id) !== 'battlefield') return false;
-        t.attachedTo = c.id; t.x = Math.min(0.94, c.x + 0.015); t.y = Math.max(0, c.y - 0.06);
+        t.attachedTo = c.id;
+        if (MT.State._.fanAttached) MT.State._.fanAttached(s, c);
+        else { t.x = Math.min(0.94, c.x + 0.015); t.y = Math.max(0, c.y - 0.06); }
         L(s, ctrl, `§0 est attaché(e) à §1.`, [t.key, c.key]);
       }],
       // « for each Aura and Equipment you control, you may attach it to a creature you control » (Inventory Management)
@@ -6797,7 +6809,9 @@
         const host = tCard(); if (!host) return false;
         const list = bfCards(s).filter((o) => o.ctrl === ctrl && o.id !== host.id && /\b(Aura|Equipment)\b/.test(info(s.db, o).type));
         if (!list.length) return false;
-        for (const o of list) { o.attachedTo = host.id; o.x = Math.min(0.94, host.x + 0.015); o.y = Math.max(0, host.y - 0.06); }
+        for (const o of list) { o.attachedTo = host.id; }
+        if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
+        else for (const o of list) { o.x = Math.min(0.94, host.x + 0.015); o.y = Math.max(0, host.y - 0.06); }
         L(s, ctrl, `${list.length} aura(s)/équipement(s) attaché(s) à §0.`, [host.key]);
       }],
       // « for each opponent, you create a 2/2 black Zombie creature token unless that player sacrifices a creature of their choice » (Acererak)
@@ -7204,7 +7218,9 @@
         if (!e || !t) return false;
         if (!/\b(Equipment|Aura)\b/i.test(info(s.db, e).type || '')) return false;
         if (!t.attachedTo || t.attachedTo !== e.id) { /* on remplace l'hôte précédent */ }
-        e.attachedTo = t.id; e.x = Math.min(0.94, t.x + 0.015); e.y = Math.max(0, t.y - 0.06);
+        e.attachedTo = t.id;
+        if (MT.State._.fanAttached) MT.State._.fanAttached(s, t); // empilé derrière l'hôte (attZ)
+        else { e.x = Math.min(0.94, t.x + 0.015); e.y = Math.max(0, t.y - 0.06); }
         L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, t.key]);
       }],
       [/^unattach an equipment from a creature you control$/, () => {
@@ -11861,7 +11877,9 @@
         tapSet(s, c, true);
         const mu = manaUnits(s, c);
         const got = addMana(s, pid, mu, a.color, c); // c : un remplacement de production (Damping Sphere) a besoin de la source
-        L(s, pid, `${p.name} engage §0 : ${got}.`, [c.key], 'tap');
+        const resTxt = /spend this mana only to cast spells you don't own/i.test(String(info(s.db, c).text || '').replace(/[’‘]/g, "'"))
+          ? ' (ce mana ne peut payer que des sorts que tu ne possèdes pas)' : '';
+        L(s, pid, `${p.name} engage §0 : ${got}${resTxt}.`, [c.key], 'tap');
         { const cols = mu.map((u) => [a.color && u.includes(a.color) ? a.color : u[0]]); manaRider(s, pid, c, cols); manaMore(s, pid, c, cols.map((x) => x[0])); fire(s, 'F:TapsForMana', { card: c, pid, produced: cols.map((x) => x[0]) }); }
         return true;
       }

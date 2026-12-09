@@ -1889,6 +1889,11 @@
         let cf = it.cond;
         try { cf = (d0 && d0.key && R().frSentence(shim(), d0.key, it.cond)) || it.cond; } catch (e) { cf = it.cond; }
         condFr = String(cf).split(',')[0].replace(/CARDNAME/g, '~') + ' : ';
+        // Déclencheur resté en anglais (carte sans texte français en base) : traduction automatique, comme l'effet
+        if (/^(at|when|whenever|upon|as)\b/i.test(String(cf))) {
+          const auto = frLine(String(it.cond));
+          if (auto) condFr = auto.replace(/\s*:\s*$/, '') + ' : ';
+        }
       }
       const txt = (it.kind === 'spell' ? '' : condFr) + frAbil(frPara || frLine(raw) || raw);
       return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? p.color : '#888'}">
@@ -2179,8 +2184,11 @@
     // ou une face verso plus petite que l'original se lit comme un défaut d'affichage.
     const im = zoomEl.querySelector('img'), zt = zoomEl.querySelector('.ztext');
     const w = Math.round((im && im.getBoundingClientRect().width) || (zt && zt.getBoundingClientRect().width) || 300);
-    zoomCopyEl.style.width = w + 'px';
-    zoomCopyEl.querySelectorAll('img').forEach((x) => { x.style.width = w + 'px'; x.style.height = 'auto'; });
+    // Plusieurs cartes attachées : elles se partagent la largeur (sinon la pile dépasserait l'écran)
+    const za = zoomCopyEl.querySelectorAll('img'); const zn = Math.max(1, za.length);
+    const zw = zn > 1 ? Math.max(110, Math.round(w / zn)) : w;
+    zoomCopyEl.style.width = (zn > 1 ? zw : w) + 'px';
+    za.forEach((x) => { x.style.width = zw + 'px'; x.style.height = 'auto'; });
     const r = zoomEl.getBoundingClientRect();
     const h = zoomCopyEl.offsetHeight || Math.round(w * 1.396);
     let left = r.left - w - 12;
@@ -2267,7 +2275,7 @@
     const zc0 = V && V.cards && V.cards[card.dataset.id];
     const zcp = zc0 && zc0.copyOf && DB[zc0.copyOf] ? zc0.copyOf : null;
     const img = zcp ? (((artOf(zc0.owner, zcp) || {}).img) || DB[zcp].img || '')
-      : card.classList.contains('sitem') || card.classList.contains('cref') ? ((LS.get('mt.arts', {})[card.dataset.key] || {}).img || (DB[card.dataset.key] || {}).img) : zoomImg(card);
+      : card.classList.contains('sitem') || card.classList.contains('cref') ? ((LS.get('mt.arts', {})[card.dataset.key] || {}).img || (DB[card.dataset.key] || {}).img) : (zoomImg(card) || (zc0 ? tokArt(zc0, DB[zc0.key]) : ''));
     let html = img ? `<img src="${esc(img)}" alt="">` : '';
     if (img) { // carte sans version française : traduction automatique par-dessus le texte anglais (bouton FR / EN dans l'aperçu)
       const c = V && V.cards[card.dataset.id]; const d = DB[card.dataset.key || (c && c.key)];
@@ -2292,6 +2300,20 @@
       if (!copyHtml && c && c.copyOf && DB[c.key] && DB[c.copyOf]) {
         const od = DB[c.key]; const oi = (artOf(c.owner, c.key) || {}).img || od.img || '';
         copyHtml = `<div class="muted">🪞 Copie de</div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(od.nameFr || od.name)}</div>`;
+      }
+    }
+    // Créature équipée ou enchantée : les cartes attachées partent dans le panneau de gauche (comme une face verso)
+    if (!copyHtml) { const c = V && V.cards && V.cards[card.dataset.id];
+      if (c && c.id) {
+        const att = Object.values(V.cards).filter((o) => o && o.attachedTo === c.id && !o.hidden && !o.faceDown);
+        if (att.length) {
+          const arts0 = LS.get('mt.arts', {});
+          const many = att.length > 1;
+          copyHtml = `<div class="muted">${many ? '⚔ Équipements / auras' : '⚔ Équipement / aura'}</div>` + att.slice(0, 3).map((o) => {
+            const d0 = DB[o.key] || {}; const a0 = arts0[o.key] || {}; const im = a0.img || d0.img || '';
+            return (im ? `<img src="${esc(im)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(cname(o.key))}</div></div>`);
+          }).join('');
+        }
       }
     }
     // Carte recto/verso : la face non affichée part dans le panneau voisin (même place que « Copie de »)

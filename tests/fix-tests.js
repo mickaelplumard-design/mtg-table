@@ -7157,5 +7157,24 @@ t('Cachet d’Azorius : sert à payer, et son coût d’activation n’est pas p
   return both.signet ? true : 'le terrain a été engagé au lieu du cachet';
 });
 
+// Vermine voleuse : « Ne dépensez ce mana que pour lancer des sorts que vous ne possédez pas »
+t('Mana restreint (Vermine voleuse) : inutilisable pour mes propres sorts, utilisable pour ceux d’un autre', () => {
+  const mk = (ownerOfSpell, restricted) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const v = H.add(s, 'A', k('Thieving Varmint'), 'battlefield');
+    const sp = H.add(s, 'A', k('Duress'), 'hand'); // {B}
+    if (ownerOfSpell) s.cards[sp].owner = ownerOfSpell;
+    s.players.A.pool = { B: 2 }; if (restricted) s.players.A.poolR = { B: 2 };
+    void v;
+    H.act(s, 'A', { type: 'cast', id: sp });
+    H.resolve(s);
+    return s.players.A.zones.battlefield.includes(sp) || s.players.B.zones.battlefield.includes(sp) || !s.players.A.zones.hand.includes(sp);
+  };
+  if (mk(null, false) !== true) return 'sans restriction, un sort {B} devrait être payable';
+  if (mk(null, true) !== false) return 'le mana restreint a payé un sort que je possède (le bug signalé)';
+  if (mk('B', true) !== true) return 'le mana restreint devrait payer un sort que je ne possède pas';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

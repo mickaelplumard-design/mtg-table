@@ -128,7 +128,7 @@
       // équipement au 2e plan, le 3e au 3e plan (attZ sert de z-index au rendu)
       o.x = Math.max(0.01, Math.min(0.92, (host.x || 0) + 0.014 * i));
       o.y = Math.max(0.01, Math.min(0.92, (host.y || 0) - 0.04 * i));
-      o.attZ = i; host.hasAtt = true;
+      o.attZ = i + 1; host.hasAtt = true; // 1, 2, 3… (0 serait faux : le rendu teste la valeur)
       i++;
     }
     return i;
