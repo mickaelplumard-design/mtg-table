@@ -6712,6 +6712,34 @@
         if (made.length) L(s, ctrl, `${made.length} jeton(s) copie de §0, engagé(s) et attaquant, sacrifié(s) à la fin du combat.`, [me0.key]);
       }],
       [/^sacrifice those tokens at end of combat\.?$/i, () => {}],
+      // Phelia, Exuberant Shepherd : exil temporaire d'un permanent non-terrain
+      [/^exile up to one other target nonland permanent$/, () => {
+        const sr = self();
+        const list = bfCards(s).filter((o) => (!sr || o.id !== sr.id) && !isType(s.db, o, 'Land'));
+        if (!list.length) { L(s, ctrl, 'Aucun autre permanent non-terrain à exiler.', [], 'sys'); return; }
+        addPick(s, ctrl, 'Exiler jusqu’à un permanent non-terrain (il reviendra à la fin du tour) ?', [''].concat(list.map((o) => o.id)),
+          { op: 'pheliaExile', it, srcId: sr ? sr.id : null }, it.key, 0,
+          ['ne rien exiler'].concat(list.map((o) => `${St().cardName(s, o)} (${pn(s, o.ctrl)})`)));
+      }],
+      [/^at the beginning of the next end step, return that card to the battlefield under its owner['\u2019]s control$/, () => {
+        const ids = (it.lastMoved || []).filter((id) => s.cards[id]);
+        if (!ids.length) return false;
+        for (const id of ids) if (!(s.delayed || []).some((x) => x.end && x.id === id)) s.delayed = (s.delayed || []).concat({ end: true, id, from: 'exile', to: 'battlefield', key: it.key, condCtr: (s.delayed || []).filter((x) => x.end && x.id === id).map((x) => x.condCtr)[0] || null });
+        L(s, ctrl, 'La carte exilée reviendra sur le champ de bataille à la fin du tour.', []);
+      }],
+      [/^if it entered under your control, put a \+1\/\+1 counter on CARDNAME$/, () => {
+        const sr = self(); if (!sr) return;
+        const d = (s.delayed || []).filter((x) => x.end).pop();
+        if (d) { d.condCtr = sr.id; L(s, ctrl, `Si la carte revient sous ton contrôle, §0 recevra un marqueur +1/+1.`, [sr.key]); }
+      }],
+      // Abdel Adrian : « exile any number of other nonland permanents you control until CARDNAME leaves the battlefield »
+      [/^exile any number of other nonland permanents you control until CARDNAME leaves the battlefield$/, () => {
+        const src0 = self() || (src && s.cards[src.id]);
+        const list = bfCards(s).filter((o) => o.ctrl === ctrl && (!src0 || o.id !== src0.id) && !isType(s.db, o, 'Land'));
+        if (!list.length) { L(s, ctrl, 'Aucun autre permanent non-terrain à exiler.', [], 'sys'); return; }
+        addMulti(s, ctrl, `Exiler quels permanents non-terrain ? Ils reviendront quand ${src0 ? St().cardName(s, src0) : 'la carte'} quittera le champ de bataille.`,
+          list.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: false })), { op: 'linkedExile', id: src0 ? src0.id : null, it, resume: true }, it.key);
+      }],
       // « for each opponent, exile up to one target nonland permanent that player controls until CARDNAME leaves the battlefield » (Grasp of Fate)
       [/^for each opponent, exile up to one target nonland permanent that player controls until CARDNAME leaves the battlefield$/, () => {
         const src0 = self() || (src && s.cards[src.id]);
@@ -7470,6 +7498,13 @@
         d.name = m[5].replace(/CARDNAME/gi, pn(s, ctrl)).replace(/'s\b/i, '’s').trim(); d.nameFr = d.name; d.key = 'tok:named:' + d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
         makeTokens(s, ctrl, d, n);
         L(s, ctrl, `${n} jeton(s) « ${d.name} » ${m[2]} créé(s).`, []);
+      }],
+      [/^(?:you )?create (a|an|one|two|three|\d+) (\d+)\/(\d+) ((?:white |blue |black |red |green |colorless )*)([a-z][a-z' -]*?) creature tokens? for each permanent exiled this way$/, (m) => {
+        const n = it.exiledN || 0;
+        if (!n) { L(s, ctrl, 'Aucun permanent exilé ainsi : aucun jeton créé.', [], 'sys'); return; }
+        const desc = (m[4] + m[5]).trim();
+        makeTokens(s, ctrl, tokenData(n, m[2], m[3], desc, null), n);
+        L(s, ctrl, `${n} jeton(s) ${m[2]}/${m[3]} ${desc} créé(s) (un par permanent exilé).`, []);
       }],
       [/^(?:you )?create (a|an|one|two|three|four|five|x|\d+) (\d+)\/(\d+) ((?:white |blue |black |red |green |colorless )*)([a-z][a-z' -]*?) creature tokens?(?: with (.+?))?$/, (m) => {
         const n = m[1].toLowerCase() === 'x' ? (it.x || 0) : N(m[1], it);
@@ -8432,7 +8467,7 @@
           if (prevSubj && pieces.length && /^(draws|discards|loses|gains|sacrifices|mills|creates|shuffles|returns|puts)\b/i.test(pieces[0])) pieces[0] = prevSubj + ' ' + pieces[0];
           // les phrases SUIVANTES de la même capacité attendent aussi la réponse (« … . If they do, you draw a card »)
           { const k0 = sentences.indexOf(sent0);
-            for (let z = k0 + 1; z < sentences.length; z++) { const nx3 = String(sentences[z] || '').trim(); if (!nx3) continue; if (/^(when|whenever|at) (?:the )?beginning\b/i.test(nx3)) break; pieces.push(nx3); } }
+            for (let z = k0 + 1; z < sentences.length; z++) { const nx3 = String(sentences[z] || '').trim(); if (!nx3) continue; if (/^(when|whenever|at) (?:the )?beginning\b/i.test(nx3) && !/^at the beginning of the next (?:end step|upkeep|combat)/i.test(nx3)) break; pieces.push(nx3); } }
           restTxt = pieces.join('. ');
           break;
         }
@@ -9219,6 +9254,7 @@
       const ids = (values || []).filter((v) => s.cards[v]);
       let n = 0;
       for (const id of ids) { St().moveCard(s, ch.pid, id, { zone: 'exile' }, true); n++; }
+      if (ch.op.it) ch.op.it.exiledN = n;
       if (src0 && ids.length) { src0.linkedExile = (src0.linkedExile || []).concat(ids); L(s, ch.pid, `${n} permanent(s) exilé(s) jusqu'au départ de §0.`, [src0.key]); }
       return;
     }
@@ -9470,6 +9506,17 @@
       giveControl(s, mine, b); giveControl(s, theirs, a);
       if (o.it) o.it.pucaDone = true;
       L(s, ch.pid, `Échange de contrôle : §0 ↔ §1.`, [mine.key, theirs.key]);
+      return true;
+    }
+    if (o.op === 'pheliaExile') { // Phelia : exil d'un permanent non-terrain, retour à la fin du tour
+      if (!value) { L(s, ch.pid, `${pn(s, ch.pid)} n’exile rien.`, []); return true; }
+      const cc = s.cards[value];
+      if (!cc || zoneOf(s, value) !== 'battlefield' || isType(s.db, cc, 'Land')) return true;
+      St().moveCard(s, cc.owner, cc.id, { zone: 'exile' }, true);
+      if (o.it) o.it.lastMoved = [cc.id];
+      // retour programmé tout de suite : « at the beginning of the next end step, return that card … »
+      if (!(s.delayed || []).some((x) => x.end && x.id === cc.id)) s.delayed = (s.delayed || []).concat({ end: true, id: cc.id, from: 'exile', to: 'battlefield', key: o.key, condCtr: o.srcId || null });
+      L(s, ch.pid, `§0 est exilé (il reviendra à la fin du tour).`, [cc.key]);
       return true;
     }
     if (o.op === 'wellPay') { // Well of Lost Dreams : paiement de X puis pioche de X
@@ -10945,6 +10992,7 @@
             }
             const c = s.cards[d.id]; if (!c || zoneOf(s, d.id) !== d.from) continue;
             St().moveCard(s, c.owner, d.id, { zone: d.to }, true);
+            if (d.condCtr && d.to === 'battlefield' && s.cards[d.condCtr] && zoneOf(s, d.condCtr) === 'battlefield' && s.cards[d.condCtr].ctrl === c.owner) { addCtr(s, s.cards[d.condCtr], '+1/+1', 1); L(s, c.owner, `§0 revient sous ton contrôle : §1 reçoit un marqueur +1/+1.`, [c.key, s.cards[d.condCtr].key]); }
             if (d.to === 'graveyard') { L(s, c.owner, `§0 est sacrifié (effet retardé de §1).`, [c.key, d.key]); continue; }
             L(s, c.owner, `§0 retourne ${d.to === 'command' ? 'dans la zone de commandement' : d.to === 'hand' ? 'dans la main de son propriétaire' : d.to === 'battlefield' ? 'sur le champ de bataille' : 'en ' + d.to} (effet retardé de §1).`, [c.key, d.key]);
           }

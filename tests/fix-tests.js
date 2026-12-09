@@ -6673,5 +6673,48 @@ t('Puits des rêves perdus : payer X et piocher X', () => {
   return true;
 });
 
+// 419. Exil différé : Abdel Adrian (exil lié + jetons) et Phelia (retour à la fin du tour)
+t('Exil différé : Abdel Adrian et Phelia', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Fabricate'), 'library');
+  for (let i = 0; i < 3; i++) H.add(s, 'B', k('Fabricate'), 'library');
+  const abd = H.add(s, 'A', k("Abdel Adrian, Gorion's Ward"), 'battlefield');
+  const a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const a2 = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const land = H.add(s, 'A', k('Island'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[abd].key, srcId: abd, targets: [] },
+    'Exile any number of other nonland permanents you control until CARDNAME leaves the battlefield. Create a 1/1 white Soldier creature token for each permanent exiled this way.', s.cards[abd]);
+  const ch = (s.choices || []).find((x) => x.kind === 'multi');
+  if (!ch) return 'Abdel : aucune question d’exil (choices=' + JSON.stringify((s.choices || []).map((x) => x.kind)) + ')';
+  const opts = (ch.items || ch.options || []).map((x) => (x && x.v) || x);
+  if (opts.includes(land)) return 'Abdel : le terrain est proposé à l’exil';
+  if (opts.includes(abd)) return 'Abdel : Abdel lui-même est proposé à l’exil';
+  if (!opts.includes(a1) || !opts.includes(a2)) return 'Abdel : les non-terrains ne sont pas proposés';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [a1, a2] });
+  if ((s.cards[a1].zone || '') !== 'exile' && !(s.exile || []).includes(a1)) { if (!(s.players.A.zones.exile || []).includes(a1)) return 'Abdel : Grizzly Bears non exilé'; }
+  if (!((s.cards[abd].linkedExile || []).includes(a1) && (s.cards[abd].linkedExile || []).includes(a2))) return 'Abdel : exil non lié (linkedExile=' + JSON.stringify(s.cards[abd].linkedExile || []) + ')';
+  const toks = (s.players.A.zones.battlefield || []).map((id) => s.cards[id]).filter((o) => o && o.token && /Soldier/.test(String((s.db[o.key] || {}).type || '')));
+  if (toks.length !== 2) return 'Abdel : ' + toks.length + ' jeton(s) Soldat (attendu 2) LOG=' + JSON.stringify((s.log || []).map((x) => String(x.msg).slice(0, 55)));
+  const tt = s.db[toks[0].key] || {};
+  if (tt.power !== 1 && tt.power !== '1') return 'Abdel : jeton ' + tt.power + '/' + tt.toughness;
+  // ── Phelia : exil d'une créature adverse puis retour à la fin du tour
+  const sp = H.add(s, 'A', k('Phelia, Exuberant Shepherd'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[sp].key, srcId: sp, targets: [] },
+    'Exile up to one other target nonland permanent. At the beginning of the next end step, return that card to the battlefield under its owner\'s control. If it entered under your control, put a +1/+1 counter on Phelia.', s.cards[sp]);
+  const cp = (s.choices || []).find((x) => x.kind === 'pick' && x.op && x.op.op === 'pheliaExile');
+  if (!cp) return 'Phelia : aucune question d’exil';
+  if (!(cp.options || []).includes(theirs)) return 'Phelia : la créature adverse n’est pas proposée';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: cp.cid, value: theirs });
+  const dz = (s.players.B.zones.exile || []);
+  if (!dz.includes(theirs)) return 'Phelia : la créature adverse n’est pas en exil';
+  const d = (s.delayed || []).filter((x) => x.end && x.id === theirs).pop();
+  if (!d) return 'Phelia : aucun retour programmé';
+  if (d.from !== 'exile' || d.to !== 'battlefield') return 'Phelia : retour ' + d.from + '→' + d.to;
+  if (d.condCtr !== sp) return 'Phelia : marqueur conditionnel non attaché (' + d.condCtr + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
