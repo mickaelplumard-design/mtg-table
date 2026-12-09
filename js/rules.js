@@ -1095,6 +1095,7 @@
       if (/^(?:prevent all combat damage that would be dealt to and dealt by CARDNAME|prevent all combat damage that would be dealt to or dealt by CARDNAME)$/i.test(l)) { out.push({ scope: 'self', fogSelf: true, p: 0, t: 0, kw: [] }); continue; } // Fog Bank
       if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) { out.push({ scope: 'you', fogCre: true, p: 0, t: 0, kw: [] }); continue; } // Statecraft
       if ((m = l.match(/^creatures with power (\d+) or less can['\u2019]t attack you(?: or planeswalkers you control)?$/i))) { out.push({ scope: 'self', noAtkPow: +m[1], p: 0, t: 0, kw: [] }); continue; } // Reverence
+      if ((m = l.match(/^if a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus (\d+) instead$/i))) { out.push({ scope: 'self', dmgPlus: +m[1], p: 0, t: 0, kw: [] }); continue; } // Artist's Talent (niveau 3)
       if (/^if a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards$/i.test(l)) { out.push({ scope: 'self', dmgToMill: true, p: 0, t: 0, kw: [] }); continue; } // The Mindskinner
       if ((m = l.match(/^(?:CARDNAME|this [a-z]+)['\u2019]s power and toughness are each equal to the number of cards exiled with it$/i))) { out.push({ scope: 'self', cdaExile: true, p: 0, t: 0, kw: [] }); continue; } // Unlicensed Hearse
       if ((m = l.match(/^creatures with no abilities get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'all', noAb: true, p: +m[1], t: +m[2], kw: [] }); continue; } // Muraganda Petroglyphs
@@ -3443,6 +3444,16 @@
     if (s.turn && src && src.id) { const T = s.dmgByTurn; if (!T || T.n !== s.turn.n) s.dmgByTurn = { n: s.turn.n, by: {} }; s.dmgByTurn.by[src.id] = (s.dmgByTurn.by[src.id] || 0) + n; }
     // CantPreventDamage (Questing Beast…) : aucune prévention ; DamagePreventedOnce quand des blessures sont prévenues
     const noPrev = !!src && fgStatsAll(s, 'CantPreventDamage').some(([o, p]) => (!p.ValidSource || fgValid(s, o, p.ValidSource, { card: src })) && (p.IsCombat !== 'True' || !!combat));
+    { // Artist's Talent (niveau 3) : +N aux blessures non-combat vers un adversaire ou un permanent d'un adversaire
+      if (!combat && src && srcCtrl) {
+        const opp = (tgt.pid && tgt.pid !== srcCtrl) || (tgt.id && s.cards[tgt.id] && s.cards[tgt.id].ctrl !== srcCtrl);
+        if (opp) {
+          let plus = 0;
+          for (const o of bfCards(s)) if (o.ctrl === srcCtrl) { const st = (info(s.db, o).statics || []).find((x) => x.dmgPlus); if (st) plus += st.dmgPlus; }
+          if (plus && n > 0) { n += plus; L(s, srcCtrl, `🔥 ${plus} blessure(s) supplémentaire(s) (Artist's Talent).`, []); }
+        }
+      }
+    }
     { // The Mindskinner : les blessures vers un adversaire deviennent une meule pour chaque adversaire
       if (tgt.pid && srcCtrl && tgt.pid !== srcCtrl && !noPrev) {
         const dm = bfCards(s).some((o) => o.ctrl === srcCtrl && ((info(s.db, o) || {}).statics || []).some((x) => x.dmgToMill));

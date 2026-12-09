@@ -6496,5 +6496,43 @@ t('Exil lié : Ghost Vacuum ; budget : Rampaging Yao Guai', () => {
   return true;
 });
 
+// 415. Artist's Talent : +2 aux blessures non-combat (niveau 3 seulement)
+t("Artist's Talent : +2 non-combat", () => {
+  const dbA = Object.assign({}, db, {
+    at: { key: 'at', name: "Artist's Talent", type: 'Enchantment — Class', cmc: 2,
+      text: '(Gain the next level as a sorcery to add its ability.)\nWhenever you cast a noncreature spell, you may discard a card. If you do, draw a card.\n{2}{R}: Level 2\nNoncreature spells you cast cost {1} less to cast.\n{2}{R}: Level 3\nIf a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.' },
+    bolt: { key: 'bolt', name: 'Lightning Bolt', type: 'Instant', cmc: 1, text: 'Lightning Bolt deals 3 damage to any target.' },
+    bearA: { key: 'bearA', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(dbA); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  const at = H.add(s, 'A', 'at', 'battlefield');
+  const lB0 = s.players.B.life;
+  // niveau 1 : aucune augmentation
+  MT.Rules.dealDamage(s, s.cards[at], 'A', { pid: 'B' }, 1, false);
+  if (s.players.B.life !== lB0 - 1) return 'niveau 1 : B perd ' + (lB0 - s.players.B.life) + ' PV (attendu 1)';
+  // niveau 3 : +2
+  s.cards[at].level = 3;
+  const lB1 = s.players.B.life;
+  MT.Rules.dealDamage(s, s.cards[at], 'A', { pid: 'B' }, 1, false);
+  if (s.players.B.life !== lB1 - 3) return 'niveau 3 : B perd ' + (lB1 - s.players.B.life) + ' PV (attendu 3)';
+  // blessures de combat : pas de bonus
+  const be = H.add(s, 'B', 'bearA', 'battlefield');
+  const lA0 = s.players.A.life;
+  MT.Rules.dealDamage(s, s.cards[be], 'B', { pid: 'A' }, 2, true);
+  if (s.players.A.life !== lA0 - 2) return 'combat : A perd ' + (lA0 - s.players.A.life) + ' PV (attendu 2, pas de bonus)';
+  // permanents d'un adversaire : bonus aussi
+  const beA = H.add(s, 'A', 'bearA', 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[at], 'A', { id: be }, 1, false);
+  if ((s.cards[be].damage || 0) !== 3) return 'permanent adverse : ' + (s.cards[be].damage || 0) + ' blessure(s) (attendu 3)';
+  // une créature de A est bien une source que A contrôle : elle est boostée aussi (3 au lieu de 1)
+  MT.Rules.dealDamage(s, s.cards[beA], 'A', { id: be }, 1, false);
+  if ((s.cards[be].damage || 0) !== 6) return 'source de A : total ' + (s.cards[be].damage || 0) + ' (attendu 6 : 3 + 1+2)';
+  // témoin : la créature de B n'est pas boostée (B ne contrôle pas Artist's Talent)
+  MT.Rules.dealDamage(s, s.cards[be], 'B', { id: beA }, 1, false);
+  if ((s.cards[beA].damage || 0) !== 1) return 'témoin : une source de B devrait infliger 1 (vu ' + (s.cards[beA].damage || 0) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
