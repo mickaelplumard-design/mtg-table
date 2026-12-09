@@ -1,22 +1,46 @@
 [
  {
+  "deck": "Pokémon : The Ur-Dragon",
+  "author": "Micka",
+  "vs": "Deck Murs : Arcades, the Strategist",
+  "errs": [],
+  "manual": [],
+  "acts": 320,
+  "casts": 28,
+  "turn": 16,
+  "phase": "game",
+  "winner": "B",
+  "bf": {
+   "A": 10,
+   "B": 15
+  },
+  "life": {
+   "A": -27,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
   "deck": "Deck Murs : Arcades, the Strategist",
   "author": "Micka",
   "vs": "Test 1",
   "errs": [],
   "manual": [],
-  "acts": 321,
-  "casts": 22,
-  "turn": 16,
+  "acts": 228,
+  "casts": 20,
+  "turn": 12,
   "phase": "game",
   "winner": "B",
   "bf": {
    "A": 8,
-   "B": 13
+   "B": 10
   },
   "life": {
    "A": -5,
-   "B": 14
+   "B": 18
   },
   "poison": {
    "A": 0,
@@ -29,18 +53,18 @@
   "vs": "Dragon",
   "errs": [],
   "manual": [],
-  "acts": 233,
-  "casts": 20,
-  "turn": 12,
+  "acts": 228,
+  "casts": 16,
+  "turn": 13,
   "phase": "game",
-  "winner": "B",
+  "winner": "A",
   "bf": {
-   "A": 10,
-   "B": 6
+   "A": 9,
+   "B": 2
   },
   "life": {
-   "A": 0,
-   "B": 18
+   "A": 20,
+   "B": -2
   },
   "poison": {
    "A": 0,
@@ -50,21 +74,45 @@
  {
   "deck": "Dragon",
   "author": "Ali’",
-  "vs": "Kratos God Of War",
+  "vs": "Gandalf",
   "errs": [],
   "manual": [],
-  "acts": 188,
-  "casts": 18,
-  "turn": 10,
+  "acts": 309,
+  "casts": 24,
+  "turn": 14,
   "phase": "game",
   "winner": "B",
   "bf": {
-   "A": 5,
-   "B": 9
+   "A": 7,
+   "B": 13
   },
   "life": {
-   "A": -3,
-   "B": 19
+   "A": -2,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Gandalf",
+  "author": "Yuuki",
+  "vs": "Kratos God Of War",
+  "errs": [],
+  "manual": [],
+  "acts": 323,
+  "casts": 24,
+  "turn": 14,
+  "phase": "game",
+  "winner": "B",
+  "bf": {
+   "A": 10,
+   "B": 11
+  },
+  "life": {
+   "A": 0,
+   "B": 2
   },
   "poison": {
    "A": 0,
@@ -74,21 +122,45 @@
  {
   "deck": "Kratos God Of War",
   "author": "Thony",
+  "vs": "Mon deck",
+  "errs": [],
+  "manual": [],
+  "acts": 347,
+  "casts": 19,
+  "turn": 20,
+  "phase": "game",
+  "winner": "B",
+  "bf": {
+   "A": 2,
+   "B": 14
+  },
+  "life": {
+   "A": -5,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Mon deck",
+  "author": "Yuuki",
   "vs": "Brago",
   "errs": [],
   "manual": [],
-  "acts": 267,
-  "casts": 17,
-  "turn": 11,
+  "acts": 418,
+  "casts": 28,
+  "turn": 18,
   "phase": "game",
-  "winner": "A",
+  "winner": "B",
   "bf": {
-   "A": 13,
-   "B": 7
+   "A": 15,
+   "B": 12
   },
   "life": {
-   "A": 15,
-   "B": -9
+   "A": -1,
+   "B": 4
   },
   "poison": {
    "A": 0,
@@ -101,18 +173,18 @@
   "vs": "Jace",
   "errs": [],
   "manual": [],
-  "acts": 291,
-  "casts": 13,
-  "turn": 23,
+  "acts": 401,
+  "casts": 34,
+  "turn": 16,
   "phase": "game",
-  "winner": null,
+  "winner": "B",
   "bf": {
-   "A": 4,
-   "B": 8
+   "A": 17,
+   "B": 16
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": 0,
+   "B": 6
   },
   "poison": {
    "A": 0,
@@ -125,18 +197,18 @@
   "vs": "Tinybones - Discard",
   "errs": [],
   "manual": [],
-  "acts": 448,
-  "casts": 33,
-  "turn": 23,
+  "acts": 385,
+  "casts": 34,
+  "turn": 20,
   "phase": "game",
-  "winner": null,
+  "winner": "B",
   "bf": {
-   "A": 15,
-   "B": 11
+   "A": 14,
+   "B": 15
   },
   "life": {
-   "A": 4,
-   "B": 18
+   "A": 0,
+   "B": 9
   },
   "poison": {
    "A": 0,
@@ -149,18 +221,18 @@
   "vs": "Captain América",
   "errs": [],
   "manual": [],
-  "acts": 362,
-  "casts": 22,
-  "turn": 17,
+  "acts": 481,
+  "casts": 31,
+  "turn": 22,
   "phase": "game",
-  "winner": "A",
+  "winner": "B",
   "bf": {
-   "A": 11,
-   "B": 9
+   "A": 14,
+   "B": 15
   },
   "life": {
-   "A": 1,
-   "B": 0
+   "A": -2,
+   "B": 1
   },
   "poison": {
    "A": 0,
@@ -173,18 +245,18 @@
   "vs": "Solo Leveling : Sefris",
   "errs": [],
   "manual": [],
-  "acts": 405,
-  "casts": 27,
-  "turn": 19,
+  "acts": 353,
+  "casts": 28,
+  "turn": 18,
   "phase": "game",
-  "winner": "A",
+  "winner": "B",
   "bf": {
-   "A": 14,
-   "B": 8
+   "A": 12,
+   "B": 13
   },
   "life": {
-   "A": 26,
-   "B": -1
+   "A": 0,
+   "B": 13
   },
   "poison": {
    "A": 0,
@@ -197,18 +269,18 @@
   "vs": "Kelsien - Dégâts Mortels",
   "errs": [],
   "manual": [],
-  "acts": 372,
-  "casts": 24,
-  "turn": 16,
+  "acts": 271,
+  "casts": 21,
+  "turn": 14,
   "phase": "game",
   "winner": "B",
   "bf": {
-   "A": 11,
+   "A": 6,
    "B": 12
   },
   "life": {
-   "A": -3,
-   "B": 4
+   "A": 0,
+   "B": 19
   },
   "poison": {
    "A": 0,
@@ -221,18 +293,18 @@
   "vs": "Pokémon : Dragons",
   "errs": [],
   "manual": [],
-  "acts": 260,
-  "casts": 16,
-  "turn": 15,
+  "acts": 270,
+  "casts": 22,
+  "turn": 13,
   "phase": "game",
   "winner": "A",
   "bf": {
-   "A": 13,
-   "B": 2
+   "A": 12,
+   "B": 11
   },
   "life": {
-   "A": 20,
-   "B": -4
+   "A": 5,
+   "B": -1
   },
   "poison": {
    "A": 0,
@@ -245,18 +317,18 @@
   "vs": "Jin Sakai",
   "errs": [],
   "manual": [],
-  "acts": 303,
-  "casts": 21,
-  "turn": 16,
+  "acts": 371,
+  "casts": 33,
+  "turn": 18,
   "phase": "game",
   "winner": "B",
   "bf": {
-   "A": 6,
-   "B": 10
+   "A": 9,
+   "B": 12
   },
   "life": {
    "A": -1,
-   "B": 12
+   "B": 15
   },
   "poison": {
    "A": 0,
@@ -269,18 +341,18 @@
   "vs": "Killian, mentor décisif",
   "errs": [],
   "manual": [],
-  "acts": 358,
-  "casts": 24,
-  "turn": 18,
+  "acts": 386,
+  "casts": 29,
+  "turn": 17,
   "phase": "game",
-  "winner": "B",
+  "winner": "A",
   "bf": {
-   "A": 5,
-   "B": 17
+   "A": 22,
+   "B": 12
   },
   "life": {
-   "A": -4,
-   "B": 23
+   "A": 12,
+   "B": -1
   },
   "poison": {
    "A": 0,
@@ -293,18 +365,18 @@
   "vs": "Nin, l'artiste en souffrances",
   "errs": [],
   "manual": [],
-  "acts": 467,
-  "casts": 36,
+  "acts": 438,
+  "casts": 33,
   "turn": 23,
   "phase": "game",
   "winner": null,
   "bf": {
-   "A": 14,
-   "B": 14
+   "A": 16,
+   "B": 11
   },
   "life": {
-   "A": 16,
-   "B": 8
+   "A": 13,
+   "B": 9
   },
   "poison": {
    "A": 0,
@@ -317,18 +389,18 @@
   "vs": "Tantine Ool : -1/-1",
   "errs": [],
   "manual": [],
-  "acts": 297,
+  "acts": 295,
   "casts": 22,
   "turn": 14,
   "phase": "game",
   "winner": "B",
   "bf": {
    "A": 11,
-   "B": 7
+   "B": 11
   },
   "life": {
-   "A": 0,
-   "B": 1
+   "A": -3,
+   "B": 13
   },
   "poison": {
    "A": 0,
@@ -341,18 +413,18 @@
   "vs": "Roi des rats - Tribal rat",
   "errs": [],
   "manual": [],
-  "acts": 239,
-  "casts": 18,
-  "turn": 12,
+  "acts": 310,
+  "casts": 24,
+  "turn": 16,
   "phase": "game",
   "winner": "B",
   "bf": {
-   "A": 7,
-   "B": 10
+   "A": 11,
+   "B": 11
   },
   "life": {
-   "A": -14,
-   "B": 10
+   "A": -8,
+   "B": 5
   },
   "poison": {
    "A": 0,
@@ -365,18 +437,18 @@
   "vs": "Edea, Possessed Sorceress",
   "errs": [],
   "manual": [],
-  "acts": 222,
-  "casts": 20,
-  "turn": 11,
+  "acts": 338,
+  "casts": 24,
+  "turn": 18,
   "phase": "game",
-  "winner": "A",
+  "winner": "B",
   "bf": {
-   "A": 13,
-   "B": 9
+   "A": 7,
+   "B": 16
   },
   "life": {
-   "A": 16,
-   "B": -3
+   "A": -5,
+   "B": 16
   },
   "poison": {
    "A": 0,
@@ -386,21 +458,45 @@
  {
   "deck": "Edea, Possessed Sorceress",
   "author": "Micka",
-  "vs": "Rivaz of the claw",
+  "vs": "Coquefoyer, la Semence de monde",
   "errs": [],
   "manual": [],
-  "acts": 50,
-  "casts": 6,
-  "turn": 4,
+  "acts": 363,
+  "casts": 25,
+  "turn": 23,
   "phase": "game",
   "winner": null,
   "bf": {
-   "A": 2,
-   "B": 2
+   "A": 10,
+   "B": 9
   },
   "life": {
-   "A": 20,
-   "B": 20
+   "A": 23,
+   "B": 5
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Coquefoyer, la Semence de monde",
+  "author": "Micka IPhone",
+  "vs": "Rivaz of the claw",
+  "errs": [],
+  "manual": [],
+  "acts": 389,
+  "casts": 35,
+  "turn": 19,
+  "phase": "game",
+  "winner": "A",
+  "bf": {
+   "A": 16,
+   "B": 15
+  },
+  "life": {
+   "A": 9,
+   "B": -6
   },
   "poison": {
    "A": 0,
@@ -413,18 +509,18 @@
   "vs": "Arachne, fille d'Ungoliant",
   "errs": [],
   "manual": [],
-  "acts": 260,
-  "casts": 16,
-  "turn": 14,
+  "acts": 375,
+  "casts": 26,
+  "turn": 18,
   "phase": "game",
   "winner": "B",
   "bf": {
-   "A": 10,
-   "B": 4
+   "A": 8,
+   "B": 10
   },
   "life": {
-   "A": 0,
-   "B": 12
+   "A": -6,
+   "B": 10
   },
   "poison": {
    "A": 0,
@@ -437,18 +533,18 @@
   "vs": "Liesa",
   "errs": [],
   "manual": [],
-  "acts": 353,
-  "casts": 26,
+  "acts": 327,
+  "casts": 28,
   "turn": 16,
   "phase": "game",
   "winner": "B",
   "bf": {
-   "A": 9,
-   "B": 13
+   "A": 12,
+   "B": 15
   },
   "life": {
-   "A": -2,
-   "B": 12
+   "A": -3,
+   "B": 23
   },
   "poison": {
    "A": 0,
@@ -461,18 +557,18 @@
   "vs": "Galea, Kindler of Hope",
   "errs": [],
   "manual": [],
-  "acts": 356,
-  "casts": 30,
-  "turn": 17,
+  "acts": 324,
+  "casts": 26,
+  "turn": 18,
   "phase": "game",
-  "winner": "A",
+  "winner": "B",
   "bf": {
-   "A": 15,
-   "B": 12
+   "A": 10,
+   "B": 20
   },
   "life": {
-   "A": 15,
-   "B": -1
+   "A": -6,
+   "B": 20
   },
   "poison": {
    "A": 0,
@@ -485,18 +581,18 @@
   "vs": "Yuriko*",
   "errs": [],
   "manual": [],
-  "acts": 327,
-  "casts": 28,
-  "turn": 16,
+  "acts": 262,
+  "casts": 24,
+  "turn": 12,
   "phase": "game",
   "winner": "B",
   "bf": {
-   "A": 8,
-   "B": 18
+   "A": 11,
+   "B": 17
   },
   "life": {
-   "A": -8,
-   "B": 17
+   "A": -2,
+   "B": 9
   },
   "poison": {
    "A": 0,
@@ -509,22 +605,22 @@
   "vs": "Kadina, sorcière ondoyante - Tribal mue",
   "errs": [],
   "manual": [],
-  "acts": 167,
-  "casts": 12,
-  "turn": 9,
+  "acts": 332,
+  "casts": 24,
+  "turn": 15,
   "phase": "game",
   "winner": "A",
   "bf": {
-   "A": 10,
-   "B": 3
+   "A": 16,
+   "B": 10
   },
   "life": {
-   "A": 20,
+   "A": 10,
    "B": -4
   },
   "poison": {
    "A": 0,
-   "B": 0
+   "B": 6
   }
  },
  {
@@ -533,18 +629,18 @@
   "vs": "Juri, maître de la Revue",
   "errs": [],
   "manual": [],
-  "acts": 369,
-  "casts": 26,
-  "turn": 19,
+  "acts": 320,
+  "casts": 21,
+  "turn": 17,
   "phase": "game",
   "winner": "A",
   "bf": {
-   "A": 12,
-   "B": 9
+   "A": 8,
+   "B": 7
   },
   "life": {
-   "A": 5,
-   "B": -5
+   "A": 12,
+   "B": -1
   },
   "poison": {
    "A": 0,
@@ -557,18 +653,18 @@
   "vs": "Coquefoyer, la Semence de monde",
   "errs": [],
   "manual": [],
-  "acts": 348,
-  "casts": 26,
-  "turn": 19,
+  "acts": 381,
+  "casts": 33,
+  "turn": 20,
   "phase": "game",
-  "winner": "A",
+  "winner": "B",
   "bf": {
-   "A": 16,
-   "B": 5
+   "A": 10,
+   "B": 15
   },
   "life": {
-   "A": 20,
-   "B": -5
+   "A": -9,
+   "B": 20
   },
   "poison": {
    "A": 0,
@@ -578,25 +674,265 @@
  {
   "deck": "Coquefoyer, la Semence de monde",
   "author": "Micka",
-  "vs": "Deck Murs : Arcades, the Strategist",
+  "vs": "Lathril, Blade of the Elves",
   "errs": [],
   "manual": [],
-  "acts": 432,
-  "casts": 44,
-  "turn": 23,
+  "acts": 387,
+  "casts": 31,
+  "turn": 20,
   "phase": "game",
-  "winner": null,
+  "winner": "B",
   "bf": {
-   "A": 12,
-   "B": 21
+   "A": 2,
+   "B": 25
   },
   "life": {
-   "A": 16,
+   "A": -10,
+   "B": 18
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Lathril, Blade of the Elves",
+  "author": "Micka",
+  "vs": "Kudo, King Among Bears",
+  "errs": [],
+  "manual": [],
+  "acts": 295,
+  "casts": 20,
+  "turn": 15,
+  "phase": "game",
+  "winner": "A",
+  "bf": {
+   "A": 13,
+   "B": 11
+  },
+  "life": {
+   "A": 1,
+   "B": -7
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Kudo, King Among Bears",
+  "author": "Micka",
+  "vs": "Jasmine Boreal of the Seven",
+  "errs": [],
+  "manual": [],
+  "acts": 288,
+  "casts": 25,
+  "turn": 13,
+  "phase": "game",
+  "winner": "A",
+  "bf": {
+   "A": 11,
+   "B": 11
+  },
+  "life": {
+   "A": 2,
+   "B": -6
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Jasmine Boreal of the Seven",
+  "author": "Micka",
+  "vs": "Ketramose, the New Dawn",
+  "errs": [],
+  "manual": [],
+  "acts": 232,
+  "casts": 20,
+  "turn": 11,
+  "phase": "game",
+  "winner": "A",
+  "bf": {
+   "A": 12,
+   "B": 9
+  },
+  "life": {
+   "A": 14,
+   "B": -1
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Ketramose, the New Dawn",
+  "author": "Micka",
+  "vs": "Ayula, Queen Among Bears",
+  "errs": [],
+  "manual": [],
+  "acts": 223,
+  "casts": 21,
+  "turn": 12,
+  "phase": "game",
+  "winner": "B",
+  "bf": {
+   "A": 10,
+   "B": 10
+  },
+  "life": {
+   "A": 0,
    "B": 20
   },
   "poison": {
    "A": 0,
    "B": 0
+  }
+ },
+ {
+  "deck": "Ayula, Queen Among Bears",
+  "author": "Micka",
+  "vs": "Hope Estheim",
+  "errs": [],
+  "manual": [],
+  "acts": 323,
+  "casts": 21,
+  "turn": 13,
+  "phase": "game",
+  "winner": "A",
+  "bf": {
+   "A": 12,
+   "B": 10
+  },
+  "life": {
+   "A": 11,
+   "B": -18
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Hope Estheim",
+  "author": "Micka",
+  "vs": "Kuja, Genome Sorcerer",
+  "errs": [],
+  "manual": [],
+  "acts": 359,
+  "casts": 24,
+  "turn": 14,
+  "phase": "game",
+  "winner": "B",
+  "bf": {
+   "A": 9,
+   "B": 13
+  },
+  "life": {
+   "A": -3,
+   "B": 6
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Kuja, Genome Sorcerer",
+  "author": "Micka",
+  "vs": "Zedruu the Greathearted",
+  "errs": [],
+  "manual": [],
+  "acts": 482,
+  "casts": 33,
+  "turn": 23,
+  "phase": "game",
+  "winner": null,
+  "bf": {
+   "A": 14,
+   "B": 22
+  },
+  "life": {
+   "A": 5,
+   "B": 9
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Zedruu the Greathearted",
+  "author": "Micka",
+  "vs": "The Mindskinner",
+  "errs": [],
+  "manual": [],
+  "acts": 402,
+  "casts": 24,
+  "turn": 23,
+  "phase": "game",
+  "winner": null,
+  "bf": {
+   "A": 11,
+   "B": 11
+  },
+  "life": {
+   "A": 17,
+   "B": 20
+  },
+  "poison": {
+   "A": 0,
+   "B": 0
+  }
+ },
+ {
+  "deck": "The Mindskinner",
+  "author": "Micka",
+  "vs": "Fynn, the Fangbearer",
+  "errs": [],
+  "manual": [],
+  "acts": 315,
+  "casts": 31,
+  "turn": 14,
+  "phase": "game",
+  "winner": "B",
+  "bf": {
+   "A": 12,
+   "B": 13
+  },
+  "life": {
+   "A": -2,
+   "B": 20
+  },
+  "poison": {
+   "A": 8,
+   "B": 0
+  }
+ },
+ {
+  "deck": "Fynn, the Fangbearer",
+  "author": "Micka",
+  "vs": "Pokémon : The Ur-Dragon",
+  "errs": [],
+  "manual": [],
+  "acts": 297,
+  "casts": 26,
+  "turn": 13,
+  "phase": "game",
+  "winner": "A",
+  "bf": {
+   "A": 12,
+   "B": 15
+  },
+  "life": {
+   "A": 6,
+   "B": 5
+  },
+  "poison": {
+   "A": 0,
+   "B": 11
   }
  }
 ]

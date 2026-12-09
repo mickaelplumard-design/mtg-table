@@ -1,15 +1,36 @@
 {
  "res": {
-  "decks": 25,
-  "cardsInDecks": 1905,
-  "okInDecks": 1890,
+  "decks": 39,
+  "cardsInDecks": 2932,
+  "okInDecks": 2910,
   "pct": 99.2,
-  "uniq": 1220,
-  "uniqOk": 1205,
+  "uniq": 1609,
+  "uniqOk": 1589,
   "pctUniq": 98.8,
-  "issues": 27
+  "issues": 32
  },
  "list": [
+  {
+   "k": "M [déclencheur] put N of them into your hand and the rest on the bottom of your library in any order",
+   "decks": 1,
+   "cards": "Zurgo and Ojutai",
+   "nCards": 1,
+   "ex": "M [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order"
+  },
+  {
+   "k": "M [déclencheur] return N of those Dragons to its owner's hand",
+   "decks": 1,
+   "cards": "Zurgo and Ojutai",
+   "nCards": 1,
+   "ex": "M [déclencheur] return one of those Dragons to its owner's hand"
+  },
+  {
+   "k": "O CARDNAME has hexproof as long as it entered this turn.",
+   "decks": 1,
+   "cards": "Zurgo and Ojutai",
+   "nCards": 1,
+   "ex": "O CARDNAME has hexproof as long as it entered this turn."
+  },
   {
    "k": "M [capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first",
    "decks": 1,
@@ -37,6 +58,34 @@
    "cards": "Helm of Obedience",
    "nCards": 1,
    "ex": "M [capacité] X can't be 0"
+  },
+  {
+   "k": "M [déclencheur] if CARDNAME has N or more +N/+N counters on it, you may remove a +N/+N counter from it",
+   "decks": 1,
+   "cards": "Ingenious Prodigy",
+   "nCards": 1,
+   "ex": "M [déclencheur] if CARDNAME has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it"
+  },
+  {
+   "k": "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw N cards. Exile CARDNAME.",
+   "decks": 1,
+   "cards": "Midnight Clock",
+   "nCards": 1,
+   "ex": "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME."
+  },
+  {
+   "k": "T Whenever equipped creature deals combat damage to a player, choose a creature type. Create a Treasure token for each creature you control ",
+   "decks": 1,
+   "cards": "Orcrist, Goblin-cleaver",
+   "nCards": 1,
+   "ex": "T Whenever equipped creature deals combat damage to a player, choose a creature type. Create a Treasure token for each creature you control of that type."
+  },
+  {
+   "k": "M [capacité] exile any number of target players' graveyards",
+   "decks": 1,
+   "cards": "Stonespeaker Crystal",
+   "nCards": 1,
+   "ex": "M [capacité] exile any number of target players' graveyards"
   },
   {
    "k": "M [déclencheur] if that player has N or fewer cards in hand, they lose N life",
@@ -81,27 +130,6 @@
    "ex": "M [capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn"
   },
   {
-   "k": "M [déclencheur] put N of them into your hand and the rest on the bottom of your library in any order",
-   "decks": 1,
-   "cards": "Zurgo and Ojutai",
-   "nCards": 1,
-   "ex": "M [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order"
-  },
-  {
-   "k": "M [déclencheur] return N of those Dragons to its owner's hand",
-   "decks": 1,
-   "cards": "Zurgo and Ojutai",
-   "nCards": 1,
-   "ex": "M [déclencheur] return one of those Dragons to its owner's hand"
-  },
-  {
-   "k": "O CARDNAME has hexproof as long as it entered this turn.",
-   "decks": 1,
-   "cards": "Zurgo and Ojutai",
-   "nCards": 1,
-   "ex": "O CARDNAME has hexproof as long as it entered this turn."
-  },
-  {
    "k": "M [capacité] copy target activated or triggered ability you control X times",
    "decks": 1,
    "cards": "Gogo, Master of Mimicry",
@@ -142,13 +170,6 @@
    "cards": "Ellywick Tumblestrum",
    "nCards": 1,
    "ex": "M [capacité] you get an emblem with \"Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed.\""
-  },
-  {
-   "k": "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw N cards. Exile CARDNAME.",
-   "decks": 1,
-   "cards": "Midnight Clock",
-   "nCards": 1,
-   "ex": "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME."
   },
   {
    "k": "M [déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's N/N and has \"CARDNAME can't be blocked",
@@ -198,6 +219,20 @@
    "cards": "Panoptic Projektor",
    "nCards": 1,
    "ex": "O If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
+  },
+  {
+   "k": "M [déclencheur] exile up to N other target creature you control",
+   "decks": 1,
+   "cards": "Flickering Hound",
+   "nCards": 1,
+   "ex": "M [déclencheur] exile up to one other target creature you control"
+  },
+  {
+   "k": "O Equipped creature gets +N/+N, has \"Whenever you cast a noncreature spell, CARDNAME deals N damage to each opponent,\" and is a Wizard in ad",
+   "decks": 1,
+   "cards": "Black Mage's Rod",
+   "nCards": 1,
+   "ex": "O Equipped creature gets +1/+0, has \"Whenever you cast a noncreature spell, CARDNAME deals 1 damage to each opponent,\" and is a Wizard in addition to its other types."
   }
  ]
 }
