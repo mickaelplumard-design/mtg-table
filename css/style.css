@@ -802,7 +802,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 .room-head #roomMe { display: none; }
 
 /* Créer / rejoindre : même style que les autres menus du salon (onglets segmentés) */
-#noRoom { max-width: 620px; margin: 0 auto 6px; }
+#noRoom { width: 100%; max-width: none; margin: 0 0 6px; }
 #noRoom .home-tabs { display: flex; gap: 2px; margin: 0 0 8px; padding: 0; background: none; border: 0; }
 #noRoom .home-tabs button { flex: 1 1 0; min-width: 0; height: auto; margin: 0; padding: 7px 10px; font-size: 12.5px;
   border: 1px solid transparent; border-radius: 7px; background: #ffffff08; color: var(--muted); }
