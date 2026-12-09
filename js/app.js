@@ -778,7 +778,7 @@
     $('#roomCode').textContent = net.code;
     $('#playerList').innerHTML = V.order.map((pid) => {
       const p = V.players[pid];
-      return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}"><span class="dot" style="background:${p.color}"></span>
+      return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}">
         <span class="grow"><b${pid === PID ? '' : ` style="color:${esc(p.color || 'inherit')}"`}>${esc(p.name)}</b>${pid === V.order[0] ? ' <span class="muted">(hôte)</span>' : ''}</span>
         ${p.deck ? (() => {
           const lib = p.deck.id ? MT.Lib.get(p.deck.id) : null;
@@ -789,7 +789,7 @@
           return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" title="">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</span>
             <span class="pinfo muted">${esc(p.deck.name)}${p.deck.author ? ' par ' + esc(pubN(p.deck.author)) : ''}${V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : ''}</span></span>`;
         })() : '<span class="muted">pas encore de deck</span>'}
-        ${(pid === PID || (net && net.localPids && net.localPids().includes(pid))) ? `<span class="colpick" title="Choisir ${pid === PID ? 'ta' : 'la'} couleur">${['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'].map((c) => `<button class="sw ${c === String(p.color || '').toLowerCase() ? 'on' : ''}" data-col="${c}" style="--c:${c}" title="Couleur ${c}"></button>`).join('')}</span>` : ''}</li>`;
+</li>`;
     }).join('');
     const plist = $('#playerList');
     if (plist) plist.onclick = (e) => {

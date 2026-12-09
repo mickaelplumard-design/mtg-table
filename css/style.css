@@ -913,3 +913,27 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 /* Verso et mots-clés dans l'aperçu du commandant (salon) */
 #zoom img.zback { margin-top: 8px; }
 #zoom.wide img.zback, #zoom.haskw img.zback { width: 250px; }
+
+/* Bulles : mêmes coins arrondis que les autres (8 px), pas de pastille pleine */
+.panel .blk-title { border-radius: 8px; }
+#room .room-head h2.blk-title { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent); }
+#room .room-head h2.blk-title code#roomCode { padding: 0; border: 0; background: none; border-radius: 0; color: var(--accent); font-weight: 700; }
+#room .room-head #roomVer.ver-chip { height: 30px; padding: 0 12px; border-radius: 8px; font-weight: 400;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent); }
+/* Même hauteur pour tous les contrôles des blocs */
+#deckPanel .deck-filter input, #deckPanel .deck-filter select, #deckPanel .deck-filter button,
+#importPanel .import-head textarea, #importPanel .import-head input, #importPanel .import-head .primary { height: 34px; min-height: 34px; }
+#statsBox .stats-tabs button { height: 26px; }
+#room #homeTabs button { height: 30px; }
+#room #homeTabs { margin-left: auto; }
+#room #soloBox + #homeTabs { margin-left: auto; }
+
+/* Coins arrondis identiques aux autres bulles (6 px) et onglets de même hauteur (28 px) */
+.panel .blk-title, #room .room-head h2.blk-title, #room .room-head #roomVer.ver-chip { border-radius: 6px; }
+#statsBox .stats-tabs button, #room #homeTabs button { height: 28px; }
