@@ -7019,5 +7019,27 @@ t('Pendant of Prosperity : contrôle adverse, pioche et terrain pour les deux jo
   return true;
 });
 
+// 431. Perplexing Chimera : échange du permanent contre le sort, puis nouvelles cibles
+t('Perplexing Chimera : échange avec le sort lancé, nouvelles cibles armées', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'B', n: 13, step: 'main1' }); s.prio = { pid: 'B', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  const chim = H.add(s, 'A', k('Perplexing Chimera'), 'battlefield');
+  const cible = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 4; i++) H.add(s, 'B', k('Island'), 'battlefield');
+  const sp = H.add(s, 'B', k('Shock'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: sp, free: true });
+  const si = s.stack[s.stack.length - 1];
+  if (si && si.needT) H.act(s, 'B', { type: 'setTargets', sid: si.sid, targets: [{ id: cible }] });
+  H.resolve(s, 6);
+  if (s.cards[chim].ctrl !== 'B') return 'Chimera : contrôle=' + s.cards[chim].ctrl + ' (attendu B, l’adversaire qui a lancé)';
+  const it2 = (s.stack || []).find((x) => x.key === k('Shock'));
+  if (!it2) return 'Chimera : le sort a quitté la pile avant l’échange';
+  if (it2.ctrl !== 'A') return 'Chimera : le sort est contrôlé par ' + it2.ctrl + ' (attendu A)';
+  if (it2.retarget !== 'A') return 'Chimera : nouvelles cibles non armées (retarget=' + it2.retarget + ')';
+  const notes = H.log(s, 20).filter((x) => /À faire à la main/.test(x));
+  if (notes.length) return '✋ notes : ' + JSON.stringify(notes.slice(0, 2));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
