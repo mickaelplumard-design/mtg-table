@@ -562,7 +562,9 @@ h1.brand { display: flex; align-items: center; justify-content: center; gap: 12p
 #roomCode { cursor: pointer; }
 #roomCode:hover { outline: 1px solid var(--accent); }
 h1.brand img { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 3px 8px #0008); }
-.rooms-list li.mine { border: 1px solid #e0a63b55; }
+.rooms-list li.mine { border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+/* Toutes les parties du bloc prennent la couleur du joueur (filet à gauche) */
+#room .rooms-list li { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
 .rooms-list .small { font-size: 11px; }
 
 /* Cartes jouables depuis une autre zone (cimetière, exil, dessus de bibliothèque) : à droite de la main */

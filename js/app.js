@@ -699,7 +699,10 @@
   function renderRoom() {
     // Le salon prend la couleur du joueur : bordures de sélection, onglets, boutons (importer, lancer, lancer la partie…)
     {
-      const roomEl = $('#room'); const meP = V && V.players && V.players[PID];
+      const roomEl = $('#room');
+      // La couleur du salon reste celle de MON joueur, même quand l'écran joue le 2ᵉ joueur (même ordinateur)
+      const ownPid = (net && net.localPids && net.localPids()[0]) || PID;
+      const meP = V && V.players && V.players[ownPid];
       if (roomEl) {
         const col = meP && meP.color ? String(meP.color) : '';
         if (col) { roomEl.style.setProperty('--accent', col); roomEl.classList.add('own-color'); }
@@ -720,7 +723,7 @@
       const p = V.players[pid];
       return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}"><span class="dot" style="background:${p.color}"></span>
         <span class="grow"><b${pid === PID ? '' : ` style="color:${esc(p.color || 'inherit')}"`}>${esc(p.name)}</b>${pid === V.order[0] ? ' <span class="muted">(hôte)</span>' : ''}</span>
-        ${pid === PID ? `<span class="colpick" title="Choisir ta couleur">${['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'].map((c) => `<button class="sw ${c === String(p.color || '').toLowerCase() ? 'on' : ''}" data-col="${c}" style="--c:${c}" title="Couleur ${c}"></button>`).join('')}</span>` : ''}
+        ${(pid === PID || (net && net.localPids && net.localPids().includes(pid))) ? `<span class="colpick" title="Choisir ${pid === PID ? 'ta' : 'la'} couleur">${['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'].map((c) => `<button class="sw ${c === String(p.color || '').toLowerCase() ? 'on' : ''}" data-col="${c}" style="--c:${c}" title="Couleur ${c}"></button>`).join('')}</span>` : ''}
         <span class="muted" ${p.deck ? `data-pdeck="${esc(pid)}"` : ''}>${p.deck ? '🃏 ' + esc(p.deck.name) + (p.deck.author ? ' par ' + esc(pubN(p.deck.author)) : '') + (V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : '') : 'pas encore de deck'}</span></li>`;
     }).join('');
     const plist = $('#playerList');
