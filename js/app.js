@@ -787,7 +787,7 @@
           const cc = ce ? (DB[ce.key] || (V.db || {})[ce.key] || (lib && lib.db && lib.db[ce.key]) || {}) : {};
           const art = cc.img || '';
           return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" title="">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</span>
-            <span class="pinfo muted">${esc(p.deck.name)}${p.deck.author ? ' par ' + esc(pubN(p.deck.author)) : ''}${V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : ''}</span></span>`;
+            <span class="pinfo muted">${esc(p.deck.name)}${p.deck.author ? ` par <b${(() => { const c = nameColor(pubN(p.deck.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(p.deck.author))}</b>` : ''}${V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : ''}</span></span>`;
         })() : '<span class="muted">pas encore de deck</span>'}
 </li>`;
     }).join('');

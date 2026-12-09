@@ -937,3 +937,17 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 /* Coins arrondis identiques aux autres bulles (6 px) et onglets de même hauteur (28 px) */
 .panel .blk-title, #room .room-head h2.blk-title, #room .room-head #roomVer.ver-chip { border-radius: 6px; }
 #statsBox .stats-tabs button, #room #homeTabs button { height: 28px; }
+
+/* Règle unique : toutes les pastilles et boutons font 34 px de haut, coins 6 px */
+button:not(.sw), .blk-title, #roomVer.ver-chip, #room h2.blk-title { height: 34px; min-height: 34px; border-radius: 6px; }
+input, select, textarea { border-radius: 6px; }
+#statsBox .stats-tabs button, #room #homeTabs button, #room #soloBox .small { height: 34px; }
+
+/* Derniers écarts : champ pseudo, onglets et sélecteurs alignés sur la règle unique */
+#nameInput, #lifeSel, #homeTabs button, #bugTab, #tabCreate, #tabJoin { height: 34px; min-height: 34px; border-radius: 6px; }
+#bugTab { height: 34px; }
+
+#homeTabs button.on, #homeTabs button { border-radius: 6px; }
+#statsBox .stats-tabs button.on { border-radius: 6px; }
+
+#room #homeTabs button, #room #homeTabs button.on, .home-tabs button, .home-tabs button.on { border-radius: 6px; }
