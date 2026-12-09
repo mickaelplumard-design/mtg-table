@@ -683,10 +683,12 @@
   // ---------- Salon ----------
   // Couleur du joueur d'après son pseudo (les noms s'affichent dans leur couleur, comme sur le plateau)
   let roomColorShown = '';
+  let colorAppliedFor = '';
   // Palette du sélecteur de couleur : sert aussi à colorer un pseudo absent de la salle
   const NAME_COLORS = ['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'];
   function nameColor(name) {
     const inRoom = playerColor(name); if (inRoom) return inRoom;
+    const memo = (LS.get('mt.colors', {}) || {})[name]; if (memo) return memo;
     const n = norm(name || ''); if (!n) return '';
     let h = 0; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
     return NAME_COLORS[h % NAME_COLORS.length];
@@ -706,6 +708,15 @@
       const meP = V && V.players && V.players[ownPid];
       if (roomEl) {
         const col = meP && meP.color ? String(meP.color) : '';
+        // Couleur retenue pour ce pseudo : on la remet à l'arrivée dans une nouvelle salle
+        if (meP && meP.name && ownPid === PID) {
+          const key = (V.code || '') + '|' + meP.name;
+          if (colorAppliedFor !== key) {
+            const want = (LS.get('mt.colors', {}) || {})[meP.name];
+            colorAppliedFor = key;
+            if (want && want !== String(meP.color || '').toLowerCase()) act({ type: 'setColor', color: want });
+          }
+        }
         if (col) { roomEl.style.setProperty('--accent', col); roomEl.classList.add('own-color'); }
         else { roomEl.style.removeProperty('--accent'); roomEl.classList.remove('own-color'); }
         // Noms colorés : on redessine bibliothèque et statistiques quand joueurs ou couleurs changent
@@ -728,7 +739,12 @@
         <span class="muted" ${p.deck ? `data-pdeck="${esc(pid)}"` : ''}>${p.deck ? '🃏 ' + esc(p.deck.name) + (p.deck.author ? ' par ' + esc(pubN(p.deck.author)) : '') + (V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : '') : 'pas encore de deck'}</span></li>`;
     }).join('');
     const plist = $('#playerList');
-    if (plist) plist.onclick = (e) => { const sw = e.target.closest('[data-col]'); if (sw) { act({ type: 'setColor', color: sw.dataset.col }); } };
+    if (plist) plist.onclick = (e) => {
+      const sw = e.target.closest('[data-col]'); if (!sw) return;
+      const p = me(); const col = sw.dataset.col;
+      act({ type: 'setColor', color: col });
+      if (p && p.name) { const m = LS.get('mt.colors', {}) || {}; m[p.name] = col; LS.set('mt.colors', m); } // retenu pour les prochaines sessions
+    };
     const hc = $('#hostControls');
     if (isHost()) {
       if (!hc.dataset.built) {
