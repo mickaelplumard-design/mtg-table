@@ -1987,6 +1987,7 @@
     }, { passive: false });
   })();
   $('#sideBugBtn').onclick = () => $('#bugTab').click(); // en partie : le bouton flottant est caché, celui-ci le remplace
+  { const rb = $('#roomBugBtn'); if (rb) rb.onclick = () => $('#bugTab').click(); } // salon : bouton dans le bandeau du haut
   // Lexique complet : nos définitions (MT.LEXICON) + tous les mots de smfcorp.net (MT.LEXICON_SMF_ALL), sans doublons
   var lexAll = null; // var : renderLex peut être appelé avant cette ligne (onglet restauré au démarrage)
   function lexEntries() {
@@ -2032,6 +2033,8 @@
     if (vt) vt.textContent = vv ? 'v' + vv : 'v?';
     const vt2 = document.getElementById('verTag2');
     if (vt2) vt2.textContent = vv ? 'v' + vv : 'v?';
+    const vt3 = document.getElementById('roomVer');
+    if (vt3) vt3.textContent = vv ? 'v' + vv : 'v?';
   } catch (e) { /* jamais bloquant */ }
   const attackMode = () => V.turn && V.turn.step === 'attackers' && V.combat && !V.combat.declared && V.turn.pid === PID;
   const blockMode = () => V.turn && V.turn.step === 'blockers' && V.combat && V.combat.pending && V.combat.pending.includes(PID);
