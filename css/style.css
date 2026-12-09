@@ -782,8 +782,11 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 
 /* Salon : le bouton de bug et la version vivent dans le bandeau du haut */
 #room:not([hidden]) ~ #bugBox #bugTab, #room:not([hidden]) ~ #bugBox #verTag { display: none; }
-#roomBugBtn { padding: 4px 9px; font-size: 12px; line-height: 1; background: transparent; border-color: transparent; opacity: .75; }
-#roomBugBtn:hover { opacity: 1; }
+/* Bandeau : version, signalement et Quitter alignés, même format */
+.room-acts { display: flex; align-items: stretch; gap: 8px; margin-left: auto; }
+.room-acts button { margin: 0; }
+#roomVer.ver-chip { display: inline-flex; align-items: center; padding: 0 10px; font-size: 12px; color: var(--muted);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: 8px; background: #ffffff06; }
 #roomBugBtn:hover { opacity: 1; background: #ffffff12; border-color: color-mix(in srgb, var(--line) 70%, transparent); }
 #roomVer { font-size: 10.5px; opacity: .7; margin-right: 4px; }
 
@@ -794,3 +797,6 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 
 /* Le menu créer/rejoindre ne s'étire pas sur les très grands écrans : il reste centré dans la bulle « Joueurs » */
 #noRoom { width: 100%; max-width: 640px; margin: 0 auto 10px; }
+
+/* Le pseudo n'est plus affiché au milieu du bandeau */
+.room-head #roomMe { display: none; }
