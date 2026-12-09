@@ -9,8 +9,9 @@
   --accent2: #4f8fe6;
   --danger: #e0565b;
   --ok: #3fb57a;
-  --felt: #16231c;
-  --felt2: #1a2a22;
+  --panelf: #12171d;
+  --felt: #101418;
+  --felt2: #151a20;
   --cw: 84px;
   color-scheme: dark;
 }
@@ -204,21 +205,23 @@ html.touch #sideToggle { width: 34px; border-left: 2px solid var(--accent); back
 
 /* Plateau d'un joueur : une « bulle » rectangulaire aux coins arrondis, teintée de la couleur du joueur */
 .board { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative;
-  margin: 6px 8px; border-radius: 18px; border: 1.5px solid color-mix(in srgb, var(--pc) 45%, transparent);
-  background: var(--felt2); background: color-mix(in srgb, var(--pc) 7%, var(--felt2));
+  margin: 6px 8px; border-radius: 6px; border: 1.5px solid color-mix(in srgb, var(--pc) 45%, transparent);
+  background: var(--panelf); background: color-mix(in srgb, var(--pc) 11%, var(--panelf));
   box-shadow: inset 0 1px 0 #ffffff10, 0 3px 14px #0007; }
 .board.active { box-shadow: inset 0 0 0 2px var(--accent), 0 3px 14px #0007; }
 
 /* Bandeau des joueurs : une bulle allongée qui couvre toute la largeur des plateaux */
-#hud { display: flex; gap: 8px; margin: 6px 8px 0; padding: 5px; border-radius: 20px; flex: none;
-  background: #0c1015;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--c1, #666) 30%, #0c1015) 0%, #0c1015 42%, #0c1015 58%, color-mix(in srgb, var(--c2, #666) 30%, #0c1015) 100%);
+#hud { display: flex; gap: 8px; margin: 6px 8px 0; padding: 4px; border-radius: 6px; flex: none;
+  background: #0b0e13;
   border: 1px solid color-mix(in srgb, var(--accent) 30%, #ffffff14);
   box-shadow: inset 0 1px 0 #ffffff18, 0 3px 16px #0008; }
 #hud[hidden] { display: none; }
+/* Chaque moitié du bandeau prend la couleur de SON plateau (même teinte, même arrondi) */
 #hud .hudP { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  padding: 3px 10px; border-radius: 15px; background: #0000; background: color-mix(in srgb, var(--pc) 14%, #0000); font-size: 13px; }
-#hud .hudP.mine { background: color-mix(in srgb, var(--pc) 22%, #0000); }
+  padding: 3px 10px; border-radius: 4px; font-size: 13px;
+  background: color-mix(in srgb, var(--pc) 11%, var(--panelf));
+  border: 1.5px solid color-mix(in srgb, var(--pc) 45%, transparent); }
+#hud .hudP.mine { background: color-mix(in srgb, var(--pc) 16%, var(--panelf)); }
 .board.opp { --cw: 84px; } /* même taille que tes cartes, y compris les terrains */
 #opponents.many .board.opp { --cw: 76px; } /* plusieurs adversaires : léger retrait, jamais plus petit que ça */
 #hud .pname { font-weight: 700; color: var(--pc); }

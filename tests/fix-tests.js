@@ -7225,5 +7225,22 @@ t('Marqueur réserve : jouable depuis l’exil pendant mon tour seulement', () =
   return true;
 });
 
+// Ombrelance ({2} : attacher) ne se paie PAS avec le seul Cachet d'Azorius : activer le cachet coûte {1}
+t('Coût d’activation d’un cachet : impossible pour une capacité à coût 100 % générique', () => {
+  const mk = (withLand) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', k('Orzhov Signet'), 'battlefield');
+    const plate = H.add(s, 'A', k('Darksteel Plate'), 'battlefield');
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    if (withLand) H.add(s, 'A', k('Plains'), 'battlefield');
+    H.act(s, 'A', { type: 'activate', id: plate, idx: 0 });
+    if (s.stack.length) H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: bears }] });
+    H.resolve(s);
+    return s.cards[plate].attachedTo === bears;
+  };
+  if (mk(false)) return 'le cachet seul a payé {2} sans payer son activation {1}';
+  return mk(true) ? true : 'avec un terrain, l’équipement {2} n’a pas pu être payé';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -2143,7 +2143,20 @@
     });
     // Les coûts d'activation ({N} des cachets) se paient d'abord sur des sources qui ne sont pas elles-mêmes des cachets
     const payOrder = free.filter((i) => !(units[i].src && actSrc.has(units[i].src))).concat(free.filter((i) => units[i].src && actSrc.has(units[i].src)));
-    for (let g = 0; g < generic + actNeed; g++) { const i = payOrder[g]; if (i == null) break; used[i] = true; if (units[i].src) tapping.add(units[i].src); }
+    // Coût d'activation des sources retenues pour le GÉNÉRIQUE : un coût 100 % générique ({2}) ne passe
+    // par aucun symbole dans dfs, donc actNeed y restait à 0 et un cachet seul payait son propre {1}
+    // (Ombrelance : « {2} : attacher » payé par le Cachet d'Azorius, sans payer son activation).
+    let actBudget = actNeed; const actSet = new Set(actSrc); const pick = [];
+    for (const i of payOrder) {
+      if (pick.length >= generic) break;
+      const u = units[i]; pick.push(i);
+      if (u.src && !actSet.has(u.src)) { const g = actG(u.src); if (g) { actSet.add(u.src); actBudget += g; } }
+    }
+    if (pick.length < generic) return { ok: false, why: 'mana' };
+    // Les mana qui financent les activations ne peuvent pas venir des cachets qui s'activent
+    const plain = payOrder.filter((i) => !pick.includes(i) && !(units[i].src && (actSet.has(units[i].src) || actG(units[i].src) > 0)));
+    if (plain.length < actBudget) return { ok: false, why: 'mana' };
+    for (const i of pick.concat(plain.slice(0, actBudget))) { used[i] = true; if (units[i].src) tapping.add(units[i].src); }
     const poolUse = emptyPool();
     units.forEach((u, i) => { if (used[i] && u.pool) poolUse[u.pool]++; });
     const leftover = [];
