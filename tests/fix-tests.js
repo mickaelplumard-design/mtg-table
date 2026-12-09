@@ -6716,5 +6716,37 @@ t('Exil différé : Abdel Adrian et Phelia', () => {
   return true;
 });
 
+// 420. Sylvan Library : deux pioches supplémentaires, puis payer 4 PV ou remettre sur le dessus
+t('Bibliothèque sylvestre : piocher 2, puis payer ou remettre sur le dessus', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Fabricate'), 'library');
+  const lib = H.add(s, 'A', k('Sylvan Library'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[lib].key, srcId: lib, targets: [] },
+    'You may draw two additional cards. If you do, choose two cards in your hand drawn this turn. For each of those cards, pay 4 life or put the card on top of your library.', s.cards[lib]);
+  const ask = (s.choices || []).find((x) => x.kind === 'ask');
+  if (!ask) return 'Sylvan : aucune question « piocher deux cartes de plus ? » (choices=' + JSON.stringify((s.choices || []).map((x) => x.kind + '/' + (x.op && x.op.op))) + ')';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ask.cid, answer: true });
+  const ch = (s.choices || []).find((x) => x.kind === 'multi' && x.op && x.op.op === 'sylvanCards');
+  if (!ch) return 'Sylvan : aucune question de choix parmi les cartes piochées (choices=' + JSON.stringify((s.choices || []).map((x) => x.kind + '/' + (x.op && x.op.op))) + ')';
+  const drawnIds = (ch.items || []).map((x) => x.v);
+  if (drawnIds.length !== 2) return 'Sylvan : ' + drawnIds.length + ' carte(s) piochée(s) ce tour (attendu 2 après la pioche du tour)';
+  const h0 = s.players.A.life;
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: drawnIds });
+  let guard = 0;
+  const seen = [];
+  while ((s.choices || []).length && guard++ < 6) {
+    const c = s.choices[0];
+    if (c.kind !== 'pick' || !c.op || c.op.op !== 'sylvanOne') return 'Sylvan : question inattendue ' + c.kind + '/' + (c.op && c.op.op);
+    seen.push(c.op.id);
+    MT.Rules.action(s, 'A', { type: 'choose', cid: c.cid, value: seen.length === 1 ? 'pay' : 'top' });
+  }
+  if (seen.length !== 2) return 'Sylvan : ' + seen.length + ' question(s) de paiement (attendu 2)';
+  if (s.players.A.life !== h0 - 4) return 'Sylvan : vie ' + s.players.A.life + ' (attendu ' + (h0 - 4) + ')';
+  const top = s.players.A.zones.library[0];
+  if (top !== seen[1]) return 'Sylvan : la carte remise n’est pas sur le dessus (dessus=' + (s.cards[top] && s.cards[top].key) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

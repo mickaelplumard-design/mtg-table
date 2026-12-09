@@ -6712,6 +6712,22 @@
         if (made.length) L(s, ctrl, `${made.length} jeton(s) copie de §0, engagé(s) et attaquant, sacrifié(s) à la fin du combat.`, [me0.key]);
       }],
       [/^sacrifice those tokens at end of combat\.?$/i, () => {}],
+      // Sylvan Library : « choose two cards in your hand drawn this turn … pay 4 life or put the card on top »
+      [/^(?:if you do, )?choose (one|two|NW) cards? in your hand drawn this turn$/, (m) => {
+        const n = Math.min(2, N(m[1], it));
+        const ids = (s.players[ctrl].zones.hand || []).filter((id) => s.cards[id] && s.cards[id].drawnTurn === (s.turn ? s.turn.n : -1));
+        if (!ids.length) { L(s, ctrl, 'Aucune carte piochée ce tour dans ta main.', [], 'sys'); return; }
+        addMulti(s, ctrl, `Quelles cartes piochées ce tour ? (jusqu'à ${n})`, ids.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: false })),
+          { op: 'sylvanCards', n, life: 4, it, resume: true }, it.key);
+      }],
+      [/^for each of those cards, pay (\d+) life or put the card on top of your library$/, (m) => {
+        // les questions sont enchaînées juste après la réponse au choix des cartes (voir 'sylvanCards') :
+        // la phrase est reconnue ici pour la couverture, mais ne relance pas la série
+        if (!it.sylvanIds) return;
+        if (it.sylvanAsked) return;
+        it.sylvanAsked = true;
+        askSylvan(s, ctrl, it.sylvanIds, +m[1], it);
+      }],
       // Phelia, Exuberant Shepherd : exil temporaire d'un permanent non-terrain
       [/^exile up to one other target nonland permanent$/, () => {
         const sr = self();
@@ -9274,6 +9290,13 @@
       L(s, ch.pid, `${ids.length} permanent(s) passent sous le contrôle de ${pn(s, o.to)}.`, ids.map((x) => s.cards[x].key));
       return true;
     }
+    if (o.op === 'sylvanCards') { // Sylvan Library : les cartes retenues pour le paiement
+      const ids = (Array.isArray(values) ? values : [values]).filter((id) => s.cards[id] && (St().locate(s, id) || {}).zone === 'hand').slice(0, o.n || 2);
+      if (o.it) o.it.sylvanIds = ids;
+      if (!ids.length) { L(s, ch.pid, `${pn(s, ch.pid)} ne retient aucune carte.`, []); return; }
+      if (o.it) { o.it.sylvanAsked = true; askSylvan(s, ch.pid, ids, o.life || 4, o.it); }
+      return;
+    }
     if (o.op === 'budgetDestroy') { // Rampaging Yao Guai : destruction dans la limite d'une valeur de mana totale
       let total = 0; const keep = [];
       for (const id of (Array.isArray(values) ? values : [values])) {
@@ -9480,6 +9503,15 @@
     L(s, ch.pid, got.length ? `${pn(s, ch.pid)} prolifère : ${got.join(', ')}.` : `${pn(s, ch.pid)} prolifère sans rien choisir.`, [ch.key]);
     sba(s);
   }
+  // Sylvan Library : une question par carte choisie (payer des PV ou remettre sur le dessus)
+  function askSylvan(s, pid, ids, life, it) {
+    const left = (ids || []).filter((id) => s.cards[id] && (St().locate(s, id) || {}).zone === 'hand');
+    if (!left.length) return;
+    const id = left[0], cc = s.cards[id];
+    addPick(s, pid, `§0 : payer ${life} PV ou le remettre sur le dessus de ta bibliothèque ?`, ['pay', 'top', 'skip'],
+      { op: 'sylvanOne', id, rest: left.slice(1), life, it }, cc.key, 0,
+      [`payer ${life} PV`, 'le remettre sur le dessus de la bibliothèque', 'ne rien faire']);
+  }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
     // ── Questions posées par addPick pour les dons/échanges de contrôle et les paiements optionnels ──
@@ -9506,6 +9538,19 @@
       giveControl(s, mine, b); giveControl(s, theirs, a);
       if (o.it) o.it.pucaDone = true;
       L(s, ch.pid, `Échange de contrôle : §0 ↔ §1.`, [mine.key, theirs.key]);
+      return true;
+    }
+    if (o.op === 'sylvanOne') { // Sylvan Library : payer X PV ou remettre la carte sur le dessus
+      const cc = s.cards[o.id];
+      if (!cc || (St().locate(s, o.id) || {}).zone !== 'hand') { askSylvan(s, ch.pid, o.rest || [], o.life, o.it); return true; }
+      if (value === 'pay') { loseLife(s, ch.pid, o.life); L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.life} PV pour garder §0.`, [cc.key]); }
+      else if (value === 'top') {
+        St().moveCard(s, cc.owner, cc.id, { zone: 'library' }, true);
+        const ls = s.players[cc.owner].zones.library; const pos = ls.indexOf(cc.id);
+        if (pos >= 0) { ls.splice(pos, 1); ls.unshift(cc.id); }
+        L(s, ch.pid, `§0 est remis sur le dessus de la bibliothèque.`, [cc.key]);
+      }
+      askSylvan(s, ch.pid, o.rest || [], o.life, o.it);
       return true;
     }
     if (o.op === 'pheliaExile') { // Phelia : exil d'un permanent non-terrain, retour à la fin du tour

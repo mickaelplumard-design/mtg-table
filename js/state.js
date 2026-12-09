@@ -70,7 +70,8 @@
       if (!noRep && free <= 0 && s.phase === 'game' && MT.Rules && MT.Rules.drawRep && MT.Rules.drawRep(s, pid)) continue; // pioche remplacée (Uba Mask, Underrealm Lich) : avant le test de bibliothèque vide
       if (!p.zones.library.length) { if (s.phase === 'game' && MT.Rules && MT.Rules.drawWin && MT.Rules.drawWin(s, pid)) stop = true; break; } // Laboratory Maniac
       if (free > 0) free--; else if (s.phase === 'game' && MT.Rules && MT.Rules.drawMore) { const more = MT.Rules.drawMore(s, pid); if (more) { n += more; free = more; } }
-      p.zones.hand.push(p.zones.library.shift()); done++;
+      { const cid = p.zones.library.shift(); p.zones.hand.push(cid); const cc = s.cards[cid]; if (cc) cc.drawnTurn = s.turn ? s.turn.n : 0; } done++;
+      // « cards drawn this turn » (Sylvan Library) : marque la carte piochée
       if (s.phase === 'game' && MT.Rules && MT.Rules.onDraw) MT.Rules.onDraw(s, pid);
     }
     if (k < n && !stop && s.phase === 'game' && s.turn && s.turn.step !== 'mulligan') p.drewEmpty = true;
