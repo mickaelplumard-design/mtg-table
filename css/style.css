@@ -172,7 +172,8 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 
 /* ---------- Partie ---------- */
 #game { display: flex; flex-direction: column; }
-#topbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--bg2); border-bottom: 0; flex-wrap: wrap; }
+/* La barre du haut n'a plus de fond : plus aucune ligne/bande de séparation au-dessus du jeu */
+#topbar { display: flex; align-items: center; gap: 8px; padding: 4px 10px 2px; background: transparent; border-bottom: 0; flex-wrap: wrap; }
 #topbar .turn { font-weight: 600; margin-right: 8px; }
 #topbar .turn b { color: var(--accent); }
 #gamebody { flex: 1; display: flex; min-height: 0; }

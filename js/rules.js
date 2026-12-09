@@ -1582,9 +1582,8 @@
         }
         if (st.proNotCmdr) { // « protection contre chaque couleur absente de l'identité de ton commandant » (Commander's Plate)
           if (o.attachedTo !== c.id) continue;
-          const pz = s.players[o.ctrl]; const cols = new Set();
-          for (const idc of (pz && pz.zones.command) || []) { const cc = s.cards[idc]; const d = cc && s.db[cc.key];
-            for (const sm of String((d && d.cost) || '').matchAll(/\{([WUBRG])\}/g)) cols.add(sm[1]); }
+          // Identité de couleur du commandant : valable même quand il est en jeu (drapeau isCmd) ou pas encore sorti
+          const cols = new Set(cmdrIdentity(s, o.ctrl) || []);
           for (const col of ['W', 'U', 'B', 'R', 'G']) if (!cols.has(col)) r.kw['pro:' + col] = true;
           r.p += st.p || 0; r.t += st.t || 0;
           continue;
@@ -12261,6 +12260,8 @@
         if (ak.flying && !(bk.flying || bk.reach)) { warn(s, pid, '§0 a le vol : il faut le vol ou la portée pour la bloquer.', [at.key]); return true; }
         if (ak.unblockable || fgNoBlock(s, b, at)) { warn(s, pid, '§0 ne peut pas être bloqué(e)' + (ak.unblockable ? '' : ' par §1') + '.', [at.key, b.key]); return true; }
         if (noAbBar(s, at, b)) { warn(s, pid, '§0 n’a aucune capacité : §1, qui en a, ne peut pas la bloquer.', [at.key, b.key]); return true; }
+        // Protection (Plaque du commandant, Épée de feu et de glace…) : « ne peut pas être bloquée par » les créatures de la couleur protégée
+        if (protects(s, at, b)) { warn(s, pid, '§0 a la protection : §1 ne peut pas la bloquer.', [at.key, b.key]); return true; }
         // Wall of Glare & co : on ajoute l'attaquant à ceux déjà bloqués tant que la limite le permet
         setBlk(cur.length && cur.length < blockCap(s, b) ? cur.concat(a.att) : [a.att]);
         return true;

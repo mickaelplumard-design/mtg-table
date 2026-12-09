@@ -7335,5 +7335,21 @@ t('Opposition Agent : le contrôleur voit les cartes de la bibliothèque cherch�
   return voi !== null ? true : 'les cartes ne sont pas reconnues comme valides';
 });
 
+// Plaque du commandant : le commandant R/W/U donne la protection au noir et au vert — ces créatures ne peuvent pas bloquer.
+t('Plaque du commandant : une créature noire ne peut pas bloquer le porteur', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'blockers' }; s.prio = { pid: 'B', passed: [] };
+  const cap = H.add(s, 'A', k('Captain America, First Avenger'), 'battlefield');
+  s.cards[cap].isCmd = true;
+  const plate = H.add(s, 'A', k("Commander's Plate"), 'battlefield');
+  s.cards[plate].attachedTo = cap;
+  const pro = MT.Rules.kwOf(s, s.cards[cap]);
+  if (!pro['pro:B'] || !pro['pro:G']) return 'protection attendue : noir et vert (' + JSON.stringify(pro) + ')';
+  if (pro['pro:W']) return 'protection calculée trop large (le blanc est dans l’identité du commandant)';
+  const noir = H.add(s, 'B', k('Vampire Nighthawk'), 'battlefield');
+  s.combat = { attackers: { [cap]: 'B' }, blockers: {}, pending: ['B'], declared: true };
+  MT.Rules.action(s, 'B', { type: 'block', id: noir, att: cap });
+  return s.combat.blockers[cap] ? 'la créature noire a pu bloquer' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
