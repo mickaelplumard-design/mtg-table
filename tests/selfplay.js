@@ -24,12 +24,18 @@ function play(da,db_,turns){
   MT.Rules.action(s,'A',{type:'keep'}); MT.Rules.action(s,'B',{type:'keep'});
   const errs=[], manual=new Set(); let acts=0, casts=0, lastCast=null;
   let curStep='', done=new Set(); let stuck=0, lastSig='';
+  let sameQ=0, qSig='', stall=null; // détecte une question qui revient à l'identique sans rien changer
   for(let i=0;i<6000;i++){
     if(s.phase!=='game'||!s.turn||s.turn.n>turns||s.players.A.lost||s.players.B.lost) break; // le moteur marque la défaite (p.lost) sans finir la partie
     if(Date.now()-T0>MAXMS){ return {errs,manual:[...manual],acts,casts,turn:s.turn?s.turn.n:null,phase:s.phase,timeout:true,bf:{A:s.players.A.zones.battlefield.length,B:s.players.B.zones.battlefield.length},life:{A:s.players.A.life,B:s.players.B.life}}; }
     const st=s.turn.n+':'+s.turn.step;
     if(st!==curStep){ curStep=st; done=new Set(); }
-    if((s.choices||[]).length){ try{ H.answer(s); }catch(e){ errs.push({at:st,err:e.message}); } continue; }
+    if((s.choices||[]).length){
+      const c0=(s.choices||[])[0]; const sig=String(c0.cid)+'|'+String(c0.q||c0.why||c0.kind)+'|'+s.players.A.life+'/'+s.players.B.life;
+      if(sig===qSig){ if(++sameQ>400){ stall={q:String(c0.q||c0.why||c0.kind).slice(0,140),turn:s.turn?s.turn.n:null}; break; } }
+      else { qSig=sig; sameQ=0; }
+      try{ H.answer(s); }catch(e){ errs.push({at:st,err:e.message}); } continue;
+    }
     const pid=(s.prio&&s.prio.pid)||s.turn.pid;
     const step=s.turn.step, me=s.players[pid], hand=me.zones.hand||[];
     try{
@@ -71,7 +77,7 @@ function play(da,db_,turns){
   const lostWhy={A:!!(s.players.A.lost),B:!!(s.players.B.lost)}, poison={A:s.players.A.poison||0,B:s.players.B.poison||0};
   const choicesLeft=(s.choices||[]).map(c=>String((c&&(c.q||c.why))||'').slice(0,90));
   const tail=(s.log||[]).slice(-6).map(e=>String((e&&(e.msg||e.t))||'').slice(0,90));
-  return {lostWhy,poison,choicesLeft,tail,errs,manual:[...manual],acts,casts,turn:s.turn?s.turn.n:null,phase:s.phase,winner,
+  return {stall,lostWhy,poison,choicesLeft,tail,errs,manual:[...manual],acts,casts,turn:s.turn?s.turn.n:null,phase:s.phase,winner,
     bf:{A:s.players.A.zones.battlefield.length,B:s.players.B.zones.battlefield.length},
     life:{A:s.players.A.life,B:s.players.B.life}, poison:{A:s.players.A.poison,B:s.players.B.poison}};
 }
@@ -106,11 +112,14 @@ for(const [a,b] of PAIRS){
 fs.writeFileSync(path.join(SITE,'tests/selfplay-resultat.json'), JSON.stringify(out,null,1));
 const errsN=out.reduce((n,x)=>n+x.errs.length,0);
 const manuals=[...new Set(out.flatMap(x=>x.manual||[]))];
-const to=out.filter(x=>x.timeout), early=out.filter(x=>!x.winner&&!x.timeout&&!(x.turn>=TURNS)), limit=out.filter(x=>!x.winner&&!x.timeout&&x.turn>=TURNS);
+const nul=out.filter(x=>!x.winner&&!x.timeout&&x.lostWhy&&x.lostWhy.A&&x.lostWhy.B); // défaite simultanée = match nul en duel
+const to=out.filter(x=>x.timeout), early=out.filter(x=>!x.winner&&!x.timeout&&!(x.turn>=TURNS)&&!nul.includes(x)), limit=out.filter(x=>!x.winner&&!x.timeout&&x.turn>=TURNS);
 const won=out.filter(x=>x.winner);
 const dur=Math.round((Date.now()-T00)/1000);
-console.log('--- bilan : '+out.length+' parties | '+won.length+' avec vainqueur | '+limit.length+' a la limite de '+TURNS+' tours | '+early.length+' fin prématurée | '+to.length+' au garde-fou (timeout) | '+errsN+' erreurs | '+manuals.length+' ✋ distincts | '+dur+' s');
+console.log('--- bilan : '+out.length+' parties | '+won.length+' avec vainqueur | '+limit.length+' a la limite de '+TURNS+' tours | '+early.length+' fin prématurée | '+nul.length+' match nul | '+out.filter(y=>y.stall).length+' en boucle | '+to.length+' au garde-fou (timeout) | '+errsN+' erreurs | '+manuals.length+' ✋ distincts | '+dur+' s');
+for(const x of out.filter(y=>y.stall)) console.log('--- ⚠ boucle : '+x.deck+' vs '+x.vs+' (tour '+(x.stall.turn||x.turn)+') question figée : « '+x.stall.q+' »');
 for(const x of early){ console.log('--- ⚠ fin prématurée : '+x.deck+' vs '+x.vs+' (tour '+x.turn+', PV '+x.life.A+'/'+x.life.B+', poison '+JSON.stringify(x.poison)+', perdus '+JSON.stringify(x.lostWhy)+(x.choicesLeft.length?' | questions en attente '+JSON.stringify(x.choicesLeft):'')+')');
   for(const t of x.tail||[]) console.log('      · '+t); }
+for(const x of nul) console.log('--- (nul) '+x.deck+' vs '+x.vs+' (tour '+x.turn+', PV '+x.life.A+'/'+x.life.B+')');
 for(const x of limit.slice(0,12)) console.log('--- (limite) '+x.deck+' vs '+x.vs);
 for(const m of manuals) console.log('--- ✋ '+String(m).slice(0,150));

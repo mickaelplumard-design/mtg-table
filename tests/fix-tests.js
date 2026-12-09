@@ -7063,5 +7063,28 @@ t('Necrodominance : payer 0 PV consomme la question (pas de boucle)', () => {
   return true;
 });
 
+t('Ad Nauseam : biblioth\u00e8que vide, la r\u00e9p\u00e9tition s\'arr\u00eate (plus de boucle a 0 PV)', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.prio = { pid: 'A', passed: [] };
+  const ad = H.add(s, 'A', k('Ad Nauseam'), 'hand');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Grizzly Bears'), 'library'); // valeur de mana 2 chacune
+  s.players.A.life = 20;
+  H.act(s, 'A', { type: 'cast', id: ad, free: true });
+  let g = 0, rep = 0;
+  while (g++ < 80) {
+    const ch = (s.choices || [])[0];
+    if (ch) {
+      if (/r[ée]p[ée]ter/.test(String(ch.q || ch.why || ''))) rep++;
+      MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: true });
+      continue;
+    }
+    if (!(s.stack || []).length) break;
+    MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if ((s.choices || []).length) return 'la question de répétition se réarme indéfiniment (boucle)';
+  if (rep < 3) return rep + ' question(s) de répétition (3 attendues : les trois cartes)';
+  return s.players.A.life === 14 ? true : `PV ${s.players.A.life} au lieu de 14 (trois cartes de valeur 2)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

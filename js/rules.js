@@ -3924,6 +3924,7 @@
     if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
     if (base === 'Revealed$CardPower') return true;
+    if (base === 'Remembered$CardManaCost') return true;
     { const m = base.match(/^Count\$MostProminentCreatureType (.+)$/); if (m) return fgKnown(m[1]); } // Skemfar Shadowsage
     { const m = base.match(/^Remembered\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Seasoned Pyromancer
     { const m = base.match(/^RememberedLKI\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Deadly Tempest
@@ -3996,6 +3997,7 @@
     else if (base === 'Count$CardNumAttacksThisTurn') n = (me && s.turn && me.atkTurn === s.turn.n) ? (me.atkC || 0) : 0; // Moraug
     else if (base === 'Count$RememberedNumber') n = (me && me.fgSv && me.fgSv.RememberedNumber) || 0; // « RememberAmount$ True »
     else if (base === 'Count$RememberedSize' || base === 'Remembered$Amount') n = ((me && me.fgMem) || []).length;
+    else if (base === 'Remembered$CardManaCost') { const id0 = ((me && me.fgMem) || []).slice(-1)[0]; const c0 = id0 && s.cards[id0]; n = c0 ? ((s.db[c0.key] || {}).cmc || 0) : 0; } // Ad Nauseam : valeur de mana de la carte révélée
     else if ((mm = base.match(/^Remembered\$Valid (.+)$/))) n = ((me && me.fgMem) || []).filter((id) => s.cards[id] && fgValid(s, me, mm[1], { card: s.cards[id] })).length;
     else if ((mm = base.match(/^Count\$MostProminentCreatureType (.+)$/))) { // plus grand nombre de créatures partageant un type
       const cnt = {};
@@ -10589,6 +10591,12 @@
       const me2 = s.cards[o.srcId]; const fe = me2 && fgEntry(s, o.it);
       if (yes) {
         if (fe) forgeRun(s, o.it, fe.sc, o.ref, { me: me2, src: me2, lki: o.lki || [], ti: o.ti || 0 });
+        const P2 = s.players[ch.pid];
+        if (!P2 || P2.lost || P2.life <= 0 || !(P2.zones.library || []).length) { // plus rien à répéter : on rend la main
+          if (P2 && P2.life <= 0) sba(s);
+          L(s, ch.pid, `Le processus s'arrête (plus rien à révéler).`);
+          return true;
+        }
         addAsk(s, ch.pid, `${St().cardName(s, me2)} : répéter encore ?`, { op: 'fgRepeat', srcId: o.srcId, ref: o.ref, sub: o.sub, it: o.it }, me2 ? me2.key : null);
         return true;
       }
@@ -12117,7 +12125,22 @@
           if (mb && !blockedBy(s, id).includes(mb.id) && (cb.attackers[mb.id] === pid || (cb.pw[mb.id] && (s.cards[cb.pw[mb.id]] || {}).ctrl === pid)) && canBlockAtt(s, b, mb)) { warn(s, pid, '§0 doit bloquer §1 si possible.', [b.key, mb.key]); return true; }
           { const lure = Object.keys(cb.attackers).map((x) => s.cards[x]).filter((a) => a && cb.attackers[a.id] === pid && /All creatures able to block CARDNAME do so/i.test(info(s.db, a).text) && canBlockAtt(s, b, a));
             if (lure.length && canBlockAny(s, b, pid) && !lure.some((a) => blockedBy(s, id).includes(a.id))) { warn(s, pid, '§0 doit bloquer §1 (toutes les créatures capables de la bloquer le font).', [b.key, lure[0].key]); return true; } }
-          if (!cb.blockers[id] && (fgStat(s, 'MustBlock', { card: b }) || (s.turn && b.mustBlockT === s.turn.n)) && canBlockAny(s, b, pid)) { warn(s, pid, '§0 bloque à chaque combat si possible.', [b.key]); return true; }
+          if (!cb.blockers[id] && (fgStat(s, 'MustBlock', { card: b }) || (s.turn && b.mustBlockT === s.turn.n)) && canBlockAny(s, b, pid)) {
+            // « bloque à chaque combat si possible » : blocage obligatoire. Après trois refus (cas d'un
+            // joueur automatique qui n'assignera jamais ce bloqueur), le moteur l'applique lui-même.
+            cb.mustRf = (cb.mustRf || 0) + 1;
+            if (cb.mustRf > 3) {
+              const cands = Object.keys(cb.attackers).filter((x) => s.cards[x] && canBlockAtt(s, b, s.cards[x])
+                && (cb.attackers[x] === pid || (cb.pw[x] && (s.cards[cb.pw[x]] || {}).ctrl === pid)));
+              if (cands.length) {
+                const t2 = cands.sort((x, y2) => pt(s, s.cards[y2]).p - pt(s, s.cards[x]).p)[0];
+                cb.blockers[id] = t2; cb.mustRf = 0;
+                L(s, pid, `§0 doit bloquer : le blocage est appliqué d'office sur §1.`, [b.key, s.cards[t2].key], 'combat');
+                continue;
+              }
+            }
+            warn(s, pid, '§0 bloque à chaque combat si possible.', [b.key]); return true;
+          }
         }
         for (const [o, q] of fgStatsAll(s, 'BlockRestrict')) if (Object.keys(cb.blockers).length > +q.MaxBlockers) { warn(s, pid, `Au plus ${q.MaxBlockers} créature(s) peuvent bloquer ce combat (§0).`, [o.key]); return true; }
         { let bt = 0; const myB = Object.keys(cb.blockers).filter((b) => s.cards[b] && s.cards[b].ctrl === pid); // Forge CantBlockUnless (Archangel of Tithes)
