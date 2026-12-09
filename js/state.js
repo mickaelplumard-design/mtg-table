@@ -119,19 +119,34 @@
   // Sans ça, deux équipements sur la même créature atterrissent au même endroit et on n'en voit qu'un.
   function fanAttached(s, host) {
     if (!host || !s || !s.cards) return 0;
-    let i = 0;
+    // Même géométrie que le tri du plateau (arrange) : le 1er équipement est déjà décalé d'un cran,
+    // sinon il se pose exactement sur son hôte et le suivant semble « empilé » sur lui.
+    const STEP = 0.045, cw = (s.players && s.players[host.ctrl] && s.players[host.ctrl].cardW) || 0.07;
+    const list = [];
     for (const id of Object.keys(s.cards)) {
       const o = s.cards[id];
       if (!o || o === host || o.attachedTo !== host.id) continue;
       const l = locate(s, id); if (!l || l.zone !== 'battlefield') continue;
+      list.push(o);
+    }
+    if (!list.length) return 0;
+    list.sort((a, b) => (a.id > b.id ? 1 : a.id < b.id ? -1 : 0)); // ordre stable : pas de saut d'un rendu à l'autre
+    // Bord droit libre : un équipement ne doit pas empiéter sur la carte voisine de droite
+    const rightX = Object.keys(s.cards).map((id) => s.cards[id])
+      .filter((o) => { if (!o || o.id === host.id || o.attachedTo === host.id || o.ctrl !== host.ctrl) return false;
+        const l = locate(s, o.id); return !!l && l.zone === 'battlefield' && o.x > (host.x || 0) + 0.001; })
+      .map((o) => o.x).sort((a, b) => a - b)[0];
+    const maxDx = rightX != null ? Math.max(0, rightX - (host.x || 0) - cw - 0.004) : 0.06;
+    let k = 0;
+    for (const o of list) {
+      k++;
       // empilés dans le coin HAUT DROITE de l'hôte : l'hôte reste au premier plan, le 2e
       // équipement au 2e plan, le 3e au 3e plan (attZ sert de z-index au rendu)
-      o.x = Math.max(0.01, Math.min(0.92, (host.x || 0) + 0.014 * i));
-      o.y = Math.max(0.01, Math.min(0.92, (host.y || 0) - 0.04 * i));
-      o.attZ = i + 1; host.hasAtt = true; // 1, 2, 3… (0 serait faux : le rendu teste la valeur)
-      i++;
+      o.x = Math.max(0.01, Math.min(0.92, (host.x || 0) + Math.min(0.014 * k, maxDx)));
+      o.y = Math.max(0.01, Math.min(0.92, (host.y || 0) - STEP * k));
+      o.attZ = k; host.hasAtt = true;
     }
-    return i;
+    return k;
   }
 
   function moveCard(s, actor, id, to, quiet) {

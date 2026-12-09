@@ -7176,5 +7176,33 @@ t('Mana restreint (Vermine voleuse) : inutilisable pour mes propres sorts, utili
   return true;
 });
 
+// Deux équipements sur une même créature : la pose en cours de partie doit donner exactement
+// le même empilement qu'un « trier le plateau » (même décalage, même ordre de profondeur)
+t('Équiper empile les équipements comme le tri du plateau', () => {
+  const mk = (sortIt) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const e1 = H.add(s, 'A', k('Darksteel Plate'), 'battlefield');
+    const e2 = H.add(s, 'A', k('Paradise Mantle'), 'battlefield');
+    for (let i = 0; i < 6; i++) H.add(s, 'A', k('Plains'), 'battlefield');
+    s.cards[bears].x = 0.3; s.cards[bears].y = 0.5;
+    s.cards[e1].x = 0.5; s.cards[e1].y = 0.5; s.cards[e2].x = 0.6; s.cards[e2].y = 0.5;
+    for (const e of [e1, e2]) {
+      H.act(s, 'A', { type: 'activate', id: e, idx: 0 });
+      if (s.stack.length) H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: bears }] });
+      H.resolve(s);
+    }
+    if (!s.cards[e1].attachedTo || !s.cards[e2].attachedTo) return 'équipement non attaché';
+    if (sortIt) H.act(s, 'A', { type: 'arrange', cw: 0.07, ch: 0.3 });
+    return [e1, e2].map((id) => [s.cards[id].attZ, +s.cards[id].x.toFixed(3), +s.cards[id].y.toFixed(3)]);
+  };
+  const pose = mk(false), tri = mk(true);
+  if (typeof pose === 'string') return pose;
+  if (JSON.stringify(pose) !== JSON.stringify(tri)) return 'pose ' + JSON.stringify(pose) + ' ≠ tri ' + JSON.stringify(tri);
+  if (!(pose[0][0] === 1 && pose[1][0] === 2)) return 'profondeur attZ = ' + JSON.stringify(pose.map((x) => x[0]));
+  if (pose[0][2] === pose[1][2]) return 'les deux équipements sont à la même hauteur (superposés)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
