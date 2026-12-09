@@ -6748,5 +6748,32 @@ t('Bibliothèque sylvestre : piocher 2, puis payer ou remettre sur le dessus', (
   return true;
 });
 
+// 421. Fang-Druid Summoner : recherche bibliothèque et/ou cimetière, créature sans capacité
+t('Fang-Druid : recherche en bibliothèque et au cimetière (créature sans capacité)', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  const druid = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // remplacé juste après par la carte réelle
+  const vanillaLib = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const vanillaGy = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const withAb = H.add(s, 'A', k('Llanowar Elves'), 'library');
+  const notCreature = H.add(s, 'A', k('Fabricate'), 'library');
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[druid].key, srcId: druid, targets: [] },
+    'Search your library and/or graveyard for a creature card with no abilities, reveal it, and put it into your hand. If you search your library this way, shuffle.', s.cards[druid]);
+  let ch = (s.choices || []).find((x) => x.kind === 'pick' && x.op && x.op.op === 'dualSearch');
+  if (!ch) {
+    const ask = (s.choices || []).find((x) => x.kind === 'ask');
+    if (ask) { MT.Rules.action(s, 'A', { type: 'choose', cid: ask.cid, answer: true }); ch = (s.choices || []).find((x) => x.kind === 'pick' && x.op && x.op.op === 'dualSearch'); }
+  }
+  if (!ch) return 'Fang-Druid : aucune question de recherche (choices=' + JSON.stringify((s.choices || []).map((x) => x.kind + '/' + (x.op && x.op.op))) + ') LOG=' + JSON.stringify((s.log || []).map((x) => String(x.msg).slice(0, 90)));
+  const opts = ch.options || [];
+  if (opts.includes(withAb)) return 'Fang-Druid : une créature AVEC capacités est proposée';
+  if (opts.includes(notCreature)) return 'Fang-Druid : un sort non-créature est proposé';
+  if (!opts.includes(vanillaLib) || !opts.includes(vanillaGy)) return 'Fang-Druid : les créatures sans capacité (bib. et cimetière) manquent';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: vanillaGy });
+  if (!(s.players.A.zones.hand || []).includes(vanillaGy)) return 'Fang-Druid : la carte du cimetière n’est pas en main';
+  if ((s.players.A.zones.graveyard || []).includes(vanillaGy)) return 'Fang-Druid : la carte est restée au cimetière';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -6712,6 +6712,20 @@
         if (made.length) L(s, ctrl, `${made.length} jeton(s) copie de §0, engagé(s) et attaquant, sacrifié(s) à la fin du combat.`, [me0.key]);
       }],
       [/^sacrifice those tokens at end of combat\.?$/i, () => {}],
+      // Fang-Druid Summoner : « search your library and/or graveyard for … reveal it, put it into your hand »
+      [/^(?:you may )?search your library and\/or graveyard for (.+?)(?:,? reveal (?:it|that card))?[.,]?$/, (m) => {
+        const filt = m[1].trim().replace(/^(?:a|an|one|up to one|up to two|two)\s+/i, '');
+        const P0 = s.players[ctrl];
+        const libIds = (P0.zones.library || []).filter((id) => s.cards[id] && matchF(s, s.cards[id], filt));
+        const gyIds = (P0.zones.graveyard || []).filter((id) => s.cards[id] && matchF(s, s.cards[id], filt));
+        if (!libIds.length && !gyIds.length) { L(s, ctrl, `Aucune carte (${filt}) en bibliothèque ni au cimetière.`, [], 'sys'); return; }
+        const ids = libIds.concat(gyIds);
+        addPick(s, ctrl, `Chercher en bibliothèque et/ou au cimetière : ${filt} ?`, [''].concat(ids),
+          { op: 'dualSearch', it, fromLib: Object.fromEntries(libIds.map((id) => [id, 1])) }, it.key, 0,
+          ['ne rien chercher'].concat(ids.map((id) => `${St().cardName(s, s.cards[id])}${libIds.includes(id) ? ' (bibliothèque)' : ' (cimetière)'}`)));
+      }],
+      [/^(?:reveal it,? and )?put (?:it|that card) into (?:your|its owner's) hand$/, () => {}], // suite de la recherche : déjà traitée
+      [/^if you search your library this way, shuffle$/, () => {}], // mélange fait dans le gestionnaire de la recherche
       // Sylvan Library : « choose two cards in your hand drawn this turn … pay 4 life or put the card on top »
       [/^(?:if you do, )?choose (one|two|NW) cards? in your hand drawn this turn$/, (m) => {
         const n = Math.min(2, N(m[1], it));
@@ -9538,6 +9552,16 @@
       giveControl(s, mine, b); giveControl(s, theirs, a);
       if (o.it) o.it.pucaDone = true;
       L(s, ch.pid, `Échange de contrôle : §0 ↔ §1.`, [mine.key, theirs.key]);
+      return true;
+    }
+    if (o.op === 'dualSearch') { // Fang-Druid Summoner : la carte trouvée va en main, la bibliothèque est mélangée
+      if (!value) { L(s, ch.pid, `${pn(s, ch.pid)} ne cherche rien.`, []); return true; }
+      const cc = s.cards[value]; if (!cc) return true;
+      const zn = (St().locate(s, value) || {}).zone;
+      if (zn !== 'library' && zn !== 'graveyard') return true;
+      St().moveCard(s, cc.owner, cc.id, { zone: 'hand' }, true);
+      L(s, ch.pid, `${pn(s, ch.pid)} révèle §0 et le met dans sa main.`, [cc.key]);
+      if (o.fromLib && o.fromLib[value]) St().shuffleLib(s, cc.owner);
       return true;
     }
     if (o.op === 'sylvanOne') { // Sylvan Library : payer X PV ou remettre la carte sur le dessus
