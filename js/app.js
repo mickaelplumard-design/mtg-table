@@ -1122,7 +1122,7 @@
     const c1 = V.players[main].color || '#8a8a8a';
     const c2 = others[0] && V.players[others[0]] ? V.players[others[0]].color : c1;
     hud.style.setProperty('--c1', c1); hud.style.setProperty('--c2', c2);
-    hud.innerHTML = list.map((pid) => `<div class="hudP ${pid === main ? 'mine' : ''}" data-hud="${pid}" style="--pc:${V.players[pid].color}">${headHTML(pid, pid === main)}</div>`).join('');
+    hud.innerHTML = list.map((pid) => `<div class="hudP ${pid === main ? 'mine' : ''}${V.turn && V.turn.pid === pid ? ' act' : ''}" data-hud="${pid}" style="--pc:${V.players[pid].color}">${headHTML(pid, pid === main)}</div>`).join('');
   }
   // ---------- Table de jeu ----------
   function boardHTML(pid, mine) {
@@ -2218,7 +2218,10 @@
     const cw = Math.max(zoomCopyEl.offsetWidth || 0, grp ? 0 : w);
     const h = zoomCopyEl.offsetHeight || Math.round(w * 1.396);
     let left = r.left - cw - 12;
-    if (left < 8) left = Math.min(innerWidth - cw - 8, r.right + 12);
+    const onLeft = left >= 8;
+    if (!onLeft) left = Math.min(innerWidth - cw - 8, r.right + 12);
+    // Aperçu à droite (pas de place à gauche) : les bulles de mots-clés passent à gauche pour ne pas être cachées
+    zoomEl.classList.toggle('copyRight', !onLeft && !!cw);
     zoomCopyEl.style.left = Math.max(8, left) + 'px';
     zoomCopyEl.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.top)) + 'px';
   }
@@ -2668,7 +2671,14 @@
     const mv = e.target.closest('[data-mv], [data-mok], [data-mnone]');
     if (mv && myChoice() && myChoice().kind === 'multi' && multiSel) {
       const ch = myChoice();
-      if (mv.dataset.mv) { const v = mv.dataset.mv; if (multiSel.set.has(v)) multiSel.set.delete(v); else multiSel.set.add(v); renderBanner(); return; }
+      if (mv.dataset.mv) {
+        const v = mv.dataset.mv;
+        const cap = ch.op && ch.op.op === 'divideAny' ? 3 : 0; // « divisé entre une et trois cibles »
+        if (multiSel.set.has(v)) multiSel.set.delete(v);
+        else if (cap && multiSel.set.size >= cap) { toast(`Trois cibles au maximum.`); return; }
+        else multiSel.set.add(v);
+        renderBanner(); return;
+      }
       act({ type: 'choose', cid: ch.cid, values: mv.dataset.mnone ? [] : [...multiSel.set] }); multiSel = null; return;
     }
     const pk = e.target.closest('[data-pick], [data-pickv]');

@@ -187,7 +187,6 @@ html, body { height: 100%; margin: 0; overflow: hidden; } /* pas de barre de def
 #side { position: relative; width: 300px; flex: none; display: flex; flex-direction: column; margin: 6px 8px 6px 0;
   border-radius: 6px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); background: var(--panelf);
   box-shadow: inset 0 1px 0 #ffffff10, 0 3px 14px #0007; overflow: hidden; }
-.side-tabs { padding-right: 30px; }
 #preview { padding: 10px; border-bottom: 1px solid var(--line); min-height: 120px; }
 #preview .hint { color: var(--muted); text-align: center; margin-top: 40px; }
 #preview img { width: 100%; border-radius: 4.5%; display: block; }
@@ -226,16 +225,15 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 .board.active { box-shadow: inset 0 0 0 2px var(--accent), 0 3px 14px #0007; }
 
 /* Bandeau des joueurs : une bulle allongée qui couvre toute la largeur des plateaux */
-#hud { display: flex; gap: 8px; margin: 6px 8px 0; padding: 4px; border-radius: 6px; flex: none;
-  background: #0b0e13;
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, #ffffff14);
-  box-shadow: inset 0 1px 0 #ffffff18, 0 3px 16px #0008; }
+#hud { display: flex; gap: 8px; margin: 6px 8px 0; padding: 0; border-radius: 6px; flex: none;
+  background: transparent; border: 0; box-shadow: none; }
 #hud[hidden] { display: none; }
 /* Chaque moitié du bandeau prend la couleur de SON plateau (même teinte, même arrondi) */
 #hud .hudP { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   padding: 3px 10px; border-radius: 4px; font-size: 13px;
   background: color-mix(in srgb, var(--pc) 11%, var(--panelf));
-  border: 1.5px solid color-mix(in srgb, var(--pc) 45%, transparent); }
+  border: 1.5px solid transparent; } /* liseré seulement pendant SON tour, dans SA couleur (comme le cadre du plateau) */
+#hud .hudP.act { border-color: color-mix(in srgb, var(--pc) 70%, transparent); }
 #hud .hudP.mine { background: color-mix(in srgb, var(--pc) 16%, var(--panelf)); }
 .board.opp { --cw: 84px; } /* même taille que tes cartes, y compris les terrains */
 #opponents.many .board.opp { --cw: 76px; } /* plusieurs adversaires : léger retrait, jamais plus petit que ça */
@@ -253,8 +251,11 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 .life.poison b.on .pz { opacity: 1; filter: drop-shadow(0 0 3px #6fcf4a88); }
 /* Panneau de droite en onglets */
 .side-tabs { display: flex; border-bottom: 1px solid var(--line); flex: none; }
-.side-tabs button { flex: 1; border: 0; border-radius: 0; background: transparent; padding: 9px 4px; font-size: 12.5px; color: var(--muted); border-bottom: 2px solid transparent; }
-.side-tabs button.on { color: var(--accent); border-bottom-color: var(--accent); background: #ffffff08; }
+.side-tabs { gap: 4px; padding: 5px 34px 5px 5px; border-bottom: 0; }
+.side-tabs button { flex: 1 1 auto; min-width: 0; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 6px; background: #ffffff06; padding: 6px 4px; font-size: 12.5px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-tabs button.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 12%, #ffffff06); }
 .side-tabs .n { background: var(--accent); color: #1b1407; border-radius: 9px; padding: 0 6px; font-size: 11px; font-weight: 700; }
 .side-tabs .n.bump { animation: tipBump .6s; }
 @keyframes tipBump { 40% { transform: scale(1.5); } }
@@ -358,6 +359,11 @@ button.disabled { opacity: .55; }
 .nin-badge { background: #6d28d9dd; border: 1px solid #c4b5fd; border-radius: 8px; padding: 0 4px; font-size: 12px; }
 /* Choix multiple avec images (Kamiz « choisir une autre créature », prolifération…) */
 .mvrow { align-items: flex-start; flex-wrap: wrap; }
+/* Beaucoup de cibles (répartition de blessures…) : la bulle défile au lieu de sortir de l'écran */
+#banner.big { max-height: 86vh; }
+#banner.big .mvrow { flex-wrap: wrap; justify-content: center; gap: 8px; padding: 2px;
+  max-width: min(880px, calc(100vw - 96px)); max-height: 52vh; overflow-y: auto; overflow-x: hidden; }
+#banner.big .mvopt { flex: none; width: 104px; }
 .mvopt { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 118px; padding: 4px; }
 .mvopt img { width: 100%; border-radius: 6px; display: block; }
 .mvopt span { font-size: 11px; line-height: 1.15; text-align: center; }
@@ -372,12 +378,13 @@ button.disabled { opacity: .55; }
 
 /* Main */
 #handBar { --cw: 84px; flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 4px 10px 2px; background: transparent;
-  border-top: 1px solid var(--line); min-height: calc(var(--cw) * 1.396 + 22px); padding-bottom: 10px; }
+  border: 0; min-height: calc(var(--cw) * 1.396 + 22px); padding-bottom: 10px; }
 #handBar .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: none; }
 #handBar .tools button:last-child { grid-column: span 2; }
 #handCards .costbadge { position: absolute; top: 2px; right: 2px; left: auto; display: flex; gap: 1px; background: rgba(0,0,0,.72);
   border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 1px 5px; font-size: 12px; z-index: 4; }
-#handCards { flex: 1; display: flex; align-items: flex-end; justify-content: safe center; min-width: 0; overflow-x: auto; overflow-y: visible; padding-top: 6px; scrollbar-width: thin; scrollbar-color: #4a5568 transparent; }
+#handCards { flex: 1; display: flex; align-items: flex-end; justify-content: safe center; min-width: 0; overflow-x: auto; overflow-y: visible; padding: 8px 10px 6px;
+  border-radius: 6px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); background: var(--panelf); scrollbar-width: thin; scrollbar-color: #4a5568 transparent; }
 #handCards::-webkit-scrollbar { height: 10px; }
 #handCards::-webkit-scrollbar-track { background: transparent; }
 #handCards::-webkit-scrollbar-thumb { background: #4a5568; border-radius: 6px; }
@@ -517,6 +524,8 @@ body:has(#game:not([hidden])) #verTag { display: none; } /* en partie : la versi
 #bugPanel #bugName { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
 .mull-opts { display: flex; gap: 16px; flex-wrap: wrap; width: 100%; }
 #zoom .zkw { position: absolute; left: 308px; top: 0; width: 240px; display: flex; flex-direction: column; gap: 6px; }
+/* L'aperçu des équipements est passé à droite : les mots-clés basculent à gauche */
+#zoom.copyRight .zkw { left: auto; right: 308px; }
 #zoom .kwb { background: #10141af2; border: 1px solid #e0a63b88; border-radius: 10px; padding: 6px 9px; font-size: 12px; line-height: 1.35; color: #ddd; box-shadow: 0 6px 18px #000a; }
 #zoom .kwb b { color: #ffcf6b; font-size: 13px; }
 #zoom .kwb i { color: #8fd18f; font-size: 11px; }
