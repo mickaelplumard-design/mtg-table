@@ -6775,5 +6775,36 @@ t('Fang-Druid : recherche en bibliothèque et au cimetière (créature sans capa
   return true;
 });
 
+// 422. Pramikon : sens choisi à l'arrivée, restriction d'attaque (3+ joueurs), non-régression à 2
+t('Pramikon : sens à l’arrivée et restriction d’attaque', () => {
+  const s = H.game(db); s.phase = 'game';
+  const id = H.add(s, 'A', k('Pramikon, Sky Rampart'), 'hand');
+  MT.State._.moveCard(s, 'A', id, { zone: 'battlefield', pid: 'A' }, true);
+  const ch = (s.choices || []).find((c) => c.op && c.op.op === 'chooseDirOnEnter');
+  if (!ch) return 'aucun choix de sens à l’arrivée';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'right' });
+  if (s.cards[id].chosenDir !== 'right') return 'chosenDir=' + s.cards[id].chosenDir;
+  // à deux joueurs, l'unique adversaire reste attaquable (aucune régression)
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: {}, pw: {}, declared: false }; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 4, step: 'attackers' }); s.prio = { pid: 'A', passed: [] };
+  MT.Rules.action(s, 'A', { type: 'attack', id: bear, def: 'B' });
+  if (!(s.combat.attackers || {})[bear]) return 'à deux joueurs, l’attaque de l’unique adversaire est refusée';
+  // à trois joueurs, seul le voisin dans le sens choisi est attaquable
+  s.combat = { attackers: {}, pw: {}, declared: false };
+  s.players.C = Object.assign({}, s.players.B, { name: 'Carl' });
+  s.players.C.zones = { hand: [], library: [], graveyard: [], battlefield: [], exile: [], command: [] };
+  s.players.C.deck = s.players.C.deck || {}; s.order = (s.order || ['A', 'B']).concat(['C']);
+  const bearC = H.add(s, 'C', k('Grizzly Bears'), 'battlefield');
+  s.turn = Object.assign({}, s.turn || {}, { pid: 'C', n: 4, step: 'attackers' }); s.prio = { pid: 'C', passed: [] };
+  const ordre = s.order.filter((q) => s.players[q] && s.players[q].deck && !s.players[q].lost);
+  const cible = ordre[(ordre.indexOf('C') + 1) % ordre.length];
+  const autre = ordre.find((q) => q !== 'C' && q !== cible);
+  MT.Rules.action(s, 'C', { type: 'attack', id: bearC, def: autre });
+  if ((s.combat.attackers || {})[bearC]) return 'à trois joueurs, C attaque ' + autre + ' au lieu de ' + cible;
+  MT.Rules.action(s, 'C', { type: 'attack', id: bearC, def: cible });
+  if (!(s.combat.attackers || {})[bearC]) return 'à trois joueurs, C ne peut pas attaquer son voisin ' + cible;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

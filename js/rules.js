@@ -1290,6 +1290,8 @@
       if (/^If a creature an opponent controls would die, instead exile it and put a hit counter on it\.?$/i.test(l)) out.push({ k: 'dieExile' }); // Ravenloft Adventurer
       if (/^only your opponents may activate this ability(?: and only as a sorcery)?\.?$/i.test(l)) out.push({ k: 'oppOnly' }); // Oft-Nabbed Goat (mesure)
       if (/^as cardname enters, choose a player\.?$/i.test(l)) out.push({ k: 'choosePlayerOnEnter' }); // Stuffy Doll
+      if (/^as cardname enters, choose left or right\.?$/i.test(l)) out.push({ k: 'chooseDirOnEnter' }); // Pramikon
+      if (/^each player may attack only the nearest opponent in the chosen direction/i.test(l)) out.push({ k: 'attackDir' }); // Pramikon
       if ((m = l.match(/^spells your opponents cast that target cardname cost an additional (\d+) life to cast\.?$/i))) out.push({ k: 'taxTarget', n: +m[1] }); // Terror of the Peaks
       if (/^cardname attacks each combat if able, can't be sacrificed, and can't attack its owner/i.test(l)) { // Alexios
         out.push({ k: 'mustAttack' }); out.push({ k: 'cantSac' }); out.push({ k: 'noAtkOwner' });
@@ -8965,6 +8967,10 @@
   // Appelé quand une carte arrive sur le champ de bataille.
   function onEnter(s, c, from) {
     // Stuffy Doll : « As CARDNAME enters, choose a player »
+    // Pramikon, Sky Rampart : « As CARDNAME enters, choose left or right »
+    if (s.phase === 'game' && c.ctrl && /^as cardname enters, choose left or right\.?$/im.test(info(s.db, c).text || '') && !c.chosenDir) {
+      addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis un sens (gauche ou droite).`, ['left', 'right'], { op: 'chooseDirOnEnter', card: c.id }, c.key, 0, ['gauche', 'droite']);
+    }
     if (s.phase === 'game' && c.ctrl && /^as cardname enters, choose a player\.?$/im.test(info(s.db, c).text || '') && !c.chosenPlayer) {
       addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis un joueur.`, living(s), { op: 'choosePlayerOnEnter', card: c.id }, c.key, 0, living(s).map((q) => pn(s, q)));
     }
@@ -9688,6 +9694,11 @@
         from.counters[value]--; if (!from.counters[value]) delete from.counters[value];
         addCtr(s, to, value, 1); L(s, ch.pid, `1 marqueur ${value} passe de §0 à §1.`, [from.key, to.key]);
       }
+      return true;
+    }
+    if (o.op === 'chooseDirOnEnter') { // Pramikon : sens choisi à l'arrivée
+      const c = s.cards[o.card];
+      if (c) { c.chosenDir = value === 'right' ? 'right' : 'left'; L(s, ch.pid, `${St().cardName(s, c)} : les attaques iront vers ${c.chosenDir === 'right' ? 'la droite' : 'la gauche'}.`, [c.key]); }
       return true;
     }
     if (o.op === 'choosePlayerOnEnter') { // Stuffy Doll : joueur choisi à l'arrivée
@@ -11847,6 +11858,17 @@
         if (a.def && s.players[a.def]) { // Reverence : « créatures de force N ou moins ne peuvent pas t'attaquer »
           const lims = bfCards(s).filter((o) => o.ctrl === a.def).map((o) => ((info(s.db, o) || {}).statics || []).find((x) => x.noAtkPow)).filter(Boolean).map((x) => x.noAtkPow);
           if (lims.length && pt(s, c).p <= Math.min.apply(null, lims)) { warn(s, pid, '§0 a une force trop faible pour attaquer ce joueur (force ≤ ' + Math.min.apply(null, lims) + ').', [c.key]); return true; }
+        }
+        // Pramikon, Sky Rampart : chacun n'attaque que le plus proche adversaire dans le sens choisi
+        if (a.def && s.players[a.def] && a.def !== pid) {
+          const pr = bfCards(s).find((o) => /each player may attack only the nearest opponent in the chosen direction/i.test(String((s.db[o.key] || {}).text || '')));
+          if (pr) {
+            const order = living(s); const n = order.length, i0 = order.indexOf(pid); // ordre des sièges (s.order)
+            if (n > 2 && i0 >= 0) {
+              const near = order[(i0 + (pr.chosenDir === 'right' ? 1 : n - 1)) % n];
+              if (a.def !== near) { warn(s, pid, `§0 ne peut attaquer que ${pn(s, near)} (sens imposé par §1).`, [c.key, pr.key]); return true; }
+            }
+          }
         }
         if (!canAttack(s, c)) { warn(s, pid, '§0 ne peut pas attaquer (engagé·e, mal d’invocation ou défenseur).', [c.key]); return true; }
         let def = a.def && s.players[a.def] && a.def !== pid ? a.def : null;
