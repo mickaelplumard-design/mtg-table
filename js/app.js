@@ -252,10 +252,12 @@
   function enterRoomScreen() {
     if (!saveName()) return;
     show('room');
+    const rm = $('#roomMe'); if (rm) rm.textContent = pubN(LS.get('mt.name', ''));
     if ($('#codeInput') && $('#codeInput').value.trim()) homeTab('join');
     try { renderRoom(); } catch (e) { /* pas encore de partie */ }
     try { renderDeckList(); } catch (e) { /* pas encore de bibliothèque */ }
     syncNoRoom();
+    try { refreshRooms(); } catch (e) { /* réseau indisponible */ }
   }
   { const eb = $('#enterBtn'); if (eb) eb.onclick = enterRoomScreen; }
   // Lien d'invitation (?join=CODE) : on entre directement dans le salon
@@ -266,7 +268,8 @@
     if (n.length < 2) { if (!quiet) { $('#homeStatus').textContent = 'Choisis un pseudo d’au moins 2 caractères.'; $('#homeStatus').className = 'status warn'; } return false; }
     const old = LS.get('mt.name', '');
     LS.set('mt.name', n);
-    for (const el of [$('#homeStatus'), $('#homeStatus2')]) if (el) { el.textContent = `Pseudo enregistré : ${pubN(n)} ✓`; el.className = 'status ok'; }
+    const hs = $('#homeStatus'); if (hs) { hs.textContent = `Pseudo enregistré : ${pubN(n)} ✓`; hs.className = 'status ok'; }
+    const hs2 = $('#homeStatus2'); if (hs2) { hs2.textContent = ''; hs2.className = 'status'; }
     if (!quiet && old !== n) { try { renderDeckList(); } catch (e) { /* pas de liste ouverte */ } }
     return true;
   }
@@ -316,7 +319,7 @@
   // Salles annoncées (ouvertes ou en cours) : liste sur l'accueil, actualisée toutes les 20 s
   let roomsTimer = null, lastRooms = [];
   async function refreshRooms() {
-    if ($('#home').hidden) return;
+    if (!$('#roomsList') || $('#room').hidden) return;
     let rooms;
     try { rooms = await MT.Net.listRooms(); } catch (e) { rooms = []; }
     lastRooms = rooms;
@@ -495,6 +498,7 @@
   // ---------- Salon ----------
   function renderRoom() {
     try { syncNoRoom(); } catch (e) { /* avant init */ }
+    try { const rm = $('#roomMe'); if (rm) rm.textContent = pubN(LS.get('mt.name', '') || (me() && me().name) || ''); } catch (e) { /* ignore */ }
     $('#roomCode').textContent = net.code;
     $('#playerList').innerHTML = V.order.map((pid) => {
       const p = V.players[pid];
