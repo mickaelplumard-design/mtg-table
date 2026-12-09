@@ -6595,6 +6595,24 @@ t('Contrôle : don d’un permanent (Stiltzkin, Iroh, Coveted Falcon)', () => {
   MT.Rules.action(s, 'A', { type: 'choose', cid: c3.cid, values: [f1, f2] });
   if (s.cards[f1].ctrl !== 'B' || s.cards[f2].ctrl !== 'B') return 'Falcon : contrôles ' + s.cards[f1].ctrl + '/' + s.cards[f2].ctrl;
   if ((s.players.A.zones.hand || []).length !== h1 + 2) return 'Falcon : main ' + (s.players.A.zones.hand || []).length + ' au lieu de ' + (h1 + 2);
+  // Puca's Mischief : échange (ton non-terrain ↔ permanent adverse de valeur ≤ la sienne)
+  const puca = H.add(s, 'A', k("Puca's Mischief"), 'battlefield');
+  const ring = H.add(s, 'A', k('Well of Lost Dreams'), 'battlefield'); // valeur 4
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); // valeur 2 → échangeable
+  const lotus = H.add(s, 'B', k('Gilded Lotus'), 'battlefield');  // valeur 5 → hors limite
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[puca].key, srcId: puca, targets: [] },
+    'You may exchange control of target nonland permanent you control and target nonland permanent an opponent controls with equal or lesser mana value.', s.cards[puca]);
+  let guard = 0;
+  while ((s.choices || []).length && guard++ < 6) {
+    const c = s.choices[0];
+    if (c.kind === 'ask') MT.Rules.action(s, 'A', { type: 'choose', cid: c.cid, answer: true });
+    else if (c.op && c.op.op === 'pucaMine') MT.Rules.action(s, 'A', { type: 'choose', cid: c.cid, value: ring });
+    else if (c.op && c.op.op === 'pucaTheirs') {
+      if ((c.options || []).includes(lotus)) return 'Puca : un permanent de valeur 5 est proposé pour un permanent de valeur 4';
+      MT.Rules.action(s, 'A', { type: 'choose', cid: c.cid, value: bears });
+    } else return 'Puca : question inattendue ' + c.kind + '/' + (c.op && c.op.op);
+  }
+  if (s.cards[ring].ctrl !== 'B' || s.cards[bears].ctrl !== 'A') return 'Puca : échange raté (' + s.cards[ring].ctrl + '/' + s.cards[bears].ctrl + ')';
   return true;
 });
 
@@ -6629,6 +6647,29 @@ t('Coûts : Will (−X ce tour) et Esior (+3 sur les commandants)', () => {
   if (e1.adj !== 3) return 'Esior : taxe ' + e1.adj + ' ok=' + e1.ok + ' why=' + (e1.why || '') + ' (attendu +3 sur un commandant)';
   const e2 = MT.Rules.castCheck(s, 'B', bolt, { targets: [{ id: bear }] });
   if ((e2.adj || 0) !== 0) return 'Esior : taxe appliquée hors commandant (' + e2.adj + ')';
+  return true;
+});
+
+// 418. Well of Lost Dreams : payer {X} (X borné par les PV gagnés) pour piocher X
+t('Puits des rêves perdus : payer X et piocher X', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Island'), 'battlefield');
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Fabricate'), 'library');
+  const well = H.add(s, 'A', k('Well of Lost Dreams'), 'battlefield');
+  const h0 = (s.players.A.zones.hand || []).length;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[well].key, targets: [] }, 'You gain 3 life.', s.cards[well]);
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[well].key, srcId: well, targets: [] }, 'Pay {X}, where X is less than or equal to the amount of life you gained.', s.cards[well]);
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'Puits : aucune question de paiement';
+  const opts = (ch.options || []).map(String);
+  if (!opts.includes('3') || opts.includes('4')) return 'Puits : options ' + JSON.stringify(opts) + ' (attendu 0 à 3)';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: '2' });
+  if ((s.choices || []).length) return 'Puits : question restée ouverte';
+  const drawn = (s.players.A.zones.hand || []).length - h0;
+  if (drawn !== 2) return 'Puits : ' + drawn + ' carte(s) piochée(s) (attendu 2) LOG=' + JSON.stringify((s.log || []).map((x) => String(x.msg).slice(0, 60)));
+  const tapped = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((o) => o && o.tapped).length;
+  if (tapped < 2) return 'Puits : ' + tapped + ' terrain(s) engagé(s) pour payer {2}';
   return true;
 });
 

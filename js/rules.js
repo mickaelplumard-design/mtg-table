@@ -7767,6 +7767,13 @@
         for (let k = 0; k < n; k++) startProliferate(s, ctrl, it.key);
       }],
       [/^exile CARDNAME$/, () => { const c = self(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'exile' }); }],
+      // Well of Lost Dreams : « pay {X}, where X is less than or equal to the amount of life you gained »
+      [/^pay \{x\}, where x is less than or equal to the amount of life you gained(?: this turn)?$/, () => {
+        const n = Math.min(20, (pst(s, ctrl) || {}).gained || 0);
+        if (!n) { L(s, ctrl, 'Aucun PV gagné ce tour : rien à payer.', []); return; }
+        addPick(s, ctrl, `Puits des rêves perdus : payer {X} pour piocher X cartes (X ≤ ${n}) ?`, ['0'].concat(Array.from({ length: n }, (_, i) => String(i + 1))),
+          { op: 'wellPay', it, key: it.key }, it.key, 0, ['ne rien payer'].concat(Array.from({ length: n }, (_, i) => `${i + 1} carte(s) pour {${i + 1}}`)));
+      }],
       // Will, Scion of Peace : sorts blancs et/ou bleus à −X ce tour-ci (X = PV gagnés ce tour)
       [/^spells you cast this turn that are (white|blue|black|red|green) and\/or (white|blue|black|red|green) cost \{(\d+|x)\} less to cast(?:, where x is the amount of life you gained this turn)?$/, (m) => {
         const map = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
@@ -9231,31 +9238,6 @@
       L(s, ch.pid, `${ids.length} permanent(s) passent sous le contrôle de ${pn(s, o.to)}.`, ids.map((x) => s.cards[x].key));
       return true;
     }
-    if (o.op === 'giveAskOpp') { // l'adversaire choisi reçoit ensuite les permanents
-      const q = value; if (!s.players[q] || q === ch.pid) return true;
-      const items = (o.items || []).filter((x) => s.cards[x.v] && zoneOf(s, x.v) === 'battlefield' && s.cards[x.v].ctrl === ch.pid);
-      if (!items.length) return true;
-      addMulti(s, ch.pid, `Quels permanents ${pn(s, q)} reçoit-il ?`, items, { op: 'giveMulti', to: q, it: o.it, srcId: o.srcId, resume: true }, o.srcId);
-      return true;
-    }
-    if (o.op === 'pucaMine') { // Puca's Mischief : ton permanent, puis celui que tu prends
-      const mine = s.cards[value];       if (!mine || zoneOf(s, mine.id) !== 'battlefield') return true;
-      const mv = (s.db[mine.key] || {}).cmc || 0;
-      const theirs = bfCards(s).filter((o2) => o2.ctrl !== ch.pid && !isType(s.db, o2, 'Land') && ((s.db[o2.key] || {}).cmc || 0) <= mv);
-      if (!theirs.length) { L(s, ch.pid, `Aucun permanent adverse de valeur ≤ ${mv} : échange impossible.`, [], 'warn'); return true; }
-      addPick(s, ch.pid, `Quel permanent non-terrain prends-tu (valeur ≤ ${mv}) ?`, theirs.map((o2) => o2.id), { op: 'pucaTheirs', mine: mine.id, it: o.it, srcId: o.srcId }, mine.key, 0,
-        theirs.map((o2) => `${St().cardName(s, o2)} (${(s.db[o2.key] || {}).cmc || 0})`));
-      return true;
-    }
-    if (o.op === 'pucaTheirs') { // Puca's Mischief : l'échange de contrôle
-      const mine = s.cards[o.mine], theirs = s.cards[value];
-      if (!mine || !theirs || zoneOf(s, theirs.id) !== 'battlefield') return true;
-      const a = mine.ctrl, b = theirs.ctrl;
-      giveControl(s, mine, b); giveControl(s, theirs, a);
-      if (o.it) o.it.pucaDone = true;
-      L(s, ch.pid, `Échange de contrôle : §0 ↔ §1.`, [mine.key, theirs.key]);
-      return true;
-    }
     if (o.op === 'budgetDestroy') { // Rampaging Yao Guai : destruction dans la limite d'une valeur de mana totale
       let total = 0; const keep = [];
       for (const id of (Array.isArray(values) ? values : [values])) {
@@ -9464,6 +9446,42 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    // ── Questions posées par addPick pour les dons/échanges de contrôle et les paiements optionnels ──
+    if (o.op === 'giveAskOpp') { // l'adversaire choisi reçoit ensuite les permanents
+      const q = value; if (!s.players[q] || q === ch.pid) return true;
+      const items = (o.items || []).filter((x) => s.cards[x.v] && zoneOf(s, x.v) === 'battlefield' && s.cards[x.v].ctrl === ch.pid);
+      if (!items.length) return true;
+      addMulti(s, ch.pid, `Quels permanents ${pn(s, q)} reçoit-il ?`, items, { op: 'giveMulti', to: q, it: o.it, srcId: o.srcId, resume: true }, o.srcId);
+      return true;
+    }
+    if (o.op === 'pucaMine') { // Puca's Mischief : ton permanent, puis celui que tu prends
+      const mine = s.cards[value];       if (!mine || zoneOf(s, mine.id) !== 'battlefield') return true;
+      const mv = (s.db[mine.key] || {}).cmc || 0;
+      const theirs = bfCards(s).filter((o2) => o2.ctrl !== ch.pid && !isType(s.db, o2, 'Land') && ((s.db[o2.key] || {}).cmc || 0) <= mv);
+      if (!theirs.length) { L(s, ch.pid, `Aucun permanent adverse de valeur ≤ ${mv} : échange impossible.`, [], 'warn'); return true; }
+      addPick(s, ch.pid, `Quel permanent non-terrain prends-tu (valeur ≤ ${mv}) ?`, theirs.map((o2) => o2.id), { op: 'pucaTheirs', mine: mine.id, it: o.it, srcId: o.srcId }, mine.key, 0,
+        theirs.map((o2) => `${St().cardName(s, o2)} (${(s.db[o2.key] || {}).cmc || 0})`));
+      return true;
+    }
+    if (o.op === 'pucaTheirs') { // Puca's Mischief : l'échange de contrôle
+      const mine = s.cards[o.mine], theirs = s.cards[value];
+      if (!mine || !theirs || zoneOf(s, theirs.id) !== 'battlefield') return true;
+      const a = mine.ctrl, b = theirs.ctrl;
+      giveControl(s, mine, b); giveControl(s, theirs, a);
+      if (o.it) o.it.pucaDone = true;
+      L(s, ch.pid, `Échange de contrôle : §0 ↔ §1.`, [mine.key, theirs.key]);
+      return true;
+    }
+    if (o.op === 'wellPay') { // Well of Lost Dreams : paiement de X puis pioche de X
+      const n = parseInt(value, 10) || 0;
+      if (!n) { L(s, ch.pid, `${pn(s, ch.pid)} ne paie pas.`, []); return true; }
+      const plan = planPay(s, ch.pid, '{' + n + '}', 0, 0);
+      if (!plan.ok) { warn(s, ch.pid, `Pas assez de mana pour payer {${n}} : rien n'est pioché.`, []); return true; }
+      const paid = execPay(s, ch.pid, plan); expend(s, ch.pid, plan.spent);
+      St().draw(s, ch.pid, n);
+      L(s, ch.pid, `{${n}} payé${paid && paid.length ? ' (engage : ' + paid.join(', ') + ')' : ''}, ${n} carte(s) piochée(s).`, [o.key]);
+      return true;
+    }
     if (o.op === 'modalBullet') { // suite du « choose one — » textuel (Jin Sakai)
       const idx = parseInt(value, 10); const eff = (o.effs || [])[idx];
       const src0 = o.atkId ? s.cards[o.atkId] : null;
