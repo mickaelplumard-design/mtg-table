@@ -32,7 +32,10 @@
   // ---------- Petits utilitaires ----------
   let toastT;
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
-  function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; fitPhone(); }
+  function show(id) {
+    if (id !== 'home') { try { moveDeckPanel(false); } catch (e) { /* panneau pas encore déplacé */ } }
+    for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; fitPhone();
+  }
   // Téléphone / tablette : la table est prévue pour un écran d'ordinateur. En partie et en paysage, on élargit la page « virtuelle »
   // (le navigateur réduit tout à l'écran) pour qu'elle fasse ~560 px de haut ; en portrait, on demande de tourner l'appareil.
   // Pincer à deux doigts zoome la page (le plateau) comme d'habitude.
@@ -213,9 +216,25 @@
   nameInput.value = LS.get('mt.name', '');
   const qs = new URLSearchParams(location.search);
   if (qs.get('join')) { $('#codeInput').value = qs.get('join').toUpperCase(); }
+  // Le panneau « Bibliothèque de decks » (import, liste, édition) vit dans le salon ;
+  // il est déplacé dans l'accueil quand on ouvre l'onglet « Mes decks », puis remis en place.
+  let deckPanelHome = false; let deckPanelBack = null;
+  function moveDeckPanel(toHome) {
+    const panel = $('#deckPanel'); if (!panel) return;
+    if (toHome) {
+      if (!deckPanelBack) deckPanelBack = { parent: panel.parentNode, next: panel.nextSibling };
+      $('#homeDecks').appendChild(panel); deckPanelHome = true;
+      try { renderDeckList(); } catch (e) { /* pas de partie : liste seule */ }
+    } else if (deckPanelHome) {
+      if (deckPanelBack && deckPanelBack.parent) deckPanelBack.parent.insertBefore(panel, deckPanelBack.next || null);
+      deckPanelHome = false;
+    }
+  }
   function homeTab(t) {
+    // sans pseudo enregistré, l'onglet decks affiche d'abord le champ pseudo
     document.querySelectorAll('[data-htab]').forEach((b) => { const on = b.dataset.htab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     document.querySelectorAll('[data-hpane]').forEach((p) => { p.hidden = p.dataset.hpane !== t; });
+    moveDeckPanel(t === 'decks');
     LS.set('mt.homeTab', t);
   }
   document.querySelectorAll('[data-htab]').forEach((b) => b.addEventListener('click', () => {
@@ -555,6 +574,8 @@
   const frTried = new Set(), tyTried = new Set();
   let sentDeckV = null;
   function pickDeck(d) {
+    // Depuis l'accueil (onglet « Mes decks ») il n'y a pas de partie : on retient juste le deck
+    if (!V || !S) { LS.set('mt.selDeck', d.id); toast('Deck retenu : il sera utilisé à ta prochaine partie.'); return; }
     LS.set('mt.selDeck', d.id); autoDeckSent = true; sentDeckV = d.v;
     // Fiches sans type : réparées avant/avec la partie, sinon ces cartes ne sont jamais ciblables
     const noT = (MT.Deck.missingType ? MT.Deck.missingType(d.db) : []);
@@ -607,7 +628,7 @@
     }
   };
   MT.Lib.onChange(() => {
-    if (!$('#room').hidden) renderDeckList();
+    if (deckPanelHome || !$('#room').hidden) renderDeckList();
     // Mon deck choisi a été modifié (commandant, traduction…) : on renvoie la nouvelle version
     const d = MT.Lib.get(LS.get('mt.selDeck', null));
     if (d && V && V.phase === 'lobby' && me() && sentDeckV !== d.v) { if (!d.stub) pickDeck(d); else { sentDeckV = d.v; fullDeck(d).then((f) => { if (f) pickDeck(f); }); } }
@@ -1478,6 +1499,14 @@
         return;
       }
     }
+    // Paiement manuel : on demande quelles sources engager avant de lancer (réglage dans ⚙)
+    try {
+      const cc = V.cards[id]; const dd = cc && DB[cc.key]; const mine = V.players[PID] && V.players[PID].zones.hand.includes(id);
+      if (LS.get('mt.manualPay', true) && mine && dd && /\{[^}]+\}/.test(dd.cost || '') && !opts.free && !opts.paySrc && !opts.opt) {
+        const srcs = (R().paySources && R().paySources(shim(), PID)) || [];
+        if (srcs.length) { openModal({ type: 'pay', id, opts }); return; }
+      }
+    } catch (e) { /* en cas de souci, paiement automatique */ }
     act(Object.assign({ type: 'cast', id }, opts));
   }
   // Engager une source de mana (demande la couleur si plusieurs choix)
@@ -2786,6 +2815,7 @@
         const r = b.getBoundingClientRect();
         const items = [{ title: '⚙ Options' }];
         items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
+        items.push({ check: LS.get('mt.manualPay', true), label: 'Demander quelles sources engager pour payer', hint: 'Ouvre une fenêtre avant chaque sort : tu coches les terrains et artefacts à utiliser (les réductions de coût restent calculées par le jeu).', fn: () => LS.set('mt.manualPay', !LS.get('mt.manualPay', true)) });
         // Quand le jeu s'arrête pour me laisser jouer : auto (seulement si je peux faire quelque chose) ou partout
         const modeNow = (me() && me().pmode) || 'auto';
         const full = modeNow === 'full', idle = modeNow === 'idle';
@@ -3433,6 +3463,30 @@
       box.innerHTML = `<div class="mh"><h3>🔍 Automatisation — ${esc(g.name || 'deck')}</h3><button data-close>Fermer</button></div><div class="mb">
         <p><b>${g.ok}/${g.total} cartes jouées entièrement.</b>${g.gaps.length === 1 ? ' Cette carte demandera ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).' : g.gaps.length ? ` Les ${g.gaps.length} autres demanderont ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).` : ' Rien à faire à la main.'}</p>
         ${g.gaps.length ? `<ul class="gaplist">${g.gaps.map((x) => `<li><b>${esc(x.n)}</b> — <i>${esc(x.w)}</i></li>`).join('')}</ul>` : ''}</div>`;
+    } else if (modal.type === 'pay') {
+      const c = V.cards[modal.id]; const d = c && DB[c.key];
+      const srcs = (R().paySources && R().paySources(shim(), PID)) || [];
+      if (!c || !d || !srcs.length) { closeModal(); return; }
+      if (!modal.sel) modal.sel = new Set(srcs.map((x) => x.id));
+      const chip = (x) => {
+        const on = modal.sel.has(x.id); const cc = V.cards[x.id]; const nm = (DB[x.key] || {}).nameFr || (DB[x.key] || {}).name || '?';
+        return `<button class="paysrc ${on ? 'on' : ''}" data-pay="${x.id}" title="${esc(nm)}">
+          <img src="${esc((DB[x.key] || {}).img || '')}" alt="">
+          <span class="pnm">${esc(nm)}</span>
+          <span class="psym">${manaTxt(x.syms.map((y) => '{' + y + '}').join('').replace(/\{\}/g, ''))}</span></button>`;
+      };
+      box.innerHTML = `<div class="mh"><h3>💧 Payer : ${esc(cname(c.key))} <span class="muted">${manaTxt(d.cost || '')}</span></h3><button data-close class="primary">Annuler</button></div>
+        <div class="mb"><p class="muted" style="margin-top:0">Choisis les sources à engager. Le coût final (réductions comprises) est calculé par le jeu : tout ce qui est coché peut être utilisé, rien d’autre ne le sera. Décoche un terrain pour le garder dégagé.</p>
+        <div class="paygrid">${srcs.map(chip).join('')}</div>
+        <div class="row" style="justify-content:space-between;margin-top:10px">
+          <button class="small ghost" data-payall>Tout cocher / décocher</button>
+          <span><button class="small ghost" data-payauto title="Laisser le jeu choisir (comme avant)">Automatique</button>
+          <button class="primary" data-paygo>Payer et lancer</button></span></div></div>`;
+      box.querySelectorAll('[data-pay]').forEach((el) => { el.onclick = () => { const id2 = el.dataset.pay; if (modal.sel.has(id2)) modal.sel.delete(id2); else modal.sel.add(id2); renderModal(); }; });
+      { const all = box.querySelector('[data-payall]'); if (all) all.onclick = () => { if (modal.sel.size === srcs.length) modal.sel.clear(); else srcs.forEach((x) => modal.sel.add(x.id)); renderModal(); }; }
+      { const au = box.querySelector('[data-payauto]'); if (au) au.onclick = () => { const o = modal.opts || {}; closeModal(); act(Object.assign({ type: 'cast', id: modal.id }, o)); }; }
+      { const go = box.querySelector('[data-paygo]'); if (go) go.onclick = () => { const o = Object.assign({}, modal.opts || {}, { paySrc: [...modal.sel] }); const idc = modal.id; closeModal(); act(Object.assign({ type: 'cast', id: idc }, o)); }; }
+      return;
     } else if (modal.type === 'pstats') {
       box.innerHTML = `<div class="mh"><h3>📊 Statistiques des joueurs</h3><button data-close class="primary">Fermer</button></div>` + pstatsHTML();
       const rst = box.querySelector('[data-pstats-reset]');

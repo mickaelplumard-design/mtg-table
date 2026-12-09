@@ -2983,7 +2983,10 @@
     }
     // Mana « restreint » (Vermine voleuse) : autorisé seulement si le sort n'appartient pas au lanceur
     const castOpt = { restrictedOk: !!(c && c.owner && c.owner !== pid) };
-    let plan = planPay(s, pid, cost, opts.x || 0, tax + adj + red, mRes ? (id) => isType(s.db, s.cards[id], mRes) : undefined, castOpt);
+    // Paiement manuel : le joueur a choisi les sources à engager (les autres ne servent pas à ce sort)
+    const payOnly = Array.isArray(opts.paySrc) ? new Set(opts.paySrc) : null;
+    const payEx = payOnly ? ((id) => payOnly.has(id) && (!mRes || isType(s.db, s.cards[id], mRes))) : (mRes ? (id) => isType(s.db, s.cards[id], mRes) : undefined);
+    let plan = planPay(s, pid, cost, opts.x || 0, tax + adj + red, payEx, castOpt);
     // Convocation : chaque créature dégagée engagée paie {1}
     let convoke = null, delve = null;
     // Fouille (delve) : chaque carte exilée du cimetière paie {1} ; le joueur choisit les cartes (entre min, pour pouvoir payer, et max)
@@ -2991,7 +2994,7 @@
       const gy = s.players[pid].zones.graveyard.filter((x) => x !== id); const pc = parseCost(cost);
       const max = Math.min(gy.length, Math.max(0, pc.generic + (opts.x || 0) * pc.x + tax + adj));
       let min = plan.ok ? 0 : -1;
-      for (let j = 1; min < 0 && j <= max; j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, undefined, castOpt); if (p2.ok) { plan = p2; min = j; } }
+      for (let j = 1; min < 0 && j <= max; j++) { const p2 = planPay(s, pid, cost, opts.x || 0, tax + adj - j, payEx, castOpt); if (p2.ok) { plan = p2; min = j; } }
       if (max > 0 && min >= 0) delve = { ids: gy, min, max, cost, x: opts.x || 0, extra: tax + adj };
     }
     const cvk = i.rmods.some((m) => m.k === 'convoke'), imp = i.rmods.some((m) => m.k === 'improvise')
@@ -12493,6 +12496,18 @@
     fgMatch: (s, c, t, ctx) => fgMatch(s, c, t, ctx), // exposé pour les tests de déclencheurs Forge
     protects: (s, a, b) => protects(s, a, b), // exposé pour les tests (protection contre un type choisi)
     emptyPools: (s) => emptyPools(s),         // exposé pour les tests (mana non dépensé)
+    // Fenêtre « quoi utiliser pour payer » : les sources de mana disponibles du joueur
+    paySources: (s, pid) => {
+      const p = s.players && s.players[pid]; if (!p) return [];
+      const out = [];
+      for (const id of p.zones.battlefield) {
+        const c = s.cards[id];
+        if (!c || c.ctrl !== pid || c.tapped || !canTapForMana(s, c)) continue;
+        const u = manaUnits(s, c); if (!u || !u.length) continue;
+        out.push({ id, key: c.key, syms: u.map((x) => x.join('')) });
+      }
+      return out;
+    },
     cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands,
     coverage, // bilan d'automatisation d'une carte (utilisé par le rapport d'import)
     setCards,

@@ -7351,5 +7351,20 @@ t('Plaque du commandant : une créature noire ne peut pas bloquer le porteur', (
   return s.combat.blockers[cap] ? 'la créature noire a pu bloquer' : true;
 });
 
+// Paiement manuel : les sources non cochées ne sont pas engagées.
+t('Paiement manuel : seules les sources cochées sont engagées', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.lands(s, 'A', k('Forest'), 3);
+  const fs = s.players.A.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].key === k('Forest'));
+  const gb = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const srcs = MT.Rules.paySources(s, 'A').map((x) => x.id);
+  if (srcs.length < 3) return 'sources de mana non détectées : ' + srcs.length;
+  const use = [fs[0], fs[1]], keep = fs[2];
+  MT.Rules.action(s, 'A', { type: 'cast', id: gb, paySrc: use });
+  if (!s.cards[use[0]].tapped || !s.cards[use[1]].tapped) return 'les sources cochées n’ont pas été engagées';
+  if (s.cards[keep].tapped) return 'une source non cochée a été engagée';
+  return s.cards[gb].zone === 'stack' || s.stack.length ? true : 'le sort n’est pas parti';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

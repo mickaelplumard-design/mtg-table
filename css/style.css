@@ -257,7 +257,11 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 .side-tabs button { flex: 1 1 0; min-width: 0; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
   border-radius: 6px; background: #ffffff06; padding: 6px 0; font-size: 15px; line-height: 1; color: var(--muted);
   display: grid; place-items: center; position: relative; }
-.side-tabs button.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 12%, #ffffff06); }
+/* Onglets façon navigateur : l'onglet actif « ouvre » le panneau, son fond se confond avec la bulle */
+.side-tabs { align-items: flex-end; gap: 2px; padding: 6px 30px 0 6px; border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent); }
+.side-tabs button { border-radius: 7px 7px 0 0; border: 1px solid transparent; border-bottom: 0; background: #ffffff0a; padding: 6px 0 5px; color: var(--muted); position: relative; }
+.side-tabs button:hover { background: #ffffff12; }
+.side-tabs button.on { color: var(--accent); background: var(--panelf); border-color: color-mix(in srgb, var(--line) 75%, transparent); margin-bottom: -1px; padding-bottom: 6px; z-index: 2; box-shadow: 0 -2px 8px #0006; }
 .side-tabs .n { background: var(--accent); color: #1b1407; border-radius: 9px; padding: 0 6px; font-size: 11px; font-weight: 700; }
 .side-tabs .n.bump { animation: tipBump .6s; }
 @keyframes tipBump { 40% { transform: scale(1.5); } }
@@ -620,3 +624,11 @@ h1.brand img { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 3px 
 .ptab .vs { display: inline-block; margin-right: 8px; font-size: 11.5px; color: #b9c2cc; }
 .ptab .vs b { color: var(--accent); }
 .ptab .vsd { max-width: 320px; }
+
+/* Fenêtre « quoi utiliser pour payer » */
+.paygrid { display: flex; flex-wrap: wrap; gap: 8px; max-height: 44vh; overflow: auto; padding: 2px; }
+.paysrc { width: 94px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px 5px; border-radius: 7px; border: 1px solid #ffffff1f; background: #ffffff07; opacity: .5; cursor: pointer; }
+.paysrc.on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 10%, #ffffff07); }
+.paysrc img { width: 60px; border-radius: 4px; display: block; }
+.paysrc .pnm { font-size: 10.5px; line-height: 1.15; text-align: center; color: #cfd8e3; height: 2.4em; overflow: hidden; }
+.paysrc .psym { font-size: 11px; }
