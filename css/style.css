@@ -715,7 +715,8 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 .import-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .import-row textarea, .import-row input { width: 100%; }
 #importPanel { overflow: hidden; }
-#importPanel textarea#deckText { max-height: 16vh; min-height: 84px; resize: none; }
+#importPanel { display: flex; flex-direction: column; }
+#importPanel textarea#deckText { flex: 1 1 auto; max-height: none; min-height: 90px; resize: none; }
 #importPanel .import-row textarea, #importPanel .import-row input { height: 34px; min-height: 34px; padding: 6px 10px; line-height: 20px; }
 #importPanel #deckCmd { white-space: pre; overflow-x: auto; overflow-y: hidden; resize: none; }
 #importPanel .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; }
@@ -728,7 +729,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
   .room-cols { flex: 1 1 auto; min-height: 0; padding: 12px 20px 14px; }
   .room-col { height: 100%; min-height: 0; gap: 14px; align-content: stretch; align-items: stretch; }
   .room-col:first-child { grid-template-rows: auto auto minmax(0, 1fr); }
-  #deckSide { grid-template-rows: minmax(0, 1fr) auto; }
+  #deckSide { grid-template-rows: minmax(0, 1.7fr) minmax(0, 1fr); }
   .room-col > .panel { display: flex; flex-direction: column; min-height: 0; }
   #deckSide > .panel { min-height: 0; }
   #deckPanel, #statsBox, #roomsBox { overflow: hidden; }
