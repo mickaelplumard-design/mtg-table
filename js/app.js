@@ -275,7 +275,13 @@
   }
   nameInput.addEventListener('blur', () => { if (nameInput.value.trim()) saveName(true); });
   nameInput.addEventListener('change', () => { if (nameInput.value.trim()) saveName(true); });
-  nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enterRoomScreen(); } });
+  // Entrée n'importe où sur la page d'accueil (souris ou pas dans le champ) : on entre
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const home = $('#home'); if (!home || home.hidden) return;
+    if (document.querySelector('#modalWrap:not([hidden])')) return;
+    e.preventDefault(); enterRoomScreen();
+  });
   function getName() {
     const n = nameInput.value.trim();
     if (!n) { $('#homeStatus').textContent = 'Choisis d’abord un pseudo.'; $('#homeStatus').className = 'status warn'; nameInput.focus(); return null; }
