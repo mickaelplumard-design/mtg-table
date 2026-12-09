@@ -416,16 +416,21 @@
     lastRooms = rooms;
     const last = LS.get('mt.lastjoin', null);
     const saves = MT.Net.savedGames();
-    const plTxt = (names, host) => names.map((n) => esc(n) + (n === host ? ' <span class="muted">(hôte)</span>' : '')).join(', ') || '-';
+    const plTxt = (names, host, cols) => names.map((n) => {
+      const c = (cols && cols[n]) || nameColor(n) || '';
+      return `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(n)}</span>` + (n === host ? ' <span class="muted">(hôte)</span>' : '');
+    }).join(', ') || '-';
     const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
     // 1) Mes parties sauvegardées (je suis l'hôte) : je peux les rouvrir ou les supprimer
     const mineHTML = saves.map((g) => {
       const st = g.state; const host = st.players[st.hostPid] ? st.players[st.hostPid].name : '';
       const names = st.order.map((q) => st.players[q] && st.players[q].name).filter(Boolean);
-      const where = st.phase === 'game' ? `partie en pause (tour ${st.turn ? st.turn.n : 1})` : 'salon';
-      return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="warn">ta partie · ${where}</span>
-        <span class="muted">· ${plTxt(names, host)} · ${ago(g.t)}</span></span>
-        <button class="small primary" data-rresume="${esc(g.code)}">Reprendre</button>
+      const paused = st.phase === 'game';
+      const where = paused ? `tour ${st.turn ? st.turn.n : 1}` : 'salon';
+      const cols = {}; st.order.forEach((q) => { const p = st.players[q]; if (p && p.name) cols[p.name] = p.color || ''; });
+      return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="warn">${where}</span>
+        <span class="muted">· ${plTxt(names, host, cols)} · ${ago(g.t)}</span></span>
+        <button class="small primary" data-rresume="${esc(g.code)}">${paused ? 'Spectateur' : 'Rejoindre'}</button>
         <button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button></li>`;
     }).join('');
     // 2) Salles ouvertes par d'autres
@@ -435,9 +440,9 @@
     const othersHTML = rooms.filter((r) => !mineCodes.has(r.code) && !(curCode && r.code === curCode) && !(Date.now() - (gone[r.code] || 0) < 10 * 60000)).map((r) => {
       const inGame = r.phase === 'game';
       const back = last && last.code === r.code;
-      return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="warn">partie en cours (tour ${+r.turn || 1})</span>` : '<span class="ok">salle ouverte</span>'}
+      return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="warn">tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
         <span class="muted">· ${plTxt(r.players || [], r.host)}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
-        ${inGame ? `${back ? `<button class="small" data-rjoin="${esc(r.code)}">Revenir</button>` : ''}<button class="small" data-rspec="${esc(r.code)}">👁 Regarder</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}</li>`;
+        ${inGame ? `${back ? `<button class="small" data-rjoin="${esc(r.code)}">Rejoindre</button>` : ''}<button class="small" data-rspec="${esc(r.code)}">Spectateur</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}</li>`;
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
     const hereHTML = (curCode && V && V.phase !== 'game' && !saves.some((g) => g.code === curCode))

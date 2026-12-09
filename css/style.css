@@ -951,3 +951,14 @@ input, select, textarea { border-radius: 6px; }
 #statsBox .stats-tabs button.on { border-radius: 6px; }
 
 #room #homeTabs button, #room #homeTabs button.on, .home-tabs button, .home-tabs button.on { border-radius: 6px; }
+
+/* Pastille du commandant : même taille, même bordure et même cadrage dans la bibliothèque et dans la ligne du joueur */
+#playerList .pcmd { width: 30px; height: 30px; flex: 0 0 30px; border: 1px solid #ffffff24; background: #0007; }
+#playerList .pcmd img { object-position: 50% 12%; transform: scale(1.32); }
+#playerList .pcmd.none { font-size: 14px; }
+.deck-list li .dcmd.on { border-color: #ffffff24; box-shadow: none; }
+
+button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
+
+#deckPanel .deck-list li .dcmd, .deck-list li .dcmd { min-height: 0; height: 30px; }
+#playerList .pcmd { min-height: 0; height: 30px; }
