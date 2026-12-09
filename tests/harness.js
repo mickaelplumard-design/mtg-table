@@ -83,7 +83,27 @@
       else if (ch.kind === 'ask') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, answer: H.yes });
       else if (ch.kind === 'multi') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: H.multiValues || ch.items.filter((x) => x.sel).map((x) => x.v) });
       else if (ch.kind === 'pick') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: H.pickValue != null ? H.pickValue : ch.options[0] });
-      else { const p = s.players[ch.pid]; const ids = ch.kind === 'discard' ? p.zones.hand : p.zones.battlefield; for (const id of ids) { const n = (s.choices || []).length; MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, id }); if ((s.choices || []).length !== n || !(s.choices || []).includes(ch)) break; } }
+      else {
+        // défausse / sacrifice / renvoi : on essaie le champ de bataille PUIS la main quand le coût autorise
+        // de défausser (« sacrifice an artifact or discard a card » → filtre « artifact|disc »).
+        const p = s.players[ch.pid];
+        const disc = /[|]disc$/.test(String(ch.filter || ''));
+        const ids = ch.kind === 'discard' ? p.zones.hand.slice()
+          : p.zones.battlefield.slice().concat(disc ? p.zones.hand.slice() : []);
+        let ok = false;
+        for (const id of ids) {
+          const n = (s.choices || []).length;
+          MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, id });
+          if ((s.choices || []).length !== n || !(s.choices || []).includes(ch)) { ok = true; break; }
+        }
+        if (!ok) {
+          // Aucune carte acceptée : on retire la question (sinon la partie tourne à vide jusqu'au garde-fou)
+          // et on laisse une trace « ✋ » pour que le manque soit compté, jamais masqué.
+          s.choices = (s.choices || []).filter((x) => x !== ch);
+          s.seq = (s.seq || 0) + 1;
+          s.log.push({ i: s.seq, pid: ch.pid, msg: '✋ Choix impossible (' + ch.kind + (ch.filter ? ' ' + ch.filter : '') + ') : ' + (ch.why || 'sans raison'), refs: [], kind: 'manual', t: Date.now() });
+        }
+      }
       return true;
     },
     resolve(s) {
