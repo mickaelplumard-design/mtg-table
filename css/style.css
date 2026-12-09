@@ -737,3 +737,11 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
   #room { height: auto; overflow: visible; }
   .room-col { height: auto; }
 }
+
+/* Bibliothèque : titre et filtres sur une seule ligne */
+#deckPanel .panel-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
+#deckPanel .panel-head h3 { margin: 0; flex: none; }
+#deckPanel .deck-filter { flex: 1 1 300px; margin: 0; min-width: 210px; }
+#deckPanel .deck-filter input { flex: 1 1 auto; }
+#deckPanel #deckWho { flex: 0 1 auto; }
+#deckPanel #deckRand { flex: none; padding: 6px 9px; font-size: 15px; line-height: 1; }

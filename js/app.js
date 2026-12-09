@@ -663,7 +663,7 @@
     // 🎲 Deck au hasard parmi ceux du filtre choisi (Mes decks, Tous, Decks de …)
     if (!$('#deckRand')) {
       const b = document.createElement('button'); b.id = 'deckRand'; b.className = 'small ghost'; b.type = 'button';
-      b.textContent = '🎲 Aléatoire'; b.title = 'Choisir un deck au hasard parmi ceux de la liste';
+      b.textContent = '🎲'; b.title = 'Deck au hasard parmi ceux de la liste';
       selEl.insertAdjacentElement('afterend', b);
       b.onclick = async () => {
         const ids = [...document.querySelectorAll('#deckList li[data-deck]')].map((li) => li.dataset.deck).filter((id) => { const x = MT.Lib.get(id); return x && (x.count || 0) > 0; });
