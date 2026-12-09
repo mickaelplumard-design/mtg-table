@@ -524,7 +524,7 @@
     const table = (title, map, empty) => {
       const list = Object.keys(map).map((k) => [k, map[k]]).filter(([, v]) => v.w || v.l || v.d)
         .sort((a, b2) => (b2[1].w + b2[1].l) - (a[1].w + a[1].l) || a[0].localeCompare(b2[0]));
-      const body = list.length ? list.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n v">${v.w}</td><td class="n d">${v.l}</td>${v.d ? `<td class="n">${v.d}</td>` : '<td></td>'}</tr>`).join('')
+      const body = list.length ? list.map(([k, v]) => `<tr><td${k === 'deck non enregistré' ? ' class="muted"' : ''}>${esc(k)}</td><td class="n v">${v.w}</td><td class="n d">${v.l}</td>${v.d ? `<td class="n">${v.d}</td>` : '<td></td>'}</tr>`).join('')
         : `<tr><td colspan="4" class="muted">${esc(empty)}</td></tr>`;
       return `<div><h6>${esc(title)}</h6><table><colgroup><col><col class="w"><col class="w"><col class="w"></colgroup>
         <thead><tr><th>${title === 'Par adversaire' ? 'Adversaire' : 'Deck'}</th><th class="n">V</th><th class="n">D</th><th class="n">N</th></tr></thead><tbody>${body}</tbody></table></div>`;
