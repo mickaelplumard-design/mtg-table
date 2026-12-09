@@ -1092,6 +1092,7 @@
       }
       if ((m = l.match(/^Creatures you control(?: with (\w+))? can attack as though they didn't have defender$/i))) { out.push({ scope: 'you', withKw: m[1] ? m[1].toLowerCase() : null, p: 0, t: 0, kw: ['attackDef'] }); continue; }
       if ((m = l.match(/^Each (legendary|token) creature you control gets ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', sub: m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(), p: +m[2], t: +m[3], kw: [] }); continue; }
+      if (/^if a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards$/i.test(l)) { out.push({ scope: 'self', dmgToMill: true, p: 0, t: 0, kw: [] }); continue; } // The Mindskinner
       if ((m = l.match(/^(?:CARDNAME|this [a-z]+)['\u2019]s power and toughness are each equal to the number of cards exiled with it$/i))) { out.push({ scope: 'self', cdaExile: true, p: 0, t: 0, kw: [] }); continue; } // Unlicensed Hearse
       if ((m = l.match(/^creatures with no abilities get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'all', noAb: true, p: +m[1], t: +m[2], kw: [] }); continue; } // Muraganda Petroglyphs
       if ((m = l.match(/^creatures you control with no abilities get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'you', noAb: true, p: +m[1], t: +m[2], kw: [] }); continue; } // Ruxa, Patient Professor
@@ -3431,6 +3432,12 @@
     if (s.turn && src && src.id) { const T = s.dmgByTurn; if (!T || T.n !== s.turn.n) s.dmgByTurn = { n: s.turn.n, by: {} }; s.dmgByTurn.by[src.id] = (s.dmgByTurn.by[src.id] || 0) + n; }
     // CantPreventDamage (Questing Beast…) : aucune prévention ; DamagePreventedOnce quand des blessures sont prévenues
     const noPrev = !!src && fgStatsAll(s, 'CantPreventDamage').some(([o, p]) => (!p.ValidSource || fgValid(s, o, p.ValidSource, { card: src })) && (p.IsCombat !== 'True' || !!combat));
+    { // The Mindskinner : les blessures vers un adversaire deviennent une meule pour chaque adversaire
+      if (tgt.pid && srcCtrl && tgt.pid !== srcCtrl && !noPrev) {
+        const dm = bfCards(s).some((o) => o.ctrl === srcCtrl && ((info(s.db, o) || {}).statics || []).some((x) => x.dmgToMill));
+        if (dm) { L(s, srcCtrl, `♻ Les blessures vers ${pn(s, tgt.pid)} sont prévenues : chaque adversaire meule ${n} carte(s).`, []); for (const q of living(s)) if (q !== srcCtrl) mill(s, q, n); return 0; }
+      }
+    }
     const n0 = n; const prev = () => { fire(s, 'F:DamagePreventedOnce', { card: src, other: tgt.id ? s.cards[tgt.id] : null, pid: tgt.pid || null, dmg: n0 }); return 0; };
     if (!tgt.redir && src) { // 614.9 : redirection (une fois par événement)
       const tv = tgt.pid ? { pid: tgt.pid } : { card: s.cards[tgt.id] };
@@ -7765,6 +7772,51 @@
       }],
       [/^(?:you )?mills? NW cards?$/, (m) => { mill(s, ctrl, N(m[1], it)); }],
       [/^each opponent mills NW cards?$/, (m) => { for (const q of opps) mill(s, q, N(m[1], it)); }],
+      [/^defending player mills half their library, rounded up$/, () => {
+        const q = it.ctxPid; if (!q || !s.players[q]) return false;
+        const n = Math.ceil(((s.players[q].zones.library || []).length) / 2);
+        if (!n) { L(s, q, 'Bibliothèque vide : rien à meuler.', []); return true; }
+        mill(s, q, n);
+      }],
+      [/^each opponent mills x cards, where x is the amount of life you gained this turn$/, () => {
+        const n = ((pst(s, ctrl) || {}).gained || 0);
+        if (!n) { L(s, ctrl, 'Aucun PV gagné ce tour : aucune carte meulée.', []); return true; }
+        for (const q of living(s)) if (q !== ctrl) mill(s, q, n);
+      }],
+      [/^any number of target players each mill (x|one|two|three|four|\d+) cards?$/, (m) => {
+        const n = m[1].toLowerCase() === 'x' ? (it.x || 0) : N(m[1], it);
+        const tg = (it.targets || []).map((t) => t && t.pid).filter((q) => q && s.players[q]);
+        if (!tg.length) return false;
+        for (const q of tg) mill(s, q, n);
+      }],
+      [/^any number of target players each mill cards equal to the number of cards in their graveyard$/, () => {
+        const tg = (it.targets || []).map((t) => t && t.pid).filter((q) => q && s.players[q]);
+        if (!tg.length) return false;
+        for (const q of tg) mill(s, q, (s.players[q].zones.graveyard || []).length);
+      }],
+      [/^enchanted player mills x cards, where x is the number of cards put into their graveyard from anywhere this turn$/, () => {
+        const q = (src && src.enchPlayer) || null; if (!q || !s.players[q]) return false;
+        const n = ((pst(s, q) || {}).gy || 0);
+        if (!n) { L(s, q, `${pn(s, q)} : aucune carte mise au cimetière ce tour.`, []); return true; }
+        mill(s, q, n);
+      }],
+      [/^if two nonland cards that share a color were milled this way, repeat this process$/, () => {
+        const q = (it.targets && it.targets[0] && it.targets[0].pid) || it.ctxPid;
+        if (!q || !s.players[q]) return false;
+        const ids = ((s.lastMill || {})[q] || []).filter((id) => s.cards[id]);
+        const nl = ids.filter((id) => !/\bLand\b/.test(String((s.db[s.cards[id].key] || {}).type || '')));
+        const cols = (key) => (String((s.db[key] || {}).cost || '').toUpperCase().match(/[WUBRG]/g) || []);
+        let same = false;
+        for (let i = 0; i < nl.length && !same; i++) for (let j = i + 1; j < nl.length; j++) {
+          const a = cols(s.cards[nl[i]].key), b = cols(s.cards[nl[j]].key);
+          if (a.some((x) => b.includes(x))) { same = true; break; }
+        }
+        if (!same) { L(s, q, 'Pas deux non-terrains de même couleur : pas de répétition.', []); return true; }
+        it.sphinxN = (it.sphinxN || 0) + 1;
+        if (it.sphinxN > 10) return true;
+        mill(s, q, 2);
+        applyEffects(s, it, 'If two nonland cards that share a color were milled this way, repeat this process.', src);
+      }],
       [/^target (?:player|opponent) mills NW cards?$/, (m) => { const t = tPlayer(); if (!t) return false; mill(s, t, N(m[1], it)); }],
       [/^search your library for .+$/, (m) => { startSearch(s, ctrl, m[0], it); }],
       [/^(?:then )?shuffle\.?$/, () => {}],
@@ -10064,6 +10116,7 @@
   }
   function onMove(s, c, from, to) {
     if (s.phase !== 'game') return;
+    if (to === 'graveyard' && from !== 'graveyard' && c) pstAdd(s, c.owner, 'gy'); // cartes mises au cimetière ce tour (Fraying Sanity)
     if (to === 'battlefield' && from !== 'battlefield') {
       onEnter(s, c, from); impendingEnter(s, c); offspringToken(s, c);
       // « escapes with N +1/+1 counters on it » (Chainweb Aracnir)

@@ -6290,5 +6290,44 @@ t('Cimetières : exil (Relic, Kaya)', () => {
   return true;
 });
 
+// 412. Meule : moitié de bibliothèque (Terisian), PV gagnés (Hope Estheim), cibles multiples (Riverchurn), Mindskinner
+t('Meule : Terisian, Hope, Riverchurn, Mindskinner', () => {
+  const dbM = Object.assign({}, db, {
+    ter: { key: 'ter', name: 'Terisian Mindbreaker', type: 'Artifact Creature — Juggernaut', power: '6', toughness: '4', cmc: 7,
+      text: 'Whenever this creature attacks, defending player mills half their library, rounded up.' },
+    hope: { key: 'hope', name: 'Hope Estheim', type: 'Legendary Creature — Human Wizard', power: '2', toughness: '2', cmc: 2,
+      text: 'Lifelink\nAt the beginning of your end step, each opponent mills X cards, where X is the amount of life you gained this turn.' },
+    river: { key: 'river', name: 'Riverchurn Monument', type: 'Artifact', cmc: 2, text: '{1}, {T}: Any number of target players each mill two cards.' },
+    mind: { key: 'mind', name: 'The Mindskinner', type: 'Legendary Enchantment Creature — Nightmare', power: '10', toughness: '1', cmc: 3,
+      text: "The Mindskinner can't be blocked.\nIf a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards." },
+    lan2: { key: 'lan2', name: 'Island', type: 'Basic Land — Island', text: '({T}: Add {U}.)' }
+  });
+  const s = H.game(dbM); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  const ter = H.add(s, 'A', 'ter', 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', 'lan2', 'library');
+  // Terisian : le défenseur meule la moitié (5 → 3)
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', key: 'ter', srcId: ter, ctxPid: 'A', targets: [] }, 'Defending player mills half their library, rounded up.', s.cards[ter]);
+  if (s.players.A.zones.library.length !== 2) return 'Terisian : bibliothèque à ' + s.players.A.zones.library.length + ' (attendu 2 après 3 meulées)';
+  // Hope Estheim : 3 PV gagnés ce tour → chaque adversaire meule 3
+  const hope = H.add(s, 'A', 'hope', 'battlefield');
+  for (let i = 0; i < 4; i++) { H.add(s, 'B', 'lan2', 'library'); }
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', key: 'hope', srcId: hope, targets: [] }, 'You gain 3 life.', s.cards[hope]);
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', key: 'hope', srcId: hope, targets: [] }, 'Each opponent mills X cards, where X is the amount of life you gained this turn.', s.cards[hope]);
+  if (s.players.B.zones.library.length !== 1) return 'Hope : bibliothèque de B à ' + s.players.B.zones.library.length + ' (attendu 1 après 3 meulées)';
+  // Riverchurn : deux joueurs ciblés meulent 2 cartes chacun
+  for (let i = 0; i < 3; i++) { H.add(s, 'A', 'lan2', 'library'); H.add(s, 'B', 'lan2', 'library'); }
+  const riv = H.add(s, 'A', 'river', 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'river', srcId: riv, targets: [{ pid: 'A' }, { pid: 'B' }] }, 'Any number of target players each mill two cards.', s.cards[riv]);
+  if (s.players.A.zones.library.length !== 3 || s.players.B.zones.library.length !== 2) return 'Riverchurn : A=' + s.players.A.zones.library.length + ' B=' + s.players.B.zones.library.length + ' (attendu 3/2)';
+  // Mindskinner : les blessures vers un adversaire deviennent une meule
+  const mind = H.add(s, 'A', 'mind', 'battlefield');
+  const before = s.players.B.life, libBefore = s.players.B.zones.library.length;
+  MT.Rules.dealDamage(s, s.cards[mind], 'A', { pid: 'B' }, 2);
+  if (s.players.B.life !== before) return 'Mindskinner : B a perdu des PV (' + before + ' → ' + s.players.B.life + ')';
+  if (s.players.B.zones.library.length !== libBefore - 2) return 'Mindskinner : B meule ' + (libBefore - s.players.B.zones.library.length) + ' (attendu 2)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
