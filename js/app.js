@@ -533,7 +533,7 @@
     const box = $('#statsList'); if (!box) return;
     const { rows, n, demo } = statsRows(statsWin);
     box.innerHTML = rows.length
-      ? rows.map(({ n: name, r, pct }) => `<li><span class="grow"><b>${esc(name)}</b> <span class="muted">${r.w} V · ${r.l} D${r.d ? ' · ' + r.d + ' nul' + (r.d > 1 ? 's' : '') : ''}</span></span>
+      ? rows.map(({ n: name, r, pct }) => `<li><span class="grow"><b>${esc(name)}</b> <span class="muted">${r.w} victoire${r.w > 1 ? 's' : ''} · ${r.l} défaite${r.l > 1 ? 's' : ''}${r.d ? ' · ' + r.d + ' match nul' + (r.d > 1 ? 's' : '') : ''}</span></span>
           <span class="pbar" title="${r.w} victoire(s) sur ${r.g - r.d} partie(s) décisive(s)"><i style="width:${pct}%"></i></span>
           <b class="pct">${pct}%</b></li>`).join('')
       : `<li class="muted">Aucune partie sur cette période${demo ? '' : ' : joue une partie, elle apparaîtra ici'}.</li>`;
