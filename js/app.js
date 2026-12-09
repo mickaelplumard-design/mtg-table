@@ -684,6 +684,7 @@
   // Couleur du joueur d'après son pseudo (les noms s'affichent dans leur couleur, comme sur le plateau)
   let roomColorShown = '';
   let colorAppliedFor = '';
+  const colorTries = {};
   // Palette du sélecteur de couleur : sert aussi à colorer un pseudo absent de la salle
   const NAME_COLORS = ['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'];
   function nameColor(name) {
@@ -707,14 +708,18 @@
       const ownPid = (net && net.localPids && net.localPids()[0]) || PID;
       const meP = V && V.players && V.players[ownPid];
       if (roomEl) {
-        const col = meP && meP.color ? String(meP.color) : '';
-        // Couleur retenue pour ce pseudo : on la remet à l'arrivée dans une nouvelle salle
-        if (meP && meP.name && ownPid === PID) {
+        // La couleur retenue pour ce pseudo passe avant celle de l'état (et s'applique dès l'écran créer/rejoindre)
+        const myName = (meP && meP.name) || LS.get('mt.name', '') || '';
+        const memoCol = myName ? ((LS.get('mt.colors', {}) || {})[myName] || '') : '';
+        const col = memoCol || (meP && meP.color ? String(meP.color) : '');
+        // Couleur retenue pour ce pseudo : on la remet à l'arrivée (réessayé tant que l'état ne l'a pas prise)
+        if (meP && meP.name && ownPid === PID && V.phase !== 'game') {
           const key = (V.code || '') + '|' + meP.name;
           if (colorAppliedFor !== key) {
             const want = (LS.get('mt.colors', {}) || {})[meP.name];
-            colorAppliedFor = key;
-            if (want && want !== String(meP.color || '').toLowerCase()) act({ type: 'setColor', color: want });
+            const has = String(meP.color || '').toLowerCase();
+            if (!want || has === want || (colorTries[key] || 0) >= 4) colorAppliedFor = key;
+            else { colorTries[key] = (colorTries[key] || 0) + 1; act({ type: 'setColor', color: want }); }
           }
         }
         if (col) { roomEl.style.setProperty('--accent', col); roomEl.classList.add('own-color'); }
