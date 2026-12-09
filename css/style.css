@@ -656,3 +656,8 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 /* En-tête de la fenêtre « Payer » : nom et coût sur la même ligne de base */
 #modal .mh h3 { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 #modal .mh h3 .pip { margin: 0; vertical-align: middle; }
+
+/* Salon sans salle : les commandes créer / rejoindre */
+.room-setup { max-width: 640px; margin: 16px auto; padding: 16px 18px; border-radius: 10px; background: var(--panelf); border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.room-setup .home-tabs { margin-bottom: 12px; }
+#home .home-box button#enterBtn { width: 100%; margin-top: 10px; padding: 10px; font-size: 15px; }

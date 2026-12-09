@@ -251,17 +251,22 @@
   }
   function enterRoomScreen() {
     if (!saveName()) return;
-    show('room'); try { renderRoom(); } catch (e) { /* pas encore de partie */ } syncNoRoom();
+    show('room');
+    if ($('#codeInput') && $('#codeInput').value.trim()) homeTab('join');
+    try { renderRoom(); } catch (e) { /* pas encore de partie */ }
+    try { renderDeckList(); } catch (e) { /* pas encore de bibliothèque */ }
+    syncNoRoom();
   }
   { const eb = $('#enterBtn'); if (eb) eb.onclick = enterRoomScreen; }
+  // Lien d'invitation (?join=CODE) : on entre directement dans le salon
+  if (qs.get('join') && LS.get('mt.name', '') && LS.get('mt.name', '').trim().length >= 2) { try { enterRoomScreen(); } catch (e) { /* ignore */ } }
   // Le pseudo est enregistré dès qu'il est saisi (et validé) : les decks, les stats et l'édition s'y rattachent
   function saveName(quiet) {
     const n = nameInput.value.trim();
     if (n.length < 2) { if (!quiet) { $('#homeStatus').textContent = 'Choisis un pseudo d’au moins 2 caractères.'; $('#homeStatus').className = 'status warn'; } return false; }
     const old = LS.get('mt.name', '');
     LS.set('mt.name', n);
-    $('#homeStatus').textContent = `Pseudo enregistré : ${pubN(n)} ✓`;
-    $('#homeStatus').className = 'status ok';
+    for (const el of [$('#homeStatus'), $('#homeStatus2')]) if (el) { el.textContent = `Pseudo enregistré : ${pubN(n)} ✓`; el.className = 'status ok'; }
     if (!quiet && old !== n) { try { renderDeckList(); } catch (e) { /* pas de liste ouverte */ } }
     return true;
   }
