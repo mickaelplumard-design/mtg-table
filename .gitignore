@@ -5,3 +5,6 @@ Thumbs.db
 
 # Sorties temporaires
 *.tmp
+
+# artefact de run (regénéré à chaque gauntlet)
+tests/selfplay-resultat.json
