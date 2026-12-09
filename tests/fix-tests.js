@@ -6905,5 +6905,28 @@ t('Étapes supplémentaires : Y’shtola et Paradox Haze, une seule fois par tou
   return true;
 });
 
+// 427. « Prepared » : la créature arrive prête et peut lancer une copie de son sort
+t('Prepared : copie du sort lancée depuis la créature, puis plus prête', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 8, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  const nom = "Studious First-Year // Rampant Growth";
+  const id = H.add(s, 'A', k(nom), 'hand');
+  MT.State._.moveCard(s, 'A', id, { zone: 'battlefield', pid: 'A' }, true); // vraie arrivée (onEnter)
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  const c = s.cards[id];
+  if (!c.prepared) return 'prepared : la créature n’est pas prête en arrivant';
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'battlefield');
+  const land = H.add(s, 'A', k('Forest'), 'library');
+  const chk = MT.Rules.specialCheck(s, 'A', id, 'prep', 0);
+  if (!chk.ok) return 'prepared : copie non payable (' + chk.why + ')';
+  H.act(s, 'A', { type: 'special', id, kind: 'prep', x: 0 });
+  H.resolve(s);
+  const pa = s.players.A;
+  if (pa.search && pa.searching) MT.Rules.action(s, 'A', { type: 'searchPick', id: land });
+  H.resolve(s);
+  if (c.prepared) return 'prepared : la créature est toujours prête après la copie';
+  if (!(s.players.A.zones.battlefield || []).includes(land)) return 'prepared : le terrain n’a pas été cherché (stack=' + (s.stack || []).length + ', search=' + !!(pa.search && pa.searching) + ', stillLib=' + (pa.zones.library || []).includes(land) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
