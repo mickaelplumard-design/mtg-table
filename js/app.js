@@ -258,6 +258,7 @@
     try { renderRoom(); } catch (e) { /* pas encore de partie */ }
     try { renderDeckList(); } catch (e) { /* pas encore de bibliothèque */ }
     syncNoRoom();
+    try { statsTab(); } catch (e) { /* avant init */ }
     try { refreshRooms(); } catch (e) { /* réseau indisponible */ }
   }
   { const eb = $('#enterBtn'); if (eb) eb.onclick = enterRoomScreen; }
@@ -373,6 +374,18 @@
     else if (sp) joinRoom(sp.dataset.rspec, true);
   };
   { const rr = $('#roomsRefresh'); if (rr) rr.onclick = () => refreshRooms(); }
+  // Bloc « Statistiques des joueurs » du salon
+  if ($('#statsBox')) {
+    $('#statsBox').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sttab]');
+      if (b) { statsWin = b.dataset.sttab; LS.set('mt.statsWin', statsWin); statsTab(); return; }
+      if (e.target.closest('#statsDemoClear')) {
+        LS.set('mt.hist', (LS.get('mt.hist', []) || []).filter((x) => !x.demo)); statsTab(); toast('Exemple retiré : seules tes vraies parties restent.');
+      }
+    });
+    // après la fin de l'initialisation : les constantes des stats sont déclarées plus bas
+    setTimeout(() => { try { seedDemoStats(); statsTab(); } catch (e) { /* avant init */ } }, 0);
+  }
   refreshRooms(); roomsTimer = setInterval(refreshRooms, 20000);
   $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBtn').click(); });
 
@@ -422,6 +435,66 @@
       }
     }
     LS.set('mt.pstats', ps);
+    // Historique des parties : une entrée par partie terminée, pour les statistiques par période
+    try {
+      const hist = LS.get('mt.hist', []);
+      hist.push({ t: Date.now(), p: V.order.filter((q) => V.players[q].deck).map((q) => V.players[q].name), w: V.winner ? ((V.players[V.winner] || {}).name || null) : null });
+      LS.set('mt.hist', hist.slice(-4000));
+    } catch (e) { /* jamais bloquant */ }
+  }
+
+  // ---- Statistiques par période (bloc du salon) ----
+  let statsWin = LS.get('mt.statsWin', 'w') || 'w';
+  const STATS_WIN = { w: 7 * 864e5, m: 31 * 864e5, y: 730 * 864e5 };
+  const DEMO_NAMES = ['Micka', 'Coco', 'Léa', 'Tom'];
+  // Quatre joueurs fictifs pour voir le rendu tant que l'historique est vide (marqués « exemple »)
+  function seedDemoStats() {
+    if (LS.get('mt.hist', null) !== null) return;
+    const now = Date.now(); const out = [];
+    // Réparti sur les trois périodes pour que chaque onglet ait de quoi s'afficher
+    const days = [];
+    for (let i = 0; i < 9; i++) days.push(Math.random() * 6.5);
+    for (let i = 0; i < 22; i++) days.push(7 + Math.random() * 23);
+    for (let i = 0; i < 48; i++) days.push(31 + Math.random() * 690);
+    for (const dd of days) {
+      const t = now - Math.floor(dd * 864e5);
+      const nb = Math.random() < 0.45 ? 2 : 4;
+      const p = DEMO_NAMES.slice().sort(() => Math.random() - 0.5).slice(0, nb);
+      const w = Math.random() < 0.1 ? null : p[Math.floor(Math.random() * p.length)];
+      out.push({ t, p, w, demo: true });
+    }
+    LS.set('mt.hist', out.sort((x, y) => x.t - y.t));
+  }
+  function statsRows(winKey) {
+    const since = Date.now() - (STATS_WIN[winKey] || STATS_WIN.w);
+    const hist = (LS.get('mt.hist', []) || []).filter((h) => (h.t || 0) >= since);
+    const tab = {}; let demo = false;
+    for (const h of hist) {
+      if (h.demo) demo = true;
+      for (const n of (h.p || [])) {
+        const r = tab[n] = tab[n] || { g: 0, w: 0, l: 0, d: 0 };
+        r.g++; if (!h.w) r.d++; else if (h.w === n) r.w++; else r.l++;
+      }
+    }
+    const rows = Object.keys(tab).map((n) => { const r = tab[n]; const dec = Math.max(0, r.g - r.d); return { n, r, pct: dec ? Math.round(100 * r.w / dec) : 0 }; })
+      .sort((x, y) => (y.pct - x.pct) || (y.r.g - x.r.g) || x.n.localeCompare(y.n));
+    return { rows, n: hist.length, demo };
+  }
+  function renderStats() {
+    const box = $('#statsList'); if (!box) return;
+    const { rows, n, demo } = statsRows(statsWin);
+    box.innerHTML = rows.length
+      ? rows.map(({ n: name, r, pct }) => `<li><span class="grow"><b>${esc(name)}</b> <span class="muted">${r.w} V · ${r.l} D${r.d ? ' · ' + r.d + ' nul' + (r.d > 1 ? 's' : '') : ''}</span></span>
+          <span class="pbar" title="${r.w} victoire(s) sur ${r.g - r.d} partie(s) décisive(s)"><i style="width:${pct}%"></i></span>
+          <b class="pct">${pct}%</b></li>`).join('')
+      : `<li class="muted">Aucune partie sur cette période${demo ? '' : ' : joue une partie, elle apparaîtra ici'}.</li>`;
+    const sum = $('#statsSum'); if (sum) sum.textContent = n ? `${n} partie${n > 1 ? 's' : ''}` : '';
+    const dk = $('#statsDemo'); if (dk) dk.hidden = !demo;
+  }
+  function statsTab() {
+    const box = $('#statsBox'); if (!box) return;
+    for (const b of box.querySelectorAll('[data-sttab]')) b.classList.toggle('on', b.dataset.sttab === statsWin);
+    renderStats();
   }
   function pstatsHTML() {
     const ps = LS.get('mt.pstats', {});
@@ -615,7 +688,7 @@
         <span class="grow"><b>${esc(d.name)}</b>${statsHTML(d.id)} <span class="by">par <b>${esc(pubN(d.author) || '?')}</b>${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
         <button class="small" data-pick="${d.id}">Choisir</button>
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
-        ${d.stub ? '' : `<button class="small ghost" data-gaps="${d.id}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>`}
+        <button class="small ghost" data-gaps="${d.id}" title="Quelles cartes ne sont pas jouées automatiquement ? (charge la liste complète)">🔍</button>
         ${mine ? `<button class="small ghost" data-del="${d.id}" title="Supprimer (pour tout le monde)">🗑</button>` : ''}</li>`;
     }).join('') : `<li class="muted">${who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : all.length ? 'Aucun deck ne correspond.' : 'Aucun deck. Importe ta liste ci-dessous.'}</li>`;
     { const ib = $('#importBox'); if (ib && 'open' in ib) ib.open = ib.open || !all.length; }
@@ -742,6 +815,15 @@
       });
     }
   }
+  // Le nom du deck se remplit tout seul avec le commandant, tant que l'auteur ne l'a pas écrit lui-même
+  let deckNameTouched = false;
+  const cleanName = (s) => String(s || '').replace(/^\s*\d+\s*[xX]?\s*/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*\[[^\]]*\]\s*$/, '').trim();
+  $('#deckName').addEventListener('input', () => { deckNameTouched = !!$('#deckName').value.trim(); });
+  $('#deckCmd').addEventListener('input', () => {
+    if (deckNameTouched) return;
+    const first = cleanName(($('#deckCmd').value || '').split(/\n/).map((x) => x.trim()).filter(Boolean)[0] || '');
+    $('#deckName').value = first;
+  });
   $('#importBtn').onclick = async () => {
     const cmdText = $('#deckCmd').value.trim();
     const text = (cmdText ? 'Commandant\n' + cmdText + '\n\nDeck\n' : '') + $('#deckText').value;
@@ -784,7 +866,7 @@
       st.innerHTML = `Deck importé : ${n} cartes (${fr}/${Object.keys(res.db).length} en français).` +
         (res.missing.length ? `<br>Introuvables : ${res.missing.map(esc).join(', ')}` : '');
       try { deckAutomation(res.db, res.cards, deck); } catch (e) { console.warn('[mtg-table] bilan automatisation', e); }
-      $('#deckText').value = ''; $('#deckName').value = ''; $('#deckCmd').value = '';
+      $('#deckText').value = ''; $('#deckName').value = ''; $('#deckCmd').value = ''; deckNameTouched = false;
       renderDeckList();
     } catch (err) {
       st.className = 'status err'; st.textContent = 'Erreur : ' + err.message;

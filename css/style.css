@@ -700,3 +700,40 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 .deck-list li.sel { outline: 0; }
 .artbig { margin: 0; display: grid; place-items: center; }
 .artbig img { display: block; width: min(74vw, 380px); border-radius: 4.5%; box-shadow: 0 10px 34px #0009; }
+
+/* ---- Salon : tenir sur une page, 3 blocs à gauche / 2 à droite de même hauteur ---- */
+.stats-tabs { display: flex; gap: 2px; margin: 0 0 8px; flex: none; }
+.stats-tabs button { flex: 1 1 0; font-size: 12px; padding: 5px 8px; border-radius: 7px; border: 1px solid transparent; background: #ffffff08; color: var(--muted); }
+.stats-tabs button:hover { background: #ffffff14; }
+.stats-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
+.stats-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; align-content: start; }
+.stats-list li { display: flex; align-items: center; gap: 8px; background: #0003; border-radius: 8px; padding: 7px 9px; font-size: 13px; }
+.stats-list .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats-list .pbar { flex: 0 0 64px; height: 6px; border-radius: 99px; background: #ffffff12; overflow: hidden; }
+.stats-list .pbar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.stats-list .pct { flex: 0 0 42px; text-align: right; font-variant-numeric: tabular-nums; }
+.import-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.import-row textarea, .import-row input { width: 100%; }
+#importPanel { overflow: hidden; }
+#importPanel textarea#deckText { max-height: 11vh; }
+#importPanel .import-row textarea { height: 52px; resize: none; }
+
+@media (min-width: 801px) {
+  #room { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  .room-head { flex: none; }
+  .room-cols { flex: 1 1 auto; min-height: 0; padding: 12px 20px 14px; }
+  .room-col { height: 100%; min-height: 0; gap: 14px; align-content: stretch; align-items: stretch; }
+  .room-col:first-child { grid-template-rows: auto auto minmax(0, 1fr); }
+  #deckSide { grid-template-rows: minmax(0, 1fr) auto; }
+  .room-col > .panel { display: flex; flex-direction: column; min-height: 0; }
+  #deckSide > .panel { min-height: 0; }
+  #deckPanel, #statsBox, #roomsBox { overflow: hidden; }
+  #deckPanel { height: 100%; }
+  #deckPanel .deck-list { flex: 1 1 auto; min-height: 0; max-height: none; }
+  #roomsBox .rooms-list { max-height: 22vh; }
+  #statsList { flex: 1 1 auto; min-height: 0; overflow: auto; }
+}
+@media (max-width: 800px) {
+  #room { height: auto; overflow: visible; }
+  .room-col { height: auto; }
+}
