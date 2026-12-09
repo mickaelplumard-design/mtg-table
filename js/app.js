@@ -681,9 +681,9 @@
       const cmdC = cmdE ? ((d.db || {})[cmdE.key] || {}) : {};
       const art = cmdC.img || '';
       const cmdName = cmdC.nameFr || cmdC.name || '';
-      const thumb = `<button type="button" class="dcmd${art ? '' : ' none'}${d.id === sel ? ' on' : ''}" ${art ? `data-art-of="${esc(d.id)}" data-deck="${esc(d.id)}"` : 'disabled'}
-        title="${esc(art ? 'Voir l’illustration : ' + cmdName : 'Pas de commandant')}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</button>`;
-      return `<li class="${inUse[d.id] ? 'inuse' : ''}" data-deck="${esc(d.id)}">
+      const thumb = `<button type="button" class="dcmd${art ? '' : ' none'}${d.id === sel ? ' on' : ''}" data-deck="${esc(d.id)}"
+        title="${esc(art ? 'Survoler pour l’illustration : ' + cmdName : 'Pas de commandant')}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</button>`;
+      return `<li class="${inUse[d.id] ? 'inuse' : ''}${d.id === sel ? ' sel' : ''}" data-deck="${esc(d.id)}">
         ${thumb}
         <span class="grow"><b class="dname">${esc(d.name)}</b><span class="by">par <b>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
@@ -740,12 +740,6 @@
   }
   $('#deckList').onclick = async (e) => {
     const pick = e.target.closest('[data-pick]'), del = e.target.closest('[data-del]'), view = e.target.closest('[data-view]'), cp = e.target.closest('[data-cmdpick]'), gp = e.target.closest('[data-gaps]'), artOf = e.target.closest('[data-art-of]');
-    if (artOf) {
-      const d = MT.Lib.get(artOf.dataset.artOf) || {};
-      const e2 = (d.cards || []).find((x) => x.cmd); const c2 = e2 ? ((d.db || {})[e2.key] || {}) : {};
-      if (c2.img) openModal({ type: 'art', src: c2.img, name: c2.nameFr || c2.name || '' });
-      return;
-    }
     if (gp) {
       const d = await fullDeck(MT.Lib.get(gp.dataset.gaps)); if (!d) return;
       if (!MT.Rules || !MT.Rules.coverage) { toast('Le moteur n’est pas encore chargé.'); return; }
@@ -2503,11 +2497,37 @@
   zoomEl.style.transformOrigin = '0 0';
   let lastMouse = { x: 0, y: 0 };
   document.addEventListener('wheel', (e) => {
-    if (zoomEl.hidden || zoomEl.classList.contains('pinned') || !zoomFor || !zoomFor.matches('.card[data-id], .sitem[data-key], .cref[data-key]') || e.ctrlKey) return;
+    if (zoomEl.hidden || zoomEl.classList.contains('pinned') || !zoomFor || !zoomFor.matches('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck]') || e.ctrlKey) return;
     e.preventDefault();
     zoomScale = Math.max(0.6, Math.min(2.6, Math.round((zoomScale * (e.deltaY < 0 ? 1.1 : 1 / 1.1)) * 100) / 100));
     LS.set('mt.zoomScale', zoomScale); applyZoomScale(); placeZoom(e.clientX, e.clientY);
   }, { passive: false });
+
+  // Flèches ← / → sur l'aperçu du commandant : feuillette ses autres illustrations (éditions Scryfall)
+  let artIdx = 0, artName = '';
+  document.addEventListener('keydown', async (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (zoomEl.hidden || !zoomFor || !zoomFor.matches('#deckList .dcmd[data-deck]') || zoomEl.classList.contains('wide')) return;
+    const im = zoomEl.querySelector('img'); if (!im) return;
+    const key = (zoomEl.dataset.keys || '').split(',')[0];
+    const name = key && DB[key] ? String(DB[key].name || '').split(' // ')[0] : '';
+    if (!name) return;
+    e.preventDefault();
+    if (artName !== name) { artName = name; artIdx = 0; }
+    const cache = LS.get('mt.prints', {});
+    let list = cache[name];
+    if (!list) {
+      try {
+        const r = await fetch('https://api.scryfall.com/cards/search?unique=prints&q=' + encodeURIComponent('!"' + name + '"'));
+        const j = await r.json();
+        list = (j.data || []).map((c) => (c.image_uris && c.image_uris.normal) || '').filter(Boolean).slice(0, 24);
+      } catch (err) { list = []; }
+      if (list.length) { cache[name] = list; LS.set('mt.prints', cache); }
+    }
+    if (!list || list.length < 2) return;
+    artIdx = (artIdx + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length;
+    im.src = list[artIdx];
+  });
   function placeZoom(x, y) {
     lastMouse = { x, y };
     const sc = zoomEl.classList.contains('pinned') ? 1 : zoomScale;
@@ -2552,7 +2572,7 @@
       const html = cmds.map((d) => d.img ? `<img src="${esc(d.img)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div></div>`).join('');
       zoomT = setTimeout(() => {
         if (zoomFor !== card) return;
-        zoomEl.innerHTML = html; zoomEl.classList.remove('haskw'); zoomEl.classList.toggle('wide', cmds.length > 1); zoomEl.classList.add('pinned'); applyZoomScale();
+        zoomEl.innerHTML = html; zoomEl.classList.remove('haskw', 'pinned'); zoomEl.classList.toggle('wide', cmds.length > 1); applyZoomScale();
         // Ancrée à l'élément survolé : à droite de son panneau s'il y a la place, sinon juste en dessous, calée à droite.
         const w = cmds.length > 1 ? 520 : 300, h = cmds.length > 1 ? 363 : 418;
         const r = card.getBoundingClientRect(), pr = (card.closest('.panel') || card).getBoundingClientRect();

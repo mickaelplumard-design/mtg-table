@@ -784,3 +784,8 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #roomBugBtn { padding: 3px 7px; font-size: 14px; line-height: 1; background: transparent; border-color: transparent; opacity: .7; }
 #roomBugBtn:hover { opacity: 1; background: #ffffff12; border-color: color-mix(in srgb, var(--line) 70%, transparent); }
 #roomVer { font-size: 10.5px; opacity: .7; margin-right: 4px; }
+
+/* Deck sélectionné : bordure orange dans la bibliothèque */
+#deckPanel .deck-list li.sel { box-shadow: inset 0 0 0 2px #e8912b; }
+#deckPanel .deck-list li.sel .dname { color: #ffd79a; }
+#deckPanel .deck-list li { cursor: pointer; }
