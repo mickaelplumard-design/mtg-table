@@ -487,7 +487,8 @@
     // Historique des parties : une entrée par partie terminée, pour les statistiques par période
     try {
       const hist = LS.get('mt.hist', []);
-      hist.push({ t: Date.now(), p: V.order.filter((q) => V.players[q].deck).map((q) => V.players[q].name), w: V.winner ? ((V.players[V.winner] || {}).name || null) : null });
+      const decksUsed = {}; for (const q of V.order) { const pl = V.players[q]; if (pl && pl.name && pl.deck) decksUsed[pl.name] = pl.deck.name; }
+      hist.push({ t: Date.now(), p: V.order.filter((q) => V.players[q].deck).map((q) => V.players[q].name), w: V.winner ? ((V.players[V.winner] || {}).name || null) : null, d: decksUsed });
       LS.set('mt.hist', hist.slice(-4000));
     } catch (e) { /* jamais bloquant */ }
   }
@@ -510,10 +511,46 @@
       const nb = Math.random() < 0.45 ? 2 : 4;
       const p = DEMO_NAMES.slice().sort(() => Math.random() - 0.5).slice(0, nb);
       const w = Math.random() < 0.1 ? null : p[Math.floor(Math.random() * p.length)];
-      out.push({ t, p, w, demo: true });
+      const demoDecks = ['Ayula, Queen Among Bears', 'Captain América', 'Jin Sakai', 'Lathril, Blade of the Elves', 'Solo Leveling : Sefris', 'Tinybones - Discard'];
+      const dUsed = {}; for (const nm of p) dUsed[nm] = demoDecks[Math.floor(Math.random() * demoDecks.length)];
+      out.push({ t, p, w, d: dUsed, demo: true });
     }
     LS.set('mt.hist', out.sort((x, y) => x.t - y.t));
   }
+  // Infobulle des statistiques : détail par deck et par adversaire
+  const statsTipEl = document.createElement('div'); statsTipEl.id = 'statsTip'; statsTipEl.hidden = true; document.body.appendChild(statsTipEl);
+  function statsTipHtml(name) {
+    const d = statsDetail[name]; if (!d) return '';
+    const table = (title, map, empty) => {
+      const list = Object.keys(map).map((k) => [k, map[k]]).filter(([, v]) => v.w || v.l || v.d)
+        .sort((a, b2) => (b2[1].w + b2[1].l) - (a[1].w + a[1].l) || a[0].localeCompare(b2[0]));
+      const body = list.length ? list.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n v">${v.w}</td><td class="n d">${v.l}</td>${v.d ? `<td class="n">${v.d}</td>` : '<td></td>'}</tr>`).join('')
+        : `<tr><td colspan="4" class="muted">${esc(empty)}</td></tr>`;
+      return `<div><h6>${esc(title)}</h6><table><thead><tr><th>${title === 'Par adversaire' ? 'Adversaire' : 'Deck'}</th><th class="n">V</th><th class="n">D</th><th class="n">N</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    };
+    const col = nameColor(name);
+    return `<h5><span class="dot" style="background:${col || 'var(--muted)'}"></span>${esc(name)} — ${d.w} victoire${d.w > 1 ? 's' : ''} · ${d.l} défaite${d.l > 1 ? 's' : ''}${d.d ? ' · ' + d.d + ' nul' + (d.d > 1 ? 's' : '') : ''}</h5>
+      <div class="cols">${table('Par deck', d.decks, 'Aucun deck enregistré.')}${table('Par adversaire', d.opps, 'Aucun adversaire.')}</div>`;
+  }
+  function placeStatsTip(x, y) {
+    const r = statsTipEl.getBoundingClientRect();
+    let left = x + 16, top = y - 12;
+    if (left + r.width > innerWidth - 8) left = x - r.width - 16;
+    top = Math.max(8, Math.min(innerHeight - r.height - 8, top));
+    statsTipEl.style.left = Math.max(8, left) + 'px'; statsTipEl.style.top = top + 'px';
+  }
+  document.addEventListener('mouseover', (e) => {
+    const li = e.target.closest('#statsList li[data-p]');
+    if (!li) return;
+    const html = statsTipHtml(li.dataset.p); if (!html) return;
+    statsTipEl.innerHTML = html; statsTipEl.hidden = false; placeStatsTip(e.clientX, e.clientY);
+  });
+  document.addEventListener('mousemove', (e) => { if (!statsTipEl.hidden) placeStatsTip(e.clientX, e.clientY); });
+  document.addEventListener('mouseout', (e) => {
+    const li = e.target.closest('#statsList li[data-p]');
+    if (li && !(e.relatedTarget && li.contains(e.relatedTarget))) statsTipEl.hidden = true;
+  });
+  let statsDetail = {};
   function statsRows(winKey) {
     const since = Date.now() - (STATS_WIN[winKey] || STATS_WIN.w);
     const hist = (LS.get('mt.hist', []) || []).filter((h) => (h.t || 0) >= since);
@@ -525,6 +562,24 @@
         r.g++; if (!h.w) r.d++; else if (h.w === n) r.w++; else r.l++;
       }
     }
+    // Détail pour l'infobulle : résultats par deck et par adversaire
+    const det = {};
+    for (const h of hist) {
+      const w = h.w || null;
+      for (const me of (h.p || [])) {
+        const o = det[me] || (det[me] = { decks: {}, opps: {}, g: 0, w: 0, l: 0, d: 0 });
+        o.g++; if (!w) o.d++; else if (w === me) o.w++; else o.l++;
+        const dk = (h.d && h.d[me]) || 'deck non enregistré';
+        const a = o.decks[dk] || (o.decks[dk] = { w: 0, l: 0, d: 0 });
+        if (!w) a.d++; else if (w === me) a.w++; else a.l++;
+        for (const other of (h.p || [])) {
+          if (other === me) continue;
+          const b2 = o.opps[other] || (o.opps[other] = { w: 0, l: 0, d: 0 });
+          if (!w) b2.d++; else if (w === me) b2.w++; else b2.l++;
+        }
+      }
+    }
+    statsDetail = det;
     const rows = Object.keys(tab).map((n) => { const r = tab[n]; const dec = Math.max(0, r.g - r.d); return { n, r, pct: dec ? Math.round(100 * r.w / dec) : 0 }; })
       .sort((x, y) => (y.pct - x.pct) || (y.r.g - x.r.g) || x.n.localeCompare(y.n));
     return { rows, n: hist.length, demo };
@@ -533,7 +588,7 @@
     const box = $('#statsList'); if (!box) return;
     const { rows, n, demo } = statsRows(statsWin);
     box.innerHTML = rows.length
-      ? rows.map(({ n: name, r, pct }) => `<li><span class="grow"><b${(() => { const c = nameColor(name); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(name)}</b> <span class="muted">${r.w} victoire${r.w > 1 ? 's' : ''} · ${r.l} défaite${r.l > 1 ? 's' : ''}${r.d ? ' · ' + r.d + ' match nul' + (r.d > 1 ? 's' : '') : ''}</span></span>
+      ? rows.map(({ n: name, r, pct }) => `<li data-p="${esc(name)}"><span class="grow"><b${(() => { const c = nameColor(name); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(name)}</b> <span class="muted">${r.w} victoire${r.w > 1 ? 's' : ''} · ${r.l} défaite${r.l > 1 ? 's' : ''}${r.d ? ' · ' + r.d + ' match nul' + (r.d > 1 ? 's' : '') : ''}</span></span>
           <span class="pbar" title="${r.w} victoire(s) sur ${r.g - r.d} partie(s) décisive(s)"><i style="width:${pct}%"></i></span>
           <b class="pct">${pct}%</b></li>`).join('')
       : `<li class="muted">Aucune partie sur cette période${demo ? '' : ' : joue une partie, elle apparaîtra ici'}.</li>`;
