@@ -220,7 +220,7 @@
   // il est déplacé dans l'accueil quand on ouvre l'onglet « Mes decks », puis remis en place.
   let deckPanelHome = false; let deckPanelBack = null;
   function moveDeckPanel(toHome) {
-    const panel = $('#deckPanel'); if (!panel || !$('#homeDecks')) return;
+    const panel = $('#deckSide') || $('#deckPanel'); if (!panel || !$('#homeDecks')) return;
     if (toHome) {
       if (!deckPanelBack) deckPanelBack = { parent: panel.parentNode, next: panel.nextSibling };
       $('#homeDecks').appendChild(panel); deckPanelHome = true;
@@ -247,7 +247,8 @@
   function syncNoRoom() {
     const box = $('#noRoom'); if (!box) return;
     box.hidden = !!(net && net.code);
-    const rc = $('#roomCode'); if (rc && !(net && net.code)) rc.textContent = '—';
+    const rc = $('#roomCode'); const has = !!(net && net.code);
+    if (rc) { if (!has) rc.textContent = '—'; const h2 = rc.closest('h2'); if (h2) h2.hidden = !has; }
   }
   function enterRoomScreen() {
     if (!saveName()) return;
@@ -610,7 +611,7 @@
         ${d.stub ? '' : `<button class="small ghost" data-gaps="${d.id}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>`}
         ${mine ? `<button class="small ghost" data-del="${d.id}" title="Supprimer (pour tout le monde)">🗑</button>` : ''}</li>`;
     }).join('') : `<li class="muted">${who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : all.length ? 'Aucun deck ne correspond.' : 'Aucun deck. Importe ta liste ci-dessous.'}</li>`;
-    $('#importBox').open = $('#importBox').open || !all.length;
+    { const ib = $('#importBox'); if (ib && 'open' in ib) ib.open = ib.open || !all.length; }
   }
   $('#deckSearch').oninput = () => renderDeckList();
   $('#deckWho').onchange = () => { LS.set('mt.deckWho', $('#deckWho').value); renderDeckList(); };
