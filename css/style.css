@@ -666,7 +666,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 .room-col { display: grid; gap: 16px; align-content: start; }
 #roomMe { font-size: 13px; color: var(--accent); font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
 /* Le menu créer / rejoindre vit dans la bulle « Joueurs » : pas de cadre ni de trou sous les onglets */
-#noRoom { margin: 0 0 10px; }
+#noRoom { margin: 0 0 10px; padding: 8px; border: 1px solid #ffffff42; border-radius: 10px; background: #0c1015; box-shadow: 0 2px 10px #00000045; }
 #noRoom .home-tabs { margin: 0; }
 #noRoom .home-tabs button { border-radius: 8px 8px 0 0; padding: 8px 6px; font-size: 13px; }
 #noRoom .home-pane { border: 0; border-radius: 0; background: transparent; padding: 8px 0 0; gap: 8px; }
