@@ -786,7 +786,7 @@
           const ce = cards.find((x) => x.cmd);
           const cc = ce ? (DB[ce.key] || (V.db || {})[ce.key] || (lib && lib.db && lib.db[ce.key]) || {}) : {};
           const art = cc.img || '';
-          return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" title="${esc(art ? 'Survoler pour voir le commandant : ' + (cc.nameFr || cc.name || '') : 'Pas de commandant')}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</span>
+          return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" title="">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</span>
             <span class="pinfo muted">${esc(p.deck.name)}${p.deck.author ? ' par ' + esc(pubN(p.deck.author)) : ''}${V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : ''}</span></span>`;
         })() : '<span class="muted">pas encore de deck</span>'}
         ${(pid === PID || (net && net.localPids && net.localPids().includes(pid))) ? `<span class="colpick" title="Choisir ${pid === PID ? 'ta' : 'la'} couleur">${['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'].map((c) => `<button class="sw ${c === String(p.color || '').toLowerCase() ? 'on' : ''}" data-col="${c}" style="--c:${c}" title="Couleur ${c}"></button>`).join('')}</span>` : ''}</li>`;
@@ -806,7 +806,6 @@
           <span class="muted" id="lifeInfo"></span>
           <div class="mull-opts"><label><input type="checkbox" id="mullFirst"> 1er mulligan gratuit</label>
           <label><input type="checkbox" id="mullAll"> Tous les mulligans gratuits</label></div>
-          <div id="soloBox"></div>
           <div class="start-row"><button id="startBtn" class="primary">Lancer la partie</button></div>`;
         $('#soloBox').onclick = (e) => {
           if (e.target.closest('[data-solo-add]')) { const n = (me() && me().name) || 'Moi'; const pid = net.addLocal(n + ' (2)'); if (pid) { net.setView(pid); toast('2ᵉ joueur ajouté : choisis maintenant son deck dans la liste.'); } }
@@ -2778,10 +2777,15 @@
       const arts0 = LS.get('mt.arts', {});
       cmds = cmds.map((d) => { const k = d.key || Object.keys(DB).find((x) => DB[x] === d || (DB[x] && d.name && DB[x].name === d.name)); const a = k && arts0[k]; return Object.assign({}, d, { key: k, def: d.img, img: (a && a.img) || d.img }); });
       zoomEl.dataset.keys = cmds.map((d) => d.key || '').join(','); zoomEl.dataset.defs = cmds.map((d) => d.def || '').join('|');
-      const html = cmds.map((d) => d.img ? `<img src="${esc(d.img)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div></div>`).join('');
+      // Verso (cartes à deux faces) et mots-clés, comme sur le plateau
+      const backs = cmds.map((d) => d.imgBack).filter(Boolean);
+      const kwH = (cmds[0] && cmds[0].key) ? kwBubblesHTML(cmds[0].key, null) : '';
+      const html = cmds.map((d) => d.img ? `<img src="${esc(d.img)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div></div>`).join('')
+        + backs.map((b2) => `<img class="zback" src="${esc(b2)}" alt="">`).join('');
       zoomT = setTimeout(() => {
         if (zoomFor !== card) return;
-        zoomEl.innerHTML = html; zoomEl.classList.remove('haskw', 'pinned'); zoomEl.classList.toggle('wide', cmds.length > 1); applyZoomScale();
+        zoomEl.innerHTML = html + kwH; zoomEl.classList.remove('pinned');
+        zoomEl.classList.toggle('wide', cmds.length > 1); zoomEl.classList.toggle('haskw', !!kwH); applyZoomScale();
         // Ancrée à l'élément survolé : à droite de son panneau s'il y a la place, sinon juste en dessous, calée à droite.
         const w = cmds.length > 1 ? 520 : 300, h = cmds.length > 1 ? 363 : 418;
         const r = card.getBoundingClientRect(), pr = (card.closest('.panel') || card).getBoundingClientRect();

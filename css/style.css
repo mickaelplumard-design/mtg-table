@@ -894,3 +894,22 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #room .room-head { position: relative; }
 #room .room-head h2 { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; }
 @media (max-width: 900px) { #room .room-head h2 { position: static; transform: none; margin-left: 8px; } }
+
+/* Titres de blocs : même bulle (taille et couleurs) que le bouton « Importer » */
+.panel .blk-title { height: 34px; padding: 0 14px; font-size: 13px; font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent); }
+/* Parties en cours : bordures neutres comme les autres blocs */
+.rooms-list li.mine { border: 1px solid #ffffff1f; }
+#room .rooms-list li { box-shadow: none; }
+/* Bouton « 2ᵉ joueur » sur la ligne du titre du bloc Jouer */
+#room #soloBox { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+#room #soloBox:empty { display: none; }
+#room #soloBox .small { height: 28px; padding: 0 10px; }
+#room #soloBox + #homeTabs { margin-left: 8px; }
+#room #homeTabs:not([hidden]) { margin-left: 8px; }
+
+/* Verso et mots-clés dans l'aperçu du commandant (salon) */
+#zoom img.zback { margin-top: 8px; }
+#zoom.wide img.zback, #zoom.haskw img.zback { width: 250px; }
