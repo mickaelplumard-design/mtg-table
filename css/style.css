@@ -666,10 +666,13 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 .room-col { display: grid; gap: 16px; align-content: start; }
 #roomMe { font-size: 13px; color: var(--accent); font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
 /* Le menu créer / rejoindre vit dans la bulle « Joueurs » : pas de cadre ni de trou sous les onglets */
-#noRoom { margin: 0 0 10px; padding: 8px; border: 1px solid #ffffff42; border-radius: 10px; background: #0c1015; box-shadow: 0 2px 10px #00000045; }
-#noRoom .home-tabs { margin: 0; }
-#noRoom .home-tabs button { border-radius: 8px 8px 0 0; padding: 8px 6px; font-size: 13px; }
-#noRoom .home-pane { border: 0; border-radius: 0; background: transparent; padding: 8px 0 0; gap: 8px; }
+/* Onglets du salon façon navigateur : l'onglet actif ouvre le cadre du dessous (comme les onglets en jeu) */
+#noRoom { margin: 0 0 10px; padding: 0; border: 0; background: none; box-shadow: none; }
+#noRoom .home-tabs { display: flex; align-items: flex-end; gap: 2px; margin: 0; padding: 0 2px; background: none; }
+#noRoom .home-tabs button { flex: 1 1 0; min-width: 0; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; background: #ffffff08; color: var(--muted); padding: 8px 6px; font-size: 13px; font-weight: 500; }
+#noRoom .home-tabs button:hover { background: #ffffff12; }
+#noRoom .home-tabs button.on { background: #0c1015; color: var(--accent); border-color: #ffffff42; margin-bottom: -1px; padding-bottom: 9px; z-index: 2; font-weight: 600; }
+#noRoom .home-pane { border: 1px solid #ffffff42; border-radius: 10px; background: #0c1015; padding: 12px 14px; gap: 8px; box-shadow: 0 2px 10px #00000045; }
 #noRoom .home-pane p { font-size: 12.5px; }
 #roomsBox h3 { display: flex; align-items: center; justify-content: space-between; }
 #roomsBox .rooms-list { max-height: 220px; overflow: auto; }
