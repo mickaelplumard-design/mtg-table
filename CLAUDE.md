@@ -16,6 +16,10 @@ Il peut exister plusieurs clones (VPS d'Hermès, PC de Mickaël) ; c'est le dép
 - **Après avoir travaillé** : `node tests/fix-tests.js` doit être vert (le chiffre monte à chaque lot),
   puis `git commit` + `git push`. Un `push` sur `main` **met le site en ligne immédiatement** (GitHub Pages, ~1 min).
 - Hermès applique la même règle de son côté et pousse immédiatement : personne ne garde un commit en local.
+- **Si le pull échoue** (`cannot pull with rebase: You have unstaged changes`, ou un commit local en avance) :
+  **ne rien stasher, ne rien supprimer, ne pas continuer sur une copie périmée.** Commiter le travail en cours sur
+  une branche dédiée (`git checkout -b claude/en-cours`), la pousser (`git push -u origin claude/en-cours`), revenir
+  sur `main` rebasé, puis le dire dans la réponse : le travail est conservé et Hermès le voit.
 - Pour une modification risquée du moteur : branche dédiée (`claude/<sujet>`) et PR, pas de push direct sur `main`.
 - **Ne jamais relancer `deploy.ps1`** : cet ancien script (il vivait dans le dossier Drive `H:\\Mon Drive\\MTG\\mtg-table`)
   remplaçait tout le contenu du dépôt (perte de `tests/`, `js/bot.js`, des commits). Il n'existe plus et son dossier est
