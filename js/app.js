@@ -296,6 +296,7 @@
   function syncNoRoom() {
     const box = $('#noRoom'); if (!box) return;
     box.hidden = !!(net && net.code);
+    const ht = $('#homeTabs'); if (ht) ht.hidden = !!(net && net.code); // les onglets Créer/Rejoindre vivent dans le titre du bloc
     const rc = $('#roomCode'); const has = !!(net && net.code);
     if (rc) { if (!has) rc.textContent = '—'; const h2 = rc.closest('h2'); if (h2) h2.hidden = !has; }
   }
