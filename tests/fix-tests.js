@@ -6806,5 +6806,26 @@ t('Pramikon : sens à l’arrivée et restriction d’attaque', () => {
   return true;
 });
 
+// 423. Owlbear Cub : regarder les 8 du dessus, mettre une créature engagée et attaquante
+t('Owlbear Cub : créature posée engagée et attaquante depuis le dessus de la bibliothèque', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'attackers' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  const cub = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // le support du déclencheur
+  const bea = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  for (let i = 0; i < 7; i++) H.add(s, 'A', k('Fabricate'), 'library');
+  s.combat = { attackers: {}, pw: {}, declared: false };
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[cub].key, srcId: cub, targets: [], ctxPid: 'B' },
+    'Look at the top eight cards of your library. You may put a creature card from among them onto the battlefield tapped and attacking that player. Put the rest on the bottom of your library in a random order.', s.cards[cub]);
+  const p = s.players.A;
+  if (!p.search || !p.searching) return 'Owlbear : aucune fenêtre de fouille (search=' + JSON.stringify(!!p.search) + ')';
+  if (!(p.peek || []).includes(bea)) return 'Owlbear : la créature n’est pas parmi les cartes regardées';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: bea });
+  if (!(p.zones.battlefield || []).includes(bea)) return 'Owlbear : la créature n’est pas arrivée sur le champ de bataille';
+  const cc = s.cards[bea];
+  if (!cc.tapped) return 'Owlbear : la créature n’est pas engagée';
+  if (!(s.combat && s.combat.attackers && s.combat.attackers[bea] === 'B')) return 'Owlbear : la créature n’est pas attaquante de B (' + JSON.stringify((s.combat || {}).attackers || {}) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
