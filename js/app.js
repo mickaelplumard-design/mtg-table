@@ -821,11 +821,12 @@
   $('#deckName').addEventListener('input', () => { deckNameTouched = !!$('#deckName').value.trim(); });
   $('#deckCmd').addEventListener('input', () => {
     if (deckNameTouched) return;
-    const first = cleanName(($('#deckCmd').value || '').split(/\n/).map((x) => x.trim()).filter(Boolean)[0] || '');
+    const first = cleanName(($('#deckCmd').value || '').split(/[\n;]/).map((x) => x.trim()).filter(Boolean)[0] || '');
     $('#deckName').value = first;
   });
   $('#importBtn').onclick = async () => {
-    const cmdText = $('#deckCmd').value.trim();
+    // Deux commandants peuvent être écrits sur la même ligne, séparés par un point-virgule
+    const cmdText = String($('#deckCmd').value || '').split(/[\n;]/).map((x) => x.trim()).filter(Boolean).join('\n');
     const text = (cmdText ? 'Commandant\n' + cmdText + '\n\nDeck\n' : '') + $('#deckText').value;
     const name = $('#deckName').value.trim() || 'Mon deck';
     const st = $('#importStatus');

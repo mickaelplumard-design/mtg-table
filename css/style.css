@@ -716,7 +716,11 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 .import-row textarea, .import-row input { width: 100%; }
 #importPanel { overflow: hidden; }
 #importPanel textarea#deckText { max-height: 11vh; }
-#importPanel .import-row textarea { height: 52px; resize: none; }
+#importPanel .import-row textarea, #importPanel .import-row input { height: 34px; min-height: 34px; padding: 6px 10px; line-height: 20px; }
+#importPanel #deckCmd { white-space: pre; overflow-x: auto; overflow-y: hidden; resize: none; }
+#importPanel .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; }
+#importPanel .panel-head h3, #importPanel h3 { margin: 0; }
+#importPanel .panel-head .primary { flex: none; }
 
 @media (min-width: 801px) {
   #room { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
