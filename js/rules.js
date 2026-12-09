@@ -5884,7 +5884,7 @@
         if (!ids.length) { L(s, ctrl, 'Aucune carte dans les cimetières.', []); return true; }
         const n = m[2] ? N(m[2].trim(), it) : 1;
         addMulti(s, ctrl, `Exile ${n > 1 ? 'jusqu’à ' + n + ' carte(s)' : 'une carte'} d’un cimetière.`,
-          ids.map((id) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} — ${pn(s, s.cards[id].owner || ctrl)}`, sel: true })), { op: 'gyExile', max: n }, it.key);
+          ids.map((id) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} — ${pn(s, s.cards[id].owner || ctrl)}`, sel: true })), { op: 'gyExile', max: n, link: src ? src.id : null }, it.key);
       }],
       // Cimetière : « Return target Dragon creature card from your graveyard to your hand » (choix dans une fenêtre filtrée)
       [/^(?:return|put) (?!all )(up to (?:one|two|three|\d+) )?(?:another )?(?:target )?(?:a |an |one |two |three )?((?:[a-z-]+ )*?cards?(?: with [^,]+?)?|[a-z ]+? card or [a-z ]+? card) from (?:your|a) graveyard (?:to|onto) (your hand|the battlefield(?: tapped)?)(?: under your control)?$/, (m) => {
@@ -6146,6 +6146,7 @@
         for (const id of lastTok) s.delayed = (s.delayed || []).concat({ end: true, id, from: to === 'battlefield' ? 'exile' : 'battlefield', to, key: it.key });
       }],
       [/^sacrifice (?:it|them|that token|those tokens|the tokens?) at the beginning of the next end step$/, () => {
+        if ((!lastTok || !lastTok.length) && it.lastMoved && it.lastMoved.length) { for (const id of it.lastMoved) s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: it.key }); L(s, ctrl, 'La carte sera sacrifiée à la fin du tour.', []); return; }
         if (!lastTok || !lastTok.length) return false;
         for (const id of lastTok) s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: it.key });
       }],
@@ -7480,6 +7481,38 @@
         const need = +m[1]; const got = ((pst(s, ctrl) || {}).gained || 0);
         if (got >= need) { St().draw(s, ctrl, 1); L(s, ctrl, `📖 ${pn(s, ctrl)} pioche (${got} PV gagnés ≥ ${need}).`, []); }
         else L(s, ctrl, `${got} PV gagnés ce tour : moins de ${need}, pas de pioche.`, []);
+      }],
+      // Ghost Vacuum / Emperor of Bones : « put a|each creature card exiled with CARDNAME onto the battlefield »
+      [/^put (a|each) creature card exiled with (?:CARDNAME|this (?:creature|artifact)) onto the battlefield under your control(?: with a[n]? ([a-z]+) counter on it)?$/, (m) => {
+        const c = self(); if (!c) return false;
+        const ids = (c.linkedExile || []).filter((id) => s.cards[id] && St().locate(s, id).zone === 'exile' && /Creature/.test(String((s.db[s.cards[id].key] || {}).type || '')));
+        if (!ids.length) { L(s, ctrl, 'Aucune carte de créature exilée avec §0.', [c.key]); return true; }
+        const take = m[1].toLowerCase() === 'each' ? ids.slice() : ids.slice(0, 1);
+        it.lastMoved = take.slice(); it.lastCounter = m[2] || null;
+        for (const id of take) {
+          St().moveCard(s, s.cards[id].owner, id, { zone: 'battlefield', pid: ctrl }, true);
+          const mv2 = s.cards[id]; if (!mv2) continue;
+          if (m[2]) addCtr(s, mv2, m[2], 1);
+          L(s, ctrl, `§0 revient sur le champ de bataille sous ton contrôle${m[2] ? ' (marqueur ' + m[2] + ')' : ''}.`, [mv2.key]);
+        }
+        c.linkedExile = (c.linkedExile || []).filter((x) => take.indexOf(x) < 0);
+      }],
+      // Ghost Vacuum : « Each of them is a 1/1 Spirit in addition to its other types »
+      [/^each of them is a (\d+)\/(\d+) ([a-z]+) in addition to its other types$/, (m) => {
+        for (const id of (it.lastMoved || [])) { const o = s.cards[id]; if (!o) continue;
+          const sub = m[3].replace(/^\w/, (x) => x.toUpperCase());
+          const add = [String(((o.tyMod || {}).add) || ''), sub].filter(Boolean).join(',');
+          o.tyMod = Object.assign({}, o.tyMod, { p: +m[1], t: +m[2], add });
+          L(s, ctrl, `§0 est un ${m[1]}/${m[2]} ${sub} en plus de ses autres types.`, [o.key]); }
+      }],
+      // Rampaging Yao Guai : « destroy any number of target artifacts and/or enchantments with total mana value X or less »
+      [/^destroy any number of target ((?:artifacts?|enchantments?|creatures?)(?: and\/or (?:artifacts?|enchantments?|creatures?))?) with total mana value (x|\d+) or less$/, (m) => {
+        const budget = m[2].toLowerCase() === 'x' ? (it.x || 0) : +m[2];
+        const tys = m[1].split(/ and\/or /).map((t) => t.replace(/s$/, ''));
+        const list = bfCards(s).filter((o) => tys.some((t) => isType(s.db, o, t.replace(/^\w/, (x) => x.toUpperCase()))));
+        if (!list.length || !budget) { L(s, ctrl, 'Aucun permanent valide (ou budget nul) : rien n’est détruit.', []); return true; }
+        addMulti(s, ctrl, `Détruis n’importe quel nombre de ${m[1]} dont la valeur de mana totale ≤ ${budget}.`,
+          list.map((o) => ({ v: o.id, key: o.key, label: `${St().cardName(s, o)} (${(s.db[o.key] || {}).cmc || 0})`, sel: false })), { op: 'budgetDestroy', budget, tys: m[1] }, it.key);
       }],
       // The Earth Crystal : « distribute two +1/+1 counters among one or two target creatures you control »
       [/^distribute (two|three|four|\d+) \+1\/\+1 counters among one or two target creatures you control$/, (m) => {
@@ -9108,6 +9141,18 @@
       if (!ids.length) L(s, ch.pid, `${pn(s, ch.pid)} ne défausse aucune carte.`, [], 'sys');
       if (o.then && o.then.op === 'fgRest') fgDone(s, o.then.g, ids);
       return;
+    }
+    if (o.op === 'budgetDestroy') { // Rampaging Yao Guai : destruction dans la limite d'une valeur de mana totale
+      let total = 0; const keep = [];
+      for (const id of (Array.isArray(values) ? values : [values])) {
+        const c = s.cards[id]; if (!c || zoneOf(s, id) !== 'battlefield') continue;
+        const mv = (s.db[c.key] || {}).cmc || 0;
+        if (total + mv > o.budget) { L(s, ch.pid, `${St().cardName(s, c)} (valeur ${mv}) dépasse le budget de ${o.budget} : il n’est pas détruit.`, [c.key], 'warn'); continue; }
+        total += mv; keep.push(id);
+      }
+      for (const id of keep) destroy(s, id, ch.pid);
+      L(s, ch.pid, `${keep.length} permanent(s) détruit(s) pour une valeur totale de ${total} (budget ${o.budget}).`, []);
+      return true;
     }
     if (o.op === 'distCtr') { // The Earth Crystal : répartir N marqueurs +1/+1 entre une ou deux créatures
       const ids = (Array.isArray(values) ? values : [values]).filter((id) => id && s.cards[id] && zoneOf(s, s.cards[id].id) === 'battlefield');

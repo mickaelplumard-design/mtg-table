@@ -6444,5 +6444,57 @@ t('Divers : jetons, compteurs, Ange, Haliya, Kwain', () => {
   return true;
 });
 
+// 415. Retours depuis l'exil lié (Ghost Vacuum) et destruction dans un budget de valeur de mana (Yao Guai)
+t('Exil lié : Ghost Vacuum ; budget : Rampaging Yao Guai', () => {
+  const dbE = Object.assign({}, db, {
+    vac: { key: 'vac', name: 'Ghost Vacuum', type: 'Artifact', cmc: 1,
+      text: '{T}: Exile target card from a graveyard.\n{6}, {T}, Sacrifice this artifact: Put each creature card exiled with this artifact onto the battlefield under your control with a flying counter on it. Each of them is a 1/1 Spirit in addition to its other types.' },
+    yao: { key: 'yao', name: 'Rampaging Yao Guai', type: 'Creature — Bear Mutant', power: '2', toughness: '2', cmc: 5,
+      text: 'Vigilance, trample\nWhen this creature enters, destroy any number of target artifacts and/or enchantments with total mana value X or less.' },
+    bearE: { key: 'bearE', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' },
+    ringE: { key: 'ringE', name: 'Ring of Volans', type: 'Artifact', cmc: 2, text: '' },
+    gemE: { key: 'gemE', name: 'Jeweled Amulet', type: 'Artifact', cmc: 3, text: '' }
+  });
+  const s = H.game(dbE); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  const vac = H.add(s, 'A', 'vac', 'battlefield');
+  const g1 = H.add(s, 'A', 'bearE', 'graveyard'), g2 = H.add(s, 'B', 'bearE', 'graveyard');
+  // exil d'une carte de cimetière, liée au vacuum
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'vac', srcId: vac, targets: [] }, 'Exile target card from a graveyard.', s.cards[vac]);
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'Ghost Vacuum : aucune fenêtre d’exil';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [g1] });
+  if (H.zone(s, g1) !== 'exile') return 'Ghost Vacuum : la carte est en ' + H.zone(s, g1);
+  if (!(s.cards[vac].linkedExile || []).includes(g1)) return 'Ghost Vacuum : la carte exilée n’est pas liée au vacuum';
+  // seconde carte, autre cimetière
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'vac', srcId: vac, targets: [] }, 'Exile target card from a graveyard.', s.cards[vac]);
+  const ch2 = (s.choices || [])[0];
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch2.cid, values: [g2] });
+  // retour de toutes les créatures exilées + 1/1 Spirit
+  const itv = { kind: 'ability', ctrl: 'A', key: 'vac', srcId: vac, targets: [] };
+  MT.Rules._apply(s, itv, 'Put each creature card exiled with this artifact onto the battlefield under your control with a flying counter on it.', s.cards[vac]);
+  if (H.zone(s, g1) !== 'battlefield' || H.zone(s, g2) !== 'battlefield') return 'Ghost Vacuum : ' + H.zone(s, g1) + '/' + H.zone(s, g2) + ' (attendu battlefield/battlefield)';
+  if (s.cards[g1].ctrl !== 'A' || s.cards[g2].ctrl !== 'A') return 'Ghost Vacuum : contrôle ' + s.cards[g1].ctrl + '/' + s.cards[g2].ctrl;
+  if ((s.cards[g1].counters || {}).flying !== 1) return 'Ghost Vacuum : pas de marqueur flying';
+  MT.Rules._apply(s, itv, 'Each of them is a 1/1 Spirit in addition to its other types.', s.cards[vac]);
+  if (!MT.Rules.isType(s, s.cards[g1], 'Spirit') || !MT.Rules.isType(s, s.cards[g1], 'Bear')) return 'Ghost Vacuum : types = ' + JSON.stringify([MT.Rules.isType(s, s.cards[g1], 'Spirit'), MT.Rules.isType(s, s.cards[g1], 'Bear')]);
+  // Yao Guai : budget de valeur de mana
+  const yao = H.add(s, 'A', 'yao', 'battlefield');
+  const r1 = H.add(s, 'A', 'ringE', 'battlefield'), r2 = H.add(s, 'B', 'gemE', 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', key: 'yao', srcId: yao, targets: [], x: 4 }, 'Destroy any number of target artifacts and/or enchantments with total mana value X or less.', s.cards[yao]);
+  const ch3 = (s.choices || [])[0];
+  if (!ch3) return 'Yao Guai : aucune fenêtre de destruction';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch3.cid, values: [r1, r2] }); // 2 + 3 = 5 > 4 → la seconde est refusée
+  if (H.zone(s, r1) !== 'graveyard') return 'Yao Guai : l’artefact de valeur 2 n’est pas détruit (' + H.zone(s, r1) + ')';
+  if (H.zone(s, r2) !== 'battlefield') return 'Yao Guai : l’artefact de valeur 3 a été détruit malgré le budget';
+  // budget suffisant : les deux y passent
+  const r3 = H.add(s, 'A', 'ringE', 'battlefield'), r4 = H.add(s, 'B', 'gemE', 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', key: 'yao', srcId: yao, targets: [], x: 6 }, 'Destroy any number of target artifacts and/or enchantments with total mana value X or less.', s.cards[yao]);
+  const ch4 = (s.choices || [])[0];
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch4.cid, values: [r3, r4] });
+  if (H.zone(s, r3) !== 'graveyard' || H.zone(s, r4) !== 'graveyard') return 'Yao Guai (budget 6) : ' + H.zone(s, r3) + '/' + H.zone(s, r4);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

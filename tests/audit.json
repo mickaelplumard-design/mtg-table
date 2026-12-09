@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1888,
-  "pct": 99.1,
+  "okInDecks": 1889,
+  "pct": 99.2,
   "uniq": 1220,
-  "uniqOk": 1203,
-  "pctUniq": 98.6,
-  "issues": 31
+  "uniqOk": 1204,
+  "pctUniq": 98.7,
+  "issues": 30
  },
  "decks": [
   {
@@ -141,13 +141,6 @@
    "commander": "Edea, Possessed Sorceress",
    "cards": 81,
    "probs": [
-    {
-     "name": "Chaos Shrine's Black Crystal",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it"
-     ]
-    },
     {
      "name": "Gogo, Master of Mimicry",
      "n": 1,

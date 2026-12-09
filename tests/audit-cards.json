@@ -53,16 +53,6 @@
  },
  {
   "deck": "Edea, Possessed Sorceress",
-  "name": "Chaos Shrine's Black Crystal",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] put a creature card exiled with CARDNAME onto the batt"
- },
- {
-  "deck": "Edea, Possessed Sorceress",
   "name": "Gogo, Master of Mimicry",
   "nfrag": 2,
   "cats": [],

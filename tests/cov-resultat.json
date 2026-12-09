@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1888,
-  "pct": 99.1,
+  "okInDecks": 1889,
+  "pct": 99.2,
   "uniq": 1220,
-  "uniqOk": 1203,
-  "pctUniq": 98.6,
-  "issues": 31
+  "uniqOk": 1204,
+  "pctUniq": 98.7,
+  "issues": 30
  },
  "list": [
   {
@@ -100,13 +100,6 @@
    "cards": "Zurgo and Ojutai",
    "nCards": 1,
    "ex": "O CARDNAME has hexproof as long as it entered this turn."
-  },
-  {
-   "k": "M [déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it",
-   "decks": 1,
-   "cards": "Chaos Shrine's Black Crystal",
-   "nCards": 1,
-   "ex": "M [déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it"
   },
   {
    "k": "M [capacité] copy target activated or triggered ability you control X times",
