@@ -415,8 +415,11 @@
       const p = V.players[pid];
       return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}"><span class="dot" style="background:${p.color}"></span>
         <span class="grow"><b>${esc(p.name)}</b>${pid === V.order[0] ? ' <span class="muted">(hôte)</span>' : ''}</span>
+        ${pid === PID ? `<span class="colpick" title="Choisir ta couleur">${['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'].map((c) => `<button class="sw ${c === String(p.color || '').toLowerCase() ? 'on' : ''}" data-col="${c}" style="--c:${c}" title="Couleur ${c}"></button>`).join('')}</span>` : ''}
         <span class="muted" ${p.deck ? `data-pdeck="${esc(pid)}"` : ''}>${p.deck ? '🃏 ' + esc(p.deck.name) + (p.deck.author ? ' par ' + esc(pubN(p.deck.author)) : '') + (V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : '') : 'pas encore de deck'}</span></li>`;
     }).join('');
+    const plist = $('#playerList');
+    if (plist) plist.onclick = (e) => { const sw = e.target.closest('[data-col]'); if (sw) { act({ type: 'setColor', color: sw.dataset.col }); } };
     const hc = $('#hostControls');
     if (isHost()) {
       if (!hc.dataset.built) {
@@ -1082,6 +1085,38 @@
   let pmodeSent = null;
   let multiSel = null; // cases cochées du choix multiple en cours (prolifération…)
   const cmdersOf = (pids) => Object.values(V.cards).filter((c) => c && c.isCmd && c.key && pids.includes(c.owner) && !c.token);
+  // ---------- Bandeau des joueurs (bulle pleine largeur au-dessus des plateaux) ----------
+  function headHTML(pid) {
+    const p = V.players[pid], z = p.zones;
+    const active = V.turn && V.turn.pid === pid;
+    const others = V.order.filter((q) => q !== pid && V.players[q].deck);
+    // Blessures de commandant : une pastille par commandant adverse qui en a infligé (21 d'un même commandant = défaite)
+    const cmd = V.cmdMode ? cmdersOf(others).filter((c) => (p.cmdBy || {})[c.id] > 0).map((c) => {
+      const n = p.cmdBy[c.id], o = V.players[c.owner];
+      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ ${esc(cname(c.key))} <b>${n}</b>/21</span>`;
+    }).join('') : '';
+    const spec = net && net.spectator;
+    const handInfo = `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${spec ? ' (clic pour voir)' : p.handRevealed ? ' (révélée, clic pour voir)' : ''}</span>`;
+    return `<span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${(p.ring || 0) > 0 ? `<span class="chip ringchip" data-ring="${pid}" title="L’Anneau te tente — niveau ${p.ring} sur 4 (clic : voir l’emblème)">💍<b>${p.ring}</b>/4</span>` : ''}${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}${active ? '<span class="chip" style="color:var(--accent)">son tour</span>' : ''}${V.prio && V.prio.pid === pid ? '<span class="chip prio">priorité</span>' : ''}
+        <span class="life" title="Points de vie (Maj+clic : ±5)"><button data-life="-1" data-pid="${pid}">−</button><b>${p.life}</b><button data-life="1" data-pid="${pid}">+</button></span>
+        ${playerCtrsHTML(p, pid)}
+        ${handInfo}<span class="chip">📚 ${z.library.length}</span>${cmd}
+        ${V.monarch === pid ? '<span class="chip badge-gold" title="Monarque : pioche une carte à chaque étape de fin. Un joueur qui lui inflige des blessures de combat devient le monarque.">👑 Monarque</span>' : ''}
+        ${V.initiative === pid ? '<span class="chip badge-gold" title="Initiative : s’aventure dans l’Undercity à son entretien. Un joueur qui lui inflige des blessures de combat la lui prend.">⚔ Initiative</span>' : ''}
+        ${p.blessing ? '<span class="chip badge-gold" title="Bénédiction de la cité (ascend), pour toute la partie">🏙 Bénédiction de la cité</span>' : ''}
+        ${p.dungeon ? `<span class="chip" title="Donjon en cours">🗺 ${esc(p.dungeon.name)} : ${esc(p.dungeon.roomName)}</span>` : ''}${p.dungeonsDone ? `<span class="chip" title="Donjons terminés">🗺✓ ${p.dungeonsDone}</span>` : ''}${pipsHTML(p.pool) ? `<span class="pool" title="Réserve de mana (se vide à chaque étape)">${pipsHTML(p.pool)}</span>` : ''}`;
+  }
+  function renderHud(seat, others) {
+    const hud = $('#hud'); if (!hud) return;
+    const main = seat || PID;
+    if (V.phase !== 'game' || !V.players[main]) { hud.hidden = true; hud.innerHTML = ''; return; }
+    hud.hidden = false;
+    const list = [main].concat(others.filter((q) => q !== main));
+    const c1 = V.players[main].color || '#8a8a8a';
+    const c2 = others[0] && V.players[others[0]] ? V.players[others[0]].color : c1;
+    hud.style.setProperty('--c1', c1); hud.style.setProperty('--c2', c2);
+    hud.innerHTML = list.map((pid) => `<div class="hudP ${pid === main ? 'mine' : ''}" data-hud="${pid}" style="--pc:${V.players[pid].color}">${headHTML(pid, pid === main)}</div>`).join('');
+  }
   // ---------- Table de jeu ----------
   function boardHTML(pid, mine) {
     const p = V.players[pid], z = p.zones;
@@ -1096,16 +1131,6 @@
     const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${spec ? ' (clic pour voir)' : p.handRevealed ? ' (révélée, clic pour voir)' : ''}</span>`;
     const top = (zone) => { const arr = z[zone]; return arr.length ? cardHTML(arr[zone === 'library' ? 0 : arr.length - 1], 'pile') : ''; };
     return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${p.color}" data-board="${pid}">
-      <div class="bhead">
-        <span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${(p.ring || 0) > 0 ? `<span class="chip ringchip" data-ring="${pid}" title="L’Anneau te tente — niveau ${p.ring} sur 4 (clic : voir l’emblème)">💍<b>${p.ring}</b>/4</span>` : ''}${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}${active ? '<span class="chip" style="color:var(--accent)">son tour</span>' : ''}${V.prio && V.prio.pid === pid ? '<span class="chip prio">priorité</span>' : ''}
-        <span class="life" title="Points de vie (Maj+clic : ±5)"><button data-life="-1" data-pid="${pid}">−</button><b>${p.life}</b><button data-life="1" data-pid="${pid}">+</button></span>
-        ${playerCtrsHTML(p, pid)}
-        ${handInfo}<span class="chip">📚 ${z.library.length}</span>${cmd}
-        ${V.monarch === pid ? '<span class="chip badge-gold" title="Monarque : pioche une carte à chaque étape de fin. Un joueur qui lui inflige des blessures de combat devient le monarque.">👑 Monarque</span>' : ''}
-        ${V.initiative === pid ? '<span class="chip badge-gold" title="Initiative : s’aventure dans l’Undercity à son entretien. Un joueur qui lui inflige des blessures de combat la lui prend.">⚔ Initiative</span>' : ''}
-        ${p.blessing ? '<span class="chip badge-gold" title="Bénédiction de la cité (ascend), pour toute la partie">🏙 Bénédiction de la cité</span>' : ''}
-        ${p.dungeon ? `<span class="chip" title="Donjon en cours">🗺 ${esc(p.dungeon.name)} : ${esc(p.dungeon.roomName)}</span>` : ''}${p.dungeonsDone ? `<span class="chip" title="Donjons terminés">🗺✓ ${p.dungeonsDone}</span>` : ''}${pipsHTML(p.pool) ? `<span class="pool" title="Réserve de mana (se vide à chaque étape)">${pipsHTML(p.pool)}</span>` : ''}
-      </div>
       <div class="bbody">
         <div class="bf" data-zone="battlefield" data-pid="${pid}">${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div>
         <div class="zcol"${mine ? ' id="myZcol"' : ''}>
@@ -1150,6 +1175,7 @@
     const opp = $('#opponents');
     opp.className = others.length > 1 ? 'many' : '';
     opp.innerHTML = others.map((pid) => boardHTML(pid, false)).join('');
+    renderHud(m ? PID : (spec && seat ? seat : null), others);
     $('#myBoard').innerHTML = m ? boardHTML(PID, true) : spec && seat ? boardHTML(seat, false) : '';
     if (spec && seat) {
       const sp = V.players[seat];
@@ -1936,9 +1962,11 @@
       big = true; const ch = myChoice();
       // Choix portant sur des cartes (ou étiqueté) : on montre l'image, comme les menus à options multiples
       const pickImg = (o) => { const cc = V.cards && V.cards[o]; const dd0 = cc ? (DB[cc.key] || null) : null; return dd0 ? (dd0.img || '') : ''; };
-      if (ch.labels || (ch.options || []).some(pickImg)) {
+      // Une carte de la main adverse n'existe pas côté client : le moteur envoie les illustrations avec le choix
+      const pickIm = (o, i) => (ch.imgs && ch.imgs[i]) || pickImg(o);
+      if (ch.labels || ch.imgs || (ch.options || []).some(pickImg)) {
         const optHTML = (o, i) => {
-          const im = pickImg(o);
+          const im = pickIm(o, i);
           const lab = ch.labels ? ch.labels[i] : (V.cards && V.cards[o] ? cname(V.cards[o].key) : String(o));
           return `<button data-pickv="${esc(o)}" class="${im ? 'mvopt' : ''}">${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${esc(lab)}</span></button>`;
         };

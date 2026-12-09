@@ -4,7 +4,7 @@
   const ZONES = ['library', 'hand', 'battlefield', 'graveyard', 'exile', 'command'];
   const ZFR = { library: 'sa bibliothèque', hand: 'sa main', battlefield: 'le champ de bataille', graveyard: 'son cimetière', exile: "l'exil", command: 'la zone de commandement' };
   const PUBLIC = { battlefield: 1, graveyard: 1, exile: 1, command: 1 };
-  const COLORS = ['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9'];
+  const COLORS = ['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'];
 
   const rnd = (n) => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
   function shuffleArr(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -553,6 +553,14 @@
       }
       case 'setStrict': if (pid === hostPid) { s.strict = !!a.on; log(s, pid, `Règles strictes : ${s.strict ? 'activées' : 'désactivées (manipulation libre)'}.`, [], 'sys'); } break;
       case 'setMull': if (pid === hostPid && ['first', 'all', 'none'].includes(a.mode)) s.mullFree = a.mode; break;
+      case 'setColor': { // chacun choisit sa couleur dans le salon ; deux joueurs ne peuvent pas avoir la même
+        const col = String(a.color || '').toLowerCase();
+        if (!COLORS.includes(col) || !s.players[pid] || s.players[pid].color === col) break;
+        const holder = s.order.find((q) => q !== pid && s.players[q] && s.players[q].color === col);
+        const old = s.players[pid].color;
+        s.players[pid].color = col;
+        if (holder) s.players[holder].color = old; // échange : les couleurs restent distinctes
+      } break;
       case 'setLife': if (pid === hostPid) {
         if (a.life === 'auto') s.lifeAuto = true; else { s.lifeAuto = false; s.startLife = +a.life || 20; }
         if (s.phase !== 'game') for (const q of s.order) s.players[q].life = effLife(s);

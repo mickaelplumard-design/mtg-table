@@ -2001,7 +2001,7 @@
     if (i.manaU !== undefined) return fgManaMerge(s, c, i.manaU);
     let units = null; const single = new Set();
     for (const ab of i.acts) {
-      if (!ab.mana || ab.cost.replace(/\s/g, '') !== '{T}') continue;
+      if (!ab.mana || !/^(?:\{\d+\},)?\{T\}$/.test(ab.cost.replace(/\s/g, ''))) continue; // « {T} » ou « {N}, {T} » (cachets)
       let u = parseManaEffect(ab.effect); if (!u) continue;
       // « Add one mana of any color in your commander's color identity. » (Tour de commandant)
       if (/commander['’]s color identity/i.test(ab.effect + ' ' + (i.text || ''))) { const ci = cmdrIdentity(s, c.ctrl); if (ci && ci.length) u = u.map((x) => (x.filter((k) => ci.includes(k)).length ? x.filter((k) => ci.includes(k)) : x)); }
@@ -2086,16 +2086,43 @@
       // à effet en plus (sacrifice, perte de vie, blessures…) ; les créatures à mana en tout dernier.
       const cre = isCreature(s.db, c), land = isType(s.db, c, 'Land'), art = isType(s.db, c, 'Artifact');
       const side = i.text.split('\n').some((l) => /\bAdd\b/.test(l) && /Sacrifice|Pay \d+ life|pay \d+ life|damage|lose \d+ life|counter/i.test(l));
-      const sub = cre ? 9 : art && !land && !side ? 0 : land ? 1 : art ? 2 : 3;
-      return (srcRank[id] = (cre ? 100 : 0) + cols * 10 + sub);
+      // Artefact simple (cachet, caillou) d'abord, puis terrain, puis artefact à effet en plus, puis le reste ;
+      // les créatures à mana en dernier. Le nombre de couleurs ne départage qu'à l'intérieur d'une même famille.
+      const sub = cre ? 900 : art && !land && !side ? 0 : land ? 600 : art ? 700 : 800;
+      return (srcRank[id] = (cre ? 1000 : 0) + sub + cols * 2);
     };
     const score = (u) => (u.pool ? 0 : 10 + rankOf(u.src) * 10) + u.o.length;
+    // Cachets / cailloux « {N}, {T} : ajouter … » : l'activation coûte N mana génériques, prélevés sur les autres sources
+    const actG = (id) => {
+      const c = id && s.cards[id]; if (!c) return 0;
+      let g = 0;
+      for (const ab of info(s.db, c).acts || []) {
+        if (!ab.mana) continue;
+        const m = /^(?:\{(\d+)\},)?\{T\}$/.exec(String(ab.cost || '').replace(/\s/g, ''));
+        if (m && m[1]) g = Math.max(g, +m[1]);
+      }
+      return g;
+    };
+    const srcUse = {}; let actNeed = 0; const actSrc = new Set();
     function dfs(k) {
       if (++steps > 20000) return false;
-      if (k === syms.length) return used.filter((v) => !v).length >= generic;
+      if (k === syms.length) {
+        const freeIdx = []; for (let i = 0; i < used.length; i++) if (!used[i]) freeIdx.push(i);
+        if (freeIdx.length < generic + actNeed) return false;
+        // Le coût d'activation d'un cachet ne peut PAS être payé par le mana de ce cachet lui-même
+        if (actNeed && freeIdx.filter((i) => !actSrc.has(units[i].src)).length < actNeed) return false;
+        return true;
+      }
       const sym = syms[k];
       const cands = units.map((u, i) => i).filter((i) => !used[i] && units[i].o.some((c) => sym.o.includes(c))).sort((a, b) => score(units[a]) - score(units[b]));
-      for (const i of cands) { used[i] = true; assign[k] = i; if (dfs(k + 1)) return true; used[i] = false; }
+      for (const i of cands) {
+        used[i] = true; assign[k] = i;
+        const g2 = units[i].src && !srcUse[units[i].src] ? actG(units[i].src) : 0;
+        if (g2) { actNeed += g2; srcUse[units[i].src] = 1; actSrc.add(units[i].src); }
+        if (dfs(k + 1)) return true;
+        if (g2) { actNeed -= g2; srcUse[units[i].src] = 0; actSrc.delete(units[i].src); }
+        used[i] = false;
+      }
       if (sym.alt2) { generic += 2; assign[k] = -2; if (dfs(k + 1)) return true; generic -= 2; }
       if (sym.life) { life += 2; assign[k] = -1; if (dfs(k + 1)) return true; life -= 2; }
       return false;
@@ -2109,7 +2136,9 @@
       const sb = (B.pool ? 0 : tapping.has(B.src) ? 1 : 2) * 100000 + (B.pool ? 0 : rankOf(B.src) * 10) + (B.o.length === 1 && B.o[0] === 'C' ? 0 : B.o.length);
       return sa - sb;
     });
-    for (let g = 0; g < generic; g++) { const i = free[g]; used[i] = true; if (units[i].src) tapping.add(units[i].src); }
+    // Les coûts d'activation ({N} des cachets) se paient d'abord sur des sources qui ne sont pas elles-mêmes des cachets
+    const payOrder = free.filter((i) => !(units[i].src && actSrc.has(units[i].src))).concat(free.filter((i) => units[i].src && actSrc.has(units[i].src)));
+    for (let g = 0; g < generic + actNeed; g++) { const i = payOrder[g]; if (i == null) break; used[i] = true; if (units[i].src) tapping.add(units[i].src); }
     const poolUse = emptyPool();
     units.forEach((u, i) => { if (used[i] && u.pool) poolUse[u.pool]++; });
     const leftover = [];
@@ -4668,7 +4697,7 @@
             const before = s.players[q].zones.graveyard.slice();
             if (p.Mode === 'RevealYouChoose') { const hand = s.players[q].zones.hand.slice(); const cands = hand.filter((id) => s.cards[id] && (!p.DiscardValid || fgValid(s, me, p.DiscardValid, { card: s.cards[id] })));
               L(s, q, `${pn(s, q)} révèle sa main${hand.length ? ' : ' + hand.map((_, k) => '§' + k).join(', ') : ' (vide)'}.`, hand.map((id) => s.cards[id].key));
-              if (cands.length) addPick(s, ctrl, `${St().cardName(s, me)} : choisis la carte que ${pn(s, q)} défausse`, cands, { op: 'fgDisc', q }, me.key, null, cands.map((id) => St().cardName(s, s.cards[id])));
+              if (cands.length) addPick(s, ctrl, `${St().cardName(s, me)} : choisis la carte que ${pn(s, q)} défausse`, cands, { op: 'fgDisc', q }, me.key, null, cands.map((id) => St().cardName(s, s.cards[id])), cands.map((id) => ((s.db[s.cards[id].key] || {}).img || '')));
               continue; }
             if (p.Mode === 'Random') randomDiscard(s, q, n);
             else if (p.Mode === 'Hand') { for (const id of s.players[q].zones.hand.slice()) { const c = s.cards[id]; St().moveCard(s, q, id, { zone: 'graveyard' }, true); fire(s, 'oppdiscard', { pid: q, card: c }); } L(s, q, `${pn(s, q)} défausse sa main (§0).`, [me.key]); }
@@ -7168,6 +7197,16 @@
         L(s, ctrl, `${pn(s, ctrl)} peut jouer ${lastEx.length > 1 ? 'ces cartes' : 'cette carte'} sans payer leur coût ce tour-ci (affichée à côté de sa main).`, [], 'sys');
       }],
       // Akiri : « Unattach an Equipment from a creature you control »
+      // Capacité d'équipement : « {2} : Attach CARDNAME to target creature you control. »
+      [/^attach CARDNAME to target (?:creature|permanent)(?: you control)?\.?$/, () => {
+        const e = self();
+        const t = tCard() || ((it && it.targets) || []).map((x) => (x && x.id && s.cards[x.id]) || null).find((c) => c && zoneOf(s, c.id) === 'battlefield') || null;
+        if (!e || !t) return false;
+        if (!/\b(Equipment|Aura)\b/i.test(info(s.db, e).type || '')) return false;
+        if (!t.attachedTo || t.attachedTo !== e.id) { /* on remplace l'hôte précédent */ }
+        e.attachedTo = t.id; e.x = Math.min(0.94, t.x + 0.015); e.y = Math.max(0, t.y - 0.06);
+        L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, t.key]);
+      }],
       [/^unattach an equipment from a creature you control$/, () => {
         const eq = bfCards(s).filter((o) => o.ctrl === ctrl && o.attachedTo && s.cards[o.attachedTo] && isCreature(s.db, s.cards[o.attachedTo]));
         if (!eq.length) { L(s, ctrl, `Aucun équipement attaché à une de tes créatures.`, [], 'warn'); return; }
@@ -9358,10 +9397,10 @@
     s.choices.push({ cid: 'h' + s.nextCid, pid, kind: 'ask', q, op, key, n: 1 });
   }
   // Choix dans une liste (type de créature, couleur…) ; options = suggestions, on peut aussi taper autre chose.
-  function addPick(s, pid, q, options, op, key, nMine, labels) {
+  function addPick(s, pid, q, options, op, key, nMine, labels, imgs) {
     s.choices = s.choices || [];
     s.nextCid = (s.nextCid || 0) + 1;
-    s.choices.push({ cid: 'h' + s.nextCid, pid, kind: 'pick', q, options, labels: labels || null, strict: !!labels, nMine: nMine == null ? options.length : nMine, op, key, n: 1 });
+    s.choices.push({ cid: 'h' + s.nextCid, pid, kind: 'pick', q, options, labels: labels || null, strict: !!labels, nMine: nMine == null ? options.length : nMine, op, key, n: 1, imgs: imgs && imgs.length ? imgs : null });
   }
   // Types de créature du deck du joueur (les plus fréquents d'abord), puis les plus courants.
   function typeSuggestions(s, pid) {
@@ -11699,6 +11738,13 @@
     if (rm) red = +rm[1] * bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, rm[2])).length;
     // « Activated abilities of creatures you control cost {N} less to activate » (Training Grounds)
     if (c.ctrl === pid && isCreature(s.db, c)) for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.actReduce) red += st.actReduce;
+    // « Les capacités que tu actives qui ne sont pas des capacités de mana coûtent {N} de moins » (Zirda, éveilleur
+    // de l'aube) — équipement compris : la réduction ne peut pas descendre le générique sous 1.
+    if (!ab.mana) {
+      let zr = 0;
+      for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.costLessAbil) zr += st.costLessAbil;
+      if (zr) { const g0 = parseCost(manaPart || '').generic || 0; red += Math.min(zr, Math.max(0, g0 - 1)); }
+    }
     if (manaPart && !opts.free) {
       plan = planPay(s, pid, fgConv(s, pid, c, 'Activated') ? manaPart.replace(/\{[WUBRG](?:\/[WUBRGP])?\}/gi, '{1}') : manaPart, opts.x || 0, -red, ab.tap ? c.id : null);
       if (!plan.ok) return { ok: false, why: `Pas assez de mana pour activer §0 (coût ${manaPart}).` };

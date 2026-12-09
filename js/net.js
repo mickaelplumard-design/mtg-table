@@ -174,7 +174,7 @@
     setTimeout(broadcast, 0);
     return {
       code, isHost: true,
-      dispatch(a) { touch(); S.apply(state, ['start', 'toLobby', 'setLife', 'setMull', 'setStrict'].includes(a && a.type) ? opts.pid : viewPid, a, opts.pid); broadcast(); },
+      dispatch(a) { touch(); S.apply(state, ['start', 'toLobby', 'setLife', 'setMull', 'setStrict', 'setColor'].includes(a && a.type) ? opts.pid : viewPid, a, opts.pid); broadcast(); },
       // Mode solo (test) : un 2ᵉ joueur joué depuis cet ordinateur ; on passe de l'un à l'autre
       addLocal(name) {
         const pid = opts.pid + '_2';

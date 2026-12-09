@@ -7122,5 +7122,40 @@ t('Breath Weapon : 2 blessures à chaque créature non-Dragon', () => {
   return (s.cards[dragon].damage || 0) === 0 ? true : 'Dragon touché : ' + s.cards[dragon].damage;
 });
 
+// Zirda : les capacités activées non-mana coûtent {2} de moins — équipement compris (Ombrelance, {2} → {1})
+t('Zirda réduit le coût d’équipement : équip {2} payé avec 1 seul terrain', () => {
+  const mk = (withZirda) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const plate = H.add(s, 'A', k('Darksteel Plate'), 'battlefield');
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    H.add(s, 'A', k('Plains'), 'battlefield');
+    if (withZirda) H.add(s, 'A', k('Zirda, the Dawnwaker'), 'battlefield');
+    H.act(s, 'A', { type: 'activate', id: plate, idx: 0 });
+    if (s.stack.length) H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ id: bears }] });
+    H.resolve(s);
+    return s.cards[plate].attachedTo === bears;
+  };
+  if (!mk(true)) return 'avec Zirda et 1 terrain, l’équipement ne s’attache pas';
+  return mk(false) ? 'sans Zirda, équip {2} a été payé avec 1 terrain' : true;
+});
+
+// Cachet « {1}, {T} : ajouter {W}{B} » : il peut payer, mais son activation ({1}) ne peut pas venir de son propre mana
+t('Cachet d’Azorius : sert à payer, et son coût d’activation n’est pas payé par lui-même', () => {
+  const mk = (withLand) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const signet = H.add(s, 'A', k('Orzhov Signet'), 'battlefield');
+    const spell = H.add(s, 'A', k('Ocelot Pride'), 'hand');
+    if (withLand) H.add(s, 'A', k('Plains'), 'battlefield');
+    H.act(s, 'A', { type: 'cast', id: spell });
+    H.resolve(s);
+    return { cast: s.players.A.zones.battlefield.includes(spell), signet: !!s.cards[signet].tapped };
+  };
+  const alone = mk(false);
+  if (alone.cast) return 'le cachet seul a payé {W} en payant son {1} avec son propre mana';
+  const both = mk(true);
+  if (!both.cast) return 'avec un terrain, le sort n’a pas pu être lancé';
+  return both.signet ? true : 'le terrain a été engagé au lieu du cachet';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
