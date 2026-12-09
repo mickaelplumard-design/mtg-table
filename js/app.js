@@ -625,6 +625,14 @@
   }
 
   // ---------- Salon ----------
+  // Couleur du joueur d'après son pseudo (les noms s'affichent dans leur couleur, comme sur le plateau)
+  let roomColorShown = '';
+  function playerColor(name) {
+    const n = norm(name || ''); if (!n || !V || !V.players) return '';
+    const ids = (V.order && V.order.length ? V.order : Object.keys(V.players));
+    for (const pid of ids) { const p = V.players[pid]; if (p && norm(p.name || '') === n && p.color) return String(p.color); }
+    return '';
+  }
   function renderRoom() {
     // Le salon prend la couleur du joueur : bordures de sélection, onglets, boutons (importer, lancer, lancer la partie…)
     {
@@ -633,6 +641,8 @@
         const col = meP && meP.color ? String(meP.color) : '';
         if (col) { roomEl.style.setProperty('--accent', col); roomEl.classList.add('own-color'); }
         else { roomEl.style.removeProperty('--accent'); roomEl.classList.remove('own-color'); }
+        // Les noms de la bibliothèque suivent la couleur des joueurs : on la redessine si la couleur change
+        if (col !== roomColorShown) { roomColorShown = col; try { renderDeckList(); } catch (e) { /* écran pas prêt */ } }
       }
     }
     try { syncNoRoom(); } catch (e) { /* avant init */ }
@@ -641,7 +651,7 @@
     $('#playerList').innerHTML = V.order.map((pid) => {
       const p = V.players[pid];
       return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}"><span class="dot" style="background:${p.color}"></span>
-        <span class="grow"><b>${esc(p.name)}</b>${pid === V.order[0] ? ' <span class="muted">(hôte)</span>' : ''}</span>
+        <span class="grow"><b style="color:${esc(p.color || 'inherit')}">${esc(p.name)}</b>${pid === V.order[0] ? ' <span class="muted">(hôte)</span>' : ''}</span>
         ${pid === PID ? `<span class="colpick" title="Choisir ta couleur">${['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'].map((c) => `<button class="sw ${c === String(p.color || '').toLowerCase() ? 'on' : ''}" data-col="${c}" style="--c:${c}" title="Couleur ${c}"></button>`).join('')}</span>` : ''}
         <span class="muted" ${p.deck ? `data-pdeck="${esc(pid)}"` : ''}>${p.deck ? '🃏 ' + esc(p.deck.name) + (p.deck.author ? ' par ' + esc(pubN(p.deck.author)) : '') + (V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : '') : 'pas encore de deck'}</span></li>`;
     }).join('');
@@ -743,7 +753,7 @@
         title="${esc(art ? 'Survoler pour l’illustration : ' + cmdName : 'Pas de commandant')}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</button>`;
       return `<li class="${inUse[d.id] ? 'inuse' : ''}${d.id === sel ? ' sel' : ''}" data-deck="${esc(d.id)}">
         ${thumb}
-        <span class="grow"><b class="dname">${esc(d.name)}</b><span class="by">par <b>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
+        <span class="grow"><b class="dname">${esc(d.name)}</b><span class="by">par <b${(() => { const c = playerColor(pubN(d.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
         ${mine ? `<button class="small ghost" data-del="${d.id}" title="Supprimer (pour tout le monde)">🗑</button>` : ''}</li>`;
     }).join('') : `<li class="muted">${who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : all.length ? 'Aucun deck ne correspond.' : 'Aucun deck. Importe ta liste ci-dessous.'}</li>`;
@@ -3660,7 +3670,7 @@
       }
       const chk = MT.Deck.checkCommander(dk.cards, db);
       const errs = dk.cards.some((e) => e.cmd) || (dk.count || 0) >= 90 ? chk.errors : [];
-      box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="by">par <b>${esc(pubN(dk.author) || '?')}</b></span></h3>
+      box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="by">par <b${(() => { const c = playerColor(pubN(dk.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(dk.author) || '?')}</b></span></h3>
         <span class="dv-acts"><button class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">✎ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '✏ Modifier'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
         <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><span class="muted" id="dvAddSt"></span></div>` : ''}
         ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : ''}
