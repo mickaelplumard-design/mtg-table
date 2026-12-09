@@ -8,10 +8,14 @@ répondre en français, réponses courtes. README.md = liste détaillée des fon
 **Le dépôt GitHub `mickaelplumard-design/mtg-table` (branche `main`) est la seule source de vérité.**
 Il peut exister plusieurs clones (VPS d'Hermès, PC de Mickaël) ; c'est le dépôt qui arbitre.
 
-### Synchronisation
-- **Avant de travailler** : `git pull --rebase`. Jamais de modification sur un clone qui n'est pas à jour.
-- **Après avoir travaillé** : `node tests/fix-tests.js` doit afficher `350 OK, 0 échec(s)` (le chiffre monte à chaque lot),
+### Synchronisation (règle dure, sans exception)
+- **Toute demande commence par `git pull --rebase`**, avant même de lire un fichier — y compris quand la demande paraît
+  triviale ou porte sur un seul fichier. Hermès pousse à la fin de chaque lot : travailler sur une copie en retard fait
+  rapporter des bugs déjà corrigés et mesurer un harnais qui n'existe plus.
+- Vérifier ensuite `git log --oneline -1` et citer le hash dans la réponse : c'est la preuve de ce qui a été testé.
+- **Après avoir travaillé** : `node tests/fix-tests.js` doit être vert (le chiffre monte à chaque lot),
   puis `git commit` + `git push`. Un `push` sur `main` **met le site en ligne immédiatement** (GitHub Pages, ~1 min).
+- Hermès applique la même règle de son côté et pousse immédiatement : personne ne garde un commit en local.
 - Pour une modification risquée du moteur : branche dédiée (`claude/<sujet>`) et PR, pas de push direct sur `main`.
 - **Ne jamais relancer `deploy.ps1`** : cet ancien script (il vivait dans le dossier Drive `H:\\Mon Drive\\MTG\\mtg-table`)
   remplaçait tout le contenu du dépôt (perte de `tests/`, `js/bot.js`, des commits). Il n'existe plus et son dossier est
