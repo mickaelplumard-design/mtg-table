@@ -781,7 +781,8 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 
 /* Salon : le bouton de bug et la version vivent dans le bandeau du haut */
 #room:not([hidden]) ~ #bugBox #bugTab, #room:not([hidden]) ~ #bugBox #verTag { display: none; }
-#roomBugBtn { padding: 3px 7px; font-size: 14px; line-height: 1; background: transparent; border-color: transparent; opacity: .7; }
+#roomBugBtn { padding: 4px 9px; font-size: 12px; line-height: 1; background: transparent; border-color: transparent; opacity: .75; }
+#roomBugBtn:hover { opacity: 1; }
 #roomBugBtn:hover { opacity: 1; background: #ffffff12; border-color: color-mix(in srgb, var(--line) 70%, transparent); }
 #roomVer { font-size: 10.5px; opacity: .7; margin-right: 4px; }
 
