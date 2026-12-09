@@ -79,8 +79,12 @@ function play(da,db_,turns){
 const ARGS=process.argv.slice(2);
 const findDeck=(q)=>{ const s0=String(q).toLowerCase(); return decks.find(d=>String(d.name).toLowerCase()===s0) || decks.find(d=>String(d.name).toLowerCase().startsWith(s0)) || decks.find(d=>String(d.name).toLowerCase().includes(s0)); };
 const TURNS=+(((ARGS.find(a=>/^\d+$/.test(a)))||22));
+const ALL=ARGS.includes('--all'); const QUIET=ARGS.includes('--quiet'); // --quiet : seulement le bilan et les anomalies // toutes les paires (n(n-1)/2 duels), pas le tournoi circulaire
 let PAIRS;
-if(ARGS.length && findDeck(ARGS[0])){
+if(ALL){
+  PAIRS=[]; for(let i=0;i<decks.length;i++) for(let j=i+1;j<decks.length;j++) PAIRS.push([decks[i],decks[j]]);
+  console.log('Toutes les paires : '+PAIRS.length+' duels sur '+decks.length+' decks (tours max '+TURNS+')');
+}else if(ARGS.length && findDeck(ARGS[0])){
   const a=findDeck(ARGS[0]);
   const b2=ARGS[1]?findDeck(ARGS[1]):null;
   if(ARGS[1] && !b2){ console.log('Deck introuvable : '+ARGS[1]); console.log('Decks : '+decks.map(d=>d.name).join(' | ')); process.exit(1); }
@@ -89,11 +93,20 @@ if(ARGS.length && findDeck(ARGS[0])){
   console.log('Duel : '+a.name+' vs '+b.name+' (tours max '+TURNS+')');
 }else if(ARGS.length){ console.log('Deck introuvable : '+ARGS[0]); console.log('Decks : '+decks.map(d=>d.name).join(' | ')); process.exit(1); }
 else PAIRS=decks.map((a,i)=>[a,decks[(i+1)%decks.length]]);
-const out=[];
+const out=[]; const T00=Date.now();
 for(const [a,b] of PAIRS){
+  if(ALL && out.length && out.length%100===0) console.log('  … '+out.length+'/'+PAIRS.length+' duels ('+Math.round((Date.now()-T00)/1000)+' s)');
   let r; try{ r=play(a,b,TURNS); }catch(e){ r={errs:[{err:'CRASH: '+e.message}],manual:[],casts:0}; }
   out.push({deck:a.name,author:a.author,vs:b.name,...r});
-  console.log((r.errs.length?'ERR ':'ok  ')+a.name.slice(0,38)+' | sorts:'+r.casts+' tours:'+r.turn+' | erreurs:'+r.errs.length+' | ✋:'+(r.manual||[]).length+' | '+(r.life?('PV A/B '+r.life.A+'/'+r.life.B):'CRASH')+' | gagnant: '+(r.winner?(r.winner==='A'?a.name:b.name).slice(0,24):'aucun')+(r.errs[0]?(' | 1re: '+String(r.errs[0].err).slice(0,90)):''));
+  if(!QUIET) console.log((r.errs.length?'ERR ':'ok  ')+a.name.slice(0,38)+' | sorts:'+r.casts+' tours:'+r.turn+' | erreurs:'+r.errs.length+' | ✋:'+(r.manual||[]).length+' | '+(r.life?('PV A/B '+r.life.A+'/'+r.life.B):'CRASH')+' | gagnant: '+(r.winner?(r.winner==='A'?a.name:b.name).slice(0,24):'aucun')+(r.errs[0]?(' | 1re: '+String(r.errs[0].err).slice(0,90)):''));
 }
 fs.writeFileSync(path.join(SITE,'tests/selfplay-resultat.json'), JSON.stringify(out,null,1));
-console.log('--- total erreurs:', out.reduce((n,x)=>n+x.errs.length,0), '| total ✋ distincts:', [...new Set(out.flatMap(x=>x.manual))].length);
+const errsN=out.reduce((n,x)=>n+x.errs.length,0);
+const manuals=[...new Set(out.flatMap(x=>x.manual||[]))];
+const to=out.filter(x=>x.timeout), early=out.filter(x=>!x.winner&&!x.timeout&&!(x.turn>=TURNS)), limit=out.filter(x=>!x.winner&&!x.timeout&&x.turn>=TURNS);
+const won=out.filter(x=>x.winner);
+const dur=Math.round((Date.now()-T00)/1000);
+console.log('--- bilan : '+out.length+' parties | '+won.length+' avec vainqueur | '+limit.length+' a la limite de '+TURNS+' tours | '+early.length+' fin prématurée | '+to.length+' au garde-fou (timeout) | '+errsN+' erreurs | '+manuals.length+' ✋ distincts | '+dur+' s');
+for(const x of early) console.log('--- ⚠ fin prématurée : '+x.deck+' vs '+x.vs+' (tour '+x.turn+', PV '+x.life.A+'/'+x.life.B+')');
+for(const x of limit.slice(0,12)) console.log('--- (limite) '+x.deck+' vs '+x.vs);
+for(const m of manuals) console.log('--- ✋ '+String(m).slice(0,150));
