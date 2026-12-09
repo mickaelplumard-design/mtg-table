@@ -686,7 +686,7 @@
       return `<li class="${inUse[d.id] ? 'inuse' : ''}" data-deck="${esc(d.id)}">
         ${thumb}
         <span class="grow"><b>${esc(d.name)}</b>${statsHTML(d.id)} <span class="by">par <b>${esc(pubN(d.author) || '?')}</b>${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
-        <button class="small" data-pick="${d.id}">Choisir</button>
+
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
         <button class="small ghost" data-gaps="${d.id}" title="Quelles cartes ne sont pas jouées automatiquement ? (charge la liste complète)">🔍</button>
         ${mine ? `<button class="small ghost" data-del="${d.id}" title="Supprimer (pour tout le monde)">🗑</button>` : ''}</li>`;
@@ -763,6 +763,10 @@
         if (LS.get('mt.selDeck', null) === d.id) LS.set('mt.selDeck', null);
         renderDeckList();
       }
+    }
+    else { // un clic n'importe où ailleurs sur la ligne choisit le deck
+      const row = e.target.closest('li[data-deck]');
+      if (row) { const d = await fullDeck(MT.Lib.get(row.dataset.deck)); if (d) { pickDeck(d); renderDeckList(); } }
     }
   };
   MT.Lib.onChange(() => {
