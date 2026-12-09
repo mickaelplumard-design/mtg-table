@@ -7754,6 +7754,41 @@
         for (let k = 0; k < n; k++) startProliferate(s, ctrl, it.key);
       }],
       [/^exile CARDNAME$/, () => { const c = self(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'exile' }); }],
+      // ── Don d'un permanent à un adversaire (Stiltzkin, Iroh, Coveted Falcon) ──
+      [/^target opponent gains control of any number of target permanents you control$/, () => {
+        giveFlow(s, ctrl, it.key, null, 'Choisis les permanents que tu donnes à un adversaire.', it, src ? src.id : null);
+      }],
+      [/^(?:you may )?have target opponent gain control of target permanent you control$/, () => {
+        giveFlow(s, ctrl, it.key, null, 'Choisis le permanent que tu donnes à un adversaire.', it, src ? src.id : null);
+      }],
+      [/^target opponent gains control of another target permanent you control$/, () => {
+        giveFlow(s, ctrl, it.key, (o) => !src || o.id !== src.id, 'Choisis un autre permanent que tu donnes à un adversaire.', it, src ? src.id : null);
+      }],
+      // Puca's Mischief : échange de deux permanents non-terrain
+      [/^(?:you may )?exchange control of target nonland permanent you control(?: and target nonland permanent an opponent controls with equal or lesser mana value)?$/, () => {
+        it.pucaDone = false;
+        const mine = bfCards(s).filter((o) => o.ctrl === ctrl && !isType(s.db, o, 'Land'));
+        if (!mine.length) { L(s, ctrl, 'Aucun permanent non-terrain à échanger.', []); return true; }
+        addPick(s, ctrl, 'Quel permanent non-terrain échanges-tu ?', mine.map((o) => o.id), { op: 'pucaMine', it, srcId: src ? src.id : null }, it.key, 0, mine.map((o) => `${St().cardName(s, o)} (${(s.db[o.key] || {}).cmc || 0})`));
+      }],
+      [/^target nonland permanent an opponent controls with equal or lesser mana value$/, () => {
+        if (it.pucaDone) return true;   // la phrase précédente a déjà posé les deux choix
+        return false;                   // sinon : non géré, on le signale à la main
+      }],
+      // Coveted Falcon (face révélée) : « draw a card for each one they gained control of this way »
+      [/^draw a card for each one they gained control of this way$/, () => {
+        const n = it.gaveN || 0; if (n > 0) St().draw(s, ctrl, n);
+        L(s, ctrl, `${pn(s, ctrl)} pioche ${n} carte(s).`, []);
+      }],
+      [/^if they do, you draw a card$/, () => { if (it.gaveN) St().draw(s, ctrl, 1); }],
+      // Iroh : compteurs sur le jeton pour chaque permanent possédé mais contrôlé par un adversaire
+      [/^put a \+1\/\+1 counter on that token for each permanent you own that your opponents controls?\.?$/, () => {
+        const n = bfCards(s).filter((o) => o.owner === ctrl && o.ctrl !== ctrl).length;
+        const ids = (s.lastTokIds || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'battlefield');
+        if (!ids.length) return false;
+        for (const id of ids) addCtr(s, s.cards[id], '+1/+1', n);
+        L(s, ctrl, `${n} marqueur(s) +1/+1 sur le jeton.`, ids.map((x) => s.cards[x].key));
+      }],
       [/^(?:you )?gain control of target (?!.*until end of turn).+$/, () => { const c = tCard(); if (!c) return false; c.ctrl = ctrl; L(s, ctrl, `${pn(s, ctrl)} prend le contrôle de §0.`, [c.key]); }],
       [/^(?:you )?return CARDNAME to the battlefield.*$/, () => { const c = src && s.cards[src.id]; if (!c) return false; St().moveCard(s, ctrl, c.id, { zone: 'battlefield' }); }],
       [/^(?:that player|they) (?:creates?|gets?) NW (treasure|food|clue) tokens?$/, (m) => {
@@ -8312,7 +8347,7 @@
       if (/^you may /i.test(sent) && !it.mayOk && !it.dry && !MAYPLAY_RE.test(sent) && !/^you may cast any number of spells from among/i.test(sent) && !/ from among them\b/i.test(sent)) {
         const si = sentences.indexOf(sent0);
         const after = sentences.slice(si + 1);
-        let k = 0; while (k < after.length && /^(if|when) you do\b/i.test(after[k])) k++;
+        let k = 0; while (k < after.length && (/^(if|when) you do\b/i.test(after[k]) || (k > 0 && /\b(that token|those tokens|this token)\b/i.test(after[k])))) k++;
         const sub = Object.assign({}, it, { targets: (it.targets || []).slice(ti), mayOk: true });
         addAsk(s, ctrl, `${St().cardName(s, src || { key: it.key })} : « ${frSentence(s, (src && src.key) || it.key, sent) || sent.replace(/CARDNAME/g, '~')} » — le faire ?`,
           { op: 'mayDo', sub, yes: [sent.replace(/^you may /i, '')].concat(after.slice(0, k)).join(' '), rest: after.slice(k).join(' '), srcId: src ? src.id : null }, it.key);
@@ -8367,6 +8402,9 @@
         if (queued) {
           const pieces = clauses.slice(ci + 1).map((x) => String(x).trim().replace(/^then /i, '')).filter(Boolean);
           if (prevSubj && pieces.length && /^(draws|discards|loses|gains|sacrifices|mills|creates|shuffles|returns|puts)\b/i.test(pieces[0])) pieces[0] = prevSubj + ' ' + pieces[0];
+          // les phrases SUIVANTES de la même capacité attendent aussi la réponse (« … . If they do, you draw a card »)
+          { const k0 = sentences.indexOf(sent0);
+            for (let z = k0 + 1; z < sentences.length; z++) { const nx3 = String(sentences[z] || '').trim(); if (!nx3) continue; if (/^(when|whenever|at) (?:the )?beginning\b/i.test(nx3)) break; pieces.push(nx3); } }
           restTxt = pieces.join('. ');
           break;
         }
@@ -9098,6 +9136,17 @@
     for (const x of ids) St().moveCard(s, pid, x, { zone: 'exile' }, true);
     if (ids.length) L(s, pid, `${pn(s, pid)} exile ${ids.length} carte(s) de son cimetière pour l'évasion : ${ids.map((_, k) => '§' + k).join(', ')}.`, ids.map((x) => s.cards[x].key));
   }
+  // Don d'un permanent à un adversaire (Stiltzkin, Iroh, Coveted Falcon) : choix des permanents,
+  // puis de l'adversaire s'il y en a plusieurs. Le texte qui suit la phrase reprend après la réponse.
+  function giveFlow(s, pid, key, filt, q, it, srcId) {
+    const list = bfCards(s).filter((o) => o.ctrl === pid && (!filt || filt(o)));
+    const opps = living(s).filter((x) => x !== pid);
+    if (it) it.gaveN = 0;
+    if (!list.length || !opps.length) { L(s, pid, 'Aucun permanent ou adversaire valide : rien ne change de contrôle.', []); return; }
+    const items = list.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: true }));
+    if (opps.length === 1) addMulti(s, pid, q, items, { op: 'giveMulti', to: opps[0], it, srcId: srcId || null, resume: true }, key);
+    else addPick(s, pid, 'Quel adversaire reçoit ces permanents ?', opps, { op: 'giveAskOpp', items, it, srcId: srcId || null }, key, 0, opps.map((x) => pn(s, x)));
+  }
   function addMulti(s, pid, q, items, op, key) {
     s.choices = s.choices || [];
     s.nextCid = (s.nextCid || 0) + 1;
@@ -9152,6 +9201,39 @@
       if (!ids.length) L(s, ch.pid, `${pn(s, ch.pid)} ne défausse aucune carte.`, [], 'sys');
       if (o.then && o.then.op === 'fgRest') fgDone(s, o.then.g, ids);
       return;
+    }
+    if (o.op === 'giveMulti') { // les permanents choisis passent sous le contrôle de l'adversaire
+      const ids = (Array.isArray(values) ? values : [values]).filter((id) => s.cards[id] && zoneOf(s, id) === 'battlefield' && s.cards[id].ctrl === ch.pid);
+      if (o.it) o.it.gaveN = ids.length;
+      if (!ids.length) { L(s, ch.pid, 'Aucun permanent choisi : rien ne change de contrôle.', []); return true; }
+      for (const id of ids) giveControl(s, s.cards[id], o.to);
+      L(s, ch.pid, `${ids.length} permanent(s) passent sous le contrôle de ${pn(s, o.to)}.`, ids.map((x) => s.cards[x].key));
+      return true;
+    }
+    if (o.op === 'giveAskOpp') { // l'adversaire choisi reçoit ensuite les permanents
+      const q = value; if (!s.players[q] || q === ch.pid) return true;
+      const items = (o.items || []).filter((x) => s.cards[x.v] && zoneOf(s, x.v) === 'battlefield' && s.cards[x.v].ctrl === ch.pid);
+      if (!items.length) return true;
+      addMulti(s, ch.pid, `Quels permanents ${pn(s, q)} reçoit-il ?`, items, { op: 'giveMulti', to: q, it: o.it, srcId: o.srcId, resume: true }, o.srcId);
+      return true;
+    }
+    if (o.op === 'pucaMine') { // Puca's Mischief : ton permanent, puis celui que tu prends
+      const mine = s.cards[value];       if (!mine || zoneOf(s, mine.id) !== 'battlefield') return true;
+      const mv = (s.db[mine.key] || {}).cmc || 0;
+      const theirs = bfCards(s).filter((o2) => o2.ctrl !== ch.pid && !isType(s.db, o2, 'Land') && ((s.db[o2.key] || {}).cmc || 0) <= mv);
+      if (!theirs.length) { L(s, ch.pid, `Aucun permanent adverse de valeur ≤ ${mv} : échange impossible.`, [], 'warn'); return true; }
+      addPick(s, ch.pid, `Quel permanent non-terrain prends-tu (valeur ≤ ${mv}) ?`, theirs.map((o2) => o2.id), { op: 'pucaTheirs', mine: mine.id, it: o.it, srcId: o.srcId }, mine.key, 0,
+        theirs.map((o2) => `${St().cardName(s, o2)} (${(s.db[o2.key] || {}).cmc || 0})`));
+      return true;
+    }
+    if (o.op === 'pucaTheirs') { // Puca's Mischief : l'échange de contrôle
+      const mine = s.cards[o.mine], theirs = s.cards[value];
+      if (!mine || !theirs || zoneOf(s, theirs.id) !== 'battlefield') return true;
+      const a = mine.ctrl, b = theirs.ctrl;
+      giveControl(s, mine, b); giveControl(s, theirs, a);
+      if (o.it) o.it.pucaDone = true;
+      L(s, ch.pid, `Échange de contrôle : §0 ↔ §1.`, [mine.key, theirs.key]);
+      return true;
     }
     if (o.op === 'budgetDestroy') { // Rampaging Yao Guai : destruction dans la limite d'une valeur de mana totale
       let total = 0; const keep = [];
@@ -11392,7 +11474,7 @@
           return true;
         }
         if (ch && ch.kind === 'pick') { if (ch.pid !== pid) return true; if (answerPick(s, ch, a.value)) s.choices = s.choices.filter((x) => x !== ch); resumeRest(s, ch); return true; }
-        if (ch && ch.kind === 'multi') { if (ch.pid !== pid) return true; s.choices = s.choices.filter((x) => x !== ch); answerMulti(s, ch, Array.isArray(a.values) ? a.values : []); return true; }
+        if (ch && ch.kind === 'multi') { if (ch.pid !== pid) return true; s.choices = s.choices.filter((x) => x !== ch); answerMulti(s, ch, Array.isArray(a.values) ? a.values : []); if (ch.op && ch.op.resume) resumeRest(s, ch); return true; }
         choose(s, pid, a.cid, a.id); resumeRest(s, ch); return true;
       }
       case 'tapMana': {

@@ -6534,5 +6534,69 @@ t("Artist's Talent : +2 non-combat", () => {
   return true;
 });
 
+// 416. Échange et don de contrôle : Stiltzkin, Iroh, Coveted Falcon, Puca's Mischief
+t('Contrôle : don d’un permanent (Stiltzkin, Iroh, Coveted Falcon)', () => {
+  const dbC = Object.assign({}, db, {
+    stilt: { key: 'stilt', name: 'Stiltzkin, Moogle Merchant', type: 'Creature — Moogle', power: '1', toughness: '2', cmc: 1,
+      text: 'Lifelink\n{2}, {T}: Target opponent gains control of another target permanent you control. If they do, you draw a card.' },
+    iroh: { key: 'iroh', name: 'Iroh, Tea Master', type: 'Creature — Human Citizen Ally', power: '2', toughness: '2', cmc: 3,
+      text: 'When Iroh enters, create a Food token.\nAt the beginning of combat on your turn, you may have target opponent gain control of target permanent you control. When you do, create a 1/1 white Ally creature token. Put a +1/+1 counter on that token for each permanent you own that your opponents control.' },
+    falcon: { key: 'falcon', name: 'Coveted Falcon', type: 'Artifact Creature — Bird', power: '1', toughness: '4', cmc: 3,
+      text: 'Flying\nWhenever this creature attacks, gain control of target permanent you own but don\'t control.\nWhen this creature is turned face up, target opponent gains control of any number of target permanents you control. Draw a card for each one they gained control of this way.' },
+    puca: { key: 'puca', name: "Puca's Mischief", type: 'Enchantment', cmc: 4,
+      text: 'At the beginning of your upkeep, you may exchange control of target nonland permanent you control and target nonland permanent an opponent controls with equal or lesser mana value.' },
+    art2: { key: 'art2', name: 'Ring of Volans', type: 'Artifact', cmc: 2, text: '' },
+    art3: { key: 'art3', name: 'Chalice of the Void', type: 'Artifact', cmc: 3, text: '' },
+    art5: { key: 'art5', name: 'Gilded Lotus', type: 'Artifact', cmc: 5, text: '' },
+    bearC: { key: 'bearC', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(dbC); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  for (let i = 0; i < 6; i++) { H.add(s, 'A', 'bearC', 'library'); H.add(s, 'B', 'bearC', 'library'); }
+  // ── Stiltzkin : donne une créature, pioche une carte
+  const st = H.add(s, 'A', 'stilt', 'battlefield');
+  const b1 = H.add(s, 'A', 'bearC', 'battlefield');
+  const h0 = (s.players.A.zones.hand || []).length;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'stilt', srcId: st, targets: [] }, 'Target opponent gains control of another target permanent you control. If they do, you draw a card.', s.cards[st]);
+  const c1 = (s.choices || [])[0];
+  if (!c1) return 'Stiltzkin : aucune question posée';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: c1.cid, values: [b1] });
+  if (s.cards[b1].ctrl !== 'B') return 'Stiltzkin : contrôle ' + s.cards[b1].ctrl + ' (attendu B)';
+  if ((s.players.A.zones.hand || []).length !== h0 + 1) return 'Stiltzkin : main ' + (s.players.A.zones.hand || []).length + ' au lieu de ' + (h0 + 1);
+  // ── Iroh : donne un permanent, crée un Ally avec un marqueur par permanent possédé chez l'adversaire
+  const ir = H.add(s, 'A', 'iroh', 'battlefield');
+  const b2 = H.add(s, 'A', 'bearC', 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', key: 'iroh', srcId: ir, targets: [] }, 'You may have target opponent gain control of target permanent you control. When you do, create a 1/1 white Ally creature token. Put a +1/+1 counter on that token for each permanent you own that your opponents control.', s.cards[ir]);
+  const ask2 = (s.choices || []).find((x) => x.kind === 'ask');
+  if (!ask2) return 'Iroh : aucune question « le faire ? »';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ask2.cid, answer: true });
+  const c2 = (s.choices || [])[0];
+  if (!c2) return 'Iroh : aucune question sur le permanent à donner';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: c2.cid, values: [b2] });
+  for (let k = 0; k < 4 && ((s.stack || []).length || (s.choices || []).length); k++) {
+    if ((s.choices || []).length) H.answer(s); else MT.Rules.action(s, 'A', { type: 'pass' });
+  }
+  if (s.cards[b2].ctrl !== 'B') return 'Iroh : contrôle ' + s.cards[b2].ctrl + ' (attendu B)';
+  const allies = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((o) => o && MT.Rules.isType(s, o, 'Ally'));
+  if (allies.length !== 1) return 'Iroh : ' + allies.length + ' jeton(s) Ally (attendu 1)';
+  const own = Object.keys(s.players).flatMap((q) => (s.players[q].zones.battlefield || [])).map((id) => s.cards[id]).filter((o) => o && o.owner === 'A' && o.ctrl !== 'A');
+  // b1 (Stiltzkin) + b2 sont chez B : 2 permanents possédés par A chez l'adversaire
+  if (own.length !== 2) return 'Iroh : ' + own.length + ' permanent(s) possédé(s) chez l\'adversaire (attendu 2)';
+  // la phrase des marqueurs dépend d'une capacité réflexive résolue après la création du jeton :
+  // elle reste signalée à la main plutôt que d'appliquer un compteur faux
+  if (!(s.log || []).some((x) => /À faire à la main/.test(String(x.msg)) && /counter on that token/.test(String(x.msg)))) return 'Iroh : la phrase des marqueurs n’est pas signalée à la main';
+  // ── Coveted Falcon (face révélée) : donne 2 permanents, pioche 2
+  const fal = H.add(s, 'A', 'falcon', 'battlefield');
+  const f1 = H.add(s, 'A', 'bearC', 'battlefield'), f2 = H.add(s, 'A', 'art2', 'battlefield');
+  const h1 = (s.players.A.zones.hand || []).length;
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', key: 'falcon', srcId: fal, targets: [] }, 'Target opponent gains control of any number of target permanents you control. Draw a card for each one they gained control of this way.', s.cards[fal]);
+  const c3 = (s.choices || [])[0];
+  if (!c3) return 'Falcon : aucune question posée';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: c3.cid, values: [f1, f2] });
+  if (s.cards[f1].ctrl !== 'B' || s.cards[f2].ctrl !== 'B') return 'Falcon : contrôles ' + s.cards[f1].ctrl + '/' + s.cards[f2].ctrl;
+  if ((s.players.A.zones.hand || []).length !== h1 + 2) return 'Falcon : main ' + (s.players.A.zones.hand || []).length + ' au lieu de ' + (h1 + 2);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

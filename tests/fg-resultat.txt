@@ -40,10 +40,10 @@ exquisite → A 20 B 17
     Lightning Bolt se résout.
     ⚡ Capacité déclenchée de Exquisite Blood : « Whenever an opponent loses life, you gain that much life. »
     La capacité de Exquisite Blood se résout.
-wasteNot → A[Waste Not, Pest, Zombie] B[] | mainA 0
-    1 jeton(s) 1/1 black and green Pest créé(s).
-    Bob défausse Llanowar Elves.
+wasteNot → A[Waste Not, Pest, Pest, Zombie] B[] | mainA 0
     ⚡ Capacité déclenchée de Waste Not : « Whenever an opponent discards a creature card, create a 2/2 black Zombie creature token. »
+    Micka crée un jeton Pest.
+    1 jeton(s) 1/1 black and green Pest créé(s).
     La capacité de Waste Not se résout.
     Micka crée un jeton Zombie.
     1 jeton(s) 2/2 black Zombie créé(s).
@@ -181,7 +181,7 @@ revivify → Elfes hand
     Llanowar Elves meurt (blessures mortelles).
     Micka lance Revivify sans payer son coût.
     Revivify se résout.
-    🎲 Micka lance un d20 : 9 + 1 = 10 (Revivify).
+    🎲 Micka lance un d20 : 2 + 1 = 3 (Revivify).
     Llanowar Elves retourne dans la main de son propriétaire (Revivify).
 lichRelic → Kratos graveyard (graveyard attendu)
     🎯 Cibles de Lich's Relic : Kratos, God of War.
