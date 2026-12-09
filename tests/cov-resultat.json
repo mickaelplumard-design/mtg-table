@@ -2,12 +2,12 @@
  "res": {
   "decks": 25,
   "cardsInDecks": 1905,
-  "okInDecks": 1889,
+  "okInDecks": 1890,
   "pct": 99.2,
   "uniq": 1220,
-  "uniqOk": 1204,
-  "pctUniq": 98.7,
-  "issues": 30
+  "uniqOk": 1205,
+  "pctUniq": 98.8,
+  "issues": 27
  },
  "list": [
   {
@@ -198,27 +198,6 @@
    "cards": "Panoptic Projektor",
    "nCards": 1,
    "ex": "O If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
-  },
-  {
-   "k": "M [capacité] until your next turn, up to N target creature gains reach and vigilance",
-   "decks": 1,
-   "cards": "Vivien, Champion of the Wilds",
-   "nCards": 1,
-   "ex": "M [capacité] until your next turn, up to one target creature gains reach and vigilance"
-  },
-  {
-   "k": "M [capacité] exile N face down",
-   "decks": 1,
-   "cards": "Vivien, Champion of the Wilds",
-   "nCards": 1,
-   "ex": "M [capacité] exile one face down"
-  },
-  {
-   "k": "M [capacité] for as long as it remains exiled, you may cast it if it's a creature spell",
-   "decks": 1,
-   "cards": "Vivien, Champion of the Wilds",
-   "nCards": 1,
-   "ex": "M [capacité] for as long as it remains exiled, you may cast it if it's a creature spell"
   }
  ]
 }

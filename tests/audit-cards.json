@@ -158,15 +158,5 @@
   "meca": false,
   "stat": true,
   "ex": "M [capacité] the next face-down creature spell you cast this turn cost"
- },
- {
-  "deck": "Kadina, sorcière ondoyante - Tribal mue",
-  "name": "Vivien, Champion of the Wilds",
-  "nfrag": 3,
-  "cats": [],
-  "choix": true,
-  "meca": false,
-  "stat": true,
-  "ex": "M [capacité] until your next turn, up to one target creature gains rea"
  }
 ]

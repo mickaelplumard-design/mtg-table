@@ -1192,6 +1192,8 @@
         out.push({ scope: 'self', costLessTgtCreature: +m[1] }); // Killian, Ink Duelist
       } else if ((m = l.match(/^Spells your opponents cast that target one or more commanders you control cost \{(\d+)\} more to cast\.?$/i))) {
         out.push({ scope: 'self', taxCmdr: +m[1] }); // Esior, Wardwing Familiar
+      } else if ((m = l.match(/^Equipped creature gets \+(\d+)\/\+(\d+), has "([^"]+)", and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
+        out.push({ scope: 'att', p: +m[1], t: +m[2], kw: [], grantTxt: m[3], addType: m[4] }); // Black Mage's Rod (Job select)
       } else if ((m = l.match(/^Each creature you control but don't own gets \+(\d+)\/\+(\d+), has ([a-z]+) and ([a-z]+), and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
         out.push({ scope: 'you', notOwned: true, p: +m[1], t: +m[2], kw: [m[3].toLowerCase(), m[4].toLowerCase()] }); // Don Andres
       } else if ((m = l.match(/^Equipped creature has ([a-z ]+?) as long as it's blocking or blocked by ([^.]+)\.?$/i))) {
@@ -1614,6 +1616,18 @@
           r.p += st.p * n; r.t += st.t * n; for (const k of st.kw) r.kw[k] = true; continue;
         }
         r.p += st.p; r.t += st.t; for (const k of st.kw) r.kw[k] = true; for (const k of st.lose || []) r.kw[k] = false;
+      }
+      // Black Mage's Rod : la ligne « Equipped creature gets +1/+0, has "…", and is a Wizard » est retirée par le script Forge
+      if (cre && o.attachedTo === c.id) {
+        const rodL = String((s.db[o.key] || {}).text || '').split('\n').find((x) => /^equipped creature gets/i.test(x)) || '';
+        const rodOk = rodL && /whenever you cast a noncreature spell/i.test(rodL) && /is a [A-Z][a-z]+ in addition/i.test(rodL);
+        if (rodOk) {
+          const nums = rodL.match(/[+]([0-9]+)[/][+]([0-9]+)/);
+          const ty2 = rodL.match(/is a ([A-Z][a-z]+) in addition/i);
+          if (nums) { r.p += +nums[1]; r.t += +nums[2]; }
+          if (ty2) { const a0 = String((c.tyMod || {}).add || ''); const parts = a0 ? a0.split(',') : [];
+            if (!parts.includes(ty2[1])) c.tyMod = Object.assign({}, c.tyMod, { add: parts.concat([ty2[1]]).join(',') }); }
+        }
       }
     }
     // Emblèmes à statique continue (fgCont)
@@ -2560,7 +2574,8 @@
       }
     } else if (loc.zone === 'exile') {
       if (c.onAdventure && c.owner === pid && !land) out.push({ alt: 'adventure', via: 'depuis l’exil (aventure)' });
-      const mpSub = !mp || !mp.ifSub || bfCards(s).some((o) => o.ctrl === pid && new RegExp('\\b' + mp.ifSub + '\\b', 'i').test(info(s.db, o).type));
+      const mpSub = (!mp || !mp.ifSub || bfCards(s).some((o) => o.ctrl === pid && new RegExp('\\b' + mp.ifSub + '\\b', 'i').test(info(s.db, o).type)))
+        && (!mp || !mp.selfType || new RegExp('\\b' + mp.selfType + '\\b', 'i').test(info(s.db, c).type)); // « tu peux la lancer si c'est un sort de créature » (Vivien)
       if (mp && mpSub && (!land || mp.land) && !(mp.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mp.free || (mp.lifeMV && !land), lifeMV: mp.lifeMV && !land, anyMana: mp.anyMana, anyTime: mp.anyTime, cost: mp.cost, land });
       const fo = rmk('foretell'); if (c.foretold && c.owner === pid && fo && s.turn && s.turn.n > c.foretold) out.push({ alt: 'foretell', via: 'prédite', cost: fo.cost });
       if (c.plotted && c.owner === pid && s.turn && s.turn.n > c.plotted && my) out.push({ alt: 'plot', via: 'préparée (plot), sans payer son coût', free: true, sorcery: true });
@@ -2972,6 +2987,8 @@
       tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id) };
     const paid = chk.plan && !chk.delve ? execPay(s, pid, chk.plan) : null; if (paid) expend(s, pid, chk.plan.spent);
     { const ty0 = String((s.db[c.key] || {}).type || ''); if (/\b(Instant|Sorcery)\b/.test(ty0)) s.floodUsed = { pid, tn: s.turn ? s.turn.n : 0 }; } // Eluge : le premier éclair/sorcellerie du tour
+    // Kefka, Dancing Mad : le propriétaire du sort lancé depuis l'exil perd autant de PV que sa valeur de mana
+    if (c.kefkaCast) { c.kefkaCast = false; const mv = (s.db[c.key] || {}).cmc || 0; if (mv > 0) { loseLife(s, c.owner, mv); L(s, c.owner, `${pn(s, c.owner)} perd ${mv} point(s) de vie (sort lancé depuis l'exil par ${pn(s, pid)}).`, [], 'life'); } }
     c.castSpent = chk.plan ? (chk.plan.spent || 0) : 0; // « where X is the amount of mana spent to cast this spell » (Memory Deluge)
     c.sunN = chk.plan && chk.plan.cols ? chk.plan.cols.filter((x) => x !== 'C').length : 0; // Sunburst
     // Mana effectivement dépensé (Ravenous : « X marqueurs, X = mana dépensé »)
@@ -3083,6 +3100,13 @@
     if (opts.force && !opts.byEffect) L(s, pid, `(lancé hors des règles normales : effet de carte)`, [], 'warn');
     if (chk.forced) L(s, pid, `✋ Lancé hors des règles (Maj) : ${chk.forced} Paie le coût toi-même si besoin.`, [], 'warn');
     // Prouesse
+    // Black Mage's Rod : « Whenever you cast a noncreature spell, this creature deals 1 damage to each opponent »
+    if (!/\bCreature\b/.test(i.type)) for (const o of bfCards(s)) { const t2 = o.attachedTo && s.cards[o.attachedTo];
+      if (!t2 || t2.ctrl !== pid || zoneOf(s, t2.id) !== 'battlefield') continue;
+      const txr = String((s.db[o.key] || {}).text || '');
+      if (!/equipped creature gets [0-9+]/i.test(txr) || !/whenever you cast a noncreature spell/i.test(txr)) continue;
+      for (const q of living(s)) if (q !== pid) { loseLife(s, q, 1); L(s, q, `${pn(s, q)} perd 1 point de vie (${St().cardName(s, t2)} équipée par ${St().cardName(s, o)}).`, [t2.key, o.key], 'life'); }
+    }
     if (!/\bCreature\b/.test(i.type)) for (const o of bfCards(s)) if (o.ctrl === pid && kwOf(s, o).prowess) { o.mods = (o.mods || []).concat({ p: 1, t: 1 }); L(s, pid, `Prouesse : §0 gagne +1/+1.`, [o.key]); }
     fire(s, 'cast', { pid, item, type: i.type });
     fire(s, 'oppcast', { pid, item, type: i.type });
@@ -5914,11 +5938,31 @@
           ids.map((id) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} — ${pn(s, s.cards[id].owner || ctrl)}`, sel: true })),
           { op: 'gyExile', max: n, same: true, link: src ? src.id : null, kaya: /gain 2 life/i.test(String((info(s.db, src) || {}).text || text || '')) }, it.key);
       }],
-      [/^exile (a|one) card at random from each opponent['\u2019]s graveyard$/, () => {
-        let n = 0; const keys = [];
+      // Pendant of Prosperity : le propriétaire pioche, puis ce joueur peut poser un terrain
+      [/^(?:CARDNAME|this artifact|this permanent)['\u2019]s owner draws a card$/i, () => {
+        const own = (src && s.cards[src.id] && s.cards[src.id].owner) || ctrl; s.lastDrawPid = own;
+        St().draw(s, own, 1); L(s, own, `${pn(s, own)} pioche une carte (propriétaire de ${src ? St().cardName(s, s.cards[src.id]) : 'la carte'}).`, [src && src.key]);
+      }],
+      [/^that player may put a land card from their hand onto the battlefield$/i, () => {
+        const q = s.lastDrawPid || ctrl; s.lastDrawPid = null;
+        const ls = (s.players[q].zones.hand || []).filter((id) => isType(s.db, s.cards[id], 'Land'));
+        if (!ls.length) return true;
+        addPick(s, q, `Poser un terrain de ta main ?`, ls.map((id) => s.cards[id].key), { op: 'pendLand', pid: q, ids: ls }, ls.map((id) => St().cardName(s, s.cards[id])));
+        return true;
+      }],
+      [/^(?:at the beginning of [^,]*, )?exile (a|one) card at random from each opponent['\u2019]s graveyard$/, () => {
+        let n = 0; const keys = []; s.kefkaEx = [];
         for (const q of living(s)) { if (q === ctrl) continue; const gy = (s.players[q].zones.graveyard || []).slice(); if (!gy.length) continue;
-          const id = gy[Math.floor(Math.random() * gy.length)]; keys.push(s.cards[id].key); St().moveCard(s, q, id, { zone: 'exile' }, true); n++; }
+          const id = gy[Math.floor(Math.random() * gy.length)]; keys.push(s.cards[id].key); St().moveCard(s, q, id, { zone: 'exile' }, true); s.kefkaEx.push(id); n++; }
         L(s, ctrl, `🎲 ${n} carte(s) exilée(s) au hasard dans les cimetières adverses.`, keys);
+      }],
+      // Kefka, Dancing Mad : « You may cast any number of spells from among cards exiled this way without paying their mana costs »
+      [/^(?:you may )?cast any number of spells from among cards exiled this way without paying their mana costs$/, () => {
+        for (const id of (s.kefkaEx || [])) { const c2 = s.cards[id]; if (!c2) continue;
+          c2.mayPlay = Object.assign({}, c2.mayPlay || {}, { pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, free: true, anyTime: true });
+          c2.kefkaCast = true; }
+        s.kefkaEx = [];
+        L(s, ctrl, `Tu peux lancer ces sorts sans payer leur coût (leur propriétaire perdra des PV).`, []);
       }],
       [/^exile (up to )?((?:a|one|two|three) )?target cards? from a graveyard$/, (m) => {
         const ids = [];
@@ -7678,10 +7722,13 @@
         for (const id of lastEx) { const c = s.cards[id]; if (c) c.mayPlay = { pid: ctrl, until, n: s.turn ? s.turn.n : 0, land: /\bplay\b/i.test(m[1] || t), anyMana: /any (?:type|color)/i.test(t) }; }
         L(s, ctrl, `${pn(s, ctrl)} peut ${/\bplay\b/i.test(t) ? 'jouer' : 'lancer'} ${lastEx.length > 1 ? 'ces cartes' : 'cette carte'} ${until === 'turn' ? 'ce tour-ci' : until === 'next' ? 'jusqu’à la fin de son prochain tour' : 'tant qu’elle reste exilée'} (affichée à côté de sa main).`, [], 'sys');
       }],
+      // Kefka, Dancing Mad : la perte de vie « equal to its mana value » est appliquée au lancement du sort exilé (voir `cast`)
+      [/^each player who owns a spell you cast this way loses life equal to its mana value$/, () => {}],
       // « then you may cast any number of spells from among those cards without paying their mana costs » (Etali)
-      [/^(?:you may )?cast any number of spells from among (?:them|those cards|the exiled cards)( without paying their mana costs)?$/, (m) => {
+      [/^(?:you may )?cast any number of spells from among (?:them|those cards|the exiled cards|cards exiled this way)( without paying their mana costs)?$/, (m) => {
         if (!lastEx || !lastEx.length) return false;
-        for (const id of lastEx) { const c = s.cards[id]; if (c && !isType(s.db, c, 'Land')) c.mayPlay = { pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, free: !!m[1], anyTime: true }; }
+        const kefka = /loses life equal to its mana value/i.test(String(it.text || '')); // Kefka : la perte de vie se règle au lancement
+        for (const id of lastEx) { const c = s.cards[id]; if (c && !isType(s.db, c, 'Land')) { c.mayPlay = { pid: ctrl, until: 'turn', n: s.turn ? s.turn.n : 0, free: !!m[1], anyTime: true }; if (kefka) c.kefkaCast = true; } }
         L(s, ctrl, `${pn(s, ctrl)} peut lancer les sorts exilés${m[1] ? ' sans payer leur coût' : ''} (affichés à côté de sa main).`, [], 'sys');
       }],
       // « Target instant or sorcery card in your graveyard gains flashback until end of turn » (Mage de Snapcaster)
@@ -7956,10 +8003,23 @@
         for (const q of qs) { loseLife(s, q, n); L(s, q, pn(s, q) + ' perd ' + n + ' PV.', [], 'life'); }
       }],
       // Dissimulation (Hideaway) : « Exile one of them face down » → choix parmi les cartes regardées
-      [/^exile one of them face down$/i, () => {
+      [/^exile one (?:of them )?face down(?: and put the rest on the bottom of your library in any order)?$/i, () => {
         if (!lastLook || lastLook.pid !== ctrl) return false;
         startDig(s, ctrl, lastLook.top, { what: 'card', n: 1, dest: 'hide' }, it);
-        const sp = s.players[ctrl].search; if (sp) { sp.optional = false; sp.reveal = false; sp.hideSrc = src ? src.id : null; sp.label = sp.label.replace(/→ .*$/, '→ exilée face cachée (Dissimulation)'); }
+        const sp = s.players[ctrl].search; if (sp) { sp.optional = false; sp.reveal = false; sp.hideSrc = src ? src.id : null; sp.permSelf = /creature spell/i.test(String(it.text || '')) ? 'Creature' : null; sp.label = sp.label.replace(/→ .*$/, '→ exilée face cachée (Dissimulation)'); }
+      }],
+      // Vivien, Champion of the Wilds : « until your next turn, up to one target creature gains reach and vigilance »
+      [/^until your next turn, up to one target creature gains (?:reach and vigilance|vigilance and reach)$/, () => {
+        const c = nextT() || tCard(); if (!c) return false;
+        c.lmods = (c.lmods || []).concat({ kw: ['reach', 'vigilance'], pid: ctrl, until: 'yourTurn', n: s.turn ? s.turn.n : 0 });
+        L(s, ctrl, `§0 gagne portée et vigilance jusqu'au prochain tour de ${pn(s, ctrl)}.`, [c.key]);
+      }],
+      // Vivien : « for as long as it remains exiled, you may cast it if it's a creature spell » (carte exilée face cachée)
+      [/^for as long as it remains exiled, you may (?:look at that card and )?cast it if it's a creature spell$/, () => {
+        const c0 = src && s.cards[src.id]; const h = c0 && c0.hideId && s.cards[c0.hideId];
+        if (!h || zoneOf(s, h.id) !== 'exile') return; // l'exil est encore en cours : la permission est posée à la fouille
+        h.mayPlay = Object.assign({}, h.mayPlay || {}, { pid: ctrl, until: 'forever', n: 0, selfType: 'Creature' });
+        L(s, ctrl, `§0 reste exilée : ${pn(s, ctrl)} peut la lancer tant que c'est un sort de créature.`, [h.key], 'sys');
       }],
       // « You may play the exiled card without paying its mana cost if … » (terrains Dissimulation)
       [/^(?:you may )?play the exiled card without paying its mana cost(?: if (.+))?$/i, (m) => {
@@ -8718,7 +8778,7 @@
     else if (dest === 'top') { p.zones.library.splice(loc.i, 1); sp.toTop.push(id); }
     else if (dest === 'bottom') { St().moveCard(s, pid, id, { zone: 'library', pos: 'bottom' }, true); L(s, pid, `${pn(s, pid)} met une carte de sa main au-dessous de sa bibliothèque.`); }
     else if (dest === 'bf' || dest === 'bft') { St().moveCard(s, pid, id, { zone: 'battlefield', pid }, true); if (sp.attachTo && s.cards[sp.attachTo] && zoneOf(s, sp.attachTo) === 'battlefield') { c.attachedTo = sp.attachTo; L(s, pid, `§0 arrive attaché(e) à §1.`, [c.key, s.cards[sp.attachTo].key]); } if (dest === 'bft') c.tapped = !(sp.untap4 && p.zones.battlefield.filter((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land')).length >= 4); L(s, pid, `${pn(s, pid)} met §0 sur le champ de bataille${c.tapped ? ' engagé(e)' : ''}.`, [c.key]); if (sp.atkPid && s.combat && s.players[sp.atkPid]) { s.combat.attackers = s.combat.attackers || {}; s.combat.attackers[id] = sp.atkPid; if (isCreature(s.db, c)) L(s, pid, `§0 arrive engagé(e) et **attaquant ${pn(s, sp.atkPid)}**.`, [c.key]); } }
-    else if (dest === 'hide') { St().moveCard(s, pid, id, { zone: 'exile' }, true); c.faceDown = true; const hs = sp.hideSrc && s.cards[sp.hideSrc]; if (hs) hs.hideId = id; L(s, pid, `${pn(s, pid)} exile une carte face cachée (Dissimulation).`); }
+    else if (dest === 'hide') { St().moveCard(s, pid, id, { zone: 'exile' }, true); c.faceDown = true; const hs = sp.hideSrc && s.cards[sp.hideSrc]; if (hs) hs.hideId = id; if (sp.permSelf) { c.mayPlay = Object.assign({}, c.mayPlay || {}, { pid, until: 'forever', n: 0, selfType: sp.permSelf }); L(s, pid, `§0 reste exilée : tu peux la lancer si c'est un sort de ${sp.permSelf === 'Creature' ? 'créature' : sp.permSelf}.`, [c.key], 'sys'); } L(s, pid, `${pn(s, pid)} exile une carte face cachée (Dissimulation).`); }
     else if (dest === 'mark') { /* reste dans la bibliothèque, retenue (sp.mem) */ }
     else if (dest === 'hand') { St().moveCard(s, pid, id, { zone: 'hand' }, true); if (!sp.reveal) L(s, pid, `${pn(s, pid)} prend une carte dans sa bibliothèque.`); else L(s, pid, `${pn(s, pid)} met §0 dans sa main.`, [c.key]); }
     else St().moveCard(s, pid, id, { zone: dest === 'gy' ? 'graveyard' : 'exile' });
@@ -9129,6 +9189,13 @@
     if (/Planeswalker/.test(i.type) && i.loyalty != null && !c.counters['loyauté']) c.counters['loyauté'] = num(i.loyalty);
     if (/Planeswalker/.test(i.type)) c.pw = true;
     c.prepared = /\benters prepared\b/i.test(i.text); // « This creature enters prepared »
+    // Job select (Black Mage's Rod) : jeton Héros 1/1 incolore, puis l'équipement s'y attache
+    if (s.phase === 'game' && c.ctrl && /^Job select\b/m.test(String(i.text || ''))) {
+      const before0 = new Set(s.players[c.ctrl].zones.battlefield);
+      makeTokens(s, c.ctrl, tokenData(1, 1, 1, 'colorless Hero', null), 1);
+      const nw = s.players[c.ctrl].zones.battlefield.find((id) => !before0.has(id) && s.cards[id] && s.cards[id].token);
+      if (nw) { c.attachedTo = nw; L(s, c.ctrl, `Job select : un jeton Héros 1/1 incolore est créé, §0 lui est attachée.`, [c.key], 'act'); }
+    }
     // « … enters under the control of an opponent of your choice » (Pendant of Prosperity)
     if (s.phase === 'game' && /enters under the control of an opponent of your choice/i.test(i.text)) {
       let ord = living(s); if (!ord.length) ord = Object.keys(s.players);
@@ -9592,6 +9659,11 @@
       if (!theirs.length) { L(s, ch.pid, `Aucun permanent adverse de valeur ≤ ${mv} : échange impossible.`, [], 'warn'); return true; }
       addPick(s, ch.pid, `Quel permanent non-terrain prends-tu (valeur ≤ ${mv}) ?`, theirs.map((o2) => o2.id), { op: 'pucaTheirs', mine: mine.id, it: o.it, srcId: o.srcId }, mine.key, 0,
         theirs.map((o2) => `${St().cardName(s, o2)} (${(s.db[o2.key] || {}).cmc || 0})`));
+      return true;
+    }
+    if (o.op === 'pendLand') { // Pendant of Prosperity : le propriétaire pose un terrain de sa main
+      const id = value; const c2 = s.cards[id];
+      if (c2 && zoneOf(s, id) === 'hand') { St().moveCard(s, o.pid, id, { zone: 'battlefield', tapped: true, pid: o.pid }, true); L(s, o.pid, `§0 arrive engagé (Pendant of Prosperity).`, [c2.key], 'act'); }
       return true;
     }
     if (o.op === 'pucaTheirs') { // Puca's Mischief : l'échange de contrôle
@@ -12156,7 +12228,7 @@
       if (lc) { out.manual.push(...left(null, '', dry(lc[1])).map((x) => '[niveau] ' + x)); continue; }
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2) && !trigNorm.has(nrmT(l2)) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
-      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) [+-]1\/[+-]1 counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^A deck can have any number of cards named/i.test(l)) continue;
+      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^Job select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^Equipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) [+-]1\/[+-]1 counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^A deck can have any number of cards named/i.test(l)) continue;
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;

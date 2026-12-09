@@ -6928,5 +6928,96 @@ t('Prepared : copie du sort lancée depuis la créature, puis plus prête', () =
   return true;
 });
 
+// 428. Vivien : +1 (portée + vigilance) et −2 (exil face cachée, relançable si créature)
+t('Vivien : +1 portée/vigilance et −2 exil face cachée relançable', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 9, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  const viv = H.add(s, 'A', k('Vivien, Champion of the Wilds'), 'battlefield');
+  s.cards[viv].counters = Object.assign({}, s.cards[viv].counters, { 'loyauté': 4 }); // H.add ne passe pas par onEnter
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.act(s, 'A', { type: 'activate', id: viv, idx: 0 });
+  const si = s.stack[s.stack.length - 1];
+  if (si && si.needT) H.act(s, 'A', { type: 'setTargets', sid: si.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  const kw = MT.Rules.kwOf(s, s.cards[bear]);
+  if (!(kw.reach && kw.vigilance)) return '+1 : portée=' + !!kw.reach + ' vigilance=' + !!kw.vigilance;
+  if ((s.cards[viv].counters['loyauté'] || 0) !== 5) return '+1 : loyauté=' + s.cards[viv].counters['loyauté'] + ' (attendu 5)';
+  // −2 : une seule capacité de loyalité par tour
+  const a1 = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const a2 = H.add(s, 'A', k('Fabricate'), 'library');
+  const a3 = H.add(s, 'A', k('Fabricate'), 'library');
+  s.turn.n = 10; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: viv, idx: 1 });
+  for (let i = 0; i < 10; i++) {
+    const pa = s.players.A;
+    if (pa.searching) { const pick = ((pa.search && pa.search.top) || []).find((x) => H.zone(s, x) === 'library'); if (pick) { MT.Rules.action(s, 'A', { type: 'searchPick', id: pick }); continue; } }
+    if (!(s.stack || []).length) break;
+    MT.Rules.action(s, 'A', { type: 'pass' }); MT.Rules.action(s, 'B', { type: 'pass' });
+  }
+  const ex = (s.players.A.zones.exile || []).map((id) => s.cards[id]);
+  if (ex.length !== 1 || !ex[0].faceDown) return '−2 : exil face cachée=' + JSON.stringify(ex.map((c) => ({ fd: !!c.faceDown })));
+  if (!(ex[0].mayPlay && ex[0].mayPlay.selfType === 'Creature')) return '−2 : permission « si c’est une créature » absente';
+  const enBas = [a1, a2, a3].filter((id) => { const z = s.players.A.zones.library; return z.indexOf(id) === z.length - 1 || z.indexOf(id) >= (s.players.A.peek || []).length; });
+  if ((s.players.A.zones.library || []).length !== 2) return '−2 : il reste ' + (s.players.A.zones.library || []).length + ' carte(s) en bibliothèque (attendu 2)';
+  const notes = H.log(s, 20).filter((x) => /À faire à la main/.test(x));
+  if (notes.length) return '✋ notes restantes : ' + JSON.stringify(notes.slice(0, 2));
+  return true;
+});
+
+// 429. Kefka : exil au hasard dans les cimetières adverses, lancement gratuit, perte de PV du propriétaire
+t('Kefka : sorts exilés lancés gratuitement, propriétaire perdant ses PV', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 11, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  s.players.C = Object.assign({}, s.players.B, { name: 'Carl' });
+  s.players.C.zones = { hand: [], library: [], graveyard: [], battlefield: [], exile: [], command: [] };
+  s.players.C.deck = s.players.C.deck || {}; s.players.C.life = 20;
+  s.order = (s.order || ['A', 'B']).concat(['C']);
+  const kef = H.add(s, 'A', k('Kefka, Dancing Mad'), 'battlefield');
+  const gyB = H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+  const gyC = H.add(s, 'C', k('Fabricate'), 'graveyard');
+  const lifeB0 = s.players.B.life;
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[kef].key, srcId: kef, targets: [] },
+    "At the beginning of your end step, exile a card at random from each opponent's graveyard. You may cast any number of spells from among cards exiled this way without paying their mana costs.", s.cards[kef]);
+  const ex = Object.keys(s.cards).map((x) => s.cards[x]).filter((c) => c.kefkaCast);
+  if (ex.length !== 2) return 'Kefka : ' + ex.length + ' carte(s) exilée(s) (attendu 2) | gyB=' + JSON.stringify(s.players.B.zones.graveyard) + ' gyC=' + JSON.stringify(s.players.C.zones.graveyard) + ' | log=' + JSON.stringify(H.log(s, 6));
+  if (!ex.every((c) => c.mayPlay && c.mayPlay.free)) return 'Kefka : lancement gratuit non accordé';
+  if (!ex.some((c) => c.kefkaCast)) return 'Kefka : aucune carte marquée pour la perte de PV';
+  // lancer la créature exilée (celle qui appartient à B) : B doit perdre 2 PV
+  const cible = ex.find((c) => c.owner === 'B');
+  if (!cible) return 'Kefka : la carte de B n’a pas été exilée';
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: cible.id });
+  if (s.players.B.life !== lifeB0 - 2) return 'Kefka : B a ' + s.players.B.life + ' PV (attendu ' + (lifeB0 - 2) + ')';
+  return true;
+});
+
+// 430. Pendant of Prosperity : arrive chez un adversaire, capacité {2},{T} (pioche du contrôleur ET du propriétaire)
+t('Pendant of Prosperity : contrôle adverse, pioche et terrain pour les deux joueurs', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'B', n: 12, step: 'main1' }); s.prio = { pid: 'B', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  for (let i = 0; i < 3; i++) { H.add(s, 'A', k('Plains'), 'library'); H.add(s, 'B', k('Plains'), 'library'); }
+  const libA0 = (s.players.A.zones.library || []).length, libB0 = (s.players.B.zones.library || []).length;
+  const id = H.add(s, 'A', k('Pendant of Prosperity'), 'hand');
+  MT.State._.moveCard(s, 'A', id, { zone: 'battlefield', pid: 'A' }, true);
+  if (s.cards[id].ctrl !== 'B') return 'Pendant : contrôle=' + s.cards[id].ctrl + ' (attendu B)';
+  for (let i = 0; i < 4; i++) H.add(s, 'B', k('Island'), 'battlefield');
+  const landA = H.add(s, 'A', k('Forest'), 'hand');
+  const landB = H.add(s, 'B', k('Forest'), 'hand');
+  const hA0 = (s.players.A.zones.hand || []).length, hB0 = (s.players.B.zones.hand || []).length;
+  H.act(s, 'B', { type: 'activate', id, idx: 0 });
+  for (let i = 0; i < 14; i++) {
+    const ch = (s.choices || []).find((x) => x.pid === 'A' || x.pid === 'B');
+    if (ch) { const val = (ch.op && ch.op.ids && ch.op.ids[0]) || (ch.options && ch.options[0]); MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: val }); continue; }
+    if (!(s.stack || []).length) break;
+    MT.Rules.action(s, 'B', { type: 'pass' }); MT.Rules.action(s, 'A', { type: 'pass' });
+  }
+  const libA1 = (s.players.A.zones.library || []).length, libB1 = (s.players.B.zones.library || []).length;
+  if (!(libB1 === libB0 - 1 || (s.players.B.zones.battlefield || []).includes(landB))) return 'Pendant : B n’a ni pioché ni posé (lib ' + libB0 + '→' + libB1 + ')';
+  if (!(libA1 === libA0 - 1 || (s.players.A.zones.battlefield || []).includes(landA))) return 'Pendant : le propriétaire A n’a ni pioché ni posé (lib ' + libA0 + '→' + libA1 + ')';
+  const notes = H.log(s, 20).filter((x) => /À faire à la main/.test(x));
+  if (notes.length) return '✋ notes : ' + JSON.stringify(notes.slice(0, 2));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
