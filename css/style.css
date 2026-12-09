@@ -321,7 +321,10 @@ button.disabled { opacity: .55; }
 .dv-r .dv-t button { padding: 0 7px; min-width: 24px; line-height: 20px; }
 .solo-seat { display: inline-flex; gap: 4px; align-items: center; margin: 0 6px; padding: 2px 6px; border: 1px dashed #e0a63b88; border-radius: 8px; font-size: 12px; }
 .solo-seat label { display: inline-flex; gap: 3px; align-items: center; }
-#playerList li.me { background: #4cd07d1f; box-shadow: inset 3px 0 0 #4cd07d; border-radius: 6px; }
+/* Ma ligne prend ma couleur ; le pseudo passe en noir pour rester lisible dessus */
+#playerList li.me { background: color-mix(in srgb, var(--accent) 72%, #0e1218); box-shadow: inset 3px 0 0 var(--accent); border-radius: 6px; }
+#playerList li.me .grow b { color: #0b0d10; }
+#playerList li.me .grow .muted, #playerList li.me > .muted { color: #0b0d10c4; }
 .solo-box { margin: 8px 0; padding: 6px 8px; border: 1px dashed #e0a63b88; border-radius: 8px; }
 .pile .cmd-tax { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700; background: #000c; color: #ddd; padding: 0 5px; border-radius: 6px; white-space: nowrap; pointer-events: none; z-index: 3; }
 .pile .cmd-tax.on { color: #ffcf6b; border: 1px solid #e0a63b; }
