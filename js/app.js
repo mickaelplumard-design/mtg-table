@@ -220,7 +220,7 @@
   // il est déplacé dans l'accueil quand on ouvre l'onglet « Mes decks », puis remis en place.
   let deckPanelHome = false; let deckPanelBack = null;
   function moveDeckPanel(toHome) {
-    const panel = $('#deckPanel'); if (!panel) return;
+    const panel = $('#deckPanel'); if (!panel || !$('#homeDecks')) return;
     if (toHome) {
       if (!deckPanelBack) deckPanelBack = { parent: panel.parentNode, next: panel.nextSibling };
       $('#homeDecks').appendChild(panel); deckPanelHome = true;
@@ -232,7 +232,7 @@
   }
   function homeTab(t) {
     // Pas de bibliothèque sans pseudo : on valide le pseudo avant d'ouvrir les decks
-    if (t === 'decks' && !getName()) { if (!nameInput.value.trim()) t = 'create'; else return; }
+    if (t === 'decks' && (!$('#homeDecks') || !getName())) return;
     document.querySelectorAll('[data-htab]').forEach((b) => { const on = b.dataset.htab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     document.querySelectorAll('[data-hpane]').forEach((p) => { p.hidden = p.dataset.hpane !== t; });
     moveDeckPanel(t === 'decks');
@@ -242,7 +242,18 @@
     homeTab(b.dataset.htab);
     if (b.dataset.htab === 'join' && nameInput.value.trim()) $('#codeInput').focus();
   }));
-  homeTab(qs.get('join') ? 'join' : LS.get('mt.homeTab', 'create'));
+  homeTab(qs.get('join') ? 'join' : 'create');
+  // Pas de salle tout de suite : on entre dans le salon, où l'on crée la salle ou rejoint par code
+  function syncNoRoom() {
+    const box = $('#noRoom'); if (!box) return;
+    box.hidden = !!(net && net.code);
+    const rc = $('#roomCode'); if (rc && !(net && net.code)) rc.textContent = '—';
+  }
+  function enterRoomScreen() {
+    if (!saveName()) return;
+    show('room'); try { renderRoom(); } catch (e) { /* pas encore de partie */ } syncNoRoom();
+  }
+  { const eb = $('#enterBtn'); if (eb) eb.onclick = enterRoomScreen; }
   // Le pseudo est enregistré dès qu'il est saisi (et validé) : les decks, les stats et l'édition s'y rattachent
   function saveName(quiet) {
     const n = nameInput.value.trim();
@@ -267,8 +278,10 @@
   function pubN(n) { return String(n || '').replace(/\s*\(admin\)\s*$/i, '').trim() || String(n || ''); }
   let lastStatus = ['', ''];
   function status(text, kind) {
+    // « Partie ouverte » / « Connecté » : bruits techniques, on ne les affiche plus
+    if (/^(Partie ouverte|Connecté|Connectée|En ligne)$/i.test(String(text || '').trim())) { lastStatus = ['', '']; for (const el of [$('#homeStatus'), $('#homeStatus2'), $('#roomStatus'), $('#gameStatus')]) if (el) { el.textContent = ''; el.className = 'status'; } return; }
     lastStatus = [text, kind];
-    for (const el of [$('#homeStatus'), $('#roomStatus'), $('#gameStatus')]) if (el) { el.textContent = text; el.className = 'status ' + (kind || ''); }
+    for (const el of [$('#homeStatus'), $('#homeStatus2'), $('#roomStatus'), $('#gameStatus')]) if (el) { el.textContent = text; el.className = 'status ' + (kind || ''); }
   }
   function startHost(code, state) {
     const prev = state && state.hostPid && state.players[state.hostPid];
@@ -326,9 +339,10 @@
         <span class="muted">· ${plTxt(r.players || [], r.host)}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
         ${inGame ? `${back ? `<button class="small" data-rjoin="${esc(r.code)}">Revenir</button>` : ''}<button class="small" data-rspec="${esc(r.code)}">👁 Regarder</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}</li>`;
     }).join('');
-    $('#roomsList').innerHTML = mineHTML + othersHTML || '<li class="muted">Aucune partie en cours.</li>';
+    const rl = $('#roomsList'); if (rl) rl.innerHTML = mineHTML + othersHTML || '<li class="muted">Aucune partie en cours.</li>';
   }
-  $('#roomsList').onclick = (e) => {
+  const roomsListEl = $('#roomsList');
+  if (roomsListEl) roomsListEl.onclick = (e) => {
     const j = e.target.closest('[data-rjoin]'), sp = e.target.closest('[data-rspec]');
     const rs = e.target.closest('[data-rresume]'), del = e.target.closest('[data-rdel]');
     if (rs) { const g = MT.Net.savedHost(rs.dataset.rresume); if (g) { clearInterval(roomsTimer); startHost(g.code, g.state); } return; }
@@ -474,6 +488,7 @@
 
   // ---------- Salon ----------
   function renderRoom() {
+    try { syncNoRoom(); } catch (e) { /* avant init */ }
     $('#roomCode').textContent = net.code;
     $('#playerList').innerHTML = V.order.map((pid) => {
       const p = V.players[pid];
@@ -1351,7 +1366,7 @@
       for (let i = lastRevIdx; i < V.log.length; i++) {
         const l = V.log[i]; if (!l || !l.refs || !l.refs.length) continue;
         if (l.pid === PID) continue;
-        if (/révél/i.test(l.msg || '') && !/face cachée/i.test(l.msg || '')) rev.push(...l.refs);
+        if (l.kind === 'reveal' || /révél/i.test(l.msg || '')) rev.push(...l.refs);
       }
       lastRevIdx = V.log.length;
       if (rev.length) {
@@ -1384,6 +1399,31 @@
   let shimCache = null;
   function shim() { if (!shimCache || shimCache.V !== V || shimCache.DB !== DB) shimCache = { V, DB, s: Object.assign({}, V, { db: DB }) }; return shimCache.s; }
   const myChoice = () => V && (V.choices || []).find((ch) => ch.pid === PID);
+  // Le coût imprimé est-il payable avec les seules sources cochées (+ réserve de mana) ?
+  function enoughFor(sel, srcs, costTxt) {
+    try {
+      const need = { W: 0, U: 0, B: 0, R: 0, G: 0 }; let gen = 0;
+      for (const m of String(costTxt || '').matchAll(/\{([^}]+)\}/g)) {
+        const t = m[1];
+        if (/^\d+$/.test(t)) gen += +t;
+        else if (t === 'X') continue;
+        else if (t.length === 1 && /^[WUBRGC]$/i.test(t)) { if (t.toUpperCase() === 'C') gen++; else need[t.toUpperCase()]++; }
+        else if (t.includes('/')) { const f = t.split('/')[0]; if (/^[WUBRG]$/i.test(f)) need[f.toUpperCase()]++; else gen++; }
+        else gen++;
+      }
+      const units = [];
+      for (const s of srcs) if (sel.has(s.id)) for (const y of s.syms) units.push(y.split(''));
+      const pool = (me() && me().mana) || {};
+      const used = new Set();
+      for (const col of 'WUBRG') {
+        let n = need[col] - (pool[col] || 0);
+        for (let i = 0; i < units.length && n > 0; i++) if (!used.has(i) && units[i].length === 1 && units[i][0] === col) { used.add(i); n--; }
+        for (let i = 0; i < units.length && n > 0; i++) if (!used.has(i) && units[i].includes(col)) { used.add(i); n--; }
+        if (n > 0) return false;
+      }
+      return (units.length - used.size) >= gen;
+    } catch (e) { return false; }
+  }
   const COLOR_FR = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
   // Texte avec symboles de mana : « {2}{G} » → pastilles rondes (W blanc, U bleu, B noir, R rouge, G vert, C incolore, chiffres)
   const manaTxt = (txt) => esc(txt).replace(/\{([WUBRGC]|\d+|X|T)\}/g, (m0, k) => k === 'T' ? '<span class="pip m-T" title="Engager">↷</span>' : /^[WUBRGC]$/.test(k) ? `<span class="pip m-${k}" title="${COLOR_FR[k]}"></span>` : `<span class="pip m-C">${k}</span>`);
@@ -3511,13 +3551,13 @@
       const c = V.cards[modal.id]; const d = c && DB[c.key];
       const srcs = (R().paySources && R().paySources(shim(), PID)) || [];
       if (!c || !d || !srcs.length) { closeModal(); return; }
-      if (!modal.sel) modal.sel = new Set(srcs.map((x) => x.id));
+      if (!modal.sel) modal.sel = new Set(); // rien de coché au départ : on choisit soi-même
       const chip = (x) => {
         const on = modal.sel.has(x.id); const cc = V.cards[x.id]; const nm = (DB[x.key] || {}).nameFr || (DB[x.key] || {}).name || '?';
         return `<button class="paysrc ${on ? 'on' : ''}" data-pay="${x.id}" title="${esc(nm)}">
           <img src="${esc((DB[x.key] || {}).img || '')}" alt="">
           <span class="pnm">${esc(nm)}</span>
-          <span class="psym">${manaTxt(x.syms.map((y) => '{' + y + '}').join('').replace(/\{\}/g, ''))}</span></button>`;
+          <span class="psym">${manaTxt(x.syms.map((y) => y.split('').map((ch) => '{' + ch + '}').join('')).join(''))}</span></button>`;
       };
       box.innerHTML = `<div class="mh"><h3>💧 Payer : ${esc(cname(c.key))} <span class="muted">${manaTxt(d.cost || '')}</span></h3><button data-close class="primary">Annuler</button></div>
         <div class="mb"><p class="muted" style="margin-top:0">Choisis les sources à engager. Le coût final (réductions comprises) est calculé par le jeu : tout ce qui est coché peut être utilisé, rien d’autre ne le sera. Décoche un terrain pour le garder dégagé.</p>
@@ -3526,7 +3566,15 @@
           <button class="small ghost" data-payall>Tout cocher / décocher</button>
           <span><button class="small ghost" data-payauto title="Laisser le jeu choisir (comme avant)">Automatique</button>
           <button class="primary" data-paygo>Payer et lancer</button></span></div></div>`;
-      box.querySelectorAll('[data-pay]').forEach((el) => { el.onclick = () => { const id2 = el.dataset.pay; if (modal.sel.has(id2)) modal.sel.delete(id2); else modal.sel.add(id2); renderModal(); }; });
+      box.querySelectorAll('[data-pay]').forEach((el) => { el.onclick = () => {
+        const id2 = el.dataset.pay; if (modal.sel.has(id2)) modal.sel.delete(id2); else modal.sel.add(id2);
+        // Assez de mana coché pour le coût affiché : on lance tout seul
+        if (modal.sel.size && enoughFor(modal.sel, srcs, d.cost)) {
+          const o = Object.assign({}, modal.opts || {}, { paySrc: [...modal.sel] }); const idc = modal.id;
+          closeModal(); act(Object.assign({ type: 'cast', id: idc }, o)); return;
+        }
+        renderModal();
+      }; });
       { const all = box.querySelector('[data-payall]'); if (all) all.onclick = () => { if (modal.sel.size === srcs.length) modal.sel.clear(); else srcs.forEach((x) => modal.sel.add(x.id)); renderModal(); }; }
       { const au = box.querySelector('[data-payauto]'); if (au) au.onclick = () => { const o = modal.opts || {}; closeModal(); act(Object.assign({ type: 'cast', id: modal.id }, o)); }; }
       { const go = box.querySelector('[data-paygo]'); if (go) go.onclick = () => { const o = Object.assign({}, modal.opts || {}, { paySrc: [...modal.sel] }); const idc = modal.id; closeModal(); act(Object.assign({ type: 'cast', id: idc }, o)); }; }

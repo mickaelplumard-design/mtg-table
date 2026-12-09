@@ -8921,7 +8921,7 @@
     }
     const dest = sp.dests[Math.min(sp.picked, sp.dests.length - 1)];
     sp.picked++;
-    if (sp.reveal) L(s, pid, `${pn(s, pid)} révèle §0.`, [c.key]);
+    if (sp.reveal) L(s, pid, `${pn(s, pid)} révèle §0.`, [c.key], 'reveal');
     if (sp.loseMV && dest !== 'fb') { const mv = (s.db[c.key] || {}).cmc || 0; loseLife(s, pid, mv); L(s, pid, pn(s, pid) + ' perd ' + mv + ' PV (valeur de mana de §0).', [c.key], 'life'); }
     if (dest === 'fb') { c.mayPlay = { pid, until: 'turn', n: s.turn ? s.turn.n : 0, flashback: true, cost: (s.db[c.key] || {}).cost || '' }; L(s, pid, `§0 gagne flashback jusqu'à la fin du tour (affichée à côté de la main).`, [c.key]); }
     else if (dest === 'cast') { p.search = null; p.searching = false; cast(s, pid, id, { free: true, force: true, byEffect: true }); return; }
