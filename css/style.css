@@ -827,8 +827,9 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #statsTip h5 { margin: 0 0 8px; font-size: 12.5px; display: flex; align-items: center; gap: 7px; }
 #statsTip .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 #statsTip h6 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-#statsTip table { border-collapse: collapse; width: 100%; }
+#statsTip table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+#statsTip col.w { width: 26px; }
 #statsTip th { text-align: left; font-weight: 600; color: var(--muted); font-size: 10.5px; padding: 0 6px 3px 0; }
-#statsTip td { padding: 2px 6px 2px 0; white-space: nowrap; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
-#statsTip td.n { text-align: right; font-variant-numeric: tabular-nums; width: 26px; }
+#statsTip td, #statsTip th { padding: 2px 6px 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#statsTip th.n, #statsTip td.n { text-align: right; font-variant-numeric: tabular-nums; }
 #statsTip .v { color: #7dffa8; } #statsTip td.d { color: #ff9a9a; }

@@ -526,7 +526,8 @@
         .sort((a, b2) => (b2[1].w + b2[1].l) - (a[1].w + a[1].l) || a[0].localeCompare(b2[0]));
       const body = list.length ? list.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n v">${v.w}</td><td class="n d">${v.l}</td>${v.d ? `<td class="n">${v.d}</td>` : '<td></td>'}</tr>`).join('')
         : `<tr><td colspan="4" class="muted">${esc(empty)}</td></tr>`;
-      return `<div><h6>${esc(title)}</h6><table><thead><tr><th>${title === 'Par adversaire' ? 'Adversaire' : 'Deck'}</th><th class="n">V</th><th class="n">D</th><th class="n">N</th></tr></thead><tbody>${body}</tbody></table></div>`;
+      return `<div><h6>${esc(title)}</h6><table><colgroup><col><col class="w"><col class="w"><col class="w"></colgroup>
+        <thead><tr><th>${title === 'Par adversaire' ? 'Adversaire' : 'Deck'}</th><th class="n">V</th><th class="n">D</th><th class="n">N</th></tr></thead><tbody>${body}</tbody></table></div>`;
     };
     const col = nameColor(name);
     return `<h5><span class="dot" style="background:${col || 'var(--muted)'}"></span>${esc(name)} — ${d.w} victoire${d.w > 1 ? 's' : ''} · ${d.l} défaite${d.l > 1 ? 's' : ''}${d.d ? ' · ' + d.d + ' nul' + (d.d > 1 ? 's' : '') : ''}</h5>
