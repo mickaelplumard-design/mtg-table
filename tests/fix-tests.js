@@ -6380,5 +6380,69 @@ t('Combat : Fog Bank, Statecraft, Reverence', () => {
   return true;
 });
 
+// 414. Jetons génériques, compteurs répartis, « devient un Ange », égalités de PV
+t('Divers : jetons, compteurs, Ange, Haliya, Kwain', () => {
+  const dbD = Object.assign({}, db, {
+    darien: { key: 'darien', name: 'King Darien XLVIII', type: 'Legendary Creature — Human Noble', power: '2', toughness: '2', cmc: 3,
+      text: '{3}{W}{W}: Put a +1/+1 counter on King Darien and create a 1/1 white Soldier creature token.' },
+    crystal: { key: 'crystal', name: 'The Earth Crystal', type: 'Artifact', cmc: 3,
+      text: '{2}, {T}: Distribute two +1/+1 counters among one or two target creatures you control.' },
+    souls: { key: 'souls', name: 'Guide of Souls', type: 'Creature — Angel Cleric', power: '1', toughness: '2', cmc: 2,
+      text: 'Whenever another creature you control enters, you gain 1 life.\nWhenever you gain life, target creature you control gets +1/+1 and becomes an Angel in addition to its other types until end of turn.' },
+    haliya: { key: 'haliya', name: 'Haliya, Guided by Light', type: 'Legendary Creature — Angel Cleric', power: '3', toughness: '4', cmc: 4,
+      text: 'Whenever you gain life, draw a card if you have gained 3 or more life this turn.' },
+    kwain: { key: 'kwain', name: 'Kwain, Itinerant Meddler', type: 'Legendary Creature — Rabbit Wizard', power: '1', toughness: '3', cmc: 3,
+      text: '{T}: Each player may draw a card. Each player who drew a card this way gains 1 life.' },
+    bear4: { key: 'bear4', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(dbD); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  const darian = H.add(s, 'A', 'darien', 'battlefield');
+  // Jeton générique + marqueur sur la carte, dans la même phrase
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'darien', srcId: darian, targets: [] }, 'Put a +1/+1 counter on King Darien and create a 1/1 white Soldier creature token.', s.cards[darian]);
+  H.resolve(s);
+  if ((s.cards[darian].counters || {})['+1/+1'] !== 1) return 'Darien : marqueur ' + JSON.stringify(s.cards[darian].counters);
+  const sol = bfCardsOf(s, 'A').filter((o) => MT.Rules.isType(s, o, 'Soldier'));
+  if (sol.length !== 1) return 'Darien : ' + sol.length + ' jeton(s) Soldat (attendu 1)';
+  { const d = s.db[sol[0].key] || {}; if (String(d.power) !== '1' || String(d.toughness) !== '1' || (d.colors || '') !== 'W') return 'Soldat : ' + d.power + '/' + d.toughness + ' couleur ' + d.colors; }
+  // The Earth Crystal : deux marqueurs répartis sur deux créatures
+  const cr = H.add(s, 'A', 'crystal', 'battlefield');
+  const b1 = H.add(s, 'A', 'bear4', 'battlefield'), b2 = H.add(s, 'A', 'bear4', 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'crystal', srcId: cr, targets: [] }, 'Distribute two +1/+1 counters among one or two target creatures you control.', s.cards[cr]);
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'Earth Crystal : aucune répartition demandée';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, values: [b1, b2] });
+  if ((s.cards[b1].counters || {})['+1/+1'] !== 1 || (s.cards[b2].counters || {})['+1/+1'] !== 1) return 'Earth Crystal : ' + JSON.stringify([s.cards[b1].counters, s.cards[b2].counters]);
+  // sur une seule créature : 2 marqueurs
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'crystal', srcId: cr, targets: [] }, 'Distribute two +1/+1 counters among one or two target creatures you control.', s.cards[cr]);
+  const ch2 = (s.choices || [])[0];
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch2.cid, values: [b1] });
+  if ((s.cards[b1].counters || {})['+1/+1'] !== 3) return 'Earth Crystal (1 cible) : ' + JSON.stringify(s.cards[b1].counters);
+  // Haliya : 3 PV gagnés → pioche ; 1 PV → rien
+  const hal = H.add(s, 'A', 'haliya', 'battlefield');
+  for (let i = 0; i < 4; i++) H.add(s, 'A', 'bear4', 'library');
+  const hand0 = s.players.A.zones.hand.length;
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', key: 'haliya', srcId: hal, targets: [] }, 'You gain 1 life.', s.cards[hal]);
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', key: 'haliya', srcId: hal, targets: [] }, "Draw a card if you've gained 3 or more life this turn.", s.cards[hal]);
+  if (s.players.A.zones.hand.length !== hand0) return 'Haliya : pioche avec 1 PV gagné (interdit)';
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', key: 'haliya', srcId: hal, targets: [] }, 'You gain 2 life.', s.cards[hal]);
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', key: 'haliya', srcId: hal, targets: [] }, "Draw a card if you've gained 3 or more life this turn.", s.cards[hal]);
+  if (s.players.A.zones.hand.length !== hand0 + 1) return 'Haliya : pas de pioche à 3 PV gagnés';
+  // Kwain : chacun pioche et gagne 1 PV
+  const kw = H.add(s, 'A', 'kwain', 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'B', 'bear4', 'library');
+  const hB = s.players.B.zones.hand.length, lA = s.players.A.life, lB = s.players.B.life;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'kwain', srcId: kw, targets: [] }, 'Each player may draw a card.', s.cards[kw]);
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'kwain', srcId: kw, targets: [] }, 'Each player who drew a card this way gains 1 life.', s.cards[kw]);
+  if (s.players.B.zones.hand.length !== hB + 1) return 'Kwain : B n’a pas pioché';
+  if (s.players.A.life !== lA + 1 || s.players.B.life !== lB + 1) return 'Kwain : PV ' + lA + '→' + s.players.A.life + ' / ' + lB + '→' + s.players.B.life;
+  // Guide of Souls : devient un Ange en plus de ses types
+  const sou = H.add(s, 'A', 'souls', 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', key: 'souls', srcId: sou, targets: [{ id: b1 }], ctxId: b1 }, 'It becomes an Angel in addition to its other types.', s.cards[sou]);
+  if (!MT.Rules.isType(s, s.cards[b1], 'Angel')) return 'Guide of Souls : la créature n’est pas devenue un Ange';
+  if (!MT.Rules.isType(s, s.cards[b1], 'Bear')) return 'Guide of Souls : le type d’origine (Bear) est perdu';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

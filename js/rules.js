@@ -7437,6 +7437,67 @@
         const n = 2 * (it.x || 0); if (!n) return;
         makeTokens(s, ctrl, tokenData(n, m[1], m[2], m[3], m[4] && 'with ' + m[4]), n);
       }],
+      // Jetons de créature génériques : « create a 1/1 white Soldier creature token »
+      [/^(?:you )?create (a|an|one|two|three|four|five|x|\d+) ((?:\d+)\/(?:\d+)) ((?:white |blue |black |red |green |colorless )*)(.+?) creature tokens? named ([^,]+?)(?: with "(.+)")?$/, (m) => {
+        const n = m[1].toLowerCase() === 'x' ? (it.x || 0) : N(m[1], it);
+        if (!n) return;
+        const d = tokenData(n, +m[2].split('/')[0], +m[2].split('/')[1], (m[3] + m[4]).trim(), m[6] ? 'with ' + m[6] : null);
+        d.name = m[5].replace(/CARDNAME/gi, pn(s, ctrl)).replace(/'s\b/i, '’s').trim(); d.nameFr = d.name; d.key = 'tok:named:' + d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        makeTokens(s, ctrl, d, n);
+        L(s, ctrl, `${n} jeton(s) « ${d.name} » ${m[2]} créé(s).`, []);
+      }],
+      [/^(?:you )?create (a|an|one|two|three|four|five|x|\d+) (\d+)\/(\d+) ((?:white |blue |black |red |green |colorless )*)([a-z][a-z' -]*?) creature tokens?(?: with (.+?))?$/, (m) => {
+        const n = m[1].toLowerCase() === 'x' ? (it.x || 0) : N(m[1], it);
+        if (!n) return;
+        const desc = (m[4] + m[5]).trim();
+        makeTokens(s, ctrl, tokenData(n, m[2], m[3], desc, m[6] ? 'with ' + m[6] : null), n);
+        L(s, ctrl, `${n} jeton(s) ${m[2]}/${m[3]} ${desc} créé(s).`, []);
+      }],
+      // « put a +1/+1 counter on CARDNAME and create … » (King Darien XLVIII)
+      [/^put (?:a|one) \+1\/\+1 counter on (?:CARDNAME|[A-Z][\w'\u2019 -]*?|it) and create (.+)$/i, (m) => {
+        const c = self(); if (c) addCtr(s, c, '+1/+1', 1);
+        applyEffects(s, it, 'Create ' + m[1], src);
+      }],
+      // « creature tokens you control gain hexproof and indestructible until end of turn »
+      [/^(?:creature )?tokens you control gain ([a-z ,]+?) until end of turn$/, (m) => {
+        const ks = kwList(m[1]); let n = 0;
+        for (const o of bfCards(s)) if (o.token && o.ctrl === ctrl) { o.kwTemp = Object.assign({}, o.kwTemp, ks); n++; }
+        L(s, ctrl, `${n} jeton(s) gagnent ${m[1]} jusqu’à la fin du tour.`, []);
+      }],
+      // Kwain : « each player may draw a card. Each player who drew a card this way gains 1 life. »
+      [/^each player may draw a card$/, () => {
+        let n = 0; for (const q of living(s)) { St().draw(s, q, 1); n++; }
+        it.kwainDraw = n;
+        L(s, ctrl, `🃏 Chaque joueur pioche une carte (${n} joueur(s)).`, []);
+      }],
+      [/^each player who drew a card this way gains 1 life$/, () => {
+        const n = it.kwainDraw || living(s).length;
+        for (const q of living(s)) gainLife(s, q, 1);
+        L(s, ctrl, `💚 Chaque joueur gagne 1 PV (${n} pioche(s)).`, [], 'life');
+      }],
+      // Haliya : « draw a card if you've gained 3 or more life this turn »
+      [/^draw a card if you(?:['\u2019]ve| have) gained (3|4|5|\d+) or more life this turn$/, (m) => {
+        const need = +m[1]; const got = ((pst(s, ctrl) || {}).gained || 0);
+        if (got >= need) { St().draw(s, ctrl, 1); L(s, ctrl, `📖 ${pn(s, ctrl)} pioche (${got} PV gagnés ≥ ${need}).`, []); }
+        else L(s, ctrl, `${got} PV gagnés ce tour : moins de ${need}, pas de pioche.`, []);
+      }],
+      // The Earth Crystal : « distribute two +1/+1 counters among one or two target creatures you control »
+      [/^distribute (two|three|four|\d+) \+1\/\+1 counters among one or two target creatures you control$/, (m) => {
+        const n = N(m[1], it) || 2;
+        const list = bfCards(s).filter((o) => o.ctrl === ctrl && isCreature(s.db, o));
+        if (!list.length) { L(s, ctrl, 'Aucune créature valide pour les marqueurs.', []); return true; }
+        addMulti(s, ctrl, `Répartis ${n} marqueur(s) +1/+1 entre une ou deux créatures.`,
+          list.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: list.indexOf(o) < 2 })), { op: 'distCtr', n }, it.key);
+      }],
+      // Guide of Souls : « it becomes an Angel in addition to its other types »
+      [/^it becomes an? ([a-z]+) in addition to its other types$/, (m) => {
+        const c = (it.cardId && s.cards[it.cardId]) || (it.ctxId && s.cards[it.ctxId]);
+        if (!c) return false;
+        const add = String((c.tyMod && c.tyMod.add) || '');
+        const sub = m[1].replace(/^\w/, (x) => x.toUpperCase());
+        if (!new RegExp('\\b' + sub + '\\b', 'i').test(add)) c.tyMod = Object.assign({}, c.tyMod, { add: (add ? add + ',' : '') + sub });
+        L(s, ctrl, `§0 devient aussi un ${sub}.`, [c.key]);
+      }],
       // Morsure : « target creature you control deals 1 damage to target creature or planeswalker you don't control »
       [/^(target creature you control|CARDNAME|it) deals NW damage to target (?:creature|planeswalker)(?: or planeswalker)? you don't control$/, (m) => {
         const a = /^target/.test(m[1]) ? tCard() : m[1] === 'CARDNAME' ? self() : itCard();
@@ -8021,6 +8082,14 @@
       if (/^the number of cards in (?:target opponent's|that player's) hand$/.test(ph)) return it.dry ? 1 : null;
       if (/^your life total$/.test(ph)) return s.players[ctrl].life;
       if (/^that much$|^the damage dealt$/.test(ph)) return it.dmg != null ? it.dmg : null;
+      if (/^(?:that|the|this) spell['\u2019]s (?:mana value|converted mana cost)$/.test(ph)) {
+        if (it.dry) return 1;
+        let key = it.spellKey || null;
+        if (!key && it.targets) { const t = it.targets.find((x) => x && x.sid); const sp = t && (s.stack || []).find((y) => y.sid === t.sid); key = sp ? sp.key : null; }
+        if (!key && lastC) key = lastC.key;
+        return key && s.db[key] ? (s.db[key].cmc || 0) : null;
+      }
+      if (/^the amount of life you gained this turn$/.test(ph)) return ((pst(s, ctrl) || {}).gained || 0);
       if (/^\d+$/.test(ph)) return +ph;
       return null;
     }
@@ -9039,6 +9108,14 @@
       if (!ids.length) L(s, ch.pid, `${pn(s, ch.pid)} ne défausse aucune carte.`, [], 'sys');
       if (o.then && o.then.op === 'fgRest') fgDone(s, o.then.g, ids);
       return;
+    }
+    if (o.op === 'distCtr') { // The Earth Crystal : répartir N marqueurs +1/+1 entre une ou deux créatures
+      const ids = (Array.isArray(values) ? values : [values]).filter((id) => id && s.cards[id] && zoneOf(s, s.cards[id].id) === 'battlefield');
+      if (!ids.length) { L(s, ch.pid, 'Aucune créature choisie : marqueurs non répartis.', []); return true; }
+      const n = o.n || 2; const each = Math.floor(n / ids.length); let rest = n - each * ids.length;
+      for (const id of ids) { const give = each + (rest > 0 ? 1 : 0); if (rest > 0) rest--; if (give > 0) addCtr(s, s.cards[id], '+1/+1', give); }
+      L(s, ch.pid, `${n} marqueur(s) +1/+1 réparti(s) sur ${ids.length} créature(s).`, ids.map((id) => s.cards[id].key));
+      return true;
     }
     if (o.op === 'gyExile') { // « exile up to N target cards from a single graveyard »
       let ids = (values || []).filter((v) => { const cc = s.cards[v]; const lc = cc && St().locate(s, v); return !!(lc && lc.zone === 'graveyard'); });
