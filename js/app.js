@@ -22,15 +22,39 @@
     prefetching = true;
     const tag = $('#deckLoad');
     let done = 0, total = stubs.length, errs = 0;
-    const show = (txt) => { if (tag) tag.textContent = txt; };
+    // Le moteur appelle progress() pour chaque carte : sans ce garde-fou, on réécrit le DOM
+    // des milliers de fois et le chargement devient plus lent que le réseau.
+    let lastShow = 0;
+    const show = (txt) => {
+      const now = Date.now();
+      if (now - lastShow < 200 && txt) return;
+      lastShow = now;
+      if (tag) tag.textContent = txt;
+    };
+    // 1) Une seule passe sur l'union des cartes de tous les decks : une carte présente dans
+    //    dix decks n'est demandée qu'une fois, le cache de MT.Deck étant partagé par nom.
+    const seen = new Set(), union = [];
+    for (const s0 of stubs) {
+      const d = MT.Lib.get(s0.id) || s0;
+      for (const c of (d.cards || [])) {
+        const nm = (d.names || {})[c.key]; if (!nm) continue;
+        const k = MT.Lib.norm ? MT.Lib.norm(nm) : nm.toLowerCase();
+        if (seen.has(k)) continue;
+        seen.add(k); union.push({ n: c.n, name: nm, cmd: !!c.cmd });
+      }
+    }
+    if (union.length) {
+      show(`cartes ${union.length}…`);
+      try { await MT.Deck.resolve(union, (m) => show(String(m || 'cartes…'))); } catch (e) { /* on tentera deck par deck */ }
+    }
+    // 2) Remplissage des decks : tout est déjà en cache, presque plus de réseau.
     for (const s0 of stubs) {
       const d = MT.Lib.get(s0.id);
       if (!d || !d.stub) { done++; continue; }
-      show(`chargement ${done + 1}/${total}…`);
+      show(`deck ${done + 1}/${total}…`);
       try { await MT.Community.full(d); } catch (e) { errs++; }
       done++;
-      if (done % 3 === 0) { try { renderDeckList(); } catch (e) { /* écran pas prêt */ } }
-      await new Promise((r) => setTimeout(r, 150)); // laisse le navigateur respirer
+      if (done % 5 === 0) { try { renderDeckList(); } catch (e) { /* écran pas prêt */ } }
     }
     show('');
     prefetching = false;
