@@ -5959,7 +5959,7 @@ t('Untimely Malfunction : lançable, mode 1 détruit l’artefact, mode 3 empêc
     const { s, b1 } = scene(); const id = H.add(s, 'A', 'unt', 'hand');
     H.act(s, 'A', { type: 'cast', id, free: true });
     const ch = (s.choices || [])[0]; if (!ch) return 'aucun choix de mode (2e essai)';
-    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: '2' });
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 2 });
     const itp = s.stack.find((x) => x.key === 'unt');
     MT.Rules.action(s, 'A', { type: 'setTargets', sid: itp.sid, targets: [{ id: b1 }] });
     H.resolve(s, 6);
@@ -6595,6 +6595,40 @@ t('Contrôle : don d’un permanent (Stiltzkin, Iroh, Coveted Falcon)', () => {
   MT.Rules.action(s, 'A', { type: 'choose', cid: c3.cid, values: [f1, f2] });
   if (s.cards[f1].ctrl !== 'B' || s.cards[f2].ctrl !== 'B') return 'Falcon : contrôles ' + s.cards[f1].ctrl + '/' + s.cards[f2].ctrl;
   if ((s.players.A.zones.hand || []).length !== h1 + 2) return 'Falcon : main ' + (s.players.A.zones.hand || []).length + ' au lieu de ' + (h1 + 2);
+  return true;
+});
+
+// 417. Coûts : Will, Scion of Peace (réduction ce tour) et Esior (taxe des commandants)
+t('Coûts : Will (−X ce tour) et Esior (+3 sur les commandants)', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  for (let i = 0; i < 6; i++) { H.add(s, 'A', k('Plains'), 'battlefield'); H.add(s, 'A', k('Island'), 'battlefield'); H.add(s, 'A', k('Mountain'), 'battlefield'); }
+  for (let i = 0; i < 5; i++) H.add(s, 'B', k('Mountain'), 'battlefield');
+  const will = H.add(s, 'A', k('Will, Scion of Peace'), 'battlefield');
+  const wu = H.add(s, 'A', k('Fabricate'), 'hand');
+  const red = H.add(s, 'A', k('Kird Ape'), 'hand');
+  const c0 = MT.Rules.castCheck(s, 'A', wu, {});
+  if (!c0.ok) return 'sort blanc/bleu non payable : ' + c0.why;
+  if (c0.adj) return 'réduction inattendue avant activation : ' + c0.adj;
+  const r0 = MT.Rules.castCheck(s, 'A', red, {});
+  if (!r0.ok) return 'sort rouge non payable : ' + r0.why;
+  // 3 PV gagnés ce tour, puis activation de Will
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[will].key, targets: [] }, 'You gain 3 life.', s.cards[will]);
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[will].key, srcId: will, targets: [] }, 'Spells you cast this turn that are white and/or blue cost {3} less to cast.', s.cards[will]);
+  const c1 = MT.Rules.castCheck(s, 'A', wu, {});
+  if (c1.adj !== -3) return 'Will : réduction ' + c1.adj + ' (attendu −3) turnCuts=' + JSON.stringify(s.turnCuts || []) + ' gained=' + JSON.stringify((s.players.A.gainedT || null));
+  const r1 = MT.Rules.castCheck(s, 'A', red, {});
+  if ((r1.adj || 0) !== 0) return 'Will : le sort rouge a été réduit (' + r1.adj + ')';
+  // Esior : les sorts adverses qui ciblent un commandant du contrôleur d'Esior coûtent {3} de plus
+  H.add(s, 'A', k('Esior, Wardwing Familiar'), 'battlefield');
+  const cmd = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[cmd].isCmd = true;
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.prio = { pid: 'B', passed: [] };
+  const e1 = MT.Rules.castCheck(s, 'B', bolt, { targets: [{ id: cmd }] });
+  if (e1.adj !== 3) return 'Esior : taxe ' + e1.adj + ' ok=' + e1.ok + ' why=' + (e1.why || '') + ' (attendu +3 sur un commandant)';
+  const e2 = MT.Rules.castCheck(s, 'B', bolt, { targets: [{ id: bear }] });
+  if ((e2.adj || 0) !== 0) return 'Esior : taxe appliquée hors commandant (' + e2.adj + ')';
   return true;
 });
 

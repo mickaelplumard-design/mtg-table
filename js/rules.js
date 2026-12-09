@@ -1189,6 +1189,8 @@
         out.push({ scope: 'self', costLessAbil: +m[1] }); // Zirda, the Dawnwaker
       } else if ((m = l.match(/^Spells you cast that target a creature cost \{(\d+)\} less to cast\.?$/i))) {
         out.push({ scope: 'self', costLessTgtCreature: +m[1] }); // Killian, Ink Duelist
+      } else if ((m = l.match(/^Spells your opponents cast that target one or more commanders you control cost \{(\d+)\} more to cast\.?$/i))) {
+        out.push({ scope: 'self', taxCmdr: +m[1] }); // Esior, Wardwing Familiar
       } else if ((m = l.match(/^Each creature you control but don't own gets \+(\d+)\/\+(\d+), has ([a-z]+) and ([a-z]+), and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
         out.push({ scope: 'you', notOwned: true, p: +m[1], t: +m[2], kw: [m[3].toLowerCase(), m[4].toLowerCase()] }); // Don Andres
       } else if ((m = l.match(/^Equipped creature has ([a-z ]+?) as long as it's blocking or blocked by ([^.]+)\.?$/i))) {
@@ -1829,7 +1831,7 @@
   function mayMark(s, pid, k) { const P = s.players[pid]; P.fgMayU = P.fgMayU || {}; const u = P.fgMayU[k]; P.fgMayU[k] = { t: s.turn.n, n: u && u.t === s.turn.n ? u.n + 1 : 1 }; }
   const topF0 = (a) => String(a).trim().replace(/TopLibrary\+?|\+TopLibrary/g, '').replace(/\.$/, '');
   function ruleMods(s, pid) {
-    const r = { lands: 1, flash: [], nomax: false, maxHand: 7, gyLands: false, topLands: false, topAll: false, topSpells: [], fgTop: [], lookTop: false, revealTop: false, reduce: [], tax: [], free: [], gyCast: [], stash: [], noLegend: false, tokDouble: 0, landsAny: false, noCounter: [], src: [] };
+    const r = { lands: 1, flash: [], nomax: false, maxHand: 7, gyLands: false, topLands: false, topAll: false, topSpells: [], fgTop: [], lookTop: false, revealTop: false, reduce: [], tax: [], turnCut: [], free: [], gyCast: [], stash: [], noLegend: false, tokDouble: 0, landsAny: false, noCounter: [], src: [] };
     const p = s.players && s.players[pid]; if (!p) return r;
     r.lands += p.extraLands || 0;
     if (p.noMax) r.nomax = true; // effet permanent (Ancient Silver Dragon)
@@ -1884,6 +1886,8 @@
         r.reduce.push(m2); r.src.push({ k: m.k, key: c.key, id: c.id, m: m2 });
       }
     }
+    // Réductions « ce tour-ci » posées par une capacité activée (Will, Scion of Peace)
+    for (const m of (s.turnCuts || [])) if (m.pid === pid && (!s.turn || m.tn === s.turn.n)) r.turnCut.push(m);
     if (r.topAll || r.topLands || r.topSpells.length || r.fgTop.length || fgMays(s).some(([o, p]) => o.ctrl === pid && p.AffectedZone === 'Library')) r.lookTop = true;
     return r;
   }
@@ -2833,6 +2837,15 @@
     function fgRc(m) { const o = s.cards[m.srcId]; if (!m.fp || !o) return true; if (m.fp.OnlyFirstSpell === 'True' && !firstSp) return false; const ok = fgCond(s, o, m.sc, m.fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] }); if (ok && m.amt) m.n = Math.max(0, fgAmount(s, { ctrl: o.ctrl }, m.sc, m.amt, { me: o, src: o, lki: [] })); return ok; }
     for (const m of rm.reduce) if (!(m.other && m.srcId === c.id) && matchF(s, c, m.f) && fgOk(m)) { adj -= m.n; adjTxt.push('−' + m.n); }
     for (const m of rm.tax) if (matchF(s, c, m.f) && fgOk(m)) { adj += m.n; adjTxt.push('+' + m.n); }
+    // Will, Scion of Peace : sorts blancs et/ou bleus à −X ce tour-ci
+    for (const m of (rm.turnCut || [])) {
+      const cols = String(m.cols || ''); const cc = String((s.db[c.key] || {}).colors || String((s.db[c.key] || {}).cost || '').replace(/[^WUBRG]/g, ''));
+      if (cols && cc && Array.from(cc).every((x) => cols.indexOf(x) >= 0)) { if (m.n) { adj -= m.n; adjTxt.push('−' + m.n + (m.from ? ' (' + m.from + ')' : '')); } }
+    }
+    // Esior, Wardwing Familiar : les sorts adverses qui ciblent un commandant coûtent {3} de plus
+    { const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
+      if (tgs.length) for (const o of bfCards(s)) { if (o.ctrl === pid) continue;
+        for (const st of info(s.db, o).statics) if (st.taxCmdr && tgs.some((t) => t.isCmd && t.ctrl === o.ctrl)) { adj += st.taxCmdr; adjTxt.push('+' + st.taxCmdr + ' (Esior)'); } } }
     for (const m of i.rmods) if (m.k === 'selfReduce') { const k = countEach(s, pid, m.what, c); if (k) { adj -= m.n * k; adjTxt.push('−' + m.n * k); } }
     for (const m of i.rmods) if (m.k === 'fgSelfReduce' && (!m.fp || fgCond(s, Object.assign({}, c, { ctrl: pid }), m.sc, m.fp, { ctrl: pid }, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] }))) { const k = Math.max(0, fgAmount(s, { ctrl: pid }, m.sc, m.amt, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] })); if (k) { adj -= k; adjTxt.push('−' + k); } }
     let cost = way && way.cost && !opts.aftermath ? way.cost : (opts.force && flashback && fb ? fb.cost : spellCost(s, c));
@@ -7754,6 +7767,14 @@
         for (let k = 0; k < n; k++) startProliferate(s, ctrl, it.key);
       }],
       [/^exile CARDNAME$/, () => { const c = self(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'exile' }); }],
+      // Will, Scion of Peace : sorts blancs et/ou bleus à −X ce tour-ci (X = PV gagnés ce tour)
+      [/^spells you cast this turn that are (white|blue|black|red|green) and\/or (white|blue|black|red|green) cost \{(\d+|x)\} less to cast(?:, where x is the amount of life you gained this turn)?$/, (m) => {
+        const map = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+        const cols = map[m[1].toLowerCase()] + map[m[2].toLowerCase()];
+        const n = /^x$/i.test(m[3]) ? ((pst(s, ctrl) || {}).gained || 0) : +m[3];
+        (s.turnCuts = s.turnCuts || []).push({ pid: ctrl, n, cols, tn: s.turn ? s.turn.n : 0, from: St().cardName(s, src || { key: it.key }) });
+        L(s, ctrl, `Les sorts ${m[1]} et/ou ${m[2]} que tu lances ce tour-ci coûtent {${n}} de moins.`, [it.key]);
+      }],
       // ── Don d'un permanent à un adversaire (Stiltzkin, Iroh, Coveted Falcon) ──
       [/^target opponent gains control of any number of target permanents you control$/, () => {
         giveFlow(s, ctrl, it.key, null, 'Choisis les permanents que tu donnes à un adversaire.', it, src ? src.id : null);
