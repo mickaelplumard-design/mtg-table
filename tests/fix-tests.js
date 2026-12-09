@@ -7204,5 +7204,26 @@ t('Équiper empile les équipements comme le tri du plateau', () => {
   return true;
 });
 
+// Marqueur « réserve » (Tinybones) : la carte de l'exil n'est jouable que PENDANT TON TOUR —
+// le flash n'y change rien, et le refus doit dire pourquoi (pas « ce n'est pas ta carte »).
+t('Marqueur réserve : jouable depuis l’exil pendant mon tour seulement', () => {
+  const build = (myTurn) => {
+    const s = H.game(db); s.phase = 'game';
+    s.turn = { pid: myTurn ? 'A' : 'B', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', k('Tinybones, Bauble Burglar'), 'battlefield');
+    for (let i = 0; i < 5; i++) H.add(s, 'A', k('Plains'), 'battlefield');
+    const c = H.add(s, 'B', k('Mithril Coat'), 'exile');
+    s.cards[c].counters = { stash: 1 };
+    H.act(s, 'A', { type: 'cast', id: c });
+    H.resolve(s);
+    return { s, c, ok: s.players.A.zones.battlefield.includes(c), msg: String(((s.log || []).slice(-1)[0] || {}).msg || '') };
+  };
+  const a = build(true), b = build(false);
+  if (!a.ok) return 'pendant mon tour, la carte « réserve » devrait se lancer (log : ' + a.msg + ')';
+  if (b.ok) return 'la carte a été lancée pendant le tour adverse';
+  if (!/réserve/.test(b.msg) || !/pendant ton tour/.test(b.msg)) return 'message de refus pas explicite : ' + b.msg;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -387,11 +387,15 @@ button.disabled { opacity: .55; }
 #modal .mh { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 #modal .mh h3 { margin: 0; flex: 1; }
 #modal .mb { padding: 14px 16px; overflow: auto; }
+/* Rappel de l'effet pendant le choix des cibles (la pile du fond est assombrie) */
+#modal .tgre { padding: 8px 16px; border-bottom: 1px solid var(--line); background: #ffffff08; font-size: 13px; line-height: 1.35; color: #dfe6ee; }
 .grid { display: flex; flex-wrap: wrap; gap: 10px; --cw: 120px; }
 .grid .card { position: relative; cursor: pointer; }
 .grid .card .costbadge { position: absolute; top: 3px; right: 3px; left: auto; display: flex; gap: 1px; align-items: center;
   background: rgba(0,0,0,.8); border: 1px solid rgba(255,255,255,.28); border-radius: 999px; padding: 1px 5px;
   font-size: 11px; line-height: 1.25; z-index: 4; white-space: nowrap; }
+/* Carte jouable depuis cette zone (exil / cimetière) : liseré vert discret */
+.grid .card.castable { box-shadow: 0 0 0 2px #4ade8099, 0 0 12px #4ade8033; }
 .grid .card .idx { position: absolute; top: -8px; left: -8px; background: var(--accent); color: #000; border-radius: 50%; width: 20px; height: 20px; text-align: center; font-weight: 700; font-size: 12px; z-index: 3; }
 .form-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #000d; padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 3000; }

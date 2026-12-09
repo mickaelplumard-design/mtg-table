@@ -2860,7 +2860,12 @@
       const lands = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Land'));
       if (lands.length < way.raiseSacLand) return { ok: false, why: `Il faut sacrifier ${way.raiseSacLand} terrain(s) en plus du coût.` };
     }
-    if (loc.pid !== pid && !way && !opts.byEffect) return { ok: false, why: 'Ce n’est pas ta carte.' }; // byEffect : « cast … from among them » (Villainous Wealth)
+    if (loc.pid !== pid && !way && !opts.byEffect) { // byEffect : « cast … from among them » (Vil
+      // Carte de l'exil marquée « réserve » (Tinybones) : la vraie raison est la restriction « pendant ton tour »
+      const st0 = s.cards[id] && s.cards[id].counters;
+      if (st0 && Object.keys(st0).some((k) => /stash/i.test(k) && +st0[k] > 0) && !(s.turn && s.turn.pid === pid)) return { ok: false, why: 'Carte de l’exil marquée « réserve » : elle ne se joue que pendant ton tour.' };
+      return { ok: false, why: 'Ce n’est pas ta carte.' };
+    }
     if (way) { via = way.via; flashback = !!way.exileAfter; }
     if (!opts.force) {
       if (loc.zone === 'graveyard' && opts.aftermath && !land) { via = 'depuis son cimetière (aftermath)'; flashback = true; }

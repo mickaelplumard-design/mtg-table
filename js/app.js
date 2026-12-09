@@ -743,7 +743,7 @@
     lore: 'savoir', quest: 'quête', time: 'temps', ki: 'ki', experience: 'expérience', level: 'niveau', loyalty: 'loyauté',
     poison: 'poison', suspekt: 'suspect', finality: 'finitude', depletion: 'épuisement', age: 'âge', fade: 'déclin',
     corpse: 'cadavre', blood: 'sang', gold: 'or', treasure: 'trésor', vitality: 'vitalité', brick: 'brique', page: 'page' };
-  function countersHTML(c) {
+  function countersHTML(c, ro) {
     const ct = c.counters || {};
     const plus = Number(ct['+1/+1'] || 0), minus = Number(ct['-1/-1'] || 0);
     const ks = Object.keys(ct).filter((k) => k !== '+1/+1' && k !== '-1/-1');
@@ -755,7 +755,11 @@
       const cls = k === '+1/+1' ? 'p' : k === '-1/-1' ? 'm' : '';
       const emo = CTR_EMO[k];
       const label = k === '+1/+1' ? `+${n}/+${n}` : k === '-1/-1' ? `-${n}/-${n}` : emo ? `${emo} ${n}` : `${esc(CTR_FR[k] || k)} ${n}`;
-      const ttl = `${esc(CTR_FR[k] || k)} : ${n} — clic : +1 · clic droit : −1`;
+      // Marqueur « réserve » (Tinybones) : rappelle la règle, c'est le seul marqueur qui autorise à jouer une carte
+      const ttl = k === 'stash'
+        ? `réserve : ${n} — cette carte peut être jouée depuis l’exil, mais seulement pendant ton tour`
+        : `${esc(CTR_FR[k] || k)} : ${n} — clic : +1 · clic droit : −1`;
+      if (ro) return `<span class="ctr ${cls}" title="${ttl}">${label}</span>`;
       return `<span class="ctr ${cls}" data-ctr="${esc(k)}" title="${ttl}">${label}</span>`;
     }).join('') + '</div>';
   }
@@ -995,7 +999,10 @@
     // Station : la créature à engager se choisit directement sur le plateau
     if (where === 'bf' && myChoice() && myChoice().op && myChoice().op.op === 'station' && (myChoice().options || []).includes(id)) cls.push('targetable');
     if (where === 'hand' && myChoice() && (myChoice().kind === 'discard' || /[|]disc$/.test(myChoice().filter || ''))) cls.push('targetable');
-    return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''}${ttl ? ` title="${esc(ttl)}"` : ''} style="${style}">${faceHTML(where === 'alt' && (altOf(id) || { ways: [] }).ways.some((w) => w.back) ? Object.assign({}, c, { back: true }) : c, d)}${where === 'bf' ? (fdCard ? '' : countersHTML(c)) + pt + tag : ((where === 'alt' || where === 'hand') ? tag : pileTag)}${(extra && extra.inner) || ''}</div>`;
+    // Vu depuis une zone (exil, cimetière) : signaler les cartes réellement jouables MAINTENANT
+    // (une carte « réserve » de l'exil adverse n'est jouable que pendant ton tour)
+    if (where === 'grid' && V.phase === 'game' && altOf(id)) cls.push('castable');
+    return `<div class="${cls.join(' ')}" data-id="${id}" ${d ? `data-key="${esc(c.key)}"` : ''}${ttl ? ` title="${esc(ttl)}"` : ''} style="${style}">${faceHTML(where === 'alt' && (altOf(id) || { ways: [] }).ways.some((w) => w.back) ? Object.assign({}, c, { back: true }) : c, d)}${where === 'bf' ? (fdCard ? '' : countersHTML(c)) + pt + tag : ((where === 'alt' || where === 'hand') ? tag : pileTag) + (where === 'grid' ? countersHTML(c, true) : '')}${(extra && extra.inner) || ''}</div>`;
   }
 
   // Marqueurs du joueur : affichés seulement s'il en a (clic : +1, clic droit : −1) ; « ＋ » pour en ajouter
@@ -1854,6 +1861,33 @@
     else act({ type: 'keep' });
   }
 
+  // Texte français d'un élément de pile (déclencheur + effet) : sert au panneau de pile ET au rappel
+  // affiché dans la fenêtre de choix des cibles, pour qu'on lise la demande sans le panneau en fond.
+  function spText(it) {
+    const srcC0 = it.srcId ? V.cards[it.srcId] : (it.cardId ? V.cards[it.cardId] : null);
+    const dd = (srcC0 && srcC0.copyOf && DB[srcC0.copyOf]) || DB[it.key] || {};
+    const raw0 = String(it.text || '').replace(/CARDNAME/g, '~');
+    const frP = (() => {
+      const tc = trCache[dd.name];
+      const tf = String(dd.textFr || (tc && tc.x) || ''); if (!tf) return '';
+      const en = String(dd.text || '').split('\n').map((x) => x.trim()).filter(Boolean);
+      const fr = tf.split('\n').map((x) => x.trim()).filter(Boolean);
+      let k2 = en.findIndex((x) => x.replace(/CARDNAME/g, '~') === raw0);
+      if (k2 < 0) k2 = en.findIndex((x) => x.length > 20 && raw0.startsWith(x.replace(/CARDNAME/g, '~').slice(0, 20)));
+      return k2 >= 0 && fr[k2] ? fr[k2].replace(/CARDNAME/g, '~').replace(/NICKNAME/g, '~') : '';
+    })();
+    let condF = '';
+    if (it.cond) {
+      let cf = it.cond;
+      try { cf = (dd && dd.key && R().frSentence(shim(), dd.key, it.cond)) || it.cond; } catch (e) { cf = it.cond; }
+      condF = String(cf).split(',')[0].replace(/CARDNAME/g, '~') + ' : ';
+      if (/^(at|when|whenever|upon|as)\b/i.test(String(cf))) {
+        const auto = frLine(String(it.cond));
+        if (auto) condF = auto.replace(/\s*:\s*$/, '') + ' : ';
+      }
+    }
+    return (it.kind === 'spell' ? '' : condF) + frAbil(frP || frLine(raw0) || raw0);
+  }
   function renderStack() {
     const el = $('#stackPanel'); const st = V.stack || [];
     if (!st.length) { el.className = 'empty'; el.innerHTML = '<div class="sp-empty">Pile vide · glisse un sort ici (ou double-clic en main) pour le lancer</div>'; return; }
@@ -1872,30 +1906,7 @@
       const d = art ? Object.assign({}, d0, { img: art.img }) : d0;
       const sel = targeting && targeting.list.some((x) => x.sid === it.sid);
       const raw = String(it.text || '').replace(/CARDNAME/g, '~');
-      // Texte français de la carte quand il existe : on retrouve le paragraphe correspondant
-      const frPara = (() => {
-        const dd = d0; const tc = trCache[dd.name];
-        const tf = String(dd.textFr || (tc && tc.x) || ''); if (!tf) return '';
-        const en = String(dd.text || '').split('\n').map((x) => x.trim()).filter(Boolean);
-        const fr = tf.split('\n').map((x) => x.trim()).filter(Boolean);
-        const needle = String(it.text || '').replace(/CARDNAME/g, '~');
-        let k2 = en.findIndex((x) => x.replace(/CARDNAME/g, '~') === needle);
-        if (k2 < 0) k2 = en.findIndex((x) => x.length > 20 && needle.startsWith(x.replace(/CARDNAME/g, '~').slice(0, 20)));
-        return k2 >= 0 && fr[k2] ? fr[k2].replace(/CARDNAME/g, '~').replace(/NICKNAME/g, '~') : '';
-      })();
-      // Le déclencheur (« Whenever you attack ») est traduit via la phrase française correspondante, réduite à sa proposition
-      let condFr = '';
-      if (it.cond) {
-        let cf = it.cond;
-        try { cf = (d0 && d0.key && R().frSentence(shim(), d0.key, it.cond)) || it.cond; } catch (e) { cf = it.cond; }
-        condFr = String(cf).split(',')[0].replace(/CARDNAME/g, '~') + ' : ';
-        // Déclencheur resté en anglais (carte sans texte français en base) : traduction automatique, comme l'effet
-        if (/^(at|when|whenever|upon|as)\b/i.test(String(cf))) {
-          const auto = frLine(String(it.cond));
-          if (auto) condFr = auto.replace(/\s*:\s*$/, '') + ' : ';
-        }
-      }
-      const txt = (it.kind === 'spell' ? '' : condFr) + frAbil(frPara || frLine(raw) || raw);
+      const txt = spText(it);
       return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? p.color : '#888'}">
         ${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}
         <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="muted">· ${esc(p ? p.name : '')}</span>
@@ -3157,7 +3168,10 @@
       } catch (e) { chips = `<span class="muted">Filtres indisponibles : ${esc(e.message)}</span>`; }
       // regroupées par contrôleur, moi d'abord
       cs.sort((a, b) => (V.cards[a.id].ctrl === PID ? 0 : 1) - (V.cards[b.id].ctrl === PID ? 0 : 1) || V.order.indexOf(V.cards[a.id].ctrl) - V.order.indexOf(V.cards[b.id].ctrl));
-      box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3>${targeting.n > 1 ? `<button class="primary" data-tgok ${targeting.list.length ? '' : 'disabled'}>Valider</button>` : ''}<button data-tgnone>Annuler</button><button data-close data-reduce>Réduire</button></div>
+      // Rappel de la demande : la pile est assombrie par la fenêtre, on réaffiche donc le texte de l'effet ici
+      const tgi = (V.stack || []).find((x) => x.sid === targeting.sid);
+      const tgre = tgi ? `<div class="tgre">${esc(String(spText(tgi)).slice(0, 300))}</div>` : '';
+      box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3>${targeting.n > 1 ? `<button class="primary" data-tgok ${targeting.list.length ? '' : 'disabled'}>Valider</button>` : ''}<button data-tgnone>Annuler</button><button data-close data-reduce>Réduire</button></div>${tgre}
         <div class="mb">${chips}${!cands.length ? `<span class="muted">Aucune cible légale.</span>` : ''}
         ${pl.length ? `<div class="row">${pl.map((x) => `<button class="${sel(x) ? 'primary' : 'ghost'}" data-tgc='${esc(JSON.stringify(x))}'>👤 ${esc(V.players[x.pid].name)} (${V.players[x.pid].life} PV)</button>`).join('')}</div>` : ''}
 
