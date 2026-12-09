@@ -800,3 +800,14 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 
 /* Le pseudo n'est plus affiché au milieu du bandeau */
 .room-head #roomMe { display: none; }
+
+/* Créer / rejoindre : même style que les autres menus du salon (onglets segmentés) */
+#noRoom { max-width: 620px; margin: 0 auto 6px; }
+#noRoom .home-tabs { display: flex; gap: 2px; margin: 0 0 8px; padding: 0; background: none; border: 0; }
+#noRoom .home-tabs button { flex: 1 1 0; min-width: 0; height: auto; margin: 0; padding: 7px 10px; font-size: 12.5px;
+  border: 1px solid transparent; border-radius: 7px; background: #ffffff08; color: var(--muted); }
+#noRoom .home-tabs button:hover { background: #ffffff14; }
+#noRoom .home-tabs button.on { height: auto; margin: 0; padding: 7px 10px; background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
+#noRoom .home-pane { border: 0; border-radius: 8px; background: #0003; box-shadow: none; padding: 10px 12px; gap: 9px; }
+#noRoom .home-pane p { font-size: 12px; color: var(--muted); }
