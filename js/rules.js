@@ -488,6 +488,10 @@
     const sc = fgScript(d, name); if (!sc) return acts;
     for (const a of acts) {
       if (a.mana) continue;
+      // Captain America — Throw : « damage … divided as you choose among one, two, or three targets » est traité
+      // par le moteur de texte (il demande la répartition). Le script Forge, lui, ne sait pas répartir : il
+      // se résolvait sans rien faire. On laisse donc la main au texte pour cette formulation.
+      if (/divided as you choose among one, two, or three targets/i.test(String(a.effect || ''))) continue;
       const e = fgNorm(a.effect);
       // la description commence parfois par le coût (« +1: … ») : on compare avec et sans
       const ds = (p) => [p.SpellDescription, String(p.SpellDescription).replace(/^[^:]*:\s*/, '')].map((x) => fgNorm(String(x).replace(/\([^)]*\)/g, '').replace(/\s*Activate (?:only|this ability only|no more)[^.]*\./gi, '')));
@@ -9754,6 +9758,13 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'throwEq') { // Captain America — Throw : l'équipement choisi est détaché (coût), puis l'aptitude repart avec X = sa valeur de mana
+      const e = s.cards[value]; if (!e) return true;
+      e.attachedTo = null;
+      L(s, ch.pid, `§0 est détaché (coût de l’aptitude).`, [e.key]);
+      action(s, ch.pid, { type: 'activate', id: o.id, idx: o.idx, x: (s.db[e.key] || {}).cmc || 0, force: true });
+      return true;
+    }
     // ── Questions posées par addPick pour les dons/échanges de contrôle et les paiements optionnels ──
     if (o.op === 'giveAskOpp') { // l'adversaire choisi reçoit ensuite les permanents
       const q = value; if (!s.players[q] || q === ch.pid) return true;
@@ -10545,12 +10556,6 @@
       if (yes) { const n = addCtr(s, c, '+1/+1', 1); L(s, ch.pid, `§0 arrive avec ${n} marqueur(s) +1/+1 (émeute).`, [c.key]); }
       else { c.permKw = Object.assign({}, c.permKw, { haste: true }); L(s, ch.pid, `§0 a la célérité (émeute).`, [c.key]); }
       return;
-    }
-    if (o.op === 'throwEq') { // Captain America : équipement détaché comme coût, puis l'aptitude repart avec X
-      const e = s.cards[value]; if (!e) return false;
-      e.attachedTo = null;
-      L(s, ch.pid, `§0 est détaché (coût de l’aptitude).`, [e.key]);
-      return action(s, ch.pid, { type: 'activate', id: o.id, idx: o.idx, x: (s.db[e.key] || {}).cmc || 0, force: true });
     }
     if (o.op === 'rippleCast') { // Ripple : lancer sans payer la carte révélée, sinon fond de bibliothèque
       const c = s.cards[o.id];
@@ -11726,7 +11731,8 @@
         return { ok: false, why: `Il faut ${cc0.n} marqueur(s) ${CTRL(cc0.k)} sur §0 pour cette capacité.` }; }
     if (ab.sacSelf && fgStat(s, 'CantSacrifice', { card: c, cost: true })) return { ok: false, why: '§0 ne peut pas être sacrifié(e).' };
     // « Unattach an Equipment from CARDNAME » : il faut un équipement attaché
-    if (/unattach an equipment/i.test(ab.cost || '') && !bfCards(s).some((o) => o.attachedTo === id && /\bEquipment\b/.test(info(s.db, o).type || '')))
+    // (opts.x != null : le coût a déjà été payé — l'aptitude repart après le choix de l'équipement à détacher)
+    if (/unattach an equipment/i.test(ab.cost || '') && opts.x == null && !bfCards(s).some((o) => o.attachedTo === id && /\bEquipment\b/.test(info(s.db, o).type || '')))
       return { ok: false, why: '§0 doit avoir un équipement attaché pour payer ce coût.' };
     const scm = !ab.sacSelf && ab.cost.match(/\bsacrifice (?:an?|another|one) ((?:non[a-z]+ )?(?:creature|artifact|enchantment|land|permanent|[A-Z][a-z]+))\b/i);
     if (scm && !opts.force && !bfCards(s).some((o) => o.ctrl === pid && (!/another/i.test(ab.cost) || o.id !== id) && (/^permanent$/i.test(scm[1]) || matchF(s, o, scm[1].toLowerCase())))) return { ok: false, why: `Il faut un(e) ${scm[1].toLowerCase()} à sacrifier.` };
@@ -11992,6 +11998,12 @@
         }
         const chk = activateCheck(s, pid, a.id, a.idx, a);
         if (!chk.ok) { warn(s, pid, chk.why, [c.key]); return true; }
+        // Coût « Unattach an Equipment from CARDNAME » avec PLUSIEURS équipements : le choix se fait AVANT
+        // le paiement, sinon le {N} était payé deux fois (une fois avant le choix, une fois après).
+        if (/unattach an equipment/i.test(ab.cost || '') && a.x == null) {
+          const eqs0 = bfCards(s).filter((o) => o.attachedTo === c.id && /\bEquipment\b/.test(info(s.db, o).type || ''));
+          if (eqs0.length > 1) { addPick(s, pid, `${St().cardName(s, c)} : quel équipement détacher (coût) ?`, eqs0.map((o) => o.id), { op: 'throwEq', id: c.id, idx: a.idx }, c.key, 0, eqs0.map((o) => St().cardName(s, o))); return true; }
+        }
         // Capacité « ∞ — … » (La Pierre de l'Âme, Marvel) : une fois l'aptitude activée, la carte porte ∞
         // sur le plateau (rien d'autre ne rappelait que son effet avait servi)
         if (!ab.mana && /(?:^|\n)\s*(?:\.{1,3}\s*)?∞\s*—/.test(String(info(s.db, c).text || ''))) c.inf = (s.turn && s.turn.n) || 1;
@@ -12052,7 +12064,6 @@
         if (/unattach an equipment/i.test(ab.cost || '') && a.x == null) {
           const eqs = bfCards(s).filter((o) => o.attachedTo === c.id && /\bEquipment\b/.test(info(s.db, o).type || ''));
           if (!eqs.length) { warn(s, pid, `§0 doit avoir un équipement attaché pour payer ce coût.`, [c.key]); return true; }
-          if (eqs.length > 1) { addPick(s, pid, `${St().cardName(s, c)} : quel équipement détacher (coût) ?`, eqs.map((o) => o.id), { op: 'throwEq', id: c.id, idx: a.idx }, c.key, 0, eqs.map((o) => St().cardName(s, o))); return true; }
           const e0 = eqs[0]; e0.attachedTo = null; a.x = (s.db[e0.key] || {}).cmc || 0;
           L(s, pid, `§0 est détaché (coût de l’aptitude).`, [e0.key]);
         }

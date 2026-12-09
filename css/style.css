@@ -179,7 +179,11 @@ html, body { height: 100%; margin: 0; overflow: hidden; } /* pas de barre de def
 #opponents { display: flex; gap: 2px; flex: 0 0 40%; min-height: 0; }
 #opponents:empty { display: none; }
 #myBoard { flex: 1; min-height: 0; display: flex; }
-#side { width: 300px; flex: none; display: flex; flex-direction: column; background: var(--bg2); border-left: 1px solid var(--line); }
+/* Panneau de droite : une bulle de la même famille que les plateaux (même arrondi que « passer le tour ») */
+#side { position: relative; width: 300px; flex: none; display: flex; flex-direction: column; margin: 6px 8px 6px 0;
+  border-radius: 6px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); background: var(--panelf);
+  box-shadow: inset 0 1px 0 #ffffff10, 0 3px 14px #0007; overflow: hidden; }
+.side-tabs { padding-right: 30px; }
 #preview { padding: 10px; border-bottom: 1px solid var(--line); min-height: 120px; }
 #preview .hint { color: var(--muted); text-align: center; margin-top: 40px; }
 #preview img { width: 100%; border-radius: 4.5%; display: block; }
@@ -197,10 +201,17 @@ html, body { height: 100%; margin: 0; overflow: hidden; } /* pas de barre de def
 #chatForm input { width: 100%; }
 @media (max-width: 1000px) { #side { width: 220px; } }
 /* Flèche pour replier le panneau de droite : présente aussi sur ordinateur (fine, discrète) */
-#sideToggle { display: block; flex: none; width: 16px; padding: 0; border: 0; border-left: 1px solid var(--line); border-radius: 0;
-  background: #0002; color: var(--accent); font-size: 15px; font-weight: 700; opacity: .55; cursor: pointer; }
+#sideToggle { position: absolute; top: 6px; right: 6px; z-index: 5; width: 22px; height: 22px; padding: 0; border-radius: 6px;
+  display: grid; place-items: center; background: #0006; border: 1px solid var(--line); color: var(--accent);
+  font-size: 14px; font-weight: 700; opacity: .8; cursor: pointer; }
 #sideToggle:hover { opacity: 1; background: #2a313b; }
-html.touch #sideToggle { width: 34px; border-left: 2px solid var(--accent); background: var(--bg2); font-size: 34px; opacity: 1; }
+html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1; }
+/* Panneau replié : un onglet discret sur le bord droit pour le rouvrir */
+#sideOpen { position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 700; width: 26px; height: 56px; padding: 0;
+  border-radius: 6px 0 0 6px; border: 1px solid var(--line); border-right: 0; background: #0009; color: var(--accent);
+  font-size: 18px; font-weight: 700; cursor: pointer; }
+#sideOpen:hover { background: #2a313b; }
+#sideOpen[hidden] { display: none; }
 #gamebody.side-off #side { display: none; }
 
 /* Plateau d'un joueur : une « bulle » rectangulaire aux coins arrondis, teintée de la couleur du joueur */
@@ -356,7 +367,7 @@ button.disabled { opacity: .55; }
 .card.dragging { opacity: .3; }
 
 /* Main */
-#handBar { --cw: 84px; flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 4px 10px 2px; background: #0d1410;
+#handBar { --cw: 84px; flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 4px 10px 2px; background: transparent;
   border-top: 1px solid var(--line); min-height: calc(var(--cw) * 1.396 + 22px); padding-bottom: 10px; }
 #handBar .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: none; }
 #handBar .tools button:last-child { grid-column: span 2; }

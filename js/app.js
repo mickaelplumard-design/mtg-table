@@ -1710,7 +1710,11 @@
   if (MT.Ask) MT.Ask.init($('#ask'), askContext);
   document.querySelector('.side-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-stab]'); if (b) setSideTab(b.dataset.stab); });
   setSideTab(LS.get('mt.sideTab', 'log'));
-  $('#sideToggle').onclick = (e) => { const off = $('#gamebody').classList.toggle('side-off'); e.currentTarget.textContent = off ? '‹' : '›'; };
+  // Panneau de droite : la flèche est DANS la bulle ; replié, un onglet sur le bord droit permet de rouvrir
+  const setSide = (off) => { $('#gamebody').classList.toggle('side-off', off); const o = $('#sideOpen'); if (o) o.hidden = !off; };
+  $('#sideToggle').onclick = () => setSide(true);
+  { const so = $('#sideOpen'); if (so) so.onclick = () => setSide(false); }
+  setSide($('#gamebody').classList.contains('side-off'));
   // Main : molette (y compris les molettes latérales) pour défiler, uniquement si les cartes débordent
   (function () {
     const hc = document.getElementById('handCards');

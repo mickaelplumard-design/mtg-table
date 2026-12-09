@@ -7242,5 +7242,36 @@ t('Coût d’activation d’un cachet : impossible pour une capacité à coût 1
   return mk(true) ? true : 'avec un terrain, l’équipement {2} n’a pas pu être payé';
 });
 
+// Captain America — Throw : {3} + détacher un équipement, puis blessures = valeur de mana, réparties.
+// Deux équipements attachés : le jeu doit demander lequel détacher, payer UNE fois, puis demander la répartition.
+t('Captain America : Throw paie une fois et demande la répartition des blessures', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const cap = H.add(s, 'A', k('Captain America, First Avenger'), 'battlefield');
+  const e1 = H.add(s, 'A', k('Darksteel Plate'), 'battlefield');
+  const e2 = H.add(s, 'A', k('Paradise Mantle'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Mountain'), 'battlefield');
+  s.cards[e1].attachedTo = cap; s.cards[e2].attachedTo = cap;
+  H.act(s, 'A', { type: 'activate', id: cap, idx: 0 });
+  const pick1 = (s.choices || []).find((c) => c.op && c.op.op === 'throwEq');
+  if (!pick1) return 'le jeu ne demande pas quel équipement détacher';
+  const bfA = () => s.players.A.zones.battlefield.map((id) => s.cards[id]).filter(Boolean);
+  let tapped = bfA().filter((c) => c.tapped).length;
+  if (tapped) return `le coût a été payé avant le choix (${tapped} permanent(s) engagé(s))`;
+  H.act(s, 'A', { type: 'choose', cid: pick1.cid, value: e1 });
+  if (s.cards[e1].attachedTo) return 'l’équipement choisi n’a pas été détaché';
+  tapped = bfA().filter((c) => c.tapped).length;
+  if (tapped !== 3) return `coût payé ${tapped} fois au lieu d’une (3 terrains attendus)`;
+  if (!s.stack.length) return 'l’aptitude n’est pas allée sur la pile';
+  H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' });
+  const mul = (s.choices || []).find((c) => c.kind === 'multi' && c.op && c.op.op === 'divideAny');
+  if (!mul) return 'la répartition des blessures n’est pas proposée';
+  H.act(s, 'A', { type: 'choose', cid: mul.cid, values: [bear] });
+  const amt = (s.choices || []).find((c) => c.kind === 'pick' && c.op && c.op.op === 'divideAmt');
+  if (!amt) return 'le montant par cible n’est pas demandé';
+  H.act(s, 'A', { type: 'choose', cid: amt.cid, value: '3' });
+  return (s.cards[bear].damage === 3) ? true : 'blessures appliquées : ' + s.cards[bear].damage;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
