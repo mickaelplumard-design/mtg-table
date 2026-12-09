@@ -638,3 +638,14 @@ h1.brand img { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 3px 
 .revc { margin: 0; text-align: center; }
 .revc img { width: 200px; max-width: 44vw; border-radius: 9px; box-shadow: 0 6px 24px #000a; }
 .revc figcaption { font-size: 12px; color: var(--muted); margin-top: 6px; max-width: 200px; }
+
+/* Onglets du panneau droit : 4 onglets + le bouton replier, sur toute la largeur, sans contour au-dessus */
+#side { border-top: 0; }
+#side .side-tabs { display: flex; flex: none; align-items: flex-end; gap: 2px; padding: 0; margin: 0 -1px; border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent); }
+#side .side-tabs > button { flex: 1 1 0; min-width: 0; border-radius: 8px 8px 0 0; border: 1px solid transparent; border-bottom: 0; background: #ffffff0a; padding: 7px 0 6px; color: var(--muted); position: relative; }
+#side .side-tabs > button:first-child { border-top-left-radius: 6px; }
+#side .side-tabs > button:hover { background: #ffffff12; }
+#side .side-tabs > button.on { color: var(--accent); background: var(--panelf); border-color: color-mix(in srgb, var(--line) 75%, transparent); margin-bottom: -1px; padding-bottom: 7px; z-index: 2; box-shadow: 0 -2px 8px #0006; }
+#sideToggle { position: static; flex: 0 0 34px; width: auto; height: auto; top: auto; right: auto; padding: 7px 0 6px; border-radius: 8px 8px 0 0; opacity: .8; font-size: 15px; line-height: 1; }
+#sideToggle:hover { opacity: 1; background: #ffffff12; }
+html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9; }
