@@ -724,8 +724,8 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #importPanel .import-head textarea, #importPanel .import-head input { height: 34px; min-height: 34px; padding: 6px 10px; line-height: 20px; }
 #importPanel .panel-head.import-head { justify-content: flex-start; gap: 8px; flex-wrap: nowrap; margin: 0; }
 #importPanel .import-head h3 { flex: none; white-space: nowrap; margin: 0; font-size: 15px; }
-#importPanel .import-head #deckCmd { flex: 1 1 46%; }
-#importPanel .import-head #deckName { flex: 1 1 30%; }
+#importPanel .import-head #deckCmd { flex: 1 1 38%; }
+#importPanel .import-head #deckName { flex: 1 1 36%; }
 #importPanel .import-head .primary { flex: none; }
 #importPanel #deckCmd { white-space: pre; overflow-x: auto; overflow-y: hidden; resize: none; scrollbar-width: none; }
 #importPanel #deckCmd::-webkit-scrollbar { display: none; height: 0; }
