@@ -626,6 +626,15 @@
 
   // ---------- Salon ----------
   function renderRoom() {
+    // Le salon prend la couleur du joueur : bordures de sélection, onglets, boutons (importer, lancer, lancer la partie…)
+    {
+      const roomEl = $('#room'); const meP = V && V.players && V.players[PID];
+      if (roomEl) {
+        const col = meP && meP.color ? String(meP.color) : '';
+        if (col) { roomEl.style.setProperty('--accent', col); roomEl.classList.add('own-color'); }
+        else { roomEl.style.removeProperty('--accent'); roomEl.classList.remove('own-color'); }
+      }
+    }
     try { syncNoRoom(); } catch (e) { /* avant init */ }
     try { const rm = $('#roomMe'); if (rm) rm.textContent = pubN(LS.get('mt.name', '') || (me() && me().name) || ''); } catch (e) { /* ignore */ }
     $('#roomCode').textContent = net.code;
