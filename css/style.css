@@ -688,3 +688,15 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #noRoom .home-pane p { font-size: 12.5px; }
 #roomsBox h3 { display: flex; align-items: center; justify-content: space-between; }
 #roomsBox .rooms-list { max-height: 220px; overflow: auto; }
+
+/* Bibliothèque : vignette ronde du commandant (remplace l'ancien liseré pleine largeur) */
+.deck-list li { position: relative; }
+.deck-list li .dcmd { flex: 0 0 36px; width: 36px; height: 36px; padding: 0; border-radius: 50%; overflow: hidden;
+  border: 1px solid #ffffff24; background: #0007; display: grid; place-items: center; cursor: zoom-in; }
+.deck-list li .dcmd img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transform: scale(1.32); display: block; }
+.deck-list li .dcmd.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.deck-list li .dcmd.none { cursor: default; font-size: 15px; color: var(--muted); }
+.deck-list li .dcmd:disabled { opacity: 1; }
+.deck-list li.sel { outline: 0; }
+.artbig { margin: 0; display: grid; place-items: center; }
+.artbig img { display: block; width: min(74vw, 380px); border-radius: 4.5%; box-shadow: 0 10px 34px #0009; }

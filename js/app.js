@@ -604,9 +604,16 @@
       const mine = Lib.canEdit(d, myName);
       const cmds = d.cards.filter((e) => e.cmd).map((e) => (d.db[e.key] || {}).nameFr || (d.db[e.key] || {}).name).filter(Boolean);
       const cmdTxt = cmds.length ? '' : (d.count >= 90 || (V && V.cmdMode) ? ' · <span class="warn">⚠ pas de commandant</span>' : '');
-      return `<li class="${d.id === sel ? 'sel' : ''} ${inUse[d.id] ? 'inuse' : ''}" data-deck="${esc(d.id)}">
+      const cmdE = (d.cards || []).find((e) => e.cmd);
+      const cmdC = cmdE ? ((d.db || {})[cmdE.key] || {}) : {};
+      const art = cmdC.img || '';
+      const cmdName = cmdC.nameFr || cmdC.name || '';
+      const thumb = `<button type="button" class="dcmd${art ? '' : ' none'}${d.id === sel ? ' on' : ''}" ${art ? `data-art-of="${esc(d.id)}"` : 'disabled'}
+        title="${esc(art ? 'Voir l’illustration : ' + cmdName : 'Pas de commandant')}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</button>`;
+      return `<li class="${inUse[d.id] ? 'inuse' : ''}" data-deck="${esc(d.id)}">
+        ${thumb}
         <span class="grow"><b>${esc(d.name)}</b>${statsHTML(d.id)} <span class="by">par <b>${esc(pubN(d.author) || '?')}</b>${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
-        <button class="small ${d.id === sel ? 'primary' : ''}" data-pick="${d.id}">${d.id === sel ? 'Choisi ✓' : 'Choisir'}</button>
+        <button class="small" data-pick="${d.id}">Choisir</button>
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
         ${d.stub ? '' : `<button class="small ghost" data-gaps="${d.id}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>`}
         ${mine ? `<button class="small ghost" data-del="${d.id}" title="Supprimer (pour tout le monde)">🗑</button>` : ''}</li>`;
@@ -661,7 +668,13 @@
     }
   }
   $('#deckList').onclick = async (e) => {
-    const pick = e.target.closest('[data-pick]'), del = e.target.closest('[data-del]'), view = e.target.closest('[data-view]'), cp = e.target.closest('[data-cmdpick]'), gp = e.target.closest('[data-gaps]');
+    const pick = e.target.closest('[data-pick]'), del = e.target.closest('[data-del]'), view = e.target.closest('[data-view]'), cp = e.target.closest('[data-cmdpick]'), gp = e.target.closest('[data-gaps]'), artOf = e.target.closest('[data-art-of]');
+    if (artOf) {
+      const d = MT.Lib.get(artOf.dataset.artOf) || {};
+      const e2 = (d.cards || []).find((x) => x.cmd); const c2 = e2 ? ((d.db || {})[e2.key] || {}) : {};
+      if (c2.img) openModal({ type: 'art', src: c2.img, name: c2.nameFr || c2.name || '' });
+      return;
+    }
     if (gp) {
       const d = await fullDeck(MT.Lib.get(gp.dataset.gaps)); if (!d) return;
       if (!MT.Rules || !MT.Rules.coverage) { toast('Le moteur n’est pas encore chargé.'); return; }
@@ -3567,6 +3580,10 @@
       if (!ks.length) { closeModal(); return; }
       box.innerHTML = `<div class="mh"><h3>👁 Carte révélée</h3><button data-close class="primary">Fermer</button></div>
         <div class="mb"><div class="revrow">${ks.map((k) => `<figure class="revc"><img src="${esc((DB[k] || {}).img || '')}" alt=""><figcaption>${esc(cname(k))}</figcaption></figure>`).join('')}</div></div>`;
+      return;
+    } else if (modal.type === 'art') {
+      box.innerHTML = `<div class="mh"><h3>${esc(modal.name || 'Commandant')}</h3><button data-close class="primary">Fermer</button></div>
+        <div class="mb"><figure class="revc artbig"><img src="${esc(modal.src)}" alt=""></figure></div>`;
       return;
     } else if (modal.type === 'pay') {
       const c = V.cards[modal.id]; const d = c && DB[c.key];
