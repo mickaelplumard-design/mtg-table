@@ -231,7 +231,8 @@
     }
   }
   function homeTab(t) {
-    // sans pseudo enregistré, l'onglet decks affiche d'abord le champ pseudo
+    // Pas de bibliothèque sans pseudo : on valide le pseudo avant d'ouvrir les decks
+    if (t === 'decks' && !getName()) { if (!nameInput.value.trim()) t = 'create'; else return; }
     document.querySelectorAll('[data-htab]').forEach((b) => { const on = b.dataset.htab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     document.querySelectorAll('[data-hpane]').forEach((p) => { p.hidden = p.dataset.hpane !== t; });
     moveDeckPanel(t === 'decks');
@@ -242,9 +243,24 @@
     if (b.dataset.htab === 'join' && nameInput.value.trim()) $('#codeInput').focus();
   }));
   homeTab(qs.get('join') ? 'join' : LS.get('mt.homeTab', 'create'));
+  // Le pseudo est enregistré dès qu'il est saisi (et validé) : les decks, les stats et l'édition s'y rattachent
+  function saveName(quiet) {
+    const n = nameInput.value.trim();
+    if (n.length < 2) { if (!quiet) { $('#homeStatus').textContent = 'Choisis un pseudo d’au moins 2 caractères.'; $('#homeStatus').className = 'status warn'; } return false; }
+    const old = LS.get('mt.name', '');
+    LS.set('mt.name', n);
+    $('#homeStatus').textContent = `Pseudo enregistré : ${pubN(n)} ✓`;
+    $('#homeStatus').className = 'status ok';
+    if (!quiet && old !== n) { try { renderDeckList(); } catch (e) { /* pas de liste ouverte */ } }
+    return true;
+  }
+  nameInput.addEventListener('blur', () => { if (nameInput.value.trim()) saveName(true); });
+  nameInput.addEventListener('change', () => { if (nameInput.value.trim()) saveName(true); });
+  nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { if (saveName()) { const tb = document.querySelector('[data-htab].on'); if (tb) tb.focus(); } } });
   function getName() {
     const n = nameInput.value.trim();
-    if (!n) { $('#homeStatus').textContent = 'Choisis d’abord un pseudo.'; nameInput.focus(); return null; }
+    if (!n) { $('#homeStatus').textContent = 'Choisis d’abord un pseudo.'; $('#homeStatus').className = 'status warn'; nameInput.focus(); return null; }
+    if (n.length < 2) { $('#homeStatus').textContent = 'Choisis un pseudo d’au moins 2 caractères.'; $('#homeStatus').className = 'status warn'; nameInput.focus(); return null; }
     LS.set('mt.name', n); return pubN(n);
   }
   // « (admin) » reste dans le pseudo enregistré (droits d'édition) mais n'est jamais montré aux autres
