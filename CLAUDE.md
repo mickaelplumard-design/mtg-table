@@ -13,8 +13,9 @@ Il peut exister plusieurs clones (VPS d'Hermès, PC de Mickaël) ; c'est le dép
 - **Après avoir travaillé** : `node tests/fix-tests.js` doit afficher `350 OK, 0 échec(s)` (le chiffre monte à chaque lot),
   puis `git commit` + `git push`. Un `push` sur `main` **met le site en ligne immédiatement** (GitHub Pages, ~1 min).
 - Pour une modification risquée du moteur : branche dédiée (`claude/<sujet>`) et PR, pas de push direct sur `main`.
-- **Ne jamais lancer `deploy.ps1`** : le dossier Windows `H:\Mon Drive\MTG\mtg-table` était figé au lot 39 et le script
-  remplace tout le contenu du dépôt (perte de `tests/`, `js/bot.js`, des 400+ commits). La mise en ligne se fait par `git push`.
+- **Ne jamais relancer `deploy.ps1`** : cet ancien script (il vivait dans le dossier Drive `H:\\Mon Drive\\MTG\\mtg-table`)
+  remplaçait tout le contenu du dépôt (perte de `tests/`, `js/bot.js`, des commits). Il n'existe plus et son dossier est
+  abandonné : le dépôt de travail est **`C:\\dev\\mtg-table`**. La mise en ligne se fait par `git push`.
 
 ### Qui touche quoi (pour éviter les collisions)
 - **Hermès** : `js/rules.js`, `js/state.js`, `tests/fix-tests.js` (moteur et tests de comportement) — un lot = un thème = un commit.
@@ -93,7 +94,8 @@ Le compteur de lots est tenu par Hermès (dernier en date : **lot 86**). Un nouv
 - Vérif. syntaxe : `new Function(texte)` sur chaque fichier JS modifié.
 
 ## Mettre en ligne (GitHub Pages)
-`$u=[Environment]::GetEnvironmentVariable('GITHUB_TOKEN','User'); if ($u) { $env:GITHUB_TOKEN=$u; powershell -NoProfile -ExecutionPolicy Bypass -File "H:\Mon Drive\MTG\mtg-table\deploy.ps1" }`
+`git push origin main` (depuis `C:\\dev\\mtg-table`). GitHub Pages publie en une minute : vérifier ensuite que la page en
+ligne référence la nouvelle version (`app.js?v=AAAA.MM.JJ-NNN` dans `index.html`).
 Ne jamais demander ni utiliser un jeton collé dans la conversation.
 
 ## Économie de tokens
