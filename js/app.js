@@ -12,7 +12,7 @@
   const setPid = (id) => { PID = id; sessionStorage.setItem('mt.pid', id); };
 
   let net = null, V = null, DB = {}, modal = null, hoverId = null, lastLogSeq = -1, autoDeckSent = false, artsSent = false;
-  MT.Lib.load().then(() => { MT.Community.watch(); MT.Community.sync(); setInterval(() => MT.Community.sync(), 5 * 60000); forgeAll(); });
+  MT.Lib.load().then(() => { try { renderDeckList(); } catch (e) { /* écran pas prêt */ } MT.Community.watch(); MT.Community.sync(); setInterval(() => MT.Community.sync(), 5 * 60000); forgeAll(); });
   // Decks déjà enregistrés : on ajoute en arrière-plan les scripts Forge qui manquent (sans changer la version du deck).
   async function forgeAll() {
     for (const d of MT.Lib.all()) {
@@ -272,7 +272,7 @@
   }
   nameInput.addEventListener('blur', () => { if (nameInput.value.trim()) saveName(true); });
   nameInput.addEventListener('change', () => { if (nameInput.value.trim()) saveName(true); });
-  nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { if (saveName()) { const tb = document.querySelector('[data-htab].on'); if (tb) tb.focus(); } } });
+  nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enterRoomScreen(); } });
   function getName() {
     const n = nameInput.value.trim();
     if (!n) { $('#homeStatus').textContent = 'Choisis d’abord un pseudo.'; $('#homeStatus').className = 'status warn'; nameInput.focus(); return null; }
@@ -555,12 +555,15 @@
     renderDeckList();
   }
   const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  function renderDeckList() {
+  function renderDeckList() { try { renderDeckList_(...arguments); } catch (e) { console.error('deckList', e); try { const dl = $('#deckList'); if (dl) dl.innerHTML = `<li class="muted">Erreur d’affichage de la liste : ${esc(e && e.message || e)}</li>`; } catch (e2) { /* ignore */ } } }
+  function renderDeckList_() {
     const Lib = MT.Lib; const all = Lib.all(); const myUid = Lib.uid();
+    try { const dc = $('#deckCount'); if (dc) dc.textContent = `(${all.length})`; } catch (e) { /* ignore */ }
     const sel = LS.get('mt.selDeck', null);
     const q = norm($('#deckSearch').value.trim());
     // Filtre : mes decks (créés ici ou avec mon pseudo) / tous / decks d'un joueur
-    const myName = LS.get('mt.name', '') || (me() && me().name) || '';
+    // « (admin) » ne fait pas partie du pseudo : les decks de « Micka (admin) » restent les decks de Micka
+    const myName = pubN(LS.get('mt.name', '') || (me() && me().name) || '');
     const isMine = (d) => Lib.owns(d, myName);
     const authors = [...new Map(all.filter((d) => d.author && !isMine(d)).map((d) => [norm(pubN(d.author)), pubN(d.author)])).values()].sort((a, b) => norm(a).localeCompare(norm(b)));
     const selEl = $('#deckWho'); const prevWho = selEl.value || LS.get('mt.deckWho', 'mine');
@@ -570,7 +573,7 @@
     const inUse = {}; if (V) for (const pid of V.order) { const p = V.players[pid]; if (p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push(p.name); }
     const list = all.filter((d) => (who === 'all' || (who === 'mine' ? isMine(d) : norm(pubN(d.author)) === who.slice(2))) && (!q || norm(d.name).includes(q) || norm(d.author).includes(q)))
       .sort((a, b) => (b.id === sel) - (a.id === sel) || isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
-    $('#deckCount').textContent = `(${all.length})`;
+
     // 🎲 Deck au hasard parmi ceux du filtre choisi (Mes decks, Tous, Decks de …)
     if (!$('#deckRand')) {
       const b = document.createElement('button'); b.id = 'deckRand'; b.className = 'small ghost'; b.type = 'button';
