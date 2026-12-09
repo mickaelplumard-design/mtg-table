@@ -362,7 +362,7 @@
     if (j) { $('#codeInput').value = j.dataset.rjoin; joinRoom(j.dataset.rjoin, false); }
     else if (sp) joinRoom(sp.dataset.rspec, true);
   };
-  $('#roomsRefresh').onclick = () => refreshRooms();
+  { const rr = $('#roomsRefresh'); if (rr) rr.onclick = () => refreshRooms(); }
   refreshRooms(); roomsTimer = setInterval(refreshRooms, 20000);
   $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBtn').click(); });
 
@@ -429,7 +429,8 @@
       `<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="small ghost" data-pstats-reset>Réinitialiser</button></div></div>`;
   }
   // ---------- Mode solo (test) : l'hôte joue aussi un 2ᵉ joueur depuis le même ordinateur ----------
-  const soloOn = () => !!(net && net.isHost && net.localPids && net.localPids().length > 1);
+  // Déclaration (hissée) : renderRoom() peut être appelé pendant l'initialisation, avant cette ligne
+  function soloOn() { return !!(net && net.isHost && net.localPids && net.localPids().length > 1); }
   function whoActs() {
     if (!V) return null;
     if (V.roll && !V.roll.done) { const n = (V.roll.need || []).find((q) => (V.roll.vals || {})[q] == null); if (n) return n; if (V.roll.chooser) return V.roll.chooser; }
@@ -554,7 +555,8 @@
     } else hc.innerHTML = net && net.spectator ? '<span class="spec-badge">👁 Tu regardes en spectateur</span> <span class="muted">La partie n’a pas encore commencé.</span>' : '<span class="muted">En attente du lancement par l’hôte…</span>';
     renderDeckList();
   }
-  const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  // Déclaration (hissée) : renderDeckList() tourne dès le chargement, avant cette ligne
+  function norm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
   function renderDeckList() { try { renderDeckList_(...arguments); } catch (e) { console.error('deckList', e); try { const dl = $('#deckList'); if (dl) dl.innerHTML = `<li class="muted">Erreur d’affichage de la liste : ${esc(e && e.message || e)}</li>`; } catch (e2) { /* ignore */ } } }
   function renderDeckList_() {
     const Lib = MT.Lib; const all = Lib.all(); const myUid = Lib.uid();
