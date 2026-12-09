@@ -938,7 +938,7 @@
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && R().handAlts) {
       try { lifeAlt = (R().handAlts(shim(), PID, c) || []).find((h) => h && h.ok && (h.life || 0) > 0 && !h.morph && !h.pick) || null; } catch (e) { lifeAlt = null; }
     }
-    if ((where === 'hand' || where === 'pile') && d && d.cost) {
+    if ((where === 'hand' || where === 'pile' || where === 'grid') && d && d.cost) {
       const ec = effCost(d.cost);
       costb = `<span class="costbadge" title="${ec !== d.cost ? 'Coût réel ' + esc(ec) + ' (imprimé ' + esc(d.cost) + ')' : 'Coût ' + esc(d.cost)}${lifeAlt ? ' — ou ' + lifeAlt.life + ' PV' : ''}">${costDots(ec)}${lifeAlt ? `<span class="altpv" title="Ou payer ${lifeAlt.life} points de vie">/${lifeAlt.life} PV</span>` : ''}</span>`;
       tag += costb;

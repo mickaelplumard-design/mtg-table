@@ -5885,6 +5885,29 @@
     }
 
     const P = [
+      // Windstorm : « CARDNAME deals X damage to each creature with flying. »
+      [/^(?:CARDNAME )?deals? (X|NW) damage to each creature with flying$/, (m) => {
+        const n = /^x$/i.test(String(m[1] || '')) ? (it.x || 0) : N(m[1], it);
+        for (const c of creaturesOf()) if (kwOf(s, c).flying) dealDamage(s, src, ctrl, { id: c.id }, n);
+      }],
+      // Magmaquake : « … to each creature without flying and each planeswalker. »
+      [/^(?:CARDNAME )?deals? (X|NW) damage to each creature without flying and each planeswalker$/, (m) => {
+        const n = /^x$/i.test(String(m[1] || '')) ? (it.x || 0) : N(m[1], it);
+        for (const c of bfCards(s)) {
+          if (isCreature(s.db, c) ? !kwOf(s, c).flying : isType(s.db, c, 'Planeswalker')) dealDamage(s, src, ctrl, { id: c.id }, n);
+        }
+      }],
+      // Breath Weapon : « CARDNAME deals 2 damage to each non-Dragon creature. »
+      [/^(?:CARDNAME )?deals? (X|NW) damage to each non-([A-Za-z]+) creature$/, (m) => {
+        const n = /^x$/i.test(String(m[1] || '')) ? (it.x || 0) : N(m[1], it);
+        const keep = m[m.length - 1]; // NW est développé en groupe capturant : le type est le DERNIER groupe
+        for (const c of creaturesOf()) if (!isType(s.db, c, keep)) dealDamage(s, src, ctrl, { id: c.id }, n);
+      }],
+      // Fulminous Forte : « … 1 damage to each creature and planeswalker your opponents control. »
+      [/^(?:CARDNAME )?deals? (X|NW) damage to each creature and planeswalker your opponents control$/, (m) => {
+        const n = /^x$/i.test(String(m[1] || '')) ? (it.x || 0) : N(m[1], it);
+        for (const c of bfCards(s)) if (c.ctrl !== ctrl && (isCreature(s.db, c) || isType(s.db, c, 'Planeswalker'))) dealDamage(s, src, ctrl, { id: c.id }, n);
+      }],
       [/^its controller gains NW life$/, (m) => { if (!lastC) return false; gainLife(s, lastC.ctrl, N(m[1], it)); }],
       // Décalage de réalité : « Its controller manifests the top card of their library. »
       [/^its controller manifests the top card of (?:their|his or her) library$/, () => {
@@ -8565,6 +8588,10 @@
         // « … damage to each creature and each player » (Crypt Rats) : ne pas couper à « and each »,
         // sinon la phrase se scinde en deux moitiés qu'aucun motif ne reconnaît
         .replace(/damage to each creature and each player/gi, 'damage to each creature AND_each player')
+        // « … to each creature without flying and each planeswalker » (Magmaquake), « … to each creature and
+        // planeswalker your opponents control » (Fulminous Forte) : ne pas scinder en deux moitiés inconnues
+        .replace(/damage to each creature without flying and each planeswalker/gi, 'damage to each creature without flying AND_each planeswalker')
+        .replace(/damage to each creature and planeswalker/gi, 'damage to each creature AND_planeswalker')
         .replace(/, can attack as though it didn't have defender, and assigns/gi, ', can attack as though it didn\'t have defender, AND_assigns').replace(/^you may /i, '').replace(/^if you do, /i, '').split(/,? and (?=(?:you |each |target |CARDNAME |it |add |amass |choose |connive |counter |destroy |detain |distribute |discard |draw |exile |explore |fight |gain |goad |incubate |investigate |lose |manifest |mill |proliferate |put |regenerate |return |reveal |roll |sacrifice |scry |shuffle |surveil |suspect |tap |transform |untap |venture ))|,? then /i);
       let prevVerb = null, prevSubj = null, restTxt = null;
       for (let ci = 0; ci < clauses.length; ci++) {

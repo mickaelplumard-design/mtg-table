@@ -7086,5 +7086,41 @@ t('Ad Nauseam : biblioth\u00e8que vide, la r\u00e9p\u00e9tition s\'arr\u00eate (
   return s.players.A.life === 14 ? true : `PV ${s.players.A.life} au lieu de 14 (trois cartes de valeur 2)`;
 });
 
+t('Windstorm : X blessures aux créatures avec le vol seulement', () => {
+  const db2 = Object.assign({}, db, { 'x:windstorm': { key: 'x:windstorm', name: 'Windstorm', type: 'Instant', text: 'Windstorm deals X damage to each creature with flying.', cost: '{3}{G}', cmc: 4 } });
+  const s = H.game(db2); s.phase = 'game';
+  const flyer = H.add(s, 'A', k('Drumbellower'), 'battlefield');
+  const ground = H.add(s, 'B', k('Axgard Cavalry'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: 'x:windstorm', x: 3, targets: [] }, 'deals X damage to each creature with flying.', null);
+  const f = s.cards[flyer].damage || 0, g = s.cards[ground].damage || 0;
+  if (f !== 3) return 'créature volante : ' + f + ' blessure(s) au lieu de 3';
+  return g === 0 ? true : 'créature sans le vol touchée : ' + g;
+});
+
+t('Magmaquake : X blessures aux créatures sans le vol et aux planeswalkers', () => {
+  const db2 = Object.assign({}, db, { 'x:magmaquake': { key: 'x:magmaquake', name: 'Magmaquake', type: 'Instant', text: 'Magmaquake deals X damage to each creature without flying and each planeswalker.', cost: '{X}{R}{R}', cmc: 2 } });
+  const s = H.game(db2); s.phase = 'game';
+  const ground = H.add(s, 'A', k('Axgard Cavalry'), 'battlefield');
+  const flyer = H.add(s, 'A', k('Drumbellower'), 'battlefield');
+  const pw = H.add(s, 'B', k('Jace Beleren'), 'battlefield');
+  s.cards[pw].counters['loyauté'] = 5; const loy0 = 5;
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: 'x:magmaquake', x: 2, targets: [] }, 'deals X damage to each creature without flying and each planeswalker.', null);
+  if ((s.cards[ground].damage || 0) !== 2) return 'créature sans le vol : ' + (s.cards[ground].damage || 0) + ' au lieu de 2';
+  if ((s.cards[flyer].damage || 0) !== 0) return 'créature volante touchée';
+  const loy = s.cards[pw].counters['loyauté'] || 0;
+  return loy === loy0 - 2 ? true : 'planeswalker : loyauté ' + loy + ' au lieu de ' + (loy0 - 2);
+});
+
+t('Breath Weapon : 2 blessures à chaque créature non-Dragon', () => {
+  const db2 = Object.assign({}, db, { 'x:breath': { key: 'x:breath', name: 'Breath Weapon', type: 'Instant', text: 'Breath Weapon deals 2 damage to each non-Dragon creature.', cost: '{2}{R}', cmc: 3 } });
+  const s = H.game(db2); s.phase = 'game';
+  const dragon = H.add(s, 'A', k('Astral Dragon'), 'battlefield');
+  void 0;
+  const ground = H.add(s, 'B', k('Axgard Cavalry'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: 'x:breath', x: 0, targets: [] }, 'deals 2 damage to each non-Dragon creature.', null);
+  if ((s.cards[ground].damage || 0) !== 2) return 'non-Dragon : ' + (s.cards[ground].damage || 0) + ' au lieu de 2';
+  return (s.cards[dragon].damage || 0) === 0 ? true : 'Dragon touché : ' + s.cards[dragon].damage;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
