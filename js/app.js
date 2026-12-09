@@ -291,7 +291,40 @@
     homeTab(b.dataset.htab);
     if (b.dataset.htab === 'join' && nameInput.value.trim()) $('#codeInput').focus();
   }));
+  // Couleur retenue pour un pseudo (comparaison insensible à la casse et aux espaces)
+  function colorMemo(name) {
+    if (!name) return '';
+    const m = LS.get('mt.colors', {}) || {};
+    if (m[name]) return m[name];
+    const k = norm(name);
+    for (const key of Object.keys(m)) if (norm(key) === k) return m[key];
+    return '';
+  }
+  function rememberColor(name, col) {
+    if (!name || !col) return;
+    const m = LS.get('mt.colors', {}) || {}; m[name] = col;
+    LS.set('mt.colors', m); LS.set('mt.accent', col);
+  }
   homeTab(qs.get('join') ? 'join' : 'create');
+
+  // Choix de la couleur dès l'écran du pseudo (elle colore aussi cette page)
+  const HOME_COLORS = ['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'];
+  function refreshHomeColors() {
+    const box = $('#homeColors'); if (!box) return;
+    const nm = (($('#nameInput') || {}).value || LS.get('mt.name', '') || '').trim();
+    const cur = colorMemo(nm) || '';
+    box.innerHTML = HOME_COLORS.map((c) => `<button type="button" class="sw${c === cur ? ' on' : ''}" data-hcol="${c}" title="Choisir cette couleur" style="--c:${c}"></button>`).join('');
+    const he = $('#home');
+    if (he) { if (cur) he.style.setProperty('--accent', cur); else he.style.removeProperty('--accent'); }
+  }
+  { const hc = $('#homeColors'); if (hc) hc.onclick = (e) => {
+      const b = e.target.closest('[data-hcol]'); if (!b) return;
+      const nm = (($('#nameInput') || {}).value || '').trim();
+      if (nm.length < 2) { toast('Écris ton pseudo d’abord.'); return; }
+      LS.set('mt.name', nm); rememberColor(nm, b.dataset.hcol); refreshHomeColors();
+    }; }
+  { const ni = $('#nameInput'); if (ni) ni.addEventListener('input', () => refreshHomeColors()); }
+  refreshHomeColors();
   // Pas de salle tout de suite : on entre dans le salon, où l'on crée la salle ou rejoint par code
   function syncNoRoom() {
     const box = $('#noRoom'); if (!box) return;
@@ -695,7 +728,7 @@
   const NAME_COLORS = ['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'];
   function nameColor(name) {
     const inRoom = playerColor(name); if (inRoom) return inRoom;
-    const memo = (LS.get('mt.colors', {}) || {})[name]; if (memo) return memo;
+    const memo = colorMemo(name); if (memo) return memo;
     return ''; // pas de couleur inventée : un nom sans couleur choisie reste neutre
   }
   function playerColor(name) {
@@ -714,13 +747,13 @@
       if (roomEl) {
         // La couleur retenue pour ce pseudo passe avant celle de l'état (et s'applique dès l'écran créer/rejoindre)
         const myName = (meP && meP.name) || LS.get('mt.name', '') || '';
-        const memoCol = myName ? ((LS.get('mt.colors', {}) || {})[myName] || '') : '';
+        const memoCol = colorMemo(myName);
         const col = memoCol || (meP && meP.color ? String(meP.color) : '');
         // Couleur retenue pour ce pseudo : on la remet à l'arrivée (réessayé tant que l'état ne l'a pas prise)
         if (meP && meP.name && ownPid === PID && V.phase !== 'game') {
           const key = ((net && net.code) || '') + '|' + meP.name;
           if (colorAppliedFor !== key) {
-            const want = (LS.get('mt.colors', {}) || {})[meP.name];
+            const want = colorMemo(meP.name);
             const has = String(meP.color || '').toLowerCase();
             if (!want || has === want || (colorTries[key] || 0) >= 4) colorAppliedFor = key;
             else { colorTries[key] = (colorTries[key] || 0) + 1; act({ type: 'setColor', color: want }); }
@@ -747,15 +780,23 @@
       const p = V.players[pid];
       return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}"><span class="dot" style="background:${p.color}"></span>
         <span class="grow"><b${pid === PID ? '' : ` style="color:${esc(p.color || 'inherit')}"`}>${esc(p.name)}</b>${pid === V.order[0] ? ' <span class="muted">(hôte)</span>' : ''}</span>
-        ${(pid === PID || (net && net.localPids && net.localPids().includes(pid))) ? `<span class="colpick" title="Choisir ${pid === PID ? 'ta' : 'la'} couleur">${['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'].map((c) => `<button class="sw ${c === String(p.color || '').toLowerCase() ? 'on' : ''}" data-col="${c}" style="--c:${c}" title="Couleur ${c}"></button>`).join('')}</span>` : ''}
-        <span class="muted" ${p.deck ? `data-pdeck="${esc(pid)}"` : ''}>${p.deck ? '🃏 ' + esc(p.deck.name) + (p.deck.author ? ' par ' + esc(pubN(p.deck.author)) : '') + (V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : '') : 'pas encore de deck'}</span></li>`;
+        ${p.deck ? (() => {
+          const lib = p.deck.id ? MT.Lib.get(p.deck.id) : null;
+          const cards = (lib && lib.cards && lib.cards.length ? lib.cards : (p.deck.cards || []));
+          const ce = cards.find((x) => x.cmd);
+          const cc = ce ? (DB[ce.key] || (V.db || {})[ce.key] || (lib && lib.db && lib.db[ce.key]) || {}) : {};
+          const art = cc.img || '';
+          return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" title="${esc(art ? 'Survoler pour voir le commandant : ' + (cc.nameFr || cc.name || '') : 'Pas de commandant')}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</span>
+            <span class="pinfo muted">${esc(p.deck.name)}${p.deck.author ? ' par ' + esc(pubN(p.deck.author)) : ''}${V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : ''}</span></span>`;
+        })() : '<span class="muted">pas encore de deck</span>'}
+        ${(pid === PID || (net && net.localPids && net.localPids().includes(pid))) ? `<span class="colpick" title="Choisir ${pid === PID ? 'ta' : 'la'} couleur">${['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'].map((c) => `<button class="sw ${c === String(p.color || '').toLowerCase() ? 'on' : ''}" data-col="${c}" style="--c:${c}" title="Couleur ${c}"></button>`).join('')}</span>` : ''}</li>`;
     }).join('');
     const plist = $('#playerList');
     if (plist) plist.onclick = (e) => {
       const sw = e.target.closest('[data-col]'); if (!sw) return;
       const p = me(); const col = sw.dataset.col;
       act({ type: 'setColor', color: col });
-      if (p && p.name) { const m = LS.get('mt.colors', {}) || {}; m[p.name] = col; LS.set('mt.colors', m); } // retenu pour les prochaines sessions
+      if (p && p.name) rememberColor(p.name, col); // retenu pour les prochaines sessions
     };
     const hc = $('#hostControls');
     if (isHost()) {

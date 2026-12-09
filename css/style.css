@@ -870,3 +870,27 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #statsBox > h3 { margin-bottom: 8px; }
 #statsBox #statsSum { margin-left: 2px; }
 #noRoom { margin-bottom: 8px; }
+
+/* Sélecteur de couleur sur l'écran du pseudo */
+#homeColors.home-colpick { display: flex; justify-content: center; gap: 7px; margin: 2px 0 4px; }
+#homeColors.home-colpick .sw { width: 22px; height: 22px; }
+#home #homeColors .sw.on { outline: 2px solid #fff; outline-offset: 1px; }
+
+/* Pastille ronde du commandant dans la liste des joueurs */
+#playerList .pdeck { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+#playerList .pcmd { flex: none; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: #0003; border: 1px solid #ffffff26; cursor: zoom-in; }
+#playerList .pcmd.none { cursor: default; font-size: 12px; }
+#playerList .pcmd img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#playerList .pinfo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+
+/* Code de salle et version : bulle encadrée comme les titres de blocs */
+#room .room-head h2 code#roomCode { display: inline-block; padding: 2px 12px; border: 1px solid #ffffff26; border-radius: 999px;
+  background: #ffffff08; font-weight: 700; letter-spacing: .02em; }
+#room .room-head h2 { font-weight: 600; }
+#roomVer.ver-chip { border: 1px solid #ffffff26; border-radius: 999px; background: #ffffff08; font-weight: 400; }
+
+/* Nom de la salle centré dans le bandeau (le reste s'aligne autour) */
+#room .room-head { position: relative; }
+#room .room-head h2 { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; }
+@media (max-width: 900px) { #room .room-head h2 { position: static; transform: none; margin-left: 8px; } }
