@@ -681,14 +681,12 @@
       const cmdC = cmdE ? ((d.db || {})[cmdE.key] || {}) : {};
       const art = cmdC.img || '';
       const cmdName = cmdC.nameFr || cmdC.name || '';
-      const thumb = `<button type="button" class="dcmd${art ? '' : ' none'}${d.id === sel ? ' on' : ''}" ${art ? `data-art-of="${esc(d.id)}"` : 'disabled'}
+      const thumb = `<button type="button" class="dcmd${art ? '' : ' none'}${d.id === sel ? ' on' : ''}" ${art ? `data-art-of="${esc(d.id)}" data-deck="${esc(d.id)}"` : 'disabled'}
         title="${esc(art ? 'Voir l’illustration : ' + cmdName : 'Pas de commandant')}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</button>`;
       return `<li class="${inUse[d.id] ? 'inuse' : ''}" data-deck="${esc(d.id)}">
         ${thumb}
-        <span class="grow"><b>${esc(d.name)}</b>${statsHTML(d.id)} <span class="by">par <b>${esc(pubN(d.author) || '?')}</b>${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
-
+        <span class="grow"><b class="dname">${esc(d.name)}</b><span class="by">par <b>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
-        <button class="small ghost" data-gaps="${d.id}" title="Quelles cartes ne sont pas jouées automatiquement ? (charge la liste complète)">🔍</button>
         ${mine ? `<button class="small ghost" data-del="${d.id}" title="Supprimer (pour tout le monde)">🗑</button>` : ''}</li>`;
     }).join('') : `<li class="muted">${who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : all.length ? 'Aucun deck ne correspond.' : 'Aucun deck. Importe ta liste ci-dessous.'}</li>`;
     { const ib = $('#importBox'); if (ib && 'open' in ib) ib.open = ib.open || !all.length; }
@@ -2523,7 +2521,7 @@
   document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden && !zoomEl.classList.contains('pinned')) placeZoom(e.clientX, e.clientY); });
   document.addEventListener('mouseover', (e) => {
     if (e.isTrusted && zoomEl.classList.contains('touch')) return; // zoom ouvert par appui long : il reste jusqu'au toucher suivant
-    const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList li[data-deck], [data-pdeck], [data-zimg], [data-emb]');
+    const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]');
     if (card === zoomFor) return;
     zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true;
     if (!card || !LS.get('mt.zoom', true) || drag) return;
@@ -2697,7 +2695,7 @@
   });
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch' || !LS.get('mt.zoom', true)) return;
-    const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList li[data-deck], [data-pdeck], [data-zimg]');
+    const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg]');
     if (!card || card.closest('#zoom')) return;
     const x = e.clientX, y = e.clientY; lpX = x; lpY = y; clearTimeout(lpT);
     lpT = setTimeout(() => {
@@ -3322,6 +3320,8 @@
   const ZT = { graveyard: 'Cimetière', exile: 'Exil', command: 'Zone de commandement', hand: 'Main' };
   function openModal(m) { modal = m; $('#modalWrap').hidden = false; renderModal(true); }
   function closeModal() {
+    // Un rapport ouvert depuis la consultation d'un deck : on revient au deck en fermant
+    if (modal && modal.from) { const back = modal.from; modal = null; $('#modal').innerHTML = ''; openModal(back); return; }
     if (modal && modal.type === 'library') {
       const shuffle = $('#shuffleOnClose') && $('#shuffleOnClose').checked;
       act({ type: 'endLook', shuffle });
@@ -3367,6 +3367,14 @@
       LS.set('mt.arts', arts); const back = modal.back; closeModal(); if (back) openModal(back); return;
     }
     if (modal && modal.type === 'deckView') {
+      if (e.target.closest('[data-dvgaps]')) {
+        const d = modal.deck;
+        if (!MT.Rules || !MT.Rules.coverage) { toast('Le moteur n’est pas encore chargé.'); return; }
+        const back = Object.assign({}, modal);
+        gapReport = Object.assign({ name: d.name }, auditDeck(d.db || {}, d.cards || []));
+        openModal({ type: 'gaps', from: back });
+        return;
+      }
       if (e.target.closest('[data-dvedit]')) { modal.edit = !modal.edit; renderModal(); return; }
       if (e.target.closest('[data-dvren]')) { const nm = prompt('Nouveau nom du deck :', modal.deck.name || ''); if (nm && nm.trim() && nm.trim() !== modal.deck.name) { deckEditSave({ name: nm.trim().slice(0, 80) }); renderDeckList(); toast('Deck renommé.'); } return; }
       if (e.target.closest('[data-dvadd]')) { deckEditAdd(); return; }
@@ -3574,9 +3582,10 @@
       }
       const chk = MT.Deck.checkCommander(dk.cards, db);
       const errs = dk.cards.some((e) => e.cmd) || (dk.count || 0) >= 90 ? chk.errors : [];
-      box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="muted">par ${esc(pubN(dk.author) || '?')}</span></h3>${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">✎ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '✏ Modifier'}</button>` : ''}<button data-close>Fermer</button></div>
+      box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="by">par <b>${esc(pubN(dk.author) || '?')}</b></span></h3>
+        <span class="dv-acts"><button class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">✎ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '✏ Modifier'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
         <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><span class="muted" id="dvAddSt"></span></div>` : ''}
-        ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : (dk.cards.some((e) => e.cmd) ? '<div class="status ok">✓ Deck valide (100 cartes, identité de couleur, un seul exemplaire par carte).</div>' : '')}
+        ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : ''}
         <div class="dv">${parts.join('')}</div></div>`;
       box.onmouseover = null;
       const inp = $('#dvAdd'); if (inp) { inp.onkeydown = (e) => { if (e.key === 'Enter') deckEditAdd(); }; if (first || modal.focusAdd) { inp.focus(); modal.focusAdd = false; } }
