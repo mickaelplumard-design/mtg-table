@@ -1914,7 +1914,7 @@
       return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? p.color : '#888'}">
         ${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}
         <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="muted">· ${esc(p ? p.name : '')}</span>
-          <div class="stext">${esc(txt.slice(0, 180))}</div>
+          <div class="stext">${esc(txt)}</div>
           ${it.targets.length ? `<div class="stg">🎯 ${it.targets.map(tname).join(', ')}</div>` : ''}
           ${mine ? `<div class="sbtn">${it.nT || it.needT ? `<button class="small ${it.needT ? 'primary' : ''}" data-tgt="${it.sid}">🎯 ${it.needT ? 'Choisir les cibles' : 'Changer les cibles'}</button>` : ''}
             <button class="small ghost" data-unstack="${it.sid}" title="${it.kind === 'spell' ? 'Annuler le lancement : la carte revient en main et le mana est rendu' : 'Annuler cette capacité : le mana payé est rendu'}">✖ Annuler</button></div>` : it.retarget === PID ? `<div class="sbtn"><button class="small primary" data-tgt="${it.sid}">🎯 Choisir ses nouvelles cibles</button></div>` : ''}

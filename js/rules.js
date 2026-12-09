@@ -146,7 +146,15 @@
       if (!m) continue;
       let cond = (m[1] + m[2]).toLowerCase().replace(/cardname/g, 'CARDNAME');
       const eff = m[3];
+      // « When CARDNAME enters and whenever X, effect » : deux capacités déclenchées, pas une seule
+      { const sp = cond.match(/^(.*?)\s+and\s+(whenever\s.+)$/i);
+        if (sp && /^when/.test(sp[1])) {
+          for (const o of parseTriggers(sp[2] + ', ' + eff)) out.push(Object.assign(o, { text: line }));
+          cond = sp[1];
+        } }
       const evs = []; const f = {};
+      // « except the first one they draw in each of their draw steps » (Maîtres archers orques)
+      if (/except the first one they draw in each of their draw steps/.test(cond)) f.notFirst = true;
       // « with power 4 or greater » (Temur Ascendancy, Garruk's Uprising…)
       const pw = cond.match(/ with power (\d+) or greater/);
       if (pw) { f.minPow = +pw[1]; cond = cond.replace(pw[0], ''); }
@@ -1142,7 +1150,7 @@
         out.push({ scope: 'all', p: +m[1], t: +m[2], kw: m[3] ? kwList(m[3]) : [] });
       } else if ((m = l.match(/^All creatures have ([a-z ,]+)$/i))) { // Kratos, God of War : « All creatures have haste »
         out.push({ scope: 'all', p: 0, t: 0, kw: kwList(m[1]) });
-      } else if ((m = l.match(/^(?:Equipped|Enchanted) creature gets ([+-]\d+)\/([+-]\d+)(?: and (has|loses) ([a-z ,]+))?$/i))) {
+      } else if ((m = l.match(/^(?:Equipped|Enchanted) creature gets ([+-]\d+)\/([+-]\d+)(?: and (has|loses) ([a-z ,]+))?\.?$/i))) {
         out.push(Object.assign({ scope: 'att', p: +m[1], t: +m[2], kw: m[3] === 'has' ? kwList(m[4]) : [] }, m[3] === 'loses' ? { lose: kwList(m[4]) } : {}));
       } else if ((m = l.match(/^Each creature you control gets ([+-]\d+)\/([+-]\d+) for each (?:Equipment|Aura)(?: or Equipment)? attached to it$/i))) {
         out.push({ scope: 'you', perAtt: true, p: +m[1], t: +m[2], kw: [] });
@@ -1735,7 +1743,11 @@
   function kwOf(s, c) {
     const lk = {}; for (const m of c.lmods || []) for (const k of m.kw || []) lk[k] = true;
     // Mots-clés accordés par une statique de texte (équipement, aura) : lus via fx(); FX_IN évite la récursion
-    if (!FX_IN && s.players && s.order && c && c.id) { try { const fr = fx(s, c); if (fr && fr.kw) for (const k in fr.kw) lk[k] = true; } catch (e) {} } for (const k in c.counters || {}) if (c.counters[k] > 0 && KW.includes(k)) lk[k] = true; /* marqueurs mot-clé (122.1b) */ return Object.assign({}, info(s.db, c).kw, fx(s, c).kw, c.permKw || {}, lk, c.kwTemp || {}); }
+    if (!FX_IN && s.players && s.order && c && c.id) { try { const fr = fx(s, c); if (fr && fr.kw) for (const k in fr.kw) lk[k] = true; } catch (e) {} } for (const k in c.counters || {}) if (c.counters[k] > 0 && KW.includes(k)) lk[k] = true; /* marqueurs mot-clé (122.1b) */
+    const outK = Object.assign({}, info(s.db, c).kw, fx(s, c).kw, c.permKw || {}, lk, c.kwTemp || {});
+    // « loses flying » (Marteau colossal) : la perte l'emporte sur toute source, y compris un mot-clé imprimé
+    try { const fk = fx(s, c).kw || {}; for (const k in fk) if (fk[k] === false) delete outK[k]; } catch (e) {}
+    return outK; }
   // « … with toughness greater than its power assigns combat damage equal to its toughness » (Ghalta the Immovable)
   function toughDmgStatic(s, c) {
     if (!c || !s.players) return false;
@@ -7410,7 +7422,7 @@
         const c = itCard(); if (!c) return false;
         if (m[1]) grantKw(c, m[1]); else c.mods = (c.mods || []).concat({ p: +m[2], t: +m[3] });
       }],
-      [/^it deals NW damage to (?:any target|target (?:creature|player|opponent|planeswalker)(?: or (?:creature|player|planeswalker))*)$/, (m) => {
+      [/^(?:it|CARDNAME) deals NW damage to (?:any target|target (?:creature|player|opponent|planeswalker)(?: or (?:creature|player|planeswalker))*)$/, (m) => {
         const c = itCard() || src; const t = nextT(); if (!t) return false; dealDamage(s, c, ctrl, t, N(m[1], it));
       }],
       [/^put (a|an|one|two|three|\d+) ([a-z]+) counters? on CARDNAME$/, (m) => { const c = self(); if (!c) return false; c.counters[m[2]] = (c.counters[m[2]] || 0) + N(m[1], it); }],
@@ -9162,7 +9174,11 @@
         if (/^(artifact|enchantment|instant|sorcery|planeswalker)/.test(fl)) return new RegExp(fl.split(' ')[0], 'i').test(ctx.type);
         return true;
       }
-      case 'oppcast': case 'oppdraw': case 'oppdiscard': return ctx.pid !== c.ctrl;
+      case 'oppdraw':
+        if (ctx.pid === c.ctrl) return false;
+        if (f.notFirst && ctx.first) return false; // la première pioche de l'étape de pioche ne compte pas
+        return true;
+      case 'oppcast': case 'oppdiscard': return ctx.pid !== c.ctrl;
       case 'oppSacrifice': return !!ctx.card && ctx.pid !== c.ctrl && !ctx.card.token && (!f.filter || matchF(s, ctx.card, f.filter));
       case 'oppPermDiscard': return !!ctx.card && ctx.pid !== c.ctrl && !ctx.card.token;
       case 'playExile': return ctx.pid === c.ctrl;
@@ -10727,7 +10743,10 @@
   }
   function onDraw(s, pid) {
     if (!s.turn || s.turn.step === 'mulligan') return;
-    fire(s, 'oppdraw', { pid }); fire(s, 'anydraw', { pid }); fire(s, 'youdraw', { pid });
+    // Première carte piochée à SA propre étape de pioche (« except the first one they draw in each of their draw steps »)
+    const d0 = s.players[pid] && s.players[pid].drawT;
+    const first = !!(s.turn.pid === pid && s.turn.step === 'draw' && (!d0 || d0.n !== s.turn.n || !d0.k));
+    fire(s, 'oppdraw', { pid, first }); fire(s, 'anydraw', { pid }); fire(s, 'youdraw', { pid });
     const P = s.players[pid]; if (!P.drawT || P.drawT.n !== s.turn.n) P.drawT = { n: s.turn.n, k: 0 }; P.drawT.k++;
     const dc = s.cards[P.zones.hand[P.zones.hand.length - 1]]; if (dc) fire(s, 'F:Drawn', { pid, card: dc, nth: P.drawT.k });
   }

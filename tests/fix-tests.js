@@ -7273,5 +7273,37 @@ t('Captain America : Throw paie une fois et demande la répartition des blessure
   return (s.cards[bear].damage === 3) ? true : 'blessures appliquées : ' + s.cards[bear].damage;
 });
 
+// Maîtres archers orques : déclencheur sur la pioche d'un adversaire, SAUF la première carte de son étape de pioche.
+t('Maîtres archers orques : la première pioche de l’étape ne déclenche pas, la suivante oui', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'B', n: 4, step: 'draw' }; s.prio = { pid: 'B', passed: [] };
+  const a = H.add(s, 'A', k('Orcish Bowmasters'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 4; i++) H.add(s, 'B', k('Forest'), 'library');
+  const inf = MT.Rules.info(s.db, s.cards[a]);
+  if (!(inf.trig || []).some((x) => x.ev === 'oppdraw')) return 'aucun déclencheur « un adversaire pioche »';
+  MT.Rules.onDraw(s, 'B');                                  // première carte de SON étape de pioche
+  if (s.stack.length) return 'la première pioche de l’étape a déclenché';
+  s.players.B.drawT = { n: 4, k: 1 };                       // déjà une carte piochée dans cette étape
+  MT.Rules.onDraw(s, 'B');
+  if (!s.stack.length) return 'la pioche suivante ne déclenche pas';
+  s.stack[0].targets = [{ id: bear }];
+  for (let g = 0; g < 8 && s.stack.length; g++) MT.Rules.action(s, s.prio.pid, { type: 'pass' });
+  if (s.cards[bear].damage !== 1) return 'blessures infligées : ' + s.cards[bear].damage;
+  const amassa = (s.log || []).some((l) => /amasse/i.test(String(l.msg || '')));
+  return amassa ? true : 'aucune armée orque amassée';
+});
+// Marteau colossal : +10/+10 et la créature PERD le vol (l’équipement le plus souvent mal interprété).
+t('Marteau colossal : +10/+10 et perte du vol', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const c = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const h = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  s.cards[c].kwTemp = { flying: true };
+  if (!MT.Rules.kwOf(s, s.cards[c]).flying) return 'la créature n’a pas le vol avant équipement';
+  s.cards[h].attachedTo = c;
+  const pt = MT.Rules.pt(s, s.cards[c]);
+  if (pt.p !== 12 || pt.t !== 12) return `force/endurance ${pt.p}/${pt.t} au lieu de 12/12`;
+  return MT.Rules.kwOf(s, s.cards[c]).flying ? 'la créature garde le vol' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
