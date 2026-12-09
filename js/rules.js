@@ -10028,11 +10028,13 @@
       return true;
     }
     if (o.op === 'fgCost') {
-      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
+      // Toute réponse doit CONSOMMER la question, y compris « je ne paie pas » : sinon le choix reste
+      // en attente et se réarme indéfiniment (« you may pay any amount of life » à X = 0).
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return true;
       const n = parseInt(value, 10) || 0; const P = s.players[ch.pid];
-      if (!(n > 0) || !P || P.life < n) { L(s, ch.pid, `${pn(s, ch.pid)} ne paie pas de points de vie (§0).`, [ch.key]); return; }
+      if (!(n > 0) || !P || P.life < n) { L(s, ch.pid, `${pn(s, ch.pid)} ne paie pas de points de vie (§0).`, [ch.key]); return true; }
       loseLife(s, ch.pid, n); paidLife(s, ch.pid, n); L(s, ch.pid, `${pn(s, ch.pid)} paie ${n} PV (§0).`, [ch.key], 'life');
-      forgeRun(s, o.xLife ? Object.assign({}, o.it, { x: n }) : o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); return;
+      forgeRun(s, o.xLife ? Object.assign({}, o.it, { x: n }) : o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); return true;
     }
     if (o.op === 'fgRevUntap') { // « As ~ enters, you may reveal … If you don't, it enters tapped »
       if (!(ch.options || []).includes(String(value))) return false;

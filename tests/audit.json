@@ -1,15 +1,30 @@
 {
  "res": {
-  "decks": 25,
-  "cardsInDecks": 1905,
-  "okInDecks": 1890,
+  "decks": 39,
+  "cardsInDecks": 2932,
+  "okInDecks": 2910,
   "pct": 99.2,
-  "uniq": 1220,
-  "uniqOk": 1205,
+  "uniq": 1609,
+  "uniqOk": 1589,
   "pctUniq": 98.8,
-  "issues": 27
+  "issues": 32
  },
  "decks": [
+  {
+   "commander": "Pokémon : The Ur-Dragon",
+   "cards": 93,
+   "probs": [
+    {
+     "name": "Zurgo and Ojutai",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order",
+      "M [déclencheur] return one of those Dragons to its owner's hand",
+      "O CARDNAME has hexproof as long as it entered this turn."
+     ]
+    }
+   ]
+  },
   {
    "commander": "Deck Murs : Arcades, the Strategist",
    "cards": 79,
@@ -37,8 +52,47 @@
    "probs": []
   },
   {
+   "commander": "Gandalf",
+   "cards": 35,
+   "probs": [
+    {
+     "name": "Ingenious Prodigy",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] if CARDNAME has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it"
+     ]
+    },
+    {
+     "name": "Midnight Clock",
+     "n": 1,
+     "bad": [
+      "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME."
+     ]
+    },
+    {
+     "name": "Orcrist, Goblin-cleaver",
+     "n": 1,
+     "bad": [
+      "T Whenever equipped creature deals combat damage to a player, choose a creature type. Create a Treasure token for each creature you control of that type."
+     ]
+    },
+    {
+     "name": "Stonespeaker Crystal",
+     "n": 1,
+     "bad": [
+      "M [capacité] exile any number of target players' graveyards"
+     ]
+    }
+   ]
+  },
+  {
    "commander": "Kratos God Of War",
    "cards": 58,
+   "probs": []
+  },
+  {
+   "commander": "Mon deck",
+   "cards": 71,
    "probs": []
   },
   {
@@ -152,6 +206,11 @@
    ]
   },
   {
+   "commander": "Coquefoyer, la Semence de monde",
+   "cards": 90,
+   "probs": []
+  },
+  {
    "commander": "Rivaz of the claw",
    "cards": 79,
    "probs": []
@@ -259,6 +318,72 @@
   {
    "commander": "Coquefoyer, la Semence de monde",
    "cards": 90,
+   "probs": []
+  },
+  {
+   "commander": "Lathril, Blade of the Elves",
+   "cards": 82,
+   "probs": []
+  },
+  {
+   "commander": "Kudo, King Among Bears",
+   "cards": 80,
+   "probs": []
+  },
+  {
+   "commander": "Jasmine Boreal of the Seven",
+   "cards": 49,
+   "probs": []
+  },
+  {
+   "commander": "Ketramose, the New Dawn",
+   "cards": 83,
+   "probs": [
+    {
+     "name": "Flickering Hound",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] exile up to one other target creature you control"
+     ]
+    }
+   ]
+  },
+  {
+   "commander": "Ayula, Queen Among Bears",
+   "cards": 52,
+   "probs": []
+  },
+  {
+   "commander": "Hope Estheim",
+   "cards": 82,
+   "probs": []
+  },
+  {
+   "commander": "Kuja, Genome Sorcerer",
+   "cards": 81,
+   "probs": [
+    {
+     "name": "Black Mage's Rod",
+     "n": 1,
+     "bad": [
+      "O Equipped creature gets +1/+0, has \"Whenever you cast a noncreature spell, CARDNAME deals 1 damage to each opponent,\" and is a Wizard in addition to its other types."
+     ]
+    }
+   ]
+  },
+  {
+   "commander": "Zedruu the Greathearted",
+   "cards": 86,
+   "probs": []
+  },
+  {
+   "commander": "The Mindskinner",
+   "cards": 71,
+   "probs": []
+  },
+  {
+   "commander": "Fynn, the Fangbearer",
+   "cards": 72,
    "probs": []
   }
  ]

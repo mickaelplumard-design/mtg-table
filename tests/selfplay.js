@@ -68,7 +68,10 @@ function play(da,db_,turns){
     if(sig===lastSig){ if(++stuck>80){ try{ MT.Rules.action(s,(s.prio&&s.prio.pid)||s.turn.pid,{type:'pass'},'A'); }catch(e){} stuck=0; } } else { stuck=0; lastSig=sig; }
   }
   const winner=s.players.B.lost&&!s.players.A.lost?'A':s.players.A.lost&&!s.players.B.lost?'B':null;
-  return {errs,manual:[...manual],acts,casts,turn:s.turn?s.turn.n:null,phase:s.phase,winner,
+  const lostWhy={A:!!(s.players.A.lost),B:!!(s.players.B.lost)}, poison={A:s.players.A.poison||0,B:s.players.B.poison||0};
+  const choicesLeft=(s.choices||[]).map(c=>String((c&&(c.q||c.why))||'').slice(0,90));
+  const tail=(s.log||[]).slice(-6).map(e=>String((e&&(e.msg||e.t))||'').slice(0,90));
+  return {lostWhy,poison,choicesLeft,tail,errs,manual:[...manual],acts,casts,turn:s.turn?s.turn.n:null,phase:s.phase,winner,
     bf:{A:s.players.A.zones.battlefield.length,B:s.players.B.zones.battlefield.length},
     life:{A:s.players.A.life,B:s.players.B.life}, poison:{A:s.players.A.poison,B:s.players.B.poison}};
 }
@@ -107,6 +110,7 @@ const to=out.filter(x=>x.timeout), early=out.filter(x=>!x.winner&&!x.timeout&&!(
 const won=out.filter(x=>x.winner);
 const dur=Math.round((Date.now()-T00)/1000);
 console.log('--- bilan : '+out.length+' parties | '+won.length+' avec vainqueur | '+limit.length+' a la limite de '+TURNS+' tours | '+early.length+' fin prématurée | '+to.length+' au garde-fou (timeout) | '+errsN+' erreurs | '+manuals.length+' ✋ distincts | '+dur+' s');
-for(const x of early) console.log('--- ⚠ fin prématurée : '+x.deck+' vs '+x.vs+' (tour '+x.turn+', PV '+x.life.A+'/'+x.life.B+')');
+for(const x of early){ console.log('--- ⚠ fin prématurée : '+x.deck+' vs '+x.vs+' (tour '+x.turn+', PV '+x.life.A+'/'+x.life.B+', poison '+JSON.stringify(x.poison)+', perdus '+JSON.stringify(x.lostWhy)+(x.choicesLeft.length?' | questions en attente '+JSON.stringify(x.choicesLeft):'')+')');
+  for(const t of x.tail||[]) console.log('      · '+t); }
 for(const x of limit.slice(0,12)) console.log('--- (limite) '+x.deck+' vs '+x.vs);
 for(const m of manuals) console.log('--- ✋ '+String(m).slice(0,150));

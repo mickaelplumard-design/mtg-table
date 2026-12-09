@@ -7041,5 +7041,27 @@ t('Perplexing Chimera : échange avec le sort lancé, nouvelles cibles armées',
   return true;
 });
 
+// 432. Necrodominance : « you may pay any amount of life » à 0 ne doit pas réarmer la question
+t('Necrodominance : payer 0 PV consomme la question (pas de boucle)', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 6, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+  H.add(s, 'A', k('Necrodominance'), 'battlefield');
+  for (let i = 0; i < 8; i++) H.add(s, 'A', k('Island'), 'library');
+  s.players.A.life = 20;
+  const isNecro = (c) => /Necrodominance/.test(String((c && c.q) || ''));
+  let g = 0;
+  while (g++ < 60 && !(s.choices || []).some(isNecro)) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (!(s.choices || []).some(isNecro)) return 'aucune question « payer combien de PV » posée (tour ' + (s.turn && s.turn.step) + ')';
+  const ch = (s.choices || []).find(isNecro);
+  s.choices = [ch].concat((s.choices || []).filter((x) => x !== ch));
+  H.pickValue = '0'; H.answer(s); H.pickValue = null;
+  if ((s.choices || []).some(isNecro)) return 'la question se réarme après un refus (boucle)';
+  if (s.players.A.life !== 20) return 'PV modifiés alors que 0 payé : ' + s.players.A.life;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
