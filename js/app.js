@@ -1316,12 +1316,21 @@
     quit: 'Appuie encore pour quitter la partie.',
     force: 'Appuie encore : la prochaine action passera outre les règles (elle sera signalée aux autres joueurs).',
   };
+  // Sur iPhone, un réaffichage complet pendant qu'un doigt est posé casse le second appui : on ne
+  // touche ici qu'au libellé et à la classe des quatre boutons concernés.
+  const ARM_TOP = { gForce: 'force', gAbandon: 'abandon', gLobby: 'lobby', gQuit: 'quit' };
+  function refreshArm() {
+    document.querySelectorAll('#topbar [data-top]').forEach((b) => {
+      const k = ARM_TOP[b.dataset.top]; if (!k) return;
+      if (isArmed(k)) { if (!b.dataset.orig) b.dataset.orig = b.innerHTML; b.classList.add('arm'); b.textContent = 'Confirmer ?'; }
+      else if (b.dataset.orig) { b.innerHTML = b.dataset.orig; delete b.dataset.orig; b.classList.remove('arm'); }
+    });
+  }
   function confirmStep(k, fn) {
     if (isArmed(k)) { armAt[k] = 0; fn(); return; }
     armAt[k] = Date.now();
-    // Pas de message : le bouton lui-même change de libellé et de couleur
-    if (V && V.phase === 'game') renderGame();
-    setTimeout(() => { if (armAt[k] && Date.now() - armAt[k] >= 5000) { armAt[k] = 0; if (V && V.phase === 'game') renderGame(); } }, 5100);
+    if (V && V.phase === 'game') refreshArm();
+    setTimeout(() => { if (armAt[k] && Date.now() - armAt[k] >= 5000) { armAt[k] = 0; refreshArm(); } }, 5100);
   }
   // Ces quatre boutons demandent une confirmation sur place. Sur iPhone, le clic qui suit un
   // réaffichage n'arrive pas toujours : on traite donc aussi le doigt (pointerup), et le clic
@@ -3534,6 +3543,13 @@
       to.x = (e.clientX - d.ox - r.left) / r.width;
       to.y = (e.clientY - d.oy - r.top) / r.height;
       if (pid !== PID) { const ch = (t.querySelector('.card') || {}).offsetHeight || 84; to.y = Math.max(0, 1 - to.y - ch / r.height); } // plateau adverse en miroir
+      // La carte déposée doit tenir entièrement dans le plateau : sinon elle atterrissait à moitié hors du champ.
+      if (r.width > 0 && r.height > 0) {
+        const cwR = Math.min(0.6, (d.el.offsetWidth || 84) / r.width);
+        const chR = Math.min(0.9, (d.el.offsetHeight || 117) / r.height);
+        to.x = Math.max(0, Math.min(Math.max(0, 1 - cwR), to.x));
+        to.y = Math.max(0, Math.min(Math.max(0, 1 - chR), to.y));
+      }
     }
     if (zone === 'library') to.pos = e.shiftKey ? 'bottom' : 'top';
     act({ type: 'move', id: d.id, to });
@@ -3690,7 +3706,7 @@
       act({ type: 'tap', id });
     }
     else if (zone === 'altplay') toast('Double-clic (ou glisser sur le champ de bataille) pour la jouer ; clic droit pour les autres façons.');
-    else if (zone === 'library') { if (pid === PID && shiftDown) act({ type: 'draw', n: 1 }); else if (pid === PID) toast('On pioche à l’étape de pioche. Clic droit sur la bibliothèque pour les effets de carte.'); }
+    else if (zone === 'library') { if (pid === PID && (shiftDown || V.strict === false)) act({ type: 'draw', n: 1 }); else if (pid === PID) toast('On pioche à l’étape de pioche. Clic droit sur la bibliothèque pour les effets de carte.'); }
     else if (zone === 'graveyard' || zone === 'exile' || zone === 'command') openModal({ type: 'zone', pid, zone });
   }
   document.addEventListener('dblclick', (e) => {
