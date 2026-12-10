@@ -689,6 +689,11 @@ body:has(#game:not([hidden])) #verTag { display: none; } /* en partie : la versi
 #zoom .zkw { position: absolute; left: 308px; top: 0; width: 240px; display: flex; flex-direction: column; gap: 6px; }
 /* L'aperçu des équipements est passé à droite : les mots-clés basculent à gauche */
 #zoom.copyRight .zkw { left: auto; right: 308px; }
+/* Bulles de mots-clés : dans la colonne de la carte, jamais à côté — une colonne placée à 308 px passait
+   hors de l'écran dès que la vignette était prise à droite du curseur ou agrandie à la molette. */
+#zoom.haskw { display: flex; flex-direction: column; gap: 6px; width: 300px; }
+#zoom.haskw .zkw { position: static; left: auto; right: auto; top: auto; width: 100%; max-height: 42vh; overflow-y: auto; }
+#zoom.haskw.wide { width: 520px; }
 #zoom .kwb { background: #10141af2; border: 1px solid #e0a63b88; border-radius: 10px; padding: 6px 9px; font-size: 12px; line-height: 1.35; color: #ddd; box-shadow: 0 6px 18px #000a; }
 #zoom .kwb b { color: #ffcf6b; font-size: 13px; }
 #zoom .kwb i { color: #8fd18f; font-size: 11px; }

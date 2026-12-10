@@ -1190,7 +1190,7 @@
   function norm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
   function renderDeckList() { try { renderDeckList_(...arguments); } catch (e) { console.error('deckList', e); try { const dl = $('#deckList'); if (dl) dl.innerHTML = `<li class="muted">Erreur d’affichage de la liste : ${esc(e && e.message || e)}</li>`; } catch (e2) { /* ignore */ } } }
   function renderDeckList_() {
-    rebuildXDB();
+    rebuildXDB(); preEnrichCmds();
     const Lib = MT.Lib; const all = Lib.all(); const myUid = Lib.uid();
     try { const dc = $('#deckCount'); if (dc) dc.textContent = `(${all.length})`; } catch (e) { /* ignore */ }
     const sel = LS.get('mt.selDeck', null);
@@ -1917,12 +1917,32 @@
   let XDB = {};
   function rebuildXDB() {
     try {
-      const next = {};
+      const next = Object.assign({}, XDB); // on garde les fiches déjà complétées
       for (const dk of (MT.Lib && MT.Lib.all ? MT.Lib.all() : [])) { const b = dk && dk.db; if (!b) continue; for (const k in b) if (!next[k]) next[k] = b[k]; }
       XDB = next;
     } catch (e) { /* jamais bloquant */ }
   }
-  const cardData = (k) => (k && (DB[k] || XDB[k])) || null;
+  const cardData = (k) => {
+    if (!k) return null;
+    const a = DB[k], b = XDB[k];
+    if (!a) return b || null;
+    if (!b) return a;
+    const ta = String(a.text || '').replace(/\s|\/\//g, ''), tb = String(b.text || '').replace(/\s|\/\//g, '');
+    return (!ta && tb) ? b : a;
+  };
+  // Complète d'avance les commandants dont la fiche n'a pas de texte (impressions « art series »)
+  function preEnrichCmds() {
+    try {
+      let n = 0;
+      for (const dk of (MT.Lib && MT.Lib.all ? MT.Lib.all() : [])) {
+        const db = dk && dk.db; if (!db) continue;
+        for (const c of (dk.cards || [])) {
+          if (!c.cmd) continue; const d = db[c.key]; if (!d || hasText(d)) continue;
+          if (n++ > 20) return; enrichCard(c.key, d.name);
+        }
+      }
+    } catch (e) { /* jamais bloquant */ }
+  }
   // Fiche incomplète (impression « art series » sans texte, carte ajoutée à la main) : les mots-clés ne
   // peuvent pas être détectés. On complète une fois auprès de Scryfall, puis on redessine la vignette.
   const enrichBusy = new Set();
@@ -1938,11 +1958,13 @@
         const txt = j.oracle_text || (j.card_faces || []).map((f) => f.oracle_text || '').join('\n//\n');
         if (!txt) return;
         const tf = (j.card_faces || []).map((f) => f.printed_text || '').join('\n//\n');
-        XDB[key] = Object.assign({}, XDB[key] || {}, {
+        const patch = {
           text: txt, textFr: j.printed_text || (/[a-z]/.test(tf) ? tf : null) || (XDB[key] || {}).textFr || null,
           type: j.type_line || (XDB[key] || {}).type, cost: j.mana_cost != null ? j.mana_cost : (XDB[key] || {}).cost,
           cmc: j.cmc != null ? j.cmc : (XDB[key] || {}).cmc, power: j.power, toughness: j.toughness, layout: j.layout,
-        });
+        };
+        XDB[key] = Object.assign({}, XDB[key] || {}, patch);
+        if (DB[key]) { const t0 = String(DB[key].text || '').replace(/\s|\/\//g, ''); if (!t0) DB[key] = Object.assign({}, DB[key], patch); }
         if (again) again();
       })
       .catch(() => { /* hors ligne : on retentera au prochain survol */ })
@@ -3338,7 +3360,10 @@
   function placeZoom(x, y) {
     lastMouse = { x, y };
     const sc = zoomEl.classList.contains('pinned') ? 1 : zoomScale;
-    const w = ((zoomEl.classList.contains('wide') ? 520 : 300) + (zoomEl.classList.contains('haskw') ? 248 : 0)) * sc, h = (zoomEl.classList.contains('wide') ? 363 : 418) * sc; let left = x + 24, top = y - h / 2;
+    // Taille réelle du bloc (bulles de mots-clés comprises) : une largeur devinée laissait passer la vignette
+    // et ses bulles hors de l'écran.
+    const w = (zoomEl.offsetWidth || (zoomEl.classList.contains('wide') ? 520 : 300)) * sc,
+      h = (zoomEl.offsetHeight || (zoomEl.classList.contains('wide') ? 363 : 418)) * sc; let left = x + 24, top = y - h / 2;
     if (zoomEl.classList.contains('touch')) { placeTouchZoom(w / sc, h / sc); return; } // tactile : taille gérée par placeTouchZoom
     if (left + w > innerWidth - 8) left = x - w - 24;
     top = Math.max(8, Math.min(innerHeight - h - 8, top));
