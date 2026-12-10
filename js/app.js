@@ -763,11 +763,9 @@
   function soloSwitch(pid) {
     try {
       if (!net || !V || !V.players[pid]) { toast('Changement de joueur impossible ici.'); return; }
-      net.setView(pid);
-      // Le siège joué ET la main affichée suivent le joueur choisi (net.viewPid)
-      if (net.viewPid) setPid(net.viewPid); else setPid(pid);
-      renderGame();
-      toast('Vue : ' + (V.players[pid].name || '?') + (net.viewPid === pid ? '' : ' — refusé'));
+      const why = net.setView(pid);
+      if (why === 'ok') { setPid(pid); renderGame(); toast('Vue : ' + (V.players[pid].name || '?')); }
+      else toast('Vue : ' + (V.players[pid].name || '?') + ' — refusé (' + why + ')');
     } catch (err) { toast('Changement de joueur : ' + err.message); }
   }
   function soloSeatHTML() {
@@ -1794,10 +1792,10 @@
       ${net && net.spectator ? '<span class="spec-badge">👁 Mode spectateur</span>' : (V.spectators && V.spectators.length ? `<span class="muted" title="Spectateurs : ${esc(V.spectators.join(', '))}">👁 ${V.spectators.length}</span>` : '')}
       <span id="gameStatus" class="status"></span>
       <button data-top="link" class="ghost quit-ghost room-pill" title="Copier le lien d'invitation">🔗 <span class="rlabel">SALLE</span> <b>${esc(net.code)}</b></button>
-      ${!V.winner ? `<button class="ghost force-chip${manualNext ? ' on' : ''}" data-top="gForce" title="Forcer la prochaine action : elle passera outre les règles (à la place de la touche Maj)">${manualNext ? '⚡ Forcé' : armLabel('force', '🔓 Forcer')}</button>` : ''}
-      ${canActNow ? `<button class="ghost" data-top="gAbandon" title="Abandonner la partie">${armLabel('abandon', 'Abandonner')}</button>` : ''}
-      ${(isHost() || V.winner) ? `<button class="ghost" data-top="gLobby" title="Retourner au salon">${armLabel('lobby', 'Retour au salon')}</button>` : ''}
-      <button class="ghost quit-ghost" data-top="gQuit" title="Quitter la partie">${armLabel('quit', 'Quitter')}</button>
+      ${!V.winner ? `<button class="ghost force-chip${manualNext ? ' on' : ''}${isArmed('force') ? ' arm' : ''}" data-top="gForce" title="Forcer la prochaine action : elle passera outre les règles (à la place de la touche Maj)">${manualNext ? '⚡ Forcé' : armLabel('force', '🔓 Forcer')}</button>` : ''}
+      ${canActNow ? `<button class="ghost${isArmed('abandon') ? ' arm' : ''}" data-top="gAbandon" title="Abandonner la partie">${armLabel('abandon', 'Abandonner')}</button>` : ''}
+      ${(isHost() || V.winner) ? `<button class="ghost${isArmed('lobby') ? ' arm' : ''}" data-top="gLobby" title="Retourner au salon">${armLabel('lobby', 'Retour au salon')}</button>` : ''}
+      <button class="ghost quit-ghost${isArmed('quit') ? ' arm' : ''}" data-top="gQuit" title="Quitter la partie">${armLabel('quit', 'Quitter')}</button>
       <span class="top-icons"><button data-top="more" title="Plus d'options">⚙</button><button data-top="help" title="Aide et raccourcis">?</button></span></span>`;
     void myTurn;
     const order = V.order;
@@ -2515,8 +2513,8 @@
       ctl = pr.pid === PID ? `<button class="primary pulse" data-top="pass">${passLabel()} <span class="kbd">Espace</span></button>`
         : `<span class="chip">Priorité : <b>${esc(V.players[pr.pid].name)}</b></span>`;
     }
-    return `${ctl}${soloSeatHTML()}${mindHTML()}
-      <button data-top="skipTurn" title="Passe automatiquement jusqu'à la fin de ce tour">Passer le tour</button>`;
+    return `${ctl}
+      <button data-top="skipTurn" title="Passe automatiquement jusqu'à la fin de ce tour">Passer le tour</button>${soloSeatHTML()}${mindHTML()}`;
   }
   function passLabel() {
     if ((V.choices || []).length) return 'En attente d’un choix';

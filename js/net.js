@@ -57,6 +57,10 @@
     const conns = new Map(); // pid -> {conn, sent:Set}
     let peer, tries = 0, saveTimer = null, closed = false;
     let viewPid = opts.pid; // mode solo : siège joué en ce moment sur cet ordinateur
+    // Sièges joués depuis cet appareil. Un Set tenu ici (et non le drapeau `local` des joueurs, qui peut
+    // être perdu quand l'état est rechargé) : c'est lui qui autorise le changement de vue.
+    const locals = new Set([opts.pid]);
+    for (const q of state.order) if (state.players[q] && state.players[q].local) locals.add(q); // état repris
     // Reprise d'une partie sauvegardée : le joueur existe déjà — ne pas le recréer (sinon main vide,
     // plateau et tours perdus : la partie repartait du début après un F5).
     if (!(state.players && state.players[opts.pid])) S.addPlayer(state, opts.pid, opts.name, opts.color);
@@ -181,16 +185,21 @@
         const pid = opts.pid + '_2';
         if (state.phase === 'lobby' && state.order.length >= (state.mode === 'multi' ? 4 : 2)) return null;
         if (!S.addPlayer(state, pid, name)) return null;
-        state.players[pid].local = true; state.players[pid].online = true;
+        state.players[pid].local = true; state.players[pid].online = true; locals.add(pid);
         broadcast(); return pid;
       },
       removeLocal() {
         const pid = opts.pid + '_2'; if (!state.players[pid] || state.phase === 'game') return;
         if (S.removePlayer) S.removePlayer(state, pid); else { state.order = state.order.filter((q) => q !== pid); delete state.players[pid]; }
+        locals.delete(pid);
         viewPid = opts.pid; broadcast();
       },
-      localPids() { return state.order.filter((q) => q === opts.pid || (state.players[q] && state.players[q].local)); },
-      setView(pid) { if (state.players[pid] && (pid === opts.pid || state.players[pid].local)) { viewPid = pid; broadcast(); } },
+      localPids() { return state.order.filter((q) => locals.has(q)); },
+      setView(pid) {
+        if (!state.players[pid]) return 'absent';
+        if (!locals.has(pid)) return 'pas_local';
+        viewPid = pid; broadcast(); return 'ok';
+      },
       get viewPid() { return viewPid; },
       shareDecks(list) { for (const [, c] of conns) if (c.conn.open) sendDecks(c.conn, list); },
       close() { closed = true; clearInterval(annEvery); clearTimeout(annTimer); announce({ code, closed: true }); try { peer.destroy(); } catch (e) { /* ignore */ } },
