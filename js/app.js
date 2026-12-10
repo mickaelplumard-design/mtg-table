@@ -319,7 +319,7 @@
   homeTab(qs.get('join') ? 'join' : 'create');
 
   // Choix de la couleur dès l'écran du pseudo (elle colore aussi cette page)
-  const HOME_COLORS = ['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'];
+  const HOME_COLORS = ['#4f8fe6', '#3fc1c9', '#7a6cf0', '#a46be0', '#e56b9b', '#e8834a', '#d9a13b', '#b08968', '#9fb3c8', '#e0d3b8'];
   function refreshHomeColors() {
     const box = $('#homeColors'); if (!box) return;
     const nm = (($('#nameInput') || {}).value || LS.get('mt.name', '') || '').trim();
@@ -765,7 +765,7 @@
   let lastRoomCode = '';
   const colorTries = {};
   // Palette du sélecteur de couleur : sert aussi à colorer un pseudo absent de la salle
-  const NAME_COLORS = ['#e0565b', '#4f8fe6', '#3fb57a', '#d9a13b', '#a46be0', '#3fc1c9', '#e8834a', '#9fb3c8'];
+  const NAME_COLORS = ['#4f8fe6', '#3fc1c9', '#7a6cf0', '#a46be0', '#e56b9b', '#e8834a', '#d9a13b', '#b08968', '#9fb3c8', '#e0d3b8'];
   function nameColor(name) {
     const inRoom = playerColor(name); if (inRoom) return inRoom;
     const memo = colorMemo(name); if (memo) return memo;
