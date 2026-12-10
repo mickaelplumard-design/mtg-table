@@ -3117,6 +3117,12 @@
     { const nmc = (s.db[c.key] || {}).name; if (nmc) { s.castNames = s.castNames || {}; s.castNames[nmc] = (s.castNames[nmc] || 0) + 1; } } // « you've cast another spell named … this game » (Approach of the Second Sun)
     const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked });
     if (item) item.paySnap = paySnapS;
+    // Mercurial Spelldancer : « when you next cast an instant or sorcery spell this turn, copy that spell »
+    if (item && s.players[pid] && s.players[pid].copyNextIS === s.turn.n && /\b(instant|sorcery)\b/i.test(String((s.db[c.key] || {}).type || ''))) {
+      s.players[pid].copyNextIS = null;
+      const cp0 = copySpell(s, pid, item, 1);
+      if (cp0 && cp0.length) L(s, pid, `Le sort est copié (Mercurial Spelldancer).`, [c.key], 'trigger');
+    }
     { const oc = opts.opt && optCosts(s, pid, c).find((o) => o.k === opts.opt);
       if (oc) { item.optPaid = true;
         if (oc.k === 'defiler') { loseLife(s, pid, 2); paidLife(s, pid, 2); L(s, pid, `${pn(s, pid)} paie 2 PV : §0 coûte {G} de moins.`, [c.key], 'life'); }
@@ -7994,6 +8000,20 @@
       [/^(?:you may )?choose new targets for (?:the|that|those) cop(?:y|ies)$/, () => {}],
       [/^storm$/, () => {}], // géré au lancement (cast)
       // Kadena's Silencer : « counter all abilities your opponents control »
+      // Mercurial Spelldancer : retirer deux marqueurs huile, puis copier le prochain sort instant/sorcery
+      [/^remove two oil counters from it$/, () => {
+        const c = self(); if (!c) return false;
+        const n = (c.counters || {}).oil || 0;
+        if (n < 2) { L(s, ctrl, `§0 n’a pas deux marqueurs huile.`, [c.key], 'warn'); return true; }
+        c.counters.oil = n - 2; if (!c.counters.oil) delete c.counters.oil;
+        fire(s, 'F:CounterRemoved', { card: c, ctr: 'oil', dmg: 2 });
+        L(s, ctrl, `Deux marqueurs huile sont retirés de §0.`, [c.key]);
+      }],
+      [/^when you next cast an instant or sorcery spell this turn, copy that spell$/, () => {
+        s.players[ctrl].copyNextIS = s.turn.n;
+        L(s, ctrl, `${pn(s, ctrl)} : le prochain sort instant/sorcery lancé ce tour sera copié.`, [], 'sys');
+      }],
+      [/^you may choose new targets for the copy$/, () => {}], // la copie reprend les cibles du sort d'origine
       // Vorpal Sword : « Until end of turn, CARDNAME gains "Whenever equipped creature deals combat damage…" »
       [/^(?:until end of turn, )?cardname gains "([^"]+)"(?: until end of turn)?$/i, (m) => {
         const c = self(); if (!c) return false;

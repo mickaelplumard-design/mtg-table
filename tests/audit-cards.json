@@ -62,16 +62,6 @@
   "ex": "M [déclencheur] have CARDNAME become a copy of another target creature"
  },
  {
-  "deck": "Yuriko*",
-  "name": "Mercurial Spelldancer",
-  "nfrag": 2,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] remove two oil counters from it"
- },
- {
   "deck": "Kadina, sorcière ondoyante - Tribal mue",
   "name": "Vesuvan Shapeshifter",
   "nfrag": 1,

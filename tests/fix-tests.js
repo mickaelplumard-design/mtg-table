@@ -7624,5 +7624,24 @@ t('Black Mage’s Rod : +1/+0, Wizard et capacité citée sur la créature équi
   return true;
 });
 
+
+// Mercurial Spelldancer : retirer deux marqueurs huile puis copier le prochain sort instant/sorcery
+t('Mercurial Spelldancer : huile retirée puis prochain sort copié', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 11, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ms = H.add(s, 'A', k('Mercurial Spelldancer'), 'battlefield');
+  s.cards[ms].counters = { oil: 2 };
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[ms].key, srcId: ms, targets: [] },
+    'you may remove two oil counters from it. If you do, when you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.', s.cards[ms]);
+  H.resolve(s);
+  if ((s.cards[ms].counters || {}).oil) return 'les marqueurs huile ne sont pas retirés';
+  if (s.players.A.copyNextIS !== 11) return 'le prochain sort n’est pas armé';
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Island'), 'battlefield');
+  const sp = H.add(s, 'A', k('Opt'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: sp });
+  const nCopies = s.stack.filter((x) => x.copy).length;
+  if (!nCopies) return 'le sort n’a pas été copié';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

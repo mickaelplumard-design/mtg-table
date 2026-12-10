@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2923,
+  "okInDecks": 2924,
   "pct": 99.7,
   "uniq": 1609,
-  "uniqOk": 1600,
-  "pctUniq": 99.4,
-  "issues": 17
+  "uniqOk": 1601,
+  "pctUniq": 99.5,
+  "issues": 15
  },
  "decks": [
   {
@@ -189,14 +189,6 @@
      "n": 1,
      "bad": [
       "M [déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's 1/4 and has \"CARDNAME can't be blocked.\""
-     ]
-    },
-    {
-     "name": "Mercurial Spelldancer",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] remove two oil counters from it",
-      "M [déclencheur] when you next cast an instant or sorcery spell this turn, copy that spell"
      ]
     }
    ]

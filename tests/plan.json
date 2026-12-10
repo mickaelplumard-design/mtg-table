@@ -66,19 +66,6 @@
   ]
  },
  {
-  "key": "5b90f8ed-84b2-4306-9dfa-b5654ea0e4cd",
-  "name": "Mercurial Spelldancer",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] remove two oil counters from it",
-   "M [déclencheur] when you next cast an instant or sorcery spell this turn, copy that spell"
-  ]
- },
- {
   "key": "1e1a787a-2294-472d-908d-d4d72821a7cc",
   "name": "Panoptic Projektor",
   "decks": 1,
