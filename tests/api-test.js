@@ -131,3 +131,12 @@ test('une suppression de deck est conservée', async () => {
   const j = await (await fetch(U + '/api/decks')).json();
   assert.equal(j.decks.find((d) => d.id === 'd2').deleted, true);
 });
+
+test('oublier une sauvegarde la retire du serveur', async () => {
+  const state = { phase: 'lobby', turn: { n: 0 }, order: ['p1'], players: {}, cards: {} };
+  await send('/api/saves', { code: 'OUBLI', state });
+  assert.equal((await fetch(U + '/api/saves/OUBLI')).status, 200);
+  const r = await fetch(U + '/api/saves/OUBLI', { method: 'DELETE' });
+  assert.equal(r.status, 200);
+  assert.equal((await fetch(U + '/api/saves/OUBLI')).status, 404);
+});

@@ -1,0 +1,87 @@
+// Données partagées du serveur (VPS) : sauvegardes de partie et bibliothèque de decks.
+// L'hôte reste maître de la partie, mais le serveur en garde une copie : si son ordinateur
+// tombe, n'importe quel autre joueur peut rouvrir la salle et reprendre la partie.
+// Sans /api (GitHub Pages, fichier local, hors ligne) tout retombe en silence sur le
+// stockage du navigateur : le comportement d'avant est conservé.
+(function () {
+  const MT = (window.MT = window.MT || {});
+  let absent = false;
+  let liste = [];                       // dernières sauvegardes connues (sans les états)
+  const etats = new Map();              // code -> { code, t, state } prêts à reprendre
+  let minuterie = null, dernierEnvoi = 0;
+  const MAX_ETAT = 3 * 1024 * 1024;     // au-delà, on ne pousse pas (le serveur accepte 8 Mo)
+  const MAX_DECKS = 6 * 1024 * 1024;
+
+  async function appeler(chemin, opts) {
+    if (absent) return null;
+    try {
+      const r = await fetch('/api' + chemin, Object.assign({ cache: 'no-store' }, opts || {}));
+      if (r.status === 404) { absent = true; return null; }
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (e) { return null; }        // hors ligne : on garde son stockage local
+  }
+
+  // Envoi de l'état de la partie, au plus toutes les 5 s : l'hôte sauvegarde à chaque action,
+  // on ne veut pas un aller-retour réseau par carte posée.
+  function sauver(code, state) {
+    if (absent || !code || !state) return null;
+    clearTimeout(minuterie);
+    const delai = Math.max(0, 5000 - (Date.now() - dernierEnvoi));
+    minuterie = setTimeout(async () => {
+      dernierEnvoi = Date.now();
+      let corps;
+      try { corps = JSON.stringify({ code, state }); } catch (e) { return; } // état cyclique : on n'envoie pas
+      if (corps.length > MAX_ETAT) return;
+      await appeler('/saves', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corps });
+    }, delai);
+    return delai;
+  }
+
+  function oublier(code) {
+    if (absent || !code) return;
+    etats.delete(code);
+    liste = liste.filter((x) => x.code !== code);
+    appeler('/saves/' + encodeURIComponent(code), { method: 'DELETE' });
+  }
+
+  // Liste des parties en cours + états des plus récentes, pour que « Reprendre » marche
+  // même quand la sauvegarde vient d'un autre ordinateur.
+  async function charger() {
+    const j = await appeler('/saves?days=14');
+    if (!j || !Array.isArray(j.saves)) return etatsListe();
+    liste = j.saves;
+    for (const s of liste.slice(0, 8)) {
+      if (etats.has(s.code)) continue;
+      const d = await appeler('/saves/' + encodeURIComponent(s.code));
+      if (d && d.state) etats.set(s.code, { code: s.code, t: d.updated_at || s.t, state: d.state });
+    }
+    return etatsListe();
+  }
+
+  const etatsListe = () => [...etats.values()].sort((a, b) => b.t - a.t);
+
+  // Decks : on pousse seulement les versions qui ont changé, on tire ce que les autres ont publié.
+  const pousses = new Map();            // id -> dernière version envoyée
+  async function pousserDecks(decks) {
+    if (absent || !Array.isArray(decks)) return null;
+    const neufs = decks.filter((d) => d && d.id && d.v > (pousses.get(d.id) || -1)).slice(0, 60);
+    if (!neufs.length) return null;
+    let corps;
+    try { corps = JSON.stringify({ decks: neufs }); } catch (e) { return null; }
+    if (corps.length > MAX_DECKS) return null;
+    const j = await appeler('/decks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corps });
+    if (j) for (const d of neufs) pousses.set(d.id, d.v);
+    return j;
+  }
+
+  async function tirerDecks() {
+    const j = await appeler('/decks');
+    return j && Array.isArray(j.decks) ? j.decks : null;
+  }
+
+  MT.Srv = {
+    sauver, oublier, charger, etats: etatsListe, pousserDecks, tirerDecks,
+    dispo: () => (absent ? 'absent' : 'ok'),
+  };
+})();

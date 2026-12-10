@@ -73,7 +73,12 @@
 
     function save() {
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => { if (!forgotten) writeSave(code, { code, state, t: Date.now() }); }, 300);
+      saveTimer = setTimeout(() => {
+        if (forgotten) return;
+        writeSave(code, { code, state, t: Date.now() });
+        // Même état sur le serveur : si cet ordinateur tombe, la partie reste reprenable ailleurs
+        if (MT.Srv) MT.Srv.sauver(code, state);
+      }, 300);
     }
     let forgotten = false;
     function dbDelta(sent) {
@@ -362,9 +367,18 @@
   }
   function writeSave(code, entry) { const all = readSaves(); all[code] = entry; writeSaves(all); }
   // Partie supprimée : on l'annonce fermée, sinon elle resterait affichée dans « Parties en cours » quelques minutes
-  function forgetSave(code) { const all = readSaves(); delete all[code]; writeSaves(all); announce({ code, closed: true }); }
-  function savedGames() { return Object.values(readSaves()).sort((a, b) => b.t - a.t); }
+  function forgetSave(code) { const all = readSaves(); delete all[code]; writeSaves(all); announce({ code, closed: true }); if (MT.Srv) MT.Srv.oublier(code); }
+  function savedGames() {
+    const locaux = Object.values(readSaves()).sort((a, b) => b.t - a.t);
+    // Les parties sauvegardées depuis un autre ordinateur : le serveur en garde une copie
+    const serveur = (MT.Srv && MT.Srv.etats) ? MT.Srv.etats() : [];
+    const vus = new Set(locaux.map((g) => g.code));
+    return locaux.concat(serveur.filter((g) => !vus.has(g.code))).sort((a, b) => b.t - a.t);
+  }
   function savedHost(code) { const all = savedGames(); return code ? all.find((x) => x.code === code) || null : all[0] || null; }
 
   MT.Net = { host, join, savedHost, savedGames, forgetSave, genCode, listRooms, closeRoom };
+
+  // Sauvegardes gardées par le serveur (parties jouées depuis un autre ordinateur) : en tâche de fond
+  if (MT.Srv && MT.Srv.charger) MT.Srv.charger().catch(() => { /* hors ligne */ });
 })();

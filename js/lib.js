@@ -34,8 +34,10 @@
   function save() {
     clearTimeout(saveT);
     saveT = setTimeout(() => {
-      if (idb) { try { idb.transaction(STORE, 'readwrite').objectStore(STORE).put(decks, KEY); return; } catch (e) { /* repli */ } }
-      try { localStorage.setItem('mt.lib', JSON.stringify(decks)); } catch (e) { console.warn('Stockage plein', e); }
+      if (idb) { try { idb.transaction(STORE, 'readwrite').objectStore(STORE).put(decks, KEY); } catch (e) { /* repli */ } }
+      else { try { localStorage.setItem('mt.lib', JSON.stringify(decks)); } catch (e) { console.warn('Stockage plein', e); } }
+      // Copie serveur : un changement d'ordinateur ou de navigateur ne perd plus la bibliothèque
+      if (MT.Srv) MT.Srv.pousserDecks(decks);
     }, 200);
   }
   const notify = () => listeners.forEach((f) => { try { f(); } catch (e) { console.warn(e); } });
@@ -59,6 +61,13 @@
     for (const d of decks) { if (d.author && bare(d.author) !== d.author) { d.author = bare(d.author); mig = true; } }
     if (mig) save();
     notify();
+    // Bibliothèque du serveur : ce que les autres machines ont publié, puis on pousse la nôtre
+    if (MT.Srv) {
+      MT.Srv.tirerDecks().then((liste) => {
+        if (Array.isArray(liste) && liste.length) merge(liste);
+        MT.Srv.pousserDecks(decks);
+      }).catch(() => { /* hors ligne */ });
+    }
     return decks;
   }
 

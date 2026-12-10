@@ -214,6 +214,13 @@ const serveur = http.createServer(async (req, res) => {
     return envoyer(res, 200, { ok: true, saves: rows.map((r) => ({ code: r.code, host: r.host, players: JSON.parse(r.players || '[]'), phase: r.phase, turn: r.turn, t: r.updated_at })) });
   }
 
+  if (req.method === 'DELETE' && url.pathname.startsWith('/api/saves/')) {
+    const code = decodeURIComponent(url.pathname.slice('/api/saves/'.length)).toUpperCase().trim();
+    if (!CODE_OK.test(code)) return envoyer(res, 400, { ok: false, err: 'code de salle invalide' });
+    delSave.run(code);
+    return envoyer(res, 200, { ok: true });
+  }
+
   // ---- Bibliotheque de decks : le serveur garde la version la plus recente de chaque deck ----
   if (req.method === 'POST' && url.pathname === '/api/decks') {
     let b;
