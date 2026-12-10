@@ -430,7 +430,7 @@
     const last = LS.get('mt.lastjoin', null);
     const saves = MT.Net.savedGames();
     const plTxt = (names, host, cols) => names.map((n) => {
-      const c = (cols && cols[n]) || nameColor(n) || '';
+      const c = nameColor(n) || (cols && cols[n]) || ''; // ma couleur actuelle prime sur celle annoncée par une ancienne salle
       return `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(n)}</span>` + (n === host ? ' <span class="muted">(hôte)</span>' : '');
     }).join(', ') || '-';
     const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
@@ -593,7 +593,7 @@
         <thead><tr><th>${title === 'Par adversaire' ? 'Adversaire' : 'Deck'}</th><th class="n">V</th><th class="n">D</th><th class="n">N</th></tr></thead><tbody>${body}</tbody></table></div>`;
     };
     const col = nameColor(name);
-    return `<h5><span class="dot" style="background:${col || 'var(--muted)'}"></span>${esc(name)} — ${d.w} victoire${d.w > 1 ? 's' : ''} · ${d.l} défaite${d.l > 1 ? 's' : ''}${d.d ? ' · ' + d.d + ' nul' + (d.d > 1 ? 's' : '') : ''}</h5>
+    return `<h5><span class="sname"${col ? ` style="color:${esc(col)}"` : ''}>${esc(name)}</span> — ${d.w} victoire${d.w > 1 ? 's' : ''} · ${d.l} défaite${d.l > 1 ? 's' : ''}${d.d ? ' · ' + d.d + ' nul' + (d.d > 1 ? 's' : '') : ''}</h5>
       <div class="cols">${table('Par deck', d.decks, 'Aucun deck enregistré.')}${table('Par adversaire', d.opps, 'Aucun adversaire.')}</div>`;
   }
   function placeStatsTip(x, y) {
