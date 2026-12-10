@@ -181,6 +181,37 @@ test('refuse une couleur qui n’en est pas une', async () => {
   assert.equal(r.status, 400);
 });
 
+test('refuse un corps trop volumineux avec un 413, pas une coupure', async () => {
+  const gros = '{"code":"BIGBIG","state":{"b":"' + 'a'.repeat(9 * 1024 * 1024) + '"}}';
+  const r = await fetch(U + '/api/saves', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: gros });
+  assert.equal(r.status, 413);
+  assert.equal((await r.json()).ok, false);
+  // le service reste debout
+  assert.equal((await fetch(U + '/api/health')).status, 200);
+});
+
+test('une sauvegarde n’est effaçable que par l’hôte qui l’a créée', async () => {
+  const sess = async (name, color) => {
+    const r = await send('/api/session', { name, color });
+    const c = (r.headers.get('set-cookie') || '').split(';')[0];
+    assert.ok(c.startsWith('mtg_uid='), 'cookie attendu');
+    return c;
+  };
+  const hote = await sess('Hôte', '#123456');
+  const etat = { phase: 'lobby', order: ['p1'], players: { p1: { name: 'Hôte' } }, hostPid: 'p1' };
+  const p = await fetch(U + '/api/saves', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: hote }, body: JSON.stringify({ code: 'OWN1', state: etat }) });
+  assert.equal(p.status, 200);
+  // sans cookie : refusé
+  assert.equal((await fetch(U + '/api/saves/OWN1', { method: 'DELETE' })).status, 403);
+  // avec le cookie d'un autre : refusé
+  const autre = await sess('Autre', '#654321');
+  assert.equal((await fetch(U + '/api/saves/OWN1', { method: 'DELETE', headers: { cookie: autre } })).status, 403);
+  assert.equal((await fetch(U + '/api/saves/OWN1')).status, 200, 'toujours en place');
+  // le propriétaire peut effacer
+  assert.equal((await fetch(U + '/api/saves/OWN1', { method: 'DELETE', headers: { cookie: hote } })).status, 200);
+  assert.equal((await fetch(U + '/api/saves/OWN1')).status, 404);
+});
+
 test('quitter efface le cookie et oublie l’identité', async () => {
   const r1 = await send('/api/session', { name: 'Sonde', color: '#123456' });
   const c = (r1.headers.get('set-cookie') || '').split(';')[0];

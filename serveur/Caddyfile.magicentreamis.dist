@@ -15,11 +15,16 @@
 		reverse_proxy 127.0.0.1:8787
 	}
 
+	# Les navigateurs demandent /favicon.ico meme quand index.html declare un SVG
+	handle /favicon.ico {
+		redir * /favicon.svg 308
+	}
+
 	# Fichiers du jeu : jamais les sources de test, les notes ni le depot git
 	handle {
 		root * /srv/mtg
 		file_server {
-			hide .git .gitignore tests *.md
+			hide .git .gitignore tests *.md serveur relais tools *.ps1 *.sh
 		}
 
 		# URL versionnees (?v=...) : un an de cache, le numero de version suffit a renouveler

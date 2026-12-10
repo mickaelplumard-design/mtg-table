@@ -63,15 +63,19 @@ db.exec(`
   );
 `);
 
+// Proprietaire d'une sauvegarde (cookie mtg_uid) : ajoutee apres coup, bases existantes comprises
+try { db.exec('ALTER TABLE saves ADD COLUMN uid TEXT'); } catch (e) { /* colonne deja presente */ }
+
 const insGame = db.prepare('INSERT OR IGNORE INTO games (key, code, played_at, players, winner, decks, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
 const selRange = db.prepare('SELECT played_at, players, winner, decks FROM games WHERE played_at >= ? ORDER BY played_at ASC LIMIT 4000');
 const countAll = db.prepare('SELECT COUNT(*) AS n FROM games');
 
-const putSave = db.prepare(`INSERT INTO saves (code, state, host, players, phase, turn, updated_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?)
+const putSave = db.prepare(`INSERT INTO saves (code, state, host, players, phase, turn, updated_at, uid)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   ON CONFLICT(code) DO UPDATE SET state = excluded.state, host = excluded.host, players = excluded.players,
-    phase = excluded.phase, turn = excluded.turn, updated_at = excluded.updated_at`);
-const getSave = db.prepare('SELECT code, state, host, players, phase, turn, updated_at FROM saves WHERE code = ?');
+    phase = excluded.phase, turn = excluded.turn, updated_at = excluded.updated_at,
+    uid = COALESCE(excluded.uid, saves.uid)`);
+const getSave = db.prepare('SELECT code, state, host, players, phase, turn, updated_at, uid FROM saves WHERE code = ?');
 const listSaves = db.prepare('SELECT code, host, players, phase, turn, updated_at FROM saves WHERE updated_at >= ? ORDER BY updated_at DESC LIMIT 30');
 const delSave = db.prepare('DELETE FROM saves WHERE code = ?');
 
@@ -165,16 +169,22 @@ function trop(res, ip) {
 function corps(req, max) {
   const limite = max || MAX_BODY;
   return new Promise((resolve, reject) => {
-    let n = 0; const parts = [];
+    let n = 0; let trop = false; const parts = [];
     req.on('data', (c) => {
       n += c.length;
-      if (n > limite) { reject(new Error('trop volumineux')); req.destroy(); return; }
-      parts.push(c);
+      if (n > limite) { trop = true; parts.length = 0; return; } // on lit jusqu'au bout sans stocker
+      if (!trop) parts.push(c);
     });
-    req.on('end', () => resolve(Buffer.concat(parts).toString('utf8')));
+    req.on('end', () => {
+      if (trop) { const e = new Error('corps trop volumineux'); e.trop = true; return reject(e); }
+      resolve(Buffer.concat(parts).toString('utf8'));
+    });
     req.on('error', reject);
   });
 }
+
+// Refus homogene des corps illisibles ou trop gros
+const refus = (res, e) => envoyer(res, e && e.trop ? 413 : 400, { ok: false, err: e && e.trop ? 'corps trop volumineux' : 'JSON invalide' });
 
 const serveur = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://local');
@@ -187,7 +197,7 @@ const serveur = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && url.pathname === '/api/games') {
     let b;
-    try { b = JSON.parse(await corps(req)); } catch (e) { return envoyer(res, 400, { ok: false, err: 'JSON invalide' }); }
+    try { b = JSON.parse(await corps(req)); } catch (e) { return refus(res, e); }
     const now = Date.now();
     const lu = lirePartie(b, now);
     if (lu.err) return envoyer(res, 400, { ok: false, err: lu.err });
@@ -218,7 +228,7 @@ const serveur = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST') {
       let b;
-      try { b = JSON.parse(await corps(req)); } catch (e) { return envoyer(res, 400, { ok: false, err: 'JSON invalide' }); }
+      try { b = JSON.parse(await corps(req)); } catch (e) { return refus(res, e); }
       const name = champ(b && b.name, 30);
       if (name.length < 2) return envoyer(res, 400, { ok: false, err: 'pseudo trop court' });
       const color = b && b.color ? String(b.color).trim() : '';
@@ -236,18 +246,22 @@ const serveur = http.createServer(async (req, res) => {
   // ---- Sauvegardes de partie : le serveur garde une copie de l'etat tenu par l'hote ----
   if (req.method === 'POST' && url.pathname === '/api/saves') {
     let b;
-    try { b = JSON.parse(await corps(req, MAX_SAVE)); } catch (e) { return envoyer(res, 400, { ok: false, err: 'JSON invalide' }); }
+    try { b = JSON.parse(await corps(req, MAX_SAVE)); } catch (e) { return refus(res, e); }
     const code = String((b && b.code) || '').toUpperCase().trim();
     if (!CODE_OK.test(code)) return envoyer(res, 400, { ok: false, err: 'code de salle invalide' });
     const st = b.state;
     if (!st || typeof st !== 'object' || Array.isArray(st)) return envoyer(res, 400, { ok: false, err: 'etat manquant' });
+    // Proprietaire : l'hote qui a pousse la sauvegarde. Une sauvegarde ancienne (uid vide) reste libre.
+    const actuel = biscuit(req, 'mtg_uid');
+    const avant = getSave.get(code);
+    if (avant && avant.uid && avant.uid !== actuel) return envoyer(res, 403, { ok: false, err: 'sauvegarde d\'un autre joueur' });
     // Partie terminee : plus rien a reprendre, on libere la place
     if (st.phase === 'game' && st.winner) { delSave.run(code); return envoyer(res, 200, { ok: true, closed: true }); }
     const players = (Array.isArray(st.order) ? st.order : [])
       .map((q) => champ(((st.players || {})[q] || {}).name, 30)).filter(Boolean).slice(0, 6);
     const host = champ(((st.players || {})[st.hostPid] || {}).name, 30) || null;
     const turn = Number(st.turn && st.turn.n) || 0;
-    putSave.run(code, JSON.stringify(st), host, JSON.stringify(players), String(st.phase || ''), turn, Date.now());
+    putSave.run(code, JSON.stringify(st), host, JSON.stringify(players), String(st.phase || ''), turn, Date.now(), actuel || null);
     return envoyer(res, 200, { ok: true });
   }
 
@@ -271,6 +285,10 @@ const serveur = http.createServer(async (req, res) => {
   if (req.method === 'DELETE' && url.pathname.startsWith('/api/saves/')) {
     const code = decodeURIComponent(url.pathname.slice('/api/saves/'.length)).toUpperCase().trim();
     if (!CODE_OK.test(code)) return envoyer(res, 400, { ok: false, err: 'code de salle invalide' });
+    const avant = getSave.get(code);
+    const actuel = biscuit(req, 'mtg_uid');
+    // Un code de salle se devine : seul l'hote qui a cree la sauvegarde peut l'effacer
+    if (avant && avant.uid && avant.uid !== actuel) return envoyer(res, 403, { ok: false, err: 'sauvegarde d\'un autre joueur' });
     delSave.run(code);
     return envoyer(res, 200, { ok: true });
   }
@@ -278,7 +296,7 @@ const serveur = http.createServer(async (req, res) => {
   // ---- Bibliotheque de decks : le serveur garde la version la plus recente de chaque deck ----
   if (req.method === 'POST' && url.pathname === '/api/decks') {
     let b;
-    try { b = JSON.parse(await corps(req, MAX_DECKS)); } catch (e) { return envoyer(res, 400, { ok: false, err: 'JSON invalide' }); }
+    try { b = JSON.parse(await corps(req, MAX_DECKS)); } catch (e) { return refus(res, e); }
     const list = b && Array.isArray(b.decks) ? b.decks.slice(0, 200) : null;
     if (!list) return envoyer(res, 400, { ok: false, err: 'decks attendus' });
     const now = Date.now(); let mis = 0;
