@@ -1013,3 +1013,18 @@ button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
   border-radius: 6px; font-size: 13px; font-weight: 600; }
 /* Statistiques : lignes à 48 px comme les autres */
 .stats-list li { min-height: 48px; }
+
+/* Bulle de salle : plus d'infobulle ni de bordure au survol */
+#roomCode, #roomCode:hover, #roomCode:focus, #room .room-head h2.blk-title:hover, #room .room-head h2.blk-title:focus { outline: none; }
+#roomCode { pointer-events: none; }
+/* Format / PV / mulligans : bulles qui prennent la largeur du bloc */
+#hostControls .fmt-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 6px; }
+#hostControls .fmt-row.two { grid-template-columns: repeat(2, 1fr); }
+#hostControls .fmt { height: 34px; border-radius: 6px; padding: 0 8px; font-size: 12.5px; font-weight: 600; width: 100%;
+  background: #ffffff0a; border: 1px solid #ffffff1f; color: var(--muted); cursor: pointer; }
+#hostControls .fmt-info { text-align: center; cursor: default; font-weight: 500; }
+
+#hostControls .fmt-row { width: 100%; }
+#hostControls { display: block; }
+
+#hostControls .fmt-info { font-size: 11.5px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

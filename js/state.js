@@ -25,7 +25,9 @@
   function addPlayer(s, pid, name) {
     const p = s.players[pid];
     if (p) { p.name = name || p.name; p.online = true; return true; }
-    if (s.order.length >= 6) return false;
+    // Duel = 2 joueurs maximum, Multi = 4 (le format suit les points de vie de départ)
+    const cap = (s.startLife < 30) ? 2 : 4;
+    if (s.order.length >= cap) return false;
     s.order.push(pid);
     s.players[pid] = {
       id: pid, name: name || 'Joueur', color: COLORS[(s.order.length - 1) % COLORS.length],

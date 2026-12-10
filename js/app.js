@@ -811,11 +811,16 @@
         hc.innerHTML = `<div class="fmt-row">
             <button type="button" id="fmtDuel" class="fmt on">Duel</button>
             <button type="button" id="fmtMulti" class="fmt">Multi</button>
-            <span id="lifeInfo" class="fmt-info"></span>
+            <button type="button" id="lifeInfo" class="fmt fmt-info"></button>
           </div>
-          <div class="mull-row">
-            <button type="button" id="mullFirstBtn" class="fmt">1er mulligan gratuit</button>
-            <button type="button" id="mullAllBtn" class="fmt">Tous les mulligans gratuits</button>
+          <div class="fmt-row">
+            <button type="button" id="life20" class="fmt">20 PV</button>
+            <button type="button" id="life40" class="fmt">40 PV</button>
+            <button type="button" id="mull0" class="fmt">0 mulli</button>
+          </div>
+          <div class="fmt-row two">
+            <button type="button" id="mull1" class="fmt">1 mulli</button>
+            <button type="button" id="mullAllBtn" class="fmt">Tous mulli</button>
           </div>
           <select id="lifeSel" hidden><option value="20">Duel</option><option value="40">Multi</option></select>
           <input type="checkbox" id="mullFirst" hidden><input type="checkbox" id="mullAll" hidden>
@@ -824,13 +829,20 @@
           if (e.target.closest('[data-solo-add]')) { const n = (me() && me().name) || 'Moi'; const pid = net.addLocal(n + ' (2)'); if (pid) { net.setView(pid); toast('2ᵉ joueur ajouté : choisis maintenant son deck dans la liste.'); } }
           if (e.target.closest('[data-solo-del]')) net.removeLocal();
         };
-        $('#fmtDuel').onclick = () => { if (V.startLife !== 20) act({ type: 'setLife', life: 20 }); };
-        $('#fmtMulti').onclick = () => { if (V.startLife !== 40) act({ type: 'setLife', life: 40 }); };
-        $('#mullFirstBtn').onclick = () => { const cur = V.mullFree || 'first'; act({ type: 'setMull', mode: cur === 'none' ? 'first' : 'none' }); };
-        $('#mullAllBtn').onclick = () => { const cur = V.mullFree || 'first'; act({ type: 'setMull', mode: cur === 'all' ? 'first' : 'all' }); };
+        const setLife = (n) => { if (V.startLife !== n) act({ type: 'setLife', life: n }); };
+        $('#fmtDuel').onclick = () => setLife(20);
+        $('#fmtMulti').onclick = () => setLife(40);
+        $('#life20').onclick = () => setLife(20);
+        $('#life40').onclick = () => setLife(40);
+        const setMull = (m) => { if ((V.mullFree || 'first') !== m) act({ type: 'setMull', mode: m }); };
+        $('#mull0').onclick = () => setMull('none');
+        $('#mull1').onclick = () => setMull('first');
+        $('#mullAllBtn').onclick = () => setMull('all');
         $('#startBtn').onclick = () => {
           const withDeck = V.order.filter((pid) => V.players[pid].deck && !V.players[pid].spectator);
           if (V.order.length < 2) { toast('Il faut au moins 2 joueurs : envoie le lien d’invitation (code de la salle en haut) à un ami.'); return; }
+          if (V.startLife >= 30 && V.order.length < 3) { toast('Format Multi : il faut au moins 3 joueurs (choisis « Duel » pour jouer à 2).'); return; }
+          if (V.startLife < 30 && V.order.length > 2) { toast('Format Duel : 2 joueurs maximum (choisis « Multi » pour jouer à 3 ou 4).'); return; }
           if (withDeck.length < 2) { toast('Chaque joueur doit choisir un deck (au moins 2 joueurs avec un deck).'); return; }
           const cmdMode = V.cmdMode; const block = [], warnL = [];
           for (const pid of V.order) {
@@ -849,10 +861,11 @@
       const duel = V.startLife < 30;
       $('#lifeSel').value = duel ? '20' : '40';
       const mm = V.mullFree || 'first';
-      $('#fmtDuel').classList.toggle('on', duel); $('#fmtMulti').classList.toggle('on', !duel);
-      $('#mullFirstBtn').classList.toggle('on', mm !== 'none'); $('#mullAllBtn').classList.toggle('on', mm === 'all');
-      $('#lifeInfo').title = `PV et mulligans : ${V.startLife} PV, ${duel ? 'le premier joueur ne pioche pas' : 'le premier joueur pioche'}`;
-      $('#lifeInfo').textContent = `${V.startLife} PV · ${duel ? 'le premier joueur ne pioche pas' : 'le premier joueur pioche'} · mulligans : ${mm === 'all' ? 'tous gratuits' : mm === 'first' ? 'le 1er gratuit' : 'aucun'}`;
+      const on = (id, v) => { const e = $(id); if (e) e.classList.toggle('on', !!v); };
+      on('#fmtDuel', duel); on('#fmtMulti', !duel); on('#life20', duel); on('#life40', !duel);
+      on('#mull0', mm === 'none'); on('#mull1', mm === 'first'); on('#mullAllBtn', mm === 'all');
+      $('#lifeInfo').title = `${V.startLife} PV · ${duel ? 'le premier joueur ne pioche pas' : 'le premier joueur pioche'} · mulligans : ${mm === 'all' ? 'tous gratuits' : mm === 'first' ? 'le 1er gratuit' : 'aucun'}`;
+      $('#lifeInfo').textContent = `${V.startLife} PV · ${duel ? 'sans 1ʳᵉ pioche' : '1ʳᵉ pioche'}`;
       $('#soloBox').innerHTML = soloOn()
         ? `<div class="solo-box">Tu joues les 2 joueurs. Deck choisi pour : ${soloSeatHTML()} <button class="small ghost" data-solo-del>Retirer le 2ᵉ joueur</button></div>`
         : (V.order.length < 6 ? '<button class="small ghost" data-solo-add title="Pour tester : tu joues les deux joueurs sur cet ordinateur (2 decks différents ou deux fois le même)">➕ Ajouter un 2ᵉ joueur</button>' : '');
