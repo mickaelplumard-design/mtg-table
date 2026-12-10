@@ -101,12 +101,19 @@
     const game = !document.getElementById('game').hidden, land = landQ.matches;
     const app = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches; // ouvert depuis l'écran d'accueil : pas de barres
     const long = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height) - (app ? 0 : 50); // - barres du navigateur
-    const want = game && land ? `width=${Math.round(Math.max(long, 980, long * 560 / short))}` : 'width=device-width, initial-scale=1';
+    // Hors partie, le pincement à deux doigts ne sert à rien : il ne doit pas laisser la page zoomée
+    // (une fois zoomée, l'écran du salon restait agrandi et coupé à droite).
+    const want = game && land ? `width=${Math.round(Math.max(long, 980, long * 560 / short))}` : 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
     const vp = document.querySelector('meta[name=viewport]');
     if (vp.content !== want) vp.content = want;
     document.body.classList.toggle('rotate', game && !land);
   }
   landQ.addEventListener('change', fitPhone);
+  // Safari iOS : le geste de pincement zoome la page même quand il est accidentel. En partie, le zoom
+  // des plateaux est géré par le jeu ; ailleurs, on l'annule.
+  for (const g of ['gesturestart', 'gesturechange', 'gestureend']) {
+    document.addEventListener(g, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  }
   // Appli de l'écran d'accueil (iPhone) : la page reste en mémoire et ne se met pas à jour seule. Hors partie, à l'ouverture et
   // au retour dans l'appli, on compare avec la version en ligne (numéro ajouté par deploy.ps1) et on recharge si elle est plus récente.
   // En partie : pas de rechargement automatique, un bandeau « Mise à jour disponible » propose de recharger.

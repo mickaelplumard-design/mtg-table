@@ -177,6 +177,9 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 /* Les trois icônes (📊 ⚙ ?) restent ensemble : « ? » ne part plus seul à la ligne */
 #topbar .top-icons { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 /* Téléphone : un peu plus serré, sinon la dernière icône part seule à la ligne */
+/* iOS zoome la page quand on touche un champ de saisie en police < 16 px : c'est ce qui laissait l'écran
+   agrandi et coupé après avoir saisi un code de salle. */
+html.touch input:not([type=checkbox]):not([type=radio]):not([type=range]), html.touch select, html.touch textarea { font-size: 16px; }
 /* Deux appuis rapprochés doivent compter comme deux clics (sinon iOS les prend pour un double-tap zoom) */
 html.touch button, html.touch .chip { touch-action: manipulation; }
 html.touch #topbar { gap: 6px; }
