@@ -428,6 +428,18 @@ if (req.method === 'GET' && url.pathname === '/api/base') {
 
   if (req.method === 'POST' && url.pathname === '/api/arts') {
     let b; try { b = JSON.parse(await corps(req, 8 * 1024)); } catch (e) { return refus(res, e); }
+    // Envoi groupé : un joueur qui avait déjà choisi des illustrations les partage d'un coup
+    if (Array.isArray(b && b.arts)) {
+      let mis = 0;
+      for (const it of b.arts.slice(0, 300)) {
+        const k = champ(it && it.key, 120); if (k.length < 3) continue;
+        const im = String((it && it.img) || '').trim(); if (!ART_OK.test(im) || im.length > 400) continue;
+        const bk = String((it && it.imgBack) || '').trim();
+        if (bk && (!ART_OK.test(bk) || bk.length > 400)) continue;
+        putArt.run(k, im, bk || null, quiParle(req).nom || null, Date.now()); mis++;
+      }
+      return envoyer(res, 200, { ok: true, mis });
+    }
     const key = champ(b && b.key, 120);
     if (key.length < 3) return envoyer(res, 400, { ok: false, err: 'carte manquante' });
     const img = String((b && b.img) || '').trim();

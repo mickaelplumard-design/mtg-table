@@ -1581,7 +1581,18 @@
     artCloudAt = Date.now();
     try {
       fetch('/api/arts').then((r) => r.json()).then((j) => {
-        if (j && j.ok && j.arts) { XART = Object.assign({}, XART, j.arts); LS.set('mt.artCloud', XART); }
+        if (j && j.ok && j.arts) {
+          XART = Object.assign({}, XART, j.arts); LS.set('mt.artCloud', XART);
+          // Les illustrations choisies avant cette version n'existaient que dans ce navigateur : on les
+          // partage une fois, en un seul envoi.
+          if (!LS.get('mt.artsPushed', false)) {
+            const loc = LS.get('mt.arts', {}) || {};
+            const manque = Object.keys(loc).filter((k) => loc[k] && loc[k].img && !(j.arts[k] && j.arts[k].img))
+              .map((k) => ({ key: k, img: loc[k].img, imgBack: loc[k].imgBack || '' }));
+            if (manque.length) { try { fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ arts: manque }) }).catch(() => {}); } catch (e) { /* rien */ } }
+            LS.set('mt.artsPushed', true);
+          }
+        }
       }).catch(() => {});
     } catch (e) { /* vieux serveur : on garde le cache local */ }
   }
