@@ -1197,7 +1197,9 @@
         out.push({ scope: 'att', kw: [], attProChosenColor: true }); // Flickering Ward
       } else if (/^Enchanted permanent is a colorless land with "\{T\}: Add \{C\}" and loses all other card types and abilities\.?$/i.test(l)) {
         out.push({ scope: 'att', kw: [], attMoon: true }); // Imprisoned in the Moon
-      } else if (/^As (?:CARDNAME|~) enters or is turned face up, you may choose another creature/i.test(l)) {
+      } else if ((m = l.match(/^Creatures you control have trample and haste and get \+(\d+)\/\+(\d+) for each differently named dungeon you['’]ve completed\.?$/i))) {
+        out.push({ scope: 'you', kw: ['trample', 'haste'], perDung: +m[1], perDungT: +m[2] }); // emblème d'Ellywick Tumblestrum
+            } else if (/^As (?:CARDNAME|~) enters or is turned face up, you may choose another creature/i.test(l)) {
         out.push({ scope: 'self', vesuvan: true }); // Vesuvan Shapeshifter : copie jusqu'au retournement face cachée
             } else if ((m = l.match(/^Enchanted permanent is a Vehicle artifact with crew (\d+) and it loses all other card types\.?$/i))) {
         out.push({ scope: 'att', kw: [], attVehicle: +m[1] }); // Swift Reconfiguration
@@ -1673,8 +1675,15 @@
         }
       }
     }
-    // Emblèmes à statique continue (fgCont)
-    if (!FX_IN) for (const id of s.fgEmb || []) { const e = s.cards[id]; for (const st of (e && e.fgCont) || []) {
+    // Emblèmes à statique continue (fgCont), et emblèmes porteurs d'une phrase (grantTxt relu par info)
+    if (!FX_IN) for (const id of s.fgEmb || []) { const e = s.cards[id]; if (!e) continue;
+      for (const st of info(s.db, e).statics) { // « +2/+2 pour chaque donjon terminé de nom différent » (Ellywick)
+        if (!st.perDung || !cre || e.ctrl !== c.ctrl) continue;
+        const nd = Object.keys((s.players[c.ctrl] || {}).doneKeys || {}).length;
+        r.p += st.perDung * nd; r.t += (st.perDungT || st.perDung) * nd;
+        for (const k of st.kw || []) r.kw[k] = true;
+      }
+      for (const st of (e && e.fgCont) || []) {
       FX_IN++; let ok; try { ok = fgValid(s, e, st.Affected, { card: c }); } finally { FX_IN--; } if (!ok) continue;
       if (cre) { r.p += +(st.AddPower || 0); r.t += +(st.AddToughness || 0); } if (st.AddKeyword) for (const k of String(st.AddKeyword).split(' & ')) r.kw[k.trim().toLowerCase()] = true;
     } }
@@ -8071,6 +8080,14 @@
         if (!s.db[key]) s.db[key] = { key, name: 'Dragon', nameFr: 'Dragon', colors: 'R', type: 'Token Creature — Dragon', typeFr: 'Jeton créature — Dragon', power: '4', toughness: '4', kw: { flying: true }, text: 'Flying', textFr: 'Vol' };
         makeTokens(s, ctrl, { key, name: 'Dragon', nameFr: 'Dragon', colors: 'R', type: 'Token Creature — Dragon', typeFr: 'Jeton créature — Dragon', power: '4', toughness: '4', kw: { flying: true } }, 1);
         L(s, ctrl, `${pn(s, ctrl)} crée un jeton Dragon 4/4 rouge avec le vol (Rith).`);
+      }],
+      // « You get an emblem with "…" » : emblème porteur de la phrase citée, relue par info() puis appliquée dans fx
+      [/^you get an emblem with "([^"]+)"\.?$/i, (m) => {
+        const id = 'emb' + ((s.nextSid = (s.nextSid || 0) + 1));
+        s.cards[id] = { id, key: it.key, owner: ctrl, ctrl, emblem: { n: (s.turn && s.turn.n) || 1, once: false },
+          grantTxt: [m[1]], counters: {}, mods: [], kwTemp: {} };
+        s.fgEmb = (s.fgEmb || []).concat(id);
+        L(s, ctrl, `${pn(s, ctrl)} obtient un emblème : « ${m[1]} » (§0).`, [it.key]);
       }],
       // Gogo, Master of Mimicry : « Copy target activated or triggered ability you control X times »
       // (pas de ciblage de capacité dans le moteur : on choisit comme Strionic Resonator parmi les capacités de la pile)

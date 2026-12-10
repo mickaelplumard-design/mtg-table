@@ -2,20 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2931,
+  "okInDecks": 2932,
   "pct": 100,
   "uniq": 1609,
-  "uniqOk": 1608,
-  "pctUniq": 99.9,
-  "issues": 1
+  "uniqOk": 1609,
+  "pctUniq": 100,
+  "issues": 0
  },
- "list": [
-  {
-   "k": "M [capacité] you get an emblem with \"Creatures you control have trample and haste and get +N/+N for each differently named dungeon you've co",
-   "decks": 1,
-   "cards": "Ellywick Tumblestrum",
-   "nCards": 1,
-   "ex": "M [capacité] you get an emblem with \"Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed.\""
-  }
- ]
+ "list": []
 }

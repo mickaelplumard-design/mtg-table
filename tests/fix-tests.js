@@ -7826,5 +7826,25 @@ t('Vesuvan Shapeshifter : copie la créature choisie en se retournant, et redevi
   return true;
 });
 
+
+// Ellywick Tumblestrum : emblème +2/+2 par donjon terminé de nom différent
+t('Ellywick Tumblestrum : l’emblème donne +2/+2, trample et haste par donjon terminé', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 23, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ew = H.add(s, 'A', k('Ellywick Tumblestrum'), 'battlefield');
+  s.cards[ew].counters = { 'loyauté': 7 };
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.players.A.doneKeys = { d1: true };
+  H.act(s, 'A', { type: 'activate', id: ew, idx: 2 });
+  H.resolve(s);
+  if (!(s.fgEmb || []).length) return 'aucun emblème créé';
+  const f1 = MT.Rules.fx(s, s.cards[bear]);
+  if (f1.p !== 2 || f1.t !== 2) return 'bonus : ' + f1.p + '/' + f1.t + ' (attendu +2/+2)';
+  if (!f1.kw.trample || !f1.kw.haste) return 'trample/haste manquants : ' + JSON.stringify(Object.keys(f1.kw));
+  s.players.A.doneKeys = { d1: true, d2: true };
+  const f2 = MT.Rules.fx(s, s.cards[bear]);
+  if (f2.p !== 4 || f2.t !== 4) return 'deuxième donjon : ' + f2.p + '/' + f2.t + ' (attendu +4/+4)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
