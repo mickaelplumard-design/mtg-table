@@ -262,7 +262,7 @@
   // ---- Détection des mots-clés dans le texte d'une carte (FR ou EN) ----
   MT.LEX_SKIP = new Set(['Équipement', 'Rituel', 'Éphémère', 'Créature', 'Artefact', 'Enchantement', 'Planeswalker', 'Bataille', 'Terrain', 'Terrain de base', 'Permanent', 'Sort', 'Pile', 'Priorité', 'Cible', 'Champ de bataille', 'Cimetière', 'Bibliothèque', 'Zone de commandement', 'Commandant', 'Identité de couleur', 'Valeur de mana', 'Mana incolore', 'Réserve de mana', 'Mulligan', 'Force / endurance', 'Blessures', 'Mourir', 'Détruire', 'Renvoyer', 'Défausser', 'Révéler', 'Propriétaire / contrôleur', 'Copie', 'Défaite', 'Jeton', 'Légendaire', 'Engager / dégager', 'Sacrifier', 'Exiler', 'Contrecarrer', 'Mal d’invocation', 'Aura', 'Saga', 'Véhicule', 'Blessures de commandant', 'Taxe de commandant', 'Loyauté', 'Double face / transformer', 'Face cachée', 'Marqueur +1/+1', 'Marqueur -1/-1']);
   // notions générales : en bulle seulement si c'est une mécanique utile
-  MT.LEX_CONCEPT_OK = new Set(['monarch', 'energy', 'poison', 'experience', 'party', 'initiative', "city's blessing", 'commander tax', 'commander damage', 'incubator']);
+  MT.LEX_CONCEPT_OK = new Set(['monarch', 'energy', 'poison', 'experience', 'party', 'initiative', "city's blessing", 'commander tax', 'commander damage', 'incubator', 'station']);
   // homonymes : « Initiative » = frappe en premier OU le donjon « The Initiative »
   MT.LEX_GUARD = { 'Initiative (Undercity)': function (en, fr) { return /undercity|donjon|the initiative/i.test(String(en) + ' ' + String(fr)); } };
   MT.LEX_CATS = { kw: 0, action: 1, word: 2, concept: 3 };

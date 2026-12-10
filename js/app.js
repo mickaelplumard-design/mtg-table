@@ -2,6 +2,11 @@
 (function () {
   const MT = window.MT;
   const $ = (s, r) => (r || document).querySelector(s);
+  // Symboles de jeu qui n'ont pas de texte dans nos chaînes (« {T} ») : la flèche sens horaire des cartes
+  // Scryfall renvoie une vignette « Reverse face not yet available » quand le verso n'est pas révélé :
+  // ce n'est pas une face, elle ne doit jamais s'afficher.
+  const realBack = (u) => (/(^|\/)(back|back-face)\.png(\?|#|$)/i.test(String(u || '')) ? '' : String(u || ''));
+  const symTxt = (s) => String(s == null ? '' : s).replace(/\{T\}/g, '⟳').replace(/\{Q\}/g, '⟲').replace(/\{E\}/g, '⚡');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LS = {
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -1581,9 +1586,9 @@
   function faceHTML(c, d) {
     if (c.hidden || !d) return '<div class="back"></div>';
     const art = artOf(c.owner, c.key);
-    const img = c.back || c.mdfcB ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img || tokArt(c, d));
+    const img = c.back || c.mdfcB ? (realBack(art && art.imgBack) || realBack(d.imgBack) || d.img) : ((art && art.img) || d.img || tokArt(c, d));
     if (img) return `<img src="${esc(img)}" alt="${esc(d.nameFr || d.name)}" loading="lazy" draggable="false">`;
-    return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${esc(d.textFr || d.text || '')}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
+    return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${esc(symTxt(d.textFr || d.text || ''))}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
   }
   // Noms de marqueurs en français (le moteur les garde en anglais, comme Forge)
   // Émoji affiché sur la carte à la place du nom du marqueur (le nom reste dans l'infobulle)
@@ -1941,7 +1946,7 @@
     const CATS = (MT.LEX_CATS || { kw: 0, action: 1, word: 2, concept: 3 });
     const arr = [...out].sort((a, b) => ((CATS[a[1].cat] ?? 9) - (CATS[b[1].cat] ?? 9)));
     const shown = arr.slice(0, 8), extra = arr.length - shown.length;
-    return `<div class="zkw">${shown.map(([fr, o]) => { const ic = KW_ICON.get(fr); return `<div class="kwb"><b>${ic ? ic + ' ' : ''}${esc(fr)}</b>${o.granted ? ' <i>(donné par une autre carte)</i>' : ''}<div>${esc(o.desc)}</div></div>`; }).join('')}${extra > 0 ? `<div class="kwb more"><b>+${extra}</b><div>autre(s) terme(s) — onglet 📖 Lexique</div></div>` : ''}</div>`;
+    return `<div class="zkw">${shown.map(([fr, o]) => { const ic = KW_ICON.get(fr); return `<div class="kwb"><b>${ic ? ic + ' ' : ''}${esc(fr)}</b>${o.granted ? ' <i>(donné par une autre carte)</i>' : ''}<div>${esc(symTxt(o.desc))}</div></div>`; }).join('')}${extra > 0 ? `<div class="kwb more"><b>+${extra}</b><div>autre(s) terme(s) — onglet 📖 Lexique</div></div>` : ''}</div>`;
   }
   document.addEventListener('click', (e) => {
     const lv = e.target.closest('.lvl-up[data-lvl], .lvl-ghost[data-lvl]'); if (!lv) return;
@@ -2264,7 +2269,7 @@
   }
   const COLOR_FR = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
   // Texte avec symboles de mana : « {2}{G} » → pastilles rondes (W blanc, U bleu, B noir, R rouge, G vert, C incolore, chiffres)
-  const manaTxt = (txt) => esc(txt).replace(/\{([WUBRGC]|\d+|X|T)\}/g, (m0, k) => k === 'T' ? '<span class="pip m-T" title="Engager">↷</span>' : /^[WUBRGC]$/.test(k) ? `<span class="pip m-${k}" title="${COLOR_FR[k]}"></span>` : `<span class="pip m-C">${k}</span>`);
+  const manaTxt = (txt) => esc(txt).replace(/\{([WUBRGC]|\d+|X|T|Q|E)\}/g, (m0, k) => k === 'T' ? '<span class="pip m-T" title="Engager">⟳</span>' : k === 'Q' ? '<span class="pip m-T" title="Dégager">⟲</span>' : k === 'E' ? '<span class="pip m-C" title="Énergie">⚡</span>' : /^[WUBRGC]$/.test(k) ? `<span class="pip m-${k}" title="${COLOR_FR[k]}"></span>` : `<span class="pip m-C">${k}</span>`);
   const pipsHTML = (pool) => Object.keys(COLOR_FR).filter((k) => pool && pool[k] > 0).map((k) => `<span class="pip m-${k}" title="${COLOR_FR[k]}">${pool[k]}</span>`).join('');
   // Lancer une carte (vérifie avant d'envoyer, demande X si besoin)
   // Cartes jouables depuis une autre zone : affichées à droite de la main, séparées et semi-transparentes.
@@ -2736,7 +2741,7 @@
       .sort((a, b) => a[0].localeCompare(b[0], 'fr'));
     // Clic sur le mot (en jaune) : sa fiche sur le lexique de smfcorp.net (lien direct si connu, sinon recherche)
     const smf = (fr, en) => { const id = L.ids[fr]; if (id) return `https://www.smfcorp.net/mtg-lexique-${/-/.test(id) ? id : id + '-' + (norm(fr.split(' / ')[0]).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x')}.html`; return 'https://www.google.com/search?q=' + encodeURIComponent(`site:smfcorp.net mtg-lexique "${fr.replace(/ \(.*\)$/, '')}"`); };
-    $('#lexList').innerHTML = rows.map(([fr, en, d]) => `<div class="lx"><a class="lxw" href="${esc(smf(fr, en))}" target="_blank" rel="noopener" title="Voir la fiche sur smfcorp.net">${esc(fr)}</a>${en && norm(en) !== norm(fr) ? ` <span class="muted">(${esc(en)})</span>` : ''}<div>${esc(d)}</div></div>`).join('') || '<p class="muted">Aucun mot-clé trouvé.</p>';
+    $('#lexList').innerHTML = rows.map(([fr, en, d]) => `<div class="lx"><a class="lxw" href="${esc(smf(fr, en))}" target="_blank" rel="noopener" title="Voir la fiche sur smfcorp.net">${esc(fr)}</a>${en && norm(en) !== norm(fr) ? ` <span class="muted">(${esc(en)})</span>` : ''}<div>${esc(symTxt(d))}</div></div>`).join('') || '<p class="muted">Aucun mot-clé trouvé.</p>';
   }
   $('#lexQ').oninput = () => renderLex();
 
@@ -3252,7 +3257,7 @@
     const c = card && V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key);
     if (!key || !DB[key] || (c && c.hidden) || card.classList.contains('ghost')) return null;
     const art = artOf(c ? c.owner : null, key) || {}; const d = DB[key];
-    return c && (c.back || c.mdfcB) ? (art.imgBack || d.imgBack || d.img) : (art.img || d.img);
+    return c && (c.back || c.mdfcB) ? (realBack(art.imgBack) || realBack(d.imgBack) || d.img) : (art.img || d.img);
   }
   // Taille du zoom : molette sur la carte survolée (gardée en mémoire pour les cartes suivantes)
   let zoomScale = LS.get('mt.zoomScale', 1);
@@ -3322,9 +3327,12 @@
       zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = img + ztext; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
       return;
     }
-    if (card.dataset.zimg) { // illustrations proposées (choix de l'illustration)
-      zoomEl.classList.remove('wide', 'pinned', 'haskw'); const x = e.clientX, y = e.clientY;
-      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<img src="${esc(card.dataset.zimg)}" alt="">`; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
+    if (card.dataset.zimg) { // illustration seule, ou vignette de carte : les mots-clés s'expliquent aussi
+      const key0 = card.dataset.key || '';
+      const kb0 = key0 && DB[key0] ? kwBubblesHTML(key0, null) : '';
+      zoomEl.classList.remove('wide', 'pinned'); zoomEl.classList.toggle('haskw', !!kb0);
+      const x = e.clientX, y = e.clientY;
+      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<img src="${esc(card.dataset.zimg)}" alt="">` + kb0; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
       return;
     }
     if (card.dataset.deck || card.dataset.pdeck) { // decks (bibliothèque ou liste des joueurs) : le ou les commandants, fixes à droite
@@ -3345,7 +3353,7 @@
       cmds = cmds.map((d) => { const k = d.key || Object.keys(DB).find((x) => DB[x] === d || (DB[x] && d.name && DB[x].name === d.name)); const a = k && arts0[k]; return Object.assign({}, d, { key: k, def: d.img, img: (a && a.img) || d.img }); });
       zoomEl.dataset.keys = cmds.map((d) => d.key || '').join(','); zoomEl.dataset.defs = cmds.map((d) => d.def || '').join('|');
       // Verso (cartes à deux faces) et mots-clés, comme sur le plateau
-      const backs = cmds.map((d) => d.imgBack).filter(Boolean);
+      const backs = cmds.map((d) => realBack(d.imgBack)).filter(Boolean);
       const kwH = (cmds[0] && cmds[0].key) ? kwBubblesHTML(cmds[0].key, null) : '';
       const html = cmds.map((d) => d.img ? `<img src="${esc(d.img)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div></div>`).join('')
         + backs.map((b2) => `<img class="zback" src="${esc(b2)}" alt="">`).join('');
@@ -3382,7 +3390,7 @@
       const c = V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key); const d = key && DB[key];
       if (!d || (c && c.hidden) || card.classList.contains('ghost')) return;
       const pt = d.power != null && d.power !== '' ? `<div class="zt-pt">${esc(d.power)}/${esc(d.toughness)}</div>` : '';
-      html = `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name || '')}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div><div class="zt-body">${esc(d.textFr || d.text || '').replace(/\n/g, '<br>')}</div>${pt}</div>`;
+      html = `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name || '')}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div><div class="zt-body">${esc(symTxt(d.textFr || d.text || '')).replace(/\n/g, '<br>')}</div>${pt}</div>`;
     }
     // Copie : la carte d'origine part dans le panneau voisin (côte à côte, pas l'une sous l'autre)
     let copyHtml = '';
@@ -3419,7 +3427,7 @@
       if (c && d && dfc && d.faces && d.faces.length > 1) {
         const cur = (c.back || c.mdfcB) ? 1 : 0, o = d.faces[1 - cur] || null;
         if (o) { const art = artOf(c.owner, c.key) || {};
-          const oi = (1 - cur) === 1 ? (art.imgBack || d.imgBack || '') : (art.img || d.img || '');
+          const oi = (1 - cur) === 1 ? (realBack(art.imgBack) || realBack(d.imgBack) || '') : (art.img || d.img || '');
           copyHtml = `<div class="muted">🔄 ${cur === 1 ? 'Face recto' : 'Face verso'}</div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(o.nameFr || o.name || '')}</div>`;
         }
       }
@@ -4087,7 +4095,7 @@
         { const mm = c.faceDown && d && /^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m.exec(d.text || ''); if (mm) items.push({ label: `🎭 Retourner face visible (${mm[1]} ${mm[2]})`, fn: () => act({ type: 'special', id, kind: 'unmorph' }) }); }
         man.push({ label: c.tapped ? 'Dégager' : 'Engager', fn: () => act({ type: 'tap', id }) });
         man.push({ label: c.faceDown ? 'Retourner face visible' : 'Retourner face cachée', fn: () => act({ type: 'faceDown', id }) });
-        if (d && d.imgBack) man.push({ label: 'Transformer (autre face)', fn: () => act({ type: 'transform', id }) });
+        if (d && realBack(d.imgBack)) man.push({ label: 'Transformer (autre face)', fn: () => act({ type: 'transform', id }) });
         man.push('-');
       }
       for (const [k, l] of [['+1/+1', '+1/+1'], ['-1/-1', '−1/−1'], ['loyauté', 'Loyauté'], ['charge', 'Charge']]) {
