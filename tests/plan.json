@@ -10,17 +10,5 @@
   "bad": [
    "M [capacité] you get an emblem with \"Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed.\""
   ]
- },
- {
-  "key": "ec577886-fb25-455b-9c3d-5fd610959436",
-  "name": "Vesuvan Shapeshifter",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down, it becomes a copy of that creature, except it has \"At the beginning of your upkeep, you may turn CARDNAME face down.\""
-  ]
  }
 ]

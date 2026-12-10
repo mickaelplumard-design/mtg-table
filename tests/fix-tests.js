@@ -7800,5 +7800,31 @@ t('Gogo, Master of Mimicry : la capacité est copiée X fois (gain de vie compt�
   return true;
 });
 
+
+// Vesuvan Shapeshifter : copie au retournement face visible, puis retour face cachée
+t('Vesuvan Shapeshifter : copie la créature choisie en se retournant, et redevient elle-même face cachée', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 22, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ves = H.add(s, 'A', k('Vesuvan Shapeshifter'), 'battlefield');
+  s.cards[ves].faceDown = true;
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 2; i++) H.add(s, 'A', k('Island'), 'battlefield');
+  const chk = MT.Rules.specialCheck(s, 'A', ves, 'unmorph');
+  if (!chk.ok) return 'retournement impossible : ' + chk.why;
+  MT.Rules.action(s, 'A', { type: 'special', id: ves, kind: 'unmorph' }, 'A');
+  H.resolve(s);
+  if (s.cards[ves].copyOf !== k('Grizzly Bears')) return 'copie : ' + s.cards[ves].copyOf + ' (attendue Grizzly Bears)';
+  if (!/Grizzly Bears/.test(MT.Rules._info(db, s.cards[ves]).name || '')) return 'le nom reste ' + MT.Rules._info(db, s.cards[ves]).name;
+  if (!/Bear/.test(String(MT.Rules._info(db, s.cards[ves]).type || ''))) return 'type après copie : ' + MT.Rules._info(db, s.cards[ves]).type;
+  // capacité octroyée : « at the beginning of your upkeep, you may turn CARDNAME face down »
+  const info1 = MT.Rules._info(db, s.cards[ves]);
+  if (!info1.trig.some((x) => x.ev === 'upkeep' && /face down/i.test(x.eff || ''))) return 'la capacité de retournement n’est pas reconnue comme déclencheur';
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[ves].key, srcId: ves, targets: [] },
+    'you may turn CARDNAME face down.', s.cards[ves]);
+  H.resolve(s);
+  if (!s.cards[ves].faceDown) return 'la carte n’est pas retournée face cachée';
+  if (s.cards[ves].copyOf) return 'la copie persiste après le retournement';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

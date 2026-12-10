@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2930,
-  "pct": 99.9,
+  "okInDecks": 2931,
+  "pct": 100,
   "uniq": 1609,
-  "uniqOk": 1607,
+  "uniqOk": 1608,
   "pctUniq": 99.9,
-  "issues": 2
+  "issues": 1
  },
  "decks": [
   {
@@ -151,15 +151,7 @@
   {
    "commander": "Kadina, sorcière ondoyante - Tribal mue",
    "cards": 69,
-   "probs": [
-    {
-     "name": "Vesuvan Shapeshifter",
-     "n": 1,
-     "bad": [
-      "O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down, it becomes a copy of that creature, except it has \"At the beginning of your upkeep, you may turn CARDNAME face down.\""
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Juri, maître de la Revue",

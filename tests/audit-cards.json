@@ -8,17 +8,5 @@
   "meca": false,
   "stat": false,
   "ex": "M [capacité] you get an emblem with \"Creatures you control have trampl"
- },
- {
-  "deck": "Kadina, sorcière ondoyante - Tribal mue",
-  "name": "Vesuvan Shapeshifter",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": true,
-  "meca": false,
-  "stat": true,
-  "ex": "O As CARDNAME enters or is turned face up, you may choose another crea"
  }
 ]

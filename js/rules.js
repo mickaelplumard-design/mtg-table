@@ -1197,7 +1197,9 @@
         out.push({ scope: 'att', kw: [], attProChosenColor: true }); // Flickering Ward
       } else if (/^Enchanted permanent is a colorless land with "\{T\}: Add \{C\}" and loses all other card types and abilities\.?$/i.test(l)) {
         out.push({ scope: 'att', kw: [], attMoon: true }); // Imprisoned in the Moon
-      } else if ((m = l.match(/^Enchanted permanent is a Vehicle artifact with crew (\d+) and it loses all other card types\.?$/i))) {
+      } else if (/^As (?:CARDNAME|~) enters or is turned face up, you may choose another creature/i.test(l)) {
+        out.push({ scope: 'self', vesuvan: true }); // Vesuvan Shapeshifter : copie jusqu'au retournement face cachée
+            } else if ((m = l.match(/^Enchanted permanent is a Vehicle artifact with crew (\d+) and it loses all other card types\.?$/i))) {
         out.push({ scope: 'att', kw: [], attVehicle: +m[1] }); // Swift Reconfiguration
       } else if (/^Each creature that['’]s enchanted by an Aura you control can['’]t attack you or planeswalkers you control\.?$/i.test(l)) {
         out.push({ scope: 'you', p: 0, t: 0, kw: [], enchAuraNoAtk: true }); // Eriette of the Charmed Apple
@@ -3363,6 +3365,7 @@
         if (!c.attachedTo && /\bAura\b/.test(ia.type || '') && ia.statics.some((st) => st.scope === 'flipAttach'))
           addAsk(s, pid, `${St().cardName(s, c)} : l’attacher à une créature ? (sinon elle va au cimetière)`, { op: 'flipAttach', id: c.id }, c.key);
         MT.Rules.onFaceUp(s, c, pid);
+        if (info(s.db, c).statics.some((st) => st.vesuvan)) vesuvanPick(s, c); // Vesuvan : nouveau choix en se retournant
         // Panoptic Projektor : « If turning a face-down permanent face up causes a triggered ability … it triggers an additional time »
         if (s.stack.length > nStack0 && bfCards(s).some((o) => o.ctrl === pid && /turning a face-down permanent face up causes a triggered ability/i.test(String((s.db[o.key] || {}).text || '')))) {
           const added = s.stack.slice(nStack0);
@@ -7457,10 +7460,14 @@
         L(s, ctrl, `§0 est révélée (elle était face cachée).`, [c.key]);
       }],
       // « turn CARDNAME face down » (Quénar espiègle) : la créature redevient une 2/2 face cachée
-      [/^turn cardname face down\.?$/i, () => {
-        const c0 = self(); if (!c0) return false;
-        c0.faceDown = true; c0.manifested = false; c0.cloaked = false;
-        L(s, ctrl, `§0 est retournée face cachée (2/2 sans nom).`, [c0.key]);
+      // « you may turn CARDNAME face down » (capacité octroyée par Vesuvan Shapeshifter) : le joueur choisit
+      [/^(?:you may )?turn (?:cardname|~|it) face down\.?$/i, () => {
+        const c0 = self(); if (!c0 || c0.faceDown) return false;
+        if (/^you may/i.test(String(it.text || '').trim())) {
+          addAsk(s, ctrl, `${St().cardName(s, c0)} : la retourner face cachée ? (elle redevient elle-même)`, { op: 'vesDown', id: c0.id }, it.key);
+          return;
+        }
+        turnFaceDown(s, c0);
       }],
       [/^if it's a creature card, you may turn it face up$/, () => {
         const c = itCard(); if (!c) return false;
@@ -9464,6 +9471,23 @@
   }
 
   // Appelé quand une carte arrive sur le champ de bataille.
+  // Vesuvan Shapeshifter : « As CARDNAME enters or is turned face up, you may choose another creature … it becomes a copy of that creature until it's turned face down » (le texte octroyé « you may turn CARDNAME face down » est ajouté à la copie)
+  function vesuvanPick(s, c) {
+    if (!c || c.vesPend) return;
+    const cands = bfCards(s).filter((o) => o.id !== c.id && isCreature(s.db, o));
+    if (!cands.length) return;
+    c.vesPend = true;
+    addPick(s, c.ctrl, `${St().cardName(s, c)} : copier quelle créature ?`, cands.map((o) => o.id).concat('none'),
+      { op: 'vesuvan', id: c.id }, c.key, null, cands.map((o) => `${St().cardName(s, o)} (${pn(s, o.ctrl)})`).concat('Ne rien copier'));
+  }
+  const VESUP = 'At the beginning of your upkeep, you may turn CARDNAME face down.';
+  function turnFaceDown(s, c) {
+    if (!c || c.faceDown) return;
+    c.faceDown = true; c.copyOf = null; c.vesPend = false; c.setP = null; c.setT = null;
+    c.grantTxt = (c.grantTxt || []).filter((z) => !/turn cardname face down/i.test(z));
+    L(s, c.ctrl, `§0 est retournée face cachée (2/2 sans nom).`, [c.key]);
+    fire(s, 'F:TurnFaceDown', { card: c });
+  }
   function onEnter(s, c, from) {
     // Stuffy Doll : « As CARDNAME enters, choose a player »
     // Pramikon, Sky Rampart : « As CARDNAME enters, choose left or right »
@@ -9491,6 +9515,8 @@
     // Lancée par suspension : la créature a la célérité (702.62a)
     if (c.suspHaste) { c.suspHaste = false; if (from === 'stack') c.permKw = Object.assign({}, c.permKw, { haste: true }); }
     const i = info(s.db, c);
+    // Vesuvan Shapeshifter : choix de la créature copiée à l'arrivée
+    if (s.phase === 'game' && c.ctrl && i.statics.some((st) => st.vesuvan)) vesuvanPick(s, c);
     { // « You may have CARDNAME enter as a copy of … » par le script Forge (K:ETBReplacement:Copy:<SVar>:Optional)
       const fcp = s.phase === 'game' && !c.copyPending ? /^K:ETBReplacement:Copy:(\w+)(?::(\w+))?$/m.exec(String((s.db[c.key] || {}).forge || '')) : null;
       if (fcp) {
@@ -10679,6 +10705,21 @@
         L(s, ch.pid, `${pn(s, ch.pid)} engage §1 pour la station de §0 : ${n} marqueur(s) charge (total ${st0.counters.charge || 0}).`, [st0.key, cr.key]);
         if (s.prio) startPrio(s, ch.pid);
       }
+    }
+    if (o.op === 'vesDown') { // Vesuvan : retournement face cachée (fin de la copie)
+      if (!yes) return;
+      const c0 = s.cards[o.id]; if (!c0 || c0.faceDown) return;
+      turnFaceDown(s, c0);
+      return;
+    }
+    if (o.op === 'vesuvan') { // Vesuvan : la créature choisie devient la nouvelle identité
+      const c0 = s.cards[o.id]; if (!c0) return;
+      if (value === 'none' || !s.cards[value]) { L(s, c0.ctrl, `§0 ne copie rien.`, [c0.key]); return; }
+      const src0 = s.cards[value]; if (!src0) return;
+      c0.copyOf = src0.copyOf || src0.key; c0.vesPend = false;
+      c0.grantTxt = (c0.grantTxt || []).filter((z) => !/turn cardname face down/i.test(z)).concat([VESUP]);
+      L(s, c0.ctrl, `§0 devient une copie de §1 jusqu'à être retournée face cachée.`, [c0.key, src0.key]);
+      return;
     }
     if (o.op === 'gogoCopy') { // Gogo : copier X fois la capacité choisie
       const src0 = (s.stack || []).find((x) => String(x.sid) === String(value));
