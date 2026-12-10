@@ -2,6 +2,8 @@
 (function () {
   const MT = window.MT;
   const $ = (s, r) => (r || document).querySelector(s);
+  // Symboles de jeu qui n'ont pas de texte dans nos chaînes (« {T} ») : la flèche sens horaire des cartes
+  const symTxt = (s) => String(s == null ? '' : s).replace(/\{T\}/g, '⟳').replace(/\{Q\}/g, '⟲').replace(/\{E\}/g, '⚡');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LS = {
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -1550,7 +1552,7 @@
     const art = artOf(c.owner, c.key);
     const img = c.back || c.mdfcB ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img || tokArt(c, d));
     if (img) return `<img src="${esc(img)}" alt="${esc(d.nameFr || d.name)}" loading="lazy" draggable="false">`;
-    return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${esc(d.textFr || d.text || '')}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
+    return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${esc(symTxt(d.textFr || d.text || ''))}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
   }
   // Noms de marqueurs en français (le moteur les garde en anglais, comme Forge)
   // Émoji affiché sur la carte à la place du nom du marqueur (le nom reste dans l'infobulle)
@@ -1908,7 +1910,7 @@
     const CATS = (MT.LEX_CATS || { kw: 0, action: 1, word: 2, concept: 3 });
     const arr = [...out].sort((a, b) => ((CATS[a[1].cat] ?? 9) - (CATS[b[1].cat] ?? 9)));
     const shown = arr.slice(0, 8), extra = arr.length - shown.length;
-    return `<div class="zkw">${shown.map(([fr, o]) => { const ic = KW_ICON.get(fr); return `<div class="kwb"><b>${ic ? ic + ' ' : ''}${esc(fr)}</b>${o.granted ? ' <i>(donné par une autre carte)</i>' : ''}<div>${esc(o.desc)}</div></div>`; }).join('')}${extra > 0 ? `<div class="kwb more"><b>+${extra}</b><div>autre(s) terme(s) — onglet 📖 Lexique</div></div>` : ''}</div>`;
+    return `<div class="zkw">${shown.map(([fr, o]) => { const ic = KW_ICON.get(fr); return `<div class="kwb"><b>${ic ? ic + ' ' : ''}${esc(fr)}</b>${o.granted ? ' <i>(donné par une autre carte)</i>' : ''}<div>${esc(symTxt(o.desc))}</div></div>`; }).join('')}${extra > 0 ? `<div class="kwb more"><b>+${extra}</b><div>autre(s) terme(s) — onglet 📖 Lexique</div></div>` : ''}</div>`;
   }
   document.addEventListener('click', (e) => {
     const lv = e.target.closest('.lvl-up[data-lvl], .lvl-ghost[data-lvl]'); if (!lv) return;
@@ -2231,7 +2233,7 @@
   }
   const COLOR_FR = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
   // Texte avec symboles de mana : « {2}{G} » → pastilles rondes (W blanc, U bleu, B noir, R rouge, G vert, C incolore, chiffres)
-  const manaTxt = (txt) => esc(txt).replace(/\{([WUBRGC]|\d+|X|T)\}/g, (m0, k) => k === 'T' ? '<span class="pip m-T" title="Engager">↷</span>' : /^[WUBRGC]$/.test(k) ? `<span class="pip m-${k}" title="${COLOR_FR[k]}"></span>` : `<span class="pip m-C">${k}</span>`);
+  const manaTxt = (txt) => esc(txt).replace(/\{([WUBRGC]|\d+|X|T|Q|E)\}/g, (m0, k) => k === 'T' ? '<span class="pip m-T" title="Engager">⟳</span>' : k === 'Q' ? '<span class="pip m-T" title="Dégager">⟲</span>' : k === 'E' ? '<span class="pip m-C" title="Énergie">⚡</span>' : /^[WUBRGC]$/.test(k) ? `<span class="pip m-${k}" title="${COLOR_FR[k]}"></span>` : `<span class="pip m-C">${k}</span>`);
   const pipsHTML = (pool) => Object.keys(COLOR_FR).filter((k) => pool && pool[k] > 0).map((k) => `<span class="pip m-${k}" title="${COLOR_FR[k]}">${pool[k]}</span>`).join('');
   // Lancer une carte (vérifie avant d'envoyer, demande X si besoin)
   // Cartes jouables depuis une autre zone : affichées à droite de la main, séparées et semi-transparentes.
@@ -2703,7 +2705,7 @@
       .sort((a, b) => a[0].localeCompare(b[0], 'fr'));
     // Clic sur le mot (en jaune) : sa fiche sur le lexique de smfcorp.net (lien direct si connu, sinon recherche)
     const smf = (fr, en) => { const id = L.ids[fr]; if (id) return `https://www.smfcorp.net/mtg-lexique-${/-/.test(id) ? id : id + '-' + (norm(fr.split(' / ')[0]).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x')}.html`; return 'https://www.google.com/search?q=' + encodeURIComponent(`site:smfcorp.net mtg-lexique "${fr.replace(/ \(.*\)$/, '')}"`); };
-    $('#lexList').innerHTML = rows.map(([fr, en, d]) => `<div class="lx"><a class="lxw" href="${esc(smf(fr, en))}" target="_blank" rel="noopener" title="Voir la fiche sur smfcorp.net">${esc(fr)}</a>${en && norm(en) !== norm(fr) ? ` <span class="muted">(${esc(en)})</span>` : ''}<div>${esc(d)}</div></div>`).join('') || '<p class="muted">Aucun mot-clé trouvé.</p>';
+    $('#lexList').innerHTML = rows.map(([fr, en, d]) => `<div class="lx"><a class="lxw" href="${esc(smf(fr, en))}" target="_blank" rel="noopener" title="Voir la fiche sur smfcorp.net">${esc(fr)}</a>${en && norm(en) !== norm(fr) ? ` <span class="muted">(${esc(en)})</span>` : ''}<div>${esc(symTxt(d))}</div></div>`).join('') || '<p class="muted">Aucun mot-clé trouvé.</p>';
   }
   $('#lexQ').oninput = () => renderLex();
 
@@ -3379,7 +3381,7 @@
       const c = V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key); const d = key && DB[key];
       if (!d || (c && c.hidden) || card.classList.contains('ghost')) return;
       const pt = d.power != null && d.power !== '' ? `<div class="zt-pt">${esc(d.power)}/${esc(d.toughness)}</div>` : '';
-      html = `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name || '')}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div><div class="zt-body">${esc(d.textFr || d.text || '').replace(/\n/g, '<br>')}</div>${pt}</div>`;
+      html = `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name || '')}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div><div class="zt-body">${esc(symTxt(d.textFr || d.text || '')).replace(/\n/g, '<br>')}</div>${pt}</div>`;
     }
     // Copie : la carte d'origine part dans le panneau voisin (côte à côte, pas l'une sous l'autre)
     let copyHtml = '';
