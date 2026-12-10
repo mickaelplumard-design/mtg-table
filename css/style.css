@@ -184,8 +184,9 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
    dernier au bord droit (l'appui « Aller au combat » doit partir du même bord que les phases). */
 html:not(.touch) #topbar .tb-acts { margin-left: auto; justify-content: flex-end; }
 html.touch #topbar .tb-acts { margin-left: 0; flex: 1 1 100%; justify-content: flex-start; }
-/* Les icônes restent seules au bord droit ; les boutons d'action restent serrés à gauche */
-html.touch #topbar .tb-acts .top-icons { margin-left: auto; }
+/* Les icônes ⚙ et ? suivent « Quitter » : toute la rangée reste collée, à partir du bord gauche */
+html.touch #topbar .tb-acts .top-icons { margin-left: 0; }
+#roomsRefresh.busy { opacity: .55; pointer-events: none; }
 /* Téléphone : un peu plus serré, sinon la dernière icône part seule à la ligne */
 /* iOS zoome la page quand on touche un champ de saisie en police < 16 px : c'est ce qui laissait l'écran
    agrandi et coupé après avoir saisi un code de salle. */

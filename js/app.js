@@ -475,11 +475,9 @@
 
   // Salles annoncées (ouvertes ou en cours) : liste sur l'accueil, actualisée toutes les 20 s
   let roomsTimer = null, lastRooms = [];
-  async function refreshRooms() {
-    if (!$('#roomsList') || $('#room').hidden) return;
-    let rooms;
-    try { rooms = await MT.Net.listRooms(); } catch (e) { rooms = []; }
-    lastRooms = rooms;
+  // Rendu de la liste à partir de salles déjà obtenues (aucune attente réseau ici)
+  function renderRooms(rooms) {
+    rooms = rooms || [];
     const last = LS.get('mt.lastjoin', null);
     const saves = MT.Net.savedGames();
     const plTxt = (names, host, cols) => names.map((n) => {
@@ -521,6 +519,22 @@
     const hereHTML = (curCode && V && V.phase !== 'game' && !saves.some((g) => g.code === curCode))
       ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> · <span class="ok">salle ouverte</span> <span class="muted">· tu es dans cette salle</span></span></li>` : '';
     const rl = $('#roomsList'); if (rl) rl.innerHTML = hereHTML + mineHTML + othersHTML || '<li class="muted">Aucune salle ouverte.</li>';
+  }
+  let roomsBusy = false;
+  // « Actualiser » : la liste se redessine tout de suite avec ce qu'on a, puis le réseau complète
+  // (6 s au maximum). Si le réseau ne répond pas, les salles annoncées disparaissent au lieu de rester.
+  async function refreshRooms() {
+    if (!$('#roomsList') || $('#room').hidden) return;
+    const btn = $('#roomsRefresh');
+    renderRooms(lastRooms);
+    if (roomsBusy) return;
+    roomsBusy = true; if (btn) btn.classList.add('busy');
+    let rooms = null;
+    try { rooms = await Promise.race([MT.Net.listRooms(), new Promise((res) => setTimeout(() => res(null), 6000))]); }
+    catch (e) { rooms = null; }
+    roomsBusy = false; if (btn) btn.classList.remove('busy');
+    lastRooms = Array.isArray(rooms) ? rooms : [];
+    renderRooms(lastRooms);
   }
   const roomsListEl = $('#roomsList');
   if (roomsListEl) roomsListEl.onclick = (e) => {

@@ -201,7 +201,10 @@
       viewFor(pid) { return S.viewFor(state, state.players[pid] ? pid : opts.pid); },
       setView(pid) {
         if (!state.players[pid]) return 'absent';
-        if (!locals.has(pid)) return 'pas_local';
+        // Un état repris (rechargement, partie sauvegardée) arrive parfois après la création : on relit
+        // les sièges marqués locaux avant de décider, sinon le changement de vue est refusé à tort.
+        for (const q of state.order) if (state.players[q] && state.players[q].local) locals.add(q);
+        if (!locals.has(pid) && pid !== opts.pid) return 'pas_local';
         viewPid = pid; broadcast(); return 'ok';
       },
       get viewPid() { return viewPid; },
