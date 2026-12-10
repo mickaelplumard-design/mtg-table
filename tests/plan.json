@@ -12,19 +12,6 @@
   ]
  },
  {
-  "key": "61586052-7d69-489c-84c4-0359228d131b",
-  "name": "Gogo, Master of Mimicry",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [capacité] copy target activated or triggered ability you control X times",
-   "M [capacité] this ability can't be copied and X can't be 0"
-  ]
- },
- {
   "key": "ec577886-fb25-455b-9c3d-5fd610959436",
   "name": "Vesuvan Shapeshifter",
   "decks": 1,

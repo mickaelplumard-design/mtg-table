@@ -2,28 +2,14 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2929,
+  "okInDecks": 2930,
   "pct": 99.9,
   "uniq": 1609,
-  "uniqOk": 1606,
-  "pctUniq": 99.8,
-  "issues": 4
+  "uniqOk": 1607,
+  "pctUniq": 99.9,
+  "issues": 2
  },
  "list": [
-  {
-   "k": "M [capacité] copy target activated or triggered ability you control X times",
-   "decks": 1,
-   "cards": "Gogo, Master of Mimicry",
-   "nCards": 1,
-   "ex": "M [capacité] copy target activated or triggered ability you control X times"
-  },
-  {
-   "k": "M [capacité] this ability can't be copied and X can't be N",
-   "decks": 1,
-   "cards": "Gogo, Master of Mimicry",
-   "nCards": 1,
-   "ex": "M [capacité] this ability can't be copied and X can't be 0"
-  },
   {
    "k": "M [capacité] you get an emblem with \"Creatures you control have trample and haste and get +N/+N for each differently named dungeon you've co",
    "decks": 1,

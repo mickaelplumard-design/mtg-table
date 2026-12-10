@@ -8065,6 +8065,17 @@
         makeTokens(s, ctrl, { key, name: 'Dragon', nameFr: 'Dragon', colors: 'R', type: 'Token Creature — Dragon', typeFr: 'Jeton créature — Dragon', power: '4', toughness: '4', kw: { flying: true } }, 1);
         L(s, ctrl, `${pn(s, ctrl)} crée un jeton Dragon 4/4 rouge avec le vol (Rith).`);
       }],
+      // Gogo, Master of Mimicry : « Copy target activated or triggered ability you control X times »
+      // (pas de ciblage de capacité dans le moteur : on choisit comme Strionic Resonator parmi les capacités de la pile)
+      [/^copy target (?:activated or triggered |activated |triggered )?ability you control x times$/, () => {
+        const X = it.x || 0;
+        if (X <= 0) { L(s, ctrl, `X ne peut pas être 0.`, [], 'warn'); return; }
+        const cands = (s.stack || []).filter((x) => x.kind === 'ability' && x.ctrl === ctrl && !x.sidTrg && x.sid !== it.sid);
+        if (!cands.length) { L(s, ctrl, `Aucune capacité que tu contrôles à copier sur la pile.`, [], 'warn'); return; }
+        addPick(s, ctrl, 'Quelle capacité copier ?', cands.map((x) => x.sid), { op: 'gogoCopy', n: X }, it.key, 0);
+      }],
+      [/^you may choose new targets for the copies\.?$/, () => {}], // les copies gardent les mêmes cibles
+      [/^this ability can(?:['’]t|not) be copied and x can(?:['’]t|not) be 0\.?$/, () => {}], // déjà garanti par le motif et le coût
       // « copy target triggered ability you control » (Strionic Resonator) : la copie a les mêmes cibles
       [/^copy target triggered ability you control$/, () => {
         const cands = (s.stack || []).filter((x) => x.kind === 'ability' && x.ctrl === ctrl && !x.sidTrg);
@@ -10669,6 +10680,14 @@
         if (s.prio) startPrio(s, ch.pid);
       }
     }
+    if (o.op === 'gogoCopy') { // Gogo : copier X fois la capacité choisie
+      const src0 = (s.stack || []).find((x) => String(x.sid) === String(value));
+      if (!src0) return;
+      const n = Math.max(1, o.n || 1);
+      for (let k2 = 0; k2 < n; k2++) pushItem(s, Object.assign({}, src0, { sidTrg: true }));
+      L(s, ch.pid, `§0 copie la capacité ${n} fois.`, [ch.key]);
+      return;
+    }
     if (o.op === 'copyTrig') { // Strionic Resonator : copie d'une capacité déclenchée
       const src0 = (s.stack || []).find((x) => String(x.sid) === String(value));
       if (src0) { const cp = Object.assign({}, src0, { sidTrg: true }); pushItem(s, cp);
@@ -12367,7 +12386,10 @@
           if (!u) L(s, pid, `✋ Mana à ajouter à la main : « ${ab.effect} »`, [], 'manual');
           return true;
         }
-        const nT = countTargets(ab.effect);
+        let nT = countTargets(ab.effect);
+        // Gogo, Master of Mimicry : « copy target activated or triggered ability you control X times » — le moteur
+        // ne cible pas les capacités de la pile : la capacité est choisie à la résolution (comme Strionic Resonator).
+        if (/^copy target (?:activated or triggered |activated |triggered )?ability you control x times/i.test(String(ab.effect || '').trim())) nT = 0;
         // Coût « Unattach<Equipment.Attached+cmcEQX> » (Captain America — Throw) : détacher un équipement,
         // X = sa valeur de mana. Plusieurs équipements attachés → c'est le joueur qui choisit.
         if (/unattach an equipment/i.test(ab.cost || '') && a.x == null) {

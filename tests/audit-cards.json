@@ -1,15 +1,5 @@
 [
  {
-  "deck": "Edea, Possessed Sorceress",
-  "name": "Gogo, Master of Mimicry",
-  "nfrag": 2,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [capacité] copy target activated or triggered ability you control X "
- },
- {
   "deck": "Galea, Kindler of Hope",
   "name": "Ellywick Tumblestrum",
   "nfrag": 1,

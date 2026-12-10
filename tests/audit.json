@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2929,
+  "okInDecks": 2930,
   "pct": 99.9,
   "uniq": 1609,
-  "uniqOk": 1606,
-  "pctUniq": 99.8,
-  "issues": 4
+  "uniqOk": 1607,
+  "pctUniq": 99.9,
+  "issues": 2
  },
  "decks": [
   {
@@ -108,16 +108,7 @@
   {
    "commander": "Edea, Possessed Sorceress",
    "cards": 81,
-   "probs": [
-    {
-     "name": "Gogo, Master of Mimicry",
-     "n": 1,
-     "bad": [
-      "M [capacité] copy target activated or triggered ability you control X times",
-      "M [capacité] this ability can't be copied and X can't be 0"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Coquefoyer, la Semence de monde",

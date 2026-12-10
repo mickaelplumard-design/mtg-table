@@ -7785,5 +7785,20 @@ t('Bandit’s Talent : niveau 3 pioche une carte de plus par adversaire à une c
   return true;
 });
 
+
+// Gogo, Master of Mimicry : copie X fois une capacité de la pile, par la vraie activation
+t('Gogo, Master of Mimicry : la capacité est copiée X fois (gain de vie compté)', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 21, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const gogo = H.add(s, 'A', k('Gogo, Master of Mimicry'), 'battlefield');
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Island'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.stack.push({ kind: 'ability', ctrl: 'A', sid: 'sGain', srcId: bear, key: s.cards[bear].key, text: 'you gain 3 life.', targets: [], nT: 0 });
+  const life0 = s.players.A.life;
+  H.act(s, 'A', { type: 'activate', id: gogo, idx: 0, x: 2 });
+  H.resolve(s);
+  if (s.players.A.life !== life0 + 9) return 'vie : ' + s.players.A.life + ' (attendue ' + (life0 + 9) + ' : la capacité + 2 copies)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
