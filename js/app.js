@@ -773,9 +773,8 @@
         setPid(pid);
         if (net.viewFor) onState(net.viewFor(pid), DB); // la vue du siège choisi, sans attendre une diffusion
         renderGame();
-        toast('Vue : ' + (V.players[pid].name || '?'));
       }
-      else toast('Vue : ' + (V.players[pid].name || '?') + ' — refusé (' + why + ')');
+      else toast('Changement de vue impossible (' + why + ').');
     } catch (err) { toast('Changement de joueur : ' + err.message); }
   }
   function soloSeatHTML() {
@@ -785,6 +784,7 @@
   // Choix du joueur affiché : les boutons du bandeau passent par `data-top="seat"` (même route que les
   // autres boutons de la barre) ; ce gestionnaire ne sert plus qu'aux lignes du salon.
   document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-solo-del]')) return; // retirer le 2ᵉ joueur a sa propre route
     const b = e.target.closest('[data-seat]'); if (!b || b.dataset.top) return;
     e.preventDefault(); e.stopPropagation(); soloSwitch(b.dataset.seat);
   }, true);
@@ -1290,6 +1290,7 @@
     const f = tapFrom; tapFrom = null;
     if (!f) return; // souris : le clic suffit
     if (Math.hypot(e.clientX - f.x, e.clientY - f.y) > 12) return; // c'était un glissement
+    if (e.target.closest && e.target.closest('[data-solo-del]')) return; // idem au doigt
     const seat = e.target.closest && e.target.closest('[data-seat]');
     if (seat) { tapHandledAt = Date.now(); soloSwitch(seat.dataset.seat); return; } // iPhone : le clic est parfois avalé
     const b = e.target.closest && e.target.closest('button[data-top]');

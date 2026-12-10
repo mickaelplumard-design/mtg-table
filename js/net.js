@@ -189,7 +189,9 @@
         broadcast(); return pid;
       },
       removeLocal() {
-        const pid = opts.pid + '_2'; if (!state.players[pid] || state.phase === 'game') return;
+        if (state.phase === 'game') return;
+        const pid = [...locals].filter((q) => q !== opts.pid).pop() || (opts.pid + '_2');
+        if (!state.players[pid]) return;
         if (S.removePlayer) S.removePlayer(state, pid); else { state.order = state.order.filter((q) => q !== pid); delete state.players[pid]; }
         locals.delete(pid);
         viewPid = opts.pid; broadcast();
