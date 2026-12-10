@@ -3305,10 +3305,17 @@
     }
     if (card.dataset.deck || card.dataset.pdeck) { // decks (bibliothèque ou liste des joueurs) : le ou les commandants, fixes à droite
       let cmds = [];
-      const fromLib = (dk) => dk ? dk.cards.filter((x) => x.cmd && dk.db[x.key]).map((x) => Object.assign({ key: x.key }, dk.db[x.key])) : [];
+      const fromLib = (dk) => (dk && Array.isArray(dk.cards) && dk.db) ? dk.cards.filter((x) => x.cmd && dk.db[x.key]).map((x) => Object.assign({ key: x.key }, dk.db[x.key])) : [];
       if (card.dataset.deck) cmds = fromLib(MT.Lib.get(card.dataset.deck));
       else { const p = V && V.players[card.dataset.pdeck]; const dk = p && p.deck && MT.Lib.get(p.deck.id); cmds = dk && dk.cards ? fromLib(dk) : (p && p.deck && p.deck.cmds) || []; }
-      if (!cmds.length) return;
+      if (!cmds.length) { // fiche de deck indisponible (adversaire, salon ouvert) : on montre l'illustration de la pastille
+        const im = card.querySelector && card.querySelector('img');
+        const zi = (im && im.getAttribute('src')) || card.dataset.zimg || '';
+        if (!zi) return;
+        zoomEl.classList.remove('wide', 'pinned', 'haskw'); const zx = e.clientX, zy = e.clientY;
+        zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<img src="${esc(zi)}" alt="">`; applyZoomScale(); placeZoom(zx, zy); zoomEl.hidden = false; }, 200);
+        return;
+      }
       const arts0 = LS.get('mt.arts', {});
       cmds = cmds.map((d) => { const k = d.key || Object.keys(DB).find((x) => DB[x] === d || (DB[x] && d.name && DB[x].name === d.name)); const a = k && arts0[k]; return Object.assign({}, d, { key: k, def: d.img, img: (a && a.img) || d.img }); });
       zoomEl.dataset.keys = cmds.map((d) => d.key || '').join(','); zoomEl.dataset.defs = cmds.map((d) => d.def || '').join('|');
@@ -3443,9 +3450,12 @@
     zoomEl.style.scale = zoomFit * zoomPinch;
   }
   if (window.visualViewport) for (const t of ['resize', 'scroll']) visualViewport.addEventListener(t, () => { if (zoomEl.classList.contains('touch') && !zoomEl.hidden) placeTouchZoom(); });
-  const closeTouchZoom = () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true; zoomEl.classList.remove('touch'); zoomEl.style.scale = ''; zoomBg.hidden = true; zoomBar.hidden = true; zoomFor = null; };
+  // Le doigt qui a ouvert l'agrandissement ne doit pas le refermer : seule une NOUVELLE touche le ferme.
+  let zoomArmed = false;
+  const closeTouchZoom = () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true; zoomEl.classList.remove('touch'); zoomEl.style.scale = ''; zoomBg.hidden = true; zoomBar.hidden = true; zoomFor = null; zoomArmed = false; };
   function openTouchZoom(card, x, y, bar) {
     lpAt = Date.now(); lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1; zoomWH = null;
+    zoomArmed = false; // désarmé : le relâchement du doigt qui ouvre ne referme pas
     zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !bar; placeTouchZoom();
     card.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: x, clientY: y }));
   }
@@ -3508,6 +3518,7 @@
   // touchend annulé : pas de clic fantôme sur ce qui se trouve sous le doigt.
   for (const el of [zoomBg, zoomEl]) {
     el.addEventListener('touchstart', (e) => {
+      zoomArmed = true; // nouvelle touche : celle-ci peut fermer l'agrandissement
       if (e.touches.length === 2) { const [a, b] = e.touches; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s: zoomPinch }; }
       else if (e.touches.length === 1) pinch = null;
     }, { passive: true });
@@ -3519,8 +3530,9 @@
     el.addEventListener('touchend', (e) => {
       if (!zoomEl.classList.contains('touch') && el === zoomEl) return;
       e.preventDefault();
-      // Le doigt qui vient d'ouvrir l'agrandissement (appui long) le refermait aussitôt : on ignore sa fin d'appui
-      if (Date.now() - lpAt < 800) return;
+      // Le doigt qui vient d'ouvrir l'agrandissement (appui long) le refermait aussitôt — même après une
+      // longue hésitation : on ignore sa fin d'appui, seule une nouvelle touche ferme.
+      if (!zoomArmed || Date.now() - lpAt < 800) return;
       if (pinch && pinch.used) { if (!e.touches.length) pinch = null; return; }
       if (!e.touches.length) closeTouchZoom();
     }, { passive: false });
