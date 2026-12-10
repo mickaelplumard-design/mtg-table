@@ -82,7 +82,6 @@
   let toastT;
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
   function show(id) {
-    if (id !== 'home') { try { moveDeckPanel(false); } catch (e) { /* panneau pas encore déplacé */ } }
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; fitPhone();
   }
   // Téléphone / tablette : la table est prévue pour un écran d'ordinateur. En partie et en paysage, on élargit la page « virtuelle »
@@ -312,26 +311,9 @@
   if (MT.Srv && nameInput.value) MT.Srv.garderProfil(nameInput.value, LS.get('mt.accent', '') || '');
   const qs = new URLSearchParams(location.search);
   if (qs.get('join')) { $('#codeInput').value = qs.get('join').toUpperCase(); }
-  // Le panneau « Bibliothèque de decks » (import, liste, édition) vit dans le salon ;
-  // il est déplacé dans l'accueil quand on ouvre l'onglet « Mes decks », puis remis en place.
-  let deckPanelHome = false; let deckPanelBack = null;
-  function moveDeckPanel(toHome) {
-    const panel = $('#deckSide') || $('#deckPanel'); if (!panel || !$('#homeDecks')) return;
-    if (toHome) {
-      if (!deckPanelBack) deckPanelBack = { parent: panel.parentNode, next: panel.nextSibling };
-      $('#homeDecks').appendChild(panel); deckPanelHome = true;
-      try { renderDeckList(); } catch (e) { /* pas de partie : liste seule */ }
-    } else if (deckPanelHome) {
-      if (deckPanelBack && deckPanelBack.parent) deckPanelBack.parent.insertBefore(panel, deckPanelBack.next || null);
-      deckPanelHome = false;
-    }
-  }
   function homeTab(t) {
-    // Pas de bibliothèque sans pseudo : on valide le pseudo avant d'ouvrir les decks
-    if (t === 'decks' && (!$('#homeDecks') || !getName())) return;
     document.querySelectorAll('[data-htab]').forEach((b) => { const on = b.dataset.htab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     document.querySelectorAll('[data-hpane]').forEach((p) => { p.hidden = p.dataset.hpane !== t; });
-    moveDeckPanel(t === 'decks');
     LS.set('mt.homeTab', t);
   }
   document.querySelectorAll('[data-htab]').forEach((b) => b.addEventListener('click', () => {
@@ -885,7 +867,6 @@
           <span class="pbar" title="${r.w} victoire(s) sur ${r.g - r.d} partie(s) décisive(s)"><i style="width:${pct}%"></i></span>
           <b class="pct">${pct}%</b></li>`).join('')
       : `<li class="muted">Aucune partie sur cette période${demo ? '' : ' : joue une partie, elle apparaîtra ici'}.</li>`;
-    const sum = $('#statsSum'); if (sum) sum.textContent = n ? `${n} partie${n > 1 ? 's' : ''}` : '';
     const dk = $('#statsDemo'); if (dk) dk.hidden = !demo;
   }
   function statsTab() {
@@ -1247,7 +1228,6 @@
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
         ${mine ? `<button class="small ghost" data-del="${d.id}" title="Supprimer (pour tout le monde)">🗑</button>` : ''}</li>`;
     }).join('') : `<li class="muted">${who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : all.length ? 'Aucun deck ne correspond.' : 'Aucun deck. Importe ta liste ci-dessous.'}</li>`;
-    { const ib = $('#importBox'); if (ib && 'open' in ib) ib.open = ib.open || !all.length; }
   }
   $('#deckSearch').oninput = () => renderDeckList();
   $('#deckWho').onchange = () => { LS.set('mt.deckWho', $('#deckWho').value); renderDeckList(); };
@@ -1321,7 +1301,7 @@
     }
   };
   MT.Lib.onChange(() => {
-    if (deckPanelHome || !$('#room').hidden) renderDeckList();
+    if (!$('#room').hidden) renderDeckList();
     // Mon deck choisi a été modifié (commandant, traduction…) : on renvoie la nouvelle version
     const d = MT.Lib.get(LS.get('mt.selDeck', null));
     if (d && V && V.phase === 'lobby' && me() && sentDeckV !== d.v) { if (!d.stub) pickDeck(d); else { sentDeckV = d.v; fullDeck(d).then((f) => { if (f) pickDeck(f); }); } }
@@ -2061,7 +2041,7 @@
   // Drapeau blanc (abandon)
   const FLAG_SVG = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 2v17" stroke="#cfd6df" stroke-width="1.8" stroke-linecap="round"/><path d="M4.8 3.2c3-1.6 5.2 1.4 8.2 0 1-.5 2-.6 3-.4v8c-1-.2-2 0-3 .4-3 1.4-5.2-1.6-8.2 0z" fill="#f4f6f8" stroke="#cfd6df" stroke-width=".8" stroke-linejoin="round"/></svg>';
   // Accès de débogage (console) : lecture de la vue et re-rendu.
-  window.__mt = { get V() { return V; }, set V(x) { V = x; }, get DB() { return DB; }, render: () => renderGame(), feed: (v, db, spec) => { if (!net) net = { code: 'TEST', isHost: !spec, spectator: !!spec, send() {}, dispatch: (a) => { if (V && MT.Rules) { MT.Rules.action(V, PID, a); renderGame(); } }, close() {} }; onState(v, db); }, get PID() { return PID; }, setPID: (x) => setPid(x), act: (a) => act(a), openModal: (m) => openModal(m), preview: (k, b, o) => showPreview(k, b, o), closeModal: () => { modal = null; document.getElementById('modalWrap').hidden = true; } };
+  window.__mt = { get V() { return V; }, set V(x) { V = x; }, get DB() { return DB; }, render: () => renderGame(), feed: (v, db, spec) => { if (!net) net = { code: 'TEST', isHost: !spec, spectator: !!spec, send() {}, dispatch: (a) => { if (V && MT.Rules) { MT.Rules.action(V, PID, a); renderGame(); } }, close() {} }; onState(v, db); }, get PID() { return PID; }, setPID: (x) => setPid(x), act: (a) => act(a), openModal: (m) => openModal(m), closeModal: () => { modal = null; document.getElementById('modalWrap').hidden = true; } };
   let specSeat = null; // spectateur : joueur affiché en bas
   // Libellé long + libellé court (le court sert sur téléphone en paysage, pour tenir sur une ligne)
   const alab = (full, sh) => `<span class="lf">${full}</span><span class="ls">${esc(sh)}</span>`;
@@ -2113,7 +2093,6 @@
         <button class="small${nextStepPrimary() ? ' primary pulse' : ''}" data-top="nextStep" title="Étape suivante">${nextStepLabel()}</button>
       </div><div id="handCards">${m.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}${altHTML()}</div>` : '';
     const gs = $('#gameStatus'); gs.textContent = lastStatus[0]; gs.className = 'status ' + lastStatus[1];
-    const pm = $('#pmode'); if (pm) pm.value = (m && m.pmode) || 'auto';
     renderStack();
     renderBanner();
     renderLog();
@@ -3195,40 +3174,10 @@
         trCache[d.name] = { n: (L[0] || '').trim(), t: (L[1] || '').trim(), x: L.slice(2).join('\n').trim() };
         const ks = Object.keys(trCache); if (ks.length > 400) delete trCache[ks[0]];
         LS.set('mt.tr', trCache);
-        if (previewKey && DB[previewKey] && DB[previewKey].name === d.name) { const k = previewKey; previewKey = null; showPreview(k, previewBack, previewOwner); }
       }).catch(() => {}).finally(() => trBusy.delete(d.name));
     return null;
   }
 
-  // ---------- Aperçu ----------
-  let previewKey = null, previewBack = false, previewOwner = null;
-  function showPreview(key, back, owner) {
-    if (!key || !DB[key] || !$('#preview')) return;
-    if (key === previewKey && !!back === previewBack && owner === previewOwner) return;
-    previewKey = key; previewBack = !!back; previewOwner = owner;
-    // Carte survolée : si c'est une copie, le zoom montre la carte copiée, plus la carte copieur à part
-    const hc = (hoverId && V.cards && V.cards[hoverId]) || Object.keys(V.cards || {}).map((x) => V.cards[x]).find((x) => x && x.key === key && x.copyOf) || null;
-    const copyKey = hc && hc.copyOf && DB[hc.copyOf] ? hc.copyOf : null;
-    const mKey = copyKey || key;
-    const d = DB[mKey];
-    const art = owner ? artOf(owner, mKey) : null;
-    const img = back ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img || tokArt({ token: /^Token\b/.test(String(d.type || '')) }, d));
-    const wantTr = trLang() === 'fr'; // traduction auto UNIQUEMENT si on la demande (bouton FR)
-    const tr = wantTr ? trOf(d) : null, showTr = !!tr;
-    const trBtn = needsTr(d) ? `<div class="trbar"><span class="muted">${showTr ? '🌐 Traduction automatique (pas de version française officielle)' : (wantTr ? '🌐 Traduction en cours…' : 'Texte officiel en anglais')}</span>${(showTr || !wantTr) ? `<button class="small" id="trToggle">${showTr ? '🇬🇧 Voir en anglais' : '🇫🇷 Voir en français'}</button>` : ''}</div>` : '';
-    // Le copieur (Sakashima, Clone, …) reste visible sous la carte copiée
-    let copyInfo = '';
-    if (copyKey) {
-      const od = DB[key]; const a2 = artOf(owner, key) || {}; const oi = a2.img || od.img || '';
-      copyInfo = `<div class="copyinfo"><div class="muted">🪞 Carte copiée — le permanent est un <b>${esc(od.nameFr || od.name)}</b></div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(od.nameFr || od.name)}</div></div>`;
-    }
-    $('#preview').innerHTML = `${img ? `<img src="${esc(img)}" alt="">` : ''}
-      <div class="pname">${esc(d.nameFr || d.name)}${d.nameFr && d.nameFr !== d.name ? ` <span class="muted">(${esc(d.name)})</span>` : ''}</div>${copyInfo}
-      ${d.imgBack ? `<button class="small" id="flipPrev">Voir l’autre face</button>` : ''}${trBtn}
-      <div class="ptext">${showTr ? esc(d.typeFr || d.type || '') + '\n' + esc(tr.x) : esc(d.typeFr || d.type || '') + '\n' + esc(d.textFr || d.text || '')}</div>${markersInfo(key)}${autoInfo(key, back)}`;
-    const b = $('#flipPrev'); if (b) b.onclick = () => showPreview(key, !previewBack, owner);
-    const t = $('#trToggle'); if (t) t.onclick = () => { LS.set('mt.trLang2', trLang() === 'fr' ? 'en' : 'fr'); previewKey = null; showPreview(key, back, owner); };
-  }
   // Marqueurs du permanent survolé : ce qui est réellement posé sur la carte (les +1/+1 et -1/-1
   // s'annulent d'après la règle 122.3, donc un seul des deux apparaît normalement)
   function markersInfo(key) {
@@ -3646,15 +3595,8 @@
     toast(`Illustration ${i + 1} / ${all.length}${p.set ? ' · ' + p.set + ' ' + (p.year || '') : ''}`);
   }, true);
   document.addEventListener('mouseover', (e) => {
-    const el = e.target.closest('[data-key]');
     const card = e.target.closest('.card[data-id]');
     hoverId = card ? card.dataset.id : null;
-    if (el && !el.classList.contains('ghost')) {
-      const c = card && V && V.cards[card.dataset.id];
-      const si = !c && el.closest('.sitem[data-sid]');
-      const it = si && V && V.stack.find((x) => x.sid === si.dataset.sid);
-      showPreview(el.dataset.key, c && c.back, c ? c.owner : it ? (V.cards[it.cardId] ? V.cards[it.cardId].owner : it.ctrl) : null);
-    }
   });
 
   // ---------- Glisser-déposer et clics ----------
@@ -4005,7 +3947,6 @@
       case 'restart': act({ type: 'restartAsk' }); break;
       case 'restartYes': act({ type: 'restartAnswer', yes: true }); break;
       case 'restartNo': act({ type: 'restartAnswer', yes: false }); break;
-      case 'lobby': act({ type: 'toLobby' }); break;
       case 'quit': leave(); break;
       case 'seat': if (Date.now() - tapHandledAt > 800) soloSwitch(b.dataset.seat); break; // déjà fait au doigt
       case 'gAbandon': case 'gLobby': case 'gQuit': case 'gForce':
