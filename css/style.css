@@ -1082,3 +1082,12 @@ button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
 #statsList .sw { color: #7dffa8; }
 #statsList .sl { color: #ff8a8a; }
 #statsList .sd { color: #9fb3ff; }
+
+/* En partie : pastille SALLE <CODE> (même skin que le salon) et bulles d'action (skin « Signaler un bug » / « Quitter ») */
+#topbar .room-pill { border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 999px; padding: 0 12px;
+  font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+#topbar .room-pill:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+#topbar .room-pill .rlabel { opacity: .75; font-weight: 500; margin-right: 2px; }
+#topbar .quit-ghost { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+#topbar .quit-ghost:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }

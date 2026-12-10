@@ -401,6 +401,8 @@
   function startHost(code, state) {
     const prev = state && state.hostPid && state.players[state.hostPid];
     const name = prev ? prev.name : getName(); if (!name) return;
+    // Déjà dans une salle : on la referme avant d'en ouvrir/reprendre une autre
+    if (net) { try { if (net.close) net.close(); } catch (e) { /* ignore */ } net = null; V = null; }
     if (prev) setPid(state.hostPid);
     if (!code) code = MT.Net.genCode(new Set([...lastRooms.map((r) => r.code), ...MT.Net.savedGames().map((g) => g.code)])); // mot pas déjà pris
     net = MT.Net.host({ code, state, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', onState, onStatus: status });
@@ -419,6 +421,8 @@
       sessionStorage.setItem('mt.joined', '1');
       LS.set('mt.lastjoin', { code, pid: PID });
     }
+    // Déjà dans une salle (hôte ou joueur) : on la ferme proprement avant d'en rejoindre une autre
+    if (net) { try { if (net.close) net.close(); } catch (e) { /* ignore */ } net = null; V = null; }
     clearInterval(roomsTimer);
     status(spectator ? 'Connexion en spectateur…' : 'Connexion à la partie…', 'warn');
     net = MT.Net.join({ code, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', spectator, onState, onStatus: status });
@@ -1163,6 +1167,22 @@
     leaveArmed = Date.now(); b.textContent = isHost() ? 'Confirmer ? (fin de partie)' : 'Confirmer ?';
     setTimeout(() => { if (leaveArmed) { leaveArmed = 0; b.textContent = 'Quitter'; } }, 5000);
   });
+  // Confirmation en deux temps, dans le bouton : pas de boîte de dialogue native
+  const armAt = { abandon: 0, lobby: 0, quit: 0 };
+  const isArmed = (k) => armAt[k] && Date.now() - armAt[k] < 5000;
+  const armLabel = (k, base) => (isArmed(k) ? 'Confirmer ?' : base);
+  const CONFIRM_MSG = {
+    abandon: 'Appuie encore pour abandonner : tu perds tout de suite, les autres continuent.',
+    lobby: 'Appuie encore pour revenir au salon : la partie en cours sera perdue.',
+    quit: 'Appuie encore pour quitter la partie.',
+  };
+  function confirmStep(k, fn) {
+    if (isArmed(k)) { armAt[k] = 0; fn(); return; }
+    armAt[k] = Date.now();
+    toast(CONFIRM_MSG[k] || 'Appuie encore pour confirmer.');
+    if (V && V.phase === 'game') renderGame();
+    setTimeout(() => { if (armAt[k] && Date.now() - armAt[k] >= 5000) { armAt[k] = 0; if (V && V.phase === 'game') renderGame(); } }, 5100);
+  }
   function copyLink() {
     const l = inviteLink();
     (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Lien copié : ' + l), () => prompt('Copie ce lien :', l));
@@ -1651,6 +1671,7 @@
     const m = me();
     const t = V.turn;
     const myTurn = t && t.pid === PID;
+    const canActNow = !!(m && !m.lost && !V.winner);
     $('#topbar').innerHTML = `
       <a class="brand-mini" href="./" data-top="home" title="Retour à l’accueil (la partie reste enregistrée : « Reprendre »)"><img src="favicon.svg" alt="" width="26" height="26">Magic <span>entre amis</span></a>
       <span class="turn">Tour ${t ? t.n : '-'} · <b>${t ? esc(V.players[t.pid].name) : ''}</b></span>
@@ -1658,7 +1679,10 @@
       <span class="right"></span>
       ${net && net.spectator ? '<span class="spec-badge">👁 Mode spectateur</span>' : (V.spectators && V.spectators.length ? `<span class="muted" title="Spectateurs : ${esc(V.spectators.join(', '))}">👁 ${V.spectators.length}</span>` : '')}
       <span id="gameStatus" class="status"></span>
-      <button data-top="link" title="Copier le lien d'invitation">${esc(net.code)} 🔗</button>
+      <button data-top="link" class="room-pill" title="Copier le lien d'invitation"><span class="rlabel">SALLE</span> <b>${esc(net.code)}</b> 🔗</button>
+      ${canActNow ? `<button class="ghost" data-top="gAbandon" title="Abandonner la partie">${armLabel('abandon', 'Abandonner')}</button>` : ''}
+      ${(isHost() || V.winner) ? `<button class="ghost" data-top="gLobby" title="Retourner au salon">${armLabel('lobby', 'Retour au salon')}</button>` : ''}
+      <button class="ghost quit-ghost" data-top="gQuit" title="Quitter la partie">${armLabel('quit', 'Quitter')}</button>
       <button data-top="pstats" title="Statistiques des joueurs (cet appareil)">📊</button>
       <button data-top="more" title="Plus d'options">⚙</button>      <button data-top="help">?</button>`;
     void myTurn;
@@ -3346,6 +3370,9 @@
       case 'restartNo': act({ type: 'restartAnswer', yes: false }); break;
       case 'lobby': act({ type: 'toLobby' }); break;
       case 'quit': leave(); break;
+      case 'gAbandon': confirmStep('abandon', () => act({ type: 'concede' })); break;
+      case 'gLobby': confirmStep('lobby', () => act({ type: 'toLobby' })); break;
+      case 'gQuit': confirmStep('quit', () => leave(true)); break;
       case 'lobby': if (confirm('Retourner au salon (pour changer de deck) ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); break;
       case 'help': openModal({ type: 'help', static: true }); break;
       case 'pstats': openModal({ type: 'pstats' }); break;      case 'more': {
