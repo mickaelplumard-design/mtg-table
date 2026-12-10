@@ -16,7 +16,7 @@
 
   function log(s, pid, msg, refs, kind, extra) {
     s.seq++;
-    if (s._man && kind !== 'sys') { msg = '✋ (manuel) ' + msg; kind = 'warn'; }
+    if (s._man && kind !== 'sys') { msg = '✋ ' + msg; kind = 'man'; } // main levée : le journal reste jaune, sans le mot « manuel »
     s.log.push(Object.assign({ i: s.seq, pid, msg, refs: refs || [], kind: kind || 'act', t: Date.now() }, extra || {}));
     if (s.log.length > 300) s.log.splice(0, s.log.length - 300);
   }
@@ -101,16 +101,18 @@
     // terrains et cailloux en bas. Les hauteurs mémorisées par l'arrangement évitent de poser la carte au milieu.
     const ch = s.players[pid].cardH || 0.3; const mid = Math.max(0.12, 0.5 - ch / 2);
     const ry = s.players[pid].rowY || {};
-    const yLan = ry.lan != null ? ry.lan : Math.max(0.02, 1 - ch - 0.02);
-    const yCre = ry.cre != null ? ry.cre : 0.02;
-    const yOth = ry.oth != null ? ry.oth : mid;
+    // La carte doit tenir dans le plateau : rangée mémorisée ramenée si elle déborde en bas.
+    const yFit = (y) => Math.max(0.02, Math.min(1 - ch - 0.02, y));
+    const yLan = yFit(ry.lan != null ? ry.lan : 1 - ch - 0.02);
+    const yCre = yFit(ry.cre != null ? ry.cre : 0.02);
+    const yOth = yFit(ry.oth != null ? ry.oth : mid);
     const rows = land ? [yLan, 0.66, 0.5] : cre ? [yCre, yOth, 0.5] : [yOth, yCre, 0.5];
     for (const y of rows) {
       // Placement depuis le centre vers l'extérieur : les cartes restent groupées au milieu du plateau
       const xs = [];
       for (let d = 0; d < 0.47; d += 0.065) { xs.push(0.5 - d); if (d) xs.push(0.5 + d); }
       for (const x of xs) {
-        const xx = Math.min(0.9, Math.max(0.02, x));
+        const xx = Math.max(0.02, Math.min(1 - (s.players[pid].cardW || 0.06) - 0.02, Math.min(0.9, x)));
         if (!bf.some((o) => Math.abs(o.x - xx) < 0.05 && Math.abs(o.y - y) < 0.12)) { c.x = xx; c.y = y; return; }
       }
     }

@@ -164,6 +164,9 @@
           return;
         }
         if (msg.t === 'hello') {
+          // Invité arrivé avant que la salle soit prête (l'hôte crée encore la partie) : on ne touche
+          // pas à un état inexistant, on prévient et l'invité réessaiera.
+          if (!state) { try { conn.send({ t: 'error', msg: 'La salle se prépare, réessaie dans un instant…' }); } catch (e) { /* ignore */ } return; }
           if (Lib) try { conn.send({ t: 'libIdx', idx: Lib.index() }); } catch (e) { /* ignore */ }
           // Même personne (même nom, la mention (admin) ne compte pas) : elle retrouve son siège au lieu
           // d'en créer un second — c'est le même joueur qui se connecte depuis un autre appareil.

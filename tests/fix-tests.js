@@ -8013,5 +8013,32 @@ t('Rangement tactile : deux rangées sans chevauchement', () => {
   return Math.max(...ys) + ch <= 1.002 ? true : 'déborde en bas : ' + (Math.max(...ys) + ch).toFixed(3);
 });
 
+// Un terrain joué depuis la main doit rester dans le plateau (bas de carte ≤ 1, droite ≤ 1),
+// même après un tri à deux rangées sur téléphone.
+t('Terrain joué depuis la main : dans le cadre', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s, 'A', k('Forest'), 'battlefield');
+  MT.State.apply(s, 'A', { type: 'arrange', cw: 0.11, ch: 0.55, rows: 2, touch: true });
+  const id = H.add(s, 'A', k('Island'), 'hand');
+  s.players.A.mana = { U: 6 };
+  MT.State.apply(s, 'A', { type: 'cast', id });
+  const c = s.cards[id], ch = s.players.A.cardH, cw = s.players.A.cardW;
+  if (c.y + ch > 1.0001) return 'bas de carte à ' + (c.y + ch).toFixed(3);
+  if (c.x + cw > 1.0001) return 'bord droit à ' + (c.x + cw).toFixed(3);
+  return true;
+});
+
+// Journal : une action faite à la main est précédée d'une main levée, en jaune, SANS le mot « manuel ».
+t('Journal : action manuelle sans le mot « manuel »', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Forest'), 'battlefield');
+  MT.State.apply(s, 'A', { type: 'tap', id, manual: true });
+  const l = s.log[s.log.length - 1];
+  if (l.kind !== 'man') return 'type du journal = ' + l.kind;
+  if (!/^✋ /.test(l.msg)) return 'préfixe = ' + l.msg.slice(0, 20);
+  if (/manuel/i.test(l.msg)) return 'le mot « manuel » est encore là : ' + l.msg.slice(0, 40);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

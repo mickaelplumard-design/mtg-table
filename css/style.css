@@ -642,8 +642,12 @@ body.dragging.drag-spell #stackPanel.empty { display: block; opacity: 1; max-wid
 .ptbox .dmgN { font-style: normal; margin-left: 3px; padding: 0 2px; border-radius: 3px; background: #7d1414; color: #ffb3b3; }
 .ptbox.hurt { border-color: #ff8a8a; box-shadow: 0 0 0 1px #a01e2266; }
 .zzz { position: absolute; left: 3px; top: 3px; font-size: 10px; color: #9fd3ff; background: #000b; border-radius: 3px; padding: 0 3px; z-index: 3; font-style: italic; }
-#log .l.trigger { color: #ffd98a; } #log .l.cast { color: #b9e1ff; } #log .l.combat { color: #ff9a9a; }
-#log .l.warn { color: #ffb36b; } #log .l.manual { color: #fff; background: #3a2d12; border-radius: 4px; padding: 2px 4px; } #log .l.resolve { color: #9be3b4; }
+/* Journal : le texte reste neutre, seuls les pseudos gardent leur couleur. Seules les actions faites
+   à la main (✨ main levée) passent en jaune, pour les distinguer d'un coup du moteur. */
+#log .l { color: var(--text); }
+#log .l.man { color: #ffb36b; }
+#log .l.turn { color: var(--muted); }
+#log .l.sys { color: var(--muted); }
 #preview .auto { font-size: 11px; color: #9be3b4; margin-top: 6px; }
 #preview .kwgloss { font-size: 11px; color: #cfd8e3; margin-top: 6px; border-top: 1px solid #ffffff22; padding-top: 5px; }
 #preview .kwgloss b.t { color: #ffd479; font-weight: 600; }

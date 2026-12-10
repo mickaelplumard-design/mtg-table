@@ -12772,7 +12772,7 @@
       case 'addMana': {
         const col = String(a.color || '').toUpperCase(); if (!ALL5.concat('C').includes(col)) return true;
         p.pool = Object.assign(emptyPool(), p.pool || {}); p.pool[col] += Math.max(1, Math.min(20, a.n || 1));
-        L(s, pid, `${p.name} ajoute {${col}}×${a.n || 1} à sa réserve (manuel).`, [], 'warn');
+        L(s, pid, `${p.name} ajoute {${col}}×${a.n || 1} à sa réserve.`, [], 'act');
         return true;
       }
       case 'forceEnd': {

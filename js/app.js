@@ -876,6 +876,13 @@
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-mind]'); if (!b || !V || !V.mind) return; MIND_AS = b.dataset.mind === '1' ? V.mind.q : null; onState(V, DB); });
 
   function onState(view, db) {
+    if (!view) return;
+    // Invité qui rejoint une salle dont l'hôte n'a pas encore posé mon siège : on attend l'état
+    // suivant au lieu de dessiner une table sans moi (c'était le plantage au moment de rejoindre).
+    if (net && !net.isHost && !net.spectator && view.players && !view.players[PID]) {
+      status('Connexion à la salle…', 'warn');
+      return;
+    }
     V = view; DB = db;
     // Le moteur lit les fiches de cartes dans l'état (V.db) : on y garantit la base complète
     // (type, texte, coût). Sans ça, V.db ne contient que des fiches allégées : les types sont
@@ -2438,7 +2445,7 @@
     const recent = V.log.slice(Math.max(0, turnStart));
     // Un effet « à faire à la main » disparaît dès que tu as fait une correction manuelle après lui.
     const todo = recent.filter((l) => l.kind === 'manual' && l.pid === PID && !/doit (défausser|sacrifier)/.test(l.msg)
-      && !recent.some((l2) => l2.i > l.i && l2.pid === PID && /^✋ \(manuel\)/.test(l2.msg))).slice(-3);
+      && !recent.some((l2) => l2.i > l.i && l2.pid === PID && /^✋ /.test(l2.msg))).slice(-3);
     for (const l of todo) tips.push({ id: 'todo:' + l.i, cls: 'todo', ic: '✋', html: esc(l.msg.replace(/^✋\s*/, '')).replace(/§(\d+)/g, (_, n) => ref(l.refs[+n])) });
 
     if (myTurn) {
