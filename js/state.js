@@ -11,7 +11,7 @@
   const emptyZones = () => ({ library: [], hand: [], battlefield: [], graveyard: [], exile: [], command: [] });
 
   function create() {
-    return { v: 1, phase: 'lobby', strict: true, startLife: 40, lifeAuto: true, order: [], players: {}, cards: {}, db: {}, dbRev: 0, nextId: 1, turn: null, log: [], seq: 0, stack: [], prio: null, combat: null };
+    return { v: 1, phase: 'lobby', mode: 'duel', strict: true, startLife: 40, lifeAuto: true, order: [], players: {}, cards: {}, db: {}, dbRev: 0, nextId: 1, turn: null, log: [], seq: 0, stack: [], prio: null, combat: null };
   }
 
   function log(s, pid, msg, refs, kind, extra) {
@@ -21,13 +21,14 @@
     if (s.log.length > 300) s.log.splice(0, s.log.length - 300);
   }
   const pn = (s, pid) => (s.players[pid] ? s.players[pid].name : '?');
+  // Format voulu par l'hôte : « duel » (2 joueurs) ou « multi » (3-4). Les parties enregistrées avant
+  // l'ajout du champ retombent sur l'ancien calcul (2 joueurs et moins de 30 PV = duel).
+  const modeOf = (s) => s.mode || ((s.order && s.order.length > 2) || (s.startLife >= 30) ? 'multi' : 'duel');
 
   function addPlayer(s, pid, name) {
     const p = s.players[pid];
     if (p) { p.name = name || p.name; p.online = true; return true; }
-    // Duel = 2 joueurs maximum, Multi = 4 (le format suit les points de vie de départ)
-    const cap = (s.startLife < 30) ? 2 : 4;
-    if (s.order.length >= cap) return false;
+    if (s.order.length >= 6) return false; // plafond de sécurité ; les limites Duel/Multi sont dans net.js
     s.order.push(pid);
     s.players[pid] = {
       id: pid, name: name || 'Joueur', color: COLORS[(s.order.length - 1) % COLORS.length],
@@ -300,7 +301,7 @@
     s.phase = 'game';
     const playing = playingPids(s);
     // À 2 joueurs et 20 PV, le premier joueur ne pioche pas ; en multijoueur (ou à 40 PV), il pioche.
-    s.firstNoDraw = playing.length > 1 && s.startLife < 30; // Duel : le premier ne pioche pas
+    s.firstNoDraw = playing.length > 1 && modeOf(s) === 'duel'; // Duel : le premier ne pioche pas
     s.turn = { pid: playing[0] || s.order[0], n: 1, step: 'mulligan' };
     s.roll = playing.length > 1 ? { need: playing.slice(), vals: {}, round: 1, chooser: null, done: false } : { need: [], vals: {}, round: 1, chooser: null, done: true };
     if (MT.Rules) MT.Rules.begin(s);
@@ -578,6 +579,10 @@
         s.players[pid].color = col;
         if (holder) s.players[holder].color = old; // échange : les couleurs restent distinctes
       } break;
+      case 'setMode': if (pid === hostPid) {
+        s.mode = a.mode === 'multi' ? 'multi' : 'duel';
+        if (s.phase !== 'game') for (const q of s.order) s.players[q].life = effLife(s);
+      } break;
       case 'setLife': if (pid === hostPid) {
         if (a.life === 'auto') s.lifeAuto = true; else { s.lifeAuto = false; s.startLife = +a.life || 20; }
         if (s.phase !== 'game') for (const q of s.order) s.players[q].life = effLife(s);
@@ -754,7 +759,7 @@
     delete s.spectators[pid];
   }
   function viewFor(s, viewer) {
-    const v = { phase: s.phase, startLife: s.phase === 'game' ? s.startLife : effLife(s), lifeAuto: s.lifeAuto !== false, cmdMode: cmdMode(s), roll: s.roll || null, firstNoDraw: !!s.firstNoDraw, mullFree: s.mullFree || 'first', monarch: s.monarch || null, initiative: s.initiative || null, order: s.order, turn: s.turn, log: s.log, seq: s.seq, dbRev: s.dbRev, players: {}, cards: {}, me: viewer,
+    const v = { phase: s.phase, mode: modeOf(s), startLife: s.phase === 'game' ? s.startLife : effLife(s), lifeAuto: s.lifeAuto !== false, cmdMode: cmdMode(s), roll: s.roll || null, firstNoDraw: !!s.firstNoDraw, mullFree: s.mullFree || 'first', monarch: s.monarch || null, initiative: s.initiative || null, order: s.order, turn: s.turn, log: s.log, seq: s.seq, dbRev: s.dbRev, players: {}, cards: {}, me: viewer,
       stack: s.stack || [], prio: s.prio, combat: s.combat, keep: s.keep || [], winner: s.winner, choices: s.choices || [], lastWarn: s.lastWarn, strict: s.strict !== false, undoReq: s.undoReq || null, restartReq: s.restartReq || null, spectators: Object.values(s.spectators || {}) };
     for (const it of v.stack) if (it.cardId && s.cards[it.cardId]) v.cards[it.cardId] = s.cards[it.cardId];
     // emblèmes et effets Forge en cours (pseudo-cartes sans zone, publiques)

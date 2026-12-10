@@ -133,6 +133,7 @@
             return;
           }
           touch();
+          if (state.phase === 'lobby' && state.order.length >= (state.mode === 'multi' ? 4 : 2)) { conn.send({ t: 'error', msg: state.mode === 'multi' ? 'La partie est pleine (4 joueurs maximum en Multi).' : 'Salle complète : le format Duel se joue à 2 (choisis Multi pour jouer à 3 ou 4).' }); return; }
           if (!S.addPlayer(state, pid, String(msg.name || 'Joueur').slice(0, 30))) { conn.send({ t: 'error', msg: 'La partie est pleine.' }); return; }
           const old = conns.get(pid);
           if (old && old.conn !== conn) try { old.conn.close(); } catch (e) { /* ignore */ }
@@ -178,6 +179,7 @@
       // Mode solo (test) : un 2ᵉ joueur joué depuis cet ordinateur ; on passe de l'un à l'autre
       addLocal(name) {
         const pid = opts.pid + '_2';
+        if (state.phase === 'lobby' && state.order.length >= (state.mode === 'multi' ? 4 : 2)) return null;
         if (!S.addPlayer(state, pid, name)) return null;
         state.players[pid].local = true; state.players[pid].online = true;
         broadcast(); return pid;

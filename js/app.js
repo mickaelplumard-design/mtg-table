@@ -302,7 +302,10 @@
   }
   function rememberColor(name, col) {
     if (!name || !col) return;
-    const m = LS.get('mt.colors', {}) || {}; m[name] = col;
+    const m = LS.get('mt.colors', {}) || {};
+    const k = norm(name);
+    for (const key of Object.keys(m)) if (norm(key) === k) delete m[key]; // une seule entrée par pseudo
+    m[name] = col;
     LS.set('mt.colors', m); LS.set('mt.accent', col);
   }
   homeTab(qs.get('join') ? 'join' : 'create');
@@ -331,6 +334,7 @@
     box.hidden = !!(net && net.code);
     const ht = $('#homeTabs'); if (ht) ht.hidden = !!(net && net.code); // les onglets Créer/Rejoindre vivent dans le titre du bloc
     const cn = $('#cancelBtn'); if (cn) cn.hidden = !(net && net.code);
+    const sb = $('#startBtn'); if (sb) { let hp = false; try { hp = !!net && !!net.code && isHost(); } catch (e) { hp = false; } sb.hidden = !hp; }
     const rc = $('#roomCode'); const has = !!(net && net.code);
     if (rc) { if (!has) rc.textContent = '—'; const h2 = rc.closest('h2'); if (h2) h2.hidden = !has; }
   }
@@ -347,7 +351,7 @@
   }
   { const eb = $('#enterBtn'); if (eb) eb.onclick = enterRoomScreen; }
   // Lien d'invitation (?join=CODE) : on entre directement dans le salon
-  if (qs.get('join') && LS.get('mt.name', '') && LS.get('mt.name', '').trim().length >= 2) { try { enterRoomScreen(); } catch (e) { /* ignore */ } }
+  if ((qs.get('join') || sessionStorage.getItem('mt.backToRoom') === '1') && LS.get('mt.name', '') && LS.get('mt.name', '').trim().length >= 2) { sessionStorage.removeItem('mt.backToRoom'); try { enterRoomScreen(); } catch (e) { /* ignore */ } }
   // Le pseudo est enregistré dès qu'il est saisi (et validé) : les decks, les stats et l'édition s'y rattachent
   function saveName(quiet) {
     const n = nameInput.value.trim();
@@ -808,30 +812,27 @@
     if (isHost()) {
       if (!hc.dataset.built) {
         hc.dataset.built = '1';
-        hc.innerHTML = `<div class="fmt-row">
+        hc.innerHTML = `<div class="fmt-row two">
             <button type="button" id="fmtDuel" class="fmt on">Duel</button>
             <button type="button" id="fmtMulti" class="fmt">Multi</button>
-            <button type="button" id="lifeInfo" class="fmt fmt-info"></button>
           </div>
-          <div class="fmt-row">
+          <div class="fmt-row five">
             <button type="button" id="life20" class="fmt">20 PV</button>
             <button type="button" id="life40" class="fmt">40 PV</button>
             <button type="button" id="mull0" class="fmt">0 mulli</button>
-          </div>
-          <div class="fmt-row two">
             <button type="button" id="mull1" class="fmt">1 mulli</button>
             <button type="button" id="mullAllBtn" class="fmt">Tous mulli</button>
           </div>
           <select id="lifeSel" hidden><option value="20">Duel</option><option value="40">Multi</option></select>
-          <input type="checkbox" id="mullFirst" hidden><input type="checkbox" id="mullAll" hidden>
-          <div class="start-row"><button id="startBtn" class="primary">Lancer la partie</button></div>`;
+          <input type="checkbox" id="mullFirst" hidden><input type="checkbox" id="mullAll" hidden>`;
         $('#soloBox').onclick = (e) => {
           if (e.target.closest('[data-solo-add]')) { const n = (me() && me().name) || 'Moi'; const pid = net.addLocal(n + ' (2)'); if (pid) { net.setView(pid); toast('2ᵉ joueur ajouté : choisis maintenant son deck dans la liste.'); } }
           if (e.target.closest('[data-solo-del]')) net.removeLocal();
         };
         const setLife = (n) => { if (V.startLife !== n) act({ type: 'setLife', life: n }); };
-        $('#fmtDuel').onclick = () => setLife(20);
-        $('#fmtMulti').onclick = () => setLife(40);
+        const setMode = (m) => { const cur = V.mode || (V.startLife < 30 ? 'duel' : 'multi'); if (cur !== m) act({ type: 'setMode', mode: m }); };
+        $('#fmtDuel').onclick = () => setMode('duel');
+        $('#fmtMulti').onclick = () => setMode('multi');
         $('#life20').onclick = () => setLife(20);
         $('#life40').onclick = () => setLife(40);
         const setMull = (m) => { if ((V.mullFree || 'first') !== m) act({ type: 'setMull', mode: m }); };
@@ -862,17 +863,16 @@
       $('#lifeSel').value = duel ? '20' : '40';
       const mm = V.mullFree || 'first';
       const on = (id, v) => { const e = $(id); if (e) e.classList.toggle('on', !!v); };
-      on('#fmtDuel', duel); on('#fmtMulti', !duel); on('#life20', duel); on('#life40', !duel);
+      const isDuel = (V.mode || (V.startLife < 30 ? 'duel' : 'multi')) === 'duel';
+      on('#fmtDuel', isDuel); on('#fmtMulti', !isDuel); on('#life20', duel); on('#life40', !duel);
       on('#mull0', mm === 'none'); on('#mull1', mm === 'first'); on('#mullAllBtn', mm === 'all');
-      $('#lifeInfo').title = `${V.startLife} PV · ${duel ? 'le premier joueur ne pioche pas' : 'le premier joueur pioche'} · mulligans : ${mm === 'all' ? 'tous gratuits' : mm === 'first' ? 'le 1er gratuit' : 'aucun'}`;
-      $('#lifeInfo').textContent = `${V.startLife} PV · ${duel ? 'sans 1ʳᵉ pioche' : '1ʳᵉ pioche'}`;
       $('#soloBox').innerHTML = soloOn()
         ? `<div class="solo-box">Tu joues les 2 joueurs. Deck choisi pour : ${soloSeatHTML()} <button class="small ghost" data-solo-del>Retirer le 2ᵉ joueur</button></div>`
         : (V.order.length < 6 ? '<button class="small ghost" data-solo-add title="Pour tester : tu joues les deux joueurs sur cet ordinateur (2 decks différents ou deux fois le même)">➕ Ajouter un 2ᵉ joueur</button>' : '');
       const nReady = V.order.filter((pid) => V.players[pid].deck).length;
       $('#startBtn').classList.toggle('disabled', nReady < 2);
       $('#startBtn').title = nReady < 2 ? 'Il faut au moins 2 joueurs avec un deck' : '';
-      $('#startBtn').textContent = nReady < 2 ? `Lancer la partie (${V.order.length < 2 ? 'en attente d’un 2ᵉ joueur' : 'en attente des decks'})` : 'Lancer la partie';
+      $('#startBtn').textContent = 'Lancer la partie';
     } else hc.innerHTML = net && net.spectator ? '<span class="spec-badge">👁 Tu regardes en spectateur</span> <span class="muted">La partie n’a pas encore commencé.</span>' : '<span class="muted">En attente du lancement par l’hôte…</span>';
     renderDeckList();
   }
@@ -919,7 +919,7 @@
       const art = cmdC.img || '';
       const cmdName = cmdC.nameFr || cmdC.name || '';
       const thumb = `<button type="button" class="dcmd${art ? '' : ' none'}${d.id === sel ? ' on' : ''}" data-deck="${esc(d.id)}"
-        title="${esc(art ? 'Survoler pour l’illustration : ' + cmdName : 'Pas de commandant')}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</button>`;
+        title="">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</button>`;
       return `<li class="${inUse[d.id] ? 'inuse' : ''}${d.id === sel ? ' sel' : ''}" data-deck="${esc(d.id)}">
         ${thumb}
         <span class="grow"><b class="dname">${esc(d.name)}</b><span class="by">par <b${(() => { const c = nameColor(pubN(d.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
@@ -1107,7 +1107,12 @@
     } finally { $('#importBtn').disabled = false; }
   };
   { const h2rc = $('#roomCode').closest('h2'); (h2rc || $('#roomCode')).onclick = () => copyLink(); }
-  { const cb = $('#cancelBtn'); if (cb) cb.onclick = () => { const lv = $('#leaveBtn'); if (lv) lv.click(); }; }
+  { const cb = $('#cancelBtn'); if (cb) cb.onclick = () => {
+      if (isHost()) { /* la salle est fermée pour tout le monde, comme « Quitter » */ }
+      sessionStorage.setItem('mt.backToRoom', '1');
+      try { if (net) net.close(); } catch (e) { /* ignore */ }
+      net = null; V = null; location.href = location.pathname;
+    }; }
   $('#homeBrand').onclick = (e) => { e.preventDefault(); leave(); };
   $('#leaveBtn').onclick = () => leave();
   function copyLink() {
