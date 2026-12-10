@@ -1792,21 +1792,22 @@
   };
 
   let lastRevIdx = 0; let pendingReveal = null;
-  // Dans le journal, chaque pseudo connu prend sa couleur (du plus long au plus court pour éviter les recouvrements)
+  // Dans le journal, chaque pseudo connu prend sa couleur.
+  // Un SEUL passage (alternation triée du plus long au plus court) : avec des remplacements
+  // successifs, « Micka » venait se réinsérer dans « Micka (2) » déjà coloré et prenait sa couleur.
   function colorPlayerNames(html) {
     const ps = ((V && V.order) || []).map((q) => V.players[q])
       .filter((p) => p && p.name && p.color && String(p.name).trim().length >= 2)
       .sort((a, b) => String(b.name).length - String(a.name).length);
-    let out = String(html);
-    for (const p of ps) {
-      const nm = esc(p.name);
-      if (!nm || out.indexOf(nm) < 0) continue;
-      const safe = nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const re = new RegExp('(^|[\\s(>·—,;:«"])' + safe + '(?=[\\s.,;:!?»)»—]|$)', 'g');
-      out = out.replace(re, (m0, pre) => `${pre}<b style="color:${esc(p.color)}">${nm}</b>`);
-    }
-    return out;
+    if (!ps.length) return String(html);
+    const byEsc = new Map(ps.map((p) => [esc(p.name), esc(p.color)]));
+    const alt = ps.map((p) => esc(p.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    const re = new RegExp('(^|[\\s(>·—,;:«"])(' + alt + ')(?=[\\s.,;:!?»)»—]|$)', 'g');
+    // on laisse intactes les balises déjà présentes (références de cartes, etc.)
+    return String(html).split(/(<[^>]*>)/).map((seg) => (seg && seg[0] === '<') ? seg
+      : seg.replace(re, (m0, pre, nm) => `${pre}<b style="color:${byEsc.get(nm) || 'inherit'}">${nm}</b>`)).join('');
   }
+
   function renderLog() {
     if (V.seq === lastLogSeq) return;
     lastLogSeq = V.seq;
