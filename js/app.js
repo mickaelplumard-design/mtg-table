@@ -574,7 +574,9 @@
     }).join('');
     // 2) Salles ouvertes par d'autres
     const mineCodes = new Set(saves.map((g) => g.code));
-    const curCode = String((net && net.code) || (document.querySelector('#roomCode') || {}).textContent || '').trim().toUpperCase();
+    // Le code vient de la connexion, jamais du texte affiché : le libellé « … » du bandeau faisait
+    // apparaître une fausse salle « — · salle ouverte · tu es dans cette salle » avant toute connexion.
+    const curCode = String((net && net.code) || '').trim().toUpperCase();
     const gone = LS.get('mt.gone', {}); // parties supprimées ici : masquées même si leur annonce « fermée » n'a pas pu partir
     // Toutes les salles annoncées sur le site, y compris celles dont j'ai une sauvegarde (elles sont en ligne)
     const othersHTML = rooms.filter((r) => !(curCode && String(r.code || '').toUpperCase() === curCode) && !(Date.now() - (gone[r.code] || 0) < 30 * 60000)).map((r) => {
@@ -592,7 +594,7 @@
         ${inGame ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}"${hostedByMe ? ' data-rmine="1"' : ''}>${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>${hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`}` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
-    const hereHTML = (curCode && (!V || V.phase !== 'game'))
+    const hereHTML = (/^[A-Z0-9]{4,}$/.test(curCode) && (!V || V.phase !== 'game'))
       ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> · <span class="ok">salle ouverte</span> <span class="muted">· tu es dans cette salle</span></span></li>` : '';
     const rl = $('#roomsList');
     if (rl) rl.innerHTML = hereHTML + othersHTML + mineHTML || '<li class="muted">Aucune salle ouverte.</li>';

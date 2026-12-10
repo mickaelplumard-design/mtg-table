@@ -27,6 +27,7 @@ after(() => { try { srv.kill(); } catch (e) { /* déjà mort */ } });
 
 const partie = { key: 'QUART:12:9', code: 'QUART', t: Date.now(), p: ['Micka', 'Coco'], w: 'Micka', d: { Micka: 'Ayula', Coco: 'Brago' } };
 const post = (body) => fetch(U + '/api/games', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const send = (chemin, body) => fetch(U + chemin, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 test('health répond', async () => {
   const j = await (await fetch(U + '/api/health')).json();
@@ -68,4 +69,65 @@ test('une partie plus vieille que la période est exclue', async () => {
   assert.equal((await post(vieille)).status, 200);
   const j = await (await fetch(U + '/api/stats?days=7')).json();
   assert.equal(j.parties, 1);
+});
+
+// ---------- Sauvegardes de partie (l'hôte peut disparaître, la partie reste) ----------
+
+test('une sauvegarde de partie se relit à l’identique', async () => {
+  const state = { phase: 'game', turn: { n: 4 }, order: ['p1', 'p2'], players: { p1: { name: 'Micka' } }, cards: {} };
+  const r = await send('/api/saves', { code: 'QUART', state });
+  assert.equal(r.status, 200);
+  const j = await (await fetch(U + '/api/saves/QUART')).json();
+  assert.deepEqual(j.state, state);
+  assert.equal(j.code, 'QUART');
+});
+
+test('la sauvegarde est remplacée par la plus récente', async () => {
+  const state = { phase: 'game', turn: { n: 9 }, order: ['p1', 'p2'], players: {}, cards: {} };
+  await send('/api/saves', { code: 'QUART', state });
+  const j = await (await fetch(U + '/api/saves/QUART')).json();
+  assert.equal(j.state.turn.n, 9);
+  const liste = await (await fetch(U + '/api/saves')).json();
+  assert.equal(liste.saves.length, 1);
+  assert.equal(liste.saves[0].code, 'QUART');
+  assert.equal(liste.saves[0].state, undefined); // la liste ne transporte pas les états
+});
+
+test('refuse un code de salle invalide', async () => {
+  const r = await send('/api/saves', { code: 'pas un code!', state: { a: 1 } });
+  assert.equal(r.status, 400);
+});
+
+test('une sauvegarde inconnue répond 404', async () => {
+  const r = await fetch(U + '/api/saves/ZZZZZZ');
+  assert.equal(r.status, 404);
+});
+
+test('une partie terminée est retirée des sauvegardes', async () => {
+  const state = { phase: 'game', winner: 'p1', turn: { n: 12 }, order: ['p1', 'p2'], players: {}, cards: {} };
+  await send('/api/saves', { code: 'FINIE', state });
+  const liste = await (await fetch(U + '/api/saves')).json();
+  assert.equal(liste.saves.some((x) => x.code === 'FINIE'), false);
+});
+
+// ---------- Decks (la bibliothèque survit au changement d'ordinateur) ----------
+
+test('les decks sont poussés puis relus', async () => {
+  const decks = [{ id: 'd1', v: 10, name: 'Ayula', author: 'Micka', cards: [], db: {} }];
+  assert.equal((await send('/api/decks', { decks })).status, 200);
+  const j = await (await fetch(U + '/api/decks')).json();
+  assert.equal(j.decks.length, 1);
+  assert.equal(j.decks[0].name, 'Ayula');
+});
+
+test('une version plus ancienne ne remplace pas la récente', async () => {
+  await send('/api/decks', { decks: [{ id: 'd1', v: 5, name: 'Vieille version', author: 'Micka', cards: [], db: {} }] });
+  const j = await (await fetch(U + '/api/decks')).json();
+  assert.equal(j.decks[0].name, 'Ayula');
+});
+
+test('une suppression de deck est conservée', async () => {
+  await send('/api/decks', { decks: [{ id: 'd2', v: 3, deleted: true, author: 'Micka' }] });
+  const j = await (await fetch(U + '/api/decks')).json();
+  assert.equal(j.decks.find((d) => d.id === 'd2').deleted, true);
 });
