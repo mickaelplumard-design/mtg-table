@@ -2222,7 +2222,8 @@
         const c = trLine[q]; if (c) return `« ${c} »`;
         frLine(q); return all;
       });
-      let msg = esc(localize(frAbil(l.msg))).replace(/§(\d+)/g, (_, n) => { const k = l.refs[+n]; return `<span class="cref" data-key="${esc(k)}">${esc(cname(k))}</span>`; });
+      // Les coûts cités dans le journal passent par manaTxt : « {U} » devient une pastille bleue
+      let msg = manaTxt(localize(frAbil(l.msg))).replace(/§(\d+)/g, (_, n) => { const k = l.refs[+n]; return `<span class="cref" data-key="${esc(k)}">${esc(cname(k))}</span>`; });
       if (l.kind === 'chat') { const p = V.players[l.pid]; msg = `<b style="color:${p ? p.color : '#fff'}">${esc(p ? p.name : '?')}</b> : ${msg}`; }
       else msg = colorPlayerNames(msg); // y compris les lignes système : le pseudo garde sa couleur
       return `<div class="l ${l.kind}">${msg}</div>`;
@@ -2517,7 +2518,7 @@
     // Un effet « à faire à la main » disparaît dès que tu as fait une correction manuelle après lui.
     const todo = recent.filter((l) => l.kind === 'manual' && l.pid === PID && !/doit (défausser|sacrifier)/.test(l.msg)
       && !recent.some((l2) => l2.i > l.i && l2.pid === PID && /^✋ /.test(l2.msg))).slice(-3);
-    for (const l of todo) tips.push({ id: 'todo:' + l.i, cls: 'todo', ic: '✋', html: esc(l.msg.replace(/^✋\s*/, '')).replace(/§(\d+)/g, (_, n) => ref(l.refs[+n])) });
+    for (const l of todo) tips.push({ id: 'todo:' + l.i, cls: 'todo', ic: '✋', html: manaTxt(l.msg.replace(/^✋\s*/, '')).replace(/§(\d+)/g, (_, n) => ref(l.refs[+n])) });
 
     if (myTurn) {
       const landsLeft = rm.lands - (m.landsPlayed || 0);
@@ -4002,12 +4003,12 @@
       if (it === '-') return '<div class="sep"></div>';
       if (it.title) return `<div class="ttl">${esc(it.title)}</div>`;
       if (it.row) {
-        const btns = it.row.map((r) => { menuItems.push(r.fn); return `<button class="small" data-mi="${menuItems.length - 1}">${esc(r.label)}</button>`; }).join('');
-        return `<div class="row"><span>${esc(it.label)}</span>${btns}</div>`;
+        const btns = it.row.map((r) => { menuItems.push(r.fn); return `<button class="small" data-mi="${menuItems.length - 1}">${manaTxt(r.label)}</button>`; }).join('');
+        return `<div class="row"><span>${manaTxt(it.label)}</span>${btns}</div>`;
       }
       menuItems.push(it.fn);
-      if (it.check != null) return `<div class="it chk ${it.check ? 'on' : ''} ${it.cls || ''}" data-mi="${menuItems.length - 1}"><span class="cbx"></span><span>${esc(it.label)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</div>`;
-      return `<div class="it ${it.cls || ''}" data-mi="${menuItems.length - 1}">${it.html || esc(it.label)}</div>`;
+      if (it.check != null) return `<div class="it chk ${it.check ? 'on' : ''} ${it.cls || ''}" data-mi="${menuItems.length - 1}"><span class="cbx"></span><span>${manaTxt(it.label)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}</div>`;
+      return `<div class="it ${it.cls || ''}" data-mi="${menuItems.length - 1}">${it.html || manaTxt(it.label)}</div>`;
     }).join('');
     menu.hidden = false;
     const r = menu.getBoundingClientRect();
