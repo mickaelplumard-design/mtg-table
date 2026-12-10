@@ -288,6 +288,9 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 /* Pendant SON tour : même liseré jaune épais que le cadre du plateau */
 #hud .hudP.act { border-color: var(--accent); } /* le liseré est la bordure elle-même, comme le plateau */
 #hud .hudP.mine { background: color-mix(in srgb, var(--pc) 16%, var(--panelf)); }
+/* Deux joueurs sur un écran : la bulle de l'autre siège est une commande (changer de vue) */
+#hud .hudP.canview { cursor: pointer; }
+#hud .hudP.canview:hover { background: color-mix(in srgb, var(--pc) 22%, var(--panelf)); }
 .board.opp { --cw: 84px; } /* même taille que tes cartes, y compris les terrains */
 #opponents.many .board.opp { --cw: 76px; } /* plusieurs adversaires : léger retrait, jamais plus petit que ça */
 #hud .pname { font-weight: 700; color: var(--pc); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

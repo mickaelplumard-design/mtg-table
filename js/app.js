@@ -796,10 +796,7 @@
       else toast('Changement de vue impossible (' + why + ').');
     } catch (err) { toast('Changement de joueur : ' + err.message); }
   }
-  function soloSeatHTML() {
-    if (!soloOn()) return '';
-    return `<span class="solo-seat">${net.localPids().map((q) => `<button class="small ${q === PID ? 'primary' : 'ghost'}" data-top="seat" data-seat="${esc(q)}" title="Jouer ce joueur">${esc(V.players[q].name)}</button>`).join('')}</span>`;
-  }
+  // (les boutons de siège du bandeau ont été retirés : on change de vue en cliquant la bulle nom/PV)
   // Choix du joueur affiché : les boutons du bandeau passent par `data-top="seat"` (même route que les
   // autres boutons de la barre) ; ce gestionnaire ne sert plus qu'aux lignes du salon.
   document.addEventListener('click', (e) => {
@@ -1793,9 +1790,21 @@
     const c2 = others[0] && V.players[others[0]] ? V.players[others[0]].color : c1;
     hud.style.setProperty('--c1', c1); hud.style.setProperty('--c2', c2);
     const keep = {}; [...hud.querySelectorAll('.hudP')].forEach((d) => { const w = d.querySelector('.hwrap'); if (w && w.scrollLeft) keep[d.dataset.hud] = w.scrollLeft; });
-    hud.innerHTML = list.map((pid) => `<div class="hudP ${pid === main ? 'mine' : ''}${V.turn && V.turn.pid === pid ? ' act' : ''}" data-hud="${pid}" style="--pc:${V.players[pid].color}">${headHTML(pid, pid === main)}</div>`).join('');
+    // « Deuz joueurs sur un écran » : la bulle d'un siège joué ici devient une commande de changement de vue
+    const loc = soloOn() ? net.localPids() : [];
+    const viewable = (pid) => loc.includes(pid) && pid !== PID;
+    hud.innerHTML = list.map((pid) => `<div class="hudP ${pid === main ? 'mine' : ''}${V.turn && V.turn.pid === pid ? ' act' : ''}${viewable(pid) ? ' canview' : ''}" data-hud="${pid}" style="--pc:${V.players[pid].color}">${headHTML(pid, pid === main)}</div>`).join('');
     Object.keys(keep).forEach((pid) => { const w = hud.querySelector(`.hudP[data-hud="${pid}"] .hwrap`); if (w) w.scrollLeft = keep[pid]; });
   }
+  // Changer de vue en cliquant la bulle nom/PV : uniquement en mode deux joueurs sur un seul écran,
+  // et seulement si le clic ne tombe pas sur une commande (points de vie, marqueurs, main révélée…).
+  { const hudEl = $('#hud'); if (hudEl) hudEl.addEventListener('click', (e) => {
+      if (e.target.closest('button, a, input, select, [data-life], [data-pc], [data-pcadd], [data-open], [data-cmdc], .ctr')) return;
+      const b = e.target.closest('.hudP[data-hud]'); if (!b) return;
+      const pid = b.dataset.hud;
+      if (!soloOn() || !net || !net.localPids().includes(pid) || pid === PID) return;
+      soloSwitch(pid);
+    }); }
   // ---------- Table de jeu ----------
   function boardHTML(pid, mine) {
     const p = V.players[pid], z = p.zones;
@@ -2587,7 +2596,9 @@
       ctl = `<span class="chip">Priorité : <b>${esc(V.players[pr.pid].name)}</b></span>`;
     }
     // Pas de bouton « Aller au combat » ni « Passer le tour » : la barre d'espace fait avancer l'étape.
-    return `${ctl}${soloSeatHTML()}${mindHTML()}`;
+    // Pas de boutons de siège non plus : en mode deux joueurs sur un écran, on change de vue en cliquant
+    // la bulle nom/PV du joueur (voir le gestionnaire de #hud).
+    return `${ctl}${mindHTML()}`;
   }
   function passLabel() {
     if ((V.choices || []).length) return 'En attente d’un choix';
