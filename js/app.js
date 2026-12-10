@@ -492,6 +492,26 @@
       const c = nameColor(n) || (cols && cols[n]) || ''; // ma couleur actuelle prime sur celle annoncée par une ancienne salle
       return `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(n)}</span>` + (n === host ? ' <span class="muted">(hôte)</span>' : '');
     }).join(', ') || '-';
+    // Pastille ronde de la couleur d'identité du commandant (deux couleurs = moitié/moitié)
+    const CMD_COL = { W: '#f2ecd0', U: '#4f8fe6', B: '#3a3a44', R: '#e0563f', G: '#3fa66a', C: '#c9c9c9' };
+    const cmdDot = (colSpec) => {
+      const groups = String(colSpec || '').split('|').filter(Boolean);
+      if (!groups.length) return '';
+      const cs = [...new Set(groups.join('').split(''))].filter((x) => CMD_COL[x]);
+      if (!cs.length) return '';
+      const bg = cs.length === 1 ? CMD_COL[cs[0]]
+        : `conic-gradient(${cs.map((x, i) => `${CMD_COL[x]} ${Math.round(i * 100 / cs.length)}% ${Math.round((i + 1) * 100 / cs.length)}%`).join(',')})`;
+      return `<span class="cmddot" style="background:${bg}" title="Commandant : ${cs.join('')}"></span>`;
+    };
+    // Liste des joueurs d'une partie en cours : pastille du commandant + « vs » entre les joueurs
+    const plTxtGame = (r) => {
+      const list = Array.isArray(r.pl) && r.pl.length ? r.pl : (r.players || []).map((n) => ({ n, c: '' }));
+      if (!list.length) return '-';
+      return list.map((x) => {
+        const c = nameColor(x.n) || '';
+        return cmdDot(x.c) + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>` + (x.n === r.host ? ' <span class="muted">(hôte)</span>' : '');
+      }).join('<span class="vs">vs</span>');
+    };
     const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
     // 1) Mes parties sauvegardées (je suis l'hôte) : je peux les rouvrir ou les supprimer
     // Une partie enregistrée qui tourne en ce moment apparaît dans les salles en ligne, pas deux fois
@@ -529,7 +549,7 @@
       const isAdmin = /\(admin\)/i.test(String(LS.get('mt.name', '')));
       const back = (last && last.code === r.code) || hostedByMe;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
-        <span class="muted">· ${plTxt(r.players || [], r.host)}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
+        <span class="muted">· ${inGame ? plTxtGame(r) : plTxt(r.players || [], r.host)}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
         ${inGame ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}">${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>${hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`}` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste

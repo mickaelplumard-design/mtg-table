@@ -1391,3 +1391,8 @@ html.touch #handCards .card { touch-action: pan-x; }
 
 /* La roue crantée du bandeau : cible tactile plus large (elle était trop petite au bout du doigt) */
 html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
+
+/* Liste des salles en cours : pastille du commandant + « vs » entre les joueurs */
+.cmddot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 4px 0 0; vertical-align: 0px;
+  box-shadow: 0 0 0 1px #0007, 0 0 0 2px #ffffff10; }
+#roomsList .vs { display: inline-block; margin: 0 6px; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; opacity: .55; font-weight: 700; }
