@@ -392,7 +392,10 @@ button.disabled { opacity: .55; }
   background-image: radial-gradient(#ffffff08 1px, transparent 1px); background-size: 22px 22px; }
 /* Le contenu se déplace SEUL : le cadre et la découpe du plateau restent fixes, la bordure n'est plus
    recouverte par une carte qui dépasse après un glissement de navigation. */
-.bfin { position: absolute; inset: 2px; transform: translate(var(--panx, 0px), var(--pany, 0px)); }
+/* Le contenu du plateau est mis à l'échelle d'un bloc (cartes ET espacements) : le facteur --zoom ne
+   touche plus la taille des cartes une par une, sinon les écarts changeaient en zoomant. La mise à
+   l'échelle ne passe pas par la mise en page : rien n'est recalculé pendant le pincement. */
+.bfin { position: absolute; inset: 2px; transform-origin: 0 0; transform: translate(var(--panx, 0px), var(--pany, 0px)) scale(var(--zoom, 1)); }
 .bf.drop, .pile.drop, #handBar.drop { outline: 2px dashed var(--accent); outline-offset: -3px; }
 .zcol { --pw: calc(var(--cw) * var(--zoom, 1)); display: grid; grid-template-columns: repeat(2, var(--pw)); grid-auto-rows: calc(var(--pw) * 1.396); gap: 4px; padding: 4px; background: #0003; flex: none; overflow: hidden; align-content: start; align-content: start; }
 .pile { position: relative; width: 100%; height: calc(var(--pw) * 1.396); border: 1px dashed #ffffff22; border-radius: 6px; flex: none; cursor: pointer; }
@@ -448,7 +451,7 @@ html.touch .room-head h2.blk-title { order: 9; flex: 1 0 100%; margin: 0; font-s
 @keyframes cmdGlow { 50% { box-shadow: 0 0 0 3px #4cd07d, 0 0 6px rgba(76, 208, 125, .5); } }
 
 /* Cartes */
-.card { position: absolute; width: calc(var(--cw) * var(--zoom, 1)); height: calc(var(--cw) * 1.396 * var(--zoom, 1)); border-radius: calc(var(--cw) * 0.05); background: #222; box-shadow: 0 1px 4px #000a;
+.card { position: absolute; width: var(--cw); height: calc(var(--cw) * 1.396); border-radius: calc(var(--cw) * 0.05); background: #222; box-shadow: 0 1px 4px #000a;
   transition: transform .12s; user-select: none; touch-action: pinch-zoom; cursor: grab; overflow: visible; }
 .card img { width: 100%; height: 100%; border-radius: inherit; display: block; pointer-events: none; }
 .card.tapped { transform: rotate(90deg); }
