@@ -138,7 +138,9 @@
   // Complète un deck reçu en version abrégée (stub) sans changer sa version.
   function fill(id, patch) {
     const i = decks.findIndex((d) => d.id === id && !d.deleted); if (i < 0) return null;
-    decks[i] = Object.assign({}, decks[i], patch); decks[i].count = count(decks[i]);
+    // Nouvelle version : sans elle le serveur refuserait la version complétée (même `v`) et les
+    // autres navigateurs resteraient sur l'abrégé, à re-résoudre chez chacun.
+    decks[i] = Object.assign({}, decks[i], patch, { v: Date.now() }); decks[i].count = count(decks[i]);
     save(); notify();
     return decks[i];
   }
