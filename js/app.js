@@ -446,7 +446,7 @@
       const paused = st.phase === 'game';
       const where = paused ? `tour ${st.turn ? st.turn.n : 1}` : 'Salon';
       const cols = {}; st.order.forEach((q) => { const p = st.players[q]; if (p && p.name) cols[p.name] = p.color || ''; });
-      return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="${paused ? 'warn' : 'muted'}">${where}</span>
+      return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="muted">${where}</span>
         <span class="muted">· ${plTxt(names, host, cols)} · ${ago(g.t)}</span></span>
         <button class="small primary" data-rresume="${esc(g.code)}">${paused ? 'Spectateur' : 'Rejoindre'}</button>
         <button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button></li>`;
@@ -458,14 +458,14 @@
     const othersHTML = rooms.filter((r) => !mineCodes.has(r.code) && !(curCode && String(r.code || '').toUpperCase() === curCode) && !(Date.now() - (gone[r.code] || 0) < 10 * 60000)).map((r) => {
       const inGame = r.phase === 'game';
       const back = last && last.code === r.code;
-      return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="warn">tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
+      return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
         <span class="muted">· ${plTxt(r.players || [], r.host)}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
         ${inGame ? `${back ? `<button class="small" data-rjoin="${esc(r.code)}">Rejoindre</button>` : ''}<button class="small" data-rspec="${esc(r.code)}">Spectateur</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}</li>`;
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
     const hereHTML = (curCode && V && V.phase !== 'game' && !saves.some((g) => g.code === curCode))
       ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> · <span class="ok">salle ouverte</span> <span class="muted">· tu es dans cette salle</span></span></li>` : '';
-    const rl = $('#roomsList'); if (rl) rl.innerHTML = hereHTML + mineHTML + othersHTML || '<li class="muted">Aucune partie en cours.</li>';
+    const rl = $('#roomsList'); if (rl) rl.innerHTML = hereHTML + mineHTML + othersHTML || '<li class="muted">Aucune salle ouverte.</li>';
   }
   const roomsListEl = $('#roomsList');
   if (roomsListEl) roomsListEl.onclick = (e) => {
