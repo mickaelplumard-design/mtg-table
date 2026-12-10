@@ -1358,3 +1358,19 @@ button.armed { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   #zoom.touch img.zback { width: auto; max-width: 100%; max-height: calc((100vh - 40px) / 2); margin-top: 0; }
   #zoom.touch.wide.haskw .zkw { max-height: 30vh; overflow-y: auto; }
 }
+
+/* --- iPhone : main lisible (7 cartes) et outils rangés en colonne ---
+   Les bulles d'outils mangeaient la largeur de la main : en colonne étroite, sept cartes tiennent.
+   Le geste horizontal sur la main fait défiler (le réordonnancement se fait par le bouton). */
+html.touch #handBar { --cw: 42px; gap: 6px; padding: 2px 4px 2px; align-items: flex-end; }
+html.touch #handBar .tools { grid-template-columns: 1fr; width: 66px; gap: 2px; }
+html.touch #handBar .tools button { font-size: 9.5px; line-height: 1; padding: 3px 2px; height: 19px; border-radius: 5px; }
+html.touch #handBar .tools button:last-child { grid-column: auto; }
+html.touch #handCards { padding: 6px 4px 4px; touch-action: pan-x; overscroll-behavior-x: contain; }
+html.touch #handCards .card { margin-right: 3px; }
+
+/* Cibles tactiles du bandeau : 28 px de haut, c'était trop peu pour un doigt */
+@media (max-width: 1199px) {
+  html.touch #topbar .tb-acts button { height: 32px; min-width: 40px; padding: 0 7px; }
+  html.touch #topbar .tb-acts { gap: 4px; }
+}

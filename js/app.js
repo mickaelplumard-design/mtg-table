@@ -1315,10 +1315,9 @@
   });
   // Confirmation en deux temps, dans le bouton : pas de boîte de dialogue native
   const armAt = { abandon: 0, lobby: 0, quit: 0, force: 0 };
-  const isArmed = (k) => armAt[k] && Date.now() - armAt[k] < 5000;
-  // Le libellé ne change pas : seul le contour et le texte prennent la couleur du joueur (.arm).
-  // Changer le texte décalait les boutons et le second appui tombait sur le voisin.
-  const armLabel = (k, base) => base;
+  const ARM_MS = 8000; // délai pour confirmer au doigt (5 s était trop court sur iPhone)
+  const isArmed = (k) => armAt[k] && Date.now() - armAt[k] < ARM_MS;
+  const armLabel = (k, base) => (isArmed(k) ? 'Confirmer ?' : base);
   const CONFIRM_MSG = {
     abandon: 'Appuie encore pour abandonner : tu perds tout de suite, les autres continuent.',
     lobby: 'Appuie encore pour revenir au salon : la partie en cours sera perdue.',
@@ -1331,14 +1330,17 @@
   function refreshArm() {
     document.querySelectorAll('#topbar [data-top]').forEach((b) => {
       const k = ARM_TOP[b.dataset.top]; if (!k) return;
-      b.classList.toggle('arm', !!isArmed(k));
+      // Libellé et classe seulement sur ce bouton (aucun réaffichage de l'écran sous le doigt)
+      if (isArmed(k)) { if (!b.dataset.orig) b.dataset.orig = b.innerHTML; b.classList.add('arm'); b.textContent = 'Confirmer ?'; }
+      else if (b.dataset.orig) { b.innerHTML = b.dataset.orig; delete b.dataset.orig; b.classList.remove('arm'); }
+      else b.classList.remove('arm');
     });
   }
   function confirmStep(k, fn) {
     if (isArmed(k)) { armAt[k] = 0; fn(); return; }
     armAt[k] = Date.now();
     if (V && V.phase === 'game') refreshArm();
-    setTimeout(() => { if (armAt[k] && Date.now() - armAt[k] >= 5000) { armAt[k] = 0; refreshArm(); } }, 5100);
+    setTimeout(() => { if (armAt[k] && Date.now() - armAt[k] >= ARM_MS) { armAt[k] = 0; refreshArm(); } }, ARM_MS + 100);
   }
   // Ces quatre boutons demandent une confirmation sur place. Sur iPhone, le clic qui suit un
   // réaffichage n'arrive pas toujours : on traite donc aussi le doigt (pointerup), et le clic
@@ -3546,6 +3548,7 @@
     const fromZone = d.from && d.from.dataset.zone;
     const inGame = V.turn && V.turn.step !== 'mulligan';
     // Trier sa main : glisser une carte à gauche / à droite dans la main
+    if (fromZone === 'hand' && zone === 'hand' && e.pointerType === 'touch') return; // au doigt : on fait défiler, on ne réordonne pas
     if (fromZone === 'hand' && zone === 'hand') {
       const cards = [...document.querySelectorAll('#handCards .card[data-id]')].filter((el) => el.dataset.id !== d.id && !el.closest('.altplay, [data-zone="altplay"]'));
       let pos = cards.findIndex((el) => { const r = el.getBoundingClientRect(); return e.clientX < r.left + r.width / 2; });
