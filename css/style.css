@@ -857,8 +857,9 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 .artbig img { display: block; width: min(74vw, 380px); border-radius: 4.5%; box-shadow: 0 10px 34px #0009; }
 
 /* ---- Salon : tenir sur une page, 3 blocs à gauche / 2 à droite de même hauteur ---- */
-.stats-tabs { display: flex; gap: 2px; margin: 0 0 8px; flex: none; }
-.stats-tabs button { flex: 1 1 0; font-size: 12px; padding: 5px 8px; border-radius: 7px; border: 1px solid transparent; background: #ffffff08; color: var(--muted); }
+.stats-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin: 0 0 8px; flex: none; }
+.stats-tabs > button { min-width: 0; }
+.stats-tabs button { flex: none; font-size: 12px; padding: 5px 8px; border-radius: 7px; border: 1px solid transparent; background: #ffffff08; color: var(--muted); }
 .stats-tabs button:hover { background: #ffffff14; }
 .stats-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
 .stats-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; align-content: start; }
@@ -1387,3 +1388,6 @@ html.touch #handCards .card { touch-action: pan-x; }
     max-height: calc(100vh - 20px); overflow-y: auto; touch-action: pan-y; }
   #zoom.touch:has(img.zback) img { width: auto; max-width: 100%; max-height: calc((100vh - 40px) / 2); }
 }
+
+/* La roue crantée du bandeau : cible tactile plus large (elle était trop petite au bout du doigt) */
+html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }

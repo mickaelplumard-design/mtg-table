@@ -1360,13 +1360,17 @@
     });
   }
   let tapFrom = null;
+  // La roue crantée répond au posé du doigt (sur iPhone, son clic n'arrivait pas) ; le clic qui suit est ignoré.
+  let moreBypass = 0;
   document.addEventListener('pointerdown', (e) => {
     tapFrom = e.pointerType === 'touch' ? { x: e.clientX, y: e.clientY } : null;
     // Les quatre boutons à confirmation réagissent dès que le doigt se pose : sur iPhone, l'appui
     // relâché était parfois perdu (défilement, geste avalé) et il fallait marteler le bouton.
     if (e.pointerType !== 'touch') return;
     const bt = e.target.closest && e.target.closest('button[data-top]');
-    if (!bt || !ARM_TOP[bt.dataset.top]) return;
+    if (!bt) return;
+    if (bt.dataset.top === 'more') { moreBypass = 1; tapHandledAt = Date.now(); bt.click(); return; }
+    if (!ARM_TOP[bt.dataset.top]) return;
     tapHandledAt = Date.now();
     topConfirm(bt.dataset.top);
   }, true);
@@ -3852,6 +3856,8 @@
       case 'lobby': if (confirm('Retourner au salon (pour changer de deck) ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); break;
       case 'help': openModal({ type: 'help', static: true }); break;
       case 'pstats': openModal({ type: 'pstats' }); break;      case 'more': {
+        // Appui au doigt : le premier passage vient de pointerdown, le second est le clic du navigateur
+        if (moreBypass === 1) moreBypass = 2; else if (moreBypass === 2) { moreBypass = 0; break; }
         const r = b.getBoundingClientRect();
         const items = [{ title: '⚙ Options' }];
         // Les boutons « Aller au combat » et « Passer le tour » ne sont plus dans le bandeau : on les retrouve ici
