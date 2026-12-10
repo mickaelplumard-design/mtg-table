@@ -94,7 +94,9 @@
   function autoPlace(s, pid, c) {
     const bf = s.players[pid].zones.battlefield.map((id) => s.cards[id]).filter((o) => o && o !== c);
     const d0 = s.db[c.key] || {};
-    const rock = /\bArtifact\b/.test(String(d0.type || '')) && /\{T\}[^\n]{0,60}?\bAdd\b/i.test(String(d0.text || ''));
+    // « caillou » = artefact non-créature qui engage pour du mana : une CRÉATURE qui produit du mana
+    // (elfe, oiseau…) reste avec les créatures, c'est une créature avant tout.
+    const rock = /\bArtifact\b/.test(String(d0.type || '')) && !/\bCreature\b/.test(String(d0.type || '')) && /\{T\}[^\n]{0,60}?\bAdd\b/i.test(String(d0.text || ''));
     const land = isLand(s, c) || rock;
     const cre = c.faceDown || /\bCreature\b/.test(String(d0.type || ''));
     // Même rangées que « Réorganiser mon plateau » : créatures en haut, artefacts / enchantements / autres au milieu,

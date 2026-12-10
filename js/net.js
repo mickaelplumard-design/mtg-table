@@ -101,11 +101,24 @@
       }
       return cols.join('|'); // un groupe par commandant (« WU » ou « WU|BR » pour un partner)
     };
+    // Illustration du premier commandant (la bulle ronde de la liste reprend celle des blocs Jouer / Bibliothèque)
+    const cmdArtOf = (q) => {
+      const p = state.players[q] || {};
+      const keys = [];
+      for (const id of ((p.zones && p.zones.command) || [])) { const c = state.cards[id]; if (c && c.key) keys.push(c.key); }
+      if (!keys.length) for (const e of ((p.deck && p.deck.cards) || [])) if (e.cmd && e.key) keys.push(e.key);
+      for (const key of keys) {
+        const d = state.db[key] || (p.deck && p.deck.db && p.deck.db[key]) || {};
+        const img = d.img || d.imgSmall || '';
+        if (img) return String(img);
+      }
+      return '';
+    };
     function summary() {
       const pids = state.order.filter((q) => state.players[q] && state.players[q].name);
       const names = pids.map((q) => state.players[q].name);
       return { code, host: (state.players[state.hostPid] || {}).name || '?', players: names, phase: state.phase, turn: state.turn ? state.turn.n : 0, specs: Object.keys(state.spectators || {}).length,
-        pl: pids.map((q) => ({ n: state.players[q].name, c: cmdColorsOf(q) })) };
+        pl: pids.map((q) => ({ n: state.players[q].name, c: cmdColorsOf(q), i: cmdArtOf(q) })) };
     }
     // Salle inactive : retirée de la liste (salon sans autre joueur depuis 30 min, ou aucune action depuis 1 h).
     // Elle reste ouverte et réapparaît dès qu'il se passe quelque chose.

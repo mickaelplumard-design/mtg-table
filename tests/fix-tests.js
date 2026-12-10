@@ -8059,5 +8059,22 @@ t('Cartes jouées depuis la main : pas de superposition (téléphone)', () => {
   return true;
 });
 
+// Une créature qui engage pour du mana est une créature : elle va avec les créatures, pas avec les
+// terrains ni les cailloux (« rock » exigeait seulement Artifact — un artefact-créature passait avec les terrains).
+t('Créature qui produit du mana : rangée des créatures', () => {
+  const s = H.game(db);
+  const KEY = 'dork_test';
+  s.db[KEY] = { key: KEY, name: 'Elfe test', type: 'Creature — Elf Druid', cost: '{G}', cmc: 1,
+    text: '{T}: Add {G}.', statics: [], rmods: [], power: '1', toughness: '1' };
+  const dork = H.add(s, 'A', KEY, 'battlefield');
+  const land = H.add(s, 'A', k('Forest'), 'battlefield');
+  MT.State.apply(s, 'A', { type: 'arrange', cw: 0.09, ch: 0.5, rows: 3, touch: true });
+  if (!(s.cards[dork].y < s.cards[land].y)) return `elfe à ${s.cards[dork].y.toFixed(3)} / terrain à ${s.cards[land].y.toFixed(3)}`;
+  const d2 = H.add(s, 'A', KEY, 'hand');
+  MT.State._.autoPlace(s, 'A', s.cards[d2]);
+  if (!(s.cards[d2].y < 0.4)) return 'placement automatique à ' + s.cards[d2].y.toFixed(3) + ' (rangée des terrains)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

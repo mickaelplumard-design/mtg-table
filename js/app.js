@@ -507,14 +507,17 @@
     }).join(', ') || '-';
     // Pastille ronde de la couleur d'identité du commandant (deux couleurs = moitié/moitié)
     const CMD_COL = { W: '#f2ecd0', U: '#4f8fe6', B: '#3a3a44', R: '#e0563f', G: '#3fa66a', C: '#c9c9c9' };
-    const cmdDot = (colSpec) => {
+    // Bulle ronde du commandant : la même que dans les blocs « Jouer » et « Bibliothèque » (illustration),
+    // avec la pastille de couleur en repli quand l'image n'est pas connue.
+    const cmdDot = (colSpec, art) => {
       const groups = String(colSpec || '').split('|').filter(Boolean);
-      if (!groups.length) return '';
       const cs = [...new Set(groups.join('').split(''))].filter((x) => CMD_COL[x]);
-      if (!cs.length) return '';
-      const bg = cs.length === 1 ? CMD_COL[cs[0]]
+      const bg = !cs.length ? '' : cs.length === 1 ? CMD_COL[cs[0]]
         : `conic-gradient(${cs.map((x, i) => `${CMD_COL[x]} ${Math.round(i * 100 / cs.length)}% ${Math.round((i + 1) * 100 / cs.length)}%`).join(',')})`;
-      return `<span class="cmddot" style="background:${bg}" title="Commandant : ${cs.join('')}"></span>`;
+      const tip = cs.length ? `Commandant : ${cs.join('')}` : 'Commandant';
+      if (art) return `<span class="cmdart" title="${tip}"><img src="${esc(art)}" alt=""></span>`;
+      if (!bg) return '';
+      return `<span class="cmddot" style="background:${bg}" title="${tip}"></span>`;
     };
     // Liste des joueurs d'une partie en cours : pastille du commandant + « vs » entre les joueurs
     const plTxtGame = (r) => {
@@ -522,7 +525,7 @@
       if (!list.length) return '-';
       return list.map((x) => {
         const c = nameColor(x.n) || '';
-        return cmdDot(x.c) + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>` + (x.n === r.host ? ' <span class="muted">(hôte)</span>' : '');
+        return cmdDot(x.c, x.i) + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>` + (x.n === r.host ? ' <span class="muted">(hôte)</span>' : '');
       }).join('<span class="vs">vs</span>');
     };
     const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
@@ -967,7 +970,9 @@
         const memoCol = colorMemo(myName);
         const col = memoCol || (meP && meP.color ? String(meP.color) : '') || LS.get('mt.accent', '') || '';
         // Couleur retenue pour ce pseudo : on la remet à l'arrivée (réessayé tant que l'état ne l'a pas prise)
-        if (meP && meP.name && ownPid === PID && V.phase !== 'game') {
+        // Aussi en cours de partie : l'invité qui a choisi sa couleur après le lancement la gardait pour lui
+        // seul et son pseudo restait neutre sur les autres appareils.
+        if (meP && meP.name && ownPid === PID) {
           const key = ((net && net.code) || '') + '|' + meP.name;
           if (colorAppliedFor !== key) {
             const want = colorMemo(meP.name);

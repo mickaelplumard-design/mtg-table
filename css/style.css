@@ -1400,3 +1400,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 .cmddot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 4px 0 0; vertical-align: 0px;
   box-shadow: 0 0 0 1px #0007, 0 0 0 2px #ffffff10; }
 #roomsList .vs { display: inline-block; margin: 0 6px; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; opacity: .55; font-weight: 700; }
+
+/* Bulle ronde du commandant dans la liste des salles : même rendu que les blocs « Jouer » / « Bibliothèque » */
+#roomsList .cmdart { display: inline-block; width: 16px; height: 16px; border-radius: 50%; overflow: hidden;
+  vertical-align: -3px; margin: 0 5px 0 0; box-shadow: 0 0 0 1px #0009, 0 0 0 2px #ffffff12; background: #222; }
+#roomsList .cmdart img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transform: scale(1.32); display: block; }
