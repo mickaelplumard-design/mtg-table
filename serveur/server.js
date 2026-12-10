@@ -42,17 +42,6 @@ db.exec(`
     updated_at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS saves_updated ON saves (updated_at);
-  -- Bibliotheque commune : decks publies (version abregee), un enregistrement par deck.
-  -- L'auteur du premier envoi possede le deck ; une version ne peut que monter.
-  CREATE TABLE IF NOT EXISTS pub (
-    id         TEXT PRIMARY KEY,
-    v          INTEGER NOT NULL,
-    author     TEXT,
-    owner      TEXT,
-    deleted    INTEGER NOT NULL DEFAULT 0,
-    json       TEXT    NOT NULL,
-    updated_at INTEGER NOT NULL
-  );
   -- Signalements : bugs d'interface et cartes que le moteur ne joue pas encore
   CREATE TABLE IF NOT EXISTS bugs (
     id     INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -105,11 +94,6 @@ const getSave = db.prepare('SELECT code, state, host, players, phase, turn, upda
 const listSaves = db.prepare('SELECT code, host, players, phase, turn, updated_at FROM saves WHERE updated_at >= ? ORDER BY updated_at DESC LIMIT 30');
 const delSave = db.prepare('DELETE FROM saves WHERE code = ?');
 
-const getPub = db.prepare('SELECT id, v, author, owner, deleted, json, updated_at FROM pub WHERE id = ?');
-const putPub = db.prepare(`INSERT INTO pub (id, v, author, owner, deleted, json, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-  ON CONFLICT(id) DO UPDATE SET v = excluded.v, owner = excluded.owner, deleted = excluded.deleted,
-    json = excluded.json, updated_at = excluded.updated_at`);
-const listPub = db.prepare('SELECT json FROM pub ORDER BY updated_at DESC LIMIT 2000');
 const insBug = db.prepare('INSERT INTO bugs (pseudo, desc, ctx, at) VALUES (?, ?, ?, ?)');
 const listBug = db.prepare('SELECT pseudo, desc, ctx, at FROM bugs WHERE at >= ? ORDER BY at DESC LIMIT 200');
 const insCartes = db.prepare('INSERT INTO cartes (pseudo, deck, json, at) VALUES (?, ?, ?, ?)');
@@ -117,9 +101,9 @@ const listCartes = db.prepare('SELECT pseudo, deck, json, at FROM cartes WHERE a
 
 const putDeck = db.prepare(`INSERT INTO decks (id, author, v, deleted, json, updated_at)
   VALUES (?, ?, ?, ?, ?, ?)
-  ON CONFLICT(id) DO UPDATE SET author = excluded.author, v = excluded.v, deleted = excluded.deleted,
+  ON CONFLICT(id) DO UPDATE SET author = decks.author, v = excluded.v, deleted = excluded.deleted,
     json = excluded.json, updated_at = excluded.updated_at
-  WHERE excluded.v > decks.v`);
+  WHERE excluded.v > decks.v AND lower(trim(excluded.author)) = lower(trim(decks.author))`);
 const listDecks = db.prepare('SELECT json FROM decks ORDER BY updated_at ASC LIMIT 2000');
 const CODE_OK = /^[A-Z0-9]{4,8}$/;
 
@@ -355,38 +339,6 @@ const serveur = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/decks') {
     const out = [];
     for (const r of listDecks.all()) { try { out.push(JSON.parse(r.json)); } catch (e) { /* ligne illisible : ignoree */ } }
-    return envoyer(res, 200, { ok: true, decks: out });
-  }
-
-  // ---- Bibliotheque commune : les decks publies vivent en base, plus aucune feuille Google ----
-  const meme = (a, c) => String(a || '').trim().toLowerCase() === String(c || '').trim().toLowerCase();
-  if (req.method === 'POST' && url.pathname === '/api/pub') {
-    let b; try { b = JSON.parse(await corps(req, MAX_DECK)); } catch (e) { return refus(res, e); }
-    const d = b && b.d;
-    if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.id !== 'string' || d.id.length > 64 || !Number.isFinite(d.v)) {
-      return envoyer(res, 400, { ok: false, err: 'deck attendu' });
-    }
-    const author = champ(d.author, 40);
-    if (author.length < 2) return envoyer(res, 400, { ok: false, err: 'auteur manquant' });
-    const avant = getPub.get(d.id);
-    // Le premier auteur garde le deck : un autre pseudo ne peut ni l'ecraser ni le supprimer
-    if (avant && !meme(avant.author, author)) return envoyer(res, 409, { ok: false, err: 'deck d\'un autre joueur' });
-    if (avant && avant.v >= d.v) return envoyer(res, 200, { ok: true, v: avant.v, ignore: true });
-    d.author = author; d.deleted = !!d.deleted;
-    if (!d.deleted && !Array.isArray(d.cards)) return envoyer(res, 400, { ok: false, err: 'cartes attendues' });
-    const json = JSON.stringify(d);
-    if (json.length > MAX_DECK) return envoyer(res, 413, { ok: false, err: 'deck trop gros' });
-    putPub.run(d.id, d.v, author, champ(d.owner, 200) || null, d.deleted ? 1 : 0, json, Date.now());
-    return envoyer(res, 200, { ok: true, v: d.v });
-  }
-
-  if (req.method === 'GET' && url.pathname === '/api/pub') {
-    const out = []; let n = 0;
-    for (const r of listPub.all()) {
-      if (out.length >= 2000 || n > 6e6) break; // plafond de reponse : la bibliotheque reste legere
-      n += r.json.length;
-      try { out.push(JSON.parse(r.json)); } catch (e) { /* ligne illisible : ignoree */ }
-    }
     return envoyer(res, 200, { ok: true, decks: out });
   }
 

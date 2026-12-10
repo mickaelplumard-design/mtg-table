@@ -181,27 +181,22 @@ test('refuse une couleur qui n’en est pas une', async () => {
   assert.equal(r.status, 400);
 });
 
-test('bibliothèque commune : publication, version et propriété', async () => {
-  const deck = (v, author, extra) => ({ id: 'D1', v, author, owner: 'own', cards: [{ key: 'k1', n: 1 }], names: {}, cmdDb: {}, ...(extra || {}) });
-  const pub = (d) => fetch(U + '/api/pub', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ d }) });
-  assert.equal((await pub(deck(1, 'Micka'))).status, 200);
-  let liste = (await (await fetch(U + '/api/pub')).json()).decks;
-  assert.equal(liste.filter((d) => d.id === 'D1').length, 1, 'un seul enregistrement par deck');
-  assert.equal(liste.find((d) => d.id === 'D1').v, 1);
-  // version plus récente du même auteur : acceptée
-  assert.equal((await pub(deck(2, 'Micka'))).status, 200);
-  liste = (await (await fetch(U + '/api/pub')).json()).decks;
-  assert.equal(liste.find((d) => d.id === 'D1').v, 2);
-  // version plus ancienne : ignorée, la base ne recule pas
-  assert.equal((await pub(deck(1, 'Micka'))).status, 200);
-  liste = (await (await fetch(U + '/api/pub')).json()).decks;
-  assert.equal(liste.find((d) => d.id === 'D1').v, 2);
+test('bibliothèque : la version récente gagne et l’auteur d’un deck ne change pas', async () => {
+  const deck = (v, author, extra) => ({ id: 'LIB1', v, author, name: 'Ayula', cards: [{ key: 'k1', n: 1 }], db: {}, ...(extra || {}) });
+  const lire = async () => (await (await fetch(U + '/api/decks')).json()).decks.find((d) => d.id === 'LIB1');
+  assert.equal((await send('/api/decks', { decks: [deck(1, 'Micka')] })).status, 200);
+  assert.equal((await lire()).v, 1);
+  await send('/api/decks', { decks: [deck(5, 'Micka')] });
+  assert.equal((await lire()).v, 5);
+  // version plus ancienne : la base ne recule pas
+  await send('/api/decks', { decks: [deck(2, 'Micka')] });
+  assert.equal((await lire()).v, 5);
   // un autre pseudo ne peut pas s'approprier le deck
-  assert.equal((await pub(deck(9, 'Voleur'))).status, 409);
-  // suppression par le propriétaire
-  assert.equal((await pub(deck(3, 'Micka', { deleted: true, cards: undefined }))).status, 200);
-  liste = (await (await fetch(U + '/api/pub')).json()).decks;
-  assert.equal(liste.find((d) => d.id === 'D1').deleted, true);
+  await send('/api/decks', { decks: [deck(9, 'Voleur', { name: 'Volé' })] });
+  const d = await lire();
+  assert.equal(d.v, 5);
+  assert.equal(d.author, 'Micka');
+  assert.equal(d.name, 'Ayula');
 });
 
 test('signalements de bug et de cartes enregistrés en base', async () => {
