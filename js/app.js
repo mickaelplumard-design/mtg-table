@@ -3153,8 +3153,9 @@
 
   // ---------- Glisser-déposer et clics ----------
   let drag = null;
+  let pinching = false; // pincement à deux doigts en cours : le glisser-déposer est suspendu
   document.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !V || V.phase !== 'game') return;
+    if (e.button !== 0 || !V || V.phase !== 'game' || pinching) return;
     if (e.target.closest('.ctr')) return;
     const el = e.target.closest('.card[data-id]');
     if (!el || el.closest('#modal')) return;
@@ -3163,6 +3164,7 @@
     drag = { id: c.id, el, sx: e.clientX, sy: e.clientY, moved: false, from: el.closest('[data-zone]') };
   });
   document.addEventListener('pointermove', (e) => {
+    if (pinching) { cancelDrag(); return; }
     if (!drag) return;
     if (!drag.moved) {
       if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
@@ -3187,11 +3189,12 @@
     if (t !== drag.over) { if (drag.over) drag.over.classList.remove('drop'); drag.over = t; if (t) t.classList.add('drop'); }
   });
   // Geste repris par le navigateur (pincement à deux doigts…) : on abandonne le glisser en cours
-  document.addEventListener('pointercancel', () => {
+  function cancelDrag() {
     if (!drag) return; const d = drag; drag = null;
     if (d.over) d.over.classList.remove('drop');
     if (d.ghost) { d.ghost.remove(); d.el.classList.remove('dragging'); document.body.classList.remove('dragging'); }
-  });
+  }
+  document.addEventListener('pointercancel', cancelDrag);
   function dropTarget(e) { const el = document.elementFromPoint(e.clientX, e.clientY); return el ? el.closest('[data-zone]') : null; }
   document.addEventListener('pointerup', (e) => {
     if (!drag) return;
@@ -3226,6 +3229,52 @@
     if (zone === 'library') to.pos = e.shiftKey ? 'bottom' : 'top';
     act({ type: 'move', id: d.id, to });
   });
+
+  // ---------- Zoom par plateau : pincer à deux doigts change la taille des cartes de CE plateau seulement ----------
+  {
+    const ZMIN = 0.6, ZMAX = 1.8;
+    const z = { me: 1, opp: 1 };
+    const box = (side) => document.getElementById(side === 'me' ? 'myBoard' : 'opponents');
+    const prop = (side) => (side === 'me' ? '--zoom-me' : '--zoom-opp');
+    const apply = (side, v, save) => {
+      z[side] = Math.min(ZMAX, Math.max(ZMIN, Number(v) || 1));
+      const b = box(side); if (b) b.style.setProperty(prop(side), z[side].toFixed(3));
+      if (save) LS.set(side === 'me' ? 'mt.zoomMe' : 'mt.zoomOpp', Number(z[side].toFixed(3)));
+    };
+    apply('me', parseFloat(LS.get('mt.zoomMe', 1)) || 1, false);
+    apply('opp', parseFloat(LS.get('mt.zoomOpp', 1)) || 1, false);
+    const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+    const sideOf = (el) => { const zone = el && el.closest('#myBoard, #opponents'); return zone ? (zone.id === 'myBoard' ? 'me' : 'opp') : null; };
+    const tableEl = document.getElementById('table');
+    let p = null, lastTap = { t: 0, side: null };
+    if (tableEl) {
+      tableEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          const side = sideOf(e.target); if (!side) return;
+          pinching = true; cancelDrag(); // pas de carte traînée pendant le pincement
+          p = { side, d0: dist(e.touches), z0: z[side] };
+        } else if (e.touches.length === 1) {
+          const side = sideOf(e.target);
+          if (!side || e.target.closest('.card')) { lastTap = { t: 0, side: null }; return; }
+          const now = Date.now(); // double appui sur le fond du plateau : retour à 1×
+          if (lastTap.side === side && now - lastTap.t < 350) { apply(side, 1, true); lastTap = { t: 0, side: null }; }
+          else lastTap = { t: now, side };
+        }
+      }, { passive: true });
+      tableEl.addEventListener('touchmove', (e) => {
+        if (!p || e.touches.length !== 2) return;
+        apply(p.side, p.z0 * (dist(e.touches) / p.d0), false);
+        if (e.cancelable) e.preventDefault();
+      }, { passive: false });
+      const endPinch = (e) => {
+        if (!p) return;
+        if (e.touches.length >= 2) return;
+        apply(p.side, z[p.side], true); p = null; pinching = false;
+      };
+      tableEl.addEventListener('touchend', endPinch, { passive: true });
+      tableEl.addEventListener('touchcancel', endPinch, { passive: true });
+    }
+  }
 
   function clickCard(id, fromEl, e) {
     const zone = fromEl && fromEl.dataset.zone, pid = fromEl && fromEl.dataset.pid;

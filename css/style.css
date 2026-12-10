@@ -183,9 +183,10 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 html, body { height: 100%; margin: 0; overflow: hidden; } /* pas de barre de defilement de page : la main reste entiere */
 #gamebody .board { overflow: hidden; } /* un plateau ne deborde plus sur l'autre */
 #table { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--felt); }
-#opponents { display: flex; gap: 2px; flex: 1 1 0; min-height: 0; } /* même hauteur que le plateau du bas */
+#table { --zoom-me: 1; --zoom-opp: 1; }
+#opponents { display: flex; gap: 2px; flex: 1 1 0; min-height: 0; --zoom: var(--zoom-opp, 1); } /* même hauteur que le plateau du bas */
 #opponents:empty { display: none; }
-#myBoard { flex: 1 1 0; min-height: 0; display: flex; }
+#myBoard { flex: 1 1 0; min-height: 0; display: flex; --zoom: var(--zoom-me, 1); }
 /* Panneau de droite : une bulle de la même famille que les plateaux (même arrondi que « passer le tour ») */
 #side { position: relative; width: 300px; flex: none; display: flex; flex-direction: column; margin: 6px 8px 6px 0;
   border-radius: 6px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); background: var(--panelf);
@@ -313,7 +314,7 @@ button.disabled { opacity: .55; }
 .bf { flex: 1; position: relative; overflow: hidden; min-width: 0;
   background-image: radial-gradient(#ffffff08 1px, transparent 1px); background-size: 22px 22px; }
 .bf.drop, .pile.drop, #handBar.drop { outline: 2px dashed var(--accent); outline-offset: -3px; }
-.zcol { --pw: var(--cw); display: grid; grid-template-columns: repeat(2, var(--pw)); grid-auto-rows: calc(var(--pw) * 1.396); gap: 4px; padding: 4px; background: #0003; flex: none; overflow: hidden; align-content: start; align-content: start; }
+.zcol { --pw: calc(var(--cw) * var(--zoom, 1)); display: grid; grid-template-columns: repeat(2, var(--pw)); grid-auto-rows: calc(var(--pw) * 1.396); gap: 4px; padding: 4px; background: #0003; flex: none; overflow: hidden; align-content: start; align-content: start; }
 .pile { position: relative; width: 100%; height: calc(var(--pw) * 1.396); border: 1px dashed #ffffff22; border-radius: 6px; flex: none; cursor: pointer; }
 .pile .lbl { position: absolute; left: 0; right: 0; bottom: -1px; text-align: center; font-size: 10px; background: #000b; border-radius: 0 0 6px 6px; pointer-events: none; z-index: 2; }
 .pile .card { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -342,7 +343,7 @@ button.disabled { opacity: .55; }
 @keyframes cmdGlow { 50% { box-shadow: 0 0 0 3px #4cd07d, 0 0 6px rgba(76, 208, 125, .5); } }
 
 /* Cartes */
-.card { position: absolute; width: var(--cw); height: calc(var(--cw) * 1.396); border-radius: calc(var(--cw) * 0.05); background: #222; box-shadow: 0 1px 4px #000a;
+.card { position: absolute; width: calc(var(--cw) * var(--zoom, 1)); height: calc(var(--cw) * 1.396 * var(--zoom, 1)); border-radius: calc(var(--cw) * 0.05); background: #222; box-shadow: 0 1px 4px #000a;
   transition: transform .12s; user-select: none; touch-action: pinch-zoom; cursor: grab; overflow: visible; }
 .card img { width: 100%; height: 100%; border-radius: inherit; display: block; pointer-events: none; }
 .card.tapped { transform: rotate(90deg); }
