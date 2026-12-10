@@ -472,7 +472,10 @@
     clearInterval(roomsTimer);
     status(spectator ? 'Connexion en spectateur…' : 'Connexion à la partie…', 'warn');
     net = MT.Net.join({ code, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', spectator, onState, onStatus: status,
-      onPid: (pid) => setPid(pid) }); // même personne : l'hôte me rend mon siège, j'adopte son identifiant
+      onPid: (pid) => setPid(pid), // même personne : l'hôte me rend mon siège, j'adopte son identifiant
+      // Salle annoncée mais hôte absent (onglet fermé) : on la retire de la liste au lieu de laisser
+      // « partie introuvable » à l'écran et de réessayer sans fin.
+      onGone: () => { const g = LS.get('mt.gone', {}); g[code] = Date.now(); LS.set('mt.gone', g); try { net && net.close && net.close(); } catch (e) { /* ignore */ } net = null; toast('Cette salle n’a plus d’hôte : elle est retirée de la liste.'); refreshRooms(); } });
     if (!spectator) LS.set('mt.lastroom', { code, role: 'guest' });
   }
   $('#joinBtn').onclick = () => joinRoom($('#codeInput').value, false);
@@ -507,7 +510,7 @@
       const cols = {}; st.order.forEach((q) => { const p = st.players[q]; if (p && p.name) cols[p.name] = p.color || ''; });
       return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="muted">${where}</span>
         <span class="muted">· ${plTxt(names, host, cols)} · ${ago(g.t)}</span></span>
-        <button class="small primary" data-rresume="${esc(g.code)}">${cannotPlay ? 'Spectateur' : 'Rejoindre'}</button>
+        <button class="small primary" data-rresume="${esc(g.code)}">${cannotPlay ? 'Spectateur' : (paused ? 'Reprendre' : 'Rejoindre')}</button>
         <button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button></li>`;
     }).join('');
     // 2) Salles ouvertes par d'autres
@@ -521,11 +524,13 @@
       // et la rejoindre en violet comme mes parties sauvegardées. Un admin peut supprimer n'importe laquelle.
       const meKey = pubKey(LS.get('mt.name', ''));
       const hostedByMe = !!meKey && !!r.host && pubKey(String(r.host)) === meKey;
+      // Suis-je déjà joueur de cette partie ? (« Reprendre » plutôt que « Rejoindre »)
+      const inPlayers = (r.players || []).some((n) => meKey && pubKey(String(n)) === meKey);
       const isAdmin = /\(admin\)/i.test(String(LS.get('mt.name', '')));
       const back = (last && last.code === r.code) || hostedByMe;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
         <span class="muted">· ${plTxt(r.players || [], r.host)}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
-        ${inGame ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}">Rejoindre</button><button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
+        ${inGame ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}">${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>${hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`}` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
     const hereHTML = (curCode && V && V.phase !== 'game' && !saves.some((g) => g.code === curCode))
