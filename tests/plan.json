@@ -77,18 +77,6 @@
   ]
  },
  {
-  "key": "d4f28a4b-d821-4132-bdec-4c528318f8e2",
-  "name": "Hellkite Charger",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] untap all attacking creatures and after this phase, there is an additional combat phase"
-  ]
- },
- {
   "key": "3525e263-e29a-49bf-a29f-fb3ce43bbd33",
   "name": "Heraldic Banner",
   "decks": 1,
@@ -138,18 +126,6 @@
   ]
  },
  {
-  "key": "969fa9b9-161f-461e-8878-9ebcff5a2669",
-  "name": "Lulu, Stern Guardian",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] choose target creature attacking you"
-  ]
- },
- {
   "key": "28c7c816-07e7-42fb-923c-bf149ba28b38",
   "name": "Luminous Broodmoth",
   "decks": 1,
@@ -159,19 +135,6 @@
   "forge": true,
   "bad": [
    "T Whenever a creature you control without flying dies, return it to the battlefield under its owner's control with a flying counter on it."
-  ]
- },
- {
-  "key": "e7e41303-69a8-4617-b418-142cf41edb9b",
-  "name": "Maester Seymour",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] put a number of +1/+1 counters equal to CARDNAME's power on another target creature you control",
-   "M [capacité] monstrosity 0"
   ]
  },
  {
@@ -225,31 +188,6 @@
   ]
  },
  {
-  "key": "b06c9a4b-f309-45b3-ae5b-0ce3f067a5cb",
-  "name": "Shelinda, Yevon Acolyte",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] put a +1/+1 counter on that creature if its power is less than CARDNAME's power",
-   "M [déclencheur] otherwise, put a +1/+1 counter on CARDNAME"
-  ]
- },
- {
-  "key": "3d713c11-36a7-4b19-8c42-a9b61ef5902c",
-  "name": "Thundering Raiju",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] CARDNAME deals X damage to each opponent, where X is the number of modified creatures you control other than CARDNAME"
-  ]
- },
- {
   "key": "f088817a-570d-4480-bc59-f2ad6675a71b",
   "name": "Tromell, Seymour's Butler",
   "decks": 1,
@@ -272,18 +210,6 @@
   "forge": true,
   "bad": [
    "O As CARDNAME enters, choose Mardu or Jeskai.\n• Mardu — If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.\n• Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token. It gains lifelink and haste until end of turn."
-  ]
- },
- {
-  "key": "ab41243d-b178-4ebe-a7ac-bea37427be99",
-  "name": "Wojek Investigator",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] investigate once for each opponent who has more cards in hand than you"
   ]
  },
  {

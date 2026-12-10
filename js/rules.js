@@ -6519,7 +6519,14 @@
         if (m[2] === 'explores') explore(s, c.ctrl, c); else connive(s, c.ctrl, c, 1);
       }],
       [/^(?:(?:you|target player) )?takes? an extra turn after this one$/, (m) => { const q = /^target/.test(m[0]) ? tPlayer() : ctrl; if (!q) return false; s.extraTurns = (s.extraTurns || []).concat(q); L(s, q, `${pn(s, q)} jouera un tour supplémentaire après celui-ci.`, [it.key]); }],
-      [/^after this (?:phase|main phase), there is an additional combat phase(?: followed by an additional main phase)?$/, () => { s.turn.extraCombat = (s.turn.extraCombat || 0) + 1; L(s, ctrl, `Il y aura une phase de combat supplémentaire.`, [], 'combat'); }],
+      // Hellkite Charger : « untap all attacking creatures and after this phase, there is an additional combat phase »
+      [/^untap all attacking creatures(?: and after this phase, there is an additional combat phase)?$/, (m) => {
+        const atk = (s.combat && s.combat.attackers) || {};
+        let n = 0; for (const id of Object.keys(atk)) { const o = s.cards[id]; if (o && o.tapped) { o.tapped = false; n++; } }
+        L(s, ctrl, `${n} créature(s) attaquante(s) dégagée(s).`, [], 'tap');
+        if (/additional combat phase/i.test(m[0])) { s.turn.extraCombat = (s.turn.extraCombat || 0) + 1; L(s, ctrl, `Après cette phase, il y a une phase de combat supplémentaire.`, [], 'sys'); }
+      }],
+            [/^after this (?:phase|main phase), there is an additional combat phase(?: followed by an additional main phase)?$/, () => { s.turn.extraCombat = (s.turn.extraCombat || 0) + 1; L(s, ctrl, `Il y aura une phase de combat supplémentaire.`, [], 'combat'); }],
       // Moraug / Assaut général : « if it's your main phase, there's an additional combat phase after this phase »
       [/^if it's your main phase, (?:there's|there is) an additional combat phase after this phase( followed by an additional main phase)?$/, (m) => {
         const step = s.turn && s.turn.step;
@@ -7812,6 +7819,17 @@
       // « Whenever an opponent draws a card, ~ deals 1 damage to them » (Razorkin Needlehead) : le joueur du déclencheur
       [/^(?:CARDNAME )?deals? NW damage to (?:them|that player)$/, (m) => { const q = it.ctxPid; if (!q || !s.players[q]) return false; dealDamage(s, src, ctrl, { pid: q }, N(m[1], it)); }],
       [/^(?:CARDNAME )?deals? NW damage to each player$/, (m) => { for (const q of living(s)) dealDamage(s, src, ctrl, { pid: q }, N(m[1], it)); }],
+      // Thundering Raiju : « CARDNAME deals X damage to each opponent, where X is the number of modified creatures you control other than CARDNAME »
+      // (une créature est « modifiée » si elle porte un marqueur, une aura ou un équipement que tu contrôles)
+      [/^(?:then )?(?:CARDNAME|it) deals x damage to each opponent, where x is the number of modified creatures you control other than (?:CARDNAME|~)$/, () => {
+        const self0 = src && s.cards[src.id];
+        const mod = (o) => {
+          if (Object.values(o.counters || {}).some((k) => (k || 0) > 0)) return true;
+          return bfCards(s).some((a) => a.attachedTo === o.id && a.ctrl === ctrl && /\b(Aura|Equipment)\b/.test(info(s.db, a).type || ''));
+        };
+        const n = bfCards(s).filter((o) => o.ctrl === ctrl && isCreature(s.db, o) && (!self0 || o.id !== self0.id) && mod(o)).length;
+        for (const q of opps) { const b = s.players[q] ? s.players[q].life : 0; dealDamage(s, src, ctrl, { pid: q }, n); L(s, q, `🔥 §0 inflige ${n} blessure(s) : ${pn(s, q)} perd ${n} PV (PV : ${b} → ${s.players[q].life}).`, [it.key], 'life'); }
+      }],
       // Way of the Necromancer : « empower Jace 2 » (texte Oracle seul) — jeton Jace créé au besoin
       [/^empower Jace (\d+)$/i, (m) => {
         const N = +m[1];
@@ -8269,6 +8287,13 @@
       [/^if damage is prevented this way, CARDNAME deals that much damage to that source's controller$/, () => {}], // fait par le bouclier
       [/^(?:you )?(?:gain )?control (?:of )?target (?:opponent|player) during (?:their|that player's) next (turn|combat phase)$/, (m) => { const q = tPlayer(); if (!q) return false; mindAdd(s, ctrl, q, m[1] === 'turn' ? 'turn' : 'combat', it.key); }],
       [/^(?:you )?investigate(?: NW times?)?$/, (m) => { makeTokens(s, ctrl, Object.assign({ key: 'tok:named:clue', power: null, toughness: null, img: null }, NAMED_TOKENS.clue), m[1] ? N(m[1], it) : 1); }],
+      // Wojek Investigator : « investigate once for each opponent who has more cards in hand than you »
+      [/^investigate once for each opponent who has more cards in hand than you$/, () => {
+        const mineN = (s.players[ctrl].zones.hand || []).length;
+        const n = opps.filter((q) => ((s.players[q].zones.hand || []).length > mineN)).length;
+        if (!n) { L(s, ctrl, `Aucun adversaire n’a plus de cartes en main que toi : pas d’enquête.`, [], 'sys'); return; }
+        makeTokens(s, ctrl, Object.assign({ key: 'tok:named:clue', power: null, toughness: null, img: null }, NAMED_TOKENS.clue), n);
+      }],
       // Dés : « roll a d20 » (le résultat sert ensuite : « equal to the result », tables « 1—9 | … »)
       [/^(?:you )?roll (?:a|one) d(\d+)$/, (m) => {
         const r = 1 + Math.floor(Math.random() * +m[1]); it.lastRoll = r;
@@ -8620,6 +8645,30 @@
       [/^(?:its controller|that player|its owner) creates? NW (treasure|food|clue|blood|map) tokens?$/, (m) => {
         const q = lastC ? lastC.ctrl : it.ctxPid; if (!q) return false;
         makeTokens(s, q, Object.assign({ key: 'tok:named:' + m[2].toLowerCase(), power: null, toughness: null, img: null }, NAMED_TOKENS[m[2].toLowerCase()]), N(m[1], it));
+      }],
+      // Shelinda, Yevon Acolyte : marqueur sur la créature arrivée si sa force est inférieure, sinon sur Shelinda
+      [/^put a \+1\/\+1 counter on that creature if its power is less than (?:cardname|~)['’]s power$/, () => {
+        const me = src && s.cards[src.id]; const o = (it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard();
+        if (!me || !o) return false;
+        if (pt(s, o).p < pt(s, me).p) { addCtr(s, o, '+1/+1', 1); it.shelIf = true; L(s, ctrl, `§0 reçoit un marqueur +1/+1 (force ${pt(s, o).p} < ${pt(s, me).p}).`, [o.key]); }
+        else { it.shelIf = false; L(s, ctrl, `§0 a une force ≥ ${pt(s, me).p} : pas de marqueur.`, [o.key], 'sys'); }
+      }],
+      [/^otherwise, put a \+1\/\+1 counter on (?:cardname|~)$/, () => {
+        if (it.shelIf) return;
+        const me = src && s.cards[src.id]; if (!me) return false;
+        addCtr(s, me, '+1/+1', 1); L(s, ctrl, `§0 reçoit un marqueur +1/+1 (sinon).`, [me.key]);
+      }],
+      // Maester Seymour : « put a number of +1/+1 counters equal to CARDNAME's power on another target creature you control »
+      [/^put a number of \+1\/\+1 counters equal to (?:cardname|~)['’]s power on another target creature you control$/, () => {
+        const me = src && s.cards[src.id]; const t = tCard(); if (!me || !t) return false;
+        const n = Math.max(0, pt(s, me).p); if (!n) return false;
+        const got = addCtr(s, t, '+1/+1', n);
+        L(s, ctrl, `§0 reçoit ${got} marqueur(s) +1/+1 (force de §1).`, [t.key, me.key]);
+      }],
+      // Lulu, Stern Guardian : « choose target creature attacking you » (le marqueur de commotion suit, motif générique)
+      [/^choose target creature attacking you$/, () => {
+        const t = tCard(); if (!t) return false;
+        L(s, ctrl, `§0 est choisie (elle attaque ${pn(s, ctrl)}).`, [t.key], 'sys');
       }],
       // « put a +1/+1 counter on it / that creature / each creature you control »
       [/^put (a|an|one|two|three|NW) ([+-]1\/[+-]1|[a-z]+) counters? on (it|that creature|target creature you control|target creature|each other creature you control|each creature you control)$/, (m) => {
@@ -12499,9 +12548,12 @@
           return true;
         }
         // « Monstrosity N » (Death Kiss…) : posé à l'activation, une seule fois par permanent
-        if (/^monstrosity (\d+|[xX])\.?$/i.test(String(ab.effect || '').trim())) {
-          const m = /^monstrosity (\d+|[xX])\.?$/i.exec(String(ab.effect || '').trim());
-          const n = /x/i.test(m[1]) ? (a.x || 0) : +m[1];
+        if (/^monstrosity (\d+|[xX])(?:, where x is the number of counters among creatures you control)?\.?$/i.test(String(ab.effect || '').trim())) {
+          const m = /^monstrosity (\d+|[xX])(?:, where x is the number of counters among creatures you control)?\.?$/i.exec(String(ab.effect || '').trim());
+          const compteurs = (o) => Object.values((o || {}).counters || {}).reduce((t2, v) => t2 + (v || 0), 0);
+          const n = /where x is the number of counters/i.test(ab.effect || '')
+            ? bfCards(s).filter((o) => o.ctrl === pid && isCreature(s.db, o)).reduce((t2, o) => t2 + compteurs(o), 0)
+            : /x/i.test(m[1]) ? (a.x || 0) : +m[1];
           if (!c.monstrous && n > 0) { const got = addCtr(s, c, '+1/+1', n); c.monstrous = true;
             L(s, pid, `§0 devient monstrueux/monstrueuse : ${got} marqueur(s) +1/+1.`, [c.key], 'cast');
             fire(s, 'F:BecomeMonstrous', { card: c, pid }); }
@@ -12788,7 +12840,7 @@
     for (const t of i.trig) out.manual.push(...left(t.fgx || fgTrigAlt, t.fgDesc, dry(t.eff)).map((x) => '[déclencheur] ' + x));
     for (const a of i.acts) {
       const efA = String(a.effect || '').trim();
-      if (!a.mana && !/^monstrosity (\d+|x)\.?$/i.test(efA) && !HELM_RE.test(efA)) out.manual.push(...left(a.fgx, '', dry(a.effect)).map((x) => '[capacité] ' + x)); // Monstruosité : posée à l'activation ; Helm : traité en bloc
+      if (!a.mana && !/^monstrosity (\d+|x)(?:, where x is the number of counters among creatures you control)?\.?$/i.test(efA) && !HELM_RE.test(efA)) out.manual.push(...left(a.fgx, '', dry(a.effect)).map((x) => '[capacité] ' + x)); // Monstruosité : posée à l'activation ; Helm : traité en bloc
     }
     for (let l of lines2(i.text)) {
       if (!l.trim()) continue;

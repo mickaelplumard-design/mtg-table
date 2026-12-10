@@ -1,64 +1,72 @@
 # Cartes non entièrement gérées — liste de travail
 
-Couverture : 2914/2932 cartes des 39 decks (99.4 %), 1593/1609 cartes uniques (99 %).
-16 cartes concernées, 27 problèmes distincts.
+Couverture : 3370/3388 cartes des 46 decks (99.5 %), 1827/1845 cartes uniques (99 %).
+18 cartes concernées, 27 problèmes distincts.
 
-## Midnight Clock — 2 deck(s)
-- T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME.
+## Arthur, Marigold Knight — 1 deck(s)
+- M [déclencheur] return that creature to its owner's hand at end of combat
 
-## Zurgo and Ojutai — 2 deck(s)
-- M [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order
-- M [déclencheur] return one of those Dragons to its owner's hand
-- O CARDNAME has hexproof as long as it entered this turn.
+## Blitzball Stadium — 1 deck(s)
+- M [capacité] target creature gains "Whenever CARDNAME deals combat damage to a player, draw a card for each kind of counter on it" until end of turn
 
-## Bandit's Talent — 1 deck(s)
-- M [déclencheur] if that player has one or fewer cards in hand, they lose 2 life
-- M [déclencheur] draw an additional card for each opponent who has one or fewer cards in hand
-- M [déclencheur] each opponent discards two cards unless they discard a nonland card
+## Dragonhawk, Fate's Tempest — 1 deck(s)
+- M [déclencheur] exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater
+- M [déclencheur] at the beginning of your next end step, CARDNAME deals 2 damage to each opponent for each of those cards that are still exiled
+- M [déclencheur] exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater
+- M [déclencheur] at the beginning of your next end step, CARDNAME deals 2 damage to each opponent for each of those cards that are still exiled
 
-## Black Mage's Rod — 1 deck(s)
-- O Equipped creature gets +1/+0, has "Whenever you cast a noncreature spell, CARDNAME deals 1 damage to each opponent," and is a Wizard in addition to its other types.
+## Emeria Shepherd — 1 deck(s)
+- M [déclencheur] if that land is a Plains, you may return that nonland permanent card to the battlefield instead
 
-## Cephalid Facetaker — 1 deck(s)
-- M [déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's 1/4 and has "CARDNAME can't be blocked."
+## Frostcliff Siege — 1 deck(s)
+- O As CARDNAME enters, choose Jeskai or Temur.
+• Jeskai — Whenever one or more creatures you control deal combat damage to a player, draw a card.
+• Temur — Creatures you control get +1/+0 and have trample and haste.
 
-## Ellywick Tumblestrum — 1 deck(s)
-- M [capacité] you get an emblem with "Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed."
+## Gatta and Luzzu — 1 deck(s)
+- M [déclencheur] choose target creature you control
+- M [déclencheur] if damage would be dealt to that creature this turn, prevent that damage
+- M [déclencheur] put that many +1/+1 counters on it
 
-## Gogo, Master of Mimicry — 1 deck(s)
-- M [capacité] copy target activated or triggered ability you control X times
-- M [capacité] this ability can't be copied and X can't be 0
+## Heraldic Banner — 1 deck(s)
+- O Creatures you control of the chosen color get +1/+0.
 
-## Helm of Obedience — 1 deck(s)
-- M [capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first
-- M [capacité] if one or more creature cards were put into that graveyard this way, sacrifice CARDNAME
-- M [capacité] put one of them onto the battlefield under your control
-- M [capacité] X can't be 0
+## Hydroelectric Specimen // Hydroelectric Laboratory — 1 deck(s)
+- M [déclencheur] change the target of target instant or sorcery spell with a single target to CARDNAME
 
-## Kadena's Silencer — 1 deck(s)
-- M [déclencheur] counter all abilities your opponents control
+## Kimahri, Valiant Guardian — 1 deck(s)
+- M [déclencheur] you may have CARDNAME become a copy of that creature, except its name is CARDNAME
+- M [déclencheur] it has vigilance and this ability
 
-## Mathas, Fiend Seeker — 1 deck(s)
-- M [déclencheur] put a bounty counter on target creature an opponent controls
-- M [déclencheur] for as long as that creature has a bounty counter on it, it has "When CARDNAME dies, each opponent draws a card and gains 2 life."
+## Leyline Tyrant — 1 deck(s)
+- M [déclencheur] pay any amount of {R}
 
-## Mercurial Spelldancer — 1 deck(s)
-- M [déclencheur] remove two oil counters from it
-- M [déclencheur] when you next cast an instant or sorcery spell this turn, copy that spell
+## Luminous Broodmoth — 1 deck(s)
+- T Whenever a creature you control without flying dies, return it to the battlefield under its owner's control with a flying counter on it.
 
-## Orcrist, Goblin-cleaver — 1 deck(s) (pas de script Forge)
-- T Whenever equipped creature deals combat damage to a player, choose a creature type. Create a Treasure token for each creature you control of that type.
+## Myr Battlesphere — 1 deck(s)
+- M [déclencheur] tap X untapped Myr you control
+- M [déclencheur] CARDNAME gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking
 
-## Panoptic Projektor — 1 deck(s)
-- M [capacité] the next face-down creature spell you cast this turn costs {3} less to cast
-- O If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.
+## Parapet Thrasher — 1 deck(s)
+- M [déclencheur] CARDNAME deals 4 damage to each other opponent
 
-## Swift Reconfiguration — 1 deck(s)
-- O Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types.
+## Scholar of New Horizons — 1 deck(s)
+- M [capacité] if an opponent controls more lands than you, you may put that card onto the battlefield tapped
+- M [capacité] if you don't put the card onto the battlefield, put it into your hand
 
-## Vesuvan Shapeshifter — 1 deck(s)
-- O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down, it becomes a copy of that creature, except it has "At the beginning of your upkeep, you may turn CARDNAME face down."
+## Sephara, Sky's Blade — 1 deck(s)
+- O You may pay {W} and tap four untapped creatures you control with flying rather than pay CARDNAME's mana cost.
 
-## Vorpal Sword — 1 deck(s)
-- M [capacité] CARDNAME gains "Whenever equipped creature deals combat damage to a player, that player loses the game." until end of turn
+## Tromell, Seymour's Butler — 1 deck(s)
+- M [capacité] proliferate X times, where X is the number of nontoken creatures you control that entered this turn
+- O Each other nontoken creature you control enters with an additional +1/+1 counter on it.
+
+## Windcrag Siege — 1 deck(s)
+- O As CARDNAME enters, choose Mardu or Jeskai.
+• Mardu — If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.
+• Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token. It gains lifelink and haste until end of turn.
+
+## Zul Ashur, Lich Lord — 1 deck(s)
+- M [capacité] cast target Zombie creature card from your graveyard this turn
 

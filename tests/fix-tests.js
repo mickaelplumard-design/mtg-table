@@ -7872,5 +7872,105 @@ t('Amy Rose : prend un équipement, y compris celui de l’adversaire, puis gonf
   return true;
 });
 
+
+// Hellkite Charger : payer {5}{R}{R} pour dégager les attaquants et ajouter une phase de combat
+t('Hellkite Charger : dégage les attaquants et ajoute une phase de combat', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 32, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const hk = H.add(s, 'A', k('Hellkite Charger'), 'battlefield');
+  for (let i = 0; i < 8; i++) H.add(s, 'A', k('Mountain'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: hk, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  for (let i = 0; i < 8 && (s.stack || []).length; i++) { H.resolve(s); if (!(s.stack || []).length) break; }
+  if (s.cards[hk].tapped) return 'l’attaquant est resté engagé';
+  if (!(s.turn.extraCombat > 0)) return 'aucune phase de combat supplémentaire';
+  return true;
+});
+
+// Wojek Investigator : une enquête par adversaire ayant plus de cartes en main
+t('Wojek Investigator : une enquête par adversaire avec plus de cartes en main', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 33, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  const wj = H.add(s, 'A', k('Wojek Investigator'), 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'B', k('Mountain'), 'hand');
+  const indice = (q) => (s.players[q].zones.battlefield || []).filter((id) => s.cards[id] && s.cards[id].key === 'tok:named:clue').length;
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[wj].key, srcId: wj, targets: [] },
+    'investigate once for each opponent who has more cards in hand than you.', s.cards[wj]);
+  if (indice('A') !== 1) return 'jetons indice : ' + indice('A') + ' (1 attendu)';
+  return true;
+});
+
+// Thundering Raiju : marqueur sur une créature, puis X blessures par créature modifiée
+t('Thundering Raiju : X blessures à chaque adversaire par créature modifiée', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 34, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const rj = H.add(s, 'A', k('Thundering Raiju'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  const life0 = s.players.B.life;
+  H.act(s, 'A', { type: 'attack', id: rj, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  for (let i = 0; i < 5 && (s.stack || []).length && !(s.choices || []).length; i++) H.act(s, 'A', { type: 'pass' });
+  const it = (s.stack || []).find((x) => x.trig && /modified creatures/i.test(String(x.text || '')));
+  if (!it) return 'le déclencheur n’est pas sur la pile';
+  it.targets = [{ id: bear }];
+  H.resolve(s);
+  if (!(s.cards[bear].counters || {})['+1/+1']) return 'pas de marqueur +1/+1 sur la cible';
+  if (s.players.B.life !== life0 - 1) return 'B a ' + s.players.B.life + ' PV (attendu ' + (life0 - 1) + ')';
+  return true;
+});
+
+
+// Shelinda, Yevon Acolyte : le marqueur va à la créature arrivée si sa force est inférieure, sinon à Shelinda
+t('Shelinda : marqueur sur la créature si sa force est inférieure, sinon sur Shelinda', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 35, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const sh = H.add(s, 'A', k('Shelinda, Yevon Acolyte'), 'battlefield');
+  const small = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const big = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const eff = "put a +1/+1 counter on that creature if its power is less than CARDNAME's power. Otherwise, put a +1/+1 counter on CARDNAME.";
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[sh].key, srcId: sh, targets: [], ctxOtherId: small }, eff, s.cards[sh]);
+  if (!(s.cards[small].counters || {})['+1/+1']) return 'la petite créature n’a pas reçu de marqueur';
+  if ((s.cards[sh].counters || {})['+1/+1']) return 'Shelinda a reçu un marqueur alors que la créature était plus petite';
+  const before = (s.cards[sh].counters || {})['+1/+1'] || 0;
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[sh].key, srcId: sh, targets: [], ctxOtherId: big }, eff, s.cards[sh]);
+  if (((s.cards[sh].counters || {})['+1/+1'] || 0) <= before) return 'Shelinda n’a pas reçu de marqueur pour une créature de force égale';
+  return true;
+});
+
+// Maester Seymour : marqueurs égaux à sa force, et Monstrosity X calculée
+t('Maester Seymour : marqueurs égaux à sa force, puis monstrosity X calculée', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 36, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ms = H.add(s, 'A', k('Maester Seymour'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[ms].key, srcId: ms, targets: [{ id: bear }] },
+    "put a number of +1/+1 counters equal to CARDNAME's power on another target creature you control.", s.cards[ms]);
+  const p = MT.Rules.pt ? MT.Rules.pt(s, s.cards[ms]).p : 2;
+  const got = (s.cards[bear].counters || {})['+1/+1'] || 0;
+  if (got !== p) return 'marqueurs posés : ' + got + ' (attendu ' + p + ')';
+  // Monstrosity X = nombre de marqueurs parmi les créatures que tu contrôles
+  const total = Object.values(s.cards[bear].counters || {}).reduce((a, b) => a + b, 0) + Object.values(s.cards[ms].counters || {}).reduce((a, b) => a + b, 0);
+  H.act(s, 'A', { type: 'activate', id: ms, idx: 0 });
+  H.resolve(s);
+  const after = (s.cards[ms].counters || {})['+1/+1'] || 0;
+  if (!s.cards[ms].monstrous) return 'la créature n’est pas devenue monstrueuse';
+  if (after < total) return 'marqueurs de monstruosité : ' + after + ' (au moins ' + total + ' attendus)';
+  return true;
+});
+
+// Lulu, Stern Guardian : marqueur de commotion sur la créature attaquante choisie
+t('Lulu : marqueur de commotion sur une créature qui t’attaque', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'B', n: 37, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+  const lu = H.add(s, 'A', k('Lulu, Stern Guardian'), 'battlefield');
+  const atk = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'B', { type: 'attack', id: atk, def: 'A' });
+  H.act(s, 'B', { type: 'confirmAttack' });
+  const it = (s.stack || []).find((x) => x.trig && /choose target creature attacking you/i.test(String(x.text || '')));
+  if (!it) return 'le déclencheur de Lulu n’est pas sur la pile';
+  it.targets = [{ id: atk }];
+  H.resolve(s);
+  if (!((s.cards[atk].counters || {}).stun > 0)) return 'pas de marqueur de commotion sur l’attaquant';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
