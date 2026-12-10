@@ -28,6 +28,16 @@ after(() => { try { srv.kill(); } catch (e) { /* déjà mort */ } });
 const partie = { key: 'QUART:12:9', code: 'QUART', t: Date.now(), p: ['Micka', 'Coco'], w: 'Micka', d: { Micka: 'Ayula', Coco: 'Brago' } };
 const post = (body) => fetch(U + '/api/games', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const send = (chemin, body) => fetch(U + chemin, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+// Identité de test : les sauvegardes de partie sont privées, il faut un cookie pour les relire.
+// Un même pseudo réutilise le même cookie (sinon chaque appel créerait un nouveau joueur).
+const IDENTS = new Map();
+const ident = async (name) => {
+  if (IDENTS.has(name)) return IDENTS.get(name);
+  const r = await fetch(U + '/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, color: '#123456' }) });
+  const c = (r.headers.get('set-cookie') || '').split(';')[0];
+  IDENTS.set(name, c);
+  return c;
+};
 
 test('health répond', async () => {
   const j = await (await fetch(U + '/api/health')).json();
@@ -74,23 +84,42 @@ test('une partie plus vieille que la période est exclue', async () => {
 // ---------- Sauvegardes de partie (l'hôte peut disparaître, la partie reste) ----------
 
 test('une sauvegarde de partie se relit à l’identique', async () => {
+  const moi = await ident('Micka');
   const state = { phase: 'game', turn: { n: 4 }, order: ['p1', 'p2'], players: { p1: { name: 'Micka' } }, cards: {} };
-  const r = await send('/api/saves', { code: 'QUART', state });
+  const r = await fetch(U + '/api/saves', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: moi }, body: JSON.stringify({ code: 'QUART', state }) });
   assert.equal(r.status, 200);
-  const j = await (await fetch(U + '/api/saves/QUART')).json();
+  const j = await (await fetch(U + '/api/saves/QUART', { headers: { cookie: moi } })).json();
   assert.deepEqual(j.state, state);
   assert.equal(j.code, 'QUART');
 });
 
 test('la sauvegarde est remplacée par la plus récente', async () => {
+  const moi = await ident('Micka');
   const state = { phase: 'game', turn: { n: 9 }, order: ['p1', 'p2'], players: {}, cards: {} };
-  await send('/api/saves', { code: 'QUART', state });
-  const j = await (await fetch(U + '/api/saves/QUART')).json();
+  await fetch(U + '/api/saves', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: moi }, body: JSON.stringify({ code: 'QUART', state }) });
+  const j = await (await fetch(U + '/api/saves/QUART', { headers: { cookie: moi } })).json();
   assert.equal(j.state.turn.n, 9);
-  const liste = await (await fetch(U + '/api/saves')).json();
+  const liste = await (await fetch(U + '/api/saves', { headers: { cookie: moi } })).json();
   assert.equal(liste.saves.length, 1);
   assert.equal(liste.saves[0].code, 'QUART');
   assert.equal(liste.saves[0].state, undefined); // la liste ne transporte pas les états
+});
+
+test('une sauvegarde n’est lisible que par les joueurs de la partie', async () => {
+  const hote = await ident('Hôte');
+  const intrus = await ident('Intrus');
+  const joueur = await ident('Coco');
+  const state = { phase: 'game', turn: { n: 2 }, order: ['p1', 'p2'], players: { p1: { name: 'Hôte' }, p2: { name: 'Coco' } }, hostPid: 'p1', cards: {} };
+  await fetch(U + '/api/saves', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: hote }, body: JSON.stringify({ code: 'PRIVE', state }) });
+  assert.equal((await fetch(U + '/api/saves/PRIVE')).status, 403, 'sans cookie');
+  assert.equal((await fetch(U + '/api/saves/PRIVE', { headers: { cookie: intrus } })).status, 403, 'inconnu de la partie');
+  assert.equal((await fetch(U + '/api/saves/PRIVE', { headers: { cookie: hote } })).status, 200, 'hôte');
+  const j = await (await fetch(U + '/api/saves/PRIVE', { headers: { cookie: joueur } })).json();
+  assert.equal(j.ok, true, 'joueur inscrit dans la partie');
+  const liste = await (await fetch(U + '/api/saves', { headers: { cookie: intrus } })).json();
+  assert.equal(liste.saves.some((x) => x.code === 'PRIVE'), false, 'la liste ne fuit pas les salles des autres');
+  const listeJoueur = await (await fetch(U + '/api/saves', { headers: { cookie: joueur } })).json();
+  assert.equal(listeJoueur.saves.some((x) => x.code === 'PRIVE'), true, 'le joueur retrouve sa partie');
 });
 
 test('refuse un code de salle invalide', async () => {
@@ -104,9 +133,10 @@ test('une sauvegarde inconnue répond 404', async () => {
 });
 
 test('une partie terminée est retirée des sauvegardes', async () => {
+  const moi = await ident('Micka');
   const state = { phase: 'game', winner: 'p1', turn: { n: 12 }, order: ['p1', 'p2'], players: {}, cards: {} };
-  await send('/api/saves', { code: 'FINIE', state });
-  const liste = await (await fetch(U + '/api/saves')).json();
+  await fetch(U + '/api/saves', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: moi }, body: JSON.stringify({ code: 'FINIE', state }) });
+  const liste = await (await fetch(U + '/api/saves', { headers: { cookie: moi } })).json();
   assert.equal(liste.saves.some((x) => x.code === 'FINIE'), false);
 });
 
@@ -133,12 +163,13 @@ test('une suppression de deck est conservée', async () => {
 });
 
 test('oublier une sauvegarde la retire du serveur', async () => {
-  const state = { phase: 'lobby', turn: { n: 0 }, order: ['p1'], players: {}, cards: {} };
-  await send('/api/saves', { code: 'OUBLI', state });
-  assert.equal((await fetch(U + '/api/saves/OUBLI')).status, 200);
-  const r = await fetch(U + '/api/saves/OUBLI', { method: 'DELETE' });
+  const moi = await ident('Micka');
+  const state = { phase: 'lobby', turn: { n: 0 }, order: ['p1'], players: { p1: { name: 'Micka' } }, cards: {} };
+  await fetch(U + '/api/saves', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: moi }, body: JSON.stringify({ code: 'OUBLI', state }) });
+  assert.equal((await fetch(U + '/api/saves/OUBLI', { headers: { cookie: moi } })).status, 200);
+  const r = await fetch(U + '/api/saves/OUBLI', { method: 'DELETE', headers: { cookie: moi } });
   assert.equal(r.status, 200);
-  assert.equal((await fetch(U + '/api/saves/OUBLI')).status, 404);
+  assert.equal((await fetch(U + '/api/saves/OUBLI', { headers: { cookie: moi } })).status, 404);
 });
 
 // ---------- Cookie de connexion : pseudo et couleur retenus par le serveur ----------
@@ -254,7 +285,7 @@ test('une sauvegarde n’est effaçable que par l’hôte qui l’a créée', as
   // avec le cookie d'un autre : refusé
   const autre = await sess('Autre', '#654321');
   assert.equal((await fetch(U + '/api/saves/OWN1', { method: 'DELETE', headers: { cookie: autre } })).status, 403);
-  assert.equal((await fetch(U + '/api/saves/OWN1')).status, 200, 'toujours en place');
+  assert.equal((await fetch(U + '/api/saves/OWN1', { headers: { cookie: hote } })).status, 200, 'toujours en place');
   // le propriétaire peut effacer
   assert.equal((await fetch(U + '/api/saves/OWN1', { method: 'DELETE', headers: { cookie: hote } })).status, 200);
   assert.equal((await fetch(U + '/api/saves/OWN1')).status, 404);

@@ -91,7 +91,7 @@ const putSave = db.prepare(`INSERT INTO saves (code, state, host, players, phase
     phase = excluded.phase, turn = excluded.turn, updated_at = excluded.updated_at,
     uid = COALESCE(excluded.uid, saves.uid)`);
 const getSave = db.prepare('SELECT code, state, host, players, phase, turn, updated_at, uid FROM saves WHERE code = ?');
-const listSaves = db.prepare('SELECT code, host, players, phase, turn, updated_at FROM saves WHERE updated_at >= ? ORDER BY updated_at DESC LIMIT 30');
+const listSaves = db.prepare('SELECT code, host, players, phase, turn, updated_at, uid FROM saves WHERE updated_at >= ? ORDER BY updated_at DESC LIMIT 30');
 const delSave = db.prepare('DELETE FROM saves WHERE code = ?');
 
 const insBug = db.prepare('INSERT INTO bugs (pseudo, desc, ctx, at) VALUES (?, ?, ?, ?)');
@@ -213,6 +213,22 @@ function corps(req, max) {
 // Refus homogene des corps illisibles ou trop gros
 const refus = (res, e) => envoyer(res, e && e.trop ? 413 : 400, { ok: false, err: e && e.trop ? 'corps trop volumineux' : 'JSON invalide' });
 
+// Qui parle (cookie -> fiche) et cette sauvegarde le concerne-t-elle ?
+// Une sauvegarde de partie contient les mains : elle n'est lisible que par l'hote qui l'a poussee
+// (uid du cookie) ou par un joueur inscrit dans la partie (pseudo de la fiche).
+function quiParle(req) {
+  const uid = biscuit(req, 'mtg_uid');
+  const u = uid ? getUser.get(uid) : null;
+  return { uid: uid || null, nom: u ? String(u.name || '').trim().toLowerCase() : '' };
+}
+function concerne(r, qui) {
+  if (!r) return false;
+  if (r.uid && qui.uid && r.uid === qui.uid) return true;
+  let ps = [];
+  try { ps = JSON.parse(r.players || '[]'); } catch (e) { ps = []; }
+  return !!qui.nom && ps.some((p) => String(p).trim().toLowerCase() === qui.nom);
+}
+
 const traiter = async (req, res) => {
   const url = new URL(req.url, 'http://local');
   // Derriere Cloudflare puis Caddy, X-Forwarded-For porte l'IP de l'edge : tout le monde partagerait
@@ -300,6 +316,8 @@ const traiter = async (req, res) => {
     if (!CODE_OK.test(code)) return envoyer(res, 400, { ok: false, err: 'code de salle invalide' });
     const r = getSave.get(code);
     if (!r) return envoyer(res, 404, { ok: false, err: 'sauvegarde inconnue' });
+    // L'etat contient les mains : seul l'hote ou un joueur de la partie peut le relire
+    if (!concerne(r, quiParle(req))) return envoyer(res, 403, { ok: false, err: 'sauvegarde d\'un autre joueur' });
     let state;
     try { state = JSON.parse(r.state); } catch (e) { return envoyer(res, 500, { ok: false, err: 'sauvegarde illisible' }); }
     return envoyer(res, 200, { ok: true, code: r.code, host: r.host, players: JSON.parse(r.players || '[]'), updated_at: r.updated_at, state });
@@ -307,7 +325,9 @@ const traiter = async (req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/api/saves') {
     const jours = Math.min(60, Math.max(1, Number(url.searchParams.get('days')) || 14));
-    const rows = listSaves.all(Date.now() - jours * 864e5);
+    const qui = quiParle(req);
+    // On ne liste que les parties du joueur : plus d'enumeration des salles en cours
+    const rows = listSaves.all(Date.now() - jours * 864e5).filter((r) => concerne(r, qui));
     // La liste ne transporte pas les etats : elle sert a afficher « reprendre cette partie »
     return envoyer(res, 200, { ok: true, saves: rows.map((r) => ({ code: r.code, host: r.host, players: JSON.parse(r.players || '[]'), phase: r.phase, turn: r.turn, t: r.updated_at })) });
   }
@@ -319,6 +339,8 @@ const traiter = async (req, res) => {
     const actuel = biscuit(req, 'mtg_uid');
     // Un code de salle se devine : seul l'hote qui a cree la sauvegarde peut l'effacer
     if (avant && avant.uid && avant.uid !== actuel) return envoyer(res, 403, { ok: false, err: 'sauvegarde d\'un autre joueur' });
+    // Sauvegarde ancienne sans proprietaire : on exige au moins d'etre un joueur de la partie
+    if (avant && !avant.uid && !concerne(avant, quiParle(req))) return envoyer(res, 403, { ok: false, err: 'sauvegarde d\'un autre joueur' });
     delSave.run(code);
     return envoyer(res, 200, { ok: true });
   }
@@ -332,6 +354,9 @@ const traiter = async (req, res) => {
     const now = Date.now(); let mis = 0;
     for (const d of list) {
       if (!d || typeof d.id !== 'string' || d.id.length > 64 || !Number.isFinite(d.v)) continue;
+      // Les identifiants reels sont « d<horodatage>… » : on ignore les decks de test des sondes
+      // (un navigateur qui les a en memoire les repousse a chaque synchro)
+      if (/^test[-_]/i.test(d.id)) continue;
       // Un deck vivant doit avoir sa liste et ses fiches ; une suppression n'a que l'identifiant
       if (!d.deleted && (!Array.isArray(d.cards) || !d.db || typeof d.db !== 'object')) continue;
       const json = JSON.stringify(d);
