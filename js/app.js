@@ -422,14 +422,24 @@
     try { refreshRooms(); } catch (e) { /* réseau indisponible */ }
   }
   { const eb = $('#enterBtn'); if (eb) eb.onclick = enterRoomScreen; }
-  // Lien d'invitation (?join=CODE) : on entre directement dans le salon
+  // Retour dans la salle : lien d'invitation (?join=CODE), ou F5 pendant une partie (la marque
+  // « mt.backToRoom » est posée à l'entrée en salle). La reprise est différée : ici, les
+  // déclarations du module (net, startHost, lastRooms…) ne sont pas encore toutes passées.
   if ((qs.get('join') || sessionStorage.getItem('mt.backToRoom') === '1') && LS.get('mt.name', '') && LS.get('mt.name', '').trim().length >= 2) {
-    sessionStorage.removeItem('mt.backToRoom');
     const lr = LS.get('mt.lastroom', null);
-    if (lr && lr.code && $('#codeInput')) { $('#codeInput').value = lr.code; }
-    try { enterRoomScreen(); } catch (e) { /* ignore */ }
-    // On ne rouvre PAS la salle tout seul : « Reprendre » restaure la partie enregistrée (état complet).
-    // Ouvrir une salle vide dans son dos cassait la reprise.
+    const lien = String(qs.get('join') || '').toUpperCase().trim();
+    if ((lien || (lr && lr.code)) && $('#codeInput')) { $('#codeInput').value = lien || lr.code; }
+    setTimeout(() => {
+      let repris = false;
+      try {
+        // L'hôte retrouve sa partie enregistrée : copie locale, sinon copie du serveur (autre PC)
+        if (!lien && lr && lr.role === 'host' && lr.code) {
+          const g = MT.Net.savedHost(lr.code);
+          if (g && g.state) { startHost(g.code, g.state); repris = true; }
+        }
+      } catch (e) { repris = false; }
+      if (!repris) { try { enterRoomScreen(); } catch (e) { sessionStorage.setItem('mt.backToRoom', '1'); } }
+    }, 0);
   }
   // Le pseudo est enregistré dès qu'il est saisi (et validé) : les decks, les stats et l'édition s'y rattachent
   function saveName(quiet) {
@@ -481,6 +491,7 @@
     if (MT.Srv) MT.Srv.garderProfil(name, colorMemo(name) || LS.get('mt.accent', '') || '');
     net = MT.Net.host({ code, state, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', onState, onStatus: status });
     LS.set('mt.lastroom', { code, role: 'host' });
+    sessionStorage.setItem('mt.backToRoom', '1'); // un F5 ramène ici (et reprend la partie)
     history.replaceState(null, '', location.pathname);
   }
   $('#createBtn').onclick = () => startHost(null, null);
@@ -528,7 +539,7 @@
       status('Connexion impossible : réessaie dans un instant.', 'err');
       return;
     }
-    if (!spectator) LS.set('mt.lastroom', { code, role: 'guest' });
+    if (!spectator) { LS.set('mt.lastroom', { code, role: 'guest' }); sessionStorage.setItem('mt.backToRoom', '1'); }
   }
   $('#joinBtn').onclick = () => joinRoom($('#codeInput').value, false);
 
@@ -1506,7 +1517,10 @@
   // Retour à l'accueil : l'URL porte un paramètre unique, sinon le navigateur peut resservir une page
   // en cache (GitHub Pages garde le HTML dix minutes) qui recharge les anciens scripts — on revenait
   // alors sur une version périmée, avec le bandeau de mise à jour.
-  function goHome() { location.replace(location.pathname + '?r=' + Date.now()); }
+  function goHome() {
+    try { sessionStorage.removeItem('mt.backToRoom'); } catch (e) { /* ignore */ } // on quitte vraiment : pas de retour auto
+    location.replace(location.pathname + '?r=' + Date.now());
+  }
   function leave(confirmed) {
     if (confirmed === false) return; // le bouton passe true après confirmation ; les autres appels quittent directement
     try { clearInterval(roomsTimer); } catch (e) { /* ignore */ }
