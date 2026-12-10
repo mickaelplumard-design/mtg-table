@@ -2899,8 +2899,11 @@
       // « Replace the target of a spell or ability… » (Untimely Malfunction) ne vise RIEN sur la pile :
       // sans ce retrait, cette phrase faisait refuser toute la carte (« aucune capacité à cibler »).
       const tTg = tAll.replace(/\b(?:a |an |the )?target of\b[^.]*/gi, ' ');
-      let onlySpell = /^Spell$/i.test(ttype) || (/\btarget\b[^.]*\bspell\b/i.test(tTg) && !/\btarget\b[^.]*\bability\b/i.test(tTg));
-      let wantAbil = !onlySpell && (/^Ability$/i.test(ttype) || /\btarget\b[^.]*\bability\b/i.test(tTg));
+      // « target creature that has an activated ability » (Pierre du forgemage) ne cible RIEN sur la pile :
+      // le nom visé doit suivre « target » de près (au plus trois mots) pour qu'on parle d'un sort ou d'une capacité.
+      const tgNoun = (n) => new RegExp('\\btarget\\b\\s+(?:[\\w\'’-]+\\s+){0,3}' + n + '\\b', 'i');
+      let onlySpell = /^Spell$/i.test(ttype) || (tgNoun('spells?').test(tTg) && !tgNoun('abilities?').test(tTg));
+      let wantAbil = !onlySpell && (/^Ability$/i.test(ttype) || tgNoun('abilities?').test(tTg));
       // Repli sur le texte seul : script absent ou carte avec plusieurs capacités (le contresort restait jouable pile vide)
       if (!onlySpell && !wantAbil) {
         const tx0 = String(i.text || '').trim();

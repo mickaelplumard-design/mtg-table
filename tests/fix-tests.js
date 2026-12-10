@@ -7987,5 +7987,31 @@ t('Rangement tactile : équipement plus décalé que sur ordinateur', () => {
   return true;
 });
 
+// Pierre du forgemage (Magewright's Stone) : « Untap target creature that has an activated ability
+// with {T} in its cost » ne cible RIEN sur la pile — le lancement était refusé (« aucune capacité à cibler »).
+t("Pierre du forgemage : lançable sans rien sur la pile", () => {
+  const s = H.game(db);
+  const KEY = 'test_magewright';
+  s.db[KEY] = { key: KEY, name: "Magewright's Stone", type: 'Artifact', cost: '{2}', cmc: 2,
+    text: '{1}, {T}: Untap target creature that has an activated ability with {T} in its cost.', statics: [], rmods: [] };
+  const id = 'cmw1'; s.cards[id] = { id, key: KEY, ctrl: 'A', owner: 'A' }; s.players.A.zones.hand.push(id);
+  const chk = MT.Rules.castCheck(s, 'A', id, {});
+  return /mana/i.test(String(chk.why || '')) ? true : 'why=' + chk.why; // seul le mana peut manquer
+});
+
+// Rangement tactile : deux rangées (créatures+artefacts / terrains) ne doivent jamais se chevaucher,
+// même quand les cartes sont hautes (téléphone en portrait). La hauteur est réduite pour que tout tienne.
+t('Rangement tactile : deux rangées sans chevauchement', () => {
+  const s = H.game(db);
+  for (const n of ['Grizzly Bears', 'Hill Giant', 'Sol Ring', 'Arcane Signet', 'Forest', 'Island', 'Mountain', 'Swamp'])
+    H.add(s, 'A', k(n), 'battlefield');
+  MT.State.apply(s, 'A', { type: 'arrange', cw: 0.11, ch: 0.55, rows: 2, touch: true });
+  const bf = s.players.A.zones.battlefield.map((id) => s.cards[id]);
+  const ch = s.players.A.cardH;
+  const ys = [...new Set(bf.map((c) => +c.y.toFixed(3)))].sort((a, b) => a - b);
+  for (let i = 1; i < ys.length; i++) if (ys[i] < ys[i - 1] + ch - 0.002) return `rangée ${ys[i - 1]} chevauche ${ys[i]} (ch=${ch.toFixed(3)})`;
+  return Math.max(...ys) + ch <= 1.002 ? true : 'déborde en bas : ' + (Math.max(...ys) + ch).toFixed(3);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

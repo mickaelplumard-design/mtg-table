@@ -346,6 +346,13 @@
     const rocks = other.filter(isRock).sort(byName); other = other.filter((c) => !isRock(c));
     // Petit écran : deux rangées seulement (créatures + autres ensemble), pour garder des cartes lisibles
     if (opts && +opts.rows === 2) { cre.push(...other); other = []; }
+    // Combien de rangées à poser ? Les cartes doivent tenir dans la hauteur du plateau AVEC leurs écarts :
+    // sinon la rangée du bas était ramenée sur celle du dessus (artefacts et terrains superposés au téléphone).
+    const rowsN = (cre.length ? 1 : 0) + (other.length ? 1 : 0) + ((lands.length || rocks.length) ? 1 : 0);
+    if (rowsN > 1) {
+      const chFit = 0.98 / (rowsN + 0.12 * (rowsN - 1)); // ch + 12 % d'écart entre chaque rangée
+      if (ch > chFit) { ch = chFit; p.cardH = ch; }
+    }
     const row = (list, y) => {
       if (!list.length) return;
       const w = list.some((c) => c.tapped) ? cw * 1.4 : cw; // une carte engagée prend plus de place
@@ -360,6 +367,7 @@
     // sinon la pile déborderait sur la rangée du dessus (artefacts, terrains).
     // Sur téléphone les cartes sont petites : les équipements/auras décalent plus franchement leur hôte
     // (sinon ils restent cachés derrière lui) et chaque cran horizontal est plus large.
+    const hasCre = cre.length > 0, hasOth = other.length > 0, hasLan = lands.length > 0 || rocks.length > 0;
     const TOUCH = !!(opts && opts.touch);
     const STEP = TOUCH ? Math.max(0.075, ch * 0.18) : 0.045;
     const ATT_DX = TOUCH ? 0.022 : 0.014;
@@ -368,7 +376,6 @@
     const vgap = ch * 0.12;
     // Hauteur réellement occupée : une rangée vide ne réserve pas de place (sinon les cartes restaient
     // tassées en haut d'un plateau presque vide)
-    const hasCre = cre.length > 0, hasOth = other.length > 0, hasLan = lands.length > 0 || rocks.length > 0;
     const vtot = (hasCre ? exCre + ch : 0) + (hasOth ? (hasCre ? vgap : 0) + exOth + ch : 0) + (hasLan ? ((hasCre || hasOth) ? vgap : 0) + ch : 0);
     const yA = Math.max(0.01, Math.min(Math.max(0.01, 1 - vtot), (1 - vtot) / 2));
     const y0 = yA + exCre;
@@ -376,7 +383,10 @@
     const y1 = y0 + ch + vgap + exOth;
     row(other, y1);
     // Terrains : les engagés empilés à gauche (légèrement décalés pour tous les voir), les dégagés alignés à côté.
-    const ly = Math.max(0.01, Math.min(1 - ch, y1 + ch + vgap));
+    // La rangée des terrains suit la DERNIÈRE rangée réellement posée : avec deux rangées (téléphone),
+    // les artefacts sont dans la rangée des créatures, donc la rangée « autres » est vide — compter son
+    // espace plaçait les terrains une rangée trop bas, et le bornage les faisait remonter SUR les artefacts.
+    const ly = Math.max(0.01, Math.min(1 - ch, (hasOth ? y1 : y0) + ch + vgap));
     const tl = lands.filter((c) => c.tapped), ul = lands.filter((c) => !c.tapped); // engagés d'abord (à gauche), puis dégagés
     const tw = cw * 1.4, side = (tw - cw) / 2; // largeur visuelle d'une carte engagée
     // Rangée de terrains centrée : engagés empilés à gauche, dégagés à côté
