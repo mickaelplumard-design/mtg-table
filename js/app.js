@@ -330,6 +330,7 @@
     const box = $('#noRoom'); if (!box) return;
     box.hidden = !!(net && net.code);
     const ht = $('#homeTabs'); if (ht) ht.hidden = !!(net && net.code); // les onglets Créer/Rejoindre vivent dans le titre du bloc
+    const cn = $('#cancelBtn'); if (cn) cn.hidden = !(net && net.code);
     const rc = $('#roomCode'); const has = !!(net && net.code);
     if (rc) { if (!has) rc.textContent = '—'; const h2 = rc.closest('h2'); if (h2) h2.hidden = !has; }
   }
@@ -807,18 +808,26 @@
     if (isHost()) {
       if (!hc.dataset.built) {
         hc.dataset.built = '1';
-        hc.innerHTML = `<label>Format <select id="lifeSel"><option value="20">Duel</option><option value="40">Multi</option></select></label>
-          <span class="muted" id="lifeInfo"></span>
-          <div class="mull-opts"><label><input type="checkbox" id="mullFirst"> 1er mulligan gratuit</label>
-          <label><input type="checkbox" id="mullAll"> Tous les mulligans gratuits</label></div>
+        hc.innerHTML = `<div class="fmt-row">
+            <button type="button" id="fmtDuel" class="fmt on">Duel</button>
+            <button type="button" id="fmtMulti" class="fmt">Multi</button>
+            <span id="lifeInfo" class="fmt-info"></span>
+          </div>
+          <div class="mull-row">
+            <button type="button" id="mullFirstBtn" class="fmt">1er mulligan gratuit</button>
+            <button type="button" id="mullAllBtn" class="fmt">Tous les mulligans gratuits</button>
+          </div>
+          <select id="lifeSel" hidden><option value="20">Duel</option><option value="40">Multi</option></select>
+          <input type="checkbox" id="mullFirst" hidden><input type="checkbox" id="mullAll" hidden>
           <div class="start-row"><button id="startBtn" class="primary">Lancer la partie</button></div>`;
         $('#soloBox').onclick = (e) => {
           if (e.target.closest('[data-solo-add]')) { const n = (me() && me().name) || 'Moi'; const pid = net.addLocal(n + ' (2)'); if (pid) { net.setView(pid); toast('2ᵉ joueur ajouté : choisis maintenant son deck dans la liste.'); } }
           if (e.target.closest('[data-solo-del]')) net.removeLocal();
         };
-        $('#lifeSel').onchange = (e) => act({ type: 'setLife', life: +e.target.value });
-        $('#mullFirst').onchange = (e) => act({ type: 'setMull', mode: e.target.checked ? 'first' : 'none' });
-        $('#mullAll').onchange = (e) => act({ type: 'setMull', mode: e.target.checked ? 'all' : 'first' });
+        $('#fmtDuel').onclick = () => { if (V.startLife !== 20) act({ type: 'setLife', life: 20 }); };
+        $('#fmtMulti').onclick = () => { if (V.startLife !== 40) act({ type: 'setLife', life: 40 }); };
+        $('#mullFirstBtn').onclick = () => { const cur = V.mullFree || 'first'; act({ type: 'setMull', mode: cur === 'none' ? 'first' : 'none' }); };
+        $('#mullAllBtn').onclick = () => { const cur = V.mullFree || 'first'; act({ type: 'setMull', mode: cur === 'all' ? 'first' : 'all' }); };
         $('#startBtn').onclick = () => {
           const withDeck = V.order.filter((pid) => V.players[pid].deck && !V.players[pid].spectator);
           if (V.order.length < 2) { toast('Il faut au moins 2 joueurs : envoie le lien d’invitation (code de la salle en haut) à un ami.'); return; }
@@ -840,8 +849,10 @@
       const duel = V.startLife < 30;
       $('#lifeSel').value = duel ? '20' : '40';
       const mm = V.mullFree || 'first';
-      $('#mullFirst').checked = mm === 'first'; $('#mullAll').checked = mm === 'all'; $('#mullFirst').disabled = mm === 'all';
-      $('#lifeInfo').textContent = `→ ${V.startLife} PV · ${duel ? 'le premier joueur ne pioche pas' : 'le premier joueur pioche'} · ${mm === 'all' ? 'tous les mulligans gratuits' : mm === 'first' ? '1er mulligan gratuit' : 'aucun mulligan gratuit'}`;
+      $('#fmtDuel').classList.toggle('on', duel); $('#fmtMulti').classList.toggle('on', !duel);
+      $('#mullFirstBtn').classList.toggle('on', mm !== 'none'); $('#mullAllBtn').classList.toggle('on', mm === 'all');
+      $('#lifeInfo').title = `PV et mulligans : ${V.startLife} PV, ${duel ? 'le premier joueur ne pioche pas' : 'le premier joueur pioche'}`;
+      $('#lifeInfo').textContent = `${V.startLife} PV · ${duel ? 'le premier joueur ne pioche pas' : 'le premier joueur pioche'} · mulligans : ${mm === 'all' ? 'tous gratuits' : mm === 'first' ? 'le 1er gratuit' : 'aucun'}`;
       $('#soloBox').innerHTML = soloOn()
         ? `<div class="solo-box">Tu joues les 2 joueurs. Deck choisi pour : ${soloSeatHTML()} <button class="small ghost" data-solo-del>Retirer le 2ᵉ joueur</button></div>`
         : (V.order.length < 6 ? '<button class="small ghost" data-solo-add title="Pour tester : tu joues les deux joueurs sur cet ordinateur (2 decks différents ou deux fois le même)">➕ Ajouter un 2ᵉ joueur</button>' : '');
@@ -1082,7 +1093,8 @@
       st.className = 'status err'; st.textContent = 'Erreur : ' + err.message;
     } finally { $('#importBtn').disabled = false; }
   };
-  $('#roomCode').onclick = () => copyLink();
+  { const h2rc = $('#roomCode').closest('h2'); (h2rc || $('#roomCode')).onclick = () => copyLink(); }
+  { const cb = $('#cancelBtn'); if (cb) cb.onclick = () => { const lv = $('#leaveBtn'); if (lv) lv.click(); }; }
   $('#homeBrand').onclick = (e) => { e.preventDefault(); leave(); };
   $('#leaveBtn').onclick = () => leave();
   function copyLink() {
