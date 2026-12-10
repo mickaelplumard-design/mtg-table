@@ -1923,6 +1923,31 @@
     } catch (e) { /* jamais bloquant */ }
   }
   const cardData = (k) => (k && (DB[k] || XDB[k])) || null;
+  // Fiche incomplète (impression « art series » sans texte, carte ajoutée à la main) : les mots-clés ne
+  // peuvent pas être détectés. On complète une fois auprès de Scryfall, puis on redessine la vignette.
+  const enrichBusy = new Set();
+  const hasText = (d) => { const x = String((d && (d.text || d.textFr)) || '').replace(/\s|\/\//g, ''); return x.length > 0; };
+  function enrichCard(key, name, again) {
+    if (!key || enrichBusy.has(key)) return;
+    const nm = String(name || '').split(' // ')[0].trim(); if (!nm) return;
+    enrichBusy.add(key);
+    fetch('https://api.scryfall.com/cards/named?exact=' + encodeURIComponent(nm))
+      .then((r) => r.json())
+      .then((j) => {
+        if (!j || j.object === 'error' || j.layout === 'art_series') return;
+        const txt = j.oracle_text || (j.card_faces || []).map((f) => f.oracle_text || '').join('\n//\n');
+        if (!txt) return;
+        const tf = (j.card_faces || []).map((f) => f.printed_text || '').join('\n//\n');
+        XDB[key] = Object.assign({}, XDB[key] || {}, {
+          text: txt, textFr: j.printed_text || (/[a-z]/.test(tf) ? tf : null) || (XDB[key] || {}).textFr || null,
+          type: j.type_line || (XDB[key] || {}).type, cost: j.mana_cost != null ? j.mana_cost : (XDB[key] || {}).cost,
+          cmc: j.cmc != null ? j.cmc : (XDB[key] || {}).cmc, power: j.power, toughness: j.toughness, layout: j.layout,
+        });
+        if (again) again();
+      })
+      .catch(() => { /* hors ligne : on retentera au prochain survol */ })
+      .finally(() => enrichBusy.delete(key));
+  }
   function kwBubblesHTML(key, c, data) {
     // Copie : les mots-clés affichés sont ceux de la carte copiée
     if (c && c.copyOf && cardData(c.copyOf)) key = c.copyOf;
@@ -3320,21 +3345,16 @@
     zoomEl.style.left = Math.max(8, left) + 'px'; zoomEl.style.top = top + 'px';
     if (!zoomCopyEl.hidden) placeZoomCopy();
   }
-  document.addEventListener('mousemove', (e) => {
-    if (zoomEl.hidden || zoomEl.classList.contains('pinned')) return;
-    // Zooms ancrés à une fiche (pastille de deck, illustration) : le placement a été calculé une fois,
-    // le suivre à la souris ferait sortir les bulles de mots-clés de l'écran.
-    if (zoomEl.hidden || zoomEl.dataset.anchored === '1') return;
-    placeZoom(e.clientX, e.clientY);
-  });
+  document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden && !zoomEl.classList.contains('pinned')) placeZoom(e.clientX, e.clientY); });
   document.addEventListener('mouseover', (e) => {
     // Vignette ouverte au doigt : elle reste jusqu'au toucher suivant. Le test portait sur `isTrusted`,
     // or le survol que le navigateur simule après un appui long n'est PAS marqué comme fiable : il
     // refermait donc la vignette aussitôt (écran assombri jusqu'au clic suivant).
     if (zoomEl.classList.contains('touch')) return;
     const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]');
+    if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
     if (card === zoomFor) return;
-    zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true; zoomEl.dataset.anchored = '';
+    zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true;
     if (zoomEl.classList.contains('touch')) zoomBg.hidden = true; // pas d'écran assombri sans vignette
     if (!card || !LS.get('mt.zoom', true) || drag) return;
     if (card.dataset.emb) { // emblème : carte emblème de Scryfall si elle existe, sinon une carte en texte
@@ -3349,6 +3369,7 @@
     }
     if (card.dataset.zimg) { // illustration seule, ou vignette de carte : les mots-clés s'expliquent aussi
       const key0 = card.dataset.key || '';
+      if (key0) { const dd0 = cardData(key0); if (dd0 && !hasText(dd0)) enrichCard(key0, dd0.name, () => { const f = zoomFor; if (f !== card) return; zoomFor = null; f.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: lastMouse.x, clientY: lastMouse.y })); }); }
       const kb0 = key0 && cardData(key0) ? kwBubblesHTML(key0, null) : '';
       zoomEl.classList.remove('wide', 'pinned'); zoomEl.classList.toggle('haskw', !!kb0);
       const x = e.clientX, y = e.clientY;
@@ -3374,6 +3395,13 @@
       zoomEl.dataset.keys = cmds.map((d) => d.key || '').join(','); zoomEl.dataset.defs = cmds.map((d) => d.def || '').join('|');
       // Verso (cartes à deux faces) et mots-clés, comme sur le plateau
       const backs = cmds.map((d) => backOf(d)).filter(Boolean);
+      if (cmds[0] && !hasText(cmds[0]) && cmds[0].key) {
+        enrichCard(cmds[0].key, cmds[0].name, () => {
+          const f = zoomFor; if (!f || f !== card) return;
+          zoomFor = null; // pour que le survol simulé reconstruise la vignette, cette fois avec le texte
+          f.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: lastMouse.x, clientY: lastMouse.y }));
+        });
+      }
       const kwH = cmds[0] ? kwBubblesHTML(cmds[0].key, null, cmds[0]) : '';
       const html = cmds.map((d) => d.img ? `<img src="${esc(d.img)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div></div>`).join('')
         + backs.map((b2) => `<img class="zback" src="${esc(b2)}" alt="">`).join('');
@@ -3381,20 +3409,13 @@
         if (zoomFor !== card) return;
         zoomEl.innerHTML = html + kwH; zoomEl.classList.remove('pinned');
         zoomEl.classList.toggle('wide', cmds.length > 1); zoomEl.classList.toggle('haskw', !!kwH); applyZoomScale();
-        // Ancrée à l'élément survolé : à droite de son panneau s'il y a la place, sinon juste en dessous, calée à droite.
-        // Les bulles de mots-clés occupent 248 px de plus à droite (ou à gauche avec `.copyRight`) : sans en tenir
-        // compte, elles sortaient de l'écran — la carte s'affichait seule et rien ne s'expliquait.
-        const w = cmds.length > 1 ? 520 : 300, h = cmds.length > 1 ? 363 : 418, kwW = kwH ? 248 : 0;
-        const r = card.getBoundingClientRect(), pr = (card.closest('.panel') || card).getBoundingClientRect();
-        let left, top;
-        zoomEl.classList.remove('copyRight');
-        if (pr.right + 12 + w + kwW <= innerWidth - 8) { left = pr.right + 12; top = pr.top; }
-        else if (pr.left - 12 - w - kwW >= 8) { left = pr.left - 12 - w; top = pr.top; zoomEl.classList.add('copyRight'); }
-        else { left = Math.min(r.right, innerWidth - 8) - w - kwW; top = r.bottom + 8; if (left >= 8) zoomEl.classList.add('copyRight'); else { left = Math.min(r.right, innerWidth - 8) - w; top = r.bottom + 8; } }
-        zoomEl.hidden = false; zoomEl.dataset.anchored = '1'; // placement fixe : la souris ne le déplace plus
-        // Appui long (téléphone) : la vignette est centrée et réduite pour tenir dans l'écran, pas ancrée à la fiche
+        // Toujours ancré à la souris, comme les autres cartes : placeZoom tient compte de la largeur des
+        // bulles de mots-clés et bascule le bloc de l'autre côté du curseur quand il n'y a pas la place.
+        const w = cmds.length > 1 ? 520 : 300, h = cmds.length > 1 ? 363 : 418;
+        zoomEl.classList.remove('copyRight'); zoomEl.hidden = false;
+        // Appui long (téléphone) : la vignette est centrée et réduite pour tenir dans l'écran
         if (zoomEl.classList.contains('touch')) { placeTouchZoom(zoomEl.offsetWidth || w, zoomEl.offsetHeight || h); return; }
-        zoomEl.style.left = Math.max(8, left) + 'px'; zoomEl.style.top = Math.max(8, Math.min(innerHeight - h - 8, top)) + 'px';
+        placeZoom(e.clientX, e.clientY);
       }, 200);
       return;
     }
