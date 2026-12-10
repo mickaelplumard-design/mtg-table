@@ -1212,6 +1212,8 @@
         out.push({ scope: 'att', p: +m[1], t: +m[2], kw: [], grantTxt: m[3], addType: m[4] }); // Black Mage's Rod (Job select)
       } else if ((m = l.match(/^Each creature you control but don't own gets \+(\d+)\/\+(\d+), has ([a-z]+) and ([a-z]+), and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
         out.push({ scope: 'you', notOwned: true, p: +m[1], t: +m[2], kw: [m[3].toLowerCase(), m[4].toLowerCase()] }); // Don Andres
+      } else if (/^If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time\.?$/i.test(l)) {
+        out.push({ scope: 'self', faceUpDouble: true }); // Panoptic Projektor (appliqué dans le chemin de retournement)
       } else if ((m = l.match(/^(?:CARDNAME|this creature) has ([a-z]+) as long as it entered this turn\.?$/i))) {
         out.push({ scope: 'self', kw: [m[1].toLowerCase()], condEntered: true }); // Zurgo and Ojutai
       } else if ((m = l.match(/^Equipped creature has ([a-z ]+?) as long as it's blocking or blocked by ([^.]+)\.?$/i))) {
@@ -2978,6 +2980,10 @@
       let red = 0; for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.chiselFaceDown) red += st.chiselFaceDown;
       if (red) { const g = parseCost(cost).generic || 0; if (g > 0) { const kept = Math.max(0, g - red); cost = kept ? String(cost).replace('{' + g + '}', '{' + kept + '}') : String(cost).replace('{' + g + '}', ''); way.fdReduced = true; } }
     }
+    // Panoptic Projektor : « The next face-down creature spell you cast this turn costs {3} less to cast »
+    if (way && way.hAlt && way.hAlt.morph && !way.fdReduced && s.players[pid].fdLess === (s.turn && s.turn.n)) {
+      const g = parseCost(cost).generic || 0; if (g > 0) { const kept = Math.max(0, g - 3); cost = kept ? String(cost).replace('{' + g + '}', '{' + kept + '}') : String(cost).replace('{' + g + '}', ''); way.fdReduced = 'proj'; }
+    }
     // Kicker : coût supplémentaire facultatif
     if (opts.kick) { const kc = kickerCost(s, c); if (kc) cost = String(cost || '') + kc.repeat(typeof opts.kick === 'number' ? Math.max(1, opts.kick) : 1); }
     const oc = opts.opt ? optCosts(s, pid, c).find((o) => o.k === opts.opt) : null; if (opts.opt && !oc) return { ok: false, why: 'Ce coût additionnel ne peut pas être payé.' };
@@ -3145,6 +3151,7 @@
     if (way && way.alt === 'impending') { const im = i.rmods.find((x) => x.k === 'impending'); item.impending = im ? im.n : 4; c.optImpending = item.impending; }
     c.morphCast = way && way.hAlt && way.hAlt.morph || null;
     if (c.morphCast && s.players[pid] && s.turn) s.players[pid].fdCast = s.turn.n; // Kadena : un seul sort face cachée par tour
+    if (c.morphCast && way && way.fdReduced === 'proj' && s.players[pid]) s.players[pid].fdLess = null; // Panoptic Projektor consommé
     // Vaisseau-couvée : « by sacrificing a land in addition to paying its other costs ».
     // On ne se fie pas au drapeau : on relit le coût dans la statique de la source qui autorise le lancement.
     const sacSrc = (way && way.alt === 'fgmay')
@@ -3340,12 +3347,20 @@
       const turnUp = (paidTxt) => { c.faceDown = false; c.cloaked = false; c.manifested = false;
         L(s, pid, `${pn(s, pid)} ${paidTxt || 'paie ' + chk.cost} et retourne §0 face visible (${chk.mk}).`, [c.key]);
         if (chk.mk === 'megamorph') addCtr(s, c, '+1/+1', 1);
+        const nStack0 = s.stack.length;
         fire(s, 'permFaceUp', { card: c, pid }); fire(s, 'F:TurnFaceUp', { card: c, pid });
         // « As this Aura is turned face up, you may attach it to a creature » (Gift of Doom)
         const ia = info(s.db, c);
         if (!c.attachedTo && /\bAura\b/.test(ia.type || '') && ia.statics.some((st) => st.scope === 'flipAttach'))
           addAsk(s, pid, `${St().cardName(s, c)} : l’attacher à une créature ? (sinon elle va au cimetière)`, { op: 'flipAttach', id: c.id }, c.key);
-        MT.Rules.onFaceUp(s, c, pid); if (s.prio) startPrio(s, pid); };
+        MT.Rules.onFaceUp(s, c, pid);
+        // Panoptic Projektor : « If turning a face-down permanent face up causes a triggered ability … it triggers an additional time »
+        if (s.stack.length > nStack0 && bfCards(s).some((o) => o.ctrl === pid && /turning a face-down permanent face up causes a triggered ability/i.test(String((s.db[o.key] || {}).text || '')))) {
+          const added = s.stack.slice(nStack0);
+          for (const t3 of added) { s.nextSid = (s.nextSid || 0) + 1; s.stack.push(Object.assign({}, t3, { sid: 'dup' + s.nextSid, dupOf: t3.sid })); }
+          L(s, pid, `Le retournement face visible déclenche une fois de plus (Panoptic Projektor).`, [], 'trigger');
+        }
+        if (s.prio) startPrio(s, pid); };
       if (chk.sac) { addChoice(s, pid, 'sacrifice', 1, 'creature', `coût de retournement de ${St().cardName(s, c)}`, { op: 'cb', fn: () => turnUp('sacrifie une créature'), self: c.id }); return; }
       execPay(s, pid, chk.plan); turnUp(); return; }
     if (kind === 'prep') { execPay(s, pid, chk.plan); c.prepared = false; const tx = clean(chk.fc.text || '', chk.fc.name); const nT = countTargets(tx);
@@ -8010,6 +8025,11 @@
       [/^(?:you may )?choose new targets for (?:the|that|those) cop(?:y|ies)$/, () => {}],
       [/^storm$/, () => {}], // géré au lancement (cast)
       // Kadena's Silencer : « counter all abilities your opponents control »
+      // Panoptic Projektor : le prochain sort face cachée coûte {3} de moins
+      [/^the next face-down creature spell you cast this turn costs \{(\d+)\} less to cast$/, (m) => {
+        s.players[ctrl].fdLess = s.turn.n;
+        L(s, ctrl, `${pn(s, ctrl)} : le prochain sort face cachée ce tour-ci coûte {${m[1]}} de moins.`, [], 'sys');
+      }],
       // Mercurial Spelldancer : retirer deux marqueurs huile, puis copier le prochain sort instant/sorcery
       [/^remove two oil counters from it$/, () => {
         const c = self(); if (!c) return false;

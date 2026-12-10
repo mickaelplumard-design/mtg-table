@@ -7658,5 +7658,36 @@ t('Cephalid Facetaker : copie jusqu’à la fin du tour en 1/4 imblocable', () =
   return true;
 });
 
+
+// Panoptic Projektor : prochain sort face cachée à {3} de moins, et déclencheurs doublés au retournement
+t('Panoptic Projektor : sort face cachée moins cher, drapeau consommé', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 13, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const pp = H.add(s, 'A', k('Panoptic Projektor'), 'battlefield');
+  const sp = H.add(s, 'A', k('Deathmist Raptor'), 'hand');
+  const ha = MT.Rules.handAlts(s, 'A', s.cards[sp]) || [];
+  const mi = ha.findIndex((h) => h && h.morph);
+  if (mi < 0) return 'aucune alternative mue';
+  H.act(s, 'A', { type: 'activate', id: pp, idx: 0 }); H.resolve(s);
+  if (s.players.A.fdLess !== 13) return 'la réduction n’est pas armée';
+  H.act(s, 'A', { type: 'cast', id: sp, hAlt: mi });
+  if (H.zone(s, sp) === 'hand') return 'le sort face cachée n’a pas pu être lancé avec la réduction';
+  if (s.players.A.fdLess) return 'la réduction n’a pas été consommée';
+  return true;
+});
+
+t('Panoptic Projektor : le retournement déclenche deux fois', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 14, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Panoptic Projektor'), 'battlefield');
+  const kad = H.add(s, 'A', k("Kadena's Silencer"), 'battlefield');
+  s.cards[kad].faceDown = true;
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Island'), 'battlefield');
+  const chk = MT.Rules.specialCheck(s, 'A', kad, 'unmorph');
+  if (!chk || !chk.ok) return 'retournement impossible : ' + (chk && chk.why);
+  H.act(s, 'A', { type: 'special', id: kad, kind: 'unmorph' });
+  const n = s.stack.filter((x) => x && x.key === k("Kadena's Silencer")).length;
+  if (n < 2) return 'déclencheurs sur la pile : ' + n + ' (2 attendus)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
