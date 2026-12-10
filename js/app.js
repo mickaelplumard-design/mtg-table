@@ -458,6 +458,16 @@
   function joinRoom(code, spectator) {
     // Rejoindre sa propre salle faisait planter : on refuse avant tout le reste
     if (net && net.code && String(net.code).toUpperCase() === String(code || '').trim().toUpperCase()) { toast('C’est ta propre salle : tu en es déjà l’hôte.'); return; }
+    { // Salle annoncée à mon nom (autre onglet/appareil) : se connecter boucle sur « connexion à la salle »
+      const meKey0 = pubKey(LS.get('mt.name', ''));
+      const r0 = (lastRooms || []).find((x) => String(x.code || '').toUpperCase() === String(code || '').trim().toUpperCase());
+      if (meKey0 && r0 && r0.host && pubKey(String(r0.host)) === meKey0) {
+        const g = MT.Net.savedHost(String(code).toUpperCase());
+        if (g) { startHost(g.code, g.state); return; }
+        toast('Cette salle est la tienne : aucune sauvegarde locale ici. Ouvre-la depuis « Créer une salle ».');
+        return;
+      }
+    }
     const name = getName(); if (!name) return;
     code = String(code || '').trim().toUpperCase();
     if (code.length < 4) { $('#homeStatus').textContent = 'Entre le code de la partie.'; return; }
@@ -550,7 +560,7 @@
       const back = (last && last.code === r.code) || hostedByMe;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
         <span class="muted">· ${inGame ? plTxtGame(r) : plTxt(r.players || [], r.host)}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
-        ${inGame ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}">${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>${hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`}` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
+        ${inGame ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}"${hostedByMe ? ' data-rmine="1"' : ''}>${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>${hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`}` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
     const hereHTML = (curCode && V && V.phase !== 'game' && !saves.some((g) => g.code === curCode))
@@ -614,6 +624,14 @@
     const ownCode = (c) => !!(net && net.code && String(net.code).toUpperCase() === String(c || '').toUpperCase());
     if (j) {
       if (ownCode(j.dataset.rjoin)) { toast('C’est ta propre salle : tu en es déjà l’hôte.'); return; } // rejoindre sa salle plantait
+      // Salle que j'ai créée : on ne peut pas s'y connecter comme invité (c'est mon propre identifiant réseau).
+      // « Reprendre » recharge la sauvegarde locale et rouvre la salle sous le même code.
+      if (j.dataset.rmine) {
+        const g = MT.Net.savedHost(j.dataset.rjoin);
+        if (g) { clearInterval(roomsTimer); startHost(g.code, g.state); return; }
+        toast('Cette salle est la tienne : aucune sauvegarde de cette partie sur cet appareil. Rouvre-la avec « Créer une salle ».');
+        return;
+      }
       $('#codeInput').value = j.dataset.rjoin; joinRoom(j.dataset.rjoin, false); return;
     }
     if (sp) {
