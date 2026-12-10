@@ -1136,3 +1136,15 @@ button.armed { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   #deckPanel, #statsBox, #roomsBox { overflow: visible; }
   #deckPanel .deck-list, #statsList, #roomsBox .rooms-list { max-height: none; overflow: visible; }
 }
+
+/* Le compteur de scripts Forge (« Scripts Forge… (866/1995) ») élargissait la pastille
+   et donc les panneaux Bibliothèque / Importer : il doit se couper, pas pousser la page. */
+@media (max-width: 560px) {
+  /* une colonne de grille ne doit jamais être dimensionnée par son contenu (sinon la pastille pousse tout) */
+  #room .room-col, #deckSide { min-width: 0; }
+  #deckSide { grid-template-columns: minmax(0, 1fr); }
+  #deckSide > .panel { min-width: 0; }
+  #deckPanel .panel-head h3 { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+  #deckPanel .panel-head h3 .blk-title { min-width: 0; max-width: 100%; }
+  #deckPanel .panel-head #deckLoad { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
