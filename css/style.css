@@ -1046,7 +1046,7 @@ button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
 #hostControls .fmt-row.five .fmt { font-size: 11.5px; padding: 0 4px; }
 /* Lancer la partie à gauche de Annuler, sur la ligne du titre */
 #room #startBtn { height: 34px; margin-left: auto; padding: 0 12px; font-size: 12.5px; }
-#room #startBtn + #cancelBtn { margin-left: 6px; }
+#room #startBtn + #cancelBtn { margin-left: 0; } /* l'écart vient du gap du bandeau (8 px), comme ailleurs */
 
 /* Bulles Créer / Rejoindre : même retrait horizontal que les bulles de réglages (elles étaient 6 px trop à gauche) */
 #noRoom .home-tabs { margin-left: 6px; margin-right: 6px; width: calc(100% - 12px); }
