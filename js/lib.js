@@ -43,11 +43,25 @@
   const notify = () => listeners.forEach((f) => { try { f(); } catch (e) { console.warn(e); } });
   const count = (d) => (d.cards || []).reduce((t, e) => t + e.n, 0);
 
+  // Noms français manquants (cartes sans impression FR chez Scryfall) : complétés une fois pour toutes,
+  // y compris sur les decks déjà enregistrés qui n'ont jamais été re-résolus.
+  function franciser(list) {
+    const f = MT.Deck && MT.Deck.frName; if (!f) return;
+    for (const d of list || []) {
+      if (!d || !d.db) continue;
+      for (const k of Object.keys(d.db)) {
+        const c = d.db[k];
+        if (c && !c.nameFr) { const n = f(c.name); if (n) { c.nameFr = n; c.frManuel = 1; } }
+      }
+    }
+  }
+
   async function load() {
     idb = await openDb();
     let list = await readAll();
     if (!list) { try { list = JSON.parse(localStorage.getItem('mt.lib') || 'null'); } catch (e) { list = null; } }
     decks = Array.isArray(list) ? list : [];
+    franciser(decks);
     // Reprise des anciens decks (version précédente du site)
     let old = null; try { old = JSON.parse(localStorage.getItem('mt.decks') || 'null'); } catch (e) { /* ignore */ }
     if (Array.isArray(old) && old.length) {
@@ -131,7 +145,7 @@
       if (i < 0) { decks.push(d); changed.push(d); }
       else if (d.v > decks[i].v) { decks[i] = d; changed.push(d); }
     }
-    if (changed.length) { save(); notify(); }
+    if (changed.length) { franciser(changed); save(); notify(); }
     return changed;
   }
   function onChange(fn) { listeners.push(fn); }

@@ -71,12 +71,21 @@
   }
   const faces = (c) => c.card_faces || [c];
 
+  // Cartes dont Scryfall ne référence aucune impression française, mais dont le nom français officiel
+  // existe quand même (« Hymne à Tourach » par exemple). Sans cette table, elles restaient en anglais.
+  const FR_MANUEL = {
+    'hymn to tourach': 'Hymne à Tourach',
+    "marchesa's decree": 'Décret de Marchesa',
+    'rammas echor, ancient shield': 'Rammas Echor, Bouclier antique',
+  };
+  const frName = (nom) => FR_MANUEL[norm(nom)] || null;
+
   function toData(en, fr) {
     const p = fr || en;
     const [img, imgBack] = faceImgs(p);
     const F = faces(en), FF = fr ? faces(fr) : null;
     const pick = (arr, k) => arr.map((f) => f[k]).filter(Boolean).join(' // ');
-    return {
+    const d = {
       key: en.oracle_id || en.id,
       name: en.name,
       nameFr: fr ? (fr.printed_name || pick(FF, 'printed_name') || null) : null,
@@ -93,6 +102,8 @@
       layout: en.layout,
       faces: F.length > 1 ? F.map((f, i) => ({ name: f.name, nameFr: FF && FF[i] ? FF[i].printed_name : null, type: f.type_line, cost: f.mana_cost, text: f.oracle_text, power: f.power, toughness: f.toughness })) : null,
     };
+    if (!d.nameFr) { const m = frName(d.name); if (m) { d.nameFr = m; d.frManuel = 1; } }
+    return d;
   }
 
   function goodImage(c) {
@@ -501,5 +512,5 @@
     return img;
   }
 
-  MT.Deck = { parseList, resolve, checkCommander,searchTokens, refreshFr, prints, tokenPrints, findTokenArt, addForge, needsForge, missingType, repairTypes };
+  MT.Deck = { parseList, resolve, checkCommander,searchTokens, refreshFr, prints, tokenPrints, findTokenArt, addForge, needsForge, missingType, repairTypes, frName };
 })();
