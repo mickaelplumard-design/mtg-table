@@ -4480,6 +4480,29 @@
   // permanent : « When … enters, if the gift was promised, … » selon la promesse faite au lancement
   function giftPerm(text, yes) { return String(text).split('\n').filter((l) => !GIFT_RE.test(l) && !(yes ? /,? if the gift wasn't promised,/i : /,? if the gift was promised,/i).test(l))
     .map((l) => l.replace(yes ? /,? if the gift was promised,/gi : /,? if the gift wasn't promised,/gi, ',')).join('\n'); }
+  // Helm of Obedience : meulage jusqu'à une carte de créature ou X cartes ; si une créature est meulée,
+  // le Helm est sacrifié et la créature arrive sous ton contrôle.
+  const HELM_RE = /mills a card, then repeats this process until a creature card or x cards have been put into their graveyard this way[\s\S]*sacrifice (?:cardname|this artifact|~) and put one of them onto the battlefield under your control[\s\S]*x can['’]t be 0/i;
+  function helmRun(s, it, src) {
+    const tgt = (it.targets || []).find((y) => y && y.pid);
+    const q = tgt && s.players[tgt.pid] && !s.players[tgt.pid].lost ? tgt.pid : null;
+    if (!q) return;
+    const X = it.x || 0;
+    if (X <= 0) { L(s, it.ctrl, `X ne peut pas être 0.`, [], 'warn'); return; }
+    const milled = [];
+    while (milled.length < X) {
+      const lib = s.players[q].zones.library || []; if (!lib.length) break;
+      const id = lib[0]; St().moveCard(s, q, id, { zone: 'graveyard' }, true); milled.push(id);
+      if (/\bcreature\b/i.test(String(info(s.db, s.cards[id] || {}).type || ''))) break;
+    }
+    if (milled.length) L(s, q, `${pn(s, q)} meule ${milled.length} carte(s).`, milled.map((id) => s.cards[id] && s.cards[id].key).filter(Boolean));
+    const creas = milled.filter((id) => s.cards[id] && /\bcreature\b/i.test(String(info(s.db, s.cards[id]).type || '')));
+    if (!creas.length) return;
+    if (src && zoneOf(s, src.id) === 'battlefield') { St().moveCard(s, it.ctrl, src.id, { zone: 'graveyard' }, true); L(s, it.ctrl, `§0 est sacrifié.`, [it.key]); }
+    const pickId = creas[0]; const c2 = s.cards[pickId]; if (!c2) return;
+    St().moveCard(s, it.ctrl, pickId, { zone: 'battlefield' }, true);
+    L(s, it.ctrl, `§0 arrive sur le champ de bataille sous le contrôle de ${pn(s, it.ctrl)}.`, [c2.key]);
+  }
   function runEffects(s, it, text, src) {
     { const gm = !it.giftDone && !it.dry && String(text || '').match(GIFT_RE);
       if (gm && it.giftAsk) return giftRun(s, { it, text, srcId: src ? src.id : null, gift: gm[1] }, it.giftTo && s.players[it.giftTo] && !s.players[it.giftTo].lost ? it.giftTo : null); // promesse faite au lancement
@@ -5788,6 +5811,7 @@
     seizeNext(s, it, src && src.id);
   }
   function applyEffects(s, it, text, src) {
+    { const hm = !it.dry && String(text || '').trim().match(HELM_RE); if (hm) return helmRun(s, it, src); } // Helm of Obedience
     const ctrl = it.ctrl;
     const opps = living(s).filter((q) => q !== ctrl);
     let ti = 0;
@@ -12623,7 +12647,10 @@
     // (Moraug : landfall lu par le texte, effet décrit par le déclencheur ChangesZone du script).
     const fgTrigAlt = (i.trig.find((x) => x.fgx && fgOk(x.fgx)) || {}).fgx || null;
     for (const t of i.trig) out.manual.push(...left(t.fgx || fgTrigAlt, t.fgDesc, dry(t.eff)).map((x) => '[déclencheur] ' + x));
-    for (const a of i.acts) if (!a.mana && !/^monstrosity (\d+|x)\.?$/i.test(String(a.effect || '').trim())) out.manual.push(...left(a.fgx, '', dry(a.effect)).map((x) => '[capacité] ' + x)); // Monstruosité : posée à l'activation
+    for (const a of i.acts) {
+      const efA = String(a.effect || '').trim();
+      if (!a.mana && !/^monstrosity (\d+|x)\.?$/i.test(efA) && !HELM_RE.test(efA)) out.manual.push(...left(a.fgx, '', dry(a.effect)).map((x) => '[capacité] ' + x)); // Monstruosité : posée à l'activation ; Helm : traité en bloc
+    }
     for (let l of lines2(i.text)) {
       if (!l.trim()) continue;
       const l2 = l.replace(/^(?:\.{1,3}\s*)?(?:(?:∞|☾|☀|✶|⟳)\s*—\s*|[A-Z][\w' -]{2,30} — )/, ''); // « . . . Catch — … » (Captain America), « ∞ — … » (The Soul Stone)

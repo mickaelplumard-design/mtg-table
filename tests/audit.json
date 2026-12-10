@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2927,
-  "pct": 99.8,
+  "okInDecks": 2928,
+  "pct": 99.9,
   "uniq": 1609,
-  "uniqOk": 1604,
-  "pctUniq": 99.7,
-  "issues": 11
+  "uniqOk": 1605,
+  "pctUniq": 99.8,
+  "issues": 7
  },
  "decks": [
   {
@@ -23,18 +23,7 @@
   {
    "commander": "Test 1",
    "cards": 73,
-   "probs": [
-    {
-     "name": "Helm of Obedience",
-     "n": 1,
-     "bad": [
-      "M [capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first",
-      "M [capacité] if one or more creature cards were put into that graveyard this way, sacrifice CARDNAME",
-      "M [capacité] put one of them onto the battlefield under your control",
-      "M [capacité] X can't be 0"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Dragon",

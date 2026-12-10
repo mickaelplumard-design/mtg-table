@@ -1,15 +1,5 @@
 [
  {
-  "deck": "Test 1",
-  "name": "Helm of Obedience",
-  "nfrag": 4,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [capacité] repeats this process until a creature card or X cards hav"
- },
- {
   "deck": "Tinybones - Discard",
   "name": "Bandit's Talent",
   "nfrag": 3,

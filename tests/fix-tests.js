@@ -7711,5 +7711,36 @@ t('Swift Reconfiguration : véhicule-artefact équipage 5, puis retour à la nor
   return true;
 });
 
+
+// Helm of Obedience : meulage jusqu'à une créature ou X cartes, puis sacrifice et vol de la créature
+t('Helm of Obedience : X cartes meulées sans créature, le Helm reste', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 16, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ho = H.add(s, 'A', k('Helm of Obedience'), 'battlefield');
+  s.players.B.zones.library = [];
+  for (let i = 0; i < 5; i++) H.add(s, 'B', k('Mountain'), 'library');
+  MT.Rules._apply(s, { kind: 'act', ctrl: 'A', key: s.cards[ho].key, srcId: ho, targets: [{ pid: 'B' }], x: 2 },
+    'Target opponent mills a card, then repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first. If one or more creature cards were put into that graveyard this way, sacrifice CARDNAME and put one of them onto the battlefield under your control. X can\'t be 0.', s.cards[ho]);
+  if (s.players.B.zones.graveyard.length !== 2) return 'cartes meulées : ' + s.players.B.zones.graveyard.length + ' (2 attendues)';
+  if (!s.players.A.zones.battlefield.includes(ho)) return 'le Helm a été sacrifié sans créature meulée';
+  return true;
+});
+
+t('Helm of Obedience : une créature meulée arrive sous ton contrôle et le Helm est sacrifié', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 17, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ho = H.add(s, 'A', k('Helm of Obedience'), 'battlefield');
+  s.players.B.zones.library = [];
+  const m1 = H.add(s, 'B', k('Mountain'), 'library');
+  const cre = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  H.add(s, 'B', k('Island'), 'library');
+  MT.Rules._apply(s, { kind: 'act', ctrl: 'A', key: s.cards[ho].key, srcId: ho, targets: [{ pid: 'B' }], x: 5 },
+    'Target opponent mills a card, then repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first. If one or more creature cards were put into that graveyard this way, sacrifice CARDNAME and put one of them onto the battlefield under your control. X can\'t be 0.', s.cards[ho]);
+  // la créature meulée quitte le cimetière : il ne reste que le terrain meulé avant elle
+  if (s.players.B.zones.graveyard.length !== 1) return 'cimetière après meulage : ' + s.players.B.zones.graveyard.length + ' (1 attendu)';
+  if (s.players.A.zones.battlefield.includes(ho)) return 'le Helm n’a pas été sacrifié';
+  const pris = s.players.A.zones.battlefield.some((id) => s.cards[id] && s.cards[id].key === k('Grizzly Bears'));
+  if (!pris) return 'la créature meulée n’est pas arrivée sous ton contrôle';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

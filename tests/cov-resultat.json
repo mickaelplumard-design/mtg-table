@@ -2,42 +2,14 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2927,
-  "pct": 99.8,
+  "okInDecks": 2928,
+  "pct": 99.9,
   "uniq": 1609,
-  "uniqOk": 1604,
-  "pctUniq": 99.7,
-  "issues": 11
+  "uniqOk": 1605,
+  "pctUniq": 99.8,
+  "issues": 7
  },
  "list": [
-  {
-   "k": "M [capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first",
-   "decks": 1,
-   "cards": "Helm of Obedience",
-   "nCards": 1,
-   "ex": "M [capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first"
-  },
-  {
-   "k": "M [capacité] if N or more creature cards were put into that graveyard this way, sacrifice CARDNAME",
-   "decks": 1,
-   "cards": "Helm of Obedience",
-   "nCards": 1,
-   "ex": "M [capacité] if one or more creature cards were put into that graveyard this way, sacrifice CARDNAME"
-  },
-  {
-   "k": "M [capacité] put N of them onto the battlefield under your control",
-   "decks": 1,
-   "cards": "Helm of Obedience",
-   "nCards": 1,
-   "ex": "M [capacité] put one of them onto the battlefield under your control"
-  },
-  {
-   "k": "M [capacité] X can't be N",
-   "decks": 1,
-   "cards": "Helm of Obedience",
-   "nCards": 1,
-   "ex": "M [capacité] X can't be 0"
-  },
   {
    "k": "M [déclencheur] if that player has N or fewer cards in hand, they lose N life",
    "decks": 1,

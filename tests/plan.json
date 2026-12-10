@@ -39,21 +39,6 @@
   ]
  },
  {
-  "key": "16cadebf-c484-41f8-9e38-5c2c528f5b54",
-  "name": "Helm of Obedience",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first",
-   "M [capacité] if one or more creature cards were put into that graveyard this way, sacrifice CARDNAME",
-   "M [capacité] put one of them onto the battlefield under your control",
-   "M [capacité] X can't be 0"
-  ]
- },
- {
   "key": "ec577886-fb25-455b-9c3d-5fd610959436",
   "name": "Vesuvan Shapeshifter",
   "decks": 1,
