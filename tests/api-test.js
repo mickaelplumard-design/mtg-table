@@ -14,7 +14,7 @@ let srv;
 
 before(async () => {
   srv = spawn(process.execPath, [path.join(__dirname, '..', 'serveur', 'server.js')], {
-    env: { ...process.env, MTG_PORT: String(PORT), MTG_DB: path.join(DIR, 'test.db') },
+    env: { ...process.env, MTG_PORT: String(PORT), MTG_DB: path.join(DIR, 'test.db'), MTG_QUOTA: '5000' }, // quota large : les tests enchaînent les requêtes
     stdio: 'inherit',
   });
   for (let i = 0; i < 60; i++) {
@@ -179,6 +179,41 @@ test('refuse un pseudo trop court', async () => {
 test('refuse une couleur qui n’en est pas une', async () => {
   const r = await send('/api/session', { name: 'Micka', color: 'rouge' });
   assert.equal(r.status, 400);
+});
+
+test('bibliothèque commune : publication, version et propriété', async () => {
+  const deck = (v, author, extra) => ({ id: 'D1', v, author, owner: 'own', cards: [{ key: 'k1', n: 1 }], names: {}, cmdDb: {}, ...(extra || {}) });
+  const pub = (d) => fetch(U + '/api/pub', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ d }) });
+  assert.equal((await pub(deck(1, 'Micka'))).status, 200);
+  let liste = (await (await fetch(U + '/api/pub')).json()).decks;
+  assert.equal(liste.filter((d) => d.id === 'D1').length, 1, 'un seul enregistrement par deck');
+  assert.equal(liste.find((d) => d.id === 'D1').v, 1);
+  // version plus récente du même auteur : acceptée
+  assert.equal((await pub(deck(2, 'Micka'))).status, 200);
+  liste = (await (await fetch(U + '/api/pub')).json()).decks;
+  assert.equal(liste.find((d) => d.id === 'D1').v, 2);
+  // version plus ancienne : ignorée, la base ne recule pas
+  assert.equal((await pub(deck(1, 'Micka'))).status, 200);
+  liste = (await (await fetch(U + '/api/pub')).json()).decks;
+  assert.equal(liste.find((d) => d.id === 'D1').v, 2);
+  // un autre pseudo ne peut pas s'approprier le deck
+  assert.equal((await pub(deck(9, 'Voleur'))).status, 409);
+  // suppression par le propriétaire
+  assert.equal((await pub(deck(3, 'Micka', { deleted: true, cards: undefined }))).status, 200);
+  liste = (await (await fetch(U + '/api/pub')).json()).decks;
+  assert.equal(liste.find((d) => d.id === 'D1').deleted, true);
+});
+
+test('signalements de bug et de cartes enregistrés en base', async () => {
+  const r1 = await send('/api/bug', { pseudo: 'Micka', desc: 'Le bouton ne répond pas', ctx: 'écran jeu' });
+  assert.equal(r1.status, 200);
+  assert.equal((await send('/api/bug', { desc: 'x' })).status, 400);
+  const bugs = (await (await fetch(U + '/api/bug')).json()).bugs;
+  assert.ok(bugs.some((b) => b.desc === 'Le bouton ne répond pas' && b.pseudo === 'Micka'));
+  const r2 = await send('/api/cartes', { pseudo: 'Micka', deck: 'Ur-Dragon', cards: ['Sol Ring', 'Cultivate'] });
+  assert.equal(r2.status, 200);
+  const rap = (await (await fetch(U + '/api/cartes')).json()).rapports;
+  assert.ok(rap.some((x) => x.deck === 'Ur-Dragon' && x.cards.length === 2));
 });
 
 test('refuse un corps trop volumineux avec un 413, pas une coupure', async () => {

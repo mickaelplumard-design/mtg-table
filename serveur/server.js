@@ -12,7 +12,7 @@ const MAX_BODY = 120 * 1024;      // une partie = quelques centaines d'octets
 const MAX_SAVE = 8 * 1024 * 1024; // un etat de partie complet (plateau, cimetieres, cartes)
 const MAX_DECK = 900 * 1024;      // un deck = liste + fiches de cartes
 const MAX_DECKS = 8 * 1024 * 1024;
-const MAX_PAR_MINUTE = 60;        // par IP
+const MAX_PAR_MINUTE = Math.max(10, Number(process.env.MTG_QUOTA) || 60); // par IP (MTG_QUOTA pour les tests)
 
 fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
 const db = new DatabaseSync(DB_FILE);
@@ -42,6 +42,32 @@ db.exec(`
     updated_at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS saves_updated ON saves (updated_at);
+  -- Bibliotheque commune : decks publies (version abregee), un enregistrement par deck.
+  -- L'auteur du premier envoi possede le deck ; une version ne peut que monter.
+  CREATE TABLE IF NOT EXISTS pub (
+    id         TEXT PRIMARY KEY,
+    v          INTEGER NOT NULL,
+    author     TEXT,
+    owner      TEXT,
+    deleted    INTEGER NOT NULL DEFAULT 0,
+    json       TEXT    NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  -- Signalements : bugs d'interface et cartes que le moteur ne joue pas encore
+  CREATE TABLE IF NOT EXISTS bugs (
+    id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    pseudo TEXT,
+    desc   TEXT NOT NULL,
+    ctx    TEXT,
+    at     INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS cartes (
+    id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    pseudo TEXT,
+    deck   TEXT,
+    json   TEXT NOT NULL,
+    at     INTEGER NOT NULL
+  );
   -- Bibliotheque de decks : identifiant, auteur et version croissante ; la version
   -- recente gagne, une suppression est un enregistrement marque 'deleted'.
   CREATE TABLE IF NOT EXISTS decks (
@@ -78,6 +104,16 @@ const putSave = db.prepare(`INSERT INTO saves (code, state, host, players, phase
 const getSave = db.prepare('SELECT code, state, host, players, phase, turn, updated_at, uid FROM saves WHERE code = ?');
 const listSaves = db.prepare('SELECT code, host, players, phase, turn, updated_at FROM saves WHERE updated_at >= ? ORDER BY updated_at DESC LIMIT 30');
 const delSave = db.prepare('DELETE FROM saves WHERE code = ?');
+
+const getPub = db.prepare('SELECT id, v, author, owner, deleted, json, updated_at FROM pub WHERE id = ?');
+const putPub = db.prepare(`INSERT INTO pub (id, v, author, owner, deleted, json, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT(id) DO UPDATE SET v = excluded.v, owner = excluded.owner, deleted = excluded.deleted,
+    json = excluded.json, updated_at = excluded.updated_at`);
+const listPub = db.prepare('SELECT json FROM pub ORDER BY updated_at DESC LIMIT 2000');
+const insBug = db.prepare('INSERT INTO bugs (pseudo, desc, ctx, at) VALUES (?, ?, ?, ?)');
+const listBug = db.prepare('SELECT pseudo, desc, ctx, at FROM bugs WHERE at >= ? ORDER BY at DESC LIMIT 200');
+const insCartes = db.prepare('INSERT INTO cartes (pseudo, deck, json, at) VALUES (?, ?, ?, ?)');
+const listCartes = db.prepare('SELECT pseudo, deck, json, at FROM cartes WHERE at >= ? ORDER BY at DESC LIMIT 200');
 
 const putDeck = db.prepare(`INSERT INTO decks (id, author, v, deleted, json, updated_at)
   VALUES (?, ?, ?, ?, ?, ?)
@@ -159,6 +195,8 @@ function agreger(lignes) {
 const appels = new Map(); // ip -> { n, debut }
 function trop(res, ip) {
   const now = Date.now();
+  // La table ne doit pas grossir indefiniment : purge des fenetres terminees
+  if (appels.size > 2000) { for (const [k, v] of appels) { if (now - v.debut > 60000) appels.delete(k); } }
   const e = appels.get(ip) || { n: 0, debut: now };
   if (now - e.debut > 60000) { e.n = 0; e.debut = now; }
   e.n++; appels.set(ip, e);
@@ -188,7 +226,10 @@ const refus = (res, e) => envoyer(res, e && e.trop ? 413 : 400, { ok: false, err
 
 const serveur = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://local');
-  const ip = req.headers['x-forwarded-for'] ? String(req.headers['x-forwarded-for']).split(',')[0].trim() : req.socket.remoteAddress;
+  // Derriere Cloudflare puis Caddy, X-Forwarded-For porte l'IP de l'edge : tout le monde partagerait
+  // le meme quota. CF-Connecting-IP donne le vrai joueur (Caddy le transmet tel quel).
+  const ip = String(req.headers['cf-connecting-ip'] || '').trim()
+    || (req.headers['x-forwarded-for'] ? String(req.headers['x-forwarded-for']).split(',')[0].trim() : req.socket.remoteAddress);
   if (trop(res, ip)) return;
 
   if (req.method === 'GET' && url.pathname === '/api/health') {
@@ -315,6 +356,65 @@ const serveur = http.createServer(async (req, res) => {
     const out = [];
     for (const r of listDecks.all()) { try { out.push(JSON.parse(r.json)); } catch (e) { /* ligne illisible : ignoree */ } }
     return envoyer(res, 200, { ok: true, decks: out });
+  }
+
+  // ---- Bibliotheque commune : les decks publies vivent en base, plus aucune feuille Google ----
+  const meme = (a, c) => String(a || '').trim().toLowerCase() === String(c || '').trim().toLowerCase();
+  if (req.method === 'POST' && url.pathname === '/api/pub') {
+    let b; try { b = JSON.parse(await corps(req, MAX_DECK)); } catch (e) { return refus(res, e); }
+    const d = b && b.d;
+    if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.id !== 'string' || d.id.length > 64 || !Number.isFinite(d.v)) {
+      return envoyer(res, 400, { ok: false, err: 'deck attendu' });
+    }
+    const author = champ(d.author, 40);
+    if (author.length < 2) return envoyer(res, 400, { ok: false, err: 'auteur manquant' });
+    const avant = getPub.get(d.id);
+    // Le premier auteur garde le deck : un autre pseudo ne peut ni l'ecraser ni le supprimer
+    if (avant && !meme(avant.author, author)) return envoyer(res, 409, { ok: false, err: 'deck d\'un autre joueur' });
+    if (avant && avant.v >= d.v) return envoyer(res, 200, { ok: true, v: avant.v, ignore: true });
+    d.author = author; d.deleted = !!d.deleted;
+    if (!d.deleted && !Array.isArray(d.cards)) return envoyer(res, 400, { ok: false, err: 'cartes attendues' });
+    const json = JSON.stringify(d);
+    if (json.length > MAX_DECK) return envoyer(res, 413, { ok: false, err: 'deck trop gros' });
+    putPub.run(d.id, d.v, author, champ(d.owner, 200) || null, d.deleted ? 1 : 0, json, Date.now());
+    return envoyer(res, 200, { ok: true, v: d.v });
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/pub') {
+    const out = []; let n = 0;
+    for (const r of listPub.all()) {
+      if (out.length >= 2000 || n > 6e6) break; // plafond de reponse : la bibliotheque reste legere
+      n += r.json.length;
+      try { out.push(JSON.parse(r.json)); } catch (e) { /* ligne illisible : ignoree */ }
+    }
+    return envoyer(res, 200, { ok: true, decks: out });
+  }
+
+  // ---- Signalements (remplace les formulaires Google) ----
+  if (req.method === 'POST' && url.pathname === '/api/bug') {
+    let b; try { b = JSON.parse(await corps(req, 40 * 1024)); } catch (e) { return refus(res, e); }
+    const desc = champ(b && b.desc, 4000);
+    if (desc.length < 3) return envoyer(res, 400, { ok: false, err: 'description trop courte' });
+    insBug.run(champ(b && b.pseudo, 40) || null, desc, String((b && b.ctx) || '').slice(0, 20000), Date.now());
+    return envoyer(res, 200, { ok: true });
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/bug') {
+    const jours = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30));
+    return envoyer(res, 200, { ok: true, bugs: listBug.all(Date.now() - jours * 864e5).map((r) => ({ pseudo: r.pseudo, desc: r.desc, ctx: r.ctx, at: r.at })) });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/cartes') {
+    let b; try { b = JSON.parse(await corps(req, 100 * 1024)); } catch (e) { return refus(res, e); }
+    const cards = b && b.cards;
+    if (!Array.isArray(cards) || !cards.length) return envoyer(res, 400, { ok: false, err: 'cartes attendues' });
+    insCartes.run(champ(b.pseudo, 40) || null, champ(b.deck, 80) || null, JSON.stringify(cards.slice(0, 400)), Date.now());
+    return envoyer(res, 200, { ok: true });
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/cartes') {
+    const jours = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30));
+    return envoyer(res, 200, { ok: true, rapports: listCartes.all(Date.now() - jours * 864e5).map((r) => ({ pseudo: r.pseudo, deck: r.deck, cards: JSON.parse(r.json || '[]'), at: r.at })) });
   }
 
   envoyer(res, 404, { ok: false, err: 'route inconnue' });

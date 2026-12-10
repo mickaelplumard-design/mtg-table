@@ -214,8 +214,11 @@
   const isHost = () => net && net.isHost;
   const cname = (key) => { const d = DB[key]; return d ? (d.nameFr || d.name) : 'carte inconnue'; };
 
-  // ---------- Signalement de bugs (envoyé à un formulaire Google) ----------
-  const BUG_FORM = { url: 'https://docs.google.com/forms/d/e/1FAIpQLScJ3aDxHnAEv9eItshYoGAVbQHlc6VJx8smH6iHeaauTerVnQ/formResponse', pseudo: 'entry.852290867', desc: 'entry.1653391522', ctx: 'entry.1043747576' };
+  // ---------- Signalement de bugs : enregistré en base par le serveur (/api/bug) ----------
+  const envoyerSignalement = (pseudo, desc, ctx) => fetch('/api/bug', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pseudo, desc, ctx }),
+  }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return true; });
   const jsErrors = [];
   window.addEventListener('error', (e) => { jsErrors.push(`${e.message} @ ${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}`); if (jsErrors.length > 10) jsErrors.shift(); });
   window.addEventListener('unhandledrejection', (e) => { jsErrors.push('Promise : ' + String(e.reason && (e.reason.stack || e.reason.message) || e.reason).slice(0, 300)); if (jsErrors.length > 10) jsErrors.shift(); });
@@ -257,9 +260,7 @@
   }
   async function sendBug(desc) {
     const name = $('#bugName').value.trim() || 'Anonyme';
-    const body = new URLSearchParams();
-    body.set(BUG_FORM.pseudo, name); body.set(BUG_FORM.desc, desc); body.set(BUG_FORM.ctx, bugContext());
-    await fetch(BUG_FORM.url, { method: 'POST', mode: 'no-cors', body });
+    await envoyerSignalement(name, desc, bugContext());
   }
   // Effets « ✋ à faire à la main » : envoyés automatiquement (par l'hôte, une fois par effet) pour être automatisés ensuite.
   const manSent = new Set(LS.get('mt.manSent', []));
@@ -273,10 +274,8 @@
       if (manSent.has(txt) || manCount >= 30) continue;
       manSent.add(txt); manCount++;
       const cards = (l.refs || []).filter((k) => DB[k]).map((k) => `${DB[k].name} (${DB[k].nameFr || '-'}) — ${DB[k].type || ''}\n${DB[k].text || ''}`).join('\n\n');
-      const body = new URLSearchParams();
-      body.set(BUG_FORM.pseudo, (me() && me().name) || 'auto'); body.set(BUG_FORM.desc, '#MANUEL ' + txt);
-      body.set(BUG_FORM.ctx, cards + '\n\nSalle ' + (net && net.code) + ' · ' + new Date().toISOString());
-      fetch(BUG_FORM.url, { method: 'POST', mode: 'no-cors', body }).catch(() => {});
+      envoyerSignalement((me() && me().name) || 'auto', '#MANUEL ' + txt,
+        cards + '\n\nSalle ' + (net && net.code) + ' · ' + new Date().toISOString()).catch(() => {});
     }
     LS.set('mt.manSent', [...manSent].slice(-500));
   }

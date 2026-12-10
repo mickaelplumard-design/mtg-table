@@ -1,12 +1,9 @@
-// Decks de la communauté : chaque deck est publié (en version abrégée) dans le formulaire Google du site,
-// et tout le monde relit la feuille publiée. Ainsi les decks de « Micka » sont disponibles même quand Micka n'est pas là.
+// Decks de la communauté : chaque deck est publié en version abrégée sur le serveur du site
+// (/api/pub, base SQLite) et tout le monde le relit de là. Thus les decks de « Micka » sont
+// disponibles même quand Micka n'est pas là, sans feuille ni formulaire Google.
 // Un deck appartient au pseudo qui l'a publié en premier : seul ce pseudo peut le modifier ou le supprimer.
 (function () {
   const MT = (window.MT = window.MT || {});
-  const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLScJ3aDxHnAEv9eItshYoGAVbQHlc6VJx8smH6iHeaauTerVnQ/formResponse';
-  const F_NAME = 'entry.852290867', F_TAG = 'entry.1653391522', F_DATA = 'entry.1043747576';
-  const CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQaFy-VfdIgh9uzMcWliESoIOsBE6LsAT6aC5_SYjH4R5O7kGiVQaVoiFMYPMtj7PYSKm7hz-VsOWOr/pub?gid=1240348150&single=true&output=csv';
-  const TAG = '#DECK v2';
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const ALG = { name: 'ECDSA', namedCurve: 'P-256' }, SIG = { name: 'ECDSA', hash: 'SHA-256' };
   let remote = new Map(); // id -> version publiée la plus récente (valide)
@@ -53,21 +50,6 @@
     keyP = null;
   }
 
-  // CSV (guillemets, retours à la ligne dans les cellules)
-  function parseCSV(t) {
-    const rows = []; let row = [], cell = '', q = false;
-    for (let i = 0; i < t.length; i++) {
-      const c = t[i];
-      if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
-      else if (c === '"') q = true;
-      else if (c === ',') { row.push(cell); cell = ''; }
-      else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
-      else cell += c;
-    }
-    if (cell || row.length) { row.push(cell); rows.push(row); }
-    return rows;
-  }
-
   // Version abrégée d'un deck : cartes (clés + noms anglais) + données des commandants pour l'aperçu.
   function compact(d, owner) {
     if (d.deleted) return { id: d.id, v: d.v, deleted: true, author: d.author, authorUid: d.authorUid, owner };
@@ -82,33 +64,27 @@
   async function publish(d) {
     if (LOCAL) return; // les essais en local ne vont pas dans la vraie bibliothèque
     const k = await myKey();
-    const r = JSON.stringify(compact(d, k.pub));
-    const sig = b64(await crypto.subtle.sign(SIG, k.priv, new TextEncoder().encode(r)));
-    const body = new URLSearchParams();
-    body.set(F_NAME, d.author || '?'); body.set(F_TAG, TAG); body.set(F_DATA, JSON.stringify({ r, sig }));
     remote.set(d.id, d.v);
-    fetch(FORM, { method: 'POST', mode: 'no-cors', body }).catch(() => remote.delete(d.id));
+    try {
+      const r = await fetch('/api/pub', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ d: compact(d, k.pub) }) });
+      if (!r.ok) remote.delete(d.id); // refusé (autre auteur, version plus récente…) : on republiera plus tard
+    } catch (e) { remote.delete(d.id); }
   }
   // Est-ce un deck à moi (créé sur cet appareil, ou sur un appareil relié avec ma clé) ?
   const isMine = (d) => mineSync(d);
   const mineSync = (d) => MT.Lib.owns(d, MT.Lib.myName());
 
-  // Lit la feuille : le premier à publier un deck en est le propriétaire ; seules ses versions signées comptent.
+  // Lit la bibliothèque du serveur : c'est lui qui garde un seul enregistrement par deck, avec son auteur.
   async function sync() {
     if (busy) return; busy = true;
     try {
       const k = await myKey();
-      const r = await fetch(CSV + '&t=' + Date.now());
-      const rows = parseCSV(await r.text());
-      const owner = new Map(), best = new Map();
-      for (const row of rows.slice(1)) { // lignes dans l'ordre d'arrivée
-        if ((row[2] || '').trim() !== TAG) continue;
-        let env, d; try { env = JSON.parse(row[3]); d = JSON.parse(env.r); } catch (e) { continue; }
-        if (!d || typeof d.id !== 'string' || typeof d.v !== 'number' || typeof d.owner !== 'string') continue;
-        const name = MT.Lib.norm(d.author);
-        const own = owner.has(d.id) ? owner.get(d.id) : name;
-        if (name !== own) continue; // un autre pseudo que l'auteur : ignoré
-        owner.set(d.id, own);
+      const r = await fetch('/api/pub?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const liste = ((await r.json()) || {}).decks || [];
+      const best = new Map();
+      for (const d of (Array.isArray(liste) ? liste : [])) {
+        if (!d || typeof d.id !== 'string' || !Number.isFinite(d.v)) continue;
         if (!best.has(d.id) || best.get(d.id).v < d.v) best.set(d.id, d);
       }
       remote = new Map([...best].map(([id, d]) => [id, d.v]));
@@ -152,16 +128,14 @@
 
   // ---------- Signalement des cartes non automatisées ----------
   // Chaque import de deck envoie la liste des cartes que le moteur ne joue pas entièrement.
-  // Elles arrivent dans la même feuille Google que les decks (tag #CARTES v1) et servent à
-  // récupérer les scripts Forge manquants (tools/fetch-cartes.js).
-  const TAG_CARTES = '#CARTES v1';
+  // Elles sont enregistrées en base (/api/cartes) et servent à récupérer les scripts Forge
+  // manquants (tools/fetch-cartes.js).
   function reportCards(rows, deckName) {
-    if (LOCAL || !rows || !rows.length) return Promise.resolve(false);
-    const body = new URLSearchParams();
-    body.set(F_NAME, MT.Lib.myName() || 'Anonyme');
-    body.set(F_TAG, TAG_CARTES);
-    body.set(F_DATA, JSON.stringify({ v: 1, deck: String(deckName || '').slice(0, 80), t: Date.now(), cards: rows.slice(0, 400) }));
-    return fetch(FORM, { method: 'POST', mode: 'no-cors', body }).then(() => true).catch(() => false);
+    if (!rows || !rows.length) return Promise.resolve(false);
+    return fetch('/api/cartes', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pseudo: MT.Lib.myName() || null, deck: String(deckName || '').slice(0, 80), cards: rows.slice(0, 400) }),
+    }).then((r) => r.ok).catch(() => false);
   }
   MT.Community = { sync, full, watch, isLoaded: () => loaded, isMine, myKey, exportCode, importCode, reportCards };
 })();
