@@ -63,10 +63,12 @@
   }
 
   // ---------- Conversion Scryfall -> données de carte ----------
+  // Vignette « Reverse face not yet available » de Scryfall : ce n'est pas une face
+  const notAFace = (u) => (/(^|\/)(back|back-face)\.png(\?|#|$)/i.test(String(u || '')) ? null : u || null);
   function faceImgs(c) {
     if (c.image_uris) return [c.image_uris.normal, null];
     if (c.card_faces && c.card_faces[0] && c.card_faces[0].image_uris)
-      return [c.card_faces[0].image_uris.normal, c.card_faces[1] && c.card_faces[1].image_uris ? c.card_faces[1].image_uris.normal : null];
+      return [c.card_faces[0].image_uris.normal, notAFace(c.card_faces[1] && c.card_faces[1].image_uris && c.card_faces[1].image_uris.normal)];
     return [null, null];
   }
   const faces = (c) => c.card_faces || [c];

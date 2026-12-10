@@ -3,6 +3,9 @@
   const MT = window.MT;
   const $ = (s, r) => (r || document).querySelector(s);
   // Symboles de jeu qui n'ont pas de texte dans nos chaînes (« {T} ») : la flèche sens horaire des cartes
+  // Scryfall renvoie une vignette « Reverse face not yet available » quand le verso n'est pas révélé :
+  // ce n'est pas une face, elle ne doit jamais s'afficher.
+  const realBack = (u) => (/(^|\/)(back|back-face)\.png(\?|#|$)/i.test(String(u || '')) ? '' : String(u || ''));
   const symTxt = (s) => String(s == null ? '' : s).replace(/\{T\}/g, '⟳').replace(/\{Q\}/g, '⟲').replace(/\{E\}/g, '⚡');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LS = {
@@ -1550,7 +1553,7 @@
   function faceHTML(c, d) {
     if (c.hidden || !d) return '<div class="back"></div>';
     const art = artOf(c.owner, c.key);
-    const img = c.back || c.mdfcB ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img || tokArt(c, d));
+    const img = c.back || c.mdfcB ? (realBack(art && art.imgBack) || realBack(d.imgBack) || d.img) : ((art && art.img) || d.img || tokArt(c, d));
     if (img) return `<img src="${esc(img)}" alt="${esc(d.nameFr || d.name)}" loading="lazy" draggable="false">`;
     return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${esc(symTxt(d.textFr || d.text || ''))}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
   }
@@ -3161,7 +3164,7 @@
     const mKey = copyKey || key;
     const d = DB[mKey];
     const art = owner ? artOf(owner, mKey) : null;
-    const img = back ? ((art && art.imgBack) || d.imgBack || d.img) : ((art && art.img) || d.img || tokArt({ token: /^Token\b/.test(String(d.type || '')) }, d));
+    const img = back ? (realBack(art && art.imgBack) || realBack(d.imgBack) || d.img) : ((art && art.img) || d.img || tokArt({ token: /^Token\b/.test(String(d.type || '')) }, d));
     const wantTr = trLang() === 'fr'; // traduction auto UNIQUEMENT si on la demande (bouton FR)
     const tr = wantTr ? trOf(d) : null, showTr = !!tr;
     const trBtn = needsTr(d) ? `<div class="trbar"><span class="muted">${showTr ? '🌐 Traduction automatique (pas de version française officielle)' : (wantTr ? '🌐 Traduction en cours…' : 'Texte officiel en anglais')}</span>${(showTr || !wantTr) ? `<button class="small" id="trToggle">${showTr ? '🇬🇧 Voir en anglais' : '🇫🇷 Voir en français'}</button>` : ''}</div>` : '';
@@ -3173,7 +3176,7 @@
     }
     $('#preview').innerHTML = `${img ? `<img src="${esc(img)}" alt="">` : ''}
       <div class="pname">${esc(d.nameFr || d.name)}${d.nameFr && d.nameFr !== d.name ? ` <span class="muted">(${esc(d.name)})</span>` : ''}</div>${copyInfo}
-      ${d.imgBack ? `<button class="small" id="flipPrev">Voir l’autre face</button>` : ''}${trBtn}
+      ${realBack(d.imgBack) ? `<button class="small" id="flipPrev">Voir l’autre face</button>` : ''}${trBtn}
       <div class="ptext">${showTr ? esc(d.typeFr || d.type || '') + '\n' + esc(tr.x) : esc(d.typeFr || d.type || '') + '\n' + esc(d.textFr || d.text || '')}</div>${markersInfo(key)}${autoInfo(key, back)}`;
     const b = $('#flipPrev'); if (b) b.onclick = () => showPreview(key, !previewBack, owner);
     const t = $('#trToggle'); if (t) t.onclick = () => { LS.set('mt.trLang2', trLang() === 'fr' ? 'en' : 'fr'); previewKey = null; showPreview(key, back, owner); };
@@ -3251,7 +3254,7 @@
     const c = card && V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key);
     if (!key || !DB[key] || (c && c.hidden) || card.classList.contains('ghost')) return null;
     const art = artOf(c ? c.owner : null, key) || {}; const d = DB[key];
-    return c && (c.back || c.mdfcB) ? (art.imgBack || d.imgBack || d.img) : (art.img || d.img);
+    return c && (c.back || c.mdfcB) ? (realBack(art.imgBack) || realBack(d.imgBack) || d.img) : (art.img || d.img);
   }
   // Taille du zoom : molette sur la carte survolée (gardée en mémoire pour les cartes suivantes)
   let zoomScale = LS.get('mt.zoomScale', 1);
@@ -3321,9 +3324,12 @@
       zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = img + ztext; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
       return;
     }
-    if (card.dataset.zimg) { // illustrations proposées (choix de l'illustration)
-      zoomEl.classList.remove('wide', 'pinned', 'haskw'); const x = e.clientX, y = e.clientY;
-      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<img src="${esc(card.dataset.zimg)}" alt="">`; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
+    if (card.dataset.zimg) { // illustration seule, ou vignette de carte : les mots-clés s'expliquent aussi
+      const key0 = card.dataset.key || '';
+      const kb0 = key0 && DB[key0] ? kwBubblesHTML(key0, null) : '';
+      zoomEl.classList.remove('wide', 'pinned'); zoomEl.classList.toggle('haskw', !!kb0);
+      const x = e.clientX, y = e.clientY;
+      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<img src="${esc(card.dataset.zimg)}" alt="">` + kb0; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
       return;
     }
     if (card.dataset.deck || card.dataset.pdeck) { // decks (bibliothèque ou liste des joueurs) : le ou les commandants, fixes à droite
@@ -3344,7 +3350,7 @@
       cmds = cmds.map((d) => { const k = d.key || Object.keys(DB).find((x) => DB[x] === d || (DB[x] && d.name && DB[x].name === d.name)); const a = k && arts0[k]; return Object.assign({}, d, { key: k, def: d.img, img: (a && a.img) || d.img }); });
       zoomEl.dataset.keys = cmds.map((d) => d.key || '').join(','); zoomEl.dataset.defs = cmds.map((d) => d.def || '').join('|');
       // Verso (cartes à deux faces) et mots-clés, comme sur le plateau
-      const backs = cmds.map((d) => d.imgBack).filter(Boolean);
+      const backs = cmds.map((d) => realBack(d.imgBack)).filter(Boolean);
       const kwH = (cmds[0] && cmds[0].key) ? kwBubblesHTML(cmds[0].key, null) : '';
       const html = cmds.map((d) => d.img ? `<img src="${esc(d.img)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div></div>`).join('')
         + backs.map((b2) => `<img class="zback" src="${esc(b2)}" alt="">`).join('');
@@ -3418,7 +3424,7 @@
       if (c && d && dfc && d.faces && d.faces.length > 1) {
         const cur = (c.back || c.mdfcB) ? 1 : 0, o = d.faces[1 - cur] || null;
         if (o) { const art = artOf(c.owner, c.key) || {};
-          const oi = (1 - cur) === 1 ? (art.imgBack || d.imgBack || '') : (art.img || d.img || '');
+          const oi = (1 - cur) === 1 ? (realBack(art.imgBack) || realBack(d.imgBack) || '') : (art.img || d.img || '');
           copyHtml = `<div class="muted">🔄 ${cur === 1 ? 'Face recto' : 'Face verso'}</div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(o.nameFr || o.name || '')}</div>`;
         }
       }
