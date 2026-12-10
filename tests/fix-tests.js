@@ -7383,5 +7383,67 @@ t('Opposition Agent : la recherche se referme après une carte et le journal l�
   return true;
 });
 
+
+// Flickering Hound : « exile up to one other target creature you control, then return that card… » (blink)
+t('Flickering Hound : la créature ciblée quitte le champ puis revient', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const hd = H.add(s, 'A', k('Flickering Hound'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[hd].key, srcId: hd, targets: [{ id: bear }] },
+    "exile up to one other target creature you control, then return that card to the battlefield under its owner's control", s.cards[hd]);
+  const back = bfCardsOf(s, 'A').filter((c) => c && c.key === k('Grizzly Bears'));
+  if (!back.length) return 'la créature n’est pas revenue sur le champ de bataille';
+  if (!(s.log || []).some((l) => /revient? sur le champ de bataille/i.test(l.msg || ''))) return 'le retour n’est pas journalisé';
+  return true;
+});
+
+// Stonespeaker Crystal : « Exile any number of target players' graveyards. Draw a card. »
+t('Stonespeaker Crystal : exile le cimetière du joueur ciblé', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const cr = H.add(s, 'A', k('Stonespeaker Crystal'), 'battlefield');
+  const deadA = H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+  const deadB = H.add(s, 'B', k('Forest'), 'graveyard');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[cr].key, srcId: cr, targets: [{ pid: 'B' }] },
+    "Exile any number of target players' graveyards", s.cards[cr]);
+  const ex = (s.players.B.zones.exile || []).length + (s.players.A.zones.exile || []).length;
+  if (ex < 2) return 'les cartes du cimetière ne sont pas exilées (' + ex + ' en exil)';
+  if (s.players.B.zones.graveyard.length) return 'le cimetière n’est pas vide';
+  if (s.cards[deadA] && s.cards[deadA].zone === 'graveyard') return 'la créature est restée au cimetière';
+  return true;
+});
+
+// Ingenious Prodigy : retirer un marqueur +1/+1 (facultatif), et « If you do, draw a card »
+t('Ingenious Prodigy : oui → un marqueur retiré et une carte piochée', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  const pr = H.add(s, 'A', k('Ingenious Prodigy'), 'battlefield');
+  s.cards[pr].counters = { '+1/+1': 2 };
+  H.add(s, 'A', k('Forest'), 'library');
+  const hand0 = s.players.A.zones.hand.length;
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[pr].key, srcId: pr, targets: [] },
+    'if CARDNAME has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it. If you do, draw a card.', s.cards[pr]);
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucune question posée';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: true });
+  if ((s.cards[pr].counters['+1/+1'] || 0) !== 1) return 'le marqueur n’a pas été retiré';
+  if (s.players.A.zones.hand.length !== hand0 + 1) return 'la carte n’a pas été piochée';
+  return true;
+});
+
+t('Ingenious Prodigy : non → ni marqueur retiré ni pioche', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  const pr = H.add(s, 'A', k('Ingenious Prodigy'), 'battlefield');
+  s.cards[pr].counters = { '+1/+1': 2 };
+  H.add(s, 'A', k('Forest'), 'library');
+  const hand0 = s.players.A.zones.hand.length;
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[pr].key, srcId: pr, targets: [] },
+    'if CARDNAME has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it. If you do, draw a card.', s.cards[pr]);
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucune question posée';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: false });
+  if ((s.cards[pr].counters['+1/+1'] || 0) !== 2) return 'le marqueur a été retiré malgré le refus';
+  if (s.players.A.zones.hand.length !== hand0) return 'une carte a été piochée malgré le refus';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

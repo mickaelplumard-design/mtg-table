@@ -5734,6 +5734,7 @@
     let lastTok = null; // jetons créés par la phrase précédente (« That token gains haste »)
     let warpOwner = null, lastRev = null, lastLook = it.look || null; // Chaos Warp : propriétaire du permanent mélangé, carte révélée
     let stop = false; // coût non payé (« pay {3} ») : on arrête
+    let restDone = false; // une question attend : les phrases suivantes sont empilées dans restText
     let lifeLost = 0; // « You gain life equal to the life lost this way »
     const tCard = () => { const t = nextT(); const c = t && t.id && zoneOf(s, t.id) === 'battlefield' ? s.cards[t.id] : null; if (c) { lastC = c; lastPow = pt(s, c).p; } return c; };
     const itCard = () => lastC || (it.ctxId && zoneOf(s, it.ctxId) === 'battlefield' ? s.cards[it.ctxId] : null);
@@ -6275,6 +6276,13 @@
         const c = m[1] === 'CARDNAME' ? self() : tCard(); if (!c) return false;
         c.phased = true; if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; }
         L(s, ctrl, `§0 est hors phase jusqu'au prochain tour de son contrôleur.`, [c.key]);
+      }],
+      // Ingenious Prodigy : « if CARDNAME has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it. If you do, draw a card. »
+      [/^if (?:cardname|this creature) has one or more \+1\/\+1 counters on it, (?:you may )?remove a \+1\/\+1 counter from it$/, () => {
+        const c = self(); if (!c) return false;
+        if (!((c.counters || {})['+1/+1'] > 0)) return; // aucun marqueur : rien à retirer
+        if (it.dry) return;
+        addAsk(s, ctrl, `${St().cardName(s, c)} : retirer un marqueur +1/+1 pour piocher une carte ?`, { op: 'rmCtrAsk', id: c.id }, c.key);
       }],
       [/^prevent all combat damage that would be dealt this turn$/, () => { s.fog = s.turn.n; L(s, ctrl, '🛡 Les blessures de combat de ce tour seront prévenues.', [], 'sys'); }],
       // Bouclier d'encre : prévention des blessures de combat dirigées vers un joueur
@@ -7824,8 +7832,8 @@
         const T = { creatures: 'Creature', artifacts: 'Artifact', enchantments: 'Enchantment', lands: 'Land', planeswalkers: 'Planeswalker' }[m[1]];
         for (const c of bfCards(s)) if (T ? isType(s.db, c, T) : m[1] === 'permanents' || !isType(s.db, c, 'Land')) destroy(s, c.id, ctrl);
       }],
-      [/^exile (?:another )?target .+$/, () => {
-        const c = tCard(); if (!c) return false;
+      [/^exile (?:up to (?:one|two|three|\d+) )?(?:another |other )?target .+$/, () => {
+        const c = tCard(); if (!c) return; // « up to » : aucune cible choisie = effet vide
         St().moveCard(s, ctrl, c.id, { zone: 'exile' }); lastEx = [c.id];
         // « … until CARDNAME leaves the battlefield » (Banishing Light, Ossification) : la carte revient au départ de la source
         if (/until (?:CARDNAME|this \w+) leaves the battlefield/i.test(String(text || ''))) { const sr = self() || (src && s.cards[src.id]); if (sr) (sr.linkedExile = sr.linkedExile || []).push(c.id); }
@@ -8286,6 +8294,13 @@
         if (!tg.length) return false;
         for (const q of tg) mill(s, q, (s.players[q].zones.graveyard || []).length);
       }],
+      [/^exile any number of target players['\u2019] graveyards$/, () => {
+        const tg = (it.targets || []).map((t) => t && t.pid).filter((q) => q && s.players[q]);
+        if (!tg.length) return false;
+        let n = 0;
+        for (const q of tg) for (const id of s.players[q].zones.graveyard.slice()) { if (!s.cards[id]) continue; St().moveCard(s, s.cards[id].owner, id, { zone: 'exile' }, true); n++; }
+        L(s, ctrl, `${n} carte(s) de cimetière exilée(s).`, [], 'sys');
+      }],
       [/^enchanted player mills x cards, where x is the number of cards put into their graveyard from anywhere this turn$/, () => {
         const q = (src && src.enchPlayer) || null; if (!q || !s.players[q]) return false;
         const n = ((pst(s, q) || {}).gy || 0);
@@ -8539,6 +8554,7 @@
     };
     let kSkip = null;
     for (const sent0 of sentences) {
+      if (restDone) break;
       if (stop) break;
       // Ordre des cartes à choisir (Ponder) : la suite du texte attend la fin du choix (finishSearch)
       { const ps = s.players[ctrl]; if (!it.dry && ps && ps.rollHold && ps.rollHold.pending && !ps.rollHold.then) { ps.rollHold.then = { it: Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), text: sentences.slice(sentences.indexOf(sent0)).join('. '), srcId: src ? src.id : null }; break; } }
@@ -8749,6 +8765,7 @@
           { const k0 = sentences.indexOf(sent0);
             for (let z = k0 + 1; z < sentences.length; z++) { const nx3 = String(sentences[z] || '').trim(); if (!nx3) continue; if (/^(when|whenever|at) (?:the )?beginning\b/i.test(nx3) && !/^at the beginning of the next (?:end step|upkeep|combat)/i.test(nx3)) break; pieces.push(nx3); } }
           restTxt = pieces.join('. ');
+          restDone = true;
           break;
         }
       }
@@ -10452,6 +10469,14 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    if (ch.op && ch.op.op === 'rmCtrAsk') { // Ingenious Prodigy : retirer un marqueur +1/+1 ; « If you do, draw a card »
+      const cc = s.cards[ch.op.id];
+      if (!yes || !cc || !((cc.counters || {})['+1/+1'] > 0)) { ch.restText = null; return true; } // refus : « If you do » ne s'applique pas
+      cc.counters['+1/+1']--; if (!cc.counters['+1/+1']) delete cc.counters['+1/+1'];
+      fire(s, 'F:CounterRemoved', { card: cc, ctr: '+1/+1', dmg: 1 });
+      L(s, ch.pid, `Un marqueur +1/+1 est retiré de §0.`, [cc.key]);
+      return true;
+    }
     if (ch.op && ch.op.op === 'flipAttach') { // Gift of Doom : « you may attach it to a creature »
       const cc = s.cards[ch.op.id]; if (!cc) return true;
       if (!yes) { L(s, ch.pid, `§0 n’est attaché(e) à rien : elle va au cimetière.`, [cc.key]); return true; }

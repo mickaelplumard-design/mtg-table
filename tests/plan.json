@@ -1,5 +1,33 @@
 [
  {
+  "key": "c68faebc-b2cd-461b-b93e-e1fcd4816810",
+  "name": "Midnight Clock",
+  "decks": 2,
+  "deckNames": [
+   "?",
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME."
+  ]
+ },
+ {
+  "key": "941c9acd-2773-456a-88d5-0537735f93c6",
+  "name": "Zurgo and Ojutai",
+  "decks": 2,
+  "deckNames": [
+   "?",
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order",
+   "M [déclencheur] return one of those Dragons to its owner's hand",
+   "O CARDNAME has hexproof as long as it entered this turn."
+  ]
+ },
+ {
   "key": "bcbe879a-4609-4493-bd7d-47c26d27e83c",
   "name": "Bandit's Talent",
   "decks": 1,
@@ -14,6 +42,18 @@
   ]
  },
  {
+  "key": "909b3d90-5762-461b-b49a-004a9e72733d",
+  "name": "Black Mage's Rod",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O Equipped creature gets +1/+0, has \"Whenever you cast a noncreature spell, CARDNAME deals 1 damage to each opponent,\" and is a Wizard in addition to its other types."
+  ]
+ },
+ {
   "key": "cfb41a2b-4d8b-47e3-a074-95a1bd502227",
   "name": "Cephalid Facetaker",
   "decks": 1,
@@ -23,18 +63,6 @@
   "forge": true,
   "bad": [
    "M [déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's 1/4 and has \"CARDNAME can't be blocked.\""
-  ]
- },
- {
-  "key": "b1ffba56-1c1b-44a5-ad8c-097c417ab276",
-  "name": "Chaos Shrine's Black Crystal",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] put a creature card exiled with CARDNAME onto the battlefield under your control with a finality counter on it"
   ]
  },
  {
@@ -116,15 +144,15 @@
   ]
  },
  {
-  "key": "c68faebc-b2cd-461b-b93e-e1fcd4816810",
-  "name": "Midnight Clock",
+  "key": "cc65821a-1893-4087-b461-35cf9fd26c71",
+  "name": "Orcrist, Goblin-cleaver",
   "decks": 1,
   "deckNames": [
    "?"
   ],
-  "forge": true,
+  "forge": false,
   "bad": [
-   "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME."
+   "T Whenever equipped creature deals combat damage to a player, choose a creature type. Create a Treasure token for each creature you control of that type."
   ]
  },
  {
@@ -178,20 +206,6 @@
   ]
  },
  {
-  "key": "146eb8c8-93d5-4dd5-af7a-46d5acd4a89d",
-  "name": "Vivien, Champion of the Wilds",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [capacité] until your next turn, up to one target creature gains reach and vigilance",
-   "M [capacité] exile one face down",
-   "M [capacité] for as long as it remains exiled, you may cast it if it's a creature spell"
-  ]
- },
- {
   "key": "61bfab3f-d8f0-4ff5-9ddf-3fd605070c8f",
   "name": "Vorpal Sword",
   "decks": 1,
@@ -201,20 +215,6 @@
   "forge": true,
   "bad": [
    "M [capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn"
-  ]
- },
- {
-  "key": "941c9acd-2773-456a-88d5-0537735f93c6",
-  "name": "Zurgo and Ojutai",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order",
-   "M [déclencheur] return one of those Dragons to its owner's hand",
-   "O CARDNAME has hexproof as long as it entered this turn."
   ]
  }
 ]

@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2910,
-  "pct": 99.2,
+  "okInDecks": 2913,
+  "pct": 99.4,
   "uniq": 1609,
-  "uniqOk": 1589,
-  "pctUniq": 98.8,
-  "issues": 32
+  "uniqOk": 1592,
+  "pctUniq": 98.9,
+  "issues": 29
  },
  "decks": [
   {
@@ -56,13 +56,6 @@
    "cards": 35,
    "probs": [
     {
-     "name": "Ingenious Prodigy",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if CARDNAME has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it"
-     ]
-    },
-    {
      "name": "Midnight Clock",
      "n": 1,
      "bad": [
@@ -74,13 +67,6 @@
      "n": 1,
      "bad": [
       "T Whenever equipped creature deals combat damage to a player, choose a creature type. Create a Treasure token for each creature you control of that type."
-     ]
-    },
-    {
-     "name": "Stonespeaker Crystal",
-     "n": 1,
-     "bad": [
-      "M [capacité] exile any number of target players' graveyards"
      ]
     }
    ]
@@ -338,15 +324,7 @@
   {
    "commander": "Ketramose, the New Dawn",
    "cards": 83,
-   "probs": [
-    {
-     "name": "Flickering Hound",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] exile up to one other target creature you control"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Ayula, Queen Among Bears",

@@ -23,16 +23,6 @@
  },
  {
   "deck": "Gandalf",
-  "name": "Ingenious Prodigy",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] if CARDNAME has one or more +1/+1 counters on it, you "
- },
- {
-  "deck": "Gandalf",
   "name": "Midnight Clock",
   "nfrag": 1,
   "cats": [
@@ -54,16 +44,6 @@
   "meca": false,
   "stat": false,
   "ex": "T Whenever equipped creature deals combat damage to a player, choose a"
- },
- {
-  "deck": "Gandalf",
-  "name": "Stonespeaker Crystal",
-  "nfrag": 1,
-  "cats": [],
-  "choix": true,
-  "meca": false,
-  "stat": false,
-  "ex": "M [capacité] exile any number of target players' graveyards"
  },
  {
   "deck": "Tinybones - Discard",
@@ -214,16 +194,6 @@
   "meca": false,
   "stat": true,
   "ex": "M [capacité] the next face-down creature spell you cast this turn cost"
- },
- {
-  "deck": "Ketramose, the New Dawn",
-  "name": "Flickering Hound",
-  "nfrag": 1,
-  "cats": [],
-  "choix": true,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] exile up to one other target creature you control"
  },
  {
   "deck": "Kuja, Genome Sorcerer",
