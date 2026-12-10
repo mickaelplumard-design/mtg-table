@@ -127,6 +127,8 @@ html.touch body { -webkit-user-select: none; user-select: none; -webkit-touch-ca
 html.touch input, html.touch textarea, html.touch [contenteditable] { -webkit-user-select: text; user-select: text; }
 /* Téléphone tenu en portrait pendant une partie : la table ne tient qu'en paysage */
 #rotateMsg { display: none; }
+body.rotate #game #rotateMsg button { height: auto; min-height: 48px; padding: 10px 20px; line-height: 1.2;
+  display: inline-flex; align-items: center; justify-content: center; }
 body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display: flex; flex-direction: column; gap: 24px; align-items: center; justify-content: center; text-align: center; padding: 30px; font-size: 22px; background: var(--bg, #11151c); color: #fff; }
 #zoom img { width: 300px; border-radius: 14px; box-shadow: 0 10px 40px #000c; display: block; }
 #zoom .ztext { width: 300px; height: 418px; box-sizing: border-box; border-radius: 14px; box-shadow: 0 10px 40px #000c; background: #1d2230; border: 10px solid #0b0d12; color: #eee; padding: 14px; display: flex; flex-direction: column; gap: 10px; position: relative; }
@@ -181,9 +183,9 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 html, body { height: 100%; margin: 0; overflow: hidden; } /* pas de barre de defilement de page : la main reste entiere */
 #gamebody .board { overflow: hidden; } /* un plateau ne deborde plus sur l'autre */
 #table { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--felt); }
-#opponents { display: flex; gap: 2px; flex: 0 0 40%; min-height: 0; }
+#opponents { display: flex; gap: 2px; flex: 1 1 0; min-height: 0; } /* même hauteur que le plateau du bas */
 #opponents:empty { display: none; }
-#myBoard { flex: 1; min-height: 0; display: flex; }
+#myBoard { flex: 1 1 0; min-height: 0; display: flex; }
 /* Panneau de droite : une bulle de la même famille que les plateaux (même arrondi que « passer le tour ») */
 #side { position: relative; width: 300px; flex: none; display: flex; flex-direction: column; margin: 6px 8px 6px 0;
   border-radius: 6px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); background: var(--panelf);
