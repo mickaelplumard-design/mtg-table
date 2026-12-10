@@ -514,12 +514,17 @@
     const curCode = String((net && net.code) || (document.querySelector('#roomCode') || {}).textContent || '').trim().toUpperCase();
     const gone = LS.get('mt.gone', {}); // parties supprimées ici : masquées même si leur annonce « fermée » n'a pas pu partir
     // Toutes les salles annoncées sur le site, y compris celles dont j'ai une sauvegarde (elles sont en ligne)
-    const othersHTML = rooms.filter((r) => !(curCode && String(r.code || '').toUpperCase() === curCode) && !(Date.now() - (gone[r.code] || 0) < 10 * 60000)).map((r) => {
+    const othersHTML = rooms.filter((r) => !(curCode && String(r.code || '').toUpperCase() === curCode) && !(Date.now() - (gone[r.code] || 0) < 30 * 60000)).map((r) => {
       const inGame = r.phase === 'game';
-      const back = last && last.code === r.code;
+      // Salle créée avec mon pseudo (la mention « (admin) » ne compte pas) : je dois pouvoir la reprendre,
+      // et la rejoindre en violet comme mes parties sauvegardées. Un admin peut supprimer n'importe laquelle.
+      const meKey = pubKey(LS.get('mt.name', ''));
+      const hostedByMe = !!meKey && !!r.host && pubKey(String(r.host)) === meKey;
+      const isAdmin = /\(admin\)/i.test(String(LS.get('mt.name', '')));
+      const back = (last && last.code === r.code) || hostedByMe;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
         <span class="muted">· ${plTxt(r.players || [], r.host)}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
-        ${inGame ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}">Rejoindre</button><button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}</li>`;
+        ${inGame ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}">Rejoindre</button><button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
     const hereHTML = (curCode && V && V.phase !== 'game' && !saves.some((g) => g.code === curCode))
@@ -547,6 +552,17 @@
   if (roomsListEl) roomsListEl.onclick = (e) => {
     const j = e.target.closest('[data-rjoin]'), sp = e.target.closest('[data-rspec]');
     const rs = e.target.closest('[data-rresume]'), del = e.target.closest('[data-rdel]');
+    const dr = e.target.closest('[data-rdelroom]');
+    if (dr) {
+      // Supprimer une salle de la liste : même convention que la poubelle des parties sauvegardées (deux appuis)
+      const code = dr.dataset.rdelroom;
+      if (dr.dataset.arm && Date.now() - Number(dr.dataset.arm) < 5000) {
+        MT.Net.closeRoom(code); // on l'annonce fermée pour tout le monde
+        const gone = LS.get('mt.gone', {}); for (const k in gone) if (Date.now() - gone[k] > 30 * 60000) delete gone[k];
+        gone[code] = Date.now(); LS.set('mt.gone', gone); refreshRooms();
+      } else { dr.dataset.arm = String(Date.now()); dr.textContent = '✓'; }
+      return;
+    }
     if (rs) { const g = MT.Net.savedHost(rs.dataset.rresume); if (g) { clearInterval(roomsTimer); startHost(g.code, g.state); } return; }
     if (del) {
       // Deux appuis dans le bouton : la poubelle devient ✓ (pas de boîte de dialogue native)

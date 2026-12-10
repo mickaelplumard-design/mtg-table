@@ -10,6 +10,8 @@
   function announce(info) {
     try { fetch(ROOMS_URL, { method: 'POST', body: JSON.stringify(info) }).catch(() => {}); } catch (e) { /* ignore */ }
   }
+  // Fermer une salle depuis la liste (l'hôte, ou un admin) : n'importe qui peut publier sur le flux public
+  function closeRoom(code) { announce({ code: String(code || '').toUpperCase(), closed: true }); }
   async function listRooms() {
     const r = await fetch(ROOMS_URL + '/json?poll=1&since=2h');
     const txt = await r.text();
@@ -313,5 +315,5 @@
   function savedGames() { return Object.values(readSaves()).sort((a, b) => b.t - a.t); }
   function savedHost(code) { const all = savedGames(); return code ? all.find((x) => x.code === code) || null : all[0] || null; }
 
-  MT.Net = { host, join, savedHost, savedGames, forgetSave, genCode, listRooms };
+  MT.Net = { host, join, savedHost, savedGames, forgetSave, genCode, listRooms, closeRoom };
 })();
