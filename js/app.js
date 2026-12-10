@@ -1798,9 +1798,12 @@
     const main = seat || PID;
     if (V.phase !== 'game' || !V.players[main]) { hud.hidden = true; hud.innerHTML = ''; return; }
     hud.hidden = false;
-    const list = [main].concat(others.filter((q) => q !== main));
-    const c1 = V.players[main].color || '#8a8a8a';
-    const c2 = others[0] && V.players[others[0]] ? V.players[others[0]].color : c1;
+    // Ordre fixe des bulles : le siège 1 à gauche, le siège 2 à droite, quelle que soit la vue du board.
+    const shown = [main].concat(others.filter((q) => q !== main));
+    const inOrder = (V.order || []).filter((q) => V.players[q] && shown.includes(q));
+    const list = inOrder.length > 1 ? inOrder : shown;
+    const c1 = V.players[list[0]].color || '#8a8a8a';
+    const c2 = list[1] && V.players[list[1]] ? V.players[list[1]].color : c1;
     hud.style.setProperty('--c1', c1); hud.style.setProperty('--c2', c2);
     const keep = {}; [...hud.querySelectorAll('.hudP')].forEach((d) => { const w = d.querySelector('.hwrap'); if (w && w.scrollLeft) keep[d.dataset.hud] = w.scrollLeft; });
     // « Deuz joueurs sur un écran » : la bulle d'un siège joué ici devient une commande de changement de vue
