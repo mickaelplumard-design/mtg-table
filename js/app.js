@@ -298,6 +298,9 @@
     if (m[name]) return m[name];
     const k = norm(name);
     for (const key of Object.keys(m)) if (norm(key) === k) return m[key];
+    // Le pseudo affiché n'a pas la mention « (admin) » : on retente avec la forme publique
+    const pn = pubN(name);
+    if (pn !== name) { if (m[pn]) return m[pn]; const kp = norm(pn); for (const key of Object.keys(m)) if (norm(key) === kp) return m[key]; }
     return '';
   }
   function rememberColor(name, col) {
@@ -319,6 +322,9 @@
     box.innerHTML = HOME_COLORS.map((c) => `<button type="button" class="sw${c === cur ? ' on' : ''}" data-hcol="${c}" title="Choisir cette couleur" style="--c:${c}"></button>`).join('');
     const he = $('#home');
     if (he) { if (cur) he.style.setProperty('--accent', cur); else he.style.removeProperty('--accent'); }
+    // La couleur du joueur colore toute la page (la bibliothèque est hors de #home, elle restait verte)
+    const rt = document.documentElement;
+    if (cur) rt.style.setProperty('--accent', cur); else rt.style.removeProperty('--accent');
   }
   { const hc = $('#homeColors'); if (hc) hc.onclick = (e) => {
       const b = e.target.closest('[data-hcol]'); if (!b) return;
@@ -392,7 +398,7 @@
     const name = prev ? prev.name : getName(); if (!name) return;
     if (prev) setPid(state.hostPid);
     if (!code) code = MT.Net.genCode(new Set([...lastRooms.map((r) => r.code), ...MT.Net.savedGames().map((g) => g.code)])); // mot pas déjà pris
-    net = MT.Net.host({ code, state, pid: PID, name, onState, onStatus: status });
+    net = MT.Net.host({ code, state, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', onState, onStatus: status });
     history.replaceState(null, '', location.pathname);
   }
   $('#createBtn').onclick = () => startHost(null, null);
@@ -408,7 +414,7 @@
     }
     clearInterval(roomsTimer);
     status(spectator ? 'Connexion en spectateur…' : 'Connexion à la partie…', 'warn');
-    net = MT.Net.join({ code, pid: PID, name, spectator, onState, onStatus: status });
+    net = MT.Net.join({ code, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', spectator, onState, onStatus: status });
   }
   $('#joinBtn').onclick = () => joinRoom($('#codeInput').value, false);
 
@@ -739,6 +745,9 @@
   function nameColor(name) {
     const inRoom = playerColor(name); if (inRoom) return inRoom;
     const memo = colorMemo(name); if (memo) return memo;
+    // Mon propre pseudo : repli sur ma couleur retenue (mt.accent), même si l'entrée a été perdue
+    const myn = norm(pubN(LS.get('mt.name', '') || ''));
+    if (myn && norm(pubN(name || '')) === myn) { const a = LS.get('mt.accent', '') || ''; if (a) return a; }
     return ''; // pas de couleur inventée : un nom sans couleur choisie reste neutre
   }
   function playerColor(name) {
@@ -774,6 +783,10 @@
         if (rcNow && rcNow !== lastRoomCode) { lastRoomCode = rcNow; setTimeout(() => { try { refreshRooms(); } catch (e) { /* pas prêt */ } }, 300); }
         if (col) { roomEl.style.setProperty('--accent', col); roomEl.classList.add('own-color'); }
         else { roomEl.style.removeProperty('--accent'); roomEl.classList.remove('own-color'); }
+        const rt2 = document.documentElement;
+        if (col) rt2.style.setProperty('--accent', col); else rt2.style.removeProperty('--accent');
+        // La salle fait foi : si l'état a retenu une couleur pour mon pseudo et que rien n'est mémorisé, on la garde
+        if (meP && meP.name && meP.color && !colorMemo(meP.name)) rememberColor(meP.name, String(meP.color));
         // Noms colorés : on redessine bibliothèque et statistiques quand joueurs ou couleurs changent
         const sig = (V && V.order ? V.order : []).map((pid) => { const p = V.players[pid] || {}; return (p.name || '') + ':' + (p.color || ''); }).join('|');
         if (sig !== roomColorShown) {
@@ -806,7 +819,8 @@
       const sw = e.target.closest('[data-col]'); if (!sw) return;
       const p = me(); const col = sw.dataset.col;
       act({ type: 'setColor', color: col });
-      if (p && p.name) rememberColor(p.name, col); // retenu pour les prochaines sessions
+      const nmCol = (p && p.name) || LS.get('mt.name', '') || '';
+      if (nmCol) rememberColor(nmCol, col); // retenu pour les prochaines sessions
     };
     const hc = $('#hostControls');
     if (isHost()) {

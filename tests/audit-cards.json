@@ -21,16 +21,6 @@
  },
  {
   "deck": "Sonic the Hedgehog",
-  "name": "Thundering Raiju",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] CARDNAME deals X damage to each opponent, where X is t"
- },
- {
-  "deck": "Sonic the Hedgehog",
   "name": "Frostcliff Siege",
   "nfrag": 1,
   "cats": [
@@ -85,16 +75,6 @@
  },
  {
   "deck": "Precon : Tidus, Yuna's Guardian",
-  "name": "Lulu, Stern Guardian",
-  "nfrag": 1,
-  "cats": [],
-  "choix": true,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] choose target creature attacking you"
- },
- {
-  "deck": "Precon : Tidus, Yuna's Guardian",
   "name": "Luminous Broodmoth",
   "nfrag": 1,
   "cats": [
@@ -107,16 +87,6 @@
  },
  {
   "deck": "Precon : Tidus, Yuna's Guardian",
-  "name": "Maester Seymour",
-  "nfrag": 2,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] put a number of +1/+1 counters equal to CARDNAME's pow"
- },
- {
-  "deck": "Precon : Tidus, Yuna's Guardian",
   "name": "Scholar of New Horizons",
   "nfrag": 2,
   "cats": [],
@@ -124,16 +94,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [capacité] if an opponent controls more lands than you, you may put "
- },
- {
-  "deck": "Precon : Tidus, Yuna's Guardian",
-  "name": "Shelinda, Yevon Acolyte",
-  "nfrag": 2,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] put a +1/+1 counter on that creature if its power is l"
  },
  {
   "deck": "Precon : Tidus, Yuna's Guardian",
@@ -182,16 +142,6 @@
   "ex": "O You may pay {W} and tap four untapped creatures you control with fly"
  },
  {
-  "deck": "Precon : Giada, Font of Hope",
-  "name": "Wojek Investigator",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] investigate once for each opponent who has more cards "
- },
- {
   "deck": "Precon : Sai, Master Thopterist",
   "name": "Myr Battlesphere",
   "nfrag": 2,
@@ -210,16 +160,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [déclencheur] exile the top X cards of your library, where X is the "
- },
- {
-  "deck": "Precon : Lathliss, Dragon Queen",
-  "name": "Hellkite Charger",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": true,
-  "stat": false,
-  "ex": "M [déclencheur] untap all attacking creatures and after this phase, th"
  },
  {
   "deck": "Precon : Lathliss, Dragon Queen",

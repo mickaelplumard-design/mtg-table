@@ -59,7 +59,7 @@
     let viewPid = opts.pid; // mode solo : siège joué en ce moment sur cet ordinateur
     // Reprise d'une partie sauvegardée : le joueur existe déjà — ne pas le recréer (sinon main vide,
     // plateau et tours perdus : la partie repartait du début après un F5).
-    if (!(state.players && state.players[opts.pid])) S.addPlayer(state, opts.pid, opts.name);
+    if (!(state.players && state.players[opts.pid])) S.addPlayer(state, opts.pid, opts.name, opts.color);
     state.hostPid = opts.pid;
     state.spectators = {};
 
@@ -134,7 +134,7 @@
           }
           touch();
           if (state.phase === 'lobby' && state.order.length >= (state.mode === 'multi' ? 4 : 2)) { conn.send({ t: 'error', msg: state.mode === 'multi' ? 'La partie est pleine (4 joueurs maximum en Multi).' : 'Salle complète : le format Duel se joue à 2 (choisis Multi pour jouer à 3 ou 4).' }); return; }
-          if (!S.addPlayer(state, pid, String(msg.name || 'Joueur').slice(0, 30))) { conn.send({ t: 'error', msg: 'La partie est pleine.' }); return; }
+          if (!S.addPlayer(state, pid, String(msg.name || 'Joueur').slice(0, 30), msg.color)) { conn.send({ t: 'error', msg: 'La partie est pleine.' }); return; }
           const old = conns.get(pid);
           if (old && old.conn !== conn) try { old.conn.close(); } catch (e) { /* ignore */ }
           conns.set(pid, { conn, sent: new Set() });
@@ -204,7 +204,7 @@
     function connect() {
       if (closed) return;
       conn = peer.connect(PREFIX + code, { reliable: true });
-      conn.on('open', () => { retry = 0; opts.onStatus('Connecté', 'ok'); conn.send({ t: 'hello', pid: opts.pid, name: opts.name, spectator: !!opts.spectator }); });
+      conn.on('open', () => { retry = 0; opts.onStatus('Connecté', 'ok'); conn.send({ t: 'hello', pid: opts.pid, name: opts.name, color: opts.color || '', spectator: !!opts.spectator }); });
       conn.on('data', (msg) => {
         if (!msg) return;
         if (msg.t === 'state') { if (msg.db) Object.assign(db, msg.db); opts.onState(msg.s, db); }

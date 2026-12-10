@@ -2,12 +2,12 @@
  "res": {
   "decks": 46,
   "cardsInDecks": 3388,
-  "okInDecks": 3364,
-  "pct": 99.3,
+  "okInDecks": 3370,
+  "pct": 99.5,
   "uniq": 1845,
-  "uniqOk": 1821,
-  "pctUniq": 98.7,
-  "issues": 33
+  "uniqOk": 1827,
+  "pctUniq": 99,
+  "issues": 25
  },
  "list": [
   {
@@ -23,13 +23,6 @@
    "cards": "Hydroelectric Specimen",
    "nCards": 1,
    "ex": "M [déclencheur] change the target of target instant or sorcery spell with a single target to CARDNAME"
-  },
-  {
-   "k": "M [déclencheur] CARDNAME deals X damage to each opponent, where X is the number of modified creatures you control other than CARDNAME",
-   "decks": 1,
-   "cards": "Thundering Raiju",
-   "nCards": 1,
-   "ex": "M [déclencheur] CARDNAME deals X damage to each opponent, where X is the number of modified creatures you control other than CARDNAME"
   },
   {
    "k": "O As CARDNAME enters, choose Jeskai or Temur. • Jeskai — Whenever N or more creatures you control deal combat damage to a player, draw a car",
@@ -88,32 +81,11 @@
    "ex": "M [déclencheur] it has vigilance and this ability"
   },
   {
-   "k": "M [déclencheur] choose target creature attacking you",
-   "decks": 1,
-   "cards": "Lulu, Stern Guardian",
-   "nCards": 1,
-   "ex": "M [déclencheur] choose target creature attacking you"
-  },
-  {
    "k": "T Whenever a creature you control without flying dies, return it to the battlefield under its owner's control with a flying counter on it.",
    "decks": 1,
    "cards": "Luminous Broodmoth",
    "nCards": 1,
    "ex": "T Whenever a creature you control without flying dies, return it to the battlefield under its owner's control with a flying counter on it."
-  },
-  {
-   "k": "M [déclencheur] put a number of +N/+N counters equal to CARDNAME's power on another target creature you control",
-   "decks": 1,
-   "cards": "Maester Seymour",
-   "nCards": 1,
-   "ex": "M [déclencheur] put a number of +1/+1 counters equal to CARDNAME's power on another target creature you control"
-  },
-  {
-   "k": "M [capacité] monstrosity N",
-   "decks": 1,
-   "cards": "Maester Seymour",
-   "nCards": 1,
-   "ex": "M [capacité] monstrosity 0"
   },
   {
    "k": "M [capacité] if an opponent controls more lands than you, you may put that card onto the battlefield tapped",
@@ -128,20 +100,6 @@
    "cards": "Scholar of New Horizons",
    "nCards": 1,
    "ex": "M [capacité] if you don't put the card onto the battlefield, put it into your hand"
-  },
-  {
-   "k": "M [déclencheur] put a +N/+N counter on that creature if its power is less than CARDNAME's power",
-   "decks": 1,
-   "cards": "Shelinda, Yevon Acolyte",
-   "nCards": 1,
-   "ex": "M [déclencheur] put a +1/+1 counter on that creature if its power is less than CARDNAME's power"
-  },
-  {
-   "k": "M [déclencheur] otherwise, put a +N/+N counter on CARDNAME",
-   "decks": 1,
-   "cards": "Shelinda, Yevon Acolyte",
-   "nCards": 1,
-   "ex": "M [déclencheur] otherwise, put a +1/+1 counter on CARDNAME"
   },
   {
    "k": "M [capacité] proliferate X times, where X is the number of nontoken creatures you control that entered this turn",
@@ -179,13 +137,6 @@
    "ex": "O You may pay {W} and tap four untapped creatures you control with flying rather than pay CARDNAME's mana cost."
   },
   {
-   "k": "M [déclencheur] investigate once for each opponent who has more cards in hand than you",
-   "decks": 1,
-   "cards": "Wojek Investigator",
-   "nCards": 1,
-   "ex": "M [déclencheur] investigate once for each opponent who has more cards in hand than you"
-  },
-  {
    "k": "M [déclencheur] tap X untapped Myr you control",
    "decks": 1,
    "cards": "Myr Battlesphere",
@@ -212,13 +163,6 @@
    "cards": "Dragonhawk, Fate's Tempest",
    "nCards": 1,
    "ex": "M [déclencheur] at the beginning of your next end step, CARDNAME deals 2 damage to each opponent for each of those cards that are still exiled"
-  },
-  {
-   "k": "M [déclencheur] untap all attacking creatures and after this phase, there is an additional combat phase",
-   "decks": 1,
-   "cards": "Hellkite Charger",
-   "nCards": 1,
-   "ex": "M [déclencheur] untap all attacking creatures and after this phase, there is an additional combat phase"
   },
   {
    "k": "M [déclencheur] pay any amount of {C}",

@@ -2,12 +2,12 @@
  "res": {
   "decks": 46,
   "cardsInDecks": 3388,
-  "okInDecks": 3364,
-  "pct": 99.3,
+  "okInDecks": 3370,
+  "pct": 99.5,
   "uniq": 1845,
-  "uniqOk": 1821,
-  "pctUniq": 98.7,
-  "issues": 33
+  "uniqOk": 1827,
+  "pctUniq": 99,
+  "issues": 25
  },
  "decks": [
   {
@@ -224,13 +224,6 @@
      ]
     },
     {
-     "name": "Thundering Raiju",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] CARDNAME deals X damage to each opponent, where X is the number of modified creatures you control other than CARDNAME"
-     ]
-    },
-    {
      "name": "Frostcliff Siege",
      "n": 1,
      "bad": [
@@ -275,25 +268,10 @@
      ]
     },
     {
-     "name": "Lulu, Stern Guardian",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] choose target creature attacking you"
-     ]
-    },
-    {
      "name": "Luminous Broodmoth",
      "n": 1,
      "bad": [
       "T Whenever a creature you control without flying dies, return it to the battlefield under its owner's control with a flying counter on it."
-     ]
-    },
-    {
-     "name": "Maester Seymour",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] put a number of +1/+1 counters equal to CARDNAME's power on another target creature you control",
-      "M [capacité] monstrosity 0"
      ]
     },
     {
@@ -302,14 +280,6 @@
      "bad": [
       "M [capacité] if an opponent controls more lands than you, you may put that card onto the battlefield tapped",
       "M [capacité] if you don't put the card onto the battlefield, put it into your hand"
-     ]
-    },
-    {
-     "name": "Shelinda, Yevon Acolyte",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] put a +1/+1 counter on that creature if its power is less than CARDNAME's power",
-      "M [déclencheur] otherwise, put a +1/+1 counter on CARDNAME"
      ]
     },
     {
@@ -346,13 +316,6 @@
      "bad": [
       "O You may pay {W} and tap four untapped creatures you control with flying rather than pay CARDNAME's mana cost."
      ]
-    },
-    {
-     "name": "Wojek Investigator",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] investigate once for each opponent who has more cards in hand than you"
-     ]
     }
    ]
   },
@@ -382,13 +345,6 @@
       "M [déclencheur] at the beginning of your next end step, CARDNAME deals 2 damage to each opponent for each of those cards that are still exiled",
       "M [déclencheur] exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater",
       "M [déclencheur] at the beginning of your next end step, CARDNAME deals 2 damage to each opponent for each of those cards that are still exiled"
-     ]
-    },
-    {
-     "name": "Hellkite Charger",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] untap all attacking creatures and after this phase, there is an additional combat phase"
      ]
     },
     {

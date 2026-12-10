@@ -25,13 +25,14 @@
   // l'ajout du champ retombent sur l'ancien calcul (2 joueurs et moins de 30 PV = duel).
   const modeOf = (s) => s.mode || ((s.order && s.order.length > 2) || (s.startLife >= 30) ? 'multi' : 'duel');
 
-  function addPlayer(s, pid, name) {
+  function addPlayer(s, pid, name, color) {
     const p = s.players[pid];
     if (p) { p.name = name || p.name; p.online = true; return true; }
     if (s.order.length >= 6) return false; // plafond de sécurité ; les limites Duel/Multi sont dans net.js
     s.order.push(pid);
     s.players[pid] = {
-      id: pid, name: name || 'Joueur', color: COLORS[(s.order.length - 1) % COLORS.length],
+      id: pid, name: name || 'Joueur',
+      color: (color && /^#[0-9a-f]{6}$/i.test(String(color))) ? String(color) : COLORS[(s.order.length - 1) % COLORS.length],
       life: s.startLife, poison: 0, cmdDmg: {}, deck: null, zones: emptyZones(),
       peek: [], searching: false, handRevealed: false, online: true, mulls: 0,
     };
