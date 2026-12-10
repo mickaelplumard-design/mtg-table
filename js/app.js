@@ -457,7 +457,9 @@
   $('#createBtn').onclick = () => startHost(null, null);
   function joinRoom(code, spectator) {
     // Rejoindre sa propre salle faisait planter : on refuse avant tout le reste
-    if (net && net.code && String(net.code).toUpperCase() === String(code || '').trim().toUpperCase()) { toast('C’est ta propre salle : tu en es déjà l’hôte.'); return; }
+    // Seul l'hôte de cette salle est renvoyé : un invité dont la connexion a échoué garde le code
+    // dans `net` et se voyait répondre « c'est ta propre salle » alors qu'il n'hébergeait rien.
+    if (net && net.isHost && net.code && String(net.code).toUpperCase() === String(code || '').trim().toUpperCase()) { toast('C’est ta propre salle : tu en es déjà l’hôte.'); return; }
     { // Salle annoncée à mon nom (autre onglet/appareil) : se connecter boucle sur « connexion à la salle »
       const meKey0 = pubKey(LS.get('mt.name', ''));
       const r0 = (lastRooms || []).find((x) => String(x.code || '').toUpperCase() === String(code || '').trim().toUpperCase());
@@ -477,7 +479,8 @@
       sessionStorage.setItem('mt.joined', '1');
       LS.set('mt.lastjoin', { code, pid: PID });
     }
-    // Déjà dans une salle (hôte ou joueur) : on la ferme proprement avant d'en rejoindre une autre
+    // Déjà dans une salle (hôte ou joueur) : on la ferme proprement avant d'en rejoindre une autre.
+    // C'est aussi ce qui permet de réessayer après une tentative restée en attente.
     if (net) { try { if (net.close) net.close(); } catch (e) { /* ignore */ } net = null; V = null; }
     clearInterval(roomsTimer);
     status(spectator ? 'Connexion en spectateur…' : 'Connexion à la partie…', 'warn');
@@ -621,7 +624,7 @@
       }
       return;
     }
-    const ownCode = (c) => !!(net && net.code && String(net.code).toUpperCase() === String(c || '').toUpperCase());
+    const ownCode = (c) => !!(net && net.isHost && net.code && String(net.code).toUpperCase() === String(c || '').toUpperCase());
     if (j) {
       if (ownCode(j.dataset.rjoin)) { toast('C’est ta propre salle : tu en es déjà l’hôte.'); return; } // rejoindre sa salle plantait
       // Salle que j'ai créée : on ne peut pas s'y connecter comme invité (c'est mon propre identifiant réseau).

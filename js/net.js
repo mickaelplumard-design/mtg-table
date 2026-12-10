@@ -297,11 +297,11 @@
     peer.on('open', connect);
     peer.on('error', (err) => {
       if (err.type === 'peer-unavailable') {
+        // La salle peut être annoncée avant d'être ouverte (l'hôte crée encore sa partie) : on continue
+        // d'attendre au lieu d'abandonner — l'invité entrait sinon dans une impasse (« ta propre salle »).
         retry++;
-        // Trois essais suffisent : au-delà, l'onglet de l'hôte n'existe plus (salle annoncée mais fermée).
-        if (retry > 3) { opts.onStatus('Cette salle n’a plus d’hôte : la partie est terminée ou l’onglet de l’hôte a été fermé.', 'err'); if (opts.onGone) opts.onGone(); return; }
-        opts.onStatus(retry > 1 ? "L'hôte est injoignable, nouvelle tentative…" : 'Connexion à la salle…', 'warn');
-        setTimeout(connect, 1200 * retry);
+        opts.onStatus(retry > 3 ? "En attente de l'hôte…" : 'Connexion à la salle…', 'warn');
+        setTimeout(connect, Math.min(5000, 1000 + 700 * retry));
       } else if (err.type === 'disconnected' || err.type === 'network' || err.type === 'server-error') {
         opts.onStatus('Problème de connexion, nouvelle tentative…', 'warn');
         setTimeout(() => { try { peer.reconnect(); } catch (e) { /* ignore */ } }, 2000);
