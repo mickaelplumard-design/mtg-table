@@ -1377,4 +1377,7 @@ html.touch #handCards .card { margin-right: 3px; }
 
 /* Les quatre boutons à confirmation gardent la même largeur quand leur libellé devient
    « Confirmer ? » : plus de rangée qui se décale sous le doigt entre les deux appuis. */
-#topbar [data-top="gForce"], #topbar [data-top="gAbandon"], #topbar [data-top="gLobby"], #topbar [data-top="gQuit"] { min-width: 94px; justify-content: center; }
+#topbar [data-top="gForce"], #topbar [data-top="gAbandon"], #topbar [data-top="gLobby"], #topbar [data-top="gQuit"] { min-width: 78px; justify-content: center; }
+@media (max-width: 1199px) {
+  #topbar [data-top="gForce"], #topbar [data-top="gAbandon"], #topbar [data-top="gLobby"], #topbar [data-top="gQuit"] { min-width: 50px; padding: 0 3px; }
+}

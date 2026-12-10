@@ -1317,7 +1317,10 @@
   const armAt = { abandon: 0, lobby: 0, quit: 0, force: 0 };
   const ARM_MS = 8000; // délai pour confirmer au doigt (5 s était trop court sur iPhone)
   const isArmed = (k) => armAt[k] && Date.now() - armAt[k] < ARM_MS;
-  const armLabel = (k, base) => (isArmed(k) ? 'Confirmer ?' : base);
+  // Libellé de confirmation : « Confirmer ? » quand la place le permet, « OK ? » sur écran étroit.
+  // Sa largeur est réservée par le CSS (min-width) pour que la rangée de boutons ne se décale pas entre les deux appuis.
+  const ARM_TXT = () => (window.innerWidth >= 1200 ? 'Confirmer ?' : 'OK ?');
+  const armLabel = (k, base) => (isArmed(k) ? ARM_TXT() : base);
   const CONFIRM_MSG = {
     abandon: 'Appuie encore pour abandonner : tu perds tout de suite, les autres continuent.',
     lobby: 'Appuie encore pour revenir au salon : la partie en cours sera perdue.',
@@ -1331,7 +1334,7 @@
     document.querySelectorAll('#topbar [data-top]').forEach((b) => {
       const k = ARM_TOP[b.dataset.top]; if (!k) return;
       // Libellé et classe seulement sur ce bouton (aucun réaffichage de l'écran sous le doigt)
-      if (isArmed(k)) { if (!b.dataset.orig) b.dataset.orig = b.innerHTML; b.classList.add('arm'); b.textContent = 'Confirmer ?'; }
+      if (isArmed(k)) { if (!b.dataset.orig) b.dataset.orig = b.innerHTML; b.classList.add('arm'); b.textContent = ARM_TXT(); }
       else if (b.dataset.orig) { b.innerHTML = b.dataset.orig; delete b.dataset.orig; b.classList.remove('arm'); }
       else b.classList.remove('arm');
     });
