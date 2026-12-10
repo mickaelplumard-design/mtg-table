@@ -195,6 +195,8 @@
         viewPid = opts.pid; broadcast();
       },
       localPids() { return state.order.filter((q) => locals.has(q)); },
+      // Vue pour un siège donné : permet à l'app de rafraîchir sans dépendre d'une diffusion
+      viewFor(pid) { return S.viewFor(state, state.players[pid] ? pid : opts.pid); },
       setView(pid) {
         if (!state.players[pid]) return 'absent';
         if (!locals.has(pid)) return 'pas_local';

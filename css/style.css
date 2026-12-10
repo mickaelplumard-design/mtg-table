@@ -183,7 +183,9 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 /* Ordinateur : le groupe d'actions est collé au bord droit. Tactile : premier bouton au bord gauche,
    dernier au bord droit (l'appui « Aller au combat » doit partir du même bord que les phases). */
 html:not(.touch) #topbar .tb-acts { margin-left: auto; justify-content: flex-end; }
-html.touch #topbar .tb-acts { margin-left: 0; flex: 1 1 100%; justify-content: space-between; }
+html.touch #topbar .tb-acts { margin-left: 0; flex: 1 1 100%; justify-content: flex-start; }
+/* Les icônes restent seules au bord droit ; les boutons d'action restent serrés à gauche */
+html.touch #topbar .tb-acts .top-icons { margin-left: auto; }
 /* Téléphone : un peu plus serré, sinon la dernière icône part seule à la ligne */
 /* iOS zoome la page quand on touche un champ de saisie en police < 16 px : c'est ce qui laissait l'écran
    agrandi et coupé après avoir saisi un code de salle. */
@@ -260,11 +262,11 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 #hud[hidden] { display: none; }
 /* Chaque moitié du bandeau prend la couleur de SON plateau (même teinte, même arrondi) */
 #hud .hudP { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow: hidden;
-  padding: 3px 10px; border-radius: 4px; font-size: 13px;
+  padding: 3px 10px; border-radius: 6px; font-size: 13px; /* même arrondi que les autres bulles */
   background: color-mix(in srgb, var(--pc) 11%, var(--panelf));
   border: 1.5px solid color-mix(in srgb, var(--pc) 55%, transparent); }
 /* Pendant SON tour : même liseré jaune épais que le cadre du plateau */
-#hud .hudP.act { box-shadow: inset 0 0 0 2px var(--accent); }
+#hud .hudP.act { border-color: var(--accent); } /* le liseré est la bordure elle-même, comme le plateau */
 #hud .hudP.mine { background: color-mix(in srgb, var(--pc) 16%, var(--panelf)); }
 .board.opp { --cw: 84px; } /* même taille que tes cartes, y compris les terrains */
 #opponents.many .board.opp { --cw: 76px; } /* plusieurs adversaires : léger retrait, jamais plus petit que ça */
@@ -645,7 +647,7 @@ body:has(#game:not([hidden])) #verTag { display: none; } /* en partie : la versi
 #roomsBox h4 { margin: 0 0 8px; display: flex; align-items: center; justify-content: space-between; }
 .rooms-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 260px; overflow: auto; }
 .rooms-list li { display: flex; align-items: center; gap: 8px; background: #0003; border-radius: 8px; padding: 8px 10px; font-size: 13px; flex-wrap: wrap; }
-.rooms-list li .grow { min-width: 0; overflow-wrap: anywhere; flex: 1 1 auto; }
+.rooms-list li .grow { min-width: 0; overflow-wrap: anywhere; flex: 1 1 0; } /* la ligne tient sur une seule ligne */
 .rooms-list li button { flex: 0 0 auto; }
 .rooms-list .ok { color: var(--ok); } .rooms-list .warn { color: var(--accent); }
 .spec-badge { background: #4f8fe633; border: 1px solid var(--accent2); color: #cfe0ff; border-radius: 999px; padding: 2px 10px; font-size: 12px; }

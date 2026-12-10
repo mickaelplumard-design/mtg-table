@@ -118,6 +118,7 @@
   // au retour dans l'appli, on compare avec la version en ligne (numéro ajouté par deploy.ps1) et on recharge si elle est plus récente.
   // En partie : pas de rechargement automatique, un bandeau « Mise à jour disponible » propose de recharger.
   let updLater = null;
+  let reloadOk = false; // rechargement demandé par nous : pas d'avertissement « quitter le site ? »
   // Avant un rechargement (mise à jour), on ne revient au salon que si on y était déjà.
   function keepPlace() {
     try {
@@ -129,7 +130,7 @@
     if (updLater === v || document.getElementById('updBar')) return;
     const b = document.createElement('div'); b.id = 'updBar'; b.setAttribute('role', 'status');
     b.innerHTML = '<span>🔄 Mise à jour disponible.</span><button type="button" class="small primary" data-upd-go>Recharger</button><button type="button" class="small ghost" data-upd-later>Plus tard</button>';
-    b.querySelector('[data-upd-go]').onclick = () => { keepPlace(); location.replace(location.pathname + '?v=' + v); };
+    b.querySelector('[data-upd-go]').onclick = () => { keepPlace(); reloadOk = true; location.replace(location.pathname + '?v=' + v); };
     b.querySelector('[data-upd-later]').onclick = () => { updLater = v; b.remove(); };
     document.body.appendChild(b);
   }
@@ -494,7 +495,11 @@
       const where = paused ? `Tour ${st.turn ? st.turn.n : 1}` : 'Salon';
       // Suis-je joueur de cette partie ? (l'hôte qui reprend sa partie joue, il n'est pas spectateur)
       const meKey = pubKey(LS.get('mt.name', ''));
-      const cannotPlay = paused && !st.order.some((q) => st.players[q] && pubKey(st.players[q].name) === meKey);
+      const cannotPlay = paused && !!meKey && !st.order.some((q) => {
+        const p = st.players[q]; if (!p || !p.name) return false;
+        const n = String(p.name);
+        return pubKey(n) === meKey || pubKey(n.replace(/\s*\([^)]*\)\s*$/, '')) === meKey;
+      });
       const cols = {}; st.order.forEach((q) => { const p = st.players[q]; if (p && p.name) cols[p.name] = p.color || ''; });
       return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="muted">${where}</span>
         <span class="muted">· ${plTxt(names, host, cols)} · ${ago(g.t)}</span></span>
@@ -764,7 +769,12 @@
     try {
       if (!net || !V || !V.players[pid]) { toast('Changement de joueur impossible ici.'); return; }
       const why = net.setView(pid);
-      if (why === 'ok') { setPid(pid); renderGame(); toast('Vue : ' + (V.players[pid].name || '?')); }
+      if (why === 'ok') {
+        setPid(pid);
+        if (net.viewFor) onState(net.viewFor(pid), DB); // la vue du siège choisi, sans attendre une diffusion
+        renderGame();
+        toast('Vue : ' + (V.players[pid].name || '?'));
+      }
       else toast('Vue : ' + (V.players[pid].name || '?') + ' — refusé (' + why + ')');
     } catch (err) { toast('Changement de joueur : ' + err.message); }
   }
@@ -1257,7 +1267,7 @@
   function confirmStep(k, fn) {
     if (isArmed(k)) { armAt[k] = 0; fn(); return; }
     armAt[k] = Date.now();
-    toast(CONFIRM_MSG[k] || 'Appuie encore pour confirmer.');
+    // Pas de message : le bouton lui-même change de libellé et de couleur
     if (V && V.phase === 'game') renderGame();
     setTimeout(() => { if (armAt[k] && Date.now() - armAt[k] >= 5000) { armAt[k] = 0; if (V && V.phase === 'game') renderGame(); } }, 5100);
   }
@@ -4367,5 +4377,5 @@
     else if (k === 't' && hoverId) act({ type: 'tap', id: hoverId });
     else if (e.key === ' ') { e.preventDefault(); primaryAction(); }
   });
-  window.addEventListener('beforeunload', (e) => { if (net && V && V.phase === 'game') { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', (e) => { if (reloadOk) return; if (net && V && V.phase === 'game') { e.preventDefault(); e.returnValue = ''; } });
 })();
