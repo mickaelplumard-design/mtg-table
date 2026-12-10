@@ -788,6 +788,7 @@
         if (net.viewFor) onState(net.viewFor(pid), DB); // la vue du siège choisi, sans attendre une diffusion
         renderGame();
       }
+      else if (why === 'pas_local') toast('Ce siège est joué sur un autre appareil : sa main reste cachée.');
       else toast('Changement de vue impossible (' + why + ').');
     } catch (err) { toast('Changement de joueur : ' + err.message); }
   }
@@ -1865,6 +1866,14 @@
     { const mb = document.querySelector('.board.me'); const ob = document.querySelector('.board.opp > .bhead');
       if (mb && ob && ob.parentElement !== mb) { ob.classList.add('oppband'); mb.appendChild(ob); } }
     fitZones(); fitBoards();
+    bindSeats();
+  }
+  // Les boutons de siège reçoivent leur gestionnaire en direct : la délégation du bandeau ne les atteint
+  // pas toujours (sur iPhone l'appui part en pointerup, et le clic qui suit est parfois avalé).
+  function bindSeats() {
+    document.querySelectorAll('#topbar [data-seat]').forEach((el) => {
+      el.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); soloSwitch(el.dataset.seat); };
+    });
   }
   // Trois rangées (créatures / autres / terrains) doivent tenir dans la hauteur du plateau : sur un écran
   // bas, la dernière rangée sortait par le bas et les rangées se chevauchaient. On réduit la taille des
