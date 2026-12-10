@@ -404,6 +404,9 @@
     // Déjà dans une salle : on la referme avant d'en ouvrir/reprendre une autre
     if (net) { try { if (net.close) net.close(); } catch (e) { /* ignore */ } net = null; V = null; }
     if (prev) setPid(state.hostPid);
+    // Reprise : on reprend ma couleur ACTUELLE (le pseudo peut être le même, la couleur non)
+    const myCol = colorMemo(name) || LS.get('mt.accent', '') || '';
+    if (prev && myCol && prev.color !== myCol) prev.color = myCol;
     if (!code) code = MT.Net.genCode(new Set([...lastRooms.map((r) => r.code), ...MT.Net.savedGames().map((g) => g.code)])); // mot pas déjà pris
     net = MT.Net.host({ code, state, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', onState, onStatus: status });
     history.replaceState(null, '', location.pathname);
@@ -1836,7 +1839,7 @@
       });
       let msg = esc(localize(frAbil(l.msg))).replace(/§(\d+)/g, (_, n) => { const k = l.refs[+n]; return `<span class="cref" data-key="${esc(k)}">${esc(cname(k))}</span>`; });
       if (l.kind === 'chat') { const p = V.players[l.pid]; msg = `<b style="color:${p ? p.color : '#fff'}">${esc(p ? p.name : '?')}</b> : ${msg}`; }
-      else if (l.kind !== 'sys') msg = colorPlayerNames(msg);
+      else msg = colorPlayerNames(msg); // y compris les lignes système : le pseudo garde sa couleur
       return `<div class="l ${l.kind}">${msg}</div>`;
     }).join('');
     if (atBottom) el.scrollTop = el.scrollHeight;

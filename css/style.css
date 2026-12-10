@@ -195,7 +195,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; } /* pas de barre de def
 #preview .pname { font-weight: 600; margin: 6px 0 2px; }
 #log { flex: 1; overflow: auto; padding: 8px 10px; font-size: 12.5px; display: flex; flex-direction: column; gap: 3px; }
 #log .l { color: #c9d0d8; }
-#log .l.sys, #log .l.turn { color: var(--accent); }
+#log .l.sys { color: #9aa4b2; } /* messages du moteur : neutres (les pseudos, eux, sont colorés) */
+#log .l.turn { color: var(--accent); }
 #log .l.turn { text-align: center; margin: 4px 0; }
 #log .l.chat { color: #fff; }
 #log .l.chat b { color: var(--pc, #fff); }
