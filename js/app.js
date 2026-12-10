@@ -4696,9 +4696,9 @@
           <span class="psym">${manaTxt(x.syms.map((y) => y.split('').map((ch) => '{' + ch + '}').join('')).join(''))}</span></button>`;
       };
       box.innerHTML = `<div class="mh"><h3>💧 Payer : ${esc(cname(c.key))} <span class="muted">${manaTxt(d.cost || '')}</span></h3><button data-close class="primary">Annuler</button></div>
-        <div class="mb"><p class="muted" style="margin-top:0">Choisis les sources à engager. Le coût final (réductions comprises) est calculé par le jeu : tout ce qui est coché peut être utilisé, rien d’autre ne le sera. Décoche un terrain pour le garder dégagé.</p>
+        <div class="mb paymb"><p class="muted paynote" style="margin-top:0">Choisis les sources à engager. Le coût final (réductions comprises) est calculé par le jeu : tout ce qui est coché peut être utilisé, rien d’autre ne le sera. Décoche un terrain pour le garder dégagé.</p>
         <div class="paygrid">${srcs.map(chip).join('')}</div>
-        <div class="row" style="justify-content:space-between;margin-top:10px">
+        <div class="row paybar">
           <button class="small ghost" data-payall>Tout cocher / décocher</button>
           <span><button class="small ghost" data-payauto title="Laisser le jeu choisir (comme avant)">Automatique</button>
           <button class="primary" data-paygo>Payer et lancer</button></span></div></div>`;
