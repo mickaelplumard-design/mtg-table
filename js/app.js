@@ -20,7 +20,7 @@
   const setPid = (id) => { PID = id; sessionStorage.setItem('mt.pid', id); };
 
   let net = null, V = null, DB = {}, modal = null, hoverId = null, lastLogSeq = -1, autoDeckSent = false, artsSent = false;
-  MT.Lib.load().then(() => { try { renderDeckList(); } catch (e) { /* écran pas prêt */ } MT.Community.watch(); MT.Community.sync().then(() => { prefetchDecks(); }); setInterval(() => MT.Community.sync(), 5 * 60000); forgeAll(); try { MT.Deck.synchroniserBase(); } catch (e) { /* base indisponible : Scryfall prend le relais */ } });
+  MT.Lib.load().then(() => { try { loadArtsCloud(); renderDeckList(); } catch (e) { /* écran pas prêt */ } MT.Community.watch(); MT.Community.sync().then(() => { prefetchDecks(); }); setInterval(() => MT.Community.sync(), 5 * 60000); forgeAll(); try { MT.Deck.synchroniserBase(); } catch (e) { /* base indisponible : Scryfall prend le relais */ } });
   // Tous les decks du site sont complétés en arrière-plan dès l'arrivée : un clic dans la bibliothèque est instantané.
   let prefetching = false;
   async function prefetchDecks() {
@@ -165,7 +165,7 @@
     }
   }
   checkUpdate();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUpdate(); loadArtsCloud(true); } });
   document.addEventListener('pageshow', (e) => { if (e.persisted) checkUpdate(); });
   // Le numéro de version est cliquable : vérification à la demande, avec une réponse visible
   {
@@ -1227,7 +1227,7 @@
       const cmdTxt = cmds.length ? '' : (d.count >= 90 || (V && V.cmdMode) ? ' · <span class="warn">⚠ pas de commandant</span>' : '');
       const cmdE = (d.cards || []).find((e) => e.cmd);
       const cmdC = cmdE ? ((d.db || {})[cmdE.key] || {}) : {};
-      const art = cmdC.img || '';
+      const art = ((artCloud(cmdE && cmdE.key) || (LS.get('mt.arts', {}) || {})[cmdE && cmdE.key] || cmdC).img) || '';
       const cmdName = cmdC.nameFr || cmdC.name || '';
       const thumb = `<button type="button" class="dcmd${art ? '' : ' none'}${d.id === sel ? ' on' : ''}" data-deck="${esc(d.id)}"
         title="">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</button>`;
@@ -1551,7 +1551,41 @@
     }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
   } catch (e) { /* navigateur ancien : on reste avec les bulles */ }
   // ---------- Rendu des cartes ----------
-  const artOf = (pid, key) => { const p = V && V.players[pid]; return (p && p.arts && p.arts[key]) || null; };
+  // Illustrations choisies, communes au site : une illustration retenue pour une carte vaut pour tout le
+  // monde — pas seulement le temps d'une partie, pas seulement dans le navigateur qui l'a choisie.
+  let XART = LS.get('mt.artCloud', {}) || {};
+  const artCloud = (key) => (key && XART[key]) || null;
+  // Pastilles de deck du même commandant : elles suivent tout de suite le nouveau choix
+  function refreshDeckArt(key, img) {
+    if (!key || !img) return;
+    document.querySelectorAll('#deckList li[data-deck]').forEach((li) => {
+      const dk = MT.Lib && MT.Lib.get ? MT.Lib.get(li.dataset.deck) : null;
+      const c = dk && (dk.cards || []).find((e) => e.cmd);
+      if (!c || c.key !== key) return;
+      const im = li.querySelector('.dcmd img');
+      if (im) im.src = img; else { const b = li.querySelector('.dcmd'); if (b) { b.classList.remove('none'); b.innerHTML = `<img src="${esc(img)}" alt="" loading="lazy">`; } }
+    });
+  }
+  function pushArt(key, img, imgBack) {
+    if (!key) return;
+    if (img) XART[key] = { img, imgBack: imgBack || null }; else delete XART[key];
+    LS.set('mt.artCloud', XART);
+    refreshDeckArt(key, img);
+    try {
+      fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, img: img || '', imgBack: imgBack || '' }) }).catch(() => {});
+    } catch (e) { /* serveur injoignable : le choix reste local */ }
+  }
+  let artCloudAt = 0;
+  function loadArtsCloud(force) {
+    if (!force && Date.now() - artCloudAt < 60000) return;
+    artCloudAt = Date.now();
+    try {
+      fetch('/api/arts').then((r) => r.json()).then((j) => {
+        if (j && j.ok && j.arts) { XART = Object.assign({}, XART, j.arts); LS.set('mt.artCloud', XART); }
+      }).catch(() => {});
+    } catch (e) { /* vieux serveur : on garde le cache local */ }
+  }
+  const artOf = (pid, key) => { const p = V && V.players[pid]; return (p && p.arts && p.arts[key]) || artCloud(key) || null; };
   // ---------- Modification d'un de ses decks (fenêtre « Deck ») ----------
   function deckEditSave(patch) {
     if (!modal || modal.type !== 'deckView') return;
@@ -3449,7 +3483,7 @@
     const zc0 = V && V.cards && V.cards[card.dataset.id];
     const zcp = zc0 && zc0.copyOf && DB[zc0.copyOf] ? zc0.copyOf : null;
     const img = zcp ? (((artOf(zc0.owner, zcp) || {}).img) || DB[zcp].img || '')
-      : card.classList.contains('sitem') || card.classList.contains('cref') ? ((LS.get('mt.arts', {})[card.dataset.key] || {}).img || (DB[card.dataset.key] || {}).img) : (zoomImg(card) || (zc0 ? tokArt(zc0, DB[zc0.key]) : ''));
+      : card.classList.contains('sitem') || card.classList.contains('cref') ? ((artCloud(card.dataset.key) || LS.get('mt.arts', {})[card.dataset.key] || {}).img || (DB[card.dataset.key] || {}).img) : (zoomImg(card) || (zc0 ? tokArt(zc0, DB[zc0.key]) : ''));
     let html = img ? `<img src="${esc(img)}" alt="">` : '';
     if (img) { // carte sans version française : traduction automatique par-dessus le texte anglais (bouton FR / EN dans l'aperçu)
       const c = V && V.cards[card.dataset.id]; const d = DB[card.dataset.key || (c && c.key)];
@@ -3485,7 +3519,7 @@
           const arts0 = LS.get('mt.arts', {});
           const many = att.length > 1;
           copyHtml = `<div class="muted">${many ? '⚔ Équipements / auras' : '⚔ Équipement / aura'}</div><div class="zatt">` + att.map((o) => {
-            const d0 = DB[o.key] || {}; const a0 = arts0[o.key] || {}; const im = a0.img || d0.img || '';
+            const d0 = DB[o.key] || {}; const a0 = arts0[o.key] || artCloud(o.key) || {}; const im = a0.img || d0.img || '';
             return (im ? `<img src="${esc(im)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(cname(o.key))}</div></div>`);
           }).join('') + `</div>`;
         }
@@ -3669,6 +3703,7 @@
     if (p.def) { delete arts[key]; if (net) act({ type: 'setArt', key, img: null }); }
     else { arts[key] = { img: p.img, imgBack: p.imgBack }; if (net) act({ type: 'setArt', key, img: p.img, imgBack: p.imgBack }); }
     LS.set('mt.arts', arts);
+    pushArt(key, p.def ? '' : p.img, p.def ? '' : p.imgBack); // le choix vaut pour tout le site
     if (imgEl && p.img) imgEl.src = p.img;
     if (zoomFor.dataset.zimg != null && p.img) zoomFor.dataset.zimg = p.img;
     toast(`Illustration ${i + 1} / ${all.length}${p.set ? ' · ' + p.set + ' ' + (p.year || '') : ''}`);
@@ -4386,7 +4421,7 @@
       const i = +a.dataset.art; const arts = LS.get('mt.arts', {});
       if (i < 0) { delete arts[modal.key]; act({ type: 'setArt', key: modal.key, img: null }); }
       else { const p = modal.list[i]; arts[modal.key] = { img: p.img, imgBack: p.imgBack }; act({ type: 'setArt', key: modal.key, img: p.img, imgBack: p.imgBack }); }
-      LS.set('mt.arts', arts); const back = modal.back; closeModal(); if (back) openModal(back); return;
+      LS.set('mt.arts', arts); pushArt(modal.key, i < 0 ? '' : (modal.list[i] || {}).img, i < 0 ? '' : (modal.list[i] || {}).imgBack); const back = modal.back; closeModal(); if (back) openModal(back); return;
     }
     if (modal && modal.type === 'deckView') {
       if (e.target.closest('[data-dvgaps]')) {

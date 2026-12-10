@@ -67,6 +67,14 @@ db.exec(`
     json       TEXT    NOT NULL,
     updated_at INTEGER NOT NULL
   );
+  -- Illustrations choisies : une carte garde l'illustration retenue par un joueur, pour tout le monde.
+  CREATE TABLE IF NOT EXISTS arts (
+    key    TEXT PRIMARY KEY,
+    img    TEXT NOT NULL,
+    img_back TEXT,
+    auteur TEXT,
+    at     INTEGER NOT NULL
+  );
   -- Identite legere : le pseudo et la couleur choisis, retenus derriere un cookie.
   -- Aucun mot de passe : ce n'est pas un compte, c'est un signet pour se reconnaitre.
   CREATE TABLE IF NOT EXISTS users (
@@ -106,6 +114,14 @@ const putDeck = db.prepare(`INSERT INTO decks (id, author, v, deleted, json, upd
   WHERE excluded.v > decks.v AND lower(trim(excluded.author)) = lower(trim(decks.author))`);
 const listDecks = db.prepare('SELECT json FROM decks ORDER BY updated_at DESC LIMIT 2000');
 const CODE_OK = /^[A-Z0-9]{4,8}$/;
+
+// Illustrations : uniquement des images de cartes Scryfall (le site est public, rien d'autre n'entre en base)
+const ART_OK = /^https:\/\/cards\.scryfall\.io\/[a-z0-9/_.-]+\.(jpg|jpeg|png|webp)(\?\d+)?$/i;
+const putArt = db.prepare(`INSERT INTO arts (key, img, img_back, auteur, at) VALUES (?, ?, ?, ?, ?)
+  ON CONFLICT(key) DO UPDATE SET img = excluded.img, img_back = excluded.img_back,
+    auteur = excluded.auteur, at = excluded.at`);
+const listArts = db.prepare('SELECT key, img, img_back, at FROM arts ORDER BY at DESC LIMIT 20000');
+const delArt = db.prepare('DELETE FROM arts WHERE key = ?');
 
 const putUser = db.prepare(`INSERT INTO users (uid, name, color, created_at, seen_at) VALUES (?, ?, ?, ?, ?)
   ON CONFLICT(uid) DO UPDATE SET name = excluded.name, color = excluded.color, seen_at = excluded.seen_at`);
@@ -401,6 +417,27 @@ if (req.method === 'GET' && url.pathname === '/api/base') {
     const out = [];
     for (const r of listDecks.all()) { try { out.push(JSON.parse(r.json)); } catch (e) { /* ligne illisible : ignoree */ } }
     return envoyer(res, 200, { ok: true, decks: out });
+  }
+
+  // ---- Illustrations choisies : le choix d'un joueur vaut pour tout le monde ----
+  if (req.method === 'GET' && url.pathname === '/api/arts') {
+    const arts = {};
+    for (const r of listArts.all()) arts[r.key] = { img: r.img, imgBack: r.img_back || null, at: r.at };
+    return envoyer(res, 200, { ok: true, arts });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/arts') {
+    let b; try { b = JSON.parse(await corps(req, 8 * 1024)); } catch (e) { return refus(res, e); }
+    const key = champ(b && b.key, 120);
+    if (key.length < 3) return envoyer(res, 400, { ok: false, err: 'carte manquante' });
+    const img = String((b && b.img) || '').trim();
+    // Illustration retirée (retour à celle de la carte) : la ligne disparaît
+    if (!img) { delArt.run(key); return envoyer(res, 200, { ok: true, deleted: true }); }
+    if (!ART_OK.test(img) || img.length > 400) return envoyer(res, 400, { ok: false, err: 'illustration refusée' });
+    const back = String((b && b.imgBack) || '').trim();
+    if (back && (!ART_OK.test(back) || back.length > 400)) return envoyer(res, 400, { ok: false, err: 'illustration refusée' });
+    putArt.run(key, img, back || null, quiParle(req).nom || null, Date.now());
+    return envoyer(res, 200, { ok: true });
   }
 
   // ---- Signalements (remplace les formulaires Google) ----
