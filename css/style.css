@@ -1375,3 +1375,15 @@ html.touch #handBar { flex-direction: column; align-items: stretch; gap: 2px; --
   html.touch #handCards { padding: 2px; touch-action: pan-x; overscroll-behavior-x: contain; }
   html.touch #handCards .card { margin-right: 3px; }
 }
+
+/* Les cartes de la main n'autorisaient que le pincement (`touch-action: pinch-zoom` dans .card) :
+   un glissement horizontal sur une carte ne faisait donc pas défiler la main — il fallait viser le vide. */
+html.touch #handCards .card { touch-action: pan-x; }
+
+/* Vignette agrandie : on doit pouvoir faire défiler verticalement (commandant à deux faces, partner) */
+#zoom.touch.haskw, #zoom.touch.wide { touch-action: pan-y; overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 719px) {
+  #zoom.touch:has(img.zback) { display: flex; flex-direction: column; align-items: center; gap: 8px;
+    max-height: calc(100vh - 20px); overflow-y: auto; touch-action: pan-y; }
+  #zoom.touch:has(img.zback) img { width: auto; max-width: 100%; max-height: calc((100vh - 40px) / 2); }
+}
