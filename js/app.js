@@ -133,7 +133,8 @@
     b.querySelector('[data-upd-later]').onclick = () => { updLater = v; b.remove(); };
     document.body.appendChild(b);
   }
-  async function checkUpdate() {
+  async function checkUpdate(manual) {
+    const say = (msg) => { if (manual) toast(msg); };
     if (location.hostname === 'localhost') return;
     const VER = /v=([0-9A-Za-z._-]+)/; // format AAAA.MM.JJ-NNN : comparable comme du texte
     const cur = ((document.querySelector('script[src*="js/app.js"]') || {}).src || '').match(VER);
@@ -141,15 +142,25 @@
     try {
       const html = await (await fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' })).text();
       const m = html.match(/js\/app\.js\?v=([0-9A-Za-z._-]+)/);
-      if (!m || !(m[1] > cur[1])) return;
-      if (V && V.phase === 'game') { updBanner(m[1]); return; }
-      // adresse différente (?v=…) : contourne le cache de l'iPhone ; une seule tentative par version
-      if (sessionStorage.getItem('mt.upd') !== m[1]) { sessionStorage.setItem('mt.upd', m[1]); keepPlace(); location.replace(location.pathname + '?v=' + m[1]); }
-      else updBanner(m[1]);
-    } catch (e) { /* hors ligne : on garde la version actuelle */ }
+      if (!m) return say('Réponse inattendue en vérifiant la version.');
+      if (!(m[1] > cur[1])) return say('À jour (v' + String(cur[1]).split('-').pop() + ').');
+      say('Mise à jour trouvée : v' + String(m[1]).split('-').pop() + '.');
+      // Toujours par le bandeau : l'utilisateur décide quand recharger (un rechargement silencieux passait inaperçu)
+      try { sessionStorage.setItem('mt.upd', m[1]); } catch (e) { /* ignore */ }
+      keepPlace(); updBanner(m[1]);
+    } catch (e) { say('Vérification impossible (hors ligne ?).'); }
   }
   checkUpdate();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+  document.addEventListener('pageshow', (e) => { if (e.persisted) checkUpdate(); });
+  // Le numéro de version est cliquable : vérification à la demande, avec une réponse visible
+  {
+    const rv = document.getElementById('roomVer');
+    if (rv) {
+      rv.style.cursor = 'pointer'; rv.title = 'Vérifier les mises à jour';
+      rv.addEventListener('click', () => checkUpdate(true));
+    }
+  }
   setInterval(() => { if (!document.hidden) checkUpdate(); }, 5 * 60 * 1000);
   let manualNext = false;
   // Maj enfoncée pendant une action : elle passe outre les règles (correction manuelle, signalée à tous), sans message d'erreur.

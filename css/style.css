@@ -186,7 +186,8 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 /* Téléphone : un peu plus serré, sinon la dernière icône part seule à la ligne */
 /* iOS zoome la page quand on touche un champ de saisie en police < 16 px : c'est ce qui laissait l'écran
    agrandi et coupé après avoir saisi un code de salle. */
-html.touch input:not([type=checkbox]):not([type=radio]):not([type=range]), html.touch select, html.touch textarea { font-size: 16px; }
+/* !important : les règles par identifiant (#home input…) l'emportaient, et iOS zoomait quand même la page */
+html.touch input:not([type=checkbox]):not([type=radio]):not([type=range]), html.touch select, html.touch textarea { font-size: 16px !important; min-width: 0; }
 /* Deux appuis rapprochés doivent compter comme deux clics (sinon iOS les prend pour un double-tap zoom) */
 html.touch button, html.touch .chip { touch-action: manipulation; }
 html.touch #topbar { gap: 6px; }
@@ -479,7 +480,8 @@ html.touch #gamebody .board { margin: 3px 6px; }
 #handCards::-webkit-scrollbar-thumb { background: #4a5568; border-radius: 6px; }
 #handCards::-webkit-scrollbar-thumb:hover { background: #5c6b82; }
 #handCards .card { position: relative; flex: none; margin-right: 4px; transition: transform .1s, margin .1s; }
-#handCards .card:hover { transform: translateY(-10px); z-index: 5; margin-right: 2px; }
+/* Sur tactile, iOS laisse l'élément appuyé en :hover : une carte restait soulevée après un appui ailleurs */
+html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index: 5; margin-right: 2px; }
 .opp-hand { display: inline-flex; gap: 2px; }
 .opp-hand .mini { width: 12px; height: 17px; border-radius: 2px; background: #3c2a6b; border: 1px solid #c3802f88; }
 
