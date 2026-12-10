@@ -118,11 +118,18 @@
   // au retour dans l'appli, on compare avec la version en ligne (numéro ajouté par deploy.ps1) et on recharge si elle est plus récente.
   // En partie : pas de rechargement automatique, un bandeau « Mise à jour disponible » propose de recharger.
   let updLater = null;
+  // Avant un rechargement (mise à jour), on ne revient au salon que si on y était déjà.
+  function keepPlace() {
+    try {
+      const inRoom = !!net || !document.getElementById('room').hidden;
+      if (inRoom) sessionStorage.setItem('mt.backToRoom', '1'); else sessionStorage.removeItem('mt.backToRoom');
+    } catch (e) { /* ignore */ }
+  }
   function updBanner(v) {
     if (updLater === v || document.getElementById('updBar')) return;
     const b = document.createElement('div'); b.id = 'updBar'; b.setAttribute('role', 'status');
     b.innerHTML = '<span>🔄 Mise à jour disponible.</span><button type="button" class="small primary" data-upd-go>Recharger</button><button type="button" class="small ghost" data-upd-later>Plus tard</button>';
-    b.querySelector('[data-upd-go]').onclick = () => { try { sessionStorage.setItem('mt.backToRoom', '1'); } catch (e) { /* ignore */ } location.replace(location.pathname + '?v=' + v); };
+    b.querySelector('[data-upd-go]').onclick = () => { keepPlace(); location.replace(location.pathname + '?v=' + v); };
     b.querySelector('[data-upd-later]').onclick = () => { updLater = v; b.remove(); };
     document.body.appendChild(b);
   }
@@ -137,7 +144,7 @@
       if (!m || !(m[1] > cur[1])) return;
       if (V && V.phase === 'game') { updBanner(m[1]); return; }
       // adresse différente (?v=…) : contourne le cache de l'iPhone ; une seule tentative par version
-      if (sessionStorage.getItem('mt.upd') !== m[1]) { sessionStorage.setItem('mt.upd', m[1]); try { sessionStorage.setItem('mt.backToRoom', '1'); } catch (e) { /* ignore */ } location.replace(location.pathname + '?v=' + m[1]); }
+      if (sessionStorage.getItem('mt.upd') !== m[1]) { sessionStorage.setItem('mt.upd', m[1]); keepPlace(); location.replace(location.pathname + '?v=' + m[1]); }
       else updBanner(m[1]);
     } catch (e) { /* hors ligne : on garde la version actuelle */ }
   }
@@ -1231,6 +1238,30 @@
     if (V && V.phase === 'game') renderGame();
     setTimeout(() => { if (armAt[k] && Date.now() - armAt[k] >= 5000) { armAt[k] = 0; if (V && V.phase === 'game') renderGame(); } }, 5100);
   }
+  // Ces quatre boutons demandent une confirmation sur place. Sur iPhone, le clic qui suit un
+  // réaffichage n'arrive pas toujours : on traite donc aussi le doigt (pointerup), et le clic
+  // est ignoré quand il l'a déjà été.
+  let tapHandledAt = 0;
+  function topConfirm(top) {
+    if (top === 'gAbandon') return confirmStep('abandon', () => act({ type: 'concede' }));
+    if (top === 'gLobby') return confirmStep('lobby', () => act({ type: 'toLobby' }));
+    if (top === 'gQuit') return confirmStep('quit', () => leave(true));
+    if (top === 'gForce') {
+      if (manualNext) { manualNext = false; toast('Forçage désarmé.'); renderGame(); return; }
+      return confirmStep('force', () => { manualNext = true; toast('Forçage armé : les prochaines actions passeront outre les règles. Appuie sur « ⚡ Forcé » pour arrêter.'); renderGame(); });
+    }
+  }
+  let tapFrom = null;
+  document.addEventListener('pointerdown', (e) => { tapFrom = e.pointerType === 'touch' ? { x: e.clientX, y: e.clientY } : null; }, true);
+  document.addEventListener('pointerup', (e) => {
+    const f = tapFrom; tapFrom = null;
+    if (!f) return; // souris : le clic suffit
+    if (Math.hypot(e.clientX - f.x, e.clientY - f.y) > 12) return; // c'était un glissement
+    const b = e.target.closest && e.target.closest('button[data-top]');
+    if (!b || !['gAbandon', 'gLobby', 'gQuit', 'gForce'].includes(b.dataset.top)) return;
+    tapHandledAt = Date.now();
+    topConfirm(b.dataset.top);
+  }, true);
   function copyLink() {
     const l = inviteLink();
     (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Lien copié : ' + l), () => prompt('Copie ce lien :', l));
@@ -3527,12 +3558,9 @@
       case 'restartNo': act({ type: 'restartAnswer', yes: false }); break;
       case 'lobby': act({ type: 'toLobby' }); break;
       case 'quit': leave(); break;
-      case 'gAbandon': confirmStep('abandon', () => act({ type: 'concede' })); break;
-      case 'gLobby': confirmStep('lobby', () => act({ type: 'toLobby' })); break;
-      case 'gQuit': confirmStep('quit', () => leave(true)); break;
-      case 'gForce':
-        if (manualNext) { manualNext = false; toast('Forçage désarmé.'); renderGame(); break; } // reste armé jusqu'au prochain appui
-        confirmStep('force', () => { manualNext = true; toast('Forçage armé : les prochaines actions passeront outre les règles. Appuie sur « ⚡ Forcé » pour arrêter.'); renderGame(); });
+      case 'gAbandon': case 'gLobby': case 'gQuit': case 'gForce':
+        // Sur iPhone l'appui a déjà été traité par pointerup ; on n'exécute pas deux fois
+        if (Date.now() - tapHandledAt > 1200) topConfirm(b.dataset.top);
         break;
       case 'lobby': if (confirm('Retourner au salon (pour changer de deck) ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); break;
       case 'help': openModal({ type: 'help', static: true }); break;
