@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2922,
+  "okInDecks": 2923,
   "pct": 99.7,
   "uniq": 1609,
-  "uniqOk": 1599,
+  "uniqOk": 1600,
   "pctUniq": 99.4,
-  "issues": 18
+  "issues": 17
  },
  "list": [
   {
@@ -128,13 +128,6 @@
    "cards": "Panoptic Projektor",
    "nCards": 1,
    "ex": "O If turning a face-down permanent face up causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
-  },
-  {
-   "k": "O Equipped creature gets +N/+N, has \"Whenever you cast a noncreature spell, CARDNAME deals N damage to each opponent,\" and is a Wizard in ad",
-   "decks": 1,
-   "cards": "Black Mage's Rod",
-   "nCards": 1,
-   "ex": "O Equipped creature gets +1/+0, has \"Whenever you cast a noncreature spell, CARDNAME deals 1 damage to each opponent,\" and is a Wizard in addition to its other types."
   }
  ]
 }

@@ -1208,7 +1208,7 @@
         out.push({ scope: 'self', costLessTgtCreature: +m[1] }); // Killian, Ink Duelist
       } else if ((m = l.match(/^Spells your opponents cast that target one or more commanders you control cost \{(\d+)\} more to cast\.?$/i))) {
         out.push({ scope: 'self', taxCmdr: +m[1] }); // Esior, Wardwing Familiar
-      } else if ((m = l.match(/^Equipped creature gets \+(\d+)\/\+(\d+), has "([^"]+)", and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
+      } else if ((m = l.match(/^Equipped creature gets \+(\d+)\/\+(\d+), has "([^"]+)",? and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
         out.push({ scope: 'att', p: +m[1], t: +m[2], kw: [], grantTxt: m[3], addType: m[4] }); // Black Mage's Rod (Job select)
       } else if ((m = l.match(/^Each creature you control but don't own gets \+(\d+)\/\+(\d+), has ([a-z]+) and ([a-z]+), and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
         out.push({ scope: 'you', notOwned: true, p: +m[1], t: +m[2], kw: [m[3].toLowerCase(), m[4].toLowerCase()] }); // Don Andres
@@ -1647,9 +1647,16 @@
         if (rodOk) {
           const nums = rodL.match(/[+]([0-9]+)[/][+]([0-9]+)/);
           const ty2 = rodL.match(/is a ([A-Z][a-z]+) in addition/i);
-          if (nums) { r.p += +nums[1]; r.t += +nums[2]; }
+          // (+1/+0 déjà appliqué par la statique analysée : plus de doublon ici)
           if (ty2) { const a0 = String((c.tyMod || {}).add || ''); const parts = a0 ? a0.split(',') : [];
             if (!parts.includes(ty2[1])) c.tyMod = Object.assign({}, c.tyMod, { add: parts.concat([ty2[1]]).join(',') }); }
+          // la capacité citée (« Whenever you cast a noncreature spell, … ») est octroyée à la créature équipée
+          const q0 = (rodL.match(/"([^"]+)"/) || [])[1];
+          if (q0) {
+            const cur = c.grantTxt || [];
+            if (!cur.includes(q0)) c.grantTxt = cur.concat([q0]);
+            if (!c.rodG) c.rodG = o.id;
+          }
         }
       }
     }
@@ -11217,6 +11224,10 @@
       if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
     for (const c of bfCards(s)) if (c.txtBy && zoneOf(s, c.txtBy) !== 'battlefield') { c.txtKey = null; c.txtBy = null; L(s, c.ctrl, `§0 retrouve sa boîte de texte.`, [c.key]); }
     // Oubliette : « target creature phases out until CARDNAME leaves the battlefield » — retour (engagé) au départ de la source
+    // Black Mage's Rod : l'octroi de la capacité citée tombe si l'équipement n'est plus attaché
+    for (const q of s.order) for (const id of (s.players[q].zones.battlefield || [])) { const c = s.cards[id];
+      if (!c || !c.rodG) continue;
+      if (!s.cards[c.rodG] || s.cards[c.rodG].attachedTo !== c.id) { c.grantTxt = (c.grantTxt || []).filter((x) => !/whenever you cast a noncreature spell/i.test(x)); c.rodG = null; } }
     // Mathas : « for as long as that creature has a bounty counter on it » — l'octroi tombe avec le marqueur
     for (const q of s.order) for (const id of (s.players[q].zones.battlefield || [])) { const c = s.cards[id]; if (!c || !c.bountyG) continue;
       if (!((c.counters || {}).bounty > 0)) { c.bountyG = false; c.grantTxt = (c.grantTxt || []).filter((x) => !/bounty counter/i.test(x) && !/each opponent draws a card and gains 2 life/i.test(x)); } }
@@ -12587,7 +12598,7 @@
     }
     return null;
   }
-  MT.Rules = { cmdrIdentity, shouldAutoPass, fire, match,
+  MT.Rules = { cmdrIdentity, shouldAutoPass, fire, match, fx,
     // Couleurs proposées pour une capacité « Add one mana of any color… » : jamais les cinq quand le texte
     // parle de l'identité du commandant (Tour de commandant), même si le commandant est déjà en jeu.
     manaColors: (s, pid, effect) => {

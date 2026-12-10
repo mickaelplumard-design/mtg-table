@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2922,
+  "okInDecks": 2923,
   "pct": 99.7,
   "uniq": 1609,
-  "uniqOk": 1599,
+  "uniqOk": 1600,
   "pctUniq": 99.4,
-  "issues": 18
+  "issues": 17
  },
  "decks": [
   {
@@ -265,15 +265,7 @@
   {
    "commander": "Kuja, Genome Sorcerer",
    "cards": 81,
-   "probs": [
-    {
-     "name": "Black Mage's Rod",
-     "n": 1,
-     "bad": [
-      "O Equipped creature gets +1/+0, has \"Whenever you cast a noncreature spell, CARDNAME deals 1 damage to each opponent,\" and is a Wizard in addition to its other types."
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Zedruu the Greathearted",

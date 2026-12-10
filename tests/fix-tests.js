@@ -7606,5 +7606,23 @@ t('Vorpal Sword : la capacité citée est octroyée et fait perdre la partie', (
   return true;
 });
 
+
+// Black Mage's Rod : +1/+0, type Wizard et capacité citée octroyés à la créature équipée
+t('Black Mage’s Rod : +1/+0, Wizard et capacité citée sur la créature équipée', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 10, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const rod = H.add(s, 'A', k("Black Mage's Rod"), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[rod].attachedTo = bear;
+  const r = MT.Rules.fx(s, s.cards[bear]);
+  if (r.p !== 1 || r.t !== 0) return `bonus = ${r.p}/${r.t} (+1/+0 attendu)`;
+  const tr = (MT.Rules._info(db, s.cards[bear]).trig || []);
+  if (!tr.some((x) => /cast a noncreature spell/i.test(x.eff || '') || /noncreature/i.test(x.cond || ''))) return 'capacité citée non octroyée';
+  if (!MT.Rules.isType(s, s.cards[bear], 'Wizard')) return 'le type Wizard n’est pas ajouté';
+  delete s.cards[rod].attachedTo; MT.Rules.sba(s);
+  const tr2 = (MT.Rules._info(db, s.cards[bear]).trig || []);
+  if (tr2.some((x) => /cast a noncreature spell/i.test(x.eff || '') || /noncreature/i.test(x.cond || ''))) return 'la capacité octroyée survit au déséquipement';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
