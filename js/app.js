@@ -3502,9 +3502,10 @@
       case 'gAbandon': confirmStep('abandon', () => act({ type: 'concede' })); break;
       case 'gLobby': confirmStep('lobby', () => act({ type: 'toLobby' })); break;
       case 'gQuit': confirmStep('quit', () => leave(true)); break;
-      case 'gForce':
-        if (manualNext) { manualNext = false; renderGame(); break; } // annule un forçage en attente
-        confirmStep('force', () => { manualNext = true; renderGame(); });
+      case 'gForce': // un seul appui : la pastille s'allume, le forçage attend la prochaine action
+        manualNext = !manualNext;
+        toast(manualNext ? 'Forçage armé : ta prochaine action passera outre les règles (et sera signalée aux autres).' : 'Forçage annulé.');
+        renderGame();
         break;
       case 'lobby': if (confirm('Retourner au salon (pour changer de deck) ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); break;
       case 'help': openModal({ type: 'help', static: true }); break;
