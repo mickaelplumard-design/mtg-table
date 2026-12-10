@@ -1443,7 +1443,13 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('#leaveBtn'); if (!b) return;
     e.preventDefault();
-    if (leaveArmed && Date.now() - leaveArmed < 5000) { leaveArmed = 0; b.textContent = 'Quitter'; leave(true); return; }
+    if (leaveArmed && Date.now() - leaveArmed < 5000) {
+      leaveArmed = 0; b.textContent = 'Quitter';
+      // Seul CE bouton déconnecte (cookie effacé, pseudo oublié) : les autres « Quitter » de
+      // l'interface ramènent simplement à l'accueil en gardant l'identité.
+      try { if (MT.Srv && MT.Srv.deconnecter) MT.Srv.deconnecter(); } catch (e) { /* ignore */ }
+      leave(true); return;
+    }
     leaveArmed = Date.now(); b.textContent = isHost() ? 'Confirmer ? (fin de partie)' : 'Confirmer ?';
     setTimeout(() => { if (leaveArmed) { leaveArmed = 0; b.textContent = 'Quitter'; } }, 5000);
   });
@@ -1535,8 +1541,6 @@
     try { if (net && net.close) net.close(); } catch (e) { /* la sortie ne doit jamais être bloquée */ }
     net = null; V = null;
     try { sessionStorage.removeItem('mt.joined'); } catch (e) { /* ignore */ }
-    // « Quitter » vaut déconnexion : cookie du serveur effacé, pseudo local oublié
-    try { if (MT.Srv && MT.Srv.deconnecter) MT.Srv.deconnecter(); } catch (e) { /* ignore */ }
     goHome(); // remplace l'entrée : on revient à l'accueil, sans code de salle dans l'URL
   }
 
