@@ -1645,12 +1645,12 @@
     const handInfo = `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${spec ? ' (clic pour voir)' : p.handRevealed ? ' (révélée, clic pour voir)' : ''}</span>`;
     return `<span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${(p.ring || 0) > 0 ? `<span class="chip ringchip" data-ring="${pid}" title="L’Anneau te tente — niveau ${p.ring} sur 4 (clic : voir l’emblème)">💍<b>${p.ring}</b>/4</span>` : ''}${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}${active ? '<span class="chip" style="color:var(--accent)">son tour</span>' : ''}${V.prio && V.prio.pid === pid ? '<span class="chip prio">priorité</span>' : ''}
         <span class="life" title="Points de vie (Maj+clic : ±5)"><button data-life="-1" data-pid="${pid}">−</button><b>${p.life}</b><button data-life="1" data-pid="${pid}">+</button></span>
-        ${playerCtrsHTML(p, pid)}
+        <span class="hwrap">${playerCtrsHTML(p, pid)}
         ${handInfo}<span class="chip">📚 ${z.library.length}</span>${cmd}
         ${V.monarch === pid ? '<span class="chip badge-gold" title="Monarque : pioche une carte à chaque étape de fin. Un joueur qui lui inflige des blessures de combat devient le monarque.">👑 Monarque</span>' : ''}
         ${V.initiative === pid ? '<span class="chip badge-gold" title="Initiative : s’aventure dans l’Undercity à son entretien. Un joueur qui lui inflige des blessures de combat la lui prend.">⚔ Initiative</span>' : ''}
         ${p.blessing ? '<span class="chip badge-gold" title="Bénédiction de la cité (ascend), pour toute la partie">🏙 Bénédiction de la cité</span>' : ''}
-        ${p.dungeon ? `<span class="chip" title="Donjon en cours">🗺 ${esc(p.dungeon.name)} : ${esc(p.dungeon.roomName)}</span>` : ''}${p.dungeonsDone ? `<span class="chip" title="Donjons terminés">🗺✓ ${p.dungeonsDone}</span>` : ''}${pipsHTML(p.pool) ? `<span class="pool" title="Réserve de mana (se vide à chaque étape)">${pipsHTML(p.pool)}</span>` : ''}`;
+        ${p.dungeon ? `<span class="chip" title="Donjon en cours">🗺 ${esc(p.dungeon.name)} : ${esc(p.dungeon.roomName)}</span>` : ''}${p.dungeonsDone ? `<span class="chip" title="Donjons terminés">🗺✓ ${p.dungeonsDone}</span>` : ''}${pipsHTML(p.pool) ? `<span class="pool" title="Réserve de mana (se vide à chaque étape)">${pipsHTML(p.pool)}</span>` : ''}</span>`;
   }
   function renderHud(seat, others) {
     const hud = $('#hud'); if (!hud) return;
@@ -1661,7 +1661,9 @@
     const c1 = V.players[main].color || '#8a8a8a';
     const c2 = others[0] && V.players[others[0]] ? V.players[others[0]].color : c1;
     hud.style.setProperty('--c1', c1); hud.style.setProperty('--c2', c2);
+    const keep = {}; [...hud.querySelectorAll('.hudP')].forEach((d) => { const w = d.querySelector('.hwrap'); if (w && w.scrollLeft) keep[d.dataset.hud] = w.scrollLeft; });
     hud.innerHTML = list.map((pid) => `<div class="hudP ${pid === main ? 'mine' : ''}${V.turn && V.turn.pid === pid ? ' act' : ''}" data-hud="${pid}" style="--pc:${V.players[pid].color}">${headHTML(pid, pid === main)}</div>`).join('');
+    Object.keys(keep).forEach((pid) => { const w = hud.querySelector(`.hudP[data-hud="${pid}"] .hwrap`); if (w) w.scrollLeft = keep[pid]; });
   }
   // ---------- Table de jeu ----------
   function boardHTML(pid, mine) {

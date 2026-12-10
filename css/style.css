@@ -244,7 +244,7 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
   background: transparent; border: 0; box-shadow: none; }
 #hud[hidden] { display: none; }
 /* Chaque moitié du bandeau prend la couleur de SON plateau (même teinte, même arrondi) */
-#hud .hudP { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+#hud .hudP { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow: hidden;
   padding: 3px 10px; border-radius: 4px; font-size: 13px;
   background: color-mix(in srgb, var(--pc) 11%, var(--panelf));
   border: 1.5px solid color-mix(in srgb, var(--pc) 55%, transparent); }
@@ -253,7 +253,17 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 #hud .hudP.mine { background: color-mix(in srgb, var(--pc) 16%, var(--panelf)); }
 .board.opp { --cw: 84px; } /* même taille que tes cartes, y compris les terrains */
 #opponents.many .board.opp { --cw: 76px; } /* plusieurs adversaires : léger retrait, jamais plus petit que ça */
-#hud .pname { font-weight: 700; color: var(--pc); }
+#hud .pname { font-weight: 700; color: var(--pc); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Le bandeau tient toujours sur UNE ligne : nom, état et PV fixes, le reste (marqueurs poison/énergie,
+   emblèmes, main, bibliothèque, blessures de commandant, monarque, donjon, réserve) défile à l'horizontale. */
+#hud .hwrap { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; -ms-overflow-style: none; touch-action: pan-x; }
+#hud .hwrap::-webkit-scrollbar { display: none; }
+#hud .hwrap > * { flex: 0 0 auto; }
+/* Rien ne se comprime ni ne se coupe sur deux lignes : seul le nom peut être raccourci, et la bande défile */
+#hud .hudP > * { flex: 0 0 auto; white-space: nowrap; }
+#hud .hudP > .pname { flex: 0 0 auto; }
+#hud .hudP > .hwrap { flex: 1 1 auto; min-width: 0; }
 /* Choix de la couleur du joueur dans le salon */
 .colpick { display: inline-flex; gap: 2px; }
 .colpick .sw { width: 15px; height: 15px; padding: 0; border-radius: 50%; border: 1px solid #ffffff30; background: var(--c); cursor: pointer; }
