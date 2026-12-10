@@ -318,7 +318,7 @@
   function refreshHomeColors() {
     const box = $('#homeColors'); if (!box) return;
     const nm = (($('#nameInput') || {}).value || LS.get('mt.name', '') || '').trim();
-    const cur = colorMemo(nm) || '';
+    const cur = colorMemo(nm) || LS.get('mt.accent', '') || ''; // repli sur la dernière couleur choisie
     box.innerHTML = HOME_COLORS.map((c) => `<button type="button" class="sw${c === cur ? ' on' : ''}" data-hcol="${c}" title="Choisir cette couleur" style="--c:${c}"></button>`).join('');
     const he = $('#home');
     if (he) { if (cur) he.style.setProperty('--accent', cur); else he.style.removeProperty('--accent'); }
@@ -767,7 +767,7 @@
         // La couleur retenue pour ce pseudo passe avant celle de l'état (et s'applique dès l'écran créer/rejoindre)
         const myName = (meP && meP.name) || LS.get('mt.name', '') || '';
         const memoCol = colorMemo(myName);
-        const col = memoCol || (meP && meP.color ? String(meP.color) : '');
+        const col = memoCol || (meP && meP.color ? String(meP.color) : '') || LS.get('mt.accent', '') || '';
         // Couleur retenue pour ce pseudo : on la remet à l'arrivée (réessayé tant que l'état ne l'a pas prise)
         if (meP && meP.name && ownPid === PID && V.phase !== 'game') {
           const key = ((net && net.code) || '') + '|' + meP.name;
