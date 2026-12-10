@@ -829,10 +829,9 @@
     if (net && net.isHost && net.viewPid) PID = net.viewPid; else if (!(net && net.isHost)) PID = sessionStorage.getItem('mt.pid') || PID;
     { const m = V.mind; const me0 = PID; // contrôle d'un autre joueur : on passe sur ses cartes au début, bouton pour revenir à soi
       if (m && m.active && m.by === me0) { const k = m.q + '#' + m.tn + m.kind; if (MIND_SEEN !== k) { MIND_SEEN = k; MIND_AS = m.q; } if (MIND_AS === m.q) PID = m.q; } else MIND_AS = null; }
-    if (soloOn()) { // le joueur qui doit agir passe à l'écran tout seul
-      const w = whoActs();
-      if (w && w !== PID && net.localPids().includes(w)) { net.setView(w); return; }
-    }
+    // Plus de bascule automatique sur « le joueur qui doit agir » : elle renvoyait la vue à l'autre siège
+    // à chaque état reçu, donc impossible de rester sur J1 ou de voir la main de J2. Le changement de vue
+    // se fait à la main, en cliquant la bulle nom/PV.
     try { recordStats(); } catch (e) { /* jamais bloquant */ }
     if (isHost()) { fetchTokenArts(); try { reportManual(); } catch (e) { /* jamais bloquant */ } }
     if (V.phase === 'lobby') { show('room'); renderRoom(); }
@@ -1858,7 +1857,7 @@
       <span class="tb-left">
       <a class="brand-mini" href="./" data-top="home" title="Retour à l’accueil (la partie reste enregistrée : « Reprendre »)"><img src="favicon.svg" alt="" width="26" height="26">Magic <span>entre amis</span></a>
       <span class="turn">Tour ${t ? t.n : '-'}</span>
-      <span class="tname">${t ? esc(V.players[t.pid].name) : ''}</span>
+      <span class="tname" style="color:${t ? esc(V.players[t.pid].color || '') : ''}">${t ? esc(V.players[t.pid].name) : ''}</span>
       </span>
       ${phaseBarHTML()}
       <span class="tb-acts"><span class="tb-g">${phaseCtlHTML()}
@@ -2620,11 +2619,9 @@
     const pr = V.prio, cb = V.combat;
     // « Valider les attaquants / bloqueurs » n'est plus ici : c'est le bouton « Suivant » en bas de l'écran.
     if (t.step === 'attackers' && cb && !cb.declared) {
-      ctl = t.pid === PID ? `<span class="chip">Choisis tes attaquants</span>`
-        : `<span class="chip">${esc(V.players[t.pid].name)} choisit ses attaquants…</span>`;
+      ctl = t.pid === PID ? '' : `<span class="chip">${esc(V.players[t.pid].name)} choisit ses attaquants…</span>`;
     } else if (t.step === 'blockers' && cb && cb.pending && cb.pending.length) {
-      ctl = cb.pending.includes(PID) ? `<span class="chip">Choisis tes bloqueurs</span>`
-        : `<span class="chip">En attente des bloqueurs : ${cb.pending.map((q) => esc(V.players[q].name)).join(', ')}</span>`;
+      ctl = cb.pending.includes(PID) ? '' : `<span class="chip">En attente des bloqueurs : ${cb.pending.map((q) => esc(V.players[q].name)).join(', ')}</span>`;
     } else if (pr && pr.pid !== PID) {
       ctl = `<span class="chip">Priorité : <b>${esc(V.players[pr.pid].name)}</b></span>`;
     }
@@ -2885,8 +2882,8 @@
         h = `<div>⚔ Qui attaque <b>${esc(cname(V.cards[selAtk].key))}</b> ?</div>
           <div class="row">${opts.map((o) => `<button class="${o.pw ? '' : 'primary'}" data-atkdef="${esc(o.v)}">${o.pw ? '🌟 ' : '👤 '}${esc(o.l)}</button>`).join('')}<button class="ghost" data-atkdef="">Annuler</button></div>
           <div class="muted" style="font-size:13px">Tu peux aussi cliquer directement sur le planeswalker adverse.</div>`;
-      } else h = `⚔ Clique sur une créature pour la faire attaquer${opts.length > 1 ? ', puis choisis sa cible (joueur ou planeswalker)' : ''}. Re-clique pour l’annuler. Valide quand c’est prêt.`;
-    } else if (blockMode()) h = selBlocker ? '🛡 Maintenant clique sur la créature attaquante à bloquer.' : '🛡 Clique sur une de tes créatures, puis sur l’attaquant à bloquer. Re-clique un bloqueur pour l’annuler.';
+      } else h = ''; // plus de phrase d'explication : le bouton « Suivant » dit quoi faire
+    } else if (blockMode()) h = '';
     if (bottomLeft) big = true;
     b.hidden = !h; b.innerHTML = h; b.classList.toggle('big', big);
   }
