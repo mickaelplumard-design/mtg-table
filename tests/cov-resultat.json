@@ -2,35 +2,14 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2914,
-  "pct": 99.4,
+  "okInDecks": 2917,
+  "pct": 99.5,
   "uniq": 1609,
-  "uniqOk": 1593,
-  "pctUniq": 99,
-  "issues": 27
+  "uniqOk": 1595,
+  "pctUniq": 99.1,
+  "issues": 23
  },
  "list": [
-  {
-   "k": "M [déclencheur] put N of them into your hand and the rest on the bottom of your library in any order",
-   "decks": 1,
-   "cards": "Zurgo and Ojutai",
-   "nCards": 1,
-   "ex": "M [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order"
-  },
-  {
-   "k": "M [déclencheur] return N of those Dragons to its owner's hand",
-   "decks": 1,
-   "cards": "Zurgo and Ojutai",
-   "nCards": 1,
-   "ex": "M [déclencheur] return one of those Dragons to its owner's hand"
-  },
-  {
-   "k": "O CARDNAME has hexproof as long as it entered this turn.",
-   "decks": 1,
-   "cards": "Zurgo and Ojutai",
-   "nCards": 1,
-   "ex": "O CARDNAME has hexproof as long as it entered this turn."
-  },
   {
    "k": "M [capacité] repeats this process until a creature card or X cards have been put into their graveyard this way, whichever comes first",
    "decks": 1,
@@ -170,13 +149,6 @@
    "cards": "Vesuvan Shapeshifter",
    "nCards": 1,
    "ex": "O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down, it becomes a copy of that creature, except it has \"At the beginning of your upkeep, you may turn CARDNAME face down.\""
-  },
-  {
-   "k": "M [déclencheur] counter all abilities your opponents control",
-   "decks": 1,
-   "cards": "Kadena's Silencer",
-   "nCards": 1,
-   "ex": "M [déclencheur] counter all abilities your opponents control"
   },
   {
    "k": "M [capacité] the next face-down creature spell you cast this turn costs {C} less to cast",

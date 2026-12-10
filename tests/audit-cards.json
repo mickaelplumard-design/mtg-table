@@ -1,17 +1,5 @@
 [
  {
-  "deck": "Pokémon : The Ur-Dragon",
-  "name": "Zurgo and Ojutai",
-  "nfrag": 3,
-  "cats": [
-   "O"
-  ],
-  "choix": true,
-  "meca": false,
-  "stat": true,
-  "ex": "M [déclencheur] put one of them into your hand and the rest on the bot"
- },
- {
   "deck": "Test 1",
   "name": "Helm of Obedience",
   "nfrag": 4,
@@ -74,18 +62,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [capacité] CARDNAME gains \"Whenever equipped creature deals combat d"
- },
- {
-  "deck": "Pokémon : Dragons",
-  "name": "Zurgo and Ojutai",
-  "nfrag": 3,
-  "cats": [
-   "O"
-  ],
-  "choix": true,
-  "meca": false,
-  "stat": true,
-  "ex": "M [déclencheur] put one of them into your hand and the rest on the bot"
  },
  {
   "deck": "Edea, Possessed Sorceress",
@@ -162,16 +138,6 @@
   "meca": false,
   "stat": true,
   "ex": "O As CARDNAME enters or is turned face up, you may choose another crea"
- },
- {
-  "deck": "Kadina, sorcière ondoyante - Tribal mue",
-  "name": "Kadena's Silencer",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] counter all abilities your opponents control"
  },
  {
   "deck": "Kadina, sorcière ondoyante - Tribal mue",

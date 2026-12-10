@@ -2,28 +2,18 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2914,
-  "pct": 99.4,
+  "okInDecks": 2917,
+  "pct": 99.5,
   "uniq": 1609,
-  "uniqOk": 1593,
-  "pctUniq": 99,
-  "issues": 27
+  "uniqOk": 1595,
+  "pctUniq": 99.1,
+  "issues": 23
  },
  "decks": [
   {
    "commander": "Pokémon : The Ur-Dragon",
    "cards": 93,
-   "probs": [
-    {
-     "name": "Zurgo and Ojutai",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order",
-      "M [déclencheur] return one of those Dragons to its owner's hand",
-      "O CARDNAME has hexproof as long as it entered this turn."
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Deck Murs : Arcades, the Strategist",
@@ -140,17 +130,7 @@
   {
    "commander": "Pokémon : Dragons",
    "cards": 93,
-   "probs": [
-    {
-     "name": "Zurgo and Ojutai",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order",
-      "M [déclencheur] return one of those Dragons to its owner's hand",
-      "O CARDNAME has hexproof as long as it entered this turn."
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Jin Sakai",
@@ -268,13 +248,6 @@
      "n": 1,
      "bad": [
       "O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down, it becomes a copy of that creature, except it has \"At the beginning of your upkeep, you may turn CARDNAME face down.\""
-     ]
-    },
-    {
-     "name": "Kadena's Silencer",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] counter all abilities your opponents control"
      ]
     },
     {

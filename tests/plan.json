@@ -13,21 +13,6 @@
   ]
  },
  {
-  "key": "941c9acd-2773-456a-88d5-0537735f93c6",
-  "name": "Zurgo and Ojutai",
-  "decks": 2,
-  "deckNames": [
-   "?",
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] put one of them into your hand and the rest on the bottom of your library in any order",
-   "M [déclencheur] return one of those Dragons to its owner's hand",
-   "O CARDNAME has hexproof as long as it entered this turn."
-  ]
- },
- {
   "key": "bcbe879a-4609-4493-bd7d-47c26d27e83c",
   "name": "Bandit's Talent",
   "decks": 1,
@@ -103,18 +88,6 @@
    "M [capacité] if one or more creature cards were put into that graveyard this way, sacrifice CARDNAME",
    "M [capacité] put one of them onto the battlefield under your control",
    "M [capacité] X can't be 0"
-  ]
- },
- {
-  "key": "02095128-82cd-4531-b47e-471307746f81",
-  "name": "Kadena's Silencer",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] counter all abilities your opponents control"
   ]
  },
  {

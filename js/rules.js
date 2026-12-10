@@ -1208,6 +1208,8 @@
         out.push({ scope: 'att', p: +m[1], t: +m[2], kw: [], grantTxt: m[3], addType: m[4] }); // Black Mage's Rod (Job select)
       } else if ((m = l.match(/^Each creature you control but don't own gets \+(\d+)\/\+(\d+), has ([a-z]+) and ([a-z]+), and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
         out.push({ scope: 'you', notOwned: true, p: +m[1], t: +m[2], kw: [m[3].toLowerCase(), m[4].toLowerCase()] }); // Don Andres
+      } else if ((m = l.match(/^(?:CARDNAME|this creature) has ([a-z]+) as long as it entered this turn\.?$/i))) {
+        out.push({ scope: 'self', kw: [m[1].toLowerCase()], condEntered: true }); // Zurgo and Ojutai
       } else if ((m = l.match(/^Equipped creature has ([a-z ]+?) as long as it's blocking or blocked by ([^.]+)\.?$/i))) {
         out.push({ scope: 'att', kw: [m[1].toLowerCase()], condBlocking: m[2].split(/or|,/).map((x) => x.trim()).filter(Boolean) }); // Sting, the Glinting Dagger
       } else if ((m = l.match(/^As long as you have (\d+) or more life, equipped creature gets \+(\d+)\/\+(\d+) and has ([a-z]+)(?: and "([^"]*)")?\.?$/i))) {
@@ -1565,6 +1567,12 @@
     for (const o of bfCards(s)) {
       for (const st of info(s.db, o).statics) {
         let ok = false;
+        if (st.condEntered) { // « has hexproof as long as it entered this turn » (Zurgo and Ojutai)
+          if (o !== c) continue;
+          if (c.enteredN == null || c.enteredN !== (s.turn && s.turn.n)) continue;
+          for (const k of st.kw || []) r.kw[k] = true;
+          continue;
+        }
         if (st.scope === 'fg') {
           // évaluation sans récursion (un filtre peut demander les capacités d'une carte → fx)
           if (FX_IN) continue; FX_IN++;
@@ -7952,6 +7960,13 @@
       }],
       [/^(?:you may )?choose new targets for (?:the|that|those) cop(?:y|ies)$/, () => {}],
       [/^storm$/, () => {}], // géré au lancement (cast)
+      // Kadena's Silencer : « counter all abilities your opponents control »
+      [/^counter all abilities your opponents control$/, () => {
+        const rm = s.stack.filter((x) => x.kind === 'ability' && x.ctrl !== ctrl);
+        if (!rm.length) { L(s, ctrl, 'Aucune capacité adverse sur la pile.', [], 'sys'); return; }
+        for (const x of rm) { const k2 = s.stack.indexOf(x); if (k2 >= 0) s.stack.splice(k2, 1); }
+        L(s, ctrl, `${rm.length} capacité(s) adverse(s) contrecarrée(s).`, [], 'sys');
+      }],
       [/^counter target [^.]*spell\.?$/, () => {
         const t = nextT(); if (!t || !t.sid) return false;
         const k = s.stack.findIndex((x) => x.sid === t.sid); if (k < 0) return;
@@ -8145,6 +8160,20 @@
       }],
       // « You may put a Dragon creature card from among them onto the battlefield », « reveal a creature card from among them
       // and put it into your hand » : choix parmi les cartes regardées (fenêtre de recherche limitée à ces cartes)
+      // Zurgo and Ojutai : « put one of them into your hand and the rest on the bottom of your library in any order »
+      [/^put one of them into your hand and the rest on the bottom of your library in any order$/, () => {
+        if (!lastLook || lastLook.pid !== ctrl) return false;
+        startDig(s, ctrl, lastLook.top, { what: 'card', n: 1, dest: 'hand', rest: 'bottom' }, it);
+      }],
+      // Zurgo and Ojutai : « You may return one of those Dragons to its owner's hand »
+      [/^return one of those dragons to its owner['\u2019]s hand$/, () => {
+        const isDrg = (id) => s.cards[id] && /\bDragon\b/i.test(String(info(s.db, s.cards[id]).type || ''));
+        let ids = (it.ctxSrcs || []).filter((id) => zoneOf(s, id) === 'battlefield' && isDrg(id));
+        if (!ids.length) ids = bfCards(s).filter((o) => o.ctrl === ctrl && isDrg(o.id)).map((o) => o.id);
+        if (!ids.length) return true;
+        if (ids.length === 1) { const c = s.cards[ids[0]]; St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true); L(s, ctrl, `§0 revient dans la main de ${pn(s, c.owner)}.`, [c.key]); return; }
+        addPick(s, ctrl, 'Quel Dragon renvoyer dans la main de son propriétaire ?', ids, { op: 'retHand' }, it.key, 0, ids.map((id) => St().cardName(s, s.cards[id])));
+      }],
       [/^(?:you may )?(?:reveal |put )?(a|an|one|up to one|up to two|up to three|two|three) ([a-z ,/-]+?) cards? from among them(?: and put (?:it|them|that card))? (into your hand|onto the battlefield(?: tapped)?)(?:,? and (?:put )?the rest (on the bottom of your library(?: in (?:a random|any) order)?|into your graveyard))?$/, (m) => {
         if (!lastLook || lastLook.pid !== ctrl) return false;
         const k = /three/.test(m[1]) ? 3 : /two/.test(m[1]) ? 2 : 1;
@@ -8734,7 +8763,8 @@
         .replace(/damage to each creature and planeswalker/gi, 'damage to each creature AND_planeswalker')
         // « return it to the battlefield tapped and transformed » (Aclazotz) : « and transform » couperait la phrase en deux
         .replace(/tapped and transformed/gi, 'tapped AND_transformed')
-        .replace(/, can attack as though it didn't have defender, and assigns/gi, ', can attack as though it didn\'t have defender, AND_assigns').replace(/^you may /i, '').replace(/^if you do, /i, '').split(/,? and (?=(?:you |each |target |CARDNAME |it |add |amass |choose |connive |counter |destroy |detain |distribute |discard |draw |exile |explore |fight |gain |goad |incubate |investigate |lose |manifest |mill |proliferate |put |regenerate |return |reveal |roll |sacrifice |scry |shuffle |surveil |suspect |tap |transform |untap |venture ))|,? then /i);
+        .replace(/, can attack as though it didn't have defender, and assigns/gi, ', can attack as though it didn\'t have defender, AND_assigns')
+        .replace(/put one of them into your hand and the rest/gi, 'put one of them into your hand AND_the rest').replace(/^you may /i, '').replace(/^if you do, /i, '').split(/,? and (?=(?:you |each |target |CARDNAME |it |add |amass |choose |connive |counter |destroy |detain |distribute |discard |draw |exile |explore |fight |gain |goad |incubate |investigate |lose |manifest |mill |proliferate |put |regenerate |return |reveal |roll |sacrifice |scry |shuffle |surveil |suspect |tap |transform |untap |venture ))|,? then /i);
       let prevVerb = null, prevSubj = null, restTxt = null;
       for (let ci = 0; ci < clauses.length; ci++) {
         let cl = clauses[ci];
@@ -9112,7 +9142,7 @@
         ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, votes: ctx.votes || undefined,
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
-        ctxIds: ctx.ids || undefined,
+        ctxIds: ctx.ids || undefined, ctxSrcs: ctx.srcs ? ctx.srcs.map((x) => x.id) : undefined,
         // Permanents attachés à la carte déclencheuse au moment du déclenchement (auras, équipements)
         ctxAttached: ctx.card ? [].concat(bfCards(s), ...s.order.map((q) => (s.players[q].zones.graveyard || []).map((id) => s.cards[id]))).filter((a) => a && a.attachedTo === ctx.card.id).map((a) => a.id) : undefined });
       // Une capacité qui exige une cible mais n'en a AUCUNE ne va pas sur la pile (603.3b) :
@@ -10438,6 +10468,7 @@
       if (!value) return false;
       value = value.charAt(0).toUpperCase() + value.slice(1);
     }
+    if (o.op === 'retHand') { const c2 = s.cards[value]; if (!c2) return false; St().moveCard(s, c2.owner, c2.id, { zone: 'hand' }, true); L(s, ch.pid, `§0 revient dans la main de ${pn(s, c2.owner)}.`, [c2.key]); return true; }
     if (o.op === 'ctype' && c) { c.chosenType = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit le type de créature « ${value} » pour §0.`, [c.key]); }
     if (o.op === 'fgDisc') { const dc = s.cards[value]; if (dc && zoneOf(s, value) === 'hand') { St().moveCard(s, o.q, value, { zone: 'graveyard' }, true); L(s, o.q, `${pn(s, o.q)} défausse §0.`, [dc.key]); fire(s, 'oppdiscard', { pid: o.q, card: dc }); } }
     if (o.op === 'dreadPick') { // Manifest dread : la carte choisie reste face cachée, l'autre au cimetière
@@ -10838,6 +10869,7 @@
     if (s.phase !== 'game') return;
     if (to === 'graveyard' && from !== 'graveyard' && c) pstAdd(s, c.owner, 'gy'); // cartes mises au cimetière ce tour (Fraying Sanity)
     if (to === 'battlefield' && from !== 'battlefield') {
+      c.enteredN = s.turn ? s.turn.n : 0; // « as long as it entered this turn » (Zurgo and Ojutai)
       onEnter(s, c, from); impendingEnter(s, c); offspringToken(s, c);
       // « escapes with N +1/+1 counters on it » (Chainweb Aracnir)
       if (c.escCtr && c.escaped) { c.counters = Object.assign({}, c.counters, { '+1/+1': (c.counters['+1/+1'] || 0) + c.escCtr }); L(s, c.ctrl, `§0 arrive avec ${c.escCtr} marqueur(s) +1/+1 (évasion).`, [c.key]); c.escCtr = 0; }

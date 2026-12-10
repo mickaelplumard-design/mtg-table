@@ -7483,5 +7483,49 @@ t('Oubliette : hors phase tant que l’enchantement reste, retour engagé ensuit
   return true;
 });
 
+
+// Kadena's Silencer : « counter all abilities your opponents control »
+t('Kadena’s Silencer : les capacités adverses sur la pile sont contrecarrées', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const kad = H.add(s, 'A', k("Kadena's Silencer"), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.stack.push({ kind: 'ability', ctrl: 'B', sid: 'sTest', srcId: foe, key: s.cards[foe].key, text: 'test', targets: [], nT: 0 });
+  MT.Rules._fg.fire(s, 'F:TurnFaceUp', { card: s.cards[kad], pid: 'A' });
+  H.resolve(s);
+  if (s.stack.some((x) => x.sid === 'sTest')) return 'la capacité adverse est restée sur la pile';
+  return true;
+});
+
+
+// Zurgo and Ojutai : défense talismanique tant qu'il est arrivé ce tour-ci
+t('Zurgo and Ojutai : hexproof le tour de son arrivée seulement', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const zg = H.add(s, 'A', k('Zurgo and Ojutai'), 'battlefield');
+  s.cards[zg].enteredN = 4;
+  if (!MT.Rules.kwOf(s, s.cards[zg]).hexproof) return 'pas de défense talismanique le tour de l’arrivée';
+  s.turn = { pid: 'B', n: 5, step: 'main1' };
+  if (MT.Rules.kwOf(s, s.cards[zg]).hexproof) return 'la défense talismanique survit au tour suivant';
+  return true;
+});
+
+// Zurgo and Ojutai : regarder 3 cartes, en garder une, le reste au-dessous
+t('Zurgo and Ojutai : une carte en main, les autres au-dessous', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const zg = H.add(s, 'A', k('Zurgo and Ojutai'), 'battlefield');
+  s.players.A.zones.library = [];
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+  const lib0 = s.players.A.zones.library.slice();
+  const hand0 = s.players.A.zones.hand.length;
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[zg].key, srcId: zg, targets: [] },
+    'look at the top three cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order.', s.cards[zg]);
+  if (!s.players.A.search) return 'la recherche parmi les 3 cartes ne s’est pas ouverte';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: s.players.A.search.top[0] });
+  const handGain = s.players.A.zones.hand.length - hand0;
+  if (handGain !== 1) return 'cartes prises en main : ' + handGain;
+  const bottom = s.players.A.zones.library.slice(-2).filter((id) => lib0.includes(id));
+  if (bottom.length !== 2) return 'cartes au-dessous : ' + bottom.length;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
