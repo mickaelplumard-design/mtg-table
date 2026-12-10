@@ -1535,6 +1535,8 @@
     try { if (net && net.close) net.close(); } catch (e) { /* la sortie ne doit jamais être bloquée */ }
     net = null; V = null;
     try { sessionStorage.removeItem('mt.joined'); } catch (e) { /* ignore */ }
+    // « Quitter » vaut déconnexion : cookie du serveur effacé, pseudo local oublié
+    try { if (MT.Srv && MT.Srv.deconnecter) MT.Srv.deconnecter(); } catch (e) { /* ignore */ }
     goHome(); // remplace l'entrée : on revient à l'accueil, sans code de salle dans l'URL
   }
 

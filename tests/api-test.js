@@ -180,3 +180,17 @@ test('refuse une couleur qui n’en est pas une', async () => {
   const r = await send('/api/session', { name: 'Micka', color: 'rouge' });
   assert.equal(r.status, 400);
 });
+
+test('quitter efface le cookie et oublie l’identité', async () => {
+  const r1 = await send('/api/session', { name: 'Sonde', color: '#123456' });
+  const c = (r1.headers.get('set-cookie') || '').split(';')[0];
+  assert.ok(c.startsWith('mtg_uid='));
+  const r2 = await fetch(U + '/api/session', { method: 'DELETE', headers: { cookie: c } });
+  assert.equal(r2.status, 200);
+  const efface = r2.headers.get('set-cookie') || '';
+  assert.match(efface, /mtg_uid=;/);
+  assert.match(efface, /Max-Age=0/);
+  const j = await (await fetch(U + '/api/session', { headers: { cookie: c } })).json();
+  assert.equal(j.connu, false);
+  assert.equal(j.name, null);
+});

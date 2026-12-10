@@ -86,6 +86,7 @@ const CODE_OK = /^[A-Z0-9]{4,8}$/;
 const putUser = db.prepare(`INSERT INTO users (uid, name, color, created_at, seen_at) VALUES (?, ?, ?, ?, ?)
   ON CONFLICT(uid) DO UPDATE SET name = excluded.name, color = excluded.color, seen_at = excluded.seen_at`);
 const getUser = db.prepare('SELECT uid, name, color, seen_at FROM users WHERE uid = ?');
+const delUser = db.prepare('DELETE FROM users WHERE uid = ?');
 const COULEUR_OK = /^#[0-9a-f]{3,8}$/i;
 
 function biscuit(req, nom) {
@@ -208,6 +209,12 @@ const serveur = http.createServer(async (req, res) => {
     if (req.method === 'GET') {
       const u = actuel ? getUser.get(actuel) : null;
       return envoyer(res, 200, { ok: true, connu: !!u, name: u ? u.name : null, color: (u && u.color) || null });
+    }
+    if (req.method === 'DELETE') {
+      // Déconnexion : on efface le cookie et la fiche — le prochain chargement redemande le pseudo
+      if (actuel) delUser.run(actuel);
+      res.setHeader('Set-Cookie', 'mtg_uid=; Path=/; Max-Age=0; SameSite=Lax; Secure; HttpOnly');
+      return envoyer(res, 200, { ok: true });
     }
     if (req.method === 'POST') {
       let b;

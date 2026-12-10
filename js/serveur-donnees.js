@@ -91,8 +91,16 @@
     return appeler('/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, color: color || '' }) });
   }
 
+  // Déconnexion : efface le cookie du serveur (la fiche est supprimée) et le pseudo local.
+  // Le prochain chargement redemande le pseudo et la couleur, comme après un « logout ».
+  function deconnecter() {
+    try { localStorage.removeItem('mt.name'); localStorage.removeItem('mt.accent'); } catch (e) { /* ignore */ }
+    // keepalive : la requête doit aboutir même si la page se recharge juste après
+    try { return fetch('/api/session', { method: 'DELETE', keepalive: true, cache: 'no-store' }); } catch (e) { return null; }
+  }
+
   MT.Srv = {
-    sauver, oublier, charger, etats: etatsListe, pousserDecks, tirerDecks, profil, garderProfil,
+    sauver, oublier, charger, etats: etatsListe, pousserDecks, tirerDecks, profil, garderProfil, deconnecter,
     dispo: () => (absent ? 'absent' : 'ok'),
   };
 })();
