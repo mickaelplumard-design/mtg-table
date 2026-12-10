@@ -1001,7 +1001,8 @@
   let sentDeckV = null;
   function pickDeck(d) {
     // Depuis l'accueil (onglet « Mes decks ») il n'y a pas de partie : on retient juste le deck
-    if (!V) { LS.set('mt.selDeck', d.id); toast('Deck retenu : il sera utilisé à ta prochaine partie.'); return; }
+    // Pas de toast : la ligne du deck passe simplement en surbrillance (.sel) et sera reprise à la partie suivante
+    if (!V) { LS.set('mt.selDeck', d.id); try { renderDeckList(); } catch (e) { /* écran pas prêt */ } return; }
     LS.set('mt.selDeck', d.id); autoDeckSent = true; sentDeckV = d.v;
     // Fiches sans type : réparées avant/avec la partie, sinon ces cartes ne sont jamais ciblables
     const noT = (MT.Deck.missingType ? MT.Deck.missingType(d.db) : []);
