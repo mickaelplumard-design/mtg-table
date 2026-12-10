@@ -761,20 +761,23 @@
     return V.turn.pid;
   }
   function soloSwitch(pid) {
-    if (!soloOn() || !V || !V.players[pid]) return;
-    net.setView(pid);
-    // Le siège joué ET la main affichée suivent le joueur choisi (net.viewPid, sinon on reste sur son propre siège)
-    if (net.viewPid) setPid(net.viewPid);
-    renderGame();
+    try {
+      if (!net || !V || !V.players[pid]) { toast('Changement de joueur impossible ici.'); return; }
+      net.setView(pid);
+      // Le siège joué ET la main affichée suivent le joueur choisi (net.viewPid)
+      if (net.viewPid) setPid(net.viewPid); else setPid(pid);
+      renderGame();
+      toast('Vue : ' + (V.players[pid].name || '?') + (net.viewPid === pid ? '' : ' — refusé'));
+    } catch (err) { toast('Changement de joueur : ' + err.message); }
   }
   function soloSeatHTML() {
     if (!soloOn()) return '';
-    return `<span class="solo-seat">${net.localPids().map((q) => `<button class="small ${q === PID ? 'primary' : 'ghost'}" data-seat="${esc(q)}" title="Jouer ce joueur">${esc(V.players[q].name)}</button>`).join('')}</span>`;
+    return `<span class="solo-seat">${net.localPids().map((q) => `<button class="small ${q === PID ? 'primary' : 'ghost'}" data-top="seat" data-seat="${esc(q)}" title="Jouer ce joueur">${esc(V.players[q].name)}</button>`).join('')}</span>`;
   }
-  // Choix du joueur affiché (boutons du bandeau ou lignes du salon) : traité en capture pour passer
-  // avant les autres gestionnaires de clic du bandeau.
+  // Choix du joueur affiché : les boutons du bandeau passent par `data-top="seat"` (même route que les
+  // autres boutons de la barre) ; ce gestionnaire ne sert plus qu'aux lignes du salon.
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-seat]'); if (!b) return;
+    const b = e.target.closest('[data-seat]'); if (!b || b.dataset.top) return;
     e.preventDefault(); e.stopPropagation(); soloSwitch(b.dataset.seat);
   }, true);
   function mindHTML() { const m = V && V.mind; if (!m || !m.active) return ''; const real = MIND_AS ? m.by : PID; if (real !== m.by) return m.q === PID ? `<span class="solo-seat">🧠 ${esc(V.players[m.by].name)} prend tes décisions</span>` : '';
@@ -1280,7 +1283,7 @@
     if (!f) return; // souris : le clic suffit
     if (Math.hypot(e.clientX - f.x, e.clientY - f.y) > 12) return; // c'était un glissement
     const seat = e.target.closest && e.target.closest('[data-seat]');
-    if (seat) { soloSwitch(seat.dataset.seat); return; } // iPhone : le clic est parfois avalé
+    if (seat) { tapHandledAt = Date.now(); soloSwitch(seat.dataset.seat); return; } // iPhone : le clic est parfois avalé
     const b = e.target.closest && e.target.closest('button[data-top]');
     if (!b || !['gAbandon', 'gLobby', 'gQuit', 'gForce'].includes(b.dataset.top)) return;
     tapHandledAt = Date.now();
@@ -3585,6 +3588,7 @@
       case 'restartNo': act({ type: 'restartAnswer', yes: false }); break;
       case 'lobby': act({ type: 'toLobby' }); break;
       case 'quit': leave(); break;
+      case 'seat': if (Date.now() - tapHandledAt > 800) soloSwitch(b.dataset.seat); break; // déjà fait au doigt
       case 'gAbandon': case 'gLobby': case 'gQuit': case 'gForce':
         // Sur iPhone l'appui a déjà été traité par pointerup ; on n'exécute pas deux fois
         if (Date.now() - tapHandledAt > 1200) topConfirm(b.dataset.top);
