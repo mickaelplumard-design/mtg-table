@@ -3179,6 +3179,7 @@
       // On mémorise le coin haut-gauche RÉEL de la carte : le fantôme suivra ensuite le déplacement
       // du doigt (différence), sans recalcul d'accroche qui décalait la carte sous le doigt.
       drag.gx = r.left; drag.gy = r.top;
+      drag.ox = drag.sx - drag.gx; drag.oy = drag.sy - drag.gy; // doigt dans la carte : sert au calcul du dépôt
       g.style.left = drag.gx + 'px'; g.style.top = drag.gy + 'px';
       document.body.appendChild(g); drag.ghost = g;
       drag.el.classList.add('dragging');
