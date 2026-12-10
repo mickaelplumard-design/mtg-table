@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2921,
-  "pct": 99.6,
+  "okInDecks": 2922,
+  "pct": 99.7,
   "uniq": 1609,
-  "uniqOk": 1598,
-  "pctUniq": 99.3,
-  "issues": 19
+  "uniqOk": 1599,
+  "pctUniq": 99.4,
+  "issues": 18
  },
  "list": [
   {
@@ -58,13 +58,6 @@
    "cards": "Bandit's Talent",
    "nCards": 1,
    "ex": "M [déclencheur] each opponent discards two cards unless they discard a nonland card"
-  },
-  {
-   "k": "M [capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn",
-   "decks": 1,
-   "cards": "Vorpal Sword",
-   "nCards": 1,
-   "ex": "M [capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn"
   },
   {
    "k": "M [capacité] copy target activated or triggered ability you control X times",

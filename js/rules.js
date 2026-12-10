@@ -7987,6 +7987,19 @@
       [/^(?:you may )?choose new targets for (?:the|that|those) cop(?:y|ies)$/, () => {}],
       [/^storm$/, () => {}], // géré au lancement (cast)
       // Kadena's Silencer : « counter all abilities your opponents control »
+      // Vorpal Sword : « Until end of turn, CARDNAME gains "Whenever equipped creature deals combat damage…" »
+      [/^(?:until end of turn, )?cardname gains "([^"]+)"(?: until end of turn)?$/i, (m) => {
+        const c = self(); if (!c) return false;
+        c.grantTmp = (c.grantTmp || []).concat([m[1]]);
+        L(s, ctrl, `§0 gagne « ${m[1]} » jusqu'à la fin du tour.`, [c.key]);
+      }],
+      // Vorpal Sword : le joueur touché perd la partie
+      [/^that player loses the game$/, () => {
+        const pid = it.ctxPid; if (!pid || !s.players[pid]) return false;
+        const pl = s.players[pid]; pl.lost = true;
+        L(s, null, `☠ ${pl.name} perd la partie.`, [], 'sys');
+        fire(s, 'F:LosesGame', { pid }); sba(s);
+      }],
       // Mathas, Fiend Seeker : marqueur bounty + capacité octroyée tant qu'il le porte
       [/^put a bounty counter on target creature an opponent controls$/, () => {
         const c = tCard(); if (!c) return false;

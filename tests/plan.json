@@ -126,17 +126,5 @@
   "bad": [
    "O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down, it becomes a copy of that creature, except it has \"At the beginning of your upkeep, you may turn CARDNAME face down.\""
   ]
- },
- {
-  "key": "61bfab3f-d8f0-4ff5-9ddf-3fd605070c8f",
-  "name": "Vorpal Sword",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn"
-  ]
  }
 ]

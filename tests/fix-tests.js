@@ -7586,5 +7586,25 @@ t('Orcrist : le déclencheur part quand la créature équipée inflige des bless
   return true;
 });
 
+
+// Vorpal Sword : capacité octroyée jusqu'à la fin du tour, le joueur touché perd la partie
+t('Vorpal Sword : la capacité citée est octroyée et fait perdre la partie', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 9, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const vs = H.add(s, 'A', k('Vorpal Sword'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[vs].attachedTo = bear;
+  for (let i = 0; i < 8; i++) H.add(s, 'A', k('Swamp'), 'battlefield');
+  H.act(s, 'A', { type: 'activate', id: vs, idx: 0 });
+  H.resolve(s);
+  if (!(s.cards[vs].grantTmp || []).some((x) => /equipped creature deals combat damage/i.test(x))) return 'capacité non octroyée par l’activation réelle';
+  const tr = (MT.Rules._info(db, s.cards[vs]).trig || []).filter((t) => t.ev === 'cdmg');
+  if (!tr.length) return 'la capacité citée ne produit pas de déclencheur';
+  MT.Rules.fire(s, 'cdmg', { card: s.cards[bear], pid: 'B' });
+  if (!s.stack.length) return 'aucun déclencheur sur la pile';
+  H.resolve(s);
+  if (!s.players.B.lost) return 'le joueur touché n’a pas perdu la partie';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
