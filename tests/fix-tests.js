@@ -7643,5 +7643,20 @@ t('Mercurial Spelldancer : huile retirée puis prochain sort copié', () => {
   return true;
 });
 
+
+// Cephalid Facetaker : copie d'une créature jusqu'à la fin du tour, en 1/4 imblocable
+t('Cephalid Facetaker : copie jusqu’à la fin du tour en 1/4 imblocable', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 12, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const cf = H.add(s, 'A', k('Cephalid Facetaker'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[cf].key, srcId: cf, targets: [{ id: bear }] },
+    'have CARDNAME become a copy of another target creature until end of turn, except it\'s 1/4 and has "CARDNAME can\'t be blocked."', s.cards[cf]);
+  const c = s.cards[cf];
+  if (!c.copyOf) return 'la copie n’est pas posée';
+  if (c.setP !== 1 || c.setT !== 4) return `force/endurance imposées : ${c.setP}/${c.setT}`;
+  if (!(c.permKw || {}).unblockable) return 'imblocable non appliqué';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

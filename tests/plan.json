@@ -14,18 +14,6 @@
   ]
  },
  {
-  "key": "cfb41a2b-4d8b-47e3-a074-95a1bd502227",
-  "name": "Cephalid Facetaker",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's 1/4 and has \"CARDNAME can't be blocked.\""
-  ]
- },
- {
   "key": "d0375311-b0ea-4870-bc2c-4894da088dc3",
   "name": "Ellywick Tumblestrum",
   "decks": 1,

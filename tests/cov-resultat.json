@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2924,
-  "pct": 99.7,
+  "okInDecks": 2925,
+  "pct": 99.8,
   "uniq": 1609,
-  "uniqOk": 1601,
-  "pctUniq": 99.5,
-  "issues": 15
+  "uniqOk": 1602,
+  "pctUniq": 99.6,
+  "issues": 14
  },
  "list": [
   {
@@ -86,13 +86,6 @@
    "cards": "Ellywick Tumblestrum",
    "nCards": 1,
    "ex": "M [capacité] you get an emblem with \"Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed.\""
-  },
-  {
-   "k": "M [déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's N/N and has \"CARDNAME can't be blocked",
-   "decks": 1,
-   "cards": "Cephalid Facetaker",
-   "nCards": 1,
-   "ex": "M [déclencheur] have CARDNAME become a copy of another target creature until end of turn, except it's 1/4 and has \"CARDNAME can't be blocked.\""
   },
   {
    "k": "O As CARDNAME enters or is turned face up, you may choose another creature on the battlefield. If you do, until CARDNAME is turned face down",

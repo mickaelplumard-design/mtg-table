@@ -6192,6 +6192,16 @@
         askPick(s, ctrl, 'Choisis la créature à copier', okc, go);
         return true;
       }],
+      // « have CARDNAME become a copy of another target creature until end of turn, except it's N/M and has "…" » (Cephalid Facetaker)
+      [/^have (?:cardname|~) become a copy of another target creature until end of turn, except it['\u2019]s (\d+)\/(\d+) and has "([^"]+)"$/i, (m) => {
+        const self2 = src && s.cards[src.id]; const t2 = tCard();
+        if (!self2 || !t2 || t2.id === self2.id) return false;
+        self2.copyOf = t2.copyOf || t2.key; self2.cloneEot = true;
+        self2.setP = +m[1]; self2.setT = +m[2]; self2.copySetPT = true;
+        const kws = {}; if (/can['’]t be blocked/i.test(m[3])) kws.unblockable = true;
+        self2.permKw = Object.assign({}, self2.permKw, kws);
+        L(s, ctrl, `§0 devient une copie de §1 jusqu'à la fin du tour (${m[1]}/${m[2]}${kws.unblockable ? ', imblocable' : ''}).`, [self2.key, t2.key]);
+      }],
       // « Create a Mutagen token » et autres jetons nommés : le nom du texte renvoie au script Forge du jeton
       [/^create (a|an|one|two|three|\d+) (mutagen) tokens?\.?$/i, (m) => {
         const NM = { mutagen: 'c_a_mutagen_sac' };            // jeton nommé -> script (liste explicite)
@@ -11541,7 +11551,7 @@
   }
   function finishCleanup(s) {
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !(x.eot || (x.next && s.turn.pid === x.by && s.turn.n > x.n))); if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
-    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.permKw = null; } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
+    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
     for (const q of s.order) if (s.players[q]) { s.players[q].prevShield = 0; s.players[q].srcShields = []; }
     s.combat = null;
     newTurn(s);

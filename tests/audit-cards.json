@@ -52,16 +52,6 @@
   "ex": "M [capacité] you get an emblem with \"Creatures you control have trampl"
  },
  {
-  "deck": "Yuriko*",
-  "name": "Cephalid Facetaker",
-  "nfrag": 1,
-  "cats": [],
-  "choix": false,
-  "meca": true,
-  "stat": true,
-  "ex": "M [déclencheur] have CARDNAME become a copy of another target creature"
- },
- {
   "deck": "Kadina, sorcière ondoyante - Tribal mue",
   "name": "Vesuvan Shapeshifter",
   "nfrag": 1,
