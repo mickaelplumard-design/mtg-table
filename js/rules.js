@@ -7219,6 +7219,30 @@
         const n = it.dmg; if (!n) return false;
         for (const q of opps) dealDamage(s, src, ctrl, { pid: q }, n);
       }],
+      // Bandit's Talent : chaque adversaire défausse deux cartes, sauf s'il défausse une carte non-terrain
+      [/^each opponent discards two cards unless they discard a nonland card$/, () => {
+        for (const q of opps) {
+          const P = s.players[q]; if (!P) continue;
+          const hand = P.zones.hand || []; if (!hand.length) continue;
+          const nl = hand.filter((id) => s.cards[id] && !isType(s.db, s.cards[id], 'Land'));
+          if (!nl.length) { addChoice(s, q, 'discard', Math.min(2, hand.length), null, 'Bandit’s Talent'); continue; }
+          addAsk(s, q, `${pn(s, q)} : défausser une carte non-terrain (au lieu de deux cartes) ?`, { op: 'banditDisc', pid: q, key: it.key }, it.key);
+        }
+      }],
+      // Bandit's Talent, niveau 2 : « if that player has one or fewer cards in hand, they lose 2 life »
+      [/^if that player has ([a-z]+|\d+) or fewer cards in hand, they lose ([a-z]+|\d+) life$/, (m) => {
+        const q = it.ctxPid; if (!q || !s.players[q]) return false;
+        const lim = N(m[1], it), pv = N(m[2], it);
+        if ((s.players[q].zones.hand || []).length > lim) { L(s, q, `${pn(s, q)} a plus de ${lim} carte(s) en main : rien ne se passe.`, [], 'sys'); return; }
+        loseLife(s, q, pv); L(s, q, `${pn(s, q)} perd ${pv} PV (${lim} carte(s) ou moins en main).`, [], 'life');
+      }],
+      // Bandit's Talent, niveau 3 : « draw an additional card for each opponent who has one or fewer cards in hand »
+      [/^draw an additional card for each opponent who has ([a-z]+|\d+) or fewer cards in hand$/, (m) => {
+        const lim = N(m[1], it);
+        const n = opps.filter((q) => (s.players[q].zones.hand || []).length <= lim).length;
+        if (!n) { L(s, ctrl, `Aucun adversaire avec ${lim} carte(s) ou moins : pas de pioche supplémentaire.`, [], 'sys'); return; }
+        St().draw(s, ctrl, n); L(s, ctrl, `${pn(s, ctrl)} pioche ${n} carte(s) supplémentaire(s).`, [], 'sys');
+      }],
       // Cour de l'ambition : « each opponent loses N life unless they discard a card »
       [/^(?:each opponent|that player|target opponent) loses? NW life unless (?:they|that player) discards? (a card|NW cards?)$/, (m) => {
         const n = N(m[1], it);
@@ -10747,6 +10771,18 @@
       if (yes && P) { addChoice(s, o.pid, 'sacrifice', 1, null, 'un permanent partageant un type avec ' + St().cardName(s, ch.key)); return; }
       if (P) { loseLife(s, o.pid, o.n); L(s, o.pid, `${pn(s, o.pid)} ne sacrifie rien : ${o.n} PV perdus.`, [], 'life'); }
       if (o.ctrl) { St().draw(s, o.ctrl, 1); L(s, o.ctrl, `${pn(s, o.ctrl)} pioche une carte.`, [], 'draw'); }
+      return;
+    }
+    if (o.op === 'banditDisc') { // Bandit's Talent : une carte non-terrain au lieu de deux cartes
+      const P = s.players[o.pid]; const hand = (P && P.zones.hand) || [];
+      const nl = hand.filter((id) => s.cards[id] && !isType(s.db, s.cards[id], 'Land'));
+      if (yes && nl.length) {
+        const id = nl[0]; const c2 = s.cards[id];
+        St().moveCard(s, o.pid, id, { zone: 'graveyard' }, true);
+        L(s, o.pid, `${pn(s, o.pid)} défausse une carte non-terrain : §0.`, [c2.key]);
+        return;
+      }
+      if (hand.length) { addChoice(s, o.pid, 'discard', Math.min(2, hand.length), null, 'Bandit’s Talent (deux cartes)'); return; }
       return;
     }
     if (o.op === 'discardOr') { // « à moins de défausser une carte » (Cour de l'ambition)

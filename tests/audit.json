@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2928,
+  "okInDecks": 2929,
   "pct": 99.9,
   "uniq": 1609,
-  "uniqOk": 1605,
+  "uniqOk": 1606,
   "pctUniq": 99.8,
-  "issues": 7
+  "issues": 4
  },
  "decks": [
   {
@@ -58,17 +58,7 @@
   {
    "commander": "Tinybones - Discard",
    "cards": 67,
-   "probs": [
-    {
-     "name": "Bandit's Talent",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] if that player has one or fewer cards in hand, they lose 2 life",
-      "M [déclencheur] draw an additional card for each opponent who has one or fewer cards in hand",
-      "M [déclencheur] each opponent discards two cards unless they discard a nonland card"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Captain América",

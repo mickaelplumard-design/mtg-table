@@ -1,15 +1,5 @@
 [
  {
-  "deck": "Tinybones - Discard",
-  "name": "Bandit's Talent",
-  "nfrag": 3,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "M [déclencheur] if that player has one or fewer cards in hand, they lo"
- },
- {
   "deck": "Edea, Possessed Sorceress",
   "name": "Gogo, Master of Mimicry",
   "nfrag": 2,

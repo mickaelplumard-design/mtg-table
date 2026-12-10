@@ -7742,5 +7742,48 @@ t('Helm of Obedience : une créature meulée arrive sous ton contrôle et le Hel
   return true;
 });
 
+
+// Bandit's Talent : les trois capacités (défausse, perte de 2 PV, pioche supplémentaire)
+t('Bandit’s Talent : défausse non-terrain au lieu de deux cartes', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 18, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const bt = H.add(s, 'A', k("Bandit's Talent"), 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'B', k('Mountain'), 'hand');
+  const be = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+  const n0 = s.players.B.zones.hand.length;
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[bt].key, srcId: bt, targets: [] },
+    'each opponent discards two cards unless they discard a nonland card.', s.cards[bt]);
+  H.resolve(s);
+  const perdues = n0 - s.players.B.zones.hand.length;
+  if (perdues !== 1) return 'cartes défaussées : ' + perdues + ' (1 attendue)';
+  if (!s.players.B.zones.graveyard.includes(be)) return 'ce n’est pas la carte non-terrain qui a été défaussée';
+  return true;
+});
+
+t('Bandit’s Talent : niveau 2 fait perdre 2 PV à un adversaire à une carte ou moins', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'B', n: 19, step: 'upkeep' }; s.prio = { pid: 'B', passed: [] };
+  const bt = H.add(s, 'A', k("Bandit's Talent"), 'battlefield');
+  s.cards[bt].level = 2;
+  s.players.B.zones.hand = [H.add(s, 'B', k('Mountain'), 'hand')];
+  const life0 = s.players.B.life;
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[bt].key, srcId: bt, targets: [], ctxPid: 'B' },
+    'if that player has one or fewer cards in hand, they lose 2 life.', s.cards[bt]);
+  if (s.players.B.life !== life0 - 2) return 'vie de B : ' + s.players.B.life + ' (attendue ' + (life0 - 2) + ')';
+  return true;
+});
+
+t('Bandit’s Talent : niveau 3 pioche une carte de plus par adversaire à une carte ou moins', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 20, step: 'draw' }; s.prio = { pid: 'A', passed: [] };
+  const bt = H.add(s, 'A', k("Bandit's Talent"), 'battlefield');
+  s.cards[bt].level = 3;
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Forest'), 'library');
+  s.players.B.zones.hand = []; s.players.C = s.players.C || null;
+  s.order = ['A', 'B'];
+  const h0 = s.players.A.zones.hand.length;
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[bt].key, srcId: bt, targets: [] },
+    'draw an additional card for each opponent who has one or fewer cards in hand.', s.cards[bt]);
+  if (s.players.A.zones.hand.length !== h0 + 1) return 'cartes piochées : ' + (s.players.A.zones.hand.length - h0) + ' (1 attendue)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

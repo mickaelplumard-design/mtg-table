@@ -1,19 +1,5 @@
 [
  {
-  "key": "bcbe879a-4609-4493-bd7d-47c26d27e83c",
-  "name": "Bandit's Talent",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] if that player has one or fewer cards in hand, they lose 2 life",
-   "M [déclencheur] draw an additional card for each opponent who has one or fewer cards in hand",
-   "M [déclencheur] each opponent discards two cards unless they discard a nonland card"
-  ]
- },
- {
   "key": "d0375311-b0ea-4870-bc2c-4894da088dc3",
   "name": "Ellywick Tumblestrum",
   "decks": 1,

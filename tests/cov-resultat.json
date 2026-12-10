@@ -2,35 +2,14 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2928,
+  "okInDecks": 2929,
   "pct": 99.9,
   "uniq": 1609,
-  "uniqOk": 1605,
+  "uniqOk": 1606,
   "pctUniq": 99.8,
-  "issues": 7
+  "issues": 4
  },
  "list": [
-  {
-   "k": "M [déclencheur] if that player has N or fewer cards in hand, they lose N life",
-   "decks": 1,
-   "cards": "Bandit's Talent",
-   "nCards": 1,
-   "ex": "M [déclencheur] if that player has one or fewer cards in hand, they lose 2 life"
-  },
-  {
-   "k": "M [déclencheur] draw an additional card for each opponent who has N or fewer cards in hand",
-   "decks": 1,
-   "cards": "Bandit's Talent",
-   "nCards": 1,
-   "ex": "M [déclencheur] draw an additional card for each opponent who has one or fewer cards in hand"
-  },
-  {
-   "k": "M [déclencheur] each opponent discards N cards unless they discard a nonland card",
-   "decks": 1,
-   "cards": "Bandit's Talent",
-   "nCards": 1,
-   "ex": "M [déclencheur] each opponent discards two cards unless they discard a nonland card"
-  },
   {
    "k": "M [capacité] copy target activated or triggered ability you control X times",
    "decks": 1,
