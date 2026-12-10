@@ -680,6 +680,8 @@
     });
     // après la fin de l'initialisation : les constantes des stats sont déclarées plus bas
     setTimeout(() => { try { seedDemoStats(); statsTab(); } catch (e) { /* avant init */ } }, 0);
+    // Statistiques partagees du serveur (VPS) : le bloc se recharge quand elles arrivent ; sans /api, rien ne change
+    if (MT.StatsSrv) MT.StatsSrv.load().then(() => { try { statsTab(); } catch (e) { /* avant init */ } }).catch(() => {});
   }
   refreshRooms(); roomsTimer = setInterval(refreshRooms, 20000);
   $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBtn').click(); });
@@ -734,8 +736,11 @@
     try {
       const hist = LS.get('mt.hist', []);
       const decksUsed = {}; for (const q of V.order) { const pl = V.players[q]; if (pl && pl.name && pl.deck) decksUsed[pl.name] = pl.deck.name; }
-      hist.push({ t: Date.now(), p: V.order.filter((q) => V.players[q].deck).map((q) => V.players[q].name), w: V.winner ? ((V.players[V.winner] || {}).name || null) : null, d: decksUsed });
+      const entree = { t: Date.now(), p: V.order.filter((q) => V.players[q].deck).map((q) => V.players[q].name), w: V.winner ? ((V.players[V.winner] || {}).name || null) : null, d: decksUsed };
+      hist.push(entree);
       LS.set('mt.hist', hist.slice(-4000));
+      // Meme entree sur le serveur (cle = celle qui empeche deja de compter deux fois la meme partie)
+      try { if (MT.StatsSrv) MT.StatsSrv.push(Object.assign({ key, code: net && net.code }, entree)); } catch (e2) { /* jamais bloquant */ }
     } catch (e) { /* jamais bloquant */ }
   }
 
@@ -800,7 +805,10 @@
   let statsDetail = {};
   function statsRows(winKey) {
     const since = Date.now() - (STATS_WIN[winKey] || STATS_WIN.w);
-    const hist = (LS.get('mt.hist', []) || []).filter((h) => (h.t || 0) >= since);
+    // Historique fusionne : ce navigateur + ce que le serveur connait (les deux origines ne se recoupent pas)
+    const brutes = LS.get('mt.hist', []) || [];
+    const hist = ((MT.StatsSrv && MT.StatsSrv.etat() !== 'absent') ? MT.StatsSrv.fusion(brutes) : brutes)
+      .filter((h) => (h.t || 0) >= since);
     const tab = {}; let demo = false;
     for (const h of hist) {
       if (h.demo) demo = true;
@@ -848,7 +856,7 @@
     renderStats();
   }
   function pstatsHTML() {
-    const ps = LS.get('mt.pstats', {});
+    const ps = (MT.StatsSrv && MT.StatsSrv.pstats()) || LS.get('mt.pstats', {});
     const rows = Object.keys(ps).map((n) => {
       const r = ps[n]; const dec = Math.max(0, r.g - r.d);
       return { n, r, pct: dec ? Math.round(100 * r.w / dec) : 0 };
