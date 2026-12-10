@@ -2410,7 +2410,9 @@
     const vt2 = document.getElementById('verTag2');
     if (vt2) vt2.textContent = vv ? 'v' + vv : 'v?';
     const vt3 = document.getElementById('roomVer');
-    if (vt3) vt3.textContent = vv ? 'v' + vv : 'v?';
+    // Sur téléphone la version complète ne tient pas à côté du nom et des boutons : on n'affiche que le numéro
+    if (vt3) vt3.textContent = vv ? (PHONE ? 'v' + String(vv).split('-').pop() : 'v' + vv) : 'v?';
+    if (vt3) vt3.title = vv ? 'v' + vv : '';
   } catch (e) { /* jamais bloquant */ }
   const attackMode = () => V.turn && V.turn.step === 'attackers' && V.combat && !V.combat.declared && V.turn.pid === PID;
   const blockMode = () => V.turn && V.turn.step === 'blockers' && V.combat && V.combat.pending && V.combat.pending.includes(PID);

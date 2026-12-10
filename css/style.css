@@ -375,6 +375,7 @@ button.disabled { opacity: .55; }
 html.touch .room-head { flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; margin: 8px 6px 0; }
 /* Téléphone : nom du site, version, bug et Quitter sur UNE ligne ; le code de la salle passe dessous */
 html.touch .room-head .rh-top { display: flex; align-items: center; gap: 8px; flex: 1 0 100%; min-width: 0; }
+html.touch .room-head .brand-mini { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 html.touch .room-head .brand-mini { font-size: 14px; gap: 5px; }
 html.touch .room-head .brand-mini img { width: 20px; height: 20px; }
 html.touch #roomVer.ver-chip { font-size: 10px; height: 18px; padding: 0 5px; white-space: nowrap; flex: none; }
