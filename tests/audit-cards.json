@@ -33,16 +33,6 @@
  },
  {
   "deck": "Kelsien - Dégâts Mortels",
-  "name": "Mathas, Fiend Seeker",
-  "nfrag": 2,
-  "cats": [],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "M [déclencheur] put a bounty counter on target creature an opponent co"
- },
- {
-  "deck": "Kelsien - Dégâts Mortels",
   "name": "Vorpal Sword",
   "nfrag": 1,
   "cats": [],

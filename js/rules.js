@@ -7986,6 +7986,14 @@
       [/^(?:you may )?choose new targets for (?:the|that|those) cop(?:y|ies)$/, () => {}],
       [/^storm$/, () => {}], // géré au lancement (cast)
       // Kadena's Silencer : « counter all abilities your opponents control »
+      // Mathas, Fiend Seeker : marqueur bounty + capacité octroyée tant qu'il le porte
+      [/^put a bounty counter on target creature an opponent controls$/, () => {
+        const c = tCard(); if (!c) return false;
+        addCtr(s, c, 'bounty', 1); c.bountyG = true;
+        c.grantTxt = (c.grantTxt || []).concat(['When CARDNAME dies, each opponent draws a card and gains 2 life.']);
+        L(s, ctrl, `Un marqueur bounty est posé sur §0 : il a « quand il meurt, chaque adversaire pioche une carte et gagne 2 PV ».`, [c.key]);
+      }],
+      [/^for as long as that creature has a bounty counter on it, it has .+$/, () => {}], // octroi déjà posé avec le marqueur
       [/^counter all abilities your opponents control$/, () => {
         const rm = s.stack.filter((x) => x.kind === 'ability' && x.ctrl !== ctrl);
         if (!rm.length) { L(s, ctrl, 'Aucune capacité adverse sur la pile.', [], 'sys'); return; }
@@ -11190,6 +11198,9 @@
       if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
     for (const c of bfCards(s)) if (c.txtBy && zoneOf(s, c.txtBy) !== 'battlefield') { c.txtKey = null; c.txtBy = null; L(s, c.ctrl, `§0 retrouve sa boîte de texte.`, [c.key]); }
     // Oubliette : « target creature phases out until CARDNAME leaves the battlefield » — retour (engagé) au départ de la source
+    // Mathas : « for as long as that creature has a bounty counter on it » — l'octroi tombe avec le marqueur
+    for (const q of s.order) for (const id of (s.players[q].zones.battlefield || [])) { const c = s.cards[id]; if (!c || !c.bountyG) continue;
+      if (!((c.counters || {}).bounty > 0)) { c.bountyG = false; c.grantTxt = (c.grantTxt || []).filter((x) => !/bounty counter/i.test(x) && !/each opponent draws a card and gains 2 life/i.test(x)); } }
     for (const q of s.order) for (const id of (s.players[q].zones.battlefield || [])) { const c = s.cards[id]; if (!c || !c.phased || !c.phaseHold || zoneOf(s, c.phaseHold) === 'battlefield') continue;
       c.phased = false; c.phaseHold = null;
       if (c.phaseTap) { c.tapped = true; c.phaseTap = false; }

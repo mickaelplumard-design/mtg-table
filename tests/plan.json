@@ -78,19 +78,6 @@
   ]
  },
  {
-  "key": "1e8d9d0c-185b-4149-9ec9-74a2f2fe8764",
-  "name": "Mathas, Fiend Seeker",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] put a bounty counter on target creature an opponent controls",
-   "M [déclencheur] for as long as that creature has a bounty counter on it, it has \"When CARDNAME dies, each opponent draws a card and gains 2 life.\""
-  ]
- },
- {
   "key": "5b90f8ed-84b2-4306-9dfa-b5654ea0e4cd",
   "name": "Mercurial Spelldancer",
   "decks": 1,

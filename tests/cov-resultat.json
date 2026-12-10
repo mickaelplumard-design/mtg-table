@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2919,
+  "okInDecks": 2920,
   "pct": 99.6,
   "uniq": 1609,
-  "uniqOk": 1596,
-  "pctUniq": 99.2,
-  "issues": 22
+  "uniqOk": 1597,
+  "pctUniq": 99.3,
+  "issues": 20
  },
  "list": [
   {
@@ -65,20 +65,6 @@
    "cards": "Bandit's Talent",
    "nCards": 1,
    "ex": "M [déclencheur] each opponent discards two cards unless they discard a nonland card"
-  },
-  {
-   "k": "M [déclencheur] put a bounty counter on target creature an opponent controls",
-   "decks": 1,
-   "cards": "Mathas, Fiend Seeker",
-   "nCards": 1,
-   "ex": "M [déclencheur] put a bounty counter on target creature an opponent controls"
-  },
-  {
-   "k": "M [déclencheur] for as long as that creature has a bounty counter on it, it has \"When CARDNAME dies, each opponent draws a card and gains N ",
-   "decks": 1,
-   "cards": "Mathas, Fiend Seeker",
-   "nCards": 1,
-   "ex": "M [déclencheur] for as long as that creature has a bounty counter on it, it has \"When CARDNAME dies, each opponent draws a card and gains 2 life.\""
   },
   {
    "k": "M [capacité] CARDNAME gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\" until end of turn",

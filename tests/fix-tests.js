@@ -7547,5 +7547,23 @@ t('Midnight Clock : le douzième marqueur heure déclenche le mélange et l’ex
   return true;
 });
 
+
+// Mathas, Fiend Seeker : marqueur bounty et capacité « quand il meurt » octroyée
+t('Mathas : le marqueur bounty donne la capacité de mort, et le retrait l’enlève', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 7, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  const ma = H.add(s, 'A', k('Mathas, Fiend Seeker'), 'battlefield');
+  const foe = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[ma].key, srcId: ma, targets: [{ id: foe }] },
+    'put a bounty counter on target creature an opponent controls. For as long as that creature has a bounty counter on it, it has "When CARDNAME dies, each opponent draws a card and gains 2 life."', s.cards[ma]);
+  if (!((s.cards[foe].counters || {}).bounty > 0)) return 'aucun marqueur bounty';
+  const tr = MT.Rules._info(db, s.cards[foe]).trig || [];
+  if (!tr.some((t) => t.ev === 'dies')) return 'la capacité de mort n’est pas octroyée';
+  delete s.cards[foe].counters.bounty;
+  MT.Rules.sba(s);
+  const tr2 = MT.Rules._info(db, s.cards[foe]).trig || [];
+  if (tr2.some((t) => t.ev === 'dies' && /each opponent draws a card/i.test(t.eff || ''))) return 'la capacité octroyée survit au retrait du marqueur';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

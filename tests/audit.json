@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2919,
+  "okInDecks": 2920,
   "pct": 99.6,
   "uniq": 1609,
-  "uniqOk": 1596,
-  "pctUniq": 99.2,
-  "issues": 22
+  "uniqOk": 1597,
+  "pctUniq": 99.3,
+  "issues": 20
  },
  "decks": [
   {
@@ -103,14 +103,6 @@
    "commander": "Kelsien - Dégâts Mortels",
    "cards": 77,
    "probs": [
-    {
-     "name": "Mathas, Fiend Seeker",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] put a bounty counter on target creature an opponent controls",
-      "M [déclencheur] for as long as that creature has a bounty counter on it, it has \"When CARDNAME dies, each opponent draws a card and gains 2 life.\""
-     ]
-    },
     {
      "name": "Vorpal Sword",
      "n": 1,
