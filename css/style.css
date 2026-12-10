@@ -1343,3 +1343,18 @@ button.armed { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
 /* Libellés courts des phases sur téléphone (paysage 980 px) : mêmes menus, moins de largeur */
 #topbar .ls { display: none; }
 @media (max-width: 1439px) { #topbar .lf { display: none; } #topbar .ls { display: inline; } }
+
+/* --- iPhone en portrait : commandants au salon ---
+   Les mots-clés passaient à droite de la carte (hors de l'écran) : ils vont dessous, dans un bloc qui défile.
+   Un commandant à deux faces se voit en entier sur le même écran (chaque face à la moitié de la hauteur). */
+@media (max-width: 719px) {
+  #zoom.touch.haskw { display: flex; flex-direction: column; align-items: center; gap: 8px;
+    width: min(300px, calc(100vw - 16px)); max-height: calc(100vh - 20px); overflow-y: auto; overflow-x: hidden; padding-bottom: 8px; }
+  #zoom.touch.haskw img, #zoom.touch.haskw .ztext { width: 100%; max-width: 300px; height: auto; }
+  #zoom.touch.haskw .zkw { position: static; left: auto; right: auto; top: auto; width: 100%; max-width: 300px; order: 2; }
+  #zoom.touch.wide { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    width: min(300px, calc(100vw - 16px)); max-height: calc(100vh - 20px); }
+  #zoom.touch.wide img, #zoom.touch.wide .ztext { width: auto; max-width: 100%; max-height: calc((100vh - 40px) / 2); }
+  #zoom.touch img.zback { width: auto; max-width: 100%; max-height: calc((100vh - 40px) / 2); margin-top: 0; }
+  #zoom.touch.wide.haskw .zkw { max-height: 30vh; overflow-y: auto; }
+}

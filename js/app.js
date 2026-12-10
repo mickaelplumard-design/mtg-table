@@ -164,6 +164,7 @@
   }
   setInterval(() => { if (!document.hidden) checkUpdate(); }, 5 * 60 * 1000);
   let manualNext = false;
+  let forceOn = false; // « ⚡ Forcé » : équivalent d'une touche Maj maintenue (actions hors règles)
   // Maj enfoncée pendant une action : elle passe outre les règles (correction manuelle, signalée à tous), sans message d'erreur.
   let shiftDown = false;
   addEventListener('keydown', (e) => { if (e.key === 'Shift') shiftDown = true; });
@@ -176,8 +177,8 @@
   const MANUAL_EXCL = ['pass', 'skipTurn', 'undo', 'undoAnswer', 'chat'];
   const actRaw = (a) => {
     // Forçage : touche Maj au clavier, ou pastille « Forcer » sur téléphone. Une seule action, puis retour à la normale.
-    const forced = !a.manual && !MANUAL_EXCL.includes(a.type) && (manualNext || (shiftDown && inGame()));
-    if (forced && manualNext) manualNext = false;
+    const forced = !a.manual && !MANUAL_EXCL.includes(a.type) && (manualNext || (forceOn && inGame()) || (shiftDown && inGame()));
+    if (forced && manualNext) manualNext = false; // le forçage ponctuel se désarme, la bascule reste
     return net && net.dispatch(forced ? Object.assign({ manual: true }, a) : a);
   };
   const actM = (a) => act(Object.assign({ manual: true }, a));
@@ -1315,7 +1316,9 @@
   // Confirmation en deux temps, dans le bouton : pas de boîte de dialogue native
   const armAt = { abandon: 0, lobby: 0, quit: 0, force: 0 };
   const isArmed = (k) => armAt[k] && Date.now() - armAt[k] < 5000;
-  const armLabel = (k, base) => (isArmed(k) ? 'Confirmer ?' : base);
+  // Le libellé ne change pas : seul le contour et le texte prennent la couleur du joueur (.arm).
+  // Changer le texte décalait les boutons et le second appui tombait sur le voisin.
+  const armLabel = (k, base) => base;
   const CONFIRM_MSG = {
     abandon: 'Appuie encore pour abandonner : tu perds tout de suite, les autres continuent.',
     lobby: 'Appuie encore pour revenir au salon : la partie en cours sera perdue.',
@@ -1328,8 +1331,7 @@
   function refreshArm() {
     document.querySelectorAll('#topbar [data-top]').forEach((b) => {
       const k = ARM_TOP[b.dataset.top]; if (!k) return;
-      if (isArmed(k)) { if (!b.dataset.orig) b.dataset.orig = b.innerHTML; b.classList.add('arm'); b.textContent = 'Confirmer ?'; }
-      else if (b.dataset.orig) { b.innerHTML = b.dataset.orig; delete b.dataset.orig; b.classList.remove('arm'); }
+      b.classList.toggle('arm', !!isArmed(k));
     });
   }
   function confirmStep(k, fn) {
@@ -1347,8 +1349,9 @@
     if (top === 'gLobby') return confirmStep('lobby', () => act({ type: 'toLobby' }));
     if (top === 'gQuit') return confirmStep('quit', () => leave(true));
     if (top === 'gForce') {
-      if (manualNext) { manualNext = false; toast('Forçage désarmé.'); renderGame(); return; }
-      return confirmStep('force', () => { manualNext = true; toast('Forçage armé : les prochaines actions passeront outre les règles. Appuie sur « ⚡ Forcé » pour arrêter.'); renderGame(); });
+      forceOn = !forceOn; manualNext = false;
+      toast(forceOn ? '⚡ Forcé : les actions passent outre les règles (comme Maj maintenue). Appuie encore pour arrêter.' : 'Forçage arrêté : les règles s\'appliquent à nouveau.');
+      renderGame(); return;
     }
   }
   let tapFrom = null;
@@ -1921,7 +1924,7 @@
       <span id="gameStatus" class="status"></span></span>
       <!-- plus de bulle avec le code de la salle : il reste accessible par le menu ⚙ et le lien d'invitation -->
       <span class="tb-g tb-r">
-      ${!V.winner ? `<button class="ghost force-chip${manualNext ? ' on' : ''}${isArmed('force') ? ' arm' : ''}" data-top="gForce" title="Forcer la prochaine action : elle passera outre les règles (à la place de la touche Maj)">${manualNext ? '⚡ Forcé' : armLabel('force', '🔓 Forcer')}</button>` : ''}
+      ${!V.winner ? `<button class="ghost force-chip${(forceOn || manualNext) ? ' on' : ''}${isArmed('force') ? ' arm' : ''}" data-top="gForce" title="Forcer la prochaine action : elle passera outre les règles (à la place de la touche Maj)">${manualNext ? '⚡ Forcé' : armLabel('force', '🔓 Forcer')}</button>` : ''}
       ${canActNow ? `<button class="ghost${isArmed('abandon') ? ' arm' : ''}" data-top="gAbandon" title="Abandonner la partie">${alab(armLabel('abandon', 'Abandonner'), 'Abandon.')}</button>` : ''}
       ${(isHost() || V.winner) ? `<button class="ghost${isArmed('lobby') ? ' arm' : ''}" data-top="gLobby" title="Retourner au salon">${alab(armLabel('lobby', 'Retour au salon'), 'Salon')}</button>` : ''}
       <button class="ghost quit-ghost${isArmed('quit') ? ' arm' : ''}" data-top="gQuit" title="Quitter la partie">${armLabel('quit', 'Quitter')}</button>
@@ -2211,7 +2214,7 @@
     // spell's mana cost » — Dégommage) : sans ce choix, le sort était refusé faute de mana, ou payé en engageant.
     const lifeAlts = (V.players[PID] && V.players[PID].zones.hand.includes(id) && opts.hAlt == null && !opts.noAlt && R().handAlts)
       ? (R().handAlts(shim(), PID, c) || []).map((h, k) => ({ h, k })).filter((x) => x.h && x.h.ok && !x.h.morph && (x.h.life || 0) > 0) : [];
-    if (!chk.ok && !shiftDown && !lifeAlts.length) {
+    if (!chk.ok && !shiftDown && !forceOn && !lifeAlts.length) {
       // Carte injouable mais qui a une autre façon d'arriver : ninjutsu (Yuriko), prédire, cyclage…
       // Le double-clic, geste naturel, ne doit pas se contenter d'un refus.
       const sp = (R().info(DB, c).rmods || []).filter((m) => m && ['ninjutsu', 'foretell'].includes(m.k)
@@ -2221,7 +2224,7 @@
         setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, ...sp.map((m) => ({ label: m.k === 'ninjutsu' ? `🥷 Ninjutsu ${m.cost}` : `🔮 Prédire (${m.cost})`, fn: () => act({ type: 'special', id, kind: m.k }) }))]), 0);
         return;
       }
-      toast(chk.why + ' (maintiens Maj pour le faire quand même)'); return;
+      toast(chk.why + ' (⚡ Forcé, ou Maj maintenue, pour le faire quand même)'); return;
     }
     if (lifeAlts.length && (opts.castAlt == null)) {
       const items = [{ title: cname(c.key) }];
@@ -3236,8 +3239,10 @@
         let left, top;
         if (pr.right + 12 + w <= innerWidth - 8) { left = pr.right + 12; top = pr.top; }
         else { left = Math.min(r.right, innerWidth - 8) - w; top = r.bottom + 8; }
-        zoomEl.style.left = Math.max(8, left) + 'px'; zoomEl.style.top = Math.max(8, Math.min(innerHeight - h - 8, top)) + 'px';
         zoomEl.hidden = false;
+        // Appui long (téléphone) : la vignette est centrée et réduite pour tenir dans l'écran, pas ancrée à la fiche
+        if (zoomEl.classList.contains('touch')) { placeTouchZoom(zoomEl.offsetWidth || w, zoomEl.offsetHeight || h); return; }
+        zoomEl.style.left = Math.max(8, left) + 'px'; zoomEl.style.top = Math.max(8, Math.min(innerHeight - h - 8, top)) + 'px';
       }, 200);
       return;
     }
@@ -3426,6 +3431,8 @@
     el.addEventListener('touchend', (e) => {
       if (!zoomEl.classList.contains('touch') && el === zoomEl) return;
       e.preventDefault();
+      // Le doigt qui vient d'ouvrir l'agrandissement (appui long) le refermait aussitôt : on ignore sa fin d'appui
+      if (Date.now() - lpAt < 800) return;
       if (pinch && pinch.used) { if (!e.touches.length) pinch = null; return; }
       if (!e.touches.length) closeTouchZoom();
     }, { passive: false });
@@ -3719,7 +3726,7 @@
       act({ type: 'tap', id });
     }
     else if (zone === 'altplay') toast('Double-clic (ou glisser sur le champ de bataille) pour la jouer ; clic droit pour les autres façons.');
-    else if (zone === 'library') { if (pid === PID && (shiftDown || V.strict === false)) act({ type: 'draw', n: 1 }); else if (pid === PID) toast('On pioche à l’étape de pioche. Clic droit sur la bibliothèque pour les effets de carte.'); }
+    else if (zone === 'library') { if (pid === PID && (shiftDown || forceOn || V.strict === false)) act({ type: 'draw', n: 1 }); else if (pid === PID) toast('On pioche à l’étape de pioche. Clic droit sur la bibliothèque pour les effets de carte.'); }
     else if (zone === 'graveyard' || zone === 'exile' || zone === 'command') openModal({ type: 'zone', pid, zone });
   }
   document.addEventListener('dblclick', (e) => {
