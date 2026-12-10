@@ -176,6 +176,13 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 #topbar { display: flex; align-items: center; gap: 8px; padding: 4px 10px 2px; background: transparent; border-bottom: 0; flex-wrap: wrap; }
 /* Les trois icônes (📊 ⚙ ?) restent ensemble : « ? » ne part plus seul à la ligne */
 #topbar .top-icons { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+/* Le bandeau finit au bord droit sur les deux rangées : les phases d'une part, les actions de l'autre */
+#topbar .right { display: none; }
+#topbar .phases { margin-left: auto; flex: 0 1 auto; min-width: 0; }
+#topbar .tb-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 0 1 auto; min-width: 0; }
+@media (min-width: 801px) {
+  #topbar .tb-acts { margin-left: auto; justify-content: flex-end; }
+}
 /* Téléphone : un peu plus serré, sinon la dernière icône part seule à la ligne */
 /* iOS zoome la page quand on touche un champ de saisie en police < 16 px : c'est ce qui laissait l'écran
    agrandi et coupé après avoir saisi un code de salle. */
@@ -514,8 +521,7 @@ button.primary .kbd { color: #5a3f0c; }
 #topbar .break { flex-basis: 100%; height: 0; }
 .phases { display: inline-flex; gap: 2px; flex-wrap: wrap; }
 /* Téléphone : le détail des phases vient coller au bord droit de l'écran (plus de trou à droite) */
-html.touch #topbar .phases { margin-left: auto; }
-html.touch #topbar .right { display: none; }
+
 /* saut de ligne après les phases : les boutons d'action passent dessous, les phases finissent au bord droit */
 #topbar .brk { display: none; }
 html.touch #topbar .brk { display: block; flex: 0 0 100%; height: 0; }

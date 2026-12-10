@@ -749,12 +749,23 @@
     if (V.prio) return V.prio.pid;
     return V.turn.pid;
   }
-  function soloSwitch(pid) { if (soloOn()) net.setView(pid); }
+  function soloSwitch(pid) {
+    if (!soloOn() || !V || !V.players[pid]) return;
+    net.setView(pid);
+    // Le siège joué ET la main affichée suivent le joueur choisi (net.viewPid, sinon on reste sur son propre siège)
+    if (net.viewPid) setPid(net.viewPid);
+    renderGame();
+  }
   function soloSeatHTML() {
     if (!soloOn()) return '';
     return `<span class="solo-seat">${net.localPids().map((q) => `<button class="small ${q === PID ? 'primary' : 'ghost'}" data-seat="${esc(q)}" title="Jouer ce joueur">${esc(V.players[q].name)}</button>`).join('')}</span>`;
   }
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-seat]'); if (b) soloSwitch(b.dataset.seat); });
+  // Choix du joueur affiché (boutons du bandeau ou lignes du salon) : traité en capture pour passer
+  // avant les autres gestionnaires de clic du bandeau.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-seat]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation(); soloSwitch(b.dataset.seat);
+  }, true);
   function mindHTML() { const m = V && V.mind; if (!m || !m.active) return ''; const real = MIND_AS ? m.by : PID; if (real !== m.by) return m.q === PID ? `<span class="solo-seat">🧠 ${esc(V.players[m.by].name)} prend tes décisions</span>` : '';
     return `<span class="solo-seat">🧠 <button class="small ${MIND_AS ? 'primary' : 'ghost'}" data-mind="1">${esc(V.players[m.q].name)}</button><button class="small ${MIND_AS ? 'ghost' : 'primary'}" data-mind="0">${esc(V.players[m.by].name)}</button></span>`; }
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-mind]'); if (!b || !V || !V.mind) return; MIND_AS = b.dataset.mind === '1' ? V.mind.q : null; onState(V, DB); });
@@ -1257,6 +1268,8 @@
     const f = tapFrom; tapFrom = null;
     if (!f) return; // souris : le clic suffit
     if (Math.hypot(e.clientX - f.x, e.clientY - f.y) > 12) return; // c'était un glissement
+    const seat = e.target.closest && e.target.closest('[data-seat]');
+    if (seat) { soloSwitch(seat.dataset.seat); return; } // iPhone : le clic est parfois avalé
     const b = e.target.closest && e.target.closest('button[data-top]');
     if (!b || !['gAbandon', 'gLobby', 'gQuit', 'gForce'].includes(b.dataset.top)) return;
     tapHandledAt = Date.now();
@@ -1763,7 +1776,7 @@
       <a class="brand-mini" href="./" data-top="home" title="Retour à l’accueil (la partie reste enregistrée : « Reprendre »)"><img src="favicon.svg" alt="" width="26" height="26">Magic <span>entre amis</span></a>
       <span class="turn">Tour ${t ? t.n : '-'} · <b>${t ? esc(V.players[t.pid].name) : ''}</b></span>
       ${phaseBarHTML()}
-      <span class="right"></span>
+      <span class="tb-acts">${phaseCtlHTML()}
       ${net && net.spectator ? '<span class="spec-badge">👁 Mode spectateur</span>' : (V.spectators && V.spectators.length ? `<span class="muted" title="Spectateurs : ${esc(V.spectators.join(', '))}">👁 ${V.spectators.length}</span>` : '')}
       <span id="gameStatus" class="status"></span>
       <button data-top="link" class="ghost quit-ghost room-pill" title="Copier le lien d'invitation">🔗 <span class="rlabel">SALLE</span> <b>${esc(net.code)}</b></button>
@@ -1771,7 +1784,7 @@
       ${canActNow ? `<button class="ghost" data-top="gAbandon" title="Abandonner la partie">${armLabel('abandon', 'Abandonner')}</button>` : ''}
       ${(isHost() || V.winner) ? `<button class="ghost" data-top="gLobby" title="Retourner au salon">${armLabel('lobby', 'Retour au salon')}</button>` : ''}
       <button class="ghost quit-ghost" data-top="gQuit" title="Quitter la partie">${armLabel('quit', 'Quitter')}</button>
-      <span class="top-icons"><button data-top="more" title="Plus d'options">⚙</button><button data-top="help" title="Aide et raccourcis">?</button></span>`;
+      <span class="top-icons"><button data-top="more" title="Plus d'options">⚙</button><button data-top="help" title="Aide et raccourcis">?</button></span></span>`;
     void myTurn;
     const order = V.order;
     // Spectateur : un joueur en bas (avec sa main), les autres en haut ; « Changer de vue » fait tourner
@@ -2467,12 +2480,15 @@
   function phaseBarHTML() {
     const t = V.turn; if (!t || !t.step) return '';
     if (t.step === 'mulligan' && rollPending()) return `<span class="phases"><span class="ph on">🎲 Qui commence ?</span></span>`;
-    if (t.step === 'mulligan') {
-      const kept = V.keep.includes(PID);
-      return `<span class="phases"><span class="ph on">Mulligans</span></span>${kept || !me() || !me().deck ? '<span class="chip">En attente des autres joueurs…</span>' : ''}`;
-    }
+    if (t.step === 'mulligan') return `<span class="phases"><span class="ph on">Mulligans</span></span>`;
     const steps = R().STEPS.filter((x) => x !== 'untap' && x !== 'cleanup');
     const chips = steps.map((x) => `<span class="ph ${x === t.step ? 'on' : ''}">${R().STEP_FR[x]}</span>`).join('');
+    return `<span class="phases">${chips}</span><span class="brk"></span>`;
+  }
+  // Boutons d'action du bandeau (valider / passer / choisir le joueur), regroupés pour finir au bord droit
+  function phaseCtlHTML() {
+    const t = V.turn; if (!t || !t.step) return '';
+    if (t.step === 'mulligan') { const kept = V.keep.includes(PID); return (kept || !me() || !me().deck) ? '' : '<span class="chip">En attente des autres joueurs…</span>'; }
     let ctl = '';
     const pr = V.prio, cb = V.combat;
     if (t.step === 'attackers' && cb && !cb.declared) {
@@ -2485,7 +2501,7 @@
       ctl = pr.pid === PID ? `<button class="primary pulse" data-top="pass">${passLabel()} <span class="kbd">Espace</span></button>`
         : `<span class="chip">Priorité : <b>${esc(V.players[pr.pid].name)}</b></span>`;
     }
-    return `<span class="phases">${chips}</span><span class="brk"></span>${ctl}${soloSeatHTML()}${mindHTML()}
+    return `${ctl}${soloSeatHTML()}${mindHTML()}
       <button data-top="skipTurn" title="Passe automatiquement jusqu'à la fin de ce tour">Passer le tour</button>`;
   }
   function passLabel() {
