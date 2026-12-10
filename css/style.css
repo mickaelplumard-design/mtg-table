@@ -186,7 +186,13 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 html:not(.touch) #topbar .brk { display: none; }
 html:not(.touch) #topbar .tb-acts { margin-left: auto; justify-content: flex-end; }
 html.touch #topbar .tb-acts { margin-left: 0; flex: 1 1 100%; justify-content: flex-start; }
-/* Les icônes ⚙ et ? suivent « Quitter » : toute la rangée reste collée, à partir du bord gauche */
+/* La rangée d'actions est coupée en trois groupes : les commandes du tour, la bulle de la salle au
+   milieu, puis les actions de partie collées au bord droit. */
+#topbar .tb-acts .tb-g { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+html.touch #topbar .tb-acts { justify-content: space-between; }
+/* Rangée du bandeau sur téléphone : des boutons un peu plus étroits pour que les trois groupes tiennent */
+html.touch #topbar .tb-acts button { padding: 0 9px; }
+html.touch #topbar .tb-acts .tb-g { gap: 6px; }
 html.touch #topbar .tb-acts .top-icons { margin-left: 0; }
 #roomsRefresh.busy { opacity: .55; pointer-events: none; }
 /* Téléphone : un peu plus serré, sinon la dernière icône part seule à la ligne */

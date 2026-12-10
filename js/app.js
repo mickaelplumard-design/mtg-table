@@ -1817,15 +1817,16 @@
       <a class="brand-mini" href="./" data-top="home" title="Retour à l’accueil (la partie reste enregistrée : « Reprendre »)"><img src="favicon.svg" alt="" width="26" height="26">Magic <span>entre amis</span></a>
       <span class="turn">Tour ${t ? t.n : '-'} · <b>${t ? esc(V.players[t.pid].name) : ''}</b></span>
       ${phaseBarHTML()}
-      <span class="tb-acts">${phaseCtlHTML()}
+      <span class="tb-acts"><span class="tb-g">${phaseCtlHTML()}
       ${net && net.spectator ? '<span class="spec-badge">👁 Mode spectateur</span>' : (V.spectators && V.spectators.length ? `<span class="muted" title="Spectateurs : ${esc(V.spectators.join(', '))}">👁 ${V.spectators.length}</span>` : '')}
-      <span id="gameStatus" class="status"></span>
+      <span id="gameStatus" class="status"></span></span>
       <button data-top="link" class="ghost quit-ghost room-pill" title="Copier le lien d'invitation">🔗 <span class="rlabel">SALLE</span> <b>${esc(net.code)}</b></button>
+      <span class="tb-g tb-r">
       ${!V.winner ? `<button class="ghost force-chip${manualNext ? ' on' : ''}${isArmed('force') ? ' arm' : ''}" data-top="gForce" title="Forcer la prochaine action : elle passera outre les règles (à la place de la touche Maj)">${manualNext ? '⚡ Forcé' : armLabel('force', '🔓 Forcer')}</button>` : ''}
       ${canActNow ? `<button class="ghost${isArmed('abandon') ? ' arm' : ''}" data-top="gAbandon" title="Abandonner la partie">${armLabel('abandon', 'Abandonner')}</button>` : ''}
       ${(isHost() || V.winner) ? `<button class="ghost${isArmed('lobby') ? ' arm' : ''}" data-top="gLobby" title="Retourner au salon">${armLabel('lobby', 'Retour au salon')}</button>` : ''}
       <button class="ghost quit-ghost${isArmed('quit') ? ' arm' : ''}" data-top="gQuit" title="Quitter la partie">${armLabel('quit', 'Quitter')}</button>
-      <span class="top-icons"><button data-top="more" title="Plus d'options">⚙</button><button data-top="help" title="Aide et raccourcis">?</button></span></span>`;
+      <span class="top-icons"><button data-top="more" title="Plus d'options">⚙</button><button data-top="help" title="Aide et raccourcis">?</button></span></span></span>`;
     void myTurn;
     const order = V.order;
     // Spectateur : un joueur en bas (avec sa main), les autres en haut ; « Changer de vue » fait tourner
