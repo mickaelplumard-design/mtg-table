@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2926,
+  "okInDecks": 2927,
   "pct": 99.8,
   "uniq": 1609,
-  "uniqOk": 1603,
-  "pctUniq": 99.6,
-  "issues": 12
+  "uniqOk": 1604,
+  "pctUniq": 99.7,
+  "issues": 11
  },
  "decks": [
   {
@@ -164,13 +164,6 @@
    "commander": "Galea, Kindler of Hope",
    "cards": 60,
    "probs": [
-    {
-     "name": "Swift Reconfiguration",
-     "n": 1,
-     "bad": [
-      "O Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
-     ]
-    },
     {
      "name": "Ellywick Tumblestrum",
      "n": 1,

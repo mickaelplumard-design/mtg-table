@@ -1083,11 +1083,17 @@
   }
   function fgAttMod(s) { // effet d'une aura / d'un équipement sur son hôte (protection, transformation en terrain)
     for (const o of bfCards(s)) {
-      const sts = (info(s.db, o).statics || []).filter((x) => x.attProChosenColor || x.attMoon);
+      const sts = (info(s.db, o).statics || []).filter((x) => x.attProChosenColor || x.attMoon || x.attVehicle);
       if (!sts.length) continue;
       const c = o.attachedTo && s.cards[o.attachedTo]; if (!c || zoneOf(s, c.id) !== 'battlefield') continue;
       for (const x of sts) {
         if (x.attProChosenColor && o.chosenColor) { c.permKw = Object.assign({}, c.permKw, { ['pro:' + o.chosenColor]: true }); c.proBy = o.id; }
+        if (x.attVehicle) { // Swift Reconfiguration : la créature devient un véhicule-artefact (équipage N)
+          c.anim = { types: 'Artifact — Vehicle', replace: true }; c.vehBy = o.id;
+          const ct = 'Crew ' + x.attVehicle;
+          c.grantTxt = (c.grantTxt || []).filter((z) => !/^Crew \d+$/i.test(z));
+          if (!(c.grantTxt || []).includes(ct)) c.grantTxt = (c.grantTxt || []).concat([ct]);
+        }
         if (x.attMoon) { c.anim = { types: 'Land', replace: true }; c.tyMod = Object.assign({}, c.tyMod, { noAb: true }); c.moonBy = o.id;
           L(s, c.ctrl, `§0 devient un terrain incolore sans capacité (Imprisoned in the Moon).`, [c.key]); }
       }
@@ -1095,6 +1101,7 @@
     for (const c of bfCards(s)) {
       if (c.proBy && zoneOf(s, c.proBy) !== 'battlefield') { const o = c.proBy; c.proBy = null; if (s.cards[o] && s.cards[o].chosenColor) { c.permKw = Object.assign({}, c.permKw); delete c.permKw['pro:' + s.cards[o].chosenColor]; } }
       if (c.moonBy && zoneOf(s, c.moonBy) !== 'battlefield') { c.anim = null; if (c.tyMod) delete c.tyMod.noAb; c.moonBy = null; }
+      if (c.vehBy && zoneOf(s, c.vehBy) !== 'battlefield') { c.anim = null; c.vehBy = null; c.grantTxt = (c.grantTxt || []).filter((z) => !/^Crew \d+$/i.test(z)); }
     }
   }
   function parseStatics(text) {
@@ -1190,6 +1197,8 @@
         out.push({ scope: 'att', kw: [], attProChosenColor: true }); // Flickering Ward
       } else if (/^Enchanted permanent is a colorless land with "\{T\}: Add \{C\}" and loses all other card types and abilities\.?$/i.test(l)) {
         out.push({ scope: 'att', kw: [], attMoon: true }); // Imprisoned in the Moon
+      } else if ((m = l.match(/^Enchanted permanent is a Vehicle artifact with crew (\d+) and it loses all other card types\.?$/i))) {
+        out.push({ scope: 'att', kw: [], attVehicle: +m[1] }); // Swift Reconfiguration
       } else if (/^Each creature that['’]s enchanted by an Aura you control can['’]t attack you or planeswalkers you control\.?$/i.test(l)) {
         out.push({ scope: 'you', p: 0, t: 0, kw: [], enchAuraNoAtk: true }); // Eriette of the Charmed Apple
       } else if ((m = l.match(/^Ninjutsu abilities you activate cost \{(\d+)\} less to activate\.?$/i))) {

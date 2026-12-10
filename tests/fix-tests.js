@@ -7689,5 +7689,27 @@ t('Panoptic Projektor : le retournement déclenche deux fois', () => {
   return true;
 });
 
+
+// Swift Reconfiguration : la créature enchantée devient un véhicule-artefact avec équipage 5
+t('Swift Reconfiguration : véhicule-artefact équipage 5, puis retour à la normale', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 15, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const aura = H.add(s, 'A', k('Swift Reconfiguration'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[aura].attachedTo = bear;
+  MT.Rules.sba(s); MT.Rules.fx(s, s.cards[bear]);
+  if (MT.Rules.isType(s, s.cards[bear], 'Creature')) return 'la créature est restée une créature';
+  if (!MT.Rules.isType(s, s.cards[bear], 'Artifact')) return 'le type artefact n’est pas appliqué';
+  const rm = (MT.Rules._info(db, s.cards[bear]).rmods || []).find((x) => x.k === 'crew');
+  if (!rm || rm.n !== 5) return 'équipage 5 absent (rmods : ' + JSON.stringify(MT.Rules._info(db, s.cards[bear]).rmods) + ')';
+  // l'aura quitte le champ : la créature redevient elle-même
+  MT.Rules.action(s, 'A', { type: 'moveCard', id: aura, zone: 'graveyard' }, 'A');
+  delete s.cards[aura].attachedTo;
+  s.players.A.zones.battlefield = s.players.A.zones.battlefield.filter((x) => x !== aura);
+  s.players.A.zones.graveyard.push(aura); s.cards[aura].zone = 'graveyard';
+  MT.Rules.sba(s); MT.Rules.fx(s, s.cards[bear]);
+  if (!MT.Rules.isType(s, s.cards[bear], 'Creature')) return 'la créature ne revient pas après le départ de l’aura';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

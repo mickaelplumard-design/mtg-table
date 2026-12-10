@@ -31,18 +31,6 @@
  },
  {
   "deck": "Galea, Kindler of Hope",
-  "name": "Swift Reconfiguration",
-  "nfrag": 1,
-  "cats": [
-   "O"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": true,
-  "ex": "O Enchanted permanent is a Vehicle artifact with crew 5 and it loses a"
- },
- {
-  "deck": "Galea, Kindler of Hope",
   "name": "Ellywick Tumblestrum",
   "nfrag": 1,
   "cats": [],

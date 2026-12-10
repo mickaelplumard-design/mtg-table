@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2926,
+  "okInDecks": 2927,
   "pct": 99.8,
   "uniq": 1609,
-  "uniqOk": 1603,
-  "pctUniq": 99.6,
-  "issues": 12
+  "uniqOk": 1604,
+  "pctUniq": 99.7,
+  "issues": 11
  },
  "list": [
   {
@@ -72,13 +72,6 @@
    "cards": "Gogo, Master of Mimicry",
    "nCards": 1,
    "ex": "M [capacité] this ability can't be copied and X can't be 0"
-  },
-  {
-   "k": "O Enchanted permanent is a Vehicle artifact with crew N and it loses all other card types.",
-   "decks": 1,
-   "cards": "Swift Reconfiguration",
-   "nCards": 1,
-   "ex": "O Enchanted permanent is a Vehicle artifact with crew 5 and it loses all other card types."
   },
   {
    "k": "M [capacité] you get an emblem with \"Creatures you control have trample and haste and get +N/+N for each differently named dungeon you've co",
