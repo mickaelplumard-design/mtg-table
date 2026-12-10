@@ -12,7 +12,7 @@
   const setPid = (id) => { PID = id; sessionStorage.setItem('mt.pid', id); };
 
   let net = null, V = null, DB = {}, modal = null, hoverId = null, lastLogSeq = -1, autoDeckSent = false, artsSent = false;
-  MT.Lib.load().then(() => { try { renderDeckList(); } catch (e) { /* écran pas prêt */ } MT.Community.watch(); MT.Community.sync().then(() => { prefetchDecks(); }); setInterval(() => MT.Community.sync(), 5 * 60000); forgeAll(); });
+  MT.Lib.load().then(() => { try { renderDeckList(); } catch (e) { /* écran pas prêt */ } MT.Community.watch(); MT.Community.sync().then(() => { prefetchDecks(); }); setInterval(() => MT.Community.sync(), 5 * 60000); forgeAll(); try { MT.Deck.synchroniserBase(); } catch (e) { /* base indisponible : Scryfall prend le relais */ } });
   // Tous les decks du site sont complétés en arrière-plan dès l'arrivée : un clic dans la bibliothèque est instantané.
   let prefetching = false;
   async function prefetchDecks() {

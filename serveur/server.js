@@ -229,6 +229,10 @@ function concerne(r, qui) {
   return !!qui.nom && ps.some((p) => String(p).trim().toLowerCase() === qui.nom);
 }
 
+// Base des cartes (fichier a part, construit par tools/scryfall-base.js) : lecture seule ici
+let baseDb = null;
+try { baseDb = new DatabaseSync(process.env.MTG_BASE || '/var/lib/mtg/base/cartes.db', { readOnly: true }); } catch (e) { console.error('[mtg-api] base des cartes absente :', e.message); }
+
 const traiter = async (req, res) => {
   const url = new URL(req.url, 'http://local');
   // Derriere Cloudflare puis Caddy, X-Forwarded-For porte l'IP de l'edge : tout le monde partagerait
@@ -344,6 +348,33 @@ const traiter = async (req, res) => {
     delSave.run(code);
     return envoyer(res, 200, { ok: true });
   }
+
+// ---- Base locale des cartes (construite par tools/scryfall-base.js, un fichier SQLite à part) ----
+if (req.method === 'GET' && url.pathname === '/api/base/info') {
+  if (!baseDb) return envoyer(res, 503, { ok: false, err: 'base indisponible' });
+  const b = baseDb.prepare('SELECT t, cartes FROM cartebase_build WHERE id = 1').get();
+  return envoyer(res, 200, { ok: true, build: b ? b.t : 0, cartes: b ? b.cartes : 0 });
+}
+if (req.method === 'GET' && url.pathname === '/api/base') {
+  if (!baseDb) return envoyer(res, 503, { ok: false, err: 'base indisponible' });
+  const b = baseDb.prepare('SELECT t, cartes FROM cartebase_build WHERE id = 1').get();
+  if (!b) return envoyer(res, 503, { ok: false, err: 'base vide' });
+  // « depuis » : le client n'a pas besoin de tout retélécharger, seulement des cartes modifiées
+  const depuis = Number(url.searchParams.get('depuis')) || 0;
+  if (depuis && depuis < b.t) {
+    const rows = baseDb.prepare('SELECT key, json FROM cartebase_changement WHERE build > ? ORDER BY build').all(depuis);
+    const etag = `"base-${b.t}-${depuis}"`;
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag }); return res.end(); }
+    res.setHeader('ETag', etag);
+    return envoyer(res, 200, { ok: true, build: b.t, complet: false, cartes: rows.map((r) => Object.assign({ k: r.key }, JSON.parse(r.json))) });
+  }
+  const rows = baseDb.prepare('SELECT key, json FROM cartebase').all();
+  const etag = `"base-${b.t}"`;
+  if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag }); return res.end(); }
+  res.setHeader('ETag', etag);
+  return envoyer(res, 200, { ok: true, build: b.t, complet: true, cartes: rows.map((r) => Object.assign({ k: r.key }, JSON.parse(r.json))) });
+}
+
 
   // ---- Bibliotheque de decks : le serveur garde la version la plus recente de chaque deck ----
   if (req.method === 'POST' && url.pathname === '/api/decks') {

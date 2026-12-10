@@ -80,6 +80,66 @@
   };
   const frName = (nom) => FR_MANUEL[norm(nom)] || null;
 
+  // ---------- Base locale des cartes, servie par le serveur ----------
+  // Construite une à deux fois par jour sur le serveur depuis les fichiers Scryfall (nom, type, texte,
+  // version française, illustration), elle évite de résoudre chaque carte une par une dans le navigateur.
+  // Gardée dans IndexedDB ; le client ne retélécharge que les cartes modifiées depuis sa version.
+  const B_IDB = 'mtg-base', B_CARTES = 'cartes', B_NOMS = 'noms', B_BUILD = 'mt.baseBuild';
+  let bDb = null, bPret = null;
+  function ouvrirBase() {
+    if (bDb) return Promise.resolve(bDb);
+    return new Promise((res) => {
+      try {
+        const r = indexedDB.open(B_IDB, 1);
+        r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains(B_CARTES)) d.createObjectStore(B_CARTES); if (!d.objectStoreNames.contains(B_NOMS)) d.createObjectStore(B_NOMS); };
+        r.onsuccess = () => { bDb = r.result; res(bDb); };
+        r.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+  }
+  const bLire = (magasin, k) => new Promise((res) => {
+    if (!bDb) return res(null);
+    try { const q = bDb.transaction(magasin, 'readonly').objectStore(magasin).get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch (e) { res(null); }
+  });
+  function synchroniserBase(progress) {
+    return ouvrirBase().then(async (db) => {
+      if (!db) return false;
+      let info;
+      try { const r = await fetch('/api/base/info', { cache: 'no-store' }); if (!r.ok) return false; info = await r.json(); } catch (e) { return false; }
+      if (!info || !info.build) return false;
+      const local = Number((() => { try { return localStorage.getItem(B_BUILD); } catch (e) { return 0; } })()) || 0;
+      if (local === info.build) return true;
+      const r = await fetch('/api/base' + (local && local < info.build ? '?depuis=' + local : ''), { cache: 'no-store' });
+      if (!r.ok) return false;
+      const j = await r.json();
+      if (!j || !Array.isArray(j.cartes)) return false;
+      if (progress) progress(j.complet ? `Base des cartes : ${j.cartes.length} cartes…` : `Base des cartes : ${j.cartes.length} mise(s) à jour…`);
+      await new Promise((res) => {
+        const tx = bDb.transaction([B_CARTES, B_NOMS], 'readwrite');
+        const sc = tx.objectStore(B_CARTES), sn = tx.objectStore(B_NOMS);
+        for (const c of j.cartes) { sc.put(c, c.k); if (c.n) sn.put(c.k, norm(c.n)); if (c.nf) sn.put(c.k, norm(c.nf)); }
+        tx.oncomplete = () => res(); tx.onerror = () => res(); tx.onabort = () => res();
+      });
+      try { localStorage.setItem(B_BUILD, String(info.build)); } catch (e) { /* stockage plein */ }
+      return true;
+    }).catch(() => false);
+  }
+  // Une fiche de la base, au format des decks
+  async function carteBase(nom) {
+    const key = await bLire(B_NOMS, norm(nom));
+    if (!key) return null;
+    const f = await bLire(B_CARTES, key);
+    if (!f) return null;
+    const d = {
+      key, name: f.n, nameFr: f.nf || null, img: f.img, imgBack: f.imgb || null,
+      type: f.t, typeFr: f.tf || null, text: f.x, textFr: f.xf || null,
+      cost: f.c || '', cmc: f.m || 0, power: f.pi, toughness: f.et, loyalty: f.l,
+      layout: f.lay, faces: f.faces || null,
+    };
+    if (!d.nameFr) { const m = frName(d.name); if (m) { d.nameFr = m; d.frManuel = 1; } }
+    return d;
+  }
+
   function toData(en, fr) {
     const p = fr || en;
     const [img, imgBack] = faceImgs(p);
@@ -229,6 +289,16 @@
       // Une carte restée en anglais est retentée (sauf si Scryfall a confirmé qu'elle n'existe pas en français, il y a moins de 30 jours)
       if (cd && (cd.nameFr || (cd.noFr && Date.now() - cd.noFr < 30 * 864e5))) byName.set(k, cache.names[k]);
       else if (!todo.find((t) => norm(t.name) === k)) todo.push(e);
+    }
+    // 0) base locale des cartes : ce qu'elle connaît déjà ne repasse pas par Scryfall
+    if (!bPret) bPret = synchroniserBase(progress);
+    try { await bPret; } catch (e) { /* sans base : on retombe sur Scryfall */ }
+    for (let i = todo.length - 1; i >= 0; i--) {
+      const k = norm(todo[i].name);
+      const d = await carteBase(todo[i].name);
+      if (!d) continue;
+      cache.db[d.key] = d; cache.names[k] = d.key; byName.set(k, d.key);
+      todo.splice(i, 1);
     }
     // 1) noms anglais en lot
     const enFound = new Map(); // nom normalisé -> carte anglaise
@@ -512,5 +582,5 @@
     return img;
   }
 
-  MT.Deck = { parseList, resolve, checkCommander,searchTokens, refreshFr, prints, tokenPrints, findTokenArt, addForge, needsForge, missingType, repairTypes, frName };
+  MT.Deck = { parseList, resolve, checkCommander,searchTokens, refreshFr, prints, tokenPrints, findTokenArt, addForge, needsForge, missingType, repairTypes, frName, synchroniserBase };
 })();

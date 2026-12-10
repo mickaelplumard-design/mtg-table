@@ -10,11 +10,24 @@ const path = require('node:path');
 const PORT = 18787;
 const U = `http://127.0.0.1:${PORT}`;
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mtg-api-'));
+const BASE = path.join(DIR, 'base.db');
 let srv;
 
 before(async () => {
+  // Base des cartes minimale : le serveur n'a besoin que des tables et d'une carte
+  const { DatabaseSync } = require('node:sqlite');
+  const b = new DatabaseSync(BASE);
+  b.exec(`CREATE TABLE cartebase (key TEXT PRIMARY KEY, maj TEXT, json TEXT);
+          CREATE TABLE cartebase_nom (nom TEXT PRIMARY KEY, key TEXT);
+          CREATE TABLE cartebase_build (id INTEGER PRIMARY KEY, t INTEGER, cartes INTEGER);
+          CREATE TABLE cartebase_changement (build INTEGER, key TEXT, json TEXT, PRIMARY KEY (build, key));`);
+  const fiche = { n: 'Ayula, Queen Among Bears', nf: 'Ayula, reine des ours', t: 'Legendary Creature — Bear', x: 'Whenever another Bear enters…', c: '{1}{G}', m: 2, col: ['G'], img: 'https://exemple/ayula.jpg' };
+  b.prepare('INSERT INTO cartebase VALUES (?, ?, ?)').run('oid-ayula', 'aaaa', JSON.stringify(fiche));
+  b.prepare('INSERT INTO cartebase_build VALUES (1, ?, ?)').run(1000, 1);
+  b.prepare('INSERT INTO cartebase_changement VALUES (?, ?, ?)').run(2000, 'oid-ayula', JSON.stringify(fiche));
+  b.close();
   srv = spawn(process.execPath, [path.join(__dirname, '..', 'serveur', 'server.js')], {
-    env: { ...process.env, MTG_PORT: String(PORT), MTG_DB: path.join(DIR, 'test.db'), MTG_QUOTA: '5000' }, // quota large : les tests enchaînent les requêtes
+    env: { ...process.env, MTG_PORT: String(PORT), MTG_DB: path.join(DIR, 'test.db'), MTG_BASE: BASE, MTG_QUOTA: '5000' }, // quota large : les tests enchaînent les requêtes
     stdio: 'inherit',
   });
   for (let i = 0; i < 60; i++) {
@@ -38,6 +51,21 @@ const ident = async (name) => {
   IDENTS.set(name, c);
   return c;
 };
+
+test('la base des cartes se sert en entier puis par différences', async () => {
+  const info = await (await fetch(U + '/api/base/info')).json();
+  assert.equal(info.ok, true);
+  assert.equal(info.cartes, 1);
+  const j = await (await fetch(U + '/api/base')).json();
+  assert.equal(j.complet, true);
+  assert.equal(j.cartes.length, 1);
+  assert.equal(j.cartes[0].k, 'oid-ayula');
+  assert.equal(j.cartes[0].nf, 'Ayula, reine des ours');
+  // Un client à jour d'une version antérieure ne reçoit que les cartes modifiées
+  const d = await (await fetch(U + '/api/base?depuis=1')).json();
+  assert.equal(d.complet, false);
+  assert.equal(d.cartes.length, 1);
+});
 
 test('health répond', async () => {
   const j = await (await fetch(U + '/api/health')).json();
