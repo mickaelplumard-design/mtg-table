@@ -318,6 +318,9 @@
       nameInput.value = p.name;
       try { refreshHomeColors(); } catch (e) { /* ignore */ }
     }).catch(() => { /* hors ligne */ });
+  } else if (MT.Srv && nameInput.value) {
+    // Pseudo déjà connu ici : on rafraîchit la fiche serveur (et le cookie) sans rien demander
+    MT.Srv.garderProfil(nameInput.value, LS.get('mt.accent', '') || '');
   }
   const qs = new URLSearchParams(location.search);
   if (qs.get('join')) { $('#codeInput').value = qs.get('join').toUpperCase(); }
