@@ -1052,3 +1052,8 @@ button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
 #noRoom .home-tabs { margin-left: 6px; margin-right: 6px; width: calc(100% - 12px); }
 /* Dans la salle, les onglets ne doivent pas avoir de décalage propre : ils suivent le rembourrage du panneau */
 #room #homeTabs, #room #homeTabs:not([hidden]), #room #soloBox + #homeTabs, #room #cancelBtn + #homeTabs { margin-left: 0; margin-right: 0; }
+
+/* Bulle « à venir » (Troll à deux têtes) : visible mais pas cliquable */
+#hostControls .fmt:disabled, #hostControls .fmt.soon { opacity: .45; cursor: not-allowed; }
+#hostControls .fmt.soon:hover { background: transparent; color: var(--muted); }
+#hostControls .fmt-row.modes .fmt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

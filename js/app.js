@@ -826,9 +826,10 @@
     if (isHost()) {
       if (!hc.dataset.built) {
         hc.dataset.built = '1';
-        hc.innerHTML = `<div class="fmt-row two">
+        hc.innerHTML = `<div class="fmt-row three modes">
             <button type="button" id="fmtDuel" class="fmt on">Duel</button>
             <button type="button" id="fmtMulti" class="fmt">Multi</button>
+            <button type="button" id="fmtTroll" class="fmt soon" disabled title="Troll à deux têtes : mode à développer ensemble (pas encore jouable)">Troll à deux têtes</button>
           </div>
           <div class="fmt-row two">
             <button type="button" id="life20" class="fmt">20 PV</button>
