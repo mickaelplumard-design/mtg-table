@@ -1,27 +1,16 @@
-# Configuration Caddy du jeu — copie de reference.
-#
-# La source de verite reste /etc/caddy/Caddyfile sur le VPS : ces blocs y sont
-# ajoutes a la suite des blocs Jeedom (pirouette.serveurs.xyz), sans les modifier.
-# Ce fichier existe pour qu'une revision de code voie la configuration servie et
-# qu'elle puisse etre reinstallee apres une reinstallation du VPS.
-#
-# Prerequis cote machine :
-#   - clone superficiel de ce depot dans /srv/mtg (branche indiquee dans /etc/default/mtg)
-#   - /usr/local/sbin/mtg-deploy.sh (met le clone a jour, rafraichit /usr/local/lib/mtg/node)
-#   - service mtg-api (serveur/server.js) sur 127.0.0.1:8787, base /var/lib/mtg/mtg.db
-#   - ufw : 80/443 ouverts uniquement aux plages Cloudflare (comme pour Jeedom)
 
 # ---------------------------------------------------------------------------
 # Jeu Magic entre amis — magicentreamis.serveurs.xyz
 # pirouette.serveurs.xyz reste dedie a Jeedom ; ce nom sert les fichiers du jeu
-# (clone superficiel /srv/mtg, branche indiquee dans /etc/default/mtg) et l'API
-# d'historique (service mtg-api sur 127.0.0.1:8787).
-# Meme schema que Jeedom : Cloudflare termine le TLS et joint l'origine en HTTP.
+# (clone superficiel /srv/mtg, branche indiquee dans /etc/default/mtg) et les API
+# (service mtg-api sur 127.0.0.1:8787). Meme schema que Jeedom : Cloudflare
+# termine le TLS et joint l'origine en HTTP — c'est donc le bloc http:// qui
+# recoit le vrai trafic (et qui porte le journal d'acces).
 # ---------------------------------------------------------------------------
 (jeu_site) {
 	encode zstd gzip
 
-	# API d'historique des parties
+	# API : historique des parties, sauvegardes de partie, bibliotheque de decks
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8787
 	}
@@ -40,11 +29,7 @@
 		@html path *.html /
 		header @html Cache-Control "no-cache"
 	}
-}
 
-magicentreamis.serveurs.xyz {
-	import jeu_site
-	header Strict-Transport-Security "max-age=31536000"
 	log {
 		output file /var/log/caddy/magicentreamis-access.log {
 			roll_size 20MiB
@@ -52,6 +37,11 @@ magicentreamis.serveurs.xyz {
 		}
 		format console
 	}
+}
+
+magicentreamis.serveurs.xyz {
+	import jeu_site
+	header Strict-Transport-Security "max-age=31536000"
 }
 
 http://magicentreamis.serveurs.xyz {
