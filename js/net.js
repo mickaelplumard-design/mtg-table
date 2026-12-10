@@ -11,7 +11,7 @@
     try { fetch(ROOMS_URL, { method: 'POST', body: JSON.stringify(info) }).catch(() => {}); } catch (e) { /* ignore */ }
   }
   async function listRooms() {
-    const r = await fetch(ROOMS_URL + '/json?poll=1&since=7m');
+    const r = await fetch(ROOMS_URL + '/json?poll=1&since=30m');
     const txt = await r.text();
     const latest = {};
     for (const line of txt.split('\n')) {
@@ -24,7 +24,9 @@
       if (!latest[info.code] || latest[info.code].time <= m.time) latest[info.code] = info;
     }
     const now = Date.now() / 1000;
-    return Object.values(latest).filter((x) => !x.closed && now - x.time < 360).sort((a, b) => b.time - a.time);
+    // 25 min : l'hôte réannonce toutes les 5 min, une annonce manquée (onglet en veille) ne fait plus
+    // disparaître la salle de l'autre appareil.
+    return Object.values(latest).filter((x) => !x.closed && now - x.time < 1500).sort((a, b) => b.time - a.time);
   }
 
   // Code de salle : un mot français de 5 lettres sans accent (facile à dicter, majuscules ou minuscules acceptées).
@@ -137,28 +139,32 @@
         }
         if (msg.t === 'hello') {
           if (Lib) try { conn.send({ t: 'libIdx', idx: Lib.index() }); } catch (e) { /* ignore */ }
-          if (msg.spectator) { // spectateur : reçoit la partie sans y jouer (mains cachées)
-            const sk = 'spec:' + pid;
-            const old = conns.get(sk);
-            if (old && old.conn !== conn) try { old.conn.close(); } catch (e) { /* ignore */ }
-            conns.set(sk, { conn, sent: new Set(), spec: true });
-            conn.pid = sk; conn.spec = true;
-            S.addSpectator(state, pid, String(msg.name || 'Spectateur').slice(0, 30));
-            broadcast();
-            return;
-          }
-          touch();
-          if (state.phase === 'lobby' && state.order.length >= (state.mode === 'multi' ? 4 : 2)) { conn.send({ t: 'error', msg: state.mode === 'multi' ? 'La partie est pleine (4 joueurs maximum en Multi).' : 'Salle complète : le format Duel se joue à 2 (choisis Multi pour jouer à 3 ou 4).' }); return; }
           // Même personne (même nom, la mention (admin) ne compte pas) : elle retrouve son siège au lieu
           // d'en créer un second — c'est le même joueur qui se connecte depuis un autre appareil.
           const nm = String(msg.name || 'Joueur').slice(0, 30);
           const kk = (n) => String(n || '').toLowerCase().replace(/\s*\(admin\)\s*$/i, '').replace(/\s+/g, ' ').trim();
           const want = kk(nm);
           let pid = String(msg.pid).slice(0, 40);
+          let seat = null;
           if (want) {
-            const seat = state.order.find((q) => q !== pid && !(state.players[q] || {}).local && kk((state.players[q] || {}).name) === want);
+            seat = state.order.find((q) => q !== pid && !(state.players[q] || {}).local && kk((state.players[q] || {}).name) === want) || null;
             if (seat) pid = seat;
           }
+          // Partie déjà commencée et aucun siège à reprendre : on entre en spectateur, jamais comme un
+          // joueur de plus au milieu d'une manche.
+          if (msg.spectator || (state.phase === 'game' && !seat && !state.players[pid])) {
+            const spid = String(msg.pid || pid).slice(0, 40);
+            const sk = 'spec:' + spid;
+            const oldS = conns.get(sk);
+            if (oldS && oldS.conn !== conn) try { oldS.conn.close(); } catch (e) { /* ignore */ }
+            conns.set(sk, { conn, sent: new Set(), spec: true });
+            conn.pid = sk; conn.spec = true;
+            S.addSpectator(state, spid, String(msg.name || 'Spectateur').slice(0, 30));
+            broadcast();
+            return;
+          }
+          touch();
+          if (state.phase === 'lobby' && state.order.length >= (state.mode === 'multi' ? 4 : 2)) { conn.send({ t: 'error', msg: state.mode === 'multi' ? 'La partie est pleine (4 joueurs maximum en Multi).' : 'Salle complète : le format Duel se joue à 2 (choisis Multi pour jouer à 3 ou 4).' }); return; }
           if (!S.addPlayer(state, pid, nm, msg.color)) { conn.send({ t: 'error', msg: 'La partie est pleine.' }); return; }
           const old = conns.get(pid);
           if (old && old.conn !== conn) try { old.conn.close(); } catch (e) { /* ignore */ }

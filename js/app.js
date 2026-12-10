@@ -517,7 +517,7 @@
       const back = last && last.code === r.code;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
         <span class="muted">· ${plTxt(r.players || [], r.host)}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
-        ${inGame ? `${back ? `<button class="small" data-rjoin="${esc(r.code)}">Rejoindre</button>` : ''}<button class="small" data-rspec="${esc(r.code)}">Spectateur</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}</li>`;
+        ${inGame ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}">Rejoindre</button><button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}</li>`;
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
     const hereHTML = (curCode && V && V.phase !== 'game' && !saves.some((g) => g.code === curCode))
@@ -1805,15 +1805,7 @@
       };
     });
   }
-  // Cliquer un nom de phase ou d'étape dans le bandeau saute à cette étape (correction manuelle du tour).
-  { const tbEl = $('#topbar'); if (tbEl) tbEl.addEventListener('click', (e) => {
-      const st = e.target.closest('[data-step]'); if (!st) return;
-      if (!V || V.phase !== 'game' || !V.turn || V.turn.step === 'mulligan' || !st.dataset.step) return;
-      e.preventDefault(); e.stopPropagation();
-      const loc = (net && net.localPids) ? net.localPids() : [];
-      if (V.turn.pid !== PID && !loc.includes(V.turn.pid)) { toast('C’est à ' + ((V.players[V.turn.pid] || {}).name || '?') + ' de changer de phase.'); return; }
-      act({ type: 'forceStep', step: st.dataset.step });
-    }); }
+  // Les phases du bandeau ne sont plus cliquables : on avance avec « Suivant » / « Finir le tour ».
   // Changer de vue en cliquant la bulle nom/PV : uniquement en mode deux joueurs sur un seul écran,
   // et seulement si le clic ne tombe pas sur une commande (points de vie, marqueurs, main révélée…).
   { const hudEl = $('#hud'); if (hudEl) hudEl.addEventListener('click', (e) => {
@@ -1898,7 +1890,7 @@
     }
     $('#handBar').dataset.zone = 'hand'; $('#handBar').dataset.pid = PID;
     if (!spec) $('#handBar').innerHTML = m ? `<div class="tools">
-        <button class="small" data-top="xxx">XXX</button>
+        <button class="small" data-top="finishTurn" title="Jouer la fin du tour : le jeu s'arrête au premier effet à résoudre">⏭ Finir le tour</button>
         ${V.strict === false ? '<button class="small" data-top="untap" title="Dégage tous tes permanents (manuel)">Dégager tout</button>' : '<button class="small" data-top="undo" title="Annuler ta dernière action (Ctrl+Z)">↶ Annuler</button>'}
         <button class="small" data-top="sortHand" title="Trier ta main : terrains à gauche, puis par coût">🃏 Trier la main</button>
         <button class="small" data-top="sortBf" title="Ranger ton plateau : créatures en haut, autres au milieu, terrains en bas">🧹 Trier le board</button>
@@ -2610,13 +2602,13 @@
     if (t.step === 'mulligan') return `<span class="phases"><span class="ph on">Mulligans</span></span>`;
     const cur = t.step === 'fsdamage' ? 'damage' : t.step; // première frappe : même étape que les dégâts
     // Ce sont de vrais boutons : ils ont exactement la taille de Forcer / Abandonner / Quitter.
-    // Chaque nom de phase (et d'étape) permet de sauter à cette étape : correction manuelle d'un tour.
+    // Ils ne sont pas cliquables : on avance avec « Suivant » ou « Finir le tour » en bas de l'écran.
     const chips = TURN_PHASES.map((P) => {
       const on = P.steps.some(([k]) => k === cur);
       const sub = (on && P.steps.length > 1)
-        ? P.steps.map(([k, lab]) => `<button class="ghost st${k === cur ? ' on' : ''}" data-step="${k}" title="Aller à ${lab}">${lab}</button>`).join('')
+        ? P.steps.map(([k, lab]) => `<span class="ghost st${k === cur ? ' on' : ''}">${lab}</span>`).join('')
         : '';
-      return `<button class="ghost ph${on ? ' on' : ''}" data-step="${P.steps[0][0]}" title="Aller à ${P.label}">${P.label}</button>${sub}`;
+      return `<span class="ghost ph${on ? ' on' : ''}">${P.label}</span>${sub}`;
     }).join('');
     return `<span class="phases">${chips}</span><span class="brk"></span>`;
   }
@@ -2647,6 +2639,30 @@
     const st = V.turn.step;
     if (V.turn.pid === PID) { if (st === 'main1') return 'Aller au combat'; if (st === 'main2') return 'Fin du tour'; }
     return 'Passer';
+  }
+  // « Finir le tour » : on passe la priorité en boucle jusqu'à la fin du tour. Le jeu s'arrête net dès
+  // qu'un effet réclame une décision (choix, cible, attaquants, bloqueurs) : c'est là qu'on reprend la main.
+  let finTurnOn = false;
+  async function finishTurn() {
+    if (finTurnOn || !V || V.phase !== 'game' || !V.turn) return;
+    const who = V.turn.pid, num = V.turn.n;
+    finTurnOn = true;
+    toast('Fin du tour : je m’arrête au premier effet à résoudre.');
+    let last = '', stall = 0;
+    try {
+      for (let i = 0; i < 800; i++) {
+        const t = V.turn;
+        if (!t || V.winner || t.pid !== who || t.n !== num) break;      // tour terminé
+        if (myChoice() || targeting || attackMode() || blockMode()) break; // un effet attend une décision
+        const pr = V.prio;
+        const loc = (net && net.localPids) ? net.localPids() : [];
+        const sig = t.step + '|' + (pr ? pr.pid : '-');
+        if (sig === last) stall++; else { stall = 0; last = sig; }
+        if (stall > 12) break; // rien ne bouge : on rend la main
+        if (pr && (pr.pid === PID || loc.includes(pr.pid))) act({ type: 'pass' });
+        await new Promise((r) => setTimeout(r, 80));
+      }
+    } finally { finTurnOn = false; }
   }
   function primaryAction() {
     if (!V || !V.turn) return;
@@ -3709,7 +3725,7 @@
       case 'next': if (confirm('Terminer le tour tout de suite ?')) act({ type: 'forceEnd' }); break;
       case 'pass': primaryAction(); break;
       case 'skipTurn': act({ type: 'skipTurn' }); break;
-      case 'xxx': toast('Bouton à définir.'); break;
+      case 'finishTurn': finishTurn(); break;
       case 'nextStep': primaryAction(); break;
       case 'keep': startKeep(); break;
       case 'confirmAttack': act({ type: 'confirmAttack' }); break;
