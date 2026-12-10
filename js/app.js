@@ -1353,14 +1353,23 @@
     if (top === 'gAbandon') return confirmStep('abandon', () => act({ type: 'concede' }));
     if (top === 'gLobby') return confirmStep('lobby', () => act({ type: 'toLobby' }));
     if (top === 'gQuit') return confirmStep('quit', () => leave(true));
-    if (top === 'gForce') {
+    if (top === 'gForce') return confirmStep('force', () => {
       forceOn = !forceOn; manualNext = false;
       toast(forceOn ? '⚡ Forcé : les actions passent outre les règles (comme Maj maintenue). Appuie encore pour arrêter.' : 'Forçage arrêté : les règles s\'appliquent à nouveau.');
-      renderGame(); return;
-    }
+      renderGame();
+    });
   }
   let tapFrom = null;
-  document.addEventListener('pointerdown', (e) => { tapFrom = e.pointerType === 'touch' ? { x: e.clientX, y: e.clientY } : null; }, true);
+  document.addEventListener('pointerdown', (e) => {
+    tapFrom = e.pointerType === 'touch' ? { x: e.clientX, y: e.clientY } : null;
+    // Les quatre boutons à confirmation réagissent dès que le doigt se pose : sur iPhone, l'appui
+    // relâché était parfois perdu (défilement, geste avalé) et il fallait marteler le bouton.
+    if (e.pointerType !== 'touch') return;
+    const bt = e.target.closest && e.target.closest('button[data-top]');
+    if (!bt || !ARM_TOP[bt.dataset.top]) return;
+    tapHandledAt = Date.now();
+    topConfirm(bt.dataset.top);
+  }, true);
   document.addEventListener('pointerup', (e) => {
     const f = tapFrom; tapFrom = null;
     if (!f) return; // souris : le clic suffit
@@ -1369,9 +1378,7 @@
     const seat = e.target.closest && e.target.closest('[data-seat]');
     if (seat) { tapHandledAt = Date.now(); soloSwitch(seat.dataset.seat); return; } // iPhone : le clic est parfois avalé
     const b = e.target.closest && e.target.closest('button[data-top]');
-    if (!b || !['gAbandon', 'gLobby', 'gQuit', 'gForce'].includes(b.dataset.top)) return;
-    tapHandledAt = Date.now();
-    topConfirm(b.dataset.top);
+    if (b && ['gAbandon', 'gLobby', 'gQuit', 'gForce'].includes(b.dataset.top)) tapHandledAt = Date.now(); // déjà traité au posé du doigt
   }, true);
   function copyLink() {
     const l = inviteLink();
