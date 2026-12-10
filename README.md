@@ -442,6 +442,9 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Quitter** : plus de boîte de dialogue native (`confirm`, que certains navigateurs bloquent → le clic ne faisait rien). Confirmation en deux temps dans le bouton (« Confirmer ? »), puis sortie garantie : pair fermé, URL nettoyée, retour à l'accueil.
 - Couleur : la mention **(admin)** est ignorée — « Micka (admin) » et « Micka » partagent une seule entrée, et **l'accent choisi fait foi** pour son propre pseudo (un bleu d'ancienne session ne revient plus).
 - Couleur : dans les listes (parties en cours, parties sauvegardées), la couleur **mémorisée du pseudo** passe avant celle annoncée par la salle — les anciennes salles créées en bleu ne repeignent plus ton nom.
+- Badge d'un deck : plus d'infobulle au survol ; « **56 Victoires · 0 Défaites** » (mots, majuscule) au lieu de « 56 V · 0 D », nulles en bleu si présentes.
+- Bloc Statistiques : **Victoires** en vert `#7dffa8`, **Défaites** en rouge `#ff8a8a` (les couleurs du badge), et **Nulles** en bleu `#9fb3ff`, affichées même à 0.
+- Bloc Salle ouverte : « **Tour 1** » prend la majuscule.
 - Parties sauvegardées : le bouton dit **Rejoindre** (plus « Spectateur ») quand je suis joueur de la partie — l'hôte qui reprend joue son siège (`startHost` reprend `hostPid`) ; « Spectateur » reste réservé aux parties où je ne suis pas joueur.
 - Mulligan : **1 Mulligan** et **♾️ Mulligan** (le mot « gratuit » est retiré).
 - Bandeau Jouer : écart **Lancer la partie ↔ Annuler** ramené à 8 px (le `gap` du bandeau, comme ailleurs) au lieu de 14 (marge de 6 + gap).

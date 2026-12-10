@@ -444,7 +444,7 @@
       const st = g.state; const host = st.players[st.hostPid] ? st.players[st.hostPid].name : '';
       const names = st.order.map((q) => st.players[q] && st.players[q].name).filter(Boolean);
       const paused = st.phase === 'game';
-      const where = paused ? `tour ${st.turn ? st.turn.n : 1}` : 'Salon';
+      const where = paused ? `Tour ${st.turn ? st.turn.n : 1}` : 'Salon';
       // Suis-je joueur de cette partie ? (l'hôte qui reprend sa partie joue, il n'est pas spectateur)
       const meKey = pubKey(LS.get('mt.name', ''));
       const cannotPlay = paused && !st.order.some((q) => st.players[q] && pubKey(st.players[q].name) === meKey);
@@ -461,7 +461,7 @@
     const othersHTML = rooms.filter((r) => !mineCodes.has(r.code) && !(curCode && String(r.code || '').toUpperCase() === curCode) && !(Date.now() - (gone[r.code] || 0) < 10 * 60000)).map((r) => {
       const inGame = r.phase === 'game';
       const back = last && last.code === r.code;
-      return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
+      return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
         <span class="muted">· ${plTxt(r.players || [], r.host)}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
         ${inGame ? `${back ? `<button class="small" data-rjoin="${esc(r.code)}">Rejoindre</button>` : ''}<button class="small" data-rspec="${esc(r.code)}">Spectateur</button>` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}</li>`;
     }).join('');
@@ -522,7 +522,7 @@
   // Statistiques des decks (dans ce navigateur) : victoires / défaites / égalités des parties jouées ici
   function statsHTML(id) {
     const st = LS.get('mt.stats', {})[id]; if (!st || !(st.w + st.l + st.d)) return '';
-    return ` <span class="dstats" title="Parties jouées avec ce deck (dans ce navigateur) : ${st.w} victoire(s), ${st.l} défaite(s), ${st.d} égalité(s)"><span class="sw">${st.w} V</span> · <span class="sl">${st.l} D</span>${st.d ? ` · <span class="sd">${st.d} N</span>` : ''}</span>`;
+    return ` <span class="dstats"><span class="sw">${st.w} Victoire${st.w > 1 ? 's' : ''}</span> · <span class="sl">${st.l} Défaite${st.l > 1 ? 's' : ''}</span>${st.d ? ` · <span class="sd">${st.d} Nulle${st.d > 1 ? 's' : ''}</span>` : ''}</span>`;
   }
   let statKey = null;
   function recordStats() {
@@ -660,7 +660,7 @@
     const box = $('#statsList'); if (!box) return;
     const { rows, n, demo } = statsRows(statsWin);
     box.innerHTML = rows.length
-      ? rows.map(({ n: name, r, pct }) => `<li data-p="${esc(name)}"><span class="grow"><b${(() => { const c = nameColor(name); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(name)}</b> <span class="muted">${r.w} victoire${r.w > 1 ? 's' : ''} · ${r.l} défaite${r.l > 1 ? 's' : ''}${r.d ? ' · ' + r.d + ' match nul' + (r.d > 1 ? 's' : '') : ''}</span></span>
+      ? rows.map(({ n: name, r, pct }) => `<li data-p="${esc(name)}"><span class="grow"><b${(() => { const c = nameColor(name); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(name)}</b> <span class="muted"><span class="sw">${r.w} Victoire${r.w > 1 ? 's' : ''}</span> · <span class="sl">${r.l} Défaite${r.l > 1 ? 's' : ''}</span> · <span class="sd">${r.d} Nulle${r.d > 1 ? 's' : ''}</span></span></span>
           <span class="pbar" title="${r.w} victoire(s) sur ${r.g - r.d} partie(s) décisive(s)"><i style="width:${pct}%"></i></span>
           <b class="pct">${pct}%</b></li>`).join('')
       : `<li class="muted">Aucune partie sur cette période${demo ? '' : ' : joue une partie, elle apparaîtra ici'}.</li>`;
