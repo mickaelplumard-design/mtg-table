@@ -480,13 +480,15 @@
     rooms = rooms || [];
     const last = LS.get('mt.lastjoin', null);
     const saves = MT.Net.savedGames();
+    const liveCodes = new Set(rooms.map((r) => String(r.code || '').toUpperCase())); // parties en ligne en ce moment
     const plTxt = (names, host, cols) => names.map((n) => {
       const c = nameColor(n) || (cols && cols[n]) || ''; // ma couleur actuelle prime sur celle annoncée par une ancienne salle
       return `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(n)}</span>` + (n === host ? ' <span class="muted">(hôte)</span>' : '');
     }).join(', ') || '-';
     const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
     // 1) Mes parties sauvegardées (je suis l'hôte) : je peux les rouvrir ou les supprimer
-    const mineHTML = saves.map((g) => {
+    // Une partie enregistrée qui tourne en ce moment apparaît dans les salles en ligne, pas deux fois
+    const mineHTML = saves.filter((g) => !liveCodes.has(String(g.code || '').toUpperCase())).map((g) => {
       const st = g.state; const host = st.players[st.hostPid] ? st.players[st.hostPid].name : '';
       const names = st.order.map((q) => st.players[q] && st.players[q].name).filter(Boolean);
       const paused = st.phase === 'game';
@@ -508,7 +510,8 @@
     const mineCodes = new Set(saves.map((g) => g.code));
     const curCode = String((net && net.code) || (document.querySelector('#roomCode') || {}).textContent || '').trim().toUpperCase();
     const gone = LS.get('mt.gone', {}); // parties supprimées ici : masquées même si leur annonce « fermée » n'a pas pu partir
-    const othersHTML = rooms.filter((r) => !mineCodes.has(r.code) && !(curCode && String(r.code || '').toUpperCase() === curCode) && !(Date.now() - (gone[r.code] || 0) < 10 * 60000)).map((r) => {
+    // Toutes les salles annoncées sur le site, y compris celles dont j'ai une sauvegarde (elles sont en ligne)
+    const othersHTML = rooms.filter((r) => !(curCode && String(r.code || '').toUpperCase() === curCode) && !(Date.now() - (gone[r.code] || 0) < 10 * 60000)).map((r) => {
       const inGame = r.phase === 'game';
       const back = last && last.code === r.code;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
@@ -518,7 +521,8 @@
     // La salle où je suis (encore au salon) reste visible en tête de liste
     const hereHTML = (curCode && V && V.phase !== 'game' && !saves.some((g) => g.code === curCode))
       ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> · <span class="ok">salle ouverte</span> <span class="muted">· tu es dans cette salle</span></span></li>` : '';
-    const rl = $('#roomsList'); if (rl) rl.innerHTML = hereHTML + mineHTML + othersHTML || '<li class="muted">Aucune salle ouverte.</li>';
+    const rl = $('#roomsList');
+    if (rl) rl.innerHTML = hereHTML + othersHTML + mineHTML || '<li class="muted">Aucune salle ouverte.</li>';
   }
   let roomsBusy = false;
   // « Actualiser » : la liste se redessine tout de suite avec ce qu'on a, puis le réseau complète
@@ -1330,6 +1334,24 @@
     goHome(); // remplace l'entrée : on revient à l'accueil, sans code de salle dans l'URL
   }
 
+  // ---------- Aucune infobulle native ----------
+  // Tous les `title` sont déplacés dans `data-title` : plus de bulle grise au survol, nulle part.
+  // Le surveillant attrape aussi les éléments que le jeu redessine ou dont le titre est posé après coup.
+  function stripTitles(root) {
+    const list = [];
+    if (root.nodeType === 1 && root.hasAttribute && root.hasAttribute('title')) list.push(root);
+    if (root.querySelectorAll) list.push.apply(list, root.querySelectorAll('[title]'));
+    for (const el of list) { if (el.dataset.title) { el.removeAttribute('title'); continue; } el.dataset.title = el.getAttribute('title') || ''; el.removeAttribute('title'); }
+  }
+  stripTitles(document);
+  try {
+    new MutationObserver((ms) => {
+      for (const m of ms) {
+        if (m.type === 'attributes') { if (m.target.hasAttribute && m.target.hasAttribute('title')) stripTitles(m.target); continue; }
+        for (const n of m.addedNodes) if (n.nodeType === 1) stripTitles(n);
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
+  } catch (e) { /* navigateur ancien : on reste avec les bulles */ }
   // ---------- Rendu des cartes ----------
   const artOf = (pid, key) => { const p = V && V.players[pid]; return (p && p.arts && p.arts[key]) || null; };
   // ---------- Modification d'un de ses decks (fenêtre « Deck ») ----------
@@ -2527,12 +2549,26 @@
   }
   const livingOpps = () => V.order.filter((q) => q !== PID && V.players[q].deck && !V.players[q].lost);
 
+  // Le tour en cinq phases ; chacune porte ses étapes (le sous-menu affiché quand on y est).
+  const TURN_PHASES = [
+    { label: 'Début', steps: [['untap', 'Dégourdissement'], ['upkeep', 'Entretien'], ['draw', 'Pioche']] },
+    { label: 'Principale 1', steps: [['main1', 'Principale 1']] },
+    { label: 'Combat', steps: [['bcombat', 'Début du combat'], ['attackers', 'Attaquants'], ['blockers', 'Bloqueurs'], ['damage', 'Dégâts'], ['ecombat', 'Fin du combat']] },
+    { label: 'Principale 2', steps: [['main2', 'Principale 2']] },
+    { label: 'Fin', steps: [['end', 'Étape de fin'], ['cleanup', 'Nettoyage']] },
+  ];
   function phaseBarHTML() {
     const t = V.turn; if (!t || !t.step) return '';
     if (t.step === 'mulligan' && rollPending()) return `<span class="phases"><span class="ph on">🎲 Qui commence ?</span></span>`;
     if (t.step === 'mulligan') return `<span class="phases"><span class="ph on">Mulligans</span></span>`;
-    const steps = R().STEPS.filter((x) => x !== 'untap' && x !== 'cleanup');
-    const chips = steps.map((x) => `<span class="ph ${x === t.step ? 'on' : ''}">${R().STEP_FR[x]}</span>`).join('');
+    const cur = t.step === 'fsdamage' ? 'damage' : t.step; // première frappe : même étape que les dégâts
+    const chips = TURN_PHASES.map((P) => {
+      const on = P.steps.some(([k]) => k === cur);
+      const subs = (on && P.steps.length > 1)
+        ? `<span class="subs">${P.steps.map(([k, lab]) => `<span class="st${k === cur ? ' on' : ''}">${lab}</span>`).join('')}</span>`
+        : '';
+      return `<span class="ph${on ? ' on' : ''}">${P.label}${subs}</span>`;
+    }).join('');
     return `<span class="phases">${chips}</span><span class="brk"></span>`;
   }
   // Boutons d'action du bandeau (valider / passer / choisir le joueur), regroupés pour finir au bord droit
@@ -2547,12 +2583,11 @@
     } else if (t.step === 'blockers' && cb && cb.pending && cb.pending.length) {
       ctl = cb.pending.includes(PID) ? `<button class="primary pulse" data-top="confirmBlock">Valider les bloqueurs <span class="kbd">Espace</span></button>`
         : `<span class="chip">En attente des bloqueurs : ${cb.pending.map((q) => esc(V.players[q].name)).join(', ')}</span>`;
-    } else if (pr) {
-      ctl = pr.pid === PID ? `<button class="primary pulse" data-top="pass">${passLabel()} <span class="kbd">Espace</span></button>`
-        : `<span class="chip">Priorité : <b>${esc(V.players[pr.pid].name)}</b></span>`;
+    } else if (pr && pr.pid !== PID) {
+      ctl = `<span class="chip">Priorité : <b>${esc(V.players[pr.pid].name)}</b></span>`;
     }
-    return `${ctl}
-      <button data-top="skipTurn" title="Passe automatiquement jusqu'à la fin de ce tour">Passer le tour</button>${soloSeatHTML()}${mindHTML()}`;
+    // Pas de bouton « Aller au combat » ni « Passer le tour » : la barre d'espace fait avancer l'étape.
+    return `${ctl}${soloSeatHTML()}${mindHTML()}`;
   }
   function passLabel() {
     if ((V.choices || []).length) return 'En attente d’un choix';
@@ -3634,6 +3669,8 @@
       case 'pstats': openModal({ type: 'pstats' }); break;      case 'more': {
         const r = b.getBoundingClientRect();
         const items = [{ title: '⚙ Options' }];
+        // Les boutons « Aller au combat » et « Passer le tour » ne sont plus dans le bandeau : on les retrouve ici
+        if (V.turn && V.turn.step && V.turn.step !== 'mulligan') items.push({ label: '▶ ' + passLabel(), fn: () => primaryAction() }, '-');
         items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
         items.push({ check: LS.get('mt.manualPay', true), label: 'Demander quelles sources engager pour payer', hint: 'Ouvre une fenêtre avant chaque sort : tu coches les terrains et artefacts à utiliser (les réductions de coût restent calculées par le jeu).', fn: () => LS.set('mt.manualPay', !LS.get('mt.manualPay', true)) });
         // Quand le jeu s'arrête pour me laisser jouer : auto (seulement si je peux faire quelque chose) ou partout

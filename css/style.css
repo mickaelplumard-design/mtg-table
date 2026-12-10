@@ -184,12 +184,23 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
    dernier au bord droit (l'appui « Aller au combat » doit partir du même bord que les phases). */
 /* Ordinateur : tout le bandeau tient sur une seule ligne — la césure forcée ne sert qu'au téléphone */
 html:not(.touch) #topbar .brk { display: none; }
+html:not(.touch) #topbar { gap: 6px; padding: 3px 8px 2px; }
+html:not(.touch) #topbar .phases .ph { font-size: 10px; padding: 2px 3px; }
+html:not(.touch) #topbar .phases .st { font-size: 9.5px; padding: 0 2px; }
+html:not(.touch) #topbar .tb-acts { gap: 4px; }
+html:not(.touch) #topbar .tb-acts button { padding: 0 7px; font-size: 11.5px; }
+html:not(.touch) #topbar .brand-mini { font-size: 13px; }
+html:not(.touch) #topbar .turn { font-size: 11.5px; }
 html:not(.touch) #topbar .tb-acts { margin-left: auto; justify-content: flex-end; }
 html.touch #topbar .tb-acts { margin-left: 0; flex: 1 1 100%; justify-content: flex-start; }
 /* La rangée d'actions est coupée en trois groupes : les commandes du tour, la bulle de la salle au
    milieu, puis les actions de partie collées au bord droit. */
 #topbar .tb-acts .tb-g { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-html.touch #topbar .tb-acts { justify-content: space-between; }
+/* Trois colonnes : commandes du tour à gauche, bulle de la salle au centre exact, actions au bord droit */
+html.touch #topbar .tb-acts { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; justify-content: initial; }
+html.touch #topbar .tb-acts > .tb-g { justify-self: start; }
+html.touch #topbar .tb-acts > .tb-g.tb-r { justify-self: end; }
+html.touch #topbar .tb-acts > .room-pill { justify-self: center; }
 /* Rangée du bandeau sur téléphone : des boutons un peu plus étroits pour que les trois groupes tiennent */
 html.touch #topbar .tb-acts button { padding: 0 9px; }
 html.touch #topbar .tb-acts .tb-g { gap: 6px; }
@@ -544,6 +555,12 @@ button.primary .kbd { color: #5a3f0c; }
 #topbar .brk { display: none; }
 html.touch #topbar .brk { display: block; flex: 0 0 100%; height: 0; }
 .ph { font-size: 11px; padding: 3px 7px; border-radius: 4px; background: #0005; color: var(--muted); }
+/* Phases du tour : cinq menus ; la phase en cours affiche ses étapes en sous-menu, l'étape en cours soulignée */
+#topbar .phases { display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
+#topbar .phases .ph { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+#topbar .phases .subs { display: inline-flex; align-items: center; gap: 3px; }
+#topbar .phases .st { font-size: 10px; font-weight: 400; padding: 0 3px; border-radius: 3px; background: #00000030; opacity: .78; }
+#topbar .phases .st.on { opacity: 1; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; background: #00000058; }
 .ph.on { background: var(--accent); color: #1b1407; font-weight: 700; }
 .pulse { animation: pulse 1.6s infinite; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 #e0a63b88; } 50% { box-shadow: 0 0 0 6px #e0a63b00; } }
