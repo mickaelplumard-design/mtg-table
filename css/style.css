@@ -1037,9 +1037,9 @@ button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
 
 #homeTabs { width: auto; margin: 0 0 10px; align-self: stretch; }
 
-/* Réglages : pas d'espace au-dessus, deux bulles puis cinq sur une ligne */
+/* Réglages : un peu d'air au-dessus des bulles Duel/Multi, deux bulles puis cinq sur une ligne */
 #hostControls { margin: 0; }
-#hostControls .fmt-row { margin: 0 0 6px; }
+#hostControls .fmt-row { margin: 12px 0 6px; }
 #hostControls .fmt-row.five { grid-template-columns: repeat(5, 1fr); }
 #hostControls .fmt-row.five .fmt { font-size: 11.5px; padding: 0 4px; }
 /* Lancer la partie à gauche de Annuler, sur la ligne du titre */
