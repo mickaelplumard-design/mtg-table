@@ -197,7 +197,7 @@
     ['Enquêter', 'Investigate', 'Crée un jeton Indice.', 'action'],
     ['Peupler', 'Populate', 'Crée une copie d’un jeton créature que tu contrôles.', 'concept'],
     ['Se battre', 'Fight', 'Chaque créature inflige des blessures égales à sa force à l’autre.', 'concept'],
-    ['S’aventurer', 'Venture', 'Avance d’une salle dans un donjon (ou entres-en un).', 'concept'],
+    ['S’aventurer', 'Venture', 'Tu entres dans un donjon (ou tu avances d’une salle) : chaque salle donne son effet — trésor, pioche, dégâts — et la sortie offre une récompense. Les donjons sont Lost Mine of Phandelver, Dungeon of the Mad Mage et Tomb of Annihilation.', 'concept'],
     ['Découverte', 'Discover', 'Découverte N : exile jusqu’à un sort non-terrain de valeur de mana N ou moins ; lance-le gratuitement ou mets-le en main.', 'action'],
     ['Incubation', 'Incubate', 'Crée un jeton Incubateur avec N marqueurs +1/+1 ; on peut le transformer en Phyrexian.', 'action'],
     ['Amasser', 'Amass', 'Amasser N : mets N marqueurs +1/+1 sur ton Armée (crée-la d’abord si besoin, 0/0).', 'action'],
@@ -262,7 +262,7 @@
   // ---- Détection des mots-clés dans le texte d'une carte (FR ou EN) ----
   MT.LEX_SKIP = new Set(['Équipement', 'Rituel', 'Éphémère', 'Créature', 'Artefact', 'Enchantement', 'Planeswalker', 'Bataille', 'Terrain', 'Terrain de base', 'Permanent', 'Sort', 'Pile', 'Priorité', 'Cible', 'Champ de bataille', 'Cimetière', 'Bibliothèque', 'Zone de commandement', 'Commandant', 'Identité de couleur', 'Valeur de mana', 'Mana incolore', 'Réserve de mana', 'Mulligan', 'Force / endurance', 'Blessures', 'Mourir', 'Détruire', 'Renvoyer', 'Défausser', 'Révéler', 'Propriétaire / contrôleur', 'Copie', 'Défaite', 'Jeton', 'Légendaire', 'Engager / dégager', 'Sacrifier', 'Exiler', 'Contrecarrer', 'Mal d’invocation', 'Aura', 'Saga', 'Véhicule', 'Blessures de commandant', 'Taxe de commandant', 'Loyauté', 'Double face / transformer', 'Face cachée', 'Marqueur +1/+1', 'Marqueur -1/-1']);
   // notions générales : en bulle seulement si c'est une mécanique utile
-  MT.LEX_CONCEPT_OK = new Set(['monarch', 'energy', 'poison', 'experience', 'party', 'initiative', "city's blessing", 'commander tax', 'commander damage', 'incubator', 'station']);
+  MT.LEX_CONCEPT_OK = new Set(['monarch', 'energy', 'poison', 'experience', 'party', 'initiative', "city's blessing", 'commander tax', 'commander damage', 'incubator', 'station', 'venture']);
   // homonymes : « Initiative » = frappe en premier OU le donjon « The Initiative »
   MT.LEX_GUARD = { 'Initiative (Undercity)': function (en, fr) { return /undercity|donjon|the initiative/i.test(String(en) + ' ' + String(fr)); } };
   MT.LEX_CATS = { kw: 0, action: 1, word: 2, concept: 3 };
