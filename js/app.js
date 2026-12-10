@@ -3176,21 +3176,27 @@
       g.classList.add('ghost'); g.classList.remove('tapped');
       const w = drag.el.offsetWidth, h = drag.el.offsetHeight;
       g.style.width = w + 'px'; g.style.height = h + 'px';
-      drag.ox = Math.min(w, Math.max(0, drag.sx - r.left - (r.width - w) / 2));
-      drag.oy = Math.min(h, Math.max(0, drag.sy - r.top - (r.height - h) / 2));
+      // On mémorise le coin haut-gauche RÉEL de la carte : le fantôme suivra ensuite le déplacement
+      // du doigt (différence), sans recalcul d'accroche qui décalait la carte sous le doigt.
+      drag.gx = r.left; drag.gy = r.top;
+      g.style.left = drag.gx + 'px'; g.style.top = drag.gy + 'px';
       document.body.appendChild(g); drag.ghost = g;
       drag.el.classList.add('dragging');
       document.body.classList.add('dragging');
+      // L'indication « Pile vide · glisse un sort ici » ne sert que pour un sort venu de la main
+      const fz = (drag.from && drag.from.dataset && drag.from.dataset.zone) || '';
+      document.body.classList.toggle('drag-spell', fz === 'hand' || fz === 'altplay');
       hideMenu();
     }
-    drag.ghost.style.left = e.clientX - drag.ox + 'px';
-    drag.ghost.style.top = e.clientY - drag.oy + 'px';
+    drag.ghost.style.left = (drag.gx + e.clientX - drag.sx) + 'px';
+    drag.ghost.style.top = (drag.gy + e.clientY - drag.sy) + 'px';
     const t = dropTarget(e);
     if (t !== drag.over) { if (drag.over) drag.over.classList.remove('drop'); drag.over = t; if (t) t.classList.add('drop'); }
   });
   // Geste repris par le navigateur (pincement à deux doigts…) : on abandonne le glisser en cours
   function cancelDrag() {
     if (!drag) return; const d = drag; drag = null;
+    document.body.classList.remove('drag-spell');
     if (d.over) d.over.classList.remove('drop');
     if (d.ghost) { d.ghost.remove(); d.el.classList.remove('dragging'); document.body.classList.remove('dragging'); }
   }
@@ -3201,7 +3207,7 @@
     const d = drag; drag = null;
     if (d.over) d.over.classList.remove('drop');
     if (!d.moved) { if (e.pointerType === 'touch' && touchTap(d, e)) return; clickCard(d.id, d.from, e); return; }
-    d.ghost.remove(); d.el.classList.remove('dragging'); document.body.classList.remove('dragging');
+    d.ghost.remove(); d.el.classList.remove('dragging'); document.body.classList.remove('dragging'); document.body.classList.remove('drag-spell');
     const t = dropTarget(e);
     if (!t) return;
     const zone = t.dataset.zone, pid = t.dataset.pid;
@@ -3257,7 +3263,7 @@
           const side = sideOf(e.target);
           if (!side || e.target.closest('.card')) { lastTap = { t: 0, side: null }; return; }
           const now = Date.now(); // double appui sur le fond du plateau : retour à 1×
-          if (lastTap.side === side && now - lastTap.t < 350) { apply(side, 1, true); lastTap = { t: 0, side: null }; }
+          if (lastTap.side === side && now - lastTap.t < 350) { apply(side, 1, true); try { window.__mtPan(side, 0, 0); } catch (err) {} lastTap = { t: 0, side: null }; } // double appui : zoom remis à 1× ET plateau recentré
           else lastTap = { t: now, side };
         }
       }, { passive: true });
@@ -3274,6 +3280,37 @@
       tableEl.addEventListener('touchend', endPinch, { passive: true });
       tableEl.addEventListener('touchcancel', endPinch, { passive: true });
     }
+  }
+
+  // ---------- Navigation dans un plateau : glisser sur une zone vide déplace son contenu ----------
+  {
+    const pan = { side: null, x: 0, y: 0, sx: 0, sy: 0 };
+    const boardOf = (side) => document.getElementById(side === 'me' ? 'myBoard' : 'opponents');
+    const sideOfBf = (bf) => { const zone = bf && bf.closest('#myBoard, #opponents'); return zone ? (zone.id === 'myBoard' ? 'me' : 'opp') : null; };
+    window.__mtPan = (side, x, y) => {
+      const b = boardOf(side); if (!b) return;
+      b.style.setProperty('--panx', Math.round(x) + 'px');
+      b.style.setProperty('--pany', Math.round(y) + 'px');
+    };
+    document.addEventListener('pointerdown', (e) => {
+      if (!V || V.phase !== 'game' || pinching) return;
+      const bf = e.target.closest('.bf'); if (!bf || e.target.closest('.card')) return;
+      const side = sideOfBf(bf); if (!side) return;
+      const zone = boardOf(side);
+      pan.side = side; pan.sx = e.clientX; pan.sy = e.clientY;
+      pan.x = parseFloat(getComputedStyle(zone).getPropertyValue('--panx')) || 0;
+      pan.y = parseFloat(getComputedStyle(zone).getPropertyValue('--pany')) || 0;
+    });
+    document.addEventListener('pointermove', (e) => {
+      if (!pan.side) return;
+      const zone = boardOf(pan.side); if (!zone) return;
+      const r = zone.getBoundingClientRect();
+      const lim = (v, max) => Math.max(-max, Math.min(max, v));
+      window.__mtPan(pan.side, lim(pan.x + e.clientX - pan.sx, r.width * 0.45), lim(pan.y + e.clientY - pan.sy, r.height * 0.45));
+    });
+    const endPan = () => { pan.side = null; };
+    document.addEventListener('pointerup', endPan);
+    document.addEventListener('pointercancel', endPan);
   }
 
   function clickCard(id, fromEl, e) {

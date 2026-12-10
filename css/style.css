@@ -312,6 +312,8 @@ button.disabled { opacity: .55; }
 .chip.cmdd.hot b { color: #ff8080; }
 .bbody { flex: 1; display: flex; min-height: 0; }
 .bf { flex: 1; position: relative; overflow: hidden; min-width: 0;
+  transform: translate(var(--panx, 0px), var(--pany, 0px)); /* navigation : glisser sur une zone vide */
+  touch-action: none; /* le glisser et le pincement sont traités par le jeu, pas par le navigateur */
   background-image: radial-gradient(#ffffff08 1px, transparent 1px); background-size: 22px 22px; }
 .bf.drop, .pile.drop, #handBar.drop { outline: 2px dashed var(--accent); outline-offset: -3px; }
 .zcol { --pw: calc(var(--cw) * var(--zoom, 1)); display: grid; grid-template-columns: repeat(2, var(--pw)); grid-auto-rows: calc(var(--pw) * 1.396); gap: 4px; padding: 4px; background: #0003; flex: none; overflow: hidden; align-content: start; align-content: start; }
@@ -386,7 +388,9 @@ button.disabled { opacity: .55; }
 /* Déclaration des attaquantes : celles qui peuvent attaquer sont surlignées */
 .card.canatk { box-shadow: 0 0 0 3px #ffb347, 0 0 14px rgba(255, 179, 71, .8); }
 .ptbox { position: absolute; right: 2px; bottom: 2px; background: #000d; border: 1px solid #fff6; border-radius: 4px; font-size: 11px; font-weight: 700; padding: 0 4px; z-index: 3; }
-.card.ghost { position: fixed; pointer-events: none; z-index: 1000; opacity: .9; transform: rotate(3deg) scale(1.05); }
+/* Carte fantôme : exactement à la place où la carte sera déposée (plus de rotation ni d'agrandissement,
+   qui décalaient visuellement le fantôme par rapport au doigt). */
+.card.ghost { position: fixed; pointer-events: none; z-index: 1000; opacity: .9; box-shadow: 0 6px 18px #000b; }
 .card.dragging { opacity: .3; }
 
 /* Main */
@@ -456,7 +460,9 @@ button.primary .kbd { color: #5a3f0c; }
 #stackPanel.grabbing .sp-title { cursor: grabbing; }
 #stackPanel { position: absolute; right: 180px; top: 42%; transform: translateY(-50%); z-index: 500; width: 290px; max-height: 70%; overflow: auto; background: #10141ae8; border: 1px solid #3c4552; border-radius: 10px; padding: 6px; box-shadow: 0 10px 30px #000a; }
 #stackPanel.empty { display: none; width: auto; max-width: 180px; padding: 4px 8px; background: #10141a88; border-style: dashed; opacity: .55; }
-body.dragging #stackPanel.empty { display: block; opacity: 1; max-width: 260px; padding: 18px; border-color: var(--accent); }
+/* L'indication n'apparaît que si on traîne un SORT (main / zone de lancer) : déplacer un permanent
+   sur son propre plateau ne doit pas faire surgir ce panneau par-dessus le plateau. */
+body.dragging.drag-spell #stackPanel.empty { display: block; opacity: 1; max-width: 260px; padding: 18px; border-color: var(--accent); }
 #stackPanel.drop { outline: 2px dashed var(--accent); }
 .sp-empty { font-size: 11px; color: var(--muted); }
 .sp-title { font-size: 11px; color: var(--muted); margin: 0 0 4px; }
