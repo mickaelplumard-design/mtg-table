@@ -3390,6 +3390,13 @@
       }, 450);
       return;
     }
+    // Appui long sur ma bibliothèque : la liste de mon deck et des cartes restantes (le clic droit sur ordinateur)
+    const libPile = e.target.closest('.pile[data-zone="library"]');
+    if (libPile && libPile.dataset.pid === PID) {
+      clearTimeout(lpT);
+      lpT = setTimeout(() => { lpT = null; if (drag && drag.moved) return; drag = null; openModal({ type: 'myDeck' }); }, 450);
+      return;
+    }
     if (!LS.get('mt.zoom', true)) return;
     const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg]');
     if (!card || card.closest('#zoom')) return;
