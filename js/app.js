@@ -292,23 +292,28 @@
     if (b.dataset.htab === 'join' && nameInput.value.trim()) $('#codeInput').focus();
   }));
   // Couleur retenue pour un pseudo (comparaison insensible à la casse et aux espaces)
+  // Forme « publique » d'un pseudo : la mention (admin) ne compte pas pour la couleur
+  const pubKey = (n) => norm(pubN(String(n || '')));
   function colorMemo(name) {
     if (!name) return '';
     const m = LS.get('mt.colors', {}) || {};
+    // Ma propre couleur : l'accent choisi fait foi (sinon un bleu d'une ancienne session revient)
+    const base = LS.get('mt.accent', '');
+    if (base && pubKey(name) === pubKey(LS.get('mt.name', ''))) return base;
     if (m[name]) return m[name];
     const k = norm(name);
     for (const key of Object.keys(m)) if (norm(key) === k) return m[key];
-    // Le pseudo affiché n'a pas la mention « (admin) » : on retente avec la forme publique
-    const pn = pubN(name);
-    if (pn !== name) { if (m[pn]) return m[pn]; const kp = norm(pn); for (const key of Object.keys(m)) if (norm(key) === kp) return m[key]; }
+    // « Micka (admin) » et « Micka » doivent partager la même couleur
+    const pk = pubKey(name);
+    for (const key of Object.keys(m)) if (pubKey(key) === pk) return m[key];
     return '';
   }
   function rememberColor(name, col) {
     if (!name || !col) return;
     const m = LS.get('mt.colors', {}) || {};
-    const k = norm(name);
-    for (const key of Object.keys(m)) if (norm(key) === k) delete m[key]; // une seule entrée par pseudo
-    m[name] = col;
+    const k = pubKey(name);
+    for (const key of Object.keys(m)) if (pubKey(key) === k) delete m[key]; // une seule entrée par pseudo (mention (admin) ignorée)
+    m[pubN(name)] = col;
     LS.set('mt.colors', m); LS.set('mt.accent', col);
   }
   homeTab(qs.get('join') ? 'join' : 'create');
@@ -1145,14 +1150,28 @@
       net = null; V = null; location.href = location.pathname;
     }; }
   $('#homeBrand').onclick = (e) => { e.preventDefault(); leave(); };
-  $('#leaveBtn').onclick = () => leave();
+  // « Quitter » : délégation + confirmation dans le bouton (aucune boîte de dialogue native,
+  // que le navigateur peut bloquer : c'est ce qui faisait qu'un clic ne quittait pas le salon)
+  let leaveArmed = 0;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('#leaveBtn'); if (!b) return;
+    e.preventDefault();
+    if (leaveArmed && Date.now() - leaveArmed < 5000) { leaveArmed = 0; b.textContent = 'Quitter'; leave(true); return; }
+    leaveArmed = Date.now(); b.textContent = isHost() ? 'Confirmer ? (fin de partie)' : 'Confirmer ?';
+    setTimeout(() => { if (leaveArmed) { leaveArmed = 0; b.textContent = 'Quitter'; } }, 5000);
+  });
   function copyLink() {
     const l = inviteLink();
     (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Lien copié : ' + l), () => prompt('Copie ce lien :', l));
   }
-  function leave() {
-    if (!confirm(isHost() ? 'Quitter ? La partie s’arrêtera pour tout le monde (tu pourras la reprendre depuis l’accueil).' : 'Quitter la partie ?')) return;
-    net.close(); net = null; V = null; location.href = location.pathname;
+  function leave(confirmed) {
+    if (confirmed === false) return; // le bouton passe true après confirmation ; les autres appels quittent directement
+    try { clearInterval(roomsTimer); } catch (e) { /* ignore */ }
+    try { if (net && net.close) net.close(); } catch (e) { /* la sortie ne doit jamais être bloquée */ }
+    net = null; V = null;
+    try { sessionStorage.removeItem('mt.joined'); } catch (e) { /* ignore */ }
+    const base = location.href.split('#')[0].split('?')[0];
+    location.replace(base || location.pathname); // remplace l'entrée : on revient à l'accueil, sans code dans l'URL
   }
 
   // ---------- Rendu des cartes ----------
