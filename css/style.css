@@ -184,13 +184,16 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
    dernier au bord droit (l'appui « Aller au combat » doit partir du même bord que les phases). */
 /* Ordinateur : tout le bandeau tient sur une seule ligne — la césure forcée ne sert qu'au téléphone */
 html:not(.touch) #topbar .brk { display: none; }
-html:not(.touch) #topbar { gap: 6px; padding: 3px 8px 2px; }
-html:not(.touch) #topbar .phases .ph { font-size: 10px; padding: 2px 3px; }
-html:not(.touch) #topbar .phases .st { font-size: 9.5px; padding: 0 2px; }
-html:not(.touch) #topbar .tb-acts { gap: 4px; }
+/* Trois zones : logo + tour + pseudo à gauche, phases au centre, actions au bord droit — une seule ligne */
+html:not(.touch) #topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; padding: 3px 8px 2px; flex-wrap: nowrap; }
+html:not(.touch) #topbar > .tb-left { justify-self: start; display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+html:not(.touch) #topbar > .tb-left .brand-mini { flex: none; font-size: 13px; }
+html:not(.touch) #topbar > .tb-left .turn { font-size: 11.5px; flex: none; }
+html:not(.touch) #topbar > .tb-left .tname { font-size: 11.5px; font-weight: 700; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
+html:not(.touch) #topbar > .phases { justify-self: center; margin-left: 0; flex-wrap: nowrap; }
+html:not(.touch) #topbar > .tb-acts { justify-self: end; gap: 4px; }
+html:not(.touch) #topbar > .tb-acts .tb-g { flex-wrap: nowrap; }
 html:not(.touch) #topbar .tb-acts button { padding: 0 7px; font-size: 11.5px; }
-html:not(.touch) #topbar .brand-mini { font-size: 13px; }
-html:not(.touch) #topbar .turn { font-size: 11.5px; }
 html:not(.touch) #topbar .tb-acts { margin-left: auto; justify-content: flex-end; }
 html.touch #topbar .tb-acts { margin-left: 0; flex: 1 1 100%; justify-content: flex-start; }
 /* La rangée d'actions est coupée en trois groupes : les commandes du tour, la bulle de la salle au
@@ -561,10 +564,19 @@ html.touch #topbar .brk { display: block; flex: 0 0 100%; height: 0; }
 .ph { font-size: 11px; padding: 3px 7px; border-radius: 4px; background: #0005; color: var(--muted); }
 /* Phases du tour : cinq menus ; la phase en cours affiche ses étapes en sous-menu, l'étape en cours soulignée */
 #topbar .phases { display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
+/* Téléphone : les phases passent à la ligne plutôt que déborder sous les boutons */
+html.touch #topbar .phases { flex-wrap: wrap; justify-content: flex-end; flex: 1 1 auto; min-width: 0; }
 #topbar .phases .ph { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 #topbar .phases .subs { display: inline-flex; align-items: center; gap: 3px; }
 #topbar .phases .st { font-size: 10px; font-weight: 400; padding: 0 3px; border-radius: 3px; background: #00000030; opacity: .78; }
-#topbar .phases .st.on { opacity: 1; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; background: #00000058; }
+/* Menu et sous-menu : mêmes boutons que Forcer / Abandonner / Quitter, et les couleurs du joueur.
+   Menu actif : fond rose, texte noir. Sous-menu : contour rose, intérieur neutre, texte rose.
+   Étape en cours : fond rose, texte noir. */
+#topbar .phases .ph { background: #ffffff08; color: var(--muted); border: 1px solid transparent; }
+#topbar .phases .ph.on { background: var(--accent); color: #12160f; border-color: var(--accent); font-weight: 700; }
+#topbar .phases .st { background: transparent; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 62%, transparent); }
+#topbar .phases .st.on { background: var(--accent); color: #12160f; border-color: var(--accent); font-weight: 700; }
+#topbar .phases .ph, #topbar .phases .st { font-size: 11.5px; }
 .ph.on { background: var(--accent); color: #1b1407; font-weight: 700; }
 .pulse { animation: pulse 1.6s infinite; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 #e0a63b88; } 50% { box-shadow: 0 0 0 6px #e0a63b00; } }
@@ -764,8 +776,8 @@ h1.brand img { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 3px 
 .paygrid { display: flex; flex-wrap: wrap; gap: 8px; max-height: 44vh; overflow: auto; padding: 2px; }
 .paysrc { width: 94px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px 5px; border-radius: 7px; border: 1px solid #ffffff1f; background: #ffffff07; opacity: .5; cursor: pointer; }
 .paysrc.on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 10%, #ffffff07); }
-.paysrc img { width: 60px; border-radius: 4px; display: block; }
-.paysrc .pnm { font-size: 10.5px; line-height: 1.15; text-align: center; color: #cfd8e3; height: 2.4em; overflow: hidden; }
+.paysrc img { width: 76px; height: 106px; object-fit: cover; object-position: top; border-radius: 5px; display: block; background: #000; }
+.paysrc .pnm { font-size: 11px; line-height: 1.2; text-align: center; color: #e6edf6; height: 2.4em; overflow: hidden; }
 .paysrc .psym { font-size: 11px; }
 
 /* Carte révélée à toute la table */

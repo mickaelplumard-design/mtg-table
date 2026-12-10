@@ -1863,13 +1863,16 @@
     const myTurn = t && t.pid === PID;
     const canActNow = !!(m && !m.lost && !V.winner);
     $('#topbar').innerHTML = `
+      <span class="tb-left">
       <a class="brand-mini" href="./" data-top="home" title="Retour à l’accueil (la partie reste enregistrée : « Reprendre »)"><img src="favicon.svg" alt="" width="26" height="26">Magic <span>entre amis</span></a>
-      <span class="turn">Tour ${t ? t.n : '-'} · <b>${t ? esc(V.players[t.pid].name) : ''}</b></span>
+      <span class="turn">Tour ${t ? t.n : '-'}</span>
+      <span class="tname">${t ? esc(V.players[t.pid].name) : ''}</span>
+      </span>
       ${phaseBarHTML()}
       <span class="tb-acts"><span class="tb-g">${phaseCtlHTML()}
       ${net && net.spectator ? '<span class="spec-badge">👁 Mode spectateur</span>' : (V.spectators && V.spectators.length ? `<span class="muted" title="Spectateurs : ${esc(V.spectators.join(', '))}">👁 ${V.spectators.length}</span>` : '')}
       <span id="gameStatus" class="status"></span></span>
-      <button data-top="link" class="ghost quit-ghost room-pill" title="Copier le lien d'invitation">🔗 <span class="rlabel">SALLE</span> <b>${esc(net.code)}</b></button>
+      <!-- plus de bulle avec le code de la salle : il reste accessible par le menu ⚙ et le lien d'invitation -->
       <span class="tb-g tb-r">
       ${!V.winner ? `<button class="ghost force-chip${manualNext ? ' on' : ''}${isArmed('force') ? ' arm' : ''}" data-top="gForce" title="Forcer la prochaine action : elle passera outre les règles (à la place de la touche Maj)">${manualNext ? '⚡ Forcé' : armLabel('force', '🔓 Forcer')}</button>` : ''}
       ${canActNow ? `<button class="ghost${isArmed('abandon') ? ' arm' : ''}" data-top="gAbandon" title="Abandonner la partie">${armLabel('abandon', 'Abandonner')}</button>` : ''}
@@ -1899,7 +1902,7 @@
         ${V.strict === false ? '<button class="small" data-top="untap" title="Dégage tous tes permanents (manuel)">Dégager tout</button>' : '<button class="small" data-top="undo" title="Annuler ta dernière action (Ctrl+Z)">↶ Annuler</button>'}
         <button class="small" data-top="sortHand" title="Trier ta main : terrains à gauche, puis par coût">🃏 Trier la main</button>
         <button class="small" data-top="sortBf" title="Ranger ton plateau : créatures en haut, autres au milieu, terrains en bas">🧹 Trier le board</button>
-        <button class="small" data-top="nextStep" title="Passer à l'étape suivante">▶ Suivant</button>
+        <button class="small${nextStepPrimary() ? ' primary pulse' : ''}" data-top="nextStep" title="Étape suivante">${nextStepLabel()}</button>
       </div><div id="handCards">${m.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}${altHTML()}</div>` : '';
     const gs = $('#gameStatus'); gs.textContent = lastStatus[0]; gs.className = 'status ' + lastStatus[1];
     const pm = $('#pmode'); if (pm) pm.value = (m && m.pmode) || 'auto';
@@ -2584,18 +2587,36 @@
     { label: 'Principale 2', steps: [['main2', 'Principale 2']] },
     { label: 'Fin', steps: [['end', 'Étape de fin'], ['cleanup', 'Nettoyage']] },
   ];
+  // Le bouton « Suivant » du bas : il porte l'action principale, comme la barre d'espace
+  function nextStepPrimary() {
+    const t = V.turn; if (!t) return false;
+    const cb = V.combat;
+    if (t.step === 'attackers' && cb && !cb.declared) return t.pid === PID;
+    if (t.step === 'blockers' && cb && cb.pending && cb.pending.length) return cb.pending.includes(PID);
+    return !!(V.prio && V.prio.pid === PID);
+  }
+  function nextStepLabel() {
+    const t = V.turn; if (!t) return '▶ Suivant';
+    const cb = V.combat;
+    if (t.step === 'mulligan') return '▶ Garder';
+    if (t.step === 'attackers' && cb && !cb.declared && t.pid === PID) return `▶ Valider les attaquants (${Object.keys(cb.attackers).length})`;
+    if (t.step === 'blockers' && cb && cb.pending && cb.pending.includes(PID)) return '▶ Valider les bloqueurs';
+    if (V.prio && V.prio.pid === PID) return '▶ Suivant';
+    return '▶ Suivant';
+  }
   function phaseBarHTML() {
     const t = V.turn; if (!t || !t.step) return '';
     if (t.step === 'mulligan' && rollPending()) return `<span class="phases"><span class="ph on">🎲 Qui commence ?</span></span>`;
     if (t.step === 'mulligan') return `<span class="phases"><span class="ph on">Mulligans</span></span>`;
     const cur = t.step === 'fsdamage' ? 'damage' : t.step; // première frappe : même étape que les dégâts
+    // Ce sont de vrais boutons : ils ont exactement la taille de Forcer / Abandonner / Quitter.
+    // Chaque nom de phase (et d'étape) permet de sauter à cette étape : correction manuelle d'un tour.
     const chips = TURN_PHASES.map((P) => {
       const on = P.steps.some(([k]) => k === cur);
-      const subs = (on && P.steps.length > 1)
-        ? `<span class="subs">${P.steps.map(([k, lab]) => `<span class="st${k === cur ? ' on' : ''}" data-step="${k}" title="Aller à ${lab}">${lab}</span>`).join('')}</span>`
+      const sub = (on && P.steps.length > 1)
+        ? P.steps.map(([k, lab]) => `<button class="ghost st${k === cur ? ' on' : ''}" data-step="${k}" title="Aller à ${lab}">${lab}</button>`).join('')
         : '';
-      // Chaque nom de phase (et d'étape) permet de sauter à cette étape : correction manuelle d'un tour
-      return `<span class="ph${on ? ' on' : ''}" data-step="${P.steps[0][0]}" title="Aller à ${P.label}">${P.label}${subs}</span>`;
+      return `<button class="ghost ph${on ? ' on' : ''}" data-step="${P.steps[0][0]}" title="Aller à ${P.label}">${P.label}</button>${sub}`;
     }).join('');
     return `<span class="phases">${chips}</span><span class="brk"></span>`;
   }
@@ -2605,11 +2626,12 @@
     if (t.step === 'mulligan') { const kept = V.keep.includes(PID); return (kept || !me() || !me().deck) ? '' : '<span class="chip">En attente des autres joueurs…</span>'; }
     let ctl = '';
     const pr = V.prio, cb = V.combat;
+    // « Valider les attaquants / bloqueurs » n'est plus ici : c'est le bouton « Suivant » en bas de l'écran.
     if (t.step === 'attackers' && cb && !cb.declared) {
-      ctl = t.pid === PID ? `<button class="primary pulse" data-top="confirmAttack">Valider les attaquants (${Object.keys(cb.attackers).length}) <span class="kbd">Espace</span></button>`
+      ctl = t.pid === PID ? `<span class="chip">Choisis tes attaquants</span>`
         : `<span class="chip">${esc(V.players[t.pid].name)} choisit ses attaquants…</span>`;
     } else if (t.step === 'blockers' && cb && cb.pending && cb.pending.length) {
-      ctl = cb.pending.includes(PID) ? `<button class="primary pulse" data-top="confirmBlock">Valider les bloqueurs <span class="kbd">Espace</span></button>`
+      ctl = cb.pending.includes(PID) ? `<span class="chip">Choisis tes bloqueurs</span>`
         : `<span class="chip">En attente des bloqueurs : ${cb.pending.map((q) => esc(V.players[q].name)).join(', ')}</span>`;
     } else if (pr && pr.pid !== PID) {
       ctl = `<span class="chip">Priorité : <b>${esc(V.players[pr.pid].name)}</b></span>`;
@@ -3730,15 +3752,8 @@
         items.push({ check: idle, cls: 'radio', label: 'Jamais hors de mon tour : je passe toujours', hint: 'Pour les tests : hors de ton tour, le jeu ne s’arrête jamais, même si tu aurais pu répondre ou jouer une capacité.', fn: () => setMode(idle ? 'auto' : 'idle') });
         items.push({ check: !full && !idle, cls: 'radio', label: 'Auto : seulement quand tu peux jouer quelque chose', hint: 'Sort, terrain, capacité, ou réponse à un sort adverse. Sinon le jeu avance tout seul.', fn: () => setMode('auto') });
         items.push({ check: full, cls: 'radio', label: 'Partout : à chaque changement de priorité', hint: 'Chaque étape, chaque sort : pour tout contrôler toi-même.', fn: () => setMode('full') });
-        items.push('-', { title: '🎮 Partie' });
-        const ic = (svg, l) => `<span class="mic">${svg}</span>${esc(l)}`;
-        if (isHost()) {
-          items.push({ label: 'Recommencer avec les mêmes decks', html: ic('🔄', 'Recommencer avec les mêmes decks'), fn: () => { if (confirm('Recommencer une nouvelle partie avec les mêmes decks ?')) act({ type: 'start' }); } });
-          items.push({ label: 'Retour au salon', html: ic('🏠', 'Retour au salon'), fn: () => { if (confirm('Retourner au salon ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); } });
-        }
-        const meP = me();
-        if (meP && !meP.lost && !V.winner) items.push({ label: 'Abandonner', html: ic(FLAG_SVG, 'Abandonner'), fn: () => { if (confirm('Abandonner la partie ? Tu perds tout de suite (les autres continuent).')) act({ type: 'concede' }); } });
-        items.push({ label: 'Quitter', html: ic('🚪', 'Quitter'), fn: leave });
+        // La section « Partie » (recommencer / salon / abandonner / quitter) a été retirée :
+        // ces commandes sont déjà dans le bandeau du haut.
         setTimeout(() => showMenu(r.left, r.bottom + 4, items), 0);
         break;
       }
