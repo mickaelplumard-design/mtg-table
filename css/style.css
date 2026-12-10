@@ -1040,8 +1040,15 @@ button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
 /* Réglages : un peu d'air au-dessus des bulles Duel/Multi, deux bulles puis cinq sur une ligne */
 #hostControls { margin: 0; }
 #hostControls .fmt-row { margin: 12px 0 6px; }
+#hostControls .fmt-row.three { grid-template-columns: repeat(3, 1fr); }
+#hostControls .fmt-row.three .fmt { font-size: 11.5px; padding: 0 4px; }
 #hostControls .fmt-row.five { grid-template-columns: repeat(5, 1fr); }
 #hostControls .fmt-row.five .fmt { font-size: 11.5px; padding: 0 4px; }
 /* Lancer la partie à gauche de Annuler, sur la ligne du titre */
 #room #startBtn { height: 34px; margin-left: auto; padding: 0 12px; font-size: 12.5px; }
 #room #startBtn + #cancelBtn { margin-left: 6px; }
+
+/* Bulles Créer / Rejoindre : même retrait horizontal que les bulles de réglages (elles étaient 6 px trop à gauche) */
+#noRoom .home-tabs { margin-left: 6px; margin-right: 6px; width: calc(100% - 12px); }
+/* Dans la salle, les onglets ne doivent pas avoir de décalage propre : ils suivent le rembourrage du panneau */
+#room #homeTabs, #room #homeTabs:not([hidden]), #room #soloBox + #homeTabs, #room #cancelBtn + #homeTabs { margin-left: 0; margin-right: 0; }

@@ -830,12 +830,14 @@
             <button type="button" id="fmtDuel" class="fmt on">Duel</button>
             <button type="button" id="fmtMulti" class="fmt">Multi</button>
           </div>
-          <div class="fmt-row five">
+          <div class="fmt-row two">
             <button type="button" id="life20" class="fmt">20 PV</button>
             <button type="button" id="life40" class="fmt">40 PV</button>
-            <button type="button" id="mull0" class="fmt">0 mulli</button>
-            <button type="button" id="mull1" class="fmt">1 mulli</button>
-            <button type="button" id="mullAllBtn" class="fmt">Tous mulli</button>
+          </div>
+          <div class="fmt-row three">
+            <button type="button" id="mull0" class="fmt">0 Mulligan</button>
+            <button type="button" id="mull1" class="fmt">1 Mulligan gratuit</button>
+            <button type="button" id="mullAllBtn" class="fmt">Mulligan gratuit ♾️</button>
           </div>
           <select id="lifeSel" hidden><option value="20">Duel</option><option value="40">Multi</option></select>
           <input type="checkbox" id="mullFirst" hidden><input type="checkbox" id="mullAll" hidden>`;
@@ -845,8 +847,9 @@
         };
         const setLife = (n) => { if (V.startLife !== n) act({ type: 'setLife', life: n }); };
         const setMode = (m) => { const cur = V.mode || (V.startLife < 30 ? 'duel' : 'multi'); if (cur !== m) act({ type: 'setMode', mode: m }); };
-        $('#fmtDuel').onclick = () => setMode('duel');
-        $('#fmtMulti').onclick = () => setMode('multi');
+        // Choisir le format fixe aussi les PV de départ (20 en Duel, 40 en Multi) ; les bulles 20/40 restent modifiables après
+        $('#fmtDuel').onclick = () => { setMode('duel'); setLife(20); };
+        $('#fmtMulti').onclick = () => { setMode('multi'); setLife(40); };
         $('#life20').onclick = () => setLife(20);
         $('#life40').onclick = () => setLife(40);
         const setMull = (m) => { if ((V.mullFree || 'first') !== m) act({ type: 'setMull', mode: m }); };

@@ -273,7 +273,8 @@
   const mullCost = (s, n) => { const m = (s && s.mullFree) || 'first'; return m === 'all' ? 0 : m === 'none' ? n : Math.max(0, n - 1); };
   const playingPids = (s) => s.order.filter((pid) => s.players[pid].deck);
   // PV de départ : auto = 20 à 2 joueurs, 40 à 3 ou plus.
-  const effLife = (s) => (s.lifeAuto !== false ? (playingPids(s).length <= 2 ? 20 : 40) : s.startLife);
+  // PV automatiques : 20 en Duel, 40 en Multi (le format choisi fait foi, pas le nombre de joueurs)
+  const effLife = (s) => (s.lifeAuto !== false ? (modeOf(s) === 'duel' ? 20 : 40) : s.startLife);
   // Format Commander : 30 PV ou plus, ou decks avec commandant / de 90 cartes et plus.
   function cmdMode(s) {
     if (s.phase === 'game' ? s.startLife >= 30 : effLife(s) >= 30) return true;
