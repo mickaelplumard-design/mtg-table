@@ -126,6 +126,9 @@
       const hide = line.match(/^Hideaway (\d+)/i); // Dissimulation : capacité d'arrivée (texte de rappel)
       if (hide) { out.push({ ev: 'etb', f: {}, cond: 'When CARDNAME enters', eff: `Look at the top ${hide[1]} cards of your library. Exile one of them face down. Put the rest on the bottom of your library in a random order.`, text: line }); continue; }
       // Mots-clés = capacités déclenchées (texte de rappel)
+      // « When the twelfth hour counter is put on CARDNAME, … » (Midnight Clock)
+      { const cn = line.match(/^When the ([a-z]+|\d+)(?:st|nd|rd|th)? ([a-z]+) counters? (?:is|are) put on (?:CARDNAME|this [a-z]+),?\s*([\s\S]+)$/i);
+        if (cn) { out.push({ ev: 'ctrNth', f: {}, cond: 'When the ' + cn[1] + ' ' + cn[2] + ' counter is put on CARDNAME', eff: cn[3].trim(), text: line, nth: { word: cn[1].toLowerCase(), ctr: cn[2].toLowerCase() } }); continue; } }
       const kx = kwRules(line); if (kx) { for (const l2 of kx) out.push(...parseTriggers(l2).map((o) => Object.assign(o, { text: line }))); continue; }
       const kt = line.match(/^(Annihilator|Mobilize|Vanishing|Fading) (\d+)(?: \(|$)/);
       if (kt) {
@@ -3724,6 +3727,20 @@
     if (k === 'lore' && n > 0 && s.players && s.cards && s.cards[c.id] && zoneOf(s, c.id) === 'battlefield') chapterTrig(s, c, c.counters[k] - n, c.counters[k]);
     if (n > 0 && s.players && s.cards && s.cards[c.id]) { const who = s.resCtrl != null ? s.resCtrl : c.ctrl; const b = (s.ctrBatch = s.ctrBatch || {}); (b[who] = b[who] || []).push(c.id); } // qui met le marqueur : contrôleur de ce qui se résout, sinon celui qui paie le coût (contrôleur du permanent)
     if (k === '+1/+1' || k === '-1/-1') annihilateCtr(s, c); // 122.3
+    // « When the twelfth hour counter is put on CARDNAME, … » (Midnight Clock) : déclencheur sur un nombre précis de marqueurs
+    if (n > 0 && s.players && zoneOf(s, c.id) === 'battlefield') {
+      const ORD = { eleventh: 11, twelfth: 12, thirteenth: 13, fourteenth: 14, fifteenth: 15, sixteenth: 16, seventeenth: 17, eighteenth: 18, nineteenth: 19, twentieth: 20 };
+      let trs = []; try { trs = (info(s.db, c).trig || []).filter((t) => t.ev === 'ctrNth'); } catch (e) { trs = []; }
+      for (const t of trs) {
+        const w = t.nth.word; const want = /^\d+$/.test(w) ? +w : (NUM[w] || ORD[w] || 0);
+        if (!want || (c.counters[t.nth.ctr] || 0) !== want) continue;
+        const cond = want + 'ᵉ marqueur ' + t.nth.ctr;
+        if ((c.nthDone || {})[cond] === s.turn.n) continue;
+        c.nthDone = Object.assign({}, c.nthDone, { [cond]: s.turn.n });
+        pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, needT: false, nT: 0, cond });
+        L(s, c.ctrl, `⚡ ${St().cardName(s, c)} : ${want}ᵉ marqueur ${(typeof CTRL === 'function' ? CTRL(t.nth.ctr) : t.nth.ctr)} posé.`, [c.key], 'trigger');
+      }
+    }
     if (n > 0 && s.cards && s.cards[c.id]) { fire(s, 'F:CounterAdded', { card: c, ctr: k, dmg: n }); fire(s, 'F:CounterAddedOnce', { card: c, ctr: k, dmg: n });
       // « if you put a counter on a creature this turn » (Lasting Tarfire) : on retient pour qui
       if (s.turn && /\bCreature\b/.test(String((s.db[c.key] || {}).type || ''))) { s.ctrOn = s.ctrOn || {}; const tn = s.turn.n; (s.ctrOn[tn] = s.ctrOn[tn] || {})[c.ctrl] = true; } }
@@ -7857,6 +7874,14 @@
         const T = { creatures: 'Creature', artifacts: 'Artifact', enchantments: 'Enchantment', lands: 'Land', planeswalkers: 'Planeswalker' }[m[1]];
         for (const c of bfCards(s)) if (T ? isType(s.db, c, T) : m[1] === 'permanents' || !isType(s.db, c, 'Land')) destroy(s, c.id, ctrl);
       }],
+      // Midnight Clock : « shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME. »
+      [/^shuffle your (?:hand and graveyard|graveyard and hand) into your library$/, () => {
+        const p = s.players[ctrl]; let n = 0;
+        for (const z of ['hand', 'graveyard']) for (const id of (p.zones[z] || []).slice()) { if (!s.cards[id]) continue; St().moveCard(s, ctrl, id, { zone: 'library' }, true); n++; }
+        if (St().shuffleLib) St().shuffleLib(s, ctrl);
+        L(s, ctrl, `${pn(s, ctrl)} mélange sa main et son cimetière (${n} carte(s)) dans sa bibliothèque.`, [], 'sys');
+      }],
+      [/^exile (?:cardname|this [a-z]+)$/, () => { const c = self(); if (!c) return false; St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true); L(s, ctrl, `§0 est exilé(e).`, [c.key]); }],
       [/^exile (?:up to (?:one|two|three|\d+) )?(?:another |other )?target .+$/, () => {
         const c = tCard(); if (!c) return; // « up to » : aucune cible choisie = effet vide
         St().moveCard(s, ctrl, c.id, { zone: 'exile' }); lastEx = [c.id];

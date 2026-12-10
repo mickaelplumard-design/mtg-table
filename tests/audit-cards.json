@@ -11,18 +11,6 @@
  },
  {
   "deck": "Gandalf",
-  "name": "Midnight Clock",
-  "nfrag": 1,
-  "cats": [
-   "T"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "T When the twelfth hour counter is put on CARDNAME, shuffle your hand "
- },
- {
-  "deck": "Gandalf",
   "name": "Orcrist, Goblin-cleaver",
   "nfrag": 1,
   "cats": [
@@ -94,18 +82,6 @@
   "meca": false,
   "stat": false,
   "ex": "M [capacité] you get an emblem with \"Creatures you control have trampl"
- },
- {
-  "deck": "Yuriko*",
-  "name": "Midnight Clock",
-  "nfrag": 1,
-  "cats": [
-   "T"
-  ],
-  "choix": false,
-  "meca": false,
-  "stat": false,
-  "ex": "T When the twelfth hour counter is put on CARDNAME, shuffle your hand "
  },
  {
   "deck": "Yuriko*",

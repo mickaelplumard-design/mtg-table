@@ -7527,5 +7527,25 @@ t('Zurgo and Ojutai : une carte en main, les autres au-dessous', () => {
   return true;
 });
 
+
+// Midnight Clock : au douzième marqueur heure, main + cimetière mélangés, 7 cartes piochées, la carte exilée
+t('Midnight Clock : le douzième marqueur heure déclenche le mélange et l’exil', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 6, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const mc = H.add(s, 'A', k('Midnight Clock'), 'battlefield');
+  for (let i = 0; i < 12; i++) H.add(s, 'A', k('Forest'), 'library');
+  H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  for (let i = 0; i < 11; i++) MT.Rules.addCtr(s, s.cards[mc], 'hour', 1);
+  if (s.stack.length) return 'le onzième marqueur a déclenché quelque chose';
+  MT.Rules.addCtr(s, s.cards[mc], 'hour', 1);
+  if (!s.stack.length) return 'aucun déclencheur au douzième marqueur';
+  H.resolve(s);
+  const stillBf = s.players.A.zones.battlefield.some((id) => s.cards[id] && s.cards[id].key === k('Midnight Clock'));
+  if (stillBf) return 'la carte est restée sur le champ de bataille';
+  if (!s.players.A.zones.exile.length) return 'la carte n’est pas en exil';
+  if (s.players.A.zones.hand.length !== 7) return 'cartes en main après résolution : ' + s.players.A.zones.hand.length + ' au lieu de 7';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2917,
-  "pct": 99.5,
+  "okInDecks": 2919,
+  "pct": 99.6,
   "uniq": 1609,
-  "uniqOk": 1595,
-  "pctUniq": 99.1,
-  "issues": 23
+  "uniqOk": 1596,
+  "pctUniq": 99.2,
+  "issues": 22
  },
  "list": [
   {
@@ -37,13 +37,6 @@
    "cards": "Helm of Obedience",
    "nCards": 1,
    "ex": "M [capacité] X can't be 0"
-  },
-  {
-   "k": "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw N cards. Exile CARDNAME.",
-   "decks": 1,
-   "cards": "Midnight Clock",
-   "nCards": 1,
-   "ex": "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME."
   },
   {
    "k": "T Whenever equipped creature deals combat damage to a player, choose a creature type. Create a Treasure token for each creature you control ",

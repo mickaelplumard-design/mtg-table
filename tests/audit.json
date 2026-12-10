@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2917,
-  "pct": 99.5,
+  "okInDecks": 2919,
+  "pct": 99.6,
   "uniq": 1609,
-  "uniqOk": 1595,
-  "pctUniq": 99.1,
-  "issues": 23
+  "uniqOk": 1596,
+  "pctUniq": 99.2,
+  "issues": 22
  },
  "decks": [
   {
@@ -45,13 +45,6 @@
    "commander": "Gandalf",
    "cards": 35,
    "probs": [
-    {
-     "name": "Midnight Clock",
-     "n": 1,
-     "bad": [
-      "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME."
-     ]
-    },
     {
      "name": "Orcrist, Goblin-cleaver",
      "n": 1,
@@ -215,13 +208,6 @@
    "commander": "Yuriko*",
    "cards": 68,
    "probs": [
-    {
-     "name": "Midnight Clock",
-     "n": 1,
-     "bad": [
-      "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME."
-     ]
-    },
     {
      "name": "Cephalid Facetaker",
      "n": 1,

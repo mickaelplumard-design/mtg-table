@@ -1,18 +1,5 @@
 [
  {
-  "key": "c68faebc-b2cd-461b-b93e-e1fcd4816810",
-  "name": "Midnight Clock",
-  "decks": 2,
-  "deckNames": [
-   "?",
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "T When the twelfth hour counter is put on CARDNAME, shuffle your hand and graveyard into your library, then draw seven cards. Exile CARDNAME."
-  ]
- },
- {
   "key": "bcbe879a-4609-4493-bd7d-47c26d27e83c",
   "name": "Bandit's Talent",
   "decks": 1,
