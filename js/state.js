@@ -106,14 +106,18 @@
     const yLan = yFit(ry.lan != null ? ry.lan : 1 - ch - 0.02);
     const yCre = yFit(ry.cre != null ? ry.cre : 0.02);
     const yOth = yFit(ry.oth != null ? ry.oth : mid);
+    // Le pas d'écartement suit la LARGEUR réelle d'une carte : sur téléphone une carte fait un dixième
+    // de la largeur du plateau, et un pas fixe de 0,065 les superposait à moitié.
+    const cw0 = Math.max(0.03, s.players[pid].cardW || 0.06);
+    const stepX = Math.max(0.065, cw0 * 1.06);
     const rows = land ? [yLan, 0.66, 0.5] : cre ? [yCre, yOth, 0.5] : [yOth, yCre, 0.5];
     for (const y of rows) {
       // Placement depuis le centre vers l'extérieur : les cartes restent groupées au milieu du plateau
       const xs = [];
-      for (let d = 0; d < 0.47; d += 0.065) { xs.push(0.5 - d); if (d) xs.push(0.5 + d); }
+      for (let d = 0; d < 0.47; d += stepX) { xs.push(0.5 - d); if (d) xs.push(0.5 + d); }
       for (const x of xs) {
-        const xx = Math.max(0.02, Math.min(1 - (s.players[pid].cardW || 0.06) - 0.02, Math.min(0.9, x)));
-        if (!bf.some((o) => Math.abs(o.x - xx) < 0.05 && Math.abs(o.y - y) < 0.12)) { c.x = xx; c.y = y; return; }
+        const xx = Math.max(0.02, Math.min(1 - cw0 - 0.02, Math.min(0.9, x)));
+        if (!bf.some((o) => Math.abs(o.x - xx) < cw0 * 0.95 && Math.abs(o.y - y) < Math.max(0.05, ch * 0.6))) { c.x = xx; c.y = y; return; }
       }
     }
     c.x = 0.02 + Math.random() * 0.8; c.y = 0.1 + Math.random() * 0.5;

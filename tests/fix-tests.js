@@ -8040,5 +8040,24 @@ t('Journal : action manuelle sans le mot « manuel »', () => {
   return true;
 });
 
+// Cartes jouées depuis la main sur téléphone : l'écartement suivait un pas fixe (0,065) plus petit
+// que la largeur d'une carte (0,09), les cartes se superposaient à moitié.
+t('Cartes jouées depuis la main : pas de superposition (téléphone)', () => {
+  const s = H.game(db);
+  s.players.A.cardW = 0.09; s.players.A.cardH = 0.50;
+  const ids = ['Forest', 'Island', 'Mountain', 'Forest'].map((n) => {
+    const id = H.add(s, 'A', k(n), 'hand');
+    s.players.A.mana = { W: 9, U: 9, B: 9, R: 9, G: 9, C: 9 };
+    MT.State.apply(s, 'A', { type: 'cast', id, force: true });
+    return id;
+  });
+  const cs = ids.map((id) => s.cards[id]);
+  for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
+    const a = cs[i], b = cs[j];
+    if (Math.abs(a.x - b.x) < 0.09 && Math.abs(a.y - b.y) < 0.30) return `cartes ${i}/${j} superposées : x ${a.x.toFixed(3)}/${b.x.toFixed(3)} y ${a.y.toFixed(3)}/${b.y.toFixed(3)}`;
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
