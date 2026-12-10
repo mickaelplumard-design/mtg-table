@@ -1246,3 +1246,13 @@ button.armed { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   #deckPanel .panel-head h3 .blk-title { min-width: 0; max-width: 100%; }
   #deckPanel .panel-head #deckLoad { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+/* Bandeau du bloc « Jouer » : les quatre commandes partent du bord gauche et restent sur une ligne
+   (avant, « ＋ 2ᵉ joueur » prenait toute la largeur et « Annuler » se retrouvait poussé à droite). */
+#room .play-head { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+#room .play-head > * { flex: 0 0 auto; min-width: 0; }
+#room .play-head #soloBox { width: auto; flex: 0 0 auto; margin-left: 0; }
+#room .play-head #soloBox .small { height: 34px; }
+#room .play-head #startBtn, #room .play-head #cancelBtn { margin-left: 0; }
+#room .play-head #homeTabs { flex: 1 1 auto; width: auto; margin: 0; }
+#room .play-head #homeTabs button { flex: 1 1 0; min-width: 0; height: 34px; padding: 0 8px; font-size: 12.5px; }

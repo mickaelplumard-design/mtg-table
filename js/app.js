@@ -983,7 +983,7 @@
       on('#fmtDuel', isDuel); on('#fmtMulti', !isDuel); on('#life20', duel); on('#life40', !duel);
       on('#mull0', mm === 'none'); on('#mull1', mm === 'first'); on('#mullAllBtn', mm === 'all');
       // Le choix du siège se fait en cliquant la ligne du joueur (le « − » de la 2ᵉ ligne le retire)
-      $('#soloBox').innerHTML = soloOn() ? '' : (V.order.length < 6 ? '<button class="small ghost" data-solo-add title="Pour tester : tu joues les deux joueurs sur cet ordinateur (2 decks différents ou deux fois le même)">➕ Ajouter un 2ᵉ joueur</button>' : '');
+      $('#soloBox').innerHTML = soloOn() ? '' : (V.order.length < 6 ? '<button class="small ghost" data-solo-add title="Pour tester : tu joues les deux joueurs sur cet ordinateur (2 decks différents ou deux fois le même)">＋ 2ᵉ joueur</button>' : '');
       const nReady = V.order.filter((pid) => V.players[pid].deck).length;
       const ready = nReady >= 2;
       const sb = $('#startBtn');
