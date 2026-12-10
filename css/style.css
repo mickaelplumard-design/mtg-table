@@ -313,9 +313,11 @@ button.disabled { opacity: .55; }
 .chip.cmdd.hot b { color: #ff8080; }
 .bbody { flex: 1; display: flex; min-height: 0; }
 .bf { flex: 1; position: relative; overflow: hidden; min-width: 0;
-  transform: translate(var(--panx, 0px), var(--pany, 0px)); /* navigation : glisser sur une zone vide */
   touch-action: none; /* le glisser et le pincement sont traités par le jeu, pas par le navigateur */
   background-image: radial-gradient(#ffffff08 1px, transparent 1px); background-size: 22px 22px; }
+/* Le contenu se déplace SEUL : le cadre et la découpe du plateau restent fixes, la bordure n'est plus
+   recouverte par une carte qui dépasse après un glissement de navigation. */
+.bfin { position: absolute; inset: 0; transform: translate(var(--panx, 0px), var(--pany, 0px)); }
 .bf.drop, .pile.drop, #handBar.drop { outline: 2px dashed var(--accent); outline-offset: -3px; }
 .zcol { --pw: calc(var(--cw) * var(--zoom, 1)); display: grid; grid-template-columns: repeat(2, var(--pw)); grid-auto-rows: calc(var(--pw) * 1.396); gap: 4px; padding: 4px; background: #0003; flex: none; overflow: hidden; align-content: start; align-content: start; }
 .pile { position: relative; width: 100%; height: calc(var(--pw) * 1.396); border: 1px dashed #ffffff22; border-radius: 6px; flex: none; cursor: pointer; }
@@ -401,6 +403,10 @@ button.disabled { opacity: .55; }
 #handBar { --cw: 84px; flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 4px 10px 2px; background: transparent;
   border: 0; min-height: calc(var(--cw) * 1.396 + 22px); padding-bottom: 10px; }
 #handBar .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: none; }
+/* Téléphone : moins de marge perdue autour de la main (les boutons Dé / Pièce ont disparu), le plateau
+   récupère cette hauteur et descend jusqu'aux cartes de la main. */
+html.touch #handBar { min-height: calc(var(--cw) * 1.396 + 10px); padding-bottom: 4px; }
+html.touch #gamebody .board { margin: 3px 6px; }
 #handBar .tools button:last-child { grid-column: span 2; }
 #handCards .costbadge { position: absolute; top: 2px; right: 2px; left: auto; display: flex; gap: 1px; background: rgba(0,0,0,.72);
   border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 1px 5px; font-size: 12px; z-index: 4; }

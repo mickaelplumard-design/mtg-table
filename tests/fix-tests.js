@@ -7972,5 +7972,20 @@ t('Lulu : marqueur de commotion sur une créature qui t’attaque', () => {
   return true;
 });
 
+// Rangement du plateau sur téléphone : les équipements/auras décalent plus fortement leur hôte
+t('Rangement tactile : équipement plus décalé que sur ordinateur', () => {
+  const ecart = (touch) => {
+    const s = H.game(db);
+    const host = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const eq = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    s.cards[eq].attachedTo = host;
+    MT.State.apply(s, 'A', { type: 'arrange', cw: 0.1, ch: 0.3, rows: 3, touch });
+    return { dy: s.cards[host].y - s.cards[eq].y, dx: s.cards[eq].x - s.cards[host].x };
+  };
+  const pc = ecart(false), ph = ecart(true);
+  if (!(ph.dy > pc.dy && ph.dx > pc.dx)) return `tactile dy=${ph.dy.toFixed(4)} dx=${ph.dx.toFixed(4)} vs souris dy=${pc.dy.toFixed(4)} dx=${pc.dx.toFixed(4)}`;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

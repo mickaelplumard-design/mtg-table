@@ -1678,7 +1678,7 @@
     const top = (zone) => { const arr = z[zone]; return arr.length ? cardHTML(arr[zone === 'library' ? 0 : arr.length - 1], 'pile') : ''; };
     return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${p.color}" data-board="${pid}">
       <div class="bbody">
-        <div class="bf" data-zone="battlefield" data-pid="${pid}">${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div>
+        <div class="bf" data-zone="battlefield" data-pid="${pid}"><div class="bfin">${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div></div>
         <div class="zcol"${mine ? ' id="myZcol"' : ''}>
           <div class="pile" data-zone="library" data-pid="${pid}" title="Bibliothèque${mine ? ' : clic pour piocher, clic droit pour plus' : ''}">${top('library')}<span class="lbl">📚 ${z.library.length}</span></div>
           <div class="pile" data-zone="graveyard" data-pid="${pid}" title="Cimetière : clic pour voir">${top('graveyard')}<span class="lbl">🪦 ${z.graveyard.length}</span></div>
@@ -1736,8 +1736,6 @@
     $('#handBar').dataset.zone = 'hand'; $('#handBar').dataset.pid = PID;
     if (!spec) $('#handBar').innerHTML = m ? `<div class="tools">
         <button class="small" data-top="token">Jeton</button>
-        <button class="small" data-top="dice">🎲 Dé</button>
-        <button class="small" data-top="coin">🪙 Pièce</button>
         ${V.strict === false ? '<button class="small" data-top="untap" title="Dégage tous tes permanents (manuel)">Dégager tout</button>' : '<button class="small" data-top="undo" title="Annuler ta dernière action (Ctrl+Z)">↶ Annuler</button>'}
         <button class="small ${m.handRevealed ? 'primary' : ''}" data-top="reveal">${m.handRevealed ? 'Cacher main' : 'Révéler main'}</button>
         <button class="small" data-top="sortHand" title="Trier ta main : terrains à gauche, puis par coût">🃏 Trier la main</button>
@@ -3242,7 +3240,7 @@
     if (zone === 'battlefield' && inGame && (fromZone === 'library' || fromZone === 'graveyard' || fromZone === 'command') && R().castCheck(shim(), PID, d.id, {}).ok) { tryCast(d.id); return; }
     const to = { zone, pid };
     if (zone === 'battlefield') {
-      const r = t.getBoundingClientRect();
+      const r = (t.querySelector('.bfin') || t).getBoundingClientRect();
       to.x = (e.clientX - d.ox - r.left) / r.width;
       to.y = (e.clientY - d.oy - r.top) / r.height;
       if (pid !== PID) { const ch = (t.querySelector('.card') || {}).offsetHeight || 84; to.y = Math.max(0, 1 - to.y - ch / r.height); } // plateau adverse en miroir
@@ -3327,6 +3325,19 @@
     document.addEventListener('pointerup', endPan);
     document.addEventListener('pointercancel', endPan);
   }
+
+  // ---------- L'écran de jeu ne glisse plus sous le doigt ----------
+  // Sur iPhone la page est rendue dans un viewport plus large que l'écran : un doigt mal posé faisait
+  // glisser tout le jeu. On bloque ce déplacement sauf dans les zones qui défilent réellement (journal…).
+  document.addEventListener('touchmove', (e) => {
+    if (!PHONE || !inGame() || e.touches.length > 1) return; // à deux doigts : c'est le zoom du plateau
+    for (let el = e.target; el && el !== document.body; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) return;
+      if (/(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1) return;
+    }
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
 
   function clickCard(id, fromEl, e) {
     const zone = fromEl && fromEl.dataset.zone, pid = fromEl && fromEl.dataset.pid;
@@ -3771,7 +3782,7 @@
     const r = bfEl.getBoundingClientRect();
     const sample = bfEl.querySelector('.card');
     const cw = (sample ? sample.offsetWidth : 70) / r.width, ch = (sample ? sample.offsetHeight : 98) / r.height;
-    act({ type: 'arrange', cw, ch, rows: +bfEl.dataset.rows || 3 });
+    act({ type: 'arrange', cw, ch, rows: +bfEl.dataset.rows || 3, touch: PHONE });
   }
   document.addEventListener('contextmenu', (e) => {
     if (!V || V.phase !== 'game') return;

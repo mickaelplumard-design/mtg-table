@@ -358,7 +358,11 @@
     // l'écart vaut 12 % d'une carte, la hauteur totale des trois rangées est centrée dans le plateau.
     // Les équipements/auras se posent AU-DESSUS de leur hôte : la rangée réserve cette hauteur,
     // sinon la pile déborderait sur la rangée du dessus (artefacts, terrains).
-    const STEP = 0.045;
+    // Sur téléphone les cartes sont petites : les équipements/auras décalent plus franchement leur hôte
+    // (sinon ils restent cachés derrière lui) et chaque cran horizontal est plus large.
+    const TOUCH = !!(opts && opts.touch);
+    const STEP = TOUCH ? Math.max(0.075, ch * 0.18) : 0.045;
+    const ATT_DX = TOUCH ? 0.022 : 0.014;
     const attN = (list) => (list.length ? Math.max(...list.map((c) => attached.filter((a) => a.attachedTo === c.id).length)) : 0);
     const exCre = attN(cre) * STEP, exOth = attN(other) * STEP;
     const vgap = ch * 0.12;
@@ -401,7 +405,7 @@
       // un équipement ne doit jamais empiéter sur la créature suivante.
       const rightX = free.map((o) => o.x).filter((x) => x > h.x + 0.001).sort((a, b) => a - b)[0];
       const maxDx = rightX != null ? Math.max(0, rightX - h.x - cw - 0.004) : 0.06;
-      c.x = Math.max(0.01, h.x + Math.min(0.014 * k, maxDx));
+      c.x = Math.max(0.01, h.x + Math.min(ATT_DX * k, maxDx));
       c.y = Math.max(0.01, h.y - STEP * k);
       c.attZ = k; h.hasAtt = true;
     }
@@ -590,7 +594,7 @@
         if (s.phase !== 'game') for (const q of s.order) s.players[q].life = effLife(s);
       } break;
       case 'dieRoll': if (s.phase === 'game') dieRoll(s, pid); break;
-      case 'arrange': arrange(s, pid, +a.cw || 0.07, +a.ch || 0.3, { rows: +a.rows || 3 }); break;
+      case 'arrange': arrange(s, pid, +a.cw || 0.07, +a.ch || 0.3, { rows: +a.rows || 3, touch: !!a.touch }); break;
       case 'handOrder': { const h = s.players[pid] && s.players[pid].zones.hand; const i = h ? h.indexOf(a.id) : -1; if (i < 0) break; h.splice(i, 1); h.splice(Math.max(0, Math.min(h.length, +a.pos || 0)), 0, a.id); break; }
       case 'tokenArt': { const d = s.db[a.key]; if (d && /^tok:/.test(a.key) && !d.img && /^https:\/\/[\w.-]*scryfall\.io\//.test(a.img || '')) { d.img = a.img; s.dbRev++; } break; }
       case 'chooseFirst': if (s.phase === 'game') chooseFirst(s, pid, !!a.go); break;
