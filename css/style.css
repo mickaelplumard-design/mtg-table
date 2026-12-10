@@ -310,7 +310,11 @@ button.disabled { opacity: .55; }
 .chip.pc-add { cursor: pointer; padding: 0 7px; opacity: .55; background: transparent; }
 .chip.pc-add:hover { opacity: 1; }
 /* Étiquettes de mots-clés sur les créatures */
-.kwtags { position: absolute; left: 3px; top: 14%; display: flex; flex-direction: column; gap: calc(2px * var(--zoom, 1)); z-index: 3; pointer-events: auto; }
+/* Pastilles de mots-clés : colonnes qui se remplissent de haut en bas et repassent à la colonne suivante
+   au lieu de déborder sous la carte (elles passaient sur la force/endurance). */
+.kwtags { position: absolute; left: 3px; top: 6px; bottom: 3px; display: flex; flex-direction: column; flex-wrap: wrap;
+  align-content: flex-start; gap: calc(2px * var(--zoom, 1)); z-index: 3; pointer-events: auto; overflow: hidden;
+  max-width: 62%; }
 /* Emoji seul, et tout suit l'échelle du plateau : en dézoomant, les pastilles rétrécissent avec les cartes */
 .kwt { display: inline-flex; align-items: center; justify-content: center; background: #0b0d12e6; border: 1px solid #ffffff40;
   border-radius: calc(7px * var(--zoom, 1)); padding: 0 calc(3px * var(--zoom, 1)); font-size: calc(12px * var(--zoom, 1));
@@ -1131,8 +1135,7 @@ button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
 /* En partie : pastille SALLE <CODE> (même skin que le salon) et bulles d'action (skin « Signaler un bug » / « Quitter ») */
 #topbar .room-pill { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 0 12px; }
 #topbar .room-pill .rlabel { opacity: .78; font-weight: 500; margin: 0 2px; }
-#topbar .quit-ghost { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
-#topbar .quit-ghost:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+/* « Quitter » est neutre comme « Abandonner » : l'accent est réservé à la pastille de salle */
 
 /* Suppression d'une partie sauvegardée : la poubelle devient ✓ au premier appui */
 button.armed { border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: var(--accent); font-weight: 700; }

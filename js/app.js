@@ -115,7 +115,7 @@
     if (updLater === v || document.getElementById('updBar')) return;
     const b = document.createElement('div'); b.id = 'updBar'; b.setAttribute('role', 'status');
     b.innerHTML = '<span>🔄 Mise à jour disponible.</span><button type="button" class="small primary" data-upd-go>Recharger</button><button type="button" class="small ghost" data-upd-later>Plus tard</button>';
-    b.querySelector('[data-upd-go]').onclick = () => location.replace(location.pathname + '?v=' + v);
+    b.querySelector('[data-upd-go]').onclick = () => { try { sessionStorage.setItem('mt.backToRoom', '1'); } catch (e) { /* ignore */ } location.replace(location.pathname + '?v=' + v); };
     b.querySelector('[data-upd-later]').onclick = () => { updLater = v; b.remove(); };
     document.body.appendChild(b);
   }
@@ -130,7 +130,7 @@
       if (!m || !(m[1] > cur[1])) return;
       if (V && V.phase === 'game') { updBanner(m[1]); return; }
       // adresse différente (?v=…) : contourne le cache de l'iPhone ; une seule tentative par version
-      if (sessionStorage.getItem('mt.upd') !== m[1]) { sessionStorage.setItem('mt.upd', m[1]); location.replace(location.pathname + '?v=' + m[1]); }
+      if (sessionStorage.getItem('mt.upd') !== m[1]) { sessionStorage.setItem('mt.upd', m[1]); try { sessionStorage.setItem('mt.backToRoom', '1'); } catch (e) { /* ignore */ } location.replace(location.pathname + '?v=' + m[1]); }
       else updBanner(m[1]);
     } catch (e) { /* hors ligne : on garde la version actuelle */ }
   }
@@ -368,7 +368,13 @@
   }
   { const eb = $('#enterBtn'); if (eb) eb.onclick = enterRoomScreen; }
   // Lien d'invitation (?join=CODE) : on entre directement dans le salon
-  if ((qs.get('join') || sessionStorage.getItem('mt.backToRoom') === '1') && LS.get('mt.name', '') && LS.get('mt.name', '').trim().length >= 2) { sessionStorage.removeItem('mt.backToRoom'); try { enterRoomScreen(); } catch (e) { /* ignore */ } }
+  if ((qs.get('join') || sessionStorage.getItem('mt.backToRoom') === '1') && LS.get('mt.name', '') && LS.get('mt.name', '').trim().length >= 2) {
+    sessionStorage.removeItem('mt.backToRoom');
+    const lr = LS.get('mt.lastroom', null);
+    if (lr && lr.code && $('#codeInput')) { $('#codeInput').value = lr.code; }
+    try { enterRoomScreen(); } catch (e) { /* ignore */ }
+    if (lr && lr.code && lr.role === 'host') { try { startHost(lr.code); } catch (e) { /* ignore */ } } // l'hôte rouvre sa salle tout seul
+  }
   // Le pseudo est enregistré dès qu'il est saisi (et validé) : les decks, les stats et l'édition s'y rattachent
   function saveName(quiet) {
     const n = nameInput.value.trim();
@@ -415,6 +421,7 @@
     if (prev && myCol && prev.color !== myCol) prev.color = myCol;
     if (!code) code = MT.Net.genCode(new Set([...lastRooms.map((r) => r.code), ...MT.Net.savedGames().map((g) => g.code)])); // mot pas déjà pris
     net = MT.Net.host({ code, state, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', onState, onStatus: status });
+    LS.set('mt.lastroom', { code, role: 'host' });
     history.replaceState(null, '', location.pathname);
   }
   $('#createBtn').onclick = () => startHost(null, null);
@@ -435,6 +442,7 @@
     clearInterval(roomsTimer);
     status(spectator ? 'Connexion en spectateur…' : 'Connexion à la partie…', 'warn');
     net = MT.Net.join({ code, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', spectator, onState, onStatus: status });
+    if (!spectator) LS.set('mt.lastroom', { code, role: 'guest' });
   }
   $('#joinBtn').onclick = () => joinRoom($('#codeInput').value, false);
 
@@ -1712,7 +1720,7 @@
       ${net && net.spectator ? '<span class="spec-badge">👁 Mode spectateur</span>' : (V.spectators && V.spectators.length ? `<span class="muted" title="Spectateurs : ${esc(V.spectators.join(', '))}">👁 ${V.spectators.length}</span>` : '')}
       <span id="gameStatus" class="status"></span>
       <button data-top="link" class="ghost quit-ghost room-pill" title="Copier le lien d'invitation">🔗 <span class="rlabel">SALLE</span> <b>${esc(net.code)}</b></button>
-      ${PHONE && !V.winner ? `<button class="ghost force-chip${manualNext ? ' on' : ''}" data-top="gForce" title="Forcer la prochaine action : elle passera outre les règles (à la place de la touche Maj)">${manualNext ? '⚡ Forcé' : armLabel('force', '🔓 Forcer')}</button>` : ''}
+      ${!V.winner ? `<button class="ghost force-chip${manualNext ? ' on' : ''}" data-top="gForce" title="Forcer la prochaine action : elle passera outre les règles (à la place de la touche Maj)">${manualNext ? '⚡ Forcé' : armLabel('force', '🔓 Forcer')}</button>` : ''}
       ${canActNow ? `<button class="ghost" data-top="gAbandon" title="Abandonner la partie">${armLabel('abandon', 'Abandonner')}</button>` : ''}
       ${(isHost() || V.winner) ? `<button class="ghost" data-top="gLobby" title="Retourner au salon">${armLabel('lobby', 'Retour au salon')}</button>` : ''}
       <button class="ghost quit-ghost" data-top="gQuit" title="Quitter la partie">${armLabel('quit', 'Quitter')}</button>
@@ -3504,10 +3512,9 @@
       case 'gAbandon': confirmStep('abandon', () => act({ type: 'concede' })); break;
       case 'gLobby': confirmStep('lobby', () => act({ type: 'toLobby' })); break;
       case 'gQuit': confirmStep('quit', () => leave(true)); break;
-      case 'gForce': // un seul appui : la pastille s'allume, le forçage attend la prochaine action
-        manualNext = !manualNext;
-        toast(manualNext ? 'Forçage armé : ta prochaine action passera outre les règles (et sera signalée aux autres).' : 'Forçage annulé.');
-        renderGame();
+      case 'gForce':
+        if (manualNext) { manualNext = false; toast('Forçage désarmé.'); renderGame(); break; } // reste armé jusqu'au prochain appui
+        confirmStep('force', () => { manualNext = true; toast('Forçage armé : les prochaines actions passeront outre les règles. Appuie sur « ⚡ Forcé » pour arrêter.'); renderGame(); });
         break;
       case 'lobby': if (confirm('Retourner au salon (pour changer de deck) ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); break;
       case 'help': openModal({ type: 'help', static: true }); break;
