@@ -319,7 +319,7 @@ button.disabled { opacity: .55; }
 .dv-r { display: flex; align-items: center; gap: 4px; }
 .dv-r .dv-t { display: inline-flex; gap: 2px; }
 .dv-r .dv-t button { padding: 0 7px; min-width: 24px; line-height: 20px; }
-.solo-seat { display: inline-flex; gap: 4px; align-items: center; margin: 0 6px; padding: 2px 6px; border: 1px dashed #e0a63b88; border-radius: 8px; font-size: 12px; }
+.solo-seat { display: inline-flex; gap: 4px; align-items: center; margin: 0 6px; padding: 0; border: 0; border-radius: 8px; font-size: 12px; } /* pas de pointillés, hauteur = celle des boutons qu'il contient */
 .solo-seat label { display: inline-flex; gap: 3px; align-items: center; }
 /* Ma ligne prend ma couleur, au style de la bulle « Semaine » */
 #playerList li.me { background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 6px; box-shadow: none; }
