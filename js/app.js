@@ -6,6 +6,9 @@
   // Scryfall renvoie une vignette « Reverse face not yet available » quand le verso n'est pas révélé :
   // ce n'est pas une face, elle ne doit jamais s'afficher.
   const realBack = (u) => (/(^|\/)(back|back-face)\.png(\?|#|$)/i.test(String(u || '')) ? '' : String(u || ''));
+  // Verso non révélé : Scryfall donne deux faces portant le MÊME nom (et une image générique) — il n'y a rien à montrer
+  const sameFaceName = (d) => { const F = d && Array.isArray(d.faces) ? d.faces : null; return !!(F && F.length > 1 && String(F[0] && F[0].name || '') === String(F[1] && F[1].name || '')); };
+  const backOf = (d, art) => { const u = realBack((art && art.imgBack) || (d && d.imgBack)); return (!u || sameFaceName(d)) ? '' : u; };
   const symTxt = (s) => String(s == null ? '' : s).replace(/\{T\}/g, '⟳').replace(/\{Q\}/g, '⟲').replace(/\{E\}/g, '⚡');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LS = {
@@ -1187,6 +1190,7 @@
   function norm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
   function renderDeckList() { try { renderDeckList_(...arguments); } catch (e) { console.error('deckList', e); try { const dl = $('#deckList'); if (dl) dl.innerHTML = `<li class="muted">Erreur d’affichage de la liste : ${esc(e && e.message || e)}</li>`; } catch (e2) { /* ignore */ } } }
   function renderDeckList_() {
+    rebuildXDB();
     const Lib = MT.Lib; const all = Lib.all(); const myUid = Lib.uid();
     try { const dc = $('#deckCount'); if (dc) dc.textContent = `(${all.length})`; } catch (e) { /* ignore */ }
     const sel = LS.get('mt.selDeck', null);
@@ -1586,7 +1590,7 @@
   function faceHTML(c, d) {
     if (c.hidden || !d) return '<div class="back"></div>';
     const art = artOf(c.owner, c.key);
-    const img = c.back || c.mdfcB ? (realBack(art && art.imgBack) || realBack(d.imgBack) || d.img) : ((art && art.img) || d.img || tokArt(c, d));
+    const img = c.back || c.mdfcB ? (backOf(d, art) || d.img) : ((art && art.img) || d.img || tokArt(c, d));
     if (img) return `<img src="${esc(img)}" alt="${esc(d.nameFr || d.name)}" loading="lazy" draggable="false">`;
     return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${esc(symTxt(d.textFr || d.text || ''))}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
   }
@@ -1909,10 +1913,20 @@
     for (const [, ic, , full] of KW_TAG) { m.set(full, ic); const alias = KW_LEX[full]; if (alias) m.set(alias, ic); }
     return m;
   })();
-  function kwBubblesHTML(key, c) {
+  // Hors partie, la base de cartes du jeu est vide : les decks de la bibliothèque portent la leur.
+  let XDB = {};
+  function rebuildXDB() {
+    try {
+      const next = {};
+      for (const dk of (MT.Lib && MT.Lib.all ? MT.Lib.all() : [])) { const b = dk && dk.db; if (!b) continue; for (const k in b) if (!next[k]) next[k] = b[k]; }
+      XDB = next;
+    } catch (e) { /* jamais bloquant */ }
+  }
+  const cardData = (k) => (k && (DB[k] || XDB[k])) || null;
+  function kwBubblesHTML(key, c, data) {
     // Copie : les mots-clés affichés sont ceux de la carte copiée
-    if (c && c.copyOf && DB[c.copyOf]) key = c.copyOf;
-    const d = DB[key]; if (!d) return '';
+    if (c && c.copyOf && cardData(c.copyOf)) key = c.copyOf;
+    const d = cardData(key) || (data && (data.text || data.textFr) ? data : null); if (!d) return '';
     const inf = c ? (R().info(DB, c) || {}) : {};
     const enText = d.text || '';
     const frText = d.textFr || inf.textFr || (inf.text && inf.text !== d.text ? inf.text : '') || '';
@@ -3257,7 +3271,7 @@
     const c = card && V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key);
     if (!key || !DB[key] || (c && c.hidden) || card.classList.contains('ghost')) return null;
     const art = artOf(c ? c.owner : null, key) || {}; const d = DB[key];
-    return c && (c.back || c.mdfcB) ? (realBack(art.imgBack) || realBack(d.imgBack) || d.img) : (art.img || d.img);
+    return c && (c.back || c.mdfcB) ? (backOf(d, art) || d.img) : (art.img || d.img);
   }
   // Taille du zoom : molette sur la carte survolée (gardée en mémoire pour les cartes suivantes)
   let zoomScale = LS.get('mt.zoomScale', 1);
@@ -3329,7 +3343,7 @@
     }
     if (card.dataset.zimg) { // illustration seule, ou vignette de carte : les mots-clés s'expliquent aussi
       const key0 = card.dataset.key || '';
-      const kb0 = key0 && DB[key0] ? kwBubblesHTML(key0, null) : '';
+      const kb0 = key0 && cardData(key0) ? kwBubblesHTML(key0, null) : '';
       zoomEl.classList.remove('wide', 'pinned'); zoomEl.classList.toggle('haskw', !!kb0);
       const x = e.clientX, y = e.clientY;
       zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<img src="${esc(card.dataset.zimg)}" alt="">` + kb0; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
@@ -3353,8 +3367,8 @@
       cmds = cmds.map((d) => { const k = d.key || Object.keys(DB).find((x) => DB[x] === d || (DB[x] && d.name && DB[x].name === d.name)); const a = k && arts0[k]; return Object.assign({}, d, { key: k, def: d.img, img: (a && a.img) || d.img }); });
       zoomEl.dataset.keys = cmds.map((d) => d.key || '').join(','); zoomEl.dataset.defs = cmds.map((d) => d.def || '').join('|');
       // Verso (cartes à deux faces) et mots-clés, comme sur le plateau
-      const backs = cmds.map((d) => realBack(d.imgBack)).filter(Boolean);
-      const kwH = (cmds[0] && cmds[0].key) ? kwBubblesHTML(cmds[0].key, null) : '';
+      const backs = cmds.map((d) => backOf(d)).filter(Boolean);
+      const kwH = cmds[0] ? kwBubblesHTML(cmds[0].key, null, cmds[0]) : '';
       const html = cmds.map((d) => d.img ? `<img src="${esc(d.img)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div></div>`).join('')
         + backs.map((b2) => `<img class="zback" src="${esc(b2)}" alt="">`).join('');
       zoomT = setTimeout(() => {
@@ -3427,7 +3441,7 @@
       if (c && d && dfc && d.faces && d.faces.length > 1) {
         const cur = (c.back || c.mdfcB) ? 1 : 0, o = d.faces[1 - cur] || null;
         if (o) { const art = artOf(c.owner, c.key) || {};
-          const oi = (1 - cur) === 1 ? (realBack(art.imgBack) || realBack(d.imgBack) || '') : (art.img || d.img || '');
+          const oi = (1 - cur) === 1 ? (backOf(d, art) || '') : (art.img || d.img || '');
           copyHtml = `<div class="muted">🔄 ${cur === 1 ? 'Face recto' : 'Face verso'}</div>${oi ? `<img src="${esc(oi)}" alt="">` : ''}<div class="pname">${esc(o.nameFr || o.name || '')}</div>`;
         }
       }
@@ -4095,7 +4109,7 @@
         { const mm = c.faceDown && d && /^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m.exec(d.text || ''); if (mm) items.push({ label: `🎭 Retourner face visible (${mm[1]} ${mm[2]})`, fn: () => act({ type: 'special', id, kind: 'unmorph' }) }); }
         man.push({ label: c.tapped ? 'Dégager' : 'Engager', fn: () => act({ type: 'tap', id }) });
         man.push({ label: c.faceDown ? 'Retourner face visible' : 'Retourner face cachée', fn: () => act({ type: 'faceDown', id }) });
-        if (d && realBack(d.imgBack)) man.push({ label: 'Transformer (autre face)', fn: () => act({ type: 'transform', id }) });
+        if (d && backOf(d)) man.push({ label: 'Transformer (autre face)', fn: () => act({ type: 'transform', id }) });
         man.push('-');
       }
       for (const [k, l] of [['+1/+1', '+1/+1'], ['-1/-1', '−1/−1'], ['loyauté', 'Loyauté'], ['charge', 'Charge']]) {
