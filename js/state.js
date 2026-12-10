@@ -460,6 +460,8 @@
       if (a.as && pid === s.mind.by && a.as === s.mind.q) pid = a.as;
       else if (pid === s.mind.q && !['chat', 'toLobby', 'undoAnswer', 'concede'].includes(a.type)) { s.lastWarn = { pid, msg: `${pn(s, s.mind.by)} prend tes décisions en ce moment.`, t: Date.now() }; return; }
     }
+    // Deux joueurs sur un écran : l'hôte agit pour le siège local, comme si c'était lui
+    if (a && a.as && a.as !== pid && pid === hostPid && s.players[a.as] && (s.players[a.as].local || a.as === hostPid) && !(s.mind && s.mind.active)) pid = a.as;
     const p = s.players[pid];
     if (!p || !a || !a.type) return;
     if (!s.stack) s.stack = [];

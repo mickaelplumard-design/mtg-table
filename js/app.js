@@ -437,12 +437,14 @@
     lastStatus = [text, kind];
     for (const el of [$('#homeStatus'), $('#homeStatus2'), $('#roomStatus'), $('#gameStatus')]) if (el) { el.textContent = text; el.className = 'status ' + (kind || ''); }
   }
+  let colFixDone = false; // ma couleur d'accent a-t-elle déjà été réappliquée à ce siège ?
   function startHost(code, state) {
     const prev = state && state.hostPid && state.players[state.hostPid];
     const name = prev ? prev.name : getName(); if (!name) return;
     // Déjà dans une salle : on la referme avant d'en ouvrir/reprendre une autre
     if (net) { try { if (net.close) net.close(); } catch (e) { /* ignore */ } net = null; V = null; }
     if (prev) setPid(state.hostPid);
+    colFixDone = false; // on réapplique ma couleur actuelle dès la première image de la partie
     // Reprise : on reprend ma couleur ACTUELLE (le pseudo peut être le même, la couleur non)
     const myCol = colorMemo(name) || LS.get('mt.accent', '') || '';
     if (prev && myCol && prev.color !== myCol) prev.color = myCol;
@@ -834,6 +836,9 @@
     // se fait à la main, en cliquant la bulle nom/PV.
     try { recordStats(); } catch (e) { /* jamais bloquant */ }
     if (isHost()) { fetchTokenArts(); try { reportManual(); } catch (e) { /* jamais bloquant */ } }
+    // Reprise d'une ancienne partie : le siège peut porter une couleur d'une autre session, on remet la mienne
+    { const acc = LS.get('mt.accent', ''); const m0 = me();
+      if (!colFixDone && acc && m0 && V.phase !== 'lobby' && String(m0.color || '').toLowerCase() !== String(acc).toLowerCase()) { colFixDone = true; act({ type: 'setColor', color: acc }); } }
     if (V.phase === 'lobby') { show('room'); renderRoom(); }
     else { show('game'); renderGame(); }
     if (V.lastWarn && V.lastWarn.pid === PID && V.lastWarn.t > lastWarnT) {
@@ -1848,6 +1853,8 @@
   // Accès de débogage (console) : lecture de la vue et re-rendu.
   window.__mt = { get V() { return V; }, set V(x) { V = x; }, get DB() { return DB; }, render: () => renderGame(), feed: (v, db, spec) => { if (!net) net = { code: 'TEST', isHost: !spec, spectator: !!spec, send() {}, dispatch: (a) => { if (V && MT.Rules) { MT.Rules.action(V, PID, a); renderGame(); } }, close() {} }; onState(v, db); }, get PID() { return PID; }, setPID: (x) => setPid(x), act: (a) => act(a), openModal: (m) => openModal(m), preview: (k, b, o) => showPreview(k, b, o), closeModal: () => { modal = null; document.getElementById('modalWrap').hidden = true; } };
   let specSeat = null; // spectateur : joueur affiché en bas
+  // Libellé long + libellé court (le court sert sur téléphone en paysage, pour tenir sur une ligne)
+  const alab = (full, sh) => `<span class="lf">${full}</span><span class="ls">${esc(sh)}</span>`;
   function renderGame() {
     const m = me();
     const t = V.turn;
@@ -1866,8 +1873,8 @@
       <!-- plus de bulle avec le code de la salle : il reste accessible par le menu ⚙ et le lien d'invitation -->
       <span class="tb-g tb-r">
       ${!V.winner ? `<button class="ghost force-chip${manualNext ? ' on' : ''}${isArmed('force') ? ' arm' : ''}" data-top="gForce" title="Forcer la prochaine action : elle passera outre les règles (à la place de la touche Maj)">${manualNext ? '⚡ Forcé' : armLabel('force', '🔓 Forcer')}</button>` : ''}
-      ${canActNow ? `<button class="ghost${isArmed('abandon') ? ' arm' : ''}" data-top="gAbandon" title="Abandonner la partie">${armLabel('abandon', 'Abandonner')}</button>` : ''}
-      ${(isHost() || V.winner) ? `<button class="ghost${isArmed('lobby') ? ' arm' : ''}" data-top="gLobby" title="Retourner au salon">${armLabel('lobby', 'Retour au salon')}</button>` : ''}
+      ${canActNow ? `<button class="ghost${isArmed('abandon') ? ' arm' : ''}" data-top="gAbandon" title="Abandonner la partie">${alab(armLabel('abandon', 'Abandonner'), 'Abandon.')}</button>` : ''}
+      ${(isHost() || V.winner) ? `<button class="ghost${isArmed('lobby') ? ' arm' : ''}" data-top="gLobby" title="Retourner au salon">${alab(armLabel('lobby', 'Retour au salon'), 'Salon')}</button>` : ''}
       <button class="ghost quit-ghost${isArmed('quit') ? ' arm' : ''}" data-top="gQuit" title="Quitter la partie">${armLabel('quit', 'Quitter')}</button>
       <span class="top-icons"><button data-top="more" title="Plus d'options">⚙</button></span></span></span>`;
     void myTurn;
@@ -2602,12 +2609,16 @@
     const cur = t.step === 'fsdamage' ? 'damage' : t.step; // première frappe : même étape que les dégâts
     // Ce sont de vrais boutons : ils ont exactement la taille de Forcer / Abandonner / Quitter.
     // Ils ne sont pas cliquables : on avance avec « Suivant » ou « Finir le tour » en bas de l'écran.
+    // Sur téléphone en paysage, les libellés courts suffisent pour tenir sur une ligne (voir .lf / .ls)
+    const SHORT = { 'Début': 'Début', 'Principale 1': 'P1', 'Combat': 'Combat', 'Principale 2': 'P2', 'Fin': 'Fin' };
+    const SHORT_ST = { untap: 'Dég.', upkeep: 'Entretien', draw: 'Pioche', main1: 'P1', bcombat: 'D. combat', attackers: 'Attaq.', blockers: 'Bloc.', damage: 'Dégâts', ecombat: 'F. combat', main2: 'P2', end: 'Fin', cleanup: 'Nett.' };
+    const lab2 = (full, sh) => `<span class="lf">${full}</span><span class="ls">${esc(sh || full)}</span>`;
     const chips = TURN_PHASES.map((P) => {
       const on = P.steps.some(([k]) => k === cur);
       const sub = (on && P.steps.length > 1)
-        ? P.steps.map(([k, lab]) => `<span class="ghost st${k === cur ? ' on' : ''}">${lab}</span>`).join('')
+        ? P.steps.map(([k, lab]) => `<span class="ghost st${k === cur ? ' on' : ''}">${lab2(lab, SHORT_ST[k])}</span>`).join('')
         : '';
-      return `<span class="ghost ph${on ? ' on' : ''}">${P.label}</span>${sub}`;
+      return `<span class="ghost ph${on ? ' on' : ''}">${lab2(P.label, SHORT[P.label])}</span>${sub}`;
     }).join('');
     return `<span class="phases">${chips}</span><span class="brk"></span>`;
   }
@@ -2674,10 +2685,12 @@
   // ---------- Tirage au dé (qui commence) ----------
   const rollPending = () => !!(V && V.roll && !V.roll.done && V.turn && V.turn.step === 'mulligan');
   const dieSeen = {}; const dieAnim = {};
-  function rollMyDie() {
-    const r = V.roll; if (!r || !r.need.includes(PID) || r.vals[PID] != null || r.chooser) return;
-    dieAnim[PID] = Date.now() + 1100; renderBanner(); setTimeout(renderBanner, 1150);
-    act({ type: 'dieRoll' });
+  // Lancer le dé, éventuellement pour l'autre siège joué sur le même appareil
+  function rollMyDie(who) {
+    const q = who || PID; const r = V.roll;
+    if (!r || !r.need.includes(q) || r.vals[q] != null || r.chooser) return;
+    dieAnim[q] = Date.now() + 1100; renderBanner(); setTimeout(renderBanner, 1150);
+    act(q === PID ? { type: 'dieRoll' } : { type: 'dieRoll', as: q });
   }
   function rollHTML() {
     const r = V.roll; const now = Date.now();
@@ -2688,9 +2701,9 @@
     const dice = pl.map((q) => {
       const p = V.players[q]; const val = r.vals[q]; const inRound = r.need.includes(q);
       const rolling = dieAnim[q] > now;
-      const mine = q === PID && inRound && val == null && !rolling;
+      const mine = (q === PID || (soloOn() && net && net.localPids().includes(q))) && inRound && val == null && !rolling;
       const shown = rolling ? 1 + Math.floor(Math.random() * 20) : val != null ? val : (inRound ? '?' : '–');
-      return `<div class="die-box ${r.chooser === q && !animating ? 'win' : ''}"><button class="die ${rolling ? 'rolling' : ''} ${mine ? 'mine pulse' : ''} ${!inRound ? 'out' : ''}" ${mine ? 'data-top="die" title="Lancer le dé"' : 'disabled'} style="--pc:${p.color}">${shown}</button><span>${esc(p.name)}</span></div>`;
+      return `<div class="die-box ${r.chooser === q && !animating ? 'win' : ''}"><button class="die ${rolling ? 'rolling' : ''} ${mine ? 'mine pulse' : ''} ${!inRound ? 'out' : ''}" ${mine ? `data-top="die" data-die="${q}" title="Lancer le dé"` : 'disabled'} style="--pc:${p.color}">${shown}</button><span>${esc(p.name)}</span></div>`;
     }).join('');
     let msg;
     if (r.chooser && !Object.values(dieAnim).some((x) => x > now)) {
@@ -3268,7 +3281,9 @@
   // pincer l'agrandit ; toucher ailleurs ferme. Pour jouer ou déplacer : glisser la carte. Ailleurs (salon, historique) : appui long.
   const zoomBg = document.createElement('div'); zoomBg.id = 'zoomBg'; zoomBg.hidden = true; document.body.appendChild(zoomBg);
   const zoomBar = document.createElement('div'); zoomBar.id = 'zoomBar'; zoomBar.hidden = true;
-  zoomBar.innerHTML = '<button type="button" class="primary" data-zu>▶ Utiliser</button><button type="button" data-zm>☰ Plus…</button>';
+  // Plus de boutons « Utiliser » / « Plus… » sous la carte agrandie : un simple appui fait ce que fait le
+  // clic gauche sur ordinateur, un appui long ouvre le menu (correction manuelle comprise).
+  zoomBar.innerHTML = '';
   document.body.appendChild(zoomBar);
   let lpT = null, lpAt = 0, lpCard = null, lpX = 0, lpY = 0, pinch = null, zoomPinch = 1, zoomFit = 1, zoomWH = null;
   // Centrée dans la partie visible de l'écran (visualViewport : la page peut être zoomée aux doigts) et réduite pour y tenir.
@@ -3773,7 +3788,7 @@
       case 'leave': leave(); break;
       case 'draw': act({ type: 'draw', n: 1 }); break;
       case 'mull': if (confirm('Mélanger ta main dans ta bibliothèque et repiocher 7 cartes ?')) act({ type: 'mulligan' }); break;
-      case 'die': rollMyDie(); break;
+      case 'die': rollMyDie(b.dataset.die || PID); break;
       case 'first1': act({ type: 'chooseFirst', go: true }); break;
       case 'first0': act({ type: 'chooseFirst', go: false }); break;
       case 'reveal': act({ type: 'revealHand' }); break;
@@ -4041,12 +4056,14 @@
       const r = zoneEl.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
       const mineBf = zoneEl.dataset.pid === PID;
-      showMenu(e.clientX, e.clientY, [{ title: 'Champ de bataille' },
+      // Un seul point d'entrée : « ✋ Correction manuelle » (les manipulations sont dedans, signalées à tous)
+      showMenu(e.clientX, e.clientY, [{ title: 'Champ de bataille' }, ...corr([
         ...(mineBf ? [{ label: '🧹 Réorganiser mon plateau (créatures / autres / terrains)', fn: () => arrangeBoard(zoneEl) }] : []),
         { label: 'Créer un jeton… (manuel)', fn: () => openModal({ type: 'tokens', static: true, x, y }) },
-        ...corr([{ label: 'Dégager tout', fn: () => act({ type: 'untapAll' }) }]),
+        { label: 'Dégager tout', fn: () => act({ type: 'untapAll' }) },
         { label: 'Lancer un dé…', fn: () => { const n = askNum('Nombre de faces ?', 20); if (n) act({ type: 'roll', sides: n }); } },
-        { label: 'Lancer une pièce', fn: () => act({ type: 'coin' }) }]);
+        { label: 'Lancer une pièce', fn: () => act({ type: 'coin' }) },
+      ])]);
     }
   });
 

@@ -1317,6 +1317,24 @@ button.armed { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   html.touch #topbar > .tb-acts, html:not(.touch) #topbar > .tb-acts { justify-self: end; display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
   html.touch #topbar > .tb-acts .tb-g, html:not(.touch) #topbar > .tb-acts .tb-g { flex-wrap: nowrap; justify-self: auto; }
   html.touch #topbar .brk, html:not(.touch) #topbar .brk { display: none; }
-  html.touch #topbar .phases .ph, html:not(.touch) #topbar .phases .ph,
-  html.touch #topbar .phases .st, html:not(.touch) #topbar .phases .st { border-radius: 6px; }
+  html.touch #topbar .phases .ph, html:not(.touch) #topbar .phases .ph { border-radius: 6px; font-size: 11px; padding: 0 7px; }
+  html.touch #topbar .phases .st, html:not(.touch) #topbar .phases .st { border-radius: 6px; font-size: 10.5px; padding: 0 6px; }
 }
+
+/* iPhone en paysage : même bandeau d'une ligne, avec des phases plus compactes pour tenir dans 980 px */
+@media (min-width: 900px) and (max-width: 1199px) {
+  html.touch #topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px 6px; padding: 2px 6px; flex-wrap: nowrap; }
+  html.touch #topbar > .tb-left { justify-self: start; display: flex; align-items: center; gap: 5px; white-space: nowrap; min-width: 0; }
+  html.touch #topbar > .phases { justify-self: center; margin: 0; flex-wrap: nowrap; justify-content: center; min-width: 0; }
+  html.touch #topbar > .tb-acts { justify-self: end; display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
+  html.touch #topbar > .tb-acts .tb-g { flex-wrap: nowrap; }
+  html.touch #topbar .brk { display: none; }
+  html.touch #topbar .phases .ph, html.touch #topbar .phases .st { height: 28px; padding: 0 5px; font-size: 10.5px; border-radius: 6px; }
+  html.touch #topbar .tb-acts button { height: 28px; padding: 0 6px; font-size: 10.5px; }
+  html.touch #topbar .brand-mini { font-size: 12px; }
+  html.touch #topbar .brand-mini img { width: 20px; height: 20px; }
+  html.touch #topbar .turn, html.touch #topbar .tname { font-size: 10.5px; }
+}
+/* Libellés courts des phases sur téléphone (paysage 980 px) : mêmes menus, moins de largeur */
+#topbar .ls { display: none; }
+@media (max-width: 1439px) { #topbar .lf { display: none; } #topbar .ls { display: inline; } }

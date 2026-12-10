@@ -11,7 +11,7 @@
     try { fetch(ROOMS_URL, { method: 'POST', body: JSON.stringify(info) }).catch(() => {}); } catch (e) { /* ignore */ }
   }
   async function listRooms() {
-    const r = await fetch(ROOMS_URL + '/json?poll=1&since=30m');
+    const r = await fetch(ROOMS_URL + '/json?poll=1&since=45m');
     const txt = await r.text();
     const latest = {};
     for (const line of txt.split('\n')) {
@@ -26,7 +26,7 @@
     const now = Date.now() / 1000;
     // 25 min : l'hôte réannonce toutes les 5 min, une annonce manquée (onglet en veille) ne fait plus
     // disparaître la salle de l'autre appareil.
-    return Object.values(latest).filter((x) => !x.closed && now - x.time < 1500).sort((a, b) => b.time - a.time);
+    return Object.values(latest).filter((x) => !x.closed && now - x.time < 2400).sort((a, b) => b.time - a.time);
   }
 
   // Code de salle : un mot français de 5 lettres sans accent (facile à dicter, majuscules ou minuscules acceptées).
@@ -102,8 +102,9 @@
       annSig = sig; annT = now; announce(info);
     }
     const annEvery = setInterval(() => maybeAnnounce(true), 300000); // toutes les 5 min : ntfy gratuit = ~250 messages / jour par connexion
-    // Onglet de l'hôte fermé : la salle disparaît tout de suite de la liste
-    window.addEventListener('pagehide', () => { if (!closed && annT) try { navigator.sendBeacon(ROOMS_URL, JSON.stringify({ code, closed: true })); } catch (e) { /* ignore */ } });
+    // iOS envoie « pagehide » dès qu'on change d'appli : annoncer la fermeture à ce moment retirait la
+    // salle de l'autre appareil alors que l'hôte tournait toujours. On ne ferme plus l'annonce ici ;
+    // elle expire d'elle-même (25 min) et « Quitter » l'envoie explicitement.
     function broadcast() {
       for (const [pid, c] of conns) {
         if (!c.conn.open) continue;
