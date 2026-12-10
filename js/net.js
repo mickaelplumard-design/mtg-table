@@ -216,8 +216,11 @@
       dispatch(a) { touch(); S.apply(state, ['start', 'toLobby', 'setLife', 'setMode', 'setMull', 'setStrict'].includes(a && a.type) ? opts.pid : viewPid, a, opts.pid); broadcast(); },
       // Mode solo (test) : un 2ᵉ joueur joué depuis cet ordinateur ; on passe de l'un à l'autre
       addLocal(name) {
-        const pid = opts.pid + '_2';
-        if (state.phase === 'lobby' && state.order.length >= (state.mode === 'multi' ? 4 : 2)) return null;
+        // Jusqu'à 4 sièges joués depuis cet appareil : on prend le premier identifiant libre
+        if (state.phase === 'lobby' && state.order.length >= 4) return null;
+        let pid = null;
+        for (let k = 2; k <= 4; k++) { const c = opts.pid + '_' + k; if (!state.players[c]) { pid = c; break; } }
+        if (!pid) return null;
         if (!S.addPlayer(state, pid, name)) return null;
         state.players[pid].local = true; state.players[pid].online = true; locals.add(pid);
         broadcast(); return pid;

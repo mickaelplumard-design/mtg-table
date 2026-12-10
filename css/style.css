@@ -280,11 +280,13 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 .board.active { border-color: var(--accent); }
 
 /* Bandeau des joueurs : une bulle allongée qui couvre toute la largeur des plateaux */
-#hud { display: flex; gap: 8px; margin: 6px 8px 0; padding: 0; border-radius: 6px; flex: none;
+#hud { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 6px 8px 0; padding: 0; border-radius: 6px; flex: none;
   background: transparent; border: 0; box-shadow: none; }
 #hud[hidden] { display: none; }
 /* Chaque moitié du bandeau prend la couleur de SON plateau (même teinte, même arrondi) */
-#hud .hudP { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow: hidden;
+/* 4 joueurs : chaque bulle garde une largeur lisible, le bandeau passe à deux lignes quand il le faut */
+@media (max-width: 1199px) { #hud .hudP { flex: 1 1 calc(50% - 4px); max-width: calc(50% - 4px); } }
+#hud .hudP { flex: 1 1 190px; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow: hidden;
   padding: 3px 10px; border-radius: 6px; font-size: 13px; /* même arrondi que les autres bulles */
   background: color-mix(in srgb, var(--pc) 11%, var(--panelf));
   border: 1.5px solid color-mix(in srgb, var(--pc) 55%, transparent); }

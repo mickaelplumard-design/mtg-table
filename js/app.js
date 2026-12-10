@@ -996,7 +996,14 @@
           <select id="lifeSel" hidden><option value="20">Duel</option><option value="40">Multi</option></select>
           <input type="checkbox" id="mullFirst" hidden><input type="checkbox" id="mullAll" hidden>`;
         $('#soloBox').onclick = (e) => {
-          if (e.target.closest('[data-solo-add]')) { const n = (me() && me().name) || 'Moi'; const pid = net.addLocal(n + ' (2)'); if (pid) { net.setView(pid); toast('2ᵉ joueur ajouté : choisis maintenant son deck dans la liste.'); } }
+          if (e.target.closest('[data-solo-add]')) {
+            // 3ᵉ joueur et plus : on passe en Multi (40 PV), sinon le duel reste à deux
+            if (V.order.length >= 2 && (V.mode || (V.startLife < 30 ? 'duel' : 'multi')) === 'duel') act({ type: 'setMode', mode: 'multi' });
+            const nLoc = net.localPids().length;
+            const n = (me() && me().name) || 'Moi';
+            const pid = net.addLocal(nLoc > 1 ? n.split(' (')[0] + ' (' + (nLoc + 1) + ')' : n + ' (2)');
+            if (pid) { net.setView(pid); toast((nLoc + 1) + 'ᵉ joueur ajouté : choisis maintenant son deck dans la liste.'); }
+          }
           if (e.target.closest('[data-solo-del]')) net.removeLocal();
         };
         const setLife = (n) => { if (V.startLife !== n) act({ type: 'setLife', life: n }); };
