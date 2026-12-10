@@ -3320,7 +3320,13 @@
     zoomEl.style.left = Math.max(8, left) + 'px'; zoomEl.style.top = top + 'px';
     if (!zoomCopyEl.hidden) placeZoomCopy();
   }
-  document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden && !zoomEl.classList.contains('pinned')) placeZoom(e.clientX, e.clientY); });
+  document.addEventListener('mousemove', (e) => {
+    if (zoomEl.hidden || zoomEl.classList.contains('pinned')) return;
+    // Zooms ancrés à une fiche (pastille de deck, illustration) : le placement a été calculé une fois,
+    // le suivre à la souris ferait sortir les bulles de mots-clés de l'écran.
+    if (zoomEl.hidden || zoomEl.dataset.anchored === '1') return;
+    placeZoom(e.clientX, e.clientY);
+  });
   document.addEventListener('mouseover', (e) => {
     // Vignette ouverte au doigt : elle reste jusqu'au toucher suivant. Le test portait sur `isTrusted`,
     // or le survol que le navigateur simule après un appui long n'est PAS marqué comme fiable : il
@@ -3328,7 +3334,7 @@
     if (zoomEl.classList.contains('touch')) return;
     const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]');
     if (card === zoomFor) return;
-    zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true;
+    zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true; zoomEl.dataset.anchored = '';
     if (zoomEl.classList.contains('touch')) zoomBg.hidden = true; // pas d'écran assombri sans vignette
     if (!card || !LS.get('mt.zoom', true) || drag) return;
     if (card.dataset.emb) { // emblème : carte emblème de Scryfall si elle existe, sinon une carte en texte
@@ -3376,12 +3382,16 @@
         zoomEl.innerHTML = html + kwH; zoomEl.classList.remove('pinned');
         zoomEl.classList.toggle('wide', cmds.length > 1); zoomEl.classList.toggle('haskw', !!kwH); applyZoomScale();
         // Ancrée à l'élément survolé : à droite de son panneau s'il y a la place, sinon juste en dessous, calée à droite.
-        const w = cmds.length > 1 ? 520 : 300, h = cmds.length > 1 ? 363 : 418;
+        // Les bulles de mots-clés occupent 248 px de plus à droite (ou à gauche avec `.copyRight`) : sans en tenir
+        // compte, elles sortaient de l'écran — la carte s'affichait seule et rien ne s'expliquait.
+        const w = cmds.length > 1 ? 520 : 300, h = cmds.length > 1 ? 363 : 418, kwW = kwH ? 248 : 0;
         const r = card.getBoundingClientRect(), pr = (card.closest('.panel') || card).getBoundingClientRect();
         let left, top;
-        if (pr.right + 12 + w <= innerWidth - 8) { left = pr.right + 12; top = pr.top; }
-        else { left = Math.min(r.right, innerWidth - 8) - w; top = r.bottom + 8; }
-        zoomEl.hidden = false;
+        zoomEl.classList.remove('copyRight');
+        if (pr.right + 12 + w + kwW <= innerWidth - 8) { left = pr.right + 12; top = pr.top; }
+        else if (pr.left - 12 - w - kwW >= 8) { left = pr.left - 12 - w; top = pr.top; zoomEl.classList.add('copyRight'); }
+        else { left = Math.min(r.right, innerWidth - 8) - w - kwW; top = r.bottom + 8; if (left >= 8) zoomEl.classList.add('copyRight'); else { left = Math.min(r.right, innerWidth - 8) - w; top = r.bottom + 8; } }
+        zoomEl.hidden = false; zoomEl.dataset.anchored = '1'; // placement fixe : la souris ne le déplace plus
         // Appui long (téléphone) : la vignette est centrée et réduite pour tenir dans l'écran, pas ancrée à la fiche
         if (zoomEl.classList.contains('touch')) { placeTouchZoom(zoomEl.offsetWidth || w, zoomEl.offsetHeight || h); return; }
         zoomEl.style.left = Math.max(8, left) + 'px'; zoomEl.style.top = Math.max(8, Math.min(innerHeight - h - 8, top)) + 'px';
