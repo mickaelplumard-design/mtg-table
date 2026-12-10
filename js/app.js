@@ -444,9 +444,9 @@
       const st = g.state; const host = st.players[st.hostPid] ? st.players[st.hostPid].name : '';
       const names = st.order.map((q) => st.players[q] && st.players[q].name).filter(Boolean);
       const paused = st.phase === 'game';
-      const where = paused ? `tour ${st.turn ? st.turn.n : 1}` : 'salon';
+      const where = paused ? `tour ${st.turn ? st.turn.n : 1}` : 'Salon';
       const cols = {}; st.order.forEach((q) => { const p = st.players[q]; if (p && p.name) cols[p.name] = p.color || ''; });
-      return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="warn">${where}</span>
+      return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="${paused ? 'warn' : 'muted'}">${where}</span>
         <span class="muted">· ${plTxt(names, host, cols)} · ${ago(g.t)}</span></span>
         <button class="small primary" data-rresume="${esc(g.code)}">${paused ? 'Spectateur' : 'Rejoindre'}</button>
         <button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button></li>`;
@@ -598,7 +598,7 @@
         <thead><tr><th>${title === 'Par adversaire' ? 'Adversaire' : 'Deck'}</th><th class="n">V</th><th class="n">D</th><th class="n">N</th></tr></thead><tbody>${body}</tbody></table></div>`;
     };
     const col = nameColor(name);
-    return `<h5><span class="sname"${col ? ` style="color:${esc(col)}"` : ''}>${esc(name)}</span> — ${d.w} victoire${d.w > 1 ? 's' : ''} · ${d.l} défaite${d.l > 1 ? 's' : ''}${d.d ? ' · ' + d.d + ' nul' + (d.d > 1 ? 's' : '') : ''}</h5>
+    return `<h5><span class="sname"${col ? ` style="color:${esc(col)}"` : ''}>${esc(name)}</span> ${d.w} victoire${d.w > 1 ? 's' : ''} · ${d.l} défaite${d.l > 1 ? 's' : ''}${d.d ? ' · ' + d.d + ' nul' + (d.d > 1 ? 's' : '') : ''}</h5>
       <div class="cols">${table('Par deck', d.decks, 'Aucun deck enregistré.')}${table('Par adversaire', d.opps, 'Aucun adversaire.')}</div>`;
   }
   function placeStatsTip(x, y) {
