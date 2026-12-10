@@ -1057,3 +1057,7 @@ button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
 #hostControls .fmt:disabled, #hostControls .fmt.soon { opacity: .45; cursor: not-allowed; }
 #hostControls .fmt.soon:hover { background: transparent; color: var(--muted); }
 #hostControls .fmt-row.modes .fmt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Pseudo saisi : centré dans sa bulle, comme le reste des réglages de l'accueil */
+#home #nameInput, #noRoom #nameInput { text-align: center; }
+#home #nameInput::placeholder, #noRoom #nameInput::placeholder { text-align: center; }
