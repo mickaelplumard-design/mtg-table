@@ -109,7 +109,9 @@
       if (!keys.length) for (const e of ((p.deck && p.deck.cards) || [])) if (e.cmd && e.key) keys.push(e.key);
       for (const key of keys) {
         const d = state.db[key] || (p.deck && p.deck.db && p.deck.db[key]) || {};
-        const img = d.img || d.imgSmall || '';
+        // Illustration choisie par le joueur : elle doit suivre partout, y compris dans la liste des salles
+        const own = (p.arts && p.arts[key] && p.arts[key].img) || '';
+        const img = own || d.img || d.imgSmall || '';
         if (img) return String(img);
       }
       return '';

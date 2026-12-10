@@ -1043,7 +1043,8 @@
           const cards = (lib && lib.cards && lib.cards.length ? lib.cards : (p.deck.cards || []));
           const ce = cards.find((x) => x.cmd);
           const cc = ce ? (DB[ce.key] || (V.db || {})[ce.key] || (lib && lib.db && lib.db[ce.key]) || {}) : {};
-          const art = cc.img || '';
+          // Illustration choisie par le joueur (état de la partie) prioritaire sur celle de la base
+          const art = ((p.arts || {})[ce.key] || {}).img || cc.img || '';
           return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" title="${esc(p.deck.name)}${p.deck.author ? ` par ${esc(pubN(p.deck.author))}` : ''}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</span>
             <span class="pinfo muted">${V.cmdMode && !p.deck.cmdN ? '<span class="warn">⚠ pas de commandant</span>' : ''}</span></span>`;
         })() : '<span class="muted">pas encore de deck</span>'}
@@ -3334,7 +3335,8 @@
         zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<img src="${esc(zi)}" alt="">`; applyZoomScale(); placeZoom(zx, zy); zoomEl.hidden = false; }, 200);
         return;
       }
-      const arts0 = LS.get('mt.arts', {});
+      // Illustrations du propriétaire du deck (état) : sinon la mienne, en dernier recours
+      const arts0 = (V && V.players && V.players[card.dataset.pdeck] && V.players[card.dataset.pdeck].arts) || LS.get('mt.arts', {});
       cmds = cmds.map((d) => { const k = d.key || Object.keys(DB).find((x) => DB[x] === d || (DB[x] && d.name && DB[x].name === d.name)); const a = k && arts0[k]; return Object.assign({}, d, { key: k, def: d.img, img: (a && a.img) || d.img }); });
       zoomEl.dataset.keys = cmds.map((d) => d.key || '').join(','); zoomEl.dataset.defs = cmds.map((d) => d.def || '').join('|');
       // Verso (cartes à deux faces) et mots-clés, comme sur le plateau
