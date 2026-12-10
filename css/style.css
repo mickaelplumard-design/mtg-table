@@ -174,6 +174,12 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 #game { display: flex; flex-direction: column; }
 /* La barre du haut n'a plus de fond : plus aucune ligne/bande de séparation au-dessus du jeu */
 #topbar { display: flex; align-items: center; gap: 8px; padding: 4px 10px 2px; background: transparent; border-bottom: 0; flex-wrap: wrap; }
+/* Les trois icônes (📊 ⚙ ?) restent ensemble : « ? » ne part plus seul à la ligne */
+#topbar .top-icons { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+/* Téléphone : un peu plus serré, sinon la dernière icône part seule à la ligne */
+html.touch #topbar { gap: 6px; }
+html.touch #topbar .top-icons { gap: 6px; }
+html.touch #topbar .top-icons button { padding: 0 7px; }
 #topbar .turn { font-weight: 600; margin-right: 8px; }
 #topbar .turn b { color: var(--accent); }
 #gamebody { flex: 1; display: flex; min-height: 0; }
@@ -298,8 +304,10 @@ button.disabled { opacity: .55; }
 .card.phased { opacity: .25; filter: blur(1px) grayscale(.8); }
 #topbar .brand-mini { font-size: 15px; margin-right: 6px; }
 .chip { background: #0005; border-radius: 10px; padding: 1px 8px; color: var(--muted); font-size: 12px; }
-.chip.cmdd { cursor: pointer; text-decoration: none; color: #f3e9c8; border-left: 3px solid var(--oc, #888); max-width: 100%; overflow: hidden; }
-.chip.cmdd .cmdname { display: inline-block; max-width: 11ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.chip.cmdd { cursor: pointer; text-decoration: none; color: #f3e9c8; border-left: 3px solid var(--oc, #888); max-width: 100%; overflow: hidden; padding-left: 4px; }
+/* L'illustration du commandant remplace son nom : la pastille reste courte, le bandeau ne passe plus à la ligne */
+.chip.cmdd .cmdart { width: 15px; height: 20px; object-fit: cover; object-position: top; border-radius: 3px; border: 1px solid #ffffff40; flex: none; }
+.chip.cmdd { line-height: 1.1; }
 /* Touche Maj n'existe pas sur téléphone : cette pastille arme le forçage d'une action (deux appuis) */
 .force-chip.on { color: #11151c; background: var(--accent, #e0a63b); border-color: var(--accent, #e0a63b); font-weight: 700; }
 .chip.cmdd b { color: #ffd98a; }
