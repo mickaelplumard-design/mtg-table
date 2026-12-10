@@ -1002,3 +1002,14 @@ button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 #room .room-head h2.blk-title code#roomCode { font-size: 16px; }
+
+/* Parties en cours : plus de bordure blanche sur les lignes */
+.rooms-list li { border: 1px solid transparent; }
+#roomsBox .rooms-list li { border: 0; background: #0003; }
+/* Onglets Créer / Rejoindre sous la ligne du titre, pleine largeur, 48 px */
+#room #homeTabs, #noRoom .home-tabs { display: flex; gap: 6px; width: 100%; margin: 0 0 10px; }
+#room #homeTabs[hidden] { display: none; }
+#room #homeTabs button, #noRoom .home-tabs button { flex: 1 1 0; min-width: 0; height: 48px; padding: 0 12px;
+  border-radius: 6px; font-size: 13px; font-weight: 600; }
+/* Statistiques : lignes à 48 px comme les autres */
+.stats-list li { min-height: 48px; }

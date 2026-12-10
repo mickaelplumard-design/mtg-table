@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Magic entre amis</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=2026.12.10-011">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=2026.12.10-012">
 <!-- « Ajouter à l'écran d'accueil » : s'ouvre comme une appli, sans barre du navigateur -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Magic entre amis">
 <meta name="theme-color" content="#1b1f27">
-<link rel="stylesheet" href="css/style.css?v=2026.12.10-011">
+<link rel="stylesheet" href="css/style.css?v=2026.12.10-012">
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -23,7 +23,7 @@
 <!-- Accueil -->
 <section id="home" class="screen">
   <div class="home-box">
-    <h1 class="brand"><img src="favicon.svg?v=2026.12.10-011" alt="" width="44" height="44">Magic <span>entre amis</span></h1>
+    <h1 class="brand"><img src="favicon.svg?v=2026.12.10-012" alt="" width="44" height="44">Magic <span>entre amis</span></h1>
     <p class="sub">Importe tes decks, crée une salle, envoie le lien à tes amis. Gratuit, sans compte, sans installation.</p>
     <label>Ton pseudo <input id="nameInput" maxlength="30" placeholder="Ex. : Mickaël"></label>
     <div id="homeColors" class="colpick home-colpick" title="Choisis ta couleur : elle colore tout le salon"></div>
@@ -35,8 +35,8 @@
 <!-- Salon -->
 <section id="room" class="screen" hidden>
   <header class="room-head">
-    <a id="homeBrand" class="brand-mini" href="./" title="Retour à l’accueil (créer ou rejoindre une partie)"><img src="favicon.svg?v=2026.12.10-011" alt="" width="30" height="30">Magic <span>entre amis</span></a>
-    <span id="roomVer" class="ver-chip" title="Version du site chargée par ton navigateur">v—</span>
+    <a id="homeBrand" class="brand-mini" href="./" title="Retour à l’accueil (créer ou rejoindre une partie)"><img src="favicon.svg?v=2026.12.10-012" alt="" width="30" height="30">Magic <span>entre amis</span></a>
+    <span id="roomVer" class="ver-chip">v—</span>
     <span id="roomMe" class="me-badge" title="Ton pseudo"></span>
     <h2 class="blk-title">Salle <code id="roomCode" title="Cliquer pour copier le lien d’invitation">…</code></h2>
     <span id="roomStatus" class="status"></span>
@@ -49,14 +49,14 @@
     <div class="room-col">
       <div class="panel">
         <h3 class="panel-head">
-          <span class="blk-title">Jouer</span>
+          <span class="blk-title">🎮 Jouer</span>
           <div id="soloBox"></div>
           <button id="cancelBtn" class="small ghost" title="Fermer la salle et revenir à Créer / Rejoindre" hidden>Annuler</button>
-          <span id="homeTabs" class="home-tabs" role="tablist">
-            <button id="tabCreate" role="tab" data-htab="create" class="on">➕ Créer une partie</button>
-            <button id="tabJoin" role="tab" data-htab="join">🔗 Rejoindre une partie</button>
-          </span>
         </h3>
+        <span id="homeTabs" class="home-tabs" role="tablist">
+          <button id="tabCreate" role="tab" data-htab="create" class="on">➕ Créer une partie</button>
+          <button id="tabJoin" role="tab" data-htab="join">🔗 Rejoindre une partie</button>
+        </span>
         <div id="noRoom" class="room-setup" hidden>
         <div class="home-pane" data-hpane="create">
           <p class="muted">Tu seras l’hôte : tu crées la salle, puis tu envoies le lien d’invitation à tes amis.</p>
@@ -75,12 +75,12 @@
         <div id="hostControls"></div>
       </div>
       <div class="panel" id="roomsBox">
-        <h3 class="panel-head"><span class="blk-title">Parties en cours</span><button id="roomsRefresh" class="small ghost" title="Actualiser">↻</button></h3>
+        <h3 class="panel-head"><span class="blk-title">⏳ Parties en cours</span><button id="roomsRefresh" class="small ghost" title="Actualiser">↻ Actualiser</button></h3>
         <ul id="roomsList" class="rooms-list"><li class="muted">Recherche…</li></ul>
       </div>
       <div class="panel" id="statsBox">
         <h3 class="panel-head">
-          <span class="blk-title">Statistiques</span>
+          <span class="blk-title">📊 Statistiques</span>
           <span class="stats-tabs" role="tablist">
             <button type="button" data-sttab="w" class="on">Semaine</button>
             <button type="button" data-sttab="m">Mois</button>
@@ -94,7 +94,7 @@
     <div class="room-col" id="deckSide">
       <div class="panel" id="deckPanel">
         <div class="panel-head">
-          <h3><span class="blk-title">Bibliothèque <span id="deckCount" class="muted"></span></span> <span id="deckLoad" class="muted small"></span></h3>
+          <h3><span class="blk-title">📚 Bibliothèque <span id="deckCount" class="muted"></span></span> <span id="deckLoad" class="muted small"></span></h3>
           <div class="deck-filter">
             <input id="deckSearch" placeholder="Recherche" autocomplete="off">
             <select id="deckWho"><option value="mine">Mes decks</option><option value="all">Tous les decks</option></select>
@@ -169,16 +169,16 @@ Noms en français ou en anglais.
   </div>
 </div>
 
-<script src="js/state.js?v=2026.12.10-011"></script>
-<script src="js/rules.js?v=2026.12.10-011"></script>
-<script src="js/deck.js?v=2026.12.10-011"></script>
-<script src="js/lib.js?v=2026.12.10-011"></script>
-<script src="js/community.js?v=2026.12.10-011"></script>
-<script src="js/net.js?v=2026.12.10-011"></script>
-<script src="js/lexicon.js?v=2026.12.10-011"></script>
-<script src="js/lexicon-smf.js?v=2026.12.10-011"></script>
-<script src="js/ask.js?v=2026.12.10-011"></script>
-<script src="js/card-types.js?v=2026.12.10-011"></script>
-<script src="js/app.js?v=2026.12.10-011"></script>
+<script src="js/state.js?v=2026.12.10-012"></script>
+<script src="js/rules.js?v=2026.12.10-012"></script>
+<script src="js/deck.js?v=2026.12.10-012"></script>
+<script src="js/lib.js?v=2026.12.10-012"></script>
+<script src="js/community.js?v=2026.12.10-012"></script>
+<script src="js/net.js?v=2026.12.10-012"></script>
+<script src="js/lexicon.js?v=2026.12.10-012"></script>
+<script src="js/lexicon-smf.js?v=2026.12.10-012"></script>
+<script src="js/ask.js?v=2026.12.10-012"></script>
+<script src="js/card-types.js?v=2026.12.10-012"></script>
+<script src="js/app.js?v=2026.12.10-012"></script>
 </body>
 </html>
