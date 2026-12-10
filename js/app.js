@@ -888,9 +888,13 @@
         ? `<div class="solo-box">Tu joues les 2 joueurs. Deck choisi pour : ${soloSeatHTML()} <button class="small ghost" data-solo-del>Retirer le 2ᵉ joueur</button></div>`
         : (V.order.length < 6 ? '<button class="small ghost" data-solo-add title="Pour tester : tu joues les deux joueurs sur cet ordinateur (2 decks différents ou deux fois le même)">➕ Ajouter un 2ᵉ joueur</button>' : '');
       const nReady = V.order.filter((pid) => V.players[pid].deck).length;
-      $('#startBtn').classList.toggle('disabled', nReady < 2);
-      $('#startBtn').title = nReady < 2 ? 'Il faut au moins 2 joueurs avec un deck' : '';
-      $('#startBtn').textContent = 'Lancer la partie';
+      const ready = nReady >= 2;
+      const sb = $('#startBtn');
+      sb.classList.toggle('disabled', !ready);
+      sb.classList.toggle('soon', !ready);
+      sb.disabled = !ready;
+      sb.title = ''; // pas d'info-bulle : l'état du bouton suffit
+      sb.textContent = ready ? 'Lancer la partie' : '🚫 Lancer la partie';
     } else hc.innerHTML = net && net.spectator ? '<span class="spec-badge">👁 Tu regardes en spectateur</span> <span class="muted">La partie n’a pas encore commencé.</span>' : '<span class="muted">En attente du lancement par l’hôte…</span>';
     renderDeckList();
   }

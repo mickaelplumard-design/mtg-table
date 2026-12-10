@@ -325,7 +325,7 @@ button.disabled { opacity: .55; }
 #playerList li.me { background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 6px; box-shadow: none; }
 #playerList li.me .grow b { color: var(--accent); }
 #playerList li.me .grow .muted, #playerList li.me > .muted { color: color-mix(in srgb, var(--accent) 70%, transparent); }
-.solo-box { margin: 8px 0; padding: 6px 8px; border: 1px dashed #e0a63b88; border-radius: 8px; }
+.solo-box { margin: 8px 0; padding: 6px 8px; border: 0; border-radius: 8px; }
 .pile .cmd-tax { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700; background: #000c; color: #ddd; padding: 0 5px; border-radius: 6px; white-space: nowrap; pointer-events: none; z-index: 3; }
 .pile .cmd-tax.on { color: #ffcf6b; border: 1px solid #e0a63b; }
 /* Le badge de coût n'avait de style que dans la main : en pile il s'affichait en texte, sous le
@@ -1061,3 +1061,6 @@ button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
 /* Pseudo saisi : centré dans sa bulle, comme le reste des réglages de l'accueil */
 #home #nameInput, #noRoom #nameInput { text-align: center; }
 #home #nameInput::placeholder, #noRoom #nameInput::placeholder { text-align: center; }
+
+/* Bouton Lancer la partie quand la salle n'est pas prête : grisé + sens interdit, sans info-bulle */
+#room #startBtn:disabled, #room #startBtn.disabled, #room #startBtn.soon { opacity: .45; cursor: not-allowed; filter: saturate(.6); }
