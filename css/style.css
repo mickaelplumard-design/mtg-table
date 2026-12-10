@@ -288,17 +288,20 @@ button.disabled { opacity: .55; }
 .chip.pc-add { cursor: pointer; padding: 0 7px; opacity: .55; background: transparent; }
 .chip.pc-add:hover { opacity: 1; }
 /* Étiquettes de mots-clés sur les créatures */
-.kwtags { position: absolute; left: 3px; top: 14%; display: flex; flex-direction: column; gap: 2px; z-index: 3; pointer-events: auto; }
-.kwt { display: inline-flex; align-items: center; gap: 2px; background: #0b0d12e6; border: 1px solid #ffffff40; border-radius: 7px; padding: 0 4px 0 2px; font-size: 9.5px; line-height: 14px; color: #f3e9c8; white-space: nowrap; box-shadow: 0 1px 3px #000a; }
-.kwt i { font-style: normal; font-size: 10px; }
-.kwt b { font-weight: 600; }
-.kwt.more { padding: 0 4px; color: #ffd98a; }
-.board.opp .kwt b, .card.tapped .kwt b { display: none; }
-.board.opp .kwt { padding: 0 2px; }
+.kwtags { position: absolute; left: 3px; top: 14%; display: flex; flex-direction: column; gap: calc(2px * var(--zoom, 1)); z-index: 3; pointer-events: auto; }
+/* Emoji seul, et tout suit l'échelle du plateau : en dézoomant, les pastilles rétrécissent avec les cartes */
+.kwt { display: inline-flex; align-items: center; justify-content: center; background: #0b0d12e6; border: 1px solid #ffffff40;
+  border-radius: calc(7px * var(--zoom, 1)); padding: 0 calc(3px * var(--zoom, 1)); font-size: calc(12px * var(--zoom, 1));
+  line-height: calc(16px * var(--zoom, 1)); color: #f3e9c8; white-space: nowrap; box-shadow: 0 1px 3px #000a; min-width: calc(16px * var(--zoom, 1)); }
+.kwt i { font-style: normal; font-size: 1em; line-height: 1; }
+.kwt.more { color: #ffd98a; }
 .card.phased { opacity: .25; filter: blur(1px) grayscale(.8); }
 #topbar .brand-mini { font-size: 15px; margin-right: 6px; }
 .chip { background: #0005; border-radius: 10px; padding: 1px 8px; color: var(--muted); font-size: 12px; }
-.chip.cmdd { cursor: pointer; text-decoration: none; color: #f3e9c8; border-left: 3px solid var(--oc, #888); }
+.chip.cmdd { cursor: pointer; text-decoration: none; color: #f3e9c8; border-left: 3px solid var(--oc, #888); max-width: 100%; overflow: hidden; }
+.chip.cmdd .cmdname { display: inline-block; max-width: 11ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+/* Touche Maj n'existe pas sur téléphone : cette pastille arme le forçage d'une action (deux appuis) */
+.force-chip.on { color: #11151c; background: var(--accent, #e0a63b); border-color: var(--accent, #e0a63b); font-weight: 700; }
 .chip.cmdd b { color: #ffd98a; }
 .dstats { font-size: 12.5px; margin-left: 6px; padding: 0; background: none; white-space: nowrap; } /* en texte normal, après « par … » */
 .dstats .sw { color: #7dffa8; } .dstats .sl { color: #ff8a8a; } .dstats .sd { color: #bbb; }
@@ -330,13 +333,16 @@ button.disabled { opacity: .55; }
 #playerList li.me .grow b { color: var(--accent); }
 #playerList li.me .grow .muted, #playerList li.me > .muted { color: color-mix(in srgb, var(--accent) 70%, transparent); }
 .solo-box { margin: 8px 0; padding: 6px 8px; border: 0; border-radius: 8px; }
-.pile .cmd-tax { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700; background: #000c; color: #ddd; padding: 0 5px; border-radius: 6px; white-space: nowrap; pointer-events: none; z-index: 3; }
+.pile .cmd-tax { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 4px); overflow: hidden; text-overflow: ellipsis; font-size: 10px; font-weight: 700; background: #000c; color: #ddd; padding: 0 5px; border-radius: 6px; white-space: nowrap; pointer-events: none; z-index: 3; }
 .pile .cmd-tax.on { color: #ffcf6b; border: 1px solid #e0a63b; }
 /* Le badge de coût n'avait de style que dans la main : en pile il s'affichait en texte, sous le
    chip de taxe. Style propre aux piles + taxe déplacée en bas pour ne pas le recouvrir. */
 .pile .costbadge { position: absolute; top: 2px; right: 2px; left: auto; display: flex; gap: 1px; align-items: center;
   background: rgba(0,0,0,.78); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 1px 4px;
-  font-size: 10px; line-height: 1.2; z-index: 6; white-space: nowrap; }
+  font-size: 10px; line-height: 1.2; z-index: 6; white-space: nowrap;
+  max-width: calc(100% - 4px); flex-wrap: wrap; justify-content: flex-end; } /* un coût chargé reste DANS la carte */
+/* symboles de mana plus petits en pile : sur un téléphone le badge du commandant débordait de la carte */
+.pile .costbadge .pip { min-width: 14px; height: 14px; font-size: 9.5px; padding: 0 2px; }
 .pile .card .cmd-tax { top: auto; bottom: 2px; }
 .pile.cmd:has(.card.cmd-ok) { border: 2px solid #4cd07d; }
 .pile .card.cmd-ok { box-shadow: 0 0 0 3px #4cd07d, 0 0 18px rgba(76, 208, 125, .9); animation: cmdGlow 1.6s ease-in-out infinite; }

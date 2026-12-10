@@ -147,7 +147,13 @@
   let MIND_AS = null, MIND_SEEN = null; // 722 : joueur contrôlé dont on prend les décisions
   const mindWrap = (a) => (MIND_AS && PID === MIND_AS && a ? Object.assign({ as: MIND_AS }, a) : a);
   const act = (a0) => { const a = mindWrap(a0); if (V && V.mind && V.mind.active && V.mind.q === PID && !MIND_AS && a && !['chat', 'toLobby', 'undoAnswer', 'concede'].includes(a.type)) { toast('Un autre joueur prend tes décisions en ce moment.'); return; } return actRaw(a); };
-  const actRaw = (a) => net && net.dispatch((manualNext || (shiftDown && inGame() && !['pass', 'skipTurn', 'undo', 'undoAnswer', 'chat'].includes(a.type))) && !a.manual ? Object.assign({ manual: true }, a) : a);
+  const MANUAL_EXCL = ['pass', 'skipTurn', 'undo', 'undoAnswer', 'chat'];
+  const actRaw = (a) => {
+    // Forçage : touche Maj au clavier, ou pastille « Forcer » sur téléphone. Une seule action, puis retour à la normale.
+    const forced = !a.manual && !MANUAL_EXCL.includes(a.type) && (manualNext || (shiftDown && inGame()));
+    if (forced && manualNext) manualNext = false;
+    return net && net.dispatch(forced ? Object.assign({ manual: true }, a) : a);
+  };
   const actM = (a) => act(Object.assign({ manual: true }, a));
   // Exécute une action de menu comme « correction manuelle »
   const asManual = (fn) => () => { manualNext = true; try { fn(); } finally { manualNext = false; } };
@@ -1185,13 +1191,14 @@
     setTimeout(() => { if (leaveArmed) { leaveArmed = 0; b.textContent = 'Quitter'; } }, 5000);
   });
   // Confirmation en deux temps, dans le bouton : pas de boîte de dialogue native
-  const armAt = { abandon: 0, lobby: 0, quit: 0 };
+  const armAt = { abandon: 0, lobby: 0, quit: 0, force: 0 };
   const isArmed = (k) => armAt[k] && Date.now() - armAt[k] < 5000;
   const armLabel = (k, base) => (isArmed(k) ? 'Confirmer ?' : base);
   const CONFIRM_MSG = {
     abandon: 'Appuie encore pour abandonner : tu perds tout de suite, les autres continuent.',
     lobby: 'Appuie encore pour revenir au salon : la partie en cours sera perdue.',
     quit: 'Appuie encore pour quitter la partie.',
+    force: 'Appuie encore : la prochaine action passera outre les règles (elle sera signalée aux autres joueurs).',
   };
   function confirmStep(k, fn) {
     if (isArmed(k)) { armAt[k] = 0; fn(); return; }
@@ -1566,11 +1573,17 @@
     if (!tags.length) return '';
     const max = 4, shown = tags.length > max ? tags.slice(0, max - 1) : tags;
     const all = tags.map((t) => t[3]).join(', ');
-    return `<span class="kwtags" title="${esc(all)}">${shown.map(([, ic, ab, full]) => `<span class="kwt" title="${esc(full)}"><i>${ic}</i><b>${ab}</b></span>`).join('')}${tags.length > max ? `<span class="kwt more" title="${esc(all)}">+${tags.length - shown.length}</span>` : ''}</span>`;
+    return `<span class="kwtags" title="${esc(all)}">${shown.map(([, ic, , full]) => `<span class="kwt" title="${esc(full)}"><i>${ic}</i></span>`).join('')}${tags.length > max ? `<span class="kwt more" title="${esc(all)}">+${tags.length - shown.length}</span>` : ''}</span>`;
   }
   // Bulles d'explication des mots-clés à droite du zoom (ceux du texte + ceux donnés par d'autres cartes)
   const KW_SKIP = new Set(['Rituel', 'Éphémère', 'Créature', 'Artefact', 'Enchantement', 'Planeswalker', 'Bataille', 'Terrain', 'Terrain de base', 'Permanent', 'Sort', 'Pile', 'Priorité', 'Cible', 'Champ de bataille', 'Cimetière', 'Bibliothèque', 'Zone de commandement', 'Commandant', 'Identité de couleur', 'Valeur de mana', 'Mana incolore', 'Réserve de mana', 'Mulligan', 'Force / endurance', 'Blessures', 'Mourir', 'Détruire', 'Renvoyer', 'Défausser', 'Révéler', 'Propriétaire / contrôleur', 'Copie', 'Défaite', 'Jeton', 'Légendaire', 'Engager / dégager', 'Sacrifier', 'Exiler', 'Contrecarrer', 'Mal d’invocation', 'Aura', 'Saga', 'Véhicule', 'Initiative (Undercity)', 'Blessures de commandant', 'Taxe de commandant', 'Loyauté', 'Double face / transformer', 'Face cachée', 'Marqueur +1/+1', 'Marqueur -1/-1']);
   const KW_LEX = { 'Protection (ward)': 'Parade', 'Ne peut pas être bloquée': null, 'Bouclier de régénération': 'Régénération', 'Flétrissure': null };
+  // Même emoji que la pastille de la carte, pour reconnaître le mot-clé d'un coup d'œil dans le zoom
+  const KW_ICON = (() => {
+    const m = new Map();
+    for (const [, ic, , full] of KW_TAG) { m.set(full, ic); const alias = KW_LEX[full]; if (alias) m.set(alias, ic); }
+    return m;
+  })();
   function kwBubblesHTML(key, c) {
     // Copie : les mots-clés affichés sont ceux de la carte copiée
     if (c && c.copyOf && DB[c.copyOf]) key = c.copyOf;
@@ -1608,7 +1621,7 @@
     const CATS = (MT.LEX_CATS || { kw: 0, action: 1, word: 2, concept: 3 });
     const arr = [...out].sort((a, b) => ((CATS[a[1].cat] ?? 9) - (CATS[b[1].cat] ?? 9)));
     const shown = arr.slice(0, 8), extra = arr.length - shown.length;
-    return `<div class="zkw">${shown.map(([fr, o]) => `<div class="kwb"><b>${esc(fr)}</b>${o.granted ? ' <i>(donné par une autre carte)</i>' : ''}<div>${esc(o.desc)}</div></div>`).join('')}${extra > 0 ? `<div class="kwb more"><b>+${extra}</b><div>autre(s) terme(s) — onglet 📖 Lexique</div></div>` : ''}</div>`;
+    return `<div class="zkw">${shown.map(([fr, o]) => { const ic = KW_ICON.get(fr); return `<div class="kwb"><b>${ic ? ic + ' ' : ''}${esc(fr)}</b>${o.granted ? ' <i>(donné par une autre carte)</i>' : ''}<div>${esc(o.desc)}</div></div>`; }).join('')}${extra > 0 ? `<div class="kwb more"><b>+${extra}</b><div>autre(s) terme(s) — onglet 📖 Lexique</div></div>` : ''}</div>`;
   }
   document.addEventListener('click', (e) => {
     const lv = e.target.closest('.lvl-up[data-lvl], .lvl-ghost[data-lvl]'); if (!lv) return;
@@ -1626,7 +1639,7 @@
     // Blessures de commandant : une pastille par commandant adverse qui en a infligé (21 d'un même commandant = défaite)
     const cmd = V.cmdMode ? cmdersOf(others).filter((c) => (p.cmdBy || {})[c.id] > 0).map((c) => {
       const n = p.cmdBy[c.id], o = V.players[c.owner];
-      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ ${esc(cname(c.key))} <b>${n}</b>/21</span>`;
+      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ <span class="cmdname">${esc(cname(c.key))}</span> <b>${n}</b>/21</span>`;
     }).join('') : '';
     const spec = net && net.spectator;
     const handInfo = `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${spec ? ' (clic pour voir)' : p.handRevealed ? ' (révélée, clic pour voir)' : ''}</span>`;
@@ -1658,7 +1671,7 @@
     // Blessures de commandant : une pastille par commandant adverse qui en a infligé (21 d'un même commandant = défaite)
     const cmd = V.cmdMode ? cmdersOf(others).filter((c) => (p.cmdBy || {})[c.id] > 0).map((c) => {
       const n = p.cmdBy[c.id], o = V.players[c.owner];
-      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ ${esc(cname(c.key))} <b>${n}</b>/21</span>`;
+      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ <span class="cmdname">${esc(cname(c.key))}</span> <b>${n}</b>/21</span>`;
     }).join('') : '';
     const spec = net && net.spectator; // le spectateur voit toutes les mains
     const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${spec ? ' (clic pour voir)' : p.handRevealed ? ' (révélée, clic pour voir)' : ''}</span>`;
@@ -1697,6 +1710,7 @@
       ${net && net.spectator ? '<span class="spec-badge">👁 Mode spectateur</span>' : (V.spectators && V.spectators.length ? `<span class="muted" title="Spectateurs : ${esc(V.spectators.join(', '))}">👁 ${V.spectators.length}</span>` : '')}
       <span id="gameStatus" class="status"></span>
       <button data-top="link" class="ghost quit-ghost room-pill" title="Copier le lien d'invitation">🔗 <span class="rlabel">SALLE</span> <b>${esc(net.code)}</b></button>
+      ${PHONE && !V.winner ? `<button class="ghost force-chip${manualNext ? ' on' : ''}" data-top="gForce" title="Forcer la prochaine action : elle passera outre les règles (à la place de la touche Maj)">${manualNext ? '⚡ Forcé' : armLabel('force', '🔓 Forcer')}</button>` : ''}
       ${canActNow ? `<button class="ghost" data-top="gAbandon" title="Abandonner la partie">${armLabel('abandon', 'Abandonner')}</button>` : ''}
       ${(isHost() || V.winner) ? `<button class="ghost" data-top="gLobby" title="Retourner au salon">${armLabel('lobby', 'Retour au salon')}</button>` : ''}
       <button class="ghost quit-ghost" data-top="gQuit" title="Quitter la partie">${armLabel('quit', 'Quitter')}</button>
@@ -3478,6 +3492,10 @@
       case 'gAbandon': confirmStep('abandon', () => act({ type: 'concede' })); break;
       case 'gLobby': confirmStep('lobby', () => act({ type: 'toLobby' })); break;
       case 'gQuit': confirmStep('quit', () => leave(true)); break;
+      case 'gForce':
+        if (manualNext) { manualNext = false; renderGame(); break; } // annule un forçage en attente
+        confirmStep('force', () => { manualNext = true; renderGame(); });
+        break;
       case 'lobby': if (confirm('Retourner au salon (pour changer de deck) ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); break;
       case 'help': openModal({ type: 'help', static: true }); break;
       case 'pstats': openModal({ type: 'pstats' }); break;      case 'more': {
