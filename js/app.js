@@ -483,10 +483,23 @@
     const rs = e.target.closest('[data-rresume]'), del = e.target.closest('[data-rdel]');
     if (rs) { const g = MT.Net.savedHost(rs.dataset.rresume); if (g) { clearInterval(roomsTimer); startHost(g.code, g.state); } return; }
     if (del) {
-      if (confirm(`Supprimer la partie sauvegardée ${del.dataset.rdel} ? Elle ne pourra plus être reprise.`)) {
-        MT.Net.forgetSave(del.dataset.rdel);
+      // Deux appuis dans le bouton : la poubelle devient ✓ (pas de boîte de dialogue native)
+      const code = del.dataset.rdel;
+      if (del.dataset.arm && Date.now() - Number(del.dataset.arm) < 5000) {
+        MT.Net.forgetSave(code);
         const gone = LS.get('mt.gone', {}); for (const k in gone) if (Date.now() - gone[k] > 10 * 60000) delete gone[k];
-        gone[del.dataset.rdel] = Date.now(); LS.set('mt.gone', gone); refreshRooms();
+        gone[code] = Date.now(); LS.set('mt.gone', gone); refreshRooms();
+      } else {
+        del.dataset.arm = String(Date.now());
+        del.textContent = '✓';
+        del.title = `Appuie encore pour supprimer définitivement ${code}`;
+        del.classList.add('armed');
+        toast(`Supprimer ${code} ? Appuie encore sur ✓ (5 s).`);
+        setTimeout(() => {
+          if (del.isConnected && del.dataset.arm) {
+            delete del.dataset.arm; del.textContent = '🗑'; del.title = 'Supprimer cette partie sauvegardée'; del.classList.remove('armed');
+          }
+        }, 5000);
       }
       return;
     }

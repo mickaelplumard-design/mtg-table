@@ -299,7 +299,7 @@ button.disabled { opacity: .55; }
 .chip { background: #0005; border-radius: 10px; padding: 1px 8px; color: var(--muted); font-size: 12px; }
 .chip.cmdd { cursor: pointer; text-decoration: none; color: #f3e9c8; border-left: 3px solid var(--oc, #888); }
 .chip.cmdd b { color: #ffd98a; }
-.dstats { font-size: 11.5px; margin-left: 6px; padding: 1px 6px; border-radius: 8px; background: #ffffff10; white-space: nowrap; }
+.dstats { font-size: 12.5px; margin-left: 6px; padding: 0; background: none; white-space: nowrap; } /* en texte normal, après « par … » */
 .dstats .sw { color: #7dffa8; } .dstats .sl { color: #ff8a8a; } .dstats .sd { color: #bbb; }
 .lvl-up, .lvl-cur { position: absolute; right: 3px; bottom: 3px; z-index: 4; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 7px; white-space: nowrap; }
 .lvl-up { background: #1f7a3a; color: #fff; border: 1px solid #7dffa8; cursor: pointer; box-shadow: 0 0 6px #3dff8a88; }
@@ -791,7 +791,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 /* Bandeau : version, signalement et Quitter alignés, même format */
 .room-acts { display: flex; align-items: stretch; gap: 8px; margin-left: auto; }
 .room-acts button { margin: 0; }
-#roomVer.ver-chip { display: inline-flex; align-items: center; padding: 0 8px; height: 22px; font-size: 11.5px; color: var(--muted);
+#roomVer.ver-chip { display: inline-flex; align-items: center; padding: 0 8px; height: 22px; font-size: 14px; /* même taille que les boutons voisins */ color: var(--muted);
   border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 6px; background: #ffffff06; }
 #roomBugBtn:hover { opacity: 1; background: #ffffff12; border-color: color-mix(in srgb, var(--line) 70%, transparent); }
 #roomVer { font-size: 10.5px; opacity: .7; margin-right: 4px; }
@@ -1089,3 +1089,6 @@ button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
 #topbar .room-pill .rlabel { opacity: .78; font-weight: 500; margin: 0 2px; }
 #topbar .quit-ghost { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
 #topbar .quit-ghost:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+
+/* Suppression d'une partie sauvegardée : la poubelle devient ✓ au premier appui */
+button.armed { border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: var(--accent); font-weight: 700; }

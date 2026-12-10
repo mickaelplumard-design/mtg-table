@@ -442,6 +442,9 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Quitter** : plus de boîte de dialogue native (`confirm`, que certains navigateurs bloquent → le clic ne faisait rien). Confirmation en deux temps dans le bouton (« Confirmer ? »), puis sortie garantie : pair fermé, URL nettoyée, retour à l'accueil.
 - Couleur : la mention **(admin)** est ignorée — « Micka (admin) » et « Micka » partagent une seule entrée, et **l'accent choisi fait foi** pour son propre pseudo (un bleu d'ancienne session ne revient plus).
 - Couleur : dans les listes (parties en cours, parties sauvegardées), la couleur **mémorisée du pseudo** passe avant celle annoncée par la salle — les anciennes salles créées en bleu ne repeignent plus ton nom.
+- Pastille de version : même taille de texte que les boutons voisins (14 px) ; elle était à 11,5 px.
+- Suppression d'une partie sauvegardée : plus de `confirm()` natif — le 🗑 devient **✓** (coloré d'accent) au premier appui, le second appui supprime, retour au 🗑 après 5 s.
+- Bibliothèque : les victoires/défaites ne sont plus dans une bulle grise, elles suivent « par … » en texte normal (`.dstats` sans fond ni padding, 12,5 px).
 - Journal : la ligne « — Tour N : … — » n'est plus teintée avec la couleur du joueur (`color` neutre `#c9d0d8`), seul le pseudo reste coloré.
 - **Bug corrigé (journal)** : « Micka (2) » prenait la couleur de « Micka ». La coloration se faisait par remplacements successifs, donc « Micka » se réinsérait dans le span de « Micka (2) » déjà coloré. Désormais un **seul passage** avec une alternation triée du plus long au plus court, segment par segment (les balises existantes ne sont pas touchées).
 - Bandeau « Mise à jour disponible » : la bordure suit la couleur choisie (`var(--accent)`), plus l'ambre codé en dur.
