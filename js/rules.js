@@ -172,6 +172,7 @@
       if (self && (/\bdies\b/.test(cond) || /put into a graveyard from the battlefield/.test(cond))) evs.push('dies');
       if (self && /leaves the battlefield/.test(cond) && !/until .* leaves/.test(cond)) evs.push('selfLeaves'); // Champions of the Perfect
       if (self && /deals combat damage to a player/.test(cond)) evs.push('cdmg');
+      if (!self && /^whenever equipped creature deals combat damage to a player/.test(cond)) { evs.push('cdmg'); f.equipped = true; } // Orcrist, Vorpal Sword
       let w;
       if (self && (w = cond.match(/becomes the target of (a spell or ability|a spell|an ability)( an opponent controls)?/))) {
         evs.push('targeted'); f.spell = /spell/.test(w[1]); f.ability = /ability/.test(w[1]); f.opp = !!w[2];
@@ -9122,6 +9123,10 @@
     if (ev === 'youAttack') fire(s, 'F:AttackersDeclared', ctx);
     const SELF = { etb: 1, dies: 1, selfLeaves: 1, attacks: 1, blocks: 1, blocked: 1, mutates: 1, cdmg: 1, targeted: 1 };
     let cands = SELF[ev] ? (ctx.card ? [ctx.card] : []) : bfCards(s);
+    if (ev === 'cdmg' && ctx.card) for (const o of bfCards(s)) {
+      if (o === ctx.card || cands.includes(o) || o.attachedTo !== ctx.card.id) continue;
+      if (info(s.db, o).trig.some((t) => t.ev === 'cdmg' && t.f && t.f.equipped)) cands = cands.concat([o]);
+    }
     if ((ev === 'attacks' || ev === 'blocks' || ev === 'dies') && ctx.card) for (const o of bfCards(s)) {
       if (o === ctx.card || cands.includes(o)) continue;
       if (info(s.db, o).trig.some((t) => t.ev === ev && t.f && (t.f.oppCtl || t.f.breena || t.f.shelob))) cands = cands.concat([o]);
@@ -9259,6 +9264,7 @@
         const o = ctx.card; if (!o || o.id === c.id) return false; // « another creature »
         return (o.dmgBy || []).some((e) => e.spider && e.ctrl === c.ctrl && (!s.turn || e.turn === s.turn.n));
       }
+      case 'cdmg': return !f.equipped || (!!ctx.card && c.attachedTo === ctx.card.id); // « equipped creature deals combat damage » (Orcrist)
       case 'ctrlLost': return !ctx.pid || ctx.pid === c.ctrl;
       case 'attacks': { // « Whenever a creature an opponent controls attacks … if you're the defending player » (Kazuul)
         const o = ctx.card;
@@ -12568,7 +12574,7 @@
     }
     return null;
   }
-  MT.Rules = { cmdrIdentity, shouldAutoPass,
+  MT.Rules = { cmdrIdentity, shouldAutoPass, fire, match,
     // Couleurs proposées pour une capacité « Add one mana of any color… » : jamais les cinq quand le texte
     // parle de l'identité du commandant (Tour de commandant), même si le commandant est déjà en jeu.
     manaColors: (s, pid, effect) => {

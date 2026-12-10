@@ -7565,5 +7565,26 @@ t('Mathas : le marqueur bounty donne la capacité de mort, et le retrait l’enl
   return true;
 });
 
+
+// Orcrist : le déclencheur « equipped creature deals combat damage » doit vraiment partir en combat
+t('Orcrist : le déclencheur part quand la créature équipée inflige des blessures de combat', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 8, step: 'combat' }; s.prio = { pid: 'A', passed: [] };
+  const orc = H.add(s, 'A', k('Orcrist, Goblin-cleaver'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[orc].attachedTo = bear;
+  H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const tr = (MT.Rules._info(db, s.cards[orc]).trig || []).filter((t) => t.ev === 'cdmg');
+  if (!tr.length) return 'le déclencheur « equipped creature deals combat damage » n’est pas reconnu';
+  s.choices = s.choices || [];
+  MT.Rules.fire(s, 'cdmg', { card: s.cards[bear] });
+  if (!s.stack.length) return 'aucun déclencheur sur la pile après les blessures de combat';
+  H.resolve(s);
+  const trésors = Object.values(s.cards).filter((c) => c && c.ctrl === 'A' && /Treasure/.test(String(c.tkey || '')) && c.zone === 'battlefield').length;
+  const jetons = (s.players.A.zones.battlefield || []).filter((id) => s.cards[id] && s.cards[id].token).length;
+  if (jetons < 2) return 'jetons Trésor créés : ' + jetons + ' (attendu 2)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

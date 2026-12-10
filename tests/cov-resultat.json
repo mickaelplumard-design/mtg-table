@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2920,
+  "okInDecks": 2921,
   "pct": 99.6,
   "uniq": 1609,
-  "uniqOk": 1597,
+  "uniqOk": 1598,
   "pctUniq": 99.3,
-  "issues": 20
+  "issues": 19
  },
  "list": [
   {
@@ -37,13 +37,6 @@
    "cards": "Helm of Obedience",
    "nCards": 1,
    "ex": "M [capacité] X can't be 0"
-  },
-  {
-   "k": "T Whenever equipped creature deals combat damage to a player, choose a creature type. Create a Treasure token for each creature you control ",
-   "decks": 1,
-   "cards": "Orcrist, Goblin-cleaver",
-   "nCards": 1,
-   "ex": "T Whenever equipped creature deals combat damage to a player, choose a creature type. Create a Treasure token for each creature you control of that type."
   },
   {
    "k": "M [déclencheur] if that player has N or fewer cards in hand, they lose N life",

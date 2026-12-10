@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2920,
+  "okInDecks": 2921,
   "pct": 99.6,
   "uniq": 1609,
-  "uniqOk": 1597,
+  "uniqOk": 1598,
   "pctUniq": 99.3,
-  "issues": 20
+  "issues": 19
  },
  "decks": [
   {
@@ -44,15 +44,7 @@
   {
    "commander": "Gandalf",
    "cards": 35,
-   "probs": [
-    {
-     "name": "Orcrist, Goblin-cleaver",
-     "n": 1,
-     "bad": [
-      "T Whenever equipped creature deals combat damage to a player, choose a creature type. Create a Treasure token for each creature you control of that type."
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Kratos God Of War",

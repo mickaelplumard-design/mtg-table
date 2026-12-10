@@ -91,18 +91,6 @@
   ]
  },
  {
-  "key": "cc65821a-1893-4087-b461-35cf9fd26c71",
-  "name": "Orcrist, Goblin-cleaver",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": false,
-  "bad": [
-   "T Whenever equipped creature deals combat damage to a player, choose a creature type. Create a Treasure token for each creature you control of that type."
-  ]
- },
- {
   "key": "1e1a787a-2294-472d-908d-d4d72821a7cc",
   "name": "Panoptic Projektor",
   "decks": 1,
