@@ -118,7 +118,7 @@
       const pids = state.order.filter((q) => state.players[q] && state.players[q].name);
       const names = pids.map((q) => state.players[q].name);
       return { code, host: (state.players[state.hostPid] || {}).name || '?', players: names, phase: state.phase, turn: state.turn ? state.turn.n : 0, specs: Object.keys(state.spectators || {}).length,
-        pl: pids.map((q) => ({ n: state.players[q].name, c: cmdColorsOf(q), i: cmdArtOf(q) })) };
+        pl: pids.map((q) => ({ n: state.players[q].name, c: cmdColorsOf(q), i: cmdArtOf(q), col: state.players[q].color || '' })) };
     }
     // Salle inactive : retirée de la liste (salon sans autre joueur depuis 30 min, ou aucune action depuis 1 h).
     // Elle reste ouverte et réapparaît dès qu'il se passe quelque chose.

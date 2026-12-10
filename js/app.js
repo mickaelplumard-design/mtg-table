@@ -135,6 +135,7 @@
     document.body.appendChild(b);
   }
   async function checkUpdate(manual) {
+    checkUpdate.last = Date.now();
     const say = (msg) => { if (manual) toast(msg); };
     if (location.hostname === 'localhost') return;
     const VER = /v=([0-9A-Za-z._-]+)/; // format AAAA.MM.JJ-NNN : comparable comme du texte
@@ -149,7 +150,12 @@
       // Toujours par le bandeau : l'utilisateur décide quand recharger (un rechargement silencieux passait inaperçu)
       try { sessionStorage.setItem('mt.upd', m[1]); } catch (e) { /* ignore */ }
       keepPlace(); updBanner(m[1]);
-    } catch (e) { say('Vérification impossible (hors ligne ?).'); }
+    } catch (e) {
+      say('Vérification impossible (hors ligne ?).');
+      // Réseau capricieux (iPhone qui sort de veille) : une tentative plus tard, sinon le bandeau ne
+      // revenait qu'à la vérification suivante — parfois jamais pendant la partie.
+      setTimeout(() => checkUpdate(manual), 20000);
+    }
   }
   checkUpdate();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
@@ -162,7 +168,13 @@
       rv.addEventListener('click', () => checkUpdate(true));
     }
   }
-  setInterval(() => { if (!document.hidden) checkUpdate(); }, 5 * 60 * 1000);
+  setInterval(() => { if (!document.hidden) checkUpdate(); }, 90 * 1000);
+  // Certains retours d'arrière-plan sur iPhone ne déclenchent pas visibilitychange : on revérifie
+  // aussi au premier appui après un moment sans vérification.
+  document.addEventListener('pointerdown', () => {
+    if (checkUpdate.last && Date.now() - checkUpdate.last < 90 * 1000) return;
+    checkUpdate.last = Date.now(); checkUpdate();
+  }, { passive: true });
   let manualNext = false;
   let forceOn = false; // « ⚡ Forcé » : équivalent d'une touche Maj maintenue (actions hors règles)
   // Maj enfoncée pendant une action : elle passe outre les règles (correction manuelle, signalée à tous), sans message d'erreur.
@@ -515,16 +527,18 @@
       const bg = !cs.length ? '' : cs.length === 1 ? CMD_COL[cs[0]]
         : `conic-gradient(${cs.map((x, i) => `${CMD_COL[x]} ${Math.round(i * 100 / cs.length)}% ${Math.round((i + 1) * 100 / cs.length)}%`).join(',')})`;
       const tip = cs.length ? `Commandant : ${cs.join('')}` : 'Commandant';
-      if (art) return `<span class="cmdart" title="${tip}"><img src="${esc(art)}" alt=""></span>`;
+      if (art) return `<span class="cmdart" title="${tip}" data-zimg="${esc(art)}"><img src="${esc(art)}" alt=""></span>`;
       if (!bg) return '';
       return `<span class="cmddot" style="background:${bg}" title="${tip}"></span>`;
     };
     // Liste des joueurs d'une partie en cours : pastille du commandant + « vs » entre les joueurs
+    // Couleurs des pseudos annoncées par la salle (le nom doit garder sa couleur partout, même chez l'adversaire)
+    const colsOf = (r) => { const m = {}; (Array.isArray(r.pl) ? r.pl : []).forEach((x) => { if (x && x.n && x.col) m[x.n] = x.col; }); return m; };
     const plTxtGame = (r) => {
       const list = Array.isArray(r.pl) && r.pl.length ? r.pl : (r.players || []).map((n) => ({ n, c: '' }));
       if (!list.length) return '-';
       return list.map((x) => {
-        const c = nameColor(x.n) || '';
+        const c = nameColor(x.n) || (/^#[0-9a-f]{6}$/i.test(x.col || '') ? x.col : '');
         return cmdDot(x.c, x.i) + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>` + (x.n === r.host ? ' <span class="muted">(hôte)</span>' : '');
       }).join('<span class="vs">vs</span>');
     };
@@ -565,7 +579,7 @@
       const isAdmin = /\(admin\)/i.test(String(LS.get('mt.name', '')));
       const back = (last && last.code === r.code) || hostedByMe;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
-        <span class="muted">· ${inGame ? plTxtGame(r) : plTxt(r.players || [], r.host)}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
+        <span class="muted">· ${inGame ? plTxtGame(r) : plTxt(r.players || [], r.host, colsOf(r))}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
         ${inGame ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}"${hostedByMe ? ' data-rmine="1"' : ''}>${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>${hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`}` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
