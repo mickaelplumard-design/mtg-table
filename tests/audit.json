@@ -1,13 +1,13 @@
 {
  "res": {
-  "decks": 39,
-  "cardsInDecks": 2932,
-  "okInDecks": 2932,
-  "pct": 100,
-  "uniq": 1609,
-  "uniqOk": 1609,
-  "pctUniq": 100,
-  "issues": 0
+  "decks": 46,
+  "cardsInDecks": 3388,
+  "okInDecks": 3364,
+  "pct": 99.3,
+  "uniq": 1845,
+  "uniqOk": 1821,
+  "pctUniq": 98.7,
+  "issues": 33
  },
  "decks": [
   {
@@ -21,12 +21,12 @@
    "probs": []
   },
   {
-   "commander": "Test 1",
+   "commander": "Sheoldred, the Apocalypse",
    "cards": 73,
    "probs": []
   },
   {
-   "commander": "Dragon",
+   "commander": "Korvold, Fae-Cursed King",
    "cards": 98,
    "probs": []
   },
@@ -46,12 +46,12 @@
    "probs": []
   },
   {
-   "commander": "Brago",
+   "commander": "Brago, King Eternal",
    "cards": 71,
    "probs": []
   },
   {
-   "commander": "Jace",
+   "commander": "Jace, Multiverse Architect",
    "cards": 75,
    "probs": []
   },
@@ -76,7 +76,7 @@
    "probs": []
   },
   {
-   "commander": "Pokémon : Dragons",
+   "commander": "The Ur-Dragon",
    "cards": 93,
    "probs": []
   },
@@ -121,12 +121,12 @@
    "probs": []
   },
   {
-   "commander": "Arachne, fille d'Ungoliant",
+   "commander": "Shelob, Child of Ungoliant",
    "cards": 67,
    "probs": []
   },
   {
-   "commander": "Liesa",
+   "commander": "Liesa, Forgotten Archangel",
    "cards": 70,
    "probs": []
   },
@@ -136,7 +136,7 @@
    "probs": []
   },
   {
-   "commander": "Yuriko*",
+   "commander": "Yuriko, the Tiger's Shadow",
    "cards": 68,
    "probs": []
   },
@@ -204,6 +204,226 @@
    "commander": "Fynn, the Fangbearer",
    "cards": 72,
    "probs": []
+  },
+  {
+   "commander": "Sonic the Hedgehog",
+   "cards": 87,
+   "probs": [
+    {
+     "name": "Arthur, Marigold Knight",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] return that creature to its owner's hand at end of combat"
+     ]
+    },
+    {
+     "name": "Hydroelectric Specimen",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] change the target of target instant or sorcery spell with a single target to CARDNAME"
+     ]
+    },
+    {
+     "name": "Thundering Raiju",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] CARDNAME deals X damage to each opponent, where X is the number of modified creatures you control other than CARDNAME"
+     ]
+    },
+    {
+     "name": "Frostcliff Siege",
+     "n": 1,
+     "bad": [
+      "O As CARDNAME enters, choose Jeskai or Temur.\n• Jeskai — Whenever one or more creatures you control deal combat damage to a player, draw a card.\n• Temur — Creatures you control get +1/+0 and have trample and haste."
+     ]
+    },
+    {
+     "name": "Windcrag Siege",
+     "n": 1,
+     "bad": [
+      "O As CARDNAME enters, choose Mardu or Jeskai.\n• Mardu — If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.\n• Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token. It gains lifelink and haste until end of turn."
+     ]
+    }
+   ]
+  },
+  {
+   "commander": "Precon : Tidus, Yuna's Guardian",
+   "cards": 90,
+   "probs": [
+    {
+     "name": "Blitzball Stadium",
+     "n": 1,
+     "bad": [
+      "M [capacité] target creature gains \"Whenever CARDNAME deals combat damage to a player, draw a card for each kind of counter on it\" until end of turn"
+     ]
+    },
+    {
+     "name": "Gatta and Luzzu",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] choose target creature you control",
+      "M [déclencheur] if damage would be dealt to that creature this turn, prevent that damage",
+      "M [déclencheur] put that many +1/+1 counters on it"
+     ]
+    },
+    {
+     "name": "Kimahri, Valiant Guardian",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] you may have CARDNAME become a copy of that creature, except its name is CARDNAME",
+      "M [déclencheur] it has vigilance and this ability"
+     ]
+    },
+    {
+     "name": "Lulu, Stern Guardian",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] choose target creature attacking you"
+     ]
+    },
+    {
+     "name": "Luminous Broodmoth",
+     "n": 1,
+     "bad": [
+      "T Whenever a creature you control without flying dies, return it to the battlefield under its owner's control with a flying counter on it."
+     ]
+    },
+    {
+     "name": "Maester Seymour",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] put a number of +1/+1 counters equal to CARDNAME's power on another target creature you control",
+      "M [capacité] monstrosity 0"
+     ]
+    },
+    {
+     "name": "Scholar of New Horizons",
+     "n": 1,
+     "bad": [
+      "M [capacité] if an opponent controls more lands than you, you may put that card onto the battlefield tapped",
+      "M [capacité] if you don't put the card onto the battlefield, put it into your hand"
+     ]
+    },
+    {
+     "name": "Shelinda, Yevon Acolyte",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] put a +1/+1 counter on that creature if its power is less than CARDNAME's power",
+      "M [déclencheur] otherwise, put a +1/+1 counter on CARDNAME"
+     ]
+    },
+    {
+     "name": "Tromell, Seymour's Butler",
+     "n": 1,
+     "bad": [
+      "M [capacité] proliferate X times, where X is the number of nontoken creatures you control that entered this turn",
+      "O Each other nontoken creature you control enters with an additional +1/+1 counter on it."
+     ]
+    }
+   ]
+  },
+  {
+   "commander": "Precon : Giada, Font of Hope",
+   "cards": 53,
+   "probs": [
+    {
+     "name": "Heraldic Banner",
+     "n": 1,
+     "bad": [
+      "O Creatures you control of the chosen color get +1/+0."
+     ]
+    },
+    {
+     "name": "Emeria Shepherd",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] if that land is a Plains, you may return that nonland permanent card to the battlefield instead"
+     ]
+    },
+    {
+     "name": "Sephara, Sky's Blade",
+     "n": 1,
+     "bad": [
+      "O You may pay {W} and tap four untapped creatures you control with flying rather than pay CARDNAME's mana cost."
+     ]
+    },
+    {
+     "name": "Wojek Investigator",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] investigate once for each opponent who has more cards in hand than you"
+     ]
+    }
+   ]
+  },
+  {
+   "commander": "Precon : Sai, Master Thopterist",
+   "cards": 52,
+   "probs": [
+    {
+     "name": "Myr Battlesphere",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] tap X untapped Myr you control",
+      "M [déclencheur] CARDNAME gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking"
+     ]
+    }
+   ]
+  },
+  {
+   "commander": "Precon : Lathliss, Dragon Queen",
+   "cards": 56,
+   "probs": [
+    {
+     "name": "Dragonhawk, Fate's Tempest",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater",
+      "M [déclencheur] at the beginning of your next end step, CARDNAME deals 2 damage to each opponent for each of those cards that are still exiled",
+      "M [déclencheur] exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater",
+      "M [déclencheur] at the beginning of your next end step, CARDNAME deals 2 damage to each opponent for each of those cards that are still exiled"
+     ]
+    },
+    {
+     "name": "Hellkite Charger",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] untap all attacking creatures and after this phase, there is an additional combat phase"
+     ]
+    },
+    {
+     "name": "Leyline Tyrant",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] pay any amount of {R}"
+     ]
+    },
+    {
+     "name": "Parapet Thrasher",
+     "n": 1,
+     "bad": [
+      "M [déclencheur] CARDNAME deals 4 damage to each other opponent"
+     ]
+    }
+   ]
+  },
+  {
+   "commander": "Precon : Ghalta, Primal Hunger",
+   "cards": 62,
+   "probs": []
+  },
+  {
+   "commander": "Precon : Ghoulcaller Gisa",
+   "cards": 56,
+   "probs": [
+    {
+     "name": "Zul Ashur, Lich Lord",
+     "n": 1,
+     "bad": [
+      "M [capacité] cast target Zombie creature card from your graveyard this turn"
+     ]
+    }
+   ]
   }
  ]
 }

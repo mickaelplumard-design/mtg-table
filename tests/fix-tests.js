@@ -7846,5 +7846,31 @@ t('Ellywick Tumblestrum : l’emblème donne +2/+2, trample et haste par donjon 
   return true;
 });
 
+
+// Amy Rose : à l'attaque, elle prend un équipement (même celui d'un adversaire) puis gonfle un autre attaquant
+t('Amy Rose : prend un équipement, y compris celui de l’adversaire, puis gonfle un autre attaquant', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const amy = H.add(s, 'A', k('Amy Rose'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const eqMine = H.add(s, 'A', k('Darksteel Plate'), 'battlefield');
+  const eqFoe = H.add(s, 'B', k('Darksteel Plate'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: amy, def: 'B' });
+  H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  for (let i = 0; i < 6 && (s.stack || []).length && !(s.choices || []).length; i++) H.act(s, 'A', { type: 'pass' });
+  const it = (s.stack || []).find((x) => x.trig && /attach up to one target equipment/i.test(String(x.text || '')));
+  if (!it) return 'le déclencheur d’attaque n’est pas sur la pile';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((z) => z.id).filter(Boolean);
+  if (!cands.includes(eqMine)) return 'ton propre équipement n’est pas proposé';
+  if (!cands.includes(eqFoe)) return 'l’équipement de l’adversaire n’est pas proposé dans les cibles valides';
+  it.targets = [{ id: eqFoe }, { id: bear }];
+  H.resolve(s);
+  if (s.cards[eqFoe].attachedTo !== amy) return 'l’équipement adverse n’a pas été attaché à Amy';
+  const mod = (s.cards[bear].mods || []).find((m) => m.p > 0);
+  if (!mod || mod.p !== 3) return 'bonus sur l’autre attaquant : ' + JSON.stringify(s.cards[bear].mods) + ' (attendu +3/+0)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

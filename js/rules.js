@@ -6979,6 +6979,29 @@
         else { t.x = Math.min(0.94, c.x + 0.015); t.y = Math.max(0, c.y - 0.06); }
         L(s, ctrl, `§0 est attaché(e) à §1.`, [t.key, c.key]);
       }],
+      // Amy Rose : « attach up to one target Equipment to her » — l'équipement visé peut appartenir à N'IMPORTE QUEL joueur
+      // (les deux phrases partagent la même liste de cibles : on retient celle qui EST un équipement, quel qu'en soit le contrôleur)
+      [/^(?:then )?attach up to one target equipment to (?:her|him|it|them|cardname|~)$/, () => {
+        const c0 = self(); if (!c0) return false;
+        const t = (it.targets || []).map((z) => z && z.id && s.cards[z.id]).find((o) => o && o.id !== c0.id && /\bEquipment\b/i.test(info(s.db, o).type || ''));
+        if (!t) return false;
+        t.attachedTo = c0.id;
+        if (MT.State._.fanAttached) MT.State._.fanAttached(s, c0);
+        else { t.x = Math.min(0.94, c0.x + 0.015); t.y = Math.max(0, c0.y - 0.06); }
+        L(s, ctrl, `§0 est attaché(e) à §1${t.ctrl !== ctrl ? ` (équipement de ${pn(s, t.ctrl)})` : ''}.`, [t.key, c0.key]);
+      }],
+      // Amy Rose : « up to one other target attacking creature gets +X/+0 until end of turn, where X is CARDNAME's power »
+      [/^(?:then )?up to one other target attacking creature gets \+(x|\d+)\/\+0 until end of turn(?:, where x is (?:cardname|~)['’]s power)?$/, (m) => {
+        const c0 = self(); if (!c0) return false;
+        const atk = (s.combat && s.combat.attackers) || {};
+        const t = (it.targets || []).map((z) => z && z.id && s.cards[z.id])
+          .find((o) => o && o.id !== c0.id && isCreature(s.db, o) && Object.prototype.hasOwnProperty.call(atk, o.id));
+        if (!t) return false;
+        const x = /^\d+$/.test(m[1]) ? +m[1] : Math.max(0, pt(s, c0).p);
+        if (!x) return false;
+        t.mods = (t.mods || []).concat({ p: x, t: 0 });
+        L(s, ctrl, `§0 gagne +${x}/+0 jusqu'à la fin du tour (force de §1).`, [t.key, c0.key]);
+      }],
       // « for each Aura and Equipment you control, you may attach it to a creature you control » (Inventory Management)
       [/^for each Aura and Equipment you control, you may attach it to a creature you control$/, () => {
         const host = tCard(); if (!host) return false;
@@ -12800,7 +12823,7 @@
     }
     return null;
   }
-  MT.Rules = { cmdrIdentity, shouldAutoPass, fire, match, fx,
+  MT.Rules = { cmdrIdentity, shouldAutoPass, fire, match, fx, tgtCands,
     // Couleurs proposées pour une capacité « Add one mana of any color… » : jamais les cinq quand le texte
     // parle de l'identité du commandant (Tour de commandant), même si le commandant est déjà en jeu.
     manaColors: (s, pid, effect) => {

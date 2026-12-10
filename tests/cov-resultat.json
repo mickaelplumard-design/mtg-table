@@ -1,13 +1,245 @@
 {
  "res": {
-  "decks": 39,
-  "cardsInDecks": 2932,
-  "okInDecks": 2932,
-  "pct": 100,
-  "uniq": 1609,
-  "uniqOk": 1609,
-  "pctUniq": 100,
-  "issues": 0
+  "decks": 46,
+  "cardsInDecks": 3388,
+  "okInDecks": 3364,
+  "pct": 99.3,
+  "uniq": 1845,
+  "uniqOk": 1821,
+  "pctUniq": 98.7,
+  "issues": 33
  },
- "list": []
+ "list": [
+  {
+   "k": "M [déclencheur] return that creature to its owner's hand at end of combat",
+   "decks": 1,
+   "cards": "Arthur, Marigold Knight",
+   "nCards": 1,
+   "ex": "M [déclencheur] return that creature to its owner's hand at end of combat"
+  },
+  {
+   "k": "M [déclencheur] change the target of target instant or sorcery spell with a single target to CARDNAME",
+   "decks": 1,
+   "cards": "Hydroelectric Specimen",
+   "nCards": 1,
+   "ex": "M [déclencheur] change the target of target instant or sorcery spell with a single target to CARDNAME"
+  },
+  {
+   "k": "M [déclencheur] CARDNAME deals X damage to each opponent, where X is the number of modified creatures you control other than CARDNAME",
+   "decks": 1,
+   "cards": "Thundering Raiju",
+   "nCards": 1,
+   "ex": "M [déclencheur] CARDNAME deals X damage to each opponent, where X is the number of modified creatures you control other than CARDNAME"
+  },
+  {
+   "k": "O As CARDNAME enters, choose Jeskai or Temur. • Jeskai — Whenever N or more creatures you control deal combat damage to a player, draw a car",
+   "decks": 1,
+   "cards": "Frostcliff Siege",
+   "nCards": 1,
+   "ex": "O As CARDNAME enters, choose Jeskai or Temur.\n• Jeskai — Whenever one or more creatures you control deal combat damage to a player, draw a card.\n• Temur — Creatures you control get +1/+0 and have trample and haste."
+  },
+  {
+   "k": "O As CARDNAME enters, choose Mardu or Jeskai. • Mardu — If a creature attacking causes a triggered ability of a permanent you control to tri",
+   "decks": 1,
+   "cards": "Windcrag Siege",
+   "nCards": 1,
+   "ex": "O As CARDNAME enters, choose Mardu or Jeskai.\n• Mardu — If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.\n• Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token. It gains lifelink and haste until end of turn."
+  },
+  {
+   "k": "M [capacité] target creature gains \"Whenever CARDNAME deals combat damage to a player, draw a card for each kind of counter on it\" until end",
+   "decks": 1,
+   "cards": "Blitzball Stadium",
+   "nCards": 1,
+   "ex": "M [capacité] target creature gains \"Whenever CARDNAME deals combat damage to a player, draw a card for each kind of counter on it\" until end of turn"
+  },
+  {
+   "k": "M [déclencheur] choose target creature you control",
+   "decks": 1,
+   "cards": "Gatta and Luzzu",
+   "nCards": 1,
+   "ex": "M [déclencheur] choose target creature you control"
+  },
+  {
+   "k": "M [déclencheur] if damage would be dealt to that creature this turn, prevent that damage",
+   "decks": 1,
+   "cards": "Gatta and Luzzu",
+   "nCards": 1,
+   "ex": "M [déclencheur] if damage would be dealt to that creature this turn, prevent that damage"
+  },
+  {
+   "k": "M [déclencheur] put that many +N/+N counters on it",
+   "decks": 1,
+   "cards": "Gatta and Luzzu",
+   "nCards": 1,
+   "ex": "M [déclencheur] put that many +1/+1 counters on it"
+  },
+  {
+   "k": "M [déclencheur] you may have CARDNAME become a copy of that creature, except its name is CARDNAME",
+   "decks": 1,
+   "cards": "Kimahri, Valiant Guardian",
+   "nCards": 1,
+   "ex": "M [déclencheur] you may have CARDNAME become a copy of that creature, except its name is CARDNAME"
+  },
+  {
+   "k": "M [déclencheur] it has vigilance and this ability",
+   "decks": 1,
+   "cards": "Kimahri, Valiant Guardian",
+   "nCards": 1,
+   "ex": "M [déclencheur] it has vigilance and this ability"
+  },
+  {
+   "k": "M [déclencheur] choose target creature attacking you",
+   "decks": 1,
+   "cards": "Lulu, Stern Guardian",
+   "nCards": 1,
+   "ex": "M [déclencheur] choose target creature attacking you"
+  },
+  {
+   "k": "T Whenever a creature you control without flying dies, return it to the battlefield under its owner's control with a flying counter on it.",
+   "decks": 1,
+   "cards": "Luminous Broodmoth",
+   "nCards": 1,
+   "ex": "T Whenever a creature you control without flying dies, return it to the battlefield under its owner's control with a flying counter on it."
+  },
+  {
+   "k": "M [déclencheur] put a number of +N/+N counters equal to CARDNAME's power on another target creature you control",
+   "decks": 1,
+   "cards": "Maester Seymour",
+   "nCards": 1,
+   "ex": "M [déclencheur] put a number of +1/+1 counters equal to CARDNAME's power on another target creature you control"
+  },
+  {
+   "k": "M [capacité] monstrosity N",
+   "decks": 1,
+   "cards": "Maester Seymour",
+   "nCards": 1,
+   "ex": "M [capacité] monstrosity 0"
+  },
+  {
+   "k": "M [capacité] if an opponent controls more lands than you, you may put that card onto the battlefield tapped",
+   "decks": 1,
+   "cards": "Scholar of New Horizons",
+   "nCards": 1,
+   "ex": "M [capacité] if an opponent controls more lands than you, you may put that card onto the battlefield tapped"
+  },
+  {
+   "k": "M [capacité] if you don't put the card onto the battlefield, put it into your hand",
+   "decks": 1,
+   "cards": "Scholar of New Horizons",
+   "nCards": 1,
+   "ex": "M [capacité] if you don't put the card onto the battlefield, put it into your hand"
+  },
+  {
+   "k": "M [déclencheur] put a +N/+N counter on that creature if its power is less than CARDNAME's power",
+   "decks": 1,
+   "cards": "Shelinda, Yevon Acolyte",
+   "nCards": 1,
+   "ex": "M [déclencheur] put a +1/+1 counter on that creature if its power is less than CARDNAME's power"
+  },
+  {
+   "k": "M [déclencheur] otherwise, put a +N/+N counter on CARDNAME",
+   "decks": 1,
+   "cards": "Shelinda, Yevon Acolyte",
+   "nCards": 1,
+   "ex": "M [déclencheur] otherwise, put a +1/+1 counter on CARDNAME"
+  },
+  {
+   "k": "M [capacité] proliferate X times, where X is the number of nontoken creatures you control that entered this turn",
+   "decks": 1,
+   "cards": "Tromell, Seymour's Butler",
+   "nCards": 1,
+   "ex": "M [capacité] proliferate X times, where X is the number of nontoken creatures you control that entered this turn"
+  },
+  {
+   "k": "O Each other nontoken creature you control enters with an additional +N/+N counter on it.",
+   "decks": 1,
+   "cards": "Tromell, Seymour's Butler",
+   "nCards": 1,
+   "ex": "O Each other nontoken creature you control enters with an additional +1/+1 counter on it."
+  },
+  {
+   "k": "O Creatures you control of the chosen color get +N/+N.",
+   "decks": 1,
+   "cards": "Heraldic Banner",
+   "nCards": 1,
+   "ex": "O Creatures you control of the chosen color get +1/+0."
+  },
+  {
+   "k": "M [déclencheur] if that land is a Plains, you may return that nonland permanent card to the battlefield instead",
+   "decks": 1,
+   "cards": "Emeria Shepherd",
+   "nCards": 1,
+   "ex": "M [déclencheur] if that land is a Plains, you may return that nonland permanent card to the battlefield instead"
+  },
+  {
+   "k": "O You may pay {C} and tap N untapped creatures you control with flying rather than pay CARDNAME's mana cost.",
+   "decks": 1,
+   "cards": "Sephara, Sky's Blade",
+   "nCards": 1,
+   "ex": "O You may pay {W} and tap four untapped creatures you control with flying rather than pay CARDNAME's mana cost."
+  },
+  {
+   "k": "M [déclencheur] investigate once for each opponent who has more cards in hand than you",
+   "decks": 1,
+   "cards": "Wojek Investigator",
+   "nCards": 1,
+   "ex": "M [déclencheur] investigate once for each opponent who has more cards in hand than you"
+  },
+  {
+   "k": "M [déclencheur] tap X untapped Myr you control",
+   "decks": 1,
+   "cards": "Myr Battlesphere",
+   "nCards": 1,
+   "ex": "M [déclencheur] tap X untapped Myr you control"
+  },
+  {
+   "k": "M [déclencheur] CARDNAME gets +X/+N until end of turn and deals X damage to the player or planeswalker it's attacking",
+   "decks": 1,
+   "cards": "Myr Battlesphere",
+   "nCards": 1,
+   "ex": "M [déclencheur] CARDNAME gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking"
+  },
+  {
+   "k": "M [déclencheur] exile the top X cards of your library, where X is the number of creatures you control with power N or greater",
+   "decks": 1,
+   "cards": "Dragonhawk, Fate's Tempest",
+   "nCards": 1,
+   "ex": "M [déclencheur] exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater"
+  },
+  {
+   "k": "M [déclencheur] at the beginning of your next end step, CARDNAME deals N damage to each opponent for each of those cards that are still exil",
+   "decks": 1,
+   "cards": "Dragonhawk, Fate's Tempest",
+   "nCards": 1,
+   "ex": "M [déclencheur] at the beginning of your next end step, CARDNAME deals 2 damage to each opponent for each of those cards that are still exiled"
+  },
+  {
+   "k": "M [déclencheur] untap all attacking creatures and after this phase, there is an additional combat phase",
+   "decks": 1,
+   "cards": "Hellkite Charger",
+   "nCards": 1,
+   "ex": "M [déclencheur] untap all attacking creatures and after this phase, there is an additional combat phase"
+  },
+  {
+   "k": "M [déclencheur] pay any amount of {C}",
+   "decks": 1,
+   "cards": "Leyline Tyrant",
+   "nCards": 1,
+   "ex": "M [déclencheur] pay any amount of {R}"
+  },
+  {
+   "k": "M [déclencheur] CARDNAME deals N damage to each other opponent",
+   "decks": 1,
+   "cards": "Parapet Thrasher",
+   "nCards": 1,
+   "ex": "M [déclencheur] CARDNAME deals 4 damage to each other opponent"
+  },
+  {
+   "k": "M [capacité] cast target Zombie creature card from your graveyard this turn",
+   "decks": 1,
+   "cards": "Zul Ashur, Lich Lord",
+   "nCards": 1,
+   "ex": "M [capacité] cast target Zombie creature card from your graveyard this turn"
+  }
+ ]
 }

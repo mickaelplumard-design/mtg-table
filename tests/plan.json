@@ -1,1 +1,301 @@
-[]
+[
+ {
+  "key": "8d6ce07f-b21b-42eb-a3d6-df810664e2be",
+  "name": "Arthur, Marigold Knight",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] return that creature to its owner's hand at end of combat"
+  ]
+ },
+ {
+  "key": "a4b66fb3-16ea-4bf1-bce3-6df872e8883b",
+  "name": "Blitzball Stadium",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] target creature gains \"Whenever CARDNAME deals combat damage to a player, draw a card for each kind of counter on it\" until end of turn"
+  ]
+ },
+ {
+  "key": "f7f435bc-1716-4412-9505-a1f2f2d83d08",
+  "name": "Dragonhawk, Fate's Tempest",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater",
+   "M [déclencheur] at the beginning of your next end step, CARDNAME deals 2 damage to each opponent for each of those cards that are still exiled",
+   "M [déclencheur] exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater",
+   "M [déclencheur] at the beginning of your next end step, CARDNAME deals 2 damage to each opponent for each of those cards that are still exiled"
+  ]
+ },
+ {
+  "key": "473da1b6-232b-4428-a66d-30262246b47a",
+  "name": "Emeria Shepherd",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] if that land is a Plains, you may return that nonland permanent card to the battlefield instead"
+  ]
+ },
+ {
+  "key": "e7af31ff-fa1b-4225-b3bc-fde80ac72d0a",
+  "name": "Frostcliff Siege",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O As CARDNAME enters, choose Jeskai or Temur.\n• Jeskai — Whenever one or more creatures you control deal combat damage to a player, draw a card.\n• Temur — Creatures you control get +1/+0 and have trample and haste."
+  ]
+ },
+ {
+  "key": "c01d6fde-1bd2-4412-932a-9bc97d4e5aef",
+  "name": "Gatta and Luzzu",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] choose target creature you control",
+   "M [déclencheur] if damage would be dealt to that creature this turn, prevent that damage",
+   "M [déclencheur] put that many +1/+1 counters on it"
+  ]
+ },
+ {
+  "key": "d4f28a4b-d821-4132-bdec-4c528318f8e2",
+  "name": "Hellkite Charger",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] untap all attacking creatures and after this phase, there is an additional combat phase"
+  ]
+ },
+ {
+  "key": "3525e263-e29a-49bf-a29f-fb3ce43bbd33",
+  "name": "Heraldic Banner",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O Creatures you control of the chosen color get +1/+0."
+  ]
+ },
+ {
+  "key": "573151f0-00d4-4a8a-8a09-745c5f376532",
+  "name": "Hydroelectric Specimen // Hydroelectric Laboratory",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] change the target of target instant or sorcery spell with a single target to CARDNAME"
+  ]
+ },
+ {
+  "key": "6d42e81a-84d3-4c90-9c69-c0d562c66cac",
+  "name": "Kimahri, Valiant Guardian",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] you may have CARDNAME become a copy of that creature, except its name is CARDNAME",
+   "M [déclencheur] it has vigilance and this ability"
+  ]
+ },
+ {
+  "key": "f92aaa00-6ece-4033-b3df-b2fc2c4718d9",
+  "name": "Leyline Tyrant",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] pay any amount of {R}"
+  ]
+ },
+ {
+  "key": "969fa9b9-161f-461e-8878-9ebcff5a2669",
+  "name": "Lulu, Stern Guardian",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] choose target creature attacking you"
+  ]
+ },
+ {
+  "key": "28c7c816-07e7-42fb-923c-bf149ba28b38",
+  "name": "Luminous Broodmoth",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "T Whenever a creature you control without flying dies, return it to the battlefield under its owner's control with a flying counter on it."
+  ]
+ },
+ {
+  "key": "e7e41303-69a8-4617-b418-142cf41edb9b",
+  "name": "Maester Seymour",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] put a number of +1/+1 counters equal to CARDNAME's power on another target creature you control",
+   "M [capacité] monstrosity 0"
+  ]
+ },
+ {
+  "key": "c53ba31a-ba27-4e17-9a92-311acb1cab29",
+  "name": "Myr Battlesphere",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] tap X untapped Myr you control",
+   "M [déclencheur] CARDNAME gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking"
+  ]
+ },
+ {
+  "key": "722e23d5-4f2a-43cd-bbd5-baf56b76e68d",
+  "name": "Parapet Thrasher",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] CARDNAME deals 4 damage to each other opponent"
+  ]
+ },
+ {
+  "key": "3c7ea603-c985-4107-806b-a467b5fcca36",
+  "name": "Scholar of New Horizons",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] if an opponent controls more lands than you, you may put that card onto the battlefield tapped",
+   "M [capacité] if you don't put the card onto the battlefield, put it into your hand"
+  ]
+ },
+ {
+  "key": "ac8952c9-bd30-48cd-b964-7e6271f9cbc8",
+  "name": "Sephara, Sky's Blade",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O You may pay {W} and tap four untapped creatures you control with flying rather than pay CARDNAME's mana cost."
+  ]
+ },
+ {
+  "key": "b06c9a4b-f309-45b3-ae5b-0ce3f067a5cb",
+  "name": "Shelinda, Yevon Acolyte",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] put a +1/+1 counter on that creature if its power is less than CARDNAME's power",
+   "M [déclencheur] otherwise, put a +1/+1 counter on CARDNAME"
+  ]
+ },
+ {
+  "key": "3d713c11-36a7-4b19-8c42-a9b61ef5902c",
+  "name": "Thundering Raiju",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] CARDNAME deals X damage to each opponent, where X is the number of modified creatures you control other than CARDNAME"
+  ]
+ },
+ {
+  "key": "f088817a-570d-4480-bc59-f2ad6675a71b",
+  "name": "Tromell, Seymour's Butler",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] proliferate X times, where X is the number of nontoken creatures you control that entered this turn",
+   "O Each other nontoken creature you control enters with an additional +1/+1 counter on it."
+  ]
+ },
+ {
+  "key": "64df560a-905f-45d1-bc70-14d99e3112d3",
+  "name": "Windcrag Siege",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "O As CARDNAME enters, choose Mardu or Jeskai.\n• Mardu — If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.\n• Jeskai — At the beginning of your upkeep, create a 1/1 red Goblin creature token. It gains lifelink and haste until end of turn."
+  ]
+ },
+ {
+  "key": "ab41243d-b178-4ebe-a7ac-bea37427be99",
+  "name": "Wojek Investigator",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [déclencheur] investigate once for each opponent who has more cards in hand than you"
+  ]
+ },
+ {
+  "key": "a7c6c9b3-91f2-4ecf-b2b0-b0edd96974d9",
+  "name": "Zul Ashur, Lich Lord",
+  "decks": 1,
+  "deckNames": [
+   "?"
+  ],
+  "forge": true,
+  "bad": [
+   "M [capacité] cast target Zombie creature card from your graveyard this turn"
+  ]
+ }
+]
