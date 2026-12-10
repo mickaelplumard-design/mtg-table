@@ -492,15 +492,24 @@
       LS.set('mt.lastjoin', { code, pid: PID });
     }
     // Déjà dans une salle (hôte ou joueur) : on la ferme proprement avant d'en rejoindre une autre.
-    // C'est aussi ce qui permet de réessayer après une tentative restée en attente.
-    if (net) { try { if (net.close) net.close(); } catch (e) { /* ignore */ } net = null; V = null; }
+    // C'est aussi ce qui permet de réessayer après une tentative restée en attente. On garde V jusqu'au
+    // nouvel état : le mettre à null faisait planter les rendus encore en vol.
+    if (net) { try { if (net.close) net.close(); } catch (e) { /* ignore */ } net = null; }
     clearInterval(roomsTimer);
     status(spectator ? 'Connexion en spectateur…' : 'Connexion à la partie…', 'warn');
+    // Rejoindre une autre salle alors qu'on est déjà dans une salle plantait : la fermeture de l'ancienne
+    // connexion pouvait lever, et l'appli restait figée sur l'ancienne salle sans plus rien recevoir.
+    try {
     net = MT.Net.join({ code, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', spectator, onState, onStatus: status,
       onPid: (pid) => setPid(pid), // même personne : l'hôte me rend mon siège, j'adopte son identifiant
       // Salle annoncée mais hôte absent (onglet fermé) : on la retire de la liste au lieu de laisser
       // « partie introuvable » à l'écran et de réessayer sans fin.
       onGone: () => { const g = LS.get('mt.gone', {}); g[code] = Date.now(); LS.set('mt.gone', g); try { net && net.close && net.close(); } catch (e) { /* ignore */ } net = null; toast('Cette salle n’a plus d’hôte : elle est retirée de la liste.'); refreshRooms(); } });
+    } catch (err) {
+      net = null;
+      status('Connexion impossible : réessaie dans un instant.', 'err');
+      return;
+    }
     if (!spectator) LS.set('mt.lastroom', { code, role: 'guest' });
   }
   $('#joinBtn').onclick = () => joinRoom($('#codeInput').value, false);
@@ -583,7 +592,7 @@
         ${inGame ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}"${hostedByMe ? ' data-rmine="1"' : ''}>${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>${hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`}` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
-    const hereHTML = (curCode && V && V.phase !== 'game' && !saves.some((g) => g.code === curCode))
+    const hereHTML = (curCode && (!V || V.phase !== 'game'))
       ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> · <span class="ok">salle ouverte</span> <span class="muted">· tu es dans cette salle</span></span></li>` : '';
     const rl = $('#roomsList');
     if (rl) rl.innerHTML = hereHTML + othersHTML + mineHTML || '<li class="muted">Aucune salle ouverte.</li>';
@@ -1003,7 +1012,12 @@
         const rt2 = document.documentElement;
         if (col) rt2.style.setProperty('--accent', col); else rt2.style.removeProperty('--accent');
         // La salle fait foi : si l'état a retenu une couleur pour mon pseudo et que rien n'est mémorisé, on la garde
-        if (meP && meP.name && meP.color && !colorMemo(meP.name)) rememberColor(meP.name, String(meP.color));
+        // La partie en cours fait foi : si une couleur a changé, la mémoire locale se met à jour
+        // (sinon une ancienne couleur, rose par exemple, revenait dans les autres listes).
+        for (const q of (V.order || Object.keys(V.players || {}))) {
+          const p = V.players && V.players[q];
+          if (p && p.name && p.color && String(colorMemo(p.name)) !== String(p.color)) rememberColor(p.name, String(p.color));
+        }
         // Noms colorés : on redessine bibliothèque et statistiques quand joueurs ou couleurs changent
         const sig = (V && V.order ? V.order : []).map((pid) => { const p = V.players[pid] || {}; return (p.name || '') + ':' + (p.color || ''); }).join('|');
         if (sig !== roomColorShown) {
@@ -3240,7 +3254,7 @@
   zoomEl.style.transformOrigin = '0 0';
   let lastMouse = { x: 0, y: 0 };
   document.addEventListener('wheel', (e) => {
-    if (zoomEl.hidden || zoomEl.classList.contains('pinned') || !zoomFor || !zoomFor.matches('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck]') || e.ctrlKey) return;
+    if (zoomEl.hidden || zoomEl.classList.contains('pinned') || !zoomFor || !zoomFor.matches('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], .cmdart, .pcmd') || e.ctrlKey) return;
     e.preventDefault();
     zoomScale = Math.max(0.6, Math.min(2.6, Math.round((zoomScale * (e.deltaY < 0 ? 1.1 : 1 / 1.1)) * 100) / 100));
     LS.set('mt.zoomScale', zoomScale); applyZoomScale(); placeZoom(e.clientX, e.clientY);
@@ -3250,7 +3264,7 @@
   let artIdx = 0, artName = '';
   document.addEventListener('keydown', async (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    if (zoomEl.hidden || !zoomFor || !zoomFor.matches('#deckList .dcmd[data-deck]') || zoomEl.classList.contains('wide')) return;
+    if (zoomEl.hidden || !zoomFor || !zoomFor.matches('#deckList .dcmd[data-deck], [data-pdeck], [data-zimg], .cmdart, .pcmd') || zoomEl.classList.contains('wide')) return;
     const im = zoomEl.querySelector('img'); if (!im) return;
     const key = (zoomEl.dataset.keys || '').split(',')[0];
     const name = key && DB[key] ? String(DB[key].name || '').split(' // ')[0] : '';
@@ -3283,10 +3297,14 @@
   }
   document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden && !zoomEl.classList.contains('pinned')) placeZoom(e.clientX, e.clientY); });
   document.addEventListener('mouseover', (e) => {
-    if (e.isTrusted && zoomEl.classList.contains('touch')) return; // zoom ouvert par appui long : il reste jusqu'au toucher suivant
+    // Vignette ouverte au doigt : elle reste jusqu'au toucher suivant. Le test portait sur `isTrusted`,
+    // or le survol que le navigateur simule après un appui long n'est PAS marqué comme fiable : il
+    // refermait donc la vignette aussitôt (écran assombri jusqu'au clic suivant).
+    if (zoomEl.classList.contains('touch')) return;
     const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]');
     if (card === zoomFor) return;
     zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true;
+    if (zoomEl.classList.contains('touch')) zoomBg.hidden = true; // pas d'écran assombri sans vignette
     if (!card || !LS.get('mt.zoom', true) || drag) return;
     if (card.dataset.emb) { // emblème : carte emblème de Scryfall si elle existe, sinon une carte en texte
       const c = V && V.cards[card.dataset.emb]; const d = c && DB[c.key]; if (!d) return;
