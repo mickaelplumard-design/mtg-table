@@ -308,20 +308,9 @@
   // ---------- Accueil ----------
   const nameInput = $('#nameInput');
   nameInput.value = LS.get('mt.name', '');
-  // Cookie de connexion : sur une machine vierge (autre PC, navigateur nettoyé) le serveur
-  // rend le pseudo et la couleur déjà choisis ; le cookie seul suffit, le localStorage n'est qu'un cache.
-  if (MT.Srv && !nameInput.value) {
-    MT.Srv.profil().then((p) => {
-      if (!p || !p.name || nameInput.value) return;
-      LS.set('mt.name', p.name);
-      if (p.color) { try { LS.set('mt.accent', p.color); rememberColor(p.name, p.color); } catch (e) { /* ignore */ } }
-      nameInput.value = p.name;
-      try { refreshHomeColors(); } catch (e) { /* ignore */ }
-    }).catch(() => { /* hors ligne */ });
-  } else if (MT.Srv && nameInput.value) {
-    // Pseudo déjà connu ici : on rafraîchit la fiche serveur (et le cookie) sans rien demander
-    MT.Srv.garderProfil(nameInput.value, LS.get('mt.accent', '') || '');
-  }
+  // Pseudo déjà connu ici : on rafraîchit la fiche serveur (et le cookie) sans rien demander.
+  // Le cas « aucun pseudo en local » est traité plus bas, avec la fiche du cookie.
+  if (MT.Srv && nameInput.value) MT.Srv.garderProfil(nameInput.value, LS.get('mt.accent', '') || '');
   const qs = new URLSearchParams(location.search);
   if (qs.get('join')) { $('#codeInput').value = qs.get('join').toUpperCase(); }
   // Le panneau « Bibliothèque de decks » (import, liste, édition) vit dans le salon ;
@@ -422,25 +411,44 @@
     try { refreshRooms(); } catch (e) { /* réseau indisponible */ }
   }
   { const eb = $('#enterBtn'); if (eb) eb.onclick = enterRoomScreen; }
-  // Retour dans la salle : lien d'invitation (?join=CODE), ou F5 pendant une partie (la marque
-  // « mt.backToRoom » est posée à l'entrée en salle). La reprise est différée : ici, les
-  // déclarations du module (net, startHost, lastRooms…) ne sont pas encore toutes passées.
-  if ((qs.get('join') || sessionStorage.getItem('mt.backToRoom') === '1') && LS.get('mt.name', '') && LS.get('mt.name', '').trim().length >= 2) {
-    const lr = LS.get('mt.lastroom', null);
+  // ---- Retour automatique : on ne repasse pas par l'écran de connexion quand on est déjà connu ----
+  // Identité : le pseudo local, sinon la fiche derrière le cookie `mtg_uid` du serveur.
+  // Puis : la partie en cours si on y était, sinon le salon (salles + decks).
+  (function retourAuto() {
+    const pseudo = () => { const n = String(LS.get('mt.name', '') || '').trim(); return n.length >= 2 ? n : ''; };
+    const marque = () => sessionStorage.getItem('mt.backToRoom') === '1';
     const lien = String(qs.get('join') || '').toUpperCase().trim();
-    if ((lien || (lr && lr.code)) && $('#codeInput')) { $('#codeInput').value = lien || lr.code; }
-    setTimeout(() => {
-      let repris = false;
-      try {
-        // L'hôte retrouve sa partie enregistrée : copie locale, sinon copie du serveur (autre PC)
-        if (!lien && lr && lr.role === 'host' && lr.code) {
-          const g = MT.Net.savedHost(lr.code);
-          if (g && g.state) { startHost(g.code, g.state); repris = true; }
+    const accueilVoulu = !!(qs.get('r') || qs.get('accueil')); // « Quitter » mène ici : on respecte
+    const entrer = () => {
+      const lr = LS.get('mt.lastroom', null);
+      if ((lien || (lr && lr.code)) && $('#codeInput')) $('#codeInput').value = lien || lr.code;
+      if (!lien && lr && lr.code) {
+        if (lr.role === 'host') {
+          // L'hôte retrouve sa partie : copie locale, sinon copie du serveur (autre PC)
+          try { const g = MT.Net.savedHost(lr.code); if (g && g.state) { startHost(g.code, g.state); return; } } catch (e) { /* on retombe sur le salon */ }
+        } else if (lr.role === 'guest') {
+          // L'invité se rebranche sur la salle : son siège lui est rendu par son pseudo
+          try { joinRoom(lr.code, false); return; } catch (e) { /* on retombe sur le salon */ }
         }
-      } catch (e) { repris = false; }
-      if (!repris) { try { enterRoomScreen(); } catch (e) { sessionStorage.setItem('mt.backToRoom', '1'); } }
-    }, 0);
-  }
+      }
+      try { enterRoomScreen(); } catch (e) { sessionStorage.setItem('mt.backToRoom', '1'); }
+    };
+    const lancer = () => setTimeout(entrer, 0); // les déclarations du module ne sont pas encore passées ici
+    if (pseudo()) {
+      if (marque() || lien || !accueilVoulu) lancer();
+      return;
+    }
+    // Aucun pseudo local : le cookie du serveur peut nous reconnaître (autre PC, navigateur nettoyé)
+    if (!MT.Srv || !MT.Srv.profil) return;
+    MT.Srv.profil().then((p) => {
+      if (!p || !p.name) return; // jamais vu : l'écran de connexion reste la bonne porte d'entrée
+      LS.set('mt.name', p.name);
+      nameInput.value = p.name;
+      if (p.color) { try { LS.set('mt.accent', p.color); rememberColor(p.name, p.color); } catch (e) { /* ignore */ } }
+      try { refreshHomeColors(); } catch (e) { /* ignore */ }
+      if (marque() || lien || !accueilVoulu) lancer();
+    }).catch(() => { /* hors ligne */ });
+  })();
   // Le pseudo est enregistré dès qu'il est saisi (et validé) : les decks, les stats et l'édition s'y rattachent
   function saveName(quiet) {
     const n = nameInput.value.trim();
