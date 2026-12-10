@@ -373,7 +373,8 @@
     const lr = LS.get('mt.lastroom', null);
     if (lr && lr.code && $('#codeInput')) { $('#codeInput').value = lr.code; }
     try { enterRoomScreen(); } catch (e) { /* ignore */ }
-    if (lr && lr.code && lr.role === 'host') { try { startHost(lr.code); } catch (e) { /* ignore */ } } // l'hôte rouvre sa salle tout seul
+    // On ne rouvre PAS la salle tout seul : « Reprendre » restaure la partie enregistrée (état complet).
+    // Ouvrir une salle vide dans son dos cassait la reprise.
   }
   // Le pseudo est enregistré dès qu'il est saisi (et validé) : les decks, les stats et l'édition s'y rattachent
   function saveName(quiet) {
@@ -850,23 +851,32 @@
     try { syncNoRoom(); } catch (e) { /* avant init */ }
     try { const rm = $('#roomMe'); if (rm) rm.textContent = pubN(LS.get('mt.name', '') || (me() && me().name) || ''); } catch (e) { /* ignore */ }
     $('#roomCode').textContent = net.code;
+    const locals = (() => { try { return soloOn() ? net.localPids() : []; } catch (e) { return []; } })();
+    const extraSeat = locals.length > 1 ? locals[locals.length - 1] : null;
     $('#playerList').innerHTML = V.order.map((pid) => {
       const p = V.players[pid];
-      return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}">
+      const local = locals.includes(pid); // un siège que je joue depuis cet appareil
+      return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}${local ? ' local' : ''}"${local ? ` data-seat="${esc(pid)}"` : ''}>
         <span class="grow"><b${pid === PID ? '' : ` style="color:${esc(p.color || 'inherit')}"`}>${esc(p.name)}</b>${pid === V.order[0] ? ' <span class="muted">(hôte)</span>' : ''}</span>
+
         ${p.deck ? (() => {
           const lib = p.deck.id ? MT.Lib.get(p.deck.id) : null;
           const cards = (lib && lib.cards && lib.cards.length ? lib.cards : (p.deck.cards || []));
           const ce = cards.find((x) => x.cmd);
           const cc = ce ? (DB[ce.key] || (V.db || {})[ce.key] || (lib && lib.db && lib.db[ce.key]) || {}) : {};
           const art = cc.img || '';
-          return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" title="">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</span>
-            <span class="pinfo muted">${esc(p.deck.name)}${p.deck.author ? ` par <b${(() => { const c = nameColor(pubN(p.deck.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(p.deck.author))}</b>` : ''}${V.cmdMode && !p.deck.cmdN ? ' <span class="warn">⚠ pas de commandant</span>' : ''}</span></span>`;
+          return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" title="${esc(p.deck.name)}${p.deck.author ? ` par ${esc(pubN(p.deck.author))}` : ''}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</span>
+            <span class="pinfo muted">${V.cmdMode && !p.deck.cmdN ? '<span class="warn">⚠ pas de commandant</span>' : ''}</span></span>`;
         })() : '<span class="muted">pas encore de deck</span>'}
+        ${pid === extraSeat ? '<button class="small ghost del" data-solo-del title="Retirer ce 2ᵉ joueur">−</button>' : ''}
 </li>`;
     }).join('');
     const plist = $('#playerList');
     if (plist) plist.onclick = (e) => {
+      if (e.target.closest('[data-solo-del]')) { net.removeLocal(); return; }
+      const seat = e.target.closest('[data-seat]');
+      // Cliquer la ligne d'un joueur que je joue = prendre ce siège (le deck se choisit ensuite dans la liste)
+      if (seat && !e.target.closest('[data-pdeck]')) { soloSwitch(seat.dataset.seat); return; }
       const sw = e.target.closest('[data-col]'); if (!sw) return;
       const p = me(); const col = sw.dataset.col;
       act({ type: 'setColor', color: col });
@@ -935,9 +945,8 @@
       const isDuel = (V.mode || (V.startLife < 30 ? 'duel' : 'multi')) === 'duel';
       on('#fmtDuel', isDuel); on('#fmtMulti', !isDuel); on('#life20', duel); on('#life40', !duel);
       on('#mull0', mm === 'none'); on('#mull1', mm === 'first'); on('#mullAllBtn', mm === 'all');
-      $('#soloBox').innerHTML = soloOn()
-        ? `<div class="solo-box">Tu joues les 2 joueurs. Deck choisi pour : ${soloSeatHTML()} <button class="small ghost" data-solo-del>Retirer le 2ᵉ joueur</button></div>`
-        : (V.order.length < 6 ? '<button class="small ghost" data-solo-add title="Pour tester : tu joues les deux joueurs sur cet ordinateur (2 decks différents ou deux fois le même)">➕ Ajouter un 2ᵉ joueur</button>' : '');
+      // Le choix du siège se fait en cliquant la ligne du joueur (le « − » de la 2ᵉ ligne le retire)
+      $('#soloBox').innerHTML = soloOn() ? '' : (V.order.length < 6 ? '<button class="small ghost" data-solo-add title="Pour tester : tu joues les deux joueurs sur cet ordinateur (2 decks différents ou deux fois le même)">➕ Ajouter un 2ᵉ joueur</button>' : '');
       const nReady = V.order.filter((pid) => V.players[pid].deck).length;
       const ready = nReady >= 2;
       const sb = $('#startBtn');
@@ -945,7 +954,7 @@
       sb.classList.toggle('soon', !ready);
       sb.disabled = !ready;
       sb.title = ''; // pas d'info-bulle : l'état du bouton suffit
-      sb.textContent = ready ? 'Lancer la partie' : '🚫 Lancer la partie';
+      sb.textContent = ready ? 'Go' : '🚫';
     } else hc.innerHTML = net && net.spectator ? '<span class="spec-badge">👁 Tu regardes en spectateur</span> <span class="muted">La partie n’a pas encore commencé.</span>' : '<span class="muted">En attente du lancement par l’hôte…</span>';
     renderDeckList();
   }

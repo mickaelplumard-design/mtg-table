@@ -366,6 +366,26 @@ button.disabled { opacity: .55; }
 #playerList li.me .grow b { color: var(--accent); }
 #playerList li.me .grow .muted, #playerList li.me > .muted { color: color-mix(in srgb, var(--accent) 70%, transparent); }
 .solo-box { margin: 8px 0; padding: 6px 8px; border: 0; border-radius: 8px; }
+/* Ligne d'un siège que je joue : on clique la ligne pour prendre ce joueur (plus de bulles de choix) */
+#playerList li[data-seat] { cursor: pointer; }
+#playerList li[data-seat]:hover { background: #ffffff0a; }
+#playerList li .del { flex: none; width: 32px; min-width: 32px; padding: 0; font-size: 17px; line-height: 1; }
+/* Bandeau de salle sur téléphone : nom du site, version, bug et Quitter sur une seule ligne */
+.rh-top { display: contents; } /* sur ordinateur le bandeau reste une seule rangée */
+html.touch .room-head { flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; margin: 8px 6px 0; }
+/* Téléphone : nom du site, version, bug et Quitter sur UNE ligne ; le code de la salle passe dessous */
+html.touch .room-head .rh-top { display: flex; align-items: center; gap: 8px; flex: 1 0 100%; min-width: 0; }
+html.touch .room-head .brand-mini { font-size: 14px; gap: 5px; }
+html.touch .room-head .brand-mini img { width: 20px; height: 20px; }
+html.touch #roomVer.ver-chip { font-size: 10px; height: 18px; padding: 0 5px; white-space: nowrap; flex: none; }
+html.touch .room-acts { margin-left: auto; gap: 4px; }
+html.touch .room-acts button { padding: 0 8px; font-size: 13px; }
+html.touch .room-acts #roomBugBtn .lbl { display: none; }
+html.touch .room-head h2.blk-title { order: 9; flex: 1 0 100%; margin: 0; font-size: 17px; }
+@media (max-width: 370px) { /* très petits écrans : on gagne encore quelques pixels */
+  html.touch .room-head .brand-mini { font-size: 13px; }
+  html.touch #roomVer.ver-chip { font-size: 9px; padding: 0 4px; }
+}
 .pile .cmd-tax { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 4px); overflow: hidden; text-overflow: ellipsis; font-size: 10px; font-weight: 700; background: #000c; color: #ddd; padding: 0 5px; border-radius: 6px; white-space: nowrap; pointer-events: none; z-index: 3; }
 .pile .cmd-tax.on { color: #ffcf6b; border: 1px solid #e0a63b; }
 /* Le badge de coût n'avait de style que dans la main : en pile il s'affichait en texte, sous le
