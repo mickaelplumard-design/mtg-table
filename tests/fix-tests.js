@@ -8076,5 +8076,22 @@ t('Créature qui produit du mana : rangée des créatures', () => {
   return true;
 });
 
+// Une action faite à la main ne porte la main levée qu'UNE fois (sa première ligne), et une seule
+// ligne est jaune : avant, chaque ligne de l'action en avait une, et certaines deux.
+t('Journal : une seule main levée par action manuelle', () => {
+  const s = H.game(db);
+  const a = H.add(s, 'A', k('Forest'), 'battlefield');
+  const b = H.add(s, 'A', k('Island'), 'battlefield');
+  const before = s.log.length;
+  MT.State.apply(s, 'A', { type: 'tap', id: a, manual: true });
+  MT.State.apply(s, 'A', { type: 'tap', id: b, manual: true });
+  const lines = s.log.slice(before);
+  const withHand = lines.filter((l) => /^✋/.test(l.msg) || /✋/.test(l.msg));
+  if (withHand.length !== 2) return withHand.length + ' ligne(s) avec une main pour 2 actions : ' + lines.map((l) => l.msg.slice(0, 18)).join(' | ');
+  const double = lines.filter((l) => (l.msg.match(/✋/g) || []).length > 1);
+  if (double.length) return 'main en double : ' + double[0].msg.slice(0, 40);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

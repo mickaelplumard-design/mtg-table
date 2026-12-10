@@ -16,7 +16,14 @@
 
   function log(s, pid, msg, refs, kind, extra) {
     s.seq++;
-    if (s._man && kind !== 'sys') { msg = '✋ ' + msg; kind = 'man'; } // main levée : le journal reste jaune, sans le mot « manuel »
+    // Main levée : UNE seule fois par action (la première ligne qu'elle produit), et jaune seulement là.
+    // Sans ça, chaque ligne d'une action faite à la main portait la main — et une ligne qui en avait
+    // déjà une s'en retrouvait deux.
+    if (s._man && kind !== 'sys' && !s._manShown) {
+      s._manShown = true;
+      if (!/^✋/.test(msg)) msg = '✋ ' + msg;
+      kind = 'man';
+    }
     s.log.push(Object.assign({ i: s.seq, pid, msg, refs: refs || [], kind: kind || 'act', t: Date.now() }, extra || {}));
     if (s.log.length > 300) s.log.splice(0, s.log.length - 300);
   }
@@ -504,7 +511,7 @@
     if (a.type === 'undoAnswer') { answerUndo(s, pid, !!a.yes); return; }
     const histOn = s.phase === 'game' && s.turn && s.turn.step !== 'mulligan' && !NOHIST.includes(a.type);
     const snap = histOn ? snapshot(s) : null; const seq0 = s.seq;
-    s._man = !!(a.manual && s.phase === 'game');
+    s._man = !!(a.manual && s.phase === 'game'); s._manShown = false;
     try {
       if (s.phase === 'game' && MT.Rules && MT.Rules.action(s, pid, a, hostPid)) MT.Rules.after(s);
       else { applyBasic(s, pid, a, hostPid); if (s.phase === 'game' && MT.Rules) MT.Rules.after(s); }

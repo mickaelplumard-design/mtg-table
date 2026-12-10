@@ -289,11 +289,11 @@
 
   function join(opts) {
     const code = opts.code.toUpperCase().trim();
-    let peer, conn, closed = false, db = {}, retry = 0;
+    let peer, conn, closed = false, db = {}, retry = 0, opened = false;
     function connect() {
       if (closed) return;
       conn = peer.connect(PREFIX + code, { reliable: true });
-      conn.on('open', () => { retry = 0; opts.onStatus('Connecté', 'ok'); conn.send({ t: 'hello', pid: opts.pid, name: opts.name, color: opts.color || '', spectator: !!opts.spectator }); });
+      conn.on('open', () => { retry = 0; opened = true; opts.onStatus('Connecté', 'ok'); conn.send({ t: 'hello', pid: opts.pid, name: opts.name, color: opts.color || '', spectator: !!opts.spectator }); });
       conn.on('data', (msg) => {
         if (!msg) return;
         if (msg.t === 'state') { if (msg.db) Object.assign(db, msg.db); opts.onState(msg.s, db); }
@@ -304,10 +304,17 @@
         else if (msg.t === 'error') { opts.onStatus(msg.msg, 'err'); }
         else if (msg.t === 'pid' && msg.pid && msg.pid !== opts.pid) { opts.pid = msg.pid; if (opts.onPid) opts.onPid(msg.pid); }
       });
-      conn.on('close', () => { if (!closed) { opts.onStatus('Connexion perdue, reconnexion…', 'warn'); setTimeout(connect, Math.min(8000, 1000 * ++retry)); } });
+      conn.on('close', () => { opened = false; if (!closed) { opts.onStatus('Connexion perdue, reconnexion…', 'warn'); setTimeout(connect, Math.min(8000, 1000 * ++retry)); } });
     }
     peer = new Peer({ debug: 1 });
     peer.on('open', connect);
+    // Filet de sécurité : toutes les 4 s, si la connexion n'est pas ouverte, on retente. Une erreur
+    // d'un autre type (réseau, serveur) arrêtait sinon toute tentative et l'invité restait sur
+    // « connexion en cours » même quand l'hôte finissait par ouvrir la salle.
+    const watchdog = setInterval(() => {
+      if (closed || opened) return;
+      if (!(conn && conn.open)) { try { connect(); } catch (e) { /* ignore */ } }
+    }, 4000);
     peer.on('error', (err) => {
       if (err.type === 'peer-unavailable') {
         // La salle peut être annoncée avant d'être ouverte (l'hôte crée encore sa partie) : on continue
@@ -324,7 +331,7 @@
       code, isHost: false, spectator: !!opts.spectator,
       dispatch(a) { if (conn && conn.open) conn.send({ t: 'action', a }); else opts.onStatus('Pas connecté à l’hôte…', 'warn'); },
       shareDecks(list) { if (conn && conn.open) for (const d of list) try { conn.send({ t: 'libDecks', decks: [d] }); } catch (e) { /* ignore */ } },
-      close() { closed = true; try { peer.destroy(); } catch (e) { /* ignore */ } },
+      close() { closed = true; clearInterval(watchdog); try { peer.destroy(); } catch (e) { /* ignore */ } },
     };
   }
 
