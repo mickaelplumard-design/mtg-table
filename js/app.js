@@ -1729,6 +1729,21 @@
   };
 
   let lastRevIdx = 0; let pendingReveal = null;
+  // Dans le journal, chaque pseudo connu prend sa couleur (du plus long au plus court pour éviter les recouvrements)
+  function colorPlayerNames(html) {
+    const ps = ((V && V.order) || []).map((q) => V.players[q])
+      .filter((p) => p && p.name && p.color && String(p.name).trim().length >= 2)
+      .sort((a, b) => String(b.name).length - String(a.name).length);
+    let out = String(html);
+    for (const p of ps) {
+      const nm = esc(p.name);
+      if (!nm || out.indexOf(nm) < 0) continue;
+      const safe = nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp('(^|[\\s(>·—,;:«"])' + safe + '(?=[\\s.,;:!?»)»—]|$)', 'g');
+      out = out.replace(re, (m0, pre) => `${pre}<b style="color:${esc(p.color)}">${nm}</b>`);
+    }
+    return out;
+  }
   function renderLog() {
     if (V.seq === lastLogSeq) return;
     lastLogSeq = V.seq;
@@ -1761,6 +1776,7 @@
       });
       let msg = esc(localize(frAbil(l.msg))).replace(/§(\d+)/g, (_, n) => { const k = l.refs[+n]; return `<span class="cref" data-key="${esc(k)}">${esc(cname(k))}</span>`; });
       if (l.kind === 'chat') { const p = V.players[l.pid]; msg = `<b style="color:${p ? p.color : '#fff'}">${esc(p ? p.name : '?')}</b> : ${msg}`; }
+      else if (l.kind !== 'sys') msg = colorPlayerNames(msg);
       return `<div class="l ${l.kind}">${msg}</div>`;
     }).join('');
     if (atBottom) el.scrollTop = el.scrollHeight;
@@ -2428,7 +2444,7 @@
       const txt = spText(it);
       return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? p.color : '#888'}">
         ${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}
-        <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="muted">· ${esc(p ? p.name : '')}</span>
+        <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="sowner" style="color:${esc((p && p.color) || '#9aa4b2')}">· ${esc(p ? p.name : '')}</span>
           <div class="stext">${esc(txt)}</div>
           ${it.targets.length ? `<div class="stg">🎯 ${it.targets.map(tname).join(', ')}</div>` : ''}
           ${mine ? `<div class="sbtn">${it.nT || it.needT ? `<button class="small ${it.needT ? 'primary' : ''}" data-tgt="${it.sid}">🎯 ${it.needT ? 'Choisir les cibles' : 'Changer les cibles'}</button>` : ''}
