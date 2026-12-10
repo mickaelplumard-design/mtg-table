@@ -786,11 +786,15 @@
     if (V.prio) return V.prio.pid;
     return V.turn.pid;
   }
+  // Clé du point d'action courant : fige la vue choisie à la main pour cette étape seulement
+  let viewPin = null;
+  function actKey() { return V && V.turn ? (V.turn.n + '|' + V.turn.step + '|' + (V.prio ? V.prio.pid : '-')) : ''; }
   function soloSwitch(pid) {
     try {
       if (!net || !V || !V.players[pid]) { toast('Changement de joueur impossible ici.'); return; }
       const why = net.setView(pid);
       if (why === 'ok') {
+        viewPin = { pid, key: actKey() }; // choix manuel : on le garde jusqu'au prochain point d'action
         setPid(pid);
         if (net.viewFor) onState(net.viewFor(pid), DB); // la vue du siège choisi, sans attendre une diffusion
         renderGame();
@@ -831,9 +835,13 @@
     if (net && net.isHost && net.viewPid) PID = net.viewPid; else if (!(net && net.isHost)) PID = sessionStorage.getItem('mt.pid') || PID;
     { const m = V.mind; const me0 = PID; // contrôle d'un autre joueur : on passe sur ses cartes au début, bouton pour revenir à soi
       if (m && m.active && m.by === me0) { const k = m.q + '#' + m.tn + m.kind; if (MIND_SEEN !== k) { MIND_SEEN = k; MIND_AS = m.q; } if (MIND_AS === m.q) PID = m.q; } else MIND_AS = null; }
-    // Plus de bascule automatique sur « le joueur qui doit agir » : elle renvoyait la vue à l'autre siège
-    // à chaque état reçu, donc impossible de rester sur J1 ou de voir la main de J2. Le changement de vue
-    // se fait à la main, en cliquant la bulle nom/PV.
+    // Deux joueurs sur un écran : le siège qui doit agir passe à l'écran tout seul, comme avant. Un choix
+    // fait à la main sur la bulle nom/PV tient jusqu'au prochain point d'action (étape / priorité / tour).
+    if (soloOn()) {
+      const w = whoActs();
+      const pinned = viewPin && viewPin.key === actKey() ? viewPin.pid : null;
+      if (w && w !== PID && net.localPids().includes(w) && pinned !== PID) { net.setView(w); return; }
+    }
     try { recordStats(); } catch (e) { /* jamais bloquant */ }
     if (isHost()) { fetchTokenArts(); try { reportManual(); } catch (e) { /* jamais bloquant */ } }
     // Reprise d'une ancienne partie : le siège peut porter une couleur d'une autre session, on remet la mienne

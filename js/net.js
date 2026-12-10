@@ -11,7 +11,7 @@
     try { fetch(ROOMS_URL, { method: 'POST', body: JSON.stringify(info) }).catch(() => {}); } catch (e) { /* ignore */ }
   }
   async function listRooms() {
-    const r = await fetch(ROOMS_URL + '/json?poll=1&since=45m');
+    const r = await fetch(ROOMS_URL + '/json?poll=1&since=2h');
     const txt = await r.text();
     const latest = {};
     for (const line of txt.split('\n')) {
@@ -26,7 +26,7 @@
     const now = Date.now() / 1000;
     // 25 min : l'hôte réannonce toutes les 5 min, une annonce manquée (onglet en veille) ne fait plus
     // disparaître la salle de l'autre appareil.
-    return Object.values(latest).filter((x) => !x.closed && now - x.time < 2400).sort((a, b) => b.time - a.time);
+    return Object.values(latest).filter((x) => !x.closed && now - x.time < 1200).sort((a, b) => b.time - a.time);
   }
 
   // Code de salle : un mot français de 5 lettres sans accent (facile à dicter, majuscules ou minuscules acceptées).
@@ -93,7 +93,10 @@
       if (closed || !peer || !peer.open) return;
       const now = Date.now(), idle = now - lastAct;
       const others = state.order.filter((q) => q !== state.hostPid && state.players[q] && state.players[q].online !== false && conns.has(q)).length;
-      const hide = (state.phase !== 'game' && others === 0 && idle > 30 * 60000) || idle > 60 * 60000;
+      // La salle reste ouverte tant que l'hôte tourne : elle n'est retirée qu'en cas de partie terminée
+      // (sauf s'ils relancent une partie : la salle réapparaît dès la nouvelle manche), de salon vide
+      // depuis 30 min, ou d'inactivité d'une heure.
+      const hide = (state.phase === 'game' && !!state.winner) || (state.phase !== 'game' && others === 0 && idle > 30 * 60000) || idle > 60 * 60000;
       if (hide) { if (!annHidden) { annHidden = true; annSig = ''; announce({ code, closed: true }); } return; }
       if (annHidden) { annHidden = false; force = true; }
       const info = summary(); const sig = JSON.stringify(info);
