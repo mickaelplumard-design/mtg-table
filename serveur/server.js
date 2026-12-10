@@ -52,6 +52,15 @@ db.exec(`
     json       TEXT    NOT NULL,
     updated_at INTEGER NOT NULL
   );
+  -- Identite legere : le pseudo et la couleur choisis, retenus derriere un cookie.
+  -- Aucun mot de passe : ce n'est pas un compte, c'est un signet pour se reconnaitre.
+  CREATE TABLE IF NOT EXISTS users (
+    uid        TEXT PRIMARY KEY,
+    name       TEXT    NOT NULL,
+    color      TEXT,
+    created_at INTEGER NOT NULL,
+    seen_at    INTEGER NOT NULL
+  );
 `);
 
 const insGame = db.prepare('INSERT OR IGNORE INTO games (key, code, played_at, players, winner, decks, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
@@ -73,6 +82,20 @@ const putDeck = db.prepare(`INSERT INTO decks (id, author, v, deleted, json, upd
   WHERE excluded.v > decks.v`);
 const listDecks = db.prepare('SELECT json FROM decks ORDER BY updated_at ASC LIMIT 2000');
 const CODE_OK = /^[A-Z0-9]{4,8}$/;
+
+const putUser = db.prepare(`INSERT INTO users (uid, name, color, created_at, seen_at) VALUES (?, ?, ?, ?, ?)
+  ON CONFLICT(uid) DO UPDATE SET name = excluded.name, color = excluded.color, seen_at = excluded.seen_at`);
+const getUser = db.prepare('SELECT uid, name, color, seen_at FROM users WHERE uid = ?');
+const COULEUR_OK = /^#[0-9a-f]{3,8}$/i;
+
+function biscuit(req, nom) {
+  const brut = String(req.headers.cookie || '');
+  for (const morceau of brut.split(';')) {
+    const i = morceau.indexOf('=');
+    if (i > 0 && morceau.slice(0, i).trim() === nom) return morceau.slice(i + 1).trim();
+  }
+  return '';
+}
 
 function envoyer(res, code, obj) {
   const body = JSON.stringify(obj);
@@ -177,6 +200,30 @@ const serveur = http.createServer(async (req, res) => {
     const depuis = Date.now() - jours * 864e5;
     const { hist, pstats } = agreger(selRange.all(depuis));
     return envoyer(res, 200, { ok: true, depuis, jours, parties: hist.length, hist, pstats });
+  }
+
+  // ---- Cookie de connexion : pseudo et couleur retenus, meme apres un nettoyage du navigateur ----
+  if (url.pathname === '/api/session') {
+    const actuel = biscuit(req, 'mtg_uid');
+    if (req.method === 'GET') {
+      const u = actuel ? getUser.get(actuel) : null;
+      return envoyer(res, 200, { ok: true, connu: !!u, name: u ? u.name : null, color: (u && u.color) || null });
+    }
+    if (req.method === 'POST') {
+      let b;
+      try { b = JSON.parse(await corps(req)); } catch (e) { return envoyer(res, 400, { ok: false, err: 'JSON invalide' }); }
+      const name = champ(b && b.name, 30);
+      if (name.length < 2) return envoyer(res, 400, { ok: false, err: 'pseudo trop court' });
+      const color = b && b.color ? String(b.color).trim() : '';
+      if (color && !COULEUR_OK.test(color)) return envoyer(res, 400, { ok: false, err: 'couleur invalide' });
+      // Meme personne : on garde son identifiant, sinon on en ouvre un
+      const uid = /^[0-9a-f-]{36}$/.test(actuel) ? actuel : crypto.randomUUID();
+      const now = Date.now();
+      putUser.run(uid, name, color || null, now, now);
+      // Cookie de deux ans : le site reconnait le joueur meme si le localStorage a ete vide
+      res.setHeader('Set-Cookie', `mtg_uid=${uid}; Path=/; Max-Age=63072000; SameSite=Lax; Secure; HttpOnly`);
+      return envoyer(res, 200, { ok: true, name, color: color || null });
+    }
   }
 
   // ---- Sauvegardes de partie : le serveur garde une copie de l'etat tenu par l'hote ----

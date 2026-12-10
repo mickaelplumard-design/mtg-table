@@ -140,3 +140,43 @@ test('oublier une sauvegarde la retire du serveur', async () => {
   assert.equal(r.status, 200);
   assert.equal((await fetch(U + '/api/saves/OUBLI')).status, 404);
 });
+
+// ---------- Cookie de connexion : pseudo et couleur retenus par le serveur ----------
+
+test('sans cookie, le serveur ne connaît personne', async () => {
+  const j = await (await fetch(U + '/api/session')).json();
+  assert.equal(j.name, null);
+  assert.equal(j.connu, false);
+});
+
+test('le serveur pose un cookie et retient pseudo + couleur', async () => {
+  const r = await send('/api/session', { name: 'Micka', color: '#c0392b' });
+  assert.equal(r.status, 200);
+  const cookie = r.headers.get('set-cookie') || '';
+  assert.match(cookie, /mtg_uid=[a-f0-9-]{36}/);
+  assert.match(cookie, /HttpOnly/);
+  const uid = cookie.split(';')[0];
+  const j = await (await fetch(U + '/api/session', { headers: { cookie: uid } })).json();
+  assert.deepEqual({ name: j.name, color: j.color, connu: j.connu }, { name: 'Micka', color: '#c0392b', connu: true });
+});
+
+test('le même cookie met à jour la couleur sans changer d’identité', async () => {
+  const r1 = await send('/api/session', { name: 'Micka', color: '#2980b9' });
+  const uid = (r1.headers.get('set-cookie') || '').split(';')[0];
+  const r2 = await send('/api/session', { name: 'Micka', color: '#27ae60' });
+  const uid2 = (r2.headers.get('set-cookie') || '').split(';')[0];
+  const j = await (await fetch(U + '/api/session', { headers: { cookie: uid2 } })).json();
+  assert.equal(j.color, '#27ae60');
+  assert.equal(j.name, 'Micka');
+  assert.ok(uid.length > 4);
+});
+
+test('refuse un pseudo trop court', async () => {
+  const r = await send('/api/session', { name: 'M', color: '#000' });
+  assert.equal(r.status, 400);
+});
+
+test('refuse une couleur qui n’en est pas une', async () => {
+  const r = await send('/api/session', { name: 'Micka', color: 'rouge' });
+  assert.equal(r.status, 400);
+});

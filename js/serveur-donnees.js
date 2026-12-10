@@ -80,8 +80,19 @@
     return j && Array.isArray(j.decks) ? j.decks : null;
   }
 
+  // Cookie de connexion : le serveur retient le pseudo et la couleur choisis. Sert au retour
+  // sur une machine vierge (autre PC, navigateur nettoyé) et donne une identité stable.
+  async function profil() {
+    const j = await appeler('/session');
+    return j && j.name ? { name: j.name, color: j.color || '' } : null;
+  }
+  async function garderProfil(name, color) {
+    if (!name || String(name).trim().length < 2) return null;
+    return appeler('/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, color: color || '' }) });
+  }
+
   MT.Srv = {
-    sauver, oublier, charger, etats: etatsListe, pousserDecks, tirerDecks,
+    sauver, oublier, charger, etats: etatsListe, pousserDecks, tirerDecks, profil, garderProfil,
     dispo: () => (absent ? 'absent' : 'ok'),
   };
 })();

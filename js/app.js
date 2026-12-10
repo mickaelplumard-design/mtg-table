@@ -308,6 +308,17 @@
   // ---------- Accueil ----------
   const nameInput = $('#nameInput');
   nameInput.value = LS.get('mt.name', '');
+  // Cookie de connexion : sur une machine vierge (autre PC, navigateur nettoyé) le serveur
+  // rend le pseudo et la couleur déjà choisis ; le cookie seul suffit, le localStorage n'est qu'un cache.
+  if (MT.Srv && !nameInput.value) {
+    MT.Srv.profil().then((p) => {
+      if (!p || !p.name || nameInput.value) return;
+      LS.set('mt.name', p.name);
+      if (p.color) { try { LS.set('mt.accent', p.color); rememberColor(p.name, p.color); } catch (e) { /* ignore */ } }
+      nameInput.value = p.name;
+      try { refreshHomeColors(); } catch (e) { /* ignore */ }
+    }).catch(() => { /* hors ligne */ });
+  }
   const qs = new URLSearchParams(location.search);
   if (qs.get('join')) { $('#codeInput').value = qs.get('join').toUpperCase(); }
   // Le panneau « Bibliothèque de decks » (import, liste, édition) vit dans le salon ;
@@ -381,6 +392,8 @@
       const nm = (($('#nameInput') || {}).value || '').trim();
       if (nm.length < 2) { toast('Écris ton pseudo d’abord.'); return; }
       LS.set('mt.name', nm); rememberColor(nm, b.dataset.hcol); refreshHomeColors();
+      // Cookie de connexion : la couleur choisie suit le joueur d'un appareil à l'autre
+      if (MT.Srv) MT.Srv.garderProfil(nm, b.dataset.hcol);
     }; }
   { const ni = $('#nameInput'); if (ni) ni.addEventListener('input', () => refreshHomeColors()); }
   refreshHomeColors();
@@ -462,6 +475,7 @@
     const myCol = colorMemo(name) || LS.get('mt.accent', '') || '';
     if (prev && myCol && prev.color !== myCol) prev.color = myCol;
     if (!code) code = MT.Net.genCode(new Set([...lastRooms.map((r) => r.code), ...MT.Net.savedGames().map((g) => g.code)])); // mot pas déjà pris
+    if (MT.Srv) MT.Srv.garderProfil(name, colorMemo(name) || LS.get('mt.accent', '') || '');
     net = MT.Net.host({ code, state, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', onState, onStatus: status });
     LS.set('mt.lastroom', { code, role: 'host' });
     history.replaceState(null, '', location.pathname);
@@ -500,6 +514,7 @@
     // Rejoindre une autre salle alors qu'on est déjà dans une salle plantait : la fermeture de l'ancienne
     // connexion pouvait lever, et l'appli restait figée sur l'ancienne salle sans plus rien recevoir.
     try {
+    if (MT.Srv) MT.Srv.garderProfil(name, colorMemo(name) || LS.get('mt.accent', '') || '');
     net = MT.Net.join({ code, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', spectator, onState, onStatus: status,
       onPid: (pid) => setPid(pid), // même personne : l'hôte me rend mon siège, j'adopte son identifiant
       // Salle annoncée mais hôte absent (onglet fermé) : on la retire de la liste au lieu de laisser
