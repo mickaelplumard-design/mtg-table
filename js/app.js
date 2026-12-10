@@ -1255,7 +1255,7 @@
       if (isHost()) { /* la salle est fermée pour tout le monde, comme « Quitter » */ }
       sessionStorage.setItem('mt.backToRoom', '1');
       try { if (net) net.close(); } catch (e) { /* ignore */ }
-      net = null; V = null; location.href = location.pathname;
+      net = null; V = null; goHome();
     }; }
   $('#homeBrand').onclick = (e) => { e.preventDefault(); leave(); };
   // « Quitter » : délégation + confirmation dans le bouton (aucune boîte de dialogue native,
@@ -1316,14 +1316,17 @@
     const l = inviteLink();
     (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Lien copié : ' + l), () => prompt('Copie ce lien :', l));
   }
+  // Retour à l'accueil : l'URL porte un paramètre unique, sinon le navigateur peut resservir une page
+  // en cache (GitHub Pages garde le HTML dix minutes) qui recharge les anciens scripts — on revenait
+  // alors sur une version périmée, avec le bandeau de mise à jour.
+  function goHome() { location.replace(location.pathname + '?r=' + Date.now()); }
   function leave(confirmed) {
     if (confirmed === false) return; // le bouton passe true après confirmation ; les autres appels quittent directement
     try { clearInterval(roomsTimer); } catch (e) { /* ignore */ }
     try { if (net && net.close) net.close(); } catch (e) { /* la sortie ne doit jamais être bloquée */ }
     net = null; V = null;
     try { sessionStorage.removeItem('mt.joined'); } catch (e) { /* ignore */ }
-    const base = location.href.split('#')[0].split('?')[0];
-    location.replace(base || location.pathname); // remplace l'entrée : on revient à l'accueil, sans code dans l'URL
+    goHome(); // remplace l'entrée : on revient à l'accueil, sans code de salle dans l'URL
   }
 
   // ---------- Rendu des cartes ----------
