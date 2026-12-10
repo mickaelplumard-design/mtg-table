@@ -347,6 +347,9 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 #lexList .lxw:hover { text-decoration: underline; }
 .side-foot { padding: 8px; border-top: 1px solid var(--line); flex: none; }
 .side-foot button { width: 100%; }
+/* « Signaler un bug » : plus de cadre autour, le texte est posé sur le fond et la version reste dessous */
+.side-foot button, #sideBugBtn { border: 0 !important; background: transparent !important; box-shadow: none !important; color: inherit; }
+.side-foot button:hover, #sideBugBtn:hover { text-decoration: underline; }
 button.disabled { opacity: .55; }
 /* Marqueurs du joueur */
 .chip.pctr { cursor: pointer; display: inline-flex; align-items: center; gap: 3px; user-select: none; }
@@ -1363,7 +1366,8 @@ button.armed { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
    Les outils passent AU-DESSUS de la main, sur une seule rangée, pour rendre toute la largeur aux cartes.
    Les règles ne s'appliquent que sous 720 px de large : un ordinateur tactile garde sa main normale. */
 @media (max-width: 719px) {
-  html.touch #handBar { flex-direction: column; align-items: stretch; gap: 2px; --cw: 50px; padding: 2px 2px 4px; }
+  html.touch #handCards { touch-action: pan-x; }
+html.touch #handBar { flex-direction: column; align-items: stretch; gap: 2px; --cw: 50px; padding: 2px 2px 4px; }
   html.touch #handBar .tools { grid-template-columns: repeat(5, 1fr); width: auto; gap: 2px; }
   html.touch #handBar .tools button { font-size: 9px; line-height: 1; height: 18px; padding: 0 2px; border-radius: 4px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

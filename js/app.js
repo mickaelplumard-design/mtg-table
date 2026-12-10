@@ -3511,6 +3511,9 @@
     if (!drag) return;
     if (!drag.moved) {
       if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
+      // Au doigt, glisser dans la main sert à FAIRE DÉFILER la main, pas à soulever la carte
+      // (elle se joue d'un simple appui). Le navigateur gère le défilement, on abandonne le glisser.
+      if (e.pointerType === 'touch' && drag.from && drag.from.dataset.zone === 'hand') { drag = null; return; }
       const c = V.cards[drag.id];
       if (!(c.ctrl === PID || c.owner === PID) && !(drag.from && drag.from.dataset.zone === 'altplay')) { drag = null; return; }
       drag.moved = true;
