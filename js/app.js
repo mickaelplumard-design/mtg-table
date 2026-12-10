@@ -403,6 +403,8 @@
   }
   $('#createBtn').onclick = () => startHost(null, null);
   function joinRoom(code, spectator) {
+    // Rejoindre sa propre salle faisait planter : on refuse avant tout le reste
+    if (net && net.code && String(net.code).toUpperCase() === String(code || '').trim().toUpperCase()) { toast('C’est ta propre salle : tu en es déjà l’hôte.'); return; }
     const name = getName(); if (!name) return;
     code = String(code || '').trim().toUpperCase();
     if (code.length < 4) { $('#homeStatus').textContent = 'Entre le code de la partie.'; return; }
@@ -446,9 +448,9 @@
     }).join('');
     // 2) Salles ouvertes par d'autres
     const mineCodes = new Set(saves.map((g) => g.code));
-    const curCode = ((document.querySelector('#roomCode') || {}).textContent || '').trim();
+    const curCode = String((net && net.code) || (document.querySelector('#roomCode') || {}).textContent || '').trim().toUpperCase();
     const gone = LS.get('mt.gone', {}); // parties supprimées ici : masquées même si leur annonce « fermée » n'a pas pu partir
-    const othersHTML = rooms.filter((r) => !mineCodes.has(r.code) && !(curCode && r.code === curCode) && !(Date.now() - (gone[r.code] || 0) < 10 * 60000)).map((r) => {
+    const othersHTML = rooms.filter((r) => !mineCodes.has(r.code) && !(curCode && String(r.code || '').toUpperCase() === curCode) && !(Date.now() - (gone[r.code] || 0) < 10 * 60000)).map((r) => {
       const inGame = r.phase === 'game';
       const back = last && last.code === r.code;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="warn">tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
@@ -473,8 +475,15 @@
       }
       return;
     }
-    if (j) { $('#codeInput').value = j.dataset.rjoin; joinRoom(j.dataset.rjoin, false); }
-    else if (sp) joinRoom(sp.dataset.rspec, true);
+    const ownCode = (c) => !!(net && net.code && String(net.code).toUpperCase() === String(c || '').toUpperCase());
+    if (j) {
+      if (ownCode(j.dataset.rjoin)) { toast('C’est ta propre salle : tu en es déjà l’hôte.'); return; } // rejoindre sa salle plantait
+      $('#codeInput').value = j.dataset.rjoin; joinRoom(j.dataset.rjoin, false); return;
+    }
+    if (sp) {
+      if (ownCode(sp.dataset.rspec)) { toast('C’est ta propre salle : tu en es déjà l’hôte.'); return; }
+      joinRoom(sp.dataset.rspec, true);
+    }
   };
   { const rr = $('#roomsRefresh'); if (rr) rr.onclick = () => refreshRooms(); }
   // Bloc « Statistiques des joueurs » du salon

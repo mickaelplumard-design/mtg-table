@@ -1058,9 +1058,9 @@ button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
 #hostControls .fmt.soon:hover { background: transparent; color: var(--muted); }
 #hostControls .fmt-row.modes .fmt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Pseudo saisi : centré dans sa bulle, comme le reste des réglages de l'accueil */
-#home #nameInput, #noRoom #nameInput { text-align: center; }
-#home #nameInput::placeholder, #noRoom #nameInput::placeholder { text-align: center; }
+/* Bouton Entrer : libellé centré dans la bulle, et bouton qui ne peut pas dépasser la boîte */
+#home #enterBtn { display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; max-width: 100%; min-width: 0; padding: 10px 14px; line-height: 1.2; }
+#home .home-box { max-width: calc(100vw - 32px); }
 
 /* Bouton Lancer la partie quand la salle n'est pas prête : grisé + sens interdit, sans info-bulle */
 #room #startBtn:disabled, #room #startBtn.disabled, #room #startBtn.soon { opacity: .45; cursor: not-allowed; filter: saturate(.6); }
