@@ -852,7 +852,7 @@
           <div class="fmt-row three">
             <button type="button" id="mull0" class="fmt">0 Mulligan</button>
             <button type="button" id="mull1" class="fmt">1 Mulligan gratuit</button>
-            <button type="button" id="mullAllBtn" class="fmt">Mulligan gratuit ♾️</button>
+            <button type="button" id="mullAllBtn" class="fmt">♾️ Mulligan gratuit</button>
           </div>
           <select id="lifeSel" hidden><option value="20">Duel</option><option value="40">Multi</option></select>
           <input type="checkbox" id="mullFirst" hidden><input type="checkbox" id="mullAll" hidden>`;

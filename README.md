@@ -442,6 +442,8 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Quitter** : plus de boîte de dialogue native (`confirm`, que certains navigateurs bloquent → le clic ne faisait rien). Confirmation en deux temps dans le bouton (« Confirmer ? »), puis sortie garantie : pair fermé, URL nettoyée, retour à l'accueil.
 - Couleur : la mention **(admin)** est ignorée — « Micka (admin) » et « Micka » partagent une seule entrée, et **l'accent choisi fait foi** pour son propre pseudo (un bleu d'ancienne session ne revient plus).
 - Couleur : dans les listes (parties en cours, parties sauvegardées), la couleur **mémorisée du pseudo** passe avant celle annoncée par la salle — les anciennes salles créées en bleu ne repeignent plus ton nom.
+- Salon : **♾️ Mulligan gratuit** (infini en tête du libellé) ; libellé des boutons « Je commence / … commence » centré en hauteur (10 px au-dessus / 10 px en dessous, contre 10/6 avant).
+- Dé « Qui commence ? » : l'animation n'est plus une rotation 2D mais une **bascule en 3D** (perspective 600 px sur `.die-box`, rotations bornées à ±38° pour que le dé ne passe jamais par la tranche).
 - Bulle **Troll à deux têtes** : sens interdit 🚫 ajouté, comme le bouton Lancer désactivé.
 - Sélecteur de joueur local : plus de **pointillés ambre** autour des bulles Micka / Micka (2) et même hauteur qu'« Retirer le 2ᵉ joueur » (34 px vérifiés dans les deux cas) — `.solo-seat` n'a plus ni bordure ni padding.
 - « Parties en cours » : le mot **Salon** (majuscule, couleur neutre) — « tour N » reste en ambre ; bulle de survol des stats sans tiret cadratin (« Micka 2 victoires · 7 défaites »).
