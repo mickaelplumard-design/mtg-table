@@ -442,7 +442,8 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Quitter** : plus de boîte de dialogue native (`confirm`, que certains navigateurs bloquent → le clic ne faisait rien). Confirmation en deux temps dans le bouton (« Confirmer ? »), puis sortie garantie : pair fermé, URL nettoyée, retour à l'accueil.
 - Couleur : la mention **(admin)** est ignorée — « Micka (admin) » et « Micka » partagent une seule entrée, et **l'accent choisi fait foi** pour son propre pseudo (un bleu d'ancienne session ne revient plus).
 - Couleur : dans les listes (parties en cours, parties sauvegardées), la couleur **mémorisée du pseudo** passe avant celle annoncée par la salle — les anciennes salles créées en bleu ne repeignent plus ton nom.
-- Salon : onglets Créer / Rejoindre ramenés à **48 px** (la hauteur des lignes de statistiques) — ils étaient étirés par le bandeau à ~64 px.
+- Salon : onglets Créer / Rejoindre et lignes de statistiques lisent **une seule variable `--row-h` (40 px)** — même hauteur garantie, vérifiée en Chrome sur la page réelle (`tab.width/height` = `li` = 40).
+ (la hauteur des lignes de statistiques) — ils étaient étirés par le bandeau à ~64 px.
 - Stats : dans la bulle de survol, la **pastille ronde** est remplacée par le **nom coloré**.
 - **Bug corrigé (salle)** : sa propre salle apparaissait dans « Parties en cours » et « Rejoindre » plantait (on tentait de se connecter à son propre pair). Le filtre compare maintenant le code au code réellement hébergé (`net.code`, insensible à la casse) et `joinRoom` refuse de rejoindre sa propre salle avant toute autre chose.
 - Accueil : le champ pseudo **reste aligné à gauche** (annulation du centrage) ; c'est le libellé du bouton **Entrer** qui est centré (flex), avec un bouton borné pour ne pas dépasser sa boîte.

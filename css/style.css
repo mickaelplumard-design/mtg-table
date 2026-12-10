@@ -1065,9 +1065,12 @@ button:not(.sw):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
 /* Bouton Lancer la partie quand la salle n'est pas prête : grisé + sens interdit, sans info-bulle */
 #room #startBtn:disabled, #room #startBtn.disabled, #room #startBtn.soon { opacity: .45; cursor: not-allowed; filter: saturate(.6); }
 
-/* Onglets Créer / Rejoindre : hauteur réelle des lignes de statistiques (48 px), sans étirement par le bandeau */
+/* Hauteur commune : onglets Créer/Rejoindre ET lignes de statistiques lisent la même variable,
+   elles ne peuvent donc plus diverger (changer --row-h change les deux). */
+:root { --row-h: 40px; }
 #room #homeTabs, #noRoom .home-tabs { align-items: center; }
 #room #homeTabs { flex: none; align-self: center; }
-#room #homeTabs button, #noRoom .home-tabs button { height: 48px; min-height: 48px; max-height: 48px; align-self: center; }
+#room #homeTabs button, #noRoom .home-tabs button { height: var(--row-h); min-height: var(--row-h); max-height: var(--row-h); align-self: center; }
+.stats-list li { min-height: var(--row-h); }
 /* Bulle des stats : le nom coloré remplace la pastille */
 #statsTip h5 .sname, .statsTip h5 .sname { font-weight: 700; }
