@@ -6277,12 +6277,29 @@
         c.phased = true; if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; }
         L(s, ctrl, `§0 est hors phase jusqu'au prochain tour de son contrôleur.`, [c.key]);
       }],
+      // Oubliette : « target creature phases out until CARDNAME leaves the battlefield. Tap that creature as it phases in this way. »
+      [/^target creature phases out until (?:cardname|this \w+) leaves the battlefield$/, () => {
+        const c = tCard(); if (!c) return false;
+        const sr = self() || (src && s.cards[src.id]); if (!sr) return false;
+        c.phased = true; c.phaseHold = sr.id; c.phaseTap = true;
+        if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; }
+        L(s, ctrl, `§0 est hors phase tant que §1 reste en jeu.`, [c.key, sr.key]);
+      }],
+      [/^tap that creature as it phases in this way$/, () => {}], // l'engagement est appliqué au retour (phaseTap)
       // Ingenious Prodigy : « if CARDNAME has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it. If you do, draw a card. »
       [/^if (?:cardname|this creature) has one or more \+1\/\+1 counters on it, (?:you may )?remove a \+1\/\+1 counter from it$/, () => {
         const c = self(); if (!c) return false;
         if (!((c.counters || {})['+1/+1'] > 0)) return; // aucun marqueur : rien à retirer
         if (it.dry) return;
         addAsk(s, ctrl, `${St().cardName(s, c)} : retirer un marqueur +1/+1 pour piocher une carte ?`, { op: 'rmCtrAsk', id: c.id }, c.key);
+      }],
+      // Orcrist, Goblin-cleaver : « Create a Treasure token for each creature you control of that type »
+      [/^create a treasure token for each creature you control of (?:that|the chosen) type$/, () => {
+        const T = it.chosenType; if (!T) return false;
+        const n = bfCards(s).filter((o) => o.ctrl === ctrl && isCreature(s.db, o) && new RegExp('\\b' + T + '\\b', 'i').test(String(info(s.db, o).type || ''))).length;
+        if (!n) { L(s, ctrl, `Aucune créature « ${T} » sous ton contrôle : aucun trésor.`, [], 'sys'); return; }
+        makeTokens(s, ctrl, Object.assign({ key: 'tok:named:treasure' }, NAMED_TOKENS.treasure), n, false);
+        L(s, ctrl, `${n} jeton(s) Trésor créé(s) (${T}).`, []);
       }],
       [/^prevent all combat damage that would be dealt this turn$/, () => { s.fog = s.turn.n; L(s, ctrl, '🛡 Les blessures de combat de ce tour seront prévenues.', [], 'sys'); }],
       // Bouclier d'encre : prévention des blessures de combat dirigées vers un joueur
@@ -11115,6 +11132,12 @@
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !((x.leaves && zoneOf(s, x.src) !== 'battlefield') || (x.lose && (!s.cards[x.src] || zoneOf(s, x.src) !== 'battlefield' || s.cards[x.src].ctrl !== x.by))));
       if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
     for (const c of bfCards(s)) if (c.txtBy && zoneOf(s, c.txtBy) !== 'battlefield') { c.txtKey = null; c.txtBy = null; L(s, c.ctrl, `§0 retrouve sa boîte de texte.`, [c.key]); }
+    // Oubliette : « target creature phases out until CARDNAME leaves the battlefield » — retour (engagé) au départ de la source
+    for (const q of s.order) for (const id of (s.players[q].zones.battlefield || [])) { const c = s.cards[id]; if (!c || !c.phased || !c.phaseHold || zoneOf(s, c.phaseHold) === 'battlefield') continue;
+      c.phased = false; c.phaseHold = null;
+      if (c.phaseTap) { c.tapped = true; c.phaseTap = false; }
+      L(s, c.ctrl, `§0 revient en phase${c.tapped ? ', engagée' : ''}.`, [c.key], 'sys');
+    }
     if (s.pendAR && s.pendAR.length) { const keep = []; for (const x of s.pendAR) { if ((s.choices || []).length > x.n0) keep.push(x); else if (s.cards[x.id]) fire(s, 'F:AbilityResolves', { card: s.cards[x.id], pid: x.pid, last: x.last }); } s.pendAR = keep; }
     if (s.ctrBatch || s.ctrBatchP) { const b = s.ctrBatch || {}, bp = s.ctrBatchP || {}; s.ctrBatch = null; s.ctrBatchP = null; for (const q of new Set(Object.keys(b).concat(Object.keys(bp)))) fire(s, 'F:CounterPlayerAddedAll', { pid: q, ids: b[q] || [], pids: bp[q] || [] }); }
     s.resCtrl = null; s.resTrig = null; s.resSrc = null;
@@ -11489,7 +11512,7 @@
     // Protection de Teferi : fin au début du tour suivant du joueur ; ses permanents reviennent (phasing)
     const np = s.players[next];
     if (np.lifeLock || np.protAll) { np.lifeLock = null; np.protAll = false; L(s, next, `La protection de ${pn(s, next)} prend fin.`, [], 'sys'); }
-    const back = np.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].phased);
+    const back = np.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].phased && !s.cards[id].phaseHold);
     if (back.length) { for (const id of back) s.cards[id].phased = false; L(s, next, `${back.length} permanent(s) de ${pn(s, next)} reviennent (phasing).`, [], 'sys'); }
     enter(s, 'untap');
   }

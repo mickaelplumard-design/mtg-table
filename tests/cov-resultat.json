@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2913,
+  "okInDecks": 2914,
   "pct": 99.4,
   "uniq": 1609,
-  "uniqOk": 1592,
-  "pctUniq": 98.9,
-  "issues": 29
+  "uniqOk": 1593,
+  "pctUniq": 99,
+  "issues": 27
  },
  "list": [
   {
@@ -128,20 +128,6 @@
    "cards": "Gogo, Master of Mimicry",
    "nCards": 1,
    "ex": "M [capacité] this ability can't be copied and X can't be 0"
-  },
-  {
-   "k": "M [déclencheur] target creature phases out until CARDNAME leaves the battlefield",
-   "decks": 1,
-   "cards": "Oubliette",
-   "nCards": 1,
-   "ex": "M [déclencheur] target creature phases out until CARDNAME leaves the battlefield"
-  },
-  {
-   "k": "M [déclencheur] tap that creature as it phases in this way",
-   "decks": 1,
-   "cards": "Oubliette",
-   "nCards": 1,
-   "ex": "M [déclencheur] tap that creature as it phases in this way"
   },
   {
    "k": "O Enchanted permanent is a Vehicle artifact with crew N and it loses all other card types.",

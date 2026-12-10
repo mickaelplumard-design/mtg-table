@@ -156,19 +156,6 @@
   ]
  },
  {
-  "key": "c753e9e3-9374-4e3c-8622-94576a8c1da3",
-  "name": "Oubliette",
-  "decks": 1,
-  "deckNames": [
-   "?"
-  ],
-  "forge": true,
-  "bad": [
-   "M [déclencheur] target creature phases out until CARDNAME leaves the battlefield",
-   "M [déclencheur] tap that creature as it phases in this way"
-  ]
- },
- {
   "key": "1e1a787a-2294-472d-908d-d4d72821a7cc",
   "name": "Panoptic Projektor",
   "decks": 1,

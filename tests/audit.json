@@ -2,12 +2,12 @@
  "res": {
   "decks": 39,
   "cardsInDecks": 2932,
-  "okInDecks": 2913,
+  "okInDecks": 2914,
   "pct": 99.4,
   "uniq": 1609,
-  "uniqOk": 1592,
-  "pctUniq": 98.9,
-  "issues": 29
+  "uniqOk": 1593,
+  "pctUniq": 99,
+  "issues": 27
  },
  "decks": [
   {
@@ -209,16 +209,7 @@
   {
    "commander": "Liesa",
    "cards": 70,
-   "probs": [
-    {
-     "name": "Oubliette",
-     "n": 1,
-     "bad": [
-      "M [déclencheur] target creature phases out until CARDNAME leaves the battlefield",
-      "M [déclencheur] tap that creature as it phases in this way"
-     ]
-    }
-   ]
+   "probs": []
   },
   {
    "commander": "Galea, Kindler of Hope",

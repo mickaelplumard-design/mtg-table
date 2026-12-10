@@ -7445,5 +7445,43 @@ t('Ingenious Prodigy : non → ni marqueur retiré ni pioche', () => {
   return true;
 });
 
+
+// Orcrist, Goblin-cleaver : choix du type puis un trésor par créature de ce type
+t('Orcrist : un jeton Trésor par créature du type choisi', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const orc = H.add(s, 'A', k('Orcrist, Goblin-cleaver'), 'battlefield');
+  H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  H.add(s, 'A', k('Elvish Mystic'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const tok0 = bfCardsOf(s, 'A').filter((c) => c && c.token).length;
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[orc].key, srcId: orc, targets: [] },
+    'choose a creature type. Create a Treasure token for each creature you control of that type.', s.cards[orc]);
+  const ch = (s.choices || [])[0];
+  if (!ch) return 'aucune question de type posée';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'Elf' });
+  const tok1 = bfCardsOf(s, 'A').filter((c) => c && c.token).length;
+  if (tok1 - tok0 !== 2) return 'jetons créés : ' + (tok1 - tok0) + ' au lieu de 2';
+  return true;
+});
+
+
+// Oubliette : la créature est hors phase tant que l'Oubliette est en jeu, puis revient engagée
+t('Oubliette : hors phase tant que l’enchantement reste, retour engagé ensuite', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const oub = H.add(s, 'A', k('Oubliette'), 'battlefield');
+  const cre = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[oub].key, srcId: oub, targets: [{ id: cre }] },
+    'target creature phases out until CARDNAME leaves the battlefield. Tap that creature as it phases in this way.', s.cards[oub]);
+  if (!s.cards[cre].phased) return 'la créature n’est pas hors phase';
+  s.cards[cre].tapped = false;
+  MT.State._.moveCard(s, 'A', oub, { zone: 'graveyard' }, true);
+  MT.Rules.sba(s);
+  if (s.cards[cre] && s.cards[cre].phased) return 'la créature est restée hors phase après le départ de l’Oubliette';
+  const cc = s.cards[cre] || bfCardsOf(s, 'B').find((c) => c.key === k('Grizzly Bears'));
+  if (!cc) return 'la créature a disparu';
+  if (!cc.tapped) return 'la créature n’est pas revenue engagée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
