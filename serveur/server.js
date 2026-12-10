@@ -104,7 +104,7 @@ const putDeck = db.prepare(`INSERT INTO decks (id, author, v, deleted, json, upd
   ON CONFLICT(id) DO UPDATE SET author = decks.author, v = excluded.v, deleted = excluded.deleted,
     json = excluded.json, updated_at = excluded.updated_at
   WHERE excluded.v > decks.v AND lower(trim(excluded.author)) = lower(trim(decks.author))`);
-const listDecks = db.prepare('SELECT json FROM decks ORDER BY updated_at ASC LIMIT 2000');
+const listDecks = db.prepare('SELECT json FROM decks ORDER BY updated_at DESC LIMIT 2000');
 const CODE_OK = /^[A-Z0-9]{4,8}$/;
 
 const putUser = db.prepare(`INSERT INTO users (uid, name, color, created_at, seen_at) VALUES (?, ?, ?, ?, ?)
@@ -131,6 +131,8 @@ function envoyer(res, code, obj) {
   });
   res.end(body);
 }
+// Un pourcentage mal forme (/api/saves/%) levait une URIError : le service entier s'arretait
+const codeSur = (brut) => { try { return decodeURIComponent(brut).toUpperCase().trim(); } catch (e) { return ''; } };
 const champ = (v, max) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '');
 
 // Validation stricte : le site est public, on n'écrit jamais une entrée douteuse.
@@ -144,7 +146,10 @@ function lirePartie(b, now) {
   const players = b.p.map((n) => champ(n, 30));
   if (players.some((n) => n.length < 2)) return { err: 'pseudo invalide' };
   if (new Set(players).size !== players.length) return { err: 'pseudo en double' };
-  const winner = b.w == null ? null : champ(b.w, 30);
+  // Noms qui existent deja sur Object.prototype : les accepter polluait l'agregation des stats
+  const RESERVES = new Set(['__proto__', 'constructor', 'prototype', 'tostring', 'valueof', 'hasownproperty', 'isprototypeof']);
+  if (players.some((n) => RESERVES.has(n.toLowerCase()))) return { err: 'pseudo reserve' };
+  const winner = b.w == null ? null : (champ(b.w, 30) || null);
   if (winner && !players.includes(winner)) return { err: 'vainqueur hors de la table' };
   const decks = {};
   for (const [n, d] of Object.entries(b.d && typeof b.d === 'object' ? b.d : {})) {
@@ -156,7 +161,7 @@ function lirePartie(b, now) {
 // Même forme que le client : hist[{t,p,w,d}] et pstats{nom:{g,w,l,d,vs{adv:{w,l,d}}}}
 function agreger(lignes) {
   const hist = [];
-  const pstats = {};
+  const pstats = Object.create(null); // un pseudo ne peut pas heriter de Object.prototype
   for (const g of lignes) {
     let players, decks;
     try { players = JSON.parse(g.players); decks = JSON.parse(g.decks); } catch (e) { continue; }
@@ -164,7 +169,7 @@ function agreger(lignes) {
     const w = g.winner || null;
     hist.push({ t: g.played_at, p: players, w, d: decks });
     for (const me of players) {
-      const r = pstats[me] || (pstats[me] = { g: 0, w: 0, l: 0, d: 0, vs: {} });
+      const r = pstats[me] || (pstats[me] = { g: 0, w: 0, l: 0, d: 0, vs: Object.create(null) });
       r.g++; if (!w) r.d++; else if (w === me) r.w++; else r.l++;
       for (const o of players) {
         if (o === me) continue;
@@ -208,7 +213,7 @@ function corps(req, max) {
 // Refus homogene des corps illisibles ou trop gros
 const refus = (res, e) => envoyer(res, e && e.trop ? 413 : 400, { ok: false, err: e && e.trop ? 'corps trop volumineux' : 'JSON invalide' });
 
-const serveur = http.createServer(async (req, res) => {
+const traiter = async (req, res) => {
   const url = new URL(req.url, 'http://local');
   // Derriere Cloudflare puis Caddy, X-Forwarded-For porte l'IP de l'edge : tout le monde partagerait
   // le meme quota. CF-Connecting-IP donne le vrai joueur (Caddy le transmet tel quel).
@@ -291,7 +296,7 @@ const serveur = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && url.pathname.startsWith('/api/saves/')) {
-    const code = decodeURIComponent(url.pathname.slice('/api/saves/'.length)).toUpperCase().trim();
+    const code = codeSur(url.pathname.slice('/api/saves/'.length));
     if (!CODE_OK.test(code)) return envoyer(res, 400, { ok: false, err: 'code de salle invalide' });
     const r = getSave.get(code);
     if (!r) return envoyer(res, 404, { ok: false, err: 'sauvegarde inconnue' });
@@ -308,7 +313,7 @@ const serveur = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'DELETE' && url.pathname.startsWith('/api/saves/')) {
-    const code = decodeURIComponent(url.pathname.slice('/api/saves/'.length)).toUpperCase().trim();
+    const code = codeSur(url.pathname.slice('/api/saves/'.length));
     if (!CODE_OK.test(code)) return envoyer(res, 400, { ok: false, err: 'code de salle invalide' });
     const avant = getSave.get(code);
     const actuel = biscuit(req, 'mtg_uid');
@@ -370,6 +375,14 @@ const serveur = http.createServer(async (req, res) => {
   }
 
   envoyer(res, 404, { ok: false, err: 'route inconnue' });
+};
+
+// Une promesse rejetee dans le handler arretait tout le service (node 26) : on repond 500 et on continue
+const serveur = http.createServer((req, res) => {
+  traiter(req, res).catch((e) => {
+    console.error('[mtg-api] requete en echec :', e && e.message);
+    try { if (!res.headersSent) envoyer(res, 500, { ok: false, err: 'erreur interne' }); else res.end(); } catch (x) { /* socket deja fermee */ }
+  });
 });
 
 serveur.listen(PORT, '127.0.0.1', () => console.log(`[mtg-api] http://127.0.0.1:${PORT} — base ${DB_FILE}`));

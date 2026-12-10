@@ -16,7 +16,7 @@
     let r;
     // Coupure réseau passagère (fréquent sur téléphone) : une seconde tentative avant d'abandonner
     try { r = await fetch(url, opts); } catch (e) { if (retried) throw e; await sleep(1000); return sf(url, opts, true); }
-    if (r.status === 429) { await sleep(1000); return sf(url, opts); }
+    if (r.status === 429) { if (retried) throw new Error('Scryfall saturé, réessaie plus tard'); await sleep(1500); return sf(url, opts, true); }
     return r.json();
   }
 
@@ -282,7 +282,7 @@
       const parts = d.faces ? d.faces.map((f) => f.name) : (/ \/\/ /.test(d.name || '') ? d.name.split(' // ') : []);
       for (const part of parts) { const np = norm(part); if (np && !byName.has(np)) byName.set(np, d.key); }
     }
-    saveCache(cache);
+    // Le cache est enregistre plus bas, après addForge : les scripts Forge doivent y entrer
     // Assemblage
     const cards = [];
     const db = {};
@@ -294,6 +294,7 @@
       if (ex) ex.n += e.n; else cards.push({ key, n: e.n, cmd: e.cmd });
     }
     try { await addForge(db, progress); } catch (e) { /* sans scripts Forge : le moteur lit le texte Oracle */ }
+    saveCache(cache); // après addForge : les scripts récupérés sont dans cache.db, donc persistés
     return { cards, db, missing };
   }
 

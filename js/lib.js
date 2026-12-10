@@ -121,7 +121,7 @@
     const changed = [];
     for (const d of list || []) {
       if (!d || typeof d.id !== 'string' || typeof d.v !== 'number') continue;
-      if (!d.deleted && (!Array.isArray(d.cards) || typeof d.db !== 'object')) continue;
+      if (!d.deleted && (!Array.isArray(d.cards) || !d.db || typeof d.db !== 'object')) continue;
       const i = decks.findIndex((x) => x.id === d.id);
       if (!trusted && i >= 0) {
         const o = decks[i];

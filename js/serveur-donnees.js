@@ -16,7 +16,10 @@
     if (absent) return null;
     try {
       const r = await fetch('/api' + chemin, Object.assign({ cache: 'no-store' }, opts || {}));
-      if (r.status === 404) { absent = true; return null; }
+      // Un 404 ne veut pas dire « API absente » : /api/saves/CODE répond 404 quand la sauvegarde
+      // a été oubliée. Seule une panne réseau ou une 5xx coupe l'appel serveur pour la session.
+      if (r.status === 404) return null;
+      if (r.status >= 500) { absent = true; return null; }
       if (!r.ok) return null;
       return await r.json();
     } catch (e) { return null; }        // hors ligne : on garde son stockage local
@@ -42,6 +45,7 @@
     if (absent || !code) return;
     etats.delete(code);
     liste = liste.filter((x) => x.code !== code);
+    clearTimeout(minuterie); // un envoi déjà programmé recreerait la sauvegarde qu'on supprime
     appeler('/saves/' + encodeURIComponent(code), { method: 'DELETE' });
   }
 

@@ -181,6 +181,24 @@ test('refuse une couleur qui n’en est pas une', async () => {
   assert.equal(r.status, 400);
 });
 
+test('une URI mal formée sur les sauvegardes ne tue pas le service', async () => {
+  const http = require('node:http');
+  const code = await new Promise((res) => {
+    const r = http.request({ host: '127.0.0.1', port: PORT, path: '/api/saves/%', method: 'GET' }, (rep) => { rep.resume(); res(rep.statusCode); });
+    r.on('error', () => res(0)); r.end();
+  });
+  assert.equal(code, 400);
+  assert.equal((await fetch(U + '/api/health')).status, 200, 'le service répond encore');
+});
+
+test('un pseudo réservé est refusé sans casser les statistiques', async () => {
+  const r = await post({ ...partie, key: 'PROTO:1:1', p: ['__proto__', 'Micka'] });
+  assert.equal(r.status, 400);
+  const s = await fetch(U + '/api/stats?days=7');
+  assert.equal(s.status, 200);
+  assert.equal((await s.json()).ok, true);
+});
+
 test('bibliothèque : la version récente gagne et l’auteur d’un deck ne change pas', async () => {
   const deck = (v, author, extra) => ({ id: 'LIB1', v, author, name: 'Ayula', cards: [{ key: 'k1', n: 1 }], db: {}, ...(extra || {}) });
   const lire = async () => (await (await fetch(U + '/api/decks')).json()).decks.find((d) => d.id === 'LIB1');

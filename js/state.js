@@ -711,7 +711,7 @@
         const before = t.cmdDmg[from] || 0;
         t.cmdDmg[from] = Math.max(0, before + a.d);
         if (cc) { t.cmdBy = t.cmdBy || {}; t.cmdBy[cc.id] = Math.max(0, (t.cmdBy[cc.id] || 0) + a.d); }
-        if (t.cmdDmg[from] !== before) t.life -= a.d;
+        if (t.cmdDmg[from] !== before) t.life -= (t.cmdDmg[from] - before); // delta réellement appliqué (borné à 0)
         log(s, pid, cc ? `Blessures de commandant de §0 sur ${t.name} : ${t.cmdBy[cc.id]}/21 (PV : ${t.life}).` : `Blessures de commandant de ${pn(s, from)} sur ${t.name} : ${t.cmdDmg[from]} (PV : ${t.life}).`, cc ? [cc.key] : [], 'life');
         break;
       }
@@ -846,6 +846,10 @@
         else if (v && typeof v === 'object') walk(v);
       }
     };
+    // La clé du dictionnaire doit suivre le renommage, sinon s.players[to] reste vide et viewFor plante
+    const joueur = s.players[from];
+    delete s.players[from];
+    s.players[to] = joueur;
     walk(s);
     return true;
   }
