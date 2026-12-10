@@ -442,6 +442,7 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Quitter** : plus de boîte de dialogue native (`confirm`, que certains navigateurs bloquent → le clic ne faisait rien). Confirmation en deux temps dans le bouton (« Confirmer ? »), puis sortie garantie : pair fermé, URL nettoyée, retour à l'accueil.
 - Couleur : la mention **(admin)** est ignorée — « Micka (admin) » et « Micka » partagent une seule entrée, et **l'accent choisi fait foi** pour son propre pseudo (un bleu d'ancienne session ne revient plus).
 - Couleur : dans les listes (parties en cours, parties sauvegardées), la couleur **mémorisée du pseudo** passe avant celle annoncée par la salle — les anciennes salles créées en bleu ne repeignent plus ton nom.
+- Bulle **Troll à deux têtes** : sens interdit 🚫 ajouté, comme le bouton Lancer désactivé.
 - Sélecteur de joueur local : plus de **pointillés ambre** autour des bulles Micka / Micka (2) et même hauteur qu'« Retirer le 2ᵉ joueur » (34 px vérifiés dans les deux cas) — `.solo-seat` n'a plus ni bordure ni padding.
 - « Parties en cours » : le mot **Salon** (majuscule, couleur neutre) — « tour N » reste en ambre ; bulle de survol des stats sans tiret cadratin (« Micka 2 victoires · 7 défaites »).
 - Salon : onglets Créer / Rejoindre et lignes de statistiques lisent **une seule variable `--row-h` (40 px)** — même hauteur garantie, vérifiée en Chrome sur la page réelle (`tab.width/height` = `li` = 40).
