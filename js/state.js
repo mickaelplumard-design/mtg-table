@@ -567,6 +567,11 @@
     const who = p.name;
     const c = a.id ? s.cards[a.id] : null;
     switch (a.type) {
+      case 'forceStep': {
+        // Correction manuelle : on saute à l'étape demandée (bandeau des phases, clic sur un nom d'étape)
+        if (MT.Rules && MT.Rules._forceStep) MT.Rules._forceStep(s, String(a.step || ''));
+        break;
+      }
       case 'setDeck': {
         p.deck = { id: a.id || null, name: a.name, author: a.author || '', cards: a.cards };
         for (const k in a.db) s.db[k] = a.db[k];
@@ -803,6 +808,20 @@
     return v;
   }
 
-  MT.State = { create, addPlayer, addSpectator, removeSpectator, apply, viewFor, ZONES, deckProblems, mullCost };
+  // Reprise d'un siège par un autre appareil : on renomme l'identifiant du joueur partout dans l'état
+  // (ordre, cartes, tour, priorité, combat, pile…). Les identifiants sont uniques, le remplacement est sûr.
+  function replacePid(s, from, to) {
+    if (!s || !from || !to || from === to || !s.players[from] || s.players[to]) return false;
+    const walk = (o) => {
+      for (const k of Object.keys(o)) {
+        const v = o[k];
+        if (v === from) o[k] = to;
+        else if (v && typeof v === 'object') walk(v);
+      }
+    };
+    walk(s);
+    return true;
+  }
+  MT.State = { create, addPlayer, addSpectator, removeSpectator, apply, viewFor, replacePid, ZONES, deckProblems, mullCost };
   MT.State._ = { log, pn, locate, moveCard, placeCard, draw, newCard, autoPlace, shuffleLib, cardName, fanAttached };
 })();

@@ -12875,7 +12875,11 @@
     }
     return null;
   }
-  MT.Rules = { cmdrIdentity, shouldAutoPass, fire, match, fx, tgtCands,
+  // Saut d'étape manuel (correction) : on entre dans l'étape demandée comme le ferait le moteur.
+  function forceStep(s, step) { if (!s || !s.turn || STEPS.indexOf(step) < 0) return false; enter(s, step); return true; }
+
+  MT.Rules = {
+    _forceStep: forceStep, cmdrIdentity, shouldAutoPass, fire, match, fx, tgtCands,
     // Couleurs proposées pour une capacité « Add one mana of any color… » : jamais les cinq quand le texte
     // parle de l'identité du commandant (Tour de commandant), même si le commandant est déjà en jeu.
     manaColors: (s, pid, effect) => {

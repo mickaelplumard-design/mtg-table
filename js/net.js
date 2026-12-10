@@ -113,6 +113,18 @@
       maybeAnnounce(false);
     }
     const Lib = MT.Lib;
+    // Même personne, autre appareil : si mon pseudo correspond à un siège de la partie reprise, je le reprends
+    // (les identifiants sont réécrits partout dans l'état, sinon tout désignerait l'ancien appareil).
+    (function takeOver() {
+      try {
+        if (!opts.name || state.players[opts.pid]) return;
+        const kk = (n) => String(n || '').toLowerCase().replace(/\s*\(admin\)\s*$/i, '').replace(/\s+/g, ' ').trim();
+        const want = kk(opts.name);
+        if (!want) return;
+        const seat = state.order.find((q) => kk((state.players[q] || {}).name) === want);
+        if (seat && S.replacePid) S.replacePid(state, seat, opts.pid);
+      } catch (e) { /* ignore */ }
+    })();
     function sendDecks(conn, list) { for (const d of list) try { conn.send({ t: 'libDecks', decks: [d] }); } catch (e) { /* ignore */ } }
     function onConn(conn) {
       conn.on('data', (msg) => {
@@ -125,7 +137,6 @@
         }
         if (msg.t === 'hello') {
           if (Lib) try { conn.send({ t: 'libIdx', idx: Lib.index() }); } catch (e) { /* ignore */ }
-          const pid = String(msg.pid).slice(0, 40);
           if (msg.spectator) { // spectateur : reçoit la partie sans y jouer (mains cachées)
             const sk = 'spec:' + pid;
             const old = conns.get(sk);
@@ -138,11 +149,22 @@
           }
           touch();
           if (state.phase === 'lobby' && state.order.length >= (state.mode === 'multi' ? 4 : 2)) { conn.send({ t: 'error', msg: state.mode === 'multi' ? 'La partie est pleine (4 joueurs maximum en Multi).' : 'Salle complète : le format Duel se joue à 2 (choisis Multi pour jouer à 3 ou 4).' }); return; }
-          if (!S.addPlayer(state, pid, String(msg.name || 'Joueur').slice(0, 30), msg.color)) { conn.send({ t: 'error', msg: 'La partie est pleine.' }); return; }
+          // Même personne (même nom, la mention (admin) ne compte pas) : elle retrouve son siège au lieu
+          // d'en créer un second — c'est le même joueur qui se connecte depuis un autre appareil.
+          const nm = String(msg.name || 'Joueur').slice(0, 30);
+          const kk = (n) => String(n || '').toLowerCase().replace(/\s*\(admin\)\s*$/i, '').replace(/\s+/g, ' ').trim();
+          const want = kk(nm);
+          let pid = String(msg.pid).slice(0, 40);
+          if (want) {
+            const seat = state.order.find((q) => q !== pid && !(state.players[q] || {}).local && kk((state.players[q] || {}).name) === want);
+            if (seat) pid = seat;
+          }
+          if (!S.addPlayer(state, pid, nm, msg.color)) { conn.send({ t: 'error', msg: 'La partie est pleine.' }); return; }
           const old = conns.get(pid);
           if (old && old.conn !== conn) try { old.conn.close(); } catch (e) { /* ignore */ }
           conns.set(pid, { conn, sent: new Set() });
           conn.pid = pid;
+          try { conn.send({ t: 'pid', pid }); } catch (e) { /* le client garde son identifiant */ }
           broadcast();
         } else if (msg.t === 'action' && conn.pid && !conn.spec) {
           touch();
@@ -229,6 +251,7 @@
           for (const d of MT.Lib.missingFor(msg.idx)) try { conn.send({ t: 'libDecks', decks: [d] }); } catch (e) { /* ignore */ }
         } else if (msg.t === 'libDecks' && MT.Lib) MT.Lib.merge(msg.decks);
         else if (msg.t === 'error') { opts.onStatus(msg.msg, 'err'); }
+        else if (msg.t === 'pid' && msg.pid && msg.pid !== opts.pid) { opts.pid = msg.pid; if (opts.onPid) opts.onPid(msg.pid); }
       });
       conn.on('close', () => { if (!closed) { opts.onStatus('Connexion perdue, reconnexion…', 'warn'); setTimeout(connect, Math.min(8000, 1000 * ++retry)); } });
     }

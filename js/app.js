@@ -468,7 +468,8 @@
     if (net) { try { if (net.close) net.close(); } catch (e) { /* ignore */ } net = null; V = null; }
     clearInterval(roomsTimer);
     status(spectator ? 'Connexion en spectateur…' : 'Connexion à la partie…', 'warn');
-    net = MT.Net.join({ code, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', spectator, onState, onStatus: status });
+    net = MT.Net.join({ code, pid: PID, name, color: colorMemo(name) || LS.get('mt.accent', '') || '', spectator, onState, onStatus: status,
+      onPid: (pid) => setPid(pid) }); // même personne : l'hôte me rend mon siège, j'adopte son identifiant
     if (!spectator) LS.set('mt.lastroom', { code, role: 'guest' });
   }
   $('#joinBtn').onclick = () => joinRoom($('#codeInput').value, false);
@@ -1795,7 +1796,24 @@
     const viewable = (pid) => loc.includes(pid) && pid !== PID;
     hud.innerHTML = list.map((pid) => `<div class="hudP ${pid === main ? 'mine' : ''}${V.turn && V.turn.pid === pid ? ' act' : ''}${viewable(pid) ? ' canview' : ''}" data-hud="${pid}" style="--pc:${V.players[pid].color}">${headHTML(pid, pid === main)}</div>`).join('');
     Object.keys(keep).forEach((pid) => { const w = hud.querySelector(`.hudP[data-hud="${pid}"] .hwrap`); if (w) w.scrollLeft = keep[pid]; });
+    // Posé en direct (la délégation rate parfois l'appui sur iPhone) : un clic sur la bulle montre la vue
+    // de ce siège, sauf s'il tombe sur une commande de la bulle.
+    hud.querySelectorAll('.hudP.canview').forEach((el) => {
+      el.onclick = (ev) => {
+        if (ev.target.closest('button, a, input, select, [data-life], [data-pc], [data-pcadd], [data-open], [data-cmdc], .ctr')) return;
+        soloSwitch(el.dataset.hud);
+      };
+    });
   }
+  // Cliquer un nom de phase ou d'étape dans le bandeau saute à cette étape (correction manuelle du tour).
+  { const tbEl = $('#topbar'); if (tbEl) tbEl.addEventListener('click', (e) => {
+      const st = e.target.closest('[data-step]'); if (!st) return;
+      if (!V || V.phase !== 'game' || !V.turn || V.turn.step === 'mulligan' || !st.dataset.step) return;
+      e.preventDefault(); e.stopPropagation();
+      const loc = (net && net.localPids) ? net.localPids() : [];
+      if (V.turn.pid !== PID && !loc.includes(V.turn.pid)) { toast('C’est à ' + ((V.players[V.turn.pid] || {}).name || '?') + ' de changer de phase.'); return; }
+      act({ type: 'forceStep', step: st.dataset.step });
+    }); }
   // Changer de vue en cliquant la bulle nom/PV : uniquement en mode deux joueurs sur un seul écran,
   // et seulement si le clic ne tombe pas sur une commande (points de vie, marqueurs, main révélée…).
   { const hudEl = $('#hud'); if (hudEl) hudEl.addEventListener('click', (e) => {
@@ -1857,7 +1875,7 @@
       ${canActNow ? `<button class="ghost${isArmed('abandon') ? ' arm' : ''}" data-top="gAbandon" title="Abandonner la partie">${armLabel('abandon', 'Abandonner')}</button>` : ''}
       ${(isHost() || V.winner) ? `<button class="ghost${isArmed('lobby') ? ' arm' : ''}" data-top="gLobby" title="Retourner au salon">${armLabel('lobby', 'Retour au salon')}</button>` : ''}
       <button class="ghost quit-ghost${isArmed('quit') ? ' arm' : ''}" data-top="gQuit" title="Quitter la partie">${armLabel('quit', 'Quitter')}</button>
-      <span class="top-icons"><button data-top="more" title="Plus d'options">⚙</button><button data-top="help" title="Aide et raccourcis">?</button></span></span></span>`;
+      <span class="top-icons"><button data-top="more" title="Plus d'options">⚙</button></span></span></span>`;
     void myTurn;
     const order = V.order;
     // Spectateur : un joueur en bas (avec sa main), les autres en haut ; « Changer de vue » fait tourner
@@ -1877,11 +1895,11 @@
     }
     $('#handBar').dataset.zone = 'hand'; $('#handBar').dataset.pid = PID;
     if (!spec) $('#handBar').innerHTML = m ? `<div class="tools">
-        <button class="small" data-top="token">Jeton</button>
+        <button class="small" data-top="xxx">XXX</button>
         ${V.strict === false ? '<button class="small" data-top="untap" title="Dégage tous tes permanents (manuel)">Dégager tout</button>' : '<button class="small" data-top="undo" title="Annuler ta dernière action (Ctrl+Z)">↶ Annuler</button>'}
-        <button class="small ${m.handRevealed ? 'primary' : ''}" data-top="reveal">${m.handRevealed ? 'Cacher main' : 'Révéler main'}</button>
         <button class="small" data-top="sortHand" title="Trier ta main : terrains à gauche, puis par coût">🃏 Trier la main</button>
-        <button class="small" data-top="sortBf" title="Ranger ton plateau : créatures en haut, autres au milieu, terrains en bas">🧹 Trier le plateau</button>
+        <button class="small" data-top="sortBf" title="Ranger ton plateau : créatures en haut, autres au milieu, terrains en bas">🧹 Trier le board</button>
+        <button class="small" data-top="nextStep" title="Passer à l'étape suivante">▶ Suivant</button>
       </div><div id="handCards">${m.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}${altHTML()}</div>` : '';
     const gs = $('#gameStatus'); gs.textContent = lastStatus[0]; gs.className = 'status ' + lastStatus[1];
     const pm = $('#pmode'); if (pm) pm.value = (m && m.pmode) || 'auto';
@@ -2574,9 +2592,10 @@
     const chips = TURN_PHASES.map((P) => {
       const on = P.steps.some(([k]) => k === cur);
       const subs = (on && P.steps.length > 1)
-        ? `<span class="subs">${P.steps.map(([k, lab]) => `<span class="st${k === cur ? ' on' : ''}">${lab}</span>`).join('')}</span>`
+        ? `<span class="subs">${P.steps.map(([k, lab]) => `<span class="st${k === cur ? ' on' : ''}" data-step="${k}" title="Aller à ${lab}">${lab}</span>`).join('')}</span>`
         : '';
-      return `<span class="ph${on ? ' on' : ''}">${P.label}${subs}</span>`;
+      // Chaque nom de phase (et d'étape) permet de sauter à cette étape : correction manuelle d'un tour
+      return `<span class="ph${on ? ' on' : ''}" data-step="${P.steps[0][0]}" title="Aller à ${P.label}">${P.label}${subs}</span>`;
     }).join('');
     return `<span class="phases">${chips}</span><span class="brk"></span>`;
   }
@@ -3243,7 +3262,11 @@
   function touchTap(d, e) {
     const zone = d.from && d.from.dataset.zone;
     if (touchActs() || !['hand', 'battlefield', 'altplay'].includes(zone)) return false;
-    openTouchZoom(d.el, e.clientX, e.clientY, V.cards[d.id] && (V.cards[d.id].ctrl === PID || V.cards[d.id].owner === PID));
+    // Toucher = ce que fait le clic gauche sur ordinateur ; l'agrandissement de la carte reste à l'appui long.
+    const id = d.id, from = d.from;
+    if (zone === 'hand') tryCast(id);
+    else if (zone === 'altplay') playAlt(id);
+    else clickCard(id, from, { clientX: e.clientX, clientY: e.clientY });
     return true;
   }
   zoomBar.addEventListener('click', (e) => {
@@ -3255,7 +3278,20 @@
     else clickCard(id, from, { clientX: lpX, clientY: lpY });
   });
   document.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch' || !LS.get('mt.zoom', true)) return;
+    if (e.pointerType !== 'touch') return;
+    // Appui long sur une zone vide du plateau : le menu du clic droit (créer un jeton, correction manuelle…)
+    const empty = !e.target.closest('.card[data-id]') && e.target.closest('[data-zone], .board, #myBoard, #opponents, #table');
+    if (empty) {
+      clearTimeout(lpT);
+      const ex = e.clientX, ey = e.clientY, el = e.target;
+      lpT = setTimeout(() => {
+        lpT = null;
+        if (drag && drag.moved) return;
+        if (el.isConnected) el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: ex, clientY: ey }));
+      }, 450);
+      return;
+    }
+    if (!LS.get('mt.zoom', true)) return;
     const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg]');
     if (!card || card.closest('#zoom')) return;
     const x = e.clientX, y = e.clientY; lpX = x; lpY = y; clearTimeout(lpT);
@@ -3651,6 +3687,8 @@
       case 'next': if (confirm('Terminer le tour tout de suite ?')) act({ type: 'forceEnd' }); break;
       case 'pass': primaryAction(); break;
       case 'skipTurn': act({ type: 'skipTurn' }); break;
+      case 'xxx': toast('Bouton à définir.'); break;
+      case 'nextStep': primaryAction(); break;
       case 'keep': startKeep(); break;
       case 'confirmAttack': act({ type: 'confirmAttack' }); break;
       case 'confirmBlock': selBlocker = null; act({ type: 'confirmBlock' }); break;
