@@ -1107,10 +1107,13 @@
     $('#roomCode').textContent = net.code;
     const locals = (() => { try { return soloOn() ? net.localPids() : []; } catch (e) { return []; } })();
     const extraSeat = locals.length > 1 ? locals[locals.length - 1] : null;
+    const viewSeat = (() => { try { return (net && net.viewPid) || PID; } catch (e) { return PID; } })();
     $('#playerList').innerHTML = V.order.map((pid) => {
       const p = V.players[pid];
       const local = locals.includes(pid); // un siège que je joue depuis cet appareil
-      return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}${local ? ' local' : ''}"${local ? ` data-seat="${esc(pid)}"` : ''}>
+      // Siège en cours : sa cellule prend sa couleur (et pas celle du salon) — c'est celle qu'on révise
+      const on = local && pid === viewSeat;
+      return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}${local ? ' local' : ''}${on ? ' on' : ''}"${local ? ` data-seat="${esc(pid)}" style="--seat:${esc(p.color || '')}"` : ''}>
         <span class="grow"><b${pid === PID ? '' : ` style="color:${esc(p.color || 'inherit')}"`}>${esc(p.name)}</b>${pid === V.order[0] ? ' <span class="muted">(hôte)</span>' : ''}</span>
 
         ${p.deck ? (() => {
@@ -1589,8 +1592,18 @@
   let XART = LS.get('mt.artCloud', {}) || {};
   const artCloud = (key) => (key && XART[key]) || null;
   // Pastilles de deck du même commandant : elles suivent tout de suite le nouveau choix
+  // Illustration de base d'une carte, prise dans la bibliothèque : sert quand on revient au choix par défaut
+  function baseDeckArt(key) {
+    try {
+      for (const dk of (MT.Lib && MT.Lib.all ? MT.Lib.all() : [])) { const e = dk && dk.db && dk.db[key]; if (e && e.img) return e.img; }
+    } catch (e) { /* bibliothèque pas prête */ }
+    return '';
+  }
   function refreshDeckArt(key, img, avant) {
     if (!key) return;
+    // « Illustration par défaut » : on remet celle de la carte, jamais la pastille vide (le 🃏 du repli)
+    const cible = img || baseDeckArt(key) || '';
+    if (!cible) return;
     // Partout ailleurs la pastille ne porte que l'illustration (salles ouvertes, aperçus) : on la retrouve
     // par son ancienne adresse.
     if (avant && img) {
@@ -1602,12 +1615,11 @@
     }
     // Les pastilles portent la clé de leur commandant : pas besoin de retrouver le deck dans la bibliothèque
     // (les decks annoncés sans fiche locale n'y sont pas forcément).
-    const btns = [...document.querySelectorAll('.dcmd')].filter((b) => b.dataset.cmdkey === key);
+    const btns = [...document.querySelectorAll('[data-cmdkey]')].filter((b) => b.dataset.cmdkey === key);
     for (const b of btns) {
-      if (!img) { b.classList.add('none'); b.innerHTML = '🃏'; continue; }
       b.classList.remove('none');
       const im = b.querySelector('img');
-      if (im) im.src = img; else b.innerHTML = `<img src="${esc(img)}" alt="" loading="lazy">`;
+      if (im) im.src = cible; else b.innerHTML = `<img src="${esc(cible)}" alt="" loading="lazy">`;
     }
   }
   function pushArt(key, img, imgBack) {

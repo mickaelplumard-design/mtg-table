@@ -425,6 +425,10 @@ button.disabled { opacity: .55; }
 .solo-box { margin: 8px 0; padding: 6px 8px; border: 0; border-radius: 8px; }
 /* Ligne d'un siège que je joue : on clique la ligne pour prendre ce joueur (plus de bulles de choix) */
 #playerList li[data-seat] { cursor: pointer; }
+/* Siège que je joue en ce moment : la cellule prend la couleur de ce joueur, pas celle du salon */
+#playerList li.local.on { background: color-mix(in srgb, var(--seat, var(--accent)) 16%, transparent); border: 1px solid color-mix(in srgb, var(--seat, var(--accent)) 55%, transparent); border-radius: 6px; }
+#playerList li.local.on .grow b { color: var(--seat, var(--accent)); }
+#playerList li.local.on .grow .muted { color: color-mix(in srgb, var(--seat, var(--accent)) 65%, transparent); }
 #playerList li[data-seat]:hover { background: #ffffff0a; }
 #playerList li .del { flex: none; width: 32px; min-width: 32px; padding: 0; font-size: 17px; line-height: 1; }
 /* Bandeau de salle sur téléphone : nom du site, version, bug et Quitter sur une seule ligne */

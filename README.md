@@ -745,3 +745,5 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Joueur 2 / 3 / 4** : l'ajout d'un joueur joué sur cet appareil propose maintenant les couleurs encore libres (pastilles) et le nomme « Joueur 2 », « Joueur 3 »… au lieu de « Micka (2) » ; la couleur choisie est annoncée avec la salle.
 - **Salles et parties en direct** : le flux d'annonces ntfy est lu en continu (SSE) — une salle créée ou une partie lancée apparaît sans appuyer sur « Actualiser » ; le sondage ne reste qu'en secours (90 s).
 - **Pastilles des salles ouvertes** : elles suivent aussi le changement d'illustration (retrouvées par leur ancienne adresse d'image).
+- **Pastille jamais vide** : revenir à l'illustration par défaut remet celle de la carte au lieu de laisser la vignette en 🃏, et toutes les pastilles du même commandant (blocs Jouer, Bibliothèque, salles) suivent.
+- **Couleur du siège joué** : dans « jouer », la cellule du joueur sélectionné prend la couleur de ce joueur (variable `--seat`), et non plus l'accent du salon.
