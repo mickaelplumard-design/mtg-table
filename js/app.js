@@ -1631,13 +1631,15 @@
   let artKeyByImg = null;
   function keyOfArt(img) {
     if (!img) return '';
-    if (!artKeyByImg) {
+    // l'adresse d'une même illustration varie par son paramètre de version (?1783912112) : on compare le chemin
+    const sansVersion = (u) => String(u || '').split('?')[0];
+    if (!artKeyByImg || !artKeyByImg.size) {
       artKeyByImg = new Map();
-      const add = (k, e) => { if (!e) return; for (const u of [e.img, e.imgSmall, e.imgBack]) if (u && !artKeyByImg.has(u)) artKeyByImg.set(u, k); };
+      const add = (k, e) => { if (!e) return; for (const u of [e.img, e.imgSmall, e.imgBack]) { const p = sansVersion(u); if (p && !artKeyByImg.has(p)) artKeyByImg.set(p, k); } };
       for (const dk of (MT.Lib && MT.Lib.all ? MT.Lib.all() : [])) { const b = dk && dk.db; if (!b) continue; for (const k in b) add(k, b[k]); }
       for (const k in XDB) add(k, XDB[k]);
     }
-    return artKeyByImg.get(img) || '';
+    return artKeyByImg.get(sansVersion(img)) || '';
   }
   function artResolue(k, i) {
     const cl = k && artCloud(k); if (cl && cl.img) return cl.img;
