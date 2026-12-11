@@ -429,6 +429,8 @@ button.disabled { opacity: .55; }
 #playerList li.local.on { background: color-mix(in srgb, var(--seat, var(--accent)) 16%, transparent); border: 1px solid color-mix(in srgb, var(--seat, var(--accent)) 55%, transparent); border-radius: 6px; }
 #playerList li.local.on .grow b { color: var(--seat, var(--accent)); }
 #playerList li.local.on .grow .muted { color: color-mix(in srgb, var(--seat, var(--accent)) 65%, transparent); }
+/* « pas encore de deck », « pas de commandant »… : les textes du siège prennent aussi sa couleur */
+#playerList li[data-seat] > .muted, #playerList li[data-seat] .pinfo { color: color-mix(in srgb, var(--seat, var(--accent)) 70%, transparent); }
 #playerList li[data-seat]:hover { background: #ffffff0a; }
 #playerList li .del { flex: none; width: 32px; min-width: 32px; padding: 0; font-size: 17px; line-height: 1; }
 /* Bandeau de salle sur téléphone : nom du site, version, bug et Quitter sur une seule ligne */
