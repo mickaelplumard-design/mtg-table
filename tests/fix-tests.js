@@ -8169,5 +8169,17 @@ t('Weirding Wood : le terrain enchanté produit deux manas', () => {
   return total === 2 ? true : 'manas = ' + total + ' ' + JSON.stringify(pool);
 });
 
+t('Caustic Tar : le terrain enchanté gagne « {T}: un joueur perd 3 PV »', () => {
+  // Cette capacité passera par la statique Forge « AddAbility » (fgGrant) : tant qu'elle n'est pas
+  // implémentée, la carte doit RESTER bloquée — un texte reconnu sans effet serait un faux positif.
+  const cov = MT.Rules.coverage({
+    ctar: { key: 'ctar', name: 'Caustic Tar', type: 'Enchantment — Aura', cost: '{4}{B}{B}', cmc: 6,
+      text: 'Enchant land\nEnchanted land has "{T}: Target player loses 3 life."',
+      forge: 'Name:Caustic Tar\nK:Enchant:Land\nS:Mode$ Continuous | AffectedDefined$ Enchanted | AddAbility$ TarTap | Description$ Enchanted land has "{T}: Target player loses 3 life."\nSVar:TarTap:AB$ LoseLife | Cost$ T | ValidTgts$ Player | LifeAmount$ 3' },
+  }, 'ctar');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? true : 'la carte est dite automatisée alors que la capacité octroyée n’est pas appliquée';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1056,6 +1056,8 @@
     else if ((m2 = l.match(/^(.+?) you control (?:have|gains?) (.+)$/i))) { sel = { ctrl: 'you', sub: m2[1] }; body = m2[2]; }
     if (!sel || !body || body.indexOf('"') < 0) return null;
     const txt = grab(body); if (!txt.length) return null;
+    // Capacité de mana : traitée par la statistique Forge (fgmana, avec son montant) — plus précise que le texte
+    if (txt.some((t) => /^\{T\}: Add\b/i.test(String(t).trim()))) return null;
     const head = body.slice(0, body.indexOf('"')).replace(/\band\s*$/i, '').replace(/^gains?\s+/i, '').trim();
     const kw = head ? kwList(head) : [];
     if (sel.sub) { // « Face-up nontoken creatures », « Assassins, Mercenaries, and Rogues »
