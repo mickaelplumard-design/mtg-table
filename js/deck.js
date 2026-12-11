@@ -397,6 +397,15 @@
   let forgeEx = null;
   async function fetchForge(d) {
     if (!forgeEx) forgeEx = fetch('js/forge-names.json').then((r) => r.json()).catch(() => ({}));
+    const nom = String(d.name).split(' // ')[0];
+    // Garde-fou : le script doit bien être celui de cette carte (ligne « Name: » exacte)
+    const garde = { test: (t) => String(t).split(String.fromCharCode(10)).some((l) => l.trim() === 'Name:' + nom) };
+    // 1) le serveur, qui tient tout le corpus Forge (tools/forge-base.js) : un aller-retour local, hors ligne compris
+    try {
+      const srv = MT.Srv && MT.Srv.forge ? await MT.Srv.forge(nom) : null;
+      if (srv && garde.test(srv)) return srv;
+    } catch (e) { /* pas de serveur : on passe à GitHub */ }
+    // 2) GitHub (Forge), pour une carte absente du corpus ou servi depuis GitHub Pages
     const ex = (await forgeEx)[String(d.name).split(' // ')[0]];
     const paths = (ex ? [ex] : []).concat(forgeFiles(d).map((s) => s[0] + '/' + s), forgeFiles(d).map((s) => 'upcoming/' + s));
     for (const s of paths) {
@@ -404,8 +413,7 @@
       if (r.status === 404) continue;
       if (!r.ok) return null;
       const t = await r.text();
-      // Garde-fou : le script doit bien être celui de cette carte
-      if (!new RegExp('^Name:' + String(d.name).split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'im').test(t)) continue;
+      if (!garde.test(t)) continue;
       // Lignes inutiles au moteur (texte Oracle déjà connu, conseils pour l'IA de Forge, images)
       return t.split(/\r?\n/).filter((l) => l && !/^(Oracle|AI|Deck\w*|Picture|ManaCost|Types|PT|Loyalty|Colors|Text|FlavorName):/.test(l) && !/^SVar:(AI\w*|Play\w*|Picture|Has\w*|Must\w*|NonStacking|SacMe|EndOfTurnLeavePlay|DiscardMe|BuffedBy|AIPreference|Targeting)\b/.test(l)).join('\n');
     }

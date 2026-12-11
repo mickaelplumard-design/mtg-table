@@ -103,8 +103,22 @@
     try { return fetch('/api/session', { method: 'DELETE', keepalive: true, cache: 'no-store' }); } catch (e) { return null; }
   }
 
+  // Script Forge d'une carte, servi par le serveur (base locale du corpus Forge, tools/forge-base.js).
+  // null : pas de serveur (GitHub Pages), carte inconnue (404) ou panne — l'appelant retombe sur GitHub.
+  const forgeMemo = new Map();
+  async function forge(nom) {
+    const n = String(nom || '').trim();
+    if (!n || absent) return null;
+    if (forgeMemo.has(n)) return forgeMemo.get(n);
+    const r = await appeler('/forge?n=' + encodeURIComponent(n));
+    const t = r && r.ok && typeof r.script === 'string' && r.script ? r.script : null;
+    forgeMemo.set(n, t);
+    return t;
+  }
+
   MT.Srv = {
     sauver, oublier, charger, etats: etatsListe, pousserDecks, tirerDecks, profil, garderProfil, deconnecter,
     dispo: () => (absent ? 'absent' : 'ok'),
+    forge,
   };
 })();

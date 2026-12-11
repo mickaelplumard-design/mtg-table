@@ -249,6 +249,17 @@ function concerne(r, qui) {
 let baseDb = null;
 try { baseDb = new DatabaseSync(process.env.MTG_BASE || '/var/lib/mtg/base/cartes.db', { readOnly: true }); } catch (e) { console.error('[mtg-api] base des cartes absente :', e.message); }
 
+// Scripts Forge (fichier a part, construit par tools/forge-base.js) : lecture seule ici.
+// Le client demande le script d'une carte au serveur avant d'aller le chercher sur GitHub.
+let forgeDb = null, selForge = null;
+try {
+  forgeDb = new DatabaseSync(process.env.MTG_FORGE || '/var/lib/mtg/base/forge.db', { readOnly: true });
+  selForge = forgeDb.prepare('SELECT carte, script FROM forge WHERE nom = ?');
+} catch (e) { console.error('[mtg-api] scripts Forge absents :', e.message); }
+
+// Meme normalisation que tools/forge-base.js : NFD sans accents, minuscules, non-alphanumerique -> espace
+const normNom = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
 const traiter = async (req, res) => {
   const url = new URL(req.url, 'http://local');
   // Derriere Cloudflare puis Caddy, X-Forwarded-For porte l'IP de l'edge : tout le monde partagerait
@@ -389,6 +400,22 @@ if (req.method === 'GET' && url.pathname === '/api/base') {
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag }); return res.end(); }
   res.setHeader('ETag', etag);
   return envoyer(res, 200, { ok: true, build: b.t, complet: true, cartes: rows.map((r) => Object.assign({ k: r.key }, JSON.parse(r.json))) });
+}
+
+// ---- Scripts Forge (tools/forge-base.js) : le corpus du projet Forge, servi en local ----
+if (req.method === 'GET' && url.pathname === '/api/forge/info') {
+  if (!forgeDb) return envoyer(res, 503, { ok: false, err: 'scripts Forge indisponibles' });
+  const b = forgeDb.prepare('SELECT t, cartes FROM forge_build WHERE id = 1').get();
+  return envoyer(res, 200, { ok: true, build: b ? b.t : 0, cartes: b ? b.cartes : 0 });
+}
+if (req.method === 'GET' && url.pathname === '/api/forge') {
+  if (!forgeDb) return envoyer(res, 503, { ok: false, err: 'scripts Forge indisponibles' });
+  const n = String(url.searchParams.get('n') || '').trim();
+  if (!n || n.length > 200) return envoyer(res, 400, { ok: false, err: 'nom manquant' });
+  // La carte peut arriver avec son nom complet (« A // B ») : on essaie aussi la première face
+  const r = selForge.get(normNom(n)) || selForge.get(normNom(n.split(' // ')[0]));
+  if (!r) return envoyer(res, 404, { ok: false });
+  return envoyer(res, 200, { ok: true, carte: r.carte, script: r.script });
 }
 
 

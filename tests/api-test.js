@@ -11,6 +11,7 @@ const PORT = 18787;
 const U = `http://127.0.0.1:${PORT}`;
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mtg-api-'));
 const BASE = path.join(DIR, 'base.db');
+const FORGE = path.join(DIR, 'forge.db');
 let srv;
 
 before(async () => {
@@ -26,8 +27,15 @@ before(async () => {
   b.prepare('INSERT INTO cartebase_build VALUES (1, ?, ?)').run(1000, 1);
   b.prepare('INSERT INTO cartebase_changement VALUES (?, ?, ?)').run(2000, 'oid-ayula', JSON.stringify(fiche));
   b.close();
+  // Scripts Forge : deux cartes suffisent (une simple, une à deux faces)
+  const f = new DatabaseSync(FORGE);
+  f.exec('CREATE TABLE forge (nom TEXT PRIMARY KEY, carte TEXT, script TEXT);\nCREATE TABLE forge_build (id INTEGER PRIMARY KEY CHECK (id = 1), t INTEGER, cartes INTEGER);');
+  f.prepare('INSERT INTO forge VALUES (?, ?, ?)').run('nettlecyst', 'Nettlecyst', 'Name:Nettlecyst');
+  f.prepare('INSERT INTO forge VALUES (?, ?, ?)').run('kuja genome sorcerer', 'Kuja, Genome Sorcerer // Trance Kuja, Fate Defied', 'Name:Kuja, Genome Sorcerer');
+  f.prepare('INSERT INTO forge_build VALUES (1, ?, ?)').run(3000, 2);
+  f.close();
   srv = spawn(process.execPath, [path.join(__dirname, '..', 'serveur', 'server.js')], {
-    env: { ...process.env, MTG_PORT: String(PORT), MTG_DB: path.join(DIR, 'test.db'), MTG_BASE: BASE, MTG_QUOTA: '5000' }, // quota large : les tests enchaînent les requêtes
+    env: { ...process.env, MTG_PORT: String(PORT), MTG_DB: path.join(DIR, 'test.db'), MTG_BASE: BASE, MTG_FORGE: FORGE, MTG_QUOTA: '5000' }, // quota large : les tests enchaînent les requêtes
     stdio: 'inherit',
   });
   for (let i = 0; i < 60; i++) {
@@ -317,6 +325,23 @@ test('une sauvegarde n’est effaçable que par l’hôte qui l’a créée', as
   // le propriétaire peut effacer
   assert.equal((await fetch(U + '/api/saves/OWN1', { method: 'DELETE', headers: { cookie: hote } })).status, 200);
   assert.equal((await fetch(U + '/api/saves/OWN1')).status, 404);
+});
+
+test('scripts Forge servis en local', async () => {
+  const info = await (await fetch(U + '/api/forge/info')).json();
+  assert.equal(info.ok, true);
+  assert.equal(info.cartes, 2);
+  const j = await (await fetch(U + '/api/forge?n=' + encodeURIComponent('Nettlecyst'))).json();
+  assert.equal(j.ok, true);
+  assert.match(j.script, /^Name:Nettlecyst$/m);
+  // nom complet d'une carte à deux faces : la première face suffit
+  const d = await (await fetch(U + '/api/forge?n=' + encodeURIComponent('Kuja, Genome Sorcerer // Trance Kuja, Fate Defied'))).json();
+  assert.equal(d.ok, true);
+  assert.match(d.script, /^Name:Kuja, Genome Sorcerer$/m);
+  // carte absente du corpus : 404 (le client retombe sur GitHub), pas 500
+  assert.equal((await fetch(U + '/api/forge?n=' + encodeURIComponent('Carte Inexistante'))).status, 404);
+  // nom vide : 400
+  assert.equal((await fetch(U + '/api/forge')).status, 400);
 });
 
 test('quitter efface le cookie et oublie l’identité', async () => {
