@@ -7616,6 +7616,16 @@
         if (m[1] && zoneOf(s, me.id) === 'battlefield') (me.exiledHand = me.exiledHand || []).push(id); // revient en main au départ de la source
         L(s, ctrl, `§0 est exilé(e)${m[1] ? ' jusqu’au départ de §1' : ''}.`, [s.cards[id].key, me.key], 'sys');
       }],
+      [/^(?:you may )?exile a (nonland|noncreature, nonland) card from it( until CARDNAME leaves the battlefield)?\.?$/i, (m) => {
+        const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me) return false;
+        const q = me.revPid; if (!q || !s.players[q]) return false;
+        const okc = (id) => { const c = s.cards[id]; if (!c) return false; if (isType(s.db, c, 'Land')) return false; if (/noncreature/i.test(m[1]) && isType(s.db, c, 'Creature')) return false; return true; };
+        const cands = s.players[q].zones.hand.filter(okc);
+        if (!cands.length) { L(s, ctrl, `${pn(s, q)} n'a aucune carte éligible en main.`, [], 'sys'); return; }
+        addPick(s, ctrl, `Exiler une carte de la main de ${pn(s, q)} ?`, cands.concat('none'),
+          { op: 'exilePick', src: me.id, q, until: !!m[2] }, me.key, 0,
+          cands.map((id) => St().cardName(s, s.cards[id])).concat('Non, ne rien exiler'));
+      }],
       [/^target opponent reveals their hand$/i, () => { // Brain Maggot, Mesmeric Fiend : la main est révélée au contrôleur
         const me = src || (it.srcId ? s.cards[it.srcId] : null);
         const q = it.ctxPid || tPlayer() || s.order.find((p) => p !== ctrl && s.players[p]); if (!me || !q || !s.players[q]) return false;
@@ -7632,7 +7642,8 @@
           cands.map((id) => St().cardName(s, s.cards[id])));
       }],
       [/^look at (?:that player['’]s|target player['’]s|target opponent['’]s|their) hand$/, () => {
-        const q = it.ctxPid || tPlayer(); if (!q || !s.players[q]) return false;
+        const q = it.ctxPid || tPlayer() || s.order.find((p) => p !== ctrl && s.players[p]); if (!q || !s.players[q]) return false;
+        { const me0 = src || (it.srcId ? s.cards[it.srcId] : null); if (me0) me0.revPid = q; }
         s.players[ctrl].peek = s.players[q].zones.hand.slice();
         L(s, ctrl, `${pn(s, ctrl)} regarde la main de ${pn(s, q)} (${s.players[q].zones.hand.length} carte(s)).`, [], 'sys');
       }],
@@ -10388,6 +10399,14 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'exilePick') { // « you may exile a nonland card from it until CARDNAME leaves »
+      const me = s.cards[o.src];
+      if (!me || /^none$/.test(String(value)) || !s.cards[value]) { if (me) L(s, ch.pid, `Aucune carte n'est exilée.`, [], 'sys'); return true; }
+      St().moveCard(s, s.cards[value].owner, value, { zone: 'exile' }, true);
+      if (o.until && zoneOf(s, me.id) === 'battlefield') (me.exiledHand = me.exiledHand || []).push(value);
+      L(s, ch.pid, `§0 est exilé(e)${o.until ? ' jusqu’au départ de §1' : ''}.`, [s.cards[value].key, me.key], 'sys');
+      return true;
+    }
     if (o.op === 'oppHandPick') { const me = s.cards[o.src]; if (me && s.cards[value]) { me.pickedId = value; L(s, ch.pid, `§0 est la carte choisie dans la main révélée.`, [s.cards[value].key], 'sys'); } return true; }
     if (o.op === 'soulshift') { // 702.62 : renvoyer l'esprit choisi du cimetière en main
       const c = s.cards[value]; if (!c || /^none$/.test(String(value))) return true;
