@@ -126,6 +126,9 @@
     const out = [];
     for (let line of lines2(text)) {
       line = line.replace(/^[A-Z][\w' -]{2,30} — /, '');
+      // Auras de mana : « Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana
+      // of the chosen color. » (Utopia Sprawl, Shimmerwilds Growth) — le mana lui-même est ajouté par manaUnits.
+      if (/^Whenever enchanted .+ is tapped for mana, its controller adds /i.test(line)) { out.push({ ev: 'manaTap', f: {}, cond: line.split(',')[0], eff: '', text: line }); continue; }
       const hide = line.match(/^Hideaway (\d+)/i); // Dissimulation : capacité d'arrivée (texte de rappel)
       if (hide) { out.push({ ev: 'etb', f: {}, cond: 'When CARDNAME enters', eff: `Look at the top ${hide[1]} cards of your library. Exile one of them face down. Put the rest on the bottom of your library in a random order.`, text: line }); continue; }
       // Mots-clés = capacités déclenchées (texte de rappel)
@@ -1487,7 +1490,7 @@
       // Mana en plus quand un terrain est engagé (Crypt Ghast, Wild Growth, Mirari's Wake, Mana Reflection…) : lu par manaUnits
       { let tm; const what = (x) => { let q; if ((q = x.match(/^((?:\{[WUBRGC]\})+)$/))) return q[1].match(/[WUBRGC]/g).map((k) => [k]); if (/^one mana of (?:any color|the chosen color)$/i.test(x)) return [ALL5.slice()]; if (/^(?:one )?mana of any type that (?:land|permanent) produced$/i.test(x)) return 'same'; return null; };
         if ((tm = l.match(/^Whenever (you tap|a player taps) (?:a|an) (.+?) for mana, (?:that player )?adds? (?:an additional |one additional |one )?(.+?)\.?$/i)) && what(tm[3])) out.push({ k: 'tapBonus', who: /you/i.test(tm[1]) ? 'you' : 'any', f: tm[2], add: what(tm[3]) });
-        else if ((tm = l.match(/^Whenever enchanted (land|[A-Z][a-z]+) is tapped for mana, its controller adds (?:an additional )?(.+?)\.?$/)) && what(tm[2].replace(/^one mana/, 'one mana'))) out.push({ k: 'tapBonus', who: 'ench', f: tm[1], add: what(tm[2]) });
+        else if ((tm = l.match(/^Whenever enchanted (land|[A-Z][a-z]+) is tapped for mana, its controller adds (?:an additional )?(.+?)\.?$/i)) && what(tm[2])) out.push({ k: 'tapBonus', who: 'ench', f: tm[1], add: /chosen color/i.test(tm[2]) ? 'chosen' : what(tm[2]) });
         else if ((tm = l.match(/^If you tap a permanent for mana, it produces (twice|three times) as much of that mana instead\.?$/i))) out.push({ k: 'tapBonus', who: 'you', f: 'permanent', add: 'same', n: tm[1] === 'twice' ? 1 : 2 }); }
       if (/^Creatures you control have "\{T\}: Add one mana of any color\."/i.test(l)) out.push({ k: 'creaturesAny' });
       if (/^Creatures your opponents control enter(?: the battlefield)? tapped/i.test(l)) out.push({ k: 'oppEnterTapped' });
@@ -2146,7 +2149,8 @@
     for (const o of bfCards(s)) if (!o.faceDown) for (const m of info(s.db, o).rmods) {
       if (m.k !== 'tapBonus') continue;
       if (m.who === 'ench' ? o.attachedTo !== c.id || !matchF(s, c, m.f) : (m.who === 'you' && o.ctrl !== c.ctrl) || !(/^permanent$/i.test(m.f) || matchF(s, c, m.f))) continue;
-      const extra = m.add === 'same' ? (base.length === 1 ? Array.from({ length: m.n || 1 }, () => base[0].slice()) : m.n ? [].concat(...Array.from({ length: m.n }, () => base.map((u) => u.slice()))) : []) : m.add.map((u) => u.slice());
+      const extra = m.add === 'same' ? (base.length === 1 ? Array.from({ length: m.n || 1 }, () => base[0].slice()) : m.n ? [].concat(...Array.from({ length: m.n }, () => base.map((u) => u.slice()))) : [])
+        : m.add === 'chosen' ? [(o.chosenColor ? [o.chosenColor] : ALL5.slice())] : m.add.map((u) => u.slice());
       if (extra.length) out = out.concat(extra);
     }
     return out;
@@ -6017,6 +6021,9 @@
   }
   function applyEffects(s, it, text, src) {
     { const hm = !it.dry && String(text || '').trim().match(HELM_RE); if (hm) return helmRun(s, it, src); } // Helm of Obedience
+    // Aura de mana (Utopia Sprawl) : « its controller adds an additional one mana of the chosen color » — le mana
+    // est livré au moment de l'engagement par manaUnits(), il n'y a rien à résoudre ici.
+    if (/^its controller adds an additional (?:one mana of the chosen color|one mana of any color|\{[WUBRGC]\})\.?$/i.test(String(text || '').trim())) return;
     const ctrl = it.ctrl;
     // « if tribute wasn't paid, … » : condition lue avant tout ; la clause disparaît si le tribute a été payé
     { const mt2 = String(text || '').trim().match(/^if tribute wasn't paid,\s*([\s\S]+)$/i);

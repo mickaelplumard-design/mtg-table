@@ -8922,6 +8922,25 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Utopia Sprawl : la forêt enchantée produit un mana de plus, de la couleur choisie', () => {
+  const st = H.game(db); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = st.choices || [];
+  const forest = H.add(st, 'A', k('Forest'), 'battlefield');
+  const aura = H.add(st, 'A', k('Utopia Sprawl'), 'battlefield'); MT.Rules.sba(st);
+  st.cards[aura].attachedTo = forest;
+  const base = 1;
+  let u = MT.Rules.manaUnits(st, st.cards[forest]);
+  if (!u || u.length !== base + 1) return 'la forêt enchantée produit ' + (u && u.length) + ' unité(s) au lieu de ' + (base + 1);
+  st.cards[aura].chosenColor = 'R';
+  u = MT.Rules.manaUnits(st, st.cards[forest]);
+  const extra = u[u.length - 1];
+  if (!extra || extra.length !== 1 || extra[0] !== 'R') return 'la mana en plus n’est pas de la couleur choisie (' + JSON.stringify(extra) + ')';
+  const plain = H.add(st, 'A', k('Plains'), 'battlefield'); MT.Rules.sba(st);
+  const up = MT.Rules.manaUnits(st, st.cards[plain]);
+  if (!up || up.length !== 1) return 'un terrain non enchanté produit ' + (up && up.length) + ' unité(s)';
+  return true;
+});
+
 t('Kardur, Doomscourge : les créatures adverses doivent attaquer (goad de masse)', () => {
   const db2 = Object.assign({}, db, {
     kard: { key: 'kard', name: 'Test Kardur', type: 'Creature — Demon Berserker', cost: '{2}{B}{R}', cmc: 4, power: '5', toughness: '4',
