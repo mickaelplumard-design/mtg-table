@@ -26,9 +26,10 @@
       if (!latest[info.code] || latest[info.code].time <= m.time) latest[info.code] = info;
     }
     const now = Date.now() / 1000;
-    // 25 min : l'hôte réannonce toutes les 5 min, une annonce manquée (onglet en veille) ne fait plus
-    // disparaître la salle de l'autre appareil.
-    return Object.values(latest).filter((x) => !x.closed && now - x.time < 1200).sort((a, b) => b.time - a.time);
+    // Une salle en salon réannonce toutes les 5 min : 25 min de marge si une annonce est manquée.
+    // Une partie en cours, elle, peut rester silencieuse longtemps (téléphone en veille) : 3 h.
+    const vivante = (x) => now - x.time < (x.phase === 'game' ? 3 * 3600 : 1200);
+    return Object.values(latest).filter((x) => !x.closed && vivante(x)).sort((a, b) => b.time - a.time);
   }
 
   // ---------- Flux en direct (SSE) ----------
@@ -37,7 +38,8 @@
   let fluxSSE = null, fluxRooms = {}, fluxCb = null, fluxAnnonce = 0;
   function roomsFiltrees(src) {
     const now = Date.now() / 1000;
-    return Object.values(src).filter((x) => !x.closed && now - x.time < 1200).sort((a, b) => b.time - a.time);
+    // Même règle que listRooms : une partie en cours reste visible bien plus longtemps qu'un salon
+    return Object.values(src).filter((x) => !x.closed && now - x.time < (x.phase === 'game' ? 3 * 3600 : 1200)).sort((a, b) => b.time - a.time);
   }
   function subscribeRooms(cb) {
     fluxCb = cb || null;
