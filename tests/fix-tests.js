@@ -8518,6 +8518,24 @@ t('« Commander creatures you own have “…” » : octroi réservé aux comma
   return true;
 });
 
+t('« Equipped/Enchanted creature gets +N/+N and has “…” » : P/T et capacité ensemble', () => {
+  const db2 = Object.assign({}, db, {
+    auraT: { key: 'auraT', name: 'Test Enseignement', type: 'Enchantment — Aura', cost: '{1}{R}', cmc: 2,
+      text: 'Enchant creature\nEnchanted creature gets +2/+2 and has "{T}: This creature deals 1 damage to any target."',
+      forge: 'Name:Test Teachings\nTypes:Enchantment Aura\nK:Enchant:Creature\nS:Mode$ Continuous | AffectedDefined$ Enchanted | Affected$ Creature | AddPower$ 2 | AddToughness$ 2 | AddAbility$ Damage | Description$ Enchanted creature gets +2/+2 and has "{T}: This creature deals 1 damage to any target."\nSVar:Damage:AB$ DealDamage | Cost$ T | ValidTgts$ Any | NumDmg$ 1 | SpellDescription$ CARDNAME deals 1 damage to any target.' },
+    bear: { key: 'bear', name: 'Test Ours', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const a = H.add(s, 'A', 'auraT', 'battlefield');
+  const b = H.add(s, 'A', 'bear', 'battlefield'); MT.Rules.onMove(s, s.cards[b], 'hand', 'battlefield');
+  s.cards[a].attachedTo = b; MT.Rules.sba(s);
+  const p = MT.Rules.pt(s, s.cards[b]);
+  if (String(p.p) !== '4' || String(p.t) !== '4') return `P/T du porteur ${p.p}/${p.t} (4/4 attendu)`;
+  const acts = (MT.Rules.info(db2, s.cards[b]).acts || []).map((x) => String(x.cost || '') + ' ' + String(x.effect || ''));
+  if (!acts.some((x) => /damage/.test(x))) return 'la capacité citée n’est pas proposée sur le porteur — ' + JSON.stringify(acts).slice(0, 200);
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);

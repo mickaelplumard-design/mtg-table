@@ -869,7 +869,7 @@
         return [mana, ...oth].filter(Boolean).join(', ') || null; };
       const grantAb = (p) => {
         if (!(p.Mode === 'Continuous' && p.AddAbility)) return null;
-        if (!(only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddAbility', 'AddSVar', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition'])
+        if (!(only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddAbility', 'AddPower', 'AddToughness', 'AddKeyword', 'AddSVar', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition'])
           && (p.EffectZone == null || p.EffectZone === 'Battlefield'))) return null;
         const defd = String(p.AffectedDefined || '');
         const aff = String(p.Affected || '');
@@ -887,10 +887,14 @@
           if (!parseActs(line).length) return null;
           txt.push(line);
         }
-        return txt.length ? { att, txt } : null;
+        return txt.length ? { att, txt, p: +(p.AddPower || 0) || 0, t: +(p.AddToughness || 0) || 0, kw: p.AddKeyword ? String(p.AddKeyword).split(' & ').map((k) => k.trim()).filter((k) => fgKwKey(k)).map(fgKwKey) : [] } : null;
       };
       const gab = mine.length ? mine.map(grantAb) : null;
-      if (gab && gab.length && gab.every(Boolean)) { out.lines.push(l); for (let k = 0; k < mine.length; k++) out.statics.push({ scope: 'fgab', fg: mine[k], sc, att: gab[k].att, txt: gab[k].txt, p: 0, t: 0, kw: [] }); continue; }
+      if (gab && gab.length && gab.every(Boolean)) { out.lines.push(l); for (let k = 0; k < mine.length; k++) {
+        out.statics.push({ scope: 'fgab', fg: mine[k], sc, att: gab[k].att, txt: gab[k].txt, p: 0, t: 0, kw: [] });
+        // « Equipped/Enchanted creature gets +2/+2 and has “…” » : la statique Forge porte aussi le P/T et les mots-clés
+        if (gab[k].p || gab[k].t || (gab[k].kw || []).length) out.statics.push({ scope: 'att', fg: mine[k], sc, att: gab[k].att, p: gab[k].p, t: gab[k].t, kw: gab[k].kw || [] });
+      } continue; }
       const grantT = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition'])
         && (!p.AffectedDefined || p.Affected || (p.Affected = p.AffectedDefined === 'Enchanted' ? 'Creature.EnchantedBy' : p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : 'Creature'))
         && safe(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
