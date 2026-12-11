@@ -763,3 +763,5 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Ancrage de l'aperçu** : la colonne des mots-clés ne décale plus la carte — elle reste collée au curseur et les bulles passent à droite, ou à gauche quand la droite n'a pas la place.
 - **Rejoindre une partie en cours** : réservé à ses joueurs et à son hôte ; les autres n'ont que l'œil (spectateur).
 - **Verso fantôme** : un `imgBack` fabriqué en remplaçant `/front/` par `/back/` faisait afficher la vignette « Reverse face not yet available » sur des cartes à une seule face — le verso n'est montré que pour une vraie carte à deux faces (406 fiches nettoyées dans 39 decks).
+- **Verso d'une autre carte** : un verso dont l'adresse ne porte pas l'identifiant de la carte (« art series », illustration de collection) n'est plus montré — un verso légitime porte le même identifiant.
+- **Aperçu qui se recale** : la position est recalculée dès que l'illustration est chargée (la première mesure se faisait sur une image encore vide, d'où le décalage d'une seconde).

@@ -14,12 +14,18 @@
     const lay = String((d && d.layout) || '');
     return F.length > 1 || /transform|modal_dfc|meld|battle|double_faced/i.test(lay) || !!(d && (d.mdfc || d.mdfcB || d.dfc));
   };
+  // Identifiant de carte dans une adresse Scryfall : /front/<a>/<b>/<uuid>.jpg — le verso d'une vraie carte
+  // à deux faces porte le MÊME identifiant ; un verso fabriqué pointe sur une autre carte (une « art series »).
+  const idDeUrl = (u) => (String(u || '').match(/\/(?:front|back)\/[0-9a-z]\/[0-9a-z]\/([0-9a-f-]{36})\.(?:jpg|png)/i) || [])[1] || '';
   const backOf = (d, art) => {
     const u = realBack((art && art.imgBack) || (d && d.imgBack));
     if (!u || sameFaceName(d)) return '';
     // Une carte à une seule face n'a pas de verso : la vignette « Reverse face not yet available » de Scryfall
     // s'affichait pour une carte normale dont l'imgBack avait été fabriqué.
     if (!estDoubleFace(d) && /\/back\//i.test(u)) return '';
+    // Verso pointant sur une autre carte (illustration de collection, art series…) : ce n'est pas la face arrière
+    const idu = idDeUrl(u), idf = idDeUrl((art && art.img) || (d && d.img));
+    if (idu && idf && idu !== idf) return '';
     return u;
   };
   const symTxt = (s) => String(s == null ? '' : s).replace(/\{T\}/g, '⟳').replace(/\{Q\}/g, '⟲').replace(/\{E\}/g, '⚡');
@@ -3566,8 +3572,11 @@
     LS.set('mt.zoomScale', zoomScale); applyZoomScale(); placeZoom(e.clientX, e.clientY);
   }, { passive: false });
 
-  function placeZoom(x, y) {
+  let placeTimer = null;
+  function placeZoom(x, y) { return placeZoom2(x, y, true); }
+  function placeZoom2(x, y, replacer) {
     lastMouse = { x, y };
+    const callPlace = () => placeZoom2(lastMouse.x, lastMouse.y, false);
     const sc = zoomEl.classList.contains('pinned') ? 1 : zoomScale;
     const carte = zoomEl.querySelector('.zcard'); // les illustrations, sans la colonne des mots-clés
     if (zoomEl.classList.contains('touch')) {
@@ -3592,6 +3601,17 @@
     const left = Math.max(8, cardLeft - (aGauche ? kwW : 0));
     const top = Math.max(8, Math.min(innerHeight - h - 8, y - h / 2));
     zoomEl.style.left = left + 'px'; zoomEl.style.top = top + 'px';
+    // La première mesure se fait avant l'arrivée de l'image : on replace une fois qu'elle est là, sinon la
+    // carte reste en retrait pendant une seconde puis saute sous le curseur.
+    if (replacer) {
+      clearTimeout(placeTimer);
+      placeTimer = setTimeout(() => {
+        if (zoomEl.hidden) return;
+        const im = zoomEl.querySelector('.zcard img, img');
+        if (im && !im.complete) im.addEventListener('load', () => { if (!zoomEl.hidden) callPlace(); }, { once: true });
+        callPlace();
+      }, 80);
+    }
     if (!zoomCopyEl.hidden) placeZoomCopy();
   }
   document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden && !zoomEl.classList.contains('pinned')) placeZoom(e.clientX, e.clientY); });
