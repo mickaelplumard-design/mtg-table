@@ -3544,7 +3544,9 @@
     if (zoomEl.hidden || !zoomFor || !zoomFor.matches('#deckList .dcmd[data-deck], [data-pdeck], [data-zimg], .cmdart, .pcmd') || zoomEl.classList.contains('wide')) return;
     const im = zoomEl.querySelector('img'); if (!im) return;
     const key = (zoomEl.dataset.keys || '').split(',')[0];
-    const name = key && DB[key] ? String(DB[key].name || '').split(' // ')[0] : '';
+    // Hors partie, DB (les cartes en jeu) est vide : le nom se lit dans la bibliothèque des decks
+    const fiche = (key && DB[key]) || (key && XDB[key]) || {};
+    const name = String(fiche.name || (key ? nomDeCle(key) : '') || '').split(' // ')[0];
     if (!name) return;
     e.preventDefault();
     if (artName !== name) { artName = name; artIdx = 0; }
