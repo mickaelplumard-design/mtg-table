@@ -8906,6 +8906,28 @@ t('Read ahead : choisir un chapitre de départ (saga sans script)', () => {
   return true;
 });
 
+t('Kardur, Doomscourge : les créatures adverses doivent attaquer (goad de masse)', () => {
+  const db2 = Object.assign({}, db, {
+    kard: { key: 'kard', name: 'Test Kardur', type: 'Creature — Demon Berserker', cost: '{2}{B}{R}', cmc: 4, power: '5', toughness: '4',
+      text: 'When Test Kardur enters, until your next turn, creatures your opponents control attack each combat if able and attack a player other than you if able.' },
+    b3: { key: 'b3', name: 'Test Ours B', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+    b4: { key: 'b4', name: 'Test Ours A', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+  });
+  const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 4, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = st.choices || [];
+  const id = H.add(st, 'A', 'kard', 'battlefield'); MT.Rules.sba(st);
+  const mine = H.add(st, 'A', 'b4', 'battlefield');
+  const theirs = H.add(st, 'B', 'b3', 'battlefield'); MT.Rules.sba(st);
+  const txt = 'until your next turn, creatures your opponents control attack each combat if able and attack a player other than you if able';
+  MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', srcId: id, key: 'kard', targets: [], text: txt }, txt);
+  const g = st.cards[theirs].goads || [];
+  if (!g.some((x) => x.by === 'A')) return 'la créature adverse n’est pas provoquée (' + JSON.stringify(g) + ')';
+  if ((st.cards[mine].goads || []).length) return 'ma propre créature a été provoquée';
+  MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', srcId: id, key: 'kard', targets: [], text: txt }, txt);
+  if ((st.cards[theirs].goads || []).filter((x) => x.by === 'A').length !== 1) return 'la provocation est comptée deux fois';
+  return true;
+});
+
 t('« you choose a noncreature card from it » puis « that player discards that card »', () => {
   const db2 = Object.assign({}, db, {
     exarch: { key: 'exarch', name: 'Test Exarch', type: 'Creature — Cleric', cost: '{2}{B}', cmc: 3, power: '2', toughness: '2',

@@ -18,11 +18,11 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 430 cartes automatisées sur 34 480** (82,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 431 cartes automatisées sur 34 480** (82,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 789 cartes automatisées sur 11 368** soit **86,2 %**, et **94,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 572 cartes bloquées, 7 sans fiche.
+  **9 790 cartes automatisées sur 11 368** soit **86,2 %**, et **94,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 571 cartes bloquées, 7 sans fiche.
 
 **Plafond assumé** : l'objectif n'est pas « 100 % comme Forge » — Forge y arrive avec un script Java écrit à la main
 par carte, ce qui demanderait des milliers de lots supplémentaires. L'objectif est de couvrir **les cartes qui sont
@@ -805,6 +805,7 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **« … doesn't untap … for as long as CARDNAME remains tapped »** (Amber Prison, Ashnod's Battle Gear…) : la créature verrouillée reste engagée à l'étape de dégagement tant que la source est engagée sur le champ de bataille, et se dégage d'elle-même dès qu'elle se dégage ou quitte le jeu.
 - **Mots-clés à marqueurs** — Soif de sang (Bloodthirst N), Agression (Unleash) et Renommée (Renown N) sont réellement appliqués : marqueurs à l'arrivée si un adversaire a été blessé ce tour, arrivée facultative avec un marqueur +1/+1 qui interdit de bloquer, et marqueurs au premier combat seulement.
 - **Pour Mirrodin !** (Barbed Batterfist, Bladehold Cleaver…) : l'équipement crée bien un jeton **Rebelle 2/2 rouge** à l'arrivée puis s'y attache (le mot-clé passait déjà par `kwRules` ; c'est le test qui ne résolvait pas la pile).
+- **Kardur, Doomscourge** (40 decks) : « until your next turn, creatures your opponents control attack each combat if able and attack a player other than you if able » est traité comme **un goad de masse** — c'est exactement la sémantique du mot-clé, et la durée « jusqu'à ton prochain tour » correspond déjà à celle du goad dans le moteur. Testé : la créature adverse est provoquée, la mienne ne l'est pas, et une seconde application ne compte pas double.
 - **Idol of Oblivion** (79 decks, la carte bloquée la plus jouée du corpus) : la condition « Activate only if you created a token this turn » n'était **pas** un trou du moteur — elle est appliquée à l'activation et testée depuis longtemps. C'est la **mesure** qui ne la reconnaissait pas comme traitée. Motif de reconnaissance ajouté, condition toujours vérifiée à l'activation ; test existant vert.
 - **Choix dans une main révélée puis défausse** (Entomber Exarch, Cracked Skull, Severance Priest, Tectonic Giant, Party Thrasher) : « target opponent reveals their hand », « you choose [one of them | a noncreature/nonland/creature card from it] », « that player discards that card ». Le choix est **filtré par type** sur la main révélée, mémorisé sur la source, et c'est **ce joueur-là** qui défausse (pas le contrôleur). Testé : la créature n'est pas proposée pour un choix « noncreature », et la mauvaise carte reste en main.
 - **Copie d'une carte exilée et lancement gratuit** (Isochron Scepter, Panoptic Mirror, Spellbinder, Renegade Bull) : « exile an instant card [with mana value N or less] from your hand » (choix filtré par type et valeur de mana), puis « copy a card exiled with CARDNAME », puis « cast the copy without paying its mana cost » — la copie est lancée gratuitement et **l'original reste en exil**, comme le veut la règle. Testé sur trois étapes, dont le refus d'une carte de valeur de mana trop élevée.

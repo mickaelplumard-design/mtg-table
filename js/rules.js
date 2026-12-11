@@ -6698,6 +6698,12 @@
       // « … , gain control of that creature for as long as you control CARDNAME » (Willbreaker)
       [/^(?:you )?gain control of (?:that creature|it)(?: for as long as you control CARDNAME)?$/, () => { const c = itCard() || refCard(); if (!c) return false; c.ctrl = ctrl; L(s, ctrl, `${pn(s, ctrl)} prend le contrôle de §0.`, [c.key]); }],
       [/^(?:it|CARDNAME) deals NW damage to you$/, (m) => { const c = self(); const n = N(m[1], it); dealDamage(s, c, ctrl, { pid: ctrl }, n); L(s, ctrl, `§0 inflige ${n} blessure(s) à ${pn(s, ctrl)}.`, [it.key]); }],
+      [/^until your next turn, creatures your opponents control attack each combat if able and attack a player other than you if able\.?$/i, () => { // Kardur, Doomscourge : goad de masse
+        const list = bfCards(s).filter((o) => isCreature(s.db, o) && o.ctrl !== ctrl);
+        if (!list.length) return;
+        for (const c of list) c.goads = (c.goads || []).filter((g) => g.by !== ctrl).concat({ by: ctrl, n: s.turn ? s.turn.n : 0 });
+        L(s, ctrl, `Jusqu'à votre prochain tour, ${list.length} créature(s) adverse(s) attaquent à chaque combat si possible, et un autre joueur que vous si possible.`, []);
+      }],
       [/^goad (target creature(?: an opponent controls| you don't control| that player controls)?|it|that creature|each creature (?:your opponents control|target player controls|that player controls))$/, (m) => {
         let list;
         if (/^each/.test(m[1])) {
