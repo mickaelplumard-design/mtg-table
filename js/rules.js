@@ -3388,6 +3388,10 @@
     fire(s, 'cast', { pid, item, type: i.type });
     fire(s, 'oppcast', { pid, item, type: i.type });
     const PC = s.players[pid]; if (!PC.castT || PC.castT.n !== s.turn.n) PC.castT = { n: s.turn.n, k: 0 }; PC.castT.k++;
+    // Compteur séparé des éphémères/rituels lancés ce tour (Thousand-Year Storm : « for each other instant and
+    // sorcery spell you've cast before it this turn »)
+    if (!PC.castIS || PC.castIS.n !== s.turn.n) PC.castIS = { n: s.turn.n, k: 0 };
+    if (/\b(Instant|Sorcery)\b/.test(String(i.type || ''))) PC.castIS.k++;
     if (!s.castsT || s.castsT.n !== s.turn.n) s.castsT = { n: s.turn.n, ids: [] }; s.castsT.ids.push(c.id); (s.castsT.by = s.castsT.by || []).push(pid);
     fire(s, 'F:SpellCast', { pid, item, card: c, nthCast: PC.castT.k });
     // Extorsion : pour chaque permanent avec extorsion, payer {W/B} pour drainer 1 PV à chaque adversaire
@@ -3398,6 +3402,17 @@
     if (/^Demonstrate\b/m.test(i.text)) addAsk(s, pid, `Démonstration (${St().cardName(s, c)}) : copier ce sort ? (un adversaire choisi en aura aussi une copie)`, { op: 'demo', sid: item.sid }, c.key); // 702.144
     { const spent = chk.plan ? chk.plan.spent || 0 : 0; for (const o of bfCards(s)) if (o.ctrl === pid && /^Increment\b/m.test(info(s.db, o).text) && spent > Math.min(pt(s, o).p, pt(s, o).t)) pushItem(s, { kind: 'ability', trig: true, srcId: o.id, key: o.key, ctrl: pid, text: 'Put a +1/+1 counter on CARDNAME.', cond: 'incrément', needT: false, nT: 0 }); } // 702.181
     if (i.rmods.some((m) => m.k === 'storm')) { const n = s.order.reduce((a, q) => a + (s.players[q].castT && s.players[q].castT.n === s.turn.n ? s.players[q].castT.k : 0), 0) - 1; if (n > 0) { L(s, pid, `Tempête : ${n} copie(s) de §0.`, [c.key]); copySpell(s, pid, item, n); } }
+    // Thousand-Year Storm : une copie par autre éphémère/rituel lancé par ce joueur avant celui-ci ce tour-ci
+    if (/\b(Instant|Sorcery)\b/.test(String(i.type || ''))) {
+      let tys = 0;
+      for (const o of bfCards(s)) {
+        if (o.ctrl !== pid) continue;
+        if (!/copy it for each other instant and sorcery spell you['’]ve cast before it this turn/i.test(info(s.db, o).text || '')) continue;
+        tys = Math.max(tys, 1);
+      }
+      const nIS = tys ? ((PC.castIS && PC.castIS.n === s.turn.n ? PC.castIS.k : 0) - 1) : 0;
+      if (nIS > 0) { L(s, pid, `Thousand-Year Storm : ${nIS} copie(s) de §0.`, [c.key]); copySpell(s, pid, item, nIS); }
+    }
     // Ripple (702.59) : « Ripple N » accordé aux sorts que tu lances (Thrumming Stone)
     { let rn = 0; for (const o of bfCards(s)) { if (o.ctrl !== pid) continue;
         for (const st of info(s.db, o).statics) if (st.rippleN && fgValid(s, o, st.fg.Affected || 'Card.YouCtrl', { card: c })) rn = Math.max(rn, st.rippleN); }
@@ -6473,6 +6488,9 @@
         c2.tyMod = Object.assign({}, c2.tyMod, { add: [String((c2.tyMod || {}).add || ''), m[1]].filter(Boolean).join(',') });
         L(s, ctrl, `§0 est aussi de type ${m[1]}.`, [c2.key]);
       }],
+      // « copy it for each other instant and sorcery spell you've cast before it this turn » (Thousand-Year Storm) :
+      // les copies sont créées au lancement (voir castItem), il n'y a rien à rejouer à la résolution
+      [/^copy it for each other instant and sorcery spell you['’]ve cast before it this turn\.?$/i, () => true],
       // « Creatures you control gain X until end of turn » (Selfless Spirit, Dauntless Bodyguard)
       [/^creatures you control gain ([a-z ,]+?) until end of turn\.?$/i, (m) => {
         const ks = String(m[1]).split(/,| and /).map((x) => x.trim()).filter(Boolean);

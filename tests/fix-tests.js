@@ -8922,6 +8922,30 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Thousand-Year Storm : une copie par autre éphémère lancé ce tour', () => {
+  const db2 = Object.assign({}, db, {
+    tys: { key: 'tys', name: 'Test Thousand-Year Storm', type: 'Enchantment', cost: '{5}{R}', cmc: 6, text: 'Whenever you cast an instant or sorcery spell, copy it for each other instant and sorcery spell you\'ve cast before it this turn.' },
+    bolt2: { key: 'bolt2', name: 'Test Éclair', type: 'Instant', cost: '{R}', cmc: 1, text: 'Test Éclair deals 3 damage to any target.' },
+  });
+  const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 5, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = [];
+  H.add(st, 'A', 'tys', 'battlefield'); MT.Rules.sba(st);
+  st.players.A.zones.hand = [];
+  const b1 = H.add(st, 'A', 'bolt2', 'hand');
+  const b2 = H.add(st, 'A', 'bolt2', 'hand');
+  st.players.B.life = 40;
+  // premier éphémère : aucune copie
+  H.act(st, 'A', { type: 'cast', id: b1, free: true });
+  const pileApres1 = (st.stack || []).filter((x) => /bolt2/.test(String(x.key || ''))).length;
+  if (pileApres1 !== 1) return 'au premier éphémère, ' + pileApres1 + ' élément(s) sur la pile au lieu de 1 (pas de copie attendue)';
+  // deuxième éphémère : exactement une copie
+  const b2id = st.players.A.zones.hand.find((x) => st.cards[x] && st.cards[x].key === 'bolt2');
+  H.act(st, 'A', { type: 'cast', id: b2id, free: true });
+  const enCopie = (st.stack || []).filter((x) => /bolt2/.test(String(x.key || '')));
+  if (enCopie.length < 2) return 'la copie n’a pas été créée (éléments sur la pile pour le 2e sort : ' + enCopie.length + ', pile = ' + JSON.stringify((st.stack || []).map((x) => x.kind + ':' + x.key)) + ')';
+  return true;
+});
+
 t('Shared Animosity : +1/+0 par autre attaquant du même type', () => {
   const st = H.game(db); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'combat' }; st.prio = { pid: 'A', passed: [] };
   st.stack = st.stack || []; st.choices = [];
