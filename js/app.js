@@ -1789,6 +1789,7 @@
   }
   const artOf = (pid, key) => { const p = V && V.players[pid]; return (p && p.arts && p.arts[key]) || artCloud(key) || null; };
   MT.artOfKey = artCloud; // lu par net.js pour l'annonce des salles
+  MT.backOf = backOf; // règle du verso (contrôlable depuis la console)
   // ---------- Modification d'un de ses decks (fenêtre « Deck ») ----------
   function deckEditSave(patch) {
     if (!modal || modal.type !== 'deckView') return;
