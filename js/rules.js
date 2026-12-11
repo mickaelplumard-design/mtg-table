@@ -117,6 +117,7 @@
     if ((m = line.match(/^Firebending (\d+)(?: \(|$)/))) return [`Whenever CARDNAME attacks, firebend ${m[1]}.`]; // 702.188 : N {R} jusqu'à la fin du combat
     if (/^Living weapon(?: \(|$)/.test(line)) return ['When CARDNAME enters, create a 0/0 black Phyrexian Germ creature token. Attach CARDNAME to that token.'];
     if (/^For Mirrodin!(?: \(|$)/.test(line)) return ['When CARDNAME enters, create a 2/2 red Rebel creature token. Attach CARDNAME to that token.']; // 702.162
+    if (/^Double team(?: \(|$)/.test(line)) return ['When CARDNAME attacks, conjure a duplicate of CARDNAME into your hand.']; // 702.194
     if ((m = line.match(/^Soulshift (\d+)(?: \(|$)/))) return [`When CARDNAME dies, you may return target Spirit card with mana value ${m[1]} or less from your graveyard to your hand.`]; // 702.62
     if ((m = line.match(/^Bushido (\d+)(?: \(|$)/))) return [`Whenever CARDNAME blocks or becomes blocked, CARDNAME gets +${m[1]}/+${m[1]} until end of turn.`];
     if ((m = line.match(/^Poisonous (\d+)(?: \(|$)/))) return [`Whenever CARDNAME deals combat damage to a player, that player gets ${m[1]} poison counter${m[1] === '1' ? '' : 's'}.`]; // 702.70
@@ -7965,6 +7966,10 @@
       [/^(?:you )?draw (NW) cards? at the beginning of the next turn's upkeep$/, (m) => { s.delayed = (s.delayed || []).concat({ upkeep: true, draw: N(m[1], it), pid: ctrl, key: it.key }); }],
       [/^you may sacrifice a creature$/, () => { const cre = bfCards(s).filter((x) => x.ctrl === ctrl && isCreature(s.db, x)); if (!cre.length) return;
         addPick(s, ctrl, 'Sacrifier une créature ? (ou « Non »)', [...cre.map((x) => x.id), 'none'], { op: 'fgExploit', src: it.exploit ? it.srcId : null }, it.key, 0, [...cre.map((x) => St().cardName(s, x)), 'Non']); }],
+      [/^conjure a duplicate of CARDNAME into your hand$/, () => { const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me || me.dtLost) return; // Double team (702.194)
+        const nid = St().newCard(s, me.key, me.ctrl); s.players[me.ctrl].zones.hand.push(nid);
+        s.cards[nid].dtLost = true; me.dtLost = true;
+        L(s, me.ctrl, `Double équipe : une copie de §0 rejoint votre main ; tous deux perdent la capacité.`, [me.key], 'sys'); }],
       [/^bolster (\d+)$/, (m) => { const n = +m[1]; const cre = bfCards(s).filter((x) => x.ctrl === ctrl && isCreature(s.db, x)); if (!cre.length || !n) return; // Renfort
         const tv = (x) => { const q = pt(s, x); return (Number(q.t) || 0); };
         const min = Math.min(...cre.map(tv)), cands = cre.filter((x) => tv(x) === min);
@@ -13089,7 +13094,7 @@
       if (lc) { out.manual.push(...left(null, '', dry(lc[1])).map((x) => '[niveau] ' + x)); continue; }
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2) && !trigNorm.has(nrmT(l2)) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
-      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^A deck can have any number of cards named/i.test(l)) continue;
+      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^Double team(?: \(|$)|^A deck can have any number of cards named/i.test(l)) continue;
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;

@@ -8629,6 +8629,27 @@ t('Marqueur bouclier : prévient les blessures et la destruction', () => {
   return true;
 });
 
+t('Double team : une copie rejoint la main et les deux perdent la capacité', () => {
+  const db2 = Object.assign({}, db, {
+    dbl: { key: 'dbl', name: 'Test Double Équipe', type: 'Creature — Otter', cost: '{R}', cmc: 1, power: '1', toughness: '1',
+      text: 'Double team (When this creature attacks, conjure a duplicate into your hand, then both of them perpetually lose double team.)' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'combat' }; s.prio = { pid: 'A', passed: [] };
+  const a = H.add(s, 'A', 'dbl', 'battlefield'); MT.Rules.onMove(s, s.cards[a], 'hand', 'battlefield');
+  const n0 = s.players.A.zones.hand.length;
+  const imp = 'conjure a duplicate of CARDNAME into your hand.';
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', srcId: a, key: 'dbl', targets: [], text: imp }, imp);
+  const n1 = s.players.A.zones.hand.length;
+  if (n1 !== n0 + 1) return `aucune copie en main (${n1 - n0} carte(s))`;
+  const copie = s.cards[s.players.A.zones.hand[n1 - 1]];
+  if (!copie || copie.key !== 'dbl') return 'la carte ajoutée n’est pas une copie de la créature';
+  if (!copie.dtLost || !s.cards[a].dtLost) return 'la capacité n’a pas été perdue définitivement sur les deux copies';
+  // le texte du sort le dit : plus de conjuration une fois la capacité perdue
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', srcId: a, key: 'dbl', targets: [], text: imp }, imp);
+  if (s.players.A.zones.hand.length !== n1) return 'une seconde copie est apparue alors que la capacité était perdue';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
