@@ -7599,7 +7599,7 @@
         L(s, ctrl, `§0 ne peut pas être bloquée ce tour-ci.`, [c.key]);
       }],
       // Ninja de la lame silencieuse / Shinobi déchu : regarder la main d'un joueur, il exile le dessus de sa bibliothèque
-      [/^look at (?:that player's|target player's|their) hand$/, () => {
+      [/^look at (?:that player['’]s|target player['’]s|target opponent['’]s|their) hand$/, () => {
         const q = it.ctxPid || tPlayer(); if (!q || !s.players[q]) return false;
         s.players[ctrl].peek = s.players[q].zones.hand.slice();
         L(s, ctrl, `${pn(s, ctrl)} regarde la main de ${pn(s, q)} (${s.players[q].zones.hand.length} carte(s)).`, [], 'sys');

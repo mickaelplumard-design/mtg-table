@@ -8694,6 +8694,21 @@ t('« CARDNAME assigns no combat damage this turn » : aucune blessure de combat
   return true;
 });
 
+t('« look at target opponent’s hand » : la main de l’adversaire devient consultable', () => {
+  const db2 = Object.assign({}, db, {
+    spy: { key: 'spy', name: 'Test Espion', type: 'Creature — Human Rogue', cost: '{1}{U}', cmc: 2, power: '1', toughness: '2',
+      text: 'When this creature enters, look at target opponent\'s hand.' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const a = H.add(s, 'A', 'spy', 'battlefield'); MT.Rules.onMove(s, s.cards[a], 'hand', 'battlefield');
+  s.players.A.peek = [];
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', srcId: a, key: 'spy', targets: [], ctxPid: 'B', text: 'look at target opponent\'s hand' }, 'look at target opponent\'s hand');
+  const peek = s.players.A.peek || [];
+  if (peek.length !== s.players.B.zones.hand.length) return `la main n’a pas été révélée (${peek.length} carte(s) vues sur ${s.players.B.zones.hand.length})`;
+  if (s.players.B.peek && s.players.B.peek.length) return 'la main est révélée à son propre propriétaire au lieu de l’être à l’adversaire';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
