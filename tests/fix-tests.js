@@ -8592,6 +8592,43 @@ t('Aura « put into a graveyard … return it to its owner’s hand »', () => {
   return true;
 });
 
+t('Marqueur bouclier : prévient les blessures et la destruction', () => {
+  const db2 = Object.assign({}, db, {
+    shld: { key: 'shld', name: 'Test Bouclier', type: 'Creature — Soldier', cost: '{1}{W}', cmc: 2, power: '2', toughness: '2',
+      text: 'CARDNAME enters with a shield counter on it.', forge: 'Name:Test Shielded\nTypes:Creature Soldier\nPT:2/2\nK:etbCounter:SHIELD:1' },
+    atkr: { key: 'atkr', name: 'Test Attaquant', type: 'Creature — Beast', cost: '{2}{G}', cmc: 3, power: '5', toughness: '5', text: '' },
+  });
+  const mk = () => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const a = H.add(s, 'A', 'shld', 'battlefield'); MT.Rules.onMove(s, s.cards[a], 'hand', 'battlefield');
+    const k = H.add(s, 'B', 'atkr', 'battlefield'); MT.Rules.onMove(s, s.cards[k], 'hand', 'battlefield');
+    MT.Rules.sba(s);
+    return { s, a, k };
+  };
+  // 1) le marqueur est posé à l'arrivée
+  const g1 = mk();
+  const ctr0 = (g1.s.cards[g1.a].counters || {}).shield || 0;
+  if (ctr0 !== 1) return `le marqueur bouclier n’est pas posé à l’arrivée (${ctr0})`;
+  // 2) les blessures sont prévenues et le marqueur consommé
+  MT.Rules.dealDamage(g1.s, g1.s.cards[g1.k], 'B', { id: g1.a }, 5, false);
+  MT.Rules.sba(g1.s);
+  const ctr1 = (g1.s.cards[g1.a].counters || {}).shield || 0;
+  if (ctr1 !== 0) return `le marqueur bouclier n’a pas été consommé (${ctr1})`;
+  if (!g1.s.players.A.zones.battlefield.includes(g1.a)) return 'la créature est morte alors que son bouclier devait prévenir 5 blessures';
+  // 3) sans marqueur, les blessures tuent bien
+  MT.Rules.dealDamage(g1.s, g1.s.cards[g1.k], 'B', { id: g1.a }, 5, false);
+  MT.Rules.sba(g1.s);
+  if (g1.s.players.A.zones.battlefield.includes(g1.a)) return 'la créature survit à 5 blessures sans marqueur bouclier';
+  // 4) la destruction est aussi remplacée
+  const g2 = mk();
+  MT.Rules._apply(g2.s, { kind: 'ability', ctrl: 'B', key: 'atkr', srcId: g2.k, targets: [{ id: g2.a }], text: 'Destroy target permanent.' }, 'Destroy target permanent.');
+  MT.Rules.sba(g2.s);
+  if (!g2.s.players.A.zones.battlefield.includes(g2.a)) return 'la destruction n’a pas été remplacée par le retrait du marqueur';
+  const ctr2 = (g2.s.cards[g2.a].counters || {}).shield || 0;
+  if (ctr2 !== 0) return `la destruction n’a pas consommé le marqueur (${ctr2})`;
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
