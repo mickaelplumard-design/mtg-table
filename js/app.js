@@ -3561,6 +3561,8 @@
     if (!list || list.length < 2) return;
     artIdx = (artIdx + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length;
     im.src = list[artIdx];
+    // Le choix vaut pour la carte entière : bibliothèque, bloc Jouer et salles ouvertes suivent tout de suite
+    pushArt(key, list[artIdx], '');
   });
   function placeZoom(x, y) {
     lastMouse = { x, y };
