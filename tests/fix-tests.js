@@ -8291,6 +8291,30 @@ t('« Any player may activate this ability » : un adversaire peut l’activer',
   return true;
 });
 
+t('« You may choose not to untap » : la question est posée à l’étape de dégagement', () => {
+  // 502.4 : Amber Prison, Ashnod's Battle Gear, Bottomless Vault…
+  const db2 = Object.assign({}, db, {
+    amberp: { key: 'amberp', name: 'Amber Prison', type: 'Artifact', cost: '{4}', cmc: 4,
+      text: 'You may choose not to untap Amber Prison during your untap step.\n{4}, {T}: Tap target creature.', forge: 'Name:Amber Prison\nManaCost:4\nTypes:Artifact\nK:You may choose not to untap CARDNAME during your untap step.' },
+  });
+  const mk = (reponse) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'untap' }; s.prio = { pid: 'A', passed: [] };
+    const c = H.add(s, 'A', 'amberp', 'battlefield'); s.cards[c].tapped = true;
+    MT.Rules.enter(s, 'untap'); // entrée dans l'étape de dégagement de A
+    const ch = (s.choices || []).find((x) => x.op && x.op.op === 'optUntap');
+    const restEngage = !!s.cards[c].tapped;
+    if (ch) MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: reponse });
+    return { posee: !!ch, restEngage, apres: !!s.cards[c].tapped };
+  };
+  const non = mk(false);
+  if (!non.posee) return 'aucune question posée à l’étape de dégagement';
+  if (!non.restEngage) return 'le permanent s’est dégagé avant la réponse';
+  if (!non.apres) return 'refuser n’a pas laissé le permanent engagé';
+  const oui = mk(true);
+  if (oui.apres) return 'accepter n’a pas dégagé le permanent';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);

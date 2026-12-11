@@ -1379,6 +1379,7 @@
         out.push({ k: 'reduce', n: +m[4], f: m[2].trim(), other: !!m[1], chosen: /chosen/i.test(m[3] || ''), all: !/you cast/i.test(l), emin: /command zone/i.test(l) });
       if ((m = l.match(/^([a-z ]*?)spells (your opponents cast )?cost \{(\d+)\} more to cast/i))) out.push({ k: 'tax', n: +m[3], f: m[1].trim(), opp: !!m[2] });
       if (/^You may cast CARDNAME from your graveyard/i.test(l)) out.push({ k: 'selfGy' });
+      if (/^You may choose not to untap CARDNAME during your untap step\.?$/i.test(l)) out.push({ k: 'optUntap' }); // 502.4
       if ((m = l.match(/^You may cast ([a-z ]*?)spells(?: from your hand)? without paying their mana costs?/i))) out.push({ k: 'free', f: m[1].trim() });
       if ((m = l.match(/^Flashback[ —-]*((?:\{[^}]+\})+)/i))) out.push({ k: 'flashback', cost: m[1] });
       // Autres façons de lancer depuis le cimetière / l'exil
@@ -10968,6 +10969,12 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    if (ch.op && ch.op.op === 'optUntap') { // 502.4 : le joueur a choisi (ou non) de dégager le permanent
+      const cc = s.cards[ch.op.id];
+      if (yes && cc && zoneOf(s, cc.id) === 'battlefield' && cc.tapped) { tapSet(s, cc, false); L(s, ch.pid, `§0 se dégage (choix à l'étape de dégagement).`, [cc.key], 'sys'); }
+      else if (cc) L(s, ch.pid, `§0 reste engagé (choix à l'étape de dégagement).`, [cc.key], 'sys');
+      return true;
+    }
     if (ch.op && ch.op.op === 'rmCtrAsk') { // Ingenious Prodigy : retirer un marqueur +1/+1 ; « If you do, draw a card »
       const cc = s.cards[ch.op.id];
       if (!yes || !cc || !((cc.counters || {})['+1/+1'] > 0)) { ch.restText = null; return true; } // refus : « If you do » ne s'applique pas
@@ -11796,6 +11803,12 @@
             if (c.tapped && oneNb && /\bLand\b/.test(info(s.db, c).type) && !/\bBasic\b/.test(info(s.db, c).type)) {
               if (nbDone >= 1) { L(s, act, `§0 reste engagé : un seul terrain non-base se dégage par étape (Winter Moon).`, [c.key], 'sys'); continue; }
               nbDone++;
+            }
+            // 502.4 : « You may choose not to untap CARDNAME during your untap step » — la question est posée,
+            // le permanent reste engagé en attendant la réponse (op 'optUntap').
+            if (c.tapped && info(s.db, c).rmods.some((m) => m.k === 'optUntap')) {
+              addAsk(s, act, `Dégager ${St().cardName(s, c)} ? (tu peux choisir de le laisser engagé)`, { op: 'optUntap', id: c.id }, c.key);
+              continue;
             }
             tapSet(s, c, false);
           }
@@ -13103,7 +13116,7 @@
       }
       return out;
     },
-    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap, action, after, begin, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands,
+    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands,
     coverage, // bilan d'automatisation d'une carte (utilisé par le rapport d'import)
     setCards,
     fillTypes,
