@@ -8327,7 +8327,11 @@
         L(s, null, `☠ ${pl.name} perd la partie.`, [], 'sys');
         fire(s, 'F:LosesGame', { pid }); sba(s);
       }],
-      // Mathas, Fiend Seeker : marqueur bounty + capacité octroyée tant qu'il le porte
+      // « … doesn't untap … for as long as CARDNAME remains tapped » (Amber Prison, Ashnod's Battle Gear)
+      [/^(?:that|the|target) (?:creature|permanent) doesn't untap during its controller's untap step for as long as CARDNAME remains tapped\.?$/i, () => {
+        const sid = it.srcId || (it.card && it.card.id) || null; const q = refCard(); if (!q || !sid) return false;
+        q.lockedTap = sid; // Amber Prison, Ashnod's Battle Gear
+        L(s, ctrl, `§0 ne se dégagera pas tant que §1 reste engagé.`, [q.key, (s.cards[sid] || {}).key || it.key], 'sys'); }],
       [/^put a bounty counter on target creature an opponent controls$/, () => {
         const c = tCard(); if (!c) return false;
         addCtr(s, c, 'bounty', 1); c.bountyG = true;
@@ -11804,6 +11808,9 @@
               if (nbDone >= 1) { L(s, act, `§0 reste engagé : un seul terrain non-base se dégage par étape (Winter Moon).`, [c.key], 'sys'); continue; }
               nbDone++;
             }
+            // « … doesn't untap for as long as CARDNAME remains tapped » (Amber Prison, Ashnod's Battle Gear)
+            if (c.lockedTap && zoneOf(s, c.lockedTap) === 'battlefield' && s.cards[c.lockedTap].tapped) {
+              if (c.tapped) L(s, act, `§0 ne se dégage pas tant que ${St().cardName(s, s.cards[c.lockedTap])} reste engagé.`, [c.key], 'sys'); continue; }
             // 502.4 : « You may choose not to untap CARDNAME during your untap step » — la question est posée,
             // le permanent reste engagé en attendant la réponse (op 'optUntap').
             if (c.tapped && info(s.db, c).rmods.some((m) => m.k === 'optUntap')) {

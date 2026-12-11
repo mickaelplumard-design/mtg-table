@@ -8315,6 +8315,26 @@ t('« You may choose not to untap » : la question est posée à l’étape de d
   return true;
 });
 
+t('Amber Prison : la créature ne se dégage pas tant que la prison est engagée', () => {
+  const db2 = Object.assign({}, db, {
+    amberp: { key: 'amberp', name: 'Amber Prison', type: 'Artifact', cost: '{4}', cmc: 4,
+      text: 'You may choose not to untap Amber Prison during your untap step.\n{4}, {T}: Tap target creature. That creature doesn\'t untap during its controller\'s untap step for as long as Amber Prison remains tapped.',
+      forge: 'Name:Amber Prison\nManaCost:4\nTypes:Artifact\nK:You may choose not to untap CARDNAME during your untap step.' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'B', n: 3, step: 'untap' }; s.prio = { pid: 'B', passed: [] };
+  const pris = H.add(s, 'A', 'amberp', 'battlefield'); s.cards[pris].tapped = true;
+  const ours = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'amberp', srcId: pris, targets: [{ id: ours }] },
+    "Tap target creature. That creature doesn't untap during its controller's untap step for as long as CARDNAME remains tapped.");
+  if (!s.cards[ours].tapped) return 'la créature n’a pas été engagée';
+  if (s.cards[ours].lockedTap !== pris) return 'le verrou « tant que reste engagé » n’est pas posé (' + JSON.stringify(s.cards[ours].lockedTap) + ')';
+  MT.Rules.enter(s, 'untap');
+  if (!s.cards[ours].tapped) return 'la créature s’est dégagée alors que la prison reste engagée';
+  s.cards[pris].tapped = false;
+  MT.Rules.enter(s, 'untap');
+  return s.cards[ours].tapped ? 'la créature reste engagée alors que la prison est dégagée' : true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
