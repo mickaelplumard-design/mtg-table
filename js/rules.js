@@ -6035,6 +6035,19 @@
   }
   function applyEffects(s, it, text, src) {
     { const hm = !it.dry && String(text || '').trim().match(HELM_RE); if (hm) return helmRun(s, it, src); } // Helm of Obedience
+    // Spelunking : la phrase combinée pioche + pose un terrain depuis la main n'était pas découpée par le moteur,
+    // la pioche passait sans la pose. Traitée en bloc, avec le bonus conditionnel « caverne » de la même carte.
+    { const spm = String(text || '').trim().match(/^draws? (?:a|one) cards?, then you may put a land card from your hand onto the battlefield\. if you put a cave onto the battlefield this way, you gain (\d+) life\.?$/i);
+      if (spm) {
+        const ctrl0 = it.ctrl;
+        St().draw(s, ctrl0, 1);
+        const lands0 = ((s.players[ctrl0].zones.hand || [])).map((id) => s.cards[id]).filter((c2) => c2 && isType(s.db, c2, 'Land'));
+        const put0 = (id) => { const z2 = s.cards[id]; St().moveCard(s, ctrl0, id, { zone: 'battlefield', pid: ctrl0 }, true); L(s, ctrl0, `🗺 §0 est posé(e) sur le champ de bataille.`, [z2.key]);
+          if (/\bCave\b/.test(info(s.db, z2).type || '')) { gainLife(s, ctrl0, +spm[1]); L(s, ctrl0, `🕳 Le terrain posé est une caverne : ${pn(s, ctrl0)} gagne ${+spm[1]} points de vie.`); } };
+        if (lands0.length === 1) put0(lands0[0].id);
+        else if (lands0.length > 1) askPick(s, ctrl0, 'Quel terrain poser ?', (c2) => isType(s.db, c2, 'Land'), put0, 'hand');
+        return;
+      } }
     // Aura de mana (Utopia Sprawl) : « its controller adds an additional one mana of the chosen color » — le mana
     // est livré au moment de l'engagement par manaUnits(), il n'y a rien à résoudre ici.
     if (/^its controller adds an additional (?:one mana of the chosen color|one mana of any color|\{[WUBRGC]\})\.?$/i.test(String(text || '').trim())) return;
@@ -6432,14 +6445,19 @@
         L(s, ctrl, `§0 ne se dégagera pas lors de la prochaine étape de dégagement de son contrôleur.`, [c.key]);
       }],
       // « then you may put a land card from your hand onto the battlefield » (Spelunking, Exploration-like)
-      [/^then you may put a land card from your hand onto the battlefield(?: tapped)?\.?$/i, () => {
+      [/^(?:then )?you may put a land card from your hand onto the battlefield(?: tapped)?\b/i, (m, it) => {
         const lands = ((s.players[ctrl].zones.hand || [])).map((id) => s.cards[id]).filter((c2) => c2 && isType(s.db, c2, 'Land'));
         if (!lands.length) return true;
-        const put = (id) => { const z2 = s.cards[id]; St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); L(s, ctrl, `🗺 §0 est posé(e) sur le champ de bataille.`, [z2.key]); };
+        // Bonus conditionnel de la même carte : « If you put a Cave onto the battlefield this way, you gain N life » (Spelunking)
+        const bm = (/if you put a cave onto the battlefield this way, you gain (\d+) life/i).exec(String((src && (src.text || (s.db[src.key] || {}).text)) || ''));
+        const put = (id) => { const z2 = s.cards[id]; St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); L(s, ctrl, `🗺 §0 est posé(e) sur le champ de bataille.`, [z2.key]);
+          if (bm && /\bCave\b/.test(info(s.db, z2).type || '')) { gainLife(s, ctrl, +bm[1]); L(s, ctrl, `🕳 Le terrain posé est une caverne : ${pn(s, ctrl)} gagne ${+bm[1]} points de vie.`); } };
         if (lands.length === 1) put(lands[0].id);
         else askPick(s, ctrl, 'Quel terrain poser ?', (c2) => isType(s.db, c2, 'Land'), put, 'hand');
         return true;
       }],
+      // « If you put a Cave onto the battlefield this way, you gain N life » : effet porté par le poseur de terrain ci-dessus
+      [/^if you put a cave onto the battlefield this way, you gain \d+ life\.?$/i, () => true],
       // « Creatures you control gain X until end of turn » (Selfless Spirit, Dauntless Bodyguard)
       [/^creatures you control gain ([a-z ,]+?) until end of turn\.?$/i, (m) => {
         const ks = String(m[1]).split(/,| and /).map((x) => x.trim()).filter(Boolean);
@@ -8054,6 +8072,19 @@
       [/^if you have the city's blessing, draw (NW) cards? instead\.?$/i, (m) => {
         if (!s.players[ctrl] || !s.players[ctrl].blessing) { L(s, ctrl, `Pas de bénédiction de la cité : pas de pioche supplémentaire.`, [], 'sys'); return; }
         const n2 = St().draw(s, ctrl, N(m[1], it)); if (n2) L(s, ctrl, `${pn(s, ctrl)} pioche ${n2} carte(s) (bénédiction de la cité).`, []);
+      }],
+      // « draw a card, then you may put a land card from your hand onto the battlefield » (Spelunking) :
+      // la phrase combinée n'était pas découpée, la pioche passait mais pas la pose du terrain
+      [/^draws? (NW) cards?, then (?:you )?may put a land card from your hand onto the battlefield(?: tapped)?\b/i, (m) => {
+        St().draw(s, ctrl, N(m[1], it));
+        const lands = ((s.players[ctrl].zones.hand || [])).map((id) => s.cards[id]).filter((c2) => c2 && isType(s.db, c2, 'Land'));
+        if (!lands.length) return true;
+        const bm = (/if you put a cave onto the battlefield this way, you gain (\d+) life/i).exec(String((src && (src.text || (s.db[src.key] || {}).text)) || ''));
+        const put = (id) => { const z2 = s.cards[id]; St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); L(s, ctrl, `🗺 §0 est posé(e) sur le champ de bataille.`, [z2.key]);
+          if (bm && /\bCave\b/.test(info(s.db, z2).type || '')) { gainLife(s, ctrl, +bm[1]); L(s, ctrl, `🕳 Le terrain posé est une caverne : ${pn(s, ctrl)} gagne ${+bm[1]} points de vie.`); } };
+        if (lands.length === 1) put(lands[0].id);
+        else askPick(s, ctrl, 'Quel terrain poser ?', (c2) => isType(s.db, c2, 'Land'), put, 'hand');
+        return true;
       }],
       [/^(?:you )?draws? NW cards?$/, (m) => { St().draw(s, ctrl, N(m[1], it)); }],
       [/^target (?:player|opponent) draws NW cards?$/, (m) => { const t = tPlayer(); if (!t) return false; St().draw(s, t, N(m[1], it)); }],

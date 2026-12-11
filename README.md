@@ -18,11 +18,11 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 437 cartes automatisées sur 34 480** (82,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 438 cartes automatisées sur 34 480** (82,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 796 cartes automatisées sur 11 368** soit **86,2 %**, et **94,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 565 cartes bloquées, 7 sans fiche.
+  **9 797 cartes automatisées sur 11 368** soit **86,2 %**, et **94,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 564 cartes bloquées, 7 sans fiche.
 
 **Plafond assumé** : l'objectif n'est pas « 100 % comme Forge » — Forge y arrive avec un script Java écrit à la main
 par carte, ce qui demanderait des milliers de lots supplémentaires. L'objectif est de couvrir **les cartes qui sont
@@ -805,6 +805,7 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **« … doesn't untap … for as long as CARDNAME remains tapped »** (Amber Prison, Ashnod's Battle Gear…) : la créature verrouillée reste engagée à l'étape de dégagement tant que la source est engagée sur le champ de bataille, et se dégage d'elle-même dès qu'elle se dégage ou quitte le jeu.
 - **Mots-clés à marqueurs** — Soif de sang (Bloodthirst N), Agression (Unleash) et Renommée (Renown N) sont réellement appliqués : marqueurs à l'arrivée si un adversaire a été blessé ce tour, arrivée facultative avec un marqueur +1/+1 qui interdit de bloquer, et marqueurs au premier combat seulement.
 - **Pour Mirrodin !** (Barbed Batterfist, Bladehold Cleaver…) : l'équipement crée bien un jeton **Rebelle 2/2 rouge** à l'arrivée puis s'y attache (le mot-clé passait déjà par `kwRules` ; c'est le test qui ne résolvait pas la pile).
+- **Spelunking** (24 decks) : « When this enchantment enters, draw a card, then you may put a land card from your hand onto the battlefield. If you put a Cave onto the battlefield this way, you gain 4 life. » Le moteur découpait la phrase et n'exécutait que la pioche : la pose du terrain depuis la main et le bonus conditionnel « caverne » sont maintenant traités en bloc. Testé : une caverne en main → terrain posé + 4 PV, un terrain ordinaire → posé sans gain de vie.
 - **Kodama of the West Tree** (27 decks) : « Whenever a **modified** creature you control deals combat damage to a player » exige un filtre « modifié » que le déclencheur de dégâts d'allié n'avait pas — ajouté (marqueur, aura ou équipement attaché), puis l'effet cherche bien un terrain de base et le pose **engagé**. Testé : une créature nue ne déclenche rien, une créature à marqueur déclenche, la recherche s'ouvre et le terrain arrive engagé.
 - **Cloud Key** (24 decks) : « As this artifact enters, choose artifact, creature, enchantment, instant, or sorcery » pose maintenant un vrai choix à l'arrivée (liste de types), mémorisé sur le permanent, et « Spells you cast of the chosen type cost {1} less to cast » est appliqué par un réducteur dédié (`costLessChosen`) — il n'existait jusqu'ici que la variante colorée de Morophon. Testé : cinq options proposées, type mémorisé, réduction reconnue.
 - **Selvala, Heart of the Wilds** (31 decks) : « its controller may draw a card if its power is greater than each other creature's power » compare la créature **qui vient d'arriver** (ctxId) à toutes les autres, puis pose une question oui/non à son contrôleur — la pioche n'a lieu que sur réponse positive. Le déclencheur « another creature enters » est reconnu explicitement (le script Forge de la carte ne décrit que la capacité activée). Testé : une 2/2 ne déclenche rien, une 6/4 pose la question et la pioche se fait, la capacité `{G}, {T}` restant déjà gérée.

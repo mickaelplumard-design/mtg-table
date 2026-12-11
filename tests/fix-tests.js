@@ -8922,6 +8922,36 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Spelunking : terrain posé depuis la main, +4 PV seulement si c’est une caverne', () => {
+  const TXT = 'When this enchantment enters, draw a card, then you may put a land card from your hand onto the battlefield. If you put a Cave onto the battlefield this way, you gain 4 life.\nLands you control enter untapped.';
+  const db2 = Object.assign({}, db, {
+    spel: { key: 'spel', name: 'Test Spelunking', type: 'Enchantment', cost: '{2}{G}', cmc: 3, text: TXT },
+    cave1: { key: 'cave1', name: 'Test Grotte', type: 'Land — Cave', text: 'This land enters tapped.' },
+  });
+  const mk = (landKey) => {
+    const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+    st.stack = st.stack || []; st.choices = [];
+    const sp = H.add(st, 'A', 'spel', 'battlefield'); MT.Rules.sba(st);
+    st.players.A.zones.hand = [];
+    H.add(st, 'A', landKey, 'hand');
+    for (let i = 0; i < 2; i++) H.add(st, 'A', k('Lightning Bolt'), 'library');
+    const tt = (MT.Rules.info(st.db, st.cards[sp]).trig || [])[0];
+    if (!tt) return { err: 'le déclencheur d’arrivée n’est pas reconnu' };
+    st.players.A.life = 40;
+    MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', key: 'spel', targets: [] }, tt.eff, st.cards[sp]);
+    return { st, eff: tt.eff };
+  };
+  const cave = mk('cave1');
+  if (cave.err) return cave.err;
+  if (!cave.st.players.A.zones.battlefield.some((x) => cave.st.cards[x] && cave.st.cards[x].key === 'cave1')) return 'la caverne n’est pas arrivée sur le champ de bataille';
+  if (cave.st.players.A.life !== 44) return 'vie après une caverne = ' + cave.st.players.A.life + ' au lieu de 44';
+  const foret = mk(k('Forest'));
+  if (foret.err) return foret.err;
+  if (!foret.st.players.A.zones.battlefield.some((x) => foret.st.cards[x] && foret.st.cards[x].key === k('Forest'))) return 'la forêt n’est pas arrivée sur le champ de bataille';
+  if (foret.st.players.A.life !== 40) return 'une forêt a rapporté des points de vie (vie = ' + foret.st.players.A.life + ')';
+  return true;
+});
+
 t('Kodama of the West Tree : créature modifiée seulement, puis recherche d’un terrain de base', () => {
   const db2 = Object.assign({}, db, {
     kodama: { key: 'kodama', name: 'Test Kodama', type: 'Legendary Creature — Spirit', cost: '{2}{G}', cmc: 3, power: '3', toughness: '3',
