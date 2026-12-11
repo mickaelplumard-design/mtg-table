@@ -14,6 +14,28 @@ en un seul commit et active Pages si besoin. Il lit le jeton dans la variable d'
 Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le journal et les cartes en jeu
 à un formulaire Google. `bugs.ps1` affiche les signalements (`-Depuis 2026-12-10`, `-Court`).
 
+## Couverture des automatisations
+
+Deux mesures, deux questions différentes — et c'est la seconde qui compte.
+
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 429 cartes automatisées sur 34 480** (82,4 %). Ce total
+  inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
+- **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
+  **9 788 cartes automatisées sur 11 368** soit **86,2 %**, et **94,3 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 573 cartes bloquées, 7 sans fiche.
+
+**Plafond assumé** : l'objectif n'est pas « 100 % comme Forge » — Forge y arrive avec un script Java écrit à la main
+par carte, ce qui demanderait des milliers de lots supplémentaires. L'objectif est de couvrir **les cartes qui sont
+réellement jouées**, et de le mesurer honnêtement.
+
+**Oracle Forge, hors dépôt** : `tools/forge-oracle.sh` joue le **même scénario** avec notre moteur et avec Forge en
+headless, puis compare les traces. Forge ne quitte jamais `/root/forge-repo` (GPL-3.0) : aucun de ses fichiers n'entre
+dans ce dépôt, rien n'est distribué — on ne s'inspire que des règles du jeu.
+
+**Contrôle d'un lot** — `tools/verif-lot.sh "Nom de la carte"` enchaîne les trois barrières : syntaxe, tous les tests
+(seule preuve qu'une carte est automatisée), puis état de couverture de la carte. `--oracle` ajoute la comparaison avec
+Forge. `tools/etat-carte.js "Carte"` donne le détail des clauses non gérées, à lancer **avant** d'écrire un motif.
+
 ## Jouer
 
 - L'hôte clique sur « Créer une partie » puis envoie le lien d'invitation.
