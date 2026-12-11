@@ -8391,6 +8391,33 @@ t('Renommée (Renown 2) : marqueurs au premier combat, une seule fois', () => {
   return p.p === 4 && p.t === 4 ? true : `${p.p}/${p.t} (4/4 attendu)`;
 });
 
+t('Pour Mirrodin ! : jeton Rebelle 2/2 et équipement attaché', () => {
+  const txt = "For Mirrodin! (When this Equipment enters, create a 2/2 red Rebel creature token, then attach this to it.)\nEquipped creature gets +1/+1.";
+  const db2 = Object.assign({}, db, {
+    barbT: { key: 'barbT', name: 'Barbed Batterfist (texte)', type: 'Artifact — Equipment', cost: '{1}{R}', cmc: 2, text: txt },
+    barbF: { key: 'barbF', name: 'Barbed Batterfist (script)', type: 'Artifact — Equipment', cost: '{1}{R}', cmc: 2, text: txt,
+      forge: 'Name:Barbed Batterfist\nManaCost:1 R\nTypes:Artifact Equipment\nK:For Mirrodin!' },
+  });
+  const essai = (key) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const e = H.add(s, 'A', key, 'battlefield');
+    MT.Rules.onMove(s, s.cards[e], 'hand', 'battlefield');
+    H.resolve(s); // le déclencheur d'arrivée passe par la pile : il faut le résoudre
+    const bf = bfCardsOf(s, 'A');
+    const tok = bf.find((c) => c.id !== e) || null; // le jeton est l'autre permanent
+    return { n: bf.length, tok, e, attached: s.cards[e].attachedTo, name: tok ? MT.State._.cardName(s, tok) : '', s };
+  };
+  const a = essai('barbT'), b = essai('barbF');
+  if (!a.tok) return `sans script : ${a.n} permanent(s) sur le champ — aucun jeton`;
+  if (!b.tok) return `avec script : ${b.n} permanent(s) — aucun jeton (le script masque le texte)`;
+  if (!/Rebel/i.test(a.name)) return 'jeton inattendu : ' + a.name;
+  const p = MT.Rules.pt(a.s, a.tok);
+  if (p.p !== 3 || p.t !== 3) return `jeton ${p.p}/${p.t} (3/3 attendu : 2/2 + équipement +1/+1)`;
+  if (a.attached !== a.tok.id) return 'sans script : équipement non attaché au jeton (' + JSON.stringify(a.attached) + ')';
+  if (b.attached !== b.tok.id) return 'avec script : équipement non attaché au jeton (' + JSON.stringify(b.attached) + ')';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);

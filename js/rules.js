@@ -116,6 +116,7 @@
     if ((m = line.match(/^Backup (\d+)(?: \(|$)/))) return [`When CARDNAME enters, put ${m[1] === '1' ? 'a +1/+1 counter' : m[1] + ' +1/+1 counters'} on target creature. Give CARDNAME's backup abilities to that creature until end of turn.`]; // 702.165
     if ((m = line.match(/^Firebending (\d+)(?: \(|$)/))) return [`Whenever CARDNAME attacks, firebend ${m[1]}.`]; // 702.188 : N {R} jusqu'à la fin du combat
     if (/^Living weapon(?: \(|$)/.test(line)) return ['When CARDNAME enters, create a 0/0 black Phyrexian Germ creature token. Attach CARDNAME to that token.'];
+    if (/^For Mirrodin!(?: \(|$)/.test(line)) return ['When CARDNAME enters, create a 2/2 red Rebel creature token. Attach CARDNAME to that token.']; // 702.162
     if ((m = line.match(/^Bushido (\d+)(?: \(|$)/))) return [`Whenever CARDNAME blocks or becomes blocked, CARDNAME gets +${m[1]}/+${m[1]} until end of turn.`];
     if ((m = line.match(/^Poisonous (\d+)(?: \(|$)/))) return [`Whenever CARDNAME deals combat damage to a player, that player gets ${m[1]} poison counter${m[1] === '1' ? '' : 's'}.`]; // 702.70
     return null; }
