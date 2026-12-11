@@ -1080,7 +1080,7 @@
           const cc = ce ? (DB[ce.key] || (V.db || {})[ce.key] || (lib && lib.db && lib.db[ce.key]) || {}) : {};
           // Illustration choisie par le joueur (état de la partie) prioritaire sur celle de la base
           const art = ((p.arts || {})[ce.key] || {}).img || cc.img || '';
-          return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" title="${esc(p.deck.name)}${p.deck.author ? ` par ${esc(pubN(p.deck.author))}` : ''}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</span>
+          return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" data-cmdkey="${esc((p.deck.cmds && p.deck.cmds[0] && p.deck.cmds[0].key) || '')}" title="${esc(p.deck.name)}${p.deck.author ? ` par ${esc(pubN(p.deck.author))}` : ''}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</span>
             <span class="pinfo muted">${V.cmdMode && !p.deck.cmdN ? '<span class="warn">⚠ pas de commandant</span>' : ''}</span></span>`;
         })() : '<span class="muted">pas encore de deck</span>'}
         ${pid === extraSeat ? '<button class="small ghost del" data-solo-del title="Retirer ce 2ᵉ joueur">−</button>' : ''}
@@ -1229,7 +1229,7 @@
       const cmdC = cmdE ? ((d.db || {})[cmdE.key] || {}) : {};
       const art = ((artCloud(cmdE && cmdE.key) || (LS.get('mt.arts', {}) || {})[cmdE && cmdE.key] || cmdC).img) || '';
       const cmdName = cmdC.nameFr || cmdC.name || '';
-      const thumb = `<button type="button" class="dcmd${art ? '' : ' none'}${d.id === sel ? ' on' : ''}" data-deck="${esc(d.id)}"
+      const thumb = `<button type="button" class="dcmd${art ? '' : ' none'}${d.id === sel ? ' on' : ''}" data-deck="${esc(d.id)}" data-cmdkey="${esc(cmdE ? cmdE.key : '')}"
         title="">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</button>`;
       return `<li class="${inUse[d.id] ? 'inuse' : ''}${d.id === sel ? ' sel' : ''}" data-deck="${esc(d.id)}">
         ${thumb}
@@ -1557,14 +1557,16 @@
   const artCloud = (key) => (key && XART[key]) || null;
   // Pastilles de deck du même commandant : elles suivent tout de suite le nouveau choix
   function refreshDeckArt(key, img) {
-    if (!key || !img) return;
-    document.querySelectorAll('#deckList li[data-deck]').forEach((li) => {
-      const dk = MT.Lib && MT.Lib.get ? MT.Lib.get(li.dataset.deck) : null;
-      const c = dk && (dk.cards || []).find((e) => e.cmd);
-      if (!c || c.key !== key) return;
-      const im = li.querySelector('.dcmd img');
-      if (im) im.src = img; else { const b = li.querySelector('.dcmd'); if (b) { b.classList.remove('none'); b.innerHTML = `<img src="${esc(img)}" alt="" loading="lazy">`; } }
-    });
+    if (!key) return;
+    // Les pastilles portent la clé de leur commandant : pas besoin de retrouver le deck dans la bibliothèque
+    // (les decks annoncés sans fiche locale n'y sont pas forcément).
+    const btns = [...document.querySelectorAll('.dcmd')].filter((b) => b.dataset.cmdkey === key);
+    for (const b of btns) {
+      if (!img) { b.classList.add('none'); b.innerHTML = '🃏'; continue; }
+      b.classList.remove('none');
+      const im = b.querySelector('img');
+      if (im) im.src = img; else b.innerHTML = `<img src="${esc(img)}" alt="" loading="lazy">`;
+    }
   }
   function pushArt(key, img, imgBack) {
     if (!key) return;
@@ -1830,8 +1832,13 @@
         if (cst) tag += `<span class="altcost" title="Coût à payer : ${esc(cst)}">${costDots(cst)}</span>`;
       }
       if (w && (w.special ? R().specialCheck(shim(), PID, id, w.alt).ok : R().castCheck(shim(), PID, id, { alt: w.alt, half: w.half }).ok)) cls.push('playable'); }
-    if (where === 'hand' && d && /\bCreature\b/.test(d.type || '') && d.power != null && d.power !== '')
-      tag += `<span class="ptbox" title="Force/endurance">${esc(String(d.power))}/${esc(String(d.toughness))}</span>`;
+    if (where === 'hand' && d) {
+      // La face visible fait foi (cartes à deux faces : la force est portée par la face, pas par la fiche)
+      const fz = (c && c.face != null && d.faces && d.faces[c.face]) ? d.faces[c.face] : null;
+      const ty = String((fz && fz.type) || d.type || '');
+      const P0 = fz && fz.power != null ? fz.power : d.power, T0 = fz && fz.toughness != null ? fz.toughness : d.toughness;
+      if (/\bCreature\b/.test(ty) && P0 != null && P0 !== '') tag += `<span class="ptbox" title="Force/endurance">${esc(String(P0))}/${esc(String(T0))}</span>`;
+    }
     // Coût affiché = coût RÉEL (réductions d'Excalibur, de l'Ur-Dragon, des médaillons… + taxe de commandant)
     const effCost = (cost) => {
       let adj = 0;
