@@ -3560,22 +3560,23 @@
     if (zoomEl.classList.contains('touch')) {
       placeTouchZoom((zoomEl.offsetWidth || 300), (zoomEl.offsetHeight || 418)); return; // tactile : placeTouchZoom gère tout
     }
-    // Bulles de mots-clés : à droite de l'illustration si elles y tiennent, sinon à gauche. Elles ne
-    // comptent pas dans l'ancrage : la carte reste collée à la souris, comme les autres aperçus.
     const kw = zoomEl.querySelector('.zkw');
-    let kwW = kw ? kw.offsetWidth * sc + 8 : 0;
-    if (kw) {
-      const cw0 = (carte ? carte.offsetWidth : zoomEl.offsetWidth) * sc;
-      const aGauche = x + 24 + cw0 + kwW > innerWidth - 8 && x - 24 - kwW - cw0 >= 8;
-      zoomEl.classList.toggle('kwLeft', aGauche);
-    }
+    const kwW = kw ? kw.offsetWidth * sc + 8 : 0;
     const w = (carte ? carte.offsetWidth : zoomEl.offsetWidth || (zoomEl.classList.contains('wide') ? 520 : 300)) * sc;
     const h = (zoomEl.offsetHeight || (zoomEl.classList.contains('wide') ? 363 : 418)) * sc;
-    let left = x + 24;
-    if (left + w > innerWidth - 8) left = x - w - 24; // pas la place à droite : la carte passe à gauche du curseur
-    if (zoomEl.classList.contains('kwLeft')) left = Math.max(left, 8 + kwW); // les bulles logent à sa gauche
-    else left = Math.min(left, innerWidth - (w + kwW) - 8);
-    left = Math.max(8, left);
+    // L'ILLUSTRATION est ancrée à la souris : à droite du curseur si elle y tient, sinon à sa gauche.
+    let cardLeft = x + 24;
+    if (cardLeft + w > innerWidth - 8) cardLeft = x - w - 24;
+    cardLeft = Math.max(8, Math.min(innerWidth - w - 8, cardLeft));
+    // Bulles de mots-clés : à droite de l'illustration si elles y tiennent, sinon à sa gauche. Elles ne
+    // déplacent jamais la carte : elles se placent à côté, ou cèdent la place.
+    let aGauche = false;
+    if (kwW) {
+      if (cardLeft + w + kwW <= innerWidth - 8) aGauche = false;
+      else if (cardLeft - kwW >= 8) aGauche = true;
+      zoomEl.classList.toggle('kwLeft', aGauche);
+    }
+    const left = Math.max(8, cardLeft - (aGauche ? kwW : 0));
     const top = Math.max(8, Math.min(innerHeight - h - 8, y - h / 2));
     zoomEl.style.left = left + 'px'; zoomEl.style.top = top + 'px';
     if (!zoomCopyEl.hidden) placeZoomCopy();
