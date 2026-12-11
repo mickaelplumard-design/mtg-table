@@ -1017,7 +1017,8 @@
     const libres = freeSeatColors();
     const pick = document.createElement('span');
     pick.className = 'seatpick';
-    pick.innerHTML = `<span class="muted">Couleur du ${ORD[nLoc + 1] || (nLoc + 1) + 'ᵉ'} joueur (Joueur ${nLoc + 1}) :</span>`
+    const ord = (n) => ({ 2: '2ᵉ', 3: '3ᵉ', 4: '4ᵉ' }[n] || n + 'ᵉ');
+    pick.innerHTML = `<span class="muted">Couleur du ${ord(nLoc + 1)} joueur (Joueur ${nLoc + 1}) :</span>`
       + (libres.length
         ? libres.map((c) => `<button type="button" class="swatch" data-seatcol="${esc(c)}" style="background:${esc(c)}" aria-label="${esc(c)}" title="${esc(c)}"></button>`).join('')
         : '<span class="muted">toutes les couleurs sont prises</span>')
