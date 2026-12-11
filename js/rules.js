@@ -7804,6 +7804,7 @@
         if ((s.players[ctrl].doneKeys || {})[k]) L(s, ctrl, `${DUNGEONS[k].name} est déjà terminé : rien ne se passe.`, [it.key], 'sys');
         else applyEffects(s, it, m[2], src);
       }],
+      [/^return it to (?:its|their) owner's hand$/, () => { const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me || zoneOf(s, me.id) !== 'graveyard') return false; St().moveCard(s, me.owner || me.ctrl, me.id, { zone: 'hand' }); L(s, ctrl, `§0 revient du cimetière en main.`, [me.key], 'sys'); }], // aura « put into a graveyard … return it »
       [/^return CARDNAME to (?:its|their) owner's hand(?: and (.+))?$/, (m) => {
         const c = self() || (src && s.cards[src.id]); if (!c) return false;
         St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true);

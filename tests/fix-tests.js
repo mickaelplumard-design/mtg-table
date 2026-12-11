@@ -8569,6 +8569,29 @@ t('Renfort (bolster N) : marqueurs sur la créature d’endurance la plus faible
   return true;
 });
 
+t('Aura « put into a graveyard … return it to its owner’s hand »', () => {
+  const db2 = Object.assign({}, db, {
+    aurR: { key: 'aurR', name: 'Test Halo', type: 'Enchantment — Aura', cost: '{W}', cmc: 1,
+      text: 'Enchant creature\nEnchanted creature gets +1/+2.\nWhen this Aura is put into a graveyard from the battlefield, return it to its owner\'s hand.',
+      forge: 'Name:Test Halo\nTypes:Enchantment Aura\nK:Enchant:Creature\nS:Mode$ Continuous | AffectedDefined$ Enchanted | Affected$ Creature | AddPower$ 1 | AddToughness$ 2 | Description$ Enchanted creature gets +1/+2.' },
+    beaR: { key: 'beaR', name: 'Test Ours Brun', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const b = H.add(s, 'A', 'beaR', 'battlefield'); MT.Rules.onMove(s, s.cards[b], 'hand', 'battlefield');
+  const a = H.add(s, 'A', 'aurR', 'battlefield'); s.cards[a].attachedTo = b; MT.Rules.sba(s);
+  const p0 = MT.Rules.pt(s, s.cards[b]);
+  if (String(p0.t) !== '4') return `l’aura n’a pas donné son bonus (endurance ${p0.t})`;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'aurR', srcId: a, targets: [{ id: a }], text: 'Destroy target permanent.' }, 'Destroy target permanent.');
+  H.resolve(s);
+  for (let i = 0; i < 4 && (s.choices || []).length; i++) H.answer(s);
+  H.resolve(s);
+  for (let i = 0; i < 4 && (s.choices || []).length; i++) H.answer(s);
+  MT.Rules.sba(s);
+  const inHand = s.players.A.zones.hand.includes(a), inGy = s.players.A.zones.graveyard.includes(a);
+  if (!inHand) return `l’aura n’est pas revenue en main (cimetière : ${inGy})`;
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
