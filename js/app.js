@@ -588,7 +588,9 @@
       if (!list.length) return '-';
       return list.map((x) => {
         const c = nameColor(x.n) || (/^#[0-9a-f]{6}$/i.test(x.col || '') ? x.col : '');
-        return cmdDot(x.c, x.i) + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>` + (x.n === r.host ? ' <span class="muted">(hôte)</span>' : '');
+        // illustration : le choix enregistré sur le site (par la clé du commandant) avant celle annoncée
+        const art = ((x.k && artCloud(x.k)) || {}).img || x.i || '';
+        return cmdDot(x.c, art) + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>` + (x.n === r.host ? ' <span class="muted">(hôte)</span>' : '');
       }).join('<span class="vs">vs</span>');
     };
     const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
@@ -734,7 +736,20 @@
   refreshRooms();
   // Les annonces arrivent en direct (SSE) : la liste se met à jour seule. Le sondage reste en secours,
   // toutes les 90 s, pour les réseaux qui coupent les connexions longues.
-  try { MT.Net.subscribeRooms((rooms) => { lastRooms = rooms; if ($('#roomsList') && !$('#room').hidden) renderRooms(lastRooms); }); } catch (e) { /* pas de flux */ }
+  // Le flux ne transporte que les annonces récentes : on complète la liste déjà affichée au lieu de la
+  // remplacer. Sinon une partie silencieuse (téléphone en veille) disparaissait, puis revenait au sondage.
+  try {
+    MT.Net.subscribeRooms((rooms) => {
+      const map = new Map();
+      for (const r of (lastRooms || [])) map.set(String(r.code || '').toUpperCase(), r);
+      for (const r of (rooms || [])) {
+        const c = String(r.code || '').toUpperCase();
+        if (r.closed) map.delete(c); else map.set(c, r);
+      }
+      lastRooms = [...map.values()].sort((x, y) => (y.time || 0) - (x.time || 0));
+      if ($('#roomsList') && !$('#room').hidden) renderRooms(lastRooms);
+    });
+  } catch (e) { /* pas de flux */ }
   roomsTimer = setInterval(refreshRooms, 90000);
   $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBtn').click(); });
 

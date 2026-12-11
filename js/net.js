@@ -134,7 +134,7 @@
       return cols.join('|'); // un groupe par commandant (« WU » ou « WU|BR » pour un partner)
     };
     // Illustration du premier commandant (la bulle ronde de la liste reprend celle des blocs Jouer / Bibliothèque)
-    const cmdArtOf = (q) => {
+    const cmdKeysOf = (q) => {
       const p = state.players[q] || {};
       const keys = [];
       for (const id of ((p.zones && p.zones.command) || [])) { const c = state.cards[id]; if (c && c.key) keys.push(c.key); }
@@ -145,8 +145,12 @@
         lib = MT.Lib.get(p.deck.id) || null;
         if (!keys.length && lib) for (const e of (lib.cards || [])) if (e.cmd && e.key) keys.push(e.key);
       }
-      for (const key of keys) {
-        const d = state.db[key] || (p.deck && p.deck.db && p.deck.db[key]) || (lib && lib.db && lib.db[key]) || {};
+      return keys;
+    };
+    const cmdArtOf = (q) => {
+      const p = state.players[q] || {};
+      for (const key of cmdKeysOf(q)) {
+        const d = state.db[key] || (p.deck && p.deck.db && p.deck.db[key]) || (p.deck && p.deck.id && MT.Lib && MT.Lib.get ? ((MT.Lib.get(p.deck.id) || {}).db || {})[key] : null) || {};
         // Illustration choisie par le joueur : elle doit suivre partout, y compris dans la liste des salles
         // choix du joueur, puis illustration retenue par tout le site, puis celle de la carte
         const own = (p.arts && p.arts[key] && p.arts[key].img) || ((MT.artOfKey && MT.artOfKey(key)) || {}).img || '';
@@ -159,7 +163,9 @@
       const pids = state.order.filter((q) => state.players[q] && state.players[q].name);
       const names = pids.map((q) => state.players[q].name);
       return { code, host: (state.players[state.hostPid] || {}).name || '?', players: names, phase: state.phase, turn: state.turn ? state.turn.n : 0, specs: Object.keys(state.spectators || {}).length,
-        pl: pids.map((q) => ({ n: state.players[q].name, c: cmdColorsOf(q), i: cmdArtOf(q), col: state.players[q].color || '' })) };
+        // k : clé du commandant — le spectateur résout l'illustration du site, même si l'hôte a une
+        // version plus ancienne en mémoire (une salle affichait sinon l'ancienne illustration)
+        pl: pids.map((q) => ({ n: state.players[q].name, c: cmdColorsOf(q), i: cmdArtOf(q), k: (cmdKeysOf(q)[0] || ''), col: state.players[q].color || '' })) };
     }
     // Salle inactive : retirée de la liste (salon sans autre joueur depuis 30 min, ou aucune action depuis 1 h).
     // Elle reste ouverte et réapparaît dès qu'il se passe quelque chose.
