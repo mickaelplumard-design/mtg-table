@@ -433,7 +433,10 @@ if (req.method === 'GET' && url.pathname === '/api/base') {
       let mis = 0;
       for (const it of b.arts.slice(0, 300)) {
         const k = champ(it && it.key, 120); if (k.length < 3) continue;
-        const im = String((it && it.img) || '').trim(); if (!ART_OK.test(im) || im.length > 400) continue;
+        const im = String((it && it.img) || '').trim();
+        // Entrée sans image dans un envoi groupé = illustration retirée (retour à celle de la carte)
+        if (!im) { delArt.run(k); mis++; continue; }
+        if (!ART_OK.test(im) || im.length > 400) continue;
         const bk = String((it && it.imgBack) || '').trim();
         if (bk && (!ART_OK.test(bk) || bk.length > 400)) continue;
         putArt.run(k, im, bk || null, quiParle(req).nom || null, Date.now()); mis++;
