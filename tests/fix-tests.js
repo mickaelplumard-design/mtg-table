@@ -8922,6 +8922,38 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Kodama of the West Tree : créature modifiée seulement, puis recherche d’un terrain de base', () => {
+  const db2 = Object.assign({}, db, {
+    kodama: { key: 'kodama', name: 'Test Kodama', type: 'Legendary Creature — Spirit', cost: '{2}{G}', cmc: 3, power: '3', toughness: '3',
+      text: 'Reach\nWhenever a modified creature you control deals combat damage to a player, search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\nModified creatures you control have trample.' },
+  });
+  const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'combat' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = [];
+  const kod = H.add(st, 'A', 'kodama', 'battlefield'); MT.Rules.sba(st);
+  const tt = (MT.Rules.info(st.db, st.cards[kod]).trig || []).find((x) => x.ev === 'allyCdmg');
+  if (!tt) return 'le déclencheur « modified creature … deals combat damage » n’est pas reconnu';
+  if (!tt.f.modified) return 'le déclencheur n’exige pas une créature modifiée';
+  const nu = H.add(st, 'A', k('Grizzly Bears'), 'battlefield'); MT.Rules.sba(st);
+  const n0 = st.stack.length;
+  MT.Rules._fg.fire(st, 'allyCdmg', { card: st.cards[nu], dmg: 2, pid: 'B' });
+  if (st.stack.length !== n0) return 'une créature NON modifiée a déclenché la capacité';
+  const mod = H.add(st, 'A', k('Grizzly Bears'), 'battlefield'); MT.Rules.sba(st);
+  st.cards[mod].counters = { '+1/+1': 1 };
+  MT.Rules._fg.fire(st, 'allyCdmg', { card: st.cards[mod], dmg: 2, pid: 'B' });
+  if (st.stack.length === n0) return 'une créature modifiée n’a rien déclenché';
+  H.add(st, 'A', k('Forest'), 'library');
+  MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', key: 'kodama', targets: [], ctxId: mod }, tt.eff, st.cards[kod]);
+  const sr = st.players.A.search;
+  if (!sr) return 'la recherche n’est pas ouverte (' + JSON.stringify((st.choices || []).map((c) => c.op && c.op.op)) + ')';
+  if (!sr.dests || sr.dests[0] !== 'bft') return 'le terrain cherché n’est pas dirigé vers le champ de bataille engagé (' + JSON.stringify(sr.dests) + ')';
+  const forest = st.players.A.zones.library.find((x) => st.cards[x] && st.cards[x].key === k('Forest'));
+  MT.Rules.action(st, 'A', { type: 'searchPick', id: forest });
+  const posé = st.players.A.zones.battlefield.find((x) => st.cards[x] && st.cards[x].key === k('Forest'));
+  if (!posé) return 'le terrain cherché n’est pas arrivé sur le champ de bataille';
+  if (!st.cards[posé].tapped) return 'le terrain cherché n’arrive pas engagé';
+  return true;
+});
+
 t('Cloud Key : choix du type à l’arrivée et réduction de coût du type choisi', () => {
   const db2 = Object.assign({}, db, {
     cloudkey: { key: 'cloudkey', name: 'Test Cloud Key', type: 'Artifact', cost: '{3}', cmc: 3, text: 'As this artifact enters, choose artifact, creature, enchantment, instant, or sorcery.\nSpells you cast of the chosen type cost {1} less to cast.' },

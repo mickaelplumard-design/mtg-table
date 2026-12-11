@@ -208,6 +208,7 @@
       if (!evs.includes('creatureEtb') && (w = cond.match(/^whenever (?:(a|an|another|one or more)|CARDNAME or another) (other )?(nontoken )?([a-z]+?)s? you control enters?\b/))) {
         if (!/^(creature|land|permanent|artifact|enchantment|token)$/.test(w[4]) || /^(artifact|enchantment)$/.test(w[4])) { evs.push('creatureEtb'); f.filter = w[4]; f.you = true; f.another = !!(w[1] === 'another' || w[2]); f.nontoken = !!w[3]; f.anyType = /^(artifact|enchantment)$/.test(w[4]); }
       }
+      if (/^whenever a modified creature you control deals combat damage to a player/.test(cond)) { evs.push('allyCdmg'); f.modified = true; } // Kodama of the West Tree
       if ((w = cond.match(/^whenever (a|an|another) (nontoken )?(creature|[a-z]+) you control deals combat damage to a player/))) { evs.push('allyCdmg'); f.filter = w[3] === 'creature' ? '' : w[3]; f.another = w[1] === 'another'; }
       if ((w = cond.match(/^whenever (a|an|another) (nontoken )?creature you control with (\w+) (enters|blocks|attacks)\b/))) {
         evs.push(w[4] === 'enters' ? 'creatureEtb' : w[4] === 'blocks' ? 'allyBlocks' : 'allyAttacks'); f.you = true; f.withKw = w[3]; f.another = w[1] === 'another'; f.nontoken = !!w[2];
@@ -9886,7 +9887,8 @@
         return true;
       }
       case 'allyBlocks': { const o = ctx.card; return !!o && o.ctrl === c.ctrl && !(f.withKw && !kwOf(s, o)[f.withKw]); }
-      case 'allyCdmg': { const o = ctx.card; return !!o && o.ctrl === c.ctrl && !(f.another && o === c) && (!f.filter || matchF(s, o, f.filter)); }
+      case 'allyCdmg': { const o = ctx.card; return !!o && o.ctrl === c.ctrl && !(f.another && o === c) && (!f.filter || matchF(s, o, f.filter))
+        && (!f.modified || Object.values(o.counters || {}).some((k) => (k || 0) > 0) || bfCards(s).some((a) => a.attachedTo === o.id && /\b(Aura|Equipment)\b/.test(info(s.db, a).type || ''))); }
       case 'landfall': return ctx.card && ctx.card.ctrl === c.ctrl && isType(s.db, ctx.card, 'Land');
       case 'loyaltyAct': return !!ctx.card && ctx.card.ctrl === c.ctrl;
       case 'selfSac': return !!ctx.card && ctx.card.ctrl === c.ctrl && (!f.filter || matchF(s, ctx.card, f.filter));
