@@ -1625,7 +1625,21 @@
   // Illustrations choisies, communes au site : une illustration retenue pour une carte vaut pour tout le
   // monde — pas seulement le temps d'une partie, pas seulement dans le navigateur qui l'a choisie.
   let XART = LS.get('mt.artCloud', {}) || {};
-  const artCloud = (key) => (key && XART[key]) || null;
+  // Une illustration appartient à la CARTE (par son nom), pas à la place qu'elle occupe dans un deck :
+  // Ayula doit porter la même image dans tous les decks, dans le bloc Jouer et dans les salles.
+  const normNom = (s) => String(s || '').split(' // ')[0].toLowerCase().trim();
+  let artNomParCle = null;
+  function nomDeCle(key) {
+    if (!key) return '';
+    if (!artNomParCle || !artNomParCle.size) {
+      artNomParCle = new Map();
+      for (const dk of (MT.Lib && MT.Lib.all ? MT.Lib.all() : [])) for (const k in (dk.db || {})) { const e = dk.db[k]; if (e && e.name && !artNomParCle.has(k)) artNomParCle.set(k, e.name); }
+      for (const k in XDB) { const e = XDB[k]; if (e && e.name && !artNomParCle.has(k)) artNomParCle.set(k, e.name); }
+    }
+    return artNomParCle.get(key) || '';
+  }
+  const cleArt = (key) => { const n = normNom(nomDeCle(key)); return n ? 'n:' + n : key; };
+  const artCloud = (key) => (key && (XART[cleArt(key)] || XART[key])) || null;
   // Illustration annoncée par une salle tenue par une ancienne version (sans clé de carte) : on retrouve
   // la carte par son illustration de base, pour afficher partout la même — celle choisie sur le site.
   let artKeyByImg = null;
@@ -1681,13 +1695,21 @@
   function pushArt(key, img, imgBack) {
     if (!key) return;
     artKeyByImg = null; // l'index image -> carte n'est plus à jour
-    const avant = (XART[key] || {}).img || '';
-    if (img) XART[key] = { img, imgBack: imgBack || null }; else delete XART[key];
+    const id = cleArt(key); // la carte : tous ses emplacements suivent
+    const avant = (XART[id] || XART[key] || {}).img || '';
+    if (img) { XART[id] = { img, imgBack: imgBack || null }; XART[key] = { img, imgBack: imgBack || null }; }
+    else { delete XART[id]; delete XART[key]; }
     LS.set('mt.artCloud', XART);
     refreshDeckArt(key, img, avant);
+    // les deux autres blocs : bibliothèque des decks, sièges du salon, salles ouvertes
+    try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
+    try { if (V && V.order) render(); } catch (e) { /* pas de partie */ }
     try { if (net && net.announceNow) net.announceNow(); } catch (e) { /* salle pas encore ouverte */ }
     try {
-      fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, img: img || '', imgBack: imgBack || '' }) }).catch(() => {});
+      const envois = [{ key: id, img: img || '', imgBack: imgBack || '' }];
+      if (id !== key) envois.push({ key, img: img || '', imgBack: imgBack || '' });
+      const corps = envois.length > 1 ? { arts: envois } : envois[0];
+      fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) }).catch(() => {});
     } catch (e) { /* serveur injoignable : le choix reste local */ }
   }
   let artCloudAt = 0;
@@ -1698,6 +1720,23 @@
       fetch('/api/arts').then((r) => r.json()).then((j) => {
         if (j && j.ok && j.arts) {
           XART = Object.assign({}, XART, j.arts); LS.set('mt.artCloud', XART);
+          // Choix enregistrés par clé de carte (avant cette version) : recopiés sur l'identifiant de la
+          // carte, pour qu'Ayula ait la même illustration dans tous les decks d'un coup.
+          try {
+            const migre = [];
+            for (const k of Object.keys(XART)) {
+              if (k.slice(0, 2) === 'n:') continue;
+              const n = normNom(nomDeCle(k)); if (!n) continue;
+              const id = 'n:' + n;
+              if (XART[id] && XART[id].img) continue;
+              if (XART[k] && XART[k].img) { XART[id] = XART[k]; migre.push({ key: id, img: XART[k].img, imgBack: XART[k].imgBack || '' }); }
+            }
+            if (migre.length) {
+              LS.set('mt.artCloud', XART);
+              fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ arts: migre }) }).catch(() => {});
+              try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
+            }
+          } catch (e) { /* migration sans effet */ }
           // Les illustrations choisies avant cette version n'existaient que dans ce navigateur : on les
           // partage une fois, en un seul envoi.
           if (!LS.get('mt.artsPushed', false)) {
