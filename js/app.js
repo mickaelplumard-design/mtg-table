@@ -18,7 +18,11 @@
   // à deux faces porte le MÊME identifiant ; un verso fabriqué pointe sur une autre carte (une « art series »).
   const idDeUrl = (u) => (String(u || '').match(/\/(?:front|back)\/[0-9a-z]\/[0-9a-z]\/([0-9a-f-]{36})\.(?:jpg|png)/i) || [])[1] || '';
   const backOf = (d, art) => {
-    const u = realBack((art && art.imgBack) || (d && d.imgBack));
+    const face = String((art && art.img) || (d && d.img) || '');
+    // Une carte réellement à deux faces a toujours son dos à la même adresse que le recto, en /back/ :
+    // même si la fiche gardée par le navigateur a perdu son « imgBack », le verso reste affichable.
+    const deduit = (estDoubleFace(d) && /\/front\//i.test(face)) ? face.replace('/front/', '/back/') : '';
+    const u = realBack((art && art.imgBack) || (d && d.imgBack) || deduit);
     if (!u || sameFaceName(d)) return '';
     // Fiche qui déclare une seule face : pas de verso (la vignette « Reverse face not yet available » de
     // Scryfall s'affichait pour une carte normale dont l'imgBack avait été fabriqué). Une fiche sans
