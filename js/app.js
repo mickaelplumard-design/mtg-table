@@ -8,7 +8,20 @@
   const realBack = (u) => (/(^|\/)(back|back-face)\.png(\?|#|$)/i.test(String(u || '')) ? '' : String(u || ''));
   // Verso non révélé : Scryfall donne deux faces portant le MÊME nom (et une image générique) — il n'y a rien à montrer
   const sameFaceName = (d) => { const F = d && Array.isArray(d.faces) ? d.faces : null; return !!(F && F.length > 1 && String(F[0] && F[0].name || '') === String(F[1] && F[1].name || '')); };
-  const backOf = (d, art) => { const u = realBack((art && art.imgBack) || (d && d.imgBack)); return (!u || sameFaceName(d)) ? '' : u; };
+  // Carte réellement à deux faces ? (sinon un verso déduit en remplaçant /front/ par /back/ n'existe pas)
+  const estDoubleFace = (d) => {
+    const F = d && Array.isArray(d.faces) ? d.faces : [];
+    const lay = String((d && d.layout) || '');
+    return F.length > 1 || /transform|modal_dfc|meld|battle|double_faced/i.test(lay) || !!(d && (d.mdfc || d.mdfcB || d.dfc));
+  };
+  const backOf = (d, art) => {
+    const u = realBack((art && art.imgBack) || (d && d.imgBack));
+    if (!u || sameFaceName(d)) return '';
+    // Une carte à une seule face n'a pas de verso : la vignette « Reverse face not yet available » de Scryfall
+    // s'affichait pour une carte normale dont l'imgBack avait été fabriqué.
+    if (!estDoubleFace(d) && /\/back\//i.test(u)) return '';
+    return u;
+  };
   const symTxt = (s) => String(s == null ? '' : s).replace(/\{T\}/g, '⟳').replace(/\{Q\}/g, '⟲').replace(/\{E\}/g, '⚡');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const LS = {
