@@ -688,7 +688,7 @@
     for (const p of sc.stat) if (p.AffectedDefined === 'Self' && !p.Affected) { p.Affected = 'Card.Self'; delete p.AffectedDefined; }
     // « Equipped / Enchanted creature gets … » : la cible est la créature équipée ou enchantée (Hunter's Blowgun, Lion Sash, Blazing Sunsteel)
     // (« Affected$ Creature | AffectedDefined$ Equipped » : les deux se complètent)
-    for (const p of sc.stat) if (p.AffectedDefined && (!p.Affected || /^(Equipped|Enchanted)$/.test(p.AffectedDefined))) { p.Affected = p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : p.AffectedDefined === 'Enchanted' ? 'Creature.EnchantedBy' : (p.Affected || 'Creature'); delete p.AffectedDefined; }
+    for (const p of sc.stat) if (p.AffectedDefined && (!p.Affected || /^(Equipped|Enchanted)$/.test(p.AffectedDefined))) { p.Affected = p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : p.AffectedDefined === 'Enchanted' ? (/^Enchant land\b/mi.test(String(text)) ? 'Land.EnchantedBy' : /^Enchant permanent\b/mi.test(String(text)) ? 'Permanent.EnchantedBy' : 'Creature.EnchantedBy') : (p.Affected || 'Creature'); delete p.AffectedDefined; }
     sc.stat.forEach((p, k) => { if (!p.Description && k && (sc.stat[k - 1].Description || sc.stat[k - 1].__desc)) Object.defineProperty(p, '__desc', { value: sc.stat[k - 1].Description || sc.stat[k - 1].__desc, enumerable: false }); }); // statique sans texte : même ligne que la précédente (Khârn)
     const oset = new Set(lines2(text).map(strip)); const fz = []; let grantTFn = null;
     for (const l of lines2(text).flatMap((x) => (/^As CARDNAME enters(?: the battlefield)?, choose [A-Z]\w* or [A-Z]\w*\.\n•/.test(x) ? x.split('\n') : [x]))) { // Sièges : une ligne par mode
@@ -726,7 +726,7 @@
       const cb = (p) => p.Mode === 'CantBlockBy' && only(p, ['Mode', 'ValidAttacker', 'ValidBlocker', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone']) && p.ValidAttacker && fgKnown(p.ValidAttacker)
         && (!p.ValidBlocker || fgKnown(p.ValidBlocker)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield');
       // « Creatures you control have "{T}: Add one mana of any color." » (AddAbility de mana)
-      const manaAb = (n) => { const a = sc.svar[String(n).trim()] && fgParams(sc.svar[String(n).trim()]); return a && a.AB === 'Mana' && a.Cost === 'T' && /^(Any|[WUBRGC])$/.test(a.Produced || '') && (a.Amount == null || a.Amount === '1') && only(a, ['AB', 'Cost', 'Produced', 'Amount', 'SpellDescription']) ? a : null; };
+      const manaAb = (n) => { const a = sc.svar[String(n).trim()] && fgParams(sc.svar[String(n).trim()]); return a && a.AB === 'Mana' && a.Cost === 'T' && /^(Any|[WUBRGC])$/.test(a.Produced || '') && /^[1-4]$/.test(a.Amount || '1') && only(a, ['AB', 'Cost', 'Produced', 'Amount', 'SpellDescription']) ? a : null; };
       const mab = (p) => p.Mode === 'Continuous' && p.AddAbility && only(p, ['Mode', 'Affected', 'AddAbility', 'AddKeyword', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone']) && safe(p.Affected) && safe(p.IsPresent) && cmp2(p.PresentCompare)
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && kwOk(p.AddKeyword) && String(p.AddAbility).split(' & ').every(manaAb);
       // « You may play lands and cast … from the top of your library » (MayPlay, TopLibrary)
@@ -826,7 +826,7 @@
       // (la normalisation ligne 691 a déjà transformé AffectedDefined$ Enchanted en Affected$ Creature.EnchantedBy)
       const ctlAura = (p) => p.Mode === 'Continuous' && p.GainControl === 'You'
         && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainControl', 'Description', 'EffectZone', 'Condition', 'IsPresent'])
-        && /^(Creature\.EnchantedBy|Permanent|Creature|Permanent\.EnchantedBy)$/.test(String(p.Affected || '').trim())
+        && /^(Creature\.EnchantedBy|Land\.EnchantedBy|Permanent\.EnchantedBy|Permanent|Creature)$/.test(String(p.Affected || '').trim())
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && /^(PlayerTurn|NotPlayerTurn)?$/.test(p.Condition || '');
       if (mine.length && mine.every(ctlAura)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgctl', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
       if (mine.length && mine.every((p) => cb(p) || mab(p) || top(p))) {
@@ -835,8 +835,9 @@
           if (cb(p)) out.statics.push({ scope: 'fgcb', fg: p, sc, p: 0, t: 0, kw: [] });
           else if (top(p)) out.rmods.push({ k: 'fgTop', fg: topF(p.Affected), lifeMV: !!p.MayPlayAltManaCost });
           else {
-            const cols = new Set(); for (const n of String(p.AddAbility).split(' & ')) { const a = manaAb(n); (a.Produced === 'Any' ? ['W', 'U', 'B', 'R', 'G'] : [a.Produced]).forEach((x) => cols.add(x)); }
-            out.statics.push({ scope: 'fgmana', fg: p, sc, cols: [...cols], p: 0, t: 0, kw: [] });
+            const cols = new Set(); const units = [];
+            for (const n of String(p.AddAbility).split(' & ')) { const a = manaAb(n); const cs = a.Produced === 'Any' ? ['W', 'U', 'B', 'R', 'G'] : [a.Produced]; cs.forEach((x) => cols.add(x)); units.push({ cols: cs, n: +(a.Amount || 1) }); }
+            out.statics.push({ scope: 'fgmana', fg: p, sc, cols: [...cols], units, p: 0, t: 0, kw: [] });
             if (p.AddKeyword) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: String(p.AddKeyword).split(' & ').map((k) => k.trim().toLowerCase()) });
           }
         }
@@ -2114,11 +2115,18 @@
   // Capacités de mana accordées par une statique Forge (AddAbility « {T}: Add … »)
   function fgManaMerge(s, c, own) {
     if (!s.players || !s.order) return own;
-    const G = new Set();
-    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgmana' && fgValid(s, o, st.fg.Affected, { card: c }) && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) st.cols.forEach((x) => G.add(x));
-    if (!G.size) return own;
-    if (!own) return [[...G]];
-    return own.length === 1 ? [[...new Set([...own[0], ...G])]] : own;
+    const G = new Set(); const extra = [];
+    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgmana' && fgValid(s, o, st.fg.Affected, { card: c }) && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) {
+      for (const u of (st.units || [{ cols: st.cols, n: 1 }])) {
+        if (u.n > 1) { for (let k = 0; k < u.n; k++) extra.push([...u.cols]); } else (u.cols || st.cols).forEach((x) => G.add(x));
+      }
+    }
+    if (!G.size && !extra.length) return own;
+    const base = G.size ? (!own ? [[...G]] : own.length === 1 ? [[...new Set([...own[0], ...G])]] : own) : own;
+    // Capacité de mana accordée à plusieurs manas (« {T}: Add two mana of any one color ») : c'est une
+    // autre capacité du permanent — on retient la plus productive au lieu de les cumuler.
+    if (extra.length) return extra.length >= (own ? own.length : 0) ? extra : base;
+    return base;
   }
   const emptyPool = () => ({ W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 });
   function canTapForMana(s, c) {

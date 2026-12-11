@@ -8152,5 +8152,22 @@ t('Control Magic : l’aura donne le contrôle et le rend au départ', () => {
   return s.cards[cre].ctrl === 'B' ? true : 'contrôle après le départ = ' + s.cards[cre].ctrl;
 });
 
+t('Weirding Wood : le terrain enchanté produit deux manas', () => {
+  const db2 = Object.assign({}, db, {
+    ww: { key: 'ww', name: 'Weirding Wood', type: 'Enchantment — Aura', cost: '{2}{G}', cmc: 3,
+      text: 'Enchant land\nWhen Weirding Wood enters, investigate.\nEnchanted land has "{T}: Add two mana of any one color."',
+      forge: 'Name:Weirding Wood\nK:Enchant:Land\nS:Mode$ Continuous | AffectedDefined$ Enchanted | AddAbility$ WWTap | Description$ Enchanted land has "{T}: Add two mana of any one color."\nSVar:WWTap:AB$ Mana | Cost$ T | Produced$ Any | Amount$ 2' },
+  });
+  const s = H.game(db2); H.yes = true;
+  const land = H.add(s, 'A', k('Forest'), 'battlefield');
+  const aura = H.add(s, 'A', 'ww', 'battlefield');
+  s.cards[aura].attachedTo = land;
+  s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules.action(s, 'A', { type: 'tapMana', id: land }, 'A'); H.resolve(s);
+  const pool = s.players.A.pool || {};
+  const total = Object.values(pool).reduce((a, b) => a + b, 0);
+  return total === 2 ? true : 'manas = ' + total + ' ' + JSON.stringify(pool);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
