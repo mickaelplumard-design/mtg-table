@@ -588,8 +588,8 @@
       if (!list.length) return '-';
       return list.map((x) => {
         const c = nameColor(x.n) || (/^#[0-9a-f]{6}$/i.test(x.col || '') ? x.col : '');
-        // illustration : le choix enregistré sur le site (par la clé du commandant) avant celle annoncée
-        const art = ((x.k && artCloud(x.k)) || {}).img || x.i || '';
+        // illustration : le choix enregistré sur le site, retrouvé par la clé ou par l'image annoncée
+        const art = artResolue(x.k, x.i);
         return cmdDot(x.c, art) + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>` + (x.n === r.host ? ' <span class="muted">(hôte)</span>' : '');
       }).join('<span class="vs">vs</span>');
     };
@@ -1626,6 +1626,25 @@
   // monde — pas seulement le temps d'une partie, pas seulement dans le navigateur qui l'a choisie.
   let XART = LS.get('mt.artCloud', {}) || {};
   const artCloud = (key) => (key && XART[key]) || null;
+  // Illustration annoncée par une salle tenue par une ancienne version (sans clé de carte) : on retrouve
+  // la carte par son illustration de base, pour afficher partout la même — celle choisie sur le site.
+  let artKeyByImg = null;
+  function keyOfArt(img) {
+    if (!img) return '';
+    if (!artKeyByImg) {
+      artKeyByImg = new Map();
+      const add = (k, e) => { if (!e) return; for (const u of [e.img, e.imgSmall, e.imgBack]) if (u && !artKeyByImg.has(u)) artKeyByImg.set(u, k); };
+      for (const dk of (MT.Lib && MT.Lib.all ? MT.Lib.all() : [])) { const b = dk && dk.db; if (!b) continue; for (const k in b) add(k, b[k]); }
+      for (const k in XDB) add(k, XDB[k]);
+    }
+    return artKeyByImg.get(img) || '';
+  }
+  function artResolue(k, i) {
+    const cl = k && artCloud(k); if (cl && cl.img) return cl.img;
+    const k2 = k || keyOfArt(i);
+    const cl2 = k2 && artCloud(k2); if (cl2 && cl2.img) return cl2.img;
+    return i || '';
+  }
   // Pastilles de deck du même commandant : elles suivent tout de suite le nouveau choix
   // Illustration de base d'une carte, prise dans la bibliothèque : sert quand on revient au choix par défaut
   function baseDeckArt(key) {
@@ -1659,6 +1678,7 @@
   }
   function pushArt(key, img, imgBack) {
     if (!key) return;
+    artKeyByImg = null; // l'index image -> carte n'est plus à jour
     const avant = (XART[key] || {}).img || '';
     if (img) XART[key] = { img, imgBack: imgBack || null }; else delete XART[key];
     LS.set('mt.artCloud', XART);
