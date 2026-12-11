@@ -706,6 +706,10 @@ body:has(#game:not([hidden])) #verTag { display: none; } /* en partie : la versi
 #zoom.haskw .zkw { position: static; left: auto; right: auto; top: auto; flex: 0 0 250px; width: 250px; max-height: 70vh; overflow-y: auto; }
 #zoom.haskw.wide { width: auto; max-width: calc(100vw - 16px); }
 #zoom.haskw img, #zoom.haskw .ztext { flex: 0 0 auto; }
+/* Les illustrations du commandant (une ou deux, recto verso compris) forment une boîte à part : les bulles
+   de mots-clés se placent à sa droite, ou à sa gauche quand la droite n'a pas la place. */
+#zoom .zcard { display: flex; align-items: flex-start; gap: 8px; flex: 0 0 auto; }
+#zoom.haskw.kwLeft .zkw { order: -1; }
 #zoom .kwb { background: #10141af2; border: 1px solid #e0a63b88; border-radius: 10px; padding: 6px 9px; font-size: 12px; line-height: 1.35; color: #ddd; box-shadow: 0 6px 18px #000a; }
 #zoom .kwb b { color: #ffcf6b; font-size: 13px; }
 #zoom .kwb i { color: #8fd18f; font-size: 11px; }

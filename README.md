@@ -760,3 +760,5 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Retirer une illustration depuis les flèches** : l'envoi groupé ignorait les entrées sans image, donc « illustration d'origine » ne supprimait rien sur le serveur et l'ancienne image revenait au rechargement.
 - **Les trois blocs suivent en direct** : la pastille est retrouvée par le nom de la carte (plus seulement par sa clé), la liste des salles est redessinée au changement, et les autres appareils reprennent le choix du serveur en moins de 15 s (au lieu d'une minute ou d'un rechargement).
 - **Commandants côte à côte, mots-clés à droite** : un deck à deux commandants (associés ou recto verso) montre ses illustrations sur une ligne au lieu de les empiler, et les bulles de mots-clés reprennent leur colonne à droite de l'illustration ; l'ensemble s'élargit et bascule de l'autre côté du curseur quand la place manque.
+- **Ancrage de l'aperçu** : la colonne des mots-clés ne décale plus la carte — elle reste collée au curseur et les bulles passent à droite, ou à gauche quand la droite n'a pas la place.
+- **Rejoindre une partie en cours** : réservé à ses joueurs et à son hôte ; les autres n'ont que l'œil (spectateur).

@@ -633,7 +633,12 @@
       const back = (last && last.code === r.code) || hostedByMe;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
         <span class="muted">· ${inGame ? plTxtGame(r) : plTxt(r.players || [], r.host, colsOf(r))}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
-        ${inGame ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}"${hostedByMe ? ' data-rmine="1"' : ''}>${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>${hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`}` : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
+        ${inGame
+          // Une partie en cours ne s'ouvre qu'à ses joueurs (ou à son hôte) : on ne rejoint pas la table
+          // de quelqu'un d'autre par erreur, on la regarde (👁).
+          ? ((inPlayers || hostedByMe ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}"${hostedByMe ? ' data-rmine="1"' : ''}>${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>` : '')
+            + (hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`))
+          : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
     const hereHTML = (/^[A-Z0-9]{4,}$/.test(curCode) && (!V || V.phase !== 'game'))
@@ -3551,14 +3556,28 @@
   function placeZoom(x, y) {
     lastMouse = { x, y };
     const sc = zoomEl.classList.contains('pinned') ? 1 : zoomScale;
-    // Taille réelle du bloc (bulles de mots-clés comprises) : une largeur devinée laissait passer la vignette
-    // et ses bulles hors de l'écran.
-    const w = (zoomEl.offsetWidth || (zoomEl.classList.contains('wide') ? 520 : 300)) * sc,
-      h = (zoomEl.offsetHeight || (zoomEl.classList.contains('wide') ? 363 : 418)) * sc; let left = x + 24, top = y - h / 2;
-    if (zoomEl.classList.contains('touch')) { placeTouchZoom(w / sc, h / sc); return; } // tactile : taille gérée par placeTouchZoom
-    if (left + w > innerWidth - 8) left = x - w - 24;
-    top = Math.max(8, Math.min(innerHeight - h - 8, top));
-    zoomEl.style.left = Math.max(8, left) + 'px'; zoomEl.style.top = top + 'px';
+    const carte = zoomEl.querySelector('.zcard'); // les illustrations, sans la colonne des mots-clés
+    if (zoomEl.classList.contains('touch')) {
+      placeTouchZoom((zoomEl.offsetWidth || 300), (zoomEl.offsetHeight || 418)); return; // tactile : placeTouchZoom gère tout
+    }
+    // Bulles de mots-clés : à droite de l'illustration si elles y tiennent, sinon à gauche. Elles ne
+    // comptent pas dans l'ancrage : la carte reste collée à la souris, comme les autres aperçus.
+    const kw = zoomEl.querySelector('.zkw');
+    let kwW = kw ? kw.offsetWidth * sc + 8 : 0;
+    if (kw) {
+      const cw0 = (carte ? carte.offsetWidth : zoomEl.offsetWidth) * sc;
+      const aGauche = x + 24 + cw0 + kwW > innerWidth - 8 && x - 24 - kwW - cw0 >= 8;
+      zoomEl.classList.toggle('kwLeft', aGauche);
+    }
+    const w = (carte ? carte.offsetWidth : zoomEl.offsetWidth || (zoomEl.classList.contains('wide') ? 520 : 300)) * sc;
+    const h = (zoomEl.offsetHeight || (zoomEl.classList.contains('wide') ? 363 : 418)) * sc;
+    let left = x + 24;
+    if (left + w > innerWidth - 8) left = x - w - 24; // pas la place à droite : la carte passe à gauche du curseur
+    if (zoomEl.classList.contains('kwLeft')) left = Math.max(left, 8 + kwW); // les bulles logent à sa gauche
+    else left = Math.min(left, innerWidth - (w + kwW) - 8);
+    left = Math.max(8, left);
+    const top = Math.max(8, Math.min(innerHeight - h - 8, y - h / 2));
+    zoomEl.style.left = left + 'px'; zoomEl.style.top = top + 'px';
     if (!zoomCopyEl.hidden) placeZoomCopy();
   }
   document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden && !zoomEl.classList.contains('pinned')) placeZoom(e.clientX, e.clientY); });
@@ -3589,7 +3608,7 @@
       const kb0 = key0 && cardData(key0) ? kwBubblesHTML(key0, null) : '';
       zoomEl.classList.remove('wide', 'pinned'); zoomEl.classList.toggle('haskw', !!kb0);
       const x = e.clientX, y = e.clientY;
-      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<img src="${esc(card.dataset.zimg)}" alt="">` + kb0; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
+      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<div class="zcard"><img src="${esc(card.dataset.zimg)}" alt=""></div>` + kb0; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
       return;
     }
     if (card.dataset.deck || card.dataset.pdeck) { // decks (bibliothèque ou liste des joueurs) : le ou les commandants, fixes à droite
@@ -3619,8 +3638,8 @@
         });
       }
       const kwH = cmds[0] ? kwBubblesHTML(cmds[0].key, null, cmds[0]) : '';
-      const html = cmds.map((d) => d.img ? `<img src="${esc(d.img)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div></div>`).join('')
-        + backs.map((b2) => `<img class="zback" src="${esc(b2)}" alt="">`).join('');
+      const html = `<div class="zcard">` + cmds.map((d) => d.img ? `<img src="${esc(d.img)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div></div>`).join('')
+        + backs.map((b2) => `<img class="zback" src="${esc(b2)}" alt="">`).join('') + `</div>`;
       zoomT = setTimeout(() => {
         if (zoomFor !== card) return;
         zoomEl.innerHTML = html + kwH; zoomEl.classList.remove('pinned');
