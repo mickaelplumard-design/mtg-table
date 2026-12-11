@@ -748,6 +748,7 @@
       }
       lastRooms = [...map.values()].sort((x, y) => (y.time || 0) - (x.time || 0));
       if ($('#roomsList') && !$('#room').hidden) renderRooms(lastRooms);
+      try { loadArtsCloud(); } catch (e) { /* pas de serveur */ }
     });
   } catch (e) { /* pas de flux */ }
   roomsTimer = setInterval(refreshRooms, 90000);
@@ -1685,7 +1686,9 @@
     }
     // Les pastilles portent la clé de leur commandant : pas besoin de retrouver le deck dans la bibliothèque
     // (les decks annoncés sans fiche locale n'y sont pas forcément).
-    const btns = [...document.querySelectorAll('[data-cmdkey]')].filter((b) => b.dataset.cmdkey === key);
+    const nomCard = normNom(nomDeCle(key));
+    const btns = [...document.querySelectorAll('[data-cmdkey]')].filter((b) => b.dataset.cmdkey === key
+      || (nomCard && normNom(nomDeCle(b.dataset.cmdkey)) === nomCard));
     for (const b of btns) {
       b.classList.remove('none');
       const im = b.querySelector('img');
@@ -1704,6 +1707,7 @@
     // les deux autres blocs : bibliothèque des decks, sièges du salon, salles ouvertes
     try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
     try { if (V && V.order) render(); } catch (e) { /* pas de partie */ }
+    try { if ($('#roomsList') && !$('#room').hidden) renderRooms(lastRooms); } catch (e) { /* liste fermée */ }
     try { if (net && net.announceNow) net.announceNow(); } catch (e) { /* salle pas encore ouverte */ }
     try {
       const envois = [{ key: id, img: img || '', imgBack: imgBack || '' }];
@@ -1714,11 +1718,13 @@
   }
   let artCloudAt = 0;
   function loadArtsCloud(force) {
-    if (!force && Date.now() - artCloudAt < 60000) return;
+    if (!force && Date.now() - artCloudAt < 15000) return;
     artCloudAt = Date.now();
     try {
       fetch('/api/arts').then((r) => r.json()).then((j) => {
         if (j && j.ok && j.arts) {
+          // Ce qui a changé ailleurs (autre appareil, autre joueur) : on redessine les trois blocs
+          const change = Object.keys(j.arts).some((k) => JSON.stringify(j.arts[k]) !== JSON.stringify(XART[k]));
           XART = Object.assign({}, XART, j.arts); LS.set('mt.artCloud', XART);
           // Choix enregistrés par clé de carte (avant cette version) : recopiés sur l'identifiant de la
           // carte, pour qu'Ayula ait la même illustration dans tous les decks d'un coup.
@@ -1737,6 +1743,11 @@
               try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
             }
           } catch (e) { /* migration sans effet */ }
+          if (change) {
+            try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
+            try { if (V && V.order) render(); } catch (e) { /* pas de partie */ }
+            try { if ($('#roomsList') && !$('#room').hidden) renderRooms(lastRooms); } catch (e) { /* liste fermée */ }
+          }
           // Les illustrations choisies avant cette version n'existaient que dans ce navigateur : on les
           // partage une fois, en un seul envoi.
           if (!LS.get('mt.artsPushed', false)) {
