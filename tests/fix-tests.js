@@ -8922,6 +8922,19 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Portal to Phyrexia : la créature revient avec le type Phyrexian en plus', () => {
+  const st = H.game(db); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'upkeep' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = [];
+  const id = H.add(st, 'A', k('Grizzly Bears'), 'battlefield'); MT.Rules.sba(st);
+  MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', key: k('Grizzly Bears'), targets: [{ id }], ctxId: id },
+    'It’s a Phyrexian in addition to its other types.', st.cards[id]);
+  const c = st.cards[id];
+  const add = String((c.tyMod || {}).add || '');
+  if (!/\bPhyrexian\b/.test(add)) return 'le type Phyrexian n’a pas été ajouté (tyMod.add = ' + JSON.stringify(add) + ')';
+  if (!/Bear/.test(MT.Rules.info(st.db, c).type || '')) return 'les types d’origine ont été perdus (' + MT.Rules.info(st.db, c).type + ')';
+  return true;
+});
+
 t('Apex Devastator : quatre instances de cascade, une seule pour un cascade simple', () => {
   const db2 = Object.assign({}, db, {
     apex: { key: 'apex', name: 'Test Apex Devastator', type: 'Creature — Eldrazi Chimera', cost: '{8}{G}{G}', cmc: 10, power: '10', toughness: '10', text: 'Cascade, cascade, cascade, cascade' },

@@ -5114,6 +5114,14 @@
               St().moveCard(s, ctrl, c.id, to === 'battlefield' ? { zone: 'battlefield', pid: pid2 } : { zone: to }, true);
               if (p.Tapped === 'True') c.tapped = true;
               if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(c.id);
+              // « StaticEffect$ Animate » (Portal to Phyrexia) : la carte revient avec un type supplémentaire
+              // (SVar:Animate → Mode$ Continuous | AddType$ Phyrexian)
+              if (p.StaticEffect && sc && sc.svar && sc.svar[p.StaticEffect]) {
+                const se = fgParams(sc.svar[p.StaticEffect]);
+                const ad = String(se.AddType || '').split(',').map((x) => x.trim()).filter(Boolean);
+                if (ad.length) { c.tyMod = Object.assign({}, c.tyMod, { add: [String((c.tyMod || {}).add || ''), ...ad].filter(Boolean).join(',') });
+                  L(s, ctrl, `§0 est aussi de type ${ad.join(' ')}.`, [c.key]); }
+              }
               // « … to the battlefield attached to enchanted creature » (Mantle of the Ancients)
               if (/^Valid /i.test(String(p.AttachedTo || '')) && to === 'battlefield') { const host = me.attachedTo && s.cards[me.attachedTo]; if (host) { c.attachedTo = host.id; fire(s, 'F:Attached', { card: c, other: host }); } }
               L(s, ctrl, `§0 ${FR2[to] || 'change de zone'}${to === 'battlefield' && p.GainControl === 'True' ? ' sous ton contrôle' : ''}${c.attachedTo ? ' et s’attache' : ''}.`, [c.key]);
@@ -6458,6 +6466,13 @@
       }],
       // « If you put a Cave onto the battlefield this way, you gain N life » : effet porté par le poseur de terrain ci-dessus
       [/^if you put a cave onto the battlefield this way, you gain \d+ life\.?$/i, () => true],
+      // « It's a Phyrexian in addition to its other types » (Portal to Phyrexia) : type ajouté à la carte
+      // qui vient de revenir (canal tyMod ; le script Forge passe par StaticEffect$ Animate)
+      [/^it['’]s (?:a|an) ([A-Z][a-z]+) in addition to its other types\.?$/i, (m) => {
+        const c2 = itCard() || refCard(); if (!c2) return false;
+        c2.tyMod = Object.assign({}, c2.tyMod, { add: [String((c2.tyMod || {}).add || ''), m[1]].filter(Boolean).join(',') });
+        L(s, ctrl, `§0 est aussi de type ${m[1]}.`, [c2.key]);
+      }],
       // « Creatures you control gain X until end of turn » (Selfless Spirit, Dauntless Bodyguard)
       [/^creatures you control gain ([a-z ,]+?) until end of turn\.?$/i, (m) => {
         const ks = String(m[1]).split(/,| and /).map((x) => x.trim()).filter(Boolean);
