@@ -8922,6 +8922,35 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Selvala, Heart of the Wilds : pioche facultative si la créature a la plus grande force', () => {
+  const db2 = Object.assign({}, db, {
+    selv: { key: 'selv', name: 'Test Selvala', type: 'Legendary Creature — Elf Scout', cost: '{2}{G}', cmc: 3, power: '3', toughness: '5',
+      text: 'Whenever another creature enters, its controller may draw a card if its power is greater than each other creature\u2019s power.\n{G}, {T}: Add X mana in any combination of colors, where X is the greatest power among creatures you control.' },
+    grosWurm: { key: 'grosWurm', name: 'Gros Wurm de test', type: 'Creature — Wurm', cost: '{4}{G}{G}', cmc: 6, power: '6', toughness: '4', text: '' },
+  });
+  const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = [];
+  const selv = H.add(st, 'A', 'selv', 'battlefield'); MT.Rules.sba(st);
+  if (!st.cards[selv]) return 'Selvala de test absente du champ de bataille';
+  const trg = MT.Rules.info(st.db, st.cards[selv]).trig || [];
+  const tt = trg.find((x) => x.ev === 'creatureEtb');
+  if (!tt) return 'le déclencheur « another creature enters » n’est pas reconnu (' + JSON.stringify(trg.map((x) => x.ev)) + ')';
+  const petit = H.add(st, 'A', k('Grizzly Bears'), 'battlefield'); MT.Rules.sba(st);
+  const n0 = st.players.A.zones.hand.length;
+  MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', key: 'selv', targets: [], ctxId: petit }, tt.eff, st.cards[selv]);
+  if (st.players.A.zones.hand.length !== n0) return 'une 2/2 a fait piocher alors que Selvala est 3/5';
+  if ((st.choices || []).some((c) => c.kind === 'ask')) return 'une question a été posée pour une 2/2 alors que Selvala est 3/5';
+  const gros = H.add(st, 'A', 'grosWurm', 'battlefield'); MT.Rules.sba(st);
+  const n1 = st.players.A.zones.hand.length;
+  for (let i = 0; i < 3; i++) H.add(st, 'A', k('Forest'), 'library');
+  MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', key: 'selv', targets: [], ctxId: gros }, tt.eff, st.cards[selv]);
+  const ch = (st.choices || []).find((c) => c.kind === 'ask');
+  if (!ch) return 'aucune question posée pour une 6/4 (plus grande force que Selvala)';
+  MT.Rules.action(st, 'A', { type: 'choose', cid: ch.cid, answer: true });
+  if (st.players.A.zones.hand.length !== n1 + 1) return 'la pioche n’a pas eu lieu (' + (st.players.A.zones.hand.length - n1) + ' carte(s))';
+  return true;
+});
+
 t('Utopia Sprawl : la forêt enchantée produit un mana de plus, de la couleur choisie', () => {
   const st = H.game(db); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
   st.stack = st.stack || []; st.choices = st.choices || [];

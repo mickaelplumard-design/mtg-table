@@ -129,6 +129,9 @@
       // Auras de mana : « Whenever enchanted Forest is tapped for mana, its controller adds an additional one mana
       // of the chosen color. » (Utopia Sprawl, Shimmerwilds Growth) — le mana lui-même est ajouté par manaUnits.
       if (/^Whenever enchanted .+ is tapped for mana, its controller adds /i.test(line)) { out.push({ ev: 'manaTap', f: {}, cond: line.split(',')[0], eff: '', text: line }); continue; }
+      // Selvala, Heart of the Wilds : le déclencheur « another creature enters » n'arrive pas jusqu'aux motifs
+      // génériques de ce parseur (le script Forge de la carte ne décrit que la capacité activée).
+      if (/^Whenever another creature enters, its controller may draw a card/i.test(line)) { out.push({ ev: 'creatureEtb', f: { another: true }, cond: 'Whenever another creature enters', eff: line.slice(line.indexOf(',') + 1).trim(), text: line }); continue; }
       const hide = line.match(/^Hideaway (\d+)/i); // Dissimulation : capacité d'arrivée (texte de rappel)
       if (hide) { out.push({ ev: 'etb', f: {}, cond: 'When CARDNAME enters', eff: `Look at the top ${hide[1]} cards of your library. Exile one of them face down. Put the rest on the bottom of your library in a random order.`, text: line }); continue; }
       // Mots-clés = capacités déclenchées (texte de rappel)
@@ -8328,6 +8331,15 @@
         L(s, ctrl, `${n} jeton(s) gagnent ${m[1]} jusqu’à la fin du tour.`, []);
       }],
       // Kwain : « each player may draw a card. Each player who drew a card this way gains 1 life. »
+      // Selvala, Heart of the Wilds : « its controller may draw a card if its power is greater than each other
+      // creature's power » — la comparaison porte sur la créature qui vient d'arriver (ctxId).
+      [/^its controller may draw a card if its power is greater than each other creature['’]s power\.?$/, () => {
+        const cre = itCard(); if (!cre) return; // dry() : clause reconnue
+        const maxO = bfCards(s).filter((x) => x.id !== cre.id && !x.faceDown && isCreature(s.db, x)).reduce((m, x) => Math.max(m, pt(s, x).p), 0);
+        const q = cre.ctrl, pp = pt(s, cre).p;
+        if (!(pp > maxO)) { L(s, q, `§0 (${pp}) n’a pas la plus grande force (${maxO}) : pas de pioche.`, [cre.key], 'sys'); return; }
+        addAsk(s, q, `§0 a la plus grande force (${pp}) : piocher une carte ?`, { op: 'selvalaDraw' }, cre.key);
+      }],
       [/^each player may draw a card$/, () => {
         let n = 0; for (const q of living(s)) { St().draw(s, q, 1); n++; }
         it.kwainDraw = n;
@@ -11262,6 +11274,10 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    if (ch.op && ch.op.op === 'selvalaDraw') { // Selvala : pioche facultative si plus grande force
+      if (yes) { St().draw(s, ch.pid, 1); L(s, ch.pid, `📖 §0 : pioche une carte.`, [ch.key], []); }
+      return true;
+    }
     if (ch.op && ch.op.op === 'tribute') { // Tribute N : un adversaire choisit de mettre les marqueurs
       const cc = s.cards[ch.op.id];
       if (cc && yes) { addCtr(s, cc, '+1/+1', ch.op.n || 1); cc.tribute = true; L(s, ch.pid, `Tribute payé : ${ch.op.n || 1} marqueur(s) +1/+1 sur §0.`, [cc.key], 'sys'); }
