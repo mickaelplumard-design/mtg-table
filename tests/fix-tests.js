@@ -8181,5 +8181,21 @@ t('Caustic Tar : le terrain enchanté gagne « {T}: un joueur perd 3 PV »', () 
   return gaps.length ? true : 'la carte est dite automatisée alors que la capacité octroyée n’est pas appliquée';
 });
 
+t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
+  // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
+  const s = H.game(db);
+  const mtn = H.add(s, 'A', k('Mountain'), 'battlefield');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const life0 = s.players.B.life;
+  H.act(s, 'A', { type: 'tapMana', id: mtn });
+  H.act(s, 'A', { type: 'cast', id: bolt });
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  console.log('PROBE lightningBolt life=' + life0 + '->' + s.players.B.life
+    + ' graveyard=' + (s.players.A.zones.graveyard || []).length + ' stack=' + (s.stack || []).length);
+  return s.players.B.life === life0 - 3 ? true : 'vie de B = ' + s.players.B.life + ' (' + (life0 - 3) + ' attendu)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
