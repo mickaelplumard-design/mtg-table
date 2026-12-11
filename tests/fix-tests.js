@@ -8709,6 +8709,41 @@ t('« look at target opponent’s hand » : la main de l’adversaire devient co
   return true;
 });
 
+t('« reveal their hand / choose a nonland card / exile it until this leaves »', () => {
+  const db2 = Object.assign({}, db, {
+    mgt: { key: 'mgt', name: 'Test Maggot', type: 'Creature — Nightmare', cost: '{1}{B}', cmc: 2, power: '1', toughness: '1',
+      text: 'When this creature enters, target opponent reveals their hand and you choose a nonland card from it. Exile that card until this creature leaves the battlefield.' },
+    hcre: { key: 'hcre', name: 'Test Créature Main', type: 'Creature — Bear', cost: '{G}', cmc: 1, power: '1', toughness: '1', text: '' },
+    hland: { key: 'hland', name: 'Test Terrain Main', type: 'Land', cost: '', cmc: 0, text: '' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const a = H.add(s, 'A', 'mgt', 'battlefield'); MT.Rules.onMove(s, s.cards[a], 'hand', 'battlefield');
+  const hc = H.add(s, 'B', 'hcre', 'hand'); H.add(s, 'B', 'hland', 'hand');
+  const go = (txt) => MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', srcId: a, key: 'mgt', targets: [], ctxPid: 'B', text: txt }, txt);
+  // 1) révélation de la main, au seul contrôleur
+  go('target opponent reveals their hand');
+  if ((s.players.A.peek || []).length !== 2) return 'la main de l’adversaire n’a pas été révélée';
+  // 2) choix d'une carte non-terrain => seules les cartes éligibles sont proposées
+  go('you choose a nonland card from it');
+  const ch = (s.choices || [])[s.choices.length - 1];
+  if (!ch) return 'aucune question de choix posée';
+  if (!(ch.options || []).includes(hc)) return 'la créature en main n’est pas proposée';
+  if ((ch.options || []).length !== 1) return `le terrain est proposé alors qu’il est exclu (${ch.options.length} option(s))`;
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: hc });
+  if (s.cards[a].pickedId !== hc) return 'la carte choisie n’est pas mémorisée';
+  // 3) exil lié à la source
+  go('exile that card until CARDNAME leaves the battlefield');
+  MT.Rules.sba(s);
+  if (!s.players.B.zones.exile.includes(hc)) return 'la carte n’a pas été exilée';
+  if (!(s.cards[a].exiledHand || []).includes(hc)) return 'l’exil n’est pas lié à la source';
+  // 4) la source quitte le champ de bataille : la carte revient en main
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'B', key: 'hcre', srcId: a, targets: [{ id: a }], text: 'Destroy target permanent.' }, 'Destroy target permanent.');
+  H.resolve(s); MT.Rules.sba(s);
+  if (s.players.B.zones.exile.includes(hc)) return 'la carte exilée n’est pas revenue au départ de la source';
+  if (!s.players.B.zones.hand.includes(hc)) return 'la carte n’est pas revenue en main';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
