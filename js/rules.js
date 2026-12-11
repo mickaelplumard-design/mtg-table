@@ -7873,6 +7873,13 @@
         const c = itCard() || src || (it.srcId ? s.cards[it.srcId] : null); if (!c) return false;
         c.mods = (c.mods || []).concat({ p: +m[1], t: +m[2] }); grantKw(c, m[3]);
       }],
+      [/^it gains ([a-z ,]+?) and "(.+?)"$/i, (m) => { // Flame-Wreathed Phoenix : « it gains haste and "When CARDNAME dies, …" »
+        const c = itCard() || src || (it.srcId ? s.cards[it.srcId] : null); if (!c) return false;
+        grantKw(c, m[1]);
+        for (const k of kwList(m[1])) c.permKw = Object.assign({}, c.permKw, { [k]: true }); // durable, pas seulement ce tour
+        c.grantTxt = (c.grantTxt || []).concat([m[2]]);
+        if (c.gSig === undefined) c.gSig = '#'; // fige la signature d'octroi pour que sba() ne l'efface pas
+      }],
       [/^(?:it|CARDNAME) deals NW damage to (?:any target|target (?:creature|player|opponent|planeswalker)(?: or (?:creature|player|planeswalker))*)$/, (m) => {
         const c = itCard() || src; const t = nextT(); if (!t) return false; dealDamage(s, c, ctrl, t, N(m[1], it));
       }],

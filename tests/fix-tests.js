@@ -8837,6 +8837,27 @@ t('Tribute N : marqueurs si l’adversaire paie, effet conditionnel sinon', () =
   return true;
 });
 
+t('« it gains haste and "When CARDNAME dies, return it to its owner’s hand" »', () => {
+  const db2 = Object.assign({}, db, {
+    phx: { key: 'phx', name: 'Test Phénix', type: 'Creature — Phoenix', cost: '{2}{R}', cmc: 3, power: '3', toughness: '3',
+      text: 'Tribute 2 (As this creature enters, an opponent of your choice may put two +1/+1 counters on it.)\nWhen this creature enters, if tribute wasn\'t paid, it gains haste and "When CARDNAME dies, return it to its owner\'s hand."' },
+  });
+  const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = st.choices || [];
+  const id = H.add(st, 'A', 'phx', 'hand');
+  MT.Rules.onMove(st, st.cards[id], 'stack', 'battlefield');
+  const ch = (st.choices || []).find((x) => x.op && x.op.op === 'tribute');
+  if (!ch) return 'aucune question de tribute posée';
+  MT.Rules.action(st, 'B', { type: 'choose', cid: ch.cid, answer: false });
+  H.resolve(st); MT.Rules.sba(st);
+  const trs = (MT.Rules._info(db2, st.cards[id]).trig || []).map((t) => t.ev);
+  if (!trs.includes('dies')) return 'le déclencheur de mort n’est pas lu (trig=' + JSON.stringify(trs) + ')';
+  MT.Rules._apply(st, { kind: 'ability', ctrl: 'A', key: 'phx', srcId: id, targets: [{ id }], text: 'Destroy target creature.' }, 'Destroy target creature.');
+  MT.Rules.sba(st); H.resolve(st); MT.Rules.sba(st);
+  if (!st.players.A.zones.hand.includes(id)) return 'la carte détruite n’est pas revenue en main';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
