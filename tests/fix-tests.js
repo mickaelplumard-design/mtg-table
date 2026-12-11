@@ -8884,6 +8884,28 @@ t('« choose a creature card in your hand » puis « it perpetually gets +1/+1 �
   return true;
 });
 
+t('Read ahead : choisir un chapitre de départ (saga sans script)', () => {
+  const db2 = Object.assign({}, db, {
+    sag: { key: 'sag', name: 'Test Saga', type: 'Enchantment — Saga', cost: '{1}{W}', cmc: 2,
+      text: 'Read ahead (Choose a chapter and start with that many lore counters. Choose only one chapter.)\nI — You gain 2 life.\nII — You gain 3 life.\nIII — You gain 4 life.' },
+  });
+  const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = st.choices || [];
+  const id = H.add(st, 'A', 'sag', 'hand'); const before = st.players.A.life;
+  MT.Rules.onMove(st, st.cards[id], 'stack', 'battlefield');
+  const ch = (st.choices || []).find((x) => x.op && x.op.what === 'readahead');
+  if (!ch) return 'aucune question de lecture anticipée à l’arrivée';
+  if ((ch.options || []).length !== 3) return 'le nombre de chapitres proposés est faux (' + (ch.options || []).length + ')';
+  MT.Rules.action(st, 'A', { type: 'choose', cid: ch.cid, value: '2' });
+  MT.Rules.sba(st);
+  if ((st.cards[id].counters || {}).lore !== 2) return 'les marqueurs de lore ne correspondent pas au chapitre choisi (' + JSON.stringify(st.cards[id].counters) + ') reste=' + JSON.stringify((st.choices || []).map((x) => [x.pid, x.op && x.op.what || x.op && x.op.op, x.kind]));
+  MT.Rules.onMove(st, st.cards[id], 'battlefield', 'battlefield'); // force le déclenchement du chapitre
+  H.resolve(st); MT.Rules.sba(st);
+  const gained = st.players.A.life - before; // le chapitre II seul doit s'être déclenché (3 PV, pas 2 puis 3)
+  if (gained !== 3) return 'le chapitre II n’a pas été le seul à se déclencher (gain=' + gained + ') ctr=' + JSON.stringify(st.cards[id].counters) + ' log=' + JSON.stringify((st.log || []).slice(-3));
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);

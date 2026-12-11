@@ -3479,10 +3479,27 @@
     if (!plan.ok) return { ok: false, why: `Pas assez de mana : coût ${cost}.` };
     return { ok: true, plan, cost };
   }
-  function sagaSc(s, c) { const d = c && s.db[c.copyOf || c.key]; const sc = d && d.forge && /\bSaga\b/.test(info(s.db, c).type) ? fgScript(d, info(s.db, c).name) : null; return sc && sc.chap ? sc : null; }
+  function sagaSc(s, c) { const d = c && s.db[c.copyOf || c.key]; const sc = d && d.forge && /\bSaga\b/.test(info(s.db, c).type) ? fgScript(d, info(s.db, c).name) : null;
+    if (sc) return sc;
+    // Saga sans script Forge : chapitres lus dans le texte Oracle (« I — … », « II — … ») + Read ahead
+    const i0 = d ? info(s.db, c) : null; if (!d || !i0 || !/\bSaga\b/.test(i0.type || '')) return null;
+    const lines = String(i0.text || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const chaps = [];
+    for (const l of lines) { const m = l.match(/^([IVX]+) — ([\s\S]+)$/); if (m) chaps[ROMAN.indexOf(m[1])] = m[2]; }
+    const n = chaps.filter(Boolean).length; if (!n) return null;
+    return { trig: [], abil: [], svar: {}, stat: [], repl: [], chap: { n, refs: chaps.map((x) => x || ''), text: true },
+      readAhead: /\bRead ahead\b/.test(String(i0.text || '')) };
+  }
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
   function chapterTrig(s, c, from, to) { const sc = sagaSc(s, c); if (!sc) return;
-    for (let k = Math.max(1, from + 1); k <= Math.min(to, sc.chap.n); k++) { const ref = sc.chap.refs[k - 1]; const p = ref && fgNode(sc, ref); if (!p) continue;
+    for (let k = Math.max(1, from + 1); k <= Math.min(to, sc.chap.n); k++) { const ref = sc.chap.refs[k - 1];
+      if (sc.chap.text) { // saga sans script : le chapitre EST le texte Oracle
+        const tx0 = String(ref || '').replace(/CARDNAME/g, St().cardName(s, c)); if (!tx0) continue;
+        const nT0 = countTargets(tx0);
+        pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: tx0, cond: 'chapitre ' + ROMAN[k - 1], needT: nT0 > 0, nT: nT0, targets: [] });
+        L(s, c.ctrl, `📜 Chapitre ${ROMAN[k - 1]} de §0 : « ${tx0.slice(0, 200)} »`, [c.key], 'trigger');
+        continue; }
+      const p = ref && fgNode(sc, ref); if (!p) continue;
       const tx = String(p.SpellDescription || '').replace(/CARDNAME|NICKNAME/g, St().cardName(s, c)); const nT = countTargets(tx);
       pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: tx, fgRef: ref, cond: 'chapitre ' + ROMAN[k - 1], needT: nT > 0, nT, targets: [], chapter: k, chapLast: k === sc.chap.n });
       L(s, c.ctrl, `📜 Chapitre ${ROMAN[k - 1]} de §0 : « ${tx.slice(0, 200)} »`, [c.key], 'trigger'); } }
@@ -11052,7 +11069,8 @@
       if (o.what === 'number') { me.chosenNumber = parseInt(value, 10) || 0; L(s, ch.pid, `${pn(s, ch.pid)} choisit le nombre ${me.chosenNumber} (§0).`, [ch.key]); }
       if (o.what === 'ring') { if (!s.cards[value] || zoneOf(s, value) !== 'battlefield') return false; ringBear(s, ch.pid, value); }
       if (o.what === 'door') { if (!doorOp(s, ch.pid, value)) return false; }
-      if (o.what === 'readahead') { const k = parseInt(value, 10); if (!(k >= 1) || zoneOf(s, me.id) !== 'battlefield') return false; me.counters = me.counters || {}; me.counters.lore = (me.counters.lore || 0) + k - 1; addCtr(s, me, 'lore', 1); }
+      if (o.what === 'readahead') { const k = parseInt(value, 10); if (!(k >= 1)) return false; me.counters = me.counters || {}; me.counters.lore = (me.counters.lore || 0) + k - 1; addCtr(s, me, 'lore', 1);
+        const sc0 = sagaSc(s, me); if (sc0 && sc0.chap.text) chapterTrig(s, me, k - 1, k); } // saga sans script : le chapitre choisi se déclenche ici
       if (o.what === 'pile') { const st = o.st; const ch1 = value === '1' ? st.p1 : st.p2, ch2 = value === '1' ? st.p2 : st.p1;
         L(s, ch.pid, `${pn(s, ch.pid)} choisit le tas ${value} (${ch1.length} carte(s)).`, ch1.map((x) => (s.cards[x] || {}).key).filter(Boolean));
         if (fe && st.chosen) { me.fgMem = ch1.slice(); forgeRun(s, o.it, fe.sc, st.chosen, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
@@ -13254,7 +13272,7 @@
       if (lc) { out.manual.push(...left(null, '', dry(lc[1])).map((x) => '[niveau] ' + x)); continue; }
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2) && !trigNorm.has(nrmT(l2)) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
-      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^Double team(?: \(|$)|^Tribute \d+(?: \(|$)|^A deck can have any number of cards named/i.test(l)) continue;
+      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^Double team(?: \(|$)|^Tribute \d+(?: \(|$)|^Read ahead\b|^A deck can have any number of cards named/i.test(l)) continue;
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;
