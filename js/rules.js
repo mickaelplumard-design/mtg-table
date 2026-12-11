@@ -721,14 +721,18 @@
         continue;
       }
       const only = (p, ks) => Object.keys(p).every((k) => ks.includes(k)); const cmp2 = (v) => v == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(v);
-      const kwOk = (v) => v == null || String(v).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()));
+      const kwOk = (v) => v == null || String(v).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Ward:\d+$/.test(k.trim()));
       // « Creatures with power 2 or less can't be blocked by … » (CantBlockBy) : pas dans fx, les filtres de force sont permis
       const cb = (p) => p.Mode === 'CantBlockBy' && only(p, ['Mode', 'ValidAttacker', 'ValidBlocker', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone']) && p.ValidAttacker && fgKnown(p.ValidAttacker)
         && (!p.ValidBlocker || fgKnown(p.ValidBlocker)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield');
       // « Creatures you control have "{T}: Add one mana of any color." » (AddAbility de mana)
-      const manaAb = (n) => { const a = sc.svar[String(n).trim()] && fgParams(sc.svar[String(n).trim()]); return a && a.AB === 'Mana' && a.Cost === 'T' && /^(Any|[WUBRGC])$/.test(a.Produced || '') && /^[1-4]$/.test(a.Amount || '1') && only(a, ['AB', 'Cost', 'Produced', 'Amount', 'SpellDescription']) ? a : null; };
-      const mab = (p) => p.Mode === 'Continuous' && p.AddAbility && only(p, ['Mode', 'Affected', 'AddAbility', 'AddKeyword', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone']) && safe(p.Affected) && safe(p.IsPresent) && cmp2(p.PresentCompare)
-        && (p.EffectZone == null || p.EffectZone === 'Battlefield') && kwOk(p.AddKeyword) && String(p.AddAbility).split(' & ').every(manaAb);
+      const prodCols = (pr) => (pr === 'Any' ? ['W', 'U', 'B', 'R', 'G']
+        : /^Combo/.test(pr) ? String(pr).replace(/^Combo\s*/, '').split(/[\s,]+/).filter((x) => /^[WUBRGC]$/.test(x))
+        : [pr]);
+      const manaAb = (n) => { const a = sc.svar[String(n).trim()] && fgParams(sc.svar[String(n).trim()]); return a && a.AB === 'Mana' && a.Cost === 'T'
+        && /^(Any|Combo(\s+(Any|[WUBRGC]))+|Combo Any|[WUBRGC])$/.test(a.Produced || '') && /^[1-9]$/.test(a.Amount || '1') && only(a, ['AB', 'Cost', 'Produced', 'Amount', 'SpellDescription', 'RestrictValid']) ? a : null; };
+      const mab = (p) => p.Mode === 'Continuous' && p.AddAbility && only(p, ['Mode', 'Affected', 'AddAbility', 'AddKeyword', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'CheckSVar', 'SVarCompare']) && safe(p.Affected) && safe(p.IsPresent) && cmp2(p.PresentCompare)
+        && (p.EffectZone == null || p.EffectZone === 'Battlefield' || p.EffectZone === 'Graveyard' || p.EffectZone === 'Command') && kwOk(p.AddKeyword) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare) && String(p.AddAbility).split(' & ').every(manaAb);
       // « You may play lands and cast … from the top of your library » (MayPlay, TopLibrary)
       const topF = (spec) => String(spec).split(',').map((a) => a.trim().replace(/TopLibrary\+?|\+TopLibrary/g, '').replace(/\.$/, '')).join(',');
       const top = (p) => p.Mode === 'Continuous' && p.MayPlay === 'True' && p.AffectedZone === 'Library' && only(p, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayAltManaCost', 'Description', 'EffectZone'])
@@ -836,13 +840,45 @@
           else if (top(p)) out.rmods.push({ k: 'fgTop', fg: topF(p.Affected), lifeMV: !!p.MayPlayAltManaCost });
           else {
             const cols = new Set(); const units = [];
-            for (const n of String(p.AddAbility).split(' & ')) { const a = manaAb(n); const cs = a.Produced === 'Any' ? ['W', 'U', 'B', 'R', 'G'] : [a.Produced]; cs.forEach((x) => cols.add(x)); units.push({ cols: cs, n: +(a.Amount || 1) }); }
+            for (const n of String(p.AddAbility).split(' & ')) { const a = manaAb(n); const cs = prodCols(a.Produced); cs.forEach((x) => cols.add(x)); units.push({ cols: cs, n: +(a.Amount || 1) }); }
             out.statics.push({ scope: 'fgmana', fg: p, sc, cols: [...cols], units, p: 0, t: 0, kw: [] });
             if (p.AddKeyword) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: String(p.AddKeyword).split(' & ').map((k) => k.trim().toLowerCase()) });
           }
         }
         continue;
       }
+      // « Enchanted land has "{T}: …" » (Caustic Tar, Barbed Field, Animal Boneyard, Caribou Range) :
+      // capacité ACTIVÉE accordée à l'hôte. On la synthétise en texte Oracle ({T}: Target player loses
+      // 3 life.) que le lecteur de texte exécute (effet « target player loses N life »), refusée si ce
+      // texte n'est pas jouable → la carte reste bloquée (jamais de texte reconnu sans effet).
+      const abCost = (c) => { let mana = ''; const oth = []; let mm;
+        for (const t of String(c || '').trim().split(/\s+/).filter(Boolean)) {
+          if (t === 'T') mana += '{T}';
+          else if (/^[WUBRGC]$/.test(t) || /^\d+$/.test(t)) mana += '{' + t + '}';
+          else if ((mm = t.match(/^Sac<1\/([A-Za-z]+)>$/))) oth.push('Sacrifice a ' + mm[1].toLowerCase());
+          else return null; }
+        return [mana, ...oth].filter(Boolean).join(', ') || null; };
+      const grantAb = (p) => {
+        if (!(p.Mode === 'Continuous' && p.AddAbility)) return null;
+        if (!(only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddAbility', 'AddSVar', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition'])
+          && (p.EffectZone == null || p.EffectZone === 'Battlefield'))) return null;
+        const defd = String(p.AffectedDefined || '');
+        const att = /^(Enchanted|AttachedBy Self)$/.test(defd) || /EnchantedBy$/.test(String(p.Affected || '')) ? 'aura'
+          : /^(Equipped|AttachedBy Self)$/.test(defd) || /EquippedBy$/.test(String(p.Affected || '')) ? 'equip' : /^Self$/.test(defd) ? 'self' : null;
+        if (!att) return null;
+        const txt = [];
+        for (const n of String(p.AddAbility).split(' & ')) {
+          const a = sc.svar[n.trim()] && fgParams(sc.svar[n.trim()]);
+          if (!a || !a.AB || !a.Cost || a.AB === 'Mana' || !a.SpellDescription) return null;
+          const cst = abCost(a.Cost); if (!cst) return null;
+          const line = cst + ': ' + String(a.SpellDescription).replace(/\bCARDNAME\b/g, name).replace(/\.$/, '') + '.';
+          if (!parseActs(line).length) return null;
+          txt.push(line);
+        }
+        return txt.length ? { att, txt } : null;
+      };
+      const gab = mine.length ? mine.map(grantAb) : null;
+      if (gab && gab.length && gab.every(Boolean)) { out.lines.push(l); for (let k = 0; k < mine.length; k++) out.statics.push({ scope: 'fgab', fg: mine[k], sc, att: gab[k].att, txt: gab[k].txt, p: 0, t: 0, kw: [] }); continue; }
       const grantT = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition'])
         && (!p.AffectedDefined || p.Affected || (p.Affected = p.AffectedDefined === 'Enchanted' ? 'Creature.EnchantedBy' : p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : 'Creature'))
         && safe(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
@@ -1085,7 +1121,9 @@
       const T = [], K = [];
       for (const o of bfCards(s)) {
         if (o.id === c.id) continue;
-        for (const st of info(s.db, o).statics) { if (!st.grant || !gselOk(s, o, c, st.grant.sel)) continue;
+        for (const st of info(s.db, o).statics) {
+          if (st.scope === 'fgab') { if (o.attachedTo === c.id) for (const x of st.txt || []) T.push(x); continue; }
+          if (!st.grant || !gselOk(s, o, c, st.grant.sel)) continue;
           for (const x of st.grant.txt || []) T.push(x); for (const k of st.grant.kw || []) K.push(k); }
       }
       const sig = T.join('|') + '#' + K.join(',');
@@ -2118,11 +2156,17 @@
   function fgManaMerge(s, c, own) {
     if (!s.players || !s.order) return own;
     const G = new Set(); const extra = [];
-    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgmana' && fgValid(s, o, st.fg.Affected, { card: c }) && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) {
+    const take = (st, o) => {
       for (const u of (st.units || [{ cols: st.cols, n: 1 }])) {
         if (u.n > 1) { for (let k = 0; k < u.n; k++) extra.push([...u.cols]); } else (u.cols || st.cols).forEach((x) => G.add(x));
       }
-    }
+    };
+    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgmana' && (!st.fg.EffectZone || st.fg.EffectZone === 'Battlefield') && fgValid(s, o, st.fg.Affected, { card: c }) && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) take(st, o);
+    // Statique de mana active depuis une autre zone (Riftstone Portal : cimetière ; Worldknit : commandement)
+    for (const id of Object.keys(s.cards || {})) { const o = s.cards[id]; if (!o) continue;
+      const z = zoneOf(s, id); if (z !== 'graveyard' && z !== 'command') continue;
+      for (const st of info(s.db, o).statics) if (st.scope === 'fgmana' && /^(Graveyard|Command)$/.test(st.fg.EffectZone || '') && st.fg.EffectZone.toLowerCase() === z
+        && fgValid(s, o, st.fg.Affected, { card: c }) && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) take(st, o); }
     if (!G.size && !extra.length) return own;
     const base = G.size ? (!own ? [[...G]] : own.length === 1 ? [[...new Set([...own[0], ...G])]] : own) : own;
     // Capacité de mana accordée à plusieurs manas (« {T}: Add two mana of any one color ») : c'est une
@@ -4100,6 +4144,7 @@
     { const m = base.match(/^Count\$Compare (\w+) (GE|LE|EQ|GT|LT|NE)(\d+|\w+)\.(\d+)\.(\d+)$/); if (m) return fgAmountOk(sc, m[1]) && (/^\d+$/.test(m[3]) || fgAmountOk(sc, m[3])); }
     if (base === 'Count$RollResult' || base === 'Count$ChosenNumber' || base === 'DungeonsCompleted$Amount' || base === 'Count$ResolvedThisTurn' || /^Count\$AltCost\.\d+\.\d+$/.test(base)) return true;
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
+    if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
     if (base === 'Count$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn') return true;
     if (/^Sacrificed\$(CardPower|CardToughness)$/.test(base)) return true; // Rite of Consumption
     { const m = base.match(/^Sacrificed\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Nasty End : « if the sacrificed creature was legendary »
@@ -6898,6 +6943,11 @@
       [/^put (?:a|an|one|\d+) ([+-]\d+\/[+-]\d+) counters? on it\.?$/i, (m) => {
         const c = itCard() || refCard(); if (!c) return false;
         const got = addCtr(s, c, m[1], 1); L(s, ctrl, `${got} marqueur(s) ${CTRL(m[1])} sur §0.`, [c.key]);
+      }],
+      [/^target player loses (\d+) life\.?$/i, (m) => {
+        // Capacité activée ciblant un joueur (Caustic Tar, Barbed Field…) : la cible vient de l'activation
+        const q = tPlayer(); if (!q) return false;
+        loseLife(s, q, +m[1]); L(s, ctrl, `${pn(s, q)} perd ${m[1]} PV.`, [], 'life');
       }],
       // « gain control of CARDNAME » (Oft-Nabbed Goat)
       [/^(?:you )?gain control of CARDNAME\.?$/i, () => {

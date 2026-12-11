@@ -8170,15 +8170,37 @@ t('Weirding Wood : le terrain enchanté produit deux manas', () => {
 });
 
 t('Caustic Tar : le terrain enchanté gagne « {T}: un joueur perd 3 PV »', () => {
-  // Cette capacité passera par la statique Forge « AddAbility » (fgGrant) : tant qu'elle n'est pas
-  // implémentée, la carte doit RESTER bloquée — un texte reconnu sans effet serait un faux positif.
-  const cov = MT.Rules.coverage({
+  // La statique Forge « AddAbility » (fgGrant) pose la capacité sur le terrain enchanté ; l'activation
+  // cible un joueur et l'effet « target player loses N life » est exécuté.
+  const db2 = Object.assign({}, db, {
     ctar: { key: 'ctar', name: 'Caustic Tar', type: 'Enchantment — Aura', cost: '{4}{B}{B}', cmc: 6,
       text: 'Enchant land\nEnchanted land has "{T}: Target player loses 3 life."',
-      forge: 'Name:Caustic Tar\nK:Enchant:Land\nS:Mode$ Continuous | AffectedDefined$ Enchanted | AddAbility$ TarTap | Description$ Enchanted land has "{T}: Target player loses 3 life."\nSVar:TarTap:AB$ LoseLife | Cost$ T | ValidTgts$ Player | LifeAmount$ 3' },
-  }, 'ctar');
-  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
-  return gaps.length ? true : 'la carte est dite automatisée alors que la capacité octroyée n’est pas appliquée';
+      forge: 'Name:Caustic Tar\nK:Enchant:Land\nS:Mode$ Continuous | AffectedDefined$ Enchanted | AddAbility$ TarTap | Description$ Enchanted land has "{T}: Target player loses 3 life."\nSVar:TarTap:AB$ LoseLife | Cost$ T | ValidTgts$ Player | LifeAmount$ 3 | SpellDescription$ Target player loses 3 life.' },
+  });
+  const s = H.game(db2);
+  const land = H.add(s, 'A', k('Swamp'), 'battlefield');
+  const aura = H.add(s, 'A', 'ctar', 'battlefield');
+  s.cards[aura].attachedTo = land; MT.Rules.sba(s);
+  s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const life0 = s.players.B.life;
+  H.act(s, 'A', { type: 'activate', id: land, idx: 0 });
+  if (!s.stack.length) return 'la capacité octroyée n’est pas activable (grantTxt=' + JSON.stringify(s.cards[land].grantTxt) + ')';
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[s.stack.length - 1].sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life === life0 - 3) return true;
+  // repli : la capacité peut être à un autre index (capacité de mana du terrain en 0)
+  for (let idx = 0; idx < 3; idx++) {
+    if (idx === 1) continue;
+    const s2 = H.game(db2); const l2 = H.add(s2, 'A', k('Swamp'), 'battlefield'); const a2 = H.add(s2, 'A', 'ctar', 'battlefield');
+    s2.cards[a2].attachedTo = l2; MT.Rules.sba(s2);
+    s2.turn = { pid: 'A', n: 2, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+    H.act(s2, 'A', { type: 'activate', id: l2, idx });
+    if (!s2.stack.length) continue;
+    H.act(s2, 'A', { type: 'setTargets', sid: s2.stack[s2.stack.length - 1].sid, targets: [{ pid: 'B' }] });
+    H.resolve(s2);
+    if (s2.players.B.life === life0 - 3) return true;
+  }
+  return 'vie de B = ' + s.players.B.life + ' (' + (life0 - 3) + ' attendu)';
 });
 
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
