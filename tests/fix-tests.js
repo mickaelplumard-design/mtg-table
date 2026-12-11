@@ -8536,6 +8536,39 @@ t('« Equipped/Enchanted creature gets +N/+N and has “…” » : P/T et capac
   return true;
 });
 
+t('Renfort (bolster N) : marqueurs sur la créature d’endurance la plus faible', () => {
+  const db2 = Object.assign({}, db, {
+    sml: { key: 'sml', name: 'Test Petit', type: 'Creature — Soldier', cost: '{1}{W}', cmc: 2, power: '2', toughness: '2', text: '' },
+    big: { key: 'big', name: 'Test Gros', type: 'Creature — Wall', cost: '{1}{G}', cmc: 2, power: '1', toughness: '5', text: '' },
+  });
+  const mk = () => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const p = H.add(s, 'A', 'sml', 'battlefield'); MT.Rules.onMove(s, s.cards[p], 'hand', 'battlefield');
+    const g = H.add(s, 'A', 'big', 'battlefield'); MT.Rules.onMove(s, s.cards[g], 'hand', 'battlefield');
+    return { s, p, g };
+  };
+  const a = mk();
+  MT.Rules._apply(a.s, { kind: 'ability', ctrl: 'A', key: 'sml', srcId: a.p, targets: [], text: 'bolster 2.' }, 'bolster 2.');
+  for (let i = 0; i < 3 && (a.s.choices || []).length; i++) H.answer(a.s);
+  MT.Rules.sba(a.s);
+  const c1 = (a.s.cards[a.p].counters || {})['+1/+1'] || 0, c2 = (a.s.cards[a.g].counters || {})['+1/+1'] || 0;
+  if (c1 !== 2) return `la créature d’endurance 2 n’a pas reçu 2 marqueurs (${c1})`;
+  if (c2 !== 0) return `la créature d’endurance 5 a reçu des marqueurs (${c2})`;
+  const pt1 = MT.Rules.pt(a.s, a.s.cards[a.p]);
+  if (String(pt1.p) !== '4' || String(pt1.t) !== '4') return `P/T après renfort ${pt1.p}/${pt1.t} (4/4 attendu)`;
+  // égalité d'endurance : le joueur choisit
+  const b = mk();
+  const p2 = H.add(b.s, 'A', 'sml', 'battlefield'); MT.Rules.onMove(b.s, b.s.cards[p2], 'hand', 'battlefield'); // deux créatures à 2/2 + une 1/5
+  MT.Rules._apply(b.s, { kind: 'ability', ctrl: 'A', key: 'sml', srcId: b.p, targets: [], text: 'bolster 1.' }, 'bolster 1.');
+  const hadPick = (b.s.choices || []).length > 0;
+  for (let i = 0; i < 3 && (b.s.choices || []).length; i++) H.answer(b.s);
+  MT.Rules.sba(b.s);
+  const total = [b.p, p2].reduce((n, id) => n + (((b.s.cards[id].counters || {})['+1/+1']) || 0), 0);
+  if (!hadPick) return 'égalité d’endurance : aucune question posée au joueur';
+  if (total !== 1) return `égalité : ${total} marqueur(s) posé(s) au total (1 attendu)`;
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
