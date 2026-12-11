@@ -710,7 +710,7 @@ body:has(#game:not([hidden])) #verTag { display: none; } /* en partie : la versi
 #zoom .kwb b { color: #ffcf6b; font-size: 13px; }
 #zoom .kwb i { color: #8fd18f; font-size: 11px; }
 #zoom { position: fixed; }
-#zoom.wide { width: 520px; display: flex; gap: 10px; }
+#zoom.wide { width: 520px; display: flex; align-items: flex-start; gap: 10px; }
 #zoom.wide img, #zoom.wide .ztext { width: 255px; height: auto; }
 /* Dans le salon, « Parties en cours » est un panneau à part : plus de marge ni de filet d'ancienne section */
 #room #roomsBox { margin-top: 0; border-top: 0; padding-top: 16px; }
