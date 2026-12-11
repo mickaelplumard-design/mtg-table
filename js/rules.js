@@ -1936,6 +1936,7 @@
     p += d; t += d;
     for (const k in c.counters || {}) { const m = /^([+-]\d+)\/([+-]\d+)$/.exec(k); if (m && k !== '+1/+1' && k !== '-1/-1') { p += +m[1] * c.counters[k]; t += +m[2] * c.counters[k]; } } // +2/+1, +1/+2, +1/+0…
     for (const m of (c.mods || []).concat(c.lmods || [])) { p += m.p || 0; t += m.t || 0; }
+    if (c.perpP || c.perpT) { p += c.perpP || 0; t += c.perpT || 0; } // « perpetually gets +N/+N » : ne s'efface pas en fin de tour
     p += f.p; t += f.t;
     // Daxos the Returned : « this creature's power and toughness are each equal to the number of
     // experience counters you have » (caractéristique définissante du jeton Esprit)
@@ -7873,6 +7874,34 @@
         const c = itCard() || src || (it.srcId ? s.cards[it.srcId] : null); if (!c) return false;
         c.mods = (c.mods || []).concat({ p: +m[1], t: +m[2] }); grantKw(c, m[3]);
       }],
+      [/^choose (?:a|an) ((?:[A-Za-z-]+ ){0,3}?)(creature|instant or sorcery|instant|sorcery|land|nonland|enchantment|artifact|planeswalker) card in your hand\b\.?\s*([\s\S]*)$/i, (m) => { // Alchemy : « choose a … card in your hand »
+        const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me) return false;
+        const q = String(m[1] || '').trim().toLowerCase();
+        if (q && !/^(?:nonland|legendary|basic|party)$/.test(q)) return false; // qualificatif non géré : la carte reste bloquée
+        const filt = String(m[2]).toLowerCase();
+        const okc = (id) => {
+          const c2 = s.cards[id]; if (!c2) return false; const ty = String(info(s.db, c2).type || '');
+          if (filt === 'nonland') return !/\bLand\b/.test(ty);
+          if (filt === 'land') return /\bLand\b/.test(ty);
+          if (filt === 'instant or sorcery') return /\b(Instant|Sorcery)\b/.test(ty);
+          if (q === 'party') return /\b(Cleric|Rogue|Warrior|Wizard)\b/.test(ty);
+          return new RegExp('\\b' + filt[0].toUpperCase() + filt.slice(1) + '\\b').test(ty);
+        };
+        const cands = s.players[ctrl].zones.hand.filter(okc);
+        if (cands.length) addPick(s, ctrl, `Choisir une carte de votre main (${filt})`, cands, { op: 'handChoose', src: me.id }, me.key, 0,
+          cands.map((id) => St().cardName(s, s.cards[id])));
+        if (String(m[3] || '').trim()) me.pendingText = String(m[3]).trim(); // suite de la phrase, appliquée après le choix
+      }],
+      [/^it perpetually gets ([+-]\d+)\/([+-]\d+)$/i, (m) => { // Alchemy : le bonus ne s'efface jamais
+        const c = (src && src.chosenCard && s.cards[src.chosenCard]) || itCard() || src || (it.srcId ? s.cards[it.srcId] : null); if (!c) return false;
+        c.perpP = (c.perpP || 0) + +m[1]; c.perpT = (c.perpT || 0) + +m[2];
+      }],
+      [/^it perpetually gains "(.+?)"$/i, (m) => { // idem, pour une aptitude citée
+        const c = (src && src.chosenCard && s.cards[src.chosenCard]) || itCard() || src || (it.srcId ? s.cards[it.srcId] : null); if (!c) return false;
+        const kw = kwList(m[1]); if (kw.length && m[1].trim().split(/\s+/).length <= 3) { for (const k of kw) c.permKw = Object.assign({}, c.permKw, { [k]: true }); }
+        c.grantTxt = (c.grantTxt || []).concat([m[1]]);
+        if (c.gSig === undefined) c.gSig = '#';
+      }],
       [/^it gains ([a-z ,]+?) and "(.+?)"$/i, (m) => { // Flame-Wreathed Phoenix : « it gains haste and "When CARDNAME dies, …" »
         const c = itCard() || src || (it.srcId ? s.cards[it.srcId] : null); if (!c) return false;
         grantKw(c, m[1]);
@@ -10439,6 +10468,13 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'handChoose') { // « choose a … card in your hand » : la carte désignée est mémorisée sur la source
+      const me = s.cards[o.src];
+      if (me && s.cards[value]) { me.chosenCard = value; L(s, ch.pid, `Carte désignée en main : §0.`, [s.cards[value].key], 'sys'); }
+      if (me && me.pendingText) { const tx = me.pendingText; me.pendingText = null;
+        MT.Rules._apply(s, { kind: 'ability', ctrl: ch.pid, srcId: me.id, key: me.key, targets: [], text: tx }, tx); }
+      return true;
+    }
     if (o.op === 'exilePick') { // « you may exile a nonland card from it until CARDNAME leaves »
       const me = s.cards[o.src];
       if (!me || /^none$/.test(String(value)) || !s.cards[value]) { if (me) L(s, ch.pid, `Aucune carte n'est exilée.`, [], 'sys'); return true; }

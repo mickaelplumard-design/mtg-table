@@ -8858,6 +8858,32 @@ t('« it gains haste and "When CARDNAME dies, return it to its owner’s hand" �
   return true;
 });
 
+t('« choose a creature card in your hand » puis « it perpetually gets +1/+1 »', () => {
+  const db2 = Object.assign({}, db, {
+    chooser: { key: 'chooser', name: 'Test Chooser', type: 'Creature — Advisor', cost: '{2}{U}', cmc: 3, power: '2', toughness: '2',
+      text: 'When this creature enters, choose a creature card in your hand. It perpetually gets +1/+1.' },
+    hbear: { key: 'hbear', name: 'Test Ours Main', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+    hland: { key: 'hland', name: 'Test Terrain Main', type: 'Land', cost: '', cmc: 0, text: '' },
+  });
+  const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = st.choices || [];
+  const bear = H.add(st, 'A', 'hbear', 'hand'); const land = H.add(st, 'A', 'hland', 'hand');
+  const id = H.add(st, 'A', 'chooser', 'hand');
+  MT.Rules.onMove(st, st.cards[id], 'stack', 'battlefield');
+  H.resolve(st);
+  // le déclencheur regroupe les deux phrases : on applique l'effet tel que le moteur le pousse
+  MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', srcId: id, key: 'chooser', targets: [], text: 'choose a creature card in your hand. It perpetually gets +1/+1.' }, 'choose a creature card in your hand. It perpetually gets +1/+1.');
+  const ch = (st.choices || []).find((x) => x.op && x.op.op === 'handChoose');
+  if (!ch) return 'aucune question de choix en main ; trig=' + JSON.stringify((MT.Rules._info(db2, st.cards[id]).trig || []).map((t) => t.eff));
+  if ((ch.options || []).includes(land)) return 'le terrain est proposé alors que le texte demande une créature';
+  if (!(ch.options || []).includes(bear)) return 'la créature en main n’est pas proposée';
+  MT.Rules.action(st, 'A', { type: 'choose', cid: ch.cid, value: bear });
+  if (st.cards[bear].perpP !== 1) return 'le bonus perpétuel n’est pas posé sur la carte choisie (' + String(st.cards[bear].perpP) + ')';
+  const p = MT.Rules.pt(st, st.cards[bear]);
+  if (p.p !== 3) return 'le bonus perpétuel ne s’applique pas au calcul (P/T=' + p.p + '/' + p.t + ')';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
