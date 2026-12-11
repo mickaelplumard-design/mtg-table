@@ -8606,11 +8606,20 @@
           ['blanc', 'bleu', 'noir', 'rouge', 'vert']);
       }],
       // « exile the top card of your library » (Rasebroussailles d'Évendo) : on mémorise le lien avec la source
-      [/^exile the top card of your library\.?$/i, () => {
+      // · variante « face down and look at it » (Ugin, the Ineffable) : la carte reste connue du propriétaire seulement
+      [/^exile the top card of your library(?: face down and look at it)?\.?$/i, () => {
         const lib = s.players[ctrl] && s.players[ctrl].zones.library; if (!lib || !lib.length) return false;
         const id = lib[0]; St().moveCard(s, ctrl, id, { zone: 'exile' }, true);
         const src2 = self(); if (src2) src2.linkedExile = (src2.linkedExile || []).concat([id]);
+        it.lastEx = [id];
         L(s, ctrl, `${pn(s, ctrl)} exile §0 du dessus de sa bibliothèque${src2 ? ' (§1)' : ''}.`, src2 ? [id, src2.key] : [id]);
+      }],
+      // Ugin, the Ineffable : le jeton Esprit garde la carte exilée ; elle revient en main quand il quitte le champ de bataille
+      [/^when that token leaves the battlefield, put the exiled card into your hand\.?$/i, () => {
+        const ids = (it.lastEx || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'exile');
+        if (!ids.length || !lastTok || !lastTok.length) return false;
+        for (const tid of lastTok) { const t = s.cards[tid]; if (t) t.uLink = (t.uLink || []).concat(ids); }
+        L(s, ctrl, `Si le jeton quitte le champ de bataille, §0 revient en main.`, ids.map((id) => s.cards[id].key));
       }],
       // « Put a +1/+1 counter on each colorless creature you control » (Vannifar, énigme évoluée)
       [/^put a \+1\/\+1 counter on each colorless creature you control\.?$/i, () => {
@@ -11825,6 +11834,12 @@
       // The Ozolith : on garde une trace des marqueurs de la carte qui quitte le champ de bataille
       if (from === 'battlefield' && c && c.counters && Object.keys(c.counters).length) { c.lkiCounters = Object.assign({}, c.counters); fire(s, 'leavesBf', { card: c }); }
       if (from === 'battlefield' && c) fire(s, 'selfLeaves', { card: c, to: to.zone }); // « quand il quitte le champ de bataille »
+      // Ugin, the Ineffable : le jeton Esprit rend la carte exilée à son contrôleur quand il quitte le champ de bataille
+      if (from === 'battlefield' && c && c.uLink && c.uLink.length) {
+        const back = c.uLink.filter((id) => s.cards[id] && zoneOf(s, id) === 'exile');
+        c.uLink = [];
+        for (const id of back) { St().moveCard(s, c.ctrl, id, { zone: 'hand' }, true); L(s, c.ctrl, `§0 revient en main (le jeton a quitté le champ de bataille).`, [s.cards[id].key]); }
+      }
     }
     if (from === 'battlefield' && to !== 'battlefield' && c.exiledHand && c.exiledHand.length) { // « exile it until this leaves » puis retour en main (Brain Maggot, Mesmeric Fiend)
       const backH = c.exiledHand.filter((id) => s.cards[id] && zoneOf(s, id) === 'exile');

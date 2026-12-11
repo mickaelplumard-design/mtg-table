@@ -8922,6 +8922,35 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Ugin, the Ineffable : le jeton Esprit rend la carte exilée en main', () => {
+  const db2 = Object.assign({}, db, {
+    ugin: { key: 'ugin', name: 'Test Ugin', type: 'Legendary Planeswalker — Ugin', cost: '{6}', cmc: 6, loyalty: '4',
+      text: '+1: Exile the top card of your library face down and look at it. Create a 2/2 colorless Spirit creature token. When that token leaves the battlefield, put the exiled card into your hand.\n−3: Destroy target permanent that\'s one or more colors.' },
+  });
+  const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = [];
+  st.players.A.zones.hand = []; st.players.A.zones.battlefield = []; st.players.A.zones.exile = [];
+  st.players.A.zones.library = [];
+  const haut = H.add(st, 'A', k('Grizzly Bears'), 'library');
+  const dessous = H.add(st, 'A', k('Forest'), 'library');
+  st.players.A.zones.library = [dessous, haut]; // haut de bibliothèque = dernière entrée ? sinon on vérifie par le résultat
+  const ug = H.add(st, 'A', 'ugin', 'battlefield');
+  MT.Rules.sba(st);
+  MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', key: 'ugin', srcId: ug, targets: [], loyalty: true },
+    'exile the top card of your library face down and look at it. create a 2/2 colorless Spirit creature token. when that token leaves the battlefield, put the exiled card into your hand', st.cards[ug]);
+  const exileIds = (st.players.A.zones.exile || []);
+  if (exileIds.length !== 1) return 'la carte du dessus n’a pas été exilée (' + exileIds.length + ' en exil)';
+  const toks = st.players.A.zones.battlefield.map((id) => st.cards[id]).filter((c) => c && c.token);
+  if (!toks.length) return 'aucun jeton Esprit créé';
+  const tok = toks[0];
+  if (!tok.uLink || !tok.uLink.includes(exileIds[0])) return 'le jeton ne garde pas la carte exilée (uLink absent)';
+  const exKey = (st.cards[exileIds[0]] || {}).key;
+  MT.State._.moveCard(st, 'A', tok.id, { zone: 'graveyard' }, true);
+  const cles = (st.players.A.zones.hand || []).map((id) => (st.cards[id] || {}).key);
+  if (!cles.includes(exKey)) return 'la carte exilée n’est pas revenue en main quand le jeton est parti (main = ' + JSON.stringify(cles) + ', attendu ' + exKey + ')';
+  return true;
+});
+
 t('Veyran : un déclencheur causé par un éphémère se déclenche deux fois', () => {
   const db2 = Object.assign({}, db, {
     vey: { key: 'vey', name: 'Test Veyran', type: 'Legendary Creature — Human Wizard', cost: '{1}{U}{R}', cmc: 3, power: '2', toughness: '2',
