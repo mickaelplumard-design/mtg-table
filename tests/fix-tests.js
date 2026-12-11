@@ -8650,6 +8650,28 @@ t('Double team : une copie rejoint la main et les deux perdent la capacité', ()
   return true;
 });
 
+t('Selle (saddle N) : engage des créatures de force totale N et rend la monture sellée', () => {
+  const db2 = Object.assign({}, db, {
+    mnt: { key: 'mnt', name: 'Test Monture', type: 'Creature — Mount', cost: '{2}{G}', cmc: 3, power: '3', toughness: '3',
+      text: 'Saddle 3 (Tap any number of other creatures you control with total power 3 or more: This Mount becomes saddled until end of turn. Saddle only as a sorcery.)' },
+    p2: { key: 'p2', name: 'Test Force 2', type: 'Creature — Beast', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+    p1: { key: 'p1', name: 'Test Force 1', type: 'Creature — Bird', cost: '{G}', cmc: 1, power: '1', toughness: '1', text: '' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const m0 = H.add(s, 'A', 'mnt', 'battlefield'); MT.Rules.onMove(s, s.cards[m0], 'hand', 'battlefield');
+  const c2 = H.add(s, 'A', 'p2', 'battlefield'); MT.Rules.onMove(s, s.cards[c2], 'hand', 'battlefield');
+  const c1 = H.add(s, 'A', 'p1', 'battlefield'); MT.Rules.onMove(s, s.cards[c1], 'hand', 'battlefield');
+  MT.Rules.sba(s);
+  const rb = (MT.Rules._info(db2, s.cards[m0]).rmods || []).find((x) => x.k === 'saddle');
+  if (!rb) return 'la selle n’est pas reconnue dans la fiche de la carte';
+  if (rb.n !== 3) return `la force demandée est lue ${rb.n} au lieu de 3`;
+  MT.Rules.action(s, 'A', { type: 'special', id: m0, kind: 'saddle', x: 0 });
+  MT.Rules.sba(s);
+  if (!s.cards[m0].saddled) return 'la monture n’est pas sellée après l’activation';
+  if (!s.cards[c2].tapped || !s.cards[c1].tapped) return 'les créatures engagées pour seller ne sont pas toutes engagées';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);

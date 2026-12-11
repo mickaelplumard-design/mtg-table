@@ -1416,6 +1416,7 @@
       if ((m = l.match(/^(?:([A-Za-z ]+?)cycling|Cycling) ((?:\{[^}]+\})+)/i))) out.push({ k: 'cycling', cost: m[2], find: m[1] ? m[1].trim().toLowerCase() : null });
       if ((m = l.match(/^Transmute ((?:\{[^}]+\})+)/))) out.push({ k: 'transmute', cost: m[1] });
       if ((m = l.match(/^Reinforce (\d+)—((?:\{[^}]+\})+)/))) out.push({ k: 'reinforce', cost: m[2], n: +m[1] });
+      if ((m = l.match(/^Saddle (\d+)/i))) out.push({ k: 'saddle', n: +m[1] }); // « Saddle N » (monture)
       if ((m = l.match(/^Crew (\d+)/i))) out.push({ k: 'crew', n: +m[1] });
       if (/^Station\b/i.test(l)) out.push({ k: 'station' });
       if ((m = l.match(/^Ward (\{[^}]+\}(?:\{[^}]+\})*)/i))) out.push({ k: 'ward', cost: m[1] });
@@ -3441,6 +3442,17 @@
       if (!crew.length) return { ok: false, why: 'Il faut une autre créature dégagée.' };
       return { ok: true, plan: null, crew: crew.map((o) => o.id) }; // le joueur choisit laquelle engager
     }
+    else if (kind === 'saddle') {
+      if (loc.zone !== 'battlefield' || c.ctrl !== pid) return { ok: false, why: 'La monture doit être en jeu sous ton contrôle.' };
+      if (c.saddled) return { ok: false, why: 'Cette monture est déjà sellée ce tour-ci.' };
+      if (!sorceryTime(s, pid)) return { ok: false, why: 'Sellée pendant ta phase principale, pile vide.' };
+      const crewS = bfCards(s).filter((o) => o.ctrl === pid && o.id !== c.id && !o.tapped && isCreature(s.db, o)).sort((a, b) => pt(s, a).p - pt(s, b).p);
+      const bigS = crewS.find((o) => pt(s, o).p >= m.n);
+      let pickS = bigS ? [bigS] : []; let totS = bigS ? pt(s, bigS).p : 0;
+      if (!bigS) for (const o of crewS.slice().reverse()) { if (totS >= m.n) break; pickS.push(o); totS += Math.max(0, pt(s, o).p); }
+      if (totS < m.n) return { ok: false, why: `Il faut des créatures dégagées de force totale ${m.n} pour seller.` };
+      return { ok: true, plan: null, crew: pickS.map((o) => o.id) };
+    }
     else if (kind === 'crew') {
       if (loc.zone !== 'battlefield' || c.ctrl !== pid) return { ok: false, why: 'Le véhicule doit être en jeu sous ton contrôle.' };
       if (c.crewed) return { ok: false, why: 'Ce véhicule est déjà piloté ce tour-ci.' };
@@ -3518,6 +3530,13 @@
       if (!cands.length) return;
       addPick(s, pid, 'Quelle créature engager pour la station ?', cands, { op: 'station', id: c.id }, c.key, 0,
         cands.map((x) => St().cardName(s, s.cards[x]) + ' (' + pt(s, s.cards[x]).p + '/' + pt(s, s.cards[x]).t + ')'));
+      return;
+    }
+    if (kind === 'saddle') {
+      for (const id2 of chk.crew) tapSet(s, s.cards[id2], true);
+      c.saddled = true; fire(s, 'F:BecomesSaddled', { card: c, pid });
+      L(s, pid, `${pn(s, pid)} selle §0 en engageant ${chk.crew.map((_, k) => '§' + (k + 1)).join(', ')} : la monture est sellée jusqu'à la fin du tour.`, [c.key].concat(chk.crew.map((x) => s.cards[x].key)));
+      if (s.prio) startPrio(s, pid);
       return;
     }
     if (kind === 'crew') {
@@ -12006,7 +12025,7 @@
   }
   function finishCleanup(s) {
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !(x.eot || (x.next && s.turn.pid === x.by && s.turn.n > x.n))); if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
-    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
+    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.saddled = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
     for (const q of s.order) if (s.players[q]) { s.players[q].prevShield = 0; s.players[q].srcShields = []; }
     s.combat = null;
     newTurn(s);
