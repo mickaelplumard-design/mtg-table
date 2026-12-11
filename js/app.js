@@ -20,9 +20,11 @@
   const backOf = (d, art) => {
     const u = realBack((art && art.imgBack) || (d && d.imgBack));
     if (!u || sameFaceName(d)) return '';
-    // Une carte à une seule face n'a pas de verso : la vignette « Reverse face not yet available » de Scryfall
-    // s'affichait pour une carte normale dont l'imgBack avait été fabriqué.
-    if (!estDoubleFace(d) && /\/back\//i.test(u)) return '';
+    // Fiche qui déclare une seule face : pas de verso (la vignette « Reverse face not yet available » de
+    // Scryfall s'affichait pour une carte normale dont l'imgBack avait été fabriqué). Une fiche sans
+    // « layout » (carte en jeu, salon) est crue sur parole : sinon le verso des transformables disparaissait.
+    const layoutConnu = d && typeof d.layout === 'string' && d.layout;
+    if (layoutConnu && !estDoubleFace(d)) return '';
     // Verso pointant sur une autre carte (illustration de collection, art series…) : ce n'est pas la face arrière
     const idu = idDeUrl(u), idf = idDeUrl((art && art.img) || (d && d.img));
     if (idu && idf && idu !== idf) return '';
@@ -3552,6 +3554,10 @@
     zoomEl.classList.toggle('copyRight', !onLeft && !!cw);
     zoomCopyEl.style.left = Math.max(8, left) + 'px';
     zoomCopyEl.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.top)) + 'px';
+    // Largeur mesurée avant l'arrivée de l'image : on replace dès qu'elle est chargée (sinon le verso
+    // débordait sur la carte au lieu de se poser à côté)
+    const vi = zoomCopyEl.querySelector('img');
+    if (vi && !vi.complete) vi.addEventListener('load', () => { if (!zoomCopyEl.hidden) placeZoomCopy(); }, { once: true });
   }
   let zoomT = null, zoomFor = null;
   function zoomImg(card) {

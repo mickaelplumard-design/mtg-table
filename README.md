@@ -765,3 +765,4 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Verso fantôme** : un `imgBack` fabriqué en remplaçant `/front/` par `/back/` faisait afficher la vignette « Reverse face not yet available » sur des cartes à une seule face — le verso n'est montré que pour une vraie carte à deux faces (406 fiches nettoyées dans 39 decks).
 - **Verso d'une autre carte** : un verso dont l'adresse ne porte pas l'identifiant de la carte (« art series », illustration de collection) n'est plus montré — un verso légitime porte le même identifiant.
 - **Aperçu qui se recale** : la position est recalculée dès que l'illustration est chargée (la première mesure se faisait sur une image encore vide, d'où le décalage d'une seconde).
+- **Verso en jeu** : une fiche sans « layout » (carte sur le plateau, salon) n'est plus soupçonnée d'être à une seule face — le verso de Kuja revenait plus ; le panneau du verso se recale dès que son image est chargée.
