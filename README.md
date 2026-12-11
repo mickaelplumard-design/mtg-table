@@ -766,3 +766,4 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Verso d'une autre carte** : un verso dont l'adresse ne porte pas l'identifiant de la carte (« art series », illustration de collection) n'est plus montré — un verso légitime porte le même identifiant.
 - **Aperçu qui se recale** : la position est recalculée dès que l'illustration est chargée (la première mesure se faisait sur une image encore vide, d'où le décalage d'une seconde).
 - **Verso en jeu** : une fiche sans « layout » (carte sur le plateau, salon) n'est plus soupçonnée d'être à une seule face — le verso de Kuja revenait plus ; le panneau du verso se recale dès que son image est chargée.
+- **Bibliothèque : le serveur fait foi** — au chargement, la copie locale d'un deck prend la version 0, donc celle du serveur la remplace : une copie gardée par le navigateur ne peut plus masquer une fiche réparée (verso de Kuja).

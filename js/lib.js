@@ -61,6 +61,9 @@
     let list = await readAll();
     if (!list) { try { list = JSON.parse(localStorage.getItem('mt.lib') || 'null'); } catch (e) { list = null; } }
     decks = Array.isArray(list) ? list : [];
+    // La bibliothèque du serveur fait foi : une copie locale plus « récente » (un deck dont une
+    // réparation a vidé les versos, par exemple) ne doit pas survivre à un rechargement.
+    for (const d of decks) if (d && typeof d.v === 'number') d.v = 0;
     franciser(decks);
     // Reprise des anciens decks (version précédente du site)
     let old = null; try { old = JSON.parse(localStorage.getItem('mt.decks') || 'null'); } catch (e) { /* ignore */ }
