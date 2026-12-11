@@ -8242,6 +8242,35 @@ t('Icatian Moneychanger : capacité activable seulement pendant ton entretien', 
   return true;
 });
 
+t('Leveler : Beastbreaker of Bala Ged grandit par palier', () => {
+  // 702.87 : « Level up {2}{G} » + paliers LEVEL 1-3 (4/4) et LEVEL 4+ (6/6 piétinement)
+  const db2 = Object.assign({}, db, {
+    bbged: { key: 'bbged', name: 'Beastbreaker of Bala Ged', type: 'Creature — Human Warrior', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2',
+      text: 'Level up {2}{G} (Level up is a sorcery.)\nLEVEL 1-3\n4/4\nLEVEL 4+\n6/6\nTrample',
+      forge: 'Name:Beastbreaker of Bala Ged\nManaCost:1 G\nTypes:Creature Human Warrior\nPT:2/2\nK:Level up:2 G\n'
+        + 'S:Mode$ Continuous | AffectedDefined$ Self | SetPower$ 4 | SetToughness$ 4 | IsPresent$ Card.Self+counters_GE1_LEVEL+counters_LE3_LEVEL | PresentCompare$ EQ1 | Description$ LEVEL 1-3 4/4\n'
+        + 'S:Mode$ Continuous | AffectedDefined$ Self | SetPower$ 6 | SetToughness$ 6 | AddKeyword$ Trample | IsPresent$ Card.Self+counters_GE4_LEVEL | PresentCompare$ EQ1 | Description$ LEVEL 4+ 6/6 Trample' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const c0 = H.add(s, 'A', 'bbged', 'battlefield');
+  H.lands(s, 'A', k('Forest'), 3);
+  const p0 = MT.Rules.pt(s, s.cards[c0]);
+  if (p0.p !== 2 || p0.t !== 2) return `niveau 0 : ${p0.p}/${p0.t} (2/2 attendu)`;
+  const acts = MT.Rules.info(s.db, s.cards[c0]).acts || [];
+  const idx = acts.findIndex((a) => a.levelUp);
+  if (idx < 0) return 'capacité « Level up » absente (' + acts.map((a) => a.cost).join(' | ') + ')';
+  H.act(s, 'A', { type: 'activate', id: c0, idx });
+  const c = s.cards[c0];
+  if ((c.counters || {}).level !== 1) return 'marqueur niveau = ' + JSON.stringify(c.counters);
+  const p1 = MT.Rules.pt(s, c);
+  if (p1.p !== 4 || p1.t !== 4) return `niveau 1-3 : ${p1.p}/${p1.t} (4/4 attendu)`;
+  c.counters.level = 4;
+  const p4 = MT.Rules.pt(s, c);
+  if (p4.p !== 6 || p4.t !== 6) return `niveau 4+ : ${p4.p}/${p4.t} (6/6 attendu)`;
+  if (!MT.Rules.kwOf(s, c).trample) return 'niveau 4+ : piétinement absent';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);

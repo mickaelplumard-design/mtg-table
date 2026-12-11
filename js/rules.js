@@ -802,11 +802,17 @@
       const zkw = (p) => p.Mode === 'Continuous' && p.AddKeyword && only(p, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Condition', 'EffectZone', 'Description', 'CheckSVar', 'SVarCompare', '__desc']) && /^(Hand|Graveyard|Exile|Stack)$/.test(p.AffectedZone || '')
         && fgKnown(String(p.Affected || '').replace(/\+wasCastFrom(Hand|Exile|Graveyard)/g, '')) && /^(PlayerTurn)?$/.test(p.Condition || '') && /^(Battlefield)?$/.test(p.EffectZone || '') && cmp2(p.SVarCompare) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar))
         && String(p.AddKeyword).split(' & ').every((k) => zkwTxt(k));
-      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : tyOk(p) ? 'fgty' : cda(p) ? 'fgcda' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : null);
+      // Levelers (702.87) : « SetPower/SetToughness » conditionnés par des marqueurs LEVEL (IsPresent$ …+counters_GEa_LEVEL)
+      const lvl = (p) => p.Mode === 'Continuous' && (p.SetPower || p.SetToughness) && p.IsPresent
+        && only(p, ['Mode', 'Affected', 'AffectedDefined', 'SetPower', 'SetToughness', 'AddKeyword', 'IsPresent', 'PresentCompare', 'Description', 'EffectZone'])
+        && /^(Card\.Self|Self)$/i.test(String(p.Affected || 'Self')) && (p.PresentCompare == null || p.PresentCompare === 'EQ1')
+        && /counters_GE\d+_LEVEL/i.test(String(p.IsPresent)) && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v)) && kwOk(p.AddKeyword);
+      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : null);
       const mk = mineD.length && mine.length && mine.concat(mineD).every(kind) ? mine.concat(mineD) : mine;
       if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { const sc0 = kind(p); const scopes = sc0 && sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0];
           for (const sco of scopes) out.statics.push({ scope: sco, fg: p, sc, p: 0, t: 0, kw: sc0 === 'fgrmkw' ? String(p.RemoveKeyword).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()) : [] });
-          if (sc0 === 'fgty' && (p.AddPower || p.AddToughness)) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: [] }); } continue; }
+          if (sc0 === 'fgty' && (p.AddPower || p.AddToughness)) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: [] });
+          if (sc0 === 'fglvl' && p.AddKeyword) out.statics.push({ scope: 'fglvlkw', fg: p, sc, p: 0, t: 0, kw: String(p.AddKeyword).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()) }); } continue; }
       if (orc) continue;
       // « Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color." » (Goldspan Dragon)
       const sacMana = (p) => { if (!(p.Mode === 'Continuous' && p.AddAbility && only(p, ['Mode', 'Affected', 'AddAbility', 'Description', 'EffectZone']) && safe(p.Affected) && (p.EffectZone == null || p.EffectZone === 'Battlefield'))) return null;
@@ -1049,6 +1055,20 @@
     if (/Once$|^(ChangesZoneAll|MilledAll|DiscardedAll|LifeLostAll|DamageAll|ExcessDamageAll)$/.test(p.Mode)) { const k = 'e|' + t.text; if (c.fgOnce[k] === (s.fgEvt || 0)) return false; c.fgOnce[k] = s.fgEvt || 0; }
     return true;
   }
+  // Levelers (702.87) : « LEVEL a-b » / « LEVEL a+ » et la ligne « N/N … » qui suit sont structurelles —
+  // le P/T et les capacités de chaque palier viennent des statiques Forge (IsPresent$ …+counters_GEa_LEVEL).
+  function levelerText(t) {
+    const L = String(t).split('\n'), out = [];
+    for (let i = 0; i < L.length; i++) {
+      const hd = L[i].match(/^\s*(LEVEL\s+\d+(?:\s*[-–]\s*\d+)?\+?)\s*\.?\s*$/i);
+      if (hd) { const nx = L[i + 1];
+        // « LEVEL 1-3 » + « 4/4 » → « LEVEL 1-3 4/4 » : c'est la Description des statiques Forge par palier
+        if (nx && /^\s*(?:\*|\d+)\s*\/\s*(?:\*|\d+)\b/.test(nx)) { out.push(hd[1].replace(/\s+/g, ' ') + ' ' + nx.trim()); i++; }
+        continue; }
+      out.push(L[i]);
+    }
+    return out.join('\n');
+  }
   function parseActs(text) {
     const out = [];
     for (const line of lines2(text)) {
@@ -1058,6 +1078,8 @@
       if (rc) { out.push({ cost: rc[1], effect: 'Attach CARDNAME to target creature you control.', equip: true, sorcery: true, tap: false, mana: false }, { cost: rc[1], effect: 'Unattach CARDNAME.', sorcery: true, tap: false, mana: false }); continue; }
       const tf = line.match(/^Transfigure ((?:\{[^}]+\})+)/); // 702.71
       if (tf) { out.push({ cost: tf[1] + ', Sacrifice CARDNAME', effect: 'Search your library for a creature card with the same mana value as CARDNAME, put it onto the battlefield, then shuffle.', sorcery: true, tap: false, mana: false, sacSelf: true, payLife: 0 }); continue; }
+      const lu = line.match(/^Level up ((?:\{[^}]+\})+)/i); // 702.87 : « Level up {2}{G} » (niveau = marqueur)
+      if (lu) { out.push({ cost: lu[1], effect: '', levelUp: true, sorcery: true, tap: false, mana: false, payLife: 0 }); continue; }
       const ol = line.match(/^Outlast (\{[^}]+\}(?:\{[^}]+\})*)/i); // 702.107
       if (ol) { out.push({ cost: ol[1] + ', {T}', effect: 'Put a +1/+1 counter on CARDNAME.', sorcery: true, tap: true, mana: false, payLife: 0 }); continue; }
       const m = line.match(/^([^:"]{1,90}):\s*([\s\S]+)$/);
@@ -1491,6 +1513,7 @@
     if (dt) { if (c.txtKey) f.text = dt.text; else f.text = repWords(f.text, c.txtRep); if (c.txtRep && c.txtRep.length) f.type = repWords(f.type, c.txtRep); }
     if (c.grantTxt && c.grantTxt.length) f.text = String(f.text || '') + '\n' + c.grantTxt.join('\n'); // capacités octroyées (« has "…" »)
     if (c.grantTmp && c.grantTmp.length) f.text = String(f.text || '') + '\n' + c.grantTmp.join('\n'); // octroi temporaire (jusqu'à la fin du tour)
+    if (/\bLevel up\b/.test(String(f.text || ''))) f.text = levelerText(f.text); // lignes « LEVEL a-b » + « N/N » : structurelles
     if (c.nonLeg) f.type = String(f.type || '').replace(/\bLegendary\s+/g, '');
     if (c.notCre) f.type = String(f.type || '').replace(/\s*\bCreature\b/, '').replace(/\s+—.*$/, ''); // Enduring revenu : enchantement non-créature // copie « sauf qu'elle n'est pas légendaire » (Spark Double…)
     if (c.ringB && !/\bLegendary\b/.test(f.type)) f.type = 'Legendary ' + f.type; // porteur de l'Anneau
@@ -1665,6 +1688,11 @@
           } finally { FX_IN--; }
           continue;
         }
+        if (st.scope === 'fglvlkw') { // palier de leveler : mot-clé conditionné par les marqueurs LEVEL
+          if (FX_IN) continue; FX_IN++;
+          try { if (o.id === c.id && fgValid(s, c, st.fg.IsPresent, { card: c })) for (const k of st.kw) r.kw[k] = true; } finally { FX_IN--; }
+          continue;
+        }
         if (st.scope === 'fgrmkw') { // « Creatures your opponents control lose infect » (Melira)
           try { if (fgValid(s, o, st.fg.Affected, { card: c }) && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) for (const k of st.kw) delete r.kw[k]; } catch (e) {}
           continue;
@@ -1759,8 +1787,13 @@
         const a = (v) => fgAmount(s, { ctrl: c.ctrl }, st.sc, v, { me: c, src: c, lki: [] }); r = r || {};
         if (st.fg.SetPower) r.p = a(st.fg.SetPower); if (st.fg.SetToughness) r.t = a(st.fg.SetToughness);
       }
-      if (zoneOf(s, c.id) === 'battlefield') for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgcda' && st.fg.CharacteristicDefining !== 'True' && fgValid(s, o, st.fg.Affected, { card: c })) {
-        r = r || {}; if (st.fg.SetPower) r.p = +st.fg.SetPower; if (st.fg.SetToughness) r.t = +st.fg.SetToughness;
+      if (zoneOf(s, c.id) === 'battlefield') for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
+        if (st.scope === 'fglvl' && o.id === c.id && fgValid(s, o, st.fg.IsPresent, { card: c })) { // palier de leveler
+          r = r || {}; if (st.fg.SetPower) r.p = +st.fg.SetPower; if (st.fg.SetToughness) r.t = +st.fg.SetToughness; continue;
+        }
+        if (st.scope === 'fgcda' && st.fg.CharacteristicDefining !== 'True' && fgValid(s, o, st.fg.Affected, { card: c })) {
+          r = r || {}; if (st.fg.SetPower) r.p = +st.fg.SetPower; if (st.fg.SetToughness) r.t = +st.fg.SetToughness;
+        }
       }
     } finally { FX_IN--; }
     return r;
@@ -12603,6 +12636,13 @@
           tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id) };
         if (chk.plan) paid = execPay(s, pid, chk.plan);
         if (ab.tap) tapSet(s, c, true);
+        if (ab.levelUp) { // 702.87 : un marqueur « niveau » ; P/T et capacités par palier via les statiques Forge
+          c.counters = c.counters || {}; c.counters.level = (c.counters.level || 0) + 1;
+          fire(s, 'F:CounterAdded', { card: c, ctr: 'level', dmg: 1 });
+          L(s, pid, `§0 passe au niveau ${c.counters.level}.`, [c.key], 'sys');
+          if (s.prio) startPrio(s, pid);
+          return true;
+        }
         { const cc1 = ctrCostOf(ab.cost); // coût en marqueurs : on les retire vraiment
           if (cc1) { const cur1 = (c.counters || {})[cc1.k] || 0; const rm1 = Math.min(cur1, cc1.n);
             if (rm1) { c.counters[cc1.k] = cur1 - rm1; if (!c.counters[cc1.k]) delete c.counters[cc1.k];
@@ -12975,7 +13015,7 @@
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;
-      if (/^[^:"]{1,90}:/.test(l) || Object.keys(parseKw(l)).length || parseStatics(l).length || parseRuleMods(l).length || /^\(.*\)$/.test(l) || /^Equip\b/i.test(l)) continue;
+      if (/^[^:"]{1,90}:/.test(l) || Object.keys(parseKw(l)).length || parseStatics(l).length || parseRuleMods(l).length || /^\(.*\)$/.test(l) || /^(Equip|Level up)\b/i.test(l) || /^LEVEL \d+(?:\s*[-–]\s*\d+)?\+? [*\d]+\/[*\d]+/i.test(l)) continue;
       out.other.push(l);
     }
     if (fgScripted) { out.manual.length = 0; out.trigUnknown.length = 0; out.other.length = 0; } // script complet : rien à signaler
