@@ -5997,6 +5997,10 @@
   function applyEffects(s, it, text, src) {
     { const hm = !it.dry && String(text || '').trim().match(HELM_RE); if (hm) return helmRun(s, it, src); } // Helm of Obedience
     const ctrl = it.ctrl;
+    // « if tribute wasn't paid, … » : condition lue avant tout ; la clause disparaît si le tribute a été payé
+    { const mt2 = String(text || '').trim().match(/^if tribute wasn't paid,\s*([\s\S]+)$/i);
+      if (mt2) { const me0 = (src && (s.cards[src.id] || src)) || (it.srcId ? s.cards[it.srcId] : null);
+        if (!it.dry && me0 && me0.tribute) return; text = mt2[1]; } }
     const opps = living(s).filter((q) => q !== ctrl);
     let ti = 0;
     const nextT = () => it.targets[ti++];
@@ -7864,6 +7868,10 @@
       [/^it (?:gains ([a-z ,]+?)|gets ([+-]\d+)\/([+-]\d+)) until end of turn$/, (m) => {
         const c = itCard(); if (!c) return false;
         if (m[1]) grantKw(c, m[1]); else c.mods = (c.mods || []).concat({ p: +m[2], t: +m[3] });
+      }],
+      [/^it gets ([+-]\d+)\/([+-]\d+) and gains ([a-z ,]+?) until end of turn$/, (m) => { // Tribute : « it gets +1/+1 and gains haste until end of turn »
+        const c = itCard() || src || (it.srcId ? s.cards[it.srcId] : null); if (!c) return false;
+        c.mods = (c.mods || []).concat({ p: +m[1], t: +m[2] }); grantKw(c, m[3]);
       }],
       [/^(?:it|CARDNAME) deals NW damage to (?:any target|target (?:creature|player|opponent|planeswalker)(?: or (?:creature|player|planeswalker))*)$/, (m) => {
         const c = itCard() || src; const t = nextT(); if (!t) return false; dealDamage(s, c, ctrl, t, N(m[1], it));
@@ -9936,6 +9944,7 @@
     enterTappedUnless(s, c, i);
     const ec = i.text.match(/CARDNAME enters(?: the battlefield)? with (a|an|one|two|three|four|five|six|X|\d+) ([+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it\.?$/im); // « a shield counter », « X charge counters »
     if (ec) { const ck = /^[+-]1\/[+-]1$/.test(ec[2]) ? ec[2] : String(ec[2]).trim().toLowerCase(); addCtr(s, c, ck, N(ec[1], { x: from === 'stack' ? c.castX || 0 : 0 })); }
+    { const tr = i.text.match(/^Tribute (\d+)(?: \(|$)/m); if (tr && from === 'stack') { c.tributeN = +tr[1]; const opp = s.order.find((p) => p !== c.ctrl && s.players[p]); if (opp) addAsk(s, opp, `Tribute : mettre ${c.tributeN} marqueur(s) +1/+1 sur ${St().cardName(s, c)} ?`, { op: 'tribute', id: c.id, n: c.tributeN }, c.key); } } // Tribute N
     { const km2 = String((s.db[c.key] || {}).forge || '').match(/^K:etbCounter:([A-Z0-9]+):(\d+)$/m); if (km2 && from === 'stack') addCtr(s, c, FG_CTR[km2[1]] || String(km2[1]).toLowerCase(), +km2[2]); } // « K:etbCounter:SHIELD:1 »
     // Multikicker : « enters with a charge counter on it for each time it was kicked » (Everflowing Chalice)
     { const km = i.text.match(/CARDNAME enters(?: the battlefield)? with an? ([a-z+\/1-]+) counter on it for each time it was kicked/i); if (km && c.kickN && from === 'stack') addCtr(s, c, km[1], c.kickN); }
@@ -11120,6 +11129,12 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    if (ch.op && ch.op.op === 'tribute') { // Tribute N : un adversaire choisit de mettre les marqueurs
+      const cc = s.cards[ch.op.id];
+      if (cc && yes) { addCtr(s, cc, '+1/+1', ch.op.n || 1); cc.tribute = true; L(s, ch.pid, `Tribute payé : ${ch.op.n || 1} marqueur(s) +1/+1 sur §0.`, [cc.key], 'sys'); }
+      else if (cc) L(s, ch.pid, `Tribute non payé.`, [cc.key], 'sys');
+      return true;
+    }
     if (ch.op && ch.op.op === 'unleash') { // 702.142 : marqueur +1/+1 facultatif à l'arrivée
       const cc = s.cards[ch.op.id];
       if (yes && cc && zoneOf(s, cc.id) === 'battlefield') { addCtr(s, cc, '+1/+1', 1); L(s, ch.pid, `§0 arrive avec un marqueur +1/+1 (agression) : il ne peut pas bloquer.`, [cc.key], 'sys'); }
@@ -13196,7 +13211,7 @@
       if (lc) { out.manual.push(...left(null, '', dry(lc[1])).map((x) => '[niveau] ' + x)); continue; }
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2) && !trigNorm.has(nrmT(l2)) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
-      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^Double team(?: \(|$)|^A deck can have any number of cards named/i.test(l)) continue;
+      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^Double team(?: \(|$)|^Tribute \d+(?: \(|$)|^A deck can have any number of cards named/i.test(l)) continue;
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;

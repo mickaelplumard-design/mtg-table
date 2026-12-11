@@ -8806,6 +8806,37 @@ t('Licides : créature → aura attachée, puis retour payé', () => {
   return true;
 });
 
+t('Tribute N : marqueurs si l’adversaire paie, effet conditionnel sinon', () => {
+  const db2 = Object.assign({}, db, {
+    trib: { key: 'trib', name: 'Test Tribute', type: 'Creature — Beast', cost: '{3}{G}', cmc: 4, power: '3', toughness: '3',
+      text: 'Tribute 2 (As this creature enters, an opponent of your choice may put two +1/+1 counters on it.)\nWhen this creature enters, if tribute wasn\'t paid, it gets +1/+1 and gains haste until end of turn.' },
+  });
+  const setup = () => {
+    const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+    st.stack = st.stack || []; st.choices = st.choices || [];
+    const id = H.add(st, 'A', 'trib', 'hand');
+    MT.Rules.onMove(st, st.cards[id], 'stack', 'battlefield');
+    return { st, id, ch: (st.choices || []).find((x) => x.op && x.op.op === 'tribute') };
+  };
+  // A) l'adversaire paie : deux marqueurs, aucun bonus conditionnel
+  const A = setup();
+  if (!A.ch) return 'aucune question de tribute posée';
+  if (A.ch.pid !== 'B') return 'la question n’est pas posée à un adversaire';
+  MT.Rules.action(A.st, 'B', { type: 'choose', cid: A.ch.cid, answer: true });
+  H.resolve(A.st); MT.Rules.sba(A.st);
+  if (!A.st.cards[A.id].tribute) return 'le tribute payé n’est pas mémorisé';
+  const pa = MT.Rules.pt(A.st, A.st.cards[A.id]);
+  if (pa.p !== 5 || pa.t !== 5) return 'les marqueurs du tribute ne sont pas posés (P/T=' + pa.p + '/' + pa.t + ')';
+  // B) refus : aucun marqueur, mais l'effet conditionnel s'applique
+  const B = setup();
+  MT.Rules.action(B.st, 'B', { type: 'choose', cid: B.ch.cid, answer: false });
+  H.resolve(B.st); MT.Rules.sba(B.st);
+  if (B.st.cards[B.id].tribute) return 'le refus du tribute n’est pas pris en compte';
+  const pb = MT.Rules.pt(B.st, B.st.cards[B.id]);
+  if (pb.p !== 4 || pb.t !== 4) return 'l’effet conditionnel ne s’applique pas faute de tribute (P/T=' + pb.p + '/' + pb.t + ')';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
