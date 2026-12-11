@@ -18,11 +18,11 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 446 cartes automatisées sur 34 480** (82,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 447 cartes automatisées sur 34 480** (82,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 804 cartes automatisées sur 11 368** soit **86,3 %**, et **94,8 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 557 cartes bloquées, 7 sans fiche.
+  **9 805 cartes automatisées sur 11 368** soit **86,3 %**, et **94,9 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 556 cartes bloquées, 7 sans fiche.
 
 **Plafond assumé** : l'objectif n'est pas « 100 % comme Forge » — Forge y arrive avec un script Java écrit à la main
 par carte, ce qui demanderait des milliers de lots supplémentaires. L'objectif est de couvrir **les cartes qui sont
@@ -805,6 +805,7 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **« … doesn't untap … for as long as CARDNAME remains tapped »** (Amber Prison, Ashnod's Battle Gear…) : la créature verrouillée reste engagée à l'étape de dégagement tant que la source est engagée sur le champ de bataille, et se dégage d'elle-même dès qu'elle se dégage ou quitte le jeu.
 - **Mots-clés à marqueurs** — Soif de sang (Bloodthirst N), Agression (Unleash) et Renommée (Renown N) sont réellement appliqués : marqueurs à l'arrivée si un adversaire a été blessé ce tour, arrivée facultative avec un marqueur +1/+1 qui interdit de bloquer, et marqueurs au premier combat seulement.
 - **Pour Mirrodin !** (Barbed Batterfist, Bladehold Cleaver…) : l'équipement crée bien un jeton **Rebelle 2/2 rouge** à l'arrivée puis s'y attache (le mot-clé passait déjà par `kwRules` ; c'est le test qui ne résolvait pas la pile).
+- **Veyran, Voice of Duality** (23 decks) : « si lancer ou copier un éphémère/rituel fait déclencher une capacité d'un permanent que tu contrôles, cette capacité se déclenche une fois de plus » touche la boucle de déclencheurs elle-même. Le doublement est appliqué au moment de la collecte des déclencheurs, **uniquement** sur les événements de lancement/copie et **uniquement** pour un éphémère ou un rituel — un sort de créature ne double rien, et les déclencheurs d'entretien ou de terrain sont hors de portée. Testé en trois temps : avec Veyran un éphémère donne +2 PV, sans Veyran +1, et avec Veyran une créature donne +1.
 - **Goreclaw, Terror of Qal Sisma** (25 decks) : « Creature spells you cast with power 4 or greater cost {2} less to cast » demandait une réduction **filtrée sur une caractéristique**, ce que le moteur ne savait pas faire (il ne gérait que des réductions par type, couleur ou cible). Un réducteur `costLessPower` compare maintenant la **force réelle** du sort au seuil. Testé de bout en bout par un vrai lancement : avec trois terrains seulement, une 4/4 à `{4}{G}` passe **avec** Goreclaw, échoue **sans**, et une 2/2 à `{4}{G}` échoue **avec** — la réduction ne fuit pas vers les petites créatures.
 - **Mechanized Production** (21 decks) : deux manques d'un coup — le jeton copie ne visait que « enchanted **creature** », jamais « enchanted artifact » (l'aura savait pourtant retrouver son hôte), et la condition de victoire « huit artefacts de même nom » n'existait pas. Les deux sont en place. Testé : un jeton copie apparaît à l'entretien, et la victoire est déclarée dès huit artefacts identiques.
 - **Thousand-Year Storm** (22 decks) : « copie-le pour chaque autre éphémère ou rituel lancé avant lui ce tour-ci » n'avait aucun compteur. Un compteur **par joueur et par tour** des éphémères/rituels lancés est tenu au lancement, et la copie (une par sort précédent) est créée sur la pile par `copySpell`. Testé : premier éphémère → aucune copie, second éphémère → une copie sur la pile.

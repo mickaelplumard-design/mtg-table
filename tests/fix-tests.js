@@ -8922,6 +8922,36 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Veyran : un déclencheur causé par un éphémère se déclenche deux fois', () => {
+  const db2 = Object.assign({}, db, {
+    vey: { key: 'vey', name: 'Test Veyran', type: 'Legendary Creature — Human Wizard', cost: '{1}{U}{R}', cmc: 3, power: '2', toughness: '2',
+      text: 'Magecraft — Whenever you cast or copy an instant or sorcery spell, Test Veyran gets +1/+1 until end of turn.\nIf you casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.' },
+    mage: { key: 'mage', name: 'Test Magecraft', type: 'Enchantment', cost: '{1}{U}', cmc: 2, text: 'Whenever you cast a spell, you gain 1 life.' },
+    sorts: { key: 'sorts', name: 'Test Éclair', type: 'Instant', cost: '{R}', cmc: 1, text: 'Test Éclair deals 3 damage to any target.' },
+    bete: { key: 'bete', name: 'Test Bête', type: 'Creature — Souris', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+  });
+  const essai = (avecVeyran, carte) => {
+    const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 2, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+    st.stack = st.stack || []; st.choices = [];
+    st.players.A.zones.hand = []; st.players.A.zones.battlefield = [];
+    if (avecVeyran) H.add(st, 'A', 'vey', 'battlefield');
+    H.add(st, 'A', 'mage', 'battlefield');
+    MT.Rules.sba(st);
+    const id = H.add(st, 'A', carte, 'hand');
+    const av = st.players.A.life;
+    H.act(st, 'A', { type: 'cast', id, free: true });
+    H.resolve(st);
+    return st.players.A.life - av;
+  };
+  const avecInst = essai(true, 'sorts');
+  const sansInst = essai(false, 'sorts');
+  const avecBete = essai(true, 'bete');
+  if (avecInst !== 2) return 'avec Veyran, un éphémère ne donne que +' + avecInst + ' PV au lieu de +2 (doublement absent)';
+  if (sansInst !== 1) return 'sans Veyran, un éphémère donne +' + sansInst + ' PV au lieu de +1';
+  if (avecBete !== 1) return 'avec Veyran, un sort de créature a été doublé (+' + avecBete + ' PV) alors qu’il ne devrait pas';
+  return true;
+});
+
 t('Goreclaw : les sorts de créature de force 4+ coûtent {2} de moins', () => {
   const db2 = Object.assign({}, db, {
     gore: { key: 'gore', name: 'Test Goreclaw', type: 'Legendary Creature — Bear', cost: '{3}{G}', cmc: 4, power: '4', toughness: '4',

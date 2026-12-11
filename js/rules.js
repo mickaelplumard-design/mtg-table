@@ -1469,6 +1469,8 @@
       // « As CARDNAME enters, choose artifact, creature, enchantment, instant, or sorcery » (Cloud Key) : choix posé à l'arrivée
       if (/^as CARDNAME enters(?: the battlefield)?, choose (?:[A-Z][a-z]+,\s*)+[A-Z][a-z]+(?:,? or [A-Z][a-z]+)?\.?$/i.test(l)) out.push({ k: 'noop' });
       if (/^Start your engines!?/i.test(l)) out.push({ k: 'noop' }); // vitesse gérée par la statique (ligne 7853)
+      // Veyran, Voice of Duality : le doublement des déclencheurs causés par un éphémère/rituel est appliqué dans fire()
+      if (/^if (?:you )?casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger,? that ability triggers an additional time/i.test(l)) out.push({ k: 'noop' });
       if (/^Devoid(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // 702.114 : la carte est incolore (aucun effet à exécuter)
       if (/^Storied(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // la « histoire durable » est accordée par le test ci-dessous
       if (/^Ravenous \(/i.test(l)) out.push({ k: 'noop' }); // marqueurs et pioche appliqués à l'arrivée
@@ -9930,6 +9932,18 @@
       }
     }
     found.sort((a, b) => apnapIndex(s, a.c.ctrl) - apnapIndex(s, b.c.ctrl));
+    // Veyran, Voice of Duality : un déclencheur causé par le lancement ou la copie d'un éphémère/rituel se déclenche
+    // une fois de plus. On duplique l'entrée AVANT la résolution (slice, pas de récursion) et seulement pour les
+    // contrôleurs qui possèdent la carte — les déclencheurs de terrain, d'entretien, etc. ne sont pas touchés.
+    if (/^(cast|copy|F:SpellCast|F:SpellCopy|F:SpellCastOrCopy|F:SpellAbilityCast)$/.test(ev)) {
+      const sp = ctx.card || (ctx.item && ctx.item.cardId ? s.cards[ctx.item.cardId] : null);
+      const spt = String((sp && info(s.db, sp).type) || ctx.type || '');
+      if (/\b(Instant|Sorcery)\b/.test(spt)) {
+        const dbl = {};
+        for (const o of bfCards(s)) if (/if (?:you )?casting or copying an instant or sorcery spell causes a triggered ability of a permanent you control to trigger,? that ability triggers an additional time/i.test(info(s.db, o).text || '')) dbl[o.ctrl] = 1;
+        if (Object.keys(dbl).length) for (const e of found.slice()) if (dbl[e.c.ctrl] && !e.once) found.push(e);
+      }
+    }
     const byCtrl = {};
     for (const { c, t, once } of found) {
       const nT = countTargets(t.eff);
