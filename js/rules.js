@@ -9226,6 +9226,28 @@
         addMana(s, ctrl, [m[2].slice(1, -1)], null, itCard());
         L(s, ctrl, `§0 est bien ${m[1]} : ajout de ${m[2]}.`, [c.key]);
       }],
+      // « Each opponent chooses a permanent they control of each permanent type and sacrifices the rest »
+      // (Liliana, Dreadhorde General, capacité ultime)
+      [/^each opponent chooses a permanent they control of each permanent type and sacrifices the rest\.?$/i, () => {
+        const types = ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Land', 'Planeswalker'];
+        const list = opps.slice();
+        const stepT = (qi, ti) => {
+          if (qi >= list.length) return;
+          if (ti >= types.length) return stepT(qi + 1, 0);
+          const q = list[qi], ty = types[ti];
+          const cands = bfCards(s).filter((o) => o.ctrl === q && isType(s.db, o, ty));
+          if (cands.length < 2) return stepT(qi, ti + 1);
+          askPick(s, q, `${ty} à garder (le reste est sacrifié)`, (o) => o.ctrl === q && isType(s.db, o, ty), (keep) => {
+            for (const o of bfCards(s).filter((x) => x.ctrl === q && isType(s.db, x, ty) && x.id !== keep)) {
+              St().moveCard(s, q, o.id, { zone: 'graveyard' }, true);
+              L(s, q, `${pn(s, q)} sacrifie §0 (un seul ${ty} conservé).`, [o.key]);
+              fire(s, 'F:Sacrificed', { pid: q, card: o });
+            }
+            stepT(qi, ti + 1);
+          });
+        };
+        stepT(0, 0);
+      }],
       // « each opponent sacrifices a creature or planeswalker with the greatest mana value among … » (Soul Shatter)
       [/^each opponent sacrifices a creature or planeswalker with the greatest mana value among creatures and planeswalkers they control$/, () => {
         for (const q of opps) {

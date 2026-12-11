@@ -8922,6 +8922,27 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Liliana, Dreadhorde General : chaque adversaire garde un permanent par type et sacrifie le reste', () => {
+  const st = H.game(db); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = [];
+  const b1 = H.add(st, 'B', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(st, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(st, 'B', k('Forest'), 'battlefield'); // un seul terrain : ne doit jamais être sacrifié
+  MT.Rules.sba(st);
+  MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', key: k('Grizzly Bears'), targets: [] },
+    'Each opponent chooses a permanent they control of each permanent type and sacrifices the rest.', null);
+  const ch = (st.choices || []).filter((c) => c.pid === 'B');
+  if (!ch.length) return 'aucune question posée à l’adversaire pour choisir le permanent à garder';
+  // réponse : B garde b1
+  MT.Rules.action(st, 'B', { type: 'choose', cid: ch[0].cid, id: b1 });
+  const gy = st.players.B.zones.graveyard;
+  if (!gy.includes(b2)) return 'la créature non conservée n’a pas été sacrifiée';
+  if (gy.includes(b1)) return 'la créature conservée a été sacrifiée elle aussi';
+  if (!st.players.B.zones.battlefield.some((x) => st.cards[x] && st.cards[x].key === k('Forest'))) return 'le terrain unique a été sacrifié à tort';
+  if (gy.length !== 1) return gy.length + ' carte(s) au cimetière au lieu d’une seule';
+  return true;
+});
+
 t('Portal to Phyrexia : la créature revient avec le type Phyrexian en plus', () => {
   const st = H.game(db); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'upkeep' }; st.prio = { pid: 'A', passed: [] };
   st.stack = st.stack || []; st.choices = [];

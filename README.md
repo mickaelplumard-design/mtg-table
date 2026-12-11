@@ -18,11 +18,11 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 441 cartes automatisées sur 34 480** (82,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 442 cartes automatisées sur 34 480** (82,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 799 cartes automatisées sur 11 368** soit **86,3 %**, et **94,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 562 cartes bloquées, 7 sans fiche.
+  **9 800 cartes automatisées sur 11 368** soit **86,3 %**, et **94,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 561 cartes bloquées, 7 sans fiche.
 
 **Plafond assumé** : l'objectif n'est pas « 100 % comme Forge » — Forge y arrive avec un script Java écrit à la main
 par carte, ce qui demanderait des milliers de lots supplémentaires. L'objectif est de couvrir **les cartes qui sont
@@ -805,6 +805,7 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **« … doesn't untap … for as long as CARDNAME remains tapped »** (Amber Prison, Ashnod's Battle Gear…) : la créature verrouillée reste engagée à l'étape de dégagement tant que la source est engagée sur le champ de bataille, et se dégage d'elle-même dès qu'elle se dégage ou quitte le jeu.
 - **Mots-clés à marqueurs** — Soif de sang (Bloodthirst N), Agression (Unleash) et Renommée (Renown N) sont réellement appliqués : marqueurs à l'arrivée si un adversaire a été blessé ce tour, arrivée facultative avec un marqueur +1/+1 qui interdit de bloquer, et marqueurs au premier combat seulement.
 - **Pour Mirrodin !** (Barbed Batterfist, Bladehold Cleaver…) : l'équipement crée bien un jeton **Rebelle 2/2 rouge** à l'arrivée puis s'y attache (le mot-clé passait déjà par `kwRules` ; c'est le test qui ne résolvait pas la pile).
+- **Liliana, Dreadhorde General** (23 decks) : l'ultime « chaque adversaire choisit un permanent de chaque type qu'il contrôle et sacrifie le reste » n'existait pas. Chaque adversaire est maintenant **interrogé type par type** (il garde le permanent de son choix), et tout le reste part au cimetière ; un type dont il ne contrôle qu'un seul permanent n'est jamais touché. Testé : deux créatures → une question, la non conservée au cimetière, la conservée intacte, le terrain unique épargné.
 - **Portal to Phyrexia** (23 decks) et **Terror of Towashi** : la phrase « It's a Phyrexian in addition to its other types » qui suit une carte revenue du cimetière n'était pas appliquée. Le type est maintenant ajouté par le canal `tyMod` (sans toucher aux types d'origine), et le passage par script Forge (`StaticEffect$ Animate` → `SVar:AddType`) est câblé au même endroit que les autres retours de zone. Testé : type ajouté, types d'origine conservés.
 - **Apex Devastator** (23 decks) : « Cascade, cascade, cascade, cascade » ne donnait **qu'une seule** cascade — le motif de mot-clé poussait une instance par ligne, quelle que soit la répétition. Le nombre d'occurrences est maintenant lu sur la ligne (avant le texte de rappel entre parenthèses), donc 4 instances pour Apex Devastator et 1 seule pour un cascade classique.
 - **Spelunking** (24 decks) : « When this enchantment enters, draw a card, then you may put a land card from your hand onto the battlefield. If you put a Cave onto the battlefield this way, you gain 4 life. » Le moteur découpait la phrase et n'exécutait que la pioche : la pose du terrain depuis la main et le bonus conditionnel « caverne » sont maintenant traités en bloc. Testé : une caverne en main → terrain posé + 4 PV, un terrain ordinaire → posé sans gain de vie.
