@@ -764,11 +764,20 @@
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
         InfectDamage: { CheckSVar: /./, SVarCompare: /^(GE|LE|EQ|GT|LT|NE)-?\d+$/ },
         CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(\d+|X)$/ }, ManaConvert: { ManaConversion: /^AnyType->AnyColor$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ } };
-      const simple = (p) => SIMPLE[p.Mode] && only(p, ['Mode', ...SIMPLE[p.Mode].split('|'), ...Object.keys(SIMPLE_X[p.Mode] || {}), 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary'])
-        && Object.entries(SIMPLE_X[p.Mode] || {}).every(([k, re]) => p[k] == null || re.test(p[k])) && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar))
-        && SIMPLE[p.Mode].split('|').every((k) => p[k] == null || fgKnown(p[k])) && safe(p.IsPresent) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
-        && /^(You|Player)?$/.test(p.Caster || '') && /^(Spell|Activated|Activated\.!ManaAbility|Triggered)?$/.test(p.ValidSA || '') && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
-        && /^(Player|Opponent|You)?$/.test(p.Activator || '') && /^(Battlefield)?$/.test(p.AffectedZone || '') && (p.Mode !== 'CantAttackUnless' || p.Cost !== 'X' || fgAmountOk(sc, 'X'));
+      // Un Mode peut en regrouper plusieurs (« CantAttack,CantBlock », Pacifism) : chaque partie doit être
+      // simple et partager les mêmes paramètres ; la statique est ensuite enregistrée sous chaque mode.
+      const fgModes = (p) => { const q = String(p.Mode || '').split(',').map((x) => x.trim()).filter(Boolean); return q.length ? q : ['']; };
+      const simple = (p) => {
+        const modes = fgModes(p);
+        if (!modes.every((m) => SIMPLE[m])) return false;
+        const cles = [...new Set([].concat(...modes.map((m) => SIMPLE[m].split('|'))))];
+        const xs = Object.assign({}, ...modes.map((m) => SIMPLE_X[m] || {}));
+        return only(p, ['Mode', ...cles, ...Object.keys(xs), 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary'])
+          && Object.entries(xs).every(([k, re]) => p[k] == null || re.test(p[k])) && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar))
+          && cles.every((k) => p[k] == null || fgKnown(p[k])) && safe(p.IsPresent) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
+          && /^(You|Player)?$/.test(p.Caster || '') && /^(Spell|Activated|Activated\.!ManaAbility|Triggered)?$/.test(p.ValidSA || '') && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+          && /^(Player|Opponent|You)?$/.test(p.Activator || '') && /^(Battlefield)?$/.test(p.AffectedZone || '') && (!modes.includes('CantAttackUnless') || p.Cost !== 'X' || fgAmountOk(sc, 'X'));
+      };
       // « Creatures entering the battlefield or dying don't cause abilities to trigger » (Hushbringer, Elesh Norn) : lu par fire
       const disT = (p) => p.Mode === 'DisableTriggers' && only(p, ['Mode', 'ValidCause', 'ValidMode', 'Origin', 'Destination', 'ValidCard', 'Description', 'Secondary', 'EffectZone'])
         && p.ValidMode === 'ChangesZone,ChangesZoneAll' && fgKnown(p.ValidCause || 'Card') && (!p.ValidCard || fgKnown(p.ValidCard)) && /^(Battlefield|Graveyard)$/.test(p.Destination || '') && /^(Battlefield)?$/.test(p.Origin || '');
@@ -788,9 +797,11 @@
       const zkw = (p) => p.Mode === 'Continuous' && p.AddKeyword && only(p, ['Mode', 'Affected', 'AffectedZone', 'AddKeyword', 'Condition', 'EffectZone', 'Description', 'CheckSVar', 'SVarCompare', '__desc']) && /^(Hand|Graveyard|Exile|Stack)$/.test(p.AffectedZone || '')
         && fgKnown(String(p.Affected || '').replace(/\+wasCastFrom(Hand|Exile|Graveyard)/g, '')) && /^(PlayerTurn)?$/.test(p.Condition || '') && /^(Battlefield)?$/.test(p.EffectZone || '') && cmp2(p.SVarCompare) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar))
         && String(p.AddKeyword).split(' & ').every((k) => zkwTxt(k));
-      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : tyOk(p) ? 'fgty' : cda(p) ? 'fgcda' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + p.Mode : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : null);
+      const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : tyOk(p) ? 'fgty' : cda(p) ? 'fgcda' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : null);
       const mk = mineD.length && mine.length && mine.concat(mineD).every(kind) ? mine.concat(mineD) : mine;
-      if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { out.statics.push({ scope: kind(p), fg: p, sc, p: 0, t: 0, kw: kind(p) === 'fgrmkw' ? String(p.RemoveKeyword).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()) : [] }); if (kind(p) === 'fgty' && (p.AddPower || p.AddToughness)) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: [] }); } continue; }
+      if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { const sc0 = kind(p); const scopes = sc0 && sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0];
+          for (const sco of scopes) out.statics.push({ scope: sco, fg: p, sc, p: 0, t: 0, kw: sc0 === 'fgrmkw' ? String(p.RemoveKeyword).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()) : [] });
+          if (sc0 === 'fgty' && (p.AddPower || p.AddToughness)) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: [] }); } continue; }
       if (orc) continue;
       // « Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color." » (Goldspan Dragon)
       const sacMana = (p) => { if (!(p.Mode === 'Continuous' && p.AddAbility && only(p, ['Mode', 'Affected', 'AddAbility', 'Description', 'EffectZone']) && safe(p.Affected) && (p.EffectZone == null || p.EffectZone === 'Battlefield'))) return null;
@@ -4269,6 +4280,19 @@
   let FG_EFF_D = 0;
   // Paramètres de déclencheur d'un nœud DelayedTrigger
   const fgDelT = (p) => { const o = {}; for (const k of Object.keys(p)) if (FG_PARAMS.has(k) && k !== 'TriggerDescription') o[k] = p[k]; o.TriggerDescription = p.TriggerDescription || p.SpellDescription || ''; return o; };
+  // Coût Forge (« 1 U », « 2 B B », « R ») → notation du site (« {1}{U} ») ; null si ce n'est pas un coût mana
+  function fgMana(t) {
+    const parts = String(t == null ? '' : t).trim().split(/\s+/).filter(Boolean);
+    if (!parts.length || parts.length > 6) return null;
+    const out = [];
+    for (const x of parts) {
+      if (/^\d+$/.test(x)) { if (+x) out.push('{' + +x + '}'); }
+      else if (/^[WUBRGC]+$/.test(x)) out.push('{' + x + '}');
+      else return null;
+    }
+    return out.length ? out.join('') : null;
+  }
+
   function fgEff(sc, p) {
     const dur = p.Duration || ''; if (!(dur in FG_EDUR)) return 'durée ' + dur;
     if (p.RememberObjects && !String(p.RememberObjects).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.RememberObjects;
@@ -4365,7 +4389,7 @@
       if (api === 'TwoPiles') { if (p.Zone && p.Zone !== 'Battlefield') return 'tas ' + p.Zone; if (p.DefinedCards && !/^(Remembered|Top_\d+_OfLibrary)$/.test(p.DefinedCards)) return 'tas ' + p.DefinedCards; if (!/^(You|Opponent)?$/.test(p.Separator || '') || !/^(You)?$/.test(p.Chooser || '')) return 'tas: qui'; for (const x of [p.ChosenPile, p.UnchosenPile].filter(Boolean)) { if (!sc.svar[x]) return 'tas ' + x; const w = fgWhy(sc, x); if (w) return 'tas: ' + w; } }
       if (api === 'AlterAttribute' && !/^(Suspected|Solved|Prepared|Plotted|Harnessed)$/.test(p.Attributes || '')) return 'attribut ' + p.Attributes;
       if (api === 'Vote') for (const x of [...String(p.Choices || '').split(','), p.VoteSubAbility, p.VoteTiedAbility].map((y) => String(y || '').trim()).filter(Boolean)) { if (!sc.svar[x]) return 'vote ' + x; const w = fgWhy(sc, x); if (w) return 'vote: ' + w; }
-      if (p.UnlessCost != null && (p.UnlessSwitched || p.UnlessResolveSubs || !(/^PayLife<\d+>$/.test(p.UnlessCost) || /^Discard<\d+\/Card>$/.test(p.UnlessCost) || /^Sac<\d+\/[^>]+>$/.test(p.UnlessCost) || /^\d+$/.test(p.UnlessCost) || (/^[A-Z]\w*$/.test(p.UnlessCost) && fgAmountOk(sc, p.UnlessCost)))
+      if (p.UnlessCost != null && (p.UnlessSwitched || p.UnlessResolveSubs || !(/^PayLife<\d+>$/.test(p.UnlessCost) || /^Discard<\d+\/Card>$/.test(p.UnlessCost) || /^Sac<\d+\/[^>]+>$/.test(p.UnlessCost) || /^\d+$/.test(p.UnlessCost) || fgMana(p.UnlessCost) !== null || (/^[A-Z]\w*$/.test(p.UnlessCost) && fgAmountOk(sc, p.UnlessCost)))
         || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredAttackerController|Opponent|Player|Remembered|RememberedPlayer)$/.test(p.UnlessPayer)))) return 'à moins de ' + p.UnlessCost;
       // Sous-chaînes nommées (pile de pièce, déclencheur immédiat) : vérifiées comme le reste
       for (const k of ['WinSubAbility', 'LoseSubAbility', 'Execute']) if (p[k] != null && api !== 'DelayedTrigger') {
@@ -4707,7 +4731,7 @@
       // « … unless its controller pays {N} / 3 life » : le joueur choisit ; s'il paie, l'effet de ce nœud n'a pas lieu
       if (p.UnlessCost != null && ctx.unl !== name) {
         const lc = /^PayLife<(\d+)>$/.exec(p.UnlessCost); const dc = /^Discard<(\d+)\/Card>$/.exec(p.UnlessCost); const n = lc ? +lc[1] : dc ? +dc[1] : /^\d+$/.test(p.UnlessCost) ? +p.UnlessCost : fgAmount(s, it, sc, p.UnlessCost, ctx);
-        const payer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid; const cost = lc || dc ? null : '{' + n + '}';
+        const payer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid; const cost = lc || dc ? null : (fgMana(p.UnlessCost) || '{' + n + '}');
         if (payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : planPay(s, payer, cost, 0, 0).ok)) {
           addAsk(s, payer, `${dc ? 'Défausser ' + n + ' carte(s)' : 'Payer ' + (lc ? n + ' PV' : cost)} pour empêcher l’effet de ${St().cardName(s, me)} (« ${String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140)} ») ?`,
             { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: lc ? n : 0, disc: dc ? n : 0, payer, nT: p.ValidTgts ? 1 : 0 }, it.key);
@@ -12819,7 +12843,10 @@
     const left = (ref, desc, items) => (fgOk(ref) ? fgLeft(sc, ref, desc, items) : items);
     // Carte entièrement pilotée par son script Forge (tous ses déclencheurs et capacités acceptés) :
     // le texte Oracle n'est jamais lu, ses fragments ne sont donc pas des manques.
-    const fgDriven = sc && (i.trig.length + i.acts.length > 0
+    // … et ses statiques doivent être réellement produites par le moteur : sinon la carte « joue »
+    // sans appliquer une part de son texte (aura de contrôle, anthem…).
+    const fgStatOk = !sc || (sc.stat || []).every((st) => !!st.Mode && (i.statics || []).some((x) => x.fg === st));
+    const fgDriven = sc && fgStatOk && (i.trig.length + i.acts.length > 0
       ? i.trig.every((t) => t.fgx && fgOk(t.fgx)) && i.acts.every((a) => a.fgx && fgOk(a.fgx))
       : !!(spRef && fgOk(spRef)));
     // Recoupement (ne fait que RETIRER des manques) : texte Oracle non rapproché de la description

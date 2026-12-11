@@ -8110,5 +8110,28 @@ t('Jeton nommé : une carte qui crée un Lander est automatisée', () => {
   return gaps.length === 0 ? true : 'clauses restantes : ' + gaps.join(' | ');
 });
 
+t('Pacifism : « CantAttack,CantBlock » s’applique vraiment', () => {
+  const db2 = Object.assign({}, db, {
+    paci: { key: 'paci', name: 'Pacifism', type: 'Enchantment — Aura', cost: '{1}{W}', cmc: 2,
+      text: "Enchant creature\nEnchanted creature can't attack or block.",
+      forge: 'Name:Pacifism\nK:Enchant:Creature\nS:Mode$ CantAttack,CantBlock | ValidCard$ Creature.EnchantedBy | Description$ Enchanted creature can\'t attack or block.' },
+  });
+  const s = H.game(db2);
+  const aura = H.add(s, 'A', 'paci', 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[aura].attachedTo = ours;
+  MT.Rules.sba(s);
+  s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, pw: {}, declared: false, pending: [] };
+  H.act(s, 'A', { type: 'attack', id: ours, def: 'B' });
+  const enchantee = Object.keys(s.combat.attackers || {}).length;
+  s.combat = { attackers: {}, blockers: {}, pw: {}, declared: false, pending: [] };
+  H.act(s, 'A', { type: 'attack', id: theirs, def: 'B' });
+  const temoin = Object.keys(s.combat.attackers || {}).length;
+  if (enchantee !== 0) return 'la créature enchantée attaque (' + enchantee + ')';
+  return temoin === 1 ? true : 'témoin sans aura n’attaque pas (' + temoin + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
