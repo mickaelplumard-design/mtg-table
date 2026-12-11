@@ -8471,6 +8471,32 @@ t('« you may sacrifice it. If you do, … » : coût optionnel d’un déclench
   return true;
 });
 
+t('« All Slivers have “…” » : capacité octroyée au sous-type, liée au porteur', () => {
+  const db2 = Object.assign({}, db, {
+    slA: { key: 'slA', name: 'Test Armure Slivoïde', type: 'Creature — Sliver', cost: '{1}{W}', cmc: 2, power: '1', toughness: '1',
+      text: 'All Sliver creatures have "{2}: This creature gets +0/+1 until end of turn."',
+      forge: 'Name:Test Armor Sliver\nTypes:Creature Sliver\nPT:1/1\nS:Mode$ Continuous | Affected$ Creature.Sliver | AddAbility$ Pump | Description$ All Sliver creatures have "{2}: This creature gets +0/+1 until end of turn."\nSVar:Pump:AB$ Pump | Cost$ 2 | Defined$ Self | NumDef$ +1 | SpellDescription$ CARDNAME gets +0/+1 until end of turn.' },
+    slB: { key: 'slB', name: 'Test Slivoïde Simple', type: 'Creature — Sliver', cost: '{1}{G}', cmc: 2, power: '1', toughness: '1', text: '' },
+    gob: { key: 'gob', name: 'Test Gobelin', type: 'Creature — Goblin', cost: '{R}', cmc: 1, power: '1', toughness: '1', text: '' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const a = H.add(s, 'A', 'slA', 'battlefield'); MT.Rules.onMove(s, s.cards[a], 'hand', 'battlefield');
+  const b = H.add(s, 'A', 'slB', 'battlefield'); MT.Rules.onMove(s, s.cards[b], 'hand', 'battlefield');
+  const g = H.add(s, 'A', 'gob', 'battlefield'); MT.Rules.onMove(s, s.cards[g], 'hand', 'battlefield');
+  H.resolve(s); MT.Rules.sba(s); // les octrois sont recalculés par l'état du jeu
+  const gb = s.cards[b].grantTxt || [], gg = s.cards[g].grantTxt || [];
+  if (!gb.length) return 'le slivoïde simple n’a pas reçu la capacité octroyée — statiques de la source : ' + JSON.stringify((MT.Rules.info(db2, s.cards[a]).statics || []).map((x) => ({ scope: x.scope, att: x.att, txt: x.txt })));
+  if (gg.length) return 'un gobelin a reçu la capacité réservée aux slivoïdes';
+  const descB = String(gb[0]);
+  if (!/\+0\/\+1/.test(descB)) return 'capacité octroyée inattendue : ' + descB;
+  // La capacité octroyée entre dans le texte du porteur : elle doit être proposée comme action, et refusée aux autres types.
+  const actsB = (MT.Rules.info(db2, s.cards[b]).acts || []).map((x) => String(x.cost || '') + ' ' + String(x.effect || x.txt || ''));
+  const actsG = (MT.Rules.info(db2, s.cards[g]).acts || []).map((x) => String(x.cost || '') + ' ' + String(x.effect || x.txt || ''));
+  if (!actsB.some((x) => /\+0\/\+1/.test(x) && /\{2\}/.test(x))) return 'la capacité octroyée n’est pas proposée sur le porteur — ' + JSON.stringify((MT.Rules.info(db2, s.cards[b]).acts || []).slice(0, 4)).slice(0, 400);
+  if (actsG.some((x) => /\+0\/\+1/.test(x))) return 'un gobelin se voit proposer la capacité des slivoïdes';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
