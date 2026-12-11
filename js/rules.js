@@ -7694,7 +7694,28 @@
         addPick(s, ctrl, `Exiler une carte « ${want} » de votre main`, cands, { op: 'exileSpellPick', src: me.id }, me.key, 0,
           cands.map((id) => St().cardName(s, s.cards[id])));
       }],
-      [/^target opponent reveals their hand$/i, () => { // Brain Maggot, Mesmeric Fiend : la main est révélée au contrôleur
+      [/^(?:you )?choose (?:one of (?:them|those cards)|a (noncreature|nonland|creature) card from it)\.?$/i, (m) => { // Disciple of Phenax, Entomber Exarch
+        const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me) return false;
+        const q = me.revPid || tPlayer() || s.order.find((p) => p !== ctrl && s.players[p]); if (!q || !s.players[q]) return false;
+        const want = m[1] ? String(m[1]).toLowerCase() : null;
+        const okc = (id) => { const c2 = s.cards[id]; if (!c2) return false; const ty = String(info(s.db, c2).type || '');
+          if (!want) return true;
+          if (want === 'noncreature') return !/Creature/.test(ty);
+          if (want === 'nonland') return !/Land/.test(ty);
+          return /Creature/.test(ty); };
+        const cands = s.players[q].zones.hand.filter(okc);
+        if (!cands.length) { L(s, ctrl, `Aucune carte éligible dans la main révélée.`, [], 'sys'); return; }
+        addPick(s, ctrl, `Carte à choisir dans la main révélée`, cands, { op: 'revChoose', src: me.id, q }, me.key, 0,
+          cands.map((id) => St().cardName(s, s.cards[id])));
+      }],
+      [/^that player discards that card\.?$/i, () => { // « that player discards that card » après un choix dans une main révélée
+        const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me || !me.pickedId || !s.cards[me.pickedId]) return false;
+        const q = me.revPid || (me.pickedId && s.cards[me.pickedId].owner); if (!q || !s.players[q]) return false;
+        const id = me.pickedId; me.pickedId = null;
+        L(s, q, `${pn(s, q)} défausse §0.`, [s.cards[id].key], 'sys');
+        St().moveCard(s, q, id, { zone: 'graveyard' }, true);
+      }],
+      [/^target (?:opponent|player) reveals their hand$/i, () => { // Brain Maggot, Mesmeric Fiend : la main est révélée au contrôleur
         const me = src || (it.srcId ? s.cards[it.srcId] : null);
         const q = it.ctxPid || tPlayer() || s.order.find((p) => p !== ctrl && s.players[p]); if (!me || !q || !s.players[q]) return false;
         me.revPid = q; s.players[ctrl].peek = s.players[q].zones.hand.slice();
@@ -10507,6 +10528,11 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'revChoose') { // choix d'une carte dans une main révélée : mémorisé sur la source
+      const me = s.cards[o.src];
+      if (me && s.cards[value]) { me.pickedId = value; me.revPid = o.q || me.revPid; L(s, ch.pid, `Carte désignée : §0.`, [s.cards[value].key], 'sys'); }
+      return true;
+    }
     if (o.op === 'exileSpellPick') { // carte exilée « avec » la source, pour être copiée/lancée ensuite
       const me = s.cards[o.src];
       if (!me || !s.cards[value]) return true;

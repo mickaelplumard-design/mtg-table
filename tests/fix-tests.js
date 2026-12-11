@@ -8906,6 +8906,34 @@ t('Read ahead : choisir un chapitre de départ (saga sans script)', () => {
   return true;
 });
 
+t('« you choose a noncreature card from it » puis « that player discards that card »', () => {
+  const db2 = Object.assign({}, db, {
+    exarch: { key: 'exarch', name: 'Test Exarch', type: 'Creature — Cleric', cost: '{2}{B}', cmc: 3, power: '2', toughness: '2',
+      text: 'When Test Exarch enters, target opponent reveals their hand. You choose a noncreature card from it. That player discards that card.' },
+    bears2: { key: 'bears2', name: 'Test Ours', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+    bolt2: { key: 'bolt2', name: 'Test Foudre', type: 'Instant', cost: '{R}', cmc: 1, text: 'Test Foudre deals 3 damage to any target.' },
+  });
+  const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = st.choices || [];
+  const id = H.add(st, 'A', 'exarch', 'battlefield'); MT.Rules.sba(st);
+  const cre = H.add(st, 'B', 'bears2', 'hand'); const ins = H.add(st, 'B', 'bolt2', 'hand');
+  const go = (txt) => MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', srcId: id, key: 'exarch', targets: [], text: txt }, txt);
+  go('target opponent reveals their hand');
+  if (st.cards[id].revPid !== 'B') return 'la main révélée n’est pas celle de l’adversaire (' + st.cards[id].revPid + ')';
+  go('you choose a noncreature card from it');
+  const ch = (st.choices || []).find((x) => x.op && x.op.op === 'revChoose');
+  if (!ch) return 'aucune question de choix dans la main révélée';
+  if ((ch.options || []).includes(cre)) return 'une créature est proposée pour un choix « noncreature »';
+  if (!(ch.options || []).includes(ins)) return 'l’éphémère n’est pas proposé';
+  MT.Rules.action(st, 'A', { type: 'choose', cid: ch.cid, value: ins });
+  if (st.cards[id].pickedId !== ins) return 'la carte choisie n’est pas mémorisée';
+  go('that player discards that card');
+  if (st.players.B.zones.hand.includes(ins)) return 'la carte n’a pas quitté la main';
+  if (!st.players.B.zones.graveyard.includes(ins)) return 'la carte n’est pas au cimetière';
+  if (!st.players.B.zones.hand.includes(cre)) return 'la mauvaise carte a été défaussée';
+  return true;
+});
+
 t('« exile an instant card from your hand » puis « cast the copy without paying »', () => {
   const db2 = Object.assign({}, db, {
     sceptre: { key: 'sceptre', name: 'Test Sceptre', type: 'Artifact', cost: '{2}', cmc: 2,
