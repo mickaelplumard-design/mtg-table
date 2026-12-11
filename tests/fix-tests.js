@@ -8672,6 +8672,28 @@ t('Selle (saddle N) : engage des créatures de force totale N et rend la monture
   return true;
 });
 
+t('« CARDNAME assigns no combat damage this turn » : aucune blessure de combat', () => {
+  const db2 = Object.assign({}, db, {
+    zd: { key: 'zd', name: 'Test Zélote', type: 'Creature — Human Cleric', cost: '{1}{W}', cmc: 2, power: '4', toughness: '4', text: '' },
+  });
+  const mk = () => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'combat' }; s.prio = { pid: 'A', passed: [] };
+    const a = H.add(s, 'A', 'zd', 'battlefield'); MT.Rules.onMove(s, s.cards[a], 'hand', 'battlefield');
+    s.combat = { attackers: { [a]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+    return { s, a };
+  };
+  // 1) sans l'effet, 4 blessures passent
+  const g1 = mk(); const v1 = g1.s.players.B.life;
+  MT.Rules.combatDamage(g1.s, false);
+  if (g1.s.players.B.life !== v1 - 4) return `les blessures de combat ne sont pas appliquées normalement (${v1} → ${g1.s.players.B.life})`;
+  // 2) avec l'effet, aucune blessure
+  const g2 = mk(); const v2 = g2.s.players.B.life;
+  MT.Rules._apply(g2.s, { kind: 'ability', trig: true, ctrl: 'A', srcId: g2.a, key: 'zd', targets: [], text: 'CARDNAME assigns no combat damage this turn.' }, 'CARDNAME assigns no combat damage this turn.');
+  MT.Rules.combatDamage(g2.s, false);
+  if (g2.s.players.B.life !== v2) return `les blessures de combat ont été assignées malgré l’effet (${v2} → ${g2.s.players.B.life})`;
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);

@@ -7985,6 +7985,7 @@
       [/^(?:you )?draw (NW) cards? at the beginning of the next turn's upkeep$/, (m) => { s.delayed = (s.delayed || []).concat({ upkeep: true, draw: N(m[1], it), pid: ctrl, key: it.key }); }],
       [/^you may sacrifice a creature$/, () => { const cre = bfCards(s).filter((x) => x.ctrl === ctrl && isCreature(s.db, x)); if (!cre.length) return;
         addPick(s, ctrl, 'Sacrifier une créature ? (ou « Non »)', [...cre.map((x) => x.id), 'none'], { op: 'fgExploit', src: it.exploit ? it.srcId : null }, it.key, 0, [...cre.map((x) => St().cardName(s, x)), 'Non']); }],
+      [/^CARDNAME assigns no combat damage this turn\.?$/, () => { const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me) return false; me.noCombatDmgT = s.turn.n; L(s, me.ctrl, `§0 ne va pas assigner de blessures de combat ce tour-ci.`, [me.key], 'sys'); }], // Farrel's Zealot, Bone Dancer…
       [/^conjure a duplicate of CARDNAME into your hand$/, () => { const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me || me.dtLost) return; // Double team (702.194)
         const nid = St().newCard(s, me.key, me.ctrl); s.players[me.ctrl].zones.hand.push(nid);
         s.cards[nid].dtLost = true; me.dtLost = true;
@@ -12283,8 +12284,8 @@
     };
     for (const aid of Object.keys(cb.attackers)) {
       const a = s.cards[aid]; if (!a || zoneOf(s, aid) !== 'battlefield' || !deals(a)) continue;
-      const k = kwOf(s, a);
-      const dmgOf = (c) => { const v = pt(s, c); return Math.max(0, kwOf(s, c).toughDmg || toughDmgStatic(s, c) || fgStat(s, 'CombatDamageToughness', { card: c }) ? v.t : v.p); };
+      if (a.noCombatDmgT === s.turn.n) continue; // « CARDNAME assigns no combat damage this turn » (Bone Dancer, Dwarven Vigilantes…)
+      const k = kwOf(s, a); const dmgOf = (c) => { const v = pt(s, c); return Math.max(0, kwOf(s, c).toughDmg || toughDmgStatic(s, c) || fgStat(s, 'CombatDamageToughness', { card: c }) ? v.t : v.p); };
       let dmg = dmgOf(a);
       const pwId = cb.pw && cb.pw[aid];
       const defT = pwId && zoneOf(s, pwId) === 'battlefield' ? { id: pwId } : { pid: cb.attackers[aid] };
@@ -13142,7 +13143,7 @@
   function forceStep(s, step) { if (!s || !s.turn || STEPS.indexOf(step) < 0) return false; enter(s, step); return true; }
 
   MT.Rules = {
-    _forceStep: forceStep, cmdrIdentity, shouldAutoPass, fire, match, fx, tgtCands,
+    _forceStep: forceStep, cmdrIdentity, shouldAutoPass, fire, match, fx, tgtCands, combatDamage,
     // Couleurs proposées pour une capacité « Add one mana of any color… » : jamais les cinq quand le texte
     // parle de l'identité du commandant (Tour de commandant), même si le commandant est déjà en jeu.
     manaColors: (s, pid, effect) => {
