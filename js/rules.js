@@ -117,6 +117,7 @@
     if ((m = line.match(/^Firebending (\d+)(?: \(|$)/))) return [`Whenever CARDNAME attacks, firebend ${m[1]}.`]; // 702.188 : N {R} jusqu'à la fin du combat
     if (/^Living weapon(?: \(|$)/.test(line)) return ['When CARDNAME enters, create a 0/0 black Phyrexian Germ creature token. Attach CARDNAME to that token.'];
     if (/^For Mirrodin!(?: \(|$)/.test(line)) return ['When CARDNAME enters, create a 2/2 red Rebel creature token. Attach CARDNAME to that token.']; // 702.162
+    if ((m = line.match(/^Soulshift (\d+)(?: \(|$)/))) return [`When CARDNAME dies, you may return target Spirit card with mana value ${m[1]} or less from your graveyard to your hand.`]; // 702.62
     if ((m = line.match(/^Bushido (\d+)(?: \(|$)/))) return [`Whenever CARDNAME blocks or becomes blocked, CARDNAME gets +${m[1]}/+${m[1]} until end of turn.`];
     if ((m = line.match(/^Poisonous (\d+)(?: \(|$)/))) return [`Whenever CARDNAME deals combat damage to a player, that player gets ${m[1]} poison counter${m[1] === '1' ? '' : 's'}.`]; // 702.70
     return null; }
@@ -10303,6 +10304,12 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'soulshift') { // 702.62 : renvoyer l'esprit choisi du cimetière en main
+      const c = s.cards[value]; if (!c || /^none$/.test(String(value))) return true;
+      St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true);
+      L(s, ch.pid, `Soulshift : §0 revient du cimetière en main.`, [c.key], 'sys');
+      return true;
+    }
     if (o.op === 'throwEq') { // Captain America — Throw : l'équipement choisi est détaché (coût), puis l'aptitude repart avec X = sa valeur de mana
       const e = s.cards[value]; if (!e) return true;
       e.attachedTo = null;
@@ -11397,6 +11404,10 @@
         }
         { const tn = s.turn ? s.turn.n : 0; if (!s.diedT || s.diedT.n !== tn) s.diedT = { n: tn, c: 0 }; s.diedT.c++; } // « five or more creatures died this turn » (Lagomos)
         fire(s, 'dies', { card: c }); fire(s, 'creatureDies', { card: c, wasCreature });
+        { const sf = String((s.db[c.key] || {}).text || '').match(/^Soulshift (\d+)/m); // 702.62 : un esprit revient en main
+          if (sf) { const lim = +sf[1], me = s.players[c.owner];
+            const cands = ((me && me.zones.graveyard) || []).filter((id) => { const o = s.cards[id], d = o && s.db[o.key]; return d && /Spirit/i.test(String(d.type || '')) && (d.cmc || 0) <= lim; });
+            if (cands.length) addPick(s, c.owner, `Soulshift ${lim} : renvoyer un esprit (valeur de mana ≤ ${lim}) du cimetière en main ?`, cands.concat(['none']), { op: 'soulshift' }, c.key, 0, cands.map((id) => St().cardName(s, s.cards[id])).concat(['Non'])); } }
       }
       // Persistance / Sans mort : revient avec un marqueur -1/-1 / +1/+1 s'il n'en avait pas
       if (to === 'graveyard' && wasCreature && !c.token && s.cards[c.id]) {

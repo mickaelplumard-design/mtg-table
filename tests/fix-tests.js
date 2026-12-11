@@ -8418,6 +8418,30 @@ t('Pour Mirrodin ! : jeton Rebelle 2/2 et équipement attaché', () => {
   return true;
 });
 
+t('Soulshift N : un esprit revient du cimetière à la mort', () => {
+  const db2 = Object.assign({}, db, {
+    shft: { key: 'shft', name: 'Test Soulshift', type: 'Creature — Spirit', cost: '{2}{B}', cmc: 3, power: '2', toughness: '2',
+      text: 'Soulshift 3 (When this creature dies, you may return target Spirit card with mana value 3 or less from your graveyard to your hand.)',
+      forge: 'Name:Test Soulshift\nTypes:Creature Spirit\nPT:2/2\nK:Soulshift:3' },
+    sp1: { key: 'sp1', name: 'Petit Esprit', type: 'Creature — Spirit', cost: '{1}{B}', cmc: 2, power: '1', toughness: '1', text: '' },
+    sp2: { key: 'sp2', name: 'Grand Esprit', type: 'Creature — Spirit', cost: '{3}{B}{B}', cmc: 5, power: '4', toughness: '4', text: '' },
+  });
+  const run = (keyGy) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const e = H.add(s, 'A', 'shft', 'battlefield'); MT.Rules.onMove(s, s.cards[e], 'hand', 'battlefield');
+    const gy = H.add(s, 'A', keyGy, 'graveyard');
+    MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: 'shft', srcId: e, targets: [{ id: e }] }, 'Destroy target creature.');
+    H.resolve(s);
+    H.pickValue = gy; // choisir explicitement la carte du cimetière (le déclencheur peut aussi viser le défunt)
+    for (let i = 0; i < 4 && (s.choices || []).length; i++) H.answer(s);
+    H.pickValue = null;
+    return s.players.A.zones.hand.includes(gy);
+  };
+  if (!run('sp1')) return 'l’esprit de valeur de mana 2 n’est pas revenu en main';
+  if (run('sp2')) return 'un esprit de valeur de mana 5 est revenu (limite 3 non appliquée)';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
