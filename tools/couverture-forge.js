@@ -33,7 +33,7 @@ const parNom = base.prepare('SELECT key FROM cartebase_nom WHERE nom = ?');
 const parCle = base.prepare('SELECT json FROM cartebase WHERE key = ?');
 const forge = new DatabaseSync(FORGE, { readOnly: true });
 
-const rangs = { automatisee: 0, bloquee: 0, sansFiche: 0 };
+const rangs = { automatisee: 0, bloquee: 0, sansFiche: 0, horsPerimetre: 0 };
 const bloquants = new Map();
 const cartes = [];
 let n = 0;
@@ -54,6 +54,10 @@ for (const r of forge.prepare('SELECT nom, carte, script FROM forge').iterate())
   try { cov = MT.Rules.coverage(db, k.key); } catch (e) { cov = { manual: ['(erreur) ' + e.message], trigUnknown: [], other: [] }; }
   const gaps = [...(cov.manual || []), ...(cov.trigUnknown || []), ...(cov.other || [])];
   if (!gaps.length) { rangs.automatisee++; cartes.push({ carte: r.carte, etat: 'automatisee' }); continue; }
+  // Attractions (Unfinity) : ces cartes ne sont jamais dans un deck, elles vivent dans le paquet d'Attractions
+  // et n'arrivent en jeu que si une carte « ouvre une Attraction ». On les sort du dénominateur, sans les
+  // compter comme automatisées (ce serait faux : leurs visites ne sont pas implémentées).
+  if (gaps.every((g) => /^\{TK\}/.test(String(g)))) { rangs.horsPerimetre++; cartes.push({ carte: r.carte, etat: 'hors-perimetre', raison: 'attraction' }); continue; }
   rangs.bloquee++;
   cartes.push({ carte: r.carte, etat: 'bloquee', gaps: gaps.slice(0, 5) });
   for (const g of gaps) {
@@ -68,6 +72,7 @@ for (const r of forge.prepare('SELECT nom, carte, script FROM forge').iterate())
 const total = rangs.automatisee + rangs.bloquee;
 const resume = {
   cartes: n, avecFiche: total, automatisees: rangs.automatisee, bloquees: rangs.bloquee, sansFiche: rangs.sansFiche,
+  horsPerimetre: rangs.horsPerimetre,
   pctAutomatisees: Math.round(1000 * rangs.automatisee / n) / 10,
   pctAutomatiseesAvecFiche: Math.round(1000 * rangs.automatisee / total) / 10,
 };
