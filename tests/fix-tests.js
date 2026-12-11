@@ -8442,6 +8442,35 @@ t('Soulshift N : un esprit revient du cimetière à la mort', () => {
   return true;
 });
 
+t('« you may sacrifice it. If you do, … » : coût optionnel d’un déclencheur', () => {
+  // Blind Zealot : « Whenever CARDNAME deals combat damage to a player, you may sacrifice it.
+  //                 If you do, destroy target creature that player controls. »
+  const db2 = Object.assign({}, db, {
+    zealt: { key: 'zealt', name: 'Test Zélote', type: 'Creature — Phyrexian Cleric', cost: '{1}{B}{B}', cmc: 3, power: '2', toughness: '2',
+      text: 'Whenever this creature deals combat damage to a player, you may sacrifice it. If you do, destroy target creature that player controls.',
+      forge: 'Name:Test Zealot\nTypes:Creature Phyrexian Cleric\nPT:2/2' },
+  });
+  const mk = (accepte) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const z = H.add(s, 'A', 'zealt', 'battlefield');
+    H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Forest'), 'library');
+    const hand0 = s.players.A.zones.hand.length;
+    MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', key: 'zealt', srcId: z, targets: [], text: 'you may sacrifice it. If you do, draw a card.' },
+      'you may sacrifice it. If you do, draw a card.');
+    H.pickValue = accepte ? z : 'none';
+    for (let i = 0; i < 4 && (s.choices || []).length; i++) H.answer(s);
+    H.pickValue = null;
+    for (let i = 0; i < 3 && (s.choices || []).length; i++) H.answer(s);
+    return { sac: s.players.A.zones.graveyard.includes(z), pioche: s.players.A.zones.hand.length - hand0, log: (s.log || []).slice(-2).map((x) => String(x.msg).slice(0, 80)) };
+  };
+  const oui = mk(true), non = mk(false);
+  if (!oui.sac) return 'le permanent n’a pas été sacrifié alors que le joueur a accepté — ' + JSON.stringify(oui.log);
+  if (oui.pioche !== 1) return 'la suite « If you do » ne s’est pas appliquée (pioche = ' + oui.pioche + ')';
+  if (non.sac) return 'le permanent a été sacrifié alors que le joueur a refusé';
+  if (non.pioche !== 0) return 'la carte est piochée alors que le joueur a refusé';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);

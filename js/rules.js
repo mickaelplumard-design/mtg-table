@@ -7948,6 +7948,10 @@
       [/^(?:you )?draw (NW) cards? at the beginning of the next turn's upkeep$/, (m) => { s.delayed = (s.delayed || []).concat({ upkeep: true, draw: N(m[1], it), pid: ctrl, key: it.key }); }],
       [/^you may sacrifice a creature$/, () => { const cre = bfCards(s).filter((x) => x.ctrl === ctrl && isCreature(s.db, x)); if (!cre.length) return;
         addPick(s, ctrl, 'Sacrifier une créature ? (ou « Non »)', [...cre.map((x) => x.id), 'none'], { op: 'fgExploit', src: it.exploit ? it.srcId : null }, it.key, 0, [...cre.map((x) => St().cardName(s, x)), 'Non']); }],
+      [/^(?:you may )?sacrifice (?:it|CARDNAME|this creature|this permanent)$/, () => { const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me) return false; // « you may sacrifice it. If you do, … » (Blind Zealot, Cacophony Scamp)
+        const opt = /you may sacrifice/i.test(String(it.text || it.eff || '')); // facultatif seulement si le texte le dit
+        if (!opt) { St().moveCard(s, ctrl, me.id, { zone: 'graveyard' }, true); L(s, ctrl, `${pn(s, ctrl)} sacrifie §0.`, [me.key]); fire(s, 'F:Sacrificed', { pid: ctrl, card: me }); return; }
+        addPick(s, ctrl, `Sacrifier ${St().cardName(s, me)} ? (ou « Non »)`, [me.id, 'none'], { op: 'selfSacOpt', src: me.id }, it.key, 0, [St().cardName(s, me), 'Non']); }],
       [/^each player loses NW life$/, (m) => { for (const q of living(s)) loseLife(s, q, N(m[1], it)); }],
       [/^target (?:player|opponent) loses NW life$/, (m) => { const t = tPlayer(); if (!t) return false; loseLife(s, t, N(m[1], it)); }],
       [/^(?:CARDNAME )?deals? NW damage to (?:any target|target (?:creature|player|opponent|planeswalker|battle)(?: or (?:creature|player|planeswalker|battle))*)$/, (m) => {
@@ -9240,7 +9244,7 @@
     if (!ch || !ch.restText) return;
     if ((s.choices || []).length) return;              // d'autres questions du même groupe attendent encore
     const t = ch.restText; delete ch.restText;
-    try { applyEffects(s, ch.restIt || { ctrl: ch.pid, key: ch.restCard ? ch.restCard.key : null, kind: 'ability' }, t, ch.restCard || null); }
+    try { applyEffects(s, ch.restIt || { ctrl: ch.pid, key: ch.restCard ? ch.restCard.key : null, kind: 'ability' }, String(t).replace(/^if you do,\s*/i, ''), ch.restCard || null); }
     catch (e) { /* une reprise ne doit jamais bloquer la partie */ }
   }
   // Phrase française correspondant à une phrase anglaise du texte Oracle : même ligne (les textes FR / EN ont en général
@@ -10807,6 +10811,10 @@
       if (o.rest) forgeRun(s, o.it, fe.sc, o.rest, Object.assign(cx, { ok: false, opt: false }));
       return true;
     }
+    if (o.op === 'selfSacOpt') { // « you may sacrifice it. If you do, … » : le coût optionnel d'un déclencheur
+      if (/^none$/.test(String(value))) { ch.restText = null; const me0 = s.cards[o.src]; if (me0) L(s, ch.pid, `§0 n'est pas sacrifié(e) : « If you do » ne s'applique pas.`, [me0.key], 'sys'); return true; }
+      const c = s.cards[value]; if (!c || zoneOf(s, value) !== 'battlefield' || c.ctrl !== ch.pid || fgStat(s, 'CantSacrifice', { card: c })) return false;
+      St().moveCard(s, ch.pid, c.id, { zone: 'graveyard' }, true); L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0.`, [c.key]); fire(s, 'F:Sacrificed', { pid: ch.pid, card: c }); return true; }
     if (o.op === 'fgExploit') { if (value === 'none') return true; const c = s.cards[value]; if (!c || zoneOf(s, value) !== 'battlefield' || c.ctrl !== ch.pid || fgStat(s, 'CantSacrifice', { card: c })) return false;
       St().moveCard(s, ch.pid, c.id, { zone: 'graveyard' }, true); L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0.`, [c.key]); fire(s, 'F:Sacrificed', { pid: ch.pid, card: c });
       if (o.src) fire(s, 'F:Exploited', { card: c, other: s.cards[o.src] || null, pid: ch.pid }); return true; }
