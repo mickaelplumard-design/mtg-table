@@ -1068,13 +1068,14 @@
       let effect = m[2].trim();
       const sorcery = /Activate only as a sorcery/i.test(effect) || !!loy;
       const myTurn = /Activate only during your turn/i.test(effect);
+      const upkeepOnly = /Activate only during your (?:next )?upkeep/i.test(effect); // « Activate only during your upkeep. »
       const actIf = /Activate only if seven or more cards are in your graveyard/i.test(effect) ? 'Threshold' : /Activate only if you control three or more artifacts/i.test(effect) ? 'Metalcraft' : /Activate only if you have no cards in hand/i.test(effect) ? 'Hellbent'
         : /Activate only if you attacked this turn/i.test(effect) ? 'Raid'
         : /Activate only if a non-Skeleton creature died under your control this turn/i.test(effect) ? 'Deaths' : null;
       effect = effect.replace(/\s*Activate only if (seven or more cards are in your graveyard|you control three or more artifacts|you have no cards in hand)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if (you attacked this turn|a non-Skeleton creature died under your control this turn)\.?/gi, '').trim();
-      effect = effect.replace(/\s*Activate only (as a sorcery|once each turn|during your turn)[^.]*\.?/gi, '').trim();
-      out.push({ myTurn, actIf,
+      effect = effect.replace(/\s*Activate only (as a sorcery|once each turn|during your turn|during your (?:next )?upkeep)[^.]*\.?/gi, '').trim();
+      out.push({ myTurn, upkeepOnly, actIf,
         cost, effect, tap: /\{T\}/.test(cost), mana: /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
         loyalty: loy ? (loy[2] === 'X' ? null : (loy[1] === '-' || loy[1] === '−' ? -1 : 1) * +loy[2]) : undefined,
         loyX: !!(loy && loy[2] === 'X'),
@@ -12318,6 +12319,7 @@
       const fastEquip = ab.equip && s.turn && s.turn.pid === pid && bfCards(s).some((o) => o.ctrl === pid && info(s.db, o).statics.some((x) => x.equipInstant));
       if (ab.sorcery && !fastEquip && !sorceryTime(s, pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ta phase principale, pile vide.' };
       if (ab.myTurn && (!s.turn || s.turn.pid !== pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ton tour.' };
+      if (ab.upkeepOnly && (!s.turn || s.turn.pid !== pid || s.turn.step !== 'upkeep')) return { ok: false, why: 'Cette capacité s’active seulement pendant ton étape d’entretien.' };
       if (ab.actIf === 'Raid' && !(s.turn && s.players[pid].atkTurn === s.turn.n)) return { ok: false, why: 'Raid : cette capacité ne s’active que si tu as attaqué ce tour-ci.' };
       if (ab.actIf === 'Deaths') { // Cult Conscript : une créature non-Squelette doit être morte sous ton contrôle ce tour
         const ok = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).map((id) => s.cards[id])

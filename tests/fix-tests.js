@@ -8227,6 +8227,21 @@ t('Cloud Dragon : ne peut bloquer qu’une créature avec le vol', () => {
   return s2.combat.blockers[dg2] === vol2 ? true : 'le dragon n’a pas pu bloquer une créature avec le vol';
 });
 
+t('Icatian Moneychanger : capacité activable seulement pendant ton entretien', () => {
+  // « Sacrifice this creature: … Activate only during your upkeep. »
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const m = H.add(s, 'A', k('Icatian Moneychanger'), 'battlefield');
+  const acts = MT.Rules.info(s.db, s.cards[m]).acts || [];
+  const idx = acts.findIndex((a) => /sacrifice (this creature|cardname)/i.test(a.cost || ''));
+  if (idx < 0) return 'capacité de sacrifice absente (' + acts.map((a) => a.cost).join(' | ') + ')';
+  const hors = MT.Rules.activateCheck(s, 'A', m, idx, {});
+  s.turn.step = 'upkeep';
+  const dedans = MT.Rules.activateCheck(s, 'A', m, idx, {});
+  if (!/entretien/i.test(hors.why || '')) return 'refus attendu hors entretien, reçu « ' + (hors.why || 'ok') + ' »';
+  if (/entretien/i.test(dedans.why || '')) return 'refusé pendant l’entretien : « ' + dedans.why + ' »';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
