@@ -137,8 +137,14 @@
       const keys = [];
       for (const id of ((p.zones && p.zones.command) || [])) { const c = state.cards[id]; if (c && c.key) keys.push(c.key); }
       if (!keys.length) for (const e of ((p.deck && p.deck.cards) || [])) if (e.cmd && e.key) keys.push(e.key);
+      // Salon (partie pas encore lancée) : le deck n'est qu'un résumé, le commandant se lit dans la bibliothèque
+      let lib = null;
+      if (p.deck && p.deck.id && MT.Lib && MT.Lib.get) {
+        lib = MT.Lib.get(p.deck.id) || null;
+        if (!keys.length && lib) for (const e of (lib.cards || [])) if (e.cmd && e.key) keys.push(e.key);
+      }
       for (const key of keys) {
-        const d = state.db[key] || (p.deck && p.deck.db && p.deck.db[key]) || {};
+        const d = state.db[key] || (p.deck && p.deck.db && p.deck.db[key]) || (lib && lib.db && lib.db[key]) || {};
         // Illustration choisie par le joueur : elle doit suivre partout, y compris dans la liste des salles
         // choix du joueur, puis illustration retenue par tout le site, puis celle de la carte
         const own = (p.arts && p.arts[key] && p.arts[key].img) || ((MT.artOfKey && MT.artOfKey(key)) || {}).img || '';
