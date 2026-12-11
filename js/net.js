@@ -140,7 +140,8 @@
       for (const key of keys) {
         const d = state.db[key] || (p.deck && p.deck.db && p.deck.db[key]) || {};
         // Illustration choisie par le joueur : elle doit suivre partout, y compris dans la liste des salles
-        const own = (p.arts && p.arts[key] && p.arts[key].img) || '';
+        // choix du joueur, puis illustration retenue par tout le site, puis celle de la carte
+        const own = (p.arts && p.arts[key] && p.arts[key].img) || ((MT.artOfKey && MT.artOfKey(key)) || {}).img || '';
         const img = own || d.img || d.imgSmall || '';
         if (img) return String(img);
       }
@@ -304,6 +305,8 @@
         viewPid = opts.pid; broadcast();
       },
       localPids() { return state.order.filter((q) => locals.has(q)); },
+      // Réannoncer la salle tout de suite (changement d'illustration, de couleur…) au lieu d'attendre les 5 min
+      announceNow() { try { maybeAnnounce(true); } catch (e) { /* pas encore prête */ } },
       // Vue pour un siège donné : permet à l'app de rafraîchir sans dépendre d'une diffusion
       viewFor(pid) { return S.viewFor(state, state.players[pid] ? pid : opts.pid); },
       setView(pid) {

@@ -748,3 +748,4 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Pastille jamais vide** : revenir à l'illustration par défaut remet celle de la carte au lieu de laisser la vignette en 🃏, et toutes les pastilles du même commandant (blocs Jouer, Bibliothèque, salles) suivent.
 - **Couleur du siège joué** : dans « jouer », la cellule du joueur sélectionné prend la couleur de ce joueur (variable `--seat`), et non plus l'accent du salon.
 - **Textes du siège dans sa couleur** : « pas encore de deck » (et les autres mentions du siège) prennent la couleur du joueur local, comme son pseudo et sa cellule.
+- **Trois pastilles, une seule illustration** : le bloc « jouer » et l'annonce des salles lisent aussi le choix enregistré sur le site (`MT.artOfKey`), et un changement réannonce la salle immédiatement au lieu d'attendre les 5 min.

@@ -1122,7 +1122,7 @@
           const ce = cards.find((x) => x.cmd);
           const cc = ce ? (DB[ce.key] || (V.db || {})[ce.key] || (lib && lib.db && lib.db[ce.key]) || {}) : {};
           // Illustration choisie par le joueur (état de la partie) prioritaire sur celle de la base
-          const art = ((p.arts || {})[ce.key] || {}).img || cc.img || '';
+          const art = ((p.arts || {})[ce.key] || {}).img || (artCloud(ce.key) || {}).img || cc.img || '';
           return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" data-cmdkey="${esc((p.deck.cmds && p.deck.cmds[0] && p.deck.cmds[0].key) || '')}" title="${esc(p.deck.name)}${p.deck.author ? ` par ${esc(pubN(p.deck.author))}` : ''}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</span>
             <span class="pinfo muted">${V.cmdMode && !p.deck.cmdN ? '<span class="warn">⚠ pas de commandant</span>' : ''}</span></span>`;
         })() : '<span class="muted">pas encore de deck</span>'}
@@ -1628,6 +1628,7 @@
     if (img) XART[key] = { img, imgBack: imgBack || null }; else delete XART[key];
     LS.set('mt.artCloud', XART);
     refreshDeckArt(key, img, avant);
+    try { if (net && net.announceNow) net.announceNow(); } catch (e) { /* salle pas encore ouverte */ }
     try {
       fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, img: img || '', imgBack: imgBack || '' }) }).catch(() => {});
     } catch (e) { /* serveur injoignable : le choix reste local */ }
@@ -1654,6 +1655,7 @@
     } catch (e) { /* vieux serveur : on garde le cache local */ }
   }
   const artOf = (pid, key) => { const p = V && V.players[pid]; return (p && p.arts && p.arts[key]) || artCloud(key) || null; };
+  MT.artOfKey = artCloud; // lu par net.js pour l'annonce des salles
   // ---------- Modification d'un de ses decks (fenêtre « Deck ») ----------
   function deckEditSave(patch) {
     if (!modal || modal.type !== 'deckView') return;
