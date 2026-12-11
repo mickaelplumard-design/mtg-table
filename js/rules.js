@@ -1449,7 +1449,7 @@
       if (/(?:^|, )Convoke(?: \(|,|$)/i.test(l)) out.push({ k: 'convoke' });
       if (/^Improvise(?: \(|$)/i.test(l)) out.push({ k: 'improvise' });
       if (/^Storm(?: \(|$)/.test(l)) out.push({ k: 'storm' });
-      if (/^Cascade(?: \(|$)/i.test(l)) out.push({ k: 'cascade' });
+      if (/^Cascade(?: \(|\b)/i.test(l)) { const n0 = ((l.split('(')[0].match(/\bcascade\b/gi)) || []).length; for (let i = 0; i < Math.max(1, n0); i++) out.push({ k: 'cascade' }); } // « Cascade, cascade, cascade, cascade » (Apex Devastator) = 4 instances
       if (/^Extort(?: \(|$)/.test(l)) out.push({ k: 'extort' });
       { const af = l.match(/^Affinity for (\w+?)s?(?: \(|$)/i); if (af) out.push({ k: 'selfReduce', n: 1, what: af[1] + ' you control' }); }
       if (/^Delve(?: \(|$)/i.test(l)) out.push({ k: 'delve' });

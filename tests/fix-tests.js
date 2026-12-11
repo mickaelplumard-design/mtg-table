@@ -8922,6 +8922,18 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Apex Devastator : quatre instances de cascade, une seule pour un cascade simple', () => {
+  const db2 = Object.assign({}, db, {
+    apex: { key: 'apex', name: 'Test Apex Devastator', type: 'Creature — Eldrazi Chimera', cost: '{8}{G}{G}', cmc: 10, power: '10', toughness: '10', text: 'Cascade, cascade, cascade, cascade' },
+    bbelf: { key: 'bbelf', name: 'Test Bloodbraid', type: 'Creature — Elf Berserker', cost: '{1}{R}{G}', cmc: 3, power: '3', toughness: '2', text: 'Haste\nCascade (When you cast this spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.)' },
+  });
+  const nm = (kk) => (MT.Rules.info(db2, db2[kk]).rmods || []).filter((x) => x.k === 'cascade').length;
+  const a = nm('apex'), b = nm('bbelf');
+  if (a !== 4) return 'Apex Devastator : ' + a + ' instance(s) de cascade au lieu de 4';
+  if (b !== 1) return 'un cascade simple (texte de rappel inclus) donne ' + b + ' instance(s) au lieu de 1';
+  return true;
+});
+
 t('Spelunking : terrain posé depuis la main, +4 PV seulement si c’est une caverne', () => {
   const TXT = 'When this enchantment enters, draw a card, then you may put a land card from your hand onto the battlefield. If you put a Cave onto the battlefield this way, you gain 4 life.\nLands you control enter untapped.';
   const db2 = Object.assign({}, db, {
