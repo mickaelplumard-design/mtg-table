@@ -6853,7 +6853,7 @@
       // Promise of Loyalty : restriction d'attaque (appliquée dans l'action « attack »)
       [/^each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it\.?$/i, () => {}],
       // « Activate only if five or more creatures died this turn » (Lagomos) : la condition est vérifiée à l'activation
-      [/^activate only if (\w+) or more creatures died this turn\.?$/i, () => {}],
+      [/^activate only if (?:(\w+) or more creatures died|you created a token) this turn\.?$/i, () => {}], // condition vérifiée à l'activation (Lagomos, Idol of Oblivion)
       [/^as cardname enters, choose a player\.?$/i, () => {}], // Stuffy Doll : traité à l'arrivée (onEnter)
       // Kamiz : choisir une autre créature attaquante de force inférieure (elle gagne double initiative)
       [/^choose another attacking creature with lesser power\.?$/i, () => {
