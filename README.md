@@ -18,11 +18,11 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 444 cartes automatisées sur 34 480** (82,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 445 cartes automatisées sur 34 480** (82,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 802 cartes automatisées sur 11 368** soit **86,3 %**, et **94,8 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 559 cartes bloquées, 7 sans fiche.
+  **9 803 cartes automatisées sur 11 368** soit **86,3 %**, et **94,8 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 558 cartes bloquées, 7 sans fiche.
 
 **Plafond assumé** : l'objectif n'est pas « 100 % comme Forge » — Forge y arrive avec un script Java écrit à la main
 par carte, ce qui demanderait des milliers de lots supplémentaires. L'objectif est de couvrir **les cartes qui sont
@@ -805,6 +805,7 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **« … doesn't untap … for as long as CARDNAME remains tapped »** (Amber Prison, Ashnod's Battle Gear…) : la créature verrouillée reste engagée à l'étape de dégagement tant que la source est engagée sur le champ de bataille, et se dégage d'elle-même dès qu'elle se dégage ou quitte le jeu.
 - **Mots-clés à marqueurs** — Soif de sang (Bloodthirst N), Agression (Unleash) et Renommée (Renown N) sont réellement appliqués : marqueurs à l'arrivée si un adversaire a été blessé ce tour, arrivée facultative avec un marqueur +1/+1 qui interdit de bloquer, et marqueurs au premier combat seulement.
 - **Pour Mirrodin !** (Barbed Batterfist, Bladehold Cleaver…) : l'équipement crée bien un jeton **Rebelle 2/2 rouge** à l'arrivée puis s'y attache (le mot-clé passait déjà par `kwRules` ; c'est le test qui ne résolvait pas la pile).
+- **Mechanized Production** (21 decks) : deux manques d'un coup — le jeton copie ne visait que « enchanted **creature** », jamais « enchanted artifact » (l'aura savait pourtant retrouver son hôte), et la condition de victoire « huit artefacts de même nom » n'existait pas. Les deux sont en place. Testé : un jeton copie apparaît à l'entretien, et la victoire est déclarée dès huit artefacts identiques.
 - **Thousand-Year Storm** (22 decks) : « copie-le pour chaque autre éphémère ou rituel lancé avant lui ce tour-ci » n'avait aucun compteur. Un compteur **par joueur et par tour** des éphémères/rituels lancés est tenu au lancement, et la copie (une par sort précédent) est créée sur la pile par `copySpell`. Testé : premier éphémère → aucune copie, second éphémère → une copie sur la pile.
 - **Shared Animosity** (21 decks) : « it gets +1/+0 until end of turn for each other attacking creature that shares a creature type with it » n'était pas calculé. Le bonus est maintenant compté sur les **sous-types réels** (ceux après le tiret du champ type), parmi les autres attaquants du même camp et pendant le combat — un attaquant qui ne partage aucun type ne reçoit rien. Testé : trois Ours attaquants → +2/+0, un terrain attaquant → aucun bonus.
 - **Liliana, Dreadhorde General** (23 decks) : l'ultime « chaque adversaire choisit un permanent de chaque type qu'il contrôle et sacrifie le reste » n'existait pas. Chaque adversaire est maintenant **interrogé type par type** (il garde le permanent de son choix), et tout le reste part au cimetière ; un type dont il ne contrôle qu'un seul permanent n'est jamais touché. Testé : deux créatures → une question, la non conservée au cimetière, la conservée intacte, le terrain unique épargné.

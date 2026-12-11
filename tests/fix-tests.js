@@ -8922,6 +8922,32 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Mechanized Production : jeton copie de l’artefact enchanté et victoire à huit artefacts identiques', () => {
+  const db2 = Object.assign({}, db, {
+    mp: { key: 'mp', name: 'Test Mechanized Production', type: 'Enchantment — Aura', cost: '{2}{U}', cmc: 3, text: 'Enchant artifact\nAt the beginning of your upkeep, create a token that\'s a copy of enchanted artifact. Then if you control eight or more artifacts with the same name as one another, you win the game.' },
+    rel: { key: 'rel', name: 'Test Relique', type: 'Artifact', cost: '{2}', cmc: 2, text: '' },
+  });
+  const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'upkeep' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = [];
+  const art = H.add(st, 'A', 'rel', 'battlefield');
+  const mp = H.add(st, 'A', 'mp', 'battlefield');
+  st.cards[mp].attachedTo = art;
+  MT.Rules.sba(st);
+  const before = st.players.A.zones.battlefield.length;
+  MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', key: 'mp', srcId: mp, targets: [] },
+    'create a token that\'s a copy of enchanted artifact', st.cards[mp]);
+  const after = st.players.A.zones.battlefield.length;
+  if (after !== before + 1) return 'aucun jeton copie créé (' + before + ' → ' + after + ' permanents)';
+  // condition de victoire : huit artefacts de même nom
+  for (let i = 0; i < 7; i++) H.add(st, 'A', 'rel', 'battlefield');
+  MT.Rules.sba(st);
+  st.players.B.lost = false;
+  MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', key: 'mp', srcId: mp, targets: [] },
+    'Then if you control eight or more artifacts with the same name as one another, you win the game.', st.cards[mp]);
+  if (!st.players.B.lost) return 'la victoire n’a pas été déclarée avec huit artefacts identiques';
+  return true;
+});
+
 t('Thousand-Year Storm : une copie par autre éphémère lancé ce tour', () => {
   const db2 = Object.assign({}, db, {
     tys: { key: 'tys', name: 'Test Thousand-Year Storm', type: 'Enchantment', cost: '{5}{R}', cmc: 6, text: 'Whenever you cast an instant or sorcery spell, copy it for each other instant and sorcery spell you\'ve cast before it this turn.' },

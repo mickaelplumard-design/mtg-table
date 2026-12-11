@@ -6566,7 +6566,7 @@
         return true;
       }],
       // Copies : « create a token that's a copy of it / target creature, except it isn't legendary »
-      [/^(?:you )?create (a|one|two|three|NW) tokens? that(?:'s| are) (?:a )?cop(?:y|ies) of (it|that creature|CARDNAME|target [a-z ]+?|equipped creature|enchanted creature)(?:, except (.+))?$/, (m) => {
+      [/^(?:you )?create (a|one|two|three|NW) tokens? that(?:'s| are) (?:a )?cop(?:y|ies) of (it|that creature|CARDNAME|target [a-z ]+?|equipped creature|enchanted creature|enchanted artifact)(?:, except (.+))?$/, (m) => {
         const who = m[m.length - 2], except = m[m.length - 1] || ''; // (NW contient lui-même un groupe)
         const host = () => { const e = src && s.cards[src.id]; return e && e.attachedTo && zoneOf(s, e.attachedTo) === 'battlefield' ? s.cards[e.attachedTo] : null; };
         const c = who === 'CARDNAME' ? (src && s.cards[src.id]) : /^target/.test(who) ? tCard() : /^(equipped|enchanted)/.test(who) ? host() : who === 'that creature' ? ((it.ctxOtherId && s.cards[it.ctxOtherId]) || itCard()) : itCard();
@@ -7044,6 +7044,17 @@
         if ((s.players[ctrl].zones.hand || []).length !== n) return;
         for (const q of living(s)) if (q !== ctrl) s.players[q].lost = true;
         L(s, ctrl, `🏆 ${pn(s, ctrl)} gagne la partie (${n} cartes en main).`);
+      }],
+      // Mechanized Production : huit artefacts de même nom → victoire
+      [/^if you control (\w+) or more artifacts with the same name as one another, you win the game\.?$/i, (m) => {
+        const need = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 })[String(m[1]).toLowerCase()] || +m[1];
+        if (!need) return false;
+        const cnt = {};
+        for (const o of bfCards(s)) if (o.ctrl === ctrl && isType(s.db, o, 'Artifact')) { const nm = info(s.db, o).name; cnt[nm] = (cnt[nm] || 0) + 1; }
+        const hit = Object.keys(cnt).find((nm) => cnt[nm] >= need);
+        if (!hit) return;
+        for (const q of living(s)) if (q !== ctrl) s.players[q].lost = true;
+        L(s, ctrl, `🏆 ${pn(s, ctrl)} gagne la partie (${cnt[hit]} « ${hit} »).`);
       }],
       // Kiora : sept cartes ou plus au cimetière → Scion of the Deep (facultatif)
       [/^if there are (\w+) or more cards in your graveyard, you may create (.+?), a legendary (\d+)\/(\d+) (blue|black|red|green|white) ([a-z]+) creature token/i, (m) => {
