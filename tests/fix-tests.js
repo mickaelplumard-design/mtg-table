@@ -8922,6 +8922,28 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Shared Animosity : +1/+0 par autre attaquant du même type', () => {
+  const st = H.game(db); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'combat' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = [];
+  const g1 = H.add(st, 'A', k('Grizzly Bears'), 'battlefield');
+  const g2 = H.add(st, 'A', k('Grizzly Bears'), 'battlefield');
+  const g3 = H.add(st, 'A', k('Grizzly Bears'), 'battlefield');
+  const forest = H.add(st, 'A', k('Forest'), 'battlefield');
+  MT.Rules.sba(st);
+  st.combat = { attackers: {} }; st.combat.attackers[g1] = 'B'; st.combat.attackers[g2] = 'B'; st.combat.attackers[g3] = 'B';
+  MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', key: k('Grizzly Bears'), targets: [{ id: g1 }], ctxId: g1 },
+    'It gets +1/+0 until end of turn for each other attacking creature that shares a creature type with it.', st.cards[g1]);
+  const p1 = (st.cards[g1].mods || []).reduce((a, x) => a + (x.p || 0), 0);
+  if (p1 !== 2) return 'bonus de +' + p1 + '/+0 au lieu de +2/+0 (deux autres attaquants Ours)';
+  // un attaquant qui ne partage aucun type ne déclenche rien
+  st.combat.attackers[forest] = 'B';
+  const before = (st.cards[forest].mods || []).length;
+  MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', key: k('Grizzly Bears'), targets: [{ id: forest }], ctxId: forest },
+    'It gets +1/+0 until end of turn for each other attacking creature that shares a creature type with it.', st.cards[forest]);
+  if ((st.cards[forest].mods || []).length !== before) return 'un terrain attaquant a reçu un bonus de type';
+  return true;
+});
+
 t('Liliana, Dreadhorde General : chaque adversaire garde un permanent par type et sacrifie le reste', () => {
   const st = H.game(db); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
   st.stack = st.stack || []; st.choices = [];

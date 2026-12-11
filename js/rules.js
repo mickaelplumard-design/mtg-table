@@ -7997,6 +7997,21 @@
         const c = itCard() || src || (it.srcId ? s.cards[it.srcId] : null); if (!c) return false;
         c.mods = (c.mods || []).concat({ p: +m[1], t: +m[2] }); grantKw(c, m[3]);
       }],
+      // « it gets +1/+0 until end of turn for each other attacking creature that shares a creature type with it »
+      // (Shared Animosity) : les sous-types sont ceux après le tiret cadratin du champ type
+      [/^it gets \+(\d+)\/\+0 until end of turn for each other attacking creature that shares a creature type with it\.?$/i, (m) => {
+        const c = itCard() || (it.ctxId && s.cards[it.ctxId]) || lastC; if (!c) return false;
+        const subs = (x) => { const ty = String(info(s.db, x).type || '').split(/\s+[—–]\s+/)[1] || ''; return ty.split(/\s+/).filter(Boolean); };
+        const mine = subs(c);
+        const cb2 = s.combat || {};
+        let n = 0;
+        for (const o of bfCards(s)) {
+          if (o.id === c.id || o.ctrl !== c.ctrl || !cb2.attackers || !cb2.attackers[o.id]) continue;
+          if (subs(o).some((x) => mine.includes(x))) n++;
+        }
+        if (n > 0) c.mods = (c.mods || []).concat({ p: n * (+m[1]), t: 0 });
+        L(s, ctrl, `§0 gagne +${n * (+m[1])}/+0 jusqu'à la fin du tour (${n} attaquant(s) du même type).`, [c.key]);
+      }],
       [/^choose (?:a|an) ((?:[A-Za-z-]+ ){0,3}?)(creature|instant or sorcery|instant|sorcery|land|nonland|enchantment|artifact|planeswalker) card in your hand\b\.?\s*([\s\S]*)$/i, (m) => { // Alchemy : « choose a … card in your hand »
         const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me) return false;
         const q = String(m[1] || '').trim().toLowerCase();
