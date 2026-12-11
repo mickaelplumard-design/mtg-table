@@ -1327,6 +1327,8 @@
         out.push({ scope: 'self', costLessTgtCreature: +m[1] }); // Killian, Ink Duelist
       } else if ((m = l.match(/^Spells you cast of the chosen type cost \{(\d+)\} less to cast\.?$/i))) {
         out.push({ scope: 'self', costLessChosen: +m[1] }); // Cloud Key, Urza's Incubator…
+      } else if ((m = l.match(/^Creature spells you cast with power (\d+) or greater cost \{(\d+)\} less to cast\.?$/i))) {
+        out.push({ scope: 'self', costLessPower: { min: +m[1], n: +m[2] } }); // Goreclaw, Terror of Qal Sisma
       } else if ((m = l.match(/^Spells your opponents cast that target one or more commanders you control cost \{(\d+)\} more to cast\.?$/i))) {
         out.push({ scope: 'self', taxCmdr: +m[1] }); // Esior, Wardwing Familiar
       } else if ((m = l.match(/^Equipped creature gets \+(\d+)\/\+(\d+), has "([^"]+)",? and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
@@ -3168,6 +3170,14 @@
       if (o.ctrl !== pid || !o.chosenType) continue;
       if (!new RegExp('\\b' + o.chosenType + '\\b', 'i').test(info(s.db, c).type || '')) continue;
       for (const st of info(s.db, o).statics) if (st.costLessChosen) red -= st.costLessChosen;
+    }
+    // Réduction « Creature spells you cast with power N or greater cost {M} less » (Goreclaw, Terror of Qal Sisma)
+    if (isCreature(s.db, c)) {
+      const pv = pt(s, c).p;
+      for (const o of bfCards(s)) {
+        if (o.ctrl !== pid) continue;
+        for (const st of info(s.db, o).statics) if (st.costLessPower && pv >= st.costLessPower.min) red -= st.costLessPower.n;
+      }
     }
     // Réduction colorée « Spells of the chosen type you cast cost {W}{U}{B}{R}{G} less » (Morophon)
     for (const o of bfCards(s)) {

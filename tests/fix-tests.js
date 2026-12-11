@@ -8922,6 +8922,33 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Goreclaw : les sorts de créature de force 4+ coûtent {2} de moins', () => {
+  const db2 = Object.assign({}, db, {
+    gore: { key: 'gore', name: 'Test Goreclaw', type: 'Legendary Creature — Bear', cost: '{3}{G}', cmc: 4, power: '4', toughness: '4',
+      text: 'Creature spells you cast with power 4 or greater cost {2} less to cast.\nWhenever Test Goreclaw attacks, creatures you control with power 4 or greater get +1/+1 and gain trample until end of turn.' },
+    gros: { key: 'gros', name: 'Test Gros', type: 'Creature — Wurm', cost: '{4}{G}', cmc: 5, power: '4', toughness: '4', text: '' },
+    petit: { key: 'petit', name: 'Test Petit', type: 'Creature — Souris', cost: '{4}{G}', cmc: 5, power: '2', toughness: '2', text: '' },
+  });
+  const essai = (avecGore, carte) => {
+    const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 4, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+    st.stack = st.stack || []; st.choices = [];
+    st.players.A.zones.hand = []; st.players.A.zones.battlefield = [];
+    for (let i = 0; i < 3; i++) { const f = H.add(st, 'A', k('Forest'), 'battlefield'); st.cards[f].tapped = false; }
+    if (avecGore) H.add(st, 'A', 'gore', 'battlefield');
+    MT.Rules.sba(st);
+    const id = H.add(st, 'A', carte, 'hand');
+    H.act(st, 'A', { type: 'cast', id });
+    return { reste: st.players.A.zones.hand.includes(id), pile: (st.stack || []).length };
+  };
+  const av = essai(true, 'gros');
+  const sans = essai(false, 'gros');
+  const pet = essai(true, 'petit');
+  if (av.reste) return 'la créature 4/4 n’a pas pu être lancée avec 3 terrains et Goreclaw (elle reste en main)';
+  if (!sans.reste) return 'sans Goreclaw, une créature à {4}{G} a été lancée avec seulement 3 terrains (réduction appliquée à tort)';
+  if (!pet.reste) return 'une créature de force 2 a bénéficié de la réduction réservée aux forces 4+';
+  return true;
+});
+
 t('Mechanized Production : jeton copie de l’artefact enchanté et victoire à huit artefacts identiques', () => {
   const db2 = Object.assign({}, db, {
     mp: { key: 'mp', name: 'Test Mechanized Production', type: 'Enchantment — Aura', cost: '{2}{U}', cmc: 3, text: 'Enchant artifact\nAt the beginning of your upkeep, create a token that\'s a copy of enchanted artifact. Then if you control eight or more artifacts with the same name as one another, you win the game.' },
