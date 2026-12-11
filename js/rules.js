@@ -1088,6 +1088,7 @@
       const loy = cost.match(/^([+−-]?)(\d+|X)$/);
       if (!(cost.includes('{') || loy || /^(sacrifice|discard|pay|remove|exile|tap|return|put)/i.test(cost))) continue;
       let effect = m[2].trim();
+      const anyP = /any player may activate this ability/i.test(effect); // « Any player may activate this ability. »
       const sorcery = /Activate only as a sorcery/i.test(effect) || !!loy;
       const myTurn = /Activate only during your turn/i.test(effect);
       const upkeepOnly = /Activate only during your (?:next )?upkeep/i.test(effect); // « Activate only during your upkeep. »
@@ -1097,7 +1098,8 @@
       effect = effect.replace(/\s*Activate only if (seven or more cards are in your graveyard|you control three or more artifacts|you have no cards in hand)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if (you attacked this turn|a non-Skeleton creature died under your control this turn)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only (as a sorcery|once each turn|during your turn|during your (?:next )?upkeep)[^.]*\.?/gi, '').trim();
-      out.push({ myTurn, upkeepOnly, actIf,
+      if (anyP) effect = effect.replace(/\s*Any player may activate this ability[^.]*\.?/gi, '').trim();
+      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actIf,
         cost, effect, tap: /\{T\}/.test(cost), mana: /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
         loyalty: loy ? (loy[2] === 'X' ? null : (loy[1] === '-' || loy[1] === '−' ? -1 : 1) * +loy[2]) : undefined,
         loyX: !!(loy && loy[2] === 'X'),
@@ -12329,7 +12331,7 @@
     // Capacités « Discard CARDNAME » (canalisation…) : s'activent depuis la main
     const fromGy = zn === 'graveyard' && ab0 && c.owner === pid && /\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab0.cost + ' ' + ab0.effect); // capacités activées depuis le cimetière (Bloodsoaked Champion, Seasoned Pyromancer)
     const fromHand = zn === 'hand' && ab0 && /\bDiscard CARDNAME\b/i.test(ab0.cost) && c.owner === pid;
-    if (!c || (!fromHand && !fromGy && (c.ctrl !== pid || zn !== 'battlefield')) || !t) return { ok: false, why: 'Indisponible.' };
+    if (!c || (!fromHand && !fromGy && (c.ctrl !== pid || zn !== 'battlefield') && !(ab0 && ab0.anyPlayer && zn === 'battlefield')) || !t) return { ok: false, why: 'Indisponible.' };
     if (zn === 'battlefield' && ab0 && /\bDiscard CARDNAME\b/i.test(ab0.cost)) return { ok: false, why: 'Cette capacité s’active depuis la main.' };
     const ab = ab0; if (!ab) return { ok: false, why: 'Capacité inconnue.' };
     if (zn === 'battlefield' && /\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost + ' ' + ab.effect)) return { ok: false, why: 'Cette capacité s’active depuis le cimetière.' };

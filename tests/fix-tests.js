@@ -8271,6 +8271,26 @@ t('Leveler : Beastbreaker of Bala Ged grandit par palier', () => {
   return true;
 });
 
+t('« Any player may activate this ability » : un adversaire peut l’activer', () => {
+  // Excavation / Aether Storm : la phrase finale n'est pas un effet, et n'importe quel joueur peut payer
+  const db2 = Object.assign({}, db, {
+    excv: { key: 'excv', name: 'Excavation', type: 'Enchantment', cost: '{1}{U}', cmc: 2,
+      text: '{1}, Sacrifice a land: Draw a card. Any player may activate this ability.',
+      forge: 'Name:Excavation\nManaCost:1 U\nTypes:Enchantment\nA:AB$ Draw | Cost$ 1 Sac<1/Land> | NumCards$ 1 | Activator$ Player | SpellDescription$ Draw a card. Any player may activate this ability.' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'B', n: 3, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  const e = H.add(s, 'A', 'excv', 'battlefield');
+  H.lands(s, 'B', k('Forest'), 2); H.lands(s, 'B', k('Island'), 1);
+  const acts = MT.Rules.info(s.db, s.cards[e]).acts || [];
+  const idx = acts.findIndex((a) => /draw a card/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité absente (' + acts.map((a) => a.effect).join(' | ') + ')';
+  if (!acts[idx].anyPlayer) return 'la clause « Any player » n’est pas retenue';
+  if (/any player/i.test(acts[idx].effect)) return 'la clause est restée dans l’effet : « ' + acts[idx].effect + ' »';
+  const chk = MT.Rules.activateCheck(s, 'B', e, idx, {});
+  if (!chk.ok) return 'un adversaire ne peut pas l’activer : « ' + chk.why + ' »';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
