@@ -31,6 +31,31 @@
     return Object.values(latest).filter((x) => !x.closed && now - x.time < 1200).sort((a, b) => b.time - a.time);
   }
 
+  // ---------- Flux en direct (SSE) ----------
+  // ntfy sait pousser les annonces : la liste des salles et des parties en cours se met à jour toute
+  // seule, sans attendre le sondage ni un appui sur « Actualiser ».
+  let fluxSSE = null, fluxRooms = {}, fluxCb = null, fluxAnnonce = 0;
+  function roomsFiltrees(src) {
+    const now = Date.now() / 1000;
+    return Object.values(src).filter((x) => !x.closed && now - x.time < 1200).sort((a, b) => b.time - a.time);
+  }
+  function subscribeRooms(cb) {
+    fluxCb = cb || null;
+    if (fluxSSE || typeof EventSource === 'undefined') return;
+    try {
+      fluxSSE = new EventSource(ROOMS_URL + '/sse?since=15m');
+      fluxSSE.onmessage = (ev) => {
+        let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (!m || m.event !== 'message' || !m.message) return;
+        let info; try { info = JSON.parse(m.message); } catch (e) { return; }
+        if (!info || typeof info.code !== 'string' || !/^[A-Z0-9]{4,6}$/.test(info.code)) return;
+        info.time = m.time; fluxRooms[info.code] = info; fluxAnnonce = Date.now();
+        if (fluxCb) { try { fluxCb(roomsFiltrees(fluxRooms)); } catch (e) { /* interface pas prête */ } }
+      };
+      // Reconnexion automatique : on ne touche à rien ; las annonces manquées reviennent avec « since »
+    } catch (e) { fluxSSE = null; }
+  }
+
   // Code de salle : un mot français de 5 lettres sans accent (facile à dicter, majuscules ou minuscules acceptées).
   const WORDS = ('ACIER AIGLE ALBUM AMOUR ANCRE ANGLE APPEL ARBRE ATLAS AUTEL AVION AVRIL BALAI BALLE BANDE BANJO BARON BASSE BATON '
     + 'BELLE BERGE BIJOU BISON BLANC BLOND BOCAL BONUS BOSSE BOTTE BOULE BRAVE BRISE BRUME CACAO CADRE CALME CANAL CAPOT CARTE '
@@ -258,7 +283,7 @@
       code, isHost: true,
       dispatch(a) { touch(); S.apply(state, ['start', 'toLobby', 'setLife', 'setMode', 'setMull', 'setStrict'].includes(a && a.type) ? opts.pid : viewPid, a, opts.pid); broadcast(); },
       // Mode solo (test) : un 2ᵉ joueur joué depuis cet ordinateur ; on passe de l'un à l'autre
-      addLocal(name) {
+      addLocal(name, color) {
         // Jusqu'à 4 sièges joués depuis cet appareil : on prend le premier identifiant libre
         if (state.phase === 'lobby' && state.order.length >= 4) return null;
         let pid = null;
@@ -266,6 +291,8 @@
         if (!pid) return null;
         if (!S.addPlayer(state, pid, name)) return null;
         state.players[pid].local = true; state.players[pid].online = true; locals.add(pid);
+        // Couleur du siège choisie à l'ajout (sinon le pseudo restait neutre sur les autres appareils)
+        if (color) state.players[pid].color = String(color);
         broadcast(); return pid;
       },
       removeLocal() {
@@ -377,7 +404,7 @@
   }
   function savedHost(code) { const all = savedGames(); return code ? all.find((x) => x.code === code) || null : all[0] || null; }
 
-  MT.Net = { host, join, savedHost, savedGames, forgetSave, genCode, listRooms, closeRoom };
+  MT.Net = { host, join, savedHost, savedGames, forgetSave, genCode, listRooms, closeRoom, subscribeRooms };
 
   // Sauvegardes gardées par le serveur (parties jouées depuis un autre ordinateur) : en tâche de fond
   if (MT.Srv && MT.Srv.charger) MT.Srv.charger().catch(() => { /* hors ligne */ });

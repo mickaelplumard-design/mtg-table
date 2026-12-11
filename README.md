@@ -742,3 +742,6 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Fiches « art series » réparées** (`tools/reparer-fiches.js`) : 431 fiches de 39 decks pointaient vers l'impression de collection de Scryfall — pas de type utile, pas de texte, pas de force/endurance. Elles portent maintenant la vraie carte, sans changer de clé (decks, sauvegardes et illustrations choisies restent valables), et l'index des noms de la base ne désigne plus une impression de collection.
 - **Pastille du commandant dans la Bibliothèque** : elle porte la clé de son commandant (`data-cmdkey`) et suit le changement d'illustration sans attendre un nouveau rendu de la liste.
 - **Force/endurance en main** : lue sur la face visible quand la carte est à deux faces (la fiche n'a alors pas de force au premier niveau).
+- **Joueur 2 / 3 / 4** : l'ajout d'un joueur joué sur cet appareil propose maintenant les couleurs encore libres (pastilles) et le nomme « Joueur 2 », « Joueur 3 »… au lieu de « Micka (2) » ; la couleur choisie est annoncée avec la salle.
+- **Salles et parties en direct** : le flux d'annonces ntfy est lu en continu (SSE) — une salle créée ou une partie lancée apparaît sans appuyer sur « Actualiser » ; le sondage ne reste qu'en secours (90 s).
+- **Pastilles des salles ouvertes** : elles suivent aussi le changement d'illustration (retrouvées par leur ancienne adresse d'image).

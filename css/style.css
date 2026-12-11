@@ -413,6 +413,11 @@ button.disabled { opacity: .55; }
 .dv-r .dv-t button { padding: 0 7px; min-width: 24px; line-height: 20px; }
 .solo-seat { display: inline-flex; gap: 4px; align-items: center; margin: 0 6px; padding: 0; border: 0; border-radius: 8px; font-size: 12px; } /* pas de pointillés, hauteur = celle des boutons qu'il contient */
 .solo-seat label { display: inline-flex; gap: 3px; align-items: center; }
+/* Choix de la couleur d'un joueur ajouté sur cet appareil : une pastille par couleur encore libre */
+.seatpick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 2px; padding: 6px 8px; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; background: rgba(0,0,0,.18); font-size: 12px; }
+.seatpick .swatch { width: 26px; height: 26px; padding: 0; border: 2px solid rgba(255,255,255,.35); border-radius: 50%; cursor: pointer; }
+.seatpick .swatch:hover, .seatpick .swatch:focus-visible { border-color: #fff; transform: scale(1.08); }
+@media (max-width: 719px) { .seatpick { width: 100%; } .seatpick .swatch { width: 34px; height: 34px; } }
 /* Ma ligne prend ma couleur, au style de la bulle « Semaine » */
 #playerList li.me { background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 6px; box-shadow: none; }
 #playerList li.me .grow b { color: var(--accent); }

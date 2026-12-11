@@ -711,7 +711,11 @@
     // Statistiques partagees du serveur (VPS) : le bloc se recharge quand elles arrivent ; sans /api, rien ne change
     if (MT.StatsSrv) MT.StatsSrv.load().then(() => { try { statsTab(); } catch (e) { /* avant init */ } }).catch(() => {});
   }
-  refreshRooms(); roomsTimer = setInterval(refreshRooms, 20000);
+  refreshRooms();
+  // Les annonces arrivent en direct (SSE) : la liste se met à jour seule. Le sondage reste en secours,
+  // toutes les 90 s, pour les réseaux qui coupent les connexions longues.
+  try { MT.Net.subscribeRooms((rooms) => { lastRooms = rooms; if ($('#roomsList') && !$('#room').hidden) renderRooms(lastRooms); }); } catch (e) { /* pas de flux */ }
+  roomsTimer = setInterval(refreshRooms, 90000);
   $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBtn').click(); });
 
   // Jetons créés par le moteur : l'hôte va chercher leur illustration sur Scryfall.
@@ -997,6 +1001,41 @@
   // Couleur du joueur d'après son pseudo (les noms s'affichent dans leur couleur, comme sur le plateau)
   let roomColorShown = '';
   let colorAppliedFor = '';
+  // Un joueur de plus joué sur cet appareil : on lui donne une couleur encore libre, choisie à l'ajout
+  function freeSeatColors() {
+    const used = new Set();
+    for (const q of ((V && V.order) || [])) { const p = V.players[q]; if (p && p.color) used.add(String(p.color).toLowerCase()); }
+    const mine = colorMemo(LS.get('mt.name', '') || '') || LS.get('mt.accent', '') || '';
+    if (mine) used.add(String(mine).toLowerCase());
+    return HOME_COLORS.filter((c) => !used.has(c.toLowerCase()));
+  }
+  function openSeatPick(btn) {
+    if (!btn || !net) return;
+    const deja = btn.parentElement && btn.parentElement.querySelector('.seatpick');
+    if (deja) { deja.remove(); return; } // second appui : on referme
+    const nLoc = (net.localPids ? net.localPids() : []).length;
+    const libres = freeSeatColors();
+    const pick = document.createElement('span');
+    pick.className = 'seatpick';
+    pick.innerHTML = `<span class="muted">Couleur du ${ORD[nLoc + 1] || (nLoc + 1) + 'ᵉ'} joueur (Joueur ${nLoc + 1}) :</span>`
+      + (libres.length
+        ? libres.map((c) => `<button type="button" class="swatch" data-seatcol="${esc(c)}" style="background:${esc(c)}" aria-label="${esc(c)}" title="${esc(c)}"></button>`).join('')
+        : '<span class="muted">toutes les couleurs sont prises</span>')
+      + '<button type="button" class="small ghost" data-seatcancel>Annuler</button>';
+    btn.insertAdjacentElement('afterend', pick);
+    pick.onclick = (ev) => {
+      const c = ev.target.closest('[data-seatcol]');
+      if (c) { addSeatWithColor(c.dataset.seatcol); pick.remove(); return; }
+      if (ev.target.closest('[data-seatcancel]')) pick.remove();
+    };
+  }
+  function addSeatWithColor(color) {
+    // 3ᵉ joueur et plus : on passe en Multi (40 PV), sinon le duel reste à deux
+    if (V.order.length >= 2 && (V.mode || (V.startLife < 30 ? 'duel' : 'multi')) === 'duel') act({ type: 'setMode', mode: 'multi' });
+    const nLoc = (net.localPids ? net.localPids() : []).length;
+    const pid = net.addLocal('Joueur ' + (nLoc + 1), color);
+    if (pid) { net.setView(pid); toast('Joueur ' + (nLoc + 1) + ' ajouté : choisis maintenant son deck dans la liste.'); }
+  }
   let lastRoomCode = '';
   const colorTries = {};
   // Palette du sélecteur de couleur : sert aussi à colorer un pseudo absent de la salle
@@ -1119,14 +1158,7 @@
           <select id="lifeSel" hidden><option value="20">Duel</option><option value="40">Multi</option></select>
           <input type="checkbox" id="mullFirst" hidden><input type="checkbox" id="mullAll" hidden>`;
         $('#soloBox').onclick = (e) => {
-          if (e.target.closest('[data-solo-add]')) {
-            // 3ᵉ joueur et plus : on passe en Multi (40 PV), sinon le duel reste à deux
-            if (V.order.length >= 2 && (V.mode || (V.startLife < 30 ? 'duel' : 'multi')) === 'duel') act({ type: 'setMode', mode: 'multi' });
-            const nLoc = net.localPids().length;
-            const n = (me() && me().name) || 'Moi';
-            const pid = net.addLocal(nLoc > 1 ? n.split(' (')[0] + ' (' + (nLoc + 1) + ')' : n + ' (2)');
-            if (pid) { net.setView(pid); toast((nLoc + 1) + 'ᵉ joueur ajouté : choisis maintenant son deck dans la liste.'); }
-          }
+          if (e.target.closest('[data-solo-add]')) { openSeatPick(e.target.closest('[data-solo-add]')); return; }
           if (e.target.closest('[data-solo-del]')) net.removeLocal();
         };
         const setLife = (n) => { if (V.startLife !== n) act({ type: 'setLife', life: n }); };
@@ -1556,8 +1588,17 @@
   let XART = LS.get('mt.artCloud', {}) || {};
   const artCloud = (key) => (key && XART[key]) || null;
   // Pastilles de deck du même commandant : elles suivent tout de suite le nouveau choix
-  function refreshDeckArt(key, img) {
+  function refreshDeckArt(key, img, avant) {
     if (!key) return;
+    // Partout ailleurs la pastille ne porte que l'illustration (salles ouvertes, aperçus) : on la retrouve
+    // par son ancienne adresse.
+    if (avant && img) {
+      document.querySelectorAll('[data-zimg]').forEach((el) => {
+        if (el.dataset.zimg !== avant) return;
+        el.dataset.zimg = img;
+        const im = el.querySelector('img'); if (im) im.src = img;
+      });
+    }
     // Les pastilles portent la clé de leur commandant : pas besoin de retrouver le deck dans la bibliothèque
     // (les decks annoncés sans fiche locale n'y sont pas forcément).
     const btns = [...document.querySelectorAll('.dcmd')].filter((b) => b.dataset.cmdkey === key);
@@ -1570,9 +1611,10 @@
   }
   function pushArt(key, img, imgBack) {
     if (!key) return;
+    const avant = (XART[key] || {}).img || '';
     if (img) XART[key] = { img, imgBack: imgBack || null }; else delete XART[key];
     LS.set('mt.artCloud', XART);
-    refreshDeckArt(key, img);
+    refreshDeckArt(key, img, avant);
     try {
       fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, img: img || '', imgBack: imgBack || '' }) }).catch(() => {});
     } catch (e) { /* serveur injoignable : le choix reste local */ }
