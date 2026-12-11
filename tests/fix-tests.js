@@ -8906,6 +8906,33 @@ t('Read ahead : choisir un chapitre de départ (saga sans script)', () => {
   return true;
 });
 
+t('« exile an instant card from your hand » puis « cast the copy without paying »', () => {
+  const db2 = Object.assign({}, db, {
+    sceptre: { key: 'sceptre', name: 'Test Sceptre', type: 'Artifact', cost: '{2}', cmc: 2,
+      text: 'You may exile an instant card with mana value 2 or less from your hand.\n{2}, {T}: You may copy the exiled card. If you do, you may cast the copy without paying its mana cost.' },
+    i2: { key: 'i2', name: 'Test Éclair 2', type: 'Instant', cost: '{1}{R}', cmc: 2, text: 'Test Éclair 2 deals 3 damage to any target.' },
+    i5: { key: 'i5', name: 'Test Éclair 5', type: 'Instant', cost: '{3}{R}{R}', cmc: 5, text: 'Test Éclair 5 deals 5 damage to any target.' },
+  });
+  const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = st.choices || [];
+  const cheap = H.add(st, 'A', 'i2', 'hand'); const dear = H.add(st, 'A', 'i5', 'hand');
+  const id = H.add(st, 'A', 'sceptre', 'battlefield'); MT.Rules.onMove(st, st.cards[id], 'hand', 'battlefield'); MT.Rules.sba(st);
+  const go = (txt, extra) => MT.Rules._apply(st, Object.assign({ kind: 'ability', trig: true, ctrl: 'A', srcId: id, key: 'sceptre', targets: [], text: txt }, extra || {}), txt);
+  go('exile an instant card with mana value 2 or less from your hand');
+  const ch = (st.choices || []).find((x) => x.op && x.op.op === 'exileSpellPick');
+  if (!ch) return 'aucune question d’exil depuis la main';
+  if ((ch.options || []).includes(dear)) return 'une carte de valeur de mana trop élevée est proposée';
+  if (!(ch.options || []).includes(cheap)) return 'la carte éligible n’est pas proposée';
+  MT.Rules.action(st, 'A', { type: 'choose', cid: ch.cid, value: cheap });
+  if (!st.players.A.zones.exile.includes(cheap)) return 'la carte choisie n’a pas été exilée';
+  go('copy a card exiled with CARDNAME');
+  if (st.cards[id].copiedCard !== cheap) return 'la carte copiée n’est pas mémorisée';
+  go('cast the copy without paying its mana cost');
+  const ask = (st.choices || []).find((x) => x.op && x.op.op === 'revealCast');
+  if (!ask) return 'la proposition de lancer la copie gratuitement n’apparaît pas';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);

@@ -7672,6 +7672,28 @@
         MT.Rules.sba(s);
         L(s, ctrl, `Fin de l'effet : §0 redevient une créature.`, [me.key], 'sys');
       }],
+      [/^copy (?:a card exiled with CARDNAME|a card you exiled with cards named CARDNAME|the exiled card)$/i, () => { // Panoptic Mirror, Arcane Savant
+        const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me) return false;
+        const ids = [].concat(me.exiledSpell || [], me.linkedExile || [], me.fgMem || [], me.exiledHand || []).filter((id) => s.cards[id] && /^(Instant|Sorcery)\b/.test(String(info(s.db, s.cards[id]).type || '')));
+        if (!ids.length) return false;
+        me.copiedCard = ids[0];
+        L(s, ctrl, `§0 copie §1 (exilée).`, [me.key, s.cards[ids[0]].key], 'sys');
+      }],
+      [/^cast the copy without paying its mana cost$/i, () => { // la copie est lancée gratuitement ; l'original reste en exil
+        const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me || !me.copiedCard || !s.cards[me.copiedCard]) return false;
+        addAsk(s, ctrl, `${St().cardName(s, s.cards[me.copiedCard])} : lancer la copie sans payer son coût de mana ?`, { op: 'revealCast', id: me.copiedCard, mode: 'copy' }, me.key);
+      }],
+      [/^exile an? (instant|sorcery|instant or sorcery) card(?: with mana value (\d+) or less| with mana value x)? from your hand$/i, (m) => { // Isochron Scepter, Spellbinder, Panoptic Mirror
+        const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me) return false;
+        const want = String(m[1]).toLowerCase(), lim = m[2] != null ? +m[2] : null;
+        const okc = (id) => { const c2 = s.cards[id]; if (!c2) return false; const ty = String(info(s.db, c2).type || '');
+          if (want === 'instant or sorcery' ? !/\b(Instant|Sorcery)\b/.test(ty) : !new RegExp('\\b' + want[0].toUpperCase() + want.slice(1) + '\\b').test(ty)) return false;
+          if (lim != null && +((s.db[c2.key] || {}).cmc || 0) > lim) return false; return true; };
+        const cands = s.players[ctrl].zones.hand.filter(okc);
+        if (!cands.length) { L(s, ctrl, `Aucune carte « ${want} » éligible en main.`, [], 'sys'); return; }
+        addPick(s, ctrl, `Exiler une carte « ${want} » de votre main`, cands, { op: 'exileSpellPick', src: me.id }, me.key, 0,
+          cands.map((id) => St().cardName(s, s.cards[id])));
+      }],
       [/^target opponent reveals their hand$/i, () => { // Brain Maggot, Mesmeric Fiend : la main est révélée au contrôleur
         const me = src || (it.srcId ? s.cards[it.srcId] : null);
         const q = it.ctxPid || tPlayer() || s.order.find((p) => p !== ctrl && s.players[p]); if (!me || !q || !s.players[q]) return false;
@@ -10485,6 +10507,14 @@
   }
   function answerPick(s, ch, value) {
     const o = ch.op || {};
+    if (o.op === 'exileSpellPick') { // carte exilée « avec » la source, pour être copiée/lancée ensuite
+      const me = s.cards[o.src];
+      if (!me || !s.cards[value]) return true;
+      St().moveCard(s, s.cards[value].owner, value, { zone: 'exile' }, true);
+      me.exiledSpell = (me.exiledSpell || []).concat([value]);
+      L(s, ch.pid, `§0 est exilée avec §1.`, [s.cards[value].key, me.key], 'sys');
+      return true;
+    }
     if (o.op === 'handChoose') { // « choose a … card in your hand » : la carte désignée est mémorisée sur la source
       const me = s.cards[o.src];
       if (me && s.cards[value]) { me.chosenCard = value; L(s, ch.pid, `Carte désignée en main : §0.`, [s.cards[value].key], 'sys'); }
