@@ -3624,10 +3624,12 @@
       zoomT = setTimeout(() => {
         if (zoomFor !== card) return;
         zoomEl.innerHTML = html + kwH; zoomEl.classList.remove('pinned');
-        zoomEl.classList.toggle('wide', cmds.length > 1); zoomEl.classList.toggle('haskw', !!kwH); applyZoomScale();
+        // Deux commandants associés OU une carte à deux faces (recto verso) : les illustrations vont côte à côte
+        const duo = cmds.length > 1 || backs.length > 0;
+        zoomEl.classList.toggle('wide', duo); zoomEl.classList.toggle('haskw', !!kwH); applyZoomScale();
         // Toujours ancré à la souris, comme les autres cartes : placeZoom tient compte de la largeur des
         // bulles de mots-clés et bascule le bloc de l'autre côté du curseur quand il n'y a pas la place.
-        const w = cmds.length > 1 ? 520 : 300, h = cmds.length > 1 ? 363 : 418;
+        const w = duo ? 520 : 300, h = duo ? 363 : 418;
         zoomEl.classList.remove('copyRight'); zoomEl.hidden = false;
         // Appui long (téléphone) : la vignette est centrée et réduite pour tenir dans l'écran
         if (zoomEl.classList.contains('touch')) { placeTouchZoom(zoomEl.offsetWidth || w, zoomEl.offsetHeight || h); return; }
