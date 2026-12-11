@@ -873,13 +873,12 @@
           && (p.EffectZone == null || p.EffectZone === 'Battlefield'))) return null;
         const defd = String(p.AffectedDefined || '');
         const aff = String(p.Affected || '');
-        const tm = aff.match(/^(?:Creature\.)?([A-Z][a-z]+)((?:\+[A-Za-z]+)*)$/); // « Creature.Sliver », « Sliver+YouCtrl »
         const att = /^(Enchanted|AttachedBy Self)$/.test(defd) || /EnchantedBy$/.test(aff) ? 'aura'
           : /^(Equipped|AttachedBy Self)$/.test(defd) || /EquippedBy$/.test(aff) ? 'equip' : /^Self$/.test(defd) ? 'self'
-          : tm ? { type: tm[1], youCtrl: /\+YouCtrl/.test(aff) } : null;
+          : (aff && fgKnown(aff)) ? { sel: aff } : null; // « Creature.Sliver », « Creature.IsCommander+YouOwn »…
         if (!att) return null;
         const txt = [];
-        const nm = (att && att.type) ? 'CARDNAME' : name; // octroi à un sous-type : « CARDNAME » se lie au porteur, pas à la source
+        const nm = (att && att.sel) ? 'CARDNAME' : name; // octroi à un filtre : « CARDNAME » se lie au porteur, pas à la source
         for (const n of String(p.AddAbility).split(' & ')) {
           const a = sc.svar[n.trim()] && fgParams(sc.svar[n.trim()]);
           if (!a || !a.AB || !a.Cost || a.AB === 'Mana' || !a.SpellDescription) return null;
@@ -1154,11 +1153,9 @@
       for (const o of bfCards(s)) {
         if (o.id === c.id) continue;
         for (const st of info(s.db, o).statics) {
-          if (st.scope === 'fgab') { // octroi par une statique Forge : lien (aura/équipement) ou sous-type (« All Slivers have “…” »)
+          if (st.scope === 'fgab') { // octroi par une statique Forge : lien (aura/équipement) ou filtre (« All Slivers have “…” »)
             if (o.attachedTo === c.id) for (const x of st.txt || []) T.push(x);
-            else if (st.att && st.att.type && (!st.att.youCtrl || o.ctrl === c.ctrl)
-              && new RegExp('\\b' + st.att.type + '\\b', 'i').test(String(info(s.db, c).type || '')))
-              for (const x of st.txt || []) T.push(x);
+            else if (st.att && st.att.sel && fgValid(s, o, st.att.sel, { card: c })) for (const x of st.txt || []) T.push(x);
             continue; }
           if (!st.grant || !gselOk(s, o, c, st.grant.sel)) continue;
           for (const x of st.grant.txt || []) T.push(x); for (const k of st.grant.kw || []) K.push(k); }

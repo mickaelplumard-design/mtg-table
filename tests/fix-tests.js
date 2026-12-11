@@ -8497,6 +8497,27 @@ t('« All Slivers have “…” » : capacité octroyée au sous-type, liée au
   return true;
 });
 
+t('« Commander creatures you own have “…” » : octroi réservé aux commandants du propriétaire', () => {
+  const db2 = Object.assign({}, db, {
+    cmdG: { key: 'cmdG', name: 'Test Don de Commandant', type: 'Enchantment', cost: '{1}{W}', cmc: 2,
+      text: 'Commander creatures you own have "{2}: This creature gets +0/+1 until end of turn."',
+      forge: 'Name:Test Commander Gift\nTypes:Enchantment\nS:Mode$ Continuous | Affected$ Creature.IsCommander+YouOwn | AddAbility$ Pump2 | Description$ Commander creatures you own have "{2}: This creature gets +0/+1 until end of turn."\nSVar:Pump2:AB$ Pump | Cost$ 2 | Defined$ Self | NumDef$ +1 | SpellDescription$ CARDNAME gets +0/+1 until end of turn.' },
+    cmdr: { key: 'cmdr', name: 'Test Commandant', type: 'Creature — Soldier', cost: '{1}{W}', cmc: 2, power: '2', toughness: '2', text: '' },
+    sold: { key: 'sold', name: 'Test Soldat', type: 'Creature — Soldier', cost: '{1}{W}', cmc: 2, power: '2', toughness: '2', text: '' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const g = H.add(s, 'A', 'cmdG', 'battlefield'); MT.Rules.onMove(s, s.cards[g], 'hand', 'battlefield');
+  const mc = H.add(s, 'A', 'cmdr', 'battlefield'); s.cards[mc].isCmd = true; MT.Rules.onMove(s, s.cards[mc], 'hand', 'battlefield');
+  const ms = H.add(s, 'A', 'sold', 'battlefield'); MT.Rules.onMove(s, s.cards[ms], 'hand', 'battlefield');
+  const mcB = H.add(s, 'B', 'cmdr', 'battlefield'); s.cards[mcB].isCmd = true; MT.Rules.onMove(s, s.cards[mcB], 'hand', 'battlefield');
+  H.resolve(s); MT.Rules.sba(s);
+  const actOf = (id) => (MT.Rules.info(db2, s.cards[id]).acts || []).map((x) => String(x.cost || '') + ' ' + String(x.effect || ''));
+  if (!actOf(mc).some((x) => /\+0\/\+1/.test(x))) return 'le commandant du joueur n’a pas reçu la capacité';
+  if (actOf(ms).some((x) => /\+0\/\+1/.test(x))) return 'une créature non-commandant a reçu la capacité';
+  if (actOf(mcB).some((x) => /\+0\/\+1/.test(x))) return 'le commandant d’un autre joueur a reçu la capacité (« you own » non respecté)';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
