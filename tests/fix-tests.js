@@ -8773,6 +8773,39 @@ t('« look at their hand, you may exile a nonland card from it until this leaves
   return true;
 });
 
+t('Licides : créature → aura attachée, puis retour payé', () => {
+  const db2 = Object.assign({}, db, {
+    lic: { key: 'lic', name: 'Test Licide', type: 'Creature — Licid', cost: '{1}{W}', cmc: 2, power: '2', toughness: '2',
+      text: '{W}, {T}: This creature loses this ability and becomes an Aura enchantment with enchant creature. Attach it to target creature. You may pay {W} to end this effect.\nEnchanted creature can\'t attack.' },
+    host: { key: 'host', name: 'Test Hôte', type: 'Creature — Beast', cost: '{2}{G}', cmc: 3, power: '3', toughness: '3', text: '' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const a = H.add(s, 'A', 'lic', 'battlefield'); MT.Rules.onMove(s, s.cards[a], 'hand', 'battlefield');
+  const h0 = H.add(s, 'A', 'host', 'battlefield'); MT.Rules.onMove(s, s.cards[h0], 'hand', 'battlefield');
+  MT.Rules.sba(s);
+  if (!MT.Rules.isType(s, s.cards[a], 'Creature')) return 'la licide n’est pas une créature au départ';
+  const go = (txt) => MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', srcId: a, key: 'lic', targets: [], text: txt }, txt);
+  // 1) la licide devient un enchantement — aura
+  go('CARDNAME loses this ability and becomes an Aura enchantment with enchant creature');
+  MT.Rules.sba(s);
+  if (MT.Rules.isType(s, s.cards[a], 'Creature')) return 'la licide est encore une créature après la transformation (tyMod=' + JSON.stringify(s.cards[a].tyMod) + ' a=' + String(s.cards[a].licidAura) + ')';
+  if (!MT.Rules.isType(s, s.cards[a], 'Enchantment')) return 'la licide n’est pas devenue un enchantement';
+  if (!/Aura/.test(String(MT.Rules._info(db2, s.cards[a]).type || ''))) return 'la licide n’a pas le sous-type aura';
+  // 2) attachement à la créature ciblée
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', srcId: a, key: 'lic', targets: [{ id: h0 }], text: 'Attach it to target creature.' }, 'Attach it to target creature.');
+  if (s.cards[a].attachedTo !== h0) return 'la licide n’est pas attachée à la créature ciblée';
+  // 3) le retour payé est proposé
+  go('pay {W} to end this effect');
+  if (!(s.cards[a].zKw || []).length) return 'l’aptitude de retour payante n’est pas ajoutée';
+  // 4) mise à fin de l’effet : retour à l’état de créature, détachée
+  go('End this effect.');
+  MT.Rules.sba(s);
+  if (!MT.Rules.isType(s, s.cards[a], 'Creature')) return 'la licide n’est pas redevenue une créature après la fin de l’effet';
+  if (s.cards[a].attachedTo) return 'la licide est restée attachée après la fin de l’effet';
+  if ((s.cards[a].zKw || []).length) return 'l’aptitude de retour n’a pas été retirée';
+  return true;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);

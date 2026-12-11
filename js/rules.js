@@ -7626,6 +7626,30 @@
           { op: 'exilePick', src: me.id, q, until: !!m[2] }, me.key, 0,
           cands.map((id) => St().cardName(s, s.cards[id])).concat('Non, ne rien exiler'));
       }],
+      [/^CARDNAME loses this ability and becomes an Aura enchantment with enchant creature\.?$/i, () => { // licides
+        const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me) return false;
+        me.anim = { types: 'Enchantment — Aura', replace: true }; // « devient un enchantement — aura » (canal anim, pas tyMod : sba le recalcule)
+        me.licidAura = true;
+        me.txtRep = (me.txtRep || []).concat([{ from: 'loses this ability and becomes an Aura enchantment with enchant creature', to: '' }]);
+        L(s, ctrl, `§0 perd cette aptitude et devient un enchantement — aura.`, [me.key], 'sys');
+      }],
+      [/^attach it to target creature\.?$/i, () => {
+        const me = src || (it.srcId ? s.cards[it.srcId] : null); const tg = (it.targets || [])[0];
+        if (!me || !tg || !tg.id || !s.cards[tg.id]) return false;
+        me.attachedTo = tg.id; MT.Rules.sba(s);
+        L(s, ctrl, `§0 est attaché(e) à §1.`, [me.key, s.cards[tg.id].key], 'sys');
+      }],
+      [/^(?:you may )?pay (\{[^}]+\}) to end this effect\.?$/i, (m) => {
+        const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me) return false;
+        me.zKw = [`${m[1]}: End this effect.`]; // 702 : retour payant, lignes de texte parsées comme des aptitudes
+        L(s, ctrl, `§0 peut mettre fin à cet effet en payant ${m[1]}.`, [me.key], 'sys');
+      }],
+      [/^end this effect\.?$/i, () => {
+        const me = src || (it.srcId ? s.cards[it.srcId] : null); if (!me || !me.licidAura) return false;
+        me.anim = null; me.txtRep = null; me.zKw = null; me.attachedTo = null; delete me.licidAura;
+        MT.Rules.sba(s);
+        L(s, ctrl, `Fin de l'effet : §0 redevient une créature.`, [me.key], 'sys');
+      }],
       [/^target opponent reveals their hand$/i, () => { // Brain Maggot, Mesmeric Fiend : la main est révélée au contrôleur
         const me = src || (it.srcId ? s.cards[it.srcId] : null);
         const q = it.ctxPid || tPlayer() || s.order.find((p) => p !== ctrl && s.players[p]); if (!me || !q || !s.players[q]) return false;
