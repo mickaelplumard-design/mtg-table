@@ -15,7 +15,7 @@ global.fetch = async (url, opts) => {
   const txt = fs.readFileSync(path.join(SITE, u), 'utf8');
   return { ok: true, status: 200, json: async () => JSON.parse(txt), text: async () => txt };
 };
-for (const f of ['js/lib.js', 'js/card-types.js', 'js/deck.js', 'js/state.js', 'js/rules.js', 'js/lexicon.js', 'tests/harness.js']) new Function(fs.readFileSync(path.join(SITE, f), 'utf8')).call(global);
+for (const f of ['js/lib.js', 'js/card-types.js', 'js/deck.js', 'js/state.js', 'js/forge-tokens.js', 'js/rules.js', 'js/lexicon.js', 'tests/harness.js']) new Function(fs.readFileSync(path.join(SITE, f), 'utf8')).call(global);
 
 const db = JSON.parse(fs.readFileSync(path.join(SITE, 'tests/db-forge.json'), 'utf8'));
 const K = {}; for (const d of Object.values(db)) K[d.name] = d.key;
@@ -8091,6 +8091,23 @@ t('Journal : une seule main levée par action manuelle', () => {
   const double = lines.filter((l) => (l.msg.match(/✋/g) || []).length > 1);
   if (double.length) return 'main en double : ' + double[0].msg.slice(0, 40);
   return true;
+});
+
+// 493. Jetons nommés : les définitions du corpus Forge remplacent la devinette
+t('Jeton nommé : le corpus Forge fournit le Lander', () => {
+  const T = MT.FG_TOKENS && MT.FG_TOKENS['c_a_lander_sac_search'];
+  if (!T) return 'définition absente de MT.FG_TOKENS';
+  if (T.type !== 'Token Artifact Lander') return 'type = ' + T.type;
+  if (!/^\{2\}, \{T\}, Sacrifice/.test(T.text || '')) return 'texte = ' + String(T.text).slice(0, 40);
+  return Object.keys(MT.FG_TOKENS).length >= 800 ? true : 'seulement ' + Object.keys(MT.FG_TOKENS).length + ' jetons';
+});
+
+t('Jeton nommé : une carte qui crée un Lander est automatisée', () => {
+  const db2 = { ld1: { key: 'ld1', name: 'Beamsaw Prospector', type: 'Creature — Dwarf', text: '',
+    forge: 'A:SP$ Token | TokenScript$ c_a_lander_sac_search | SpellDescription$ Create a Lander token.' } };
+  const cov = MT.Rules.coverage(db2, 'ld1');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length === 0 ? true : 'clauses restantes : ' + gaps.join(' | ');
 });
 
 console.log(`\n${ok} OK, ${ko} échec(s)`);

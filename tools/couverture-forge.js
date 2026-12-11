@@ -25,7 +25,7 @@ global.navigator = { userAgent: 'node', language: 'fr' };
 const store = {};
 global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
 global.fetch = async (u) => { const p = path.join(SITE, String(u).split('?')[0]); const t = fs.readFileSync(p, 'utf8'); return { ok: true, status: 200, json: async () => JSON.parse(t), text: async () => t }; };
-for (const f of ['js/lib.js', 'js/state.js', 'js/rules.js']) new Function(fs.readFileSync(path.join(SITE, f), 'utf8')).call(global);
+for (const f of ['js/lib.js', 'js/state.js', 'js/forge-tokens.js', 'js/rules.js']) { const q = path.join(SITE, f); if (fs.existsSync(q)) new Function(fs.readFileSync(q, 'utf8')).call(global); }
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const base = new DatabaseSync(CARTES, { readOnly: true });

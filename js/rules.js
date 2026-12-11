@@ -4237,6 +4237,10 @@
   };
   function fgToken(name) {
     if (FG_NAMED_TOKENS[name]) return Object.assign({ key: 'tok:fg:' + name }, FG_NAMED_TOKENS[name]);
+    // Jetons du corpus Forge (js/forge-tokens.js, généré par tools/forge-tokens.js) : définition officielle,
+    // script compris, donc les capacités du jeton sont lues comme celles d'une carte (Lander, Junk, Vibranium…).
+    const off = MT.FG_TOKENS ? MT.FG_TOKENS[name] : null;
+    if (off) return Object.assign({ key: 'tok:fg:' + name }, off);
     const parts = String(name).split('_'); const col = parts[0];
     // jetons au nom propre (leur script Forge ne suit pas la convention couleur_puissance_endurance_type)
     const nt = {
