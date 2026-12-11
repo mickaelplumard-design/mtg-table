@@ -1452,6 +1452,9 @@
       if (/^Lands you control enter untapped/i.test(l)) out.push({ k: 'landsUntapped' });
       // Lignes sans effet de jeu ici (déjà gérées ailleurs ou seulement pour la construction du deck)
       if (/^CARDNAME attacks each (?:combat|turn) if able\.?$/i.test(l)) out.push({ k: 'mustAttack' });
+      // « If CARDNAME would be put into a graveyard from anywhere, reveal … and shuffle it into its owner's library instead »
+      // (Blightsteel Colossus, Progenitus) : remplacement appliqué au déplacement (gyRepl), ici on le reconnaît
+      if (/^if .{0,60}?would be put into a graveyard from anywhere,? reveal\b.{0,60}?\band shuffle it into its owner['’]s library instead/i.test(l)) out.push({ k: 'gyShuffle' });
       if (/^Start your engines!?/i.test(l)) out.push({ k: 'noop' }); // vitesse gérée par la statique (ligne 7853)
       if (/^Devoid(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // 702.114 : la carte est incolore (aucun effet à exécuter)
       if (/^Storied(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // la « histoire durable » est accordée par le test ci-dessous
@@ -13350,6 +13353,10 @@
   function gyReplSub(s, r) { if (r.sub && r.sc) forgeRun(s, { ctrl: r.src.ctrl, key: r.src.key, srcId: r.src.id, targets: [] }, r.sc, r.sub, { me: r.src, src: r.src, lki: [], ti: 0 }); }
   const dieWord = (s, c) => (!c.token && gyRepl(s, c, 'battlefield') ? 'est détruite' : 'meurt'); // exilée à la place : elle ne meurt pas
   function gyRepl(s, c, fromZone) {
+    // Texte Oracle seul (sans ligne R: Forge) : « If CARDNAME would be put into a graveyard from anywhere,
+    // reveal CARDNAME and shuffle it into its owner's library instead. » (Blightsteel Colossus, Progenitus…)
+    if (/\bwould be put into a graveyard from anywhere,? reveal\b[^.]*?\band shuffle it into its owner['’]s library instead/i.test(String(info(s.db, c).text || '')))
+      return { src: c, zone: 'library', shuffle: true };
     const own = info(s.db, c).statics.filter((st) => st.scope === 'fgrep' && st.rp.k === 'gy' && /\bSelf\b/.test(st.fg.ValidCard || '')).map((st) => [c, st.fg, st.rp]);
     for (const [o, p, r] of own.concat(fgRepls(s, 'gy'))) {
       if (p.Origin === 'Battlefield' && fromZone !== 'battlefield') continue;

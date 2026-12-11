@@ -8906,6 +8906,22 @@ t('Read ahead : choisir un chapitre de départ (saga sans script)', () => {
   return true;
 });
 
+t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière', () => {
+  const st = H.game(db); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = st.choices || [];
+  const key = k('Blightsteel Colossus'); const id = H.add(st, 'A', key, 'battlefield'); MT.Rules.sba(st);
+  if (!st.players.A.zones.battlefield.includes(id)) return 'la carte n’est pas sur le champ de bataille avant le test';
+  MT.State._.moveCard(st, 'A', id, { zone: 'graveyard' }, true);
+  const parCle = (z) => st.players.A.zones[z].map((x) => st.cards[x] && st.cards[x].key).filter((x) => x === key).length;
+  if (parCle('graveyard')) return 'elle est allée au cimetière (le remplacement n’a pas eu lieu)';
+  if (parCle('library') !== 1) return 'elle n’est pas revenue dans la bibliothèque (' + parCle('library') + ' exemplaire(s))';
+  if (parCle('exile')) return 'elle est partie en exil au lieu de la bibliothèque';
+  const ord = H.add(st, 'A', k('Grizzly Bears'), 'battlefield'); MT.Rules.sba(st);
+  MT.State._.moveCard(st, 'A', ord, { zone: 'graveyard' }, true);
+  if (!st.players.A.zones.graveyard.includes(ord)) return 'une créature sans ce texte n’est plus détruite normalement';
+  return true;
+});
+
 t('Kardur, Doomscourge : les créatures adverses doivent attaquer (goad de masse)', () => {
   const db2 = Object.assign({}, db, {
     kard: { key: 'kard', name: 'Test Kardur', type: 'Creature — Demon Berserker', cost: '{2}{B}{R}', cmc: 4, power: '5', toughness: '4',
