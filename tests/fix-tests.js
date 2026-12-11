@@ -8203,6 +8203,30 @@ t('Caustic Tar : le terrain enchanté gagne « {T}: un joueur perd 3 PV »', () 
   return 'vie de B = ' + s.players.B.life + ' (' + (life0 - 3) + ' attendu)';
 });
 
+t('Cloud Dragon : ne peut bloquer qu’une créature avec le vol', () => {
+  // Statique Forge « CantBlockBy | ValidAttacker$ Creature.withoutFlying | ValidBlocker$ Creature.Self »
+  // (la carte n'est pas dans la base de test : on la fabrique, même script que Cloud Dragon)
+  const db2 = Object.assign({}, db, {
+    cldrag: { key: 'cldrag', name: 'Cloud Dragon', type: 'Creature — Dragon', cost: '{5}{U}{U}', cmc: 7, power: '5', toughness: '5',
+      text: 'Flying\nCloud Dragon can block only creatures with flying.',
+      forge: 'Name:Cloud Dragon\nManaCost:5 U U\nTypes:Creature Dragon\nPT:5/5\nK:Flying\nS:Mode$ CantBlockBy | ValidAttacker$ Creature.withoutFlying | ValidBlocker$ Creature.Self | Description$ CARDNAME can block only creatures with flying.' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'blockers' }; s.prio = { pid: 'B', passed: [] };
+  const dg = H.add(s, 'B', 'cldrag', 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: { [ours]: 'B' }, blockers: {}, pending: ['B'], declared: true };
+  MT.Rules.action(s, 'B', { type: 'block', id: dg, att: ours });
+  if (s.combat.blockers[dg]) return 'le dragon a bloqué une créature sans vol';
+  const s2 = H.game(db2); s2.phase = 'game'; s2.turn = { pid: 'A', n: 3, step: 'blockers' }; s2.prio = { pid: 'B', passed: [] };
+  const dg2 = H.add(s2, 'B', 'cldrag', 'battlefield');
+  if (!MT.Rules.kwOf(s2, s2.cards[dg2]).flying) return 'le dragon devrait avoir le vol (' + JSON.stringify(Object.keys(MT.Rules.kwOf(s2, s2.cards[dg2]))) + ')';
+  const vol2 = H.add(s2, 'A', k('Drumbellower'), 'battlefield');
+  if (!MT.Rules.kwOf(s2, s2.cards[vol2]).flying) return 'Drumbellower devrait avoir le vol';
+  s2.combat = { attackers: { [vol2]: 'B' }, blockers: {}, pending: ['B'], declared: true };
+  MT.Rules.action(s2, 'B', { type: 'block', id: dg2, att: vol2 });
+  return s2.combat.blockers[dg2] === vol2 ? true : 'le dragon n’a pas pu bloquer une créature avec le vol';
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);
