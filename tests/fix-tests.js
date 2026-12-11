@@ -8335,6 +8335,62 @@ t('Amber Prison : la créature ne se dégage pas tant que la prison est engagée
   return s.cards[ours].tapped ? 'la créature reste engagée alors que la prison est dégagée' : true;
 });
 
+t('Agression (Unleash) : marqueur +1/+1 facultatif, blocage interdit', () => {
+  const db2 = Object.assign({}, db, {
+    blfry: { key: 'blfry', name: 'Bloodfray Giant', type: 'Creature — Giant', cost: '{2}{R}{R}', cmc: 4, power: '5', toughness: '4',
+      text: "Trample\nUnleash (You may have this creature enter with a +1/+1 counter on it. It can't block as long as it has a +1/+1 counter on it.)",
+      forge: 'Name:Bloodfray Giant\nTypes:Creature Giant\nPT:5/4\nK:Trample\nK:Unleash' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const g = H.add(s, 'A', 'blfry', 'battlefield');
+  MT.Rules.onMove(s, s.cards[g], 'hand', 'battlefield'); // déclenche l'arrivée (onEnter)
+  const ch = (s.choices || []).find((x) => x.op && x.op.op === 'unleash');
+  if (!ch) return 'aucune question d’agression à l’arrivée';
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, answer: true });
+  const cc = s.cards[g];
+  if (((cc.counters || {})['+1/+1'] || 0) !== 1) return 'marqueur +1/+1 absent (' + JSON.stringify(cc.counters) + ')';
+  const p = MT.Rules.pt(s, cc);
+  if (p.p !== 6 || p.t !== 5) return `${p.p}/${p.t} (6/5 attendu)`;
+  const atk = s.cards[H.add(s, 'B', k('Grizzly Bears'), 'battlefield')];
+  if (MT.Rules.canBlockAtt && MT.Rules.canBlockAtt(s, cc, atk)) return 'il peut bloquer alors qu’il a un marqueur (agression)';
+  return true;
+});
+
+t('Soif de sang (Bloodthirst) : marqueurs si un adversaire a été blessé ce tour', () => {
+  const db2 = Object.assign({}, db, {
+    bldogre: { key: 'bldogre', name: 'Blood Ogre', type: 'Creature — Ogre Warrior', cost: '{2}{R}', cmc: 3, power: '2', toughness: '2',
+      text: 'Bloodthirst 2 (If an opponent was dealt damage this turn, this creature enters with two +1/+1 counters on it.)\nFirst strike',
+      forge: 'Name:Blood Ogre\nTypes:Creature Ogre Warrior\nPT:2/2\nK:Bloodthirst:2\nK:First Strike' },
+  });
+  const mk = (blesse) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    if (blesse) s.players.B.dmgT = 4;
+    const c = s.cards[H.add(s, 'A', 'bldogre', 'battlefield')];
+    MT.Rules.onMove(s, c, 'hand', 'battlefield');
+    return (c.counters || {})['+1/+1'] || 0;
+  };
+  const blesse = mk(true), intact = mk(false);
+  if (blesse !== 2) return 'adversaire blessé : ' + blesse + ' marqueur(s) (2 attendus)';
+  if (intact !== 0) return 'adversaire intact : ' + intact + ' marqueur(s) (0 attendu)';
+  return true;
+});
+
+t('Renommée (Renown 2) : marqueurs au premier combat, une seule fois', () => {
+  const db2 = Object.assign({}, db, {
+    akrsg: { key: 'akrsg', name: 'Akroan Sergeant', type: 'Creature — Human Soldier', cost: '{2}{R}', cmc: 3, power: '2', toughness: '2',
+      text: "Renown 2 (Whenever this creature deals combat damage to a player, if it isn't renowned, put two +1/+1 counters on it and it becomes renowned.)\nFirst strike",
+      forge: 'Name:Akroan Sergeant\nTypes:Creature Human Soldier\nPT:2/2\nK:Renown:2\nK:First Strike' },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'combat' }; s.prio = { pid: 'A', passed: [] };
+  const c = s.cards[H.add(s, 'A', 'akrsg', 'battlefield')];
+  MT.Rules.dealDamage(s, c, 'A', { pid: 'B' }, 2, true);
+  if (((c.counters || {})['+1/+1'] || 0) !== 2) return 'premier combat : ' + JSON.stringify(c.counters) + ' (2 marqueurs attendus)';
+  MT.Rules.dealDamage(s, c, 'A', { pid: 'B' }, 2, true);
+  if (((c.counters || {})['+1/+1'] || 0) !== 2) return 'second combat : les marqueurs se sont ajoutés deux fois';
+  const p = MT.Rules.pt(s, c);
+  return p.p === 4 && p.t === 4 ? true : `${p.p}/${p.t} (4/4 attendu)`;
+});
+
 t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   // Même scénario que forge.diffprobe.DifferentialProbeTest (oracle Forge, headless).
   const s = H.game(db);

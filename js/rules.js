@@ -3804,6 +3804,8 @@
     const kw = src ? kwOf(s, src) : {}; let excess = 0;
     if (tgt.pid) {
       const p = s.players[tgt.pid]; if (!p) return 0; if (n > 0 && s.turn) p.dmgT = s.turn.n;
+      if (combat && src && n > 0 && !src.renowned) { const rn = String(info(s.db, src).text || '').match(/^Renown (\d+)/m); // 702.111
+        if (rn) { addCtr(s, src, '+1/+1', +rn[1]); src.renowned = true; L(s, src.ctrl, `🏅 Renommée : §0 devient renommé (${rn[1]} marqueur(s) +1/+1).`, [src.key], 'trigger'); } }
       if (combat && src && n > 0 && s.turn && s.players[src.ctrl] && (src.isCmd || /\bAssassin\b/.test(info(s.db, src).type))) s.players[src.ctrl].frT = s.turn.n; // Freerunning
       if (combat && src && n > 0) for (const q of s.order) for (const eid of s.players[q].zones.exile) { const e = s.cards[eid]; if (!e || e.cipherOn !== src.id) continue; // Cipher (702.99) : capacité déclenchée de la créature
         pushItem(s, { kind: 'ability', trig: true, srcId: src.id, key: src.key, ctrl: src.ctrl, text: `Tu peux copier ${St().cardName(s, e)} (encodé) et lancer la copie sans payer son coût.`, cond: 'chiffrement', op: 'cipher', eid, needT: false, nT: 0 }); L(s, src.ctrl, `⚡ Capacité déclenchée de §0 (chiffrement : §1).`, [src.key, e.key], 'trigger'); }
@@ -9871,6 +9873,10 @@
       if (/^Soulbond\b/m.test(i.text) && others.length) addPick(s, c.ctrl, `Engagement d'âme (${St().cardName(s, c)}) : associer à une autre créature ?`, others.map((o) => o.id).concat('none'), { op: 'pair', id: c.id }, c.key, 0, others.map((o) => St().cardName(s, o)).concat('Non'));
       else for (const o of others) if (/^Soulbond\b/m.test(info(s.db, o).text)) { addPick(s, c.ctrl, `Engagement d'âme (${St().cardName(s, o)}) : l'associer à ${St().cardName(s, c)} ?`, [c.id, 'none'], { op: 'pair', id: o.id }, o.key, 0, [St().cardName(s, c), 'Non']); break; } }
     { const bt = s.phase === 'game' && i.text.match(/^Bloodthirst (\d+)(?: \(|$)/m); if (bt && living(s).some((q) => q !== c.ctrl && s.players[q].dmgT === s.turn.n)) addCtr(s, c, '+1/+1', +bt[1]); } // 702.54
+    if (s.phase === 'game' && /^Unleash(?: \(|$)/m.test(i.text)) { // 702.142 : arrivée facultative avec un marqueur +1/+1
+      c.unleash = true;
+      addAsk(s, c.ctrl, `Agression (${St().cardName(s, c)}) : arriver sur le champ de bataille avec un marqueur +1/+1 ? Il ne pourra plus bloquer.`, { op: 'unleash', id: c.id }, c.key);
+    }
     if (s.phase === 'game' && /^Ravenous(?: \(|$)/m.test(i.text)) { const x = c.castX || 0; if (x > 0) addCtr(s, c, '+1/+1', x);
       if (x >= 5) pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'Draw a card.', cond: 'vorace (X ≥ 5)', needT: false, nT: 0 }); }
     { const dv = s.phase === 'game' && i.text.match(/^Devour (land )?(\d+)(?: \(|$)/m); const dvLand = !!(dv && dv[1]);
@@ -10973,6 +10979,11 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    if (ch.op && ch.op.op === 'unleash') { // 702.142 : marqueur +1/+1 facultatif à l'arrivée
+      const cc = s.cards[ch.op.id];
+      if (yes && cc && zoneOf(s, cc.id) === 'battlefield') { addCtr(s, cc, '+1/+1', 1); L(s, ch.pid, `§0 arrive avec un marqueur +1/+1 (agression) : il ne peut pas bloquer.`, [cc.key], 'sys'); }
+      return true;
+    }
     if (ch.op && ch.op.op === 'optUntap') { // 502.4 : le joueur a choisi (ou non) de dégager le permanent
       const cc = s.cards[ch.op.id];
       if (yes && cc && zoneOf(s, cc.id) === 'battlefield' && cc.tapped) { tapSet(s, cc, false); L(s, ch.pid, `§0 se dégage (choix à l'étape de dégagement).`, [cc.key], 'sys'); }
@@ -12146,6 +12157,7 @@
   const splitSec = (s) => (s.stack || []).some((x) => x.kind === 'spell' && x.cardId && s.cards[x.cardId] && kwOf(s, s.cards[x.cardId])['split second']); // 702.61
   function canBlockAtt(s, b, at) {
     const ak = kwOf(s, at), bk = kwOf(s, b); const art = () => isType(s.db, b, 'Artifact'), bc = () => permColors(s, b);
+    if (b.unleash && (b.counters || {})['+1/+1']) return false; // 702.142 : tant qu'il a un marqueur +1/+1, il ne peut pas bloquer
     if (ak.fear && !(art() || bc().includes('B'))) return false; // peur : bloquée seulement par des créatures artefacts et/ou noires
     if (ak.intimidate && !(art() || permColors(s, at).some((x) => bc().includes(x)))) return false;
     if (ringLvl(s, at) >= 1 && pt(s, b).p > pt(s, at).p) return false; // porteur de l'Anneau
@@ -13037,7 +13049,7 @@
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;
-      if (/^[^:"]{1,90}:/.test(l) || Object.keys(parseKw(l)).length || parseStatics(l).length || parseRuleMods(l).length || /^\(.*\)$/.test(l) || /^(Equip|Level up)\b/i.test(l) || /^LEVEL \d+(?:\s*[-–]\s*\d+)?\+? [*\d]+\/[*\d]+/i.test(l)) continue;
+      if (/^[^:"]{1,90}:/.test(l) || Object.keys(parseKw(l)).length || parseStatics(l).length || parseRuleMods(l).length || /^\(.*\)$/.test(l) || /^(Equip|Level up)\b/i.test(l) || /^LEVEL \d+(?:\s*[-–]\s*\d+)?\+? [*\d]+\/[*\d]+/i.test(l) || /^(?:Bloodthirst|Unleash|Renown)\b/i.test(l)) continue;
       out.other.push(l);
     }
     if (fgScripted) { out.manual.length = 0; out.trigUnknown.length = 0; out.other.length = 0; } // script complet : rien à signaler
