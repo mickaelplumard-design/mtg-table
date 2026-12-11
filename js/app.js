@@ -3537,35 +3537,6 @@
     LS.set('mt.zoomScale', zoomScale); applyZoomScale(); placeZoom(e.clientX, e.clientY);
   }, { passive: false });
 
-  // Flèches ← / → sur l'aperçu du commandant : feuillette ses autres illustrations (éditions Scryfall)
-  let artIdx = 0, artName = '';
-  document.addEventListener('keydown', async (e) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    if (zoomEl.hidden || !zoomFor || !zoomFor.matches('#deckList .dcmd[data-deck], [data-pdeck], [data-zimg], .cmdart, .pcmd') || zoomEl.classList.contains('wide')) return;
-    const im = zoomEl.querySelector('img'); if (!im) return;
-    const key = (zoomEl.dataset.keys || '').split(',')[0];
-    // Hors partie, DB (les cartes en jeu) est vide : le nom se lit dans la bibliothèque des decks
-    const fiche = (key && DB[key]) || (key && XDB[key]) || {};
-    const name = String(fiche.name || (key ? nomDeCle(key) : '') || '').split(' // ')[0];
-    if (!name) return;
-    e.preventDefault();
-    if (artName !== name) { artName = name; artIdx = 0; }
-    const cache = LS.get('mt.prints', {});
-    let list = cache[name];
-    if (!list) {
-      try {
-        const r = await fetch('https://api.scryfall.com/cards/search?unique=prints&q=' + encodeURIComponent('!"' + name + '"'));
-        const j = await r.json();
-        list = (j.data || []).map((c) => (c.image_uris && c.image_uris.normal) || '').filter(Boolean).slice(0, 24);
-      } catch (err) { list = []; }
-      if (list.length) { cache[name] = list; LS.set('mt.prints', cache); }
-    }
-    if (!list || list.length < 2) return;
-    artIdx = (artIdx + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length;
-    im.src = list[artIdx];
-    // Le choix vaut pour la carte entière : bibliothèque, bloc Jouer et salles ouvertes suivent tout de suite
-    pushArt(key, list[artIdx], '');
-  });
   function placeZoom(x, y) {
     lastMouse = { x, y };
     const sc = zoomEl.classList.contains('pinned') ? 1 : zoomScale;
@@ -3862,7 +3833,9 @@
     e.preventDefault(); e.stopPropagation();
     const imgEl = zoomEl.querySelector('img'); const arts = LS.get('mt.arts', {});
     if (deckZoom && !defImg[key]) defImg[key] = (zoomEl.dataset.defs || '').split('|')[0] || null;
-    if (!defImg[key]) defImg[key] = (DB[key] || {}).img || (!arts[key] && imgEl ? imgEl.src : null);
+    // « Illustration d'origine » = celle de la carte dans sa bibliothèque, pas celle qui se trouve à
+    // l'écran : sinon la flèche « défaut » effaçait le choix du site pour tout le monde.
+    if (!defImg[key]) defImg[key] = (DB[key] || {}).img || baseDeckArt(key) || (!arts[key] && imgEl ? imgEl.src : null);
     // Jeton : on ne propose que les impressions du MÊME jeton (les flèches montraient des jetons « Giant », « Elf »…)
     const isTok = !!(c && (c.token || c.isToken)) || /^tok:/.test(key);
     let list = isTok ? await MT.Deck.tokenPrints(DB[key] || {}) : printsCache.get(key);
