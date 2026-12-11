@@ -8133,5 +8133,24 @@ t('Pacifism : « CantAttack,CantBlock » s’applique vraiment', () => {
   return temoin === 1 ? true : 'témoin sans aura n’attaque pas (' + temoin + ')';
 });
 
+t('Control Magic : l’aura donne le contrôle et le rend au départ', () => {
+  const db2 = Object.assign({}, db, {
+    cmag: { key: 'cmag', name: 'Control Magic', type: 'Enchantment — Aura', cost: '{2}{U}{U}', cmc: 4,
+      text: 'Enchant creature\nYou control enchanted creature.',
+      forge: 'Name:Control Magic\nK:Enchant:Creature\nS:Mode$ Continuous | AffectedDefined$ Enchanted | GainControl$ You | Description$ You control enchanted creature.' },
+  });
+  const s = H.game(db2);
+  const cre = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const aura = H.add(s, 'A', 'cmag', 'battlefield');
+  s.cards[aura].attachedTo = cre;
+  MT.Rules.sba(s);
+  const pris = s.cards[cre].ctrl;
+  if (pris !== 'A') return 'contrôle après l’aura = ' + pris;
+  s.players.A.zones.battlefield = s.players.A.zones.battlefield.filter((i) => i !== aura);
+  s.players.A.zones.graveyard.push(aura);
+  MT.Rules.sba(s);
+  return s.cards[cre].ctrl === 'B' ? true : 'contrôle après le départ = ' + s.cards[cre].ctrl;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -821,6 +821,14 @@
       if (mine.length && mine.every(gyRetr)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'fgRetrace', fg: p.Affected, turnOnly: p.Condition === 'PlayerTurn' }); continue; }
       if (mine.length && mine.every(sacMana)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgSacMana', fg: p, sc, n: sacMana(p), p: 0, t: 0, kw: [] }); continue; }
       if (mine.length && mine.every(harm)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgharm', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
+      // « You control enchanted creature » (Control Magic, Confiscate, Binding Grasp, Treachery) :
+      // contrôle continu tant que l'aura est attachée — rendu au détachement par ctrlTmp (sba).
+      // (la normalisation ligne 691 a déjà transformé AffectedDefined$ Enchanted en Affected$ Creature.EnchantedBy)
+      const ctlAura = (p) => p.Mode === 'Continuous' && p.GainControl === 'You'
+        && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainControl', 'Description', 'EffectZone', 'Condition', 'IsPresent'])
+        && /^(Creature\.EnchantedBy|Permanent|Creature|Permanent\.EnchantedBy)$/.test(String(p.Affected || '').trim())
+        && (p.EffectZone == null || p.EffectZone === 'Battlefield') && /^(PlayerTurn|NotPlayerTurn)?$/.test(p.Condition || '');
+      if (mine.length && mine.every(ctlAura)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgctl', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
       if (mine.length && mine.every((p) => cb(p) || mab(p) || top(p))) {
         out.lines.push(l);
         for (const p of mine) {
@@ -11519,8 +11527,9 @@
       for (const x of bf3) if (isCreature(s.db, x)) x.allTypes = allT;
     }
     if (s.tapBatch && s.tapBatch.length) { const ids = s.tapBatch; s.tapBatch = []; fire(s, 'F:TapAll', { ids }); } // « one or more … become tapped » (Forge TapAll)
-    for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !((x.leaves && zoneOf(s, x.src) !== 'battlefield') || (x.lose && (!s.cards[x.src] || zoneOf(s, x.src) !== 'battlefield' || s.cards[x.src].ctrl !== x.by))));
+    for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !((x.leaves && zoneOf(s, x.src) !== 'battlefield') || (x.aura && (!s.cards[x.src] || s.cards[x.src].attachedTo !== c.id)) || (x.lose && (!s.cards[x.src] || zoneOf(s, x.src) !== 'battlefield' || s.cards[x.src].ctrl !== x.by))));
       if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
+    fgCtl(s);
     for (const c of bfCards(s)) if (c.txtBy && zoneOf(s, c.txtBy) !== 'battlefield') { c.txtKey = null; c.txtBy = null; L(s, c.ctrl, `§0 retrouve sa boîte de texte.`, [c.key]); }
     // Oubliette : « target creature phases out until CARDNAME leaves the battlefield » — retour (engagé) au départ de la source
     // Black Mage's Rod : l'octroi de la capacité citée tombe si l'équipement n'est plus attaché
@@ -11876,6 +11885,21 @@
   }
   // Fin d'un contrôle temporaire : le dernier effet encore actif décide, sinon le propriétaire (613.1b, ordre chronologique)
   function ctrlBack(s, c, keep) { c.ctrlTmp = keep; const last = keep[keep.length - 1]; const q = last ? last.by : c.owner; if (c.ctrl !== q && s.players[q]) { giveControl(s, c, q); L(s, q, `${pn(s, q)} reprend le contrôle de §0.`, [c.key]); } }
+  // « You control enchanted creature » : contrôle continu de l'aura (Control Magic, Confiscate, Binding Grasp).
+  // Passe par ctrlTmp pour que le permanent retourne à son contrôleur précédent au détachement.
+  function fgCtl(s) {
+    if (!s.players || s._fgCtl) return; s._fgCtl = 1;
+    try {
+      for (const a of bfCards(s)) {
+        if (!a.attachedTo || !info(s.db, a).statics.some((st) => st.scope === 'fgctl')) continue;
+        const t = s.cards[a.attachedTo];
+        if (!t || !t.key || zoneOf(s, t.id) !== 'battlefield' || !s.players[a.ctrl] || t.ctrl === a.ctrl) continue;
+        t.ctrlTmp = (t.ctrlTmp || []).concat({ by: a.ctrl, prev: t.ctrl, src: a.id, leaves: true, aura: true });
+        giveControl(s, t, a.ctrl);
+        L(s, a.ctrl, `§0 passe sous ton contrôle.`, [t.key], 'sys');
+      }
+    } finally { s._fgCtl = 0; }
+  }
   function mindAdd(s, by, q, kind, key) { if (!s.players[q] || q === by) return; (s.mindNext = s.mindNext || []).push({ q, by, kind });
     L(s, by, `🧠 ${pn(s, by)} contrôlera ${pn(s, q)} pendant ${kind === 'combat' ? 'sa prochaine phase de combat' : 'son prochain tour'}.`, key ? [key] : [], 'sys'); }
   function mindStart(s, kind) { const q = s.turn.pid; const k = (s.mindNext || []).map((x, j) => [x, j]).filter(([x]) => x.q === q && x.kind === kind).pop(); if (!k) return; // le dernier effet créé l'emporte (722.4)
