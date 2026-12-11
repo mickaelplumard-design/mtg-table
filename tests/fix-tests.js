@@ -8922,6 +8922,23 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Cloud Key : choix du type à l’arrivée et réduction de coût du type choisi', () => {
+  const db2 = Object.assign({}, db, {
+    cloudkey: { key: 'cloudkey', name: 'Test Cloud Key', type: 'Artifact', cost: '{3}', cmc: 3, text: 'As this artifact enters, choose artifact, creature, enchantment, instant, or sorcery.\nSpells you cast of the chosen type cost {1} less to cast.' },
+  });
+  const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 3, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = [];
+  const id = H.add(st, 'A', 'cloudkey', 'hand'); MT.Rules.onMove(st, st.cards[id], 'hand', 'battlefield'); MT.Rules.sba(st);
+  const ch = (st.choices || []).find((c) => c.op && c.op.op === 'cmodetype');
+  if (!ch) return 'aucune question de type posée à l’arrivée (' + JSON.stringify((st.choices || []).map((c) => c.op && c.op.op)) + ')';
+  if (ch.options.length !== 5) return 'la liste proposée a ' + ch.options.length + ' option(s) au lieu de 5';
+  MT.Rules.action(st, 'A', { type: 'choose', cid: ch.cid, value: 'Artifact' });
+  if (st.cards[id].chosenType !== 'Artifact') return 'le type choisi n’est pas mémorisé (' + st.cards[id].chosenType + ')';
+  const stt = (MT.Rules.info(st.db, st.cards[id]).statics || []).find((x) => x.costLessChosen);
+  if (!stt || stt.costLessChosen !== 1) return 'la réduction « du type choisi » n’est pas reconnue dans les statiques';
+  return true;
+});
+
 t('Selvala, Heart of the Wilds : pioche facultative si la créature a la plus grande force', () => {
   const db2 = Object.assign({}, db, {
     selv: { key: 'selv', name: 'Test Selvala', type: 'Legendary Creature — Elf Scout', cost: '{2}{G}', cmc: 3, power: '3', toughness: '5',

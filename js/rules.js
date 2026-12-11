@@ -1324,6 +1324,8 @@
         out.push({ scope: 'self', costLessAbil: +m[1] }); // Zirda, the Dawnwaker
       } else if ((m = l.match(/^Spells you cast that target a creature cost \{(\d+)\} less to cast\.?$/i))) {
         out.push({ scope: 'self', costLessTgtCreature: +m[1] }); // Killian, Ink Duelist
+      } else if ((m = l.match(/^Spells you cast of the chosen type cost \{(\d+)\} less to cast\.?$/i))) {
+        out.push({ scope: 'self', costLessChosen: +m[1] }); // Cloud Key, Urza's Incubator…
       } else if ((m = l.match(/^Spells your opponents cast that target one or more commanders you control cost \{(\d+)\} more to cast\.?$/i))) {
         out.push({ scope: 'self', taxCmdr: +m[1] }); // Esior, Wardwing Familiar
       } else if ((m = l.match(/^Equipped creature gets \+(\d+)\/\+(\d+), has "([^"]+)",? and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
@@ -1461,6 +1463,8 @@
       // « If CARDNAME would be put into a graveyard from anywhere, reveal … and shuffle it into its owner's library instead »
       // (Blightsteel Colossus, Progenitus) : remplacement appliqué au déplacement (gyRepl), ici on le reconnaît
       if (/^if .{0,60}?would be put into a graveyard from anywhere,? reveal\b.{0,60}?\band shuffle it into its owner['’]s library instead/i.test(l)) out.push({ k: 'gyShuffle' });
+      // « As CARDNAME enters, choose artifact, creature, enchantment, instant, or sorcery » (Cloud Key) : choix posé à l'arrivée
+      if (/^as CARDNAME enters(?: the battlefield)?, choose (?:[A-Z][a-z]+,\s*)+[A-Z][a-z]+(?:,? or [A-Z][a-z]+)?\.?$/i.test(l)) out.push({ k: 'noop' });
       if (/^Start your engines!?/i.test(l)) out.push({ k: 'noop' }); // vitesse gérée par la statique (ligne 7853)
       if (/^Devoid(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // 702.114 : la carte est incolore (aucun effet à exécuter)
       if (/^Storied(?: \(|$)/i.test(l)) out.push({ k: 'noop' }); // la « histoire durable » est accordée par le test ci-dessous
@@ -3158,6 +3162,12 @@
     let red = 0;
     { const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
       if (tgs.some((c) => isCreature(s.db, c))) for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.costLessTgtCreature) red -= st.costLessTgtCreature; }
+    // Réduction « Spells you cast of the chosen type cost {N} less » (Cloud Key, Urza's Incubator)
+    for (const o of bfCards(s)) {
+      if (o.ctrl !== pid || !o.chosenType) continue;
+      if (!new RegExp('\\b' + o.chosenType + '\\b', 'i').test(info(s.db, c).type || '')) continue;
+      for (const st of info(s.db, o).statics) if (st.costLessChosen) red -= st.costLessChosen;
+    }
     // Réduction colorée « Spells of the chosen type you cast cost {W}{U}{B}{R}{G} less » (Morophon)
     for (const o of bfCards(s)) {
       if (o.ctrl !== pid || !o.chosenType) continue;
@@ -10152,6 +10162,13 @@
     } else if (s.phase === 'game' && new RegExp('As CARDNAME enters(?: the battlefield)?,(?: you)? choose a colou?r', 'i').test(i.text)) {
       c.chosenColor = null;
       addPick(s, c.ctrl, `Choisis une couleur pour ${St().cardName(s, c)}`, ['White', 'Blue', 'Black', 'Red', 'Green'], { op: 'color', id: c.id }, c.key);
+    } else if (s.phase === 'game' && /^(?:As CARDNAME enters|As this [a-z]+ enters)(?: the battlefield)?, choose (?:[A-Za-z]+,\s*)+[A-Za-z]+(?:,? or [A-Za-z]+)?\./i.test(i.text)) {
+      // Liste de types à choisir : Cloud Key, Urza's Incubator… (le type choisi pilote ensuite les réductions de coût)
+      const lm = i.text.match(/^(?:As CARDNAME enters|As this [a-z]+ enters)(?: the battlefield)?, choose ((?:[A-Za-z]+,\s*)+[A-Za-z]+(?:,? or [A-Za-z]+)?)\./i);
+      const FR = { artifact: 'artefact', battle: 'bataille', creature: 'créature', enchantment: 'enchantement', instant: 'éphémère', land: 'terrain', planeswalker: 'planeswalker', sorcery: 'rituel' };
+      const opts = lm[1].split(/\s*,\s*|\s+or\s+/).map((x) => x.charAt(0).toUpperCase() + x.slice(1)).filter(Boolean);
+      c.chosenType = null;
+      addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis un type de carte`, opts, { op: 'cmodetype', id: c.id }, c.key, null, opts.map((x) => FR[x.toLowerCase()] || x));
     }
     const wasCreature = isCreature(s.db, c);
     fire(s, 'etb', { card: c });
@@ -11203,6 +11220,7 @@
       value = value.charAt(0).toUpperCase() + value.slice(1);
     }
     if (o.op === 'retHand') { const c2 = s.cards[value]; if (!c2) return false; St().moveCard(s, c2.owner, c2.id, { zone: 'hand' }, true); L(s, ch.pid, `§0 revient dans la main de ${pn(s, c2.owner)}.`, [c2.key]); return true; }
+    if (o.op === 'cmodetype' && c) { c.chosenType = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit le type « ${value} » pour §0.`, [c.key]); }
     if (o.op === 'ctype' && c) { c.chosenType = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit le type de créature « ${value} » pour §0.`, [c.key]); }
     if (o.op === 'fgDisc') { const dc = s.cards[value]; if (dc && zoneOf(s, value) === 'hand') { St().moveCard(s, o.q, value, { zone: 'graveyard' }, true); L(s, o.q, `${pn(s, o.q)} défausse §0.`, [dc.key]); fire(s, 'oppdiscard', { pid: o.q, card: dc }); } }
     if (o.op === 'dreadPick') { // Manifest dread : la carte choisie reste face cachée, l'autre au cimetière
