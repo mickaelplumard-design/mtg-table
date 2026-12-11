@@ -543,6 +543,20 @@
   // Salles annoncées (ouvertes ou en cours) : liste sur l'accueil, actualisée toutes les 20 s
   let roomsTimer = null, lastRooms = [];
   // Rendu de la liste à partir de salles déjà obtenues (aucune attente réseau ici)
+  // Signature d'une salle : ce qu'elle annonce (phase, joueurs, tour). Une salle supprimée reste masquée
+  // tant que rien n'a changé ; dès qu'une partie démarre ou qu'un joueur arrive, c'est une autre partie :
+  // elle réapparaît. Sinon les suppressions ne tenaient que 30 minutes.
+  const roomSig = (r) => [String(r.code || '').toUpperCase(), String(r.phase || ''), String(r.host || ''),
+    (Array.isArray(r.pl) ? r.pl.map((x) => (x && x.n) || '').join(',') : '')].join('|');
+  function roomGone(r) {
+    const e = (LS.get('mt.gone', {}) || {})[String(r.code || '').toUpperCase()];
+    if (!e) return false;
+    if (typeof e === 'number') return Date.now() - e < 30 * 60000; // anciennes entrées (30 min)
+    const at = Number(e.at || 0);
+    if (Date.now() - at > 7 * 864e5) return false; // une semaine : la salle peut revenir
+    if (e.sig && e.sig !== roomSig(r)) return false; // la salle a changé : autre partie
+    return true;
+  }
   function renderRooms(rooms) {
     rooms = rooms || [];
     const last = LS.get('mt.lastjoin', null);
@@ -603,9 +617,9 @@
     // Le code vient de la connexion, jamais du texte affiché : le libellé « … » du bandeau faisait
     // apparaître une fausse salle « — · salle ouverte · tu es dans cette salle » avant toute connexion.
     const curCode = String((net && net.code) || '').trim().toUpperCase();
-    const gone = LS.get('mt.gone', {}); // parties supprimées ici : masquées même si leur annonce « fermée » n'a pas pu partir
     // Toutes les salles annoncées sur le site, y compris celles dont j'ai une sauvegarde (elles sont en ligne)
-    const othersHTML = rooms.filter((r) => !(curCode && String(r.code || '').toUpperCase() === curCode) && !(Date.now() - (gone[r.code] || 0) < 30 * 60000)).map((r) => {
+    const masquees = rooms.filter((r) => !(curCode && String(r.code || '').toUpperCase() === curCode) && roomGone(r));
+    const othersHTML = rooms.filter((r) => !(curCode && String(r.code || '').toUpperCase() === curCode) && !roomGone(r)).map((r) => {
       const inGame = r.phase === 'game';
       // Salle créée avec mon pseudo (la mention « (admin) » ne compte pas) : je dois pouvoir la reprendre,
       // et la rejoindre en violet comme mes parties sauvegardées. Un admin peut supprimer n'importe laquelle.
@@ -623,7 +637,10 @@
     const hereHTML = (/^[A-Z0-9]{4,}$/.test(curCode) && (!V || V.phase !== 'game'))
       ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> · <span class="ok">salle ouverte</span> <span class="muted">· tu es dans cette salle</span></span></li>` : '';
     const rl = $('#roomsList');
-    if (rl) rl.innerHTML = hereHTML + othersHTML + mineHTML || '<li class="muted">Aucune salle ouverte.</li>';
+    const hiddenHTML = masquees.length
+      ? `<li class="muted"><span class="grow">${masquees.length} salle${masquees.length > 1 ? 's' : ''} masquée${masquees.length > 1 ? 's' : ''} sur cet appareil</span><button class="small ghost" type="button" data-rshowall>Tout réafficher</button></li>`
+      : '';
+    if (rl) rl.innerHTML = hereHTML + othersHTML + mineHTML + hiddenHTML || '<li class="muted">Aucune salle ouverte.</li>';
   }
   let roomsBusy = false;
   // « Actualiser » : la liste se redessine tout de suite avec ce qu'on a, puis le réseau complète
@@ -646,13 +663,17 @@
     const j = e.target.closest('[data-rjoin]'), sp = e.target.closest('[data-rspec]');
     const rs = e.target.closest('[data-rresume]'), del = e.target.closest('[data-rdel]');
     const dr = e.target.closest('[data-rdelroom]');
+    if (e.target.closest('[data-rshowall]')) { LS.set('mt.gone', {}); refreshRooms(); return; }
     if (dr) {
       // Supprimer une salle de la liste : même convention que la poubelle des parties sauvegardées (deux appuis)
       const code = dr.dataset.rdelroom;
       if (dr.dataset.arm && Date.now() - Number(dr.dataset.arm) < 5000) {
         MT.Net.closeRoom(code); // on l'annonce fermée pour tout le monde
-        const gone = LS.get('mt.gone', {}); for (const k in gone) if (Date.now() - gone[k] > 30 * 60000) delete gone[k];
-        gone[code] = Date.now(); LS.set('mt.gone', gone); refreshRooms();
+        const r0 = (lastRooms || []).find((x) => String(x.code || '').toUpperCase() === String(code).toUpperCase());
+        const gone = LS.get('mt.gone', {});
+        gone[code] = { at: Date.now(), sig: r0 ? roomSig(r0) : '' }; LS.set('mt.gone', gone);
+        toast(`${code} masquée. Dès qu'une partie y démarre, elle réapparaît.`);
+        refreshRooms();
       } else { dr.dataset.arm = String(Date.now()); dr.textContent = '✓'; }
       return;
     }
@@ -662,8 +683,7 @@
       const code = del.dataset.rdel;
       if (del.dataset.arm && Date.now() - Number(del.dataset.arm) < 5000) {
         MT.Net.forgetSave(code);
-        const gone = LS.get('mt.gone', {}); for (const k in gone) if (Date.now() - gone[k] > 10 * 60000) delete gone[k];
-        gone[code] = Date.now(); LS.set('mt.gone', gone); refreshRooms();
+        const gone = LS.get('mt.gone', {}); gone[code] = { at: Date.now(), sig: '' }; LS.set('mt.gone', gone); refreshRooms();
       } else {
         del.dataset.arm = String(Date.now());
         del.textContent = '✓';

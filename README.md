@@ -749,3 +749,4 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Couleur du siège joué** : dans « jouer », la cellule du joueur sélectionné prend la couleur de ce joueur (variable `--seat`), et non plus l'accent du salon.
 - **Textes du siège dans sa couleur** : « pas encore de deck » (et les autres mentions du siège) prennent la couleur du joueur local, comme son pseudo et sa cellule.
 - **Trois pastilles, une seule illustration** : le bloc « jouer » et l'annonce des salles lisent aussi le choix enregistré sur le site (`MT.artOfKey`), et un changement réannonce la salle immédiatement au lieu d'attendre les 5 min.
+- **Salles supprimées vraiment masquées** : le masquage retient la signature de la salle (phase, joueurs) et tient une semaine au lieu de 30 minutes ; une partie qui démarre dans cette salle la fait revenir, et une ligne « N salles masquées · Tout réafficher » permet de rattraper une suppression trop enthousiaste.
