@@ -1988,7 +1988,11 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
   /* La page défile dans #room : il reste le conteneur de défilement (overflow visible = plus aucun défilement) */
   #room { height: 100dvh; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  .room-cols { display: flex; flex-direction: column; gap: 12px; }
+  /* 16 px entre TOUS les blocs, comme l'écart « Magic entre amis » → « Jouer » */
+  .room-cols { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; }
+  /* Le 12 px de marge des panneaux (« fenêtre basse ») se cumulait avec l'écart : 24 px
+     entre « Jouer » et « Salle ouverte » au lieu de 16 */
+  #room .room-col > .panel { margin-bottom: 0; }
   .room-col, #deckSide { display: contents; }
   .room-col:first-child > .panel:first-child { order: 1; }
   #roomsBox { order: 2; }

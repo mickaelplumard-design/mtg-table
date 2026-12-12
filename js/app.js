@@ -741,7 +741,14 @@
     const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
     // 1) Mes parties sauvegardées (je suis l'hôte) : je peux les rouvrir ou les supprimer
     // Une partie enregistrée qui tourne en ce moment apparaît dans les salles en ligne, pas deux fois
-    const mineHTML = saves.filter((g) => !liveCodes.has(String(g.code || '').toUpperCase())).map((g) => {
+    // Une salle de SALON qui n'est plus annoncée n'existe plus : elle ne doit pas traîner dans la
+    // liste (elle n'apparaissait que sur l'appareil qui l'avait ouverte, d'où des listes différentes
+    // d'un appareil à l'autre). Seules les parties commencées restent, pour pouvoir les reprendre.
+    const mineHTML = saves.filter((g) => {
+      if (liveCodes.has(String(g.code || '').toUpperCase())) return false;
+      const st = g.state || null;
+      return (st ? st.phase : g.phase) === 'game';
+    }).map((g) => {
       const st = g.state || null;
       const paused = st ? st.phase === 'game' : g.phase === 'game';
       const host = st ? ((st.players[st.hostPid] || {}).name || '') : (g.host || '');
