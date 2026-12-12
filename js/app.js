@@ -1076,6 +1076,9 @@
   function renderStats() {
     const box = $('#statsList'); if (!box) return;
     const { rows, n, demo } = statsRows(statsWin);
+    const lbl = ({ w: 'les 7 derniers jours', m: 'les 31 derniers jours', y: 'les 2 ans' })[statsWin] || 'les 7 derniers jours';
+    const cnt = $('#statsCount');
+    if (cnt) cnt.textContent = n ? `${n} partie${n > 1 ? 's' : ''} sur ${lbl} · ${rows.length} joueur${rows.length > 1 ? 's' : ''}` : '';
     box.innerHTML = rows.length
       ? rows.map(({ n: name, k, r, pct }) => `<li data-p="${esc(k)}"><span class="grow"><b${(() => { const c = nameColor(name); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(name)}</b> <span class="muted"><span class="sw">${r.w} Victoire${r.w > 1 ? 's' : ''}</span> · <span class="sl">${r.l} Défaite${r.l > 1 ? 's' : ''}</span> · <span class="sd">${r.d} Nulle${r.d > 1 ? 's' : ''}</span></span></span>
           <span class="pbar" title="${r.w} victoire(s) sur ${r.g - r.d} partie(s) décisive(s)"><i style="width:${pct}%"></i></span>
