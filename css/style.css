@@ -1902,7 +1902,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
    (3 px à sa gauche, le reste à sa droite). Réservé à la souris : au doigt la barre flotte et
    ne prend aucune place. */
 @media (min-width: 801px) and (pointer: fine) {
-  #room #roomsList, #room #statsList, #room #deckPanel .deck-list { margin-right: -13px; padding-right: 3px; }
+  #room #roomsList, #room #statsList, #room #deckPanel .deck-list { margin-right: -14px; padding-right: 4px; }
 }
 @media (max-width: 800px) { #room { padding-right: 6px; } }
 

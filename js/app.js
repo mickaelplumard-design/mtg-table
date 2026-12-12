@@ -1852,7 +1852,7 @@
     }
     // Libellé explicite : on dit ce qui va se passer (et pas seulement « Confirmer »)
     const enPartie = (() => { try { return !!(V && V.phase === 'game'); } catch (e) { return false; } })();
-    leaveArmed = Date.now(); b.textContent = enPartie ? 'Confirmer ? (fin de partie)' : 'Confirmer ? (quitter la salle)';
+    leaveArmed = Date.now(); b.textContent = enPartie ? 'Confirmer ? (fin de partie)' : 'Confirmer ?';
     setTimeout(() => { if (leaveArmed) { leaveArmed = 0; b.textContent = 'Quitter'; } }, 5000);
   });
   // Confirmation en deux temps, dans le bouton : pas de boîte de dialogue native
