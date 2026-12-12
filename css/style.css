@@ -1606,3 +1606,10 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (max-width: 519px) {
   #room .play-head #soloBox:has(.seatpick) { flex: 1 1 100%; }
 }
+
+/* Dès qu'il y a de la place (ordinateur, iPhone paysage), l'en-tête garde une seule ligne :
+   le sélecteur de siège rétrécit au lieu de descendre d'une ligne. */
+@media (min-width: 520px) {
+  #room .play-head:has(.seatpick) { flex-wrap: nowrap; }
+  #room .play-head:has(.seatpick) #soloBox { flex: 0 1 auto; min-width: 0; }
+}
