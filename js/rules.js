@@ -755,7 +755,8 @@
         && /^(PayLife<ConvertedManaCost>)?$/.test(p.MayPlayAltManaCost || '') // Bolas's Citadel : payer des PV égaux à la valeur de mana
         && String(p.Affected).split(',').every((a) => /TopLibrary/.test(a)) && fgKnown(topF(p.Affected));
       // « If a triggered ability of a permanent you control triggers, it triggers an additional time » (Panharmonicon)
-      const harm = (p) => p.Mode === 'Panharmonicon' && only(p, ['Mode', 'ValidCard', 'ValidMode', 'ValidCause', 'Origin', 'Destination', 'IsPresent', 'PresentCompare', 'Description', 'EffectZone', 'Secondary']) && fgKnown(p.ValidCard || 'X')
+      const harm = (p) => p.Mode === 'Panharmonicon' && only(p, ['Mode', 'ValidCard', 'ValidMode', 'ValidCause', 'Origin', 'Destination', 'IsPresent', 'PresentCompare', 'Description', 'EffectZone', 'Secondary', 'ValidZone']) && fgKnown(p.ValidCard || 'X')
+        && (!p.ValidZone || String(p.ValidZone).split(',').every((x) => /^(Battlefield|Stack|Command|Graveyard)$/.test(x.trim()))) // Echoes of Eternity : « colorless spell … or another colorless permanent »
         && (!p.ValidCause || fgKnown(p.ValidCause)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
         && (!p.ValidMode || String(p.ValidMode).split(',').every((x) => /^(ChangesZone|ChangesZoneAll|Attacks|AttackersDeclared|AttackersDeclaredOneTarget|SpellCast)$/.test(x.trim()))) && /^(Battlefield|Graveyard)?$/.test(p.Origin || '') && /^(Battlefield|Graveyard)?$/.test(p.Destination || '');
       // « … AddStaticAbility$ <SVar> » où le SVar est un Panharmonicon conditionné par le mode choisi (Windcrag Siege) :

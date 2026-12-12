@@ -9794,5 +9794,41 @@ t('Trésor : annuler le lancement rend les jetons Trésor sacrifiés', () => {
   return tres().length === 2 ? true : 'Trésors rendus : ' + tres().length + ' (2 attendus)';
 });
 
+// Echoes of Eternity : « If a triggered ability of a colorless spell you control or another colorless permanent
+// you control triggers, that ability triggers an additional time » (statique Forge Panharmonicon + ValidZone).
+t('Echoes of Eternity : le déclencheur de mort d’un artefact incolore est doublé', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Echoes of Eternity'), 'battlefield');
+  const sire = H.add(s, 'A', k('Myr Sire'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[sire], 'A', { id: sire }, 5, false);
+  MT.Rules.sba(s); H.resolve(s);
+  const toks = bfCardsOf(s, 'A').filter((c) => c.token && /Myr/.test((s.db[c.key] || {}).name || '')).length;
+  if (toks !== 2) return 'jetons Myr : ' + toks + ' (2 attendus)';
+  // Contrôle négatif : sans Echoes, un seul jeton
+  const s2 = H.game(db);
+  const sire2 = H.add(s2, 'A', k('Myr Sire'), 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[sire2], 'A', { id: sire2 }, 5, false);
+  MT.Rules.sba(s2); H.resolve(s2);
+  const n2 = bfCardsOf(s2, 'A').filter((c) => c.token && /Myr/.test((s2.db[c.key] || {}).name || '')).length;
+  return n2 === 1 ? true : 'sans Echoes : ' + n2 + ' jeton(s) Myr (1 attendu)';
+});
+t('Echoes of Eternity : un permanent coloré n’est pas doublé', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Echoes of Eternity'), 'battlefield');
+  const dt = H.add(s, 'A', k('Doomed Traveler'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[dt], 'A', { id: dt }, 5, false);
+  MT.Rules.sba(s); H.resolve(s);
+  const spirits = bfCardsOf(s, 'A').filter((c) => c.token && /Spirit/.test((s.db[c.key] || {}).name || '')).length;
+  return spirits === 1 ? true : 'jetons Spirit : ' + spirits + ' (1 attendu : Doomed Traveler est blanc)';
+});
+t('Echoes of Eternity : son propre déclencheur n’est pas doublé (« another »)', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Echoes of Eternity'), 'battlefield');
+  const id = H.add(s, 'A', k('Myr Sire'), 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true }); H.resolve(s);
+  const copies = bfCardsOf(s, 'A').filter((c) => c.token && /Myr Sire/.test((s.db[c.key] || {}).name || '')).length;
+  return copies === 1 ? true : 'copies du sort : ' + copies + ' (1 attendue)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
