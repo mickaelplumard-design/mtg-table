@@ -388,11 +388,12 @@
   homeTab(qs.get('join') ? 'join' : 'create');
 
   // Choix de la couleur dès l'écran du pseudo (elle colore aussi cette page)
-  // La palette complète (16) sert aux sièges du salon ; l'accueil en montre 12, triées par teinte.
-  const HOME_COLORS = ['#e8834a', '#b08968', '#d9a13b', '#e0d3b8', '#9a9a5f', '#56c8a8', '#3fc1c9', '#5f8fb0', '#9fb3c8', '#4f8fe6',
-    '#7a6cf0', '#a46be0', '#d0b0d8', '#8a5a8f', '#d64fa0', '#e56b9b'];
-  const HOME_ROW = ['#e8834a', '#b08968', '#d9a13b', '#e0d3b8', '#56c8a8', '#3fc1c9', '#9fb3c8', '#4f8fe6',
-    '#7a6cf0', '#a46be0', '#d64fa0', '#e56b9b'];
+  // Palette demandée par Mickaël, dans cet ordre : marron foncé, orange, beige, jaune, turquoise,
+  // bleu, violet, lavande, rose, taupe, gris, blanc. Les 4 teintes en plus servent aux sièges du salon.
+  const HOME_ROW = ['#5C2E0E', '#FF8000', '#E8D5A9', '#FFD700', '#00C8B4', '#2F6BFF',
+    '#7F00FF', '#B39DFF', '#FF69B4', '#8B7D6B', '#808080', '#FFFFFF'];
+  const HOME_COLORS = ['#5C2E0E', '#FF8000', '#E8D5A9', '#FFD700', '#9a9a5f', '#00C8B4', '#2F6BFF', '#5f8fb0',
+    '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#8B7D6B', '#808080', '#FFFFFF'];
   let pendingColor = ''; // couleur choisie avant d'avoir écrit le pseudo
   function refreshHomeColors() {
     const box = $('#homeColors'); if (!box) return;
@@ -1257,8 +1258,8 @@
   let lastRoomCode = '';
   const colorTries = {};
   // Palette du sélecteur de couleur : sert aussi à colorer un pseudo absent de la salle
-  const NAME_COLORS = ['#e8834a', '#b08968', '#d9a13b', '#e0d3b8', '#9a9a5f', '#56c8a8', '#3fc1c9', '#5f8fb0', '#9fb3c8', '#4f8fe6',
-    '#7a6cf0', '#a46be0', '#d0b0d8', '#8a5a8f', '#d64fa0', '#e56b9b'];
+  const NAME_COLORS = ['#5C2E0E', '#FF8000', '#E8D5A9', '#FFD700', '#9a9a5f', '#00C8B4', '#2F6BFF', '#5f8fb0',
+    '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#8B7D6B', '#808080', '#FFFFFF'];
   function nameColor(name) {
     const inRoom = playerColor(name); if (inRoom) return inRoom;
     const memo = colorMemo(name); if (memo) return memo;
