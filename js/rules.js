@@ -293,7 +293,9 @@
   const fgNorm = (t) => String(t).replace(/^[A-Z][\w' -]{2,30} — /, '').replace(/\bNICKNAME\b/g, 'CARDNAME')
     .replace(/\bthis (creature|artifact|enchantment|land|permanent|spell|card|planeswalker|vehicle|aura|equipment|token)\b/gi, 'CARDNAME')
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/ (him|her)( |$)/g, ' it$2').trim();
-  function fgParams(line) { const p = {}; for (const part of line.split('|')) { const m = part.match(/^\s*([A-Za-z]+\d*)\$\s?(.*?)\s*$/); if (m) p[m[1]] = m[2]; } return p; } // « DestinationZone2 / LibraryPosition2 » : le chiffre fait partie du nom
+  // Paramètres d'un nœud Forge. Seuls les noms numérotés réellement lus sont reconnus (« DestinationZone2 »,
+  // « LibraryPosition2 ») : un `ValidCards2` ignoré vaut mieux qu'un paramètre inconnu qui fait refuser la carte.
+  function fgParams(line) { const p = {}; for (const part of line.split('|')) { const m = part.match(/^\s*((?:DestinationZone|LibraryPosition)2|[A-Za-z]+)\$\s?(.*?)\s*$/); if (m) p[m[1]] = m[2]; } return p; }
   // Un filtre « Creature.Other+YouCtrl,Artifact.YouCtrl » / « You » / « Player.Opponent » est-il compris ?
   // « +inRealZoneBattlefield » (carte réelle, pas un jeton-copie) : sans effet ici, on l'ignore
   const fgReal = (x) => String(x).replace(/\+inRealZoneBattlefield/g, '').replace(/;/g, ','); // « A;B » = A ou B
@@ -4788,7 +4790,7 @@
       }
       if (api === 'ChooseType' && (!/^(Creature|Card)$/.test(p.Type) || (p.Defined && p.Defined !== 'You'))) return 'type ' + p.Type;
       if (api === 'Effect') { const e = fgEff(sc, p); if (typeof e === 'string') return 'effet ' + e; }
-      if (api === 'Dig' && (!/^(Hand|Battlefield|Exile|Library)$/.test(p.DestinationZone || 'Hand') || !/^(Library|Graveyard|Hand)$/.test(p.DestinationZone2 || 'Library') || (p.ChangeNum && !/^(\d+|All)$/.test(p.ChangeNum) && !fgAmountOk(sc, p.ChangeNum)))) return 'dig zones';
+      if (api === 'Dig' && (!/^(Hand|Battlefield|Exile|Library)$/.test(p.DestinationZone || 'Hand') || !/^(Library|Graveyard|Hand|Exile)$/.test(p.DestinationZone2 || 'Library') || (p.ChangeNum && !/^(\d+|All)$/.test(p.ChangeNum) && !fgAmountOk(sc, p.ChangeNum)))) return 'dig zones';
       // « tu peux la mettre sur le champ de bataille engagée » : l'engagement et l'invite ne sont écrits que vers
       // le champ de bataille (Explorer's Scope, Fecund Greenshell). `Optional` seul est déjà géré par la fouille.
       if (api === 'Dig' && (p.Tapped != null || p.PromptToSkipOptionalAbility != null || p.OptionalAbilityPrompt != null) && p.DestinationZone !== 'Battlefield') return 'dig opt';
@@ -5667,7 +5669,7 @@
           for (const q of players('You').slice(0, 1)) {
             const n = amt('DigNum'); const top = s.players[q].zones.library.slice(0, n); if (!top.length) break;
             const m = p.ChangeNum === 'All' ? top.length : p.ChangeNum ? amt('ChangeNum') : 1;
-            const rest = p.DestinationZone2 === 'Graveyard' ? 'gy' : p.DestinationZone2 === 'Hand' ? 'hand' : p.LibraryPosition2 === '0' ? null : 'bottom';
+            const rest = p.DestinationZone2 === 'Graveyard' ? 'gy' : p.DestinationZone2 === 'Hand' ? 'hand' : p.DestinationZone2 === 'Exile' ? 'ex' : p.LibraryPosition2 === '0' ? null : 'bottom';
             // Bibliothèque : la carte gardée revient sur le dessus (LibraryPosition 0) ou au-dessous (-1) — Thassa's Oracle, Counterbalance
             const libTop = p.DestinationZone === 'Library' && p.LibraryPosition !== '-1';
             const libBot = p.DestinationZone === 'Library' && p.LibraryPosition === '-1';
@@ -9977,12 +9979,19 @@
     const p = s.players[pid];
     const left = top.filter((id) => p.zones.library.includes(id));
     if (!left.length || !rest) return;
-    p.zones.library = p.zones.library.filter((id) => !left.includes(id));
+    // Les branches qui passent par moveCard doivent laisser la carte DANS la bibliothèque : moveCard retrouve
+    // la carte par locate(), et une carte déjà retirée de sa zone n'est déplacée nulle part (sans erreur).
     if (rest === 'hand') { // « Otherwise, put it into your hand » (Fecund Greenshell)
       for (const id of left) St().moveCard(s, pid, id, { zone: 'hand' }, true);
       L(s, pid, `${pn(s, pid)} met ${left.length > 1 ? 'les ' + left.length + ' autres cartes' : 'la carte'} dans sa main.`);
       return;
     }
+    if (rest === 'ex') { // Look at the top five, put one into your hand, and EXILE the rest (Browse, Eye of Yawgmoth)
+      for (const id of left) St().moveCard(s, pid, id, { zone: 'exile' }, true);
+      L(s, pid, `${pn(s, pid)} exile ${left.length > 1 ? 'les ' + left.length + ' autres cartes' : 'la carte'}.`);
+      return;
+    }
+    p.zones.library = p.zones.library.filter((id) => !left.includes(id));
     if (rest === 'gy') { p.zones.library.unshift(...left); for (const id of left) St().moveCard(s, pid, id, { zone: 'graveyard' }, true); L(s, pid, `${pn(s, pid)} met les ${left.length} autre(s) carte(s) au cimetière.`); return; }
     for (let i = left.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [left[i], left[j]] = [left[j], left[i]]; }
     p.zones.library.push(...left);

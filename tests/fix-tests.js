@@ -10053,5 +10053,34 @@ t('Fecund Greenshell : terrain du dessus → champ de bataille engagé, non-terr
   return H.zone(c.s, c.top) === 'hand' ? true : 'terrain refusé : zone = ' + H.zone(c.s, c.top) + ' (main attendue)';
 });
 
+// 579. Browse : « regarde les 5 du dessus, une en main, le reste EXILÉ » — DestinationZone2$ Exile n'était pas
+// lu, le moteur envoyait le reste au-dessous de la bibliothèque (carte « automatisée » mais fausse en jeu).
+const DB_BROWSE = Object.assign({}, db, {
+  'test:browse': {
+    key: 'test:browse', name: 'Browse', type: 'Enchantment', cost: '{2}{U}{U}', cmc: 4,
+    text: '{2}{U}{U}: Look at the top five cards of your library. Put one of them into your hand and exile the rest.',
+    forge: 'Name:Browse\nA:AB$ Dig | Cost$ 2 U U | DigNum$ 5 | ChangeNum$ 1 | DestinationZone2$ Exile | SpellDescription$ Look at the top five cards of your library, put one of them into your hand, and exile the rest.',
+  },
+});
+t('Browse : une carte en main, les 4 autres exilées', () => {
+  const s = H.game(DB_BROWSE); s.phase = 'game'; s.turn = { pid: 'A', n: 63, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const b = H.add(s, 'A', 'test:browse', 'battlefield'); s.cards[b].sick = false;
+  const lib = [H.add(s, 'A', k('Island'), 'library'), H.add(s, 'A', k('Forest'), 'library'), H.add(s, 'A', k('Hill Giant'), 'library'), H.add(s, 'A', k('Grizzly Bears'), 'library'), H.add(s, 'A', k('Forest'), 'library')];
+  s.players.A.zones.library = lib.slice();
+  s.players.A.pool = { U: 2, C: 2 };
+  const acts = MT.Rules.info(s.db, s.cards[b]).acts || [];
+  const idx = acts.findIndex((a) => !a.mana);
+  if (idx < 0) return 'aucune capacité activée reconnue';
+  H.act(s, 'A', { type: 'activate', id: b, idx });
+  H.resolve(s);
+  if (!s.players.A.search) return 'la fenêtre de fouille ne s’est pas ouverte';
+  H.act(s, 'A', { type: 'searchPick', id: lib[0] });
+  H.resolve(s);
+  if (!s.players.A.zones.hand.includes(lib[0])) return 'la carte choisie n’est pas en main (' + H.zone(s, lib[0]) + ')';
+  const ex = lib.slice(1).filter((id) => H.zone(s, id) === 'exile').length;
+  if (ex !== 4) return 'le reste n’est pas exilé : ' + ex + '/4 en exil (' + lib.slice(1).map((id) => H.zone(s, id)).join(',') + ')';
+  return s.players.A.zones.library.length === 0 ? true : 'la bibliothèque garde ' + s.players.A.zones.library.length + ' carte(s)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
