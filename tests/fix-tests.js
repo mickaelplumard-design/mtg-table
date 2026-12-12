@@ -9898,5 +9898,39 @@ t('Forensic Gadgeteer : {1} de moins sur les capacités des artefacts (plancher 
   return s.players.A.zones.graveyard.includes(map) ? true : 'Expedition Map n’a pas été sacrifiée';
 });
 
+// 572. Steel Hellkite : {X} détruit les permanents non-terrain de valeur X dont le contrôleur a été blessé au combat par lui
+t('Steel Hellkite : {X} détruit les permanents de valeur X du joueur blessé par lui, une fois par tour', () => {
+  const K = 'test:steel-hellkite';
+  const fiche = {
+    key: K, name: 'Steel Hellkite', nameFr: null, img: null, type: 'Artifact Creature — Dragon',
+    text: 'Flying\n{2}: This creature gets +1/+0 until end of turn.\n{X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn. Activate only once each turn.',
+    cost: '{6}', cmc: 6, power: '5', toughness: '5', layout: 'normal', faces: null,
+    forge: 'Name:Steel Hellkite\nA:AB$ Pump | Cost$ 2 | NumAtt$ +1 | SpellDescription$ CARDNAME gets +1/+0 until end of turn.\nA:AB$ DestroyAll | Cost$ X | ValidCards$ Permanent.nonLand+cmcEQX+ControlledBy Player.wasDealtCombatDamageThisTurnBySource | ActivationLimit$ 1 | Hidden$ True | SpellDescription$ Destroy each nonland permanent with mana value X whose controller was dealt combat damage by CARDNAME this turn. Activate only once each turn.',
+  };
+  const db2 = Object.assign({}, db); db2[K] = fiche;
+  const s = H.game(db2);
+  const sh = H.add(s, 'A', K, 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');     // cmc 2, A : doit survivre (A n'a pas été blessé)
+  const foe2 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');     // cmc 2, B : détruit (X = 2)
+  const foe1 = H.add(s, 'B', k('Sol Ring'), 'battlefield');          // cmc 1, B : valeur ≠ X
+  const foeLand = H.add(s, 'B', k('Forest'), 'battlefield');         // terrain : jamais détruit
+  // blessures de combat de Steel Hellkite au joueur B (pas à A)
+  MT.Rules.dealDamage(s, s.cards[sh], 'A', { pid: 'B' }, 3, true);
+  for (let i = 0; i < 2; i++) H.act(s, 'A', { type: 'tapMana', id: H.add(s, 'A', k('Forest'), 'battlefield') });
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: sh, idx: 1, x: 2 });
+  if (!(s.stack || []).some((x) => x.srcId === sh)) return 'la capacité n’est pas allée sur la pile';
+  H.resolve(s);
+  if (H.zone(s, foe2) !== 'graveyard') return 'le permanent cmc 2 du joueur blessé est encore sur le champ';
+  if (H.zone(s, foe1) !== 'battlefield') return 'un permanent de valeur 1 a été détruit (X = 2 attendu)';
+  if (H.zone(s, foeLand) !== 'battlefield') return 'le terrain a été détruit (non-terrain attendu)';
+  if (H.zone(s, ours) !== 'battlefield') return 'un permanent de A a été détruit alors que A n’a pas été blessé';
+  // « Activate only once each turn » : la seconde activation est refusée
+  s.prio = { pid: 'A', passed: [] };
+  const again = MT.Rules.activateCheck(s, 'A', sh, 1, {});
+  if (again.ok) return 'la capacité {X} peut être activée deux fois dans le même tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
