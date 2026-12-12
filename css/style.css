@@ -1493,7 +1493,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 
 /* première ligne des blocs */
 #room .panel .blk-title, #room .room-head .blk-title, #room .panel-head > h3 > .blk-title,
-#roomsRefresh, #statsBox .stats-tabs button, #room #homeTabs button {
+#room #roomsRefresh, #statsBox .stats-tabs button, #room #homeTabs button {
   height: var(--bh); min-height: var(--bh); font-size: var(--bf);
 }
 
