@@ -429,7 +429,13 @@
     box.hidden = !!(net && net.code);
     const ht = $('#homeTabs'); if (ht) ht.hidden = !!(net && net.code); // les onglets Créer/Rejoindre vivent dans le titre du bloc
     const cn = $('#cancelBtn'); if (cn) cn.hidden = !(net && net.code);
-    const sb = $('#startBtn'); if (sb) { let hp = false; try { hp = !!net && !!net.code && isHost(); } catch (e) { hp = false; } sb.hidden = !hp; }
+    const sb = $('#startBtn'); if (sb) {
+      let hp = false, ready = false;
+      try { hp = !!net && !!net.code && isHost(); } catch (e) { hp = false; }
+      // Le bouton « Go » n'apparaît que si la partie peut réellement démarrer (deux decks choisis)
+      try { ready = !!V && V.order.filter((pid) => V.players[pid] && V.players[pid].deck).length >= 2; } catch (e) { ready = false; }
+      sb.hidden = !(hp && ready);
+    }
     const rc = $('#roomCode'); const has = !!(net && net.code);
     if (rc) { if (!has) rc.textContent = '—'; const h2 = rc.closest('h2'); if (h2) h2.hidden = !has; }
   }
@@ -1451,7 +1457,10 @@
       sb.classList.toggle('soon', !ready);
       sb.disabled = !ready;
       sb.title = ''; // pas d'info-bulle : l'état du bouton suffit
-      sb.textContent = ready ? 'Go' : '🚫';
+      sb.textContent = 'Go';
+      // Rien à lancer tant que deux joueurs n'ont pas de deck : on n'affiche pas de bouton bloqué,
+      // « Go » n'apparaît qu'au moment où la partie peut démarrer.
+      sb.hidden = !(ready && !(net && net.spectator));
     } else hc.innerHTML = net && net.spectator ? '<span class="spec-badge">👁 Tu regardes en spectateur</span> <span class="muted">La partie n’a pas encore commencé.</span>' : '<span class="muted">En attente du lancement par l’hôte…</span>';
     renderDeckList();
   }

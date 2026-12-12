@@ -1349,7 +1349,7 @@ button.armed { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
 #room .play-head #startBtn, #room .play-head #cancelBtn { margin-left: 0; }
 /* Onglets « Créer / Rejoindre » : plus petits que le titre, et serrés au bord droit */
 #room .play-head #homeTabs { flex: 0 0 auto !important; width: auto !important; margin: 0 !important; gap: 5px; }
-#room .play-head #homeTabs button { flex: 0 0 auto !important; width: auto !important; height: 30px !important; min-height: 30px !important;
+#room .play-head #homeTabs button { flex: 0 0 auto !important; width: auto !important; height: 34px !important; min-height: 34px !important;
   max-height: 30px !important; padding: 0 12px !important; font-size: 13px !important; }
 
 /* ------------------------------------------------------------------
@@ -1502,6 +1502,10 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #room #startBtn, #room #cancelBtn, #room #playerList button, #room .seatpick,
 #room #roomsList button, #room #statsList button, #room #deckList button, #room #soloBox button {
   height: var(--bh2); min-height: var(--bh2); font-size: var(--bf);
+}
+/* Bandeau du bloc Jouer : « Créer / Rejoindre », « Go » et « Annuler » à la hauteur du titre (34 px) */
+#room .play-head #startBtn, #room .play-head #cancelBtn {
+  height: var(--bh); min-height: var(--bh); max-height: var(--bh);
 }
 #room .seatpick .swatch, #room .seatpick .seatx { min-height: 0; }
 #room .seatpick .seatx { height: 22px; font-size: 12px; }
