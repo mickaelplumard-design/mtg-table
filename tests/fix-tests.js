@@ -9545,5 +9545,62 @@ t('Wulfgar of Icewind Dale : double le déclencheur d’attaque d’une créatur
   return theirs.n === 1 ? true : 'créature adverse : ' + theirs.n + ' marqueur(s) (1 attendu, non doublé)';
 });
 
+// Leyline of the Guildpact : « Each nonland permanent you control is all colors. » — la statique Forge
+// (SetColor$ All) n'était pas acceptée (seules les couleurs nommées l'étaient), donc aucun effet en jeu.
+// Preuve observable par la protection (702.16) : une créature avec « protection from white » /
+// « from multicolored » n'est protégée QUE si la source a cette couleur.
+t('Leyline of the Guildpact : mes permanents non-terrain sont de toutes les couleurs (protection), pas ceux de l’adversaire', () => {
+  const db3 = Object.assign({}, db, {
+    'test:srcgreen': { key: 'test:srcgreen', name: 'Test Source Verte', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: 2, toughness: 2, colors: 'G', text: '' },
+    'test:protwhite': { key: 'test:protwhite', name: 'Test Pro Blanc', type: 'Creature — Bear', cost: '{1}{W}', cmc: 2, power: 2, toughness: 2, colors: 'W', text: 'Protection from white' },
+    'test:protmulti': { key: 'test:protmulti', name: 'Test Pro Multicolore', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: 2, toughness: 2, colors: 'G', text: 'Protection from multicolored' },
+  });
+  const go = (withLeyline) => {
+    const s = H.game(db3); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    if (withLeyline) H.add(s, 'A', k('Leyline of the Guildpact'), 'battlefield');
+    const mine = H.add(s, 'A', 'test:srcgreen', 'battlefield');
+    const enemy = H.add(s, 'B', 'test:srcgreen', 'battlefield');
+    const pw = H.add(s, 'B', 'test:protwhite', 'battlefield');
+    const pm = H.add(s, 'B', 'test:protmulti', 'battlefield');
+    MT.Rules.sba(s);
+    return {
+      w: MT.Rules.protects(s, s.cards[pw], s.cards[mine]), m: MT.Rules.protects(s, s.cards[pm], s.cards[mine]),
+      mineCols: (s.cards[mine].tyMod || {}).col,
+      enemyW: MT.Rules.protects(s, s.cards[pw], s.cards[enemy]),
+    };
+  };
+  const before = go(false);
+  if (before.w || before.m) return 'sans Leyline, la source verte est déjà protégée (blanc=' + before.w + ', multicolore=' + before.m + ')';
+  const after = go(true);
+  if (!after.w) return 'avec Leyline, la source n’a pas le blanc (tyMod.col=' + JSON.stringify(after.mineCols) + ')';
+  if (!after.m) return 'avec Leyline, la source n’est pas multicolore (tyMod.col=' + JSON.stringify(after.mineCols) + ')';
+  if (after.enemyW) return 'la créature de l’adversaire est devenue blanche à tort';
+  return true;
+});
+
+// Heraldic Banner : « Creatures you control of the chosen color get +1/+0 » — la statique Forge
+// (Affected$ Creature.ChosenColor+YouCtrl) était refusée faute de la propriété ChosenColor.
+// Preuve observable : la force change de camp selon la couleur choisie, et seulement chez soi.
+t('Heraldic Banner : +1/+0 aux créatures de la couleur choisie que tu contrôles, pas celles de l’adversaire', () => {
+  const dbs = Object.assign({}, db, {
+    'test:rouge': { key: 'test:rouge', name: 'Test Rouge', type: 'Creature — Goblin', cost: '{1}{R}', cmc: 2, power: 2, toughness: 2, colors: 'R', text: '' },
+    'test:vert': { key: 'test:vert', name: 'Test Vert', type: 'Creature — Elf', cost: '{1}{G}', cmc: 2, power: 2, toughness: 2, colors: 'G', text: '' },
+  });
+  const s = H.game(dbs); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ban = H.add(s, 'A', k('Heraldic Banner'), 'battlefield');
+  s.cards[ban].chosenColor = 'Red';
+  const mineR = H.add(s, 'A', 'test:rouge', 'battlefield');
+  const mineG = H.add(s, 'A', 'test:vert', 'battlefield');
+  const foeR = H.add(s, 'B', 'test:rouge', 'battlefield');
+  MT.Rules.sba(s);
+  const P = (id) => MT.Rules.pt(s, s.cards[id]).p;
+  if (P(mineR) !== 3) return 'rouge chez moi : ' + P(mineR) + ' (3 attendu)';
+  if (P(mineG) !== 2) return 'vert chez moi : ' + P(mineG) + ' (2 attendu, aucun bonus)';
+  if (P(foeR) !== 2) return 'rouge adverse : ' + P(foeR) + ' (2 attendu, aucun bonus)';
+  s.cards[ban].chosenColor = 'Green'; MT.Rules.sba(s);
+  if (P(mineG) !== 3 || P(mineR) !== 2) return 'après choix du vert : vert=' + P(mineG) + ' (3) rouge=' + P(mineR) + ' (2)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
