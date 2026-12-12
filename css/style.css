@@ -1738,3 +1738,14 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   /* le <h3> contient un second span vide : sans gap, plus de 8 px de vide avant le sélecteur */
   #deckPanel .panel-head > h3 { gap: 0; }
 }
+
+/* Bordures neutres sur toutes les bulles des onglets du salon : la même teinte grise que
+   les champs de saisie (#3a434f), sans dominante de la couleur du joueur. */
+#room .panel .blk-title,
+#room .panel-head > h3 > .blk-title,
+#room #deckPanel input, #room #deckPanel select, #room #deckPanel textarea,
+#room #importPanel input, #room #importPanel select, #room #importPanel textarea,
+#room #importPanel .panel-head .primary,
+#room #statsBox .stats-tabs button,
+#room #roomsBox button, #room #roomsRefresh, #room #deckRand, #room #cancelBtn, #room #startBtn,
+#room #hostControls .fmt { border-color: #3a434f; }
