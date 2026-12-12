@@ -637,8 +637,10 @@
   // Signature d'une salle : ce qu'elle annonce (phase, joueurs, tour). Une salle supprimée reste masquée
   // tant que rien n'a changé ; dès qu'une partie démarre ou qu'un joueur arrive, c'est une autre partie :
   // elle réapparaît. Sinon les suppressions ne tenaient que 30 minutes.
-  const roomSig = (r) => [String(r.code || '').toUpperCase(), String(r.phase || ''), String(r.host || ''),
-    (Array.isArray(r.pl) ? r.pl.map((x) => (x && x.n) || '').join(',') : '')].join('|');
+  // Signature d'une salle pour le masquage local : code, phase et hôte. La liste des joueurs n'y entre
+  // plus — un simple départ ou une arrivée faisait réapparaître une salle qu'on venait de supprimer ;
+  // seule une nouvelle manche (phase qui change) la ramène, comme l'annonce le message.
+  const roomSig = (r) => [String(r.code || '').toUpperCase(), String(r.phase || ''), String(r.host || '')].join('|');
   function roomGone(r) {
     const e = (LS.get('mt.gone', {}) || {})[String(r.code || '').toUpperCase()];
     if (!e) return false;
@@ -797,15 +799,18 @@
     renderRooms(lastRooms);
     if (roomsBusy) return;
     roomsBusy = true; if (btn) btn.classList.add('busy');
-    // Parties gardées par le serveur : c'est ce qui fait apparaître ici une partie ouverte sur un autre appareil
-    if (MT.Srv && MT.Srv.charger) {
-      try { await Promise.race([MT.Srv.charger(), new Promise((r) => setTimeout(r, 4000))]); } catch (e) { /* hors ligne */ }
-    }
-    let rooms = null;
-    try { rooms = await Promise.race([MT.Net.listRooms(), new Promise((res) => setTimeout(() => res(null), 6000))]); }
-    catch (e) { rooms = null; }
+    // Parties gardées par le serveur : c'est ce qui fait apparaître ici une partie ouverte sur un autre appareil.
+    // Les deux sources partent ensemble et chacune rafraîchit la liste dès qu'elle arrive : attendre
+    // le serveur (jusqu'à 4 s) avant d'interroger ntfy (jusqu'à 6 s) faisait apparaître les salles
+    // ouvertes par vagues, plusieurs secondes après l'écran.
+    const pSrv = (MT.Srv && MT.Srv.charger)
+      ? Promise.race([MT.Srv.charger().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]).then(() => { if (!$('#room').hidden) renderRooms(lastRooms); })
+      : Promise.resolve();
+    const pRooms = Promise.race([MT.Net.listRooms().catch(() => null), new Promise((res) => setTimeout(() => res(null), 6000))]).then((rooms) => {
+      if (Array.isArray(rooms)) { lastRooms = rooms; if (!$('#room').hidden) renderRooms(lastRooms); }
+    });
+    await Promise.all([pSrv, pRooms]);
     roomsBusy = false; if (btn) btn.classList.remove('busy');
-    lastRooms = Array.isArray(rooms) ? rooms : [];
     renderRooms(lastRooms);
   }
   const roomsListEl = $('#roomsList');

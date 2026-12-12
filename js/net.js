@@ -189,9 +189,24 @@
       annSig = sig; annT = now; announce(info);
     }
     const annEvery = setInterval(() => maybeAnnounce(true), 300000); // toutes les 5 min : ntfy gratuit = ~250 messages / jour par connexion
-    // iOS envoie « pagehide » dès qu'on change d'appli : annoncer la fermeture à ce moment retirait la
-    // salle de l'autre appareil alors que l'hôte tournait toujours. On ne ferme plus l'annonce ici ;
-    // elle expire d'elle-même (25 min) et « Quitter » l'envoie explicitement.
+    // Salon vide (personne d'autre que moi) : on annonce la fermeture à la sortie de la page. Sans ça, un
+    // simple F5 ou la fermeture de l'onglet laissait la salle ouverte 8 min — impossible à rejoindre, et
+    // une nouvelle salle créée ensuite apparaissait à côté de l'ancienne. Une partie en cours, elle, reste.
+    let fermeSeul = false;
+    const fermerSiSeul = () => {
+      if (closed) return;
+      const autres = state.order.filter((q) => q !== opts.pid && state.players[q] && conns.has(q)).length;
+      if (state.phase === 'lobby' && autres === 0) { announce({ code, closed: true }); fermeSeul = true; }
+    };
+    // Retour sur la page (autre appli, onglet remis au premier plan) : on réannonce la salle
+    const rouvrirSiSeul = () => { if (fermeSeul && !closed) { fermeSeul = false; annSig = ''; maybeAnnounce(true); } };
+    try {
+      addEventListener('pagehide', fermerSiSeul);
+      addEventListener('pageshow', rouvrirSiSeul);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') rouvrirSiSeul(); });
+    } catch (e) { /* ignore */ }
+    // Un salon où d'autres joueurs sont connectés reste annoncé quand l'hôte change d'appli (iOS envoie
+    // « pagehide ») : c'est la règle ci-dessus qui tranche, et « Quitter » envoie la fermeture explicite.
     function broadcast() {
       for (const [pid, c] of conns) {
         if (!c.conn.open) continue;
