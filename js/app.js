@@ -1691,9 +1691,14 @@
   { const h2rc = $('#roomCode').closest('h2'); (h2rc || $('#roomCode')).onclick = () => copyLink(); }
   { const cb = $('#cancelBtn'); if (cb) cb.onclick = () => {
       if (isHost()) { /* la salle est fermée pour tout le monde, comme « Quitter » */ }
+      const codeFerme = (net && net.code) || '';
+      const enJeu = !!(V && V.phase === 'game');
       try { if (net) net.close(); } catch (e) { /* ignore */ }
       net = null; V = null;
       // On reste dans le salon : la salle est fermée, mais on ne repasse pas par l'écran de connexion.
+      // Le salon fermé n'existe plus : sa sauvegarde de lobby part avec, sinon il resterait
+      // une ligne « salle ouverte » impossible à rejoindre. Une partie commencée n'est jamais effacée.
+      if (codeFerme && !enJeu && MT.Srv && MT.Srv.oublier) { try { MT.Srv.oublier(codeFerme); } catch (e) { /* ignore */ } }
       try { LS.set('mt.lastroom', null); } catch (e) { /* ignore */ }
       try { sessionStorage.setItem('mt.backToRoom', '1'); sessionStorage.removeItem('mt.retour'); } catch (e) { /* ignore */ }
       try { renderRoom(); } catch (e) { /* ignore */ }
