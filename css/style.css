@@ -1730,3 +1730,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #deckPanel #deckWho { flex: 1 1 0; width: 100%; min-width: 0; max-width: none; }
   #deckPanel #deckRand { flex: 0 0 auto; justify-self: end; }
 }
+
+@media (max-width: 519px) {
+  /* le <h3> contient un second span vide : sans gap, plus de 8 px de vide avant le sélecteur */
+  #deckPanel .panel-head > h3 { gap: 0; }
+}
