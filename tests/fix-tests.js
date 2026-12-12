@@ -10542,5 +10542,55 @@ t('Kambal, Profiteering Mayor : reconnue par la couverture', () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 597. Mindbreak Trap : « exile any number of target spells » — le sort visé part en exil sans se résoudre
+t('Mindbreak Trap : exile le sort ciblé (pile → exil)', () => {
+  const s = H.game(db);
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  const mtn = H.add(s, 'B', k('Mountain'), 'battlefield');
+  H.act(s, 'B', { type: 'tapMana', id: mtn });
+  s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: bolt, targets: [{ pid: 'A' }] });
+  const ib = s.stack.find((x) => x.cardId === bolt);
+  if (!ib) return 'l’éclair n’est pas sur la pile';
+  const mt = H.add(s, 'A', k('Mindbreak Trap'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: mt, free: true });
+  const im = s.stack.find((x) => x.cardId === mt);
+  if (!im) return 'Mindbreak Trap n’est pas sur la pile';
+  if (!((im.nT || 0) >= 2)) return 'nT = ' + im.nT + ' (plusieurs cibles attendues)';
+  const cands = MT.Rules.tgtCands(s, 'A', im.sid, 0) || [];
+  if (!cands.some((x) => x.sid === ib.sid)) return 'le sort visé n’est pas proposé : ' + JSON.stringify(cands);
+  if (cands.some((x) => x.id || x.pid)) return 'des permanents/joueurs sont proposés : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: im.sid, targets: [{ sid: ib.sid }] });
+  H.resolve(s);
+  if (H.zone(s, bolt) !== 'exile') return 'l’éclair est en ' + H.zone(s, bolt) + ' (exil attendu)';
+  if (s.players.A.life !== 20) return 'A a subi des blessures : ' + s.players.A.life;
+  return H.zone(s, mt) === 'graveyard' ? true : 'Mindbreak Trap est en ' + H.zone(s, mt);
+});
+
+// 598. Mindbreak Trap : la couverture ne signale plus la carte (ChangeZone pile → exil, Count$ValidStack)
+t('Mindbreak Trap : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Mindbreak Trap'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
+// 599. Mindbreak Trap : « if an opponent cast three or more spells this turn, you may pay {0} » — coût alternatif
+t('Mindbreak Trap : coût alternatif {0} seulement après 3 sorts adverses', () => {
+  const s = H.game(db);
+  const mt = H.add(s, 'A', k('Mindbreak Trap'), 'hand');
+  const alts0 = MT.Rules.handAlts(s, 'A', s.cards[mt]) || [];
+  const a0 = alts0[0];
+  if (!a0 || a0.cost !== '{0}') return 'coût alternatif non reconnu : ' + JSON.stringify(alts0);
+  if (a0.ok) return 'proposé sans les 3 sorts adverses';
+  s.castsT = { n: 3, ids: ['x1', 'x2'], by: ['B', 'B'] };
+  if ((MT.Rules.handAlts(s, 'A', s.cards[mt])[0] || {}).ok) return '2 sorts adverses suffisent à tort';
+  s.castsT = { n: 3, ids: ['x1', 'x2', 'x3'], by: ['B', 'B', 'B'] };
+  const a1 = (MT.Rules.handAlts(s, 'A', s.cards[mt]) || [])[0];
+  if (!a1 || !a1.ok) return 'refusé avec 3 sorts adverses : ' + JSON.stringify(a1);
+  const chk = MT.Rules.castCheck(s, 'A', mt, { force: true, hAlt: 0 });
+  return chk.ok && chk.way && chk.way.hAlt && chk.way.hAlt.cost === '{0}' ? true : 'castCheck = ' + JSON.stringify({ ok: chk.ok, why: chk.why });
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

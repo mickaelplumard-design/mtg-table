@@ -2846,6 +2846,9 @@
   const COLOR_FR = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
   // Texte avec symboles de mana : « {2}{G} » → pastilles rondes (W blanc, U bleu, B noir, R rouge, G vert, C incolore, chiffres)
   const manaTxt = (txt) => esc(txt).replace(/\{([WUBRGC]|\d+|X|T|Q|E)\}/g, (m0, k) => k === 'T' ? '<span class="pip m-T" title="Engager">⟳</span>' : k === 'Q' ? '<span class="pip m-T" title="Dégager">⟲</span>' : k === 'E' ? '<span class="pip m-C" title="Énergie">⚡</span>' : /^[WUBRGC]$/.test(k) ? `<span class="pip m-${k}" title="${COLOR_FR[k]}"></span>` : `<span class="pip m-C">${k}</span>`);
+  // Valeur approximative d'un coût écrit (« {2}{U}{U} » → 4) : sert à proposer un coût alternatif MOINS cher
+  // que le coût imprimé (Mindbreak Trap : « pay {0} rather than pay this spell's mana cost »).
+  const cNum = (t) => (String(t || '').match(/\{[^}]+\}/g) || []).reduce((a, x) => a + (/^\{(\d+)\}$/.test(x) ? +x.slice(1, -1) : 1), 0);
   const pipsHTML = (pool) => Object.keys(COLOR_FR).filter((k) => pool && pool[k] > 0).map((k) => `<span class="pip m-${k}" title="${COLOR_FR[k]}">${pool[k]}</span>`).join('');
   // Lancer une carte (vérifie avant d'envoyer, demande X si besoin)
   // Cartes jouables depuis une autre zone : affichées à droite de la main, séparées et semi-transparentes.
@@ -2931,8 +2934,10 @@
     const chk = R().castCheck(shim(), PID, id, opts);
     // Coût alternatif en points de vie (« If you control a Swamp, you may pay 4 life rather than pay this
     // spell's mana cost » — Dégommage) : sans ce choix, le sort était refusé faute de mana, ou payé en engageant.
+    // Coût alternatif moins cher que le coût imprimé (points de vie — Dégommage — ou « pay {0} rather than
+    // pay this spell's mana cost » — Mindbreak Trap) : sans ce choix, le sort était refusé faute de mana.
     const lifeAlts = (V.players[PID] && V.players[PID].zones.hand.includes(id) && opts.hAlt == null && !opts.noAlt && R().handAlts)
-      ? (R().handAlts(shim(), PID, c) || []).map((h, k) => ({ h, k })).filter((x) => x.h && x.h.ok && !x.h.morph && (x.h.life || 0) > 0) : [];
+      ? (R().handAlts(shim(), PID, c) || []).map((h, k) => ({ h, k })).filter((x) => x.h && x.h.ok && !x.h.morph && !x.h.pick && ((x.h.life || 0) > 0 || (x.h.cost && cNum(x.h.cost) < cNum(d.cost || '')))) : [];
     if (!chk.ok && !shiftDown && !forceOn && !lifeAlts.length) {
       // Carte injouable mais qui a une autre façon d'arriver : ninjutsu (Yuriko), prédire, cyclage…
       // Le double-clic, geste naturel, ne doit pas se contenter d'un refus.
@@ -2948,7 +2953,7 @@
     if (lifeAlts.length && (opts.castAlt == null)) {
       const items = [{ title: cname(c.key) }];
       if (chk.ok) items.push({ label: `Payer le coût normal ${d.cost || ''}`, fn: () => tryCast(id, Object.assign({}, opts, { castAlt: false, noAlt: true })) });
-      for (const { h, k } of lifeAlts.slice(0, 2)) items.push({ label: `🩸 Payer ${h.life} PV à la place du coût de mana`, fn: () => tryCast(id, Object.assign({}, opts, { hAlt: k, castAlt: true })) });
+      for (const { h, k } of lifeAlts.slice(0, 2)) items.push({ label: (h.life || 0) > 0 ? `🩸 Payer ${h.life} PV à la place du coût de mana` : `💠 Payer ${h.cost} à la place du coût de mana`, fn: () => tryCast(id, Object.assign({}, opts, { hAlt: k, castAlt: true })) });
       if (items.length > 1) { setTimeout(() => showMenu(ptr.x, ptr.y, items), 0); return; }
     }
     // Aventure : le double-clic (geste naturel) doit demander « créature » ou « aventure »
