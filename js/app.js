@@ -468,8 +468,14 @@
       if ((lien || (lr && lr.code)) && $('#codeInput')) $('#codeInput').value = lien || lr.code;
       if (!lien && lr && lr.code) {
         if (lr.role === 'host') {
-          // L'hôte retrouve sa partie : copie locale, sinon copie du serveur (autre PC)
-          try { const g = MT.Net.savedHost(lr.code); if (g && g.state) { startHost(g.code, g.state); return; } } catch (e) { /* on retombe sur le salon */ }
+          // L'hôte retrouve sa partie en cours : copie locale, sinon copie du serveur (autre PC).
+          // Un simple salon (phase « lobby ») n'est PAS réouvert tout seul : il apparaissait dans la
+          // liste comme une salle ouverte alors qu'on n'avait jamais cliqué sur « Créer la salle ».
+          try {
+            const g = MT.Net.savedHost(lr.code);
+            const enJeu = !!(g && g.state && g.state.phase === 'game');
+            if (g && g.state && (memoire ? memoire.ecran === 'game' : enJeu)) { startHost(g.code, g.state); return; }
+          } catch (e) { /* on retombe sur le salon */ }
         } else if (lr.role === 'guest') {
           // L'invité se rebranche sur la salle : son siège lui est rendu par son pseudo
           try { joinRoom(lr.code, false); return; } catch (e) { /* on retombe sur le salon */ }
@@ -660,11 +666,19 @@
         const st = g && g.state; if (!st || !st.players) return null;
         const cible = pubKey(String(nom || ''));
         const q = (st.order || []).find((pid) => { const p = st.players[pid]; return p && p.name && pubKey(String(p.name)) === cible; });
-        const p = q && st.players[q]; const d = p && p.deck; if (!d) return null;
+        const p = q && st.players[q]; if (!p) return null;
+        const img = (k) => (k && st.db && st.db[k] && st.db[k].img) || artResolue(k || '', '');
+        // 1) zone de commandement : la source la plus sûre une fois la partie lancée
+        for (const cid of ((p.zones && p.zones.command) || [])) {
+          const k = st.cards && st.cards[cid] && st.cards[cid].key;
+          const i = img(k); if (i) return { i, k: k || '' };
+        }
+        // 2) deck : cmds, puis carte marquée commandant
+        const d = p.deck || {};
         let cm = (d.cmds || [])[0] || null;
         if (!cm && Array.isArray(d.cards)) { const e = d.cards.find((y) => y && y.cmd); if (e) cm = { key: e.key, img: ((d.db || {})[e.key] || {}).img }; }
         if (!cm) return null;
-        return { i: cm.img || artResolue(cm.key, ''), k: cm.key || '' };
+        return { i: cm.img || img(cm.key), k: cm.key || '' };
       } catch (e) { return null; }
     };
     const plTxtGame = (r) => {
