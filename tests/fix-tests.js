@@ -9713,5 +9713,27 @@ t('Chandra, Torch of Defiance : +1 lancée depuis l’exil → aucune blessure e
   return true;
 });
 
+// Hedge Shredder : « Whenever one or more land cards are put into your graveyard from your library,
+// put them onto the battlefield tapped » — un terrain meulé revient engagé, le reste reste au cimetière.
+t('Hedge Shredder : les terrains meulés arrivent engagés, le non-terrain reste au cimetière', () => {
+  const s = H.game(db);
+  const hs = H.add(s, 'A', k('Hedge Shredder'), 'battlefield');
+  const land = H.add(s, 'A', k('Forest'), 'library');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[hs].key, targets: [] }, 'mill two cards', s.cards[hs]);
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(land)) return 'le terrain meulé n’est pas revenu sur le champ de bataille';
+  if (!s.cards[land].tapped) return 'le terrain est arrivé dégagé (engagé attendu)';
+  if (!s.players.A.zones.graveyard.includes(bears)) return 'la carte non-terrain n’est pas restée au cimetière';
+  // Second sens : un meulage sans terrain ne déclenche rien
+  const s2 = H.game(db);
+  const hs2 = H.add(s2, 'A', k('Hedge Shredder'), 'battlefield');
+  H.add(s2, 'A', k('Grizzly Bears'), 'library'); H.add(s2, 'A', k('Hill Giant'), 'library');
+  MT.Rules._apply(s2, { kind: 'ability', ctrl: 'A', key: s2.cards[hs2].key, targets: [] }, 'mill two cards', s2.cards[hs2]);
+  H.resolve(s2);
+  if (s2.players.A.zones.battlefield.length !== 1) return 'un meulage sans terrain a mis une carte sur le champ (' + s2.players.A.zones.battlefield.length + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
