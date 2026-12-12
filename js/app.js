@@ -1148,17 +1148,20 @@
     const libres = freeSeatColors();
     const pick = document.createElement('span');
     pick.className = 'seatpick';
-    const ord = (n) => ({ 2: '2ᵉ', 3: '3ᵉ', 4: '4ᵉ' }[n] || n + 'ᵉ');
-    pick.innerHTML = `<span class="muted">Couleur du ${ord(nLoc + 1)} joueur (Joueur ${nLoc + 1}) :</span>`
-      + (libres.length
-        ? '<span class="swrow">' + libres.map((c) => `<button type="button" class="swatch" data-seatcol="${esc(c)}" style="background:${esc(c)}" aria-label="${esc(c)}" title="${esc(c)}"></button>`).join('') + '</span>'
-        : '<span class="muted">toutes les couleurs sont prises</span>')
-      + '<button type="button" class="small ghost" data-seatcancel>Annuler</button>';
+    pick.setAttribute('role', 'group');
+    pick.setAttribute('aria-label', `Couleur du ${nLoc + 1}ᵉ joueur`);
+    // Le sélecteur prend la place du bouton « + 2ᵉ joueur » : tout tient sur une seule ligne
+    const fermer = () => { pick.remove(); if (btn.isConnected) btn.style.display = ''; };
+    pick.innerHTML = (libres.length
+      ? '<span class="swrow">' + libres.map((c) => `<button type="button" class="swatch" data-seatcol="${esc(c)}" style="background:${esc(c)}" aria-label="${esc(c)}" title="${esc(c)}"></button>`).join('') + '</span>'
+      : '<span class="muted swnone">toutes sont prises</span>')
+      + '<button type="button" class="seatx" data-seatcancel title="Annuler" aria-label="Annuler">✕</button>';
+    btn.style.display = 'none';
     btn.insertAdjacentElement('afterend', pick);
     pick.onclick = (ev) => {
       const c = ev.target.closest('[data-seatcol]');
-      if (c) { addSeatWithColor(c.dataset.seatcol); pick.remove(); return; }
-      if (ev.target.closest('[data-seatcancel]')) pick.remove();
+      if (c) { addSeatWithColor(c.dataset.seatcol); fermer(); return; }
+      if (ev.target.closest('[data-seatcancel]')) fermer();
     };
   }
   function addSeatWithColor(color) {

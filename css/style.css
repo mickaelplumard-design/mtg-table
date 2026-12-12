@@ -414,13 +414,17 @@ button.disabled { opacity: .55; }
 .solo-seat { display: inline-flex; gap: 4px; align-items: center; margin: 0 6px; padding: 0; border: 0; border-radius: 8px; font-size: 12px; } /* pas de pointillés, hauteur = celle des boutons qu'il contient */
 .solo-seat label { display: inline-flex; gap: 3px; align-items: center; }
 /* Choix de la couleur d'un joueur ajouté sur cet appareil : une pastille par couleur encore libre */
-.seatpick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 2px; padding: 6px 8px; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; background: rgba(0,0,0,.18); font-size: 12px; }
-/* Pastilles de la salle : même taille et même rond que celles de l'accueil (22 px, 50 %) */
-.seatpick .swatch { width: 22px; height: 22px; min-height: 0; padding: 0; border: 2px solid rgba(255,255,255,.35); border-radius: 50%; cursor: pointer; }
-.seatpick .swrow { flex: 1 0 100%; display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+/* Le sélecteur remplace le bouton « + 2ᵉ joueur » : une seule ligne — pastilles rondes puis ✕ */
+.seatpick { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; max-width: 100%; padding: 2px 4px; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; background: rgba(0,0,0,.18); }
+.seatpick .swrow { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .seatpick .swrow::-webkit-scrollbar { display: none; }
+/* Mêmes teintes, même taille et même rond que l'écran de connexion (22 px, 50 %) */
+.seatpick .swatch { flex: none; width: 22px; height: 22px; min-height: 0; padding: 0; border: 2px solid rgba(255,255,255,.35); border-radius: 50%; cursor: pointer; }
 .seatpick .swatch:hover, .seatpick .swatch:focus-visible { border-color: #fff; transform: scale(1.08); }
-@media (max-width: 719px) { .seatpick { width: 100%; } }
+.seatpick .seatx { flex: none; width: 22px; height: 22px; min-height: 0; padding: 0; line-height: 1; border-radius: 50%; border: 1px solid #ffffff42; background: #ffffff10; color: #cfd6e0; font-size: 11px; cursor: pointer; }
+.seatpick .seatx:hover { border-color: #fff; color: #fff; }
+.seatpick .swnone { font-size: 12px; white-space: nowrap; }
+@media (max-width: 719px) { .seatpick { flex: 1 1 100%; } }
 /* Ma ligne prend ma couleur, au style de la bulle « Semaine » */
 #playerList li.me { background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 6px; box-shadow: none; }
 #playerList li.me .grow b { color: var(--accent); }
@@ -1122,7 +1126,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #statsBox .stats-tabs button, #room #homeTabs button { height: 28px; }
 
 /* Règle unique : toutes les pastilles et boutons font 34 px de haut, coins 6 px */
-button:not(.sw):not(.swatch), .blk-title, #roomVer.ver-chip, #room h2.blk-title { height: 34px; min-height: 34px; border-radius: 6px; }
+button:not(.sw):not(.swatch):not(.seatx), .blk-title, #roomVer.ver-chip, #room h2.blk-title { height: 34px; min-height: 34px; border-radius: 6px; }
 input, select, textarea { border-radius: 6px; }
 #statsBox .stats-tabs button, #room #homeTabs button, #room #soloBox .small { height: 34px; }
 
@@ -1141,7 +1145,7 @@ input, select, textarea { border-radius: 6px; }
 #playerList .pcmd.none { font-size: 14px; }
 .deck-list li .dcmd.on { border-color: #ffffff24; box-shadow: none; }
 
-button:not(.sw):not(.swatch):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
+button:not(.sw):not(.swatch):not(.seatx):not(.dcmd):not(.pcmd) { height: 34px; border-radius: 6px; }
 
 #deckPanel .deck-list li .dcmd, .deck-list li .dcmd { min-height: 0; height: 30px; }
 #playerList .pcmd { min-height: 0; height: 30px; }
