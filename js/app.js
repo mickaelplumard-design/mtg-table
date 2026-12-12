@@ -3914,7 +3914,7 @@
       const ztext = `<div class="ztext"${tmp ? '' : ' style="display:none"'}><div class="zt-name">${esc(kind)} — ${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(kind)}</div><div class="zt-body">${esc(txt).replace(/\n/g, '<br>')}</div></div>`;
       const img = tmp ? '' : `<img src="https://api.scryfall.com/cards/named?exact=${encodeURIComponent(String(d.name).split(' // ')[0] + ' Emblem')}&format=image&version=normal" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`;
       zoomEl.classList.remove('wide', 'pinned', 'haskw'); const x = e.clientX, y = e.clientY;
-      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = img + ztext; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
+      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = img + ztext; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom(); }, 250);
       return;
     }
     if (card.dataset.zimg) { // illustration seule, ou vignette de carte : les mots-clés s'expliquent aussi
@@ -3923,7 +3923,7 @@
       const kb0 = key0 && cardData(key0) ? kwBubblesHTML(key0, null) : '';
       zoomEl.classList.remove('wide', 'pinned'); zoomEl.classList.toggle('haskw', !!kb0);
       const x = e.clientX, y = e.clientY;
-      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<div class="zcard"><img src="${esc(card.dataset.zimg)}" alt=""></div>` + kb0; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; }, 250);
+      zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<div class="zcard"><img src="${esc(card.dataset.zimg)}" alt=""></div>` + kb0; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom(); }, 250);
       return;
     }
     if (card.dataset.deck || card.dataset.pdeck) { // decks (bibliothèque ou liste des joueurs) : le ou les commandants, fixes à droite
@@ -3936,7 +3936,7 @@
         const zi = (im && im.getAttribute('src')) || card.dataset.zimg || '';
         if (!zi) return;
         zoomEl.classList.remove('wide', 'pinned', 'haskw'); const zx = e.clientX, zy = e.clientY;
-        zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<img src="${esc(zi)}" alt="">`; applyZoomScale(); placeZoom(zx, zy); zoomEl.hidden = false; }, 200);
+        zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<img src="${esc(zi)}" alt="">`; applyZoomScale(); placeZoom(zx, zy); zoomEl.hidden = false; fitTouchZoom(); }, 200);
         return;
       }
       // Illustrations du propriétaire du deck (état) : sinon la mienne, en dernier recours
@@ -4037,7 +4037,7 @@
     const x = e.clientX, y = e.clientY;
     zoomT = setTimeout(() => {
       if (zoomFor !== card) return;
-      zoomEl.innerHTML = html; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false;
+      zoomEl.innerHTML = html; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom();
       zoomCopyEl.innerHTML = copyHtml; zoomCopyEl.hidden = !copyHtml; if (copyHtml) placeZoomCopy();
     }, 250);
   });
@@ -4080,6 +4080,10 @@
     zoomEl.style.top = vv.offsetTop + (vv.height - barH - h) / 2 + 'px';
     zoomEl.style.scale = zoomFit * zoomPinch;
   }
+  // Au doigt, l'aperçu est toujours ajusté à l'écran d'après son contenu du moment. Sans ce
+  // recalcul, une échelle laissée par un aperçu précédent (pincement, deux faces) restait
+  // appliquée : la carte s'ouvrait minuscule et collée au bord de l'écran.
+  const fitTouchZoom = () => { if (zoomEl.classList.contains('touch')) placeTouchZoom(zoomEl.offsetWidth, zoomEl.offsetHeight); };
   if (window.visualViewport) for (const t of ['resize', 'scroll']) visualViewport.addEventListener(t, () => { if (zoomEl.classList.contains('touch') && !zoomEl.hidden) placeTouchZoom(); });
   // Le doigt qui a ouvert l'agrandissement ne doit pas le refermer : seule une NOUVELLE touche le ferme.
   let zoomArmed = false;
@@ -4088,7 +4092,9 @@
   function openTouchZoom(card, x, y, bar) {
     lpAt = Date.now(); lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1; zoomWH = null;
     zoomArmed = false; // désarmé : le relâchement du doigt qui ouvre ne referme pas
-    zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !bar; placeTouchZoom();
+    zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !bar;
+    zoomEl.style.scale = ''; // aucune échelle héritée de l'aperçu précédent
+    placeTouchZoom();
     zoomAsk = card;
     card.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: x, clientY: y }));
     zoomAsk = null;
