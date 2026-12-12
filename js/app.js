@@ -1245,9 +1245,6 @@
       : '<span class="muted swnone">toutes sont prises</span>')
       + '<button type="button" class="seatx" data-seatcancel title="Annuler" aria-label="Annuler">✕</button>';
     btn.style.display = 'none';
-    // Largeur bornée au panneau du salon : la ligne défile au lieu de déborder sur téléphone
-    const cadre = btn.closest('.panel, .blk, #room') || document.getElementById('room');
-    if (cadre) pick.style.maxWidth = Math.max(180, cadre.clientWidth - 44) + 'px';
     btn.insertAdjacentElement('afterend', pick);
     pick.onclick = (ev) => {
       const c = ev.target.closest('[data-seatcol]');
