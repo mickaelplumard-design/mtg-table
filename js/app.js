@@ -716,14 +716,17 @@
       // on les relit dans l'état sauvegardé (clé du commandant → illustration connue du site).
       const plSave = st.order.map((q) => {
         const p = st.players[q] || {}; const d = p.deck || {};
-        // Une partie commencée n'a plus « deck.cmds » : le commandant se relit dans les cartes du deck
+        // Le commandant se relit d'abord dans la zone de commandement (source sûre en partie),
+        // puis dans le deck : « deck.cmds » n'existe qu'au salon, et les cartes ne portent pas toujours le repère « cmd »
+        let k = (((p.zones && p.zones.command) || []).map((cid) => st.cards && st.cards[cid] && st.cards[cid].key).filter(Boolean)[0]) || '';
         let cm = (d.cmds || [])[0] || null;
-        if (!cm && Array.isArray(d.cards)) {
-          const e = d.cards.find((x) => x && x.cmd);
-          if (e) cm = { key: e.key, img: ((d.db || {})[e.key] || {}).img };
-        }
-        const k = (cm && cm.key) || '';
-        return { n: p.name, c: '', i: (cm && cm.img) || artResolue(k, ''), k, col: p.color || '' };
+        if (!cm && Array.isArray(d.cards)) { const e = d.cards.find((x) => x && x.cmd); if (e) cm = { key: e.key, img: ((d.db || {})[e.key] || {}).img }; }
+        if (!k && cm && cm.key) k = cm.key;
+        const ent = (k && ((st.db || {})[k] || (d.db || {})[k])) || null;
+        const img = (ent && ent.img) || (cm && cm.img) || artResolue(k, '');
+        // Identité de couleur : dessinée si l'illustration manque, pour ne jamais laisser un nom nu
+        const ci = (ent && (ent.ci || ent.colors || ent.colorIdentity)) || '';
+        return { n: p.name, c: typeof ci === 'string' ? ci : (Array.isArray(ci) ? ci.join('') : ''), i: img, k, col: p.color || '' };
       }).filter((x) => x.n);
       const who = paused && plSave.length ? plTxtGame({ pl: plSave, host, players: names }) : plTxt(names, host, cols);
       return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="muted">${where}</span>
@@ -1155,11 +1158,8 @@
     // fait à la main sur la bulle nom/PV tient jusqu'au prochain point d'action (étape / priorité / tour).
     if (soloOn()) {
       const w = whoActs();
-      const pinned = viewPin && viewPin.key === actKey() ? viewPin.pid : null;
-      // Au mulligan, dès que le siège affiché a gardé sa main, on passe tout de suite à celui qui doit garder
-      const mulligan = !!(V.turn && V.turn.step === 'mulligan');
-      const doitPasser = mulligan ? (V.keep || []).includes(PID) : (pinned !== PID);
-      if (w && w !== PID && net.localPids().includes(w) && doitPasser) { net.setView(w); return; }
+      // En solo, le plateau affiché suit toujours la priorité : celui qui doit jouer est celui qu'on voit
+      if (w && w !== PID && net.localPids().includes(w)) { net.setView(w); return; }
     }
     try { recordStats(); } catch (e) { /* jamais bloquant */ }
     if (isHost()) { fetchTokenArts(); try { reportManual(); } catch (e) { /* jamais bloquant */ } }
