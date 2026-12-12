@@ -474,7 +474,9 @@
           try {
             const g = MT.Net.savedHost(lr.code);
             const enJeu = !!(g && g.state && g.state.phase === 'game');
-            if (g && g.state && (memoire ? memoire.ecran === 'game' : enJeu)) { startHost(g.code, g.state); return; }
+            // On respecte l'écran mémorisé : « room » rouvre la salle (le salon) et non la table
+            const reprendre = g && g.state && (memoire ? (memoire.ecran === 'game' || memoire.ecran === 'room') : enJeu);
+            if (reprendre) { startHost(g.code, g.state); return; }
           } catch (e) { /* on retombe sur le salon */ }
         } else if (lr.role === 'guest') {
           // L'invité se rebranche sur la salle : son siège lui est rendu par son pseudo
@@ -1086,14 +1088,16 @@
     if (V.roll && !V.roll.done) { const n = (V.roll.need || []).find((q) => (V.roll.vals || {})[q] == null); if (n) return n; if (V.roll.chooser) return V.roll.chooser; }
     if (V.phase !== 'game' || !V.turn) return null;
     const ch = (V.choices || [])[0]; if (ch) return ch.pid;
-    if (V.turn.step === 'mulligan') return V.order.find((q) => V.players[q].deck && !(V.keep || []).includes(q)) || null;
+    if (V.turn.step === 'mulligan') return V.order.find((q) => !(V.keep || []).includes(q)) || null;
     if (V.combat && V.turn.step === 'blockers' && (V.combat.pending || []).length) return V.combat.pending[0];
     if (V.prio) return V.prio.pid;
     return V.turn.pid;
   }
-  // Clé du point d'action courant : fige la vue choisie à la main pour cette étape seulement
   let viewPin = null;
-  function actKey() { return V && V.turn ? (V.turn.n + '|' + V.turn.step + '|' + (V.prio ? V.prio.pid : '-')) : ''; }
+  // Clé du point d'action courant : fige la vue choisie à la main pour cette étape seulement.
+  // Au mulligan, chaque « je garde » change le joueur qui doit agir : on l'inclut dans la clé,
+  // sinon la vue restait figée sur le premier joueur et le second n'était jamais appelé.
+  function actKey() { return V && V.turn ? (V.turn.n + '|' + V.turn.step + '|' + (V.prio ? V.prio.pid : '-') + '|' + ((V.keep || []).length)) : ''; }
   function soloSwitch(pid) {
     try {
       if (!net || !V || !V.players[pid]) { toast('Changement de joueur impossible ici.'); return; }
@@ -1152,7 +1156,10 @@
     if (soloOn()) {
       const w = whoActs();
       const pinned = viewPin && viewPin.key === actKey() ? viewPin.pid : null;
-      if (w && w !== PID && net.localPids().includes(w) && pinned !== PID) { net.setView(w); return; }
+      // Au mulligan, dès que le siège affiché a gardé sa main, on passe tout de suite à celui qui doit garder
+      const mulligan = !!(V.turn && V.turn.step === 'mulligan');
+      const doitPasser = mulligan ? (V.keep || []).includes(PID) : (pinned !== PID);
+      if (w && w !== PID && net.localPids().includes(w) && doitPasser) { net.setView(w); return; }
     }
     try { recordStats(); } catch (e) { /* jamais bloquant */ }
     if (isHost()) { fetchTokenArts(); try { reportManual(); } catch (e) { /* jamais bloquant */ } }
