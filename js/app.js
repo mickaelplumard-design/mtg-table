@@ -1379,7 +1379,10 @@
       if (nmCol) rememberColor(nmCol, col); // retenu pour les prochaines sessions
     };
     const hc = $('#hostControls');
-    if (isHost()) {
+    if (!net) {
+      // Pas de salle : les réglages d'une salle annulée (PV, mulligans) ne doivent pas rester affichés
+      hc.innerHTML = ''; delete hc.dataset.built;
+    } else if (isHost()) {
       if (!hc.dataset.built) {
         hc.dataset.built = '1';
         hc.innerHTML = `<div class="fmt-row four modes">

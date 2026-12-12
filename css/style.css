@@ -1842,3 +1842,11 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   background: rgba(255, 255, 255, 0.03);
   padding: 8px 10px;
 }
+
+/* « Tout réafficher » (salles masquées) : même skin que « Rejoindre » dans le même bloc */
+#room #roomsList li > button[data-rshowall] {
+  border: 1px solid #3a434f;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #e8ebef;
+}
