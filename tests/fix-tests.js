@@ -10438,5 +10438,42 @@ t('Wrexial, la fosse marine : reconnue par la couverture', () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 592. Sneak Attack : {R} → créature de la main sur le champ de bataille, célérité, sacrifiée à la prochaine étape de fin
+t('Sneak Attack : la créature arrive avec la célérité et est sacrifiée à la fin du tour', () => {
+  const s = H.game(db);
+  const me = H.add(s, 'A', k('Sneak Attack'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const mtn = H.add(s, 'A', k('Mountain'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: mtn });
+  const chk = MT.Rules.activateCheck(s, 'A', me, 0, {});
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  H.act(s, 'A', { type: 'activate', id: me, idx: 0 });
+  H.resolve(s);
+  const sp = s.players.A.search;
+  if (!sp || sp.zone !== 'hand') return 'aucune fenêtre de choix dans la main (' + JSON.stringify(sp && sp.zone) + ')';
+  H.act(s, 'A', { type: 'searchPick', id: bear });
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(bear)) return 'la créature n’est pas arrivée (zone ' + H.zone(s, bear) + ')';
+  if (!MT.Rules.kwOf(s, s.cards[bear]).haste) return 'la créature n’a pas la célérité';
+  if (!(s.delayed || []).some((d) => d.end && d.id === bear && d.to === 'graveyard')) return 'aucun sacrifice programmé à la fin du tour';
+  H.nextTurn(s);
+  return H.zone(s, bear) === 'graveyard' ? true : 'à la fin du tour la créature est en ' + H.zone(s, bear) + ' (attendu : cimetière)';
+});
+
+// 593. Sneak Attack : la couverture ne signale plus la capacité (Animate.AtEOT$ Sacrifice reconnu)
+t('Sneak Attack : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Sneak Attack'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
+// 594. Animate.AtEOT : une valeur non exécutée (Hand) reste refusée — pas de faux progrès
+t('Animate AtEOT$ Hand : toujours refusé par fgWhy', () => {
+  const db2 = { t1: { name: 'Carte test', type: 'Enchantment', text: '', forge: 'Name:Carte test\nA:AB$ Animate | AtEOT$ Hand | Defined$ Self | SpellDescription$ test' } };
+  const sc = MT.Rules._fg.fgScript(db2.t1, 'Carte test');
+  const why = MT.Rules._fg.fgWhy(sc, 'A#0');
+  return why === 'mode Animate.AtEOT' ? true : 'refus = ' + JSON.stringify(why);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

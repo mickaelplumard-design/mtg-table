@@ -4365,7 +4365,7 @@
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
     Attach: ['Object'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid'],
     SacrificeAll: ['ValidCards', 'RememberSacrificed'], WinsGame: [],
-    Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
+    Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'AtEOT'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
     CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt'],
@@ -4767,6 +4767,8 @@
       if (p.ReplacementEffects && !fgRepl(sc, fgParams(sc.svar[p.ReplacementEffects] || ''), true)) return 'param ' + api + '.ReplacementEffects';
       if (Object.keys(p).some((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k))) return 'param ' + api + '.' + Object.keys(p).find((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k));
       if ((api === 'ControlSpell' && !/^(Gain|Exchange)$/.test(p.Mode || '')) || (api === 'DayTime' && !/^(Day|Night|Switch)$/.test(p.Value || '')) || (api === 'GainControlVariant' && !/^(CardOwner|NextPlayerInChosenDirection)$/.test(p.ChangeController || ''))) return 'mode ' + api;
+      // Animate.AtEOT : seules la fin de tour « sacrifice » (Sneak Attack) et « exile » (Molten Echoes) sont exécutées
+      if (api === 'Animate' && p.AtEOT != null && !/^(Sacrifice|Exile)$/.test(p.AtEOT)) return 'mode Animate.AtEOT';
       if (p.DefinedPlayer && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True')) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
       if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
@@ -5605,6 +5607,15 @@
               }
             }
             if (p.RemoveKeywords) { c.kwTemp = c.kwTemp || {}; for (const k of fgKwArr(p.RemoveKeywords)) c.kwTemp[k] = false; } // perd ces mots-clés jusqu'à la fin du tour
+            // AtEOT$ : fin de tour programmée — « Sacrifice the creature at the beginning of the next end step »
+            // (Sneak Attack), « exile it at the beginning of the next end step » (Molten Echoes)
+            if (p.AtEOT === 'Sacrifice') { s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'graveyard', key: me.key }); L(s, ctrl, `§0 sera sacrifié(e) au début de la prochaine étape de fin (§1).`, [c.key, me.key]); }
+            else if (p.AtEOT === 'Exile') c.eotExile = true;
+            // Message : seulement ce que la carte a réellement reçu (un mot-clé seul ne doit pas afficher « devient  »)
+            if (pw == null && tw == null && !String(p.Types || '').trim()) {
+              if (p.Keywords) L(s, ctrl, `§1 gagne ${String(p.Keywords).split(' & ').join(', ').toLowerCase()} (§0).`, [me.key, c.key]);
+              continue;
+            }
             L(s, ctrl, `§1 devient ${pw != null ? pw + '/' + tw + ' ' : ''}${String(p.Types || '').replace(/,/g, ' ')}${p.Duration === 'Permanent' ? '' : ' jusqu\'à la fin du tour'} (§0).`, [me.key, c.key]);
           }
           break;
