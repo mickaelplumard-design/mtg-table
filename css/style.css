@@ -1889,8 +1889,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
    et la barre de défilement se retrouve plus à droite, dans la marge du bloc. */
 @media (min-width: 801px) {
   #room #roomsList, #room #statsList, #room #deckPanel .deck-list { margin-right: -16px; }
-  /* les bulles Semaine / Mois / 2 ans s'alignent sur ce même axe (l'en-tête réservait 16 px) */
-  #statsBox .panel-head { padding-right: 0; }
+  /* les bulles Semaine / Mois / 2 ans s'alignent sur ce même axe (voir aussi plus bas, la règle
+     qui réservait 16 px à l'en-tête du bloc statistiques) */
   /* le statut vide laissait un écart de 14 px : « Signaler un bug » et « Quitter » tombaient
      juste avant le bord intérieur du bloc */
   #room .room-head .status:empty { display: none; }
@@ -1924,10 +1924,10 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 /* Hauteurs définitives : 4 salles = 4 × 44 + 3 × 6 = 194 px ; 3 statistiques = 3 × 44 + 2 × 6 = 144 px */
 #room #roomsList { max-height: 194px; }
 #room #statsList { max-height: 144px; }
-/* Ordinateur : la gouttière de la barre de défilement (10 px) est compensée pour que les onglets
-   s'alignent exactement sur le bord droit des lignes */
+/* Ordinateur : les onglets Semaine / Mois / 2 ans s'alignent sur le bord intérieur du bloc,
+   comme les lignes de la liste (qui déborde désormais dans la marge du bloc) */
 @media (min-width: 801px) {
-  #room #statsBox .panel-head { padding-right: 16px; }
+  #room #statsBox .panel-head { padding-right: 0; }
 }
 
 /* Petite hauteur d'écran (portable 1536 × 864…) : on garde 3 salles entières et au moins
