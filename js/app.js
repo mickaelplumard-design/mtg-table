@@ -1099,7 +1099,9 @@
     }
     // Les adversaires sont stockés sous leur clé : on garde de quoi afficher la jolie variante
     statsLabel = {};
-    for (const k of Object.keys(variantes)) statsLabel[k] = libelle(k);
+    // variantes est une Map : Object.keys() ne renvoie rien, on parcourt donc ses clés
+    // (c'est ce qui laissait le pseudo en minuscules dans l'infobulle).
+    for (const k of variantes.keys()) statsLabel[k] = libelle(k);
     for (const k of Object.keys(det)) {
       const opps = {};
       for (const [ko, v] of Object.entries(det[k].opps)) opps[libelle(ko)] = v;
