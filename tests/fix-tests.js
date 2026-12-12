@@ -10406,6 +10406,48 @@ t('Spellskite : capacité reconnue par la couverture', () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 589 bis. Siren Stormtamer : « Counter target spell or ability that targets you or a creature you control »
+// (Forge : AB$ Counter + TargetValidTargeting$ You,Creature.YouCtrl) — la fenêtre ne propose que les sorts
+// qui visent le joueur ou une de ses créatures, et le sort choisi est bien contrecarré.
+t('Siren Stormtamer : ne contre que les sorts qui visent toi ou une de tes créatures', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'B', n: 71, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  s.stack = []; s.choices = [];
+  const siren = H.add(s, 'A', k('Siren Stormtamer'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const leur = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  for (const l of H.lands(s, 'A', k('Island'), 1)) H.act(s, 'A', { type: 'tapMana', id: l });
+  const bolt1 = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  const bolt2 = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  for (const l of H.lands(s, 'B', k('Mountain'), 2)) H.act(s, 'B', { type: 'tapMana', id: l });
+  H.act(s, 'B', { type: 'cast', id: bolt1, targets: [{ id: bears }] });
+  H.act(s, 'B', { type: 'cast', id: bolt2, targets: [{ id: leur }] });
+  const i1 = s.stack.find((x) => x.cardId === bolt1), i2 = s.stack.find((x) => x.cardId === bolt2);
+  if (!i1 || !i2) return 'les deux sorts ne sont pas sur la pile (' + s.stack.length + ')';
+  MT.Rules.action(s, 'B', { type: 'setTargets', sid: i1.sid, targets: [{ id: bears }] });
+  MT.Rules.action(s, 'B', { type: 'setTargets', sid: i2.sid, targets: [{ id: leur }] });
+  MT.Rules.action(s, 'B', { type: 'pass' }); // priorité à A
+  H.act(s, 'A', { type: 'activate', id: siren, idx: 0 });
+  const act = s.stack.find((x) => x.kind === 'ability' && x.srcId === siren);
+  if (!act) return 'la capacité ne s’est pas activée ({U}, sacrifice)';
+  const cands = MT.Rules.tgtCands(s, 'A', act.sid, 0);
+  if (!cands.some((x) => x.sid === i1.sid)) return 'le sort visant ta créature n’est pas proposé : ' + JSON.stringify(cands);
+  if (cands.some((x) => x.sid === i2.sid)) return 'le sort visant la créature adverse est proposé : ' + JSON.stringify(cands);
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: act.sid, targets: [{ sid: i1.sid }] }, 'A');
+  H.resolve(s);
+  if (H.zone(s, bolt1) !== 'graveyard') return 'le sort visé est en ' + H.zone(s, bolt1) + ' (attendu : cimetière)';
+  if (H.zone(s, siren) !== 'graveyard') return 'Siren Stormtamer est en ' + H.zone(s, siren) + ' (le sacrifice n’a pas été payé)';
+  if (H.zone(s, bears) !== 'battlefield') return 'la créature protégée est morte : le sort n’a pas été contrecarré';
+  return true;
+});
+
+// 589 ter. Siren Stormtamer : la couverture ne signale plus la capacité (TargetValidTargeting reconnu)
+t('Siren Stormtamer : capacité reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Siren Stormtamer'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
+
 // 590. Wrexial : blessures de combat → lancer gratuit depuis le cimetière du joueur blessé, puis exile
 t('Wrexial, la fosse marine : lancer gratuit depuis le cimetière visé, puis exil', () => {
   const s = H.game(db); H.yes = true;

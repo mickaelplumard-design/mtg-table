@@ -2854,6 +2854,17 @@
       return perm || types.some((t) => ty.includes(t));
     });
   }
+  // « TargetValidTargeting$ You,Creature.YouCtrl » (Siren Stormtamer) : le sort ou la capacité ciblé doit
+  // lui-même viser le joueur (« You ») ou un permanent correspondant au filtre — on relit SES cibles.
+  function fgTgtOk(s, o, spec, pid) {
+    if (!o || !spec) return true;
+    return (o.targets || []).some((t) => {
+      if (t.pid) return fgValid(s, { ctrl: pid }, spec, { pid: t.pid });
+      const c = t.id && s.cards[t.id]; if (!c) return false;
+      if (zoneOf(s, c.id) !== 'battlefield') return false;
+      return fgValid(s, { ctrl: pid }, spec, { card: c });
+    });
+  }
   // Cibles possibles d'un objet de la pile (pour la fenêtre de choix) : mêmes contrôles que setTargets, sans message
   function tgtCands(s, pid, sid, picked) {
     const it = (s.stack || []).find((x) => x.sid === sid); if (!it) return [];
@@ -2861,8 +2872,8 @@
     const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = [];
     // Cible décrite par le script Forge : on filtre avec SON ValidTgts (précis et indépendant de la
     // langue du texte — une base en français faisait échouer targetLegal et la fenêtre restait vide).
-    let vtg = null, ttype = '';
-    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; } catch (e) { vtg = null; }
+    let vtg = null, ttype = '', tvt = null;
+    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; } catch (e) { vtg = null; }
     // « TargetType$ Spell,Activated,Triggered » (Spellskite, Emissary of Grudges) : la cible est un SORT ou une
     // CAPACITÉ sur la pile — jamais un permanent ni un joueur, quels que soient les mots du texte.
     const ttP = ttype.split(/[.+]/)[0].split(',').map((x) => x.trim()).filter(Boolean);
@@ -2912,6 +2923,9 @@
     }
     if (wantsSpell) for (const o of s.stack) {
       if (o.sid === sid) continue;
+      // « Counter target spell or ability that targets you or a creature you control » : le sort/la
+      // capacité proposé doit viser le joueur ou une de ses créatures (TargetValidTargeting du script).
+      if (tvt && !fgTgtOk(s, o, tvt, it.ctrl || pid)) continue;
       const isSpell = o.kind === 'spell' && !o.copy;
       if (stackOnly) { // cible sur la pile : seuls les types autorisés par TargetType$ (un sort / une capacité activée / déclenchée)
         if (isSpell ? !ttP.includes('Spell') : !(o.trig ? ttP.includes('Triggered') : ttP.includes('Activated'))) continue;
@@ -4359,7 +4373,7 @@
     ChangeZone: ['OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory'],
-    Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
+    Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'RememberFound', 'MinTotalCMC', 'RememberRevealed',
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
@@ -5363,6 +5377,9 @@
         }
         case 'Counter': for (const t of tg.filter((x) => x.sid)) {
           const k = s.stack.findIndex((x) => x.sid === t.sid); if (k < 0) continue;
+          // Restriction du script (« … that targets you or a creature you control ») : un sort/une capacité
+          // qui ne vise ni le joueur ni une de ses créatures n'est pas contrecarré.
+          if (p.TargetValidTargeting && !fgTgtOk(s, s.stack[k], p.TargetValidTargeting, ctrl)) { L(s, ctrl, `§0 ne cible ni toi ni une de tes créatures : §1 ne peut pas le contrecarrer.`, [s.stack[k].key, it.key]); continue; }
           const tc = s.stack[k].kind === 'spell' && s.cards[s.stack[k].cardId];
           if (tc && (kwOf(s, tc).uncounterable || fgNoCtr(s, tc) || ruleMods(s, s.stack[k].ctrl).noCounter.some((f) => matchF(s, tc, f)))) { L(s, ctrl, `§0 ne peut pas être contrecarré(e).`, [tc.key]); continue; }
           const x = s.stack.splice(k, 1)[0]; const dz = { Exile: 'exile', Hand: 'hand', Library: 'library' }[p.Destination] || 'graveyard';
