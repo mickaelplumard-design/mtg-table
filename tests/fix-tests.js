@@ -9871,5 +9871,32 @@ t('Goblin Welder : deux cibles de joueurs différents → rien ne se passe', () 
   return s.players.B.zones.graveyard.includes(theirs) ? true : 'la carte adverse a quitté son cimetière';
 });
 
+// 571. Forensic Gadgeteer : capacités activées des artefacts {1} de moins, mais jamais sous un mana
+t('Forensic Gadgeteer : {1} de moins sur les capacités des artefacts (plancher 1 mana)', () => {
+  const s = H.game(db);
+  const map = H.add(s, 'A', k('Expedition Map'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'battlefield');
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.turn.phase = 'main';
+  const idx = (MT.Rules.info(s.db, s.cards[map]).acts || []).findIndex((a) => /\{2\}/.test(a.cost || ''));
+  if (idx < 0) return 'capacité {2} introuvable sur Expedition Map';
+  const sans = MT.Rules.activateCheck(s, 'A', map, idx, { force: true });
+  H.add(s, 'A', k('Forensic Gadgeteer'), 'battlefield');
+  const avec = MT.Rules.activateCheck(s, 'A', map, idx, { force: true });
+  if (sans.ok !== false || avec.ok !== true) return `sans → ok=${sans.ok} (${sans.why}), avec → ok=${avec.ok} (${avec.why})`;
+  // plancher : une capacité à {1} reste payante (aucun terrain disponible)
+  const s2 = H.game(db);
+  const key = H.add(s2, 'A', k('Voltaic Key'), 'battlefield');
+  H.add(s2, 'A', k('Forensic Gadgeteer'), 'battlefield');
+  const kidx = (MT.Rules.info(s2.db, s2.cards[key]).acts || []).findIndex((a) => /\{1\}/.test(a.cost || ''));
+  if (kidx < 0) return 'capacité {1} introuvable sur Voltaic Key';
+  const floor = MT.Rules.activateCheck(s2, 'A', key, kidx, { force: true });
+  if (floor.ok !== false) return 'la capacité {1} est devenue gratuite (plancher 1 mana non respecté)';
+  // effet réel : l'activation ne consomme qu'un seul terrain
+  H.act(s, 'A', { type: 'activate', id: map, idx });
+  const taps = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.tapped && /Forest/.test(c.key ? s.db[c.key].name : ''));
+  if (taps.length !== 1) return `${taps.length} terrain(s) engagé(s) (1 attendu)`;
+  return s.players.A.zones.graveyard.includes(map) ? true : 'Expedition Map n’a pas été sacrifiée';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

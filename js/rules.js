@@ -736,6 +736,17 @@
           out.rmods.push(p.Mode === 'ReduceCost' ? Object.assign({ k: 'reduce', other: false, all: p.Activator !== 'You' }, x) : Object.assign({ k: 'tax', opp: p.Activator === 'Opponent' }, x)); }
         continue;
       }
+      // « Les capacités activées des artefacts que tu contrôles coûtent {1} de moins » (Forensic Gadgeteer) :
+      // réduction appliquée dans activateCheck, avec le plancher MinMana$ 1 (le générique ne descend pas sous 1).
+      const abF = (v) => String(v || '').split(',').every((x) => /^[A-Z][a-z]+\.YouCtrl$/.test(x.trim()));
+      const costAb = (p) => p.Mode === 'ReduceCost' && p.Type === 'Ability' && abF(p.ValidCard) && /^\d+$/.test(p.Amount || '1')
+        && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'Activator', 'Amount', 'MinMana', 'Description', 'AffectedZone', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'].includes(k))
+        && costC(p) && (p.Activator == null || p.Activator === 'You') && /^(Battlefield)?$/.test(p.AffectedZone || '') && /^(Battlefield)?$/.test(p.EffectZone || '');
+      if (mine.length && mine.every(costAb)) {
+        out.lines.push(l);
+        for (const p of mine) out.statics.push({ scope: 'player', fg: p, sc, actReduce: +(p.Amount || 1), actReduceF: String(p.ValidCard).split(',').map((x) => x.trim().replace(/\.YouCtrl$/, '')).join(','), p: 0, t: 0, kw: [] });
+        continue;
+      }
       const only = (p, ks) => Object.keys(p).every((k) => ks.includes(k)); const cmp2 = (v) => v == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(v);
       const kwOk = (v) => v == null || String(v).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Ward:\d+$/.test(k.trim()));
       // « Creatures with power 2 or less can't be blocked by … » (CantBlockBy) : pas dans fx, les filtres de force sont permis
@@ -13100,8 +13111,12 @@
     // « This ability costs {1} less to activate for each legendary creature you control » (Boseiju, Otawara…)
     let red = 0; const rm = ab.effect.match(/This ability costs \{(\d+)\} less to activate for each (.+?) you control/i);
     if (rm) red = +rm[1] * bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, rm[2])).length;
-    // « Activated abilities of creatures you control cost {N} less to activate » (Training Grounds)
-    if (c.ctrl === pid && isCreature(s.db, c)) for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.actReduce) red += st.actReduce;
+    // « Activated abilities of creatures you control cost {N} less to activate » (Training Grounds) ;
+    // « … of artifacts you control » (Forensic Gadgeteer, actReduceF). Le générique ne descend pas sous 1
+    // (« This effect can't reduce the mana in that cost to less than one mana »).
+    let abRed = 0;
+    if (c.ctrl === pid) for (const o of bfCards(s)) if (o.ctrl === pid) for (const st of info(s.db, o).statics) if (st.actReduce && (st.actReduceF ? matchF(s, c, st.actReduceF) : isCreature(s.db, c))) abRed += st.actReduce;
+    if (abRed) { const g0 = parseCost(manaPart || '').generic || 0; red += Math.min(abRed, Math.max(0, g0 - 1)); }
     // « Les capacités que tu actives qui ne sont pas des capacités de mana coûtent {N} de moins » (Zirda, éveilleur
     // de l'aube) — équipement compris : la réduction ne peut pas descendre le générique sous 1.
     if (!ab.mana) {
