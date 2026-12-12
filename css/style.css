@@ -1708,3 +1708,11 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #statsBox .stats-tabs { gap: 6px; }
   #statsBox .stats-tabs button { padding: 0 8px; }
 }
+
+/* Portrait : trois colonnes — titre (largeur naturelle), sélecteur (tout l'espace restant), dé. */
+@media (max-width: 519px) {
+  #deckPanel .panel-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; align-items: center; }
+  #deckPanel .deck-filter { display: contents; }
+  #deckPanel #deckWho { width: 100%; max-width: none; min-width: 0; margin: 0; }
+  #deckPanel #deckRand { justify-self: end; margin: 0; }
+}
