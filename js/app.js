@@ -1699,6 +1699,8 @@
       // Le salon fermé n'existe plus : sa sauvegarde de lobby part avec, sinon il resterait
       // une ligne « salle ouverte » impossible à rejoindre. Une partie commencée n'est jamais effacée.
       if (codeFerme && !enJeu && MT.Srv && MT.Srv.oublier) { try { MT.Srv.oublier(codeFerme); } catch (e) { /* ignore */ } }
+      // ... et on l'enlève tout de suite de la liste affichée (le serveur peut encore l'annoncer un instant)
+      try { lastRooms = (lastRooms || []).filter((r) => String(r.code || '').toUpperCase() !== String(codeFerme).toUpperCase()); renderRooms(lastRooms); } catch (e) { /* ignore */ }
       try { LS.set('mt.lastroom', null); } catch (e) { /* ignore */ }
       try { sessionStorage.setItem('mt.backToRoom', '1'); sessionStorage.removeItem('mt.retour'); } catch (e) { /* ignore */ }
       try { renderRoom(); } catch (e) { /* ignore */ }
