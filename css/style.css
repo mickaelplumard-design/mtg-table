@@ -1556,3 +1556,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #hostControls .fmt-line .fmt-row.two { grid-template-columns: repeat(2, minmax(0, auto)); flex: 0 0 auto; }
 #hostControls .fmt-line .fmt-row.three { flex: 1 1 auto; min-width: 0; }
 @media (min-width: 520px) { #hostControls .fmt-line { flex-wrap: nowrap; } }
+
+/* Bandeau du bloc Jouer : le choix du siège prend sa propre ligne, les boutons restent sur la première */
+#room .play-head #homeTabs { order: 2; }
+#room .play-head #startBtn, #room .play-head #cancelBtn { order: 3; }
+#room .play-head #soloBox { order: 4; flex: 1 1 100%; min-width: 0; margin-left: 0; }
