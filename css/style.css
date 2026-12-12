@@ -1667,7 +1667,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
     align-items: stretch;
   }
   #room #importPanel .import-head > h3 { order: 1; margin: 0; min-width: 0; }
-  #room #importPanel .import-head > h3 .blk-title { display: flex; width: 100%; justify-content: center; align-items: center; }
+  #room #importPanel .import-head > h3 .blk-title { display: flex; width: 100%; justify-content: flex-start; align-items: center; }
   #room #importPanel .import-head > #importBtn { order: 2; width: 100%; margin: 0; }
   #room #importPanel .import-head > #deckCmd { order: 3; width: 100%; flex: none; }
   #room #importPanel .import-head > #deckName { order: 4; width: 100%; flex: none; }
@@ -2028,7 +2028,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
     gap: 6px; align-items: center; width: 100%;
   }
   #room #importPanel .import-head > h3 { grid-area: 1 / 1; order: 0; flex: none; margin: 0; min-width: 0; }
-  #room #importPanel .import-head > h3 .blk-title { display: flex; width: 100%; justify-content: center; align-items: center; }
+  #room #importPanel .import-head > h3 .blk-title { display: flex; width: 100%; justify-content: flex-start; align-items: center; }
   #room #importPanel .import-head > #importBtn { grid-area: 1 / 2; order: 0; width: 100%; margin: 0; height: 34px; }
   #room #importPanel .import-head > #deckCmd { grid-area: 2 / 1; order: 0; width: 100%; flex: none; min-width: 0; }
   #room #importPanel .import-head > #deckName { grid-area: 2 / 2; order: 0; width: 100%; flex: none; min-width: 0; }
@@ -2036,6 +2036,11 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
      il était en retrait de 12 px alors que les colonnes sont rembourrées de 16 px */
   html.touch #room .room-head { margin-left: 16px; margin-right: 16px; }
 }
+/* Texte de toutes les bulles de titre aligné à gauche, y compris quand la bulle
+   occupe toute la largeur d'une case (bloc d'import en portrait) */
+#room .blk-title { justify-content: flex-start; text-align: left; }
+#room #importPanel .import-head > #importBtn { text-align: left; padding-left: 10px; }
+
 /* La note « Tu n'as pas encore de deck… » prend la largeur d'une seule bulle.
    En liste à une colonne (iPhone) elle occupe donc toute la ligne, en deux colonnes
    (grand écran) elle reste de la même largeur que les bulles voisines. */
