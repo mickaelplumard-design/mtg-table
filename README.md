@@ -18,11 +18,11 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 479 cartes automatisées sur 34 480** (82,6 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 480 cartes automatisées sur 34 480** (82,6 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 854 cartes automatisées sur 11 368** soit **86,7 %**, et **95,3 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 507 cartes bloquées, 7 sans fiche.
+  **9 855 cartes automatisées sur 11 368** soit **86,7 %**, et **95,3 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 506 cartes bloquées, 7 sans fiche.
 
 **Plafond assumé** : l'objectif n'est pas « 100 % comme Forge » — Forge y arrive avec un script Java écrit à la main
 par carte, ce qui demanderait des milliers de lots supplémentaires. L'objectif est de couvrir **les cartes qui sont
@@ -861,3 +861,4 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Couverture honnête** — une carte n'est plus dite automatisée si une de ses statiques n'est pas réellement produite par le moteur : 345 cartes étaient comptées à tort, la mesure baisse d'autant mais ne ment plus.
 - **Creeping Bloodsucker** (8 decks) : « At the beginning of your upkeep, this creature deals 1 damage to each opponent. You gain life equal to the damage dealt this way. » Le paramètre Forge `RememberAmount$ True` n'était pas connu du nœud `DealDamage`, donc le **script entier** était refusé et la seconde phrase finissait en « ✋ À faire à la main ». Le total réellement infligé (retour de `dealDamage`, préventions comprises) est maintenant mémorisé et lu par `Count$RememberedNumber`. Testé : à l'entretien, l'adversaire perd 1 PV **et** son contrôleur en gagne 1, sans question laissée en attente.
 - **Goblin Welder** (14 decks) : « {T} : choisis un artefact qu'un joueur contrôle et une carte d'artefact dans le cimetière de ce joueur. Si les deux cibles sont toujours légales, ce joueur sacrifie l'artefact et remet la carte sur le champ de bataille, simultanément. » Deux cibles sur **deux zones différentes** : le compteur de cibles ignorait « target … card in a graveyard » sauf lorsqu'il est introduit par « and target », et la fenêtre de ciblage proposait les mêmes cartes aux deux passes — elle liste maintenant les **permanents** d'abord, les **cartes du cimetière** ensuite. Le texte était en plus découpé en deux moitiés par le séparateur « and target » : l'effet est traité **en bloc** (sacrifice + retour dans la même résolution). Testé : l'artefact part au cimetière, la carte du cimetière arrive sur le champ ; avec deux cibles de joueurs différents, rien ne bouge.
+- **Forensic Gadgeteer** (13 decks) : « Les capacités activées des artefacts que tu contrôles coûtent {1} de moins. Cet effet ne peut pas réduire le mana de ce coût à moins d'un mana. » La statique Forge `ReduceCost | Type$ Ability | ValidCard$ Artifact.YouCtrl | Amount$ 1 | MinMana$ 1` est désormais produite par le moteur et appliquée dans `activateCheck` (Training Grounds ne visait que les capacités des **créatures**), avec son **plancher** : le générique ne descend pas sous 1. Testé dans les deux sens : Expedition Map ({2}) s'active avec un seul terrain grâce au Gadgeteer, Voltaic Key ({1}) reste refusée sans mana.
