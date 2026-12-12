@@ -1529,3 +1529,9 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 
 /* Onglets Créer/Rejoindre de l'accueil : même hauteur et même police que les autres bulles d'en-tête */
 #home #tabCreate, #home #tabJoin { height: 34px; min-height: 34px; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; line-height: 1; }
+
+/* Onglets Créer/Rejoindre du bloc Jouer : hauteur des bulles internes et police commune */
+#room #homeTabs #tabCreate, #room #homeTabs #tabJoin {
+  height: var(--bh2); min-height: var(--bh2); max-height: var(--bh2); font-size: var(--bf);
+  display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+}
