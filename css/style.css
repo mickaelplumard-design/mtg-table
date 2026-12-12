@@ -1764,3 +1764,17 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   background: rgba(255, 255, 255, 0.03);
   color: #e8ebef;
 }
+
+/* Onglets inactifs et dé : même skin que « Actualiser » — fond transparent, bordure grise, texte clair */
+#room #homeTabs button:not(.on),
+#room #statsBox .stats-tabs button:not(.on),
+#room #deckRand {
+  background: transparent;
+  border: 1px solid #3a434f;
+  color: #e8ebef;
+}
+
+/* Portrait : la barre de progression et le pourcentage remontent pour laisser de l'air en dessous */
+@media (max-width: 519px) {
+  #room #statsList > li .pbar, #room #statsList > li .pct { transform: translateY(-3px); }
+}
