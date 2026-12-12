@@ -1980,6 +1980,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #statsBox { order: 5; }
   #room #roomsList { height: 194px; max-height: 194px; flex: 0 0 auto; }
   #room #statsList { height: 194px; max-height: 194px; flex: 0 0 auto; }
+  /* les listes défilent à l'intérieur de leur bloc au lieu de déborder par-dessus le suivant */
+  #room #roomsList, #room #statsList { overflow-y: auto; overscroll-behavior: contain; }
 }
 /* Paysage d'iPhone : la bibliothèque garde sa hauteur relative au lieu de s'étirer */
 @media (min-width: 801px) and (max-height: 500px) and (orientation: landscape) {
