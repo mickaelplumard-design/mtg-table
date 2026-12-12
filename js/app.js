@@ -4075,7 +4075,10 @@
     zoomBar.style.transform = `translate(-50%, -100%) scale(${s})`; zoomBar.style.transformOrigin = '50% 100%';
     if (w) zoomWH = [w, h]; if (!zoomWH) return; [w, h] = zoomWH;
     const barH = zoomBar.hidden ? 0 : 70 * s;
-    zoomFit = Math.min(1, (vv.width - 16 * s) / w, (vv.height - barH - 16 * s) / h);
+    zoomFit = Math.min(1, (vv.width - 16 * s) / Math.max(1, Math.min(w, 1400)), (vv.height - barH - 16 * s) / Math.max(1, Math.min(h, 2400)));
+    // Une vignette au doigt ne descend jamais sous un demi-écran de carte : une mesure aberrante
+    // (contenu très haut la première fois) la réduisait sinon à quelques dizaines de pixels.
+    zoomFit = Math.max(0.5, zoomFit);
     zoomEl.style.left = vv.offsetLeft + (vv.width - w) / 2 + 'px';
     zoomEl.style.top = vv.offsetTop + (vv.height - barH - h) / 2 + 'px';
     zoomEl.style.scale = zoomFit * zoomPinch;
