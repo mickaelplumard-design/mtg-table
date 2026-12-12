@@ -1850,3 +1850,25 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   background: rgba(255, 255, 255, 0.03);
   color: #e8ebef;
 }
+
+/* ---------- Barres de défilement discrètes ----------
+   Fines, arrondies, translucides : elles se fondent dans le fond au lieu de dessiner
+   une barre claire le long des bulles. */
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border: 3px solid transparent;
+  border-radius: 99px;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.30); background-clip: padding-box; }
+*::-webkit-scrollbar-corner { background: transparent; }
+
+/* Marge de sécurité : la barre ne touche plus le bord des lignes */
+#statsList, #roomsBox .rooms-list, #deckPanel .deck-list { padding-right: 6px; scrollbar-gutter: stable; }
+@media (max-width: 800px) { #room { padding-right: 6px; } }
+
+/* Pastilles rondes des commandants : liseré neutre à l'intérieur (la taille ne change pas) */
+#roomsList .cmdart, .deck-list li .dcmd, #playerList .pcmd { box-sizing: border-box; border: 1px solid #3a434f; }
