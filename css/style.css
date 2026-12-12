@@ -1997,7 +1997,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 /* iPhone en paysage : le code de la salle revient sur la première ligne, centré entre
    le logo et les boutons (🐞, Quitter) au lieu de former une deuxième rangée pleine largeur. */
 @media (orientation: landscape) and (max-height: 500px) {
-  html.touch #room .room-head { flex-wrap: nowrap; gap: 8px; padding: 6px 10px; margin: 6px 6px 0; }
+  html.touch #room .room-head { flex-wrap: nowrap; gap: 8px; padding: 6px 10px; margin: 6px 14px 0; }
   html.touch #room .room-head .rh-top { flex: 1 1 auto; min-width: 0; gap: 8px; }
   html.touch #room .room-head h2.blk-title {
     order: 0; flex: 0 0 auto; position: absolute; left: 50%; transform: translateX(-50%);
@@ -2018,9 +2018,9 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
    (En paysage la liste est déjà au même bord : le bloc est moins rembourré.) */
 @media (max-width: 800px) and (orientation: portrait) {
   #room #deckPanel .deck-list { padding-left: 0; }
-  /* Le code de la salle reste une pastille compacte centrée sur sa ligne,
-     au lieu d'une barre étirée sur toute la largeur */
-  html.touch #room .room-head h2.blk-title { flex: 0 0 auto; align-self: center; margin: 0 auto; max-width: 70vw; }
+  /* Le bandeau du haut doit avoir exactement la même largeur que les blocs :
+     il était en retrait de 12 px alors que les colonnes sont rembourrées de 16 px */
+  html.touch #room .room-head { margin-left: 16px; margin-right: 16px; }
 }
 /* La note « Tu n'as pas encore de deck… » prend la largeur d'une seule bulle.
    En liste à une colonne (iPhone) elle occupe donc toute la ligne, en deux colonnes
