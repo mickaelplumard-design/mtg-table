@@ -1632,3 +1632,15 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #room #importPanel .import-head #deckName { flex: 1 1 100%; width: 100%; }
   #room #importPanel .import-head #importBtn { flex: 1 1 100%; }
 }
+
+/* ---------- iPhone portrait : barre d'import sur deux lignes équilibrées ----------
+   Ligne 1 : « Importer un deck » + le bouton « Importer ». Ligne 2 : Commandant + Nom du deck. */
+@media (max-width: 519px) {
+  #room #importPanel .import-head h3 { order: 1; flex: 0 0 auto; }
+  #room #importPanel .import-head #importBtn { order: 2; flex: 0 0 auto; margin-left: auto; }
+  #room #importPanel .import-head #deckCmd { order: 3; flex: 1 1 0; width: auto; min-width: 0; }
+  #room #importPanel .import-head #deckName { order: 4; flex: 1 1 0; width: auto; min-width: 0; }
+
+  /* Le dé de la bibliothèque a la même hauteur que les bulles voisines */
+  #deckPanel #deckRand { height: 34px; min-height: 34px; max-height: 34px; width: 44px; padding: 0; font-size: 15px; }
+}
