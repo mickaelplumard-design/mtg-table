@@ -665,7 +665,7 @@
       const plSave = st.order.map((q) => {
         const p = st.players[q] || {};
         const k = (p.deck && p.deck.cmds && (p.deck.cmds[0] || {}).key) || '';
-        return { n: p.name, c: '', i: ((DB || {})[k] || {}).img || '', k, col: p.color || '' };
+        return { n: p.name, c: '', i: artResolue(k, ''), k, col: p.color || '' };
       }).filter((x) => x.n);
       const who = paused && plSave.length ? plTxtGame({ pl: plSave, host, players: names }) : plTxt(names, host, cols);
       return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="muted">${where}</span>
