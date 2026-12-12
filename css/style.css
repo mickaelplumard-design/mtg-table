@@ -2007,16 +2007,6 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #room .room-head .room-acts { margin-left: auto; }
   /* Même gouttière de 6 px que partout ailleurs dans le bloc d'import */
   #room #importPanel .panel-head.import-head { gap: 6px; }
-  /* Les quatre bulles du bloc d'import reçoivent la même peau. Avec un fond clair
-     au-dessus et des champs sombres en dessous, l'œil lit l'écart du haut plus serré
-     que celui du bas, alors que les deux mesurent 6 px. */
-  #room #importPanel .import-head > h3 .blk-title,
-  #room #importPanel .import-head > #importBtn,
-  #room #importPanel .import-head > #deckCmd,
-  #room #importPanel .import-head > #deckName {
-    background: rgba(255, 255, 255, 0.03); border: 1px solid #3a434f; border-radius: 6px; color: #e8ebef;
-  }
-
 }
 
 /* iPhone : les barres des salles vont jusqu'au bord du bouton « Actualiser »
@@ -2042,16 +2032,6 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #room #importPanel .import-head > #importBtn { grid-area: 1 / 2; order: 0; width: 100%; margin: 0; height: 34px; }
   #room #importPanel .import-head > #deckCmd { grid-area: 2 / 1; order: 0; width: 100%; flex: none; min-width: 0; }
   #room #importPanel .import-head > #deckName { grid-area: 2 / 2; order: 0; width: 100%; flex: none; min-width: 0; }
-  /* Les quatre bulles du bloc d'import reçoivent la même peau. Avec un fond clair
-     au-dessus et des champs sombres en dessous, l'œil lit l'écart du haut plus serré
-     que celui du bas, alors que les deux mesurent 6 px. */
-  #room #importPanel .import-head > h3 .blk-title,
-  #room #importPanel .import-head > #importBtn,
-  #room #importPanel .import-head > #deckCmd,
-  #room #importPanel .import-head > #deckName {
-    background: rgba(255, 255, 255, 0.03); border: 1px solid #3a434f; border-radius: 6px; color: #e8ebef;
-  }
-
   /* Le bandeau du haut doit avoir exactement la même largeur que les blocs :
      il était en retrait de 12 px alors que les colonnes sont rembourrées de 16 px */
   html.touch #room .room-head { margin-left: 16px; margin-right: 16px; }
