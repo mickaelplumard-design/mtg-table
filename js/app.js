@@ -4051,7 +4051,13 @@
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
     ouvrirApercu(e.target, e.clientX, e.clientY);
   });
-  document.addEventListener('mousedown', () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true; });
+  // iOS émet un `mousedown` de synthèse en relâchant un appui long : il refermait l'aperçu tout en
+  // laissant le fond assombri (écran grisé, plus rien dessus). Au doigt, seule une nouvelle touche
+  // referme — comme sur le fond `zoomBg`.
+  document.addEventListener('mousedown', () => {
+    if (zoomEl.classList.contains('touch')) return;
+    clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true;
+  });
   // Pastille de l'Anneau : l'emblème en grand, au centre (se referme au clic suivant ou après 5 s)
   document.addEventListener('click', (e) => {
     const rc = e.target.closest('[data-ring]'); if (!rc || !V) return;
