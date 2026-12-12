@@ -1987,3 +1987,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (min-width: 801px) and (max-height: 500px) and (orientation: landscape) {
   #room #deckPanel .deck-list { max-height: 46vh; }
 }
+
+/* Une liste plus haute que son contenu ne répartit plus l'espace entre les lignes :
+   les rangées restent à 44 px avec 6 px d'écart, et la marge de sécurité à droite est conservée. */
+#room #roomsList, #room #statsList, #room #deckList { align-content: start; }
+#room #roomsList { height: auto; }
