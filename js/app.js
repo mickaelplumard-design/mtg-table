@@ -663,9 +663,15 @@
       // Une partie commencée affiche les pastilles de commandant, comme les salles en ligne :
       // on les relit dans l'état sauvegardé (clé du commandant → illustration connue du site).
       const plSave = st.order.map((q) => {
-        const p = st.players[q] || {};
-        const k = (p.deck && p.deck.cmds && (p.deck.cmds[0] || {}).key) || '';
-        return { n: p.name, c: '', i: artResolue(k, ''), k, col: p.color || '' };
+        const p = st.players[q] || {}; const d = p.deck || {};
+        // Une partie commencée n'a plus « deck.cmds » : le commandant se relit dans les cartes du deck
+        let cm = (d.cmds || [])[0] || null;
+        if (!cm && Array.isArray(d.cards)) {
+          const e = d.cards.find((x) => x && x.cmd);
+          if (e) cm = { key: e.key, img: ((d.db || {})[e.key] || {}).img };
+        }
+        const k = (cm && cm.key) || '';
+        return { n: p.name, c: '', i: (cm && cm.img) || artResolue(k, ''), k, col: p.color || '' };
       }).filter((x) => x.n);
       const who = paused && plSave.length ? plTxtGame({ pl: plSave, host, players: names }) : plTxt(names, host, cols);
       return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="muted">${where}</span>
