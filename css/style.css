@@ -2005,6 +2005,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   }
   html.touch #room .room-head h2.blk-title code#roomCode { overflow: hidden; text-overflow: ellipsis; }
   #room .room-head .room-acts { margin-left: auto; }
+  /* Même gouttière de 6 px que partout ailleurs dans le bloc d'import */
+  #room #importPanel .panel-head.import-head { gap: 6px; }
 }
 
 /* iPhone : les barres des salles vont jusqu'au bord du bouton « Actualiser »
