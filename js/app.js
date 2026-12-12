@@ -1334,10 +1334,12 @@
         ${p.deck ? (() => {
           const lib = p.deck.id ? MT.Lib.get(p.deck.id) : null;
           const cards = (lib && lib.cards && lib.cards.length ? lib.cards : (p.deck.cards || []));
-          const ce = cards.find((x) => x.cmd);
-          const cc = ce ? (DB[ce.key] || (V.db || {})[ce.key] || (lib && lib.db && lib.db[ce.key]) || {}) : {};
+          // Le repère « cmd » peut manquer (deck ancien, état repris) : on retombe sur « deck.cmds »
+          const ce = cards.find((x) => x && x.cmd) || (((p.deck.cmds || [])[0]) || null);
+          const ck = (ce && ce.key) || '';
+          const cc = ck ? (DB[ck] || (V.db || {})[ck] || (lib && lib.db && lib.db[ck]) || {}) : {};
           // Illustration choisie par le joueur (état de la partie) prioritaire sur celle de la base
-          const art = ((p.arts || {})[ce.key] || {}).img || (artCloud(ce.key) || {}).img || cc.img || '';
+          const art = (ck && ((p.arts || {})[ck] || {}).img) || (ck && (artCloud(ck) || {}).img) || cc.img || '';
           return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" data-cmdkey="${esc((p.deck.cmds && p.deck.cmds[0] && p.deck.cmds[0].key) || '')}" title="${esc(p.deck.name)}${p.deck.author ? ` par ${esc(pubN(p.deck.author))}` : ''}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</span>
             <span class="pinfo muted">${V.cmdMode && !p.deck.cmdN ? '<span class="warn">⚠ pas de commandant</span>' : ''}</span></span>`;
         })() : '<span class="muted">pas encore de deck</span>'}
