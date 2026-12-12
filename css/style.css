@@ -1890,3 +1890,12 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 /* Salle ouverte : 4 lignes entières ; Statistiques : 3 lignes entières (plus de bulle coupée) */
 #room #roomsList { max-height: 176px; }
 #room #statsList { max-height: 144px; }
+
+/* Hauteurs définitives : 4 salles = 4 × 44 + 3 × 6 = 194 px ; 3 statistiques = 3 × 44 + 2 × 6 = 144 px */
+#room #roomsList { max-height: 194px; }
+#room #statsList { max-height: 144px; }
+/* Ordinateur : la gouttière de la barre de défilement (10 px) est compensée pour que les onglets
+   s'alignent exactement sur le bord droit des lignes */
+@media (min-width: 801px) {
+  #room #statsBox .panel-head { padding-right: 16px; }
+}
