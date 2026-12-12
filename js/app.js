@@ -1730,6 +1730,8 @@
       // Les pastilles de couleur et la bulle « joueur 2 » en attente disparaissent avec la salle
       try { fermerSeatPicks(); } catch (e) { /* ignore */ }
       try { const sb = $('#soloBox'); if (sb) sb.innerHTML = ''; } catch (e) { /* ignore */ }
+      // Les sièges ajoutés (Joueur 2, 3…) appartiennent à la salle fermée : la liste des joueurs se vide
+      try { const pl = $('#playerList'); if (pl) pl.innerHTML = ''; } catch (e) { /* ignore */ }
       try { renderRoom(); } catch (e) { /* ignore */ }
       try { syncNoRoom(); } catch (e) { /* ignore */ }
       try { renderDeckList(); } catch (e) { /* ignore */ }
