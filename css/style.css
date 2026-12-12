@@ -2012,6 +2012,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
   #room #roomsList { padding-right: 0; scrollbar-gutter: auto; }
 }
-/* La note « Tu n'as pas encore de deck… » occupe toute la largeur de la liste,
-   alignée sur les autres lignes des deux côtés */
-#room #deckList > li.muted { grid-column: 1 / -1; }
+/* La note « Tu n'as pas encore de deck… » prend la largeur d'une seule bulle.
+   En liste à une colonne (iPhone) elle occupe donc toute la ligne, en deux colonnes
+   (grand écran) elle reste de la même largeur que les bulles voisines. */
+#room #deckList > li.muted { grid-column: auto; }
