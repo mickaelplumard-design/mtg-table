@@ -1622,7 +1622,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (max-width: 519px) {
   /* La recherche disparaît : titre, « Mes decks » et le dé tiennent sur la ligne du bloc */
   #deckPanel .panel-head { flex-wrap: nowrap; gap: 4px; }
-  #deckPanel .panel-head > h3 { flex: 0 1 auto; min-width: 0; }
+  #deckPanel .panel-head > h3 { flex: 0 0 auto; min-width: 0; }
   #deckPanel .blk-title { padding: 0 8px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #deckPanel .deck-filter { flex: 0 0 auto; min-width: 0; gap: 4px; }
   #deckPanel #deckSearch { display: none; }
@@ -1653,7 +1653,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 /* ---------- iPhone portrait : bibliothèque alignée à droite, import en grille 2 × 2 ---------- */
 @media (max-width: 519px) {
   /* « Mes decks » et le dé collent au bord droit du bloc */
-  #deckPanel .deck-filter { margin-left: auto; }
+  #deckPanel .deck-filter { margin-left: 0; } /* la place restante va au sélecteur, pas à un vide */
 
   /* Grille 2 colonnes : titre + bouton sur la ligne 1, commandant + nom sur la ligne 2,
      chaque case de même largeur que sa voisine de colonne. */
