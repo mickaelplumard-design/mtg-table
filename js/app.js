@@ -274,6 +274,18 @@
         + (cw0 ? ' · --cw ' + cw0 : '') + (bd0 ? ' · plateau ' + bd0.offsetWidth + '×' + bd0.offsetHeight : '')
         + (document.documentElement.scrollHeight > innerHeight + 2 ? ' · ⚠ DÉBORDEMENT vertical' : ''));
     } catch (e) { /* un contexte de bug ne doit jamais échouer */ }
+    try { // aperçu d'illustration : ce qui est réellement à l'écran (vignette en trop, taille, échelle)
+      const z = document.querySelector('#zoom'), zc = document.querySelector('#zoomCopy');
+      if (z) {
+        const r = z.getBoundingClientRect(), rc = zc ? zc.getBoundingClientRect() : null;
+        L.push('Aperçu : ' + (z.hidden ? 'masqué' : `${Math.round(r.width)}×${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} classe="${z.className}" échelle="${z.style.scale || '1'}"`)
+          + ' · copie ' + (zc && !zc.hidden && rc ? `${Math.round(rc.width)}×${Math.round(rc.height)}@${Math.round(rc.left)},${Math.round(rc.top)}` : 'masquée'));
+      }
+      const fx = [...document.body.children].filter((e) => !e.hidden && getComputedStyle(e).position === 'fixed')
+        .map((e) => { const b = e.getBoundingClientRect(); return `${e.id || e.className || e.tagName}:${Math.round(b.width)}×${Math.round(b.height)}`; })
+        .filter((s) => !s.includes(':0×0'));
+      if (fx.length) L.push('Éléments fixes : ' + fx.join(' | '));
+    } catch (e) { /* un contexte de bug ne doit jamais échouer */ }
     const st = ['#homeStatus', '#roomStatus', '#importStatus', '#gameStatus'].map((s) => $(s) && $(s).textContent.trim()).filter(Boolean);
     if (st.length) L.push('Messages affichés : ' + st.join(' | '));
     if (jsErrors.length) L.push('Erreurs JS :\n' + jsErrors.join('\n'));
