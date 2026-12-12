@@ -1788,3 +1788,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 
 /* La bordure de 1 px ajoutée aux lignes doit être compensée : le contenu reste exactement centré */
 #room #roomsList > li, #room #deckList > li, #room #statsList > li { padding-top: 6px; padding-bottom: 6px; }
+
+/* Portrait : le pourcentage s'aligne optiquement sur la barre (les chiffres sont plus bas que leur boîte) */
+@media (max-width: 519px) {
+  #room #statsList > li .pct { line-height: 1; transform: translateY(-5px); }
+}
