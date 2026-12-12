@@ -1062,7 +1062,10 @@
   // iPhone : pas de survol au doigt. Un appui maintenu (400 ms) sur une ligne ouvre la même infobulle.
   let tipTouche = 0;
   document.addEventListener('touchstart', (e) => {
-    const li = e.target.closest('#statsList li[data-p]'); if (!li) return;
+    const li = e.target.closest('#statsList li[data-p]');
+    // Comme l'aperçu des cartes : l'infobulle reste affichée jusqu'au toucher suivant.
+    if (!statsTipEl.hidden && !e.target.closest('#statsTip')) statsTipEl.hidden = true;
+    if (!li) return;
     const t = e.touches && e.touches[0]; if (!t) return;
     const x = t.clientX, y = t.clientY;
     clearTimeout(tipTouche);
@@ -1072,10 +1075,7 @@
     }, 400);
   }, { passive: true });
   document.addEventListener('touchmove', () => clearTimeout(tipTouche), { passive: true });
-  document.addEventListener('touchend', () => {
-    clearTimeout(tipTouche);
-    setTimeout(() => { statsTipEl.hidden = true; }, 2500); // le temps de lire
-  }, { passive: true });
+  document.addEventListener('touchend', () => { clearTimeout(tipTouche); }, { passive: true });
   document.addEventListener('mouseout', (e) => {
     const li = e.target.closest('#statsList li[data-p]');
     if (li && !(e.relatedTarget && li.contains(e.relatedTarget))) statsTipEl.hidden = true;
@@ -3898,7 +3898,9 @@
     // Vignette ouverte au doigt : elle reste jusqu'au toucher suivant. Le test portait sur `isTrusted`,
     // or le survol que le navigateur simule après un appui long n'est PAS marqué comme fiable : il
     // refermait donc la vignette aussitôt (écran assombri jusqu'au clic suivant).
-    if (zoomEl.classList.contains('touch')) return;
+    // En mode tactile, seul le survol que déclenche l'appui long construit la vignette : les survols
+    // simulés par le navigateur après cet appui la refermaient aussitôt.
+    if (zoomEl.classList.contains('touch') && e.target !== zoomAsk) return;
     const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]');
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
     if (card === zoomFor) return;
@@ -4062,6 +4064,7 @@
   // clic gauche sur ordinateur, un appui long ouvre le menu (correction manuelle comprise).
   zoomBar.innerHTML = '';
   document.body.appendChild(zoomBar);
+  let zoomAsk = null; // élément dont l'appui long demande la vignette (mode tactile)
   let lpT = null, lpAt = 0, lpCard = null, lpX = 0, lpY = 0, pinch = null, zoomPinch = 1, zoomFit = 1, zoomWH = null;
   // Centrée dans la partie visible de l'écran (visualViewport : la page peut être zoomée aux doigts) et réduite pour y tenir.
   function placeTouchZoom(w, h) {
@@ -4085,7 +4088,9 @@
     lpAt = Date.now(); lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1; zoomWH = null;
     zoomArmed = false; // désarmé : le relâchement du doigt qui ouvre ne referme pas
     zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !bar; placeTouchZoom();
+    zoomAsk = card;
     card.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: x, clientY: y }));
+    zoomAsk = null;
   }
   // Toucher sans glisser une carte en jeu : aperçu, sauf pendant un choix (cible, attaque, blocage, défausse…) où le toucher agit.
   const touchActs = () => targeting || myChoice() || bottomLeft || attackMode() || blockMode() || selAtk;
