@@ -18,11 +18,11 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 471 cartes automatisées sur 34 480** (82,6 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 473 cartes automatisées sur 34 480** (82,6 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 848 cartes automatisées sur 11 368** soit **86,7 %**, et **95,2 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 513 cartes bloquées, 7 sans fiche.
+  **9 849 cartes automatisées sur 11 368** soit **86,6 %**, et **95,2 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 512 cartes bloquées, 7 sans fiche.
 
 **Plafond assumé** : l'objectif n'est pas « 100 % comme Forge » — Forge y arrive avec un script Java écrit à la main
 par carte, ce qui demanderait des milliers de lots supplémentaires. L'objectif est de couvrir **les cartes qui sont
@@ -805,6 +805,7 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **« … doesn't untap … for as long as CARDNAME remains tapped »** (Amber Prison, Ashnod's Battle Gear…) : la créature verrouillée reste engagée à l'étape de dégagement tant que la source est engagée sur le champ de bataille, et se dégage d'elle-même dès qu'elle se dégage ou quitte le jeu.
 - **Mots-clés à marqueurs** — Soif de sang (Bloodthirst N), Agression (Unleash) et Renommée (Renown N) sont réellement appliqués : marqueurs à l'arrivée si un adversaire a été blessé ce tour, arrivée facultative avec un marqueur +1/+1 qui interdit de bloquer, et marqueurs au premier combat seulement.
 - **Pour Mirrodin !** (Barbed Batterfist, Bladehold Cleaver…) : l'équipement crée bien un jeton **Rebelle 2/2 rouge** à l'arrivée puis s'y attache (le mot-clé passait déjà par `kwRules` ; c'est le test qui ne résolvait pas la pile).
+- **Mirror Entity** (13 decks) : « `{X}` : les créatures que tu contrôles deviennent des changeformes de base 3/3 de tous les types jusqu'à la fin du tour ». La base de force/endurance et l'octroi de tous les types de créature sont posés comme effet de fin de tour, révoqués au nettoyage. Débloque aussi **Mirror Entity Avatar**.
 - **Passionate Archaeologist** (virtuellement 19 decks) : « les créatures Commandant que tu possèdes ont *« À chaque fois que tu lances un sort depuis l'exil ou que tu commettes un débarquement, cette créature inflige des blessures égales à la valeur de mana du sort »* ». Propriété `Card.wasCastFromHand/Exile/Graveyard` ajoutée au validateur (`l'it.from` du sort sur la pile), et montant `TriggeredSpellAbility$CardManaCostLKI` lu comme une valeur. Débloque aussi **Pia Nalaar, Consul of Revival** et **Kotis, Sibsig Champion**.
 - **K'rrik, Son of Yawgmoth** (18 decks) : « pour chaque {B} d'un coût, tu peux payer 2 PV au lieu de ce mana ». Le planificateur de paiement marque les symboles `{B}` comme payables en PV quand un permanent du joueur porte `PayLifeInsteadOf:B`, en dernier recours après le mana disponible — donc un terrain noir reste préféré aux PV. Testé : un sort `{B}` est incastable sans K'rrik, castable avec, et le lancement retire bien 2 PV.
 - **Cartes scindées (`X // Y`)** : Forge range les **deux moitiés sous le nom de la première** (« Wear » contient déjà le bloc `ALTERNATE` de Tear, « Walk-In Closet » celui de Forgotten Cellar). La recherche par nom complet échouait, donc 27 cartes étaient comptées « script absent » alors que le moteur sait les jouer. `etat-carte.js` et `couverture-decks.js` retombent maintenant sur la première moitié ; test ajouté sur `Wear // Tear` (moitié 0 = artefact, moitié 1 = enchantement, avec effet vérifié). Les 27 moitiés secondaires ne sont pas testées une par une.
