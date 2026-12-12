@@ -3915,6 +3915,9 @@
     zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true;
     if (zoomEl.classList.contains('touch')) zoomBg.hidden = true; // pas d'écran assombri sans vignette
     if (!card || !LS.get('mt.zoom', true) || drag) return;
+    // Le verso, la copie ou les équipements de l'aperçu précédent ne doivent pas rester affichés :
+    // seule la branche « carte » les remplit, les pastilles de commandant les laissaient en place.
+    zoomCopyEl.hidden = true; zoomCopyEl.innerHTML = '';
     if (card.dataset.emb) { // emblème : carte emblème de Scryfall si elle existe, sinon une carte en texte
       const c = V && V.cards[card.dataset.emb]; const d = c && DB[c.key]; if (!d) return;
       const txt = (c.fgTrig || []).map((x) => String(x.text || '')).concat((c.fgCont || []).map((x) => String(x.Description || ''))).map((x) => x.replace(/CARDNAME|NICKNAME/g, d.name)).join('\n');
@@ -4225,7 +4228,9 @@
       }
       // Le doigt qui vient d'ouvrir l'agrandissement (appui long) le refermait aussitôt — même après une
       // longue hésitation : on ignore sa fin d'appui, seule une nouvelle touche ferme.
-      if (!zoomArmed || Date.now() - lpAt < 800) return;
+      // Une nouvelle touche sur le fond referme immédiatement : le délai de 800 ms obligeait à
+      // taper plusieurs fois pour fermer un aperçu qu'on venait d'ouvrir.
+      if (!zoomArmed) return;
       if (pinch && pinch.used) { if (!e.touches.length) pinch = null; return; }
       if (!e.touches.length) closeTouchZoom();
     }, { passive: false });
