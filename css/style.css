@@ -1626,7 +1626,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #deckPanel .blk-title { padding: 0 8px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #deckPanel .deck-filter { flex: 0 0 auto; min-width: 0; gap: 4px; }
   #deckPanel #deckSearch { display: none; }
-  #deckPanel #deckWho { flex: 0 0 auto; max-width: 126px; min-width: 0; }
+  /* « Mes decks » prend l'espace restant entre le titre et le dé, écarts de 4 px conservés */
+  #deckPanel #deckWho { flex: 1 1 auto; max-width: none; min-width: 0; }
   #deckPanel #deckRand { flex: none; padding: 0 8px; }
 
   /* Commandant sur la même ligne que « Importer un deck », le reste en dessous */
