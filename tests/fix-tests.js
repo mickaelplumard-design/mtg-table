@@ -9602,5 +9602,36 @@ t('Heraldic Banner : +1/+0 aux créatures de la couleur choisie que tu contrôle
   return true;
 });
 
+// Passionate Archaeologist : « Commander creatures you own have "Whenever you cast a spell from exile,
+// this creature deals damage equal to that spell's mana value to target opponent." » — le filtre Forge
+// ValidCard$ Card.wasCastFromExile n'était pas une propriété connue, donc le déclencheur accordé
+// (AddTrigger) était refusé et la carte ne faisait rien. Preuve observable : le sort lancé depuis
+// l'exil fait perdre la valeur de mana de son porteur au choix, un sort lancé depuis la main ne
+// déclenche rien.
+t('Passionate Archaeologist : sort lancé depuis l’exil → blessures = valeur de mana, pas depuis la main', () => {
+  const s = H.game(db);
+  const bg = H.add(s, 'A', k('Passionate Archaeologist'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield', { isCmd: true });
+  const sp = H.add(s, 'A', k('Hill Giant'), 'exile');
+  H.act(s, 'A', { type: 'cast', id: sp, free: true, force: true });
+  const it = s.stack.find((x) => x.fgSrcKey === s.cards[bg].key);
+  if (!it) return 'aucun déclencheur accordé pour un sort lancé depuis l’exil';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (!cands.some((x) => x.pid === 'B')) return 'cibles proposées : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 16) return 'vie de B = ' + s.players.B.life + ' (16 attendu : Hill Giant vaut 4)';
+
+  // Contrôle négatif : lancé depuis la main, aucune capacité ne doit se déclencher.
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Passionate Archaeologist'), 'battlefield');
+  H.add(s2, 'A', k('Grizzly Bears'), 'battlefield', { isCmd: true });
+  const sp2 = H.add(s2, 'A', k('Hill Giant'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: sp2, free: true });
+  if (s2.stack.some((x) => x.fgSrcKey === k('Passionate Archaeologist'))) return 'la capacité se déclenche à tort depuis la main';
+  H.resolve(s2);
+  return s2.players.B.life === 20 ? true : 'vie de B depuis la main = ' + s2.players.B.life + ' (20 attendu)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
