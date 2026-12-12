@@ -2018,6 +2018,9 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
    (En paysage la liste est déjà au même bord : le bloc est moins rembourré.) */
 @media (max-width: 800px) and (orientation: portrait) {
   #room #deckPanel .deck-list { padding-left: 0; }
+  /* Le code de la salle reste une pastille compacte centrée sur sa ligne,
+     au lieu d'une barre étirée sur toute la largeur */
+  html.touch #room .room-head h2.blk-title { flex: 0 0 auto; align-self: center; margin: 0 auto; max-width: 70vw; }
 }
 /* La note « Tu n'as pas encore de deck… » prend la largeur d'une seule bulle.
    En liste à une colonne (iPhone) elle occupe donc toute la ligne, en deux colonnes
