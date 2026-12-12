@@ -1960,3 +1960,9 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (min-width: 801px) {
   #room #deckPanel .deck-list { max-height: 394px; }
 }
+
+/* Les listes gardent leur hauteur : c'est la colonne qui défile, jamais les lignes qui se coupent */
+@media (min-width: 801px) and (max-height: 980px) {
+  #room .room-col { gap: 8px; }
+  #room #roomsList, #room #statsList, #room #deckPanel .deck-list { flex: 0 0 auto; }
+}
