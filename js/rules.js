@@ -9895,11 +9895,20 @@
         sent = xc[3];
       }
       if (/^(?:you may )?search your library for /i.test(sent)) { if (!it.dry) startSearch(s, ctrl, sent, it); continue; }
-      // « If that spell would be put into a graveyard, exile it instead » (Wrexial, Halo Forager, Dire Fleet
-      // Daredevil) : déjà appliqué au lancement — `ReplaceGraveyard$ Exile` marque le sort (exilé à la
-      // résolution) et le chemin texte pose `exileAfter`. La phrase ne fait rien de plus : no-op reconnu,
-      // sans quoi le déclencheur journalise un ✋ pour un effet qui a déjà eu lieu.
-      if (/^if (?:that|this|the) (?:spell|card) would be put into (?:a|your) graveyards?/i.test(sent)) continue;
+      // « If that spell would be put into a graveyard, exile it instead » (Wrexial, Dire Fleet Daredevil) :
+      // déjà appliqué au lancement — `ReplaceGraveyard$ Exile` marque le sort, exilé à la résolution.
+      // Reconnu SEULEMENT si le script Forge lance réellement la carte ainsi (script entièrement lisible
+      // + ReplaceGraveyard$ Exile) : sinon la clause reste un manque, pas un faux progrès.
+      if (/^if (?:that|this|the) (?:spell|card) would be put into (?:a|your) graveyards?/i.test(sent)) {
+        let ok0 = false;
+        try {
+          const key0 = (src && src.key) || it.key; const d0 = s.db[key0] || {};
+          const sc0 = fgScript(d0, d0.name);
+          const ents = [].concat(sc0.trig || [], sc0.abil || []);
+          ok0 = /ReplaceGraveyard\$\s*Exile/.test(String(d0.forge || '')) && ents.length > 0 && ents.every((tp) => !!tp.Execute && !fgWhy(sc0, tp.Execute));
+        } catch (e) { ok0 = false; }
+        if (ok0) continue;
+      }
       // Sorts « Choose a creature type / a color. … » : on demande, puis la suite est appliquée avec le choix
       const chT = sent.match(/^choose a (creature type|color)\.?$/i);
       if (chT && it.dry) { if (/type/i.test(chT[1])) it.chosenType = 'Elf'; else it.chosenColor = 'W'; continue; } // analyse : type fictif pour lire la suite
