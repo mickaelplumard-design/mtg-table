@@ -9346,5 +9346,26 @@ t('Sonde différentielle : Lightning Bolt sur le joueur adverse', () => {
   return s.players.B.life === life0 - 3 ? true : 'vie de B = ' + s.players.B.life + ' (' + (life0 - 3) + ' attendu)';
 });
 
+t('Wild-Magic Sorcerer : cascade seulement pour le 1er sort lancé depuis l’exil du tour', () => {
+  const s = H.game(db);
+  for (const n of ['Forest', 'Island', 'Mountain', 'Swamp']) H.add(s, 'A', n, 'library');
+  H.add(s, 'A', k('Wild-Magic Sorcerer'), 'battlefield');
+  const castFromExile = (id) => {
+    s.cards[id].mayPlay = { pid: 'A', until: 'turn', n: s.turn.n, free: true };
+    H.act(s, 'A', { type: 'cast', id, free: true });
+  };
+  const sp1 = H.add(s, 'A', k('Dark Ritual'), 'exile');
+  castFromExile(sp1);
+  const c1 = s.stack.filter((x) => x.op === 'cascade').length;
+  if (c1 !== 1) return 'premier sort depuis l’exil : ' + c1 + ' cascade(s) sur la pile (1 attendu)';
+  H.resolve(s);
+  const sp2 = H.add(s, 'A', k('Dark Ritual'), 'exile');
+  castFromExile(sp2);
+  const c2 = s.stack.filter((x) => x.op === 'cascade').length;
+  if (c2 !== 0) return 'second sort depuis l’exil : ' + c2 + ' cascade(s) (0 attendu)';
+  // un sort lancé depuis la MAIN ne compte pas dans le compteur « depuis l’exil »
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

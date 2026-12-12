@@ -3429,6 +3429,21 @@
     { let rn = 0; for (const o of bfCards(s)) { if (o.ctrl !== pid) continue;
         for (const st of info(s.db, o).statics) if (st.rippleN && fgValid(s, o, st.fg.Affected || 'Card.YouCtrl', { card: c })) rn = Math.max(rn, st.rippleN); }
       if (rn) pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: pid, text: 'Ripple ' + rn, cond: 'lancement', op: 'ripple', max: rn, cname: i.name, needT: false, nT: 0 }); }
+    // Wild-Magic Sorcerer : « The first spell you cast from exile each turn has cascade » — statique Forge
+    // S:Mode$ Continuous | Affected$ Card.YouCtrl+wasCastFromExile | AffectedZone$ Stack | AddKeyword$ Cascade.
+    // Le compteur du tour dit si c'est le premier sort lancé depuis l'exil ; chaque permanent qui porte la
+    // phrase accorde sa propre instance de cascade (les instances se déclenchent séparément, 702.85).
+    if (fromEx && s.turn) {
+      const PCe = s.players[pid];
+      if (!PCe.castEx || PCe.castEx.n !== s.turn.n) PCe.castEx = { n: s.turn.n, k: 0 };
+      const firstEx = PCe.castEx.k === 0; PCe.castEx.k++;
+      if (firstEx) {
+        let nWM = 0;
+        for (const o of bfCards(s)) if (o.ctrl === pid && !o.faceDown && /the first spell you cast from exile each turn has cascade/i.test(String((s.db[o.key] || {}).text || ''))) nWM++;
+        for (let q = 0; q < nWM; q++) pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: pid, text: 'Cascade', cond: 'lancement', op: 'cascade', max: mvOf(s, c) - 1, needT: false, nT: 0 });
+        if (nWM) L(s, pid, `⚡ Cascade (premier sort lancé depuis l’exil ce tour-ci) : §0.`, [c.key], 'trigger');
+      }
+    }
     // Cascade : capacité déclenchée au lancement, mise sur la pile au-dessus du sort (702.85a)
     for (const m of i.rmods) if (m.k === 'cascade') { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: pid, text: 'Cascade', cond: 'lancement', op: 'cascade', max: mvOf(s, c) - 1, needT: false, nT: 0 }); L(s, pid, `⚡ Cascade de §0 sur la pile.`, [c.key], 'trigger'); }
     if (fromEx) fire(s, 'playExile', { pid });
@@ -13531,7 +13546,7 @@
       if (lc) { out.manual.push(...left(null, '', dry(lc[1])).map((x) => '[niveau] ' + x)); continue; }
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2) && !trigNorm.has(nrmT(l2)) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
-      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^Double team(?: \(|$)|^Tribute \d+(?: \(|$)|^Read ahead\b|^A deck can have any number of cards named/i.test(l)) continue;
+      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^Double team(?: \(|$)|^Tribute \d+(?: \(|$)|^Read ahead\b|^The first spell you cast from exile each turn has cascade\b|^A deck can have any number of cards named/i.test(l)) continue;
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;
