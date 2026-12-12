@@ -445,10 +445,12 @@
     for (const g of Object.values(readSaves())) {
       if (!cle(g.code)) continue;
       const cur = parCode.get(cle(g.code));
-      // Le serveur a une version plus récente (partie continuée sur un autre appareil) :
-      // on garde ses métadonnées, l'état sera redemandé au moment de reprendre.
-      if (cur && (cur.t || 0) > (g.t || 0)) continue;
-      parCode.set(cle(g.code), Object.assign(cur || {}, g, { code: cle(g.code) }));
+      // Le serveur peut avoir une version plus récente (partie continuée sur un autre appareil) :
+      // on garde alors ses métadonnées et sa date, MAIS l'état local reste disponible — sans lui la
+      // liste ne savait plus afficher les pastilles de commandant des joueurs.
+      const m = Object.assign({}, cur || {}, g, { code: cle(g.code) });
+      if (cur && (cur.t || 0) > (g.t || 0)) { m.t = cur.t; m.phase = cur.phase || m.phase; m.state = g.state || cur.state; }
+      parCode.set(cle(g.code), m);
     }
     return [...parCode.values()].sort((a, b) => (b.t || 0) - (a.t || 0));
   }
