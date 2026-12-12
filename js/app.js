@@ -620,6 +620,8 @@
 
   // Salles annoncées (ouvertes ou en cours) : liste sur l'accueil, actualisée toutes les 20 s
   let roomsTimer = null, lastRooms = [];
+  // Salles fermées à l'instant (bouton « Annuler ») : masquées le temps que le serveur les oublie
+  const sallesFermees = new Set();
   // Rendu de la liste à partir de salles déjà obtenues (aucune attente réseau ici)
   // Signature d'une salle : ce qu'elle annonce (phase, joueurs, tour). Une salle supprimée reste masquée
   // tant que rien n'a changé ; dès qu'une partie démarre ou qu'un joueur arrive, c'est une autre partie :
@@ -636,9 +638,13 @@
     return true;
   }
   function renderRooms(rooms) {
+    // Une salle que je viens de fermer avec « Annuler » disparaît tout de suite, même si le serveur
+    // l'annonce encore quelques secondes (sinon on voit une salle ouverte impossible à rejoindre).
+    if (sallesFermees.size) rooms = (Array.isArray(rooms) ? rooms : []).filter((r) => !sallesFermees.has(String(r.code || '').toUpperCase()));
     rooms = rooms || [];
     const last = LS.get('mt.lastjoin', null);
-    const saves = MT.Net.savedGames();
+    let saves = MT.Net.savedGames();
+    if (sallesFermees.size) saves = saves.filter((g) => !sallesFermees.has(String(g.code || '').toUpperCase()));
     const liveCodes = new Set(rooms.map((r) => String(r.code || '').toUpperCase())); // parties en ligne en ce moment
     const plTxt = (names, host, cols) => names.map((n) => {
       const c = nameColor(n) || (cols && cols[n]) || ''; // ma couleur actuelle prime sur celle annoncée par une ancienne salle
@@ -1700,6 +1706,11 @@
       // une ligne « salle ouverte » impossible à rejoindre. Une partie commencée n'est jamais effacée.
       if (codeFerme && !enJeu && MT.Srv && MT.Srv.oublier) { try { MT.Srv.oublier(codeFerme); } catch (e) { /* ignore */ } }
       // ... et on l'enlève tout de suite de la liste affichée (le serveur peut encore l'annoncer un instant)
+      if (codeFerme) {
+        const cle = String(codeFerme).toUpperCase();
+        sallesFermees.add(cle);
+        setTimeout(() => { try { sallesFermees.delete(cle); } catch (e) { /* ignore */ } }, 30000);
+      }
       try { lastRooms = (lastRooms || []).filter((r) => String(r.code || '').toUpperCase() !== String(codeFerme).toUpperCase()); renderRooms(lastRooms); } catch (e) { /* ignore */ }
       try { LS.set('mt.lastroom', null); } catch (e) { /* ignore */ }
       try { sessionStorage.setItem('mt.backToRoom', '1'); sessionStorage.removeItem('mt.retour'); } catch (e) { /* ignore */ }
