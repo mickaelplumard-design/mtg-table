@@ -1688,3 +1688,12 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #hostControls .fmt-line .fmt-row { display: contents; }
   #hostControls .fmt-line .fmt-row .fmt { width: 100%; }
 }
+
+/* Portrait : les quatre modes se partagent toute la largeur du bloc (quatre colonnes égales) */
+@media (max-width: 519px) {
+  #hostControls .fmt-row.four.modes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    justify-content: stretch;
+  }
+  #hostControls .fmt-row.four.modes .fmt { padding: 0 4px; font-size: 10.5px; }
+}
