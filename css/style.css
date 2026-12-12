@@ -1943,3 +1943,20 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #statsTip h6 { color: var(--accent); }
 /* iPhone : l'appui maintenu ne doit pas ouvrir le menu de sélection de texte */
 #statsList li { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* Pastilles du commandant dans « Salle ouverte » : EXACTEMENT la peau de la bibliothèque
+   (le liseré noir en box-shadow doublait la bordure grise) */
+#roomsList .cmdart { box-shadow: none; background: #0007; }
+
+/* Petite hauteur : 1 joueur → 4 salles + 4 stats, 2 joueurs → 4 salles + 3 stats,
+   3 joueurs → 3 + 3, 4 joueurs → 3 + 2 */
+@media (min-width: 801px) and (max-height: 980px) {
+  #room:not(:has(#playerList li:nth-child(2))) #roomsList,
+  #room:not(:has(#playerList li:nth-child(3))) #roomsList { height: 194px; max-height: 194px; }
+  #room:not(:has(#playerList li:nth-child(2))) #statsList { height: 194px; max-height: 194px; }
+}
+
+/* Bibliothèque : 8 lignes de decks au maximum, pas d'amorce de la 9ᵉ */
+@media (min-width: 801px) {
+  #room #deckPanel .deck-list { max-height: 394px; }
+}

@@ -1064,9 +1064,11 @@
       .filter((h) => (h.t || 0) >= since);
     const variantes = new Map();
     const voir = (n) => { const k = nomCle(n); let m = variantes.get(k); if (!m) variantes.set(k, (m = new Map())); m.set(String(n), (m.get(String(n)) || 0) + 1); return k; };
-    const libelle = (k) => { const m = variantes.get(k); if (!m) return k;
-      // Orthographe la plus lisible : majuscule d'abord, puis la plus fréquente, puis l'ordre alphabétique
-      return [...m.entries()].sort((a, b) => ((/^[A-ZÀ-Ý]/.test(b[0]) ? 1 : 0) - (/^[A-ZÀ-Ý]/.test(a[0]) ? 1 : 0)) || (b[1] - a[1]) || a[0].localeCompare(b[0]))[0][0]; };
+    // Orthographe la plus lisible : majuscule d'abord, puis la plus fréquente, puis l'ordre alphabétique
+    // et, si personne n'a jamais écrit de majuscule, on la force à l'affichage (« testeur » → « Testeur »)
+    const cap = (v) => String(v).replace(/^([a-zà-öø-ÿ])/, (c) => c.toUpperCase());
+    const libelle = (k) => { const m = variantes.get(k); if (!m) return cap(k);
+      return cap([...m.entries()].sort((a, b) => ((/^[A-ZÀ-Ý]/.test(b[0]) ? 1 : 0) - (/^[A-ZÀ-Ý]/.test(a[0]) ? 1 : 0)) || (b[1] - a[1]) || a[0].localeCompare(b[0]))[0][0]); };
     const tab = {}; let demo = false;
     for (const h of hist) {
       if (h.demo) demo = true;
