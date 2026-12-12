@@ -2043,7 +2043,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 /* En portrait, le bandeau a un rembourrage de 12 px alors que les blocs sont à 16 :
    la bulle du code est donc décalée de 4 px vers la gauche. La remettre sur l'axe. */
 @media (max-width: 800px) and (orientation: portrait) {
-  html.touch #room .room-head h2.blk-title { margin-left: 4px; }
+  html.touch #room .room-head h2.blk-title { margin-left: 4px; padding-left: 10px; }
 }
 
 /* La note « Tu n'as pas encore de deck… » prend la largeur d'une seule bulle.
