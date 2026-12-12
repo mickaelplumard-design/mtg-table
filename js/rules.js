@@ -787,6 +787,14 @@
         if (!safe(p.Affected)) return null;
         const v = sc.svar[String(p.AddStaticAbility).trim()]; const hp = v && fgParams(v);
         return hp && harm(hp) ? hp : null; };
+      // Même enveloppe mais le SVar décrit une statique Continuous ordinaire (« Temur — Creatures you
+      // control get +1/+0 and have trample and haste », Frostcliff Siege) : la condition (mode choisi)
+      // reste portée par l'enveloppe, l'effet par le SVar.
+      const staticRef = (p) => { if (!(p.Mode === 'Continuous' && p.AddStaticAbility)) return null;
+        if (!only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddStaticAbility', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition'])) return null;
+        if (!safe(p.Affected)) return null;
+        const v = sc.svar[String(p.AddStaticAbility).trim()]; const hp = v && fgParams(v);
+        return hp && ok(hp) ? hp : null; };
       // « Each land is a Swamp in addition… », « As long as your devotion… is less than seven, ~ isn't a creature » : évalué dans sba (card.tyMod)
       const tyOk = (p) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor) && /^(All|Battlefield)?$/.test(p.AffectedZone || '') && only(p, ['Mode', 'Affected', 'AffectedZone', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'AddPower', 'AddToughness', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
         && safe(p.Affected || 'Card.Self') && amtOk(p.AddPower) && amtOk(p.AddToughness) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare) && cmp2(p.PresentCompare) && safe(p.IsPresent) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
@@ -877,6 +885,8 @@
       if (mine.length && mine.every(sacMana)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgSacMana', fg: p, sc, n: sacMana(p), p: 0, t: 0, kw: [] }); continue; }
       if (mine.length && mine.every(harm)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgharm', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
       if (mine.length && mine.every(harmRef)) { out.lines.push(l); for (const p of mine) { const hp = harmRef(p); out.statics.push({ scope: 'fgharm', fg: hp, wrap: p, sc, cond: p.Affected, p: 0, t: 0, kw: [] }); } continue; }
+      if (mine.length && mine.every(staticRef)) { out.lines.push(l); for (const p of mine) { const hp = staticRef(p);
+        out.statics.push({ scope: 'fg', fg: hp, wrap: p, sc, cond: p.Affected, p: 0, t: 0, kw: String(hp.AddKeyword || '').split(' & ').filter(Boolean).map(fgKwKey).filter(Boolean) }); } continue; }
       // « You control enchanted creature » (Control Magic, Confiscate, Binding Grasp, Treachery) :
       // contrôle continu tant que l'aura est attachée — rendu au détachement par ctrlTmp (sba).
       // (la normalisation ligne 691 a déjà transformé AffectedDefined$ Enchanted en Affected$ Creature.EnchantedBy)
@@ -1767,6 +1777,7 @@
           // évaluation sans récursion (un filtre peut demander les capacités d'une carte → fx)
           if (FX_IN) continue; FX_IN++;
           try {
+            if (st.cond && !fgValid(s, o, st.cond, { card: o })) continue; // statique sous condition d'enveloppe (mode choisi : Frostcliff Siege)
             if (!fgValid(s, o, st.fg.Affected, { card: c }) || !fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
             // « AffectedX » se calcule par carte affectée (Moraug : +1/+0 par attaque de CETTE créature)
             const a = (v) => (v == null ? 0 : fgAmount(s, { ctrl: o.ctrl }, st.sc, v, { me: v === 'AffectedX' ? c : o, src: o, lki: [] }));
@@ -10650,8 +10661,8 @@
       c.chosenType = null;
       const sug = typeSuggestions(s, c.ctrl);
       addPick(s, c.ctrl, `Choisis un type de créature pour ${St().cardName(s, c)}`, sug.all, { op: 'ctype', id: c.id }, c.key, sug.mine.length);
-    } else if (s.phase === 'game' && /As CARDNAME enters(?: the battlefield)?, choose ([A-Z][A-Za-z]*) or ([A-Z][A-Za-z]*)\./.test(i.text)) { // Sièges, Mirrodin Besieged…
-      const mm = i.text.match(/As CARDNAME enters(?: the battlefield)?, choose ([A-Z][A-Za-z]*) or ([A-Z][A-Za-z]*)\./); c.chosenMode = null;
+    } else if (s.phase === 'game' && /As (?:CARDNAME|this [a-z]+) enters(?: the battlefield)?, choose ([A-Z][A-Za-z]*) or ([A-Z][A-Za-z]*)\./.test(i.text)) { // Sièges, Mirrodin Besieged…
+      const mm = i.text.match(/As (?:CARDNAME|this [a-z]+) enters(?: the battlefield)?, choose ([A-Z][A-Za-z]*) or ([A-Z][A-Za-z]*)\./); c.chosenMode = null;
       addPick(s, c.ctrl, `${St().cardName(s, c)} : choisis un mode`, [mm[1], mm[2]], { op: 'cmode', id: c.id }, c.key);
     } else if (s.phase === 'game' && new RegExp('As CARDNAME enters(?: the battlefield)?,(?: you)? choose a colou?r', 'i').test(i.text)) {
       c.chosenColor = null;

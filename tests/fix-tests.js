@@ -9524,6 +9524,49 @@ t('Windcrag Siege : mode Jeskai crée un jeton Gobelin 1/1 lifelink et haste à 
   return true;
 });
 
+// Frostcliff Siege : deux moitiés de Siège — mode Temur = statique accordée par un SVar
+// (« AddStaticAbility$ TemurStatic »), mode Jeskai = déclencheur de blessures de combat.
+t('Frostcliff Siege : mode Temur donne +1/+0, piétinement et célérité à tes créatures', () => {
+  const db2 = Object.assign({}, db, { 'test:ours3': { key: 'test:ours3', name: 'Test Ours', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: 2, toughness: 2, text: '' } });
+  const mk = (mode) => { const s = H.game(db2); s.phase = 'game';
+    const sie = H.add(s, 'A', k('Frostcliff Siege'), 'battlefield'); s.cards[sie].chosenMode = mode;
+    const b = H.add(s, 'A', 'test:ours3', 'battlefield'); const adv = H.add(s, 'B', 'test:ours3', 'battlefield');
+    return { s, mine: MT.Rules.pt(s, s.cards[b]), theirs: MT.Rules.pt(s, s.cards[adv]), kw: MT.Rules.kwOf(s, s.cards[b]) || {} }; };
+  const tem = mk('Temur'), jes = mk('Jeskai');
+  if (tem.mine.p !== 3 || tem.mine.t !== 2) return `Temur : ${tem.mine.p}/${tem.mine.t} (3/2 attendu)`;
+  if (!tem.kw.trample || !tem.kw.haste) return 'Temur : mots-clés ' + JSON.stringify(Object.keys(tem.kw));
+  if (jes.mine.p !== 2 || jes.mine.t !== 2 || jes.kw.trample || jes.kw.haste) return `Jeskai : ${jes.mine.p}/${jes.mine.t} ${JSON.stringify(Object.keys(jes.kw))} (2/2 sans mot-clé attendu)`;
+  return tem.theirs.p === 2 && jes.theirs.p === 2 ? true : 'la créature adverse ne doit pas être touchée';
+});
+
+t('Frostcliff Siege : mode Jeskai fait piocher sur blessures de combat (et pas le mode Temur)', () => {
+  const db2 = Object.assign({}, db, { 'test:ours3': { key: 'test:ours3', name: 'Test Ours', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: 2, toughness: 2, text: '' } });
+  const mk = (mode) => { const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 43, step: 'combat' }; s.prio = { pid: 'A', passed: [] };
+    const sie = H.add(s, 'A', k('Frostcliff Siege'), 'battlefield'); s.cards[sie].chosenMode = mode;
+    const b = H.add(s, 'A', 'test:ours3', 'battlefield'); s.cards[b].sick = false; s.cards[b].tapped = true;
+    for (let i = 0; i < 4; i++) H.add(s, 'A', 'test:ours3', 'library'); // bibliothèque non vide : sinon piocher fait perdre
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {} }; s.combat.attackers[b] = 'B';
+    const avant = s.players.A.zones.hand.length;
+    MT.Rules._combatDamage(s, false); H.resolve(s);
+    return s.players.A.zones.hand.length - avant; };
+  const jes = mk('Jeskai'); if (jes !== 1) return `Jeskai : ${jes} carte(s) piochée(s) (1 attendue)`;
+  const tem = mk('Temur'); return tem === 0 ? true : `Temur : ${tem} carte(s) piochée(s) (0 attendue)`;
+});
+
+t('Frostcliff Siege : le mode se choisit à l’arrivée et s’applique aussitôt', () => {
+  const db2 = Object.assign({}, db, { 'test:ours3': { key: 'test:ours3', name: 'Test Ours', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: 2, toughness: 2, text: '' } });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 45, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const id = H.add(s, 'A', k('Frostcliff Siege'), 'hand');
+  const bear = H.add(s, 'A', 'test:ours3', 'battlefield');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  for (let i = 0; i < 6 && (s.stack || []).length; i++) { H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' }); }
+  const ch = (s.choices || []).find((c) => c.op && c.op.op === 'cmode');
+  if (!ch) return 'aucune question de mode à l’arrivée';
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: 'Temur' });
+  const p = MT.Rules.pt(s, s.cards[bear]); const kw = MT.Rules.kwOf(s, s.cards[bear]) || {};
+  return p.p === 3 && kw.trample && kw.haste ? true : `Temur → ${p.p}/${p.t} ${JSON.stringify(Object.keys(kw))}`;
+});
+
 // Wulfgar : « If a creature you control attacking causes a triggered ability of a permanent you
 // control to trigger, that ability triggers an additional time. » — la statique Forge (Panharmonicon
 // avec ValidCard Creature.YouCtrl+attacking) n'était pas acceptée ; elle l'est maintenant.
