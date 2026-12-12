@@ -894,7 +894,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 .artbig img { display: block; width: min(74vw, 380px); border-radius: 4.5%; box-shadow: 0 10px 34px #0009; }
 
 /* ---- Salon : tenir sur une page, 3 blocs à gauche / 2 à droite de même hauteur ---- */
-.stats-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin: 0 0 8px; flex: none; }
+.stats-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 0 0 8px; flex: none; }
 .stats-tabs > button { min-width: 0; }
 .stats-tabs button { flex: none; font-size: 12px; padding: 5px 8px; border-radius: 7px; border: 1px solid transparent; background: #ffffff08; color: var(--muted); }
 .stats-tabs button:hover { background: #ffffff14; }
@@ -1053,7 +1053,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #room #homeTabs button:hover { background: #ffffff14; }
 #room #homeTabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
-#statsBox .stats-tabs { margin: 0 0 0 auto; flex: none; gap: 2px; }
+#statsBox .stats-tabs { margin: 0 0 0 auto; flex: none; gap: 6px; }
 #statsBox .stats-tabs button { padding: 4px 8px; font-size: 11.5px; }
 #statsBox > h3 { flex-wrap: wrap; row-gap: 6px; }
 #statsBox #statsSum { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1602,7 +1602,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   /* Statistiques : le titre et les trois onglets tiennent sur la même ligne */
   #statsBox .panel-head { gap: 4px; }
   #statsBox .blk-title { padding: 0 9px; }
-  #statsBox .stats-tabs { grid-auto-columns: auto; gap: 2px; }
+  #statsBox .stats-tabs { grid-auto-columns: auto; gap: 6px; }
   #statsBox .stats-tabs button { padding: 0 7px; font-size: 12px; white-space: nowrap; }
 }
 
@@ -1888,7 +1888,6 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
    s'arrêtent ainsi pile sur le bord intérieur du bloc (le même axe que les lignes du bloc « Jouer »)
    et la barre de défilement se retrouve plus à droite, dans la marge du bloc. */
 @media (min-width: 801px) {
-  #room #roomsList, #room #statsList, #room #deckPanel .deck-list { margin-right: -16px; }
   /* les bulles Semaine / Mois / 2 ans s'alignent sur ce même axe (voir aussi plus bas, la règle
      qui réservait 16 px à l'en-tête du bloc statistiques) */
   /* le statut vide laissait un écart de 14 px : « Signaler un bug » et « Quitter » tombaient
@@ -1897,6 +1896,13 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   /* libellé de confirmation entier dans le bouton « Quitter » */
   #room .room-acts { flex: 0 0 auto; }
   #room .room-acts button { white-space: nowrap; }
+}
+/* Les listes qui défilent débordent de quelques pixels dans la marge de leur bloc : leurs lignes
+   arrivent sur le bord intérieur, et la barre de défilement se retrouve au milieu de la marge
+   (3 px à sa gauche, le reste à sa droite). Réservé à la souris : au doigt la barre flotte et
+   ne prend aucune place. */
+@media (min-width: 801px) and (pointer: fine) {
+  #room #roomsList, #room #statsList, #room #deckPanel .deck-list { margin-right: -13px; padding-right: 3px; }
 }
 @media (max-width: 800px) { #room { padding-right: 6px; } }
 
