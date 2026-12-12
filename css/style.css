@@ -1483,3 +1483,32 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #modal .paybar > span { display: grid; grid-template-columns: 1fr 1fr; }
   #modal .paybar button { width: 100%; }
 }
+
+/* ---------- Uniformité du salon : deux hauteurs de bulle, une seule taille de police ----------
+   - au niveau de la première ligne d'un bloc (bulle du titre, action d'en-tête, onglets) : 34 px
+   - à l'intérieur d'un bloc (Rejoindre, Reprendre, Annuler, pastilles de siège…) : 30 px
+   Une seule taille de texte (13 px) pour toutes ces bulles, et une seule hauteur de ligne pour
+   les listes (salles, statistiques, joueurs). */
+#room { --bh: 34px; --bh2: 30px; --bf: 13px; }
+
+/* première ligne des blocs */
+#room .panel .blk-title, #room .room-head .blk-title, #room .panel-head > h3 > .blk-title,
+#roomsRefresh, #statsBox .stats-tabs button, #room #homeTabs button {
+  height: var(--bh); min-height: var(--bh); font-size: var(--bf);
+}
+
+/* bulles à l'intérieur des blocs */
+#room button.small, #room #joinBtn, #room #codeInput, #room #createBtn,
+#room #startBtn, #room #cancelBtn, #room #playerList button, #room .seatpick,
+#room #roomsList button, #room #statsList button, #room #deckList button, #room #soloBox button {
+  height: var(--bh2); min-height: var(--bh2); font-size: var(--bf);
+}
+#room .seatpick .swatch, #room .seatpick .seatx { min-height: 0; }
+#room .seatpick .seatx { height: 22px; font-size: 12px; }
+
+/* une ligne de liste a la même hauteur partout */
+#room #roomsList li, #room #statsList li, #room #playerList li { min-height: 40px; }
+
+/* CODE + Rejoindre : moitié / moitié */
+#room .join-row { display: flex; gap: 8px; align-items: stretch; }
+#room .join-row input, #room .join-row button { flex: 1 1 0; min-width: 0; width: auto; }
