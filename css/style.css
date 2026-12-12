@@ -1793,3 +1793,25 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (max-width: 519px) {
   #room #statsList > li .pct { line-height: 1; transform: translateY(-5px); }
 }
+
+/* ---------- Espacements uniformes dans la salle d'attente ----------
+   6 px entre deux bulles (côte à côte comme superposées), 16 px entre deux blocs. */
+#room .panel-head { gap: 6px; margin-bottom: 6px; }
+#room #homeTabs { gap: 6px; }
+#room .home-pane { gap: 6px; }
+#room .join-row { gap: 6px; }
+#room #statsList { gap: 6px; }
+#room #statsBox .panel-head { gap: 6px; }
+#room #deckPanel .deck-filter { gap: 6px; }
+#room #roomsList li, #room #playerList li, #room #statsList li, #room #deckList li { column-gap: 6px; }
+#room #hostControls .fmt-row { margin-top: 6px; margin-bottom: 6px; }
+#room #hostControls .fmt-line { margin-top: 6px; margin-bottom: 6px; }
+
+/* Le texte d'accueil « Tu seras l'hôte… » prend la bordure des autres bulles */
+#room #noRoom .home-pane > p.muted {
+  border: 1px solid #3a434f;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 8px 10px;
+  margin: 0;
+}
