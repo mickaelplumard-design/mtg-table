@@ -1050,7 +1050,8 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #noRoom { margin-bottom: 8px; }
 
 /* Sélecteur de couleur sur l'écran du pseudo */
-#homeColors.home-colpick { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin: 2px auto 4px; max-width: 232px; }
+/* Une seule ligne, étirée sur exactement la largeur du bouton « Entrer » : space-between calcule les écarts */
+#homeColors.home-colpick { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; width: 100%; margin: 2px 0 4px; }
 #homeColors.home-colpick .sw { width: 22px; height: 22px; }
 #home #homeColors .sw.on { outline: 2px solid #fff; outline-offset: 1px; }
 

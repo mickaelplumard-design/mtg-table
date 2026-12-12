@@ -382,7 +382,7 @@
 
   // Choix de la couleur dès l'écran du pseudo (elle colore aussi cette page)
   const HOME_COLORS = ['#4f8fe6', '#3fc1c9', '#7a6cf0', '#a46be0', '#e56b9b', '#e8834a', '#d9a13b', '#b08968', '#9fb3c8', '#e0d3b8',
-    '#3b7dd8', '#56c8a8', '#d64fa0', '#7f8fa6', '#efe9dd', '#a35a3c'];
+    '#d64fa0', '#56c8a8'];
   function refreshHomeColors() {
     const box = $('#homeColors'); if (!box) return;
     const nm = (($('#nameInput') || {}).value || LS.get('mt.name', '') || '').trim();
@@ -1108,7 +1108,7 @@
   const colorTries = {};
   // Palette du sélecteur de couleur : sert aussi à colorer un pseudo absent de la salle
   const NAME_COLORS = ['#4f8fe6', '#3fc1c9', '#7a6cf0', '#a46be0', '#e56b9b', '#e8834a', '#d9a13b', '#b08968', '#9fb3c8', '#e0d3b8',
-    '#3b7dd8', '#56c8a8', '#d64fa0', '#7f8fa6', '#efe9dd', '#a35a3c'];
+    '#d64fa0', '#56c8a8'];
   function nameColor(name) {
     const inRoom = playerColor(name); if (inRoom) return inRoom;
     const memo = colorMemo(name); if (memo) return memo;
