@@ -411,7 +411,6 @@
       // Pas encore de pseudo : la couleur est retenue et s'appliquera dès qu'il sera validé
       if (nm.length < 2) {
         pendingColor = b.dataset.hcol; LS.set('mt.accent', pendingColor); refreshHomeColors();
-        toast('Couleur retenue : elle s’appliquera à ton pseudo.');
         return;
       }
       if ($('#nameInput')) $('#nameInput').value = nm;
@@ -419,8 +418,9 @@
       // Cookie de connexion : la couleur choisie suit le joueur d'un appareil à l'autre
       if (MT.Srv) MT.Srv.garderProfil(nm, b.dataset.hcol);
     }; }
-  { const ni = $('#nameInput'); if (ni) ni.addEventListener('input', () => refreshHomeColors()); }
+  { const ni = $('#nameInput'); if (ni) ni.addEventListener('input', () => { refreshHomeColors(); setNameOk(ni.value.trim().length >= 2); }); }
   refreshHomeColors();
+  setNameOk(nameInput.value.trim().length >= 2); // pseudo déjà connu : le ✓ est là dès l'ouverture
   // Pas de salle tout de suite : on entre dans le salon, où l'on crée la salle ou rejoint par code
   function syncNoRoom() {
     const box = $('#noRoom'); if (!box) return;
@@ -493,6 +493,8 @@
       if (marque() || lien || !accueilVoulu) lancer();
     }).catch(() => { /* hors ligne */ });
   })();
+  // ✓ vert à côté du pseudo : remplace la phrase de confirmation « Pseudo enregistré »
+  function setNameOk(on) { const el = $('#nameOk'); if (el) el.classList.toggle('on', !!on); }
   // Première lettre du pseudo forcée en majuscule : le pseudo est la clé des decks, des stats et du profil
   function majPseudo(n) { const t = String(n == null ? '' : n).trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
   // Le pseudo est enregistré dès qu'il est saisi (et validé) : les decks, les stats et l'édition s'y rattachent
@@ -505,7 +507,9 @@
     LS.set('mt.name', n);
     // Couleur choisie avant le pseudo : elle s'applique maintenant
     if (pendingColor) { rememberColor(n, pendingColor); if (MT.Srv) MT.Srv.garderProfil(n, pendingColor); pendingColor = ''; try { refreshHomeColors(); } catch (e) { /* accueil déjà refermé */ } }
-    const hs = $('#homeStatus'); if (hs) { hs.textContent = `Pseudo enregistré : ${pubN(n)} ✓`; hs.className = 'status ok'; }
+    setNameOk(true);
+    // Le ✓ vert près du champ remplace la phrase de confirmation
+    const hs = $('#homeStatus'); if (hs) { hs.textContent = ''; hs.className = 'status'; }
     const hs2 = $('#homeStatus2'); if (hs2) { hs2.textContent = ''; hs2.className = 'status'; }
     if (!quiet && old !== n) { try { renderDeckList(); } catch (e) { /* pas de liste ouverte */ } }
     return true;
@@ -522,9 +526,10 @@
   function getName() {
     const n = majPseudo(nameInput.value);
     if (!n) { $('#homeStatus').textContent = 'Choisis d’abord un pseudo.'; $('#homeStatus').className = 'status warn'; nameInput.focus(); return null; }
-    if (n.length < 2) { $('#homeStatus').textContent = 'Choisis un pseudo d’au moins 2 caractères.'; $('#homeStatus').className = 'status warn'; nameInput.focus(); return null; }
+    if (n.length < 2) { $('#homeStatus').textContent = 'Choisis un pseudo d’au moins 2 caractères.'; $('#homeStatus').className = 'status warn'; nameInput.focus(); setNameOk(false); return null; }
     if (nameInput.value !== n) nameInput.value = n;
     LS.set('mt.name', n);
+    setNameOk(true);
     if (pendingColor) { rememberColor(n, pendingColor); if (MT.Srv) MT.Srv.garderProfil(n, pendingColor); pendingColor = ''; }
     return pubN(n);
   }
