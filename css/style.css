@@ -1697,3 +1697,9 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   }
   #hostControls .fmt-row.four.modes .fmt { padding: 0 4px; font-size: 10.5px; }
 }
+
+/* Portrait : les onglets Semaine / Mois / 2 ans sont espacés comme les autres bulles du salon */
+@media (max-width: 519px) {
+  #statsBox .stats-tabs { gap: 6px; }
+  #statsBox .stats-tabs button { padding: 0 8px; }
+}
