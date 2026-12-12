@@ -1735,6 +1735,8 @@
       try { const sb = $('#soloBox'); if (sb) sb.innerHTML = ''; } catch (e) { /* ignore */ }
       // Les sièges ajoutés (Joueur 2, 3…) appartiennent à la salle fermée : la liste des joueurs se vide
       try { const pl = $('#playerList'); if (pl) pl.innerHTML = ''; } catch (e) { /* ignore */ }
+      // ... et les réglages (modes, PV, mulligans) de la salle annulée aussi
+      try { const hc = $('#hostControls'); if (hc) { hc.innerHTML = ''; delete hc.dataset.built; } } catch (e) { /* ignore */ }
       try { renderRoom(); } catch (e) { /* ignore */ }
       try { syncNoRoom(); } catch (e) { /* ignore */ }
       try { renderDeckList(); } catch (e) { /* ignore */ }
