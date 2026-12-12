@@ -1821,3 +1821,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #room #hostControls .fmt-line .fmt-row { margin-top: 0; margin-bottom: 0; }
 #room #hostControls > div:empty { display: none; }
 #room #playerList li { gap: 6px; }
+
+/* Le dernier élément du bloc « Jouer » ne doit pas pousser le bas du bloc */
+#room #hostControls > *:last-child { margin-bottom: 0; }
+#room #roomsList li, #room #deckList li, #room #playerList li { gap: 6px; }
