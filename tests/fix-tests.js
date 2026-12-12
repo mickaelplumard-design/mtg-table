@@ -9992,5 +9992,66 @@ t("Thassa's Oracle : pas de victoire si la dévotion < cartes de la bibliothèqu
   return true;
 });
 
+// 576. Explorer's Scope : « Regarde la carte du dessus : si c'est un terrain, tu peux la mettre sur le champ
+// de bataille engagée » (DB$ Dig Optional + Tapped + DestinationZone Battlefield). Avant, le script était refusé
+// (param Dig.Tapped / PromptToSkipOptionalAbility inconnus) : le déclencheur ne faisait rien du tout.
+const DB_SCOPE = Object.assign({}, db, {
+  'test:scope': {
+    key: 'test:scope', name: "Explorer's Scope", type: 'Artifact — Equipment', cost: '{1}', cmc: 1,
+    text: "Whenever equipped creature attacks, look at the top card of your library. If it's a land card, you may put it onto the battlefield tapped.\nEquip {1}",
+    forge: "Name:Explorer's Scope\nK:Equip:1\nT:Mode$ Attacks | ValidCard$ Card.AttachedBy | Execute$ TrigDig | TriggerDescription$ Whenever equipped creature attacks, look at the top card of your library. If it's a land card, you may put it onto the battlefield tapped.\nSVar:TrigDig:DB$ Dig | DigNum$ 1 | ChangeNum$ All | ForceRevealToController$ True | Optional$ True | PromptToSkipOptionalAbility$ True | OptionalAbilityPrompt$ Would you like to put the land onto the battlefield tapped? | ChangeValid$ Land | DestinationZone$ Battlefield | Tapped$ True | LibraryPosition2$ 0",
+  },
+});
+const attackWith = (s, id) => { s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false }; H.act(s, 'A', { type: 'attack', id, def: 'B' }); H.act(s, 'A', { type: 'confirmAttack' }); };
+t("Explorer's Scope : terrain du dessus → champ de bataille ENGAGÉ (choix accepté)", () => {
+  const s = H.game(DB_SCOPE); s.phase = 'game'; s.turn = { pid: 'A', n: 60, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const scope = H.add(s, 'A', 'test:scope', 'battlefield');
+  s.cards[scope].attachedTo = bear;
+  const land = H.add(s, 'A', k('Island'), 'library'); const after = H.add(s, 'A', k('Forest'), 'library');
+  s.players.A.zones.library = [land, after];
+  attackWith(s, bear);
+  const yes0 = H.yes; H.yes = true; H.resolve(s); H.yes = yes0;
+  if (H.zone(s, land) !== 'battlefield') return 'le terrain n’est pas arrivé sur le champ de bataille (' + H.zone(s, land) + ')';
+  if (!s.cards[land].tapped) return 'le terrain n’est pas arrivé engagé (DB$ Dig Tapped$ True ignoré)';
+  return H.zone(s, after) === 'library' ? true : 'la carte suivante a bougé (' + H.zone(s, after) + ')';
+});
+
+// 577. Contre-épreuve : carte non-terrain sur le dessus → aucune question, elle reste sur le dessus
+t("Explorer's Scope : carte non-terrain → reste sur le dessus, aucune question", () => {
+  const s = H.game(DB_SCOPE); s.phase = 'game'; s.turn = { pid: 'A', n: 61, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const scope = H.add(s, 'A', 'test:scope', 'battlefield');
+  s.cards[scope].attachedTo = bear;
+  const cre = H.add(s, 'A', k('Hill Giant'), 'library'); const after = H.add(s, 'A', k('Island'), 'library');
+  s.players.A.zones.library = [cre, after];
+  attackWith(s, bear);
+  H.resolve(s);
+  if (H.zone(s, cre) !== 'library') return 'la carte a quitté la bibliothèque (' + H.zone(s, cre) + ')';
+  if (s.players.A.zones.library[0] !== cre) return 'la carte du dessus a changé';
+  if (s.players.A.zones.hand.includes(cre)) return 'la carte est allée en main';
+  return true;
+});
+
+// 578. Fecund Greenshell : même script (Dig facultatif vers le champ de bataille, sinon DANS LA MAIN) —
+// le déclencheur « une créature d'endurance supérieure à sa force arrive » était refusé par le moteur
+t('Fecund Greenshell : terrain du dessus → champ de bataille engagé, non-terrain → main', () => {
+  const mk = (topKey, yes) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 62, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const fec = H.add(s, 'A', k('Fecund Greenshell'), 'hand');
+    const top = H.add(s, 'A', k(topKey), 'library'); const after = H.add(s, 'A', k('Island'), 'library');
+    s.players.A.zones.library = [top, after];
+    H.act(s, 'A', { type: 'cast', id: fec, free: true });
+    const yes0 = H.yes; H.yes = yes; H.resolve(s); H.yes = yes0;
+    return { s, top };
+  };
+  const a = mk('Forest', true);
+  if (H.zone(a.s, a.top) !== 'battlefield' || !a.s.cards[a.top].tapped) return 'terrain accepté : zone = ' + H.zone(a.s, a.top) + ', engagé = ' + !!(a.s.cards[a.top] || {}).tapped;
+  const b = mk('Hill Giant', true);
+  if (H.zone(b.s, b.top) !== 'hand') return 'non-terrain : zone = ' + H.zone(b.s, b.top) + ' (main attendue — DestinationZone2$ Hand)';
+  const c = mk('Forest', false);
+  return H.zone(c.s, c.top) === 'hand' ? true : 'terrain refusé : zone = ' + H.zone(c.s, c.top) + ' (main attendue)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

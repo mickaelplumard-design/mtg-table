@@ -293,7 +293,7 @@
   const fgNorm = (t) => String(t).replace(/^[A-Z][\w' -]{2,30} — /, '').replace(/\bNICKNAME\b/g, 'CARDNAME')
     .replace(/\bthis (creature|artifact|enchantment|land|permanent|spell|card|planeswalker|vehicle|aura|equipment|token)\b/gi, 'CARDNAME')
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/ (him|her)( |$)/g, ' it$2').trim();
-  function fgParams(line) { const p = {}; for (const part of line.split('|')) { const m = part.match(/^\s*([A-Za-z]+)\$\s?(.*?)\s*$/); if (m) p[m[1]] = m[2]; } return p; }
+  function fgParams(line) { const p = {}; for (const part of line.split('|')) { const m = part.match(/^\s*([A-Za-z]+\d*)\$\s?(.*?)\s*$/); if (m) p[m[1]] = m[2]; } return p; } // « DestinationZone2 / LibraryPosition2 » : le chiffre fait partie du nom
   // Un filtre « Creature.Other+YouCtrl,Artifact.YouCtrl » / « You » / « Player.Opponent » est-il compris ?
   // « +inRealZoneBattlefield » (carte réelle, pas un jeton-copie) : sans effet ici, on l'ignore
   const fgReal = (x) => String(x).replace(/\+inRealZoneBattlefield/g, '').replace(/;/g, ','); // « A;B » = A ou B
@@ -4317,7 +4317,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
@@ -4788,7 +4788,10 @@
       }
       if (api === 'ChooseType' && (!/^(Creature|Card)$/.test(p.Type) || (p.Defined && p.Defined !== 'You'))) return 'type ' + p.Type;
       if (api === 'Effect') { const e = fgEff(sc, p); if (typeof e === 'string') return 'effet ' + e; }
-      if (api === 'Dig' && (!/^(Hand|Battlefield|Exile|Library)$/.test(p.DestinationZone || 'Hand') || !/^(Library|Graveyard)$/.test(p.DestinationZone2 || 'Library') || (p.ChangeNum && !/^(\d+|All)$/.test(p.ChangeNum) && !fgAmountOk(sc, p.ChangeNum)))) return 'dig zones';
+      if (api === 'Dig' && (!/^(Hand|Battlefield|Exile|Library)$/.test(p.DestinationZone || 'Hand') || !/^(Library|Graveyard|Hand)$/.test(p.DestinationZone2 || 'Library') || (p.ChangeNum && !/^(\d+|All)$/.test(p.ChangeNum) && !fgAmountOk(sc, p.ChangeNum)))) return 'dig zones';
+      // « tu peux la mettre sur le champ de bataille engagée » : l'engagement et l'invite ne sont écrits que vers
+      // le champ de bataille (Explorer's Scope, Fecund Greenshell). `Optional` seul est déjà géré par la fouille.
+      if (api === 'Dig' && (p.Tapped != null || p.PromptToSkipOptionalAbility != null || p.OptionalAbilityPrompt != null) && p.DestinationZone !== 'Battlefield') return 'dig opt';
       if (p.ConditionDefined && !String(p.ConditionDefined).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.ConditionDefined;
       if (p.OptionalDecider && p.OptionalDecider !== 'You') return 'optionnel ' + p.OptionalDecider;
       if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination || 'Hand') || !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination || 'Graveyard') || (p.Defined && !/^(You|Player|EachPlayer|All)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
@@ -4954,8 +4957,12 @@
     const cardOf = (id) => (id && s.cards[id] ? s.cards[id] : null);
     const onBf = (c) => c && zoneOf(s, c.id) === 'battlefield';
     for (let p = fgNode(sc, ref), name = ref; p; name = p.SubAbility, p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
-      // « You may … » (Optional, ou OptionalDecider du déclencheur pour le premier effet) — sauf « you may choose new targets »
-      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref)) && p.MayChooseTarget !== 'True' && !ctx.ok) {
+      // « You may … » (Optional, ou OptionalDecider du déclencheur pour le premier effet) — sauf « you may choose new targets ».
+      // Sauf aussi le Dig « regarde la carte du dessus, tu peux la mettre en jeu engagée » : le cas `Dig` pose sa
+      // propre question courte et gère le refus (DestinationZone2), une question générique en plus ferait doublon.
+      const fgDigLand1 = p.DB === 'Dig' && p.Optional === 'True' && p.DestinationZone === 'Battlefield'
+        && (!p.DigNum || p.DigNum === '1') && (!p.ChangeNum || p.ChangeNum === '1' || p.ChangeNum === 'All');
+      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref)) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1) {
         // Condition du nœud : sans elle, l'effet optionnel n'existe même pas (Malcolm : 4 marqueurs chœur)
         {
           const it2 = Object.assign({}, it, { ctxId: it.ctxId || (me && me.id) });
@@ -5660,10 +5667,25 @@
           for (const q of players('You').slice(0, 1)) {
             const n = amt('DigNum'); const top = s.players[q].zones.library.slice(0, n); if (!top.length) break;
             const m = p.ChangeNum === 'All' ? top.length : p.ChangeNum ? amt('ChangeNum') : 1;
-            const rest = p.DestinationZone2 === 'Graveyard' ? 'gy' : p.LibraryPosition2 === '0' ? null : 'bottom';
+            const rest = p.DestinationZone2 === 'Graveyard' ? 'gy' : p.DestinationZone2 === 'Hand' ? 'hand' : p.LibraryPosition2 === '0' ? null : 'bottom';
             // Bibliothèque : la carte gardée revient sur le dessus (LibraryPosition 0) ou au-dessous (-1) — Thassa's Oracle, Counterbalance
             const libTop = p.DestinationZone === 'Library' && p.LibraryPosition !== '-1';
             const libBot = p.DestinationZone === 'Library' && p.LibraryPosition === '-1';
+            // « Regarde la carte du dessus : si c'est un terrain, tu peux la mettre sur le champ de bataille engagée »
+            // (Explorer's Scope, Fecund Greenshell) : une seule carte, déplacement facultatif, le reste du script attend la réponse.
+            if (n === 1 && m === 1 && !libTop && !libBot && p.Optional === 'True' && p.DestinationZone === 'Battlefield') {
+              const id0 = top[0]; const c0 = s.cards[id0];
+              const ok0 = fgValid(s, me, p.ChangeValid || 'Card', { card: c0 });
+              L(s, q, `🔎 ${pn(s, q)} regarde la carte du dessus de sa bibliothèque.`, [], 'sys');
+              if (ok0) addAsk(s, q, `Mettre ${St().cardName(s, c0)} sur le champ de bataille${p.Tapped === 'True' ? ' engagée' : ''} ?`, { op: 'fgDigLand', id: id0, tapped: p.Tapped === 'True', rest, it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti }, me.key);
+              else {
+                if (rest === 'hand') { St().moveCard(s, q, id0, { zone: 'hand' }, true); L(s, q, `Ce n'est pas un terrain : ${pn(s, q)} met la carte dans sa main.`, [], 'sys'); }
+                else if (rest === 'gy') { St().moveCard(s, q, id0, { zone: 'graveyard' }, true); L(s, q, `Ce n'est pas un terrain : la carte va au cimetière.`, [], 'sys'); }
+                else L(s, q, `Ce n'est pas un terrain : la carte reste sur le dessus de sa bibliothèque.`, [], 'sys');
+                if (p.SubAbility) { const fe0 = fgEntry(s, it); if (fe0) forgeRun(s, it, fe0.sc, p.SubAbility, { me, src: me, lki: ctx.lki, ti: ctx.ti, cpaid: p.SubAbility }); }
+              }
+              break;
+            }
             if (p.ChangeNum === 'All') {
               const got = top.filter((id) => fgValid(s, me, p.ChangeValid || 'Card', { card: s.cards[id] })); const keys = got.map((id) => s.cards[id].key);
               if (libBot) { const LB = s.players[q].zones.library; for (const id of got) { const j = LB.indexOf(id); if (j >= 0) { LB.splice(j, 1); LB.push(id); } } }
@@ -5673,7 +5695,7 @@
               digRest(s, q, top, rest); continue;
             }
             const wait = !!p.RememberChanged || (!!p.SubAbility && (libTop || libBot)); // la suite de la chaîne (Play, Attach…) attend le choix : cartes prises retenues (The Key to the Vault, Armored Skyhunter ; Thassa's Oracle : « if X is greater…, you win » après la remise sur le dessus)
-            startDig(s, q, top, { what: 'card', n: m, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? 'bf' : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, fg: p.ChangeValid || null, fgSrc: { id: me.id, ctrl }, mem: wait ? me.id : null, fgThen: wait ? { it, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null }, it);
+            startDig(s, q, top, { what: 'card', n: m, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, fg: p.ChangeValid || null, fgSrc: { id: me.id, ctrl }, mem: wait ? me.id : null, fgThen: wait ? { it, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (wait) return;
           }
           break;
@@ -9956,6 +9978,11 @@
     const left = top.filter((id) => p.zones.library.includes(id));
     if (!left.length || !rest) return;
     p.zones.library = p.zones.library.filter((id) => !left.includes(id));
+    if (rest === 'hand') { // « Otherwise, put it into your hand » (Fecund Greenshell)
+      for (const id of left) St().moveCard(s, pid, id, { zone: 'hand' }, true);
+      L(s, pid, `${pn(s, pid)} met ${left.length > 1 ? 'les ' + left.length + ' autres cartes' : 'la carte'} dans sa main.`);
+      return;
+    }
     if (rest === 'gy') { p.zones.library.unshift(...left); for (const id of left) St().moveCard(s, pid, id, { zone: 'graveyard' }, true); L(s, pid, `${pn(s, pid)} met les ${left.length} autre(s) carte(s) au cimetière.`); return; }
     for (let i = left.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [left[i], left[j]] = [left[j], left[i]]; }
     p.zones.library.push(...left);
@@ -11649,6 +11676,19 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    if (ch.op && ch.op.op === 'fgDigLand') { // « si c'est un terrain, tu peux la mettre sur le champ de bataille engagée » (Explorer's Scope, Fecund Greenshell)
+      const o = ch.op; const c0 = s.cards[o.id]; const me = s.cards[o.srcId];
+      if (c0 && yes) {
+        St().moveCard(s, ch.pid, c0.id, { zone: 'battlefield', pid: ch.pid }, true);
+        if (o.tapped) c0.tapped = true;
+        L(s, ch.pid, `§0 arrive sur le champ de bataille${o.tapped ? ' engagé(e)' : ''}.`, [c0.key]);
+      } else if (c0 && o.rest === 'hand') { St().moveCard(s, ch.pid, c0.id, { zone: 'hand' }, true); L(s, ch.pid, `${pn(s, ch.pid)} ne la met pas en jeu : §0 va dans sa main.`, [c0.key]); }
+      else if (c0 && o.rest === 'gy') { St().moveCard(s, ch.pid, c0.id, { zone: 'graveyard' }, true); L(s, ch.pid, `${pn(s, ch.pid)} met §0 au cimetière.`, [c0.key]); }
+      else if (c0) L(s, ch.pid, `${pn(s, ch.pid)} laisse §0 sur le dessus de sa bibliothèque.`, [c0.key], 'sys');
+      const fe = me && fgEntry(s, o.it);
+      if (fe && o.ref) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
+      return true;
+    }
     if (ch.op && ch.op.op === 'selvalaDraw') { // Selvala : pioche facultative si plus grande force
       if (yes) { St().draw(s, ch.pid, 1); L(s, ch.pid, `📖 §0 : pioche une carte.`, [ch.key], []); }
       return true;
