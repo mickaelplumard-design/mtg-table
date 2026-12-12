@@ -1716,3 +1716,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #deckPanel #deckWho { width: 100%; max-width: none; min-width: 0; margin: 0; }
   #deckPanel #deckRand { justify-self: end; margin: 0; }
 }
+
+@media (max-width: 519px) {
+  /* le titre garde la largeur du liseré : pas de vide avant le sélecteur */
+  #deckPanel .panel-head > h3 { width: fit-content; margin: 0; min-width: 0; }
+}
