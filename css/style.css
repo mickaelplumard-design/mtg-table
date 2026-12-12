@@ -1908,3 +1908,15 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (min-width: 801px) and (max-height: 980px) {
   #room #roomsList { height: 144px; max-height: 144px; }
 }
+
+/* Colonne de gauche : hauteurs franches (3/4 salles, 2/3 statistiques), jamais de ligne coupée.
+   Si tout ne tient pas (5 joueurs et +), la colonne défile au lieu de rogner. */
+@media (min-width: 801px) {
+  #room .room-col:first-child { grid-template-rows: auto auto auto; overflow-y: auto; }
+  #room #statsList { flex: 0 0 auto; min-height: 0; height: 144px; max-height: 144px; }
+}
+@media (min-width: 801px) and (max-height: 980px) {
+  #room .room-col { gap: 10px; }
+  #room #roomsList { height: 144px; max-height: 144px; }
+  #room:has(#playerList li:nth-child(4)) #statsList { height: 94px; max-height: 94px; }
+}
