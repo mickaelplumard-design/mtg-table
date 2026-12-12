@@ -4780,7 +4780,9 @@
         // accepté seulement avec un UnlessResolveSubs explicite, qui dit quand la sous-capacité se résout.
         const uc = String(p.UnlessCost);
         const unlPayOk = /^PayLife<\d+>$/.test(uc) || /^Discard<\d+\/Card>$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || /^\d+$/.test(uc) || fgMana(uc) !== null || (/^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc));
-        const unlOk = p.UnlessSwitched ? (/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && unlPayOk) : (!p.UnlessResolveSubs && unlPayOk);
+        const unlOk = p.UnlessSwitched
+          ? (/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc))) // « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse)
+          : (!p.UnlessResolveSubs && unlPayOk);
         if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredAttackerController|Opponent|Player|Remembered|RememberedPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
       }
       // Sous-chaînes nommées (pile de pièce, déclencheur immédiat) : vérifiées comme le reste
