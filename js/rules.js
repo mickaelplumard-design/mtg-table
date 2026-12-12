@@ -8628,6 +8628,15 @@
         for (const id of lastEx) { const c = s.cards[id]; if (c) c.mayPlay = { pid: ctrl, until, n: s.turn ? s.turn.n : 0, land: /\bplay\b/i.test(m[1] || t), anyMana: /any (?:type|color)/i.test(t) }; }
         L(s, ctrl, `${pn(s, ctrl)} peut ${/\bplay\b/i.test(t) ? 'jouer' : 'lancer'} ${lastEx.length > 1 ? 'ces cartes' : 'cette carte'} ${until === 'turn' ? 'ce tour-ci' : until === 'next' ? 'jusqu’à la fin de son prochain tour' : 'tant qu’elle reste exilée'} (affichée à côté de sa main).`, [], 'sys');
       }],
+      // « You may cast that card. If you don't, CARDNAME deals N damage to each opponent. » (Chandra, Torch of Defiance) :
+      // la permission vaut pour le tour ; la punition est due si la carte est restée en exil sans être lancée (finishCleanup).
+      [/^if you don't, (?:CARDNAME|~) deals? NW damage to each opponent\.?$/, (m) => {
+        const ids = (lastEx || it.lastEx || []).filter((id) => s.cards[id]);
+        if (!ids.length) return false;
+        const n = N(m[1], it);
+        for (const id of ids) { const c = s.cards[id]; if (c && c.mayPlay && c.mayPlay.pid === ctrl) c.mayPlay.ifNot = { dmg: n, key: it.key, ctxKey: (s.cards[it.srcId] || {}).key || it.key, ctrl }; }
+        L(s, ctrl, `Si §0 n'est pas lancée ce tour-ci, chaque adversaire subira ${n} blessure(s).`, ids.map((id) => s.cards[id].key), 'sys');
+      }],
       // Kefka, Dancing Mad : la perte de vie « equal to its mana value » est appliquée au lancement du sort exilé (voir `cast`)
       [/^each player who owns a spell you cast this way loses life equal to its mana value$/, () => {}],
       // « then you may cast any number of spells from among those cards without paying their mana costs » (Etali)
@@ -12507,6 +12516,17 @@
     }
   }
   function finishCleanup(s) {
+    // « You may cast that card. If you don't, … » (Chandra, Torch de la Défiance) : la carte exilée n'a pas été
+    // lancée pendant le tour → la capacité punit chaque adversaire à la fin de ce tour (timing approché, consigné).
+    for (const id in s.cards) { const c0 = s.cards[id]; const mp0 = c0 && c0.mayPlay;
+      if (!mp0 || !mp0.ifNot || mp0.until !== 'turn' || !s.turn || mp0.pid !== s.turn.pid) continue;
+      const pen = mp0.ifNot; c0.mayPlay = null;
+      const sr = bfCards(s).find((o) => o.key === pen.ctxKey) || { key: pen.ctxKey, ctrl: pen.ctrl };
+      for (const q of living(s)) { if (q === pen.ctrl || !s.players[q]) continue;
+        const b = s.players[q].life; dealDamage(s, sr, pen.ctrl, { pid: q }, pen.dmg);
+        L(s, q, `🔥 §0 inflige ${pen.dmg} blessure(s) : ${pn(s, q)} perd ${pen.dmg} PV (PV : ${b} → ${s.players[q].life}).`, [pen.ctxKey], 'life'); }
+      L(s, pen.ctrl, `§0 n'a pas été lancée ce tour-ci : la capacité a infligé ${pen.dmg} blessure(s) à chaque adversaire.`, [pen.ctxKey], 'sys');
+    }
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !(x.eot || (x.next && s.turn.pid === x.by && s.turn.n > x.n))); if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
     for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.saddled = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
     for (const q of s.order) if (s.players[q]) { s.players[q].prevShield = 0; s.players[q].srcShields = []; }

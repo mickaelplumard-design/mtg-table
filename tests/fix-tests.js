@@ -9676,5 +9676,42 @@ t('Mirror Entity : {X} → base 3/3 et tous les types pour MES créatures, jusqu
   return MT.Rules.isType(s, s.cards[bear], 'Zombie') ? 'le type de créature est resté après la fin du tour' : true;
 });
 
+// Chandra, Torch of Defiance : « +1 : Exile the top card of your library. You may cast that card. If you don't,
+// Chandra deals 2 damage to each opponent. » — la permission de lancer était déjà posée (`mayPlay`), mais la
+// punition « If you don't » n'existait nulle part : la clause partait en ✋. Elle est maintenant attachée à la
+// carte exilée (`mayPlay.ifNot`) et appliquée par `finishCleanup` si la carte n'a pas été lancée pendant le tour.
+t('Chandra, Torch of Defiance : +1 non lancée → 2 blessures à chaque adversaire en fin de tour', () => {
+  const s = H.game3(db);
+  const ch = H.add(s, 'A', k('Chandra, Torch of Defiance'), 'battlefield');
+  s.cards[ch].counters['loyauté'] = 4;
+  H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: ch, idx: 0 }); H.resolve(s);
+  const ex = s.players.A.zones.exile.map((id) => s.cards[id]);
+  if (ex.length !== 1) return 'cartes exilées : ' + ex.length + ' (1 attendue)';
+  if (!ex[0].mayPlay || !ex[0].mayPlay.ifNot) return 'la punition « if you don’t » n’est pas portée par la carte exilée';
+  if ((s.choices || []).length) return 'question restée en attente : ' + s.choices[0].kind;
+  H.nextTurn(s); MT.Rules.sba(s);
+  if (s.players.B.life !== 18) return 'vie de B = ' + s.players.B.life + ' (18 attendu)';
+  if (s.players.C.life !== 18) return 'vie de C = ' + s.players.C.life + ' (18 attendu)';
+  if (s.players.A.life !== 20) return 'le contrôleur a subi les blessures : ' + s.players.A.life;
+  return (s.log || []).some((l) => /n'a pas été lancée/.test(l.msg)) ? true : 'la ligne de journal de la punition manque';
+});
+
+t('Chandra, Torch of Defiance : +1 lancée depuis l’exil → aucune blessure en fin de tour', () => {
+  const s = H.game(db);
+  const ch = H.add(s, 'A', k('Chandra, Torch of Defiance'), 'battlefield');
+  s.cards[ch].counters['loyauté'] = 4;
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: ch, idx: 0 }); H.resolve(s);
+  if (!s.cards[bears].mayPlay) return 'la carte exilée n’a pas la permission d’être lancée';
+  H.act(s, 'A', { type: 'cast', id: bears, free: true }); H.resolve(s);
+  if (s.cards[bears].mayPlay) return 'la permission n’a pas été consommée par le lancement';
+  H.nextTurn(s); MT.Rules.sba(s);
+  if (s.players.A.life !== 20 || s.players.B.life !== 20) return 'blessures infligées malgré le lancement : A ' + s.players.A.life + ' / B ' + s.players.B.life;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
