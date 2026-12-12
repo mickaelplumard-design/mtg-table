@@ -1419,6 +1419,8 @@
   }
   // Déclaration (hissée) : renderDeckList() tourne dès le chargement, avant cette ligne
   function norm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  // Deck « armé » pour la suppression en deux appuis (🗑 → ✓) : l'état survit au redessin de la liste
+  let deckArm = { id: '', t: 0 };
   function renderDeckList() { try { renderDeckList_(...arguments); } catch (e) { console.error('deckList', e); try { const dl = $('#deckList'); if (dl) dl.innerHTML = `<li class="muted">Erreur d’affichage de la liste : ${esc(e && e.message || e)}</li>`; } catch (e2) { /* ignore */ } } }
   function renderDeckList_() {
     rebuildXDB(); preEnrichCmds();
@@ -1466,7 +1468,7 @@
         ${thumb}
         <span class="grow"><b class="dname">${esc(d.name)}</b><span class="by">par <b${(() => { const c = nameColor(pubN(d.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
-        ${mine ? `<button class="small ghost" data-del="${d.id}" title="Supprimer (pour tout le monde)">🗑</button>` : ''}</li>`;
+        ${mine ? `<button class="small ghost${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? ' armed' : ''}" data-del="${d.id}" title="${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? 'Appuie encore pour supprimer' : 'Supprimer (pour tout le monde)'}">${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? '✓' : '🗑'}</button>` : ''}</li>`;
     }).join('') : `<li class="muted">${who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : all.length ? 'Aucun deck ne correspond.' : 'Aucun deck. Importe ta liste ci-dessous.'}</li>`;
   }
   $('#deckSearch').oninput = () => renderDeckList();
@@ -1530,23 +1532,18 @@
     else if (del) {
       const d = MT.Lib.get(del.dataset.del);
       if (!d) return;
-      // Deux appuis, comme pour supprimer une salle : pas de boîte de dialogue native
-      if (del.dataset.arm && Date.now() - Number(del.dataset.arm) < 5000) {
-        delete del.dataset.arm;
-        const t = MT.Lib.remove(d.id, LS.get('mt.name', '') || (me() && me().name) || ''); if (!t) { toast('Seul l’auteur de ce deck peut le supprimer.'); return; } if (net && net.shareDecks) net.shareDecks([t]);
+      // Deux appuis, comme pour supprimer une salle : pas de boîte de dialogue native.
+      // L'état « armé » vit dans une variable, pas sur le bouton : la liste est redessinée entre les deux appuis.
+      if (deckArm.id === d.id && Date.now() - deckArm.t < 6000) {
+        deckArm = { id: '', t: 0 };
+        const t = MT.Lib.remove(d.id, LS.get('mt.name', '') || (me() && me().name) || ''); if (!t) { toast('Seul l’auteur de ce deck peut le supprimer.'); renderDeckList(); return; } if (net && net.shareDecks) net.shareDecks([t]);
         if (LS.get('mt.selDeck', null) === d.id) LS.set('mt.selDeck', null);
         renderDeckList();
       } else {
-        del.dataset.arm = String(Date.now());
-        del.textContent = '✓';
-        del.classList.add('armed');
-        del.title = `Appuie encore pour supprimer « ${d.name} »`;
-        toast(`Supprimer « ${d.name} » ? Appuie encore sur ✓ (5 s).`);
-        setTimeout(() => {
-          if (del.isConnected && del.dataset.arm) {
-            delete del.dataset.arm; del.textContent = '🗑'; del.classList.remove('armed'); del.title = 'Supprimer (pour tout le monde)';
-          }
-        }, 5000);
+        deckArm = { id: d.id, t: Date.now() };
+        toast(`Supprimer « ${d.name} » ? Appuie encore sur ✓ (6 s).`);
+        renderDeckList();
+        setTimeout(() => { if (deckArm.id === d.id) { deckArm = { id: '', t: 0 }; renderDeckList(); } }, 6000);
       }
     }
     else { // un clic n'importe où ailleurs sur la ligne choisit le deck
