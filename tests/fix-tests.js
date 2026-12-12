@@ -10243,5 +10243,68 @@ t('Thespian’s Stage : même effet sans script Forge (lecture du texte)', () =>
   return man.length ? 'ligne encore à faire à la main : ' + JSON.stringify(man) : true;
 });
 
+// 585. Springheart Nantuko : landfall — payer {1}{G} pour un jeton copie de la créature enchantée
+// (Forge : CopyPermanent + UnlessSwitched$ True + UnlessResolveSubs$ WhenNotPaid, Defined$ Enchanted)
+t('Springheart Nantuko : en payant {1}{G}, un jeton copie de la créature enchantée', () => {
+  const yes0 = H.yes; H.yes = true;
+  try {
+    const s = H.game(db);
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const nan = H.add(s, 'A', k('Springheart Nantuko'), 'battlefield');
+    s.cards[nan].attachedTo = bears; // bestow : l'aura est attachée à la créature
+    for (const l of H.lands(s, 'A', k('Forest'), 2)) H.act(s, 'A', { type: 'tapMana', id: l });
+    const land = H.add(s, 'A', k('Forest'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: land }); // jouer un terrain : landfall + ChangesZone
+    if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+    H.resolve(s);
+    const toks = bfCardsOf(s, 'A').filter((c) => c && c.token);
+    if (toks.length !== 1) return toks.length + ' jeton(s) (1 attendu)';
+    if (toks[0].key !== 'tok:copy:' + k('Grizzly Bears')) return 'jeton = ' + toks[0].key;
+    const pt = MT.Rules.pt(s, toks[0]);
+    return pt.p === 2 && pt.t === 2 ? true : 'le jeton copie est ' + pt.p + '/' + pt.t + ' (2/2 attendu)';
+  } finally { H.yes = yes0; }
+});
+
+// 586. Springheart Nantuko : en refusant de payer, un jeton Insecte 1/1 à la place de la copie
+t('Springheart Nantuko : en ne payant pas, un jeton Insecte 1/1', () => {
+  const yes0 = H.yes; H.yes = false;
+  try {
+    const s = H.game(db);
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const nan = H.add(s, 'A', k('Springheart Nantuko'), 'battlefield');
+    s.cards[nan].attachedTo = bears;
+    for (const l of H.lands(s, 'A', k('Forest'), 2)) H.act(s, 'A', { type: 'tapMana', id: l });
+    const land = H.add(s, 'A', k('Forest'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: land }); // jouer un terrain : landfall + ChangesZone
+    if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+    H.resolve(s);
+    const toks = bfCardsOf(s, 'A').filter((c) => c && c.token);
+    if (toks.length !== 1) return toks.length + ' jeton(s) (1 attendu)';
+    const ty = (s.db[toks[0].key] || {}).type || '';
+    if (!/\bInsect\b/.test(ty)) return 'jeton = ' + toks[0].key + ' (' + ty + ')';
+    const pt = MT.Rules.pt(s, toks[0]);
+    return pt.p === 1 && pt.t === 1 ? true : 'l’insecte est ' + pt.p + '/' + pt.t + ' (1/1 attendu)';
+  } finally { H.yes = yes0; }
+});
+
+// 587. Springheart Nantuko non attaché : aucune question, pas de copie — un Insecte 1/1 quand même
+t('Springheart Nantuko : non attaché, pas de copie mais un Insecte', () => {
+  const yes0 = H.yes; H.yes = true;
+  try {
+    const s = H.game(db);
+    H.add(s, 'A', k('Springheart Nantuko'), 'battlefield');
+    for (const l of H.lands(s, 'A', k('Forest'), 2)) H.act(s, 'A', { type: 'tapMana', id: l });
+    const land = H.add(s, 'A', k('Forest'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: land }); // jouer un terrain : landfall + ChangesZone
+    if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+    H.resolve(s);
+    const toks = bfCardsOf(s, 'A').filter((c) => c && c.token);
+    if (toks.length !== 1) return toks.length + ' jeton(s) (1 attendu : l’Insecte)';
+    if (/^tok:copy:/.test(toks[0].key)) return 'une copie a été créée sans être attaché';
+    const ty = (s.db[toks[0].key] || {}).type || '';
+    return /\bInsect\b/.test(ty) ? true : 'jeton = ' + toks[0].key + ' (' + ty + ')';
+  } finally { H.yes = yes0; }
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

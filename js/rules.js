@@ -4320,7 +4320,7 @@
   // ---------- Effets Forge (« DB$ Draw | NumCards$ 2 | SubAbility$ … ») ----------
   // Utilisés seulement quand la lecture du texte Oracle laisserait une partie « à faire à la main » et que toute la chaîne
   // d'effets du script est comprise (API, paramètres, filtres, quantités) ; sinon on garde la lecture du texte.
-  const FG_BASE = ['ActivationZone', 'UnlessCost', 'UnlessPayer', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
+  const FG_BASE = ['ActivationZone', 'UnlessCost', 'UnlessPayer', 'UnlessSwitched', 'UnlessResolveSubs', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
     'TargetMax', 'TargetsForEachPlayer', 'Optional', 'Cost', 'PrecostDesc', 'CostDesc', 'SorcerySpeed', 'ActivationLimit', 'Planeswalker', 'Ultimate', 'TargetUnique', 'TgtPromptMessage',
     'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
@@ -4775,8 +4775,14 @@
       if (api === 'TwoPiles') { if (p.Zone && p.Zone !== 'Battlefield') return 'tas ' + p.Zone; if (p.DefinedCards && !/^(Remembered|Top_\d+_OfLibrary)$/.test(p.DefinedCards)) return 'tas ' + p.DefinedCards; if (!/^(You|Opponent)?$/.test(p.Separator || '') || !/^(You)?$/.test(p.Chooser || '')) return 'tas: qui'; for (const x of [p.ChosenPile, p.UnchosenPile].filter(Boolean)) { if (!sc.svar[x]) return 'tas ' + x; const w = fgWhy(sc, x); if (w) return 'tas: ' + w; } }
       if (api === 'AlterAttribute' && !/^(Suspected|Solved|Prepared|Plotted|Harnessed)$/.test(p.Attributes || '')) return 'attribut ' + p.Attributes;
       if (api === 'Vote') for (const x of [...String(p.Choices || '').split(','), p.VoteSubAbility, p.VoteTiedAbility].map((y) => String(y || '').trim()).filter(Boolean)) { if (!sc.svar[x]) return 'vote ' + x; const w = fgWhy(sc, x); if (w) return 'vote: ' + w; }
-      if (p.UnlessCost != null && (p.UnlessSwitched || p.UnlessResolveSubs || !(/^PayLife<\d+>$/.test(p.UnlessCost) || /^Discard<\d+\/Card>$/.test(p.UnlessCost) || /^Sac<\d+\/[^>]+>$/.test(p.UnlessCost) || /^\d+$/.test(p.UnlessCost) || fgMana(p.UnlessCost) !== null || (/^[A-Z]\w*$/.test(p.UnlessCost) && fgAmountOk(sc, p.UnlessCost)))
-        || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredAttackerController|Opponent|Player|Remembered|RememberedPlayer)$/.test(p.UnlessPayer)))) return 'à moins de ' + p.UnlessCost;
+      if (p.UnlessCost != null) {
+        // « Vous pouvez payer ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
+        // accepté seulement avec un UnlessResolveSubs explicite, qui dit quand la sous-capacité se résout.
+        const uc = String(p.UnlessCost);
+        const unlPayOk = /^PayLife<\d+>$/.test(uc) || /^Discard<\d+\/Card>$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || /^\d+$/.test(uc) || fgMana(uc) !== null || (/^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc));
+        const unlOk = p.UnlessSwitched ? (/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && unlPayOk) : (!p.UnlessResolveSubs && unlPayOk);
+        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredAttackerController|Opponent|Player|Remembered|RememberedPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
+      }
       // Sous-chaînes nommées (pile de pièce, déclencheur immédiat) : vérifiées comme le reste
       for (const k of ['WinSubAbility', 'LoseSubAbility', 'Execute']) if (p[k] != null && api !== 'DelayedTrigger') {
         if (!sc.svar[p[k]]) return 'r4'; if (FG_EFF_D > 3) return 'récursion';
@@ -4989,6 +4995,7 @@
     const cardOf = (id) => (id && s.cards[id] ? s.cards[id] : null);
     const onBf = (c) => c && zoneOf(s, c.id) === 'battlefield';
     for (let p = fgNode(sc, ref), name = ref; p; name = p.SubAbility, p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
+      if (ctx.stopSub && name === ctx.stopSub) return; // « si vous payez, faites ceci » : la suite ne s'applique qu'au refus
       // « You may … » (Optional, ou OptionalDecider du déclencheur pour le premier effet) — sauf « you may choose new targets ».
       // Sauf aussi le Dig « regarde la carte du dessus, tu peux la mettre en jeu engagée » : le cas `Dig` pose sa
       // propre question courte et gère le refus (DestinationZone2), une question générique en plus ferait doublon.
@@ -5143,9 +5150,22 @@
       if (p.UnlessCost != null && ctx.unl !== name) {
         const lc = /^PayLife<(\d+)>$/.exec(p.UnlessCost); const dc = /^Discard<(\d+)\/Card>$/.exec(p.UnlessCost); const n = lc ? +lc[1] : dc ? +dc[1] : /^\d+$/.test(p.UnlessCost) ? +p.UnlessCost : fgAmount(s, it, sc, p.UnlessCost, ctx);
         const payer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid; const cost = lc || dc ? null : (fgMana(p.UnlessCost) || '{' + n + '}');
-        if (payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : planPay(s, payer, cost, 0, 0).ok)) {
-          addAsk(s, payer, `${dc ? 'Défausser ' + n + ' carte(s)' : 'Payer ' + (lc ? n + ' PV' : cost)} pour empêcher l’effet de ${St().cardName(s, me)} (« ${String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140)} ») ?`,
-            { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: lc ? n : 0, disc: dc ? n : 0, payer, nT: p.ValidTgts ? 1 : 0 }, it.key);
+        // « vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
+        // le paiement ouvre l'effet au lieu de l'empêcher, et la sous-capacité se résout quand on ne paie pas.
+        const sw = /^True$/i.test(p.UnlessSwitched || '');
+        const canPay = !!(payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : planPay(s, payer, cost, 0, 0).ok));
+        if (canPay) {
+          const desc = String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
+          const swTxt = { CopyPermanent: 'créer un jeton copie', Token: 'créer un jeton', Draw: 'piocher une carte', PutCounter: 'poser un marqueur' }[api] || '';
+          addAsk(s, payer, sw
+            ? `${pn(s, payer)} : payer ${lc ? n + ' PV' : cost} pour ${swTxt || 'appliquer'} « ${desc} » ?`
+            : `${dc ? 'Défausser ' + n + ' carte(s)' : 'Payer ' + (lc ? n + ' PV' : cost)} pour empêcher l’effet de ${St().cardName(s, me)} (« ${desc} ») ?`,
+            { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: lc ? n : 0, disc: dc ? n : 0, payer, nT: p.ValidTgts ? 1 : 0, switched: sw }, it.key);
+          return;
+        }
+        if (sw) { // pas de quoi payer : l'effet de ce nœud n'a pas lieu, la sous-capacité « WhenNotPaid » s'applique
+          if (payer) L(s, payer, `${pn(s, payer)} ne peut pas payer ${lc ? n + ' PV' : cost} : pas d'effet.`, [], 'sys');
+          if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: (ctx.ti || 0) + (p.ValidTgts ? 1 : 0) });
           return;
         }
         // « … unless that player sacrifices a permanent » (Torment of Hailfire) : le joueur choisit lequel sacrifier
@@ -5587,7 +5607,9 @@
           // Defined$ TriggeredCard / TriggeredCardLKICopy : la carte du déclencheur (Shelob : la créature morte)
           const fromTrig = p.Defined && /TriggeredCard/i.test(p.Defined);
           const trigCard = fromTrig ? ((it.ctxId && s.cards[it.ctxId]) || (lki && lki[0] && lki[0].id ? s.cards[lki[0].id] : null)) : null;
-          for (const c of (fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && zoneOf(s, x.id) === 'battlefield'))) {
+          // Defined$ autre que Self (« Enchanted », Springheart Nantuko) : le script désigne la carte à copier
+          const defOth = !!p.Defined && !fromTrig && !/^Self$/i.test(p.Defined);
+          for (const c of (fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')))) {
             const before = new Set(Object.keys(s.cards));
             copyToken(s, ctrl, c, n, p.NonLegendary === 'True' ? "it isn't legendary" : '');
             const made = Object.keys(s.cards).filter((id) => !before.has(id));
@@ -12051,9 +12073,18 @@
         else if (o.disc) { if (s.players[o.payer].zones.hand.length >= o.disc) { addChoice(s, o.payer, 'discard', o.disc, null, `pour empêcher l’effet de ${St().cardName(s, me)}`); paid = true; } }
         else { const plan = planPay(s, o.payer, o.cost, 0, 0); if (plan.ok) { execPay(s, o.payer, plan); paid = true; } }
       }
+      const nx = (fgNode(fe.sc, o.ref) || {}).SubAbility;
+      // UnlessSwitched (« vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu ») : le paiement OUVRE l'effet,
+      // et c'est le refus qui déclenche la sous-capacité (« If you didn't create a token this way, … »).
+      if (o.switched) {
+        L(s, o.payer, `${pn(s, o.payer)} ${paid ? 'paie' : 'ne paie pas'} ${o.life ? o.life + ' PV' : o.cost}${paid ? ' : l’effet a lieu' : ' : pas d’effet'}.`, [ch.key], o.life ? 'life' : undefined);
+        if (paid) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, unl: o.ref, ok: true, stopSub: nx });
+        else if (nx) forgeRun(s, o.it, fe.sc, nx, { me, src: me, lki: o.lki || [], ti: (o.ti || 0) + o.nT });
+        return;
+      }
       L(s, o.payer, `${pn(s, o.payer)} ${paid ? 'paie' : 'ne paie pas'} ${o.life ? o.life + ' PV' : o.disc ? 'la défausse de ' + o.disc + ' carte(s)' : o.cost}${paid ? ' : l’effet de §0 n’a pas lieu' : ''}.`, [ch.key], o.life ? 'life' : undefined);
       if (!paid) { forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, unl: o.ref, ok: true }); return; }
-      const nx = (fgNode(fe.sc, o.ref) || {}).SubAbility; if (nx) forgeRun(s, o.it, fe.sc, nx, { me, src: me, lki: o.lki || [], ti: (o.ti || 0) + o.nT });
+      if (nx) forgeRun(s, o.it, fe.sc, nx, { me, src: me, lki: o.lki || [], ti: (o.ti || 0) + o.nT });
       return;
     }
     if (o.op === 'fgSacCost') { // « you may sacrifice … If you do » (Gut, Khan)
