@@ -331,7 +331,10 @@ const traiter = async (req, res) => {
     // Proprietaire : l'hote qui a pousse la sauvegarde. Une sauvegarde ancienne (uid vide) reste libre.
     const actuel = biscuit(req, 'mtg_uid');
     const avant = getSave.get(code);
-    if (avant && avant.uid && avant.uid !== actuel) return envoyer(res, 403, { ok: false, err: 'sauvegarde d\'un autre joueur' });
+    if (avant && avant.uid && avant.uid !== actuel) {
+      // Même joueur, autre appareil (téléphone le lendemain) : la partie se reprend et l'hôte change de machine
+      if (!concerne(avant, quiParle(req))) return envoyer(res, 403, { ok: false, err: 'sauvegarde d\'un autre joueur' });
+    }
     // Partie terminee : plus rien a reprendre, on libere la place
     if (st.phase === 'game' && st.winner) { delSave.run(code); return envoyer(res, 200, { ok: true, closed: true }); }
     const players = (Array.isArray(st.order) ? st.order : [])
@@ -355,7 +358,7 @@ const traiter = async (req, res) => {
   }
 
   if (req.method === 'GET' && url.pathname === '/api/saves') {
-    const jours = Math.min(60, Math.max(1, Number(url.searchParams.get('days')) || 14));
+    const jours = Math.min(3650, Math.max(1, Number(url.searchParams.get('days')) || 3650));
     const qui = quiParle(req);
     // On ne liste que les parties du joueur : plus d'enumeration des salles en cours
     const rows = listSaves.all(Date.now() - jours * 864e5).filter((r) => concerne(r, qui));
@@ -367,11 +370,8 @@ const traiter = async (req, res) => {
     const code = codeSur(url.pathname.slice('/api/saves/'.length));
     if (!CODE_OK.test(code)) return envoyer(res, 400, { ok: false, err: 'code de salle invalide' });
     const avant = getSave.get(code);
-    const actuel = biscuit(req, 'mtg_uid');
-    // Un code de salle se devine : seul l'hote qui a cree la sauvegarde peut l'effacer
-    if (avant && avant.uid && avant.uid !== actuel) return envoyer(res, 403, { ok: false, err: 'sauvegarde d\'un autre joueur' });
-    // Sauvegarde ancienne sans proprietaire : on exige au moins d'etre un joueur de la partie
-    if (avant && !avant.uid && !concerne(avant, quiParle(req))) return envoyer(res, 403, { ok: false, err: 'sauvegarde d\'un autre joueur' });
+    // Un code de salle se devine : seul un joueur de la partie peut l'effacer (l'hôte ou le même pseudo sur un autre appareil)
+    if (avant && !concerne(avant, quiParle(req))) return envoyer(res, 403, { ok: false, err: 'sauvegarde d\'un autre joueur' });
     delSave.run(code);
     return envoyer(res, 200, { ok: true });
   }

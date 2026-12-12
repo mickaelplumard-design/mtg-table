@@ -51,19 +51,30 @@
 
   // Liste des parties en cours + états des plus récentes, pour que « Reprendre » marche
   // même quand la sauvegarde vient d'un autre ordinateur.
+  // Sans limite de temps : une partie reste reprenable des mois plus tard (elle n'est oubliée
+  // que si on la supprime, ou quand elle est terminée).
   async function charger() {
-    const j = await appeler('/saves?days=14');
+    const j = await appeler('/saves?days=3650');
     if (!j || !Array.isArray(j.saves)) return etatsListe();
     liste = j.saves;
-    for (const s of liste.slice(0, 8)) {
-      if (etats.has(s.code)) continue;
-      const d = await appeler('/saves/' + encodeURIComponent(s.code));
-      if (d && d.state) etats.set(s.code, { code: s.code, t: d.updated_at || s.t, state: d.state });
-    }
+    // Les états complets ne sont demandés que pour « Reprendre » : la liste reste légère.
     return etatsListe();
   }
 
   const etatsListe = () => [...etats.values()].sort((a, b) => b.t - a.t);
+  // Liste des parties gardées par le serveur (sans les états) : l'écran des salons s'en sert
+  const listeSaves = () => liste.slice();
+  // État complet d'une partie, demandé au moment où l'on clique « Reprendre »
+  async function etat(code) {
+    const cle = String(code || '').toUpperCase();
+    if (!cle) return null;
+    if (etats.has(cle)) return etats.get(cle);
+    const d = await appeler('/saves/' + encodeURIComponent(cle));
+    if (!d || !d.state) return null;
+    const e = { code: d.code || cle, t: d.updated_at || Date.now(), state: d.state };
+    etats.set(e.code, e);
+    return e;
+  }
 
   // Decks : on pousse seulement les versions qui ont changé, on tire ce que les autres ont publié.
   const pousses = new Map();            // id -> dernière version envoyée
@@ -117,7 +128,7 @@
   }
 
   MT.Srv = {
-    sauver, oublier, charger, etats: etatsListe, pousserDecks, tirerDecks, profil, garderProfil, deconnecter,
+    sauver, oublier, charger, etats: etatsListe, liste: listeSaves, etat, pousserDecks, tirerDecks, profil, garderProfil, deconnecter,
     dispo: () => (absent ? 'absent' : 'ok'),
     forge,
   };

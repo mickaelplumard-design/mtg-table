@@ -413,11 +413,27 @@
   // Partie supprimée : on l'annonce fermée, sinon elle resterait affichée dans « Parties en cours » quelques minutes
   function forgetSave(code) { const all = readSaves(); delete all[code]; writeSaves(all); announce({ code, closed: true }); if (MT.Srv) MT.Srv.oublier(code); }
   function savedGames() {
-    const locaux = Object.values(readSaves()).sort((a, b) => b.t - a.t);
-    // Les parties sauvegardées depuis un autre ordinateur : le serveur en garde une copie
-    const serveur = (MT.Srv && MT.Srv.etats) ? MT.Srv.etats() : [];
-    const vus = new Set(locaux.map((g) => g.code));
-    return locaux.concat(serveur.filter((g) => !vus.has(g.code))).sort((a, b) => b.t - a.t);
+    // Trois sources : le stockage de cet appareil, la liste des parties gardées par le serveur
+    // (même code vu depuis un autre ordinateur) et les états déjà rapatriés.
+    const parCode = new Map();
+    const cle = (c) => String(c || '').toUpperCase();
+    for (const s of ((MT.Srv && MT.Srv.liste) ? MT.Srv.liste() : [])) {
+      if (!cle(s.code)) continue;
+      parCode.set(cle(s.code), { code: cle(s.code), t: s.t, host: s.host, players: s.players, phase: s.phase, turn: s.turn, srv: true });
+    }
+    for (const e of ((MT.Srv && MT.Srv.etats) ? MT.Srv.etats() : [])) {
+      if (!cle(e.code)) continue;
+      parCode.set(cle(e.code), Object.assign(parCode.get(cle(e.code)) || {}, e, { code: cle(e.code) }));
+    }
+    for (const g of Object.values(readSaves())) {
+      if (!cle(g.code)) continue;
+      const cur = parCode.get(cle(g.code));
+      // Le serveur a une version plus récente (partie continuée sur un autre appareil) :
+      // on garde ses métadonnées, l'état sera redemandé au moment de reprendre.
+      if (cur && (cur.t || 0) > (g.t || 0)) continue;
+      parCode.set(cle(g.code), Object.assign(cur || {}, g, { code: cle(g.code) }));
+    }
+    return [...parCode.values()].sort((a, b) => (b.t || 0) - (a.t || 0));
   }
   function savedHost(code) { const all = savedGames(); return code ? all.find((x) => x.code === code) || null : all[0] || null; }
 

@@ -700,21 +700,22 @@
     // 1) Mes parties sauvegardées (je suis l'hôte) : je peux les rouvrir ou les supprimer
     // Une partie enregistrée qui tourne en ce moment apparaît dans les salles en ligne, pas deux fois
     const mineHTML = saves.filter((g) => !liveCodes.has(String(g.code || '').toUpperCase())).map((g) => {
-      const st = g.state; const host = st.players[st.hostPid] ? st.players[st.hostPid].name : '';
-      const names = st.order.map((q) => st.players[q] && st.players[q].name).filter(Boolean);
-      const paused = st.phase === 'game';
-      const where = paused ? `Tour ${st.turn ? st.turn.n : 1}` : 'Salon';
+      const st = g.state || null;
+      const paused = st ? st.phase === 'game' : g.phase === 'game';
+      const host = st ? ((st.players[st.hostPid] || {}).name || '') : (g.host || '');
+      const names = st
+        ? st.order.map((q) => st.players[q] && st.players[q].name).filter(Boolean)
+        : (Array.isArray(g.players) ? g.players : []);
+      const where = paused ? `Tour ${st && st.turn ? st.turn.n : (g.turn || 1)}` : 'Salon';
       // Suis-je joueur de cette partie ? (l'hôte qui reprend sa partie joue, il n'est pas spectateur)
       const meKey = pubKey(LS.get('mt.name', ''));
-      const cannotPlay = paused && !!meKey && !st.order.some((q) => {
-        const p = st.players[q]; if (!p || !p.name) return false;
-        const n = String(p.name);
-        return pubKey(n) === meKey || pubKey(n.replace(/\s*\([^)]*\)\s*$/, '')) === meKey;
+      const cannotPlay = paused && !!meKey && !names.some((n) => {
+        const t = String(n); return pubKey(t) === meKey || pubKey(t.replace(/\s*\([^)]*\)\s*$/, '')) === meKey;
       });
-      const cols = {}; st.order.forEach((q) => { const p = st.players[q]; if (p && p.name) cols[p.name] = p.color || ''; });
+      const cols = {}; if (st) st.order.forEach((q) => { const p = st.players[q]; if (p && p.name) cols[p.name] = p.color || ''; });
       // Une partie commencée affiche les pastilles de commandant, comme les salles en ligne :
       // on les relit dans l'état sauvegardé (clé du commandant → illustration connue du site).
-      const plSave = st.order.map((q) => {
+      const plSave = !st ? [] : st.order.map((q) => {
         const p = st.players[q] || {}; const d = p.deck || {};
         // Le commandant se relit d'abord dans la zone de commandement (source sûre en partie),
         // puis dans le deck : « deck.cmds » n'existe qu'au salon, et les cartes ne portent pas toujours le repère « cmd »
@@ -778,6 +779,10 @@
     renderRooms(lastRooms);
     if (roomsBusy) return;
     roomsBusy = true; if (btn) btn.classList.add('busy');
+    // Parties gardées par le serveur : c'est ce qui fait apparaître ici une partie ouverte sur un autre appareil
+    if (MT.Srv && MT.Srv.charger) {
+      try { await Promise.race([MT.Srv.charger(), new Promise((r) => setTimeout(r, 4000))]); } catch (e) { /* hors ligne */ }
+    }
     let rooms = null;
     try { rooms = await Promise.race([MT.Net.listRooms(), new Promise((res) => setTimeout(() => res(null), 6000))]); }
     catch (e) { rooms = null; }
@@ -804,7 +809,20 @@
       } else { dr.dataset.arm = String(Date.now()); dr.textContent = '✓'; }
       return;
     }
-    if (rs) { const g = MT.Net.savedHost(rs.dataset.rresume); if (g) { clearInterval(roomsTimer); startHost(g.code, g.state); } return; }
+    if (rs) {
+      const code = rs.dataset.rresume;
+      const g = MT.Net.savedHost(code);
+      if (g && g.state) { clearInterval(roomsTimer); startHost(g.code, g.state); return; }
+      // Partie gardée par le serveur (ouverte depuis un autre appareil) : on rapatrie son état d'abord
+      if (MT.Srv && MT.Srv.etat) {
+        toast('Reprise de la partie…');
+        MT.Srv.etat(code).then((e) => {
+          if (e && e.state) { clearInterval(roomsTimer); startHost(e.code, e.state); }
+          else toast('Cette partie n’est plus disponible sur le serveur.');
+        }).catch(() => toast('Serveur injoignable : impossible de reprendre cette partie.'));
+      }
+      return;
+    }
     if (del) {
       // Deux appuis dans le bouton : la poubelle devient ✓ (pas de boîte de dialogue native)
       const code = del.dataset.rdel;
