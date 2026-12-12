@@ -1749,3 +1749,18 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #room #statsBox .stats-tabs button,
 #room #roomsBox button, #room #roomsRefresh, #room #deckRand, #room #cancelBtn, #room #startBtn,
 #room #hostControls .fmt { border-color: #3a434f; }
+
+/* Skin de la bulle « 2 ans » (bordure #3a434f, fond blanc 3 %, rayon 6 px) appliqué aux
+   lignes de decks, aux lignes de statistiques et au bouton « Rejoindre ». */
+#room #deckList > li:not(.inuse),
+#room #statsList > li {
+  border: 1px solid #3a434f;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+}
+#room #roomsList li > button.small.primary {
+  border: 1px solid #3a434f;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #e8ebef;
+}
