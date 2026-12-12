@@ -53,6 +53,7 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 .home-box label { display: grid; gap: 6px; margin-bottom: 16px; }
 /* ✓ vert à droite du champ pseudo : remplace la phrase « Pseudo enregistré » */
 .nwrap { position: relative; display: block; }
+.nwrap #nameInput { width: 100%; display: block; }
 .nwrap #nameOk { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #7dffa8; font-weight: 700; font-size: 15px; line-height: 1; opacity: 0; transition: opacity .12s; pointer-events: none; }
 .nwrap #nameOk.on { opacity: 1; }
 .home-actions { display: grid; gap: 10px; }
