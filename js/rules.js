@@ -4707,7 +4707,7 @@
       if (sacCost && !fgKnown(sacCost[2])) return 'cout ' + api0(p); // filtre de sacrifice inconnu
       // « tap X untapped Myr you control » (Myr Battlesphere) : X choisi, engagé au moment de la résolution
       const tapXCost = /^tapXType<([^/>]+)\/([^>]+)>$/.exec(p.Cost || '');
-      if (tapXCost && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(tapXCost[2]))) return 'cout ' + api0(p);
+      if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(tapXCost[2]))) return 'cout ' + api0(p);
       if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
