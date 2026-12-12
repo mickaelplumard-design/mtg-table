@@ -59,7 +59,7 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 .home-box .home-hero h1 { justify-content: flex-start; font-size: 40px; margin-bottom: 10px; }
 .home-box .home-hero .sub { max-width: 46ch; font-size: 15px; }
 .home-form { display: grid; align-content: center; }
-#homeColors.home-colpick { justify-content: flex-start; margin: 0 0 14px; }
+@media (min-width: 821px) { .home-box { min-height: 340px; } }
 @media (max-width: 820px) {
   .home-box { grid-template-columns: 1fr; gap: 18px; padding: 22px 20px 24px; }
   .home-box .home-hero h1 { font-size: 26px; }
@@ -1068,7 +1068,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #noRoom { margin-bottom: 8px; }
 
 /* Sélecteur de couleur sur l'écran du pseudo */
-#homeColors.home-colpick { display: flex; justify-content: center; gap: 7px; margin: 2px 0 4px; }
+#homeColors.home-colpick { display: flex; justify-content: flex-start; gap: 7px; margin: 0 0 14px; }
 #homeColors.home-colpick .sw { width: 22px; height: 22px; }
 #home #homeColors .sw.on { outline: 2px solid #fff; outline-offset: 1px; }
 
