@@ -1993,3 +1993,16 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
    les rangées restent à 44 px avec 6 px d'écart, et la marge de sécurité à droite est conservée. */
 #room #roomsList, #room #statsList, #room #deckList { align-content: start; }
 #room #roomsList { height: auto; }
+
+/* iPhone en paysage : le code de la salle revient sur la première ligne, centré entre
+   le logo et les boutons (🐞, Quitter) au lieu de former une deuxième rangée pleine largeur. */
+@media (orientation: landscape) and (max-height: 500px) {
+  html.touch #room .room-head { flex-wrap: nowrap; gap: 8px; padding: 6px 10px; margin: 6px 6px 0; }
+  html.touch #room .room-head .rh-top { flex: 1 1 auto; min-width: 0; gap: 8px; }
+  html.touch #room .room-head h2.blk-title {
+    order: 0; flex: 0 0 auto; position: absolute; left: 50%; transform: translateX(-50%);
+    margin: 0; white-space: nowrap; max-width: 46vw;
+  }
+  html.touch #room .room-head h2.blk-title code#roomCode { overflow: hidden; text-overflow: ellipsis; }
+  #room .room-head .room-acts { margin-left: auto; }
+}
