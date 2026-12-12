@@ -383,7 +383,11 @@
     const k = pubKey(name);
     for (const key of Object.keys(m)) if (pubKey(key) === k) delete m[key]; // une seule entrée par pseudo (mention (admin) ignorée)
     m[pubN(name)] = col;
-    LS.set('mt.colors', m); LS.set('mt.accent', col);
+    LS.set('mt.colors', m);
+    // L'accent global reste MA couleur : ajouter un 2ᵉ joueur (ou voir un invité choisir la sienne)
+    // ne doit pas repeindre tout le salon avec cette couleur.
+    const myName = LS.get('mt.name', '') || '';
+    if (!myName || pubKey(name) === pubKey(myName)) LS.set('mt.accent', col);
   }
   homeTab(qs.get('join') ? 'join' : 'create');
 

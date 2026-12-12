@@ -1563,7 +1563,10 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 
 /* Bandeau du bloc Jouer : le choix du siège prend sa propre ligne, les boutons restent sur la première */
 #room .play-head #homeTabs { order: 2; }
-#room .play-head #startBtn, #room .play-head #cancelBtn { order: 3; }
+/* Ordre du bandeau : Jouer / Go, puis « + 2ᵉ joueur », puis « Annuler » */
+#room .play-head #startBtn { order: 3; }
+#room .play-head #soloBox { order: 4; }
+#room .play-head #cancelBtn { order: 5; }
 #room .play-head #soloBox { order: 4; flex: 0 1 auto; min-width: 0; margin-left: 0; }
 #room .play-head #soloBox:has(.seatpick) { flex: 1 1 100%; }
 
