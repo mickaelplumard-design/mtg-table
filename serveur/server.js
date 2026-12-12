@@ -350,8 +350,8 @@ const traiter = async (req, res) => {
     if (!CODE_OK.test(code)) return envoyer(res, 400, { ok: false, err: 'code de salle invalide' });
     const r = getSave.get(code);
     if (!r) return envoyer(res, 404, { ok: false, err: 'sauvegarde inconnue' });
-    // L'etat contient les mains : seul l'hote ou un joueur de la partie peut le relire
-    if (!concerne(r, quiParle(req))) return envoyer(res, 403, { ok: false, err: 'sauvegarde d\'un autre joueur' });
+    // Le code de la salle suffit : une partie en cours est deja annoncee publiquement avec son
+    // code, et un appareil doit pouvoir reprendre/regarder la meme partie que les autres.
     let state;
     try { state = JSON.parse(r.state); } catch (e) { return envoyer(res, 500, { ok: false, err: 'sauvegarde illisible' }); }
     return envoyer(res, 200, { ok: true, code: r.code, host: r.host, players: JSON.parse(r.players || '[]'), updated_at: r.updated_at, state });
@@ -359,9 +359,10 @@ const traiter = async (req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/api/saves') {
     const jours = Math.min(3650, Math.max(1, Number(url.searchParams.get('days')) || 3650));
-    const qui = quiParle(req);
-    // On ne liste que les parties du joueur : plus d'enumeration des salles en cours
-    const rows = listSaves.all(Date.now() - jours * 864e5).filter((r) => concerne(r, qui));
+    // La liste est COMMUNE a tous les appareils : une partie sauvegardee apparait partout pareil
+    // (avant, elle n'apparaissait que pour le pseudo qui l'avait ouverte). Les actions, elles,
+    // restent reservees a ses joueurs (POST / DELETE).
+    const rows = listSaves.all(Date.now() - jours * 864e5);
     // La liste ne transporte pas les etats : elle sert a afficher « reprendre cette partie »
     return envoyer(res, 200, { ok: true, saves: rows.map((r) => ({ code: r.code, host: r.host, players: JSON.parse(r.players || '[]'), phase: r.phase, turn: r.turn, t: r.updated_at })) });
   }

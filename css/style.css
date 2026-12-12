@@ -2030,6 +2030,14 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #room #deckPanel .deck-list { max-height: 394px; }
 }
 
+/* Ordinateur : le MÊME écart avant le premier bloc et entre tous les blocs (12 px avant « Jouer »
+   contre 14 px entre les autres : deux règles différentes). Placé à la fin pour l'emporter sur
+   les media « petite hauteur d'écran ». */
+@media (min-width: 801px) {
+  #room .room-cols { padding-top: 14px; }
+  #room .room-col, #room #deckSide { gap: 14px; }
+}
+
 /* Une liste plus haute que son contenu ne répartit plus l'espace entre les lignes :
    les rangées restent à 44 px avec 6 px d'écart, et la marge de sécurité à droite est conservée. */
 #room #roomsList, #room #statsList, #room #deckList { align-content: start; }
