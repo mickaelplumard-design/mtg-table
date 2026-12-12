@@ -1721,3 +1721,12 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   /* le titre garde la largeur du liseré : pas de vide avant le sélecteur */
   #deckPanel .panel-head > h3 { width: fit-content; margin: 0; min-width: 0; }
 }
+
+/* Portrait (correctif) : bandeau en flex simple — titre à sa largeur, sélecteur qui absorbe le reste */
+@media (max-width: 519px) {
+  #deckPanel .panel-head { display: flex; flex-wrap: nowrap; gap: 4px; align-items: center; }
+  #deckPanel .panel-head > h3 { flex: 0 0 auto; margin: 0; }
+  #deckPanel .deck-filter { display: flex; flex: 1 1 0; min-width: 0; gap: 4px; margin: 0; }
+  #deckPanel #deckWho { flex: 1 1 0; width: 100%; min-width: 0; max-width: none; }
+  #deckPanel #deckRand { flex: 0 0 auto; justify-self: end; }
+}
