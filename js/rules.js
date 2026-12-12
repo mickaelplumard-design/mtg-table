@@ -284,7 +284,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|harnessed|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|harnessed|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -342,6 +342,7 @@
         if (x === 'faceDown' || x === 'faceUp') return !!c.faceDown === (x === 'faceDown');
         if (x === 'wasCast' || x === 'wasCastByYou') return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && (x === 'wasCast' || it.ctrl === src.ctrl));
         if ((m = x.match(/^wasCastFrom(Hand|Exile|Graveyard)$/))) return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === m[1].toLowerCase()); // « Card.wasCastFromExile » (Passionate Archaeologist)
+        if (x === 'CastSa Spell.ManaFromTreasure') return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.treSpent); // mana de Trésor dépensé pour lancer ce sort (Rain of Riches)
         if (x === 'OppCtrl') return c.ctrl !== src.ctrl;
         if (x === 'YouOwn') return c.owner === src.ctrl;
         if (x === 'nonLand') return !isType(s.db, c, 'Land');                                  // « Card.nonLand+Permanent »
@@ -2181,6 +2182,19 @@
     }
     return out;
   }
+  // Capacité de mana qui se sacrifie elle-même (« {T}, Sacrifice CARDNAME : ajouter un mana de n'importe
+  // quelle couleur », jeton Trésor) : le paiement automatique peut s'en servir, mais il engage ET sacrifie
+  // la source (plan.sacs). Sans ça, un Trésor ne payait jamais un sort tout seul.
+  function sacManaUnits(s, c) {
+    if (!c || !c.key || c.faceDown || c.tapped) return null;
+    let units = null;
+    for (const ab of info(s.db, c).acts) {
+      if (!ab.mana || !ab.sacSelf) continue;
+      if (!/^(?:\{\d+\},)?\{T\}, ?Sacrifice (?:CARDNAME|this [a-z]+)$/i.test(String(ab.cost || '').trim())) continue;
+      const u = parseManaEffect(ab.effect); if (u) units = u;
+    }
+    return units;
+  }
   function manaUnits0(s, c) {
     if (c && c.fdForest) return [['G']]; // face cachée « terrain Forêt » (Yedora) : {T} : ajouter {G}
     if (!c || !c.key || c.faceDown) return null;
@@ -2299,8 +2313,11 @@
       } }
     for (const id of p.zones.battlefield) {
       const c = s.cards[id];
-      if (!c || (only ? !only(id) : Array.isArray(exclude) ? exclude.includes(id) : id === exclude) || c.ctrl !== pid || !canTapForMana(s, c)) continue;
-      manaUnits(s, c).forEach((o) => units.push({ src: id, o }));
+      if (!c || (only ? !only(id) : Array.isArray(exclude) ? exclude.includes(id) : id === exclude) || c.ctrl !== pid) continue;
+      if (canTapForMana(s, c)) { manaUnits(s, c).forEach((o) => units.push({ src: id, o })); continue; }
+      // Source à capacité de mana auto-sacrificielle (Trésor, Lotus Petal…) : elle paie aussi, et le plan
+      // retient qu'il faut la sacrifier (plan.sacs) — sinon elle ne servait qu'à l'activation manuelle.
+      const su = sacManaUnits(s, c); if (su) su.forEach((o) => units.push({ src: id, o, sac: 1 }));
     }
     const used = units.map(() => false);
     const assign = [];
@@ -2398,8 +2415,23 @@
     syms.forEach((sym, k) => { const u = units[assign[k]]; if (u && u.src) nd(u.src, sym.o.filter((c) => u.o.includes(c))); });
     units.forEach((u, i) => { if (!used[i] && u.src && tapping.has(u.src)) { leftover.push(u.o[0]); nd(u.src, [u.o[0]]); } });
     const cols = new Set(); syms.forEach((sym, k) => { const u = units[assign[k]]; if (u) cols.add(sym.o.find((x) => u.o.includes(x)) || u.o[0]); }); units.forEach((u, i) => { if (used[i] && !assign.includes(i)) cols.add(u.o[0]); });
-    return { ok: true, taps: [...tapping], pool: poolUse, life, leftover, need, spent: used.filter(Boolean).length, cols: [...cols] };
+    // Sources à sacrifier (capacité de mana auto-sacrificielle) effectivement employées par ce plan
+    const sacs = []; units.forEach((u, i) => { if (used[i] && u.sac && !sacs.includes(u.src)) sacs.push(u.src); });
+    return { ok: true, taps: [...tapping], pool: poolUse, life, leftover, need, spent: used.filter(Boolean).length, cols: [...cols], sacs };
   }
+  // « Annuler » doit aussi rendre les permanents SACRIFIÉS pour payer (Trésor) : instantané pris AVANT execPay,
+  // parce que le jeton a cessé d'exister entre-temps (111.7) et s.cards[id] a été supprimé.
+  const snapSacs = (s, plan) => ((plan && plan.sacs) || []).map((id) => { const c = s.cards[id]; if (!c) return null;
+    return { id, key: c.key, owner: c.owner, ctrl: c.ctrl, token: !!c.token, x: c.x || 0, y: c.y || 0, counters: Object.assign({}, c.counters || {}) }; }).filter(Boolean);
+  const undoSacs = (s, snap) => { for (const o of (snap && snap.sacs) || []) {
+    if (!s.cards[o.id]) { // jeton sacrifié : recréé à l'identique sur le champ de son contrôleur
+      if (!o.token || !s.players[o.ctrl]) continue;
+      s.cards[o.id] = { id: o.id, key: o.key, owner: o.owner, ctrl: o.ctrl, tapped: false, faceDown: false, back: false, counters: o.counters || {}, x: o.x, y: o.y, token: true };
+      s.players[o.ctrl].zones.battlefield.push(o.id); continue;
+    }
+    if (o.token) continue;
+    const z = zoneOf(s, o.id);
+    if (z === 'graveyard' || z === 'exile') St().moveCard(s, o.ctrl, o.id, { zone: 'battlefield' }, true); } };
   function execPay(s, pid, plan) {
     const p = s.players[pid];
     p.pool = Object.assign(emptyPool(), p.pool || {});
@@ -2409,7 +2441,15 @@
     for (const col of plan.leftover) p.pool[col]++;
     if (plan.life) { loseLife(s, pid, plan.life); paidLife(s, pid, plan.life); }
     for (const id of plan.taps) { manaRider(s, pid, s.cards[id], (plan.need || {})[id]); manaMore(s, pid, s.cards[id], ((plan.need || {})[id] || []).map((o) => o[0])); fire(s, 'F:TapsForMana', { card: s.cards[id], pid, produced: ((plan.need || {})[id] || []).map((o) => o[0]) }); }
-    return plan.taps.map((id) => St().cardName(s, s.cards[id]));
+    // Sources sacrifiées pour payer (Trésor, Lotus Petal) : le mana est produit par « {T}, Sacrifice CARDNAME »,
+    // donc la source part au cimetière une fois le paiement fait. Les noms sont lus AVANT (s.cards[id] est vidé).
+    const paidNames = plan.taps.map((id) => St().cardName(s, s.cards[id]));
+    for (const id of plan.sacs || []) { const c = s.cards[id];
+      if (!c || zoneOf(s, id) !== 'battlefield') continue;
+      St().moveCard(s, pid, id, { zone: 'graveyard' }, true);
+      fire(s, 'F:Sacrificed', { pid, card: c });
+      L(s, pid, `§0 est sacrifié(e) pour payer.`, [c.key]); }
+    return paidNames;
   }
   // Suite d'une capacité de mana (« Add {G}{G}. You gain 2 life. » The Great Henge, painlands) : faite quand la carte est engagée pour du mana.
   // need = couleurs exigées de la carte ([[R,W],…]) : on prend une capacité qui les produit, sans suite si possible (painland → {C} pour le générique).
@@ -3304,7 +3344,11 @@
     // Fouille : le paiement attend le choix des cartes exilées (op delve)
     // instantané du paiement : « Annuler » depuis la pile doit rendre le mana (comme au ciblage)
     const paySnapS = { pool: Object.assign({}, (s.players[pid] || {}).pool || {}), life: (s.players[pid] || {}).life,
-      tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id) };
+      tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id), sacs: snapSacs(s, chk.plan) };
+    // « mana from a Treasure was spent to cast it » : le plan a dû sacrifier un Trésor pour payer (Rain of Riches).
+    // À CALCULER AVANT execPay : le paiement sacrifie les sources et vide s.cards[id], donc après coup
+    // s.cards[sid] est indéfini et le drapeau resterait toujours faux.
+    const treSpent = !!(chk.plan && (chk.plan.sacs || []).some((sid) => s.cards[sid] && /Treasure/.test(String((s.db[s.cards[sid].key] || {}).type || ''))));
     const paid = chk.plan && !chk.delve ? execPay(s, pid, chk.plan) : null; if (paid) expend(s, pid, chk.plan.spent);
     { const ty0 = String((s.db[c.key] || {}).type || ''); if (/\b(Instant|Sorcery)\b/.test(ty0)) s.floodUsed = { pid, tn: s.turn ? s.turn.n : 0 }; } // Eluge : le premier éclair/sorcellerie du tour
     // Kefka, Dancing Mad : le propriétaire du sort lancé depuis l'exil perd autant de PV que sa valeur de mana
@@ -3342,6 +3386,7 @@
     c.kicked = kicked; c.kickN = kicked ? (typeof opts.kick === 'number' ? opts.kick : 1) : 0; // gardé sur le permanent (« When ~ enters, if it was kicked, … »)
     { const nmc = (s.db[c.key] || {}).name; if (nmc) { s.castNames = s.castNames || {}; s.castNames[nmc] = (s.castNames[nmc] || 0) + 1; } } // « you've cast another spell named … this game » (Approach of the Second Sun)
     const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked });
+    if (item && treSpent) item.treSpent = true;
     if (item) item.paySnap = paySnapS;
     // Mercurial Spelldancer : « when you next cast an instant or sorcery spell this turn, copy that spell »
     if (item && s.players[pid] && s.players[pid].copyNextIS === s.turn.n && /\b(instant|sorcery)\b/i.test(String((s.db[c.key] || {}).type || ''))) {
@@ -3484,6 +3529,25 @@
     }
     // Cascade : capacité déclenchée au lancement, mise sur la pile au-dessus du sort (702.85a)
     for (const m of i.rmods) if (m.k === 'cascade') { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: pid, text: 'Cascade', cond: 'lancement', op: 'cascade', max: mvOf(s, c) - 1, needT: false, nT: 0 }); L(s, pid, `⚡ Cascade de §0 sur la pile.`, [c.key], 'trigger'); }
+    // Rain of Riches : « The first spell you cast each turn that mana from a Treasure was spent to cast has cascade »
+    // (S:Mode$ Continuous | Affected$ Card.YouCtrl+CastSa Spell.ManaFromTreasure | AddKeyword$ Cascade). Un seul sort
+    // par tour (compteur p.castTre) ; chaque permanent qui porte la statique accorde sa propre instance (702.85).
+    if (item && item.treSpent && s.turn) {
+      const PCm = s.players[pid];
+      if (!PCm.castTre || PCm.castTre.n !== s.turn.n) PCm.castTre = { n: s.turn.n, k: 0 };
+      const firstTre = PCm.castTre.k === 0; PCm.castTre.k++;
+      let nRor = 0;
+      if (firstTre) for (const o of bfCards(s)) {
+        if (o.ctrl !== pid || o.faceDown) continue;
+        for (const st of (info(s.db, o).statics || [])) {
+          if (!st.fg || !/\bCascade\b/i.test(String(st.fg.AddKeyword || '')) || !/ManaFromTreasure/.test(String(st.fg.Affected || ''))) continue;
+          if (!fgValid(s, o, st.fg.Affected, { card: c })) continue;
+          nRor++;
+        }
+      }
+      for (let q = 0; q < nRor; q++) pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: pid, text: 'Cascade', cond: 'lancement', op: 'cascade', max: mvOf(s, c) - 1, needT: false, nT: 0 });
+      if (nRor) L(s, pid, `⚡ Cascade de §0 (mana de Trésor dépensé, premier sort du tour).`, [c.key], 'trigger');
+    }
     if (fromEx) fire(s, 'playExile', { pid });
     if (s.prio) startPrio(s, pid);
     return item;
@@ -13149,6 +13213,7 @@
             }
           }
           s.stack = s.stack.filter((x) => x !== it);
+          undoSacs(s, it.paySnap);
           if (it.sid) s.prio = s.prio || { pid: it.ctrl, passed: [] };
           L(s, it.ctrl, `Capacité de §0 annulée faute de cible : mana et permanents rendus.`, [it.key], 'sys');
           return true;
@@ -13206,6 +13271,7 @@
             for (const id9 of bfCards(s).filter((o) => o.ctrl === it.ctrl && o.tapped).map((o) => o.id))
               if (!(it.paySnap.tapped || []).includes(id9) && s.cards[id9]) s.cards[id9].tapped = false;
           }
+          undoSacs(s, it.paySnap);
         }
         if (it.kind === 'spell') { St().placeCard(s, it.cardId, s.cards[it.cardId].owner, it.from === 'command' ? 'command' : 'hand'); if (it.from === 'command') s.cards[it.cardId].casts--; }
         L(s, pid, it.kind === 'spell' ? `${p.name} annule le lancement de §0 : la carte revient en main et le mana est rendu.` : `${p.name} annule §0 : le mana payé est rendu.`, [it.key]);
@@ -13252,7 +13318,7 @@
         let paid = [];
         // instantané : si le joueur annule au choix des cibles (« Sans cible »), on rend mana et permanents
         const paySnap = { pool: Object.assign({}, (s.players[pid] || {}).pool || {}), life: (s.players[pid] || {}).life,
-          tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id) };
+          tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id), sacs: snapSacs(s, chk.plan) };
         if (chk.plan) paid = execPay(s, pid, chk.plan);
         if (ab.tap) tapSet(s, c, true);
         if (ab.levelUp) { // 702.87 : un marqueur « niveau » ; P/T et capacités par palier via les statiques Forge

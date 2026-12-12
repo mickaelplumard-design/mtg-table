@@ -9735,5 +9735,64 @@ t('Hedge Shredder : les terrains meulés arrivent engagés, le non-terrain reste
   return true;
 });
 
+// Rain of Riches : « The first spell you cast each turn that mana from a Treasure was spent to cast has cascade »
+// (S:Mode$ Continuous | Affected$ Card.YouCtrl+CastSa Spell.ManaFromTreasure | AddKeyword$ Cascade). Deux moitiés :
+// (1) un Trésor peut payer un sort tout seul (il est SACRIFIÉ pour produire son mana) ; (2) cascade n'est accordée
+// qu'au PREMIER sort du tour payé avec du mana de Trésor — le second n'en a pas.
+t('Rain of Riches : mana de Trésor → cascade sur le premier sort du tour, pas le second', () => {
+  const s = H.game(db); H.yes = false; // cascade : on refuse la carte trouvée, elle repart sous la bibliothèque
+  const ror = H.add(s, 'A', k('Rain of Riches'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[ror].key, targets: [] }, 'create two Treasure tokens.', s.cards[ror]);
+  const tres = () => s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && /Treasure/.test((s.db[c.key] || {}).name || ''));
+  if (tres().length !== 2) return 'jetons Trésor sur le champ : ' + tres().length + ' (2 attendus)';
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bears });
+  // locate() ne regarde que les zones des joueurs : une carte sur la pile n'y est pas. Lire la pile.
+  if (!s.stack.some((it) => it.kind === 'spell' && it.cardId === bears)) return 'le sort n’a pas été lancé (Trésor non utilisé pour payer ?) : main=' + s.players.A.zones.hand.length;
+  const ops1 = s.stack.map((it) => it.op);
+  if (ops1.indexOf('cascade') < 0) return 'aucune cascade sur la pile après le 1er sort (' + ops1.join(',') + ')';
+  if (tres().length !== 0) return 'Trésor(s) encore sur le champ : ' + tres().length + ' (les deux devaient payer)';
+  // Règle 111.7 : un jeton qui quitte le champ cesse d'exister — il ne va pas au cimetière (state.moveCard le supprime).
+  const restants = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && /^tok:named:treasure$/.test(c.key));
+  if (restants.length) return 'jeton(s) Trésor encore en jeu après paiement : ' + restants.length;
+  H.resolve(s); // le sort et sa cascade se résolvent : la carte trouvée repart sous la bibliothèque (H.yes = false)
+  // 2e sort du tour payé avec du mana de Trésor : plus de cascade (une seule par tour)
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[ror].key, targets: [] }, 'create two Treasure tokens.', s.cards[ror]);
+  const bears2 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bears2 });
+  if (!s.stack.some((it) => it.kind === 'spell' && it.cardId === bears2)) return 'le 2e sort n’a pas été lancé avec les nouveaux Trésors';
+  const ops2 = s.stack.map((it) => it.op);
+  if (ops2.indexOf('cascade') >= 0) return 'cascade accordée au 2e sort du tour (une seule attendue)';
+  H.resolve(s); H.yes = true;
+  // Contrôle négatif : mêmes Trésors sans Rain of Riches → le sort part, mais aucune cascade
+  const s2 = H.game(db); H.yes = false;
+  const src = H.add(s2, 'A', k('Sol Ring'), 'battlefield');
+  MT.Rules._apply(s2, { kind: 'ability', ctrl: 'A', key: s2.cards[src].key, targets: [] }, 'create two Treasure tokens.', s2.cards[src]);
+  const b3 = H.add(s2, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: b3 });
+  H.yes = true;
+  if (!s2.stack.some((it) => it.kind === 'spell' && it.cardId === b3)) return 'contrôle négatif : le sort n’a pas été payé par les Trésors';
+  return s2.stack.some((it) => it.op === 'cascade') ? 'cascade accordée sans Rain of Riches' : true;
+});
+
+// Payer un sort avec des Trésors puis annuler le lancement : les jetons sacrifiés doivent revenir (111.7 + « le mana est rendu »).
+t('Trésor : annuler le lancement rend les jetons Trésor sacrifiés', () => {
+  const s = H.game(db);
+  // Pas de Sol Ring ici : il paierait le {1} de Grizzly Bears tout seul et un seul Trésor suffirait.
+  // Les deux Trésors doivent réellement payer, donc pas d'autre source de mana sur le champ.
+  const src = H.add(s, 'A', k('Rain of Riches'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[src].key, targets: [] }, 'create two Treasure tokens.', s.cards[src]);
+  const tres = () => s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && /^tok:named:treasure$/.test(c.key));
+  if (tres().length !== 2) return 'jetons Trésor : ' + tres().length;
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bears });
+  const it = (s.stack || []).find((x) => x.kind === 'spell' && x.cardId === bears);
+  if (!it) return 'le sort n’est pas sur la pile';
+  if (tres().length !== 0) return 'les Trésors n’ont pas payé (' + tres().length + ' encore en jeu)';
+  MT.Rules.action(s, 'A', { type: 'unstack', sid: it.sid });
+  if (!s.players.A.zones.hand.includes(bears)) return 'la carte n’est pas revenue en main';
+  return tres().length === 2 ? true : 'Trésors rendus : ' + tres().length + ' (2 attendus)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
