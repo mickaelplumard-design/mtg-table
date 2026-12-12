@@ -690,9 +690,9 @@
     const out = { statics: [], lines: [], rmods: [], drop: [] }; const sc = d && d.forge ? fgScript(d, name) : null; if (!sc || (!sc.stat.length && !sc.repl.length)) return out;
     const safe = (spec) => spec == null || (fgKnown(String(spec).replace(/^Card\.Self$/, 'Card')) && !/(power|toughness|cmc)(GE|LE|EQ|GT|LT)|Power|Toughness/.test(spec));
     const amtOk = (v) => v == null || /^[+-]?\d+$/.test(v) || (fgAmountOk(sc, v) && !/^(Targeted|Triggered)/.test(String(sc.svar[String(v).replace(/^[+-]/, '')] || ''))); // récursion fx → pt bloquée par FX_IN
-    const ok = (p) => p.Mode === 'Continuous' && p.Affected && Object.keys(p).every((k) => FG_SPARAMS.has(k)) && safe(p.Affected) && safe(p.IsPresent)
+    const ok = (p) => p.Mode === 'Continuous' && p.Affected && Object.keys(p).every((k) => FG_SPARAMS.has(k)) && (p.Affected === 'You' || safe(p.Affected)) && safe(p.IsPresent)
       && (p.EffectZone == null || p.EffectZone === 'Battlefield') && (p.AddPower || p.AddToughness || p.AddKeyword || p.Goad === 'True') && amtOk(p.AddPower) && amtOk(p.AddToughness) && /^(True)?$/.test(p.Goad || '')
-      && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^Ward:X$/i.test(k.trim()) || /^Protection:ChosenType$/i.test(k.trim()) || /^Ripple:\d+$/i.test(k.trim()) || /^Retrace$/i.test(k.trim())))
+      && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^Ward:X$/i.test(k.trim()) || /^Protection:ChosenType$/i.test(k.trim()) || /^Ripple:\d+$/i.test(k.trim()) || /^Retrace$/i.test(k.trim()) || /^PayLifeInsteadOf:[WUBRG]+$/i.test(k.trim())))
       && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && (p.CheckSVar == null || amtOk(p.CheckSVar))
       && (p.SVarCompare == null || (/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.SVarCompare) && (/\d$/.test(p.SVarCompare) || amtOk(p.SVarCompare.slice(2))))) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare));
     const strip = (x) => fgNorm(String(x).replace(/\([^)]*\)/g, '').replace(/\bthat opponent\b/gi, 'that player')); // War's Toll : Description « that player », Oracle « that opponent »
@@ -2253,9 +2253,26 @@
     return true;
   }
   // Calcule comment payer un coût. Renvoie {ok, taps, pool, life, leftover}.
+  // « For each {B} in a cost, you may pay 2 life rather than pay that mana » (K'rrik, Son of Yawgmoth) :
+  // keyword `PayLifeInsteadOf:<couleurs>` octroyé au joueur par une statique « Affected$ You ».
+  function payLifeColors(s, pid) {
+    const out = new Set();
+    const p = s.players && s.players[pid]; if (!p) return out;
+    for (const id of p.zones.battlefield || []) {
+      const c = s.cards[id]; if (!c || c.ctrl !== pid) continue;
+      const sc = String(((s.db[c.copyOf || c.key] || {}).forge) || '');
+      for (const m of sc.matchAll(/PayLifeInsteadOf:([WUBRG]+)/g)) for (const ch of m[1]) out.add(ch);
+      const t = String(info(s.db, c).text || '');
+      for (const m of t.matchAll(/for each \{([WUBRG])\} in a cost, you may pay 2 life/gi)) out.add(m[1].toUpperCase());
+    }
+    return out;
+  }
   function planPay(s, pid, cost, x, extra, exclude, opt) {
     const p = s.players[pid];
     const req = parseCost(cost);
+    // Payer 2 PV au lieu d'un symbole coloré : possible seulement avec assez de PV pour survivre (2 PV ou plus)
+    const plc = payLifeColors(s, pid);
+    if (plc.size) for (const sym of req.sym) if (!sym.life && sym.o.length === 1 && plc.has(sym.o[0])) sym.life = true;
     let generic = Math.max(0, req.generic + req.x * (x || 0) + (extra || 0));
     const pool = Object.assign(emptyPool(), p.pool || {});
     const units = [];

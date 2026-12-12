@@ -18,11 +18,11 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 449 cartes automatisées sur 34 480** (82,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 450 cartes automatisées sur 34 480** (82,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 834 cartes automatisées sur 11 368** soit **86,6 %**, et **95,0 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 527 cartes bloquées, 7 sans fiche.
+  **9 835 cartes automatisées sur 11 368** soit **86,6 %**, et **95,0 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 526 cartes bloquées, 7 sans fiche.
 
 **Plafond assumé** : l'objectif n'est pas « 100 % comme Forge » — Forge y arrive avec un script Java écrit à la main
 par carte, ce qui demanderait des milliers de lots supplémentaires. L'objectif est de couvrir **les cartes qui sont
@@ -805,6 +805,7 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **« … doesn't untap … for as long as CARDNAME remains tapped »** (Amber Prison, Ashnod's Battle Gear…) : la créature verrouillée reste engagée à l'étape de dégagement tant que la source est engagée sur le champ de bataille, et se dégage d'elle-même dès qu'elle se dégage ou quitte le jeu.
 - **Mots-clés à marqueurs** — Soif de sang (Bloodthirst N), Agression (Unleash) et Renommée (Renown N) sont réellement appliqués : marqueurs à l'arrivée si un adversaire a été blessé ce tour, arrivée facultative avec un marqueur +1/+1 qui interdit de bloquer, et marqueurs au premier combat seulement.
 - **Pour Mirrodin !** (Barbed Batterfist, Bladehold Cleaver…) : l'équipement crée bien un jeton **Rebelle 2/2 rouge** à l'arrivée puis s'y attache (le mot-clé passait déjà par `kwRules` ; c'est le test qui ne résolvait pas la pile).
+- **K'rrik, Son of Yawgmoth** (18 decks) : « pour chaque {B} d'un coût, tu peux payer 2 PV au lieu de ce mana ». Le planificateur de paiement marque les symboles `{B}` comme payables en PV quand un permanent du joueur porte `PayLifeInsteadOf:B`, en dernier recours après le mana disponible — donc un terrain noir reste préféré aux PV. Testé : un sort `{B}` est incastable sans K'rrik, castable avec, et le lancement retire bien 2 PV.
 - **Cartes scindées (`X // Y`)** : Forge range les **deux moitiés sous le nom de la première** (« Wear » contient déjà le bloc `ALTERNATE` de Tear, « Walk-In Closet » celui de Forgotten Cellar). La recherche par nom complet échouait, donc 27 cartes étaient comptées « script absent » alors que le moteur sait les jouer. `etat-carte.js` et `couverture-decks.js` retombent maintenant sur la première moitié ; test ajouté sur `Wear // Tear` (moitié 0 = artefact, moitié 1 = enchantement, avec effet vérifié). Les 27 moitiés secondaires ne sont pas testées une par une.
 - **Wild-Magic Sorcerer** (19 decks) : « le premier sort lancé depuis l'exil ce tour-ci a la cascade ». Un compteur par joueur et par tour suit les sorts lancés **depuis l'exil** ; le premier seulement reçoit la cascade, et une cascade par permanent qui porte la phrase (deux Sorciers = deux cascades, elles se résolvent séparément). Testé : premier sort → cascade, second sort du même tour → rien.
 - **Ugin, the Ineffable** (22 decks) : le +1 entier est en place — la carte du dessus part **face cachée** en exil (elle reste connue de son propriétaire), un jeton **Esprit 2/2 incolore** est créé, et ce jeton **garde le lien** avec la carte exilée : dès qu'il quitte le champ de bataille, la carte revient en main à son contrôleur. Testé dans l'ordre : une carte exilée, un jeton créé qui la référence, puis le jeton au cimetière → la carte revient en main.

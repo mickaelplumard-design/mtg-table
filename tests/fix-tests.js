@@ -8922,6 +8922,30 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t("K'rrik : chaque {B} d'un coût peut être payé 2 PV", () => {
+  const db2 = Object.assign({}, db, {
+    krrik: { key: 'krrik', name: "K'rrik, Son of Yawgmoth",
+      type: 'Legendary Creature — Phyrexian Horror', cost: '{4}{B}{B}{B}', cmc: 7, power: '2', toughness: '2',
+      text: "Lifelink\nFor each {B} in a cost, you may pay 2 life rather than pay that mana.\nWhenever you cast a black spell, put a +1/+1 counter on K'rrik, Son of Yawgmoth.",
+      forge: "Name:K'rrik, Son of Yawgmoth\nK:Lifelink\nS:Mode$ Continuous | Affected$ You | AddKeyword$ PayLifeInsteadOf:B | Description$ For each {B} in a cost, you may pay 2 life rather than pay that mana." },
+    noire: { key: 'noire', name: 'Test Noir', type: 'Sorcery', cost: '{B}', cmc: 1, text: 'Draw a card.' },
+  });
+  const s = H.game(db2);
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  s.prio = { pid: 'A', passed: [] };
+  const sort = H.add(s, 'A', 'noire', 'hand');
+  const avant = MT.Rules.castCheck(s, 'A', sort, {});   // aucun terrain noir : incastable
+  H.add(s, 'A', 'krrik', 'battlefield');
+  MT.Rules.sba(s);
+  const apres = MT.Rules.castCheck(s, 'A', sort, {});   // avec K'rrik : payable en PV
+  const pv0 = s.players.A.life;
+  H.act(s, 'A', { type: 'cast', id: sort });
+  const pv1 = s.players.A.life;
+  const surPile = (s.stack || []).some((x) => x && (x.cardId === sort || x.id === sort || x.key === 'noire'));
+  return avant.ok === false && apres.ok === true && pv0 - pv1 === 2 && surPile ? true
+    : `avant=${avant.ok} (attendu false), après=${apres.ok} (attendu true, ${apres.why || 'ok'}), PV ${pv0}→${pv1} (attendu −2), sur la pile=${surPile}`;
+});
+
 t('Carte scindée « Wear // Tear » : chaque moitié est lue et appliquée', () => {
   const db2 = Object.assign({}, db, {
     wt: { key: 'wt', name: 'Wear // Tear', type: 'Instant // Instant', cost: '{1}{R} // {W}', cmc: 2, layout: 'split',
