@@ -1680,3 +1680,11 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #hostControls .fmt-line .fmt-row.two { flex: 2 1 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #hostControls .fmt-line .fmt-row.three { flex: 3 1 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Les cinq bulles vraiment identiques : une grille de 5 colonnes, les deux rangées n'étant
+   que des groupes sans boîte propre (display: contents) — plus de 1 px d'écart. */
+@media (min-width: 520px) {
+  #hostControls .fmt-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  #hostControls .fmt-line .fmt-row { display: contents; }
+  #hostControls .fmt-line .fmt-row .fmt { width: 100%; }
+}
