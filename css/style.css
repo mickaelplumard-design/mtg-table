@@ -1420,6 +1420,10 @@ html.touch #handBar { flex-direction: column; align-items: stretch; gap: 2px; --
    un glissement horizontal sur une carte ne faisait donc pas défiler la main — il fallait viser le vide. */
 html.touch #handCards .card { touch-action: pan-x; }
 
+/* Au doigt, la vignette a un rapport connu dès l'ouverture : sans cela, une image pas encore chargée
+   donne une fenêtre de hauteur nulle (bande sombre vide) pendant tout le téléchargement. */
+#zoom.touch img { aspect-ratio: 488 / 680; background: #12161d center / cover no-repeat; }
+
 /* Vignette agrandie : on doit pouvoir faire défiler verticalement (commandant à deux faces, partner) */
 #zoom.touch.haskw, #zoom.touch.wide { touch-action: pan-y; overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: 719px) {

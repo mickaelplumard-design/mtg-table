@@ -4083,6 +4083,7 @@
   if (window.visualViewport) for (const t of ['resize', 'scroll']) visualViewport.addEventListener(t, () => { if (zoomEl.classList.contains('touch') && !zoomEl.hidden) placeTouchZoom(); });
   // Le doigt qui a ouvert l'agrandissement ne doit pas le refermer : seule une NOUVELLE touche le ferme.
   let zoomArmed = false;
+  let swipe0 = null; // départ d'un glissement horizontal sur la carte agrandie (changement d'illustration)
   const closeTouchZoom = () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true; zoomEl.classList.remove('touch'); zoomEl.style.scale = ''; zoomBg.hidden = true; zoomBar.hidden = true; zoomFor = null; zoomArmed = false; };
   function openTouchZoom(card, x, y, bar) {
     lpAt = Date.now(); lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1; zoomWH = null;
@@ -4153,7 +4154,7 @@
     el.addEventListener('touchstart', (e) => {
       zoomArmed = true; // nouvelle touche : celle-ci peut fermer l'agrandissement
       if (e.touches.length === 2) { const [a, b] = e.touches; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s: zoomPinch }; }
-      else if (e.touches.length === 1) pinch = null;
+      else if (e.touches.length === 1) { pinch = null; if (el === zoomEl) swipe0 = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }
     }, { passive: true });
     el.addEventListener('touchmove', (e) => {
       if (!pinch || e.touches.length !== 2) return; e.preventDefault();
@@ -4163,6 +4164,13 @@
     el.addEventListener('touchend', (e) => {
       if (!zoomEl.classList.contains('touch') && el === zoomEl) return;
       e.preventDefault();
+      // Glisser horizontalement sur la carte : illustration précédente / suivante (il n'y a pas de
+      // flèches au doigt). Un glissement ne referme donc pas l'agrandissement.
+      if (el === zoomEl && swipe0 && e.changedTouches && e.changedTouches[0] && !e.touches.length) {
+        const dx = e.changedTouches[0].clientX - swipe0.x, dy = e.changedTouches[0].clientY - swipe0.y;
+        swipe0 = null;
+        if (Math.abs(dx) > 45 && Math.abs(dy) < 60) { cycleArt(dx < 0 ? 1 : -1); return; }
+      }
       // Le doigt qui vient d'ouvrir l'agrandissement (appui long) le refermait aussitôt — même après une
       // longue hésitation : on ignore sa fin d'appui, seule une nouvelle touche ferme.
       if (!zoomArmed || Date.now() - lpAt < 800) return;
@@ -4172,15 +4180,20 @@
   }
   // ← → pendant le zoom d'une carte : illustration précédente / suivante (gardée comme pour « 🎨 Changer l'illustration »)
   const printsCache = new Map(), defImg = {};
-  document.addEventListener('keydown', async (e) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    if (zoomEl.hidden || !zoomFor || (e.target.closest && e.target.closest('input, textarea, select'))) return;
+  async function cycleArt(dir) { // +1 : illustration suivante, -1 : précédente
+    if (zoomEl.hidden || !zoomFor) return;
     if (zoomFor.dataset.art != null) return; // fenêtre de choix des illustrations : rien à faire
     const c = V && V.cards && zoomFor.dataset.id ? V.cards[zoomFor.dataset.id] : null;
     const deckZoom = !!(zoomFor.dataset.deck || zoomFor.dataset.pdeck); // deck survolé au salon : son (1er) commandant
-    const key = deckZoom ? (zoomEl.dataset.keys || '').split(',')[0] : zoomFor.dataset.key || zoomFor.dataset.pk || (c && c.key); if (!key) return;
+    let key = deckZoom ? (zoomEl.dataset.keys || '').split(',')[0] : zoomFor.dataset.key || zoomFor.dataset.pk || (c && c.key);
+    if (!key) { // pastille ronde du commandant : sa clé se lit dans la ligne de deck qui la porte
+      const row = zoomFor.closest && zoomFor.closest('[data-deck], [data-pdeck]');
+      const dk = row && row.dataset.deck ? MT.Lib.get(row.dataset.deck) : null;
+      const cmd0 = dk && Array.isArray(dk.cards) ? dk.cards.find((x) => x.cmd) : null;
+      key = (cmd0 && cmd0.key) || '';
+    }
+    if (!key) return;
     if (c && (c.hidden || c.owner !== PID)) { toast('Tu ne peux changer l’illustration que de tes propres cartes.'); return; }
-    e.preventDefault(); e.stopPropagation();
     const imgEl = zoomEl.querySelector('img'); const arts = LS.get('mt.arts', {});
     if (deckZoom && !defImg[key]) defImg[key] = (zoomEl.dataset.defs || '').split('|')[0] || null;
     // « Illustration d'origine » = celle de la carte dans sa bibliothèque, pas celle qui se trouve à
@@ -4196,7 +4209,7 @@
     if (all.length < 2) { toast('Pas d’autre illustration pour cette carte.'); return; }
     const cur = (arts[key] && arts[key].img) || defImg[key];
     let i = all.findIndex((p) => p.img === cur); if (i < 0) i = 0;
-    i = (i + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length;
+    i = (i + (dir || 1) + all.length) % all.length;
     const p = all[i];
     if (p.def) { delete arts[key]; if (net) act({ type: 'setArt', key, img: null }); }
     else { arts[key] = { img: p.img, imgBack: p.imgBack }; if (net) act({ type: 'setArt', key, img: p.img, imgBack: p.imgBack }); }
@@ -4205,6 +4218,13 @@
     if (imgEl && p.img) imgEl.src = p.img;
     if (zoomFor.dataset.zimg != null && p.img) zoomFor.dataset.zimg = p.img;
     toast(`Illustration ${i + 1} / ${all.length}${p.set ? ' · ' + p.set + ' ' + (p.year || '') : ''}`);
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (zoomEl.hidden || !zoomFor || (e.target.closest && e.target.closest('input, textarea, select'))) return;
+    if (zoomFor.dataset.art != null) return;
+    e.preventDefault(); e.stopPropagation();
+    cycleArt(e.key === 'ArrowRight' ? 1 : -1);
   }, true);
   document.addEventListener('mouseover', (e) => {
     const card = e.target.closest('.card[data-id]');
