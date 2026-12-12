@@ -4771,7 +4771,7 @@
       if (api === 'Animate' && p.AtEOT != null && !/^(Sacrifice|Exile)$/.test(p.AtEOT)) return 'mode Animate.AtEOT';
       if (p.DefinedPlayer && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True')) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
-      if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
+      if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (x.trim() === 'TriggeredCards' && api === 'CopyPermanent') || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
       if (p.TargetType && p.TargetType !== 'Spell') { // cible « sur la pile » : Spell / Activated / Triggered (Spellskite) ;
         const tt0 = String(p.TargetType).split(/[.+]/)[0].split(',').map((x) => x.trim()).filter(Boolean); // les prédicats Forge (.singleTarget+IsTargeting You) ne changent pas la nature de la cible
@@ -5146,6 +5146,9 @@
             case 'TargetedOwner': (tg.length ? tg : ctx.last || []).filter((t) => t.id).forEach((t) => add({ pid: t.owner })); break;
             case 'TriggeredCard': case 'TriggeredCardLKICopy': case 'TriggeredNewCardLKICopy': case 'TriggeredSource': case 'TriggeredSourceLKICopy': case 'TriggeredAttacker': case 'TriggeredAttackerLKICopy': add(tc ? { card: tc } : null); break;
             case 'TriggeredAttackers': ((it.ctxIds || []).forEach((id) => add(s.cards[id] ? { card: cardOf(id) } : null))); break;
+            // « Defined$ TriggeredCards » : le lot du déclencheur « un ou plusieurs … » (Kambal : pour chacun d'eux)
+            case 'TriggeredCards': { const batch = (it.czGen != null && s.czAll && s.czAll.g === it.czGen) ? s.czAll.ids : [];
+              for (const id of batch) { const cc = cardOf(id) || s.cards[id]; if (cc && (!it.czValid || fgValid(s, me, it.czValid, { card: cc }))) add({ card: cc }); } break; }
             case 'TriggeredBlocker': case 'TriggeredBlockerLKICopy': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { card: s.cards[it.ctxOtherId] } : null); break;
             case 'TriggeredCardOwner': add(tc ? { pid: tc.owner } : null); break;
             case 'TriggeredAttackerController': add(tc ? { pid: tc.ctrl } : null); break;
@@ -5645,11 +5648,14 @@
             break;
           }
           // Defined$ TriggeredCard / TriggeredCardLKICopy : la carte du déclencheur (Shelob : la créature morte)
-          const fromTrig = p.Defined && /TriggeredCard/i.test(p.Defined);
+          // Defined$ TriggeredCards (pluriel) : TOUT le lot du déclencheur « un ou plusieurs … » (Kambal)
+          const isTrigs = !!p.Defined && /^TriggeredCards$/.test(String(p.Defined).trim());
+          const fromTrig = !!p.Defined && /TriggeredCard/i.test(p.Defined) && !isTrigs;
           const trigCard = fromTrig ? ((it.ctxId && s.cards[it.ctxId]) || (lki && lki[0] && lki[0].id ? s.cards[lki[0].id] : null)) : null;
           // Defined$ autre que Self (« Enchanted », Springheart Nantuko) : le script désigne la carte à copier
-          const defOth = !!p.Defined && !fromTrig && !/^Self$/i.test(p.Defined);
-          for (const c of (fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')))) {
+          const defOth = !!p.Defined && !fromTrig && !isTrigs && !/^Self$/i.test(p.Defined);
+          const trigBatch = isTrigs ? defd('TriggeredCards').map((o) => o.card).filter((x) => x && zoneOf(s, x.id) === 'battlefield') : null;
+          for (const c of (isTrigs ? trigBatch : fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')))) {
             const before = new Set(Object.keys(s.cards));
             copyToken(s, ctrl, c, n, p.NonLegendary === 'True' ? "it isn't legendary" : '');
             const made = Object.keys(s.cards).filter((id) => !before.has(id));

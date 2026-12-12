@@ -10475,5 +10475,30 @@ t('Animate AtEOT$ Hand : toujours refusé par fgWhy', () => {
   return why === 'mode Animate.AtEOT' ? true : 'refus = ' + JSON.stringify(why);
 });
 
+// 595. Kambal : un jeton adverse arrive → un jeton copie ENGAGÉ pour chacun (Defined$ TriggeredCards)
+t('Kambal, Profiteering Mayor : jeton copie engagé pour chaque jeton adverse', () => {
+  const s = H.game(db);
+  const km = H.add(s, 'A', k('Kambal, Profiteering Mayor'), 'battlefield');
+  const fod = H.add(s, 'B', k('Dragon Fodder'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'B', key: s.cards[fod].key }, 'Create two 1/1 red Goblin creature tokens.', s.cards[fod]);
+  const bTok = s.players.B.zones.battlefield.filter((id) => s.cards[id].token);
+  if (bTok.length !== 2) return 'jetons chez B = ' + bTok.length + ' (2 attendus)';
+  const it = (s.stack || []).find((x) => x.trig && x.srcId === km);
+  if (!it) return 'le déclencheur de Kambal ne va pas sur la pile';
+  H.resolve(s);
+  const aTok = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+  if (aTok.length !== 2) return 'copies créées = ' + aTok.length + ' (2 attendues)';
+  if (!aTok.every((c) => c.tapped)) return 'les copies ne sont pas engagées';
+  if (!aTok.every((c) => /^tok:copy:/.test(c.key))) return 'ce ne sont pas des copies : ' + aTok.map((c) => c.key).join(',');
+  return true;
+});
+
+// 596. Kambal : la couverture ne signale plus le déclencheur (Defined$ TriggeredCards reconnu pour CopyPermanent)
+t('Kambal, Profiteering Mayor : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Kambal, Profiteering Mayor'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
