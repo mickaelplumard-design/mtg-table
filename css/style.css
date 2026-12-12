@@ -1613,3 +1613,22 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #room .play-head:has(.seatpick) { flex-wrap: nowrap; }
   #room .play-head:has(.seatpick) #soloBox { flex: 0 1 auto; min-width: 0; }
 }
+
+/* ---------- iPhone portrait : Bibliothèque et Import sur une seule ligne chacun ---------- */
+@media (max-width: 519px) {
+  /* La recherche disparaît : titre, « Mes decks » et le dé tiennent sur la ligne du bloc */
+  #deckPanel .panel-head { flex-wrap: nowrap; gap: 4px; }
+  #deckPanel .panel-head > h3 { flex: 0 1 auto; min-width: 0; }
+  #deckPanel .blk-title { padding: 0 8px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #deckPanel .deck-filter { flex: 0 0 auto; min-width: 0; gap: 4px; }
+  #deckPanel #deckSearch { display: none; }
+  #deckPanel #deckWho { flex: 0 0 auto; max-width: 112px; min-width: 0; }
+  #deckPanel #deckRand { flex: none; padding: 0 8px; }
+
+  /* Commandant sur la même ligne que « Importer un deck », le reste en dessous */
+  #room #importPanel .panel-head.import-head { flex-wrap: wrap; gap: 6px; }
+  #room #importPanel .import-head h3 { flex: 0 0 auto; }
+  #room #importPanel .import-head #deckCmd { flex: 1 1 60px; width: auto; min-width: 0; padding: 6px 8px; }
+  #room #importPanel .import-head #deckName { flex: 1 1 100%; width: 100%; }
+  #room #importPanel .import-head #importBtn { flex: 1 1 100%; }
+}
