@@ -8922,6 +8922,36 @@ t('Blightsteel Colossus : mélangée dans la bibliothèque au lieu du cimetière
   return true;
 });
 
+t('Carte scindée « Wear // Tear » : chaque moitié est lue et appliquée', () => {
+  const db2 = Object.assign({}, db, {
+    wt: { key: 'wt', name: 'Wear // Tear', type: 'Instant // Instant', cost: '{1}{R} // {W}', cmc: 2, layout: 'split',
+      faces: [{ name: 'Wear', type: 'Instant', cost: '{1}{R}', text: 'Destroy target artifact.' },
+              { name: 'Tear', type: 'Instant', cost: '{W}', text: 'Destroy target enchantment.' }],
+      text: 'Destroy target artifact.\nFuse (You may cast one or both halves of this card from your hand.)\n//\nDestroy target enchantment.\nFuse (You may cast one or both halves of this card from your hand.)',
+      forge: 'Name:Wear | K:Fuse | A:SP$ Destroy | ValidTgts$ Artifact | SpellDescription$ Destroy target artifact. | AlternateMode:Split | ALTERNATE | Name:Tear | A:SP$ Destroy | ValidTgts$ Enchantment | SpellDescription$ Destroy target enchantment.' },
+    rel2: { key: 'rel2', name: 'Test Relique', type: 'Artifact', cost: '{2}', cmc: 2, text: '' },
+    enc2: { key: 'enc2', name: 'Test Enchantement', type: 'Enchantment', cost: '{1}{W}', cmc: 2, text: '' },
+  });
+  const st = H.game(db2); st.phase = 'game'; st.turn = { pid: 'A', n: 2, step: 'main1' }; st.prio = { pid: 'A', passed: [] };
+  st.stack = st.stack || []; st.choices = [];
+  st.players.A.zones.battlefield = []; st.players.A.zones.hand = []; st.players.A.zones.graveyard = [];
+  const id = H.add(st, 'A', 'wt', 'hand');
+  const c = st.cards[id];
+  c.half = 0; const t0 = String(MT.Rules.info(db2, c).text || '');
+  c.half = 1; const t1 = String(MT.Rules.info(db2, c).text || '');
+  if (!/artifact/i.test(t0) || /enchantment/i.test(t0)) return 'la moitié 0 ne lit pas « Wear » : ' + JSON.stringify(t0.slice(0, 80));
+  if (!/enchantment/i.test(t1) || /artifact/i.test(t1)) return 'la moitié 1 ne lit pas « Tear » : ' + JSON.stringify(t1.slice(0, 80));
+  // effet de la seconde moitié : un enchantement est détruit, un artefact voisin reste intact
+  const rel = H.add(st, 'A', 'rel2', 'battlefield');
+  const enc = H.add(st, 'A', 'enc2', 'battlefield');
+  MT.Rules.sba(st);
+  MT.Rules._apply(st, { kind: 'ability', trig: true, ctrl: 'A', key: 'wt', srcId: enc, targets: [{ id: enc }] },
+    'destroy target enchantment', st.cards[id]);
+  if (H.zone(st, enc) === 'battlefield') return 'la moitié « Tear » n’a pas détruit l’enchantement';
+  if (H.zone(st, rel) !== 'battlefield') return 'la moitié « Tear » a détruit un artefact (mauvais type de cible)';
+  return true;
+});
+
 t('Ugin, the Ineffable : le jeton Esprit rend la carte exilée en main', () => {
   const db2 = Object.assign({}, db, {
     ugin: { key: 'ugin', name: 'Test Ugin', type: 'Legendary Planeswalker — Ugin', cost: '{6}', cmc: 6, loyalty: '4',

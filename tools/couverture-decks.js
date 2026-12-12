@@ -57,7 +57,8 @@ for (const j of jouees) {
   const row = k && parCle.get(k.key);
   if (!row) { rangs.sansFiche++; cartes.push({ carte: j.carte, decks: j.decks, etat: 'sans-fiche' }); continue; }
   const f = JSON.parse(row.json);
-  const sc = parScript.get(j.carte, j.carte);
+  const sc = parScript.get(j.carte, j.carte)
+    || (String(j.carte).includes(' // ') ? parScript.get(String(j.carte).split(' // ')[0], String(j.carte).split(' // ')[0]) : undefined); // cartes scindées : les deux moitiés sont rangées sous la première
   const d = {
     key: k.key, name: f.n, nameFr: f.nf || null, img: f.img, imgBack: f.imgb || null,
     type: f.t, typeFr: f.tf || null, text: f.x, textFr: f.xf || null,

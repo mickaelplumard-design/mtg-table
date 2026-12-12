@@ -27,7 +27,9 @@ const base = new DatabaseSync(CARTES, { readOnly: true });
 const forge = new DatabaseSync(FORGE, { readOnly: true });
 
 for (const nom of process.argv.slice(2)) {
-  const r = forge.prepare('SELECT nom, carte, script FROM forge WHERE nom = ?').get(norm(nom));
+  const r0 = forge.prepare('SELECT nom, carte, script FROM forge WHERE nom = ?').get(norm(nom));
+  // Cartes scindées : Forge range les DEUX moitiés sous le nom de la première (« Wear » contient déjà Tear)
+  const r = r0 || (String(nom).includes(' // ') ? forge.prepare('SELECT nom, carte, script FROM forge WHERE nom = ?').get(norm(String(nom).split(' // ')[0])) : undefined);
   if (!r) { console.log(nom, '→ script absent du corpus Forge'); continue; }
   const cle = base.prepare('SELECT key FROM cartebase_nom WHERE nom = ?').get(norm(r.carte))
     || base.prepare('SELECT key FROM cartebase_nom WHERE nom = ?').get(norm(String(r.carte).split(' // ')[0]));
