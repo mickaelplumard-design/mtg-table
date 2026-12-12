@@ -788,7 +788,33 @@
     const hiddenHTML = masquees.length
       ? `<li class="muted"><span class="grow">${masquees.length} salle${masquees.length > 1 ? 's' : ''} masquée${masquees.length > 1 ? 's' : ''} sur cet appareil</span><button class="small ghost" type="button" data-rshowall>Tout réafficher</button></li>`
       : '';
-    if (rl) rl.innerHTML = hereHTML + othersHTML + mineHTML + hiddenHTML || '<li class="muted">Aucune salle ouverte.</li>';
+    const html = hereHTML + othersHTML + mineHTML + hiddenHTML || '<li class="muted">Aucune salle ouverte.</li>';
+    // On ne redessine que si le contenu change : une annonce reçue entre les deux appuis d'une poubelle
+    // reconstruisait la liste et effaçait le ✓ armé, la suppression ne partait jamais.
+    if (rl && rl.dataset.html !== html) { rl.innerHTML = html; rl.dataset.html = html; appliquerArmes(rl); }
+  }
+  // Codes dont la poubelle est armée (✓) : conservés hors du HTML pour survivre à un redessin
+  const armes = new Map();
+  function armer(b, code) {
+    armes.set(code, Date.now());
+    b.dataset.arm = String(Date.now()); b.textContent = '✓'; b.classList.add('armed');
+    b.title = `Appuie encore pour supprimer ${code}`;
+    setTimeout(() => {
+      if (armes.get(code) === undefined) return;
+      if (Date.now() - (armes.get(code) || 0) < 4500) return;
+      armes.delete(code);
+      if (b.isConnected) { b.textContent = '🗑'; b.classList.remove('armed'); delete b.dataset.arm; b.title = 'Supprimer cette salle de la liste'; }
+    }, 5000);
+  }
+  function appliquerArmes(rl) {
+    const now = Date.now();
+    for (const [code, t] of [...armes]) {
+      if (now - t > 5000) { armes.delete(code); continue; }
+      const b = rl.querySelector(`[data-rdelroom="${code}"],[data-rdel="${code}"]`);
+      if (!b) continue;
+      b.dataset.arm = String(t); b.textContent = '✓'; b.classList.add('armed');
+      b.title = `Appuie encore pour supprimer ${code}`;
+    }
   }
   let roomsBusy = false;
   // « Actualiser » : la liste se redessine tout de suite avec ce qu'on a, puis le réseau complète
@@ -823,13 +849,17 @@
       // Supprimer une salle de la liste : même convention que la poubelle des parties sauvegardées (deux appuis)
       const code = dr.dataset.rdelroom;
       if (dr.dataset.arm && Date.now() - Number(dr.dataset.arm) < 5000) {
+        armes.delete(code);
         MT.Net.closeRoom(code); // on l'annonce fermée pour tout le monde
         const r0 = (lastRooms || []).find((x) => String(x.code || '').toUpperCase() === String(code).toUpperCase());
         const gone = LS.get('mt.gone', {});
         gone[code] = { at: Date.now(), sig: r0 ? roomSig(r0) : '' }; LS.set('mt.gone', gone);
         toast(`${code} masquée. Dès qu'une partie y démarre, elle réapparaît.`);
         refreshRooms();
-      } else { dr.dataset.arm = String(Date.now()); dr.textContent = '✓'; }
+      } else {
+        armer(dr, code);
+        toast(`Supprimer ${code} ? Appuie encore sur ✓ (5 s).`);
+      }
       return;
     }
     if (rs) {
@@ -850,19 +880,13 @@
       // Deux appuis dans le bouton : la poubelle devient ✓ (pas de boîte de dialogue native)
       const code = del.dataset.rdel;
       if (del.dataset.arm && Date.now() - Number(del.dataset.arm) < 5000) {
+        armes.delete(code);
         MT.Net.forgetSave(code);
         const gone = LS.get('mt.gone', {}); gone[code] = { at: Date.now(), sig: '' }; LS.set('mt.gone', gone); refreshRooms();
       } else {
-        del.dataset.arm = String(Date.now());
-        del.textContent = '✓';
+        armer(del, code);
         del.title = `Appuie encore pour supprimer définitivement ${code}`;
-        del.classList.add('armed');
         toast(`Supprimer ${code} ? Appuie encore sur ✓ (5 s).`);
-        setTimeout(() => {
-          if (del.isConnected && del.dataset.arm) {
-            delete del.dataset.arm; del.textContent = '🗑'; del.title = 'Supprimer cette partie sauvegardée'; del.classList.remove('armed');
-          }
-        }, 5000);
       }
       return;
     }
