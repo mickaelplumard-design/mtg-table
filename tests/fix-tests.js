@@ -9830,5 +9830,46 @@ t('Echoes of Eternity : son propre déclencheur n’est pas doublé (« another 
   return copies === 1 ? true : 'copies du sort : ' + copies + ' (1 attendue)';
 });
 
+// Goblin Welder : « Choose target artifact a player controls and target artifact card in that player's
+// graveyard. If both targets are still legal as this ability resolves, that player simultaneously
+// sacrifices the artifact and returns the artifact card to the battlefield. » (deux cibles ordonnées,
+// une sur le champ de bataille et une au cimetière du même joueur).
+t('Goblin Welder : sacrifie l’artefact et remet la carte du cimetière sur le champ de bataille', () => {
+  const s = H.game(db);
+  const wel = H.add(s, 'A', k('Goblin Welder'), 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const dead = H.add(s, 'A', k('Ichor Wellspring'), 'graveyard');
+  H.act(s, 'A', { type: 'activate', id: wel, idx: 0 });
+  const it = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === wel);
+  if (!it) return 'la capacité n’est pas sur la pile';
+  if (it.nT !== 2) return 'nT = ' + it.nT + ' (2 cibles attendues)';
+  const c0 = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.id);
+  if (!c0.includes(ring)) return '1re passe : l’artefact du champ manque (' + JSON.stringify(c0.length) + ' cibles)';
+  if (c0.includes(dead)) return '1re passe : la carte du cimetière ne doit pas être proposée d’abord';
+  const c1 = MT.Rules.tgtCands(s, 'A', it.sid, 1).map((x) => x.id);
+  if (!c1.includes(dead)) return '2e passe : la carte du cimetière manque (' + JSON.stringify(c1.length) + ' cibles)';
+  if (c1.includes(ring)) return '2e passe : l’artefact du champ ne doit plus être proposé';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ring }, { id: dead }] });
+  H.resolve(s);
+  const bf = () => s.players.A.zones.battlefield.map((id) => s.cards[id]);
+  if (bf().some((c) => c.id === ring)) return 'l’artefact n’a pas été sacrifié';
+  if (!bf().some((c) => c.id === dead)) return 'la carte du cimetière n’est pas revenue sur le champ';
+  return s.players.A.zones.graveyard.includes(ring) ? true : 'l’artefact n’est pas au cimetière';
+});
+t('Goblin Welder : deux cibles de joueurs différents → rien ne se passe', () => {
+  const s = H.game(db);
+  const wel = H.add(s, 'A', k('Goblin Welder'), 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Ichor Wellspring'), 'graveyard');
+  H.act(s, 'A', { type: 'activate', id: wel, idx: 0 });
+  const it = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === wel);
+  if (!it) return 'la capacité n’est pas sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ring }, { id: theirs }] });
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(ring)) return 'l’artefact a été sacrifié à tort';
+  if (s.players.B.zones.battlefield.includes(theirs)) return 'la carte de l’adversaire est revenue à tort';
+  return s.players.B.zones.graveyard.includes(theirs) ? true : 'la carte adverse a quitté son cimetière';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -2811,6 +2811,9 @@
     let vtg = null;
     try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; } catch (e) { vtg = null; }
     const moveFromFirst = /^(?:move a counter from target permanent you control|d[ée]place (?:un|une) marqueur (?:d'un|du) permanent cibl[ée] que tu contr[oô]les)/i.test(String(txt));
+    // « cible un artefact qu'un joueur contrôle ET une carte d'artefact dans le cimetière de ce joueur »
+    // (Goblin Welder) : deux passes ordonnées — le permanent d'abord, la carte du cimetière ensuite.
+    const artPair = /\btarget artifact\b[^.]*\band target artifact card in (?:that|a) player['’]s graveyard/i.test(String(txt));
     const ok = (x) => {
       if (vtg && !(moveFromFirst && nPicked > 0)) { // 2e cible de « déplace un marqueur » : « un second permanent ciblé », sans restriction de contrôle
         const oo = x.pid ? { pid: x.pid } : { card: s.cards[x.id] };
@@ -2840,9 +2843,10 @@
     const alsoPlayer = !wantsSpell || /\b(?:or|and)\b[^.]*\bplayer\b/i.test(txt);
     if (alsoPlayer) for (const q of living(s)) if (ok({ pid: q })) out.push({ pid: q });
     if (alsoPerm) {
-      for (const c of bfCards(s)) if (c.id !== it.cardId && ok({ id: c.id })) out.push({ id: c.id });
+      // Goblin Welder : 1re cible = l'artefact sur le champ, 2e = la carte du cimetière (jamais l'inverse)
+      if (!(artPair && nPicked > 0)) for (const c of bfCards(s)) if (c.id !== it.cardId && ok({ id: c.id })) out.push({ id: c.id });
       // « target creature card in a graveyard » (Necromancy, Mortuary Mire) : les cartes du cimetière sont des cibles
-      if (/\bgraveyards?\b/i.test(txt)) for (const q of living(s)) for (const id of (s.players[q].zones.graveyard || [])) {
+      if (/\bgraveyards?\b/i.test(txt) && !(artPair && nPicked === 0)) for (const q of living(s)) for (const id of (s.players[q].zones.graveyard || [])) {
         const cc2 = s.cards[id]; if (cc2 && cc2.id !== it.cardId && ok({ id })) out.push({ id });
       }
     }
@@ -2858,7 +2862,13 @@
     }
     return out;
   }
-  const countTargets = (text) => (String(text).replace(/\btarget\b[^.]*?\bcards?\b[^.]*?\bgraveyards?\b/gi, '').match(/\btarget\b/gi) || []).length;
+  // Nombre de cibles d'un texte. « target … card in a graveyard » ne compte pas comme une seconde cible
+  // (Mortuary Mire), SAUF s'il est introduit par « and target » : là c'est bien une paire (Goblin Welder).
+  const countTargets = (text) => {
+    const t = String(text);
+    if (/\btarget\b[^.;]*\band\s+target\b[^.;]*\bgraveyards?\b/i.test(t)) return (t.match(/\btarget\b/gi) || []).length;
+    return (t.replace(/\btarget\b[^.]*?\bcards?\b[^.]*?\bgraveyards?\b/gi, '').match(/\btarget\b/gi) || []).length;
+  };
   function spellCost(s, c) { return String(info(s.db, c).cost || '').split('//')[0].trim(); }
 
   // Cartes doubles (« Dusk // Dawn ») : quelle moitié ? Aftermath : 1re moitié depuis la main, 2e depuis le cimetière.
@@ -6207,6 +6217,27 @@
           if (/\bCave\b/.test(info(s.db, z2).type || '')) { gainLife(s, ctrl0, +spm[1]); L(s, ctrl0, `🕳 Le terrain posé est une caverne : ${pn(s, ctrl0)} gagne ${+spm[1]} points de vie.`); } };
         if (lands0.length === 1) put0(lands0[0].id);
         else if (lands0.length > 1) askPick(s, ctrl0, 'Quel terrain poser ?', (c2) => isType(s.db, c2, 'Land'), put0, 'hand');
+        return;
+      } }
+    // Goblin Welder : « Choose target artifact a player controls and target artifact card in that player's
+    // graveyard. If both targets are still legal as this ability resolves, that player simultaneously
+    // sacrifices the artifact and returns the artifact card to the battlefield. » — traité EN BLOC : le
+    // découpage en clauses coupe à « and target » et les deux moitiés ne veulent rien dire séparément.
+    { const gw = String(text || '').trim().match(/^choose target artifact a player controls and target artifact card in that player['’]s graveyard\b/i);
+      if (gw) {
+        const list = (it.targets || []).map((t) => t && t.id && s.cards[t.id]).filter(Boolean);
+        const a = list.find((c) => zoneOf(s, c.id) === 'battlefield');  // l'artefact ciblé…
+        const g = list.find((c) => zoneOf(s, c.id) === 'graveyard');    // … et la carte du cimetière
+        if (!it.dry && a && g) {
+          const who = a.ctrl; // « that player » = le contrôleur de l'artefact ciblé
+          if (g.owner !== who) L(s, it.ctrl, `§0 : les deux cibles doivent concerner le même joueur — rien ne se passe.`, [it.key], 'warn');
+          else {
+            St().moveCard(s, who, a.id, { zone: 'graveyard' }, true); // simultanément : le sacrifice…
+            fire(s, 'F:Sacrificed', { pid: who, card: a });
+            St().moveCard(s, who, g.id, { zone: 'battlefield', pid: who }, true); // … et le retour
+            L(s, it.ctrl, `§0 : ${pn(s, who)} sacrifie §1 et remet §2 sur le champ de bataille.`, [it.key, a.key, g.key]);
+          }
+        }
         return;
       } }
     // Aura de mana (Utopia Sprawl) : « its controller adds an additional one mana of the chosen color » — le mana
