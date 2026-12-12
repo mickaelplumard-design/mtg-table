@@ -345,7 +345,7 @@
 
   // ---------- Accueil ----------
   const nameInput = $('#nameInput');
-  nameInput.value = LS.get('mt.name', '');
+  nameInput.value = majPseudo(LS.get('mt.name', ''));
   // Pseudo déjà connu ici : on rafraîchit la fiche serveur (et le cookie) sans rien demander.
   // Le cas « aucun pseudo en local » est traité plus bas, avec la fiche du cookie.
   if (MT.Srv && nameInput.value) MT.Srv.garderProfil(nameInput.value, LS.get('mt.accent', '') || '');
@@ -403,8 +403,9 @@
   }
   { const hc = $('#homeColors'); if (hc) hc.onclick = (e) => {
       const b = e.target.closest('[data-hcol]'); if (!b) return;
-      const nm = (($('#nameInput') || {}).value || '').trim();
+      const nm = majPseudo((($('#nameInput') || {}).value || '').trim());
       if (nm.length < 2) { toast('Écris ton pseudo d’abord.'); return; }
+      if ($('#nameInput')) $('#nameInput').value = nm;
       LS.set('mt.name', nm); rememberColor(nm, b.dataset.hcol); refreshHomeColors();
       // Cookie de connexion : la couleur choisie suit le joueur d'un appareil à l'autre
       if (MT.Srv) MT.Srv.garderProfil(nm, b.dataset.hcol);
@@ -483,10 +484,14 @@
       if (marque() || lien || !accueilVoulu) lancer();
     }).catch(() => { /* hors ligne */ });
   })();
+  // Première lettre du pseudo forcée en majuscule : le pseudo est la clé des decks, des stats et du profil
+  function majPseudo(n) { const t = String(n == null ? '' : n).trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
   // Le pseudo est enregistré dès qu'il est saisi (et validé) : les decks, les stats et l'édition s'y rattachent
   function saveName(quiet) {
-    const n = nameInput.value.trim();
-    if (n.length < 2) { if (!quiet) { $('#homeStatus').textContent = 'Choisis un pseudo d’au moins 2 caractères.'; $('#homeStatus').className = 'status warn'; } return false; }
+    const brut = nameInput.value.trim();
+    if (brut.length < 2) { if (!quiet) { $('#homeStatus').textContent = 'Choisis un pseudo d’au moins 2 caractères.'; $('#homeStatus').className = 'status warn'; } return false; }
+    const n = majPseudo(brut);
+    if (nameInput.value !== n) nameInput.value = n; // on remet la majuscule dans le champ, tout de suite visible
     const old = LS.get('mt.name', '');
     LS.set('mt.name', n);
     const hs = $('#homeStatus'); if (hs) { hs.textContent = `Pseudo enregistré : ${pubN(n)} ✓`; hs.className = 'status ok'; }
@@ -504,9 +509,10 @@
     e.preventDefault(); enterRoomScreen();
   });
   function getName() {
-    const n = nameInput.value.trim();
+    const n = majPseudo(nameInput.value);
     if (!n) { $('#homeStatus').textContent = 'Choisis d’abord un pseudo.'; $('#homeStatus').className = 'status warn'; nameInput.focus(); return null; }
     if (n.length < 2) { $('#homeStatus').textContent = 'Choisis un pseudo d’au moins 2 caractères.'; $('#homeStatus').className = 'status warn'; nameInput.focus(); return null; }
+    if (nameInput.value !== n) nameInput.value = n;
     LS.set('mt.name', n); return pubN(n);
   }
   // « (admin) » reste dans le pseudo enregistré (droits d'édition) mais n'est jamais montré aux autres
@@ -654,8 +660,16 @@
         return pubKey(n) === meKey || pubKey(n.replace(/\s*\([^)]*\)\s*$/, '')) === meKey;
       });
       const cols = {}; st.order.forEach((q) => { const p = st.players[q]; if (p && p.name) cols[p.name] = p.color || ''; });
+      // Une partie commencée affiche les pastilles de commandant, comme les salles en ligne :
+      // on les relit dans l'état sauvegardé (clé du commandant → illustration connue du site).
+      const plSave = st.order.map((q) => {
+        const p = st.players[q] || {};
+        const k = (p.deck && p.deck.cmds && (p.deck.cmds[0] || {}).key) || '';
+        return { n: p.name, c: '', i: ((DB || {})[k] || {}).img || '', k, col: p.color || '' };
+      }).filter((x) => x.n);
+      const who = paused && plSave.length ? plTxtGame({ pl: plSave, host, players: names }) : plTxt(names, host, cols);
       return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="muted">${where}</span>
-        <span class="muted">· ${plTxt(names, host, cols)} · ${ago(g.t)}</span></span>
+        <span class="muted">· ${who} · ${ago(g.t)}</span></span>
         <button class="small primary" data-rresume="${esc(g.code)}">${cannotPlay ? 'Spectateur' : (paused ? 'Reprendre' : 'Rejoindre')}</button>
         <button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button></li>`;
     }).join('');
