@@ -10119,5 +10119,52 @@ t('fgWhy : une capacité activée à coût tapXType<1/…> reste automatisée (K
   return sc && sc.abil.length ? true : 'script Forge introuvable (le test ne prouverait rien)';
 });
 
+// 581. Terastodon : « you may destroy up to three target noncreature permanents. For each permanent put into a
+// graveyard this way, its controller creates a 3/3 green Elephant creature token. » — la fenêtre doit proposer
+// TROIS cibles (« up to three target » comptait pour une seule), n'offrir que des permanents non-créature, et
+// le jeton va au contrôleur du permanent détruit (retenu avant la destruction, pas au propriétaire).
+t('Terastodon : jusqu’à trois permanents non-créature détruits, un éléphant 3/3 à chaque contrôleur', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 60, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  const ring = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const forest = H.add(s, 'B', k('Forest'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); // créature : jamais proposée
+  const ter = H.add(s, 'A', k('Terastodon'), 'hand');
+  MT.State._.moveCard(s, 'A', ter, { zone: 'battlefield', pid: 'A' }, true);
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'aucun déclencheur sur la pile';
+  if (it.nT !== 3) return 'nombre de cibles proposé : ' + it.nT + ' (3 attendu, « up to three target »)';
+  const cands = (MT.Rules.tgtCands(s, 'A', it.sid, 0) || []).map((x) => x.id);
+  if (!cands.includes(ring) || !cands.includes(forest)) return 'les permanents non-créature ne sont pas proposés';
+  if (cands.includes(bear)) return 'une créature est proposée alors que le texte dit « noncreature »';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ring }, { id: forest }] });
+  H.yes = true; H.resolve(s);
+  if (H.zone(s, ring) !== 'graveyard' || H.zone(s, forest) !== 'graveyard') return 'les permanents visés ne sont pas au cimetière';
+  if (H.zone(s, bear) !== 'battlefield') return 'la créature témoin a été détruite';
+  const tok = s.players.B.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+  if (tok.length !== 2) return 'jetons créés : ' + tok.length + ' (2 attendus, un par permanent détruit)';
+  const d = s.db[tok[0].key];
+  if (!d || String(d.power) !== '3' || String(d.toughness) !== '3' || !/Elephant/i.test(d.type || '')) return 'jeton incorrect : ' + JSON.stringify(d && d.type);
+  return tok[0].ctrl === 'B' ? true : 'les jetons ne vont pas au contrôleur du permanent détruit';
+});
+
+// … et le refus (« you may ») ne détruit rien et ne crée aucun jeton : les deux lignes restent sans ✋.
+t('Terastodon : refuser le « you may » ne détruit rien et ne crée pas d’éléphant', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 60, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  const ring = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const ter = H.add(s, 'A', k('Terastodon'), 'hand');
+  MT.State._.moveCard(s, 'A', ter, { zone: 'battlefield', pid: 'A' }, true);
+  const it = s.stack[s.stack.length - 1];
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ring }] });
+  H.yes = false; H.resolve(s); H.yes = true;
+  if (H.zone(s, ring) !== 'battlefield') return 'le permanent a été détruit malgré le refus';
+  const tok = s.players.B.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+  if (tok.length) return 'jeton créé malgré le refus (' + tok.length + ')';
+  const cov = MT.Rules.coverage(db, k('Terastodon'));
+  const man = (cov.manual || []).filter((x) => /destroy up to three|put into a graveyard this way/i.test(x));
+  return man.length ? 'ligne encore à faire à la main : ' + JSON.stringify(man) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -2889,7 +2889,13 @@
   const countTargets = (text) => {
     const t = String(text);
     if (/\btarget\b[^.;]*\band\s+target\b[^.;]*\bgraveyards?\b/i.test(t)) return (t.match(/\btarget\b/gi) || []).length;
-    return (t.replace(/\btarget\b[^.]*?\bcards?\b[^.]*?\bgraveyards?\b/gi, '').match(/\btarget\b/gi) || []).length;
+    const tt = t.replace(/\btarget\b[^.]*?\bcards?\b[^.]*?\bgraveyards?\b/gi, '');
+    // « destroy up to three target … » : trois cibles possibles, pas une (Terastodon et toute la famille « up to »)
+    const WN = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+    let n = 0, mm;
+    const re = /(up to (one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:additional )?)?\btarget\b/gi;
+    while ((mm = re.exec(tt))) n += mm[1] ? (WN[(mm[2] || '').toLowerCase()] || Math.max(1, +mm[2] || 1)) : 1;
+    return n;
   };
   function spellCost(s, c) { return String(info(s.db, c).cost || '').split('//')[0].trim(); }
 
@@ -8635,6 +8641,25 @@
         for (const t of (it.targets || [])) { if (k >= n) break; const c = t.id && s.cards[t.id];
           if (c && zoneOf(s, c.id) === 'battlefield' && !/Land/i.test(info(s.db, c).type || '')) { destroy(s, c.id, ctrl); k++; } }
         L(s, ctrl, `${k} permanent(s) non-terrain détruit(s).`, []);
+      }],
+      // Terastodon : « destroy up to three target noncreature permanents » — les contrôleurs sont retenus
+      // AVANT la destruction (après, la carte est au cimetière et `ctrl` revient au propriétaire).
+      [/^destroy up to (NW) target noncreature permanents?\.?$/, (m) => {
+        const n = N(m[1], it); const gone = [];
+        for (const t of (it.targets || [])) {
+          if (gone.length >= n) break;
+          const c = t.id && s.cards[t.id];
+          if (c && zoneOf(s, c.id) === 'battlefield' && !isType(s.db, c, 'Creature')) { gone.push({ id: c.id, ctrl: c.ctrl, key: c.key }); destroy(s, c.id, ctrl); }
+        }
+        it.destroyed = gone; // « for each permanent put into a graveyard this way »
+        if (gone.length) L(s, ctrl, `${gone.length} permanent(s) non-créature détruit(s) : ${gone.map((_, j) => '§' + j).join(', ')}.`, gone.map((g) => g.key));
+        else L(s, ctrl, 'Aucun permanent non-créature détruit.', []);
+      }],
+      // « for each permanent put into a graveyard this way, its controller creates a 3/3 green Elephant token »
+      [/^for each permanent put into a graveyard this way, its controller creates? NW (\d+)\/(\d+) ([a-z][a-z' -]*?) creature tokens?$/i, (m) => {
+        const list = (it.destroyed || []).filter((d) => { const c = s.cards[d.id]; return c && zoneOf(s, c.id) === 'graveyard'; });
+        const desc = String(m[4] || '').trim();
+        for (const d of list) { makeTokens(s, d.ctrl, tokenData(1, +m[2], +m[3], desc, null), 1); L(s, d.ctrl, `${pn(s, d.ctrl)} crée un jeton ${m[2]}/${m[3]} ${desc} (permanent détruit par §0).`, [it.key]); }
       }],
       // Infestation de nuisibles : « create twice X 1/1 … tokens »
       [/^(?:you )?create twice x (\d+)\/(\d+) ([a-z and]+?) creature tokens?(?: with (.+?))?$/, (m) => {
