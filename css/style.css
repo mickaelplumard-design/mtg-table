@@ -2038,11 +2038,13 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 }
 /* Texte de toutes les bulles de titre aligné à gauche, y compris quand la bulle
    occupe toute la largeur d'une case (bloc d'import en portrait) */
-#room .blk-title { justify-content: flex-start; text-align: left; }
+#room .blk-title { justify-content: flex-start; text-align: left; padding-left: 10px; }
 #room #importPanel .import-head > #importBtn { text-align: left; padding-left: 10px; }
-/* Dans la grille d'import, le titre prend le même retrait que les champs (10 px)
-   pour que son texte tombe sur le même axe vertical que « Commandant » */
-#room #importPanel .import-head > h3 .blk-title { padding-left: 10px; }
+/* En portrait, le bandeau a un rembourrage de 12 px alors que les blocs sont à 16 :
+   la bulle du code est donc décalée de 4 px vers la gauche. La remettre sur l'axe. */
+@media (max-width: 800px) and (orientation: portrait) {
+  html.touch #room .room-head h2.blk-title { margin-left: 4px; }
+}
 
 /* La note « Tu n'as pas encore de deck… » prend la largeur d'une seule bulle.
    En liste à une colonne (iPhone) elle occupe donc toute la ligne, en deux colonnes
