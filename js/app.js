@@ -1366,19 +1366,22 @@
     if (isHost()) {
       if (!hc.dataset.built) {
         hc.dataset.built = '1';
-        hc.innerHTML = `<div class="fmt-row three modes">
+        hc.innerHTML = `<div class="fmt-row four modes">
             <button type="button" id="fmtDuel" class="fmt on">Duel</button>
             <button type="button" id="fmtMulti" class="fmt">Multi</button>
+            <button type="button" id="fmtModern" class="fmt soon" disabled title="Moderne : mode à définir ensemble (pas encore jouable)">🚫 Moderne</button>
             <button type="button" id="fmtTroll" class="fmt soon" disabled title="Troll à deux têtes : mode à développer ensemble (pas encore jouable)">🚫 Troll à deux têtes</button>
           </div>
-          <div class="fmt-row two">
-            <button type="button" id="life20" class="fmt">20 PV</button>
-            <button type="button" id="life40" class="fmt">40 PV</button>
-          </div>
-          <div class="fmt-row three">
-            <button type="button" id="mull0" class="fmt">0 Mulligan</button>
-            <button type="button" id="mull1" class="fmt">1 Mulligan</button>
-            <button type="button" id="mullAllBtn" class="fmt">♾️ Mulligan</button>
+          <div class="fmt-line">
+            <div class="fmt-row two">
+              <button type="button" id="life20" class="fmt">20 PV</button>
+              <button type="button" id="life40" class="fmt">40 PV</button>
+            </div>
+            <div class="fmt-row three">
+              <button type="button" id="mull0" class="fmt">0 Mulligan</button>
+              <button type="button" id="mull1" class="fmt">1 Mulligan</button>
+              <button type="button" id="mullAllBtn" class="fmt">♾️ Mulligan</button>
+            </div>
           </div>
           <select id="lifeSel" hidden><option value="20">Duel</option><option value="40">Multi</option></select>
           <input type="checkbox" id="mullFirst" hidden><input type="checkbox" id="mullAll" hidden>`;

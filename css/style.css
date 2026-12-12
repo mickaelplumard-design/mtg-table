@@ -1535,3 +1535,24 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   height: var(--bh2); min-height: var(--bh2); max-height: var(--bh2); font-size: var(--bf);
   display: inline-flex; align-items: center; justify-content: center; line-height: 1;
 }
+
+/* ---------- Pastilles de siège : 18 px, rondes, dans la bulle de 30 px ----------
+   La règle générale des boutons du salon les étirait à 30 px de haut (elles devenaient ovales
+   et dépassaient du cadre) ; elles gardent ici leur hauteur propre. */
+#room .seatpick .swatch, #room .seatpick .seatx,
+#room #soloBox button.swatch, #room #soloBox button.seatx {
+  width: 18px; height: 18px; min-height: 0; max-height: 18px; padding: 0; flex: none;
+}
+#room .seatpick { gap: 4px; padding: 0 6px; }
+#room .seatpick .swrow { gap: 4px; }
+
+/* ---------- Quatre modes de jeu ---------- */
+#hostControls .fmt-row.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#hostControls .fmt-row.four .fmt { font-size: 11.5px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- PV et Mulligan : une seule ligne dès qu'il y a la place (ordinateur, iPhone paysage) ---------- */
+#hostControls .fmt-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 6px; }
+#hostControls .fmt-line .fmt-row { margin: 0; width: auto; }
+#hostControls .fmt-line .fmt-row.two { grid-template-columns: repeat(2, minmax(0, auto)); flex: 0 0 auto; }
+#hostControls .fmt-line .fmt-row.three { flex: 1 1 auto; min-width: 0; }
+@media (min-width: 520px) { #hostControls .fmt-line { flex-wrap: nowrap; } }
