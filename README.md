@@ -18,11 +18,17 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 514 cartes automatisées sur 34 480** (82,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 515 cartes automatisées sur 34 480** (82,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 875 cartes automatisées sur 11 368** soit **86,9 %**, et **95,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 486 cartes bloquées, 7 sans fiche.
+  **9 876 cartes automatisées sur 11 368** soit **86,9 %**, et **95,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 485 cartes bloquées, 7 sans fiche.
+- **« destroy up to three target noncreature permanents »** (Terastodon) : la fenêtre de cibles propose désormais
+  **trois** cibles et non une seule — le compteur de cibles lit la formule « up to N target » (trois, six, etc.),
+  et chaque cible reste filtrée par la phrase (« noncreature » écarte les créatures). La phrase suivante,
+  « for each permanent put into a graveyard this way, its controller creates a 3/3 green Elephant token », est
+  résolue avec les contrôleurs **retenus avant** la destruction : l'éléphant va au contrôleur du permanent
+  détruit (l'adversaire, pas le lanceur), un par permanent, et rien du tout si le « you may » est refusé.
 - **Regarder la carte du dessus, terrain facultatif** : « regarde la carte du dessus ; si c'est un terrain, tu peux
   la mettre sur le champ de bataille **engagée**, sinon elle va dans ta main / reste dessus / part en exil »
   (Explorer's Scope, Fecund Greenshell, Browse) — `DB$ Dig` accepte désormais `Tapped`, `Optional` et le
