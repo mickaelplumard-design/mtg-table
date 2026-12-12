@@ -2873,7 +2873,14 @@
     // Cible décrite par le script Forge : on filtre avec SON ValidTgts (précis et indépendant de la
     // langue du texte — une base en français faisait échouer targetLegal et la fenêtre restait vide).
     let vtg = null, ttype = '', tvt = null;
-    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; } catch (e) { vtg = null; }
+    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null;
+      // Chaque nœud de la chaîne peut décrire SA cible : « target artifact you control becomes a copy of another
+      // target artifact or creature you control » (Saheeli) — la 2ᵉ passe filtrée sur le ValidTgts du 1ᵉʳ nœud
+      // excluait les créatures qui ne sont pas des artefacts. On suit les SubAbility pour trouver le nœud de la cible n° nPicked.
+      if (nPicked > 0) { let nd = nd0, seen = 0, guard = 0;
+        while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : 1; if (nPicked < seen + mx) break; seen += mx; }
+          nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; }
+        if (nd && nd.ValidTgts) vtg = nd.ValidTgts; } } catch (e) { vtg = null; }
     // « TargetType$ Spell,Activated,Triggered » (Spellskite, Emissary of Grudges) : la cible est un SORT ou une
     // CAPACITÉ sur la pile — jamais un permanent ni un joueur, quels que soient les mots du texte.
     const ttP = ttype.split(/[.+]/)[0].split(',').map((x) => x.trim()).filter(Boolean);
@@ -4875,7 +4882,7 @@
         const tp = fgDelT(p); if (!tp.Execute || !fgTOk(sc, tp)) return 'différé ' + tp.Mode;
         if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'différé: ' + w;
       }
-      if (api === 'Clone' && ((p.CloneTarget && p.CloneTarget !== 'Self') || (p.Duration && p.Duration !== 'UntilEndOfTurn') || p.TgtZone || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
+      if (api === 'Clone' && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && p.Duration !== 'UntilEndOfTurn') || p.TgtZone || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
         // « except it has this ability » : on ne garde la capacité que d'une capacité ACTIVÉE ciblée (Thespian's Stage, Mizzium Transreliquat).
         // Un déclencheur copié (Artisan of Forms, Cryptoplasm…) n'est pas rejoué par la copie : on le laisse « à la main ».
         || (p.GainThisAbility && (!/^A#/.test(ref) || !p.ValidTgts)))) return 'clone';
@@ -5768,6 +5775,18 @@
           break;
         }
         case 'Clone': { // « CARDNAME becomes a copy of target … (until end of turn) »
+          if (p.CloneTarget === 'ParentTarget') { // « target artifact you control becomes a copy of another target … » (Saheeli)
+            const rec = ((ctx.prevLast || []).map((t) => cardOf(t.id)).filter(Boolean)[0]) || null;
+            const model = (tg.map((t) => cardOf(t.id)).filter(Boolean)[0]) || null;
+            if (!onBf(rec) || !model) break;
+            rec.copyOf = model.copyOf || model.key; rec.cloneEot = p.Duration === 'UntilEndOfTurn';
+            // « except it's an artifact in addition to its other types » : le type s'ajoute à celui de la copie
+            rec.copyTypes = p.AddTypes ? String(p.AddTypes).split(' & ').map((x) => x.trim()).filter(Boolean).join(' ') : null;
+            const tfr = { Artifact: 'artefact', Creature: 'créature', Enchantment: 'enchantement', Land: 'terrain', Instant: 'éphémère', Sorcery: 'rituel', Planeswalker: 'planeswalker', Battle: 'bataille', Vehicle: 'véhicule' };
+            const plusTypes = rec.copyTypes ? ' (' + rec.copyTypes.split(' ').map((x) => tfr[x] || x.toLowerCase()).join(' et ') + ' en plus)' : '';
+            L(s, ctrl, `§0 devient une copie de §1${rec.cloneEot ? " jusqu'à la fin du tour" : ''}${plusTypes}.`, [rec.key, rec.copyOf]);
+            break;
+          }
           const me2 = cardOf(me.id); const from = cards()[0]; if (!onBf(me2)) break;
           if (!from && p.ValidTgts) { // aucune cible choisie : c'est au joueur de désigner la créature à copier
             const okf = (c) => !!c && c.id !== me2.id && fgValid(s, Object.assign({}, me, { ctrl }), p.ValidTgts, { card: c });
@@ -12941,7 +12960,7 @@
       L(s, pen.ctrl, `§0 n'a pas été lancée ce tour-ci : la capacité a infligé ${pen.dmg} blessure(s) à chaque adversaire.`, [pen.ctxKey], 'sys');
     }
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !(x.eot || (x.next && s.turn.pid === x.by && s.turn.n > x.n))); if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
-    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.saddled = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
+    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.saddled = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
     for (const q of s.order) if (s.players[q]) { s.players[q].prevShield = 0; s.players[q].srcShields = []; }
     s.combat = null;
     newTurn(s);
@@ -13560,8 +13579,17 @@
           return true;
         }
         delete it.retarget;
-        const list = (a.targets || []).slice(0, 10).filter((x) => {
-          if (!a.manual && !(it.mutT && x.id === it.mutT) && (x.id || x.pid) && !targetLegal(s, it.tText || it.text, x, pid)) {
+        // ValidTgts du nœud Forge qui décrit CHAQUE cible (Saheeli : la 2ᵉ est « un autre artefact ou créature »,
+        // que targetLegal refuse parce que le texte parle d'abord d'un artefact). On l'ajoute en secours de
+        // targetLegal quand le filtre du 2ᵉ nœud diffère de celui du 1ᵉʳ — jamais à sa place.
+        let fvt = [];
+        try { const fe0 = fgEntry(s, it); let nd = fe0 && fgNode(fe0.sc, fe0.ref), seen = 0, guard = 0;
+          while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : 1; for (let j = seen; j < seen + mx; j++) fvt[j] = nd.ValidTgts; seen += mx; }
+            nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; } } catch (e) { fvt = []; }
+        const list = (a.targets || []).slice(0, 10).filter((x, ki) => {
+          const vk = ki > 0 && fvt[ki] && fvt[ki] !== fvt[0] ? fvt[ki] : null;
+          const legalFg = vk && s.cards[x.id] && fgValid(s, s.cards[it.srcId] || s.cards[it.cardId] || null, vk, { card: s.cards[x.id], tp: it.ctxPid });
+          if (!a.manual && !legalFg && !(it.mutT && x.id === it.mutT) && (x.id || x.pid) && !targetLegal(s, it.tText || it.text, x, pid)) {
             if (x.pid) warn(s, pid, `${pn(s, x.pid)} n'est pas une cible légale pour §0.`, [it.key]);
             else if (s.cards[x.id]) warn(s, pid, `§0 n'est pas une cible légale pour §1.`, [s.cards[x.id].key, it.key]);
             return false;

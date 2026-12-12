@@ -10592,5 +10592,61 @@ t('Mindbreak Trap : coût alternatif {0} seulement après 3 sorts adverses', () 
   return chk.ok && chk.way && chk.way.hAlt && chk.way.hAlt.cost === '{0}' ? true : 'castCheck = ' + JSON.stringify({ ok: chk.ok, why: chk.why });
 });
 
+// 600. Saheeli, Sublime Artificer : « −2 : un artefact que tu contrôles devient une copie d'un autre artefact
+// ou créature que tu contrôles, et c'est un artefact en plus de ses autres types »
+t('Saheeli, Sublime Artificer : un artefact copie une créature (artefact en plus)', () => {
+  const s = H.game(db);
+  const sah = H.add(s, 'A', k('Saheeli, Sublime Artificer'), 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[sah].counters = { 'loyauté': 5 };
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: sah, idx: 0 });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || it.kind !== 'ability') return 'la capacité n’est pas sur la pile';
+  // 2 cibles distinctes : l'artefact à transformer, puis la créature à copier (2ᵉ passe : le filtre du 2ᵉ nœud)
+  const c1 = MT.Rules.tgtCands(s, 'A', it.sid, 1) || [];
+  if (!c1.some((x) => x.id === bears)) return 'la créature non-artefact n’est pas proposée : ' + JSON.stringify(c1.map((x) => x.id));
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ring }, { id: bears }] });
+  if (!it.targets || it.targets.length !== 2) return 'cibles refusées : ' + H.log(s, 4).join(' | ');
+  H.resolve(s);
+  const c = s.cards[ring];
+  if (c.copyOf !== s.cards[bears].key) return 'copyOf = ' + c.copyOf;
+  if (!c.cloneEot) return 'la copie n’est pas limitée à la fin du tour';
+  const ty = MT.Rules.info(db, c).type;
+  if (!/\bCreature\b/.test(ty) || !/\bArtifact\b/.test(ty)) return 'type = ' + ty;
+  const p = MT.Rules.pt(s, c);
+  if (p.p !== 2 || p.t !== 2) return 'force/endurance = ' + JSON.stringify(p);
+  if (s.cards[sah].counters['loyauté'] !== 3) return 'loyauté = ' + s.cards[sah].counters['loyauté'];
+  return true;
+});
+
+// 601. Saheeli : la copie revient à son identité à la fin du tour (706.9c)
+t('Saheeli : la copie redevient Sol Ring à la fin du tour', () => {
+  const s = H.game(db);
+  const sah = H.add(s, 'A', k('Saheeli, Sublime Artificer'), 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[sah].counters = { 'loyauté': 5 };
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: sah, idx: 0 });
+  const it = s.stack[s.stack.length - 1];
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ring }, { id: bears }] });
+  H.resolve(s);
+  if (s.cards[ring].copyOf !== s.cards[bears].key) return 'la copie n’a pas eu lieu';
+  H.nextTurn(s); H.nextTurn(s);
+  const c = s.cards[ring];
+  if (c.copyOf) return 'copyOf = ' + c.copyOf + ' après le tour';
+  if (c.copyTypes) return 'copyTypes = ' + c.copyTypes + ' après le tour';
+  return /\bArtifact\b/.test(MT.Rules.info(db, c).type) && !/\bCreature\b/.test(MT.Rules.info(db, c).type) ? true : 'type = ' + MT.Rules.info(db, c).type;
+});
+
+// 602. Saheeli, Sublime Artificer : la couverture ne signale plus la carte (Clone CloneTarget$ ParentTarget)
+t('Saheeli, Sublime Artificer : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Saheeli, Sublime Artificer'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
