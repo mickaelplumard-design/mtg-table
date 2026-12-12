@@ -895,6 +895,8 @@
     });
   } catch (e) { /* pas de flux */ }
   roomsTimer = setInterval(refreshRooms, 90000);
+  // L'identité serveur vient d'être enregistrée : la liste des parties du joueur est enfin lisible
+  if (MT.Srv && MT.Srv.quandProfil) MT.Srv.quandProfil(() => { if (typeof refreshRooms === 'function' && !$('#room').hidden) refreshRooms(); });
   $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBtn').click(); });
 
   // Jetons créés par le moteur : l'hôte va chercher leur illustration sur Scryfall.

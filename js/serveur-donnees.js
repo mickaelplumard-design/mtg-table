@@ -101,9 +101,18 @@
     const j = await appeler('/session');
     return j && j.name ? { name: j.name, color: j.color || '' } : null;
   }
+  // Prévient l'interface quand l'identité serveur vient d'être établie (le pseudo est enregistré) :
+  // avant cela, la liste des parties du joueur est vide, on la redemande donc tout de suite après.
+  let surProfil = null;
+  const quandProfil = (fn) => { surProfil = fn; };
   async function garderProfil(name, color) {
     if (!name || String(name).trim().length < 2) return null;
-    return appeler('/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, color: color || '' }) });
+    const j = await appeler('/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, color: color || '' }) });
+    if (j && j.ok) {
+      try { await charger(); } catch (e) { /* hors ligne */ }
+      if (surProfil) { try { surProfil(); } catch (e) { /* ignore */ } }
+    }
+    return j;
   }
 
   // Déconnexion : efface le cookie du serveur (la fiche est supprimée) et le pseudo local.
@@ -128,7 +137,7 @@
   }
 
   MT.Srv = {
-    sauver, oublier, charger, etats: etatsListe, liste: listeSaves, etat, pousserDecks, tirerDecks, profil, garderProfil, deconnecter,
+    sauver, oublier, charger, etats: etatsListe, liste: listeSaves, etat, quandProfil, pousserDecks, tirerDecks, profil, garderProfil, deconnecter,
     dispo: () => (absent ? 'absent' : 'ok'),
     forge,
   };
