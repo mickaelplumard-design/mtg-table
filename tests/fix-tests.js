@@ -10082,5 +10082,31 @@ t('Browse : une carte en main, les 4 autres exilées', () => {
   return s.players.A.zones.library.length === 0 ? true : 'la bibliothèque garde ' + s.players.A.zones.library.length + ' carte(s)';
 });
 
+// 580. Myr Battlesphere : « you may tap X untapped Myr you control. If you do, CARDNAME gets +X/+0 … and deals
+// X damage to the player or planeswalker it's attacking » — coût Forge `tapXType<X/Myr>` (X choisi, Count$xPaid)
+// et Defined$ `TriggeredDefender.Opponent & Valid Planeswalker.TriggeredDefender` : les deux étaient refusés.
+t('Myr Battlesphere : engage X Myr, gagne +X/+0 et inflige X blessures au joueur attaqué', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 64, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.players.B.life = 40;
+  const mb = H.add(s, 'A', k('Myr Battlesphere'), 'battlefield'); s.cards[mb].sick = false;
+  const m1 = H.add(s, 'A', k('Palladium Myr'), 'battlefield');
+  const m2 = H.add(s, 'A', k('Alloy Myr'), 'battlefield');
+  const m3 = H.add(s, 'A', k('Copper Myr'), 'battlefield');
+  const foe = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // témoin non-Myr : ne doit pas être engagé
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: mb, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.pickValue = '3';
+  H.resolve(s);
+  H.pickValue = null;
+  const tapped = [m1, m2, m3].filter((id) => s.cards[id].tapped).length;
+  if (tapped !== 3) return 'Myr engagés : ' + tapped + '/3';
+  if (s.cards[foe].tapped) return 'la créature non-Myr a été engagée (le filtre Myr n’est pas appliqué)';
+  const f = MT.Rules.pt(s, s.cards[mb]);
+  if (f.p !== 7) return 'force de Myr Battlesphere : ' + f.p + ' (4+3 attendu)';
+  if (s.players.B.life !== 37) return 'vie de B : ' + s.players.B.life + ' (37 attendu : 3 blessures)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

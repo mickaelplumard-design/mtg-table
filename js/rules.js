@@ -4345,7 +4345,7 @@
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana'],
   };
-  const FG_DEF = /^(ExiledWith|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredDefendingPlayer|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(ExiledWith|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).split('.!')).every((y) => FG_DEF.test(y.trim())
     || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
   const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore' };
@@ -4705,7 +4705,10 @@
       if (seen.has(p) || seen.size > 12) return 'r0'; seen.add(p);
       const sacCost = /^Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(p.Cost || '');
       if (sacCost && !fgKnown(sacCost[2])) return 'cout ' + api0(p); // filtre de sacrifice inconnu
-      if (p.Cost && !sacCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      // « tap X untapped Myr you control » (Myr Battlesphere) : X choisi, engagé au moment de la résolution
+      const tapXCost = /^tapXType<([^/>]+)\/([^>]+)>$/.exec(p.Cost || '');
+      if (tapXCost && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(tapXCost[2]))) return 'cout ' + api0(p);
+      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -4717,7 +4720,7 @@
       if ((api === 'ControlSpell' && !/^(Gain|Exchange)$/.test(p.Mode || '')) || (api === 'DayTime' && !/^(Day|Night|Switch)$/.test(p.Value || '')) || (api === 'GainControlVariant' && !/^(CardOwner|NextPlayerInChosenDirection)$/.test(p.ChangeController || ''))) return 'mode ' + api;
       if (p.DefinedPlayer && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True')) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
-      if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
+      if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
       if (p.TargetType && p.TargetType !== 'Spell') return 'r7';
       for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
@@ -5009,6 +5012,17 @@
             { op: 'fgSacCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, sac: sacC[2], nSac, done: 0 }, it.key);
           return;
         }
+        const tapXC = /^tapXType<X\/([^>]+)>$/.exec(p.Cost);
+        if (tapXC) { // « tap X untapped Myr you control » (Myr Battlesphere) : X choisi, Myr engagés
+          const cands = bfCards(s).filter((cc) => cc && cc.ctrl === ctrl && !cc.tapped && fgValid(s, me, tapXC[1], { card: cc }));
+          if (!cands.length) { it.x = 0; ctx.cpaid = name; continue; } // X = 0 : rien à engager, l'effet suit
+          const dscT = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
+          addPick(s, ctrl, `${St().cardName(s, me)} : engager combien de ${tapXC[1]} ? (« ${dscT} »)`,
+            Array.from({ length: cands.length + 1 }, (_, z) => String(z)),
+            { op: 'fgTapX', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, flt: tapXC[1] }, it.key,
+            cands.length + 1, Array.from({ length: cands.length + 1 }, (_, z) => (z ? 'engager ' + z + ' ' + tapXC[1] : 'aucun')));
+          return;
+        }
         const lc = /^PayLife<(\w+)>$/.exec(p.Cost); const P = s.players[ctrl]; if (!P) return;
         const desc = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140); const o0 = { op: 'fgCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti };
         if (!lc) { const cost = '{' + p.Cost + '}'; if (/^\d+$/.test(p.Cost) && planPay(s, ctrl, cost, 0, 0).ok) addAsk(s, ctrl, `${St().cardName(s, me)} : payer ${cost} ? (« ${desc} »)`, Object.assign(o0, { cost }), it.key); return; }
@@ -5072,6 +5086,10 @@
             case 'TriggeredAttackerController': add(tc ? { pid: tc.ctrl } : null); break;
             case 'TopOfLibrary': { const t0 = s.players[ctrl].zones.library[0]; add(t0 && s.cards[t0] ? { card: s.cards[t0] } : null); break; }
             case 'TriggeredDefendingPlayer': { const dq = tc && s.combat && s.combat.attackers ? s.combat.attackers[tc.id] : null; add(dq && s.players[dq] ? { pid: dq } : null); break; } // joueur attaqué par la créature déclencheuse
+            // « le joueur ou le planeswalker qu'elle attaque » (Hellrider, Myr Battlesphere, Cavalcade of Calamity) :
+            // TriggeredDefender.Opponent = le joueur attaqué (rien si c'est un planeswalker), Valid Planeswalker.TriggeredDefender = ce planeswalker
+            case 'TriggeredDefender': case 'TriggeredDefender.Opponent': { const aq = tc && s.combat && s.combat.attackers ? s.combat.attackers[tc.id] : null; const pwq = tc && s.combat && s.combat.pw ? s.combat.pw[tc.id] : null; add(aq && !pwq && s.players[aq] ? { pid: aq } : null); break; }
+            case 'Valid Planeswalker.TriggeredDefender': { const pwq2 = tc && s.combat && s.combat.pw ? s.combat.pw[tc.id] : null; add(pwq2 && s.cards[pwq2] ? { card: s.cards[pwq2] } : null); break; }
             case 'TargetedAndYou': (tg.length ? tg : ctx.last || []).forEach((t) => add(t.pid ? { pid: t.pid } : { card: cardOf(t.id) })); add({ pid: ctrl }); break;
             case 'Player.Other': opps.forEach((q) => add({ pid: q })); break;
             case 'Player.IsRemembered': if (ctx.remP) add({ pid: ctx.remP }); else for (const q of it.fgMemP || []) add({ pid: q }); break;
@@ -11391,6 +11409,16 @@
       if (!(n > 0) || !P || P.life < n) { L(s, ch.pid, `${pn(s, ch.pid)} ne paie pas de points de vie (§0).`, [ch.key]); return true; }
       loseLife(s, ch.pid, n); paidLife(s, ch.pid, n); L(s, ch.pid, `${pn(s, ch.pid)} paie ${n} PV (§0).`, [ch.key], 'life');
       forgeRun(s, o.xLife ? Object.assign({}, o.it, { x: n }) : o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); return true;
+    }
+    if (o.op === 'fgTapX') { // coût « engager X <type> » (Myr Battlesphere) : X = nombre de permanents engagés
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return true;
+      const n0 = parseInt(value, 10) || 0;
+      const cands = bfCards(s).filter((cc) => cc && cc.ctrl === ch.pid && !cc.tapped && fgValid(s, me, o.flt, { card: cc }));
+      const k = Math.min(n0, cands.length); const tapped = cands.slice(0, k);
+      for (const cc of tapped) tapSet(s, cc, true);
+      if (k) L(s, ch.pid, `${pn(s, ch.pid)} engage ${k} ${o.flt} (coût) pour §0.`, tapped.map((x) => x.key));
+      else L(s, ch.pid, `${pn(s, ch.pid)} n'engage aucun ${o.flt} (§0).`, [ch.key], 'sys');
+      forgeRun(s, Object.assign({}, o.it, { x: k }), fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); return true;
     }
     if (o.op === 'fgRevUntap') { // « As ~ enters, you may reveal … If you don't, it enters tapped »
       if (!(ch.options || []).includes(String(value))) return false;
