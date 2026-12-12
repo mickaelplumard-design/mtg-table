@@ -3840,7 +3840,9 @@
     return c && (c.back || c.mdfcB) ? (backOf(d, art) || d.img) : (art.img || d.img);
   }
   // Taille du zoom : molette sur la carte survolée (gardée en mémoire pour les cartes suivantes)
-  let zoomScale = LS.get('mt.zoomScale', 1);
+  // Sur un téléphone, l'échelle de la molette ne s'applique pas : une valeur gardée d'un usage
+  // sur ordinateur (ou d'un vieux réglage) ouvrait l'aperçu minuscule, en plein milieu de l'écran.
+  let zoomScale = document.documentElement.classList.contains('touch') ? 1 : LS.get('mt.zoomScale', 1);
   const applyZoomScale = () => { zoomEl.style.transform = zoomEl.classList.contains('pinned') ? '' : `scale(${zoomScale})`; };
   zoomEl.style.transformOrigin = '0 0';
   let lastMouse = { x: 0, y: 0 };
@@ -3858,8 +3860,11 @@
     const callPlace = () => placeZoom2(lastMouse.x, lastMouse.y, false);
     const sc = zoomEl.classList.contains('pinned') ? 1 : zoomScale;
     const carte = zoomEl.querySelector('.zcard'); // les illustrations, sans la colonne des mots-clés
-    if (zoomEl.classList.contains('touch')) {
-      placeTouchZoom((zoomEl.offsetWidth || 300), (zoomEl.offsetHeight || 418)); return; // tactile : placeTouchZoom gère tout
+    if (zoomEl.classList.contains('touch') || document.documentElement.classList.contains('touch')) {
+      // Tactile : la vignette est centrée et ajustée, même si l'aperçu vient d'un survol simulé
+      // par le navigateur après un appui long (sinon il s'affichait à la taille du curseur).
+      zoomEl.classList.add('touch'); zoomBg.hidden = false;
+      placeTouchZoom((zoomEl.offsetWidth || 300), (zoomEl.offsetHeight || 418)); return;
     }
     const kw = zoomEl.querySelector('.zkw');
     const kwW = kw ? kw.offsetWidth * sc + 8 : 0;
@@ -4153,6 +4158,28 @@
       openTouchZoom(card, x, y, inPlay);
     }, 450);
   });
+  // iOS : l'appui long sur une illustration perd parfois le PointerEvent (le navigateur ouvre son
+  // propre menu d'image) et l'aperçu ne s'ouvre pas, ou s'ouvre à la taille du curseur. Une touche
+  // maintenue ouvre donc aussi l'aperçu, indépendamment du pointeur. Rien pour la souris.
+  let lpTouchT = null, lpTouchXY = null;
+  document.addEventListener('touchstart', (e) => {
+    if (!document.documentElement.classList.contains('touch')) return;
+    if (!e.touches || e.touches.length !== 1) { clearTimeout(lpTouchT); lpTouchT = null; return; }
+    if (!LS.get('mt.zoom', true)) return;
+    const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg]');
+    if (!card || card.closest('#zoom')) return;
+    const x = e.touches[0].clientX, y = e.touches[0].clientY; lpTouchXY = { x, y };
+    clearTimeout(lpTouchT);
+    lpTouchT = setTimeout(() => {
+      lpTouchT = null; if (drag && drag.moved) return;
+      openTouchZoom(card, x, y, false);
+    }, 450);
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!lpTouchT || !e.touches || !e.touches[0]) return;
+    if (Math.hypot(e.touches[0].clientX - lpTouchXY.x, e.touches[0].clientY - lpTouchXY.y) > 12) { clearTimeout(lpTouchT); lpTouchT = null; }
+  }, { passive: true });
+  for (const t of ['touchend', 'touchcancel']) document.addEventListener(t, () => { clearTimeout(lpTouchT); lpTouchT = null; }, { passive: true });
   document.addEventListener('pointermove', (e) => { if (lpT && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 8) { clearTimeout(lpT); lpT = null; } });
   for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { clearTimeout(lpT); lpT = null; });
   // Le menu natif de l'appui long (Android) est remplacé par le zoom

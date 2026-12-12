@@ -1432,6 +1432,13 @@ html.touch #handCards .card { touch-action: pan-x; }
   #zoom.touch:has(img.zback) img { width: auto; max-width: 100%; max-height: calc((100vh - 40px) / 2); }
 }
 
+/* Au doigt, un appui long sur une illustration ne doit pas ouvrir le menu d'image de Safari
+   (il remplace l'aperçu de la carte) */
+html.touch #deckList .dcmd img, html.touch #playerList .pcmd img, html.touch #roomsList .cmdart img,
+html.touch .seatpick img, html.touch #deckList .dcmd, html.touch #playerList .pcmd, html.touch #roomsList .cmdart {
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+
 /* La roue crantée du bandeau : cible tactile plus large (elle était trop petite au bout du doigt) */
 html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 
