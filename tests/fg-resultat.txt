@@ -17,7 +17,7 @@ ringleader → main: Skirk Prospector, Goblin Lackey | dessous: Island, Forest
     Goblin Ringleader se résout et arrive sur le champ de bataille.
     ⚡ Capacité déclenchée de Goblin Ringleader : « When ~ enters, reveal the top four cards of your library. Put all Goblin cards revealed this way into your hand and the rest on the bottom of your library in any order. »
     La capacité de Goblin Ringleader se résout.
-    Micka révèle les 4 cartes du dessus et prend Skirk Prospector, Goblin Lackey.
+    révèle les 4 cartes du dessus et prend Skirk Prospector, Goblin Lackey.
     Micka met les 2 autre(s) carte(s) au-dessous de sa bibliothèque, dans un ordre aléatoire.
 bowmasters → A[Orcish Bowmasters, Orc Army] B[] | B 19
     Orcish Bowmasters se résout et arrive sur le champ de bataille.
@@ -85,7 +85,7 @@ lightUp → jouables 2
     Bob rejoint la partie.
     Micka lance Light Up the Stage sans payer son coût.
     Light Up the Stage se résout.
-    Micka exile les 2 cartes du dessus.
+    exile les 2 cartes du dessus.
     Micka peut jouer Island jusqu'à la fin de son prochain tour (Light Up the Stage).
     Micka peut jouer Lightning Bolt jusqu'à la fin de son prochain tour (Light Up the Stage).
 ajani → poison B 2
@@ -181,7 +181,7 @@ revivify → Elfes hand
     Llanowar Elves meurt (blessures mortelles).
     Micka lance Revivify sans payer son coût.
     Revivify se résout.
-    🎲 Micka lance un d20 : 3 + 1 = 4 (Revivify).
+    🎲 Micka lance un d20 : 6 + 1 = 7 (Revivify).
     Llanowar Elves retourne dans la main de son propriétaire (Revivify).
 lichRelic → Kratos graveyard (graveyard attendu)
     🎯 Cibles de Lich's Relic : Kratos, God of War.
@@ -255,7 +255,7 @@ evoke → évoc {2}{U} | Mulldrifter graveyard | main 2
     ⚡ Capacité déclenchée de Mulldrifter : « When ~ enters, draw two cards. »
     La capacité de Mulldrifter se résout.
     La capacité de Mulldrifter se résout.
-    Micka met Mulldrifter au cimetière.
+    Micka sacrifie Mulldrifter.
 oliviaWrath → A[Mavren Fein, Dusk Apostle, Elenda, the Dusk Rose] B[Hill Giant] (Géant 3/3 -2/-2 survit)
     Bob rejoint la partie.
     Micka lance Olivia's Wrath sans payer son coût.
@@ -296,13 +296,12 @@ storm → pile 3 (3) | B 11 PV (11)
     La copie de Grapeshot se résout.
     La copie de Grapeshot se résout.
     Grapeshot se résout.
-tapBonus → réserve {"W":0,"U":0,"B":2,"R":0,"G":3,"C":0} (B2 G2)
+tapBonus → réserve {"W":0,"U":0,"B":2,"R":0,"G":2,"C":0} (B2 G2)
     Micka rejoint la partie.
     Bob rejoint la partie.
     Micka engage Swamp : {B}{B}.
     ✋ À faire à la main pour Crypt Ghast : « add an additional {B} »
     Micka engage Forest : {G}{G}.
-    Micka ajoute {G} à sa réserve.
 mirari → réserve U 2 (2)
     Micka rejoint la partie.
     Bob rejoint la partie.
@@ -327,7 +326,7 @@ villainous → jouables 0 (2) | exil B 3 (3)
     Micka lance Villainous Wealth (X = 3) sans payer son coût.
     🎯 Cibles de Villainous Wealth : Bob.
     Villainous Wealth se résout.
-    Bob exile les 3 cartes du dessus.
+    exile les 3 cartes du dessus.
     Micka choisit de ne pas le faire (Villainous Wealth).
 ooze → Ours exile | marqueurs {"+1/+1":1} | A 21 (21)
     Bob rejoint la partie.
@@ -454,12 +453,12 @@ chalice → charge 2 (2)
     Bob rejoint la partie.
     Micka lance Everflowing Chalice avec kicker — engage : Forest, Forest, Forest, Forest.
     Everflowing Chalice se résout et arrive sur le champ de bataille.
-aurelia → combats en plus 0 (1) | B 17 PV (14)
+aurelia → combats en plus 1 (1) | B 14 PV (14)
     Aucun bloqueur possible.
     ⚔ Blessures de combat :
     • Aurelia, the Warleader → Bob : 3
     Micka : 20 PV.
-    Bob : 20 − 3 (Aurelia, the Warleader) = 17 PV.
+    Bob : 17 − 3 (Aurelia, the Warleader) = 14 PV.
     — Tour 4 : Bob —
 windfall → mains A 3 B 3 (3 3)
     Bob rejoint la partie.
@@ -491,5 +490,5 @@ danse → A[Grizzly Bears] B[Hill Giant] | cimetières A Danse Macabre B
     Bob rejoint la partie.
     Micka lance Danse Macabre sans payer son coût.
     Danse Macabre se résout.
-    🎲 Micka lance un d20 : 13.
+    🎲 Micka lance un d20 : 11.
     ✋ À faire à la main pour Danse Macabre : « each player sacrifices a nontoken creature of their choice · add the toughness of the creature you sacrificed this way · return a creature card put into a graveyard this way to the battlefield under your control · 15+ | Return up to two creature cards put into graveyards this way to the battlefield  »
