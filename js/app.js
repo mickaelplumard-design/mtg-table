@@ -3927,7 +3927,7 @@
     }
     if (card.dataset.zimg) { // illustration seule, ou vignette de carte : les mots-clés s'expliquent aussi
       const key0 = card.dataset.key || '';
-      if (key0) { const dd0 = cardData(key0); if (dd0 && !hasText(dd0)) enrichCard(key0, dd0.name, () => { const f = zoomFor; if (f !== card) return; zoomFor = null; f.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: lastMouse.x, clientY: lastMouse.y })); }); }
+      if (key0) { const dd0 = cardData(key0); if (dd0 && !hasText(dd0)) enrichCard(key0, dd0.name, () => { const f = zoomFor; if (f !== card) return; zoomFor = null; ouvrirApercu(f, lastMouse.x, lastMouse.y); }); }
       const kb0 = key0 && cardData(key0) ? kwBubblesHTML(key0, null) : '';
       zoomEl.classList.remove('wide', 'pinned'); zoomEl.classList.toggle('haskw', !!kb0);
       const x = e.clientX, y = e.clientY;
@@ -3956,8 +3956,8 @@
       if (cmds[0] && !hasText(cmds[0]) && cmds[0].key) {
         enrichCard(cmds[0].key, cmds[0].name, () => {
           const f = zoomFor; if (!f || f !== card) return;
-          zoomFor = null; // pour que le survol simulé reconstruise la vignette, cette fois avec le texte
-          f.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: lastMouse.x, clientY: lastMouse.y }));
+          zoomFor = null; // reconstruction directe, cette fois avec le texte
+          ouvrirApercu(f, lastMouse.x, lastMouse.y);
         });
       }
       const kwH = cmds[0] ? kwBubblesHTML(cmds[0].key, null, cmds[0]) : '';
@@ -4120,6 +4120,8 @@
     zoomEl.style.scale = ''; // aucune échelle héritée de l'aperçu précédent
     placeTouchZoom();
     ouvrirApercu(card, x, y); // construction directe : aucun survol simulé n'est nécessaire
+    // Rien n'a pu être construit (pastille sans illustration) : on ne laisse pas l'écran assombri
+    setTimeout(() => { if (zoomEl.hidden && zoomEl.classList.contains('touch')) closeTouchZoom(); }, 800);
   }
   // Toucher sans glisser une carte en jeu : aperçu, sauf pendant un choix (cible, attaque, blocage, défausse…) où le toucher agit.
   const touchActs = () => targeting || myChoice() || bottomLeft || attackMode() || blockMode() || selAtk;
