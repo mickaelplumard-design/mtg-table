@@ -2032,8 +2032,10 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 /* iPhone : les barres des salles vont jusqu'au bord du bouton « Actualiser »
    (les barres de défilement iOS sont en surimpression, aucune place à réserver) */
 @media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
-  #room #roomsList,
-  #room #deckPanel .deck-list { padding-right: 0; scrollbar-gutter: auto; }
+  #room #roomsList { padding-right: 0; scrollbar-gutter: auto; }
+  /* Bibliothèque : elle défile, donc elle garde sa gouttière de 6 px comme la liste des
+     statistiques — sans elle, la barre de défilement se superposait aux boutons « Deck ». */
+  #room #deckPanel .deck-list { padding-right: 6px; scrollbar-gutter: stable; }
 }
 /* iPhone portrait : la liste de decks perd son dégagement de 2 px à gauche,
    sinon la note et les bulles sont en retrait de 2 px par rapport au titre.
