@@ -1905,7 +1905,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (min-width: 801px) {
   #room #statsList { min-height: 94px; }
 }
-@media (min-width: 801px) and (max-height: 980px) {
+@media (min-width: 951px) and (max-height: 980px) {
   #room #roomsList { height: 144px; max-height: 144px; }
 }
 
@@ -1915,7 +1915,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #room .room-col:first-child { grid-template-rows: auto auto auto; overflow-y: auto; }
   #room #statsList { flex: 0 0 auto; min-height: 0; height: 144px; max-height: 144px; }
 }
-@media (min-width: 801px) and (max-height: 980px) {
+@media (min-width: 951px) and (max-height: 980px) {
   #room .room-col { gap: 10px; }
   #room #roomsList { height: 144px; max-height: 144px; }
   #room:has(#playerList li:nth-child(4)) #statsList { height: 94px; max-height: 94px; }
@@ -1948,9 +1948,9 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
    (le liseré noir en box-shadow doublait la bordure grise) */
 #roomsList .cmdart { box-shadow: none; background: #0007; }
 
-/* Petite hauteur : 1 joueur → 4 salles + 4 stats, 2 joueurs → 4 salles + 3 stats,
-   3 joueurs → 3 + 3, 4 joueurs → 3 + 2 */
-@media (min-width: 801px) and (max-height: 980px) {
+/* Petite hauteur (ordinateur seulement) : 1 joueur → 4 salles + 4 stats, 2 joueurs → 4 salles + 3 stats,
+   3 joueurs → 3 + 3, 4 joueurs → 3 + 2. Les iPhone ont leurs propres règles plus bas. */
+@media (min-width: 951px) and (max-height: 980px) {
   #room:not(:has(#playerList li:nth-child(2))) #roomsList,
   #room:not(:has(#playerList li:nth-child(3))) #roomsList { height: 194px; max-height: 194px; }
   #room:not(:has(#playerList li:nth-child(2))) #statsList { height: 194px; max-height: 194px; }
@@ -1962,7 +1962,26 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 }
 
 /* Les listes gardent leur hauteur : c'est la colonne qui défile, jamais les lignes qui se coupent */
-@media (min-width: 801px) and (max-height: 980px) {
+@media (min-width: 951px) and (max-height: 980px) {
   #room .room-col { gap: 8px; }
   #room #roomsList, #room #statsList, #room #deckPanel .deck-list { flex: 0 0 auto; }
+}
+
+/* iPhone (portrait ET paysage) : une seule colonne, TOUJOURS 4 salles et 4 statistiques
+   quel que soit le nombre de joueurs, et l'ordre Jouer → Salle → Bibliothèque → Importer → Statistiques. */
+@media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
+  #room { height: auto; overflow: visible; }
+  .room-cols { display: flex; flex-direction: column; gap: 12px; }
+  .room-col, #deckSide { display: contents; }
+  .room-col:first-child > .panel:first-child { order: 1; }
+  #roomsBox { order: 2; }
+  #deckPanel { order: 3; }
+  #importPanel { order: 4; }
+  #statsBox { order: 5; }
+  #room #roomsList { height: 194px; max-height: 194px; flex: 0 0 auto; }
+  #room #statsList { height: 194px; max-height: 194px; flex: 0 0 auto; }
+}
+/* Paysage d'iPhone : la bibliothèque garde sa hauteur relative au lieu de s'étirer */
+@media (min-width: 801px) and (max-height: 500px) and (orientation: landscape) {
+  #room #deckPanel .deck-list { max-height: 46vh; }
 }
