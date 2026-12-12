@@ -1899,3 +1899,12 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (min-width: 801px) {
   #room #statsBox .panel-head { padding-right: 16px; }
 }
+
+/* Petite hauteur d'écran (portable 1536 × 864…) : on garde 3 salles entières et au moins
+   2 statistiques visibles, même avec 4 joueurs dans le salon. */
+@media (min-width: 801px) {
+  #room #statsList { min-height: 94px; }
+}
+@media (min-width: 801px) and (max-height: 980px) {
+  #room #roomsList { height: 144px; max-height: 144px; }
+}
