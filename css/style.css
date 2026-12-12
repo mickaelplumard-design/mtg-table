@@ -1596,3 +1596,13 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #roomsList { grid-template-columns: minmax(0, 1fr); }
 #roomsList > li { min-width: 0; width: 100%; }
 #roomsList > li > .grow { flex: 1 1 0; min-width: 0; }
+
+/* ---------- Sélecteur de siège : sur la ligne de l'en-tête dès qu'il y a la place ----------
+   Il ne prend sa propre ligne qu'en portrait (pas assez de largeur) ; ailleurs il rétrécit
+   et la rangée de pastilles défile au lieu de passer à la ligne. */
+#room .play-head #soloBox:has(.seatpick) { flex: 0 1 auto; min-width: 0; }
+#room .seatpick { min-width: 0; max-width: 100%; }
+#room .seatpick .swrow { flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
+@media (max-width: 519px) {
+  #room .play-head #soloBox:has(.seatpick) { flex: 1 1 100%; }
+}

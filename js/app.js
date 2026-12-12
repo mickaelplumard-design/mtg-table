@@ -398,7 +398,8 @@
   function refreshHomeColors() {
     const box = $('#homeColors'); if (!box) return;
     const nm = (($('#nameInput') || {}).value || LS.get('mt.name', '') || '').trim();
-    const cur = colorMemo(nm) || LS.get('mt.accent', '') || ''; // repli sur la dernière couleur choisie
+    // Ordre voulu : la couleur que je viens de choisir > celle mémorisée pour ce pseudo > la dernière utilisée
+    const cur = pendingColor || colorMemo(nm) || LS.get('mt.accent', '') || '';
     box.innerHTML = HOME_ROW.map((c) => `<button type="button" class="sw${c === cur ? ' on' : ''}" data-hcol="${c}" title="Choisir cette couleur" style="--c:${c}"></button>`).join('');
     const he = $('#home');
     if (he) { if (cur) he.style.setProperty('--accent', cur); else he.style.removeProperty('--accent'); }
@@ -1254,6 +1255,11 @@
       if (ev.target.closest('[data-seatcancel]')) fermer();
     };
   }
+  // Ferme tous les sélecteurs de siège ouverts et rend le bouton « + 2ᵉ joueur »
+  function fermerSeatPicks() {
+    try { document.querySelectorAll('.seatpick').forEach((el) => el.remove()); } catch (e) { /* ignore */ }
+    try { document.querySelectorAll('[data-solo-add]').forEach((b) => { b.style.display = ''; }); } catch (e) { /* ignore */ }
+  }
   function addSeatWithColor(color) {
     // 3ᵉ joueur et plus : on passe en Multi (40 PV), sinon le duel reste à deux
     if (V.order.length >= 2 && (V.mode || (V.startLife < 30 ? 'duel' : 'multi')) === 'duel') act({ type: 'setMode', mode: 'multi' });
@@ -1714,6 +1720,9 @@
       try { lastRooms = (lastRooms || []).filter((r) => String(r.code || '').toUpperCase() !== String(codeFerme).toUpperCase()); renderRooms(lastRooms); } catch (e) { /* ignore */ }
       try { LS.set('mt.lastroom', null); } catch (e) { /* ignore */ }
       try { sessionStorage.setItem('mt.backToRoom', '1'); sessionStorage.removeItem('mt.retour'); } catch (e) { /* ignore */ }
+      // Les pastilles de couleur et la bulle « joueur 2 » en attente disparaissent avec la salle
+      try { fermerSeatPicks(); } catch (e) { /* ignore */ }
+      try { const sb = $('#soloBox'); if (sb) sb.innerHTML = ''; } catch (e) { /* ignore */ }
       try { renderRoom(); } catch (e) { /* ignore */ }
       try { syncNoRoom(); } catch (e) { /* ignore */ }
       try { renderDeckList(); } catch (e) { /* ignore */ }
