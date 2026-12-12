@@ -2040,6 +2040,9 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
    occupe toute la largeur d'une case (bloc d'import en portrait) */
 #room .blk-title { justify-content: flex-start; text-align: left; }
 #room #importPanel .import-head > #importBtn { text-align: left; padding-left: 10px; }
+/* Dans la grille d'import, le titre prend le même retrait que les champs (10 px)
+   pour que son texte tombe sur le même axe vertical que « Commandant » */
+#room #importPanel .import-head > h3 .blk-title { padding-left: 10px; }
 
 /* La note « Tu n'as pas encore de deck… » prend la largeur d'une seule bulle.
    En liste à une colonne (iPhone) elle occupe donc toute la ligne, en deux colonnes
