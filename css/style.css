@@ -1131,7 +1131,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #statsBox .stats-tabs button, #room #homeTabs button { height: 28px; }
 
 /* Règle unique : toutes les pastilles et boutons font 34 px de haut, coins 6 px */
-button:not(.sw):not(.swatch):not(.seatx), .blk-title, #roomVer.ver-chip, #room h2.blk-title { height: 34px; min-height: 34px; border-radius: 6px; }
+button:not(.sw):not(.swatch):not(.seatx):not(.dcmd):not(.pcmd), .blk-title, #roomVer.ver-chip, #room h2.blk-title { height: 34px; min-height: 34px; border-radius: 6px; }
 input, select, textarea { border-radius: 6px; }
 #statsBox .stats-tabs button, #room #homeTabs button, #room #soloBox .small { height: 34px; }
 

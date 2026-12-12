@@ -1529,10 +1529,24 @@
     else if (view) { const d = await fullDeck(MT.Lib.get(view.dataset.view)); if (d) openModal({ type: 'deckView', deck: d, static: true }); }
     else if (del) {
       const d = MT.Lib.get(del.dataset.del);
-      if (d && confirm(`Supprimer le deck « ${d.name} » ? Il disparaîtra aussi chez tes amis.`)) {
+      if (!d) return;
+      // Deux appuis, comme pour supprimer une salle : pas de boîte de dialogue native
+      if (del.dataset.arm && Date.now() - Number(del.dataset.arm) < 5000) {
+        delete del.dataset.arm;
         const t = MT.Lib.remove(d.id, LS.get('mt.name', '') || (me() && me().name) || ''); if (!t) { toast('Seul l’auteur de ce deck peut le supprimer.'); return; } if (net && net.shareDecks) net.shareDecks([t]);
         if (LS.get('mt.selDeck', null) === d.id) LS.set('mt.selDeck', null);
         renderDeckList();
+      } else {
+        del.dataset.arm = String(Date.now());
+        del.textContent = '✓';
+        del.classList.add('armed');
+        del.title = `Appuie encore pour supprimer « ${d.name} »`;
+        toast(`Supprimer « ${d.name} » ? Appuie encore sur ✓ (5 s).`);
+        setTimeout(() => {
+          if (del.isConnected && del.dataset.arm) {
+            delete del.dataset.arm; del.textContent = '🗑'; del.classList.remove('armed'); del.title = 'Supprimer (pour tout le monde)';
+          }
+        }, 5000);
       }
     }
     else { // un clic n'importe où ailleurs sur la ligne choisit le deck
