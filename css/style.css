@@ -1815,3 +1815,9 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   padding: 8px 10px;
   margin: 0;
 }
+
+/* Espacements : les rangées PV / mulligan d'une part, et les divs vides qui ajoutaient du blanc
+   sous le bloc « Jouer », ne doivent plus casser le rythme de 6 px. */
+#room #hostControls .fmt-line .fmt-row { margin-top: 0; margin-bottom: 0; }
+#room #hostControls > div:empty { display: none; }
+#room #playerList li { gap: 6px; }
