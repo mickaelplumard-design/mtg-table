@@ -18,11 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 499 cartes automatisées sur 34 480** (82,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 507 cartes automatisées sur 34 480** (82,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 865 cartes automatisées sur 11 368** soit **86,8 %**, et **95,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 496 cartes bloquées, 7 sans fiche.
+  **9 869 cartes automatisées sur 11 368** soit **86,9 %**, et **95,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 492 cartes bloquées, 7 sans fiche.
+- **Regarder la carte du dessus, terrain facultatif** : « regarde la carte du dessus ; si c'est un terrain, tu peux
+  la mettre sur le champ de bataille **engagée**, sinon elle va dans ta main / reste dessus / part en exil »
+  (Explorer's Scope, Fecund Greenshell, Browse) — `DB$ Dig` accepte désormais `Tapped`, `Optional` et le
+  `DestinationZone2` du script (`Hand`, `Exile`), et les paramètres numérotés (`DestinationZone2`,
+  `LibraryPosition2`) sont enfin lus.
 
 **Plafond assumé** : l'objectif n'est pas « 100 % comme Forge » — Forge y arrive avec un script Java écrit à la main
 par carte, ce qui demanderait des milliers de lots supplémentaires. L'objectif est de couvrir **les cartes qui sont
