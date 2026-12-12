@@ -10367,5 +10367,44 @@ t('Springheart Nantuko : non attaché, pas de copie mais un Insecte', () => {
   } finally { H.yes = yes0; }
 });
 
+// 588. Spellskite : {U/P} (ici payé avec 2 PV) change la cible d'un sort adverse en Spellskite — la créature
+// visée par le sort survit (Forge : ChangeTargets + DefinedMagnet$ Self + TargetType$ Spell,Activated,Triggered)
+t('Spellskite : la cible d’un sort adverse devient Spellskite', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'B', n: 70, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  s.stack = []; s.choices = [];
+  const sk = H.add(s, 'A', k('Spellskite'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const murder = H.add(s, 'B', k('Murder'), 'hand');
+  for (const l of H.lands(s, 'B', k('Swamp'), 3)) H.act(s, 'B', { type: 'tapMana', id: l });
+  H.act(s, 'B', { type: 'cast', id: murder, targets: [{ id: bears }] });
+  const item = s.stack.find((x) => x.cardId === murder);
+  if (!item) return 'le sort n’est pas sur la pile';
+  MT.Rules.action(s, 'B', { type: 'setTargets', sid: item.sid, targets: [{ id: bears }] }, 'B');
+  if (!(item.targets || []).some((x) => x.id === bears)) return 'le sort n’a pas retenu sa cible';
+  const life0 = s.players.A.life;
+  MT.Rules.action(s, 'B', { type: 'pass' }); // priorité à A
+  H.act(s, 'A', { type: 'activate', id: sk, idx: 0 });
+  const act = s.stack.find((x) => x.kind === 'ability' && x.srcId === sk);
+  if (!act) return 'la capacité ne s’est pas activée (coût {U/P})';
+  // la fenêtre de ciblage ne doit proposer QUE la pile : aucun permanent, aucun joueur
+  const cands = MT.Rules.tgtCands(s, 'A', act.sid, 0);
+  if (!cands.length) return 'aucune cible proposée pour la capacité';
+  if (cands.some((x) => x.id || x.pid)) return 'cibles hors pile proposées : ' + JSON.stringify(cands.slice(0, 4));
+  if (!cands.some((x) => x.sid === item.sid)) return 'le sort adverse n’est pas proposé';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: act.sid, targets: [{ sid: item.sid }] }, 'A');
+  H.resolve(s);
+  if (s.players.A.life !== life0 - 2) return 'coût phyrexien : vie ' + s.players.A.life + ' (attendu ' + (life0 - 2) + ')';
+  if (H.zone(s, bears) !== 'battlefield') return 'la créature visée est partie au cimetière : la cible n’a pas changé';
+  if (H.zone(s, sk) !== 'graveyard') return 'Spellskite est en ' + H.zone(s, sk) + ' (le sort devait le détruire)';
+  return true;
+});
+
+// 589. Spellskite : la couverture ne signale plus la capacité (TargetType$ Spell,Activated,Triggered reconnu)
+t('Spellskite : capacité reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Spellskite'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

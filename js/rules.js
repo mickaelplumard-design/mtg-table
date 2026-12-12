@@ -2859,8 +2859,12 @@
     const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = [];
     // Cible décrite par le script Forge : on filtre avec SON ValidTgts (précis et indépendant de la
     // langue du texte — une base en français faisait échouer targetLegal et la fenêtre restait vide).
-    let vtg = null;
-    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; } catch (e) { vtg = null; }
+    let vtg = null, ttype = '';
+    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; } catch (e) { vtg = null; }
+    // « TargetType$ Spell,Activated,Triggered » (Spellskite, Emissary of Grudges) : la cible est un SORT ou une
+    // CAPACITÉ sur la pile — jamais un permanent ni un joueur, quels que soient les mots du texte.
+    const ttP = ttype.split(/[.+]/)[0].split(',').map((x) => x.trim()).filter(Boolean);
+    const stackOnly = ttP.length > 0 && ttP.every((x) => /^(Spell|Activated|Triggered)$/.test(x));
     const moveFromFirst = /^(?:move a counter from target permanent you control|d[ée]place (?:un|une) marqueur (?:d'un|du) permanent cibl[ée] que tu contr[oô]les)/i.test(String(txt));
     // « cible un artefact qu'un joueur contrôle ET une carte d'artefact dans le cimetière de ce joueur »
     // (Goblin Welder) : deux passes ordonnées — le permanent d'abord, la carte du cimetière ensuite.
@@ -2892,9 +2896,9 @@
     // « except it has this ability » (Thespian's Stage) parle de la CAPACITÉ de la copie, pas d'une cible : on la retire du test
     // (« the target of … » n'est pas non plus un contresort, cf. Untimely Malfunction).
     const tgtTxt = String(txt).replace(/\bexcept (?:it|they) has? this ability\b/gi, ' ').replace(/\b(?:a |an |the )?target of\b[^.]*/gi, ' ');
-    const wantsSpell = /\btarget\b[^.]*\b(?:spell|ability|activated ability|triggered ability)\b/i.test(tgtTxt);
-    const alsoPerm = !wantsSpell || /\b(?:or|and)\b[^.]*\b(?:permanent|creature|artifact|enchantment|land|planeswalker)\b/i.test(tgtTxt);
-    const alsoPlayer = !wantsSpell || /\b(?:or|and)\b[^.]*\bplayer\b/i.test(tgtTxt);
+    const wantsSpell = stackOnly || /\btarget\b[^.]*\b(?:spell|ability|activated ability|triggered ability)\b/i.test(tgtTxt);
+    const alsoPerm = !stackOnly && (!wantsSpell || /\b(?:or|and)\b[^.]*\b(?:permanent|creature|artifact|enchantment|land|planeswalker)\b/i.test(tgtTxt));
+    const alsoPlayer = !stackOnly && (!wantsSpell || /\b(?:or|and)\b[^.]*\bplayer\b/i.test(tgtTxt));
     if (alsoPlayer) for (const q of living(s)) if (ok({ pid: q })) out.push({ pid: q });
     if (alsoPerm) {
       // Goblin Welder : 1re cible = l'artefact sur le champ, 2e = la carte du cimetière (jamais l'inverse)
@@ -2907,6 +2911,10 @@
     if (wantsSpell) for (const o of s.stack) {
       if (o.sid === sid) continue;
       const isSpell = o.kind === 'spell' && !o.copy;
+      if (stackOnly) { // cible sur la pile : seuls les types autorisés par TargetType$ (un sort / une capacité activée / déclenchée)
+        if (isSpell ? !ttP.includes('Spell') : !(o.trig ? ttP.includes('Triggered') : ttP.includes('Activated'))) continue;
+        out.push({ sid: o.sid }); continue;
+      }
       if (/\bspell\b/i.test(txt) && !isSpell) continue; // « cible un sort » ne vise pas une capacité
       const oc = o.cardId && s.cards[o.cardId]; const oty = oc ? info(s.db, oc).type : '';
       if (/non-?creature spell/i.test(txt) && /\bCreature\b/.test(oty)) continue;
@@ -2919,7 +2927,8 @@
   // Nombre de cibles d'un texte. « target … card in a graveyard » ne compte pas comme une seconde cible
   // (Mortuary Mire), SAUF s'il est introduit par « and target » : là c'est bien une paire (Goblin Welder).
   const countTargets = (text) => {
-    const t = String(text);
+    // « change a target of target spell » : le premier « target » n'est pas une cible (Spellskite, Untimely Malfunction)
+    const t = String(text).replace(/\b(?:a|an|the )?target of\s+/gi, '');
     if (/\btarget\b[^.;]*\band\s+target\b[^.;]*\bgraveyards?\b/i.test(t)) return (t.match(/\btarget\b/gi) || []).length;
     const tt = t.replace(/\btarget\b[^.]*?\bcards?\b[^.]*?\bgraveyards?\b/gi, '');
     // « destroy up to three target … » : trois cibles possibles, pas une (Terastodon et toute la famille « up to »)
@@ -4760,7 +4769,9 @@
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
       if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
-      if (p.TargetType && p.TargetType !== 'Spell') return 'r7';
+      if (p.TargetType && p.TargetType !== 'Spell') { // cible « sur la pile » : Spell / Activated / Triggered (Spellskite) ;
+        const tt0 = String(p.TargetType).split(/[.+]/)[0].split(',').map((x) => x.trim()).filter(Boolean); // les prédicats Forge (.singleTarget+IsTargeting You) ne changent pas la nature de la cible
+        if (!tt0.length || !tt0.every((x) => /^(Spell|Activated|Triggered)$/.test(x))) return 'r7'; }
       for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
       if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^HIDDEN /i.test(k.trim()))) return 'r9';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
@@ -6197,7 +6208,11 @@
           addPick(s, ctrl, `${St().cardName(s, me)} : qui ${St().cardName(s, c)} attaque-t-elle ?`, opts, { op: 'fgPick', what: 'reatk', id: c.id, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, labels);
           return; }
         case 'ChangeTargets': for (const tt of (p.Defined ? defd(p.Defined) : tg).filter((x) => x.sid)) { const o = s.stack.find((x) => x.sid === tt.sid); if (!o) continue;
-            if (p.DefinedMagnet === 'Self') { const nt = { id: me.id }; if ((o.targets || []).length === 1 && targetLegal(s, o.text, nt)) { o.targets = [nt]; L(s, ctrl, `🎯 La cible de §1 devient §0.`, [me.key, o.key]); } continue; }
+            if (p.DefinedMagnet === 'Self') { const nt = { id: me.id }; const tl = o.targets || []; // Spellskite : la cible visée devient la source
+              const k = tl.findIndex((x) => x && x.id !== me.id && targetLegal(s, o.text, nt));
+              if (k >= 0) { tl[k] = nt; L(s, ctrl, tl.length === 1 ? `🎯 La cible de §1 devient §0.` : `🎯 Une cible de §1 devient §0.`, [me.key, o.key]); }
+              else L(s, ctrl, `§0 ne peut pas devenir la cible de §1 : rien ne change.`, [me.key, o.key], 'sys');
+              continue; }
             o.retarget = ctrl; o.needT = true; o.nT = o.nT || 1; L(s, ctrl, `🎯 ${pn(s, ctrl)} choisit de nouvelles cibles pour §0 (bouton « Choisir les cibles » sur la pile).`, [o.key], 'sys'); }
           break;
         case 'ControlSpell': for (const tt of (p.Defined ? defd(p.Defined) : tg).filter((x) => x.sid)) { const o = s.stack.find((x) => x.sid === tt.sid); if (!o) continue;
