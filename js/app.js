@@ -4052,10 +4052,14 @@
       zoomCopyEl.innerHTML = copyHtml; zoomCopyEl.hidden = !copyHtml; if (copyHtml) placeZoomCopy();
     }, 250);
   }
+  // Instant de la dernière touche : iOS simule un survol après chaque tap, qui rouvrait l'aperçu
+  // juste après sa fermeture (il fallait donc taper deux fois pour s'en débarrasser).
+  let dernierToucher = 0;
   document.addEventListener('mouseover', (e) => {
     // Vignette ouverte au doigt : elle reste jusqu'au toucher suivant (le survol simulé par le
     // navigateur après un appui long ne doit pas la refermer).
     if (zoomEl.classList.contains('touch') && e.target !== zoomAsk) return;
+    if (document.documentElement.classList.contains('touch') && Date.now() - dernierToucher < 800) return;
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
     ouvrirApercu(e.target, e.clientX, e.clientY);
   });
@@ -4183,6 +4187,7 @@
   let lpTouchT = null, lpTouchXY = null;
   document.addEventListener('touchstart', (e) => {
     if (!document.documentElement.classList.contains('touch')) return;
+    dernierToucher = Date.now();
     if (!e.touches || e.touches.length !== 1) { clearTimeout(lpTouchT); lpTouchT = null; return; }
     if (!LS.get('mt.zoom', true)) return;
     const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg]');
