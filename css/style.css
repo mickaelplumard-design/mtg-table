@@ -1785,3 +1785,6 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.03);
 }
+
+/* La bordure de 1 px ajoutée aux lignes doit être compensée : le contenu reste exactement centré */
+#room #roomsList > li, #room #deckList > li, #room #statsList > li { padding-top: 6px; padding-bottom: 6px; }
