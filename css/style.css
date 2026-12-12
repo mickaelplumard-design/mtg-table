@@ -415,7 +415,7 @@ button.disabled { opacity: .55; }
 .solo-seat label { display: inline-flex; gap: 3px; align-items: center; }
 /* Choix de la couleur d'un joueur ajouté sur cet appareil : une pastille par couleur encore libre */
 /* Le sélecteur remplace le bouton « + 2ᵉ joueur » : une seule ligne — pastilles rondes puis ✕ */
-.seatpick { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 2px 4px; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; background: rgba(0,0,0,.18); }
+.seatpick { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 34px; min-height: 34px; padding: 0 5px; border: 1px solid rgba(255,255,255,.16); border-radius: 6px; background: rgba(0,0,0,.18); }
 .seatpick .swrow { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .seatpick .swrow::-webkit-scrollbar { display: none; }
 /* Mêmes teintes, même taille et même rond que l'écran de connexion (22 px, 50 %) */

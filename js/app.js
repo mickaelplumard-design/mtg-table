@@ -388,13 +388,17 @@
   homeTab(qs.get('join') ? 'join' : 'create');
 
   // Choix de la couleur dès l'écran du pseudo (elle colore aussi cette page)
+  // La palette complète (16) sert aux sièges du salon ; l'accueil en montre 12, triées par teinte.
   const HOME_COLORS = ['#e8834a', '#b08968', '#d9a13b', '#e0d3b8', '#9a9a5f', '#56c8a8', '#3fc1c9', '#5f8fb0', '#9fb3c8', '#4f8fe6',
     '#7a6cf0', '#a46be0', '#d0b0d8', '#8a5a8f', '#d64fa0', '#e56b9b'];
+  const HOME_ROW = ['#e8834a', '#b08968', '#d9a13b', '#e0d3b8', '#56c8a8', '#3fc1c9', '#9fb3c8', '#4f8fe6',
+    '#7a6cf0', '#a46be0', '#d64fa0', '#e56b9b'];
+  let pendingColor = ''; // couleur choisie avant d'avoir écrit le pseudo
   function refreshHomeColors() {
     const box = $('#homeColors'); if (!box) return;
     const nm = (($('#nameInput') || {}).value || LS.get('mt.name', '') || '').trim();
     const cur = colorMemo(nm) || LS.get('mt.accent', '') || ''; // repli sur la dernière couleur choisie
-    box.innerHTML = HOME_COLORS.map((c) => `<button type="button" class="sw${c === cur ? ' on' : ''}" data-hcol="${c}" title="Choisir cette couleur" style="--c:${c}"></button>`).join('');
+    box.innerHTML = HOME_ROW.map((c) => `<button type="button" class="sw${c === cur ? ' on' : ''}" data-hcol="${c}" title="Choisir cette couleur" style="--c:${c}"></button>`).join('');
     const he = $('#home');
     if (he) { if (cur) he.style.setProperty('--accent', cur); else he.style.removeProperty('--accent'); }
     // La couleur du joueur colore toute la page (la bibliothèque est hors de #home, elle restait verte)
@@ -404,7 +408,12 @@
   { const hc = $('#homeColors'); if (hc) hc.onclick = (e) => {
       const b = e.target.closest('[data-hcol]'); if (!b) return;
       const nm = majPseudo((($('#nameInput') || {}).value || '').trim());
-      if (nm.length < 2) { toast('Écris ton pseudo d’abord.'); return; }
+      // Pas encore de pseudo : la couleur est retenue et s'appliquera dès qu'il sera validé
+      if (nm.length < 2) {
+        pendingColor = b.dataset.hcol; LS.set('mt.accent', pendingColor); refreshHomeColors();
+        toast('Couleur retenue : elle s’appliquera à ton pseudo.');
+        return;
+      }
       if ($('#nameInput')) $('#nameInput').value = nm;
       LS.set('mt.name', nm); rememberColor(nm, b.dataset.hcol); refreshHomeColors();
       // Cookie de connexion : la couleur choisie suit le joueur d'un appareil à l'autre
@@ -494,6 +503,8 @@
     if (nameInput.value !== n) nameInput.value = n; // on remet la majuscule dans le champ, tout de suite visible
     const old = LS.get('mt.name', '');
     LS.set('mt.name', n);
+    // Couleur choisie avant le pseudo : elle s'applique maintenant
+    if (pendingColor) { rememberColor(n, pendingColor); if (MT.Srv) MT.Srv.garderProfil(n, pendingColor); pendingColor = ''; try { refreshHomeColors(); } catch (e) { /* accueil déjà refermé */ } }
     const hs = $('#homeStatus'); if (hs) { hs.textContent = `Pseudo enregistré : ${pubN(n)} ✓`; hs.className = 'status ok'; }
     const hs2 = $('#homeStatus2'); if (hs2) { hs2.textContent = ''; hs2.className = 'status'; }
     if (!quiet && old !== n) { try { renderDeckList(); } catch (e) { /* pas de liste ouverte */ } }
@@ -513,7 +524,9 @@
     if (!n) { $('#homeStatus').textContent = 'Choisis d’abord un pseudo.'; $('#homeStatus').className = 'status warn'; nameInput.focus(); return null; }
     if (n.length < 2) { $('#homeStatus').textContent = 'Choisis un pseudo d’au moins 2 caractères.'; $('#homeStatus').className = 'status warn'; nameInput.focus(); return null; }
     if (nameInput.value !== n) nameInput.value = n;
-    LS.set('mt.name', n); return pubN(n);
+    LS.set('mt.name', n);
+    if (pendingColor) { rememberColor(n, pendingColor); if (MT.Srv) MT.Srv.garderProfil(n, pendingColor); pendingColor = ''; }
+    return pubN(n);
   }
   // « (admin) » reste dans le pseudo enregistré (droits d'édition) mais n'est jamais montré aux autres
   function pubN(n) { return String(n || '').replace(/\s*\(admin\)\s*$/i, '').trim() || String(n || ''); }
@@ -634,13 +647,31 @@
     // Liste des joueurs d'une partie en cours : pastille du commandant + « vs » entre les joueurs
     // Couleurs des pseudos annoncées par la salle (le nom doit garder sa couleur partout, même chez l'adversaire)
     const colsOf = (r) => { const m = {}; (Array.isArray(r.pl) ? r.pl : []).forEach((x) => { if (x && x.n && x.col) m[x.n] = x.col; }); return m; };
+    // Commandant relu dans la sauvegarde locale de la salle (annonce incomplète : partie quittée tôt)
+    const cmdDuSave = (code, nom) => {
+      try {
+        const cle = String(code || '').toUpperCase();
+        const g = (MT.Net && MT.Net.savedGames ? MT.Net.savedGames() : []).find((s) => String(s.code || '').toUpperCase() === cle);
+        const st = g && g.state; if (!st || !st.players) return null;
+        const cible = pubKey(String(nom || ''));
+        const q = (st.order || []).find((pid) => { const p = st.players[pid]; return p && p.name && pubKey(String(p.name)) === cible; });
+        const p = q && st.players[q]; const d = p && p.deck; if (!d) return null;
+        let cm = (d.cmds || [])[0] || null;
+        if (!cm && Array.isArray(d.cards)) { const e = d.cards.find((y) => y && y.cmd); if (e) cm = { key: e.key, img: ((d.db || {})[e.key] || {}).img }; }
+        if (!cm) return null;
+        return { i: cm.img || artResolue(cm.key, ''), k: cm.key || '' };
+      } catch (e) { return null; }
+    };
     const plTxtGame = (r) => {
       const list = Array.isArray(r.pl) && r.pl.length ? r.pl : (r.players || []).map((n) => ({ n, c: '' }));
       if (!list.length) return '-';
       return list.map((x) => {
         const c = nameColor(x.n) || (/^#[0-9a-f]{6}$/i.test(x.col || '') ? x.col : '');
         // illustration : le choix enregistré sur le site, retrouvé par la clé ou par l'image annoncée
-        const art = artResolue(x.k, x.i);
+        let art = artResolue(x.k, x.i);
+        // Annonce incomplète (partie quittée avant la fin du mulligan) : on relit le commandant
+        // dans la sauvegarde de cette salle, sur cet appareil, au lieu d'afficher un nom nu.
+        if (!art) { const sv = cmdDuSave(r.code, x.n); if (sv && sv.i) art = sv.i; }
         return cmdDot(x.c, art) + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>` + (x.n === r.host ? ' <span class="muted">(hôte)</span>' : '');
       }).join('<span class="vs">vs</span>');
     };
