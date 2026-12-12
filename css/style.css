@@ -1778,3 +1778,10 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (max-width: 519px) {
   #room #statsList > li .pbar, #room #statsList > li .pct { transform: translateY(-3px); }
 }
+
+/* Les lignes de salles reçoivent le même skin que les decks et les statistiques */
+#room #roomsList > li {
+  border: 1px solid #3a434f;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+}
