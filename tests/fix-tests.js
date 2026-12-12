@@ -9932,5 +9932,65 @@ t('Steel Hellkite : {X} détruit les permanents de valeur X du joueur blessé pa
   return true;
 });
 
+// 573. Thassa's Oracle : DB$ Dig DestinationZone Library + LibraryPosition 0 — la carte gardée revient sur le DESSUS
+// (avant, le moteur la mettait en main), le reste au-dessous, et la suite (victoire) attend le choix.
+t("Thassa's Oracle : la carte gardée reste sur le dessus, le reste au-dessous", () => {
+  const s = H.game(db);
+  const oracle = H.add(s, 'A', k("Thassa's Oracle"), 'hand');
+  const a = H.add(s, 'A', k('Island'), 'library');
+  const b = H.add(s, 'A', k('Forest'), 'library');
+  const c3 = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const c4 = H.add(s, 'A', k('Hill Giant'), 'library');
+  const c5 = H.add(s, 'A', k('Sol Ring'), 'library');
+  s.players.A.zones.library = [a, b, c3, c4, c5];
+  H.act(s, 'A', { type: 'cast', id: oracle, free: true });
+  H.resolve(s);
+  if (!s.players.A.search) return 'la fenêtre de fouille ne s’est pas ouverte (Dig ou dévotion non reconnus)';
+  if ((s.players.A.search.top || []).length !== 2) return 'X = ' + (s.players.A.search.top || []).length + ' carte(s) regardée(s) (dévotion au bleu = 2 attendue)';
+  H.act(s, 'A', { type: 'searchPick', id: a });
+  const lib = s.players.A.zones.library;
+  if (lib.length !== 5) return 'la bibliothèque ne contient plus ' + lib.length + ' cartes (5 attendues)';
+  if (lib[0] !== a) return 'la carte gardée n’est pas sur le dessus — dessus = ' + ((s.cards[lib[0]] || {}).name || lib[0]);
+  if (s.players.A.zones.hand.includes(a)) return 'la carte gardée est partie en main (LibraryPosition 0 ignoré)';
+  if (lib[lib.length - 1] !== b) return 'le reste n’est pas au-dessous — dessous = ' + ((s.cards[lib[lib.length - 1]] || {}).name || lib[lib.length - 1]);
+  return true;
+});
+
+// 574. Thassa's Oracle : « If X is greater than or equal to the number of cards in your library, you win the game »
+// (dévotion 2, bibliothèque 2 → victoire ; la condition est vérifiée APRÈS la remise sur le dessus, via la sous-capacité)
+t("Thassa's Oracle : gagne si la dévotion ≥ cartes de la bibliothèque", () => {
+  const s = H.game(db);
+  const oracle = H.add(s, 'A', k("Thassa's Oracle"), 'hand');
+  const a = H.add(s, 'A', k('Island'), 'library');
+  const b = H.add(s, 'A', k('Forest'), 'library');
+  s.players.A.zones.library = [a, b];
+  H.act(s, 'A', { type: 'cast', id: oracle, free: true });
+  H.resolve(s);
+  if (!s.players.A.search) return 'la fenêtre de fouille ne s’est pas ouverte';
+  H.act(s, 'A', { type: 'searchPick', id: a });
+  H.resolve(s);
+  if (!s.players.B.lost) return 'aucune victoire alors que X (2) ≥ bibliothèque (2) — « ' + (s.log[s.log.length - 1] || {}).msg + ' »';
+  if (s.players.A.lost) return 'le joueur qui gagne est marqué perdant';
+  if (s.players.A.search) return 'la fenêtre de fouille est restée ouverte après la victoire';
+  return true;
+});
+
+// 575. Contre-épreuve : dévotion insuffisante → aucune victoire (la condition n’est pas toujours vraie)
+t("Thassa's Oracle : pas de victoire si la dévotion < cartes de la bibliothèque", () => {
+  const s = H.game(db);
+  const oracle = H.add(s, 'A', k("Thassa's Oracle"), 'hand');
+  const a = H.add(s, 'A', k('Island'), 'library');
+  const b = H.add(s, 'A', k('Forest'), 'library');
+  const c3 = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  s.players.A.zones.library = [a, b, c3];
+  H.act(s, 'A', { type: 'cast', id: oracle, free: true });
+  H.resolve(s);
+  if (!s.players.A.search) return 'la fenêtre de fouille ne s’est pas ouverte';
+  H.act(s, 'A', { type: 'searchPick', id: a });
+  H.resolve(s);
+  if (s.players.B.lost) return 'victoire déclenchée alors que X (2) < bibliothèque (3)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
