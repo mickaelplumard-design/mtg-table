@@ -1644,3 +1644,23 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   /* Le dé de la bibliothèque a la même hauteur que les bulles voisines */
   #deckPanel #deckRand { height: 34px; min-height: 34px; max-height: 34px; width: 44px; padding: 0; font-size: 15px; }
 }
+
+/* ---------- iPhone portrait : bibliothèque alignée à droite, import en grille 2 × 2 ---------- */
+@media (max-width: 519px) {
+  /* « Mes decks » et le dé collent au bord droit du bloc */
+  #deckPanel .deck-filter { margin-left: auto; }
+
+  /* Grille 2 colonnes : titre + bouton sur la ligne 1, commandant + nom sur la ligne 2,
+     chaque case de même largeur que sa voisine de colonne. */
+  #room #importPanel .panel-head.import-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+    align-items: stretch;
+  }
+  #room #importPanel .import-head > h3 { order: 1; margin: 0; min-width: 0; }
+  #room #importPanel .import-head > h3 .blk-title { display: flex; width: 100%; justify-content: center; align-items: center; }
+  #room #importPanel .import-head > #importBtn { order: 2; width: 100%; margin: 0; }
+  #room #importPanel .import-head > #deckCmd { order: 3; width: 100%; flex: none; }
+  #room #importPanel .import-head > #deckName { order: 4; width: 100%; flex: none; }
+}
