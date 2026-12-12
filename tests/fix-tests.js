@@ -10648,5 +10648,25 @@ t('Saheeli, Sublime Artificer : reconnue par la couverture', () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 603. Shuri, Wakandan Inventor : « except it isn't legendary » — la copie n'est pas légendaire
+t("Shuri, Wakandan Inventor : la copie n'est pas légendaire", () => {
+  const s = H.game(db);
+  const sh = H.add(s, 'A', k('Shuri, Wakandan Inventor'), 'battlefield');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  const mox = H.add(s, 'A', k('Mox Amber'), 'battlefield');
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'tapMana', id: ring });
+  H.act(s, 'A', { type: 'activate', id: sh, idx: 0 });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || it.kind !== 'ability') return 'la capacité n’est pas sur la pile : ' + H.log(s, 3).join(' | ');
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: mox }, { id: ring }] });
+  if (!it.targets || it.targets.length !== 2) return 'cibles refusées : ' + H.log(s, 4).join(' | ');
+  H.resolve(s);
+  const c = s.cards[mox];
+  if (c.copyOf !== s.cards[ring].key) return 'copyOf = ' + c.copyOf;
+  if (!c.nonLeg) return 'nonLeg absent';
+  return /Legendary/.test(MT.Rules.info(db, c).type) ? 'type encore légendaire : ' + MT.Rules.info(db, c).type : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
