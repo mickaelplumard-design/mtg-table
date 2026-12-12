@@ -1872,3 +1872,21 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 
 /* Pastilles rondes des commandants : liseré neutre à l'intérieur (la taille ne change pas) */
 #roomsList .cmdart, .deck-list li .dcmd, #playerList .pcmd { box-sizing: border-box; border: 1px solid #3a434f; }
+
+/* Deck sélectionné hors salle : même peau que dans une salle (couleur choisie).
+   La règle neutre des lignes (#room #deckList li) l'emportait sur #deckPanel .deck-list li.sel. */
+#room #deckList > li.sel,
+#room #deckList > li.sel:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+}
+#room #deckList > li.sel .dname,
+#room #deckList > li.sel .by { color: var(--accent); }
+
+/* Marge de sécurité à droite des onglets Semaine / Mois / 2 ans (alignés sur les lignes) */
+#room #statsBox .panel-head { padding-right: 6px; }
+
+/* Salle ouverte : 4 lignes entières ; Statistiques : 3 lignes entières (plus de bulle coupée) */
+#room #roomsList { max-height: 176px; }
+#room #statsList { max-height: 144px; }

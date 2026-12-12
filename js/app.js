@@ -1502,7 +1502,7 @@
         if (!ids.length) { toast('Aucun deck dans cette liste.'); return; }
         const cur = me() && me().deck && me().deck.id; const pool = ids.length > 1 ? ids.filter((id) => id !== cur) : ids;
         const d = await fullDeck(MT.Lib.get(pool[Math.floor(Math.random() * pool.length)]));
-        if (d) { pickDeck(d); renderDeckList(); toast(`🎲 Deck choisi : ${d.name}`); }
+        if (d) { pickDeck(d); renderDeckList(); } // la ligne passe en surbrillance : pas de pop-up
       };
     }
     $('#deckList').innerHTML = list.length ? list.map((d) => {
