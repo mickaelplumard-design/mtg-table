@@ -867,10 +867,14 @@
     // Un appareil qui détient une partie commencée que le serveur ne connaît pas (ou plus) la lui
     // pousse : la liste des salles devient la même sur tous les appareils.
     try {
+      const phaseSrv = new Map(((MT.Srv && MT.Srv.liste) ? MT.Srv.liste() : [])
+        .map((s) => [String(s.code || '').toUpperCase(), s.phase]));
       for (const g of (MT.Net.savedGames() || [])) {
         const st = g.state || null;
-        if (!st || g.srv || st.phase !== 'game') continue;
-        if (MT.Srv && MT.Srv.sauver) MT.Srv.sauver(String(g.code || '').toUpperCase(), st);
+        if (!st || st.phase !== 'game') continue;                 // seule une partie commencée se partage
+        const cle = String(g.code || '').toUpperCase();
+        if (phaseSrv.get(cle) === 'game') continue;               // le serveur a déjà la version jouée
+        if (MT.Srv && MT.Srv.sauver) MT.Srv.sauver(cle, st);
       }
     } catch (e) { /* sauvegarde locale illisible : on ignore */ }
     await Promise.all([pSrv, pRooms]);
