@@ -2006,3 +2006,12 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   html.touch #room .room-head h2.blk-title code#roomCode { overflow: hidden; text-overflow: ellipsis; }
   #room .room-head .room-acts { margin-left: auto; }
 }
+
+/* iPhone : les barres des salles vont jusqu'au bord du bouton « Actualiser »
+   (les barres de défilement iOS sont en surimpression, aucune place à réserver) */
+@media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
+  #room #roomsList { padding-right: 0; scrollbar-gutter: auto; }
+}
+/* La note « Tu n'as pas encore de deck… » occupe toute la largeur de la liste,
+   alignée sur les autres lignes des deux côtés */
+#room #deckList > li.muted { grid-column: 1 / -1; }
