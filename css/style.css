@@ -1828,3 +1828,17 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 
 /* Marges uniquement au-dessus des rangées : rien ne reste sous la dernière */
 #room #hostControls .fmt-row, #room #hostControls .fmt-line { margin-top: 6px; margin-bottom: 0; }
+
+/* La note d'accueil : le cadre entoure toute la bulle (texte + bouton), pas seulement le texte */
+#room #noRoom .home-pane > p.muted {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+}
+#room #noRoom .home-pane {
+  border: 1px solid #3a434f;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 8px 10px;
+}
