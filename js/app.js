@@ -4719,7 +4719,9 @@
       }
       case 'leave': leave(); break;
       case 'draw': act({ type: 'draw', n: 1 }); break;
-      case 'mull': if (confirm('Mélanger ta main dans ta bibliothèque et repiocher 7 cartes ?')) act({ type: 'mulligan' }); break;
+      // Pas de boîte de dialogue native (le navigateur peut la bloquer) : le bouton « Mulligan »
+      // fait directement le geste, il n'y a rien d'irréversible.
+      case 'mull': act({ type: 'mulligan' }); break;
       case 'die': rollMyDie(b.dataset.die || PID); break;
       case 'first1': act({ type: 'chooseFirst', go: true }); break;
       case 'first0': act({ type: 'chooseFirst', go: false }); break;
