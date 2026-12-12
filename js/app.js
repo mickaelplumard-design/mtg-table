@@ -5285,5 +5285,11 @@
     else if (k === 't' && hoverId) act({ type: 'tap', id: hoverId });
     else if (e.key === ' ') { e.preventDefault(); primaryAction(); }
   });
-  window.addEventListener('beforeunload', (e) => { if (reloadOk) return; if (net && V && V.phase === 'game') { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', (e) => {
+    if (reloadOk) return;
+    // Fermeture de l'onglet alors que j'héberge un salon : on annonce la salle fermée tout de suite
+    // (sinon elle restait listée « salle ouverte » jusqu'à l'expiration de l'annonce).
+    try { if (net && net.isHost && net.code && (!V || V.phase !== 'game')) MT.Net.closeRoom(net.code); } catch (err) { /* ignore */ }
+    if (net && V && V.phase === 'game') { e.preventDefault(); e.returnValue = ''; }
+  });
 })();

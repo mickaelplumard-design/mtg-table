@@ -8,7 +8,8 @@
   // L'hôte publie régulièrement un petit résumé (code, pseudos, phase) ; l'accueil lit les annonces récentes.
   const ROOMS_URL = 'https://ntfy.sh/mtgtable-fr-v1-salles-k7q2' + (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '-test' : '');
   function announce(info) {
-    try { fetch(ROOMS_URL, { method: 'POST', body: JSON.stringify(info) }).catch(() => {}); } catch (e) { /* ignore */ }
+    // keepalive : l'annonce de fermeture doit partir même si la page se décharge (fermeture de l'onglet)
+    try { fetch(ROOMS_URL, { method: 'POST', body: JSON.stringify(info), keepalive: true }).catch(() => {}); } catch (e) { /* ignore */ }
   }
   // Fermer une salle depuis la liste (l'hôte, ou un admin) : n'importe qui peut publier sur le flux public
   function closeRoom(code) { announce({ code: String(code || '').toUpperCase(), closed: true }); }
@@ -26,9 +27,10 @@
       if (!latest[info.code] || latest[info.code].time <= m.time) latest[info.code] = info;
     }
     const now = Date.now() / 1000;
-    // Une salle en salon réannonce toutes les 5 min : 25 min de marge si une annonce est manquée.
+    // Une salle en salon réannonce toutes les 5 min : 8 min de marge si une annonce est manquée
+    // (au-delà, l'onglet a été fermé sans « Quitter » : la salle ne doit pas rester ouverte des heures).
     // Une partie en cours, elle, peut rester silencieuse longtemps (téléphone en veille) : 3 h.
-    const vivante = (x) => now - x.time < (x.phase === 'game' ? 3 * 3600 : 1200);
+    const vivante = (x) => now - x.time < (x.phase === 'game' ? 3 * 3600 : 480);
     return Object.values(latest).filter((x) => !x.closed && vivante(x)).sort((a, b) => b.time - a.time);
   }
 
@@ -39,7 +41,7 @@
   function roomsFiltrees(src) {
     const now = Date.now() / 1000;
     // Même règle que listRooms : une partie en cours reste visible bien plus longtemps qu'un salon
-    return Object.values(src).filter((x) => !x.closed && now - x.time < (x.phase === 'game' ? 3 * 3600 : 1200)).sort((a, b) => b.time - a.time);
+    return Object.values(src).filter((x) => !x.closed && now - x.time < (x.phase === 'game' ? 3 * 3600 : 480)).sort((a, b) => b.time - a.time);
   }
   function subscribeRooms(cb) {
     fluxCb = cb || null;
