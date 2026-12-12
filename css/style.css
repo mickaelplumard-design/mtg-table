@@ -2010,7 +2010,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 /* iPhone : les barres des salles vont jusqu'au bord du bouton « Actualiser »
    (les barres de défilement iOS sont en surimpression, aucune place à réserver) */
 @media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
-  #room #roomsList { padding-right: 0; scrollbar-gutter: auto; }
+  #room #roomsList,
+  #room #deckPanel .deck-list { padding-right: 0; scrollbar-gutter: auto; }
 }
 /* La note « Tu n'as pas encore de deck… » prend la largeur d'une seule bulle.
    En liste à une colonne (iPhone) elle occupe donc toute la ligne, en deux colonnes
