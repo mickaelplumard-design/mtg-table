@@ -9650,5 +9650,31 @@ t('Creeping Bloodsucker : entretien → 1 blessure à l’adversaire et autant d
   return true;
 });
 
+// Mirror Entity : « {X}: Until end of turn, creatures you control have base power and toughness X/X
+// and gain all creature types. » — le paramètre Forge AddAllCreatureTypes$ True n'était pas connu de la
+// liste AnimateAll, donc le nœud entier était refusé (aucun effet). Preuve observable : les créatures du
+// contrôleur passent en 3/3 et deviennent des zombies (tous les types), l'adversaire est intact, et tout
+// revient à la fin du tour.
+t('Mirror Entity : {X} → base 3/3 et tous les types pour MES créatures, jusqu’à la fin du tour', () => {
+  const s = H.game(db);
+  const me = H.add(s, 'A', k('Mirror Entity'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  for (let i = 0; i < 3; i++) H.act(s, 'A', { type: 'tapMana', id: H.add(s, 'A', k('Plains'), 'battlefield') });
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: me, idx: 0, x: 3 });
+  if (!s.stack.length) return 'l’aptitude n’est pas allée sur la pile';
+  H.resolve(s); MT.Rules.sba(s);
+  const pb = MT.Rules.pt(s, s.cards[bear]);
+  if (pb.p !== 3 || pb.t !== 3) return `Grizzly Bears = ${pb.p}/${pb.t} (3/3 attendu)`;
+  if (!MT.Rules.isType(s, s.cards[bear], 'Zombie')) return 'la créature n’a pas gagné tous les types de créature';
+  if (s.cards[foe].anim) return 'la créature adverse a été animée';
+  if (MT.Rules.isType(s, s.cards[foe], 'Zombie')) return 'la créature adverse a gagné tous les types';
+  H.nextTurn(s); MT.Rules.sba(s);
+  const pa = MT.Rules.pt(s, s.cards[bear]);
+  if (pa.p !== 2 || pa.t !== 2) return `après la fin du tour : ${pa.p}/${pa.t} (2/2 attendu)`;
+  return MT.Rules.isType(s, s.cards[bear], 'Zombie') ? 'le type de créature est resté après la fin du tour' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
