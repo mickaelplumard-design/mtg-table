@@ -1512,3 +1512,12 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 /* CODE + Rejoindre : moitié / moitié */
 #room .join-row { display: flex; gap: 8px; align-items: stretch; }
 #room .join-row input, #room .join-row button { flex: 1 1 0; min-width: 0; width: auto; }
+
+/* Rejoindre : texte exactement centré dans sa bulle, et dans la rangée CODE */
+#room .join-row { align-items: center; }
+#room #joinBtn { display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; line-height: 1; }
+#room #codeInput { line-height: 1; }
+
+/* Une seule hauteur de ligne pour toutes les listes du salon (decks, salles, statistiques) */
+#room #deckList li, #room #roomsList li, #room #statsList li { min-height: 44px; }
+#room #deckList li { padding-top: 7px; padding-bottom: 7px; }
