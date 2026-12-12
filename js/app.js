@@ -1013,7 +1013,7 @@
         <thead><tr><th>${title === 'Par adversaire' ? 'Adversaire' : 'Deck'}</th><th class="n">V</th><th class="n">D</th><th class="n">N</th></tr></thead><tbody>${body}</tbody></table></div>`;
     };
     const col = nameColor(lab);
-    return `<h5><span class="sname"${col ? ` style="color:${esc(col)}"` : ''}>${esc(lab)}</span> ${d.w} victoire${d.w > 1 ? 's' : ''} · ${d.l} défaite${d.l > 1 ? 's' : ''}${d.d ? ' · ' + d.d + ' nul' + (d.d > 1 ? 's' : '') : ''}</h5>
+    return `<h5><span class="sname"${col ? ` style="color:${esc(col)}"` : ''}>${esc(lab)}</span> ${d.w} Victoire${d.w > 1 ? 's' : ''} · ${d.l} Défaite${d.l > 1 ? 's' : ''}${d.d ? ' · ' + d.d + ' Nulle' + (d.d > 1 ? 's' : '') : ''}</h5>
       <div class="cols">${table('Par deck', d.decks, 'Aucun deck enregistré.')}${table('Par adversaire', d.opps, 'Aucun adversaire.')}</div>`;
   }
   function placeStatsTip(x, y) {
@@ -1030,6 +1030,23 @@
     statsTipEl.innerHTML = html; statsTipEl.hidden = false; placeStatsTip(e.clientX, e.clientY);
   });
   document.addEventListener('mousemove', (e) => { if (!statsTipEl.hidden) placeStatsTip(e.clientX, e.clientY); });
+  // iPhone : pas de survol au doigt. Un appui maintenu (400 ms) sur une ligne ouvre la même infobulle.
+  let tipTouche = 0;
+  document.addEventListener('touchstart', (e) => {
+    const li = e.target.closest('#statsList li[data-p]'); if (!li) return;
+    const t = e.touches && e.touches[0]; if (!t) return;
+    const x = t.clientX, y = t.clientY;
+    clearTimeout(tipTouche);
+    tipTouche = setTimeout(() => {
+      const html = statsTipHtml(li.dataset.p); if (!html) return;
+      statsTipEl.innerHTML = html; statsTipEl.hidden = false; placeStatsTip(x, y);
+    }, 400);
+  }, { passive: true });
+  document.addEventListener('touchmove', () => clearTimeout(tipTouche), { passive: true });
+  document.addEventListener('touchend', () => {
+    clearTimeout(tipTouche);
+    setTimeout(() => { statsTipEl.hidden = true; }, 2500); // le temps de lire
+  }, { passive: true });
   document.addEventListener('mouseout', (e) => {
     const li = e.target.closest('#statsList li[data-p]');
     if (li && !(e.relatedTarget && li.contains(e.relatedTarget))) statsTipEl.hidden = true;

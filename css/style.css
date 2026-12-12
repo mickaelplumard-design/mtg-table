@@ -1920,3 +1920,26 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #room #roomsList { height: 144px; max-height: 144px; }
   #room:has(#playerList li:nth-child(4)) #statsList { height: 94px; max-height: 94px; }
 }
+
+/* Bibliothèque : le dé prend la hauteur des autres bulles de la ligne, et la liste colle au titre */
+#room #deckRand { height: 34px; }
+#deckPanel .deck-list { padding-top: 0; }
+
+/* Boutons des lignes (deck, poubelle, rejoindre, œil, −) : un seul et même fond,
+   celui de « Rejoindre », qui était la seule bulle remplie */
+#room #deckList li > button.small,
+#room #roomsList li > button.small,
+#room #playerList li > button.small {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid #3a434f;
+  color: #e8ebef;
+}
+
+/* Ligne sélectionnée : les boutons qu'elle contient gardent une bordure blanche, pas la teinte */
+#room #deckList > li.sel > button.small { border-color: #ffffff; }
+#room #playerList li.on .del { border-color: #ffffff; }
+
+/* Infobulle des statistiques : « Par deck » / « Par adversaire » dans la couleur du joueur */
+#statsTip h6 { color: var(--accent); }
+/* iPhone : l'appui maintenu ne doit pas ouvrir le menu de sélection de texte */
+#statsList li { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
