@@ -1432,6 +1432,11 @@ html.touch #handCards .card { touch-action: pan-x; }
   #zoom.touch:has(img.zback) img { width: auto; max-width: 100%; max-height: calc((100vh - 40px) / 2); }
 }
 
+/* Au doigt, un appui long sur une illustration ne doit ni ouvrir le menu d'image de Safari, ni
+   « soulever » l'image en glisser natif : iOS affiche alors une vignette flottante par-dessus
+   l'aperçu (la « deuxième petite carte ») et c'est elle qui avale le premier tap de fermeture. */
+html.touch img { -webkit-user-drag: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+
 /* Au doigt, un appui long sur une illustration ne doit pas ouvrir le menu d'image de Safari
    (il remplace l'aperçu de la carte) */
 html.touch #deckList .dcmd img, html.touch #playerList .pcmd img, html.touch #roomsList .cmdart img,

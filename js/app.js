@@ -673,7 +673,7 @@
       const bg = !cs.length ? '' : cs.length === 1 ? CMD_COL[cs[0]]
         : `conic-gradient(${cs.map((x, i) => `${CMD_COL[x]} ${Math.round(i * 100 / cs.length)}% ${Math.round((i + 1) * 100 / cs.length)}%`).join(',')})`;
       const tip = cs.length ? `Commandant : ${cs.join('')}` : 'Commandant';
-      if (art) return `<span class="cmdart" title="${tip}" data-zimg="${esc(art)}"><img src="${esc(art)}" alt=""></span>`;
+      if (art) return `<span class="cmdart" title="${tip}" data-zimg="${esc(art)}"><img src="${esc(art)}" alt="" draggable="false"></span>`;
       if (!bg) return '';
       return `<span class="cmddot" style="background:${bg}" title="${tip}"></span>`;
     };
@@ -1410,7 +1410,7 @@
           const cc = ck ? (DB[ck] || (V.db || {})[ck] || (lib && lib.db && lib.db[ck]) || {}) : {};
           // Illustration choisie par le joueur (état de la partie) prioritaire sur celle de la base
           const art = (ck && ((p.arts || {})[ck] || {}).img) || (ck && (artCloud(ck) || {}).img) || cc.img || '';
-          return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" data-cmdkey="${esc((p.deck.cmds && p.deck.cmds[0] && p.deck.cmds[0].key) || '')}" title="${esc(p.deck.name)}${p.deck.author ? ` par ${esc(pubN(p.deck.author))}` : ''}">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</span>
+          return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" data-cmdkey="${esc((p.deck.cmds && p.deck.cmds[0] && p.deck.cmds[0].key) || '')}" title="${esc(p.deck.name)}${p.deck.author ? ` par ${esc(pubN(p.deck.author))}` : ''}">${art ? `<img src="${esc(art)}" alt="" loading="lazy" draggable="false">` : '🃏'}</span>
             <span class="pinfo muted">${V.cmdMode && !p.deck.cmdN ? '<span class="warn">⚠ pas de commandant</span>' : ''}</span></span>`;
         })() : '<span class="muted">pas encore de deck</span>'}
         ${pid === extraSeat ? '<button class="small ghost del" data-solo-del title="Retirer ce 2ᵉ joueur">−</button>' : ''}
@@ -1564,7 +1564,7 @@
       const art = ((artCloud(cmdE && cmdE.key) || (LS.get('mt.arts', {}) || {})[cmdE && cmdE.key] || cmdC).img) || '';
       const cmdName = cmdC.nameFr || cmdC.name || '';
       const thumb = `<button type="button" class="dcmd${art ? '' : ' none'}${d.id === sel ? ' on' : ''}" data-deck="${esc(d.id)}" data-cmdkey="${esc(cmdE ? cmdE.key : '')}"
-        title="">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : '🃏'}</button>`;
+        title="">${art ? `<img src="${esc(art)}" alt="" loading="lazy" draggable="false">` : '🃏'}</button>`;
       return `<li class="${inUse[d.id] ? 'inuse' : ''}${d.id === sel ? ' sel' : ''}" data-deck="${esc(d.id)}">
         ${thumb}
         <span class="grow"><b class="dname">${esc(d.name)}</b><span class="by">par <b${(() => { const c = nameColor(pubN(d.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
@@ -4096,6 +4096,8 @@
   let lpT = null, lpAt = 0, lpCard = null, lpX = 0, lpY = 0, pinch = null, zoomPinch = 1, zoomFit = 1, zoomWH = null;
   // Centrée dans la partie visible de l'écran (visualViewport : la page peut être zoomée aux doigts) et réduite pour y tenir.
   function placeTouchZoom(w, h) {
+    // Les illustrations de l'aperçu ne doivent jamais partir en glisser natif iOS (vignette flottante)
+    zoomEl.querySelectorAll('img').forEach((i) => { i.draggable = false; });
     const vv = window.visualViewport || { offsetLeft: 0, offsetTop: 0, width: innerWidth, height: innerHeight };
     const s = vv.width / innerWidth; // part de la page visible (< 1 quand on a zoomé aux doigts)
     // Boutons : en bas de la partie visible, même taille à l'écran que sans zoom
