@@ -10108,5 +10108,16 @@ t('Myr Battlesphere : engage X Myr, gagne +X/+0 et inflige X blessures au joueur
   return true;
 });
 
+// Garde : le refus de `tapXType` ne doit pas s'appliquer aux capacités ACTIVÉES (A#) — leur coût est
+// vérifié à l'activation, pas par fgWhy. Sinon Kumena / Persistent Petitioners / Zombie Trailblazer
+// (coût `tapXType<1/…>`) repassaient en « à faire à la main ».
+t('fgWhy : une capacité activée à coût tapXType<1/…> reste automatisée (Kumena)', () => {
+  const cov = MT.Rules.coverage(db, k('Kumena, Tyrant of Orazca'));
+  const cap = (cov.manual || []).filter((x) => /^\[capacité\]/.test(x));
+  if (cap.length) return 'capacité(s) comptée(s) à la main : ' + JSON.stringify(cap);
+  const sc = MT.Rules._fg.fgScript(db[k('Kumena, Tyrant of Orazca')], 'Kumena, Tyrant of Orazca');
+  return sc && sc.abil.length ? true : 'script Forge introuvable (le test ne prouverait rien)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
