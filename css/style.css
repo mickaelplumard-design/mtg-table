@@ -1582,3 +1582,9 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #statsBox .stats-tabs { grid-auto-columns: auto; gap: 2px; }
   #statsBox .stats-tabs button { padding: 0 7px; font-size: 12px; white-space: nowrap; }
 }
+
+/* Portrait : les quatre modes prennent la largeur de leur texte (aucun libellé coupé) */
+@media (max-width: 519px) {
+  #hostControls .fmt-row.four.modes { grid-template-columns: repeat(4, minmax(0, auto)); justify-content: space-between; }
+  #hostControls .fmt-row.four.modes .fmt { padding: 0 6px; font-size: 11px; }
+}
