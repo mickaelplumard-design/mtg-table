@@ -1884,6 +1884,20 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 
 /* Marge de sécurité : la barre ne touche plus le bord des lignes */
 #statsList, #roomsBox .rooms-list, #deckPanel .deck-list { padding-right: 6px; scrollbar-gutter: stable; }
+/* Ordinateur : les listes qui défilent débordent de 16 px dans la marge de leur bloc. Leurs lignes
+   s'arrêtent ainsi pile sur le bord intérieur du bloc (le même axe que les lignes du bloc « Jouer »)
+   et la barre de défilement se retrouve plus à droite, dans la marge du bloc. */
+@media (min-width: 801px) {
+  #room #roomsList, #room #statsList, #room #deckPanel .deck-list { margin-right: -16px; }
+  /* les bulles Semaine / Mois / 2 ans s'alignent sur ce même axe (l'en-tête réservait 16 px) */
+  #statsBox .panel-head { padding-right: 0; }
+  /* le statut vide laissait un écart de 14 px : « Signaler un bug » et « Quitter » tombaient
+     juste avant le bord intérieur du bloc */
+  #room .room-head .status:empty { display: none; }
+  /* libellé de confirmation entier dans le bouton « Quitter » */
+  #room .room-acts { flex: 0 0 auto; }
+  #room .room-acts button { white-space: nowrap; }
+}
 @media (max-width: 800px) { #room { padding-right: 6px; } }
 
 /* Pastilles rondes des commandants : liseré neutre à l'intérieur (la taille ne change pas) */
