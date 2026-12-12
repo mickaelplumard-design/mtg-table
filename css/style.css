@@ -1519,5 +1519,5 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #room #codeInput { line-height: 1; }
 
 /* Une seule hauteur de ligne pour toutes les listes du salon (decks, salles, statistiques) */
-#room #deckList li, #room #roomsList li, #room #statsList li { min-height: 44px; }
+#room #deckList li, #room #roomsList li, #room #statsList li { height: 44px; min-height: 44px; }
 #room #deckList li { padding-top: 7px; padding-bottom: 7px; }
