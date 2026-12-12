@@ -1970,7 +1970,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 /* iPhone (portrait ET paysage) : une seule colonne, TOUJOURS 4 salles et 4 statistiques
    quel que soit le nombre de joueurs, et l'ordre Jouer → Salle → Bibliothèque → Importer → Statistiques. */
 @media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
-  #room { height: auto; overflow: visible; }
+  /* La page défile dans #room : il reste le conteneur de défilement (overflow visible = plus aucun défilement) */
+  #room { height: 100dvh; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   .room-cols { display: flex; flex-direction: column; gap: 12px; }
   .room-col, #deckSide { display: contents; }
   .room-col:first-child > .panel:first-child { order: 1; }
