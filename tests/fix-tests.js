@@ -10668,5 +10668,55 @@ t("Shuri, Wakandan Inventor : la copie n'est pas légendaire", () => {
   return /Legendary/.test(MT.Rules.info(db, c).type) ? 'type encore légendaire : ' + MT.Rules.info(db, c).type : true;
 });
 
+// 604. The Darkness Crystal : « s'il devait mourir, exilez-le à la place et vous gagnez 2 PV »
+t('The Darkness Crystal : la créature adverse est exilée au lieu de mourir (+2 PV)', () => {
+  const s = H.game(db);
+  const cry = H.add(s, 'A', k('The Darkness Crystal'), 'battlefield');
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.players.A.life = 20;
+  MT.Rules.dealDamage(s, s.cards[cry], 'A', s.cards[bears], 5, false);
+  MT.Rules.sba(s);
+  if (s.players.B.zones.graveyard.includes(bears)) return 'la créature est allée au cimetière';
+  if (!s.players.B.zones.exile.includes(bears)) return 'la créature n’est pas exilée : ' + JSON.stringify(Object.keys(s.players.B.zones).map((z) => [z, s.players.B.zones[z].length]));
+  if (s.cards[bears].exBy !== cry) return 'exBy = ' + s.cards[bears].exBy + ' (la source attendue est ' + cry + ')';
+  return s.players.A.life === 22 ? true : 'vie A = ' + s.players.A.life + ' (22 attendu)';
+});
+
+// 605. The Darkness Crystal : la capacité ramène la carte exilée, engagée, avec deux marqueurs +1/+1
+t('The Darkness Crystal : la carte exilée revient engagée avec deux marqueurs +1/+1', () => {
+  const s = H.game(db);
+  const cry = H.add(s, 'A', k('The Darkness Crystal'), 'battlefield');
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Swamp'), 'battlefield');
+  s.players.A.life = 20;
+  MT.Rules.dealDamage(s, s.cards[cry], 'A', s.cards[bears], 5, false);
+  MT.Rules.sba(s);
+  if (!s.players.B.zones.exile.includes(bears)) return 'la créature n’est pas exilée';
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  for (const id of s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((c) => /\bLand\b/.test(MT.Rules.info(db, c).type)).map((c) => c.id)) H.act(s, 'A', { type: 'tapMana', id });
+  H.act(s, 'A', { type: 'activate', id: cry, idx: 0 });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || it.kind !== 'ability') return 'la capacité n’est pas sur la pile : ' + H.log(s, 4).join(' | ');
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0) || [];
+  if (!cands.some((x) => x.id === bears)) return 'la carte exilée n’est pas proposée : ' + JSON.stringify(cands.map((x) => x.id));
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bears }] });
+  if (!it.targets || it.targets.length !== 1) return 'cible refusée : ' + H.log(s, 4).join(' | ');
+  H.resolve(s);
+  const c = s.cards[bears];
+  if (!s.players.A.zones.battlefield.includes(bears)) return 'la carte n’est pas sur le champ de bataille sous ton contrôle : ' + H.log(s, 4).join(' | ');
+  if (c.ctrl !== 'A') return 'contrôleur = ' + c.ctrl;
+  if (!c.tapped) return 'la carte n’arrive pas engagée';
+  if ((c.counters['+1/+1'] || 0) !== 2) return 'marqueurs +1/+1 = ' + (c.counters['+1/+1'] || 0);
+  const pt = MT.Rules.pt(s, c);
+  return pt.p === 4 && pt.t === 4 ? true : 'force/endurance = ' + JSON.stringify(pt);
+});
+
+// 606. The Darkness Crystal : reconnue par la couverture (cible dans l'exil, TgtZone$ Exile)
+t('The Darkness Crystal : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('The Darkness Crystal'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

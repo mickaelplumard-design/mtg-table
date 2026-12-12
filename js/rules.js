@@ -2872,8 +2872,8 @@
     const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = [];
     // Cible décrite par le script Forge : on filtre avec SON ValidTgts (précis et indépendant de la
     // langue du texte — une base en français faisait échouer targetLegal et la fenêtre restait vide).
-    let vtg = null, ttype = '', tvt = null;
-    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null;
+    let vtg = null, ttype = '', tvt = null, tzn = '';
+    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; tzn = nd0 && nd0.TgtZone ? String(nd0.TgtZone) : '';
       // Chaque nœud de la chaîne peut décrire SA cible : « target artifact you control becomes a copy of another
       // target artifact or creature you control » (Saheeli) — la 2ᵉ passe filtrée sur le ValidTgts du 1ᵉʳ nœud
       // excluait les créatures qui ne sont pas des artefacts. On suit les SubAbility pour trouver le nœud de la cible n° nPicked.
@@ -2932,6 +2932,11 @@
       // « target creature card in a graveyard » (Necromancy, Mortuary Mire) : les cartes du cimetière sont des cibles
       if (/\bgraveyards?\b/i.test(txt) && !(artPair && nPicked === 0)) for (const q of living(s)) for (const id of (s.players[q].zones.graveyard || [])) {
         const cc2 = s.cards[id]; if (cc2 && cc2.id !== it.cardId && ok({ id })) out.push({ id });
+      }
+      // « put target creature card exiled with CARDNAME onto the battlefield » (The Darkness Crystal) : les
+      // cartes de l'EXIL sont des cibles — TgtZone$ Exile du script, ou « exiled with » dans le texte.
+      if ((tzn === 'Exile' || /\bexiled with\b/i.test(txt)) && !(artPair && nPicked === 0)) for (const q of living(s)) for (const id of (s.players[q].zones.exile || [])) {
+        const cc3 = s.cards[id]; if (cc3 && cc3.id !== it.cardId && ok({ id })) out.push({ id });
       }
     }
     if (wantsSpell) for (const o of s.stack) {
@@ -3898,7 +3903,8 @@
   function targetOk(s, t, it2) {
     if (!t) return false;
     if (t.pid) return s.players[t.pid] && !s.players[t.pid].lost;
-    if (t.id) return zoneOf(s, t.id) === 'battlefield' || (!!it2 && /\bgraveyards?\b/i.test(String(it2.tText || it2.text || '')) && zoneOf(s, t.id) === 'graveyard');
+    if (t.id) { const z = zoneOf(s, t.id); const tx = String((it2 && (it2.tText || it2.text)) || '');
+      return z === 'battlefield' || (!!it2 && /\bgraveyards?\b/i.test(tx) && z === 'graveyard') || (!!it2 && /\bexiled with\b/i.test(tx) && z === 'exile'); } // The Darkness Crystal : cible dans l'exil
     if (t.sid) return s.stack.some((x) => x.sid === t.sid);
     return false;
   }
@@ -4824,7 +4830,7 @@
         const hid = (p.Origin === 'Library' && (p.Destination !== 'Library' || p.RememberChanged)) || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.RememberChanged) || (p.Origin === 'Hand' && p.Destination === 'Battlefield') || (p.Origin === 'Graveyard' && /^(Hand|Battlefield)$/.test(p.Destination)) || (p.Origin === 'Hand' && p.Destination === 'Library' && p.LibraryPosition === '-1');
         if (api === 'ChangeZone' && !multiO && !p.Defined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType)) return 'r13';
         // cibles dans son propre cimetière : choisies à la résolution (fenêtre du cimetière) ; autres zones / cimetières adverses : non
-        if (p.ValidTgts && p.Origin !== 'Battlefield' && !(api === 'ChangeZone' && p.Origin === 'Graveyard' && /^(Hand|Battlefield|Library|Exile)$/.test(p.Destination)) && !(api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Exile' && /\bSpell\b/.test(String(p.TargetType || '')))) return 'cible hors jeu ' + p.Origin;
+        if (p.ValidTgts && p.Origin !== 'Battlefield' && !(api === 'ChangeZone' && p.Origin === 'Graveyard' && /^(Hand|Battlefield|Library|Exile)$/.test(p.Destination)) && !(api === 'ChangeZone' && (p.Origin === 'Exile' || p.TgtZone === 'Exile') && /^(Battlefield|Hand|Library|Graveyard)$/.test(p.Destination)) && !(api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Exile' && /\bSpell\b/.test(String(p.TargetType || '')))) return 'cible hors jeu ' + p.Origin;
       }
       if (api === 'Dig' && p.LibraryPosition && p.DestinationZone === 'Library' && !/^(0|-1)$/.test(p.LibraryPosition)) return 'r15'; // dessus / dessous gérés, milieu non
       if (api === 'Discard' && p.Mode && !/^(TgtChoose|Random|Hand|RevealYouChoose)$/.test(p.Mode)) return 'r15';
@@ -5450,6 +5456,8 @@
               const pid2 = p.GainControl === 'True' ? ctrl : c.owner;
               St().moveCard(s, ctrl, c.id, to === 'battlefield' ? { zone: 'battlefield', pid: pid2 } : { zone: to }, true);
               if (p.Tapped === 'True') c.tapped = true;
+              // « … with two additional +1/+1 counters on it » (The Darkness Crystal)
+              if (to === 'battlefield' && p.WithCountersType) addCtr(s, c, FG_CTR[p.WithCountersType] || String(p.WithCountersType).toLowerCase(), p.WithCountersAmount ? amt('WithCountersAmount') : 1);
               if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(c.id);
               // « StaticEffect$ Animate » (Portal to Phyrexia) : la carte revient avec un type supplémentaire
               // (SVar:Animate → Mode$ Continuous | AddType$ Phyrexian)
