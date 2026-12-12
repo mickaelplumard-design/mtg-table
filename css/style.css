@@ -1562,3 +1562,23 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #room .play-head #startBtn, #room .play-head #cancelBtn { order: 3; }
 #room .play-head #soloBox { order: 4; flex: 0 1 auto; min-width: 0; margin-left: 0; }
 #room .play-head #soloBox:has(.seatpick) { flex: 1 1 100%; }
+
+/* ---------- Lignes du salon : le texte ne déborde jamais de la bulle de 44 px ---------- */
+#roomsList li > .grow, #roomsList li .grow { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- PV plus larges, Mulligan ajustés à leur texte (ordinateur et portrait) ---------- */
+#hostControls .fmt-line .fmt-row.two { flex: 1 1 46%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#hostControls .fmt-line .fmt-row.three { flex: 0 1 auto; grid-template-columns: repeat(3, minmax(0, auto)); }
+
+/* ---------- iPhone en portrait : PV et Mulligan sur deux lignes, aux tailles normales ---------- */
+@media (max-width: 519px) {
+  /* pastilles PV : pleine largeur, deux colonnes égales (elles ne rétrécissent plus) */
+  #hostControls .fmt-line .fmt-row.two { flex: 1 1 100%; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #hostControls .fmt-line .fmt-row.three { flex: 1 1 100%; width: 100%; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: start; }
+
+  /* Statistiques : le titre et les trois onglets tiennent sur la même ligne */
+  #statsBox .panel-head { gap: 4px; }
+  #statsBox .blk-title { padding: 0 9px; }
+  #statsBox .stats-tabs { grid-auto-columns: auto; gap: 2px; }
+  #statsBox .stats-tabs button { padding: 0 7px; font-size: 12px; white-space: nowrap; }
+}

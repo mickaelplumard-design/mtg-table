@@ -1691,9 +1691,17 @@
   { const h2rc = $('#roomCode').closest('h2'); (h2rc || $('#roomCode')).onclick = () => copyLink(); }
   { const cb = $('#cancelBtn'); if (cb) cb.onclick = () => {
       if (isHost()) { /* la salle est fermée pour tout le monde, comme « Quitter » */ }
-      sessionStorage.setItem('mt.backToRoom', '1');
       try { if (net) net.close(); } catch (e) { /* ignore */ }
-      net = null; V = null; goHome();
+      net = null; V = null;
+      // On reste dans le salon : la salle est fermée, mais on ne repasse pas par l'écran de connexion.
+      try { LS.set('mt.lastroom', null); } catch (e) { /* ignore */ }
+      try { sessionStorage.setItem('mt.backToRoom', '1'); sessionStorage.removeItem('mt.retour'); } catch (e) { /* ignore */ }
+      try { renderRoom(); } catch (e) { /* ignore */ }
+      try { syncNoRoom(); } catch (e) { /* ignore */ }
+      try { renderDeckList(); } catch (e) { /* ignore */ }
+      try { homeTab('create'); } catch (e) { /* ignore */ }
+      try { statsTab(); } catch (e) { /* ignore */ }
+      try { refreshRooms(); } catch (e) { /* réseau indisponible */ }
     }; }
   $('#homeBrand').onclick = (e) => { e.preventDefault(); leave(); };
   // « Quitter » : délégation + confirmation dans le bouton (aucune boîte de dialogue native,
