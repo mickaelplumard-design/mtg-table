@@ -2012,6 +2012,9 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
   #room #roomsList,
   #room #deckPanel .deck-list { padding-right: 0; scrollbar-gutter: auto; }
+  /* iPhone : la liste de decks perd aussi son dégagement de 2 px à gauche,
+     sinon la note et les bulles sont en retrait de 2 px par rapport au titre */
+  #room #deckPanel .deck-list { padding-left: 0; }
 }
 /* La note « Tu n'as pas encore de deck… » prend la largeur d'une seule bulle.
    En liste à une colonne (iPhone) elle occupe donc toute la ligne, en deux colonnes
