@@ -1777,7 +1777,10 @@
           // évaluation sans récursion (un filtre peut demander les capacités d'une carte → fx)
           if (FX_IN) continue; FX_IN++;
           try {
-            if (st.cond && !fgValid(s, o, st.cond, { card: o })) continue; // statique sous condition d'enveloppe (mode choisi : Frostcliff Siege)
+            if (st.cond) { // statique accordée sous condition d'enveloppe (mode choisi : Frostcliff Siege ; « Commander creatures you own have … » : Inspiring Leader)
+              const cs = String(st.cond);
+              const held = /^(Card\.)?Self\b/.test(cs) ? fgValid(s, o, cs, { card: o }) : bfCards(s).some((x) => fgValid(s, o, cs, { card: x }));
+              if (!held) continue; }
             if (!fgValid(s, o, st.fg.Affected, { card: c }) || !fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
             // « AffectedX » se calcule par carte affectée (Moraug : +1/+0 par attaque de CETTE créature)
             const a = (v) => (v == null ? 0 : fgAmount(s, { ctrl: o.ctrl }, st.sc, v, { me: v === 'AffectedX' ? c : o, src: o, lki: [] }));

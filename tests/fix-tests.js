@@ -9567,6 +9567,24 @@ t('Frostcliff Siege : le mode se choisit à l’arrivée et s’applique aussit�
   return p.p === 3 && kw.trample && kw.haste ? true : `Temur → ${p.p}/${p.t} ${JSON.stringify(Object.keys(kw))}`;
 });
 
+t('Inspiring Leader : la statique accordée par « Commander creatures you own have … » ne s’applique que si un commandant est en jeu', () => {
+  const db2 = Object.assign({}, db, {
+    'test:insp': { key: 'test:insp', name: 'Inspiring Leader', type: 'Creature — Human Advisor', cost: '{2}{W}', cmc: 3, power: 1, toughness: 1,
+      text: 'Commander creatures you own have "Creature tokens you control get +2/+2."',
+      forge: 'Name:Inspiring Leader\nS:Mode$ Continuous | Affected$ Creature.IsCommander+YouOwn | AddStaticAbility$ BuffTokens | Description$ Commander creatures you own have "Creature tokens you control get +2/+2."\nSVar:BuffTokens:Mode$ Continuous | Affected$ Creature.token+YouCtrl | AddPower$ 2 | AddToughness$ 2 | Description$ Creature tokens you control get +2/+2.' },
+    'test:tok3': { key: 'test:tok3', name: 'Test Jeton', type: 'Creature — Soldier', cost: '', cmc: 0, power: 1, toughness: 1, text: '' },
+    'test:cmdr': { key: 'test:cmdr', name: 'Test Commandant', type: 'Legendary Creature — Human', cost: '', cmc: 0, power: 2, toughness: 2, text: '' },
+  });
+  const mk = (cmd) => { const s = H.game(db2); s.phase = 'game';
+    H.add(s, 'A', 'test:insp', 'battlefield');
+    if (cmd) s.cards[H.add(s, 'A', 'test:cmdr', 'battlefield')].isCmd = true;
+    const tok = H.add(s, 'A', 'test:tok3', 'battlefield'); s.cards[tok].token = true;
+    return MT.Rules.pt(s, s.cards[tok]); };
+  const avec = mk(true), sans = mk(false);
+  if (avec.p !== 3 || sans.p !== 1) return `avec commandant ${avec.p}/${avec.t} (3/3), sans ${sans.p}/${sans.t} (1/1)`;
+  return true;
+});
+
 // Wulfgar : « If a creature you control attacking causes a triggered ability of a permanent you
 // control to trigger, that ability triggers an additional time. » — la statique Forge (Panharmonicon
 // avec ValidCard Creature.YouCtrl+attacking) n'était pas acceptée ; elle l'est maintenant.
