@@ -10718,5 +10718,72 @@ t('The Darkness Crystal : reconnue par la couverture', () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 607. Twenty-Toed Toad : 20 marqueurs sur lui → gagner la partie en attaquant
+//      (« Count$Compare Y GE20.20.Z » : la branche vraie est un nombre, la branche fausse un SVar)
+t('Twenty-Toed Toad : vingt marqueurs → victoire à l’attaque', () => {
+  const s = H.game(db);
+  s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const toad = H.add(s, 'A', k('Twenty-Toed Toad'), 'battlefield');
+  s.cards[toad].counters = { '+1/+1': 20 };
+  for (let i = 0; i < 20; i++) H.add(s, 'A', k('Mountain'), 'library');
+  for (let i = 0; i < 20; i++) H.add(s, 'B', k('Island'), 'library');
+  s.combat = { attackers: {}, pw: {} };
+  MT.Rules.action(s, 'A', { type: 'attack', id: toad, def: 'B' }, 'A');
+  MT.Rules.action(s, 'A', { type: 'confirmAttack' }, 'A');
+  H.resolve(s);
+  if (!s.players.B.lost) return 'B n’a pas perdu : ' + H.log(s, 5).join(' | ');
+  return s.players.A.lost ? 'A a perdu aussi' : true;
+});
+
+// 608. Twenty-Toed Toad : le seuil de 20 cartes en main est l'autre branche, et une seule attaquante
+//      ne déclenche PAS « whenever you attack with two or more creatures » (ValidAttackersAmount$ GE2)
+t('Twenty-Toed Toad : 21 cartes en main → victoire ; 19 marqueurs + 5 cartes → rien', () => {
+  const run = (ctr, hand) => {
+    const s = H.game(db);
+    s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const toad = H.add(s, 'A', k('Twenty-Toed Toad'), 'battlefield');
+    s.cards[toad].counters = ctr ? { '+1/+1': ctr } : {};
+    for (let i = 0; i < hand; i++) H.add(s, 'A', k('Mountain'), 'hand');
+    for (let i = 0; i < 30; i++) H.add(s, 'A', k('Mountain'), 'library');
+    for (let i = 0; i < 30; i++) H.add(s, 'B', k('Island'), 'library');
+    s.combat = { attackers: {}, pw: {} };
+    MT.Rules.action(s, 'A', { type: 'attack', id: toad, def: 'B' }, 'A');
+    MT.Rules.action(s, 'A', { type: 'confirmAttack' }, 'A');
+    H.resolve(s);
+    return { won: !!s.players.B.lost, ctr: s.cards[toad].counters['+1/+1'] || 0, drew: s.players.A.zones.hand.length - hand };
+  };
+  const a = run(0, 21);
+  if (!a.won) return '21 cartes en main : pas de victoire';
+  const b = run(19, 5);
+  if (b.won) return '19 marqueurs et 5 cartes : victoire à tort';
+  if (b.ctr !== 19) return 'une seule attaquante ne doit pas poser de marqueur (marqueurs = ' + b.ctr + ')';
+  return b.drew === 0 ? true : 'une seule attaquante ne doit pas faire piocher (pioches = ' + b.drew + ')';
+});
+
+// 609. Twenty-Toed Toad : deux attaquantes → un marqueur +1/+1 et une carte (le filtre GE2 laisse passer le vrai cas)
+t('Twenty-Toed Toad : deux attaquantes → un marqueur et une carte', () => {
+  const s = H.game(db);
+  s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const toad = H.add(s, 'A', k('Twenty-Toed Toad'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false;
+  for (let i = 0; i < 30; i++) H.add(s, 'A', k('Mountain'), 'library');
+  for (let i = 0; i < 30; i++) H.add(s, 'B', k('Island'), 'library');
+  s.combat = { attackers: {}, pw: {} };
+  MT.Rules.action(s, 'A', { type: 'attack', id: toad, def: 'B' }, 'A');
+  MT.Rules.action(s, 'A', { type: 'attack', id: bear, def: 'B' }, 'A');
+  MT.Rules.action(s, 'A', { type: 'confirmAttack' }, 'A');
+  H.resolve(s);
+  const n = s.cards[toad].counters['+1/+1'] || 0;
+  if (n !== 1) return 'marqueurs = ' + n + ' (1 attendu) : ' + H.log(s, 5).join(' | ');
+  return s.players.A.zones.hand.length === 1 ? true : 'cartes en main = ' + s.players.A.zones.hand.length;
+});
+
+// 610. Twenty-Toed Toad : reconnue par la couverture
+t('Twenty-Toed Toad : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Twenty-Toed Toad'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

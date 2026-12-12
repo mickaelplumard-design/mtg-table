@@ -1063,7 +1063,10 @@
       case 'CounterAdded': case 'CounterAddedOnce': case 'CounterRemoved': r = ctrOk() && vc('ValidCard', { card: o }); break;
       case 'Drawn': r = vc('ValidCard', { card: o }) && (p.Number == null || +p.Number === ctx.nth); break;
       case 'BecomesTarget': r = vc('ValidTarget', { card: o }) && (p.ValidSource === 'Spell' ? !!ctx.spell : vc('ValidSource', ctx.other ? { card: ctx.other } : null)); break;
-      case 'AttackersDeclared': r = vc('AttackingPlayer', { pid: ctx.pid }) && (!p.ValidAttackers || (ctx.ids || []).some((id) => s.cards[id] && fgValid(s, c, p.ValidAttackers, { card: s.cards[id] }))); break;
+      case 'AttackersDeclared': { // « Whenever you attack with two or more creatures » : le NOMBRE d'attaquantes est un filtre à part
+        const ids = (ctx.ids || []).filter((id) => s.cards[id] && (!p.ValidAttackers || fgValid(s, c, p.ValidAttackers, { card: s.cards[id] })));
+        const am = p.ValidAttackersAmount ? String(p.ValidAttackersAmount).match(/^(\w\w)(\d+)$/) : null;
+        r = vc('AttackingPlayer', { pid: ctx.pid }) && (!p.ValidAttackers || ids.length > 0) && (!am || fgCmp(ids.length, am[1], +am[2])); break; }
       case 'TokenCreated': r = vc('ValidToken', { card: o }); break;
       case 'AttackersDeclaredOneTarget': { const ids = (ctx.ids || []).filter((id) => s.cards[id] && (!p.ValidAttackers || fgValid(s, c, p.ValidAttackers, { card: s.cards[id] })));
         const am = String(p.ValidAttackersAmount || 'GE1').match(/^(\w\w)(\d+)$/);
@@ -4527,7 +4530,8 @@
     return null; }
   function fgBaseOk(sc, base, d) {
     if (fgxOk(base)) return true;
-    { const m = base.match(/^Count\$Compare (\w+) (GE|LE|EQ|GT|LT|NE)(\d+|\w+)\.(\d+)\.(\d+)$/); if (m) return fgAmountOk(sc, m[1]) && (/^\d+$/.test(m[3]) || fgAmountOk(sc, m[3])); }
+    // « Count$Compare Y GE20.20.Z » (Twenty-Toed Toad) : la branche vraie ET la branche fausse peuvent être un SVar
+    { const m = base.match(/^Count\$Compare (\w+) (GE|LE|EQ|GT|LT|NE)(\d+|\w+)\.(\d+|\w+)\.(\d+|\w+)$/); if (m) return [m[1], m[3], m[4], m[5]].every((x) => /^\d+$/.test(x) || ((d || 0) < 5 && fgAmountOk(sc, x, (d || 0) + 1))); }
     if (base === 'Count$RollResult' || base === 'Count$ChosenNumber' || base === 'DungeonsCompleted$Amount' || base === 'Count$ResolvedThisTurn' || /^Count\$AltCost\.\d+\.\d+$/.test(base)) return true;
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
@@ -4581,7 +4585,10 @@
     const card = (c) => (c && s.cards[c.id] ? s.cards[c.id] : c);
     const me = ctx.me || ctx.src; const you = it.ctrl || (me && me.ctrl); let mm;
     if (base === 'Count$xPaid') n = it.x || 0;
-    else if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) { const t2 = base.split('.')[1]; const key2 = /^P1P1$/i.test(t2) ? '+1/+1' : /^M1M1$/i.test(t2) ? '-1/-1' : t2.toLowerCase(); n = ((me && s.cards[me.id] ? s.cards[me.id] : me) || {}).counters ? (((me && s.cards[me.id] ? s.cards[me.id] : me).counters[key2]) || 0) : 0; }
+    else if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) { const t2 = base.split('.')[1]; const cc0 = (me && s.cards[me.id] ? s.cards[me.id] : me) || {};
+      // « CardCounters.ALL » (Twenty-Toed Toad) : total de TOUS les marqueurs de la carte
+      if (/^ALL$/i.test(t2)) n = Object.values(cc0.counters || {}).reduce((a, x) => a + (+x || 0), 0);
+      else { const key2 = /^P1P1$/i.test(t2) ? '+1/+1' : /^M1M1$/i.test(t2) ? '-1/-1' : t2.toLowerCase(); n = (cc0.counters && (cc0.counters[key2] || 0)) || 0; } }
     else if (base === 'PlayerCountOpponents$Amount') n = Math.max(0, living(s).length - 1);
     else if (base === 'Sacrificed$CardPower') n = (s.lastSac && s.lastSac.pow) || 0;
     else if (base === 'Sacrificed$CardToughness') n = (s.lastSac && s.lastSac.tou) || 0;
@@ -4656,7 +4663,11 @@
     else if ((mm = base.match(/^Count\$YourCounters(Experience|Poison)$/))) { const P = s.players[you] || {}; n = mm[1] === 'Poison' ? P.poison || 0 : (P.pc || {}).xp || 0; }
     else if (base === 'Count$YourStartingLife') n = s.startLife || 20;
     else if ((mm = base.match(/^Count\$ManaPool:(\w+)$/))) { const pool = (s.players[you] || {}).pool || {}; const k = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: 'C' }[mm[1]]; n = k ? pool[k] || 0 : Object.values(pool).reduce((a, x) => a + (+x || 0), 0); }
-    else if ((mm = base.match(/^Count\$Compare (\w+) (GE|LE|EQ|GT|LT|NE)(\d+|\w+)\.(\d+)\.(\d+)$/))) n = fgCmp(fgAmount(s, it, sc, mm[1], ctx), mm[2], /^\d+$/.test(mm[3]) ? +mm[3] : fgAmount(s, it, sc, mm[3], ctx)) ? +mm[4] : +mm[5];
+    else if ((mm = base.match(/^Count\$Compare (\w+) (GE|LE|EQ|GT|LT|NE)(\d+|\w+)\.(\d+|\w+)\.(\d+|\w+)$/))) {
+      // « Compare Y GE20.20.Z » (Twenty-Toed Toad) : les deux issues peuvent être un SVar, pas seulement un nombre
+      const cval = (x) => (/^\d+$/.test(x) ? +x : fgAmount(s, it, sc, x, ctx));
+      n = fgCmp(fgAmount(s, it, sc, mm[1], ctx), mm[2], cval(mm[3])) ? cval(mm[4]) : cval(mm[5]);
+    }
     else if (fgxOk(base) && !/^PlayerCountOpponents\$(Lowest|Highest)LifeTotal$/.test(base)) n = fgxVal(s, it, base, me, you, ctx) || 0;
     else if ((mm = base.match(/^PlayerCountOpponents\$(Lowest|Highest)LifeTotal$/))) { const ls = living(s).filter((q) => q !== you).map((q) => s.players[q].life); n = ls.length ? (mm[1] === 'Lowest' ? Math.min(...ls) : Math.max(...ls)) : 0; }
     else {
