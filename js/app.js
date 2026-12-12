@@ -281,6 +281,16 @@
         L.push('Aperçu : ' + (z.hidden ? 'masqué' : `${Math.round(r.width)}×${Math.round(r.height)}@${Math.round(r.left)},${Math.round(r.top)} classe="${z.className}" échelle="${z.style.scale || '1'}"`)
           + ' · copie ' + (zc && !zc.hidden && rc ? `${Math.round(rc.width)}×${Math.round(rc.height)}@${Math.round(rc.left)},${Math.round(rc.top)}` : 'masquée'));
       }
+      const dl = document.querySelector('#deckList'), dp = document.querySelector('#deckPanel');
+      if (dl && dp && !dp.hidden) { // largeur réelle du bloc et de ses lignes (liste trop courte, gouttière…)
+        const r1 = dl.getBoundingClientRect(), r2 = dp.getBoundingClientRect(), l1 = dl.querySelector('li:not(.muted)');
+        const r3 = l1 ? l1.getBoundingClientRect() : null, cs = getComputedStyle(dl);
+        L.push('Bibliothèque : bloc ' + Math.round(r2.left) + '→' + Math.round(r2.right) + ' (' + Math.round(r2.width) + ')'
+          + ' · liste ' + Math.round(r1.left) + '→' + Math.round(r1.right) + ' (client ' + dl.clientWidth + ')'
+          + (r3 ? ' · ligne ' + Math.round(r3.left) + '→' + Math.round(r3.right) : '')
+          + ' · pad-right ' + cs.paddingRight + ' · gutter ' + cs.scrollbarGutter
+          + ' · lignes ' + dl.children.length + ' · hauteur ' + Math.round(r1.height));
+      }
       const fx = [...document.body.children].filter((e) => !e.hidden && getComputedStyle(e).position === 'fixed')
         .map((e) => { const b = e.getBoundingClientRect(); return `${e.id || e.className || e.tagName}:${Math.round(b.width)}×${Math.round(b.height)}`; })
         .filter((s) => !s.includes(':0×0'));

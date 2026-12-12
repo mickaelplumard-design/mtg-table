@@ -2034,8 +2034,10 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
   #room #roomsList { padding-right: 0; scrollbar-gutter: auto; }
   /* Bibliothèque : elle défile, donc elle garde sa gouttière de 6 px comme la liste des
-     statistiques — sans elle, la barre de défilement se superposait aux boutons « Deck ». */
-  #room #deckPanel .deck-list { padding-right: 6px; scrollbar-gutter: stable; }
+     statistiques — sans elle, la barre de défilement se superposait aux boutons « Deck ».
+     En revanche pas de réserve `stable` : iOS réservait ~10 px de plus pour une barre qui
+     flotte de toute façon au-dessus du contenu, et les lignes s'arrêtaient trop tôt. */
+  #room #deckPanel .deck-list { padding-right: 6px; scrollbar-gutter: auto; }
 }
 /* iPhone portrait : la liste de decks perd son dégagement de 2 px à gauche,
    sinon la note et les bulles sont en retrait de 2 px par rapport au titre.
