@@ -1596,5 +1596,3 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #roomsList { grid-template-columns: minmax(0, 1fr); }
 #roomsList > li { min-width: 0; width: 100%; }
 #roomsList > li > .grow { flex: 1 1 0; min-width: 0; }
-#deckList > li, #statsList > li, #playerList > li { min-width: 0; }
-#deckList > li > .grow, #statsList > li > .grow { flex: 1 1 0; min-width: 0; }
