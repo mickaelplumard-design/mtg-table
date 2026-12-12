@@ -864,6 +864,15 @@
     const pRooms = Promise.race([MT.Net.listRooms().catch(() => null), new Promise((res) => setTimeout(() => res(null), 6000))]).then((rooms) => {
       if (Array.isArray(rooms)) { lastRooms = rooms; if (!$('#room').hidden) renderRooms(lastRooms); }
     });
+    // Un appareil qui détient une partie commencée que le serveur ne connaît pas (ou plus) la lui
+    // pousse : la liste des salles devient la même sur tous les appareils.
+    try {
+      for (const g of (MT.Net.savedGames() || [])) {
+        const st = g.state || null;
+        if (!st || g.srv || st.phase !== 'game') continue;
+        if (MT.Srv && MT.Srv.sauver) MT.Srv.sauver(String(g.code || '').toUpperCase(), st);
+      }
+    } catch (e) { /* sauvegarde locale illisible : on ignore */ }
     await Promise.all([pSrv, pRooms]);
     roomsBusy = false; if (btn) btn.classList.remove('busy');
     renderRooms(lastRooms);

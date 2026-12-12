@@ -99,7 +99,7 @@ const putSave = db.prepare(`INSERT INTO saves (code, state, host, players, phase
     phase = excluded.phase, turn = excluded.turn, updated_at = excluded.updated_at,
     uid = COALESCE(excluded.uid, saves.uid)`);
 const getSave = db.prepare('SELECT code, state, host, players, phase, turn, updated_at, uid FROM saves WHERE code = ?');
-const listSaves = db.prepare('SELECT code, host, players, phase, turn, updated_at, uid FROM saves WHERE updated_at >= ? ORDER BY updated_at DESC LIMIT 30');
+const listSaves = db.prepare('SELECT code, host, players, phase, turn, updated_at, uid FROM saves WHERE updated_at >= ? ORDER BY (phase = \'game\') DESC, updated_at DESC LIMIT 60');
 const delSave = db.prepare('DELETE FROM saves WHERE code = ?');
 
 const insBug = db.prepare('INSERT INTO bugs (pseudo, desc, ctx, at) VALUES (?, ?, ?, ?)');
