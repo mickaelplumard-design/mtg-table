@@ -1588,3 +1588,13 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #hostControls .fmt-row.four.modes { grid-template-columns: repeat(4, minmax(0, auto)); justify-content: space-between; }
   #hostControls .fmt-row.four.modes .fmt { padding: 0 6px; font-size: 11px; }
 }
+
+/* ---------- Portrait : une ligne de salle ne peut jamais élargir son bloc ----------
+   Sans ces garde-fous, un libellé long (texte non coupé) poussait la largeur du bloc au-delà
+   de l'écran : les boutons « Rejoindre » sortaient à droite du cadre sur iPhone. */
+#room .room-cols > *, #room .room-col > .panel { min-width: 0; }
+#roomsList { grid-template-columns: minmax(0, 1fr); }
+#roomsList > li { min-width: 0; width: 100%; }
+#roomsList > li > .grow { flex: 1 1 0; min-width: 0; }
+#deckList > li, #statsList > li, #playerList > li { min-width: 0; }
+#deckList > li > .grow, #statsList > li > .grow { flex: 1 1 0; min-width: 0; }
