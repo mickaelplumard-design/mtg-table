@@ -425,7 +425,7 @@ button.disabled { opacity: .55; }
 .seatpick .swrow::-webkit-scrollbar { display: none; }
 /* Mêmes teintes, même taille et même rond que l'écran de connexion (22 px, 50 %) */
 .seatpick .swatch { flex: none; width: 22px; height: 22px; min-height: 0; padding: 0; border: 2px solid rgba(255,255,255,.35); border-radius: 50%; cursor: pointer; }
-.seatpick .swatch:hover, .seatpick .swatch:focus-visible { border-color: #fff; transform: scale(1.08); }
+.seatpick .swatch:hover, .seatpick .swatch:focus-visible { border-color: #fff; }
 .seatpick .seatx { flex: none; width: 22px; height: 22px; min-height: 0; padding: 0; line-height: 1; border-radius: 50%; border: 1px solid #ffffff42; background: #ffffff10; color: #cfd6e0; font-size: 11px; cursor: pointer; }
 .seatpick .seatx:hover { border-color: #fff; color: #fff; }
 .seatpick .swnone { font-size: 12px; white-space: nowrap; }
