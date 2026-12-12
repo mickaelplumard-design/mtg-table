@@ -284,7 +284,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|harnessed|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|harnessed|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy Player\.TriggeredTarget|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -314,7 +314,7 @@
       // qualificatifs (sinon le découpage sur « . » casse la propriété en deux)
       const rawProps = rest.join('.').split('+').filter(Boolean); const props = [];
       for (let k = 0; k < rawProps.length; k++) {
-        if (/^AttachedTo /.test(rawProps[k]) && k + 1 < rawProps.length) { props.push(rawProps[k] + '.' + rawProps[k + 1]); k++; }
+        if (/^(?:AttachedTo|OwnedBy Player) /.test(rawProps[k]) && k + 1 < rawProps.length) { props.push(rawProps[k] + '.' + rawProps[k + 1]); k++; }
         else props.push(rawProps[k]);
       }
       if (ty === 'Any') return o.pid ? !!s.players[o.pid] : !!o.card && /\b(Creature|Planeswalker|Battle)\b/.test(info(s.db, o.card).type);
@@ -377,6 +377,8 @@
         if (x === 'attackedThisTurn') return !!s.turn && c.atkTurn === s.turn.n;
         if (x === 'ControlledBy TriggeredPlayer' || x === 'ControlledBy TriggeredTarget') return !!o.tp && c.ctrl === o.tp;
         if (x === 'OwnedBy TriggeredTarget') return !!o.tp && c.owner === o.tp;
+        // « …OwnedBy Player.TriggeredTarget » (Wrexial, la fosse marine) : même propriété, orthographe Forge à rallonge
+        if (x === 'OwnedBy Player.TriggeredTarget') return !!o.tp && c.owner === o.tp; // Wrexial : « instant or sorcery card from that player's graveyard »
         if (x === 'TriggeredCards') return true; // « Defined$ TriggeredCards » : le lot est déjà choisi par l'effet (ChangeZoneAll, s.czAll)
         if (x === 'TriggeredCard' || x === 'TriggeredCardLKICopy') return !!(o.trigId && c.id === o.trigId); // « +!TriggeredCard » (Valakut : cinq AUTRES montagnes)
         if (x === 'TopLibrary') return true; // « la carte du dessus de la bibliothèque » : c'est l'appelant qui la prend
@@ -2871,7 +2873,7 @@
     const artPair = /\btarget artifact\b[^.]*\band target artifact card in (?:that|a) player['’]s graveyard/i.test(String(txt));
     const ok = (x) => {
       if (vtg && !(moveFromFirst && nPicked > 0)) { // 2e cible de « déplace un marqueur » : « un second permanent ciblé », sans restriction de contrôle
-        const oo = x.pid ? { pid: x.pid } : { card: s.cards[x.id] };
+        const oo = x.pid ? { pid: x.pid } : { card: s.cards[x.id], tp: it.ctxPid }; // tp : « OwnedBy Player.TriggeredTarget » (Wrexial)
         if (!s.cards[x.id] && !x.pid) return false;
         if (!fgValid(s, src || (s.cards[it.srcId] || null), vtg, oo)) return false;
       } else if (!(it.mutT && x.id === it.mutT) && !targetLegal(s, txt, x, pid)) return false;
@@ -9893,6 +9895,11 @@
         sent = xc[3];
       }
       if (/^(?:you may )?search your library for /i.test(sent)) { if (!it.dry) startSearch(s, ctrl, sent, it); continue; }
+      // « If that spell would be put into a graveyard, exile it instead » (Wrexial, Halo Forager, Dire Fleet
+      // Daredevil) : déjà appliqué au lancement — `ReplaceGraveyard$ Exile` marque le sort (exilé à la
+      // résolution) et le chemin texte pose `exileAfter`. La phrase ne fait rien de plus : no-op reconnu,
+      // sans quoi le déclencheur journalise un ✋ pour un effet qui a déjà eu lieu.
+      if (/^if (?:that|this|the) (?:spell|card) would be put into (?:a|your) graveyards?/i.test(sent)) continue;
       // Sorts « Choose a creature type / a color. … » : on demande, puis la suite est appliquée avec le choix
       const chT = sent.match(/^choose a (creature type|color)\.?$/i);
       if (chT && it.dry) { if (/type/i.test(chT[1])) it.chosenType = 'Elf'; else it.chosenColor = 'W'; continue; } // analyse : type fictif pour lire la suite
@@ -10328,7 +10335,10 @@
     }
     const byCtrl = {};
     for (const { c, t, once } of found) {
-      const nT = countTargets(t.eff);
+      // « you may cast target instant or sorcery card from that player's graveyard » (Wrexial) : countTargets
+      // retire les cibles « carte dans un cimetière » (choisies par la fenêtre du cimetière ailleurs), mais ici
+      // la cible se choisit DÉCLENCHEMENT : le script Forge la décrit (ValidTgts sur le nœud exécuté).
+      const nT = countTargets(t.eff) || (!t.fg || !t.fg.Execute ? 0 : (() => { try { const nd = fgNode(fgScript(s.db[c.key], info(s.db, c).name), t.fg.Execute); return nd && nd.ValidTgts ? Math.max(1, +(nd.TargetMin || 1)) : 0; } catch (e) { return 0; } })());
       // Déclencheur de mana Forge (Static$ True, « Whenever you tap … for mana, add … ») : résolu tout de suite, sans la pile
       if (t.fg && t.fg.Static === 'True' && !nT) {
         runEffects(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, targets: [], ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxId: ctx.card ? ctx.card.id : null, ctxTgt: ctx.tgt || null, produced: ctx.produced }, t.eff, c);

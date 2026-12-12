@@ -10406,5 +10406,37 @@ t('Spellskite : capacité reconnue par la couverture', () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 590. Wrexial : blessures de combat → lancer gratuit depuis le cimetière du joueur blessé, puis exile
+t('Wrexial, la fosse marine : lancer gratuit depuis le cimetière visé, puis exil', () => {
+  const s = H.game(db); H.yes = true;
+  s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'main1' });
+  const wx = H.add(s, 'A', k('Wrexial, the Risen Deep'), 'battlefield');
+  const cg = H.add(s, 'B', k('Tune the Narrative'), 'graveyard');    // éphémère sans cible, dans le cimetière de B
+  const autre = H.add(s, 'A', k('Tune the Narrative'), 'graveyard'); // le cimetière de A ne doit pas être proposé
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'A', k('Forest'), 'library');
+  s.combat = { attackers: { [wx]: 'B' }, pw: {}, blockers: {}, declared: true }; s.cards[wx].atkTurn = s.turn.n;
+  MT.Rules._combatDamage(s, false);
+  const it = s.stack.find((x) => x.trig && x.srcId === wx);
+  if (!it) return 'le déclencheur n’est pas allé sur la pile';
+  if (!it.needT) return 'le déclencheur ne demande pas de cible (carte du cimetière)';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  const ids = cands.map((x) => x.id).filter(Boolean);
+  if (!ids.includes(cg)) return 'la carte du cimetière visé n’est pas proposée : ' + JSON.stringify(cands);
+  if (ids.includes(autre)) return 'le cimetière de A est proposé : ' + JSON.stringify(cands);
+  if (cands.some((x) => x.pid)) return 'des joueurs sont proposés en cible';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: cg }] }, 'A');
+  H.resolve(s, 4);
+  if (H.zone(s, cg) !== 'exile') return 'la carte lancée est en ' + H.zone(s, cg) + ' (attendu : exil)';
+  return s.players.A.zones.hand.length === 1 ? true : 'le sort gratuit ne s’est pas résolu (main A = ' + s.players.A.zones.hand.length + ')';
+});
+
+// 591. Wrexial : la couverture ne signale plus la carte (OwnedBy Player.TriggeredTarget + exil au lancement)
+t('Wrexial, la fosse marine : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Wrexial, the Risen Deep'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
