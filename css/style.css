@@ -1664,3 +1664,19 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #room #importPanel .import-head > #deckCmd { order: 3; width: 100%; flex: none; }
   #room #importPanel .import-head > #deckName { order: 4; width: 100%; flex: none; }
 }
+
+/* ---------- PV et Mulligan : largeurs cohérentes ----------
+   iPhone portrait : les 3 mulligans prennent toute la ligne du bloc.
+   Ordinateur et iPhone paysage : une seule règle pour les 5 bulles — PV 2 colonnes (2/5 de la ligne),
+   mulligans 3 colonnes (3/5), donc les cinq bulles ont exactement la même largeur. */
+@media (max-width: 519px) {
+  #hostControls .fmt-line .fmt-row.three {
+    flex: 1 1 100%; width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-content: stretch;
+  }
+}
+@media (min-width: 520px) {
+  #hostControls .fmt-line .fmt-row.two { flex: 2 1 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #hostControls .fmt-line .fmt-row.three { flex: 3 1 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
