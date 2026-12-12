@@ -1521,3 +1521,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 /* Une seule hauteur de ligne pour toutes les listes du salon (decks, salles, statistiques) */
 #room #deckList li, #room #roomsList li, #room #statsList li { height: 44px; min-height: 44px; }
 #room #deckList li { padding-top: 7px; padding-bottom: 7px; }
+
+/* Uniformité : barre du haut, onglets Créer/Rejoindre et lignes de decks à 13 px, bulles d'en-tête à 34 px */
+#room #roomBugBtn, #room #leaveBtn, #room #tabCreate, #room #tabJoin { font-size: var(--bf); height: var(--bh); min-height: var(--bh); }
+#room #tabCreate, #room #tabJoin { display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; line-height: 1; }
+#room #deckList li { font-size: 13px; }
