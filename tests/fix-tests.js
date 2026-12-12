@@ -9633,5 +9633,22 @@ t('Passionate Archaeologist : sort lancé depuis l’exil → blessures = valeur
   return s2.players.B.life === 20 ? true : 'vie de B depuis la main = ' + s2.players.B.life + ' (20 attendu)';
 });
 
+// Creeping Bloodsucker : « At the beginning of your upkeep, this creature deals 1 damage to each
+// opponent. You gain life equal to the damage dealt this way. » — le paramètre Forge
+// RememberAmount$ True n'était pas connu de la liste DealDamage, donc le script entier était refusé
+// et la seconde phrase retombait en « ✋ À faire à la main ». Preuve observable : B perd 1 PV ET
+// A gagne 1 PV (le total réellement infligé, préventions comprises).
+t('Creeping Bloodsucker : entretien → 1 blessure à l’adversaire et autant de PV gagnés', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Creeping Bloodsucker'), 'battlefield');
+  s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  const lA = s.players.A.life, lB = s.players.B.life;
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' }); H.resolve(s);
+  if (s.players.B.life !== lB - 1) return 'vie de B = ' + s.players.B.life + ' (' + (lB - 1) + ' attendu)';
+  if (s.players.A.life !== lA + 1) return 'vie de A = ' + s.players.A.life + ' (' + (lA + 1) + ' attendu : gain = blessures infligées)';
+  if ((s.choices || []).length) return 'question restée en attente : ' + s.choices[0].kind;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

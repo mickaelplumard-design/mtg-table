@@ -4201,7 +4201,7 @@
     'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
   const FG_API = {
-    Draw: ['NumCards', 'NumCardsDesc'], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc'], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
@@ -5023,12 +5023,14 @@
           for (const q of (who.length ? who : players('You'))) { const n = St().draw(s, q, amt('NumCards'), !!it.repChain); if (n) L(s, q, `${pn(s, q)} pioche ${n} carte(s) (§0).`, [me.key]); } break; }
         case 'DealDamage': {
           const n = amt('NumDmg'); const from = p.DamageSource ? (defd(p.DamageSource)[0] || {}).card : cardOf(me.id) || me;
-          for (const o of objs('Self')) { dealDamage(s, from, ctrl, o.pid ? { pid: o.pid } : { id: o.card.id }, n);
+          let dealt = 0; // « RememberAmount$ True » : total réellement infligé (Count$RememberedNumber)
+          for (const o of objs('Self')) { dealt += (dealDamage(s, from, ctrl, o.pid ? { pid: o.pid } : { id: o.card.id }, n) || 0);
             if (p.RememberDamaged === 'True') { // « … if a player is dealt damage this way » (Screaming Nemesis)
               if (o.pid) it.fgMemP = (it.fgMemP || []).concat(o.pid);
               else if (o.card && s.cards[o.card.id]) it.fgMemP = (it.fgMemP || []).concat(s.cards[o.card.id].ctrl);
             }
             L(s, ctrl, `§0 inflige ${n} blessure(s) à ${o.pid ? pn(s, o.pid) : '§1'}.`, o.pid ? [me.key] : [me.key, o.card.key]); }
+          if (p.RememberAmount === 'True') me.fgSv = Object.assign({}, me.fgSv, { RememberedNumber: dealt });
           break;
         }
         case 'GainLife': for (const q of players('You')) { const n = gainLife(s, q, amt('LifeAmount')); if (n) L(s, q, `${pn(s, q)} gagne ${n} PV (§0).`, [me.key], 'life'); } break;

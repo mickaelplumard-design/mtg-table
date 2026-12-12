@@ -18,11 +18,11 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 470 cartes automatisées sur 34 480** (82,6 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 471 cartes automatisées sur 34 480** (82,6 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 847 cartes automatisées sur 11 368** soit **86,6 %**, et **95,2 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 514 cartes bloquées, 7 sans fiche.
+  **9 848 cartes automatisées sur 11 368** soit **86,7 %**, et **95,2 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 513 cartes bloquées, 7 sans fiche.
 
 **Plafond assumé** : l'objectif n'est pas « 100 % comme Forge » — Forge y arrive avec un script Java écrit à la main
 par carte, ce qui demanderait des milliers de lots supplémentaires. L'objectif est de couvrir **les cartes qui sont
@@ -854,3 +854,4 @@ sous licence GPLv3 (fichier `LICENSE`).
 - **Translation d'âme (Soulshift N)** : à la mort, le contrôleur choisit un esprit de valeur de mana ≤ N dans son cimetière et le récupère en main (le défunt lui-même est un candidat légal, comme aux règles).
 - **Oracle Forge (comparaison différentielle)** — Forge est compilé en local (JDK 21 + Maven, jars `forge-core/game/ai/gui`) et sa sonde `forge.diffprobe.DifferentialProbeTest` joue un scénario headless ; `tools/forge-oracle.sh` rejoue le **même** scénario avec notre moteur et compare les traces `PROBE …`. Premier cas : Lightning Bolt sur le joueur adverse → `life=20->17 graveyard=1 stack=0` des deux côtés.
 - **Couverture honnête** — une carte n'est plus dite automatisée si une de ses statiques n'est pas réellement produite par le moteur : 345 cartes étaient comptées à tort, la mesure baisse d'autant mais ne ment plus.
+- **Creeping Bloodsucker** (8 decks) : « At the beginning of your upkeep, this creature deals 1 damage to each opponent. You gain life equal to the damage dealt this way. » Le paramètre Forge `RememberAmount$ True` n'était pas connu du nœud `DealDamage`, donc le **script entier** était refusé et la seconde phrase finissait en « ✋ À faire à la main ». Le total réellement infligé (retour de `dealDamage`, préventions comprises) est maintenant mémorisé et lu par `Count$RememberedNumber`. Testé : à l'entretien, l'adversaire perd 1 PV **et** son contrôleur en gagne 1, sans question laissée en attente.
