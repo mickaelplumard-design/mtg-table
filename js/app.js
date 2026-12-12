@@ -3899,14 +3899,12 @@
     if (!zoomCopyEl.hidden) placeZoomCopy();
   }
   document.addEventListener('mousemove', (e) => { if (!zoomEl.hidden && !zoomEl.classList.contains('pinned')) placeZoom(e.clientX, e.clientY); });
-  document.addEventListener('mouseover', (e) => {
-    // Vignette ouverte au doigt : elle reste jusqu'au toucher suivant. Le test portait sur `isTrusted`,
-    // or le survol que le navigateur simule après un appui long n'est PAS marqué comme fiable : il
-    // refermait donc la vignette aussitôt (écran assombri jusqu'au clic suivant).
-    // En mode tactile, seul le survol que déclenche l'appui long construit la vignette : les survols
-    // simulés par le navigateur après cet appui la refermaient aussitôt.
-    if (zoomEl.classList.contains('touch') && e.target !== zoomAsk) return;
-    const card = e.target.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]');
+  // Construit l'aperçu d'une illustration. Appelée par le survol (ordinateur) et directement par
+  // l'appui long (téléphone) : au doigt on ne dépend plus d'un survol simulé, que le navigateur
+  // bloquait ou retardait — l'aperçu restait alors absent, ou à la taille du curseur.
+  function ouvrirApercu(cible, mx, my) {
+    const e = { clientX: mx, clientY: my, target: cible };
+    const card = cible && cible.closest ? cible.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]') : null;
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
     if (card === zoomFor) return;
     zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true;
@@ -4045,6 +4043,13 @@
       zoomEl.innerHTML = html; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom();
       zoomCopyEl.innerHTML = copyHtml; zoomCopyEl.hidden = !copyHtml; if (copyHtml) placeZoomCopy();
     }, 250);
+  }
+  document.addEventListener('mouseover', (e) => {
+    // Vignette ouverte au doigt : elle reste jusqu'au toucher suivant (le survol simulé par le
+    // navigateur après un appui long ne doit pas la refermer).
+    if (zoomEl.classList.contains('touch') && e.target !== zoomAsk) return;
+    if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
+    ouvrirApercu(e.target, e.clientX, e.clientY);
   });
   document.addEventListener('mousedown', () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true; });
   // Pastille de l'Anneau : l'emblème en grand, au centre (se referme au clic suivant ou après 5 s)
@@ -4103,9 +4108,7 @@
     zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !bar;
     zoomEl.style.scale = ''; // aucune échelle héritée de l'aperçu précédent
     placeTouchZoom();
-    zoomAsk = card;
-    card.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: x, clientY: y }));
-    zoomAsk = null;
+    ouvrirApercu(card, x, y); // construction directe : aucun survol simulé n'est nécessaire
   }
   // Toucher sans glisser une carte en jeu : aperçu, sauf pendant un choix (cible, attaque, blocage, défausse…) où le toucher agit.
   const touchActs = () => targeting || myChoice() || bottomLeft || attackMode() || blockMode() || selAtk;
