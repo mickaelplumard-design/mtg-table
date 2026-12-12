@@ -151,11 +151,18 @@
   // En partie : pas de rechargement automatique, un bandeau « Mise à jour disponible » propose de recharger.
   let updLater = null;
   let reloadOk = false; // rechargement demandé par nous : pas d'avertissement « quitter le site ? »
-  // Avant un rechargement (mise à jour), on ne revient au salon que si on y était déjà.
+  // Avant un rechargement (mise à jour), on note l'écran exact où l'on était :
+  // accueil, salon ou table — et le siège occupé, pour retrouver la bonne partie quand plusieurs tournent.
+  let ecranVoulu = null;   // « home » | « room » | « game », consommé une seule fois au retour
+  let siegeVoulu = '';     // siège local à reprendre (deux joueurs sur le même écran)
   function keepPlace() {
     try {
       const inRoom = !!net || !document.getElementById('room').hidden;
+      const enJeu = !!net && !!(V && V.phase && V.phase !== 'lobby');
+      const code = (net && net.code) || ((LS.get('mt.lastroom', null) || {}).code) || '';
+      const seat = (net && net.viewPid) || '';
       if (inRoom) sessionStorage.setItem('mt.backToRoom', '1'); else sessionStorage.removeItem('mt.backToRoom');
+      sessionStorage.setItem('mt.retour', JSON.stringify({ ecran: enJeu ? 'game' : (inRoom ? 'room' : 'home'), code, seat }));
     } catch (e) { /* ignore */ }
   }
   function updBanner(v) {
@@ -432,10 +439,22 @@
   (function retourAuto() {
     const pseudo = () => { const n = String(LS.get('mt.name', '') || '').trim(); return n.length >= 2 ? n : ''; };
     const marque = () => sessionStorage.getItem('mt.backToRoom') === '1';
+    // Écran mémorisé par keepPlace() au moment du rechargement : on y revient tel quel.
+    const memoire = (() => {
+      try {
+        const j = JSON.parse(sessionStorage.getItem('mt.retour') || 'null');
+        sessionStorage.removeItem('mt.retour');
+        if (!j || !j.ecran) return null;
+        ecranVoulu = j.ecran; siegeVoulu = j.seat || '';
+        return j;
+      } catch (e) { return null; }
+    })();
+    if (memoire && memoire.ecran === 'home') { ecranVoulu = null; return; } // on était à l'accueil : on y reste
     const lien = String(qs.get('join') || '').toUpperCase().trim();
     const accueilVoulu = !!(qs.get('r') || qs.get('accueil')); // « Quitter » mène ici : on respecte
     const entrer = () => {
-      const lr = LS.get('mt.lastroom', null);
+      const lr0 = LS.get('mt.lastroom', null);
+      const lr = (memoire && memoire.code) ? { code: memoire.code, role: (lr0 && lr0.code === memoire.code ? lr0.role : 'host') } : lr0;
       if ((lien || (lr && lr.code)) && $('#codeInput')) $('#codeInput').value = lien || lr.code;
       if (!lien && lr && lr.code) {
         if (lr.role === 'host') {
@@ -871,6 +890,7 @@
   const statsTipEl = document.createElement('div'); statsTipEl.id = 'statsTip'; statsTipEl.hidden = true; document.body.appendChild(statsTipEl);
   function statsTipHtml(name) {
     const d = statsDetail[name]; if (!d) return '';
+    const lab = statsLabel[name] || name;
     const table = (title, map, empty) => {
       const list = Object.keys(map).map((k) => [k, map[k]]).filter(([, v]) => v.w || v.l || v.d)
         .sort((a, b2) => (b2[1].w + b2[1].l) - (a[1].w + a[1].l) || a[0].localeCompare(b2[0]));
@@ -879,8 +899,8 @@
       return `<div><h6>${esc(title)}</h6><table><colgroup><col><col class="w"><col class="w"><col class="w"></colgroup>
         <thead><tr><th>${title === 'Par adversaire' ? 'Adversaire' : 'Deck'}</th><th class="n">V</th><th class="n">D</th><th class="n">N</th></tr></thead><tbody>${body}</tbody></table></div>`;
     };
-    const col = nameColor(name);
-    return `<h5><span class="sname"${col ? ` style="color:${esc(col)}"` : ''}>${esc(name)}</span> ${d.w} victoire${d.w > 1 ? 's' : ''} · ${d.l} défaite${d.l > 1 ? 's' : ''}${d.d ? ' · ' + d.d + ' nul' + (d.d > 1 ? 's' : '') : ''}</h5>
+    const col = nameColor(lab);
+    return `<h5><span class="sname"${col ? ` style="color:${esc(col)}"` : ''}>${esc(lab)}</span> ${d.w} victoire${d.w > 1 ? 's' : ''} · ${d.l} défaite${d.l > 1 ? 's' : ''}${d.d ? ' · ' + d.d + ' nul' + (d.d > 1 ? 's' : '') : ''}</h5>
       <div class="cols">${table('Par deck', d.decks, 'Aucun deck enregistré.')}${table('Par adversaire', d.opps, 'Aucun adversaire.')}</div>`;
   }
   function placeStatsTip(x, y) {
@@ -902,39 +922,58 @@
     if (li && !(e.relatedTarget && li.contains(e.relatedTarget))) statsTipEl.hidden = true;
   });
   let statsDetail = {};
+  let statsLabel = {};
+  // Pseudos saisis librement : « julien » et « Julien » sont le même joueur.
+  // On regroupe sur une clé insensible à la casse et aux espaces, et on affiche la variante la plus fréquente.
+  const nomCle = (n) => String(n == null ? '' : n).trim().replace(/\s+/g, ' ').toLowerCase();
   function statsRows(winKey) {
     const since = Date.now() - (STATS_WIN[winKey] || STATS_WIN.w);
     // Historique fusionne : ce navigateur + ce que le serveur connait (les deux origines ne se recoupent pas)
     const brutes = LS.get('mt.hist', []) || [];
     const hist = ((MT.StatsSrv && MT.StatsSrv.etat() !== 'absent') ? MT.StatsSrv.fusion(brutes) : brutes)
       .filter((h) => (h.t || 0) >= since);
+    const variantes = new Map();
+    const voir = (n) => { const k = nomCle(n); let m = variantes.get(k); if (!m) variantes.set(k, (m = new Map())); m.set(String(n), (m.get(String(n)) || 0) + 1); return k; };
+    const libelle = (k) => { const m = variantes.get(k); if (!m) return k;
+      return [...m.entries()].sort((a, b) => (b[1] - a[1]) || ((/^[A-ZÀ-Ý]/.test(b[0]) ? 1 : 0) - (/^[A-ZÀ-Ý]/.test(a[0]) ? 1 : 0)) || a[0].localeCompare(b[0]))[0][0]; };
     const tab = {}; let demo = false;
     for (const h of hist) {
       if (h.demo) demo = true;
+      const w = h.w == null ? null : nomCle(h.w);
       for (const n of (h.p || [])) {
-        const r = tab[n] = tab[n] || { g: 0, w: 0, l: 0, d: 0 };
-        r.g++; if (!h.w) r.d++; else if (h.w === n) r.w++; else r.l++;
+        const k = voir(n);
+        const r = tab[k] = tab[k] || { g: 0, w: 0, l: 0, d: 0 };
+        r.g++; if (!w) r.d++; else if (w === k) r.w++; else r.l++;
       }
     }
     // Détail pour l'infobulle : résultats par deck et par adversaire
     const det = {};
     for (const h of hist) {
-      const w = h.w || null;
-      for (const me of (h.p || [])) {
-        const o = det[me] || (det[me] = { decks: {}, opps: {}, g: 0, w: 0, l: 0, d: 0 });
-        o.g++; if (!w) o.d++; else if (w === me) o.w++; else o.l++;
+      const w = h.w == null ? null : nomCle(h.w);
+      const noms = (h.p || []).map((x) => ({ brut: x, k: voir(x) }));
+      for (const { brut: me, k } of noms) {
+        const o = det[k] || (det[k] = { decks: {}, opps: {}, g: 0, w: 0, l: 0, d: 0 });
+        o.g++; if (!w) o.d++; else if (w === k) o.w++; else o.l++;
         const dk = (h.d && h.d[me]) || 'deck non enregistré';
         const a = o.decks[dk] || (o.decks[dk] = { w: 0, l: 0, d: 0 });
-        if (!w) a.d++; else if (w === me) a.w++; else a.l++;
-        for (const other of (h.p || [])) {
-          if (other === me) continue;
-          const b2 = o.opps[other] || (o.opps[other] = { w: 0, l: 0, d: 0 });
-          if (!w) b2.d++; else if (w === me) b2.w++; else b2.l++;
+        if (!w) a.d++; else if (w === k) a.w++; else a.l++;
+        for (const { k: ko } of noms) {
+          if (ko === k) continue;
+          const b2 = o.opps[ko] || (o.opps[ko] = { w: 0, l: 0, d: 0 });
+          if (!w) b2.d++; else if (w === k) b2.w++; else b2.l++;
         }
       }
     }
+    // Les adversaires sont stockés sous leur clé : on garde de quoi afficher la jolie variante
+    statsLabel = {};
+    for (const k of Object.keys(variantes)) statsLabel[k] = libelle(k);
+    for (const k of Object.keys(det)) {
+      const opps = {};
+      for (const [ko, v] of Object.entries(det[k].opps)) opps[libelle(ko)] = v;
+      det[k].opps = opps;
+    }
     statsDetail = det;
-    const rows = Object.keys(tab).map((n) => { const r = tab[n]; const dec = Math.max(0, r.g - r.d); return { n, r, pct: dec ? Math.round(100 * r.w / dec) : 0 }; })
+    const rows = Object.keys(tab).map((k) => { const r = tab[k]; const dec = Math.max(0, r.g - r.d); return { n: libelle(k), k, r, pct: dec ? Math.round(100 * r.w / dec) : 0 }; })
       .sort((x, y) => (y.pct - x.pct) || (y.r.g - x.r.g) || x.n.localeCompare(y.n));
     return { rows, n: hist.length, demo };
   }
@@ -942,7 +981,7 @@
     const box = $('#statsList'); if (!box) return;
     const { rows, n, demo } = statsRows(statsWin);
     box.innerHTML = rows.length
-      ? rows.map(({ n: name, r, pct }) => `<li data-p="${esc(name)}"><span class="grow"><b${(() => { const c = nameColor(name); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(name)}</b> <span class="muted"><span class="sw">${r.w} Victoire${r.w > 1 ? 's' : ''}</span> · <span class="sl">${r.l} Défaite${r.l > 1 ? 's' : ''}</span> · <span class="sd">${r.d} Nulle${r.d > 1 ? 's' : ''}</span></span></span>
+      ? rows.map(({ n: name, k, r, pct }) => `<li data-p="${esc(k)}"><span class="grow"><b${(() => { const c = nameColor(name); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(name)}</b> <span class="muted"><span class="sw">${r.w} Victoire${r.w > 1 ? 's' : ''}</span> · <span class="sl">${r.l} Défaite${r.l > 1 ? 's' : ''}</span> · <span class="sd">${r.d} Nulle${r.d > 1 ? 's' : ''}</span></span></span>
           <span class="pbar" title="${r.w} victoire(s) sur ${r.g - r.d} partie(s) décisive(s)"><i style="width:${pct}%"></i></span>
           <b class="pct">${pct}%</b></li>`).join('')
       : `<li class="muted">Aucune partie sur cette période${demo ? '' : ' : joue une partie, elle apparaîtra ici'}.</li>`;
@@ -1049,7 +1088,11 @@
     // Reprise d'une ancienne partie : le siège peut porter une couleur d'une autre session, on remet la mienne
     { const acc = LS.get('mt.accent', ''); const m0 = me();
       if (!colFixDone && acc && m0 && V.phase !== 'lobby' && String(m0.color || '').toLowerCase() !== String(acc).toLowerCase()) { colFixDone = true; act({ type: 'setColor', color: acc }); } }
-    if (V.phase === 'lobby') { show('room'); renderRoom(); }
+    // Sièges locaux : au retour après une mise à jour, on reprend le siège qu'on occupait
+    if (siegeVoulu && net && net.localPids && net.localPids().includes(siegeVoulu) && net.viewPid !== siegeVoulu) { net.setView(siegeVoulu); }
+    const ecranForce = ecranVoulu; ecranVoulu = null; siegeVoulu = '';
+    if (ecranForce === 'room') { show('room'); renderRoom(); }   // on était dans le salon, pas à la table
+    else if (V.phase === 'lobby') { show('room'); renderRoom(); }
     else { show('game'); renderGame(); }
     if (V.lastWarn && V.lastWarn.pid === PID && V.lastWarn.t > lastWarnT) {
       lastWarnT = V.lastWarn.t;
