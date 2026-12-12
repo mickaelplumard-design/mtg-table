@@ -1054,8 +1054,9 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 
 /* Sélecteur de couleur sur l'écran du pseudo */
 /* Une seule ligne, étirée sur exactement la largeur du bouton « Entrer » : space-between calcule les écarts */
-#homeColors.home-colpick { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; width: 100%; margin: 2px 0 4px; }
-#homeColors.home-colpick .sw { width: 22px; height: 22px; }
+#homeColors.home-colpick { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 0; width: 100%; margin: 2px 0 4px; }
+/* 16 teintes triées par teinte : sur un écran étroit, les pastilles se réduisent au lieu de passer à la ligne */
+#homeColors.home-colpick .sw { flex: 0 1 22px; width: 22px; height: auto; min-width: 0; aspect-ratio: 1; }
 #home #homeColors .sw.on { outline: 2px solid #fff; outline-offset: 1px; }
 
 /* Pastille ronde du commandant dans la liste des joueurs */
