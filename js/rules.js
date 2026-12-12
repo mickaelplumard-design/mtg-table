@@ -1566,13 +1566,27 @@
   // Fiche de carte servant aux capacités (texte et script Forge) : boîte de texte échangée, mots remplacés
   function txtDb(db, c) { let d = db[c.txtKey || c.copyOf || c.key]; if (!d) return d; if (c.copyTypes) d = Object.assign({}, d, { type: String(d.type || '').trim() + ' ' + c.copyTypes }); if (c.txtKey) d = Object.assign({}, d, { text: String(d.text || '').split(d.name).join(db[c.copyOf || c.key] ? db[c.copyOf || c.key].name : d.name) });
     if (c.txtRep && c.txtRep.length) d = Object.assign({}, d, { forge: repWords(d.forge, c.txtRep), text: repWords(d.text, c.txtRep) }); return d; }
+  // « … except it has this ability » (Forge GainThisAbility) : la ligne de capacité ACTIVÉE à conserver sur la copie.
+  // On ne garde qu'une capacité activée ciblée (Thespian's Stage, Mizzium Transreliquat) : un déclencheur copié ne serait pas rejoué.
+  function keepAbilLine(s, key) {
+    const d = (s && s.db && s.db[key]) || {};
+    for (const raw of String(d.text || '').split('\n')) {
+      const line = raw.trim(); const i = line.indexOf(':');
+      if (i <= 0) continue;
+      const cost = line.slice(0, i); let eff = line.slice(i + 1).trim();
+      if (!/\{|\bpay\b|\bsacrifice\b|,/.test(cost)) continue;
+      if (!/^this (?:land|permanent|creature|artifact|enchantment|planeswalker|vehicle)\b[^.]*becomes a copy of target/i.test(eff)) continue;
+      return cost + ': ' + eff.replace(/^this (?:land|permanent|creature|artifact|enchantment|planeswalker|vehicle)\b/i, 'CARDNAME');
+    }
+    return null;
+  }
   function info(db, c) {
     if (!db) return EMPTY; // UI sans db (shim) : ne jamais jeter au milieu d'un rendu
     if (!c || !c.key) return EMPTY;
     if (c.faceDown && c.fdForest) return { type: 'Land — Forest', typeFr: 'Terrain — Forêt', name: '', text: '', power: '', toughness: '', kw: {}, trig: [], acts: [], statics: [], rmods: [] }; // Yedora
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
-    const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.copyTypes ? '#ct' + c.copyTypes : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '');
+    const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.copyTypes ? '#ct' + c.copyTypes : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '') + (c.copyKeepTxt ? '#kk' + c.copyKeepTxt : '');
     const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '') + (c.grantTxt && c.grantTxt.length ? '#g' + c.grantTxt.join('|') : '') + (c.grantTmp && c.grantTmp.length ? '#t' + c.grantTmp.join('|') : '');
     if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
@@ -1584,6 +1598,7 @@
     if (dt) { if (c.txtKey) f.text = dt.text; else f.text = repWords(f.text, c.txtRep); if (c.txtRep && c.txtRep.length) f.type = repWords(f.type, c.txtRep); }
     if (c.grantTxt && c.grantTxt.length) f.text = String(f.text || '') + '\n' + c.grantTxt.join('\n'); // capacités octroyées (« has "…" »)
     if (c.grantTmp && c.grantTmp.length) f.text = String(f.text || '') + '\n' + c.grantTmp.join('\n'); // octroi temporaire (jusqu'à la fin du tour)
+    if (c.copyKeepTxt) f.text = String(f.text || '') + '\n' + c.copyKeepTxt; // copie qui « has this ability » (Thespian's Stage)
     if (/\bLevel up\b/.test(String(f.text || ''))) f.text = levelerText(f.text); // lignes « LEVEL a-b » + « N/N » : structurelles
     if (c.nonLeg) f.type = String(f.type || '').replace(/\bLegendary\s+/g, '');
     if (c.notCre) f.type = String(f.type || '').replace(/\s*\bCreature\b/, '').replace(/\s+—.*$/, ''); // Enduring revenu : enchantement non-créature // copie « sauf qu'elle n'est pas légendaire » (Spark Double…)
@@ -2860,9 +2875,12 @@
     };
     // « cible un SORT » : seuls les objets de la pile sont des cibles (Tutelle féroce proposait tout le plateau).
     // « ou un permanent / ou un joueur » rouvre les deux autres familles (Return target spell or permanent…).
-    const wantsSpell = /\btarget\b[^.]*\b(?:spell|ability|activated ability|triggered ability)\b/i.test(txt);
-    const alsoPerm = !wantsSpell || /\b(?:or|and)\b[^.]*\b(?:permanent|creature|artifact|enchantment|land|planeswalker)\b/i.test(txt);
-    const alsoPlayer = !wantsSpell || /\b(?:or|and)\b[^.]*\bplayer\b/i.test(txt);
+    // « except it has this ability » (Thespian's Stage) parle de la CAPACITÉ de la copie, pas d'une cible : on la retire du test
+    // (« the target of … » n'est pas non plus un contresort, cf. Untimely Malfunction).
+    const tgtTxt = String(txt).replace(/\bexcept (?:it|they) has? this ability\b/gi, ' ').replace(/\b(?:a |an |the )?target of\b[^.]*/gi, ' ');
+    const wantsSpell = /\btarget\b[^.]*\b(?:spell|ability|activated ability|triggered ability)\b/i.test(tgtTxt);
+    const alsoPerm = !wantsSpell || /\b(?:or|and)\b[^.]*\b(?:permanent|creature|artifact|enchantment|land|planeswalker)\b/i.test(tgtTxt);
+    const alsoPlayer = !wantsSpell || /\b(?:or|and)\b[^.]*\bplayer\b/i.test(tgtTxt);
     if (alsoPlayer) for (const q of living(s)) if (ok({ pid: q })) out.push({ pid: q });
     if (alsoPerm) {
       // Goblin Welder : 1re cible = l'artefact sur le champ, 2e = la carte du cimetière (jamais l'inverse)
@@ -4330,7 +4348,7 @@
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
-    ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName'],
+    ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
@@ -4792,7 +4810,10 @@
         const tp = fgDelT(p); if (!tp.Execute || !fgTOk(sc, tp)) return 'différé ' + tp.Mode;
         if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'différé: ' + w;
       }
-      if (api === 'Clone' && ((p.CloneTarget && p.CloneTarget !== 'Self') || (p.Duration && p.Duration !== 'UntilEndOfTurn') || p.TgtZone || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))))) return 'clone';
+      if (api === 'Clone' && ((p.CloneTarget && p.CloneTarget !== 'Self') || (p.Duration && p.Duration !== 'UntilEndOfTurn') || p.TgtZone || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
+        // « except it has this ability » : on ne garde la capacité que d'une capacité ACTIVÉE ciblée (Thespian's Stage, Mizzium Transreliquat).
+        // Un déclencheur copié (Artisan of Forms, Cryptoplasm…) n'est pas rejoué par la copie : on le laisse « à la main ».
+        || (p.GainThisAbility && (!/^A#/.test(ref) || !p.ValidTgts)))) return 'clone';
       if (api === 'RollDice') {
         if (!/^\d+$/.test(p.Sides || '6') || !fgAmountOk(sc, p.Modifier) || (p.Amount && !/^\d+$/.test(p.Amount))) return 'dé';
         for (const e of String(p.ResultSubAbilities || '').split(',').filter(Boolean)) { const m = e.match(/^(?:\d+(?:-\d+)?|Else):(\w+)$/); if (!m) return 'dé résultat'; const w = fgWhy(sc, m[1]); if (w) return 'dé: ' + w; }
@@ -5650,6 +5671,7 @@
           }
           if (!from || !from.key) break;
           me2.copyOf = from.copyOf || from.key; me2.cloneEot = p.Duration === 'UntilEndOfTurn';
+          if (p.GainThisAbility === 'True') { const ln = keepAbilLine(s, me.key); if (ln) me2.copyKeepTxt = ln; } // « except it has this ability »
           if (p.AddKeywords) { const ks = String(p.AddKeywords).split(' & ').map((k) => k.trim().toLowerCase()); if (me2.cloneEot) grantKw(me2, ks.join(', ')); else { me2.permKw = Object.assign({}, me2.permKw); for (const k of ks) me2.permKw[k] = true; } }
           L(s, ctrl, `§0 devient une copie de §1${me2.cloneEot ? " jusqu'à la fin du tour" : ''}.`, [me.key, me2.copyOf]);
           break;
@@ -7743,6 +7765,18 @@
         if (!c || !t || t.id === c.id || (m[1] && t.ctrl !== ctrl)) return false;
         c.copyOf = t.copyOf || t.key;
         L(s, ctrl, `§0 devient une copie de §1.`, [c.key, t.key]);
+      }],
+      // Thespian's Stage / Mizzium Transreliquat : copie du permanent ciblé, « except it has this ability »
+      [/^CARDNAME becomes a copy of target (land|artifact|creature|permanent), except it has this ability\.?$/i, (m) => {
+        if (it.dry) return;
+        const c = self(); const t = tCard();
+        if (!c || !t || t.id === c.id) return false;
+        const ty = { land: 'Land', artifact: 'Artifact', creature: 'Creature', permanent: null }[String(m[1]).toLowerCase()];
+        if (ty && !isType(s.db, t, ty)) return false;
+        c.copyOf = t.copyOf || t.key;
+        const ln = keepAbilLine(s, it.key);
+        if (ln) c.copyKeepTxt = ln;
+        L(s, ctrl, `§0 devient une copie de §1 (elle garde cette capacité).`, [c.key, t.key]);
       }],
       // « for as long as that card remains exiled, you may play it » (Hoarding Broodlord)
       [/^for as long as that card remains exiled, you may play it$/, () => {
@@ -12766,7 +12800,7 @@
       L(s, pen.ctrl, `§0 n'a pas été lancée ce tour-ci : la capacité a infligé ${pen.dmg} blessure(s) à chaque adversaire.`, [pen.ctxKey], 'sys');
     }
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !(x.eot || (x.next && s.turn.pid === x.by && s.turn.n > x.n))); if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
-    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.saddled = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
+    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.saddled = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
     for (const q of s.order) if (s.players[q]) { s.players[q].prevShield = 0; s.players[q].srcShields = []; }
     s.combat = null;
     newTurn(s);

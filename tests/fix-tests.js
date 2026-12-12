@@ -10166,5 +10166,82 @@ t('Terastodon : refuser le « you may » ne détruit rien et ne crée pas d’é
   return man.length ? 'ligne encore à faire à la main : ' + JSON.stringify(man) : true;
 });
 
+// 582. Thespian's Stage : « {2}, {T}: This land becomes a copy of target land, except it has this ability. »
+// Le terrain copié doit vraiment devenir ce terrain (nom, type, capacités de mana) ET garder la capacité de copie
+// (Forge GainThisAbility, jusqu'ici refusé : « param Clone.GainThisAbility »), avec un ciblage limité aux terrains.
+t('Thespian’s Stage : copie un terrain et garde sa capacité de copie', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 61, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  const stage = H.add(s, 'A', k("Thespian's Stage"), 'battlefield');
+  const rogue = H.add(s, 'A', k("Rogue's Passage"), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'battlefield');
+  H.add(s, 'A', k('Sol Ring'), 'battlefield'); // artefact : jamais une cible de « target land »
+  s.players.A.pool = { C: 2 };
+  MT.Rules.action(s, 'A', { type: 'activate', id: stage, idx: 1 }, 'A');
+  const it = s.stack.find((x) => x.srcId === stage);
+  if (!it) return 'la capacité de copie n’est pas allée sur la pile';
+  const cands = (MT.Rules.tgtCands(s, 'A', it.sid, 0) || []).map((x) => x.id);
+  if (!cands.includes(rogue)) return 'le terrain ciblé n’est pas proposé : ' + JSON.stringify(cands);
+  if (cands.some((id) => s.cards[id] && /Artifact/.test(MT.Rules.info(s.db, s.cards[id]).type || ''))) return 'un artefact est proposé à « target land »';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: rogue }] }, 'A');
+  H.resolve(s);
+  const c = s.cards[stage];
+  if (c.copyOf !== k("Rogue's Passage")) return 'copyOf = ' + c.copyOf + ' (Rogue’s Passage attendu)';
+  const i = MT.Rules.info(s.db, c);
+  if (!/^Land\b/.test(i.type || '')) return 'type de la copie : ' + i.type;
+  if (!i.acts.some((a) => a.mana && /Add \{C\}/i.test(a.effect || ''))) return 'la copie n’a pas la capacité de mana du terrain copié';
+  const keep = i.acts.find((a) => /becomes a copy of target land/i.test(a.effect || ''));
+  if (!keep) return 'la copie a perdu la capacité de copie (« except it has this ability »)';
+  if (!/^\{2\}, \{T\}$/.test(String(keep.cost || '').trim())) return 'coût de la capacité gardée : ' + keep.cost;
+  return true;
+});
+
+// 583. La capacité gardée est réellement réactivable : la copie recopie un autre terrain.
+t('Thespian’s Stage : la copie peut recopier un autre terrain', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 62, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  const stage = H.add(s, 'A', k("Thespian's Stage"), 'battlefield');
+  const rogue = H.add(s, 'A', k("Rogue's Passage"), 'battlefield');
+  const ruin = H.add(s, 'A', k('Buried Ruin'), 'battlefield');
+  s.players.A.pool = { C: 2 };
+  MT.Rules.action(s, 'A', { type: 'activate', id: stage, idx: 1 }, 'A');
+  let it = s.stack.find((x) => x.srcId === stage);
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: rogue }] }, 'A');
+  H.resolve(s);
+  if (s.cards[stage].copyOf !== k("Rogue's Passage")) return 'première copie ratée';
+  s.cards[stage].tapped = false;
+  s.players.A.pool = { C: 2 };
+  const idx = MT.Rules.info(s.db, s.cards[stage]).acts.findIndex((a) => /becomes a copy of target land/i.test(a.effect || ''));
+  if (idx < 0) return 'la capacité de copie a disparu après la première copie';
+  MT.Rules.action(s, 'A', { type: 'activate', id: stage, idx }, 'A');
+  it = s.stack.filter((x) => x.srcId === stage).pop();
+  if (!it) return 'la seconde activation n’est pas allée sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ruin }] }, 'A');
+  H.resolve(s);
+  if (s.cards[stage].copyOf !== k('Buried Ruin')) return 'seconde copie : copyOf = ' + s.cards[stage].copyOf;
+  // et hors du champ de bataille, la copie reprend son identité (706.9c) : copyOf et la capacité gardée disparaissent
+  MT.State._.moveCard(s, 'A', stage, { zone: 'graveyard' }, true);
+  const g = s.cards[stage];
+  return !g.copyOf && !g.copyKeepTxt ? true : 'au cimetière : copyOf=' + g.copyOf + ', keep=' + g.copyKeepTxt;
+});
+
+// 584. Sans script Forge (téléchargement raté), la même carte joue par son seul texte : copie + capacité gardée,
+// et la couverture ne signale plus la ligne « à faire à la main ».
+t('Thespian’s Stage : même effet sans script Forge (lecture du texte)', () => {
+  const db2 = JSON.parse(JSON.stringify(db)); delete db2[k("Thespian's Stage")].forge;
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 63, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  const stage = H.add(s, 'A', k("Thespian's Stage"), 'battlefield');
+  const rogue = H.add(s, 'A', k("Rogue's Passage"), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k("Thespian's Stage"), targets: [{ id: rogue }] }, 'CARDNAME becomes a copy of target land, except it has this ability.', s.cards[stage]);
+  const c = s.cards[stage];
+  if (c.copyOf !== k("Rogue's Passage")) return 'copyOf = ' + c.copyOf;
+  if (!c.copyKeepTxt) return 'la capacité gardée n’est pas mémorisée';
+  if (!MT.Rules.info(s.db, c).acts.some((a) => /becomes a copy of target land/i.test(a.effect || ''))) return 'capacité gardée absente de la copie';
+  const cov = MT.Rules.coverage(db2, k("Thespian's Stage"));
+  const man = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []).filter((x) => /becomes a copy of target land/i.test(x));
+  return man.length ? 'ligne encore à faire à la main : ' + JSON.stringify(man) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
