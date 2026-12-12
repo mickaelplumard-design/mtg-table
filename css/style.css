@@ -1825,3 +1825,6 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 /* Le dernier élément du bloc « Jouer » ne doit pas pousser le bas du bloc */
 #room #hostControls > *:last-child { margin-bottom: 0; }
 #room #roomsList li, #room #deckList li, #room #playerList li { gap: 6px; }
+
+/* Marges uniquement au-dessus des rangées : rien ne reste sous la dernière */
+#room #hostControls .fmt-row, #room #hostControls .fmt-line { margin-top: 6px; margin-bottom: 0; }
