@@ -174,7 +174,7 @@
       if (pl) { f.maxPow = +pl[1]; cond = cond.replace(pl[0], ''); }
       const self = /^(when|whenever) CARDNAME\b/.test(cond);
       if (self && /\benters\b/.test(cond) && !/another/.test(cond)) evs.push('etb');
-      if (self && /\battacks\b/.test(cond)) evs.push('attacks');
+      if (self && /\battacks\b/.test(cond)) { evs.push('attacks'); f.self = true; }
       if (self && /\bblocks\b/.test(cond)) evs.push('blocks');
       if (self && /becomes blocked/.test(cond)) evs.push('blocked');
       if (self && /\bmutates\b/.test(cond)) evs.push('mutates');
@@ -750,9 +750,16 @@
         && /^(PayLife<ConvertedManaCost>)?$/.test(p.MayPlayAltManaCost || '') // Bolas's Citadel : payer des PV égaux à la valeur de mana
         && String(p.Affected).split(',').every((a) => /TopLibrary/.test(a)) && fgKnown(topF(p.Affected));
       // « If a triggered ability of a permanent you control triggers, it triggers an additional time » (Panharmonicon)
-      const harm = (p) => p.Mode === 'Panharmonicon' && only(p, ['Mode', 'ValidCard', 'ValidMode', 'ValidCause', 'Origin', 'Destination', 'IsPresent', 'PresentCompare', 'Description', 'EffectZone']) && fgKnown(p.ValidCard || 'X')
+      const harm = (p) => p.Mode === 'Panharmonicon' && only(p, ['Mode', 'ValidCard', 'ValidMode', 'ValidCause', 'Origin', 'Destination', 'IsPresent', 'PresentCompare', 'Description', 'EffectZone', 'Secondary']) && fgKnown(p.ValidCard || 'X')
         && (!p.ValidCause || fgKnown(p.ValidCause)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
-        && (!p.ValidMode || String(p.ValidMode).split(',').every((x) => /^(ChangesZone|ChangesZoneAll|Attacks|AttackersDeclared|SpellCast)$/.test(x.trim()))) && /^(Battlefield|Graveyard)?$/.test(p.Origin || '') && /^(Battlefield|Graveyard)?$/.test(p.Destination || '');
+        && (!p.ValidMode || String(p.ValidMode).split(',').every((x) => /^(ChangesZone|ChangesZoneAll|Attacks|AttackersDeclared|AttackersDeclaredOneTarget|SpellCast)$/.test(x.trim()))) && /^(Battlefield|Graveyard)?$/.test(p.Origin || '') && /^(Battlefield|Graveyard)?$/.test(p.Destination || '');
+      // « … AddStaticAbility$ <SVar> » où le SVar est un Panharmonicon conditionné par le mode choisi (Windcrag Siege) :
+      // la statique enveloppe porte la condition (Affected$ Card.Self+ChosenModeX), le SVar décrit l'effet.
+      const harmRef = (p) => { if (!(p.Mode === 'Continuous' && p.AddStaticAbility)) return null;
+        if (!only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddStaticAbility', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition'])) return null;
+        if (!safe(p.Affected)) return null;
+        const v = sc.svar[String(p.AddStaticAbility).trim()]; const hp = v && fgParams(v);
+        return hp && harm(hp) ? hp : null; };
       // « Each land is a Swamp in addition… », « As long as your devotion… is less than seven, ~ isn't a creature » : évalué dans sba (card.tyMod)
       const tyOk = (p) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor) && /^(All|Battlefield)?$/.test(p.AffectedZone || '') && only(p, ['Mode', 'Affected', 'AffectedZone', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'AddPower', 'AddToughness', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
         && safe(p.Affected || 'Card.Self') && amtOk(p.AddPower) && amtOk(p.AddToughness) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare) && cmp2(p.PresentCompare) && safe(p.IsPresent) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
@@ -842,6 +849,7 @@
       if (mine.length && mine.every(gyRetr)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'fgRetrace', fg: p.Affected, turnOnly: p.Condition === 'PlayerTurn' }); continue; }
       if (mine.length && mine.every(sacMana)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgSacMana', fg: p, sc, n: sacMana(p), p: 0, t: 0, kw: [] }); continue; }
       if (mine.length && mine.every(harm)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgharm', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
+      if (mine.length && mine.every(harmRef)) { out.lines.push(l); for (const p of mine) { const hp = harmRef(p); out.statics.push({ scope: 'fgharm', fg: hp, wrap: p, sc, cond: p.Affected, p: 0, t: 0, kw: [] }); } continue; }
       // « You control enchanted creature » (Control Magic, Confiscate, Binding Grasp, Treachery) :
       // contrôle continu tant que l'aura est attachée — rendu au détachement par ctrlTmp (sba).
       // (la normalisation ligne 691 a déjà transformé AffectedDefined$ Enchanted en Affected$ Creature.EnchantedBy)
@@ -2018,6 +2026,8 @@
       if (COLW[w]) ok = String(i.cost || '').toUpperCase().includes(COLW[w]);
       else if (w === 'colorless') ok = !/[WUBRG]/.test(String(i.cost || '').toUpperCase());
       else if (w === 'permanent' || w === 'permanents') ok = !/\b(Instant|Sorcery)\b/.test(i.type);
+      else if (w === 'tapped') ok = !!c.tapped;               // « the number of tapped artifacts you control » (Alibou)
+      else if (w === 'untapped') ok = !c.tapped;
       else if (w === 'card' || w === 'cards') ok = true;
       else {
         ok = new RegExp('\\b' + w.replace(/s$/, '') + 's?\\b', 'i').test(i.type);
@@ -2725,8 +2735,15 @@
       // Équiper : « Attach CARDNAME to target creature you control » — on ne propose que SES créatures
       if (pid && /^attach\b[^.]*\bto target creature\b/i.test(String(text || '')) && c.ctrl !== pid) return false;
       // Qualificatifs d'état du descripteur : « target attacking creature » (Kamiz), « tapped », « blocking »
-      if (/\battacking\b/.test(d) && !(s.combat && s.combat.attackers && s.combat.attackers[c.id])) return false;
-      if (/\bblocking\b/.test(d) && !(s.combat && s.combat.blockers && Object.values(s.combat.blockers).some((v) => v === c.id || (Array.isArray(v) && v.includes(c.id))))) return false;
+      // « attacking or blocking creature » (Eiganjo) : c'est un OU, pas les deux à la fois.
+      if (/\battacking or blocking\b/.test(d)) {
+        const isAtk = !!(s.combat && s.combat.attackers && s.combat.attackers[c.id]);
+        const isBlk = !!(s.combat && s.combat.blockers && Object.values(s.combat.blockers).some((v) => v === c.id || (Array.isArray(v) && v.includes(c.id))));
+        if (!isAtk && !isBlk) return false;
+      } else {
+        if (/\battacking\b/.test(d) && !(s.combat && s.combat.attackers && s.combat.attackers[c.id])) return false;
+        if (/\bblocking\b/.test(d) && !(s.combat && s.combat.blockers && Object.values(s.combat.blockers).some((v) => v === c.id || (Array.isArray(v) && v.includes(c.id))))) return false;
+      }
       if (/(?<!un)\btapped\b/.test(d) && !c.tapped) return false;
       if (/\buntapped\b/.test(d) && c.tapped) return false;
       // Type normalisé en anglais : la base du site peut renvoyer les types en français (« Créature », « Artefact »…),
@@ -7566,6 +7583,13 @@
         const t = tCard(); if (!t) return false;
         dealDamage(s, src, ctrl, { id: t.id }, N(m[1], it));
       }],
+      // Eiganjo, Seat of the Empire (canalisation) : « it deals 4 damage to target attacking or blocking creature »
+      [/^(?:it|CARDNAME) deals (NW) damage to target (?:attacking or blocking|attacking|blocking) creature$/, (m) => {
+        const t = tCard(); if (!t) return false;
+        const n = N(m[1], it);
+        dealDamage(s, src, ctrl, { id: t.id }, n);
+        L(s, ctrl, `§0 inflige ${n} blessure(s) à §1.`, [src ? src.key : it.key, t.key]);
+      }],
       // « one or two target creatures can't block this turn » (Untimely Malfunction)
       [/^(?:one or two )?target creatures? can't block this turn$/, () => {
         const list = (it.targets || []).map((t) => t && t.id && s.cards[t.id] && zoneOf(s, t.id) === 'battlefield' ? s.cards[t.id] : null).filter(Boolean);
@@ -8914,7 +8938,8 @@
       [/^(?:that player|they) (?:creates?|gets?) NW (treasure|food|clue) tokens?$/, (m) => {
         const d = NAMED_TOKENS[m[2].toLowerCase()]; makeTokens(s, it.ctxPid || ctrl, Object.assign({ key: 'tok:named:' + m[2].toLowerCase(), power: null, toughness: null, img: null }, d), N(m[1], it));
       }],
-      [/^(?:scry|surveil) NW$/, (m) => { const p = s.players[ctrl]; p.peek = p.zones.library.slice(0, N(m[1], it) + (/^surveil/.test(m[0]) ? fgForPid(s, 'SurveilNum', ctrl).reduce((a, [, q]) => a + +q.Num, 0) : 0)); fire(s, /^scry/.test(m[0]) ? 'F:Scry' : 'F:Surveil', { pid: ctrl }); }],
+      // « Scry 2 » mais aussi « … and you scry X » (Alibou, The Scarab God) : la clause arrive avec son sujet
+      [/^(?:you )?(?:scry|surveil) NW$/, (m) => { const p = s.players[ctrl]; p.peek = p.zones.library.slice(0, N(m[1], it) + (/surveil/i.test(m[0]) ? fgForPid(s, 'SurveilNum', ctrl).reduce((a, [, q]) => a + +q.Num, 0) : 0)); fire(s, /scry/i.test(m[0]) ? 'F:Scry' : 'F:Surveil', { pid: ctrl }); }],
       [/^look at the top NW cards of your library(.*)$/, (m) => {
         const p = s.players[ctrl]; p.peek = p.zones.library.slice(0, N(m[1], it)); lastLook = it.look = { pid: ctrl, top: p.peek.slice() };
         if (/^,? then put them back in any order$/.test(m[2])) { if (lastLook.top.length > 1) { startDig(s, ctrl, lastLook.top, { what: 'card', n: lastLook.top.length, dest: 'top' }, it); s.players[ctrl].search.hold = true; } }
@@ -10032,6 +10057,7 @@
     let n = 0;
     for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fgharm') continue; const p = st.fg;
+      if (st.cond && !fgValid(s, o, st.cond, { card: o })) continue; // « AddStaticAbility$ … » conditionnée par le mode choisi (Windcrag Siege)
       if (!fgValid(s, o, p.ValidCard, { card: c })) continue;
       const mode = t.fg ? t.fg.Mode : HARM_EV[ev] || ev;
       if (p.ValidMode && !String(p.ValidMode).split(',').map((x) => x.trim()).includes(mode)) continue;
@@ -10095,7 +10121,8 @@
           return true;
         }
         if (f.oppCtl && (!o || o.ctrl === c.ctrl)) return false;
-        if (ctx.pid && ctx.pid !== c.ctrl) return false;
+        // « Whenever CARDNAME attacks » : le déclencheur appartient à l'attaquant, ctx.pid = le défenseur
+        if (!f.self && ctx.pid && ctx.pid !== c.ctrl) return false;
         return true;
       }
       case 'allyAttacks': {
@@ -13524,7 +13551,7 @@
     // le texte Oracle n'est jamais lu, ses fragments ne sont donc pas des manques.
     // … et ses statiques doivent être réellement produites par le moteur : sinon la carte « joue »
     // sans appliquer une part de son texte (aura de contrôle, anthem…).
-    const fgStatOk = !sc || (sc.stat || []).every((st) => !!st.Mode && (i.statics || []).some((x) => x.fg === st));
+    const fgStatOk = !sc || (sc.stat || []).every((st) => !!st.Mode && (i.statics || []).some((x) => x.fg === st || x.wrap === st));
     const fgDriven = sc && fgStatOk && (i.trig.length + i.acts.length > 0
       ? i.trig.every((t) => t.fgx && fgOk(t.fgx)) && i.acts.every((a) => a.fgx && fgOk(a.fgx))
       : !!(spRef && fgOk(spRef)));
@@ -13534,7 +13561,7 @@
     const fgScripted = !!sc && (sc.trig.length + sc.abil.length + (sc.stat || []).length) > 0
       && sc.trig.every((pp) => !pp.Execute || !fgWhy(sc, pp.Execute))
       && sc.abil.every((pp, ix) => !pp.AB || /^Mana/.test(pp.AB) || !fgWhy(sc, 'A#' + ix))
-      && (sc.stat || []).every((st) => !!st.Mode && i.statics.some((x) => x.fg === st)) // identité : la statique est bien produite, quel que soit son type (fg:, fgcda…)
+      && (sc.stat || []).every((st) => !!st.Mode && i.statics.some((x) => x.fg === st || x.wrap === st)) // identité : la statique est bien produite, quel que soit son type (fg:, fgcda…)
       && (sc.repl || []).every((rp) => !!rp.Mode && !!fgRepl(sc, rp, true));
     if (fgDriven) return out;
     if (/\b(Instant|Sorcery)\b/.test(i.type)) {

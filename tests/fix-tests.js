@@ -9421,5 +9421,129 @@ t('Wild-Magic Sorcerer : cascade seulement pour le 1er sort lancé depuis l’ex
   return true;
 });
 
+// Alibou : « … deals X damage to any target and you scry X, where X is the number of tapped artifacts
+// you control ». Deux trous du chemin texte : la clause de scry arrive avec son sujet (« you scry 3 »)
+// et le filtre « tapped artifacts » n'était pas compris (0 artefact compté).
+t('Alibou, Ancient Witness : dégâts X + scry X (artefacts engagés)', () => {
+  const s = H.game3(db);
+  const ali = H.add(s, 'A', k('Alibou, Ancient Witness'), 'battlefield');
+  for (const n of ['Sol Ring', 'Arcane Signet', 'Mind Stone']) s.cards[H.add(s, 'A', k(n), 'battlefield')].tapped = true;
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Island'), 'library');
+  const vB = s.players.B.life, vC = s.players.C.life;
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[ali].key, srcId: ali, targets: [{ pid: 'B' }] },
+    'CARDNAME deals X damage to any target and you scry X, where X is the number of tapped artifacts you control.', s.cards[ali]);
+  if (s.players.B.life !== vB - 3) return 'B : ' + s.players.B.life + ' (' + (vB - 3) + ' attendu)';
+  if (s.players.C.life !== vC) return 'C ne devait pas perdre de vie (' + s.players.C.life + ')';
+  const pk = (s.players.A.peek || []).length;
+  return pk === 3 ? true : 'cartes regardées : ' + pk + ' (3 attendu)';
+});
+
+// The Scarab God : « Each opponent loses X life and you scry X » — même clause « you scry », et la
+// première clause doit toucher CHAQUE adversaire.
+t('The Scarab God : chaque adversaire perd X PV et vous scryez X (zombies)', () => {
+  const s = H.game3(db);
+  const sg = H.add(s, 'A', k('The Scarab God'), 'battlefield');
+  H.add(s, 'A', k("Stitcher's Supplier"), 'battlefield');
+  H.add(s, 'A', k('Putrid Goblin'), 'battlefield');
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Island'), 'library');
+  const vB = s.players.B.life, vC = s.players.C.life;
+  MT.Rules._apply(s, { kind: 'trigger', trig: true, ctrl: 'A', key: s.cards[sg].key, srcId: sg, targets: [] },
+    'Each opponent loses X life and you scry X, where X is the number of Zombies you control.', s.cards[sg]);
+  if (s.players.B.life !== vB - 2 || s.players.C.life !== vC - 2) return 'B ' + s.players.B.life + ' / C ' + s.players.C.life + ' (2 PV perdus chacun attendu)';
+  const pk = (s.players.A.peek || []).length;
+  return pk === 2 ? true : 'cartes regardées : ' + pk + ' (2 attendu)';
+});
+
+// Eiganjo, Seat of the Empire : canalisation depuis la main — 4 blessures à une créature
+// attaquante/bloquante (la cible hors combat ne doit pas être proposée, et la carte est défaussée).
+t('Eiganjo, Seat of the Empire : canalisation, 4 blessures à une créature attaquante', () => {
+  const s = H.game(db);
+  const eig = H.add(s, 'A', k('Eiganjo, Seat of the Empire'), 'hand');
+  const pl1 = H.add(s, 'A', k('Plains'), 'battlefield');
+  const pl2 = H.add(s, 'A', k('Plains'), 'battlefield');
+  const pl3 = H.add(s, 'A', k('Plains'), 'battlefield');
+  const bear = H.add(s, 'B', k('Gigantosaurus'), 'battlefield');
+  const calm = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  s.turn.step = 'main1';
+  for (const l of [pl1, pl2, pl3]) H.act(s, 'A', { type: 'tapMana', id: l });
+  const chk = MT.Rules.activateCheck(s, 'A', eig, 1, {});
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  // Cibles proposées : uniquement l'attaquant (la créature au repos est exclue)
+  s.combat = { attackers: { [bear]: 'B' }, blockers: {}, blocked: {}, pw: { [bear]: 'A' }, declared: true };
+  H.act(s, 'A', { type: 'activate', id: eig, idx: 1 });
+  const it = (s.stack || [])[0];
+  if (!it) return 'la capacité n’est pas allée sur la pile';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.id).filter(Boolean);
+  if (!cands.includes(bear)) return 'l’attaquant n’est pas proposé';
+  if (cands.includes(calm)) return 'une créature qui n’attaque/bloque pas est proposée';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (H.zone(s, eig) !== 'graveyard') return 'la carte n’a pas été défaussée (' + H.zone(s, eig) + ')';
+  // Gigantosaurus 10/10 survit : la blessure marquée prouve le montant exact
+  const dmg = s.cards[bear].damage || 0;
+  return dmg === 4 ? true : 'blessures infligées : ' + dmg + ' (4 attendu)';
+});
+
+// Windcrag Siege : mode Mardu = déclencheurs d'attaque doublés, mode Jeskai = jeton Gobelin à l'entretien
+t('Windcrag Siege : mode Mardu double les déclencheurs causés par une créature qui attaque', () => {
+  const db2 = Object.assign({}, db, { 'test:atkctr': { key: 'test:atkctr', name: 'Test Attaquant', type: 'Creature — Goblin', cost: '{1}', cmc: 1, power: 1, toughness: 1, text: 'Whenever this creature attacks, put a +1/+1 counter on it.' } });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 40, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const sie = H.add(s, 'A', k('Windcrag Siege'), 'battlefield');
+  s.cards[sie].chosenMode = 'Mardu';
+  const atk = H.add(s, 'A', 'test:atkctr', 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: atk, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  for (let i = 0; i < 6 && ((s.stack || []).length || (s.choices || []).length); i++) { if ((s.choices || []).length) break; H.resolve(s); }
+  const n = (s.cards[atk].counters || {})['+1/+1'] || 0;
+  if (n !== 2) return 'marqueurs +1/+1 : ' + n + ' (2 attendus : déclencheur doublé)';
+  // Sans le mode Mardu, un seul déclencheur
+  const s2 = H.game(db2); s2.phase = 'game'; s2.turn = { pid: 'A', n: 41, step: 'attackers' }; s2.prio = { pid: 'A', passed: [] };
+  const sie2 = H.add(s2, 'A', k('Windcrag Siege'), 'battlefield');
+  s2.cards[sie2].chosenMode = 'Jeskai';
+  const atk2 = H.add(s2, 'A', 'test:atkctr', 'battlefield');
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'A', { type: 'attack', id: atk2, def: 'B' });
+  H.act(s2, 'A', { type: 'confirmAttack' });
+  for (let i = 0; i < 6 && ((s2.stack || []).length || (s2.choices || []).length); i++) { if ((s2.choices || []).length) break; H.resolve(s2); }
+  const n2 = (s2.cards[atk2].counters || {})['+1/+1'] || 0;
+  return n2 === 1 ? true : 'sans Mardu : ' + n2 + ' marqueur(s) (1 attendu)';
+});
+
+t('Windcrag Siege : mode Jeskai crée un jeton Gobelin 1/1 lifelink et haste à l’entretien', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 42, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  const sie = H.add(s, 'A', k('Windcrag Siege'), 'battlefield');
+  s.cards[sie].chosenMode = 'Jeskai';
+  const bf0 = s.players.A.zones.battlefield.slice();
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' }); H.resolve(s);
+  const gob = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => !bf0.includes(c.id) && /goblin/i.test(String((s.db[c.key] || {}).name || c.name || '')));
+  if (!gob.length) return 'aucun jeton Gobelin créé';
+  const kw = MT.Rules.kwOf(s, gob[0]) || {};
+  if (!kw.lifelink || !kw.haste) return 'mots-clés du jeton : ' + JSON.stringify(Object.keys(kw));
+  return true;
+});
+
+// Wulfgar : « If a creature you control attacking causes a triggered ability of a permanent you
+// control to trigger, that ability triggers an additional time. » — la statique Forge (Panharmonicon
+// avec ValidCard Creature.YouCtrl+attacking) n'était pas acceptée ; elle l'est maintenant.
+t('Wulfgar of Icewind Dale : double le déclencheur d’attaque d’une créature que tu contrôles, pas celle d’un adversaire', () => {
+  const db2 = Object.assign({}, db, { 'test:atkctr': { key: 'test:atkctr', name: 'Test Attaquant', type: 'Creature — Goblin', cost: '{1}', cmc: 1, power: 1, toughness: 1, text: 'Whenever this creature attacks, put a +1/+1 counter on it.' } });
+  const mk = (turn, ctrl) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: ctrl, n: turn, step: 'attackers' }; s.prio = { pid: ctrl, passed: [] };
+    H.add(s, 'A', k('Wulfgar of Icewind Dale'), 'battlefield');
+    const atk = H.add(s, ctrl, 'test:atkctr', 'battlefield');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, ctrl, { type: 'attack', id: atk, def: ctrl === 'A' ? 'B' : 'A' });
+    H.act(s, ctrl, { type: 'confirmAttack' });
+    for (let i = 0; i < 6 && ((s.stack || []).length || (s.choices || []).length); i++) { if ((s.choices || []).length) break; H.resolve(s); }
+    return { n: (s.cards[atk].counters || {})['+1/+1'] || 0, ctrl };
+  };
+  const mine = mk(43, 'A');
+  if (mine.n !== 2) return 'créature à moi : ' + mine.n + ' marqueur(s) (2 attendus : doublé)';
+  const theirs = mk(44, 'B');
+  return theirs.n === 1 ? true : 'créature adverse : ' + theirs.n + ' marqueur(s) (1 attendu, non doublé)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
