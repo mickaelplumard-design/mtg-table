@@ -4125,9 +4125,10 @@
         zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = `<img src="${esc(zi)}" alt="">`; applyZoomScale(); placeZoom(zx, zy); zoomEl.hidden = false; fitTouchZoom(); }, 200);
         return;
       }
-      // Illustrations du propriétaire du deck (état) : sinon la mienne, en dernier recours
-      const arts0 = (V && V.players && V.players[card.dataset.pdeck] && V.players[card.dataset.pdeck].arts) || LS.get('mt.arts', {});
-      cmds = cmds.map((d) => { const k = d.key || Object.keys(DB).find((x) => DB[x] === d || (DB[x] && d.name && DB[x].name === d.name)); const a = k && arts0[k]; return Object.assign({}, d, { key: k, def: d.img, img: (a && a.img) || d.img }); });
+      // Illustrations du propriétaire du deck (état), puis celles partagées entre appareils (artCloud,
+      // comme les pastilles miniatures), puis la mienne, en dernier recours
+      const artsJ = (V && V.players && V.players[card.dataset.pdeck] && V.players[card.dataset.pdeck].arts) || null;
+      cmds = cmds.map((d) => { const k = d.key || Object.keys(DB).find((x) => DB[x] === d || (DB[x] && d.name && DB[x].name === d.name)); const a = (k && artsJ && artsJ[k]) || (k && artCloud(k)) || LS.get('mt.arts', {})[k]; return Object.assign({}, d, { key: k, def: d.img, img: (a && a.img) || d.img }); });
       zoomEl.dataset.keys = cmds.map((d) => d.key || '').join(','); zoomEl.dataset.defs = cmds.map((d) => d.def || '').join('|');
       // Verso (cartes à deux faces) et mots-clés, comme sur le plateau
       const backs = cmds.map((d) => backOf(d)).filter(Boolean);
