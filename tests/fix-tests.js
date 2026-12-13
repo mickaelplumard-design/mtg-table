@@ -14120,5 +14120,26 @@ t('Emrakul : lancée depuis l’exil, l’octroi du terrain tombe (et sans mana 
   return true;
 });
 
+t('Roiling Vortex : {R} — les adversaires ne peuvent pas gagner de points de vie ce tour-ci', () => {
+  const s = H.game(db); H.yes = true;
+  const vx = H.add(s, 'A', k('Roiling Vortex'), 'battlefield');
+  const idx = MT.Rules.info(db, s.cards[vx]).acts.findIndex((a) => /gain life/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité « can’t gain life » absente';
+  if (MT.Rules.activateCheck(s, 'A', vx, idx, {}).ok) return 'activation acceptée sans mana';
+  H.act(s, 'A', { type: 'tapMana', id: H.add(s, 'A', k('Mountain'), 'battlefield') });
+  H.act(s, 'A', { type: 'activate', id: vx, idx });
+  H.resolve(s);
+  const b0 = s.players.B.life;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'B', key: k('Forest'), targets: [] }, 'You gain 3 life.', null);
+  if (s.players.B.life !== b0) return 'Bob a gagné des PV malgré l’interdiction (' + b0 + ' → ' + s.players.B.life + ')';
+  const a0 = s.players.A.life;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: k('Roiling Vortex'), targets: [] }, 'You gain 2 life.', s.cards[vx]);
+  if (s.players.A.life !== a0 + 2) return 'le contrôleur est bloqué à tort (' + a0 + ' → ' + s.players.A.life + ')';
+  H.nextTurn(s);
+  const b1 = s.players.B.life;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'B', key: k('Forest'), targets: [] }, 'You gain 3 life.', null);
+  return s.players.B.life === b1 + 3 ? true : 'l’interdiction dure au-delà du tour (' + b1 + ' → ' + s.players.B.life + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

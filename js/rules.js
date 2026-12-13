@@ -4490,7 +4490,7 @@
 
   function gainLife(s, pid, n) {
     if (n <= 0 || !s.players[pid]) return 0;
-    if (s.players[pid].noGain || fgStat(s, 'CantGainLife', { pid })) { L(s, pid, `${pn(s, pid)} ne peut pas gagner de points de vie.`, []); return 0; }
+    if (s.players[pid].noGain || (s.players[pid].noGainT != null && s.players[pid].noGainT === (s.turn ? s.turn.n : -1)) || fgStat(s, 'CantGainLife', { pid })) { L(s, pid, `${pn(s, pid)} ne peut pas gagner de points de vie.`, []); return 0; }
     if (fgRepls(s, 'lifeLoss').some(([o, p]) => fgValid(s, o, p.ValidPlayer || 'Player', { pid }))) { L(s, pid, `${pn(s, pid)} perd ${n} PV au lieu d'en gagner (effet de remplacement).`, []); loseLife(s, pid, n); return 0; } // Plague Drone
     n = fgApplyN(n, fgRepls(s, 'life').filter(([o, p]) => !p.ValidPlayer || p.ValidPlayer === 'Player' || (p.ValidPlayer === 'You') === (pid === o.ctrl)));
     if (n <= 0) { L(s, pid, `${pn(s, pid)} ne gagne pas de points de vie (effet de remplacement).`, []); return 0; }
@@ -5338,6 +5338,10 @@
       // « If a player is dealt damage this way, they can't gain life for the rest of the game » (Screaming Nemesis)
       else if (st.Mode === 'CantGainLife' && /^Player\.IsRemembered$/.test(String(p.RememberObjects || '')) && st.ValidPlayer === 'Player.IsRemembered'
         && only(st, ['Mode', 'ValidPlayer', 'Description'])) out.push({ k: 'noGain', st });
+      // « Your opponents can't gain life this turn » (Roiling Vortex) : statique CantGainLife des adversaires,
+      // sans carte mémorisée — le joueur concerné vient du filtre (Player.Opponent).
+      else if (st.Mode === 'CantGainLife' && st.ValidPlayer === 'Player.Opponent' && !p.RememberObjects
+        && only(st, ['Mode', 'ValidPlayer', 'Description'])) out.push({ k: 'noGainT', st });
       // « your life total can't change » (Flare of Fortitude) : statique accordée par l'effet de sort
       else if (st.Mode === 'CantChangeLife' && /^(You|Player)$/.test(st.ValidPlayer || 'You')
         && only(st, ['Mode', 'ValidPlayer', 'Description'])) out.push({ k: 'lifeLock', st });
@@ -6744,6 +6748,11 @@
             if (k === 'nomax') { for (const q of st.Affected === 'You' ? [ctrl] : st.Affected === 'Opponent' ? opps : living(s)) s.players[q].noMax = true; L(s, ctrl, `${st.Affected === 'You' ? pn(s, ctrl) + ' n’a' : 'Les joueurs n’ont'} plus de taille maximale de main pour le reste de la partie.`, [], 'sys'); }
             // « your life total can't change » (Flare of Fortitude) : figé jusqu'à la fin du tour (texte imprimé)
             if (k === 'lifeLock') { const pl = s.players[ctrl]; if (pl) { pl.lifeLock = { life: pl.life, until: 'turn' }; L(s, ctrl, `Jusqu'à la fin du tour, les points de vie de ${pn(s, ctrl)} ne peuvent pas changer (§0).`, [me.key], 'sys'); } continue; }
+            // « Your opponents can't gain life this turn » (Roiling Vortex) : le drapeau vit sur les joueurs
+            // (noGainT = numéro du tour), il est ignoré dès le tour suivant.
+            if (k === 'noGainT') { const nn = s.turn ? s.turn.n : 0; const ps0 = living(s).filter((q) => q !== ctrl);
+              for (const q of ps0) s.players[q].noGainT = nn;
+              L(s, ctrl, `Les adversaires de ${pn(s, ctrl)} ne peuvent pas gagner de points de vie ${until === 'turn' ? 'ce tour-ci' : (DUR[until] || 'ce tour-ci')} (§0).`, [me.key], 'sys'); continue; }
             if (k === 'may') for (const c of rem) {
               if (zoneOf(s, c.id) !== (st.AffectedZone || 'Exile').toLowerCase() || (/nonLand/.test(st.Affected) && isType(s.db, c, 'Land'))) continue;
               c.mayPlay = { pid: ctrl, until, n: n0, land: !/nonLand/.test(st.Affected), free: st.MayPlayWithoutManaCost === 'True', anyMana: st.MayPlayIgnoreType === 'True' || st.MayPlayIgnoreColor === 'True', cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null };
