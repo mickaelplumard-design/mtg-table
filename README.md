@@ -18,13 +18,22 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 971 cartes automatisées sur 34 480** (84 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 972 cartes automatisées sur 34 480** (84 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 076 cartes automatisées sur 11 368** soit **88,7 %**, et **96,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 285 cartes bloquées, 7 sans fiche.
+  **10 077 cartes automatisées sur 11 368** soit **88,7 %**, et **96,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 284 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Ultima, Origin of Oblivion** (9 decks) : « à chaque fois qu'Ultima attaque, mettez un marqueur « gangrène » sur
+  un terrain ciblé. Tant que ce terrain a un marqueur « gangrène » sur lui, il perd tous ses types de terrain et ses
+  capacités et a « {T} : Ajoutez {C} ». » Le diagnostic bloquait sur `param Effect.ForgetCounter` ; trois pièces
+  ajoutées : le paramètre accepté, la statique permanente portée par l'effet (nouveau genre `tyRem` : emblème qui
+  retient le terrain et porte `ForgetCounter$ BLIGHT`) et `fgTypes` qui lit ces statiques d'emblème pour poser
+  `RemoveLandTypes` / `RemoveAllAbilities` et une **capacité de mana accordée** (`AddAbility` → `tyMod.acts`, relue
+  par `info()`). Le marqueur `BLIGHT` et le mot « gangrène » entrent dans les tables. Testé dans les deux sens :
+  terrain gangrené → type « Basic Land », plus de capacité Forest, produit **{C}** ; marqueur retiré → tout revient.
+  La seconde capacité (« quand vous engagez un terrain pour {C}, ajoutez un {C} de plus ») passait déjà.
 - **Thousand Moons Smithy** (9 decks) : « au début de votre première phase principale, vous pouvez engager cinq
   artefacts et/ou créatures dégagés que vous contrôlez ; si vous le faites, transformez-la » (face verso : Barracks
   of the Thousand, terrain-artefact légendaire). Le coût Forge `Cost$ tapXType<5/Artifact;Creature/…>` était refusé
