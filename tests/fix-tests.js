@@ -11223,5 +11223,53 @@ t('Calix, Guided by Fate : jeton copie de l’enchantement choisi', () => {
   return tok ? true : 'aucun jeton copie de l’enchantement : ' + JSON.stringify(s.players.A.zones.battlefield.map((id) => s.cards[id].key));
 });
 
+// 639. Weaver of Harmony : copie le déclencheur d'une source ENCHANTEMENT (Sigil of the Empty Throne) → 2 jetons
+t('Weaver of Harmony : copie le déclencheur d’une source enchantement', () => {
+  const s = H.game(db);
+  const weaver = H.add(s, 'A', k('Weaver of Harmony'), 'battlefield');
+  H.add(s, 'A', k('Sigil of the Empty Throne'), 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Plains'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'battlefield');
+  const gp = H.add(s, 'A', k('Ghostly Prison'), 'hand');
+  for (const id of s.players.A.zones.battlefield.map((x) => s.cards[x])) if (/Land/.test(MT.Rules.info(s.db, id).type)) H.act(s, 'A', { type: 'tapMana', id: id.id });
+  H.act(s, 'A', { type: 'cast', id: gp });
+  const trg = s.stack.find((x) => x.trig && x.srcId);
+  if (!trg) return 'le déclencheur du Sigil n’est pas sur la pile : ' + JSON.stringify(s.stack.map((x) => x.kind));
+  const wIdx = MT.Rules.info(s.db, s.cards[weaver]).acts.findIndex((a) => !a.mana);
+  H.act(s, 'A', { type: 'activate', id: weaver, idx: wIdx });
+  const wit = s.stack[s.stack.length - 1];
+  if (!wit.needT || wit.srcId !== weaver) return 'la capacité de Weaver n’attend pas de cible : ' + JSON.stringify({ needT: wit.needT, srcId: wit.srcId });
+  const cands = MT.Rules.tgtCands(s, 'A', wit.sid, 0);
+  if (!cands.some((x) => x.sid === trg.sid)) return 'déclencheur non proposé : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: wit.sid, targets: [{ sid: trg.sid }] });
+  H.resolve(s);
+  const anges = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token && /Angel/.test(MT.Rules.info(s.db, c).type));
+  return anges.length === 2 ? true : 'anges: ' + anges.length + ' (1 sans copie, 2 avec)';
+});
+
+// 640. Weaver of Harmony : une capacité d'une source NON enchantement (artefact) n'est pas proposée
+t('Weaver of Harmony : source non-enchantement exclue du ciblage', () => {
+  const s = H.game(db);
+  const weaver = H.add(s, 'A', k('Weaver of Harmony'), 'battlefield');
+  const top = H.add(s, 'A', k("Sensei's Divining Top"), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'battlefield'); H.add(s, 'A', k('Forest'), 'battlefield');
+  for (const id of s.players.A.zones.battlefield.map((x) => s.cards[x])) if (/Land/.test(MT.Rules.info(s.db, id).type)) H.act(s, 'A', { type: 'tapMana', id: id.id });
+  const topIdx = MT.Rules.info(s.db, s.cards[top]).acts.findIndex((a) => !a.mana);
+  H.act(s, 'A', { type: 'activate', id: top, idx: topIdx });
+  if (!s.stack.some((x) => x.srcId === top)) return 'la capacité du Top n’est pas sur la pile';
+  const wIdx = MT.Rules.info(s.db, s.cards[weaver]).acts.findIndex((a) => !a.mana);
+  H.act(s, 'A', { type: 'activate', id: weaver, idx: wIdx });
+  const wit = s.stack[s.stack.length - 1];
+  const cands = MT.Rules.tgtCands(s, 'A', wit.sid, 0);
+  return cands.length === 0 ? true : 'proposé à tort : ' + JSON.stringify(cands);
+});
+
+// 641. Weaver of Harmony : plus aucun manque de couverture
+t('Weaver of Harmony : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Weaver of Harmony'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
