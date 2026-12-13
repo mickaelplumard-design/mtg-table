@@ -13131,6 +13131,39 @@ t('Liberator : marqueur si le mana dépensé dépasse sa force, rien sinon', () 
   return true;
 });
 
+// 739. Marvin, Murderous Mimic : « CARDNAME has all activated abilities of creatures you control that don't have
+// the same name as this creature » (statique Forge GainsAbilitiesOf recopiée par fgGainActs)
+t('Marvin, Murderous Mimic : gagne les capacités activées de tes autres créatures', () => {
+  const db2 = Object.assign({}, db, {
+    tmarvin: { key: 'tmarvin', name: 'Marvin, Murderous Mimic', type: 'Legendary Artifact Creature — Robot', cost: '{2}', cmc: 2, power: '0', toughness: '4',
+      text: "Marvin has all activated abilities of creatures you control that don't have the same name as this creature.",
+      forge: "S:Mode$ Continuous | AffectedDefined$ Self | EffectZone$ Battlefield | GainsAbilitiesOf$ Creature.YouCtrl+!sharesNameWith Self | Description$ CARDNAME has all activated abilities of creatures you control that don't have the same name as this creature." },
+    tping: { key: 'tping', name: 'Test Pinger', type: 'Creature — Wizard', cost: '{1}{R}', cmc: 2, power: '1', toughness: '1',
+      text: '{T}: Test Pinger deals 1 damage to any target.' },
+  });
+  const s = H.game(db2);
+  const m = H.add(s, 'A', 'tmarvin', 'battlefield');
+  const p = H.add(s, 'A', 'tping', 'battlefield');
+  H.add(s, 'B', 'tping', 'battlefield'); // la créature du voisin ne doit pas être recopiée
+  MT.Rules.sba(s);
+  const acts = () => MT.Rules.info(s.db, s.cards[m]).acts || [];
+  const ping = acts().filter((x) => /deals 1 damage to any target/i.test(x.effect || ''));
+  if (ping.length !== 1) return ping.length + ' capacité(s) de ping recopiée(s) (1 attendue, celle de mon camp)';
+  const idx = acts().indexOf(ping[0]);
+  H.act(s, 'A', { type: 'activate', id: m, idx });
+  const it = (s.stack || []).find((x) => x.srcId === m);
+  if (!it) return 'la capacité recopiée n’est pas allée sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 19) return 'l’adversaire est à ' + s.players.B.life + ' PV (19 attendus)';
+  if (!s.cards[m].tapped) return 'Marvin n’a pas payé le coût {T}';
+  // la créature qui prête la capacité meurt : la capacité doit disparaître
+  MT.Rules.dealDamage(s, s.cards[m], 'A', s.cards[p], 5, false); MT.Rules.sba(s);
+  if ((s.players.A.zones.graveyard || []).includes(p) === false) return 'la créature prêteuse n’est pas morte';
+  if (acts().some((x) => /deals 1 damage to any target/i.test(x.effect || ''))) return 'la capacité reste alors que la créature est morte';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 

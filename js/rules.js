@@ -805,6 +805,16 @@
         continue;
       }
       const only = (p, ks) => Object.keys(p).every((k) => ks.includes(k)); const cmp2 = (v) => v == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(v);
+      // « CARDNAME has all activated abilities of creatures you control that don't have the same name as this
+      // creature » (Marvin, Murderous Mimic) : la statique est reconnue, les capacités sont recopiées par fgGainActs.
+      const gainAb = (p) => p.Mode === 'Continuous' && p.GainsAbilitiesOf === 'Creature.YouCtrl+!sharesNameWith Self'
+        && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOf', 'Description', 'EffectZone'])
+        && (p.EffectZone == null || p.EffectZone === 'Battlefield') && /^(Card\.)?Self$/.test(String(p.Affected || '').trim());
+      if (mine.length && mine.every(gainAb)) {
+        out.lines.push(l);
+        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, p: 0, t: 0, kw: [] });
+        continue;
+      }
       // « AddType$ Creature | AddKeyword$ Flying | AddStaticAbility$ <SVar> » (vaisseaux Station, Uthros Research Craft) :
       // la statique référencée décrit le bonus du palier (+1/+0 par artefact). On la fusionne dans celle qui porte
       // le type et le mot-clé, sinon le palier change le type sans jamais donner le bonus.
@@ -1335,6 +1345,26 @@
       c.grantTxt = T.length ? T : null;
     }
   }
+  // « CARDNAME has all activated abilities of creatures you control that don't have the same name as this creature »
+  // (Marvin, Murderous Mimic) : les capacités activées des autres créatures du contrôleur sont recopiées sur lui à
+  // chaque passe d'état (la statique Forge GainsAbilitiesOf est reconnue par forgeStatics, la copie vit ici).
+  function fgGainActs(s) {
+    for (const c of bfCards(s)) {
+      const sts = (info(s.db, c).statics || []).filter((x) => x.gainActs);
+      if (!sts.length) { if (c.gActs || c.gActsSig) { c.gActs = null; c.gActsSig = null; } continue; }
+      const nm = info(s.db, c).name; const list = []; const sig = [];
+      for (const o of bfCards(s)) {
+        if (o.id === c.id || o.ctrl !== c.ctrl || !isCreature(s.db, o)) continue;
+        const oi = info(s.db, o); if (oi.name === nm) continue; // « !sharesNameWith Self »
+        (oi.acts || []).forEach((x, j) => { if (!x || x.gainKey) return;
+          list.push(Object.assign({}, x, { gainKey: o.copyOf || o.key, gainSrcId: o.id }));
+          sig.push(o.id + ':' + (o.copyOf || o.key) + ':' + j); });
+      }
+      const sg = sig.join(',');
+      if (c.gActsSig === sg) continue;
+      c.gActsSig = sg; c.gActs = list.length ? list : null;
+    }
+  }
   function enchAuraNoAtk(s, c, def) { // Eriette : une créature enchantée par une aura du défenseur ne peut pas l'attaquer
     if (!c || !def) return false;
     for (const o of bfCards(s)) { if (o.ctrl !== def) continue;
@@ -1706,7 +1736,7 @@
     if (c.faceDown && c.fdForest) return { type: 'Land — Forest', typeFr: 'Terrain — Forêt', name: '', text: '', power: '', toughness: '', kw: {}, trig: [], acts: [], statics: [], rmods: [] }; // Yedora
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
-    const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.copyTypes ? '#ct' + c.copyTypes : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '') + (c.copyKeepTxt ? '#kk' + c.copyKeepTxt : '');
+    const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.copyTypes ? '#ct' + c.copyTypes : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '') + (c.copyKeepTxt ? '#kk' + c.copyKeepTxt : '') + (c.gActsSig ? '#ga' + c.gActsSig : '');
     const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '') + (c.grantTxt && c.grantTxt.length ? '#g' + c.grantTxt.join('|') : '') + (c.grantTmp && c.grantTmp.length ? '#t' + c.grantTmp.join('|') : '');
     if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
@@ -1800,6 +1830,7 @@
     const r = { src: db[base], type, name: f.name, text, cost: f.cost || '', power: f.power, toughness: f.toughness, loyalty: f.loyalty,
       kw: Object.assign(parseKw(otx), ...((c.tyMod && c.tyMod.kw) || []).map((k) => { const x = fgKwKey(k); return x ? { [x]: true } : {}; })), trig: forgeTriggers(dsc, f.name, text, parseTriggers(text)), acts: dsc ? forgeActs(dsc, f.name, parseActs(text)) : parseActs(text), statics: parseStatics(otx), rmods: parseRuleMods(otx) };
     r.statics = r.statics.concat(fst.statics); r.rmods = r.rmods.concat(fst.rmods); r.fgCov = fst.lines;
+    if (c.gActs && c.gActs.length) r.acts = (r.acts || []).concat(c.gActs); // capacités recopiées (Marvin)
     cache[kt] = r; return r;
   }
   const num = (v) => { const n = parseInt(v, 10); return isNaN(n) ? 0 : n; };
@@ -13340,6 +13371,7 @@
     s.resCtrl = null; s.resTrig = null; s.resSrc = null;
     if (!s.dayTime && s.phase === 'game' && bfCards(s).some((c) => isDaybound(s, c))) setDay(s, 'Day'); // un permanent jour-lié arrive : il fait jour
     fgGrant(s);
+    fgGainActs(s); // capacités activées recopiées (« Marvin has all activated abilities of … »)
     for (let k = 0; k < 3 && fgTypes(s); k++);
     fgAttMod(s);
     fgZoneKw(s); // Blood Moon retire la capacité d'Urborg : on recalcule jusqu'à stabilité
@@ -13422,6 +13454,7 @@
       }
       if (!changed) break;
     }
+    fgGainActs(s); // une créature morte plus haut ne prête plus ses capacités (Marvin) : dernière passe
     const alive = living(s);
     const decks = s.order.filter((pid) => s.players[pid].deck);
     if (decks.length > 1 && alive.length === 1 && !s.winner && !cantWin(s, alive[0])) { s.winner = alive[0]; L(s, null, `🏆 ${pn(s, alive[0])} gagne la partie !`, [], 'sys'); }
@@ -14515,7 +14548,7 @@
         // Coût « Sacrifice a creature » (Greater Good, Ashnod's Altar…) : le joueur choisit, puis la capacité va sur la pile
         const sc = ab.cost.match(/\bsacrifice (an?|another|one|two|three|four|five|six|seven|eight|nine|ten) ((?:non[a-z]+ )?(?:creature|artifact|enchantment|land|permanent|[A-Z][a-z]+))s?\b/i);
         if (sc && !ab.sacSelf) {
-          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x };
+          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey };
           L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
           addChoice(s, pid, 'sacrifice', N(sc[1].replace(/another/i, 'one'), {}), sc[2].toLowerCase(), `coût de ${St().cardName(s, c)}`, { op: 'abSac', item, self: /another/i.test(sc[1]) ? c.id : null });
           fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item });
@@ -14525,7 +14558,7 @@
         const dcm = String(ab.cost || '').match(/discard<(\d+)\/card>/i) || String(ab.cost || '').match(/\bdiscard (a|an|one|two|three) cards?\b/i);
         if (dcm && !/discard cardname/i.test(ab.cost || '')) {
           const dn = /^\d+$/.test(dcm[1]) ? +dcm[1] : ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[dcm[1].toLowerCase()] || 1;
-          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x };
+          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey };
           L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
           addChoice(s, pid, 'discard', dn, null, `coût de ${St().cardName(s, c)}`, { op: 'abDisc', item });
           fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item });
@@ -14543,7 +14576,7 @@
             fire(s, 'F:BecomeMonstrous', { card: c, pid }); }
           return true;
         }
-        const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x });
+        const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey });
         if (abItem) abItem.paySnap = paySnap;
         L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
         if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: c }); }
