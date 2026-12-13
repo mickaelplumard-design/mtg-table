@@ -316,8 +316,8 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
    Le pseudo devient lui aussi une bulle, à la même taille que les autres. */
 #hud .hudP .pname, #hud .hudP .life, #hud .hwrap > .chip, #hud .hudP > .chip {
   background-color: var(--panelf); border: 1px solid #000; }
-#hud .hudP .pname { display: inline-flex; align-items: center; height: var(--hudb); padding: 0 8px; border-radius: 6px;
-  box-sizing: border-box; background-color: color-mix(in srgb, var(--pc) 12%, var(--panelf)); }
+#hud .hudP .pname { height: var(--hudb); line-height: 22px; padding: 0 8px; border-radius: 6px; box-sizing: border-box;
+  background-color: var(--panelf); }   /* inline : le texte long garde ses « … » */
 #hud .hudP .chip.badge-gold { background-color: #2b2410; }
 #hud .hudP .chip.cmdd.hot { background-color: #5a1414; }
 #hud .hudP .chip.cmdd { border-left: 3px solid var(--oc, #888); }   /* le liseré du commandant reste */
