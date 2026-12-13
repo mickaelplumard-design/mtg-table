@@ -835,8 +835,12 @@
     const hereHTML = (/^[A-Z0-9]{4,}$/.test(curCode) && (!V || V.phase !== 'game'))
       ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> · <span class="ok">salle ouverte</span> <span class="muted">· tu es dans cette salle</span></span></li>` : '';
     const rl = $('#roomsList');
-    const hiddenHTML = masquees.length
-      ? `<li class="muted"><span class="grow">${masquees.length} salle${masquees.length > 1 ? 's' : ''} masquée${masquees.length > 1 ? 's' : ''} sur cet appareil</span><button class="small ghost" type="button" data-rshowall>Tout réafficher</button></li>`
+    // Parties gardées sur disque mais notées supprimées depuis un autre appareil : elles étaient
+    // invisibles sans explication (une partie continuée sur l'iPhone disparaissait sur l'ordinateur).
+    const masqueesSave = saves.filter((g) => fermeesDisque[String(g.code || '').toUpperCase()]);
+    const nMasq = masquees.length + masqueesSave.length;
+    const hiddenHTML = nMasq
+      ? `<li class="muted"><span class="grow">${nMasq} salle${nMasq > 1 ? 's' : ''} masquée${nMasq > 1 ? 's' : ''} sur cet appareil${masqueesSave.length ? ` (supprimée${masqueesSave.length > 1 ? 's' : ''} depuis un autre appareil : ${masqueesSave.slice(0, 3).map((g) => esc(g.code)).join(', ')})` : ''}</span><button class="small ghost" type="button" data-rshowall>Tout réafficher</button></li>`
       : '';
     const html = hereHTML + othersHTML + mineHTML + hiddenHTML || '<li class="muted">Aucune salle ouverte.</li>';
     // On ne redessine que si le contenu change : une annonce reçue entre les deux appuis d'une poubelle
@@ -909,7 +913,7 @@
     const j = e.target.closest('[data-rjoin]'), sp = e.target.closest('[data-rspec]');
     const rs = e.target.closest('[data-rresume]'), del = e.target.closest('[data-rdel]');
     const dr = e.target.closest('[data-rdelroom]');
-    if (e.target.closest('[data-rshowall]')) { LS.set('mt.gone', {}); refreshRooms(); return; }
+    if (e.target.closest('[data-rshowall]')) { LS.set('mt.gone', {}); if (MT.Net.oublierFermees) MT.Net.oublierFermees(); refreshRooms(); return; }
     if (dr) {
       // Supprimer une salle de la liste : même convention que la poubelle des parties sauvegardées (deux appuis)
       const code = dr.dataset.rdelroom;
@@ -1335,8 +1339,14 @@
     // fait à la main sur la bulle nom/PV tient jusqu'au prochain point d'action (étape / priorité / tour).
     if (soloOn()) {
       const w = whoActs();
+      // Un siège choisi à la main sur sa bulle (soloSwitch) tient tant qu'on est au même point d'action.
+      // Sans ça, l'état qui suit le changement annulait aussitôt la vue choisie : on ne pouvait ni voir
+      // la main d'un autre siège local ni revenir au sien.
+      const pin = viewPin && viewPin.pid && viewPin.key === actKey() && net.localPids().includes(viewPin.pid) ? viewPin.pid : null;
+      if (!pin) viewPin = null;
       // En solo, le plateau affiché suit toujours la priorité : celui qui doit jouer est celui qu'on voit
-      if (w && w !== PID && net.localPids().includes(w)) { net.setView(w); return; }
+      if (!pin && w && w !== PID && net.localPids().includes(w)) { net.setView(w); return; }
+      if (pin && net.viewPid !== pin) net.setView(pin);
     }
     try { recordStats(); } catch (e) { /* jamais bloquant */ }
     if (isHost()) { fetchTokenArts(); try { reportManual(); } catch (e) { /* jamais bloquant */ } }
@@ -2584,7 +2594,9 @@
     const embs = (V.fgEmb || []).map((id) => V.cards[id]).filter((c) => c && c.emblem && c.ctrl === pid);
     const emb = embs.map((c) => { const d = DB[c.key] || {}; const k = c.emblem.once ? '⏳ Différé' : c.emblem.until ? '⏳ Effet' : '✦ Emblème';
       return `<span class="chip emb" data-emb="${c.id}">${k} : ${esc(d.nameFr || d.name || '?')}</span>`; }).join('');
-    return `${chips}${emb}<button class="chip pc-add" data-pcadd="${pid}" title="Ajouter un marqueur au joueur (poison, expérience, énergie, rad, tickets)">＋</button>`;
+    // Spectateur : il ne gère ni les PV ni les marqueurs, la bulle ＋ n'a rien à y faire
+    if (net && net.spectator) return `${chips}${emb}`;
+    return `${chips}${emb}<button class="chip pc-add" data-pcadd="${pid}" title="PV et marqueurs du joueur (poison, expérience, énergie, rad, tickets)">＋</button>`;
   }
   // Étiquettes des mots-clés d'une créature en jeu (icône + abréviation ; le nom complet au survol)
   const KW_TAG = [['flying', '🪽', 'Vol', 'Vol'], ['reach', '🕸', 'Port', 'Portée'], ['haste', '⚡', 'Célé', 'Célérité'], ['vigilance', '👁', 'Vigi', 'Vigilance'],
@@ -2733,9 +2745,9 @@
       return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ ${(DB[c.key] || {}).img ? `<span class="cmdav"><img alt="" src="${esc(DB[c.key].img)}"></span>` : ''}<span class="cmdpt"><b>${n}</b>/21</span></span>`;
     }).join('') : '';
     const spec = net && net.spectator;
-    const handInfo = `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${spec ? ' (clic pour voir)' : p.handRevealed ? ' (révélée, clic pour voir)' : ''}</span>`;
+    const handInfo = `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
     return `<span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${(p.ring || 0) > 0 ? `<span class="chip ringchip" data-ring="${pid}" title="L’Anneau te tente — niveau ${p.ring} sur 4 (clic : voir l’emblème)">💍<b>${p.ring}</b>/4</span>` : ''}${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}${active ? '<span class="chip" style="color:var(--accent)">son tour</span>' : ''}${V.prio && V.prio.pid === pid ? '<span class="chip prio">priorité</span>' : ''}
-        <span class="life" title="Points de vie (Maj+clic : ±5)"><button data-life="-1" data-pid="${pid}">−</button><b>${p.life}</b><button data-life="1" data-pid="${pid}">+</button></span>
+        <span class="life" title="Points de vie (modifier : le ＋ de la bulle)"><b>${p.life}</b></span>
         <span class="hwrap">${playerCtrsHTML(p, pid)}
         ${handInfo}<span class="chip" data-libn="${pid}" title="Bibliothèque${pid === PID ? ' — appui long : liste de mon deck' : ''}">📚 ${z.library.length}</span>${cmd}
         ${V.monarch === pid ? '<span class="chip badge-gold" title="Monarque : pioche une carte à chaque étape de fin. Un joueur qui lui inflige des blessures de combat devient le monarque.">👑 Monarque</span>' : ''}
@@ -2791,7 +2803,7 @@
       return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ ${(DB[c.key] || {}).img ? `<span class="cmdav"><img alt="" src="${esc(DB[c.key].img)}"></span>` : ''}<span class="cmdpt"><b>${n}</b>/21</span></span>`;
     }).join('') : '';
     const spec = net && net.spectator; // le spectateur voit toutes les mains
-    const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${spec ? ' (clic pour voir)' : p.handRevealed ? ' (révélée, clic pour voir)' : ''}</span>`;
+    const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
     const top = (zone) => { const arr = z[zone]; return arr.length ? cardHTML(arr[zone === 'library' ? 0 : arr.length - 1], 'pile') : ''; };
     return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${p.color}" data-board="${pid}">
       <div class="bbody">
@@ -2829,11 +2841,11 @@
       </span>
       ${phaseBarHTML()}
       <span class="tb-acts"><span class="tb-g">${phaseCtlHTML()}
-      ${net && net.spectator ? '<span class="spec-badge">👁 Mode spectateur</span>' : (V.spectators && V.spectators.length ? `<span class="muted" title="Spectateurs : ${esc(V.spectators.join(', '))}">👁 ${V.spectators.length}</span>` : '')}
+      ${net && net.spectator ? '<span class="spec-badge">👁 Spectateur</span>' : (V.spectators && V.spectators.length ? `<span class="muted" title="Spectateurs : ${esc(V.spectators.join(', '))}">👁 ${V.spectators.length}</span>` : '')}
       <span id="gameStatus" class="status"></span></span>
       <!-- plus de bulle avec le code de la salle : il reste accessible par le menu ⚙ et le lien d'invitation -->
       <span class="tb-g tb-r">
-      ${!V.winner ? `<button class="ghost force-chip${(forceOn || manualNext) ? ' on' : ''}${isArmed('force') ? ' arm' : ''}" data-top="gForce" title="Forcer la prochaine action : elle passera outre les règles (à la place de la touche Maj)">${manualNext ? '⚡ Forcé' : armLabel('force', '🔓 Forcer')}</button>` : ''}
+      ${(!V.winner && !(net && net.spectator)) ? `<button class="ghost force-chip${(forceOn || manualNext) ? ' on' : ''}${isArmed('force') ? ' arm' : ''}" data-top="gForce" title="Forcer la prochaine action : elle passera outre les règles (à la place de la touche Maj)">${manualNext ? '⚡ Forcé' : armLabel('force', '🔓 Forcer')}</button>` : ''}
       ${canActNow ? `<button class="ghost${isArmed('abandon') ? ' arm' : ''}" data-top="gAbandon" title="Abandonner la partie">${alab(armLabel('abandon', 'Abandonner'), 'Abandon.')}</button>` : ''}
       ${(isHost() || V.winner) ? `<button class="ghost${isArmed('lobby') ? ' arm' : ''}" data-top="gLobby" title="Retourner au salon">${alab(armLabel('lobby', 'Retour au salon'), 'Salon')}</button>` : ''}
       <button class="ghost quit-ghost${isArmed('quit') ? ' arm' : ''}" data-top="gQuit" title="Quitter la partie">${armLabel('quit', 'Quitter')}</button>
@@ -2853,7 +2865,7 @@
     $('#myBoard').innerHTML = m ? boardHTML(PID, true) : spec && seat ? boardHTML(seat, false) : '';
     if (spec && seat) {
       const sp = V.players[seat];
-      $('#handBar').innerHTML = `<div class="tools"><button class="small" data-top="specSwap" title="Mettre un autre joueur en bas">🔄 Changer de vue</button><span class="muted">Main de ${esc(sp.name)}</span></div><div id="handCards">${sp.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}</div>`;
+      $('#handBar').innerHTML = `<div class="tools specview"><button class="small" data-top="specSwap" title="Mettre un autre joueur en bas">🔄 Changer de vue</button><span class="muted">Main de ${esc(sp.name)}</span></div><div id="handCards">${sp.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}</div>`;
     }
     $('#handBar').dataset.zone = 'hand'; $('#handBar').dataset.pid = PID;
     if (!spec) $('#handBar').innerHTML = m ? `<div class="tools">
@@ -3624,7 +3636,7 @@
       const dd = cb.pending.includes(PID) ? declDefs().filter((q) => q !== PID) : [];
       ctl = cb.pending.includes(PID) ? (dd.length ? `<span class="chip">Tu choisis les bloqueurs de ${dd.map((q) => esc(V.players[q].name)).join(', ')}</span>` : '') : `<span class="chip">En attente des bloqueurs : ${cb.pending.map((q) => esc(V.players[q].name)).join(', ')}</span>`;
     } else if (pr && pr.pid !== PID) {
-      ctl = `<span class="chip">Priorité : <b>${esc(V.players[pr.pid].name)}</b></span>`;
+      ctl = `<span class="chip prioctl">Priorité : <b>${esc(V.players[pr.pid].name)}</b></span>`;
     }
     // Pas de bouton « Aller au combat » ni « Passer le tour » : la barre d'espace fait avancer l'étape.
     // Pas de boutons de siège non plus : en mode deux joueurs sur un écran, on change de vue en cliquant
@@ -4831,7 +4843,9 @@
     if (b.dataset.pc) { const k = b.dataset.pc; actM(k === 'poison' ? { type: 'poison', pid: b.dataset.pid, d: 1 } : { type: 'pctr', pid: b.dataset.pid, k, d: 1 }); return; }
     if (b.dataset.pcadd) {
       const q = b.dataset.pcadd;
-      showMenu(e.clientX, e.clientY, [{ title: 'Ajouter un marqueur à ' + V.players[q].name }, ...PCTR.map(([k, t]) => ({ label: `${k === 'poison' ? '🟢' : PCTR_IC[k]} ${t.replace(/ \(.*\)$/, '')} (+1)`, fn: () => actM(k === 'poison' ? { type: 'poison', pid: q, d: 1 } : { type: 'pctr', pid: q, k, d: 1 }) })),
+      showMenu(e.clientX, e.clientY, [{ title: (V.players[q] ? V.players[q].name + ' — ' + V.players[q].life + ' PV' : 'Marqueurs') },
+        { label: 'Points de vie', row: [{ label: '−5', fn: () => actM({ type: 'life', pid: q, d: -5 }) }, { label: '−1', fn: () => actM({ type: 'life', pid: q, d: -1 }) }, { label: '+1', fn: () => actM({ type: 'life', pid: q, d: 1 }) }, { label: '+5', fn: () => actM({ type: 'life', pid: q, d: 5 }) }] },
+        '-', { title: 'Marqueurs' }, ...PCTR.map(([k, t]) => ({ label: `${k === 'poison' ? '🟢' : PCTR_IC[k]} ${t.replace(/ \(.*\)$/, '')} (+1)`, fn: () => actM(k === 'poison' ? { type: 'poison', pid: q, d: 1 } : { type: 'pctr', pid: q, k, d: 1 }) })),
         ...(V.cmdMode ? cmdersOf(V.order.filter((o) => o !== q)).map((c) => ({ label: `⚔ Blessure du commandant ${cname(c.key)} (+1)`, fn: () => actM({ type: 'cmdDmg', pid: q, cid: c.id, d: 1 }) })) : [])]);
       return;
     }

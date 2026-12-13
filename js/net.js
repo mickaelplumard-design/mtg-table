@@ -452,6 +452,8 @@
   function writeSave(code, entry) { const all = readSaves(); all[code] = entry; writeSaves(all); }
   // Partie supprimée : on l'annonce fermée, sinon elle resterait affichée dans « Parties en cours » quelques minutes
   function forgetSave(code) { const all = readSaves(); delete all[code]; writeSaves(all); announce({ code, closed: true }); if (MT.Srv) MT.Srv.oublier(code); }
+  // Oublier les salles notées « supprimées depuis un autre appareil » (bouton « Tout réafficher »)
+  function oublierFermees() { try { localStorage.removeItem(CLOSED_KEY); } catch (e) { /* stockage refusé */ } }
   function savedGames() {
     // Trois sources : le stockage de cet appareil, la liste des parties gardées par le serveur
     // (même code vu depuis un autre ordinateur) et les états déjà rapatriés.
@@ -481,7 +483,7 @@
   }
   function savedHost(code) { const all = savedGames(); return code ? all.find((x) => x.code === code) || null : all[0] || null; }
 
-  MT.Net = { host, join, savedHost, savedGames, forgetSave, genCode, listRooms, closeRoom, subscribeRooms, fermees };
+  MT.Net = { host, join, savedHost, savedGames, forgetSave, genCode, listRooms, closeRoom, subscribeRooms, fermees, oublierFermees };
 
   // Sauvegardes gardées par le serveur (parties jouées depuis un autre ordinateur) : en tâche de fond
   if (MT.Srv && MT.Srv.charger) MT.Srv.charger().catch(() => { /* hors ligne */ });

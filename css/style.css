@@ -537,6 +537,11 @@ html.touch .room-head h2.blk-title { order: 9; flex: 1 0 100%; margin: 0; font-s
 #handBar { --cw: 84px; flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 4px 10px 2px; background: transparent;
   border: 0; min-height: calc(var(--cw) * 1.396 + 22px); padding-bottom: 10px; }
 #handBar .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: none; }
+/* « Priorité : Joueur 3 » reste sur une ligne (le groupe d'actions du bandeau est étroit sur téléphone) */
+#topbar .chip.prioctl { white-space: nowrap; }
+/* Spectateur : la commande de changement de vue, et le nom du siège affiché juste en dessous */
+#handBar .tools.specview { grid-template-columns: auto; justify-items: start; gap: 2px; }
+html.touch #handBar .tools.specview { grid-template-columns: auto; }
 /* Téléphone : moins de marge perdue autour de la main (les boutons Dé / Pièce ont disparu), le plateau
    récupère cette hauteur et descend jusqu'aux cartes de la main. */
 html.touch #handBar { min-height: calc(var(--cw) * 1.396 + 10px); padding-bottom: 4px; }
