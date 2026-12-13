@@ -829,7 +829,7 @@
           // Une partie en cours ne s'ouvre qu'à ses joueurs (ou à son hôte) : on ne rejoint pas la table
           // de quelqu'un d'autre par erreur, on la regarde (👁).
           ? ((inPlayers || hostedByMe ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}"${hostedByMe ? ' data-rmine="1"' : ''}>${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>` : '')
-            + (hostedByMe || +r.specs ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`))
+            + (hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`))
           : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
@@ -2379,7 +2379,86 @@
     return pos;
   }
   // ly = distance depuis le bord « avant » du plateau (celui qui fait face à l'adversaire), 0 → 1.
+  // ── Disposition locale des plateaux : aucune carte ne se superpose ──────────────────
+  // Le moteur range avec la taille du plateau de SON propriétaire. Sur un autre écran (plateau
+  // adverse plus petit, autre format de fenêtre) les rangées se chevauchaient. On recalcule donc
+  // la disposition ici, à partir de la taille RÉELLE du plateau affiché, et on réduit les cartes
+  // s'il n'y a pas la place. Réglage : ⚙ « Tri automatique des plateaux » (actif par défaut).
+  const CARD_AR = 1.396;   // hauteur / largeur d'une carte
+  let autoSortOn = LS.get('mt.autoSort', true);   // ⚙ « Tri automatique des plateaux »
+  let zoomOf = {};        // pid -> zoom de CE plateau (pincement à deux doigts)
+  let LOC = {};            // pid -> { cw, pos: { id -> { x, ly } } }
+  let locPending = 0;      // une mesure manquait : on redessine juste après (jamais plus de 2 fois)
+
+  function localLayout(pid) {
+    const p = V.players[pid]; if (!p || !p.zones) return null;
+    const ids = (p.zones.battlefield || []).filter((id) => V.cards[id]);
+    if (!ids.length) return { cw: 0, pos: {} };
+    const el = document.querySelector('.bf[data-zone="battlefield"][data-pid="' + pid + '"]');
+    const W = el ? el.clientWidth : 0, H = el ? el.clientHeight : 0;
+    if (!W || !H) { if (locPending < 2) locPending++; return null; }   // pas encore affiché
+    const GAP = 4, M = 2, MINCW = 16;
+    const catOf = (id) => {
+      const c = V.cards[id], d = c.hidden ? null : DB[c.key];
+      const ty = (c.faceDown || c.hidden) ? 'Creature' : String((d && d.type) || '');
+      return /\bCreature\b/.test(ty) ? 0 : /\bLand\b/.test(ty) ? 2 : 1;
+    };
+    const nameOf = (id) => { const c = V.cards[id], d = DB[c.key]; return String((d && (d.nameFr || d.name)) || ''); };
+    const isAtt = (id) => { const c = V.cards[id]; return !!(c && c.attachedTo && ids.includes(c.attachedTo)); };
+    const free = ids.filter((id) => !isAtt(id));
+    const inCombat = !!(V.combat && V.combat.attackers);
+    const front = inCombat ? free.filter((id) => V.combat.attackers[id]) : [];
+    const rest = free.filter((id) => !front.includes(id));
+    const rows = [];
+    if (front.length) rows.push(front.slice().sort((a, b) => nameOf(a).localeCompare(nameOf(b))));
+    for (const k of [0, 1, 2]) {
+      const r = rest.filter((id) => catOf(id) === k).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+      if (r.length) rows.push(r);
+    }
+    if (!rows.length) return { cw: 0, pos: {} };
+    // Une carte engagée est tournée de 90° : elle occupe la hauteur d'une carte, en largeur.
+    const slotOf = (id) => (V.cards[id].tapped && !V.cards[id].faceDown ? CARD_AR : 1);
+    // Équipements/auras : cascade dans le coin HAUT-DROIT de l'hôte → on réserve la place au-dessus.
+    const nAtt = {}; ids.forEach((id) => { if (isAtt(id)) { const h = V.cards[id].attachedTo; nAtt[h] = (nAtt[h] || 0) + 1; } });
+    const attMax = Math.max(0, ...Object.values(nAtt));
+    let cw = parseFloat(getComputedStyle(el).getPropertyValue('--cw')) || 84;
+    // 1) hauteur : n rangées + la cascade d'équipements au-dessus de la première
+    cw = Math.min(cw, (H - (rows.length - 1) * GAP - 2 * M) / (rows.length * CARD_AR + 0.16 * attMax));
+    // 2) largeur : la rangée la plus chargée décide
+    for (const r of rows) {
+      const f = r.reduce((s, id) => s + slotOf(id), 0);
+      if (f) cw = Math.min(cw, (W - 2 * M - (r.length - 1) * GAP) / f);
+    }
+    cw = Math.max(MINCW, Math.floor(cw));
+    const rowH = cw * CARD_AR;
+    const reserve = attMax * 0.16 * cw;
+    const totalH = rows.length * rowH + (rows.length - 1) * GAP;
+    const y0 = Math.max(reserve, reserve + (H - reserve - totalH) / 2);
+    const pos = {};
+    rows.forEach((r, i) => {
+      const rowW = r.reduce((s, id) => s + slotOf(id) * cw, 0) + (r.length - 1) * GAP;
+      let x = (W - rowW) / 2;
+      const top = y0 + i * (rowH + GAP);
+      for (const id of r) {
+        const sl = slotOf(id) * cw;
+        pos[id] = { x: x + (sl - cw) / 2, y: top };   // la carte tournée est centrée dans sa case
+        x += sl + GAP;
+      }
+    });
+    const kk = {};
+    ids.filter(isAtt).sort((a, b) => (V.cards[a].attZ || 0) - (V.cards[b].attZ || 0)).forEach((id) => {
+      const c = V.cards[id], host = pos[c.attachedTo]; if (!host) return;
+      const k = (kk[c.attachedTo] = (kk[c.attachedTo] || 0) + 1);
+      pos[id] = { x: Math.min(W - cw, host.x + k * 0.16 * cw), y: Math.max(0, host.y - k * 0.16 * cw) };
+    });
+    const out = {};
+    for (const id in pos) out[id] = { x: Math.max(0, Math.min(0.995, pos[id].x / W)), ly: Math.max(0, pos[id].y / H) };
+    return { cw, pos: out };
+  }
+
   function bfPos(c, id) {
+    const L = autoSortOn ? LOC[c.ctrl || c.owner] : null;
+    if (L && L.pos && L.pos[id]) return { x: L.pos[id].x, ly: L.pos[id].ly };
     let ly = c.y || 0; const x = c.x || 0;
     const cp = computeCombatPos();
     if (cp) {
@@ -2759,10 +2838,10 @@
     }).join('') : '';
     const spec = net && net.spectator;
     const handInfo = `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
-    return `<span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${(p.ring || 0) > 0 ? `<span class="chip ringchip" data-ring="${pid}" title="L’Anneau te tente — niveau ${p.ring} sur 4 (clic : voir l’emblème)">💍<b>${p.ring}</b>/4</span>` : ''}${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}${active ? '<span class="chip turnchip" title="C’est à son tour de jouer">son tour</span>' : ''}
+    return `<span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${(p.ring || 0) > 0 ? `<span class="chip ringchip" data-ring="${pid}" title="L’Anneau te tente — niveau ${p.ring} sur 4 (clic : voir l’emblème)">💍<b>${p.ring}</b>/4</span>` : ''}${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}
         <span class="life" title="Points de vie (modifier : le ＋ de la bulle)"><b>${p.life}</b></span>
         <span class="hwrap">${playerCtrsHTML(p, pid)}
-        ${handInfo}<span class="chip" data-libn="${pid}" title="Bibliothèque${pid === PID ? ' — appui long : liste de mon deck' : ''}">📚 ${z.library.length}</span>${cmd}
+        ${handInfo}${cmd}
         ${V.monarch === pid ? '<span class="chip badge-gold" title="Monarque : pioche une carte à chaque étape de fin. Un joueur qui lui inflige des blessures de combat devient le monarque.">👑 Monarque</span>' : ''}
         ${V.initiative === pid ? '<span class="chip badge-gold" title="Initiative : s’aventure dans l’Undercity à son entretien. Un joueur qui lui inflige des blessures de combat la lui prend.">⚔ Initiative</span>' : ''}
         ${p.blessing ? '<span class="chip badge-gold" title="Bénédiction de la cité (ascend), pour toute la partie">🏙 Bénédiction de la cité</span>' : ''}
@@ -2808,6 +2887,10 @@
   // ---------- Table de jeu ----------
   function boardHTML(pid, mine) {
     const p = V.players[pid], z = p.zones;
+    // Tri automatique : la disposition de ce plateau est calculée à la taille de MON écran.
+    const lay = autoSortOn ? localLayout(pid) : null;
+    if (autoSortOn) LOC[pid] = lay; else delete LOC[pid];
+    const zv = zoomOf[pid] != null ? zoomOf[pid] : (parseFloat(LS.get(mine ? 'mt.zoomMe' : 'mt.zoomOpp', 1)) || 1);
     const active = V.turn && V.turn.pid === pid;
     const others = V.order.filter((q) => q !== pid && V.players[q].deck);
     // Blessures de commandant : une pastille par commandant adverse qui en a infligé (21 d'un même commandant = défaite)
@@ -2818,9 +2901,9 @@
     const spec = net && net.spectator; // le spectateur voit toutes les mains
     const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
     const top = (zone) => { const arr = z[zone]; return arr.length ? cardHTML(arr[zone === 'library' ? 0 : arr.length - 1], 'pile') : ''; };
-    return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${p.color}" data-board="${pid}">
+    return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${p.color};--zoom:${zv.toFixed(3)}" data-board="${pid}">
       <div class="bbody">
-        <div class="bf" data-zone="battlefield" data-pid="${pid}"><div class="bfin">${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div></div>
+        <div class="bf" data-zone="battlefield" data-pid="${pid}"><div class="bfin"${lay && lay.cw ? ` style="--cw:${lay.cw}px"` : ''}>${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div></div>
         <div class="zcol"${mine ? ' id="myZcol"' : ''}>
           <div class="pile" data-zone="library" data-pid="${pid}" title="Bibliothèque${mine ? ' : clic pour piocher, clic droit pour plus' : ''}">${top('library')}<span class="lbl">📚 ${z.library.length}</span></div>
           <div class="pile" data-zone="graveyard" data-pid="${pid}" title="Cimetière : clic pour voir">${top('graveyard')}<span class="lbl">🪦 ${z.graveyard.length}</span></div>
@@ -2848,13 +2931,13 @@
     const canActNow = !!(m && !m.lost && !V.winner);
     $('#topbar').innerHTML = `
       <span class="tb-left">
-      <a class="brand-mini" href="./" data-top="home" title="Retour à l’accueil (la partie reste enregistrée : « Reprendre »)"><img src="favicon.svg" alt="" width="26" height="26">Magic <span>entre amis</span></a>
+      <a class="brand-mini" href="./" data-top="home" title="Retour à l’accueil (la partie reste enregistrée : « Reprendre »)"><img src="favicon.svg" alt="" width="26" height="26">Magic <span>entre amis</span></a><span id="gameVer" class="ver-chip" title="Version du site chargée par ton navigateur">${VER_TXT}</span>
       <span class="turn">Tour ${t ? t.n : '-'}</span>
       <span class="tname" style="color:${t ? esc(V.players[t.pid].color || '') : ''}">${t ? esc(V.players[t.pid].name) : ''}</span>
       </span>
       ${phaseBarHTML()}
       <span class="tb-acts"><span class="tb-g">${phaseCtlHTML()}
-      ${net && net.spectator ? '<span class="spec-badge">👁 Spectateur</span>' : (V.spectators && V.spectators.length ? `<span class="chip specs" data-specs="${esc(V.spectators.join(', '))}">👁 ${V.spectators.length}</span>` : '')}
+      ${net && net.spectator ? '<span class="spec-badge">👁 Spectateur</span>' : ''}
       <span id="gameStatus" class="status"></span></span>
       <!-- plus de bulle avec le code de la salle : il reste accessible par le menu ⚙ et le lien d'invitation -->
       <span class="tb-g tb-r">
@@ -2870,7 +2953,6 @@
     if (spec && !(V.players[specSeat] && V.players[specSeat].deck)) specSeat = order.find((q) => V.players[q].deck) || null;
     const seat = spec ? specSeat : PID;
     const i = order.indexOf(seat);
-    if (spec && specSortOn) specSortView(); // tri visuel des plateaux (spectateur)
     const others = (i >= 0 ? order.slice(i + 1).concat(order.slice(0, i)) : order).filter((pid) => V.players[pid].deck || V.players[pid].zones.battlefield.length);
     const opp = $('#opponents');
     opp.className = others.length > 1 ? 'many' : '';
@@ -2879,7 +2961,7 @@
     $('#myBoard').innerHTML = m ? boardHTML(PID, true) : spec && seat ? boardHTML(seat, false) : '';
     if (spec && seat) {
       const sp = V.players[seat];
-      $('#handBar').innerHTML = `<div class="tools specview"><button class="small${specSortOn ? ' primary' : ''}" data-top="specSort" title="Ranger les plateaux de tous les joueurs (visuel du spectateur seulement : rien ne bouge chez les joueurs)">${specSortOn ? '🧹 Boards triés' : '🧹 Trier les boards'}</button><button class="small" data-top="specSwap" title="Mettre un autre joueur en bas">🔄 Changer de vue</button><span class="muted">Main de ${esc(sp.name)}</span></div><div id="handCards">${sp.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}</div>`;
+      $('#handBar').innerHTML = `<div class="tools specview"><button class="small${autoSortOn ? ' primary' : ''}" data-top="specSort" title="Ranger les plateaux de tous les joueurs (visuel du spectateur seulement : rien ne bouge chez les joueurs)"><span${autoSortOn ? ' class="off"' : ''}>🧹 Trier les boards</span><span${autoSortOn ? '' : ' class="off"'}>🧹 Boards triés</span></button><button class="small" data-top="specSwap" title="Mettre un autre joueur en bas">🔄 Changer de vue</button><span class="muted">Main de ${esc(sp.name)}</span></div><div id="handCards">${sp.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}</div>`;
     }
     $('#handBar').dataset.zone = 'hand'; $('#handBar').dataset.pid = PID;
     if (!spec) $('#handBar').innerHTML = m ? `<div class="tools">
@@ -2895,6 +2977,8 @@
     renderLog();
     renderTips();
     drawArrows();
+    // Premier rendu : les plateaux n'ont pas encore de taille mesurable → on redessine une fois.
+    if (locPending) { locPending = 0; requestAnimationFrame(() => { if (V.phase === 'game') renderGame(); }); }
     if (modal && !modal.static) renderModal();
     autoUI();
     // La fenêtre des cibles s'ouvre d'elle-même dès qu'un choix de cible est en attente
@@ -3559,6 +3643,7 @@
   const autoTargeted = new Set();
   const R = () => MT.Rules;
   // Version réellement chargée par le navigateur (paramètre ?v= du script app.js) — utile pour vérifier les mises à jour
+  let VER_TXT = 'v?';
   try {
     const sc = [...document.querySelectorAll('script[src*="app.js"]')].pop();
     const vv = sc && (/\?v=([0-9A-Za-z._-]+)/.exec(sc.src) || [])[1];
@@ -3566,6 +3651,7 @@
     if (vt) vt.textContent = vv ? 'v' + vv : 'v?';
     const vt2 = document.getElementById('verTag2');
     if (vt2) vt2.textContent = vv ? 'v' + vv : 'v?';
+    VER_TXT = vv ? (PHONE ? 'v' + String(vv).split('-').pop() : 'v' + vv) : 'v?';
     const vt3 = document.getElementById('roomVer');
     // Sur téléphone la version complète ne tient pas à côté du nom et des boutons : on n'affiche que le numéro
     if (vt3) vt3.textContent = vv ? (PHONE ? 'v' + String(vv).split('-').pop() : 'v' + vv) : 'v?';
@@ -3913,7 +3999,7 @@
       if (selAtk && V.cards[selAtk]) {
         big = true;
         h = `<div>⚔ Qui attaque <b>${esc(cname(V.cards[selAtk].key))}</b> ?</div>
-          <div class="row">${opts.map((o) => `<button class="${o.pw ? '' : 'primary'}" data-atkdef="${esc(o.v)}">${o.pw ? '🌟 ' : '👤 '}${esc(o.l)}</button>`).join('')}<button class="ghost" data-atkdef="">Annuler</button></div>
+          <div class="row">${opts.map((o) => { const pc = (!o.pw && V.players[o.v] && V.players[o.v].color) || ''; return `<button class="${o.pw ? '' : 'primary'}${pc ? ' pdef' : ''}"${pc ? ` style="--pc:${pc}"` : ''} data-atkdef="${esc(o.v)}">${o.pw ? '🌟 ' : '👤 '}${esc(o.l)}</button>`; }).join('')}<button class="ghost" data-atkdef="">Annuler</button></div>
           <div class="muted" style="font-size:13px">Tu peux aussi cliquer directement sur le planeswalker adverse.</div>`;
       } else h = ''; // plus de phrase d'explication : le bouton « Suivant » dit quoi faire
     } else if (blockMode()) h = '';
@@ -4081,43 +4167,8 @@
     const vi = zoomCopyEl.querySelector('img');
     if (vi && !vi.complete) vi.addEventListener('load', () => { if (!zoomCopyEl.hidden) placeZoomCopy(); }, { once: true });
   }
-  let specSortOn = false; // spectateur : plateaux rangés à l'écran (aucune action envoyée aux joueurs)
-  // Tri visuel des plateaux pour le spectateur : créatures, autres permanents, terrains ; équipements
-  // laissés dans le coin haut-droit de leur hôte. Ne modifie que la vue locale.
-  function specSortView() {
-    if (!specSortOn || !V || V.phase !== 'game' || !V.players) return;
-    const catOf = (id) => {
-      const c = V.cards[id]; const d = c && DB[c.key];
-      const ty = c && c.faceDown ? 'Creature' : String((d && d.type) || '');
-      return /\bCreature\b/.test(ty) ? 0 : /\bLand\b/.test(ty) ? 2 : 1;
-    };
-    const nameOf = (id) => { const c = V.cards[id]; const d = c && DB[c.key]; return String((d && (d.nameFr || d.name)) || ''); };
-    const CW = 0.062, CH = 0.27, YS = [0.02, 0.35, 0.68];
-    for (const pid of V.order || []) {
-      const p = V.players[pid]; if (!p || !p.zones || !p.zones.battlefield.length) continue;
-      const ids = p.zones.battlefield.slice();
-      const isAtt = (id) => { const c = V.cards[id]; return !!(c && c.attachedTo && ids.includes(c.attachedTo)); };
-      const free = ids.filter((id) => !isAtt(id)).sort((a, b) => catOf(a) - catOf(b) || nameOf(a).localeCompare(nameOf(b)));
-      const rows = [[], [], []];
-      for (const id of free) rows[catOf(id)].push(id);
-      rows.forEach((list, r) => {
-        const n = list.length; if (!n) return;
-        const step = n > 1 ? Math.min(CW * 1.1, (0.97 - CW) / (n - 1)) : 0;
-        const start = Math.max(0.01, (1 - ((n - 1) * step + CW)) / 2);
-        list.forEach((id, i) => { const c = V.cards[id]; if (c) { c.x = Math.min(0.94, start + i * step); c.y = YS[r]; } });
-      });
-      const kk = {};
-      for (const id of ids) {
-        if (!isAtt(id)) continue;
-        const c = V.cards[id], h = V.cards[c.attachedTo]; if (!h) continue;
-        const k = (kk[c.attachedTo] = (kk[c.attachedTo] || 0) + 1);
-        c.x = Math.min(0.94, (h.x || 0) + 0.016 * k);
-        c.y = Math.max(0.005, (h.y || 0) - 0.05 * k);
-        c.attZ = k; h.hasAtt = true;
-      }
-      void CH;
-    }
-  }
+  // Tri des plateaux : c'est `localLayout()` qui s'en charge pour tout le monde (voir bfPos), à la
+  // taille réelle de chaque plateau affiché — plus besoin de réécrire les positions ici.
   let zoomT = null, zoomFor = null;
   function zoomImg(card) {
     const c = card && V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key);
@@ -4692,79 +4743,88 @@
     act({ type: 'move', id: d.id, to });
   });
 
-  // ---------- Zoom par plateau : pincer à deux doigts change la taille des cartes de CE plateau seulement ----------
+  // ---------- Zoom par plateau : pincer à deux doigts change la taille des cartes de CE plateau seul ----------
+  // (avant, le zoom et le glissement étaient posés sur #opponents : bouger un plateau adverse bougeait
+  //  tous les autres). Chaque plateau porte désormais son propre --zoom / --panx / --pany.
+  let panReset = () => {};
   {
     const ZMIN = 0.6, ZMAX = 1.8;
-    const z = { me: 1, opp: 1 };
-    const box = (side) => document.getElementById(side === 'me' ? 'myBoard' : 'opponents');
-    const prop = (side) => (side === 'me' ? '--zoom-me' : '--zoom-opp');
-    const apply = (side, v, save) => {
-      z[side] = Math.min(ZMAX, Math.max(ZMIN, Number(v) || 1));
-      const b = box(side); if (b) b.style.setProperty(prop(side), z[side].toFixed(3));
-      if (save) LS.set(side === 'me' ? 'mt.zoomMe' : 'mt.zoomOpp', Number(z[side].toFixed(3)));
+    const zoneOf = (el) => (el && el.closest('#myBoard, #opponents')) || null;
+    const boardAt = (el) => {
+      const zone = zoneOf(el); if (!zone) return null;
+      return zone.id === 'myBoard' ? zone : el.closest('.board');
     };
-    apply('me', parseFloat(LS.get('mt.zoomMe', 1)) || 1, false);
-    apply('opp', parseFloat(LS.get('mt.zoomOpp', 1)) || 1, false);
+    const zoomNow = (b) => parseFloat(getComputedStyle(b).getPropertyValue('--zoom')) || 1;
+    const setZoom = (b, v, save) => {
+      if (!b) return 1;
+      const val = Math.min(ZMAX, Math.max(ZMIN, Number(v) || 1));
+      const mine = b.id === 'myBoard';
+      b.style.setProperty(mine ? '--zoom-me' : '--zoom', val.toFixed(3));
+      if (!mine && b.dataset.board) zoomOf[b.dataset.board] = val;
+      if (save) LS.set(mine ? 'mt.zoomMe' : 'mt.zoomOpp', Number(val.toFixed(3)));
+      return val;
+    };
     const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
-    const sideOf = (el) => { const zone = el && el.closest('#myBoard, #opponents'); return zone ? (zone.id === 'myBoard' ? 'me' : 'opp') : null; };
     const tableEl = document.getElementById('table');
-    let p = null, lastTap = { t: 0, side: null };
+    let p = null, lastTap = { t: 0, b: null };
     if (tableEl) {
       tableEl.addEventListener('touchstart', (e) => {
         if (e.touches.length === 2) {
-          const side = sideOf(e.target); if (!side) return;
+          const b = boardAt(e.target); if (!b) return;
           pinching = true; cancelDrag(); // pas de carte traînée pendant le pincement
-          p = { side, d0: dist(e.touches), z0: z[side] };
+          p = { b, d0: dist(e.touches), z0: zoomNow(b) };
         } else if (e.touches.length === 1) {
-          const side = sideOf(e.target);
-          if (!side || e.target.closest('.card')) { lastTap = { t: 0, side: null }; return; }
-          const now = Date.now(); // double appui sur le fond du plateau : retour à 1×
-          if (lastTap.side === side && now - lastTap.t < 350) { apply(side, 1, true); try { window.__mtPan(side, 0, 0); } catch (err) {} lastTap = { t: 0, side: null }; } // double appui : zoom remis à 1× ET plateau recentré
-          else lastTap = { t: now, side };
+          const b = boardAt(e.target);
+          if (!b || e.target.closest('.card')) { lastTap = { t: 0, b: null }; return; }
+          const now = Date.now(); // double appui sur le fond du plateau : retour à 1× et recentrage
+          if (lastTap.b === b && now - lastTap.t < 350) {
+            setZoom(b, 1, true); panReset(b); lastTap = { t: 0, b: null };
+          } else lastTap = { t: now, b };
         }
       }, { passive: true });
       tableEl.addEventListener('touchmove', (e) => {
         if (!p || e.touches.length !== 2) return;
-        apply(p.side, p.z0 * (dist(e.touches) / p.d0), false);
+        setZoom(p.b, p.z0 * (dist(e.touches) / p.d0), false);
         if (e.cancelable) e.preventDefault();
       }, { passive: false });
       const endPinch = (e) => {
         if (!p) return;
         if (e.touches.length >= 2) return;
-        apply(p.side, z[p.side], true); p = null; pinching = false;
+        setZoom(p.b, zoomNow(p.b), true); p = null; pinching = false;
       };
       tableEl.addEventListener('touchend', endPinch, { passive: true });
       tableEl.addEventListener('touchcancel', endPinch, { passive: true });
     }
   }
 
-  // ---------- Navigation dans un plateau : glisser sur une zone vide déplace son contenu ----------
+  // ---------- Navigation dans un plateau : glisser sur une zone vide déplace CE plateau ----------
   {
-    const pan = { side: null, x: 0, y: 0, sx: 0, sy: 0 };
-    const boardOf = (side) => document.getElementById(side === 'me' ? 'myBoard' : 'opponents');
-    const sideOfBf = (bf) => { const zone = bf && bf.closest('#myBoard, #opponents'); return zone ? (zone.id === 'myBoard' ? 'me' : 'opp') : null; };
-    window.__mtPan = (side, x, y) => {
-      const b = boardOf(side); if (!b) return;
+    const pan = { b: null, x: 0, y: 0, sx: 0, sy: 0 };
+    const boardAt = (el) => {
+      const zone = el && el.closest('#myBoard, #opponents'); if (!zone) return null;
+      return zone.id === 'myBoard' ? zone : el.closest('.board');
+    };
+    const setPan = (b, x, y) => {
+      if (!b) return;
       b.style.setProperty('--panx', Math.round(x) + 'px');
       b.style.setProperty('--pany', Math.round(y) + 'px');
     };
+    panReset = (b) => setPan(b, 0, 0);
     document.addEventListener('pointerdown', (e) => {
       if (!V || V.phase !== 'game' || pinching) return;
-      const bf = e.target.closest('.bf'); if (!bf || e.target.closest('.card')) return;
-      const side = sideOfBf(bf); if (!side) return;
-      const zone = boardOf(side);
-      pan.side = side; pan.sx = e.clientX; pan.sy = e.clientY;
-      pan.x = parseFloat(getComputedStyle(zone).getPropertyValue('--panx')) || 0;
-      pan.y = parseFloat(getComputedStyle(zone).getPropertyValue('--pany')) || 0;
+      if (!e.target.closest('.bf') || e.target.closest('.card')) return;
+      const b = boardAt(e.target); if (!b) return;
+      pan.b = b; pan.sx = e.clientX; pan.sy = e.clientY;
+      pan.x = parseFloat(getComputedStyle(b).getPropertyValue('--panx')) || 0;
+      pan.y = parseFloat(getComputedStyle(b).getPropertyValue('--pany')) || 0;
     });
     document.addEventListener('pointermove', (e) => {
-      if (!pan.side) return;
-      const zone = boardOf(pan.side); if (!zone) return;
-      const r = zone.getBoundingClientRect();
+      if (!pan.b) return;
+      const r = pan.b.getBoundingClientRect();
       const lim = (v, max) => Math.max(-max, Math.min(max, v));
-      window.__mtPan(pan.side, lim(pan.x + e.clientX - pan.sx, r.width * 0.45), lim(pan.y + e.clientY - pan.sy, r.height * 0.45));
+      setPan(pan.b, lim(pan.x + e.clientX - pan.sx, r.width * 0.45), lim(pan.y + e.clientY - pan.sy, r.height * 0.45));
     });
-    const endPan = () => { pan.side = null; };
+    const endPan = () => { pan.b = null; };
     document.addEventListener('pointerup', endPan);
     document.addEventListener('pointercancel', endPan);
   }
@@ -4945,7 +5005,7 @@
       case 'specSort': {
         // Spectateur : tri purement visuel. On réordonne la vue reçue (positions x/y), la partie des
         // joueurs n'est pas touchée : rien n'est envoyé, la prochaine image du plateau revient seule.
-        specSortOn = !specSortOn; renderGame(); break;
+        autoSortOn = !autoSortOn; LS.set('mt.autoSort', autoSortOn); renderGame(); break;
       }
       case 'next': if (confirm('Terminer le tour tout de suite ?')) act({ type: 'forceEnd' }); break;
       case 'pass': primaryAction(); break;
@@ -4985,6 +5045,8 @@
         // Les boutons « Aller au combat » et « Passer le tour » ne sont plus dans le bandeau : on les retrouve ici
         if (V.turn && V.turn.step && V.turn.step !== 'mulligan') items.push({ label: '▶ ' + passLabel(), fn: () => primaryAction() }, '-');
         items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
+        // Les cartes ne se superposent jamais : chaque plateau est rangé par type à la taille de MON écran
+        items.push({ check: autoSortOn, label: 'Tri automatique des plateaux', hint: 'Créatures, autres permanents et terrains sont rangés en rangées, à la taille de ton écran : aucune carte ne se chevauche, ni chez toi ni chez les adversaires. Désactive-le pour garder les positions d’origine.', fn: () => { autoSortOn = !autoSortOn; LS.set('mt.autoSort', autoSortOn); renderGame(); } });
         items.push({ check: LS.get('mt.manualPay', true), label: 'Demander quelles sources engager pour payer', hint: 'Ouvre une fenêtre avant chaque sort : tu coches les terrains et artefacts à utiliser (les réductions de coût restent calculées par le jeu).', fn: () => LS.set('mt.manualPay', !LS.get('mt.manualPay', true)) });
         // Quand le jeu s'arrête pour me laisser jouer : auto (seulement si je peux faire quelque chose) ou partout
         const modeNow = (me() && me().pmode) || 'auto';
@@ -5088,7 +5150,7 @@
       if (ab.mana && ab.cost.replace(/\s/g, '') === '{T}' && !/^choose a color/i.test(ab.effect)) return; // déjà couvert par « Engager pour du mana »
       const eff = ab.effect.replace(/CARDNAME/g, '~'); const short = eff.length > 90 ? eff.slice(0, 88) + '…' : eff;
       const ok = R().activateCheck(shim(), PID, id, idx, {}).ok;
-      items.push({ label: `${ab.cost} : ${short}`, html: `⚡ ${manaTxt(ab.cost.replace(/CARDNAME/g, '~'))} : ${esc(short)}`, cls: ok ? '' : 'dim', fn: () => activateAb(id, idx) });
+      items.push({ label: `${ab.cost} : ${short}`, html: `⚡ ${manaTxt(ab.cost.replace(/CARDNAME/g, '~'))} : ${manaTxt(short)}`, cls: ok ? '' : 'dim', fn: () => activateAb(id, idx) });
     });
     return items;
   }

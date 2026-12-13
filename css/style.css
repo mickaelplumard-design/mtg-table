@@ -312,7 +312,10 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 /* Priorité : anneau de pointillés qui tourne autour du BANDEAU entier du joueur (plus de bulle « priorité »).
    Le bandeau a overflow:hidden : l'anneau est dessiné à l'intérieur, sur 1,5 px. */
 #hud .hudP { position: relative; }
-#hud .hudP.prio::before { content: ''; position: absolute; inset: 0; border-radius: 6px; padding: 1.5px;
+/* L'anneau de priorité est posé SUR la bordure du bandeau : `inset: 0` se calcule sur la boîte de
+   remplissage, donc à l'intérieur de la bordure de 1 px. On déborde d'autant (`overflow: visible`). */
+#hud .hudP.prio { overflow: visible; }
+#hud .hudP.prio::before { content: ''; position: absolute; inset: -1px; border-radius: 7px; padding: 2px;
   background: repeating-conic-gradient(from var(--pa, 0deg), var(--pc) 0deg 10deg, transparent 10deg 20deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
@@ -570,6 +573,14 @@ html.touch .room-head h2.blk-title { order: 9; flex: 1 0 100%; margin: 0; font-s
 @media (hover: none) { #topbar .chip.specs::after { display: none; } }
 /* Spectateur : la commande de changement de vue, et le nom du siège affiché juste en dessous */
 #handBar .tools.specview { grid-template-columns: auto; justify-items: start; gap: 2px; }
+/* Spectateur : les deux libellés de « Trier les boards » occupent la même case, donc le bouton garde
+   exactement la même taille quand le texte passe de l'un à l'autre. */
+#handBar .tools.specview button[data-top="specSort"] { display: grid; }
+#handBar .tools.specview button[data-top="specSort"] > span { grid-area: 1 / 1; }
+#handBar .tools.specview button[data-top="specSort"] > span.off { visibility: hidden; }
+#banner .row button.pdef { background: color-mix(in srgb, var(--pc) 16%, var(--panel2, #1b1d21));
+  border-color: color-mix(in srgb, var(--pc) 55%, transparent); box-shadow: inset 3px 0 0 var(--pc);
+  color: color-mix(in srgb, var(--pc) 25%, #fff); }
 html.touch #handBar .tools.specview { grid-template-columns: auto; }
 /* Téléphone : moins de marge perdue autour de la main (les boutons Dé / Pièce ont disparu), le plateau
    récupère cette hauteur et descend jusqu'aux cartes de la main. */
@@ -733,8 +744,12 @@ body.dragging.drag-spell #stackPanel.empty { display: block; opacity: 1; max-wid
 
 /* ---------- Signalement de bugs (coin bas droite) ---------- */
 #bugBox { position: fixed; right: 12px; bottom: 12px; z-index: 900; font-size: 13px; }
-body:has(#game:not([hidden])) #bugBox { bottom: 52px; }
-body:has(#game:not([hidden])) #bugBox:not(.open) #bugTab { display: none; }
+/* En jeu, « Signaler un bug » est une bulle à part : posée à gauche du panneau de droite, détachée
+   par la marge de sécurité (6 px) + le liseré du panneau. La version, elle, est dans le bandeau du haut. */
+body:has(#game:not([hidden])) #bugBox { bottom: 8px; right: 320px; }
+body:has(#gamebody.side-off) #bugBox { right: 12px; }
+@media (max-width: 1000px) { body:has(#game:not([hidden])) #bugBox { right: 240px; } }
+body:has(#game:not([hidden])) #side .side-foot { display: none; }
 #bugTab { border-radius: 999px; padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 20px #0007; opacity: .75; }
 #bugTab:hover { opacity: 1; border-color: var(--accent); }
 #verTag { margin-top: 3px; text-align: center; font-size: 10px; color: var(--muted, #8a94a6); letter-spacing: .4px; user-select: text; }
@@ -1134,6 +1149,10 @@ html.touch #modal input, html.touch #modal textarea, html.touch #modal select { 
   background: #ffffff08; font-weight: 700; letter-spacing: .02em; }
 #room .room-head h2 { font-weight: 600; }
 #roomVer.ver-chip { border: 1px solid #ffffff26; border-radius: 999px; background: #ffffff08; font-weight: 400; }
+/* Version en partie : à côté de « Magic entre amis », comme dans la salle d'attente */
+#topbar #gameVer.ver-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; font-size: 12px;
+  color: var(--muted); border: 1px solid #ffffff26; border-radius: 999px; background: #ffffff08; flex: none; }
+html.touch #topbar #gameVer.ver-chip { font-size: 10px; height: 18px; padding: 0 5px; }
 
 /* Nom de la salle centré dans le bandeau (le reste s'aligne autour) */
 #room .room-head { position: relative; }
