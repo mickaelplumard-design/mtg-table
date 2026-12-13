@@ -2390,7 +2390,7 @@
   let LOC = {};            // pid -> { cw, pos: { id -> { x, ly } } }
   let locPending = 0;      // une mesure manquait : on redessine juste après (jamais plus de 2 fois)
 
-  function localLayout(pid) {
+  function localLayout(pid, mine) {
     const p = V.players[pid]; if (!p || !p.zones) return null;
     const ids = (p.zones.battlefield || []).filter((id) => V.cards[id]);
     if (!ids.length) return { cw: 0, pos: {} };
@@ -2416,6 +2416,9 @@
       if (r.length) rows.push(r);
     }
     if (!rows.length) return { cw: 0, pos: {} };
+    // Les rangées sont calculées « vues de haut en bas ». Le plateau adverse est un miroir : ses
+    // créatures (son avant) doivent apparaître en bas de MON écran, ses terrains en haut.
+    const visRows = mine ? rows : rows.slice().reverse();
     // Une carte engagée est tournée de 90° : elle occupe la hauteur d'une carte, en largeur.
     const slotOf = (id) => (V.cards[id].tapped && !V.cards[id].faceDown ? CARD_AR : 1);
     // Équipements/auras : cascade dans le coin HAUT-DROIT de l'hôte → on réserve la place au-dessus.
@@ -2423,19 +2426,19 @@
     const attMax = Math.max(0, ...Object.values(nAtt));
     let cw = parseFloat(getComputedStyle(el).getPropertyValue('--cw')) || 84;
     // 1) hauteur : n rangées + la cascade d'équipements au-dessus de la première
-    cw = Math.min(cw, (H - (rows.length - 1) * GAP - 2 * M) / (rows.length * CARD_AR + 0.16 * attMax));
+    cw = Math.min(cw, (H - (visRows.length - 1) * GAP - 2 * M) / (visRows.length * CARD_AR + 0.16 * attMax));
     // 2) largeur : la rangée la plus chargée décide
-    for (const r of rows) {
+    for (const r of visRows) {
       const f = r.reduce((s, id) => s + slotOf(id), 0);
       if (f) cw = Math.min(cw, (W - 2 * M - (r.length - 1) * GAP) / f);
     }
     cw = Math.max(MINCW, Math.floor(cw));
     const rowH = cw * CARD_AR;
     const reserve = attMax * 0.16 * cw;
-    const totalH = rows.length * rowH + (rows.length - 1) * GAP;
+    const totalH = visRows.length * rowH + (visRows.length - 1) * GAP;
     const y0 = Math.max(reserve, reserve + (H - reserve - totalH) / 2);
     const pos = {};
-    rows.forEach((r, i) => {
+    visRows.forEach((r, i) => {
       const rowW = r.reduce((s, id) => s + slotOf(id) * cw, 0) + (r.length - 1) * GAP;
       let x = (W - rowW) / 2;
       const top = y0 + i * (rowH + GAP);
@@ -2451,14 +2454,23 @@
       const k = (kk[c.attachedTo] = (kk[c.attachedTo] || 0) + 1);
       pos[id] = { x: Math.min(W - cw, host.x + k * 0.16 * cw), y: Math.max(0, host.y - k * 0.16 * cw) };
     });
+    // Conversion en coordonnées du moteur : `ly` mesure le haut de la carte pour mon plateau, et
+    // l'avant (donc le bas) pour un plateau adverse, qui est dessiné en miroir (voir bfTop).
+    const cardH = cw * CARD_AR;
     const out = {};
-    for (const id in pos) out[id] = { x: Math.max(0, Math.min(0.995, pos[id].x / W)), ly: Math.max(0, pos[id].y / H) };
+    for (const id in pos) {
+      const t = Math.max(0, Math.min(H - cardH, pos[id].y));
+      out[id] = { x: Math.max(0, Math.min(0.995, pos[id].x / W)), ly: mine ? t / H : 1 - (t + cardH) / H };
+    }
     return { cw, pos: out };
   }
 
   function bfPos(c, id) {
     const L = autoSortOn ? LOC[c.ctrl || c.owner] : null;
-    if (L && L.pos && L.pos[id]) return { x: L.pos[id].x, ly: L.pos[id].ly };
+    if (L && L.pos && L.pos[id]) {
+      const atk = V.combat && V.combat.attackers && V.combat.attackers[id];
+      return { x: L.pos[id].x, ly: L.pos[id].ly, combat: !!atk };
+    }
     let ly = c.y || 0; const x = c.x || 0;
     const cp = computeCombatPos();
     if (cp) {
@@ -2888,7 +2900,7 @@
   function boardHTML(pid, mine) {
     const p = V.players[pid], z = p.zones;
     // Tri automatique : la disposition de ce plateau est calculée à la taille de MON écran.
-    const lay = autoSortOn ? localLayout(pid) : null;
+    const lay = autoSortOn ? localLayout(pid, mine) : null;
     if (autoSortOn) LOC[pid] = lay; else delete LOC[pid];
     const zv = zoomOf[pid] != null ? zoomOf[pid] : (parseFloat(LS.get(mine ? 'mt.zoomMe' : 'mt.zoomOpp', 1)) || 1);
     const active = V.turn && V.turn.pid === pid;
