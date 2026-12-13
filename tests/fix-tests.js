@@ -13255,6 +13255,37 @@ t("Thousand Moons Smithy : 5 artefacts engagés → transformation ; refus ou 4 
   return true;
 });
 
+// 743. Ultima, Origin of Oblivion : à l'attaque, un marqueur gangrène sur un terrain ciblé qui perd alors tous
+// ses types de terrain et ses capacités et ne produit plus que {C} ; marqueur retiré → le terrain retrouve tout.
+t('Ultima, Origin of Oblivion : marqueur gangrène → le terrain ciblé perd types et capacités et produit {C}', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 41, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const ult = H.add(s, 'A', k('Ultima, Origin of Oblivion'), 'battlefield');
+  const forest = H.add(s, 'B', k('Forest'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: ult, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  for (let i = 0; i < 6 && (s.stack || []).length && !(s.choices || []).length; i++) H.act(s, 'A', { type: 'pass' });
+  const it = (s.stack || []).find((x) => x.trig && /blight counter on target land/i.test(String(x.text || '')));
+  if (!it) return 'le déclencheur d’attaque n’est pas sur la pile';
+  it.targets = [{ id: forest }];
+  H.resolve(s);
+  MT.Rules.sba(s);
+  if (!((s.cards[forest].counters || {}).blight)) return 'aucun marqueur gangrène sur le terrain';
+  const inf = MT.Rules.info(s.db, s.cards[forest]);
+  if (/Forest/.test(inf.type)) return 'le terrain a gardé son type de terrain : ' + inf.type;
+  if (!/\bLand\b/.test(inf.type)) return 'le terrain n’est plus un terrain : ' + inf.type;
+  const mana = inf.acts.filter((a) => a.mana).map((a) => String(a.effect));
+  if (mana.length !== 1 || !/^add \{C\}/i.test(mana[0])) return 'capacités de mana : ' + JSON.stringify(mana) + ' (attendu « Add {C}. » seule)';
+  const mu = MT.Rules._fg.manaUnits(s, s.cards[forest]);
+  if (JSON.stringify(mu) !== JSON.stringify([['C']])) return 'le terrain gangrené produit ' + JSON.stringify(mu) + ' (attendu [[C]])';
+  delete s.cards[forest].counters.blight; // le marqueur disparaît : l'effet tombe (ForgetCounter)
+  MT.Rules.sba(s);
+  const inf2 = MT.Rules.info(s.db, s.cards[forest]);
+  if (!/Forest/.test(inf2.type)) return 'après retrait du marqueur : type ' + inf2.type + ' (Forest attendu)';
+  const mu2 = MT.Rules._fg.manaUnits(s, s.cards[forest]);
+  if (JSON.stringify(mu2) !== JSON.stringify([['G']])) return 'après retrait du marqueur : le terrain produit ' + JSON.stringify(mu2) + ' (attendu [[G]])';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
-

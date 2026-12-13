@@ -1832,6 +1832,7 @@
       kw: Object.assign(parseKw(otx), ...((c.tyMod && c.tyMod.kw) || []).map((k) => { const x = fgKwKey(k); return x ? { [x]: true } : {}; })), trig: forgeTriggers(dsc, f.name, text, parseTriggers(text)), acts: dsc ? forgeActs(dsc, f.name, parseActs(text)) : parseActs(text), statics: parseStatics(otx), rmods: parseRuleMods(otx) };
     r.statics = r.statics.concat(fst.statics); r.rmods = r.rmods.concat(fst.rmods); r.fgCov = fst.lines;
     if (c.gActs && c.gActs.length) r.acts = (r.acts || []).concat(c.gActs); // capacités recopiées (Marvin)
+    if (c.tyMod && c.tyMod.acts && c.tyMod.acts.length) r.acts = (r.acts || []).concat(c.tyMod.acts); // capacité de mana accordée par une statique (Ultima)
     cache[kt] = r; return r;
   }
   const num = (v) => { const n = parseInt(v, 10); return isNaN(n) ? 0 : n; };
@@ -4666,7 +4667,7 @@
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility'],
-    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic'],
+    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
@@ -4690,7 +4691,7 @@
   const FG_DEF = /^(ExiledWith|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).replace(/\.withoutSuspend$/i, '').split('.!')).every((y) => FG_DEF.test(y.trim())
     || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
-  const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore' };
+  const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore', BLIGHT: 'blight' };
   const FG_KW = { flying: 'Flying', haste: 'Haste', lifelink: 'Lifelink', deathtouch: 'Deathtouch', vigilance: 'Vigilance', trample: 'Trample', reach: 'Reach', menace: 'Menace', defender: 'Defender', firststrike: 'First strike', indestructible: 'Indestructible', hexproof: 'Hexproof' };
   // Types de créature (liste de Forge, res/lists/TypeLists.txt) : pour lire les noms de jetons
   const FG_CTYPES = new Set("advisor aetherborn alien ally angel antelope ape archer archon armadillo artificer army assassin assembly-worker astartes atog aurochs avatar azra badger balloon barbarian bard basilisk bat bear beast beaver beeble beholder berserker bird bison blinkmoth boar bringer brushwagg camarid c'tan camel capybara caribou carrier cat centaur chimera citizen cleric clown cockatrice construct coward coyote crab crocodile cyberman cyclops dalek detective dauthi demigod demon deserter devil dinosaur djinn doctor dog dragon drake dreadnought drix drone druid dryad dwarf echidna efreet egg elder eldrazi elemental elephant elf elk employee eternal eye faerie ferret fish flagbearer fox fractal frog fungus gamer gamma gargoyle germ giant giraffe gith glimmer gnoll gnome goat goblin god golem gorgon graveborn gremlin griffin guest hag halfling hamster harpy hedgehog hellion hero hippo hippogriff homarid homunculus horror horse human hydra hyena illusion imp incarnation inhuman inkling inquisitor insect jackal jellyfish juggernaut kangaroo kavu kirin kithkin knight kobold kor kraken kree lamia lammasu leech lemur leviathan lhurgoyf licid lizard llama lobster manticore masticore mercenary merfolk metathran minion minotaur mite mole monger mongoose monk monkey moogle moonfolk mount mouse mutant myr mystic nautilus necron nephilim nightmare nightstalker ninja noble noggle nomad nymph octopus officer ogre ooze orb orc orgg otter ouphe ox oyster pangolin peasant pegasus pentavite performer pest phelddagrif phoenix phyrexian pilot pincher pirate plant platypus porcupine possum praetor primarch prism processor qu raccoon rabbit ranger rat rebel reflection rhino rigger robot rogue sable salamander samurai sand saproling satyr scarecrow scientist scion scorpion scout sculpture seal serf serpent servo shade shaman shapeshifter shark sheep siren skeleton skrull skunk slith sliver sloth slug snail snake soldier soltari sorcerer spawn specter spellshaper sphinx spider spike spirit splinter sponge spy squid squirrel starfish surrakar symbiote synth survivor tentacle tetravite thalakos thopter thrull tiefling toy treefolk trilobite triskelavite troll turtle tyranid unicorn utrom vampire varmint vedalken villain volver wall warlock warrior weasel weird werewolf whale wizard wolf wolverine wombat worm wraith wurm yeti zombie zubera".split(' '));
@@ -5111,6 +5112,14 @@
       else if (st.Mode === 'Continuous' && /^(Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && eot
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
         && (!st.AddKeyword || String(st.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) out.push({ k: 'pump', st });
+      // « For as long as that land has a blight counter on it, it loses all land types and abilities and has
+      // "{T}: Add {C}." » (Ultima, Origin of Oblivion) : statique permanente appliquée à la carte mémorisée,
+      // les types et les capacités étant recalculés par fgTypes (RemoveLandTypes / RemoveAllAbilities / AddAbility).
+      else if (st.Mode === 'Continuous' && /^(Card|Permanent|Land|Creature)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && FG_EDUR[dur] === null
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'RemoveLandTypes', 'RemoveAllAbilities', 'AddAbility', 'Description'])
+        && /^(True)?$/.test(st.RemoveLandTypes || '') && /^(True)?$/.test(st.RemoveAllAbilities || '')
+        && (!st.AddAbility || String(st.AddAbility).split(' & ').every((n) => { const a = sc.svar[n.trim()] && fgParams(sc.svar[n.trim()]);
+          return a && a.AB === 'Mana' && a.Cost === 'T' && /^[WUBRGC]$/.test(a.Produced || '') && /^[1-9]$/.test(a.Amount || '1') && only(a, ['AB', 'Cost', 'Produced', 'Amount', 'SpellDescription']); }))) out.push({ k: 'tyRem', st });
       // Emblème « Creatures you control get +2/+2 and have flying » (Elspeth, Sun's Champion) : statique continue de l'emblème (lue par fx)
       else if (st.Mode === 'Continuous' && st.Affected && !/IsRemembered/.test(st.Affected) && fgKnown(st.Affected) && (st.AffectedZone || 'Battlefield') === 'Battlefield'
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
@@ -6521,6 +6530,16 @@
               L(s, ctrl, `${pn(s, ctrl)} obtient ${until ? 'un effet' : 'un emblème'} : « ${String(st.Description || '').replace(/CARDNAME|NICKNAME/g, '~')} » (§0).`, [me.key]);
             }
             if (k === 'flash') { s.fgEff = (s.fgEff || []).concat({ k: 'flash', pid: ctrl, fg: st.ValidCard || 'Card', srcId: me.id, until, n: n0 }); L(s, ctrl, `${pn(s, ctrl)} peut lancer des sorts comme s'ils avaient le flash ${DUR[until] || ''} (§0).`, [me.key]); }
+            if (k === 'tyRem') { // « for as long as that land has a counter on it, it loses all land types and abilities and has "…" » (Ultima)
+              const id = 'c' + s.nextId++;
+              const abs = String(st.AddAbility || '').split(' & ').map((x) => x.trim()).filter(Boolean).map((n) => fgParams(sc.svar[n]));
+              const abTxt = abs.length ? ' et a ' + abs.map((a) => `« {T} : ajouter {${a.Produced}} »`).join(' et ') : '';
+              const ck = p.ForgetCounter ? (FG_CTR[String(p.ForgetCounter).toUpperCase()] || String(p.ForgetCounter).toLowerCase()) : null;
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgTrig: [], fgCont: [st], fgMem: rem.map((c) => c.id), fgCtrC: ck,
+                fgActs: [].concat(...abs.map((a) => parseActs(`{T}: Add {${a.Produced}}.`))), counters: {}, mods: [], kwTemp: {} };
+              s.fgEmb = (s.fgEmb || []).concat(id);
+              for (const c of rem.filter(onBf)) L(s, ctrl, `§1 perd ses types de terrain et toutes ses capacités${ck ? ` tant qu'il a un marqueur ${CTRL(ck)}` : ''}${abTxt} (§0).`, [me.key, c.key]);
+            }
           }
           break;
         }
@@ -13365,12 +13384,18 @@
   }
   function fgTypes(s) {
     const src = []; for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fgty') src.push([o, st]);
+    // Statiques permanentes portées par un effet et visant la carte mémorisée (Ultima : « for as long as that
+    // land has a blight counter on it, it loses all land types and abilities and has "{T}: Add {C}." »)
+    for (const id of s.fgEmb || []) { const e = s.cards[id]; if (!e || !e.fgCont) continue;
+      for (const st of e.fgCont) if (st.Mode === 'Continuous' && (st.RemoveLandTypes === 'True' || st.RemoveAllAbilities === 'True'))
+        src.push([e, { fg: st, sc: null, scope: 'fgcont', ctr: e.fgCtrC || null, acts: e.fgActs || [] }]); }
     let ch = false;
     for (const c of bfCards(s)) {
       if (!src.length && !c.tyMod) continue;
-      const add = []; let rm = null, rmLand = false, rmCard = false, rmCre = false, noAb = false, col = null, sp = null, st2 = null; const kw = [];
+      const add = []; let rm = null, rmLand = false, rmCard = false, rmCre = false, noAb = false, col = null, sp = null, st2 = null; const kw = []; const acts = [];
       for (const [o, st] of src) {
         const p = st.fg;
+        if (st.ctr && !(((c.counters || {})[st.ctr] || 0) > 0)) continue; // ForgetCounter : le marqueur a été retiré
         let affOk = fgValid(s, o, p.Affected || 'Card.Self', { card: c });
         if (!affOk) { // « Card.Self+counters_GE8_CHARGE » (vaisseaux Station) : condition sur les marqueurs
           const cm = String(p.Affected || '').match(/^(.*)counters_GE(\d+)_(\w+)$/i);
@@ -13379,7 +13404,7 @@
             const base = String(p.Affected).replace(/\+counters_GE\d+_\w+/i, '').replace(/\+$/, ''); // « Card.Self+counters… » → « Card.Self »
             affOk = have >= need && (!base || base === 'Card.Self' ? true : fgValid(s, o, base, { card: c })); }
         }
-        if (!affOk || !fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+        if (!affOk || (st.scope !== 'fgcont' && !fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] }))) continue;
         for (const x of String(p.AddType || '').split(' & ').map((y) => y.trim()).filter(Boolean)) { const T = x === 'ChosenType' ? o.chosenType : x; if (T && !add.includes(T)) add.push(T); }
         if (p.RemoveType) rm = p.RemoveType; if (p.RemoveLandTypes === 'True') rmLand = true;
         if (p.RemoveCardTypes === 'True') rmCard = true; if (p.RemoveCreatureTypes === 'True') rmCre = true; if (p.RemoveAllAbilities === 'True') noAb = true;
@@ -13387,8 +13412,9 @@
         if (p.SetPower != null) sp = /^\d+$/.test(p.SetPower) ? +p.SetPower : fgAmount(s, { ctrl: o.ctrl }, st.sc, p.SetPower, { me: c, src: o, lki: [] });
         if (p.SetToughness != null) st2 = /^\d+$/.test(p.SetToughness) ? +p.SetToughness : fgAmount(s, { ctrl: o.ctrl }, st.sc, p.SetToughness, { me: c, src: o, lki: [] });
         if (p.AddKeyword) for (const k of String(p.AddKeyword).split(' & ')) kw.push(k.trim());
+        if (st.acts && st.acts.length) for (const a of st.acts) if (!acts.some((x) => JSON.stringify(x) === JSON.stringify(a))) acts.push(a); // capacité de mana accordée
       }
-      const m = add.length || rm || rmLand || rmCard || rmCre || noAb || col != null || sp != null || st2 != null || kw.length ? { add: add.join(','), rm, rmLand, rmCard, rmCre, noAb, col, p: sp, t: st2, kw } : null;
+      const m = add.length || rm || rmLand || rmCard || rmCre || noAb || col != null || sp != null || st2 != null || kw.length || acts.length ? { add: add.join(','), rm, rmLand, rmCard, rmCre, noAb, col, p: sp, t: st2, kw, acts: acts.length ? acts : undefined } : null;
       if (JSON.stringify(m) !== JSON.stringify(c.tyMod || null)) { c.tyMod = m; ch = true; }
     }
     return ch;
@@ -13894,7 +13920,7 @@
       corpse: 'cadavre', blood: 'sang', gold: 'or', treasure: 'trésor', vitality: 'vitalité', brick: 'brique', page: 'page',
       fuse: 'mèche', flood: 'déluge', mining: 'extraction', wish: 'vœu', ice: 'glace', feather: 'plume', sleep: 'sommeil', slumber: 'sommeil',
       study: 'étude', stash: 'réserve', echo: 'écho', hoard: 'magot', plague: 'peste', shell: 'coquille', spore: 'spore',
-      divinity: 'divinité', ember: 'braise', soul: 'âme', pin: 'épingle', judgment: 'jugement', magnet: 'aimant', omen: 'présage' };
+      divinity: 'divinité', ember: 'braise', soul: 'âme', pin: 'épingle', judgment: 'jugement', magnet: 'aimant', omen: 'présage', blight: 'gangrène' };
     const key = String(k || '').toLowerCase();
     return M[key] || String(k || '');
   }
