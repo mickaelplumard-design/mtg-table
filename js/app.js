@@ -4376,7 +4376,10 @@
       : [{ img: defImg[key], def: true }].concat(list.filter((p) => p.img && p.img !== defImg[key])))
       .filter((p) => p && p.img);
     if (all.length < 2) { toast('Pas d’autre illustration pour cette carte.'); return; }
-    const cur = (arts[key] && arts[key].img) || defImg[key];
+    // Illustration affichée à l'écran : le choix local, sinon celui retenu pour tout le site
+    // (le nuage des illustrations), sinon l'originale. Prendre le seul choix local faisait
+    // « tourner » les flèches sur place : on retombait sur l'illustration déjà affichée.
+    const cur = (arts[key] && arts[key].img) || (artCloud(key) || {}).img || defImg[key];
     let i = all.findIndex((p) => p.img === cur); if (i < 0) i = 0;
     i = (i + (dir || 1) + all.length) % all.length;
     const p = all[i];
