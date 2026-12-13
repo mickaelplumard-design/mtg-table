@@ -4707,6 +4707,7 @@
     { const m = base.match(/^Sacrificed\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Nasty End : « if the sacrificed creature was legendary »
     if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
+    { const m = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Valid (.+)$/); if (m) return fgKnown(m[2]); } // Émérite de la trêve : « if an opponent controls more creatures than you »
     if (base === 'Revealed$CardPower') return true;
     if (base === 'Remembered$CardManaCost') return true;
     { const m = base.match(/^Count\$MostProminentCreatureType (.+)$/); if (m) return fgKnown(m[1]); } // Skemfar Shadowsage
@@ -4828,6 +4829,13 @@
     else if (base === 'PlayerCountPlayers$Amount') n = living(s).length;
     else if (base === 'PlayerCountPropertyYou$SacrificedThisTurn') { const P = s.players[you]; n = P && s.turn && P.sacTn === s.turn.n ? P.sacN || 0 : 0; }
     else if (base === 'PlayerCountOpponents$Amount') n = living(s).filter((q) => q !== you).length;
+    else if ((mm = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Valid (.+)$/))) {
+      // Nombre le plus haut (ou le plus bas) de permanents correspondant au filtre, parmi les adversaires
+      const flt = mm[2].trim();
+      const per = living(s).filter((q) => q !== you).map((q) => bfCards(s).filter((c) => c.ctrl === q
+        && fgValid(s, { ctrl: q, pid: q, id: c.id, key: c.key }, flt, { card: c, pid: q })).length);
+      n = per.length ? (mm[1] === 'Highest' ? Math.max(...per) : Math.min(...per)) : 0;
+    }
     else if ((mm = base.match(/^Count\$CardCounters\.([A-Z0-9]+)$/))) n = me ? ((card(me).counters || {})[FG_CTR[mm[1]] || mm[1].toLowerCase()] || 0) : 0;
     else if ((mm = base.match(/^SVar\$(\w+)$/))) n = fgAmount(s, it, sc, mm[1], ctx);
     else if (/^ParentTargeted\$/.test(base)) { const t = ((ctx.prevLast && ctx.prevLast.length ? ctx.prevLast : ctx.last) || []).find((x) => x.id); const lc = t && s.cards[t.id] && zoneOf(s, t.id) === 'battlefield' ? pt(s, s.cards[t.id]) : null; n = !t ? 0 : /Power$/.test(base) ? (lc ? lc.p : t.pow) : /Toughness$/.test(base) ? (lc ? lc.t : t.tou) : t.mv; } // Master's Rebuke : cible de l'effet précédent
@@ -15046,6 +15054,7 @@
     },
     cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands,
     coverage, // bilan d'automatisation d'une carte (utilisé par le rapport d'import)
+    _fgWhy: (db, key) => { const i = info(db, { key }); const sc = fgScript(db[key], i.name); return sc ? { trig: sc.trig.map((p) => ({ ex: p.Execute, why: p.Execute ? fgWhy(sc, p.Execute) : null })), svar: Object.keys(sc.svar || {}) } : 'pas de script'; },
     setCards,
     fillTypes,
     missingTypes,

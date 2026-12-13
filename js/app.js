@@ -4326,7 +4326,7 @@
   zoomBar.addEventListener('click', (e) => {
     const b = e.target.closest('button'); const c = lpCard; if (!b || !c) return;
     closeTouchZoom(); if (!c.isConnected || !V || V.phase !== 'game') return;
-    if (b.dataset.zm != null) { c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: lpX, clientY: lpY })); return; }
+    if (b.dataset.zm != null) { window.__corrDirect = true; c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: lpX, clientY: lpY })); window.__corrDirect = false; return; }
     const id = c.dataset.id, from = c.closest('[data-zone]'), zone = from && from.dataset.zone;
     if (zone === 'hand') tryCast(id); else if (zone === 'altplay') playAlt(id);
     else clickCard(id, from, { clientX: lpX, clientY: lpY });
@@ -5047,7 +5047,7 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => toast(txt.slice(0, 120)));
     else { try { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); } catch (e) { toast('Copie impossible.'); } }
   }
-  function cardMenu(id) {
+  function cardMenu(id, direct) {
     const c = V.cards[id]; const loc = locate(id); if (!c || !loc) return null;
     const mine = c.ctrl === PID || c.owner === PID;
     const d = DB[c.key];
@@ -5060,10 +5060,10 @@
     const isLand = d && /\bLand\b/.test(d.type || '');
     const castItem = (label, extra) => ({ label, fn: () => tryCast(id, extra) });
     const artItem = c.owner === PID && !c.hidden && d && !/^tok:/.test(c.key) ? { label: '🎨 Changer l’illustration…', fn: () => openArts(c.key) } : null;
-    if (artItem && loc.zone !== 'battlefield') items.push(artItem);
+    if (!direct && artItem && loc.zone !== 'battlefield') items.push(artItem);
     if (loc.zone === 'battlefield') {
       // Les capacités se jouent au clic gauche ; le clic droit ne garde que l'illustration et les corrections.
-      if (mine && artItem) items.push(artItem);
+      if (!direct && mine && artItem) items.push(artItem);
       const man = [];
       if (mine) {
         { const mm = c.faceDown && d && /^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m.exec(d.text || ''); if (mm) items.push({ label: `🎭 Retourner face visible (${mm[1]} ${mm[2]})`, fn: () => act({ type: 'special', id, kind: 'unmorph' }) }); }
@@ -5099,7 +5099,7 @@
         man.push({ label: 'Prendre le contrôle', fn: () => act({ type: 'control', id, to: PID }) });
         man.push({ label: 'Créer une copie (jeton)', fn: () => act({ type: 'clone', id }) });
       }
-      items.push('-', ...corr(man));
+      items.push('-', ...corr(man, direct));
       return items;
     }
     // Cartes jouables hors de la main (flashback, aventure, exil « vous pouvez la jouer », évasion…)
@@ -5160,7 +5160,7 @@
         items.push(overrideItem(true));
         items.push({ label: 'Révéler à tous', fn: () => act({ type: 'reveal', id }) });
         items.push('-');
-        items.push(...corr(moveItems(id, 'hand').filter((m) => m === '-' || !m.label.includes('Champ'))));
+        items.push(...corr(moveItems(id, 'hand').filter((m) => m === '-' || !m.label.includes('Champ')), direct));
         return items;
       }
     }
@@ -5169,7 +5169,7 @@
       items.push(overrideItem(true));
       items.push({ label: 'Révéler à tous', fn: () => act({ type: 'reveal', id }) });
       items.push('-');
-      items.push(...corr(moveItems(id, 'hand').filter((m) => m === '-' || !m.label.includes('Champ'))));
+      items.push(...corr(moveItems(id, 'hand').filter((m) => m === '-' || !m.label.includes('Champ')), direct));
       return items;
     }
     if (loc.zone === 'library') {
@@ -5178,7 +5178,7 @@
       items.push(overrideItem(true));
       const mv = moveItems(id, null).filter((m) => m === '-' || !(m.label.includes('Dessus') && loc.i === 0));
       const me2 = me(); const looking = me2 && (me2.peek.includes(id) || (me2.searching && !me2.search));
-      items.push(...(looking ? mv : corr(mv)));
+      items.push(...(looking ? mv : corr(mv, direct)));
       return items;
     }
     if (loc.zone === 'command') items.push(castItem(`Lancer le commandant${c.casts ? ' (taxe +' + 2 * c.casts + ')' : ''}`));
@@ -5192,13 +5192,14 @@
     if (hosts.length) items.push({ label: '📥 Exiler sous un de mes permanents…', fn: () => {
       setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Sous quel permanent ?' }, ...hosts.map((h) => ({ label: cname(h.key), fn: () => actM({ type: 'corrLink', id, host: h.id }) }))]), 0);
     } });
-    items.push(...corr(moveItems(id, loc.zone)));
+    items.push(...corr(moveItems(id, loc.zone), direct));
     return items;
   }
   // Regroupe des manipulations libres sous « ✋ Correction manuelle » (en mode strict) ; elles sont signalées à tous.
-  function corr(list) {
+  function corr(list, direct) {
     const wrap = (it) => (it === '-' || it.title ? it : Object.assign({}, it, it.fn ? { fn: asManual(it.fn) } : {}, it.row ? { row: it.row.map(wrap) } : {}));
     const w = list.map(wrap);
+    if (direct) return w; // bouton « ✋ Corrections » de la carte agrandie : la liste tout de suite
     if (!strict()) return w;
     return [{ label: '✋ Correction manuelle…', fn: () => setTimeout(() => showMenu(menuPos.x, menuPos.y, [{ title: 'Correction manuelle (signalée à tous)' }, ...w]), 0) }];
   }
@@ -5239,7 +5240,7 @@
     const card = e.target.closest('.card[data-id]');
     const zoneEl = e.target.closest('[data-zone]');
     if (card && !(zoneEl && zoneEl.dataset.zone === 'library' && !card.closest('#modal'))) {
-      const items = cardMenu(card.dataset.id); if (items) showMenu(e.clientX, e.clientY, items); return;
+      const items = cardMenu(card.dataset.id, !!window.__corrDirect); if (items) showMenu(e.clientX, e.clientY, items); window.__corrDirect = false; return;
     }
     if (zoneEl && zoneEl.dataset.zone === 'library' && zoneEl.dataset.pid === PID) { showMenu(e.clientX, e.clientY, libraryMenu()); return; }
     if (zoneEl && (zoneEl.dataset.zone === 'graveyard' || zoneEl.dataset.zone === 'exile')) { openModal({ type: 'zone', pid: zoneEl.dataset.pid, zone: zoneEl.dataset.zone }); return; }
