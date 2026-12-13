@@ -13000,6 +13000,25 @@ t("Neyali, Suns' Vanguard : jeton attaquant → carte exilée jouable ce tour-l�
   return true;
 });
 
+// 733. Fist of Suns / Jodah : le coût alternatif {W}{U}{B}{R}{G} remplace le coût de mana d’un sort
+t('Fist of Suns : un sort à {11} se lance en payant {W}{U}{B}{R}{G} (et pas sans la statique)', () => {
+  function essai(avec) {
+    const s = H.game(db);
+    if (avec) H.add(s, 'A', k('Fist of Suns'), 'battlefield');
+    const sp = H.add(s, 'A', k('Darksteel Colossus'), 'hand');
+    for (const land of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']) {
+      const id = H.add(s, 'A', k(land), 'battlefield');
+      H.act(s, 'A', { type: 'tapMana', id });
+    }
+    const chk = MT.Rules.castCheck(s, 'A', sp, {});
+    if (avec && !/à la place de son coût de mana/.test(String(chk.via || ''))) return 'voie inattendue : ' + chk.via + ' / ' + chk.why;
+    H.act(s, 'A', { type: 'cast', id: sp });
+    return H.zone(s, sp) !== 'hand';
+  }
+  const avec = essai(true), sans = essai(false);
+  return avec && !sans ? true : `avec=${avec} (attendu vrai), sans=${sans} (attendu faux)`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 

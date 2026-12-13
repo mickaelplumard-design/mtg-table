@@ -918,6 +918,16 @@
         && only(p, ['Mode', 'Affected', 'AffectedDefined', 'SetPower', 'SetToughness', 'AddKeyword', 'IsPresent', 'PresentCompare', 'Description', 'EffectZone'])
         && /^(Card\.Self|Self)$/i.test(String(p.Affected || 'Self')) && (p.PresentCompare == null || p.PresentCompare === 'EQ1')
         && /counters_GE\d+_LEVEL/i.test(String(p.IsPresent)) && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v)) && kwOk(p.AddKeyword);
+      // « You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast »
+      // (Fist of Suns, Jodah, Archmage Eternal, Leyline of Mutation) : coût alternatif offert au lancement.
+      const altS = (p) => p.Mode === 'AlternativeCost' && only(p, ['Mode', 'ValidSA', 'ValidPlayer', 'Cost', 'Description'])
+        && /^Spell$/.test(String(p.ValidSA || '')) && /^(You)?$/.test(String(p.ValidPlayer || ''))
+        && /^[WUBRG](?: [WUBRG])*$/.test(String(p.Cost || '').trim());
+      if (mine.length && mine.every(altS)) {
+        out.lines.push(l);
+        for (const p of mine) out.statics.push({ scope: 'fgaltcost', cost: '{' + String(p.Cost).trim().split(/\s+/).join('}{') + '}', p: 0, t: 0, kw: [] });
+        continue;
+      }
       const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : null);
       const mk = mineD.length && mine.length && mine.concat(mineD).every(kind) ? mine.concat(mineD) : mine;
       if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { const sc0 = kind(p); const scopes = sc0 && sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0];
@@ -3552,6 +3562,18 @@
     const payOnly = Array.isArray(opts.paySrc) ? new Set(opts.paySrc) : null;
     const payEx = payOnly ? ((id) => payOnly.has(id) && (!mRes || isType(s.db, s.cards[id], mRes))) : (mRes ? (id) => isType(s.db, s.cards[id], mRes) : undefined);
     let plan = planPay(s, pid, cost, opts.x || 0, tax + adj + red, payEx, castOpt);
+    // « You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast »
+    // (Fist of Suns, Jodah, Archmage Eternal, Leyline of Mutation) : coût alternatif employé
+    // quand le coût imprimé n'est pas payable.
+    if (!plan.ok && !land) {
+      for (const o of bfCards(s)) {
+        if (o.ctrl !== pid) continue;
+        const st = (info(s.db, o).statics || []).find((x) => x.scope === 'fgaltcost'); if (!st) continue;
+        const p2 = planPay(s, pid, st.cost, opts.x || 0, tax + adj + red, payEx, castOpt);
+        if (p2.ok) { plan = p2; cost = st.cost; if (!via) via = `en payant ${st.cost} à la place de son coût de mana`; }
+        break;
+      }
+    }
     // Convocation : chaque créature dégagée engagée paie {1}
     let convoke = null, delve = null;
     // Fouille (delve) : chaque carte exilée du cimetière paie {1} ; le joueur choisit les cartes (entre min, pour pouvoir payer, et max)
