@@ -345,7 +345,7 @@
         if (x === 'YouCtrl') return c.ctrl === src.ctrl || (zoneOf(s, c.id) !== 'battlefield' && c.owner === src.ctrl); // hors du champ, « tu contrôles » = tu possèdes
         if (x === 'faceDown' || x === 'faceUp') return !!c.faceDown === (x === 'faceDown');
         if (x === 'wasCast' || x === 'wasCastByYou') return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && (x === 'wasCast' || it.ctrl === src.ctrl));
-        if ((m = x.match(/^wasCastFrom(Hand|Exile|Graveyard)$/))) return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === m[1].toLowerCase()); // « Card.wasCastFromExile » (Passionate Archaeologist)
+        if ((m = x.match(/^wasCastFrom(Hand|Exile|Graveyard)$/))) return c.castFrom === m[1].toLowerCase() || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === m[1].toLowerCase()); // « Card.wasCastFromExile » (Passionate Archaeologist)
         if (x === 'wasCastFromYourHandByYou') return !!c.castHand || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === 'hand' && it.ctrl === ((src && src.ctrl) || it.ctrl)); // Chainer, Dirgur Focusmage
         if (x === 'CastSa Spell.ManaFromTreasure') return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.treSpent); // mana de Trésor dépensé pour lancer ce sort (Rain of Riches)
         if (x === 'OppCtrl') return c.ctrl !== src.ctrl;
@@ -4004,6 +4004,7 @@
       if (perm) {
         const tgt = (/\bAura\b/.test(i.type) || it.bestow) && it.targets[0] && it.targets[0].id && s.cards[it.targets[0].id];
         c.castX = it.x || 0;
+        c.castFrom = it.copy ? null : it.from; // « s'ils ont été lancés depuis un cimetière » (Twilight Diviner) : lisible après résolution
         { const gm = it.giftAsk && i.text.match(GIFT_RE); if (gm) { const q = it.giftTo && s.players[it.giftTo] && !s.players[it.giftTo].lost ? it.giftTo : null; giftGive(s, it.ctrl, gm[1], q, c.key); } }
         St().placeCard(s, it.cardId, it.ctrl, 'battlefield', tgt ? { x: Math.min(0.94, tgt.x + 0.015), y: Math.max(0, tgt.y - 0.06) } : null);
         c.castHand = it.from === 'hand' && !it.copy; // « if you didn't cast it from your hand » (Chainer, Twilight Diviner)
@@ -4469,7 +4470,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'AtEOT'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
@@ -4987,7 +4988,7 @@
       if (/^Animate/.test(api) && ((p.Duration && p.Duration !== 'Permanent') || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Enchant:/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
       if (api === 'RepeatEach') { if (!p.RepeatSubAbility || (!p.RepeatPlayers === !p.RepeatCards)) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player.Opponent|Opponent|You|Player.Other)$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
-      if (api === 'CopyPermanent' && (!fgAmountOk(sc, p.NumCopies) || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))))) return 'copie';
+      if (api === 'CopyPermanent' && (!fgAmountOk(sc, p.NumCopies) || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || (p.Choices && !fgKnown(String(p.Choices).split(',')[0].trim())))) return 'copie';
       if (api === 'MoveCounter' && ((p.Source && !String(p.Source).split(' & ').every((x) => fgDefOk(x))) || (p.CounterNum && p.CounterNum !== 'All' && p.CounterNum !== 'Any' && !fgAmountOk(sc, p.CounterNum)))) return 'marqueurs déplacés';
       if (api === 'Counter' && p.Destination && !/^(Exile|Hand|Library|Graveyard)$/.test(p.Destination)) return 'contresort zone';
       if (api === 'Pump' && p.Duration && !/^(Permanent|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) return 'durée ' + p.Duration;
@@ -5824,7 +5825,7 @@
           // Defined$ autre que Self (« Enchanted », Springheart Nantuko) : le script désigne la carte à copier
           const defOth = !!p.Defined && !fromTrig && !isTrigs && !/^Self$/i.test(p.Defined);
           const trigBatch = isTrigs ? defd('TriggeredCards').map((o) => o.card).filter((x) => x && zoneOf(s, x.id) === 'battlefield') : null;
-          for (const c of (isTrigs ? trigBatch : fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')))) {
+          const copyOne = (c) => {
             const before = new Set(Object.keys(s.cards));
             copyToken(s, ctrl, c, n, p.NonLegendary === 'True' ? "it isn't legendary" : '');
             const made = Object.keys(s.cards).filter((id) => !before.has(id));
@@ -5857,7 +5858,20 @@
               }
               if (p.TokenTapped === 'True') s.cards[id].tapped = true; if (p.PumpKeywords) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase()); }
             if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
+          };
+          // Choices$ <filtre> : « un jeton qui est une copie de L'UN d'eux » (Twilight Diviner, Calix) —
+          // le joueur choisit la carte à copier dans le lot du déclencheur ou parmi les permanents filtrés.
+          const chSel = p.Defined ? '' : String(p.Choices || '').trim();
+          if (chSel) {
+            const f0 = chSel.split(',')[0].trim();
+            const pool = /TriggeredCards/.test(f0)
+              ? defd('TriggeredCards').map((o) => o.card).filter((x) => x && zoneOf(s, x.id) === 'battlefield')
+              : bfCards(s).filter((x) => x.ctrl === ctrl && fgValid(s, me, f0, { card: x }));
+            if (!pool.length) { L(s, ctrl, '§0 : aucune carte à copier.', [c.key], 'sys'); break; }
+            askPick(s, ctrl, p.ChoiceTitle || 'Choisis la carte à copier', (x) => pool.some((y) => y.id === x.id), (id) => { const t = s.cards[id]; if (t) copyOne(t); });
+            break;
           }
+          for (const c of (isTrigs ? trigBatch : fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')))) copyOne(c);
           break;
         }
         case 'MoveCounter': {

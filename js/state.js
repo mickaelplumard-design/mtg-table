@@ -220,7 +220,7 @@
     if (c.meldK && from.zone === 'battlefield' && to.zone !== 'battlefield') { c.copyOf = null; c.meldK = false; } // 712.4c : chaque carte reprend sa face
     if (c.mutU && from.zone === 'battlefield' && to.zone !== 'battlefield') { for (const x of c.mutU) { const o = s.cards[x]; if (!o) continue; if (o.token) { delete s.cards[x]; continue; } o.ctrl = o.owner; s.players[o.owner].zones[to.zone].push(x); } c.mutU = null; c.mutK = null; } // mutation : toutes les cartes partent ensemble
     c.mayPlay = null; c.onAdventure = false; c.foretold = 0; c.plotted = 0; // permissions liées à la zone quittée
-    if (from.zone === 'battlefield' && to.zone !== 'battlefield') c.castHand = false; // « wasn't cast from your hand » ne survit pas à un changement de zone
+    if (from.zone === 'battlefield' && to.zone !== 'battlefield') { c.castHand = false; c.castFrom = null; } // « wasn't cast from your hand / from a graveyard » ne survit pas à un changement de zone
     const p = s.players[from.pid];
     p.peek = p.peek.filter((x) => x !== id);
     if (c.token && to.zone !== 'battlefield') {

@@ -11168,5 +11168,60 @@ t('One with the Multiverse : reconnue par la couverture', () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 634. Twilight Diviner : une créature arrivée du cimetière est copiée (jeton choisi dans le lot)
+t('Twilight Diviner : jeton copie d’une créature arrivée du cimetière', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Twilight Diviner'), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  MT.State._.moveCard(s, 'A', cre, { zone: 'battlefield' });
+  H.resolve(s); // le déclencheur passe par la pile : la copie se choisit à la résolution
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c && c.token && /Grizzly Bears/.test((s.db[c.key] || {}).name || ''));
+  return tok ? true : 'aucun jeton copie sur le champ : ' + JSON.stringify(s.players.A.zones.battlefield.map((id) => s.cards[id].key));
+});
+
+// 635. Twilight Diviner : une créature arrivée de la MAIN ne déclenche pas
+t('Twilight Diviner : une créature arrivée de la main ne déclenche pas', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Twilight Diviner'), 'battlefield');
+  const cre = H.add(s, 'A', k('Hill Giant'), 'hand');
+  MT.State._.moveCard(s, 'A', cre, { zone: 'battlefield' });
+  return (s.choices || []).length === 0 ? true : 'question posée pour une créature venue de la main';
+});
+
+// 636. Twilight Diviner : une créature LANCÉE depuis le cimetière déclenche aussi (elle arrive depuis la pile)
+t('Twilight Diviner : créature lancée depuis le cimetière copiée', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Twilight Diviner'), 'battlefield');
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  s.cards[cre].mayPlay = { pid: 'A', until: null, n: 0, land: true }; // permission de lancer depuis le cimetière
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: cre, free: true });
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(cre)) return 'la créature n’est pas arrivée sur le champ';
+  if (s.cards[cre].castFrom !== 'graveyard') return 'castFrom = ' + s.cards[cre].castFrom;
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c && c.token && /Grizzly Bears/.test((s.db[c.key] || {}).name || ''));
+  return tok ? true : 'aucun jeton copie pour une créature lancée depuis le cimetière';
+});
+
+// 637. Twilight Diviner : reconnue par la couverture
+t('Twilight Diviner : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Twilight Diviner'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
+// 638. Calix : même mécanique de choix (« une copie d'un enchantement non légendaire que vous contrôlez »)
+t('Calix, Guided by Fate : jeton copie de l’enchantement choisi', () => {
+  const s = H.game(db);
+  const calix = H.add(s, 'A', k('Calix, Guided by Fate'), 'battlefield'); s.cards[calix].sick = false;
+  H.add(s, 'A', k('Ghostly Prison'), 'battlefield');
+  s.turn.pid = 'A'; s.turn.step = 'combat';
+  s.combat = { attackers: { [calix]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  MT.Rules._combatDamage(s, false);
+  H.resolve(s);
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c && c.token && /Ghostly Prison/.test((s.db[c.key] || {}).name || ''));
+  return tok ? true : 'aucun jeton copie de l’enchantement : ' + JSON.stringify(s.players.A.zones.battlefield.map((id) => s.cards[id].key));
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
