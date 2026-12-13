@@ -13864,5 +13864,33 @@ t("Hazel's Brewmaster : les Foods recopient les capacités des créatures exilé
   return true;
 });
 
+// 763. Nelly Borca : « un ou plusieurs adversaires infligent des blessures de combat à un adversaire »
+//      → toi ET le contrôleur de ces créatures piochez (Defined$ TriggeredSourcesController & You)
+t('Nelly Borca, Impulsive Accuser : les blessures d’un adversaire à un autre font piocher les deux', () => {
+  const s = H.game3(db);
+  for (const q of ['A', 'B', 'C']) s.players[q].deck = { cards: [] };
+  s.players.A.life = 20; s.players.B.life = 20; s.players.C.life = 20;
+  const nelly = H.add(s, 'A', k('Nelly Borca, Impulsive Accuser'), 'battlefield');
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'B', k('Grizzly Bears'), 'library'); H.add(s, 'C', k('Grizzly Bears'), 'library');
+  const nA = s.players.A.zones.hand.length, nB = s.players.B.zones.hand.length, nC = s.players.C.zones.hand.length;
+  // vraie porte du moteur : la blessure de combat infligée par la créature de B à C (adversaire de A)
+  MT.Rules._fg.fire(s, 'F:DamageDoneOnce', { card: s.cards[bears], srcs: [s.cards[bears]], other: null, pid: 'C', dmg: 3, combat: true });
+  if (!s.stack.some((x) => x.srcId === nelly)) return 'aucun déclencheur de Nelly';
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== nA + 1) return 'A n’a pas pioché (' + (s.players.A.zones.hand.length - nA) + ')';
+  if (s.players.B.zones.hand.length !== nB + 1) return 'B (contrôleur de la créature) n’a pas pioché (' + (s.players.B.zones.hand.length - nB) + ')';
+  if (s.players.C.zones.hand.length !== nC) return 'C a pioché alors qu’il est la victime';
+  // cas négatif : une créature contrôlée par toi qui frappe un adversaire ne déclenche pas
+  const s2 = H.game3(db);
+  for (const q of ['A', 'B', 'C']) s2.players[q].deck = { cards: [] };
+  H.add(s2, 'A', k('Nelly Borca, Impulsive Accuser'), 'battlefield');
+  const mine = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s2, 'A', k('Forest'), 'library'); H.add(s2, 'B', k('Grizzly Bears'), 'library');
+  MT.Rules._fg.fire(s2, 'F:DamageDoneOnce', { card: s2.cards[mine], srcs: [s2.cards[mine]], other: null, pid: 'C', dmg: 3, combat: true });
+  if (s2.stack.some((x) => x.srcId)) return 'une créature que tu contrôles a déclenché la capacité';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
