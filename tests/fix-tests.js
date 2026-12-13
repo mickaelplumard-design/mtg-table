@@ -13466,5 +13466,33 @@ t('Howlsquad Heavy : le jeton attaque ce combat si possible', () => {
   return true;
 });
 
+// Battle Angels of Tyr : le joueur blessé mène-t-il aux cartes en main / aux terrains / aux PV ?
+// Trois conditions indépendantes (PlayerCountDefinedNonTriggeredTarget$Highest… vs TriggeredTarget$…).
+t('Battle Angels of Tyr : pioche / trésor / 3 PV, une condition à la fois', () => {
+  const essai = (o) => {
+    const s = H.game(db);
+    s.players.A.life = 20; s.players.B.life = o.vieB;
+    for (let i = 0; i < 3; i++) H.add(s, 'A', k('Hill Giant'), 'library');
+    for (let i = 0; i < o.mainB; i++) H.add(s, 'B', k('Llanowar Elves'), 'hand');
+    for (let i = 0; i < 3; i++) H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    H.lands(s, 'B', k('Forest'), o.terrB); H.lands(s, 'A', k('Forest'), 1);
+    const ang = H.add(s, 'A', k('Battle Angels of Tyr'), 'battlefield');
+    const main0 = s.players.A.zones.hand.length;
+    const tok0 = bfCardsOf(s, 'A').filter((c) => c.token).length;
+    MT.Rules.dealDamage(s, s.cards[ang], 'A', { pid: 'B' }, 4, true);
+    H.resolve(s, 4);
+    return { d: s.players.A.zones.hand.length - main0, t: bfCardsOf(s, 'A').filter((c) => c.token).length - tok0, v: s.players.A.life - 20 };
+  };
+  const m = essai({ mainB: 6, terrB: 0, vieB: 15 });
+  if (m.d !== 1 || m.t || m.v) return 'main seule → ' + JSON.stringify(m) + ' (1 pioche seulement attendue)';
+  const l = essai({ mainB: 0, terrB: 5, vieB: 15 });
+  if (l.d || l.t !== 1 || l.v) return 'terrains seuls → ' + JSON.stringify(l) + ' (1 trésor seulement attendu)';
+  const v = essai({ mainB: 0, terrB: 0, vieB: 30 });
+  if (v.d || v.t || v.v !== 3) return 'vie seule → ' + JSON.stringify(v) + ' (3 PV seulement attendus)';
+  const n = essai({ mainB: 0, terrB: 0, vieB: 15 });
+  if (n.d || n.t || n.v) return 'aucun avantage → ' + JSON.stringify(n) + ' (rien attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

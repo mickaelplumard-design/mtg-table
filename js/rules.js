@@ -4751,6 +4751,11 @@
     if ((m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|Remembered)\$(Highest|Lowest)?(\w+)$/)) && FGX_PP.test(m[3])) return true;
     if ((m = base.match(/^PlayerCount(Players|Opponents)\$(Highest|Lowest)Valid (.+)$/))) return fgKnown(m[3]);
     if ((m = base.match(/^PlayerCount(Players|Opponents)\$(Highest|Lowest)Valid(Graveyard|Hand|Exile|Library) (.+)$/))) return fgKnown(m[4]);
+    // « that player has more cards in hand / lands / life than each other player » (Battle Angels of Tyr) :
+    // numéro du joueur blessé (TriggeredTarget$Valid Land.YouCtrl) et maximum chez les AUTRES joueurs
+    // (PlayerCountDefinedNonTriggeredTarget$Highest…), le joueur du déclencheur étant exclu du groupe.
+    if ((m = base.match(/^TriggeredTarget\$Valid (.+)$/))) return fgKnown(m[1]);
+    if ((m = base.match(/^PlayerCountDefined(?:NonTriggeredTarget)?\$(Highest|Lowest)(?:Valid (.+)|(\w+))$/))) return m[2] ? fgKnown(m[2]) : FGX_PP.test(m[3]);
     return /^(Count\$CardsInYourHand|Count\$YouDrewThisTurn|Number\$\d+|Count\$(Monarch|Initiative|Threshold|Metalcraft|Hellbent|Delirium|wasCastFrom(Hand|Exile|Graveyard))\.\d+\.\d+)$/.test(base); }
   function fgxVal(s, it, base, me, you, ctx) { let m;
     const pp = (q, k) => { const P = s.players[q]; if (!P) return 0; const T = pst(s, q);
@@ -4788,6 +4793,15 @@
     if ((m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|Remembered)\$(Highest|Lowest)?(\w+)$/))) return agg(m[2], group(m[1].replace('Registered', '')).map((q) => pp(q, m[3])));
     if ((m = base.match(/^PlayerCount(Players|Opponents)\$(Highest|Lowest)Valid(Graveyard|Hand|Exile|Library)? (.+)$/))) { const z = m[3] ? m[3].toLowerCase() : null;
       return agg(m[2], group(m[1]).map((q) => { const who = Object.assign({}, me || {}, { ctrl: q }); const pool = z ? s.players[q].zones[z].map((id) => s.cards[id]) : bfCards(s); return pool.filter((c) => c && fgValid(s, who, m[4], { card: c })).length; })); }
+    // Battle Angels of Tyr : « ce joueur a plus de cartes en main / de terrains / de PV que chacun des autres »
+    if ((m = base.match(/^TriggeredTarget\$Valid (.+)$/))) { const t = it.ctxPid; if (!s.players[t]) return 0;
+      const who = Object.assign({}, me || {}, { ctrl: t });
+      return bfCards(s).filter((c) => c && c.ctrl === t && fgValid(s, who, m[1], { card: c })).length; }
+    if ((m = base.match(/^PlayerCountDefined(?:NonTriggeredTarget)?\$(Highest|Lowest)(?:Valid (.+)|(\w+))$/))) {
+      const excl = it.ctxPid != null && /NonTriggeredTarget/.test(m[0]);
+      return agg(m[1], living(s).filter((q) => !excl || q !== it.ctxPid).map((q) => (m[2]
+        ? bfCards(s).filter((c) => c && c.ctrl === q && fgValid(s, Object.assign({}, me || {}, { ctrl: q }), m[2].replace(/\.YouCtrl\b/, ''), { card: c })).length
+        : pp(q, m[3])))); }
     if (base === 'Count$CardsInYourHand') return s.players[you] ? s.players[you].zones.hand.length : 0;
     if (base === 'Count$YouDrewThisTurn') { const P = s.players[you]; return P && P.drawT && s.turn && P.drawT.n === s.turn.n ? P.drawT.k : 0; }
     if ((m = base.match(/^Number\$(\d+)$/))) return +m[1];
