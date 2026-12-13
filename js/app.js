@@ -237,6 +237,8 @@
   const act = (a0) => { const a = mindWrap(a0); if (V && V.mind && V.mind.active && V.mind.q === PID && !MIND_AS && a && !['chat', 'toLobby', 'undoAnswer', 'concede'].includes(a.type)) { toast('Un autre joueur prend tes décisions en ce moment.'); return; } return actRaw(a); };
   const MANUAL_EXCL = ['pass', 'skipTurn', 'undo', 'undoAnswer', 'chat'];
   const actRaw = (a) => {
+    // Spectateur : on regarde, on ne joue pas (les cartes ne doivent pas répondre au clic ni au glisser)
+    if (net && net.spectator && a && !['chat', 'emote'].includes(a.type)) { toast('Tu regardes la partie : tu ne peux pas jouer.'); return; }
     // Forçage : touche Maj au clavier, ou pastille « Forcer » sur téléphone. Une seule action, puis retour à la normale.
     const forced = !a.manual && !MANUAL_EXCL.includes(a.type) && (manualNext || (forceOn && inGame()) || (shiftDown && inGame()));
     if (forced && manualNext) manualNext = false; // le forçage ponctuel se désarme, la bascule reste
@@ -755,7 +757,6 @@
         return cmdDot(x.c, art, cle) + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>` + (x.n === r.host ? ' <span class="muted">(hôte)</span>' : '');
       }).join('<span class="vs">vs</span>');
     };
-    const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
     // 1) Mes parties sauvegardées (je suis l'hôte) : je peux les rouvrir ou les supprimer
     // Une partie enregistrée qui tourne en ce moment apparaît dans les salles en ligne, pas deux fois
     // Une salle de SALON qui n'est plus annoncée n'existe plus : elle ne doit pas traîner dans la
@@ -800,8 +801,8 @@
       }).filter((x) => x.n);
       const who = paused && plSave.length ? plTxtGame({ pl: plSave, host, players: names, code: g.code }) : plTxt(names, host, cols);
       return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="muted">${where}</span>
-        <span class="muted">· ${who} · ${ago(g.t)}</span></span>
-        <button class="small primary" data-rresume="${esc(g.code)}">${cannotPlay ? 'Spectateur' : (paused ? 'Reprendre' : 'Rejoindre')}</button>
+        <span class="muted">· ${who}</span></span>
+        <button class="small primary" data-rresume="${esc(g.code)}"${cannotPlay ? ' data-rspec="1"' : ''} title="${cannotPlay ? 'Regarder la partie sans jouer' : (paused ? 'Reprendre cette partie' : 'Rejoindre cette partie')}">${cannotPlay ? 'Spectateur' : (paused ? 'Reprendre' : 'Rejoindre')}</button>
         <button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button></li>`;
     }).join('');
     // 2) Salles ouvertes par d'autres
@@ -928,6 +929,14 @@
     }
     if (rs) {
       const code = rs.dataset.rresume;
+      // Bouton « Spectateur » : on regarde la partie, on ne la joue pas. Il ne prenait pas la salle
+      // en main (ce qui donnait un siège de joueur à qui voulait seulement regarder).
+      if (rs.dataset.rspec === '1') {
+        const vivante = (lastRooms || []).find((x) => String(x.code || '').toUpperCase() === String(code).toUpperCase());
+        if (vivante) { clearInterval(roomsTimer); joinRoom(vivante.code, true); return; }
+        toast('Personne ne joue cette partie en ce moment : impossible de la regarder.');
+        return;
+      }
       const g = MT.Net.savedHost(code);
       if (g && g.state) { clearInterval(roomsTimer); startHost(g.code, g.state); return; }
       // Partie gardée par le serveur (ouverte depuis un autre appareil) : on rapatrie son état d'abord
