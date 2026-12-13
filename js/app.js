@@ -4448,13 +4448,18 @@
   // Instant de la dernière touche : iOS simule un survol après chaque tap, qui rouvrait l'aperçu
   // juste après sa fermeture (il fallait donc taper deux fois pour s'en débarrasser).
   let dernierToucher = 0;
+  // Instant du dernier déplacement réel de souris (les `mouseover` de synthèse après un tap n'en ont pas).
+  let sourisBouge = 0;
+  document.addEventListener('mousemove', (e) => { if (e.movementX || e.movementY) sourisBouge = Date.now(); }, { passive: true });
   document.addEventListener('mouseover', (e) => {
     // Vignette ouverte au doigt : elle reste jusqu'au toucher suivant (le survol simulé par le
     // navigateur après un appui long ne doit pas la refermer).
     if (zoomEl.classList.contains('touch') && e.target !== zoomAsk) return;
-    // Au doigt, jamais d'aperçu au survol : après un tap qui joue la carte, iOS émet un `mouseover`
-    // (l'élément sous le doigt a changé) et la carte s'affichait en grand comme après un appui long.
-    if (document.documentElement.classList.contains('touch')) return;
+    // Après un tap qui joue la carte, iOS/Android émettent un `mouseover` de synthèse (l'élément sous
+    // le doigt a changé) : la carte s'affichait en grand comme après un appui long. On n'ouvre donc
+    // l'aperçu que si une vraie souris a bougé juste avant — jamais à la suite d'une touche (et sans
+    // pénaliser un PC tactile, où la souris continue de fonctionner).
+    if (Date.now() - sourisBouge > 400) return;
     if (Date.now() - dernierToucher < 800) return;
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
     ouvrirApercu(e.target, e.clientX, e.clientY);
@@ -5534,7 +5539,7 @@
   }
   function openModal(m) {
     modal = m; $('#modalWrap').hidden = false;
-    if (document.documentElement.classList.contains('touch')) resetPageZoom();
+    if (matchMedia('(max-width: 900px)').matches) resetPageZoom();   // iPhone/iPad : pas de zoom de page qui traîne
     renderModal(true);
   }
   function closeModal() {
