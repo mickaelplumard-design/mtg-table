@@ -13550,5 +13550,31 @@ t('Brudiclad, Telchor Engineer : chaque autre jeton devient une copie du jeton c
   return b.s.cards[b.allie].copyOf ? 'refus : le jeton est devenu une copie quand même' : true;
 });
 
+// Rite of the Raging Storm : le jeton Lightning Rager ne peut pas attaquer le contrôleur du Rite
+t('Rite of the Raging Storm : les Lightning Rager ne peuvent pas attaquer son contrôleur', () => {
+  const dbR = Object.assign({}, db, {
+    rite5: { key: 'rite5', name: 'Rite of the Raging Storm', type: 'Enchantment', cost: '{3}{R}{R}', cmc: 5,
+      text: "Creatures named Lightning Rager can't attack you or planeswalkers you control.\nAt the beginning of each player's upkeep, that player creates a 5/1 red Elemental creature token named Lightning Rager. It has trample, haste, and \"At the beginning of the end step, sacrifice this token.\"",
+      forge: "Name:Rite of the Raging Storm\nManaCost:3 R R\nTypes:Enchantment\nS:Mode$ CantAttack | ValidCard$ Creature.namedLightning Rager | Target$ You,Planeswalker.YouCtrl | Description$ Creatures named Lightning Rager can't attack you or planeswalkers you control.\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Player | Execute$ TrigToken | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of each player's upkeep, that player creates a 5/1 red Elemental creature token named Lightning Rager. It has trample, haste, and \"At the beginning of the end step, sacrifice this token.\"\nSVar:TrigToken:DB$ Token | TokenScript$ lightning_rager | TokenOwner$ TriggeredPlayer" }
+  });
+  const s = H.game(dbR);
+  H.add(s, 'A', 'rite5', 'battlefield');
+  const before = Object.keys(s.cards);
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'B' });
+  for (let i = 0; i < 6 && s.stack.length; i++) H.act(s, s.prio ? s.prio.pid : 'B', { type: 'pass' });
+  const tok = Object.keys(s.cards).find((id) => !before.includes(id) && s.cards[id].token);
+  if (!tok) return 'le déclencheur ne crée aucun jeton';
+  if (s.cards[tok].ctrl !== 'B') return 'jeton créé pour ' + s.cards[tok].ctrl;
+  if ((s.db[s.cards[tok].key] || {}).name !== 'Lightning Rager') return 'jeton nommé ' + (s.db[s.cards[tok].key] || {}).name;
+  s.combat = { attackers: {}, pw: {}, declared: false };
+  s.turn = Object.assign({}, s.turn || {}, { pid: 'B', n: 5, step: 'attackers' }); s.prio = { pid: 'B', passed: [] };
+  MT.Rules.action(s, 'B', { type: 'attack', id: tok, def: 'A' });
+  if (s.combat.attackers[tok]) return 'le Lightning Rager a pu attaquer le contrôleur du Rite';
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false;
+  MT.Rules.action(s, 'B', { type: 'attack', id: bear, def: 'A' });
+  if (!s.combat.attackers[bear]) return 'une autre créature est bloquée à tort';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

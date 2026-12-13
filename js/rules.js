@@ -304,7 +304,7 @@
   const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|harnessed|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy Player\.TriggeredTarget|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
-  const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
+  const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
   const fgCmp = (v, op, n) => (op === 'GE' ? v >= n : op === 'LE' ? v <= n : op === 'GT' ? v > n : op === 'LT' ? v < n : op === 'NE' ? v !== n : v === n);
   const fgEsc = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const fgNorm = (t) => String(t).replace(/^[A-Z][\w' -]{2,30} — /, '').replace(/\bNICKNAME\b/g, 'CARDNAME')
@@ -404,6 +404,10 @@
         // « Card.ChosenCtrl » (Sandstone Oracle : « minus the number of cards in YOUR hand ») : carte du joueur choisi
         if (x === 'ChosenCtrl') { const cp2 = src && ((s.cards[src.id] || {}).chosenPlayer || src.chosenPlayer); return !!cp2 && (c.ctrl === cp2 || (zoneOf(s, c.id) !== 'battlefield' && c.owner === cp2)); }
         if (x === 'NamedCard') { const nm = src && s.cards[src.id] && s.cards[src.id].namedCard; return !!nm && info(s.db, c).name === nm; }
+        // « Card.namedGrizzly Bears » / « Creature.namedLightning Rager » (Rite of the Raging Storm) :
+        // nom écrit dans le filtre Forge, comparé au nom imprimé (anglais) et au nom français
+        if (/^named[A-Z]/.test(x)) { const nm = fgNorm(x.slice(5)); const dd = s.db[c.key] || {};
+          return fgNorm(dd.name || '') === nm || fgNorm(dd.nameFr || '') === nm || fgNorm(c.key) === nm; }
         if (x === 'inZoneBattlefield') return zoneOf(s, c.id) === 'battlefield';
         if (x === 'IsCommander') return !!c.isCmd;
         if (x === 'YouDontCtrl') return c.ctrl !== src.ctrl;
@@ -899,7 +903,8 @@
       const SIMPLE_X = { CantPutCounter: { CounterType: /^[A-Z0-9]+$/ }, NumLoyaltyAct: { Twice: /^True$/ }, CantDraw: { DrawLimit: /^\d+$/ }, CantSacrifice: { ValidCause: /^(Spell,Activated|Triggered\.YouCtrl)$/, ForCost: /^(True|False)$/ }, CantExile: { ValidCause: /^Triggered\.YouCtrl$/, ForCost: /^False$/ }, CantPreventDamage: { IsCombat: /^True$/ }, MinMaxBlocker: { Min: /^\d+$/, Max: /^\d+$/ },
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
         InfectDamage: { CheckSVar: /./, SVarCompare: /^(GE|LE|EQ|GT|LT|NE)-?\d+$/ },
-        CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(\d+|X)$/ }, ManaConvert: { ManaConversion: /^AnyType->AnyColor$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ } };
+        CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(\d+|X)$/ }, ManaConvert: { ManaConversion: /^AnyType->AnyColor$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
+        CantAttack: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/ } };
       // Un Mode peut en regrouper plusieurs (« CantAttack,CantBlock », Pacifism) : chaque partie doit être
       // simple et partager les mêmes paramètres ; la statique est ensuite enregistrée sous chaque mode.
       const fgModes = (p) => { const q = String(p.Mode || '').split(',').map((x) => x.trim()).filter(Boolean); return q.length ? q : ['']; };
@@ -2070,6 +2075,7 @@
   function fgStat(s, mode, o2) {
     for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fg:' + mode) continue; const p = st.fg;
+      if (mode === 'CantAttack' && p.Target) continue; // « ne peut pas t'attaquer » : restriction de DIRECTION, lue au combat
       if (p.Caster === 'You' && o2.pid != null && o2.pid !== o.ctrl) continue;
       if (p.Activator && o2.pid != null && !fgValid(s, o, p.Activator, { pid: o2.pid })) continue;
       if ((p.ForCost === 'True' && !o2.cost) || (p.ForCost === 'False' && o2.cost)) continue; // seulement pour payer un coût (ou jamais pour un coût)
@@ -2094,6 +2100,19 @@
     .concat((() => { try { return (fx(s, c).kw || {}).goaded ? [{ by: (bfCards(s).find((o) => o.attachedTo === c.id) || {}).ctrl || null }] : []; } catch (e) { return []; } })()); // « is goaded » (Œil de Nidhogg)
   // Toutes les statiques Forge simples d'un mode dont la condition est remplie : [[source, paramètres]]
   function fgStatsAll(s, mode) { const out = []; for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fg:' + mode && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) out.push([o, st.fg, st.sc]); return out; }
+  // « Creatures named Lightning Rager can't attack you or planeswalkers you control » (Rite of the Raging Storm) :
+  // CantAttack avec Target$ = restriction de DIRECTION (le joueur ou ses planeswalkers), pas « ne peut pas attaquer ».
+  function fgAtkForbid(s, c) {
+    const out = [];
+    for (const [o, p] of fgStatsAll(s, 'CantAttack')) {
+      if (!p.Target || !fgValid(s, o, p.ValidCard || 'Creature', { card: c })) continue;
+      for (const tg of String(p.Target).split(',').map((x) => x.trim())) {
+        if (tg === 'You') out.push({ src: o, pid: o.ctrl, pw: false });
+        else if (tg === 'Planeswalker.YouCtrl') out.push({ src: o, pid: o.ctrl, pw: true });
+      }
+    }
+    return out;
+  }
   const fgForPid = (s, mode, pid) => fgStatsAll(s, mode).filter(([o, p]) => fgValid(s, o, p.ValidPlayer || 'You', { pid }));
   const fgConv = (s, pid, c, sa) => fgStatsAll(s, 'ManaConvert').some(([o, p]) => fgValid(s, o, p.ValidPlayer || 'Player', { pid }) && (!p.ValidCard || fgValid(s, o, p.ValidCard, { card: c })) && (!p.ValidSA || p.ValidSA === sa));
   function fgNoCast(s, pid, c) {
@@ -14819,6 +14838,15 @@
         if (a.def && s.players[a.def]) { // Reverence : « créatures de force N ou moins ne peuvent pas t'attaquer »
           const lims = bfCards(s).filter((o) => o.ctrl === a.def).map((o) => ((info(s.db, o) || {}).statics || []).find((x) => x.noAtkPow)).filter(Boolean).map((x) => x.noAtkPow);
           if (lims.length && pt(s, c).p <= Math.min.apply(null, lims)) { warn(s, pid, '§0 a une force trop faible pour attaquer ce joueur (force ≤ ' + Math.min.apply(null, lims) + ').', [c.key]); return true; }
+        }
+        // « Creatures named Lightning Rager can't attack you or planeswalkers you control » (Rite of the Raging Storm)
+        if (a.def) {
+          const pwId = /^pw:/.test(a.def) ? a.def.slice(3) : null, pwO = pwId && s.cards[pwId];
+          const fbid = fgAtkForbid(s, c).find((x) => x.pw
+            ? !!(pwO && pwO.ctrl === x.pid && zoneOf(s, pwO.id) === 'battlefield')
+            : (!pwId && a.def === x.pid));
+          if (fbid) { warn(s, pid, pwId ? '§0 ne peut pas attaquer §1 (§2).' : `§0 ne peut pas attaquer ${pn(s, a.def)} (§1).`,
+            pwId ? [c.key, pwO.key, fbid.src.key] : [c.key, fbid.src.key]); return true; }
         }
         // Pramikon, Sky Rampart : chacun n'attaque que le plus proche adversaire dans le sens choisi
         if (a.def && s.players[a.def] && a.def !== pid) {
