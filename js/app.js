@@ -2704,7 +2704,7 @@
     return `<span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${(p.ring || 0) > 0 ? `<span class="chip ringchip" data-ring="${pid}" title="L’Anneau te tente — niveau ${p.ring} sur 4 (clic : voir l’emblème)">💍<b>${p.ring}</b>/4</span>` : ''}${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}${active ? '<span class="chip" style="color:var(--accent)">son tour</span>' : ''}${V.prio && V.prio.pid === pid ? '<span class="chip prio">priorité</span>' : ''}
         <span class="life" title="Points de vie (Maj+clic : ±5)"><button data-life="-1" data-pid="${pid}">−</button><b>${p.life}</b><button data-life="1" data-pid="${pid}">+</button></span>
         <span class="hwrap">${playerCtrsHTML(p, pid)}
-        ${handInfo}<span class="chip">📚 ${z.library.length}</span>${cmd}
+        ${handInfo}<span class="chip" data-libn="${pid}" title="Bibliothèque${pid === PID ? ' — appui long : liste de mon deck' : ''}">📚 ${z.library.length}</span>${cmd}
         ${V.monarch === pid ? '<span class="chip badge-gold" title="Monarque : pioche une carte à chaque étape de fin. Un joueur qui lui inflige des blessures de combat devient le monarque.">👑 Monarque</span>' : ''}
         ${V.initiative === pid ? '<span class="chip badge-gold" title="Initiative : s’aventure dans l’Undercity à son entretien. Un joueur qui lui inflige des blessures de combat la lui prend.">⚔ Initiative</span>' : ''}
         ${p.blessing ? '<span class="chip badge-gold" title="Bénédiction de la cité (ascend), pour toute la partie">🏙 Bénédiction de la cité</span>' : ''}
@@ -4265,7 +4265,7 @@
   const zoomBar = document.createElement('div'); zoomBar.id = 'zoomBar'; zoomBar.hidden = true;
   // Plus de boutons « Utiliser » / « Plus… » sous la carte agrandie : un simple appui fait ce que fait le
   // clic gauche sur ordinateur, un appui long ouvre le menu (correction manuelle comprise).
-  zoomBar.innerHTML = '';
+  zoomBar.innerHTML = '<button class="small primary" data-zm="1">✋ Corrections</button>';
   document.body.appendChild(zoomBar);
   let zoomAsk = null; // élément dont l'appui long demande la vignette (mode tactile)
   let lpT = null, lpAt = 0, lpCard = null, lpX = 0, lpY = 0, pinch = null, zoomPinch = 1, zoomFit = 1, zoomWH = null;
@@ -4300,7 +4300,11 @@
   function openTouchZoom(card, x, y, bar) {
     lpAt = Date.now(); lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1; zoomWH = null;
     zoomArmed = false; // désarmé : le relâchement du doigt qui ouvre ne referme pas
-    zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !bar;
+    // Le bouton « ✋ Corrections » s'affiche pour toute carte de la partie : c'est le seul accès au
+    // menu de la carte au doigt (l'appui long ouvre l'agrandissement, il n'ouvre pas le menu).
+    const zc = card.closest && card.closest('[data-zone]');
+    const inGame = !!(zc && ['battlefield', 'hand', 'graveyard', 'exile', 'command', 'library'].includes(zc.dataset.zone));
+    zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !(bar || inGame);
     zoomEl.style.scale = ''; // aucune échelle héritée de l'aperçu précédent
     placeTouchZoom();
     ouvrirApercu(card, x, y); // construction directe : aucun survol simulé n'est nécessaire
@@ -4339,6 +4343,14 @@
         if (drag && drag.moved) return;
         if (el.isConnected) el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: ex, clientY: ey }));
       }, 450);
+      return;
+    }
+    // Appui long sur la pastille « 📚 n » (téléphone, où la pile n'est pas toujours visible) : ma liste de deck
+    const libChip = e.target.closest('[data-libn]');
+    if (libChip) {
+      clearTimeout(lpT);
+      const pidL = libChip.dataset.libn;
+      lpT = setTimeout(() => { lpT = null; if (drag && drag.moved) return; if (pidL === PID) openModal({ type: 'myDeck' }); }, 450);
       return;
     }
     // Appui long sur ma bibliothèque : la liste de mon deck et des cartes restantes (le clic droit sur ordinateur)
