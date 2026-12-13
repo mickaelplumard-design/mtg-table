@@ -18,11 +18,18 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 810 cartes automatisées sur 34 480** (83,6 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 812 cartes automatisées sur 34 480** (83,6 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 008 cartes automatisées sur 11 368** soit **88,1 %**, et **96,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 353 cartes bloquées, 7 sans fiche.
+  **10 010 cartes automatisées sur 11 368** soit **88,1 %**, et **96,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 351 cartes bloquées, 7 sans fiche.
+- **« Regarde la carte du dessus ; si c'est un terrain tu peux la mettre en jeu engagée, sinon elle va dans ta
+  main » (Risen Reef)** : deux manques levés. Le paramètre Forge `ForgetChanged$ True` d'un `ChangeZone` (la carte
+  posée cesse d'être retenue) est accepté et appliqué, et la condition `ConditionDefined$ Remembered` +
+  `ConditionPresent$ Land` d'un nœud **optionnel** porte enfin sur les cartes retenues, pas sur le plateau — sans
+  elle la carte partait toujours en main. Le refus du « tu peux la mettre en jeu » enchaîne sur la clause
+  « sinon, mets-la dans ta main » (le refus ne coupe plus la chaîne quand le nœud suivant déplace la même carte
+  retenue depuis la même zone). Débloque **Risen Reef** (8 decks) et **Treasure Chest** (2 decks), +10 emplacements.
 - **Réductions de coût Forge par leur filtre** : une statique `ReduceCost` était refusée dès que son `ValidCard`
   portait une comparaison de valeur de mana (`Card.cmcGE7`) ou la zone de lancement (`Card.wasCastFromYourGraveyard`),
   si bien que la ligne restait « non gérée » et le sort se payait plein prix. La réduction est maintenant appliquée
