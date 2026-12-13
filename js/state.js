@@ -533,7 +533,7 @@
 
   // ---------- Mode strict ----------
   const FREE = ['keep', 'handOrder', 'pass', 'pmode', 'autoOpp', 'skipTurn', 'cast', 'special', 'choose', 'tapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
-    'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'sortHand', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'restartAsk', 'restartAnswer', 'forceEnd', 'concede', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
+    'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'sortHand', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'restartAsk', 'restartAnswer', 'forceEnd', 'concede', 'start', 'toLobby', 'reprendre', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   function strictOk(s, pid, a) {
     if (FREE.includes(a.type)) return true;
     if (a.type === 'mulligan') return !!(s.turn && s.turn.step === 'mulligan');
@@ -644,6 +644,7 @@
       case 'tokenArt': { const d = s.db[a.key]; if (d && /^tok:/.test(a.key) && !d.img && /^https:\/\/[\w.-]*scryfall\.io\//.test(a.img || '')) { d.img = a.img; s.dbRev++; } break; }
       case 'chooseFirst': if (s.phase === 'game') chooseFirst(s, pid, !!a.go); break;
       case 'start': if (pid === hostPid) {
+        s.auSalon = false;
         const bad = deckProblems(s).filter((x) => x.block);
         if (bad.length) { s.lastWarn = { pid, msg: bad.map((x) => x.msg).join(' '), t: Date.now() }; break; }
         if (s.order.filter((q) => s.players[q].deck).length < 2) { s.lastWarn = { pid, msg: 'Il faut au moins 2 joueurs avec un deck pour lancer la partie.', t: Date.now() }; break; }
@@ -660,7 +661,14 @@
         for (const k in a.arts || {}) { const v = a.arts[k]; if (v && v.img) p.arts[k] = { img: String(v.img).slice(0, 300), imgBack: v.imgBack ? String(v.imgBack).slice(0, 300) : null }; }
         break;
       }
-      case 'toLobby': if (pid === hostPid || s.winner) { s.phase = 'lobby'; s.restartReq = null; log(s, pid, `${who} renvoie tout le monde au salon.`, [], 'sys'); } break;
+      case 'toLobby': if (pid === hostPid || s.winner) {
+        // Partie FINIE : on revient vraiment au salon pour en lancer une autre.
+        if (s.winner) { s.phase = 'lobby'; s.restartReq = null; log(s, pid, `${who} renvoie tout le monde au salon.`, [], 'sys'); }
+        // Partie EN COURS : on ne la détruit pas. Tout le monde revient au salon, et « Reprendre la
+        // partie » ramène à la table là où on en était (même tour, mêmes cartes).
+        else { s.auSalon = true; log(s, pid, `${who} ramène tout le monde au salon (la partie reste en cours).`, [], 'sys'); }
+      } break;
+      case 'reprendre': if (s.phase === 'game' && s.auSalon) { s.auSalon = false; log(s, pid, `${who} reprend la partie.`, [], 'sys'); } break;
       case 'restartAsk': askRestart(s, pid); break;
       case 'restartAnswer': answerRestart(s, pid, !!a.yes); break;
       case 'draw': {

@@ -977,9 +977,11 @@
     });
     // après la fin de l'initialisation : les constantes des stats sont déclarées plus bas
     setTimeout(() => { try { seedDemoStats(); statsTab(); } catch (e) { /* avant init */ } }, 0);
-    // Statistiques partagees du serveur (VPS) : le bloc se recharge quand elles arrivent ; sans /api, rien ne change
-    if (MT.StatsSrv) MT.StatsSrv.load().then(() => { try { statsTab(); } catch (e) { /* avant init */ } }).catch(() => {});
   }
+  // Statistiques partagees du serveur (VPS) : le bloc se recharge quand elles arrivent ; sans /api, rien ne change
+  if (MT.StatsSrv) MT.StatsSrv.load().then(() => { try { statsTab(); } catch (e) { /* avant init */ } }).catch(() => {});
+  // « Reprendre la partie » depuis le salon (partie restée en cours après « Retour au salon »)
+  if ($('#resumeBtn')) $('#resumeBtn').addEventListener('click', () => { try { act({ type: 'reprendre' }); } catch (e) { /* sans salle */ } });
   refreshRooms();
   // Les annonces arrivent en direct (SSE) : la liste se met à jour seule. Le sondage reste en secours,
   // toutes les 90 s, pour les réseaux qui coupent les connexions longues.
@@ -1035,9 +1037,10 @@
   function recordStats() {
     if (!V || V.phase !== 'game' || !V.turn) return;
     if (V.turn.step === 'mulligan') { statKey = null; return; }
-    const alive = V.order.filter((q) => V.players[q].deck && !V.players[q].lost);
-    const over = !!V.winner || (alive.length === 0 && V.order.some((q) => V.players[q].deck));
-    if (!over) return;
+    // Une partie ne compte que si un joueur a GAGNÉ (PV à 0, poison, pioche vide, abandon, effet de
+    // carte qui fait perdre). Sans vainqueur — table quittée, tout le monde éliminé en même temps — il
+    // n'y a pas de partie à enregistrer.
+    if (!V.winner) return;
     const key = (net && net.code) + ':' + (V.log[0] ? V.log[0].t || V.log[0].i : '') + ':' + V.turn.n;
     if (statKey === key || LS.get('mt.statLast', '') === key) return;
     statKey = key; LS.set('mt.statLast', key);
@@ -1329,6 +1332,7 @@
     const ecranForce = ecranVoulu; ecranVoulu = null; siegeVoulu = '';
     if (ecranForce === 'room') { show('room'); renderRoom(); }   // on était dans le salon, pas à la table
     else if (V.phase === 'lobby') { show('room'); renderRoom(); }
+    else if (V.auSalon) { show('room'); renderRoom(); }   // « Retour au salon » en cours de partie : la partie continue
     else { show('game'); renderGame(); }
     if (V.lastWarn && V.lastWarn.pid === PID && V.lastWarn.t > lastWarnT) {
       lastWarnT = V.lastWarn.t;
@@ -1591,6 +1595,14 @@
       // « Go » n'apparaît qu'au moment où la partie peut démarrer.
       sb.hidden = !(ready && !(net && net.spectator));
     } else hc.innerHTML = net && net.spectator ? '<span class="spec-badge">👁 Tu regardes en spectateur</span> <span class="muted">La partie n’a pas encore commencé.</span>' : '<span class="muted">En attente du lancement par l’hôte…</span>';
+    // Partie en cours ramenée au salon (« Retour au salon ») : « Reprendre la partie » ramène à la
+    // table là où on en était, et « Go » disparaît pour ne pas écraser la partie en lançant une autre.
+    { const rb = $('#resumeBtn'); const auSalon = !!(V && V.phase === 'game' && V.auSalon);
+      if (rb) rb.hidden = !auSalon;
+      if (auSalon) { const sb0 = $('#startBtn'); if (sb0) sb0.hidden = true; }
+      // Le salon d'une partie en cours ne propose pas les réglages d'avant-partie (PV, mulligans) :
+      // ils s'appliqueraient au milieu du jeu. Ils reviennent dès que la partie est reprise.
+      if (hc) hc.hidden = auSalon; }
     renderDeckList();
   }
   // Déclaration (hissée) : renderDeckList() tourne dès le chargement, avant cette ligne
@@ -1703,7 +1715,9 @@
         toast(`${n} fiche(s) de carte réparée(s).`);
       }).catch(() => {});
     }
-    act({ type: 'setDeck', id: d.id, name: d.name, author: d.author, cards: d.cards, db: d.db });
+    // Partie en cours (retour au salon) : cliquer un deck le sélectionne pour la prochaine partie, il
+    // ne remplace pas le deck de la partie qui tourne.
+    if (!(V && V.phase === 'game')) act({ type: 'setDeck', id: d.id, name: d.name, author: d.author, cards: d.cards, db: d.db });
     // La ligne prend tout de suite la couleur du joueur (sans attendre le prochain rendu)
     try { syncDeckInUse(); } catch (e) { /* liste pas encore dessinée */ }
     // Cartes restées en anglais : on retente la traduction en arrière-plan
@@ -3575,7 +3589,13 @@
   // Boutons d'action du bandeau (valider / passer / choisir le joueur), regroupés pour finir au bord droit
   function phaseCtlHTML() {
     const t = V.turn; if (!t || !t.step) return '';
-    if (t.step === 'mulligan') { const kept = V.keep.includes(PID); return (kept || !me() || !me().deck) ? '' : '<span class="chip">En attente des autres joueurs…</span>'; }
+    if (t.step === 'mulligan') {
+      // Le dé « Qui commence ? » d'abord : tant qu'il reste un lancer à faire (ou un choix de premier
+      // joueur), le bandeau dit déjà quoi faire — « En attente des autres joueurs » serait faux.
+      const rl = V.roll;
+      if (rl && !rl.done) return '';
+      const kept = V.keep.includes(PID); return (kept || !me() || !me().deck) ? '' : '<span class="chip">En attente des autres joueurs…</span>';
+    }
     let ctl = '';
     const pr = V.prio, cb = V.combat;
     // « Valider les attaquants / bloqueurs » n'est plus ici : c'est le bouton « Suivant » en bas de l'écran.
