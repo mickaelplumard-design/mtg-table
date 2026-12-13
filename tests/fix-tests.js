@@ -14183,5 +14183,28 @@ t('Secret Tunnel : une paire sans type de créature commun est refusée', () => 
   return s.stack.length === 1 ? true : 'la capacité a quitté la pile malgré le refus';
 });
 
+// Caged Sun : « Whenever a land's ability causes you to add one or more mana of the chosen color,
+// add an additional one mana of that color » (déclencheur statique Forge ManaAdded)
+t('Caged Sun : un terrain qui produit la couleur choisie ajoute un mana de plus', () => {
+  const s = H.game(db);
+  const sun = H.add(s, 'A', k('Caged Sun'), 'battlefield');
+  s.cards[sun].chosenColor = 'R';
+  const mtn = H.add(s, 'A', k('Mountain'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: mtn, color: 'R' });
+  const r = s.players.A.pool || {};
+  return r.R === 2 ? true : `réserve R = ${r.R} (attendu 2)`;
+});
+
+t('Caged Sun : aucun mana supplémentaire d’une autre couleur', () => {
+  const s = H.game(db);
+  const sun = H.add(s, 'A', k('Caged Sun'), 'battlefield');
+  s.cards[sun].chosenColor = 'R';
+  const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: forest, color: 'G' });
+  const r = s.players.A.pool || {};
+  if (r.R) return `un mana R a été ajouté (${r.R})`;
+  return r.G === 1 ? true : `la forêt ne produit pas son mana (G = ${r.G})`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
