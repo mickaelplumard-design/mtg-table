@@ -1638,7 +1638,10 @@
       const p = V.players[pid];
       if (p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push({ n: p.name, c: p.color || nameColor(p.name) || '' });
     }
-    const list = all.filter((d) => (who === 'all' || (who === 'mine' ? isMine(d) : norm(pubN(d.author)) === who.slice(2))) && (!q || norm(d.name).includes(q) || norm(d.author).includes(q)))
+    // Les decks du filtre choisi (Mes decks / Tous / Decks de …), puis la recherche par-dessus :
+    // « aucun résultat » et « pas encore de deck » ne sont pas la même chose.
+    const scoped = all.filter((d) => (who === 'all' || (who === 'mine' ? isMine(d) : norm(pubN(d.author)) === who.slice(2))));
+    const list = scoped.filter((d) => !q || norm(d.name).includes(q) || norm(d.author).includes(q))
       .sort((a, b) => isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
 
     // 🎲 Deck au hasard parmi ceux du filtre choisi (Mes decks, Tous, Decks de …)
@@ -1671,7 +1674,7 @@
         <span class="grow"><b class="dname">${esc(d.name)}</b><span class="by">par <b${(() => { const c = nameColor(pubN(d.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}</span></span>
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
         ${mine ? `<button class="small ghost${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? ' armed' : ''}" data-del="${d.id}" title="${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? 'Appuie encore pour supprimer' : 'Supprimer (pour tout le monde)'}">${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? '✓' : '🗑'}</button>` : ''}</li>`;
-    }).join('') : `<li class="muted">${who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : all.length ? 'Aucun deck ne correspond.' : 'Aucun deck. Importe ta liste ci-dessous.'}</li>`;
+    }).join('') : `<li class="muted">${scoped.length ? 'Aucun deck ne correspond.' : (who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : 'Aucun deck. Importe ta liste ci-dessous.')}</li>`;
   }
   // Surbrillance des decks déjà pris : mise à jour SANS reconstruire la liste (pas de remontée du
   // défilement), appelée après le choix d'un deck. Avant, la ligne gardait la couleur de l'ancien

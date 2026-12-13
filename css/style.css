@@ -961,6 +961,9 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 /* Bibliothèque : deux colonnes de decks, alignées en haut, ligne cliquable */
 #deckPanel .deck-list { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; align-items: start; gap: 6px; }
 #deckPanel .deck-list li { cursor: pointer; min-width: 0; }
+/* Message de liste vide (« aucun deck ne correspond… ») : sur toute la largeur du bloc, pas sur une
+   demi-colonne — c'est une phrase, pas une ligne de deck. */
+#deckPanel .deck-list li.muted, .deck-list li.muted { grid-column: 1 / -1; cursor: default; }
 #deckPanel .deck-list li > button { flex: none; }
 #deckPanel .deck-list li .grow { min-width: 0; }
 #deckPanel .deck-list .grow { line-height: 1.25; font-size: 12.5px; display: block; overflow: hidden; }
