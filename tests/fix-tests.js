@@ -12132,5 +12132,64 @@ t('Whip of Erebos : retour du cimetière avec célérité, exil si elle quitte l
   return true;
 });
 
+// Ulamog, the Defiler : « When you cast this spell, target opponent exiles the top half of their library,
+// rounded up » (Dig + TargetedPlayer$CardsInLibrary/HalfUp) et « enters with a number of +1/+1 counters on it
+// equal to the greatest mana value among cards in exile » (K:etbCounter:P1P1:<SVar>).
+t('Ulamog, the Defiler : l’adversaire ciblé exile la moitié supérieure de sa bibliothèque, puis les marqueurs +1/+1 valent la plus grande valeur de mana en exil', () => {
+  const s = H.game(db);
+  const ul = H.add(s, 'A', k('Ulamog, the Defiler'), 'hand');
+  for (let i = 0; i < 8; i++) H.add(s, 'B', k('Forest'), 'library'); // moitié supérieure arrondie au supérieur = 4
+  H.add(s, 'A', k('Hill Giant'), 'exile');                            // valeur de mana 4 = la plus grande en exil
+  H.act(s, 'A', { type: 'cast', id: ul, free: true });
+  const trig = s.stack.find((x) => x.kind === 'ability' && x.needT);
+  if (!trig) return 'le déclencheur de lancement n’est pas sur la pile';
+  const cands = MT.Rules.tgtCands(s, 'A', trig.sid, 0);
+  if (!cands.some((o) => o.pid === 'B') || cands.some((o) => o.id)) return 'cibles proposées : ' + JSON.stringify(cands) + ' (adversaire seul attendu)';
+  H.act(s, 'A', { type: 'setTargets', sid: trig.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.zones.library.length !== 4) return 'bibliothèque de B : ' + s.players.B.zones.library.length + ' (4 attendu, moitié de 8 arrondie au supérieur)';
+  const zoneOf = (id) => Object.keys(s.players.A.zones).find((z) => s.players.A.zones[z].includes(id))
+    || Object.keys(s.players.B.zones).find((z) => s.players.B.zones[z].includes(id));
+  if (zoneOf(ul) !== 'battlefield') return 'Ulamog n’est pas sur le champ de bataille : ' + zoneOf(ul);
+  const ctr = (s.cards[ul].counters || {})['+1/+1'] || 0;
+  return ctr === 4 ? true : 'marqueurs +1/+1 : ' + ctr + ' (4 attendus : plus grande valeur de mana en exil)';
+});
+
+// Ulamog, the Defiler (suite) : « Ward—Sacrifice two permanents » (paiement à deux permanents) et
+// « has annihilator X, where X is the number of +1/+1 counters on it » (statique Forge Annihilator:X).
+t('Ulamog, the Defiler : ward = sacrifier deux permanents, et annihilator X = ses marqueurs +1/+1', () => {
+  const yes0 = H.yes;
+  // ward : le sort adverse est contrecarré si son contrôleur sacrifie deux permanents
+  { const s = H.game(db); s.prio = { pid: 'B', passed: [] }; H.yes = true;
+    const ul = H.add(s, 'A', k('Ulamog, the Defiler'), 'battlefield');
+    H.add(s, 'B', k('Forest'), 'battlefield'); H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+    H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+    const it = s.stack[s.stack.length - 1];
+    if (!it || it.kind !== 'spell') { H.yes = yes0; return 'Lightning Bolt n’est pas sur la pile'; }
+    H.act(s, 'B', { type: 'setTargets', sid: it.sid, targets: [{ id: ul }] });
+    H.resolve(s);
+    if (!s.players.A.zones.battlefield.includes(ul)) { H.yes = yes0; return 'Ulamog a quitté le champ malgré le ward'; }
+    if (s.players.A.life !== 20) { H.yes = yes0; return 'le sort n’a pas été contrecarré (vie A = ' + s.players.A.life + ')'; }
+    if (s.players.B.zones.battlefield.length !== 1) { H.yes = yes0; return 'permanents restants à B : ' + s.players.B.zones.battlefield.length + ' (1 attendu après deux sacrifices)'; }
+    if (s.players.B.zones.graveyard.length !== 3) { H.yes = yes0; return 'cimetière de B : ' + s.players.B.zones.graveyard.length + ' (le sort + deux permanents)'; }
+  }
+  // annihilator : 3 marqueurs → le défenseur sacrifie 3 permanents
+  { const s = H.game(db); s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const ul = H.add(s, 'A', k('Ulamog, the Defiler'), 'battlefield');
+    s.cards[ul].counters = { '+1/+1': 3 };
+    for (const nm of ['Forest', 'Grizzly Bears', 'Hill Giant']) H.add(s, 'B', k(nm), 'battlefield');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: ul, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    const trig = (s.stack || []).find((x) => x.trig && /sacrifices permanents equal to the number of \+1\/\+1 counters/i.test(String(x.text || '')));
+    if (!trig) { H.yes = yes0; return 'le déclencheur d’annihilateur n’est pas sur la pile'; }
+    H.resolve(s);
+    if (s.players.B.zones.battlefield.length !== 0) { H.yes = yes0; return 'permanents restants à B : ' + s.players.B.zones.battlefield.length + ' (0 attendu : annihilator 3)'; }
+  }
+  H.yes = yes0;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -731,7 +731,7 @@
     const amtOk = (v) => v == null || /^[+-]?\d+$/.test(v) || (fgAmountOk(sc, v) && !/^(Targeted|Triggered)/.test(String(sc.svar[String(v).replace(/^[+-]/, '')] || ''))); // récursion fx → pt bloquée par FX_IN
     const ok = (p) => p.Mode === 'Continuous' && p.Affected && Object.keys(p).every((k) => FG_SPARAMS.has(k)) && (p.Affected === 'You' || safe(p.Affected)) && safe(p.IsPresent)
       && (p.EffectZone == null || p.EffectZone === 'Battlefield') && (p.AddPower || p.AddToughness || p.AddKeyword || p.Goad === 'True') && amtOk(p.AddPower) && amtOk(p.AddToughness) && /^(True)?$/.test(p.Goad || '')
-      && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^Ward:X$/i.test(k.trim()) || /^Protection:ChosenType$/i.test(k.trim()) || /^Ripple:\d+$/i.test(k.trim()) || /^Retrace$/i.test(k.trim()) || /^PayLifeInsteadOf:[WUBRG]+$/i.test(k.trim())))
+      && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^(Ward:X|Annihilator:X)$/i.test(k.trim()) || /^Protection:ChosenType$/i.test(k.trim()) || /^Ripple:\d+$/i.test(k.trim()) || /^Retrace$/i.test(k.trim()) || /^PayLifeInsteadOf:[WUBRG]+$/i.test(k.trim())))
       && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && (p.CheckSVar == null || amtOk(p.CheckSVar))
       && (p.SVarCompare == null || (/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.SVarCompare) && (/\d$/.test(p.SVarCompare) || amtOk(p.SVarCompare.slice(2))))) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare));
     // « This Spacecraft » (vaisseau) doit se lire comme CARDNAME : fgNorm ne connaît que les types génériques,
@@ -1011,7 +1011,11 @@
         const rip = ks.map((k) => /^Ripple:(\d+)$/i.exec(k)).find(Boolean); // « Ripple:N » (Thrumming Stone)
         out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, proChosen: proCh, rippleN: rip ? +rip[1] : 0, kw: ks.filter((k) => !FG_WARD.test(k) && !/^(Ward:X|Protection:ChosenType)$/i.test(k) && fgKwKey(k)).map(fgKwKey), wardX: wdx, ward: wd ? (wd[2] ? { life: +wd[2] } : { cost: '{' + wd[1] + '}' }) : null });
         const kt = ks.map(fgKwTrig).filter(Boolean); // mots-clés déclencheurs accordés : capacités déclenchées de la créature elle-même (fire → granted)
-        if (kt.length) out.statics.push({ scope: 'fgtrig', fg: p, sc, trs: [].concat(...kt.map((l2) => parseTriggers(l2).map((o) => Object.assign(o, { kwT: true })))), p: 0, t: 0, kw: [] }); }
+        if (kt.length) out.statics.push({ scope: 'fgtrig', fg: p, sc, trs: [].concat(...kt.map((l2) => parseTriggers(l2).map((o) => Object.assign(o, { kwT: true })))), p: 0, t: 0, kw: [] });
+        // « Annihilator:X » (Ulamog, the Defiler) : le nombre est un SVar (compteurs +1/+1 de la créature),
+        // donc la capacité est accordée en déclencheur d'attaque dont l'effet lit les compteurs à la résolution.
+        if (ks.some((k) => /^Annihilator:X$/i.test(k))) out.statics.push({ scope: 'fgtrig', fg: p, sc,
+          trs: [{ ev: 'attacks', f: { self: true }, cond: 'Whenever CARDNAME attacks', eff: 'Defending player sacrifices permanents equal to the number of +1/+1 counters on CARDNAME.', text: p.Description || 'CARDNAME has annihilator X' }], p: 0, t: 0, kw: [] }); }
     }
     // Capacités accordées par une statique Forge dont la description ne correspond à aucune ligne du texte
     // (Mathas : « … for as long as that creature has a bounty counter, it has “When this creature dies …” »)
@@ -1542,6 +1546,7 @@
       else if ((m = l.match(/^Ward—Discard (\d+) cards?/i))) out.push({ k: 'ward', disc: +m[1] });
       else if ((m = l.match(/^Ward—Discard a card/i))) out.push({ k: 'ward', disc: 1 });
       else if ((m = l.match(/^Ward—Blight (\d+)/i))) out.push({ k: 'ward', blight: +m[1] }); // Auntie Ool : blight 2
+      else if ((m = l.match(/^Ward—Sacrifice (a|an|one|two|three|four|five|\d+) ([a-z]+)/i))) out.push({ k: 'ward', sac: m[2].replace(/s$/, ''), sacN: ({ a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 })[m[1].toLowerCase()] || +m[1] || 1 }); // Ulamog, the Defiler : « sacrifice two permanents »
       if (/^If a creature an opponent controls would die, instead exile it and put a hit counter on it\.?$/i.test(l)) out.push({ k: 'dieExile' }); // Ravenloft Adventurer
       if (/^only your opponents may activate this ability(?: and only as a sorcery)?\.?$/i.test(l)) out.push({ k: 'oppOnly' }); // Oft-Nabbed Goat (mesure)
       if (/^as cardname enters, choose a player\.?$/i.test(l)) out.push({ k: 'choosePlayerOnEnter' }); // Stuffy Doll
@@ -10099,6 +10104,12 @@
         }
       }],
       [new RegExp('^defending player sacrifices NW ' + PERM + '$'), (m) => { const q = it.ctxPid; if (!q || !s.players[q]) return false; addChoice(s, q, 'sacrifice', N(m[1], it), m[2], reason); }],
+      // « Annihilator:X » (Ulamog, the Defiler) : X = nombre de marqueurs +1/+1 de la créature attaquante
+      [/^defending player sacrifices permanents equal to the number of \+1\/\+1 counters on (?:cardname|this creature)\.?$/, () => {
+        const q = it.ctxPid; const so = s.cards[it.ctxId] || s.cards[it.srcId] || (src && s.cards[src.id]);
+        const n = ((so && so.counters) || {})['+1/+1'] || 0;
+        if (!q || !s.players[q] || !n) return true;
+        addChoice(s, q, 'sacrifice', n, 'permanent', reason); }],
       [new RegExp('^target (?:player|opponent) sacrifices NW ' + PERM + '$'),(m) => { const t = tPlayer(); if (!t) return false; addChoice(s, t, 'sacrifice', N(m[1], it), m[2], reason); }],
     ];
     const compiled = P.map(([re, fn]) => [new RegExp(re.source.replace(/NW/g, NW), 'i'), fn]);
@@ -11040,7 +11051,15 @@
     const ec = i.text.match(/CARDNAME enters(?: the battlefield)?( tapped)? with (a|an|one|two|three|four|five|six|X|\d+) ([+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it\.?$/im); // « a shield counter », « X charge counters », « enters tapped with five slumber counters »
     if (ec) { if (ec[1]) c.tapped = true; const ck = /^[+-]1\/[+-]1$/.test(ec[3]) ? ec[3] : String(ec[3]).trim().toLowerCase(); addCtr(s, c, ck, N(ec[2], { x: from === 'stack' ? c.castX || 0 : 0 })); }
     { const tr = i.text.match(/^Tribute (\d+)(?: \(|$)/m); if (tr && from === 'stack') { c.tributeN = +tr[1]; const opp = s.order.find((p) => p !== c.ctrl && s.players[p]); if (opp) addAsk(s, opp, `Tribute : mettre ${c.tributeN} marqueur(s) +1/+1 sur ${St().cardName(s, c)} ?`, { op: 'tribute', id: c.id, n: c.tributeN }, c.key); } } // Tribute N
-    { const km2 = String((s.db[c.key] || {}).forge || '').match(/^K:etbCounter:([A-Z0-9]+):(\d+)$/m); if (km2 && from === 'stack') addCtr(s, c, FG_CTR[km2[1]] || String(km2[1]).toLowerCase(), +km2[2]); } // « K:etbCounter:SHIELD:1 »
+    { const km2 = String((s.db[c.key] || {}).forge || '').match(/^K:etbCounter:([A-Z0-9]+):([A-Za-z0-9]+)(?::.*)?$/m);
+      if (km2 && from === 'stack') {
+        let n2 = /^\d+$/.test(km2[2]) ? +km2[2] : null;
+        if (n2 == null) { // « K:etbCounter:P1P1:Y » : Y est un SVar (Ulamog, the Defiler : plus grande valeur de mana en exil)
+          const sc2 = fgScript(s.db[c.key], info(s.db, c).name);
+          if (sc2) { try { n2 = fgAmount(s, { ctrl: c.ctrl, targets: [] }, sc2, km2[2], { me: c, src: c, lki: [] }); } catch (e) { n2 = 0; } }
+        }
+        if (n2 > 0) addCtr(s, c, FG_CTR[km2[1]] || String(km2[1]).toLowerCase(), n2);
+      } } // « K:etbCounter:SHIELD:1 »
     // Multikicker : « enters with a charge counter on it for each time it was kicked » (Everflowing Chalice)
     { const km = i.text.match(/CARDNAME enters(?: the battlefield)? with an? ([a-z+\/1-]+) counter on it for each time it was kicked/i); if (km && c.kickN && from === 'stack') addCtr(s, c, km[1], c.kickN); }
     // « Each Dragon you control enters with an additional +1/+1 counter on it » (Globe de tempête draconique)
@@ -12428,7 +12447,7 @@
       const x = s.stack[k];
       if (yes) {
         if (o.disc) { if (!s.players[ch.pid].zones.hand.length) { L(s, ch.pid, `${pn(s, ch.pid)} n'a aucune carte à défausser (ward).`, [], 'sys'); } else { addChoice(s, ch.pid, 'discard', o.disc, null, 'pour la protection (ward) de ' + St().cardName(s, ch.key)); return; } }
-        if (o.sac) { const cands = bfCards(s).filter((q) => q.ctrl === ch.pid && isType(s.db, q, o.sac)); if (cands.length) { addChoice(s, ch.pid, 'sacrifice', 1, o.sac, 'pour la protection (ward) de ' + St().cardName(s, ch.key)); return; } L(s, ch.pid, `${pn(s, ch.pid)} n'a rien à sacrifier (ward).`, [], 'sys'); }
+        if (o.sac) { const sf = /^permanents?$/i.test(o.sac) ? 'permanent' : o.sac; if (bfCards(s).some((q) => q.ctrl === ch.pid && (sf === 'permanent' || isType(s.db, q, sf)))) { addChoice(s, ch.pid, 'sacrifice', o.sacN || 1, sf, 'pour la protection (ward) de ' + St().cardName(s, ch.key)); return; } L(s, ch.pid, `${pn(s, ch.pid)} n'a rien à sacrifier (ward).`, [], 'sys'); }
         if (o.life) { loseLife(s, ch.pid, o.life); paidLife(s, ch.pid, o.life); L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.life} PV (protection de §0).`, [ch.key], 'life'); return; }
         if (o.blight) { // Ward—Blight N : N marqueurs -1/-1 sur une créature du joueur qui cible
           const cre = bfCards(s).filter((q) => q.ctrl === ch.pid && isCreature(s.db, q));
@@ -14007,7 +14026,7 @@
           if (it.kind === 'spell' && !it.firedHero) { it.firedHero = true; fire(s, 'F:SpellCastT', { pid: it.ctrl, item: it, card: s.cards[it.cardId], tids: it.targets.map((y) => y.id).filter(Boolean) }); }
           // Protection (ward) : payer, sinon le sort / la capacité est contrecarré(e)
           const tc = s.cards[x.id];          const wd = tc.ctrl !== it.ctrl && (info(s.db, tc).rmods.find((m) => m.k === 'ward') || fgWard(s, tc));
-          if (wd) { const wl = wd.life ? wd.life + ' PV' : wd.disc ? 'défausser ' + wd.disc + ' carte(s)' : wd.sac ? 'sacrifier un ' + wd.sac : wd.blight ? 'blight ' + wd.blight : wd.cost; addAsk(s, it.ctrl, `${St().cardName(s, tc)} a la protection (ward ${wl}) : accepter de ${wl} ? Sinon ${it.kind === 'spell' ? 'ton sort' : 'ta capacité'} est contrecarré(e).`, { op: 'ward', sid: it.sid, cost: wd.cost, life: wd.life, disc: wd.disc, sac: wd.sac, blight: wd.blight, id: tc.id }, tc.key); }
+          if (wd) { const wl = wd.life ? wd.life + ' PV' : wd.disc ? 'défausser ' + wd.disc + ' carte(s)' : wd.sac ? ((wd.sacN || 1) > 1 ? 'sacrifier ' + wd.sacN + ' ' + wd.sac.toLowerCase().replace(/s?$/, 's') : 'sacrifier un ' + wd.sac) : wd.blight ? 'blight ' + wd.blight : wd.cost; addAsk(s, it.ctrl, `${St().cardName(s, tc)} a la protection (ward ${wl}) : accepter de ${wl} ? Sinon ${it.kind === 'spell' ? 'ton sort' : 'ta capacité'} est contrecarré(e).`, { op: 'ward', sid: it.sid, cost: wd.cost, life: wd.life, disc: wd.disc, sac: wd.sac, sacN: wd.sacN, blight: wd.blight, id: tc.id }, tc.key); }
         }
         return true;
       }
