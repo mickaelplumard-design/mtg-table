@@ -1529,10 +1529,8 @@ button.armed { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
 /* Téléphone en paysage : le bloc des 5 boutons (… « Suivant ») prend exactement la hauteur des cartes
    de la main — chaque bouton devient haut comme une carte, « Suivant » occupe toute la largeur du bas.
    (Pas de media query sur la largeur : en partie le viewport est élargi à ~1390 px par fitPhone.) */
-@media (max-height: 520px) {
-  html.touch #handBar { align-items: stretch; }
-  html.touch #handBar .tools { align-self: stretch; grid-auto-rows: 1fr; }
-}
+html.petitecran #handBar { align-items: stretch; }
+html.petitecran #handBar .tools { align-self: stretch; grid-auto-rows: 1fr; }
 @media (max-width: 719px) {
   html.touch #handCards { touch-action: pan-x; }
 html.touch #handBar { flex-direction: column; align-items: stretch; gap: 2px; --cw: 50px; padding: 2px 2px 4px; }

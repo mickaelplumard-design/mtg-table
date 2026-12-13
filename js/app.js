@@ -128,6 +128,9 @@
   // (le navigateur réduit tout à l'écran) pour qu'elle fasse ~560 px de haut ; en portrait, on demande de tourner l'appareil.
   // Pincer à deux doigts zoome la page (le plateau) comme d'habitude.
   const PHONE = matchMedia('(pointer: coarse)').matches;
+  // Petit écran physique (téléphone) : `screen` donne la taille réelle, alors qu'en partie le viewport
+  // est élargi à ~1390 px par fitPhone — les media queries de largeur/hauteur y sont donc inutilisables.
+  document.documentElement.classList.toggle('petitecran', Math.min(screen.width || 9999, screen.height || 9999) <= 640);
   document.documentElement.classList.toggle('touch', PHONE); // tactile : pas de sélection de texte à l'appui long
   const landQ = matchMedia('(orientation: landscape)');
   // Android : plein écran + paysage verrouillé au premier toucher en partie (impossible sur iPhone : message « tourne »)
