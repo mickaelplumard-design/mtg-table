@@ -13164,6 +13164,35 @@ t('Marvin, Murderous Mimic : gagne les capacités activées de tes autres créat
   return true;
 });
 
+// 740. Thunderclap Drake : « {2}{U}, Sacrifice this creature: When you next cast an instant or sorcery spell this
+// turn, copy it for each time you've cast your commander from the command zone this game. »
+t('Thunderclap Drake : copie le prochain éclair une fois par lancement du commandant', () => {
+  const essai = (casts) => {
+    const s = H.game(db);
+    const dr = H.add(s, 'A', k('Thunderclap Drake'), 'battlefield');
+    const cmd = H.add(s, 'A', k('Grizzly Bears'), 'command'); s.cards[cmd].isCmd = true; s.cards[cmd].casts = casts;
+    for (const l of ['Island', 'Island', 'Island']) { const id = H.add(s, 'A', k(l), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id }); }
+    const idx = MT.Rules.info(s.db, s.cards[dr]).acts.findIndex((a) => a.fgx);
+    if (idx < 0) throw new Error('capacité absente : ' + JSON.stringify(MT.Rules.info(s.db, s.cards[dr]).acts.map((a) => a.effect)));
+    H.act(s, 'A', { type: 'activate', id: dr, idx });
+    if (H.zone(s, dr) !== 'graveyard') throw new Error('le drake n’a pas été sacrifié (zone : ' + H.zone(s, dr) + ')');
+    H.resolve(s); // la capacité se résout d'abord : elle pose le déclencheur différé « au prochain sort »
+    const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    const mt = H.add(s, 'A', k('Mountain'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: mt });
+    H.act(s, 'A', { type: 'cast', id: bolt });
+    const it = s.stack.find((x) => x.kind === 'spell');
+    if (!it) throw new Error('l’éclair n’est pas allé sur la pile');
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+    const y = H.yes; H.yes = false; // « choisir de nouvelles cibles pour la copie ? » : non, les copies gardent la cible
+    H.resolve(s); H.yes = y;
+    return s.players.B.life;
+  };
+  const avec = essai(2), sans = essai(0);
+  if (avec !== 11) return 'B à ' + avec + ' PV avec 2 lancements du commandant (11 attendus : 1 éclair + 2 copies de 3 blessures)';
+  if (sans !== 17) return 'B à ' + sans + ' PV sans lancement du commandant (17 attendus : l’éclair seul, aucune copie)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 

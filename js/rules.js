@@ -2915,9 +2915,13 @@
   // Copie d'un sort ou d'une capacité activée sur la pile (mêmes cibles, modifiables avec « Changer les cibles ») ; une copie n'a pas de carte.
   function copySpell(s, pid, src, n) {
     if (!src || (src.kind !== 'spell' && src.kind !== 'ability')) return [];
-    n = (n || 1) + fgRepls(s, 'copy').filter(([o]) => o.ctrl === pid).length; // Twinning Staff
+    // Thunderclap Drake : « copy it for each time you've cast your commander » — zéro lancement = ZÉRO copie
+    // (un compte absent vaut 1 ; seul un compte calculé à 0 n'copie rien).
+    if (n == null) n = 1;
+    if (!(n > 0)) return [];
+    n = n + fgRepls(s, 'copy').filter(([o]) => o.ctrl === pid).length; // Twinning Staff
     const out = [];
-    for (let k = 0; k < (n || 1); k++) {
+    for (let k = 0; k < n; k++) {
       if (src.kind === 'ability') { // copie d'une capacité : même texte, mêmes cibles, contrôlée par celui qui copie
         const tg0 = (src.targets || []).map((t) => Object.assign({}, t));
         out.push(pushItem(s, Object.assign({}, src, { sid: undefined, ctrl: pid, trig: false, copy: true, from: 'copy',
@@ -2929,7 +2933,7 @@
       if (s.cards[src.cardId]) fire(s, 'F:SpellCopy', { pid, item: cp, card: s.cards[src.cardId] });
       out.push(cp);
     }
-    L(s, pid, `${pn(s, pid)} copie ${src.kind === 'ability' ? 'la capacité' : '§0'}${(n || 1) > 1 ? ' ' + n + ' fois' : ''}${src.nT ? ' (cibles modifiables)' : ''}.`, [src.key]);
+    L(s, pid, `${pn(s, pid)} copie ${src.kind === 'ability' ? 'la capacité' : '§0'}${n > 1 ? ' ' + n + ' fois' : ''}${src.nT ? ' (cibles modifiables)' : ''}.`, [src.key]);
     return out;
   }
   function pushItem(s, item) {
@@ -4798,6 +4802,7 @@
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$CreaturesAttackedThisTurn (.+)$/); if (m) return fgKnown(m[1]); } // Neyali : « during any turn you attacked with a token »
     if (base === 'Count$AttackersDeclared') return true; // Minas Tirith : « if you attacked with two or more creatures this turn »
+    if (base === 'Count$TotalCommanderCastFromCommandZone') return true; // Thunderclap Drake, Fury Storm : « for each time you've cast your commander »
     if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisTurn') return true; // Rose : « for each opponent you attacked »
     { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
     { const m = base.match(/^TriggeredCard\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Guardian Project
@@ -4864,6 +4869,9 @@
     else if (base === 'Count$LifeYouGainedThisTurn') n = pst(s, you).gained || 0; // PV gagnés ce tour (Ocelot Pride)
     else if (base === 'Count$LifeYouLostThisTurn') n = pst(s, you).lost || 0;
     else if (base === 'Count$AttackersDeclared') n = atkDeclared(s, you); // Minas Tirith : nombre de créatures avec lesquelles tu as attaqué ce tour-ci
+    // « copy it for each time you've cast your commander from the command zone this game » (Thunderclap Drake, Fury Storm) :
+    // c.casts est posé à chaque lancement depuis la zone de commandement (castCheck/cast) et reste sur l'instance de carte.
+    else if (base === 'Count$TotalCommanderCastFromCommandZone') n = Object.keys(s.cards).reduce((a, id) => { const c = s.cards[id]; return a + (c && c.isCmd && !c.token && c.owner === you ? (c.casts || 0) : 0); }, 0);
     else if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisTurn') n = oppAttacked(s, you); // Rose : « for each opponent you attacked »
     else if ((mm = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/))) { const w = it.optPaid ? mm[1] : mm[2]; n = /^\d+$/.test(w) ? +w : fgAmount(s, it, sc, w, ctx); }
     else if (base === 'Revealed$CardPower') n = it.optPow || 0;
@@ -5289,9 +5297,10 @@
     // Différences de formulation entre Oracle et scripts Forge (vérifiées à la main)
     A = A.replace(/that could be attached to [a-z ]+? from/g, 'from')      // Mantle : rappel de légalité de l'aura
       .replace(/\bwhere is the number\b/g, 'where x is the number')       // Sunfall : « where is » (coquille Forge)
+      .replace(/\byou next cast an? /g, 'you cast your next ')               // Thunderclap Drake : « when you next cast an instant … » / « when you cast your next instant … »
       .replace(/choose one\s*[—-]?\s*/g, 'ability');                      // Jin Sakai : « choose one — » vs ABILITY
     // « can't attack Jaces you control » : le texte Oracle lu a « CARDNAMEs » à la place du nom au pluriel
-    return items.filter((x) => { const n = choice(fgNorm(x)).replace(/choose one\s*[—-]?\s*/g, 'ability'); if (A.includes(n)) return false;
+    return items.filter((x) => { const n = choice(fgNorm(x)).replace(/\byou next cast an? /g, 'you cast your next ').replace(/choose one\s*[—-]?\s*/g, 'ability'); if (A.includes(n)) return false;
       // « … , where X is … » : Forge met souvent cette explication dans un SVar (Galadhrim Ambush) — la phrase est comprise
       const n2 = n.replace(/,?\s*where x is .+$/, '').trim(); return !(n2 && n2 !== n && A.includes(n2));
     });
