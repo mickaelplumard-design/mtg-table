@@ -857,7 +857,7 @@
       const tyOk = (p) => p.Mode === 'Continuous' && (p.AddType || p.RemoveType || p.RemoveAllAbilities || p.RemoveCardTypes || p.SetColor) && /^(All|Battlefield)?$/.test(p.AffectedZone || '') && only(p, ['Mode', 'Affected', 'AffectedZone', 'AddType', 'RemoveType', 'RemoveLandTypes', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveAllAbilities', 'SetColor', 'SetPower', 'SetToughness', 'AddKeyword', 'AddPower', 'AddToughness', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'EffectZone', 'Condition']) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
         && safe(p.Affected || 'Card.Self') && amtOk(p.AddPower) && amtOk(p.AddToughness) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare) && cmp2(p.PresentCompare) && safe(p.IsPresent) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
         && String(p.AddType || '').split(' & ').every((x) => !x.trim() || x.trim() === 'ChosenType' || /^[A-Z][a-z]+$/.test(x.trim())) && (!p.RemoveType || /^(Creature|Artifact|Enchantment)$/.test(p.RemoveType))
-        && /^(True)?$/.test(p.RemoveCardTypes || '') && /^(True)?$/.test(p.RemoveCreatureTypes || '') && /^(True)?$/.test(p.RemoveAllAbilities || '') && /^(\d+)?$/.test(p.SetPower || '') && /^(\d+)?$/.test(p.SetToughness || '')
+        && /^(True)?$/.test(p.RemoveCardTypes || '') && /^(True)?$/.test(p.RemoveCreatureTypes || '') && /^(True)?$/.test(p.RemoveAllAbilities || '') && (/^(\d+)?$/.test(p.SetPower || '') || fgAmountOk(sc, p.SetPower)) && (/^(\d+)?$/.test(p.SetToughness || '') || fgAmountOk(sc, p.SetToughness))
         && /^((White|Blue|Black|Red|Green|Colorless|All)( & |,)?)*$/.test(p.SetColor || '') && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim())));
       // « ~'s power and toughness are each equal to … » (CDA) / « Equipped creature has base power and toughness 7/7 »
       const cda = (p) => p.Mode === 'Continuous' && (p.SetPower || p.SetToughness) && only(p, ['Mode', 'Affected', 'CharacteristicDefining', 'SetPower', 'SetToughness', 'Description', 'EffectZone'])
@@ -13149,7 +13149,9 @@
         if (p.RemoveType) rm = p.RemoveType; if (p.RemoveLandTypes === 'True') rmLand = true;
         if (p.RemoveCardTypes === 'True') rmCard = true; if (p.RemoveCreatureTypes === 'True') rmCre = true; if (p.RemoveAllAbilities === 'True') noAb = true;
         if (p.SetColor) col = String(p.SetColor).split(/ & |,/).map((x) => /^all$/i.test(x.trim()) ? 'WUBRG' : FG_COL[x.trim().toLowerCase()]).filter(Boolean).join('');
-        if (p.SetPower != null) sp = +p.SetPower; if (p.SetToughness != null) st2 = +p.SetToughness; if (p.AddKeyword) for (const k of String(p.AddKeyword).split(' & ')) kw.push(k.trim());
+        if (p.SetPower != null) sp = /^\d+$/.test(p.SetPower) ? +p.SetPower : fgAmount(s, { ctrl: o.ctrl }, st.sc, p.SetPower, { me: c, src: o, lki: [] });
+        if (p.SetToughness != null) st2 = /^\d+$/.test(p.SetToughness) ? +p.SetToughness : fgAmount(s, { ctrl: o.ctrl }, st.sc, p.SetToughness, { me: c, src: o, lki: [] });
+        if (p.AddKeyword) for (const k of String(p.AddKeyword).split(' & ')) kw.push(k.trim());
       }
       const m = add.length || rm || rmLand || rmCard || rmCre || noAb || col != null || sp != null || st2 != null || kw.length ? { add: add.join(','), rm, rmLand, rmCard, rmCre, noAb, col, p: sp, t: st2, kw } : null;
       if (JSON.stringify(m) !== JSON.stringify(c.tyMod || null)) { c.tyMod = m; ch = true; }

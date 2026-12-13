@@ -12731,6 +12731,38 @@ t('ChangeZone ciblé depuis le cimetière : la carte arrive engagée et attaquan
   return (s.delayed || []).some((d) => d.end && d.id === el && d.to === 'graveyard') ? true : 'le sacrifice de fin de tour n’est pas programmé';
 });
 
+// 720. Statique Forge « SetPower/SetToughness $ AffectedX » (Starfield of Nyx) : les enchantements
+// non-Aura deviennent des créatures dont la force/endurance de base = valeur de mana.
+t('Starfield of Nyx : cinq enchantements deviennent des créatures, force/endurance = valeur de mana', () => {
+  const s = H.game(db);
+  const sf = H.add(s, 'A', k('Starfield of Nyx'), 'battlefield');
+  const gr = H.add(s, 'A', k('Growing Ranks'), 'battlefield');   // cmc 4
+  H.add(s, 'A', k('Mana Flare'), 'battlefield');                 // cmc 3
+  H.add(s, 'A', k('Assault Formation'), 'battlefield');          // cmc 2
+  const aura = H.add(s, 'A', k('Guilty Conscience'), 'battlefield'); // Aura : jamais animée
+  MT.Rules.sba(s);
+  if (!MT.Rules.isType(s, s.cards[gr], 'Creature')) return 'Growing Ranks n’est pas devenue une créature (5 enchantements)';
+  const p = MT.Rules.pt(s, s.cards[gr]);
+  if (p.p !== 4 || p.t !== 4) return 'force/endurance ' + p.p + '/' + p.t + ' (4/4 attendu, valeur de mana)';
+  if (MT.Rules.isType(s, s.cards[aura], 'Creature')) return 'l’Aura Guilty Conscience est devenue une créature';
+  return MT.Rules.isType(s, s.cards[sf], 'Creature') ? 'Starfield lui-même est devenu une créature (« other »)' : true;
+});
+
+// 721. Starfield of Nyx : sous le seuil de cinq enchantements, rien n’est animé (et la statique se retire)
+t('Starfield of Nyx : quatre enchantements au total → aucune animation', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Starfield of Nyx'), 'battlefield');
+  const gr = H.add(s, 'A', k('Growing Ranks'), 'battlefield');
+  H.add(s, 'A', k('Mana Flare'), 'battlefield');
+  H.add(s, 'A', k('Assault Formation'), 'battlefield');
+  MT.Rules.sba(s);
+  if (MT.Rules.isType(s, s.cards[gr], 'Creature')) return 'animé à tort avec 4 enchantements';
+  // un cinquième enchantement fait basculer la condition
+  H.add(s, 'A', k("Soulcatchers' Aerie"), 'battlefield');
+  MT.Rules.sba(s);
+  return MT.Rules.isType(s, s.cards[gr], 'Creature') ? true : 'toujours pas animé au cinquième enchantement';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 
