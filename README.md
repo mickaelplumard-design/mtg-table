@@ -18,13 +18,23 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 997 cartes automatisées sur 34 480** (84 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 051 cartes automatisées sur 34 480** (84 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 089 cartes automatisées sur 11 368** soit **88,8 %**, et **96,8 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 272 cartes bloquées, 7 sans fiche.
+  **10 100 cartes automatisées sur 11 368** soit **88,9 %**, et **96,8 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 261 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Rite of the Raging Storm** (8 decks, et toute la famille « ne peuvent pas **t'**attaquer » en profite :
+  **Sandwurm Convergence**, **Blazing Archon**, **Varchild, Betrayer of Kjeldor**, **Combat Calligrapher**…) :
+  « les créatures nommées Lightning Rager ne peuvent pas vous attaquer, vous ni les planeswalkers que vous
+  contrôlez. » Deux manques se cumulaient : le filtre Forge `Creature.namedLightning Rager` (nom écrit dans le
+  filtre) n'était pas compris, et une statique `CantAttack` portant `Target$ You,Planeswalker.YouCtrl` était
+  refusée faute de paramètre connu — ou, une fois acceptée, aurait bloqué l'attaque **contre tout le monde**.
+  Désormais le nom est comparé aux noms imprimé/français de la carte, et `Target$` est lu comme une restriction de
+  **direction** : vérifiée à la déclaration d'attaque, joueur ou planeswalker, sans toucher aux autres cibles
+  (testé : le Lightning Rager ne peut pas attaquer le contrôleur du Rite, une autre créature le peut). 11 cartes
+  de decks et 54 du corpus de plus, 0 perte.
 - **Brudiclad, Telchor Engineer** (8 decks, et **Sakashima's Will** en profite) : « au début du combat à votre tour,
   créez un jeton Myr 2/1 ; puis vous pouvez choisir un jeton que vous contrôlez : chaque autre jeton que vous
   contrôlez devient une copie de celui-ci. » Le nœud Forge `DB$ Clone | Choices$ … | CloneTarget$ Valid … |
