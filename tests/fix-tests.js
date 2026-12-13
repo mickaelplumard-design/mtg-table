@@ -13494,5 +13494,26 @@ t('Battle Angels of Tyr : pioche / trésor / 3 PV, une condition à la fois', ()
   return true;
 });
 
+// Biomancer's Familiar : la créature ciblée s'adapte ce tour comme si elle n'avait aucun marqueur +1/+1
+t("Biomancer's Familiar : adaptation malgré les marqueurs, une seule fois dans le tour", () => {
+  const s = H.game(db);
+  const fam = H.add(s, 'A', k("Biomancer's Familiar"), 'battlefield');
+  const wit = H.add(s, 'A', k('Evolution Witness'), 'battlefield');
+  s.cards[wit].counters = { '+1/+1': 2 };
+  H.act(s, 'A', { type: 'activate', id: fam, idx: 0 });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || !it.needT) return 'la capacité ne demande pas de cible';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: wit }] });
+  if (!(it.targets || []).length) return 'cible refusée';
+  H.resolve(s);
+  if (s.cards[wit].adaptFree == null) return 'aucun drapeau posé sur la cible';
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[wit].key, text: 'Adapt 2.' }, 'Adapt 2.', s.cards[wit]);
+  const c1 = (s.cards[wit].counters || {})['+1/+1'] || 0;
+  if (c1 !== 4) return 'après adaptation : ' + c1 + ' marqueur(s) (4 attendus : 2 + Adapt 2)';
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[wit].key, text: 'Adapt 2.' }, 'Adapt 2.', s.cards[wit]);
+  const c2 = (s.cards[wit].counters || {})['+1/+1'] || 0;
+  return c2 === 4 ? true : '2e adaptation sans drapeau : ' + c2 + ' marqueur(s) (4 attendus, sans effet)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

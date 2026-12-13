@@ -7724,7 +7724,19 @@
         for (const c of list) { c.phased = true; if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; } }
         L(s, ctrl, `${list.length} permanent(s) de ${pn(s, ctrl)} sont hors phase jusqu'à son prochain tour.`, [], 'sys');
       }],
-      [/^adapt NW$/, (m) => { const c = self(); if (!c) return false; if (((c.counters || {})['+1/+1'] || 0) > 0) { L(s, ctrl, `§0 a déjà un marqueur +1/+1 : adaptation sans effet.`, [c.key]); return; } addCtr(s, c, '+1/+1', N(m[1], it)); L(s, ctrl, `§0 s'adapte (${N(m[1], it)} marqueur(s) +1/+1).`, [c.key]); }],
+      // Biomancer's Familiar : « la prochaine fois que la créature ciblée s'adapte ce tour, elle s'adapte
+      // comme si elle n'avait aucun marqueur +1/+1 » — drapeau ponctuel lu par le motif « adapt NW ».
+      [/^the next time target creature adapts this turn, it adapts as though it had no [+]1\/[+]1 counters on it$/, () => {
+        const tg = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).find((x) => x && zoneOf(s, x.id) === 'battlefield');
+        if (!tg) return false;
+        tg.adaptFree = (s.turn && s.turn.n) || 1;
+        L(s, ctrl, `§0 s'adaptera ce tour comme s'il n'avait aucun marqueur +1/+1.`, [tg.key]);
+      }],
+      [/^adapt NW$/, (m) => { const c = self(); if (!c) return false;
+        const free = !!c.adaptFree && !!s.turn && c.adaptFree === s.turn.n; // Biomancer's Familiar (une seule fois, ce tour)
+        if (!free && ((c.counters || {})['+1/+1'] || 0) > 0) { L(s, ctrl, `§0 a déjà un marqueur +1/+1 : adaptation sans effet.`, [c.key]); return; }
+        if (free) delete c.adaptFree;
+        addCtr(s, c, '+1/+1', N(m[1], it)); L(s, ctrl, `§0 s'adapte${free ? " comme s'il n'avait aucun marqueur +1/+1" : ''} (${N(m[1], it)} marqueur(s) +1/+1).`, [c.key]); }],
       // Amasser : armée existante, sinon jeton 0/0 Armée, puis N marqueurs +1/+1
       [/^amass ([A-Za-z]+) NW$/, (m) => {
         if (it.dry) return;
