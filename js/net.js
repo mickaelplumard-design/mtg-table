@@ -356,7 +356,9 @@
       },
       get viewPid() { return viewPid; },
       shareDecks(list) { for (const [, c] of conns) if (c.conn.open) sendDecks(c.conn, list); },
-      close() { closed = true; clearInterval(annEvery); clearTimeout(annTimer); announce({ code, closed: true }); try { peer.destroy(); } catch (e) { /* ignore */ } },
+      // keep = on s'en va pendant une partie : la salle reste reprenable (aucune annonce de fermeture,
+      // sauvegarde intacte). Sans ça, quitter une partie la rendait introuvable et impossible à reprendre.
+      close(keep) { closed = true; clearInterval(annEvery); clearTimeout(annTimer); if (!keep) announce({ code, closed: true }); try { peer.destroy(); } catch (e) { /* ignore */ } },
       forget() { forgotten = true; forgetSave(code); },
     };
   }

@@ -417,12 +417,13 @@
   homeTab(qs.get('join') ? 'join' : 'create');
 
   // Choix de la couleur dès l'écran du pseudo (elle colore aussi cette page)
-  // Palette demandée par Mickaël, dans cet ordre : marron foncé, orange, beige, jaune, turquoise,
-  // bleu, violet, lavande, rose, taupe, gris, blanc. Les 4 teintes en plus servent aux sièges du salon.
-  const HOME_ROW = ['#A0522D', '#FF8000', '#E8D5A9', '#FFD700', '#00C8B4', '#2F6BFF',
-    '#7F00FF', '#B39DFF', '#FF69B4', '#8B7D6B', '#E5484D', '#7DD3FC'];
-  const HOME_COLORS = ['#A0522D', '#FF8000', '#E8D5A9', '#FFD700', '#9a9a5f', '#00C8B4', '#2F6BFF', '#5f8fb0',
-    '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#8B7D6B', '#E5484D', '#7DD3FC'];
+  // Palette rangée par teinte (du marron à l'orange, puis le beige et le jaune, les bleus-verts, les
+  // bleus, les violets, le rose et le rouge). Le blanc et le gris ne ressortaient pas sur le fond sombre :
+  // remplacés par un rouge et un bleu ciel. Les 4 teintes en plus servent aux sièges du salon.
+  const HOME_ROW = ['#A0522D', '#FF8000', '#8B7D6B', '#E8D5A9', '#FFD700', '#00C8B4',
+    '#7DD3FC', '#2F6BFF', '#B39DFF', '#7F00FF', '#FF69B4', '#E5484D'];
+  const HOME_COLORS = ['#A0522D', '#FF8000', '#8B7D6B', '#E8D5A9', '#FFD700', '#9a9a5f', '#00C8B4', '#7DD3FC',
+    '#5f8fb0', '#2F6BFF', '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#E5484D'];
   let pendingColor = ''; // couleur choisie avant d'avoir écrit le pseudo
   function refreshHomeColors() {
     const box = $('#homeColors'); if (!box) return;
@@ -512,12 +513,13 @@
             const g = MT.Net.savedHost(lr.code);
             const enJeu = !!(g && g.state && g.state.phase === 'game');
             // On respecte l'écran mémorisé : « room » rouvre la salle (le salon) et non la table
-            const reprendre = g && g.state && (memoire ? (memoire.ecran === 'game' || memoire.ecran === 'room') : enJeu);
-            if (reprendre) { startHost(g.code, g.state); return; }
+            // Après une mise à jour, un F5 ou un Alt+F4 : on revient dans le SALON (salle d'attente), jamais
+            // directement à la table — la partie se reprend d'un clic sur « Reprendre ».
+            void g; void enJeu; void memoire;
           } catch (e) { /* on retombe sur le salon */ }
         } else if (lr.role === 'guest') {
-          // L'invité se rebranche sur la salle : son siège lui est rendu par son pseudo
-          try { joinRoom(lr.code, false); return; } catch (e) { /* on retombe sur le salon */ }
+          // L'invité aussi revient au salon : « Rejoindre » rend son siège, sans retomber sur la table
+          // au milieu d'une partie (c'était le cas après un Alt+F4 ou une mise à jour).
         }
       }
       try { enterRoomScreen(); } catch (e) { sessionStorage.setItem('mt.backToRoom', '1'); }
@@ -1376,8 +1378,8 @@
   let lastRoomCode = '';
   const colorTries = {};
   // Palette du sélecteur de couleur : sert aussi à colorer un pseudo absent de la salle
-  const NAME_COLORS = ['#A0522D', '#FF8000', '#E8D5A9', '#FFD700', '#9a9a5f', '#00C8B4', '#2F6BFF', '#5f8fb0',
-    '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#8B7D6B', '#E5484D', '#7DD3FC'];
+  const NAME_COLORS = ['#A0522D', '#FF8000', '#8B7D6B', '#E8D5A9', '#FFD700', '#9a9a5f', '#00C8B4', '#7DD3FC',
+    '#5f8fb0', '#2F6BFF', '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#E5484D'];
   function nameColor(name) {
     const inRoom = playerColor(name); if (inRoom) return inRoom;
     const memo = colorMemo(name); if (memo) return memo;
@@ -1977,7 +1979,10 @@
   function leave(confirmed) {
     if (confirmed === false) return; // le bouton passe true après confirmation ; les autres appels quittent directement
     try { clearInterval(roomsTimer); } catch (e) { /* ignore */ }
-    try { if (net && net.close) net.close(); } catch (e) { /* la sortie ne doit jamais être bloquée */ }
+    // Partie en cours : on part sans fermer la salle ni jeter la sauvegarde (on pourra la reprendre).
+    // Un simple salon, lui, se referme : c'était une salle vide laissée ouverte.
+    const enPartie = (() => { try { return !!(V && V.phase === 'game'); } catch (e) { return false; } })();
+    try { if (net && net.close) net.close(enPartie); } catch (e) { /* la sortie ne doit jamais être bloquée */ }
     net = null; V = null;
     try { sessionStorage.removeItem('mt.joined'); } catch (e) { /* ignore */ }
     goHome(); // remplace l'entrée : on revient à l'accueil, sans code de salle dans l'URL
