@@ -18,11 +18,17 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 764 cartes automatisées sur 34 480** (83,4 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 765 cartes automatisées sur 34 480** (83,4 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 984 cartes automatisées sur 11 368** soit **87,9 %**, et **96,2 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 377 cartes bloquées, 7 sans fiche.
+  **9 985 cartes automatisées sur 11 368** soit **87,9 %**, et **96,2 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 376 cartes bloquées, 7 sans fiche.
+- **Ulamog, the Defiler** : « quand tu lances ce sort, un adversaire ciblé exile la moitié supérieure de sa
+  bibliothèque, arrondie au supérieur » (`DB$ Dig` avec `DigNum$ TargetedPlayer$CardsInLibrary/HalfUp`), il arrive
+  avec autant de marqueurs +1/+1 que la **plus grande valeur de mana en exil** (`K:etbCounter` accepte désormais un
+  SVar), son **annihilateur X** vaut ses marqueurs (`AddKeyword$ Annihilator:X` lu comme déclencheur d'attaque :
+  le défenseur sacrifie X permanents) et sa **protection (ward) se paie en sacrifiant deux permanents**
+  (`Ward—Sacrifice two permanents`).
 - **« destroy up to three target noncreature permanents »** (Terastodon) : la fenêtre de cibles propose désormais
   **trois** cibles et non une seule — le compteur de cibles lit la formule « up to N target » (trois, six, etc.),
   et chaque cible reste filtrée par la phrase (« noncreature » écarte les créatures). La phrase suivante,
