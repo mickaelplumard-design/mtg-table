@@ -431,8 +431,9 @@
   // remplacés par un rouge et un bleu ciel. Les 4 teintes en plus servent aux sièges du salon.
   const HOME_ROW = ['#A0522D', '#FF8000', '#8B7D6B', '#E8D5A9', '#FFD700', '#00C8B4',
     '#7DD3FC', '#2F6BFF', '#B39DFF', '#7F00FF', '#FF69B4', '#E5484D'];
-  const HOME_COLORS = ['#A0522D', '#FF8000', '#8B7D6B', '#E8D5A9', '#FFD700', '#9a9a5f', '#00C8B4', '#7DD3FC',
-    '#5f8fb0', '#2F6BFF', '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#E5484D'];
+  // Même ordre que le nuancier du moteur : les teintes franches d'abord (voir COLORS dans state.js).
+  const HOME_COLORS = ['#FF8000', '#2F6BFF', '#E5484D', '#00C8B4', '#B39DFF', '#FFD700', '#FF69B4', '#7F00FF',
+    '#7DD3FC', '#5f8fb0', '#8a5a8f', '#A0522D', '#9a9a5f', '#d0b0d8', '#8B7D6B', '#E8D5A9'];
   let pendingColor = ''; // couleur choisie avant d'avoir écrit le pseudo
   function refreshHomeColors() {
     const box = $('#homeColors'); if (!box) return;
