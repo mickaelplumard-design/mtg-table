@@ -2426,7 +2426,10 @@
     const attMax = Math.max(0, ...Object.values(nAtt));
     let cw = parseFloat(getComputedStyle(el).getPropertyValue('--cw')) || 84;
     // 1) hauteur : n rangées + la cascade d'équipements au-dessus de la première
-    cw = Math.min(cw, (H - (visRows.length - 1) * GAP - 2 * M) / (visRows.length * CARD_AR + 0.16 * attMax));
+    // Chaque rangée réserve au-dessus d'elle la place de la cascade d'équipements de ses cartes.
+    const rowAtt = visRows.map((r) => Math.max(0, ...r.map((id) => nAtt[id] || 0)));
+    const sumAtt = rowAtt.reduce((a, b) => a + b, 0);
+    cw = Math.min(cw, (H - (visRows.length - 1) * GAP - 2 * M) / (visRows.length * CARD_AR + 0.16 * sumAtt));
     // 2) largeur : la rangée la plus chargée décide
     for (const r of visRows) {
       const f = r.reduce((s, id) => s + slotOf(id), 0);
@@ -2434,19 +2437,20 @@
     }
     cw = Math.max(MINCW, Math.floor(cw));
     const rowH = cw * CARD_AR;
-    const reserve = attMax * 0.16 * cw;
-    const totalH = visRows.length * rowH + (visRows.length - 1) * GAP;
-    const y0 = Math.max(reserve, reserve + (H - reserve - totalH) / 2);
+    const stepAtt = 0.16 * cw;
+    const totalH = visRows.length * rowH + sumAtt * stepAtt + (visRows.length - 1) * GAP;
+    let yTop = Math.max(0, (H - totalH) / 2);
     const pos = {};
     visRows.forEach((r, i) => {
       const rowW = r.reduce((s, id) => s + slotOf(id) * cw, 0) + (r.length - 1) * GAP;
       let x = (W - rowW) / 2;
-      const top = y0 + i * (rowH + GAP);
+      const top = yTop + rowAtt[i] * stepAtt;   // la place de la cascade est au-dessus de la rangée
       for (const id of r) {
         const sl = slotOf(id) * cw;
         pos[id] = { x: x + (sl - cw) / 2, y: top };   // la carte tournée est centrée dans sa case
         x += sl + GAP;
       }
+      yTop = top + rowH + GAP;
     });
     const kk = {};
     ids.filter(isAtt).sort((a, b) => (V.cards[a].attZ || 0) - (V.cards[b].attZ || 0)).forEach((id) => {
