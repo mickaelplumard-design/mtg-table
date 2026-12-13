@@ -12799,6 +12799,45 @@ t('Sans Aven Mindcensor, la recherche porte sur toute la bibliothèque', () => {
   return s.players.B.zones.battlefield.includes(pl) ? true : 'la 5ᵉ carte n’a pas pu être cherchée sans limite';
 });
 
+// 724. Chandra's Incinerator : coût réduit des blessures NON-combat infligées aux adversaires ce tour
+t("Chandra's Incinerator : {X} de réduction = blessures non-combat reçues par les adversaires ce tour", () => {
+  const s = H.game(db);
+  const inc = H.add(s, 'A', k("Chandra's Incinerator"), 'hand');
+  const src = H.add(s, 'A', k('Mountain'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[src], 'A', { pid: 'B' }, 3, false);
+  const c1 = MT.Rules.castCheck(s, 'A', inc, { force: true });
+  if (c1.adj !== -3) return 'réduction = ' + c1.adj + ' (attendu −3)';
+  // les blessures de COMBAT ne comptent pas
+  const s2 = H.game(db);
+  const inc2 = H.add(s2, 'A', k("Chandra's Incinerator"), 'hand');
+  const src2 = H.add(s2, 'A', k('Mountain'), 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[src2], 'A', { pid: 'B' }, 4, true);
+  const c2 = MT.Rules.castCheck(s2, 'A', inc2, { force: true });
+  if (c2.adj) return 'blessures de combat prises en compte (' + c2.adj + ')';
+  return true;
+});
+
+// 725. Chandra's Incinerator : le déclencheur ne propose que les créatures du joueur blessé
+t("Chandra's Incinerator : cible chez l'adversaire blessé seulement, puis blessures égales", () => {
+  const s = H.game(db);
+  const inc = H.add(s, 'A', k("Chandra's Incinerator"), 'battlefield');
+  const src = H.add(s, 'A', k('Mountain'), 'battlefield');
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[src], 'A', { pid: 'B' }, 3, false);
+  const it = (s.stack || []).find((x) => x.srcId === inc && x.trig);
+  if (!it) return 'aucun déclencheur posé sur la pile';
+  const cd = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.id);
+  if (cd.includes(mine)) return 'une créature du joueur qui inflige est proposée (« that player controls »)';
+  if (!cd.includes(theirs)) return 'la créature du joueur blessé n’est pas proposée';
+  // cible illégale refusée : la créature du joueur A
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: mine }] });
+  if ((it.targets || []).length) return 'cible hors du joueur blessé acceptée : ' + JSON.stringify(it.targets);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: theirs }] });
+  H.resolve(s);
+  return H.zone(s, theirs) === 'graveyard' ? true : 'la créature blessée (3 blessures sur 2/2) est restée : ' + H.zone(s, theirs);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 
