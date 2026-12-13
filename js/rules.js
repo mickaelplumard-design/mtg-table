@@ -4800,7 +4800,7 @@
   function fgChainOk(sc, ref) { return !fgWhy(sc, ref); }
   // Raison du refus (texte court) ou null si toute la chaîne est comprise
   // Effet Forge (DB$ Effect) : statiques temporaires traduites vers les mécanismes du site
-  const FG_EDUR = { '': 'turn', EndOfTurn: 'turn', UntilEndOfTurn: 'turn', Permanent: null, UntilTheEndOfYourNextTurn: 'next', UntilYourNextTurn: 'yourTurn', UntilYourNextEndStep: 'endStep' };
+  const FG_EDUR = { '': 'turn', EndOfTurn: 'turn', UntilEndOfTurn: 'turn', Permanent: null, UntilTheEndOfYourNextTurn: 'next', UntilYourNextTurn: 'yourTurn', UntilYourNextEndStep: 'endStep', UntilHostLeavesPlayOrEOT: 'turn' };
   let FG_EFF_D = 0;
   // Paramètres de déclencheur d'un nœud DelayedTrigger
   const fgDelT = (p) => { const o = {}; for (const k of Object.keys(p)) if (FG_PARAMS.has(k) && k !== 'TriggerDescription') o[k] = p[k]; o.TriggerDescription = p.TriggerDescription || p.SpellDescription || ''; return o; };
@@ -4848,6 +4848,10 @@
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'Description'])) out.push({ k: 'gyPlay', st }); // Yawgmoth's Will (Walk-In Closet), Chainer
       // « EFFECTSOURCE can't be blocked this turn » : durée implicite quand l'effet est exilé au départ du champ (Jin Sakai)
       else if (st.Mode === 'CantBlockBy' && /^(Card|Creature)\.IsRemembered$/.test(st.ValidAttacker || '') && only(st, ['Mode', 'ValidAttacker', 'Description']) && p.RememberObjects && (eot || p.ExileOnMoved === 'Battlefield')) out.push({ k: 'unb', st });
+      // « EFFECTSOURCE can't be blocked this turn except by creatures with haste » (Gingerbrute) : restriction
+      // posée SUR la source pour la durée de l'effet (lue par fgNoBlock).
+      else if (st.Mode === 'CantBlockBy' && /^(?:Card|Creature|Permanent)\.EffectSource$/.test(st.ValidAttacker || '') && (!st.ValidBlocker || fgKnown(st.ValidBlocker))
+        && only(st, ['Mode', 'ValidAttacker', 'ValidBlocker', 'Description'])) out.push({ k: 'cbTmp', st });
       else if (st.Mode === 'Continuous' && /^(Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && eot
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
         && (!st.AddKeyword || String(st.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) out.push({ k: 'pump', st });
@@ -6095,6 +6099,12 @@
             }
             if (k === 'mustBlk') for (const c of rem.filter(onBf)) { c.mustBlockT = s.turn ? s.turn.n : 0; L(s, ctrl, `§1 bloque ce tour-ci si possible (§0).`, [me.key, c.key]); }
             if (k === 'unb') for (const c of rem.filter(onBf)) { c.kwTemp = c.kwTemp || {}; c.kwTemp.unblockable = true; L(s, ctrl, `§1 ne peut pas être bloqué(e) ce tour-ci (§0).`, [me.key, c.key]); }
+            if (k === 'cbTmp') { // restriction de blocage propre à la source (Gingerbrute : sauf célérité)
+              const ex = /^Creature\.without([A-Z][A-Za-z]+)$/.exec(st.ValidBlocker || '');
+              const sauf = ex ? ' sauf par des créatures avec ' + ({ haste: 'la célérité', flying: 'le vol', reach: 'la portée', menace: 'la menace', trample: 'le piétinement', deathtouch: 'le contact mortel', lifelink: 'le lien de vie' }[ex[1].toLowerCase()] || String(ex[1]).toLowerCase()) : '';
+              s.fgEff = (s.fgEff || []).concat({ k: 'cbTmp', ctrl, srcId: me.id, fg: st, until, n: n0 });
+              L(s, ctrl, `§0 ne peut pas être bloqué(e) ${until ? DUR[until] : 'ce tour-ci'}${sauf}.`, [me.key]);
+            }
             if (k === 'pump') for (const c of rem.filter(onBf)) {
               const a = +(st.AddPower || 0), d = +(st.AddToughness || 0); if (a || d) c.mods = (c.mods || []).concat({ p: a, t: d });
               if (st.AddKeyword) grantKw(c, String(st.AddKeyword).split(' & ').join(', ').toLowerCase());
@@ -13375,6 +13385,8 @@
   }
   // Statiques Forge CantBlockBy : « … can't be blocked by creatures with power 3 or greater »
   function fgNoBlock(s, b, at) {
+    for (const e of s.fgEff || []) if (e.k === 'cbTmp' && e.srcId === at.id) { // « EFFECTSOURCE can't be blocked … » (Gingerbrute)
+      if (!e.fg.ValidBlocker || fgValid(s, at, e.fg.ValidBlocker, { card: b })) return true; }
     for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fgcb') continue; const p = st.fg;
       if (fgValid(s, o, p.ValidAttacker, { card: at }) && (!p.ValidBlocker || fgValid(s, o, p.ValidBlocker, { card: b })) && fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) return true;

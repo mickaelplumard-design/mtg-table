@@ -11479,5 +11479,24 @@ t('Etali, Primal Storm : exile la carte du dessus de la bibliothèque de chaque 
   return true;
 });
 
+// 655. Gingerbrute : {1} → « ne peut pas être bloquée ce tour-ci sauf par des créatures avec la célérité »
+t('Gingerbrute : blocage refusé aux créatures sans célérité, jusqu’à la fin du tour', () => {
+  const s = H.game(db);
+  const br = H.add(s, 'A', k('Gingerbrute'), 'battlefield');
+  const l1 = H.add(s, 'A', k('Mountain'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const fast = H.add(s, 'B', k('Gingerbrute'), 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'tapMana', id: l1 });
+  H.act(s, 'A', { type: 'activate', id: br, idx: 0 });
+  H.resolve(s);
+  if (!(s.fgEff || []).some((e) => e.k === 'cbTmp' && e.srcId === br)) return 'restriction non posée';
+  if (MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[br])) return 'Grizzly Bears pourrait bloquer (sans célérité)';
+  if (!MT.Rules.canBlockAtt(s, s.cards[fast], s.cards[br])) return 'la créature avec célérité ne peut pas bloquer';
+  H.nextTurn(s);
+  if ((s.fgEff || []).some((e) => e.k === 'cbTmp')) return 'restriction conservée après la fin du tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
