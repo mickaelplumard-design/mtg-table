@@ -995,7 +995,17 @@
       try { loadArtsCloud(); } catch (e) { /* pas de serveur */ }
     });
   } catch (e) { /* pas de flux */ }
-  roomsTimer = setInterval(refreshRooms, 90000);
+  // La liste des salles se relit souvent (30 s) : une partie ouverte sur un autre appareil doit
+  // apparaître vite. Et surtout, on la relit TOUT DE SUITE au retour sur l'onglet ou sur la page :
+  // un navigateur ralentit les minuteurs d'un onglet en arrière-plan, d'où des salles qui
+  // n'apparaissaient qu'au bout de plusieurs minutes.
+  roomsTimer = setInterval(refreshRooms, 30000);
+  const rafraichirSiSalon = () => { try { if (!$('#room').hidden) refreshRooms(); } catch (e) { /* ignore */ } };
+  try {
+    addEventListener('focus', rafraichirSiSalon);
+    addEventListener('pageshow', rafraichirSiSalon);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') rafraichirSiSalon(); });
+  } catch (e) { /* navigateur ancien */ }
   // L'identité serveur vient d'être enregistrée : la liste des parties du joueur est enfin lisible
   if (MT.Srv && MT.Srv.quandProfil) MT.Srv.quandProfil(() => { if (typeof refreshRooms === 'function' && !$('#room').hidden) refreshRooms(); });
   $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBtn').click(); });
