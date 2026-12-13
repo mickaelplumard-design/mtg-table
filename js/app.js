@@ -198,6 +198,9 @@
   }
   checkUpdate();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUpdate(); loadArtsCloud(true); } });
+  // Salle ouverte : une illustration choisie par un autre joueur arrive toute seule au bout de 30 s
+  // (le choix est stocké par le serveur, il vaut pour tout le monde) — sans quitter l'écran.
+  setInterval(() => { try { if (!$('#room').hidden) loadArtsCloud(); } catch (e) { /* écran pas prêt */ } }, 30000);
   document.addEventListener('pageshow', (e) => { if (e.persisted) checkUpdate(); });
   // Le numéro de version est cliquable : vérification à la demande, avec une réponse visible
   {
@@ -764,7 +767,9 @@
       const cols = {}; if (st) st.order.forEach((q) => { const p = st.players[q]; if (p && p.name) cols[p.name] = p.color || ''; });
       // Une partie commencée affiche les pastilles de commandant, comme les salles en ligne :
       // on les relit dans l'état sauvegardé (clé du commandant → illustration connue du site).
-      const plSave = !st ? [] : st.order.map((q) => {
+      // Sans etat local (l'appareil n'a jamais ouvert cette partie), le serveur fournit les
+      // commandants : la liste doit être la même sur l'iPhone et sur l'ordinateur.
+      const plSave = !st ? (Array.isArray(g.pl) ? g.pl : []) : st.order.map((q) => {
         const p = st.players[q] || {}; const d = p.deck || {};
         // Le commandant se relit d'abord dans la zone de commandement (source sûre en partie),
         // puis dans le deck : « deck.cmds » n'existe qu'au salon, et les cartes ne portent pas toujours le repère « cmd »
@@ -778,7 +783,7 @@
         const ci = (ent && (ent.ci || ent.colors || ent.colorIdentity)) || '';
         return { n: p.name, c: typeof ci === 'string' ? ci : (Array.isArray(ci) ? ci.join('') : ''), i: img, k, col: p.color || '' };
       }).filter((x) => x.n);
-      const who = paused && plSave.length ? plTxtGame({ pl: plSave, host, players: names }) : plTxt(names, host, cols);
+      const who = paused && plSave.length ? plTxtGame({ pl: plSave, host, players: names, code: g.code }) : plTxt(names, host, cols);
       return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="muted">${where}</span>
         <span class="muted">· ${who} · ${ago(g.t)}</span></span>
         <button class="small primary" data-rresume="${esc(g.code)}">${cannotPlay ? 'Spectateur' : (paused ? 'Reprendre' : 'Rejoindre')}</button>
@@ -1580,7 +1585,12 @@
     const opts = '<option value="mine">Mes decks</option><option value="all">Tous les decks</option>' + authors.map((a) => `<option value="a:${esc(norm(a))}">Decks de ${esc(a)}</option>`).join('');
     if (selEl.dataset.opts !== opts) { selEl.innerHTML = opts; selEl.dataset.opts = opts; selEl.value = prevWho; if (selEl.value !== prevWho) selEl.value = 'mine'; }
     const who = selEl.value;
-    const inUse = {}; if (V) for (const pid of V.order) { const p = V.players[pid]; if (p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push(p.name); }
+    // Deck pris par un joueur : on retient SON nom et SA couleur (la ligne prend cette couleur,
+    // plus de texte « joué par … » dans la bibliothèque)
+    const inUse = {}; if (V) for (const pid of V.order) {
+      const p = V.players[pid];
+      if (p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push({ n: p.name, c: p.color || nameColor(p.name) || '' });
+    }
     const list = all.filter((d) => (who === 'all' || (who === 'mine' ? isMine(d) : norm(pubN(d.author)) === who.slice(2))) && (!q || norm(d.name).includes(q) || norm(d.author).includes(q)))
       .sort((a, b) => isMine(b) - isMine(a) || norm(a.name).localeCompare(norm(b.name)));
 
@@ -1607,9 +1617,11 @@
       const cmdName = cmdC.nameFr || cmdC.name || '';
       const thumb = `<button type="button" class="dcmd${art ? '' : ' none'}${d.id === sel ? ' on' : ''}" data-deck="${esc(d.id)}" data-cmdkey="${esc(cmdE ? cmdE.key : '')}"
         title="">${art ? `<img src="${esc(art)}" alt="" loading="lazy" draggable="false">` : '🃏'}</button>`;
-      return `<li class="${inUse[d.id] ? 'inuse' : ''}${d.id === sel ? ' sel' : ''}" data-deck="${esc(d.id)}">
+      const pris = inUse[d.id];
+      const colPris = pris && pris.length ? (pris[0].c || '') : '';
+      return `<li class="${pris ? 'inuse' : ''}${d.id === sel ? ' sel' : ''}" data-deck="${esc(d.id)}"${colPris ? ` style="--used:${esc(colPris)}"` : ''}${pris ? ` title="Joué par ${esc(pris.map((x) => x.n).join(', '))}"` : ''}>
         ${thumb}
-        <span class="grow"><b class="dname">${esc(d.name)}</b><span class="by">par <b${(() => { const c = nameColor(pubN(d.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}${inUse[d.id] ? ' · joué par ' + inUse[d.id].map(esc).join(', ') : ''}</span></span>
+        <span class="grow"><b class="dname">${esc(d.name)}</b><span class="by">par <b${(() => { const c = nameColor(pubN(d.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}</span></span>
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
         ${mine ? `<button class="small ghost${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? ' armed' : ''}" data-del="${d.id}" title="${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? 'Appuie encore pour supprimer' : 'Supprimer (pour tout le monde)'}">${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? '✓' : '🗑'}</button>` : ''}</li>`;
     }).join('') : `<li class="muted">${who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : all.length ? 'Aucun deck ne correspond.' : 'Aucun deck. Importe ta liste ci-dessous.'}</li>`;

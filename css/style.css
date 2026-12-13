@@ -1819,6 +1819,15 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #room #statsList { gap: 6px; }
 #room #statsBox .panel-head { gap: 6px; }
 #room #deckPanel .deck-filter { gap: 6px; }
+/* Bibliothèque : les quatre bulles (titre, recherche, « Mes decks », dé) doivent être espacées du
+   MÊME écart. Le titre portait un span vide (#deckLoad) qui ajoutait 8 px de vide avant la
+   recherche ; la recherche récupère cette place. Vrai sur ordinateur comme en paysage de téléphone
+   (en portrait ≤ 519 px la recherche est masquée, règle existante). */
+@media (min-width: 520px) {
+  #room #deckPanel #deckLoad:empty { display: none; }
+  #room #deckPanel #deckSearch { flex: 1 1 320px; min-width: 0; }
+  #room #deckPanel #deckWho { flex: 0 0 auto; }
+}
 #room #roomsList li, #room #playerList li, #room #statsList li, #room #deckList li { column-gap: 6px; }
 #room #hostControls .fmt-row { margin-top: 6px; margin-bottom: 6px; }
 #room #hostControls .fmt-line { margin-top: 6px; margin-bottom: 6px; }
@@ -1908,6 +1917,15 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 
 /* Pastilles rondes des commandants : liseré neutre à l'intérieur (la taille ne change pas) */
 #roomsList .cmdart, .deck-list li .dcmd, #playerList .pcmd { box-sizing: border-box; border: 1px solid #3a434f; }
+
+/* Deck déjà pris par un joueur : la ligne prend la COULEUR de ce joueur (plus de texte
+   « joué par … ») — bordure et illustration assorties, nom teinté. */
+#room #deckList > li.inuse {
+  background: color-mix(in srgb, var(--used, #8b97a3) 18%, transparent);
+  border-color: color-mix(in srgb, var(--used, #8b97a3) 55%, #3a434f);
+}
+#room #deckList > li.inuse .dname { color: var(--used, #d9c08a); }
+#room #deckList > li.inuse .dcmd { border-color: color-mix(in srgb, var(--used, #8b97a3) 60%, #3a434f); }
 
 /* Deck sélectionné hors salle : même peau que dans une salle (couleur choisie).
    La règle neutre des lignes (#room #deckList li) l'emportait sur #deckPanel .deck-list li.sel. */

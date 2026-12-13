@@ -39,6 +39,7 @@ db.exec(`
     players    TEXT,
     phase      TEXT,
     turn       INTEGER,
+    pl         TEXT,
     updated_at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS saves_updated ON saves (updated_at);
@@ -88,18 +89,20 @@ db.exec(`
 
 // Proprietaire d'une sauvegarde (cookie mtg_uid) : ajoutee apres coup, bases existantes comprises
 try { db.exec('ALTER TABLE saves ADD COLUMN uid TEXT'); } catch (e) { /* colonne deja presente */ }
+// Commandants de chaque joueur (nom, illustration, couleurs), pour les pastilles de la liste des salles
+try { db.exec('ALTER TABLE saves ADD COLUMN pl TEXT'); } catch (e) { /* colonne deja presente */ }
 
 const insGame = db.prepare('INSERT OR IGNORE INTO games (key, code, played_at, players, winner, decks, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
 const selRange = db.prepare('SELECT played_at, players, winner, decks FROM games WHERE played_at >= ? ORDER BY played_at ASC LIMIT 4000');
 const countAll = db.prepare('SELECT COUNT(*) AS n FROM games');
 
-const putSave = db.prepare(`INSERT INTO saves (code, state, host, players, phase, turn, updated_at, uid)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+const putSave = db.prepare(`INSERT INTO saves (code, state, host, players, phase, turn, pl, updated_at, uid)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   ON CONFLICT(code) DO UPDATE SET state = excluded.state, host = excluded.host, players = excluded.players,
-    phase = excluded.phase, turn = excluded.turn, updated_at = excluded.updated_at,
+    phase = excluded.phase, turn = excluded.turn, pl = excluded.pl, updated_at = excluded.updated_at,
     uid = COALESCE(excluded.uid, saves.uid)`);
-const getSave = db.prepare('SELECT code, state, host, players, phase, turn, updated_at, uid FROM saves WHERE code = ?');
-const listSaves = db.prepare('SELECT code, host, players, phase, turn, updated_at, uid FROM saves WHERE updated_at >= ? ORDER BY (phase = \'game\') DESC, updated_at DESC LIMIT 60');
+const getSave = db.prepare('SELECT code, state, host, players, phase, turn, pl, updated_at, uid FROM saves WHERE code = ?');
+const listSaves = db.prepare('SELECT code, host, players, phase, turn, pl, updated_at, uid FROM saves WHERE updated_at >= ? ORDER BY (phase = \'game\') DESC, updated_at DESC LIMIT 60');
 const delSave = db.prepare('DELETE FROM saves WHERE code = ?');
 
 const insBug = db.prepare('INSERT INTO bugs (pseudo, desc, ctx, at) VALUES (?, ?, ?, ?)');
@@ -237,6 +240,24 @@ function quiParle(req) {
   const u = uid ? getUser.get(uid) : null;
   return { uid: uid || null, nom: u ? String(u.name || '').trim().toLowerCase() : '' };
 }
+// Commandants des joueurs d'une partie sauvegardee : ce que la liste des salles affiche en pastilles.
+// Relu dans l'etat (zone de commandement, puis deck), sans jamais transporter les mains.
+function commandants(st) {
+  if (!st || !Array.isArray(st.order)) return [];
+  return st.order.slice(0, 6).map((q) => {
+    const p = (st.players || {})[q] || {}; const d = p.deck || {};
+    let k = (((p.zones && p.zones.command) || []).map((cid) => ((st.cards || {})[cid] || {}).key).filter(Boolean)[0]) || '';
+    let cm = (d.cmds || [])[0] || null;
+    if (!cm && Array.isArray(d.cards)) { const e = d.cards.find((x) => x && x.cmd); if (e) cm = { key: e.key, img: ((d.db || {})[e.key] || {}).img }; }
+    if (!k && cm && cm.key) k = cm.key;
+    const ent = (k && ((st.db || {})[k] || (d.db || {})[k])) || null;
+    const img = String((ent && ent.img) || (cm && cm.img) || '');
+    const ci = (ent && (ent.ci || ent.colors || ent.colorIdentity)) || '';
+    return { n: String(p.name || ''), c: typeof ci === 'string' ? ci : (Array.isArray(ci) ? ci.join('') : ''),
+      i: img.slice(0, 400), k: String(k || ''), col: String(p.color || '') };
+  }).filter((x) => x.n);
+}
+
 function concerne(r, qui) {
   if (!r) return false;
   if (r.uid && qui.uid && r.uid === qui.uid) return true;
@@ -341,7 +362,11 @@ const traiter = async (req, res) => {
       .map((q) => champ(((st.players || {})[q] || {}).name, 30)).filter(Boolean).slice(0, 6);
     const host = champ(((st.players || {})[st.hostPid] || {}).name, 30) || null;
     const turn = Number(st.turn && st.turn.n) || 0;
-    putSave.run(code, JSON.stringify(st), host, JSON.stringify(players), String(st.phase || ''), turn, Date.now(), actuel || null);
+    // Commandants (nom, illustration, couleurs) : la liste des salles peut ainsi afficher les
+    // pastilles sans rapatrier l'etat complet, qui contient les mains.
+    const pl = commandants(st);
+    putSave.run(code, JSON.stringify(st), host, JSON.stringify(players), String(st.phase || ''), turn,
+      pl.length ? JSON.stringify(pl) : null, Date.now(), actuel || null);
     return envoyer(res, 200, { ok: true });
   }
 
@@ -364,15 +389,16 @@ const traiter = async (req, res) => {
     // restent reservees a ses joueurs (POST / DELETE).
     const rows = listSaves.all(Date.now() - jours * 864e5);
     // La liste ne transporte pas les etats : elle sert a afficher « reprendre cette partie »
-    return envoyer(res, 200, { ok: true, saves: rows.map((r) => ({ code: r.code, host: r.host, players: JSON.parse(r.players || '[]'), phase: r.phase, turn: r.turn, t: r.updated_at })) });
+    const plDe = (v) => { try { const x = JSON.parse(v || 'null'); return Array.isArray(x) ? x : null; } catch (e) { return null; } };
+    return envoyer(res, 200, { ok: true, saves: rows.map((r) => ({ code: r.code, host: r.host, players: JSON.parse(r.players || '[]'), phase: r.phase, turn: r.turn, pl: plDe(r.pl), t: r.updated_at })) });
   }
 
   if (req.method === 'DELETE' && url.pathname.startsWith('/api/saves/')) {
     const code = codeSur(url.pathname.slice('/api/saves/'.length));
     if (!CODE_OK.test(code)) return envoyer(res, 400, { ok: false, err: 'code de salle invalide' });
-    const avant = getSave.get(code);
-    // Un code de salle se devine : seul un joueur de la partie peut l'effacer (l'hôte ou le même pseudo sur un autre appareil)
-    if (avant && !concerne(avant, quiParle(req))) return envoyer(res, 403, { ok: false, err: 'sauvegarde d\'un autre joueur' });
+    // Effacer une partie sauvegardee ne détruit que cette copie (l'etat reste dans les navigateurs)
+    // et le code de la salle est de toute facon public : on n'exige pas d'identite, sinon une salle
+    // ouverte avec un ancien pseudo devient impossible a supprimer (cas ONGLE).
     delSave.run(code);
     return envoyer(res, 200, { ok: true });
   }

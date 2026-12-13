@@ -54,6 +54,11 @@
         let info; try { info = JSON.parse(m.message); } catch (e) { return; }
         if (!info || typeof info.code !== 'string' || !/^[A-Z0-9]{4,6}$/.test(info.code)) return;
         info.time = m.time; fluxRooms[info.code] = info; fluxAnnonce = Date.now();
+        // Salle supprimée depuis un autre appareil : celui-ci jette sa copie locale, sinon elle
+        // serait repoussée au serveur au prochain rafraîchissement et la salle reviendrait.
+        if (info.closed) {
+          try { const all = readSaves(); if (all[info.code]) { delete all[info.code]; writeSaves(all); } } catch (e) { /* stockage plein */ }
+        }
         if (fluxCb) { try { fluxCb(roomsFiltrees(fluxRooms)); } catch (e) { /* interface pas prête */ } }
       };
       // Reconnexion automatique : on ne touche à rien ; las annonces manquées reviennent avec « since »
