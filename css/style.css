@@ -330,7 +330,8 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 @property --pa { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 @keyframes prio-turn { to { --pa: 360deg; } }
 @media (prefers-reduced-motion: reduce) { #hud .hudP.prio::before { animation: none; opacity: .8; } }
-#hud .hudP.mine { background: color-mix(in srgb, var(--pc) 20%, var(--panelf)); }
+/* background-color (et non background) : sinon cette règle efface les hachures du tour en cours */
+#hud .hudP.mine { background-color: color-mix(in srgb, var(--pc) 20%, var(--panelf)); }
 /* Deux joueurs sur un écran : la bulle de l'autre siège est une commande (changer de vue) */
 #hud .hudP.canview { cursor: pointer; }
 #hud .hudP.canview:hover { background: color-mix(in srgb, var(--pc) 22%, var(--panelf)); }
