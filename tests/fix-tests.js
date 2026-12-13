@@ -13223,6 +13223,38 @@ t("Sunbird's Invocation : sort gratuit parmi les X révélées, le reste au fond
   return true;
 });
 
+// 742. Thousand Moons Smithy : « you may tap five untapped artifacts and/or creatures you control.
+// If you do, transform CARDNAME » — coût tapXType<5/Artifact;Creature> payé à la résolution du déclencheur.
+t("Thousand Moons Smithy : 5 artefacts engagés → transformation ; refus ou 4 permanents → rien", () => {
+  const N = 'Thousand Moons Smithy // Barracks of the Thousand';
+  const essai = (yes, nb) => {
+    const s = H.game(db);
+    const sm = H.add(s, 'A', k(N), 'battlefield');
+    const perms = [];
+    for (let i = 0; i < nb; i++) perms.push(H.add(s, 'A', k('Sol Ring'), 'battlefield'));
+    s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1', phase: 'main' });
+    const y0 = H.yes; H.yes = yes;
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'main1', pid: 'A' });
+    H.resolve(s);
+    H.yes = y0;
+    return { s, sm, perms, choix: (s.choices || []).length };
+  };
+  const a = essai(true, 5);
+  if (!a.s.cards[a.sm].back) return 'avec oui : la carte ne s’est pas transformée';
+  const tapN = a.perms.filter((id) => a.s.cards[id].tapped).length + (a.s.cards[a.sm].tapped ? 1 : 0);
+  if (tapN !== 5) return 'avec oui : ' + tapN + ' permanent(s) engagé(s) (5 attendus, la carte elle-même compte)';
+  const b = essai(false, 5);
+  if (b.s.cards[b.sm].back) return 'avec non : la carte s’est transformée sans payer le coût';
+  if (b.s.cards[b.sm].tapped) return 'avec non : la carte a été engagée';
+  if (b.perms.some((id) => b.s.cards[id].tapped)) return 'avec non : des artefacts ont été engagés';
+  const c = essai(true, 3);
+  if (c.s.cards[c.sm].back) return 'avec 3 artefacts : la carte s’est transformée sans pouvoir payer';
+  if (c.s.cards[c.sm].tapped) return 'avec 3 artefacts : la carte a été engagée';
+  if (c.perms.some((id) => c.s.cards[id].tapped)) return 'avec 3 artefacts : des artefacts ont été engagés';
+  if (c.choix) return 'avec 3 artefacts : une question a été posée alors que le coût est impossible (' + c.choix + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 

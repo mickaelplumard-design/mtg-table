@@ -5140,7 +5140,11 @@
       if (sacCost && !/^CARDNAME$/i.test(sacCost[2]) && !fgKnown(sacCost[2])) return 'cout ' + api0(p); // filtre de sacrifice inconnu (« Sac<1/CARDNAME> » = la carte elle-même)
       // « tap X untapped Myr you control » (Myr Battlesphere) : X choisi, engagé au moment de la résolution
       const tapXCost = /^tapXType<([^/>]+)\/([^>]+)>$/.exec(p.Cost || '');
-      if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(tapXCost[2]))) return 'cout ' + api0(p);
+      // Coût « engager N <type> » payé à la résolution : « you may tap five untapped artifacts and/or
+      // creatures you control » (Thousand Moons Smithy) — nombre fixe, filtre avant la description
+      // (« Artifact;Creature/artifact or creature »). Le cas « X » reste celui de Myr Battlesphere.
+      const tapXFixed = !!tapXCost && /^\d+$/.test(tapXCost[1]) && fgKnown(String(tapXCost[2]).split('/')[0]);
+      if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !tapXFixed && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(String(tapXCost[2]).split('/')[0]))) return 'cout ' + api0(p);
       if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
@@ -5491,6 +5495,17 @@
             Array.from({ length: cands.length + 1 }, (_, z) => String(z)),
             { op: 'fgTapX', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, flt: tapXC[1] }, it.key,
             cands.length + 1, Array.from({ length: cands.length + 1 }, (_, z) => (z ? 'engager ' + z + ' ' + tapXC[1] : 'aucun')));
+          return;
+        }
+        const tapNC = /^tapXType<(\d+)\/([^/>]+)(?:\/[^>]*)?>$/.exec(p.Cost);
+        if (tapNC) { // « you may tap five untapped artifacts and/or creatures you control » (Thousand Moons Smithy)
+          const nTap = +tapNC[1];
+          const fltN = tapNC[2];
+          const cands = bfCards(s).filter((cc) => cc && cc.ctrl === ctrl && !cc.tapped && fgValid(s, me, fltN, { card: cc }));
+          if (cands.length < nTap) return; // impossible de payer : la capacité ne fait rien (« If you do »)
+          const dscN = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
+          addAsk(s, ctrl, `${St().cardName(s, me)} : engager ${nTap} permanent(s) (${fltN}) ? (« ${dscN} »)`,
+            { op: 'fgTapN', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, flt: fltN, nTap }, it.key);
           return;
         }
         const lc = /^PayLife<(\w+)>$/.exec(p.Cost); const P = s.players[ctrl]; if (!P) return;
@@ -12966,6 +12981,14 @@
       if (!(n > 0) || !P || P.life < n) { L(s, ch.pid, `${pn(s, ch.pid)} ne paie pas de points de vie (§0).`, [ch.key]); return; }
       loseLife(s, ch.pid, n); paidLife(s, ch.pid, n); L(s, ch.pid, `${pn(s, ch.pid)} paie ${n} PV (§0).`, [ch.key], 'life');
       forgeRun(s, o.xLife ? Object.assign({}, o.it, { x: n }) : o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); return;
+    }
+    if (o.op === 'fgTapN') { // coût « engager N permanents » à la résolution (Thousand Moons Smithy)
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
+      const cands = bfCards(s).filter((cc) => cc && cc.ctrl === ch.pid && !cc.tapped && fgValid(s, me, o.flt, { card: cc }));
+      if (!yes || cands.length < o.nTap) { L(s, ch.pid, `${pn(s, ch.pid)} n'engage aucun permanent (§0).`, [ch.key]); return; }
+      const tp = cands.slice(0, o.nTap); for (const cc of tp) tapSet(s, cc, true);
+      L(s, ch.pid, `${pn(s, ch.pid)} engage ${o.nTap} permanent(s) (coût) pour §0.`, [ch.key].concat(tp.map((x) => x.key)));
+      forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); return;
     }
     if (o.op === 'fgMay') {
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it);
