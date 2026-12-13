@@ -4224,9 +4224,6 @@
     zoomT = setTimeout(() => {
       if (zoomFor !== card) return;
       zoomEl.innerHTML = html; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom();
-    // Les images arrivent après coup : leur taille réelle n'est connue qu'au chargement. Sans ce
-    // recalcul, la carte restait à l'échelle calculée sur une hauteur nulle (ou démesurée).
-    zoomEl.querySelectorAll('img').forEach((im) => { if (!im.complete) im.addEventListener('load', () => fitTouchZoom(), { once: true }); });
       zoomCopyEl.innerHTML = copyHtml; zoomCopyEl.hidden = !copyHtml; if (copyHtml) placeZoomCopy();
     }, 250);
   }
@@ -4268,7 +4265,7 @@
   const zoomBar = document.createElement('div'); zoomBar.id = 'zoomBar'; zoomBar.hidden = true;
   // Plus de boutons « Utiliser » / « Plus… » sous la carte agrandie : un simple appui fait ce que fait le
   // clic gauche sur ordinateur, un appui long ouvre le menu (correction manuelle comprise).
-  zoomBar.innerHTML = '<button class="small primary" data-zm="1">✋ Corrections</button>';
+  zoomBar.innerHTML = '';
   document.body.appendChild(zoomBar);
   let zoomAsk = null; // élément dont l'appui long demande la vignette (mode tactile)
   let lpT = null, lpAt = 0, lpCard = null, lpX = 0, lpY = 0, pinch = null, zoomPinch = 1, zoomFit = 1, zoomWH = null;
@@ -4282,20 +4279,14 @@
     zoomBar.style.left = vv.offsetLeft + vv.width / 2 + 'px'; zoomBar.style.top = vv.offsetTop + vv.height - 10 * s + 'px'; zoomBar.style.bottom = 'auto';
     zoomBar.style.transform = `translate(-50%, -100%) scale(${s})`; zoomBar.style.transformOrigin = '50% 100%';
     if (w) zoomWH = [w, h]; if (!zoomWH) return; [w, h] = zoomWH;
-    if (!w || !h) return;
-    // La carte entière doit tenir dans l'écran : on ajuste sur la largeur ET sur la hauteur disponibles
-    // (la barre de boutons occupe le bas). Une échelle minimale de 0,5 laissait une carte de 2 400 px
-    // déborder au-dessus de l'écran sur une fenêtre basse (paysage) : elle était coupée en haut.
-    const barH = zoomBar.hidden ? 0 : ((zoomBar.offsetHeight || 56) + 10) * s;
-    const fitW = (vv.width - 16 * s) / Math.max(1, Math.min(w, 1400));
-    const fitH = (vv.height - barH - 16 * s) / Math.max(1, Math.min(h, 2400));
-    zoomFit = Math.max(0.2, Math.min(1, fitW, fitH));
-    const sc = zoomFit * zoomPinch, sw = w * sc, sh = h * sc;
-    // Centrage sur la taille réellement affichée, puis garde-fou : jamais au-dessus du bord haut
-    const vl = Math.max(4, (vv.width - sw) / 2), vt = Math.max(4, (vv.height - barH - sh) / 2);
-    zoomEl.style.left = vv.offsetLeft + vl - (w - sw) / 2 + 'px';
-    zoomEl.style.top = vv.offsetTop + barH / 2 + vt - (h - sh) / 2 + 'px';
-    zoomEl.style.scale = sc;
+    const barH = zoomBar.hidden ? 0 : 70 * s;
+    zoomFit = Math.min(1, (vv.width - 16 * s) / Math.max(1, Math.min(w, 1400)), (vv.height - barH - 16 * s) / Math.max(1, Math.min(h, 2400)));
+    // Une vignette au doigt ne descend jamais sous un demi-écran de carte : une mesure aberrante
+    // (contenu très haut la première fois) la réduisait sinon à quelques dizaines de pixels.
+    zoomFit = Math.max(0.5, zoomFit);
+    zoomEl.style.left = vv.offsetLeft + (vv.width - w) / 2 + 'px';
+    zoomEl.style.top = vv.offsetTop + (vv.height - barH - h) / 2 + 'px';
+    zoomEl.style.scale = zoomFit * zoomPinch;
   }
   // Au doigt, l'aperçu est toujours ajusté à l'écran d'après son contenu du moment. Sans ce
   // recalcul, une échelle laissée par un aperçu précédent (pincement, deux faces) restait
@@ -4309,11 +4300,7 @@
   function openTouchZoom(card, x, y, bar) {
     lpAt = Date.now(); lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1; zoomWH = null;
     zoomArmed = false; // désarmé : le relâchement du doigt qui ouvre ne referme pas
-    // Le bouton « ✋ Corrections » s'affiche pour toute carte de la partie : c'est le seul accès au
-    // menu de la carte au doigt (l'appui long ouvre l'agrandissement, il n'ouvre pas le menu).
-    const zc = card.closest && card.closest('[data-zone]');
-    const inGame = !!(zc && ['battlefield', 'hand', 'graveyard', 'exile', 'command', 'library'].includes(zc.dataset.zone));
-    zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !(bar || inGame);
+    zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !bar;
     zoomEl.style.scale = ''; // aucune échelle héritée de l'aperçu précédent
     placeTouchZoom();
     ouvrirApercu(card, x, y); // construction directe : aucun survol simulé n'est nécessaire
