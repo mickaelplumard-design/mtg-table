@@ -513,7 +513,7 @@
       && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || p.Mode === 'TapsForMana') && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(x.trim().replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
       && (p.Activator == null || fgKnown(p.Activator)) && (p.ValidExplored == null || fgKnown(p.ValidExplored)) && (p.Produced == null || /^[WUBRGC]( [WUBRGC])*$|^Any$/.test(p.Produced))
       && (p.ValidResult == null || /^(GE|LE|EQ|GT|LT|NE)?\d+$/.test(p.ValidResult))
-      && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : /^(Spell|Activated|SpellAbility)(\.!ManaAbility)?$/.test(p.ValidSA)))
+      && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.!ManaAbility)?$/.test(x.trim()) || /^Spell\.ManaSpent\s*(GE|LE|EQ|GT|LT|NE)?\d+$/.test(x.trim())))) // « if no mana was spent to cast it » (Boromir, Lavinia)
       && (p.SearchOwnLibrary == null || p.SearchOwnLibrary === 'True') && (p.AttackedTarget == null || fgKnown(p.AttackedTarget)) && (p.ValidAttackersAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.ValidAttackersAmount))
       && (p.Attacked == null || fgKnown(p.Attacked)) && ['FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium'].every((k) => p[k] == null || p[k] === 'True') && (p.DamageAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.DamageAmount))
       && (p.HasXManaCost == null || p.HasXManaCost === 'True') && (p.LifeTotal == null || p.LifeTotal === 'You') && (p.LifeAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.LifeAmount));
@@ -864,8 +864,8 @@
         && (p.CharacteristicDefining === 'True' ? (!p.Affected || p.Affected === 'Card.Self') && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v) || fgAmountOk(sc, v))
           : safe(p.Affected) && /^\d+$/.test(p.SetPower || '0') && /^\d+$/.test(p.SetToughness || '0'));
       // « Your opponents can't cast spells during your turn » (CantBeCast)
-      const nocast = (p) => p.Mode === 'CantBeCast' && only(p, ['Mode', 'ValidCard', 'Caster', 'Condition', 'OnlySorcerySpeed', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'NumLimitEachTurn', 'Origin']) && String(p.Origin || 'Hand').split(',').every((z) => ['Hand', 'Graveyard', 'Library', 'Exile', 'Command'].includes(z.trim())) && /^(\d+)?$/.test(p.NumLimitEachTurn || '')
-        && /^(You|Opponent|Player|Player.Opponent)$/.test(p.Caster || 'Player') && fgKnown(p.ValidCard || 'Card') && (!p.Condition || p.Condition === 'PlayerTurn') && safe(p.IsPresent) && cmp2(p.PresentCompare);
+      const nocast = (p) => p.Mode === 'CantBeCast' && only(p, ['Mode', 'ValidCard', 'Caster', 'Condition', 'OnlySorcerySpeed', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'NumLimitEachTurn', 'Origin', 'cmcGT']) && String(p.Origin || 'Hand').split(',').every((z) => ['Hand', 'Graveyard', 'Library', 'Exile', 'Command'].includes(z.trim())) && /^(\d+)?$/.test(p.NumLimitEachTurn || '')
+        && /^(You|Opponent|Player|Player.Opponent)$/.test(p.Caster || 'Player') && fgKnown(p.ValidCard || 'Card') && (!p.Condition || p.Condition === 'PlayerTurn') && safe(p.IsPresent) && cmp2(p.PresentCompare) && /^(Land)?$/.test(p.cmcGT || ''); // seul « nombre de terrains » est suivi (Lavinia) ; « Turns » (Angel of Eternal Dawn) reste signalé
       // Restrictions simples : ne peut pas attaquer / bloquer, doit attaquer, flash, pas de gain de PV, pas de pioche, règle des légendes (fgStat)
       const SIMPLE = { CantAttack: 'ValidCard', CantBlock: 'ValidCard', MustAttack: 'ValidCreature', CastWithFlash: 'ValidCard', CantGainLife: 'ValidPlayer', CantDraw: 'ValidPlayer', IgnoreLegendRule: 'ValidCard',
         CantSacrifice: 'ValidCard', CantExile: 'ValidCard', CantPlayLand: 'Player', CantBeActivated: 'ValidCard', ActivateAbilityAsIfHaste: 'ValidCard', CantTransform: 'ValidCard', NoCleanupDamage: 'ValidCard',
@@ -1141,6 +1141,11 @@
         r = (p.ValidSource == null || (ctx.srcs || [o]).some((x) => x && fgValid(s, c, p.ValidSource, { card: x }))) && vc('ValidTarget', ctx.other ? { card: ctx.other } : { pid: ctx.pid }); break;
       case 'SpellCast':
         if (t.ev === 'F:SpellCastT' && !(ctx.tids || []).some((id) => s.cards[id] && fgValid(s, c, p.TargetsValid, { card: s.cards[id] }))) return false;
+        // « if no mana was spent to cast it » (Boromir, Lavinia) : mana réellement prélevé au lancement
+        if (p.ValidSA && /ManaSpent/.test(String(p.ValidSA)) && !String(p.ValidSA).split(',').some((x) => {
+          const ms = /^Spell\.ManaSpent\s*(GE|LE|EQ|GT|LT|NE)?(\d+)$/.exec(x.trim());
+          return ms && fgCmp((o && o.castSpent) || 0, ms[1] || 'EQ', +ms[2]);
+        })) return false;
         r = vc('ValidCard', { card: o }) && vc('ValidActivatingPlayer', { pid: ctx.pid }); break;
       case 'Phase': r = fgStepList(p).includes(ctx.step) && vc('ValidPlayer', { pid: s.turn.pid }); break;
       case 'Discarded': case 'Sacrificed': case 'SacrificedOnce': r = vc('ValidCard', { card: o }) && vc('ValidPlayer', { pid: ctx.pid }); break;
@@ -2046,6 +2051,8 @@
       if ((cs === 'You' && pid !== o.ctrl) || (/Opponent/.test(cs) && pid === o.ctrl)) continue;
       if (p.Condition === 'PlayerTurn' && s.turn.pid !== o.ctrl) continue;
       if (p.Origin && !String(p.Origin).split(',').some((z) => z.trim().toLowerCase() === (St().locate(s, c.id) || {}).zone)) continue; // Grafdigger's Cage : seulement depuis ces zones
+      // « mana value greater than the number of lands that player controls » (Lavinia, Azorius Renegade)
+      if (p.cmcGT === 'Land') { const lands = bfCards(s).filter((x) => x.ctrl === pid && isType(s.db, x, 'Land')).length; if (((s.db[c.key] || {}).cmc || 0) <= lands) continue; }
       if (!fgValid(s, o, p.ValidCard || 'Card', { card: c }) || !fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
       if (p.NumLimitEachTurn) { const T = s.castsT && s.turn && s.castsT.n === s.turn.n ? s.castsT : { ids: [], by: [] }; const k = T.ids.filter((x, j) => (T.by || [])[j] === pid && s.cards[x] && fgValid(s, o, p.ValidCard || 'Card', { card: s.cards[x] })).length;
         if (k < +p.NumLimitEachTurn) continue; return `${St().cardName(s, o)} : pas plus de ${p.NumLimitEachTurn} sort(s) de ce genre par tour.`; }
@@ -5077,7 +5084,7 @@
     for (let p = fgNode(sc, ref); p; p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
       if (seen.has(p) || seen.size > 12) return 'r0'; seen.add(p);
       const sacCost = /^Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(p.Cost || '');
-      if (sacCost && !fgKnown(sacCost[2])) return 'cout ' + api0(p); // filtre de sacrifice inconnu
+      if (sacCost && !/^CARDNAME$/i.test(sacCost[2]) && !fgKnown(sacCost[2])) return 'cout ' + api0(p); // filtre de sacrifice inconnu (« Sac<1/CARDNAME> » = la carte elle-même)
       // « tap X untapped Myr you control » (Myr Battlesphere) : X choisi, engagé au moment de la résolution
       const tapXCost = /^tapXType<([^/>]+)\/([^>]+)>$/.exec(p.Cost || '');
       if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(tapXCost[2]))) return 'cout ' + api0(p);
@@ -5768,7 +5775,11 @@
           }
           break;
         }
-        case 'Counter': for (const t of tg.filter((x) => x.sid)) {
+        case 'Counter': {
+          // « counter that spell » : le sort visé est `Defined$ TriggeredSpellAbility` (Boromir, Lavinia), pas une cible choisie
+          let cibles = tg.filter((x) => x.sid);
+          if (!cibles.length && p.Defined) cibles = defd(p.Defined).filter((x) => x.sid);
+          for (const t of cibles) {
           const k = s.stack.findIndex((x) => x.sid === t.sid); if (k < 0) continue;
           // Restriction du script (« … that targets you or a creature you control ») : un sort/une capacité
           // qui ne vise ni le joueur ni une de ses créatures n'est pas contrecarré.
@@ -5782,6 +5793,7 @@
           if (p.RememberCountered === 'True' && x.cardId) me.fgMem = (me.fgMem || []).concat([x.cardId]);
           if (x.cardId) s.lastCountered = { pid: ctrl, cardId: x.cardId };
           fire(s, 'F:Countered', { card: s.cards[x.cardId || x.srcId], pid: ctrl, spell: x.kind === 'spell' });
+          }
         } break;
         case 'Cleanup':
           if (p.ClearRemembered) me.fgMem = [];

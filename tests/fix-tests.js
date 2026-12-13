@@ -13046,6 +13046,62 @@ t('Minas Tirith : la capacité de pioche attend une attaque de deux créatures',
   return true;
 });
 
+// 735. Boromir : « Whenever an opponent casts a spell, if no mana was spent to cast it, counter that spell »
+t('Boromir : contre le sort adverse lancé sans mana, laisse passer celui payé', () => {
+  const essai = (gratuit) => {
+    const s = H.game(db);
+    H.add(s, 'A', k('Boromir, Warden of the Tower'), 'battlefield');
+    s.turn = { pid: 'B', n: 7, step: 'main1' }; s.step = 'main1'; s.prio = { pid: 'B', passed: [] };
+    const sort = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+    if (!gratuit) for (const l of ['Forest', 'Forest']) { const id = H.add(s, 'B', k(l), 'battlefield'); H.act(s, 'B', { type: 'tapMana', id }); }
+    H.act(s, 'B', { type: 'cast', id: sort, free: gratuit });
+    for (let i = 0; i < 8 && (s.stack || []).length; i++) H.resolve(s);
+    return H.zone(s, sort);
+  };
+  const libre = essai(true), paye = essai(false);
+  if (libre !== 'graveyard') return 'sort gratuit : zone ' + libre + ' (cimetière attendu s’il est contrecarré)';
+  if (paye !== 'battlefield') return 'sort payé : zone ' + paye + ' (champ de bataille attendu : il ne doit pas être contrecarré)';
+  return true;
+});
+
+// 736. Boromir : « Sacrifice Boromir: Creatures you control gain indestructible until end of turn. The Ring tempts you. »
+t('Boromir : le sacrifice donne l’indestructibilité et tente l’Anneau', () => {
+  const s = H.game(db);
+  const b = H.add(s, 'A', k('Boromir, Warden of the Tower'), 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const acts = MT.Rules.info(s.db, s.cards[b]).acts;
+  const idx = acts.findIndex((a) => /indestructible/i.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité absente : ' + JSON.stringify(acts.map((a) => a.effect));
+  H.act(s, 'A', { type: 'activate', id: b, idx });
+  for (let i = 0; i < 6 && (s.stack || []).length; i++) H.resolve(s);
+  if (H.zone(s, b) !== 'graveyard') return 'Boromir en ' + H.zone(s, b) + ' (cimetière attendu)';
+  if (!MT.Rules.kwOf(s, s.cards[ours]).indestructible) return 'la créature n’a pas l’indestructibilité';
+  const P = s.players.A;
+  if (!(P.ring >= 1)) return 'l’Anneau n’a pas tenté le joueur (ring=' + P.ring + ')';
+  if (!P.ringB) return 'aucun porteur de l’Anneau';
+  return true;
+});
+
+// 737. Lavinia : « Each opponent can't cast noncreature spells with mana value greater than the number of lands that player controls »
+t('Lavinia : sort non-créature trop cher bloqué, créature et coût légal laissés passer', () => {
+  const essai = (nom, terrains) => {
+    const s = H.game(db);
+    H.add(s, 'A', k('Lavinia, Azorius Renegade'), 'battlefield');
+    s.turn = { pid: 'B', n: 7, step: 'main1' }; s.step = 'main1'; s.prio = { pid: 'B', passed: [] };
+    for (const l of terrains) H.add(s, 'B', k(l), 'battlefield');
+    const sp = H.add(s, 'B', k(nom), 'hand');
+    return MT.Rules.castCheck(s, 'B', sp, {});
+  };
+  const cher = essai('Notorious Throng', ['Island', 'Island', 'Island']);                 // valeur 4, 3 terrains
+  const legal = essai('Notorious Throng', ['Island', 'Island', 'Island', 'Island']);
+  const crea = essai('Grizzly Bears', ['Forest', 'Forest', 'Island']);
+  if (cher.ok) return 'sort non-créature de valeur 4 lancé avec 3 terrains';
+  if (!/Lavinia/.test(String(cher.why || ''))) return 'refus par une autre raison que Lavinia : ' + cher.why;
+  if (!legal.ok) return 'sort de valeur 4 refusé avec 4 terrains : ' + legal.why;
+  if (!crea.ok) return 'créature refusée : ' + crea.why;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 
