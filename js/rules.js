@@ -4892,6 +4892,7 @@
     if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
     { const m = base.match(/^Count\$ThisTurnCast_(.+)$/); if (m) return fgKnown(m[1]); }
+    if (base === 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl') return true; // The Chain Veil : capacités de loyauté activées ce tour
     if (base === 'Count$Domain') return true;
     if (/^(Count\$YourCounters(Experience|Poison)|Count\$YourStartingLife|Count\$ManaPool:(white|blue|black|red|green|colorless|All)|PlayerCountOpponents\$(Lowest|Highest)LifeTotal)$/.test(base)) return true;
     const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+)?$/); return !!(cv && fgKnown(cv[2]));
@@ -5059,6 +5060,7 @@
       n += fgForPid(s, 'Devotion', you).length;
     }
     else if ((mm = base.match(/^Count\$ThisTurnCast_(.+)$/))) n = ((s.castsT && s.turn && s.castsT.n === s.turn.n && s.castsT.ids) || []).map((x) => s.cards[x]).filter((c) => c && fgValid(s, me, mm[1], { card: c })).length;
+    else if (base === 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl') { const P0 = s.players[you] || {}; n = (P0.loyActT && s.turn && P0.loyActT.n === s.turn.n) ? P0.loyActT.k : 0; } // The Chain Veil
     else if (base === 'Count$Domain') n = new Set([].concat(...bfCards(s).filter((c) => c.ctrl === you && isType(s.db, c, 'Land')).map((c) => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].filter((b) => isType(s.db, c, b))))).size;
     else if (/^TriggerCount\$/.test(base)) n = it.dmg || 0;
     else if ((mm = base.match(/^Count\$YourCounters(Experience|Poison)$/))) { const P = s.players[you] || {}; n = mm[1] === 'Poison' ? P.poison || 0 : (P.pc || {}).xp || 0; }
@@ -5216,6 +5218,8 @@
       // « your life total can't change » (Flare of Fortitude) : statique accordée par l'effet de sort
       else if (st.Mode === 'CantChangeLife' && /^(You|Player)$/.test(st.ValidPlayer || 'You')
         && only(st, ['Mode', 'ValidPlayer', 'Description'])) out.push({ k: 'lifeLock', st });
+      // « For each planeswalker you control, you may activate one of its loyalty abilities once this turn » (The Chain Veil)
+      else if (st.Mode === 'NumLoyaltyAct' && /^(?:1|True)$/.test(st.Additional || '') && only(st, ['Mode', 'ValidCard', 'Additional', 'Description'])) out.push({ k: 'loyX', st });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -6617,6 +6621,11 @@
             // « That token attacks this combat if able » (Howlsquad Heavy) : la statique MustAttack de l'effet ne
             // se contente pas de rester dans fgEff — elle pose le drapeau lu par confirmAttack (c.forceAtk).
             if (k === 'mustAttack') for (const c of rem.filter(onBf)) { c.forceAtk = s.turn ? s.turn.n : 0; L(s, ctrl, `§1 attaque ce combat si possible (§0).`, [me.key, c.key]); }
+            if (k === 'loyX') { // The Chain Veil : une activation de loyauté supplémentaire par planeswalker ce tour-ci
+              const nn0 = s.turn ? s.turn.n : 0; const P = s.players[ctrl];
+              if (P) { P.loyExtra = P.loyExtra && P.loyExtra.n === nn0 ? { n: nn0, k: P.loyExtra.k + 1 } : { n: nn0, k: 1 }; }
+              L(s, ctrl, `${pn(s, ctrl)} peut activer une capacité de loyauté supplémentaire de chaque planeswalker qu'il contrôle ce tour-ci (§0).`, [me.key]);
+            }
             if (k === 'unb') for (const c of rem.filter(onBf)) { c.kwTemp = c.kwTemp || {}; c.kwTemp.unblockable = true; L(s, ctrl, `§1 ne peut pas être bloqué(e) ce tour-ci (§0).`, [me.key, c.key]); }
             if (k === 'cbTmp') { // restriction de blocage propre à la source (Gingerbrute : sauf célérité)
               const ex = /^Creature\.without([A-Z][A-Za-z]+)$/.exec(st.ValidBlocker || '');
@@ -14427,7 +14436,11 @@
             && /Creature/i.test(info(s.db, c).type || ''));
         if (!ok) return { ok: false, why: 'Il faut qu’une créature non-Squelette soit morte sous ton contrôle ce tour-ci.' }; }
       if (ab.actIf && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.', Delirium: 'Délire : il faut au moins quatre types de cartes dans ton cimetière.' }[ab.actIf] };
-      if (ab.loyalty !== undefined && c.loyTurn === t.n && (c.loyN || 1) >= (fgStat(s, 'NumLoyaltyAct', { card: c }) ? 2 : 1)) return { ok: false, why: 'Une seule capacité de loyauté par tour et par planeswalker.' };
+      if (ab.loyalty !== undefined && c.loyTurn === t.n) {
+        const P0 = s.players[pid] || {};
+        const extra = (P0.loyExtra && P0.loyExtra.n === t.n ? P0.loyExtra.k : 0) + (fgStat(s, 'NumLoyaltyAct', { card: c }) ? 1 : 0);
+        if ((c.loyN || 1) >= 1 + extra) return { ok: false, why: 'Une seule capacité de loyauté par tour et par planeswalker.' };
+      }
     }
     if (ab.tap) {
       if (c.tapped) return { ok: false, why: '§0 est déjà engagé(e).' };
@@ -14777,7 +14790,7 @@
               fire(s, 'F:CounterRemoved', { card: c, ctr: cc1.k, dmg: rm1 });
               L(s, pid, `§0 : ${rm1} marqueur(s) ${CTRL(cc1.k)} retiré(s) (coût).`, [c.key], 'sys'); } } }
         if (ab.payLife) { loseLife(s, pid, ab.payLife); paidLife(s, pid, ab.payLife); paid.push(ab.payLife + ' PV payés'); }
-        if (ab.loyalty !== undefined || ab.loyX) { c.counters['loyauté'] = (c.counters['loyauté'] || 0) + loyD; c.loyN = c.loyTurn === t.n ? (c.loyN || 1) + 1 : 1; c.loyTurn = t.n; fire(s, 'loyaltyAct', { card: c, pid }); }
+        if (ab.loyalty !== undefined || ab.loyX) { c.counters['loyauté'] = (c.counters['loyauté'] || 0) + loyD; c.loyN = c.loyTurn === t.n ? (c.loyN || 1) + 1 : 1; c.loyTurn = t.n; { const PP = s.players[pid]; if (PP) PP.loyActT = (PP.loyActT && PP.loyActT.n === t.n) ? { n: t.n, k: PP.loyActT.k + 1 } : { n: t.n, k: 1 }; } fire(s, 'loyaltyAct', { card: c, pid }); }
         // « Choose a color. Add … of that color equal to your devotion / for each charge counter » (Nykthos, Queen's Diamond…)
         const chc = ab.mana && ab.effect.match(/^Choose a color\. Add (?:an amount of mana of that color equal to your devotion to that color|one mana of that color for each (\w+) counter on CARDNAME)/i);
         if (chc) {

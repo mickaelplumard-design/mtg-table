@@ -13633,5 +13633,67 @@ t('Xantcha : ne peut pas attaquer son propriétaire ; sa capacité {3} est ouver
   return true;
 });
 
+// Lot 314. The Chain Veil : « For each planeswalker you control, you may activate one of its loyalty
+// abilities once this turn as though none of its loyalty abilities had been activated this turn. »
+// La statique Forge `NumLoyaltyAct | Additional$ 1` n'était acceptée par aucun chemin : la capacité ne
+// faisait rien. Le drapeau est posé sur le joueur (loyExtra) et lu par activateCheck.
+t('The Chain Veil : une activation de loyauté supplémentaire par planeswalker ce tour-ci', () => {
+  const mk = (veil) => {
+    const s = H.game(db); s.phase = 'game';
+    for (const q of ['A', 'B']) for (let i = 0; i < 6; i++) H.add(s, q, k('Plains'), 'library');
+    const cv = veil ? H.add(s, 'A', k('The Chain Veil'), 'battlefield') : null;
+    const jace = H.add(s, 'A', k('Jace Beleren'), 'battlefield');
+    s.cards[jace].counters['loyauté'] = 3; // entrée en jeu : marqueurs de loyauté imprimés
+    if (cv) {
+      for (let i = 0; i < 4; i++) { const l = H.add(s, 'A', k('Plains'), 'battlefield'); MT.Rules.action(s, 'A', { type: 'tapMana', id: l }); }
+      MT.Rules.action(s, 'A', { type: 'activate', id: cv, idx: 0 }); H.resolve(s);
+    }
+    return { s, jace };
+  };
+  // 1) sans la Chaîne : la 2ᵉ activation est refusée (une seule capacité de loyauté par tour)
+  {
+    const { s, jace } = mk(false);
+    H.act(s, 'A', { type: 'activate', id: jace, idx: 0 }); H.resolve(s);
+    const loy1 = s.cards[jace].counters['loyauté'];
+    H.act(s, 'A', { type: 'activate', id: jace, idx: 0 }); H.resolve(s);
+    const loy2 = s.cards[jace].counters['loyauté'];
+    if (loy1 !== 5) return 'sans la Chaîne, la 1re activation ne donne pas 5 de loyauté (' + loy1 + ')';
+    if (loy2 !== loy1) return 'sans la Chaîne, une 2e activation de loyauté a été acceptée (' + loy1 + ' → ' + loy2 + ')';
+  }
+  // 2) avec la Chaîne activée : une 2e activation passe, la 3e est refusée
+  {
+    const { s, jace } = mk(true);
+    H.act(s, 'A', { type: 'activate', id: jace, idx: 0 }); H.resolve(s);
+    const loy1 = s.cards[jace].counters['loyauté'];
+    H.act(s, 'A', { type: 'activate', id: jace, idx: 0 }); H.resolve(s);
+    const loy2 = s.cards[jace].counters['loyauté'];
+    H.act(s, 'A', { type: 'activate', id: jace, idx: 0 }); H.resolve(s);
+    const loy3 = s.cards[jace].counters['loyauté'];
+    if (loy1 !== 5) return 'la Chaîne ne change pas la 1re activation (' + loy1 + ' au lieu de 5)';
+    if (loy2 !== 7) return 'la 2e activation de loyauté devrait être acceptée grce à la Chaîne (' + loy2 + ' au lieu de 7)';
+    if (loy3 !== loy2) return 'une 3e activation de loyauté a été acceptée (' + loy2 + ' → ' + loy3 + ')';
+  }
+  return true;
+});
+
+// Contre-épreuve du déclencheur : « si tu n'as activé aucune capacité de loyauté ce tour, tu perds 2 PV ».
+t('The Chain Veil : 2 PV perdus en fin de tour seulement sans activation de loyauté', () => {
+  const mk = (act) => {
+    const s = H.game(db); s.phase = 'game';
+    for (const q of ['A', 'B']) for (let i = 0; i < 6; i++) H.add(s, q, k('Plains'), 'library');
+    H.add(s, 'A', k('The Chain Veil'), 'battlefield');
+    const jace = H.add(s, 'A', k('Jace Beleren'), 'battlefield');
+    s.cards[jace].counters['loyauté'] = 3;
+    if (act) { H.act(s, 'A', { type: 'activate', id: jace, idx: 0 }); H.resolve(s); }
+    s.turn = { pid: 'A', n: s.turn.n, step: 'end' }; s.prio = { pid: 'A', passed: [] }; // même tour : le compteur loyActT reste valable
+    MT.Rules._fg.fire(s, 'F:Phase', { pid: 'A', step: 'end' });
+    H.resolve(s);
+    return s.players.A.life;
+  };
+  const sans = mk(false), avec = mk(true);
+  if (sans !== 18) return 'sans activation de loyauté, ' + sans + ' PV au lieu de 18';
+  return avec === 20 ? true : 'avec une activation de loyauté, ' + avec + ' PV au lieu de 20';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
