@@ -2431,8 +2431,10 @@
     const sumAtt = rowAtt.reduce((a, b) => a + b, 0);
     cw = Math.min(cw, (H - (visRows.length - 1) * GAP - 2 * M) / (visRows.length * CARD_AR + 0.16 * sumAtt));
     // 2) largeur : la rangée la plus chargée décide
+    // La cascade d'équipements déborde à DROITE de son hôte : sa place compte dans la rangée.
+    const extOf = (id) => (nAtt[id] || 0) * 0.16;
     for (const r of visRows) {
-      const f = r.reduce((s, id) => s + slotOf(id), 0);
+      const f = r.reduce((s, id) => s + slotOf(id) + extOf(id), 0);
       if (f) cw = Math.min(cw, (W - 2 * M - (r.length - 1) * GAP) / f);
     }
     cw = Math.max(MINCW, Math.floor(cw));
@@ -2442,13 +2444,13 @@
     let yTop = Math.max(0, (H - totalH) / 2);
     const pos = {};
     visRows.forEach((r, i) => {
-      const rowW = r.reduce((s, id) => s + slotOf(id) * cw, 0) + (r.length - 1) * GAP;
+      const rowW = r.reduce((s, id) => s + (slotOf(id) + extOf(id)) * cw, 0) + (r.length - 1) * GAP;
       let x = (W - rowW) / 2;
       const top = yTop + rowAtt[i] * stepAtt;   // la place de la cascade est au-dessus de la rangée
       for (const id of r) {
-        const sl = slotOf(id) * cw;
+        const sl = slotOf(id) * cw, ext = extOf(id) * cw;
         pos[id] = { x: x + (sl - cw) / 2, y: top };   // la carte tournée est centrée dans sa case
-        x += sl + GAP;
+        x += sl + ext + GAP;
       }
       yTop = top + rowH + GAP;
     });
