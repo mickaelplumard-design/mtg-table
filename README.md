@@ -18,13 +18,22 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 553 cartes automatisées sur 34 480** (82,8 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 602 cartes automatisées sur 34 480** (83,0 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 833 cartes automatisées sur 11 368** soit **86,6 %**, et **95,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 528 cartes bloquées, 7 sans fiche.
+  **9 849 cartes automatisées sur 11 368** soit **86,7 %**, et **95,8 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 512 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Boromir, Warden of the Tower** (18 decks) / **Lavinia, Azorius Renegade** (5 decks) : « à chaque fois qu'un
+  adversaire lance un sort, si aucun mana n'a été dépensé pour le lancer, contrez-le ». Le filtre Forge
+  `ValidSA$ Spell.ManaSpent EQ0` n'était lu par aucun prédicat : le déclencheur restait en « ✋ ». Il est maintenant
+  reconnu et comparé au mana réellement prélevé au lancement (`castSpent`, 0 pour un sort lancé gratuitement), et
+  « contrez ce sort » passe par `Defined$ TriggeredSpellAbility` (le sort déclencheur, pas une cible choisie). Le
+  coût `Sac<1/CARDNAME>` est accepté, ce qui débloque aussi la capacité de Boromir (« le sacrifice donne
+  l'indestructibilité, puis l'Anneau te tente »). Même lot : la statique `CantBeCast | cmcGT$ Land` de Lavinia
+  (les adversaires ne lancent pas de sort non-créature de valeur de mana supérieure à leur nombre de terrains).
+  +16 cartes jouées, 58 emplacements, 0 perte ; +49 au corpus (coût `Sac<1/CARDNAME>` partagé par plusieurs cartes).
 - **Minas Tirith** (32 decks) : « {1}{W}, {T} : piochez une carte. N'activez que si vous avez attaqué avec au moins
   deux créatures ce tour-ci ». La restriction n'était reconnue par rien (la phrase restait en « ✋ à faire à la main »)
   et le moteur ne savait pas compter les attaquantes d'un tour. La déclaration d'attaquants pose maintenant les deux
