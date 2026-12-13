@@ -18,11 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 793 cartes automatisées sur 34 480** (83,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 802 cartes automatisées sur 34 480** (83,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 996 cartes automatisées sur 11 368** soit **88,0 %**, et **96,3 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 365 cartes bloquées, 7 sans fiche.
+  **10 003 cartes automatisées sur 11 368** soit **88,0 %**, et **96,3 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 358 cartes bloquées, 7 sans fiche.
+- **Modulaire N** (702.43) : « ce permanent arrive avec N marqueurs +1/+1 ; quand il est mis dans un cimetière
+  depuis le champ de bataille, son contrôleur peut les mettre sur une créature-artefact ciblée » — le mot-clé
+  n'était connu ni de la liste des mots-clés ni du lecteur de lignes de règles, donc la ligne `Modular 1`
+  partait en « non géré » et **rien** ne s'appliquait. Il est désormais lu (`Modular` / `Modulaire N`) : les
+  marqueurs sont posés à l'arrivée (`addCtr`, donc visibles en pastilles et comptés par `pt()`), et à la mort
+  de la carte les **marqueurs réellement présents** (`lastCounters`, pas seulement N) sont proposés sur les
+  créatures-artefacts du champ de bataille, avec refus possible (« Non ») et journal. Débloque 7 cartes :
+  Power Depot, Arcbound Mouser, Stinger, Worker, Hybrid, Prototype, Slasher.
 - **Jaxis, the Troublemaker** : « {R}, {T}, défaussez-vous d'une carte : créez un jeton qui est une copie d'une autre
   créature ciblée que vous contrôlez ; il acquiert la célérité et « quand cette créature meurt, piochez une carte » ;
   sacrifiez-le au début de la prochaine étape de fin » — trois manques levés. Le paramètre Forge `Triggers$` d'un
