@@ -549,6 +549,12 @@ html.touch .room-head h2.blk-title { order: 9; flex: 1 0 100%; margin: 0; font-s
 .card .ringb b { font-size: 10px; font-weight: 800; }
 .card .ringb.lv4 { border-color: #ffd479; box-shadow: 0 0 10px #ffd479aa; } /* anneau au niveau 4 : lueur */
 .counters { position: absolute; left: 2px; bottom: 2px; display: flex; flex-wrap: wrap; gap: 2px; justify-content: flex-start; z-index: 3; }
+/* Marqueurs +X/+X et −X/−X : invisibles au repos, ils apparaissent au survol par-dessus l'illustration
+   (mêmes pastilles, toujours cliquables ; sur téléphone, pendant l'appui). */
+.card .ptmod { position: absolute; left: 50%; top: 15%; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 3px;
+  justify-content: center; max-width: 94%; z-index: 6; opacity: 0; pointer-events: none; transition: opacity .12s; }
+@media (hover: hover) { .card:hover .ptmod { opacity: 1; pointer-events: auto; } }
+html.touch .card:active .ptmod { opacity: 1; pointer-events: auto; }
 .zcopy { margin-top: 6px; border-top: 1px solid #ffffff22; padding-top: 4px; }
 .zcopy img { display: block; width: 100%; border-radius: 8px; }
 .zcopy .pname { font-size: 13px; text-align: center; }

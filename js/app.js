@@ -2333,10 +2333,14 @@
     const ct = c.counters || {};
     const plus = Number(ct['+1/+1'] || 0), minus = Number(ct['-1/-1'] || 0);
     const ks = Object.keys(ct).filter((k) => k !== '+1/+1' && k !== '-1/-1');
-    const pm = (plus ? `<span class="ctr p" data-ctr="+1/+1" title="Marqueurs +1/+1 — clic : +1, clic droit : −1">+${plus}/+${plus}</span>` : '')
-      + (minus ? `<span class="ctr m" data-ctr="-1/-1" title="Marqueurs -1/-1 — clic : +1, clic droit : −1">−${minus}/−${minus}</span>` : '');
-    if (!ks.length && !pm) return '';
-    return '<div class="counters">' + pm + ks.map((k) => {
+    // +X/+X et −X/−X : plus de bulle permanente sur la carte. Ils s'affichent au survol, par-dessus
+    // l'illustration (et pendant l'appui sur téléphone, où le survol n'existe pas).
+    const pm = (plus || minus ? '<div class="ptmod">'
+      + (plus ? `<span class="ctr p"${ro ? '' : ' data-ctr="+1/+1"'} title="Marqueurs +1/+1 — clic : +1, clic droit : −1">+${plus}/+${plus}</span>` : '')
+      + (minus ? `<span class="ctr m"${ro ? '' : ' data-ctr="-1/-1"'} title="Marqueurs -1/-1 — clic : +1, clic droit : −1">−${minus}/−${minus}</span>` : '')
+      + '</div>' : '');
+    if (!ks.length) return pm;
+    return pm + '<div class="counters">' + ks.map((k) => {
       const n = c.counters[k];
       const cls = k === '+1/+1' ? 'p' : k === '-1/-1' ? 'm' : '';
       const emo = CTR_EMO[k];
