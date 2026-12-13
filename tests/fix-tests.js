@@ -13193,6 +13193,36 @@ t('Thunderclap Drake : copie le prochain éclair une fois par lancement du comma
   return true;
 });
 
+// 741. Sunbird's Invocation : révéler X cartes du dessus (X = valeur de mana du sort lancé depuis la main),
+// lancer gratuitement un sort de valeur de mana ≤ X parmi elles, le reste au fond de la bibliothèque.
+t("Sunbird's Invocation : sort gratuit parmi les X révélées, le reste au fond", () => {
+  const essai = (yes) => {
+    const s = H.game(db);
+    H.add(s, 'A', k("Sunbird's Invocation"), 'battlefield');
+    const rev = H.add(s, 'A', k('Grizzly Bears'), 'library'); // 1re du dessus : candidate (cmc 2)
+    const land = H.add(s, 'A', k('Forest'), 'library'); // terrain : exclu du lancement
+    const below = H.add(s, 'A', k('Island'), 'library'); // sous les deux révélées
+    const cast = H.add(s, 'A', k('Grizzly Bears'), 'hand'); // le sort lancé (cmc 2 → X = 2)
+    const y0 = H.yes; H.yes = yes;
+    H.act(s, 'A', { type: 'cast', id: cast, free: true });
+    H.resolve(s);
+    H.yes = y0;
+    return { s, rev, land, below };
+  };
+  const a = essai(true);
+  const bears = bfCardsOf(a.s, 'A').filter((c) => c.key === k('Grizzly Bears'));
+  if (bears.length !== 2) return 'avec oui : ' + bears.length + ' Grizzly Bears sur le champ (2 attendues : celle lancée + la révélée gratuite)';
+  const lib = a.s.players.A.zones.library;
+  if (lib.includes(a.rev)) return 'avec oui : la carte révélée jouée est restée en bibliothèque';
+  if (!lib.includes(a.land)) return 'avec oui : le terrain révélé a quitté la bibliothèque';
+  if (lib.indexOf(a.land) < lib.length - 2) return 'avec oui : le terrain révélé n’est pas au fond (position ' + lib.indexOf(a.land) + '/' + lib.length + ')';
+  const b = essai(false);
+  const bears2 = bfCardsOf(b.s, 'A').filter((c) => c.key === k('Grizzly Bears'));
+  if (bears2.length !== 1) return 'avec non : ' + bears2.length + ' Grizzly Bears sur le champ (1 attendue : la carte révélée ne doit pas être jouée)';
+  if (!b.s.players.A.zones.library.includes(b.rev)) return 'avec non : la carte révélée a quitté la bibliothèque alors qu’on a refusé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 
