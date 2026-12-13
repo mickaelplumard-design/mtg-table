@@ -11746,5 +11746,58 @@ t('Lot « un ou plusieurs » : le lot d’une génération reste lisible après 
   return true;
 });
 
+// 676. Archfiend of Depravity : « At the beginning of each opponent's end step, that player chooses up
+// to two creatures they control, then sacrifices the rest. » — les paramètres Forge ChooseCard.TargetControls
+// et SacrificeAll.Controller manquaient : le nœud était refusé, le joueur ne choisissait rien et ne
+// sacrifiait rien. Le choix doit porter sur SES créatures (pas celles de l'adversaire) et le sacrifice
+// sur les non choisies, chez ce joueur-là.
+t('Archfiend of Depravity : à la fin du tour adverse, ce joueur garde 2 créatures et sacrifie les autres', () => {
+  const s = H.game(db);
+  s.turn = { pid: 'B', n: 76, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Archfiend of Depravity'), 'battlefield');
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // à moi : jamais proposé ni sacrifié
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const b3 = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  const b4 = H.add(s, 'B', k('Typhoid Rats'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:Phase', { pid: 'B', step: 'end' });
+  let vu = 0, guard = 0;
+  while (guard++ < 30) {
+    if ((s.choices || []).length) {
+      for (const ch of s.choices.slice()) {
+        const vals = (ch.items || []).map((i) => i.v).filter((v) => v !== 'none');
+        vu++;
+        if (ch.pid !== 'B') return 'la question est posée à ' + ch.pid + ' au lieu du joueur du tour';
+        if (vals.some((v) => v === mine)) return 'la créature de l’adversaire est proposée au joueur du tour';
+        if (vals.length !== 4) return 'créatures proposées : ' + vals.length + ' (4 attendues : celles du joueur du tour)';
+        MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: [b1, b2] }, ch.pid);
+      }
+      continue;
+    }
+    if ((s.stack || []).length) { MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); continue; }
+    break;
+  }
+  if (!vu) return 'aucune question posée (ChooseCard non joué)';
+  const z = (id) => { for (const q of Object.keys(s.players)) for (const zn of Object.keys(s.players[q].zones || {})) if ((s.players[q].zones[zn] || []).includes(id)) return zn; return null; };
+  if (z(b1) !== 'battlefield' || z(b2) !== 'battlefield') return 'les créatures gardées ont quitté le champ de bataille';
+  if (z(b3) !== 'graveyard' || z(b4) !== 'graveyard') return 'les créatures non gardées ne sont pas au cimetière (' + z(b3) + ', ' + z(b4) + ')';
+  return z(mine) === 'battlefield' ? true : 'une créature de l’adversaire a été sacrifiée';
+});
+
+// 677. Contre-épreuve : le déclencheur ne se produit PAS à MON étape de fin (ValidPlayer$ Opponent)
+t('Archfiend of Depravity : rien ne se passe à ma propre fin de tour', () => {
+  const s = H.game(db);
+  s.turn = { pid: 'A', n: 77, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Archfiend of Depravity'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const b3 = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:Phase', { pid: 'A', step: 'end' });
+  H.resolve(s);
+  if ((s.choices || []).length) return 'une question a été posée à ma propre fin de tour';
+  const z = (id) => { for (const q of Object.keys(s.players)) for (const zn of Object.keys(s.players[q].zones || {})) if ((s.players[q].zones[zn] || []).includes(id)) return zn; return null; };
+  return (z(b1) === 'battlefield' && z(b2) === 'battlefield' && z(b3) === 'battlefield') ? true : 'des créatures ont été sacrifiées à ma fin de tour';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
