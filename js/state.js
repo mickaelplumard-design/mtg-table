@@ -4,8 +4,11 @@
   const ZONES = ['library', 'hand', 'battlefield', 'graveyard', 'exile', 'command'];
   const ZFR = { library: 'sa bibliothèque', hand: 'sa main', battlefield: 'le champ de bataille', graveyard: 'son cimetière', exile: "l'exil", command: 'la zone de commandement' };
   const PUBLIC = { battlefield: 1, graveyard: 1, exile: 1, command: 1 };
-  const COLORS = ['#A0522D', '#FF8000', '#8B7D6B', '#E8D5A9', '#FFD700', '#9a9a5f', '#00C8B4', '#7DD3FC',
-    '#5f8fb0', '#2F6BFF', '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#E5484D'];
+  // Ordre du nuancier : les teintes franches d'abord, les tons neutres (taupe, sable, gris-vert) à la fin.
+  // Les sièges ajoutés recevaient les premières cases : le 3e joueur héritait du taupe et le 4e du sable,
+  // d'où des plateaux qui paraissaient « sans couleur ».
+  const COLORS = ['#FF8000', '#2F6BFF', '#E5484D', '#00C8B4', '#B39DFF', '#FFD700', '#FF69B4', '#7F00FF',
+    '#7DD3FC', '#5f8fb0', '#8a5a8f', '#A0522D', '#9a9a5f', '#d0b0d8', '#8B7D6B', '#E8D5A9'];
   // Couleur attribuée d'office à un siège qui n'en choisit pas : uniquement des teintes franches.
   // Les tons neutres du nuancier (taupe, sable, gris-vert) restaient collés au 3e et au 4e joueur,
   // dont le plateau paraissait alors « de couleur neutre ».

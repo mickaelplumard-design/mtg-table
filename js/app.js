@@ -1831,7 +1831,7 @@
     if (!total) return;
     gapReport = { name: deck && deck.name, total, ok, gaps };
     // Un seul encadré à la fois : deux imports d'affilée empilaient deux rapports l'un sur l'autre.
-    if (gapBox && gapBox.parentNode) gapBox.remove();
+    document.querySelectorAll('#importPanel .gapbox').forEach((x) => x.remove());
     const box = document.createElement('div');
     box.className = 'gapbox ' + (gaps.length ? 'warn' : 'ok');
     box.innerHTML = `<b>Automatisation : ${ok}/${total} cartes jouées entièrement.</b>` + (gaps.length
@@ -1845,7 +1845,7 @@
     gapBox = box;
     if (gaps.length) { // la liste complète (le résumé est coupé à 12)
       const b = document.createElement('button'); b.type = 'button'; b.className = 'small ghost';
-      b.textContent = `📋 Voir les ${gaps.length} cartes`; b.title = 'Liste complète des cartes à arbitrer à la main';
+      b.textContent = gaps.length > 1 ? `📋 Voir les ${gaps.length} cartes` : '📋 Voir la carte'; b.title = 'Liste complète des cartes à arbitrer à la main';
       b.onclick = () => openModal({ type: 'gaps' });
       box.appendChild(document.createElement('br')); box.appendChild(b);
     }
