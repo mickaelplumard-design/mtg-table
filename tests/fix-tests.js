@@ -12509,6 +12509,45 @@ t('Gravebreaker Lamia : sort lancé depuis le cimetière moins cher de {1}', () 
   return true;
 });
 
+// 321. Risen Reef : « regarde la carte du dessus ; si c'est un terrain tu peux la mettre en jeu engagée,
+// sinon elle va dans ta main » (ForgetChanged$ True : la carte posée cesse d'être retenue).
+t('Risen Reef : terrain du dessus → champ de bataille engagé (accepté)', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Risen Reef'), 'battlefield');
+  const el = H.add(s, 'A', k('Brine Elemental'), 'hand');
+  const land = H.add(s, 'A', k('Forest'), 'library');
+  const lib = s.players.A.zones.library; lib.splice(lib.indexOf(land), 1); lib.unshift(land);
+  H.yes = true;
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[el], pid: 'A', to: 'battlefield', from: 'hand' });
+  H.resolve(s);
+  if (H.zone(s, land) !== 'battlefield') return 'terrain en ' + H.zone(s, land) + ' (champ attendu)';
+  if (!s.cards[land].tapped) return 'le terrain arrive dégagé (engagé attendu)';
+  return true;
+});
+
+t('Risen Reef : terrain refusé → dans la main ; carte non-terrain → dans la main aussi', () => {
+  // refus
+  let s = H.game(db);
+  H.add(s, 'A', k('Risen Reef'), 'battlefield');
+  let el = H.add(s, 'A', k('Brine Elemental'), 'hand');
+  let land = H.add(s, 'A', k('Forest'), 'library');
+  let lib = s.players.A.zones.library; lib.splice(lib.indexOf(land), 1); lib.unshift(land);
+  H.yes = false;
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[el], pid: 'A', to: 'battlefield', from: 'hand' });
+  H.resolve(s);
+  H.yes = true;
+  if (H.zone(s, land) !== 'hand') return 'terrain refusé en ' + H.zone(s, land) + ' (main attendue)';
+  // carte non-terrain : aucune question, la carte va dans la main
+  s = H.game(db);
+  H.add(s, 'A', k('Risen Reef'), 'battlefield');
+  el = H.add(s, 'A', k('Brine Elemental'), 'hand');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'library');
+  lib = s.players.A.zones.library; lib.splice(lib.indexOf(bolt), 1); lib.unshift(bolt);
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[el], pid: 'A', to: 'battlefield', from: 'hand' });
+  H.resolve(s);
+  return H.zone(s, bolt) === 'hand' ? true : 'sort non-terrain en ' + H.zone(s, bolt) + ' (main attendue)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 

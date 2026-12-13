@@ -4543,7 +4543,7 @@
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen', 'RememberLKI'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
-    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook'],
+    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
@@ -5280,8 +5280,15 @@
           const ctx2 = { me, src: me, lki: ctx.lki || [], it: it2, ti: ctx.ti };
           let condOk = true;
           try {
+            // Même règle que la garde plus bas : « ConditionDefined$ Remembered | ConditionPresent$ Land »
+            // porte sur les cartes RETENUES (Risen Reef, Treasure Chest) — sans le jeu défini, le filtre
+            // « Land » était testé contre le plateau et la carte partait en main au lieu du champ de bataille.
+            const cd0 = String(p.ConditionDefined || '').split('&')[0].trim();
+            const remCd = /^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?)$/.test(cd0);
+            const remSet = remCd ? (me.fgMem || []).map((id) => (id && s.cards[id] ? s.cards[id] : null)).filter(Boolean) : null;
+            const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : undefined)) : undefined;
             if (p.Condition && !fgCond(s, me, sc, p, it2, ctx2)) condOk = false;
-            else if ((p.ConditionPresent || p.ConditionCheckSVar || p.ConditionCompare) && !fgCond(s, me, sc, p, it2, ctx2, 'Condition')) condOk = false;
+            else if ((p.ConditionPresent || p.ConditionCheckSVar || p.ConditionCompare) && !fgCond(s, me, sc, p, it2, ctx2, 'Condition', defs0)) condOk = false;
           } catch (e) { /* condition illisible : on demande comme avant */ }
           if (!condOk) { ctx.ok = false; continue; }
         }
@@ -5731,6 +5738,7 @@
               // « … with two additional +1/+1 counters on it » (The Darkness Crystal)
               if (to === 'battlefield' && p.WithCountersType) addCtr(s, c, FG_CTR[p.WithCountersType] || String(p.WithCountersType).toLowerCase(), p.WithCountersAmount ? amt('WithCountersAmount') : 1);
               if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(c.id);
+              if (p.ForgetChanged === 'True') me.fgMem = (me.fgMem || []).filter((x) => x !== c.id);
               // « StaticEffect$ Animate » (Portal to Phyrexia) : la carte revient avec un type supplémentaire
               // (SVar:Animate → Mode$ Continuous | AddType$ Phyrexian)
               if (p.StaticEffect && sc && sc.svar && sc.svar[p.StaticEffect]) {
@@ -5879,6 +5887,10 @@
               if (to === 'exile' && p.Duration === 'UntilHostLeavesPlay' && me && zoneOf(s, me.id) === 'battlefield') (me.linkedExile = me.linkedExile || []).push(c.id);
             }
             if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(c.id);
+            // « ForgetChanged$ True » (Risen Reef, Treasure Chest) : la carte déplacée cesse d'être retenue —
+            // la clause suivante (« if you don't put the card onto the battlefield, put it into your hand »)
+            // ne doit pas la reprendre.
+            if (p.ForgetChanged === 'True') me.fgMem = (me.fgMem || []).filter((x) => x !== c.id);
             const FR = { battlefield: 'arrive sur le champ de bataille', graveyard: 'va au cimetière', hand: 'retourne dans la main de son propriétaire', library: 'va dans la bibliothèque de son propriétaire', exile: 'est exilé(e)' };
             L(s, ctrl, `§1 ${FR[to]} (§0).`, [me.key, c.key]);
           }
@@ -12691,7 +12703,17 @@
     }
     if (o.op === 'fgMay') {
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it);
-      if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} choisit de ne pas le faire (§0).`, [ch.key]); return; }
+      if (!yes) {
+        L(s, ch.pid, `${pn(s, ch.pid)} choisit de ne pas le faire (§0).`, [ch.key]);
+        // « you may put it onto the battlefield … If you DON'T, put it into your hand » (Risen Reef, Treasure
+        // Chest, Scholar of New Horizons) : le refus ne coupe pas la chaîne, la clause « sinon » est le nœud
+        // suivant et déplace la même carte retenue depuis la même zone de départ.
+        const nd = fe && o.ref ? fgNode(fe.sc, o.ref) : null;
+        const sp2 = nd && nd.SubAbility ? fgNode(fe.sc, nd.SubAbility) : null;
+        if (sp2 && sp2.DB === 'ChangeZone' && /Remembered/.test(String(sp2.Defined || '')) && String(sp2.Origin || '') === String(nd.Origin || ''))
+          forgeRun(s, o.it, fe.sc, nd.SubAbility, { me, src: me, lki: o.lki || [], ti: o.ti || 0, ok: false });
+        return;
+      }
       onceDone(s, o.it);
       if (fe) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, ok: true });
       return;
