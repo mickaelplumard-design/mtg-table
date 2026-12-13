@@ -10929,5 +10929,56 @@ t('Sewer Nemesis : joueur choisi à l’arrivée, force/endurance = son cimetiè
   return v.p === 3 && v.t === 3 ? true : 'P/T = ' + v.p + '/' + v.t + ' (3/3 attendu : 3 cartes au cimetière de B)';
 });
 
+// 620. Bonehoard Dracosaur : « At the beginning of your upkeep, exile the top two cards of your library. You may
+// play them this turn. If you exiled a land card this way, create a 3/1 red Dinosaur creature token. If you exiled
+// a nonland card this way, create a Treasure token. » — la statique STANDARD de Forge « Play » (aucun SVar:Play
+// dans le script) refusait toute la chaîne, et la condition `ConditionDefined$ Remembered | ConditionPresent$ Land`
+// était testée contre le champ de bataille au lieu des cartes exilées.
+t('Bonehoard Dracosaur : terrain exilé → Dinosaure, créature exilée → trésor, les deux → les deux', () => {
+  const pose = (lib) => {
+    const s = H.game(db);
+    H.add(s, 'A', k('Bonehoard Dracosaur'), 'battlefield');
+    s.players.A.zones.library = [];
+    for (const n of lib.slice().reverse()) H.add(s, 'A', k(n), 'library');
+    s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+    H.resolve(s, 5);
+    const names = s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((c) => c.token).map((c) => ((s.db[c.key] || {}).name || c.key));
+    const playable = (s.players.A.zones.exile || []).filter((x) => s.cards[x] && s.cards[x].mayPlay).length;
+    return { dino: names.filter((n) => n === 'Dinosaur').length, tre: names.filter((n) => n === 'Treasure').length, playable, exil: (s.players.A.zones.exile || []).length };
+  };
+  const ll = pose(['Forest', 'Island']); if (ll.dino !== 1 || ll.tre !== 0) return 'deux terrains → ' + JSON.stringify(ll) + ' (Dinosaure seul attendu)';
+  const cc = pose(['Grizzly Bears', 'Hill Giant']); if (cc.dino !== 0 || cc.tre !== 1) return 'deux créatures → ' + JSON.stringify(cc) + ' (trésor seul attendu)';
+  const lc = pose(['Forest', 'Grizzly Bears']); if (lc.dino !== 1 || lc.tre !== 1) return 'terrain + créature → ' + JSON.stringify(lc) + ' (les deux attendus)';
+  if (ll.playable !== 2 || lc.playable !== 2) return 'cartes exilées non jouables : ' + JSON.stringify({ ll: ll.playable, lc: lc.playable });
+  return true;
+});
+
+// 621. Bonehoard Dracosaur : reconnue par la couverture (chaîne Forge acceptée, plus de clause « à faire à la main »)
+t('Bonehoard Dracosaur : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Bonehoard Dracosaur'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
+// 622. Eruth, Tormented Prophet : « If you would draw a card, exile the top two cards of your library instead.
+// You may play those cards this turn. » — même statique standard « Play » : la pioche est remplacée par l'exil
+// de deux cartes, jouables ce tour-ci (effet observable, pas seulement la couverture).
+t('Eruth, Tormented Prophet : pioche remplacée par deux cartes exilées et jouables', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Eruth, Tormented Prophet'), 'battlefield');
+  s.players.A.zones.library = [];
+  for (const n of ['Grizzly Bears', 'Hill Giant']) H.add(s, 'A', k(n), 'library');
+  const id0 = H.add(s, 'A', k('Forest'), 'library');
+  MT.State._.draw(s, 'A', 1);
+  if (s.players.A.zones.hand.length) return 'une carte est arrivée en main (' + s.players.A.zones.hand.length + ')';
+  const ex = s.players.A.zones.exile || [];
+  if (ex.length !== 2) return 'exil = ' + ex.length + ' (2 attendu)';
+  const jouables = ex.filter((x) => s.cards[x] && s.cards[x].mayPlay && s.cards[x].mayPlay.until === 'turn');
+  if (jouables.length !== 2) return 'cartes jouables ce tour-ci : ' + jouables.length + ' (2 attendu)';
+  if (s.players.A.zones.library.length !== 1 || s.players.A.zones.library[0] !== id0) return 'bibliothèque : ' + s.players.A.zones.library.length + ' carte(s) (le terrain doit rester)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

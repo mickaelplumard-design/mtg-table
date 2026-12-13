@@ -4794,6 +4794,11 @@
     for (const n of names) {
       if (!sc.svar[n] && n === 'MustBlock' && p.RememberObjects && eot) { out.push({ k: 'mustBlk' }); continue; }
       if (!sc.svar[n] && n === 'MustAttack' && p.RememberObjects && eot) { out.push({ k: 'mustAttack' }); continue; } // « attack this turn if able » (Gogo) // « They block this turn if able » (Domineering Will : statique sans SVar)
+      // « StaticAbilities$ Play » : statique STANDARD de Forge (aucun SVar:Play dans le script — 116 cartes du
+      // corpus l'utilisent) : « tu peux jouer les cartes mémorisées (ce tour-ci) ». Sans cette reconnaissance,
+      // fgWhy refusait « effet statique Play » et la carte retombait sur la lecture du texte, clauses
+      // conditionnelles comprises (Bonehoard Dracosaur : les deux jetons restaient « à faire à la main »).
+      if (!sc.svar[n] && /^Play$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True' } }); continue; }
       if (!sc.svar[n]) return 'statique ' + n; const st = fgParams(sc.svar[n]);
       if (st.Mode === 'Continuous' && st.MayPlay === 'True' && REM.test(st.Affected || '') && /^(Exile|Graveyard)$/.test(st.AffectedZone || 'Exile') && p.RememberObjects
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description'])) out.push({ k: 'may', st });
@@ -5176,7 +5181,16 @@
       // garde, un NumCards négatif ferait piocher « tout sauf la dernière ».
       if (p.ConditionPresent || p.ConditionCheckSVar || p.ConditionCompare) {
         let cOk = true;
-        try { cOk = fgCond(s, me, sc, p, it, { me, src: me, lki: ctx.lki, it, ti: ctx.ti }, 'Condition'); } catch (e) { cOk = true; }
+        try {
+          // « ConditionDefined$ Remembered | ConditionPresent$ Land » (Bonehoard Dracosaur) : la condition porte
+          // sur les cartes MÉMORISÉES, pas sur le champ de bataille. Sans le jeu défini, le filtre était testé
+          // contre tout le plateau (« Land » vrai dès qu'un terrain traînait) et les deux jetons sortaient.
+          const cd0 = String(p.ConditionDefined || '').split('&')[0].trim();
+          const remCd = /^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?)$/.test(cd0);
+          const remSet = remCd ? (me.fgMem || []).map((id) => cardOf(id)).filter(Boolean) : null;
+          const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : [])) : undefined;
+          cOk = fgCond(s, me, sc, p, it, { me, src: me, lki: ctx.lki, it, ti: ctx.ti }, 'Condition', defs0);
+        } catch (e) { cOk = true; }
         if (!cOk) continue;
       }
       // Cibles de ce nœud : les suivantes parmi celles choisies au lancement
