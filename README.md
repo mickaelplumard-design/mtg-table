@@ -18,11 +18,20 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 863 cartes automatisées sur 34 480** (83,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 869 cartes automatisées sur 34 480** (83,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 031 cartes automatisées sur 11 368** soit **88,3 %**, et **96,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 330 cartes bloquées, 7 sans fiche.
+  **10 034 cartes automatisées sur 11 368** soit **88,3 %**, et **96,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 327 cartes bloquées, 7 sans fiche.
+- **Neyali, Suns' Vanguard** (9 decks) : le déclencheur « quand un ou plusieurs jetons que vous contrôlez attaquent un
+  joueur, exilez la carte du dessus de votre bibliothèque ; **pendant tout tour où vous avez attaqué avec un jeton**,
+  vous pouvez jouer cette carte » exilait bien la carte mais la permission était refusée en bloc : la statique Forge
+  `MayPlay$ True | CheckSVar$ Z` n'était reconnue que **sans condition**, donc la chaîne tombait en « ✋ à faire à la
+  main » et la carte restait morte à l'exil. Une permission de jeu peut désormais porter sa condition
+  (`CheckSVar`/`SVarCompare`/`Condition`), réévaluée **à chaque tentative de lancement** (`mayCondOk`) : la carte est
+  jouable le tour de l'attaque et se referme au tour suivant. Nouveau décompte Forge `Count$CreaturesAttackedThisTurn
+  <filtre>` (contrôleur implicite = vous, `atkTurn`). Débloque aussi **Avengers Assemble!** et **Robber of the Rich**
+  (même motif) : +3 cartes jouées, 13 emplacements, 0 perte ; +6 au corpus.
 - **Mayhem** (Chameleon Master of Disguise, The Squadron Sinister, Oscorp Industries, Rocket-Powered Goblin Glider) :
   « vous pouvez lancer cette carte depuis votre cimetière si vous l'avez défaussée ce tour-ci ». Le lancement depuis
   le cimetière existait déjà (`c.discT`, posé à chaque défausse), mais la ligne de mot-clé `Mayhem {2}{U}` n'était pas
