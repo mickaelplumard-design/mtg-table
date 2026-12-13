@@ -12220,5 +12220,37 @@ t('Sphinx of the Second Sun : phase de début supplémentaire après la 2e phase
   return true;
 });
 
+// Drannith Magistrate : « Your opponents can't cast spells from anywhere other than their hands. »
+// (script Forge CantBeCast | ValidCard$ Card.!wasCastFromTheirHand | Caster$ Opponent). La propriété
+// négative `wasCastFromTheirHand` est lue : un adversaire ne peut lancer que depuis sa main ; son
+// contrôleur, lui, garde toutes ses voies (Caster$ Opponent).
+t('Drannith Magistrate : un adversaire ne lance pas depuis le cimetière (flashback)', () => {
+  // sans Drannith, Faithless Looting se lance depuis le cimetière
+  let s = H.game(db);
+  const fl0 = H.add(s, 'B', k('Faithless Looting'), 'graveyard');
+  s.players.B.pool = { R: 3 };
+  const r0 = MT.Rules.castCheck(s, 'B', fl0, { force: true });
+  if (!r0.ok) return 'témoin : sans Drannith le flashback devrait être lançable (' + r0.why + ')';
+  // avec Drannith chez A : refusé
+  s = H.game(db);
+  H.add(s, 'A', k('Drannith Magistrate'), 'battlefield');
+  const fl = H.add(s, 'B', k('Faithless Looting'), 'graveyard');
+  s.players.B.pool = { R: 3 };
+  const r1 = MT.Rules.castCheck(s, 'B', fl, { force: true });
+  if (r1.ok) return 'Drannith laisse l’adversaire lancer depuis son cimetière';
+  if (!/Drannith/.test(String(r1.why || ''))) return 'refus inattendu : ' + r1.why;
+  // depuis la main, l'adversaire lance normalement
+  const fl2 = H.add(s, 'B', k('Faithless Looting'), 'hand');
+  s.players.B.pool = { R: 3 };
+  const r2 = MT.Rules.castCheck(s, 'B', fl2, { force: true });
+  if (!r2.ok) return 'l’adversaire doit pouvoir lancer depuis sa main : ' + r2.why;
+  // le contrôleur de Drannith n'est pas concerné
+  const fl3 = H.add(s, 'A', k('Faithless Looting'), 'graveyard');
+  s.players.A.pool = { R: 3 };
+  const r3 = MT.Rules.castCheck(s, 'A', fl3, { force: true });
+  if (!r3.ok) return 'Drannith bloque aussi son propre contrôleur : ' + r3.why;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
