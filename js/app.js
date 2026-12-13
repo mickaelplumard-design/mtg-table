@@ -4653,6 +4653,31 @@
   for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { clearTimeout(lpT); lpT = null; });
   // Le menu natif de l'appui long (Android) est remplacé par le zoom
   document.addEventListener('contextmenu', (e) => { if (e.isTrusted && Date.now() - lpAt < 1500) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  // iPhone : au doigt, un bouton ne réagit parfois qu'à la 2e ou 3e tentative — le clic natif est perdu
+  // dès que le doigt glisse de deux ou trois pixels (Safari croit à un défilement). On retient donc le
+  // bouton touché au posé, et si aucun clic n'arrive au relâchement, on le déclenche nous-mêmes.
+  let tapBtn = null, tapClicVu = 0;
+  document.addEventListener('click', () => { tapClicVu = Date.now(); }, true);
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') { tapBtn = null; return; }
+    const b = e.target.closest('button, [data-top], [data-close], [data-cmdcast]');
+    tapBtn = b ? { el: b, x: e.clientX, y: e.clientY, t: Date.now() } : null;
+  }, true);
+  document.addEventListener('pointermove', (e) => {
+    if (tapBtn && (Math.abs(e.clientX - tapBtn.x) > 14 || Math.abs(e.clientY - tapBtn.y) > 14)) tapBtn = null;
+  }, true);
+  document.addEventListener('pointercancel', () => { tapBtn = null; }, true);
+  document.addEventListener('pointerup', (e) => {
+    const t = tapBtn; tapBtn = null;
+    if (!t || e.pointerType !== 'touch' || Date.now() - t.t > 1200) return;
+    if (Math.abs(e.clientX - t.x) > 14 || Math.abs(e.clientY - t.y) > 14) return;
+    const vu = tapClicVu;
+    setTimeout(() => {
+      if (tapClicVu !== vu) return;              // le clic natif est bien arrivé
+      if (!t.el.isConnected || t.el.disabled) return;
+      t.el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    }, 340);
+  }, true);
   // Sur la carte agrandie ou le fond : pincer = agrandir / réduire la carte ; un simple toucher = fermer.
   // touchend annulé : pas de clic fantôme sur ce qui se trouve sous le doigt.
   for (const el of [zoomBg, zoomEl]) {
