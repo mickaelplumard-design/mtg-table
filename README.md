@@ -18,11 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 847 cartes automatisées sur 34 480** (83,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 850 cartes automatisées sur 34 480** (83,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 021 cartes automatisées sur 11 368** soit **88,2 %**, et **96,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 340 cartes bloquées, 7 sans fiche.
+  **10 022 cartes automatisées sur 11 368** soit **88,2 %**, et **96,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 339 cartes bloquées, 7 sans fiche.
+- **Chandra's Incinerator** : « ce sort coûte {X} de moins, où X est le total des blessures non-combat infligées à vos
+  adversaires ce tour » et « chaque fois qu'une source que vous contrôlez inflige des blessures non-combat à un
+  adversaire, cette créature inflige autant de blessures à une créature ou un planeswalker **que ce joueur** contrôle ».
+  Deux manques : les blessures non-combat du tour n'étaient comptées nulle part (`NonCombatDamageDealtThisTurn`, par
+  joueur), et le paramètre Forge `DealDamage$ TargetsWithDefinedController$ TriggeredTarget` était inconnu — la fenêtre
+  de ciblage proposait donc les créatures de tous les camps. Les deux sont lus maintenant : réduction exacte, cible
+  limitée au joueur blessé (refus journalisé sinon), blessures égales au montant infligé. +1 carte jouée (9 decks), 0
+  perte ; le corpus gagne aussi Fear of Burning Alive et Satyr Firedancer (même paramètre).
 - **Aven Mindcensor** : « si un adversaire devait chercher dans une bibliothèque, il ne cherche que parmi les quatre
   premières cartes de celle-ci ». Sa statique Forge (`Affected$ Player.Opponent | AddKeyword$ LimitSearchLibrary`)
   portait sur un **joueur**, une famille que le moteur ne lisait pas du tout : la carte ne limitait rien. La fenêtre
