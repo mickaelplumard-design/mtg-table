@@ -13915,5 +13915,83 @@ t('Iron Spider, Stark Upgrade : {T} pose un marqueur sur chaque créature-artefa
   return true;
 });
 
+// 765-768. Affaires (« Case ») : la ligne « To solve — … » est un déclencheur de fin de tour que le script
+//      Forge décrit (T:Mode$ Phase | IsPresent$ Card.Self+!IsSolved | Execute$ AlterAttribute Solved), et le
+//      rappel entre parenthèses manque dans info().text : sans reconnaissance, l'affaire n'est jamais résolue
+//      et la clause « Solved — … » reste morte.
+t('Case of the Ransacked Lab : 4 éphémères/rituels lancés ce tour → affaire résolue à la fin du tour', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Case of the Ransacked Lab'), 'battlefield');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+  s.castsT = { n: s.turn.n, ids: [bolt, bolt, bolt, bolt] };
+  s.turn.step = 'end';
+  MT.Rules.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  if (!s.stack.length) return 'aucun déclencheur « To solve » posé sur la pile';
+  H.resolve(s);
+  return s.cards[id].solved === true ? true : 'affaire non résolue (' + JSON.stringify(s.cards[id].solved) + ')';
+});
+
+t('Case of the Ransacked Lab : 3 sorts seulement → pas résolue (condition du script)', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Case of the Ransacked Lab'), 'battlefield');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+  s.castsT = { n: s.turn.n, ids: [bolt, bolt, bolt] };
+  s.turn.step = 'end';
+  MT.Rules.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(s);
+  return s.cards[id].solved ? 'résolue avec 3 sorts' : true;
+});
+
+t('Case of the Locked Hothouse : 7 terrains → résolue ; 6 terrains → non', () => {
+  const g = (n) => {
+    const s = H.game(db);
+    const id = H.add(s, 'A', k('Case of the Locked Hothouse'), 'battlefield');
+    for (let i = 0; i < n; i++) H.add(s, 'A', k('Forest'), 'battlefield');
+    s.turn.step = 'end';
+    MT.Rules.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+    H.resolve(s);
+    return !!s.cards[id].solved;
+  };
+  if (!g(7)) return 'affaire non résolue avec 7 terrains';
+  if (g(6)) return 'affaire résolue avec 6 terrains';
+  return true;
+});
+
+t('Case of the Locked Hothouse : une fois résolue, terrains et sorts de créature par le dessus ; artefact non', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Case of the Locked Hothouse'), 'battlefield');
+  const rm0 = MT.Rules.ruleMods(s, 'A');
+  if (rm0.topLands || rm0.topSpells.length) return 'permission accordée avant résolution';
+  s.cards[id].solved = true;
+  const rm = MT.Rules.ruleMods(s, 'A');
+  if (!rm.topLands) return 'les terrains du dessus ne sont pas jouables';
+  if (!rm.topSpells.some((f) => /creature/.test(f) && /enchantment/.test(f))) return 'sorts du dessus = ' + JSON.stringify(rm.topSpells);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const lib = s.players.A.zones.library; const j = lib.indexOf(bear); if (j > 0) { lib.splice(j, 1); lib.unshift(bear); }
+  if (!MT.Rules.altPlays(s, 'A', s.cards[bear]).some((x) => (x.ways || []).some((w) => w.alt === 'top'))) return 'Grizzly Bears non lançable depuis le dessus';
+  const sw = H.add(s, 'A', k('Sol Ring'), 'library');
+  const j2 = lib.indexOf(sw); if (j2 > 0) { lib.splice(j2, 1); lib.unshift(sw); }
+  if (MT.Rules.altPlays(s, 'A', s.cards[sw]).length) return 'un artefact est proposé depuis le dessus';
+  return true;
+});
+
+t('Case of the Ransacked Lab : une fois résolue, lancer un éphémère fait piocher (pas avant)', () => {
+  const go = (solved) => {
+    const s = H.game(db);
+    const id = H.add(s, 'A', k('Case of the Ransacked Lab'), 'battlefield');
+    s.cards[id].solved = solved;
+    for (let i = 0; i < 3; i++) H.add(s, 'A', k('Mountain'), 'library');
+    const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    for (let i = 0; i < 2; i++) { const m = H.add(s, 'A', k('Mountain'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: m }); }
+    H.act(s, 'A', { type: 'cast', id: bolt, targets: [{ pid: 'B' }] });
+    H.resolve(s);
+    return s.players.A.zones.hand.length;
+  };
+  const withSolved = go(true), without = go(false);
+  if (withSolved !== 1) return 'résolue : main = ' + withSolved + ' carte(s) (1 attendue)';
+  if (without !== 0) return 'non résolue : main = ' + without + ' carte(s) (0 attendue)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

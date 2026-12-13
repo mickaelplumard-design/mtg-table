@@ -545,6 +545,11 @@
     // (« ... » ou « . . . »), que le texte Oracle utilise alors que le script Forge écrit « . . . ».
     const stripName = (l) => String(l).replace(/^\s*(?:\.{3}|…|\.(?:\s*\.){2,})\s*/, '').replace(/^[[(]?(?:∞|☾|☀|✶|⟳)[)\]]?\s*—\s*/, '').replace(/^[A-Z][\w' -]{2,30} — /, '');
     const lines = lines2(text).map(stripName).filter((l) => /^((?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i.test(l));
+    // « To solve — … » (affaires / Cases) : Forge la décrit comme un déclencheur de fin de tour
+    // (T:Mode$ Phase | Phase$ End of Turn | … | TriggerDescription$ To solve — …), pas comme un
+    // « When/Whenever/At ». Sans cette reconnaissance la ligne reste en « à faire à la main » et
+    // l'affaire n'est jamais résolue.
+    const solveLines = lines2(text).filter((l) => /^To solve\b/i.test(String(l).trim()));
     const exact = (l) => { const cond = fgNorm(stripName(l.match(/^((?:When|Whenever|At)\b[^,]*?),/i)[1])); return fts.filter((p) => p.TriggerDescription && fgNorm(stripName(String(p.TriggerDescription).split(',')[0])) === cond); };
     const used = new Set(); for (const l of lines) exact(l).forEach((p) => used.add(p));
     const out = []; const replaced = new Set();
@@ -563,6 +568,16 @@
       if (!mine.length || !mine.every(ok)) continue; // Forge ne décrit pas (entièrement) cette ligne : on garde la lecture du texte
       replaced.add(line);
       for (const p of mine) out.push({ ev: 'F:' + (p.Mode === 'SpellCast' && p.TargetsValid ? 'SpellCastT' : p.Mode), fg: p, f: {}, cond: m[1], eff: m[2], text: line, fgx: p.Execute || null, fgOpt: !!p.OptionalDecider, fgDesc: p.TriggerDescription });
+    }
+    // Ligne « To solve — … » : déclencheur de la résolution de l'affaire (fin de tour, condition du script)
+    // Le rappel entre parenthèses (« (If unsolved, solve at the beginning of your end step.) ») manque dans
+    // info().text : comparer sans les parenthèses, des deux côtés.
+    const noPar = (x) => fgNorm(String(x).replace(/\([^)]*\)/g, ' '));
+    for (const raw of solveLines) {
+      const line = stripName(raw);
+      const mine = fts.filter((p) => p.TriggerDescription && p.Execute && noPar(stripName(String(p.TriggerDescription))) === noPar(line));
+      if (!mine.length || !mine.every(ok)) continue;
+      for (const p of mine) out.push({ ev: 'F:' + p.Mode, fg: p, f: {}, cond: 'To solve — ' + line, eff: line, text: raw, fgx: p.Execute, fgOpt: !!p.OptionalDecider, fgDesc: p.TriggerDescription, fgSolve: true });
     }
     return trig.filter((t) => !replaced.has(t.text)).concat(out);
   }
@@ -2388,6 +2403,18 @@
       // « The "legend rule" doesn't apply to permanents you control » (Sakashima) : on lit le texte de la carte
       // d'origine, car une copie garde ses capacités tout en affichant un autre nom.
       if (c.ctrl === pid) { const ow = String((s.db[c.key] || {}).text || ''); if (/legend rule["”]?\s*doesn['’]?t apply to permanents you control/i.test(ow)) r.noLegend = true; }
+      // Affaire résolue (« Case ») : « Solved — … you may play lands and cast creature and enchantment spells
+      // from the top of your library ». Le script Forge le décrit comme un MayPlay sur la bibliothèque, que
+      // fgMays ne couvre pas (il ne lit que le champ de bataille, le cimetière et l'exil) : la permission est
+      // donc lue dans le texte de la carte, et seulement quand l'affaire est résolue (c.solved).
+      if (c.ctrl === pid && c.solved) {
+        const sl = (String((s.db[c.key] || {}).text || '').match(/^Solved —.*$/gim) || []).join(' ');
+        const tsp = sl.match(/you may (play lands and )?cast ([a-z ]+?) spells? from the top of your library/i);
+        if (tsp) {
+          if (tsp[1]) { r.topLands = true; r.src.push({ k: 'topLands', key: c.key, id: c.id, m: { k: 'topLands' } }); }
+          r.topSpells.push(tsp[2].trim()); r.src.push({ k: 'topSpells', key: c.key, id: c.id, m: { k: 'topSpells', f: tsp[2].trim() } });
+        } else if (/you may play lands? from the top of your library/i.test(sl)) { r.topLands = true; r.src.push({ k: 'topLands', key: c.key, id: c.id, m: { k: 'topLands' } }); }
+      }
       for (const m of info(s.db, c).rmods) {
         const mine = c.ctrl === pid;
         let used = true;
@@ -15521,13 +15548,14 @@
     // Un déclencheur lu par le texte peut être décrit par un AUTRE déclencheur Forge de la carte
     // (Moraug : landfall lu par le texte, effet décrit par le déclencheur ChangesZone du script).
     const fgTrigAlt = (i.trig.find((x) => x.fgx && fgOk(x.fgx)) || {}).fgx || null;
-    for (const t of i.trig) out.manual.push(...left(t.fgx || fgTrigAlt, t.fgDesc, dry(t.eff)).map((x) => '[déclencheur] ' + x));
+    for (const t of i.trig) if (!t.fgSolve) out.manual.push(...left(t.fgx || fgTrigAlt, t.fgDesc, dry(t.eff)).map((x) => '[déclencheur] ' + x)); // « To solve — … » : la 2ᵉ moitié est une CONDITION, pas un effet
     for (const a of i.acts) {
       const efA = String(a.effect || '').trim();
       if (!a.mana && !/^monstrosity (\d+|x)(?:, where x is the number of counters among creatures you control)?\.?$/i.test(efA) && !HELM_RE.test(efA)) out.manual.push(...left(a.fgx, '', dry(a.effect)).map((x) => '[capacité] ' + x)); // Monstruosité : posée à l'activation ; Helm : traité en bloc
     }
     for (let l of lines2(i.text)) {
       if (!l.trim()) continue;
+      if (trigLines.has(l)) continue; // déclencheur reconnu, y compris « To solve — … » (affaires)
       const l2 = l.replace(/^(?:\.{1,3}\s*)?(?:(?:∞|☾|☀|✶|⟳)\s*—\s*|[A-Z][\w' -]{2,30} — )/, ''); // « . . . Catch — … » (Captain America), « ∞ — … » (The Soul Stone)
       // « When this Class becomes level N, … » : poussé dynamiquement à la montée de niveau (motif « level N »), pas dans i.trig
       const lc = l2.match(/^When this Class becomes level \d+, (.+)$/i);
