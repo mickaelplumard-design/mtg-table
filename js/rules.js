@@ -12,7 +12,7 @@
   };
   const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
   const KW = ['flying', 'reach', 'vigilance', 'trample', 'deathtouch', 'lifelink', 'first strike', 'double strike', 'menace', 'indestructible',
-    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'dethrone', 'melee', 'myriad', 'flanking', 'mentor', 'enlist', 'skulk', 'shadow', 'horsemanship', 'split second', 'undying', 'persist', 'rebound', 'warp'];
+    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'dethrone', 'melee', 'myriad', 'flanking', 'mentor', 'enlist', 'skulk', 'shadow', 'horsemanship', 'split second', 'undying', 'persist', 'rebound', 'warp', 'modular'];
   const KW_FR = { shadow: 'ombre', horsemanship: 'équitation', toxic: 'toxique', flying: 'vol', reach: 'portée', vigilance: 'vigilance', trample: 'piétinement', deathtouch: 'contact mortel', lifelink: 'lien de vie',
     'first strike': 'initiative', 'double strike': 'double initiative', menace: 'menace', indestructible: 'indestructible', haste: 'célérité',
     defender: 'défenseur', infect: 'infection', hexproof: 'défense talismanique', shroud: 'linceul', flash: 'flash', wither: 'flétrissure', prowess: 'prouesse', fear: 'peur', intimidate: 'intimidation' };
@@ -96,6 +96,7 @@
       const isKw = (p) => KW.some((k) => p === k || p.startsWith(k + ' ')) || /^(ward|protection|equip|enchant|warp|.*walk$|cumulative|kicker|flashback|cycling|cascade|toxic \d+$)/.test(p);
       if (parts.length && parts.every(isKw)) for (const p of parts) { const k = KW.find((k) => p === k || p.startsWith(k + ' ')); if (k) kw[k] = true;
         const tx = p.match(/^toxic (\d+)$/); if (tx) kw.toxic = (+kw.toxic || 0) + +tx[1]; // Toxique N (702.164)
+        const md = p.match(/^modular (\d+)$/); if (md) kw.modular = +md[1]; // Modulaire N (702.43)
         const lw = p.match(/^(plains|island|swamp|mountain|forest|desert|nonbasic land|legendary land|snow land|artifact land)walk$/); if (lw) kw['walk:' + lw[1]] = true; // traversée de terrain (702.14)
         const pm = p.match(/^protection from (.+)$/); if (pm) for (const w of pm[1].split(/,? and from |, from |, | and /)) { const x = PRO_W[w.trim()] || proType(w); if (x) kw['pro:' + x] = true; } }
     }
@@ -11165,6 +11166,8 @@
       if (/^Soulbond\b/m.test(i.text) && others.length) addPick(s, c.ctrl, `Engagement d'âme (${St().cardName(s, c)}) : associer à une autre créature ?`, others.map((o) => o.id).concat('none'), { op: 'pair', id: c.id }, c.key, 0, others.map((o) => St().cardName(s, o)).concat('Non'));
       else for (const o of others) if (/^Soulbond\b/m.test(info(s.db, o).text)) { addPick(s, c.ctrl, `Engagement d'âme (${St().cardName(s, o)}) : l'associer à ${St().cardName(s, c)} ?`, [c.id, 'none'], { op: 'pair', id: o.id }, o.key, 0, [St().cardName(s, c), 'Non']); break; } }
     { const bt = s.phase === 'game' && i.text.match(/^Bloodthirst (\d+)(?: \(|$)/m); if (bt && living(s).some((q) => q !== c.ctrl && s.players[q].dmgT === s.turn.n)) addCtr(s, c, '+1/+1', +bt[1]); } // 702.54
+    { const md = s.phase === 'game' && i.text.match(/^Modular (\d+)(?: \(|$|\s)/m); // 702.43 : entre avec N marqueurs +1/+1
+      if (md && +md[1] > 0) { const nn = +md[1]; addCtr(s, c, '+1/+1', nn); L(s, c.ctrl, `Modulaire ${nn} : §0 arrive avec ${nn} marqueur(s) +1/+1.`, [c.key]); } }
     if (s.phase === 'game' && /^Unleash(?: \(|$)/m.test(i.text)) { // 702.142 : arrivée facultative avec un marqueur +1/+1
       c.unleash = true;
       addAsk(s, c.ctrl, `Agression (${St().cardName(s, c)}) : arriver sur le champ de bataille avec un marqueur +1/+1 ? Il ne pourra plus bloquer.`, { op: 'unleash', id: c.id }, c.key);
@@ -11643,6 +11646,14 @@
       const c = s.cards[value]; if (!c || /^none$/.test(String(value))) return true;
       St().moveCard(s, c.owner, c.id, { zone: 'hand' }, true);
       L(s, ch.pid, `Soulshift : §0 revient du cimetière en main.`, [c.key], 'sys');
+      return true;
+    }
+    if (o.op === 'modular') { // 702.43 : les marqueurs +1/+1 du permanent parti au cimetière vont sur un artefact-créature
+      if (/^none$/i.test(String(value))) { L(s, ch.pid, `Modulaire : §0 ne transfère pas ses marqueurs +1/+1.`, [o.key || ''], 'sys'); return true; }
+      const t = s.cards[value];
+      if (!t) return true;
+      addCtr(s, t, '+1/+1', o.n || 0);
+      L(s, ch.pid, `Modulaire : ${o.n} marqueur(s) +1/+1 de §0 vont sur §1.`, [o.key || '', t.key], 'sys');
       return true;
     }
     if (o.op === 'throwEq') { // Captain America — Throw : l'équipement choisi est détaché (coût), puis l'aptitude repart avec X = sa valeur de mana
@@ -12826,6 +12837,14 @@
           if (sf) { const lim = +sf[1], me = s.players[c.owner];
             const cands = ((me && me.zones.graveyard) || []).filter((id) => { const o = s.cards[id], d = o && s.db[o.key]; return d && /Spirit/i.test(String(d.type || '')) && (d.cmc || 0) <= lim; });
             if (cands.length) addPick(s, c.owner, `Soulshift ${lim} : renvoyer un esprit (valeur de mana ≤ ${lim}) du cimetière en main ?`, cands.concat(['none']), { op: 'soulshift' }, c.key, 0, cands.map((id) => St().cardName(s, s.cards[id])).concat(['Non'])); } }
+        { // Modulaire (702.43) : « you may put its +1/+1 counters on target artifact creature »
+          const md = String((s.db[c.key] || {}).text || '').match(/^Modular (\d+)/m);
+          const n = (c.lastCounters || {})['+1/+1'] || 0;
+          if (md && n > 0) {
+            const cands = bfCards(s).filter((o) => isCreature(s.db, o) && isType(s.db, o, 'Artifact'));
+            if (cands.length) addPick(s, c.owner, `Modulaire ${md[1]} : mettre ${n} marqueur(s) +1/+1 de §0 sur une créature-artefact ?`, cands.map((o) => o.id).concat(['none']), { op: 'modular', n }, c.key, 0, cands.map((o) => St().cardName(s, o)).concat(['Non']));
+            else L(s, c.owner, `Modulaire : aucun artefact-créature pour recevoir les ${n} marqueur(s) +1/+1 de §0.`, [c.key], 'sys');
+          } }
       }
       // Persistance / Sans mort : revient avec un marqueur -1/-1 / +1/+1 s'il n'en avait pas
       if (to === 'graveyard' && wasCreature && !c.token && s.cards[c.id]) {

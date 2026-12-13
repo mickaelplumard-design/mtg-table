@@ -12399,6 +12399,56 @@ t('Jaxis, the Troublemaker : lancé avec blitz (célérité, pioche à la mort, 
   return true;
 });
 
+// Lot 319. Modulaire N (702.43) : arrive avec N marqueurs +1/+1, et à sa mort on peut les déplacer sur un artefact-créature.
+const dbMod = () => Object.assign({}, db, {
+  modt: { key: 'modt', name: 'Test Modulaire', type: 'Artifact Creature — Construct', cost: '{2}', cmc: 2, power: '0', toughness: '0',
+    text: 'Modular 3 (This creature enters with three +1/+1 counters on it. When it dies, you may put its +1/+1 counters on target artifact creature.)',
+    forge: 'Name:Test Modular\nTypes:Artifact Creature Construct\nPT:0/0\nK:Modular:3' },
+  bearart: { key: 'bearart', name: 'Ours d\'acier', type: 'Artifact Creature — Bear', cost: '{1}', cmc: 1, power: '1', toughness: '1', text: '' },
+});
+const modGame = (d2) => { const s = H.game(d2); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const m = H.add(s, 'A', 'modt', 'battlefield'); MT.Rules.onMove(s, s.cards[m], 'hand', 'battlefield'); return { s, m }; };
+
+t('Modulaire N : le permanent arrive avec N marqueurs +1/+1', () => {
+  const { s, m } = modGame(dbMod());
+  const c = s.cards[m];
+  const n = (c.counters || {})['+1/+1'] || 0;
+  if (n !== 3) return 'marqueurs : ' + n + ' (3 attendus)';
+  const p = MT.Rules.pt(s, c);
+  if (p.p !== 3 || p.t !== 3) return 'force/endurance ' + p.p + '/' + p.t + ' (3/3 attendu)';
+  return true;
+});
+
+t('Modulaire : à la mort, les marqueurs +1/+1 vont sur l\'artefact-créature choisi', () => {
+  const { s, m } = modGame(dbMod());
+  const tgt = H.add(s, 'A', 'bearart', 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[m], 'A', s.cards[m], 10, false); MT.Rules.sba(s);
+  if (H.zone(s, m) !== 'graveyard') return 'le permanent n\'est pas mort (' + H.zone(s, m) + ')';
+  const ch = (s.choices || []).find((x) => x.kind === 'pick' && x.op && x.op.op === 'modular');
+  if (!ch) return 'aucune question Modulaire : ' + JSON.stringify((s.choices || []).map((x) => x.op));
+  if (!ch.options.includes(tgt)) return 'l\'artefact-créature cible n\'est pas proposé : ' + JSON.stringify(ch.options);
+  H.pickValue = tgt;
+  H.answer(s);
+  H.pickValue = null;
+  const n2 = (s.cards[tgt].counters || {})['+1/+1'] || 0;
+  if (n2 !== 3) return 'marqueurs sur la cible : ' + n2 + ' (3 attendus)';
+  if ((s.choices || []).some((x) => x.op && x.op.op === 'modular')) return 'la question Modulaire reste posée';
+  return true;
+});
+
+t('Modulaire : refuser le transfert laisse les marqueurs au cimetière', () => {
+  const { s, m } = modGame(dbMod());
+  const tgt = H.add(s, 'A', 'bearart', 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[m], 'A', s.cards[m], 10, false); MT.Rules.sba(s);
+  if (!(s.choices || []).some((x) => x.op && x.op.op === 'modular')) return 'aucune question Modulaire posée';
+  H.pickValue = 'none';
+  H.answer(s);
+  H.pickValue = null;
+  if ((s.cards[tgt].counters || {})['+1/+1']) return 'des marqueurs ont été transférés malgré le refus';
+  if ((s.choices || []).some((x) => x.op && x.op.op === 'modular')) return 'la question Modulaire reste posée après le refus';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 
