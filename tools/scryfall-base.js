@@ -108,6 +108,7 @@ function fiche(en, fr) {
   const upCard = db.prepare('INSERT INTO cartebase (key, maj, json) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET maj = excluded.maj, json = excluded.json');
   const upNom = db.prepare('INSERT INTO cartebase_nom (nom, key) VALUES (?, ?) ON CONFLICT(nom) DO UPDATE SET key = excluded.key');
   const upChg = db.prepare('INSERT OR REPLACE INTO cartebase_changement (build, key, json) VALUES (?, ?, ?)');
+  const rectos = new Map(); for (const [oid, c] of en) rectos.set(norm(String(c.name || '').split(' // ')[0]), oid);
   let neufs = 0, changes = 0;
   db.exec('BEGIN');
   for (const [oid, c] of en) {
@@ -119,8 +120,11 @@ function fiche(en, fr) {
     if (!old) neufs++;
     else if (oldMaj !== maj) { changes++; upChg.run(build, oid, json); }
     upNom.run(norm(c.name), oid);
+    // Le nom d'une FACE ARRIÈRE ne doit jamais voler celui d'une vraie carte : « Emeritus of Truce //
+    // Swords to Plowshares » ne doit pas prendre l'index de « Swords to Plowshares ». On n'ajoute donc
+    // un nom de face que s'il n'est le recto d'aucune autre carte.
     const f = faces(c);
-    if (f.length > 1) for (const x of f) upNom.run(norm(x.name), oid);
+    if (f.length > 1) for (const x of f) { const nm = norm(x.name); const autre = rectos.get(nm); if (autre == null || autre === oid) upNom.run(nm, oid); }
   }
   db.exec('COMMIT');
   db.prepare('INSERT INTO cartebase_build (id, t, cartes) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET t = excluded.t, cartes = excluded.cartes').run(build, en.size);

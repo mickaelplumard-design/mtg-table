@@ -136,10 +136,13 @@
     if (!key) return null;
     const f = await bLire(B_CARTES, key);
     if (!f) return null;
+    const F0 = (f.faces && f.faces[0]) || null;
+    const prep = f.lay === 'prepare' && F0; // recto seul : la créature (cf. toData)
     const d = {
-      key, name: f.n, nameFr: f.nf || null, img: f.img, imgBack: f.imgb || null,
-      type: f.t, typeFr: f.tf || null, text: f.x, textFr: f.xf || null,
-      cost: f.c || '', cmc: f.m || 0, power: f.pi, toughness: f.et, loyalty: f.l,
+      key, name: (prep && F0.name) || f.n, nameFr: f.nf || null, img: f.img, imgBack: f.imgb || null,
+      type: (prep && F0.type) || f.t, typeFr: f.tf || null,
+      text: (prep && F0.text) || f.x, textFr: f.xf || null,
+      cost: (prep ? F0.cost : f.c) || '', cmc: f.m || 0, power: f.pi, toughness: f.et, loyalty: f.l,
       layout: f.lay, faces: f.faces || null,
     };
     if (!d.nameFr) { const m = frName(d.name); if (m) { d.nameFr = m; d.frManuel = 1; } }
@@ -168,6 +171,14 @@
       layout: en.layout,
       faces: F.length > 1 ? F.map((f, i) => ({ name: f.name, nameFr: FF && FF[i] ? FF[i].printed_name : null, type: f.type_line, cost: f.mana_cost, text: f.oracle_text, power: f.power, toughness: f.toughness })) : null,
     };
+    // Carte « prepare » (créature au recto, sort au verso) : ce qui s'affiche, se lance et se compte,
+    // c'est la CRÉATURE. Scryfall donne « Nom // Nom du sort » et deux types : on garde le recto seul.
+    if (en.layout === 'prepare' && F.length > 1) {
+      const f0 = F[0], ff0 = FF && FF[0];
+      d.name = f0.name; d.type = f0.type_line || d.type; d.cost = f0.mana_cost || '';
+      d.power = f0.power; d.toughness = f0.toughness; d.text = f0.oracle_text || d.text;
+      if (fr) { d.nameFr = (ff0 && ff0.printed_name) || null; d.typeFr = (ff0 && ff0.printed_type_line) || null; d.textFr = (ff0 && ff0.printed_text) || null; }
+    }
     if (!d.nameFr) { const m = frName(d.name); if (m) { d.nameFr = m; d.frManuel = 1; } }
     return d;
   }
