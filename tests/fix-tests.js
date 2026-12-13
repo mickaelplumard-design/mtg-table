@@ -11656,5 +11656,47 @@ t('Taigam, Master Opportunist : le premier sort du tour n’est ni copié ni exi
   return true;
 });
 
+// Avance un combat sans bloqueur jusqu'aux blessures, puis résout la pile : c'est le passage
+// « Aucun bloqueur possible » qui doit déclencher F:AttackerUnblocked.
+const attackUnblocked = (s, id) => {
+  attackWith(s, id);
+  for (let i = 0; i < 12 && s.turn.step !== 'damage'; i++) {
+    const q = (s.prio && s.prio.pid) || s.turn.pid;
+    if ((s.choices || []).length) H.answer(s); else H.act(s, q, { type: 'pass' });
+  }
+  H.resolve(s);
+};
+
+// 671. Coveted Jewel : « Whenever one or more creatures an opponent controls attack you and aren't
+// blocked, that player draws three cards and gains control of CARDNAME. Untap it. » — le déclencheur
+// Forge AttackerUnblockedOnce (+ ValidAttackingPlayer / ValidDefenders) n'était pas lu, et
+// GainControl.NewController$ TriggeredAttackingPlayer était refusé : la carte ne faisait rien.
+t('Coveted Jewel : attaque non bloquée contre son contrôleur → 3 cartes au joueur attaquant et le joyau change de camp', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 70, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const jewel = H.add(s, 'B', k('Coveted Jewel'), 'battlefield'); s.cards[jewel].tapped = true;
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Island'), 'library');
+  const hand0 = s.players.A.zones.hand.length;
+  attackUnblocked(s, bear);
+  const drawn = s.players.A.zones.hand.length - hand0;
+  if (drawn !== 3) return 'le joueur attaquant devrait piocher 3 cartes, il en pioche ' + drawn;
+  if (s.cards[jewel].ctrl !== 'A') return 'le joyau est toujours contrôlé par ' + s.cards[jewel].ctrl;
+  if (s.cards[jewel].tapped) return 'le joyau n’a pas été dégagé (GainControl Untap$ True)';
+  return true;
+});
+
+// 672. Contre-épreuve : le joyau appartient à un TROISIÈME joueur → aucune carte, il ne bouge pas
+t('Coveted Jewel : attaque contre un autre joueur → ni pioche ni changement de contrôle', () => {
+  const s = H.game3(db); s.phase = 'game'; s.turn = { pid: 'A', n: 71, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const jewel = H.add(s, 'C', k('Coveted Jewel'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Island'), 'library');
+  const hand0 = s.players.A.zones.hand.length;
+  attackUnblocked(s, bear);
+  if (s.players.A.zones.hand.length !== hand0) return 'une carte a été piochée alors que Carla n’était pas attaquée';
+  if (s.cards[jewel].ctrl !== 'C') return 'le joyau a changé de camp (' + s.cards[jewel].ctrl + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

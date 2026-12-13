@@ -271,15 +271,16 @@
   // Seuls les modes et paramètres connus sont acceptés : un déclencheur Forge non compris est ignoré (comme avant).
   const FG_PARAMS = new Set(['Mode', 'Execute', 'TriggerDescription', 'TriggerZones', 'OptionalDecider', 'Secondary', 'ValidCard', 'Origin', 'Destination', 'ValidAttackers',
     'ValidSource', 'ValidTarget', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'TargetsValid', 'Phase', 'ValidPlayer',
+    'ValidAttackingPlayer', 'ValidDefenders',
     'IsPresent', 'PresentCompare', 'PresentZone', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ThisDoor', '__door']);
-  const FG_MODES = new Set(['ChangesZone', 'Attacks', 'Blocks', 'AttackerBlocked', 'AttackerBlockedByCreature', 'AttackerUnblocked', 'DamageDone', 'SpellCast', 'Phase',
+  const FG_MODES = new Set(['ChangesZone', 'Attacks', 'Blocks', 'AttackerBlocked', 'AttackerBlockedByCreature', 'AttackerUnblocked', 'AttackerUnblockedOnce', 'DamageDone', 'SpellCast', 'Phase',
     'DamageDoneOnce', 'Discarded', 'Sacrificed', 'ChangesZoneAll', 'LifeLost', 'LifeGained', 'CounterAdded', 'CounterAddedOnce', 'Drawn', 'BecomesTarget', 'AttackersDeclared', 'TokenCreated',
     'LandPlayed', 'Cycled', 'Milled', 'MilledAll', 'DamageDealtOnce', 'DiscardedAll', 'TapsForMana', 'Taps', 'Untaps', 'Scry', 'Surveil', 'Explores', 'Proliferate',
     'LosesGame', 'TurnBegin', 'RolledDie', 'RolledDieOnce', 'Connive', 'Transformed', 'Mutates',
     'SacrificedOnce', 'MilledOnce', 'LifeLostAll', 'SpellCastOrCopy', 'SpellCopy', 'Countered', 'CounterRemoved', 'PayLife', 'BecomesCrewed', 'ChangesController', 'SearchedLibrary',
     'BecomeMonstrous', 'CommitCrime', 'AbilityCast', 'BecomesTargetOnce', 'AttackersDeclaredOneTarget', 'DamageAll', 'Exiled', 'DungeonCompleted', 'SpellAbilityCast', 'Foretell', 'Always', 'TurnFaceUp', 'ExcessDamage', 'ExcessDamageAll', 'DamagePreventedOnce', 'RingTemptsYou', 'TapAll', 'ManifestDread', 'ManaExpend', 'CounterPlayerAddedAll', 'AbilityTriggered', 'DayTimeChanges', 'ElementalBend', 'Exploited', 'UnlockDoor', 'FullyUnlock', 'AbilityResolves', 'Vote']);
   for (const x of ['ValidSpellAbility', 'List', 'Attacked', 'FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'DamageAmount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition']) FG_PARAMS.add(x);
-  const FG_VPARAMS = ['ValidAttackers', 'ValidCard', 'ValidSource', 'ValidTarget', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'TargetsValid', 'ValidPlayer', 'IsPresent', 'ValidToken', 'ValidCards', 'AttackingPlayer', 'ValidOriginalController'];
+  const FG_VPARAMS = ['ValidAttackers', 'ValidAttackingPlayer', 'ValidDefenders', 'ValidCard', 'ValidSource', 'ValidTarget', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'TargetsValid', 'ValidPlayer', 'IsPresent', 'ValidToken', 'ValidCards', 'AttackingPlayer', 'ValidOriginalController'];
   const FG_PHASE = { Upkeep: 'upkeep', Draw: 'draw', Main1: 'main1', BeginCombat: 'bcombat', EndCombat: 'ecombat', Main2: 'main2', 'End of Turn': 'end', 'End Of Turn': 'end' };
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
@@ -1069,7 +1070,16 @@
     let r;
     switch (p.Mode) {
       case 'ChangesZone': case 'ChangesZoneAll': r = zoneIn(p.Origin, ctx.from) && zoneIn(p.Destination, ctx.to) && vc('ValidCard', { card: o }) && vc('ValidCards', { card: o }); break;
-      case 'Attacks': case 'AttackerBlocked': case 'AttackerUnblocked': r = vc('ValidCard', { card: o }) && (p.Attacked == null || (ctx.tgt != null && String(p.Attacked).split(',').some((x) => {
+      case 'Attacks': case 'AttackerBlocked': case 'AttackerUnblocked': case 'AttackerUnblockedOnce': r = vc('ValidCard', { card: o }) && (p.ValidAttackingPlayer == null || vc('ValidAttackingPlayer', { pid: o.ctrl })) && (p.ValidDefenders == null || (() => {
+        // « ValidDefenders$ You » (Coveted Jewel) : le défenseur de CETTE attaquante est bien le contrôleur de la source
+        const cb2 = s.combat || {}; const dd = (cb2.attackers || {})[o.id];
+        const dp = dd && s.players[dd] ? dd : (cb2.pw && cb2.pw[o.id] && s.cards[cb2.pw[o.id]] ? s.cards[cb2.pw[o.id]].ctrl : null);
+        if (dp == null) return false;
+        return String(p.ValidDefenders).split(',').some((x) => { const v = x.trim();
+          if (v === 'You' || v === 'Self') return dp === c.ctrl;
+          if (v === 'Opponent') return dp !== c.ctrl;
+          return fgValid(s, c, v, { pid: dp }); });
+      })()) && (p.Attacked == null || (ctx.tgt != null && String(p.Attacked).split(',').some((x) => {
         const v = x.trim();
         if (v === 'Opponent') return !!s.players[ctx.tgt] && ctx.tgt !== c.ctrl;   // « attacks one of your opponents » (Death Kiss)
         if (v === 'Player') return !!s.players[ctx.tgt];
@@ -5009,7 +5019,7 @@
       if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination || 'Hand') || !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination || 'Graveyard') || (p.Defined && !/^(You|Player|EachPlayer|All)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
       if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)) return 'attach ' + p.Object;
       if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.BranchConditionSVarCompare))) return 'branch'; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
-      if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))))) return 'contrôle';
+      if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer|ChosenPlayer|Player\.Chosen|TriggeredAttackingPlayer|TriggeredAttackerController|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))))) return 'contrôle';
       if (/^Animate/.test(api) && ((p.Duration && p.Duration !== 'Permanent') || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Enchant:/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
       if (api === 'RepeatEach') { if (!p.RepeatSubAbility || (!p.RepeatPlayers === !p.RepeatCards)) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player.Opponent|Opponent|You|Player.Other)$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
@@ -10583,6 +10593,7 @@
         if (!ctx.card || !(ctx.card.token || ctx.card.isToken)) { P.sacNTn = s.turn.n; P.sacNTN = (P.sacNTN || 0) + 1; } // Evendo : permanent non-jeton
         } fire(s, 'F:SacrificedOnce', ctx); fire(s, 'selfSac', ctx); fire(s, 'oppSacrifice', ctx); }
     if (ev === 'F:CounterAdded') fire(s, 'counterOnAny', ctx);
+    if (ev === 'F:AttackerUnblocked') fire(s, 'F:AttackerUnblockedOnce', ctx); // « one or more … aren't blocked » (Coveted Jewel)
     if (ev === 'oppdiscard') fire(s, 'selfDiscard', ctx);
     if (ev === 'F:Attacks' && ringLvl(s, ctx.card) >= 2) ringTrig(s, ctx.card, 'Draw a card, then discard a card.');
     if (ev === 'F:AttackerBlockedByCreature' && ringLvl(s, ctx.card) >= 3 && s.combat && ctx.other) { pushItem(s, { kind: 'ability', trig: true, srcId: ctx.card.id, key: ctx.card.key, ctrl: ctx.card.ctrl, text: `L'Anneau : ${St().cardName(s, ctx.other)} sera sacrifié(e) à la fin du combat.`, cond: 'l’Anneau', op: 'ringSac', oid: ctx.other.id, needT: false, nT: 0 }); L(s, ctx.card.ctrl, `⚡ Capacité déclenchée de l'Anneau.`, [ctx.card.key], 'trigger'); }
@@ -13133,7 +13144,13 @@
         const defs = [...new Set(Object.values(s.combat.attackers))];
         if (!defs.length) return enter(s, 'ecombat');
         s.combat.pending = defs.filter((d) => s.players[d].zones.battlefield.some((id) => canBlockAny(s, s.cards[id], d)));
-        if (!s.combat.pending.length) { L(s, null, 'Aucun bloqueur possible.', [], 'sys'); return startPrio(s); }
+        if (!s.combat.pending.length) { L(s, null, 'Aucun bloqueur possible.', [], 'sys');
+          // Personne ne peut bloquer : les attaquantes sont « non bloquées » tout de suite. Sans ce
+          // passage, « whenever one or more creatures attack you and aren't blocked » (Coveted Jewel,
+          // Silent-Blade Oni…) ne se déclenchait jamais dans le cas le plus courant.
+          s.combat.blocked = {};
+          for (const x of Object.keys(s.combat.attackers)) if (s.cards[x]) fire(s, 'F:AttackerUnblocked', { card: s.cards[x] });
+          return startPrio(s); }
         return; // en attente des bloqueurs
       }
       case 'fsdamage':
