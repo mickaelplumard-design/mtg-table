@@ -11526,5 +11526,47 @@ t('Notion Thief : l’adversaire saute sa pioche, le contrôleur pioche (sauf 1r
   return true;
 });
 
+// 657. Noxious Gearhulk : « When this creature enters, you may destroy another target creature. If a creature is
+// destroyed this way, you gain life equal to its toughness. » — script Forge avec Destroy | RememberLKI$ True puis
+// GainLife | LifeAmount$ X (X:RememberedLKI$CardToughness, forme sans filtre). Jusqu'ici refusé (« param
+// Destroy.RememberLKI ») : la carte restait « ✋ à faire à la main ». L'endurance (4) doit être créditée, pas la force (1).
+t('Noxious Gearhulk : détruit une autre créature et gagne ses points de vie d’endurance', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 62, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  const victim = H.add(s, 'B', k('Stonehorn Dignitary'), 'battlefield'); // 1/4 : endurance 4 ≠ force 1
+  const ally = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const gh = H.add(s, 'A', k('Noxious Gearhulk'), 'hand');
+  const life0 = s.players.A.life;
+  MT.State._.moveCard(s, 'A', gh, { zone: 'battlefield', pid: 'A' }, true);
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'aucun déclencheur sur la pile';
+  const cands = (MT.Rules.tgtCands(s, 'A', it.sid, 0) || []).map((x) => x.id);
+  if (cands.includes(gh)) return 'la carte elle-même est proposée alors que le texte dit « another »';
+  if (!cands.includes(victim)) return 'la créature adverse n’est pas proposée comme cible';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: victim }] });
+  H.yes = true; H.resolve(s);
+  if (H.zone(s, victim) !== 'graveyard') return 'la créature visée n’est pas au cimetière';
+  if (H.zone(s, ally) !== 'battlefield') return 'une autre créature a été détruite';
+  if (s.players.A.life !== life0 + 4) return 'vie gagnée : ' + (s.players.A.life - life0) + ' (4 attendus, endurance de la créature détruite)';
+  const cov = MT.Rules.coverage(db, k('Noxious Gearhulk'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []).filter((x) => /destroy another target creature|gain life equal to its toughness/i.test(x));
+  return gaps.length ? 'ligne encore à faire à la main : ' + JSON.stringify(gaps) : true;
+});
+
+// … et refuser le « you may » ne détruit rien et ne fait pas gagner de vie.
+t('Noxious Gearhulk : refuser le « you may » ne détruit rien', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 62, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  const victim = H.add(s, 'B', k('Stonehorn Dignitary'), 'battlefield');
+  const gh = H.add(s, 'A', k('Noxious Gearhulk'), 'hand');
+  const life0 = s.players.A.life;
+  MT.State._.moveCard(s, 'A', gh, { zone: 'battlefield', pid: 'A' }, true);
+  const it = s.stack[s.stack.length - 1];
+  if (it) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: victim }] });
+  H.yes = false; H.resolve(s); H.yes = true;
+  if (H.zone(s, victim) !== 'battlefield') return 'la créature a été détruite malgré le refus';
+  return s.players.A.life === life0 ? true : 'vie gagnée malgré le refus (' + (s.players.A.life - life0) + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
