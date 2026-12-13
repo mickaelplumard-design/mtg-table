@@ -10785,5 +10785,57 @@ t('Twenty-Toed Toad : reconnue par la couverture', () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 611. Uthros Research Craft : palier 12+ → créature volante, +1/+0 par artefact contrôlé
+t('Uthros Research Craft : 12 marqueurs charge → créature volante, +1/+0 par artefact', () => {
+  const s = H.game(db);
+  const u = H.add(s, 'A', k('Uthros Research Craft'), 'battlefield');
+  H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  H.add(s, 'A', k('Mind Stone'), 'battlefield');
+  const c = s.cards[u];
+  c.counters = { charge: 11 }; MT.Rules.sba(s);
+  const avant = { cre: MT.Rules.isType(s, c, 'Creature'), p: MT.Rules.pt(s, c).p };
+  c.counters = { charge: 12 }; MT.Rules.sba(s);
+  const apres = { cre: MT.Rules.isType(s, c, 'Creature'), p: MT.Rules.pt(s, c).p, t: MT.Rules.pt(s, c).t, fly: !!MT.Rules.kwOf(s, c).flying };
+  if (avant.cre) return 'créature dès 11 marqueurs (à tort)';
+  if (!apres.cre) return 'pas une créature à 12 marqueurs';
+  if (!apres.fly) return 'vol absent à 12 marqueurs';
+  return apres.p === 3 && apres.t === 8 ? true : `P/T = ${apres.p}/${apres.t} (3/8 attendu : Uthros + 2 artefacts)`;
+});
+
+// 612. Uthros Research Craft : palier 3+ → lancer un artefact fait piocher et pose un marqueur charge
+t('Uthros Research Craft : lancer un artefact à 3 marqueurs → une carte et un marqueur', () => {
+  const s = H.game(db);
+  const u = H.add(s, 'A', k('Uthros Research Craft'), 'battlefield');
+  s.cards[u].counters = { charge: 3 };
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Island'), 'library');
+  const art = H.add(s, 'A', k('Sol Ring'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: art, free: true });
+  H.resolve(s);
+  const lib = s.players.A.zones.library.length, ch = (s.cards[u].counters || {}).charge || 0;
+  if (lib !== 2) return 'bibliothèque = ' + lib + ' (2 attendu : une carte piochée)';
+  return ch === 4 ? true : 'marqueurs charge = ' + ch + ' (4 attendu)';
+});
+
+// 613. Uthros Research Craft : sous le palier 3+, aucun déclencheur et aucun bonus
+t('Uthros Research Craft : 2 marqueurs → ni pioche ni bonus', () => {
+  const s = H.game(db);
+  const u = H.add(s, 'A', k('Uthros Research Craft'), 'battlefield');
+  s.cards[u].counters = { charge: 2 };
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Island'), 'library');
+  const art = H.add(s, 'A', k('Sol Ring'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: art, free: true });
+  H.resolve(s);
+  const lib = s.players.A.zones.library.length, ch = (s.cards[u].counters || {}).charge || 0;
+  if (lib !== 3) return 'bibliothèque = ' + lib + ' (3 attendu : aucune pioche)';
+  return ch === 2 ? true : 'marqueurs charge = ' + ch + ' (2 attendu)';
+});
+
+// 614. Uthros Research Craft : reconnue par la couverture
+t('Uthros Research Craft : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Uthros Research Craft'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

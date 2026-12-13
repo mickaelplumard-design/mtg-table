@@ -712,7 +712,12 @@
       && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^Ward:X$/i.test(k.trim()) || /^Protection:ChosenType$/i.test(k.trim()) || /^Ripple:\d+$/i.test(k.trim()) || /^Retrace$/i.test(k.trim()) || /^PayLifeInsteadOf:[WUBRG]+$/i.test(k.trim())))
       && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && (p.CheckSVar == null || amtOk(p.CheckSVar))
       && (p.SVarCompare == null || (/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.SVarCompare) && (/\d$/.test(p.SVarCompare) || amtOk(p.SVarCompare.slice(2))))) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare));
-    const strip = (x) => fgNorm(String(x).replace(/\([^)]*\)/g, '').replace(/\bthat opponent\b/gi, 'that player')); // War's Toll : Description « that player », Oracle « that opponent »
+    // « This Spacecraft » (vaisseau) doit se lire comme CARDNAME : fgNorm ne connaît que les types génériques,
+    // et une Description Forge peut réunir plusieurs capacités séparées par « ,,, » (paliers Station).
+    const TYW = new Set(String((d && d.type) || '').split(/[^A-Za-z]+/).filter((w) => w.length > 2).map((w) => w.toLowerCase()));
+    const strip = (x) => fgNorm(String(x).replace(/\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, ' ').replace(/\bthat opponent\b/gi, 'that player'))
+      .replace(/\bthis ([a-z]+)\b/g, (m0, w0) => (TYW.has(w0) ? 'cardname' : m0)); // War's Toll : Description « that player », Oracle « that opponent »
+    const dSegs = (p) => String((p && (p.Description || p.__desc)) || '').split(/\s*,,,\s*/);
     for (const p of sc.stat) if (p.AffectedDefined === 'Self' && !p.Affected) { p.Affected = 'Card.Self'; delete p.AffectedDefined; }
     // « Equipped / Enchanted creature gets … » : la cible est la créature équipée ou enchantée (Hunter's Blowgun, Lion Sash, Blazing Sunsteel)
     // (« Affected$ Creature | AffectedDefined$ Equipped » : les deux se complètent)
@@ -722,9 +727,8 @@
     for (const l of lines2(text).flatMap((x) => (/^As CARDNAME enters(?: the battlefield)?, choose [A-Z]\w* or [A-Z]\w*\.\n•/.test(x) ? x.split('\n') : [x]))) { // Sièges : une ligne par mode
       if (!l.trim() || /^(When|Whenever|At)\b/i.test(l) || /^[^:"]{1,90}:/.test(l)) continue;
       const orc = parseStatics(l).length || Object.keys(parseKw(l)).length || parseRuleMods(l).length;
-      if (orc && !sc.stat.some((p) => (p.Description || p.__desc) && FG_PREFER.has(p.Mode) && strip(p.Description || p.__desc) === strip(l))) continue;
-      let mine = sc.stat.filter((p) => p.Description && strip(p.Description) === strip(l)); const mineD = sc.stat.filter((p) => !p.Description && p.__desc && strip(p.__desc) === strip(l));
-      // Texte Oracle reformulé depuis le script (« If a triggered ability of … » / « If an ability of … ») : la description la plus proche, sans ambiguïté
+      if (orc && !sc.stat.some((p) => (p.Description || p.__desc) && FG_PREFER.has(p.Mode) && dSegs(p).some((x) => strip(x) === strip(l)))) continue;
+      let mine = sc.stat.filter((p) => p.Description && dSegs(p).some((x) => strip(x) === strip(l))); const mineD = sc.stat.filter((p) => !p.Description && p.__desc && dSegs(p).some((x) => strip(x) === strip(l)));
       if (!mine.length && !mineD.length && !(sc.repl || []).some((p) => p.Description && strip(p.Description) === strip(l))) {
         const W = (x) => new Set(strip(x).split(' ')); const sim = (a, b) => { const A = W(a), B = W(b); let n = 0; for (const w of A) if (B.has(w)) n++; return n / (A.size + B.size - n); };
         const r = sc.stat.filter((p) => p.Description && !oset.has(strip(p.Description))).map((p) => [p, sim(p.Description, l)]).sort((a, b) => b[1] - a[1]);
@@ -760,6 +764,20 @@
         continue;
       }
       const only = (p, ks) => Object.keys(p).every((k) => ks.includes(k)); const cmp2 = (v) => v == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(v);
+      // « AddType$ Creature | AddKeyword$ Flying | AddStaticAbility$ <SVar> » (vaisseaux Station, Uthros Research Craft) :
+      // la statique référencée décrit le bonus du palier (+1/+0 par artefact). On la fusionne dans celle qui porte
+      // le type et le mot-clé, sinon le palier change le type sans jamais donner le bonus.
+      const refPump = (p) => { if (!p.AddStaticAbility || !(p.AddType || p.AddPower || p.AddToughness || p.AddKeyword)) return null;
+        if (!only(p, ['Mode', 'Affected', 'AffectedZone', 'AddStaticAbility', 'AddType', 'AddKeyword', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness', 'Station', 'Description', 'IsPresent', 'PresentCompare', 'Condition', 'EffectZone'])) return null;
+        const v = sc.svar[String(p.AddStaticAbility).trim()]; const hp = v && fgParams(v);
+        if (!hp || !(hp.AddPower || hp.AddToughness || hp.AddKeyword)) return null;
+        if (!only(hp, ['Mode', 'Affected', 'AffectedDefined', 'AddPower', 'AddToughness', 'AddKeyword', 'Description', 'EffectZone', 'CharacteristicDefining', 'IsPresent', 'PresentCompare', 'Condition'])) return null;
+        if ((hp.Affected || hp.AffectedDefined) && !/^(Card\.)?Self$/i.test(String(hp.Affected || hp.AffectedDefined).trim())) return null;
+        const q = Object.assign({}, p); delete q.AddStaticAbility; delete q.Station;
+        if (hp.AddPower) q.AddPower = hp.AddPower; if (hp.AddToughness) q.AddToughness = hp.AddToughness;
+        if (hp.AddKeyword) q.AddKeyword = [p.AddKeyword, hp.AddKeyword].filter(Boolean).join(' & ');
+        return q; };
+      mine = mine.map((p) => refPump(p) || p);
       const kwOk = (v) => v == null || String(v).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Ward:\d+$/.test(k.trim()));
       // « Creatures with power 2 or less can't be blocked by … » (CantBlockBy) : pas dans fx, les filtres de force sont permis
       const cb = (p) => p.Mode === 'CantBlockBy' && only(p, ['Mode', 'ValidAttacker', 'ValidBlocker', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone']) && p.ValidAttacker && fgKnown(p.ValidAttacker)
