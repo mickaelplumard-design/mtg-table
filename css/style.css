@@ -961,9 +961,6 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 /* Bibliothèque : deux colonnes de decks, alignées en haut, ligne cliquable */
 #deckPanel .deck-list { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; align-items: start; gap: 6px; }
 #deckPanel .deck-list li { cursor: pointer; min-width: 0; }
-/* Message de liste vide (« aucun deck ne correspond… ») : sur toute la largeur du bloc, pas sur une
-   demi-colonne — c'est une phrase, pas une ligne de deck. */
-#deckPanel .deck-list li.muted, .deck-list li.muted { grid-column: 1 / -1; cursor: default; }
 #deckPanel .deck-list li > button { flex: none; }
 #deckPanel .deck-list li .grow { min-width: 0; }
 #deckPanel .deck-list .grow { line-height: 1.25; font-size: 12.5px; display: block; overflow: hidden; }
@@ -2149,7 +2146,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   html.touch #room .room-head h2.blk-title { flex: 1 0 100%; margin: 0; justify-content: center; }
 }
 
-/* La note « Tu n'as pas encore de deck… » prend la largeur d'une seule bulle.
-   En liste à une colonne (iPhone) elle occupe donc toute la ligne, en deux colonnes
-   (grand écran) elle reste de la même largeur que les bulles voisines. */
-#room #deckList > li.muted { grid-column: auto; }
+/* La note de liste vide (« aucun deck ne correspond… », « tu n'as pas encore de deck… ») est une
+   phrase, pas une ligne de deck : elle prend TOUTE la largeur du bloc, y compris quand la liste est
+   en deux colonnes sur grand écran. */
+#room #deckList > li.muted { grid-column: 1 / -1; }
