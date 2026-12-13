@@ -13102,6 +13102,35 @@ t('Lavinia : sort non-créature trop cher bloqué, créature et coût légal lai
   return true;
 });
 
+// 738. Liberator, Urza's Battlethopter : « Whenever you cast a spell, if the amount of mana spent to cast that
+// spell is greater than Liberator's power, put a +1/+1 counter on Liberator. » (ValidSA Spell.ManaSpent GTX, X = Count$CardPower)
+t('Liberator : marqueur si le mana dépensé dépasse sa force, rien sinon', () => {
+  const partie = () => {
+    const s = H.game(db);
+    const lib = H.add(s, 'A', k("Liberator, Urza's Battlethopter"), 'battlefield');
+    s.turn = { pid: 'A', n: 7, step: 'main1' }; s.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+    const forets = [0, 1, 2, 3, 4, 5].map(() => H.add(s, 'A', k('Forest'), 'battlefield'));
+    return { s, lib, forets };
+  };
+  const lance = ({ s, forets }, nom, n) => {
+    for (let i = 0; i < n; i++) H.act(s, 'A', { type: 'tapMana', id: forets.shift() });
+    const sort = H.add(s, 'A', k(nom), 'hand');
+    H.act(s, 'A', { type: 'cast', id: sort });
+    for (let i = 0; i < 10 && (s.stack || []).length; i++) H.resolve(s);
+  };
+  const ctr = (s, id) => (s.cards[id].counters || {})['+1/+1'] || 0;
+  // 1) deux manas dépensés pour une force de 1 : marqueur
+  const g1 = partie(); lance(g1, 'Grizzly Bears', 2);
+  if (ctr(g1.s, g1.lib) !== 1) return 'sort à 2 manas : ' + ctr(g1.s, g1.lib) + ' marqueur(s) (1 attendu)';
+  // 2) la force est relue : 2 manas pour une force devenue 2 (1 marqueur + 1/1) : plus de marqueur
+  lance(g1, 'Grizzly Bears', 2);
+  if (ctr(g1.s, g1.lib) !== 1) return 'second sort à 2 manas contre une force de 2 : ' + ctr(g1.s, g1.lib) + ' marqueur(s) (1 attendu, pas de nouveau)';
+  // 3) un mana dépensé pour une force de 1 : aucun marqueur
+  const g2 = partie(); lance(g2, 'Elvish Mystic', 1);
+  if (ctr(g2.s, g2.lib) !== 0) return 'sort à 1 mana contre une force de 1 : ' + ctr(g2.s, g2.lib) + ' marqueur(s) (0 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 

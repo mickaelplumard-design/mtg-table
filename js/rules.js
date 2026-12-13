@@ -504,6 +504,9 @@
   // Déclencheur Forge entièrement compris (modes / paramètres / filtres connus)
   function fgTOk(sc, p) {
     const cmpOk = (v) => v == null || /^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(v) && (/\d$/.test(v) || fgAmountOk(sc, v.slice(2)));
+    // « if the amount of mana spent to cast that spell is greater than CARDNAME's power » (Liberator) :
+    // Spell.ManaSpent GTX, X désignant un SVar de la carte source (Count$CardPower).
+    const msOk = (x) => { const ms = /^Spell\.ManaSpent\s*(GE|LE|EQ|GT|LT|NE)?(\d+|[A-Za-z]\w*)$/.exec(String(x).trim()); return !!ms && (/^\d+$/.test(ms[2]) || fgAmountOk(sc, ms[2])); };
     const ok = (p) => FG_MODES.has(p.Mode) && !Object.keys(p).some((k) => !FG_PARAMS.has(k))
       && !FG_VPARAMS.some((k) => p[k] != null && !fgKnown(p[k]))
       && !(p.Mode === 'Phase' && fgStepList(p).some((x) => x == null))
@@ -513,7 +516,7 @@
       && (p.ActivationLimit == null || p.ActivationLimit === '1') && (p.ResolvedLimit == null || p.ResolvedLimit === '1') && (p.Static !== 'True' || p.Mode === 'TapsForMana') && cmpOk(p.ActivatorThisTurnCast) && (p.Amount == null || (p.Mode === 'ManaExpend' && /^\d+$/.test(p.Amount))) && (p.Player == null || /^(You|Opponent|Player)$/.test(p.Player)) && (p.ValidObject == null || String(p.ValidObject).split(',').every((x) => x.trim() === 'Player' || fgKnown(x.trim().replace(/\+inRealZoneBattlefield/g, '')))) && (p.ValidMode == null || String(p.ValidMode).split(',').every((x) => FG_MODES.has(x.trim()))) && (p.ValidDestination == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.ValidDestination))
       && (p.Activator == null || fgKnown(p.Activator)) && (p.ValidExplored == null || fgKnown(p.ValidExplored)) && (p.Produced == null || /^[WUBRGC]( [WUBRGC])*$|^Any$/.test(p.Produced))
       && (p.ValidResult == null || /^(GE|LE|EQ|GT|LT|NE)?\d+$/.test(p.ValidResult))
-      && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.!ManaAbility)?$/.test(x.trim()) || /^Spell\.ManaSpent\s*(GE|LE|EQ|GT|LT|NE)?\d+$/.test(x.trim())))) // « if no mana was spent to cast it » (Boromir, Lavinia)
+      && (p.ValidCause == null || /^SpellAbility(\.(YouCtrl|OppCtrl))?$/.test(p.ValidCause)) && (p.ValidSA == null || (p.Mode === 'SpellAbilityCast' ? p.ValidSA.split(',').every((x) => /^(Activated|Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Spell)$/.test(x)) : p.ValidSA.split(',').every((x) => /^(Spell|Activated|SpellAbility)(\.!ManaAbility)?$/.test(x.trim()) || msOk(x)))) // « if no mana was spent to cast it » (Boromir, Lavinia)
       && (p.SearchOwnLibrary == null || p.SearchOwnLibrary === 'True') && (p.AttackedTarget == null || fgKnown(p.AttackedTarget)) && (p.ValidAttackersAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.ValidAttackersAmount))
       && (p.Attacked == null || fgKnown(p.Attacked)) && ['FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium'].every((k) => p[k] == null || p[k] === 'True') && (p.DamageAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.DamageAmount))
       && (p.HasXManaCost == null || p.HasXManaCost === 'True') && (p.LifeTotal == null || p.LifeTotal === 'You') && (p.LifeAmount == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.LifeAmount));
@@ -1141,10 +1144,14 @@
         r = (p.ValidSource == null || (ctx.srcs || [o]).some((x) => x && fgValid(s, c, p.ValidSource, { card: x }))) && vc('ValidTarget', ctx.other ? { card: ctx.other } : { pid: ctx.pid }); break;
       case 'SpellCast':
         if (t.ev === 'F:SpellCastT' && !(ctx.tids || []).some((id) => s.cards[id] && fgValid(s, c, p.TargetsValid, { card: s.cards[id] }))) return false;
-        // « if no mana was spent to cast it » (Boromir, Lavinia) : mana réellement prélevé au lancement
+        // « if no mana was spent to cast it » (Boromir, Lavinia) : mana réellement prélevé au lancement ;
+        // « … is greater than CARDNAME's power » (Liberator) : la borne peut être un SVar de la source (GTX)
         if (p.ValidSA && /ManaSpent/.test(String(p.ValidSA)) && !String(p.ValidSA).split(',').some((x) => {
-          const ms = /^Spell\.ManaSpent\s*(GE|LE|EQ|GT|LT|NE)?(\d+)$/.exec(x.trim());
-          return ms && fgCmp((o && o.castSpent) || 0, ms[1] || 'EQ', +ms[2]);
+          const ms = /^Spell\.ManaSpent\s*(GE|LE|EQ|GT|LT|NE)?(\d+|[A-Za-z]\w*)$/.exec(x.trim());
+          if (!ms) return false;
+          let rhs = +ms[2];
+          if (!/^\d+$/.test(ms[2])) { const dsrc = s.db[c.key] || {}; rhs = fgAmount(s, { ctrl: c.ctrl, src: c, me: c }, fgScript(dsrc, dsrc.name) || { svar: {} }, ms[2], { src: c, me: c }); }
+          return fgCmp((o && o.castSpent) || 0, ms[1] || 'EQ', rhs);
         })) return false;
         r = vc('ValidCard', { card: o }) && vc('ValidActivatingPlayer', { pid: ctx.pid }); break;
       case 'Phase': r = fgStepList(p).includes(ctx.step) && vc('ValidPlayer', { pid: s.turn.pid }); break;
