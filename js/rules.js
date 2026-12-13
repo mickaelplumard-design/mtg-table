@@ -4661,6 +4661,7 @@
     { const m = base.match(/^RememberedLKI\$Valid (.+?)\$Card(Power|Toughness)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/); if (m) return true; } // X: Count$Blessing.3.2
     { const m = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/); if (m) return true; } // The Master of Lake-town
+    { const m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents)\$HasPropertywasDealtCombatDamageThisTurnBy (.+) (GE|LE|EQ|GT|LT)\d+$/); if (m) return true; } // Estinien Varlineau : adversaires blessés au combat par lui ou un dragon
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
     { const m = base.match(/^TriggeredCard\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Guardian Project
@@ -4737,6 +4738,17 @@
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.gyFromBf === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
     else if ((mm = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/))) n = (me && s.players[me.ctrl] && s.players[me.ctrl].blessing) ? +mm[1] : +mm[2];
     else if ((mm = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/))) n = s.order.filter((q) => (s.players[q].zones.graveyard || []).length >= +mm[1]).length;
+    else if ((mm = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents)\$HasPropertywasDealtCombatDamageThisTurnBy (.+) (GE|LE|EQ|GT|LT)(\d+)$/))) {
+      // Estinien Varlineau : « adversaires qui ont subi des blessures de combat de lui ou d'un dragon ce tour-ci »
+      const filt = mm[2].split(',').map((x) => x.trim()); const selfId = me && me.id;
+      n = (mm[1] === 'Players' ? living(s) : living(s).filter((q) => q !== you)).filter((q) => {
+        const P = s.players[q]; if (!P || !s.turn || !P.cmbT || P.cmbT.n !== s.turn.n) return false;
+        let k = 0;
+        for (const id of Object.keys(P.cmbT.by || {})) { const oc = s.cards[id]; if (!oc) continue;
+          if (filt.some((f) => (f === 'Card.Self' || f === 'Self') ? id === selfId : isType(s.db, oc, f.replace(/^Card\./, '')))) k++; }
+        return fgCmp(k, mm[3], +mm[4]);
+      }).length;
+    }
     else if (base === 'Count$CardPower' || base === 'Count$CardToughness') { const c = ctx.src; n = c ? (base.endsWith('Power') ? pt(s, c).p : pt(s, c).t) : 0; }
     else if (base === 'Count$CardManaCost') n = me ? (s.db[me.key] || {}).cmc || 0 : 0;
     else if (base === 'Count$CardNumAttacksThisTurn') n = (me && s.turn && me.atkTurn === s.turn.n) ? (me.atkC || 0) : 0; // Moraug

@@ -11964,5 +11964,26 @@ t('Ninja Pizza : pas de jeton à la seconde phase principale de l’adversaire',
   return n === 0 ? true : n + ' jeton(s) créé(s) au tour de l’adversaire';
 });
 
+// 687. Estinien Varlineau : « seconde phase principale » → pioche X et perd X PV, X = adversaires blessés au combat ce tour
+t('Estinien Varlineau : pioche et perd autant de PV que d’adversaires blessés au combat', () => {
+  const db2 = Object.assign({}, db);
+  const K2 = 'est:test';
+  db2[K2] = { key: K2, name: 'Estinien Varlineau', nameFr: 'Estinien Varlineau', type: 'Legendary Creature — Human Knight', cost: '{1}{G}{W}', cmc: 3, power: '3', toughness: '3',
+    text: 'Whenever you cast a noncreature spell, put a +1/+1 counter on Estinien Varlineau. It gains flying until end of turn.\nAt the beginning of your second main phase, you draw X cards and lose X life, where X is the number of your opponents who were dealt combat damage by Estinien Varlineau or a Dragon this turn.',
+    forge: 'Name:Estinien Varlineau\nT:Mode$ Phase | Phase$ Main | PhaseCount$ 2 | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigDraw | TriggerDescription$ At the beginning of your second main phase, you draw X cards and lose X life, where X is the number of your opponents who were dealt combat damage by CARDNAME or a Dragon this turn.\nSVar:TrigDraw:DB$ Draw | Defined$ You | NumCards$ X | SubAbility$ DBLoseLife\nSVar:DBLoseLife:DB$ LoseLife | Defined$ You | LifeAmount$ X\nSVar:X:PlayerCountRegisteredOpponents$HasPropertywasDealtCombatDamageThisTurnBy Card.Self,Dragon GE1' };
+  const s = H.game(db2);
+  const eid = H.add(s, 'A', K2, 'battlefield');
+  const bear = k('Grizzly Bears');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', bear, 'library');
+  // contre-épreuve : aucune blessure de combat ce tour → aucune pioche
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main2', pid: 'A' }); H.resolve(s);
+  if (s.players.A.zones.hand.length !== 0) return 'pioche sans blessure de combat (' + s.players.A.zones.hand.length + ')';
+  const life0 = s.players.A.life;
+  MT.Rules.dealDamage(s, s.cards[eid], 'A', { pid: 'B' }, 2, true);
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main2', pid: 'A' }); H.resolve(s);
+  const h = s.players.A.zones.hand.length, dl = life0 - s.players.A.life;
+  return h === 1 && dl === 1 ? true : 'pioche=' + h + ' (1 attendue), perte de PV=' + dl + ' (1 attendue)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
