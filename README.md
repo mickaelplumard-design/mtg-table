@@ -18,11 +18,20 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 850 cartes automatisées sur 34 480** (83,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 855 cartes automatisées sur 34 480** (83,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 022 cartes automatisées sur 11 368** soit **88,2 %**, et **96,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 339 cartes bloquées, 7 sans fiche.
+  **10 027 cartes automatisées sur 11 368** soit **88,3 %**, et **96,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 334 cartes bloquées, 7 sans fiche.
+- **Archetype of Aggression** (et tout le cycle des Archetype) : « les créatures que vos adversaires contrôlent
+  perdent le piétinement et **ne peuvent ni avoir ni obtenir** le piétinement ». La statique Forge
+  (`RemoveKeyword$ Trample | CantHaveKeyword$ Trample`) était refusée en bloc : le moteur ne connaissait que
+  `RemoveKeyword`. `CantHaveKeyword` est maintenant lu, et la perte s'écrit en **`false`** dans la passe de
+  caractéristiques — auparavant un simple `delete` laissait le mot-clé **imprimé** (lu avant la statique) et
+  n'empêchait pas un octroi (« gains trample until end of turn »). Vérifié dans les deux sens : sa propre créature
+  reçoit le piétinement, celle de l'adversaire perd le sien et ne le récupère pas par un effet. Débloque
+  **Archetype of Imagination** (vol), **of Endurance** (hexproof), **of Courage** (initiative) et **of Finality**
+  (contact mortel) : +5 cartes jouées, 26 emplacements, 0 perte.
 - **Chandra's Incinerator** : « ce sort coûte {X} de moins, où X est le total des blessures non-combat infligées à vos
   adversaires ce tour » et « chaque fois qu'une source que vous contrôlez inflige des blessures non-combat à un
   adversaire, cette créature inflige autant de blessures à une créature ou un planeswalker **que ce joueur** contrôle ».
