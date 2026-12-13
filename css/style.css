@@ -560,6 +560,14 @@ html.touch .room-head h2.blk-title { order: 9; flex: 1 0 100%; margin: 0; font-s
 #handBar .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: none; }
 /* « Priorité : Joueur 3 » reste sur une ligne (le groupe d'actions du bandeau est étroit sur téléphone) */
 #topbar .chip.prioctl { white-space: nowrap; }
+/* Compteur de spectateurs : les noms s'affichent au survol (les infobulles natives sont coupées partout). */
+#topbar .chip.specs { position: relative; cursor: help; }
+#topbar .chip.specs::after { content: attr(data-specs); position: absolute; top: calc(100% + 5px); right: 0;
+  white-space: nowrap; background: #171a20; color: var(--txt, #e7e7ea); border: 1px solid #ffffff2b; border-radius: 6px;
+  padding: 3px 8px; font-size: 12px; line-height: 1.2; opacity: 0; transform: translateY(-3px);
+  transition: opacity .12s, transform .12s; pointer-events: none; z-index: 60; }
+#topbar .chip.specs:hover::after { opacity: 1; transform: none; }
+@media (hover: none) { #topbar .chip.specs::after { display: none; } }
 /* Spectateur : la commande de changement de vue, et le nom du siège affiché juste en dessous */
 #handBar .tools.specview { grid-template-columns: auto; justify-items: start; gap: 2px; }
 html.touch #handBar .tools.specview { grid-template-columns: auto; }

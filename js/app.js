@@ -829,7 +829,7 @@
           // Une partie en cours ne s'ouvre qu'à ses joueurs (ou à son hôte) : on ne rejoint pas la table
           // de quelqu'un d'autre par erreur, on la regarde (👁).
           ? ((inPlayers || hostedByMe ? `<button class="small${back ? ' primary' : ''}" data-rjoin="${esc(r.code)}"${hostedByMe ? ' data-rmine="1"' : ''}>${inPlayers ? 'Reprendre' : 'Rejoindre'}</button>` : '')
-            + (hostedByMe ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`))
+            + (hostedByMe || +r.specs ? '' : `<button class="small ghost" data-rspec="${esc(r.code)}" title="Regarder la partie sans jouer">👁</button>`))
           : `<button class="small primary" data-rjoin="${esc(r.code)}">Rejoindre</button>`}${(isAdmin || hostedByMe) ? `<button class="small ghost" data-rdelroom="${esc(r.code)}" title="Supprimer cette salle de la liste">🗑</button>` : ''}</li>`;
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
@@ -2854,7 +2854,7 @@
       </span>
       ${phaseBarHTML()}
       <span class="tb-acts"><span class="tb-g">${phaseCtlHTML()}
-      ${net && net.spectator ? '<span class="spec-badge">👁 Spectateur</span>' : (V.spectators && V.spectators.length ? `<span class="muted" title="Spectateurs : ${esc(V.spectators.join(', '))}">👁 ${V.spectators.length}</span>` : '')}
+      ${net && net.spectator ? '<span class="spec-badge">👁 Spectateur</span>' : (V.spectators && V.spectators.length ? `<span class="chip specs" data-specs="${esc(V.spectators.join(', '))}">👁 ${V.spectators.length}</span>` : '')}
       <span id="gameStatus" class="status"></span></span>
       <!-- plus de bulle avec le code de la salle : il reste accessible par le menu ⚙ et le lien d'invitation -->
       <span class="tb-g tb-r">
@@ -4375,6 +4375,7 @@
   zoomBar.innerHTML = '';
   document.body.appendChild(zoomBar);
   let zoomAsk = null; // élément dont l'appui long demande la vignette (mode tactile)
+  let cmdT = null; // attente d'un éventuel double clic avant d'ouvrir la zone de commandement
   let lpT = null, lpAt = 0, lpCard = null, lpX = 0, lpY = 0, pinch = null, zoomPinch = 1, zoomFit = 1, zoomWH = null;
   // Centrée dans la partie visible de l'écran (visualViewport : la page peut être zoomée aux doigts) et réduite pour y tenir.
   function placeTouchZoom(w, h) {
@@ -4843,12 +4844,24 @@
     }
     else if (zone === 'altplay') toast('Double-clic (ou glisser sur le champ de bataille) pour la jouer ; clic droit pour les autres façons.');
     else if (zone === 'library') { if (pid === PID && (shiftDown || forceOn || V.strict === false)) act({ type: 'draw', n: 1 }); else if (pid === PID) toast('On pioche à l’étape de pioche. Clic droit sur la bibliothèque pour les effets de carte.'); }
-    else if (zone === 'graveyard' || zone === 'exile' || zone === 'command') openModal({ type: 'zone', pid, zone });
+    else if (zone === 'graveyard' || zone === 'exile') openModal({ type: 'zone', pid, zone });
+    else if (zone === 'command') {
+      // Ma carte en zone de commandement : un double clic la lance. On laisse 230 ms au second clic
+      // avant d'ouvrir la fenêtre de la zone (sinon le premier clic remplaçait la carte par la fenêtre
+      // et le double clic n'existait plus).
+      if (pid !== PID) { openModal({ type: 'zone', pid, zone }); return; }
+      clearTimeout(cmdT);
+      cmdT = setTimeout(() => { cmdT = null; openModal({ type: 'zone', pid, zone }); }, 230);
+    }
   }
   document.addEventListener('dblclick', (e) => {
     // Double clic sur une carte ouverte depuis la zone de commandement (ou la main) : on la lance.
     // Le premier clic ouvre la fenêtre de la zone ; la carte est alors dans la fenêtre et non plus
     // dans la pile, donc l'ancien sélecteur ne la voyait plus.
+    const pz = e.target.closest('.pile[data-zone="command"] .card[data-id]');
+    if (pz && V.cards[pz.dataset.id] && V.cards[pz.dataset.id].owner === PID && !bottomLeft && !myChoice()) {
+      clearTimeout(cmdT); cmdT = null; e.preventDefault(); tryCast(pz.dataset.id); return;
+    }
     const mz = e.target.closest('#modal .card[data-id]');
     if (mz && modal && modal.type === 'zone' && (modal.zone === 'command' || modal.zone === 'hand') && !bottomLeft && !myChoice()) {
       e.preventDefault(); tryCast(mz.dataset.id); return;
