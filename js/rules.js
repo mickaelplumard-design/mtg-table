@@ -5043,6 +5043,7 @@
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
     { const m = base.match(/^Count\$ThisTurnCast_(.+)$/); if (m) return fgKnown(m[1]); }
     if (base === 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl') return true; // The Chain Veil : capacités de loyauté activées ce tour
+    if (base === 'Count$CardNumColors') return true; // Knight of New Alara : +1/+1 par couleur de la créature affectée
     if (base === 'Count$Domain') return true;
     if (/^(Count\$YourCounters(Experience|Poison)|Count\$YourStartingLife|Count\$ManaPool:(white|blue|black|red|green|colorless|All)|PlayerCountOpponents\$(Lowest|Highest)LifeTotal)$/.test(base)) return true;
     const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+)?$/); return !!(cv && fgKnown(cv[2]));
@@ -5146,6 +5147,8 @@
     }
     else if (base === 'Count$CardPower' || base === 'Count$CardToughness') { const c = ctx.src; n = c ? (base.endsWith('Power') ? pt(s, c).p : pt(s, c).t) : 0; }
     else if (base === 'Count$CardManaCost') n = me ? (s.db[me.key] || {}).cmc || 0 : 0;
+    // Knight of New Alara : « +1/+1 pour chacune de ses couleurs » — me = la carte AFFECTÉE (AffectedX)
+    else if (base === 'Count$CardNumColors') n = me ? permColors(s, s.cards[me.id] || me).length : 0;
     else if (base === 'Count$CardNumAttacksThisTurn') n = (me && s.turn && me.atkTurn === s.turn.n) ? (me.atkC || 0) : 0; // Moraug
     else if ((mm = base.match(/^Count\$CreaturesAttackedThisTurn (.+)$/))) { // Neyali : « tu as attaqué avec un jeton » (contrôleur implicite = toi)
       const flt = mm[1]; const anyCtrl = /(?:YouCtrl|OppCtrl|YouOwn|OppOwn|ControlledBy |OwnedBy |\bOther\b)/.test(flt);

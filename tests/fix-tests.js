@@ -14206,5 +14206,24 @@ t('Caged Sun : aucun mana supplémentaire d’une autre couleur', () => {
   return r.G === 1 ? true : `la forêt ne produit pas son mana (G = ${r.G})`;
 });
 
+// Knight of New Alara : « Each other multicolored creature you control gets +1/+1 for each of its colors. »
+// (statique Forge Continuous affichée par carte : AffectedX = Count$CardNumColors)
+t('Knight of New Alara : +1/+1 par couleur, sur les seules créatures multicolores alliées', () => {
+  const s = H.game(db);
+  const kn = H.add(s, 'A', k('Knight of New Alara'), 'battlefield');
+  const mono = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const bi = H.add(s, 'A', k('Grand Arbiter Augustin IV'), 'battlefield');
+  const tri = H.add(s, 'A', k('Kaalia, Zenith Seeker'), 'battlefield');
+  const opp = H.add(s, 'B', k('Grand Arbiter Augustin IV'), 'battlefield');
+  const pt = (id) => MT.Rules.pt(s, s.cards[id]);
+  const pm = pt(mono), pb = pt(bi), p3 = pt(tri), po = pt(opp), pk = pt(kn);
+  if (pm.p !== 2 || pm.t !== 2) return `monocolore = ${pm.p}/${pm.t} (2/2 attendu)`;
+  if (pb.p !== 4 || pb.t !== 5) return `bicolore allié = ${pb.p}/${pb.t} (4/5 attendu)`;
+  if (p3.p !== 6 || p3.t !== 6) return `tricolore allié = ${p3.p}/${p3.t} (6/6 attendu)`;
+  if (po.p !== 2 || po.t !== 3) return `bicolore adverse = ${po.p}/${po.t} (2/3 attendu)`;
+  if (pk.p !== 2 || pk.t !== 2) return `le chevalier se pompe lui-même : ${pk.p}/${pk.t} (2/2 attendu)`;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
