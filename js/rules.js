@@ -4695,7 +4695,7 @@
     else if ((mm = base.match(/^TriggerObjectsCards\$(CardPower|CardToughness|GreatestCardManaCost|CardTypes)$/))) {
       // lot « un ou plusieurs … » (s.czAll, gardé par it.czGen) : force totale des créatures mortes (The Skullspore
       // Nexus), plus grande valeur de mana (Amzu, Diabolic Formula) ou nombre de types de carte (Polluted Cistern)
-      const ids = (it && it.czGen != null && s.czAll && s.czAll.g === it.czGen) ? s.czAll.ids : [];
+      const ids = (it && it.czGen != null && (s.czHist && s.czHist[it.czGen])) || ((it && it.czGen != null && s.czAll && s.czAll.g === it.czGen) ? s.czAll.ids : []);
       const os = ids.map((id) => s.cards[id]).filter((c) => c && (!it.czValid || fgValid(s, me, it.czValid, { card: c })));
       if (mm[1] === 'CardTypes') { const ty = new Set(); for (const c of os) { const seg = String((s.db[c.key] || {}).type || '').split(/\s+[—-]\s+/)[0] || ''; for (const t of seg.split(/\s+/)) if (t) ty.add(t); } n = ty.size; }
       else if (mm[1] === 'GreatestCardManaCost') { for (const c of os) n = Math.max(n, ((s.db[c.key] || {}).cmc || 0)); }
@@ -10595,6 +10595,10 @@
       const g = s.fgEvt || 0;
       s.czAll = (s.czAll && s.czAll.g === g) ? s.czAll : { g, ids: [] };
       if (!s.czAll.ids.includes(ctx.card.id)) s.czAll.ids.push(ctx.card.id);
+      // historique par génération : une sous-capacité (DB$) résolue plus tard (Amzu : jeton puis marqueurs)
+      // retrouve encore son lot, même si un autre « un ou plusieurs … » a ouvert une génération depuis.
+      s.czHist = s.czHist || {}; s.czHist[g] = s.czAll.ids;
+      const ks = Object.keys(s.czHist); if (ks.length > 40) delete s.czHist[ks[0]];
     }
     if (ev === 'oppdiscard') { fire(s, 'F:Discarded', ctx); fire(s, 'F:DiscardedAll', ctx); }
     if (ev === 'targeted') { fire(s, 'F:BecomesTarget', ctx); fire(s, 'F:BecomesTargetOnce', ctx); }

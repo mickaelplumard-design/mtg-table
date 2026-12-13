@@ -11730,5 +11730,21 @@ t('The Skullspore Nexus : seule une créature adverse meurt → aucun jeton', ()
   return toks.length === 0 ? true : 'un jeton a été créé (' + toks.length + ')';
 });
 
+// 675. Lot « un ou plusieurs … » : une sous-capacité résolue APRÈS l'ouverture d'une autre génération
+// (Amzu : le jeton est créé, puis « put that many +1/+1 counters » lit encore le lot) doit retrouver son lot.
+t('Lot « un ou plusieurs » : le lot d’une génération reste lisible après qu’une autre s’est ouverte', () => {
+  const s = H.game(db); s.phase = 'game'; s.fgEvt = 5;
+  const a = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  MT.Rules._fg.fire(s, 'F:ChangesZoneAll', { card: s.cards[a], from: 'battlefield', to: 'graveyard' });
+  const g1 = s.fgEvt;
+  s.fgEvt = (s.fgEvt || 0) + 1;
+  const b = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+  MT.Rules._fg.fire(s, 'F:ChangesZoneAll', { card: s.cards[b], from: 'battlefield', to: 'graveyard' });
+  const lot = (s.czHist && s.czHist[g1]) || [];
+  if (!lot.includes(a)) return 'le lot de la 1re génération est perdu';
+  if (lot.includes(b)) return 'le lot de la 1re génération a été pollué par la 2e';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
