@@ -18,13 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 604 cartes automatisées sur 34 480** (83,0 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 941 cartes automatisées sur 34 480** (83,9 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 851 cartes automatisées sur 11 368** soit **86,7 %**, et **95,8 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 510 cartes bloquées, 7 sans fiche.
+  **10 058 cartes automatisées sur 11 368** soit **88,5 %**, et **96,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 303 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Thunderclap Drake** (9 decks) : « {2}{U}, sacrifiez cette créature : quand vous lancez ensuite un éclair ou un rituel
+  ce tour-ci, copiez-le autant de fois que vous avez lancé votre commandant depuis la zone de commandement. » Le montant
+  Forge `Count$TotalCommanderCastFromCommandZone` est évalué (somme des `casts` des commandants du joueur), et
+  `copySpell` ne force plus **une** copie quand le compte vaut zéro. Débloque aussi **Fury Storm**, **Hatut Zeraze
+  Strike Force**, **Jirina Kudro** et **Captain Vargus Wrath** (même compte). Testé dans les deux sens : 2 lancements
+  du commandant → l'éclair est copié 2 fois (11 PV), aucun lancement → aucune copie (17 PV).
 - **Marvin, Murderous Mimic** (18 decks) : « Marvin a toutes les capacités activées des créatures que tu contrôles
   qui ne portent pas le même nom que cette créature. » La statique Forge `GainsAbilitiesOf$ Creature.YouCtrl+!sharesNameWith Self`
   est reconnue ; les capacités des autres créatures du contrôleur sont **recopiées à chaque passe d'état** (`fgGainActs`,
