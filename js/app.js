@@ -1550,7 +1550,13 @@
             const p = V.players[pid]; if (!p.deck) continue;
             if (cmdMode && !p.deck.cmdN) block.push(`${p.name} : le deck « ${p.deck.name} » n’a pas de commandant (👁 → « 👑 Changer le commandant »).`);
             else if (cmdMode && p.deck.cmdN > 2) block.push(`${p.name} : ${p.deck.cmdN} commandants (2 maximum).`);
-            else if (cmdMode && p.deck.count !== 100) warnL.push(`${p.name} : ${p.deck.count} cartes au lieu de 100.`);
+            else if (cmdMode && p.deck.count !== 100) {
+              // Whtz, the Bibliophile : pas de maximum, il faut seulement au moins 100
+              const dkS = p.deck.id ? MT.Lib.get(p.deck.id) : null;
+              const sansMax = !!(dkS && (dkS.cards || []).some((c) => c.cmd && /no maximum deck size|aucune taille maximale/i.test(String(((dkS.db || {})[c.key] || {}).text || ''))));
+              if (sansMax) { if (p.deck.count < 100) warnL.push(`${p.name} : ${p.deck.count} cartes (au moins 100).`); }
+              else warnL.push(`${p.name} : ${p.deck.count} cartes au lieu de 100.`);
+            }
             else if (!cmdMode && p.deck.count < 60) warnL.push(`${p.name} : seulement ${p.deck.count} cartes (60 minimum).`);
           }
           if (block.length) { alert('Impossible de lancer la partie (format Commander) :\n\n' + block.join('\n')); return; }
@@ -1827,7 +1833,9 @@
       if (!cmd) { // pas de commandant : deck classique, on ne bloque rien
         b.textContent = 'Importer'; b.classList.add('primary'); b.classList.remove('interdit'); delete b.dataset.bloque; return;
       }
-      const ok = total === 100 && cmd <= 2;
+      // 100 pile, ou davantage : seul Whtz, the Bibliophile (« aucune taille maximale de deck »)
+      // autorise plus de 100, et l'import le vérifie ensuite.
+      const ok = total >= 100 && cmd <= 2;
       b.textContent = ok ? 'Valider' : '🚫';
       b.dataset.title = ok ? 'Importer ce deck' : `${total} cartes : il en faut 100 (99 + 1 commandant, ou 98 + 2)`;
       b.classList.toggle('interdit', !ok); b.classList.toggle('primary', ok);

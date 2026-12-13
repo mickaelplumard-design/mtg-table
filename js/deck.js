@@ -269,7 +269,10 @@
         .map((c) => nm(c.key));
       if (out.length) errors.push(`Hors des couleurs du commandant : ${out.slice(0, 8).join(', ')}${out.length > 8 ? '…' : ''}.`);
     }
-    if (count !== 100) errors.push(`${count} cartes au lieu de 100 (commandant${cmdN > 1 ? 's' : ''} compris).`);
+    // Whtz, the Bibliophile : « aucune taille maximale de deck » avec lui en commandant
+    const sansMax = cards.some((c) => c.cmd && /no maximum deck size|aucune taille maximale/i.test(String((db[c.key] || {}).text || '')));
+    if (sansMax) { if (count < 100) errors.push(`${count} cartes : il en faut au moins 100 (commandant${cmdN > 1 ? 's' : ''} compris).`); }
+    else if (count !== 100) errors.push(`${count} cartes au lieu de 100 (commandant${cmdN > 1 ? 's' : ''} compris).`);
     const tot = {};
     for (const c of cards) tot[c.key] = (tot[c.key] || 0) + c.n;
     const dups = [];
