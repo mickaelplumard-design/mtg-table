@@ -269,14 +269,15 @@
         .map((c) => nm(c.key));
       if (out.length) errors.push(`Hors des couleurs du commandant : ${out.slice(0, 8).join(', ')}${out.length > 8 ? '…' : ''}.`);
     }
-    // Whtz, the Bibliophile : « aucune taille maximale de deck » avec lui en commandant
-    const sansMax = cards.some((c) => c.cmd && /no maximum deck size|aucune taille maximale/i.test(String((db[c.key] || {}).text || '')));
-    if (sansMax) {
-      // Whtz : pas de taille « officielle », mais on plafonne à 200 cartes
-      if (count < 100) errors.push(`${count} cartes : il en faut au moins 100 (commandant${cmdN > 1 ? 's' : ''} compris).`);
-      else if (count > 200) errors.push(`${count} cartes : 200 maximum pour un deck de Whtz.`);
+    // Taille du deck : 100 pile, sauf commandant/compagnon qui élargissent la fourchette
+    const regle = sizeRule(cards, db, comp);
+    if (regle.min === regle.max) {
+      if (count !== regle.min) errors.push(`${count} cartes au lieu de ${regle.min} (commandant${cmdN > 1 ? 's' : ''} compris).`);
+    } else if (count < regle.min) {
+      errors.push(`${count} cartes : il en faut au moins ${regle.min} (commandant${cmdN > 1 ? 's' : ''} compris).`);
+    } else if (count > regle.max) {
+      errors.push(`${count} cartes : ${regle.max} maximum ${regle.why} (commandant compris).`);
     }
-    else if (count !== 100) errors.push(`${count} cartes au lieu de 100 (commandant${cmdN > 1 ? 's' : ''} compris).`);
     const tot = {};
     for (const c of cards) tot[c.key] = (tot[c.key] || 0) + c.n;
     const dups = [];
@@ -292,6 +293,18 @@
     // ---------- Compagnon (carte hors deck) : sa propre condition de construction ----------
     for (const e of checkCompagnon(comp, cards, db)) errors.push(e);
     return { errors, cmdN, count };
+  }
+
+  // Taille légale du deck. Whtz, the Bibliophile (« aucune taille maximale de deck ») autorise
+  // jusqu'à 200 cartes ; Yorion, Sky Nomad en compagnon en ajoute 20 (donc 120 maximum).
+  // Le commandant compte toujours dans le total : 200 = 199 + le commandant.
+  function sizeRule(cards, db, comp) {
+    const d = (k) => db[k] || {};
+    const w = cards.some((c) => c.cmd && /no maximum deck size|aucune taille maximale/i.test(String(d(c.key).text || '')));
+    const yo = (Array.isArray(comp) ? comp : []).some((c) => /^yorion/i.test(String(d(c.key).name || d(c.key).nameFr || '').trim()));
+    if (w) return { min: 100, max: 200, why: 'pour un deck de Whtz' };
+    if (yo) return { min: 100, max: 120, why: 'avec Yorion en compagnon' };
+    return { min: 100, max: 100, why: '' };
   }
 
   // Conditions des compagnons connus (liste officielle des 10). Le compagnon ne fait pas partie
@@ -662,5 +675,6 @@
     return img;
   }
 
-  MT.Deck = { parseList, resolve, checkCommander,searchTokens, refreshFr, prints, tokenPrints, findTokenArt, addForge, needsForge, missingType, repairTypes, frName, synchroniserBase };
+  MT.Deck = {
+    sizeRule, parseList, resolve, checkCommander,searchTokens, refreshFr, prints, tokenPrints, findTokenArt, addForge, needsForge, missingType, repairTypes, frName, synchroniserBase };
 })();

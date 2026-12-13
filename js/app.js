@@ -1550,15 +1550,11 @@
             const p = V.players[pid]; if (!p.deck) continue;
             if (cmdMode && !p.deck.cmdN) block.push(`${p.name} : le deck « ${p.deck.name} » n’a pas de commandant (👁 → « 👑 Changer le commandant »).`);
             else if (cmdMode && p.deck.cmdN > 2) block.push(`${p.name} : ${p.deck.cmdN} commandants (2 maximum).`);
-            else if (cmdMode && p.deck.count !== 100) {
-              // Whtz, the Bibliophile : pas de maximum, il faut seulement au moins 100
+            else if (cmdMode) {
               const dkS = p.deck.id ? MT.Lib.get(p.deck.id) : null;
-              const sansMax = !!(dkS && (dkS.cards || []).some((c) => c.cmd && /no maximum deck size|aucune taille maximale/i.test(String(((dkS.db || {})[c.key] || {}).text || ''))));
-              if (sansMax) {
-                if (p.deck.count < 100) warnL.push(`${p.name} : ${p.deck.count} cartes (au moins 100).`);
-                else if (p.deck.count > 200) warnL.push(`${p.name} : ${p.deck.count} cartes (200 maximum).`);
-              }
-              else warnL.push(`${p.name} : ${p.deck.count} cartes au lieu de 100.`);
+              const regle = dkS ? MT.Deck.sizeRule(dkS.cards || [], dkS.db || {}, dkS.comp) : { min: 100, max: 100 };
+              if (p.deck.count < regle.min) warnL.push(`${p.name} : ${p.deck.count} cartes (au moins ${regle.min}).`);
+              else if (p.deck.count > regle.max) warnL.push(`${p.name} : ${p.deck.count} cartes (${regle.max} maximum).`);
             }
             else if (!cmdMode && p.deck.count < 60) warnL.push(`${p.name} : seulement ${p.deck.count} cartes (60 minimum).`);
           }
