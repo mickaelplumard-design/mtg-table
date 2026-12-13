@@ -5013,7 +5013,6 @@
       items.push(num(`${t} (${(q.pc || {})[k] || 0}) — combien ?`, (q.pc || {})[k] || 0, (n) => actM({ type: 'setPctr', pid, k, n })));
     }
     items.push('-', { title: 'Statuts de partie' });
-    const aut = q.id !== PID ? '' : '';
     items.push({ label: V.monarch === pid ? '👑 Retirer le monarque' : '👑 Donner le monarque', fn: () => actM({ type: 'status', k: 'monarch', pid }) });
     items.push({ label: V.initiative === pid ? '⚔ Retirer l’initiative' : '⚔ Donner l’initiative', fn: () => actM({ type: 'status', k: 'initiative', pid }) });
     items.push({ label: `${q.blessing ? '✓ ' : ''}🏙 Bénédiction de la cité`, fn: () => actM({ type: 'status', k: 'blessing', pid }) });
