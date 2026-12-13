@@ -2867,7 +2867,7 @@
     // Blessures de commandant : une pastille par commandant adverse qui en a infligé (21 d'un même commandant = défaite)
     const cmd = V.cmdMode ? cmdersOf(others).filter((c) => (p.cmdBy || {})[c.id] > 0).map((c) => {
       const n = p.cmdBy[c.id], o = V.players[c.owner];
-      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ ${(DB[c.key] || {}).img ? `<span class="cmdav"><img alt="" src="${esc(DB[c.key].img)}"></span>` : ''}<span class="cmdpt"><b>${n}</b>/21</span></span>`;
+      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ <span class="cmdpt"><b>${n}</b>/21</span></span>`;
     }).join('') : '';
     const spec = net && net.spectator;
     const handInfo = `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
@@ -2945,7 +2945,7 @@
     // Blessures de commandant : une pastille par commandant adverse qui en a infligé (21 d'un même commandant = défaite)
     const cmd = V.cmdMode ? cmdersOf(others).filter((c) => (p.cmdBy || {})[c.id] > 0).map((c) => {
       const n = p.cmdBy[c.id], o = V.players[c.owner];
-      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ ${(DB[c.key] || {}).img ? `<span class="cmdav"><img alt="" src="${esc(DB[c.key].img)}"></span>` : ''}<span class="cmdpt"><b>${n}</b>/21</span></span>`;
+      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ <span class="cmdpt"><b>${n}</b>/21</span></span>`;
     }).join('') : '';
     const spec = net && net.spectator; // le spectateur voit toutes les mains
     const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
@@ -2980,13 +2980,13 @@
     const canActNow = !!(m && !m.lost && !V.winner);
     $('#topbar').innerHTML = `
       <span class="tb-left">
-      <a class="brand-mini" href="./" data-top="home" title="Retour à l’accueil (la partie reste enregistrée : « Reprendre »)"><img src="favicon.svg" alt="" width="26" height="26">Magic <span>entre amis</span></a><span id="gameVer" class="ver-chip" title="Version du site chargée par ton navigateur">${VER_TXT}</span>
-      <span class="turn">Tour ${t ? t.n : '-'}</span>
-      <span class="tname" style="color:${t ? esc(V.players[t.pid].color || '') : ''}">${t ? esc(V.players[t.pid].name) : ''}</span>
+      <a class="brand-mini" href="./" data-top="home" title="Retour à l’accueil (la partie reste enregistrée : « Reprendre »)"><img src="favicon.svg" alt="" width="26" height="26">Magic <span>entre amis</span></a><span id="gameVer" class="tb-chip" title="Version du site chargée par ton navigateur">${VER_TXT}</span>
+      <span class="turn tb-chip" title="Numéro du tour">Tour ${t ? t.n : '-'}</span>
+      <span class="tname tb-chip" style="color:${t ? esc(V.players[t.pid].color || '') : ''}" title="C’est à ${t ? esc(V.players[t.pid].name) : ''} de jouer">${t ? esc(V.players[t.pid].name) : ''}</span>
       </span>
       ${phaseBarHTML()}
       <span class="tb-acts"><span class="tb-g">${phaseCtlHTML()}
-      ${net && net.spectator ? '<span class="spec-badge">👁 Spectateur</span>' : ''}
+      ${net && net.spectator ? '<span class="spec-badge tb-chip">👁 Spectateur</span>' : ''}
       <span id="gameStatus" class="status"></span></span>
       <!-- plus de bulle avec le code de la salle : il reste accessible par le menu ⚙ et le lien d'invitation -->
       <span class="tb-g tb-r">
@@ -3800,7 +3800,7 @@
       const dd = cb.pending.includes(PID) ? declDefs().filter((q) => q !== PID) : [];
       ctl = cb.pending.includes(PID) ? (dd.length ? `<span class="chip">Tu choisis les bloqueurs de ${dd.map((q) => esc(V.players[q].name)).join(', ')}</span>` : '') : `<span class="chip">En attente des bloqueurs : ${cb.pending.map((q) => esc(V.players[q].name)).join(', ')}</span>`;
     } else if (pr && pr.pid !== PID) {
-      ctl = `<span class="chip prioctl">Priorité : <b>${esc(V.players[pr.pid].name)}</b></span>`;
+      ctl = `<span class="chip prioctl tb-chip">Priorité : <b>${esc(V.players[pr.pid].name)}</b></span>`;
     }
     // Pas de bouton « Aller au combat » ni « Passer le tour » : la barre d'espace fait avancer l'étape.
     // Pas de boutons de siège non plus : en mode deux joueurs sur un écran, on change de vue en cliquant
@@ -4452,7 +4452,10 @@
     // Vignette ouverte au doigt : elle reste jusqu'au toucher suivant (le survol simulé par le
     // navigateur après un appui long ne doit pas la refermer).
     if (zoomEl.classList.contains('touch') && e.target !== zoomAsk) return;
-    if (document.documentElement.classList.contains('touch') && Date.now() - dernierToucher < 800) return;
+    // Au doigt, jamais d'aperçu au survol : après un tap qui joue la carte, iOS émet un `mouseover`
+    // (l'élément sous le doigt a changé) et la carte s'affichait en grand comme après un appui long.
+    if (document.documentElement.classList.contains('touch')) return;
+    if (Date.now() - dernierToucher < 800) return;
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
     ouvrirApercu(e.target, e.clientX, e.clientY);
   });

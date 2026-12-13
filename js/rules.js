@@ -3146,11 +3146,14 @@
     const d = info(s.db, c) || {};
     const ty = typeStringOf(d);
     if (/worthy/.test(low)) {
+      // Couleurs : celles du permanent (coût de mana, couleur indiquée, effets) — la base du site ne
+      // garde pas de champ `col`, donc on passe par permColors comme le reste du moteur.
       const raw = (s.db || {})[c.key] || {};
-      const cols = [].concat(raw.ci || raw.col || raw.colors || []).join('').toUpperCase() + String(c.colChoice || '').toUpperCase();
-      return /legendary/i.test(ty) && !/villain/i.test(ty) && /[RW]/.test(cols);
+      const cols = (permColors(s, c).join('') + [].concat(raw.ci || raw.col || raw.colors || []).join('')).toUpperCase()
+        + String(c.colChoice || '').toUpperCase();
+      return /legendary|légendaire|legendaire/i.test(ty) && !/villain|méchant|mechant/i.test(ty) && /[RW]/.test(cols);
     }
-    if (/legendary/.test(low)) return /legendary/i.test(ty);
+    if (/legendary/.test(low)) return /legendary|légendaire|legendaire/i.test(ty);
     if (/\btoken\b/.test(low)) return !!c.token;
     if (/commander/.test(low)) return !!(s.players[c.ctrl] && (s.players[c.ctrl].cmd || []).includes(c.id));
     // Types de créature : « Equip Halfling », « Equip Shaman, Warlock, or Wizard »

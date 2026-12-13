@@ -13738,6 +13738,8 @@ t('Mjöllnir : équipement de digne, cibles filtrées', () => {
     cd('Soldat banal', 'Creature — Soldier', ['R']),
     cd('Vilain rouge', 'Legendary Creature — Villain', ['R']),
   ]) d2[x.key] = x;
+  // Cas réel du site : la base servie ne garde pas de champ `ci` — la couleur vient du coût de mana.
+  d2['Chef rouge sans ci'] = Object.assign(cd('Chef rouge sans ci', 'Legendary Creature — Human Warrior', null), { cost: '{1}{R}' });
   const s = H.game(d2);
   const mj = H.add(s, 'A', 'Mjöllnir sonde', 'battlefield');
   const ab = (MT.Rules.info(s.db, s.cards[mj]).acts || []).find((a) => a.equip);
@@ -13745,6 +13747,7 @@ t('Mjöllnir : équipement de digne, cibles filtrées', () => {
   if (!/worthy/.test(ab.effect)) return 'restriction perdue : ' + ab.effect;
   const ok = (n) => { const id = H.add(s, 'A', n, 'battlefield'); return MT.Rules.targetLegal(s, ab.effect, s.cards[id], 'A'); };
   if (ok('Chef rouge') !== true) return 'une créature légendaire rouge n\'est plus ciblable';
+  if (ok('Chef rouge sans ci') !== true) return 'une légendaire rouge sans champ ci (couleur par le coût) n\'est pas ciblable';
   if (ok('Chef vert') !== false) return 'une créature légendaire verte est ciblable (elle n\'est pas digne)';
   if (ok('Soldat banal') !== false) return 'une créature non légendaire est ciblable';
   if (ok('Vilain rouge') !== false) return 'une créature méchante est ciblable';
