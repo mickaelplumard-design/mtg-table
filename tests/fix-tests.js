@@ -13752,5 +13752,42 @@ t('Mjöllnir : équipement de digne, cibles filtrées', () => {
   return true;
 });
 
+// Master of Ceremonies : chaque adversaire choisit argent / amis / secrets, puis « you and that player each … »
+t('Master of Ceremonies : chaque adversaire choisit argent, amis ou secrets', () => {
+  const mk = () => {
+    const s = H.game3(db);
+    for (const q of ['A', 'B', 'C']) for (let i = 0; i < 6; i++) H.add(s, q, k('Forest'), 'library');
+    H.add(s, 'A', k('Master of Ceremonies'), 'battlefield');
+    return s;
+  };
+  const cnt = (s, pid, re) => s.players[pid].zones.battlefield.filter((id) => s.cards[id] && s.cards[id].token && re.test(String(s.cards[id].key))).length;
+  // Le déclencheur part à l'entretien ; le choix se pose à CHAQUE adversaire, puis l'effet s'applique une fois par choix.
+  const run = (v) => {
+    const s = mk(); H.pickValue = v;
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+    const asked = [];
+    for (let i = 0; i < 60 && (s.stack.length || (s.choices || []).length); i++) {
+      if ((s.choices || []).length) { asked.push(s.choices[0].pid); H.answer(s); continue; }
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    H.pickValue = null; return { s, askedTo: asked.join(',') };
+  };
+  // argent : toi et chaque adversaire qui a choisi l'argent créent chacun un trésor
+  let r = run('money');
+  if (r.askedTo !== 'B,C') return 'le choix n’est pas posé aux deux adversaires (' + r.askedTo + ')';
+  if (cnt(r.s, 'A', /treasure/) !== 2) return 'argent : ' + cnt(r.s, 'A', /treasure/) + ' trésor(s) pour toi au lieu de 2';
+  if (cnt(r.s, 'B', /treasure/) !== 1 || cnt(r.s, 'C', /treasure/) !== 1) return 'argent : les adversaires n’ont pas chacun un trésor';
+  if ((r.s.choices || []).length) return 'la question est restée en place (elle se réarmerait à chaque priorité)';
+  // amis : un citoyen 1/1 vert et blanc pour toi et pour chacun
+  r = run('friends');
+  if (cnt(r.s, 'A', /citizen/) !== 2) return 'amis : ' + cnt(r.s, 'A', /citizen/) + ' citoyen(s) au lieu de 2';
+  if (cnt(r.s, 'B', /citizen/) !== 1 || cnt(r.s, 'C', /citizen/) !== 1) return 'amis : les adversaires n’ont pas chacun un citoyen';
+  // secrets : toi et chaque adversaire piochez une carte
+  r = run('secrets');
+  const h = (pid) => r.s.players[pid].zones.hand.length;
+  if (h('A') !== 2 || h('B') !== 1 || h('C') !== 1) return 'secrets : pioches ' + h('A') + '/' + h('B') + '/' + h('C') + ' au lieu de 2/1/1';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

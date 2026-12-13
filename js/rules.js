@@ -7249,6 +7249,41 @@
     it.seize = { left: living(s).filter((q) => q !== it.ctrl), fame: [], fortune: [] };
     seizeNext(s, it, src && src.id);
   }
+  // ---------- Master of Ceremonies : « each opponent chooses money, friends, or secrets » ----------
+  // Trois effets symétriques : « for each player who chose X, you and that player each … » (Forge : GenericChoice
+  // + Bookkeeping NoteCards, non exécutable par le script). Le choix se pose à chaque adversaire, à tour de rôle.
+  const CER_NAMES = { money: 'l’argent', friends: 'les amis', secrets: 'les secrets' };
+  function ceremonieApply(s, it, srcId) {
+    const st = it.cer; if (!st) return;
+    const ctrl = it.ctrl;
+    const nm = St().cardName(s, (srcId && s.cards[srcId]) || { key: it.key });
+    if (st.money.length) {
+      for (const q of st.money) { makeTokens(s, ctrl, Object.assign({ key: 'tok:named:treasure' }, NAMED_TOKENS.treasure), 1, false); makeTokens(s, q, Object.assign({ key: 'tok:named:treasure' }, NAMED_TOKENS.treasure), 1, false); }
+      L(s, ctrl, `${nm} : argent — toi et ${st.money.map((q) => pn(s, q)).join(', ')} créent chacun un trésor.`, []);
+    }
+    if (st.friends.length) {
+      const cit = fgToken('gw_1_1_citizen') || { key: 'tok:fg:gw_1_1_citizen', name: 'Citizen', nameFr: 'Citoyen', colors: 'GW', type: 'Token Creature — Citizen', typeFr: 'Jeton créature — citoyen', text: '', power: '1', toughness: '1', img: null };
+      for (const q of st.friends) { makeTokens(s, ctrl, cit, 1, false); makeTokens(s, q, cit, 1, false); }
+      L(s, ctrl, `${nm} : amis — toi et ${st.friends.map((q) => pn(s, q)).join(', ')} créent chacun un citoyen 1/1 vert et blanc.`, []);
+    }
+    if (st.secrets.length) {
+      for (let k = 0; k < st.secrets.length; k++) St().draw(s, ctrl, 1);
+      for (const q of st.secrets) St().draw(s, q, 1);
+      L(s, ctrl, `${nm} : secrets — toi et ${st.secrets.map((q) => pn(s, q)).join(', ')} piochez chacun une carte.`, []);
+    }
+  }
+  function ceremonieNext(s, it, srcId) {
+    const st = it.cer; if (!st) return;
+    if (!st.left.length) { ceremonieApply(s, it, srcId); return; }
+    const q = st.left[0];
+    const nm = St().cardName(s, (srcId && s.cards[srcId]) || { key: it.key });
+    addPick(s, q, `${nm} : argent, amis ou secrets ?`, ['money', 'friends', 'secrets'], { op: 'ceremoniePick', it, srcId, q }, it.key, 0,
+      ['Argent (vous créez chacun un trésor)', 'Amis (vous créez chacun un citoyen 1/1)', 'Secrets (vous piochez chacun une carte)']);
+  }
+  function ceremonieChoix(s, it, srcId) {
+    it.cer = { left: living(s).filter((q) => q !== it.ctrl), money: [], friends: [], secrets: [] };
+    ceremonieNext(s, it, srcId);
+  }
   function applyEffects(s, it, text, src) {
     { const hm = !it.dry && String(text || '').trim().match(HELM_RE); if (hm) return helmRun(s, it, src); } // Helm of Obedience
     // Spelunking : la phrase combinée pioche + pose un terrain depuis la main n'était pas découpée par le moteur,
@@ -7349,6 +7384,12 @@
     const reason = `effet de ${St().cardName(s, src || { key: it.key })}`;
     // Seize the Spotlight : chaque adversaire choisit gloire ou fortune (Forge : GenericChoice + Bookkeeping)
     if (/^each opponent chooses fame or fortune/i.test(String(text || ''))) { if (!it.dry) seizeSpotlight(s, it, src); return; }
+    // Master of Ceremonies : « each opponent chooses money, friends, or secrets » puis un effet par camp choisi
+    { const mc = String(text || '').trim().match(/^each opponent chooses money, friends, or secrets\./i);
+      if (mc && /create a Treasure token/i.test(text) && /Citizen/i.test(text) && /draw a card/i.test(text)) {
+        if (!it.dry) ceremonieChoix(s, it, (src && src.id) || it.srcId);
+        return;
+      } }
     // Expressive Iteration : une carte en main, une au-dessous, une en exil
     if (!it.dry && /^look at the top three cards of your library\. put one of them into your hand, put one of them on the bottom of your library, and exile one of them/i.test(String(text || ''))) {
       const lib = s.players[ctrl].zones.library.slice(0, 3);
@@ -12332,6 +12373,13 @@
       L(s, ch.pid, `${pn(s, ch.pid)} choisit ${value === 'fame' ? 'la gloire' : 'la fortune'}.`, []);
       seizeNext(s, o.it, o.srcId); return true; }
     if (o.op === 'seizeTake') { seizeTake(s, o.it, o.srcId, value); return true; }
+    if (o.op === 'ceremoniePick') { // Master of Ceremonies : chaque adversaire choisit argent / amis / secrets
+      const st = o.it && o.it.cer; if (!st) return true;
+      const cat = value === 'friends' ? 'friends' : value === 'secrets' ? 'secrets' : 'money';
+      st.left = st.left.filter((x) => x !== o.q); st[cat].push(o.q);
+      L(s, ch.pid, `${pn(s, ch.pid)} choisit ${CER_NAMES[cat]}.`, []);
+      ceremonieNext(s, o.it, o.srcId); return true;
+    }
     if (o.op === 'blightPick') { // marqueurs puis jeton
       const cc = value ? s.cards[value] : null;
       if (cc) { const got = addCtr(s, cc, '-1/-1', o.n || 1); L(s, ch.pid, `${pn(s, ch.pid)} blight : ${got} marqueur(s) -1/-1 sur §0.`, [cc.key]); }
