@@ -18,11 +18,18 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 846 cartes automatisées sur 34 480** (83,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 847 cartes automatisées sur 34 480** (83,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 020 cartes automatisées sur 11 368** soit **88,2 %**, et **96,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 341 cartes bloquées, 7 sans fiche.
+  **10 021 cartes automatisées sur 11 368** soit **88,2 %**, et **96,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 340 cartes bloquées, 7 sans fiche.
+- **Aven Mindcensor** : « si un adversaire devait chercher dans une bibliothèque, il ne cherche que parmi les quatre
+  premières cartes de celle-ci ». Sa statique Forge (`Affected$ Player.Opponent | AddKeyword$ LimitSearchLibrary`)
+  portait sur un **joueur**, une famille que le moteur ne lisait pas du tout : la carte ne limitait rien. La fenêtre
+  de recherche (texte Oracle **et** `ChangeZone` des scripts) est maintenant réduite aux quatre premières cartes de la
+  bibliothèque fouillée, un clic hors fenêtre est refusé avec un message, et la recherche se termine par un mélange
+  du reste. Vérifié dans les deux sens (avec la carte : 4 cartes proposées, 5ᵉ refusée ; sans elle : toute la
+  bibliothèque). +1 carte jouée (9 decks), 0 perte.
 - **Starfield of Nyx** : « tant que vous contrôlez au moins cinq enchantements, chaque autre enchantement non-Aura
   que vous contrôlez est aussi une créature, de force et d'endurance de base égales à sa valeur de mana ». La statique
   Forge (`AddType$ Creature`, `SetPower$ AffectedX` / `SetToughness$ AffectedX`, `SVar:AffectedX:Count$CardManaCost`)
