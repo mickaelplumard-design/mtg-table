@@ -1682,6 +1682,7 @@
       let [sup, sub] = String(f.type || '').split(/\s+—\s+/);
       if (c.anim.replace) sup = sup.replace(/\b(Creature|Artifact|Enchantment|Land|Planeswalker)\b/g, '').trim();
       for (const x of cards) if (!new RegExp('\\b' + x + '\\b').test(sup)) sup = (sup + ' ' + x).trim();
+      if (c.anim.rmCre) sub = ''; // RemoveCreatureTypes$ : les sous-types d'origine sont retirés (Oko : « becomes a green Elk creature »)
       sub = [sub, ...subs].filter(Boolean).join(' ');
       f.type = sup + (sub ? ' — ' + sub : '');
       if (c.anim.p != null) { f.power = String(c.anim.p); f.toughness = String(c.anim.t); }
@@ -1745,8 +1746,8 @@
     if (c.giftP != null) text = giftPerm(text, c.giftP); // promesse du cadeau // Backup : capacités gagnées jusqu'à la fin du tour
     if (c.zKw) text += '\n' + c.zKw.join('\n'); // mots-clés accordés hors du champ (fgZoneKw)
     if (c.mutK) for (const k2 of c.mutK) if (db[k2]) text += '\n' + clean(db[k2].text || '', db[k2].name); // mutation : toutes les capacités du dessous
-    if (c.tyMod && c.tyMod.noAb) text = ''; // 613.1f : perd toutes ses capacités
-    const dsc = c.tyMod && c.tyMod.noAb ? null : (dt || db[base]); const fst = forgeStatics(dsc, f.name, text); const otx = fst.drop.length ? lines2(text).filter((x) => !fst.drop.includes(x)).join('\n') : text;
+    if ((c.tyMod && c.tyMod.noAb) || (c.anim && c.anim.noAb)) text = ''; // 613.1f : perd toutes ses capacités
+    const dsc = (c.tyMod && c.tyMod.noAb) || (c.anim && c.anim.noAb) ? null : (dt || db[base]); const fst = forgeStatics(dsc, f.name, text); const otx = fst.drop.length ? lines2(text).filter((x) => !fst.drop.includes(x)).join('\n') : text;
     const r = { src: db[base], type, name: f.name, text, cost: f.cost || '', power: f.power, toughness: f.toughness, loyalty: f.loyalty,
       kw: Object.assign(parseKw(otx), ...((c.tyMod && c.tyMod.kw) || []).map((k) => { const x = fgKwKey(k); return x ? { [x]: true } : {}; })), trig: forgeTriggers(dsc, f.name, text, parseTriggers(text)), acts: dsc ? forgeActs(dsc, f.name, parseActs(text)) : parseActs(text), statics: parseStatics(otx), rmods: parseRuleMods(otx) };
     r.statics = r.statics.concat(fst.statics); r.rmods = r.rmods.concat(fst.rmods); r.fgCov = fst.lines;
@@ -2293,6 +2294,7 @@
   // Couleurs d'un permanent (d'après son coût de mana, ou la couleur indiquée pour les jetons)
   function permColors(s, o) {
     if (o.faceDown) return []; // une carte face cachée n'a pas de coût de mana : elle est incolore
+    if (o.anim && o.anim.cols) return o.anim.cols.split(''); // 613.1d : couleur fixée par une animation (Oko : « becomes a green Elk »)
     if (o.tyMod && o.tyMod.col != null) return o.tyMod.col.split(''); // 613.1d : couleur fixée par un effet
     const d = s.db[o.key] || {}; const out = new Set(); if (/^Devoid\b/m.test(d.text || "")) return []; // 702.114 : incolore
     const cost = (o.back && d.faces && d.faces[1] ? d.faces[1].cost : d.cost) || '';
@@ -4525,7 +4527,7 @@
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
     Attach: ['Object'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid'],
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
-    Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'AtEOT'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
+    Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
     CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
@@ -5921,6 +5923,9 @@
           const pw = p.Power != null ? amt('Power') : null, tw = p.Toughness != null ? amt('Toughness') : null;
           for (const c of list) {
             c.anim = { types: String(p.Types || ''), p: pw, t: tw, eot: p.Duration !== 'Permanent', replace: p.RemoveCardTypes === 'True' };
+            if (p.RemoveCreatureTypes === 'True') c.anim.rmCre = true; // « … becomes a green Elk creature » : les sous-types d'origine disparaissent (Oko)
+            if (p.RemoveAllAbilities === 'True') c.anim.noAb = true; // 613.1f : perd toutes ses capacités (Oko)
+            if (p.Colors && p.OverwriteColors === 'True') c.anim.cols = String(p.Colors).split(',').map((x) => FG_COLOR[x.trim()] || x.trim()).join(''); // couleur fixée (613.1d)
             if (p.AddAllCreatureTypes === 'True') c.anim.allTypes = true; // « … and gain all creature types » (Mirror Entity)
             if (p.Keywords) { // « Enchant:Creature.IsRemembered:… » : la carte devient une aura (Necromancy)
               for (const k0 of String(p.Keywords).split(' & ')) { const k = k0.trim();
@@ -14477,7 +14482,7 @@
   function forceStep(s, step) { if (!s || !s.turn || STEPS.indexOf(step) < 0) return false; enter(s, step); return true; }
 
   MT.Rules = {
-    _forceStep: forceStep, cmdrIdentity, shouldAutoPass, fire, match, fx, tgtCands, combatDamage,
+    _forceStep: forceStep, cmdrIdentity, shouldAutoPass, fire, match, fx, tgtCands, combatDamage, permColors,
     // Couleurs proposées pour une capacité « Add one mana of any color… » : jamais les cinq quand le texte
     // parle de l'identité du commandant (Tour de commandant), même si le commandant est déjà en jeu.
     manaColors: (s, pid, effect) => {

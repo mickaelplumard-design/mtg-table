@@ -12061,5 +12061,47 @@ t('Charismatic Conqueror : le payeur engagé empêche le jeton, sinon un vampire
   return vs2.length === 0 ? true : vs2.length + ' jeton(s) créé(s) alors que le coût a été payé';
 });
 
+// Oko, Thief of Crowns : « +1: Target artifact or creature loses all abilities and becomes a green Elk
+// creature with base power and toughness 3/3. » — le paramètre Forge RemoveAllAbilities$ n'était pas
+// dans la liste Animate : fgChainOk refusait le nœud entier, donc la capacité ne faisait RIEN (la cible
+// restait 2/2 noire avec ses mots-clés et sa capacité de mana). Preuve observable : 3/3, type
+// « Creature — Elk » (les sous-types d'origine ont disparu), une seule couleur (verte), plus aucun mot-clé
+// ni capacité, et rien n'est rendu au tour suivant (Duration$ Permanent).
+t('Oko, Thief of Crowns : −1 → 3/3 verte Élan, sans capacités, définitivement', () => {
+  const db2 = Object.assign({}, db, {
+    oko: { key: 'oko', name: 'Oko, Thief of Crowns', type: 'Legendary Planeswalker — Oko', cmc: 3, cost: '{1}{G}{U}', loyalty: '4',
+      text: '+2: Create a Food token.\n+1: Target artifact or creature loses all abilities and becomes a green Elk creature with base power and toughness 3/3.\n−5: Exchange control of target artifact or creature you control and target creature an opponent controls with power 3 or less.',
+      forge: 'Name:Oko, Thief of Crowns\nA:AB$ Token | Cost$ AddCounter<2/LOYALTY> | Planeswalker$ True | TokenScript$ c_a_food_sac | TokenOwner$ You | SpellDescription$ Create a Food token.\nA:AB$ Animate | Cost$ AddCounter<1/LOYALTY> | Planeswalker$ True | ValidTgts$ Artifact,Creature | TgtPrompt$ Select target artifact or creature | Power$ 3 | Toughness$ 3 | RemoveAllAbilities$ True | Colors$ Green | OverwriteColors$ True | Types$ Creature,Elk | RemoveCreatureTypes$ True | RemoveCardTypes$ True | Duration$ Permanent | SpellDescription$ Target artifact or creature loses all abilities and becomes a green Elk creature with base power and toughness 3/3.' },
+    scarab: { key: 'scarab', name: 'Scarabée de test', type: 'Creature — Insect', cmc: 2, cost: '{1}{B}', power: '2', toughness: '2',
+      text: 'Flying\n{1}: Regenerate CARDNAME.' },
+  });
+  const s = H.game(db2);
+  const oko = H.add(s, 'A', 'oko', 'battlefield');
+  const bug = H.add(s, 'A', 'scarab', 'battlefield');
+  s.cards[oko].counters['loyauté'] = 4; // H.add ne passe pas par onEnter (qui pose les marqueurs de loyauté à l'arrivée)
+  const i0 = MT.Rules.info(s.db, s.cards[bug]);
+  if (!i0.kw.flying || !i0.acts.length) return 'la créature de test n’a pas ses capacités avant l’effet';
+  if ((s.cards[oko].counters['loyauté'] || 0) < 1) return 'Oko n’a pas ses marqueurs de loyauté';
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: oko, idx: 1 });
+  if (!s.stack.length) return 'la capacité n’est pas allée sur la pile';
+  const it = s.stack[s.stack.length - 1];
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bug }] });
+  H.resolve(s); MT.Rules.sba(s);
+  if ((s.choices || []).length) return 'question restée en attente : ' + s.choices[0].kind;
+  const i1 = MT.Rules.info(s.db, s.cards[bug]);
+  const p1 = MT.Rules.pt(s, s.cards[bug]);
+  if (p1.p !== 3 || p1.t !== 3) return `après l’effet : ${p1.p}/${p1.t} (3/3 attendu)`;
+  if (!/^Creature — Elk$/.test(i1.type)) return 'type après l’effet : « ' + i1.type + ' » (« Creature — Elk » attendu)';
+  if (i1.kw.flying) return 'la créature a gardé le vol';
+  if (i1.acts.length || String(i1.text).trim()) return 'la créature a gardé du texte de capacité : « ' + i1.text + ' »';
+  const cols = MT.Rules.permColors(s, s.cards[bug]);
+  if (cols.length !== 1 || cols[0] !== 'G') return 'couleurs après l’effet : ' + JSON.stringify(cols) + ' (vert seul attendu)';
+  H.nextTurn(s); MT.Rules.sba(s);
+  const p2 = MT.Rules.pt(s, s.cards[bug]);
+  if (p2.p !== 3 || p2.t !== 3 || !/Elk/.test(MT.Rules.info(s.db, s.cards[bug]).type)) return 'l’effet a été rendu à la fin du tour (Duration$ Permanent)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
