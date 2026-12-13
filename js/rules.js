@@ -270,7 +270,7 @@
   // Forge de la carte ; l'effet reste le texte Oracle (exécuté par applyEffects comme les autres déclencheurs).
   // Seuls les modes et paramètres connus sont acceptés : un déclencheur Forge non compris est ignoré (comme avant).
   const FG_PARAMS = new Set(['Mode', 'Execute', 'TriggerDescription', 'TriggerZones', 'OptionalDecider', 'Secondary', 'ValidCard', 'Origin', 'Destination', 'ValidAttackers',
-    'ValidSource', 'ValidTarget', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'TargetsValid', 'Phase', 'ValidPlayer',
+    'ValidSource', 'ValidTarget', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'Phase', 'PhaseCount', 'ValidPlayer',
     'ValidAttackingPlayer', 'ValidDefenders',
     'IsPresent', 'PresentCompare', 'PresentZone', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ThisDoor', '__door']);
   const FG_MODES = new Set(['ChangesZone', 'Attacks', 'Blocks', 'AttackerBlocked', 'AttackerBlockedByCreature', 'AttackerUnblocked', 'AttackerUnblockedOnce', 'DamageDone', 'SpellCast', 'Phase',
@@ -282,6 +282,16 @@
   for (const x of ['ValidSpellAbility', 'List', 'Attacked', 'FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'DamageAmount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition']) FG_PARAMS.add(x);
   const FG_VPARAMS = ['ValidAttackers', 'ValidAttackingPlayer', 'ValidDefenders', 'ValidCard', 'ValidSource', 'ValidTarget', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'TargetsValid', 'ValidPlayer', 'IsPresent', 'ValidToken', 'ValidCards', 'AttackingPlayer', 'ValidOriginalController'];
   const FG_PHASE = { Upkeep: 'upkeep', Draw: 'draw', Main1: 'main1', BeginCombat: 'bcombat', EndCombat: 'ecombat', Main2: 'main2', 'End of Turn': 'end', 'End Of Turn': 'end' };
+  // Phase + PhaseCount (Ninja Pizza : « Phase$ Main | PhaseCount$ 2 » = seconde phase principale)
+  const fgStepList = (p) => String(p.Phase || '').split(',').map((x) => {
+    const v = x.trim(); const n = String(p.PhaseCount == null ? '' : p.PhaseCount).trim();
+    if (v === 'Main' || v === 'Main1' || v === 'Main2') {
+      const num = n || (v === 'Main2' ? '2' : '1');
+      if (num !== '1' && num !== '2') return null;          // au-delà de la 2e phase principale : non géré
+      return num === '2' ? 'main2' : 'main1';
+    }
+    return FG_PHASE[v] || null;
+  });
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
@@ -486,7 +496,7 @@
     const cmpOk = (v) => v == null || /^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(v) && (/\d$/.test(v) || fgAmountOk(sc, v.slice(2)));
     const ok = (p) => FG_MODES.has(p.Mode) && !Object.keys(p).some((k) => !FG_PARAMS.has(k))
       && !FG_VPARAMS.some((k) => p[k] != null && !fgKnown(p[k]))
-      && !(p.Mode === 'Phase' && !String(p.Phase).split(',').every((x) => FG_PHASE[x.trim()]))
+      && !(p.Mode === 'Phase' && fgStepList(p).some((x) => x == null))
       && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmpOk(p.SVarCompare) && cmpOk(p.PresentCompare)
       && (p.PresentZone == null || /^(Battlefield|Graveyard|Hand|Exile)$/.test(p.PresentZone))
       && (p.CounterType == null || /^[A-Z0-9]+$/.test(p.CounterType)) && (p.Number == null || /^\d+$/.test(p.Number))
@@ -1096,7 +1106,7 @@
       case 'SpellCast':
         if (t.ev === 'F:SpellCastT' && !(ctx.tids || []).some((id) => s.cards[id] && fgValid(s, c, p.TargetsValid, { card: s.cards[id] }))) return false;
         r = vc('ValidCard', { card: o }) && vc('ValidActivatingPlayer', { pid: ctx.pid }); break;
-      case 'Phase': r = String(p.Phase).split(',').some((x) => FG_PHASE[x.trim()] === ctx.step) && vc('ValidPlayer', { pid: s.turn.pid }); break;
+      case 'Phase': r = fgStepList(p).includes(ctx.step) && vc('ValidPlayer', { pid: s.turn.pid }); break;
       case 'Discarded': case 'Sacrificed': case 'SacrificedOnce': r = vc('ValidCard', { card: o }) && vc('ValidPlayer', { pid: ctx.pid }); break;
       case 'LifeLost': case 'LifeGained': case 'LifeLostAll': r = vc('ValidPlayer', { pid: ctx.pid }) && vc('ValidSource', o ? { card: o } : null); break;
       case 'CounterAdded': case 'CounterAddedOnce': case 'CounterRemoved': r = ctrOk() && vc('ValidCard', { card: o }); break;

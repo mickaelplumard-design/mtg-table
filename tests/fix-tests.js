@@ -11942,5 +11942,27 @@ t('Scroll Rack : en n’exilant aucune carte, on ne pioche rien et la bibliothè
   return lib[0] === f1 && lib[1] === i1 && lib.length === 2 ? true : 'bibliothèque modifiée (' + lib.map((id) => s.cards[id].key).join(',') + ')';
 });
 
+// 685. Ninja Pizza : la seconde phase principale crée un jeton Nourriture (Phase$ Main | PhaseCount$ 2)
+t('Ninja Pizza : un jeton Nourriture à la seconde phase principale, pas à la première', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Ninja Pizza'), 'battlefield');
+  const foods = () => (s.players.A.zones.battlefield || []).map((id) => s.cards[id])
+    .filter((c) => c && c.token && /food/i.test(String(c.key) + ' ' + MT.Rules.info(s.db, c).type));
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main1', pid: 'A' }); H.resolve(s);
+  if (foods().length) return 'jeton créé dès la première phase principale';
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main2', pid: 'A' }); H.resolve(s);
+  return foods().length === 1 ? true : foods().length + ' jeton(s) Nourriture (1 attendu)';
+});
+
+// 686. Ninja Pizza, contre-épreuve : rien au tour de l'adversaire (ValidPlayer$ You)
+t('Ninja Pizza : pas de jeton à la seconde phase principale de l’adversaire', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Ninja Pizza'), 'battlefield');
+  s.turn = { pid: 'B', n: 4, step: 'main2' };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main2', pid: 'B' }); H.resolve(s);
+  const n = (s.players.A.zones.battlefield || []).map((id) => s.cards[id]).filter((c) => c && c.token).length;
+  return n === 0 ? true : n + ' jeton(s) créé(s) au tour de l’adversaire';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
