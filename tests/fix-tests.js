@@ -12025,5 +12025,41 @@ t('Arixmethes, Slumbering Isle : arrive engagé avec cinq marqueurs sommeil et n
   return pt.p === 12 && pt.t === 12 ? true : 'force/endurance = ' + JSON.stringify(pt) + ' (12/12 attendus)';
 });
 
+// 689. Charismatic Conqueror : « they may tap that permanent. If they don't, you create a 1/1 Vampire with lifelink »
+t('Charismatic Conqueror : le payeur engagé empêche le jeton, sinon un vampire 1/1 est créé', () => {
+  const K2 = 'cc:test';
+  const db2 = Object.assign({}, db, { [K2]: { key: K2, name: 'Charismatic Conqueror', nameFr: 'Conquérant charismatique', type: 'Creature — Vampire Soldier', cost: '{1}{W}', cmc: 2, power: '2', toughness: '2',
+    text: 'Vigilance\nWhenever an artifact or creature an opponent controls enters untapped, they may tap that permanent. If they don\'t, you create a 1/1 white Vampire creature token with lifelink.',
+    forge: [
+      'Name:Charismatic Conqueror', 'K:Vigilance',
+      'T:Mode$ ChangesZone | TriggerZones$ Battlefield | Origin$ Any | Destination$ Battlefield | ValidCard$ Creature.OppCtrl+untapped,Artifact.OppCtrl+untapped | Execute$ TrigToken | TriggerDescription$ Whenever an artifact or creature enters untapped and under an opponent\'s control, they may tap that permanent. If they don\'t, you create a 1/1 white Vampire creature token with lifelink.',
+      'SVar:TrigToken:DB$ Token | TokenScript$ w_1_1_vampire_lifelink | TokenOwner$ You | UnlessCost$ tapXType<1/Card.TriggeredCard/that card> | UnlessPayer$ TriggeredCardLKIController',
+    ].join('\n') } });
+  const vamp = (s2) => s2.players.B.zones.battlefield.map((id) => s2.cards[id]).filter((c) => c && c.token && /vampire/i.test(String(c.key) + ' ' + MT.Rules.info(s2.db, c).type));
+  // 1) l'adversaire (A) n'engage pas → jeton 1/1 vampire avec lien de vie chez B
+  const s = H.game(db2);
+  H.add(s, 'B', K2, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bear, free: true });
+  const yes0 = H.yes; H.yes = false; H.resolve(s); H.yes = yes0;
+  const b1 = s.cards[bear];
+  if (!b1 || !s.players.A.zones.battlefield.includes(bear)) return 'l’ours de A n’arrive pas sur le champ de bataille';
+  if (b1.tapped) return 'l’ours est engagé alors que A a refusé de payer';
+  const vs = vamp(s);
+  if (vs.length !== 1) return vs.length + ' jeton(s) vampire (1 attendu)';
+  const pt = MT.Rules.pt(s, vs[0]);
+  if (pt.p !== 1 || pt.t !== 1) return 'jeton ' + pt.p + '/' + pt.t + ' (1/1 attendu)';
+  if (!MT.Rules.kwOf(s, vs[0]).lifelink) return 'le jeton n’a pas le lien de vie';
+  // 2) l'adversaire engage son permanent → aucun jeton
+  const s2 = H.game(db2);
+  H.add(s2, 'B', K2, 'battlefield');
+  const bear2 = H.add(s2, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: bear2, free: true });
+  H.yes = true; H.resolve(s2); H.yes = yes0;
+  if (!s2.cards[bear2] || !s2.cards[bear2].tapped) return 'l’ours n’est pas engagé après le paiement';
+  const vs2 = vamp(s2);
+  return vs2.length === 0 ? true : vs2.length + ' jeton(s) créé(s) alors que le coût a été payé';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

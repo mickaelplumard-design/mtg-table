@@ -4554,7 +4554,7 @@
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana'],
   };
-  const FG_DEF = /^(ExiledWith|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(ExiledWith|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).replace(/\.withoutSuspend$/i, '').split('.!')).every((y) => FG_DEF.test(y.trim())
     || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
   const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore' };
@@ -5018,11 +5018,13 @@
         // « Vous pouvez payer ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
         // accepté seulement avec un UnlessResolveSubs explicite, qui dit quand la sous-capacité se résout.
         const uc = String(p.UnlessCost);
-        const unlPayOk = /^PayLife<\d+>$/.test(uc) || /^Discard<\d+\/Card>$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || /^\d+$/.test(uc) || fgMana(uc) !== null || (/^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc));
+        // « … unless they tap that permanent » (Charismatic Conqueror) : le coût est d'ENGAGER un permanent
+        const tapU = /^tapXType<1\/([^/>]+)(?:\/[^>]*)?>$/.exec(uc);
+        const unlPayOk = /^PayLife<\d+>$/.test(uc) || /^Discard<\d+\/Card>$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || /^\d+$/.test(uc) || fgMana(uc) !== null || (/^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc)) || (!!tapU && fgKnown(tapU[1]));
         const unlOk = p.UnlessSwitched
           ? (/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc))) // « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse)
           : (!p.UnlessResolveSubs && unlPayOk);
-        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredAttackerController|Opponent|Player|Remembered|RememberedPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
+        if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|Opponent|Player|Remembered|RememberedPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
       }
       // Sous-chaînes nommées (pile de pièce, déclencheur immédiat) : vérifiées comme le reste
       for (const k of ['WinSubAbility', 'LoseSubAbility', 'Execute']) if (p[k] != null && api !== 'DelayedTrigger') {
@@ -5391,6 +5393,7 @@
             case 'Player.Other': opps.forEach((q) => add({ pid: q })); break;
             case 'Player.IsRemembered': if (ctx.remP) add({ pid: ctx.remP }); else for (const q of it.fgMemP || []) add({ pid: q }); break;
             case 'TriggeredCardController': add(tc ? { pid: tc.ctrl } : null); break;
+            case 'TriggeredCardLKIController': add(tc ? { pid: tc.ctrl } : null); break; // Charismatic Conqueror : le contrôleur de la carte arrivée paie
             case 'TriggeredOpponentVotedDiff': { const vs = it.votes || []; const mine = new Set(vs.filter(([q]) => q === ctrl).map(([, x]) => x)); opps.forEach((q) => { if (vs.some(([q2, x]) => q2 === q && !mine.has(x))) add({ pid: q }); }); break; } // Grudge Keeper
             case 'ReplacedPlayer': case 'TriggeredPlayer': case 'TriggeredActivator': add(it.ctxPid ? { pid: it.ctxPid } : null); break;
             case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredPlayer': case 'ValidLibrary Card.TopLibrary+OwnedBy TriggeredTarget': case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredTarget': { const q2 = it.ctxPid; add(q2 && s.players[q2] ? { pid: q2 } : null); break; }
@@ -5411,6 +5414,18 @@
       if (!fgCond(s, me, sc, p, it, ctx, '') || !fgCond(s, me, sc, p, it, ctx, 'Condition', (d) => defd(d))) continue;
       // « … unless its controller pays {N} / 3 life » : le joueur choisit ; s'il paie, l'effet de ce nœud n'a pas lieu
       if (p.UnlessCost != null && ctx.unl !== name) {
+        // « … unless they tap that permanent » (Charismatic Conqueror) : le payeur ENGAGE un permanent du filtre
+        // (ici la carte déclencheuse elle-même) ; s'il le fait, l'effet du nœud n'a pas lieu.
+        const tapU0 = /^tapXType<1\/([^/>]+)(?:\/[^>]*)?>$/.exec(String(p.UnlessCost));
+        if (tapU0) {
+          const tapPayer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid;
+          const cand0 = tapPayer ? bfCards(s).filter((cc) => cc && cc.ctrl === tapPayer && !cc.tapped && fgValid(s, me, tapU0[1], { card: cc, trigId: it.ctxId })) : [];
+          if (cand0.length) {
+            addAsk(s, tapPayer, `${St().cardName(s, cand0[0])} : l'engager pour empêcher l'effet de ${St().cardName(s, me)} ? (Non → ${pn(s, me.ctrl)} crée le jeton)`,
+              { op: 'fgUnlessTap', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cid: cand0[0].id }, it.key);
+            return;
+          }
+        }
         const lc = /^PayLife<(\d+)>$/.exec(p.UnlessCost); const dc = /^Discard<(\d+)\/Card>$/.exec(p.UnlessCost); const n = lc ? +lc[1] : dc ? +dc[1] : /^\d+$/.test(p.UnlessCost) ? +p.UnlessCost : fgAmount(s, it, sc, p.UnlessCost, ctx);
         const payer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid; const cost = lc || dc ? null : (fgMana(p.UnlessCost) || '{' + n + '}');
         // « vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
@@ -5443,7 +5458,7 @@
             return;
           }
         }
-        if (payer) L(s, payer, `${pn(s, payer)} ne peut pas payer ${lc ? n + ' PV' : cost}.`, [], 'sys');
+        if (payer && !tapU0) L(s, payer, `${pn(s, payer)} ne peut pas payer ${lc ? n + ' PV' : cost}.`, [], 'sys');
       }
       const objs = (dflt) => (p.ValidTgts && !p.Defined ? defd('Targeted') : defd(p.Defined, dflt));
       const players = (dflt) => objs(dflt).map((o) => o.pid || (o.card && o.card.ctrl)).filter(Boolean);
@@ -12524,6 +12539,20 @@
       const fe2 = me0 && fgEntry(s, o.it);
       if (fe2) forgeRun(s, o.it, fe2.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref, ctrl: ch.pid });
       L(s, ch.pid, `${pn(s, ch.pid)} ne sacrifie rien : l'effet s'applique.`);
+      return true;
+    }
+    if (o.op === 'fgUnlessTap') { // Charismatic Conqueror : engager le permanent pour empêcher l'effet
+      const me0 = s.cards[o.srcId];
+      const cc = o.cid && s.cards[o.cid];
+      if (yes && cc && zoneOf(s, cc.id) === 'battlefield' && !cc.tapped) {
+        tapSet(s, cc, true);
+        L(s, ch.pid, `${pn(s, ch.pid)} engage §0 : l'effet de §1 est empêché.`, [cc.key, ch.key]);
+        return true;
+      }
+      // pas d'engagement : l'effet du nœud s'applique
+      const fe3 = me0 && fgEntry(s, o.it);
+      if (fe3) forgeRun(s, o.it, fe3.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref });
+      L(s, ch.pid, `${pn(s, ch.pid)} n’engage rien : l’effet s’applique.`);
       return true;
     }
     if (o.op === 'fgUnless') {
