@@ -1526,9 +1526,10 @@ button.armed { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
 /* --- Téléphone en portrait : la main doit montrer 7 cartes ---
    Les outils passent AU-DESSUS de la main, sur une seule rangée, pour rendre toute la largeur aux cartes.
    Les règles ne s'appliquent que sous 720 px de large : un ordinateur tactile garde sa main normale. */
-@media (max-width: 1100px) {
-  /* Le bloc des 5 boutons (… « Suivant ») prend exactement la hauteur des cartes de la main : chaque
-     bouton devient haut comme une carte, et « Suivant » occupe toute la largeur du bas. */
+/* Téléphone en paysage : le bloc des 5 boutons (… « Suivant ») prend exactement la hauteur des cartes
+   de la main — chaque bouton devient haut comme une carte, « Suivant » occupe toute la largeur du bas.
+   (Pas de media query sur la largeur : en partie le viewport est élargi à ~1390 px par fitPhone.) */
+@media (max-height: 520px) {
   html.touch #handBar { align-items: stretch; }
   html.touch #handBar .tools { align-self: stretch; grid-auto-rows: 1fr; }
 }

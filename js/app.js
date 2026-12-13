@@ -5575,7 +5575,8 @@
   }
   function openModal(m) {
     modal = m; $('#modalWrap').hidden = false;
-    if (matchMedia('(max-width: 900px)').matches) resetPageZoom();   // iPhone/iPad : pas de zoom de page qui traîne
+    // iPhone/iPad (petit écran physique) : pas de zoom de page qui traîne d'un champ à l'autre.
+    if (Math.min(screen.width, screen.height) <= 640) resetPageZoom();
     renderModal(true);
   }
   function closeModal() {
