@@ -12684,6 +12684,53 @@ t('Ilharg, the Raze-Boar : refuser la capacité ne met aucune carte en jeu', () 
   return s.players.A.zones.hand.includes(bear) ? true : 'la créature a quitté la main';
 });
 
+// 718. ChangeZone ciblé (Origin Graveyard) + AtEOT$ Hand + SubAbility : Greasefang / Thunderkin
+// (script synthétique : la carte visée revient du cimetière, gagne la célérité, retourne en main en fin de tour)
+t('ChangeZone ciblé depuis le cimetière : AtEOT$ Hand et SubAbility sont exécutés', () => {
+  const GK = 'test:greasefang', VK = 'test:vehicle';
+  const db2 = Object.assign({}, db);
+  db2[GK] = { key: GK, name: 'Test Greasefang', type: 'Creature — Rat Pilot', power: '4', toughness: '3', cmc: 3, cost: '{1}{W}{B}', layout: 'normal',
+    text: 'At the beginning of combat on your turn, return target Vehicle card from your graveyard to the battlefield. It gains haste. Return it to its owner\'s hand at the beginning of your next end step.',
+    forge: 'Name:Test Greasefang\nT:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigReturn | TriggerDescription$ At the beginning of combat on your turn, return target Vehicle card from your graveyard to the battlefield. It gains haste. Return it to its owner\'s hand at the beginning of your next end step.\nSVar:TrigReturn:DB$ ChangeZone | Origin$ Graveyard | Destination$ Battlefield | ValidTgts$ Vehicle.YouOwn | Mandatory$ True | SubAbility$ Animate | RememberChanged$ True | AtEOT$ Hand\nSVar:Animate:DB$ Animate | Keywords$ Haste | Defined$ Remembered | Duration$ Permanent | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True' };
+  db2[VK] = { key: VK, name: 'Test Wagon', type: 'Artifact — Vehicle', power: '3', toughness: '3', cmc: 3, cost: '{3}', layout: 'normal', text: '' };
+  const s = H.game(db2);
+  const boss = H.add(s, 'A', GK, 'battlefield');
+  const veh = H.add(s, 'A', VK, 'graveyard');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  H.resolve(s);
+  if (!s.players.A.search) return 'la carte du cimetière n’est pas proposée';
+  H.act(s, 'A', { type: 'searchPick', id: veh });
+  if (!s.players.A.zones.battlefield.includes(veh)) return 'le véhicule ne revient pas du cimetière';
+  if (!MT.Rules.kwOf(s, s.cards[veh]).haste) return 'il ne gagne pas la célérité (SubAbility Animate)';
+  if (s.cards[veh].eotHome !== 'A') return 'le retour en main n’est pas programmé (AtEOT$ Hand)';
+  H.nextTurn(s);
+  return s.players.A.zones.hand.includes(veh) ? true : 'le véhicule n’est pas revenu en main à la fin du tour';
+});
+
+// 719. ChangeZone ciblé depuis le cimetière + Attacking$ True + AtEOT$ Sacrifice (Thunderkin Awakener)
+t('ChangeZone ciblé depuis le cimetière : la carte arrive engagée et attaquante, sacrifiée en fin de tour', () => {
+  const TK = 'test:thunderkin', EK = 'test:elemental';
+  const db2 = Object.assign({}, db);
+  db2[TK] = { key: TK, name: 'Test Thunderkin', type: 'Creature — Elemental Shaman', power: '1', toughness: '2', cmc: 2, cost: '{1}{R}', layout: 'normal',
+    text: 'Whenever this creature attacks, return target Elemental creature card from your graveyard to the battlefield tapped and attacking. Sacrifice it at the beginning of the next end step.',
+    forge: 'Name:Test Thunderkin\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigChange | TriggerZones$ Battlefield | TriggerDescription$ Whenever CARDNAME attacks, return target Elemental creature card from your graveyard to the battlefield tapped and attacking. Sacrifice it at the beginning of the next end step.\nSVar:TrigChange:DB$ ChangeZone | Origin$ Graveyard | Destination$ Battlefield | ValidTgts$ Creature.Elemental+YouOwn | TgtPrompt$ Select target Elemental creature card in your graveyard | Mandatory$ True | Tapped$ True | Attacking$ True | AtEOT$ Sacrifice' };
+  db2[EK] = { key: EK, name: 'Test Elemental', type: 'Creature — Elemental', power: '2', toughness: '2', cmc: 2, cost: '{1}{R}', layout: 'normal', text: '' };
+  const s = H.game(db2);
+  s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const tk = H.add(s, 'A', TK, 'battlefield');
+  const el = H.add(s, 'A', EK, 'graveyard');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: tk, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (!s.players.A.search) return 'la carte du cimetière n’est pas proposée';
+  H.act(s, 'A', { type: 'searchPick', id: el });
+  if (!s.players.A.zones.battlefield.includes(el)) return 'l’élémental ne revient pas du cimetière';
+  if (!s.cards[el].tapped) return 'il n’arrive pas engagé';
+  if (s.combat.attackers[el] !== 'B') return 'il n’arrive pas attaquant (défenseur ' + s.combat.attackers[el] + ')';
+  return (s.delayed || []).some((d) => d.end && d.id === el && d.to === 'graveyard') ? true : 'le sacrifice de fin de tour n’est pas programmé';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 
