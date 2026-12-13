@@ -18,13 +18,22 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 995 cartes automatisées sur 34 480** (84 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 997 cartes automatisées sur 34 480** (84 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 088 cartes automatisées sur 11 368** soit **88,8 %**, et **96,8 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 273 cartes bloquées, 7 sans fiche.
+  **10 089 cartes automatisées sur 11 368** soit **88,8 %**, et **96,8 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 272 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Brudiclad, Telchor Engineer** (8 decks, et **Sakashima's Will** en profite) : « au début du combat à votre tour,
+  créez un jeton Myr 2/1 ; puis vous pouvez choisir un jeton que vous contrôlez : chaque autre jeton que vous
+  contrôlez devient une copie de celui-ci. » Le nœud Forge `DB$ Clone | Choices$ … | CloneTarget$ Valid … |
+  ExcludeChosen$ True` n'était ni accepté ni exécuté (`Choices`/`ChoiceOptional`/`ExcludeChosen` absents de la liste
+  des paramètres connus, et le contrôle de forme refusait un Clone sans `Defined` ni `ValidTgts`) : la carte sortait
+  « à faire à la main ». Désormais le joueur choisit le modèle (question posée puis choix du jeton), tout le lot
+  `CloneTarget$ Valid …` — sauf le modèle (`ExcludeChosen`) — reçoit `copyOf`, la durée `UntilEndOfTurn` est honorée
+  et l'adversaire n'est jamais touché. Testé dans les deux sens : oui → le jeton allié devient un 2/1, le jeton
+  adverse intact ; refus → aucun changement. 2 cartes de plus au corpus, 0 perte.
 - **Biomancer's Familiar** (8 decks) : « {T} : la prochaine fois que la créature ciblée s'adapte ce tour-ci, elle
   s'adapte comme si elle n'avait aucun marqueur +1/+1. » Le motif `adapt N` refusait l'adaptation dès qu'un marqueur
   +1/+1 était présent ; la capacité pose maintenant un drapeau sur la créature ciblée (`adaptFree`, valable pour le
