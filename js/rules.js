@@ -1275,8 +1275,20 @@
   function parseActs(text) {
     const out = [];
     for (const line of lines2(text)) {
-      const eq = line.match(/^Equip (\{[^}]+\}(?:\{[^}]+\})*)\.?$/i);
-      if (eq) { out.push({ cost: eq[1], effect: 'Attach CARDNAME to target creature you control.', equip: true, sorcery: true, tap: false, mana: false }); continue; }
+      // « Equip {2} », mais aussi les formes restreintes : « Equip worthy {1} » (Mjöllnir),
+      // « Equip legendary creature {2} », « Equip Halfling {1} », « Equip Citizen {2} »…
+      // La restriction part dans l'effet (« … to target worthy creature you control ») : c'est le
+      // texte que `targetLegal` relit pour filtrer les créatures proposées.
+      const eqm = line.match(/^Equip\s+(.+)$/i);
+      if (eqm) {
+        const cm = eqm[1].match(/^([^{]*?)\s*((?:\{[^}]+\})+)/);
+        const qual = cm ? cm[1].trim() : '';
+        const cost = cm ? cm[2] : '';
+        if (cost && !/^(abilities|costs?)\b/i.test(qual) && !/less to activate|you pay/i.test(qual)) {
+          out.push({ cost, effect: qual ? `Attach CARDNAME to target ${qual.toLowerCase()} creature you control.` : 'Attach CARDNAME to target creature you control.', equip: true, sorcery: true, tap: false, mana: false });
+          continue;
+        }
+      }
       const rc = line.match(/^Reconfigure ((?:\{[^}]+\})+)/); // 702.151
       if (rc) { out.push({ cost: rc[1], effect: 'Attach CARDNAME to target creature you control.', equip: true, sorcery: true, tap: false, mana: false }, { cost: rc[1], effect: 'Unattach CARDNAME.', sorcery: true, tap: false, mana: false }); continue; }
       const tf = line.match(/^Transfigure ((?:\{[^}]+\})+)/); // 702.71
@@ -3059,6 +3071,29 @@
     .replace(/artefacts?/g, 'artifact').replace(/creatures?/g, 'creature').replace(/enchantements?/g, 'enchantment')
     .replace(/terrains?/g, 'land').replace(/ephemeres?/g, 'instant').replace(/rituels?/g, 'sorcery')
     .replace(/batailles?/g, 'battle').replace(/planeswalkers?/g, 'planeswalker');
+  // Restriction d'équipement : « Equip worthy {1} » (légendaire non-méchant rouge et/ou blanc),
+  // « Equip legendary creature {2} », « Equip Halfling {1} », « Equip Citizen {2} », « Equip token »…
+  function equipQualOk(s, c, q) {
+    const low = String(q || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!low || low === 'creature' || low === 'permanent') return true;
+    if (/creature or planeswalker/.test(low)) return true;
+    const d = info(s.db, c) || {};
+    const ty = typeStringOf(d);
+    if (/worthy/.test(low)) {
+      const raw = (s.db || {})[c.key] || {};
+      const cols = [].concat(raw.ci || raw.col || raw.colors || []).join('').toUpperCase() + String(c.colChoice || '').toUpperCase();
+      return /legendary/i.test(ty) && !/villain/i.test(ty) && /[RW]/.test(cols);
+    }
+    if (/legendary/.test(low)) return /legendary/i.test(ty);
+    if (/\btoken\b/.test(low)) return !!c.token;
+    if (/commander/.test(low)) return !!(s.players[c.ctrl] && (s.players[c.ctrl].cmd || []).includes(c.id));
+    // Types de créature : « Equip Halfling », « Equip Shaman, Warlock, or Wizard »
+    const words = low.replace(/\b(or|and)\b/g, ' ').split(/[^a-z]+/)
+      .filter((w) => w && !['creature', 'permanent', 'planeswalker', 'you', 'control', 'a', 'an', 'the', 'nonland'].includes(w));
+    if (!words.length) return true;
+    const sub = ty.toLowerCase();
+    return words.some((w) => new RegExp('\\b' + w, 'i').test(sub));
+  }
   function targetLegal(s, text, x, pid) {
     const descs = [...String(text || '').matchAll(/\b(any target|target (?:[a-z]+, )+(?:or|and\/or|and) [a-z]+|target [^.,;:]*)/gi)].map((m) => m[1].toLowerCase().split(/\b(?:that|with|you|an opponent|to|from|on|in|and|it|this|among|which|whose|if|sacrifices?|discards?|loses?|gains?|draws?|mills?|reveals?|exiles?|creates?|searches|shuffles|chooses|may)\b/)[0]);
     if (!descs.length) return true;
@@ -3071,8 +3106,14 @@
       if (!types.length && !perm) return wantsPlayer ? !!x.pid : true; // « target opponent » : un joueur ; descripteur inconnu (type de créature seul…) : accepté
       if (x.pid) return wantsPlayer;
       const c = s.cards[x.id]; if (!c) return false;
-      // Équiper : « Attach CARDNAME to target creature you control » — on ne propose que SES créatures
-      if (pid && /^attach\b[^.]*\bto target creature\b/i.test(String(text || '')) && c.ctrl !== pid) return false;
+      // Équiper : « Attach CARDNAME to target creature you control » — on ne propose que SES créatures,
+      // et seulement celles qui remplissent la restriction de l'équipement (« worthy », « legendary »,
+      // « Halfling »…) quand la capacité en porte une.
+      if (pid && /^attach\b[^.]*\bto target\b/i.test(String(text || ''))) {
+        if (c.ctrl !== pid) return false;
+        const qm = String(text).match(/to target (.+?) (?:creature|permanent)\b/i);
+        if (qm && !equipQualOk(s, c, qm[1].replace(/\byou control\b/i, '').trim())) return false;
+      }
       // Qualificatifs d'état du descripteur : « target attacking creature » (Kamiz), « tapped », « blocking »
       // « attacking or blocking creature » (Eiganjo) : c'est un OU, pas les deux à la fois.
       if (/\battacking or blocking\b/.test(d)) {
@@ -9072,7 +9113,7 @@
       }],
       // Akiri : « Unattach an Equipment from a creature you control »
       // Capacité d'équipement : « {2} : Attach CARDNAME to target creature you control. »
-      [/^attach CARDNAME to target (?:creature|permanent)(?: you control)?\.?$/, () => {
+      [/^attach CARDNAME to target\b.*$/i, () => {
         const e = self();
         const t = tCard() || ((it && it.targets) || []).map((x) => (x && x.id && s.cards[x.id]) || null).find((c) => c && zoneOf(s, c.id) === 'battlefield') || null;
         if (!e || !t) return false;
@@ -15438,6 +15479,7 @@
   function forceStep(s, step) { if (!s || !s.turn || STEPS.indexOf(step) < 0) return false; enter(s, step); return true; }
 
   MT.Rules = {
+    targetLegal, equipQualOk,
     _forceStep: forceStep, _pt: pt, _kw: kwOf, cmdrIdentity, shouldAutoPass, fire, match, fx, tgtCands, combatDamage, permColors,
     // Couleurs proposées pour une capacité « Add one mana of any color… » : jamais les cinq quand le texte
     // parle de l'identité du commandant (Tour de commandant), même si le commandant est déjà en jeu.

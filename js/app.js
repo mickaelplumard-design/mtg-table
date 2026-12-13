@@ -2416,6 +2416,9 @@
       if (r.length) rows.push(r);
     }
     if (!rows.length) return { cw: 0, pos: {} };
+    // Plateau bas (téléphone en paysage) : deux rangées au maximum, sinon les cartes deviennent
+    // illisibles. On fusionne les rangées du bas (autres permanents + terrains).
+    while (H < 300 && rows.length > 2) { const last = rows.pop(); rows[rows.length - 1] = rows[rows.length - 1].concat(last); }
     // Les rangées sont calculées « vues de haut en bas ». Le plateau adverse est un miroir : ses
     // créatures (son avant) doivent apparaître en bas de MON écran, ses terrains en haut.
     const visRows = mine ? rows : rows.slice().reverse();

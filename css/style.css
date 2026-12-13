@@ -575,8 +575,8 @@ html.touch .room-head h2.blk-title { order: 9; flex: 1 0 100%; margin: 0; font-s
 #handBar .tools.specview { grid-template-columns: auto; justify-items: start; gap: 2px; }
 /* Spectateur : les deux libellés de « Trier les boards » occupent la même case, donc le bouton garde
    exactement la même taille quand le texte passe de l'un à l'autre. */
-#handBar .tools.specview button[data-top="specSort"] { display: grid; }
-#handBar .tools.specview button[data-top="specSort"] > span { grid-area: 1 / 1; }
+#handBar .tools.specview button[data-top="specSort"] { display: grid; place-items: center; text-align: center; }
+#handBar .tools.specview button[data-top="specSort"] > span { grid-area: 1 / 1; justify-self: center; }
 #handBar .tools.specview button[data-top="specSort"] > span.off { visibility: hidden; }
 #banner .row button.pdef { background: color-mix(in srgb, var(--pc) 16%, var(--panel2, #1b1d21));
   border-color: color-mix(in srgb, var(--pc) 55%, transparent); box-shadow: inset 3px 0 0 var(--pc);
@@ -746,9 +746,11 @@ body.dragging.drag-spell #stackPanel.empty { display: block; opacity: 1; max-wid
 #bugBox { position: fixed; right: 12px; bottom: 12px; z-index: 900; font-size: 13px; }
 /* En jeu, « Signaler un bug » est une bulle à part : posée à gauche du panneau de droite, détachée
    par la marge de sécurité (6 px) + le liseré du panneau. La version, elle, est dans le bandeau du haut. */
-body:has(#game:not([hidden])) #bugBox { bottom: 8px; right: 320px; }
-body:has(#gamebody.side-off) #bugBox { right: 12px; }
-@media (max-width: 1000px) { body:has(#game:not([hidden])) #bugBox { right: 240px; } }
+body:has(#game:not([hidden])) #side { margin-bottom: 48px; }   /* la place de la bulle, sous le panneau */
+body:has(#game:not([hidden])) #bugBox { bottom: 6px; right: 8px; width: 300px; }
+body:has(#game:not([hidden])) #bugBox #bugTab { width: 100%; border-radius: 6px; }
+body:has(#gamebody.side-off) #bugBox { right: 12px; width: auto; bottom: 8px; }
+@media (max-width: 1000px) { body:has(#game:not([hidden])) #bugBox { width: 220px; } }
 body:has(#game:not([hidden])) #side .side-foot { display: none; }
 #bugTab { border-radius: 999px; padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 20px #0007; opacity: .75; }
 #bugTab:hover { opacity: 1; border-color: var(--accent); }

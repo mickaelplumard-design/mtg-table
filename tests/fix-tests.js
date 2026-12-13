@@ -13725,5 +13725,32 @@ t('Skrelv, Defector Mite : toxique 1, défense talismanique et blocage refusé p
   return true;
 });
 
+
+// 119. Mjöllnir : « Equip worthy {1} » — la capacité restreinte est reconnue, et seules les
+// créatures « dignes » (légendaire, non-méchante, rouge et/ou blanche) sont proposées.
+t('Mjöllnir : équipement de digne, cibles filtrées', () => {
+  const cd = (name, type, ci, text) => ({ key: name, name, nameFr: null, img: null, type, text: text || '', cost: '', cmc: 2, power: '2', toughness: '2', ci });
+  const d2 = {};
+  for (const x of [
+    cd('Mjöllnir sonde', 'Legendary Artifact — Equipment', ['R'], 'Equip worthy {1}\nEquipped creature gets +3/+0.'),
+    cd('Chef rouge', 'Legendary Creature — Human Warrior', ['R']),
+    cd('Chef vert', 'Legendary Creature — Elf Warrior', ['G']),
+    cd('Soldat banal', 'Creature — Soldier', ['R']),
+    cd('Vilain rouge', 'Legendary Creature — Villain', ['R']),
+  ]) d2[x.key] = x;
+  const s = H.game(d2);
+  const mj = H.add(s, 'A', 'Mjöllnir sonde', 'battlefield');
+  const ab = (MT.Rules.info(s.db, s.cards[mj]).acts || []).find((a) => a.equip);
+  if (!ab) return 'capacité d\'équipement absente (texte « Equip worthy {1} » non reconnu)';
+  if (!/worthy/.test(ab.effect)) return 'restriction perdue : ' + ab.effect;
+  const ok = (n) => { const id = H.add(s, 'A', n, 'battlefield'); return MT.Rules.targetLegal(s, ab.effect, s.cards[id], 'A'); };
+  if (ok('Chef rouge') !== true) return 'une créature légendaire rouge n\'est plus ciblable';
+  if (ok('Chef vert') !== false) return 'une créature légendaire verte est ciblable (elle n\'est pas digne)';
+  if (ok('Soldat banal') !== false) return 'une créature non légendaire est ciblable';
+  if (ok('Vilain rouge') !== false) return 'une créature méchante est ciblable';
+  if (!MT.LEX_MATCH('Equip worthy {1}', 'Équipement de digne {1}', 8).some((e) => e.fr === 'Équipement de digne')) return 'mot clé absent du lexique';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
