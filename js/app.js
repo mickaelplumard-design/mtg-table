@@ -3070,9 +3070,11 @@
     // spell's mana cost » — Dégommage) : sans ce choix, le sort était refusé faute de mana, ou payé en engageant.
     // Coût alternatif moins cher que le coût imprimé (points de vie — Dégommage — ou « pay {0} rather than
     // pay this spell's mana cost » — Mindbreak Trap) : sans ce choix, le sort était refusé faute de mana.
-    const lifeAlts = (V.players[PID] && V.players[PID].zones.hand.includes(id) && opts.hAlt == null && !opts.noAlt && R().handAlts)
-      ? (R().handAlts(shim(), PID, c) || []).map((h, k) => ({ h, k })).filter((x) => x.h && x.h.ok && !x.h.morph && !x.h.pick && ((x.h.life || 0) > 0 || (x.h.cost && cNum(x.h.cost) < cNum(d.cost || '')))) : [];
-    if (!chk.ok && !shiftDown && !forceOn && !lifeAlts.length) {
+    const altWays = (V.players[PID] && V.players[PID].zones.hand.includes(id) && opts.hAlt == null && !opts.noAlt && R().handAlts)
+      ? (R().handAlts(shim(), PID, c) || []).map((h, k) => ({ h, k })).filter((x) => x.h && x.h.ok && !x.h.morph
+        && ((x.h.life || 0) > 0 || (x.h.cost && cNum(x.h.cost) < cNum(d.cost || '')) || (x.h.pick && x.h.cands.length))) : [];
+    const lifeAlts = altWays.filter((x) => !x.h.pick);
+    if (!chk.ok && !shiftDown && !forceOn && !altWays.length) {
       // Carte injouable mais qui a une autre façon d'arriver : ninjutsu (Yuriko), prédire, cyclage…
       // Le double-clic, geste naturel, ne doit pas se contenter d'un refus.
       const sp = (R().info(DB, c).rmods || []).filter((m) => m && ['ninjutsu', 'foretell'].includes(m.k)
@@ -3084,10 +3086,14 @@
       }
       toast(chk.why + ' (⚡ Forcé, ou Maj maintenue, pour le faire quand même)'); return;
     }
-    if (lifeAlts.length && (opts.castAlt == null)) {
+    if (altWays.length && (opts.castAlt == null)) {
       const items = [{ title: cname(c.key) }];
       if (chk.ok) items.push({ label: `Payer le coût normal ${d.cost || ''}`, fn: () => tryCast(id, Object.assign({}, opts, { castAlt: false, noAlt: true })) });
       for (const { h, k } of lifeAlts.slice(0, 2)) items.push({ label: (h.life || 0) > 0 ? `🩸 Payer ${h.life} PV à la place du coût de mana` : `💠 Payer ${h.cost} à la place du coût de mana`, fn: () => tryCast(id, Object.assign({}, opts, { hAlt: k, castAlt: true })) });
+      // Coût alternatif qui demande de sacrifier une créature (Flare of Fortitude) : une ligne par candidat
+      const PICKV = { sac: 'Sacrifier', exile: 'Exiler', return: 'Renvoyer', mutate: 'Muter sur' };
+      for (const { h, k } of altWays.filter((x) => x.h.pick)) for (const x of h.cands.slice(0, 8))
+        items.push({ label: `🩸 ${PICKV[h.pick] || 'Choisir'} ${cname(V.cards[x].key)} à la place du coût de mana`, fn: () => tryCast(id, Object.assign({}, opts, { hAlt: k, pick: x, castAlt: true })) });
       if (items.length > 1) { setTimeout(() => showMenu(ptr.x, ptr.y, items), 0); return; }
     }
     // Aventure : le double-clic (geste naturel) doit demander « créature » ou « aventure »
@@ -4987,7 +4993,7 @@
     if (loc.zone === 'hand' && d) R().handAlts(shim(), PID, c).forEach((h, k) => {
       const base = (h.evoke ? '🌀 Évoquer' : '✨ Lancer sans son coût de mana') + (h.cost ? ' ' + h.cost : '') + (h.life ? ` (${h.life} PV)` : '');
       if (!h.pick) { items.push(castItem(base, { hAlt: k })); return; }
-      for (const x of h.cands.slice(0, 12)) items.push(castItem(`${base} — ${h.pick === 'exile' ? 'exiler' : h.pick === 'mutate' ? 'sur' : 'renvoyer'} ${cname(V.cards[x].key)}`, { hAlt: k, pick: x }));
+      for (const x of h.cands.slice(0, 12)) items.push(castItem(`${base} — ${{ exile: 'exiler', mutate: 'sur', sac: 'sacrifier' }[h.pick] || 'renvoyer'} ${cname(V.cards[x].key)}`, { hAlt: k, pick: x }));
       if (!h.cands.length) items.push({ label: base + ' — ' + h.why, fn: () => toast(h.why) });
     });
     // Canalisation (Boseiju, Otawara…) : capacité « Discard CARDNAME » activée depuis la main.

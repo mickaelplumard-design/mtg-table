@@ -3144,7 +3144,7 @@
     if (!m) { const e = l.match(/^Evoke(?: ((?:\{[^}]+\})+)|—(.+?)\.)\s*(?:\(.*)?$/); if (!e) return null; evoke = true; m = [l, null, e[1] || e[2]]; }
     if (m[1] && !/^(it's not your turn|it's your turn|(you|an opponent) controls? (a|an) .+|(?:an? )?opponent (?:has )?cast (?:\w+|\d+) or more spells this turn)$/i.test(m[1])) return null;
     const parts = String(m[2]).split(/,? and |, /).map((x) => x.trim().replace(/\.$/, '').replace(/^pay (?=\{)/i, ''));
-    if (!parts.every((x) => /^(?:\{[^}]+\})+$|^pay \d+ life$|^exile (?:a|an) .*?card from your hand$|^return (?:a|an) .+? you control to its owner's hand$/i.test(x))) return null;
+    if (!parts.every((x) => /^(?:\{[^}]+\})+$|^pay \d+ life$|^exile (?:a|an) .*?card from your hand$|^return (?:a|an) .+? you control to its owner's hand$|^sacrifice (?:a|an) .+$/i.test(x))) return null;
     return { cond: m[1] || null, parts, evoke };
   }
   function handAlts(s, pid, c) {
@@ -3170,9 +3170,11 @@
         else if ((q = p2.match(/^pay (\d+) life$/i))) h.life += +q[1];
         else if ((q = p2.match(/^exile (?:a|an) (.*?)card from your hand$/i))) { h.pick = 'exile'; h.pf = q[1].trim(); h.cands = me.zones.hand.filter((x) => x !== c.id && s.cards[x] && (!h.pf || matchF(s, s.cards[x], h.pf))); }
         else if ((q = p2.match(/^return (?:a|an) (.+?) you control to its owner's hand$/i))) { const f = q[1]; h.pick = 'return'; h.pf = f; h.cands = bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, f)).map((o) => o.id); }
+        // « you may sacrifice a nontoken white creature rather than pay this spell's mana cost » (Flare of Fortitude)
+        else if ((q = p2.match(/^sacrifice (?:a|an) (.+)$/i))) { const f = q[1]; h.pick = 'sac'; h.pf = f; h.cands = bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, f)).map((o) => o.id); }
       }
       if (h.ok && h.life && me.life < h.life) { h.ok = false; h.why = 'Il faut ' + h.life + ' PV.'; }
-      if (h.ok && h.pick && !h.cands.length) { h.ok = false; h.why = h.pick === 'exile' ? 'Aucune carte ' + (h.pf || '') + ' à exiler de ta main.' : 'Rien à renvoyer (' + h.pf + ').'; }
+      if (h.ok && h.pick && !h.cands.length) { h.ok = false; h.why = h.pick === 'exile' ? 'Aucune carte ' + (h.pf || '') + ' à exiler de ta main.' : h.pick === 'sac' ? 'Rien à sacrifier (' + (h.pf || '') + ').' : 'Rien à renvoyer (' + h.pf + ').'; }
       out.push(h);
     }
     { let m; const nm = { free: false, life: 0, pick: null, pf: '', cands: [], ok: true, why: '' };
@@ -3295,7 +3297,7 @@
     if (loc.zone === 'hand' && opts.hAlt != null) {
       const h = handAlts(s, pid, c)[opts.hAlt]; if (!h) return { ok: false, why: 'Coût alternatif inconnu.' };
       if (!h.ok && !opts.force) return { ok: false, why: h.why };
-      if (h.pick && !h.cands.includes(opts.pick)) return { ok: false, why: h.pick === 'mutate' ? 'Choisis la créature sur laquelle muter.' : 'Choisis la carte à ' + (h.pick === 'exile' ? 'exiler.' : 'renvoyer.') };
+      if (h.pick && !h.cands.includes(opts.pick)) return { ok: false, why: h.pick === 'mutate' ? 'Choisis la créature sur laquelle muter.' : 'Choisis la carte à ' + (h.pick === 'exile' ? 'exiler.' : h.pick === 'sac' ? 'sacrifier.' : 'renvoyer.') };
       way = { alt: 'hand', via: h.via, cost: h.cost, free: h.free, hAlt: h, pick: opts.pick, back: !!h.back };
     }
     if (way && way.raiseSacLand) { // « by sacrificing a land in addition to paying its other costs »
@@ -3593,6 +3595,7 @@
       if (h.life) { loseLife(s, pid, h.life); paidLife(s, pid, h.life); L(s, pid, `${pn(s, pid)} paie ${h.life} PV pour lancer §0 ${h.via}.`, [c.key], 'life'); }
       if (h.pick === 'exile' && pk) { St().moveCard(s, pid, pk.id, { zone: 'exile' }, true); L(s, pid, `${pn(s, pid)} exile §0 de sa main pour lancer §1.`, [pk.key, c.key]); }
       if (h.pick === 'return' && pk) { St().moveCard(s, pk.owner, pk.id, { zone: 'hand' }, true); L(s, pid, `${pn(s, pid)} renvoie §0 dans sa main pour lancer §1.`, [pk.key, c.key]); }
+      if (h.pick === 'sac' && pk) { St().moveCard(s, pid, pk.id, { zone: 'graveyard' }, true); L(s, pid, `${pn(s, pid)} sacrifie §0 pour lancer §1.`, [pk.key, c.key]); fire(s, 'F:Sacrificed', { pid, card: pk }); }
       if (h.pick === 'mutate' && pk) { item.mutT = pk.id; L(s, pid, `${pn(s, pid)} lance §1 en mutation sur §0.`, [pk.key, c.key]); s.mutCast = { sid: item.sid, id: pk.id }; }
       if (h.pick === 'mutate' && pk) { s.mutCast = null; item.nT = Math.max(item.nT || 0, 1); action(s, pid, { type: 'setTargets', sid: item.sid, targets: [{ id: pk.id }] }); } // vraie cible : ward, « devient la cible »
     }
@@ -4821,6 +4824,9 @@
       // « If a player is dealt damage this way, they can't gain life for the rest of the game » (Screaming Nemesis)
       else if (st.Mode === 'CantGainLife' && /^Player\.IsRemembered$/.test(String(p.RememberObjects || '')) && st.ValidPlayer === 'Player.IsRemembered'
         && only(st, ['Mode', 'ValidPlayer', 'Description'])) out.push({ k: 'noGain', st });
+      // « your life total can't change » (Flare of Fortitude) : statique accordée par l'effet de sort
+      else if (st.Mode === 'CantChangeLife' && /^(You|Player)$/.test(st.ValidPlayer || 'You')
+        && only(st, ['Mode', 'ValidPlayer', 'Description'])) out.push({ k: 'lifeLock', st });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -5974,6 +5980,8 @@
           for (const { k, st: st0, tp } of ef) { const st = st0 || { tp };
             if (k === 'gyPlay') { const P2 = s.players[ctrl]; if (P2) { P2.gyCastTmp = { n: s.turn ? s.turn.n : 0, until }; L(s, ctrl, `${pn(s, ctrl)} peut lancer des sorts depuis son cimetière ce tour-ci.`, [], 'sys'); } continue; }
             if (k === 'nomax') { for (const q of st.Affected === 'You' ? [ctrl] : st.Affected === 'Opponent' ? opps : living(s)) s.players[q].noMax = true; L(s, ctrl, `${st.Affected === 'You' ? pn(s, ctrl) + ' n’a' : 'Les joueurs n’ont'} plus de taille maximale de main pour le reste de la partie.`, [], 'sys'); }
+            // « your life total can't change » (Flare of Fortitude) : figé jusqu'à la fin du tour (texte imprimé)
+            if (k === 'lifeLock') { const pl = s.players[ctrl]; if (pl) { pl.lifeLock = { life: pl.life, until: 'turn' }; L(s, ctrl, `Jusqu'à la fin du tour, les points de vie de ${pn(s, ctrl)} ne peuvent pas changer (§0).`, [me.key], 'sys'); } continue; }
             if (k === 'may') for (const c of rem) {
               if (zoneOf(s, c.id) !== (st.AffectedZone || 'Exile').toLowerCase() || (/nonLand/.test(st.Affected) && isType(s.db, c, 'Land'))) continue;
               c.mayPlay = { pid: ctrl, until, n: n0, land: !/nonLand/.test(st.Affected), free: st.MayPlayWithoutManaCost === 'True', anyMana: st.MayPlayIgnoreType === 'True' || st.MayPlayIgnoreColor === 'True' };
@@ -7086,6 +7094,15 @@
       }],
       // Protection de Teferi
       [/^until your next turn, your life total can't change$/, () => { const p = s.players[ctrl]; p.lifeLock = { life: p.life }; L(s, ctrl, `Jusqu'à son prochain tour, les points de vie de ${pn(s, ctrl)} ne peuvent pas changer.`, [], 'sys'); }],
+      // Flare of Fortitude : « Until end of turn, your life total can't change, and permanents you control gain hexproof and indestructible. »
+      [/^(?:until (?:the )?end of turn, )?your life total can't change(?:,? and permanents you control gain (.+?))?(?: until end of turn)?$/, (m) => {
+        const p = s.players[ctrl]; p.lifeLock = { life: p.life, until: 'turn' };
+        L(s, ctrl, `Jusqu'à la fin du tour, les points de vie de ${pn(s, ctrl)} ne peuvent pas changer.`, [], 'sys');
+        if (m[1]) { const kws = String(m[1]).split(/,? and |, /).map((x) => x.trim()).filter(Boolean);
+          const tk = bfCards(s).filter((o) => o.ctrl === ctrl);
+          for (const o of tk) { o.kwTemp = o.kwTemp || {}; for (const x of kws) o.kwTemp[x] = true; }
+          if (tk.length) L(s, ctrl, `${tk.length > 1 ? tk.length + ' permanents gagnent' : '§1 gagne'} ${kws.join(' et ')} jusqu'à la fin du tour.`, [tk[0].key]); }
+      }],
       [/^(?:until your next turn, )?you gain protection from everything$/, () => { s.players[ctrl].protAll = true; L(s, ctrl, `${pn(s, ctrl)} a la protection contre tout jusqu'à son prochain tour (ne peut pas être ciblé(e) ni blessé(e)).`, [], 'sys'); }],
       [/^all permanents you control phase out$/, () => {
         const list = bfCards(s).filter((c) => c.ctrl === ctrl);
@@ -13032,7 +13049,7 @@
     }
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !(x.eot || (x.next && s.turn.pid === x.by && s.turn.n > x.n))); if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
     for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; if (c.nonLeg) c.nonLeg = false; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.saddled = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
-    for (const q of s.order) if (s.players[q]) { s.players[q].prevShield = 0; s.players[q].srcShields = []; }
+    for (const q of s.order) if (s.players[q]) { const pp = s.players[q]; pp.prevShield = 0; pp.srcShields = []; if (pp.lifeLock && pp.lifeLock.until === 'turn') { pp.lifeLock = null; L(s, q, `Les points de vie de ${pn(s, q)} peuvent de nouveau changer (fin du tour).`, [], 'sys'); } }
     s.combat = null;
     newTurn(s);
   }

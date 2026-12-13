@@ -10980,5 +10980,54 @@ t('Eruth, Tormented Prophet : pioche remplacée par deux cartes exilées et joua
   return true;
 });
 
+// 623. Flare of Fortitude : coût alternatif « you may sacrifice a nontoken white creature rather than pay its mana cost »
+t('Flare of Fortitude : coût alternatif en sacrifiant une créature blanche non-jeton', () => {
+  const s = H.game(db);
+  const w = H.add(s, 'A', k('Knight of the White Orchid'), 'battlefield');
+  H.add(s, 'A', k('Selfless Spirit'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const id = H.add(s, 'A', k('Flare of Fortitude'), 'hand');
+  const alts = MT.Rules.handAlts(s, 'A', s.cards[id]);
+  const h = alts.find((x) => x.pick === 'sac');
+  if (!h) return 'aucun coût alternatif par sacrifice : ' + JSON.stringify(alts);
+  if (h.cands.length !== 2) return 'candidats = ' + h.cands.length + ' (les deux créatures blanches seulement)';
+  if (MT.Rules.castCheck(s, 'A', id, { hAlt: alts.indexOf(h) }).ok) return 'le sort est accepté sans choisir la créature à sacrifier';
+  H.act(s, 'A', { type: 'cast', id, hAlt: alts.indexOf(h), pick: w });
+  H.resolve(s);
+  if (!s.players.A.zones.graveyard.includes(w)) return 'la créature blanche n’a pas été sacrifiée';
+  if (s.players.A.zones.hand.includes(id)) return 'le sort est resté en main';
+  return s.players.A.life === 20 ? true : 'vie = ' + s.players.A.life;
+});
+
+// 624. Flare of Fortitude : « Until end of turn, your life total can't change, and permanents you control gain
+// hexproof and indestructible. » — effet observable, puis la serrure expire à la fin du tour.
+t("Flare of Fortitude : serrure de vie + hexproof/indestructible jusqu'à la fin du tour", () => {
+  const s = H.game(db);
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Selfless Spirit'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const id = H.add(s, 'A', k('Flare of Fortitude'), 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.resolve(s);
+  if (!s.players.A.lifeLock) return 'aucune serrure de vie posée';
+  const kwA = MT.Rules.kwOf(s, s.cards[ours]);
+  if (!kwA.hexproof || !kwA.indestructible) return 'nos permanents sans hexproof/indestructible : ' + JSON.stringify(kwA);
+  const kwB = MT.Rules.kwOf(s, s.cards[theirs]);
+  if (kwB.hexproof || kwB.indestructible) return 'le permanent adverse a aussi reçu les mots-clés';
+  MT.Rules.dealDamage(s, s.cards[theirs], 'B', { pid: 'A' }, 5, false);
+  MT.Rules.sba(s);
+  if (s.players.A.life !== 20) return 'la vie a changé malgré la serrure : ' + s.players.A.life;
+  H.nextTurn(s);
+  if (s.players.A.lifeLock) return 'la serrure de vie n’a pas expiré à la fin du tour';
+  return true;
+});
+
+// 625. Flare of Fortitude : reconnue par la couverture (plus de clause « à faire à la main »)
+t('Flare of Fortitude : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Flare of Fortitude'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
