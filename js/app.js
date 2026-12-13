@@ -3103,8 +3103,12 @@
       for (const { h, k } of lifeAlts.slice(0, 2)) items.push({ label: (h.life || 0) > 0 ? `🩸 Payer ${h.life} PV à la place du coût de mana` : `💠 Payer ${h.cost} à la place du coût de mana`, fn: () => tryCast(id, Object.assign({}, opts, { hAlt: k, castAlt: true })) });
       // Coût alternatif qui demande de sacrifier une créature (Flare of Fortitude) : une ligne par candidat
       const PICKV = { sac: 'Sacrifier', exile: 'Exiler', return: 'Renvoyer', mutate: 'Muter sur' };
-      for (const { h, k } of altWays.filter((x) => x.h.pick)) for (const x of h.cands.slice(0, 8))
-        items.push({ label: `🩸 ${PICKV[h.pick] || 'Choisir'} ${cname(V.cards[x].key)} à la place du coût de mana`, fn: () => tryCast(id, Object.assign({}, opts, { hAlt: k, pick: x, castAlt: true })) });
+      for (const { h, k } of altWays.filter((x) => x.h.pick)) {
+        // Coût « engage N créatures » (Sephara) : une seule ligne, le choix des créatures se fait au lancement
+        if (h.pick === 'tap') { items.push({ label: `💠 Payer ${h.cost || ''} et engager ${h.tapLbl || h.tapN + ' créatures'} à la place du coût de mana`, fn: () => tryCast(id, Object.assign({}, opts, { hAlt: k, castAlt: true })) }); continue; }
+        for (const x of h.cands.slice(0, 8))
+          items.push({ label: `🩸 ${PICKV[h.pick] || 'Choisir'} ${cname(V.cards[x].key)} à la place du coût de mana`, fn: () => tryCast(id, Object.assign({}, opts, { hAlt: k, pick: x, castAlt: true })) });
+      }
       if (items.length > 1) { setTimeout(() => showMenu(ptr.x, ptr.y, items), 0); return; }
     }
     // Aventure : le double-clic (geste naturel) doit demander « créature » ou « aventure »

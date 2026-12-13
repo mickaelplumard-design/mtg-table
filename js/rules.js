@@ -3196,7 +3196,8 @@
     if (!m) { const e = l.match(/^Evoke(?: ((?:\{[^}]+\})+)|—(.+?)\.)\s*(?:\(.*)?$/); if (!e) return null; evoke = true; m = [l, null, e[1] || e[2]]; }
     if (m[1] && !/^(it's not your turn|it's your turn|(you|an opponent) controls? (a|an) .+|(?:an? )?opponent (?:has )?cast (?:\w+|\d+) or more spells this turn)$/i.test(m[1])) return null;
     const parts = String(m[2]).split(/,? and |, /).map((x) => x.trim().replace(/\.$/, '').replace(/^pay (?=\{)/i, ''));
-    if (!parts.every((x) => /^(?:\{[^}]+\})+$|^pay \d+ life$|^exile (?:a|an) .*?card from your hand$|^return (?:a|an) .+? you control to its owner's hand$|^sacrifice (?:a|an) .+$/i.test(x))) return null;
+    // « you may pay {W} and tap four untapped creatures you control with flying rather than pay this spell's mana cost » (Sephara)
+    if (!parts.every((x) => /^(?:\{[^}]+\})+$|^pay \d+ life$|^exile (?:a|an) .*?card from your hand$|^return (?:a|an) .+? you control to its owner's hand$|^sacrifice (?:a|an) .+$|^tap (?:\d+|one|two|three|four|five|six|seven|eight) untapped .+? you control(?: with .+)?$/i.test(x))) return null;
     return { cond: m[1] || null, parts, evoke };
   }
   function handAlts(s, pid, c) {
@@ -3224,8 +3225,16 @@
         else if ((q = p2.match(/^return (?:a|an) (.+?) you control to its owner's hand$/i))) { const f = q[1]; h.pick = 'return'; h.pf = f; h.cands = bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, f)).map((o) => o.id); }
         // « you may sacrifice a nontoken white creature rather than pay this spell's mana cost » (Flare of Fortitude)
         else if ((q = p2.match(/^sacrifice (?:a|an) (.+)$/i))) { const f = q[1]; h.pick = 'sac'; h.pf = f; h.cands = bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, f)).map((o) => o.id); }
+        // « you may pay {W} and tap four untapped creatures you control with flying rather than pay this spell's mana cost » (Sephara) : coût payé en engageant N créatures
+        else if ((q = p2.match(/^tap (\w+) untapped (.+?) you control(?: with (.+))?$/i))) {
+          h.pick = 'tap'; h.tapN = N(q[1], {}); h.pf = q[2].replace(/s$/, '') + (q[3] ? ' ' + q[3] : '');
+          h.tapLbl = `${q[1]} ${q[2]}${q[3] ? ' avec ' + (q[3] === 'flying' ? 'le vol' : q[3]) : ''}`;
+          const kws = (q[3] || '').split(/,? (?:and|or) /).map((x) => x.trim()).filter(Boolean);
+          h.cands = bfCards(s).filter((o) => o.ctrl === pid && !o.tapped && matchF(s, o, q[2]) && kws.every((k) => !!kwOf(s, o)[k])).map((o) => o.id);
+        }
       }
       if (h.ok && h.life && me.life < h.life) { h.ok = false; h.why = 'Il faut ' + h.life + ' PV.'; }
+      if (h.ok && h.pick === 'tap' && h.cands.length < h.tapN) { h.ok = false; h.why = `Il faut engager ${h.tapLbl} dégagées (${h.cands.length} disponible(s)).`; }
       if (h.ok && h.pick && !h.cands.length) { h.ok = false; h.why = h.pick === 'exile' ? 'Aucune carte ' + (h.pf || '') + ' à exiler de ta main.' : h.pick === 'sac' ? 'Rien à sacrifier (' + (h.pf || '') + ').' : 'Rien à renvoyer (' + h.pf + ').'; }
       out.push(h);
     }
@@ -3349,7 +3358,7 @@
     if (loc.zone === 'hand' && opts.hAlt != null) {
       const h = handAlts(s, pid, c)[opts.hAlt]; if (!h) return { ok: false, why: 'Coût alternatif inconnu.' };
       if (!h.ok && !opts.force) return { ok: false, why: h.why };
-      if (h.pick && !h.cands.includes(opts.pick)) return { ok: false, why: h.pick === 'mutate' ? 'Choisis la créature sur laquelle muter.' : 'Choisis la carte à ' + (h.pick === 'exile' ? 'exiler.' : h.pick === 'sac' ? 'sacrifier.' : 'renvoyer.') };
+      if (h.pick && h.pick !== 'tap' && !h.cands.includes(opts.pick)) return { ok: false, why: h.pick === 'mutate' ? 'Choisis la créature sur laquelle muter.' : 'Choisis la carte à ' + (h.pick === 'exile' ? 'exiler.' : h.pick === 'sac' ? 'sacrifier.' : 'renvoyer.') };
       way = { alt: 'hand', via: h.via, cost: h.cost, free: h.free, hAlt: h, pick: opts.pick, back: !!h.back };
     }
     // « … une fois par tour, tu peux lancer un sort de ta main ou du dessus de ta bibliothèque sans payer son coût »
@@ -3654,6 +3663,13 @@
       if (h.pick === 'sac' && pk) { St().moveCard(s, pid, pk.id, { zone: 'graveyard' }, true); L(s, pid, `${pn(s, pid)} sacrifie §0 pour lancer §1.`, [pk.key, c.key]); fire(s, 'F:Sacrificed', { pid, card: pk }); }
       if (h.pick === 'mutate' && pk) { item.mutT = pk.id; L(s, pid, `${pn(s, pid)} lance §1 en mutation sur §0.`, [pk.key, c.key]); s.mutCast = { sid: item.sid, id: pk.id }; }
       if (h.pick === 'mutate' && pk) { s.mutCast = null; item.nT = Math.max(item.nT || 0, 1); action(s, pid, { type: 'setTargets', sid: item.sid, targets: [{ id: pk.id }] }); } // vraie cible : ward, « devient la cible »
+      // Coût « engage N créatures » (Sephara) : le joueur choisit lesquelles, N sont engagées
+      if (h.pick === 'tap') {
+        const cd = h.cands.filter((x) => s.cards[x] && !s.cards[x].tapped);
+        addMulti(s, pid, `${pn(s, pid)} : quelles créatures engager pour lancer §0 (${h.tapLbl}) ?`,
+          cd.map((x) => ({ v: x, key: s.cards[x].key, label: St().cardName(s, s.cards[x]), sel: cd.indexOf(x) < h.tapN })),
+          { op: 'tapAltCast', n: h.tapN, all: cd, preset: cd.slice(0, h.tapN) }, c.key);
+      }
     }
     if (way && way.discard) addChoice(s, pid, 'discard', 1, way.discard === 'land' ? 'land' : null, `coût de ${St().cardName(s, c)}`);
     { const gm = i.text.match(GIFT_RE); if (gm) { item.giftAsk = true; item.giftTo = null; addAsk(s, pid, `${St().cardName(s, c)} : promettre « ${gm[1]} » à un adversaire ?`, { op: 'giftCast', sid: item.sid, gift: gm[1] }, c.key); } } // 702.174a : choisi en lançant
@@ -11235,6 +11251,15 @@
       if (!ids.length) { L(s, ch.pid, 'Aucun permanent choisi : rien ne change de contrôle.', []); return true; }
       for (const id of ids) giveControl(s, s.cards[id], o.to);
       L(s, ch.pid, `${ids.length} permanent(s) passent sous le contrôle de ${pn(s, o.to)}.`, ids.map((x) => s.cards[x].key));
+      return true;
+    }
+    if (o.op === 'tapAltCast') { // Sephara : les N créatures choisies sont engagées (coût alternatif)
+      let ids = (Array.isArray(values) ? values : (values ? [values] : [])).filter((id) => s.cards[id] && !s.cards[id].tapped);
+      if (!ids.length) ids = (o.preset || []).slice();
+      for (const x of (o.all || [])) { if (ids.length >= (o.n || 0)) break; if (!ids.includes(x)) ids.push(x); }
+      ids = ids.slice(0, o.n || 0);
+      for (const id of ids) tapSet(s, s.cards[id], true);
+      if (ids.length) L(s, ch.pid, `${pn(s, ch.pid)} engage ${ids.length} créature(s) pour payer le coût : ${ids.map((_, k) => '§' + k).join(', ')}.`, ids.map((x) => s.cards[x].key));
       return true;
     }
     if (o.op === 'sylvanCards') { // Sylvan Library : les cartes retenues pour le paiement

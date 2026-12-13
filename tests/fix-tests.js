@@ -11799,5 +11799,39 @@ t('Archfiend of Depravity : rien ne se passe à ma propre fin de tour', () => {
   return (z(b1) === 'battlefield' && z(b2) === 'battlefield' && z(b3) === 'battlefield') ? true : 'des créatures ont été sacrifiées à ma fin de tour';
 });
 
+// 678. Sephara, Sky's Blade : coût alternatif « {W} et engager quatre créatures avec le vol »
+t("Sephara, Sky's Blade : coût alternatif {W} + engager 4 créatures avec le vol", () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k("Sephara, Sky's Blade"), 'hand');
+  const pl = H.add(s, 'A', k('Plains'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: pl });
+  const fly = [0, 0, 0, 0].map(() => H.add(s, 'A', k('Strict Proctor'), 'battlefield'));
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // sans le vol : jamais proposée
+  const alts = MT.Rules.handAlts(s, 'A', s.cards[id]);
+  const h = alts.find((x) => x.pick === 'tap');
+  if (!h) return 'aucun coût alternatif « engager des créatures » proposé';
+  if (!h.ok) return 'coût alternatif refusé : ' + h.why;
+  if (h.cost !== '{W}') return 'coût lu : ' + h.cost;
+  if (h.cands.length !== 4) return 'candidats : ' + h.cands.length + ' (4 attendues : les créatures avec le vol)';
+  if (h.cands.includes(bear)) return 'une créature sans le vol est proposée';
+  H.act(s, 'A', { type: 'cast', id, hAlt: alts.indexOf(h) });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'Sephara n’est pas arrivée en jeu (' + H.zone(s, id) + ')';
+  if (!fly.every((x) => s.cards[x].tapped)) return 'les quatre créatures ne sont pas toutes engagées';
+  return s.cards[bear].tapped ? 'une créature sans le vol a été engagée' : true;
+});
+
+// 679. Contre-épreuve : trois créatures avec le vol seulement ⇒ le coût alternatif est refusé
+t("Sephara, Sky's Blade : coût alternatif refusé avec 3 créatures avec le vol", () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k("Sephara, Sky's Blade"), 'hand');
+  H.add(s, 'A', k('Strict Proctor'), 'battlefield');
+  H.add(s, 'A', k('Strict Proctor'), 'battlefield');
+  H.add(s, 'A', k('Strict Proctor'), 'battlefield');
+  const h = MT.Rules.handAlts(s, 'A', s.cards[id]).find((x) => x.pick === 'tap');
+  if (!h) return 'aucun coût alternatif proposé';
+  return h.ok === false && /engager/.test(h.why) ? true : 'le coût alternatif est accepté alors qu’il manque une créature';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
