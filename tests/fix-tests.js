@@ -12548,6 +12548,45 @@ t('Risen Reef : terrain refusé → dans la main ; carte non-terrain → dans la
   return H.zone(s, bolt) === 'hand' ? true : 'sort non-terrain en ' + H.zone(s, bolt) + ' (main attendue)';
 });
 
+// Lot 322. Ocelot Pride : « At the beginning of your end step, if you gained life this turn, create a 1/1 white Cat
+// creature token. Then if you have the city's blessing, for each token you control that entered this turn, create a
+// token that's a copy of it. » Trois manques silencieux levés : Count$LifeYouGainedThisTurn (quantité inconnue → 0,
+// donc le déclencheur ne partait jamais), Condition$ Blessing sur un nœud (ignorée) et Defined$ Valid … sur
+// CopyPermanent (le jeu copiait la carte source au lieu de chaque jeton visé). Les jetons créés par le moteur n'avaient
+// pas de zT : « entré ce tour » était donc toujours faux pour eux.
+function ocelotRun(blessing, gain) {
+  const s = H.game(db);
+  H.add(s, 'A', k('Ocelot Pride'), 'battlefield');
+  const newTok = H.add(s, 'A', k('Grizzly Bears'), 'battlefield', { token: true });
+  s.cards[newTok].zT = s.turn.n;                    // entré ce tour : sera copié
+  const oldTok = H.add(s, 'A', k('Hill Giant'), 'battlefield', { token: true });
+  s.cards[oldTok].zT = s.turn.n - 1;                // entré au tour précédent : ne doit pas être copié
+  if (gain) MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Grizzly Bears'), targets: [{ pid: 'A' }] }, 'You gain 3 life.', s.cards[newTok]);
+  s.players.A.blessing = blessing;
+  H.nextTurn(s);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token);
+  return { s, toks, copies: toks.filter((c) => /^tok:copy:/.test(String(c.key))),
+    cats: toks.filter((c) => /cat/i.test(String((s.db[c.key] || {}).name || ''))) };
+}
+
+t('Ocelot Pride : gain de vie + bénédiction → un Chat, puis une copie de chaque jeton arrivé ce tour', () => {
+  const { s, toks, copies, cats } = ocelotRun(true, true);
+  if (!cats.length) return 'aucun jeton Chat : ' + JSON.stringify(toks.map((c) => c.key));
+  if (copies.length !== 2) return 'copies = ' + copies.length + ' (2 attendues : le Chat et le jeton entré ce tour) — ' + JSON.stringify(toks.map((c) => c.key));
+  if (s.players.A.life !== 23) return 'vie de A = ' + s.players.A.life + ' (23 attendue)';
+  if (copies.some((c) => String(c.key).includes(k('Hill Giant')))) return 'un jeton entré au tour précédent a été copié';
+  return true;
+});
+
+t('Ocelot Pride : sans bénédiction → Chat seul ; sans gain de vie → rien du tout', () => {
+  let r = ocelotRun(false, true);
+  if (!r.cats.length) return 'aucun Chat sans bénédiction (gain de vie)';
+  if (r.copies.length) return 'des copies sont créées sans la bénédiction : ' + r.copies.length;
+  r = ocelotRun(true, false);
+  if (r.cats.length) return 'un Chat est créé sans gain de vie';
+  return r.copies.length ? 'des copies sont créées sans gain de vie' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 

@@ -4492,6 +4492,7 @@
     for (let k = 0; k < n; k++) {
       const id = St().newCard(s, data.key, pid, { token: true });
       ids.push(id);
+      s.cards[id].zT = s.turn ? s.turn.n : 0; // « jeton arrivé ce tour » (Ocelot Pride : ThisTurnEntered)
       St().autoPlace(s, pid, s.cards[id]);
       s.players[pid].zones.battlefield.push(id);
       onEnter(s, s.cards[id], null);
@@ -4555,7 +4556,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'sVars'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
@@ -4679,6 +4680,7 @@
     { const m = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/); if (m) return (d || 0) < 4 && [m[1], m[2]].every((x) => fgAmountOk(sc, x, (d || 0) + 1)); }
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
     if (base === 'Count$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn') return true;
+    if (base === 'Count$LifeYouGainedThisTurn' || base === 'Count$LifeYouLostThisTurn') return true; // Ocelot Pride, Archfiend of Ifnir
     if (/^Sacrificed\$(CardPower|CardToughness)$/.test(base)) return true; // Rite of Consumption
     { const m = base.match(/^Sacrificed\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Nasty End : « if the sacrificed creature was legendary »
     if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
@@ -4742,6 +4744,8 @@
       n = (c && (!s.turn || s.lastSac.turn === s.turn.n) && fgValid(s, me, mm[1], { card: c })) ? 1 : 0; }
     else if (base === 'Count$TotalDamageDoneByThisTurn') { const T = s.dmgByTurn; n = (T && s.turn && T.n === s.turn.n && it && it.srcId) ? (T.by[it.srcId] || 0) : 0; }
     else if (base === 'Count$CastTotalManaSpent') { const cc0 = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null); n = (cc0 && cc0.castSpent) || 0; } // mana total dépensé pour lancer le sort
+    else if (base === 'Count$LifeYouGainedThisTurn') n = pst(s, you).gained || 0; // PV gagnés ce tour (Ocelot Pride)
+    else if (base === 'Count$LifeYouLostThisTurn') n = pst(s, you).lost || 0;
     else if ((mm = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/))) { const w = it.optPaid ? mm[1] : mm[2]; n = /^\d+$/.test(w) ? +w : fgAmount(s, it, sc, w, ctx); }
     else if (base === 'Revealed$CardPower') n = it.optPow || 0;
     else if (base === 'Count$RollResult') n = it.lastRoll || 0;
@@ -5348,7 +5352,7 @@
       // Condition portée par le nœud lui-même (« Draw | ConditionCheckSVar$ X | ConditionSVarCompare$ GE1 »,
       // Sandstone Oracle) : fausse, l'effet n'a pas lieu et la chaîne continue (sémantique Forge). Sans cette
       // garde, un NumCards négatif ferait piocher « tout sauf la dernière ».
-      if (p.ConditionPresent || p.ConditionCheckSVar || p.ConditionCompare) {
+      if (p.Condition || p.ConditionPresent || p.ConditionCheckSVar || p.ConditionCompare) {
         let cOk = true;
         try {
           // « ConditionDefined$ Remembered | ConditionPresent$ Land » (Bonehoard Dracosaur) : la condition porte
@@ -5358,7 +5362,11 @@
           const remCd = /^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?)$/.test(cd0);
           const remSet = remCd ? (me.fgMem || []).map((id) => cardOf(id)).filter(Boolean) : null;
           const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : [])) : undefined;
-          cOk = fgCond(s, me, sc, p, it, { me, src: me, lki: ctx.lki, it, ti: ctx.ti }, 'Condition', defs0);
+          // « Condition$ Blessing » (Ocelot Pride : jetons copiés seulement avec la bénédiction de la cité) : mot
+          // de condition porté par le nœud, pas par un préfixe Condition… — faux, l'effet n'a pas lieu.
+          cOk = p.Condition
+            ? fgCond(s, me, sc, p, it, { me, src: me, lki: ctx.lki, it, ti: ctx.ti })
+            : fgCond(s, me, sc, p, it, { me, src: me, lki: ctx.lki, it, ti: ctx.ti }, 'Condition', defs0);
         } catch (e) { cOk = true; }
         if (!cOk) continue;
       }
@@ -6038,6 +6046,11 @@
           // Defined$ autre que Self (« Enchanted », Springheart Nantuko) : le script désigne la carte à copier
           const defOth = !!p.Defined && !fromTrig && !isTrigs && !/^Self$/i.test(p.Defined);
           const trigBatch = isTrigs ? defd('TriggeredCards').map((o) => o.card).filter((x) => x && zoneOf(s, x.id) === 'battlefield') : null;
+          // Defined$ Valid <filtre> : chaque permanent du champ qui correspond est copié une fois (Ocelot Pride :
+          // « for each token you control that entered this turn, create a token that's a copy of it »).
+          // Sans cette branche, `defOth` retombait sur cards('Self') et la carte se copiait elle-même.
+          const defPool = !!p.Defined && /^Valid\b/i.test(String(p.Defined).trim())
+            ? bfCards(s).filter((x) => x && fgValid(s, me, String(p.Defined).trim().replace(/^Valid\s+/i, ''), { card: x })) : null;
           const copyOne = (c) => {
             const before = new Set(Object.keys(s.cards));
             copyToken(s, ctrl, c, n, p.NonLegendary === 'True' ? "it isn't legendary" : '');
@@ -6085,7 +6098,7 @@
             askPick(s, ctrl, p.ChoiceTitle || 'Choisis la carte à copier', (x) => pool.some((y) => y.id === x.id), (id) => { const t = s.cards[id]; if (t) copyOne(t); });
             break;
           }
-          for (const c of (isTrigs ? trigBatch : fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')))) copyOne(c);
+          for (const c of (isTrigs ? trigBatch : defPool ? defPool : fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')))) copyOne(c);
           break;
         }
         case 'MoveCounter': {
