@@ -684,6 +684,7 @@
     let saves = MT.Net.savedGames();
     if (sallesFermees.size) saves = saves.filter((g) => !sallesFermees.has(String(g.code || '').toUpperCase()));
     const liveCodes = new Set(rooms.map((r) => String(r.code || '').toUpperCase())); // parties en ligne en ce moment
+    const sallesFermees = (MT.Net && MT.Net.fermees) ? MT.Net.fermees() : {};   // supprimées depuis un autre appareil
     const plTxt = (names, host, cols) => names.map((n) => {
       const c = nameColor(n) || (cols && cols[n]) || ''; // ma couleur actuelle prime sur celle annoncée par une ancienne salle
       return `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(n)}</span>` + (n === host ? ' <span class="muted">(hôte)</span>' : '');
@@ -749,6 +750,7 @@
     // d'un appareil à l'autre). Seules les parties commencées restent, pour pouvoir les reprendre.
     const mineHTML = saves.filter((g) => {
       if (liveCodes.has(String(g.code || '').toUpperCase())) return false;
+      if (sallesFermees[String(g.code || '').toUpperCase()]) return false;   // salle supprimée ailleurs
       const st = g.state || null;
       return (st ? st.phase : g.phase) === 'game';
     }).map((g) => {
@@ -872,12 +874,14 @@
     // Un appareil qui détient une partie commencée que le serveur ne connaît pas (ou plus) la lui
     // pousse : la liste des salles devient la même sur tous les appareils.
     try {
+      const fermees = (MT.Net && MT.Net.fermees) ? MT.Net.fermees() : {};
       const phaseSrv = new Map(((MT.Srv && MT.Srv.liste) ? MT.Srv.liste() : [])
         .map((s) => [String(s.code || '').toUpperCase(), s.phase]));
       for (const g of (MT.Net.savedGames() || [])) {
         const st = g.state || null;
         if (!st || st.phase !== 'game') continue;                 // seule une partie commencée se partage
         const cle = String(g.code || '').toUpperCase();
+        if (fermees[cle]) continue;                               // salle supprimée : ne pas la ressusciter
         if (phaseSrv.get(cle) === 'game') continue;               // le serveur a déjà la version jouée
         if (MT.Srv && MT.Srv.sauver) MT.Srv.sauver(cle, st);
       }

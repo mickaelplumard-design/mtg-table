@@ -57,6 +57,7 @@
         // Salle supprimée depuis un autre appareil : celui-ci jette sa copie locale, sinon elle
         // serait repoussée au serveur au prochain rafraîchissement et la salle reviendrait.
         if (info.closed) {
+          noterFermee(info.code);
           try { const all = readSaves(); if (all[info.code]) { delete all[info.code]; writeSaves(all); } } catch (e) { /* stockage plein */ }
         }
         if (fluxCb) { try { fluxCb(roomsFiltrees(fluxRooms)); } catch (e) { /* interface pas prête */ } }
@@ -410,6 +411,21 @@
 
   // Parties sauvegardées chez l'hôte (plusieurs), gardées 14 jours : on peut les reprendre le lendemain.
   const SAVES_KEY = 'mt.hostsaves', KEEP = 14 * 864e5;
+  // Salles supprimées (vues passer en « fermée ») : cet appareil ne doit plus jamais repousser sa
+  // copie locale au serveur, sinon la salle supprimée revient à la première actualisation.
+  const CLOSED_KEY = 'mt.fermees', CLOSED_KEEP = 30 * 864e5;
+  function fermees() {
+    try { const x = JSON.parse(localStorage.getItem(CLOSED_KEY) || '{}'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; }
+  }
+  function noterFermee(code) {
+    const c = String(code || '').toUpperCase(); if (!c) return;
+    try {
+      const x = fermees(); x[c] = Date.now();
+      const garde = {};
+      for (const [k, t] of Object.entries(x)) if (Date.now() - t < CLOSED_KEEP) garde[k] = t;
+      localStorage.setItem(CLOSED_KEY, JSON.stringify(garde));
+    } catch (e) { /* stockage plein : le nettoyage local suffit */ }
+  }
   function readSaves() {
     let all = {};
     try { all = JSON.parse(localStorage.getItem(SAVES_KEY)) || {}; } catch (e) { all = {}; }
@@ -463,7 +479,7 @@
   }
   function savedHost(code) { const all = savedGames(); return code ? all.find((x) => x.code === code) || null : all[0] || null; }
 
-  MT.Net = { host, join, savedHost, savedGames, forgetSave, genCode, listRooms, closeRoom, subscribeRooms };
+  MT.Net = { host, join, savedHost, savedGames, forgetSave, genCode, listRooms, closeRoom, subscribeRooms, fermees };
 
   // Sauvegardes gardées par le serveur (parties jouées depuis un autre ordinateur) : en tâche de fond
   if (MT.Srv && MT.Srv.charger) MT.Srv.charger().catch(() => { /* hors ligne */ });
