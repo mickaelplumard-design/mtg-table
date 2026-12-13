@@ -6,6 +6,10 @@
   const PUBLIC = { battlefield: 1, graveyard: 1, exile: 1, command: 1 };
   const COLORS = ['#A0522D', '#FF8000', '#8B7D6B', '#E8D5A9', '#FFD700', '#9a9a5f', '#00C8B4', '#7DD3FC',
     '#5f8fb0', '#2F6BFF', '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#E5484D'];
+  // Couleur attribuée d'office à un siège qui n'en choisit pas : uniquement des teintes franches.
+  // Les tons neutres du nuancier (taupe, sable, gris-vert) restaient collés au 3e et au 4e joueur,
+  // dont le plateau paraissait alors « de couleur neutre ».
+  const AUTO_COLORS = ['#FF8000', '#2F6BFF', '#E5484D', '#00C8B4', '#B39DFF', '#FFD700'];
 
   const rnd = (n) => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
   function shuffleArr(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -40,7 +44,7 @@
     s.order.push(pid);
     s.players[pid] = {
       id: pid, name: name || 'Joueur',
-      color: (color && /^#[0-9a-f]{6}$/i.test(String(color))) ? String(color) : COLORS[(s.order.length - 1) % COLORS.length],
+      color: (color && /^#[0-9a-f]{6}$/i.test(String(color))) ? String(color) : AUTO_COLORS[(s.order.length - 1) % AUTO_COLORS.length],
       life: s.startLife, poison: 0, cmdDmg: {}, deck: null, zones: emptyZones(),
       peek: [], searching: false, handRevealed: false, online: true, mulls: 0,
     };

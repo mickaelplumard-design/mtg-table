@@ -919,11 +919,13 @@
       const code = dr.dataset.rdelroom;
       if (dr.dataset.arm && Date.now() - Number(dr.dataset.arm) < 5000) {
         armes.delete(code);
-        MT.Net.closeRoom(code); // on l'annonce fermée pour tout le monde
+        // Effacement réel : la sauvegarde part du serveur, sinon n'importe quel appareil pouvait
+        // relancer la partie en la reprenant (forgetSave annonce aussi la fermeture à tout le monde).
+        MT.Net.forgetSave(code);
         const r0 = (lastRooms || []).find((x) => String(x.code || '').toUpperCase() === String(code).toUpperCase());
         const gone = LS.get('mt.gone', {});
         gone[code] = { at: Date.now(), sig: r0 ? roomSig(r0) : '' }; LS.set('mt.gone', gone);
-        toast(`${code} masquée. Dès qu'une partie y démarre, elle réapparaît.`);
+        toast(`${code} supprimée pour tout le monde.`);
         refreshRooms();
       } else {
         armer(dr, code);
@@ -1806,6 +1808,7 @@
   // Bilan d'automatisation d'un deck importé : quelles cartes le moteur ne joue pas entièrement.
   // Les cartes concernées sont signalées dans la feuille Google (tag #CARTES v1) pour récupération.
   let gapReport = null; // dernier bilan d'automatisation affiché (panneau « 🔍 »)
+  let gapBox = null;    // encadré du bilan dans le panneau d'import (un seul à la fois)
   // Quelles cartes du deck le moteur ne joue pas entièrement (une seule fois par nom de carte, terrains exclus)
   function auditDeck(db, cards) {
     const seen = new Set(); let total = 0, ok = 0; const gaps = [];
@@ -1827,12 +1830,19 @@
     const total = r0.total, ok = r0.ok, gaps = r0.gaps;
     if (!total) return;
     gapReport = { name: deck && deck.name, total, ok, gaps };
+    // Un seul encadré à la fois : deux imports d'affilée empilaient deux rapports l'un sur l'autre.
+    if (gapBox && gapBox.parentNode) gapBox.remove();
     const box = document.createElement('div');
-    box.className = 'status ' + (gaps.length ? 'warn' : 'ok');
+    box.className = 'gapbox ' + (gaps.length ? 'warn' : 'ok');
     box.innerHTML = `<b>Automatisation : ${ok}/${total} cartes jouées entièrement.</b>` + (gaps.length
-      ? `<br>${gaps.length} carte(s) demanderont ton arbitrage à la main :<br>• ` + gaps.slice(0, 12).map((g) => esc(g.n) + ' — <i>' + esc(g.w) + '</i>').join('<br>• ') + (gaps.length > 12 ? `<br>… et ${gaps.length - 12} autres.` : '')
+      ? `<div class="gapnote">${gaps.length} carte${gaps.length > 1 ? 's' : ''} demanderont ton arbitrage à la main :</div><ul>`
+        + gaps.slice(0, 12).map((g) => `<li><b>${esc(g.n)}</b> — <i>${esc(g.w)}</i></li>`).join('') + '</ul>'
+        + (gaps.length > 12 ? `<div class="gapnote">… et ${gaps.length - 12} autres.</div>` : '')
       : '');
-    st.parentNode.insertBefore(box, st.nextSibling);
+    // Inséré AVANT la ligne d'état, qui est posée en bas du panneau : après elle, le rapport
+    // débordait sous le panneau et se superposait au texte « Deck importé ».
+    st.parentNode.insertBefore(box, st);
+    gapBox = box;
     if (gaps.length) { // la liste complète (le résumé est coupé à 12)
       const b = document.createElement('button'); b.type = 'button'; b.className = 'small ghost';
       b.textContent = `📋 Voir les ${gaps.length} cartes`; b.title = 'Liste complète des cartes à arbitrer à la main';
@@ -2746,7 +2756,7 @@
     }).join('') : '';
     const spec = net && net.spectator;
     const handInfo = `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
-    return `<span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${(p.ring || 0) > 0 ? `<span class="chip ringchip" data-ring="${pid}" title="L’Anneau te tente — niveau ${p.ring} sur 4 (clic : voir l’emblème)">💍<b>${p.ring}</b>/4</span>` : ''}${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}${active ? '<span class="chip" style="color:var(--accent)">son tour</span>' : ''}${V.prio && V.prio.pid === pid ? '<span class="chip prio">priorité</span>' : ''}
+    return `<span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${(p.ring || 0) > 0 ? `<span class="chip ringchip" data-ring="${pid}" title="L’Anneau te tente — niveau ${p.ring} sur 4 (clic : voir l’emblème)">💍<b>${p.ring}</b>/4</span>` : ''}${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}${active ? '<span class="chip turnchip" title="C’est à son tour de jouer">son tour</span>' : ''}${V.prio && V.prio.pid === pid ? '<span class="chip prio" title="Il a la priorité : il peut répondre au sort ou à la capacité en cours">priorité</span>' : ''}
         <span class="life" title="Points de vie (modifier : le ＋ de la bulle)"><b>${p.life}</b></span>
         <span class="hwrap">${playerCtrsHTML(p, pid)}
         ${handInfo}<span class="chip" data-libn="${pid}" title="Bibliothèque${pid === PID ? ' — appui long : liste de mon deck' : ''}">📚 ${z.library.length}</span>${cmd}
@@ -4528,6 +4538,9 @@
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     if (zoomEl.hidden || !zoomFor || (e.target.closest && e.target.closest('input, textarea, select'))) return;
     if (zoomFor.dataset.art != null) return;
+    // Ni sur une pastille de deck (les flèches changeaient l'illustration du commandant d'un AUTRE
+    // deck que celui qu'on venait d'ouvrir), ni pendant qu'une fenêtre est ouverte.
+    if (modal || zoomFor.dataset.deck != null || zoomFor.dataset.pdeck != null) return;
     e.preventDefault(); e.stopPropagation();
     cycleArt(e.key === 'ArrowRight' ? 1 : -1);
   }, true);
@@ -5510,7 +5523,9 @@
       if (q) {
         q.oninput = () => { modal.q = q.value; fill(); };
         box.querySelector('.lib-bar').onclick = (e) => { const t = e.target.closest('[data-lty]'); if (!t) return; modal.ty = t.dataset.lty; box.querySelectorAll('[data-lty]').forEach((x) => { x.classList.toggle('primary', x === t); x.classList.toggle('ghost', x !== t); }); fill(); };
-        if (hadFocus || first) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+        // Pas de focus d'office : en mode spectateur, ouvrir une main posait le curseur dans la
+        // recherche (le clavier s'ouvrait et l'iPhone zoomait). On ne rend le focus qu'à qui l'avait.
+        if (hadFocus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
       }
     } else if (modal.type === 'myDeck') {
       const p = me(); const dk0 = p && p.deck; const libDk = dk0 && dk0.id && MT.Lib.get(dk0.id);

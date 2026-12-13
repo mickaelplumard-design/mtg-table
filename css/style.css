@@ -276,31 +276,52 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 #sideOpen[hidden] { display: none; }
 #gamebody.side-off #side { display: none; }
 
+/* Espacement unique de la table : 6 px entre les bulles, entre un plateau et le bandeau, entre deux plateaux.
+   Toutes les règles qui suivent passent par --g pour qu'il n'y ait qu'un seul chiffre à changer. */
+#game { --g: 6px; }
+
 /* Plateau d'un joueur : une « bulle » rectangulaire aux coins arrondis, teintée de la couleur du joueur */
 .board { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative;
-  margin: 6px 8px; border-radius: 6px; border: 1.5px solid color-mix(in srgb, var(--pc) 45%, transparent);
-  background: var(--panelf); background: color-mix(in srgb, var(--pc) 11%, var(--panelf));
+  margin: var(--g, 6px); border-radius: 6px; border: 1.5px solid color-mix(in srgb, var(--pc) 45%, transparent);
+  background: var(--panelf); background: color-mix(in srgb, var(--pc) 16%, var(--panelf));
   box-shadow: inset 0 1px 0 #ffffff10, 0 3px 14px #0007; }
-.board.active { box-shadow: 0 0 0 1px var(--accent), 0 3px 14px #0007; }
-/* Liseré du tour en cours : c'est la bordure elle-même qui prend la couleur (avant, un anneau intérieur
-   donnait l'impression d'un cadre décalé vers l'intérieur). Les cartes ne peuvent pas la recouvrir :
-   le contenu du plateau est dans `.bfin` en retrait de 2 px. */
-.board.active { border-color: var(--accent); }
+.board.active { box-shadow: 0 0 0 1px color-mix(in srgb, var(--pc) 60%, transparent), 0 3px 14px #0007; }
+/* Liseré du tour en cours : c'est la bordure elle-même qui prend la couleur DU JOUEUR (avant, un anneau
+   intérieur donnait l'impression d'un cadre décalé ; l'accent doré ne distinguait pas les sièges).
+   Les cartes ne peuvent pas la recouvrir : le contenu du plateau est dans `.bfin` en retrait de 2 px. */
+.board.active { border-color: color-mix(in srgb, var(--pc) 85%, #fff); }
 
 /* Bandeau des joueurs : une bulle allongée qui couvre toute la largeur des plateaux */
-#hud { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 6px 8px 0; padding: 0; border-radius: 6px; flex: none;
+#hud { display: flex; flex-wrap: wrap; gap: var(--g, 6px); margin: var(--g, 6px) var(--g, 6px) 0; padding: 0; border-radius: 6px; flex: none;
   background: transparent; border: 0; box-shadow: none; }
 #hud[hidden] { display: none; }
 /* Chaque moitié du bandeau prend la couleur de SON plateau (même teinte, même arrondi) */
 /* 4 joueurs : chaque bulle garde une largeur lisible, le bandeau passe à deux lignes quand il le faut */
 @media (max-width: 1199px) { #hud .hudP { flex: 1 1 calc(50% - 4px); max-width: calc(50% - 4px); } }
-#hud .hudP { flex: 1 1 190px; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow: hidden;
+#hud .hudP { flex: 1 1 190px; min-width: 0; display: flex; align-items: center; gap: var(--g, 6px); flex-wrap: nowrap; overflow: hidden;
   padding: 3px 10px; border-radius: 6px; font-size: 13px; /* même arrondi que les autres bulles */
-  background: color-mix(in srgb, var(--pc) 11%, var(--panelf));
-  border: 1.5px solid color-mix(in srgb, var(--pc) 55%, transparent); }
-/* Pendant SON tour : même liseré jaune épais que le cadre du plateau */
-#hud .hudP.act { border-color: var(--accent); } /* le liseré est la bordure elle-même, comme le plateau */
-#hud .hudP.mine { background: color-mix(in srgb, var(--pc) 16%, var(--panelf)); }
+  background: color-mix(in srgb, var(--pc) 16%, var(--panelf));
+  border: 1.5px solid color-mix(in srgb, var(--pc) 62%, transparent); }
+/* Pendant SON tour : liseré et teinte de SA couleur (l'accent était le même doré pour tout le monde) */
+#hud .hudP.act { border-color: color-mix(in srgb, var(--pc) 85%, #fff);
+  background: color-mix(in srgb, var(--pc) 20%, var(--panelf));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pc) 40%, transparent); }
+/* Bulle « son tour » : teintée de la couleur du joueur, lisible même sur un ton sombre */
+#hud .chip.turnchip { color: #fff; font-weight: 700; border-color: color-mix(in srgb, var(--pc) 85%, #fff);
+  background: color-mix(in srgb, var(--pc) 55%, #000); }
+/* Bulle « priorité » : anneau de pointillés qui tourne autour de la bulle (elle garde son texte) */
+#hud .chip.prio { position: relative; color: var(--pc); font-weight: 600; border-color: transparent;
+  background: color-mix(in srgb, var(--pc) 16%, transparent); }
+#hud .chip.prio::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px;
+  background: repeating-conic-gradient(from var(--pa, 0deg), var(--pc) 0deg 14deg, transparent 14deg 28deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: prio-turn 7s linear infinite; pointer-events: none; }
+@property --pa { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+@keyframes prio-turn { to { --pa: 360deg; } }
+@media (prefers-reduced-motion: reduce) { #hud .chip.prio::before { animation: none; } }
+#hud .hudP.mine { background: color-mix(in srgb, var(--pc) 20%, var(--panelf)); }
 /* Deux joueurs sur un écran : la bulle de l'autre siège est une commande (changer de vue) */
 #hud .hudP.canview { cursor: pointer; }
 #hud .hudP.canview:hover { background: color-mix(in srgb, var(--pc) 22%, var(--panelf)); }
@@ -310,7 +331,7 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 #hud .pname { font-weight: 700; color: var(--pc); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Le bandeau tient toujours sur UNE ligne : nom, état et PV fixes, le reste (marqueurs poison/énergie,
    emblèmes, main, bibliothèque, blessures de commandant, monarque, donjon, réserve) défile à l'horizontale. */
-#hud .hwrap { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden;
+#hud .hwrap { display: flex; align-items: center; gap: var(--g, 6px); flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden;
   scrollbar-width: none; -ms-overflow-style: none; touch-action: pan-x; }
 #hud .hwrap::-webkit-scrollbar { display: none; }
 #hud .hwrap > * { flex: 0 0 auto; }
@@ -545,7 +566,7 @@ html.touch #handBar .tools.specview { grid-template-columns: auto; }
 /* Téléphone : moins de marge perdue autour de la main (les boutons Dé / Pièce ont disparu), le plateau
    récupère cette hauteur et descend jusqu'aux cartes de la main. */
 html.touch #handBar { min-height: calc(var(--cw) * 1.396 + 10px); padding-bottom: 4px; }
-html.touch #gamebody .board { margin: 3px 6px; }
+html.touch #gamebody .board { margin: var(--g, 6px); }
 #handBar .tools button:last-child { grid-column: span 2; }
 #handCards .costbadge { position: absolute; top: 2px; right: 2px; left: auto; display: flex; gap: 1px; background: rgba(0,0,0,.72);
   border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 1px 5px; font-size: 12px; z-index: 4; }
@@ -875,6 +896,17 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #importPanel textarea, #importPanel input { width: 100%; }
 #importPanel textarea { resize: vertical; font-family: inherit; }
 #importPanel .status { margin: 0; }
+/* Bilan d'automatisation de l'import : un encadré lisible, qui défile, qui ne déborde plus du panneau */
+#importPanel .gapbox { flex: 0 0 auto; max-height: 34vh; overflow-y: auto; margin: 0; padding: 7px 9px; border-radius: 6px;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent); background: #0005;
+  font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+#importPanel .gapbox.warn { color: var(--accent); }
+#importPanel .gapbox.ok { color: var(--ok); }
+#importPanel .gapbox .gapnote { margin: 4px 0 0; }
+#importPanel .gapbox ul { margin: 3px 0 0; padding-left: 15px; }
+#importPanel .gapbox li { margin: 0 0 3px; color: var(--txt); }
+#importPanel .gapbox li b { color: inherit; }
+#importPanel .gapbox li i { color: var(--muted); }
 #roomMe { position: absolute; left: 50%; transform: translateX(-50%); font-size: 13px; color: var(--accent); font-weight: 600; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
 #roomMe:empty { display: none; }
 #noRoom .home-tabs button:focus { outline: none; }
