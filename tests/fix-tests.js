@@ -11568,5 +11568,52 @@ t('Noxious Gearhulk : refuser le « you may » ne détruit rien', () => {
   return s.players.A.life === life0 ? true : 'vie gagnée malgré le refus (' + (s.players.A.life - life0) + ')';
 });
 
+// Cunning Rhetoric : « Whenever an opponent attacks you and/or one or more planeswalkers you control, exile the top
+// card of that player's library. You may play that card for as long as it remains exiled, and you may spend mana as
+// though it were mana of any color to cast it. » Le script Forge décrit tout (AttackersDeclared + AttackedTarget,
+// Defined$ TriggeredAttackingPlayer, Effect StaticAbilities MayPlay/MayPlayIgnoreColor) : deux pièces manquaient.
+t('Cunning Rhetoric : attaque adverse → carte du dessus de SA bibliothèque exilée et jouable avec du mana de toute couleur', () => {
+  const s = H.game3(db);
+  s.turn = { pid: 'B', n: 70, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+  H.add(s, 'A', k('Cunning Rhetoric'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false;
+  const top = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const after = H.add(s, 'B', k('Island'), 'library');
+  s.players.B.zones.library = [top, after];
+  const i1 = H.add(s, 'A', k('Island'), 'battlefield'), i2 = H.add(s, 'A', k('Island'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'B', { type: 'attack', id: bear, def: 'A' });
+  H.act(s, 'B', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (H.zone(s, top) !== 'exile') return 'la carte du dessus de la bibliothèque de B est en ' + H.zone(s, top) + ' (exil attendu)';
+  if (H.zone(s, after) !== 'library') return 'une autre carte que celle du dessus a été exilée';
+  const mp = s.cards[top].mayPlay;
+  if (!mp || mp.pid !== 'A') return 'permission de jouer absente pour A (' + JSON.stringify(mp) + ')';
+  if (!mp.anyMana) return '« mana de n’importe quelle couleur » non accordé (' + JSON.stringify(mp) + ')';
+  // Grizzly Bears coûte {1}{G} : avec deux îles seulement, seul l’assouplissement des pips en {1} rend le sort payable.
+  H.act(s, 'A', { type: 'tapMana', id: i1 }); H.act(s, 'A', { type: 'tapMana', id: i2 });
+  const ck = MT.Rules.castCheck(s, 'A', top, { force: true });
+  if (!ck.ok) return 'la carte exilée n’est pas lançable avec deux îles : ' + ck.why;
+  const cov = MT.Rules.coverage(db, k('Cunning Rhetoric'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne encore à faire à la main : ' + JSON.stringify(gaps) : true;
+});
+
+// … et un adversaire qui attaque un AUTRE joueur ne déclenche rien (AttackedTarget$ You,Planeswalker.YouCtrl).
+t('Cunning Rhetoric : une attaque contre un autre joueur ne déclenche rien', () => {
+  const s = H.game3(db);
+  s.turn = { pid: 'B', n: 71, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+  H.add(s, 'A', k('Cunning Rhetoric'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false;
+  const top = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  s.players.B.zones.library = [top, H.add(s, 'B', k('Island'), 'library')];
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'B', { type: 'attack', id: bear, def: 'C' });
+  H.act(s, 'B', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (H.zone(s, top) !== 'library') return 'la carte a été exilée alors que l’attaque visait C';
+  return s.cards[top].mayPlay ? 'une permission de jouer a été accordée à tort' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
