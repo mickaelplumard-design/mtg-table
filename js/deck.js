@@ -271,7 +271,11 @@
     }
     // Whtz, the Bibliophile : « aucune taille maximale de deck » avec lui en commandant
     const sansMax = cards.some((c) => c.cmd && /no maximum deck size|aucune taille maximale/i.test(String((db[c.key] || {}).text || '')));
-    if (sansMax) { if (count < 100) errors.push(`${count} cartes : il en faut au moins 100 (commandant${cmdN > 1 ? 's' : ''} compris).`); }
+    if (sansMax) {
+      // Whtz : pas de taille « officielle », mais on plafonne à 200 cartes
+      if (count < 100) errors.push(`${count} cartes : il en faut au moins 100 (commandant${cmdN > 1 ? 's' : ''} compris).`);
+      else if (count > 200) errors.push(`${count} cartes : 200 maximum pour un deck de Whtz.`);
+    }
     else if (count !== 100) errors.push(`${count} cartes au lieu de 100 (commandant${cmdN > 1 ? 's' : ''} compris).`);
     const tot = {};
     for (const c of cards) tot[c.key] = (tot[c.key] || 0) + c.n;

@@ -1554,7 +1554,10 @@
               // Whtz, the Bibliophile : pas de maximum, il faut seulement au moins 100
               const dkS = p.deck.id ? MT.Lib.get(p.deck.id) : null;
               const sansMax = !!(dkS && (dkS.cards || []).some((c) => c.cmd && /no maximum deck size|aucune taille maximale/i.test(String(((dkS.db || {})[c.key] || {}).text || ''))));
-              if (sansMax) { if (p.deck.count < 100) warnL.push(`${p.name} : ${p.deck.count} cartes (au moins 100).`); }
+              if (sansMax) {
+                if (p.deck.count < 100) warnL.push(`${p.name} : ${p.deck.count} cartes (au moins 100).`);
+                else if (p.deck.count > 200) warnL.push(`${p.name} : ${p.deck.count} cartes (200 maximum).`);
+              }
               else warnL.push(`${p.name} : ${p.deck.count} cartes au lieu de 100.`);
             }
             else if (!cmdMode && p.deck.count < 60) warnL.push(`${p.name} : seulement ${p.deck.count} cartes (60 minimum).`);
@@ -1835,7 +1838,7 @@
       }
       // 100 pile, ou davantage : seul Whtz, the Bibliophile (« aucune taille maximale de deck »)
       // autorise plus de 100, et l'import le vérifie ensuite.
-      const ok = total >= 100 && cmd <= 2;
+      const ok = total >= 100 && total <= 200 && cmd <= 2;
       b.textContent = ok ? 'Valider' : '🚫';
       b.dataset.title = ok ? 'Importer ce deck' : `${total} cartes : il en faut 100 (99 + 1 commandant, ou 98 + 2)`;
       b.classList.toggle('interdit', !ok); b.classList.toggle('primary', ok);
