@@ -4224,6 +4224,9 @@
     zoomT = setTimeout(() => {
       if (zoomFor !== card) return;
       zoomEl.innerHTML = html; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom();
+    // Les images arrivent après coup : leur taille réelle n'est connue qu'au chargement. Sans ce
+    // recalcul, la carte restait à l'échelle calculée sur une hauteur nulle (ou démesurée).
+    zoomEl.querySelectorAll('img').forEach((im) => { if (!im.complete) im.addEventListener('load', () => fitTouchZoom(), { once: true }); });
       zoomCopyEl.innerHTML = copyHtml; zoomCopyEl.hidden = !copyHtml; if (copyHtml) placeZoomCopy();
     }, 250);
   }
@@ -4279,14 +4282,20 @@
     zoomBar.style.left = vv.offsetLeft + vv.width / 2 + 'px'; zoomBar.style.top = vv.offsetTop + vv.height - 10 * s + 'px'; zoomBar.style.bottom = 'auto';
     zoomBar.style.transform = `translate(-50%, -100%) scale(${s})`; zoomBar.style.transformOrigin = '50% 100%';
     if (w) zoomWH = [w, h]; if (!zoomWH) return; [w, h] = zoomWH;
-    const barH = zoomBar.hidden ? 0 : 70 * s;
-    zoomFit = Math.min(1, (vv.width - 16 * s) / Math.max(1, Math.min(w, 1400)), (vv.height - barH - 16 * s) / Math.max(1, Math.min(h, 2400)));
-    // Une vignette au doigt ne descend jamais sous un demi-écran de carte : une mesure aberrante
-    // (contenu très haut la première fois) la réduisait sinon à quelques dizaines de pixels.
-    zoomFit = Math.max(0.5, zoomFit);
-    zoomEl.style.left = vv.offsetLeft + (vv.width - w) / 2 + 'px';
-    zoomEl.style.top = vv.offsetTop + (vv.height - barH - h) / 2 + 'px';
-    zoomEl.style.scale = zoomFit * zoomPinch;
+    if (!w || !h) return;
+    // La carte entière doit tenir dans l'écran : on ajuste sur la largeur ET sur la hauteur disponibles
+    // (la barre de boutons occupe le bas). Une échelle minimale de 0,5 laissait une carte de 2 400 px
+    // déborder au-dessus de l'écran sur une fenêtre basse (paysage) : elle était coupée en haut.
+    const barH = zoomBar.hidden ? 0 : ((zoomBar.offsetHeight || 56) + 10) * s;
+    const fitW = (vv.width - 16 * s) / Math.max(1, Math.min(w, 1400));
+    const fitH = (vv.height - barH - 16 * s) / Math.max(1, Math.min(h, 2400));
+    zoomFit = Math.max(0.2, Math.min(1, fitW, fitH));
+    const sc = zoomFit * zoomPinch, sw = w * sc, sh = h * sc;
+    // Centrage sur la taille réellement affichée, puis garde-fou : jamais au-dessus du bord haut
+    const vl = Math.max(4, (vv.width - sw) / 2), vt = Math.max(4, (vv.height - barH - sh) / 2);
+    zoomEl.style.left = vv.offsetLeft + vl - (w - sw) / 2 + 'px';
+    zoomEl.style.top = vv.offsetTop + barH / 2 + vt - (h - sh) / 2 + 'px';
+    zoomEl.style.scale = sc;
   }
   // Au doigt, l'aperçu est toujours ajusté à l'écran d'après son contenu du moment. Sans ce
   // recalcul, une échelle laissée par un aperçu précédent (pincement, deux faces) restait
