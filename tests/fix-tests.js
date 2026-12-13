@@ -10837,5 +10837,47 @@ t('Uthros Research Craft : reconnue par la couverture', () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 615. Sandstone Oracle : « When this creature enters, choose an opponent. If that player has more cards in hand
+// than you, draw cards equal to the difference. » — ChoosePlayer + `Count$ValidHand Card.ChosenCtrl/Minus.Y`
+t('Sandstone Oracle : choisit un adversaire et pioche la différence de cartes en main', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Island'), 'library'); // de quoi piocher
+  for (let i = 0; i < 4; i++) H.add(s, 'B', k('Grizzly Bears'), 'hand'); // 4 en main + la carte piochée au tour
+  const o = H.add(s, 'A', k('Sandstone Oracle'), 'hand');
+  H.pickValue = 'B';
+  H.act(s, 'A', { type: 'cast', id: o, free: true });
+  H.resolve(s);
+  H.pickValue = null;
+  if (H.zone(s, o) !== 'battlefield') return 'la carte n’est pas arrivée en jeu (' + H.zone(s, o) + ')';
+  if (s.cards[o].chosenPlayer !== 'B') return 'adversaire choisi : ' + s.cards[o].chosenPlayer + ' (B attendu)';
+  // B a 4 cartes, A en a 0 après avoir lancé la carte → A pioche 4
+  if (s.players.A.zones.hand.length !== 4) return 'main de A : ' + s.players.A.zones.hand.length + ' (4 attendu)';
+  return s.players.A.zones.library.length === 1 ? true : 'bibliothèque de A : ' + s.players.A.zones.library.length + ' (1 attendue : 5 - 4 piochées)';
+});
+
+// 616. Sandstone Oracle : l'adversaire choisi a MOINS de cartes que vous → aucune pioche (et surtout pas de pioche
+// négative, qui prendrait « tout sauf la dernière »)
+t('Sandstone Oracle : adversaire avec moins de cartes → aucune pioche', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Island'), 'library');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Grizzly Bears'), 'hand'); // A garde 3 cartes en main
+  const o = H.add(s, 'A', k('Sandstone Oracle'), 'hand');
+  H.pickValue = 'B';
+  H.act(s, 'A', { type: 'cast', id: o, free: true });
+  H.resolve(s);
+  H.pickValue = null;
+  if (H.zone(s, o) !== 'battlefield') return 'la carte n’est pas arrivée en jeu (' + H.zone(s, o) + ')';
+  if (s.players.B.zones.hand.length !== 0) return 'B a pioché sans raison';
+  if (s.players.A.zones.hand.length !== 3) return 'main de A : ' + s.players.A.zones.hand.length + ' (3 attendu : aucune pioche)';
+  return s.players.A.zones.library.length === 3 ? true : 'bibliothèque de A : ' + s.players.A.zones.library.length + ' (3 attendue, intacte)';
+});
+
+// 617. Sandstone Oracle : reconnue par la couverture
+t('Sandstone Oracle : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Sandstone Oracle'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
