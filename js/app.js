@@ -2964,7 +2964,7 @@
       <div class="bbody">
         <div class="bf" data-zone="battlefield" data-pid="${pid}"><div class="bfin"${lay && lay.cw ? ` style="--cw:${lay.cw}px"` : ''}>${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div></div>
         <div class="zcol"${mine ? ' id="myZcol"' : ''}>
-          ${(mine || (net && net.spectator && specSeat === pid)) ? `<button class="zmin" data-top="zcolMin" title="Réduire / afficher les piles de cartes">${LS.get('mt.zcolMin', false) ? '▸ Piles' : '◂ Réduire'}</button>` : ''}
+          ${(mine || (net && net.spectator && specSeat === pid)) ? `<button class="zmin" data-top="zcolMin" title="${LS.get('mt.zcolMin', false) ? 'Afficher les piles de cartes' : 'Replier les piles de cartes'}">${LS.get('mt.zcolMin', false) ? '‹' : '›'}</button>` : ''}
           <div class="pile" data-zone="library" data-pid="${pid}" title="Bibliothèque${mine ? ' : clic pour piocher, clic droit pour plus' : ''}">${top('library')}<span class="lbl">📚 ${z.library.length}</span></div>
           <div class="pile" data-zone="graveyard" data-pid="${pid}" title="Cimetière : clic pour voir">${top('graveyard')}<span class="lbl">🪦 ${z.graveyard.length}</span></div>
           <div class="pile" data-zone="exile" data-pid="${pid}" title="Exil : clic pour voir">${top('exile')}<span class="lbl">🌀 ${z.exile.length}</span></div>
@@ -4311,7 +4311,12 @@
   // Construit l'aperçu d'une illustration. Appelée par le survol (ordinateur) et directement par
   // l'appui long (téléphone) : au doigt on ne dépend plus d'un survol simulé, que le navigateur
   // bloquait ou retardait — l'aperçu restait alors absent, ou à la taille du curseur.
+  // Instant du dernier toucher qui a FAIT quelque chose (jouer une carte, ouvrir une zone…) : pendant
+  // la seconde qui suit, aucun aperçu ne s'ouvre — iOS simule un survol sur la carte qui vient d'être
+  // posée au plateau, et l'illustration s'affichait en grand juste après le lancer.
+  let dernierActeTactile = 0;
   function ouvrirApercu(cible, mx, my) {
+    if (Date.now() - dernierActeTactile < 900) return;
     const e = { clientX: mx, clientY: my, target: cible };
     const card = cible && cible.closest ? cible.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]') : null;
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
@@ -4574,6 +4579,7 @@
       }
     }
     else clickCard(id, from, { clientX: e.clientX, clientY: e.clientY });
+    dernierActeTactile = Date.now();
     return true;
   }
   zoomBar.addEventListener('click', (e) => {
@@ -5380,10 +5386,10 @@
     const isLand = d && /\bLand\b/.test(d.type || '');
     const castItem = (label, extra) => ({ label, fn: () => tryCast(id, extra) });
     const artItem = c.owner === PID && !c.hidden && d && !/^tok:/.test(c.key) ? { label: '🎨 Changer l’illustration…', fn: () => openArts(c.key) } : null;
-    if (!direct && artItem && loc.zone !== 'battlefield') items.push(artItem);
+    if (artItem && loc.zone !== 'battlefield') items.push(artItem);
     if (loc.zone === 'battlefield') {
       // Les capacités se jouent au clic gauche ; le clic droit ne garde que l'illustration et les corrections.
-      if (!direct && mine && artItem) items.push(artItem);
+      if (mine && artItem) items.push(artItem);
       const man = [];
       if (mine) {
         { const mm = c.faceDown && d && /^(Morph|Megamorph|Disguise) ((?:\{[^}]+\})+)/m.exec(d.text || ''); if (mm) items.push({ label: `🎭 Retourner face visible (${mm[1]} ${mm[2]})`, fn: () => act({ type: 'special', id, kind: 'unmorph' }) }); }
@@ -5561,7 +5567,8 @@
     const card = e.target.closest('.card[data-id]');
     const zoneEl = e.target.closest('[data-zone]');
     if (card && !(zoneEl && zoneEl.dataset.zone === 'library' && !card.closest('#modal'))) {
-      const items = cardMenu(card.dataset.id, !!window.__corrDirect); if (items) showMenu(e.clientX, e.clientY, items); window.__corrDirect = false; return;
+      // Clic droit : la liste des corrections tout de suite (plus de menu intermédiaire « ✋ Correction manuelle… »).
+      const items = cardMenu(card.dataset.id, true); if (items) showMenu(e.clientX, e.clientY, items); window.__corrDirect = false; return;
     }
     if (zoneEl && zoneEl.dataset.zone === 'library' && zoneEl.dataset.pid === PID) { showMenu(e.clientX, e.clientY, libraryMenu()); return; }
     if (zoneEl && (zoneEl.dataset.zone === 'graveyard' || zoneEl.dataset.zone === 'exile')) { openModal({ type: 'zone', pid: zoneEl.dataset.pid, zone: zoneEl.dataset.zone }); return; }
