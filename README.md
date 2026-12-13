@@ -18,11 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 771 cartes automatisées sur 34 480** (83,4 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 793 cartes automatisées sur 34 480** (83,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 990 cartes automatisées sur 11 368** soit **87,9 %**, et **96,3 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 371 cartes bloquées, 7 sans fiche.
+  **9 996 cartes automatisées sur 11 368** soit **88,0 %**, et **96,3 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 365 cartes bloquées, 7 sans fiche.
+- **Jaxis, the Troublemaker** : « {R}, {T}, défaussez-vous d'une carte : créez un jeton qui est une copie d'une autre
+  créature ciblée que vous contrôlez ; il acquiert la célérité et « quand cette créature meurt, piochez une carte » ;
+  sacrifiez-le au début de la prochaine étape de fin » — trois manques levés. Le paramètre Forge `Triggers$` d'un
+  `Animate` (déclencheur accordé à la carte désignée, ici le jeton) est lu et porté par la carte (`fgTrig`), retiré au
+  nettoyage s'il n'est pas permanent ; `AtEOT$ Sacrifice` d'un `CopyPermanent` programme le sacrifice de fin de tour ;
+  le coût **« Défaussez-vous d'une carte »** est enfin payé (question « quelle carte défausser ? », refus si la main est
+  vide) au lieu d'être ignoré ; et **blitz** est proposé comme coût alternatif (célérité, « quand elle meurt, piochez
+  une carte », sacrifiée à la fin du tour).
 - **Odric, Master Tactician** : « à chaque fois qu'Odric et au moins trois autres créatures attaquent, tu choisis
   quelles créatures bloquent ce combat et comment » — le défenseur ne déclare plus ses bloqueurs : le déclarant
   devient l'attaquant (`combat.chooser`, puis `combat.decl` / `pending`). Les actions `block` et `confirmBlock`
