@@ -976,6 +976,8 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 
 /* Bibliothèque : vignette ronde du commandant (remplace l'ancien liseré pleine largeur) */
 .deck-list li { position: relative; }
+/* Deck partenaires : une vignette par commandant, juste à côté (même taille, même bordure) */
+.deck-list li .dcmds { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
 .deck-list li .dcmd { flex: 0 0 36px; width: 36px; height: 36px; padding: 0; border-radius: 50%; overflow: hidden;
   border: 1px solid #ffffff24; background: #0007; display: grid; place-items: center; cursor: zoom-in; }
 .deck-list li .dcmd img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transform: scale(1.32); display: block; }
@@ -1165,6 +1167,8 @@ html.touch #modal input, html.touch #modal textarea, html.touch #modal select { 
 
 /* Pastille ronde du commandant dans la liste des joueurs */
 #playerList .pdeck { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+/* Deck partenaires : les deux bulles du commandant, côte à côte, même taille et même bordure */
+#playerList .pcmds { display: inline-flex; align-items: center; gap: 2px; flex: none; }
 #playerList .pcmd { flex: none; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
   background: #0003; border: 1px solid #ffffff26; cursor: zoom-in; }
 #playerList .pcmd.none { cursor: default; font-size: 12px; }

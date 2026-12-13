@@ -1507,13 +1507,19 @@
         ${p.deck ? (() => {
           const lib = p.deck.id ? MT.Lib.get(p.deck.id) : null;
           const cards = (lib && lib.cards && lib.cards.length ? lib.cards : (p.deck.cards || []));
-          // Le repère « cmd » peut manquer (deck ancien, état repris) : on retombe sur « deck.cmds »
-          const ce = cards.find((x) => x && x.cmd) || (((p.deck.cmds || [])[0]) || null);
-          const ck = (ce && ce.key) || '';
-          const cc = ck ? (DB[ck] || (V.db || {})[ck] || (lib && lib.db && lib.db[ck]) || {}) : {};
-          // Illustration choisie par le joueur (état de la partie) prioritaire sur celle de la base
-          const art = (ck && ((p.arts || {})[ck] || {}).img) || (ck && (artCloud(ck) || {}).img) || cc.img || '';
-          return `<span class="pdeck"><span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" data-cmdkey="${esc((p.deck.cmds && p.deck.cmds[0] && p.deck.cmds[0].key) || '')}" title="${esc(p.deck.name)}${p.deck.author ? ` par ${esc(pubN(p.deck.author))}` : ''}">${art ? `<img src="${esc(art)}" alt="" loading="lazy" draggable="false">` : '🃏'}</span>
+          // Le repère « cmd » peut manquer (deck ancien, état repris) : on retombe sur « deck.cmds ».
+          // Deck partenaires : une bulle par commandant, la deuxième juste à côté de la première.
+          let ceL = cards.filter((x) => x && x.cmd);
+          if (!ceL.length) ceL = (p.deck.cmds || []).slice(0, 2);
+          const dot = (ce) => {
+            const ck = (ce && ce.key) || '';
+            const cc = ck ? (DB[ck] || (V.db || {})[ck] || (lib && lib.db && lib.db[ck]) || {}) : {};
+            // Illustration choisie par le joueur (état de la partie) prioritaire sur celle de la base
+            const art = (ck && ((p.arts || {})[ck] || {}).img) || (ck && (artCloud(ck) || {}).img) || cc.img || '';
+            const nom = cc.nameFr || cc.name || '';
+            return `<span class="pcmd${art ? '' : ' none'}" data-pdeck="${esc(pid)}" data-cmdkey="${esc(ck)}" title="${esc(p.deck.name)}${p.deck.author ? ` par ${esc(pubN(p.deck.author))}` : ''}${nom ? ` — ${esc(nom)}` : ''}">${art ? `<img src="${esc(art)}" alt="" loading="lazy" draggable="false">` : '🃏'}</span>`;
+          };
+          return `<span class="pdeck"><span class="pcmds">${ceL.length ? ceL.map(dot).join('') : dot(null)}</span>
             <span class="pinfo muted">${V.cmdMode && !p.deck.cmdN ? '<span class="warn">⚠ pas de commandant</span>' : ''}</span></span>`;
         })() : '<span class="muted">pas encore de deck</span>'}
         ${pid === extraSeat ? '<button class="small ghost del" data-solo-del title="Retirer ce 2ᵉ joueur">−</button>' : ''}
@@ -1683,12 +1689,16 @@
       const mine = Lib.canEdit(d, myName);
       const cmds = d.cards.filter((e) => e.cmd).map((e) => (d.db[e.key] || {}).nameFr || (d.db[e.key] || {}).name).filter(Boolean);
       const cmdTxt = cmds.length ? '' : (d.count >= 90 || (V && V.cmdMode) ? ' · <span class="warn">⚠ pas de commandant</span>' : '');
-      const cmdE = (d.cards || []).find((e) => e.cmd);
-      const cmdC = cmdE ? ((d.db || {})[cmdE.key] || {}) : {};
-      const art = ((artCloud(cmdE && cmdE.key) || (LS.get('mt.arts', {}) || {})[cmdE && cmdE.key] || cmdC).img) || '';
-      const cmdName = cmdC.nameFr || cmdC.name || '';
-      const thumb = `<button type="button" class="dcmd${art ? '' : ' none'}${d.id === sel ? ' on' : ''}" data-deck="${esc(d.id)}" data-cmdkey="${esc(cmdE ? cmdE.key : '')}"
-        title="">${art ? `<img src="${esc(art)}" alt="" loading="lazy" draggable="false">` : '🃏'}</button>`;
+      // Partenaires : une vignette par commandant, la deuxième juste à côté (mêmes taille, format, bordure)
+      const cmdLs = (d.cards || []).filter((e) => e && e.cmd);
+      const thumbOf = (cmdE) => {
+        const cmdC = cmdE ? ((d.db || {})[cmdE.key] || {}) : {};
+        const art = ((artCloud(cmdE && cmdE.key) || (LS.get('mt.arts', {}) || {})[cmdE && cmdE.key] || cmdC).img) || '';
+        const nom = cmdC.nameFr || cmdC.name || '';
+        return `<button type="button" class="dcmd${art ? '' : ' none'}${d.id === sel ? ' on' : ''}" data-deck="${esc(d.id)}" data-cmdkey="${esc(cmdE ? cmdE.key : '')}"
+        title="${esc(nom)}">${art ? `<img src="${esc(art)}" alt="" loading="lazy" draggable="false">` : '🃏'}</button>`;
+      };
+      const thumb = `<span class="dcmds">${(cmdLs.length ? cmdLs : [null]).map(thumbOf).join('')}</span>`;
       const pris = inUse[d.id];
       const colPris = pris && pris.length ? (pris[0].c || '') : '';
       return `<li class="${pris ? 'inuse' : ''}${d.id === sel ? ' sel' : ''}" data-deck="${esc(d.id)}"${colPris ? ` style="--used:${esc(colPris)}"` : ''}${pris ? ` title="Joué par ${esc(pris.map((x) => x.n).join(', '))}"` : ''}>
@@ -4538,11 +4548,18 @@
   const touchActs = () => targeting || myChoice() || bottomLeft || attackMode() || blockMode() || selAtk;
   function touchTap(d, e) {
     const zone = d.from && d.from.dataset.zone;
-    if (touchActs() || !['hand', 'battlefield', 'altplay'].includes(zone)) return false;
+    if (touchActs() || !['hand', 'battlefield', 'altplay', 'command'].includes(zone)) return false;
     // Toucher = ce que fait le clic gauche sur ordinateur ; l'agrandissement de la carte reste à l'appui long.
     const id = d.id, from = d.from;
     if (zone === 'hand') tryCast(id);
     else if (zone === 'altplay') playAlt(id);
+    else if (zone === 'command') {
+      // Mon commandant : au doigt, un simple toucher le lance (l'ordinateur, lui, demande un double clic).
+      // Le commandant adverse ouvre la fenêtre de la zone comme avant.
+      const c = V && V.cards[id];
+      if (!c || c.owner !== PID) clickCard(id, from, { clientX: e.clientX, clientY: e.clientY });
+      else { clearTimeout(cmdT); cmdT = null; tryCast(id); }
+    }
     else clickCard(id, from, { clientX: e.clientX, clientY: e.clientY });
     return true;
   }
@@ -4552,6 +4569,7 @@
     if (b.dataset.zm != null) { window.__corrDirect = true; c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: lpX, clientY: lpY })); window.__corrDirect = false; return; }
     const id = c.dataset.id, from = c.closest('[data-zone]'), zone = from && from.dataset.zone;
     if (zone === 'hand') tryCast(id); else if (zone === 'altplay') playAlt(id);
+    else if (zone === 'command' && V.cards[id] && V.cards[id].owner === PID) { clearTimeout(cmdT); cmdT = null; tryCast(id); }
     else clickCard(id, from, { clientX: lpX, clientY: lpY });
   });
   document.addEventListener('pointerdown', (e) => {
