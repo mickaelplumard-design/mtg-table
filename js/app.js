@@ -2902,7 +2902,7 @@
       const isSpec = !!(net && net.spectator);
       let hold = null, longPress = false;
       const stopHold = () => { if (hold) { clearTimeout(hold); hold = null; } };
-      const onCtl = (t) => !!(t && t.closest && t.closest('button, a, input, select, [data-pc], [data-open], [data-cmdc], .ctr, .chip'));
+      const onCtl = (t) => !!(t && t.closest && t.closest('button, a, input, select, [data-pc], [data-open], [data-cmdc], [data-tp], .ctr, .chip'));
       el.addEventListener('pointerdown', (ev) => {
         if (isSpec || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
         if (onCtl(ev.target)) return;
@@ -5963,7 +5963,7 @@
         <li><b>Clic droit</b> sur ton plateau (zone vide) → <b>🧹 Réorganiser mon plateau</b> : créatures en haut, artefacts / enchantements / autres au milieu, terrains alignés en bas.</li>
         <li><b>Clic droit</b> sur la bibliothèque : piocher (effet de carte), mélanger, regarder le dessus, chercher, meuler…</li>
         <li><b>Clic</b> sur le cimetière / l’exil : voir son contenu (aussi chez les adversaires).</li>
-        <li>Marqueurs sur une carte : clic = +1, clic droit = −1. Points de vie : Maj+clic = ±5.</li>
+        <li>Marqueurs sur une carte : clic = +1, clic droit = −1. Points de vie et marqueurs d’un joueur : clic droit (ou appui long) sur son bandeau.</li>
         <li>⚔ Blessures de commandant : clic = +1 (retire aussi 1 PV), clic droit = −1.</li>
         <li>Raccourcis : <b>Espace</b> passer / valider, <b>U</b> dégager tout, <b>T</b> engager la carte survolée, <b>Entrée</b> écrire dans le chat.</li>
         </ul></div>`;
