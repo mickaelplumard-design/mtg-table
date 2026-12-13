@@ -5523,7 +5523,20 @@
 
   // ---------- Fenêtres ----------
   const ZT = { graveyard: 'Cimetière', exile: 'Exil', command: 'Zone de commandement', hand: 'Main' };
-  function openModal(m) { modal = m; $('#modalWrap').hidden = false; renderModal(true); }
+  // iOS garde le zoom de page après le focus d'un champ : toute fenêtre s'ouvrait alors « en zoom »
+  // (la liste de recherche d'un tutor notamment). On remet l'échelle à 1 à chaque ouverture, puis on
+  // rend la main au pincement. Le procédé tient au changement du meta viewport lui-même.
+  function resetPageZoom() {
+    const vm = document.querySelector('meta[name="viewport"]'); if (!vm) return;
+    const base = 'width=device-width, initial-scale=1';
+    vm.setAttribute('content', base + ', maximum-scale=1');
+    setTimeout(() => vm.setAttribute('content', base), 60);
+  }
+  function openModal(m) {
+    modal = m; $('#modalWrap').hidden = false;
+    if (document.documentElement.classList.contains('touch')) resetPageZoom();
+    renderModal(true);
+  }
   function closeModal() {
     // Un rapport ouvert depuis la consultation d'un deck : on revient au deck en fermant
     if (modal && modal.from) { const back = modal.from; modal = null; $('#modal').innerHTML = ''; openModal(back); return; }
