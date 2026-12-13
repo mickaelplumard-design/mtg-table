@@ -18,13 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 973 cartes automatisées sur 34 480** (84 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 974 cartes automatisées sur 34 480** (84 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 078 cartes automatisées sur 11 368** soit **88,7 %**, et **96,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 283 cartes bloquées, 7 sans fiche.
+  **10 079 cartes automatisées sur 11 368** soit **88,7 %**, et **96,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 282 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Ancient Cellarspawn** (8 decks) : « à chaque fois que vous lancez un sort, si le mana dépensé pour le lancer était
+  inférieur à sa valeur de mana, un adversaire ciblé perd autant de points de vie que la différence. » La clause
+  n'était pas lue (le script Forge porte la condition dans `ValidSAonCard$ Spell.ManaSpent LTX`, hors des paramètres
+  acceptés) : l'objet de pile du déclencheur retient maintenant l'identifiant du sort lancé (`castId`), et l'effet lit
+  sa valeur de mana imprimée moins le mana **réellement prélevé** (`c.castSpent`). Testé dans les deux sens : Spellskite
+  {2} lancé pour 1 mana grâce à la remise de la carte → l'adversaire perd 1 PV ; Grizzly Bears payé plein tarif → rien.
 - **Wedding Ring** (9 decks) : « quand cet artefact arrive, s'il a été lancé, un adversaire ciblé crée un jeton qui est
   une copie de lui. À chaque fois qu'un adversaire qui contrôle un artefact nommé Wedding Ring pioche une carte
   pendant son tour, vous piochez une carte. … gagne des points de vie pendant son tour, vous gagnez autant de points
