@@ -18,13 +18,21 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 974 cartes automatisées sur 34 480** (84 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 977 cartes automatisées sur 34 480** (84 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 079 cartes automatisées sur 11 368** soit **88,7 %**, et **96,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 282 cartes bloquées, 7 sans fiche.
+  **10 081 cartes automatisées sur 11 368** soit **88,7 %**, et **96,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 280 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Jin-Gitaxias, Core Augur** (8 decks) : « la taille maximale de main de chaque adversaire est réduite de sept »
+  (+ **Gnat Miser** et **Locust Miser**, « réduite de un », qui suivent le même chemin). La statique Forge
+  `Mode$ Continuous | Affected$ Opponent | RaiseMaxHandSize$ -7` n'était lue par aucune branche, et le texte
+  n'avait pas de motif : `parseRuleMods` reconnaît maintenant la phrase et `ruleMods` applique la valeur en
+  **modificateur additif** sur la taille maximale de main, **borné à 0** et **seulement chez les adversaires**
+  (le contrôleur garde 7). C'est cette valeur que lit la défausse de nettoyage, des deux côtés (moteur et
+  panneau d'interface). Testé dans les deux sens : Jin-Gitaxias chez A, 8 cartes en main chez B → B doit
+  défausser **8** cartes à sa fin de tour ; sans la carte, **1** seule.
 - **Ancient Cellarspawn** (8 decks) : « à chaque fois que vous lancez un sort, si le mana dépensé pour le lancer était
   inférieur à sa valeur de mana, un adversaire ciblé perd autant de points de vie que la différence. » La clause
   n'était pas lue (le script Forge porte la condition dans `ValidSAonCard$ Spell.ManaSpent LTX`, hors des paramètres
