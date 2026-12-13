@@ -11833,5 +11833,54 @@ t("Sephara, Sky's Blade : coût alternatif refusé avec 3 créatures avec le vol
   return h.ok === false && /engager/.test(h.why) ? true : 'le coût alternatif est accepté alors qu’il manque une créature';
 });
 
+// 680. Shifting Woodland : Délire — la terre devient une copie d'une carte de permanent du cimetière
+t('Shifting Woodland : copie d’une carte du cimetière (délire rempli)', () => {
+  const s = H.game(db);
+  const land = H.add(s, 'A', k('Shifting Woodland'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  for (const n of ['Lightning Bolt', 'Wrath of God', 'Sol Ring']) H.add(s, 'A', k(n), 'graveyard'); // 4 types
+  for (const id of H.lands(s, 'A', k('Forest'), 4)) H.act(s, 'A', { type: 'tapMana', id });
+  const chk = MT.Rules.activateCheck(s, 'A', land, 1, {});
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  H.act(s, 'A', { type: 'activate', id: land, idx: 1 });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || !it.needT) return 'la capacité ne demande pas de cible (' + JSON.stringify(it && { needT: it.needT, nT: it.nT }) + ')';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (!cands.some((x) => x.id === bear)) return 'la carte du cimetière n’est pas proposée';
+  if (cands.some((x) => s.cards[x.id] && s.cards[x.id].key === k('Forest'))) return 'un terrain en jeu est proposé comme cible';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (s.cards[land].copyOf !== k('Grizzly Bears')) return 'copyOf = ' + s.cards[land].copyOf;
+  if (!/Creature/.test(MT.Rules.info(db, s.cards[land]).type)) return 'la terre n’est pas devenue une créature';
+  const pt = MT.Rules.pt(s, s.cards[land]);
+  return pt.p === 2 && pt.t === 2 ? true : 'P/T de la copie : ' + pt.p + '/' + pt.t;
+});
+
+// 681. Shifting Woodland : sans quatre types au cimetière, l'activation est refusée (Délire)
+t('Shifting Woodland : activation refusée sans délire', () => {
+  const s = H.game(db);
+  const land = H.add(s, 'A', k('Shifting Woodland'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'graveyard'); H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+  for (const id of H.lands(s, 'A', k('Forest'), 4)) H.act(s, 'A', { type: 'tapMana', id });
+  const chk = MT.Rules.activateCheck(s, 'A', land, 1, {});
+  return !chk.ok && /Délire/.test(String(chk.why)) ? true : 'activation acceptée : ' + JSON.stringify(chk.ok);
+});
+
+// 682. Shifting Woodland : la copie ne dure que jusqu'à la fin du tour
+t('Shifting Woodland : la copie s’efface à la fin du tour', () => {
+  const s = H.game(db);
+  const land = H.add(s, 'A', k('Shifting Woodland'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  for (const n of ['Lightning Bolt', 'Wrath of God', 'Sol Ring']) H.add(s, 'A', k(n), 'graveyard');
+  for (const id of H.lands(s, 'A', k('Forest'), 4)) H.act(s, 'A', { type: 'tapMana', id });
+  H.act(s, 'A', { type: 'activate', id: land, idx: 1 });
+  const it = s.stack[s.stack.length - 1];
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (s.cards[land].copyOf !== k('Grizzly Bears')) return 'la copie n’a pas eu lieu';
+  H.nextTurn(s);
+  return !s.cards[land].copyOf && /Land/.test(MT.Rules.info(db, s.cards[land]).type) ? true : 'la copie survit au tour (copyOf=' + s.cards[land].copyOf + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

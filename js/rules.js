@@ -1203,9 +1203,10 @@
       const onceTurn = /Activate only once each turn/i.test(effect); // « Activate only once each turn. » (Steel Hellkite)
       const upkeepOnly = /Activate only during your (?:next )?upkeep/i.test(effect); // « Activate only during your upkeep. »
       const actIf = /Activate only if seven or more cards are in your graveyard/i.test(effect) ? 'Threshold' : /Activate only if you control three or more artifacts/i.test(effect) ? 'Metalcraft' : /Activate only if you have no cards in hand/i.test(effect) ? 'Hellbent'
+        : /Activate only if there are four or more card types among cards in your graveyard/i.test(effect) ? 'Delirium' // Délire (Shifting Woodland)
         : /Activate only if you attacked this turn/i.test(effect) ? 'Raid'
         : /Activate only if a non-Skeleton creature died under your control this turn/i.test(effect) ? 'Deaths' : null;
-      effect = effect.replace(/\s*Activate only if (seven or more cards are in your graveyard|you control three or more artifacts|you have no cards in hand)\.?/gi, '').trim();
+      effect = effect.replace(/\s*Activate only if (seven or more cards are in your graveyard|you control three or more artifacts|you have no cards in hand|there are four or more card types among cards in your graveyard)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if (you attacked this turn|a non-Skeleton creature died under your control this turn)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only (as a sorcery|once each turn|during your turn|during your (?:next )?upkeep)[^.]*\.?/gi, '').trim();
       if (anyP) effect = effect.replace(/\s*Any player may activate this ability[^.]*\.?/gi, '').trim();
@@ -2990,9 +2991,12 @@
     const alsoPerm = !stackOnly && (!wantsSpell || /\b(?:or|and)\b[^.]*\b(?:permanent|creature|artifact|enchantment|land|planeswalker)\b/i.test(tgtTxt));
     const alsoPlayer = !stackOnly && (!wantsSpell || /\b(?:or|and)\b[^.]*\bplayer\b/i.test(tgtTxt));
     if (alsoPlayer) for (const q of living(s)) if (ok({ pid: q })) out.push({ pid: q });
+    // « target … card in your/a graveyard » : la cible est une CARTE DU CIMETIÈRE, les permanents du plateau ne
+    // sont pas des candidates (Shifting Woodland proposait les terrains en jeu) ; Goblin Welder (paire) excepté.
+    const gyOnly = !artPair && /\btarget\b[^.;]{0,60}?\bcards?\b[^.;]{0,20}?\b(?:in|from)\b[^.;]{0,20}?\bgraveyards?\b/i.test(tgtTxt) && !/\bor\b[^.;]*\b(?:permanent|battlefield)\b/i.test(tgtTxt);
     if (alsoPerm) {
       // Goblin Welder : 1re cible = l'artefact sur le champ, 2e = la carte du cimetière (jamais l'inverse)
-      if (!(artPair && nPicked > 0)) for (const c of bfCards(s)) if (c.id !== it.cardId && ok({ id: c.id })) out.push({ id: c.id });
+      if (!gyOnly && !(artPair && nPicked > 0)) for (const c of bfCards(s)) if (c.id !== it.cardId && ok({ id: c.id })) out.push({ id: c.id });
       // « target creature card in a graveyard » (Necromancy, Mortuary Mire) : les cartes du cimetière sont des cibles
       if (/\bgraveyards?\b/i.test(txt) && !(artPair && nPicked === 0)) for (const q of living(s)) for (const id of (s.players[q].zones.graveyard || [])) {
         const cc2 = s.cards[id]; if (cc2 && cc2.id !== it.cardId && ok({ id })) out.push({ id });
@@ -4943,7 +4947,7 @@
       // Dig.SkipReorder : n'a de sens que quand le reste part au cimetière ou en exil (pas de réordonnancement
       // possible). Pour une bibliothèque, l'ordre compte : Expressive Iteration garde donc la lecture du texte.
       if (api === 'Dig' && p.SkipReorder && !/^(Graveyard|Exile)$/.test(p.DestinationZone2 || '')) return 'param Dig.SkipReorder';
-      if (p.Activation && !/^(Threshold|Metalcraft|Hellbent)$/.test(p.Activation)) return 'activation ' + p.Activation;
+      if (p.Activation && !/^(Threshold|Metalcraft|Hellbent|Delirium)$/.test(p.Activation)) return 'activation ' + p.Activation;
       // ReplacementEffects n'est honoré que si la règle est reconnue (sinon on laisse le chemin texte faire le travail)
       if (p.ReplacementEffects && !fgRepl(sc, fgParams(sc.svar[p.ReplacementEffects] || ''), true)) return 'param ' + api + '.ReplacementEffects';
       if (Object.keys(p).some((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k))) return 'param ' + api + '.' + Object.keys(p).find((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k));
@@ -5028,7 +5032,7 @@
         const tp = fgDelT(p); if (!tp.Execute || !fgTOk(sc, tp)) return 'différé ' + tp.Mode;
         if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'différé: ' + w;
       }
-      if (api === 'Clone' && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && p.Duration !== 'UntilEndOfTurn') || p.TgtZone || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
+      if (api === 'Clone' && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && p.Duration !== 'UntilEndOfTurn') || (p.TgtZone && p.TgtZone !== 'Graveyard') || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
         // « except it has this ability » : on ne garde la capacité que d'une capacité ACTIVÉE ciblée (Thespian's Stage, Mizzium Transreliquat).
         // Un déclencheur copié (Artisan of Forms, Cryptoplasm…) n'est pas rejoué par la copie : on le laisse « à la main ».
         || (p.GainThisAbility && (!/^A#/.test(ref) || !p.ValidTgts)))) return 'clone';
@@ -6028,14 +6032,17 @@
             break;
           }
           const me2 = cardOf(me.id); const from = cards()[0]; if (!onBf(me2)) break;
-          if (!from && p.ValidTgts) { // aucune cible choisie : c'est au joueur de désigner la créature à copier
+          if (!from && p.ValidTgts) { // aucune cible choisie : c'est au joueur de désigner la carte à copier
             const okf = (c) => !!c && c.id !== me2.id && fgValid(s, Object.assign({}, me, { ctrl }), p.ValidTgts, { card: c });
-            if (bfCards(s).some((c) => c.ctrl === ctrl && okf(c))) {
-              askPick(s, ctrl, 'Choisis la créature à copier', okf, (id) => {
+            // TgtZone$ Graveyard (Shifting Woodland) : les candidates sont les cartes du cimetière, pas le plateau
+            const zone = p.TgtZone === 'Graveyard' ? 'graveyard' : 'battlefield';
+            const pool = (zone === 'graveyard' ? (s.players[ctrl].zones.graveyard || []).map((id) => s.cards[id]) : bfCards(s).filter((c) => c.ctrl === ctrl)).filter(Boolean);
+            if (pool.some(okf)) {
+              askPick(s, ctrl, 'Choisis la carte à copier', okf, (id) => {
                 const t2 = s.cards[id]; const m2 = s.cards[me.id]; if (!t2 || !m2) return;
                 m2.copyOf = t2.copyOf || t2.key; m2.cloneEot = p.Duration === 'UntilEndOfTurn';
                 L(s, ctrl, `§0 devient une copie de §1${m2.cloneEot ? " jusqu'à la fin du tour" : ''}.`, [me.key, t2.key]);
-              });
+              }, zone);
               break;
             }
           }
@@ -13711,7 +13718,7 @@
           .some((c) => c && s.turn && c.gyFromBf === s.turn.n && c.gyCtrl === pid && !/Skeleton/i.test(info(s.db, c).type || '')
             && /Creature/i.test(info(s.db, c).type || ''));
         if (!ok) return { ok: false, why: 'Il faut qu’une créature non-Squelette soit morte sous ton contrôle ce tour-ci.' }; }
-      if (ab.actIf && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.' }[ab.actIf] };
+      if (ab.actIf && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.', Delirium: 'Délire : il faut au moins quatre types de cartes dans ton cimetière.' }[ab.actIf] };
       if (ab.loyalty !== undefined && c.loyTurn === t.n && (c.loyN || 1) >= (fgStat(s, 'NumLoyaltyAct', { card: c }) ? 2 : 1)) return { ok: false, why: 'Une seule capacité de loyauté par tour et par planeswalker.' };
     }
     if (ab.tap) {
@@ -14044,6 +14051,9 @@
           return true;
         }
         let nT = countTargets(ab.effect);
+        // Une cible décrite par le script Forge mais écartée du décompte du texte (« target permanent card in your
+        // graveyard » est retiré par countTargets) : repli sur le ValidTgts du nœud, comme pour les déclencheurs.
+        if (!nT && ab.fgx) { try { const ndT = fgNode(fgScript(s.db[c.copyOf || c.key], info(s.db, c).name), ab.fgx); if (ndT && ndT.ValidTgts) nT = Math.max(1, +(ndT.TargetMin || 1)); } catch (e) {} }
         // Gogo, Master of Mimicry : « copy target activated or triggered ability you control X times » — le moteur
         // ne cible pas les capacités de la pile : la capacité est choisie à la résolution (comme Strionic Resonator).
         if (/^copy target (?:activated or triggered |activated |triggered )?ability you control x times/i.test(String(ab.effect || '').trim())) nT = 0;
