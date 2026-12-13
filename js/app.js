@@ -2343,14 +2343,11 @@
     const ct = c.counters || {};
     const plus = Number(ct['+1/+1'] || 0), minus = Number(ct['-1/-1'] || 0);
     const ks = Object.keys(ct).filter((k) => k !== '+1/+1' && k !== '-1/-1');
-    // +X/+X et −X/−X : plus de bulle permanente sur la carte. Ils s'affichent au survol, par-dessus
-    // l'illustration (et pendant l'appui sur téléphone, où le survol n'existe pas).
-    const pm = (plus || minus ? '<div class="ptmod">'
-      + (plus ? `<span class="ctr p"${ro ? '' : ' data-ctr="+1/+1"'} title="Marqueurs +1/+1 — clic : +1, clic droit : −1">+${plus}/+${plus}</span>` : '')
-      + (minus ? `<span class="ctr m"${ro ? '' : ' data-ctr="-1/-1"'} title="Marqueurs -1/-1 — clic : +1, clic droit : −1">−${minus}/−${minus}</span>` : '')
-      + '</div>' : '');
-    if (!ks.length) return pm;
-    return pm + '<div class="counters">' + ks.map((k) => {
+    // +X/+X et −X/−X : masqués sur les cartes du plateau (voir CSS .bfin), visibles dans l'aperçu.
+    const pm = (plus ? `<span class="ctr p"${ro ? '' : ' data-ctr="+1/+1"'} title="Marqueurs +1/+1 — clic : +1, clic droit : −1">+${plus}/+${plus}</span>` : '')
+      + (minus ? `<span class="ctr m"${ro ? '' : ' data-ctr="-1/-1"'} title="Marqueurs -1/-1 — clic : +1, clic droit : −1">−${minus}/−${minus}</span>` : '');
+    if (!ks.length && !pm) return '';
+    return '<div class="counters">' + pm + ks.map((k) => {
       const n = c.counters[k];
       const cls = k === '+1/+1' ? 'p' : k === '-1/-1' ? 'm' : '';
       const emo = CTR_EMO[k];
@@ -2964,6 +2961,7 @@
       <div class="bbody">
         <div class="bf" data-zone="battlefield" data-pid="${pid}"><div class="bfin"${lay && lay.cw ? ` style="--cw:${lay.cw}px"` : ''}>${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div></div>
         <div class="zcol"${mine ? ' id="myZcol"' : ''}>
+          ${(mine || (net && net.spectator && specSeat === pid)) ? `<button class="zmin" data-top="zcolMin" title="Réduire / afficher les piles de cartes">${LS.get('mt.zcolMin', false) ? '▸ Piles' : '◂ Réduire'}</button>` : ''}
           <div class="pile" data-zone="library" data-pid="${pid}" title="Bibliothèque${mine ? ' : clic pour piocher, clic droit pour plus' : ''}">${top('library')}<span class="lbl">📚 ${z.library.length}</span></div>
           <div class="pile" data-zone="graveyard" data-pid="${pid}" title="Cimetière : clic pour voir">${top('graveyard')}<span class="lbl">🪦 ${z.graveyard.length}</span></div>
           <div class="pile" data-zone="exile" data-pid="${pid}" title="Exil : clic pour voir">${top('exile')}<span class="lbl">🌀 ${z.exile.length}</span></div>
@@ -3016,6 +3014,7 @@
     const opp = $('#opponents');
     opp.className = others.length > 1 ? 'many' : '';
     opp.innerHTML = others.map((pid) => boardHTML(pid, false)).join('');
+    $('#game').classList.toggle('zcolmin', !!LS.get('mt.zcolMin', false));
     renderHud(m ? PID : (spec && seat ? seat : null), others);
     $('#myBoard').innerHTML = m ? boardHTML(PID, true) : spec && seat ? boardHTML(seat, false) : '';
     if (spec && seat) {
@@ -4448,6 +4447,12 @@
       const kb = key && !(c && (c.hidden || c.faceDown)) ? kwBubblesHTML(key, c && c.key === key ? c : null) : '';
       html += kb; zoomEl.classList.toggle('haskw', !!kb);
     }
+    { // marqueurs +X/+X et −X/−X : sur l'illustration de l'aperçu (survol ou appui long)
+      const c = V && V.cards && V.cards[card.dataset.id];
+      const ct = (c && c.counters) || {};
+      const pl = Number(ct['+1/+1'] || 0), mi = Number(ct['-1/-1'] || 0);
+      if (pl || mi) html += `<div class="zctr">${pl ? `<span class="ctr p">+${pl}/+${pl}</span>` : ''}${mi ? `<span class="ctr m">−${mi}/−${mi}</span>` : ''}</div>`;
+    }
     const x = e.clientX, y = e.clientY;
     zoomT = setTimeout(() => {
       if (zoomFor !== card) return;
@@ -4555,10 +4560,15 @@
     else if (zone === 'altplay') playAlt(id);
     else if (zone === 'command') {
       // Mon commandant : au doigt, un simple toucher le lance (l'ordinateur, lui, demande un double clic).
+      // Deux commandants (partenaires) : on demande lequel jouer, avec l'image de chaque carte.
       // Le commandant adverse ouvre la fenêtre de la zone comme avant.
       const c = V && V.cards[id];
       if (!c || c.owner !== PID) clickCard(id, from, { clientX: e.clientX, clientY: e.clientY });
-      else { clearTimeout(cmdT); cmdT = null; tryCast(id); }
+      else {
+        const cmds = ((V.players[PID] || {}).zones || {}).command || [];
+        if (cmds.length > 1) openModal({ type: 'cmdPlay', ids: cmds.slice(), pick: id });
+        else { clearTimeout(cmdT); cmdT = null; tryCast(id); }
+      }
     }
     else clickCard(id, from, { clientX: e.clientX, clientY: e.clientY });
     return true;
@@ -4608,6 +4618,7 @@
     lpT = setTimeout(() => {
       lpT = null; if (drag && drag.moved) return;
       const inPlay = drag && drag.el === card; drag = null; // le relâchement ne compte pas comme un clic
+      lpAt = Date.now();                                 // le relâchement ne doit plus jouer la carte
       openTouchZoom(card, x, y, inPlay);
     }, 450);
   });
@@ -4626,6 +4637,7 @@
     clearTimeout(lpTouchT);
     lpTouchT = setTimeout(() => {
       lpTouchT = null; if (drag && drag.moved) return;
+      lpAt = Date.now();                                 // idem : c'est un appui long, pas un toucher
       openTouchZoom(card, x, y, false);
     }, 450);
   }, { passive: true });
@@ -4791,7 +4803,12 @@
     if (!drag) return;
     const d = drag; drag = null;
     if (d.over) d.over.classList.remove('drop');
-    if (!d.moved) { if (e.pointerType === 'touch' && touchTap(d, e)) return; clickCard(d.id, d.from, e); return; }
+    if (!d.moved) {
+      // Un appui long vient d'ouvrir l'aperçu (`lpAt`) : le relâchement ne joue pas la carte, sinon
+      // elle partait ET s'affichait en grand, comme si on était resté appuyé.
+      if (zoomEl && !zoomEl.hidden && Date.now() - lpAt < 600) return;
+      if (e.pointerType === 'touch' && touchTap(d, e)) return; clickCard(d.id, d.from, e); return;
+    }
     d.ghost.remove(); d.el.classList.remove('dragging'); document.body.classList.remove('dragging'); document.body.classList.remove('drag-spell');
     const t = dropTarget(e);
     if (!t) return;
@@ -5080,6 +5097,7 @@
     const top = b.dataset.top;
     if (!top) return;
     switch (top) {
+      case 'zcolMin': { LS.set('mt.zcolMin', !LS.get('mt.zcolMin', false)); renderGame(); break; }
       case 'specSwap': { const ps = V.order.filter((q) => V.players[q].deck); specSeat = ps[(ps.indexOf(specSeat) + 1) % ps.length]; renderGame(); break; }
       case 'specSort': {
         // Spectateur : tri purement visuel. On réordonne la vue reçue (positions x/y), la partie des
@@ -5571,6 +5589,8 @@
   }
   $('#modalWrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'modalWrap') closeModal(); });
   $('#modal').addEventListener('click', (e) => {
+    const cc = e.target.closest('[data-cmdcast]');
+    if (cc) { const id = cc.dataset.cmdcast; closeModal(); if (V && V.cards[id]) { clearTimeout(cmdT); cmdT = null; tryCast(id); } return; }
     if (e.target.closest('[data-close]')) {
       if (e.target.closest('[data-reduce]') && targeting) targeting.reduced = true; // « Réduire » : on garde le ciblage en cours
       const back = modal && modal.back; closeModal(); if (back) openModal(back); return;
@@ -5681,6 +5701,14 @@
 
   function renderModal(first) {
     const box = $('#modal');
+    if (modal.type === 'cmdPlay') {
+      // Plusieurs commandants dans la zone (partenaires) : lequel lancer ?
+      const ids = (modal.ids || []).filter((id) => V.cards[id]);
+      box.innerHTML = `<div class="mh"><h3>👑 Quel commandant lancer ?</h3><button data-close>Annuler</button></div>
+        <div class="mb"><div class="grid cmdplay">${ids.map((id) => `<button class="cmdcast" data-cmdcast="${esc(id)}"
+          title="${esc(cname(V.cards[id].key))}">${cardHTML(id, 'grid')}</button>`).join('')}</div></div>`;
+      return;
+    }
     if (modal.type === 'targets') {
       if (!targeting) { closeModal(); return; }
       try {
