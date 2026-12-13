@@ -3369,6 +3369,17 @@
   // Engager une source de mana (demande la couleur si plusieurs choix)
   function tapForMana(id, x, y) {
     const c = V.cards[id]; const units = R().manaUnits(shim(), c);
+    // Capacité de mana accordée à ce terrain par un effet (Emrakul, the Exigent Doom : « {T}: Add {C}{C} »
+    // en plus de ses capacités) : le joueur choisit entre sa production habituelle et l'octroi.
+    const gr = R().grantedMana ? R().grantedMana(shim(), c) : null;
+    if (gr) {
+      showMenu(x, y, [{ title: `Engager ${cname(c.key)}` },
+        { label: 'Mana habituel' + (units ? ' (' + units.map((u) => u.join('/')).join(', ') + ')' : ''),
+          html: 'Mana habituel' + (units ? ' — ' + manaTxt(units.map((u) => '{' + u[0] + '}').join('')) : ''), fn: () => act({ type: 'tapMana', id }) },
+        { label: '💧 {T} : ajouter {C}{C}', html: '💧 {T} : ajouter {C}{C}', fn: () => act({ type: 'tapMana', id, grant: 1 }) },
+        '-', { label: '✖ Annuler', cls: 'cancel', fn: () => hideMenu() }]);
+      return true;
+    }
     if (!units) return false;
     const multi = units.find((u) => u.length > 1);
     if (!multi) { act({ type: 'tapMana', id }); return true; }
@@ -5178,7 +5189,7 @@
         fn: () => { const chk = R().specialCheck(shim(), PID, id, 'unmorph'); if (!chk.ok) { toast(chk.why); return; } act({ type: 'special', id, kind: 'unmorph' }); } }];
     }
     const inf = R().info(DB, c); const items = [];
-    if (!c.tapped && R().manaUnits(shim(), c)) items.push({ label: 'Engager pour du mana', html: `💧 Engager pour du mana`, fn: () => tapForMana(id, menuPos.x, menuPos.y), mana: true });
+    if (!c.tapped && (R().manaUnits(shim(), c) || (R().grantedMana && R().grantedMana(shim(), c)))) items.push({ label: 'Engager pour du mana', html: `💧 Engager pour du mana`, fn: () => tapForMana(id, menuPos.x, menuPos.y), mana: true });
     const crew = inf.rmods.find((m) => m.k === 'crew');
     if (crew && !c.crewed) items.push({ label: `🚗 Piloter (équipage ${crew.n})`, fn: () => { const chk = R().specialCheck(shim(), PID, id, 'crew'); if (!chk.ok) { toast(chk.why); return; } act({ type: 'special', id, kind: 'crew' }); } });
     { const dd = DB[c.key] || {}; if (c.prepared && dd.layout === 'prepare' && dd.faces && dd.faces[1]) items.push({ label: `✨ Lancer une copie de « ${dd.faces[1].name} » (${dd.faces[1].cost || ''})`, fn: () => { let x = 0; if (/\{X\}/.test(dd.faces[1].cost || '')) { x = askNum('Valeur de X ?', 1); if (x == null) return; } const chk = R().specialCheck(shim(), PID, id, 'prep', x); if (!chk.ok) { toast(chk.why); return; } act({ type: 'special', id, kind: 'prep', x }); } }); }
@@ -5382,8 +5393,9 @@
       const lbl = `⚡ ${ab.cost} : ${ab.effect}`.replace(/CARDNAME/g, '~'); items.push({ label: lbl.length > 70 ? lbl.slice(0, 68) + '…' : lbl, fn: () => activateAb(id, idx) });
     });
     if (loc.zone === 'hand' && d) R().info(DB, c).acts.forEach((ab, idx) => {
-      if (!/discard CARDNAME/i.test(ab.cost)) return;
-      const lbl = `⚡ ${ab.cost.replace(/^Channel/, 'Canalisation').replace(/Discard CARDNAME/i, 'défausser ~')} : ${ab.effect.replace(/CARDNAME/g, '~')}`;
+      // « Discard CARDNAME » (canalisation) ou « Exile CARDNAME from your hand » (Emrakul, the Exigent Doom)
+      if (!/discard CARDNAME/i.test(ab.cost) && !/exile CARDNAME from your hand/i.test(ab.cost)) return;
+      const lbl = `⚡ ${ab.cost.replace(/^Channel/, 'Canalisation').replace(/Discard CARDNAME/i, 'défausser ~').replace(/Exile CARDNAME from your hand/i, 'exiler ~ de la main')} : ${ab.effect.replace(/CARDNAME/g, '~')}`;
       items.push({ label: lbl.length > 70 ? lbl.slice(0, 68) + '…' : lbl, fn: () => activateAb(id, idx) });
     });
     if (split && (loc.zone === 'hand' || loc.zone === 'graveyard')) {

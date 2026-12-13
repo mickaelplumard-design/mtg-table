@@ -14055,5 +14055,70 @@ t('Matzalantli : trois types de permanents + deux sorts → toujours refusé (le
   return !chk.ok && /quatre types de permanents/.test(String(chk.why)) ? true : 'activation acceptée alors que seuls trois types sont des permanents';
 });
 
+// 774-776. Emrakul, the Exigent Doom : « {3}, Exile this card from your hand: Target land gains "{T}: Add
+// {C}{C}" until this card is cast from exile. You may cast this card for as long as it remains exiled. »
+// La capacité n'était activable par AUCUN chemin (activateCheck ne connaissait que « Discard CARDNAME »
+// depuis la main), donc la carte ne sortait de la main qu'en payant {10} ; l'octroi et la permission de
+// lancement depuis l'exil n'existaient pas non plus.
+t('Emrakul, the Exigent Doom : {3} + exil de la main → le terrain gagne « {T}: Add {C}{C} » et la carte est lançable depuis l’exil', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Emrakul, the Exigent Doom'), 'hand');
+  const land = H.add(s, 'A', k('Forest'), 'battlefield');
+  for (const lid of H.lands(s, 'A', k('Forest'), 4)) H.act(s, 'A', { type: 'tapMana', id: lid });
+  const idx = MT.Rules.info(db, s.cards[id]).acts.findIndex((a) => /exile CARDNAME from your hand/i.test(a.cost));
+  if (idx < 0) return 'capacité « exile this card from your hand » absente de info().acts';
+  const chk = MT.Rules.activateCheck(s, 'A', id, idx, {});
+  if (!chk.ok) return 'activation refusée depuis la main : ' + chk.why;
+  H.act(s, 'A', { type: 'activate', id, idx });
+  const st = s.stack[s.stack.length - 1];
+  if (!st) return 'la capacité n’est pas allée sur la pile';
+  if (st.needT) H.act(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ id: land }] });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'exile') return 'Emrakul n’est pas en exil : ' + H.zone(s, id);
+  const gr = MT.Rules.grantedMana(s, s.cards[land]);
+  if (!gr || gr.length !== 2 || gr.some((u) => u[0] !== 'C')) return 'octroi manquant ou faux : ' + JSON.stringify(gr);
+  const alts = MT.Rules.altPlays(s, 'A').find((x) => x.id === id);
+  if (!alts || !alts.ways.some((w) => w.alt === 'may')) return 'aucune voie de lancement depuis l’exil : ' + JSON.stringify(alts);
+  return true;
+});
+t('Emrakul : le terrain garde sa production habituelle (la capacité est AJOUTÉE, pas substituée)', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Emrakul, the Exigent Doom'), 'hand');
+  const land = H.add(s, 'A', k('Forest'), 'battlefield');
+  for (const lid of H.lands(s, 'A', k('Forest'), 4)) H.act(s, 'A', { type: 'tapMana', id: lid });
+  const idx = MT.Rules.info(db, s.cards[id]).acts.findIndex((a) => /exile CARDNAME from your hand/i.test(a.cost));
+  H.act(s, 'A', { type: 'activate', id, idx });
+  const st = s.stack[s.stack.length - 1];
+  if (st.needT) H.act(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ id: land }] });
+  H.resolve(s);
+  const own = MT.Rules.manaUnits(s, s.cards[land]);
+  if (!own || JSON.stringify(own) !== JSON.stringify([['G']])) return 'production du terrain modifiée : ' + JSON.stringify(own);
+  const poolAvant = s.players.A.pool.G || 0;
+  H.act(s, 'A', { type: 'tapMana', id: land, grant: 1 });
+  if ((s.players.A.pool.C || 0) !== 2) return 'l’octroi ne produit pas {C}{C} : ' + JSON.stringify(s.players.A.pool);
+  return (s.players.A.pool.G || 0) === poolAvant ? true : 'l’engagement accordé a aussi ajouté du vert';
+});
+t('Emrakul : lancée depuis l’exil, l’octroi du terrain tombe (et sans mana l’activation est refusée)', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Emrakul, the Exigent Doom'), 'hand');
+  const land = H.add(s, 'A', k('Forest'), 'battlefield');
+  const idx = MT.Rules.info(db, s.cards[id]).acts.findIndex((a) => /exile CARDNAME from your hand/i.test(a.cost));
+  const refus = MT.Rules.activateCheck(s, 'A', id, idx, {});
+  if (refus.ok) return 'activation acceptée sans mana';
+  for (const lid of H.lands(s, 'A', k('Forest'), 4)) H.act(s, 'A', { type: 'tapMana', id: lid });
+  H.act(s, 'A', { type: 'activate', id, idx });
+  const st = s.stack[s.stack.length - 1];
+  if (st.needT) H.act(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ id: land }] });
+  H.resolve(s);
+  if (!MT.Rules.grantedMana(s, s.cards[land])) return 'octroi absent avant le lancement';
+  const cast = MT.Rules.castCheck(s, 'A', id, { alt: 'may', free: true });
+  if (!cast.ok) return 'lancement depuis l’exil refusé : ' + cast.why;
+  H.act(s, 'A', { type: 'cast', id, alt: 'may', free: true });
+  H.resolve(s);
+  if (MT.Rules.grantedMana(s, s.cards[land]) !== null) return 'l’octroi survit au lancement depuis l’exil';
+  if (JSON.stringify(MT.Rules.manaUnits(s, s.cards[land])) !== JSON.stringify([['G']])) return 'le terrain ne retrouve pas sa production';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

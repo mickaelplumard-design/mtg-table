@@ -2633,8 +2633,18 @@
     return base;
   }
   const emptyPool = () => ({ W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 });
+  // Capacité de mana ACCORDÉE à un terrain par un effet : « Target land gains "{T}: Add {C}{C}" until CARDNAME
+  // is cast from exile. » (Emrakul, the Exigent Doom). L'octroi vit sur la carte ciblée (`fgManaG`) et ne vaut
+  // que tant que la source reste en exil — elle est lancée DEPUIS l'exil, donc l'octroi tombe à ce moment-là.
+  function grantedMana(s, c) {
+    const g0 = c && c.fgManaG; if (!g0 || !g0.length || !s.cards) return null;
+    const live = g0.filter((x) => x.srcId && s.cards[x.srcId] && zoneOf(s, x.srcId) === 'exile');
+    if (live.length !== g0.length) c.fgManaG = live;
+    const units = []; for (const x of live) for (let k = 0; k < (x.n || 1); k++) units.push((x.cols || ['C']).slice());
+    return units.length ? units : null;
+  }
   function canTapForMana(s, c) {
-    if (!c || c.tapped || !manaUnits(s, c)) return false;
+    if (!c || c.tapped || !(manaUnits(s, c) || grantedMana(s, c))) return false;
     if (isCreature(s.db, c) && c.sick && !kwOf(s, c).haste) return false;
     return true;
   }
@@ -10758,6 +10768,18 @@
         if (!q || !s.players[q] || !n) return true;
         addChoice(s, q, 'sacrifice', n, 'permanent', reason); }],
       [new RegExp('^target (?:player|opponent) sacrifices NW ' + PERM + '$'),(m) => { const t = tPlayer(); if (!t) return false; addChoice(s, t, 'sacrifice', N(m[1], it), m[2], reason); }],
+      // Emrakul, the Exigent Doom : « Target land gains "{T}: Add {C}{C}" until CARDNAME is cast from exile.
+      // You may cast CARDNAME for as long as it remains exiled. » — la capacité s'active depuis la MAIN ({3} +
+      // exiler la carte) ; l'octroi est porté par le terrain ciblé et tombe quand Emrakul quitte l'exil.
+      [/^target land gains "\{T\}: add \{C\}\{C\}" until (?:CARDNAME|this card|~) is cast from exile\.?$/i, () => {
+        const l = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).find((o) => o && zoneOf(s, o.id) === 'battlefield');
+        const so = (it.srcId && s.cards[it.srcId]) || (it.cardId && s.cards[it.cardId]) || null;
+        if (!l) { if (so) L(s, ctrl, `Aucun terrain ciblé : §0 ne gagne rien.`, [so.key]); return true; }
+        l.fgManaG = (l.fgManaG || []).concat({ cols: ['C'], n: 2, srcId: so ? so.id : null, key: it.key, txt: '{T}: Add {C}{C}' });
+        if (so && zoneOf(s, so.id) === 'exile') so.mayPlay = Object.assign({}, so.mayPlay || {}, { pid: ctrl, until: 'forever', n: 0, land: false });
+        L(s, ctrl, `§0 gagne « {T} : ajouter {C}{C} » (en plus de ses autres capacités) tant que §1 reste exilée.`, [l.key, so ? so.key : it.key]);
+      }],
+      [/^(?:you may )?cast (?:CARDNAME|this card|~) for as long as it remains exiled\.?$/i, () => {}],
     ];
     const compiled = P.map(([re, fn]) => [new RegExp(re.source.replace(/NW/g, NW), 'i'), fn]);
 
@@ -14577,9 +14599,11 @@
     const ab0 = c && info(s.db, c).acts[idx];
     // Capacités « Discard CARDNAME » (canalisation…) : s'activent depuis la main
     const fromGy = zn === 'graveyard' && ab0 && c.owner === pid && /\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab0.cost + ' ' + ab0.effect); // capacités activées depuis le cimetière (Bloodsoaked Champion, Seasoned Pyromancer)
-    const fromHand = zn === 'hand' && ab0 && /\bDiscard CARDNAME\b/i.test(ab0.cost) && c.owner === pid;
+    // Capacités activées depuis la main : « Discard CARDNAME » (canalisation) ou « Exile CARDNAME from your
+    // hand » (Emrakul, the Exigent Doom : {3}, exiler la carte de sa main pour accorder un terrain).
+    const fromHand = zn === 'hand' && ab0 && /\b(?:Discard|Exile) CARDNAME(?=$|,| from your hand)/i.test(ab0.cost) && c.owner === pid;
     if (!c || (!fromHand && !fromGy && (c.ctrl !== pid || zn !== 'battlefield') && !(ab0 && ab0.anyPlayer && zn === 'battlefield')) || !t) return { ok: false, why: 'Indisponible.' };
-    if (zn === 'battlefield' && ab0 && /\bDiscard CARDNAME\b/i.test(ab0.cost)) return { ok: false, why: 'Cette capacité s’active depuis la main.' };
+    if (zn === 'battlefield' && ab0 && /\b(?:Discard|Exile) CARDNAME(?=$|,| from your hand)/i.test(ab0.cost)) return { ok: false, why: 'Cette capacité s’active depuis la main.' };
     const ab = ab0; if (!ab) return { ok: false, why: 'Capacité inconnue.' };
     // « Activate only once each turn » (Steel Hellkite) : une seule activation par tour et par capacité
     if (!opts.force && ab.onceTurn && c.actOnce && c.actOnce[idx] === t.n) return { ok: false, why: '§0 ne peut être activée qu’une fois par tour.' };
@@ -14821,8 +14845,9 @@
         const c = s.cards[a.id]; if (!c || c.ctrl !== pid || zoneOf(s, a.id) !== 'battlefield') return true;
         if (c.tapped) { warn(s, pid, '§0 est déjà engagé(e).', [c.key]); return true; }
         if (!canTapForMana(s, c)) { warn(s, pid, '§0 ne peut pas produire de mana maintenant (mal d’invocation ?).', [c.key]); return true; }
+        const mu = a.grant ? grantedMana(s, c) : manaUnits(s, c);
+        if (!mu) { warn(s, pid, '§0 ne peut produire de mana ainsi.', [c.key]); return true; }
         tapSet(s, c, true);
-        const mu = manaUnits(s, c);
         const got = addMana(s, pid, mu, a.color, c); // c : un remplacement de production (Damping Sphere) a besoin de la source
         const resTxt = /spend this mana only to cast spells you don't own/i.test(String(info(s.db, c).text || '').replace(/[’‘]/g, "'"))
           ? ' (ce mana ne peut payer que des sorts que tu ne possèdes pas)' : '';
@@ -14945,13 +14970,16 @@
         if (chk.freeEquip) { p.freeEqTurn = s.turn.n; L(s, pid, `Équiper §0 ne coûte rien (première fois ce tour).`, [c.key]); }
         // « Activate only once each turn » : marquer l'activation (lu par activateCheck)
         if (ab.onceTurn) { c.actOnce = c.actOnce || {}; c.actOnce[a.idx] = t.n; }
-        if (zoneOf(s, a.id) === 'hand') { // coût « Discard CARDNAME »
+        if (zoneOf(s, a.id) === 'hand') { // coût « Discard CARDNAME » (canalisation) ou « Exile CARDNAME from your hand » (Emrakul)
           if (chk.plan) execPay(s, pid, chk.plan);
-          St().moveCard(s, pid, c.id, { zone: 'graveyard' }, true);
-          fire(s, 'oppdiscard', { pid, card: c });
+          const exSelf = /\bexile (?:CARDNAME|this card|~) from your hand\b/i.test(ab.cost);
+          St().moveCard(s, pid, c.id, { zone: exSelf ? 'exile' : 'graveyard' }, true);
+          if (exSelf) c.mayPlay = Object.assign({}, c.mayPlay || {}, { pid, until: 'forever', n: 0, land: false }); // « You may cast CARDNAME for as long as it remains exiled »
+          else fire(s, 'oppdiscard', { pid, card: c });
           const nT = countTargets(ab.effect);
           pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x });
-          L(s, pid, `${p.name} défausse §0 pour activer : « ${ab.effect.replace(/CARDNAME/g, '~')} »`, [c.key], 'cast');
+          L(s, pid, exSelf ? `${p.name} exile §0 de sa main pour activer : « ${ab.effect.replace(/CARDNAME/g, '~')} »` : `${p.name} défausse §0 pour activer : « ${ab.effect.replace(/CARDNAME/g, '~')} »`, [c.key], 'cast');
+          if (exSelf) L(s, pid, `§0 reste exilée : tu peux la lancer depuis l’exil tant qu’elle y reste.`, [c.key], 'sys');
           if (s.prio) startPrio(s, pid);
           return true;
         }
@@ -15659,7 +15687,7 @@
       }
       return out;
     },
-    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands,
+    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, grantedMana, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands, manaUnits, grantedMana,
     coverage, // bilan d'automatisation d'une carte (utilisé par le rapport d'import)
     _fgWhy: (db, key) => { const i = info(db, { key }); const sc = fgScript(db[key], i.name); return sc ? { trig: sc.trig.map((p) => ({ ex: p.Execute, why: p.Execute ? fgWhy(sc, p.Execute) : null })), svar: Object.keys(sc.svar || {}) } : 'pas de script'; },
     setCards,
