@@ -13993,5 +13993,31 @@ t('Case of the Ransacked Lab : une fois résolue, lancer un éphémère fait pio
   return true;
 });
 
+// Mutavault : « {1}: This token becomes a 2/2 creature with all creature types until end of turn.
+// It's still a land. » — le paramètre Forge AddAllCreatureTypes$ True n'était connu que de la liste
+// AnimateAll, pas de celle d'Animate : le nœud entier était refusé, la capacité ne faisait donc RIEN
+// (le terrain restait un terrain) et la carte restait comptée bloquée. Preuve observable : animé, le
+// terrain devient une créature 2/2 de tous les types de créature SANS cesser d'être un terrain ; à la
+// fin du tour il redevient un simple terrain.
+t('Mutavault : {1} → créature 2/2 de tous les types, toujours terrain, retour à la fin du tour', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Mutavault'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: H.add(s, 'A', k('Plains'), 'battlefield') });
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id, idx: 1 });
+  if (!s.stack.length) return 'la capacité ne va pas sur la pile';
+  H.resolve(s); MT.Rules.sba(s);
+  const c = s.cards[id];
+  if (!MT.Rules.isType(s.db, c, 'Land')) return 'le terrain n’est plus un terrain après l’animation';
+  if (!MT.Rules.isCreature(s.db, c)) return 'le terrain n’est pas devenu une créature';
+  const pt = MT.Rules.pt(s, c);
+  if (pt.p !== 2 || pt.t !== 2) return `force/endurance = ${pt.p}/${pt.t} (2/2 attendu)`;
+  if (!MT.Rules.isType(s.db, c, 'Zombie')) return 'la créature n’a pas tous les types de créature';
+  H.nextTurn(s); MT.Rules.sba(s);
+  const c2 = s.cards[id];
+  if (MT.Rules.isCreature(s.db, c2)) return 'la créature reste animée après la fin du tour';
+  return MT.Rules.isType(s.db, c2, 'Land') ? true : 'la carte n’est plus un terrain';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
