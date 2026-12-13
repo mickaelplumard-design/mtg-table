@@ -13406,5 +13406,36 @@ t("Gratuitous Violence : les blessures des créatures du contrôleur sont doubl�
   return true;
 });
 
+// 748. Skrelv's Hive : « Corrupted — As long as an opponent has three or more poison counters, creatures you
+// control with toxic have lifelink. » — statique Forge Continuous + CheckSVar (PlayerCountOpponents$HighestCounters.Poison)
+// et filtre « withToxic » : lien de vie accordé (et gain de PV réel) seulement à partir de 3 marqueurs poison adverses.
+t("Skrelv's Hive : lien de vie des créatures avec toxique si un adversaire a 3 marqueurs poison", () => {
+  const s = H.game(db);
+  H.add(s, 'A', k("Skrelv's Hive"), 'battlefield');
+  const rat = H.add(s, 'A', k('Blightbelly Rat'), 'battlefield'); // 2/2 toxique 1
+  s.players.B.poison = 3;
+  if (!MT.Rules.kwOf(s, s.cards[rat]).lifelink) return 'lien de vie absent avec 3 marqueurs poison chez l’adversaire';
+  const h0 = s.players.A.life;
+  MT.Rules.dealDamage(s, s.cards[rat], 'A', { pid: 'B' }, 2, false);
+  if (s.players.A.life !== h0 + 2) return 'A a ' + s.players.A.life + ' PV (gain de 2 attendu par le lien de vie)';
+  // contre-épreuve : 2 marqueurs poison → pas de lien de vie
+  s.players.B.poison = 2; s.players.A.life = h0;
+  if (MT.Rules.kwOf(s, s.cards[rat]).lifelink) return 'lien de vie accordé avec seulement 2 marqueurs poison';
+  MT.Rules.dealDamage(s, s.cards[rat], 'A', { pid: 'B' }, 2, false);
+  if (s.players.A.life !== h0) return 'A a gagné des PV sans la condition (2 marqueurs poison)';
+  // créature sans toxique : jamais de lien de vie par cette statique
+  s.players.B.poison = 3;
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  if (MT.Rules.kwOf(s, s.cards[bear]).lifelink) return 'lien de vie accordé à une créature sans toxique';
+  // et les marqueurs poison du contrôleur ne comptent pas (la statique vise les adversaires)
+  s.players.B.poison = 0; s.players.A.poison = 5;
+  if (MT.Rules.kwOf(s, s.cards[rat]).lifelink) return 'les marqueurs poison du contrôleur comptent à tort';
+  // contre-épreuve : sans la carte, rien
+  const s2 = H.game(db);
+  const rat2 = H.add(s2, 'A', k('Blightbelly Rat'), 'battlefield'); s2.players.B.poison = 3;
+  if (MT.Rules.kwOf(s2, s2.cards[rat2]).lifelink) return 'lien de vie sans Skrelv’s Hive';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

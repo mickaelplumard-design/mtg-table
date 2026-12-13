@@ -438,6 +438,7 @@
         if ((m = x.match(/^ThisTurnEnteredFrom_(\w+)$/))) return !!s.turn && c.zT === s.turn.n && c.zFrom === m[1].toLowerCase();
         if (x === 'milledThisTurn') return !!s.turn && c.millT === s.turn.n && zoneOf(s, c.id) === 'graveyard';
         if ((m = x.match(/^hasKeyword([A-Z][A-Za-z]+)$/))) return !!kwOf(s, c)[m[1].toLowerCase()];
+        if ((m = x.match(/^with([A-Z][A-Za-z]+)$/))) { const kx = m[1].toLowerCase(); return !!(info(s.db, c).kw || {})[kx] || !!kwOf(s, c)[kx]; } // « withToxic » (Skrelv's Hive) — info() d'abord : kwOf est en cours d'évaluation pour cette carte
         if (/^(EquippedBy|EnchantedBy|AttachedBy)$/.test(x)) return src.attachedTo === c.id;
         if ((m = x.match(/^ManaCost(\d+)$/))) return String((s.db[c.key] || {}).cost || '') === '{' + m[1] + '}';
         if (x === 'cmcEven' || x === 'cmcOdd') return ((s.db[c.key] || {}).cmc || 0) % 2 === (x === 'cmcEven' ? 0 : 1);
@@ -4808,6 +4809,7 @@
     { const m = base.match(/^Sacrificed\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Nasty End : « if the sacrificed creature was legendary »
     if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
+    { const m = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Counters\.([A-Za-z0-9]+)$/); if (m) return true; } // Skrelv's Hive : « Corrupted — tant qu'un adversaire a trois marqueurs poison »
     { const m = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Valid (.+)$/); if (m) return fgKnown(m[2]); } // Émérite de la trêve : « if an opponent controls more creatures than you »
     if (base === 'Revealed$CardPower') return true;
     if (base === 'Remembered$CardManaCost') return true;
@@ -4962,6 +4964,12 @@
     else if (base === 'PlayerCountPlayers$Amount') n = living(s).length;
     else if (base === 'PlayerCountPropertyYou$SacrificedThisTurn') { const P = s.players[you]; n = P && s.turn && P.sacTn === s.turn.n ? P.sacN || 0 : 0; }
     else if (base === 'PlayerCountOpponents$Amount') n = living(s).filter((q) => q !== you).length;
+    else if ((mm = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Counters\.([A-Za-z0-9]+)$/))) {
+      // Corrupted (Skrelv's Hive) : le plus haut (ou plus bas) nombre de marqueurs du type donné parmi les adversaires
+      const kind = mm[2].toUpperCase();
+      const vals = living(s).filter((q) => q !== you).map((q) => (kind === 'POISON' ? (s.players[q].poison || 0) : (((s.players[q] || {}).pc || {})[kind.toLowerCase()] || 0)));
+      n = vals.length ? (mm[1] === 'Highest' ? Math.max(...vals) : Math.min(...vals)) : 0;
+    }
     else if ((mm = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Valid (.+)$/))) {
       // Nombre le plus haut (ou le plus bas) de permanents correspondant au filtre, parmi les adversaires
       const flt = mm[2].trim();
