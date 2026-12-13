@@ -14225,5 +14225,47 @@ t('Knight of New Alara : +1/+1 par couleur, sur les seules créatures multicolor
   return true;
 });
 
+// Orzhov Advokist : « each player may put two +1/+1 counters on a creature they control. If a player does,
+// creatures that player controls can't attack you or planeswalkers you control until your next turn. »
+t('Orzhov Advokist : marqueurs facultatifs par joueur et interdiction d’attaquer ciblée', () => {
+  const s = H.game3(db);
+  s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  const adv = H.add(s, 'A', k('Orzhov Advokist'), 'battlefield');
+  const a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const c1 = H.add(s, 'C', k('Hill Giant'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:Phase', { pid: 'A', step: 'upkeep' });
+  let guard = 0;
+  while (guard++ < 30) {
+    if ((s.choices || []).length) {
+      for (const ch of s.choices.slice()) {
+        const want = ch.pid === 'A' ? a1 : ch.pid === 'B' ? b1 : null;
+        const it0 = want && (ch.items || []).find((i) => i.v === want);
+        MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: it0 ? [it0.v] : [] }, ch.pid);
+      }
+      continue;
+    }
+    if ((s.stack || []).length) { MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); continue; }
+    break;
+  }
+  const ctr = (id) => (s.cards[id].counters || {})['+1/+1'] || 0;
+  if (ctr(a1) !== 2 || ctr(b1) !== 2) return `marqueurs : ours=${ctr(a1)}, géant de B=${ctr(b1)} (2 et 2 attendus)`;
+  if (ctr(b2) || ctr(c1) || ctr(adv)) return `créature non choisie marquée (B2=${ctr(b2)} C1=${ctr(c1)} advokist=${ctr(adv)})`;
+  // B a mis les marqueurs : il ne peut plus attaquer A, mais peut attaquer C
+  s.turn = { pid: 'B', n: 3, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, pw: {} };
+  MT.Rules.action(s, 'B', { type: 'attack', id: b1, def: 'A' }, 'B');
+  if (s.combat.attackers[b1]) return 'B attaque A alors que ses créatures doivent être retenues';
+  MT.Rules.action(s, 'B', { type: 'attack', id: b1, def: 'C' }, 'B');
+  if (!s.combat.attackers[b1]) return 'B ne peut pas attaquer C (seule la direction A est interdite)';
+  // C n'a pas mis de marqueurs : il attaque A librement
+  delete s.combat.attackers[b1];
+  s.turn = { pid: 'C', n: 3, step: 'attackers' }; s.prio = { pid: 'C', passed: [] };
+  MT.Rules.action(s, 'C', { type: 'attack', id: c1, def: 'A' }, 'C');
+  if (!s.combat.attackers[c1]) return 'C est retenu alors qu’il n’a pas mis de marqueurs';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -4898,7 +4898,7 @@
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
-  const FG_DEF = /^(ExiledWith|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(ExiledWith|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).replace(/\.withoutSuspend$/i, '').split('.!')).every((y) => FG_DEF.test(y.trim())
     || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
   const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore', BLIGHT: 'blight' };
@@ -5373,6 +5373,10 @@
         && only(st, ['Mode', 'ValidCard', 'ValidSA', 'Caster', 'Description'])) out.push({ k: 'flash', st });
       // « … creatures they control can't attack Jaces you control this turn » (Jace, Multiverse Architect)
       else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature.ControlledBy Remembered' && st.Target && fgKnown(st.Target) && only(st, ['Mode', 'ValidCard', 'Target', 'Description']) && p.RememberObjects && eot) out.push({ k: 'noAtk', st });
+      // « If a player does, creatures that player controls can't attack you or planeswalkers you control
+      // until your next turn » (Orzhov Advokist) : le joueur concerné est le contrôleur de la carte choisie.
+      else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature.RememberedPlayerCtrl' && st.Target && fgKnown(st.Target)
+        && only(st, ['Mode', 'ValidCard', 'Target', 'Description']) && p.RememberObjects && FG_EDUR[dur] !== null) out.push({ k: 'noAtk', st });
       else if (st.Mode === 'Continuous' && /^(You|Player|Opponent)$/.test(st.Affected || '') && st.SetMaxHandSize === 'Unlimited' && FG_EDUR[dur] === null && only(st, ['Mode', 'Affected', 'SetMaxHandSize', 'Description'])) out.push({ k: 'nomax', st });
       // « If a player is dealt damage this way, they can't gain life for the rest of the game » (Screaming Nemesis)
       else if (st.Mode === 'CantGainLife' && /^Player\.IsRemembered$/.test(String(p.RememberObjects || '')) && st.ValidPlayer === 'Player.IsRemembered'
@@ -5833,6 +5837,8 @@
           switch (d0.replace(/\.withoutSuspend$/i, '')) { // « Remembered.withoutSuspend » : propriété de filtre Forge (Taigam)
             case 'You': add({ pid: ctrl }); break;
             case 'ChosenCard': ((cardOf(me.id) || me).chosenCards || []).forEach((id) => add(cardOf(id) ? { card: cardOf(id) } : null)); break;
+            // « RememberObjects$ ChosenCardController » (Orzhov Advokist) : les joueurs qui ont choisi une carte
+            case 'ChosenCardController': { const seen = new Set(); ((cardOf(me.id) || me).chosenCards || []).forEach((id) => { const cc = cardOf(id); if (cc && cc.ctrl && !seen.has(cc.ctrl)) { seen.add(cc.ctrl); add({ pid: cc.ctrl }); } }); break; }
             case 'TriggeredSpellAbility': add(it.ctxSid && s.stack.some((y) => y.sid === it.ctxSid) ? { sid: it.ctxSid } : null); break;
             case 'ChosenPlayer': case 'Player.Chosen': { const cp = (cardOf(me.id) || me).chosenPlayer; add(cp && s.players[cp] ? { pid: cp } : null); break; }
             case 'NextPlayerToYourRight': case 'Player.ToYourRight': case 'Player.ToYourLeft': {
@@ -6801,8 +6807,12 @@
               L(s, ctrl, `${pn(s, ctrl)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0).`, [me.key, c.key]);
             }
             if (k === 'noAtk') for (const o of defd(p.RememberObjects).filter((x) => x.pid)) {
-              s.fgEff = (s.fgEff || []).concat({ k: 'noAtk', pid: o.pid, tgt: st.Target, ctrl, srcId: me.id, until: 'turn', n: n0 });
-              L(s, ctrl, `${pn(s, o.pid)} ne paie pas : ses créatures ne peuvent pas attaquer ce que protège §0 ce tour-ci.`, [me.key]);
+              // « jusqu'à TON prochain tour » : l'expiration se compte sur le contrôleur de l'effet (exp),
+              // pas sur le joueur bloqué (pid) — sinon la restriction tombe dès la fin du tour de la source.
+              s.fgEff = (s.fgEff || []).concat({ k: 'noAtk', pid: o.pid, tgt: st.Target, ctrl, srcId: me.id, until, exp: ctrl, n: n0 });
+              L(s, ctrl, /^Creature\.RememberedPlayerCtrl$/.test(String(st.ValidCard))
+                ? `${pn(s, o.pid)} : ses créatures ne peuvent pas attaquer ${pn(s, ctrl)} ni ses planeswalkers ${DUR[until] || 'ce tour-ci'} (§0).`
+                : `${pn(s, o.pid)} ne paie pas : ses créatures ne peuvent pas attaquer ce que protège §0 ce tour-ci.`, [me.key]);
             }
             if (k === 'mustBlk') for (const c of rem.filter(onBf)) { c.mustBlockT = s.turn ? s.turn.n : 0; L(s, ctrl, `§1 bloque ce tour-ci si possible (§0).`, [me.key, c.key]); }
             // « That token attacks this combat if able » (Howlsquad Heavy) : la statique MustAttack de l'effet ne
@@ -14330,7 +14340,7 @@
       if ((mp.until === 'turn' && old.n >= mp.n) || (mp.until === 'next' && old.pid === mp.pid && old.n > mp.n) || (mp.until === 'yourTurn' && next === mp.pid)) s.cards[id].mayPlay = null;
     }
     if (s.fgEmb) s.fgEmb = s.fgEmb.filter((id) => { const e = s.cards[id] && s.cards[id].emblem; return e && !((e.until === 'turn' && old.n >= e.n) || (e.until === 'next' && old.pid === s.cards[id].ctrl && old.n > e.n) || (e.until === 'yourTurn' && next === s.cards[id].ctrl)); });
-    if (s.fgEff) s.fgEff = s.fgEff.filter((e) => !(e.until === 'turn' && old.n >= e.n) && !(e.until === 'next' && old.pid === e.pid && old.n > e.n) && !(e.until === 'yourTurn' && next === e.pid));
+    if (s.fgEff) s.fgEff = s.fgEff.filter((e) => !(e.until === 'turn' && old.n >= e.n) && !(e.until === 'next' && old.pid === e.pid && old.n > e.n) && !(e.until === 'yourTurn' && next === (e.exp || e.pid)));
     for (const c of bfCards(s)) if (c.lmods) { c.lmods = c.lmods.filter((e) => !(e.until === 'next' && old.pid === e.pid && old.n > e.n) && !(e.until === 'yourTurn' && next === e.pid)); if (!c.lmods.length) c.lmods = null; }
     if (s.mind) mindEnd(s);
     s.turn = { pid: next, n: s.turn.n + 1, step: 'untap' };
@@ -15177,6 +15187,12 @@
             : (!pwId && a.def === x.pid));
           if (fbid) { warn(s, pid, pwId ? '§0 ne peut pas attaquer §1 (§2).' : `§0 ne peut pas attaquer ${pn(s, a.def)} (§1).`,
             pwId ? [c.key, pwO.key, fbid.src.key] : [c.key, fbid.src.key]); return true; }
+        }
+        // « If a player does, creatures that player controls can't attack you or planeswalkers you control
+        // until your next turn » (Orzhov Advokist) : restriction de direction portée par un effet temporaire.
+        if (a.def && s.players[a.def]) {
+          const noP = (s.fgEff || []).find((e) => e.k === 'noAtk' && e.pid === pid && fgValid(s, { id: e.srcId, ctrl: e.ctrl }, e.tgt, { pid: a.def }));
+          if (noP) { warn(s, pid, `§0 ne peut pas attaquer ${pn(s, a.def)} : ses créatures sont retenues (§1).`, [c.key, (s.cards[noP.srcId] || c).key]); return true; }
         }
         // Pramikon, Sky Rampart : chacun n'attaque que le plus proche adversaire dans le sens choisi
         if (a.def && s.players[a.def] && a.def !== pid) {
