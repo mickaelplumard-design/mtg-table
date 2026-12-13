@@ -4503,7 +4503,7 @@
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen', 'RememberLKI'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
-    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined'],
+    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
@@ -5743,7 +5743,7 @@
           if (api === 'ChangeZone' && !p.Defined && !p.ValidTgts && from !== 'library') { // « put a creature card from your hand onto the battlefield »
             const who = p.DefinedPlayer === 'TriggeredPlayer' && it.ctxPid && s.players[it.ctxPid] ? it.ctxPid : ctrl; // Braids, Conjurer Adept : le joueur de l'entretien
             const wait = !!p.RememberChanged; // Scroll Rack : cartes exilées retenues, la suite attend le choix
-            startZonePick(s, who, { what: 'card', n: p.ChangeNum ? amt('ChangeNum') : 1, dest: to === 'hand' ? 'hand' : to === 'library' ? 'bottom' : to === 'exile' ? 'ex' : p.Tapped === 'True' ? 'bft' : 'bf', optional: p.Mandatory !== 'True', zone: from, fg: p.ChangeType, fgSrc: { id: me.id, ctrl: who }, mem: wait ? me.id : null, fgThen: wait ? { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null }, it);
+            startZonePick(s, who, { what: 'card', n: p.ChangeNum ? amt('ChangeNum') : 1, dest: to === 'hand' ? 'hand' : to === 'library' ? 'bottom' : to === 'exile' ? 'ex' : p.Tapped === 'True' ? 'bft' : 'bf', optional: p.Mandatory !== 'True', zone: from, fg: p.ChangeType, fgSrc: { id: me.id, ctrl: who }, fd: p.ExileFaceDown === 'True', mem: wait ? me.id : null, fgThen: wait ? { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (wait) return;
             break;
           }
@@ -10454,7 +10454,7 @@
     const p = s.players[pid];
     const spec = cardSpec(o.what);
     p.searching = true; p.peek = [];
-    p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: !!o.optional, zone: o.zone || 'graveyard' }, spec);
+    p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: !!o.optional, zone: o.zone || 'graveyard', fd: !!o.fd }, spec);
     if (o.dest === 'bottom' || (o.dest === 'top' && o.zone === 'hand')) p.search.reveal = false; // carte cachée : pas révélée
     if (o.fg) Object.assign(p.search, { fg: o.fg, fgSrc: o.fgSrc }); // filtre Forge (« Creature.YouCtrl »)
     if (o.attachTo) p.search.attachTo = o.attachTo;                       // la carte choisie arrive attachée
@@ -10464,7 +10464,7 @@
     const ZN = p.search.zone === 'hand' ? 'ta main' : 'ton cimetière';
     p.search.label = p.search.label.replace('de ton cimetière', 'de ' + ZN);
     const any = p.zones[p.search.zone].some((id) => matchSearch(s, s.cards[id], p.search));
-    if (!any) { L(s, pid, `Aucune carte valide dans le cimetière de ${pn(s, pid)} (${p.search.label}).`, [], 'sys'); p.search = null; p.searching = false; return; }
+    if (!any) { L(s, pid, `Aucune carte valide dans ${p.search.zone === 'hand' ? 'la main' : 'le cimetière'} de ${pn(s, pid)} (${p.search.label}).`, [], 'sys'); p.search = null; p.searching = false; return; }
     L(s, pid, `${p.search.zone === 'hand' ? '✋' : '🪦'} ${pn(s, pid)} choisit dans ${p.search.zone === 'hand' ? 'sa main' : 'son cimetière'} : ${p.search.label}.`, [], 'sys');
   }
   // « Look at the top N cards… you may put a X card from among them … » : recherche limitée aux cartes regardées.

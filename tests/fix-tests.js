@@ -11882,5 +11882,65 @@ t('Shifting Woodland : la copie s’efface à la fin du tour', () => {
   return !s.cards[land].copyOf && /Land/.test(MT.Rules.info(db, s.cards[land]).type) ? true : 'la copie survit au tour (copyOf=' + s.cards[land].copyOf + ')';
 });
 
+// 683. Scroll Rack : « {1}, {T} : Exilez un nombre quelconque de cartes de votre main face cachée.
+// Mettez autant de cartes du dessus de votre bibliothèque dans votre main. Puis regardez les cartes
+// exilées et mettez-les sur le dessus de votre bibliothèque dans l'ordre de votre choix. »
+// Le script Forge (ChangeZone Hand→Exile + Dig + ChangeZoneAll IsRemembered) était refusé sur le seul
+// paramètre WithMayLook : la carte ne faisait rien. Le choix « un nombre quelconque » passe par la
+// fenêtre de main (n = taille de la main, optionnel), la pioche par le Dig, l'ordre par le dessus.
+t("Scroll Rack : exile N cartes de la main, pioche N, remet les exilées sur le dessus dans l'ordre choisi", () => {
+  const s = H.game(db);
+  const rack = H.add(s, 'A', k('Scroll Rack'), 'battlefield');
+  const h1 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const h2 = H.add(s, 'A', k('Hill Giant'), 'hand');
+  const h3 = H.add(s, 'A', k('Llanowar Elves'), 'hand');
+  const f1 = H.add(s, 'A', k('Forest'), 'library');
+  const i1 = H.add(s, 'A', k('Island'), 'library');
+  const m1 = H.add(s, 'A', k('Mountain'), 'library');
+  const land = H.add(s, 'A', k('Plains'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: land });
+  const chk = MT.Rules.activateCheck(s, 'A', rack, 0, {});
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  H.act(s, 'A', { type: 'activate', id: rack, idx: 0 });
+  H.resolve(s, 1);
+  const sp = s.players.A.search;
+  if (!sp) return 'aucune fenêtre de choix dans la main';
+  if (sp.zone !== 'hand' || sp.n !== 3) return 'fenêtre : zone=' + sp.zone + ' n=' + sp.n + ' (main, 3 attendus)';
+  H.act(s, 'A', { type: 'searchPick', id: h1 });
+  H.act(s, 'A', { type: 'searchPick', id: h2 });
+  if (s.players.A.zones.exile.length !== 2) return 'cartes exilées : ' + s.players.A.zones.exile.length + ' (2 attendues)';
+  H.act(s, 'A', { type: 'endLook' }); // « un nombre quelconque » : on s'arrête à deux
+  if (s.players.A.zones.hand.length !== 3) return 'main après pioche : ' + s.players.A.zones.hand.length + ' (3 attendues : 1 restée + 2 piochées)';
+  if (!s.players.A.zones.hand.includes(f1) || !s.players.A.zones.hand.includes(i1)) return 'les cartes piochées ne sont pas celles du dessus (' + s.players.A.zones.hand.map((id) => s.cards[id].key) .join(',') + ')';
+  const ord = s.players.A.search;
+  if (!ord) return 'aucune fenêtre pour l’ordre des cartes remises sur le dessus';
+  H.act(s, 'A', { type: 'searchPick', id: h2 }); // Hill Giant d'abord : il doit finir au-dessus
+  H.act(s, 'A', { type: 'searchPick', id: h1 });
+  if (s.players.A.search) return 'la fenêtre d’ordre est restée ouverte';
+  const lib = s.players.A.zones.library;
+  if (lib[0] !== h2 || lib[1] !== h1) return 'dessus de la bibliothèque : ' + [lib[0], lib[1]].map((id) => s.cards[id].key).join(',');
+  if (lib.length !== 3) return 'taille de la bibliothèque : ' + lib.length + ' (3 attendues)';
+  return s.players.A.zones.hand.includes(h3) && !s.players.A.zones.hand.includes(h1) && !s.players.A.zones.hand.includes(h2) ? true : 'la main ne contient pas les bonnes cartes';
+});
+
+// 684. Scroll Rack, contre-épreuve : « un nombre quelconque » peut être zéro (rien exilé, rien pioché)
+t('Scroll Rack : en n’exilant aucune carte, on ne pioche rien et la bibliothèque ne bouge pas', () => {
+  const s = H.game(db);
+  const rack = H.add(s, 'A', k('Scroll Rack'), 'battlefield');
+  const h1 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const f1 = H.add(s, 'A', k('Forest'), 'library');
+  const i1 = H.add(s, 'A', k('Island'), 'library');
+  const land = H.add(s, 'A', k('Plains'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: land });
+  H.act(s, 'A', { type: 'activate', id: rack, idx: 0 });
+  H.resolve(s, 1);
+  if (!s.players.A.search) return 'aucune fenêtre de choix dans la main';
+  H.act(s, 'A', { type: 'endLook' }); // on ne prend rien
+  if (s.players.A.zones.exile.length) return 'des cartes ont été exilées';
+  if (s.players.A.zones.hand.length !== 1 || !s.players.A.zones.hand.includes(h1)) return 'la main a changé (' + s.players.A.zones.hand.length + ')';
+  const lib = s.players.A.zones.library;
+  return lib[0] === f1 && lib[1] === i1 && lib.length === 2 ? true : 'bibliothèque modifiée (' + lib.map((id) => s.cards[id].key).join(',') + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
