@@ -18,13 +18,21 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 992 cartes automatisées sur 34 480** (84 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 994 cartes automatisées sur 34 480** (84 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 086 cartes automatisées sur 11 368** soit **88,8 %**, et **96,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 275 cartes bloquées, 7 sans fiche.
+  **10 087 cartes automatisées sur 11 368** soit **88,8 %**, et **96,8 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 274 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Battle Angels of Tyr** (8 decks, et **Rakdos the Defiler** en profite) : « à chaque fois que cette créature inflige
+  des blessures de combat à un joueur, piochez une carte si ce joueur a plus de cartes en main que chacun des autres.
+  Puis créez un jeton Trésor s'il contrôle plus de terrains que chacun des autres. Puis gagnez 3 PV s'il a plus de PV
+  que chacun des autres. » Les trois montants du script Forge manquaient : `TriggeredTarget$Valid Land.YouCtrl`
+  (les terrains du joueur blessé) et `PlayerCountDefinedNonTriggeredTarget$Highest…` (le maximum chez les **autres**
+  joueurs — le joueur du déclencheur est exclu du groupe, sinon la comparaison stricte serait toujours fausse).
+  Testé condition par condition : main seule → 1 pioche, terrains seuls → 1 trésor, PV seuls → 3 PV, aucun avantage
+  → rien. 2 cartes de plus au corpus, 0 perte.
 - **Howlsquad Heavy** (8 decks) : « au début du combat à votre tour, créez un jeton Goblin 1/1 rouge ; ce jeton attaque
   ce combat s'il le peut » (et **Suppressor Skyguard** en profite). Le script Forge décrit cet ordre par un effet
   `DB$ Effect | StaticAbilities$ MustAttack | Duration$ UntilEndOfCombat` : la durée n'existait pas dans `FG_EDUR`
