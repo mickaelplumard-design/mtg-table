@@ -18,11 +18,18 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 802 cartes automatisées sur 34 480** (83,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 810 cartes automatisées sur 34 480** (83,6 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 003 cartes automatisées sur 11 368** soit **88,0 %**, et **96,3 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 358 cartes bloquées, 7 sans fiche.
+  **10 008 cartes automatisées sur 11 368** soit **88,1 %**, et **96,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 353 cartes bloquées, 7 sans fiche.
+- **Réductions de coût Forge par leur filtre** : une statique `ReduceCost` était refusée dès que son `ValidCard`
+  portait une comparaison de valeur de mana (`Card.cmcGE7`) ou la zone de lancement (`Card.wasCastFromYourGraveyard`),
+  si bien que la ligne restait « non gérée » et le sort se payait plein prix. La réduction est maintenant appliquée
+  (`castCheck`, avant `planPay`) pour **It That Heralds the End** (sorts incolores de valeur 7+ : −{1}), **Thryx, the
+  Sudden Storm** (valeur 5+ : −{1}) et **Gravebreaker Lamia** (sorts lancés depuis ton cimetière : −{1}) ; le filtre
+  est évalué sur la carte réellement lancée, donc un petit sort ou un sort coloré ne profite pas de la remise.
+  Débloque 5 cartes (avec Emet-Selch of the Third Seat et Krosan Drover, mêmes filtres) et **32 emplacements de deck**.
 - **Modulaire N** (702.43) : « ce permanent arrive avec N marqueurs +1/+1 ; quand il est mis dans un cimetière
   depuis le champ de bataille, son contrôleur peut les mettre sur une créature-artefact ciblée » — le mot-clé
   n'était connu ni de la liste des mots-clés ni du lecteur de lignes de règles, donc la ligne `Modular 1`
