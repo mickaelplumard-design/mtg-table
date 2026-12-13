@@ -2167,6 +2167,13 @@
     return (k['pro:C'] && !cols.length) || (k['pro:multi'] && cols.length > 1) || (k['pro:colors'] && cols.length > 0) || cols.some((x) => k['pro:' + x]);
   }
   function giveProt(c, cols, perm) { const add = {}; for (const x of cols) if (x) add['pro:' + x] = true; if (perm) c.permKw = Object.assign({}, c.permKw, add); else c.kwTemp = Object.assign({}, c.kwTemp, add); }
+  // « Défense talismanique contre une couleur » (Hexproof from [couleur], Skrelv) : la cible ne peut pas être
+  // visée par une source de cette couleur. Clés « hexFrom:W/U/B/R/G » posées par fgKwMap (Pump, KW$ Hexproof:…).
+  function hexFromBlocks(s, k, src) {
+    if (!src || !src.key || !k) return false;
+    const has = Object.keys(k).some((x) => k[x] && /^hexFrom:/.test(x)); if (!has) return false;
+    return permColors(s, src).some((x) => k['hexFrom:' + x]);
+  }
   // Détacher un équipement / une aura de son porteur (Akiri, « unattach »)
   function ldetach(s, pid, c) { if (!c) return; const host = c.attachedTo && s.cards[c.attachedTo]; c.attachedTo = null; L(s, pid, `§0 est détaché${host ? ' de §1' : ''}.`, host ? [c.key, host.key] : [c.key]); }
   // Absorption N (Lymph Sliver) : nombre de blessures prévenues
@@ -3160,7 +3167,7 @@
       }
       if (!ownerTOk(s, it, x) || !x.id) return true;
       const c = s.cards[x.id]; const k = kwOf(s, c);
-      return !(k.shroud || (k.hexproof && c.ctrl !== pid)) && !protects(s, c, src);
+      return !(k.shroud || ((k.hexproof || hexFromBlocks(s, k, src)) && c.ctrl !== pid)) && !protects(s, c, src);
     };
     // « cible un SORT » : seuls les objets de la pile sont des cibles (Tutelle féroce proposait tout le plateau).
     // « ou un permanent / ou un joueur » rouvre les deux autres familles (Return target spell or permanent…).
@@ -4704,7 +4711,7 @@
     'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
   const FG_API = {
     Draw: ['NumCards', 'NumCardsDesc', 'Activator'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
-    Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
+    Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
@@ -4712,7 +4719,7 @@
     ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory'],
-    Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
+    Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'RememberFound', 'MinTotalCMC', 'RememberRevealed',
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
@@ -5192,6 +5199,10 @@
       // posée SUR la source pour la durée de l'effet (lue par fgNoBlock).
       else if (st.Mode === 'CantBlockBy' && /^(?:Card|Creature|Permanent)\.EffectSource$/.test(st.ValidAttacker || '') && (!st.ValidBlocker || fgKnown(st.ValidBlocker))
         && only(st, ['Mode', 'ValidAttacker', 'ValidBlocker', 'Description'])) out.push({ k: 'cbTmp', st });
+      // « It can't be blocked by creatures of that color this turn » (Skrelv) : restriction portée par la
+      // créature MÉMORISÉE, filtrée sur la couleur choisie à la source.
+      else if (st.Mode === 'CantBlockBy' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(st.ValidAttacker || '') && /^Creature\.ChosenColor$/.test(st.ValidBlocker || '')
+        && only(st, ['Mode', 'ValidAttacker', 'ValidBlocker', 'Description']) && p.RememberObjects && eot) out.push({ k: 'cbCol', st });
       else if (st.Mode === 'Continuous' && /^(Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && eot
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
         && (!st.AddKeyword || String(st.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) out.push({ k: 'pump', st });
@@ -5270,7 +5281,7 @@
         const tt0 = String(p.TargetType).split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean); // les prédicats Forge (.singleTarget+IsTargeting You) ne changent pas la nature de la cible
         if (!tt0.length || !tt0.every((x) => /^(Spell|Activated|Triggered)$/.test(x))) return 'r7'; }
       for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
-      if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^HIDDEN /i.test(k.trim()) || (api === 'Pump' && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())))) return 'r9';
+      if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (api === 'Pump' && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())))) return 'r9';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
       if (p.CounterType && !String(p.CounterType).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9 ]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase()))) return 'r10'; // marqueurs mot-clé (Double Strike, Indestructible, Flying…) et marqueurs nommés
       if (api === 'Token' && (!fgToken(p.TokenScript) || (p.TokenOwner && !FG_DEF.test(p.TokenOwner)))) return 'jeton ' + p.TokenScript;
@@ -5826,6 +5837,10 @@
             break;
           }
           const list = api === 'PumpAll' ? all(p.ValidCards) : cards('Self').filter(onBf);
+          // Mots-clés accordés, avec leur valeur : « Toxic:2 » garde le nombre, « Hexproof:ChosenColor »
+          // (Skrelv, Defector Mite) prend la couleur choisie à la source avant d'être traduit en clé.
+          const kwTxt = p.KW ? String(p.KW).replace(/\bChosenColor\b/g, (cardOf(me.id) || me).chosenColor || '') : '';
+          const kwMap = fgKwMap(kwTxt);
           // « double its power until end of turn » (Death Kiss) : X = la force actuelle de chaque carte
           const isDbl = (v) => /^double$/i.test(String(v || ''));
           const dblA = isDbl(p.NumAtt), dblD = isDbl(p.NumDef);
@@ -5836,8 +5851,8 @@
             const a1 = dblA ? Math.max(0, pt(s, c).p) : a, d1 = dblD ? Math.max(0, pt(s, c).t) : d;
             // mot-clé caché « HIDDEN This card doesn't untap during your next untap step. » (Mur de givre)
             if (p.KW && /doesn't untap during (?:your|its controller['’]s) next untap step/i.test(String(p.KW))) c.skipUntap = (c.skipUntap || 0) + 1;
-            if (long) { c.lmods = (c.lmods || []).concat({ p: a1, t: d1, kw: p.KW ? fgKwArr(p.KW) : [], pid: ctrl, until: pdu, n: s.turn ? s.turn.n : 0 }); continue; }
-            if (a1 || d1) c.mods = (c.mods || []).concat({ p: a1, t: d1 }); if (p.KW) { c.kwTemp = c.kwTemp || {}; for (const k of fgKwArr(p.KW)) c.kwTemp[k] = true; }
+            if (long) { c.lmods = (c.lmods || []).concat({ p: a1, t: d1, kw: Object.keys(kwMap), pid: ctrl, until: pdu, n: s.turn ? s.turn.n : 0 }); continue; }
+            if (a1 || d1) c.mods = (c.mods || []).concat({ p: a1, t: d1 }); if (p.KW) { c.kwTemp = c.kwTemp || {}; Object.assign(c.kwTemp, kwMap); }
           }
           const fA = fA0, fD = fD0;
           if (list.length && (fA || fD || p.KW)) L(s, ctrl, `${list.length > 1 ? list.length + ' créatures gagnent' : '§1 gagne'} ${fA || fD ? (fA < 0 ? '' : '+') + fA + '/' + (fD < 0 ? '' : '+') + fD : ''}${p.KW ? ' ' + String(p.KW).toLowerCase() : ''} ${!long ? "jusqu'à la fin du tour" : pdu === 'yourTurn' ? 'jusqu’à son prochain tour' : pdu === 'next' ? 'jusqu’à la fin de son prochain tour' : 'définitivement'} (§0).`, [me.key, list[0].key]);
@@ -5969,6 +5984,7 @@
         case 'Cleanup':
           if (p.ClearRemembered) me.fgMem = [];
           if (p.ClearChosenCard === 'True') { (cardOf(me.id) || me).chosenCards = []; } // Kamiz : la carte choisie n'est plus retenue
+          if (p.ClearChosenColor === 'True') { (cardOf(me.id) || me).chosenColor = null; } // Skrelv : la couleur choisie ne sert plus
           break;
         case 'ChangeZone': case 'ChangeZoneAll': {
           const from = ZN[p.Origin], to = ZN[p.Destination];
@@ -6627,6 +6643,12 @@
               L(s, ctrl, `${pn(s, ctrl)} peut activer une capacité de loyauté supplémentaire de chaque planeswalker qu'il contrôle ce tour-ci (§0).`, [me.key]);
             }
             if (k === 'unb') for (const c of rem.filter(onBf)) { c.kwTemp = c.kwTemp || {}; c.kwTemp.unblockable = true; L(s, ctrl, `§1 ne peut pas être bloqué(e) ce tour-ci (§0).`, [me.key, c.key]); }
+            if (k === 'cbCol') { // « ne peut pas être bloquée par les créatures de la couleur choisie » (Skrelv)
+              const chc = String((cardOf(me.id) || me).chosenColor || '');
+              const col = FG_COLOR[chc] || FG_COLOR[chc.charAt(0).toUpperCase() + chc.slice(1).toLowerCase()] || (/^[WUBRG]$/i.test(chc) ? chc.toUpperCase() : null);
+              const nomCol = { W: 'blanches', U: 'bleues', B: 'noires', R: 'rouges', G: 'vertes' }[col] || String(chc).toLowerCase();
+              for (const c of rem.filter(onBf)) { c.noBlockCol = col; L(s, ctrl, `§1 ne peut pas être bloqué(e) par les créatures ${nomCol} ce tour-ci (§0).`, [me.key, c.key]); }
+            }
             if (k === 'cbTmp') { // restriction de blocage propre à la source (Gingerbrute : sauf célérité)
               const ex = /^Creature\.without([A-Z][A-Za-z]+)$/.exec(st.ValidBlocker || '');
               const sauf = ex ? ' sauf par des créatures avec ' + ({ haste: 'la célérité', flying: 'le vol', reach: 'la portée', menace: 'la menace', trample: 'le piétinement', deathtouch: 'le contact mortel', lifelink: 'le lien de vie' }[ex[1].toLowerCase()] || String(ex[1]).toLowerCase()) : '';
@@ -11141,6 +11163,12 @@
 
   // « A & B » de Forge → clés de mots-clés (texte compris, sinon forme Forge)
   const fgKwArr = (str) => [].concat(...String(str || '').split(' & ').map((k) => { const a = kwList(k); if (a.length) return a; const x = fgKwKey(k); return x ? [x] : []; }));
+  // Mots-clés accordés avec leur VALEUR (mot-clé → valeur) : « Toxic:2 » vaut 2 (kw.toxic numérique),
+  // « Hexproof:White » devient « hexFrom:W ». Utilisé par Pump (KW$ … | DefinedKW$ ChosenColor).
+  const fgKwMap = (str) => { const o = {}; for (const part of String(str || '').split(' & ')) { const t = part.trim(); if (!t) continue;
+    const tm = /^Toxic:(\d+)$/i.exec(t); if (tm) { o.toxic = (+o.toxic || 0) + +tm[1]; continue; }
+    const tk = /^Hexproof:(White|Blue|Black|Red|Green)$/i.exec(t); if (tk) { o['hexFrom:' + FG_COL[tk[1].toLowerCase()]] = true; continue; }
+    for (const k of fgKwArr(t)) o[k] = true; } return o; };
   function grantKw(c, list) { c.kwTemp = c.kwTemp || {}; for (const k of kwList(list)) c.kwTemp[k] = true; }
   function mill(s, pid, n) {
     n = fgApplyN(n, fgRepls(s, 'mill').filter(([o, q]) => fgValid(s, o, q.ValidPlayer, { pid })));
@@ -13974,7 +14002,7 @@
       L(s, pen.ctrl, `§0 n'a pas été lancée ce tour-ci : la capacité a infligé ${pen.dmg} blessure(s) à chaque adversaire.`, [pen.ctxKey], 'sys');
     }
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !(x.eot || (x.next && s.turn.pid === x.by && s.turn.n > x.n))); if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
-    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.fgTrigEot) { c.fgTrig = null; c.fgTrigEot = false; } /* déclencheur accordé jusqu'à la fin du tour (Animate Triggers$) : retiré au nettoyage */ if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; if (c.nonLeg) c.nonLeg = false; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.saddled = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
+    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.fgTrigEot) { c.fgTrig = null; c.fgTrigEot = false; } /* déclencheur accordé jusqu'à la fin du tour (Animate Triggers$) : retiré au nettoyage */ if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; if (c.nonLeg) c.nonLeg = false; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.saddled = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; c.noBlockCol = null; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
     for (const q of s.order) if (s.players[q]) { const pp = s.players[q]; pp.prevShield = 0; pp.srcShields = []; if (pp.lifeLock && pp.lifeLock.until === 'turn') { pp.lifeLock = null; L(s, q, `Les points de vie de ${pn(s, q)} peuvent de nouveau changer (fin du tour).`, [], 'sys'); } }
     s.combat = null;
     newTurn(s);
@@ -14190,6 +14218,7 @@
     if (ak.skulk && pt(s, b).p > pt(s, at).p) return false; // furtivité (702.118)
     if (!!ak.shadow !== !!bk.shadow) return false; // ombre (702.28)
     if (ak.horsemanship && !bk.horsemanship) return false; // équitation (702.31)
+    if (at.noBlockCol && permColors(s, b).includes(at.noBlockCol)) return false; // couleur choisie (Skrelv)
     for (const k in ak) { const w = k.startsWith('walk:') && k.slice(5); if (!w) continue; // traversée : le défenseur contrôle un tel terrain
       if (bfCards(s).some((o) => o.ctrl === b.ctrl && isType(s.db, o, 'Land') && (/ land$/.test(w) ? isType(s.db, o, w.split(' ')[0] === 'nonbasic' ? 'Land' : w.split(' ')[0][0].toUpperCase() + w.split(' ')[0].slice(1)) && (w !== 'nonbasic land' || !isType(s.db, o, 'Basic')) : isType(s.db, o, w[0].toUpperCase() + w.slice(1))))) return false; }
     return !ak.unblockable && !(ak.flying && !(bk.flying || bk.reach)) && !fgNoBlock(s, b, at) && !protects(s, at, b);
@@ -14684,7 +14713,7 @@
           if (!x.id) return true;
           const c = s.cards[x.id]; if (!c) return false;
           const k = kwOf(s, c);
-          if (k.shroud || (k.hexproof && c.ctrl !== pid)) { warn(s, pid, `§0 ne peut pas être ciblé(e) (${k.shroud ? 'linceul' : 'défense talismanique'}).`, [c.key]); return false; }
+          if (k.shroud || ((k.hexproof || hexFromBlocks(s, k, s.cards[it.cardId || it.srcId])) && c.ctrl !== pid)) { warn(s, pid, `§0 ne peut pas être ciblé(e) (${k.shroud ? 'linceul' : 'défense talismanique'}).`, [c.key]); return false; }
           if (protects(s, c, s.cards[it.cardId || it.srcId])) { warn(s, pid, `§0 a la protection contre §1 : pas une cible légale.`, [c.key, it.key]); return false; }
           return true;
         });

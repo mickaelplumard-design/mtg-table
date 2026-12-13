@@ -17,7 +17,7 @@ ringleader → main: Skirk Prospector, Goblin Lackey | dessous: Island, Forest
     Goblin Ringleader se résout et arrive sur le champ de bataille.
     ⚡ Capacité déclenchée de Goblin Ringleader : « When ~ enters, reveal the top four cards of your library. Put all Goblin cards revealed this way into your hand and the rest on the bottom of your library in any order. »
     La capacité de Goblin Ringleader se résout.
-    révèle les 4 cartes du dessus et prend Skirk Prospector, Goblin Lackey.
+    Micka révèle les 4 cartes du dessus et prend Skirk Prospector, Goblin Lackey.
     Micka met les 2 autre(s) carte(s) au-dessous de sa bibliothèque, dans un ordre aléatoire.
 bowmasters → A[Orcish Bowmasters, Orc Army] B[] | B 19
     Orcish Bowmasters se résout et arrive sur le champ de bataille.
@@ -33,13 +33,13 @@ marchesa → monarque A
     ⚡ Capacité déclenchée de Queen Marchesa : « When ~ enters, you become the monarch. »
     La capacité de Queen Marchesa se résout.
     👑 Micka devient le monarque (il piochera une carte à chaque étape de fin).
-exquisite → A 20 B 17
-    Bob rejoint la partie.
+exquisite → A 23 B 17
     Micka lance Lightning Bolt sans payer son coût.
     🎯 Cibles de Lightning Bolt : Bob.
     Lightning Bolt se résout.
     ⚡ Capacité déclenchée de Exquisite Blood : « Whenever an opponent loses life, you gain that much life. »
     La capacité de Exquisite Blood se résout.
+    💚 Micka gagne 3 PV.
 wasteNot → A[Waste Not, Pest, Zombie] B[] | mainA 0
     ⚡ Capacité déclenchée de Waste Not : « Whenever an opponent discards a creature card, create a 2/2 black Zombie creature token. »
     Micka crée un jeton Pest.
@@ -85,7 +85,7 @@ lightUp → jouables 2
     Bob rejoint la partie.
     Micka lance Light Up the Stage sans payer son coût.
     Light Up the Stage se résout.
-    exile les 2 cartes du dessus.
+    Micka exile les 2 cartes du dessus.
     Micka peut jouer Island jusqu'à la fin de son prochain tour (Light Up the Stage).
     Micka peut jouer Lightning Bolt jusqu'à la fin de son prochain tour (Light Up the Stage).
 ajani → poison B 2
@@ -156,12 +156,12 @@ barricade → Elfes battlefield (battlefield attendu)
     Lightning Bolt se résout.
     Les blessures infligées par Lightning Bolt sont prévenues.
 vortex → PV 20 → 20
-    Bob rejoint la partie.
-    Micka lance Lightning Bolt sans payer son coût.
     🎯 Cibles de Lightning Bolt : Bob.
     Lightning Bolt se résout.
     ⚡ Capacité déclenchée de Exquisite Blood : « Whenever an opponent loses life, you gain that much life. »
     La capacité de Exquisite Blood se résout.
+    Micka ne gagne pas de points de vie (effet de remplacement).
+    💚 Micka gagne 3 PV.
 liesa → Elfes exile (exile attendu)
     Bob rejoint la partie.
     Micka lance Lightning Bolt sans payer son coût.
@@ -181,7 +181,7 @@ revivify → Elfes hand
     Llanowar Elves meurt (blessures mortelles).
     Micka lance Revivify sans payer son coût.
     Revivify se résout.
-    🎲 Micka lance un d20 : 6 + 1 = 7 (Revivify).
+    🎲 Micka lance un d20 : 4 + 1 = 5 (Revivify).
     Llanowar Elves retourne dans la main de son propriétaire (Revivify).
 lichRelic → Kratos graveyard (graveyard attendu)
     🎯 Cibles de Lich's Relic : Kratos, God of War.
@@ -218,7 +218,7 @@ valgavoth → Elfes exile (exile attendu)
     Lightning Bolt se résout.
     Llanowar Elves est détruite (blessures mortelles).
     Llanowar Elves est exilée au lieu d'aller au cimetière (Valgavoth, Terror Eater).
-valgavothPlay → voies may | A 16 PV | A[Valgavoth, Terror Eater, Hill Giant] B[]
+valgavothPlay → voies may,fgmay | A 16 PV | A[Valgavoth, Terror Eater, Hill Giant] B[]
     Lightning Bolt se résout.
     Hill Giant est détruite (blessures mortelles).
     Hill Giant est exilée au lieu d'aller au cimetière (Valgavoth, Terror Eater).
@@ -322,12 +322,12 @@ electro → choix false | B 17 (17) | A[] B[]
     Electrodominance se résout.
     Micka choisit de ne pas le faire (Electrodominance).
 villainous → jouables 0 (2) | exil B 3 (3)
+    Micka rejoint la partie.
     Bob rejoint la partie.
     Micka lance Villainous Wealth (X = 3) sans payer son coût.
     🎯 Cibles de Villainous Wealth : Bob.
     Villainous Wealth se résout.
-    exile les 3 cartes du dessus.
-    Micka choisit de ne pas le faire (Villainous Wealth).
+    Micka exile les 3 cartes du dessus de la bibliothèque de Bob.
 ooze → Ours exile | marqueurs {"+1/+1":1} | A 21 (21)
     Bob rejoint la partie.
     Micka active Scavenging Ooze : « {G}: Exile target card from a graveyard. If it was a creature card, put a +1/+1 counter on ~ and you gain 1 life. » — paie : Forest
@@ -429,12 +429,12 @@ animate → ours battlefield A (battlefield A) puis graveyard (graveyard)
     La capacité de Animate Dead se résout.
     Micka sacrifie Grizzly Bears.
 eternalize → jeton 4/4 (4/4) | carte exile (exile)
+    Micka rejoint la partie.
+    Bob rejoint la partie.
     Micka éternise Timeless Witness (exilée) — engage : Forest, Forest, Forest, Forest, Forest, Forest, Forest.
     La capacité de Timeless Witness se résout.
-    ⚡ Capacité déclenchée de Timeless Witness : « When ~ enters, return target card from your graveyard to your hand. »
+    Capacité de Timeless Witness ignorée : aucune cible légale.
     Micka crée un jeton Timeless Witness.
-    La capacité de Timeless Witness se résout.
-    Aucune carte valide dans le cimetière de Micka (une carte de ton cimetière → dans ta main).
 braids → B 18 (18) | main A 1 (1)
     Micka rejoint la partie.
     Bob rejoint la partie.
@@ -490,5 +490,5 @@ danse → A[Grizzly Bears] B[Hill Giant] | cimetières A Danse Macabre B
     Bob rejoint la partie.
     Micka lance Danse Macabre sans payer son coût.
     Danse Macabre se résout.
-    🎲 Micka lance un d20 : 11.
+    🎲 Micka lance un d20 : 14.
     ✋ À faire à la main pour Danse Macabre : « each player sacrifices a nontoken creature of their choice · add the toughness of the creature you sacrificed this way · return a creature card put into a graveyard this way to the battlefield under your control · 15+ | Return up to two creature cards put into graveyards this way to the battlefield  »

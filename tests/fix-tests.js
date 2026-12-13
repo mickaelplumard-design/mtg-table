@@ -13695,5 +13695,35 @@ t('The Chain Veil : 2 PV perdus en fin de tour seulement sans activation de loya
   return avec === 20 ? true : 'avec une activation de loyauté, ' + avec + ' PV au lieu de 20';
 });
 
+// Lot 315. Skrelv, Defector Mite : la créature visée gagne toxique 1 + défense talismanique contre la couleur
+// choisie, ne peut pas être bloquée par cette couleur, et une source de cette couleur ne peut pas la cibler.
+t('Skrelv, Defector Mite : toxique 1, défense talismanique et blocage refusé pour la couleur choisie', () => {
+  const s = H.game(db); s.phase = 'game';
+  const sk = H.add(s, 'A', k('Skrelv, Defector Mite'), 'battlefield');
+  const ally = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const noir = H.add(s, 'B', k('Typhoid Rats'), 'battlefield'); // créature noire (bloqueur)
+  const vert = H.add(s, 'B', k('Fyndhorn Elves'), 'battlefield'); // créature verte (bloqueur)
+  const plains = H.add(s, 'A', k('Plains'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: plains });
+  H.act(s, 'A', { type: 'activate', id: sk, idx: 0 });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || !it.needT) return 'l’activation ne demande pas de cible';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ally }] });
+  H.pickValue = 'Black'; H.resolve(s); H.pickValue = null;
+  const kw = MT.Rules.kwOf(s, s.cards[ally]);
+  if (kw.toxic !== 1) return 'la créature ne gagne pas toxique 1 (kw.toxic=' + kw.toxic + ')';
+  if (!kw['hexFrom:B']) return 'la défense talismanique contre le noir manque (' + JSON.stringify(kw) + ')';
+  if (MT.Rules.canBlockAtt(s, s.cards[noir], s.cards[ally]) !== false) return 'une créature noire peut encore bloquer la créature protégée';
+  if (MT.Rules.canBlockAtt(s, s.cards[vert], s.cards[ally]) !== true) return 'une créature verte ne peut plus bloquer (restriction trop large)';
+  // Ciblage : un sort NOIR ne peut pas viser la créature, un sort BLANC si.
+  const noirSpell = H.add(s, 'B', k('Go for the Throat'), 'hand');
+  const blancSpell = H.add(s, 'B', k('Swords to Plowshares'), 'hand');
+  s.stack = [{ sid: 'sx1', kind: 'spell', cardId: noirSpell, key: s.cards[noirSpell].key, ctrl: 'B', text: 'Destroy target nonartifact creature.', tText: 'Destroy target nonartifact creature.', targets: [] },
+    { sid: 'sx2', kind: 'spell', cardId: blancSpell, key: s.cards[blancSpell].key, ctrl: 'B', text: 'Exile target creature. Its controller gains life equal to its power.', tText: 'Exile target creature. Its controller gains life equal to its power.', targets: [] }];
+  if (MT.Rules.tgtCands(s, 'B', 'sx1').some((x) => x.id === ally)) return 'un sort noir peut encore cibler la créature protégée';
+  if (!MT.Rules.tgtCands(s, 'B', 'sx2').some((x) => x.id === ally)) return 'un sort blanc ne peut plus cibler la créature (restriction trop large)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
