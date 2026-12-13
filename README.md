@@ -18,13 +18,20 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 540 cartes automatisées sur 34 480** (82,8 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 553 cartes automatisées sur 34 480** (82,8 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 831 cartes automatisées sur 11 368** soit **86,5 %**, et **95,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 530 cartes bloquées, 7 sans fiche.
+  **9 833 cartes automatisées sur 11 368** soit **86,6 %**, et **95,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 528 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Minas Tirith** (32 decks) : « {1}{W}, {T} : piochez une carte. N'activez que si vous avez attaqué avec au moins
+  deux créatures ce tour-ci ». La restriction n'était reconnue par rien (la phrase restait en « ✋ à faire à la main »)
+  et le moteur ne savait pas compter les attaquantes d'un tour. La déclaration d'attaquants pose maintenant les deux
+  compteurs Forge `Count$AttackersDeclared` (nombre de créatures) et `PlayerCountPropertyYou$OpponentsAttackedThisTurn`
+  (adversaires distincts), et la garde `RaidN` refuse l'activation tant que le seuil n'est pas atteint. Débloque aussi
+  **Kaito Shizuki** (pioche puis défausse sauf si vous avez attaqué). +2 cartes jouées, 33 emplacements, 0 perte ;
+  +14 au corpus (mêmes mécaniques hors decks).
 - **Fist of Suns / Jodah, Archmage Eternal / Leyline of Mutation** (3 cartes, 9 emplacements) : « vous pouvez payer
   {W}{U}{B}{R}{G} plutôt que le coût de mana des sorts que vous lancez ». La statique Forge `AlternativeCost`
   (`ValidSA$ Spell | ValidPlayer$ You | Cost$ W U B R G`) n'était pas lue du tout. Elle est désormais acceptée
