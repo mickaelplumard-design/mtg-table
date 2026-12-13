@@ -1937,6 +1937,15 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 }
 #room #deckList > li.sel .dname,
 #room #deckList > li.sel .by { color: var(--accent); }
+/* Ligne à la fois PRISE par un joueur et sélectionnée : c'est la couleur du joueur qui gagne.
+   Sans ça la sélection peignait la ligne avec la couleur d'accent (rouge) au lieu de celle du joueur. */
+#room #deckList > li.inuse.sel,
+#room #deckList > li.inuse.sel:hover {
+  background: color-mix(in srgb, var(--used, #8b97a3) 18%, transparent);
+  border-color: color-mix(in srgb, var(--used, #8b97a3) 55%, #3a434f);
+}
+#room #deckList > li.inuse.sel .dname,
+#room #deckList > li.inuse.sel .by { color: var(--used, #d9c08a); }
 
 /* Marge de sécurité à droite des onglets Semaine / Mois / 2 ans (alignés sur les lignes) */
 #room #statsBox .panel-head { padding-right: 6px; }
