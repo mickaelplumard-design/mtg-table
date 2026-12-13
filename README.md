@@ -18,13 +18,20 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 978 cartes automatisées sur 34 480** (84 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 987 cartes automatisées sur 34 480** (84 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 082 cartes automatisées sur 11 368** soit **88,7 %**, et **96,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 279 cartes bloquées, 7 sans fiche.
+  **10 084 cartes automatisées sur 11 368** soit **88,8 %**, et **96,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 277 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Skrelv's Hive** (8 decks, et **The Seedcore**, 4 decks) : « Corrupted — tant qu'un adversaire a au moins trois
+  marqueurs poison, les créatures que vous contrôlez avec toxique ont le lien de vie. » La statique Forge
+  `Mode$ Continuous | Affected$ Creature.YouCtrl+withToxic | AddKeyword$ Lifelink | CheckSVar$ X | SVarCompare$ GE3`
+  n'était lue par aucune branche : `PlayerCountOpponents$HighestCounters.Poison` (nombre le plus haut de marqueurs
+  poison parmi les adversaires) est maintenant évalué par `fgAmount` et le filtre `+with<Mot-clé>` par `fgValid`.
+  Testé dans les deux sens : 3 marqueurs poison chez l'adversaire → le rat toxique a le lien de vie et fait gagner
+  2 PV ; 2 marqueurs → rien ; une créature sans toxique → rien ; les marqueurs poison du contrôleur ne comptent pas.
 - **Gratuitous Violence** (8 decks) : « si une créature que vous contrôlez devait infliger des blessures à un
   permanent ou à un joueur, elle en inflige le double à la place. » La ligne n'avait ni script Forge ni motif :
   `parseRuleMods` reconnaît la phrase (`dmgDouble`) et `dealDamage` double le montant **avant** les préventions et
