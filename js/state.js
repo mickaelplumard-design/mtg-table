@@ -198,6 +198,8 @@
     }
     // Exhumée : « exile it if it would leave the battlefield »
     if (from.zone === 'battlefield' && c.unearthed && to.zone !== 'exile') { c.unearthed = false; log(s, actor, `§0 (exhumée) est exilée au lieu de quitter le champ de bataille autrement.`, [c.key]); return moveCard(s, actor, id, { zone: 'exile' }, true); }
+    // « If it would leave the battlefield, exile it instead of putting it anywhere else » (Whip of Erebos)
+    if (from.zone === 'battlefield' && c.leaveExile && to.zone !== 'exile') { c.leaveExile = false; log(s, actor, `§0 est exilée au lieu de quitter le champ de bataille autrement.`, [c.key]); return moveCard(s, actor, id, { zone: 'exile' }, true); }
     if (to.zone === 'graveyard' && s.phase === 'game' && !c.token && MT.Rules && MT.Rules.gyRepl) { // « exilez-la à la place » (Forge R: Moved)
       const r = MT.Rules.gyRepl(s, c, from.zone);
       if (r) {
@@ -232,7 +234,7 @@
     if (to.zone !== 'battlefield') {
       c.lastCounters = c.counters || {}; c.gyFromBf = from.zone === 'battlefield' && to.zone === 'graveyard' && s.turn ? s.turn.n : 0;
       if (from.zone === 'battlefield' && to.zone === 'graveyard' && s.turn) c.gyCtrl = c.ctrl; // « a non-Skeleton creature died under your control this turn » (Cult Conscript) // Revivify : « mis au cimetière depuis le champ de bataille ce tour-ci »
-      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; if (to.zone !== 'stack') c.mdfcB = false; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.doors = null; c.suspected = false; c.solved = false; c.prepared = false; c.bkTxt = null; c.giftP = null; c.txtKey = null; c.txtBy = null; c.txtRep = null; c.ctrlTmp = null; c.echoDue = false; c.lmOn = false; c.pair = null; c.pairTxt = null; c.maxSpd = false; c.cipherOn = null; c.ctrlSeen = null; c.ctrSeen = null; if (to.zone !== 'graveyard') c.notCre = false;
+      c.tapped = false; c.counters = {}; c.faceDown = false; c.back = false; c.ctrl = c.owner; if (to.zone !== 'stack') c.mdfcB = false; c.level = 0; c.regen = 0; c.phased = false; c.goads = null; c.fgSv = null; c.chosenCards = null; c.monstrous = false; c.cloaked = false; c.detained = null; c.ringB = false; c.mustBlock = null; c.doors = null; c.suspected = false; c.solved = false; c.prepared = false; c.bkTxt = null; c.giftP = null; c.txtKey = null; c.txtBy = null; c.txtRep = null; c.ctrlTmp = null; c.echoDue = false; c.lmOn = false; c.pair = null; c.pairTxt = null; c.maxSpd = false; c.cipherOn = null; c.ctrlSeen = null; c.ctrSeen = null; c.leaveExile = false; if (to.zone !== 'graveyard') c.notCre = false;
     } else {
       c.ctrl = dest; if (from.zone !== 'battlefield') c.notCre = false; c.faceDown = !!to.faceDown;
       // Room : la moitié lancée est la porte déverrouillée (sans lancer : les deux restent verrouillées)

@@ -12103,5 +12103,34 @@ t('Oko, Thief of Crowns : −1 → 3/3 verte Élan, sans capacités, définitive
   return true;
 });
 
+// Whip of Erebos : « Return target creature card from your graveyard… It gains haste. Exile it at the beginning of
+// the next end step. If it would leave the battlefield, exile it instead of putting it anywhere else. »
+// (Animate.LeaveBattlefield$ Exile → remplacement lu par state.moveCard)
+t('Whip of Erebos : retour du cimetière avec célérité, exil si elle quitte le champ, exil à la fin du tour', () => {
+  const s = H.game(db);
+  const whip = H.add(s, 'A', k('Whip of Erebos'), 'battlefield');
+  const dead = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  s.prio = { pid: 'A', passed: [] };
+  for (let i = 0; i < 4; i++) { const l = H.add(s, 'A', k('Swamp'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); }
+  H.resolve(s);
+  const zoneOf = (id) => Object.keys(s.players.A.zones).find((z) => s.players.A.zones[z].includes(id))
+    || Object.keys(s.players.B.zones).find((z) => s.players.B.zones[z].includes(id));
+  H.act(s, 'A', { type: 'activate', id: whip, idx: 0 });
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'la capacité n’est pas allée sur la pile';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((o) => o.id).filter(Boolean);
+  if (cands.length !== 1 || cands[0] !== dead) return 'cibles proposées : ' + JSON.stringify(cands) + ' (la seule carte du cimetière attendue)';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: dead }] });
+  H.resolve(s);
+  if (zoneOf(dead) !== 'battlefield') return 'la carte n’est pas revenue sur le champ : ' + zoneOf(dead);
+  if (!MT.Rules.kwOf(s, s.cards[dead]).haste) return 'la créature n’a pas la célérité';
+  if (!s.cards[dead].eotExile) return 'l’exil de fin de tour n’est pas programmé';
+  // quitter le champ (blessures mortelles) : exilée au lieu du cimetière
+  MT.Rules.dealDamage(s, s.cards[dead], 'B', s.cards[dead], 10, false); MT.Rules.sba(s);
+  if (zoneOf(dead) !== 'exile') return 'elle est allée en ' + zoneOf(dead) + ' (exil attendu)';
+  if (s.cards[dead].leaveExile) return 'le remplacement est resté armé après l’exil';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
