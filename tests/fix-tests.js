@@ -11309,5 +11309,79 @@ t('Colossal Grave-Reaver : reconnue par la couverture', () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 645. Mind's Dilation : la carte du dessus de l'adversaire est exilée puis lancée gratuitement (réponse oui)
+t("Mind's Dilation : carte exilée lancée sans payer", () => {
+  const s = H.game(db);
+  H.add(s, 'A', k("Mind's Dilation"), 'battlefield');
+  const top = H.add(s, 'B', k('Lightning Bolt'), 'library');
+  H.add(s, 'B', k('Cultivate'), 'library');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+  H.resolve(s);
+  if (H.zone(s, top) !== 'graveyard') return 'carte exilée non lancée : ' + H.zone(s, top);
+  if (s.players.B.zones.library.length !== 1) return 'bibliothèque : ' + s.players.B.zones.library.length + ' (attendu 1)';
+  if (s.players.B.zones.exile.length) return 'carte restée en exil';
+  if ((s.choices || []).length) return 'question restée : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  return true;
+});
+
+// 646. Mind's Dilation : refus → la carte exilée reste en exil
+t("Mind's Dilation : refus de lancer laisse la carte en exil", () => {
+  const s = H.game(db);
+  H.add(s, 'A', k("Mind's Dilation"), 'battlefield');
+  const top = H.add(s, 'B', k('Lightning Bolt'), 'library');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+  H.yes = false;
+  try { H.resolve(s); } finally { H.yes = true; }
+  if (H.zone(s, top) !== 'exile') return 'carte déplacée malgré le refus : ' + H.zone(s, top);
+  if ((s.choices || []).length) return 'question restée : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  return true;
+});
+
+// 647. Mind's Dilation : un terrain au-dessus est exilé mais jamais proposé au lancement
+t("Mind's Dilation : terrain au-dessus → exilé, pas de proposition", () => {
+  const s = H.game(db);
+  H.add(s, 'A', k("Mind's Dilation"), 'battlefield');
+  const forest = H.add(s, 'B', k('Forest'), 'library');
+  H.add(s, 'B', k('Cultivate'), 'library');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+  H.resolve(s);
+  if (H.zone(s, forest) !== 'exile') return 'le terrain devrait être exilé : ' + H.zone(s, forest);
+  if (s.players.B.zones.library.length !== 1) return 'bibliothèque : ' + s.players.B.zones.library.length;
+  return true;
+});
+
+// 648. Mind's Dilation : « their first spell each turn » → pas de déclenchement au deuxième sort
+t("Mind's Dilation : pas de déclenchement au deuxième sort du tour", () => {
+  const s = H.game(db);
+  H.add(s, 'A', k("Mind's Dilation"), 'battlefield');
+  H.add(s, 'B', k('Cultivate'), 'library');
+  H.add(s, 'B', k('Forest'), 'library');
+  const b1 = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  const b2 = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: b1, free: true });
+  H.resolve(s);
+  const lib1 = s.players.B.zones.library.length, ex1 = s.players.B.zones.exile.length;
+  s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: b2, free: true });
+  H.resolve(s);
+  if (s.players.B.zones.library.length !== lib1) return 'la bibliothèque a bougé au 2e sort';
+  if (s.players.B.zones.exile.length !== ex1) return 'une carte a été exilée au 2e sort';
+  return true;
+});
+
+// 649. Mind's Dilation : plus aucun manque de couverture
+t("Mind's Dilation : reconnue par la couverture", () => {
+  const cov = MT.Rules.coverage(db, k("Mind's Dilation"));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
