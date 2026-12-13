@@ -12647,6 +12647,43 @@ t('Endure : sans Defined$, le permanent qui endure est la source elle-même', ()
   return (s.cards[ent].counters || {})['+1/+1'] ? 'les marqueurs sont allés sur la créature entrée au lieu de la source' : true;
 });
 
+// 716. Ilharg, the Raze-Boar : « put a creature card from your hand onto the battlefield tapped and
+// attacking. Return that creature to your hand at the beginning of the next end step. » (script Forge :
+// ChangeZone Attacking$ True + AtEOT$ Hand). Sans ces deux paramètres la carte ne faisait rien.
+t('Ilharg, the Raze-Boar : la créature arrive engagée et attaquante, puis revient en main en fin de tour', () => {
+  const s = H.game(db);
+  s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const il = H.add(s, 'A', k('Ilharg, the Raze-Boar'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: il, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (!s.players.A.search) return 'la fenêtre de choix dans la main ne s’ouvre pas';
+  H.act(s, 'A', { type: 'searchPick', id: bear });
+  if (!s.players.A.zones.battlefield.includes(bear)) return 'la créature ne vient pas de la main sur le champ de bataille';
+  if (!s.cards[bear].tapped) return 'elle n’arrive pas engagée';
+  if (s.combat.attackers[bear] !== 'B') return 'elle n’arrive pas attaquante (défenseur ' + s.combat.attackers[bear] + ')';
+  if (s.cards[bear].eotHome !== 'A') return 'le retour en main n’est pas programmé';
+  H.nextTurn(s);
+  return s.players.A.zones.hand.includes(bear) ? true : 'la créature n’est pas revenue en main à la fin du tour';
+});
+
+// 717. Ilharg : refuser le « you may » ne met aucune carte en jeu (la question doit être consommée)
+t('Ilharg, the Raze-Boar : refuser la capacité ne met aucune carte en jeu', () => {
+  const s = H.game(db);
+  s.turn = { pid: 'A', n: 31, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const il = H.add(s, 'A', k('Ilharg, the Raze-Boar'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: il, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.yes = false; H.resolve(s); H.yes = true;
+  if (s.players.A.search) return 'une fenêtre de choix s’ouvre malgré le refus';
+  if ((s.choices || []).length) return 'la question reste en place après le refus';
+  return s.players.A.zones.hand.includes(bear) ? true : 'la créature a quitté la main';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 
