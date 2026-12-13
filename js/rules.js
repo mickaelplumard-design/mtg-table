@@ -284,7 +284,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|harnessed|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy Player\.TriggeredTarget|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|harnessed|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy Player\.TriggeredTarget|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -346,6 +346,7 @@
         if (x === 'faceDown' || x === 'faceUp') return !!c.faceDown === (x === 'faceDown');
         if (x === 'wasCast' || x === 'wasCastByYou') return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && (x === 'wasCast' || it.ctrl === src.ctrl));
         if ((m = x.match(/^wasCastFrom(Hand|Exile|Graveyard)$/))) return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === m[1].toLowerCase()); // « Card.wasCastFromExile » (Passionate Archaeologist)
+        if (x === 'wasCastFromYourHandByYou') return !!c.castHand; // « if you didn't cast it from your hand » (Chainer) : drapeau posé à la résolution du sort
         if (x === 'CastSa Spell.ManaFromTreasure') return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.treSpent); // mana de Trésor dépensé pour lancer ce sort (Rain of Riches)
         if (x === 'OppCtrl') return c.ctrl !== src.ctrl;
         if (x === 'YouOwn') return c.owner === src.ctrl;
@@ -1587,7 +1588,7 @@
       // « As an additional cost to cast CARDNAME, behold an Elf and exile it » (Champions of the Perfect)
       if ((m = l.match(/^As an additional cost to cast CARDNAME, (behold .+ and exile it)$/i))) out.push({ k: 'addCost', txt: m[1], behold: true });
       // « Once during each of your turns, you may cast a creature spell from your graveyard » (Karador, Lurrus, Kess, Muldrotha…)
-      if ((m = l.match(/you may (?:play a land and )?cast (?:an? |one )?([a-z ]*?) spells?(?: with mana value (\d+) or less)?(?: of each permanent type)? from your graveyard/i)) && !/CARDNAME from/i.test(l)) {
+      if ((m = l.match(/you may (?:play a land and )?cast (?:an? |one )?([a-z ]*?) spells?(?: with mana value (\d+) or less)?(?: of each permanent type)? from your graveyard/i)) && !/CARDNAME from/i.test(l) && !/^[^:"]{1,80}:/i.test(l)) { // une ligne « coût : effet » est une capacité ACTIVÉE (Chainer), pas une permission permanente
         out.push({ k: 'gyCast', f: m[1].replace(/\b(an?|one)\b/g, '').trim(), mv: m[2] != null ? +m[2] : null, once: /^Once\b|of each permanent type/i.test(l) });
         if (/play a land and cast/i.test(l)) out.push({ k: 'gyLands' });
       }
@@ -3032,7 +3033,7 @@
       const di = rmk('disturb'); if (di) out.push({ alt: 'disturb', via: 'avec perturbation (face arrière)', cost: di.cost, back: true });
       const hz = rmk('harmonize'); if (hz) out.push({ alt: 'harmonize', via: 'avec harmonisation', cost: hz.cost, exileAfter: true });
       // « you may cast spells from your graveyard this turn » (Walk-In Closet) : effet temporaire, pas une statique de carte
-      if (p.gyCastTmp && p.gyCastTmp.n === (s.turn ? s.turn.n : -1) && !land) out.push({ alt: 'gyCast', via: 'depuis son cimetière (ce tour-ci)' });
+      if (p.gyCastTmp && p.gyCastTmp.n === (s.turn ? s.turn.n : -1) && !land && (!p.gyCastTmp.f || matchF(s, c, p.gyCastTmp.f)) && !(p.gyCastTmp.lim && (p.gyCastTmp.used || 0) >= p.gyCastTmp.lim)) out.push({ alt: 'gyCast', via: 'depuis son cimetière (ce tour-ci)' });
       for (const g of rm.gyCast) {
         if (g.once && !my) continue;
         if (g.once && (p.gyUsed || {})[g.srcId] === s.turn.n) continue;
@@ -3517,6 +3518,7 @@
     if (way) {
       if (way.back) c.back = true; // perturbation : lancée sur sa face arrière
       if (way.gySrc) { p.gyUsed = p.gyUsed || {}; p.gyUsed[way.gySrc] = s.turn.n; }
+      if (way.alt === 'gyCast' && p.gyCastTmp && p.gyCastTmp.lim) p.gyCastTmp.used = (p.gyCastTmp.used || 0) + 1; // « MayPlayLimit$ 1 » (Chainer)
       if (way.exileN) { // évasion : le joueur choisit les N autres cartes du cimetière à exiler
         c.escaped = true;
         const gy = p.zones.graveyard.filter((x) => x !== c.id && s.cards[x]);
@@ -3975,6 +3977,7 @@
         c.castX = it.x || 0;
         { const gm = it.giftAsk && i.text.match(GIFT_RE); if (gm) { const q = it.giftTo && s.players[it.giftTo] && !s.players[it.giftTo].lost ? it.giftTo : null; giftGive(s, it.ctrl, gm[1], q, c.key); } }
         St().placeCard(s, it.cardId, it.ctrl, 'battlefield', tgt ? { x: Math.min(0.94, tgt.x + 0.015), y: Math.max(0, tgt.y - 0.06) } : null);
+        c.castHand = it.from === 'hand' && !it.copy; // « if you didn't cast it from your hand » (Chainer, Twilight Diviner)
         if (tgt) { c.attachedTo = tgt.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, tgt); }
         { const tp = /enchant player/i.test(i.text) && it.targets[0] && it.targets[0].pid; // « Enchant player » (Curse of Opulence)
           if (tp && s.players[tp] && s.players[tp].lost !== true) { c.enchPlayer = tp; L(s, it.ctrl, `§0 est attaché(e) au joueur ${pn(s, tp)}.`, [c.key]); } }
@@ -4805,8 +4808,8 @@
       if (!sc.svar[n]) return 'statique ' + n; const st = fgParams(sc.svar[n]);
       if (st.Mode === 'Continuous' && st.MayPlay === 'True' && REM.test(st.Affected || '') && /^(Exile|Graveyard)$/.test(st.AffectedZone || 'Exile') && p.RememberObjects
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description'])) out.push({ k: 'may', st });
-      else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && /^Card\.YouCtrl(\+nonLand)?$/.test(st.Affected || '') && st.AffectedZone === 'Graveyard'
-        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'Description'])) out.push({ k: 'gyPlay', st }); // Yawgmoth's Will (Walk-In Closet)
+      else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && /^(?:Card|Creature)\.(?:(?:nonLand\+)?YouCtrl|YouCtrl\+nonLand)$/.test(st.Affected || '') && st.AffectedZone === 'Graveyard'
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'Description'])) out.push({ k: 'gyPlay', st }); // Yawgmoth's Will (Walk-In Closet), Chainer
       // « EFFECTSOURCE can't be blocked this turn » : durée implicite quand l'effet est exilé au départ du champ (Jin Sakai)
       else if (st.Mode === 'CantBlockBy' && /^(Card|Creature)\.IsRemembered$/.test(st.ValidAttacker || '') && only(st, ['Mode', 'ValidAttacker', 'Description']) && p.RememberObjects && (eot || p.ExileOnMoved === 'Battlefield')) out.push({ k: 'unb', st });
       else if (st.Mode === 'Continuous' && /^(Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && eot
@@ -5978,7 +5981,7 @@
           const rem = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean) : [];
           const DUR = { turn: 'ce tour-ci', next: "jusqu'à la fin de son prochain tour", yourTurn: "jusqu'à son prochain tour" };
           for (const { k, st: st0, tp } of ef) { const st = st0 || { tp };
-            if (k === 'gyPlay') { const P2 = s.players[ctrl]; if (P2) { P2.gyCastTmp = { n: s.turn ? s.turn.n : 0, until }; L(s, ctrl, `${pn(s, ctrl)} peut lancer des sorts depuis son cimetière ce tour-ci.`, [], 'sys'); } continue; }
+            if (k === 'gyPlay') { const P2 = s.players[ctrl]; if (P2) { const cr = /^Creature/.test(String(st.Affected || '')); P2.gyCastTmp = { n: s.turn ? s.turn.n : 0, until, f: cr ? 'creature' : '', lim: +st.MayPlayLimit || 0, used: 0 }; L(s, ctrl, `${pn(s, ctrl)} peut lancer ${cr ? 'des sorts de créature' : 'des sorts'} depuis son cimetière ce tour-ci${+st.MayPlayLimit === 1 ? ' (un seul)' : ''}.`, [], 'sys'); } continue; }
             if (k === 'nomax') { for (const q of st.Affected === 'You' ? [ctrl] : st.Affected === 'Opponent' ? opps : living(s)) s.players[q].noMax = true; L(s, ctrl, `${st.Affected === 'You' ? pn(s, ctrl) + ' n’a' : 'Les joueurs n’ont'} plus de taille maximale de main pour le reste de la partie.`, [], 'sys'); }
             // « your life total can't change » (Flare of Fortitude) : figé jusqu'à la fin du tour (texte imprimé)
             if (k === 'lifeLock') { const pl = s.players[ctrl]; if (pl) { pl.lifeLock = { life: pl.life, until: 'turn' }; L(s, ctrl, `Jusqu'à la fin du tour, les points de vie de ${pn(s, ctrl)} ne peuvent pas changer (§0).`, [me.key], 'sys'); } continue; }

@@ -11029,5 +11029,57 @@ t('Flare of Fortitude : reconnue par la couverture', () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 626. Chainer : la créature qui n'a pas été lancée de la main gagne la célérité (pas celle lancée de la main)
+t('Chainer, Nightmare Adept : célérité pour une créature revenue du cimetière, pas pour celle lancée de la main', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Chainer, Nightmare Adept'), 'battlefield');
+  const fromGy = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  MT.State._.moveCard(s, 'A', fromGy, { zone: 'battlefield' }, true);
+  H.resolve(s);
+  if (!MT.Rules.kwOf(s, s.cards[fromGy]).haste) return 'la créature revenue du cimetière n’a pas la célérité';
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Chainer, Nightmare Adept'), 'battlefield');
+  const fromHand = H.add(s2, 'A', k('Grizzly Bears'), 'hand');
+  s2.prio = { pid: 'A', passed: [] };
+  H.act(s2, 'A', { type: 'cast', id: fromHand, free: true });
+  H.resolve(s2);
+  if (!s2.players.A.zones.battlefield.includes(fromHand)) return 'la créature lancée de la main n’arrive pas en jeu';
+  if (!s2.cards[fromHand].castHand) return 'drapeau « lancée de la main » absent';
+  return MT.Rules.kwOf(s2, s2.cards[fromHand]).haste ? 'la créature lancée de la main a reçu la célérité à tort' : true;
+});
+
+// 627. Chainer : défausser ouvre le cimetière aux sorts de CRÉATURE, un seul par tour
+t('Chainer, Nightmare Adept : défausser ouvre le cimetière (sorts de créature, un seul)', () => {
+  const s = H.game(db);
+  const ch = H.add(s, 'A', k('Chainer, Nightmare Adept'), 'battlefield');
+  const bear1 = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const bear2 = H.add(s, 'A', k('Hill Giant'), 'graveyard');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'graveyard');
+  H.add(s, 'A', k('Forest'), 'hand');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  if (MT.Rules.castCheck(s, 'A', bear1).ok) return 'le cimetière est ouvert avant même de défausser';
+  const acts = MT.Rules.info(db, s.cards[ch]).acts;
+  const ix = acts.findIndex((a) => /discard/i.test(String(a.cost || '')));
+  if (ix < 0) return 'capacité « défausser » absente : ' + JSON.stringify(acts.map((a) => a.cost));
+  H.act(s, 'A', { type: 'activate', id: ch, idx: ix });
+  H.resolve(s);
+  if (!(s.players.A.gyCastTmp && s.players.A.gyCastTmp.n === s.turn.n)) return 'permission de lancer depuis le cimetière non accordée';
+  if (MT.Rules.castCheck(s, 'A', bolt).ok) return 'un éphémère du cimetière est proposé alors que la permission ne couvre que les créatures';
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: bear1 });
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(bear1)) return 'la créature du cimetière n’est pas lancée';
+  s.prio = { pid: 'A', passed: [] };
+  return MT.Rules.castCheck(s, 'A', bear2).ok ? 'une seconde créature reste jouable depuis le cimetière (limite 1 par tour)' : true;
+});
+
+// 628. Chainer : reconnue par la couverture (plus de clause « à faire à la main »)
+t('Chainer, Nightmare Adept : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Chainer, Nightmare Adept'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
