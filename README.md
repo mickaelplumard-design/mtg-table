@@ -18,13 +18,21 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 972 cartes automatisées sur 34 480** (84 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 973 cartes automatisées sur 34 480** (84 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 077 cartes automatisées sur 11 368** soit **88,7 %**, et **96,7 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 284 cartes bloquées, 7 sans fiche.
+  **10 078 cartes automatisées sur 11 368** soit **88,7 %**, et **96,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 283 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Wedding Ring** (9 decks) : « quand cet artefact arrive, s'il a été lancé, un adversaire ciblé crée un jeton qui est
+  une copie de lui. À chaque fois qu'un adversaire qui contrôle un artefact nommé Wedding Ring pioche une carte
+  pendant son tour, vous piochez une carte. … gagne des points de vie pendant son tour, vous gagnez autant de points
+  de vie. » Les trois lignes tombent maintenant : l'arrivée copie l'anneau chez l'adversaire choisi (un jeton-artefact
+  portant son nom, mêmes règles), le déclencheur de pioche lit le nom de la **source** et le tour du joueur, et un nouvel
+  événement `oppgainlife` porte « vous gagnez autant » (`it.dmg`). Au passage, `wasCast` lit `castFrom` après
+  résolution (l'objet de sort n'est plus sur la pile au moment de l'arrivée). Testé dans les deux sens : B pioche /
+  gagne 3 PV sur son tour avec l'anneau → A pioche / gagne 3 ; anneau retiré de son contrôle → rien.
 - **Ultima, Origin of Oblivion** (9 decks) : « à chaque fois qu'Ultima attaque, mettez un marqueur « gangrène » sur
   un terrain ciblé. Tant que ce terrain a un marqueur « gangrène » sur lui, il perd tous ses types de terrain et ses
   capacités et a « {T} : Ajoutez {C} ». » Le diagnostic bloquait sur `param Effect.ForgetCounter` ; trois pièces
