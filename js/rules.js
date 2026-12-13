@@ -1248,15 +1248,18 @@
       const myTurn = /Activate only during your turn/i.test(effect);
       const onceTurn = /Activate only once each turn/i.test(effect); // « Activate only once each turn. » (Steel Hellkite)
       const upkeepOnly = /Activate only during your (?:next )?upkeep/i.test(effect); // « Activate only during your upkeep. »
+      const raidN = (effect.match(/Activate only if you attacked with (two|three|four|five|six|\d+) or more creatures this turn/i) || [])[1]; // Minas Tirith, Frostcliff Siege
       const actIf = /Activate only if seven or more cards are in your graveyard/i.test(effect) ? 'Threshold' : /Activate only if you control three or more artifacts/i.test(effect) ? 'Metalcraft' : /Activate only if you have no cards in hand/i.test(effect) ? 'Hellbent'
         : /Activate only if there are four or more card types among cards in your graveyard/i.test(effect) ? 'Delirium' // Délire (Shifting Woodland)
         : /Activate only if you attacked this turn/i.test(effect) ? 'Raid'
+        : raidN ? 'RaidN'
         : /Activate only if a non-Skeleton creature died under your control this turn/i.test(effect) ? 'Deaths' : null;
       effect = effect.replace(/\s*Activate only if (seven or more cards are in your graveyard|you control three or more artifacts|you have no cards in hand|there are four or more card types among cards in your graveyard)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if (you attacked this turn|a non-Skeleton creature died under your control this turn)\.?/gi, '').trim();
+      effect = effect.replace(/\s*Activate only if you attacked with (?:two|three|four|five|six|\d+) or more creatures this turn\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only (as a sorcery|once each turn|during your turn|during your (?:next )?upkeep)[^.]*\.?/gi, '').trim();
       if (anyP) effect = effect.replace(/\s*Any player may activate this ability[^.]*\.?/gi, '').trim();
-      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actIf, onceTurn,
+      out.push({ myTurn, upkeepOnly, anyPlayer: anyP, actIf, actN: raidN ? ({ two: 2, three: 3, four: 4, five: 5, six: 6 })[raidN.toLowerCase()] || +raidN || 2 : undefined, onceTurn,
         cost, effect, tap: /\{T\}/.test(cost), mana: /^(?:choose a color\. )?add\b/i.test(effect), sorcery,
         loyalty: loy ? (loy[2] === 'X' ? null : (loy[1] === '-' || loy[1] === '−' ? -1 : 1) * +loy[2]) : undefined,
         loyX: !!(loy && loy[2] === 'X'),
@@ -4749,6 +4752,8 @@
     { const m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents)\$HasPropertywasDealtCombatDamageThisTurnBy (.+) (GE|LE|EQ|GT|LT)\d+$/); if (m) return true; } // Estinien Varlineau : adversaires blessés au combat par lui ou un dragon
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$CreaturesAttackedThisTurn (.+)$/); if (m) return fgKnown(m[1]); } // Neyali : « during any turn you attacked with a token »
+    if (base === 'Count$AttackersDeclared') return true; // Minas Tirith : « if you attacked with two or more creatures this turn »
+    if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisTurn') return true; // Rose : « for each opponent you attacked »
     { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
     { const m = base.match(/^TriggeredCard\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Guardian Project
     if (/^TriggerObjectsCards\$(CardPower|CardToughness|GreatestCardManaCost|CardTypes)$/.test(base)) return true; // lot « un ou plusieurs … » (The Skullspore Nexus)
@@ -4772,6 +4777,19 @@
     const e = sc.svar[m[2]]; if (e == null) return false;
     const [base, ...ops] = String(e).split('/');
     return ops.every((o) => FG_AOPS.test(o) || (/^(Times|Plus|Minus)\.[A-Za-z]\w*$/.test(o) && (d || 0) < 4 && fgAmountOk(sc, o.split('.')[1], (d || 0) + 1))) && fgBaseOk(sc, base, d || 0);
+  }
+  // Nombre de créatures avec lesquelles un joueur a attaqué ce tour-ci (« attacked with two or more creatures »).
+  // Compteur posé à la déclaration d'attaquants (les attaquantes mortes depuis comptent encore) ; repli sur
+  // les cartes encore sur le champ de bataille pour un état fabriqué à la main.
+  function atkDeclared(s, pid) {
+    const P = s.players && s.players[pid]; if (!P || !s.turn) return 0;
+    if (P.atkN && P.atkN.n === s.turn.n) return P.atkN.c;
+    return bfCards(s).filter((c) => c.ctrl === pid && c.atkTurn === s.turn.n).length;
+  }
+  // Adversaires DISTINCTS attaqués ce tour-ci (« create a Junk token for each opponent you attacked »)
+  function oppAttacked(s, pid) {
+    const P = s.players && s.players[pid]; if (!P || !s.turn || !P.atkDef || P.atkDef.n !== s.turn.n) return 0;
+    return Object.keys(P.atkDef.q || {}).filter((q) => q !== pid).length;
   }
   function fgAmount(s, it, sc, v, ctx) {
     if (v == null) return 1;
@@ -4800,6 +4818,8 @@
     else if (base === 'Count$CastTotalManaSpent') { const cc0 = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null); n = (cc0 && cc0.castSpent) || 0; } // mana total dépensé pour lancer le sort
     else if (base === 'Count$LifeYouGainedThisTurn') n = pst(s, you).gained || 0; // PV gagnés ce tour (Ocelot Pride)
     else if (base === 'Count$LifeYouLostThisTurn') n = pst(s, you).lost || 0;
+    else if (base === 'Count$AttackersDeclared') n = atkDeclared(s, you); // Minas Tirith : nombre de créatures avec lesquelles tu as attaqué ce tour-ci
+    else if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisTurn') n = oppAttacked(s, you); // Rose : « for each opponent you attacked »
     else if ((mm = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/))) { const w = it.optPaid ? mm[1] : mm[2]; n = /^\d+$/.test(w) ? +w : fgAmount(s, it, sc, w, ctx); }
     else if (base === 'Revealed$CardPower') n = it.optPow || 0;
     else if (base === 'Count$RollResult') n = it.lastRoll || 0;
@@ -14063,6 +14083,10 @@
       if (ab.myTurn && (!s.turn || s.turn.pid !== pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ton tour.' };
       if (ab.upkeepOnly && (!s.turn || s.turn.pid !== pid || s.turn.step !== 'upkeep')) return { ok: false, why: 'Cette capacité s’active seulement pendant ton étape d’entretien.' };
       if (ab.actIf === 'Raid' && !(s.turn && s.players[pid].atkTurn === s.turn.n)) return { ok: false, why: 'Raid : cette capacité ne s’active que si tu as attaqué ce tour-ci.' };
+      if (ab.actIf === 'RaidN') { // Minas Tirith / Frostcliff Siege : « Activate only if you attacked with two or more creatures this turn »
+        const need = ab.actN || 2, have = atkDeclared(s, pid);
+        if (have < need) return { ok: false, why: `Raid : cette capacité ne s’active que si tu as attaqué avec au moins ${need} créatures ce tour-ci (${have} pour l’instant).` };
+      }
       if (ab.actIf === 'Deaths') { // Cult Conscript : une créature non-Squelette doit être morte sous ton contrôle ce tour
         const ok = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).map((id) => s.cards[id])
           .some((c) => c && s.turn && c.gyFromBf === s.turn.n && c.gyCtrl === pid && !/Skeleton/i.test(info(s.db, c).type || '')
@@ -14586,7 +14610,9 @@
           const paid = execPay(s, pid, plan);
           L(s, pid, `${p.name} paie {${taxTot}} pour attaquer (${taxBy.join(', ')})${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [], 'combat');
         }
-        cb.declared = true; for (const id of Object.keys(cb.attackers)) if (s.cards[id]) { s.cards[id].atkTurn = s.turn.n; const ap = s.cards[id].ctrl; if (s.players[ap]) s.players[ap].atkTurn = s.turn.n; } // « attackedThisTurn » (Kratos) + « unless you attacked this turn »
+        cb.declared = true; const atkN = {}, atkDef = {}; for (const id of Object.keys(cb.attackers)) if (s.cards[id]) { s.cards[id].atkTurn = s.turn.n; const ap = s.cards[id].ctrl; if (s.players[ap]) { s.players[ap].atkTurn = s.turn.n; atkN[ap] = (atkN[ap] || 0) + 1; (atkDef[ap] = atkDef[ap] || {})[cb.attackers[id]] = true; } } // « attackedThisTurn » (Kratos) + « unless you attacked this turn »
+        for (const ap in atkN) { const P = s.players[ap]; P.atkN = (P.atkN && P.atkN.n === s.turn.n) ? { n: s.turn.n, c: P.atkN.c + atkN[ap] } : { n: s.turn.n, c: atkN[ap] };
+          P.atkDef = (P.atkDef && P.atkDef.n === s.turn.n) ? { n: s.turn.n, q: Object.assign({}, P.atkDef.q, atkDef[ap]) } : { n: s.turn.n, q: atkDef[ap] }; } // « attacked with two or more creatures » / « each opponent you attacked »
         if (!ids.length) { L(s, pid, `${p.name} n'attaque pas.`); s.combat = null; enter(s, 'main2'); return true; }
         const refs = []; const parts = [];
         for (const id of ids) {

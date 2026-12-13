@@ -13019,6 +13019,33 @@ t('Fist of Suns : un sort à {11} se lance en payant {W}{U}{B}{R}{G} (et pas san
   return avec && !sans ? true : `avec=${avec} (attendu vrai), sans=${sans} (attendu faux)`;
 });
 
+// 734. Minas Tirith : « {1}{W}, {T} : pioche une carte. Activate only if you attacked with two or more creatures this turn »
+t('Minas Tirith : la capacité de pioche attend une attaque de deux créatures', () => {
+  const essai = (nAtk) => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 40, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const mt = H.add(s, 'A', k('Minas Tirith'), 'battlefield');
+    for (const l of ['Plains', 'Plains', 'Plains']) H.add(s, 'A', k(l), 'battlefield');
+    for (let i = 0; i < 5; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+    if (nAtk) {
+      s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+      for (let i = 0; i < nAtk; i++) { const a = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[a].sick = false; H.act(s, 'A', { type: 'attack', id: a, def: 'B' }); }
+      H.act(s, 'A', { type: 'confirmAttack' });
+    }
+    s.turn.step = 'main1'; s.step = 'main1'; s.prio = { pid: 'A', passed: [] }; s.combat = null;
+    const chk = MT.Rules.activateCheck(s, 'A', mt, 1, {});
+    if (!chk.ok) return { ok: false, why: chk.why };
+    const h0 = s.players.A.zones.hand.length;
+    H.act(s, 'A', { type: 'activate', id: mt, idx: 1 });
+    for (let i = 0; i < 4 && (s.stack || []).length; i++) H.resolve(s);
+    return { ok: s.players.A.zones.hand.length === h0 + 1, why: 'aucune carte piochée' };
+  };
+  const zero = essai(0), un = essai(1), deux = essai(2);
+  if (zero.ok) return 'activée sans avoir attaqué';
+  if (un.ok) return 'activée avec une seule créature attaquante';
+  if (!deux.ok) return 'refusée après deux attaquants : ' + deux.why;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 
