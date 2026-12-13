@@ -871,8 +871,8 @@
         && only(p, ['Mode', 'Affected', 'RemoveKeyword', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'Secondary']) && safe(p.Affected) && safe(p.IsPresent) && cmp2(p.PresentCompare)
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && /^(PlayerTurn|NotPlayerTurn)?$/.test(p.Condition || '')
         && String(p.RemoveKeyword).split(' & ').every((k) => fgKwKey(k) || KW.includes(k.trim().toLowerCase()));
-      const MAYK = ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayWithFlash', 'MayPlayAltManaCost', 'MayPlayText', 'MayLookAt', 'ValidAfterStack', 'Condition', 'EffectZone', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Secondary', 'ReplaceGraveyard', 'RaiseCost', '__desc'];
-      const may = (p) => p.Mode === 'Continuous' && (p.MayPlay === 'True' || (p.MayLookAt && !p.MayPlay)) && only(p, MAYK) && /^(Graveyard|Exile|Library)$/.test(p.AffectedZone || '')
+      const MAYK = ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayWithFlash', 'MayPlayAltManaCost', 'MayPlayText', 'MayPlayDontGrantZonePermissions', 'MayLookAt', 'ValidAfterStack', 'Condition', 'EffectZone', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Secondary', 'ReplaceGraveyard', 'RaiseCost', '__desc'];
+      const may = (p) => p.Mode === 'Continuous' && (p.MayPlay === 'True' || (p.MayLookAt && !p.MayPlay)) && only(p, MAYK) && /^(?:Graveyard|Exile|Library|Hand)(?:,(?:Graveyard|Exile|Library|Hand))*$/.test(p.AffectedZone || '')
         && String(p.Affected || '').split(',').every((a) => fgKnown(topF(a))) && /^(PlayerTurn)?$/.test(p.Condition || '') && /^(Battlefield|Graveyard|Exile)?$/.test(p.EffectZone || '')
         && /^(\d+)?$/.test(p.MayPlayLimit || '') && /^(True)?$/.test(p.MayPlayWithoutManaCost || '') && /^(True)?$/.test(p.MayPlayWithFlash || '') && /^(PayLife<ConvertedManaCost>|0)?$/.test(p.MayPlayAltManaCost || '') && /^(Exile)?$/.test(p.ReplaceGraveyard || '')
         && (!p.ValidAfterStack || (/^Spell(\.[A-Za-z0-9+_]+)?$/.test(p.ValidAfterStack) && fgKnown('Card' + p.ValidAfterStack.replace(/^Spell/, '')))) && safe(p.IsPresent) && cmp2(p.PresentCompare) && cmp2(p.SVarCompare) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar));
@@ -2129,6 +2129,25 @@
     for (const q of s.order || []) for (const z of ['graveyard', 'exile']) for (const id of s.players[q].zones[z]) { const o = s.cards[id]; const fs2 = o && String((s.db[o.key] || {}).forge || ''); if (fs2 && /MayPlay\$/.test(fs2) && new RegExp('EffectZone\\$ ' + (z === 'graveyard' ? 'Graveyard' : 'Exile')).test(fs2)) zs(Object.assign({}, o, { ctrl: o.owner }), z === 'graveyard' ? 'Graveyard' : 'Exile'); }
     return out; }
   function mayMark(s, pid, k) { const P = s.players[pid]; P.fgMayU = P.fgMayU || {}; const u = P.fgMayU[k]; P.fgMayU[k] = { t: s.turn.n, n: u && u.t === s.turn.n ? u.n + 1 : 1 }; }
+  // « Once during each of your turns, you may cast a spell from your hand or the top of your library without
+  // paying its mana cost » (One with the Multiverse) : statique MayPlay + MayPlayWithoutManaCost sur deux zones.
+  // La permission de zone vient d'une AUTRE statique (MayPlayDontGrantZonePermissions) : ici on ne fait que
+  // rendre le lancement gratuit, une fois par tour (compteur partagé entre les zones, même clé source:index).
+  function fgMayFree(s, pid, c, zone) {
+    if (!s.turn || !c) return null;
+    const p = s.players[pid]; if (!p) return null;
+    for (const [o, fp, sc, j] of fgMays(s)) {
+      if (o.ctrl !== pid || fp.MayPlay !== 'True' || fp.MayPlayWithoutManaCost !== 'True') continue;
+      if (!String(fp.AffectedZone || '').split(',').includes(zone)) continue;
+      if (fp.Condition === 'PlayerTurn' && s.turn.pid !== pid) continue;
+      if (!String(fp.Affected).split(',').some((a) => fgValid(s, o, topF0(a), { card: c }))) continue;
+      if (!fgCond(s, o, sc, fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+      const key = o.id + ':' + j; const lim = +(fp.MayPlayLimit || 0); const u = (p.fgMayU || {})[key];
+      if (lim && u && u.t === s.turn.n && u.n >= lim) continue;
+      return { alt: 'fgmay', via: `${zone === 'Hand' ? 'depuis ta main' : 'du dessus de sa bibliothèque'}, sans payer son coût de mana (${St().cardName(s, o)})`, free: true, mayKey: lim ? key : null };
+    }
+    return null;
+  }
   const topF0 = (a) => String(a).trim().replace(/TopLibrary\+?|\+TopLibrary/g, '').replace(/\.$/, '');
   function ruleMods(s, pid) {
     const r = { lands: 1, flash: [], nomax: false, maxHand: 7, gyLands: false, topLands: false, topAll: false, topSpells: [], fgTop: [], lookTop: false, revealTop: false, reduce: [], tax: [], turnCut: [], free: [], gyCast: [], stash: [], noLegend: false, tokDouble: 0, landsAny: false, noCounter: [], src: [] };
@@ -3059,12 +3078,19 @@
       }
     } else if (loc.zone === 'library' && loc.pid === pid && loc.i === 0) {
       const ft = rm.fgTop.filter((m) => fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid }, m.fg, { card: c }));
+      // « … et une fois par tour tu peux lancer un sort sans payer » (One with the Multiverse) : la permission de
+      // jouer le dessus appartient à une autre statique, donc on ne l'ajoute que si elle existe réellement.
+      const perm = rm.topAll || (land ? rm.topLands : rm.topSpells.length) || ft.length
+        || fgMays(s).some(([o, p2]) => o.ctrl === pid && p2.MayPlay === 'True' && p2.MayPlayDontGrantZonePermissions !== 'True' && String(p2.AffectedZone || '').split(',').includes('Library'));
+      const fw = perm ? fgMayFree(s, pid, c, 'Library') : null;
+      if (fw) out.push(fw);
       if (rm.topAll || (land ? rm.topLands : rm.topSpells.some((f) => matchF(s, c, f))) || ft.some((m) => !m.lifeMV)) out.push({ alt: 'top', via: 'du dessus de sa bibliothèque', land });
       else if (ft.length) out.push(land ? { alt: 'top', via: 'du dessus de sa bibliothèque', land } : { alt: 'top', via: 'du dessus de sa bibliothèque, en payant des PV', free: true, lifeMV: true, land });
     }
     const ZN = { graveyard: 'Graveyard', exile: 'Exile', library: 'Library' };
     if (ZN[loc.zone] && !(loc.zone === 'library' && (loc.pid !== pid || loc.i !== 0))) for (const [o, fp, sc, j] of fgMays(s)) {
-      if (!fp.MayPlay || fp.AffectedZone !== ZN[loc.zone] || o.ctrl !== pid || (fp.Condition === 'PlayerTurn' && !my)) continue;
+      if (!fp.MayPlay || !String(fp.AffectedZone || '').split(',').includes(ZN[loc.zone]) || o.ctrl !== pid || (fp.Condition === 'PlayerTurn' && !my)) continue;
+      if (fp.MayPlayDontGrantZonePermissions === 'True') continue; // permission de zone déjà accordée ailleurs (le gratuit est traité par fgMayFree)
       if (!String(fp.Affected).split(',').some((a) => fgValid(s, o, topF0(a), { card: c }))) continue;
       if (!land && fp.ValidAfterStack) { const r2 = fp.ValidAfterStack.replace(/^Spell\.?/, ''); if (r2 && !fgValid(s, o, 'Card.' + r2, { card: c })) continue; }
       if (!fgCond(s, o, sc, fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
@@ -3301,6 +3327,9 @@
       if (h.pick && !h.cands.includes(opts.pick)) return { ok: false, why: h.pick === 'mutate' ? 'Choisis la créature sur laquelle muter.' : 'Choisis la carte à ' + (h.pick === 'exile' ? 'exiler.' : h.pick === 'sac' ? 'sacrifier.' : 'renvoyer.') };
       way = { alt: 'hand', via: h.via, cost: h.cost, free: h.free, hAlt: h, pick: opts.pick, back: !!h.back };
     }
+    // « … une fois par tour, tu peux lancer un sort de ta main ou du dessus de ta bibliothèque sans payer son coût »
+    // (One with the Multiverse) : lancement gratuit depuis la main (la bibliothèque passe par altWays).
+    if (!way && loc.zone === 'hand' && !opts.free) { const fw = fgMayFree(s, pid, c, 'Hand'); if (fw) way = fw; }
     if (way && way.raiseSacLand) { // « by sacrificing a land in addition to paying its other costs »
       const lands = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Land'));
       if (lands.length < way.raiseSacLand) return { ok: false, why: `Il faut sacrifier ${way.raiseSacLand} terrain(s) en plus du coût.` };

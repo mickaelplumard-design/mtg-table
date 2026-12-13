@@ -11124,5 +11124,49 @@ t("The Queen of Dale : filtre du déclencheur et couverture", () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 631. One with the Multiverse : « une fois par tour, lancer un sort de la main ou du dessus de la bibliothèque
+// sans payer son coût de mana » — statique MayPlay + MayPlayWithoutManaCost sur DEUX zones, permission de zone
+// accordée par une autre statique (MayPlayDontGrantZonePermissions) et compteur partagé entre les zones.
+t('One with the Multiverse : sort gratuit depuis la main, une seule fois par tour', () => {
+  const s = H.game(db);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  if (MT.Rules.castCheck(s, 'A', bear).ok) return 'la créature est jouable sans l’enchantement (aucun mana)';
+  H.add(s, 'A', k('One with the Multiverse'), 'battlefield');
+  const chk = MT.Rules.castCheck(s, 'A', bear);
+  if (!chk.ok) return 'refusée malgré la statique : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: bear }); H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(bear)) return 'la créature n’est pas arrivée en jeu';
+  if ((s.players.A.landsPlayed || 0) || Object.keys(s.players.A.pool || {}).length) return 'du mana a été payé';
+  const giant = H.add(s, 'A', k('Hill Giant'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  const chk2 = MT.Rules.castCheck(s, 'A', giant);
+  return chk2.ok ? 'un second sort est encore gratuit (limite 1 par tour non appliquée)' : true;
+});
+
+// 632. One with the Multiverse : le dessus de la bibliothèque, et la limite est partagée avec la main
+t('One with the Multiverse : sort gratuit du dessus de la bibliothèque, limite partagée', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('One with the Multiverse'), 'battlefield');
+  const top = H.add(s, 'A', k('Elvish Mystic'), 'library');
+  s.players.A.zones.library.unshift(s.players.A.zones.library.pop()); // la carte ajoutée passe au-dessus
+  s.prio = { pid: 'A', passed: [] };
+  const chk = MT.Rules.castCheck(s, 'A', top);
+  if (!chk.ok) return 'refusée depuis le dessus : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: top }); H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(top)) return 'la carte du dessus n’est pas lancée';
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  const chk2 = MT.Rules.castCheck(s, 'A', bear);
+  return chk2.ok ? 'la limite d’un sort par tour n’est pas partagée entre la main et la bibliothèque' : true;
+});
+
+// 633. One with the Multiverse : reconnue par la couverture (plus de clause « à faire à la main »)
+t('One with the Multiverse : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('One with the Multiverse'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
