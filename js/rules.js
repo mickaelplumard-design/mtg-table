@@ -634,6 +634,12 @@
       && String(p.ValidSA || 'Spell').split(',').every((x) => /^(Spell|Activated|Triggered)$/.test(x.trim()) || (/^Spell\./.test(x.trim()) && fgKnown(fgSaSpec(x))))) return { k: 'nocounter' };
     // « If a player would draw a card, … instead » (Uba Mask, Asmodeus, Underrealm Lich, Eruth) : la chaîne Forge est exécutée à la place de la pioche
     if (p.Event === 'Draw' && only(['ValidPlayer', 'NotFirstCardInDrawStep']) && /^(You|Player|Opponent)$/.test(p.ValidPlayer || '') && body && !body.ValidTgts && body.DB !== 'Draw' && fgChainOk(sc, p.ReplaceWith)) return { k: 'drawRep', ref: p.ReplaceWith, first: p.NotFirstCardInDrawStep === 'True' };
+    // « If an opponent would draw …, instead that player skips that draw and you draw a card » (Notion Thief) :
+    // le corps est ici un `Draw` pour le CONTRÔLEUR du remplacement (Defined$ You), pas pour le joueur qui pioche
+    if (p.Event === 'Draw' && only(['ValidPlayer', 'NotFirstCardInDrawStep']) && /^(Opponent|Player\.Opponent)$/.test(p.ValidPlayer || '')
+      && body && !body.ValidTgts && body.DB === 'Draw' && body.Defined === 'You' && /^\d+$/.test(String(body.NumCards || '1')) && !body.SubAbility
+      && Object.keys(body).every((k) => ['DB', 'Defined', 'NumCards'].includes(k)) && fgChainOk(sc, p.ReplaceWith))
+      return { k: 'drawRep', ref: p.ReplaceWith, first: p.NotFirstCardInDrawStep === 'True' };
     // « If you would draw a card except the first one you draw in each of your draw steps, draw two cards instead » (Alhammarret's Archive)
     if (p.Event === 'Draw' && only(['ValidPlayer', 'NotFirstCardInDrawStep']) && p.ValidPlayer === 'You' && body && body.DB === 'Draw' && body.Defined === 'You' && body.NumCards === '2' && !body.SubAbility) return { k: 'draw', more: 1, nf: p.NotFirstCardInDrawStep === 'True' };
     // « If you would draw a card while your library has no cards in it, you win the game instead » (Laboratory Maniac)

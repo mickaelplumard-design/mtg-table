@@ -11498,5 +11498,33 @@ t('Gingerbrute : blocage refusé aux créatures sans célérité, jusqu’à la 
   return true;
 });
 
+// 656. Notion Thief : la pioche d'un adversaire est remplacée — il saute sa pioche et le contrôleur pioche
+t('Notion Thief : l’adversaire saute sa pioche, le contrôleur pioche (sauf 1re carte de son étape)', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Notion Thief'), 'battlefield');
+  const mine = H.add(s, 'A', k('Island'), 'library');
+  H.add(s, 'A', k('Plains'), 'library');
+  H.add(s, 'A', k('Swamp'), 'library');
+  const theirs = H.add(s, 'B', k('Mountain'), 'library');
+  const theirs2 = H.add(s, 'B', k('Forest'), 'library');
+  s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const a0 = s.players.A.zones.hand.length, b0 = s.players.B.zones.hand.length;
+  MT.State._.draw(s, 'B', 1); // pioche hors de son étape de pioche : remplacée
+  if (s.players.B.zones.hand.length !== b0) return 'B a pioché malgré Notion Thief';
+  if (H.zone(s, theirs) !== 'library') return 'la carte de B a quitté sa bibliothèque';
+  if (s.players.A.zones.hand.length !== a0 + 1) return 'A n’a pas pioché à la place (main A ' + s.players.A.zones.hand.length + ')';
+  if (H.zone(s, mine) !== 'hand') return 'la carte piochée par A n’est pas la sienne';
+  // 1re carte de SON étape de pioche : pas remplacée
+  s.turn = { pid: 'B', n: 4, step: 'draw' }; s.prio = { pid: 'B', passed: [] };
+  MT.State._.draw(s, 'B', 1);
+  if (H.zone(s, theirs) !== 'hand') return 'la 1re pioche de l’étape de pioche de B a été remplacée à tort';
+  if (s.players.A.zones.hand.length !== a0 + 1) return 'A a pioché sur la 1re pioche de B';
+  // 2e pioche du même tour : remplacée à nouveau
+  MT.State._.draw(s, 'B', 1);
+  if (H.zone(s, theirs2) !== 'library') return 'la 2e pioche de l’étape de pioche de B n’a pas été remplacée';
+  if (s.players.A.zones.hand.length !== a0 + 2) return 'A n’a pas pioché sur la 2e pioche de B';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
