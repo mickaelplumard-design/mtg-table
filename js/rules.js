@@ -5044,7 +5044,7 @@
       if (api === 'ChooseCard' && (!fgKnown(p.Choices || 'Card') || !/^(Battlefield|Graveyard|Hand|Exile|Library)?$/.test(p.ChoiceZone || ''))) return 'choix ' + p.Choices;
       if (api === 'Play' && (!fgKnown(p.Valid || 'Card') || !/^(Exile|Graveyard|Hand|Library|Battlefield)?$/.test(p.ValidZone || '') || (p.Controller && p.Controller !== 'You') || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
       if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'TurnFaceUp' && p.Mode !== 'TurnFaceDown') return 'état ' + p.Mode;
-      if (api === 'AddPhase' && !(p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.FollowedBy === 'Main2' && !p.AfterPhase) || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
+      if (api === 'AddPhase' && !((p.ExtraPhase === 'Beginning' && !p.FollowedBy && !p.AfterPhase) || p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.FollowedBy === 'Main2' && !p.AfterPhase) || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
       if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
       if ((api === 'Protection' || api === 'ProtectionAll') && (!/^(Permanent)?$/.test(p.Duration || '') || !(p.Gains === 'Choice' ? /^AnyColor(,colorless)?$/.test(p.Choices || '')
         : String(p.Gains || '').split(',').every((w) => PRO_W[w.trim().toLowerCase()])))) return 'protection ' + p.Gains;
@@ -6531,6 +6531,13 @@
           const n = p.RepeatCount ? amt('RepeatCount') : amt('MaxRepeat'); for (let j = 0; j < n; j++) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.RepeatSubAbility, cx); } break; }
         case 'AddPhase': {
           const n = p.NumPhases ? amt('NumPhases') : 1; const t = s.turn;
+          // « there is an additional beginning phase after this phase » (Sphinx of the Second Sun) :
+          // dégagement, entretien puis pioche, et l'on repart directement à l'étape de fin.
+          if (p.ExtraPhase === 'Beginning') {
+            t.extraBegin = (t.extraBegin || 0) + n;
+            L(s, ctrl, `⟳ Après cette phase, ${n > 1 ? n + ' phases de début supplémentaires' : 'une phase de début supplémentaire'} (dégagement, entretien, pioche) (§0).`, [me.key], 'sys');
+            break;
+          }
           for (let j = 0; j < n; j++) {
             if (p.AfterPhase === 'Main2') t.extraCombatMain = (t.extraCombatMain || 0) + 1;
             else {
@@ -13470,6 +13477,15 @@
     enter(s, 'untap');
   }
   function advance(s) {
+    // Phase de début supplémentaire (Sphinx of the Second Sun) : après la phase principale, on repart
+    // au dégagement — puis, la pioche faite, on passe directement à l'étape de fin : cette phase ne
+    // redonne ni phase principale ni combat (500.8 : on continue avec la phase suivante).
+    if (s.turn && s.turn.extraBegin > 0 && (s.turn.step === 'main1' || s.turn.step === 'main2')) {
+      s.turn.extraBegin--; s.turn.beginExtra = 1; s.combat = null;
+      L(s, s.turn.pid, '⟳ Phase de début supplémentaire (dégagement, entretien, pioche).', [], 'sys');
+      return enter(s, 'untap');
+    }
+    if (s.turn && s.turn.beginExtra && s.turn.step === 'draw') { s.turn.beginExtra = 0; return enter(s, 'end'); }
     const i = STEPS.indexOf(s.turn.step);
     if (i < 0 || s.turn.step === 'cleanup') return enter(s, 'cleanup');
     enter(s, STEPS[i + 1]);

@@ -12191,5 +12191,34 @@ t('Ulamog, the Defiler : ward = sacrifier deux permanents, et annihilator X = se
   return true;
 });
 
+// Sphinx of the Second Sun : « At the beginning of each of your postcombat main phases, there is an
+// additional beginning phase after this phase. » (script Forge AddPhase | ExtraPhase$ Beginning).
+// La phase de début supplémentaire dégage, fait l'entretien et pioche, puis on passe directement à
+// l'étape de fin : pas de nouvelle phase principale ni de nouveau combat.
+t('Sphinx of the Second Sun : phase de début supplémentaire après la 2e phase principale', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Sphinx of the Second Sun'), 'battlefield');
+  const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Island'), 'library');
+  s.cards[forest].tapped = true;
+  const lib0 = s.players.A.zones.library.length;
+  s.players.A.skipTurn = s.turn.n; // pas d'attaque : on veut seulement traverser les phases
+  const stepTo = (target, max = 40) => { for (let i = 0; i < max; i++) { if (s.turn.step === target) return true; if ((s.choices || []).length) { H.answer(s); continue; } H.act(s, s.prio ? s.prio.pid : s.turn.pid, { type: 'pass' }); } return s.turn.step === target; };
+  // la 2e phase principale : le déclencheur se pose sur la pile
+  if (!stepTo('main2')) return 'on n’atteint pas la 2e phase principale (étape ' + s.turn.step + ')';
+  const trig = (s.stack || []).find((x) => x.trig && /additional beginning phase/i.test(String(x.text || '')));
+  if (!trig) return 'le déclencheur n’est pas sur la pile';
+  H.resolve(s);
+  if (s.turn.extraBegin !== 1) return 'extraBegin = ' + s.turn.extraBegin + ' (1 attendu après résolution)';
+  // on quitte la phase principale : dégagement (le terrain engagé se dégage), puis entretien
+  if (!stepTo('upkeep')) return 'l’entretien supplémentaire n’est pas atteint (étape ' + s.turn.step + ')';
+  if (s.cards[forest].tapped) return 'le terrain ne s’est pas dégagé pendant la phase de début supplémentaire';
+  // puis la pioche, puis directement l'étape de fin (aucune phase principale ni combat)
+  if (!stepTo('end')) return 'l’étape de fin n’est pas atteinte (étape ' + s.turn.step + ')';
+  if (s.players.A.zones.library.length !== lib0 - 1) return 'bibliothèque ' + s.players.A.zones.library.length + ' au lieu de ' + (lib0 - 1) + ' (une pioche)';
+  if (s.turn.beginExtra) return 'beginExtra n’a pas été remis à zéro';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
