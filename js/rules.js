@@ -3226,21 +3226,36 @@
     if (/Triggered(Card|CardLKICopy)$/.test(v)) return it.ctxId && s.cards[it.ctxId] ? s.cards[it.ctxId].ctrl : null;
     return null;
   }
+  // « two target creatures … that share a creature type » (Secret Tunnel) : les sous-types de créature de la
+  // carte (la partie après le tiret cadratin), comparés sans tenir compte de la casse.
+  const creatureTypesOf = (s, c) => {
+    if (!c) return [];
+    if (c.allTypes) return ['*']; // « est de tous les types de créature » (Mistform Ultimus, changeforme)
+    const sub = String(info(s.db, c).type || '').split(' — ')[1] || '';
+    return sub.split(/\s+/).filter((x) => x && FG_CTYPES.has(x.toLowerCase())).map((x) => x.toLowerCase());
+  };
+  const shareCreatureType = (s, a, b) => {
+    const A = creatureTypesOf(s, a), B = creatureTypesOf(s, b);
+    return A.includes('*') || B.includes('*') || A.some((x) => B.includes(x));
+  };
   function tgtCands(s, pid, sid, picked) {
     const it = (s.stack || []).find((x) => x.sid === sid); if (!it) return [];
-    const nPicked = picked || 0; // nombre de cibles déjà choisies (app.js passe targeting.list.length)
+    // `picked` : nombre de cibles déjà choisies, ou la LISTE des cibles choisies (app.js) — la liste sert à
+    // filtrer la 2ᵉ cible sur le type de la 1ʳᵉ (« deux créatures qui partagent un type de créature »).
+    const chosen = Array.isArray(picked) ? picked : [];
+    const nPicked = Array.isArray(picked) ? chosen.length : (picked || 0);
     const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = [];
     // Cible décrite par le script Forge : on filtre avec SON ValidTgts (précis et indépendant de la
     // langue du texte — une base en français faisait échouer targetLegal et la fenêtre restait vide).
-    let vtg = null, ttype = '', tvt = null, tzn = '', api0 = '', twp = null;
-    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; tzn = nd0 && nd0.TgtZone ? String(nd0.TgtZone) : ''; api0 = nd0 && nd0.AB ? String(nd0.AB) : ''; twp = twdPid(s, nd0, it);
+    let vtg = null, ttype = '', tvt = null, tzn = '', api0 = '', twp = null, sameT = false;
+    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; tzn = nd0 && nd0.TgtZone ? String(nd0.TgtZone) : ''; api0 = nd0 && nd0.AB ? String(nd0.AB) : ''; twp = twdPid(s, nd0, it); sameT = !!(nd0 && nd0.TargetsWithSameCreatureType === 'True');
       // Chaque nœud de la chaîne peut décrire SA cible : « target artifact you control becomes a copy of another
       // target artifact or creature you control » (Saheeli) — la 2ᵉ passe filtrée sur le ValidTgts du 1ᵉʳ nœud
       // excluait les créatures qui ne sont pas des artefacts. On suit les SubAbility pour trouver le nœud de la cible n° nPicked.
       if (nPicked > 0) { let nd = nd0, seen = 0, guard = 0;
         while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : 1; if (nPicked < seen + mx) break; seen += mx; }
           nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; }
-        if (nd && nd.ValidTgts) { vtg = nd.ValidTgts; twp = twdPid(s, nd, it); } } } catch (e) { vtg = null; }
+        if (nd && nd.ValidTgts) { vtg = nd.ValidTgts; twp = twdPid(s, nd, it); sameT = nd.TargetsWithSameCreatureType === 'True' || sameT; } } } catch (e) { vtg = null; }
     // « TargetType$ Spell,Activated,Triggered » (Spellskite, Emissary of Grudges) : la cible est un SORT ou une
     // CAPACITÉ sur la pile — jamais un permanent ni un joueur, quels que soient les mots du texte.
     const ttP = ttype.split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean);
@@ -3263,6 +3278,12 @@
           if (!fgValid(s, src || (s.cards[it.srcId] || null), vtg, oo)) return false;
         }
       } else if (!(it.mutT && x.id === it.mutT) && !targetLegal(s, txt, x, pid)) return false;
+      // 2ᵉ cible de « deux créatures qui partagent un type de créature » (Secret Tunnel) : même sous-type que la 1ʳᵉ
+      if (sameT && nPicked > 0 && x.id) {
+        const first = chosen[0] && chosen[0].id && s.cards[chosen[0].id];
+        const cand = s.cards[x.id];
+        if (!first || !cand || cand.id === first.id || !shareCreatureType(s, first, cand)) return false;
+      }
       if (it.op === 'mentor' && x.id && !mentorOk(s, s.cards[it.srcId], s.cards[x.id])) return false;
       // « Déplace un marqueur depuis un permanent ciblé que tu contrôles » : seule la PREMIÈRE cible doit
       // porter un marqueur (la seconde peut n'en avoir aucun, c'est elle qui le reçoit).
@@ -4844,7 +4865,7 @@
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility'],
-    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic'],
+    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
@@ -14890,9 +14911,9 @@
         // ValidTgts du nœud Forge qui décrit CHAQUE cible (Saheeli : la 2ᵉ est « un autre artefact ou créature »,
         // que targetLegal refuse parce que le texte parle d'abord d'un artefact). On l'ajoute en secours de
         // targetLegal quand le filtre du 2ᵉ nœud diffère de celui du 1ᵉʳ — jamais à sa place.
-        let fvt = [], ftw = [];
+        let fvt = [], ftw = [], sameT = false;
         try { const fe0 = fgEntry(s, it); let nd = fe0 && fgNode(fe0.sc, fe0.ref), seen = 0, guard = 0;
-          while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : 1; for (let j = seen; j < seen + mx; j++) { fvt[j] = nd.ValidTgts; ftw[j] = twdPid(s, nd, it); } seen += mx; }
+          while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : 1; for (let j = seen; j < seen + mx; j++) { fvt[j] = nd.ValidTgts; ftw[j] = twdPid(s, nd, it); } seen += mx; if (nd.TargetsWithSameCreatureType === 'True') sameT = true; }
             nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; } } catch (e) { fvt = []; ftw = []; }
         const list = (a.targets || []).slice(0, 10).filter((x, ki) => {
           if (ftw[ki] && x.id && s.cards[x.id] && s.cards[x.id].ctrl !== ftw[ki]) { warn(s, pid, `§0 doit être contrôlé(e) par ${pn(s, ftw[ki])}.`, [s.cards[x.id].key]); return false; }
@@ -14913,6 +14934,11 @@
           return true;
         });
         if (!list.length && (a.targets || []).length) return true; // toutes refusées : on garde le choix des cibles ouvert
+        // « deux créatures qui partagent un type de créature » (Secret Tunnel) : la paire est vérifiée à la validation
+        if (sameT && list.length > 1) {
+          const pa = list.slice(0, 2).map((x) => x.id && s.cards[x.id]).filter(Boolean);
+          if (pa.length === 2 && !shareCreatureType(s, pa[0], pa[1])) { warn(s, pid, `§0 et §1 ne partagent aucun type de créature : ce n'est pas une paire légale.`, [pa[0].key, pa[1].key]); return false; }
+        }
         it.targets = list; it.needT = false;
         { const sc0 = it.kind === 'spell' && !it.copy && s.cards[it.cardId] && info(s.db, s.cards[it.cardId]).text.match(/^Strive — This spell costs ((?:\{[^}]+\})+) more to cast for each target beyond the first/m); if (sc0 && list.length > 1) { const cost = sc0[1].repeat(list.length - 1); const plan = planPay(s, pid, cost, 0, 0); // 601.2f : coût total fixé une fois les cibles choisies
           if (plan.ok) { const paid = execPay(s, pid, plan); L(s, pid, `${pn(s, pid)} paie ${cost} (effort, ${list.length} cibles)${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [it.key]); } else { warn(s, pid, `Effort : il faut ${cost} pour ${list.length} cibles.`); it.targets = []; it.needT = true; return false; } } }
@@ -15045,7 +15071,9 @@
         let nT = countTargets(ab.effect);
         // Une cible décrite par le script Forge mais écartée du décompte du texte (« target permanent card in your
         // graveyard » est retiré par countTargets) : repli sur le ValidTgts du nœud, comme pour les déclencheurs.
-        if (!nT && ab.fgx) { try { const ndT = fgNode(fgScript(s.db[c.copyOf || c.key], info(s.db, c).name), ab.fgx); if (ndT && ndT.ValidTgts) nT = Math.max(1, +(ndT.TargetMin || 1)); } catch (e) {} }
+        // Et « Two target creatures … » (TargetMin$ 2) : le texte de l'effet ne répète pas le mot « target »,
+        // countTargets n'en voit qu'une alors que la capacité en exige deux (Secret Tunnel).
+        if (ab.fgx) { try { const ndT = fgNode(fgScript(s.db[c.copyOf || c.key], info(s.db, c).name), ab.fgx); if (ndT && ndT.ValidTgts) nT = Math.max(nT, Math.max(1, +(ndT.TargetMin || 1))); } catch (e) {} }
         // Gogo, Master of Mimicry : « copy target activated or triggered ability you control X times » — le moteur
         // ne cible pas les capacités de la pile : la capacité est choisie à la résolution (comme Strionic Resonator).
         if (/^copy target (?:activated or triggered |activated |triggered )?ability you control x times/i.test(String(ab.effect || '').trim())) nT = 0;

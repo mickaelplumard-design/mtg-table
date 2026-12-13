@@ -14144,5 +14144,44 @@ t('Roiling Vortex : {R} — les adversaires ne peuvent pas gagner de points de v
   return s.players.B.life === b1 + 3 ? true : 'l’interdiction dure au-delà du tour (' + b1 + ' → ' + s.players.B.life + ')';
 });
 
+t('Secret Tunnel : deux créatures qui partagent un type de créature deviennent imblocables', () => {
+  const s = H.game(db);
+  const tun = H.add(s, 'A', k('Secret Tunnel'), 'battlefield');
+  const e1 = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const e2 = H.add(s, 'A', k('Elvish Mystic'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const idx = MT.Rules.info(db, s.cards[tun]).acts.findIndex((a) => /share a creature type/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité « share a creature type » absente';
+  for (const lid of H.lands(s, 'A', k('Forest'), 4)) H.act(s, 'A', { type: 'tapMana', id: lid });
+  H.act(s, 'A', { type: 'activate', id: tun, idx });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || it.nT !== 2) return 'la capacité ne demande pas deux cibles (nT=' + (it && it.nT) + ')';
+  // 2ᵉ cible : seules les créatures du même type que la 1ʳᵉ (l'ours est exclu, l'autre elfe reste)
+  const c2 = MT.Rules.tgtCands(s, 'A', it.sid, [{ id: e1 }]).filter((x) => x.id).map((x) => x.id);
+  if (!c2.includes(e2)) return 'le second elfe n’est pas proposé : ' + JSON.stringify(c2);
+  if (c2.includes(bear)) return 'une créature sans type commun reste proposée';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: e1 }, { id: e2 }] });
+  H.resolve(s);
+  const bBlk = s.cards[H.add(s, 'B', k('Grizzly Bears'), 'battlefield')];
+  if (!MT.Rules.kwOf(s, s.cards[e1]).unblockable) return 'le premier elfe n’est pas imblocable';
+  if (!MT.Rules.kwOf(s, s.cards[e2]).unblockable) return 'le second elfe n’est pas imblocable';
+  if (MT.Rules.kwOf(s, s.cards[bear]).unblockable) return 'une créature non ciblée est devenue imblocable';
+  return MT.Rules.canBlockAtt(s, bBlk, s.cards[e1]) === false ? true : 'l’elfe imblocable peut être bloqué';
+});
+
+t('Secret Tunnel : une paire sans type de créature commun est refusée', () => {
+  const s = H.game(db);
+  const tun = H.add(s, 'A', k('Secret Tunnel'), 'battlefield');
+  const elf = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const idx = MT.Rules.info(db, s.cards[tun]).acts.findIndex((a) => /share a creature type/i.test(a.effect || ''));
+  for (const lid of H.lands(s, 'A', k('Forest'), 4)) H.act(s, 'A', { type: 'tapMana', id: lid });
+  H.act(s, 'A', { type: 'activate', id: tun, idx });
+  const it = s.stack[s.stack.length - 1];
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: elf }, { id: bear }] });
+  if (!it.needT || (it.targets || []).length) return 'la paire elfe + ours a été acceptée';
+  return s.stack.length === 1 ? true : 'la capacité a quitté la pile malgré le refus';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
