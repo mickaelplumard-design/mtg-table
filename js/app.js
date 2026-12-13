@@ -22,7 +22,14 @@
     // Une carte réellement à deux faces a toujours son dos à la même adresse que le recto, en /back/ :
     // même si la fiche gardée par le navigateur a perdu son « imgBack », le verso reste affichable.
     const deduit = (estDoubleFace(d) && /\/front\//i.test(face)) ? face.replace('/front/', '/back/') : '';
-    const u = realBack((art && art.imgBack) || (d && d.imgBack) || deduit);
+    // Le verso doit suivre l'illustration AFFICHÉE : si l'impression choisie a son propre verso (même
+    // identifiant Scryfall), c'est lui ; sinon celui de la fiche ne correspond pas (autre impression) et
+    // on déduit le verso de l'image affichée. Sans ça, une carte transformable avec une illustration
+    // choisie n'avait plus de verso (« /back/ » d'une AUTRE impression, rejeté juste en dessous).
+    const faceId = idDeUrl(face);
+    const propose = realBack((art && art.imgBack) || (d && d.imgBack) || '');
+    const pId = idDeUrl(propose);
+    const u = (propose && (!pId || !faceId || pId === faceId)) ? propose : deduit;
     if (!u || sameFaceName(d)) return '';
     // Fiche qui déclare une seule face : pas de verso (la vignette « Reverse face not yet available » de
     // Scryfall s'affichait pour une carte normale dont l'imgBack avait été fabriqué). Une fiche sans
@@ -4148,10 +4155,10 @@
       // Illustrations du propriétaire du deck (état), puis celles partagées entre appareils (artCloud,
       // comme les pastilles miniatures), puis la mienne, en dernier recours
       const artsJ = (V && V.players && V.players[card.dataset.pdeck] && V.players[card.dataset.pdeck].arts) || null;
-      cmds = cmds.map((d) => { const k = d.key || Object.keys(DB).find((x) => DB[x] === d || (DB[x] && d.name && DB[x].name === d.name)); const a = (k && artsJ && artsJ[k]) || (k && artCloud(k)) || LS.get('mt.arts', {})[k]; return Object.assign({}, d, { key: k, def: d.img, img: (a && a.img) || d.img }); });
+      cmds = cmds.map((d) => { const k = d.key || Object.keys(DB).find((x) => DB[x] === d || (DB[x] && d.name && DB[x].name === d.name)); const a = (k && artsJ && artsJ[k]) || (k && artCloud(k)) || LS.get('mt.arts', {})[k]; return Object.assign({}, d, { key: k, def: d.img, img: (a && a.img) || d.img, imgB: (a && a.imgBack) || '' }); });
       zoomEl.dataset.keys = cmds.map((d) => d.key || '').join(','); zoomEl.dataset.defs = cmds.map((d) => d.def || '').join('|');
       // Verso (cartes à deux faces) et mots-clés, comme sur le plateau
-      const backs = cmds.map((d) => backOf(d)).filter(Boolean);
+      const backs = cmds.map((d) => backOf(d, { img: d.img, imgBack: d.imgB })).filter(Boolean);
       if (cmds[0] && !hasText(cmds[0]) && cmds[0].key) {
         enrichCard(cmds[0].key, cmds[0].name, () => {
           const f = zoomFor; if (!f || f !== card) return;
@@ -4161,7 +4168,7 @@
       }
       const kwH = cmds[0] ? kwBubblesHTML(cmds[0].key, null, cmds[0]) : '';
       const html = `<div class="zcard">` + cmds.map((d) => d.img ? `<img src="${esc(d.img)}" alt="">` : `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div></div>`).join('')
-        + backs.map((b2) => `<img class="zback" src="${esc(b2)}" alt="">`).join('') + `</div>`;
+        + backs.map((b2) => `<img class="zback" src="${esc(b2)}" alt="" onerror="this.remove()">`).join('') + `</div>`;
       zoomT = setTimeout(() => {
         if (zoomFor !== card) return;
         zoomEl.innerHTML = html + kwH; zoomEl.classList.remove('pinned');
