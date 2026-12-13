@@ -6003,14 +6003,16 @@
         }
         case 'Dig': { // « Look at the top N cards… put up to M [filtre] into your hand… the rest on the bottom / into your graveyard »
           // Bibliothèque d'un AUTRE joueur (« look at the top four cards of target opponent's library », Gonti ;
-          // « that player's library », Thief of Sanity) : la cible (ValidTgts) ou la définition Forge
-          // (Defined$ TriggeredTarget) nomme le propriétaire, mais c'est le contrôleur qui regarde et choisit.
-          let libPid = ctrl;
+          // « that player's library », Thief of Sanity ; « the top card of EACH opponent's library », Mindleecher) :
+          // la cible (ValidTgts) ou la définition Forge (Defined$ TriggeredTarget / Opponent) nomme le
+          // propriétaire, mais c'est le contrôleur qui regarde et choisit.
+          let libPids = [ctrl];
           { const pids = (it.targets || []).map((t) => t && t.pid).filter((x) => x && s.players[x]);
-            if (pids.length) libPid = pids[0];
-            else if (p.Defined) { try { const o = defd(p.Defined).find((x) => x.pid && s.players[x.pid]); if (o) libPid = o.pid; } catch (e) { /* Defined non résolu : bibliothèque du contrôleur */ } } }
-          for (const q of [libPid].filter((x) => x && s.players[x])) {
-            const n = amt('DigNum'); const top = s.players[q].zones.library.slice(0, n); if (!top.length) break;
+            if (pids.length) libPids = [...new Set(pids)];
+            else if (p.Defined) { try { const os = defd(p.Defined).map((x) => x.pid).filter((x) => x && s.players[x]); if (os.length) libPids = [...new Set(os)]; } catch (e) { /* Defined non résolu : bibliothèque du contrôleur */ } } }
+          for (let qi = 0; qi < libPids.length; qi++) {
+            const q = libPids[qi];
+            const n = amt('DigNum'); const top = s.players[q].zones.library.slice(0, n); if (!top.length) continue;
             const m = p.ChangeNum === 'All' ? top.length : p.ChangeNum ? amt('ChangeNum') : 1;
             const rest = p.DestinationZone2 === 'Graveyard' ? 'gy' : p.DestinationZone2 === 'Hand' ? 'hand' : p.DestinationZone2 === 'Exile' ? 'ex' : p.LibraryPosition2 === '0' ? null : 'bottom';
             // Bibliothèque : la carte gardée revient sur le dessus (LibraryPosition 0) ou au-dessous (-1) — Thassa's Oracle, Counterbalance
@@ -6043,6 +6045,7 @@
               }
               digRest(s, ctrl, top, rest, q); continue;
             }
+            if (libPids.length > 1 && qi > 0) break; // fouille AVEC choix : une fenêtre par joueur n'existe pas (aucune carte du corpus)
             const wait = !!p.RememberChanged || (!!p.SubAbility && (libTop || libBot)); // la suite de la chaîne (Play, Attach…) attend le choix : cartes prises retenues (The Key to the Vault, Armored Skyhunter ; Thassa's Oracle : « if X is greater…, you win » après la remise sur le dessus)
             startDig(s, ctrl, top, { what: 'card', n: m, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, fg: p.ChangeValid || null, fd: p.ExileFaceDown === 'True', libPid: q, fgSrc: { id: me.id, ctrl }, mem: wait ? me.id : null, fgThen: wait && p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (wait) return;

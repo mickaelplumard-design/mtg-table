@@ -11461,5 +11461,23 @@ t('Gonti / Thief of Sanity : reconnues par la couverture', () => {
   return true;
 });
 
+// 654. Etali, Primal Storm : le Dig porte sur la bibliothèque de CHAQUE joueur (Defined$ Player)
+t('Etali, Primal Storm : exile la carte du dessus de la bibliothèque de chaque joueur', () => {
+  const s = H.game3(db);
+  s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const et = H.add(s, 'A', k('Etali, Primal Storm'), 'battlefield'); s.cards[et].sick = false;
+  const ca = H.add(s, 'A', k('Forest'), 'library');
+  const cb = H.add(s, 'B', k('Island'), 'library');
+  const cc = H.add(s, 'C', k('Mountain'), 'library');
+  s.combat = { attackers: {}, pw: {} };
+  H.act(s, 'A', { type: 'attack', id: et, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  for (const [pid, id] of [['A', ca], ['B', cb], ['C', cc]]) {
+    if (H.zone(s, id) !== 'exile') return 'joueur ' + pid + ' : carte en ' + H.zone(s, id) + ' (exil attendu)';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
