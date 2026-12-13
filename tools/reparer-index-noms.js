@@ -8,12 +8,18 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 
 const db = new DatabaseSync(DB);
 const cartes = db.prepare('SELECT key, json FROM cartebase').all();
-const fronts = new Map();   // nom normalisé du recto -> key
+const fronts = new Map();  // nom normalisé du recto -> key (impression « normale » de préférence)
+const frontsNorm = new Map();
 for (const { key, json } of cartes) {
   const d = JSON.parse(json);
   const f = String(d.n || '').split(' // ')[0];
-  if (f) fronts.set(norm(f), key);
+  if (!f) continue;
+  const nm = norm(f);
+  if (!fronts.has(nm)) fronts.set(nm, key);
+  // Une carte « prepare » ou à faces ne doit pas rafler un nom qui existe en impression normale
+  if (d.lay === 'normal' || d.lay == null) frontsNorm.set(nm, key);
 }
+for (const [nm, key] of frontsNorm) fronts.set(nm, key);
 const lignes = db.prepare('SELECT nom, key FROM cartebase_nom').all();
 const aCorriger = [];
 const dJson = new Map(cartes.map((x) => [x.key, JSON.parse(x.json)]));
@@ -21,8 +27,12 @@ for (const { nom, key } of lignes) {
   const bonne = fronts.get(normaliser(nom));
   const d = dJson.get(key) || {};
   const frontActuel = norm(String(d.n || '').split(' // ')[0]);
-  // seulement si le porteur actuel n'a pas ce nom en recto
-  if (bonne && bonne !== key && frontActuel !== normaliser(nom)) aCorriger.push({ nom, avant: key, apres: bonne });
+  if (!bonne || bonne === key) continue;
+  const db2 = dJson.get(bonne) || {};
+  if (norm(String(db2.n || '').split(' // ')[0]) !== normaliser(nom)) continue; // la cible porte bien ce nom en recto
+  // le porteur actuel n'a pas ce nom en recto, OU c'est une carte à faces/prepare alors qu'une
+  // impression normale porte ce nom (le nom doit désigner la vraie carte)
+  if (frontActuel !== normaliser(nom) || (d.lay !== 'normal' && db2.lay === 'normal')) aCorriger.push({ nom, avant: key, apres: bonne });
 }
 function normaliser(s) { return norm(s); }
 console.log('index :', lignes.length, 'noms |', cartes.length, 'fiches |', aCorriger.length, 'nom(s) volé(s) par une face arrière');
