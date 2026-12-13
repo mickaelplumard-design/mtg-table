@@ -18,11 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 829 cartes automatisées sur 34 480** (83,6 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 839 cartes automatisées sur 34 480** (83,6 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 014 cartes automatisées sur 11 368** soit **88,1 %**, et **96,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 347 cartes bloquées, 7 sans fiche.
+  **10 017 cartes automatisées sur 11 368** soit **88,2 %**, et **96,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 344 cartes bloquées, 7 sans fiche.
+- **Endure N** (701.63) : « endure N » fait choisir au contrôleur du permanent — N marqueurs +1/+1 sur lui, **ou** un
+  jeton N/N blanc Esprit (le jeton est le défaut de la règle, et « endure 0 » ne fait rien). L'API Forge `Endure`
+  n'existait pas du tout : la carte se taisait, sans question ni marqueur. Le montant vient aussi d'un calcul Forge
+  (`Num$ X` → `Count$CardCounters.ALL`, total de tous les marqueurs de la source). Débloque **Warden of the Grove**
+  (9 decks), **Anafenza, Unyielding Lineage** (1) et **Sinkhole Surveyor** (1) : +11 emplacements.
 - **Ocelot Pride** : « à la fin de ton tour, si tu as gagné des PV ce tour, crée un jeton Chat 1/1 ; puis si tu as la
   bénédiction de la cité, pour chaque jeton que tu contrôles entré ce tour, crée un jeton qui en est une copie ».
   Quatre manques levés : la quantité Forge `Count$LifeYouGainedThisTurn` n'existait pas (valeur 0, donc le
