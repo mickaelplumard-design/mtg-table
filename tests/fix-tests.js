@@ -11698,5 +11698,37 @@ t('Coveted Jewel : attaque contre un autre joueur → ni pioche ni changement de
   return true;
 });
 
+// 673. The Skullspore Nexus : « Whenever one or more nontoken creatures you control die, create a green
+// Fungus Dinosaur creature token with base power and toughness each equal to the total power of those
+// creatures. » — la quantité Forge TriggerObjectsCards$CardPower (lot « un ou plusieurs ») n'était pas lue :
+// aucun jeton n'était créé. Le jeton doit faire la SOMME des forces des créatures mortes, et ignorer celles
+// de l'adversaire (mortes dans la même passe de destruction).
+t('The Skullspore Nexus : deux créatures à moi meurent ensemble → jeton 5/5 (somme 2+3, créature adverse exclue)', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 73, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('The Skullspore Nexus'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  H.add(s, 'B', k('Llanowar Elves'), 'battlefield'); // meurt en même temps : ne doit pas compter
+  const wrath = H.add(s, 'A', k('Wrath of God'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: wrath, free: true });
+  H.resolve(s);
+  const toks = Object.values(s.cards).filter((c) => c.token && c.ctrl === 'A');
+  if (toks.length !== 1) return 'jetons créés : ' + toks.length;
+  const q = MT.Rules.pt(s, toks[0]);
+  return q.p === 5 && q.t === 5 ? true : 'jeton ' + q.p + '/' + q.t + ' (5/5 attendu)';
+});
+
+// 674. Contre-épreuve : seule une créature adverse meurt → aucun jeton
+t('The Skullspore Nexus : seule une créature adverse meurt → aucun jeton', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 74, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('The Skullspore Nexus'), 'battlefield');
+  H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  const wrath = H.add(s, 'A', k('Wrath of God'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: wrath, free: true });
+  H.resolve(s);
+  const toks = Object.values(s.cards).filter((c) => c.token);
+  return toks.length === 0 ? true : 'un jeton a été créé (' + toks.length + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

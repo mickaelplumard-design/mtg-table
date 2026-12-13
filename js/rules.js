@@ -4634,6 +4634,7 @@
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
     { const m = base.match(/^TriggeredCard\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Guardian Project
+    if (/^TriggerObjectsCards\$(CardPower|CardToughness|GreatestCardManaCost|CardTypes)$/.test(base)) return true; // lot « un ou plusieurs … » (The Skullspore Nexus)
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
     if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
     if (/^TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Dusk Urchins : « draw a card for each -1/-1 counter on it »
@@ -4691,6 +4692,17 @@
       for (const id of (me && me.fgMem) || []) { const c = s.cards[id]; if (c && fgValid(s, Object.assign({}, me, { ctrl: you }), mm[1], { card: c })) n += mm[2] === 'Power' ? pt(s, c).p : pt(s, c).t; }
     }
     else if ((mm = base.match(/^TriggeredCard\$Valid (.+)$/))) { const id0 = it && (it.ctxId || it.cardId); const c0 = id0 && s.cards[id0]; n = (c0 && fgValid(s, me, mm[1], { card: c0 })) ? 1 : 0; }
+    else if ((mm = base.match(/^TriggerObjectsCards\$(CardPower|CardToughness|GreatestCardManaCost|CardTypes)$/))) {
+      // lot « un ou plusieurs … » (s.czAll, gardé par it.czGen) : force totale des créatures mortes (The Skullspore
+      // Nexus), plus grande valeur de mana (Amzu, Diabolic Formula) ou nombre de types de carte (Polluted Cistern)
+      const ids = (it && it.czGen != null && s.czAll && s.czAll.g === it.czGen) ? s.czAll.ids : [];
+      const os = ids.map((id) => s.cards[id]).filter((c) => c && (!it.czValid || fgValid(s, me, it.czValid, { card: c })));
+      if (mm[1] === 'CardTypes') { const ty = new Set(); for (const c of os) { const seg = String((s.db[c.key] || {}).type || '').split(/\s+[—-]\s+/)[0] || ''; for (const t of seg.split(/\s+/)) if (t) ty.add(t); } n = ty.size; }
+      else if (mm[1] === 'GreatestCardManaCost') { for (const c of os) n = Math.max(n, ((s.db[c.key] || {}).cmc || 0)); }
+      else for (const c of os) { // dernières informations connues : marqueurs au départ du champ (comme TriggeredCard$CardPower)
+        const lc = (zoneOf(s, c.id) !== 'battlefield' && c.lastCounters) || {}; const q = pt(s, c);
+        n += (mm[1] === 'CardPower' ? q.p : q.t) + (lc['+1/+1'] || 0) - (lc['-1/-1'] || 0); }
+    }
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.battlefield)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.zT === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.gyFromBf === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
     else if ((mm = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/))) n = (me && s.players[me.ctrl] && s.players[me.ctrl].blessing) ? +mm[1] : +mm[2];
