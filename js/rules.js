@@ -14018,6 +14018,49 @@
   }
 
   // ---------- Actions des joueurs (appelées depuis State.apply) ----------
+  // ── Corrections manuelles de la table (menu appui long / clic droit) ─────────────
+  // Chaque correction note l'état d'avant dans `s.corrUndo` : « Annuler la dernière
+  // correction » remet les champs tels qu'ils étaient. Les instantanés portent les
+  // champs touchés seulement (jamais le deck), donc le document reste léger.
+  const ABSENT = '__absent';
+  // Libellés des marqueurs de joueur (le moteur les garde en clés anglaises)
+  const PCTR_FR = { poison: 'Poison', xp: 'Expérience', energy: 'Énergie', rad: 'Rad', ticket: 'Tickets' };
+  function snapCard(s, id, champs) {
+    const c = s.cards[id]; if (!c) return null;
+    const out = {};
+    for (const k of champs) out[k] = c[k] === undefined ? ABSENT : JSON.parse(JSON.stringify(c[k]));
+    return { type: 'card', id, champs: out };
+  }
+  function snapPlayer(p, champs) {
+    if (!p) return null;
+    const out = {};
+    for (const k of champs) out[k] = p[k] === undefined ? ABSENT : JSON.parse(JSON.stringify(p[k]));
+    return { type: 'player', pid: p.id, champs: out };
+  }
+  function snapState(s, champs) {
+    const out = {};
+    for (const k of champs) out[k] = s[k] === undefined ? ABSENT : JSON.parse(JSON.stringify(s[k]));
+    return { type: 'state', champs: out };
+  }
+  function pushUndo(s, pid, label, inv) {
+    if (!inv) return;
+    s.corrUndo = (s.corrUndo || []).slice(-19);
+    s.corrUndo.push({ pid, label, inv });
+  }
+  function applyInverse(s, inv) {
+    if (!inv) return;
+    const cible = inv.type === 'card' ? s.cards[inv.id] : inv.type === 'player' ? s.players[inv.pid] : inv.type === 'state' ? s : null;
+    if (!cible) return;
+    for (const k in inv.champs) {
+      const v = inv.champs[k];
+      if (v === ABSENT) delete cible[k];
+      else cible[k] = JSON.parse(JSON.stringify(v));
+    }
+  }
+  // Mots-clés proposés dans le menu (nom Forge en minuscules → libellé français)
+  const CORR_KW = ['flying', 'reach', 'trample', 'haste', 'vigilance', 'indestructible', 'hexproof', 'deathtouch',
+    'lifelink', 'first strike', 'double strike', 'menace', 'ward', 'shroud', 'flash', 'defender', 'protection', 'unblockable'];
+
   function action(s, pid, a, hostPid) {
     s.fgEvt = (s.fgEvt || 0) + 1;
     for (const q in s.players) if (s.players[q].lifeSeen == null) s.players[q].lifeSeen = s.players[q].life;
@@ -14574,6 +14617,192 @@
         L(s, pid, `${p.name} inflige ${a.n} blessure(s) à §0.`, [c.key]);
         return true;
       }
+      // ── Corrections manuelles (menu appui long iPhone / clic droit PC) ──
+      case 'corrPT': {
+        // Force / endurance réglées : durable (remplace la base) ou jusqu'à la fin du tour (écart ajouté)
+        const c = s.cards[a.id]; if (!c) return true;
+        pushUndo(s, pid, `force/endurance de ${St().cardName(s, c)}`, snapCard(s, a.id, ['setP', 'setT', 'mods']));
+        if (a.perm) { c.setP = a.p | 0; c.setT = a.t | 0; }
+        else { const cur = pt(s, c); c.mods = (c.mods || []).concat({ p: (a.p | 0) - cur.p, t: (a.t | 0) - cur.t }); }
+        L(s, pid, `§0 : force/endurance réglées à ${a.p | 0}/${a.t | 0}${a.perm ? ' (durable)' : ' jusqu’à la fin du tour'}.`, [c.key], 'act');
+        return true;
+      }
+      case 'corrKw': {
+        const c = s.cards[a.id]; if (!c || !a.k) return true;
+        pushUndo(s, pid, `mot-clé ${KW_FR[a.k] || a.k}`, snapCard(s, a.id, ['permKw', 'kwTemp']));
+        if (a.on) { if (a.perm) c.permKw = Object.assign({}, c.permKw, { [a.k]: true }); else c.kwTemp = Object.assign({}, c.kwTemp, { [a.k]: true }); }
+        else {
+          if (c.permKw) { const q = Object.assign({}, c.permKw); delete q[a.k]; c.permKw = q; }
+          if (c.kwTemp) { const q = Object.assign({}, c.kwTemp); delete q[a.k]; c.kwTemp = q; }
+        }
+        L(s, pid, `§0 ${a.on ? 'gagne' : 'perd'} ${KW_FR[a.k] || a.k}${a.perm ? ' (durable)' : ' jusqu’à la fin du tour'}.`, [c.key], 'act');
+        return true;
+      }
+      case 'corrAnim': {
+        // Types ajoutés ou remplacés (animation, terrain qui devient créature, artefacts…) + F/E facultatives
+        const c = s.cards[a.id]; if (!c) return true;
+        pushUndo(s, pid, `types de ${St().cardName(s, c)}`, snapCard(s, a.id, ['anim', 'setP', 'setT']));
+        if (a.types) {
+          c.anim = { types: String(a.types).slice(0, 60), replace: !!a.replace };
+          if (a.p != null && a.t != null) { c.setP = a.p | 0; c.setT = a.t | 0; }
+          L(s, pid, `§0 devient : ${a.types}${a.p != null ? ' ' + (a.p | 0) + '/' + (a.t | 0) : ''}.`, [c.key], 'act');
+        } else { delete c.anim; L(s, pid, `§0 retrouve ses types imprimés.`, [c.key], 'act'); }
+        return true;
+      }
+      case 'corrKwClear': {
+        const c = s.cards[a.id]; if (!c) return true;
+        pushUndo(s, pid, `mots-clés manuels de ${St().cardName(s, c)}`, snapCard(s, a.id, ['permKw', 'kwTemp']));
+        delete c.permKw; delete c.kwTemp;
+        L(s, pid, `§0 : mots-clés manuels retirés.`, [c.key], 'act');
+        return true;
+      }
+      case 'corrPhase': {
+        const c = s.cards[a.id]; if (!c) return true;
+        pushUndo(s, pid, `phase de ${St().cardName(s, c)}`, snapCard(s, a.id, ['phased']));
+        c.phased = !c.phased;
+        if (c.phased && s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; if (s.combat.extra) delete s.combat.extra[c.id]; }
+        L(s, pid, c.phased ? `§0 est phasé hors du jeu.` : `§0 revient du phasage.`, [c.key], 'act');
+        return true;
+      }
+      case 'corrUncombat': {
+        const c = s.cards[a.id]; if (!c) return true;
+        if (s.combat) {
+          delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; if (s.combat.extra) delete s.combat.extra[c.id];
+          for (const k in s.combat.blockers) if (s.combat.blockers[k] === c.id) delete s.combat.blockers[k];
+        }
+        c.damage = 0;
+        L(s, pid, `§0 est retiré du combat (blessures effacées).`, [c.key], 'combat');
+        return true;
+      }
+      case 'corrCounterN': {
+        const c = s.cards[a.id]; if (!c) return true;
+        const k = String(a.k || '+1/+1').slice(0, 20);
+        pushUndo(s, pid, `marqueurs ${k} de ${St().cardName(s, c)}`, snapCard(s, a.id, ['counters']));
+        c.counters = Object.assign({}, c.counters);
+        c.counters[k] = (c.counters[k] || 0) + (a.n | 0);
+        if (c.counters[k] <= 0) delete c.counters[k];
+        L(s, pid, `§0 : ${c.counters[k] || 0} marqueur(s) ${k}.`, [c.key], 'counter');
+        return true;
+      }
+      case 'corrReplace': {
+        // L'import a pris la mauvaise carte : on remplace la fiche sur place (mêmes marqueurs remis à zéro)
+        const c = s.cards[a.id]; if (!c || !a.key) return true;
+        const d = a.data || s.db[a.key]; if (!d) return true;
+        pushUndo(s, pid, `carte remplacée`, snapCard(s, a.id, ['key', 'counters']));
+        s.db[a.key] = d; s.dbRev = (s.dbRev || 0) + 1;
+        c.key = a.key; c.counters = {}; delete c.anim; delete c.setP; delete c.setT;
+        L(s, pid, `Carte remplacée par ${d.nameFr || d.name}.`, [a.key], 'act');
+        if (MT.Rules && MT.Rules.onMove) MT.Rules.onMove(s, c, null, 'battlefield');
+        return true;
+      }
+      case 'corrExileTemps': {
+        // Sursis manuel : exil avec N marqueurs temps
+        const c = s.cards[a.id]; if (!c) return true;
+        const n = Math.max(1, Math.min(20, a.n | 0));
+        const key = c.key; St().moveCard(s, c.owner, a.id, { zone: 'exile' }, true);
+        const cc = s.cards[a.id];
+        if (cc) { cc.counters = Object.assign({}, cc.counters, { time: n }); cc.suspendT = true; }
+        L(s, pid, `§0 est exilé avec ${n} marqueur(s) temps.`, [key], 'act');
+        return true;
+      }
+      case 'corrLink': {
+        // Une carte part sous un permanent (exil « sous » lui : annexion, stockage…)
+        const host = s.cards[a.host], c = s.cards[a.id]; if (!host || !c) return true;
+        const key = c.key;
+        St().moveCard(s, c.owner, a.id, { zone: 'exile' }, true);
+        host.linkedExile = (host.linkedExile || []).concat(a.id); c.under = host.id;
+        L(s, pid, `§0 est exilé sous §1.`, [key, host.key], 'act');
+        return true;
+      }
+      case 'setPLife': {
+        const q = s.players[a.pid]; if (!q || a.n == null) return true;
+        pushUndo(s, pid, `points de vie de ${q.name}`, snapPlayer(q, ['life']));
+        const av = q.life; q.life = a.n | 0;
+        L(s, pid, `Points de vie de ${q.name} : ${av} → ${q.life}.`, [], 'life');
+        return true;
+      }
+      case 'setPctr': {
+        const q = s.players[a.pid]; if (!q || !a.k) return true;
+        pushUndo(s, pid, `${PCTR_FR[a.k] || a.k} de ${q.name}`, snapPlayer(q, ['pc']));
+        q.pc = Object.assign({}, q.pc); q.pc[a.k] = Math.max(0, a.n | 0);
+        L(s, pid, `${PCTR_FR[a.k] || a.k} de ${q.name} : ${q.pc[a.k]}.`, [], 'pctr:' + a.k);
+        return true;
+      }
+      case 'setCmdDmg': {
+        const q = s.players[a.pid]; if (!q || !a.from || !s.players[a.from]) return true;
+        pushUndo(s, pid, `blessures de commandant sur ${q.name}`, snapPlayer(q, ['cmdDmg', 'cmdBy', 'life']));
+        q.cmdDmg = Object.assign({}, q.cmdDmg); const av = q.cmdDmg[a.from] || 0;
+        q.cmdDmg[a.from] = Math.max(0, a.n | 0);
+        q.life -= (q.cmdDmg[a.from] - av);
+        L(s, pid, `Blessures de commandant de ${pn(s, a.from)} sur ${q.name} : ${q.cmdDmg[a.from]}/21 (PV : ${q.life}).`, [], 'life');
+        return true;
+      }
+      case 'setLost': {
+        const q = s.players[a.pid]; if (!q) return true;
+        pushUndo(s, pid, `état de ${q.name}`, snapPlayer(q, ['lost', 'conceded']));
+        q.lost = !!a.on; if (q.lost) q.conceded = false;
+        L(s, pid, q.lost ? `${q.name} est déclaré perdant (correction).` : `${q.name} est remis en jeu (correction).`, [], 'sys');
+        return true;
+      }
+      case 'status': {
+        // Statuts de partie : monarque, initiative, bénédiction, histoire, anneau, donjon, vitesse
+        const k = a.k;
+        if (k === 'monarch' || k === 'initiative') {
+          pushUndo(s, pid, k === 'monarch' ? 'monarque' : 'initiative', snapState(s, [k]));
+          if (s[k] === a.pid || !a.pid) delete s[k]; else s[k] = a.pid;
+          L(s, pid, k === 'monarch' ? (s.monarch ? `${pn(s, s.monarch)} devient le monarque.` : 'Plus de monarque.') : (s.initiative ? `${pn(s, s.initiative)} prend l’initiative.` : 'Plus d’initiative.'), [], 'sys');
+          return true;
+        }
+        const q = s.players[a.pid || pid]; if (!q) return true;
+        if (k === 'blessing') { pushUndo(s, pid, `bénédiction de la cité`, snapPlayer(q, ['blessing'])); q.blessing = !q.blessing; L(s, pid, `Bénédiction de la cité pour ${q.name} : ${q.blessing ? 'oui' : 'non'}.`, [], 'sys'); return true; }
+        if (k === 'story') { pushUndo(s, pid, `histoire`, snapPlayer(q, ['story'])); q.story = !q.story; L(s, pid, `Histoire accomplie par ${q.name} : ${q.story ? 'oui' : 'non'}.`, [], 'sys'); return true; }
+        if (k === 'ring') { pushUndo(s, pid, `anneau`, snapPlayer(q, ['ring', 'ringB'])); const n = Math.max(0, Math.min(4, a.n | 0)); q.ring = n || undefined; if (!n) delete q.ring; L(s, pid, `L’Anneau te tente — ${q.name} : niveau ${n || 0}/4.`, [], 'sys'); return true; }
+        if (k === 'speed') { pushUndo(s, pid, `vitesse`, snapPlayer(q, ['speed'])); const n = Math.max(0, Math.min(4, a.n | 0)); q.speed = n || undefined; if (!n) delete q.speed; L(s, pid, `Vitesse de ${q.name} : ${n || 0}.`, [], 'sys'); return true; }
+        return true;
+      }
+      case 'stackOp': {
+        const i = (s.stack || []).findIndex((x) => x.sid === a.sid); if (i < 0) return true;
+        const it = s.stack[i];
+        if (a.op === 'resolve') { // on le met au sommet puis on le résout tout de suite
+          s.stack.splice(i, 1); s.stack.push(it);
+          L(s, pid, `Résolution forcée de §0 (correction).`, [it.key], 'resolve');
+          resolveTop(s);
+          return true;
+        }
+        if (a.op === 'remove' || a.op === 'counter') {
+          s.stack.splice(i, 1);
+          const card = it.cardId && s.cards[it.cardId] ? s.cards[it.cardId] : null;
+          if (card) St().moveCard(s, card.owner, card.id, { zone: a.to || 'graveyard' }, true);
+          L(s, pid, a.op === 'counter' ? `§0 est contré (correction).` : `§0 est retiré de la pile sans effet.`, [it.key], 'act');
+          return true;
+        }
+        if (a.op === 'retarget') { it.retarget = a.pid || pid; L(s, pid, `${pn(s, it.retarget)} choisit les nouvelles cibles de §0.`, [it.key], 'act'); return true; }
+        if (a.op === 'copy') {
+          const cp = JSON.parse(JSON.stringify(it));
+          cp.sid = 'cp' + (s.seq = (s.seq || 0) + 1); cp.copy = true; cp.manualCopy = true;
+          s.stack.splice(i, 0, cp);
+          L(s, pid, `§0 est copié (correction).`, [it.key], 'act');
+          return true;
+        }
+        return true;
+      }
+      case 'cleanTemp': {
+        // Efface modificateurs, mots-clés accordés, blessures et animations de tous les permanents
+        for (const q of s.order) for (const id of (s.players[q].zones.battlefield || [])) {
+          const c = s.cards[id]; if (!c) continue;
+          delete c.mods; delete c.kwTemp; delete c.damage; delete c.anim; delete c.setP; delete c.setT;
+        }
+        L(s, pid, `Effets temporaires nettoyés (modificateurs, mots-clés, blessures, animation).`, [], 'sys');
+        return true;
+      }
+      case 'corrUndo': {
+        const last = (s.corrUndo || []).pop();
+        if (!last) { warn(s, pid, 'Aucune correction à annuler.'); return true; }
+        if (last.pid !== pid && pid !== hostPid) { (s.corrUndo = s.corrUndo || []).push(last); warn(s, pid, 'Seul l’auteur d’une correction peut l’annuler.'); return true; }
+        applyInverse(s, last.inv);
+        L(s, pid, `↩ Correction annulée : ${last.label}.`, [], 'sys');
+        return true;
+      }
       case 'pump': {
         const c = s.cards[a.id]; if (!c) return true;
         c.mods = (c.mods || []).concat({ p: a.p, t: a.t });
@@ -14700,7 +14929,7 @@
   function forceStep(s, step) { if (!s || !s.turn || STEPS.indexOf(step) < 0) return false; enter(s, step); return true; }
 
   MT.Rules = {
-    _forceStep: forceStep, cmdrIdentity, shouldAutoPass, fire, match, fx, tgtCands, combatDamage, permColors,
+    _forceStep: forceStep, _pt: pt, _kw: kwOf, cmdrIdentity, shouldAutoPass, fire, match, fx, tgtCands, combatDamage, permColors,
     // Couleurs proposées pour une capacité « Add one mana of any color… » : jamais les cinq quand le texte
     // parle de l'identité du commandant (Tour de commandant), même si le commandant est déjà en jeu.
     manaColors: (s, pid, effect) => {

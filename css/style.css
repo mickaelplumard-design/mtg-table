@@ -379,6 +379,9 @@ button.disabled { opacity: .55; }
 .kwt i { font-style: normal; font-size: 1em; line-height: 1; }
 .kwt.more { color: #ffd98a; }
 .card.phased { opacity: .25; filter: blur(1px) grayscale(.8); }
+/* Correction manuelle visible sur le permanent (F/E réglée, types, mots-clés, phasage) */
+.card .corrbadge { position: absolute; left: 2px; bottom: 2px; max-width: calc(100% - 4px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 9px; line-height: 1.2; padding: 1px 4px; border-radius: 6px; background: rgba(20, 24, 30, .82); color: #cfd6e2; border: 1px solid rgba(255,255,255,.14); pointer-events: none; z-index: 3; }
 #topbar .brand-mini { font-size: 15px; margin-right: 6px; }
 .chip { background: #0005; border-radius: 10px; padding: 1px 8px; color: var(--muted); font-size: 12px; }
 .chip.cmdd { cursor: pointer; text-decoration: none; color: #f3e9c8; border-left: 3px solid var(--oc, #888); max-width: 100%; overflow: hidden; padding-left: 4px; }

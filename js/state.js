@@ -603,7 +603,13 @@
     switch (a.type) {
       case 'forceStep': {
         // Correction manuelle : on saute à l'étape demandée (bandeau des phases, clic sur un nom d'étape)
-        if (MT.Rules && MT.Rules._forceStep) MT.Rules._forceStep(s, String(a.step || ''));
+        let step = String(a.step || '');
+        if (step === 'next' && s.turn) { // « étape suivante » : on avance d'un cran dans l'ordre officiel
+          const L = ['untap', 'upkeep', 'draw', 'main1', 'bcombat', 'attackers', 'blockers', 'fsdamage', 'damage', 'ecombat', 'main2', 'end', 'cleanup'];
+          const i = L.indexOf(s.turn.step);
+          step = L[Math.min(L.length - 1, i + 1)] || '';
+        }
+        if (MT.Rules && MT.Rules._forceStep) MT.Rules._forceStep(s, step);
         break;
       }
       case 'setDeck': {
