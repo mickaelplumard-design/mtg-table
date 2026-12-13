@@ -13355,5 +13355,30 @@ t('Ancient Cellarspawn : perte de vie = valeur de mana − mana dépensé, et ri
   return true;
 });
 
+// 746. Jin-Gitaxias, Core Augur : « Each opponent's maximum hand size is reduced by seven » — la statique
+// vise les adversaires (script Forge `Affected$ Opponent | RaiseMaxHandSize$ -7`), donc la défausse de fin de
+// tour de B monte à 8 cartes avec 8 en main, contre 1 sans la carte.
+t("Jin-Gitaxias, Core Augur : taille maximale de main des adversaires réduite de 7", () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Jin-Gitaxias, Core Augur'), 'battlefield');
+  for (let i = 0; i < 8; i++) H.add(s, 'B', k('Island'), 'hand');
+  const rmB = MT.Rules.ruleMods(s, 'B'), rmA = MT.Rules.ruleMods(s, 'A');
+  if (rmB.maxHand !== 0) return 'taille maximale de main de B = ' + rmB.maxHand + ' (0 attendu)';
+  if (rmA.maxHand !== 7) return 'taille maximale de main de A = ' + rmA.maxHand + ' (7 attendu : la statique ne vise que les adversaires)';
+  s.phase = 'game'; s.turn = { pid: 'B', n: 9, step: 'end' };
+  MT.Rules.enter(s, 'cleanup');
+  const ch = (s.choices || []).find((x) => x.kind === 'discard' && x.pid === 'B');
+  if (!ch) return 'aucune défausse demandée à B';
+  if (ch.n !== 8) return 'B doit défausser ' + ch.n + ' carte(s) (8 attendu)';
+  // Contre-épreuve sans la carte : maximum 7, une seule carte à défausser.
+  const s2 = H.game(db);
+  for (let i = 0; i < 8; i++) H.add(s2, 'B', k('Island'), 'hand');
+  s2.phase = 'game'; s2.turn = { pid: 'B', n: 9, step: 'end' };
+  MT.Rules.enter(s2, 'cleanup');
+  const ch2 = (s2.choices || []).find((x) => x.kind === 'discard' && x.pid === 'B');
+  if (!ch2 || ch2.n !== 1) return 'sans Jin-Gitaxias, B doit défausser 1 carte, obtenu ' + (ch2 ? ch2.n : 'aucune');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

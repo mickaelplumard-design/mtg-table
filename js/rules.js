@@ -1584,6 +1584,8 @@
       if ((m = l.match(/^You may cast ([a-z ]*?)spells(?: and activate abilities)? as though they had flash/i))) out.push({ k: 'flash', f: m[1].trim() });
       if (/^You have no maximum hand size/i.test(l)) out.push({ k: 'nomax' });
       if ((m = l.match(/^Your maximum hand size is (\w+)/i))) out.push({ k: 'maxhand', n: n(m[1]) });
+      // « Each opponent's maximum hand size is reduced by seven » (Jin-Gitaxias, Core Augur)
+      if ((m = l.match(/^Each opponent['’]s maximum hand size is reduced by (\w+)/i))) out.push({ k: 'maxhand', n: -n(m[1]), who: 'Opponent' });
       if (/^You may play lands from your graveyard/i.test(l)) out.push({ k: 'gyLands' });
       if (/You may play lands from the top of your library/i.test(l)) out.push({ k: 'topLands' });
       if (/You may play the top card of your library/i.test(l)) out.push({ k: 'topAll' });
@@ -2302,7 +2304,7 @@
           case 'land': if (mine || m.all) r.lands += m.n; else used = false; break;
           case 'flash': if (mine) r.flash.push(m.f); else used = false; break;
           case 'nomax': if (mine || (m.who === 'Player') || (m.who === 'Opponent' && !mine)) r.nomax = true; else used = false; break;
-          case 'maxhand': if (mine) r.maxHand = m.n; else used = false; break;
+          case 'maxhand': if (m.who === 'Opponent') { if (mine) used = false; else r.maxHand = Math.max(0, r.maxHand + m.n); } else if (mine) r.maxHand = Math.max(0, m.n); else used = false; break;
           case 'gyLands': case 'topLands': case 'topAll': case 'lookTop': case 'revealTop': if (mine) r[m.k] = true; else used = false; break;
           case 'topSpells': if (mine) r.topSpells.push(m.f); else used = false; break;
           case 'fgTop': if (mine) r.fgTop.push(Object.assign({ srcId: c.id }, m)); else used = false; break;
