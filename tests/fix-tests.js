@@ -11081,5 +11081,48 @@ t('Chainer, Nightmare Adept : reconnue par la couverture', () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 629. The Queen of Dale : « recrute » — pioche, défausse, jeton seulement si la carte défaussée n'est pas un terrain
+// (le script Forge est fourni ici : il est téléchargé au chargement en jeu, cf. deck.js addForge)
+const DALE_KEY = k('The Queen of Dale');
+const DALE_DB = Object.assign({}, db, { [DALE_KEY]: Object.assign({}, db[DALE_KEY], {
+  forge: "Name:The Queen of Dale\nT:Mode$ SpellCast | ValidCard$ Card.nonCreature | ValidActivatingPlayer$ Player.Opponent | ActivatorThisTurnCast$ EQ1 | Execute$ TrigRecruit | TriggerZones$ Battlefield | TriggerDescription$ Whenever an opponent casts their first noncreature spell each turn, you recruit. (Draw a card, then discard a card. If you discarded a nonland card, create a 1/1 white Human Soldier creature token.)\nSVar:TrigRecruit:DB$ Recruit" }) });
+t("The Queen of Dale : recrute (terrain défaussé = pas de jeton, non-terrain = jeton 1/1)", () => {
+  const mk = (pick) => {
+    const s = H.game(DALE_DB); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', DALE_KEY, 'battlefield');
+    const land = H.add(s, 'A', k('Forest'), 'hand');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'library');
+    const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+    H.pickValue = pick === 'land' ? land : bear;
+    MT.Rules._fg.fire(s, 'F:SpellCast', { pid: 'B', card: s.cards[bolt], nthCast: 1 });
+    H.resolve(s, 20);
+    H.pickValue = null;
+    const toks = s.players.A.zones.battlefield.filter((id) => s.cards[id].token);
+    return { s, toks, gy: s.players.A.zones.graveyard, land, bear };
+  };
+  const a = mk('land');
+  if (!a.gy.includes(a.land)) return 'le terrain n’a pas été défaussé (recrute ne défausse pas)';
+  if (a.toks.length) return 'jeton créé alors que la carte défaussée est un terrain';
+  const b = mk('bear');
+  if (!b.gy.includes(b.bear)) return 'la créature n’a pas été défaussée (recrute ne défausse pas)';
+  if (b.toks.length !== 1) return 'jeton attendu sur un non-terrain, obtenu ' + b.toks.length;
+  const d = b.s.db[b.s.cards[b.toks[0]].key] || {};
+  return /Human Soldier/.test(String(d.name)) && String(d.power) === '1' && String(d.toughness) === '1'
+    ? true : 'jeton inattendu : ' + JSON.stringify({ name: d.name, p: d.power, t: d.toughness });
+});
+
+// 630. The Queen of Dale : « premier sort non-créature adverse » — un sort de créature ne déclenche pas, couverture propre
+t("The Queen of Dale : filtre du déclencheur et couverture", () => {
+  const s = H.game(DALE_DB); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', DALE_KEY, 'battlefield');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'hand');
+  MT.Rules._fg.fire(s, 'F:SpellCast', { pid: 'B', card: s.cards[giant], nthCast: 1 });
+  if ((s.stack || []).length || (s.choices || []).length) return 'un sort de créature adverse déclenche « recrute »';
+  const cov = MT.Rules.coverage(DALE_DB, DALE_KEY);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

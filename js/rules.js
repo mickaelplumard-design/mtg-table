@@ -4422,7 +4422,7 @@
     'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
   const FG_API = {
-    Draw: ['NumCards', 'NumCardsDesc'], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
@@ -5332,6 +5332,23 @@
       switch (api) {
         case 'Draw': { const who = p.Defined ? [...new Set(defd(p.Defined).map((o) => o.pid).filter((q) => q && s.players[q]))] : players('You');
           for (const q of (who.length ? who : players('You'))) { const n = St().draw(s, q, amt('NumCards'), !!it.repChain); if (n) L(s, q, `${pn(s, q)} pioche ${n} carte(s) (§0).`, [me.key]); } break; }
+        case 'Recruit': { // « recrute » (Alchemy) : pioche une carte, puis défausse une carte ; si la carte défaussée n'est pas un terrain, crée un jeton 1/1 blanc Humain Soldat
+          for (const q of players('You')) {
+            St().draw(s, q, 1);
+            const hand = s.players[q].zones.hand.slice();
+            if (!hand.length) continue;
+            const tok = (c0) => { if (!isType(s.db, c0, 'Land')) { makeTokens(s, q, fgToken('w_1_1_human_soldier'), 1); L(s, q, `${pn(s, q)} crée un jeton 1/1 blanc Humain Soldat (recrute).`, [], 'sys'); } };
+            if (hand.length === 1) { // une seule carte en main : la défausse est forcée, pas de question
+              const c0 = s.cards[hand[0]];
+              St().moveCard(s, q, c0.id, { zone: 'graveyard' }, true);
+              L(s, q, `${pn(s, q)} défausse §0 (recrute).`, [c0.key]); fire(s, 'oppdiscard', { pid: q, card: c0 });
+              tok(c0); continue;
+            }
+            addPick(s, q, `${St().cardName(s, me)} : carte à défausser (recrute)`, hand, { op: 'fgRecruit', q, srcId: me.id }, me.key, null,
+              hand.map((id) => St().cardName(s, s.cards[id])), hand.map((id) => ((s.db[s.cards[id].key] || {}).img || '')));
+            return;
+          }
+          break; }
         case 'DealDamage': {
           const n = amt('NumDmg'); if (!(n > 0)) break; // un montant nul ou négatif (Black Vise : cartes en main - 4) ne fait rien
           const from = p.DamageSource ? (defd(p.DamageSource)[0] || {}).card : cardOf(me.id) || me;
@@ -11940,6 +11957,14 @@
     if (o.op === 'cmodetype' && c) { c.chosenType = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit le type « ${value} » pour §0.`, [c.key]); }
     if (o.op === 'ctype' && c) { c.chosenType = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit le type de créature « ${value} » pour §0.`, [c.key]); }
     if (o.op === 'fgDisc') { const dc = s.cards[value]; if (dc && zoneOf(s, value) === 'hand') { St().moveCard(s, o.q, value, { zone: 'graveyard' }, true); L(s, o.q, `${pn(s, o.q)} défausse §0.`, [dc.key]); fire(s, 'oppdiscard', { pid: o.q, card: dc }); } }
+    if (o.op === 'fgRecruit') { // « recrute » : la carte défaussée décide du jeton (non-terrain → 1/1 blanc Humain Soldat)
+      const dc = s.cards[value];
+      if (dc && zoneOf(s, value) === 'hand') {
+        St().moveCard(s, o.q, value, { zone: 'graveyard' }, true);
+        L(s, o.q, `${pn(s, o.q)} défausse §0 (recrute).`, [dc.key]); fire(s, 'oppdiscard', { pid: o.q, card: dc });
+        if (!isType(s.db, dc, 'Land')) { makeTokens(s, o.q, fgToken('w_1_1_human_soldier'), 1); L(s, o.q, `${pn(s, o.q)} crée un jeton 1/1 blanc Humain Soldat (recrute).`, [], 'sys'); }
+      }
+    }
     if (o.op === 'dreadPick') { // Manifest dread : la carte choisie reste face cachée, l'autre au cimetière
       const keep = value ? String(value) : null;
       const src2 = o.srcId ? s.cards[o.srcId] : null;
