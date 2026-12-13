@@ -11985,5 +11985,45 @@ t('Estinien Varlineau : pioche et perd autant de PV que d’adversaires blessés
   return h === 1 && dl === 1 ? true : 'pioche=' + h + ' (1 attendue), perte de PV=' + dl + ' (1 attendue)';
 });
 
+// 688. Arixmethes, Slumbering Isle : « enters tapped with five slumber counters » + « as long as it has a slumber counter, it's a land »
+t('Arixmethes, Slumbering Isle : arrive engagé avec cinq marqueurs sommeil et n’est pas une créature tant qu’il en a', () => {
+  const K2 = 'arix:test';
+  const db2 = Object.assign({}, db, { [K2]: { key: K2, name: 'Arixmethes, Slumbering Isle', nameFr: 'Arixmethes, l’île du sommeil', type: 'Legendary Creature — Kraken', cost: '{2}{G}{U}', cmc: 4, power: '12', toughness: '12',
+    text: "Arixmethes enters tapped with five slumber counters on it.\nAs long as Arixmethes has a slumber counter on it, it's a land. (It's not a creature.)\nWhenever you cast a spell, you may remove a slumber counter from Arixmethes.\n{T}: Add {G}{U}.",
+    forge: [
+      'Name:Arixmethes, Slumbering Isle',
+      'R:Event$ Moved | ValidCard$ Card.Self | Destination$ Battlefield | ReplaceWith$ LandTapped | ReplacementResult$ Updated | Description$ CARDNAME enters tapped with five slumber counters on it.',
+      'SVar:LandTapped:DB$ Tap | Defined$ Self | ETB$ True | SubAbility$ DBAddCounter',
+      'SVar:DBAddCounter:DB$ PutCounter | Defined$ Self | ETB$ True | CounterType$ SLUMBER | CounterNum$ 5',
+      "S:Mode$ Continuous | AffectedDefined$ Self | Affected$ Card.counters_GE1_SLUMBER | AddType$ Land | RemoveCardTypes$ True | Description$ As long as NICKNAME has a slumber counter on it, it's a land. (It's not a creature.)",
+      'T:Mode$ SpellCast | ValidCard$ Card | ValidActivatingPlayer$ You | Execute$ TrigRemoveCounter | TriggerZones$ Battlefield | OptionalDecider$ You | TriggerDescription$ Whenever you cast a spell, you may remove a slumber counter from NICKNAME.',
+      'SVar:TrigRemoveCounter:DB$ RemoveCounter | Defined$ Self | CounterType$ SLUMBER | CounterNum$ 1 | AILogic$ Always',
+      'A:AB$ Mana | Cost$ T | Produced$ G U | SpellDescription$ Add {G}{U}.',
+    ].join('\n') } });
+  const s = H.game(db2);
+  const id = H.add(s, 'A', K2, 'hand');
+  for (const l of H.lands(s, 'A', k('Forest'), 2).concat(H.lands(s, 'A', k('Island'), 2))) H.act(s, 'A', { type: 'tapMana', id: l });
+  if (!H.act(s, 'A', { type: 'cast', id })) return 'le sort ne se lance pas';
+  H.resolve(s);
+  const c = s.cards[id];
+  if (!s.players.A.zones.battlefield.includes(id)) return 'la carte n’arrive pas sur le champ de bataille';
+  if (!c.tapped) return 'Arixmethes n’arrive pas engagé';
+  if ((c.counters || {}).slumber !== 5) return 'marqueurs sommeil = ' + JSON.stringify(c.counters) + ' (5 attendus)';
+  if (MT.Rules.isType(s, c, 'Creature')) return 'il est encore une créature avec ses marqueurs (tyMod=' + JSON.stringify(c.tyMod) + ')';
+  if (!MT.Rules.isType(s, c, 'Land')) return 'il n’est pas un terrain (' + MT.Rules.info(s.db, c).type + ')';
+  c.tapped = false; c.sick = false; MT.Rules.sba(s);
+  if (!H.act(s, 'A', { type: 'activate', id, idx: 0 })) return 'la capacité {T}: {G}{U} ne s’active pas';
+  const pool = s.players.A.pool || {};
+  if ((pool.G || 0) !== 1 || (pool.U || 0) !== 1) return 'mana produit = ' + JSON.stringify(pool);
+  c.tapped = true;
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bear, free: true }); H.resolve(s);
+  if ((c.counters || {}).slumber !== 4) return 'marqueurs après un sort lancé = ' + JSON.stringify(c.counters) + ' (4 attendus)';
+  c.counters = {}; MT.Rules.sba(s);
+  if (!MT.Rules.isType(s, c, 'Creature')) return 'il ne redevient pas une créature sans marqueur sommeil';
+  const pt = MT.Rules.pt(s, c);
+  return pt.p === 12 && pt.t === 12 ? true : 'force/endurance = ' + JSON.stringify(pt) + ' (12/12 attendus)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

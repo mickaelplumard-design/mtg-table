@@ -741,6 +741,9 @@
       .replace(/\bthis ([a-z]+)\b/g, (m0, w0) => (TYW.has(w0) ? 'cardname' : m0)); // War's Toll : Description « that player », Oracle « that opponent »
     const dSegs = (p) => String((p && (p.Description || p.__desc)) || '').split(/\s*,,,\s*/);
     for (const p of sc.stat) if (p.AffectedDefined === 'Self' && !p.Affected) { p.Affected = 'Card.Self'; delete p.AffectedDefined; }
+    // « AffectedDefined$ Self | Affected$ Card.counters_GE1_SLUMBER » (Arixmethes) : la cible est la carte
+    // elle-même ET le filtre Affected s'applique — les deux se composent en « Card.Self+<filtre> ».
+    for (const p of sc.stat) if (p.AffectedDefined === 'Self' && p.Affected && !/^Card\.Self\b/.test(p.Affected)) { if (/^Card\./.test(p.Affected)) { p.Affected = 'Card.Self+' + p.Affected.slice(5); delete p.AffectedDefined; } }
     // « Equipped / Enchanted creature gets … » : la cible est la créature équipée ou enchantée (Hunter's Blowgun, Lion Sash, Blazing Sunsteel)
     // (« Affected$ Creature | AffectedDefined$ Equipped » : les deux se complètent)
     for (const p of sc.stat) if (p.AffectedDefined && (!p.Affected || /^(Equipped|Enchanted)$/.test(p.AffectedDefined))) { p.Affected = p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : p.AffectedDefined === 'Enchanted' ? (/^Enchant land\b/mi.test(String(text)) ? 'Land.EnchantedBy' : /^Enchant permanent\b/mi.test(String(text)) ? 'Permanent.EnchantedBy' : 'Creature.EnchantedBy') : (p.Affected || 'Creature'); delete p.AffectedDefined; }
@@ -7454,7 +7457,7 @@
         if (!lastTok || !lastTok.length) return false;
         for (const id of lastTok) s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: it.key });
       }],
-      [/^remove (a|an|one|two|three|NW) ([a-z]+) counters? from CARDNAME$/, (m) => { const c = self(); if (!c) return false; c.counters[m[2]] = Math.max(0, (c.counters[m[2]] || 0) - N(m[1], it)); L(s, ctrl, `§0 perd ${N(m[1], it)} marqueur(s) ${CTRL(m[2])} (reste ${c.counters[m[2]]}).`, [c.key]); }],
+      [/^remove (?:NW) ([a-z]+) counters? from CARDNAME$/, (m) => { const c = self(); if (!c) return false; c.counters[m[2]] = Math.max(0, (c.counters[m[2]] || 0) - N(m[1], it)); L(s, ctrl, `§0 perd ${N(m[1], it)} marqueur(s) ${CTRL(m[2])} (reste ${c.counters[m[2]]}).`, [c.key]); }],
       [/^if there are no ([a-z]+) counters on (?:it|CARDNAME), sacrifice (?:it|CARDNAME)$/, (m) => { const c = self(); if (!c || zoneOf(s, c.id) !== 'battlefield' || (c.counters[m[1]] || 0) > 0) return; St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }); L(s, ctrl, `§0 n'a plus de marqueur ${m[1]} : il est sacrifié.`, [c.key]); }],
       [/^do this only once each turn$/, () => {}], // compté quand c'est fait (onceDone)
       // Animate Dead / Necromancy : « if it's on the battlefield, it loses "enchant creature card in a graveyard" … Return enchanted creature card to the battlefield under your control and attach CARDNAME to it »
@@ -11009,8 +11012,8 @@
     }
     if (/CARDNAME enters(?: the battlefield)? tapped\.?$/im.test(i.text)) c.tapped = true;
     enterTappedUnless(s, c, i);
-    const ec = i.text.match(/CARDNAME enters(?: the battlefield)? with (a|an|one|two|three|four|five|six|X|\d+) ([+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it\.?$/im); // « a shield counter », « X charge counters »
-    if (ec) { const ck = /^[+-]1\/[+-]1$/.test(ec[2]) ? ec[2] : String(ec[2]).trim().toLowerCase(); addCtr(s, c, ck, N(ec[1], { x: from === 'stack' ? c.castX || 0 : 0 })); }
+    const ec = i.text.match(/CARDNAME enters(?: the battlefield)?( tapped)? with (a|an|one|two|three|four|five|six|X|\d+) ([+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it\.?$/im); // « a shield counter », « X charge counters », « enters tapped with five slumber counters »
+    if (ec) { if (ec[1]) c.tapped = true; const ck = /^[+-]1\/[+-]1$/.test(ec[3]) ? ec[3] : String(ec[3]).trim().toLowerCase(); addCtr(s, c, ck, N(ec[2], { x: from === 'stack' ? c.castX || 0 : 0 })); }
     { const tr = i.text.match(/^Tribute (\d+)(?: \(|$)/m); if (tr && from === 'stack') { c.tributeN = +tr[1]; const opp = s.order.find((p) => p !== c.ctrl && s.players[p]); if (opp) addAsk(s, opp, `Tribute : mettre ${c.tributeN} marqueur(s) +1/+1 sur ${St().cardName(s, c)} ?`, { op: 'tribute', id: c.id, n: c.tributeN }, c.key); } } // Tribute N
     { const km2 = String((s.db[c.key] || {}).forge || '').match(/^K:etbCounter:([A-Z0-9]+):(\d+)$/m); if (km2 && from === 'stack') addCtr(s, c, FG_CTR[km2[1]] || String(km2[1]).toLowerCase(), +km2[2]); } // « K:etbCounter:SHIELD:1 »
     // Multikicker : « enters with a charge counter on it for each time it was kicked » (Everflowing Chalice)
@@ -12931,7 +12934,7 @@
           const cm = String(p.Affected || '').match(/^(.*)counters_GE(\d+)_(\w+)$/i);
           if (cm) { const need = +cm[2]; const k = cm[3].toLowerCase() === 'charge' ? 'charge' : cm[3].toLowerCase();
             const have = (c.counters || {})[k] || 0;
-            const base = String(p.Affected).replace(/\+counters_GE\d+_\w+/i, '');
+            const base = String(p.Affected).replace(/\+counters_GE\d+_\w+/i, '').replace(/\+$/, ''); // « Card.Self+counters… » → « Card.Self »
             affOk = have >= need && (!base || base === 'Card.Self' ? true : fgValid(s, o, base, { card: c })); }
         }
         if (!affOk || !fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
@@ -13430,7 +13433,7 @@
       shield: 'bouclier', lore: 'savoir', quest: 'quête', time: 'temps', ki: 'ki', experience: 'expérience', level: 'niveau',
       loyalty: 'loyauté', poison: 'poison', finality: 'finitude', depletion: 'épuisement', age: 'âge', fade: 'déclin',
       corpse: 'cadavre', blood: 'sang', gold: 'or', treasure: 'trésor', vitality: 'vitalité', brick: 'brique', page: 'page',
-      fuse: 'mèche', flood: 'déluge', mining: 'extraction', wish: 'vœu', ice: 'glace', feather: 'plume', sleep: 'sommeil',
+      fuse: 'mèche', flood: 'déluge', mining: 'extraction', wish: 'vœu', ice: 'glace', feather: 'plume', sleep: 'sommeil', slumber: 'sommeil',
       study: 'étude', stash: 'réserve', echo: 'écho', hoard: 'magot', plague: 'peste', shell: 'coquille', spore: 'spore',
       divinity: 'divinité', ember: 'braise', soul: 'âme', pin: 'épingle', judgment: 'jugement', magnet: 'aimant', omen: 'présage' };
     const key = String(k || '').toLowerCase();

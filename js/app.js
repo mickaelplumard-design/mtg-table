@@ -2260,7 +2260,7 @@
   const CTR_FR = { chorus: 'chœur', chorus_counter: 'chœur', charge: 'charge', oil: 'huile', stun: 'commotion', shield: 'bouclier',
     lore: 'savoir', quest: 'quête', time: 'temps', ki: 'ki', experience: 'expérience', level: 'niveau', loyalty: 'loyauté',
     poison: 'poison', suspekt: 'suspect', finality: 'finitude', depletion: 'épuisement', age: 'âge', fade: 'déclin',
-    corpse: 'cadavre', blood: 'sang', gold: 'or', treasure: 'trésor', vitality: 'vitalité', brick: 'brique', page: 'page' };
+    corpse: 'cadavre', blood: 'sang', gold: 'or', treasure: 'trésor', vitality: 'vitalité', brick: 'brique', page: 'page', slumber: 'sommeil' };
   function countersHTML(c, ro) {
     const ct = c.counters || {};
     const plus = Number(ct['+1/+1'] || 0), minus = Number(ct['-1/-1'] || 0);
