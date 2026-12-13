@@ -18,13 +18,20 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 602 cartes automatisées sur 34 480** (83,0 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 603 cartes automatisées sur 34 480** (83,0 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 849 cartes automatisées sur 11 368** soit **86,7 %**, et **95,8 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 512 cartes bloquées, 7 sans fiche.
+  **9 850 cartes automatisées sur 11 368** soit **86,7 %**, et **95,8 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 511 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Liberator, Urza's Battlethopter** (18 decks) : « à chaque fois que vous lancez un sort, si le mana dépensé pour
+  le lancer est supérieur à la force de Liberator, mettez-lui un marqueur +1/+1 ». Le filtre Forge
+  `ValidSA$ Spell.ManaSpent GTX` n'était lu que sous sa forme numérique (`EQ0` du lot de Boromir) : la borne `X`
+  désigne ici un SVar de la carte (`X:Count$CardPower`), désormais résolu par `fgAmount` et comparé au mana réellement
+  prélevé. La force est relue à chaque déclenchement (un marqueur déjà posé change la comparaison), ce que le test
+  éprouve dans les trois sens : 2 manas pour une force de 1 → marqueur, 1 mana pour une force de 1 → rien,
+  2 manas pour une force devenue 2 → rien de plus. +1 carte jouée, 18 emplacements, 0 perte ; +1 au corpus.
 - **Boromir, Warden of the Tower** (18 decks) / **Lavinia, Azorius Renegade** (5 decks) : « à chaque fois qu'un
   adversaire lance un sort, si aucun mana n'a été dépensé pour le lancer, contrez-le ». Le filtre Forge
   `ValidSA$ Spell.ManaSpent EQ0` n'était lu par aucun prédicat : le déclencheur restait en « ✋ ». Il est maintenant
