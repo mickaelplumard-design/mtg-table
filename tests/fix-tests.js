@@ -13380,5 +13380,31 @@ t("Jin-Gitaxias, Core Augur : taille maximale de main des adversaires réduite d
   return true;
 });
 
+// 747. Gratuitous Violence : « If a creature you control would deal damage to a permanent or player, it deals double
+// that damage instead. » — le remplacement double les blessures de la créature (combat et hors combat), et seulement
+// celles des créatures de son contrôleur.
+t("Gratuitous Violence : les blessures des créatures du contrôleur sont doublées", () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Gratuitous Violence'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const lifeB = s.players.B.life;
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { pid: 'B' }, 3, false);
+  if (s.players.B.life !== lifeB - 6) return 'B a ' + s.players.B.life + ' PV (perte de 6 attendue : 3 doublés)';
+  // blessures de combat doublées aussi
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { pid: 'B' }, 2, true);
+  if (s.players.B.life !== lifeB - 10) return 'blessures de combat non doublées (B a ' + s.players.B.life + ' PV)';
+  // contre-épreuve : la créature de l'adversaire ne profite pas de la statique
+  const their = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const lifeA = s.players.A.life;
+  MT.Rules.dealDamage(s, s.cards[their], 'B', { pid: 'A' }, 3, false);
+  if (s.players.A.life !== lifeA - 3) return 'les blessures adverses sont doublées à tort (A a ' + s.players.A.life + ' PV)';
+  // contre-épreuve : sans la carte, aucun doublement
+  const s2 = H.game(db);
+  const bear2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[bear2], 'A', { pid: 'B' }, 3, false);
+  if (s2.players.B.life !== 17) return 'sans Gratuitous Violence, B a ' + s2.players.B.life + ' PV (17 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

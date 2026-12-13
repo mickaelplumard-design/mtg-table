@@ -1683,6 +1683,8 @@
       // Doublement des marqueurs : Saison de la multiplication, Évolution ramifiée, Cristal de terre…
       if (/^If an effect would put one or more counters on a permanent you control, it puts twice that many/i.test(l)) out.push({ k: 'ctrDouble', all: true });
       if (/^If one or more \+1\/\+1 counters would be put on a creature you control, twice that many/i.test(l)) out.push({ k: 'ctrDouble', all: false });
+      // Gratuitous Violence : « If a creature you control would deal damage to a permanent or player, it deals double that damage instead. »
+      if (/^If a creature you control would deal damage to a permanent or player, it deals double that damage instead/i.test(l)) out.push({ k: 'dmgDouble' });
       if (/^If one or more \+1\/\+1 counters would be put on a creature you control, that many plus one/i.test(l)) out.push({ k: 'ctrPlusOne' });
       // Prison fantomatique, Propagande : « Creatures can't attack you unless their controller pays {2} for each creature… »
       if ((m = l.match(/^Creatures can't attack you(?: or planeswalkers you control)? unless their controller pays \{(\d+)\} for each (?:creature they control that's attacking you|of those creatures)/i))) out.push({ k: 'atkTax', n: +m[1] });
@@ -2316,6 +2318,7 @@
           case 'noLegend': if (mine) r.noLegend = true; else used = false; break;
           case 'tokDouble': if (mine) r.tokDouble++; else used = false; break;
           case 'ctrDouble': if (mine) { if (m.all) r.ctrAll = (r.ctrAll || 0) + 1; else r.ctrPlus = (r.ctrPlus || 0) + 1; } else used = false; break;
+          case 'dmgDouble': if (mine) r.dmgDouble = (r.dmgDouble || 0) + 1; else used = false; break;
           case 'ctrPlusOne': if (mine) r.ctrPlusOne = (r.ctrPlusOne || 0) + 1; else used = false; break;
           case 'atkTax': if (mine) r.atkTax = (r.atkTax || 0) + m.n; else used = false; break;
           case 'riotAll': if (mine) r.riotAll = true; else used = false; break;
@@ -4373,6 +4376,12 @@
         L(s, o.ctrl, `Les blessures sont infligées à §0 à la place.`, [to.key]);
         return dealDamage(s, src, srcCtrl, { id: to.id, redir: true }, n, combat);
       }
+    }
+    // Gratuitous Violence : « If a creature you control would deal damage to a permanent or player, it deals double that damage instead. »
+    // (remplacement appliqué une seule fois par événement : la redirection ci-dessus rappelle dealDamage sur la nouvelle cible)
+    if (src && src.id && srcCtrl && s.players[srcCtrl] && zoneOf(s, src.id) === 'battlefield' && isCreature(s.db, src)) {
+      const dbl = ruleMods(s, srcCtrl).dmgDouble || 0;
+      if (dbl > 0) { const nOrig = n; n = n * Math.pow(2, dbl); L(s, srcCtrl, `§0 inflige le double de blessures (${nOrig} → ${n}).`, [src.key], 'sys'); }
     }
     if (src) n = fgApplyN(n, fgRepls(s, 'dmg').filter(([o, p, r]) => !(noPrev && (r.prevent || r.minus || r.keep || r.cap != null)) && (!p.ValidSource || fgValid(s, o, p.ValidSource, { card: src })) && (!p.ValidTarget || fgValid(s, o, p.ValidTarget, tgt.pid ? { pid: tgt.pid } : { card: s.cards[tgt.id] }))
       && (!p.IsCombat || (p.IsCombat === 'True') === !!combat)));
