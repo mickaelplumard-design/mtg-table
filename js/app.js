@@ -420,9 +420,9 @@
   // Palette demandée par Mickaël, dans cet ordre : marron foncé, orange, beige, jaune, turquoise,
   // bleu, violet, lavande, rose, taupe, gris, blanc. Les 4 teintes en plus servent aux sièges du salon.
   const HOME_ROW = ['#A0522D', '#FF8000', '#E8D5A9', '#FFD700', '#00C8B4', '#2F6BFF',
-    '#7F00FF', '#B39DFF', '#FF69B4', '#8B7D6B', '#808080', '#FFFFFF'];
+    '#7F00FF', '#B39DFF', '#FF69B4', '#8B7D6B', '#E5484D', '#7DD3FC'];
   const HOME_COLORS = ['#A0522D', '#FF8000', '#E8D5A9', '#FFD700', '#9a9a5f', '#00C8B4', '#2F6BFF', '#5f8fb0',
-    '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#8B7D6B', '#808080', '#FFFFFF'];
+    '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#8B7D6B', '#E5484D', '#7DD3FC'];
   let pendingColor = ''; // couleur choisie avant d'avoir écrit le pseudo
   function refreshHomeColors() {
     const box = $('#homeColors'); if (!box) return;
@@ -1377,7 +1377,7 @@
   const colorTries = {};
   // Palette du sélecteur de couleur : sert aussi à colorer un pseudo absent de la salle
   const NAME_COLORS = ['#A0522D', '#FF8000', '#E8D5A9', '#FFD700', '#9a9a5f', '#00C8B4', '#2F6BFF', '#5f8fb0',
-    '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#8B7D6B', '#808080', '#FFFFFF'];
+    '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#8B7D6B', '#E5484D', '#7DD3FC'];
   function nameColor(name) {
     const inRoom = playerColor(name); if (inRoom) return inRoom;
     const memo = colorMemo(name); if (memo) return memo;
@@ -1631,6 +1631,24 @@
         ${mine ? `<button class="small ghost${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? ' armed' : ''}" data-del="${d.id}" title="${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? 'Appuie encore pour supprimer' : 'Supprimer (pour tout le monde)'}">${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? '✓' : '🗑'}</button>` : ''}</li>`;
     }).join('') : `<li class="muted">${who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : all.length ? 'Aucun deck ne correspond.' : 'Aucun deck. Importe ta liste ci-dessous.'}</li>`;
   }
+  // Surbrillance des decks déjà pris : mise à jour SANS reconstruire la liste (pas de remontée du
+  // défilement), appelée après le choix d'un deck. Avant, la ligne gardait la couleur de l'ancien
+  // joueur jusqu'au rendu suivant (il fallait cliquer un troisième deck pour voir la bonne couleur).
+  function syncDeckInUse() {
+    const inUse = {};
+    if (V) for (const pid of V.order) {
+      const p = V.players[pid];
+      if (p && p.deck && p.deck.id) (inUse[p.deck.id] = inUse[p.deck.id] || []).push({ n: p.name, c: p.color || nameColor(p.name) || '' });
+    }
+    for (const li of document.querySelectorAll('#deckList li[data-deck]')) {
+      const pris = inUse[li.dataset.deck];
+      li.classList.toggle('inuse', !!pris);
+      if (pris && pris.length) {
+        li.style.setProperty('--used', pris[0].c || '');
+        li.title = 'Joué par ' + pris.map((x) => x.n).join(', ');
+      } else { li.style.removeProperty('--used'); li.removeAttribute('title'); }
+    }
+  }
   $('#deckSearch').oninput = () => renderDeckList();
   $('#deckWho').onchange = () => { LS.set('mt.deckWho', $('#deckWho').value); renderDeckList(); };
   // Deck de la communauté en version abrégée : on charge toutes ses cartes avant de s'en servir
@@ -1663,6 +1681,8 @@
       }).catch(() => {});
     }
     act({ type: 'setDeck', id: d.id, name: d.name, author: d.author, cards: d.cards, db: d.db });
+    // La ligne prend tout de suite la couleur du joueur (sans attendre le prochain rendu)
+    try { syncDeckInUse(); } catch (e) { /* liste pas encore dessinée */ }
     // Cartes restées en anglais : on retente la traduction en arrière-plan
     const en = Object.keys(d.db || {}).filter((k) => !/^tok:/.test(k) && d.db[k] && !d.db[k].nameFr && !(d.db[k].noFr && Date.now() - d.db[k].noFr < 30 * 864e5));
     if (en.length && !frTried.has(d.id)) {

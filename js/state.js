@@ -5,7 +5,7 @@
   const ZFR = { library: 'sa bibliothèque', hand: 'sa main', battlefield: 'le champ de bataille', graveyard: 'son cimetière', exile: "l'exil", command: 'la zone de commandement' };
   const PUBLIC = { battlefield: 1, graveyard: 1, exile: 1, command: 1 };
   const COLORS = ['#A0522D', '#FF8000', '#E8D5A9', '#FFD700', '#9a9a5f', '#00C8B4', '#2F6BFF', '#5f8fb0',
-    '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#8B7D6B', '#808080', '#FFFFFF'];
+    '#B39DFF', '#7F00FF', '#d0b0d8', '#8a5a8f', '#FF69B4', '#8B7D6B', '#E5484D', '#7DD3FC'];
 
   const rnd = (n) => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
   function shuffleArr(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
