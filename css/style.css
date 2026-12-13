@@ -312,12 +312,13 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
   background: color-mix(in srgb, var(--pc) 20%, var(--panelf));
   background-image: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--pc) 62%, #000) 0 7px, color-mix(in srgb, var(--pc) 26%, #000) 7px 14px);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--pc) 40%, transparent); }
-/* Les bulles du bandeau masquent les hachures du tour : fond opaque et liseré noir d'1 px.
+/* Les bulles du bandeau masquent les hachures du tour : fond opaque et liseré d'1 px dans la couleur
+   du joueur (le pseudo garde, lui, un fond légèrement teinté comme avant).
    Le pseudo devient lui aussi une bulle, à la même taille que les autres. */
 #hud .hudP .pname, #hud .hudP .life, #hud .hwrap > .chip, #hud .hudP > .chip {
   background-color: var(--panelf); border: 1px solid var(--pc); }
 #hud .hudP .pname { height: var(--hudb); line-height: 22px; padding: 0 8px; border-radius: 6px; box-sizing: border-box;
-  background-color: var(--panelf); }   /* inline : le texte long garde ses « … » */
+  background-color: color-mix(in srgb, var(--pc) 20%, var(--panelf)); }   /* inline : le texte long garde ses « … » */
 #hud .hudP .chip.badge-gold { background-color: #2b2410; }
 #hud .hudP .chip.cmdd.hot { background-color: #5a1414; border-color: #ff6b6b; }
 #hud .hudP .chip.cmdd { border-left: 3px solid var(--oc, #888); }   /* le liseré du commandant reste */
