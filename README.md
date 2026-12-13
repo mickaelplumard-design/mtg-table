@@ -18,11 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 842 cartes automatisées sur 34 480** (83,6 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 846 cartes automatisées sur 34 480** (83,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 019 cartes automatisées sur 11 368** soit **88,2 %**, et **96,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 342 cartes bloquées, 7 sans fiche.
+  **10 020 cartes automatisées sur 11 368** soit **88,2 %**, et **96,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 341 cartes bloquées, 7 sans fiche.
+- **Starfield of Nyx** : « tant que vous contrôlez au moins cinq enchantements, chaque autre enchantement non-Aura
+  que vous contrôlez est aussi une créature, de force et d'endurance de base égales à sa valeur de mana ». La statique
+  Forge (`AddType$ Creature`, `SetPower$ AffectedX` / `SetToughness$ AffectedX`, `SVar:AffectedX:Count$CardManaCost`)
+  était refusée : le moteur n'acceptait que des nombres **fixes** dans `SetPower`/`SetToughness`, la carte ne faisait
+  donc rien. La valeur se calcule maintenant **par carte affectée** dans la passe de types (`fgty`), et le seuil
+  (`IsPresent$ … GE5`), l'exclusion des Auras et le « other » (Starfield ne s'anime pas lui-même) sont respectés —
+  vérifié dans les deux sens (4 enchantements → rien, 5 → tous animés). Débloque aussi **March of the Machines**,
+  **Opalescence** et **Spark Rupture** (même famille) : +4 au corpus, +1 carte jouée (9 emplacements), 0 perte.
 - **Ilharg, the Raze-Boar** : le script Forge demandait deux paramètres que `ChangeZone` ignorait —
   `Attacking$ True` (la créature arrive **engagée et attaquante** sur le défenseur de la source) et
   `AtEOT$ Hand` (retour en main à la fin du tour). Les deux sont acceptés et exécutés, sans quoi la carte
