@@ -899,11 +899,12 @@
       // « can block an additional seven creatures » / « can block any number of creatures » (lu par blockCap)
       const blk = (p) => p.Mode === 'Continuous' && (p.CanBlockAny === 'True' || /^\d+$/.test(p.CanBlockAmount || '')) && only(p, ['Mode', 'Affected', 'CanBlockAny', 'CanBlockAmount', 'Description', 'EffectZone'])
         && safe(p.Affected) && (p.EffectZone == null || p.EffectZone === 'Battlefield');
-      // « Creatures your opponents control lose infect » (Melira) : mot-clé retiré par une statique
-      const rmk = (p) => p.Mode === 'Continuous' && p.RemoveKeyword && !p.AddKeyword && !p.AddPower && !p.AddToughness
-        && only(p, ['Mode', 'Affected', 'RemoveKeyword', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'Secondary']) && safe(p.Affected) && safe(p.IsPresent) && cmp2(p.PresentCompare)
+      // « Creatures your opponents control lose infect » (Melira) / « lose trample and can't have or gain trample »
+      // (Archetype of Aggression, Archetype of Imagination) : mot-clé perdu ET non accordable par une statique
+      const rmk = (p) => p.Mode === 'Continuous' && (p.RemoveKeyword || p.CantHaveKeyword) && !p.AddKeyword && !p.AddPower && !p.AddToughness
+        && only(p, ['Mode', 'Affected', 'RemoveKeyword', 'CantHaveKeyword', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'Secondary']) && safe(p.Affected) && safe(p.IsPresent) && cmp2(p.PresentCompare)
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && /^(PlayerTurn|NotPlayerTurn)?$/.test(p.Condition || '')
-        && String(p.RemoveKeyword).split(' & ').every((k) => fgKwKey(k) || KW.includes(k.trim().toLowerCase()));
+        && [p.RemoveKeyword, p.CantHaveKeyword].filter(Boolean).every((v) => String(v).split(' & ').every((k) => fgKwKey(k) || KW.includes(k.trim().toLowerCase())));
       const MAYK = ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayWithFlash', 'MayPlayAltManaCost', 'MayPlayText', 'MayPlayDontGrantZonePermissions', 'MayLookAt', 'ValidAfterStack', 'Condition', 'EffectZone', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Secondary', 'ReplaceGraveyard', 'RaiseCost', '__desc'];
       const may = (p) => p.Mode === 'Continuous' && (p.MayPlay === 'True' || (p.MayLookAt && !p.MayPlay)) && only(p, MAYK) && /^(?:Graveyard|Exile|Library|Hand)(?:,(?:Graveyard|Exile|Library|Hand))*$/.test(p.AffectedZone || '')
         && String(p.Affected || '').split(',').every((a) => fgKnown(topF(a))) && /^(PlayerTurn)?$/.test(p.Condition || '') && /^(Battlefield|Graveyard|Exile)?$/.test(p.EffectZone || '')
@@ -920,7 +921,7 @@
       const kind = (p) => (zkw(p) ? 'fgzkw' : may(p) && !top(p) ? 'fgmay' : tyOk(p) ? 'fgty' : lvl(p) ? 'fglvl' : cda(p) ? 'fgcda' : nocast(p) ? 'fgnc' : rmk(p) ? 'fgrmkw' : simple(p) ? 'fg:' + fgModes(p)[0] : disT(p) ? 'fg:DisableTriggers' : blk(p) ? 'fgblk' : null);
       const mk = mineD.length && mine.length && mine.concat(mineD).every(kind) ? mine.concat(mineD) : mine;
       if (mk.length && mk.every(kind)) { out.lines.push(l); if (orc) out.drop.push(l); for (const p of mk) { const sc0 = kind(p); const scopes = sc0 && sc0.startsWith('fg:') && String(p.Mode).includes(',') ? fgModes(p).map((m) => 'fg:' + m) : [sc0];
-          for (const sco of scopes) out.statics.push({ scope: sco, fg: p, sc, p: 0, t: 0, kw: sc0 === 'fgrmkw' ? String(p.RemoveKeyword).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()) : [] });
+          for (const sco of scopes) out.statics.push({ scope: sco, fg: p, sc, p: 0, t: 0, kw: sc0 === 'fgrmkw' ? [].concat(...[p.RemoveKeyword, p.CantHaveKeyword].filter(Boolean).map((v) => String(v).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()))) : [] });
           if (sc0 === 'fgty' && (p.AddPower || p.AddToughness)) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: [] });
           if (sc0 === 'fglvl' && p.AddKeyword) out.statics.push({ scope: 'fglvlkw', fg: p, sc, p: 0, t: 0, kw: String(p.AddKeyword).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()) }); } continue; }
       if (orc) continue;
@@ -1878,8 +1879,10 @@
           try { if (o.id === c.id && fgValid(s, c, st.fg.IsPresent, { card: c })) for (const k of st.kw) r.kw[k] = true; } finally { FX_IN--; }
           continue;
         }
-        if (st.scope === 'fgrmkw') { // « Creatures your opponents control lose infect » (Melira)
-          try { if (fgValid(s, o, st.fg.Affected, { card: c }) && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) for (const k of st.kw) delete r.kw[k]; } catch (e) {}
+        if (st.scope === 'fgrmkw') { // « Creatures your opponents control lose infect » (Melira) / « … can't have or gain trample »
+          // false (et non delete) : kwOf fusionne info().kw AVANT fx().kw, donc seule une valeur false
+          // retire le mot-clé imprimé — et elle l'emporte aussi sur les octrois (kwTemp, permKw, lmods).
+          try { if (fgValid(s, o, st.fg.Affected, { card: c }) && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) for (const k of st.kw) r.kw[k] = false; } catch (e) {}
           continue;
         }
         if (st.proNotCmdr) { // « protection contre chaque couleur absente de l'identité de ton commandant » (Commander's Plate)

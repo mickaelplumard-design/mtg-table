@@ -12838,6 +12838,35 @@ t("Chandra's Incinerator : cible chez l'adversaire blessé seulement, puis bless
   return H.zone(s, theirs) === 'graveyard' ? true : 'la créature blessée (3 blessures sur 2/2) est restée : ' + H.zone(s, theirs);
 });
 
+// 726. Archetype of Aggression : les créatures adverses perdent le piétinement et ne peuvent plus l'obtenir
+t("Archetype of Aggression : piétinement retiré aux créatures adverses (même octroyé), conservé chez soi", () => {
+  const s = H.game(db);
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Cityscape Leveler'), 'battlefield'); // piétinement imprimé
+  H.add(s, 'A', k('Archetype of Aggression'), 'battlefield');
+  if (!MT.Rules.kwOf(s, s.cards[mine]).trample) return 'la créature du contrôleur n’a pas reçu le piétinement';
+  if (MT.Rules.kwOf(s, s.cards[theirs]).trample) return 'la créature adverse garde le piétinement imprimé';
+  s.cards[theirs].kwTemp = { trample: true }; // « gains trample until end of turn »
+  if (MT.Rules.kwOf(s, s.cards[theirs]).trample) return 'un octroi rend le piétinement à une créature adverse';
+  const cov = MT.Rules.coverage(db, k('Archetype of Aggression'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
+// 727. Archetype of Imagination : le vol est retiré aux créatures adverses (blocage au sol possible)
+t("Archetype of Imagination : vol retiré aux créatures adverses, un bloqueur au sol les bloque", () => {
+  const s = H.game(db);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const flyer = H.add(s, 'B', k('Drumbellower'), 'battlefield'); // vol imprimé
+  if (MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[flyer])) return 'sans archetype, une créature au sol bloque déjà un volant';
+  H.add(s, 'A', k('Archetype of Imagination'), 'battlefield');
+  if (MT.Rules.kwOf(s, s.cards[flyer]).flying) return 'la créature adverse garde le vol';
+  if (!MT.Rules.canBlockAtt(s, s.cards[bear], s.cards[flyer])) return 'le volant adverse reste imblocable au sol';
+  const cov = MT.Rules.coverage(db, k('Archetype of Imagination'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 
