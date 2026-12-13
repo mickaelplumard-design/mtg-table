@@ -11271,5 +11271,43 @@ t('Weaver of Harmony : reconnue par la couverture', () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 642. Colossal Grave-Reaver : une seule des créatures meulées revient sur le champ de bataille (choix)
+t('Colossal Grave-Reaver : une créature meulée revient sur le champ de bataille', () => {
+  const s = H.game(db);
+  const plains = H.add(s, 'A', k('Plains'), 'library');      // non-créature : ne doit pas être proposée
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'library'); // meulée en 2ᵉ
+  const elves = H.add(s, 'A', k('Elvish Mystic'), 'library'); // meulée en 3ᵉ
+  const id = H.add(s, 'A', k('Colossal Grave-Reaver'), 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.multiValues = [bears];
+  H.resolve(s);
+  H.multiValues = null;
+  if (H.zone(s, bears) !== 'battlefield') return 'choisie absente du champ : ' + H.zone(s, bears) + ' / choix=' + JSON.stringify((s.choices || []).map((c) => c.kind));
+  if (H.zone(s, elves) !== 'graveyard') return 'l’autre créature a bougé : ' + H.zone(s, elves);
+  if (H.zone(s, plains) !== 'graveyard') return 'le terrain aurait dû rester au cimetière : ' + H.zone(s, plains);
+  if ((s.choices || []).length) return 'question restée en place : ' + JSON.stringify(s.choices.map((c) => c.kind));
+  return true;
+});
+
+// 643. Colossal Grave-Reaver : le ciblage exclut la carte non-créature (aucun choix proposé pour elle)
+t('Colossal Grave-Reaver : seules les créatures meulées sont proposées', () => {
+  const s = H.game(db);
+  const plains = H.add(s, 'A', k('Plains'), 'library');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const id = H.add(s, 'A', k('Colossal Grave-Reaver'), 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.resolve(s); // une seule créature meulée : le choix est automatique
+  if (H.zone(s, bears) !== 'battlefield') return 'la seule créature meulée n’est pas arrivée : ' + H.zone(s, bears);
+  if (H.zone(s, plains) !== 'graveyard') return 'le terrain a bougé : ' + H.zone(s, plains);
+  return true;
+});
+
+// 644. Colossal Grave-Reaver : plus aucun manque de couverture
+t('Colossal Grave-Reaver : reconnue par la couverture', () => {
+  const cov = MT.Rules.coverage(db, k('Colossal Grave-Reaver'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

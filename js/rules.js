@@ -4464,7 +4464,7 @@
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
-    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown'],
+    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType'],
@@ -4911,7 +4911,7 @@
         if (!(multiO || Z.test(p.Origin || '') || (api === 'ChangeZone' && p.Defined === 'Parent' && p.Origin === 'Stack' && p.Destination === 'Library') || (api === 'ChangeZone' && p.Defined && (!p.Origin || p.Origin === 'All' || String(p.Origin || '').split(',').every((z) => Z.test(z.trim()))))) || !Z.test(p.Destination || '')) return 'r12';
         // Recherche (zone cachée) : seulement bibliothèque → main / champ de bataille / cimetière, avec ChangeType
         const hid = (p.Origin === 'Library' && (p.Destination !== 'Library' || p.RememberChanged)) || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.RememberChanged) || (p.Origin === 'Hand' && p.Destination === 'Battlefield') || (p.Origin === 'Graveyard' && /^(Hand|Battlefield)$/.test(p.Destination)) || (p.Origin === 'Hand' && p.Destination === 'Library' && p.LibraryPosition === '-1');
-        if (api === 'ChangeZone' && !multiO && !p.Defined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType)) return 'r13';
+        if (api === 'ChangeZone' && !multiO && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType)) return 'r13';
         // cibles dans son propre cimetière : choisies à la résolution (fenêtre du cimetière) ; autres zones / cimetières adverses : non
         if (p.ValidTgts && p.Origin !== 'Battlefield' && !(api === 'ChangeZone' && p.Origin === 'Graveyard' && /^(Hand|Battlefield|Library|Exile)$/.test(p.Destination)) && !(api === 'ChangeZone' && (p.Origin === 'Exile' || p.TgtZone === 'Exile') && /^(Battlefield|Hand|Library|Graveyard)$/.test(p.Destination)) && !(api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Exile' && /\bSpell\b/.test(String(p.TargetType || '')))) return 'cible hors jeu ' + p.Origin;
       }
@@ -5589,6 +5589,22 @@
               if (/^Valid /i.test(String(p.AttachedTo || '')) && to === 'battlefield') { const host = me.attachedTo && s.cards[me.attachedTo]; if (host) { c.attachedTo = host.id; fire(s, 'F:Attached', { card: c, other: host }); } }
               L(s, ctrl, `§0 ${FR2[to] || 'change de zone'}${to === 'battlefield' && p.GainControl === 'True' ? ' sous ton contrôle' : ''}${c.attachedTo ? ' et s’attache' : ''}.`, [c.key]);
             }
+            break;
+          }
+          // « ChooseFromDefined$ TriggeredCards | ChangeNum$ 1 » (Colossal Grave-Reaver) : choisir une carte parmi
+          // celles du déclencheur « un ou plusieurs … » (le lot arrive par s.czAll, gardé par it.czGen)
+          if (api === 'ChangeZone' && /^TriggeredCards?$/.test(String(p.ChooseFromDefined || '').trim()) && from && to) {
+            const batch = (it.czGen != null && s.czAll && s.czAll.g === it.czGen) ? s.czAll.ids
+              : [].concat(...s.order.map((q) => s.players[q].zones[from] || []));
+            const n = p.ChangeNum ? Math.max(1, amt('ChangeNum')) : 1;
+            const ids = batch.filter((id) => s.cards[id] && zoneOf(s, id) === from
+              && fgValid(s, me, p.ChangeType || 'Card', { card: s.cards[id] })
+              && (!it.czValid || fgValid(s, me, it.czValid, { card: s.cards[id] })));
+            if (!ids.length) { L(s, ctrl, `Aucune carte à déplacer depuis le ${from === 'graveyard' ? 'cimetière' : from} (§0).`, [me.key], 'sys'); break; }
+            const op = { op: 'fgRemPick', n, to, zones: [from], tapped: p.Tapped === 'True', ctrl, gain: p.GainControl === 'True', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti };
+            const items = ids.map((id, j) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: ids.length <= n && j < n }));
+            if (ids.length <= n) { answerMulti(s, { pid: ctrl, items, op }, ids); break; }
+            addMulti(s, ctrl, `${St().cardName(s, me)} : choisis ${n > 1 ? 'jusqu’à ' + n + ' cartes' : 'une carte'} à mettre ${to === 'battlefield' ? 'sur le champ de bataille' : 'dans la zone « ' + to + ' »'}.`, items, op, me.key);
             break;
           }
           // « Defined$ TriggeredCard » : la carte du déclencheur (Tergrid : un permanent adverse sacrifié qui revient sous ton contrôle)
