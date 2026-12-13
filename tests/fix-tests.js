@@ -12867,6 +12867,100 @@ t("Archetype of Imagination : vol retiré aux créatures adverses, un bloqueur a
   return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
 });
 
+// 728. Mayhem (Chameleon, Master of Disguise) : ligne de mot-clé reconnue, défausse réelle puis
+// lancement depuis le cimetière, et UNE SEULE question de copie (le script K:ETBReplacement:Copy et
+// le texte produisaient chacun la leur : deux choix identiques, la 2e réponse écrasant la 1re).
+t('Mayhem : Chameleon défaussée ce tour se lance du cimetière et ne pose qu’une question de copie', () => {
+  const s = H.game(db);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const id = H.add(s, 'A', k('Chameleon, Master of Disguise'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[bear].key, targets: [] }, 'Discard a card', s.cards[id]);
+  H.answer(s); // une seule carte en main : la défausse est appliquée directement
+  if (MT.State._.locate(s, id).zone !== 'graveyard') return 'la carte n’est pas au cimetière';
+  if (s.cards[id].discT !== s.turn.n) return 'le tour de défausse n’est pas mémorisé (discT=' + s.cards[id].discT + ')';
+  s.players.A.pool = { U: 1, C: 2 }; // mayhem {2}{U}
+  const chk = MT.Rules.castCheck(s, 'A', id);
+  if (!chk.ok) return 'lancement refusé depuis le cimetière : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id });
+  for (let i = 0; i < 8 && !(s.choices || []).length; i++) H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  const picks = (s.choices || []).filter((c) => c.op && c.op.op === 'copyEnter');
+  if (picks.length !== 1) return 'questions de copie : ' + picks.length + ' (une seule attendue)';
+  H.pickValue = bear; H.resolve(s); H.pickValue = null;
+  if (MT.State._.locate(s, id).zone !== 'battlefield') return 'la copie n’est pas arrivée en jeu';
+  if (s.cards[id].copyOf !== s.cards[bear].key) return 'copieOf=' + s.cards[id].copyOf;
+  const pt = MT.Rules.pt(s, s.cards[id]);
+  return pt.p === 2 && pt.t === 2 ? true : 'force/endurance de la copie : ' + pt.p + '/' + pt.t;
+});
+
+// 729. Mayhem : ni sans défausse ce tour, ni au coût imprimé — c’est bien {2}{U} qui est prélevé
+t('Mayhem : refusé sans défausse du tour, et le coût mayhem {2}{U} remplace le coût imprimé', () => {
+  let s = H.game(db);
+  const id = H.add(s, 'A', k('Chameleon, Master of Disguise'), 'graveyard');
+  s.players.A.pool = { U: 1, C: 2 };
+  const r0 = MT.Rules.castCheck(s, 'A', id);
+  if (r0.ok) return 'lancée depuis le cimetière sans avoir été défaussée ce tour';
+  if (!/cimetière/.test(String(r0.why || ''))) return 'refus inattendu : ' + r0.why;
+  const cov = MT.Rules.coverage(db, k('Chameleon, Master of Disguise'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps);
+  // coût mayhem {2}{U} : deux manas génériques + {U} suffisent, un seul générique ne suffit pas
+  s = H.game(db);
+  const id2 = H.add(s, 'A', k('Chameleon, Master of Disguise'), 'graveyard');
+  s.cards[id2].discT = s.turn.n;
+  s.players.A.pool = { U: 1, C: 1 };
+  const r1 = MT.Rules.castCheck(s, 'A', id2);
+  if (r1.ok) return 'mayhem payable avec un seul mana générique ({2}{U} attendu)';
+  s.players.A.pool = { U: 1, C: 2 };
+  const r2 = MT.Rules.castCheck(s, 'A', id2);
+  if (!r2.ok) return 'mayhem {2}{U} refusé avec 3 manas : ' + r2.why;
+  const coste = r2.way && r2.way.cost;
+  return coste && /\{2\}\{U\}/.test(String(coste)) ? true : 'coût prélevé : ' + coste;
+});
+
+// 730. Mayhem + « if it was cast from your graveyard » : le Glider revient du cimetière et s’attache
+t('Mayhem : Rocket-Powered Goblin Glider lancé du cimetière s’attache à la créature choisie', () => {
+  const s = H.game(db);
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const gl = H.add(s, 'A', k('Rocket-Powered Goblin Glider'), 'graveyard');
+  s.cards[gl].discT = s.turn.n; s.players.A.pool = { C: 2 }; // mayhem {2}
+  H.act(s, 'A', { type: 'cast', id: gl });
+  let it = null;
+  for (let i = 0; i < 8 && !it; i++) { H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' }); it = (s.stack || []).find((x) => x.kind === 'ability' && x.needT); }
+  if (!it) return 'le déclencheur d’arrivée n’a pas demandé de cible';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+  if (!cands.some((o) => o.id === bear)) return 'la créature que je contrôle n’est pas proposée : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (s.cards[gl].attachedTo !== bear) return 'équipement non attaché (attachedTo=' + s.cards[gl].attachedTo + ')';
+  const pt = MT.Rules.pt(s, s.cards[bear]);
+  const kw = MT.Rules.kwOf(s, s.cards[bear]);
+  if (!(pt.p === 4 && pt.t === 2)) return 'bonus non appliqué : ' + pt.p + '/' + pt.t;
+  if (!kw.flying || !kw.haste) return 'mots-clés manquants : ' + JSON.stringify(Object.keys(kw));
+  return true;
+});
+
+// 731. Mayhem sur un terrain : Oscorp Industries se joue du cimetière, arrive engagé et coûte 2 PV
+t('Mayhem : Oscorp Industries se joue du cimetière (engagé, 2 PV perdus)', () => {
+  let s = H.game(db);
+  const land0 = H.add(s, 'A', k('Oscorp Industries'), 'graveyard');
+  s.players.A.pool = {};
+  const r0 = MT.Rules.castCheck(s, 'A', land0, { land: true });
+  if (r0.ok) return 'terrain jouable depuis le cimetière sans défausse ce tour';
+  s = H.game(db);
+  const land = H.add(s, 'A', k('Oscorp Industries'), 'graveyard');
+  s.cards[land].discT = s.turn.n;
+  s.players.A.life = 20;
+  H.act(s, 'A', { type: 'cast', id: land });
+  H.resolve(s);
+  if (MT.State._.locate(s, land).zone !== 'battlefield') return 'le terrain n’est pas arrivé en jeu';
+  if (!s.cards[land].tapped) return 'le terrain n’est pas arrivé engagé';
+  if (s.players.A.life !== 18) return 'vie = ' + s.players.A.life + ' (18 attendu)';
+  const cov = MT.Rules.coverage(db, k('Oscorp Industries'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 

@@ -12,10 +12,10 @@
   };
   const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
   const KW = ['flying', 'reach', 'vigilance', 'trample', 'deathtouch', 'lifelink', 'first strike', 'double strike', 'menace', 'indestructible',
-    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'dethrone', 'melee', 'myriad', 'flanking', 'mentor', 'enlist', 'skulk', 'shadow', 'horsemanship', 'split second', 'undying', 'persist', 'rebound', 'warp', 'modular'];
+    'haste', 'defender', 'infect', 'hexproof', 'shroud', 'flash', 'wither', 'prowess', 'fear', 'intimidate', 'umbra armor', 'totem armor', 'dethrone', 'melee', 'myriad', 'flanking', 'mentor', 'enlist', 'skulk', 'shadow', 'horsemanship', 'split second', 'undying', 'persist', 'rebound', 'warp', 'modular', 'mayhem'];
   const KW_FR = { shadow: 'ombre', horsemanship: 'équitation', toxic: 'toxique', flying: 'vol', reach: 'portée', vigilance: 'vigilance', trample: 'piétinement', deathtouch: 'contact mortel', lifelink: 'lien de vie',
     'first strike': 'initiative', 'double strike': 'double initiative', menace: 'menace', indestructible: 'indestructible', haste: 'célérité',
-    defender: 'défenseur', infect: 'infection', hexproof: 'défense talismanique', shroud: 'linceul', flash: 'flash', wither: 'flétrissure', prowess: 'prouesse', fear: 'peur', intimidate: 'intimidation' };
+    defender: 'défenseur', infect: 'infection', hexproof: 'défense talismanique', shroud: 'linceul', flash: 'flash', wither: 'flétrissure', prowess: 'prouesse', fear: 'peur', intimidate: 'intimidation', mayhem: 'désordre' };
   const ALL5 = ['W', 'U', 'B', 'R', 'G'];
 
   // ---------- Lecture des cartes ----------
@@ -11159,7 +11159,7 @@
     // « You may have CARDNAME enter as a copy of any creature on the battlefield[, except …] » (Clone, Mur d'identité volée…)
     // « … as a copy of a creature or planeswalker you control, except … and it isn't legendary » (Spark Double)
     const cp = s.phase === 'game' && i.text.match(/You may have CARDNAME enter(?: the battlefield)? as a copy of (?:any|an?) (creature|artifact|enchantment|permanent|land|planeswalker)((?: or (?:an? )?(?:creature|artifact|enchantment|land|planeswalker))*)(?: [a-z ]+?)?( you control| an opponent controls| your opponents control)?(?: on the battlefield)?(?:, except ([^.]+))?\.\s*(When you do, [^.]+\.)?/i);
-    if (cp) {
+    if (cp && !c.copyPending) { // copyPending : le script Forge (K:ETBReplacement:Copy) a déjà posé SA question — ne pas la doubler
       const types = [cp[1]].concat((cp[2] || '').split(/ or (?:an? )?/).filter(Boolean)).map((x) => x.trim());
       const whose = (cp[3] || '').trim();
       const cands = bfCards(s).filter((o) => o.id !== c.id && (whose === 'you control' ? o.ctrl === c.ctrl : whose ? o.ctrl !== c.ctrl : true)
