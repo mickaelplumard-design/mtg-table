@@ -684,7 +684,8 @@
     let saves = MT.Net.savedGames();
     if (sallesFermees.size) saves = saves.filter((g) => !sallesFermees.has(String(g.code || '').toUpperCase()));
     const liveCodes = new Set(rooms.map((r) => String(r.code || '').toUpperCase())); // parties en ligne en ce moment
-    const sallesFermees = (MT.Net && MT.Net.fermees) ? MT.Net.fermees() : {};   // supprimées depuis un autre appareil
+    // Salles supprimées depuis un autre appareil (gardées sur disque par net.js) : on ne les montre plus.
+    const fermeesDisque = (MT.Net && MT.Net.fermees) ? MT.Net.fermees() : {};
     const plTxt = (names, host, cols) => names.map((n) => {
       const c = nameColor(n) || (cols && cols[n]) || ''; // ma couleur actuelle prime sur celle annoncée par une ancienne salle
       return `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(n)}</span>` + (n === host ? ' <span class="muted">(hôte)</span>' : '');
@@ -750,7 +751,7 @@
     // d'un appareil à l'autre). Seules les parties commencées restent, pour pouvoir les reprendre.
     const mineHTML = saves.filter((g) => {
       if (liveCodes.has(String(g.code || '').toUpperCase())) return false;
-      if (sallesFermees[String(g.code || '').toUpperCase()]) return false;   // salle supprimée ailleurs
+      if (fermeesDisque[String(g.code || '').toUpperCase()]) return false;   // salle supprimée ailleurs
       const st = g.state || null;
       return (st ? st.phase : g.phase) === 'game';
     }).map((g) => {
