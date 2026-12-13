@@ -18,11 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 869 cartes automatisées sur 34 480** (83,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 540 cartes automatisées sur 34 480** (82,8 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 034 cartes automatisées sur 11 368** soit **88,3 %**, et **96,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 327 cartes bloquées, 7 sans fiche.
+  **9 831 cartes automatisées sur 11 368** soit **86,5 %**, et **95,7 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 530 cartes bloquées, 7 sans fiche.
+  *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
+  a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Fist of Suns / Jodah, Archmage Eternal / Leyline of Mutation** (3 cartes, 9 emplacements) : « vous pouvez payer
+  {W}{U}{B}{R}{G} plutôt que le coût de mana des sorts que vous lancez ». La statique Forge `AlternativeCost`
+  (`ValidSA$ Spell | ValidPlayer$ You | Cost$ W U B R G`) n'était pas lue du tout. Elle est désormais acceptée
+  (`fgaltcost`) et employée au lancement : quand le coût imprimé n'est pas payable, le moteur paie les cinq manas à la
+  place et le journal dit « en payant {W}{U}{B}{R}{G} à la place de son coût de mana ». C'est ce qui fait jouer les gros
+  sorts des decks Jodah/Fist (test : un sort à {11} part avec un terrain de chaque couleur, refusé sans la statique).
 - **Neyali, Suns' Vanguard** (9 decks) : le déclencheur « quand un ou plusieurs jetons que vous contrôlez attaquent un
   joueur, exilez la carte du dessus de votre bibliothèque ; **pendant tout tour où vous avez attaqué avec un jeton**,
   vous pouvez jouer cette carte » exilait bien la carte mais la permission était refusée en bloc : la statique Forge
