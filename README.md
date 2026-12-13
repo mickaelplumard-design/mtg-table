@@ -18,11 +18,21 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 855 cartes automatisées sur 34 480** (83,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 863 cartes automatisées sur 34 480** (83,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 027 cartes automatisées sur 11 368** soit **88,3 %**, et **96,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 334 cartes bloquées, 7 sans fiche.
+  **10 031 cartes automatisées sur 11 368** soit **88,3 %**, et **96,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 330 cartes bloquées, 7 sans fiche.
+- **Mayhem** (Chameleon Master of Disguise, The Squadron Sinister, Oscorp Industries, Rocket-Powered Goblin Glider) :
+  « vous pouvez lancer cette carte depuis votre cimetière si vous l'avez défaussée ce tour-ci ». Le lancement depuis
+  le cimetière existait déjà (`c.discT`, posé à chaque défausse), mais la ligne de mot-clé `Mayhem {2}{U}` n'était pas
+  reconnue : `coverage()` la comptait comme non gérée et le panneau « Automatisation » annonçait ces cartes bloquées.
+  `mayhem` rejoint les mots-clés connus (libellé FR « désordre »). Défaut corrigé en chemin : **Chameleon recevait
+  deux fois** la question « copier quel permanent ? » (le script `K:ETBReplacement:Copy` et le motif de texte se
+  déclenchaient tous les deux, la 2ᵉ réponse écrasant la 1ʳᵉ) — le motif de texte ne s'applique plus quand le script
+  a déjà posé la sienne. 4 tests d'effet (défausse réelle → mayhem, refus sans défausse, coût `{2}{U}` et non le coût
+  imprimé, Glider attaché à la cible choisie, terrain joué du cimetière et 2 PV perdus). +4 cartes jouées,
+  16 emplacements, 0 perte ; +8 au corpus (mêmes mécaniques hors decks).
 - **Archetype of Aggression** (et tout le cycle des Archetype) : « les créatures que vos adversaires contrôlent
   perdent le piétinement et **ne peuvent ni avoir ni obtenir** le piétinement ». La statique Forge
   (`RemoveKeyword$ Trample | CantHaveKeyword$ Trample`) était refusée en bloc : le moteur ne connaissait que
