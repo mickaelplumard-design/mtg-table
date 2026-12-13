@@ -441,7 +441,9 @@
     const cle = (c) => String(c || '').toUpperCase();
     for (const s of ((MT.Srv && MT.Srv.liste) ? MT.Srv.liste() : [])) {
       if (!cle(s.code)) continue;
-      parCode.set(cle(s.code), { code: cle(s.code), t: s.t, host: s.host, players: s.players, phase: s.phase, turn: s.turn, srv: true });
+      // pl = commandants annoncés par le serveur : sans eux, un appareil qui n'a jamais ouvert la
+      // partie n'affiche pas les pastilles (c'était le cas de l'iPhone).
+      parCode.set(cle(s.code), { code: cle(s.code), t: s.t, host: s.host, players: s.players, phase: s.phase, turn: s.turn, pl: s.pl || null, srv: true });
     }
     for (const e of ((MT.Srv && MT.Srv.etats) ? MT.Srv.etats() : [])) {
       if (!cle(e.code)) continue;
