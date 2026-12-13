@@ -315,11 +315,11 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 /* Les bulles du bandeau masquent les hachures du tour : fond opaque et liseré noir d'1 px.
    Le pseudo devient lui aussi une bulle, à la même taille que les autres. */
 #hud .hudP .pname, #hud .hudP .life, #hud .hwrap > .chip, #hud .hudP > .chip {
-  background-color: var(--panelf); border: 1px solid #000; }
+  background-color: var(--panelf); border: 1px solid var(--pc); }
 #hud .hudP .pname { height: var(--hudb); line-height: 22px; padding: 0 8px; border-radius: 6px; box-sizing: border-box;
   background-color: var(--panelf); }   /* inline : le texte long garde ses « … » */
 #hud .hudP .chip.badge-gold { background-color: #2b2410; }
-#hud .hudP .chip.cmdd.hot { background-color: #5a1414; }
+#hud .hudP .chip.cmdd.hot { background-color: #5a1414; border-color: #ff6b6b; }
 #hud .hudP .chip.cmdd { border-left: 3px solid var(--oc, #888); }   /* le liseré du commandant reste */
 #hud .hudP .pname.sel { background-color: #ffd24a; }                /* ciblage : le joueur choisi reste jaune */
 /* Bulle « son tour » : teintée de la couleur du joueur, lisible même sur un ton sombre */
