@@ -2544,7 +2544,8 @@
     // (on ne voit que le haut de chaque carte), séparés des terrains encore disponibles.
     const isLandCard = (x) => x && /(^|\s)Land(\s|$)/.test(String((DB[x.key] || {}).type || ''));
     let stack = -1;
-    if (where === 'bf' && c.tapped && d && isLandCard(c) && !c.faceDown) {
+    // Tri automatique : plus de pile de terrains engagés, chaque carte a sa place dans sa rangée.
+    if (where === 'bf' && c.tapped && d && isLandCard(c) && !c.faceDown && !(autoSortOn && LOC[c.ctrl || c.owner])) {
       let cre = false; try { cre = R().isCreature(DB, c); } catch (e) { cre = false; }
       if (!cre) {
         stack = 0;
