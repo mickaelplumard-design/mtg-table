@@ -1455,8 +1455,8 @@
         out.push({ scope: m[1].toLowerCase() === 'you' ? 'you' : 'opp', noCtr: m[2], p: 0, t: 0, kw: [] }); // Ange d'acier noir
       } else if (/^You can't lose the game and your opponents can't win the game$/i.test(l)) {
         out.push({ scope: 'self', noLose: true, p: 0, t: 0, kw: [] }, { scope: 'self', noWin: true, p: 0, t: 0, kw: [] });
-      } else if ((m = l.match(/^Each other creature you control enters with a number of additional ([+-]1\/[+-]1) counters on it equal to (?:CARDNAME|this creature)['\u2019]s (toughness|power)$/i))) {
-        out.push({ scope: 'self', etbCtr: m[1], etbN: m[2].toLowerCase(), p: 0, t: 0, kw: [] }); // Arwen, Tisseuse d'espoir
+      } else if ((m = l.match(/^Each other creature you control enters with a number of additional ([+-]1\/[+-]1) counters on it equal to (?:CARDNAME|this creature)['\u2019]s (toughness|power)(?: and as an? ([A-Z][a-z]+) in addition to its other types)?$/i))) {
+        out.push({ scope: 'self', etbCtr: m[1], etbN: m[2].toLowerCase(), etbType: m[3] || null, p: 0, t: 0, kw: [] }); // Arwen ; Master Biomancer (Mutant)
       } else if ((m = l.match(/^Each ([A-Z][a-z]+) you control enters with an additional ([+-]1\/[+-]1) counter on it$/i))) {
         out.push({ scope: 'self', etbCtr: m[2], etbSub: m[1], p: 0, t: 0, kw: [] }); // Globe de tempête draconique
       } else if ((m = l.match(/^Creatures your opponents control get ([+-]\d+)\/([+-]\d+)$/i))) {
@@ -1753,7 +1753,7 @@
     if (c.faceDown && c.fdForest) return { type: 'Land — Forest', typeFr: 'Terrain — Forêt', name: '', text: '', power: '', toughness: '', kw: {}, trig: [], acts: [], statics: [], rmods: [] }; // Yedora
     if (c.faceDown) return { type: 'Creature', name: '', text: '', power: '2', toughness: '2', kw: {}, trig: [], acts: [], statics: [], rmods: [] };
     const base = c.copyOf || c.key;
-    const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.copyTypes ? '#ct' + c.copyTypes : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '') + (c.copyKeepTxt ? '#kk' + c.copyKeepTxt : '') + (c.gActsSig ? '#ga' + c.gActsSig : '');
+    const k = base + (c.faceDown ? '#fd' : '') + (c.back || c.mdfcB ? '#b' : '') + (c.zKw ? '#zk' + c.zKw.join('|') : '') + (c.half != null ? '#h' + c.half : '') + (c.permKw ? '#k' : '') + (c.nonLeg ? '#nl' : '') + (c.notCre ? '#nc' : '') + (c.tyMod ? '#ty' + JSON.stringify(c.tyMod) : '') + (c.bestow ? '#bw' + (c.attachedTo ? 1 : 0) : '') + (c.anim ? '#an' + JSON.stringify(c.anim) : '') + (c.crewed ? '#cr' : '') + (c.ringB ? '#rb' : '') + (c.doors ? '#d' + c.doors.map(Number).join('') : '') + (c.suspected ? '#su' : '') + (c.lmOn ? '#lm' : '') + (c.maxSpd ? '#ms' : '') + (c.pairTxt ? '#pr' + c.pairTxt : '') + (c.bkTxt ? '#bk' + c.bkTxt.length : '') + (c.giftP != null ? '#gf' + c.giftP : '') + (c.mutK ? '#mu' + c.mutK.join(',') : '') + (c.copyTypes ? '#ct' + c.copyTypes : '') + (c.anim ? '#an' + c.anim.types + '|' + c.anim.p + '/' + c.anim.t : '') + (c.level > 1 ? '#lv' + c.level : '') + (c.counters && c.counters.charge ? '#ch' + c.counters.charge : '') + (c.copyKeepTxt ? '#kk' + c.copyKeepTxt : '') + (c.gActsSig ? '#ga' + c.gActsSig : '') + (c.etbTypes && c.etbTypes.length ? '#et' + c.etbTypes.join(',') : '');
     const kt = k + (c.txtKey ? '#tx' + c.txtKey : '') + (c.txtRep && c.txtRep.length ? '#tr' + c.txtRep.map((r) => r.from + '>' + r.to).join(',') : '') + (c.grantTxt && c.grantTxt.length ? '#g' + c.grantTxt.join('|') : '') + (c.grantTmp && c.grantTmp.length ? '#t' + c.grantTmp.join('|') : '');
     if (cache[kt] && cache[kt].src === db[base]) return cache[kt];
     const f = Object.assign({}, faceData(db, c));
@@ -1805,6 +1805,11 @@
         if (/^(Creature|Artifact|Enchantment|Land|Planeswalker)$/.test(x)) { if (!new RegExp('\\b' + x + '\\b').test(sup)) sup = (sup + ' ' + x).trim(); }
         else if (!sub.split(' ').includes(x)) sub = (sub + ' ' + x).trim();
       }
+      f.type = sup + (sub ? ' — ' + sub : '');
+    }
+    if (c.etbTypes && c.etbTypes.length) { // types gagnés à l'arrivée (Master Biomancer : « as a Mutant in addition »)
+      let [sup, sub] = String(f.type || '').split(/\s+—\s+/); sub = sub || '';
+      for (const x of c.etbTypes) if (!sub.split(' ').includes(x)) sub = (sub + ' ' + x).trim();
       f.type = sup + (sub ? ' — ' + sub : '');
     }
     let text = clean(f.text, f.name);
@@ -11448,7 +11453,7 @@
     if (s.phase === 'game' && /^Exploit\b/m.test(info(s.db, c).text || '')) { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'You may sacrifice a creature.', exploit: true, targets: [] }); L(s, c.ctrl, '⚡ Capacité déclenchée de §0 : « Exploiter »', [c.key], 'trigger'); }
     const etbTap = s.phase === 'game' && fgRepls(s, 'etbTap').some(([o, p]) => o !== c && fgValid(s, o, p.ValidCard, { card: c }));
     c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.attachedTo = c.attachedTo && from === 'stack' ? c.attachedTo : null;
-    c.sick = true; c.copyOf = c.meldPend || null; c.meldK = !!c.meldPend; c.meldPend = null; c.setT = null; c.setP = null; c.anim = null; c.tyMod = null; c.skipUntap = 0; const h0 = c.half; c.half = null; { const dd = s.db[c.key] || {}; c.doors = /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1 ? (from === 'stack' && h0 != null ? [h0 === 0, h0 === 1] : [false, false]) : null; } // Room : la porte lancée est déverrouillée c.nonLeg = false; c.unearthed = false; c.leaveExile = false; if (from !== 'stack') c.escaped = false; if (!c.token) c.permKw = null;
+    c.sick = true; c.copyOf = c.meldPend || null; c.meldK = !!c.meldPend; c.meldPend = null; c.setT = null; c.setP = null; c.anim = null; c.tyMod = null; c.etbTypes = null; c.skipUntap = 0; const h0 = c.half; c.half = null; { const dd = s.db[c.key] || {}; c.doors = /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1 ? (from === 'stack' && h0 != null ? [h0 === 0, h0 === 1] : [false, false]) : null; } // Room : la porte lancée est déverrouillée c.nonLeg = false; c.unearthed = false; c.leaveExile = false; if (from !== 'stack') c.escaped = false; if (!c.token) c.permKw = null;
     // Lancée par suspension : la créature a la célérité (702.62a)
     if (c.suspHaste) { c.suspHaste = false; if (from === 'stack') c.permKw = Object.assign({}, c.permKw, { haste: true }); }
     const i = info(s.db, c);
@@ -11540,6 +11545,10 @@
         if (!st.etbCtr || o.ctrl !== c.ctrl) continue;
         if (st.etbSub && !new RegExp('\\b' + st.etbSub + '\\b', 'i').test(info(s.db, c).type)) continue;
         addCtr(s, c, st.etbCtr, st.etbN ? Math.max(0, st.etbN === 'power' ? pt(s, o).p : pt(s, o).t) : 1);
+        if (st.etbType && isCreature(s.db, c)) { // Master Biomancer : « and as a Mutant in addition to its other types »
+          const et = c.etbTypes || [];
+          if (!et.some((x) => String(x).toLowerCase() === String(st.etbType).toLowerCase())) c.etbTypes = et.concat([st.etbType]);
+        }
       }
     }
     // Progéniture (offspring) payée : un jeton copie 1/1

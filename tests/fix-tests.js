@@ -13576,5 +13576,26 @@ t('Rite of the Raging Storm : les Lightning Rager ne peuvent pas attaquer son co
   return true;
 });
 
+// Master Biomancer : les autres créatures arrivent avec des +1/+1 égaux à sa force et sont des mutants
+t('Master Biomancer : marqueurs +1/+1 selon sa force et type mutant en plus', () => {
+  const dbM = Object.assign({}, db, {
+    biom: { key: 'biom', name: 'Master Biomancer', type: 'Creature — Elf Wizard', power: '2', toughness: '4', cmc: 4,
+      text: "Each other creature you control enters with a number of additional +1/+1 counters on it equal to Master Biomancer's power and as a Mutant in addition to its other types." },
+    bear7: { key: 'bear7', name: 'Grizzly Bears', type: 'Creature — Bear', power: '2', toughness: '2', cmc: 2, text: '' }
+  });
+  const s = H.game(dbM); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', 'biom', 'battlefield');
+  const b1 = H.add(s, 'A', 'bear7', 'hand');
+  H.act(s, 'A', { type: 'cast', id: b1, free: true }); H.resolve(s);
+  const c1 = (s.cards[b1].counters || {})['+1/+1'] || 0;
+  if (c1 !== 2) return `1re créature : ${c1} marqueur(s) au lieu de 2 (force du Biomancer)`;
+  if (!MT.Rules.isType(s, s.cards[b1], 'Mutant')) return 'la créature n’est pas un mutant';
+  const b2 = H.add(s, 'B', 'bear7', 'hand'); s.prio = { pid: 'B', passed: [] };
+  H.act(s, 'B', { type: 'cast', id: b2, free: true }); H.resolve(s);
+  if (((s.cards[b2].counters || {})['+1/+1'] || 0) !== 0) return 'la créature adverse ne doit rien recevoir';
+  if (MT.Rules.isType(s, s.cards[b2], 'Mutant')) return 'la créature adverse est devenue un mutant';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
