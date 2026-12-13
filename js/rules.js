@@ -833,13 +833,16 @@
       }
       const only = (p, ks) => Object.keys(p).every((k) => ks.includes(k)); const cmp2 = (v) => v == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(v);
       // « CARDNAME has all activated abilities of creatures you control that don't have the same name as this
-      // creature » (Marvin, Murderous Mimic) : la statique est reconnue, les capacités sont recopiées par fgGainActs.
-      const gainAb = (p) => p.Mode === 'Continuous' && p.GainsAbilitiesOf === 'Creature.YouCtrl+!sharesNameWith Self'
-        && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOf', 'Description', 'EffectZone'])
-        && (p.EffectZone == null || p.EffectZone === 'Battlefield') && /^(Card\.)?Self$/.test(String(p.Affected || '').trim());
+      // creature » (Marvin, Murderous Mimic) et « Foods you control have all activated abilities of all creature
+      // cards exiled with CARDNAME » (Hazel's Brewmaster) : la statique est reconnue, les capacités sont
+      // recopiées par fgGainActs.
+      const gainAb = (p) => p.Mode === 'Continuous' && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'Description', 'EffectZone'])
+        && (p.EffectZone == null || p.EffectZone === 'Battlefield')
+        && ((p.GainsAbilitiesOf === 'Creature.YouCtrl+!sharesNameWith Self' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
+          || (p.GainsAbilitiesOf === 'Creature.ExiledWithSource' && p.GainsAbilitiesOfZones === 'Exile' && /^[A-Z][A-Za-z]+\.YouCtrl$/.test(String(p.Affected || '').trim())));
       if (mine.length && mine.every(gainAb)) {
         out.lines.push(l);
-        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, p: 0, t: 0, kw: [] });
+        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : null, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
         continue;
       }
       // « AddType$ Creature | AddKeyword$ Flying | AddStaticAbility$ <SVar> » (vaisseaux Station, Uthros Research Craft) :
@@ -1385,22 +1388,44 @@
       c.grantTxt = T.length ? T : null;
     }
   }
-  // « CARDNAME has all activated abilities of creatures you control that don't have the same name as this creature »
-  // (Marvin, Murderous Mimic) : les capacités activées des autres créatures du contrôleur sont recopiées sur lui à
-  // chaque passe d'état (la statique Forge GainsAbilitiesOf est reconnue par forgeStatics, la copie vit ici).
+  // Capacités recopiées sur un autre permanent : « CARDNAME has all activated abilities of creatures you control
+  // that don't have the same name as this creature » (Marvin, Murderous Mimic) et « Foods you control have all
+  // activated abilities of all creature cards exiled with CARDNAME » (Hazel's Brewmaster). La statique Forge
+  // GainsAbilitiesOf est reconnue par forgeStatics ; la copie vit ici, recalculée à chaque passe d'état.
   function fgGainActs(s) {
+    const acc = new Map();
+    const add = (host, o, j, x) => {
+      const e = acc.get(host.id) || { list: [], sig: [] }; acc.set(host.id, e);
+      e.list.push(Object.assign({}, x, { gainKey: o.copyOf || o.key, gainSrcId: o.id }));
+      e.sig.push(o.id + ':' + (o.copyOf || o.key) + ':' + j);
+    };
     for (const c of bfCards(s)) {
       const sts = (info(s.db, c).statics || []).filter((x) => x.gainActs);
-      if (!sts.length) { if (c.gActs || c.gActsSig) { c.gActs = null; c.gActsSig = null; } continue; }
-      const nm = info(s.db, c).name; const list = []; const sig = [];
-      for (const o of bfCards(s)) {
-        if (o.id === c.id || o.ctrl !== c.ctrl || !isCreature(s.db, o)) continue;
-        const oi = info(s.db, o); if (oi.name === nm) continue; // « !sharesNameWith Self »
-        (oi.acts || []).forEach((x, j) => { if (!x || x.gainKey) return;
-          list.push(Object.assign({}, x, { gainKey: o.copyOf || o.key, gainSrcId: o.id }));
-          sig.push(o.id + ':' + (o.copyOf || o.key) + ':' + j); });
+      if (!sts.length) continue;
+      const nm = info(s.db, c).name;
+      for (const st of sts) {
+        if (st.gainFrom === 'exile') {
+          // Cartes de créature exilées AU NOM de cette source (state.moveCard : c.exBy) → les permanents du type affecté.
+          const ex = [];
+          for (const q of s.order) for (const id of (s.players[q].zones.exile || [])) {
+            const o = s.cards[id]; if (o && o.exBy === c.id && isCreature(s.db, o)) ex.push(o);
+          }
+          if (!ex.length) continue;
+          for (const h of bfCards(s)) {
+            if (h.ctrl !== c.ctrl || !fgValid(s, c, st.gainAffected || 'Card.YouCtrl', { card: h })) continue;
+            for (const o of ex) (info(s.db, o).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(h, o, j, x); });
+          }
+          continue;
+        }
+        for (const o of bfCards(s)) {
+          if (o.id === c.id || o.ctrl !== c.ctrl || !isCreature(s.db, o)) continue;
+          const oi = info(s.db, o); if (oi.name === nm) continue; // « !sharesNameWith Self »
+          (oi.acts || []).forEach((x, j) => { if (x && !x.gainKey) add(c, o, j, x); });
+        }
       }
-      const sg = sig.join(',');
+    }
+    for (const c of bfCards(s)) {
+      const e = acc.get(c.id); const list = e ? e.list : []; const sg = e ? e.sig.join(',') : '';
       if (c.gActsSig === sg) continue;
       c.gActsSig = sg; c.gActs = list.length ? list : null;
     }

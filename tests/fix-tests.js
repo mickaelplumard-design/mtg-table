@@ -13833,5 +13833,36 @@ t('Brass\'s Tunnel-Grinder : défausse libre puis pioche N+1, et « descended »
   return true;
 });
 
+// Lot 318. Hazel's Brewmaster : « Foods you control have all activated abilities of all creature cards exiled
+// with CARDNAME » (statique Forge GainsAbilitiesOf$ Creature.ExiledWithSource + GainsAbilitiesOfZones$ Exile) :
+// les capacités recopiées sont lues par fgGainActs (c.exBy posé par state.moveCard) et jouables depuis le jeton.
+t("Hazel's Brewmaster : les Foods recopient les capacités des créatures exilées avec lui", () => {
+  const d2 = Object.assign({}, db);
+  d2.food = { key: 'food', name: 'Food', nameFr: 'Food', type: 'Token Artifact — Food',
+    text: '{2}, {T}, Sacrifice this token: You gain 3 life.', cost: '', cmc: 0, power: null, toughness: null, loyalty: null, layout: 'normal', faces: null };
+  const s = H.game(d2);
+  const hz = H.add(s, 'A', k("Hazel's Brewmaster"), 'battlefield');
+  const ex = H.add(s, 'A', k('Axgard Cavalry'), 'exile');
+  s.cards[ex].exBy = hz; // exilée AU NOM de Hazel (state.moveCard)
+  const fd = H.add(s, 'A', 'food', 'battlefield', { token: true });
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.sba(s);
+  const acts = MT.Rules.info(s.db, s.cards[fd]).acts || [];
+  const idx = acts.findIndex((a) => a.gainKey === k('Axgard Cavalry'));
+  if (idx < 0) return 'le Food ne recopie pas la capacité de la créature exilée (' + acts.length + ' capacité(s))';
+  H.act(s, 'A', { type: 'activate', id: fd, idx });
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return "la capacité recopiée n'est pas allée sur la pile";
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: ours }] });
+  H.resolve(s);
+  if (!MT.Rules.kwOf(s, s.cards[ours]).haste) return "la cible n'a pas gagné la célérité";
+  // cas négatif : une carte exilée par une AUTRE source ne prête pas ses capacités
+  const s2 = H.game(d2); H.add(s2, 'A', k("Hazel's Brewmaster"), 'battlefield');
+  const ex2 = H.add(s2, 'A', k('Axgard Cavalry'), 'exile'); s2.cards[ex2].exBy = 'autre';
+  const fd2 = H.add(s2, 'A', 'food', 'battlefield', { token: true }); MT.Rules.sba(s2);
+  if ((MT.Rules.info(s2.db, s2.cards[fd2]).acts || []).some((a) => a.gainKey)) return 'une carte exilée par une autre source prête quand même sa capacité';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
