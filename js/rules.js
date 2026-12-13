@@ -2190,6 +2190,14 @@
     for (const q of s.order || []) for (const z of ['graveyard', 'exile']) for (const id of s.players[q].zones[z]) { const o = s.cards[id]; const fs2 = o && String((s.db[o.key] || {}).forge || ''); if (fs2 && /MayPlay\$/.test(fs2) && new RegExp('EffectZone\\$ ' + (z === 'graveyard' ? 'Graveyard' : 'Exile')).test(fs2)) zs(Object.assign({}, o, { ctrl: o.owner }), z === 'graveyard' ? 'Graveyard' : 'Exile'); }
     return out; }
   function mayMark(s, pid, k) { const P = s.players[pid]; P.fgMayU = P.fgMayU || {}; const u = P.fgMayU[k]; P.fgMayU[k] = { t: s.turn.n, n: u && u.t === s.turn.n ? u.n + 1 : 1 }; }
+  // Permission de jouer une carte exilée SOUS CONDITION (Neyali : « during any turn you attacked with a token ») :
+  // la condition est réévaluée à chaque tentative de lancement, pas au moment où l'effet est créé.
+  function mayCondOk(s, pid, mp) {
+    const q = mp && mp.cond; if (!q) return true;
+    const c = { id: null, key: q.srcKey, ctrl: pid };
+    const sc = { svar: {}, abil: [], trig: [] }; if (q.name && q.expr != null) sc.svar[q.name] = q.expr;
+    try { return fgCond(s, c, sc, { CheckSVar: q.name || undefined, SVarCompare: q.cmp, Condition: q.cond || undefined }, { ctrl: pid }, { me: c, src: c, lki: [] }); } catch (e) { return true; }
+  }
   // « Once during each of your turns, you may cast a spell from your hand or the top of your library without
   // paying its mana cost » (One with the Multiverse) : statique MayPlay + MayPlayWithoutManaCost sur deux zones.
   // La permission de zone vient d'une AUTRE statique (MayPlayDontGrantZonePermissions) : ici on ne fait que
@@ -3118,7 +3126,7 @@
     const rm = ruleMods(s, pid); const p = s.players[pid]; const my = s.turn && s.turn.pid === pid;
     const own = c.owner === pid || loc.pid === pid;
     const rmk = (k) => i.rmods.find((m) => m.k === k);
-    const mp = c.mayPlay && c.mayPlay.pid === pid ? c.mayPlay : null;
+    const mp = c.mayPlay && c.mayPlay.pid === pid && mayCondOk(s, pid, c.mayPlay) ? c.mayPlay : null;
     if (loc.zone === 'graveyard') {
       if (own && land && rm.gyLands) out.push({ alt: 'gyLand', via: 'depuis son cimetière', land: true });
       { const mh = own && i.text.match(/^Mayhem(?: ((?:\{[^}]+\})+))?/m); if (mh && s.turn && c.discT === s.turn.n) out.push({ alt: 'mayhem', via: 'avec mayhem (défaussée ce tour)', cost: mh[1] || undefined, land: land || undefined }); }
@@ -4718,6 +4726,7 @@
     { const m = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/); if (m) return true; } // The Master of Lake-town
     { const m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents)\$HasPropertywasDealtCombatDamageThisTurnBy (.+) (GE|LE|EQ|GT|LT)\d+$/); if (m) return true; } // Estinien Varlineau : adversaires blessés au combat par lui ou un dragon
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
+    { const m = base.match(/^Count\$CreaturesAttackedThisTurn (.+)$/); if (m) return fgKnown(m[1]); } // Neyali : « during any turn you attacked with a token »
     { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
     { const m = base.match(/^TriggeredCard\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Guardian Project
     if (/^TriggerObjectsCards\$(CardPower|CardToughness|GreatestCardManaCost|CardTypes)$/.test(base)) return true; // lot « un ou plusieurs … » (The Skullspore Nexus)
@@ -4809,6 +4818,10 @@
     else if (base === 'Count$CardPower' || base === 'Count$CardToughness') { const c = ctx.src; n = c ? (base.endsWith('Power') ? pt(s, c).p : pt(s, c).t) : 0; }
     else if (base === 'Count$CardManaCost') n = me ? (s.db[me.key] || {}).cmc || 0 : 0;
     else if (base === 'Count$CardNumAttacksThisTurn') n = (me && s.turn && me.atkTurn === s.turn.n) ? (me.atkC || 0) : 0; // Moraug
+    else if ((mm = base.match(/^Count\$CreaturesAttackedThisTurn (.+)$/))) { // Neyali : « tu as attaqué avec un jeton » (contrôleur implicite = toi)
+      const flt = mm[1]; const anyCtrl = /(?:YouCtrl|OppCtrl|YouOwn|OppOwn|ControlledBy |OwnedBy |\bOther\b)/.test(flt);
+      n = bfCards(s).filter((c) => s.turn && c.atkTurn === s.turn.n && (anyCtrl || c.ctrl === you) && fgValid(s, me, flt, { card: c })).length;
+    }
     else if (base === 'Count$RememberedNumber') n = (me && me.fgSv && me.fgSv.RememberedNumber) || 0; // « RememberAmount$ True »
     else if (base === 'Count$RememberedSize' || base === 'Remembered$Amount') n = ((me && me.fgMem) || []).length;
     else if (base === 'Remembered$CardManaCost') { const id0 = ((me && me.fgMem) || []).slice(-1)[0]; const c0 = id0 && s.cards[id0]; n = c0 ? ((s.db[c0.key] || {}).cmc || 0) : 0; } // Ad Nauseam : valeur de mana de la carte révélée
@@ -4983,7 +4996,8 @@
       if (!sc.svar[n] && /^Play$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True' } }); continue; }
       if (!sc.svar[n]) return 'statique ' + n; const st = fgParams(sc.svar[n]);
       if (st.Mode === 'Continuous' && st.MayPlay === 'True' && REM.test(st.Affected || '') && /^(Exile|Graveyard)$/.test(st.AffectedZone || 'Exile') && p.RememberObjects
-        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description'])) out.push({ k: 'may', st });
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description', 'CheckSVar', 'SVarCompare', 'Condition']))
+        out.push({ k: 'may', st, cond: (st.CheckSVar || st.Condition) ? { name: st.CheckSVar || null, expr: st.CheckSVar ? sc.svar[st.CheckSVar] : null, cmp: st.SVarCompare || 'GE1', cond: st.Condition || null } : null });
       else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && /^(?:Card|Creature)\.(?:(?:nonLand\+)?YouCtrl|YouCtrl\+nonLand)$/.test(st.Affected || '') && st.AffectedZone === 'Graveyard'
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'Description'])) out.push({ k: 'gyPlay', st }); // Yawgmoth's Will (Walk-In Closet), Chainer
       // « EFFECTSOURCE can't be blocked this turn » : durée implicite quand l'effet est exilé au départ du champ (Jin Sakai)
@@ -6328,14 +6342,14 @@
           const until = du === 'endStep' ? (s.turn && s.turn.pid === ctrl ? 'turn' : 'next') : du;
           const rem = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean) : [];
           const DUR = { turn: 'ce tour-ci', next: "jusqu'à la fin de son prochain tour", yourTurn: "jusqu'à son prochain tour" };
-          for (const { k, st: st0, tp } of ef) { const st = st0 || { tp };
+          for (const { k, st: st0, tp, cond: cond0 } of ef) { const st = st0 || { tp };
             if (k === 'gyPlay') { const P2 = s.players[ctrl]; if (P2) { const cr = /^Creature/.test(String(st.Affected || '')); P2.gyCastTmp = { n: s.turn ? s.turn.n : 0, until, f: cr ? 'creature' : '', lim: +st.MayPlayLimit || 0, used: 0 }; L(s, ctrl, `${pn(s, ctrl)} peut lancer ${cr ? 'des sorts de créature' : 'des sorts'} depuis son cimetière ce tour-ci${+st.MayPlayLimit === 1 ? ' (un seul)' : ''}.`, [], 'sys'); } continue; }
             if (k === 'nomax') { for (const q of st.Affected === 'You' ? [ctrl] : st.Affected === 'Opponent' ? opps : living(s)) s.players[q].noMax = true; L(s, ctrl, `${st.Affected === 'You' ? pn(s, ctrl) + ' n’a' : 'Les joueurs n’ont'} plus de taille maximale de main pour le reste de la partie.`, [], 'sys'); }
             // « your life total can't change » (Flare of Fortitude) : figé jusqu'à la fin du tour (texte imprimé)
             if (k === 'lifeLock') { const pl = s.players[ctrl]; if (pl) { pl.lifeLock = { life: pl.life, until: 'turn' }; L(s, ctrl, `Jusqu'à la fin du tour, les points de vie de ${pn(s, ctrl)} ne peuvent pas changer (§0).`, [me.key], 'sys'); } continue; }
             if (k === 'may') for (const c of rem) {
               if (zoneOf(s, c.id) !== (st.AffectedZone || 'Exile').toLowerCase() || (/nonLand/.test(st.Affected) && isType(s.db, c, 'Land'))) continue;
-              c.mayPlay = { pid: ctrl, until, n: n0, land: !/nonLand/.test(st.Affected), free: st.MayPlayWithoutManaCost === 'True', anyMana: st.MayPlayIgnoreType === 'True' || st.MayPlayIgnoreColor === 'True' };
+              c.mayPlay = { pid: ctrl, until, n: n0, land: !/nonLand/.test(st.Affected), free: st.MayPlayWithoutManaCost === 'True', anyMana: st.MayPlayIgnoreType === 'True' || st.MayPlayIgnoreColor === 'True', cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null };
               L(s, ctrl, `${pn(s, ctrl)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0).`, [me.key, c.key]);
             }
             if (k === 'noAtk') for (const o of defd(p.RememberObjects).filter((x) => x.pid)) {

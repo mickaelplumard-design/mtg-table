@@ -12961,6 +12961,45 @@ t('Mayhem : Oscorp Industries se joue du cimetière (engagé, 2 PV perdus)', () 
   return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
 });
 
+// 732. Neyali, Suns' Vanguard : attaquer avec un jeton exile la carte du dessus, jouable SEULEMENT
+//      pendant un tour où l'on a attaqué avec un jeton (statique Forge MayPlay + CheckSVar Count$CreaturesAttackedThisTurn).
+t("Neyali, Suns' Vanguard : jeton attaquant → carte exilée jouable ce tour-là seulement", () => {
+  const NK = 'test:neyali';
+  const db2 = Object.assign({}, db);
+  db2[NK] = { key: NK, name: "Neyali, Suns' Vanguard", nameFr: null, type: 'Legendary Creature — Human Rebel',
+    text: "Attacking tokens you control have double strike.\nWhenever one or more tokens you control attack a player, exile the top card of your library. During any turn you attacked with a token, you may play that card.",
+    cost: '{2}{R}{W}', cmc: 4, power: '3', toughness: '3', layout: 'normal', faces: null,
+    forge: "Name:Neyali, Suns' Vanguard\nS:Mode$ Continuous | Affected$ Creature.attacking+YouCtrl+token | AddKeyword$ Double Strike\n"
+      + "T:Mode$ AttackersDeclaredOneTarget | ValidAttackers$ Creature.token+YouCtrl | Execute$ TrigExile | AttackedTarget$ Player | TriggerZones$ Battlefield | TriggerDescription$ Whenever one or more tokens you control attack a player, exile the top card of your library. During any turn you attacked with a token, you may play that card.\n"
+      + "SVar:TrigExile:DB$ Dig | DigNum$ 1 | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ DBEffect\n"
+      + "SVar:DBEffect:DB$ Effect | RememberObjects$ RememberedCard | StaticAbilities$ STPlay | SubAbility$ DBCleanup | ExileOnMoved$ Exile | Duration$ Permanent\n"
+      + "SVar:STPlay:Mode$ Continuous | MayPlay$ True | Affected$ Card.IsRemembered | AffectedZone$ Exile | CheckSVar$ Z | Description$ During any turn you attacked with a token, you may play that card.\n"
+      + "SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:Z:Count$CreaturesAttackedThisTurn Creature.token" };
+  const s = H.game(db2);
+  H.add(s, 'A', NK, 'battlefield');
+  const tok = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[tok].token = true;
+  const top = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  H.lands(s, 'A', k('Forest'), 2);
+  s.turn = { pid: 'A', n: 7, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: tok, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (!s.players.A.zones.exile.includes(top)) return 'la carte du dessus n’est pas exilée';
+  const manual = H.log(s, 30).filter((m) => /✋/.test(m));
+  if (manual.length) return 'ligne non couverte : ' + manual.join(' | ');
+  s.turn.step = 'main2'; s.step = 'main2'; s.prio = { pid: 'A', passed: [] };
+  const ok = MT.Rules.castCheck(s, 'A', top, {});
+  if (!ok.ok) return 'carte exilée non jouable le tour de l’attaque : ' + ok.why;
+  if (!/exil/.test(String(ok.via || ''))) return 'voie inattendue : ' + ok.via;
+  H.nextTurn(s); H.nextTurn(s); // prochain tour de A, sans attaque de jeton cette fois
+  if (s.turn.pid !== 'A') return 'le tour de A n’est pas revenu (' + s.turn.pid + ')';
+  s.turn.step = 'main1'; s.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  const no = MT.Rules.castCheck(s, 'A', top, {});
+  if (no.ok) return 'la carte reste jouable un tour sans attaque de jeton (condition CheckSVar ignorée)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 
