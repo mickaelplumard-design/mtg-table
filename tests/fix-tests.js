@@ -2451,13 +2451,17 @@ t('Conduit of Worlds : autorise le lancement depuis le cimetière', () => {
 t('Alexios : ne peut pas attaquer son propriétaire et ne peut pas être sacrifié', () => {
   const s = H.game(db);
   const al = H.add(s, 'A', k('Alexios, Deimos of Kosmos'), 'battlefield');
-  const rm = MT.Rules.info(s.db, s.cards[al]).rmods.map((m) => m.k);
   s.turn.pid = 'A'; s.turn.step = 'attackers';
   s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
   H.act(s, 'A', { type: 'attack', id: al, def: 'A' });
-  const attaques = !!s.combat.attackers[al];
-  return !attaques && rm.includes('cantSac') && rm.includes('mustAttack')
-    ? true : `attaqué=${attaques}, rmods=${rm.join(',')}`;
+  if (s.combat.attackers[al]) return 'Alexios a pu attaquer son propriétaire';
+  // « can't be sacrificed » : depuis que le script Forge décrit la ligne entière (MustAttack + CantAttack
+  // Target$ Player.CardOwner + CantSacrifice), la restriction vient de la statique Forge lue par fgStat,
+  // plus des rmods tirés du texte — on éprouve donc le comportement, pas le drapeau interne.
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: al }, 'Sacrifice a creature.', s.cards[al]);
+  H.resolve(s);
+  if (!s.players.A.zones.battlefield.includes(al)) return 'Alexios a été sacrifié';
+  return true;
 });
 
 // 184. Terror of the Peaks : cibler coûte 3 vies de plus aux adversaires
@@ -13594,6 +13598,38 @@ t('Master Biomancer : marqueurs +1/+1 selon sa force et type mutant en plus', ()
   H.act(s, 'B', { type: 'cast', id: b2, free: true }); H.resolve(s);
   if (((s.cards[b2].counters || {})['+1/+1'] || 0) !== 0) return 'la créature adverse ne doit rien recevoir';
   if (MT.Rules.isType(s, s.cards[b2], 'Mutant')) return 'la créature adverse est devenue un mutant';
+  return true;
+});
+
+// Xantcha, Sleeper Agent : « attaque à chaque combat si possible et ne peut pas attaquer son propriétaire
+// ni ses planeswalkers » (statique CantAttack Target$ Player.CardOwner) + « {3} : le contrôleur perd 2 PV
+// et tu pioches — n'importe quel joueur peut activer » (capacité anyPlayer, Defined$ CardController).
+t('Xantcha : ne peut pas attaquer son propriétaire ; sa capacité {3} est ouverte à tous', () => {
+  const dbX = Object.assign({}, db, {
+    xant: { key: 'xant', name: 'Xantcha, Sleeper Agent', type: 'Legendary Creature — Phyrexian Minion', cost: '{1}{B}{R}', cmc: 3, power: '5', toughness: '5',
+      text: "Xantcha enters under the control of an opponent of your choice.\nXantcha attacks each combat if able and can't attack its owner or planeswalkers its owner controls.\n{3}: Xantcha's controller loses 2 life and you draw a card. Any player may activate this ability.",
+      forge: "Name:Xantcha, Sleeper Agent\nS:Mode$ MustAttack | ValidCreature$ Card.Self | Description$ NICKNAME attacks each combat if able.\nS:Mode$ CantAttack | ValidCard$ Card.Self | Target$ Player.CardOwner,Planeswalker.ControlledBy Player.CardOwner | Description$ NICKNAME can't attack its owner or planeswalkers its owner controls.\nA:AB$ Draw | Cost$ 3 | NumCards$ 1 | Activator$ Player | SubAbility$ DBLoseLife | SpellDescription$ NICKNAME's controller loses 2 life and you draw a card. Any player may activate this ability.\nSVar:DBLoseLife:DB$ LoseLife | LifeAmount$ 2 | Defined$ CardController" },
+    wasteland3: { key: 'wasteland3', name: 'Wastes', type: 'Basic Land', text: '{T}: Add {C}.' }
+  });
+  const s = H.game3(dbX); s.phase = 'game';
+  const x = H.add(s, 'A', 'xant', 'battlefield'); s.cards[x].ctrl = 'B'; // donnée à un adversaire
+  // 1) restriction de direction : B ne peut pas attaquer A (propriétaire), mais peut attaquer C
+  s.combat = { attackers: {}, pw: {}, declared: false };
+  s.turn = { pid: 'B', n: 5, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+  MT.Rules.action(s, 'B', { type: 'attack', id: x, def: 'A' });
+  if (s.combat.attackers[x]) return 'Xantcha a pu attaquer son propriétaire';
+  MT.Rules.action(s, 'B', { type: 'attack', id: x, def: 'C' });
+  if (!s.combat.attackers[x]) return 'Xantcha ne peut plus attaquer un autre joueur';
+  // 2) capacité activée par le PROPRIÉTAIRE (A), qui ne contrôle pas la carte
+  s.combat = null; s.turn = { pid: 'A', n: 6, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', 'wasteland3', 'library');
+  for (let i = 0; i < 3; i++) { const l2 = H.add(s, 'A', 'wasteland3', 'battlefield'); MT.Rules.action(s, 'A', { type: 'tapMana', id: l2 }); }
+  const hand0 = s.players.A.zones.hand.length, lifeB = s.players.B.life, lifeA = s.players.A.life;
+  MT.Rules.action(s, 'A', { type: 'activate', id: x, idx: 0 });
+  H.resolve(s);
+  if (s.players.B.life !== lifeB - 2) return `le contrôleur (B) perd ${lifeB - s.players.B.life} PV au lieu de 2`;
+  if (s.players.A.life !== lifeA) return 'l’activateur ne perd pas de PV';
+  if (s.players.A.zones.hand.length !== hand0 + 1) return 'l’activateur ne pioche pas';
   return true;
 });
 

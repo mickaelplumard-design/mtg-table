@@ -783,6 +783,19 @@
       if (orc && !sc.stat.some((p) => (p.Description || p.__desc) && FG_PREFER.has(p.Mode) && dSegs(p).some((x) => strip(x) === strip(l)))) continue;
       let mine = sc.stat.filter((p) => p.Description && dSegs(p).some((x) => strip(x) === strip(l))); const mineD = sc.stat.filter((p) => !p.Description && p.__desc && dSegs(p).some((x) => strip(x) === strip(l)));
       if (!mine.length && !mineD.length && !(sc.repl || []).some((p) => p.Description && strip(p.Description) === strip(l))) {
+        // Une ligne Oracle peut réunir PLUSIEURS statiques Forge écrites séparément (« Xantcha attacks each
+        // combat if able AND can't attack its owner… ») : la ligne se reconnaît à la concaténation exacte
+        // des descriptions (« … and … » ou « … , … »), avant toute ressemblance approximative.
+        const candL = sc.stat.filter((p) => p.Description && !oset.has(strip(p.Description)));
+        const noSub = (x) => x.replace(/^cardname /, ''); // « X, and can't attack … » : sujet omis dans la 2ᵉ proposition
+        for (let i = 0; i < candL.length && !mine.length; i++) for (let j = 0; j < candL.length && !mine.length; j++) {
+          if (i === j) continue;
+          const a1 = strip(candL[i].Description), b1 = strip(candL[j].Description);
+          for (const sep of [' and ', ', ']) for (const bx of [b1, noSub(b1)]) for (const ax of [a1, noSub(a1)])
+            if (ax + sep + bx === strip(l)) { mine = [candL[i], candL[j]]; break; }
+        }
+      }
+      if (!mine.length && !mineD.length && !(sc.repl || []).some((p) => p.Description && strip(p.Description) === strip(l))) {
         const W = (x) => new Set(strip(x).split(' ')); const sim = (a, b) => { const A = W(a), B = W(b); let n = 0; for (const w of A) if (B.has(w)) n++; return n / (A.size + B.size - n); };
         const r = sc.stat.filter((p) => p.Description && !oset.has(strip(p.Description))).map((p) => [p, sim(p.Description, l)]).sort((a, b) => b[1] - a[1]);
         const oth = r.find(([p]) => p.Description !== (r[0] || [{}])[0].Description);
@@ -904,7 +917,7 @@
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
         InfectDamage: { CheckSVar: /./, SVarCompare: /^(GE|LE|EQ|GT|LT|NE)-?\d+$/ },
         CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(\d+|X)$/ }, ManaConvert: { ManaConversion: /^AnyType->AnyColor$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
-        CantAttack: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/ } };
+        CantAttack: { Target: /^(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner)(,(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner))*$/ } };
       // Un Mode peut en regrouper plusieurs (« CantAttack,CantBlock », Pacifism) : chaque partie doit être
       // simple et partager les mêmes paramètres ; la statique est ensuite enregistrée sous chaque mode.
       const fgModes = (p) => { const q = String(p.Mode || '').split(',').map((x) => x.trim()).filter(Boolean); return q.length ? q : ['']; };
@@ -2107,13 +2120,18 @@
   function fgStatsAll(s, mode) { const out = []; for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fg:' + mode && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) out.push([o, st.fg, st.sc]); return out; }
   // « Creatures named Lightning Rager can't attack you or planeswalkers you control » (Rite of the Raging Storm) :
   // CantAttack avec Target$ = restriction de DIRECTION (le joueur ou ses planeswalkers), pas « ne peut pas attaquer ».
+  // « Xantcha can't attack its owner or planeswalkers its owner controls » : Target$ Player.CardOwner — le joueur
+  // désigné est le PROPRIÉTAIRE de la créature qui attaque, pas le contrôleur de la statique.
   function fgAtkForbid(s, c) {
     const out = [];
+    const ownP = c ? c.owner : null; // propriétaire de l'attaquant (« CardOwner »)
     for (const [o, p] of fgStatsAll(s, 'CantAttack')) {
       if (!p.Target || !fgValid(s, o, p.ValidCard || 'Creature', { card: c })) continue;
       for (const tg of String(p.Target).split(',').map((x) => x.trim())) {
         if (tg === 'You') out.push({ src: o, pid: o.ctrl, pw: false });
         else if (tg === 'Planeswalker.YouCtrl') out.push({ src: o, pid: o.ctrl, pw: true });
+        else if (tg === 'Player.CardOwner' && ownP) out.push({ src: o, pid: ownP, pw: false });
+        else if (tg === 'Planeswalker.ControlledBy Player.CardOwner' && ownP) out.push({ src: o, pid: ownP, pw: true });
       }
     }
     return out;
@@ -4685,7 +4703,7 @@
     'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
   const FG_API = {
-    Draw: ['NumCards', 'NumCardsDesc'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
@@ -4730,7 +4748,7 @@
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
-  const FG_DEF = /^(ExiledWith|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(ExiledWith|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).replace(/\.withoutSuspend$/i, '').split('.!')).every((y) => FG_DEF.test(y.trim())
     || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
   const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore', BLIGHT: 'blight' };
@@ -5230,6 +5248,9 @@
       if (p.ReplacementEffects && !fgRepl(sc, fgParams(sc.svar[p.ReplacementEffects] || ''), true)) return 'param ' + api + '.ReplacementEffects';
       if (Object.keys(p).some((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k))) return 'param ' + api + '.' + Object.keys(p).find((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k));
       if ((api === 'ControlSpell' && !/^(Gain|Exchange)$/.test(p.Mode || '')) || (api === 'DayTime' && !/^(Day|Night|Switch)$/.test(p.Value || '')) || (api === 'GainControlVariant' && !/^(CardOwner|NextPlayerInChosenDirection)$/.test(p.ChangeController || ''))) return 'mode ' + api;
+      // « Any player may activate this ability » (Xantcha) : Activator$ Player = la capacité est ouverte à tous
+      // (activée par le texte, anyPlayer) ; les valeurs restreintes (Opponent…) ne sont pas exécutées.
+      if (p.Activator != null && !/^(Player|You)$/.test(p.Activator)) return 'param ' + api + '.Activator';
       // Animate.AtEOT : seules la fin de tour « sacrifice » (Sneak Attack) et « exile » (Molten Echoes) sont exécutées
       if (api === 'Animate' && p.AtEOT != null && !/^(Sacrifice|Exile)$/.test(p.AtEOT)) return 'mode Animate.AtEOT';
       // ChangeZone.AtEOT : seul « Hand » est exécuté (« Return that creature to your hand at the beginning
@@ -5677,6 +5698,8 @@
             case 'Player.Other': opps.forEach((q) => add({ pid: q })); break;
             case 'Player.IsRemembered': if (ctx.remP) add({ pid: ctx.remP }); else for (const q of it.fgMemP || []) add({ pid: q }); break;
             case 'TriggeredCardController': add(tc ? { pid: tc.ctrl } : null); break;
+            // « Defined$ CardController » (Xantcha) : le contrôleur de la carte source
+            case 'CardController': add(me && me.ctrl ? { pid: me.ctrl } : null); break;
             case 'TriggeredCardLKIController': add(tc ? { pid: tc.ctrl } : null); break; // Charismatic Conqueror : le contrôleur de la carte arrivée paie
             case 'TriggeredOpponentVotedDiff': { const vs = it.votes || []; const mine = new Set(vs.filter(([q]) => q === ctrl).map(([, x]) => x)); opps.forEach((q) => { if (vs.some(([q2, x]) => q2 === q && !mine.has(x))) add({ pid: q }); }); break; } // Grudge Keeper
             case 'ReplacedPlayer': case 'TriggeredPlayer': case 'TriggeredActivator': add(it.ctxPid ? { pid: it.ctxPid } : null); break;
@@ -9480,6 +9503,14 @@
         L(s, t, `${pn(s, t)} perd ${diff} point(s) de vie (§0 : ${spent0} mana(s) dépensé(s) pour une valeur de mana de ${mv0}).`, [it.key], 'life');
       }],
       [/^target (?:player|opponent) loses NW life$/, (m) => { const t = tPlayer(); if (!t) return false; loseLife(s, t, N(m[1], it)); }],
+      // « CARDNAME's controller loses 2 life » (Xantcha, capacité que N'IMPORTE QUEL joueur peut activer) :
+      // la perte touche le CONTRÔLEUR de la source, pas l'activateur.
+      [/^(?:cardname|this creature|this permanent|this artifact)'s controller loses (NW) life\.?$/i, (m) => {
+        const me0 = src || (it.srcId ? s.cards[it.srcId] : null); const q = me0 && me0.ctrl;
+        if (!q || !s.players[q]) return false;
+        const n = N(m[1], it); loseLife(s, q, n);
+        L(s, q, `${pn(s, q)} perd ${n} point(s) de vie (contrôleur de §0).`, [me0.key], 'life');
+      }],
       [/^(?:CARDNAME )?deals? NW damage to (?:any target|target (?:creature|player|opponent|planeswalker|battle)(?: or (?:creature|player|planeswalker|battle))*)$/, (m) => {
         const t = nextT(); if (!t) return false; dealDamage(s, src, ctrl, t, N(m[1], it));
       }],
