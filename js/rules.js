@@ -346,7 +346,7 @@
         if (x === 'faceDown' || x === 'faceUp') return !!c.faceDown === (x === 'faceDown');
         if (x === 'wasCast' || x === 'wasCastByYou') return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && (x === 'wasCast' || it.ctrl === src.ctrl));
         if ((m = x.match(/^wasCastFrom(Hand|Exile|Graveyard)$/))) return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === m[1].toLowerCase()); // « Card.wasCastFromExile » (Passionate Archaeologist)
-        if (x === 'wasCastFromYourHandByYou') return !!c.castHand; // « if you didn't cast it from your hand » (Chainer) : drapeau posé à la résolution du sort
+        if (x === 'wasCastFromYourHandByYou') return !!c.castHand || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === 'hand' && it.ctrl === ((src && src.ctrl) || it.ctrl)); // Chainer, Dirgur Focusmage
         if (x === 'CastSa Spell.ManaFromTreasure') return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.treSpent); // mana de Trésor dépensé pour lancer ce sort (Rain of Riches)
         if (x === 'OppCtrl') return c.ctrl !== src.ctrl;
         if (x === 'YouOwn') return c.owner === src.ctrl;
