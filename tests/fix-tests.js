@@ -10879,5 +10879,55 @@ t('Sandstone Oracle : reconnue par la couverture', () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 618. Black Vise : « As CARDNAME enters, choose an opponent. At the beginning of the chosen player's upkeep,
+// CARDNAME deals X damage to that player, where X is the number of cards in their hand minus 4. » — le filtre
+// `ValidPlayer$ Player.Chosen` et `Count$ValidHand Card.ChosenCtrl/Minus.4` du script Forge.
+t('Black Vise : upkeep du joueur choisi → cartes en main moins 4 blessures', () => {
+  const db2 = Object.assign({}, db, {
+    'test:blackvise': { key: 'test:blackvise', name: 'Black Vise', type: 'Artifact', cost: '{1}', cmc: 1, power: undefined, toughness: undefined,
+      text: "As this artifact enters, choose an opponent.\nAt the beginning of the chosen player's upkeep, this artifact deals X damage to that player, where X is the number of cards in their hand minus 4.",
+      forge: "Name:Black Vise\nManaCost:1\nTypes:Artifact\nK:ETBReplacement:Other:ChooseP\nSVar:ChooseP:DB$ ChoosePlayer | Defined$ You | Choices$ Player.Opponent | ChoiceTitle$ Choose an opponent | AILogic$ MostCardsInHand | SpellDescription$ As CARDNAME enters, choose an opponent.\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Player.Chosen | TriggerZones$ Battlefield | Execute$ TrigDamage | TriggerDescription$ At the beginning of the chosen player's upkeep, CARDNAME deals X damage to that player, where X is the number of cards in their hand minus 4.\nSVar:TrigDamage:DB$ DealDamage | Defined$ ChosenPlayer | NumDmg$ X\nSVar:X:Count$ValidHand Card.ChosenCtrl/Minus.4" },
+  });
+  const pose = (nCartes) => {
+    const s = H.game(db2);
+    for (let i = 0; i < nCartes; i++) H.add(s, 'B', k('Grizzly Bears'), 'hand');
+    const v = H.add(s, 'A', 'test:blackvise', 'hand');
+    H.pickValue = 'B';
+    H.act(s, 'A', { type: 'cast', id: v, free: true }); H.resolve(s);
+    H.pickValue = null;
+    if (H.zone(s, v) !== 'battlefield') return { err: 'carte pas en jeu (' + H.zone(s, v) + ')' };
+    if (s.cards[v].chosenPlayer !== 'B') return { err: 'adversaire choisi : ' + s.cards[v].chosenPlayer };
+    s.turn = { pid: 'B', n: 4, step: 'upkeep' }; s.prio = { pid: 'B', passed: [] };
+    MT.Rules._fg.enter(s, 'upkeep'); H.resolve(s);
+    return { vie: s.players.B.life };
+  };
+  const a = pose(6), b = pose(3);
+  if (a.err) return a.err;
+  if (b.err) return b.err;
+  if (a.vie !== 18) return 'vie de B avec 6 cartes : ' + a.vie + ' (18 attendu : 6 - 4 blessures)';
+  return b.vie === 20 ? true : 'vie de B avec 3 cartes : ' + b.vie + ' (20 attendu : aucune blessure)';
+});
+
+// 619. Sewer Nemesis : « As CARDNAME enters, choose a player. CARDNAME's power and toughness are each equal to the
+// number of cards in the chosen player's graveyard. » — la force/endurance caractéristique n'est connue qu'après le
+// choix : la carte ne doit pas mourir 0/0 avant d'avoir choisi (et vaut ensuite le cimetière du joueur choisi).
+t('Sewer Nemesis : joueur choisi à l’arrivée, force/endurance = son cimetière', () => {
+  const db2 = Object.assign({}, db, {
+    'test:sewernemesis': { key: 'test:sewernemesis', name: 'Sewer Nemesis', type: 'Creature — Horror', cost: '{3}{B}', cmc: 4, power: '*', toughness: '*',
+      text: "As this creature enters, choose a player.\nThis creature's power and toughness are each equal to the number of cards in the chosen player's graveyard.\nWhenever the chosen player casts a spell, that player mills a card.",
+      forge: "Name:Sewer Nemesis\nManaCost:3 B\nTypes:Creature Horror\nPT:*/*\nK:ETBReplacement:Other:ChooseP\nSVar:ChooseP:DB$ ChoosePlayer | Defined$ You | Choices$ Player | AILogic$ Curse | SpellDescription$ As CARDNAME enters, choose a player.\nS:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ X | SetToughness$ X | Description$ CARDNAME's power and toughness are each equal to the number of cards in the chosen player's graveyard.\nSVar:X:Count$ValidGraveyard Card.ChosenCtrl" },
+  });
+  const s = H.game(db2);
+  for (let i = 0; i < 3; i++) H.add(s, 'B', k('Grizzly Bears'), 'graveyard');
+  const n = H.add(s, 'A', 'test:sewernemesis', 'hand');
+  H.pickValue = 'B';
+  H.act(s, 'A', { type: 'cast', id: n, free: true }); H.resolve(s);
+  H.pickValue = null;
+  if (H.zone(s, n) !== 'battlefield') return 'la créature est morte à l’arrivée (' + H.zone(s, n) + ')';
+  if (s.cards[n].chosenPlayer !== 'B') return 'joueur choisi : ' + s.cards[n].chosenPlayer + ' (B attendu)';
+  const v = MT.Rules.pt(s, s.cards[n]);
+  return v.p === 3 && v.t === 3 ? true : 'P/T = ' + v.p + '/' + v.t + ' (3/3 attendu : 3 cartes au cimetière de B)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

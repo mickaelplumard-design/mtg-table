@@ -302,7 +302,7 @@
   function fgKnown(spec) {
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.every((x) => /^(You|Opponent)$/.test(x));
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.every((x) => /^(You|Opponent|Chosen)$/.test(x));
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -321,6 +321,8 @@
       if (o.pid) {
         if (!/^(You|Opponent|Player)$/.test(ty)) return false;
         const you = o.pid === src.ctrl;
+        // « Player.Chosen » (Black Vise, Sewer Nemesis) : le joueur choisi à l'arrivée de la source
+        if (props.includes('Chosen')) return !!src && (o.pid === (s.cards[src.id] || src).chosenPlayer);
         return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
@@ -5308,7 +5310,8 @@
         case 'Draw': { const who = p.Defined ? [...new Set(defd(p.Defined).map((o) => o.pid).filter((q) => q && s.players[q]))] : players('You');
           for (const q of (who.length ? who : players('You'))) { const n = St().draw(s, q, amt('NumCards'), !!it.repChain); if (n) L(s, q, `${pn(s, q)} pioche ${n} carte(s) (§0).`, [me.key]); } break; }
         case 'DealDamage': {
-          const n = amt('NumDmg'); const from = p.DamageSource ? (defd(p.DamageSource)[0] || {}).card : cardOf(me.id) || me;
+          const n = amt('NumDmg'); if (!(n > 0)) break; // un montant nul ou négatif (Black Vise : cartes en main - 4) ne fait rien
+          const from = p.DamageSource ? (defd(p.DamageSource)[0] || {}).card : cardOf(me.id) || me;
           let dealt = 0; // « RememberAmount$ True » : total réellement infligé (Count$RememberedNumber)
           for (const o of objs('Self')) { dealt += (dealDamage(s, from, ctrl, o.pid ? { pid: o.pid } : { id: o.card.id }, n) || 0);
             if (p.RememberDamaged === 'True') { // « … if a player is dealt damage this way » (Screaming Nemesis)
@@ -12666,6 +12669,11 @@
     }
     return ch;
   }
+  // Un choix d'arrivée est encore en attente pour cette carte : sa force/endurance caractéristique n'est pas
+  // encore définie (Sewer Nemesis, « as it enters, choose a player ») → ne pas la tuer pour endurance 0.
+  function pendEnterChoice(s, id) {
+    return (s.choices || []).some((ch) => { const o = ch.op || {}; return (o.srcId === id || o.card === id) && /^(fgPick|choosePlayerOnEnter|chooseDirOnEnter|chooseType|chooseColorOnEnter)$/.test(o.op); });
+  }
   function sba(s) {
     // Règle 122.3 : annuler les marqueurs opposés sur un même permanent (y compris posés hors addCtr)
     if (s.players && s.order) for (const q3 of s.order) { const P4 = s.players[q3]; if (!P4) continue;
@@ -12740,7 +12748,7 @@
       const all = bfCards(s);
       for (const c of all) {
         if (zoneOf(s, c.id) !== 'battlefield') continue;
-        if (isCreature(s.db, c) && !c.copyPending) { // copyPending : « arrive comme une copie de » pas encore choisi (Spark Double 0/0)
+        if (isCreature(s.db, c) && !c.copyPending && !pendEnterChoice(s, c.id)) { // copyPending : « arrive comme une copie de » pas encore choisi (Spark Double 0/0)
           const { t } = pt(s, c);
           if (t <= 0) { L(s, c.ctrl, `§0 ${dieWord(s, c)} (endurance ${t}).`, [c.key]); St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); changed = true; continue; }
           if (((c.damage || 0) >= t || (c.dt && c.damage > 0)) && !kwOf(s, c).indestructible) {
