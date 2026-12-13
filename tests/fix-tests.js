@@ -12286,6 +12286,50 @@ t('Bothersome Quasit : une créature provoquée d’un adversaire ne peut pas bl
   return true;
 });
 
+// Odric, Master Tactician : « whenever Odric and at least three other creatures attack, you choose which
+// creatures block this combat » — c'est l'attaquant qui déclare les bloqueurs du défenseur (et lui seul).
+t('Odric, Master Tactician : l’attaquant choisit les bloqueurs du défenseur', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 61, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const odric = H.add(s, 'A', k('Odric, Master Tactician'), 'battlefield');
+  const atks = [0, 1, 2].map(() => H.add(s, 'A', k('Hill Giant'), 'battlefield'));
+  const blk = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  for (const id of [odric].concat(atks)) H.act(s, 'A', { type: 'attack', id, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s); // le déclencheur d'attaque se résout
+  if (!s.combat || s.combat.chooser !== 'A') return 'chooser = ' + JSON.stringify(s.combat && s.combat.chooser) + ' (A attendu)';
+  MT.Rules.enter(s, 'blockers');
+  if (!(s.combat.pending || []).includes('A')) return 'pending = ' + JSON.stringify(s.combat.pending) + ' (le déclarant A devrait être sollicité)';
+  if ((s.combat.pending || []).includes('B')) return 'le défenseur est encore invité à déclarer ses bloqueurs';
+  if (!s.combat.decl || s.combat.decl.B !== 'A') return 'decl = ' + JSON.stringify(s.combat.decl) + ' (B déclaré par A attendu)';
+  // le défenseur ne déclare plus : son action est ignorée
+  H.act(s, 'B', { type: 'block', id: blk, att: atks[0] });
+  if (s.combat.blockers[blk]) return 'le défenseur a pu bloquer alors que la déclaration lui a été retirée';
+  // l'attaquant déclare avec la créature du défenseur
+  H.act(s, 'A', { type: 'block', id: blk, att: atks[0] });
+  if (s.combat.blockers[blk] !== atks[0]) return 'blocage refusé au déclarant — ' + ((s.lastWarn || {}).msg || '?') + ' | ' + JSON.stringify(s.combat.blockers);
+  H.act(s, 'A', { type: 'confirmBlock' });
+  if (!s.combat.blocked || !s.combat.blocked[atks[0]]) return 'attaquant bloqué non enregistré : ' + JSON.stringify(s.combat.blocked);
+  if ((s.combat.pending || []).length) return 'la déclaration n’est pas refermée : ' + JSON.stringify(s.combat.pending);
+  return true;
+});
+
+// Le même déclencheur exige « au moins trois autres créatures » : avec deux, le défenseur garde la main.
+t('Odric, Master Tactician : aucune prise de contrôle avec moins de trois autres attaquantes', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 62, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const odric = H.add(s, 'A', k('Odric, Master Tactician'), 'battlefield');
+  const atks = [0, 1].map(() => H.add(s, 'A', k('Hill Giant'), 'battlefield'));
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  for (const id of [odric].concat(atks)) H.act(s, 'A', { type: 'attack', id, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (s.combat.chooser) return 'chooser posé avec seulement deux autres attaquantes';
+  MT.Rules.enter(s, 'blockers');
+  if (!(s.combat.pending || []).includes('B')) return 'pending = ' + JSON.stringify(s.combat.pending) + ' (le défenseur B devrait déclarer)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 

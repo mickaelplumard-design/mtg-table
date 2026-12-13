@@ -7059,6 +7059,16 @@
     }
 
     const P = [
+      // Odric, Master Tactician : « tu choisis quelles créatures bloquent ce combat et comment » — le défenseur
+      // ne déclare plus ses bloqueurs, c'est ce joueur qui les déclare (s.combat.chooser, lu à l'étape blockers).
+      // La capacité exige « au moins trois autres créatures attaquantes » : sans elles, rien ne se passe.
+      [/^you (?:may )?choose which creatures block this combat(?: and how those creatures block)?\.?$/i, () => {
+        const cb = s.combat; if (!cb) return;
+        const others = Object.keys(cb.attackers).filter((id) => id !== it.srcId && s.cards[id] && s.cards[id].ctrl === ctrl).length;
+        if (others < 3) { L(s, ctrl, `§0 : il faut au moins trois autres créatures attaquantes pour choisir les bloqueurs (${others}).`, [it.key]); return; }
+        cb.chooser = ctrl;
+        L(s, ctrl, `§0 : tu choisis quelles créatures bloquent ce combat.`, [it.key], 'combat');
+      }],
       // Windstorm : « CARDNAME deals X damage to each creature with flying. »
       [/^(?:CARDNAME )?deals? (X|NW) damage to each creature with flying$/, (m) => {
         const n = /^x$/i.test(String(m[1] || '')) ? (it.x || 0) : N(m[1], it);
@@ -13293,7 +13303,11 @@
       case 'blockers': {
         const defs = [...new Set(Object.values(s.combat.attackers))];
         if (!defs.length) return enter(s, 'ecombat');
-        s.combat.pending = defs.filter((d) => s.players[d].zones.battlefield.some((id) => canBlockAny(s, s.cards[id], d)));
+        // Déclarant des bloqueurs : le défenseur lui-même, sauf si un effet a donné ce choix à un autre joueur
+        // (Odric, Master Tactician → s.combat.chooser). `decl` retient, pour chaque défenseur, qui déclare.
+        const ch = s.combat.chooser && s.players[s.combat.chooser] && !s.players[s.combat.chooser].lost ? s.combat.chooser : null;
+        s.combat.decl = {}; for (const d of defs) s.combat.decl[d] = ch && ch !== d ? ch : d;
+        s.combat.pending = [...new Set(defs.filter((d) => s.players[d].zones.battlefield.some((id) => canBlockAny(s, s.cards[id], d))).map((d) => s.combat.decl[d]))];
         if (!s.combat.pending.length) { L(s, null, 'Aucun bloqueur possible.', [], 'sys');
           // Personne ne peut bloquer : les attaquantes sont « non bloquées » tout de suite. Sans ce
           // passage, « whenever one or more creatures attack you and aren't blocked » (Coveted Jewel,
@@ -14319,14 +14333,19 @@
       case 'block': {
         const cb = s.combat;
         if (t.step !== 'blockers' || !cb || !cb.pending.includes(pid)) return true;
-        const b = s.cards[a.id]; if (!b || b.ctrl !== pid) return true;
+        const b = s.cards[a.id]; if (!b) return true;
+        // Défenseur concerné : celui que l'attaquant visé attaque (à défaut, le contrôleur du bloqueur).
+        // Un effet peut donner la déclaration à un autre joueur (Odric) : il agit à la place du défenseur.
+        const def = (a.att && cb.attackers[a.att]) || b.ctrl;
+        if (b.ctrl !== def) return true;                                        // on ne déclare que les bloqueurs du défenseur
+        if (pid !== def && !(cb.decl && cb.decl[def] === pid)) return true;     // ni le défenseur ni son déclarant
         const cur = blockedBy(s, a.id);
         const setBlk = (list) => { if (list.length) { cb.blockers[a.id] = list[0]; (cb.extra = cb.extra || {})[a.id] = list.slice(1); } else { delete cb.blockers[a.id]; if (cb.extra) delete cb.extra[a.id]; } };
         if (!a.att) { setBlk([]); return true; }
         if (cur.includes(a.att)) { setBlk(cur.filter((x) => x !== a.att)); return true; }
         const at = s.cards[a.att];
-        if (!at || cb.attackers[a.att] !== pid) { warn(s, pid, 'Cette créature ne t’attaque pas.'); return true; }
-        if (!canBlockAny(s, b, pid)) { warn(s, pid, '§0 ne peut pas bloquer.', [b.key]); return true; }
+        if (!at || cb.attackers[a.att] !== def) { warn(s, pid, 'Cette créature ne t’attaque pas.'); return true; }
+        if (!canBlockAny(s, b, def)) { warn(s, pid, '§0 ne peut pas bloquer.', [b.key]); return true; }
         const ak = kwOf(s, at), bk = kwOf(s, b);
         if (ak.flying && !(bk.flying || bk.reach)) { warn(s, pid, '§0 a le vol : il faut le vol ou la portée pour la bloquer.', [at.key]); return true; }
         if (ak.unblockable || fgNoBlock(s, b, at)) { warn(s, pid, '§0 ne peut pas être bloqué(e)' + (ak.unblockable ? '' : ' par §1') + '.', [at.key, b.key]); return true; }
@@ -14340,27 +14359,33 @@
       case 'confirmBlock': {
         const cb = s.combat;
         if (t.step !== 'blockers' || !cb || !cb.pending.includes(pid)) return true;
+        // Défenseurs dont ce joueur déclare les bloqueurs : les siens, et ceux qu'un effet lui confie
+        // (Odric, Master Tactician : `cb.decl` porte le déclarant de chaque défenseur).
+        const myDefs = [...new Set(Object.values(cb.attackers))].filter((d) => d === pid || (cb.decl && cb.decl[d] === pid));
         for (const aid of Object.keys(cb.attackers)) {
-          const n = blockersOf(s, aid).filter((b) => s.cards[b].ctrl === pid).length;
+          const d = cb.attackers[aid];
+          if (myDefs.indexOf(d) < 0) continue;
+          const n = blockersOf(s, aid).filter((b) => s.cards[b] && s.cards[b].ctrl === d).length;
           if (n === 1 && kwOf(s, s.cards[aid]).menace) { warn(s, pid, '§0 a la menace : il faut au moins deux bloqueurs.', [s.cards[aid].key]); return true; }
           for (const [o, q] of fgStatsAll(s, 'MinMaxBlocker')) if (n && fgValid(s, o, q.ValidCard, { card: s.cards[aid] })) { // Pathrazer (3 bloqueurs ou plus), Hungering Hydra (un seul)
             if (q.Min && n < +q.Min) { warn(s, pid, `§0 ne peut être bloqué(e) que par ${q.Min} créatures ou plus.`, [s.cards[aid].key]); return true; }
             if (q.Max && n > +q.Max) { warn(s, pid, `§0 ne peut pas être bloqué(e) par plus de ${q.Max} créature(s).`, [s.cards[aid].key]); return true; }
           }
         }
-        for (const id of p.zones.battlefield) { // Forge MustBlock : effet (Tolsimir, Fighter Class) et statique (Khârn the Betrayer)
+        const myBf = []; for (const d of myDefs) if (s.players[d] && s.players[d].zones) myBf.push(...s.players[d].zones.battlefield);
+        for (const id of myBf) { // Forge MustBlock : effet (Tolsimir, Fighter Class) et statique (Khârn the Betrayer)
           const b = s.cards[id]; if (!b || b.tapped || !isCreature(s.db, b)) continue;
           const mb = b.mustBlock && s.turn && b.mustBlock.turn === s.turn.n && s.cards[b.mustBlock.att] && cb.attackers[b.mustBlock.att] ? s.cards[b.mustBlock.att] : null;
-          if (mb && !blockedBy(s, id).includes(mb.id) && (cb.attackers[mb.id] === pid || (cb.pw[mb.id] && (s.cards[cb.pw[mb.id]] || {}).ctrl === pid)) && canBlockAtt(s, b, mb)) { warn(s, pid, '§0 doit bloquer §1 si possible.', [b.key, mb.key]); return true; }
-          { const lure = Object.keys(cb.attackers).map((x) => s.cards[x]).filter((a) => a && cb.attackers[a.id] === pid && /All creatures able to block CARDNAME do so/i.test(info(s.db, a).text) && canBlockAtt(s, b, a));
-            if (lure.length && canBlockAny(s, b, pid) && !lure.some((a) => blockedBy(s, id).includes(a.id))) { warn(s, pid, '§0 doit bloquer §1 (toutes les créatures capables de la bloquer le font).', [b.key, lure[0].key]); return true; } }
-          if (!cb.blockers[id] && (fgStat(s, 'MustBlock', { card: b }) || (s.turn && b.mustBlockT === s.turn.n)) && canBlockAny(s, b, pid)) {
+          if (mb && !blockedBy(s, id).includes(mb.id) && myDefs.indexOf(cb.attackers[mb.id]) >= 0 && canBlockAtt(s, b, mb)) { warn(s, pid, '§0 doit bloquer §1 si possible.', [b.key, mb.key]); return true; }
+          { const lure = Object.keys(cb.attackers).map((x) => s.cards[x]).filter((a) => a && myDefs.indexOf(cb.attackers[a.id]) >= 0 && /All creatures able to block CARDNAME do so/i.test(info(s.db, a).text) && canBlockAtt(s, b, a));
+            if (lure.length && canBlockAny(s, b, b.ctrl) && !lure.some((a) => blockedBy(s, id).includes(a.id))) { warn(s, pid, '§0 doit bloquer §1 (toutes les créatures capables de la bloquer le font).', [b.key, lure[0].key]); return true; } }
+          if (!cb.blockers[id] && (fgStat(s, 'MustBlock', { card: b }) || (s.turn && b.mustBlockT === s.turn.n)) && canBlockAny(s, b, b.ctrl)) {
             // « bloque à chaque combat si possible » : blocage obligatoire. Après trois refus (cas d'un
             // joueur automatique qui n'assignera jamais ce bloqueur), le moteur l'applique lui-même.
             cb.mustRf = (cb.mustRf || 0) + 1;
             if (cb.mustRf > 3) {
               const cands = Object.keys(cb.attackers).filter((x) => s.cards[x] && canBlockAtt(s, b, s.cards[x])
-                && (cb.attackers[x] === pid || (cb.pw[x] && (s.cards[cb.pw[x]] || {}).ctrl === pid)));
+                && myDefs.indexOf(cb.attackers[x]) >= 0);
               if (cands.length) {
                 const t2 = cands.sort((x, y2) => pt(s, s.cards[y2]).p - pt(s, s.cards[x]).p)[0];
                 cb.blockers[id] = t2; cb.mustRf = 0;
@@ -14372,14 +14397,17 @@
           }
         }
         for (const [o, q] of fgStatsAll(s, 'BlockRestrict')) if (Object.keys(cb.blockers).length > +q.MaxBlockers) { warn(s, pid, `Au plus ${q.MaxBlockers} créature(s) peuvent bloquer ce combat (§0).`, [o.key]); return true; }
-        { let bt = 0; const myB = Object.keys(cb.blockers).filter((b) => s.cards[b] && s.cards[b].ctrl === pid); // Forge CantBlockUnless (Archangel of Tithes)
+        for (const d of myDefs) { let bt = 0; const myB = Object.keys(cb.blockers).filter((b) => s.cards[b] && s.cards[b].ctrl === d); // Forge CantBlockUnless (Archangel of Tithes) : c'est le défenseur qui paie
           for (const b of myB) for (const [o, f] of fgStatsAll(s, 'CantBlockUnless')) if (fgValid(s, o, f.ValidCard || 'Creature', { card: s.cards[b] })) bt += +f.Cost;
-          if (bt && !a.manual) { const plan = planPay(s, pid, '', 0, bt, myB); if (!plan.ok) { warn(s, pid, `Bloquer coûte {${bt}} : pas assez de mana. Retire des bloqueurs.`); return true; }
-            const paid = execPay(s, pid, plan); L(s, pid, `${p.name} paie {${bt}} pour bloquer${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [], 'combat'); } }
+          if (bt && !a.manual) { const plan = planPay(s, d, '', 0, bt, myB); if (!plan.ok) { warn(s, pid, `Bloquer coûte {${bt}} : pas assez de mana. Retire des bloqueurs.`); return true; }
+            const paid = execPay(s, d, plan); L(s, d, `${pn(s, d)} paie {${bt}} pour bloquer${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [], 'combat'); } }
         cb.pending = cb.pending.filter((q) => q !== pid);
-        const mine = Object.keys(cb.blockers).filter((b) => s.cards[b].ctrl === pid);
-        const refs = []; const parts = mine.map((b) => { refs.push(s.cards[b].key); const i = refs.length - 1; const ats = blockedBy(s, b).filter((x) => s.cards[x]).map((x) => { refs.push(s.cards[x].key); return '§' + (refs.length - 1); }); return `§${i} bloque ${ats.join(' et ')}`; });
-        L(s, pid, mine.length ? `🛡 ${p.name} : ${parts.join(', ')}.` : `${p.name} ne bloque pas.`, refs, 'combat');
+        for (const d of myDefs) {
+          const mine = Object.keys(cb.blockers).filter((b) => s.cards[b] && s.cards[b].ctrl === d);
+          const refs = []; const parts = mine.map((b) => { refs.push(s.cards[b].key); const i = refs.length - 1; const ats = blockedBy(s, b).filter((x) => s.cards[x]).map((x) => { refs.push(s.cards[x].key); return '§' + (refs.length - 1); }); return `§${i} bloque ${ats.join(' et ')}`; });
+          L(s, d, mine.length ? `🛡 ${pn(s, d)} : ${parts.join(', ')}.` : `${pn(s, d)} ne bloque pas.`, refs, 'combat');
+          if (d !== pid) L(s, pid, `Tu as choisi les bloqueurs de ${pn(s, d)} (Odric, maître tacticien).`, [], 'combat');
+        }
         if (!cb.pending.length) {
           cb.blocked = {};
           for (const b of Object.keys(cb.blockers)) for (const x of blockedBy(s, b)) cb.blocked[x] = true;

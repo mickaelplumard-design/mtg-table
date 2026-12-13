@@ -2368,9 +2368,9 @@
       if (okA) cls.push('canatk');
     }
     if (where === 'bf' && cb && !cb.blockers[id] && blockMode()) { // bloqueurs possibles / attaquants que le bloqueur choisi peut bloquer
-      const S = shim(); const mineAtk = Object.keys(cb.attackers).filter((a) => cb.attackers[a] === PID && V.cards[a]);
-      if (!selBlocker && c.ctrl === PID && !c.hidden && R().canBlockAny(S, c, PID) && mineAtk.some((a) => R().canBlockAtt(S, c, V.cards[a]))) cls.push('canblk');
-      else if (selBlocker && V.cards[selBlocker] && mineAtk.includes(id) && R().canBlockAtt(S, V.cards[selBlocker], c)) cls.push('canblk');
+      const S = shim(); const defs = declDefs(); const myAtk = Object.keys(cb.attackers).filter((a) => defs.includes(cb.attackers[a]) && V.cards[a]);
+      if (!selBlocker && defs.includes(c.ctrl) && !c.hidden && R().canBlockAny(S, c, c.ctrl) && myAtk.some((a) => R().canBlockAtt(S, c, V.cards[a]))) cls.push('canblk');
+      else if (selBlocker && V.cards[selBlocker] && myAtk.includes(id) && R().canBlockAtt(S, V.cards[selBlocker], c)) cls.push('canblk');
     }
     if (selBlocker === id || (targeting && targeting.list.some((x) => x.id === id))) cls.push('sel');
     const onlySpell = !!(targeting && targeting.onlySpell);
@@ -3498,6 +3498,13 @@
   } catch (e) { /* jamais bloquant */ }
   const attackMode = () => V.turn && V.turn.step === 'attackers' && V.combat && !V.combat.declared && V.turn.pid === PID;
   const blockMode = () => V.turn && V.turn.step === 'blockers' && V.combat && V.combat.pending && V.combat.pending.includes(PID);
+  // Défenseurs dont JE déclare les bloqueurs : les miens, et ceux qu'un effet me confie (Odric, maître tacticien).
+  // `combat.decl` porte le déclarant de chaque défenseur ; sans lui (état ancien), c'est le défenseur lui-même.
+  const declDefs = () => {
+    const cb = V.combat || {}; const d = cb.decl || {}; const keys = Object.keys(d);
+    if (!keys.length) return (cb.pending || []).includes(PID) ? [PID] : [];
+    return keys.filter((q) => d[q] === PID);
+  };
   function defOptions() {
     const opts = [];
     livingOpps().forEach((q) => {
@@ -3563,7 +3570,8 @@
     if (t.step === 'attackers' && cb && !cb.declared) {
       ctl = t.pid === PID ? '' : `<span class="chip">${esc(V.players[t.pid].name)} choisit ses attaquants…</span>`;
     } else if (t.step === 'blockers' && cb && cb.pending && cb.pending.length) {
-      ctl = cb.pending.includes(PID) ? '' : `<span class="chip">En attente des bloqueurs : ${cb.pending.map((q) => esc(V.players[q].name)).join(', ')}</span>`;
+      const dd = cb.pending.includes(PID) ? declDefs().filter((q) => q !== PID) : [];
+      ctl = cb.pending.includes(PID) ? (dd.length ? `<span class="chip">Tu choisis les bloqueurs de ${dd.map((q) => esc(V.players[q].name)).join(', ')}</span>` : '') : `<span class="chip">En attente des bloqueurs : ${cb.pending.map((q) => esc(V.players[q].name)).join(', ')}</span>`;
     } else if (pr && pr.pid !== PID) {
       ctl = `<span class="chip">Priorité : <b>${esc(V.players[pr.pid].name)}</b></span>`;
     }
@@ -4672,13 +4680,13 @@
       act({ type: 'attack', id: selAtk, def: 'pw:' + id }); selAtk = null; return;
     }
     if (zone === 'battlefield' && blockMode()) {
-      if (c.ctrl === PID) {
+      if (declDefs().includes(c.ctrl)) {
         // Bloqueur qui peut bloquer plusieurs créatures (Wall of Glare) : on le sélectionne pour en ajouter / retirer
         const multi = R().blockCap(shim(), c) > 1;
         if (V.combat.blockers[id] && !multi) { act({ type: 'block', id }); selBlocker = null; }
         else if (V.combat.blockers[id] && selBlocker === id) { act({ type: 'block', id }); selBlocker = null; }
         else { selBlocker = selBlocker === id ? null : id; renderGame(); }
-      } else if (V.combat.attackers[id] && selBlocker) {
+      } else if (V.combat.attackers[id] && declDefs().includes(V.combat.attackers[id]) && selBlocker) {
         const multi = R().blockCap(shim(), V.cards[selBlocker]) > 1;
         act({ type: 'block', id: selBlocker, att: id });
         if (!multi) selBlocker = null; else toast('Clique d’autres attaquants à bloquer, puis « Confirmer les bloqueurs ».');
