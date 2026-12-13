@@ -696,13 +696,15 @@
     const CMD_COL = { W: '#f2ecd0', U: '#4f8fe6', B: '#3a3a44', R: '#e0563f', G: '#3fa66a', C: '#c9c9c9' };
     // Bulle ronde du commandant : la même que dans les blocs « Jouer » et « Bibliothèque » (illustration),
     // avec la pastille de couleur en repli quand l'image n'est pas connue.
-    const cmdDot = (colSpec, art) => {
+    const cmdDot = (colSpec, art, key) => {
       const groups = String(colSpec || '').split('|').filter(Boolean);
       const cs = [...new Set(groups.join('').split(''))].filter((x) => CMD_COL[x]);
       const bg = !cs.length ? '' : cs.length === 1 ? CMD_COL[cs[0]]
         : `conic-gradient(${cs.map((x, i) => `${CMD_COL[x]} ${Math.round(i * 100 / cs.length)}% ${Math.round((i + 1) * 100 / cs.length)}%`).join(',')})`;
       const tip = cs.length ? `Commandant : ${cs.join('')}` : 'Commandant';
-      if (art) return `<span class="cmdart" title="${tip}" data-zimg="${esc(art)}"><img src="${esc(art)}" alt="" draggable="false"></span>`;
+      // data-key : la clé du commandant, pour que les flèches ← → du zoom puissent changer
+      // l'illustration depuis les « Salles ouvertes » comme depuis la bibliothèque.
+      if (art) return `<span class="cmdart" title="${tip}" data-zimg="${esc(art)}"${key ? ` data-key="${esc(key)}" data-cmdkey="${esc(key)}"` : ''}><img src="${esc(art)}" alt="" draggable="false"></span>`;
       if (!bg) return '';
       return `<span class="cmddot" style="background:${bg}" title="${tip}"></span>`;
     };
@@ -741,8 +743,9 @@
         let art = artResolue(x.k, x.i);
         // Annonce incomplète (partie quittée avant la fin du mulligan) : on relit le commandant
         // dans la sauvegarde de cette salle, sur cet appareil, au lieu d'afficher un nom nu.
-        if (!art) { const sv = cmdDuSave(r.code, x.n); if (sv && sv.i) art = sv.i; }
-        return cmdDot(x.c, art) + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>` + (x.n === r.host ? ' <span class="muted">(hôte)</span>' : '');
+        let cle = x.k || '';
+        if (!art || !cle) { const sv = cmdDuSave(r.code, x.n); if (sv) { if (!art) art = sv.i; if (!cle) cle = sv.k; } }
+        return cmdDot(x.c, art, cle) + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>` + (x.n === r.host ? ' <span class="muted">(hôte)</span>' : '');
       }).join('<span class="vs">vs</span>');
     };
     const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
@@ -1001,6 +1004,9 @@
   // n'apparaissaient qu'au bout de plusieurs minutes.
   roomsTimer = setInterval(refreshRooms, 30000);
   const rafraichirSiSalon = () => { try { if (!$('#room').hidden) refreshRooms(); } catch (e) { /* ignore */ } };
+  // Flux en direct : le serveur pousse « une sauvegarde a changé » à chaque fois — la liste se
+  // met à jour à l'instant, le minuteur de 30 s ne sert plus que de filet de sécurité.
+  try { if (MT.Srv && MT.Srv.flux) MT.Srv.flux(() => rafraichirSiSalon()); } catch (e) { /* minuteur seulement */ }
   try {
     addEventListener('focus', rafraichirSiSalon);
     addEventListener('pageshow', rafraichirSiSalon);
@@ -4363,9 +4369,12 @@
     const isTok = !!(c && (c.token || c.isToken)) || /^tok:/.test(key);
     let list = isTok ? await MT.Deck.tokenPrints(DB[key] || {}) : printsCache.get(key);
     if (!isTok && !list) { try { list = await MT.Deck.prints(key); } catch (err) { toast('Impossible de charger les illustrations (connexion à Scryfall ?).'); return; } printsCache.set(key, list); }
-    const all = isTok
+    // On ne garde que les entrées qui ont une illustration : une entrée vide (carte absente de la
+    // bibliothèque locale) faisait « sauter » un appui de flèche sans rien changer à l'écran.
+    const all = (isTok
       ? ((DB[key] || {}).img ? [{ img: DB[key].img, def: true }] : []).concat(list.filter((p) => p.img && p.img !== (DB[key] || {}).img))
-      : [{ img: defImg[key], def: true }].concat(list.filter((p) => p.img && p.img !== defImg[key]));
+      : [{ img: defImg[key], def: true }].concat(list.filter((p) => p.img && p.img !== defImg[key])))
+      .filter((p) => p && p.img);
     if (all.length < 2) { toast('Pas d’autre illustration pour cette carte.'); return; }
     const cur = (arts[key] && arts[key].img) || defImg[key];
     let i = all.findIndex((p) => p.img === cur); if (i < 0) i = 0;

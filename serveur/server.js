@@ -141,6 +141,15 @@ function biscuit(req, nom) {
   return '';
 }
 
+// Pages ouvertes abonnées au flux en direct (une par onglet) : on les prévient à chaque
+// changement de sauvegarde, sans attendre le moindre minuteur.
+const fluxClients = new Set();
+function diffuserSaves() {
+  for (const r of fluxClients) {
+    try { r.write('event: saves\ndata: ' + Date.now() + '\n\n'); } catch (e) { fluxClients.delete(r); }
+  }
+}
+
 function envoyer(res, code, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(code, {
@@ -289,6 +298,25 @@ const traiter = async (req, res) => {
     || (req.headers['x-forwarded-for'] ? String(req.headers['x-forwarded-for']).split(',')[0].trim() : req.socket.remoteAddress);
   if (trop(res, ip)) return;
 
+  // ---- Flux en direct : les pages ouvertes sont prévenues dès qu'une sauvegarde change.
+  // Remplace l'attente du minuteur (30 s) : la liste des salles se met à jour à l'instant.
+  if (req.method === 'GET' && url.pathname === '/api/flux') {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-store, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    res.write('retry: 4000\n\n');
+    fluxClients.add(res);
+    // Un commentaire toutes les 25 s : traverse les proxys et révèle une connexion morte
+    const battement = setInterval(() => { try { res.write(': ping\n\n'); } catch (e) { echec(); } }, 25000);
+    const echec = () => { clearInterval(battement); fluxClients.delete(res); };
+    req.on('close', echec);
+    res.on('error', echec);
+    return;
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/health') {
     return envoyer(res, 200, { ok: true, parties: countAll.get().n });
   }
@@ -357,7 +385,7 @@ const traiter = async (req, res) => {
       if (!concerne(avant, quiParle(req))) return envoyer(res, 403, { ok: false, err: 'sauvegarde d\'un autre joueur' });
     }
     // Partie terminee : plus rien a reprendre, on libere la place
-    if (st.phase === 'game' && st.winner) { delSave.run(code); return envoyer(res, 200, { ok: true, closed: true }); }
+    if (st.phase === 'game' && st.winner) { delSave.run(code); diffuserSaves(); return envoyer(res, 200, { ok: true, closed: true }); }
     const players = (Array.isArray(st.order) ? st.order : [])
       .map((q) => champ(((st.players || {})[q] || {}).name, 30)).filter(Boolean).slice(0, 6);
     const host = champ(((st.players || {})[st.hostPid] || {}).name, 30) || null;
@@ -367,6 +395,7 @@ const traiter = async (req, res) => {
     const pl = commandants(st);
     putSave.run(code, JSON.stringify(st), host, JSON.stringify(players), String(st.phase || ''), turn,
       pl.length ? JSON.stringify(pl) : null, Date.now(), actuel || null);
+    diffuserSaves();
     return envoyer(res, 200, { ok: true });
   }
 
@@ -400,6 +429,7 @@ const traiter = async (req, res) => {
     // et le code de la salle est de toute facon public : on n'exige pas d'identite, sinon une salle
     // ouverte avec un ancien pseudo devient impossible a supprimer (cas ONGLE).
     delSave.run(code);
+    diffuserSaves();
     return envoyer(res, 200, { ok: true });
   }
 

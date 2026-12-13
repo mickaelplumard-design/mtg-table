@@ -136,8 +136,24 @@
     return t;
   }
 
+  // Flux en direct du serveur : prévient dès qu'une sauvegarde change (créée, mise à jour, effacée),
+  // au lieu d'attendre la relecture périodique. Une seule connexion par page ; si le navigateur
+  // refuse ou si le réseau la coupe, la relecture périodique prend le relais (le navigateur
+  // relance d'ailleurs l'abonnement tout seul).
+  let fluxEs = null;
+  const fluxAbonnes = [];
+  function flux(cb) {
+    if (typeof cb === 'function') fluxAbonnes.push(cb);
+    if (absent || fluxEs || typeof EventSource === 'undefined') return false;
+    try {
+      fluxEs = new EventSource('/api/flux');
+      fluxEs.addEventListener('saves', () => { for (const f of fluxAbonnes) { try { f(); } catch (e) { /* ignore */ } } });
+      return true;
+    } catch (e) { fluxEs = null; return false; }
+  }
+
   MT.Srv = {
-    sauver, oublier, charger, etats: etatsListe, liste: listeSaves, etat, quandProfil, pousserDecks, tirerDecks, profil, garderProfil, deconnecter,
+    sauver, oublier, charger, flux, etats: etatsListe, liste: listeSaves, etat, quandProfil, pousserDecks, tirerDecks, profil, garderProfil, deconnecter,
     dispo: () => (absent ? 'absent' : 'ok'),
     forge,
   };
