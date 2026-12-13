@@ -1803,17 +1803,49 @@
   let deckNameTouched = false;
   const cleanName = (s) => String(s || '').replace(/^\s*\d+\s*[xX]?\s*/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*\[[^\]]*\]\s*$/, '').trim();
   $('#deckName').addEventListener('input', () => { deckNameTouched = !!$('#deckName').value.trim(); });
+  $('#deckText').addEventListener('input', () => { try { majImportBtn(); } catch (e) { /* ignore */ } });
+  $('#deckCmd').addEventListener('input', () => { try { majImportBtn(); } catch (e) { /* ignore */ } });
   $('#deckCmd').addEventListener('input', () => {
     if (deckNameTouched) return;
     const first = cleanName(($('#deckCmd').value || '').split(/[\n;]/).map((x) => x.trim()).filter(Boolean)[0] || '');
     $('#deckName').value = first;
   });
+  // Bulle « Importer » : elle s'appelle « Valider » quand le deck fait exactement 100 cartes
+  // (99 + 1 commandant ou 98 + 2 commandants) et « 🚫 Sens interdit » sinon. Un deck sans
+  // commandant (60 cartes) reste importable comme avant : le contrôle ne vise que le Commander.
+  function majImportBtn() {
+    const b = $('#importBtn'); if (!b) return;
+    try {
+      const cmdTxt = String(($('#deckCmd') || {}).value || '').split(/[\n;]/).map((x) => x.trim()).filter(Boolean).join('\n');
+      const txt = String(($('#deckText') || {}).value || '');
+      if (!cmdTxt && !txt.trim()) { b.textContent = 'Importer'; b.classList.add('primary'); b.classList.remove('interdit'); delete b.dataset.bloque; return; }
+      const ent = cmdTxt
+        ? MT.Deck.parseList('Commandant\n' + cmdTxt).concat(MT.Deck.parseList(txt).map((e) => Object.assign(e, { cmd: false })))
+        : MT.Deck.parseList(txt);
+      let total = 0, cmd = 0;
+      for (const e of ent) { total += (e.n || 1); if (e.cmd) cmd++; }
+      if (!cmd) { // pas de commandant : deck classique, on ne bloque rien
+        b.textContent = 'Importer'; b.classList.add('primary'); b.classList.remove('interdit'); delete b.dataset.bloque; return;
+      }
+      const ok = total === 100 && cmd <= 2;
+      b.textContent = ok ? 'Valider' : '🚫 Sens interdit';
+      b.classList.toggle('interdit', !ok); b.classList.toggle('primary', ok);
+      if (ok) delete b.dataset.bloque; else b.dataset.bloque = String(total);
+    } catch (e) { /* parseur pas prêt : on garde le libellé actuel */ }
+  }
+  try { majImportBtn(); } catch (e) { /* parseur pas prêt */ }
   $('#importBtn').onclick = async () => {
     // Deux commandants peuvent être écrits sur la même ligne, séparés par un point-virgule
     const cmdText = String($('#deckCmd').value || '').split(/[\n;]/).map((x) => x.trim()).filter(Boolean).join('\n');
     const text = (cmdText ? 'Commandant\n' + cmdText + '\n\nDeck\n' : '') + $('#deckText').value;
     const name = $('#deckName').value.trim() || 'Mon deck';
     const st = $('#importStatus');
+    // Liste incomplète (Commander) : la bulle affiche « Sens interdit », on ne valide pas.
+    if ($('#importBtn').dataset.bloque) {
+      st.className = 'status err';
+      st.textContent = `Il faut 100 cartes : 99 + 1 commandant, ou 98 + 2 commandants (ta liste en compte ${$('#importBtn').dataset.bloque}).`;
+      return;
+    }
     // Avec un commandant saisi à part, la liste collée ne compte que comme « les autres cartes »
     const entries = cmdText
       ? MT.Deck.parseList('Commandant\n' + cmdText).concat(MT.Deck.parseList($('#deckText').value).map((e) => Object.assign(e, { cmd: false })))
@@ -1855,7 +1887,7 @@
       renderDeckList();
     } catch (err) {
       st.className = 'status err'; st.textContent = 'Erreur : ' + err.message;
-    } finally { $('#importBtn').disabled = false; }
+    } finally { $('#importBtn').disabled = false; try { majImportBtn(); } catch (e) { /* ignore */ } }
   };
   { const h2rc = $('#roomCode').closest('h2'); (h2rc || $('#roomCode')).onclick = () => copyLink(); }
   { const cb = $('#cancelBtn'); if (cb) cb.onclick = () => {
