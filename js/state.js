@@ -192,6 +192,8 @@
     if (from.zone === to.zone && from.pid === dest && to.zone !== 'library') return;
     // Une copie n'existe que sur le champ de bataille : en sortant, la carte reprend son identité (706.9c)
     if (from.zone === 'battlefield' && to.zone !== 'battlefield' && c.copyOf) { delete c.copyOf; delete c.cloneEot; delete c.copyKeepTxt; delete c.copyTypes; delete c.nonLeg; } // 706.9c : la copie n'existe que sur le champ (et l'aptitude gardée avec)
+    // (le déclencheur accordé « jusqu'à la fin du tour », c.fgTrigEot, est retiré par finishCleanup — le supprimer ici
+    //  effacerait la capacité « quand elle meurt » AVANT que l'événement de mort ne soit traité)
     // « Permanent cards in graveyards can't enter the battlefield » (Soulless Jailer)
     if (to.zone === 'battlefield' && (from.zone === 'graveyard' || from.zone === 'library') && s.phase === 'game' && MT.Rules && MT.Rules.cantGyEnter && MT.Rules.cantGyEnter(s, c, from.zone)) {
       log(s, actor, `§0 reste au cimetière (elle ne peut pas entrer sur le champ de bataille).`, [c.key], 'warn'); return;

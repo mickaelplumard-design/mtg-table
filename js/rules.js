@@ -2746,6 +2746,7 @@
       if (ch.then === 'cleanup') finishCleanup(s);
       if (ch.then && ch.then.op === 'fgRest') fgDone(s, ch.then.g, ch.got || []);
       if (abSac) { pushItem(s, abSac.item); if (s.prio) startPrio(s, pid); }
+      if (ch.then && ch.then.op === 'abDisc') { pushItem(s, ch.then.item); if (s.prio) startPrio(s, pid); } // coût « Discard a card » payé : la capacité va sur la pile
       if (ch.then && ch.then.op === 'braids') braidsNext(s, ch.then.b, ch.got || []);
       if (ch.then && ch.then.op === 'connive') conniveEnd(s, ch.then, ch.got || []);
       if (ch.then && ch.then.op === 'cb' && ch.then.fn) ch.then.fn(ch.got || []);
@@ -3271,7 +3272,8 @@
     }
     { let m; const nm = { free: false, life: 0, pick: null, pf: '', cands: [], ok: true, why: '' };
       if ((m = morphOf(i.text))) out.push(Object.assign({}, nm, { via: 'face cachée (' + m.kind + ', créature 2/2 sans nom)', cost: '{3}', morph: m.kind }));
-      if ((m = i.text.match(/^Dash ((?:\{[^}]+\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec Dash (célérité, revient en main à la fin du tour)', cost: m[1], dash: true }));
+      if ((m = i.text.match(/^Dash ((?:\{[^}]+?\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec Dash (célérité, revient en main à la fin du tour)', cost: m[1], dash: true }));
+      if ((m = i.text.match(/^Blitz ((?:\{[^}]+?\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec blitz (célérité, “quand elle meurt, piochez une carte”, sacrifiée à la fin du tour)', cost: m[1], blitz: true })); // 702.152
       if ((m = i.text.match(/^Warp ((?:\{[^}]+\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec warp (exilée à la fin du tour, relançable depuis l’exil)', cost: m[1], warp: true })); // Haliya
       if ((m = i.text.match(/^Web-slinging ((?:\{[^}]+\})+)/m))) { const cands = bfCards(s).filter((o) => o.ctrl === pid && o.tapped && isCreature(s.db, o)).map((o) => o.id); // 702.188
         out.push(Object.assign({}, nm, { via: 'avec web-slinging', cost: m[1], pick: 'return', pf: 'tapped creature', cands, ok: cands.length > 0, why: 'Il faut renvoyer une de tes créatures engagées.' })); }
@@ -3685,7 +3687,7 @@
       if (lands.length) addPick(s, pid, `Quel terrain sacrifier (coût supplémentaire) ? ${lands.map((o) => St().cardName(s, o)).join(' / ')}`,
         lands.map((o) => o.id), { op: 'sacLandCast', srcId: c.id }, c.key, 0);
     } if (c.morphCast) { item.text = ''; item.needT = false; item.nT = 0; }
-    c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash); c.warped = !!(way && way.hAlt && way.hAlt.warp);
+    c.evoked = !!(way && way.hAlt && way.hAlt.evoke); c.dashed = !!(way && way.hAlt && way.hAlt.dash); c.warped = !!(way && way.hAlt && way.hAlt.warp); c.blitzed = !!(way && way.hAlt && way.hAlt.blitz);
     if (way && way.hAlt) { item.altPaid = true;
       const h = way.hAlt; const pk = s.cards[way.pick];
       if (h.life) { loseLife(s, pid, h.life); paidLife(s, pid, h.life); L(s, pid, `${pn(s, pid)} paie ${h.life} PV pour lancer §0 ${h.via}.`, [c.key], 'life'); }
@@ -4090,6 +4092,10 @@
         L(s, it.ctrl, `§0 se résout et arrive sur le champ de bataille.`, [c.key], 'resolve');
         if (c.dashed) { c.dashed = false; c.permKw = Object.assign({}, c.permKw, { haste: true }); s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'hand', key: c.key }); L(s, it.ctrl, `§0 a été lancé(e) avec Dash : célérité, et retour dans la main au début de la prochaine étape de fin.`, [c.key]); }
         if (c.warped) { c.warped = false; s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'exile', key: c.key, warp: true, warpPid: c.ctrl }); L(s, it.ctrl, `§0 a été lancé(e) avec warp : exilée au début de la prochaine étape de fin, puis relançable depuis l’exil.`, [c.key]); }
+        if (c.blitzed) { c.blitzed = false; c.permKw = Object.assign({}, c.permKw, { haste: true }); // 702.152 : célérité + « quand elle meurt, piochez une carte » + sacrifice à la fin du tour
+          c.fgTrig = (c.fgTrig || []).concat([{ ev: 'dies', f: { self: true }, cond: 'When CARDNAME dies', eff: 'Draw a card.', text: 'When this creature dies, draw a card.' }]);
+          s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'graveyard', key: c.key });
+          L(s, it.ctrl, `§0 a été lancé(e) avec blitz : célérité, « quand elle meurt, piochez une carte », sacrifiée au début de la prochaine étape de fin.`, [c.key]); }
         if (c.evoked) { c.evoked = false; pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: it.ctrl, text: 'Sacrifice CARDNAME.', cond: 'évocation', needT: false, nT: 0 }); }
         onEnter(s, c, 'stack');
       } else {
@@ -4539,7 +4545,7 @@
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
     Attach: ['Object'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid'],
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
-    Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'sVars'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
+    Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'sVars'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
     CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
@@ -5948,6 +5954,23 @@
               }
             }
             if (p.RemoveKeywords) { c.kwTemp = c.kwTemp || {}; for (const k of fgKwArr(p.RemoveKeywords)) c.kwTemp[k] = false; } // perd ces mots-clés jusqu'à la fin du tour
+            // Triggers$ <SVar> : le script accorde un déclencheur à la carte (« It gains “When this creature dies, draw a card.” », Jaxis)
+            if (p.Triggers) {
+              const trs = [];
+              for (const nm2 of String(p.Triggers).split(' & ')) {
+                const v = sc.svar[nm2.trim()], tp = v && fgParams(v);
+                if (!tp || !tp.Mode || !tp.Execute || !fgTOk(sc, tp) || !fgChainOk(sc, tp.Execute)) continue;
+                const m2 = String(tp.TriggerDescription || '').match(/^((?:When|Whenever|At)\b[^,]*?),\s*([\s\S]+)$/i);
+                trs.push({ ev: 'F:' + (tp.Mode === 'SpellCast' && tp.TargetsValid ? 'SpellCastT' : tp.Mode), fg: tp, f: {},
+                  cond: m2 ? m2[1] : '', eff: m2 ? m2[2] : String(tp.TriggerDescription || ''), text: tp.TriggerDescription || nm2,
+                  fgx: tp.Execute, fgOpt: !!tp.OptionalDecider, fgDesc: tp.TriggerDescription });
+              }
+              if (trs.length) {
+                c.fgTrig = (c.fgTrig || []).concat(trs);
+                if (p.Duration !== 'Permanent') c.fgTrigEot = true; // accordé jusqu'à la fin du tour : retiré au nettoyage
+                for (const tr of trs) L(s, ctrl, `§0 gagne « ${String(tr.text || '').replace(/CARDNAME|NICKNAME/g, '~')} ».`, [c.key]);
+              }
+            }
             // AtEOT$ : fin de tour programmée — « Sacrifice the creature at the beginning of the next end step »
             // (Sneak Attack), « exile it at the beginning of the next end step » (Molten Echoes)
             if (p.AtEOT === 'Sacrifice') { s.delayed = (s.delayed || []).concat({ end: true, id: c.id, from: 'battlefield', to: 'graveyard', key: me.key }); L(s, ctrl, `§0 sera sacrifié(e) au début de la prochaine étape de fin (§1).`, [c.key, me.key]); }
@@ -6008,6 +6031,7 @@
             for (const id of made) {
               // AddTypes$ / RemoveCardTypes$ / RemoveSubTypes$ / AddAbilities$ (Shelob : « artefact Food, perd ses autres types »)
               if (p.AtEOT === 'Exile') s.cards[id].eotExile = true; // « exile it at the beginning of the next end step » (Molten Echoes)
+              if (p.AtEOT === 'Sacrifice') { s.delayed = (s.delayed || []).concat({ end: true, id, from: 'battlefield', to: 'graveyard', key: me.key }); L(s, ctrl, `§0 sera sacrifié(e) au début de la prochaine étape de fin (§1).`, [s.cards[id].key, me.key]); } // Jaxis
               if (p.SetPower != null) s.cards[id].setP = +p.SetPower; // « c'est un 1/1 » (Nightmare Shepherd)
               if (p.SetToughness != null) s.cards[id].setT = +p.SetToughness;
               if (p.AddTypes || p.RemoveCardTypes === 'True' || p.RemoveSubTypes === 'True') {
@@ -13389,7 +13413,7 @@
       L(s, pen.ctrl, `§0 n'a pas été lancée ce tour-ci : la capacité a infligé ${pen.dmg} blessure(s) à chaque adversaire.`, [pen.ctxKey], 'sys');
     }
     for (const c of bfCards(s)) if (c.ctrlTmp && c.ctrlTmp.length) { const keep = c.ctrlTmp.filter((x) => !(x.eot || (x.next && s.turn.pid === x.by && s.turn.n > x.n))); if (keep.length !== c.ctrlTmp.length) ctrlBack(s, c, keep); }
-    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; if (c.nonLeg) c.nonLeg = false; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.saddled = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
+    for (const c of bfCards(s)) { if (c.grantTmp) c.grantTmp = null; if (c.fgTrigEot) { c.fgTrig = null; c.fgTrigEot = false; } /* déclencheur accordé jusqu'à la fin du tour (Animate Triggers$) : retiré au nettoyage */ if (c.cloneEot) { c.cloneEot = false; c.copyOf = null; c.copyKeepTxt = null; c.copyTypes = null; if (c.nonLeg) c.nonLeg = false; c.permKw = null; if (c.copySetPT) { c.setP = null; c.setT = null; c.copySetPT = false; } } if (c.animT) { c.animT = false; c.anim = null; c.permKw = null; } if (!fgStat(s, 'NoCleanupDamage', { card: c })) c.damage = 0; c.dt = false; c.mods = []; c.kwTemp = {}; c.crewed = false; c.saddled = false; c.bkTxt = null; c.regen = 0; c.prevShield = 0; if (c.anim && c.anim.eot) c.anim = null; if (c.cloneEot) { c.copyOf = null; c.cloneEot = false; } }
     for (const q of s.order) if (s.players[q]) { const pp = s.players[q]; pp.prevShield = 0; pp.srcShields = []; if (pp.lifeLock && pp.lifeLock.until === 'turn') { pp.lifeLock = null; L(s, q, `Les points de vie de ${pn(s, q)} peuvent de nouveau changer (fin du tour).`, [], 'sys'); } }
     s.combat = null;
     newTurn(s);
@@ -13823,6 +13847,14 @@
       return { ok: false, why: '§0 doit avoir un équipement attaché pour payer ce coût.' };
     const scm = !ab.sacSelf && ab.cost.match(/\bsacrifice (?:an?|another|one) ((?:non[a-z]+ )?(?:creature|artifact|enchantment|land|permanent|[A-Z][a-z]+))\b/i);
     if (scm && !opts.force && !bfCards(s).some((o) => o.ctrl === pid && (!/another/i.test(ab.cost) || o.id !== id) && (/^permanent$/i.test(scm[1]) || matchF(s, o, scm[1].toLowerCase())))) return { ok: false, why: `Il faut un(e) ${scm[1].toLowerCase()} à sacrifier.` };
+    { // « Discard a card » (coût) : il faut assez de cartes en main (Jaxis : « {R}, {T}, Discard a card: … »)
+      const dm0 = String(ab.cost || '').match(/discard<(\d+)\/card>/i) || String(ab.cost || '').match(/\bdiscard (a|an|one|two|three) cards?\b/i);
+      if (dm0 && !opts.force) {
+        const dn = /^\d+$/.test(dm0[1]) ? +dm0[1] : ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[dm0[1].toLowerCase()] || 1;
+        const have = ((s.players[pid] || {}).zones || { hand: [] }).hand.filter((x) => s.cards[x] && x !== id).length;
+        if (have < dn) return { ok: false, why: `Il faut défausser ${dn} carte(s) pour activer §0 (${have} en main).` };
+      }
+    }
     if (!opts.force) {
       if (t.step === 'mulligan') return { ok: false, why: 'Attends la fin des mulligans.' };
       if (!ab.mana && (!s.prio || s.prio.pid !== pid || pending(s))) return { ok: false, why: 'Tu n’as pas la priorité.' };
@@ -14201,6 +14233,16 @@
           const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x };
           L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
           addChoice(s, pid, 'sacrifice', N(sc[1].replace(/another/i, 'one'), {}), sc[2].toLowerCase(), `coût de ${St().cardName(s, c)}`, { op: 'abSac', item, self: /another/i.test(sc[1]) ? c.id : null });
+          fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item });
+          return true;
+        }
+        // Coût « Discard<N/Card> » (« {R}, {T}, Discard a card: … », Jaxis) : le joueur choisit la carte à défausser
+        const dcm = String(ab.cost || '').match(/discard<(\d+)\/card>/i) || String(ab.cost || '').match(/\bdiscard (a|an|one|two|three) cards?\b/i);
+        if (dcm && !/discard cardname/i.test(ab.cost || '')) {
+          const dn = /^\d+$/.test(dcm[1]) ? +dcm[1] : ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[dcm[1].toLowerCase()] || 1;
+          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x };
+          L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
+          addChoice(s, pid, 'discard', dn, null, `coût de ${St().cardName(s, c)}`, { op: 'abDisc', item });
           fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item });
           return true;
         }

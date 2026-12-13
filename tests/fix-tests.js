@@ -12330,6 +12330,75 @@ t('Odric, Master Tactician : aucune prise de contrôle avec moins de trois autre
   return true;
 });
 
+// Lot 318. Jaxis, the Troublemaker : coût (mana, engagement, défausse) puis jeton copie avec célérité + déclencheur de mort
+function jaxisCopy() {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 70, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const jax = H.add(s, 'A', k('Jaxis, the Troublemaker'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const hc = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  H.act(s, 'A', { type: 'tapMana', id: H.add(s, 'A', k('Mountain'), 'battlefield') });
+  return { s, jax, bears, hc };
+}
+
+t('Jaxis, the Troublemaker : coût payé (défausse) et jeton copie avec célérité et déclencheur de mort', () => {
+  const { s, jax, bears, hc } = jaxisCopy();
+  const chk = MT.Rules.activateCheck(s, 'A', jax, 0);
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  H.act(s, 'A', { type: 'activate', id: jax, idx: 0 });
+  const ch = (s.choices || []).find((x) => x.kind === 'discard');
+  if (!ch) return 'aucune question de défausse : le coût « Discard a card » n’est pas payé';
+  H.answer(s);
+  if ((s.players.A.zones.hand || []).includes(hc)) return 'la carte n’a pas été défaussée (coût non payé)';
+  const st = (s.stack || [])[0];
+  if (!st) return 'la capacité n’est pas sur la pile après le paiement';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ id: bears }] });
+  H.resolve(s);
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.token && /^tok:copy:/.test(String(c.key)));
+  if (!tok) return 'aucun jeton copie : ' + JSON.stringify(s.players.A.zones.battlefield.map((id) => s.cards[id].key));
+  if (!(MT.Rules.kwOf(s, tok) || {}).haste) return 'le jeton n’a pas la célérité';
+  if (!(tok.fgTrig || []).some((x) => x.ev === 'dies' || (x.fg && x.fg.Destination === 'Graveyard'))) return 'le déclencheur « quand il meurt » n’est pas accordé : ' + JSON.stringify(tok.fgTrig);
+  if (!(s.delayed || []).some((d) => d.end && d.id === tok.id && d.to === 'graveyard')) return 'le sacrifice de fin de tour n’est pas programmé : ' + JSON.stringify(s.delayed);
+  return true;
+});
+
+// Lot 318 (suite). Le déclencheur accordé au jeton pioche bien une carte quand il meurt.
+t('Jaxis, the Troublemaker : la mort du jeton copie fait piocher une carte', () => {
+  const { s, jax, bears } = jaxisCopy();
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Grizzly Bears'), 'library');
+  H.act(s, 'A', { type: 'activate', id: jax, idx: 0 });
+  H.answer(s); // défausse
+  const st = (s.stack || [])[0];
+  if (!st) return 'la capacité n’est pas sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ id: bears }] });
+  H.resolve(s);
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.token && /^tok:copy:/.test(String(c.key)));
+  if (!tok) return 'aucun jeton copie';
+  const hand = s.players.A.zones.hand.length;
+  MT.Rules.dealDamage(s, s.cards[jax], 'A', tok, 10, false); MT.Rules.sba(s);
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== hand + 1) return 'cartes en main : ' + s.players.A.zones.hand.length + ' (attendu ' + (hand + 1) + ') — le déclencheur de mort n’a pas pioché';
+  return true;
+});
+
+// Lot 318 (suite). Blitz : coût alternatif proposé, célérité, déclencheur de mort, sacrifice programmé.
+t('Jaxis, the Troublemaker : lancé avec blitz (célérité, pioche à la mort, sacrifice à la fin du tour)', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 72, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const id = H.add(s, 'A', k('Jaxis, the Troublemaker'), 'hand');
+  for (const x of [0, 1]) H.act(s, 'A', { type: 'tapMana', id: H.add(s, 'A', k('Mountain'), 'battlefield') });
+  const alts = MT.Rules.handAlts(s, 'A', s.cards[id]);
+  const h = alts.findIndex((x) => x.blitz);
+  if (h < 0) return 'coût de blitz non proposé : ' + JSON.stringify(alts.map((x) => x.via));
+  if (alts[h].cost !== '{1}{R}') return 'coût lu : ' + alts[h].cost;
+  H.act(s, 'A', { type: 'cast', id, hAlt: h });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'Jaxis n’est pas arrivée en jeu (' + H.zone(s, id) + ')';
+  const c = s.cards[id];
+  if (!(MT.Rules.kwOf(s, c) || {}).haste) return 'pas de célérité';
+  if (!(c.fgTrig || []).some((x) => x.ev === 'dies')) return 'pas de déclencheur « quand elle meurt »';
+  if (!(s.delayed || []).some((d) => d.end && d.id === id && d.to === 'graveyard')) return 'sacrifice de fin de tour non programmé : ' + JSON.stringify(s.delayed);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 
