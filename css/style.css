@@ -332,6 +332,10 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 .board.opp { --cw: 84px; } /* même taille que tes cartes, y compris les terrains */
 #opponents.many .board.opp { --cw: 76px; } /* plusieurs adversaires : léger retrait, jamais plus petit que ça */
 #hud .pname { font-weight: 700; color: var(--pc); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Toutes les bulles du bandeau ont exactement la taille de celle des PV : même hauteur, même arrondi. */
+#hud .hudP { --hudb: 24px; }
+#hud .hudP .life, #hud .hwrap > .chip, #hud .hudP > .chip { height: var(--hudb); box-sizing: border-box; border-radius: 6px; }
+#hud .hwrap > .chip, #hud .hudP > .chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; line-height: 1; }
 /* Le bandeau tient toujours sur UNE ligne : nom, état et PV fixes, le reste (marqueurs poison/énergie,
    emblèmes, main, bibliothèque, blessures de commandant, monarque, donjon, réserve) défile à l'horizontale. */
 #hud .hwrap { display: flex; align-items: center; gap: var(--g, 6px); flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden;
@@ -388,8 +392,6 @@ button.disabled { opacity: .55; }
 .chip.pctr b { font-size: 13px; }
 .chip.pc-poison { color: #8fdc6a; border-color: #6fcf4a88; }
 .chip.pc-xp { color: #ffe08a; } .chip.pc-energy { color: #8fd3ff; } .chip.pc-rad { color: #b6ff6a; } .chip.pc-ticket { color: #ffb3d9; }
-.chip.pc-add { cursor: pointer; padding: 0 7px; opacity: .55; background: transparent; }
-.chip.pc-add:hover { opacity: 1; }
 /* Étiquettes de mots-clés sur les créatures */
 /* Pastilles de mots-clés : colonnes qui se remplissent de haut en bas et repassent à la colonne suivante
    au lieu de déborder sous la carte (elles passaient sur la force/endurance). */

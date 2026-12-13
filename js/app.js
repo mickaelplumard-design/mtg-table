@@ -2708,9 +2708,16 @@
     const embs = (V.fgEmb || []).map((id) => V.cards[id]).filter((c) => c && c.emblem && c.ctrl === pid);
     const emb = embs.map((c) => { const d = DB[c.key] || {}; const k = c.emblem.once ? '⏳ Différé' : c.emblem.until ? '⏳ Effet' : '✦ Emblème';
       return `<span class="chip emb" data-emb="${c.id}">${k} : ${esc(d.nameFr || d.name || '?')}</span>`; }).join('');
-    // Spectateur : il ne gère ni les PV ni les marqueurs, la bulle ＋ n'a rien à y faire
-    if (net && net.spectator) return `${chips}${emb}`;
-    return `${chips}${emb}<button class="chip pc-add" data-pcadd="${pid}" title="PV et marqueurs du joueur (poison, expérience, énergie, rad, tickets)">＋</button>`;
+    // Plus de bulle « ＋ » : ses fonctions (PV, poison, expérience, énergie, rad, tickets) s'ouvrent
+    // au clic droit, ou à l'appui long, sur le bandeau entier du joueur.
+    return `${chips}${emb}`;
+  }
+  // Menu « PV et marqueurs » d'un joueur : ouvert au clic droit ou à l'appui long sur son bandeau.
+  function pcMenu(q, x, y) {
+    showMenu(x, y, [{ title: (V.players[q] ? V.players[q].name + ' — ' + V.players[q].life + ' PV' : 'Marqueurs') },
+      { label: 'Points de vie', row: [{ label: '−5', fn: () => actM({ type: 'life', pid: q, d: -5 }) }, { label: '−1', fn: () => actM({ type: 'life', pid: q, d: -1 }) }, { label: '+1', fn: () => actM({ type: 'life', pid: q, d: 1 }) }, { label: '+5', fn: () => actM({ type: 'life', pid: q, d: 5 }) }] },
+      '-', { title: 'Marqueurs' }, ...PCTR.map(([k, t]) => ({ label: `${k === 'poison' ? '🟢' : PCTR_IC[k]} ${t.replace(/ \(.*\)$/, '')} (+1)`, fn: () => actM(k === 'poison' ? { type: 'poison', pid: q, d: 1 } : { type: 'pctr', pid: q, k, d: 1 }) })),
+      ...(V.cmdMode ? cmdersOf(V.order.filter((o) => o !== q)).map((c) => ({ label: `⚔ Blessure du commandant ${cname(c.key)} (+1)`, fn: () => actM({ type: 'cmdDmg', pid: q, cid: c.id, d: 1 }) })) : [])]);
   }
   // Étiquettes des mots-clés d'une créature en jeu (icône + abréviation ; le nom complet au survol)
   const KW_TAG = [['flying', '🪽', 'Vol', 'Vol'], ['reach', '🕸', 'Port', 'Portée'], ['haste', '⚡', 'Célé', 'Célérité'], ['vigilance', '👁', 'Vigi', 'Vigilance'],
@@ -2861,7 +2868,7 @@
     const spec = net && net.spectator;
     const handInfo = `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
     return `<span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${(p.ring || 0) > 0 ? `<span class="chip ringchip" data-ring="${pid}" title="L’Anneau te tente — niveau ${p.ring} sur 4 (clic : voir l’emblème)">💍<b>${p.ring}</b>/4</span>` : ''}${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}
-        <span class="life" title="Points de vie (modifier : le ＋ de la bulle)"><b>${p.life}</b></span>
+        <span class="life" title="Points de vie (clic droit ou appui long sur le bandeau : PV, poison, expérience, énergie, rad, tickets)"><b>${p.life}</b></span>
         <span class="hwrap">${playerCtrsHTML(p, pid)}
         ${handInfo}${cmd}
         ${V.monarch === pid ? '<span class="chip badge-gold" title="Monarque : pioche une carte à chaque étape de fin. Un joueur qui lui inflige des blessures de combat devient le monarque.">👑 Monarque</span>' : ''}
@@ -2889,9 +2896,25 @@
     Object.keys(keep).forEach((pid) => { const w = hud.querySelector(`.hudP[data-hud="${pid}"] .hwrap`); if (w) w.scrollLeft = keep[pid]; });
     // Posé en direct (la délégation rate parfois l'appui sur iPhone) : un clic sur la bulle montre la vue
     // de ce siège, sauf s'il tombe sur une commande de la bulle.
-    hud.querySelectorAll('.hudP.canview').forEach((el) => {
-      el.onclick = (ev) => {
-        if (ev.target.closest('button, a, input, select, [data-life], [data-pc], [data-pcadd], [data-open], [data-cmdc], .ctr')) return;
+    // Clic droit (ou appui long) sur le bandeau entier : PV et marqueurs du joueur.
+    hud.querySelectorAll('.hudP[data-hud]').forEach((el) => {
+      const pid = el.dataset.hud;
+      const isSpec = !!(net && net.spectator);
+      let hold = null, longPress = false;
+      const stopHold = () => { if (hold) { clearTimeout(hold); hold = null; } };
+      const onCtl = (t) => !!(t && t.closest && t.closest('button, a, input, select, [data-pc], [data-open], [data-cmdc], .ctr, .chip'));
+      el.addEventListener('pointerdown', (ev) => {
+        if (isSpec || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+        if (onCtl(ev.target)) return;
+        longPress = false;
+        hold = setTimeout(() => { hold = null; longPress = true; pcMenu(pid, ev.clientX, ev.clientY); }, 480);
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => el.addEventListener(t, stopHold));
+      el.addEventListener('pointermove', (ev) => { if (hold && Math.abs(ev.movementX) + Math.abs(ev.movementY) > 6) stopHold(); });
+      el.addEventListener('contextmenu', (ev) => { if (isSpec) return; ev.preventDefault(); stopHold(); pcMenu(pid, ev.clientX, ev.clientY); });
+      if (viewable(pid)) el.onclick = (ev) => {
+        if (longPress) { longPress = false; return; }   // l'appui long a ouvert le menu : pas de changement de vue
+        if (ev.target.closest('button, a, input, select, [data-life], [data-pc], [data-open], [data-cmdc], .ctr')) return;
         soloSwitch(el.dataset.hud);
       };
     });
@@ -5001,14 +5024,7 @@
     if (b.dataset.life) { actM({ type: 'life', pid: b.dataset.pid, d: +b.dataset.life * (e.shiftKey ? 5 : 1) }); return; }
     if (b.dataset.poison) { actM({ type: 'poison', pid: b.dataset.pid, d: +b.dataset.poison }); return; }
     if (b.dataset.pc) { const k = b.dataset.pc; actM(k === 'poison' ? { type: 'poison', pid: b.dataset.pid, d: 1 } : { type: 'pctr', pid: b.dataset.pid, k, d: 1 }); return; }
-    if (b.dataset.pcadd) {
-      const q = b.dataset.pcadd;
-      showMenu(e.clientX, e.clientY, [{ title: (V.players[q] ? V.players[q].name + ' — ' + V.players[q].life + ' PV' : 'Marqueurs') },
-        { label: 'Points de vie', row: [{ label: '−5', fn: () => actM({ type: 'life', pid: q, d: -5 }) }, { label: '−1', fn: () => actM({ type: 'life', pid: q, d: -1 }) }, { label: '+1', fn: () => actM({ type: 'life', pid: q, d: 1 }) }, { label: '+5', fn: () => actM({ type: 'life', pid: q, d: 5 }) }] },
-        '-', { title: 'Marqueurs' }, ...PCTR.map(([k, t]) => ({ label: `${k === 'poison' ? '🟢' : PCTR_IC[k]} ${t.replace(/ \(.*\)$/, '')} (+1)`, fn: () => actM(k === 'poison' ? { type: 'poison', pid: q, d: 1 } : { type: 'pctr', pid: q, k, d: 1 }) })),
-        ...(V.cmdMode ? cmdersOf(V.order.filter((o) => o !== q)).map((c) => ({ label: `⚔ Blessure du commandant ${cname(c.key)} (+1)`, fn: () => actM({ type: 'cmdDmg', pid: q, cid: c.id, d: 1 }) })) : [])]);
-      return;
-    }
+    if (b.dataset.pcadd) { pcMenu(b.dataset.pcadd, e.clientX, e.clientY); return; }
     if (b.dataset.cmdc) { actM({ type: 'cmdDmg', pid: b.dataset.pid, cid: b.dataset.cmdc, d: 1 }); return; }
     if (b.dataset.open) { openModal({ type: 'zone', pid: b.dataset.pid, zone: b.dataset.open }); return; }
     if (b.classList.contains('ctr')) {
