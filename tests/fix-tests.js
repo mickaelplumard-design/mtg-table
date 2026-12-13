@@ -14019,5 +14019,41 @@ t('Mutavault : {1} → créature 2/2 de tous les types, toujours terrain, retour
   return MT.Rules.isType(s.db, c2, 'Land') ? true : 'la carte n’est plus un terrain';
 });
 
+// 771. Matzalantli, the Great Door : « Activate only if there are four or more PERMANENT types
+// among cards in your graveyard » — la clause n'était reconnue par aucun motif (seul le Délire
+// « card types » l'était), donc la transformation s'activait même avec un cimetière vide.
+// Preuve observable : 2 types de permanents → refus ; 4 types de permanents → la carte se
+// transforme (verso « The Core », terrain légendaire).
+t('Matzalantli : transformation refusée avec moins de quatre types de permanents au cimetière', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Matzalantli, the Great Door // The Core'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  H.add(s, 'A', k('Sol Ring'), 'graveyard');
+  for (const lid of H.lands(s, 'A', k('Forest'), 8)) H.act(s, 'A', { type: 'tapMana', id: lid });
+  const chk = MT.Rules.activateCheck(s, 'A', id, 1, {});
+  return !chk.ok && /quatre types de permanents/.test(String(chk.why)) ? true : 'activation acceptée : ' + JSON.stringify(chk.ok && chk.why);
+});
+t('Matzalantli : quatre types de permanents au cimetière → transformation en The Core', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Matzalantli, the Great Door // The Core'), 'battlefield');
+  for (const n of ['Grizzly Bears', 'Sol Ring', 'Forest', 'Rancor']) H.add(s, 'A', k(n), 'graveyard');
+  for (const lid of H.lands(s, 'A', k('Forest'), 8)) H.act(s, 'A', { type: 'tapMana', id: lid });
+  const chk = MT.Rules.activateCheck(s, 'A', id, 1, {});
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  H.act(s, 'A', { type: 'activate', id, idx: 1 });
+  H.resolve(s); MT.Rules.sba(s);
+  const c = s.cards[id];
+  if (!c.back) return 'la carte ne s’est pas transformée';
+  return MT.Rules.isType(s.db, c, 'Land') ? true : 'le verso n’est pas un terrain : ' + MT.Rules.info(db, c).type;
+});
+t('Matzalantli : trois types de permanents + deux sorts → toujours refusé (les sorts ne comptent pas)', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Matzalantli, the Great Door // The Core'), 'battlefield');
+  for (const n of ['Grizzly Bears', 'Sol Ring', 'Forest', 'Lightning Bolt', 'Wrath of God']) H.add(s, 'A', k(n), 'graveyard');
+  for (const lid of H.lands(s, 'A', k('Forest'), 8)) H.act(s, 'A', { type: 'tapMana', id: lid });
+  const chk = MT.Rules.activateCheck(s, 'A', id, 1, {});
+  return !chk.ok && /quatre types de permanents/.test(String(chk.why)) ? true : 'activation acceptée alors que seuls trois types sont des permanents';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

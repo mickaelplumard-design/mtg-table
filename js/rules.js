@@ -1127,6 +1127,7 @@
     if (k === 'MaxSpeed') return (P.speed || 0) >= 4;
     if (k === 'Metalcraft') return P.zones.battlefield.filter((id) => s.cards[id] && isType(s.db, s.cards[id], 'Artifact')).length >= 3;
     if (k === 'Delirium') { const ty = new Set(); for (const id of P.zones.graveyard) { const c = s.cards[id]; if (c) for (const x of ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery']) if (isType(s.db, c, x)) ty.add(x); } return ty.size >= 4; }
+    if (k === 'PermTypes') { const ty = new Set(); for (const id of P.zones.graveyard) { const c = s.cards[id]; if (c) for (const x of ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Kindred', 'Land', 'Planeswalker']) if (isType(s.db, c, x)) ty.add(x); } return ty.size >= 4; } // « permanent types » : Matzalantli (les éphémères/sorts ne comptent pas)
     return true; }
   function fgCond(s, c, sc, p, it, ctx, pre, defs) {
     const k = (x) => p[(pre || '') + x];
@@ -1330,11 +1331,12 @@
       const upkeepOnly = /Activate only during your (?:next )?upkeep/i.test(effect); // « Activate only during your upkeep. »
       const raidN = (effect.match(/Activate only if you attacked with (two|three|four|five|six|\d+) or more creatures this turn/i) || [])[1]; // Minas Tirith, Frostcliff Siege
       const actIf = /Activate only if seven or more cards are in your graveyard/i.test(effect) ? 'Threshold' : /Activate only if you control three or more artifacts/i.test(effect) ? 'Metalcraft' : /Activate only if you have no cards in hand/i.test(effect) ? 'Hellbent'
+        : /Activate only if there are four or more permanent types among cards in your graveyard/i.test(effect) ? 'PermTypes' // types de PERMANENTS (Artifact, battle, creature, enchantment, land, planeswalker) : Matzalantli
         : /Activate only if there are four or more card types among cards in your graveyard/i.test(effect) ? 'Delirium' // Délire (Shifting Woodland)
         : /Activate only if you attacked this turn/i.test(effect) ? 'Raid'
         : raidN ? 'RaidN'
         : /Activate only if a non-Skeleton creature died under your control this turn/i.test(effect) ? 'Deaths' : null;
-      effect = effect.replace(/\s*Activate only if (seven or more cards are in your graveyard|you control three or more artifacts|you have no cards in hand|there are four or more card types among cards in your graveyard)\.?/gi, '').trim();
+      effect = effect.replace(/\s*Activate only if (seven or more cards are in your graveyard|you control three or more artifacts|you have no cards in hand|there are four or more (?:card|permanent) types among cards in your graveyard)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if (you attacked this turn|a non-Skeleton creature died under your control this turn)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if you attacked with (?:two|three|four|five|six|\d+) or more creatures this turn\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only (as a sorcery|once each turn|during your turn|during your (?:next )?upkeep)[^.]*\.?/gi, '').trim();
@@ -14620,7 +14622,7 @@
           .some((c) => c && s.turn && c.gyFromBf === s.turn.n && c.gyCtrl === pid && !/Skeleton/i.test(info(s.db, c).type || '')
             && /Creature/i.test(info(s.db, c).type || ''));
         if (!ok) return { ok: false, why: 'Il faut qu’une créature non-Squelette soit morte sous ton contrôle ce tour-ci.' }; }
-      if (ab.actIf && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.', Delirium: 'Délire : il faut au moins quatre types de cartes dans ton cimetière.' }[ab.actIf] };
+      if (ab.actIf && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.', Delirium: 'Délire : il faut au moins quatre types de cartes dans ton cimetière.', PermTypes: 'Il faut au moins quatre types de permanents dans ton cimetière (artefact, bataille, créature, enchantement, terrain, planeswalker).' }[ab.actIf] };
       if (ab.loyalty !== undefined && c.loyTurn === t.n) {
         const P0 = s.players[pid] || {};
         const extra = (P0.loyExtra && P0.loyExtra.n === t.n ? P0.loyExtra.k : 0) + (fgStat(s, 'NumLoyaltyAct', { card: c }) ? 1 : 0);
