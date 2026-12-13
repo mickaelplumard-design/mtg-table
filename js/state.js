@@ -243,6 +243,8 @@
     if (from.zone === 'battlefield' && s.turn && s.players[c.ctrl]) s.players[c.ctrl].revoltT = s.turn.n; // Révolte
     c.zT = s.turn ? s.turn.n : 0; c.zFrom = from.zone; c.exBy = to.zone === 'exile' ? s.resSrc || null : null; // « entered this turn from … », « exiled with »
     if (from.zone === 'battlefield' && to.zone === 'graveyard' && s.turn) { if (!s.gyBf || s.gyBf.n !== s.turn.n) s.gyBf = { n: s.turn.n, k: 0 }; s.gyBf.k++; } // Gravestorm (jetons compris)
+    // « You descended this turn » (700.12) : une carte de PERMANENT mise dans le cimetière de son propriétaire
+    if (to.zone === 'graveyard' && s.turn && !c.token && s.players[c.owner] && /\b(Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(String((s.db[c.key] || {}).type || ''))) s.players[c.owner].descT = s.turn.n;
     if (from.zone === 'battlefield' && to.zone === 'battlefield') c.sick = true;
     const wasPublic = PUBLIC[from.zone] && !(from.zone === 'battlefield' && c.faceDown);
     s.players[from.pid].zones[from.zone].splice(from.i, 1);

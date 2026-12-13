@@ -13789,5 +13789,49 @@ t('Master of Ceremonies : chaque adversaire choisit argent, amis ou secrets', ()
   return true;
 });
 
+// Lot 317. Brass's Tunnel-Grinder : « When CARDNAME enters, discard any number of cards, then draw that
+// many cards plus one » (montant direct « Remembered$Amount/Plus.1 ») et « At the beginning of your end
+// step, if you descended this turn, put a bore counter on it. Then if there are three or more, remove
+// them and transform it » (propriété de joueur « descended », 700.12).
+t('Brass\'s Tunnel-Grinder : défausse libre puis pioche N+1, et « descended » transforme la carte', () => {
+  const d2 = Object.assign({}, db);
+  d2.btg = { key: 'btg', name: "Brass's Tunnel-Grinder // Tecutlan, the Searing Rift", nameFr: null, img: null,
+    type: 'Legendary Artifact // Legendary Land — Cave',
+    text: "When Brass's Tunnel-Grinder enters, discard any number of cards, then draw that many cards plus one.\nAt the beginning of your end step, if you descended this turn, put a bore counter on Brass's Tunnel-Grinder. Then if there are three or more bore counters on it, remove those counters and transform it. (You descended if a permanent card was put into your graveyard from anywhere.)",
+    textFr: null, cost: '{2}{R}', cmc: 3, power: null, toughness: null, loyalty: null, layout: 'transform',
+    faces: [{ name: "Brass's Tunnel-Grinder", type: 'Legendary Artifact', cost: '{2}{R}', text: "When Brass's Tunnel-Grinder enters, discard any number of cards, then draw that many cards plus one.\nAt the beginning of your end step, if you descended this turn, put a bore counter on Brass's Tunnel-Grinder. Then if there are three or more bore counters on it, remove those counters and transform it." },
+      { name: 'Tecutlan, the Searing Rift', type: 'Legendary Land — Cave', cost: '', text: '' }],
+    forge: "Name:Brass's Tunnel-Grinder\nT:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | Execute$ TrigDiscard | TriggerDescription$ When CARDNAME enters, discard any number of cards, then draw that many cards plus one.\nSVar:TrigDiscard:DB$ Discard | AnyNumber$ True | Optional$ True | Mode$ TgtChoose | RememberDiscarded$ True | SubAbility$ DBDraw\nSVar:DBDraw:DB$ Draw | Defined$ You | NumCards$ Remembered$Amount/Plus.1 | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nT:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You.descended | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ At the beginning of your end step, if you descended this turn, put a bore counter on CARDNAME. Then if there are three or more bore counters on it, remove those counters and transform it.\nSVar:TrigPutCounter:DB$ PutCounter | CounterType$ BORE | SubAbility$ DBBranch\nSVar:DBBranch:DB$ Branch | BranchConditionSVar$ Count$CardCounters.BORE | BranchConditionSVarCompare$ GE3 | TrueSubAbility$ DBRemoveCounter\nSVar:DBRemoveCounter:DB$ RemoveCounter | CounterType$ BORE | CounterNum$ All | SubAbility$ DBTransform\nSVar:DBTransform:DB$ SetState | Defined$ Self | Mode$ Transform\nAlternateMode:DoubleFaced" };
+  // 1) Arrivée : défausse libre de 2 cartes puis pioche 3 (2 + 1)
+  const s = H.game(d2);
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'hand');
+  for (let i = 0; i < 6; i++) H.add(s, 'A', k('Forest'), 'library');
+  const id = H.add(s, 'A', 'btg', 'hand');
+  const enMain = s.players.A.zones.hand.slice().filter((x) => x !== id);
+  const jetees = enMain.slice(0, 2);
+  H.multiValues = jetees;
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.resolve(s);
+  H.multiValues = null;
+  const gy = s.players.A.zones.graveyard.slice();
+  if (!jetees.every((x) => gy.includes(x))) return 'les cartes choisies ne sont pas défaussées (' + gy.length + ' au cimetière)';
+  if (gy.length !== 2) return gy.length + ' carte(s) au cimetière au lieu de 2';
+  if (s.players.A.zones.library.length !== 3) return 'pioche ' + (6 - s.players.A.zones.library.length) + ' au lieu de 3 (N+1)';
+  if (s.players.A.zones.hand.length !== 4) return 'main à ' + s.players.A.zones.hand.length + ' au lieu de 4 (1 restante + 3 piochées)';
+  // 2) Fin de tour : sans « descended », rien ; avec (une carte de permanent au cimetière), un marqueur bore ;
+  //    au 3e marqueur, ils sont retirés et la carte se transforme.
+  const s2 = H.game(d2);
+  const btg = H.add(s2, 'A', 'btg', 'battlefield');
+  MT.Rules._fg.fire(s2, 'F:Phase', { step: 'end', pid: 'A' }); H.resolve(s2);
+  if ((s2.cards[btg].counters || {}).bore) return 'un marqueur bore est posé sans être descendu ce tour-ci';
+  if (s2.cards[btg].back) return 'la carte se transforme alors que rien n’est descendu';
+  const ours = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.State._.moveCard(s2, 'A', ours, { zone: 'graveyard' }); // une carte de permanent rejoint le cimetière
+  for (let i = 0; i < 3; i++) { MT.Rules._fg.fire(s2, 'F:Phase', { step: 'end', pid: 'A' }); H.resolve(s2); }
+  if (s2.cards[btg].back !== true) return 'la carte ne se transforme pas au 3e marqueur bore';
+  if ((s2.cards[btg].counters || {}).bore) return 'les marqueurs bore ne sont pas retirés à la transformation';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

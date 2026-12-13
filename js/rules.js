@@ -319,7 +319,7 @@
   function fgKnown(spec) {
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.every((x) => /^(You|Opponent|Chosen)$/.test(x));
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.every((x) => /^(You|Opponent|Chosen|descended)$/.test(x)); // « You.descended » (700.12)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -340,6 +340,8 @@
         const you = o.pid === src.ctrl;
         // « Player.Chosen » (Black Vise, Sewer Nemesis) : le joueur choisi à l'arrivée de la source
         if (props.includes('Chosen')) return !!src && (o.pid === (s.cards[src.id] || src).chosenPlayer);
+        // « You.descended » (700.12) : une carte de permanent est arrivée dans TON cimetière ce tour-ci
+        if (props.includes('descended')) return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && !!(s.turn && s.players[o.pid] && s.players[o.pid].descT === s.turn.n);
         return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
@@ -4947,6 +4949,9 @@
   }
   function fgAmountOk(sc, v, d) {
     if (v == null || v === 'OneEach') return true;
+    // Expression directe (« Remembered$Amount/Plus.1 », « Count$CardCounters.BORE ») : ce n'est pas un
+    // SVar, mais elle se lit comme le corps d'un SVar (même découpage base / opérateurs).
+    if (typeof v === 'string' && v.includes('$') && !(sc.svar && sc.svar[v] != null)) { const sc2 = Object.assign({}, sc, { svar: Object.assign({}, sc.svar || {}, { fgDirect: v }) }); return fgAmountOk(sc2, 'fgDirect', d); }
     const m = String(v).match(/^([+-]?)(\d+|[A-Za-z]\w*)$/); if (!m) return false;
     if (/^\d+$/.test(m[2])) return true;
     if (m[2] === 'VoteNum') return true; // nombre de voix (Vote StoreVoteNum)
@@ -4971,6 +4976,8 @@
   function fgAmount(s, it, sc, v, ctx) {
     if (v == null) return 1;
     if (v === 'OneEach') return living(s).filter((q) => q !== it.ctrl).length; // « for each opponent, up to one target … that player controls »
+    // Expression directe avec opérateur (« Remembered$Amount/Plus.1 ») : lue comme le corps d'un SVar.
+    if (typeof v === 'string' && v.includes('$') && !(sc.svar && sc.svar[v] != null)) { const sc2 = Object.assign({}, sc, { svar: Object.assign({}, sc.svar || {}, { fgDirect: v }) }); return fgAmount(s, it, sc2, 'fgDirect', ctx); }
     const m = String(v).match(/^([+-]?)(\d+|[A-Za-z]\w*)$/); if (!m) return 1; // valeur Forge non numérique (filtre, coût) : on ne casse pas
     const sign = m[1] === '-' ? -1 : 1;
     if (/^\d+$/.test(m[2])) return sign * +m[2];
