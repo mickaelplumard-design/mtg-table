@@ -9371,6 +9371,18 @@
         if (!opt) { St().moveCard(s, ctrl, me.id, { zone: 'graveyard' }, true); L(s, ctrl, `${pn(s, ctrl)} sacrifie §0.`, [me.key]); fire(s, 'F:Sacrificed', { pid: ctrl, card: me }); return; }
         addPick(s, ctrl, `Sacrifier ${St().cardName(s, me)} ? (ou « Non »)`, [me.id, 'none'], { op: 'selfSacOpt', src: me.id }, it.key, 0, [St().cardName(s, me), 'Non']); }],
       [/^each player loses NW life$/, (m) => { for (const q of living(s)) loseLife(s, q, N(m[1], it)); }],
+      // Ancient Cellarspawn : « if the amount of mana spent to cast it was less than its mana value, target
+      // opponent loses life equal to the difference » — « it » = le sort déclencheur (it.castId, posé par fire),
+      // sa valeur de mana imprimée et le mana RÉELLEMENT prélevé au lancement (c.castSpent).
+      [/^if the amount of mana spent to cast it was less than its mana value, target (?:player|opponent) loses life equal to the difference\.?$/i, () => {
+        const t = tPlayer(); if (!t) return false;
+        const sp = it.castId ? s.cards[it.castId] : null;
+        if (!sp) return false;
+        const mv0 = +(s.db[sp.key] || {}).cmc || 0, spent0 = +sp.castSpent || 0, diff = mv0 - spent0;
+        if (diff <= 0) { L(s, ctrl, `§0 : ${spent0} mana(s) dépensé(s) pour une valeur de mana de ${mv0} — aucune perte de vie.`, [it.key]); return; }
+        loseLife(s, t, diff);
+        L(s, t, `${pn(s, t)} perd ${diff} point(s) de vie (§0 : ${spent0} mana(s) dépensé(s) pour une valeur de mana de ${mv0}).`, [it.key], 'life');
+      }],
       [/^target (?:player|opponent) loses NW life$/, (m) => { const t = tPlayer(); if (!t) return false; loseLife(s, t, N(m[1], it)); }],
       [/^(?:CARDNAME )?deals? NW damage to (?:any target|target (?:creature|player|opponent|planeswalker|battle)(?: or (?:creature|player|planeswalker|battle))*)$/, (m) => {
         const t = nextT(); if (!t) return false; dealDamage(s, src, ctrl, t, N(m[1], it));
@@ -11144,6 +11156,9 @@
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
         czGen: ev === 'F:ChangesZoneAll' ? (s.fgEvt || 0) : undefined, czValid: ev === 'F:ChangesZoneAll' && t.fg ? t.fg.ValidCards : undefined,
         ctxIds: ctx.ids || undefined, ctxSrcs: ctx.srcs ? ctx.srcs.map((x) => x.id) : undefined,
+        // Sort lancé qui a déclenché cette capacité (« if the amount of mana spent to cast IT was less than
+        // its mana value » — Ancient Cellarspawn) : l'objet de pile est déjà dépilé, on garde son identifiant.
+        castId: ev === 'cast' && ctx.item && ctx.item.cardId ? ctx.item.cardId : undefined,
         // Permanents attachés à la carte déclencheuse au moment du déclenchement (auras, équipements)
         ctxAttached: ctx.card ? [].concat(bfCards(s), ...s.order.map((q) => (s.players[q].zones.graveyard || []).map((id) => s.cards[id]))).filter((a) => a && a.attachedTo === ctx.card.id).map((a) => a.id) : undefined });
       // Une capacité qui exige une cible mais n'en a AUCUNE ne va pas sur la pile (603.3b) :

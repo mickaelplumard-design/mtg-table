@@ -13327,5 +13327,33 @@ t('Wedding Ring : jeton copie chez l’adversaire, puis pioche et gain de PV en 
   return true;
 });
 
+// 745. Ancient Cellarspawn : « if the amount of mana spent to cast it was less than its mana value, target
+// opponent loses life equal to the difference » — « it » = le sort lancé : sa valeur de mana imprimée moins le
+// mana RÉELLEMENT prélevé (la remise de coût de la carte elle-même rend le cas concret).
+t('Ancient Cellarspawn : perte de vie = valeur de mana − mana dépensé, et rien à plein tarif', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Ancient Cellarspawn'), 'battlefield');
+  // 1) Spellskite {2} (artefact créature HORREUR) lancé pour 1 mana grâce à la remise : B perd 1 PV
+  const sk = H.add(s, 'A', k('Spellskite'), 'hand');
+  const isl = H.add(s, 'A', k('Island'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: isl });
+  if (!MT.Rules.action(s, 'A', { type: 'cast', id: sk })) return 'Spellskite ne se lance pas avec 1 mana (remise de coût absente ?)';
+  const it1 = (s.stack || []).find((x) => x.trig && /less than its mana value/i.test(String(x.text || '')));
+  if (!it1) return 'aucun déclencheur « mana dépensé < valeur de mana » après le lancement';
+  if (!it1.needT) return 'le déclencheur ne demande pas de cible (adversaire)';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it1.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 19) return 'B a ' + s.players.B.life + ' PV (19 attendu : valeur 2 − 1 mana dépensé)';
+  // 2) contre-épreuve : Grizzly Bears {1}{G} payé plein tarif → aucune perte de vie
+  const gb = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const f1 = H.add(s, 'A', k('Forest'), 'battlefield'), f2 = H.add(s, 'A', k('Forest'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: f1 }); H.act(s, 'A', { type: 'tapMana', id: f2 });
+  MT.Rules.action(s, 'A', { type: 'cast', id: gb });
+  const it2 = (s.stack || []).find((x) => x.trig && /less than its mana value/i.test(String(x.text || '')));
+  if (it2) { MT.Rules.action(s, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ pid: 'B' }] }); H.resolve(s); }
+  if (s.players.B.life !== 19) return 'B a ' + s.players.B.life + ' PV : perte de vie alors que le mana complet a été payé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
