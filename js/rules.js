@@ -4476,7 +4476,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'AtEOT'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
@@ -4886,6 +4886,9 @@
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
       const extra = FG_API[api]; if (!extra) return 'api ' + api;
+      // Dig.SkipReorder : n'a de sens que quand le reste part au cimetière ou en exil (pas de réordonnancement
+      // possible). Pour une bibliothèque, l'ordre compte : Expressive Iteration garde donc la lecture du texte.
+      if (api === 'Dig' && p.SkipReorder && !/^(Graveyard|Exile)$/.test(p.DestinationZone2 || '')) return 'param Dig.SkipReorder';
       if (p.Activation && !/^(Threshold|Metalcraft|Hellbent)$/.test(p.Activation)) return 'activation ' + p.Activation;
       // ReplacementEffects n'est honoré que si la règle est reconnue (sinon on laisse le chemin texte faire le travail)
       if (p.ReplacementEffects && !fgRepl(sc, fgParams(sc.svar[p.ReplacementEffects] || ''), true)) return 'param ' + api + '.ReplacementEffects';
@@ -5999,7 +6002,14 @@
           return;
         }
         case 'Dig': { // « Look at the top N cards… put up to M [filtre] into your hand… the rest on the bottom / into your graveyard »
-          for (const q of players('You').slice(0, 1)) {
+          // Bibliothèque d'un AUTRE joueur (« look at the top four cards of target opponent's library », Gonti ;
+          // « that player's library », Thief of Sanity) : la cible (ValidTgts) ou la définition Forge
+          // (Defined$ TriggeredTarget) nomme le propriétaire, mais c'est le contrôleur qui regarde et choisit.
+          let libPid = ctrl;
+          { const pids = (it.targets || []).map((t) => t && t.pid).filter((x) => x && s.players[x]);
+            if (pids.length) libPid = pids[0];
+            else if (p.Defined) { try { const o = defd(p.Defined).find((x) => x.pid && s.players[x.pid]); if (o) libPid = o.pid; } catch (e) { /* Defined non résolu : bibliothèque du contrôleur */ } } }
+          for (const q of [libPid].filter((x) => x && s.players[x])) {
             const n = amt('DigNum'); const top = s.players[q].zones.library.slice(0, n); if (!top.length) break;
             const m = p.ChangeNum === 'All' ? top.length : p.ChangeNum ? amt('ChangeNum') : 1;
             const rest = p.DestinationZone2 === 'Graveyard' ? 'gy' : p.DestinationZone2 === 'Hand' ? 'hand' : p.DestinationZone2 === 'Exile' ? 'ex' : p.LibraryPosition2 === '0' ? null : 'bottom';
@@ -6008,7 +6018,7 @@
             const libBot = p.DestinationZone === 'Library' && p.LibraryPosition === '-1';
             // « Regarde la carte du dessus : si c'est un terrain, tu peux la mettre sur le champ de bataille engagée »
             // (Explorer's Scope, Fecund Greenshell) : une seule carte, déplacement facultatif, le reste du script attend la réponse.
-            if (n === 1 && m === 1 && !libTop && !libBot && p.Optional === 'True' && p.DestinationZone === 'Battlefield') {
+            if (n === 1 && m === 1 && !libTop && !libBot && p.Optional === 'True' && p.DestinationZone === 'Battlefield' && q === ctrl) {
               const id0 = top[0]; const c0 = s.cards[id0];
               const ok0 = fgValid(s, me, p.ChangeValid || 'Card', { card: c0 });
               L(s, q, `🔎 ${pn(s, q)} regarde la carte du dessus de sa bibliothèque.`, [], 'sys');
@@ -6029,12 +6039,12 @@
               { // journal : nommer le joueur et accorder le singulier (« exile la carte du dessus »)
                 const verb = p.DestinationZone === 'Exile' ? 'exile' : libTop || libBot ? 'regarde et remet' : 'révèle';
                 const quoi = `${top.length > 1 ? 'les ' + top.length + ' cartes' : 'la carte'} du dessus`;
-                L(s, q, `${pn(s, q)} ${verb} ${quoi}${got.length && !libTop && !libBot && p.DestinationZone !== 'Exile' ? ' et prend ' + keys.map((_, k) => '§' + k).join(', ') : libTop ? ' (elles restent dessus, dans le même ordre)' : libBot ? ' (au-dessous, dans le même ordre)' : p.DestinationZone === 'Exile' ? '' : ' (aucune carte prise)'}.`, libTop || libBot ? [] : keys);
+                L(s, ctrl, `${pn(s, ctrl)} ${verb} ${quoi}${q !== ctrl ? ' de la bibliothèque de ' + pn(s, q) : ''}${got.length && !libTop && !libBot && p.DestinationZone !== 'Exile' ? ' et prend ' + keys.map((_, k) => '§' + k).join(', ') : libTop ? ' (elles restent dessus, dans le même ordre)' : libBot ? ' (au-dessous, dans le même ordre)' : p.DestinationZone === 'Exile' ? '' : ' (aucune carte prise)'}.`, libTop || libBot ? [] : keys);
               }
-              digRest(s, q, top, rest); continue;
+              digRest(s, ctrl, top, rest, q); continue;
             }
             const wait = !!p.RememberChanged || (!!p.SubAbility && (libTop || libBot)); // la suite de la chaîne (Play, Attach…) attend le choix : cartes prises retenues (The Key to the Vault, Armored Skyhunter ; Thassa's Oracle : « if X is greater…, you win » après la remise sur le dessus)
-            startDig(s, q, top, { what: 'card', n: m, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, fg: p.ChangeValid || null, fgSrc: { id: me.id, ctrl }, mem: wait ? me.id : null, fgThen: wait ? { it, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null }, it);
+            startDig(s, ctrl, top, { what: 'card', n: m, dest: libTop ? 'top' : libBot ? 'bottom' : p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : 'hand', lib: libTop || libBot, reveal: p.Reveal === 'True', rest, fg: p.ChangeValid || null, fd: p.ExileFaceDown === 'True', libPid: q, fgSrc: { id: me.id, ctrl }, mem: wait ? me.id : null, fgThen: wait && p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (wait) return;
           }
           break;
@@ -10363,17 +10373,19 @@
     const p = s.players[pid];
     const spec = cardSpec(o.what);
     p.searching = true; p.peek = top.slice();
-    p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: true, top: top.slice(), rest: o.rest || null, atkPid: o.atkPid || null }, spec);
+    p.search = Object.assign({ n: o.n || 1, name: null, dests: [o.dest], picked: 0, reveal: true, key: it.key, toTop: [], optional: true, top: top.slice(), rest: o.rest || null, atkPid: o.atkPid || null, libPid: o.libPid || null, fd: !!o.fd }, spec);
     if (o.fg) Object.assign(p.search, { fg: o.fg, fgSrc: o.fgSrc }); // filtre Forge (« Creature.YouCtrl »)
     if (o.mem || o.fgThen) Object.assign(p.search, { mem: o.mem || null, fgThen: o.fgThen || null });
     const DFR = { ex: 'en exil', hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', hide: 'exilée face cachée (Dissimulation)', top: 'sur le dessus, dans l’ordre (la 1re choisie au-dessus)', bottom: 'au-dessous de la bibliothèque' };
     if (o.dest === 'top' && !o.reveal) p.search.reveal = false;
     p.search.label = `${p.search.n > 1 ? 'jusqu’à ' + p.search.n + ' cartes' : 'une carte'}${spec.filter ? ' « ' + FILTER_FR(spec.filter) + ' »' : ''} parmi les ${top.length} du dessus → ${DFR[o.dest]}`;
     const any = top.some((id) => matchSearch(s, s.cards[id], p.search));
-    L(s, pid, `🔎 ${pn(s, pid)} regarde les ${top.length} cartes du dessus de sa bibliothèque : ${p.search.label}${any ? '' : ' (aucune carte valide)'}.`, [], 'sys');
+    L(s, pid, `🔎 ${pn(s, pid)} regarde les ${top.length} cartes du dessus ${o.libPid && o.libPid !== pid ? 'de la bibliothèque de ' + pn(s, o.libPid) : 'de sa bibliothèque'} : ${p.search.label}${any ? '' : ' (aucune carte valide)'}.`, [], 'sys');
   }
-  function digRest(s, pid, top, rest) {
-    const p = s.players[pid];
+  function digRest(s, pid, top, rest, libPid) {
+    const own = libPid && libPid !== pid && s.players[libPid];
+    const p = s.players[own ? libPid : pid];
+    const de = own ? 'de la bibliothèque de ' + pn(s, libPid) : 'de sa bibliothèque';
     const left = top.filter((id) => p.zones.library.includes(id));
     if (!left.length || !rest) return;
     // Les branches qui passent par moveCard doivent laisser la carte DANS la bibliothèque : moveCard retrouve
@@ -10392,7 +10404,7 @@
     if (rest === 'gy') { p.zones.library.unshift(...left); for (const id of left) St().moveCard(s, pid, id, { zone: 'graveyard' }, true); L(s, pid, `${pn(s, pid)} met les ${left.length} autre(s) carte(s) au cimetière.`); return; }
     for (let i = left.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [left[i], left[j]] = [left[j], left[i]]; }
     p.zones.library.push(...left);
-    L(s, pid, `${pn(s, pid)} met les ${left.length} autre(s) carte(s) au-dessous de sa bibliothèque, dans un ordre aléatoire.`);
+    L(s, pid, `${pn(s, pid)} met les ${left.length} autre(s) carte(s) au-dessous ${de}, dans un ordre aléatoire.`);
   }
   // Opposition Agent : « You control your opponents while they're searching their libraries »
   function oaCtrl(s) {
@@ -10407,7 +10419,8 @@
     const p = s.players[pid]; const sp = p.search; const c = s.cards[id];
     if (!sp || !c) return;
     const loc = St().locate(s, id);
-    if (!loc || loc.pid !== pid || loc.zone !== (sp.zone || 'library')) return;
+    const LQ = sp.libPid && s.players[sp.libPid] ? sp.libPid : pid; // bibliothèque d'un autre joueur (Gonti)
+    if (!loc || loc.pid !== LQ || loc.zone !== (sp.zone || 'library')) return;
     if (sp.top && !sp.top.includes(id)) return;
     if (!matchSearch(s, c, sp)) { warn(s, pid, `Cette carte ne correspond pas à la recherche (${sp.label}).`); return; }
     { // Opposition Agent : la carte trouvée est exilée, et son contrôleur peut la jouer
@@ -10430,24 +10443,25 @@
     if (dest === 'fb') { c.mayPlay = { pid, until: 'turn', n: s.turn ? s.turn.n : 0, flashback: true, cost: (s.db[c.key] || {}).cost || '' }; L(s, pid, `§0 gagne flashback jusqu'à la fin du tour (affichée à côté de la main).`, [c.key]); }
     else if (dest === 'cast') { p.search = null; p.searching = false; cast(s, pid, id, { free: true, force: true, byEffect: true }); return; }
     else if (dest === 'top' && sp.zone === 'hand') { St().moveCard(s, pid, id, { zone: 'library' }, true); L(s, pid, `${pn(s, pid)} met une carte de sa main sur le dessus de sa bibliothèque.`); }
-    else if (dest === 'top') { p.zones.library.splice(loc.i, 1); sp.toTop.push(id); }
+    else if (dest === 'top') { s.players[LQ].zones.library.splice(loc.i, 1); sp.toTop.push(id); }
     else if (dest === 'bottom') { St().moveCard(s, pid, id, { zone: 'library', pos: 'bottom' }, true); L(s, pid, `${pn(s, pid)} met ${sp.zone === 'hand' ? 'une carte de sa main' : 'une carte'} au-dessous de sa bibliothèque.`); }
     else if (dest === 'bf' || dest === 'bft') { St().moveCard(s, pid, id, { zone: 'battlefield', pid }, true); if (sp.attachTo && s.cards[sp.attachTo] && zoneOf(s, sp.attachTo) === 'battlefield') { c.attachedTo = sp.attachTo; L(s, pid, `§0 arrive attaché(e) à §1.`, [c.key, s.cards[sp.attachTo].key]); } if (dest === 'bft') c.tapped = !(sp.untap4 && p.zones.battlefield.filter((x) => s.cards[x] && isType(s.db, s.cards[x], 'Land')).length >= 4); L(s, pid, `${pn(s, pid)} met §0 sur le champ de bataille${c.tapped ? ' engagé(e)' : ''}.`, [c.key]); if (sp.atkPid && s.combat && s.players[sp.atkPid]) { s.combat.attackers = s.combat.attackers || {}; s.combat.attackers[id] = sp.atkPid; if (isCreature(s.db, c)) L(s, pid, `§0 arrive engagé(e) et **attaquant ${pn(s, sp.atkPid)}**.`, [c.key]); } }
     else if (dest === 'hide') { St().moveCard(s, pid, id, { zone: 'exile' }, true); c.faceDown = true; const hs = sp.hideSrc && s.cards[sp.hideSrc]; if (hs) hs.hideId = id; if (sp.permSelf) { c.mayPlay = Object.assign({}, c.mayPlay || {}, { pid, until: 'forever', n: 0, selfType: sp.permSelf }); L(s, pid, `§0 reste exilée : tu peux la lancer si c'est un sort de ${sp.permSelf === 'Creature' ? 'créature' : sp.permSelf}.`, [c.key], 'sys'); } L(s, pid, `${pn(s, pid)} exile une carte face cachée (Dissimulation).`); }
     else if (dest === 'mark') { /* reste dans la bibliothèque, retenue (sp.mem) */ }
     else if (dest === 'hand') { St().moveCard(s, pid, id, { zone: 'hand' }, true); if (!sp.reveal) L(s, pid, `${pn(s, pid)} prend une carte dans sa bibliothèque.`); else L(s, pid, `${pn(s, pid)} met §0 dans sa main.`, [c.key]); }
-    else St().moveCard(s, pid, id, { zone: dest === 'gy' ? 'graveyard' : 'exile' });
+    else { const toZ = dest === 'gy' ? 'graveyard' : 'exile'; St().moveCard(s, pid, id, { zone: toZ }); L(s, pid, toZ === 'exile' ? `${pn(s, pid)} exile §0${sp.fd ? ' face cachée' : ''}${LQ !== pid ? ' (bibliothèque de ' + pn(s, LQ) + ')' : ''}.` : `${pn(s, pid)} met §0 au cimetière.`, [c.key]); }
     if (sp.mem && s.cards[sp.mem]) s.cards[sp.mem].fgMem = (s.cards[sp.mem].fgMem || []).concat(id);
     if (sp.picked >= (sp.n || 1)) finishSearch(s, pid); // n absent = une seule carte : sinon la fenêtre reste ouverte
   }
   function finishSearch(s, pid) {
     const p = s.players[pid]; const sp = p.search; if (!sp) return;
+    const LQ = sp.libPid && s.players[sp.libPid] ? sp.libPid : pid; // bibliothèque fouillée (celle d'un autre joueur : Gonti)
     p.search = null; p.searching = false; p.peek = [];
     if (sp.top) {
-      const kt = sp.toTop.filter((id) => s.cards[id]); for (const id of kt.slice().reverse()) p.zones.library.unshift(id); // remis dessus dans l'ordre choisi
+      const kt = sp.toTop.filter((id) => s.cards[id]); for (const id of kt.slice().reverse()) s.players[LQ].zones.library.unshift(id); // remis dessus dans l'ordre choisi
       if (kt.length) L(s, pid, `${pn(s, pid)} remet ${kt.length} carte(s) sur sa bibliothèque dans l’ordre choisi.`);
       else if (!sp.picked) L(s, pid, `${pn(s, pid)} ne prend rien.`, [], 'sys');
-      digRest(s, pid, sp.top.filter((id) => !kt.includes(id)), sp.rest); // les cartes remises sur le dessus ne repartent pas au-dessous
+      digRest(s, pid, sp.top.filter((id) => !kt.includes(id)), sp.rest, LQ); // les cartes remises sur le dessus ne repartent pas au-dessous
       if (sp.then) applyEffects(s, sp.then.it, sp.then.text, s.cards[sp.then.srcId] || null);
       if (sp.fgThen && sp.fgThen.ref) { const me = s.cards[sp.fgThen.srcId || sp.mem]; const fe = fgEntry(s, sp.fgThen.it); if (me && fe) forgeRun(s, sp.fgThen.it, fe.sc, sp.fgThen.ref, { me, src: me, lki: sp.fgThen.lki || [], ti: sp.fgThen.ti || 0 }); }
       return;
@@ -10455,8 +10469,8 @@
     const fgNext = () => { if (sp.fgThen && sp.fgThen.ref) { const me = s.cards[sp.fgThen.srcId || sp.mem]; const fe = fgEntry(s, sp.fgThen.it); if (me && fe) forgeRun(s, sp.fgThen.it, fe.sc, sp.fgThen.ref, { me, src: me, lki: sp.fgThen.lki || [], ti: sp.fgThen.ti || 0 }); } };
     if (sp.zone === 'graveyard' || sp.zone === 'hand') { if (!sp.picked) L(s, pid, `${pn(s, pid)} ne prend rien dans ${sp.zone === 'hand' ? 'sa main' : 'son cimetière'}.`, [], 'sys'); fgNext(); return; }
     const keep = sp.toTop.filter((id) => s.cards[id]);
-    St().shuffleLib(s, pid);
-    for (const id of keep.reverse()) p.zones.library.unshift(id);
+    St().shuffleLib(s, LQ);
+    for (const id of keep.reverse()) s.players[LQ].zones.library.unshift(id);
     if (keep.length) L(s, pid, `${pn(s, pid)} mélange et met la carte sur le dessus de sa bibliothèque.`);
     else L(s, pid, `${pn(s, pid)} ${sp.picked ? 'mélange sa bibliothèque' : 'ne prend rien et mélange sa bibliothèque'}.`);
     fgNext();

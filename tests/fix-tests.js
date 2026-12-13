@@ -11383,5 +11383,83 @@ t("Mind's Dilation : reconnue par la couverture", () => {
   return gaps.length ? 'encore signalé : ' + JSON.stringify(gaps) : true;
 });
 
+// 650. Gonti, Lord of Luxury : le déclencheur ne cible QUE les adversaires (ValidTgts$ Opponent)
+t('Gonti, Lord of Luxury : cible un adversaire, pas soi-même', () => {
+  const s = H.game(db);
+  H.add(s, 'B', k('Lightning Bolt'), 'library');
+  const g = H.add(s, 'A', k('Gonti, Lord of Luxury'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: g, free: true });
+  H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || !it.needT) return 'le déclencheur ne demande pas de cible';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid).map((x) => x.pid).filter(Boolean);
+  if (cands.includes('A')) return 'A proposé alors qu’il faut un adversaire : ' + JSON.stringify(cands);
+  return cands.includes('B') ? true : 'B absent des cibles : ' + JSON.stringify(cands);
+});
+
+// 651. Gonti : la carte exilée vient de la bibliothèque ADVERSE, et se lance avec n'importe quel mana
+t('Gonti, Lord of Luxury : exile une carte de la bibliothèque adverse et la lance', () => {
+  const s = H.game(db);
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'library');
+  H.add(s, 'B', k('Forest'), 'library');
+  H.add(s, 'B', k('Cultivate'), 'library');
+  H.add(s, 'B', k('Island'), 'library');
+  const libA0 = s.players.A.zones.library.length;
+  const g = H.add(s, 'A', k('Gonti, Lord of Luxury'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: g, free: true });
+  H.act(s, 'A', { type: 'pass' }); H.act(s, 'B', { type: 'pass' });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || !it.needT) return 'déclencheur sans cible';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  const sp = s.players.A.search;
+  if (!sp) return 'aucune fenêtre de fouille pour A (le contrôleur)';
+  if (sp.libPid !== 'B') return 'bibliothèque fouillée = ' + sp.libPid + ' (B attendu)';
+  if (s.players.A.zones.library.length !== libA0) return 'la bibliothèque du contrôleur a bougé';
+  H.act(s, 'A', { type: 'searchPick', id: bolt });
+  if (H.zone(s, bolt) !== 'exile') return 'carte non exilée : ' + H.zone(s, bolt);
+  if (s.players.B.zones.library.length !== 3) return 'reste de bibliothèque B = ' + s.players.B.zones.library.length;
+  if (!s.cards[bolt].mayPlay || s.cards[bolt].mayPlay.pid !== 'A') return 'pas de permission de lancer : ' + JSON.stringify(s.cards[bolt].mayPlay);
+  // mana de n'importe quelle couleur : un unique Marais suffit pour {R}
+  H.lands(s, 'A', k('Swamp'), 1);
+  s.prio = { pid: 'A', passed: [] };
+  const chk = MT.Rules.castCheck(s, 'A', bolt);
+  if (!chk.ok) return 'pas lançable depuis l’exil : ' + chk.why;
+  H.act(s, 'A', { type: 'cast', id: bolt, alt: 'may' });
+  const spi = s.stack[s.stack.length - 1];
+  if (spi) H.act(s, 'A', { type: 'setTargets', sid: spi.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  return s.players.B.life === 17 ? true : 'B à ' + s.players.B.life + ' PV (17 attendu)';
+});
+
+// 652. Thief of Sanity : blessures de combat → fouille la bibliothèque du joueur blessé, le reste au cimetière
+t('Thief of Sanity : exile une carte du joueur blessé, le reste au cimetière', () => {
+  const s = H.game(db);
+  const th = H.add(s, 'A', k('Thief of Sanity'), 'battlefield');
+  const cult = H.add(s, 'B', k('Cultivate'), 'library');
+  H.add(s, 'B', k('Forest'), 'library');
+  H.add(s, 'B', k('Island'), 'library');
+  MT.Rules.dealDamage(s, s.cards[th], 'A', { pid: 'B' }, 2, true);
+  H.resolve(s);
+  const sp = s.players.A.search;
+  if (!sp) return 'aucune fouille ouverte';
+  if (sp.libPid !== 'B') return 'bibliothèque fouillée = ' + sp.libPid;
+  H.act(s, 'A', { type: 'searchPick', id: cult });
+  if (H.zone(s, cult) !== 'exile') return 'carte non exilée : ' + H.zone(s, cult);
+  if (s.players.B.zones.graveyard.length !== 2) return 'cimetière B = ' + s.players.B.zones.graveyard.length + ' (2 attendus)';
+  if (!s.cards[cult].mayPlay || s.cards[cult].mayPlay.pid !== 'A') return 'pas de permission de lancer';
+  return s.players.B.zones.library.length === 0 ? true : 'bibliothèque B = ' + s.players.B.zones.library.length;
+});
+
+// 653. Gonti et Thief of Sanity : plus aucun manque de couverture
+t('Gonti / Thief of Sanity : reconnues par la couverture', () => {
+  for (const nom of ['Gonti, Lord of Luxury', 'Thief of Sanity']) {
+    const cov = MT.Rules.coverage(db, k(nom));
+    const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+    if (gaps.length) return nom + ' encore signalé : ' + JSON.stringify(gaps);
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
