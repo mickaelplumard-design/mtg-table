@@ -309,18 +309,18 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 /* Bulle « son tour » : teintée de la couleur du joueur, lisible même sur un ton sombre */
 #hud .chip.turnchip { color: #fff; font-weight: 700; border-color: color-mix(in srgb, var(--pc) 85%, #fff);
   background: color-mix(in srgb, var(--pc) 55%, #000); }
-/* Bulle « priorité » : anneau de pointillés qui tourne autour de la bulle (elle garde son texte) */
-#hud .chip.prio { position: relative; color: var(--pc); font-weight: 600; border-color: transparent;
-  background: color-mix(in srgb, var(--pc) 16%, transparent); }
-#hud .chip.prio::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px;
-  background: repeating-conic-gradient(from var(--pa, 0deg), var(--pc) 0deg 14deg, transparent 14deg 28deg);
+/* Priorité : anneau de pointillés qui tourne autour du BANDEAU entier du joueur (plus de bulle « priorité »).
+   Le bandeau a overflow:hidden : l'anneau est dessiné à l'intérieur, sur 1,5 px. */
+#hud .hudP { position: relative; }
+#hud .hudP.prio::before { content: ''; position: absolute; inset: 0; border-radius: 6px; padding: 1.5px;
+  background: repeating-conic-gradient(from var(--pa, 0deg), var(--pc) 0deg 10deg, transparent 10deg 20deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  animation: prio-turn 7s linear infinite; pointer-events: none; }
+  animation: prio-turn 7s linear infinite; pointer-events: none; z-index: 3; }
 @property --pa { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 @keyframes prio-turn { to { --pa: 360deg; } }
-@media (prefers-reduced-motion: reduce) { #hud .chip.prio::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #hud .hudP.prio::before { animation: none; opacity: .8; } }
 #hud .hudP.mine { background: color-mix(in srgb, var(--pc) 20%, var(--panelf)); }
 /* Deux joueurs sur un écran : la bulle de l'autre siège est une commande (changer de vue) */
 #hud .hudP.canview { cursor: pointer; }

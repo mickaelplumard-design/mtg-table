@@ -824,7 +824,7 @@
       const isAdmin = /\(admin\)/i.test(String(LS.get('mt.name', '')));
       const back = (last && last.code === r.code) || hostedByMe;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
-        <span class="muted">· ${inGame ? plTxtGame(r) : plTxt(r.players || [], r.host, colsOf(r))}${r.specs ? ' · 👁 ' + (+r.specs) : ''}</span></span>
+        <span class="muted">· ${inGame ? plTxtGame(r) : plTxt(r.players || [], r.host, colsOf(r))}</span></span>
         ${inGame
           // Une partie en cours ne s'ouvre qu'à ses joueurs (ou à son hôte) : on ne rejoint pas la table
           // de quelqu'un d'autre par erreur, on la regarde (👁).
@@ -1717,7 +1717,9 @@
     }
   }
   $('#deckSearch').oninput = () => renderDeckList();
-  $('#deckWho').onchange = () => { LS.set('mt.deckWho', $('#deckWho').value); renderDeckList(); };
+  // Après un changement de filtre on rend le focus à la page : sinon le <select> le gardait et les
+  // flèches ← → faisaient défiler les filtres (Mes decks → Tous les decks → Deck de Ali…).
+  $('#deckWho').onchange = (e) => { LS.set('mt.deckWho', $('#deckWho').value); renderDeckList(); const t = e.target; if (t && t.blur) t.blur(); };
   // Deck de la communauté en version abrégée : on charge toutes ses cartes avant de s'en servir
   async function fullDeck(d) {
     if (!d || !d.stub) return d;
@@ -2757,7 +2759,7 @@
     }).join('') : '';
     const spec = net && net.spectator;
     const handInfo = `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
-    return `<span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${(p.ring || 0) > 0 ? `<span class="chip ringchip" data-ring="${pid}" title="L’Anneau te tente — niveau ${p.ring} sur 4 (clic : voir l’emblème)">💍<b>${p.ring}</b>/4</span>` : ''}${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}${active ? '<span class="chip turnchip" title="C’est à son tour de jouer">son tour</span>' : ''}${V.prio && V.prio.pid === pid ? '<span class="chip prio" title="Il a la priorité : il peut répondre au sort ou à la capacité en cours">priorité</span>' : ''}
+    return `<span class="pname ${targeting ? 'targetable' : ''} ${targeting && targeting.list.some((x) => x.pid === pid) ? 'sel' : ''}" data-tp="${pid}" title="${targeting ? 'Cliquer pour cibler ce joueur' : ''}">${esc(p.name)}</span>${(p.ring || 0) > 0 ? `<span class="chip ringchip" data-ring="${pid}" title="L’Anneau te tente — niveau ${p.ring} sur 4 (clic : voir l’emblème)">💍<b>${p.ring}</b>/4</span>` : ''}${p.online ? '' : '<span class="chip">déconnecté</span>'}${p.lost ? '<span class="chip" style="color:var(--danger)">a perdu</span>' : ''}${active ? '<span class="chip turnchip" title="C’est à son tour de jouer">son tour</span>' : ''}
         <span class="life" title="Points de vie (modifier : le ＋ de la bulle)"><b>${p.life}</b></span>
         <span class="hwrap">${playerCtrsHTML(p, pid)}
         ${handInfo}<span class="chip" data-libn="${pid}" title="Bibliothèque${pid === PID ? ' — appui long : liste de mon deck' : ''}">📚 ${z.library.length}</span>${cmd}
@@ -2782,7 +2784,7 @@
     // « Deuz joueurs sur un écran » : la bulle d'un siège joué ici devient une commande de changement de vue
     const loc = soloOn() ? net.localPids() : [];
     const viewable = (pid) => loc.includes(pid) && pid !== PID;
-    hud.innerHTML = list.map((pid) => `<div class="hudP ${pid === main ? 'mine' : ''}${V.turn && V.turn.pid === pid ? ' act' : ''}${viewable(pid) ? ' canview' : ''}" data-hud="${pid}" style="--pc:${V.players[pid].color}">${headHTML(pid, pid === main)}</div>`).join('');
+    hud.innerHTML = list.map((pid) => `<div class="hudP ${pid === main ? 'mine' : ''}${V.turn && V.turn.pid === pid ? ' act' : ''}${V.prio && V.prio.pid === pid && !V.winner ? ' prio' : ''}${viewable(pid) ? ' canview' : ''}" data-hud="${pid}" style="--pc:${V.players[pid].color}">${headHTML(pid, pid === main)}</div>`).join('');
     Object.keys(keep).forEach((pid) => { const w = hud.querySelector(`.hudP[data-hud="${pid}"] .hwrap`); if (w) w.scrollLeft = keep[pid]; });
     // Posé en direct (la délégation rate parfois l'appui sur iPhone) : un clic sur la bulle montre la vue
     // de ce siège, sauf s'il tombe sur une commande de la bulle.
@@ -2868,6 +2870,7 @@
     if (spec && !(V.players[specSeat] && V.players[specSeat].deck)) specSeat = order.find((q) => V.players[q].deck) || null;
     const seat = spec ? specSeat : PID;
     const i = order.indexOf(seat);
+    if (spec && specSortOn) specSortView(); // tri visuel des plateaux (spectateur)
     const others = (i >= 0 ? order.slice(i + 1).concat(order.slice(0, i)) : order).filter((pid) => V.players[pid].deck || V.players[pid].zones.battlefield.length);
     const opp = $('#opponents');
     opp.className = others.length > 1 ? 'many' : '';
@@ -2876,7 +2879,7 @@
     $('#myBoard').innerHTML = m ? boardHTML(PID, true) : spec && seat ? boardHTML(seat, false) : '';
     if (spec && seat) {
       const sp = V.players[seat];
-      $('#handBar').innerHTML = `<div class="tools specview"><button class="small" data-top="specSwap" title="Mettre un autre joueur en bas">🔄 Changer de vue</button><span class="muted">Main de ${esc(sp.name)}</span></div><div id="handCards">${sp.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}</div>`;
+      $('#handBar').innerHTML = `<div class="tools specview"><button class="small${specSortOn ? ' primary' : ''}" data-top="specSort" title="Ranger les plateaux de tous les joueurs (visuel du spectateur seulement : rien ne bouge chez les joueurs)">${specSortOn ? '🧹 Boards triés' : '🧹 Trier les boards'}</button><button class="small" data-top="specSwap" title="Mettre un autre joueur en bas">🔄 Changer de vue</button><span class="muted">Main de ${esc(sp.name)}</span></div><div id="handCards">${sp.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}</div>`;
     }
     $('#handBar').dataset.zone = 'hand'; $('#handBar').dataset.pid = PID;
     if (!spec) $('#handBar').innerHTML = m ? `<div class="tools">
@@ -2996,7 +2999,11 @@
       for (let i = lastRevIdx; i < V.log.length; i++) {
         const l = V.log[i]; if (!l || !l.refs || !l.refs.length) continue;
         if (l.pid === PID) continue;
-        if (l.kind === 'reveal' || /révél/i.test(l.msg || '')) rev.push(...l.refs);
+        // Un déclencheur dont le texte dit « … reveal it, put it into your hand » était traduit avec
+        // « révèle » : son message contenait « révél » et la carte SOURCE (Mystique forgepierre) partait
+        // dans la fenêtre « carte révélée » avec la carte réellement révélée. Un texte cité entre « » n'est
+        // pas une révélation : seules les lignes de kind « reveal » (ou sans citation) comptent.
+        if (l.kind === 'reveal' || (/révél/i.test(l.msg || '') && !/«/.test(l.msg || ''))) rev.push(...l.refs);
       }
       lastRevIdx = V.log.length;
       if (rev.length) {
@@ -4074,6 +4081,43 @@
     const vi = zoomCopyEl.querySelector('img');
     if (vi && !vi.complete) vi.addEventListener('load', () => { if (!zoomCopyEl.hidden) placeZoomCopy(); }, { once: true });
   }
+  let specSortOn = false; // spectateur : plateaux rangés à l'écran (aucune action envoyée aux joueurs)
+  // Tri visuel des plateaux pour le spectateur : créatures, autres permanents, terrains ; équipements
+  // laissés dans le coin haut-droit de leur hôte. Ne modifie que la vue locale.
+  function specSortView() {
+    if (!specSortOn || !V || V.phase !== 'game' || !V.players) return;
+    const catOf = (id) => {
+      const c = V.cards[id]; const d = c && DB[c.key];
+      const ty = c && c.faceDown ? 'Creature' : String((d && d.type) || '');
+      return /\bCreature\b/.test(ty) ? 0 : /\bLand\b/.test(ty) ? 2 : 1;
+    };
+    const nameOf = (id) => { const c = V.cards[id]; const d = c && DB[c.key]; return String((d && (d.nameFr || d.name)) || ''); };
+    const CW = 0.062, CH = 0.27, YS = [0.02, 0.35, 0.68];
+    for (const pid of V.order || []) {
+      const p = V.players[pid]; if (!p || !p.zones || !p.zones.battlefield.length) continue;
+      const ids = p.zones.battlefield.slice();
+      const isAtt = (id) => { const c = V.cards[id]; return !!(c && c.attachedTo && ids.includes(c.attachedTo)); };
+      const free = ids.filter((id) => !isAtt(id)).sort((a, b) => catOf(a) - catOf(b) || nameOf(a).localeCompare(nameOf(b)));
+      const rows = [[], [], []];
+      for (const id of free) rows[catOf(id)].push(id);
+      rows.forEach((list, r) => {
+        const n = list.length; if (!n) return;
+        const step = n > 1 ? Math.min(CW * 1.1, (0.97 - CW) / (n - 1)) : 0;
+        const start = Math.max(0.01, (1 - ((n - 1) * step + CW)) / 2);
+        list.forEach((id, i) => { const c = V.cards[id]; if (c) { c.x = Math.min(0.94, start + i * step); c.y = YS[r]; } });
+      });
+      const kk = {};
+      for (const id of ids) {
+        if (!isAtt(id)) continue;
+        const c = V.cards[id], h = V.cards[c.attachedTo]; if (!h) continue;
+        const k = (kk[c.attachedTo] = (kk[c.attachedTo] || 0) + 1);
+        c.x = Math.min(0.94, (h.x || 0) + 0.016 * k);
+        c.y = Math.max(0.005, (h.y || 0) - 0.05 * k);
+        c.attZ = k; h.hasAtt = true;
+      }
+      void CH;
+    }
+  }
   let zoomT = null, zoomFor = null;
   function zoomImg(card) {
     const c = card && V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key);
@@ -4802,6 +4846,13 @@
     else if (zone === 'graveyard' || zone === 'exile' || zone === 'command') openModal({ type: 'zone', pid, zone });
   }
   document.addEventListener('dblclick', (e) => {
+    // Double clic sur une carte ouverte depuis la zone de commandement (ou la main) : on la lance.
+    // Le premier clic ouvre la fenêtre de la zone ; la carte est alors dans la fenêtre et non plus
+    // dans la pile, donc l'ancien sélecteur ne la voyait plus.
+    const mz = e.target.closest('#modal .card[data-id]');
+    if (mz && modal && modal.type === 'zone' && (modal.zone === 'command' || modal.zone === 'hand') && !bottomLeft && !myChoice()) {
+      e.preventDefault(); tryCast(mz.dataset.id); return;
+    }
     const ae = e.target.closest('.alt-zone .card[data-id]');
     if (ae) { if (!bottomLeft && !myChoice()) playAlt(ae.dataset.id); return; }
     const el = e.target.closest('#handCards .card[data-id], .pile[data-zone="library"] .card[data-id], .pile[data-zone="command"] .card[data-id]');
@@ -4878,6 +4929,11 @@
     if (!top) return;
     switch (top) {
       case 'specSwap': { const ps = V.order.filter((q) => V.players[q].deck); specSeat = ps[(ps.indexOf(specSeat) + 1) % ps.length]; renderGame(); break; }
+      case 'specSort': {
+        // Spectateur : tri purement visuel. On réordonne la vue reçue (positions x/y), la partie des
+        // joueurs n'est pas touchée : rien n'est envoyé, la prochaine image du plateau revient seule.
+        specSortOn = !specSortOn; renderGame(); break;
+      }
       case 'next': if (confirm('Terminer le tour tout de suite ?')) act({ type: 'forceEnd' }); break;
       case 'pass': primaryAction(); break;
       case 'skipTurn': act({ type: 'skipTurn' }); break;

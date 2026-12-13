@@ -142,6 +142,23 @@
 
   function cardName(s, c) { const d = s.db[c.key]; return d ? (d.nameFr || d.name) : '?'; }
 
+  // Position d'un équipement / aura attaché : cascade dans le coin HAUT-DROITE de l'hôte.
+  // La place manquait au-dessus quand l'hôte est dans la rangée du haut : tous les équipements
+  // retombaient sur y = 0,01 et se superposaient (on n'en voyait plus qu'un). Le débordement
+  // vertical est alors reporté à l'horizontale, pour que chacun garde une tranche visible.
+  function attSpot(h, k, step, maxDx, attDx) {
+    const need = step * k;
+    const room = Math.max(0, (h.y || 0) - 0.005);
+    const dy = Math.min(need, room);
+    const spill = need - dy;
+    const want = attDx * k + spill * 0.6;
+    const dx = Math.min(Math.max(0.02, maxDx), want);
+    // Décalage resté « dans la largeur » faute de place : on le reporte un peu vers le bas pour que
+    // le 3e, le 4e… équipement ne retombe pas exactement sur le précédent.
+    const extra = Math.max(0, want - dx);
+    return { x: Math.max(0.005, Math.min(0.94, (h.x || 0) + dx)), y: Math.max(0.005, (h.y || 0) - dy + Math.min(0.08, extra * 0.35)) };
+  }
+
   // Équipements / auras attachés : disposés en cascade à côté de leur hôte.
   // Sans ça, deux équipements sur la même créature atterrissent au même endroit et on n'en voit qu'un.
   function fanAttached(s, host) {
@@ -169,8 +186,8 @@
       k++;
       // empilés dans le coin HAUT DROITE de l'hôte : l'hôte reste au premier plan, le 2e
       // équipement au 2e plan, le 3e au 3e plan (attZ sert de z-index au rendu)
-      o.x = Math.max(0.01, Math.min(0.92, (host.x || 0) + Math.min(0.014 * k, maxDx)));
-      o.y = Math.max(0.01, Math.min(0.92, (host.y || 0) - STEP * k));
+      const sp0 = attSpot(host, k, STEP, maxDx, 0.014);
+      o.x = sp0.x; o.y = sp0.y;
       o.attZ = k; host.hasAtt = true;
     }
     return k;
@@ -256,6 +273,7 @@
     if (to.zone === 'library') {
       if (to.pos === 'bottom') arr.push(id); else if (typeof to.pos === 'number') arr.splice(to.pos, 0, id); else arr.unshift(id);
     } else arr.push(id);
+    if (to.zone === 'battlefield' && to.x == null) autoArrange(s, dest);
     if (quiet) { fireMove(); return; }
     const nowPublic = PUBLIC[to.zone] && !(to.zone === 'battlefield' && c.faceDown);
     const who = pn(s, actor);
@@ -444,11 +462,20 @@
       // un équipement ne doit jamais empiéter sur la créature suivante.
       const rightX = free.map((o) => o.x).filter((x) => x > h.x + 0.001).sort((a, b) => a - b)[0];
       const maxDx = rightX != null ? Math.max(0, rightX - h.x - cw - 0.004) : 0.06;
-      c.x = Math.max(0.01, h.x + Math.min(ATT_DX * k, maxDx));
-      c.y = Math.max(0.01, h.y - STEP * k);
+      const sp1 = attSpot(h, k, STEP, maxDx, ATT_DX);
+      c.x = sp1.x; c.y = sp1.y;
       c.attZ = k; h.hasAtt = true;
     }
-    log(s, pid, `${pn(s, pid)} range son champ de bataille.`, [], 'sys');
+    if (!(opts && opts.silent)) log(s, pid, `${pn(s, pid)} range son champ de bataille.`, [], 'sys');
+  }
+
+  // Une carte qui arrive sur le champ de bataille se range COMME SI on avait trié le plateau (même
+  // ordre, mêmes rangées) : elle ne se pose plus « à côté » du tri, et deux cartes ne se superposent pas.
+  // Seulement si le plateau a déjà été trié une fois (rowY) et si la carte n'a pas été posée à la main.
+  function autoArrange(s, pid) {
+    const p = s.players[pid];
+    if (!p || !p.rowY || !p.zones || !p.zones.battlefield.length) return;
+    arrange(s, pid, p.cardW || 0.07, p.cardH || 0.3, Object.assign({ silent: true }, p.arrangeOpts || {}));
   }
 
   function dieRoll(s, pid) {
@@ -646,7 +673,11 @@
         if (s.phase !== 'game') for (const q of s.order) s.players[q].life = effLife(s);
       } break;
       case 'dieRoll': if (s.phase === 'game') dieRoll(s, pid); break;
-      case 'arrange': arrange(s, pid, +a.cw || 0.07, +a.ch || 0.3, { rows: +a.rows || 3, touch: !!a.touch }); break;
+      case 'arrange': {
+        const o = { rows: +a.rows || 3, touch: !!a.touch };
+        s.players[pid].arrangeOpts = o;                     // mémorisé : une carte posée ensuite suit le même tri
+        arrange(s, pid, +a.cw || 0.07, +a.ch || 0.3, o);
+      } break;
       case 'handOrder': { const h = s.players[pid] && s.players[pid].zones.hand; const i = h ? h.indexOf(a.id) : -1; if (i < 0) break; h.splice(i, 1); h.splice(Math.max(0, Math.min(h.length, +a.pos || 0)), 0, a.id); break; }
       case 'tokenArt': { const d = s.db[a.key]; if (d && /^tok:/.test(a.key) && !d.img && /^https:\/\/[\w.-]*scryfall\.io\//.test(a.img || '')) { d.img = a.img; s.dbRev++; } break; }
       case 'chooseFirst': if (s.phase === 'game') chooseFirst(s, pid, !!a.go); break;
@@ -788,6 +819,7 @@
           const tc = s.cards[id];
           if (a.x != null && i === 0) { tc.x = a.x; tc.y = a.y; } else autoPlace(s, pid, tc);
           p.zones.battlefield.push(id);
+          if (a.x == null) autoArrange(s, pid);
           if (MT.Rules) MT.Rules.onMove(s, tc, null, 'battlefield');
         }
         log(s, pid, `${who} crée ${n > 1 ? n + ' jetons' : 'un jeton'} §0.`, [d.key]);
