@@ -233,6 +233,11 @@
       else if (/^whenever (a|each) player draws (a|one or more) cards?/.test(cond)) evs.push('anydraw');
       else if (/^whenever you draw (a|one or more) cards?/.test(cond)) evs.push('youdraw');
       if (/^whenever you gain life/.test(cond)) evs.push('gainlife');
+      // Wedding Ring : « Whenever an opponent who controls an artifact named CARDNAME draws a card / gains life
+      // during their turn, … » — le joueur qui pioche/gagne doit contrôler un artefact du nom de la source.
+      if ((w = cond.match(/^whenever an opponent who controls an artifact named .+? (draws a card|gains life) during their turn$/i))) {
+        evs.push(w[1] === 'draws a card' ? 'oppdraw' : 'oppgainlife'); f.namedArt = true; f.theirTurn = true;
+      }
       if (/^whenever an opponent discards a card/.test(cond)) evs.push('oppdiscard');
       // « Whenever a creature you control leaves the battlefield, if it had counters on it, put those counters on CARDNAME » (The Ozolith)
       if (/^whenever a creature you control leaves the battlefield, if it had counters on it, put those counters on cardname/i.test(cond)) { evs.push('leavesBf'); f.ozolith = true; }
@@ -356,7 +361,8 @@
         }
         if (x === 'YouCtrl') return c.ctrl === src.ctrl || (zoneOf(s, c.id) !== 'battlefield' && c.owner === src.ctrl); // hors du champ, « tu contrôles » = tu possèdes
         if (x === 'faceDown' || x === 'faceUp') return !!c.faceDown === (x === 'faceDown');
-        if (x === 'wasCast' || x === 'wasCastByYou') return (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && (x === 'wasCast' || it.ctrl === src.ctrl));
+        // wasCast : sur la pile, l'objet du sort ; une fois résolu, `castFrom` garde la provenance (ETB « if it was cast »)
+        if (x === 'wasCast' || x === 'wasCastByYou') return (!!c.castFrom && (x === 'wasCast' || c.ctrl === src.ctrl)) || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && (x === 'wasCast' || it.ctrl === src.ctrl));
         if ((m = x.match(/^wasCastFrom(Hand|Exile|Graveyard)$/))) return c.castFrom === m[1].toLowerCase() || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === m[1].toLowerCase()); // « Card.wasCastFromExile » (Passionate Archaeologist)
         if (x === 'wasCastFromYourHandByYou') return !!c.castHand || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === 'hand' && it.ctrl === ((src && src.ctrl) || it.ctrl)); // Chainer, Dirgur Focusmage
         if (x === 'wasCastFromYourHand') return !!c.castHand || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && it.from === 'hand'); // Sunbird's Invocation : « Whenever you cast a spell from your hand »
@@ -4327,7 +4333,7 @@
     n = fgApplyN(n, fgRepls(s, 'life').filter(([o, p]) => !p.ValidPlayer || p.ValidPlayer === 'Player' || (p.ValidPlayer === 'You') === (pid === o.ctrl)));
     if (n <= 0) { L(s, pid, `${pn(s, pid)} ne gagne pas de points de vie (effet de remplacement).`, []); return 0; }
     s.players[pid].life += n; pstAdd(s, pid, 'gained', n); s.players[pid].lifeSeen = (s.players[pid].lifeSeen != null ? s.players[pid].lifeSeen : s.players[pid].life - n) + n;
-    fire(s, 'gainlife', { pid, dmg: n }); fire(s, 'F:LifeGained', { pid, dmg: n });
+    fire(s, 'gainlife', { pid, dmg: n }); fire(s, 'oppgainlife', { pid, dmg: n }); fire(s, 'F:LifeGained', { pid, dmg: n });
     return n;
   }
   function dealDamage(s, src, srcCtrl, tgt, n, combat) {
@@ -7412,7 +7418,7 @@
         else L(s, ctrl, `${pn(s, q)} n’a aucune carte en exil : aucune blessure.`, []);
       }],
       [/^(?:and )?you gain that much life$/, () => {
-        const n = it.thatMuch || 0;
+        const n = it.thatMuch || it.dmg || 0;
         if (!n) return true;
         gainLife(s, ctrl, n); L(s, ctrl, `💚 ${pn(s, ctrl)} gagne ${n} PV.`, [], 'life');
       }],
@@ -7603,6 +7609,13 @@
         askPick(s, ctrl, 'Populate : choisis le jeton de créature à copier', (c) => !!(c.token && isType(s.db, c, 'Creature')),
           (id) => { const t = s.cards[id]; if (!t) return; lastTok = copyToken(s, ctrl, t, 1, ''); L(s, ctrl, `Populate : une copie de §0 arrive.`, [t.key]); });
         return true;
+      }],
+      // Wedding Ring : « When this artifact enters, if it was cast, target opponent creates a token that's a copy of it »
+      [/^if it was cast, target opponent creates a token that(?:'s| is) a copy of it$/, () => {
+        const q = tPlayer(); if (!q) return false;
+        const c0 = src && s.cards[src.id] || itCard(); if (!c0) return false;
+        const ids = copyToken(s, q, c0, 1, '');
+        if (ids.length) L(s, ctrl, `${pn(s, q)} crée un jeton copie de §0.`, [c0.key]);
       }],
       // Copies : « create a token that's a copy of it / target creature, except it isn't legendary »
       [/^(?:you )?create (a|one|two|three|NW) tokens? that(?:'s| are) (?:a )?cop(?:y|ies) of (it|that creature|CARDNAME|target [a-z ]+?|equipped creature|enchanted creature|enchanted artifact)(?:, except (.+))?$/, (m) => {
@@ -11178,6 +11191,11 @@
     }
     return n;
   }
+  // « …controls an artifact named CARDNAME » (Wedding Ring) : un artefact du champ portant le nom de la carte source
+  function namedArtCtl(s, q, c) {
+    const nm = (s.db[c.key] || {}).name; if (!nm) return false;
+    return bfCards(s).some((o) => o.ctrl === q && isType(s.db, o, 'Artifact') && (s.db[o.copyOf || o.key] || {}).name === nm);
+  }
   function match(s, c, t, ctx) {
     const f = t.f || {}; const act = s.turn.pid;
     if (t.fg) return fgMatch(s, c, t, ctx);
@@ -11258,7 +11276,12 @@
       case 'oppdraw':
         if (ctx.pid === c.ctrl) return false;
         if (f.notFirst && ctx.first) return false; // la première pioche de l'étape de pioche ne compte pas
+        // Wedding Ring : le joueur qui pioche doit contrôler un artefact portant le nom de la source, pendant SON tour
+        if (f.namedArt && !namedArtCtl(s, ctx.pid, c)) return false;
+        if (f.theirTurn && !(s.turn && s.turn.pid === ctx.pid)) return false;
         return true;
+      case 'oppgainlife':
+        return ctx.pid !== c.ctrl && (!f.namedArt || namedArtCtl(s, ctx.pid, c)) && (!f.theirTurn || !!(s.turn && s.turn.pid === ctx.pid));
       case 'oppcast': case 'oppdiscard': return ctx.pid !== c.ctrl;
       case 'oppSacrifice': return !!ctx.card && ctx.pid !== c.ctrl && !ctx.card.token && (!f.filter || matchF(s, ctx.card, f.filter));
       case 'oppPermDiscard': return !!ctx.card && ctx.pid !== c.ctrl && !ctx.card.token;

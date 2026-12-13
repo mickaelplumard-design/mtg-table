@@ -13287,5 +13287,45 @@ t('Ultima, Origin of Oblivion : marqueur gangrène → le terrain ciblé perd ty
   return true;
 });
 
+// 744. Wedding Ring : à l'arrivée d'un anneau lancé, un adversaire ciblé crée un jeton copie ; ce jeton fait
+// piocher / gagner des PV au contrôleur de l'anneau quand l'adversaire qui le contrôle le fait pendant SON tour.
+t('Wedding Ring : jeton copie chez l’adversaire, puis pioche et gain de PV en retour sur son tour', () => {
+  const s = H.game(db);
+  const wr = H.add(s, 'A', k('Wedding Ring'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: wr, free: true });
+  for (let i = 0; i < 12 && !(s.stack || []).some((x) => x.trig && /copy of it/i.test(String(x.text || ''))); i++) H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  const it = (s.stack || []).find((x) => x.trig && /copy of it/i.test(String(x.text || '')));
+  if (!it) return 'aucun déclencheur d’arrivée « jeton copie » sur la pile';
+  if (!it.needT) return 'le déclencheur ne demande pas de cible (adversaire)';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  const tok = bfCardsOf(s, 'B').find((c) => c.token && String(c.key).startsWith('tok:copy:'));
+  if (!tok) return 'B n’a pas reçu de jeton copie (champ : ' + bfCardsOf(s, 'B').length + ' permanents)';
+  const dinf = s.db[tok.key] || {};
+  if (!/\bArtifact\b/.test(dinf.type || '')) return 'le jeton copie n’est pas un artefact : ' + dinf.type;
+  if (dinf.name !== 'Wedding Ring') return 'nom du jeton : ' + dinf.name;
+  // Tour de B : B pioche et contrôle un artefact nommé Wedding Ring → le contrôleur de l'anneau de A pioche
+  s.turn = { pid: 'B', n: 5, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Island'), 'library');
+  for (let i = 0; i < 3; i++) H.add(s, 'B', k('Island'), 'library');
+  let h0 = s.players.A.zones.hand.length;
+  MT.State._.draw(s, 'B', 1);
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== h0 + 1) return 'B pioche sur son tour et A ne pioche pas (' + h0 + ' → ' + s.players.A.zones.hand.length + ')';
+  // Contre-épreuve : le jeton n'est plus contrôlé par un adversaire → plus de pioche pour A
+  tok.ctrl = 'A';
+  h0 = s.players.A.zones.hand.length;
+  MT.State._.draw(s, 'B', 1);
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== h0) return 'A pioche alors que l’adversaire ne contrôle plus d’anneau (' + h0 + ' → ' + s.players.A.zones.hand.length + ')';
+  tok.ctrl = 'B';
+  // B gagne 3 PV sur son tour → A gagne 3 PV
+  const l0 = s.players.A.life;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'B', key: s.cards[wr].key, targets: [] }, 'You gain 3 life.', s.cards[wr]);
+  H.resolve(s);
+  if (s.players.A.life !== l0 + 3) return 'B gagne 3 PV sur son tour et A en gagne ' + (s.players.A.life - l0) + ' (attendu 3)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
