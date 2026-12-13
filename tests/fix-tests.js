@@ -13437,5 +13437,34 @@ t("Skrelv's Hive : lien de vie des créatures avec toxique si un adversaire a 3 
   return true;
 });
 
+// Howlsquad Heavy : le jeton gobelin du début de combat attaque ce combat s'il le peut (statique MustAttack
+// portée par un effet `UntilEndOfCombat`), et rien ne se déclenche pendant le combat d'un adversaire.
+t('Howlsquad Heavy : le jeton attaque ce combat si possible', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Howlsquad Heavy'), 'battlefield');
+  MT.Rules.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' }); H.resolve(s);
+  const tok = bfCardsOf(s, 'A').find((c) => c.id !== id);
+  if (!tok) return 'aucun jeton créé au début du combat';
+  if (!/Goblin/.test((s.db[tok.key] || {}).name || '')) return 'jeton inattendu : ' + (s.db[tok.key] || {}).name;
+  if (tok.forceAtk !== s.turn.n) return 'forceAtk=' + tok.forceAtk + ' (tour ' + s.turn.n + ')';
+  if (!MT.Rules.kwOf(s, tok).haste) return 'le jeton n’a pas la célérité (autre gobelin)';
+  // le jeton doit réellement être déclaré : sans lui, confirmAttack refuse
+  s.turn = { pid: 'A', n: s.turn.n, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (s.combat.declared) return 'combat confirmé sans le gobelin qui doit attaquer';
+  H.act(s, 'A', { type: 'attack', id: tok.id, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  if (!s.combat.declared) return 'combat refusé alors que le gobelin attaque';
+  // contre-épreuve : au combat d'un adversaire (le tour est à lui), aucun jeton ne se crée
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Howlsquad Heavy'), 'battlefield');
+  const n0 = s2.players.A.zones.battlefield.length;
+  s2.turn = { pid: 'B', n: 4, step: 'bcombat' }; s2.prio = { pid: 'B', passed: [] };
+  MT.Rules.fire(s2, 'F:Phase', { step: 'bcombat', pid: 'B' }); H.resolve(s2);
+  if (s2.players.A.zones.battlefield.length !== n0) return 'jeton créé pendant le début de combat d’un adversaire';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
