@@ -13515,5 +13515,40 @@ t("Biomancer's Familiar : adaptation malgré les marqueurs, une seule fois dans 
   return c2 === 4 ? true : '2e adaptation sans drapeau : ' + c2 + ' marqueur(s) (4 attendus, sans effet)';
 });
 
+// Brudiclad, Telchor Engineer : au début du combat, un jeton Myr, puis « tu peux choisir un jeton que tu contrôles ;
+// chaque autre jeton devient une copie de celui-ci » (Clone Choices + CloneTarget$ Valid, ExcludeChosen)
+t('Brudiclad, Telchor Engineer : chaque autre jeton devient une copie du jeton choisi', () => {
+  const prep = () => {
+    const s = H.game(db);
+    const bru = H.add(s, 'A', k('Brudiclad, Telchor Engineer'), 'battlefield');
+    s.db['tok:test'] = { key: 'tok:test', name: 'Jeton test', nameFr: 'Jeton test', type: 'Token Creature — Test', text: '', power: '1', toughness: '1' };
+    const allie = H.add(s, 'A', 'tok:test', 'battlefield', { token: true });
+    const adverse = H.add(s, 'B', 'tok:test', 'battlefield', { token: true });
+    const before = new Set(Object.keys(s.cards));
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+    for (let i = 0; i < 10 && s.stack.length && !(s.choices || []).length; i++) H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' }); // faire résoudre le déclencheur
+    const myr = Object.keys(s.cards).find((id) => !before.has(id) && s.cards[id].token);
+    return { s, bru, allie, adverse, myr };
+  };
+  const a = prep();
+  if (!a.myr) return 'aucun jeton Myr créé par le déclencheur';
+  const ch = (a.s.choices || [])[0];
+  if (!ch) return 'aucune question « tu peux choisir un jeton »';
+  H.act(a.s, 'A', { type: 'choose', cid: ch.cid, answer: true });
+  const ch2 = (a.s.choices || [])[0];
+  if (!ch2) return 'pas de choix de jeton après le oui';
+  H.act(a.s, 'A', { type: 'choose', cid: ch2.cid, id: a.myr });
+  const mk = a.s.cards[a.myr].key;
+  if (a.s.cards[a.allie].copyOf !== mk) return 'le jeton allié n’est pas une copie (' + a.s.cards[a.allie].copyOf + ' au lieu de ' + mk + ')';
+  if (a.s.cards[a.adverse].copyOf) return 'le jeton adverse a été transformé à tort';
+  const v = MT.Rules.pt(a.s, a.s.cards[a.allie]);
+  if (v.p !== 2 || v.t !== 1) return 'la copie est ' + v.p + '/' + v.t + ' (2/1 attendu)';
+  const b = prep(); // refus : rien ne change
+  const chb = (b.s.choices || [])[0];
+  if (!chb) return 'aucune question posée au 2e essai';
+  H.act(b.s, 'A', { type: 'choose', cid: chb.cid, answer: false });
+  return b.s.cards[b.allie].copyOf ? 'refus : le jeton est devenu une copie quand même' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

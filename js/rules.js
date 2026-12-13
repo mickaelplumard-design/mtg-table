@@ -4684,7 +4684,7 @@
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
-    ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility'],
+    ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
@@ -5293,7 +5293,7 @@
         const tp = fgDelT(p); if (!tp.Execute || !fgTOk(sc, tp)) return 'différé ' + tp.Mode;
         if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'différé: ' + w;
       }
-      if (api === 'Clone' && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && p.Duration !== 'UntilEndOfTurn') || (p.TgtZone && p.TgtZone !== 'Graveyard') || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
+      if (api === 'Clone' && !(p.Choices && /^Valid\b/i.test(String(p.CloneTarget || ''))) && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && p.Duration !== 'UntilEndOfTurn') || (p.TgtZone && p.TgtZone !== 'Graveyard') || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
         // « except it has this ability » : on ne garde la capacité que d'une capacité ACTIVÉE ciblée (Thespian's Stage, Mizzium Transreliquat).
         // Un déclencheur copié (Artisan of Forms, Cryptoplasm…) n'est pas rejoué par la copie : on le laisse « à la main ».
         || (p.GainThisAbility && (!/^A#/.test(ref) || !p.ValidTgts)))) return 'clone';
@@ -6379,6 +6379,30 @@
           break;
         }
         case 'Clone': { // « CARDNAME becomes a copy of target … (until end of turn) »
+          // Choices$ + CloneTarget$ « Valid … » : le joueur choisit un modèle, et TOUT le lot indiqué devient sa copie
+          // (Brudiclad : « tu peux choisir un jeton que tu contrôles ; chaque autre jeton devient une copie de celui-ci »,
+          // Sakashima's Will : idem pour les créatures, jusqu'à la fin du tour).
+          if (p.Choices && /^Valid\b/i.test(String(p.CloneTarget || ''))) {
+            const chSpec = String(fgReal(p.Choices)).split(',')[0].trim();
+            const clSpec = String(fgReal(p.CloneTarget)).replace(/^Valid\s+/i, '');
+            const gzone = String(p.ChoiceZone || '').toLowerCase() === 'graveyard' ? 'graveyard' : 'battlefield';
+            const gpool = (gzone === 'graveyard' ? (s.players[ctrl].zones.graveyard || []).map((id) => s.cards[id]) : bfCards(s))
+              .filter((c2) => c2 && (gzone === 'graveyard' || c2.ctrl === ctrl) && fgValid(s, me, chSpec, { card: c2 }));
+            const gclone = (id) => { // le lot devient une copie du modèle choisi
+              const model = s.cards[id]; if (!model) return;
+              const mk2 = model.copyOf || model.key; let n2 = 0;
+              for (const c2 of bfCards(s)) {
+                if (!c2 || (p.ExcludeChosen === 'True' && c2.id === model.id)) continue;
+                if (!fgValid(s, me, clSpec, { card: c2 })) continue;
+                c2.copyOf = mk2; c2.cloneEot = p.Duration === 'UntilEndOfTurn'; if (p.NonLegendary === 'True') c2.nonLeg = true; n2++;
+              }
+              L(s, ctrl, n2 ? `${pn(s, ctrl)} : ${n2} permanent(s) deviennent une copie de §0.` : `Aucun autre permanent à transformer en copie de §0.`, [mk2], n2 ? undefined : 'sys');
+            };
+            if (!gpool.length) { L(s, ctrl, `§0 : aucune carte à copier.`, [me.key], 'sys'); break; }
+            if (p.ChoiceOptional === 'True') addAsk(s, ctrl, `${St().cardName(s, me)} : choisir une carte à copier ?`, { op: 'fgCloneAsk', srcId: me.id, chSpec, clSpec, zone: gzone, exclude: p.ExcludeChosen === 'True', eot: p.Duration === 'UntilEndOfTurn', nonLeg: p.NonLegendary === 'True', title: p.ChoiceTitle || '' }, me.key);
+            else askPick(s, ctrl, p.ChoiceTitle || 'Choisis la carte à copier', (x) => gpool.some((y) => y.id === x.id), gclone, gzone);
+            break;
+          }
           if (p.CloneTarget === 'ParentTarget') { // « target artifact you control becomes a copy of another target … » (Saheeli)
             const rec = ((ctx.prevLast || []).map((t) => cardOf(t.id)).filter(Boolean)[0]) || null;
             const model = (tg.map((t) => cardOf(t.id)).filter(Boolean)[0]) || null;
@@ -12837,6 +12861,23 @@
       return true;
     }
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'fgCloneAsk') { // « tu peux choisir un jeton que tu contrôles » (Brudiclad) : le lot devient sa copie
+      const src2 = s.cards[o.srcId] || {};
+      if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} ne choisit aucune carte à copier.`, [], 'sys'); return true; }
+      const gpool2 = bfCards(s).filter((c2) => c2 && fgValid(s, src2, o.chSpec, { card: c2 }));
+      if (!gpool2.length) return true;
+      askPick(s, ch.pid, o.title || 'Choisis la carte à copier', (x) => gpool2.some((y) => y.id === x.id), (id) => {
+        const model = s.cards[id]; if (!model) return;
+        const mk2 = model.copyOf || model.key; let n2 = 0;
+        for (const c2 of bfCards(s)) {
+          if (!c2 || (o.exclude && c2.id === model.id)) continue;
+          if (!fgValid(s, src2, o.clSpec, { card: c2 })) continue;
+          c2.copyOf = mk2; c2.cloneEot = !!o.eot; if (o.nonLeg) c2.nonLeg = true; n2++;
+        }
+        L(s, ch.pid, n2 ? `${pn(s, ch.pid)} : ${n2} permanent(s) deviennent une copie de §0.` : `Aucun autre permanent à transformer en copie de §0.`, [mk2], n2 ? undefined : 'sys');
+      }, o.zone);
+      return true;
+    }
     if (o.op === 'blightAsk') { // blight facultatif accepté : on choisit la créature à affaiblir
       if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} renonce au blight.`, [], 'sys'); return true; }
       const cre = bfCards(s).filter((q) => q.ctrl === ch.pid && isCreature(s.db, q));
