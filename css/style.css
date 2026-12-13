@@ -1969,7 +1969,10 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
    MÊME axe que « Importer un deck » en face (avant, la colonne s'arrêtait sur son contenu). */
 @media (min-width: 801px) {
   #room .room-col:first-child { grid-template-rows: auto auto minmax(0, 1fr); overflow-y: auto; }
-  #room #statsList { flex: 1 1 auto; min-height: 94px; height: auto; max-height: none; }
+  /* Trois statistiques visibles, jamais plus (le reste défile) : on garde une hauteur bornée à
+     3 lignes = 144 px, et la liste se resserre jusqu'à 2 lignes (94 px) sur un écran serré.
+     Le bloc, lui, descend jusqu'en bas pour finir sur l'axe de « Importer un deck ». */
+  #room #statsList { flex: 0 1 auto; min-height: 94px; height: auto; max-height: 144px; }
 }
 @media (min-width: 951px) and (max-height: 980px) {
   #room .room-col { gap: 10px; }
