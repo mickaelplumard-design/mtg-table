@@ -4780,7 +4780,7 @@
   const FG_API = {
     Draw: ['NumCards', 'NumCardsDesc', 'Activator'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
-    PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum', 'Placer', 'RememberPut'],
+    PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'CounterType', 'CounterNum', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen', 'RememberLKI'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],

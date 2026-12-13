@@ -13892,5 +13892,28 @@ t('Nelly Borca, Impulsive Accuser : les blessures d’un adversaire à un autre 
   return true;
 });
 
+// 764. Iron Spider, Stark Upgrade : « {T}: Put a +1/+1 counter on each artifact creature and/or Vehicle
+//      you control » — le paramètre descriptif ValidCardsDesc ne doit pas bloquer le nœud PutCounterAll
+//      (même mécanique pour Indulgent Aristocrat / Katilda, qui nomment leur filtre en clair).
+t('Iron Spider, Stark Upgrade : {T} pose un marqueur sur chaque créature-artefact et Véhicule que tu contrôles', () => {
+  const s = H.game(db);
+  const spider = H.add(s, 'A', k('Iron Spider, Stark Upgrade'), 'battlefield');
+  const orni = H.add(s, 'A', k('Ornithopter'), 'battlefield');
+  const copter = H.add(s, 'A', k("Smuggler's Copter"), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const opp = H.add(s, 'B', k('Ornithopter'), 'battlefield');
+  const ab = MT.Rules.info(s.db, s.cards[spider]).acts[0];
+  if (!ab || !ab.fgx) return 'capacité non reconnue par le script Forge (' + JSON.stringify(ab && ab.cost) + ')';
+  H.act(s, 'A', { type: 'activate', id: spider, idx: 0 });
+  H.resolve(s);
+  const n = (id) => (s.cards[id].counters || {})['+1/+1'] || 0;
+  if (n(spider) !== 1) return 'Iron Spider (créature-artefact) n’a pas reçu son marqueur : ' + n(spider);
+  if (n(orni) !== 1) return 'Ornithopter (créature-artefact) n’a pas reçu son marqueur : ' + n(orni);
+  if (n(copter) !== 1) return 'Smuggler’s Copter (véhicule) n’a pas reçu son marqueur : ' + n(copter);
+  if (n(bears) !== 0) return 'Grizzly Bears (ni artefact ni véhicule) a reçu un marqueur';
+  if (n(opp) !== 0) return 'la créature-artefact de l’adversaire a reçu un marqueur';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
