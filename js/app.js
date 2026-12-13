@@ -4026,7 +4026,10 @@
           const lab = ch.labels ? ch.labels[i] : (V.cards && V.cards[o] ? cname(V.cards[o].key) : String(o));
           return `<button data-pickv="${esc(o)}" class="${im ? 'mvopt' : ''}">${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${esc(lab)}</span></button>`;
         };
-        h = `<div>❓ ${esc(ch.q)}</div><div class="row pick-opts col">${ch.options.map(optHTML).join('')}</div>`;
+        // Avec des illustrations, les cartes s'alignent à l'horizontale (défilement si besoin) ;
+        // sans image, on garde la liste verticale de boutons.
+        const horiz = (ch.options || []).some((o, i) => pickIm(o, i));
+        h = `<div>❓ ${esc(ch.q)}</div><div class="row pick-opts ${horiz ? 'imgs' : 'col'}">${ch.options.map(optHTML).join('')}</div>`;
       }
       else h = `<div>❓ ${esc(ch.q)}</div><div class="row"><input id="pickVal" list="pickList" placeholder="Tape ou choisis (en anglais : Dragon, Elf…)" style="min-width:240px">
         <datalist id="pickList">${(ch.options || []).map((o) => `<option value="${esc(o)}">`).join('')}</datalist><button class="primary" data-pick="1">Valider</button></div>
@@ -4035,7 +4038,7 @@
     } else if (myChoice() && myChoice().kind === 'multi') {
       big = true; const ch = myChoice();
       if (!multiSel || multiSel.cid !== ch.cid) multiSel = { cid: ch.cid, set: new Set(ch.items.filter((x) => x.sel).map((x) => x.v)) };
-      h = `<div>❓ ${esc(ch.q)}</div><div class="row pick-opts col mvrow">${ch.items.map((x) => {
+      h = `<div>❓ ${esc(ch.q)}</div><div class="row pick-opts imgs mvrow">${ch.items.map((x) => {
         const dl = x.key ? (DB[x.key] || {}) : null; const im = dl && (dl.img || dl.imgBack);
         const sv = multiSel.set.has(x.v);
         return `<button class="mvopt ${sv ? 'primary' : ''}" data-mv="${esc(x.v)}" ${x.key ? `data-key="${esc(x.key)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${sv ? '☑' : '☐'} ${esc(x.label)}</span></button>`;

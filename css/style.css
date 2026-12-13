@@ -108,6 +108,9 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 .chip.badge-gold { color: #ffd76a; border-color: #8a6d1f; background: #2b2410; }
 #banner.big { max-width: calc(100vw - 24px); box-sizing: border-box; }
 #banner.big .pick-opts { max-width: min(680px, calc(100vw - 80px)); }
+#banner.big .pick-opts.imgs { flex-direction: row; flex-wrap: nowrap; justify-content: flex-start; gap: 10px;
+  max-height: none; overflow-x: auto; overflow-y: hidden; padding: 2px 2px 8px; }
+#banner.big .pick-opts.imgs .mvopt { flex: 0 0 auto; width: min(150px, 28vw); }
 #banner.big .pick-opts.col { flex-direction: column; align-items: stretch; max-height: 46vh; overflow-y: auto; overflow-x: hidden; }
 #banner.big .pick-opts.col button { text-align: left; font-size: 14px; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
 #arrows { position: fixed; inset: 0; pointer-events: none; z-index: 550; }
@@ -263,6 +266,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; } /* pas de barre de def
 #preview img { width: 100%; border-radius: 4.5%; display: block; }
 #preview .ptext { font-size: 12px; color: var(--muted); margin-top: 6px; white-space: pre-wrap; max-height: 110px; overflow: auto; }
 #preview .pname { font-weight: 600; margin: 6px 0 2px; }
+/* iOS Safari « grossit » tout seul certains textes (autosizing) : dans le journal, les noms de
+   cartes apparaissaient en gros et en serif. On coupe ça une fois pour toutes. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 #log { flex: 1; overflow: auto; padding: 8px 10px; font-size: 12.5px; display: flex; flex-direction: column; gap: 3px; }
 #log .l { color: #c9d0d8; }
 #log .l.sys { color: #9aa4b2; } /* messages du moteur : neutres (les pseudos, eux, sont colorés) */
