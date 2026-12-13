@@ -290,6 +290,11 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
    intérieur donnait l'impression d'un cadre décalé ; l'accent doré ne distinguait pas les sièges).
    Les cartes ne peuvent pas la recouvrir : le contenu du plateau est dans `.bfin` en retrait de 2 px. */
 .board.active { border-color: color-mix(in srgb, var(--pc) 85%, #fff); }
+/* Hachures du tour en cours : des bandes obliques dans la couleur DU JOUEUR, un ton plus foncé
+   (même motif pour son plateau et pour le bandeau de ses PV). Dessous : les cartes passent par-dessus. */
+.board.active::before { content: ''; position: absolute; inset: 0; border-radius: 5px; pointer-events: none;
+  background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--pc) 62%, #000) 0 7px, color-mix(in srgb, var(--pc) 26%, #000) 7px 14px);
+  opacity: .34; }
 
 /* Bandeau des joueurs : une bulle allongée qui couvre toute la largeur des plateaux */
 #hud { display: flex; flex-wrap: wrap; gap: var(--g, 6px); margin: var(--g, 6px) var(--g, 6px) 0; padding: 0; border-radius: 6px; flex: none;
@@ -305,6 +310,7 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 /* Pendant SON tour : liseré et teinte de SA couleur (l'accent était le même doré pour tout le monde) */
 #hud .hudP.act { border-color: color-mix(in srgb, var(--pc) 85%, #fff);
   background: color-mix(in srgb, var(--pc) 20%, var(--panelf));
+  background-image: repeating-linear-gradient(45deg, color-mix(in srgb, var(--pc) 62%, #000) 0 7px, color-mix(in srgb, var(--pc) 26%, #000) 7px 14px);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--pc) 40%, transparent); }
 /* Bulle « son tour » : teintée de la couleur du joueur, lisible même sur un ton sombre */
 #hud .chip.turnchip { color: #fff; font-weight: 700; border-color: color-mix(in srgb, var(--pc) 85%, #fff);
