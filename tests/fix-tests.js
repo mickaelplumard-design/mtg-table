@@ -12449,6 +12449,66 @@ t('Modulaire : refuser le transfert laisse les marqueurs au cimetière', () => {
   return true;
 });
 
+// 690. Réductions Forge lues par leur filtre : valeur de mana (« Card.cmcGE7 ») et sort lancé depuis le
+// cimetière (« Card.wasCastFromYourGraveyard ») — It That Heralds the End, Thryx, Gravebreaker Lamia.
+t('It That Heralds the End : sorts incolores de valeur 7+ moins chers de {1}', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('It That Heralds the End'), 'battlefield');
+  const all = H.add(s, 'A', k('All Is Dust'), 'hand');        // incolore, valeur de mana 7
+  const wurm = H.add(s, 'A', k('Wurmcoil Engine'), 'hand');   // incolore, valeur 6
+  const plague = H.add(s, 'A', k('Plague of Vermin'), 'hand'); // coloré (noir), valeur 7
+  const a1 = MT.Rules.castCheck(s, 'A', all, { force: true });
+  if (a1.adj !== -1) return 'incolore valeur 7 : adj=' + a1.adj + ' (attendu −1)';
+  const a2 = MT.Rules.castCheck(s, 'A', wurm, { force: true });
+  if (a2.adj) return 'incolore valeur 6 : réduction appliquée (' + a2.adj + ')';
+  const a3 = MT.Rules.castCheck(s, 'A', plague, { force: true });
+  if (a3.adj) return 'sort coloré : réduction appliquée (' + a3.adj + ')';
+  // preuve de mana : {7} part avec six terrains grâce à la réduction
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('It That Heralds the End'), 'battlefield');
+  const all2 = H.add(s2, 'A', k('All Is Dust'), 'hand');
+  for (let i = 0; i < 6; i++) { const l = H.add(s2, 'A', k('Plains'), 'battlefield'); H.act(s2, 'A', { type: 'tapMana', id: l }); }
+  H.act(s2, 'A', { type: 'cast', id: all2 });
+  if (H.zone(s2, all2) === 'hand') return 'All Is Dust ({7}) non lancé avec six terrains malgré la réduction';
+  return true;
+});
+
+t('Thryx : sorts de valeur 5+ moins chers de {1}, pas les petits', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Thryx, the Sudden Storm'), 'battlefield');
+  const wurm = H.add(s, 'A', k('Wurmcoil Engine'), 'hand');   // valeur 6
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');    // valeur 1
+  const b1 = MT.Rules.castCheck(s, 'A', wurm, { force: true });
+  if (b1.adj !== -1) return 'valeur 6 : adj=' + b1.adj + ' (attendu −1)';
+  const b2 = MT.Rules.castCheck(s, 'A', bolt, { force: true });
+  if (b2.adj) return 'valeur 1 : réduction appliquée (' + b2.adj + ')';
+  // {6} payé avec cinq terrains
+  for (let i = 0; i < 5; i++) { const l = H.add(s, 'A', k('Plains'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); }
+  H.act(s, 'A', { type: 'cast', id: wurm });
+  return H.zone(s, wurm) === 'hand' ? 'Wurmcoil ({6}) non lancé avec cinq terrains malgré la réduction' : true;
+});
+
+t('Gravebreaker Lamia : sort lancé depuis le cimetière moins cher de {1}', () => {
+  // témoin : sans Lamia, le flashback de Faithless Looting ({2}{R}) n’est pas payable avec deux manas
+  let s = H.game(db);
+  const fl0 = H.add(s, 'A', k('Faithless Looting'), 'graveyard');
+  s.players.A.pool = { R: 2 };
+  const r0 = MT.Rules.castCheck(s, 'A', fl0, { force: true });
+  if (r0.ok) return 'témoin : le flashback à {2}{R} serait payable avec 2 manas sans Lamia';
+  // avec Lamia : −1, et le sort part réellement avec deux manas
+  s = H.game(db);
+  H.add(s, 'A', k('Gravebreaker Lamia'), 'battlefield');
+  const fl = H.add(s, 'A', k('Faithless Looting'), 'graveyard');
+  s.players.A.pool = { R: 2 };
+  const r1 = MT.Rules.castCheck(s, 'A', fl, { force: true });
+  if (!r1.ok) return 'avec Lamia, le flashback devrait être payable : ' + (r1.why || '');
+  if (r1.adj !== -1) return 'réduction ' + r1.adj + ' (attendu −1)';
+  s.players.A.pool = { R: 2 };
+  H.act(s, 'A', { type: 'cast', id: fl });
+  if (H.zone(s, fl) === 'graveyard') return 'le sort n’est pas parti du cimetière';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 
