@@ -12763,6 +12763,42 @@ t('Starfield of Nyx : quatre enchantements au total → aucune animation', () =>
   return MT.Rules.isType(s, s.cards[gr], 'Creature') ? true : 'toujours pas animé au cinquième enchantement';
 });
 
+// 722. Aven Mindcensor : la recherche d’un adversaire est limitée aux quatre premières cartes
+t('Aven Mindcensor : la recherche d’un adversaire se limite aux quatre premières cartes', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Aven Mindcensor'), 'battlefield');
+  H.add(s, 'A', k('Island'), 'battlefield'); H.add(s, 'A', k('Island'), 'battlefield'); // condition : un adversaire a plus de terrains
+  const good = H.add(s, 'B', k('Plains'), 'library'); // 1re carte : dans la fenêtre et valide
+  for (let j = 0; j < 3; j++) H.add(s, 'B', k('Island'), 'library');
+  const pl = H.add(s, 'B', k('Plains'), 'library'); // 5ᵉ carte : valide mais hors de la fenêtre
+  const tr = H.add(s, 'B', k('Knight of the White Orchid'), 'hand');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'B', key: s.cards[tr].key, targets: [] }, 'If an opponent controls more lands than you, you may search your library for a Plains card, put it onto the battlefield.', s.cards[tr]);
+  const sb = s.players.B.search;
+  if (!sb) return 'aucune recherche ouverte';
+  if ((sb.top || []).length !== 4) return 'fenêtre de ' + ((sb.top || []).length) + ' carte(s) (4 attendues)';
+  if (sb.top.includes(pl)) return 'la 5ᵉ carte (hors des quatre premières) est proposée';
+  MT.Rules.action(s, 'B', { type: 'searchPick', id: pl }); // refusée : la fenêtre reste ouverte
+  if (!s.players.B.searching) return 'la recherche s’est refermée sur une carte inaccessible';
+  MT.Rules.action(s, 'B', { type: 'searchPick', id: good });
+  if (s.players.B.searching) return 'la recherche ne s’est pas terminée après une carte accessible';
+  return s.players.B.zones.battlefield.includes(good) ? true : 'la carte choisie n’est pas arrivée sur le champ de bataille';
+});
+
+// 723. Sans Aven Mindcensor, la même recherche n’est pas limitée (garde inversée)
+t('Sans Aven Mindcensor, la recherche porte sur toute la bibliothèque', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Island'), 'battlefield'); H.add(s, 'A', k('Island'), 'battlefield'); // condition : un adversaire a plus de terrains
+  for (let j = 0; j < 4; j++) H.add(s, 'B', k('Island'), 'library');
+  const pl = H.add(s, 'B', k('Plains'), 'library');
+  const tr = H.add(s, 'B', k('Knight of the White Orchid'), 'hand');
+  MT.Rules._apply(s, { kind: 'trigger', ctrl: 'B', key: s.cards[tr].key, targets: [] }, 'If an opponent controls more lands than you, you may search your library for a Plains card, put it onto the battlefield.', s.cards[tr]);
+  const sb = s.players.B.search;
+  if (!sb) return 'aucune recherche ouverte';
+  if (sb.top) return 'fenêtre restreinte à tort à ' + sb.top.length + ' carte(s)';
+  MT.Rules.action(s, 'B', { type: 'searchPick', id: pl });
+  return s.players.B.zones.battlefield.includes(pl) ? true : 'la 5ᵉ carte n’a pas pu être cherchée sans limite';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 

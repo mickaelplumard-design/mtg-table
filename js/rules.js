@@ -924,6 +924,11 @@
           if (sc0 === 'fgty' && (p.AddPower || p.AddToughness)) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: [] });
           if (sc0 === 'fglvl' && p.AddKeyword) out.statics.push({ scope: 'fglvlkw', fg: p, sc, p: 0, t: 0, kw: String(p.AddKeyword).split(' & ').map((k) => fgKwKey(k) || k.trim().toLowerCase()) }); } continue; }
       if (orc) continue;
+      // « If an opponent would search a library, that player searches the top four cards of that library
+      // instead » (Aven Mindcensor) : statique sur un JOUEUR (Player.Opponent), lue dans searchLimit.
+      const limS = (p) => p.Mode === 'Continuous' && /^(Player\.Opponent|Player|Opponent)$/.test(String(p.Affected || ''))
+        && String(p.AddKeyword || '').trim() === 'LimitSearchLibrary' && only(p, ['Mode', 'Affected', 'AddKeyword', 'Description', 'EffectZone']);
+      if (mine.length && mine.every(limS)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fglim', fg: p, n: 4, p: 0, t: 0, kw: [] }); continue; }
       // « Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color." » (Goldspan Dragon)
       const sacMana = (p) => { if (!(p.Mode === 'Continuous' && p.AddAbility && only(p, ['Mode', 'Affected', 'AddAbility', 'Description', 'EffectZone']) && safe(p.Affected) && (p.EffectZone == null || p.EffectZone === 'Battlefield'))) return null;
         const a = sc.svar[String(p.AddAbility).trim()] && fgParams(sc.svar[String(p.AddAbility).trim()]);
@@ -5860,6 +5865,7 @@
             const dest = mark ? 'mark' : to === 'battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : to === 'graveyard' ? 'gy' : 'hand';
             pl.searching = true; pl.peek = []; fire(s, 'F:SearchedLibrary', { pid: ctrl });
             pl.search = { attachTo: attTo, n, filter: '', fg: p.ChangeType, fgSrc: { id: me.id, ctrl }, name: null, mv: null, dests: [dest], picked: 0, reveal: dest !== 'hand', key: it.key, toTop: [], optional: true };
+            applySearchLimit(s, pl.search, ctrl);
             pl.search.label = `${n > 1 ? n + ' cartes' : 'une carte'} « ${p.ChangeTypeDesc || p.ChangeType} » → ${dest === 'hand' ? 'dans ta main' : dest === 'gy' ? 'au cimetière' : 'sur le champ de bataille' + (dest === 'bft' ? ' engagée' : '')}`;
             if (mark) Object.assign(pl.search, { reveal: true, mem: me.id, fgThen: { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti }, label: `une carte « ${p.ChangeTypeDesc || p.ChangeType} »` });
             L(s, ctrl, `🔎 ${pn(s, ctrl)} cherche dans sa bibliothèque : ${pl.search.label}.`, [], 'sys'); if (mark) return; }
@@ -10588,6 +10594,7 @@
     else dests = ['hand'];
     p.searching = true; p.peek = []; fire(s, 'F:SearchedLibrary', { pid });
     p.search = { n, filter, name, mv, dests, picked: 0, reveal: /reveal/i.test(rest) || dests[0] !== 'hand', key: it.key, toTop: [], optional: /^you may/i.test(sent) || /up to/i.test(body) };
+    applySearchLimit(s, p.search, pid);
     // Opposition Agent : sa capacité s'active, c'est son contrôleur qui mène la recherche
     { const oa = oaCtrl(s); if (oa && oa !== pid) { p.search.oaLog = true; L(s, oa, `L'Opposition Agent de ${pn(s, oa)} s'active : ${pn(s, oa)} contrôle la recherche de ${pn(s, pid)}.`, [], 'sys'); } }
     const DFR = { hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', top: 'sur le dessus de ta bibliothèque', gy: 'au cimetière', exile: 'en exil' };
@@ -10679,13 +10686,32 @@
     }
     return null;
   }
+  // « If an opponent would search a library, that player searches the top four cards of that library instead »
+  // (Aven Mindcensor) : renvoie N (4) si un adversaire de `pid` impose la limite, sinon 0.
+  function searchLimit(s, pid) {
+    for (const o of bfCards(s)) {
+      if (!s.players[o.ctrl] || o.ctrl === pid) continue;
+      for (const st of info(s.db, o).statics) if (st.scope === 'fglim'
+        && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) return st.n || 4;
+    }
+    return 0;
+  }
+  // Applique la limite de recherche à une fenêtre de recherche ouverte : seules les N premières cartes
+  // de la bibliothèque fouillée sont proposées (le reste ne bouge pas, la bibliothèque est mélangée à la fin).
+  function applySearchLimit(s, spec, pid) {
+    const lim = searchLimit(s, pid);
+    if (!lim) return;
+    const LQ = spec.libPid && s.players[spec.libPid] ? spec.libPid : pid;
+    spec.top = (s.players[LQ].zones.library || []).slice(0, lim); spec.limit = lim;
+    L(s, pid, `🔒 La recherche de ${pn(s, pid)} est limitée aux ${lim} premières cartes de sa bibliothèque.`, [], 'sys');
+  }
   function searchPick(s, pid, id) {
     const p = s.players[pid]; const sp = p.search; const c = s.cards[id];
     if (!sp || !c) return;
     const loc = St().locate(s, id);
     const LQ = sp.libPid && s.players[sp.libPid] ? sp.libPid : pid; // bibliothèque d'un autre joueur (Gonti)
     if (!loc || loc.pid !== LQ || loc.zone !== (sp.zone || 'library')) return;
-    if (sp.top && !sp.top.includes(id)) return;
+    if (sp.top && !sp.top.includes(id)) { if (sp.limit) warn(s, pid, `Recherche limitée aux ${sp.limit} premières cartes : ${St().cardName(s, c)} n'est pas accessible.`); return; }
     if (!matchSearch(s, c, sp)) { warn(s, pid, `Cette carte ne correspond pas à la recherche (${sp.label}).`); return; }
     { // Opposition Agent : la carte trouvée est exilée, et son contrôleur peut la jouer
       const oa = oaCtrl(s);
@@ -10722,6 +10748,15 @@
     const LQ = sp.libPid && s.players[sp.libPid] ? sp.libPid : pid; // bibliothèque fouillée (celle d'un autre joueur : Gonti)
     p.search = null; p.searching = false; p.peek = [];
     if (sp.top) {
+      if (sp.limit) { // recherche limitée aux N premières cartes (Aven Mindcensor) : le reste de la bibliothèque ne bouge
+        // pas, la recherche se termine par un mélange (règle : on cherche dans une portion, l'instruction mélange le tout)
+        for (const id of sp.toTop.filter((x) => s.cards[x]).slice().reverse()) s.players[LQ].zones.library.unshift(id);
+        St().shuffleLib(s, LQ);
+        L(s, pid, sp.picked ? `${pn(s, pid)} mélange sa bibliothèque.` : `${pn(s, pid)} ne prend rien et mélange sa bibliothèque.`, [], 'sys');
+        if (sp.then) applyEffects(s, sp.then.it, sp.then.text, s.cards[sp.then.srcId] || null);
+        if (sp.fgThen && sp.fgThen.ref) { const me2 = s.cards[sp.fgThen.srcId || sp.mem]; const fe = fgEntry(s, sp.fgThen.it); if (me2 && fe) forgeRun(s, sp.fgThen.it, fe.sc, sp.fgThen.ref, { me: me2, src: me2, lki: sp.fgThen.lki || [], ti: sp.fgThen.ti || 0 }); }
+        return;
+      }
       const kt = sp.toTop.filter((id) => s.cards[id]); for (const id of kt.slice().reverse()) s.players[LQ].zones.library.unshift(id); // remis dessus dans l'ordre choisi
       if (kt.length) L(s, pid, `${pn(s, pid)} remet ${kt.length} carte(s) sur sa bibliothèque dans l’ordre choisi.`);
       else if (!sp.picked) L(s, pid, `${pn(s, pid)} ne prend rien.`, [], 'sys');
