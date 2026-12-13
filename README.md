@@ -18,11 +18,18 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 770 cartes automatisées sur 34 480** (83,4 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 771 cartes automatisées sur 34 480** (83,4 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 989 cartes automatisées sur 11 368** soit **87,9 %**, et **96,3 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 372 cartes bloquées, 7 sans fiche.
+  **9 990 cartes automatisées sur 11 368** soit **87,9 %**, et **96,3 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 371 cartes bloquées, 7 sans fiche.
+- **Odric, Master Tactician** : « à chaque fois qu'Odric et au moins trois autres créatures attaquent, tu choisis
+  quelles créatures bloquent ce combat et comment » — le défenseur ne déclare plus ses bloqueurs : le déclarant
+  devient l'attaquant (`combat.chooser`, puis `combat.decl` / `pending`). Les actions `block` et `confirmBlock`
+  sont généralisées au déclarant (bloqueur du défenseur, menace, blocages obligatoires, coût de blocage payé par
+  le défenseur, journal « 🛡 Bob : … » + « Tu as choisis les bloqueurs de Bob »), et l'interface surligne les
+  créatures du défenseur comme bloqueurs possibles avec la pastille « Tu choisis les bloqueurs de … ». Sans les
+  trois autres attaquantes, la capacité ne fait rien.
 - **Bothersome Quasit** : « les créatures provoquées que tes adversaires contrôlent ne peuvent pas bloquer » — la
   statique Forge (`Mode$ CantBlock` avec `ValidCard$ Creature.IsGoaded+OppCtrl`) était refusée parce que la
   propriété `IsGoaded` n'était pas connue : la carte ne bloquait rien du tout. Elle est maintenant lue (provoquée
