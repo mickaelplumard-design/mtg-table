@@ -12252,5 +12252,40 @@ t('Drannith Magistrate : un adversaire ne lance pas depuis le cimetière (flashb
   return true;
 });
 
+// Bothersome Quasit : « Goaded creatures your opponents control can't block » (statique CantBlock + filtre IsGoaded)
+t('Bothersome Quasit : une créature provoquée d’un adversaire ne peut pas bloquer', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Bothersome Quasit'), 'battlefield');
+  const goaded = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const plain = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // « your opponents control » : la sienne bloque encore
+  s.cards[goaded].goads = [{ by: 'A', n: 0 }];
+  s.cards[mine].goads = [{ by: 'A', n: 0 }];
+  if (MT.Rules.canBlockAny(s, s.cards[goaded], 'B')) return 'la créature provoquée de l’adversaire peut bloquer';
+  if (!MT.Rules.canBlockAny(s, s.cards[plain], 'B')) return 'la créature non provoquée ne peut plus bloquer (statique trop large)';
+  if (!MT.Rules.canBlockAny(s, s.cards[mine], 'A')) return 'la créature provoquée de son propre camp ne peut plus bloquer';
+  // bout en bout : la déclaration des bloqueurs n'est pas proposée au défenseur
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Bothersome Quasit'), 'battlefield');
+  const atk = H.add(s2, 'A', k('Hill Giant'), 'battlefield');
+  const blk = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  s2.cards[blk].goads = [{ by: 'A', n: 0 }];
+  s2.turn = { pid: 'A', n: 51, step: 'blockers' };
+  s2.combat = { attackers: { [atk]: 'B' }, blockers: {}, blocked: {}, pw: {}, declared: true, pending: [] };
+  MT.Rules.enter(s2, 'blockers');
+  if ((s2.combat.pending || []).includes('B')) return 'le défenseur est invité à bloquer avec une créature provoquée';
+  // témoin : sans la provocation, le défenseur est bien sollicité
+  const s3 = H.game(db);
+  H.add(s3, 'A', k('Bothersome Quasit'), 'battlefield');
+  const atk3 = H.add(s3, 'A', k('Hill Giant'), 'battlefield');
+  H.add(s3, 'B', k('Grizzly Bears'), 'battlefield');
+  s3.turn = { pid: 'A', n: 52, step: 'blockers' };
+  s3.combat = { attackers: { [atk3]: 'B' }, blockers: {}, blocked: {}, pw: {}, declared: true, pending: [] };
+  MT.Rules.enter(s3, 'blockers');
+  if (!(s3.combat.pending || []).includes('B')) return 'sans provocation, le défenseur devrait pouvoir bloquer';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
+

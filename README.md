@@ -18,11 +18,18 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 769 cartes automatisées sur 34 480** (83,4 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 770 cartes automatisées sur 34 480** (83,4 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **9 988 cartes automatisées sur 11 368** soit **87,9 %**, et **96,3 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 373 cartes bloquées, 7 sans fiche.
+  **9 989 cartes automatisées sur 11 368** soit **87,9 %**, et **96,3 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 372 cartes bloquées, 7 sans fiche.
+- **Bothersome Quasit** : « les créatures provoquées que tes adversaires contrôlent ne peuvent pas bloquer » — la
+  statique Forge (`Mode$ CantBlock` avec `ValidCard$ Creature.IsGoaded+OppCtrl`) était refusée parce que la
+  propriété `IsGoaded` n'était pas connue : la carte ne bloquait rien du tout. Elle est maintenant lue (provoquée
+  par un effet ponctuel **ou** par une statique « Goad$ True »), et le filtre garde la portée de la carte : seule
+  une créature provoquée **adverse** perd le blocage — une provoquée de son propre camp, ou une créature non
+  provoquée, bloque normalement. La fenêtre de déclaration des bloqueurs n'est même plus proposée au défenseur
+  quand tous ses bloqueurs sont provoqués.
 - **Drannith Magistrate** : « tes adversaires ne peuvent lancer de sorts que depuis leur main » — la statique Forge
   (`Mode$ CantBeCast` avec `ValidCard$ Card.!wasCastFromTheirHand`, `Caster$ Opponent`) était refusée parce que la
   propriété `wasCastFromTheirHand` n'était pas connue : la carte ne bloquait rien. Elle est maintenant lue, en
