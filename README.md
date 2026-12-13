@@ -18,11 +18,15 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 839 cartes automatisées sur 34 480** (83,6 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 842 cartes automatisées sur 34 480** (83,6 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 017 cartes automatisées sur 11 368** soit **88,2 %**, et **96,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 344 cartes bloquées, 7 sans fiche.
+  **10 019 cartes automatisées sur 11 368** soit **88,2 %**, et **96,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 342 cartes bloquées, 7 sans fiche.
+- **Ilharg, the Raze-Boar** : le script Forge demandait deux paramètres que `ChangeZone` ignorait —
+  `Attacking$ True` (la créature arrive **engagée et attaquante** sur le défenseur de la source) et
+  `AtEOT$ Hand` (retour en main à la fin du tour). Les deux sont acceptés et exécutés, sans quoi la carte
+  ne faisait rien. Débloque aussi **Greasefang, Okiba Boss** et **Thunderkin Awakener** (même mécanique) : +3 cartes.
 - **Endure N** (701.63) : « endure N » fait choisir au contrôleur du permanent — N marqueurs +1/+1 sur lui, **ou** un
   jeton N/N blanc Esprit (le jeton est le défaut de la règle, et « endure 0 » ne fait rien). L'API Forge `Endure`
   n'existait pas du tout : la carte se taisait, sans question ni marqueur. Le montant vient aussi d'un calcul Forge
