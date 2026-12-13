@@ -1916,6 +1916,11 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (min-width: 801px) and (pointer: fine) {
   #room #roomsList, #room #statsList, #room #deckPanel .deck-list { margin-right: -14px; padding-right: 4px; }
 }
+@media (min-width: 801px) {
+  /* Bloc « Jouer » : même hauteur avec 0 joueur qu'avec un joueur assis (194 px), pour que la
+     colonne ne saute pas quand on crée la salle. */
+  #room .room-col:first-child > .panel:first-child { min-height: 194px; }
+}
 @media (max-width: 800px) { #room { padding-right: 6px; } }
 
 /* Pastilles rondes des commandants : liseré neutre à l'intérieur (la taille ne change pas) */

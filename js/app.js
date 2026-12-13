@@ -1823,12 +1823,13 @@
         ? MT.Deck.parseList('Commandant\n' + cmdTxt).concat(MT.Deck.parseList(txt).map((e) => Object.assign(e, { cmd: false })))
         : MT.Deck.parseList(txt);
       let total = 0, cmd = 0;
-      for (const e of ent) { total += (e.n || 1); if (e.cmd) cmd++; }
+      for (const e of ent) { if (e.comp) continue; total += (e.n || 1); if (e.cmd) cmd++; }
       if (!cmd) { // pas de commandant : deck classique, on ne bloque rien
         b.textContent = 'Importer'; b.classList.add('primary'); b.classList.remove('interdit'); delete b.dataset.bloque; return;
       }
       const ok = total === 100 && cmd <= 2;
-      b.textContent = ok ? 'Valider' : '🚫 Sens interdit';
+      b.textContent = ok ? 'Valider' : '🚫';
+      b.dataset.title = ok ? 'Importer ce deck' : `${total} cartes : il en faut 100 (99 + 1 commandant, ou 98 + 2)`;
       b.classList.toggle('interdit', !ok); b.classList.toggle('primary', ok);
       if (ok) delete b.dataset.bloque; else b.dataset.bloque = String(total);
     } catch (e) { /* parseur pas prêt : on garde le libellé actuel */ }
@@ -1862,8 +1863,11 @@
         if (dup) dup.n -= c.n;
       }
       res.cards = res.cards.filter((x) => x.n > 0);
-      if (res.cards.some((x) => x.cmd)) {
-        const chk = MT.Deck.checkCommander(res.cards, res.db);
+      // Le compagnon ne fait pas partie des 100 : il est rangé à part avec le deck
+      const compCards = res.cards.filter((x) => x.comp);
+      res.cards = res.cards.filter((x) => !x.comp);
+      if (res.cards.some((x) => x.cmd) || compCards.length) {
+        const chk = MT.Deck.checkCommander(res.cards, res.db, compCards);
         if (res.missing.length) chk.errors.push('Cartes introuvables : ' + res.missing.join(', ') + '.');
         if (chk.errors.length) {
           st.className = 'status err';
@@ -1872,7 +1876,7 @@
         }
       }
       const author = pubN(LS.get('mt.name', '') || (me() && me().name) || 'Anonyme');
-      const deck = MT.Lib.add({ name, author, text, cards: res.cards, db: res.db });
+      const deck = MT.Lib.add({ name, author, text, cards: res.cards, db: res.db, comp: compCards });
       if (net && net.shareDecks) net.shareDecks([deck]);
       pickDeck(deck);
       const nCmd = deck.cards.filter((x) => x.cmd).length;
@@ -1880,7 +1884,7 @@
       const n = res.cards.reduce((t, e) => t + e.n, 0);
       const fr = Object.values(res.db).filter((d) => d.nameFr).length;
       st.className = res.missing.length ? 'status warn' : 'status ok';
-      st.innerHTML = `Deck importé : ${n} cartes (${fr}/${Object.keys(res.db).length} en français).` +
+      st.innerHTML = `Deck importé : ${n} cartes${compCards.length ? ' + 1 compagnon' : ''} (${fr}/${Object.keys(res.db).length} en français).` +
         (res.missing.length ? `<br>Introuvables : ${res.missing.map(esc).join(', ')}` : '');
       try { deckAutomation(res.db, res.cards, deck); } catch (e) { console.warn('[mtg-table] bilan automatisation', e); }
       $('#deckText').value = ''; $('#deckName').value = ''; $('#deckCmd').value = ''; deckNameTouched = false;
@@ -5367,7 +5371,15 @@
           return `<div class="dv-r" data-key="${esc(e.key)}" data-img="${esc((a && a.img) || d.img || '')}" data-zimg="${esc((a && a.img) || d.img || '')}" title="Clic : changer l’illustration"><span class="grow">${e.n} ${esc(d.nameFr || d.name || '?')}${a ? ' <span class="muted">🎨</span>' : ''}</span>${tools}</div>`;
         }).join('')}</div>`);
       }
-      const chk = MT.Deck.checkCommander(dk.cards, db);
+      // Compagnon : il vit hors du deck, donc à part et sans compter dans les 100
+      if (Array.isArray(dk.comp) && dk.comp.length) {
+        const artsC = LS.get('mt.arts', {});
+        parts.push(`<div class="dv-g"><h4>Compagnon (${dk.comp.reduce((t, e) => t + e.n, 0)})</h4>${dk.comp.map((e) => {
+          const d = db[e.key] || {}; const a = artsC[e.key]; const img = (a && a.img) || d.img || '';
+          return `<div class="dv-r" data-key="${esc(e.key)}" data-img="${esc(img)}" data-zimg="${esc(img)}" title="Clic : changer l’illustration"><span class="grow">${e.n} ${esc(d.nameFr || d.name || '?')}${a ? ' <span class="muted">🎨</span>' : ''}</span></div>`;
+        }).join('')}</div>`);
+      }
+      const chk = MT.Deck.checkCommander(dk.cards, db, dk.comp);
       const errs = dk.cards.some((e) => e.cmd) || (dk.count || 0) >= 90 ? chk.errors : [];
       box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="by">par <b${(() => { const c = nameColor(pubN(dk.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(dk.author) || '?')}</b></span></h3>
         <span class="dv-acts"><button class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">✎ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '✏ Modifier'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>

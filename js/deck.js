@@ -33,7 +33,9 @@
       if (!line) continue;
       const h = line.replace(/^\/\/\s*/, '').replace(/:$/, '').trim().toLowerCase();
       if (/^(commander|commanders|commandant|commandants)(\s*\(\d+\))?$/.test(h)) { section = 'cmd'; continue; }
-      if (/^(deck|main|mainboard|maindeck|bibliotheque|bibliothèque|companion|compagnon|creatures?|créatures?|lands?|terrains?|spells?|sorts?)(\s*\(\d+\))?$/.test(h)) { section = 'main'; continue; }
+      // « Compagnon » : carte qui attend HORS du deck (elle ne compte pas dans les 100)
+      if (/^(companion|compagnon|compagnons|companions)(\s*\(\d+\))?$/.test(h)) { section = 'comp'; continue; }
+      if (/^(deck|main|mainboard|maindeck|bibliotheque|bibliothèque|creatures?|créatures?|lands?|terrains?|spells?|sorts?)(\s*\(\d+\))?$/.test(h)) { section = 'main'; continue; }
       if (/^(sideboard|réserve|reserve|maybeboard|considering|tokens|jetons)(\s*\(\d+\))?$/.test(h)) { section = 'skip'; continue; }
       if (line.startsWith('//') || line.startsWith('#')) continue;
       if (section === 'skip') continue;
@@ -42,7 +44,9 @@
       const m = line.match(/^(\d+)\s*x?\s+(.*)$/i);
       if (m) { n = parseInt(m[1], 10); rest = m[2]; }
       let cmd = section === 'cmd';
+      let comp = section === 'comp';
       if (/\*CMDR\*/i.test(rest)) cmd = true;
+      if (/\*COMPANION\*/i.test(rest)) comp = true;
       rest = rest.replace(/\^[^^]*\^/g, '').replace(/\s\*[^*]+\*/g, '').replace(/\s#\S+/g, '').trim();
       // Catégories Archidekt : [Commander{top}], [Ramp] ...
       const cat = rest.match(/\s\[([^\]]*)\]\s*$/);
@@ -57,7 +61,7 @@
       // Cartes doubles : « Dusk / Dawn », « Dusk//Dawn » → « Dusk // Dawn » (nom Scryfall)
       rest = rest.trim().replace(/\s*\/{1,2}\s*/g, ' // ');
       if (!rest || n <= 0) continue;
-      out.push({ n, name: rest, set, cmd });
+      out.push({ n, name: rest, set, cmd, comp });
     }
     return out;
   }
@@ -216,12 +220,13 @@
 
   // ---------- Vérification d'un deck Commander ----------
   // Renvoie { errors: [...], cmdN, count }. Règles : 1 ou 2 commandants valides, 100 cartes, singleton (hors terrains de base).
-  function checkCommander(cards, db) {
+  function checkCommander(cards, db, comp) {
     const errors = [];
     const nm = (k) => { const d = db[k] || {}; return d.nameFr || d.name || '?'; };
     const cmds = cards.filter((c) => c.cmd);
     const cmdN = cmds.reduce((t, c) => t + c.n, 0);
-    const count = cards.reduce((t, c) => t + c.n, 0);
+    // Le compagnon vit HORS du deck : il ne compte pas dans les 100
+    const count = cards.filter((c) => !c.comp).reduce((t, c) => t + c.n, 0);
     const D = cmds.map((c) => db[c.key] || {});
     const typeOf = (d) => d.type || '';
     const txtOf = (d) => d.text || '';
@@ -259,7 +264,9 @@
         return s;
       };
       const ci = new Set(); D.forEach((d) => ident(d).forEach((c) => ci.add(c)));
-      const out = cards.filter((c) => !c.cmd && [...ident(db[c.key] || {})].some((x) => !ci.has(x))).map((c) => nm(c.key));
+      const out = cards.filter((c) => !c.cmd && !c.comp && [...ident(db[c.key] || {})].some((x) => !ci.has(x)))
+        .concat((Array.isArray(comp) ? comp : []).filter((c) => [...ident(db[c.key] || {})].some((x) => !ci.has(x))))
+        .map((c) => nm(c.key));
       if (out.length) errors.push(`Hors des couleurs du commandant : ${out.slice(0, 8).join(', ')}${out.length > 8 ? '…' : ''}.`);
     }
     if (count !== 100) errors.push(`${count} cartes au lieu de 100 (commandant${cmdN > 1 ? 's' : ''} compris).`);
@@ -275,7 +282,63 @@
       if (tot[k] > lim) dups.push(`${nm(k)} ×${tot[k]}`);
     }
     if (dups.length) errors.push('Doublons (un seul exemplaire par carte hors terrains de base) : ' + dups.join(', ') + '.');
+    // ---------- Compagnon (carte hors deck) : sa propre condition de construction ----------
+    for (const e of checkCompagnon(comp, cards, db)) errors.push(e);
     return { errors, cmdN, count };
+  }
+
+  // Conditions des compagnons connus (liste officielle des 10). Le compagnon ne fait pas partie
+  // des 100 cartes : il attend à côté du deck et se lance une fois pour 3 manas.
+  function checkCompagnon(comp, cards, db) {
+    const errors = [];
+    const list = (Array.isArray(comp) ? comp : []).filter((c) => c && c.key);
+    if (!list.length) return errors;
+    const nm = (k) => { const d = db[k] || {}; return d.nameFr || d.name || '?'; };
+    if (list.length > 1 || list.reduce((t, c) => t + (c.n || 1), 0) > 1) errors.push('Un seul compagnon par deck.');
+    const d0 = db[list[0].key] || {};
+    if (!/compagnon\s*[—-]|companion\s*[—-]/i.test(String(d0.text || ''))) errors.push(`${nm(list[0].key)} n'a pas la capacité « Compagnon ».`);
+    const tete = String(d0.name || d0.nameFr || '').trim().split(/[\s,]/)[0].toLowerCase();
+    const autres = cards.filter((c) => !c.cmd && !c.comp);
+    const info = (k) => db[k] || {};
+    const ty = (d) => String(d.type || '');
+    const terrain = (d) => /\bLand\b/.test(ty(d)) || /\bTerrain\b/.test(ty(d));
+    const creature = (d) => /\bCreature\b/.test(ty(d)) || /\bCréature\b/.test(ty(d));
+    const permanent = (d) => /Artifact|Creature|Enchantment|Land|Planeswalker|Battle|Artefact|Créature|Enchantement|Rituel|Terrain|Bataille/.test(ty(d));
+    const vmc = (d) => { const v = Number(d.cmc); return isFinite(v) ? v : 0; };
+    const fautifs = (pred) => autres.filter((c) => pred(info(c.key))).map((c) => nm(c.key));
+    const liste = (b) => `${b.slice(0, 8).join(', ')}${b.length > 8 ? '…' : ''}`;
+    let b = [];
+    if (tete === 'gyruda') { b = fautifs((d) => creature(d) && vmc(d) % 2 === 1); if (b.length) errors.push(`Gyruda : chaque carte de créature doit avoir une valeur de mana paire — ${liste(b)}.`); }
+    else if (tete === 'obosh') { b = fautifs((d) => permanent(d) && vmc(d) % 2 === 0); if (b.length) errors.push(`Obosh : chaque carte de permanent doit avoir une valeur de mana impaire — ${liste(b)}.`); }
+    else if (tete === 'keruga') { b = fautifs((d) => !terrain(d) && vmc(d) < 3); if (b.length) errors.push(`Keruga : chaque carte non-terrain doit valoir 3 manas ou plus — ${liste(b)}.`); }
+    else if (tete === 'lurrus') { b = fautifs((d) => permanent(d) && vmc(d) > 2); if (b.length) errors.push(`Lurrus : chaque carte de permanent doit valoir 2 manas ou moins — ${liste(b)}.`); }
+    else if (tete === 'kaheera') {
+      const okType = /\b(Cat|Elemental|Nightmare|Dinosaur|Beast|Chat|Élémentaire|Cauchemar|Dinosaure|Bête)\b/;
+      b = fautifs((d) => creature(d) && !okType.test(ty(d)));
+      if (b.length) errors.push(`Kaheera : chaque créature doit être un chat, élémentaire, cauchemar, dinosaure ou bête — ${liste(b)}.`);
+    }
+    else if (tete === 'jegantha') {
+      b = fautifs((d) => { const cost = String(d.cost || ''); const sym = {}; for (const m of cost.matchAll(/\{([^}]+)\}/g)) for (const ch of m[1].split('/')) { sym[ch] = (sym[ch] || 0) + 1; if (sym[ch] > 1) return true; } return false; });
+      if (b.length) errors.push(`Jegantha : aucune carte ne doit avoir deux fois le même symbole de mana — ${liste(b)}.`);
+    }
+    else if (tete === 'umori') {
+      const nonTerrains = autres.filter((c) => !terrain(info(c.key)));
+      if (nonTerrains.length > 1) {
+        const communs = nonTerrains.map((c) => new Set((ty(info(c.key)).match(/\b(Artifact|Creature|Enchantment|Instant|Land|Planeswalker|Sorcery|Battle|Artefact|Créature|Enchantement|Éphémère|Rituel|Bataille)\b/g) || []).map((x) => x.toLowerCase())));
+        const inter = communs.reduce((acc, s) => new Set([...acc].filter((x) => s.has(x))));
+        if (!inter.size) errors.push('Umori : toutes les cartes non-terrain doivent partager un même type de carte.');
+      }
+    }
+    else if (tete === 'zirda') {
+      b = fautifs((d) => permanent(d) && !/\{[^}]*\}[^:.\n]{0,40}:|\b(Tap|Untap|Sacrifice|Exile|Discard|Pay|Remove|Return)\b[^:.\n]{0,40}:/i.test(String(d.text || '')));
+      if (b.length) errors.push(`Zirda : chaque permanent doit avoir une capacité activée — ${liste(b)}.`);
+    }
+    else if (tete === 'yorion') {
+      const n = cards.filter((c) => !c.comp).reduce((t, c) => t + c.n, 0);
+      if (n < 80) errors.push(`Yorion : le deck doit contenir au moins 80 cartes (là : ${n}).`);
+    }
+    // Lutri : un seul exemplaire de chaque éphémère/rituel — déjà garanti par la règle du singleton.
+    return errors;
   }
 
   // entries: [{n,name,set,cmd}] -> {cards:[{key,n,cmd}], db, missing:[noms]}
@@ -373,8 +436,8 @@
       const key = byName.get(norm(e.name));
       if (!key) continue;
       db[key] = cache.db[key];
-      const ex = cards.find((c) => c.key === key && c.cmd === e.cmd);
-      if (ex) ex.n += e.n; else cards.push({ key, n: e.n, cmd: e.cmd });
+      const ex = cards.find((c) => c.key === key && c.cmd === e.cmd && !!c.comp === !!e.comp);
+      if (ex) ex.n += e.n; else cards.push({ key, n: e.n, cmd: e.cmd, comp: !!e.comp });
     }
     try { await addForge(db, progress); } catch (e) { /* sans scripts Forge : le moteur lit le texte Oracle */ }
     saveCache(cache); // après addForge : les scripts récupérés sont dans cache.db, donc persistés
