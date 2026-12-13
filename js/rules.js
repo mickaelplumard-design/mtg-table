@@ -4468,7 +4468,7 @@
     'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
   const FG_API = {
     Draw: ['NumCards', 'NumCardsDesc'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
-    Pump: ['NumAtt', 'NumDef', 'KW', 'Duration'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
+    Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'CounterType', 'CounterNum', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
@@ -4512,7 +4512,7 @@
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana'],
   };
   const FG_DEF = /^(ExiledWith|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
-  const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).split('.!')).every((y) => FG_DEF.test(y.trim())
+  const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).replace(/\.withoutSuspend$/i, '').split('.!')).every((y) => FG_DEF.test(y.trim())
     || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
   const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore' };
   const FG_KW = { flying: 'Flying', haste: 'Haste', lifelink: 'Lifelink', deathtouch: 'Deathtouch', vigilance: 'Vigilance', trample: 'Trample', reach: 'Reach', menace: 'Menace', defender: 'Defender', firststrike: 'First strike', indestructible: 'Indestructible', hexproof: 'Hexproof' };
@@ -4920,7 +4920,7 @@
         const tt0 = String(p.TargetType).split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean); // les prédicats Forge (.singleTarget+IsTargeting You) ne changent pas la nature de la cible
         if (!tt0.length || !tt0.every((x) => /^(Spell|Activated|Triggered)$/.test(x))) return 'r7'; }
       for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
-      if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^HIDDEN /i.test(k.trim()))) return 'r9';
+      if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^HIDDEN /i.test(k.trim()) || (api === 'Pump' && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())))) return 'r9';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
       if (p.CounterType && !String(p.CounterType).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9 ]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase()))) return 'r10'; // marqueurs mot-clé (Double Strike, Indestructible, Flying…) et marqueurs nommés
       if (api === 'Token' && (!fgToken(p.TokenScript) || (p.TokenOwner && !FG_DEF.test(p.TokenOwner)))) return 'jeton ' + p.TokenScript;
@@ -5283,7 +5283,7 @@
             for (const q of Object.keys(s.players)) if (!who.has(q)) add({ pid: q });
             continue;
           }
-          switch (d0) {
+          switch (d0.replace(/\.withoutSuspend$/i, '')) { // « Remembered.withoutSuspend » : propriété de filtre Forge (Taigam)
             case 'You': add({ pid: ctrl }); break;
             case 'ChosenCard': ((cardOf(me.id) || me).chosenCards || []).forEach((id) => add(cardOf(id) ? { card: cardOf(id) } : null)); break;
             case 'TriggeredSpellAbility': add(it.ctxSid && s.stack.some((y) => y.sid === it.ctxSid) ? { sid: it.ctxSid } : null); break;
@@ -5423,6 +5423,15 @@
         case 'LoseLife': for (const q of players('You')) { const n = amt('LifeAmount'); loseLife(s, q, n); L(s, q, `${pn(s, q)} perd ${n} PV (§0).`, [me.key], 'life'); } break;
         case 'Mill': for (const q of players('You')) { const n = amt('NumCards'); const top = s.players[q].zones.library.slice(0, n); mill(s, q, n); if (p.RememberMilled) me.fgMem = (me.fgMem || []).concat(top.filter((id) => zoneOf(s, id) === 'graveyard')); } break;
         case 'Pump': case 'PumpAll': {
+          // « … gains suspend » (Taigam, Master Opportunist) : la carte visée est en EXIL, la suspension s'y pose
+          // (c.suspended, lu par l'entretien qui retire les marqueurs temps). Aucun effet de force/endurance ici.
+          if (api === 'Pump' && /Exile/i.test(String(p.PumpZone || ''))) {
+            const rem = defd(p.Defined).map((o) => o.card).filter((c) => c && zoneOf(s, c.id) === 'exile');
+            const gone = rem.filter((c) => !(/withoutSuspend/i.test(String(p.Defined)) && c.suspended));
+            for (const c of gone) if (/suspend/i.test(String(p.KW || ''))) c.suspended = true;
+            if (gone.length) L(s, ctrl, `§1 gagne la suspension (${gone[0].counters && gone[0].counters.time || 0} marqueur(s) temps) (§0).`, [me.key, gone[0].key]);
+            break;
+          }
           const list = api === 'PumpAll' ? all(p.ValidCards) : cards('Self').filter(onBf);
           // « double its power until end of turn » (Death Kiss) : X = la force actuelle de chaque carte
           const isDbl = (v) => /^double$/i.test(String(v || ''));
@@ -5454,7 +5463,10 @@
               L(s, ctrl, `§1 devient monstrueux/monstrueuse : ${got} marqueur(s) +1/+1 (§0).`, [me.key, c.key]); fire(s, 'F:BecomeMonstrous', { card: c, pid: c.ctrl }); }
             break;
           }
-          const list = api === 'PutCounterAll' ? all(p.ValidCards) : cards('Self').filter(onBf);
+          // « PutCounter | Defined$ Remembered » sur une carte retenue EN EXIL (Taigam : quatre marqueurs temps
+          // sur le sort exilé). Les cartes du champ de bataille gardent le chemin habituel.
+          const remEx = /^Remembered$/.test(String(p.Defined || '')) ? (me.fgMem || []).map((id) => cardOf(id)).filter((c) => c && zoneOf(s, c.id) === 'exile') : [];
+          const list = api === 'PutCounterAll' ? all(p.ValidCards) : remEx.length ? remEx : cards('Self').filter(onBf);
           if (p.RememberPut === 'True' && api === 'PutCounterAll') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
           // « CounterType$ EachFromSource | EachFromSource$ TriggeredCardLKICopy » (The Ozolith) :
           // on reprend chaque type de marqueur que la carte du déclencheur avait en quittant le champ
@@ -5566,6 +5578,16 @@
           if (api === 'ChangeZone' && p.Origin === 'Stack' && !p.Defined && !p.ValidTgts && to) {
             const it2 = (s.stack || []).find((x) => x.sid === it.sid); const cid = (it2 && it2.cardId) || (me && me.id); const cc = cid && s.cards[cid];
             if (cc) { const ow = cc.owner || ctrl; St().moveCard(s, ow, cc.id, { zone: to }, true); L(s, ow, `§0 est exilé(e) en se résolvant.`, [cc.key], 'sys'); }
+            break;
+          }
+          // « … exile the spell you cast with four time counters on it » (Taigam) : le sort déclencheur quitte la
+          // PILE (il ne se résout donc pas) et part en exil ; RememberChanged le retient pour la suite de la chaîne.
+          if (api === 'ChangeZone' && from === 'stack' && to && /^Triggered(Card|CardLKICopy|NewCardLKICopy|SpellAbility)$/.test(String(p.Defined || ''))) {
+            const k = (s.stack || []).findIndex((x) => x.sid && x.sid === it.ctxSid);
+            const x = k >= 0 ? s.stack.splice(k, 1)[0] : (s.stack || []).find((y) => y.cardId && y.cardId === it.ctxId);
+            const cc = x && x.cardId && s.cards[x.cardId];
+            if (cc) { const ow = cc.owner || ctrl; St().placeCard(s, cc.id, ow, to); if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(cc.id);
+              L(s, ctrl, `§0 est exilé(e) depuis la pile (§1).`, [cc.key, me.key]); }
             break;
           }
           // « Exile any number of target spells » (Mindbreak Trap) : les cibles sont des objets de la PILE

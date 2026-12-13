@@ -11615,5 +11615,46 @@ t('Cunning Rhetoric : une attaque contre un autre joueur ne déclenche rien', ()
   return s.cards[top].mayPlay ? 'une permission de jouer a été accordée à tort' : true;
 });
 
+// Taigam, Master Opportunist — Flurry : au DEUXIÈME sort du tour, le sort est copié, puis le sort lancé quitte
+// la pile et part en exil avec quatre marqueurs temps et la suspension (script Forge : CopySpellAbility,
+// ChangeZone Stack→Exile sur TriggeredCardLKICopy, PutCounter TIME 4, Pump KW$ Suspend PumpZone$ Exile).
+t('Taigam, Master Opportunist : 2e sort copié, puis exilé avec 4 marqueurs temps et suspendu', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Taigam, Master Opportunist'), 'battlefield');
+  for (let i = 0; i < 6; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+  const c1 = H.add(s, 'A', k('Harmonize'), 'hand');
+  const c2 = H.add(s, 'A', k('Harmonize'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: c1, free: true });
+  H.resolve(s);
+  if (H.zone(s, c1) !== 'graveyard') return 'le premier sort ne s’est pas résolu (' + H.zone(s, c1) + ')';
+  if (s.stack.length) return 'la pile n’est pas vide après le premier sort';
+  const hand0 = s.players.A.zones.hand.length;
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: c2, free: true });
+  H.resolve(s);
+  const cc = s.cards[c2];
+  if (H.zone(s, c2) !== 'exile') return 'le sort lancé devrait être exilé, il est en ' + H.zone(s, c2);
+  if (!cc.counters || cc.counters.time !== 4) return 'marqueurs temps : ' + JSON.stringify(cc.counters);
+  if (!cc.suspended) return 'la carte exilée n’a pas la suspension';
+  // le sort copié, lui, s’est résolu : Harmonize fait piocher 3 cartes
+  const drawn = s.players.A.zones.hand.length - hand0 + 1; // +1 : c2 a quitté la main
+  if (drawn !== 3) return 'la copie ne s’est pas résolue (pioche ' + drawn + ' au lieu de 3)';
+  return true;
+});
+
+t('Taigam, Master Opportunist : le premier sort du tour n’est ni copié ni exilé', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Taigam, Master Opportunist'), 'battlefield');
+  for (let i = 0; i < 6; i++) { H.add(s, 'A', k('Island'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+  const c1 = H.add(s, 'A', k('Harmonize'), 'hand');
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: c1, free: true });
+  H.resolve(s);
+  if (H.zone(s, c1) !== 'graveyard') return 'premier sort en ' + H.zone(s, c1);
+  if (s.players.A.zones.exile.length) return 'une carte a été exilée au premier sort';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
