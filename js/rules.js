@@ -4581,6 +4581,7 @@
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum'],
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana'],
+    Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
   const FG_DEF = /^(ExiledWith|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).replace(/\.withoutSuspend$/i, '').split('.!')).every((y) => FG_DEF.test(y.trim())
@@ -6795,6 +6796,16 @@
           if (!army) { makeTokens(s, ctrl, { key: 'tok:army:' + sing, name: sing + ' Army', nameFr: 'Armée ' + sing, colors: 'B', type: 'Token Creature — ' + sing + ' Army', typeFr: 'Jeton créature — ' + sing + ' Armée', text: '', power: '0', toughness: '0', img: null }, 1); army = bfCards(s).find((c) => c.ctrl === ctrl && /\bArmy\b/.test(info(s.db, c).type)); }
           if (army) { addCtr(s, army, '+1/+1', n); L(s, ctrl, `${pn(s, ctrl)} amasse ${n} (§1).`, [me.key, army.key]); }
           break;
+        }
+        case 'Endure': { // 701.63a : le contrôleur du permanent choisit — N marqueurs +1/+1, sinon un jeton N/N Esprit blanc
+          const n = p.Num ? amt('Num') : 1;
+          if (!(n > 0)) break; // 701.63b : « endure 0 » ne fait rien
+          const tgt = cards('Self').filter(onBf)[0];
+          if (!tgt) break;
+          addPick(s, tgt.ctrl, `${St().cardName(s, tgt)} endure ${n} : ${n} marqueur(s) +1/+1 sur lui, ou un jeton ${n}/${n} Esprit blanc ?`,
+            ['ctr', 'tok'], { op: 'fgEndure', it, ref: p.SubAbility || null, srcId: me.id, id: tgt.id, n, lki: ctx.lki, ti: ctx.ti }, me.key, 0,
+            [`${n} marqueur(s) +1/+1 sur ${St().cardName(s, tgt)}`, `un jeton ${n}/${n} blanc Esprit`]);
+          return;
         }
 
       }
@@ -11786,6 +11797,23 @@
       const me0 = o.srcId ? s.cards[o.srcId] : null;
       if (me0) { me0.chosenEvenOdd = value === 'odd' ? 'Odd' : 'Even'; L(s, ch.pid, `${St().cardName(s, me0)} : ${value === 'odd' ? 'impair' : 'pair'} choisi.`, [me0.key]); }
       const fe0 = me0 && fgEntry(s, o.it); if (fe0 && o.ref) forgeRun(s, o.it, fe0.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0 });
+      return true;
+    }
+    if (o.op === 'fgEndure') { // 701.63 : « endure N » — N marqueurs +1/+1 sur le permanent, ou un jeton N/N Esprit blanc
+      const meE = o.srcId ? s.cards[o.srcId] : null;
+      const t = o.id && s.cards[o.id] ? s.cards[o.id] : null;
+      const n = o.n || 0;
+      if (n > 0 && t && zoneOf(s, o.id) === 'battlefield') {
+        if (value === 'ctr') {
+          const got = addCtr(s, t, '+1/+1', n);
+          L(s, ch.pid, `§0 endure : ${got} marqueur(s) +1/+1 sur §1.`, [meE ? meE.key : ch.key, t.key]);
+        } else { // par défaut (et selon 701.63a) : le jeton
+          makeTokens(s, ch.pid, { key: 'tok:endure:spirit:' + n, name: 'Spirit', nameFr: 'Esprit', colors: 'W', power: String(n), toughness: String(n),
+            type: 'Token Creature — Spirit', typeFr: 'Jeton créature — esprit', text: '' }, 1);
+          L(s, ch.pid, `§0 endure : jeton ${n}/${n} blanc Esprit.`, [meE ? meE.key : ch.key]);
+        }
+      }
+      const feE = meE && fgEntry(s, o.it); if (feE && o.ref) forgeRun(s, o.it, feE.sc, o.ref, { me: meE, src: meE, lki: o.lki || [], ti: o.ti || 0 });
       return true;
     }
  const c = s.cards[o.id];

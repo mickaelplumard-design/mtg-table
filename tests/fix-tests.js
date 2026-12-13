@@ -12587,6 +12587,66 @@ t('Ocelot Pride : sans bénédiction → Chat seul ; sans gain de vie → rien d
   return r.copies.length ? 'des copies sont créées sans gain de vie' : true;
 });
 
+// Lot 323. Endure (701.63) : « endure N » = le contrôleur choisit N marqueurs +1/+1 sur le permanent, sinon un jeton
+// N/N blanc Esprit. Aucune API Forge `Endure` n'existait, donc Warden of the Grove (9 decks), Anafenza, Unyielding
+// Lineage et Sinkhole Surveyor restaient muettes. `Num$ X` vient de Count$CardCounters.ALL sur la source.
+function endureRun(choice, counters) {
+  const s = H.game(db);
+  const src = H.add(s, 'A', k('Warden of the Grove'), 'battlefield');
+  if (counters) s.cards[src].counters = { '+1/+1': counters };
+  const ent = H.add(s, 'A', k('Elvish Mystic'), 'battlefield');
+  H.pickValue = choice || null;
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[ent], pid: 'A', to: 'battlefield', from: 'hand' });
+  const asked = (s.choices || []).length; // la question est posée AVANT résolution (X > 0 uniquement)
+  H.resolve(s);
+  H.pickValue = null;
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token);
+  return { s, src, ent, asked, toks, left: (s.choices || []).length };
+}
+
+t('Endure : « il endure X » pose la question, les marqueurs vont sur la créature entrée', () => {
+  const r = endureRun('ctr', 2);
+  if ((r.s.cards[r.ent].counters || {})['+1/+1'] !== 2) return 'marqueurs sur la créature entrée = ' + JSON.stringify(r.s.cards[r.ent].counters) + ' (2 attendus)';
+  if (r.toks.length) return 'un jeton a été créé alors que les marqueurs ont été choisis';
+  if ((r.s.cards[r.src].counters || {})['+1/+1'] !== 2) return 'les marqueurs de la source ont bougé : ' + JSON.stringify(r.s.cards[r.src].counters);
+  return r.left === 0 ? true : 'la question est restée en attente (' + r.left + ')';
+});
+
+t('Endure : le second choix crée un jeton N/N blanc Esprit, sans marqueur', () => {
+  const r = endureRun('tok', 3);
+  if (r.toks.length !== 1) return 'jetons = ' + r.toks.length + ' (1 attendu)';
+  const d = r.s.db[r.toks[0].key] || {};
+  if (d.power !== '3' || d.toughness !== '3') return 'jeton ' + d.power + '/' + d.toughness + ' (3/3 attendu)';
+  if (d.colors !== 'W') return 'couleur du jeton = ' + d.colors + ' (W attendu)';
+  if (!/Spirit/i.test(String(d.type))) return 'type du jeton = ' + d.type;
+  if ((r.s.cards[r.ent].counters || {})['+1/+1']) return 'des marqueurs ont été posés en plus du jeton';
+  return true;
+});
+
+t('Endure : X = 0 ne pose aucune question et ne fait rien (701.63b)', () => {
+  const r = endureRun('ctr', 0);
+  if (r.asked) return 'une question est posée avec X = 0';
+  if ((r.s.cards[r.ent].counters || {})['+1/+1']) return 'des marqueurs sont posés avec X = 0';
+  return r.toks.length ? 'un jeton est créé avec X = 0' : true;
+});
+
+t('Endure : sans Defined$, le permanent qui endure est la source elle-même', () => {
+  // script de Warden privé de « Defined$ TriggeredCardLKICopy » — même forme que Anafenza / Sinkhole Surveyor
+  const wk = k('Warden of the Grove');
+  const db2 = Object.assign({}, db);
+  db2[wk] = Object.assign({}, db[wk], { forge: String(db[wk].forge).replace(/\s*\|\s*Defined\$ TriggeredCardLKICopy/, '') });
+  const s = H.game(db2);
+  const src = H.add(s, 'A', wk, 'battlefield');
+  s.cards[src].counters = { '+1/+1': 2 };
+  const ent = H.add(s, 'A', k('Elvish Mystic'), 'battlefield');
+  H.pickValue = 'ctr';
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[ent], pid: 'A', to: 'battlefield', from: 'hand' });
+  H.resolve(s);
+  H.pickValue = null;
+  if ((s.cards[src].counters || {})['+1/+1'] !== 4) return 'marqueurs de la source = ' + JSON.stringify(s.cards[src].counters) + ' (4 attendus : 2 puis X = 2)';
+  return (s.cards[ent].counters || {})['+1/+1'] ? 'les marqueurs sont allés sur la créature entrée au lieu de la source' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
 
