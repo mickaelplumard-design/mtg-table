@@ -18,11 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **28 812 cartes automatisées sur 34 480** (83,6 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **28 829 cartes automatisées sur 34 480** (83,6 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 010 cartes automatisées sur 11 368** soit **88,1 %**, et **96,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 351 cartes bloquées, 7 sans fiche.
+  **10 014 cartes automatisées sur 11 368** soit **88,1 %**, et **96,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 347 cartes bloquées, 7 sans fiche.
+- **Ocelot Pride** : « à la fin de ton tour, si tu as gagné des PV ce tour, crée un jeton Chat 1/1 ; puis si tu as la
+  bénédiction de la cité, pour chaque jeton que tu contrôles entré ce tour, crée un jeton qui en est une copie ».
+  Quatre manques levés : la quantité Forge `Count$LifeYouGainedThisTurn` n'existait pas (valeur 0, donc le
+  déclencheur ne partait **jamais**), le mot de condition porté par un nœud (`Condition$ Blessing`) était ignoré au
+  lieu d'être évalué, `Defined$ Valid …` sur `CopyPermanent` retombait sur la carte source (elle se copiait
+  elle-même au lieu de copier chaque jeton visé), et les jetons créés par le moteur n'avaient pas de date d'arrivée
+  (`zT`), si bien que « entré ce tour » était toujours faux pour eux. Débloque **Ocelot Pride** (9 decks),
+  **Aerith, Last Ancient** (2), **Midnight Snack** (2) et **Ezzaroot Channeler** (1) : +14 emplacements.
 - **« Regarde la carte du dessus ; si c'est un terrain tu peux la mettre en jeu engagée, sinon elle va dans ta
   main » (Risen Reef)** : deux manques levés. Le paramètre Forge `ForgetChanged$ True` d'un `ChangeZone` (la carte
   posée cesse d'être retenue) est accepté et appliqué, et la condition `ConditionDefined$ Remembered` +
