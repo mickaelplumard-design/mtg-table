@@ -702,7 +702,10 @@
     // « This artifact doesn't untap during your untap step » (Mana Vault, Meekstone…)
     if (p.Event === 'Untap' && p.Layer === 'CantHappen' && only(['ValidCard', 'ValidStepTurnToController', 'Layer', 'Secondary']) && p.ValidStepTurnToController === 'You' && okSpec(p.ValidCard)) return { k: 'untap' };
     // « If a card/creature … would be put into a graveyard …, exile it instead » (Dauthi Voidwalker, Liesa)
-    if (p.Event === 'Moved' && p.Destination === 'Graveyard' && only(['ValidCard', 'ValidLKI', 'Origin', 'Destination', 'ActiveZones']) && /^(Battlefield)?$/.test(p.Origin || '') && okSpec(p.ValidCard) && okSpec(p.ValidLKI)
+    // Origin$ Stack : le sort lancé depuis l'exil (Dire Fleet Daredevil, Halo Forager) — « if that spell would
+    // be put into a graveyard, exile it instead » ; le sort n'est dans aucune zone lors de sa résolution,
+    // placeCard passe donc fromZone = 'stack' à gyRepl.
+    if (p.Event === 'Moved' && p.Destination === 'Graveyard' && only(['ValidCard', 'ValidLKI', 'Origin', 'Destination', 'ActiveZones']) && /^(Battlefield|Stack)?$/.test(p.Origin || '') && okSpec(p.ValidCard) && okSpec(p.ValidLKI)
       && body && body.DB === 'ChangeZone' && /^(Exile|Library)$/.test(body.Destination) && body.Defined === 'ReplacedCard' && Object.keys(body).every((k) => ['DB', 'Hidden', 'Origin', 'Destination', 'Defined', 'WithCountersType', 'Reveal', 'Shuffle', 'SubAbility'].includes(k))
       && /^[A-Z0-9]*$/.test(body.WithCountersType || '') && (!body.SubAbility || fgChainOk(sc, body.SubAbility)))
       return { k: 'gy', zone: body.Destination === 'Library' ? 'library' : 'exile', shuffle: body.Shuffle === 'True', sub: body.SubAbility || null, ctr: body.WithCountersType ? FG_CTR[body.WithCountersType] || body.WithCountersType.toLowerCase() : null };
@@ -6907,7 +6910,11 @@
               // restait pour toujours et prévenait toutes les blessures jusqu'à la fin de la partie.
               const tmpTurn = /EndOfTurn|UntilEndOfTurn/.test(p.Duration || '')
                 || /this turn|ce tour-ci|jusqu['’]à la fin du tour/i.test(String(rp.Description || '') + ' ' + String(p.Description || ''));
-              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: tmpTurn ? 'turn' : null, n: n0 }, fgRepl: [{ fg: rp, rp: rr }], counters: {}, mods: [], kwTemp: {} };
+              // La règle peut viser la carte MÉMORISÉE par l'effet (Card.IsRemembered) : fgValid lit `fgMem`,
+              // que le pseudo-emblème doit donc porter (Dire Fleet Daredevil : « if that card would be put
+              // into a graveyard this turn, exile it instead »).
+              const mem0 = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean).map((c) => c.id) : null;
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: tmpTurn ? 'turn' : null, n: n0 }, fgRepl: [{ fg: rp, rp: rr }], fgMem: mem0 || undefined, counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id);
             }
           }
@@ -11192,16 +11199,21 @@
       }
       if (/^(?:you may )?search your library for /i.test(sent)) { if (!it.dry) startSearch(s, ctrl, sent, it); continue; }
       // « If that spell would be put into a graveyard, exile it instead » (Wrexial, Dire Fleet Daredevil) :
-      // déjà appliqué au lancement — `ReplaceGraveyard$ Exile` marque le sort, exilé à la résolution.
-      // Reconnu SEULEMENT si le script Forge lance réellement la carte ainsi (script entièrement lisible
-      // + ReplaceGraveyard$ Exile) : sinon la clause reste un manque, pas un faux progrès.
+      // déjà appliqué au lancement — `ReplaceGraveyard$ Exile` sur le nœud `Play`, ou (Dire Fleet Daredevil)
+      // une ligne `R:Event$ Moved | Origin$ Stack | Destination$ Graveyard | ReplaceWith$ …Exile` portée par
+      // l'effet, que `gyRepl` (state.placeCard) applique au sort qui se résout.
+      // Reconnu SEULEMENT si le script Forge lance réellement la carte ainsi (script entièrement lisible) :
+      // sinon la clause reste un manque, pas un faux progrès.
       if (/^if (?:that|this|the) (?:spell|card) would be put into (?:a|your) graveyards?/i.test(sent)) {
         let ok0 = false;
         try {
           const key0 = (src && src.key) || it.key; const d0 = s.db[key0] || {};
           const sc0 = fgScript(d0, d0.name);
           const ents = [].concat(sc0.trig || [], sc0.abil || []);
-          ok0 = /ReplaceGraveyard\$\s*Exile/.test(String(d0.forge || '')) && ents.length > 0 && ents.every((tp) => !!tp.Execute && !fgWhy(sc0, tp.Execute));
+          const repl = /ReplaceGraveyard\$\s*Exile/.test(String(d0.forge || ''))
+            || (sc0.repl || []).concat(Object.values(sc0.svar || {}).filter((v) => /^Event\$/.test(String(v).trim())).map((v) => fgParams(v)))
+              .some((rp) => { let r0 = null; try { r0 = fgRepl(sc0, rp, true); } catch (e) { r0 = null; } return !!r0 && r0.k === 'gy'; });
+          ok0 = repl && ents.length > 0 && ents.every((tp) => !!tp.Execute && !fgWhy(sc0, tp.Execute));
         } catch (e) { ok0 = false; }
         if (ok0) continue;
       }

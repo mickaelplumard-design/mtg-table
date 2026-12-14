@@ -14390,5 +14390,45 @@ t('Arcane Bombardment : exil au hasard puis copie lancée gratuitement', () => {
   return true;
 });
 
+// Dire Fleet Daredevil : « exile target instant or sorcery card from an opponent's graveyard. You may cast it
+// this turn, and mana of any type can be spent to cast that spell. If that spell would be put into a graveyard,
+// exile it instead. » — la règle de remplacement portée par l'effet (SVar `Event$ Moved | Origin$ Stack |
+// Destination$ Graveyard`) était refusée (« param Effect.ReplacementEffects ») : tout le déclencheur tombait,
+// rien n'était exilé et aucun sort ne partait. Elle est désormais lue (Origin$ Stack) et appliquée au sort qui
+// se résout (state.placeCard → gyRepl), la carte mémorisée par l'effet servant de filtre.
+t('Dire Fleet Daredevil : carte adverse exilée puis lançable, le sort est exilé à la résolution', () => {
+  const s = H.game(db); H.yes = true;
+  s.turn = { pid: 'A', n: 91, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const d = H.add(s, 'A', k('Dire Fleet Daredevil'), 'hand');
+  const cible = H.add(s, 'B', k('Tune the Narrative'), 'graveyard'); // éphémère sans cible, cimetière de B
+  const autre = H.add(s, 'A', k('Tune the Narrative'), 'graveyard'); // cimetière de A : ne doit pas être proposé
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Forest'), 'library');
+  for (const id of H.lands(s, 'A', k('Mountain'), 2)) { s.cards[id].sick = false; H.act(s, 'A', { type: 'tapMana', id }); }
+  H.act(s, 'A', { type: 'cast', id: d });
+  for (let i = 0; i < 10 && !(s.choices || []).length; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  const ch = (s.choices || []).find((x) => x.op && x.op.op === 'fgGyT');
+  if (!ch) return 'aucun choix de carte au cimetière : ' + JSON.stringify((s.choices || []).map((x) => x.kind));
+  const ids = (ch.items || []).map((x) => x.v);
+  if (!ids.includes(cible)) return 'la carte du cimetière adverse n’est pas proposée : ' + JSON.stringify(ids);
+  if (ids.includes(autre)) return 'le cimetière de A est proposé : ' + JSON.stringify(ids);
+  H.multiValues = [cible]; H.answer(s); H.multiValues = null;
+  H.resolve(s);
+  if (H.zone(s, cible) !== 'exile') return 'la carte visée est en ' + H.zone(s, cible) + ' (attendu : exil)';
+  const mp = s.cards[cible].mayPlay;
+  if (!mp || mp.pid !== 'A' || !mp.anyMana) return 'la carte exilée n’est pas lançable avec un mana de n’importe quel type : ' + JSON.stringify(mp);
+  const hand0 = s.players.A.zones.hand.length;
+  H.act(s, 'A', { type: 'cast', id: cible, free: true });
+  H.resolve(s);
+  if (H.zone(s, cible) !== 'exile') return 'le sort devrait être exilé au lieu du cimetière (il est en ' + H.zone(s, cible) + ')';
+  if (s.players.A.zones.hand.length <= hand0) return 'le sort lancé ne s’est pas résolu (main inchangée)';
+  // sens négatif : un sort ordinaire, lancé depuis la main, va bien au cimetière
+  const ord = H.add(s, 'A', k('Tune the Narrative'), 'hand');
+  const isl = H.add(s, 'A', k('Island'), 'battlefield'); s.cards[isl].sick = false; H.act(s, 'A', { type: 'tapMana', id: isl });
+  H.act(s, 'A', { type: 'cast', id: ord });
+  H.resolve(s);
+  if (H.zone(s, ord) !== 'graveyard') return 'un sort ordinaire a été exilé (' + H.zone(s, ord) + ') : le remplacement est trop large';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
