@@ -3359,7 +3359,10 @@
     // « TargetType$ Spell,Activated,Triggered » (Spellskite, Emissary of Grudges) : la cible est un SORT ou une
     // CAPACITÉ sur la pile — jamais un permanent ni un joueur, quels que soient les mots du texte.
     const ttP = ttype.split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean);
-    const stackOnly = ttP.length > 0 && ttP.every((x) => /^(Spell|Activated|Triggered)$/.test(x));
+    // « TargetType$ Instant.singleTarget,Sorcery.singleTarget » (Hydroelectric Specimen) : un sort de ce TYPE sur la pile
+    const stT = ttP.filter((x) => /^(Instant|Sorcery)$/.test(x));
+    const stackOnly = ttP.length > 0 && ttP.every((x) => /^(Spell|Activated|Triggered|Instant|Sorcery)$/.test(x));
+    const singleT = /\.singleTarget\b|\bsingleTarget\b/.test(ttype);
     const moveFromFirst = /^(?:move a counter from target permanent you control|d[ée]place (?:un|une) marqueur (?:d'un|du) permanent cibl[ée] que tu contr[oô]les)/i.test(String(txt));
     // « cible un artefact qu'un joueur contrôle ET une carte d'artefact dans le cimetière de ce joueur »
     // (Goblin Welder) : deux passes ordonnées — le permanent d'abord, la carte du cimetière ensuite.
@@ -3443,7 +3446,10 @@
       if (tvt && !fgTgtOk(s, o, tvt, it.ctrl || pid)) continue;
       const isSpell = o.kind === 'spell' && !o.copy;
       if (stackOnly) { // cible sur la pile : seuls les types autorisés par TargetType$ (un sort / une capacité activée / déclenchée)
-        if (isSpell ? !ttP.includes('Spell') : !(o.trig ? ttP.includes('Triggered') : ttP.includes('Activated'))) continue;
+        if (isSpell ? !(ttP.includes('Spell') || stT.length) : !(o.trig ? ttP.includes('Triggered') : ttP.includes('Activated'))) continue;
+        // « Instant.singleTarget » : un sort de ce type, avec UNE seule cible (Hydroelectric Specimen)
+        if (isSpell && stT.length) { const oc0 = o.cardId && s.cards[o.cardId]; const ty0 = oc0 ? info(s.db, oc0).type : ''; if (!stT.some((z) => new RegExp('\\b' + z + '\\b').test(ty0))) continue; }
+        if (isSpell && singleT && (o.targets || []).filter((z) => z && (z.id || z.pid || z.sid)).length !== 1) continue;
         // « Copy target … ability you control from an enchantment source » (Weaver of Harmony) : le
         // ValidTgts du script porte sur la CARTE SOURCE de la capacité, et « .YouCtrl » sur son contrôleur.
         if (!isSpell && api0 === 'CopySpellAbility') {
@@ -3465,7 +3471,7 @@
   // (Mortuary Mire), SAUF s'il est introduit par « and target » : là c'est bien une paire (Goblin Welder).
   const countTargets = (text) => {
     // « change a target of target spell » : le premier « target » n'est pas une cible (Spellskite, Untimely Malfunction)
-    const t = String(text).replace(/\b(?:a|an|the )?target of\s+/gi, '');
+    const t = String(text).replace(/\b(?:a|an|the )?target of\s+/gi, '').replace(/\bwith an? single target\b/gi, '');
     if (/\btarget\b[^.;]*\band\s+target\b[^.;]*\bgraveyards?\b/i.test(t)) return (t.match(/\btarget\b/gi) || []).length;
     const tt = t.replace(/\btarget\b[^.]*?\bcards?\b[^.]*?\bgraveyards?\b/gi, '');
     // « destroy up to three target … » : trois cibles possibles, pas une (Terastodon et toute la famille « up to »)
@@ -5596,8 +5602,9 @@
       if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (x.trim() === 'TriggeredCards' && api === 'CopyPermanent') || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
       if (p.TargetType && p.TargetType !== 'Spell') { // cible « sur la pile » : Spell / Activated / Triggered (Spellskite) ;
+        // un TYPE de carte (Instant.singleTarget, Sorcery.singleTarget — Hydroelectric Specimen) désigne aussi un sort sur la pile
         const tt0 = String(p.TargetType).split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean); // les prédicats Forge (.singleTarget+IsTargeting You) ne changent pas la nature de la cible
-        if (!tt0.length || !tt0.every((x) => /^(Spell|Activated|Triggered)$/.test(x))) return 'r7'; }
+        if (!tt0.length || !tt0.every((x) => /^(Spell|Activated|Triggered|Instant|Sorcery)$/.test(x))) return 'r7'; }
       for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
       if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (api === 'Pump' && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())))) return 'r9';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
@@ -5742,9 +5749,10 @@
     A = A.replace(/that could be attached to [a-z ]+? from/g, 'from')      // Mantle : rappel de légalité de l'aura
       .replace(/\bwhere is the number\b/g, 'where x is the number')       // Sunfall : « where is » (coquille Forge)
       .replace(/\byou next cast an? /g, 'you cast your next ')               // Thunderclap Drake : « when you next cast an instant … » / « when you cast your next instant … »
-      .replace(/choose one\s*[—-]?\s*/g, 'ability');                      // Jin Sakai : « choose one — » vs ABILITY
+      .replace(/choose one\s*[—-]?\s*/g, 'ability')                      // Jin Sakai : « choose one — » vs ABILITY
+      .replace(/\bchange (?:a|the) target of\b/g, 'change target of');    // Hydroelectric : « change a target of » (Forge) / « change the target of » (Oracle)
     // « can't attack Jaces you control » : le texte Oracle lu a « CARDNAMEs » à la place du nom au pluriel
-    return items.filter((x) => { const n = choice(fgNorm(x)).replace(/\byou next cast an? /g, 'you cast your next ').replace(/choose one\s*[—-]?\s*/g, 'ability'); if (A.includes(n)) return false;
+    return items.filter((x) => { const n = choice(fgNorm(x)).replace(/\byou next cast an? /g, 'you cast your next ').replace(/choose one\s*[—-]?\s*/g, 'ability').replace(/\bchange (?:a|the) target of\b/g, 'change target of'); if (A.includes(n)) return false;
       // « … , where X is … » : Forge met souvent cette explication dans un SVar (Galadhrim Ambush) — la phrase est comprise
       const n2 = n.replace(/,?\s*where x is .+$/, '').trim(); return !(n2 && n2 !== n && A.includes(n2));
     });

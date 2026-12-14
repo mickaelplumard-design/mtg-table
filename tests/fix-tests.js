@@ -15023,5 +15023,68 @@ t('Leyline Tyrant : « pay any amount of {R} » — montant choisi, mana payé, 
   return true;
 });
 
+// 811. Hydroelectric Specimen : « When this creature enters, you may change the target of target instant
+// or sorcery spell with a single target to this creature » (Forge : ChangeTargets + DefinedMagnet$ Self +
+// TargetType$ Instant.singleTarget,Sorcery.singleTarget). Lancé en flash en réponse à un Murder, il doit
+// proposer UNE cible (le sort sur la pile), et le sort doit changer de cible — ou rester tel quel si on refuse.
+t('Hydroelectric Specimen : redirige un sort d’un seul tenant vers lui-même', () => {
+  const SPEC = 'Hydroelectric Specimen // Hydroelectric Laboratory';
+  const kh = Object.values(db).find((d) => (d.name || '') === SPEC);
+  if (!kh) return 'carte absente de la base de test';
+  const faire = (yes) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'B', n: 722, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+    s.stack = []; s.choices = [];
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const spec = H.add(s, 'A', kh.key, 'hand');
+    const murder = H.add(s, 'B', k('Murder'), 'hand');
+    for (const l of H.lands(s, 'B', k('Swamp'), 3)) H.act(s, 'B', { type: 'tapMana', id: l });
+    H.act(s, 'B', { type: 'cast', id: murder, targets: [{ id: bears }] });
+    const item = s.stack.find((x) => x.cardId === murder);
+    if (!item) return { err: 'le Murder n’est pas sur la pile' };
+    MT.Rules.action(s, 'B', { type: 'setTargets', sid: item.sid, targets: [{ id: bears }] });
+    MT.Rules.action(s, 'B', { type: 'pass' }); // priorité à A
+    H.act(s, 'A', { type: 'cast', id: spec, free: true }); // flash, gratuit pour le test
+    MT.Rules.action(s, 'A', { type: 'pass' }); MT.Rules.action(s, 'B', { type: 'pass' });
+    const it = s.stack.find((x) => x.kind === 'ability' && x.srcId === spec);
+    if (!it) return { err: 'le déclencheur d’arrivée n’est pas sur la pile', s };
+    if (it.nT !== 1) return { err: 'le déclencheur demande ' + it.nT + ' cible(s) au lieu de 1', s };
+    const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0);
+    if (cands.length !== 1 || cands[0].sid !== item.sid) return { err: 'cibles proposées : ' + JSON.stringify(cands), s };
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ sid: item.sid }] });
+    H.yes = yes; H.resolve(s); H.yes = true;
+    return { s, item, spec, bears };
+  };
+  // 1) on accepte : le sort vise le Specimen (il meurt), l'ours survit
+  const a = faire(true);
+  if (a.err) return a.err;
+  if (!(a.item.targets || []).some((x) => x.id === a.spec)) return 'la cible du Murder n’a pas changé';
+  if (H.zone(a.s, a.spec) !== 'graveyard') return 'Hydroelectric Specimen est en ' + H.zone(a.s, a.spec) + ' (le sort devait le détruire)';
+  if (H.zone(a.s, a.bears) !== 'battlefield') return 'l’ours visé est parti au cimetière : la cible n’a pas changé';
+  // 2) on refuse : la cible d’origine reste et meurt
+  const b = faire(false);
+  if (b.err) return b.err;
+  if (!(b.item.targets || []).some((x) => x.id === b.bears)) return 'refus : la cible du Murder a changé quand même';
+  if (H.zone(b.s, b.bears) !== 'graveyard') return 'refus : l’ours est en ' + H.zone(b.s, b.bears);
+  if (H.zone(b.s, b.spec) !== 'battlefield') return 'refus : le Specimen est en ' + H.zone(b.s, b.spec);
+  return true;
+});
+
+// 812. Hydroelectric Specimen : sans sort d'éphémère/rituel à cible unique sur la pile, le déclencheur
+// n'est pas mis sur la pile (603.3b) au lieu d'ouvrir une fenêtre de ciblage vide.
+t('Hydroelectric Specimen : pas de déclencheur sans sort à cibler', () => {
+  const SPEC = 'Hydroelectric Specimen // Hydroelectric Laboratory';
+  const kh = Object.values(db).find((d) => (d.name || '') === SPEC);
+  if (!kh) return 'carte absente de la base de test';
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 723, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  const spec = H.add(s, 'A', kh.key, 'hand');
+  H.act(s, 'A', { type: 'cast', id: spec, free: true });
+  H.resolve(s);
+  if (H.zone(s, spec) !== 'battlefield') return 'le Specimen n’est pas arrivé (zone ' + H.zone(s, spec) + ')';
+  if ((s.stack || []).some((x) => x.srcId === spec)) return 'un déclencheur est resté sur la pile sans cible légale';
+  if (!s.log.some((l) => /aucune cible légale/i.test(l.msg))) return 'le journal ne dit pas que la capacité a été ignorée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
