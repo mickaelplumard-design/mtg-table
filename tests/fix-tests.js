@@ -16043,5 +16043,26 @@ t('Laughing Jasper Flint : statique Mercenaire + exil du dessus selon les hors-l
   return true;
 });
 
+// 853. Nils, Discipline Enforcer : une créature avec marqueurs ne peut attaquer Nils
+//      qu'après paiement de {X} (X = nombre de marqueurs de la créature attaquante).
+t('Nils, Discipline Enforcer : {X} = nombre de marqueurs de la créature qui attaque', () => {
+  const s = H.game(db);
+  s.turn = { pid: 'B', n: 12, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+  H.add(s, 'A', k('Nils, Discipline Enforcer'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false;
+  s.cards[bear].counters = { '+1/+1': 2 };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'B', { type: 'attack', id: bear, def: 'A' });
+  H.act(s, 'B', { type: 'confirmAttack' });
+  if (s.combat.declared) return 'l’attaque a été acceptée sans payer {2}';
+  // Deux Montagnes : le paiement de {2} passe et l'attaquant est déclaré.
+  H.lands(s, 'B', k('Mountain'), 2);
+  H.act(s, 'B', { type: 'confirmAttack' });
+  if (!s.combat.declared || s.combat.attackers[bear] !== 'A') return 'l’attaque payée n’a pas été déclarée : ' + H.log(s, 4).join(' | ');
+  const monts = s.players.B.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.key === k('Mountain'));
+  if (!monts.every((c) => c.tapped)) return 'le mana de {2} n’a pas été payé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

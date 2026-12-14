@@ -1002,7 +1002,7 @@
       const SIMPLE_X = { CantPutCounter: { CounterType: /^[A-Z0-9]+$/ }, NumLoyaltyAct: { Twice: /^True$/ }, CantDraw: { DrawLimit: /^\d+$/ }, CantSacrifice: { ValidCause: /^(Spell,Activated|Triggered\.YouCtrl)$/, ForCost: /^(True|False)$/ }, CantExile: { ValidCause: /^Triggered\.YouCtrl$/, ForCost: /^False$/ }, CantPreventDamage: { IsCombat: /^True$/ }, MinMaxBlocker: { Min: /^\d+$/, Max: /^\d+$/ },
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
         InfectDamage: { CheckSVar: /./, SVarCompare: /^(GE|LE|EQ|GT|LT|NE)-?\d+$/ },
-        CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(\d+|X)$/ }, ManaConvert: { ManaConversion: /^AnyType->AnyColor$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
+        CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(\d+|X)$/, RememberingAttacker: /^True$/ }, ManaConvert: { ManaConversion: /^AnyType->AnyColor$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
         CanAttackDefender: { ValidAttacked: /^Player\.attackedYouTheirLastTurn$/ }, // Weathered Sentinels : « can attack players who attacked you during their last turn »
         CantAttack: { Target: /^(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner)(,(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner))*$/ } };
       // Un Mode peut en regrouper plusieurs (« CantAttack,CantBlock », Pacifism) : chaque partie doit être
@@ -5288,6 +5288,7 @@
     if (/^Count\$(Devotion|DevotionDual)\.(White|Blue|Black|Red|Green)(\.(White|Blue|Black|Red|Green))?$/.test(base)) return true;
     if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
     if (/^TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Dusk Urchins : « draw a card for each -1/-1 counter on it »
+    if (/^Remembered\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Nils : {X} = marqueurs de la créature attaquante retenue
     if (/^TriggeredSpellAbility\$CardManaCost(LKI)?$/.test(base)) return true; // Sunbird's Invocation : X = valeur de mana du sort déclencheur
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard|TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
     if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
@@ -5345,6 +5346,9 @@
       // « CardCounters.ALL » (Twenty-Toed Toad) : total de TOUS les marqueurs de la carte
       if (/^ALL$/i.test(t2)) n = Object.values(cc0.counters || {}).reduce((a, x) => a + (+x || 0), 0);
       else { const key2 = /^P1P1$/i.test(t2) ? '+1/+1' : /^M1M1$/i.test(t2) ? '-1/-1' : t2.toLowerCase(); n = (cc0.counters && (cc0.counters[key2] || 0)) || 0; } }
+    else if ((mm = base.match(/^Remembered\$CardCounters\.([A-Za-z0-9]+)$/))) { const rc = ctx.atk ? (s.cards[ctx.atk.id] || ctx.atk) : null; const t2 = mm[1]; // Nils : marqueurs de la créature attaquante retenue
+      if (/^ALL$/i.test(t2)) n = Object.values((rc && rc.counters) || {}).reduce((a, x) => a + (+x || 0), 0);
+      else { const key2 = /^P1P1$/i.test(t2) ? '+1/+1' : /^M1M1$/i.test(t2) ? '-1/-1' : t2.toLowerCase(); n = (rc && rc.counters && rc.counters[key2]) || 0; } }
     else if (base === 'PlayerCountOpponents$Amount') n = Math.max(0, living(s).length - 1);
     else if (base === 'Sacrificed$CardPower') n = (s.lastSac && s.lastSac.pow) || 0;
     else if (base === 'Sacrificed$CardToughness') n = (s.lastSac && s.lastSac.tou) || 0;
@@ -16072,7 +16076,7 @@
           const c = s.cards[id]; const q = cb.attackers[id]; const pw = cb.pw[id] && s.cards[cb.pw[id]];
           for (const [o, f, sc2] of fgStatsAll(s, 'CantAttackUnless')) { if (!fgValid(s, o, f.ValidCard || 'Creature', { card: c })) continue;
             const T = String(f.Target || 'You').split(',').map((x) => x.trim()); if (!(pw ? T.includes('Planeswalker.YouCtrl') && pw.ctrl === o.ctrl : T.includes('You') && q === o.ctrl)) continue;
-            const n = /^\d+$/.test(f.Cost) ? +f.Cost : Math.max(0, fgAmount(s, o, sc2, f.Cost, { me: o, src: o, lki: [] })); if (n) { taxTot += n; taxBy.push(`${St().cardName(s, o)} : {${n}}`); } } }
+            const n = /^\d+$/.test(f.Cost) ? +f.Cost : Math.max(0, fgAmount(s, o, sc2, f.Cost, { me: o, src: o, lki: [], atk: c })); if (n) { taxTot += n; taxBy.push(`${St().cardName(s, o)} : {${n}}`); } } }
         if (taxTot && !a.manual) {
           const plan = planPay(s, pid, '', 0, taxTot, ids);
           if (!plan.ok) { warn(s, pid, `Attaquer coûte {${taxTot}} (${taxBy.join(', ')}) : pas assez de mana. Retire des attaquants.`); return true; }
