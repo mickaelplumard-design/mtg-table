@@ -3209,7 +3209,7 @@
     // « révèle §0 » : la carte s'affiche en grand chez tout le monde, sauf chez celui qui la révèle
     try {
       if (lastRevIdx > V.log.length || !lastRevIdx) lastRevIdx = V.log.length;
-      const rev = [];
+      const rev = []; const revBy = new Set();
       for (let i = lastRevIdx; i < V.log.length; i++) {
         const l = V.log[i]; if (!l || !l.refs || !l.refs.length) continue;
         if (l.pid === PID) continue;
@@ -3217,14 +3217,14 @@
         // « révèle » : son message contenait « révél » et la carte SOURCE (Mystique forgepierre) partait
         // dans la fenêtre « carte révélée » avec la carte réellement révélée. Un texte cité entre « » n'est
         // pas une révélation : seules les lignes de kind « reveal » (ou sans citation) comptent.
-        if (l.kind === 'reveal' || (/révél/i.test(l.msg || '') && !/«/.test(l.msg || ''))) rev.push(...l.refs);
+        if (l.kind === 'reveal' || (/révél/i.test(l.msg || '') && !/«/.test(l.msg || ''))) { rev.push(...l.refs); revBy.add(l.pid); }
       }
       lastRevIdx = V.log.length;
       if (rev.length) {
-        const ks = [...new Set(rev)];
-        if (!modal) openModal({ type: 'reveal', keys: ks });
-        else if (modal.type === 'reveal') openModal({ type: 'reveal', keys: [...new Set((modal.keys || []).concat(ks))] });
-        else pendingReveal = (pendingReveal || []).concat(ks); // une autre fenêtre est ouverte : on attend
+        const ks = [...new Set(rev)]; const by = revBy.size === 1 ? [...revBy][0] : null;
+        if (!modal) openModal({ type: 'reveal', keys: ks, by });
+        else if (modal.type === 'reveal') openModal({ type: 'reveal', keys: [...new Set((modal.keys || []).concat(ks))], by: modal.by != null && modal.by === by ? by : null });
+        else pendingReveal = (pendingReveal || []).concat(ks.map((k) => ({ k, by }))); // une autre fenêtre est ouverte : on attend
       }
     } catch (e) { /* jamais bloquant */ }
     const el = $('#log');
@@ -3278,6 +3278,35 @@
     } catch (e) { return false; }
   }
   const COLOR_FR = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
+  // Ce qui manque pour payer le coût imprimé avec les seules sources cochées (+ réserve de mana) :
+  // renvoie « {1}{G} » ou '' si tout est là (même logique que enoughFor).
+  function missingFor(sel, srcs, costTxt) {
+    try {
+      const need = { W: 0, U: 0, B: 0, R: 0, G: 0 }; let gen = 0;
+      for (const m of String(costTxt || '').matchAll(/\{([^}]+)\}/g)) {
+        const t = m[1];
+        if (/^\d+$/.test(t)) gen += +t;
+        else if (t === 'X') continue;
+        else if (t.length === 1 && /^[WUBRGC]$/i.test(t)) { if (t.toUpperCase() === 'C') gen++; else need[t.toUpperCase()]++; }
+        else if (t.includes('/')) { const f = t.split('/')[0]; if (/^[WUBRG]$/i.test(f)) need[f.toUpperCase()]++; else gen++; }
+        else gen++;
+      }
+      const units = [];
+      for (const s of srcs) if (sel.has(s.id)) for (const y of s.syms) units.push(y.split(''));
+      const pool = (me() && me().mana) || {};
+      const used = new Set(); const miss = {};
+      for (const col of 'WUBRG') {
+        let n = need[col] - (pool[col] || 0);
+        for (let i = 0; i < units.length && n > 0; i++) if (!used.has(i) && units[i].length === 1 && units[i][0] === col) { used.add(i); n--; }
+        for (let i = 0; i < units.length && n > 0; i++) if (!used.has(i) && units[i].includes(col)) { used.add(i); n--; }
+        if (n > 0) miss[col] = n;
+      }
+      const left = Math.max(0, gen - (units.length - used.size));
+      let txt = left ? '{' + left + '}' : '';
+      for (const col of 'WUBRGC'.slice(0, 5)) if (miss[col]) txt += ('{' + col + '}').repeat(miss[col]);
+      return txt;
+    } catch (e) { return ''; }
+  }
   // Texte avec symboles de mana : « {2}{G} » → pastilles rondes (W blanc, U bleu, B noir, R rouge, G vert, C incolore, chiffres)
   const manaTxt = (txt) => esc(txt).replace(/\{([WUBRGC]|\d+|X|T|Q|E)\}/g, (m0, k) => k === 'T' ? '<span class="pip m-T" title="Engager">⟳</span>' : k === 'Q' ? '<span class="pip m-T" title="Dégager">⟲</span>' : k === 'E' ? '<span class="pip m-C" title="Énergie">⚡</span>' : /^[WUBRGC]$/.test(k) ? `<span class="pip m-${k}" title="${COLOR_FR[k]}"></span>` : `<span class="pip m-C">${k}</span>`);
   // Valeur approximative d'un coût écrit (« {2}{U}{U} » → 4) : sert à proposer un coût alternatif MOINS cher
@@ -4193,7 +4222,11 @@
     // Si un adversaire contrôle ma recherche (Opposition Agent), c'est lui qui a la fenêtre : pas moi
     let oaMe = null; try { oaMe = MT.Rules._fg && MT.Rules._fg.oaCtrl ? MT.Rules._fg.oaCtrl(Object.assign({}, V, { db: DB })) : null; } catch (e) { oaMe = null; }
     const mySearch = m.searching && (!oaMe || oaMe === PID);
-    if (pendingReveal && pendingReveal.length && !modal) { openModal({ type: 'reveal', keys: pendingReveal }); pendingReveal = null; }
+    if (pendingReveal && pendingReveal.length && !modal) {
+      const ks = [...new Set(pendingReveal.map((x) => (x && x.k) || x))];
+      const bys = new Set(pendingReveal.map((x) => (x && x.by != null ? x.by : null)));
+      openModal({ type: 'reveal', keys: ks, by: bys.size === 1 ? [...bys][0] : null }); pendingReveal = null;
+    }
     if ((m.peek.length || mySearch) && !modal) openModal({ type: 'library' });
     { const scx = searchCtx(); if (scx && scx.other && !modal) openModal({ type: 'library' }); }
     // La fenêtre de bibliothèque ne sert qu'à chercher/regarder : dès qu'il n'y a plus de recherche
@@ -4717,6 +4750,14 @@
   });
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
+    // Appui long sur « ↶ Annuler » : le menu (dernière action / rejouer le tour depuis le début)
+    const undoT = e.target.closest('[data-top="undo"]');
+    if (undoT) {
+      clearTimeout(lpT); undoLpAt = 0;
+      const ex = e.clientX, ey = e.clientY, el = undoT;
+      lpT = setTimeout(() => { lpT = null; undoLpAt = 1; if (el.isConnected) el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: ex, clientY: ey })); }, 450);
+      return;
+    }
     // Appui long sur une zone vide du plateau : le menu du clic droit (créer un jeton, correction manuelle…)
     const empty = !e.target.closest('.card[data-id]') && e.target.closest('[data-zone], .board, #myBoard, #opponents, #table');
     if (empty) {
@@ -5264,6 +5305,8 @@
     }
     const top = b.dataset.top;
     if (!top) return;
+    // Après un clic droit / appui long sur « Annuler » (menu ouvert), le relâchement n'annule rien
+    if (top === 'undo' && undoLpAt) { undoLpAt = 0; return; }
     switch (top) {
       case 'zcolToggle': { const q = b.dataset.pid || ''; const set = new Set(LS.get('mt.zcolOff', [])); if (set.has(q)) set.delete(q); else set.add(q);
         LS.set('mt.zcolOff', [...set]); renderGame(); break; }
@@ -5704,10 +5747,23 @@
     const cw = (sample ? sample.offsetWidth : 70) / r.width, ch = (sample ? sample.offsetHeight : 98) / r.height;
     act({ type: 'arrange', cw, ch, rows: +bfEl.dataset.rows || 3, touch: PHONE });
   }
+  // Clic droit / appui long sur « ↶ Annuler » en jeu : menu pour annuler la dernière action ou
+  // rejouer tout le tour depuis le début (l'état restauré est celui d'après dégagement et pioche).
+  let undoLpAt = 0;
+  function undoMenu() {
+    const n = (V && V.undoN) | 0;
+    return [
+      { title: '↶ Annuler' },
+      { label: 'Annuler la dernière action', fn: () => act({ type: 'undo' }) },
+      { label: n ? `⏮ Rejouer mon tour depuis le début (${n} action${n > 1 ? 's' : ''})` : '⏮ Rejouer mon tour depuis le début', fn: () => act({ type: 'undoTurn' }) },
+    ];
+  }
   document.addEventListener('contextmenu', (e) => {
     if (!V || V.phase !== 'game') return;
     if (e.target.closest('input, textarea')) return;
     e.preventDefault();
+    // « Annuler » : le menu de l'annulation (dernière action / tout le tour)
+    if (e.target.closest('[data-top="undo"]')) { showMenu(e.clientX, e.clientY, undoMenu()); return; }
     const ctr = e.target.closest('.ctr');
     if (ctr) { actM({ type: 'counter', id: ctr.closest('.card').dataset.id, k: ctr.dataset.ctr, d: -1 }); return; }
     const pcc = e.target.closest('[data-pc]');
@@ -5914,7 +5970,21 @@
     const cnt = (t) => { const all = ids.filter((id) => !t || hasTy(id, t)); const v = valid ? all.filter((id) => valid.includes(id)).length : 0; return valid ? `${v ? v + ' valide' + (v > 1 ? 's' : '') + ' / ' : ''}${all.length}` : String(all.length); };
     const btns = (valid ? [['valid', `✓ Valides (${valid.length})`]] : []).concat(types.map(([t, l]) => [t, `${l} (${cnt(t)})`]));
     return `<div class="lib-bar"><input id="libQ" type="search" placeholder="🔍 Nom, type ou texte (dragon, art, vol…)" value="${esc(modal.q || '')}" autocomplete="off">
+      <span class="muted tgn" id="libN"></span><button class="small ghost tgreset" data-lreset hidden>↺ Réinitialiser</button>
       ${btns.map(([t, l]) => `<button class="small ${(modal.ty || '') === t ? 'primary' : 'ghost'}" data-lty="${t}">${l}</button>`).join('')}</div>`;
+  }
+  // Compteur de cartes affichées à droite de la recherche + bouton « Réinitialiser » quand un filtre est actif
+  function libNSet(n, tot, filt) {
+    const el = $('#libN'); if (!el) return;
+    el.textContent = `${n} carte${n > 1 ? 's' : ''}${tot != null && tot !== n ? ' / ' + tot : ''}`;
+    const rs = document.querySelector('.lib-bar [data-lreset]'); if (rs) rs.hidden = !filt;
+  }
+  // Bulle de rappel de la carte source (même présentation que la fenêtre de cibles) : vignette + nom + texte
+  function tgreCard(key, who) {
+    const d = key ? (DB[key] || null) : null; if (!d) return '';
+    const col = (who && who.color) || '#888';
+    const txt = String(d.textFr || d.text || '').replace(/\s*\n+\s*/g, ' · ').trim();
+    return `<div class="tgre"><div class="sitem" data-key="${esc(key)}" style="--pc:${esc(col)}">${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(key))}</b>${who ? ` <span class="sowner" style="color:${esc(col)}">· ${esc(who.name || '')}</span>` : ''}<div class="stext">${esc(txt.slice(0, 300))}</div></div></div></div>`;
   }
 
   function renderModal(first) {
@@ -6000,12 +6070,20 @@
       const hadFocus = document.activeElement && document.activeElement.id === 'libQ';
       box.innerHTML = `<div class="mh"><h3>${ZT[modal.zone]} de ${esc(p.name)} (${ids.length})</h3><button data-close>Fermer</button></div>
         <div class="mb">${ids.length > 1 ? libBar(ids) : ''}<div class="grid" id="libGrid"></div></div>`;
-      const fill = () => { const f = libFilter(ids); $('#libGrid').innerHTML = f.map((id) => cardHTML(id, 'grid')).join('') || `<span class="muted">${ids.length ? 'Aucune carte ne correspond.' : 'Vide.'}</span>`; };
+      const fill = () => { const f = libFilter(ids); libNSet(f.length, ids.length, !!(modal.q || modal.ty)); $('#libGrid').innerHTML = f.map((id) => cardHTML(id, 'grid')).join('') || `<span class="muted">${ids.length ? 'Aucune carte ne correspond.' : 'Vide.'}</span>`; };
       fill();
       const q = $('#libQ');
       if (q) {
         q.oninput = () => { modal.q = q.value; fill(); };
-        box.querySelector('.lib-bar').onclick = (e) => { const t = e.target.closest('[data-lty]'); if (!t) return; modal.ty = t.dataset.lty; box.querySelectorAll('[data-lty]').forEach((x) => { x.classList.toggle('primary', x === t); x.classList.toggle('ghost', x !== t); }); fill(); };
+        box.querySelector('.lib-bar').onclick = (e) => {
+          const rs = e.target.closest('[data-lreset]');
+          if (rs) {
+            modal.q = ''; modal.ty = ''; q.value = '';
+            box.querySelectorAll('[data-lty]').forEach((x) => { const on = (x.dataset.lty || '') === ''; x.classList.toggle('primary', on); x.classList.toggle('ghost', !on); });
+            fill(); return;
+          }
+          const t = e.target.closest('[data-lty]'); if (!t) return; modal.ty = t.dataset.lty; box.querySelectorAll('[data-lty]').forEach((x) => { x.classList.toggle('primary', x === t); x.classList.toggle('ghost', x !== t); }); fill();
+        };
         // Pas de focus d'office : en mode spectateur, ouvrir une main posait le curseur dans la
         // recherche (le clavier s'ouvrait et l'iPhone zoomait). On ne rend le focus qu'à qui l'avait.
         if (hadFocus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
@@ -6106,10 +6184,18 @@
       const inHand = !!(sp && sp.zone === 'hand');
       const lib = inGy ? p.zones[sp.zone] : sp && sp.top ? p.zones.library.filter((id) => sp.top.includes(id)) : p.zones.library;
       const hadFocus = document.activeElement && document.activeElement.id === 'libQ';
-      const bindBar = (fill) => {
+      const bindBar = (fill, dflt) => {
         const q = $('#libQ'); if (!q) return;
         q.oninput = () => { modal.q = q.value; fill(); };
-        box.querySelector('.lib-bar').onclick = (e) => { const t = e.target.closest('[data-lty]'); if (!t) return; modal.ty = t.dataset.lty; box.querySelectorAll('[data-lty]').forEach((x) => { x.classList.toggle('primary', x === t); x.classList.toggle('ghost', x !== t); }); fill(); };
+        box.querySelector('.lib-bar').onclick = (e) => {
+          const rs = e.target.closest('[data-lreset]');
+          if (rs) {
+            modal.q = ''; modal.ty = dflt || ''; q.value = '';
+            box.querySelectorAll('[data-lty]').forEach((x) => { const on = (x.dataset.lty || '') === (modal.ty || ''); x.classList.toggle('primary', on); x.classList.toggle('ghost', !on); });
+            fill(); return;
+          }
+          const t = e.target.closest('[data-lty]'); if (!t) return; modal.ty = t.dataset.lty; box.querySelectorAll('[data-lty]').forEach((x) => { x.classList.toggle('primary', x === t); x.classList.toggle('ghost', x !== t); }); fill();
+        };
         if (hadFocus || first) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
       };
       if (sp) {
@@ -6119,15 +6205,17 @@
         const fill = () => {
           const base = modal.ty === 'valid' ? valid : lib;
           const ids = libFilter(base, modal.ty === 'valid' ? '' : modal.ty).sort((a, b) => (valid.includes(b) - valid.includes(a)) || cname(V.cards[a].key).localeCompare(cname(V.cards[b].key)));
+          libNSet(ids.length, lib.length, !!modal.q || modal.ty !== 'valid');
           $('#libGrid').innerHTML = ids.map((id) => cardHTML(id, 'grid', { cls: valid.includes(id) ? 'match' : 'nomatch', inner: valid.includes(id) ? '<span class="okbadge">✓ valide</span>' : '' })).join('')
             || `<span class="muted">${modal.q || modal.ty !== 'valid' ? 'Aucune carte ne correspond à ce filtre.' : inGy ? (inHand ? 'Aucune carte valide dans ta main.' : 'Aucune carte valide dans ton cimetière.') : 'Aucune carte valide dans ta bibliothèque.'}</span>`;
         };
         box.innerHTML = `<div class="mh"><h3>${inHand ? '✋ Main' : inGy ? '🪦 Cimetière' : sp.top ? '👁 Dessus de la bibliothèque' : '🔎 Recherche'}${sc0.other ? ' (Opposition Agent : bibliothèque adverse)' : ''} : ${esc(sp.label)}</h3>
           ${sc0.other ? '<button data-searchdone class="primary">Ne rien trouver</button>' : `<button data-close class="primary">${sp.picked ? 'Terminer' : 'Ne rien prendre'}</button>`}</div>
+          ${tgreCard(sp.key, p)}
           <div class="mb"><p class="muted" style="margin-top:0">${sp.n - sp.picked > 1 ? `Encore ${sp.n - sp.picked} cartes à prendre.` : 'Clique sur la carte à prendre.'} Les cartes valides sont marquées « ✓ valide ».${inGy ? (inHand ? ' « Tout » affiche toute ta main.' : ' « Tout » affiche tout ton cimetière.') : sp.top ? (sp.rest === 'gy' ? ' Les autres iront au cimetière.' : sp.rest ? ' Les autres iront au-dessous de la bibliothèque, dans un ordre aléatoire.' : '') : ' La bibliothèque sera mélangée automatiquement.'}</p>
           ${libBar(lib, valid)}
           <div class="grid search" id="libGrid"></div></div>`;
-        fill(); bindBar(fill);
+        fill(); bindBar(fill, 'valid');
         { const nd = box.querySelector('[data-searchdone]'); if (nd) nd.onclick = () => { act({ type: 'searchDone' }); modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = ''; renderGame(); }; }
         if (sc0.other) { const h = box.querySelector('.mb p.muted'); if (h) h.textContent = h.textContent.replace('La bibliothèque sera mélangée automatiquement.', 'Tu contrôles cette recherche (Opposition Agent) : tu choisis à la place de l’adversaire, ou « Ne rien trouver ».'); }
         else { const oaNow = (MT.Rules && MT.Rules._fg && MT.Rules._fg.oaCtrl && V) ? MT.Rules._fg.oaCtrl(V) : null;
@@ -6138,6 +6226,7 @@
       const keepShuffle = $('#shuffleOnClose') ? $('#shuffleOnClose').checked : p.searching;
       const fill = () => {
         const ids = p.searching ? libFilter(ids0) : ids0;
+        libNSet(ids.length, ids0.length, !!(p.searching && (modal.q || modal.ty)));
         $('#libGrid').innerHTML = ids.map((id) => cardHTML(id, 'grid', { inner: `<span class="idx">${lib.indexOf(id) + 1}</span>` })).join('')
           || `<span class="muted">${p.searching && (modal.q || modal.ty) ? 'Aucune carte ne correspond à ce filtre.' : 'Plus rien à regarder.'}</span>`;
       };
@@ -6146,7 +6235,7 @@
         <div class="mb"><p class="muted" style="margin-top:0">La carte n°1 est celle du dessus. Clic sur une carte pour la déplacer.</p>
         ${p.searching ? libBar(ids0) : ''}
         <div class="grid" id="libGrid"></div></div>`;
-      fill(); bindBar(fill);
+      fill(); bindBar(fill, '');
     } else if (modal.type === 'tokens' && first) {
       box.innerHTML = `<div class="mh"><h3>Créer un jeton</h3><button data-close>Fermer</button></div>
         <div class="mb">
@@ -6187,8 +6276,10 @@
     } else if (modal.type === 'reveal') {
       const ks = (modal.keys || []).filter((k) => DB[k]);
       if (!ks.length) { closeModal(); return; }
+      const rp = modal.by != null ? V.players[modal.by] : null;
+      const rby = rp ? `<div class="revby">Révélée par <b style="color:${esc(rp.color || 'inherit')}">${esc(rp.name || '?')}</b></div>` : '';
       box.innerHTML = `<div class="mh"><h3>👁 Carte révélée</h3><button data-close class="primary">Fermer</button></div>
-        <div class="mb"><div class="revrow">${ks.map((k) => `<figure class="revc"><img src="${esc((DB[k] || {}).img || '')}" alt=""><figcaption>${esc(cname(k))}</figcaption></figure>`).join('')}</div></div>`;
+        <div class="mb">${rby}<div class="revrow">${ks.map((k) => `<figure class="revc"><img src="${esc((DB[k] || {}).img || '')}" alt=""><figcaption>${esc(cname(k))}</figcaption></figure>`).join('')}</div></div>`;
       return;
     } else if (modal.type === 'art') {
       box.innerHTML = `<div class="mh"><h3>${esc(modal.name || 'Commandant')}</h3><button data-close class="primary">Fermer</button></div>
@@ -6206,20 +6297,19 @@
           <span class="pnm">${esc(nm)}</span>
           <span class="psym">${manaTxt(x.syms.map((y) => y.split('').map((ch) => '{' + ch + '}').join('')).join(''))}</span></button>`;
       };
+      const miss = missingFor(modal.sel, srcs, d.cost);
+      const allOn = srcs.length > 0 && modal.sel.size === srcs.length;
       box.innerHTML = `<div class="mh"><h3>💧 Payer : ${esc(cname(c.key))} <span class="muted">${manaTxt(d.cost || '')}</span></h3><button data-close class="primary">Annuler</button></div>
+        ${tgreCard(c.key)}
         <div class="mb paymb"><p class="muted paynote" style="margin-top:0">Choisis les sources à engager. Le coût final (réductions comprises) est calculé par le jeu : tout ce qui est coché peut être utilisé, rien d’autre ne le sera. Décoche un terrain pour le garder dégagé.</p>
         <div class="paygrid">${srcs.map(chip).join('')}</div>
+        <div class="paymiss ${miss ? 'warn' : 'ok'}" id="payMiss">${miss ? `Il manque ${manaTxt(miss)}` : 'Assez de mana coché ✓'}</div>
         <div class="row paybar">
-          <button class="small ghost" data-payall>Tout cocher / décocher</button>
+          <button class="small ghost" data-payall>${allOn ? 'Tout décocher' : 'Tout cocher'}</button>
           <span><button class="small ghost" data-payauto title="Laisser le jeu choisir (comme avant)">Automatique</button>
           <button class="primary" data-paygo>Payer et lancer</button></span></div></div>`;
       box.querySelectorAll('[data-pay]').forEach((el) => { el.onclick = () => {
         const id2 = el.dataset.pay; if (modal.sel.has(id2)) modal.sel.delete(id2); else modal.sel.add(id2);
-        // Assez de mana coché pour le coût affiché : on lance tout seul
-        if (modal.sel.size && enoughFor(modal.sel, srcs, d.cost)) {
-          const o = Object.assign({}, modal.opts || {}, { paySrc: [...modal.sel] }); const idc = modal.id;
-          closeModal(); act(Object.assign({ type: 'cast', id: idc }, o)); return;
-        }
         renderModal();
       }; });
       { const all = box.querySelector('[data-payall]'); if (all) all.onclick = () => { if (modal.sel.size === srcs.length) modal.sel.clear(); else srcs.forEach((x) => modal.sel.add(x.id)); renderModal(); }; }
