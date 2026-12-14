@@ -16765,5 +16765,37 @@ t('Assault Suit : la créature équipée passe à l’adversaire (dégagée) pui
   return true;
 });
 
+// 474. Barbarian Class : « Whenever you roll one or more dice, target creature you control gets +2/+0
+// et acquiert la menace jusqu'à la fin du tour » (niveau 2 seulement ; le jet de l'adversaire ne déclenche rien)
+t('Barbarian Class : lancer un dé au niveau 2 booste une créature contrôle et donne la menace', () => {
+  const s = H.game(db);
+  const cls = H.add(s, 'A', k('Barbarian Class'), 'battlefield');
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const roll = (q) => MT.Rules._apply(s, { kind: 'ability', ctrl: q, key: k('Barbarian Class'), targets: [] }, 'Roll a d20.', s.cards[cls]);
+  // niveau 1 : la capacité du niveau 2 n'existe pas
+  roll('A');
+  if (s.stack.length) return 'déclencheur actif au niveau 1';
+  // niveau 2 : le lancer de dé déclenche la capacité, qui ne cible que mes créatures
+  s.cards[cls].level = 2;
+  roll('A');
+  const it = s.stack.find((x) => x.srcId === cls);
+  if (!it) return 'aucun déclencheur au niveau 2';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid).filter((x) => x.id);
+  if (!cands.some((x) => x.id === mine) || cands.some((x) => x.id === theirs)) return 'cibles = ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: mine }] });
+  H.resolve(s);
+  const mods = (s.cards[mine].mods || []).reduce((a, x) => a + (x.p || 0), 0);
+  const kw = MT.Rules.kwOf(s, s.cards[mine]);
+  if (mods !== 2 || !kw.menace) return `ours +${mods}/0 (2) menace=${!!kw.menace}`;
+  if ((s.cards[theirs].mods || []).length || MT.Rules.kwOf(s, s.cards[theirs]).menace) return 'une créature adverse a été boostée';
+  // le jet de l'adversaire ne déclenche pas la capacité dont A contrôle la classe
+  H.nextTurn(s);
+  const n0 = s.stack.length;
+  roll('B');
+  if (s.stack.length !== n0) return 'un jet adverse a déclenché la capacité';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

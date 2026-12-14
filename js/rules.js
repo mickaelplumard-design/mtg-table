@@ -240,6 +240,8 @@
       else if (/^whenever (a|each) player draws (a|one or more) cards?/.test(cond)) evs.push('anydraw');
       else if (/^whenever you draw (a|one or more) cards?/.test(cond)) evs.push('youdraw');
       if (/^whenever you gain life/.test(cond)) evs.push('gainlife');
+      // Barbarian Class : « Whenever you roll one or more dice, … » (un déclenchement par lancer, quel que soit le nombre de dés)
+      if (/^whenever you roll one or more dice/.test(cond)) evs.push('rollDie');
       // Wedding Ring : « Whenever an opponent who controls an artifact named CARDNAME draws a card / gains life
       // during their turn, … » — le joueur qui pioche/gagne doit contrôler un artefact du nom de la source.
       if ((w = cond.match(/^whenever an opponent who controls an artifact named .+? (draws a card|gains life) during their turn$/i))) {
@@ -10415,8 +10417,9 @@
       }],
       [/^(target creature|CARDNAME)(?: with [a-z0-9 ]+?)? can't be blocked this turn$/, (m) => { const c = m[1] === 'CARDNAME' ? self() : tCard(); if (!c) return false; c.kwTemp = c.kwTemp || {}; c.kwTemp.unblockable = true; }],
       // « Until end of turn, target creature with defender gains haste, can attack as though it didn't have defender, and assigns combat damage equal to its toughness… »
-      [/^(?:until end of turn, )?(target creature|CARDNAME)(?: with [a-z]+)? ((?:gets [+-]\d+\/[+-]\d+|gains [a-z ]+?|can attack (?:this turn )?as though it didn't have defender|assigns combat damage equal to its toughness rather than its power)(?:,? (?:and )?(?:gets [+-]\d+\/[+-]\d+|gains [a-z ]+?|can attack (?:this turn )?as though it didn't have defender|assigns combat damage equal to its toughness rather than its power))*)(?: until end of turn| this turn)?$/, (m) => {
-        const c = m[1] === 'CARDNAME' ? self() : tCard(); if (!c) return false; c.kwTemp = c.kwTemp || {};
+      [/^(?:until end of turn, )?(target creature|CARDNAME)(?: with [a-z]+| you control)? ((?:gets [+-]\d+\/[+-]\d+|gains [a-z ]+?|can attack (?:this turn )?as though it didn't have defender|assigns combat damage equal to its toughness rather than its power)(?:,? (?:and )?(?:gets [+-]\d+\/[+-]\d+|gains [a-z ]+?|can attack (?:this turn )?as though it didn't have defender|assigns combat damage equal to its toughness rather than its power))*)(?: until end of turn| this turn)?$/, (m) => {
+        const c = m[1] === 'CARDNAME' ? self() : tCard(); if (!c) return false;
+        if (/^target creature you control/i.test(m[0]) && c.ctrl !== ctrl) return false; c.kwTemp = c.kwTemp || {};
         let g;
         if ((g = m[2].match(/gets ([+-]\d+)\/([+-]\d+)/))) c.mods = (c.mods || []).concat({ p: +g[1], t: +g[2] });
         if ((g = m[2].match(/gains ([a-z ]+?)(?:,|$| and )/))) grantKw(c, g[1]);
@@ -12492,6 +12495,7 @@
     }
     if (ev === 'F:DamageDoneOnce') fire(s, 'F:DamageAll', ctx);
     if (ev === 'F:ChangesZone' && ctx.to === 'exile') fire(s, 'F:Exiled', ctx);
+    if (ev === 'F:RolledDieOnce') fire(s, 'rollDie', ctx); // texte Oracle « Whenever you roll one or more dice »
     if (ev === 'youAttack' && s.combat) { const by = {}; for (const id of ctx.ids || []) { const tg = (s.combat.pw && s.combat.pw[id]) || s.combat.attackers[id]; (by[tg] = by[tg] || []).push(id); }
       for (const tg in by) fire(s, 'F:AttackersDeclaredOneTarget', { pid: ctx.pid, ids: by[tg], tgt: tg }); }
     if (ev === 'youAttack') fire(s, 'F:AttackersDeclared', ctx);
@@ -12737,6 +12741,7 @@
       case 'oppPermDiscard': return !!ctx.card && ctx.pid !== c.ctrl && !ctx.card.token;
       case 'playExile': return ctx.pid === c.ctrl;
       case 'youdraw': return ctx.pid === c.ctrl;
+      case 'rollDie': return ctx.pid === c.ctrl;
       case 'anydraw': return true;
       case 'gainlife': return ctx.pid === c.ctrl;
       case 'targeted': {
