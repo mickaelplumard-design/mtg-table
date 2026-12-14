@@ -883,7 +883,7 @@
         }
       }
       if (!mine.length && !mineD.length && !(sc.repl || []).some((p) => p.Description && strip(p.Description) === strip(l))) {
-        const W = (x) => new Set(strip(x).split(' ')); const sim = (a, b) => { const A = W(a), B = W(b); let n = 0; for (const w of A) if (B.has(w)) n++; return n / (A.size + B.size - n); };
+        const W = (x) => new Set(strip(x).split(' ').map((w) => w.length > 3 ? w.replace(/([^s])s$/, '$1') : w)); const sim = (a, b) => { const A = W(a), B = W(b); let n = 0; for (const w of A) if (B.has(w)) n++; return n / (A.size + B.size - n); }; // pluriel : « Other Goblins get » ≈ « Other Goblin creatures get » (Goblin King)
         const r = sc.stat.filter((p) => p.Description && !oset.has(strip(p.Description))).map((p) => [p, sim(p.Description, l)]).sort((a, b) => b[1] - a[1]);
         const oth = r.find(([p]) => p.Description !== (r[0] || [{}])[0].Description);
         if (r.length && r[0][1] >= 0.7 && (!oth || oth[1] < r[0][1] - 0.1)) { mine = r.filter(([p]) => p.Description === r[0][0].Description).map(([p]) => p); fz.push([mine[0].Description, l]); }

@@ -16611,5 +16611,39 @@ t('Sigarda / Tajuru Preserver : un adversaire ne peut pas vous faire sacrifier (
   return true;
 });
 
+// 869. Goblin King : statique Forge « Other Goblins get +1/+1 and have mountainwalk » reconnue malgré
+// l'écart de formulation (Oracle « Other Goblins » / Description « Other Goblin creatures »).
+t('Goblin King : autres Goblins +1/+1 et traversée des montagnes (statique Forge Continuous)', () => {
+  const db2 = Object.assign({}, db, {
+    tgk: { key: 'tgk', name: 'Goblin King', type: 'Creature — Goblin', cost: '{1}{R}{R}', cmc: 3, power: '2', toughness: '2',
+      text: 'Other Goblins get +1/+1 and have mountainwalk.',
+      forge: 'Name:Goblin King\nS:Mode$ Continuous | Affected$ Creature.Goblin+Other | AddPower$ 1 | AddToughness$ 1 | AddKeyword$ Landwalk:Mountain | Description$ Other Goblin creatures get +1/+1 and have mountainwalk.' },
+    tgob: { key: 'tgob', name: 'Test Goblin', type: 'Creature — Goblin', cost: '{1}{R}', cmc: 2, power: '2', toughness: '2', text: '' },
+    thum: { key: 'thum', name: 'Test Human', type: 'Creature — Human', cost: '{1}{W}', cmc: 2, power: '2', toughness: '2', text: '' },
+    tmt: { key: 'tmt', name: 'Test Mountain', type: 'Basic Land — Mountain', text: '' },
+  });
+  const cov = MT.Rules.coverage(db2, 'tgk');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const king = H.add(s, 'A', 'tgk', 'battlefield');
+  const gob = H.add(s, 'A', 'tgob', 'battlefield');
+  const hum = H.add(s, 'A', 'thum', 'battlefield');
+  const blocker = H.add(s, 'B', 'thum', 'battlefield');
+  MT.Rules.sba(s);
+  // +1/+1 pour les autres Goblins seulement
+  if (MT.Rules.pt(s, s.cards[gob]).p !== 3 || MT.Rules.pt(s, s.cards[gob]).t !== 3) return 'le Goblin allié n’est pas 3/3 : ' + JSON.stringify(MT.Rules.pt(s, s.cards[gob]));
+  if (MT.Rules.pt(s, s.cards[king]).p !== 2 || MT.Rules.pt(s, s.cards[king]).t !== 2) return 'Goblin King s’est boosté lui-même : ' + JSON.stringify(MT.Rules.pt(s, s.cards[king]));
+  if (MT.Rules.pt(s, s.cards[hum]).p !== 2) return 'un non-Goblin a été boosté';
+  // traversée des montagnes : imblocable si le défenseur contrôle une montagne, blocable sinon
+  if (!MT.Rules.kwOf(s, s.cards[gob])['walk:mountain']) return 'walk:mountain absent sur le Goblin allié';
+  if (MT.Rules.kwOf(s, s.cards[king])['walk:mountain']) return 'Goblin King a reçu traversée des montagnes (il ne se cible pas lui-même)';
+  if (!MT.Rules.canBlockAtt(s, s.cards[blocker], s.cards[gob])) return 'sans montagne, le Goblin devrait être blocable';
+  H.add(s, 'B', 'tmt', 'battlefield');
+  if (MT.Rules.canBlockAtt(s, s.cards[blocker], s.cards[gob])) return 'avec une montagne chez le défenseur, le Goblin devrait être imblocable';
+  if (!MT.Rules.canBlockAtt(s, s.cards[blocker], s.cards[hum])) return 'un Humain sans traversée devrait rester blocable';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
