@@ -123,6 +123,8 @@
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
   function show(id) {
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; fitPhone();
+    // Accueil : le bouton « Entrer » suit le champ, et le curseur va dans le champ s'il est vide
+    if (id === 'home') { try { majEntrer(); if (!$('#nameInput').value.trim()) setTimeout(() => { try { $('#nameInput').focus({ preventScroll: true }); } catch (e) { /* rien */ } }, 80); } catch (e) { /* rien */ } }
     // Les messages de connexion de l'écran précédent ne doivent pas réapparaître en bulle en jeu
     if (id === 'game') lastStatus = ['', ''];
     majBulleNet();
@@ -132,9 +134,18 @@
     const b = $('#netBulle'); if (!b) return;
     const enJeu = !document.getElementById('game').hidden;
     const txt = enJeu ? String(lastStatus[0] || '').trim() : '';
-    if (txt) { b.className = lastStatus[1] || ''; b.firstElementChild.textContent = txt; b.hidden = false; }
-    else { b.hidden = true; }
+    if (txt) { clearTimeout(bulleInfoT); bulleInfoT = 0; b.className = lastStatus[1] || ''; b.firstElementChild.textContent = txt; b.hidden = false; }
+    else if (!bulleInfoT) { b.hidden = true; }
     const gs = $('#gameStatus'); if (gs) { gs.textContent = ''; gs.className = 'status'; }
+  }
+  // Bulle d'information passagère au même endroit (ex. pourquoi « Finir le tour » s'arrête) ;
+  // un vrai message de connexion la remplace immédiatement.
+  let bulleInfoT = 0;
+  function bulleInfo(msg, ms) {
+    const b = $('#netBulle'); if (!b || document.getElementById('game').hidden) return;
+    clearTimeout(bulleInfoT);
+    b.className = 'info'; b.firstElementChild.textContent = msg; b.hidden = false;
+    bulleInfoT = setTimeout(() => { bulleInfoT = 0; try { majBulleNet(); } catch (e) { /* rien */ } }, ms || 3200);
   }
   // Téléphone / tablette : la table est prévue pour un écran d'ordinateur. En partie et en paysage, on élargit la page « virtuelle »
   // (le navigateur réduit tout à l'écran) pour qu'elle fasse ~560 px de haut ; en portrait, on demande de tourner l'appareil.
@@ -144,6 +155,9 @@
   // est élargi à ~1390 px par fitPhone — les media queries de largeur/hauteur y sont donc inutilisables.
   document.documentElement.classList.toggle('petitecran', Math.min(screen.width || 9999, screen.height || 9999) <= 640);
   document.documentElement.classList.toggle('touch', PHONE); // tactile : pas de sélection de texte à l'appui long
+  // Réglage ⚙ « Taille du texte » (normal / grande) : classe globale posée dès le chargement
+  function majTexte() { document.documentElement.classList.toggle('txt-grand', LS.get('mt.txtSize', 'normal') === 'grand'); }
+  majTexte();
   const landQ = matchMedia('(orientation: landscape)');
   // Android : plein écran + paysage verrouillé au premier toucher en partie (impossible sur iPhone : message « tourne »)
   document.addEventListener('pointerdown', (e) => {
@@ -485,9 +499,28 @@
       // Cookie de connexion : la couleur choisie suit le joueur d'un appareil à l'autre
       if (MT.Srv) MT.Srv.garderProfil(nm, b.dataset.hcol);
     }; }
-  { const ni = $('#nameInput'); if (ni) ni.addEventListener('input', () => { refreshHomeColors(); setNameOk(ni.value.trim().length >= 2); }); }
+  { const ni = $('#nameInput'); if (ni) ni.addEventListener('input', () => { refreshHomeColors(); setNameOk(ni.value.trim().length >= 2); majEntrer(); }); }
   refreshHomeColors();
   setNameOk(nameInput.value.trim().length >= 2); // pseudo déjà connu : le ✓ est là dès l'ouverture
+  // Bouton « Entrer » grisé tant que le pseudo fait moins de 2 caractères ; curseur placé dans le champ
+  // à l'ouverture (jamais quand on revient d'un écran où l'on était en train de taper ailleurs).
+  function majEntrer() {
+    const b = $('#enterBtn'); if (!b) return;
+    const ok = String((($('#nameInput') || {}).value) || '').trim().length >= 2;
+    b.disabled = !ok;
+    majHomeSaved();
+  }
+  // Ligne discrète sous le bouton quand le pseudo est déjà mémorisé sur cet appareil
+  function majHomeSaved() {
+    const el = $('#homeSaved'); if (!el) return;
+    const connu = majPseudo(LS.get('mt.name', '') || '');
+    const saisi = String((($('#nameInput') || {}).value) || '').trim();
+    const meme = connu.length >= 2 && !!saisi && saisi.toLowerCase() === connu.toLowerCase();
+    el.hidden = !meme;
+    el.textContent = meme ? 'Pseudo enregistré sur cet appareil — tu n’auras pas à le retaper.' : '';
+  }
+  majEntrer();
+  if (!nameInput.value.trim()) setTimeout(() => { try { nameInput.focus({ preventScroll: true }); } catch (e) { /* rien */ } }, 250);
   // Pas de salle tout de suite : on entre dans le salon, où l'on crée la salle ou rejoint par code
   function syncNoRoom() {
     const box = $('#noRoom'); if (!box) return;
@@ -590,6 +623,7 @@
     // Couleur choisie avant le pseudo : elle s'applique maintenant
     if (pendingColor) { rememberColor(n, pendingColor); if (MT.Srv) MT.Srv.garderProfil(n, pendingColor); pendingColor = ''; try { refreshHomeColors(); } catch (e) { /* accueil déjà refermé */ } }
     setNameOk(true);
+    try { majEntrer(); } catch (e) { /* fonctions de l'accueil pas encore prêtes */ }
     // Le ✓ vert près du champ remplace la phrase de confirmation
     const hs = $('#homeStatus'); if (hs) { hs.textContent = ''; hs.className = 'status'; }
     const hs2 = $('#homeStatus2'); if (hs2) { hs2.textContent = ''; hs2.className = 'status'; }
@@ -860,7 +894,7 @@
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
     const hereHTML = (/^[A-Z0-9]{4,}$/.test(curCode) && (!V || V.phase !== 'game'))
-      ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> · <span class="ok">salle ouverte</span> <span class="muted">· tu es dans cette salle</span></span></li>` : '';
+      ? `<li class="here"><span class="grow"><span class="muted">📍 Ta salle :</span> <b>${esc(curCode)}</b> · <span class="ok">salle ouverte</span> <span class="muted">· tu es dedans</span></span></li>` : '';
     const rl = $('#roomsList');
     // Parties gardées sur disque mais notées supprimées depuis un autre appareil : elles étaient
     // invisibles sans explication (une partie continuée sur l'iPhone disparaissait sur l'ordinateur).
@@ -3056,7 +3090,7 @@
     }
     $('#handBar').dataset.zone = 'hand'; $('#handBar').dataset.pid = PID;
     if (!spec) $('#handBar').innerHTML = m ? `<div class="tools">
-        <button class="small" data-top="finishTurn" title="Jouer la fin du tour : le jeu s'arrête au premier effet à résoudre">⏭ Finir le tour</button>
+        <button class="small" data-top="finishTurn" title="Jouer ton tour jusqu’au bout : passé une phase ou validé les déclarations, tu ne t’arrêtes que si un effet demande une décision">⏭ Finir le tour</button>
         ${V.strict === false ? '<button class="small" data-top="untap" title="Dégage tous tes permanents (manuel)">Dégager tout</button>' : '<button class="small" data-top="undo" title="Annuler ta dernière action (Ctrl+Z)">↶ Annuler</button>'}
         <button class="small" data-top="sortHand" title="Trier ta main : terrains à gauche, puis par coût">🃏 Trier la main</button>
         <button class="small" data-top="sortBf" title="Ranger ton plateau : créatures en haut, autres au milieu, terrains en bas">🧹 Trier le board</button>
@@ -3885,7 +3919,21 @@
       for (let i = 0; i < 200; i++) {
         const t = V.turn;
         if (!t || V.winner || t.pid !== who || t.n !== num) break;      // tour terminé
-        if (myChoice() || targeting) break;                             // un effet attend une décision
+        if (myChoice() || targeting) {                                   // un effet attend une décision
+          // On dit pourquoi « Finir le tour » s'arrête (bulle centrée par-dessus les plateaux)
+          let motif;
+          if (targeting) motif = 'cible à choisir — ' + (targeting.name || 'un sort');
+          else {
+            const ch = myChoice();
+            motif = ch.kind === 'order' ? 'ordre des capacités déclenchées à choisir'
+              : ch.kind === 'discard' ? `défausse de ${ch.n || 1} carte(s)` + (ch.why ? ' — ' + ch.why : '')
+              : ch.kind === 'bounce' ? 'permanent(s) à renvoyer en main' + (ch.why ? ' — ' + ch.why : '')
+              : ch.kind === 'sacrifice' ? 'permanent(s) à sacrifier' + (ch.why ? ' — ' + ch.why : '')
+              : 'choix à faire' + (ch.q ? ' — ' + String(ch.q).slice(0, 90) : (ch.why ? ' — ' + ch.why : ''));
+          }
+          bulleInfo('⏸ « Finir le tour » s’arrête : ' + motif);
+          break;
+        }
         // Déclaration d'attaquants / de bloqueurs : « Finir le tour » n'attaque pas et ne bloque pas,
         // il valide une déclaration vide (sinon le bouton s'arrêtait au début du combat).
         let a = null;
@@ -5263,6 +5311,11 @@
         // Les boutons « Aller au combat » et « Passer le tour » ne sont plus dans le bandeau : on les retrouve ici
         if (V.turn && V.turn.step && V.turn.step !== 'mulligan') items.push({ label: '▶ ' + passLabel(), fn: () => primaryAction() }, '-');
         items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
+        // Taille du texte : journal, rappels, pile et fenêtres — mémorisée pour cet appareil
+        const gr = LS.get('mt.txtSize', 'normal') === 'grand';
+        items.push('-', { title: '🔠 Taille du texte' });
+        items.push({ check: !gr, cls: 'radio', label: 'Normale', hint: 'La taille d’origine : journal et panneaux en petits caractères.', fn: () => { LS.set('mt.txtSize', 'normal'); majTexte(); } });
+        items.push({ check: gr, cls: 'radio', label: 'Grande', hint: 'Agrandit le journal, les rappels, la pile et les fenêtres : plus lisible sur un grand écran ou un portable.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
         // Filet de sécurité : si l'affichage reste agrandi (clavier iOS), on remet l'échelle à 1.
         items.push({ label: '↺ Rétablir l’affichage (zoom de la page)', fn: () => resetPageZoom() });
         // Les cartes ne se superposent jamais : chaque plateau est rangé par type à la taille de MON écran
@@ -6187,6 +6240,7 @@
         <h4>Déroulement automatique</h4>
         <ul>
         <li>Le tour avance tout seul : dégagement, entretien, pioche, phases, combat, fin de tour. Le bouton doré en haut (ou <b>Espace</b>) passe la priorité : « Aller au combat », « Fin du tour », « OK, résoudre ».</li>
+        <li><b>⏭ Finir le tour</b> (en bas de ton plateau) joue ton tour jusqu’au bout : il passe les phases, valide les déclarations d’attaquants et de bloqueurs vides, et ne s’arrête que si un effet demande une décision (choix ou cible à faire). Une bulle au centre de l’écran dit alors pourquoi il s’est arrêté.</li>
         <li><b>Double-clic</b> sur une carte en main : la lancer (elle va sur la pile) ou jouer le terrain. Tu peux aussi la glisser sur la pile. Les cartes jouables maintenant sont entourées de vert.</li>
         <li><b>Mana</b> : le coût est payé automatiquement avec tes terrains et sources de mana. Tu peux aussi cliquer sur un terrain pour mettre son mana dans ta réserve (pastilles à côté de ton nom) ; la réserve se vide à chaque étape.</li>
         <li>Les règles sont vérifiées : un terrain par tour, rituels et créatures seulement dans ta phase principale pile vide, pioche uniquement à l’étape de pioche, défausse jusqu’à 7 cartes en fin de tour, règle des légendaires, perte si tu pioches dans une bibliothèque vide…</li>
