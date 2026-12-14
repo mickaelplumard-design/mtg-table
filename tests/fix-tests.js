@@ -16797,5 +16797,45 @@ t('Barbarian Class : lancer un dé au niveau 2 booste une créature contrôle et
   return true;
 });
 
+// 475. Chaos Dragon : « At the beginning of combat on your turn, each player rolls a d20. If one or more opponents
+// had the highest result, this creature can't attack those players or planeswalkers they control this combat. »
+// RollDice Defined$ Player + RememberHighestPlayer$ True, puis Effect CantAttack ValidCard$ Card.EffectSource
+// Target$ Player.IsRemembered,Planeswalker.RememberedPlayerCtrl.
+t('Chaos Dragon : le meilleur résultat au d20 interdit d’attaquer ce joueur (et ses planeswalkers), pas les autres', () => {
+  const rnd0 = Math.random;
+  const mk = (vals) => {
+    const s = H.game3(db); s.phase = 'game';
+    const d = H.add(s, 'A', k('Chaos Dragon'), 'battlefield');
+    const pw = H.add(s, 'B', k('Jace Beleren'), 'battlefield');
+    let i = 0; Math.random = () => vals[i++ % vals.length];
+    s.turn = { pid: 'A', n: 5, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+    H.resolve(s);
+    return { s, d, pw };
+  };
+  const atk = (o, def) => {
+    o.s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    o.s.turn = { pid: 'A', n: 5, step: 'attackers' }; o.s.prio = { pid: 'A', passed: [] };
+    MT.Rules.action(o.s, 'A', { type: 'attack', id: o.d, def });
+    return !!o.s.combat.attackers[o.d];
+  };
+  try {
+    // A = 15, B = 18, C = 10 : B a le meilleur résultat
+    const o1 = mk([14.5 / 20, 17.5 / 20, 9.5 / 20]);
+    if (!o1.s.log.some((l) => /lance un d20 : 18/.test(l.msg))) return 'aucun lancer de d20 par participant dans le journal';
+    if (atk(o1, 'B')) return 'Chaos Dragon a pu attaquer B (meilleur résultat au d20)';
+    if (atk(o1, 'pw:' + o1.pw)) return 'Chaos Dragon a pu attaquer le planeswalker de B';
+    if (!atk(o1, 'C')) return 'Chaos Dragon ne peut plus attaquer C (10 au d20)';
+    // A = 20, B = 18, C = 10 : aucun adversaire n'a le meilleur résultat → aucune restriction
+    const o2 = mk([19.5 / 20, 17.5 / 20, 9.5 / 20]);
+    if (!atk(o2, 'B')) return 'restriction posée alors que A a le meilleur résultat';
+    // égalité A = 18, B = 18, C = 9 : B a aussi le meilleur résultat
+    const o3 = mk([17.5 / 20, 17.5 / 20, 8.5 / 20]);
+    if (atk(o3, 'B')) return 'égalité A/B : Chaos Dragon a pu attaquer B';
+    if (!atk(o3, 'C')) return 'égalité A/B : Chaos Dragon ne peut plus attaquer C';
+  } finally { Math.random = rnd0; }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -102,7 +102,7 @@
     }
     if (/CARDNAME can't block/i.test(text)) kw.cantBlock = true;
     if (/CARDNAME can't be blocked\.?$/im.test(text)) kw.unblockable = true;
-    if (/CARDNAME can't attack/i.test(text)) kw.defender = true;
+    if (/^\s*CARDNAME can't attack/im.test(text)) kw.defender = true; // ligne propre ; « At the beginning… CARDNAME can't attack those players » est une restriction de direction, pas Défenseur
     if (/CARDNAME can't be countered/i.test(text)) kw.uncounterable = true;
     if (/^Changeling(?: \(|$)/im.test(text)) kw.changeling = true;
     return kw;
@@ -5107,7 +5107,7 @@
   // ---------- Effets Forge (« DB$ Draw | NumCards$ 2 | SubAbility$ … ») ----------
   // Utilisés seulement quand la lecture du texte Oracle laisserait une partie « à faire à la main » et que toute la chaîne
   // d'effets du script est comprise (API, paramètres, filtres, quantités) ; sinon on garde la lecture du texte.
-  const FG_BASE = ['ActivationZone', 'UnlessCost', 'UnlessPayer', 'UnlessSwitched', 'UnlessResolveSubs', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
+  const FG_BASE = ['ModeCost', 'ActivationZone', 'UnlessCost', 'UnlessPayer', 'UnlessSwitched', 'UnlessResolveSubs', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
     'TargetMax', 'TargetsForEachPlayer', 'Optional', 'Cost', 'PrecostDesc', 'CostDesc', 'SorcerySpeed', 'ActivationLimit', 'Planeswalker', 'Ultimate', 'TargetUnique', 'TgtPromptMessage',
     'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
@@ -5161,7 +5161,7 @@
     CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
-    RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
+    RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
@@ -5188,6 +5188,9 @@
   const FG_DEF = /^(Spawner>TriggeredCard|ExiledWith|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
+    // « Player.Opponent+IsRemembered » (Chaos Dragon) : les joueurs retenus par l'effet en cours, filtrés
+    const mIR = /^(.+)\+IsRemembered$/.exec(sx);
+    if (mIR) return fgDefOk(mIR[1]);
     if (/^Player(?:\.[A-Za-z]+)?(?:\+controls(?:Legendary\.)?[A-Za-z]+(?:_|\.)?(?:LE|GE|LT|GT|EQ)\d+)+$/.test(sx)) return true;
     // « RememberObjects$ ValidExile Card.ExiledWithSource+nonLand » (Court of Locthwain) : les cartes d'une zone
     // correspondant au filtre Forge (même forme que Defined$ ValidExile …)
@@ -5746,6 +5749,11 @@
       else if (st.Mode === 'Continuous' && /^(Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && eot
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
         && (!st.AddKeyword || String(st.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) out.push({ k: 'pump', st });
+      // « EFFECTSOURCE can't attack those players or planeswalkers they control this combat » (Chaos Dragon) :
+      // restriction portée par la SOURCE elle-même, visant les joueurs retenus par l'effet en cours.
+      else if (st.Mode === 'CantAttack' && /^Card\.EffectSource$/.test(st.ValidCard || '') && st.Target
+        && String(st.Target).split(',').map((x) => x.trim()).every((x) => /^(?:Player\.IsRemembered|Planeswalker\.RememberedPlayerCtrl)$/.test(x))
+        && only(st, ['Mode', 'ValidCard', 'Target', 'Description']) && p.RememberObjects && eot) out.push({ k: 'noAtkSelf', st });
       // « For as long as that land has a blight counter on it, it loses all land types and abilities and has
       // "{T}: Add {C}." » (Ultima, Origin of Oblivion) : statique permanente appliquée à la carte mémorisée,
       // les types et les capacités étant recalculés par fgTypes (RemoveLandTypes / RemoveAllAbilities / AddAbility).
@@ -5950,6 +5958,8 @@
         // Un déclencheur copié (Artisan of Forms, Cryptoplasm…) n'est pas rejoué par la copie : on le laisse « à la main ».
         || (p.GainThisAbility && (!/^A#/.test(ref) || !p.ValidTgts)))) return 'clone';
       if (api === 'RollDice') {
+        if (p.Defined && !/^(Player|EachPlayer|All)$/.test(p.Defined)) return 'dé ' + p.Defined;
+        if (p.RememberHighestPlayer && p.RememberHighestPlayer !== 'True') return 'dé RememberHighestPlayer';
         if (!/^\d+$/.test(p.Sides || '6') || !fgAmountOk(sc, p.Modifier) || (p.Amount && !/^\d+$/.test(p.Amount))) return 'dé';
         for (const e of String(p.ResultSubAbilities || '').split(',').filter(Boolean)) { const m = e.match(/^(?:\d+(?:-\d+)?|Else):(\w+)$/); if (!m) return 'dé résultat'; const w = fgWhy(sc, m[1]); if (w) return 'dé: ' + w; }
       }
@@ -6356,6 +6366,12 @@
             const lset = defd(pz[0]), rset = defd(pz[1]);
             const rIds = new Set(rset.map((o) => o.card && o.card.id).filter(Boolean));
             for (const o of lset) if (!(o.card && rIds.has(o.card.id))) add(o);
+            continue;
+          }
+          const mIR = /^(.+)\+IsRemembered$/.exec(d0);
+          if (mIR) { // « Player.Opponent+IsRemembered » (Chaos Dragon) : parmi les joueurs désignés, ceux retenus
+            const rem = new Set(it.fgMemP || []);
+            for (const o of defd(mIR[1])) if (o.pid && rem.has(o.pid)) add(o);
             continue;
           }
           const mOpp = /^Player\.OpponentOf (.+)$/.exec(d0);
@@ -7484,6 +7500,22 @@
           break;
         }
         case 'RollDice': { // « Roll a d20. 1-9 | … 10-19 | … 20 | … »
+          if (/^(?:Player|EachPlayer|All)$/.test(String(p.Defined || ''))) { // « each player rolls a d20 » (Chaos Dragon)
+            const sides0 = +(p.Sides || 6); const ps = living(s);
+            const res = ps.map((q) => ({ pid: q, r: 1 + Math.floor(Math.random() * sides0) }));
+            for (const x of res) {
+              L(s, x.pid, `🎲 ${pn(s, x.pid)} lance un d${sides0} : ${x.r} (§0).`, [me.key], 'roll');
+              fire(s, 'F:RolledDie', { pid: x.pid, dmg: x.r });
+              fire(s, 'F:RolledDieOnce', { pid: x.pid, dmg: x.r });
+            }
+            if (p.RememberHighestPlayer === 'True' && res.length) {
+              const mx = Math.max(...res.map((x) => x.r));
+              it.fgMemP = res.filter((x) => x.r === mx).map((x) => x.pid);
+            }
+            const mine = res.find((x) => x.pid === ctrl);
+            it.lastRoll = mine ? mine.r : (res[0] ? res[0].r : 0);
+            break;
+          }
           const sides = +(p.Sides || 6), k = +(p.Amount || 1); const rolls = []; for (let j = 0; j < k; j++) rolls.push(1 + Math.floor(Math.random() * sides));
           const exD = fgRepls(s, 'roll').filter(([o]) => o.ctrl === ctrl).length; // dé(s) en plus, on ignore le(s) plus faible(s)
           if (exD) { for (let j = 0; j < exD; j++) rolls.push(1 + Math.floor(Math.random() * sides)); rolls.sort((a, b) => b - a); const ig = rolls.splice(k); L(s, ctrl, `🎲 Dé(s) en plus : ${ig.join(', ')} ignoré(s) (le plus faible).`, []); }
@@ -7656,6 +7688,11 @@
               L(s, ctrl, /^Creature\.RememberedPlayerCtrl$/.test(String(st.ValidCard))
                 ? `${pn(s, o.pid)} : ses créatures ne peuvent pas attaquer ${pn(s, ctrl)} ni ses planeswalkers ${DUR[until] || 'ce tour-ci'} (§0).`
                 : `${pn(s, o.pid)} ne paie pas : ses créatures ne peuvent pas attaquer ce que protège §0 ce tour-ci.`, [me.key]);
+            }
+            if (k === 'noAtkSelf') for (const o of defd(p.RememberObjects).filter((x) => x.pid)) {
+              // « CARDNAME ne peut pas attaquer ces joueurs ni les planeswalkers qu'ils contrôlent ce combat »
+              s.fgEff = (s.fgEff || []).concat({ k: 'noAtkSelf', srcId: me.id, pid: o.pid, ctrl, until, exp: ctrl, n: n0 });
+              L(s, ctrl, `§0 ne peut pas attaquer ${pn(s, o.pid)} ni ses planeswalkers ce tour-ci.`, [me.key]);
             }
             if (k === 'mustBlk') for (const c of rem.filter(onBf)) { c.mustBlockT = s.turn ? s.turn.n : 0; L(s, ctrl, `§1 bloque ce tour-ci si possible (§0).`, [me.key, c.key]); }
             // « That token attacks this combat if able » (Howlsquad Heavy) : la statique MustAttack de l'effet ne
@@ -16339,6 +16376,9 @@
         if (a.def && s.players[a.def]) {
           const noP = (s.fgEff || []).find((e) => e.k === 'noAtk' && e.pid === pid && fgValid(s, { id: e.srcId, ctrl: e.ctrl }, e.tgt, { pid: a.def }));
           if (noP) { warn(s, pid, `§0 ne peut pas attaquer ${pn(s, a.def)} : ses créatures sont retenues (§1).`, [c.key, (s.cards[noP.srcId] || c).key]); return true; }
+          // « CARDNAME ne peut pas attaquer ces joueurs ce combat » (Chaos Dragon) : restriction sur la créature elle-même
+          const noS = (s.fgEff || []).find((e) => e.k === 'noAtkSelf' && e.srcId === c.id && e.pid === a.def);
+          if (noS) { warn(s, pid, `§0 ne peut pas attaquer ${pn(s, a.def)} ce combat (meilleur résultat au d20).`, [c.key]); return true; }
         }
         // Pramikon, Sky Rampart : chacun n'attaque que le plus proche adversaire dans le sens choisi
         if (a.def && s.players[a.def] && a.def !== pid) {
@@ -16358,6 +16398,8 @@
           if (pw && zoneOf(s, pw.id) === 'battlefield' && pw.ctrl !== pid) {
             const no = (s.fgEff || []).find((e) => e.k === 'noAtk' && e.pid === pid && fgValid(s, { id: e.srcId, ctrl: e.ctrl }, e.tgt, { card: pw }));
             if (no) { warn(s, pid, '§0 ne peut pas être attaqué(e) par tes créatures ce tour-ci (§1).', [pw.key, (s.cards[no.srcId] || pw).key]); return true; }
+            const noS = (s.fgEff || []).find((e) => e.k === 'noAtkSelf' && e.srcId === c.id && e.pid === pw.ctrl);
+            if (noS) { warn(s, pid, `§0 ne peut pas attaquer ${pn(s, pw.ctrl)} ni ses planeswalkers ce combat.`, [c.key]); return true; }
             def = pw.ctrl; cb.pw[a.id] = pw.id;
           }
         } else delete cb.pw[a.id];
