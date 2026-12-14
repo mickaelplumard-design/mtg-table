@@ -5541,14 +5541,19 @@
     if (P && s.turn && P.attTn !== s.turn.n) { P.attTn = s.turn.n; P.attV = 0; }
     for (const c of mine) {
       const d = s.db[c.key] || {}; if (!(d.lights || []).includes(r)) continue;
+      if (P) P.attV = (P.attV || 0) + 1; // l'attraction EST visitée, même si sa capacité ne peut pas se déclencher
       const m = /^K:Visit:(\w+)/m.exec(String(d.forge || '')); if (!m) continue;
       const sc = fgScript(d, info(s.db, c).name); if (!sc) continue;
       const nd = fgNode(sc, m[1]); if (!nd) continue;
       const tx = String(nd.SpellDescription || '').replace(/CARDNAME|NICKNAME/g, St().cardName(s, c)) || 'Visit';
       const nT = countTargets(tx);
+      // 603.3b : une capacité à cible sans cible légale ne va pas sur la pile (sinon la fenêtre de ciblage s'ouvre vide)
+      if (nT > 0 && nd.ValidTgts && !/^(?:Player|Opponent|Any)$/.test(String(nd.ValidTgts)) && !/\bPlayer\b/.test(String(nd.ValidTgts))
+        && !bfCards(s).some((o) => o !== c && fgValid(s, c, nd.ValidTgts, { card: o }))) {
+        L(s, pid, `Capacité de visite de §0 ignorée : aucune cible légale.`, [c.key], 'sys'); continue;
+      }
       pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: pid, text: tx, fgRef: m[1], cond: 'visite', needT: nT > 0, nT, targets: [] });
       L(s, pid, `⚡ §0 est visitée : « ${tx.slice(0, 160)} »`, [c.key], 'trigger');
-      if (P) P.attV = (P.attV || 0) + 1;
     }
   }
   // Toute la chaîne d'effets à partir de ref est-elle comprise ?
