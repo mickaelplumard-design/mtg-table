@@ -14902,5 +14902,47 @@ t('Zack Fair : marqueurs de la source + équipement passent sur la créature cib
   return MT.Rules.kwOf(s, s.cards[bears]).indestructible ? true : 'l’ourse n’a pas l’indestructible';
 });
 
+// Lot 347. Mirrodin Besieged : les deux modes écrits en puces (« • Mirran — … » / « • Phyrexian — … »)
+// sont lus (la découpe ne reconnaissait que la forme « As CARDNAME enters » alors que la fiche dit
+// « As this enchantment enters ») et la statique Phyrexian (LockInText) accorde son déclencheur de fin
+// de tour. Effets observables : jeton Myr en mode Mirran, pioche + défausse + défaite de l'adversaire
+// en mode Phyrexian quand 15 artefacts sont au cimetière (et rien sans le seuil).
+t('Mirrodin Besieged : mode Mirran — un sort d’artefact crée un jeton Myr', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Mirrodin Besieged'), 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.pickValue = 'Mirran'; H.resolve(s); H.pickValue = null;
+  if (s.cards[id].chosenMode !== 'Mirran') return 'mode choisi = ' + s.cards[id].chosenMode;
+  const ring = H.add(s, 'A', k('Sol Ring'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: ring, free: true }); H.resolve(s);
+  const myr = s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((o) => o.token);
+  return myr.length === 1 && s.db[myr[0].key].name === 'Myr' ? true : 'jetons: ' + JSON.stringify(myr.map((o) => s.db[o.key].name));
+});
+t('Mirrodin Besieged : mode Phyrexian — 15 artefacts au cimetière font perdre l’adversaire', () => {
+  const tour = (nArt) => {
+    const s = H.game(db);
+    for (let i = 0; i < 8; i++) H.add(s, 'A', k('Forest'), 'library');
+    for (let i = 0; i < nArt; i++) H.add(s, 'A', k('Sol Ring'), 'graveyard');
+    const id = H.add(s, 'A', k('Mirrodin Besieged'), 'hand');
+    H.act(s, 'A', { type: 'cast', id, free: true });
+    H.pickValue = 'Phyrexian'; H.resolve(s); H.pickValue = null;
+    s.turn.step = 'main2'; s.prio = { pid: 'A', passed: [] };
+    for (let i = 0; i < 6 && s.turn.step !== 'end'; i++) MT.Rules.action(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' });
+    const it = (s.stack || [])[0];
+    if (!it) return { err: 'aucun déclencheur de fin de tour (mode ' + s.cards[id].chosenMode + ')' };
+    const cands = MT.Rules.tgtCands(s, 'A', it.sid).map((x) => x.pid || x.id);
+    H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+    H.yes = true; H.resolve(s);
+    return { cands, lost: !!s.players.B.lost, drawn: s.players.A.zones.graveyard.length };
+  };
+  const a = tour(15);
+  if (a.err) return a.err;
+  if (a.cands.join(',') !== 'B') return 'cibles proposées = ' + JSON.stringify(a.cands) + ' (l’adversaire seul attendu)';
+  if (!a.lost) return 'Bob n’a pas perdu la partie avec 15 artefacts au cimetière';
+  const b = tour(3);
+  if (b.lost) return 'Bob perd la partie avec 3 artefacts seulement (seuil de 15)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -807,7 +807,7 @@
     for (const p of sc.stat) if (p.AffectedDefined && (!p.Affected || /^(Equipped|Enchanted)$/.test(p.AffectedDefined))) { p.Affected = p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : p.AffectedDefined === 'Enchanted' ? (/^Enchant land\b/mi.test(String(text)) ? 'Land.EnchantedBy' : /^Enchant permanent\b/mi.test(String(text)) ? 'Permanent.EnchantedBy' : 'Creature.EnchantedBy') : (p.Affected || 'Creature'); delete p.AffectedDefined; }
     sc.stat.forEach((p, k) => { if (!p.Description && k && (sc.stat[k - 1].Description || sc.stat[k - 1].__desc)) Object.defineProperty(p, '__desc', { value: sc.stat[k - 1].Description || sc.stat[k - 1].__desc, enumerable: false }); }); // statique sans texte : même ligne que la précédente (Khârn)
     const oset = new Set(lines2(text).map(strip)); const fz = []; let grantTFn = null;
-    for (const l of lines2(text).flatMap((x) => (/^As CARDNAME enters(?: the battlefield)?, choose [A-Z]\w* or [A-Z]\w*\.\n•/.test(x) ? x.split('\n') : [x]))) { // Sièges : une ligne par mode
+    for (const l of lines2(text).flatMap((x) => (/^As (?:CARDNAME|this [a-z]+) enters(?: the battlefield)?, choose [A-Z]\w* or [A-Z]\w*\.\n•/.test(x) ? x.split('\n') : [x]))) { // Sièges : une ligne par mode
       if (!l.trim() || /^(When|Whenever|At)\b/i.test(l) || /^[^:"]{1,90}:/.test(l)) continue;
       const orc = parseStatics(l).length || Object.keys(parseKw(l)).length || parseRuleMods(l).length;
       if (orc && !sc.stat.some((p) => (p.Description || p.__desc) && FG_PREFER.has(p.Mode) && dSegs(p).some((x) => strip(x) === strip(l)))) continue;
@@ -1108,7 +1108,7 @@
         // « Equipped/Enchanted creature gets +2/+2 and has “…” » : la statique Forge porte aussi le P/T et les mots-clés
         if (gab[k].p || gab[k].t || (gab[k].kw || []).length) out.statics.push({ scope: 'att', fg: mine[k], sc, att: gab[k].att, p: gab[k].p, t: gab[k].t, kw: gab[k].kw || [] });
       } continue; }
-      const grantT = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition'])
+      const grantT = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'LockInText'])
         && (!p.AffectedDefined || p.Affected || (p.Affected = p.AffectedDefined === 'Enchanted' ? 'Creature.EnchantedBy' : p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : 'Creature'))
         && safe(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && safe(p.IsPresent) && cmp2(p.PresentCompare))) return null;
@@ -3347,7 +3347,12 @@
       if (nPicked > 0) { let nd = nd0, seen = 0, guard = 0;
         while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : 1; if (nPicked < seen + mx) break; seen += mx; }
           nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; }
-        if (nd && nd.ValidTgts) { vtg = nd.ValidTgts; twp = twdPid(s, nd, it); sameT = nd.TargetsWithSameCreatureType === 'True' || sameT; } } } catch (e) { vtg = null; }
+        if (nd && nd.ValidTgts) { vtg = nd.ValidTgts; twp = twdPid(s, nd, it); sameT = nd.TargetsWithSameCreatureType === 'True' || sameT; } }
+      // Le nœud exécuté peut ne décrire aucune cible alors qu'une SOUS-capacité en décrit (« draw a card, then
+      // discard a card. Then … target opponent loses the game », Mirrodin Besieged) : la cible se choisit au
+      // déclenchement, avec le filtre de cette sous-capacité (sinon le joueur lui-même est proposé).
+      else if (nd0 && !nd0.ValidTgts) { let nd = nd0.SubAbility ? fgNode(fe0.sc, nd0.SubAbility) : null, g = 0;
+        while (nd && g++ < 8) { if (nd.ValidTgts) { vtg = nd.ValidTgts; twp = twdPid(s, nd, it); break; } nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; } } } catch (e) { vtg = null; }
     // « TargetType$ Spell,Activated,Triggered » (Spellskite, Emissary of Grudges) : la cible est un SORT ou une
     // CAPACITÉ sur la pile — jamais un permanent ni un joueur, quels que soient les mots du texte.
     const ttP = ttype.split(',').map((x) => x.trim().split(/[.+]/)[0].trim()).filter(Boolean);
@@ -11868,7 +11873,14 @@
       // « you may cast target instant or sorcery card from that player's graveyard » (Wrexial) : countTargets
       // retire les cibles « carte dans un cimetière » (choisies par la fenêtre du cimetière ailleurs), mais ici
       // la cible se choisit DÉCLENCHEMENT : le script Forge la décrit (ValidTgts sur le nœud exécuté).
-      const nT = countTargets(t.eff) || (!t.fg || !t.fg.Execute ? 0 : (() => { try { const nd = fgNode(fgScript(s.db[c.key], info(s.db, c).name), t.fg.Execute); return nd && nd.ValidTgts ? Math.max(1, +(nd.TargetMin || 1)) : 0; } catch (e) { return 0; } })());
+      // Targets: le nœud déclenché peut ne pas en décrire (sa chaîne de sous-capacités en porte un :
+      // « draw a card, then discard a card. Then … target opponent loses the game », Mirrodin Besieged) —
+      // en règle 603.3d les cibles se choisissent quand la capacité est mise sur la pile, donc on suit
+      // SubAbility jusqu'au premier nœud qui en décrit.
+      const nT = countTargets(t.eff) || (!t.fg || !t.fg.Execute ? 0 : (() => { try {
+        const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0;
+        while (nd && g++ < 8) { if (nd.ValidTgts) return Math.max(1, +(nd.TargetMin || 1)); nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }
+        return 0; } catch (e) { return 0; } })());
       // Déclencheur de mana Forge (Static$ True, « Whenever you tap … for mana, add … ») : résolu tout de suite, sans la pile
       if (t.fg && t.fg.Static === 'True' && !nT) {
         runEffects(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, targets: [], ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxId: ctx.card ? ctx.card.id : null, ctxTgt: ctx.tgt || null, produced: ctx.produced, fgForce: true }, t.eff, c);
