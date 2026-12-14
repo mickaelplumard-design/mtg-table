@@ -17023,5 +17023,32 @@ t('Conspiracy Theorist : refuser le coût ne défausse pas et ne pioche pas ; un
   return true;
 });
 
+// 481. Elturel Survivors : « As long as this creature is attacking, it gets +X/+0, where X is the number
+//      of lands defending player controls. » (statique Forge Continuous | AffectedDefined$ Self |
+//      Affected$ Creature.attacking | AddPower$ X, SVar X = Count$Valid Land.DefenderCtrl)
+t('Elturel Survivors : +X/+0 en attaque, X = terrains du joueur défendu ; rien hors attaque', () => {
+  const s = H.game(db); s.phase = 'game';
+  const el = H.add(s, 'A', k('Elturel Survivors'), 'battlefield');
+  // le défenseur B contrôle 3 terrains (un de chaque) + une créature qui ne compte pas
+  H.add(s, 'B', k('Forest'), 'battlefield');
+  H.add(s, 'B', k('Island'), 'battlefield');
+  H.add(s, 'B', k('Swamp'), 'battlefield');
+  H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  // A contrôle 2 terrains : ils ne doivent pas compter
+  H.add(s, 'A', k('Mountain'), 'battlefield');
+  H.add(s, 'A', k('Plains'), 'battlefield');
+  const p0 = MT.Rules.pt(s, s.cards[el]);
+  if (p0.p !== 0 || p0.t !== 4) return 'hors attaque : ' + p0.p + '/' + p0.t + ' (0/4 attendu)';
+  s.combat = { attackers: { [el]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  s.turn = { pid: 'A', n: 4, step: 'attackers' };
+  const p1 = MT.Rules.pt(s, s.cards[el]);
+  if (p1.p !== 3 || p1.t !== 4) return 'en attaque : ' + p1.p + '/' + p1.t + ' (3/4 attendu)';
+  // le nombre suit les terrains réellement contrôlés par le défenseur
+  H.add(s, 'B', k('Mountain'), 'battlefield');
+  const p2 = MT.Rules.pt(s, s.cards[el]);
+  if (p2.p !== 4) return 'après un 4ᵉ terrain de B : force ' + p2.p + ' (4 attendue)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
