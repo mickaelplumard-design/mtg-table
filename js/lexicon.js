@@ -76,6 +76,7 @@
     ['Monarque', 'Monarch', 'Le monarque pioche une carte de plus à son étape de fin. Un joueur qui lui inflige des blessures de combat devient le monarque.', 'concept'],
     ['Initiative (Undercity)', 'Initiative', 'Tu entres dans l’Undercity (donjon). Un joueur qui t’inflige des blessures de combat prend l’initiative.', 'concept'],
     ['Bénédiction de la cité', 'City’s blessing / Ascend', 'Avec l’ascension, si tu contrôles 10 permanents ou plus, tu obtiens la bénédiction de la cité pour le reste de la partie.', 'kw'],
+    ['Commettre un crime', 'Commit a crime / Commits a crime', 'Tu commets un crime quand un sort ou une capacité que tu contrôles cible un adversaire, un permanent qu’il contrôle ou une carte de son cimetière. Les capacités « quand vous commettez un crime » se déclenchent alors.', 'action'],
     ['Regard', 'Scry', 'Regard N : regarde les N cartes du dessus de ta bibliothèque, mets-en autant que tu veux au-dessous et le reste dessus dans l’ordre de ton choix.', 'action'],
     ['Surveillance', 'Surveil', 'Surveillance N : regarde les N cartes du dessus, mets-en autant que tu veux dans ton cimetière et le reste dessus.', 'action'],
     ['Meule', 'Mill', 'Meule N : mets les N cartes du dessus de ta bibliothèque dans ton cimetière.', 'action'],
