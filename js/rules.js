@@ -483,7 +483,7 @@
         if (x === 'ThisTurnEnteredFrom_Battlefield') return !!s.turn && c.gyFromBf === s.turn.n && zoneOf(s, c.id) === 'graveyard';
         if ((m = x.match(/^ChosenMode([A-Za-z]+)$/))) return c.chosenMode === m[1]; // Sièges : mode choisi en arrivant
         if (x === 'ExiledWithSource') return !!src && c.exBy === src.id && zoneOf(s, c.id) === 'exile'; // exilée par un effet de la source
-        if (x === 'IsRemembered') return !!src && (src.fgMem || []).includes(c.id); // « Card.IsRemembered » (Malcolm, Improvisation)
+        if (x === 'IsRemembered') return !!(src && ((src.fgMem || (s.cards[src.id] || {}).fgMem || [])).includes(c.id)); // « Card.IsRemembered » (Malcolm, Improvisation)
         if (x === 'ThisTurnEntered') return !!s.turn && c.zT === s.turn.n;
         if (x === 'tokenCreated') return !!c.token && !!s.turn && c.zT === s.turn.n; // jeton arrivé ce tour
         if (x === 'powerGTbasePower' || x === 'toughnessGTbaseToughness') { // « de force supérieure à sa force de base » (Kutzil, Okinec)
@@ -5858,6 +5858,7 @@
         const hid = (p.Origin === 'Library' && (p.Destination !== 'Library' || p.RememberChanged)) || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.RememberChanged) || (p.Origin === 'Hand' && p.Destination === 'Battlefield') || (p.Origin === 'Graveyard' && /^(Hand|Battlefield)$/.test(p.Destination)) || (p.Origin === 'Hand' && p.Destination === 'Library' && p.LibraryPosition === '-1')
           || (p.AtRandom === 'True' && p.Origin === 'Graveyard') // cimetière → exil AU HASARD : le joueur ne choisit pas (Arcane Bombardment)
           || (p.Origin === 'Exile' && p.Destination === 'Battlefield' && p.GainControl === 'True') // « any number of land cards that player owns from exile » (Oblivion Sower) : Forge les déplace toutes
+          || (p.Origin === 'Exile' && p.Destination === 'Battlefield' && /IsRemembered/.test(p.ChangeType || '')) // Xenagos, the Reveler : « any number of creature and/or land cards from among them » (exilés puis retenus)
           || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType); // empreinte : « exile a colorless card with mana value 7 or greater from your hand » (Ugin's Labyrinth)
         if (api === 'ChangeZone' && !multiO && !nbo && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType)) return 'r13';
         // cibles dans son propre cimetière : choisies à la résolution (fenêtre du cimetière) ; autres zones / cimetières adverses : non
@@ -6897,8 +6898,11 @@
             // AtEOT$ Sacrifice : « Sacrifice it at the beginning of the next end step » (Purphoros, Bronze-Blooded)
             const eotHome = /^Hand$/i.test(String(p.AtEOT || ''));
             const eotSac = /^Sacrifice$/i.test(String(p.AtEOT || ''));
-            startZonePick(s, who, { what: 'card', n: p.ChangeNum ? amt('ChangeNum') : 1, dest: to === 'hand' ? 'hand' : to === 'library' ? 'bottom' : to === 'exile' ? 'ex' : p.Tapped === 'True' ? 'bft' : 'bf', optional: p.Mandatory !== 'True', zone: from, fg: p.ChangeType, fgSrc: { id: me.id, ctrl: who }, fd: p.ExileFaceDown === 'True', mem: wait ? me.id : null, atkPid, eotHome, eotSac, srcId: to === 'exile' ? me.id : undefined, fgThen: wait ? { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null }, it);
-            if (wait) return;
+            // Le choix d'une carte retenue (IsRemembered, exilée par la sous-capacité précédente) doit attendre la
+            // fenêtre : la suite (Cleanup qui vide fgMem) ne peut pas s'exécuter avant que le joueur ait choisi.
+            const pickSub = wait || (!!p.SubAbility && /IsRemembered/.test(p.ChangeType || ''));
+            startZonePick(s, who, { what: 'card', n: p.ChangeNum ? amt('ChangeNum') : 1, dest: to === 'hand' ? 'hand' : to === 'library' ? 'bottom' : to === 'exile' ? 'ex' : p.Tapped === 'True' ? 'bft' : 'bf', optional: p.Mandatory !== 'True', zone: from, fg: p.ChangeType, fgSrc: { id: me.id, ctrl: who }, fd: p.ExileFaceDown === 'True', mem: wait ? me.id : null, atkPid, eotHome, eotSac, srcId: to === 'exile' ? me.id : undefined, fgThen: pickSub ? { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null }, it);
+            if (pickSub) return;
             break;
           }
           // OriginAlternative$ Graveyard : « search your library and/or graveyard ».
@@ -12067,11 +12071,11 @@
     if (o.srcId) p.search.srcId = o.srcId; // exilée AU NOM de cette source (« exiled with CARDNAME », empreinte)
     const DFR = { ex: 'exilée', hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', top: 'sur le dessus de ta bibliothèque', bottom: 'au-dessous de ta bibliothèque', fb: 'gagne flashback ce tour-ci', cast: 'lancée sans payer son coût' };
     p.search.label = `${p.search.n > 1 ? p.search.n + ' cartes' : 'une carte'}${spec.filter ? ' « ' + FILTER_FR(spec.filter) + ' »' : ''}${spec.mv ? ` (valeur de mana ${spec.mv.op === 'less' ? '≤' : '≥'} ${spec.mv.n})` : ''} de ton cimetière → ${DFR[o.dest]}`;
-    const ZN = p.search.zone === 'hand' ? 'ta main' : 'ton cimetière';
+    const ZN = p.search.zone === 'hand' ? 'ta main' : p.search.zone === 'exile' ? 'ton exil' : 'ton cimetière';
     p.search.label = p.search.label.replace('de ton cimetière', 'de ' + ZN);
     const any = p.zones[p.search.zone].some((id) => matchSearch(s, s.cards[id], p.search));
-    if (!any) { L(s, pid, `Aucune carte valide dans ${p.search.zone === 'hand' ? 'la main' : 'le cimetière'} de ${pn(s, pid)} (${p.search.label}).`, [], 'sys'); p.search = null; p.searching = false; return; }
-    L(s, pid, `${p.search.zone === 'hand' ? '✋' : '🪦'} ${pn(s, pid)} choisit dans ${p.search.zone === 'hand' ? 'sa main' : 'son cimetière'} : ${p.search.label}.`, [], 'sys');
+    if (!any) { L(s, pid, `Aucune carte valide dans ${p.search.zone === 'hand' ? 'la main' : p.search.zone === 'exile' ? 'l’exil' : 'le cimetière'} de ${pn(s, pid)} (${p.search.label}).`, [], 'sys'); p.search = null; p.searching = false; return; }
+    L(s, pid, `${p.search.zone === 'hand' ? '✋' : p.search.zone === 'exile' ? '🔎' : '🪦'} ${pn(s, pid)} choisit dans ${p.search.zone === 'hand' ? 'sa main' : p.search.zone === 'exile' ? 'son exil' : 'son cimetière'} : ${p.search.label}.`, [], 'sys');
   }
   // « Look at the top N cards… you may put a X card from among them … » : recherche limitée aux cartes regardées.
   function startDig(s, pid, top, o, it) {

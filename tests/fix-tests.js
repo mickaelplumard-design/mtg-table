@@ -16176,5 +16176,38 @@ t('The Black Gate : la créature ciblée ne peut plus être bloquée par les cr�
   return true;
 });
 
+// 858. Xenagos, the Reveler : le −6 exile les 7 cartes du dessus et permet de mettre les créatures/terrains
+//      retenus sur le champ de bataille (ChangeZone depuis l'exil avec IsRemembered, refusé en r13).
+t('Xenagos, the Reveler : le −6 permet de mettre les créatures et terrains exilés sur le champ de bataille', () => {
+  const FX = 'Name:Xenagos, the Reveler\nA:AB$ Mana | Cost$ AddCounter<1/LOYALTY> | Amount$ X | Produced$ Combo R G | Planeswalker$ True | SpellDescription$ Add X mana in any combination of {R} and/or {G}, where X is the number of creatures you control.\nSVar:X:Count$Valid Creature.YouCtrl\nA:AB$ Token | Cost$ AddCounter<0/LOYALTY> | TokenScript$ rg_2_2_satyr_haste | TokenOwner$ You | Planeswalker$ True | SpellDescription$ Create a 2/2 red and green Satyr creature token with haste.\nA:AB$ Dig | Cost$ SubCounter<6/LOYALTY> | DigNum$ 7 | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True | Planeswalker$ True | Ultimate$ True | SubAbility$ DBChangeZone | SpellDescription$ Exile the top seven cards of your library. You may put any number of creature and/or land cards from among them onto the battlefield.\nSVar:DBChangeZone:DB$ ChangeZone | Origin$ Exile | Destination$ Battlefield | ChangeType$ Creature.IsRemembered,Land.IsRemembered | Hidden$ True | ChangeNum$ Y | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:Y:Count$ValidExile Creature.IsRemembered,Land.IsRemembered';
+  const db2 = Object.assign({}, db, {
+    txen: { key: 'txen', name: 'Xenagos, the Reveler', type: 'Legendary Planeswalker — Xenagos', cost: '{2}{R}{G}', cmc: 4, loyalty: '4',
+      text: '+1: Add X mana in any combination of {R} and/or {G}, where X is the number of creatures you control.\n0: Create a 2/2 red and green Satyr creature token with haste.\n\u22126: Exile the top seven cards of your library. You may put any number of creature and/or land cards from among them onto the battlefield.', forge: FX },
+  });
+  const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const xen = H.add(s, 'A', 'txen', 'battlefield');
+  s.cards[xen].counters.loyauté = 6; MT.Rules.sba(s);
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const b2 = H.add(s, 'A', k('Hill Giant'), 'library');
+  const land = H.add(s, 'A', k('Forest'), 'library');
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Lightning Bolt'), 'library');
+  const idx = MT.Rules.info(db2, s.cards[xen]).acts.findIndex((a) => a.loyalty === -6);
+  if (idx < 0) return 'capacité −6 introuvable';
+  MT.Rules.action(s, 'A', { type: 'activate', id: xen, idx });
+  const top = s.stack[s.stack.length - 1];
+  if (!top) return 'la capacité −6 n’est pas allée sur la pile';
+  H.resolve(s, 30);
+  if (H.zone(s, b1) !== 'exile' || H.zone(s, land) !== 'exile') return 'les 7 cartes ne sont pas exilées (b1=' + H.zone(s, b1) + ', land=' + H.zone(s, land) + ')';
+  if (!s.players.A.searching) return 'aucune fenêtre de choix parmi les cartes exilées';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: b1 }, 'A');
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: land }, 'A');
+  MT.Rules.action(s, 'A', { type: 'searchDone' }, 'A');
+  if (!s.players.A.zones.battlefield.includes(b1)) return 'la créature exilée n’arrive pas sur le champ de bataille';
+  if (!s.players.A.zones.battlefield.includes(land)) return 'le terrain exilé n’arrive pas sur le champ de bataille';
+  if (H.zone(s, b2) !== 'exile') return 'une carte non choisie quitte quand même l’exil';
+  if (s.cards[xen].counters.loyauté !== 0) return 'loyauté de Xenagos = ' + s.cards[xen].counters.loyauté + ' (0 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
