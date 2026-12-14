@@ -5810,8 +5810,8 @@
     const seen = new Set(); if (!fgNode(sc, ref)) return 'noeud ' + ref;
     for (let p = fgNode(sc, ref); p; p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
       if (seen.has(p) || seen.size > 12) return 'r0'; seen.add(p);
-      const sacCost = /^Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(p.Cost || '');
-      if (sacCost && !/^CARDNAME$/i.test(sacCost[2]) && !fgKnown(sacCost[2])) return 'cout ' + api0(p); // filtre de sacrifice inconnu (« Sac<1/CARDNAME> » = la carte elle-même)
+      const sacCost = /^(Mandatory\s+)?Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(p.Cost || '');
+      if (sacCost && ((sacCost[1] && !/^CARDNAME$/i.test(sacCost[3])) || (!/^CARDNAME$/i.test(sacCost[3]) && !fgKnown(sacCost[3])))) return 'cout ' + api0(p); // filtre de sacrifice inconnu (« Sac<1/CARDNAME> » = la carte elle-même) ; « Mandatory Sac » n'est géré que sur la carte elle-même
       // « tap X untapped Myr you control » (Myr Battlesphere) : X choisi, engagé au moment de la résolution
       const tapXCost = /^tapXType<([^/>]+)\/([^>]+)>$/.exec(p.Cost || '');
       // Coût « engager N <type> » payé à la résolution : « you may tap five untapped artifacts and/or
@@ -6220,6 +6220,15 @@
       }
       ctx.ok = false;
       // « you may pay N life / any amount of life. If you do, … » : coût payé à la résolution d'une capacité déclenchée (Necrodominance, Niv-Mizzet, Ghost Counsel)
+      const mandSacC = /^Mandatory\s+Sac<1\/(CARDNAME)>$/.exec(p.Cost || '');
+      if (mandSacC && ctx.cpaid !== name) { // coût obligatoire : sacrifier la carte elle-même avant l'effet (Dark Depths, Standstill)
+        const self = me && cardOf(me.id);
+        if (!self || !onBf(self) || fgStat(s, 'CantSacrifice', { card: self, trig: !!it.trig, trigCtrl: ctrl })) return;
+        St().moveCard(s, self.ctrl, self.id, { zone: 'graveyard' }, true);
+        L(s, self.ctrl, `${pn(s, self.ctrl)} sacrifie §0.`, [self.key]);
+        fire(s, 'F:Sacrificed', { pid: self.ctrl, card: self });
+        ctx.cpaid = name;
+      }
       if (p.Cost && !(/^A#/.test(ref) && name === ref) && ctx.cpaid !== name) {
         const sacC = /^Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(p.Cost);
         if (sacC) { // « you may sacrifice … If you do » (Gut, Khan) : payer, c'est choisir
@@ -12809,7 +12818,7 @@
     }
     if (/CARDNAME enters(?: the battlefield)? tapped\.?$/im.test(i.text)) c.tapped = true;
     enterTappedUnless(s, c, i);
-    const ec = i.text.match(/CARDNAME enters(?: the battlefield)?( tapped)? with (a|an|one|two|three|four|five|six|X|\d+) ([+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it\.?$/im); // « a shield counter », « X charge counters », « enters tapped with five slumber counters »
+    const ec = i.text.match(/CARDNAME enters(?: the battlefield)?( tapped)? with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|X|\d+) ([+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it\.?$/im); // « a shield counter », « X charge counters », « enters tapped with five slumber counters », « ten ice counters » (Dark Depths)
     if (ec) { if (ec[1]) c.tapped = true; const ck = /^[+-]1\/[+-]1$/.test(ec[3]) ? ec[3] : String(ec[3]).trim().toLowerCase(); addCtr(s, c, ck, N(ec[2], { x: from === 'stack' ? c.castX || 0 : 0 })); }
     { const tr = i.text.match(/^Tribute (\d+)(?: \(|$)/m); if (tr && from === 'stack') { c.tributeN = +tr[1]; const opp = s.order.find((p) => p !== c.ctrl && s.players[p]); if (opp) addAsk(s, opp, `Tribute : mettre ${c.tributeN} marqueur(s) +1/+1 sur ${St().cardName(s, c)} ?`, { op: 'tribute', id: c.id, n: c.tributeN }, c.key); } } // Tribute N
     { const km2 = String((s.db[c.key] || {}).forge || '').match(/^K:etbCounter:([A-Z0-9]+):([A-Za-z0-9]+)(?::.*)?$/m);

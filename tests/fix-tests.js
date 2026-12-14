@@ -16473,5 +16473,58 @@ t('Xolatoyac, the Smiling Flood : marqueur flood → la terre devient une Île, 
   return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
 });
 
+// 866. Dark Depths / Marit Lage's Slumber : coût Forge « Mandatory Sac<1/CARDNAME> » (sacrifier la carte
+//      elle-même, obligatoire, avant de créer le jeton) + « enters with ten ice counters » (nombre en lettres).
+//      Dark Depths arrive avec 10 marqueurs ice, puis sans marqueur il est sacrifié et crée Marit Lage 20/20
+//      vol/indestructible. Marit Lage's Slumber ne se déclenche qu'à 10 permanents neige ou plus.
+t('Dark Depths et Marit Lage\'s Slumber : Mandatory Sac<1/CARDNAME> → sacrifice puis jeton Marit Lage 20/20 vol/indestructible', () => {
+  const FGMSL = "Name:Marit Lage's Slumber\n"
+    + "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self,Permanent.Snow+Other+YouCtrl | Execute$ TrigScry | TriggerDescription$ Whenever CARDNAME or another snow permanent you control enters, scry 1.\n"
+    + "SVar:TrigScry:DB$ Scry | ScryNum$ 1 | SpellDescription$ Scry 1.\n"
+    + "T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | IsPresent$ Permanent.Snow+YouCtrl | PresentCompare$ GE10 | Execute$ TrigToken | TriggerDescription$ At the beginning of your upkeep, if you control ten or more snow permanents, sacrifice CARDNAME. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.\n"
+    + "SVar:TrigToken:AB$ Token | TokenScript$ marit_lage | TokenOwner$ You | Cost$ Mandatory Sac<1/CARDNAME>";
+  const db2 = Object.assign({}, db, {
+    tmsl: { key: 'tmsl', name: "Marit Lage's Slumber", type: 'Legendary Snow Enchantment', cost: '{1}{U}', cmc: 2,
+      text: 'Whenever Marit Lage\'s Slumber or another snow permanent you control enters, scry 1.\nAt the beginning of your upkeep, if you control ten or more snow permanents, sacrifice Marit Lage\'s Slumber. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.',
+      forge: FGMSL },
+  });
+  const findML = (s, pid) => bfCardsOf(s, pid).find((c) => c.token && MT.Rules.info(s.db, c).name === 'Marit Lage');
+  // Dark Depths : 10 marqueurs ice à l'arrivée, puis sacrifice quand il n'y en a plus.
+  const s = H.game(db);
+  const dd = H.add(s, 'A', k('Dark Depths'), 'hand');
+  MT.State._.moveCard(s, 'A', dd, { zone: 'battlefield', pid: 'A' });
+  const ice = ((s.cards[dd].counters || {}).ice || 0);
+  if (ice !== 10) return 'marqueurs ice à l’arrivée = ' + ice + ' (10 attendus)';
+  if (H.zone(s, dd) !== 'battlefield') return 'Dark Depths n’est pas sur le champ de bataille après la pose';
+  s.cards[dd].counters.ice = 0;
+  MT.Rules.sba(s);
+  H.resolve(s);
+  if (H.zone(s, dd) !== 'graveyard') return 'Dark Depths non sacrifié (zone ' + H.zone(s, dd) + ')';
+  const tok = findML(s, 'A');
+  if (!tok) return 'aucun jeton Marit Lage sur le champ de bataille';
+  const p = MT.Rules.pt(s, tok);
+  if (p.p !== 20 || p.t !== 20) return 'Marit Lage = ' + p.p + '/' + p.t + ' (20/20 attendu)';
+  const kw = MT.Rules.kwOf(s, tok);
+  if (!kw.flying || !kw.indestructible) return 'mots-clés du jeton : ' + JSON.stringify(kw);
+  // Marit Lage's Slumber (elle-même un permanent neige) : rien à 9 permanents neige, déclenchement à 10.
+  const s2 = H.game(db2);
+  const msl = H.add(s2, 'A', 'tmsl', 'battlefield');
+  for (let i = 0; i < 8; i++) H.add(s2, 'A', k('Snow-Covered Forest'), 'battlefield');
+  MT.Rules._fg.fire(s2, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  H.resolve(s2);
+  if (findML(s2, 'A') || H.zone(s2, msl) !== 'battlefield') return 'Marit Lage\'s Slumber s’est déclenché avec 9 permanents neige';
+  H.add(s2, 'A', k('Snow-Covered Forest'), 'battlefield');
+  MT.Rules._fg.fire(s2, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  H.resolve(s2);
+  if (H.zone(s2, msl) !== 'graveyard') return 'Marit Lage\'s Slumber non sacrifié à 10 permanents neige (zone ' + H.zone(s2, msl) + ')';
+  if (!findML(s2, 'A')) return 'aucun jeton Marit Lage après le déclenchement de Marit Lage\'s Slumber';
+  for (const [d, key] of [[db, k('Dark Depths')], [db2, 'tmsl']]) {
+    const cov = MT.Rules.coverage(d, key);
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'ligne non couverte (' + (d[key] || {}).name + ') : ' + JSON.stringify(gaps);
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
