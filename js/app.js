@@ -3089,6 +3089,10 @@
     const FIT_MIN = 54; // en dessous, deux rangées valent mieux que des cartes illisibles
     let rows = 3, cw = sizeFor(3);
     if (!(cw >= FIT_MIN)) { rows = 2; cw = sizeFor(2); }
+    // Même sur deux rangées les cartes seraient illisibles (plateau très bas, iPhone en paysage) :
+    // on garde la taille normale plutôt que des cartes de 30 px — le plateau se déplace au doigt.
+    // C'est aussi ce que donne « Trier le board » (l'écran qu'il trouvait bon après reprise).
+    if (!(cw >= FIT_MIN)) { rows = 2; cw = base; }
     cw = Math.max(30, Math.min(base, cw || 30));
     for (const x of need) { x.bf.style.setProperty('--cw', cw + 'px'); x.bf.dataset.rows = String(rows); }
   }
