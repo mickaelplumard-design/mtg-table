@@ -2943,16 +2943,16 @@
   }
   const CHV = { discard: 'défausse', sacrifice: 'sacrifie', bounce: 'renvoie en main' };
   const CHI = { discard: 'défausser', sacrifice: 'sacrifier', bounce: 'renvoyer en main' };
-  function addChoice(s, pid, kind, n, filter, why, then) {
+  function addChoice(s, pid, kind, n, filter, why, then, mark) {
     s.choices = s.choices || [];
     s.nextCid = (s.nextCid || 0) + 1;
-    const ch = { cid: 'h' + s.nextCid, pid, kind, n, filter: filter || null, why: why || '', then: then || null, trigCtrl: s.resTrig != null ? s.resTrig : null };
+    const ch = { cid: 'h' + s.nextCid, pid, kind, n, filter: filter || null, why: why || '', then: then || null, trigCtrl: s.resTrig != null ? s.resTrig : null, mark: mark || null };
     const avail = candidates(s, ch).length;
     ch.n = Math.min(n, avail);
     if (ch.n <= 0) { if (then === 'cleanup') finishCleanup(s); return; }
     if (ch.n >= avail && !then) {
       // Pas de choix réel : on applique directement
-      for (const id of candidates(s, ch).slice()) { const c = s.cards[id]; St().moveCard(s, pid, id, { zone: kind === 'bounce' ? 'hand' : 'graveyard' }, true); L(s, pid, `${pn(s, pid)} ${CHV[kind]} §0.`, [c.key]); if (kind === 'sacrifice') fire(s, 'F:Sacrificed', { pid, card: c }); if (kind === 'discard') fire(s, 'oppdiscard', { pid, card: c }); }
+      for (const id of candidates(s, ch).slice()) { const c = s.cards[id]; if (ch.mark && c) ch.mark.sacKey = c.key; St().moveCard(s, pid, id, { zone: kind === 'bounce' ? 'hand' : 'graveyard' }, true); L(s, pid, `${pn(s, pid)} ${CHV[kind]} §0.`, [c.key]); if (kind === 'sacrifice') fire(s, 'F:Sacrificed', { pid, card: c }); if (kind === 'discard') fire(s, 'oppdiscard', { pid, card: c }); }
       return;
     }
     s.choices.push(ch); // le panneau de choix suffit : pas de ligne « ✋ doit défausser… » dans l'historique
@@ -2981,7 +2981,8 @@
     if (!validFor(s, ch, c)) { warn(s, pid, 'Cette carte ne convient pas pour ce choix.'); return; }
     const abSac = ch.then && ch.then.op === 'abSac' ? ch.then : null;
     if (abSac && abSac.self === id) { warn(s, pid, 'Il faut sacrifier une autre carte.'); return; }
-    if (abSac) { const v = pt(s, c); abSac.item.sacPow = (abSac.item.sacPow || 0) + v.p; abSac.item.sacTough = v.t; abSac.item.sacMV = (s.db[c.key] || {}).cmc || 0; }
+    if (ch.mark && !abSac) ch.mark.sacKey = c.key; // « shares a card type with the sacrificed permanent » (Rancœur fatale)
+    if (abSac) { const v = pt(s, c); abSac.item.sacPow = (abSac.item.sacPow || 0) + v.p; abSac.item.sacTough = v.t; abSac.item.sacMV = (s.db[c.key] || {}).cmc || 0; abSac.item.sacKey = c.key; } // sacKey : « shares a card type with the sacrificed permanent » (Rancœur fatale)
     const inH = (St().locate(s, id) || {}).zone === 'hand';
     St().moveCard(s, pid, id, { zone: ch.kind === 'bounce' ? 'hand' : 'graveyard' }, true); ch.got = (ch.got || []).concat(id);
     L(s, pid, `${pn(s, pid)} ${inH ? CHV.discard : CHV[ch.kind]} §0.`, [c.key]);
@@ -4055,7 +4056,7 @@
         addPick(s, pid, `${St().cardName(s, c)} : quel ${f} exiler (coût) ?`, cands, { op: 'behold', card: c.id }, c.key, 0, cands.map((id) => St().cardName(s, s.cards[id])));
       }
       else if ((m2 = ac.txt.match(/^sacrifice (an?|one) ([a-z]+) or discard a card$/i))) addChoice(s, pid, 'sacrifice', 1, m2[2] + '|disc', why); // Demand Answers
-      else if ((m2 = ac.txt.match(/^sacrifice (an?|one|two) ([a-z ]+?)$/i))) addChoice(s, pid, 'sacrifice', N(m2[1], {}), m2[2].replace(/s$/, ''), why);
+      else if ((m2 = ac.txt.match(/^sacrifice (an?|one|two) ([a-z ]+?)$/i))) addChoice(s, pid, 'sacrifice', N(m2[1], {}), m2[2].replace(/s$/, ''), why, null, item); // `item` reçoit sacKey
       else if ((m2 = ac.txt.match(/^discard (an?|one|two) ([a-z ]*?)cards?$/i))) addChoice(s, pid, 'discard', N(m2[1], {}), /land/.test(m2[2]) ? 'land' : null, why);
       else L(s, pid, `✋ À faire à la main pour §0 : « ${ac.txt} » (${why}).`, [c.key], 'manual');
     }
@@ -9146,6 +9147,16 @@
       [/^each opponent who can't loses? NW life$/, (m) => {
         const n = N(m[1], it);
         for (const q of opps) if (!s.players[q].zones.hand.length) { loseLife(s, q, n); L(s, q, `${pn(s, q)} ne peut pas défausser : ${n} PV perdus.`, [], 'life'); }
+      }],
+      // Rancœur fatale : chaque adversaire sacrifie un permanent qui partage un TYPE avec le permanent sacrifié
+      // (un artefact-créature ne permet donc pas de sacrifier un terrain).
+      [/^each opponent chooses a permanent they control that shares a card type with the sacrificed permanent and sacrifices it$/, () => {
+        const key = it.sacKey; if (!key) return false;
+        const TYPES = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle', 'instant', 'sorcery'];
+        const ty = String((info(s.db, { key }) || {}).type || '').toLowerCase().split(/[^a-z]+/).filter((w) => TYPES.includes(w));
+        if (!ty.length) return false;
+        const filter = ty.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' or ');
+        for (const q of opps) addChoice(s, q, 'sacrifice', 1, filter, `un permanent partageant un type avec ${St().cardName(s, key)}`);
       }],
       // Braids : « each opponent may sacrifice a permanent of their choice that shares a card type with it »
       [/^each opponent may sacrifice a permanent of their choice that shares a card type with it$/, () => {
