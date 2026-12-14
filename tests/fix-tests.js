@@ -14548,5 +14548,29 @@ t('Vesuvan Duplimancy : jeton copie non légendaire de la créature ciblée par 
   return true;
 });
 
+// 794. Karn, Legacy Reforged : son mana {C} ne paie que des sorts d'artefact (Mana.RestrictValid)
+t('Karn, Legacy Reforged : le mana {C} restreint ne paie pas un sort non-artefact', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Karn, Legacy Reforged'), 'battlefield'); // Karn est lui-même un artefact
+  H.add(s, 'A', k('Blade of the Bloodchief'), 'battlefield'); // artefact sans capacité de mana
+  H.add(s, 'A', k('Liquimetal Coating'), 'battlefield'); // idem — aucune source de mana sur le plateau
+  s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  H.resolve(s);
+  if ((s.players.A.pool.C || 0) !== 3) return 'réserve C = ' + (s.players.A.pool.C || 0) + ' (3 attendus : 3 artefacts)';
+  if ((s.players.A.poolRf || []).length !== 3) return 'unités restreintes = ' + (s.players.A.poolRf || []).length + ' (3 attendues)';
+  const artefact = H.add(s, 'A', k('Sun Droplet'), 'hand'); // {2}, artefact
+  const nonArtefact = H.add(s, 'A', k("Titan's Presence"), 'hand'); // {3}, éphémère (non-artefact)
+  if (!MT.Rules.castCheck(s, 'A', artefact, { force: true }).ok) return 'sort d’artefact refusé : ' + MT.Rules.castCheck(s, 'A', artefact, { force: true }).why;
+  const okNon = MT.Rules.castCheck(s, 'A', nonArtefact, { force: true });
+  if (okNon.ok) return 'un sort non-artefact a pu payer avec le mana de Karn';
+  // sens direct : le sort d'artefact se lance et prélève la réserve restreinte (phase principale requise)
+  s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: artefact });
+  H.resolve(s);
+  if ((s.players.A.pool.C || 0) !== 1) return 'après paiement du sort d’artefact, réserve C = ' + (s.players.A.pool.C || 0) + ' (1 attendu)';
+  return bfCardsOf(s, 'A').some((c) => c.id === artefact) ? true : 'le sort d’artefact n’est pas arrivé sur le champ de bataille';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

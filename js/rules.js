@@ -2707,9 +2707,12 @@
     const units = [];
     const only = typeof exclude === 'function' ? exclude : null;
     if (!only) { const PR = p.poolR || {}; const freeR = !!(opt && opt.restrictedOk);
+      // Mana restreint à un usage (Karn) : compté par couleur, retiré du plan quand le contexte ne convient pas
+      const rfNo = {}; for (const e of (p.poolRf || [])) if (e && e.c && !manaResOk(s, e.f, opt)) rfNo[e.c] = (rfNo[e.c] || 0) + 1;
       for (const k in pool) {
         const nr = Math.min(pool[k], PR[k] || 0); // mana restreint (Vermine voleuse) : utilisable seulement si autorisé
-        for (let n = 0; n < pool[k] - nr; n++) units.push({ pool: k, o: [k] });
+        const nf = Math.min(pool[k] - nr, rfNo[k] || 0);
+        for (let n = 0; n < pool[k] - nr - nf; n++) units.push({ pool: k, o: [k] });
         if (freeR) for (let n = 0; n < nr; n++) units.push({ pool: k, o: [k], res: 1 });
       } }
     for (const id of p.zones.battlefield) {
@@ -2838,6 +2841,7 @@
     p.pool = Object.assign(emptyPool(), p.pool || {});
     for (const k in plan.pool) p.pool[k] -= plan.pool[k];
     if (p.poolR) for (const k in p.poolR) p.poolR[k] = Math.max(0, Math.min(p.poolR[k] || 0, p.pool[k] || 0));
+    trimPoolRf(p); // mana restreint (Karn) : les unités dépensées ou perdues quittent le marquage
     for (const id of plan.taps) tapSet(s, s.cards[id], true);
     for (const col of plan.leftover) p.pool[col]++;
     if (plan.life) { loseLife(s, pid, plan.life); paidLife(s, pid, plan.life); }
@@ -2877,13 +2881,27 @@
     for (const [, p, rp] of fgRepls(s, 'manaC')) if (units.length >= (rp.min || 2) && fgValid(s, card, p.ValidCard || 'Land', { card })) return [rp.to];
     return units;
   }
-  function addMana(s, pid, units, color, card) {
+  // Mana restreint à un usage (Karn, Legacy Reforged : « This mana can't be spent to cast nonartifact spells ») :
+  // les unités marquées vivent dans p.poolRf ({c: couleur, f: restriction}) en plus de p.pool (affichage, paiement).
+  // Elles ne sont utilisables que si le contexte y répond (manaResOk) ; sinon le plan de paiement les ignore.
+  function trimPoolRf(p) {
+    if (!p.poolRf || !p.poolRf.length) return;
+    const seen = {};
+    p.poolRf = p.poolRf.filter((e) => { if (!e || !e.c) return false; seen[e.c] = (seen[e.c] || 0) + 1; return seen[e.c] <= ((p.pool || {})[e.c] || 0); });
+  }
+  function manaResOk(s, f, opt) {
+    if (!f) return true;
+    const sc = opt && opt.spellCard;
+    if (f === 'CantCastNonArtifactSpells') return !!(sc && isType(s.db, sc, 'Artifact'));
+    return false;
+  }
+  function addMana(s, pid, units, color, card, rf) {
     if (card) units = manaRep(s, card, units);
     const p = s.players[pid]; p.pool = Object.assign(emptyPool(), p.pool || {});
     const got = [];
     // « Ne dépensez ce mana que pour lancer des sorts que vous ne possédez pas » (Vermine voleuse)
     const notOwn = !!card && /spend this mana only to cast spells you don't own/i.test(String(info(s.db, card).text || '').replace(/[’‘]/g, "'"));
-    for (const u of units) { const col = color && u.includes(color) ? color : u[0]; p.pool[col]++; if (notOwn) { p.poolR = p.poolR || {}; p.poolR[col] = (p.poolR[col] || 0) + 1; } got.push('{' + col + '}'); }
+    for (const u of units) { const col = color && u.includes(color) ? color : u[0]; p.pool[col]++; if (notOwn) { p.poolR = p.poolR || {}; p.poolR[col] = (p.poolR[col] || 0) + 1; } if (rf) { p.poolRf = p.poolRf || []; p.poolRf.push({ c: col, f: rf }); } got.push('{' + col + '}'); }
     return got.join('');
   }
   function emptyPools(s) {
@@ -2902,7 +2920,7 @@
         if (ka || keep.some(([o, q]) => !q.ManaType || MT2[q.ManaType] === k)) np[k] += v; else if (conv) np[conv[2].to] += v; else n += v; }
       // Forge ManaBurn (Yurlok) : le mana non dépensé fait perdre autant de PV
       if (n > 0 && !p.lost && s.phase === 'game' && fgStat(s, 'ManaBurn', { pid })) { loseLife(s, pid, n); L(s, pid, `${pn(s, pid)} perd ${n} PV (mana non dépensé, brûlure de mana).`, [], 'life'); }
-      p.pool = np; p.poolR = {}; }
+      p.pool = np; p.poolR = {}; trimPoolRf(p); }
   }
 
   // ---------- Outils ----------
@@ -3874,7 +3892,7 @@
       for (const col of 'WUBRG') { const n0 = String(cost); const nx = n0.replace('{' + col + '}', ''); if (nx !== n0) cost = nx; }
     }
     // Mana « restreint » (Vermine voleuse) : autorisé seulement si le sort n'appartient pas au lanceur
-    const castOpt = { restrictedOk: !!(c && c.owner && c.owner !== pid) };
+    const castOpt = { restrictedOk: !!(c && c.owner && c.owner !== pid), spellCard: c };
     // Paiement manuel : le joueur a choisi les sources à engager (les autres ne servent pas à ce sort)
     const payOnly = Array.isArray(opts.paySrc) ? new Set(opts.paySrc) : null;
     const payEx = payOnly ? ((id) => payOnly.has(id) && (!mRes || isType(s.db, s.cards[id], mRes))) : (mRes ? (id) => isType(s.db, s.cards[id], mRes) : undefined);
@@ -4958,7 +4976,7 @@
     DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [],
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum'],
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
-    Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana'],
+    Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
   const FG_DEF = /^(ExiledWith|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
@@ -5636,6 +5654,10 @@
       if (api === 'Counter' && p.Destination && !/^(Exile|Hand|Library|Graveyard)$/.test(p.Destination)) return 'contresort zone';
       if (api === 'Pump' && p.Duration && !/^(Permanent|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) return 'durée ' + p.Duration;
       if (api === 'Mana' && !/^([WUBRGC]( [WUBRGC])*|Any|Combo Any|Combo [WUBRG]( [WUBRG])+|Chosen(Color)?)$/.test(p.Produced || '')) return 'mana ' + p.Produced;
+      // Mana restreint : seule la forme « This mana can't be spent to cast nonartifact spells » (Karn, Legacy
+      // Reforged) est appliquée — et seulement pour une production d'une seule couleur, le marquage se faisant
+      // couleur par couleur dans la réserve (p.poolRf). Les autres restrictions restent bloquées.
+      if (api === 'Mana' && p.RestrictValid && !(p.RestrictValid === 'CantCastNonArtifactSpells' && /^[WUBRGC]$/.test(p.Produced || ''))) return 'filtre Mana.RestrictValid';
       if (api === 'Amass' && p.Type && !/^[A-Z][a-z]+$/.test(p.Type)) return 'amass';
       if (p.WithCountersType && !(FG_CTR[p.WithCountersType] || /^[A-Z0-9]+$/.test(p.WithCountersType))) return 'marqueurs';
     }
@@ -7504,6 +7526,14 @@
           // « Add one mana of the chosen color » (Caged Sun) : la couleur choisie du permanent source
           const pp = /^Chosen(Color)?$/.test(String(p.Produced)) ? (me.chosenColor || '') : String(p.Produced);
           if (/^Chosen/.test(String(p.Produced)) && !pp) break;
+          // Mana restreint (Karn, Legacy Reforged) : « This mana can't be spent to cast nonartifact spells. »
+          // Il entre dans la réserve MARQUÉ (p.poolRf) : sans marque, il paierait n'importe quel sort.
+          if (p.RestrictValid) {
+            if (n <= 0) break;
+            const got2 = addMana(s, ctrl, Array(n).fill(String(pp)), null, me, p.RestrictValid);
+            L(s, ctrl, `${pn(s, ctrl)} ajoute ${got2} à sa réserve — utilisable seulement pour des sorts d’artefact (§0).`, [me.key]);
+            break;
+          }
           const cmb = String(pp).match(/^Combo ([WUBRG](?: [WUBRG])+)$/); // « Add {R} or {G} »
           const txt = cmb ? Array(n).fill('Add ' + cmb[1].split(' ').map((x) => '{' + x + '}').join(' or ') + '.').join(' ') : /Any/.test(pp) ? Array(n).fill('Add one mana of any color.').join(' ') : 'Add ' + Array(n).fill(String(pp).split(' ').map((x) => '{' + x + '}').join('')).join('') + '.';
           applyEffects(s, Object.assign({}, it, { targets: [] }), txt, me);
