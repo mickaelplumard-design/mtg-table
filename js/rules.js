@@ -1085,6 +1085,12 @@
       const limS = (p) => p.Mode === 'Continuous' && /^(Player\.Opponent|Player|Opponent)$/.test(String(p.Affected || ''))
         && String(p.AddKeyword || '').trim() === 'LimitSearchLibrary' && only(p, ['Mode', 'Affected', 'AddKeyword', 'Description', 'EffectZone']);
       if (mine.length && mine.every(limS)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fglim', fg: p, n: 4, p: 0, t: 0, kw: [] }); continue; }
+      // « Spells and abilities your opponents control can't cause their controller to search their library. »
+      // (Ashiok, Dream Render) : statique sur les joueurs adverses, lue dans noSearchFor.
+      const noSrch = (p) => p.Mode === 'Continuous' && /^(Player\.Opponent|Opponent)$/.test(String(p.Affected || ''))
+        && /^Spells and abilities you control can['’]t cause you to search your library\.?$/i.test(String(p.AddKeyword || '').trim())
+        && only(p, ['Mode', 'Affected', 'AddKeyword', 'Description', 'EffectZone']);
+      if (mine.length && mine.every(noSrch)) { out.lines.push(l); for (const p of mine) out.statics.push({ scope: 'fgnsrch', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
       // « Treasures you control have "{T}, Sacrifice this artifact: Add two mana of any one color." » (Goldspan Dragon)
       const sacMana = (p) => { if (!(p.Mode === 'Continuous' && p.AddAbility && only(p, ['Mode', 'Affected', 'AddAbility', 'Description', 'EffectZone']) && safe(p.Affected) && (p.EffectZone == null || p.EffectZone === 'Battlefield'))) return null;
         const a = sc.svar[String(p.AddAbility).trim()] && fgParams(sc.svar[String(p.AddAbility).trim()]);
@@ -6803,6 +6809,8 @@
             && /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts)) && String(p.Chooser || '') === 'Targeted') {
             const qs = tg.map((t) => t && t.pid).filter((q) => q && s.players[q]);
             for (const q of qs) {
+              { const ns = noSearchFor(s, q, it.ctrl);
+                if (ns) { L(s, q, `${pn(s, q)} ne peut pas chercher dans sa bibliothèque : un adversaire contrôle §0.`, [ns.key], 'sys'); continue; } }
               const pl = s.players[q]; const n = p.ChangeNum ? amt('ChangeNum') : 1;
               const dest = to === 'battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : to === 'graveyard' ? 'gy' : to === 'hand' ? 'hand' : 'bft';
               pl.searching = true; pl.peek = []; fire(s, 'F:SearchedLibrary', { pid: q });
@@ -7004,6 +7012,8 @@
           if (api === 'ChangeZone' && !p.Defined && !p.ValidTgts) { // recherche dans la bibliothèque
             const n = p.ChangeNum ? amt('ChangeNum') : 1; // DefinedPlayer Player/Opponent : chaque joueur cherche (Field of Ruin)
             for (const ctrl of (p.DefinedPlayer === 'TargetedController' ? [...new Set((ctx.last || []).map((x) => x.id && s.cards[x.id] ? s.cards[x.id].ctrl : x.pid).filter(Boolean))] : p.DefinedPlayer === 'Player' ? s.order : p.DefinedPlayer === 'Opponent' ? s.order.filter((q) => q !== it.ctrl) : [it.ctrl]).filter((q) => !s.players[q].lost)) { const pl = s.players[ctrl];
+            { const ns = noSearchFor(s, ctrl, it.ctrl);
+              if (ns) { L(s, ctrl, `${pn(s, ctrl)} ne peut pas chercher dans sa bibliothèque : un adversaire contrôle §0.`, [ns.key], 'sys'); continue; } }
             const mark = to === 'library' && p.RememberChanged; // carte trouvée laissée en place mais retenue (« search … Put both cards onto the battlefield »)
             const dest = mark ? 'mark' : to === 'battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : to === 'graveyard' ? 'gy' : 'hand';
             pl.searching = true; pl.peek = []; fire(s, 'F:SearchedLibrary', { pid: ctrl });
@@ -12175,6 +12185,8 @@
     .replace(/\bplaneswalker\b/i, 'planeswalker').replace(/\blegendary\b/i, 'légendaire').replace(/\bor\b/gi, 'ou').replace(/\band\b/gi, 'et');
   function startSearch(s, pid, sent, it) {
     const p = s.players[pid];
+    { const ns = noSearchFor(s, pid, it && it.ctrl != null ? it.ctrl : pid);
+      if (ns) { L(s, pid, `${pn(s, pid)} ne peut pas chercher dans sa bibliothèque : un adversaire contrôle §0.`, [ns.key], 'sys'); return; } }
     const body = sent.replace(/^(?:you may )?search your library for /i, '');
     const m = body.match(/^(?:up to )?(a|an|one|two|three|four|five|x|\d+) (.*?)\bcards?\b(.*)$/i);
     const n = m ? N(m[1], it) : 1;
@@ -12298,6 +12310,19 @@
         && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) return st.n || 4;
     }
     return 0;
+  }
+  // « Spells and abilities your opponents control can't cause their controller to search their library. »
+  // (Ashiok, Dream Render) : renvoie la source qui interdit à `srcCtrl` (contrôleur du sort ou de la capacité)
+  // de chercher sa bibliothèque, sinon null. La statique ne vise que le contrôleur du sort/de la capacité.
+  function noSearchFor(s, pid, srcCtrl) {
+    if (srcCtrl == null) srcCtrl = pid;
+    if (pid !== srcCtrl) return null;
+    for (const o of bfCards(s)) {
+      if (!s.players[o.ctrl] || o.ctrl === pid) continue;
+      for (const st of info(s.db, o).statics) if (st.scope === 'fgnsrch'
+        && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) return o;
+    }
+    return null;
   }
   // Applique la limite de recherche à une fenêtre de recherche ouverte : seules les N premières cartes
   // de la bibliothèque fouillée sont proposées (le reste ne bouge pas, la bibliothèque est mélangée à la fin).

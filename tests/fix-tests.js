@@ -16693,5 +16693,41 @@ t('Fertilid : ChangeZone bibliothèque sur joueur ciblé (Chooser$ Targeted) + c
   return true;
 });
 
+// 472. Ashiok, Dream Render : un adversaire ne peut pas chercher dans sa bibliothèque
+t('Ashiok, Dream Render : l’adversaire ne peut pas chercher, son contrôleur si', () => {
+  const setup = () => {
+    const s = H.game(db);
+    s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'B', n: 2, step: 'main1' });
+    H.add(s, 'A', k('Ashiok, Dream Render'), 'battlefield');
+    const forestB = H.add(s, 'B', k('Forest'), 'library');
+    const forestA = H.add(s, 'A', k('Forest'), 'library');
+    return { s, forestB, forestA };
+  };
+  // chemin Forge (ChangeZone depuis la bibliothèque) : B lance Rampant Growth, sans effet
+  const a = setup();
+  const spB = H.add(a.s, 'B', k('Rampant Growth'), 'hand');
+  a.s.players.B.pool = { G: 1, C: 1 };
+  MT.Rules.action(a.s, 'B', { type: 'cast', id: spB }, 'B');
+  H.resolve(a.s);
+  if (a.s.players.B.searching || a.s.players.B.search || (a.s.choices || []).length) return 'B a pu chercher (Forge) malgré Ashiok';
+  if (H.zone(a.s, a.forestB) !== 'library') return 'le terrain de B a quitté la bibliothèque (Forge)';
+  // chemin texte (startSearch) : A (contrôleur d'Ashiok) cherche normalement
+  MT.Rules._apply(a.s, { kind: 'spell', ctrl: 'A', key: k('Rampant Growth'), targets: [] },
+    'Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.', null);
+  if (!a.s.players.A.searching) return 'A (contrôleur d’Ashiok) ne peut plus chercher';
+  // chemin texte : B est refusé (sans Ashiok, B cherche — témoin)
+  const b = setup();
+  MT.Rules._apply(b.s, { kind: 'spell', ctrl: 'B', key: k('Rampant Growth'), targets: [] },
+    'Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.', null);
+  if (b.s.players.B.searching || b.s.players.B.search) return 'B a pu chercher (texte) malgré Ashiok';
+  const c = H.game(db); c.phase = 'game';
+  c.turn = Object.assign({}, c.turn || {}, { pid: 'B', n: 2, step: 'main1' });
+  H.add(c, 'B', k('Forest'), 'library');
+  MT.Rules._apply(c, { kind: 'spell', ctrl: 'B', key: k('Rampant Growth'), targets: [] },
+    'Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.', null);
+  if (!c.players.B.searching) return 'témoin : B ne cherche pas sans Ashiok';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
