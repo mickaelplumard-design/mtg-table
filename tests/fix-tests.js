@@ -17254,5 +17254,35 @@ t("Oviya : trample aux créatures qui attaquent un adversaire (statique attackin
   return true;
 });
 
+// Malcolm, Keen-Eyed Navigator : « Whenever one or more Pirates you control deal damage to your opponents,
+// you create a Treasure token for each opponent dealt damage. » — SVar X: TriggeredPlayersTargets$Amount
+// (nombre d'adversaires blessés dans le lot du déclencheur groupé, s.dmgHist / it.dmgGen).
+t("Malcolm, Keen-Eyed Navigator : un trésor par adversaire blessé par les pirates (et aucun sur un non-pirate)", () => {
+  const cov = MT.Rules.coverage(db, k('Malcolm, Keen-Eyed Navigator'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const tres = (st) => st.players.A.zones.battlefield.map((id) => st.cards[id]).filter((c) => c && /Treasure/.test((st.db[c.key] || {}).name || '')).length;
+  // 1 adversaire blessé : 1 trésor ; un non-pirate ne déclenche rien.
+  const s = H.game3(db);
+  const malcolm = H.add(s, 'A', k('Malcolm, Keen-Eyed Navigator'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { pid: 'B' }, 1, false);
+  if ((s.stack || []).length) return 'un non-Pirate a déclenché Malcolm';
+  MT.Rules.dealDamage(s, s.cards[malcolm], 'A', { pid: 'B' }, 2, false);
+  H.resolve(s);
+  if (tres(s) !== 1) return tres(s) + ' trésor(s) pour 1 adversaire blessé (1 attendu)';
+  // 2 adversaires blessés dans le même lot : un seul déclencheur, 2 trésors.
+  const s2 = H.game3(db);
+  const mal2 = H.add(s2, 'A', k('Malcolm, Keen-Eyed Navigator'), 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[mal2], 'A', { pid: 'B' }, 2, false);
+  MT.Rules.dealDamage(s2, s2.cards[mal2], 'A', { pid: 'C' }, 2, false);
+  const nb = (s2.stack || []).filter((x) => x.kind === 'ability').length;
+  if (nb !== 1) return nb + ' déclencheur(s) sur la pile (1 attendu : « un ou plusieurs »)';
+  H.resolve(s2);
+  if (tres(s2) !== 2) return tres(s2) + ' trésor(s) pour 2 adversaires blessés (2 attendus)';
+  if ((s2.choices || []).length) return 'question restée en attente';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

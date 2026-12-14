@@ -5490,6 +5490,7 @@
     if (/^TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Dusk Urchins : « draw a card for each -1/-1 counter on it »
     if (/^Remembered\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Nils : {X} = marqueurs de la créature attaquante retenue
     if (/^TriggeredSpellAbility\$CardManaCost(LKI)?$/.test(base)) return true; // Sunbird's Invocation : X = valeur de mana du sort déclencheur
+    if (base === 'TriggeredPlayersTargets$Amount') return true; // Malcolm / Hordewing Skaab : adversaires blessés dans le lot du déclencheur
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard|TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
     if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
@@ -5617,6 +5618,10 @@
     else if (base === 'Count$RememberedNumber') n = (me && me.fgSv && me.fgSv.RememberedNumber) || 0; // « RememberAmount$ True »
     else if (base === 'Count$RememberedSize' || base === 'Remembered$Amount') n = ((me && me.fgMem) || []).length;
     else if (base === 'Remembered$CardManaCost') { const id0 = ((me && me.fgMem) || []).slice(-1)[0]; const c0 = id0 && s.cards[id0]; n = c0 ? ((s.db[c0.key] || {}).cmc || 0) : 0; } // Ad Nauseam : valeur de mana de la carte révélée
+    else if (base === 'TriggeredPlayersTargets$Amount') { // Malcolm, Keen-Eyed Navigator : « for each opponent dealt damage » (lot du déclencheur groupé)
+      const b0 = (it.dmgGen != null && s.dmgHist && s.dmgHist[it.dmgGen]) ? s.dmgHist[it.dmgGen] : null;
+      n = b0 && b0.pids ? b0.pids.filter((q) => q !== you).length : (it.ctxPid && it.ctxPid !== you ? 1 : 0);
+    }
     else if (/^TriggeredSpellAbility\$CardManaCost(LKI)?$/.test(base)) { // valeur de mana du sort qui a déclenché (it.ctxSid -> pile)
       const sp = it && it.ctxSid && (s.stack || []).find((z) => z.sid === it.ctxSid);
       const c0 = sp && sp.cardId && s.cards[sp.cardId];
