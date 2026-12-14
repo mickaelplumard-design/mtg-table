@@ -16729,5 +16729,41 @@ t('Ashiok, Dream Render : l’adversaire ne peut pas chercher, son contrôleur s
   return true;
 });
 
+// 473. Assault Suit : au début de l'entretien de chaque adversaire, on peut lui confier la créature équipée
+// jusqu'à la fin du tour, puis la dégager (GainControl | Defined$ Equipped | NewController$ TriggeredPlayer |
+// LoseControl$ EOT | RememberControlled$ True | SubAbility$ DBUntap | ConditionDefined$ Remembered).
+t('Assault Suit : la créature équipée passe à l’adversaire (dégagée) puis revient à la fin du tour', () => {
+  const setup = () => {
+    const s = H.game(db); s.phase = 'game';
+    s.turn = Object.assign({}, s.turn || {}, { pid: 'B', n: 2, step: 'upkeep' });
+    const suit = H.add(s, 'A', k('Assault Suit'), 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.cards[suit].attachedTo = bear;
+    s.cards[bear].tapped = true;
+    return { s, bear };
+  };
+  // accepté : le joueur de l'entretien (B) prend le contrôle, la créature est dégagée
+  const a = setup(); const yes0 = H.yes; H.yes = true;
+  try {
+    MT.Rules._fg.fire(a.s, 'F:Phase', { step: 'upkeep', pid: 'B' });
+    if (!a.s.stack.length) return 'aucun déclencheur à l’entretien de l’adversaire';
+    H.resolve(a.s);
+    if (a.s.cards[a.bear].ctrl !== 'B') return 'contrôle : ' + a.s.cards[a.bear].ctrl + ' (B attendu)';
+    if (a.s.cards[a.bear].tapped) return 'la créature est restée engagée (Untap non appliqué)';
+    H.nextTurn(a.s);
+    if (a.s.cards[a.bear].ctrl !== 'A') return 'contrôle non rendu à la fin du tour : ' + a.s.cards[a.bear].ctrl;
+    // refusé : rien ne change
+    const b = setup(); H.yes = false;
+    MT.Rules._fg.fire(b.s, 'F:Phase', { step: 'upkeep', pid: 'B' });
+    H.resolve(b.s);
+    if (b.s.cards[b.bear].ctrl !== 'A' || !b.s.cards[b.bear].tapped) return 'refus : la créature a bougé (ctrl ' + b.s.cards[b.bear].ctrl + ', engagée ' + b.s.cards[b.bear].tapped + ')';
+    // pas de déclenchement pendant son propre entretien
+    const c = setup(); H.yes = true; c.s.turn.pid = 'A';
+    MT.Rules._fg.fire(c.s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+    if (c.s.stack.length) return 'déclenchement pendant le propre entretien du contrôleur';
+  } finally { H.yes = yes0; }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
