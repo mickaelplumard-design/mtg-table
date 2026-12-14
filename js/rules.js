@@ -4985,7 +4985,7 @@
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'RememberFound', 'MinTotalCMC', 'RememberRevealed',
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
-    Attach: ['Object'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid'],
+    Attach: ['Object', 'Choices', 'ChoiceTitle'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid'],
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
     Earthbend: ['Num'],
@@ -6223,12 +6223,14 @@
           // « PutCounter | Defined$ Remembered » sur une carte retenue EN EXIL (Taigam : quatre marqueurs temps
           // sur le sort exilé). Les cartes du champ de bataille gardent le chemin habituel.
           const remEx = /^Remembered$/.test(String(p.Defined || '')) ? (me.fgMem || []).map((id) => cardOf(id)).filter((c) => c && zoneOf(s, c.id) === 'exile') : [];
-          const list = api === 'PutCounterAll' ? all(p.ValidCards) : remEx.length ? remEx : cards('Self').filter(onBf);
+          const list = api === 'PutCounterAll' ? all(p.ValidCards) : remEx.length ? remEx : /^Targeted$/.test(String(p.Defined || '')) ? cards('Targeted').filter(onBf) : cards('Self').filter(onBf);
           if (p.RememberPut === 'True' && api === 'PutCounterAll') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
           // « CounterType$ EachFromSource | EachFromSource$ TriggeredCardLKICopy » (The Ozolith) :
           // on reprend chaque type de marqueur que la carte du déclencheur avait en quittant le champ
           if (p.CounterType === 'EachFromSource') {
-            const lk = (it.ctxId && s.cards[it.ctxId]) || null;
+            // EachFromSource$ Self : la source elle-même (Zack Fair, sacrifiée comme coût : ses marqueurs
+            // sont alors dans lastCounters, posé par moveCard en quittant le champ de bataille).
+            const lk = /^Self$/i.test(String(p.EachFromSource || '')) ? me : ((it.ctxId && s.cards[it.ctxId]) || null);
             const fromCtr = (lk && (lk.lastCounters || lk.lkiCounters || lk.counters)) || {};
             for (const c of list) for (const kk of Object.keys(fromCtr)) { const nn = fromCtr[kk]; if (nn > 0) addCtr(s, c, kk, nn); }
             if (lk) L(s, ctrl, `Marqueurs de §0 transférés sur §1 (Ozolith).`, [lk.key, (list[0] || me).key]);
@@ -6645,7 +6647,26 @@
           for (const q2 of (eachP ? s.order.filter((x) => s.players[x] && !s.players[x].lost) : [ctrl])) digFor(q2);
           break;
         }
-        case 'Attach': { const e = p.Object === 'ParentTarget' && p.ValidTgts ? (ctx.prevLast || []).map((t) => cardOf(t.id)).filter(Boolean)[0] : p.Object && p.Object !== 'Self' ? defd(p.Object).map((o) => o.card).filter(Boolean)[0] : cardOf(me.id); const c = e && cards('Self').filter(onBf).find((x) => x.id !== e.id); if (onBf(e) && c) { e.attachedTo = c.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, c); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]); } break; }
+        case 'Attach': {
+          // Choices$ <filtre> : l'objet à attacher est CHOISI parmi ceux attachés à la source
+          // (« attach an Equipment that was attached to CARDNAME » — Zack Fair : la source a déjà été
+          // sacrifiée quand la sous-capacité se résout, mais l'équipement porte encore attachedTo = source).
+          if (p.Choices) {
+            const host = p.Defined === 'Targeted'
+              ? (it.targets || []).map((t) => (t && t.id ? s.cards[t.id] : null)).filter((x) => x && zoneOf(s, x.id) === 'battlefield')[0]
+              : cards('Self').filter(onBf).find((x) => x.id !== me.id);
+            if (!host) break;
+            const spec = String(fgReal(p.Choices)).split(',')[0].trim().replace(/^Valid\s+/i, '');
+            const pool = bfCards(s).filter((o) => o && o.attachedTo === me.id && fgValid(s, me, spec, { card: o }));
+            if (!pool.length) { L(s, ctrl, `Aucun équipement à déplacer (§0).`, [me.key], 'warn'); break; }
+            const doAtt = (id) => { const o = s.cards[id]; if (!o || !host || zoneOf(s, host.id) !== 'battlefield') return;
+              o.attachedTo = host.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
+              L(s, ctrl, `§0 est attaché(e) à §1.`, [o.key, host.key]); };
+            if (pool.length === 1) { doAtt(pool[0].id); break; }
+            askPick(s, ctrl, p.ChoiceTitle || 'Quel objet attacher ?', (x) => pool.some((o) => o.id === x), doAtt);
+            break;
+          }
+          const e = p.Object === 'ParentTarget' && p.ValidTgts ? (ctx.prevLast || []).map((t) => cardOf(t.id)).filter(Boolean)[0] : p.Object && p.Object !== 'Self' ? defd(p.Object).map((o) => o.card).filter(Boolean)[0] : cardOf(me.id); const c = e && cards('Self').filter(onBf).find((x) => x.id !== e.id); if (onBf(e) && c) { e.attachedTo = c.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, c); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]); } break; }
         case 'Branch': {
           const m = String(p.BranchConditionSVarCompare || 'GE1').match(/^(GE|LE|EQ|GT|LT|NE)(\d+)$/);
           const sub = fgCmp(fgAmount(s, it, sc, p.BranchConditionSVar, ctx), m[1], +m[2]) ? p.TrueSubAbility : p.FalseSubAbility;
@@ -12135,7 +12156,10 @@
     if (ec) { if (ec[1]) c.tapped = true; const ck = /^[+-]1\/[+-]1$/.test(ec[3]) ? ec[3] : String(ec[3]).trim().toLowerCase(); addCtr(s, c, ck, N(ec[2], { x: from === 'stack' ? c.castX || 0 : 0 })); }
     { const tr = i.text.match(/^Tribute (\d+)(?: \(|$)/m); if (tr && from === 'stack') { c.tributeN = +tr[1]; const opp = s.order.find((p) => p !== c.ctrl && s.players[p]); if (opp) addAsk(s, opp, `Tribute : mettre ${c.tributeN} marqueur(s) +1/+1 sur ${St().cardName(s, c)} ?`, { op: 'tribute', id: c.id, n: c.tributeN }, c.key); } } // Tribute N
     { const km2 = String((s.db[c.key] || {}).forge || '').match(/^K:etbCounter:([A-Z0-9]+):([A-Za-z0-9]+)(?::.*)?$/m);
-      if (km2 && from === 'stack') {
+      // Le texte de la carte décrit déjà ces marqueurs (ec ci-dessus) : la ligne K: les ajoutait une
+      // seconde fois (Zack Fair arrivait avec 2 marqueurs +1/+1 au lieu de 1). Le texte est la référence
+      // (il porte le X doublé par Unbound Flourishing) ; K: ne sert que pour ce que le texte ne dit pas.
+      if (km2 && from === 'stack' && !ec) {
         let n2 = /^\d+$/.test(km2[2]) ? +km2[2] : null;
         if (n2 == null) { // « K:etbCounter:P1P1:Y » : Y est un SVar (Ulamog, the Defiler : plus grande valeur de mana en exil)
           const sc2 = fgScript(s.db[c.key], info(s.db, c).name);

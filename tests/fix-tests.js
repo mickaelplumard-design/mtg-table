@@ -14874,5 +14874,33 @@ t('Trouble in Pairs : le deuxième sort de l’adversaire → je pioche (pas le 
   return gained === 1 ? true : 'A a pioché ' + gained + ' carte(s) sur le deuxième sort de B (1 attendue)';
 });
 
+// Lot 346. Zack Fair : la capacité (coût « {1}, sacrifier CARDNAME ») pose les marqueurs de la source
+// sur la créature ciblée et lui attache l'équipement qui l'équipait. Trois effets observables d'un coup.
+t('Zack Fair : marqueurs de la source + équipement passent sur la créature ciblée', () => {
+  const s = H.game(db);
+  const zackH = H.add(s, 'A', k('Zack Fair'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: zackH, free: true }); H.resolve(s);
+  const zack = zackH;
+  if (H.zone(s, zack) !== 'battlefield') return 'Zack Fair n’est pas arrivé en jeu (' + H.zone(s, zack) + ')';
+  const ctr0 = (s.cards[zack].counters || {})['+1/+1'] || 0;
+  if (ctr0 !== 1) return 'Zack Fair arrive avec ' + ctr0 + ' marqueur(s) +1/+1 (1 attendu)';
+  const eq = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  s.cards[eq].attachedTo = zack;
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const land = H.add(s, 'A', k('Island'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: land });
+  H.act(s, 'A', { type: 'activate', id: zack, idx: 0 });
+  const top = (s.stack || [])[s.stack.length - 1];
+  if (!top) return 'la capacité n’est pas allée sur la pile (' + JSON.stringify((s.log || []).slice(-2)) + ')';
+  if (top.needT || (s.choices || []).length) H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: bears }] });
+  H.resolve(s);
+  if (H.zone(s, zack) !== 'graveyard') return 'Zack Fair n’a pas été sacrifié (' + H.zone(s, zack) + ')';
+  const ctr = (s.cards[bears].counters || {})['+1/+1'] || 0;
+  if (ctr !== 1) return 'marqueurs +1/+1 sur l’ourse = ' + ctr + ' (1 attendu)';
+  if (s.cards[eq].attachedTo !== bears) return 'équipement attaché à ' + s.cards[eq].attachedTo + ' (ourse attendue)';
+  return MT.Rules.kwOf(s, s.cards[bears]).indestructible ? true : 'l’ourse n’a pas l’indestructible';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
