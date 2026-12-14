@@ -16870,5 +16870,41 @@ t('Within Range : chaque adversaire perd autant de PV que de créatures qui l’
   return true;
 });
 
+// 477. Heartwood Storyteller : « Whenever a player casts a noncreature spell, each of that player's opponents
+//      may draw a card. » — Defined$ TriggeredCardOpponent + OptionalDecider$ True : chaque adversaire du
+//      lanceur décide pour lui-même (l'un accepte, l'autre refuse).
+t('Heartwood Storyteller : chaque adversaire du lanceur peut piocher (choix individuel)', () => {
+  const s = H.game3(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Heartwood Storyteller'), 'battlefield');
+  const aLib = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  const bLib = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const cLib = H.add(s, 'C', k('Grizzly Bears'), 'library');
+  const cCast = H.add(s, 'C', k('Lightning Bolt'), 'hand');
+  const aCast = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  // C lance un sort non-créature : ses adversaires A et B peuvent piocher (C non)
+  MT.Rules._fg.fire(s, 'F:SpellCast', { pid: 'C', card: s.cards[cCast], nthCast: 1 });
+  // laisser la pile se résoudre sans répondre aux questions (chaque joueur a la sienne)
+  for (let i = 0; i < 10 && s.stack.length && !(s.choices || []).length; i++) {
+    const pp = (s.prio && s.prio.pid) || s.turn.pid;
+    MT.Rules.action(s, pp, { type: 'pass' });
+  }
+  // A répond oui, B répond non
+  const chA = (s.choices || []).find((x) => x.kind === 'ask' && x.pid === 'A');
+  if (!chA) return 'aucune question posée à A : ' + JSON.stringify((s.choices || []).map((x) => [x.kind, x.pid]));
+  MT.Rules.action(s, 'A', { type: 'choose', cid: chA.cid, answer: true });
+  const chB = (s.choices || []).find((x) => x.kind === 'ask' && x.pid === 'B');
+  if (!chB) return 'aucune question posée à B';
+  MT.Rules.action(s, 'B', { type: 'choose', cid: chB.cid, answer: false });
+  if ((s.choices || []).length) return 'questions laissées en attente : ' + s.choices.length;
+  if (!s.players.A.zones.hand.includes(aLib)) return 'A (oui) n’a pas pioché';
+  if (!s.players.B.zones.library.includes(bLib)) return 'B (non) a pioché alors qu’il a refusé';
+  if (!s.players.C.zones.library.includes(cLib)) return 'C (lanceur) a pioché alors qu’il n’est pas son propre adversaire';
+  // un sort de créature ne déclenche pas la capacité
+  const gb = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  MT.Rules._fg.fire(s, 'F:SpellCast', { pid: 'A', card: s.cards[gb], nthCast: 1 });
+  if ((s.choices || []).length || s.stack.length) return 'un sort de créature a déclenché la capacité';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

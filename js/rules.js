@@ -5185,7 +5185,7 @@
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|ExiledWith|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|ExiledWith|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     // « Player.Opponent+IsRemembered » (Chaos Dragon) : les joueurs retenus par l'effet en cours, filtrés
@@ -5976,7 +5976,7 @@
       // le champ de bataille (Explorer's Scope, Fecund Greenshell). `Optional` seul est déjà géré par la fouille.
       if (api === 'Dig' && (p.Tapped != null || p.PromptToSkipOptionalAbility != null || p.OptionalAbilityPrompt != null) && p.DestinationZone !== 'Battlefield') return 'dig opt';
       if (p.ConditionDefined && !String(p.ConditionDefined).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.ConditionDefined;
-      if (p.OptionalDecider && p.OptionalDecider !== 'You') return 'optionnel ' + p.OptionalDecider;
+      if (p.OptionalDecider && p.OptionalDecider !== 'You' && !(p.OptionalDecider === 'True' && api === 'Draw')) return 'optionnel ' + p.OptionalDecider;
       if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination || 'Hand') || !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination || 'Graveyard') || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
       if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)) return 'attach ' + p.Object;
       if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.BranchConditionSVarCompare))) return 'branch'; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
@@ -6431,6 +6431,8 @@
               for (const id of batch) { const cc = cardOf(id) || s.cards[id]; if (cc && (!it.czValid || fgValid(s, me, it.czValid, { card: cc }))) add({ card: cc }); } break; }
             case 'TriggeredBlocker': case 'TriggeredBlockerLKICopy': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { card: s.cards[it.ctxOtherId] } : null); break;
             case 'TriggeredCardOwner': add(tc ? { pid: tc.owner } : null); break;
+            // « Defined$ TriggeredCardOpponent » (Heartwood Storyteller) : les adversaires du joueur qui a déclenché
+            case 'TriggeredCardOpponent': { const tq = it.ctxPid || (tc && tc.ctrl) || ctrl; for (const q of living(s)) if (q !== tq) add({ pid: q }); break; }
             case 'TriggeredAttackerController': add(tc ? { pid: tc.ctrl } : null); break;
             case 'TopOfLibrary': { const t0 = s.players[ctrl].zones.library[0]; add(t0 && s.cards[t0] ? { card: s.cards[t0] } : null); break; }
             case 'TriggeredDefendingPlayer': { const dq = tc && s.combat && s.combat.attackers ? s.combat.attackers[tc.id] : null; add(dq && s.players[dq] ? { pid: dq } : null); break; } // joueur attaqué par la créature déclencheuse
@@ -6552,6 +6554,12 @@
           // « Draw | Defined$ Remembered » après « Discard | RememberDiscardingPlayers$ True » (Ruin Grinder) :
           // les joueurs retenus ne sont pas des cartes, ils vivent dans it.fgMemP
           if (!who.length && /^Remembered$/.test(String(p.Defined || '')) && (it.fgMemP || []).length) who = [...new Set(it.fgMemP)].filter((q) => q && s.players[q]);
+          if (p.OptionalDecider === 'True') { // « chacun de ses adversaires peut piocher une carte » : chacun répond pour lui-même (Heartwood Storyteller)
+            const qs = (who.length ? who : players('You')).filter((q) => s.players[q] && !s.players[q].lost);
+            it.fgODr = { qs, i: 0, srcId: me.id, sc, sub: p.SubAbility || null, num: amt('NumCards'), lki: ctx.lki, ti: ctx.ti, last: ctx.last };
+            fgOptDrawNext(s, it);
+            return;
+          }
           for (const q of (who.length ? who : players('You'))) { const n = St().draw(s, q, amt('NumCards'), !!it.repChain); if (n) L(s, q, `${pn(s, q)} pioche ${n} carte(s) (§0).`, [me.key]); } break; }
         case 'Recruit': { // « recrute » (Alchemy) : pioche une carte, puis défausse une carte ; si la carte défaussée n'est pas un terrain, crée un jeton 1/1 blanc Humain Soldat
           for (const q of players('You')) {
@@ -8343,6 +8351,19 @@
   // (RememberDiscardingPlayers → it.fgMemP) pour la suite (Defined$ Opponent.!IsRemembered), puis la
   // sous-capacité se résout une fois. Un Repeat de ce nœud relance l'itération suivante après la fin
   // de chaque tour (it.fgRep), jamais dans une boucle synchrone qui empilerait les questions.
+  function fgOptDrawNext(s, it) { // Drawing optionnel décidé par le joueur concerné (Heartwood Storyteller)
+    const st = it.fgODr; if (!st) return;
+    const me = s.cards[st.srcId];
+    while (st.i < st.qs.length) {
+      const q = st.qs[st.i];
+      if (!s.players[q] || s.players[q].lost) { st.i++; continue; }
+      addAsk(s, q, `${St().cardName(s, me)} : piocher ${st.num} carte(s) ?`, { op: 'fgOptDraw', it, srcId: st.srcId, q }, me.key);
+      return;
+    }
+    it.fgODr = null;
+    if (st.sub && me) forgeRun(s, it, st.sc, st.sub, { me, src: me, lki: st.lki || [], ti: st.ti || 0, last: st.last });
+    fgRepNext(s, it);
+  }
   function fgOptDiscNext(s, it) {
     const st = it.fgOD; if (!st) return;
     const me = s.cards[st.srcId];
@@ -14231,6 +14252,14 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    if (ch.op && ch.op.op === 'fgOptDraw') { // « chacun de ses adversaires peut piocher » (Heartwood Storyteller)
+      const o = ch.op; const it0 = o.it; const st = it0 && it0.fgODr; if (!st) return true;
+      const me = s.cards[o.srcId] || s.cards[st.srcId]; const q = o.q; st.i++;
+      if (yes) { const n = St().draw(s, q, st.num); if (n) L(s, q, `${pn(s, q)} pioche ${n} carte(s) (§0).`, [me.key]); }
+      else L(s, q, `${pn(s, q)} choisit de ne pas piocher (§0).`, [me.key], 'sys');
+      fgOptDrawNext(s, it0);
+      return true;
+    }
     if (ch.op && ch.op.op === 'fgOptDisc') { // « Each opponent may discard a card » (Professor Onyx)
       const o = ch.op; const it0 = o.it; const st = it0 && it0.fgOD; if (!st) return true;
       const me = s.cards[o.srcId] || s.cards[st.srcId]; const q = o.q; st.i++;
