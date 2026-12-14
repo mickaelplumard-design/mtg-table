@@ -15742,5 +15742,50 @@ t('Flayer of Loyalties : la créature volée attaque avec annihilateur 2 — le 
     ? true : 'permanents de B : ' + before + ' → ' + after + ', cimetière ' + s.players.B.zones.graveyard.length + ' (2 sacrifiés attendus)';
 });
 
+// Rashmi, Eternities Crafter : « Whenever you cast your first spell each turn, reveal the top card of your library.
+// You may cast it without paying its mana cost if it's a spell with lesser mana value. If you don't cast it, put it
+// into your hand. » (PeekAndReveal | RememberRevealed$ True → Play | Defined$ Remembered | WithoutManaCost$ True |
+// ForgetRemembered$ True, condition « nonland + valeur de mana < X », puis ChangeZone bibliothèque → main).
+t('Rashmi, Eternities Crafter : la carte révélée de valeur inférieure est lancée sans payer', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Rashmi, Eternities Crafter'), 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'hand');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'library'); // dessus : valeur de mana 2 < 4
+  H.add(s, 'A', k('Forest'), 'library');
+  H.act(s, 'A', { type: 'cast', id: giant, free: true });
+  H.resolve(s);
+  if (H.zone(s, bears) !== 'battlefield') return 'la carte révélée est en ' + H.zone(s, bears) + ' (champ de bataille attendu)';
+  if (s.cards[bears].ctrl !== 'A') return 'contrôleur de la carte lancée : ' + s.cards[bears].ctrl;
+  if (H.zone(s, giant) !== 'battlefield') return 'le sort lancé (Hill Giant) est en ' + H.zone(s, giant);
+  return true;
+});
+
+// Même carte, refus de la condition : valeur de mana supérieure → la carte ne se lance pas, elle va dans la main.
+t('Rashmi, Eternities Crafter : valeur de mana supérieure — la carte va dans la main', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Rashmi, Eternities Crafter'), 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'hand');
+  const air = H.add(s, 'A', k('Gigantosaurus'), 'library'); // dessus : valeur de mana 5 > 4
+  H.add(s, 'A', k('Forest'), 'library');
+  H.act(s, 'A', { type: 'cast', id: giant, free: true });
+  H.resolve(s);
+  if (H.zone(s, air) !== 'hand') return 'la carte révélée est en ' + H.zone(s, air) + ' (main attendue)';
+  return true;
+});
+
+// Même carte, joueur qui REFUSE : la carte révélée ne se lance pas et part dans la main.
+t('Rashmi, Eternities Crafter : refus de la lancer — la carte révélée va dans la main', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Rashmi, Eternities Crafter'), 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'hand');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'library');
+  H.add(s, 'A', k('Forest'), 'library');
+  H.act(s, 'A', { type: 'cast', id: giant, free: true });
+  H.yes = false; H.resolve(s); H.yes = true;
+  if (H.zone(s, bears) !== 'hand') return 'la carte révélée est en ' + H.zone(s, bears) + ' (main attendue)';
+  if ((s.choices || []).length) return 'une question est restée en attente';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
