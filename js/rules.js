@@ -5743,6 +5743,11 @@
         && /^(True)?$/.test(st.RemoveLandTypes || '') && /^(True)?$/.test(st.RemoveAllAbilities || '')
         && (!st.AddAbility || String(st.AddAbility).split(' & ').every((n) => { const a = sc.svar[n.trim()] && fgParams(sc.svar[n.trim()]);
           return a && a.AB === 'Mana' && a.Cost === 'T' && /^[WUBRGC]$/.test(a.Produced || '') && /^[1-9]$/.test(a.Amount || '1') && only(a, ['AB', 'Cost', 'Produced', 'Amount', 'SpellDescription']); }))) out.push({ k: 'tyRem', st });
+      // « for as long as that land has a flood counter on it, it's an Island in addition to its other types »
+      // (Xolatoyac, the Smiling Flood) : statique permanente sur la carte mémorisée qui ajoute un type de terrain.
+      else if (st.Mode === 'Continuous' && /^(Card|Permanent|Land|Creature)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && FG_EDUR[dur] === null
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddType', 'Description'])
+        && st.AddType && String(st.AddType).split(' & ').every((x) => /^[A-Z][a-z]+$/.test(x.trim()))) out.push({ k: 'tyAdd', st });
       // Emblème « Creatures you control get +2/+2 and have flying » (Elspeth, Sun's Champion) : statique continue de l'emblème (lue par fx)
       else if (st.Mode === 'Continuous' && st.Affected && !/IsRemembered/.test(st.Affected) && fgKnown(st.Affected) && (st.AffectedZone || 'Battlefield') === 'Battlefield'
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
@@ -7668,6 +7673,13 @@
                 fgActs: [].concat(...abs.map((a) => parseActs(`{T}: Add {${a.Produced}}.`))), counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id);
               for (const c of rem.filter(onBf)) L(s, ctrl, `§1 perd ses types de terrain et toutes ses capacités${ck ? ` tant qu'il a un marqueur ${CTRL(ck)}` : ''}${abTxt} (§0).`, [me.key, c.key]);
+            }
+            if (k === 'tyAdd') { // « that land is an Island in addition to its other types for as long as it has a flood counter on it » (Xolatoyac)
+              const id = 'c' + s.nextId++;
+              const ck = p.ForgetCounter ? (FG_CTR[String(p.ForgetCounter).toUpperCase()] || String(p.ForgetCounter).toLowerCase()) : null;
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until, n: n0 }, fgTrig: [], fgCont: [st], fgMem: rem.map((c) => c.id), fgCtrC: ck, counters: {}, mods: [], kwTemp: {} };
+              s.fgEmb = (s.fgEmb || []).concat(id);
+              for (const c of rem.filter(onBf)) L(s, ctrl, `§1 est aussi ${String(st.AddType).split(' & ').join(' et ')} en plus de ses autres types${ck ? ` tant qu'il a un marqueur ${CTRL(ck)}` : ''} (§0).`, [me.key, c.key]);
             }
           }
           break;
@@ -14879,7 +14891,7 @@
     // Statiques permanentes portées par un effet et visant la carte mémorisée (Ultima : « for as long as that
     // land has a blight counter on it, it loses all land types and abilities and has "{T}: Add {C}." »)
     for (const id of s.fgEmb || []) { const e = s.cards[id]; if (!e || !e.fgCont) continue;
-      for (const st of e.fgCont) if (st.Mode === 'Continuous' && (st.RemoveLandTypes === 'True' || st.RemoveAllAbilities === 'True'))
+      for (const st of e.fgCont) if (st.Mode === 'Continuous' && (st.RemoveLandTypes === 'True' || st.RemoveAllAbilities === 'True' || st.AddType))
         src.push([e, { fg: st, sc: null, scope: 'fgcont', ctr: e.fgCtrC || null, acts: e.fgActs || [] }]); }
     let ch = false;
     for (const c of bfCards(s)) {

@@ -16434,5 +16434,44 @@ t('Gilgamesh, Master-at-Arms : équipement du dessus mis sur le champ puis attac
   return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
 });
 
+// 865. Xolatoyac, the Smiling Flood : « Whenever NICKNAME enters or attacks, put a flood counter on target
+//      land. That land is an Island in addition to its other types for as long as it has a flood counter on
+//      it. » + fin de tour : dégager chaque permanent contrôlé avec un marqueur.
+//      L'effet différé (Effect StaticAbilities$ FountainStatic, Affected$ Card.IsRemembered, AddType$ Island,
+//      ForgetCounter$ FLOOD) n'était pas reconnu et la ligne du déclencheur restait bloquée.
+t('Xolatoyac, the Smiling Flood : marqueur flood → la terre devient une Île, et fin de tour dégage les permanents marqués', () => {
+  const s = H.game(db);
+  const xo = H.add(s, 'A', k('Xolatoyac, the Smiling Flood'), 'battlefield');
+  const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+  if (MT.Rules.isType(s, s.cards[forest], 'Island')) return 'le Forest est déjà une Island avant le marqueur';
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[xo], pid: 'A', from: 'hand', to: 'battlefield' });
+  const it = (s.stack || []).find((x) => x.needT);
+  if (!it) return 'le déclencheur d’arrivée n’attend pas de cible (pile : ' + (s.stack || []).length + ')';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: forest }] });
+  H.resolve(s);
+  if (!((s.cards[forest].counters || {}).flood)) return 'aucun marqueur flood sur le terrain ciblé';
+  if (!MT.Rules.isType(s, s.cards[forest], 'Island')) return 'le terrain marqué n’est pas devenu une Island : ' + MT.Rules.info(s.db, s.cards[forest]).type;
+  // Retirer le marqueur fait perdre le type Île (for as long as it has a flood counter on it).
+  delete s.cards[forest].counters.flood; MT.Rules.sba(s);
+  if (MT.Rules.isType(s, s.cards[forest], 'Island')) return 'le terrain est resté une Island sans marqueur flood';
+  // Fin de tour : seuls les permanents avec un marqueur sont dégagés.
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Xolatoyac, the Smiling Flood'), 'battlefield');
+  const bear = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s2, 'A', k('Hill Giant'), 'battlefield');
+  const isl = H.add(s2, 'A', k('Island'), 'battlefield');
+  s2.cards[bear].tapped = true; s2.cards[bear].counters = { flood: 1 };
+  s2.cards[giant].tapped = true;
+  s2.cards[isl].tapped = true; s2.cards[isl].counters = { charge: 2 };
+  MT.Rules._fg.fire(s2, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(s2);
+  if (s2.cards[bear].tapped) return 'la créature avec marqueur n’a pas été dégagée';
+  if (s2.cards[isl].tapped) return 'le terrain avec marqueur n’a pas été dégagé';
+  if (!s2.cards[giant].tapped) return 'la créature SANS marqueur a été dégagée à tort';
+  const cov = MT.Rules.coverage(db, k('Xolatoyac, the Smiling Flood'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
