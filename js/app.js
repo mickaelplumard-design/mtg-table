@@ -147,9 +147,19 @@
     // (une fois zoomée, l'écran du salon restait agrandi et coupé à droite).
     const want = game && land ? `width=${Math.round(Math.max(long, 980, long * 560 / short))}` : 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
     const vp = document.querySelector('meta[name=viewport]');
-    if (vp.content !== want) vp.content = want;
+    if (vp.content !== want) {
+      vp.content = want;
+      // La nouvelle largeur n'est prise en compte qu'au prochain calcul de mise en page : le rendu
+      // qui suit (reprise de partie, rotation) mesure encore l'ancien plateau et fige un tri
+      // automatique minuscule (cartes de 15 px). On redessine une fois la vue stabilisée.
+      if (game) {
+        clearTimeout(relayoutT);
+        relayoutT = setTimeout(() => { try { if (V && V.phase === 'game' && !document.getElementById('game').hidden) { LOC = {}; locPending = 0; renderGame(); } } catch (e) { /* ignore */ } }, 160);
+      }
+    }
     document.body.classList.toggle('rotate', game && !land);
   }
+  let relayoutT = 0;
   landQ.addEventListener('change', fitPhone);
   // Safari iOS : le geste de pincement zoome la page même quand il est accidentel. En partie, le zoom
   // des plateaux est géré par le jeu ; ailleurs, on l'annule.
@@ -3476,7 +3486,19 @@
     arrowSvg.setAttribute('width', innerWidth); arrowSvg.setAttribute('height', innerHeight);
     arrowSvg.innerHTML = `<defs>${mk('atk', '#ff5a4f')}${mk('blk', '#4fa8ff')}</defs>${paths.join('')}`;
   }
-  addEventListener('resize', () => { drawArrows(); fitZones(); });
+  let lastLargeur = innerWidth;
+  addEventListener('resize', () => {
+    drawArrows(); fitZones();
+    // Largeur de la page changée (viewport élargi par fitPhone, barre du navigateur, rotation) :
+    // les dispositions du tri automatique et fitBoards avaient été calculées pour l'ancienne largeur.
+    if (innerWidth !== lastLargeur) {
+      lastLargeur = innerWidth;
+      if (V && V.phase === 'game' && !document.getElementById('game').hidden) {
+        clearTimeout(relayoutT);
+        relayoutT = setTimeout(() => { try { LOC = {}; locPending = 0; renderGame(); } catch (e) { /* ignore */ } }, 120);
+      }
+    }
+  });
   document.addEventListener('scroll', () => drawArrows(), true);
 
   // ---------- Bulle de rappels ----------
