@@ -1677,6 +1677,30 @@
       const nmCol = (p && p.name) || LS.get('mt.name', '') || '';
       if (nmCol) rememberColor(nmCol, col); // retenu pour les prochaines sessions
     };
+    const reglesRo = () => {
+      // Invité (ou spectateur) : mêmes bulles que l'hôte, en lecture seule, avec les choix de l'hôte
+      const duel = (V.mode || (V.startLife < 30 ? 'duel' : 'multi')) === 'duel';
+      const mm = V.mullFree || 'first';
+      const b = (txt, on) => `<button type="button" class="fmt ro${on ? ' on' : ''}" disabled>${txt}</button>`;
+      return `<div class="fmt-row four modes">
+          ${b('Duel', duel)}
+          ${b('Multi', !duel)}
+          <button type="button" class="fmt soon ro" disabled title="Moderne : mode à définir ensemble (pas encore jouable)">🚫 Moderne</button>
+          <button type="button" class="fmt soon ro" disabled title="Troll à deux têtes : mode à développer ensemble (pas encore jouable)">🚫 Troll à deux têtes</button>
+        </div>
+        <div class="fmt-line">
+          <div class="fmt-row two">
+            ${b('20 PV', V.startLife < 30)}
+            ${b('40 PV', V.startLife >= 30)}
+          </div>
+          <div class="fmt-row three">
+            ${b('0 Mulligan', mm === 'none')}
+            ${b('1 Mulligan', mm === 'first')}
+            ${b('♾️ Mulligan', mm === 'all')}
+          </div>
+        </div>
+        <p class="muted small-note" style="margin:4px 0 0">Règles choisies par l’hôte — seul l’hôte peut les modifier.</p>`;
+    };
     const hc = $('#hostControls');
     if (!net) {
       // Pas de salle : les réglages d'une salle annulée (PV, mulligans) ne doivent pas rester affichés
@@ -1769,7 +1793,8 @@
       // Rien à lancer tant que deux joueurs n'ont pas de deck : on n'affiche pas de bouton bloqué,
       // « Go » n'apparaît qu'au moment où la partie peut démarrer.
       sb.hidden = !(ready && !(net && net.spectator));
-    } else hc.innerHTML = net && net.spectator ? '<span class="spec-badge">👁 Tu regardes en spectateur</span> <span class="muted">La partie n’a pas encore commencé.</span>' : '<span class="muted">En attente du lancement par l’hôte…</span>';
+    } else hc.innerHTML = (net.spectator ? '<span class="spec-badge">👁 Tu regardes en spectateur</span> ' : '') + reglesRo()
+      + `<p class="muted" style="margin:4px 0 0;font-size:12px">${net.spectator ? 'La partie n’a pas encore commencé.' : 'En attente du lancement par l’hôte…'}</p>`;
     // Partie en cours ramenée au salon (« Retour au salon ») : « Reprendre la partie » ramène à la
     // table là où on en était, et « Go » disparaît pour ne pas écraser la partie en lançant une autre.
     { const rb = $('#resumeBtn'); const auSalon = !!(V && V.phase === 'game' && V.auSalon);
