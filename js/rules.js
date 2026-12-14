@@ -921,9 +921,16 @@
       const selfX = (p) => p.Mode === 'ReduceCost' && p.ValidCard === 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(All|Hand|Stack)?$/.test(p.EffectZone || '')
         && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'Amount', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'].includes(k)) && costC(p) && fgAmountOk(sc, p.Amount || '1');
       if (mine.length && mine.every(selfX)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'fgSelfReduce', amt: p.Amount || '1', sc, fp: p }); continue; }
-      if (mine.length && mine.every(cost)) {
+      // « The first creature spell you cast each turn costs {2} less to cast and can be cast as though it had flash »
+      // (Radagast) : l'Oracle réunit une ReduceCost et une CastWithFlash Forge sur la même ligne — les deux sont traitées.
+      const flashS = (p) => p.Mode === 'CastWithFlash' && (p.Caster || 'You') === 'You' && (!p.ValidSA || p.ValidSA === 'Spell')
+        && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'ValidSA', 'Caster', 'Description', 'CheckSVar', 'SVarCompare', 'Secondary', 'IsPresent', 'PresentCompare', 'Condition', 'EffectZone'].includes(k))
+        && safe(p.ValidCard || 'Card') && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && (p.SVarCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.SVarCompare))
+        && safe(p.IsPresent) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare)) && /^(PlayerTurn|NotPlayerTurn)?$/.test(p.Condition || '') && (p.EffectZone == null || p.EffectZone === 'Battlefield');
+      if (mine.length && mine.every((p) => cost(p) || flashS(p)) && mine.some(cost)) {
         out.lines.push(l);
-        for (const p of mine) { const x = { n: /^\d+$/.test(p.Amount || '1') ? +(p.Amount || 1) : 0, amt: /^\d+$/.test(p.Amount || '1') ? null : p.Amount, f: '', fg: p.ValidCard || 'Card', fp: p, sc, vt: p.ValidTarget || null };
+        for (const p of mine) { if (flashS(p)) { out.statics.push({ scope: 'fg:CastWithFlash', fg: p, sc, p: 0, t: 0, kw: [] }); continue; }
+          const x = { n: /^\d+$/.test(p.Amount || '1') ? +(p.Amount || 1) : 0, amt: /^\d+$/.test(p.Amount || '1') ? null : p.Amount, f: '', fg: p.ValidCard || 'Card', fp: p, sc, vt: p.ValidTarget || null };
           out.rmods.push(p.Mode === 'ReduceCost' ? Object.assign({ k: 'reduce', other: false, all: p.Activator !== 'You' }, x) : Object.assign({ k: 'tax', opp: p.Activator === 'Opponent' }, x)); }
         continue;
       }
@@ -1052,8 +1059,8 @@
         if (!modes.every((m) => SIMPLE[m])) return false;
         const cles = [...new Set([].concat(...modes.map((m) => SIMPLE[m].split('|'))))];
         const xs = Object.assign({}, ...modes.map((m) => SIMPLE_X[m] || {}));
-        return only(p, ['Mode', ...cles, ...Object.keys(xs), 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary'])
-          && Object.entries(xs).every(([k, re]) => p[k] == null || re.test(p[k])) && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar))
+        return only(p, ['Mode', ...cles, ...Object.keys(xs), 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary', 'SVarCompare'])
+          && Object.entries(xs).every(([k, re]) => p[k] == null || re.test(p[k])) && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare)
           && cles.every((k) => p[k] == null || fgKnown(p[k])) && safe(p.IsPresent) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
           && /^(You|Player)?$/.test(p.Caster || '') && /^(Spell|Activated|Activated\.!ManaAbility|Activated\.Loyalty|Triggered)?$/.test(p.ValidSA || '') && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
           && /^(Player|Opponent|You)?$/.test(p.Activator || '') && /^(Battlefield)?$/.test(p.AffectedZone || '') && (!modes.includes('CantAttackUnless') || p.Cost !== 'X' || fgAmountOk(sc, 'X'));
@@ -4162,7 +4169,15 @@
     let adj = 0; const adjTxt = [];
     const fgOk = (m) => (!m.fg || fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid }, m.fg, { card: c })) && fgRc(m);
     const PC0 = s.players[pid]; const firstSp = !(PC0.castT && s.turn && PC0.castT.n === s.turn.n && PC0.castT.k > 0);
-    function fgRc(m) { const o = s.cards[m.srcId]; if (!m.fp || !o) return true; if (m.fp.OnlyFirstSpell === 'True' && !firstSp) return false; const ok = fgCond(s, o, m.sc, m.fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] }); if (ok && m.amt) m.n = Math.max(0, fgAmount(s, { ctrl: o.ctrl }, m.sc, m.amt, { me: o, src: o, lki: [] })); return ok; }
+    function fgRc(m) { const o = s.cards[m.srcId]; if (!m.fp || !o) return true;
+      // « the first <filtre> spell you cast each turn » : le test porte sur les sorts du même filtre lancés ce tour
+      // (s.castsT), pas sur n'importe quel sort (Radagast : un artefact lancé ne prive pas la créature de sa remise)
+      if (m.fp.OnlyFirstSpell === 'True') {
+        const T = s.castsT && s.turn && s.castsT.n === s.turn.n ? s.castsT : null;
+        if (T) { const flt = m.fp.ValidCard || 'Card'; if ((T.ids || []).some((x, j) => (T.by || [])[j] === pid && s.cards[x] && fgValid(s, o, flt, { card: s.cards[x] }))) return false; }
+        else if (!firstSp) return false;
+      }
+      const ok = fgCond(s, o, m.sc, m.fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] }); if (ok && m.amt) m.n = Math.max(0, fgAmount(s, { ctrl: o.ctrl }, m.sc, m.amt, { me: o, src: o, lki: [] })); return ok; }
     // « Aura spells you cast that target enchanted creature cost {3} less » (Strong Back, vt) : la réduction
     // ne vaut que si la cible est la créature enchantée par la source. Le paiement précède le choix des
     // cibles : quand la cible n'est pas encore connue (opts.targets absent), la réduction est accordée —

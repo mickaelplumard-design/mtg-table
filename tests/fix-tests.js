@@ -17510,5 +17510,56 @@ t('Gemcutter Buccaneer : les Trésors deviennent des équipements et s’équipe
   return true;
 });
 
+// 896. Radagast of Rhosgobel : « The first creature spell you cast each turn costs {2} less to cast and can be cast
+// as though it had flash. » — l'Oracle réunit une ReduceCost et une CastWithFlash Forge sur une seule ligne
+// (le lecteur ne reconnaissait la ligne que si toutes ses statiques étaient du même type) et le « premier sort »
+// se testait sur n'importe quel sort lancé, pas sur le filtre Forge (une créature). Six sens éprouvés.
+t('Radagast of Rhosgobel : première créature du tour à −2 et flash (première seulement)', () => {
+  const mk = (o) => {
+    const s = H.game(db); H.yes = true;
+    for (let i = 0; i < 4; i++) H.add(s, 'A', k('Forest'), 'library');
+    for (let i = 0; i < 4; i++) H.add(s, 'B', k('Plains'), 'library');
+    s.turn = { pid: o.turn || 'A', n: 7, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    if (o.rad) H.add(s, 'A', k('Radagast of Rhosgobel'), 'battlefield');
+    return s;
+  };
+  // 1) contraste : sans Radagast, {1}{G} n'est pas payable avec un seul Forest
+  { const s = mk({}); H.add(s, 'A', k('Forest'), 'battlefield'); const b = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    if (MT.Rules.castCheck(s, 'A', b).ok) return 'témoin : lançable sans Radagast avec un seul terrain'; }
+  // 2) remise : {1}{G} → {G}, adj −2, réellement payable avec un seul Forest, mana consommé
+  { const s = mk({ rad: true }); const f = H.add(s, 'A', k('Forest'), 'battlefield'); const b = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    const c = MT.Rules.castCheck(s, 'A', b);
+    if (!c.ok) return 'remise absente : ' + c.why;
+    if (c.adj !== -2) return 'adj = ' + c.adj + ' (−2 attendu)';
+    H.act(s, 'A', { type: 'tapMana', id: f });
+    H.act(s, 'A', { type: 'cast', id: b });
+    H.resolve(s);
+    if (!s.players.A.zones.battlefield.includes(b)) return 'Grizzly Bears n’est pas arrivé sur le champ de bataille';
+    const pool = s.players.A.pool || {};
+    if (Object.keys(pool).some((x) => pool[x])) return 'le mana n’a pas été consommé : ' + JSON.stringify(pool); }
+  // 3) un artefact lancé avant ne prive pas la créature de sa remise (« premier sort de CRÉATURE »)
+  { const s = mk({ rad: true }); H.add(s, 'A', k('Forest'), 'battlefield'); const a = H.add(s, 'A', k('Sol Ring'), 'hand'); const b = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: a, free: true }); H.resolve(s); s.prio = { pid: 'A', passed: [] };
+    const c = MT.Rules.castCheck(s, 'A', b);
+    if (!c.ok || c.adj !== -2) return 'remise perdue après un artefact : ok=' + c.ok + ' adj=' + c.adj; }
+  // 4) une créature déjà lancée ce tour consomme la remise
+  { const s = mk({ rad: true }); H.add(s, 'A', k('Forest'), 'battlefield'); H.add(s, 'A', k('Forest'), 'battlefield'); const b1 = H.add(s, 'A', k('Grizzly Bears'), 'hand'); const b2 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: b1, free: true }); H.resolve(s); s.prio = { pid: 'A', passed: [] };
+    const c = MT.Rules.castCheck(s, 'A', b2);
+    if (!c.ok) return 'refusé : ' + c.why;
+    if (c.adj !== 0) return 'adj = ' + c.adj + ' sur la 2ᵉ créature du tour (0 attendu)'; }
+  // 5) flash : au tour de l’adversaire, un sort de créature est lançable (contraste sans Radagast : refusé)
+  { const s = mk({ rad: true, turn: 'B' }); H.add(s, 'A', k('Forest'), 'battlefield'); const b = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    const c = MT.Rules.castCheck(s, 'A', b); if (!c.ok) return 'flash absent au tour adverse : ' + c.why; }
+  { const s = mk({ turn: 'B' }); H.add(s, 'A', k('Forest'), 'battlefield'); const b = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    if (MT.Rules.castCheck(s, 'A', b).ok) return 'témoin : lançable au tour adverse sans Radagast'; }
+  // 6) le flash est consommé par la première créature lancée ce tour
+  { const s = mk({ rad: true, turn: 'B' }); H.add(s, 'A', k('Forest'), 'battlefield'); const b1 = H.add(s, 'A', k('Grizzly Bears'), 'hand'); const b2 = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: b1, free: true }); H.resolve(s); s.prio = { pid: 'A', passed: [] };
+    const c = MT.Rules.castCheck(s, 'A', b2);
+    if (c.ok) return 'la 2ᵉ créature du tour profite encore du flash'; }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
