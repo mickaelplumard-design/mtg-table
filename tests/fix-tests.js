@@ -16006,5 +16006,42 @@ t('Emrakul, the Promised End : contrôle du prochain tour de l’adversaire, pui
   return true;
 });
 
+// Laughing Jasper Flint : « Creatures you control but don't own are Mercenaries in addition to their other types. »
+// et « At the beginning of your upkeep, exile the top X cards of target opponent's library, where X is the number
+// of outlaws you control. Until end of turn, you may cast spells from among those cards, and mana of any type can
+// be spent to cast those spells. » — le filtre `Creature.YouCtrl+YouDontOwn` et la propriété `Outlaw`
+// (Assassin, Mercenary, Pirate, Rogue, Warlock) étaient inconnus de fgKnown/fgValid.
+t('Laughing Jasper Flint : statique Mercenaire + exil du dessus selon les hors-la-loi, cartes lançables avec n’importe quel mana', () => {
+  const cov = MT.Rules.coverage(db, k('Laughing Jasper Flint'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  H.add(s, 'A', k('Laughing Jasper Flint'), 'battlefield'); // Rogue → hors-la-loi
+  const stolen = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[stolen].ctrl = 'A';
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.sba(s);
+  if (!MT.Rules.isType(s.db, s.cards[stolen], 'Mercenary')) return 'la créature volée n’est pas devenue mercenaire';
+  if (MT.Rules.isType(s.db, s.cards[mine], 'Mercenary')) return 'une créature possédée est devenue mercenaire à tort';
+  // 2 hors-la-loi : Flint (Rogue) + Grizzly volé (Mercenary) → exil des 2 cartes du dessus de la bibliothèque de B.
+  const top1 = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const top2 = H.add(s, 'B', k('Hill Giant'), 'library');
+  s.turn.step = 'upkeep'; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || !it.needT) return 'pas de déclencheur à cibler à l’entretien';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] }, 'A');
+  H.resolve(s);
+  s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+  if (H.zone(s, top1) !== 'exile' || H.zone(s, top2) !== 'exile') return 'cartes non exilées : ' + H.zone(s, top1) + '/' + H.zone(s, top2);
+  // Mana de n'importe quelle couleur : Grizzly Bears {1}{G} se lance avec deux Montagnes.
+  H.lands(s, 'A', k('Mountain'), 2); s.prio = { pid: 'A', passed: [] };
+  const chk = MT.Rules.castCheck(s, 'A', top1);
+  if (!chk.ok || !chk.way || !chk.way.anyMana) return 'sort exilé non lançable avec du mana de n’importe quelle couleur : ' + chk.why + ' | ' + JSON.stringify(chk.way);
+  H.act(s, 'A', { type: 'cast', id: top1 }); H.resolve(s);
+  if (H.zone(s, top1) !== 'battlefield') return 'le sort exilé n’est pas arrivé en jeu';
+  if (Object.values(s.players.A.pool || {}).some((n) => n > 0)) return 'du mana est resté dans la réserve';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
