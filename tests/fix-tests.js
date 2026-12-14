@@ -17087,5 +17087,35 @@ t('Conspicuous Snoop : gagne les capacités activées de la carte Gobelin au som
   return true;
 });
 
+// Deep-Sea Kraken : suspendu en exil, le déclencheur Forge SpellCast (TriggerZones$ Exile, IsPresent$ Card.Self+suspended)
+// retire un marqueur temps quand un ADVERSAIRE lance un sort ; le dernier marqueur permet de la lancer gratuitement.
+t('Deep-Sea Kraken : suspendu, un sort adverse retire un marqueur temps (et le dernier libère la carte)', () => {
+  const s = H.game(db); H.lands(s, 'A', k('Island'), 3);
+  const kra = H.add(s, 'A', k('Deep-Sea Kraken'), 'hand');
+  H.act(s, 'A', { type: 'special', id: kra, kind: 'suspend' });
+  if (H.zone(s, kra) !== 'exile') return 'la carte n’est pas en exil (' + H.zone(s, kra) + ')';
+  if (!s.cards[kra].suspended) return 'la carte n’est pas marquée suspendue';
+  if (s.cards[kra].counters.time !== 9) return 'marqueurs temps = ' + s.cards[kra].counters.time + ' (9 attendus)';
+  s.cards[kra].counters.time = 3;
+  // Un sort de son propre camp ne retire pas de marqueur temps
+  const own = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: own, free: true, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.cards[kra].counters.time !== 3) return 'un sort de son propre camp a retiré un marqueur (' + s.cards[kra].counters.time + ')';
+  // Un sort adverse en retire un (on passe au tour de B pour qu'il ait la priorité)
+  s.turn = { pid: 'B', n: 4, step: 'main1' }; s.prio = { pid: 'B', passed: [] }; s.players.B.pool = { R: 3 };
+  const b1 = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: b1, free: true, targets: [{ pid: 'A' }] });
+  H.resolve(s);
+  if (s.cards[kra].counters.time !== 2) return 'après un sort adverse : ' + s.cards[kra].counters.time + ' marqueur(s) (2 attendus)';
+  // Le dernier marqueur retiré par un sort adverse : la sphère se libère (tu peux la lancer sans coût)
+  s.cards[kra].counters.time = 1; s.prio = { pid: 'B', passed: [] }; s.players.B.pool = { R: 3 };
+  const b2 = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: b2, free: true, targets: [{ pid: 'A' }] });
+  H.resolve(s);
+  if (H.zone(s, kra) !== 'battlefield') return 'dernier marqueur retiré mais la carte reste en ' + H.zone(s, kra);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

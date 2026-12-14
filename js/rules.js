@@ -310,7 +310,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|Outlaw|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|attackingYou|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|harnessed|inZoneBattlefield|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy Player\.TriggeredTarget|ControlledBy Player\.IsRemembered|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|TargetedPlayerOwn|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|Outlaw|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|attackingYou|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|suspended|harnessed|inZoneBattlefield|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy Player\.TriggeredTarget|ControlledBy Player\.IsRemembered|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|TargetedPlayerOwn|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -441,6 +441,7 @@
           try { return fgAff(s, 'fg', c).some(([, st]) => st.fg.Goad === 'True'); } finally { fgGoadChk = 0; }
         }
         if (x === 'harnessed') return !!c.harnessed;
+        if (x === 'suspended') return !!c.suspended && zoneOf(s, c.id) === 'exile'; // 702.62 : « if CARDNAME is suspended »
         // LKI : une carte qui vient de quitter le champ a ses marqueurs dans lastCounters (The Ozolith)
         if (x === 'HasCounters') return Object.values(c.counters || {}).some((v) => v > 0) || Object.values(c.lastCounters || {}).some((v) => v > 0);
         if (x === 'StrictlySelf') return c.id === src.id;
@@ -7960,7 +7961,8 @@
             return;
           }
           const srcs = p.Defined ? defd(p.Defined).map((o) => (o.card ? cardOf(o.card.id) : null)).filter(Boolean) : cards('Self').filter(onBf);
-          for (const c of srcs.filter(onBf)) {
+          // une carte suspendue (702.62) porte ses marqueurs temps en exil : Defined$ Self la désigne hors du champ
+          for (const c of srcs.filter((x) => onBf(x) || (x && x.suspended && zoneOf(s, x.id) === 'exile'))) {
             if (ctrLocked(s, c, k)) continue;
             const cur = (c.counters || {})[k] || 0; const n = Math.min(cur, p.CounterNum === 'All' ? cur : p.CounterNum ? amt('CounterNum') : 1); if (!n) continue;
             c.counters[k] = cur - n; if (!c.counters[k]) delete c.counters[k];
@@ -7969,6 +7971,11 @@
               me.fgSv = Object.assign({}, me.fgSv, { RememberedNumber: ((me.fgSv || {}).RememberedNumber || 0) + n });
             }
             L(s, ctrl, `§0 : ${n} marqueur(s) ${CTRL(k)} retiré(s) de §1.`, [me.key, c.key]);
+            // 702.62 : le dernier marqueur temps retiré d'une carte suspendue permet de la lancer sans son coût
+            if (k === 'time' && c.suspended && zoneOf(s, c.id) === 'exile' && !((c.counters || {})[k] > 0)) {
+              pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl, text: 'Dernier marqueur temps retiré : tu peux la lancer sans payer son coût', cond: 'suspension', op: 'suspCast', needT: false, nT: 0 });
+              if (s.prio) startPrio(s, s.turn.pid);
+            }
           }
           break;
         }
@@ -12756,6 +12763,11 @@
       for (const id of pz.graveyard || []) {
         const o = s.cards[id]; if (!o || !o.key || cands.includes(o)) continue;
         if (info(s.db, o).trig.some((t) => t.fg && /(?:^|,)\s*Graveyard\s*(?:,|$)/.test(String(t.fg.TriggerZones || '')))) cands = cands.concat([o]);
+      }
+      // « TriggerZones$ Exile » (Deep-Sea Kraken, Nihilith…) : la carte suspendue en exil déclenche depuis l'exil
+      for (const id of pz.exile || []) {
+        const o = s.cards[id]; if (!o || !o.key || cands.includes(o)) continue;
+        if (info(s.db, o).trig.some((t) => t.fg && /(?:^|,)\s*Exile\s*(?:,|$)/.test(String(t.fg.TriggerZones || '')))) cands = cands.concat([o]);
       }
     }
     // Éminence : les capacités « …in the command zone or on the battlefield… » marchent aussi depuis la zone de commandement.
