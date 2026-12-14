@@ -17832,5 +17832,31 @@ t("Liliana's Talent : capacité de loyauté −8 accordée au planeswalker encha
   return (MT.Rules.info(db, s2.cards[j2]).acts || []).some((a) => a.loyalty === -8) ? 'capacité −8 présente sans Liliana’s Talent' : true;
 });
 
+// 907. Nicol Bolas, God-Pharaoh : +1 — chaque adversaire exile deux cartes de sa main
+t('Nicol Bolas, God-Pharaoh : +1 fait exiler deux cartes de sa main à chaque adversaire', () => {
+  const s = H.game3(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const nb = H.add(s, 'A', k('Nicol Bolas, God-Pharaoh'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'hand');
+  const b3 = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  const c1 = H.add(s, 'C', k('Grizzly Bears'), 'hand');
+  const c2 = H.add(s, 'C', k('Hill Giant'), 'hand');
+  MT.Rules.sba(s);
+  const idx = MT.Rules.info(db, s.cards[nb]).acts.findIndex((a) => a.loyalty === 1);
+  if (idx < 0) return 'capacité +1 introuvable';
+  MT.Rules.action(s, 'A', { type: 'activate', id: nb, idx });
+  if (!s.stack.length) return 'la capacité +1 n’est pas allée sur la pile';
+  for (let i = 0; i < 20 && !(s.choices || []).length; i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  const ch = (s.choices || []).find((c) => c.op && c.op.op === 'fgHandExile' && c.pid === 'B');
+  if (!ch) return 'aucun choix d’exil proposé à B (choix=' + JSON.stringify((s.choices || []).map((c) => c.pid + ':' + (c.op && c.op.op))) + ')';
+  if (H.zone(s, c1) !== 'exile' || H.zone(s, c2) !== 'exile') return 'C (2 cartes en main) n’a pas exilé toute sa main : ' + H.zone(s, c1) + '/' + H.zone(s, c2);
+  MT.Rules.action(s, 'B', { type: 'choose', cid: ch.cid, values: [b1, b2] });
+  H.resolve(s, 10);
+  if (H.zone(s, b1) !== 'exile' || H.zone(s, b2) !== 'exile') return 'B n’a pas exilé les deux cartes choisies : ' + H.zone(s, b1) + '/' + H.zone(s, b2);
+  if (H.zone(s, b3) !== 'hand') return 'la 3e carte de B a été exilée à tort';
+  if (s.players.B.zones.hand.length !== 1) return 'main de B = ' + s.players.B.zones.hand.length + ' (1 attendue)';
+  return (s.cards[nb].counters['loyauté'] || 0) === 1 ? true : 'loyauté = ' + s.cards[nb].counters['loyauté'] + ' (1 attendue)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -6153,7 +6153,7 @@
       if (api === 'ChangeZone' && p.AtEOT != null && !/^(Hand|Sacrifice)$/i.test(p.AtEOT)) return 'mode ChangeZone.AtEOT';
       // Animate.LeaveBattlefield : seul « Exile » est exécuté (« if it would leave the battlefield, exile it instead »)
       if (api === 'Animate' && p.LeaveBattlefield != null && p.LeaveBattlefield !== 'Exile') return 'mode Animate.LeaveBattlefield';
-      if (p.DefinedPlayer && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts)) return 'param DefinedPlayer';
+      if (p.DefinedPlayer && !(api === 'ChangeZone' && /^(Opponent|Player[.]Opponent)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts)) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
       if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (x.trim() === 'TriggeredCards' && api === 'CopyPermanent') || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
@@ -7336,6 +7336,23 @@
             if (!ids.length) { L(s, ctrl, `Aucune carte « ${p.ChangeTypeDesc || p.ChangeType} » en exil (§0).`, [me.key], 'sys'); break; }
             for (const id of ids) St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true);
             L(s, ctrl, `${ids.length > 1 ? ids.length + ' terrains arrivent' : 'Un terrain arrive'} sur le champ de bataille sous le contrôle de ${pn(s, ctrl)} (§0).`, [me.key]);
+            break;
+          }
+          // « Each opponent exiles two cards from their hand. » (Nicol Bolas, God-Pharaoh, +1)
+          if (api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(String(p.DefinedPlayer || '')) && from === 'hand' && to === 'exile' && !p.Defined && !p.ValidTgts) {
+            const n = Math.max(1, p.ChangeNum ? amt('ChangeNum') : 1);
+            for (const q of s.order.filter((x) => x !== ctrl && s.players[x] && !s.players[x].lost)) {
+              const hand = (s.players[q].zones.hand || []).filter((id) => s.cards[id] && fgValid(s, me, p.ChangeType || 'Card', { card: s.cards[id] }));
+              if (!hand.length) { L(s, q, `${pn(s, q)} n’a pas de carte à exiler (§0).`, [me.key], 'sys'); continue; }
+              if (hand.length <= n) {
+                for (const id of hand) St().moveCard(s, s.cards[id].owner || q, id, { zone: 'exile' }, true);
+                L(s, q, `${pn(s, q)} exile ${hand.length} carte(s) de sa main (§0).`, [me.key]);
+                continue;
+              }
+              addMulti(s, q, `${St().cardName(s, me)} : ${pn(s, q)}, exile ${n} carte(s) de ta main.`,
+                hand.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: false })),
+                { op: 'fgHandExile', n, q, key: me.key }, me.key);
+            }
             break;
           }
           if (api === 'ChangeZone' && !p.Defined && !p.ValidTgts && from !== 'library') { // « put a creature card from your hand onto the battlefield »
@@ -13610,6 +13627,15 @@
       return;
     }
     const o = ch.op || {};
+    if (o.op === 'fgHandExile') { // Nicol Bolas, God-Pharaoh : un adversaire exile N cartes de sa main (obligatoire)
+      const q = ch.pid; const n = o.n || 1;
+      const hand = ((s.players[q] && s.players[q].zones.hand) || []).filter((id) => s.cards[id]);
+      let ids = (values || []).filter((v) => hand.includes(v)).slice(0, n);
+      if (ids.length < n) for (const id of hand) { if (ids.length >= n) break; if (!ids.includes(id)) ids.push(id); }
+      for (const id of ids) { const cc = s.cards[id]; St().moveCard(s, cc.owner || q, id, { zone: 'exile' }, true); }
+      L(s, q, `${pn(s, q)} exile ${ids.length} carte(s) de sa main${o.key ? ' (§0)' : ''}.`, o.key ? [o.key] : []);
+      return true;
+    }
     if (o.op === 'anyDiscard') { // « discard any number of cards » : 0 à N cartes
       const ids = (values || []).filter((v) => s.cards[v] && (St().locate(s, v) || {}).zone === 'hand');
       for (const id of ids) { const cc = s.cards[id]; St().moveCard(s, ch.pid, id, { zone: 'graveyard' }, true); L(s, ch.pid, `${pn(s, ch.pid)} défausse §0.`, [cc.key]); fire(s, 'oppdiscard', { pid: ch.pid, card: cc }); }
