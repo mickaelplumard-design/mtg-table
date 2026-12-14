@@ -3766,7 +3766,7 @@
     { label: 'Principale 1', steps: [['main1', 'Principale 1']] },
     { label: 'Combat', steps: [['bcombat', 'Début du combat'], ['attackers', 'Attaquants'], ['blockers', 'Bloqueurs'], ['damage', 'Dégâts'], ['ecombat', 'Fin du combat']] },
     { label: 'Principale 2', steps: [['main2', 'Principale 2']] },
-    { label: 'Fin', steps: [['end', 'Étape de fin'], ['cleanup', 'Nettoyage']] },
+    { label: 'Fin', steps: [['end', 'Fin de tour'], ['cleanup', 'Nettoyage']] },
   ];
   // Le bouton « Suivant » du bas : il porte l'action principale, comme la barre d'espace
   function nextStepPrimary() {
@@ -3794,7 +3794,7 @@
     // Ils ne sont pas cliquables : on avance avec « Suivant » ou « Finir le tour » en bas de l'écran.
     // Sur téléphone en paysage, les libellés courts suffisent pour tenir sur une ligne (voir .lf / .ls)
     const SHORT = { 'Début': 'Début', 'Principale 1': 'P1', 'Combat': 'Combat', 'Principale 2': 'P2', 'Fin': 'Fin' };
-    const SHORT_ST = { untap: 'Dég.', upkeep: 'Entretien', draw: 'Pioche', main1: 'P1', bcombat: 'D. combat', attackers: 'Attaq.', blockers: 'Bloc.', damage: 'Dégâts', ecombat: 'F. combat', main2: 'P2', end: 'Fin', cleanup: 'Nett.' };
+    const SHORT_ST = { untap: 'Dég.', upkeep: 'Entretien', draw: 'Pioche', main1: 'P1', bcombat: 'D. combat', attackers: 'Attaq.', blockers: 'Bloc.', damage: 'Dégâts', ecombat: 'F. combat', main2: 'P2', end: 'Fin tour', cleanup: 'Nett.' };
     const lab2 = (full, sh) => `<span class="lf">${full}</span><span class="ls">${esc(sh || full)}</span>`;
     const chips = TURN_PHASES.map((P) => {
       const on = P.steps.some(([k]) => k === cur);
