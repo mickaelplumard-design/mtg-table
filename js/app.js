@@ -5651,15 +5651,14 @@
   // iOS agrandit la page quand un champ de saisie prend le focus, et l'échelle reste après la fermeture
   // de la fenêtre. Le retour à 1 n'est pris en compte qu'une fois le clavier refermé : on retente.
   let dernierResetZoom = 0;
+  // Sur iPhone en partie, `fitPhone` élargit la vue à ~1390 px (le navigateur réduit la page à l'écran) :
+  // c'est ce qui donne la bonne échelle. Réécrire la balise viewport en `device-width` ici cassait
+  // cette mise à l'échelle : la page restait agrandie et coupée à droite après la liste du deck, et
+  // seul un changement d'étape (qui repasse par `show` → `fitPhone`) la remettait d'aplomb.
+  // On se contente donc de redemander la vue prévue par `fitPhone`.
   function resetPageZoom() {
-    const vm = document.querySelector('meta[name="viewport"]'); if (!vm) return;
     dernierResetZoom = Date.now();
-    const base = 'width=device-width, initial-scale=1';
-    for (const delai of [0, 150, 400, 800]) setTimeout(() => {
-      vm.setAttribute('content', base + ', maximum-scale=1, user-scalable=no');
-      window.scrollTo(0, 0);
-      setTimeout(() => vm.setAttribute('content', base), 40);
-    }, delai);
+    try { fitPhone(); } catch (e) { /* ignore */ }
   }
   // iOS referme le clavier en différé : remettre l'échelle juste après la fermeture de la fenêtre était
   // trop tôt (la même remise à 1 par le bouton des options, plus tard, fonctionne). On surveille donc

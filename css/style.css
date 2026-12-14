@@ -2312,3 +2312,10 @@ html:not(.touch) #handBar .tools { gap: 6px; }
    en même temps que le plateau et on ne pouvait plus revenir en arrière sur iPhone. */
 .bfin .card, .bf .card { touch-action: none; }
 
+/* Les lignes du journal « life » (calculs de points de vie, blessures de commandant) portent la classe
+   `life`, la même que la pastille de PV du bandeau : elles héritaient de sa boîte (display:inline-flex,
+   fond, arrondi) et de son gras à 17 px, et la phrase se cassait en morceaux. On leur rend le flux
+   normal du texte du journal. */
+#log .l.life { display: block; background: none; border-radius: 0; padding: 0; gap: 0; }
+#log .l.life b { min-width: 0; text-align: left; font-size: 12.5px; }
+#log .l.life .cref, #log .l.life span, #log .l.life i { display: inline; font-size: 12.5px; }
