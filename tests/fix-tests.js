@@ -15688,5 +15688,59 @@ t("Storm of Saruman : la copie d’un sort légendaire devient un jeton non lég
   return true;
 });
 
+// Flayer of Loyalties : « When you cast this spell, gain control of target creature until end of turn.
+// Untap that creature. Until end of turn, it has base power and toughness 10/10 and gains trample,
+// annihilator 2, and haste. » (GainControl | Untap$ True | AddKWs$ Haste & Trample & Annihilator:2 +
+// Animate | Defined$ Targeted | Power$ 10 | Toughness$ 10).
+t('Flayer of Loyalties : vol de la créature ciblée (dégagée, 10/10, piétinement + annihilateur 2 + célérité), rendue à la fin du tour', () => {
+  const s = H.game(db);
+  const fl = H.add(s, 'A', k('Flayer of Loyalties'), 'hand');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.cards[bear].tapped = true;
+  H.act(s, 'A', { type: 'cast', id: fl, free: true });
+  const trig = s.stack.find((x) => x.kind === 'ability' && x.needT);
+  if (!trig) return 'le déclencheur de lancement n’est pas sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: trig.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  const c = s.cards[bear];
+  if (c.ctrl !== 'A') return 'contrôle de la créature : ' + c.ctrl + ' (A attendu)';
+  if (c.tapped) return 'la créature est restée engagée (Untap$ True)';
+  const v = MT.Rules.pt(s, c);
+  if (v.p !== 10 || v.t !== 10) return 'force/endurance : ' + v.p + '/' + v.t + ' (10/10 attendu)';
+  const kw = MT.Rules.kwOf(s, c);
+  if (!kw.trample || !kw.haste || !kw['annihilator:2']) return 'mots-clés accordés : ' + Object.keys(kw).join(',');
+  H.nextTurn(s); H.nextTurn(s);
+  const c2 = s.cards[bear];
+  if (c2.ctrl !== 'B') return 'contrôle non rendu à la fin du tour : ' + c2.ctrl;
+  const v2 = MT.Rules.pt(s, c2);
+  if (v2.p !== 2 || v2.t !== 2) return 'la créature est restée ' + v2.p + '/' + v2.t + ' (2/2 d’origine attendu)';
+  if (MT.Rules.kwOf(s, c2).trample) return 'le piétinement accordé n’a pas expiré';
+  return true;
+});
+
+// Même carte, second effet : l'annihilateur ACCORDÉ (la carte volée n'a pas la ligne « Annihilator 2 »
+// sur son texte) doit faire sacrifier deux permanents au joueur défenseur quand elle attaque.
+t('Flayer of Loyalties : la créature volée attaque avec annihilateur 2 — le défenseur sacrifie deux permanents', () => {
+  const s = H.game(db);
+  const fl = H.add(s, 'A', k('Flayer of Loyalties'), 'hand');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'B', k('Forest'), 'battlefield');
+  H.add(s, 'B', k('Island'), 'battlefield');
+  H.act(s, 'A', { type: 'cast', id: fl, free: true });
+  const trig = s.stack.find((x) => x.kind === 'ability' && x.needT);
+  H.act(s, 'A', { type: 'setTargets', sid: trig.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (s.cards[bear].ctrl !== 'A') return 'la créature n’a pas été volée (ctrl ' + s.cards[bear].ctrl + ')';
+  const before = s.players.B.zones.battlefield.length;
+  s.combat = { attackers: {}, blockers: {}, pw: {}, def: 'B' };
+  s.turn.step = 'attackers';
+  H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  const after = s.players.B.zones.battlefield.length;
+  return before - after === 2 && s.players.B.zones.graveyard.length === 2
+    ? true : 'permanents de B : ' + before + ' → ' + after + ', cimetière ' + s.players.B.zones.graveyard.length + ' (2 sacrifiés attendus)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

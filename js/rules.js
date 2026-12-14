@@ -75,7 +75,7 @@
       }
       rest = src.replace(/protection from [^,]+/i, '');
     }
-    return out.concat([].concat(...String(rest).toLowerCase().split(/,\s*(?:and\s+)?|\s+and\s+/).map((k) => k.trim()).map((k) => HIDDEN_KW[k] || (KW.includes(k) ? [k] : []))));
+    return out.concat([].concat(...String(rest).toLowerCase().split(/,\s*(?:and\s+)?|\s+and\s+/).map((k) => k.trim()).map((k) => HIDDEN_KW[k] || (KW.includes(k) ? [k] : /^annihilator:\d+$/.test(k) ? [k] : [])))); // « Annihilator:2 » accordé (Flayer of Loyalties) : la clé garde son nombre, lue à l'attaque par kwAttack
   }
   // Protection : clés « pro:W/U/B/R/G/C/all/creatures/multi » dans les mots-clés (imprimés ou accordés via kwTemp)
   const PRO_W = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G', colorless: 'C', everything: 'all', creatures: 'creatures', multicolored: 'multi', 'all colors': 'colors', 'each color': 'colors' };
@@ -4912,6 +4912,10 @@
     // Firebending accordée (Pump/PumpAll KW$ Firebending:N) : capacité déclenchée de la créature à l'attaque
     { let fb = 0; for (const key of Object.keys(k)) { const m = /^firebend:(\d+)$/.exec(key); if (m && k[key]) fb += +m[1]; }
       if (fb) trig(`Firebend ${fb}.`, 'firebending'); }
+    // Annihilator accordé (« … gains trample, annihilator 2, and haste », Flayer of Loyalties) : la ligne
+    // imprimée n'existe pas sur la carte qui le reçoit, donc le déclencheur d'attaque naît ici.
+    { let an = 0; for (const key of Object.keys(k)) { const m = /^annihilator:(\d+)$/.exec(key); if (m && k[key]) an += +m[1]; }
+      if (an) trig(`Defending player sacrifices ${an} permanents.`, 'annihilateur'); }
   }
   function cantExile(s, c) { return !!fgStat(s, 'CantExile', { card: c }); }
   function umbra(s, c, actor) { const a = bfCards(s).find((o) => o.attachedTo === c.id && (kwOf(s, o)['umbra armor'] || kwOf(s, o)['totem armor']));
@@ -5851,7 +5855,7 @@
       if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination || 'Hand') || !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination || 'Graveyard') || (p.Defined && !/^(You|Player|EachPlayer|All)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
       if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)) return 'attach ' + p.Object;
       if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.BranchConditionSVarCompare))) return 'branch'; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
-      if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer|ChosenPlayer|Player\.Chosen|TriggeredAttackingPlayer|TriggeredAttackerController|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))))) return 'contrôle';
+      if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer|ChosenPlayer|Player\.Chosen|TriggeredAttackingPlayer|TriggeredAttackerController|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Annihilator:\d+$/i.test(k.trim()))))) return 'contrôle';
       if (/^Animate/.test(api) && ((p.Duration && p.Duration !== 'Permanent') || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Enchant:/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
       if (api === 'RepeatEach') { if (!p.RepeatSubAbility || (!p.RepeatPlayers === !p.RepeatCards)) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player.Opponent|Opponent|You|Player.Other)$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
@@ -6932,6 +6936,22 @@
           break;
         }
         case 'GainControl': { const nc = !p.NewController || p.NewController === 'You' ? ctrl : (((defd(p.NewController).find((o) => o.pid && s.players[o.pid]) || {}).pid) || ((it.targets || []).find((t) => t.pid && s.players[t.pid]) || {}).pid || ctrl);
+          // Cible(s) déjà choisie(s) au lancement ou à la résolution : c'est CE permanent qu'on prend
+          // (Zealous Conscripts, Flayer of Loyalties). Sans ce chemin, le nœud ré-inventait un candidat
+          // parmi tout le plateau — « prend le contrôle » d'une créature que le joueur n'avait pas visée.
+          const picked = (tg || []).map((t) => (t && t.id ? cardOf(t.id) : null)).filter((o) => o && onBf(o));
+          if (picked.length) {
+            const rem0 = !!p.RememberControlled;
+            for (const c of picked) {
+              if (p.LoseControl) { const lc = String(p.LoseControl).split(','); c.ctrlTmp = (c.ctrlTmp || []).concat({ by: nc, prev: c.ctrl, src: me.id, eot: lc.includes('EOT'), leaves: lc.includes('LeavesPlay'), lose: lc.includes('LoseControl'), next: lc.includes('UntilTheEndOfYourNextTurn'), n: s.turn ? s.turn.n : 0 }); }
+              if (!giveControl(s, c, nc)) continue;
+              if (p.Untap === 'True') c.tapped = false;
+              if (p.AddKWs) grantKw(c, String(p.AddKWs).split(' & ').join(', ').toLowerCase());
+              if (rem0) me.fgMem = (me.fgMem || []).concat([c.id]);
+              L(s, nc, `${pn(s, nc)} prend le contrôle de §1 (§0).`, [me.key, c.key]);
+            }
+            break;
+          }
           // Ce nœud porte son PROPRE ciblage (« donne un autre permanent que tu contrôles » — Stiltzkin) :
           // sans cible choisie, il ne faut pas donner la carte elle-même (`cards('Self')`).
           if (p.ValidTgts && !p.AllValid && nc) {
@@ -6954,7 +6974,16 @@
           for (const c of all(p.ValidCards || 'Card').filter((x) => (!sctl || x.ctrl === sctl) && !fgStat(s, 'CantSacrifice', { card: x }))) { St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); L(s, c.ctrl, `${pn(s, c.ctrl)} sacrifie §0.`, [c.key]); fire(s, 'F:Sacrificed', { pid: c.ctrl, card: c }); if (p.RememberSacrificed) me.fgMem = (me.fgMem || []).concat(c.id); } break; }
         case 'WinsGame': for (const q of players('You').slice(0, 1)) { if (fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid: q }))) { L(s, q, `${pn(s, q)} ne peut pas gagner la partie.`, [me.key], 'sys'); continue; } for (const o of living(s)) if (o !== q) s.players[o].lost = true; L(s, q, `🏆 ${pn(s, q)} gagne la partie (§0).`, [me.key], 'sys'); } break;
         case 'Animate': case 'AnimateAll': {
-          const list = api === 'AnimateAll' ? all(p.ValidCards) : cards('Self').filter(onBf);
+          // `Defined$ Targeted` (Flayer of Loyalties : « Until end of turn, it has base power and toughness
+          // 10/10 … ») : sans lui, l'Animate s'appliquait à la carte elle-même au lieu de la créature volée.
+          const animList = () => {
+            if (p.Defined && !/^(Self|Card\.Self)$/i.test(String(p.Defined).trim())) {
+              const o = defd(p.Defined).map((x) => (x && x.card) || null).filter(Boolean).filter(onBf);
+              if (o.length) return o;
+            }
+            return cards('Self').filter(onBf);
+          };
+          const list = api === 'AnimateAll' ? all(p.ValidCards) : animList();
           const pw = p.Power != null ? amt('Power') : null, tw = p.Toughness != null ? amt('Toughness') : null;
           for (const c of list) {
             c.anim = { types: String(p.Types || ''), p: pw, t: tw, eot: p.Duration !== 'Permanent', replace: p.RemoveCardTypes === 'True' };
