@@ -186,6 +186,13 @@
   // Réglage ⚙ « Taille du texte » (normal / grande) : classe globale posée dès le chargement
   function majTexte() { document.documentElement.classList.toggle('txt-grand', LS.get('mt.txtSize', 'normal') === 'grand'); }
   majTexte();
+  // Réglage ⚙ « Hachures du tour en cours » : nulle part / bandeau seul / bandeau + plateau
+  function majHachures() {
+    const mode = LS.get('mt.hatch', 'all');
+    document.documentElement.classList.toggle('hatch-none', mode === 'none');
+    document.documentElement.classList.toggle('hatch-band', mode === 'band');
+  }
+  majHachures();
   const landQ = matchMedia('(orientation: landscape)');
   // Android : plein écran + paysage verrouillé au premier toucher en partie (impossible sur iPhone : message « tourne »)
   document.addEventListener('pointerdown', (e) => {
@@ -2739,12 +2746,12 @@
     if (selBlocker === id || (targeting && targeting.list.some((x) => x.id === id))) cls.push('sel');
     const onlySpell = !!(targeting && targeting.onlySpell);
     if (targeting && where === 'bf' && !onlySpell) cls.push('targetable'); // « copier un sort éphémère/rituel » : pas les permanents
-    // Terrains engagés : empilés contre le bord gauche du plateau, inclinés et superposés
-    // (on ne voit que le haut de chaque carte), séparés des terrains encore disponibles.
+    // Terrains engagés : pile de secours contre le bord gauche SEULEMENT le temps que le tri
+    // automatique soit calculé. Tri désactivé (positions manuelles) : un terrain engagé reste à SA
+    // position, avec sa rotation, et peut donc être déplacé comme n'importe quelle autre carte.
     const isLandCard = (x) => x && /(^|\s)Land(\s|$)/.test(String((DB[x.key] || {}).type || ''));
     let stack = -1;
-    // Tri automatique : plus de pile de terrains engagés, chaque carte a sa place dans sa rangée.
-    if (where === 'bf' && c.tapped && d && isLandCard(c) && !c.faceDown && !(autoSortOn && LOC[c.ctrl || c.owner])) {
+    if (where === 'bf' && c.tapped && d && isLandCard(c) && !c.faceDown && autoSortOn && !LOC[c.ctrl || c.owner]) {
       let cre = false; try { cre = R().isCreature(DB, c); } catch (e) { cre = false; }
       if (!cre) {
         stack = 0;
@@ -5554,6 +5561,11 @@
         items.push('-', { title: '🔠 Taille du texte' });
         items.push({ check: !gr, cls: 'radio', label: 'Normale', hint: 'La taille d’origine : journal et panneaux en petits caractères.', fn: () => { LS.set('mt.txtSize', 'normal'); majTexte(); } });
         items.push({ check: gr, cls: 'radio', label: 'Grande', hint: 'Agrandit le journal, les rappels, la pile et les fenêtres : plus lisible sur un grand écran ou un portable.', fn: () => { LS.set('mt.txtSize', 'grand'); majTexte(); } });
+        items.push('-', { title: '▨ Hachures du tour en cours' });
+        const hatch = LS.get('mt.hatch', 'all');
+        items.push({ check: hatch === 'none', cls: 'radio', label: 'Nulle part', hint: 'Aucune hachure, ni sur le bandeau ni sur le plateau.', fn: () => { LS.set('mt.hatch', 'none'); majHachures(); } });
+        items.push({ check: hatch === 'band', cls: 'radio', label: 'Bandeau seulement', hint: 'Les bandes obliques apparaissent seulement sur le bandeau du joueur dont c’est le tour.', fn: () => { LS.set('mt.hatch', 'band'); majHachures(); } });
+        items.push({ check: hatch === 'all', cls: 'radio', label: 'Bandeau + plateau', hint: 'Les bandes obliques apparaissent sur le bandeau et sur le plateau du joueur dont c’est le tour (réglage par défaut).', fn: () => { LS.set('mt.hatch', 'all'); majHachures(); } });
         // Filet de sécurité : si l'affichage reste agrandi (clavier iOS), on remet l'échelle à 1.
         items.push({ label: '↺ Rétablir l’affichage (zoom de la page)', fn: () => resetPageZoom() });
         // Les cartes ne se superposent jamais : chaque plateau est rangé par type à la taille de MON écran

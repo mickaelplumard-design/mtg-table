@@ -2375,3 +2375,7 @@ html.txt-grand #modal .mb, html.txt-grand #modal .tgre { font-size: 15px; }
   border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
 #hostControls .fmt.ro.soon { opacity: .45; }
 #hostControls .fmt.ro.soon:hover { background: #ffffff0a; color: var(--muted); }
+
+/* Réglage ⚙ « Hachures du tour en cours » : nulle part / bandeau seul / bandeau + plateau */
+html.hatch-none #hud .hudP.act { background-image: none; }
+html.hatch-none .board.active::before, html.hatch-band .board.active::before { content: none; }
