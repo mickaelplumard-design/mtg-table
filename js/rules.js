@@ -5979,7 +5979,7 @@
       if (p.OptionalDecider && p.OptionalDecider !== 'You' && !(p.OptionalDecider === 'True' && api === 'Draw')) return 'optionnel ' + p.OptionalDecider;
       if (api === 'DigUntil' && (!fgKnown(p.Valid || 'Card') || !/^(Hand|Battlefield|Graveyard|Exile)$/.test(p.FoundDestination || 'Hand') || !/^(Library|Graveyard|Exile)$/.test(p.RevealedDestination || 'Graveyard') || (p.Defined && !/^(You|Player|EachPlayer|All|Opponent|Player\.Opponent)$/.test(p.Defined)) || !fgAmountOk(sc, p.Amount))) return 'digUntil';
       if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)) return 'attach ' + p.Object;
-      if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.BranchConditionSVarCompare))) return 'branch'; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
+      if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.BranchConditionSVarCompare))) return 'branch'; const cm = String(p.BranchConditionSVarCompare || '').match(/^(?:GE|LE|EQ|GT|LT|NE)([A-Za-z]\w*)$/); if (cm && !fgAmountOk(sc, cm[1])) return 'branch ' + cm[1]; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
       if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer|ChosenPlayer|Player\.Chosen|TriggeredAttackingPlayer|TriggeredAttackerController|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Annihilator:\d+$/i.test(k.trim()))))) return 'contrôle';
       if (/^Animate/.test(api) && ((p.Duration && p.Duration !== 'Permanent') || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Enchant:/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
@@ -7195,8 +7195,9 @@
           }
           const e = p.Object === 'ParentTarget' && p.ValidTgts ? (ctx.prevLast || []).map((t) => cardOf(t.id)).filter(Boolean)[0] : p.Object && p.Object !== 'Self' ? defd(p.Object).map((o) => o.card).filter(Boolean)[0] : cardOf(me.id); const c = e && cards('Self').filter(onBf).find((x) => x.id !== e.id); if (onBf(e) && c) { e.attachedTo = c.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, c); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]); } break; }
         case 'Branch': {
-          const m = String(p.BranchConditionSVarCompare || 'GE1').match(/^(GE|LE|EQ|GT|LT|NE)(\d+)$/);
-          const sub = fgCmp(fgAmount(s, it, sc, p.BranchConditionSVar, ctx), m[1], +m[2]) ? p.TrueSubAbility : p.FalseSubAbility;
+          const m = String(p.BranchConditionSVarCompare || 'GE1').match(/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/);
+          const rhs = /^\d+$/.test(m[2]) ? +m[2] : fgAmount(s, it, sc, m[2], ctx); // « GTY » : compare à un SVar (Cosmos Elixir)
+          const sub = fgCmp(fgAmount(s, it, sc, p.BranchConditionSVar, ctx), m[1], rhs) ? p.TrueSubAbility : p.FalseSubAbility;
           if (sub) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, sub, cx); ctx.ti = cx.ti; }
           break;
         }

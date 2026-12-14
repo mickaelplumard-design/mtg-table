@@ -16906,5 +16906,37 @@ t('Heartwood Storyteller : chaque adversaire du lanceur peut piocher (choix indi
   return true;
 });
 
+// 478. Cosmos Elixir : « At the beginning of your end step, draw a card if your life total is greater than
+//      your starting life total. Otherwise, you gain 2 life. » — BranchConditionSVarCompare$ GTY compare
+//      deux SVar (YourLifeTotal > YourStartingLife), pas seulement un nombre.
+t('Cosmos Elixir : pioche si les PV dépassent les PV de départ, sinon gagne 2 PV', () => {
+  const run = (life) => {
+    const s = H.game(db); s.phase = 'game';
+    const ce = H.add(s, 'A', k('Cosmos Elixir'), 'battlefield');
+    const top = H.add(s, 'A', k('Grizzly Bears'), 'library');
+    s.players.A.life = life;
+    s.turn = { pid: 'A', n: 3, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+    H.resolve(s, 40);
+    return { s, ce, top };
+  };
+  // 20 PV = PV de départ : pas supérieur → +2 PV
+  const a = run(20);
+  if (a.s.players.A.life !== 22) return 'à 20 PV, vie = ' + a.s.players.A.life + ' (22 attendus)';
+  if (a.s.players.A.zones.hand.includes(a.top)) return 'à 20 PV, Cosmos Elixir a pioché à tort';
+  // 25 PV > 20 : pioche une carte, pas de gain de vie
+  const b = run(25);
+  if (!b.s.players.A.zones.hand.includes(b.top)) return 'à 25 PV, aucune carte piochée';
+  if (b.s.players.A.life !== 25) return 'à 25 PV, vie = ' + b.s.players.A.life + ' (25 attendus)';
+  // fin de tour d'un adversaire : ne se déclenche pas
+  const c = H.game(db); c.phase = 'game';
+  H.add(c, 'A', k('Cosmos Elixir'), 'battlefield'); c.players.A.life = 25;
+  c.turn = { pid: 'B', n: 3, step: 'end' }; c.prio = { pid: 'B', passed: [] };
+  MT.Rules._fg.fire(c, 'F:Phase', { step: 'end', pid: 'B' });
+  H.resolve(c, 40);
+  if (c.players.A.life !== 25) return 'le déclencheur s’est déclenché au tour de B';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
