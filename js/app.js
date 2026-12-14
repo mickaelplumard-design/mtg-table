@@ -2944,6 +2944,8 @@
       soloSwitch(pid);
     }); }
   // ---------- Table de jeu ----------
+  // Piles repliées : une liste de joueurs (chacun replie son bloc indépendamment)
+  const zcolOff = (pid) => (LS.get('mt.zcolOff', []) || []).includes(pid);
   function boardHTML(pid, mine) {
     const p = V.players[pid], z = p.zones;
     // Tri automatique : la disposition de ce plateau est calculée à la taille de MON écran.
@@ -2963,8 +2965,8 @@
     return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${p.color};--zoom:${zv.toFixed(3)}" data-board="${pid}">
       <div class="bbody">
         <div class="bf" data-zone="battlefield" data-pid="${pid}"><div class="bfin"${lay && lay.cw ? ` style="--cw:${lay.cw}px"` : ''}>${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div></div>
-        <div class="zcol"${mine ? ' id="myZcol"' : ''}>
-          ${(mine || (net && net.spectator && specSeat === pid)) ? `<button class="zmin" data-top="zcolMin" title="${LS.get('mt.zcolMin', false) ? 'Afficher les piles de cartes' : 'Replier les piles de cartes'}">${LS.get('mt.zcolMin', false) ? '‹' : '›'}</button>` : ''}
+        <div class="zcol${zcolOff(pid) ? ' off' : ''}"${mine ? ' id="myZcol"' : ''}>
+          <button class="zmin" data-top="zcolToggle" data-pid="${pid}" title="${zcolOff(pid) ? 'Afficher les piles de cartes' : 'Replier les piles de cartes'}">${zcolOff(pid) ? '‹' : '›'}</button>
           <div class="pile" data-zone="library" data-pid="${pid}" title="Bibliothèque${mine ? ' : clic pour piocher, clic droit pour plus' : ''}">${top('library')}<span class="lbl">📚 ${z.library.length}</span></div>
           <div class="pile" data-zone="graveyard" data-pid="${pid}" title="Cimetière : clic pour voir">${top('graveyard')}<span class="lbl">🪦 ${z.graveyard.length}</span></div>
           <div class="pile" data-zone="exile" data-pid="${pid}" title="Exil : clic pour voir">${top('exile')}<span class="lbl">🌀 ${z.exile.length}</span></div>
@@ -3017,7 +3019,7 @@
     const opp = $('#opponents');
     opp.className = others.length > 1 ? 'many' : '';
     opp.innerHTML = others.map((pid) => boardHTML(pid, false)).join('');
-    $('#game').classList.toggle('zcolmin', !!LS.get('mt.zcolMin', false));
+
     renderHud(m ? PID : (spec && seat ? seat : null), others);
     $('#myBoard').innerHTML = m ? boardHTML(PID, true) : spec && seat ? boardHTML(seat, false) : '';
     if (spec && seat) {
@@ -3090,6 +3092,7 @@
   // On réduit `--pw` (largeur des piles) pour que les deux rangées tiennent dans la hauteur disponible.
   function fitZones() {
     document.querySelectorAll('.zcol').forEach((z) => {
+      if (z.classList.contains('off')) return;
       const host = z.parentElement; if (!host) return;
       const h = host.clientHeight - 8;                     // padding du .zcol
       if (h <= 0) return;
@@ -5134,7 +5137,8 @@
     const top = b.dataset.top;
     if (!top) return;
     switch (top) {
-      case 'zcolMin': { LS.set('mt.zcolMin', !LS.get('mt.zcolMin', false)); renderGame(); break; }
+      case 'zcolToggle': { const q = b.dataset.pid || ''; const set = new Set(LS.get('mt.zcolOff', [])); if (set.has(q)) set.delete(q); else set.add(q);
+        LS.set('mt.zcolOff', [...set]); renderGame(); break; }
       case 'specSwap': { const ps = V.order.filter((q) => V.players[q].deck); specSeat = ps[(ps.indexOf(specSeat) + 1) % ps.length]; renderGame(); break; }
       case 'specSort': {
         // Spectateur : tri purement visuel. On réordonne la vue reçue (positions x/y), la partie des
