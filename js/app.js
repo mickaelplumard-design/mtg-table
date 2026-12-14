@@ -2846,10 +2846,13 @@
     }
     if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan' && (R().castCheck(shim(), PID, id, {}).ok || !!lifeAlt || (where === 'hand' && canCycle(id)))) cls.push('playable');
     // Ninjutsu utilisable maintenant : on le montre (surlignage + pastille), sinon le moment passe inaperçu
-    if (where === 'hand' && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan'
+    // Aussi depuis la zone de commandement (ninjutsu de commandant, Yuriko) : la carte y est en 'pile'.
+    let ninOk = false;
+    if ((where === 'hand' || where === 'pile') && d && c.owner === PID && V.turn && V.turn.step !== 'mulligan'
       && (R().info(DB, c).rmods || []).some((m) => m && m.k === 'ninjutsu' && R().specialCheck(shim(), PID, id, 'ninjutsu').ok)) {
+      ninOk = true;
       if (!cls.includes('playable')) cls.push('playable');
-      tag += '<span class="nin-badge" title="Ninjutsu possible maintenant : renvoie un attaquant non bloqué en main">🥷</span>';
+      if (where === 'hand') tag += '<span class="nin-badge" title="Ninjutsu possible maintenant : renvoie un attaquant non bloqué en main">🥷</span>';
     }
     // Surbrillance : carte face cachée sous mon contrôle que je peux retourner face visible
     if (where === 'bf' && d && c.faceDown && c.ctrl === PID && !cls.includes('playable')
@@ -2887,6 +2890,7 @@
     if (where === 'pile' && d && V.players[c.owner] && (V.players[c.owner].zones.command || []).includes(id) && (c.isCmd || R().isCreature(DB, c))) {
       // le badge de coût est construit plus haut pour 'pile' mais la ligne de retour ne rend, en pile, que pileTag : on le reprend ici
       pileTag = costb + `<span class="cmd-tax ${c.casts ? 'on' : ''}" title="Taxe de commandant : +2 par lancement depuis la zone de commandement">${c.casts ? 'Taxe +' + 2 * c.casts : 'Taxe 0'}</span>`;
+      if (ninOk) pileTag += '<span class="nin-badge" title="Ninjutsu de commandant possible maintenant : renvoie un attaquant non bloqué en main">🥷</span>';
       if (cls.includes('playable')) cls.push('cmd-ok');
     }
     if (where === 'bf' && myChoice() && (myChoice().kind === 'sacrifice' || myChoice().kind === 'bounce') && c.ctrl === PID) cls.push('targetable');
@@ -4397,8 +4401,10 @@
       big = true; const ch = myChoice();
       h = `<div>⚡ Plusieurs capacités se déclenchent en même temps.<br><b>Clique-les dans l’ordre où tu veux qu’elles se résolvent</b> (la 1re cliquée se résout en premier).</div>
         <div class="row pick-opts col">${ch.items.map((it) => { const k = ch.picked.indexOf(it.sid);
-          let tx = String(it.text); try { tx = R().frSentence(V, it.key, tx) || frAbil(tx); } catch (e) { tx = frAbil(tx); }
-          return `<button ${k >= 0 ? 'disabled' : `data-order="${esc(it.sid)}"`} class="${k >= 0 ? 'primary' : ''}" data-key="${esc(it.key)}">${k >= 0 ? `<b>${k + 1}.</b> ` : ''}<b>${esc(cname(it.key))}</b> — ${esc(tx.replace(/CARDNAME/g, '~').slice(0, 140))}</button>`; }).join('')}</div>`;
+          let tx = String(it.text).replace(/~/g, (DB[it.key] && DB[it.key].name) || '~');
+          try { tx = R().frSentence(V, it.key, tx) || frAbil(tx); } catch (e) { tx = frAbil(tx); }
+          tx = String(tx).replace(/CARDNAME|~/g, cname(it.key)).slice(0, 200);
+          return `<button ${k >= 0 ? 'disabled' : `data-order="${esc(it.sid)}"`} class="${k >= 0 ? 'primary' : ''}" data-key="${esc(it.key)}">${k >= 0 ? `<b>${k + 1}. ${esc(cname(it.key))}</b>` : `<b>${esc(cname(it.key))}</b>`}<span class="ch-tx">${esc(tx)}</span></button>`; }).join('')}</div>`;
     } else if (myChoice() && myChoice().kind === 'pick') {
       big = true; const ch = myChoice();
       // Choix portant sur des cartes (ou étiqueté) : on montre l'image, comme les menus à options multiples

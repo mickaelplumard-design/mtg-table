@@ -12439,6 +12439,17 @@
     // Plusieurs capacités d'un même joueur en même temps : il choisit l'ordre (si elles sont différentes).
     for (const pid in byCtrl) {
       const its = byCtrl[pid];
+      // Les blessures de combat simultanées déclenchent un fire() par attaquant : si un choix d'ordre est
+      // déjà ouvert pour ce joueur, on y ajoute les déclencheurs du lot suivant. Sans ça, la 2e capacités
+      // de Yuriko (deux ninjas qui blessent) restait hors du choix et se résolvait au mauvais moment.
+      const open = (s.choices || []).find((ch) => ch.kind === 'order' && ch.pid === pid);
+      if (open) {
+        for (const x of its) if (!open.sids.includes(x.sid)) {
+          open.sids.push(x.sid); open.n = open.sids.length;
+          open.items.push({ sid: x.sid, key: x.key, text: String(x.cond ? x.cond + ', ' : '') + x.text });
+        }
+        continue;
+      }
       if (its.length < 2 || new Set(its.map((x) => x.key + '|' + x.text)).size < 2) continue;
       s.choices = s.choices || []; s.nextCid = (s.nextCid || 0) + 1;
       s.choices.push({ cid: 'h' + s.nextCid, pid, kind: 'order', n: its.length, sids: its.map((x) => x.sid), picked: [],
