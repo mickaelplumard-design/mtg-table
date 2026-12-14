@@ -2290,3 +2290,11 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
    « faire tenir » une fenêtre large, et gardait ce dézoom après sa fermeture). */
 html, body { max-width: 100%; overflow-x: hidden; }
 #modalWrap { overflow: hidden; }
+
+/* Un seul écart dans la table : 6 px, comme entre deux bulles. Les plateaux étaient séparés de 14 px
+   horizontalement et 12 px verticalement (deux marges de 6 px + le gap de #opponents). */
+#opponents { gap: 0; }
+#opponents .board + .board { margin-left: 0; }
+#myBoard > .board { margin-top: 0; }
+html:not(.touch) #handBar { padding-left: 6px; padding-right: 6px; }
+html:not(.touch) #handBar .tools { gap: 6px; }
