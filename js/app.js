@@ -3281,7 +3281,12 @@
     const spec = net && net.spectator; // le spectateur voit toutes les mains
     const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
     const top = (zone) => { const arr = z[zone]; return arr.length ? cardHTML(arr[zone === 'library' ? 0 : arr.length - 1], 'pile') : ''; };
-    const partner = z.command.length > 1; // deck partenaire : deux commandants côte à côte dans la zone de commandement
+    // Deck partenaire : deux commandants côte à côte tant que TOUS les commandants du joueur sont
+    // encore dans la zone de commandement. Dès que l'un est joué sur le champ de bataille ou placé
+    // dans une autre zone (exil, cimetière, main, bibliothèque…), on reprend l'affichage normal avec
+    // le cimetière et l'exil séparés.
+    const cmds = cmdersOf([pid]);
+    const partner = cmds.length > 1 && cmds.every((c) => z.command.includes(c.id));
     return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${p.color};--zoom:${zv.toFixed(3)}" data-board="${pid}">
       <div class="bbody">
         <div class="bf" data-zone="battlefield" data-pid="${pid}"><div class="bfin"${lay && lay.cw ? ` style="--cw:${lay.cw}px"` : ''}>${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div></div>
@@ -5076,9 +5081,9 @@
   // pincer l'agrandit ; toucher ailleurs ferme. Pour jouer ou déplacer : glisser la carte. Ailleurs (salon, historique) : appui long.
   const zoomBg = document.createElement('div'); zoomBg.id = 'zoomBg'; zoomBg.hidden = true; document.body.appendChild(zoomBg);
   const zoomBar = document.createElement('div'); zoomBar.id = 'zoomBar'; zoomBar.hidden = true;
-  // Bouton « ✋ Corrections » sous la carte agrandie : c'est le seul accès au menu de la carte au doigt
+  // Bouton « Correction manuel » sous la carte agrandie : c'est le seul accès au menu de la carte au doigt
   // (l'appui long ouvre l'agrandissement, il n'ouvre pas le menu).
-  zoomBar.innerHTML = '<button class="small primary" data-zm="1">✋ Corrections</button>';
+  zoomBar.innerHTML = '<button class="small primary" data-zm="1">Correction manuel</button>';
   document.body.appendChild(zoomBar);
   let zoomAsk = null; // élément dont l'appui long demande la vignette (mode tactile)
   let cmdT = null; // attente d'un éventuel double clic avant d'ouvrir la zone de commandement
@@ -5090,7 +5095,7 @@
     const vv = window.visualViewport || { offsetLeft: 0, offsetTop: 0, width: innerWidth, height: innerHeight };
     const s = vv.width / innerWidth; // part de la page visible (< 1 quand on a zoomé aux doigts)
     // Boutons : en bas de la partie visible, même taille à l'écran que sans zoom
-    zoomBar.style.left = vv.offsetLeft + vv.width / 2 + 'px'; zoomBar.style.top = vv.offsetTop + vv.height - 10 * s + 'px'; zoomBar.style.bottom = 'auto';
+    zoomBar.style.left = vv.offsetLeft + vv.width / 2 + 'px'; zoomBar.style.top = vv.offsetTop + vv.height - 30 * s + 'px'; zoomBar.style.bottom = 'auto';
     zoomBar.style.transform = `translate(-50%, -100%) scale(${s})`; zoomBar.style.transformOrigin = '50% 100%';
     if (w) zoomWH = [w, h]; if (!zoomWH) return; [w, h] = zoomWH;
     const barH = zoomBar.hidden ? 0 : 70 * s;
@@ -5119,7 +5124,7 @@
     if (Date.now() - dernierActeTactile < 900) return;
     lpAt = Date.now(); lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1; zoomWH = null;
     zoomArmed = false; // désarmé : le relâchement du doigt qui ouvre ne referme pas
-    // Le bouton « ✋ Corrections » s'affiche pour toute carte de la partie : c'est le seul accès au
+    // Le bouton « Correction manuel » s'affiche pour toute carte de la partie : c'est le seul accès au
     // menu de la carte au doigt (l'appui long ouvre l'agrandissement, il n'ouvre pas le menu).
     const zc = card.closest && card.closest('[data-zone]');
     const inGame = !!(zc && ['battlefield', 'hand', 'graveyard', 'exile', 'command', 'library'].includes(zc.dataset.zone));

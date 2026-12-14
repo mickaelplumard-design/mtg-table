@@ -142,8 +142,8 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 #zoom.touch { pointer-events: auto; touch-action: none; transform: none !important; transform-origin: 50% 50% !important; }
 #zoomBg { position: fixed; inset: 0; z-index: 2999; background: #0009; touch-action: none; }
 #zoomBg[hidden], #zoomBar[hidden] { display: none; }
-#zoomBar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 3001; display: flex; gap: 12px; }
-#zoomBar button { font-size: 18px; padding: 10px 22px; }
+#zoomBar { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 3001; display: flex; gap: 12px; }
+#zoomBar button { font-size: 18px; padding: 10px 22px; display: inline-flex; align-items: center; justify-content: center; text-align: center; line-height: 1; }
 .card, #zoom img { -webkit-touch-callout: none; }
 /* Écran tactile : l'appui long sert au zoom, pas à sélectionner du texte ou à ouvrir le menu « copier » */
 html.touch body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
