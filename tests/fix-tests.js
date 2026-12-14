@@ -16567,5 +16567,49 @@ t('Folie : Markov Baron défaussée part en exil et se lance pour {2}{B} (ou va 
   return true;
 });
 
+// 868. Sigarda, Host of Herons / Tajuru Preserver : « Spells and abilities your opponents control can't cause you to sacrifice permanents. »
+t('Sigarda / Tajuru Preserver : un adversaire ne peut pas vous faire sacrifier (CantSacrifice Forge)', () => {
+  const db2 = Object.assign({}, db, {
+    tsigarda: { key: 'tsigarda', name: 'Sigarda, Host of Herons', type: 'Creature — Angel', cost: '{2}{G}{W}{W}', cmc: 5, power: '5', toughness: '5',
+      text: "Flying, hexproof\nSpells and abilities your opponents control can't cause you to sacrifice permanents.",
+      forge: "Name:Sigarda, Host of Herons\nK:Flying\nK:Hexproof\nS:Mode$ CantSacrifice | ValidCard$ Card.YouCtrl | ValidCause$ SpellAbility.OppCtrl | ForCost$ False | Description$ Spells and abilities your opponents control can't cause you to sacrifice permanents." },
+    ttajuru: { key: 'ttajuru', name: 'Tajuru Preserver', type: 'Creature — Elf Shaman', cost: '{1}{G}', cmc: 2, power: '2', toughness: '1',
+      text: "Spells and abilities your opponents control can't cause you to sacrifice permanents.",
+      forge: "Name:Tajuru Preserver\nS:Mode$ CantSacrifice | ValidCard$ Card.YouCtrl | ValidCause$ SpellAbility.OppCtrl | ForCost$ False | Description$ Spells and abilities your opponents control can't cause you to sacrifice permanents." },
+    tedict: { key: 'tedict', name: 'Test Edict', type: 'Instant', cost: '{1}{B}', cmc: 2, text: 'Each player sacrifices a creature.' },
+  });
+  for (const key of ['tsigarda', 'ttajuru']) {
+    const cov = MT.Rules.coverage(db2, key);
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'ligne non couverte (' + db2[key].name + ') : ' + JSON.stringify(gaps);
+  }
+  // 1) B lance l'Edict : A (protégé) garde sa créature, B sacrifie la sienne
+  for (const key of ['tsigarda', 'ttajuru']) {
+    const s = H.game(db2); s.prio = { pid: 'B', passed: [] };
+    H.add(s, 'A', key, 'battlefield');
+    const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const theirs = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const spell = H.add(s, 'B', 'tedict', 'hand');
+    H.act(s, 'B', { type: 'cast', id: spell, free: true }); H.resolve(s);
+    if (H.zone(s, ours) !== 'battlefield') return db2[key].name + ' : la créature de A a été sacrifiée par le sort de B';
+    if (H.zone(s, theirs) !== 'graveyard') return db2[key].name + ' : B n’a pas sacrifié sa propre créature (zone ' + H.zone(s, theirs) + ')';
+  }
+  // 2) sans protection : le même sort de B fait sacrifier A
+  { const s = H.game(db2); s.prio = { pid: 'B', passed: [] };
+    const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const spell = H.add(s, 'B', 'tedict', 'hand');
+    H.act(s, 'B', { type: 'cast', id: spell, free: true }); H.resolve(s);
+    if (H.zone(s, ours) !== 'graveyard') return 'sans Sigarda : la créature de A n’a pas été sacrifiée'; }
+  // 3) son propre sort fait sacrifier normalement le contrôleur de la protection
+  { const s = H.game(db2);
+    const sig = H.add(s, 'A', 'tsigarda', 'battlefield');
+    H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    const spell = H.add(s, 'A', 'tedict', 'hand');
+    H.act(s, 'A', { type: 'cast', id: spell, free: true }); H.resolve(s);
+    if (H.zone(s, sig) !== 'graveyard') return 'sort de A lui-même : Sigarda est restée en jeu (zone ' + H.zone(s, sig) + ')'; }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

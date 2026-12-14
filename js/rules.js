@@ -1018,7 +1018,7 @@
         SurveilNum: 'ValidPlayer', GainLifeRadiation: 'ValidPlayer', Devotion: 'ValidPlayer', AttackRequirement: 'ValidCard|ValidAttacker',
         CantAttackUnless: 'ValidCard', ManaConvert: 'ValidPlayer|ValidCard', AssignCombatDamageAsUnblocked: 'ValidCard', MustBlock: 'ValidCreature', CantBlockUnless: 'ValidCard' };
       // paramètres propres à certains modes (et leur forme acceptée)
-      const SIMPLE_X = { CantPutCounter: { CounterType: /^[A-Z0-9]+$/ }, NumLoyaltyAct: { Twice: /^True$/ }, CantDraw: { DrawLimit: /^\d+$/ }, CantSacrifice: { ValidCause: /^(Spell,Activated|Triggered\.YouCtrl)$/, ForCost: /^(True|False)$/ }, CantExile: { ValidCause: /^Triggered\.YouCtrl$/, ForCost: /^False$/ }, CantPreventDamage: { IsCombat: /^True$/ }, MinMaxBlocker: { Min: /^\d+$/, Max: /^\d+$/ },
+      const SIMPLE_X = { CantPutCounter: { CounterType: /^[A-Z0-9]+$/ }, NumLoyaltyAct: { Twice: /^True$/ }, CantDraw: { DrawLimit: /^\d+$/ }, CantSacrifice: { ValidCause: /^(Spell,Activated|Triggered\.YouCtrl|SpellAbility\.OppCtrl)$/, ForCost: /^(True|False)$/ }, CantExile: { ValidCause: /^Triggered\.YouCtrl$/, ForCost: /^False$/ }, CantPreventDamage: { IsCombat: /^True$/ }, MinMaxBlocker: { Min: /^\d+$/, Max: /^\d+$/ },
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
         InfectDamage: { CheckSVar: /./, SVarCompare: /^(GE|LE|EQ|GT|LT|NE)-?\d+$/ },
         CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(\d+|X)$/, RememberingAttacker: /^True$/ }, ManaConvert: { ManaConversion: /^AnyType->AnyColor$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
@@ -2270,7 +2270,8 @@
       if (p.Activator && o2.pid != null && !fgValid(s, o, p.Activator, { pid: o2.pid })) continue;
       if ((p.ForCost === 'True' && !o2.cost) || (p.ForCost === 'False' && o2.cost)) continue; // seulement pour payer un coût (ou jamais pour un coût)
       { const tc = o2.trig != null ? (o2.trig ? o2.trigCtrl : null) : (s.resTrig != null ? s.resTrig : null); // cause : capacité déclenchée (contrôleur) ou non
-        if (p.ValidCause === 'Triggered.YouCtrl' && tc !== o.ctrl) continue; if (p.ValidCause === 'Spell,Activated' && tc != null) continue; }
+        if (p.ValidCause === 'Triggered.YouCtrl' && tc !== o.ctrl) continue; if (p.ValidCause === 'Spell,Activated' && tc != null) continue;
+        if (p.ValidCause === 'SpellAbility.OppCtrl') { const cc = o2.srcCtrl != null ? o2.srcCtrl : (tc != null ? tc : s.resCtrl); if (cc == null || cc === o.ctrl) continue; } } // « vos adversaires ne peuvent pas vous faire sacrifier » (Sigarda, Tajuru Preserver)
       if (p.ValidSA === 'Activated.!ManaAbility' && o2.manaAct) continue; // Pithing Needle : les capacités de mana restent activables
       if (p.ValidSA === 'Activated.Loyalty' && !o2.loyalty) continue; // Teferi, Master of Time : n'autorise que les capacités de loyauté
       if (p.CounterType && p.CounterType !== o2.ctr) continue; // « can't have -1/-1 counters / can't get poison counters »
@@ -3054,7 +3055,7 @@
   function candidates(s, ch) {
     const p = s.players[ch.pid];
     const ids = ch.kind === 'discard' ? p.zones.hand : bfCards(s).filter((c) => c.ctrl === ch.pid).map((c) => c.id).concat(/[|]disc$/.test(ch.filter || '') ? p.zones.hand : []);
-    return ids.filter((id) => !(ch.then && ch.then.self === id) && validFor(s, ch, s.cards[id]) && !(ch.kind === 'sacrifice' && info(s.db, s.cards[id]).rmods.some((mm) => mm.k === 'cantSac')) && !(ch.kind === 'sacrifice' && fgStat(s, 'CantSacrifice', { card: s.cards[id], cost: !!(ch.then && ch.then.op === 'abSac'), trig: ch.trigCtrl != null, trigCtrl: ch.trigCtrl })));
+    return ids.filter((id) => !(ch.then && ch.then.self === id) && validFor(s, ch, s.cards[id]) && !(ch.kind === 'sacrifice' && info(s.db, s.cards[id]).rmods.some((mm) => mm.k === 'cantSac')) && !(ch.kind === 'sacrifice' && fgStat(s, 'CantSacrifice', { card: s.cards[id], cost: !!(ch.then && ch.then.op === 'abSac'), trig: ch.trigCtrl != null, trigCtrl: ch.trigCtrl, srcCtrl: ch.srcCtrl })));
   }
   // Choix NON destructif : le joueur désigne une carte (sans la déplacer) ; fn(id) est exécuté ensuite.
   // Un seul candidat possible → pas de choix réel, on applique directement.
@@ -3073,7 +3074,7 @@
   function addChoice(s, pid, kind, n, filter, why, then, mark) {
     s.choices = s.choices || [];
     s.nextCid = (s.nextCid || 0) + 1;
-    const ch = { cid: 'h' + s.nextCid, pid, kind, n, filter: filter || null, why: why || '', then: then || null, trigCtrl: s.resTrig != null ? s.resTrig : null, mark: mark || null };
+    const ch = { cid: 'h' + s.nextCid, pid, kind, n, filter: filter || null, why: why || '', then: then || null, trigCtrl: s.resTrig != null ? s.resTrig : null, srcCtrl: s.resCtrl != null ? s.resCtrl : null, mark: mark || null };
     const avail = candidates(s, ch).length;
     ch.n = Math.min(n, avail);
     if (ch.n <= 0) { if (then === 'cleanup') finishCleanup(s); return; }
