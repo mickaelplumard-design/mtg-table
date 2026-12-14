@@ -268,7 +268,11 @@
             return;
           }
           touch();
-          if (state.phase === 'lobby' && state.order.length >= (state.mode === 'multi' ? 4 : 2)) { conn.send({ t: 'error', msg: state.mode === 'multi' ? 'La partie est pleine (4 joueurs maximum en Multi).' : 'Salle complète : le format Duel se joue à 2 (choisis Multi pour jouer à 3 ou 4).' }); return; }
+          // Même joueur qui revient (même nom → siège retrouvé, ou même identifiant encore assis,
+          // notamment après « Retour au salon » d'une partie terminée) : son siège est déjà compté
+          // dans `state.order`, ce n'est pas une nouvelle place — sinon on lui répond « salle complète ».
+          const dejaAssis = !!seat || !!state.players[pid];
+          if (state.phase === 'lobby' && !dejaAssis && state.order.length >= (state.mode === 'multi' ? 4 : 2)) { conn.send({ t: 'error', msg: state.mode === 'multi' ? 'La partie est pleine (4 joueurs maximum en Multi).' : 'Salle complète : le format Duel se joue à 2 (choisis Multi pour jouer à 3 ou 4).' }); return; }
           if (!S.addPlayer(state, pid, nm, msg.color)) { conn.send({ t: 'error', msg: 'La partie est pleine.' }); return; }
           const old = conns.get(pid);
           if (old && old.conn !== conn) try { old.conn.close(); } catch (e) { /* ignore */ }

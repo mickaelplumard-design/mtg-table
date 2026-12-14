@@ -2919,10 +2919,26 @@
   }
   // Menu « PV et marqueurs » d'un joueur : ouvert au clic droit ou à l'appui long sur son bandeau.
   function pcMenu(q, x, y) {
-    showMenu(x, y, [{ title: (V.players[q] ? V.players[q].name + ' — ' + V.players[q].life + ' PV' : 'Marqueurs') },
-      { label: 'Points de vie', row: [{ label: '−5', fn: () => actM({ type: 'life', pid: q, d: -5 }) }, { label: '−1', fn: () => actM({ type: 'life', pid: q, d: -1 }) }, { label: '+1', fn: () => actM({ type: 'life', pid: q, d: 1 }) }, { label: '+5', fn: () => actM({ type: 'life', pid: q, d: 5 }) }] },
-      '-', { title: 'Marqueurs' }, ...PCTR.map(([k, t]) => ({ label: `${k === 'poison' ? '🟢' : PCTR_IC[k]} ${t.replace(/ \(.*\)$/, '')} (+1)`, fn: () => actM(k === 'poison' ? { type: 'poison', pid: q, d: 1 } : { type: 'pctr', pid: q, k, d: 1 }) })),
-      ...(V.cmdMode ? cmdersOf(V.order.filter((o) => o !== q)).map((c) => ({ label: `⚔ Blessure du commandant ${cname(c.key)} (+1)`, fn: () => actM({ type: 'cmdDmg', pid: q, cid: c.id, d: 1 }) })) : [])]);
+    const askDelta = (titre) => {
+      const r = prompt(titre, ''); if (r == null) return null;
+      const t = String(r).trim().replace(/−/g, '-').replace(/\s+/g, '');
+      if (!t || !/^[+-]?[0-9]+$/.test(t)) { toast('Nombre invalide : tape un nombre (ex. : 3, +2 ou -4).'); return null; }
+      return parseInt(t, 10);
+    };
+    // Les 4 bulles rapides + « ? » : n'importe quel nombre, signe − ou + facultatif (sans signe = +x).
+    const deltaRow = (label, plain, apply) => ({
+      label,
+      row: [
+        ...[[-5, '−5'], [-1, '−1'], [1, '+1'], [5, '+5']].map(([d, tx]) => ({ label: tx, fn: () => apply(d) })),
+        { label: '?', fn: () => { const n = askDelta(plain + ' : combien ? (ex. : -3, +2, 4)'); if (n != null && n !== 0) apply(n); } }
+      ]
+    });
+    const p = V.players[q];
+    showMenu(x, y, [{ title: (p ? p.name + ' — ' + p.life + ' PV' : 'Marqueurs') },
+      deltaRow('Points de vie', 'Points de vie', (d) => actM({ type: 'life', pid: q, d })),
+      '-', { title: 'Marqueurs' },
+      ...PCTR.map(([k]) => { const lab = { poison: 'Poison', xp: 'Expérience', energy: 'Énergie', rad: 'Rad', ticket: 'Tickets' }[k]; return deltaRow(`${k === 'poison' ? '🟢' : PCTR_IC[k]} ${lab}`, lab, (d) => actM(k === 'poison' ? { type: 'poison', pid: q, d } : { type: 'pctr', pid: q, k, d })); }),
+      ...(V.cmdMode ? cmdersOf(V.order.filter((o) => o !== q)).map((c) => deltaRow(`⚔ Blessure ${cname(c.key)} (${(p && p.cmdBy && p.cmdBy[c.id]) || 0}/21)`, 'Blessure de commandant', (d) => actM({ type: 'cmdDmg', pid: q, cid: c.id, d }))) : [])]);
   }
   // Étiquettes des mots-clés d'une créature en jeu (icône + abréviation ; le nom complet au survol)
   const KW_TAG = [['flying', '🪽', 'Vol', 'Vol'], ['reach', '🕸', 'Port', 'Portée'], ['haste', '⚡', 'Célé', 'Célérité'], ['vigilance', '👁', 'Vigi', 'Vigilance'],
@@ -3518,17 +3534,42 @@
   function tryCast(id, opts) {
     opts = Object.assign({}, opts || {});
     const c = V.cards[id]; const d = c && DB[c.key]; if (!d) return;
+    // Carte modale double face (712.12 : Clearwater Pathway // Murkwater Pathway, Shatterskull Smashing // …)
+    // jouée depuis la main : demander quelle face jouer dès que les deux sont possibles.
+    if (d.layout === 'modal_dfc' && d.faces && d.faces.length > 1
+      && V.players[PID] && V.players[PID].zones.hand.includes(id)
+      && opts.back == null && opts.alt !== 'mdfcBack' && !opts.noFace) {
+      const cf = R().castCheck(shim(), PID, id, opts);
+      const cr = R().castCheck(shim(), PID, id, Object.assign({}, opts, { back: true }));
+      if (cf.ok && cr.ok) {
+        const fl = (f) => {
+          const land = /\bLand\b/.test(f.type || '') && !/\b(Instant|Sorcery|Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(f.type || '');
+          return { land, nm: f.nameFr || f.name || '', cost: f.cost || '' };
+        };
+        const f0 = fl(d.faces[0]), f1 = fl(d.faces[1]);
+        const row = (f, vers, back) => ({
+          label: `${f.land ? '🌍 Jouer le terrain' : '✨ Lancer'} « ${f.nm} » (${vers})${f.cost ? ' ' + f.cost : ''}`,
+          html: `${f.land ? '🌍 Jouer le terrain' : '✨ Lancer'} « ${esc(f.nm)} » (${vers})${f.cost ? ' ' + manaTxt(f.cost) : ''}`,
+          fn: () => tryCast(id, Object.assign({}, opts, { back }))
+        });
+        setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, row(f0, 'recto', false), row(f1, 'verso', true)]), 0);
+        return;
+      }
+      if (!cf.ok && cr.ok) opts.back = true;
+      else if (cf.ok && !cr.ok) opts.back = false;
+    }
+    const faceD = (opts.back && d.faces && d.faces[1]) ? Object.assign({}, d, d.faces[1]) : d;
     // Carte avec cyclage en main : choix « la jouer » ou « la recycler » (ou recyclage direct si on ne peut pas la jouer)
     const cm = !opts.noCycle && V.players[PID].zones.hand.includes(id) && cycleMod(id);
     if (cm && canCycle(id)) {
       const ok = R().castCheck(shim(), PID, id, Object.assign({}, opts)).ok;
       if (!ok) { act({ type: 'special', id, kind: 'cycling' }); return; }
-      const isLand = /\bLand\b/.test(d.type || '');
+      const isLand = /\bLand\b/.test(faceD.type || '');
       setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, { label: isLand ? '🌍 Jouer le terrain' : '✨ Lancer le sort', fn: () => tryCast(id, Object.assign({}, opts, { noCycle: true })) }, { label: cycleLabel(cm), fn: () => act({ type: 'special', id, kind: 'cycling' }) }]), 0);
       return;
     }
-    const cost = String(d.cost || '');
-    if (/\{X\}/.test(cost) && opts.x == null && !/\bLand\b/.test(d.type || '')) { const x = askNum('Valeur de X ?', 1); if (x == null) return; opts.x = x; }
+    const cost = String(faceD.cost || '');
+    if (/\{X\}/.test(cost) && opts.x == null && !/\bLand\b/.test(faceD.type || '')) { const x = askNum('Valeur de X ?', 1); if (x == null) return; opts.x = x; }
     let chk = R().castCheck(shim(), PID, id, opts);
     // Coût alternatif en points de vie (« If you control a Swamp, you may pay 4 life rather than pay this
     // spell's mana cost » — Dégommage) : sans ce choix, le sort était refusé faute de mana, ou payé en engageant.
@@ -4151,6 +4192,32 @@
       }
     } finally { finTurnOn = false; }
   }
+  // Espace : valide le choix ou l'action en attente (proposition d'annulation adverse, « Oui »/« Valider »
+  // d'une question, ciblage, rejouer…). Renvoie false s'il n'y a rien à valider : on retombe sur l'action principale.
+  function spaceValidate() {
+    if (modal && modal.type === 'targets') {
+      const b = document.querySelector('#modal [data-tgok]:not([disabled])');
+      if (b) { b.click(); return true; }
+      return true;
+    }
+    if (!V) return false;
+    if (V.undoReq && V.undoReq.need.includes(PID) && !V.undoReq.ok.includes(PID)) {
+      const b = document.querySelector('#banner [data-top="undoYes"]'); if (b) { b.click(); return true; }
+    }
+    if (V.winner && V.restartReq && V.restartReq.need.includes(PID) && !V.restartReq.ok.includes(PID)) {
+      const b = document.querySelector('#banner [data-top="restartYes"]'); if (b) { b.click(); return true; }
+    }
+    const ch = myChoice();
+    if (ch) {
+      if (ch.kind === 'ask') { const b = document.querySelector('#banner [data-ask="1"]'); if (b) { b.click(); return true; } }
+      if (ch.kind === 'multi') { const b = document.querySelector('#banner [data-mok]'); if (b) { b.click(); return true; } }
+      if (ch.kind === 'pick') { const b = document.querySelector('#banner [data-pick="1"]'); if (b) { b.click(); return true; } }
+    }
+    if (V.turn && V.turn.step === 'mulligan' && rollPending() && V.roll && V.roll.chooser === PID) {
+      const b = document.querySelector('#banner [data-top="first1"]'); if (b) { b.click(); return true; }
+    }
+    return false;
+  }
   function primaryAction() {
     if (!V || !V.turn) return;
     const t = V.turn;
@@ -4344,16 +4411,16 @@
         // Avec des illustrations, les cartes s'alignent à l'horizontale (défilement si besoin) ;
         // sans image, on garde la liste verticale de boutons.
         const horiz = (ch.options || []).some((o, i) => pickIm(o, i));
-        h = `<div>❓ ${esc(ch.q)}</div><div class="row pick-opts ${horiz ? 'imgs' : 'col'}">${ch.options.map(optHTML).join('')}</div>`;
+        h = `<div>❓ ${manaTxt(ch.q)}</div><div class="row pick-opts ${horiz ? 'imgs' : 'col'}">${ch.options.map(optHTML).join('')}</div>`;
       }
-      else h = `<div>❓ ${esc(ch.q)}</div><div class="row"><input id="pickVal" list="pickList" placeholder="Tape ou choisis (en anglais : Dragon, Elf…)" style="min-width:240px">
+      else h = `<div>❓ ${manaTxt(ch.q)}</div><div class="row"><input id="pickVal" list="pickList" placeholder="Tape ou choisis (en anglais : Dragon, Elf…)" style="min-width:240px">
         <datalist id="pickList">${(ch.options || []).map((o) => `<option value="${esc(o)}">`).join('')}</datalist><button class="primary" data-pick="1">Valider</button></div>
         ${ch.nMine ? `<div class="muted" style="font-size:13px">Types de créature de ton deck :</div>` : ''}
         <div class="row pick-opts">${(ch.options || []).slice(0, Math.max(ch.nMine || 0, ch.nMine ? 0 : 8)).map((o) => `<button class="small" data-pickv="${esc(o)}">${esc(TYPE_FR[o] ? TYPE_FR[o] + ' (' + o + ')' : o)}</button>`).join('')}</div>`;
     } else if (myChoice() && myChoice().kind === 'multi') {
       big = true; const ch = myChoice();
       if (!multiSel || multiSel.cid !== ch.cid) multiSel = { cid: ch.cid, set: new Set(ch.items.filter((x) => x.sel).map((x) => x.v)) };
-      h = `<div>❓ ${esc(ch.q)}</div><div class="row pick-opts imgs mvrow">${ch.items.map((x) => {
+      h = `<div>❓ ${manaTxt(ch.q)}</div><div class="row pick-opts imgs mvrow">${ch.items.map((x) => {
         const dl = x.key ? (DB[x.key] || {}) : null; const im = dl && (dl.img || dl.imgBack);
         const sv = multiSel.set.has(x.v);
         return `<button class="mvopt ${sv ? 'primary' : ''}" data-mv="${esc(x.v)}" ${x.key ? `data-key="${esc(x.key)}"` : ''}>${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${sv ? '☑' : '☐'} ${esc(x.label)}</span></button>`;
@@ -4361,7 +4428,7 @@
         <div class="row"><button class="primary" data-mok="1">Valider (${multiSel.set.size})</button><button data-mnone="1">Aucun</button></div>`;
     } else if (myChoice() && myChoice().kind === 'ask') {
       big = true;
-      h = `<div>❓ ${esc(myChoice().q)}</div><div class="row"><button class="primary" data-ask="1">Oui</button><button data-ask="0">Non</button></div>`;
+      h = `<div>❓ ${manaTxt(myChoice().q)}</div><div class="row"><button class="primary" data-ask="1">Oui</button><button data-ask="0">Non</button></div>`;
     } else if (t && t.step === 'mulligan' && rollPending()) {
       big = true; h = rollHTML();
     } else if (t && t.step === 'mulligan' && m && m.deck && !bottomLeft) {
@@ -5754,10 +5821,6 @@
     const num = (titre, def, fn) => ({ label: titre, fn: () => { const n = askNum(titre, def); if (n != null) fn(n); } });
     const items = [{ title: q.name }];
     if (!surPlateau) items.push(num('❤ Points de vie ?', q.life, (n) => actM({ type: 'setPLife', pid, n })));
-    for (const [k, t] of [['poison', 'Poison'], ['xp', 'Expérience'], ['energy', 'Énergie'], ['rad', 'Rad'], ['ticket', 'Tickets']]) {
-      if (surPlateau && k === 'poison') continue;
-      items.push(num(`${t} (${(q.pc || {})[k] || 0}) — combien ?`, (q.pc || {})[k] || 0, (n) => actM({ type: 'setPctr', pid, k, n })));
-    }
     if (surPlateau) items.push({ label: '🪦 Meuler des cartes…', fn: () => { const n = askNum(`Combien de cartes meuler à ${q.name} ?`, 1); if (n) actM({ type: 'mill', pid, n }); } });
     items.push('-', { title: 'Statuts de partie' });
     items.push({ label: V.monarch === pid ? '👑 Retirer le monarque' : '👑 Donner le monarque', fn: () => actM({ type: 'status', k: 'monarch', pid }) });
@@ -6612,7 +6675,7 @@
     if (strict() && (k === 'u' || k === 't')) return;
     if (k === 'u') act({ type: 'untapAll' });
     else if (k === 't' && hoverId) act({ type: 'tap', id: hoverId });
-    else if (e.key === ' ') { e.preventDefault(); primaryAction(); }
+    else if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); if (!spaceValidate()) primaryAction(); }
   });
   window.addEventListener('beforeunload', (e) => {
     if (reloadOk) return;
