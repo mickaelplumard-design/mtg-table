@@ -301,7 +301,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|attackingYou|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|harnessed|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy Player\.TriggeredTarget|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|TargetedPlayerOwn|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|attackingYou|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|harnessed|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy Player\.TriggeredTarget|ControlledBy Player\.IsRemembered|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|TargetedPlayerOwn|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -319,7 +319,7 @@
   function fgKnown(spec) {
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn)$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered)$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -345,6 +345,8 @@
         // « Player.attackedYouTheirLastTurn » (Weathered Sentinels) : ce joueur a attaqué le contrôleur de la
         // source pendant SON dernier tour (marque posée au combat, effacée quand il commence un nouveau tour).
         if (props.includes('attackedYouTheirLastTurn')) return !!src && !!(s.players[o.pid] && s.players[o.pid].atkYou && s.players[o.pid].atkYou[src.ctrl]);
+        // « Player.IsRemembered » (Lightning, Army of One) : le joueur retenu par l'effet en cours
+        if (props.includes('IsRemembered')) return !!src && (src.fgMemP || []).includes(o.pid);
         return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
@@ -438,6 +440,7 @@
           const P = c.ctrl && s.players[c.ctrl]; const w = x.slice('ControlledBy Player.'.length);
           if (!P || !s.turn) return false;
           if (w === 'wasDealtCombatDamageThisTurnBySource') return !!(src && src.id && P.cmbT && P.cmbT.n === s.turn.n && P.cmbT.by && P.cmbT.by[src.id]);
+          if (w === 'IsRemembered') return !!(src && (src.fgMemP || []).includes(c.ctrl)); // « Permanent.ControlledBy Player.IsRemembered » (Lightning, Army of One)
           return false;
         }
         if (x === 'ThisTurnEnteredFrom_Battlefield') return !!s.turn && c.gyFromBf === s.turn.n && zoneOf(s, c.id) === 'graveyard';
@@ -7045,7 +7048,11 @@
               // que le pseudo-emblème doit donc porter (Dire Fleet Daredevil : « if that card would be put
               // into a graveyard this turn, exile it instead »).
               const mem0 = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean).map((c) => c.id) : null;
-              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: tmpTurn ? 'turn' : null, n: n0 }, fgRepl: [{ fg: rp, rp: rr }], fgMem: mem0 || undefined, counters: {}, mods: [], kwTemp: {} };
+              // … ou le JOUEUR mémorisé (« Player.IsRemembered », Lightning, Army of One) : les joueurs n'ont pas de `.card`
+              const memP0 = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.pid).filter((q) => q && s.players[q]) : null;
+              // « until your next turn » : la durée n'est pas la fin de tour (le remplacement traverse le tour adverse)
+              const durN = /^UntilYourNextTurn$/.test(p.Duration || '') ? 'yourTurn' : /^UntilTheEndOfYourNextTurn$/.test(p.Duration || '') ? 'next' : null;
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: tmpTurn ? 'turn' : durN, n: n0 }, fgRepl: [{ fg: rp, rp: rr }], fgMem: mem0 || undefined, fgMemP: memP0 && memP0.length ? memP0 : undefined, counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id);
             }
           }

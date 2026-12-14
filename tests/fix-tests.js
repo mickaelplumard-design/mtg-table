@@ -14944,5 +14944,45 @@ t('Mirrodin Besieged : mode Phyrexian — 15 artefacts au cimetière font perdre
   return true;
 });
 
+// Lightning, Army of One : « Stagger » — les blessures infligées au joueur touché (et aux permanents
+// qu'il contrôle) sont doublées jusqu'au prochain tour de son contrôleur. Avant, le nœud
+// `DB$ Effect | ReplacementEffects$ Stagger` était refusé (param Effect.ReplacementEffects) : le
+// déclencheur partait et ne faisait rien ; le filtre « Player.IsRemembered » / « Permanent.ControlledBy
+// Player.IsRemembered » n'était pas lu non plus, et le joueur visé n'était pas retenu par l'emblème.
+t('Lightning, Army of One : Stagger double les blessures au joueur touché jusqu’à ton prochain tour', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 20; i++) { H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'B', k('Forest'), 'library'); }
+  const lw = H.add(s, 'A', k('Lightning, Army of One'), 'battlefield');
+  s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: lw, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  for (let i = 0; i < 14 && !(s.fgEmb || []).length; i++) {
+    if ((s.stack || []).length || (s.choices || []).length) H.resolve(s);
+    H.act(s, (s.prio && s.prio.pid) || s.turn.pid, { type: 'pass' });
+    if (s.turn.step === 'ecombat' || s.turn.step === 'main2') break;
+  }
+  if (!(s.fgEmb || []).length) return 'aucune règle de remplacement posée après les blessures de combat';
+  const src = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const foe = H.add(s, 'B', k('Keeper of Secrets'), 'battlefield');
+  const mine = H.add(s, 'A', k('Greymond, Avacyn\'s Stalwart'), 'battlefield');
+  const dmg = (tgt, n) => { const q = tgt.pid || (tgt.id ? s.cards[tgt.id].ctrl : null); const l0 = s.players[q].life;
+    MT.Rules.dealDamage(s, s.cards[src], 'A', tgt, n, false); MT.Rules.sba(s); return l0 - s.players[q].life; };
+  if (dmg({ pid: 'B' }, 3) !== 6) return 'Bob n’a pas perdu 6 PV pour 3 blessures';
+  if (dmg({ pid: 'A' }, 3) !== 3) return 'les blessures à Micka (non visé) sont doublées aussi';
+  dmg({ id: foe }, 2); // 2 blessures doublées = 4 : le Craw Wurm 6/4 de Bob meurt
+  if (H.zone(s, foe) !== 'graveyard') return 'la créature de Bob (4 d’endurance face à 2 blessures doublées) a survécu';
+  dmg({ id: mine }, 3); // non doublées : le Craw Wurm de Micka survit à 3 blessures
+  if (H.zone(s, mine) !== 'battlefield') return 'la créature de Micka est morte sur des blessures doublées à tort';
+  // « until your next turn » : l'effet traverse le tour de Bob et s'efface au début du tour suivant de Micka
+  s.turn.step = 'main2'; H.nextTurn(s);
+  if ((s.fgEmb || []).length !== 1) return 'la règle a disparu au tour de Bob';
+  if (dmg({ pid: 'B' }, 2) !== 4) return 'les blessures ne sont plus doublées au tour de Bob';
+  H.nextTurn(s);
+  if ((s.fgEmb || []).length) return 'la règle est encore active au tour suivant de Micka';
+  if (dmg({ pid: 'B' }, 2) !== 2) return 'les blessures sont encore doublées après expiration';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
