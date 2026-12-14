@@ -14610,5 +14610,34 @@ t("Demon of Fate's Design : un enchantement se lance en payant ses PV, une fois 
   return true;
 });
 
+// 796. Oblivion Sower : « When you cast this spell, target opponent exiles the top four cards of their library,
+// then you may put any number of land cards that player owns from exile onto the battlefield under your control » —
+// le filtre Forge « Land.TargetedPlayerOwn » n'était pas connu (déclencheur entier refusé) et le ChangeZone depuis
+// l'exil sans Defined/ValidTgts retombait sur une fouille de l'exil du LANCEUR. Deux sens : les terrains exilés
+// arrivent sous le contrôle de A, les cartes non-terrain restent en exil chez B.
+t('Oblivion Sower : les terrains exilés du joueur ciblé arrivent sous ton contrôle', () => {
+  const s = H.game(db);
+  // bibliothèque de B (dessus = index 0) : 2 terrains et 2 non-terrains
+  const land1 = H.add(s, 'B', k('Island'), 'library');
+  const non1 = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const land2 = H.add(s, 'B', k('Swamp'), 'library');
+  const non2 = H.add(s, 'B', k('Hill Giant'), 'library');
+  const rest = s.players.B.zones.library.filter((id) => ![land1, non1, land2, non2].includes(id));
+  s.players.B.zones.library = [land1, non1, land2, non2, ...rest];
+  const sow = H.add(s, 'A', k('Oblivion Sower'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: sow, free: true });
+  const trig = s.stack.find((x) => x.trig && (x.srcId === sow || x.cardId === sow));
+  if (!trig) return 'déclencheur « quand vous lancez » absent de la pile';
+  if (!(trig.targets || []).length) H.act(s, 'A', { type: 'setTargets', sid: trig.sid, targets: [{ pid: 'B' }] }, 'A');
+  H.resolve(s);
+  const bfA = bfCardsOf(s, 'A').filter((c) => c.ctrl === 'A');
+  if (!bfA.some((c) => c.id === land1) || !bfA.some((c) => c.id === land2)) {
+    return 'terrains sous le contrôle de A = ' + JSON.stringify(bfA.map((c) => s.db[c.key].name)) + ' | exil B = ' + JSON.stringify(s.players.B.zones.exile.map((id) => s.db[s.cards[id].key].name));
+  }
+  if (!s.players.B.zones.exile.includes(non1) || !s.players.B.zones.exile.includes(non2)) return 'les cartes non-terrain ont quitté l’exil';
+  if (s.players.B.zones.exile.includes(land1) || s.players.B.zones.exile.includes(land2)) return 'un terrain est resté en exil';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
