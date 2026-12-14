@@ -2311,3 +2311,4 @@ html:not(.touch) #handBar .tools { gap: 6px; }
    navigateur faire son zoom de page (`touch-action: pinch-zoom` héritée de .card) : la page s'agrandissait
    en même temps que le plateau et on ne pouvait plus revenir en arrière sur iPhone. */
 .bfin .card, .bf .card { touch-action: none; }
+
