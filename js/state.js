@@ -216,7 +216,7 @@
     if (from.zone === to.zone && from.pid === dest && to.zone !== 'library') return;
     // Une copie n'existe que sur le champ de bataille : en sortant, la carte reprend son identité (706.9c)
     if (from.zone === 'battlefield' && to.zone !== 'battlefield' && c.copyOf) { delete c.copyOf; delete c.cloneEot; delete c.copyKeepTxt; delete c.copyTypes; delete c.nonLeg; } // 706.9c : la copie n'existe que sur le champ (et l'aptitude gardée avec)
-    if (from.zone === 'battlefield' && to.zone !== 'battlefield' && c.etbTypes) delete c.etbTypes; // types gagnés à l'arrivée (Master Biomancer)
+    if (from.zone === 'battlefield' && to.zone !== 'battlefield' && (c.etbTypes || c.colAdd)) { delete c.etbTypes; delete c.colAdd; } // types/couleurs gagnés à l'arrivée (Master Biomancer, Liliana)
     // (le déclencheur accordé « jusqu'à la fin du tour », c.fgTrigEot, est retiré par finishCleanup — le supprimer ici
     //  effacerait la capacité « quand elle meurt » AVANT que l'événement de mort ne soit traité)
     // « Permanent cards in graveyards can't enter the battlefield » (Soulless Jailer)
@@ -552,9 +552,11 @@
       return;
     }
     if (a.type === 'undo') { requestUndo(s, pid); return; }
+    if (a.type === 'undoTurn') { requestUndoTurn(s, pid); return; }
     if (a.type === 'undoAnswer') { answerUndo(s, pid, !!a.yes); return; }
     const histOn = s.phase === 'game' && s.turn && s.turn.step !== 'mulligan' && !NOHIST.includes(a.type);
     const snap = histOn ? snapshot(s) : null; const seq0 = s.seq;
+    const t0 = s.turn ? { pid: s.turn.pid, n: s.turn.n } : null;   // tour AVANT l'action (entrée d'historique)
     s._man = !!(a.manual && s.phase === 'game'); s._manShown = false;
     try {
       if (s.phase === 'game' && MT.Rules && MT.Rules.action(s, pid, a, hostPid)) MT.Rules.after(s);
@@ -563,14 +565,14 @@
     if (histOn && s.seq !== seq0) {
       const first = s.log.find((l) => l.i > seq0 && l.pid === pid) || s.log.find((l) => l.i > seq0);
       const desc = first ? first.msg.replace(/§(\d+)/g, (_, n) => { const k = first.refs[+n]; return s.db[k] ? (s.db[k].nameFr || s.db[k].name) : 'une carte'; }) : a.type;
-      const h = hist(s); h.push({ id: ++histId, pid, snap, desc }); if (h.length > 40) h.shift();
+      const h = hist(s); h.push({ id: ++histId, pid, snap, desc, tour: t0 }); if (h.length > 40) h.shift();
       if (s.undoReq) { s.undoReq = null; }
     }
   }
 
   // ---------- Mode strict ----------
   const FREE = ['keep', 'handOrder', 'pass', 'pmode', 'autoOpp', 'skipTurn', 'cast', 'special', 'choose', 'tapMana', 'setTargets', 'unstack', 'activate', 'attack', 'confirmAttack', 'block', 'confirmBlock',
-    'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'sortHand', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoAnswer', 'restartAsk', 'restartAnswer', 'forceEnd', 'concede', 'start', 'toLobby', 'reprendre', 'setDeck', 'setLife', 'setMull', 'setStrict'];
+    'searchPick', 'endLook', 'chat', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'sortHand', 'tokenArt', 'revealHand', 'reveal', 'setArt', 'setArts', 'undo', 'undoTurn', 'undoAnswer', 'restartAsk', 'restartAnswer', 'forceEnd', 'concede', 'start', 'toLobby', 'reprendre', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   function strictOk(s, pid, a) {
     if (FREE.includes(a.type)) return true;
     if (a.type === 'mulligan') return !!(s.turn && s.turn.step === 'mulligan');
@@ -587,26 +589,50 @@
 
   // ---------- Annuler ----------
   const PCTR_FR = { xp: 'Marqueurs expérience', energy: 'Énergie', rad: 'Marqueurs rad', ticket: 'Tickets' };
-  const NOHIST = ['chat', 'handOrder', 'pmode', 'autoOpp', 'undo', 'undoAnswer', 'restartAsk', 'restartAnswer', 'toLobby', 'setArt', 'setArts', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'keep', 'mulligan', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
+  const NOHIST = ['chat', 'handOrder', 'pmode', 'autoOpp', 'undo', 'undoTurn', 'undoAnswer', 'restartAsk', 'restartAnswer', 'toLobby', 'setArt', 'setArts', 'roll', 'coin', 'dieRoll', 'chooseFirst', 'arrange', 'tokenArt', 'keep', 'mulligan', 'start', 'toLobby', 'setDeck', 'setLife', 'setMull', 'setStrict'];
   const HIST = new WeakMap(); let histId = 0;
   const hist = (s) => { let h = HIST.get(s); if (!h) { h = []; HIST.set(s, h); } return h; };
   function snapshot(s) { const o = {}; for (const k in s) if (k !== 'db' && k !== 'log' && k !== 'seq' && k !== '_man' && k !== 'undoReq' && k !== 'restartReq') o[k] = s[k]; return JSON.stringify(o); }
+  // Entrées d'historique faites pendant le tour en cours (tour AVANT l'action = tour courant) :
+  // renvoie { idx, n } où idx est la première entrée du tour (son instantané = état juste après
+  // le dégagement / la pioche automatiques, avant toute action du joueur), ou null si aucune.
+  function tourHist(s) {
+    const h = hist(s); const t = s.turn; if (!t) return null;
+    let i = h.length - 1; let first = -1;
+    while (i >= 0 && h[i].tour && h[i].tour.pid === t.pid && h[i].tour.n === t.n) { first = i; i--; }
+    return first >= 0 ? { idx: first, n: h.length - first } : null;
+  }
+  function needUndo(s, pid) { return s.order.filter((q) => q !== pid && s.players[q].deck && !s.players[q].lost && s.players[q].online); }
   function requestUndo(s, pid) {
     const h = hist(s); const last = h[h.length - 1];
     if (!last) { s.lastWarn = { pid, msg: 'Rien à annuler.', t: Date.now() }; return; }
     if (last.pid !== pid) { s.lastWarn = { pid, msg: `La dernière action est celle de ${pn(s, last.pid)} (« ${last.desc} ») : seul ce joueur peut l’annuler.`, t: Date.now() }; return; }
-    const need = s.order.filter((q) => q !== pid && s.players[q].deck && !s.players[q].lost && s.players[q].online);
+    const need = needUndo(s, pid);
     if (!need.length) { doUndo(s, last); return; }
     s.undoReq = { by: pid, id: last.id, desc: last.desc, need, ok: [] };
     log(s, pid, `↶ ${pn(s, pid)} demande d’annuler : « ${last.desc} »`, [], 'sys');
   }
+  // Rejouer le tour depuis le début : on remonte toutes les actions faites pendant le tour en cours
+  // (l'état restauré est celui d'après le dégagement et la pioche automatiques).
+  function requestUndoTurn(s, pid) {
+    const h = hist(s); const tr = tourHist(s);
+    if (!tr) { s.lastWarn = { pid, msg: 'Rien à annuler sur ce tour.', t: Date.now() }; return; }
+    const need = needUndo(s, pid);
+    const lib = `${tr.n} action${tr.n > 1 ? 's' : ''} du tour`;
+    if (!need.length) { applyUndo(s, tr.idx, `↶ Tour annulé jusqu’au début : ${lib} annulée${tr.n > 1 ? 's' : ''}`, pid); return; }
+    s.undoReq = { by: pid, id: h[tr.idx].id, desc: `tout le tour (${tr.n} action${tr.n > 1 ? 's' : ''})`, need, ok: [], cnt: tr.n };
+    log(s, pid, `↶ ${pn(s, pid)} demande à rejouer son tour depuis le début (${lib})`, [], 'sys');
+  }
   function answerUndo(s, pid, yes) {
     const r = s.undoReq; if (!r || !r.need.includes(pid) || r.ok.includes(pid)) return;
-    const h = hist(s); const last = h[h.length - 1];
-    if (!last || last.id !== r.id) { s.undoReq = null; return; }
+    const h = hist(s); const idx = h.findIndex((x) => x.id === r.id);
+    if (idx < 0 || (r.cnt && h.length - idx !== r.cnt)) { s.undoReq = null; return; }
     if (!yes) { s.undoReq = null; log(s, pid, `${pn(s, pid)} refuse l’annulation.`, [], 'sys'); return; }
     r.ok.push(pid);
-    if (r.need.every((q) => r.ok.includes(q))) doUndo(s, last);
+    if (r.need.every((q) => r.ok.includes(q))) {
+      if (r.cnt) { const n = r.cnt; applyUndo(s, idx, `↶ Tour annulé jusqu’au début : ${n} action${n > 1 ? 's' : ''} du tour annulée${n > 1 ? 's' : ''}`, r.by); }
+      else doUndo(s, h[h.length - 1]);
+    }
   }
   // Proposer de rejouer : les autres joueurs doivent accepter (l'un refuse → on annule)
   function askRestart(s, pid) {
@@ -622,15 +648,22 @@
     r.ok.push(pid);
     if (r.need.every((q) => r.ok.includes(q))) { s.restartReq = null; startGame(s); }
   }
-  function doUndo(s, last) {
-    const h = hist(s); h.pop();
-    const snap = JSON.parse(last.snap);
+  // Restaure l'état enregistré dans l'entrée h[idx] (état AVANT cette action) en retirant cette
+  // entrée et toutes celles qui la suivent.
+  function applyUndo(s, idx, msg, logPid) {
+    const h = hist(s); const first = h[idx]; if (!first) return;
+    h.splice(idx);
+    const snap = JSON.parse(first.snap);
     const keep = {}; for (const pid of s.order) keep[pid] = { online: s.players[pid].online, arts: s.players[pid].arts, name: s.players[pid].name };
     for (const k of Object.keys(s)) if (k !== 'db' && k !== 'log' && k !== 'seq') delete s[k];
     Object.assign(s, snap);
     for (const pid in keep) if (s.players[pid]) Object.assign(s.players[pid], keep[pid]);
     s.undoReq = null;
-    log(s, last.pid, `↶ Action annulée : « ${last.desc} »`, [], 'sys');
+    log(s, logPid == null ? first.pid : logPid, msg, [], 'sys');
+  }
+  function doUndo(s, last) {
+    const h = hist(s); const idx = h.indexOf(last); if (idx < 0) return;
+    applyUndo(s, idx, `↶ Action annulée : « ${last.desc} »`, last.pid);
   }
 
   function applyBasic(s, pid, a, hostPid) {
@@ -867,7 +900,7 @@
   }
   function viewFor(s, viewer) {
     const v = { phase: s.phase, mode: modeOf(s), startLife: s.phase === 'game' ? s.startLife : effLife(s), lifeAuto: s.lifeAuto !== false, cmdMode: cmdMode(s), roll: s.roll || null, firstNoDraw: !!s.firstNoDraw, mullFree: s.mullFree || 'first', monarch: s.monarch || null, initiative: s.initiative || null, order: s.order, turn: s.turn, log: s.log, seq: s.seq, dbRev: s.dbRev, players: {}, cards: {}, me: viewer,
-      stack: s.stack || [], prio: s.prio, combat: s.combat, keep: s.keep || [], winner: s.winner, choices: s.choices || [], lastWarn: s.lastWarn, strict: s.strict !== false, undoReq: s.undoReq || null, restartReq: s.restartReq || null, auSalon: !!s.auSalon, spectators: Object.values(s.spectators || {}) };
+      stack: s.stack || [], prio: s.prio, combat: s.combat, keep: s.keep || [], winner: s.winner, choices: s.choices || [], lastWarn: s.lastWarn, strict: s.strict !== false, undoReq: s.undoReq || null, restartReq: s.restartReq || null, auSalon: !!s.auSalon, spectators: Object.values(s.spectators || {}), undoN: ((tourHist(s) || {}).n) || 0 };
     for (const it of v.stack) if (it.cardId && s.cards[it.cardId]) v.cards[it.cardId] = s.cards[it.cardId];
     // emblèmes et effets Forge en cours (pseudo-cartes sans zone, publiques)
     v.fgEmb = (s.fgEmb || []).filter((id) => s.cards[id]); for (const id of v.fgEmb) v.cards[id] = s.cards[id];

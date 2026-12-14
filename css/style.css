@@ -2357,3 +2357,11 @@ html.txt-grand #tips li { font-size: 15px; }
 html.txt-grand .sinfo { font-size: 14px; }
 html.txt-grand .stext { font-size: 13px; }
 html.txt-grand #modal .mb, html.txt-grand #modal .tgre { font-size: 15px; }
+
+/* Recherche : compteur de cartes affichées + « Réinitialiser » (bibliothèque, cimetière, exil…),
+   récapitulatif du mana manquant dans la fenêtre de paiement, « Révélée par » */
+#modal .lib-bar .tgn { font-size: 12px; white-space: nowrap; }
+#modal .paymiss { flex: none; font-size: 13px; margin: 8px 0 0; }
+#modal .paymiss.warn { color: #f2a65a; }
+#modal .paymiss.ok { color: var(--accent); }
+#modal .revby { margin: 0 0 10px; font-size: 13px; color: var(--muted); text-align: center; }
