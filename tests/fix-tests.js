@@ -15267,5 +15267,25 @@ t('Farmer Cotton : X jetons Halfelin ET X jetons Nourriture', () => {
   return true;
 });
 
+// 821. Overlord of the Hauntwoods : le jeton « Everywhere » arrive engagé, terrain de tous les types de base.
+// Le nœud Token portait LockTokenScript$ True, paramètre Forge inconnu : la ligne entière était refusée.
+t('Overlord of the Hauntwoods : jeton « Everywhere » engagé, cinq types de base, cinq couleurs', () => {
+  const s = H.game(db);
+  const ov = H.add(s, 'A', k('Overlord of the Hauntwoods'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: ov, free: true });
+  H.resolve(s);
+  if (H.zone(s, ov) !== 'battlefield') return 'Overlord n’est pas arrivé en jeu (' + H.zone(s, ov) + ')';
+  const toks = Object.keys(s.cards).map((id) => s.cards[id]).filter((c) => c.token && H.zone(s, c.id) === 'battlefield');
+  if (toks.length !== 1) return 'jetons créés = ' + toks.length + ' (attendu 1)';
+  const t0 = toks[0], d0 = s.db[t0.key] || {};
+  if (!/^Token Land/.test(String(d0.type))) return 'type du jeton : ' + d0.type;
+  if (!['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].every((x) => new RegExp('\\b' + x + '\\b').test(String(d0.type)))) return 'types de base manquants : ' + d0.type;
+  if (!t0.tapped) return 'le jeton n’arrive pas engagé';
+  if (t0.ctrl !== 'A') return 'jeton contrôlé par ' + t0.ctrl;
+  const cols = new Set([].concat(...(MT.Rules.manaUnits(s, t0) || [])));
+  if (!['W', 'U', 'B', 'R', 'G'].every((x) => cols.has(x))) return 'couleurs produites : ' + [...cols].join(',');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
