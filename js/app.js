@@ -1131,16 +1131,20 @@
   };
   { const rr = $('#roomsRefresh'); if (rr) rr.onclick = () => refreshRooms(); }
   // Bloc « Statistiques des joueurs » du salon
+  // Les statistiques communes vivent sur le serveur. On efface une seule fois les anciennes
+  // statistiques locales de base (jeu d'essai fictif, parties solo d'avant) qui différaient
+  // d'un ordinateur à l'autre.
+  if (!LS.get('mt.statsBaseCleared', false)) {
+    LS.set('mt.hist', []); LS.set('mt.pstats', {}); LS.set('mt.stats', {}); LS.set('mt.statLast', '');
+    LS.set('mt.statsBaseCleared', true);
+  }
   if ($('#statsBox')) {
     $('#statsBox').addEventListener('click', (e) => {
       const b = e.target.closest('[data-sttab]');
       if (b) { statsWin = b.dataset.sttab; LS.set('mt.statsWin', statsWin); statsTab(); return; }
-      if (e.target.closest('#statsDemoClear')) {
-        LS.set('mt.hist', (LS.get('mt.hist', []) || []).filter((x) => !x.demo)); statsTab(); toast('Exemple retiré : seules tes vraies parties restent.');
-      }
     });
     // après la fin de l'initialisation : les constantes des stats sont déclarées plus bas
-    setTimeout(() => { try { seedDemoStats(); statsTab(); } catch (e) { /* avant init */ } }, 0);
+    setTimeout(() => { try { statsTab(); } catch (e) { /* avant init */ } }, 0);
   }
   // Statistiques partagees du serveur (VPS) : le bloc se recharge quand elles arrivent ; sans /api, rien ne change
   if (MT.StatsSrv) MT.StatsSrv.load().then(() => { try { statsTab(); } catch (e) { /* avant init */ } }).catch(() => {});
@@ -1205,6 +1209,9 @@
     // carte qui fait perdre). Sans vainqueur — table quittée, tout le monde éliminé en même temps — il
     // n'y a pas de partie à enregistrer.
     if (!V.winner) return;
+    // Les parties solos (sièges J2/J3 joués sur le même appareil) ne comptent jamais dans les stats.
+    const solo = (V.order || []).some((q) => V.players[q] && V.players[q].local) || !!(net && net.localPids && net.localPids().length > 1);
+    if (solo) return;
     const key = (net && net.code) + ':' + (V.log[0] ? V.log[0].t || V.log[0].i : '') + ':' + V.turn.n;
     if (statKey === key || LS.get('mt.statLast', '') === key) return;
     statKey = key; LS.set('mt.statLast', key);
@@ -1237,34 +1244,18 @@
       hist.push(entree);
       LS.set('mt.hist', hist.slice(-4000));
       // Meme entree sur le serveur (cle = celle qui empeche deja de compter deux fois la meme partie)
-      try { if (MT.StatsSrv) MT.StatsSrv.push(Object.assign({ key, code: net && net.code }, entree)); } catch (e2) { /* jamais bloquant */ }
+      try {
+        if (MT.StatsSrv) MT.StatsSrv.push(Object.assign({ key, code: net && net.code }, entree))
+          .then((r) => (r && r.ok ? MT.StatsSrv.load() : null))
+          .then(() => { try { statsTab(); } catch (e3) { /* avant init */ } })
+          .catch(() => {});
+      } catch (e2) { /* jamais bloquant */ }
     } catch (e) { /* jamais bloquant */ }
   }
 
   // ---- Statistiques par période (bloc du salon) ----
   let statsWin = LS.get('mt.statsWin', 'w') || 'w';
   const STATS_WIN = { w: 7 * 864e5, m: 31 * 864e5, y: 730 * 864e5 };
-  const DEMO_NAMES = ['Micka', 'Coco', 'Léa', 'Tom'];
-  // Quatre joueurs fictifs pour voir le rendu tant que l'historique est vide (marqués « exemple »)
-  function seedDemoStats() {
-    if (LS.get('mt.hist', null) !== null) return;
-    const now = Date.now(); const out = [];
-    // Réparti sur les trois périodes pour que chaque onglet ait de quoi s'afficher
-    const days = [];
-    for (let i = 0; i < 9; i++) days.push(Math.random() * 6.5);
-    for (let i = 0; i < 22; i++) days.push(7 + Math.random() * 23);
-    for (let i = 0; i < 48; i++) days.push(31 + Math.random() * 690);
-    for (const dd of days) {
-      const t = now - Math.floor(dd * 864e5);
-      const nb = Math.random() < 0.45 ? 2 : 4;
-      const p = DEMO_NAMES.slice().sort(() => Math.random() - 0.5).slice(0, nb);
-      const w = Math.random() < 0.1 ? null : p[Math.floor(Math.random() * p.length)];
-      const demoDecks = ['Ayula, Queen Among Bears', 'Captain América', 'Jin Sakai', 'Lathril, Blade of the Elves', 'Solo Leveling : Sefris', 'Tinybones - Discard'];
-      const dUsed = {}; for (const nm of p) dUsed[nm] = demoDecks[Math.floor(Math.random() * demoDecks.length)];
-      out.push({ t, p, w, d: dUsed, demo: true });
-    }
-    LS.set('mt.hist', out.sort((x, y) => x.t - y.t));
-  }
   // Infobulle des statistiques : détail par deck et par adversaire
   const statsTipEl = document.createElement('div'); statsTipEl.id = 'statsTip'; statsTipEl.hidden = true; document.body.appendChild(statsTipEl);
   function statsTipHtml(name) {
@@ -1322,12 +1313,17 @@
   // Pseudos saisis librement : « julien » et « Julien » sont le même joueur.
   // On regroupe sur une clé insensible à la casse et aux espaces, et on affiche la variante la plus fréquente.
   const nomCle = (n) => String(n == null ? '' : n).trim().replace(/\s+/g, ' ').toLowerCase();
+  // Sièges du mode solo reconnaissables à leur nom automatique : « Joueur 2 », « J3 », « Micka (2) »…
+  const nomSeatSolo = (n) => { const s = String(n == null ? '' : n).trim(); return /^(?:joueur|j)\s*\d+$/i.test(s) || /\s*\(\d+\)$/.test(s); };
+  const partieSoloHist = (h) => !!(h && Array.isArray(h.p) && h.p.some(nomSeatSolo));
   function statsRows(winKey) {
     const since = Date.now() - (STATS_WIN[winKey] || STATS_WIN.w);
-    // Historique fusionne : ce navigateur + ce que le serveur connait (les deux origines ne se recoupent pas)
-    const brutes = LS.get('mt.hist', []) || [];
-    const hist = ((MT.StatsSrv && MT.StatsSrv.etat() !== 'absent') ? MT.StatsSrv.fusion(brutes) : brutes)
-      .filter((h) => (h.t || 0) >= since);
+    // Statistiques communes : dès que le serveur répond, il est la seule source (mêmes chiffres
+    // sur tous les ordinateurs). Sans serveur (GitHub Pages, hors ligne), on retombe sur l'historique local.
+    const srvOk = !!(MT.StatsSrv && MT.StatsSrv.etat() === 'ok');
+    const brutes = (LS.get('mt.hist', []) || []).filter((h) => h && !h.demo && !h.solo && !partieSoloHist(h));
+    const hist = (srvOk ? MT.StatsSrv.hist() : brutes)
+      .filter((h) => h && !h.demo && !h.solo && !partieSoloHist(h) && (h.t || 0) >= since);
     const variantes = new Map();
     const voir = (n) => { const k = nomCle(n); let m = variantes.get(k); if (!m) variantes.set(k, (m = new Map())); m.set(String(n), (m.get(String(n)) || 0) + 1); return k; };
     // Orthographe la plus lisible : majuscule d'abord, puis la plus fréquente, puis l'ordre alphabétique
@@ -1335,9 +1331,8 @@
     const cap = (v) => String(v).replace(/^([a-zà-öø-ÿ])/, (c) => c.toUpperCase());
     const libelle = (k) => { const m = variantes.get(k); if (!m) return cap(k);
       return cap([...m.entries()].sort((a, b) => ((/^[A-ZÀ-Ý]/.test(b[0]) ? 1 : 0) - (/^[A-ZÀ-Ý]/.test(a[0]) ? 1 : 0)) || (b[1] - a[1]) || a[0].localeCompare(b[0]))[0][0]); };
-    const tab = {}; let demo = false;
+    const tab = {};
     for (const h of hist) {
-      if (h.demo) demo = true;
       const w = h.w == null ? null : nomCle(h.w);
       for (const n of (h.p || [])) {
         const k = voir(n);
@@ -1376,17 +1371,16 @@
     statsDetail = det;
     const rows = Object.keys(tab).map((k) => { const r = tab[k]; const dec = Math.max(0, r.g - r.d); return { n: libelle(k), k, r, pct: dec ? Math.round(100 * r.w / dec) : 0 }; })
       .sort((x, y) => (y.pct - x.pct) || (y.r.g - x.r.g) || x.n.localeCompare(y.n));
-    return { rows, n: hist.length, demo };
+    return { rows, n: hist.length };
   }
   function renderStats() {
     const box = $('#statsList'); if (!box) return;
-    const { rows, n, demo } = statsRows(statsWin);
+    const { rows, n } = statsRows(statsWin);
     box.innerHTML = rows.length
       ? rows.map(({ n: name, k, r, pct }) => `<li data-p="${esc(k)}"><span class="grow"><b${(() => { const c = nameColor(name); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(name)}</b> <span class="muted"><span class="sw">${r.w} Victoire${r.w > 1 ? 's' : ''}</span> · <span class="sl">${r.l} Défaite${r.l > 1 ? 's' : ''}</span> · <span class="sd">${r.d} Nulle${r.d > 1 ? 's' : ''}</span></span></span>
           <span class="pbar" title="${r.w} victoire(s) sur ${r.g - r.d} partie(s) décisive(s)"><i style="width:${pct}%"></i></span>
           <b class="pct">${pct}%</b></li>`).join('')
-      : `<li class="muted">Aucune partie sur cette période${demo ? '' : ' : joue une partie, elle apparaîtra ici'}.</li>`;
-    const dk = $('#statsDemo'); if (dk) dk.hidden = !demo;
+      : `<li class="muted">Aucune partie sur cette période : joue une partie, elle apparaîtra ici.</li>`;
   }
   function statsTab() {
     const box = $('#statsBox'); if (!box) return;
@@ -1399,7 +1393,7 @@
       const r = ps[n]; const dec = Math.max(0, r.g - r.d);
       return { n, r, pct: dec ? Math.round(100 * r.w / dec) : 0 };
     }).sort((x, y) => (y.pct - x.pct) || (y.r.g - x.r.g) || x.n.localeCompare(y.n));
-    if (!rows.length) return `<div class="mb"><p class="muted" style="margin:0">Aucune partie terminée sur cet appareil pour l’instant.<br>Les statistiques se remplissent à la fin de chaque partie (elles restent dans ce navigateur).</p></div>`;
+    if (!rows.length) return `<div class="mb"><p class="muted" style="margin:0">Aucune partie terminée pour l’instant.<br>Les statistiques des parties multijoueur sont enregistrées sur le serveur et partagées entre tes ordinateurs.</p></div>`;
     return `<div class="mb"><table class="ptab"><thead><tr><th>Joueur</th><th>Parties</th><th>V</th><th>D</th><th>%</th><th>Détail</th></tr></thead><tbody>` +
       rows.map(({ n, r, pct }) => {
         const vs = Object.keys(r.vs || {}).sort().map((o) => { const h = r.vs[o]; return `<span class="vs"><b>${esc(o)}</b> ${h.w}-${h.l}${h.d ? '-' + h.d : ''}</span>`; }).join(' ');
