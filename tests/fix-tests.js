@@ -15287,5 +15287,53 @@ t('Overlord of the Hauntwoods : jeton « Everywhere » engagé, cinq types de ba
   return true;
 });
 
+// 822. Mirror March : « flip a coin until you lose a flip » — chaque gain = un jeton copie de la créature
+// arrivée, avec célérité, exilé à la fin du tour (FlipCoin | FlipUntilYouLose$ True, WinSubAbility$ CopyPermanent
+// avec NumCopies$ Wins : le paramètre Forge manquait et le compteur de gains n'existait pas).
+t('Mirror March : 2 gains de pièce = 2 jetons copie avec célérité, exilés en fin de tour', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Mirror March'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const rnd = Math.random; let n = 0;
+  Math.random = () => (n++ < 2 ? 0.1 : 0.9); // deux gains, puis la perte qui arrête la série
+  try { H.act(s, 'A', { type: 'cast', id: bears, free: true }); H.resolve(s); } finally { Math.random = rnd; }
+  if (H.zone(s, bears) !== 'battlefield') return 'Grizzly Bears n’est pas arrivé en jeu (' + H.zone(s, bears) + ')';
+  const toks = Object.keys(s.cards).map((id) => s.cards[id]).filter((c) => c.token && H.zone(s, c.id) === 'battlefield' && c.ctrl === 'A');
+  if (toks.length !== 2) return 'jetons créés = ' + toks.length + ' (attendu 2)';
+  if (!toks.every((c) => MT.Rules.pt(s, c).p === 2 && MT.Rules.pt(s, c).t === 2)) return 'les copies ne sont pas des 2/2 : ' + toks.map((c) => JSON.stringify(MT.Rules.pt(s, c))).join(' ');
+  if (!toks.every((c) => MT.Rules.kwOf(s, c).haste)) return 'les copies n’ont pas la célérité';
+  if (!toks.every((c) => c.eotExile)) return 'les copies ne sont pas exilées à la fin du tour';
+  return true;
+});
+
+// 823. Zndrsplt : « Whenever a player wins a coin flip, draw a card » (T:Mode$ FlippedCoin | ValidResult$ Win)
+// réagit aux gains de la série « flip a coin until you lose a flip » du début de combat.
+t('Zndrsplt, Eye of Wisdom : deux gains de pièce = deux pioches', () => {
+  const s = H.game(db);
+  const zd = H.add(s, 'A', k('Zndrsplt, Eye of Wisdom // Zndrsplt, Eye of Wisdom'), 'battlefield');
+  H.add(s, 'A', k('Hill Giant'), 'library'); H.add(s, 'A', k('Hill Giant'), 'library'); H.add(s, 'A', k('Hill Giant'), 'library');
+  const hand0 = s.players.A.zones.hand.length;
+  const rnd = Math.random; let n = 0;
+  Math.random = () => (n++ < 2 ? 0.1 : 0.9);
+  try { MT.Rules.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' }); H.resolve(s); } finally { Math.random = rnd; }
+  const hand1 = s.players.A.zones.hand.length;
+  if (hand1 - hand0 !== 2) return 'cartes piochées = ' + (hand1 - hand0) + ' (attendu 2)';
+  if (H.zone(s, zd) !== 'battlefield') return 'Zndrsplt n’est plus en jeu';
+  return true;
+});
+
+// 824. Okaun : « Whenever a player wins a coin flip, double NICKNAME's power and toughness until end of turn »
+// (Pump | NumAtt$ Double) — deux gains doublent donc deux fois : 3/3 → 12/12.
+t('Okaun, Eye of Chaos : deux gains de pièce doublent deux fois (3/3 → 12/12)', () => {
+  const s = H.game(db);
+  const ok = H.add(s, 'A', k('Okaun, Eye of Chaos'), 'battlefield');
+  const rnd = Math.random; let n = 0;
+  Math.random = () => (n++ < 2 ? 0.1 : 0.9);
+  try { MT.Rules.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' }); H.resolve(s); } finally { Math.random = rnd; }
+  const pt0 = MT.Rules.pt(s, s.cards[ok]);
+  if (pt0.p !== 12 || pt0.t !== 12) return 'Okaun = ' + pt0.p + '/' + pt0.t + ' (attendu 12/12)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
