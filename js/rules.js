@@ -2263,11 +2263,32 @@
     }
     // Emblèmes à statique continue (fgCont), et emblèmes porteurs d'une phrase (grantTxt relu par info)
     if (!FX_IN) for (const id of s.fgEmb || []) { const e = s.cards[id]; if (!e) continue;
-      for (const st of info(s.db, e).statics) { // « +2/+2 pour chaque donjon terminé de nom différent » (Ellywick)
+      const allSt = info(s.db, e).statics;
+      for (const st of allSt) { // « +2/+2 pour chaque donjon terminé de nom différent » (Ellywick)
         if (!st.perDung || !cre || e.ctrl !== c.ctrl) continue;
         const nd = Object.keys((s.players[c.ctrl] || {}).doneKeys || {}).length;
         r.p += st.perDung * nd; r.t += (st.perDungT || st.perDung) * nd;
         for (const k of st.kw || []) r.kw[k] = true;
+      }
+      // « You get an emblem with "Creatures you control get +2/+2 and have flying." » (Elspeth) : la phrase
+      // citée est analysée par parseStatics (scope you/opp/all). On n'applique QUE les statiques issues de
+      // grantTxt (pas celles de la carte source) et jamais en plus d'un fgCont (déjà traité ci-dessous).
+      if (cre && e.grantTxt && e.grantTxt.length && !(e.fgCont && e.fgCont.length)) {
+        const baseN = info(s.db, Object.assign({}, e, { grantTxt: null })).statics.length;
+        for (const st of allSt.slice(baseN)) {
+          if (st.scope !== 'you' && st.scope !== 'opp' && st.scope !== 'all') continue;
+          let ok = st.scope === 'you' ? e.ctrl === c.ctrl : st.scope === 'opp' ? e.ctrl !== c.ctrl : true;
+          if (ok && st.sub) { const ty = info(s.db, c).type || '';
+            ok = /^non-/.test(st.sub) ? !new RegExp('\\b' + st.sub.slice(4) + '\\b', 'i').test(ty) : new RegExp('\\b' + st.sub + '\\b', 'i').test(ty); }
+          if (ok && st.withKw) ok = !!(info(s.db, c).kw[st.withKw] || (c.kwTemp || {})[st.withKw]);
+          if (ok && st.noAb) ok = hasNoAbilities(s, c);
+          if (ok && st.faceDownOnly) ok = !!c.faceDown;
+          if (!ok) continue;
+          if (st.setP != null) { r.setP = st.setP; r.setT = st.setT; }
+          if (st.perOwnCtr) { const n = (c.counters || {})[st.perOwnCtr] || 0; r.p += st.p * n; r.t += st.t * n; for (const k of st.kw || []) r.kw[k] = true; continue; }
+          if (st.perAtt) { const n = bfCards(s).filter((o2) => o2.attachedTo === c.id).length; r.p += st.p * n; r.t += st.t * n; for (const k of st.kw || []) r.kw[k] = true; continue; }
+          r.p += st.p || 0; r.t += st.t || 0; for (const k of st.kw || []) r.kw[k] = true; for (const k of st.lose || []) r.kw[k] = false;
+        }
       }
       for (const st of (e && e.fgCont) || []) {
       FX_IN++; let ok; try { ok = fgValid(s, e, st.Affected, { card: c }); } finally { FX_IN--; } if (!ok) continue;

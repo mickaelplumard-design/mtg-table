@@ -344,6 +344,36 @@ test('scripts Forge servis en local', async () => {
   assert.equal((await fetch(U + '/api/forge')).status, 400);
 });
 
+test('illustrations personnelles : chaque joueur a les siennes et personne ne peut modifier celles d’un autre', async () => {
+  // Sans identité, aucune lecture et aucun enregistrement
+  assert.deepEqual((await (await fetch(U + '/api/arts')).json()).arts, {});
+  const sansCookie = await fetch(U + '/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'carte-A', img: 'https://cards.scryfall.io/normal/front/a/a.jpg' }) });
+  assert.equal(sansCookie.status, 401);
+  const a = await ident('ArtsA'), b = await ident('ArtsB');
+  const artA = 'https://cards.scryfall.io/normal/front/a/a.jpg';
+  const artB = 'https://cards.scryfall.io/normal/front/b/b.jpg';
+  const postArt = (cookie, key, img) => fetch(U + '/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ key, img }) });
+  assert.equal((await postArt(a, 'carte-A', artA)).status, 200);
+  assert.equal((await postArt(b, 'carte-A', artB)).status, 200);
+  // Chacun ne voit que son propre choix sur la même carte
+  const artsA = (await (await fetch(U + '/api/arts', { headers: { cookie: a } })).json()).arts;
+  const artsB = (await (await fetch(U + '/api/arts', { headers: { cookie: b } })).json()).arts;
+  assert.equal(artsA['carte-A'].img, artA);
+  assert.equal(artsB['carte-A'].img, artB);
+  // Même pseudo sur un autre appareil (nouveau cookie) : retrouve les mêmes illustrations
+  const r2 = await fetch(U + '/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'ArtsA', color: '#654321' }) });
+  const a2 = (r2.headers.get('set-cookie') || '').split(';')[0];
+  assert.equal((await (await fetch(U + '/api/arts', { headers: { cookie: a2 } })).json()).arts['carte-A'].img, artA);
+  // B efface son choix : celui de A reste intact
+  assert.equal((await postArt(b, 'carte-A', '')).status, 200);
+  assert.equal(Object.keys((await (await fetch(U + '/api/arts', { headers: { cookie: b } })).json()).arts).length, 0);
+  assert.equal((await (await fetch(U + '/api/arts', { headers: { cookie: a } })).json()).arts['carte-A'].img, artA);
+  // La déconnexion efface le cookie : l’ancien identifiant ne relit plus rien, l’autre appareil de A garde ses illustrations
+  assert.equal((await fetch(U + '/api/session', { method: 'DELETE', headers: { cookie: a } })).status, 200);
+  assert.deepEqual((await (await fetch(U + '/api/arts', { headers: { cookie: a } })).json()).arts, {});
+  assert.equal((await (await fetch(U + '/api/arts', { headers: { cookie: a2 } })).json()).arts['carte-A'].img, artA);
+});
+
 test('quitter efface le cookie et oublie l’identité', async () => {
   const r1 = await send('/api/session', { name: 'Sonde', color: '#123456' });
   const c = (r1.headers.get('set-cookie') || '').split(';')[0];
