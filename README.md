@@ -18,13 +18,20 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 490 cartes automatisées sur 34 480** (85,5 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 491 cartes automatisées sur 34 480** (85,5 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 335 cartes automatisées sur 11 368** soit **90,9 %**, et **97,8 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 026 cartes bloquées, 7 sans fiche.
+  **10 336 cartes automatisées sur 11 368** soit **90,9 %**, et **97,8 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 025 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Zenith Chronicler** (5 decks) : « à chaque fois qu'un joueur lance son premier sort multicolore à chaque tour,
+  chaque autre joueur pioche une carte. » Deux manques : le filtre Forge `Defined$ NonTriggeredCardController`
+  (« tous les joueurs sauf le lanceur du sort déclencheur ») était refusé, et `ActivatorThisTurnCast$ EQ1` comptait
+  tous les sorts du tour au lieu des seuls sorts qui répondent à `ValidCard` (un sort monocolore lancé avant ne
+  consomme donc plus le « premier multicolore »). Testé : monocolore puis multicolore → les deux autres joueurs
+  piochent, le lanceur non ; deuxième multicolore du même tour → rien ; multicolore lancé par un adversaire → les
+  autres piochent. 1 carte de plus aux decks, 5 cartes au corpus, 0 perte.
 - **Master Biomancer** (8 decks) : « chaque autre créature que vous contrôlez arrive avec un nombre de marqueurs
   +1/+1 supplémentaires égal à la force de cette créature, et est un mutant en plus de ses autres types. » Le motif
   existant (Arwen) exigeait la fin de phrase et ignorait la clause de type : la ligne sortait « à faire à la main ».
