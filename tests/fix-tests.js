@@ -15787,5 +15787,29 @@ t('Rashmi, Eternities Crafter : refus de la lancer — la carte révélée va da
   return true;
 });
 
+// Nalfeshnee : « Whenever you cast a spell from exile, copy it. You may choose new targets for the copy. If it's
+// a permanent spell, the copy gains haste and "At the beginning of the end step, sacrifice this permanent." »
+// (CopySpellAbility | RememberNewCard$ True → Animate | Defined$ Remembered | Keywords$ Haste | Triggers$ EOTSac).
+// Le paramètre RememberNewCard était refusé, donc le déclencheur n'était pas reconnu et rien n'était copié.
+t('Nalfeshnee : sort de créature lancé depuis l’exil copié en jeton avec célérité, sacrifié à la fin du tour', () => {
+  const s = H.game(db);
+  const nalf = H.add(s, 'A', k('Nalfeshnee'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'exile');
+  H.act(s, 'A', { type: 'cast', id: bear, free: true, force: true });
+  H.resolve(s, 40);
+  const tok = bfCardsOf(s, 'A').find((c) => c.token && /^tok:copy:/.test(String(c.key)));
+  if (!tok) return 'aucun jeton copie : ' + JSON.stringify(bfCardsOf(s, 'A').map((c) => c.key));
+  const tid = tok.id;
+  if (!(MT.Rules.kwOf(s, tok) || {}).haste) return 'le jeton n’a pas la célérité';
+  s.turn = { pid: 'A', n: s.turn.n, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+  H.resolve(s, 40);
+  const sac = s.log.some((e) => /sacrifie/.test(e.msg) && (e.refs || []).includes(tok.key));
+  if (!sac) return 'le jeton n’a pas été sacrifié à la fin du tour (champ : ' + JSON.stringify(bfCardsOf(s, 'A').map((c) => c.key)) + ')';
+  if (s.players.A.zones.battlefield.some((id) => id === tid)) return 'le jeton est resté sur le champ de bataille à la fin du tour';
+  if (H.zone(s, nalf) !== 'battlefield') return 'Nalfeshnee a été sacrifié à tort (la cible de l’Animate doit être le seul jeton)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

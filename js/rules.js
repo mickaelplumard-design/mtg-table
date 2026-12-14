@@ -4535,7 +4535,22 @@
       if (it.targets.length && !it.targets.some((t) => targetOk(s, t))) { L(s, it.ctrl, `La copie de §0 n'a plus de cible valide.`, [it.key]); return; }
       // Copie du sort d'une carte « prepared » : le texte à résoudre est celui de la face arrière (it.text), pas la fiche entière
       const prepTxt = it.from === 'prep' && it.text ? it.text : null;
-      if (!prepTxt && /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type)) { L(s, it.ctrl, `La copie de §0 se résout et devient un jeton.`, [it.key], 'resolve'); copyToken(s, it.ctrl, c, 1, it.nonLegendary ? "it isn't legendary" : ''); return; }
+      if (!prepTxt && /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type)) {
+        L(s, it.ctrl, `La copie de §0 se résout et devient un jeton.`, [it.key], 'resolve');
+        const ids = copyToken(s, it.ctrl, c, 1, it.nonLegendary ? "it isn't legendary" : '') || [];
+        // « RememberNewCard$ True » : le jeton copie reçoit maintenant l'Animate différé (« gains haste and "At
+        // the beginning of the end step, sacrifice this permanent." », Nalfeshnee / Spider-Verse)
+        if (it.fgAnimate && it.fgAnimate.ref && ids.length) {
+          const src = s.cards[it.fgAnimate.srcId];
+          const sc = src && fgScript(txtDb(s.db, src), info(s.db, src).name);
+          if (sc) {
+            src.fgMem = ids.slice();
+            forgeRun(s, { kind: 'ability', srcId: src.id, key: src.key, ctrl: it.ctrl, text: '', trig: true }, sc, it.fgAnimate.ref,
+              { me: src, src, lki: it.fgAnimate.lki || [], ti: it.fgAnimate.ti || 0 });
+          }
+        }
+        return;
+      }
       L(s, it.ctrl, `La copie de §0 se résout.`, [it.key], 'resolve');
       runEffects(s, it, prepTxt || i.text, c);
       return;
@@ -5087,7 +5102,7 @@
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
-    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary'],
+    GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional'], RemoveFromCombat: [], Goad: [],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
     PeekAndReveal: ['PeekAmount', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: [], StoreSVar: ['SVar', 'Type', 'Expression'],
@@ -7706,13 +7721,23 @@
         }
         case 'CopySpellAbility': {
           const n = p.Amount ? amt('Amount') : 1;
+          // « RememberNewCard$ True » (Nalfeshnee, Spider-Verse) : la copie d'un sort de permanent n'est un jeton
+          // qu'à sa résolution ; le sous-nœud qui l'anime (« If it's a permanent spell, it gains haste… ») est
+          // gardé sur la copie et rejoué à ce moment-là, quand le jeton existe.
+          const remNode = p.RememberNewCard ? { srcId: me.id, srcKey: me.key, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null;
           for (const o of (p.Defined ? defd(p.Defined) : defd('Targeted'))) { const src = o.sid && s.stack.find((y) => y.sid === o.sid); if (!src) continue;
             const cps = copySpell(s, ctrl, src, n) || [];
             if (p.NonLegendary === 'True') for (const cp of cps) cp.nonLegendary = true; // « except the copy isn't legendary » (Storm of Saruman)
+            if (remNode) {
+              const st = String(info(s.db, { key: src.key }).type || '');
+              const perm = /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(st) && !/\b(Instant|Sorcery)\b/.test(st);
+              if (perm) for (const cp of cps) cp.fgAnimate = Object.assign({}, remNode);
+            }
             // « You may choose new targets for the copy » : on demande au joueur, sans le forcer
             if (p.MayChooseTarget === 'True') for (const cp of cps) if ((cp.targets || []).length)
               addAsk(s, ctrl, `${St().cardName(s, me)} : choisir de nouvelles cibles pour la copie ?`, { op: 'copyRetarget', sid: cp.sid }, it.key);
           }
+          if (remNode) return; // la suite (Animate sur la carte mémorisée) attend que le jeton existe
           break;
         }
         case 'Repeat': {
