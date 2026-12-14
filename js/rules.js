@@ -319,7 +319,7 @@
   function fgKnown(spec) {
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.every((x) => /^(You|Opponent|Chosen|descended)$/.test(x)); // « You.descended » (700.12)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn)$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -342,6 +342,9 @@
         if (props.includes('Chosen')) return !!src && (o.pid === (s.cards[src.id] || src).chosenPlayer);
         // « You.descended » (700.12) : une carte de permanent est arrivée dans TON cimetière ce tour-ci
         if (props.includes('descended')) return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && !!(s.turn && s.players[o.pid] && s.players[o.pid].descT === s.turn.n);
+        // « Player.attackedYouTheirLastTurn » (Weathered Sentinels) : ce joueur a attaqué le contrôleur de la
+        // source pendant SON dernier tour (marque posée au combat, effacée quand il commence un nouveau tour).
+        if (props.includes('attackedYouTheirLastTurn')) return !!src && !!(s.players[o.pid] && s.players[o.pid].atkYou && s.players[o.pid].atkYou[src.ctrl]);
         return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
@@ -955,6 +958,7 @@
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
         InfectDamage: { CheckSVar: /./, SVarCompare: /^(GE|LE|EQ|GT|LT|NE)-?\d+$/ },
         CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(\d+|X)$/ }, ManaConvert: { ManaConversion: /^AnyType->AnyColor$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
+        CanAttackDefender: { ValidAttacked: /^Player\.attackedYouTheirLastTurn$/ }, // Weathered Sentinels : « can attack players who attacked you during their last turn »
         CantAttack: { Target: /^(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner)(,(You|Planeswalker\.YouCtrl|Player\.CardOwner|Planeswalker\.ControlledBy Player\.CardOwner))*$/ } };
       // Un Mode peut en regrouper plusieurs (« CantAttack,CantBlock », Pacifism) : chaque partie doit être
       // simple et partager les mêmes paramètres ; la statique est ensuite enregistrée sous chaque mode.
@@ -14642,6 +14646,7 @@
     for (const c of bfCards(s)) { if ((c.goads || []).length) c.goads = c.goads.filter((g) => g.by !== next); if (c.detained && c.detained.by === next) c.detained = null; } // provocation : jusqu'au prochain tour de celui qui provoque
     // Protection de Teferi : fin au début du tour suivant du joueur ; ses permanents reviennent (phasing)
     const np = s.players[next];
+    if (np.atkYou) np.atkYou = null; // « attacked you during their last turn » : effacé quand ce joueur commence son tour
     if (np.lifeLock || np.protAll) { np.lifeLock = null; np.protAll = false; L(s, next, `La protection de ${pn(s, next)} prend fin.`, [], 'sys'); }
     const back = np.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].phased && !s.cards[id].phaseHold);
     if (back.length) { for (const id of back) s.cards[id].phased = false; L(s, next, `${back.length} permanent(s) de ${pn(s, next)} reviennent (phasing).`, [], 'sys'); }
@@ -15518,6 +15523,13 @@
             def = pw.ctrl; cb.pw[a.id] = pw.id;
           }
         } else delete cb.pw[a.id];
+        { // Weathered Sentinels : « can attack players who attacked you during their last turn as though it didn't have defender » — le défenseur est limité
+          const tdef = def || nextLiving(s, pid);
+          if (kwOf(s, c).defender) {
+            const st = fgStatsAll(s, 'CanAttackDefender').filter(([o, q]) => q.ValidAttacked && fgValid(s, o, q.ValidCard || 'Card', { card: c }));
+            if (st.length && !st.some(([o, q]) => fgValid(s, o, q.ValidAttacked, { pid: tdef }))) { warn(s, pid, '§0 ne peut attaquer que les joueurs qui t’ont attaqué à leur dernier tour.', [c.key]); return true; }
+          }
+        }
         cb.attackers[a.id] = def || nextLiving(s, pid);
         return true;
       }
@@ -15564,7 +15576,8 @@
         }
         cb.declared = true; const atkN = {}, atkDef = {}; for (const id of Object.keys(cb.attackers)) if (s.cards[id]) { s.cards[id].atkTurn = s.turn.n; const ap = s.cards[id].ctrl; if (s.players[ap]) { s.players[ap].atkTurn = s.turn.n; atkN[ap] = (atkN[ap] || 0) + 1; (atkDef[ap] = atkDef[ap] || {})[cb.attackers[id]] = true; } } // « attackedThisTurn » (Kratos) + « unless you attacked this turn »
         for (const ap in atkN) { const P = s.players[ap]; P.atkN = (P.atkN && P.atkN.n === s.turn.n) ? { n: s.turn.n, c: P.atkN.c + atkN[ap] } : { n: s.turn.n, c: atkN[ap] };
-          P.atkDef = (P.atkDef && P.atkDef.n === s.turn.n) ? { n: s.turn.n, q: Object.assign({}, P.atkDef.q, atkDef[ap]) } : { n: s.turn.n, q: atkDef[ap] }; } // « attacked with two or more creatures » / « each opponent you attacked »
+          P.atkDef = (P.atkDef && P.atkDef.n === s.turn.n) ? { n: s.turn.n, q: Object.assign({}, P.atkDef.q, atkDef[ap]) } : { n: s.turn.n, q: atkDef[ap] };
+          P.atkYou = Object.assign({}, P.atkYou, atkDef[ap]); } // « attacked you during their last turn » (Weathered Sentinels)
         if (!ids.length) { L(s, pid, `${p.name} n'attaque pas.`); s.combat = null; enter(s, 'main2'); return true; }
         const refs = []; const parts = [];
         for (const id of ids) {

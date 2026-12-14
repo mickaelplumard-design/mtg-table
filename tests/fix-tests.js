@@ -14787,5 +14787,36 @@ t("Ugin's Labyrinth : {T} rend la carte exilée et le mana repasse à un {C}", (
   return true;
 });
 
+// 802. Weathered Sentinels : « can attack players who attacked you during their last turn as though it didn't
+// have defender » — la statique Forge (ValidAttacked$ Player.attackedYouTheirLastTurn) est reconnue et le
+// défenseur est réellement limité : accepter celui qui a attaqué, refuser les autres.
+t('Weathered Sentinels : attaque seulement les joueurs qui t’ont attaqué à leur dernier tour', () => {
+  // 1) B attaque A : la marque est posée ; les Sentinelles peuvent riposter contre B
+  const s = H.game(db);
+  const ws = H.add(s, 'A', k('Weathered Sentinels'), 'battlefield');
+  const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.turn = { pid: 'B', n: 40, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'B', { type: 'attack', id: bearB, def: 'A' });
+  H.act(s, 'B', { type: 'confirmAttack' });
+  if (!s.players.B.atkYou || !s.players.B.atkYou.A) return 'l’attaque de B contre A n’a pas été mémorisée';
+  s.turn = { pid: 'A', n: 41, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  s.cards[ws].sick = false;
+  if (!MT.Rules.canAttack(s, s.cards[ws])) return 'les Sentinelles (défenseur) ne peuvent pas attaquer du tout';
+  H.act(s, 'A', { type: 'attack', id: ws, def: 'B' });
+  if (!s.combat.attackers[ws]) return 'les Sentinelles ne peuvent pas attaquer B, qui les a attaquées à son dernier tour';
+  // 2) sans agression préalable, l’attaque est refusée
+  const s2 = H.game(db);
+  const ws2 = H.add(s2, 'A', k('Weathered Sentinels'), 'battlefield');
+  H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  s2.turn = { pid: 'A', n: 42, step: 'attackers' }; s2.prio = { pid: 'A', passed: [] };
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  s2.cards[ws2].sick = false;
+  H.act(s2, 'A', { type: 'attack', id: ws2, def: 'B' });
+  if (s2.combat.attackers[ws2]) return 'attaque autorisée alors que B n’a jamais attaqué A';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
