@@ -5174,7 +5174,7 @@
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
-  const FG_DEF = /^(ExiledWith|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|ExiledWith|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (/^Player(?:\.[A-Za-z]+)?(?:\+controls(?:Legendary\.)?[A-Za-z]+(?:_|\.)?(?:LE|GE|LT|GT|EQ)\d+)+$/.test(sx)) return true;
@@ -6372,6 +6372,9 @@
             case 'RememberedOwner': case 'RememberedController': (me.fgMem || []).map((id) => cardOf(id) || s.cards[id]).filter(Boolean).forEach((c) => add({ pid: d0 === 'RememberedOwner' ? c.owner : c.ctrl })); break;
             case 'TargetedOwner': (tg.length ? tg : ctx.last || []).filter((t) => t.id).forEach((t) => add({ pid: t.owner })); break;
             case 'TriggeredCard': case 'TriggeredCardLKICopy': case 'TriggeredNewCardLKICopy': case 'TriggeredSource': case 'TriggeredSourceLKICopy': case 'TriggeredAttacker': case 'TriggeredAttackerLKICopy': add(tc ? { card: tc } : null); break;
+            // « Defined$ Spawner>TriggeredCard » (Desert Warfare) : la carte qui a déclenché la capacité source
+            // du déclencheur différé, retenue dans fgMem par le nœud DelayedTrigger
+            case 'Spawner>TriggeredCard': (me.fgMem || []).forEach((id) => { const cc = cardOf(id) || s.cards[id]; if (cc) add({ card: cc }); }); break;
             case 'TriggeredAttackers': ((it.ctxIds || []).forEach((id) => add(s.cards[id] ? { card: cardOf(id) } : null))); break;
             // « Defined$ TriggeredCards » : le lot du déclencheur « un ou plusieurs … » (Kambal : pour chacun d'eux)
             case 'TriggeredCards': { const batch = (it.czGen != null && s.czAll && s.czAll.g === it.czGen) ? s.czAll.ids : [];
@@ -7345,6 +7348,12 @@
         case 'DelayedTrigger': { // « … at the beginning of the next end step » : pseudo-carte qui se déclenche une fois
           const tp = fgDelT(p); const id = 'c' + s.nextId++; const n0 = s.turn ? s.turn.n : 0;
           const objs0 = p.RememberObjects ? defd(p.RememberObjects) : []; const mem = objs0.map((o) => o.card && o.card.id).filter(Boolean); const memP = objs0.map((o) => o.pid).filter(Boolean);
+          // « Defined$ Spawner>TriggeredCard » dans la chaîne exécutée plus tard (Desert Warfare) : retenir
+          // dès maintenant la carte du déclencheur, sinon elle est perdue au moment du déclenchement différé.
+          { const hasSp = (r, d0) => { const q = r && d0 < 8 ? sc.svar[r] : null; if (!q) return false;
+              if (String(q).includes('Spawner>TriggeredCard')) return true;
+              const sub = (String(q).match(/SubAbility\$ (\w+)/) || [])[1]; return sub ? hasSp(sub, d0 + 1) : false; };
+            if (it.ctxId && s.cards[it.ctxId] && hasSp(tp.Execute, 0) && !mem.includes(it.ctxId)) mem.push(it.ctxId); }
           const tr = { ev: 'F:' + tp.Mode, fg: tp, f: {}, cond: '', eff: tp.TriggerDescription, text: tp.TriggerDescription, fgx: tp.Execute, fgOpt: !!tp.OptionalDecider, fgDesc: tp.TriggerDescription };
           s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: p.ThisTurn === 'True' ? 'turn' : null, n: n0, once: true, from: p.NextTurn === 'True' ? n0 + 1 : 0 }, fgTrig: [tr], fgMem: mem, fgMemP: memP.length ? memP : undefined, selfId: me.selfId || me.id, counters: {}, mods: [], kwTemp: {} };
           s.fgEmb = (s.fgEmb || []).concat(id);

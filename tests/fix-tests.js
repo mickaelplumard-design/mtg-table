@@ -16360,5 +16360,32 @@ t('Arid Archway : renvoie un terrain, et ne surveille 1 que si c’est un autre 
   return true;
 });
 
+// 733. Desert Warfare : un Desert sacrifié revient du cimetière à la fin du tour, sous son contrôle ;
+//      avec cinq Deserts, le début de combat crée autant de jetons Sand Warrior avec célérité.
+t('Desert Warfare : Desert sacrifié rappelé du cimetière en fin de tour, jetons Sand Warrior à cinq Deserts', () => {
+  const s = H.game(db);
+  const dw = H.add(s, 'A', k('Desert Warfare'), 'battlefield');
+  const d1 = H.add(s, 'A', k('Desert'), 'battlefield');
+  MT.State._.moveCard(s, 'A', d1, { zone: 'graveyard' }, true);
+  MT.Rules._fg.fire(s, 'F:Sacrificed', { pid: 'A', card: s.cards[d1] });
+  H.resolve(s);
+  if (H.zone(s, d1) !== 'graveyard') return 'le Desert quitte le cimetière trop tôt';
+  H.nextTurn(s);
+  if (H.zone(s, d1) !== 'battlefield') return 'le Desert n’est pas revenu sur le champ à la fin du tour (' + H.zone(s, d1) + ')';
+  if (s.cards[d1].ctrl !== 'A') return 'le Desert revient sous le contrôle de ' + s.cards[d1].ctrl;
+  // Seconde capacité : cinq Deserts → cinq jetons 1/1 Sand Warrior avec célérité au début du combat.
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Desert Warfare'), 'battlefield');
+  H.lands(s2, 'A', k('Desert'), 5);
+  MT.Rules._fg.fire(s2, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  H.resolve(s2);
+  const toks = bfCardsOf(s2, 'A').filter((c) => c.token && /Sand Warrior/.test(String((s2.db[c.key] || {}).name || '')));
+  if (toks.length !== 5) return 'jetons Sand Warrior = ' + toks.length + ' (5 attendus)';
+  if (!toks.every((c) => MT.Rules.kwOf(s2, c).haste)) return 'les jetons n’ont pas la célérité';
+  const cov = MT.Rules.coverage(db, k('Desert Warfare'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
