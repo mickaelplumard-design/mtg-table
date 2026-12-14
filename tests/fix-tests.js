@@ -15914,5 +15914,65 @@ t('Breeches, Brazen Plunderer : un pirate blesse deux adversaires, chacune de le
   return true;
 });
 
+// Court of Locthwain : « At the beginning of your upkeep, exile the top card of target opponent's library. You may
+// play that card for as long as it remains exiled, and mana of any type can be spent to cast it. If you're the
+// monarch, until end of turn, you may cast a spell from among cards exiled with CARDNAME without paying its mana
+// cost. » — RememberObjects$ ValidExile Card.ExiledWithSource+nonLand était refusé (def), MayPlayLimit$ 1 ignoré,
+// et la permission temporaire écrasait la permission permanente déjà posée sur la carte exilée.
+t('Court of Locthwain : monarque → exil puis sort gratuit ce tour-ci (limite 1), sinon jouable avec mana de n’importe quelle couleur', () => {
+  const cov = MT.Rules.coverage(db, k('Court of Locthwain'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const upkeepExile = (s, key) => {
+    const top = H.add(s, 'B', k(key), 'library');
+    s.turn.step = 'upkeep'; s.prio = { pid: 'A', passed: [] };
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+    const it = s.stack[s.stack.length - 1];
+    if (it) MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] }, 'A');
+    H.resolve(s);
+    s.turn.step = 'main1'; s.prio = { pid: 'A', passed: [] };
+    return top;
+  };
+  // Monarque : la carte exilée se lance gratuitement, sans mana.
+  const s = H.game(db);
+  H.add(s, 'A', k('Court of Locthwain'), 'battlefield');
+  s.monarch = 'A';
+  const bear = upkeepExile(s, 'Grizzly Bears');
+  if (H.zone(s, bear) !== 'exile') return 'carte exilée en ' + H.zone(s, bear) + ' (exil attendu)';
+  const chk = MT.Rules.castCheck(s, 'A', bear);
+  if (!chk.ok || !chk.way || !chk.way.free) return 'sort gratuit refusé : ' + chk.why + ' | ' + JSON.stringify(chk.way);
+  H.act(s, 'A', { type: 'cast', id: bear }); H.resolve(s);
+  if (H.zone(s, bear) !== 'battlefield') return 'la créature n’est pas arrivée en jeu';
+  if (Object.keys(s.players.A.pool || {}).length) return 'du mana a été payé';
+  // Limite 1 : avec deux cartes exilées, la seconde n'est plus gratuite mais reste jouable avec du mana de n'importe quelle couleur.
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Court of Locthwain'), 'battlefield');
+  s2.monarch = 'A';
+  const b2 = upkeepExile(s2, 'Grizzly Bears');
+  const g2 = upkeepExile(s2, 'Hill Giant');
+  if (H.zone(s2, b2) !== 'exile' || H.zone(s2, g2) !== 'exile') return 'les deux cartes ne sont pas en exil';
+  const c1 = MT.Rules.castCheck(s2, 'A', b2);
+  if (!c1.ok || !c1.way || !c1.way.free) return 'premier sort gratuit refusé : ' + c1.why;
+  H.act(s2, 'A', { type: 'cast', id: b2 }); H.resolve(s2);
+  s2.prio = { pid: 'A', passed: [] };
+  const c2 = MT.Rules.castCheck(s2, 'A', g2);
+  if (c2.ok) return 'un second sort est encore gratuit (limite 1 non appliquée)';
+  H.lands(s2, 'A', k('Island'), 4); s2.prio = { pid: 'A', passed: [] };
+  const c3 = MT.Rules.castCheck(s2, 'A', g2);
+  if (!c3.ok || !c3.way || !c3.way.anyMana) return 'la seconde carte n’est pas payable avec du mana de n’importe quelle couleur : ' + c3.why;
+  // Non monarque : pas de gratuité, mais la permission permanente (jouable tant qu'elle reste exilée) demeure.
+  const s3 = H.game(db);
+  H.add(s3, 'A', k('Court of Locthwain'), 'battlefield');
+  s3.monarch = 'B';
+  const b3 = upkeepExile(s3, 'Grizzly Bears');
+  const c4 = MT.Rules.castCheck(s3, 'A', b3);
+  if (c4.ok) return 'sort gratuit alors que le joueur n’est pas le monarque';
+  if (!s3.cards[b3].mayPlay) return 'permission permanente perdue pour la carte exilée';
+  H.lands(s3, 'A', k('Mountain'), 2); s3.prio = { pid: 'A', passed: [] };
+  const c5 = MT.Rules.castCheck(s3, 'A', b3);
+  if (!c5.ok || !c5.way || !c5.way.anyMana) return 'non monarque : carte non payable avec mana de n’importe quelle couleur : ' + c5.why;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

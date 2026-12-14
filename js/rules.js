@@ -3544,14 +3544,22 @@
     const rm = ruleMods(s, pid); const p = s.players[pid]; const my = s.turn && s.turn.pid === pid;
     const own = c.owner === pid || loc.pid === pid;
     const rmk = (k) => i.rmods.find((m) => m.k === k);
-    const mp = c.mayPlay && c.mayPlay.pid === pid && !(c.mayPlay.exileOnly && loc.zone !== 'exile') && mayCondOk(s, pid, c.mayPlay) ? c.mayPlay : null;
+    const mp0 = c.mayPlay && c.mayPlay.pid === pid && !(c.mayPlay.exileOnly && loc.zone !== 'exile') && mayCondOk(s, pid, c.mayPlay) ? c.mayPlay : null;
+    // Limite « MayPlayLimit$ N » (comptée par tour dans p.fgMayU) et couche temporaire « lancer sans payer »
+    // posée par-dessus une permission permanente (Court of Locthwain).
+    const limUsed = (m) => { const u = m && m.lim && (p.fgMayU || {})[m.limKey]; return !!(u && s.turn && u.t === s.turn.n && u.n >= m.lim); };
+    const mp = mp0 && !limUsed(mp0) ? mp0 : null;
+    const ft = mp0 && mp0.freeT && mp0.freeT.n === (s.turn ? s.turn.n : -1) && !limUsed(mp0.freeT) ? mp0.freeT : null;
+    const mpFree = !!(mp && mp.free) || !!(ft && ft.free && (!land || ft.land));
+    const mpAny = !!(mp0 && mp0.anyMana) || !!(ft && ft.anyMana);
+    const mpMayKey = ft && ft.lim ? ft.limKey : (mp && mp.lim ? mp.limKey : undefined);
     if (loc.zone === 'graveyard') {
       if (own && land && rm.gyLands) out.push({ alt: 'gyLand', via: 'depuis son cimetière', land: true });
       { const mh = own && i.text.match(/^Mayhem(?: ((?:\{[^}]+\})+))?/m); if (mh && s.turn && c.discT === s.turn.n) out.push({ alt: 'mayhem', via: 'avec mayhem (défaussée ce tour)', cost: mh[1] || undefined, land: land || undefined }); }
-      if (!own || land) { if (mp && (!land || mp.land)) out.push({ alt: 'may', via: 'depuis le cimetière', free: mp.free, anyMana: mp.anyMana, anyTime: mp.anyTime, exileAfter: mp.exileAfter, cost: mp.cost }); return out; }
+      if (!own || land) { if (mp0 && (!land || mp0.land)) out.push({ alt: 'may', via: 'depuis le cimetière', free: mpFree, anyMana: mpAny, anyTime: mp0.anyTime, exileAfter: mp0.exileAfter, cost: mp0.cost, mayKey: mpMayKey }); return out; }
       if (rmk('selfGy')) out.push({ alt: 'selfGy', via: 'depuis son cimetière' });
       const fb = rmk('flashback'); if (fb) out.push({ alt: 'flashback', via: 'avec flashback', cost: fb.cost, exileAfter: true });
-      if (mp) out.push({ alt: 'may', via: mp.flashback ? 'avec flashback' : 'depuis son cimetière', free: mp.free, anyMana: mp.anyMana, anyTime: mp.anyTime, exileAfter: mp.exileAfter || mp.flashback, cost: mp.cost });
+      if (mp0) out.push({ alt: 'may', via: mp0.flashback ? 'avec flashback' : 'depuis son cimetière', free: mpFree, anyMana: mpAny, anyTime: mp0.anyTime, exileAfter: mp0.exileAfter || mp0.flashback, cost: mp0.cost, mayKey: mpMayKey });
       const es = rmk('escape'); if (es && p.zones.graveyard.length - 1 >= es.n) out.push({ alt: 'escape', via: 'avec évasion', cost: es.cost, exileN: es.n });
       // Évasion accordée (Underworld Breach : coût de mana de la carte + exiler N autres cartes)
       for (const m of rm.fgEscape || []) if (!land && fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid }, m.fg, { card: c }) && p.zones.graveyard.length - 1 >= m.n) { out.push({ alt: 'escape', via: 'avec évasion', cost: spellCost(s, c), exileN: m.n }); break; }
@@ -3571,9 +3579,9 @@
       }
     } else if (loc.zone === 'exile') {
       if (c.onAdventure && c.owner === pid && !land) out.push({ alt: 'adventure', via: 'depuis l’exil (aventure)' });
-      const mpSub = (!mp || !mp.ifSub || bfCards(s).some((o) => o.ctrl === pid && new RegExp('\\b' + mp.ifSub + '\\b', 'i').test(info(s.db, o).type)))
-        && (!mp || !mp.selfType || new RegExp('\\b' + mp.selfType + '\\b', 'i').test(info(s.db, c).type)); // « tu peux la lancer si c'est un sort de créature » (Vivien)
-      if (mp && mpSub && (!land || mp.land) && !(mp.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mp.free || (mp.lifeMV && !land), lifeMV: mp.lifeMV && !land, anyMana: mp.anyMana, anyTime: mp.anyTime, cost: mp.cost, land });
+      const mpSub = (!mp0 || !mp0.ifSub || bfCards(s).some((o) => o.ctrl === pid && new RegExp('\\b' + mp0.ifSub + '\\b', 'i').test(info(s.db, o).type)))
+        && (!mp0 || !mp0.selfType || new RegExp('\\b' + mp0.selfType + '\\b', 'i').test(info(s.db, c).type)); // « tu peux la lancer si c'est un sort de créature » (Vivien)
+      if (mp0 && mpSub && (!land || mp0.land) && !(mp0.myTurn && s.turn && s.turn.pid !== pid)) out.push({ alt: 'may', via: mp0.lifeMV && !land ? 'depuis l’exil, en payant des PV' : 'depuis l’exil', free: mpFree || (mp0.lifeMV && !land), lifeMV: mp0.lifeMV && !land, anyMana: mpAny, anyTime: mp0.anyTime, cost: mp0.cost, land, mayKey: mpMayKey });
       const fo = rmk('foretell'); if (c.foretold && c.owner === pid && fo && s.turn && s.turn.n > c.foretold) out.push({ alt: 'foretell', via: 'prédite', cost: fo.cost });
       if (c.plotted && c.owner === pid && s.turn && s.turn.n > c.plotted && my) out.push({ alt: 'plot', via: 'préparée (plot), sans payer son coût', free: true, sorcery: true });
       if (my && c.owner !== pid && rm.stash.some((k) => (c.counters || {})[k] > 0)) out.push({ alt: 'stash', via: 'depuis l’exil (marqueur)', anyMana: true, land });
@@ -5131,8 +5139,14 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
   const FG_DEF = /^(ExiledWith|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
-  const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).replace(/\.withoutSuspend$/i, '').split('.!')).every((y) => FG_DEF.test(y.trim())
-    || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
+  const fgDefOk = (x) => {
+    const sx = String(x).trim();
+    // « RememberObjects$ ValidExile Card.ExiledWithSource+nonLand » (Court of Locthwain) : les cartes d'une zone
+    // correspondant au filtre Forge (même forme que Defined$ ValidExile …)
+    if (/^Valid(Graveyard|Hand|Exile|Library) /.test(sx)) return fgKnown(sx.replace(/^\w+ /, ''));
+    return (/^Valid\b/i.test(sx) ? [sx] : sx.replace(/\.withoutSuspend$/i, '').split('.!')).every((y) => FG_DEF.test(y.trim())
+      || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
+  };
   const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore', BLIGHT: 'blight' };
   const FG_KW = { flying: 'Flying', haste: 'Haste', lifelink: 'Lifelink', deathtouch: 'Deathtouch', vigilance: 'Vigilance', trample: 'Trample', reach: 'Reach', menace: 'Menace', defender: 'Defender', firststrike: 'First strike', indestructible: 'Indestructible', hexproof: 'Hexproof' };
   // Types de créature (liste de Forge, res/lists/TypeLists.txt) : pour lire les noms de jetons
@@ -5659,7 +5673,7 @@
       if (!sc.svar[n] && /^Play$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True' }, own: p.EffectOwner || null, forget: p.ForgetOnMoved || null }); continue; }
       if (!sc.svar[n]) return 'statique ' + n; const st = fgParams(sc.svar[n]);
       if (st.Mode === 'Continuous' && st.MayPlay === 'True' && REM.test(st.Affected || '') && /^(Exile|Graveyard)$/.test(st.AffectedZone || 'Exile') && p.RememberObjects
-        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description', 'CheckSVar', 'SVarCompare', 'Condition']))
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayWithoutManaCost', 'MayPlayLimit', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description', 'CheckSVar', 'SVarCompare', 'Condition']))
         out.push({ k: 'may', st, cond: (st.CheckSVar || st.Condition) ? { name: st.CheckSVar || null, expr: st.CheckSVar ? sc.svar[st.CheckSVar] : null, cmp: st.SVarCompare || 'GE1', cond: st.Condition || null } : null });
       else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && /^(?:Card|Creature)\.(?:(?:nonLand\+)?YouCtrl|YouCtrl\+nonLand)$/.test(st.Affected || '') && st.AffectedZone === 'Graveyard'
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'Description'])) out.push({ k: 'gyPlay', st }); // Yawgmoth's Will (Walk-In Closet), Chainer
@@ -7422,7 +7436,18 @@
               // « its owner may cast it » (EffectOwner$ TargetedOwner) : la permission appartient au
               // PROPRIÉTAIRE de la carte exilée, pas au contrôleur de l'effet (Aerial Extortionist).
               const mpPid = /^(?:TargetedOwner|Owner)$/.test(String(own0 || '')) && c.owner ? c.owner : ctrl;
-              c.mayPlay = { pid: mpPid, until, n: n0, land: !/nonLand/.test(st.Affected), free: st.MayPlayWithoutManaCost === 'True', anyMana: st.MayPlayIgnoreType === 'True' || st.MayPlayIgnoreColor === 'True', exileOnly: /Exile/.test(String(forget0 || '')) || undefined, cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null };
+              const lim = +(st.MayPlayLimit || 0); const limKey = lim ? me.id + ':ml' : null;
+              const anyM = st.MayPlayIgnoreType === 'True' || st.MayPlayIgnoreColor === 'True';
+              const freeOk = st.MayPlayWithoutManaCost === 'True';
+              const prev = c.mayPlay && c.mayPlay.pid === mpPid ? c.mayPlay : null;
+              if (prev && (prev.until == null || prev.until === 'forever') && until) {
+                // Permission permanente déjà posée sur la carte (Court of Locthwain : « you may play that card for as long
+                // as it remains exiled », puis si monarque « vous pouvez lancer un sort sans payer » ce tour-ci) :
+                // la couche temporaire s'ajoute sans écraser la permission permanente.
+                prev.freeT = { n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim, limKey };
+              } else {
+                c.mayPlay = { pid: mpPid, until, n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim: lim || undefined, limKey: limKey || undefined, exileOnly: /Exile/.test(String(forget0 || '')) || undefined, cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null };
+              }
               L(s, mpPid, `${pn(s, mpPid)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0).`, [me.key, c.key]);
             }
             if (k === 'noAtk') for (const o of defd(p.RememberObjects).filter((x) => x.pid)) {
