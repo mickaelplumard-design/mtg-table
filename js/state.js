@@ -702,7 +702,9 @@
         for (const k in a.arts || {}) { const v = a.arts[k]; if (v && v.img) p.arts[k] = { img: String(v.img).slice(0, 300), imgBack: v.imgBack ? String(v.imgBack).slice(0, 300) : null }; }
         break;
       }
-      case 'toLobby': if (pid === hostPid || s.winner) {
+      // N'importe quel joueur de la table peut revenir au salon (bouton « Quitter » en partie) :
+      // la partie en cours n'est pas détruite, tout le monde la reprend d'un appui sur « Reprendre ».
+      case 'toLobby': if (pid === hostPid || s.winner || (s.players && s.players[pid])) {
         // Partie FINIE : on revient vraiment au salon pour en lancer une autre.
         if (s.winner) { s.phase = 'lobby'; s.restartReq = null; log(s, pid, `${who} renvoie tout le monde au salon.`, [], 'sys'); }
         // Partie EN COURS : on ne la détruit pas. Tout le monde revient au salon, et « Reprendre la
