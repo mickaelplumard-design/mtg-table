@@ -353,7 +353,9 @@ html.touch #sideToggle { width: 30px; height: 30px; font-size: 20px; opacity: 1;
 #hud .hudP.mine { background-color: color-mix(in srgb, var(--pc) 20%, var(--panelf)); }
 /* Deux joueurs sur un écran : la bulle de l'autre siège est une commande (changer de vue) */
 #hud .hudP.canview { cursor: pointer; }
-#hud .hudP.canview:hover { background: color-mix(in srgb, var(--pc) 22%, var(--panelf)); }
+/* background-color : ne pas effacer les hachures du tour en cours (`background` les remettait à zéro,
+   et sur iPhone le survol collant du bandeau touché les faisait disparaître) */
+#hud .hudP.canview:hover { background-color: color-mix(in srgb, var(--pc) 22%, var(--panelf)); }
 
 .board.opp { --cw: 84px; } /* même taille que tes cartes, y compris les terrains */
 #opponents.many .board.opp { --cw: 76px; } /* plusieurs adversaires : léger retrait, jamais plus petit que ça */
