@@ -12178,7 +12178,10 @@
           const rest = sentences.slice(k0 + 2).join('. ');
           const life = /life/i.test(mp[1]) ? parseInt(mp[1], 10) : 0; const cost = life ? null : mp[1];
           const can = life ? s.players[ctrl].life >= life : planPay(s, ctrl, cost, 0, 0).ok;
-          if (can) addAsk(s, ctrl, `Payer ${life ? life + ' PV' : cost} pour : « ${ido[1]} » (${St().cardName(s, src || { key: it.key })}) ?`, { op: 'mayPay', it: Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), srcId: src ? src.id : null, life, cost, yes: ido[1] + (rest ? '. ' + rest : ''), no: rest }, it.key);
+          const nmPay = St().cardName(s, src || { key: it.key });
+          const frDo = (frSentence(s, (src && src.key) || it.key, ido[1]) || ido[1].replace(/CARDNAME/g, nmPay).replace(/\bthis card\b/gi, nmPay))
+            .replace(/^Si (?:vous|tu) faites ainsi,\s*/i, '').replace(/^./, (x) => x.toUpperCase());
+          if (can) addAsk(s, ctrl, `Payer ${life ? life + ' PV' : cost} pour : « ${frDo} » (${nmPay}) ?`, { op: 'mayPay', it: Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), srcId: src ? src.id : null, life, cost, yes: ido[1] + (rest ? '. ' + rest : ''), no: rest }, it.key);
           else { L(s, ctrl, `${pn(s, ctrl)} ne peut pas payer ${life ? life + ' PV' : cost}.`, [], 'sys'); if (rest) applyEffects(s, Object.assign({}, it, { targets: (it.targets || []).slice(ti) }), rest, src); }
           stop = true; continue;
         }
@@ -12327,7 +12330,9 @@
         const after = sentences.slice(si + 1);
         let k = 0; while (k < after.length && (/^(if|when) you do\b/i.test(after[k]) || (k > 0 && /\b(that token|those tokens|this token)\b/i.test(after[k])))) k++;
         const sub = Object.assign({}, it, { targets: (it.targets || []).slice(ti), mayOk: true });
-        addAsk(s, ctrl, `${St().cardName(s, src || { key: it.key })} : « ${frSentence(s, (src && src.key) || it.key, sent) || sent.replace(/CARDNAME/g, '~')} » — le faire ?`,
+        const nmMay = St().cardName(s, src || { key: it.key });
+        const frMay = frSentence(s, (src && src.key) || it.key, sent) || sent.replace(/CARDNAME/g, nmMay).replace(/\bthis card\b/gi, nmMay);
+        addAsk(s, ctrl, `${nmMay} : « ${frMay} » — le faire ?`,
           { op: 'mayDo', sub, yes: [sent.replace(/^you may /i, '')].concat(after.slice(0, k)).join(' '), rest: after.slice(k).join(' '), srcId: src ? src.id : null }, it.key);
         break;
       }
@@ -12415,7 +12420,6 @@
     const d = s.db && s.db[key]; if (!d || !d.textFr || !d.text) return null;
     const strip = (t) => t.replace(/\([^)]*\)/g, '').trim();
     const en = d.text.split('\n').map(strip), fr = d.textFr.split('\n').map(strip);
-    if (en.length !== fr.length) return null;
     const nm = d.name ? d.name.split(' // ')[0] : '';
     // Le texte Oracle récent dit « this creature » là où le script Forge dit « CARDNAME » : on ramène
     // les deux formes, et le nom de la carte, à un même jeton avant de comparer.
@@ -12426,12 +12430,31 @@
       if (nmRe) x = x.replace(nmRe, 'selfref');
       return x.replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
     };
+    const costPre = (line) => {
+      const m = String(line || '').match(/^\s*((?:\{[^}]*\}|[0-9]+|\s|,)+):/);
+      return m ? nrm(m[1]) : '';
+    };
     const target = nrm(sent.replace(/CARDNAME/g, nm));
     for (let i = 0; i < en.length; i++) {
       const ss = en[i].split(/(?<=\.)\s+/); const j = ss.findIndex((x) => { const a = nrm(x); return a && (a.includes(target) || target.includes(a)); });
       if (j < 0) continue;
-      const fs = fr[i].split(/(?<=\.)\s+/);
-      let out = fs.length === ss.length ? fs[j] : fr[i];
+      let fi = i;
+      // Les textes FR et EN n'ont pas toujours le même nombre de lignes (ex. « Ce terrain arrive
+      // engagé » fondu dans le rappel d'un mot-clé en FR) : on retrouve la bonne ligne par son coût
+      // ({G}, {T}…) avant de se rabattre sur l'alignement par la fin.
+      if (en.length !== fr.length) {
+        const cp = costPre(en[i]);
+        const byCost = cp ? fr.findIndex((line) => costPre(line) === cp) : -1;
+        if (byCost >= 0) fi = byCost;
+        else { const k = fr.length - (en.length - i); if (k >= 0 && k < fr.length) fi = k; }
+      }
+      if (fi < 0 || fi >= fr.length) continue;
+      const fs = fr[fi].split(/(?<=\.)\s+/);
+      let out = fs.length === ss.length ? fs[j] : fr[fi];
+      // L'appelant demande l'effet seul (sans le coût d'activation) : on retire le préfixe de coût FR.
+      if (!/^\s*(?:\{[^}]*\}|[0-9]+)/.test(sent)) {
+        out = out.replace(/^\s*(?:\{[^}]+\}|[0-9]+)(?:\s*[,/]\s*(?:\{[^}]+\}|[0-9]+))*\s*:\s*/, '');
+      }
       // « Quand … arrive, vous pouvez … » : on garde l'effet si la phrase anglaise demandée ne contient pas le déclencheur
       if (!/^(when|whenever|at)\b/i.test(sent)) out = out.replace(/^(?:Quand|Lorsque|Chaque fois que?|À chaque fois que?|Au début)[^,]*,\s*/i, '');
       return out.replace(/\.$/, '').replace(/^./, (x) => x.toUpperCase());
