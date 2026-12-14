@@ -1375,7 +1375,8 @@
   // Clé du point d'action courant : fige la vue choisie à la main pour cette étape seulement.
   // Au mulligan, chaque « je garde » change le joueur qui doit agir : on l'inclut dans la clé,
   // sinon la vue restait figée sur le premier joueur et le second n'était jamais appelé.
-  function actKey() { return V && V.turn ? (V.turn.n + '|' + V.turn.step + '|' + (V.prio ? V.prio.pid : '-') + '|' + ((V.keep || []).length)) : ''; }
+  function actKey() { return V && V.turn ? (V.turn.n + '|' + V.turn.step + '|' + (V.prio ? V.prio.pid : '-') + '|' + ((V.keep || []).length)
+    + (V.undoReq ? '|u' + (V.undoReq.by || '') + ':' + ((V.undoReq.need || []).join(',')) + ':' + ((V.undoReq.ok || []).length) : '')) : ''; }
   function soloSwitch(pid) {
     try {
       if (!net || !V || !V.players[pid]) { toast('Changement de joueur impossible ici.'); return; }
@@ -4096,6 +4097,20 @@
     const srcC0 = it.srcId ? V.cards[it.srcId] : (it.cardId ? V.cards[it.cardId] : null);
     const dd = (srcC0 && srcC0.copyOf && DB[srcC0.copyOf]) || DB[it.key] || {};
     const raw0 = String(it.text || '').replace(/CARDNAME/g, '~');
+    // Sort/capacité à modes (Tiered, « choisissez un mode ») : n'afficher que le(s) mode(s) payé(s)
+    const modesFR = (() => {
+      const ms = it && it.modeSel;
+      if (!ms || !ms.length) return '';
+      const idx = (Array.isArray(ms) ? ms : [ms]).map(Number).filter((n) => Number.isFinite(n));
+      if (!idx.length) return '';
+      const bul = (t) => String(t || '').split('\n').map((x) => x.trim()).filter((x) => /^•/.test(x)).map((x) => x.replace(/^•\s*/, ''));
+      const frB = bul(dd.textFr);
+      if (frB.length) { const pk = idx.map((k) => frB[k]).filter(Boolean); if (pk.length) return pk.join('  ·  '); }
+      const enB = bul(dd.text);
+      const pk2 = idx.map((k) => enB[k]).filter(Boolean);
+      if (pk2.length) return pk2.join('  ·  ');
+      return String(it.tText || '');
+    })();
     const frP = (() => {
       const tc = trCache[dd.name];
       const tf = String(dd.textFr || (tc && tc.x) || ''); if (!tf) return '';
@@ -4115,7 +4130,7 @@
         if (auto) condF = auto.replace(/\s*:\s*$/, '') + ' : ';
       }
     }
-    return (it.kind === 'spell' ? '' : condF) + frAbil(frP || frLine(raw0) || raw0);
+    return (it.kind === 'spell' ? '' : condF) + frAbil(modesFR || frP || frLine(raw0) || raw0);
   }
   function renderStack() {
     const el = $('#stackPanel'); const st = V.stack || [];
@@ -4213,7 +4228,7 @@
         const optHTML = (o, i) => {
           const im = pickIm(o, i);
           const lab = ch.labels ? ch.labels[i] : (V.cards && V.cards[o] ? cname(V.cards[o].key) : String(o));
-          return `<button data-pickv="${esc(o)}" class="${im ? 'mvopt' : ''}">${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${esc(lab)}</span></button>`;
+          return `<button data-pickv="${esc(o)}" class="${im ? 'mvopt' : ''}">${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${manaTxt(lab)}</span></button>`;
         };
         // Avec des illustrations, les cartes s'alignent à l'horizontale (défilement si besoin) ;
         // sans image, on garde la liste verticale de boutons.
@@ -4301,7 +4316,9 @@
   }
   function startTargeting(it) {
     const tx = String(it.text || '');
-    targeting = { sid: it.sid, n: it.nT || 1, list: [], name: cname(it.key), onlySpell: /copy target (?:instant or sorcery |instant |sorcery )?spell/i.test(tx) };
+    const optionalT = /\bup to (?:one|two|three|\w+) target|any number of (?:other )?target/i.test(tx);
+    targeting = { sid: it.sid, n: it.nT || 1, list: [], name: cname(it.key), onlySpell: /copy target (?:instant or sorcery |instant |sorcery )?spell/i.test(tx),
+      retarget: !!it.retarget, mandatory: !it.retarget && !optionalT && (it.nT || 1) > 0 };
     renderGame();
     openModal({ type: 'targets' }); // fenêtre des cibles (elle s'impose, même si une autre était ouverte)
   }
@@ -4316,8 +4333,12 @@
   }
   function finishTargets(ok) {
     if (!targeting) return;
-    act({ type: 'setTargets', sid: targeting.sid, targets: ok ? targeting.list : [] });
-    targeting = null; if (modal && modal.type === 'targets') closeModal(); renderGame();
+    const tg = targeting; targeting = null; if (modal && modal.type === 'targets') closeModal();
+    if (!ok) {
+      // Cible(s) obligatoire(s) : « Annuler » annule le lancement (carte en main, mana rendu), pas un sort sans cible.
+      if (!tg.retarget) act(tg.mandatory ? { type: 'unstack', sid: tg.sid } : { type: 'setTargets', sid: tg.sid, targets: [] });
+    } else act({ type: 'setTargets', sid: tg.sid, targets: tg.list });
+    renderGame();
   }
   document.addEventListener('change', (e) => {
     if (e.target.id === 'pmode') { act({ type: 'pmode', mode: e.target.value }); }
