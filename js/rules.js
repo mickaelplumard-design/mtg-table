@@ -5346,7 +5346,9 @@
     if (base === 'Count$CardNumColors') return true; // Knight of New Alara : +1/+1 par couleur de la créature affectée
     if (base === 'Count$Domain') return true;
     if (/^(Count\$YourCounters(Experience|Poison)|Count\$YourStartingLife|Count\$ManaPool:(white|blue|black|red|green|colorless|All)|PlayerCountOpponents\$(Lowest|Highest)LifeTotal)$/.test(base)) return true;
-    const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+)?$/); return !!(cv && fgKnown(cv[2]));
+    const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+)?$/);
+    if (cv) { const rp = /^(.*?)\s+RememberedPlayer$/.exec(cv[2]); return fgKnown(rp ? rp[1] : cv[2]); } // « Creature.attacking RememberedPlayer » (Within Range)
+    return false;
   }
   function fgAmountOk(sc, v, d) {
     if (v == null || v === 'OneEach') return true;
@@ -5549,7 +5551,11 @@
       const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(?:\$(Greatest)?Card(Power|Toughness|ManaCost)|\$(Colors)|\$(CardTypes)|\$CardCounters\.([A-Z0-9]+))?$/);
       const ZN = { Hand: 'hand', Graveyard: 'graveyard', Exile: 'exile', Library: 'library', Battlefield: 'battlefield', Stack: 'stack' }; const zs = !cv[1] ? ['battlefield'] : cv[1] === 'All' ? ['battlefield', 'graveyard', 'hand', 'exile', 'library'] : cv[1].split(',').map((z) => ZN[z]);
       const pool = [].concat(...zs.map((z) => z === 'battlefield' ? bfCards(s) : z === 'stack' ? (s.stack || []).filter((o) => o.cardId && s.cards[o.cardId]).map((o) => s.cards[o.cardId]) : [].concat(...s.order.map((q) => s.players[q].zones[z].map((id) => s.cards[id]))).filter(Boolean)));
-      const dp = it.ctxId && s.combat && s.combat.attackers ? s.combat.attackers[it.ctxId] : null; const hit = pool.filter((c) => fgValid(s, me, cv[2], { card: c, tp: it.ctxPid, dp, tgPid: ((it.targets || []).find((t) => t && t.pid && s.players[t.pid]) || {}).pid }));
+      const dp = it.ctxId && s.combat && s.combat.attackers ? s.combat.attackers[it.ctxId] : null;
+      // « Creature.attacking RememberedPlayer » (Within Range) : créatures qui attaquent le joueur retenu par RepeatEach
+      const rpF = /^(.*?)\s+RememberedPlayer$/.exec(cv[2]); const fltF = rpF ? rpF[1] : cv[2];
+      const hit = pool.filter((c) => fgValid(s, me, fltF, { card: c, tp: it.ctxPid, dp, tgPid: ((it.targets || []).find((t) => t && t.pid && s.players[t.pid]) || {}).pid })
+        && (!rpF || (s.combat && s.combat.attackers && ctx.remP != null && s.combat.attackers[c.id] === ctx.remP)));
       // « $GreatestCardPower » : la plus grande valeur ; « $CardPower » : la somme
       const val = (c) => cv[4] === 'ManaCost' ? (s.db[c.key] || {}).cmc || 0 : cv[4] === 'Power' ? pt(s, c).p : pt(s, c).t;
       if (cv[6]) { const ty = new Set(); for (const c of hit) for (const x of ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery']) if (isType(s.db, c, x)) ty.add(x); n = ty.size; }

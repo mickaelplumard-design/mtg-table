@@ -16837,5 +16837,38 @@ t('Chaos Dragon : le meilleur résultat au d20 interdit d’attaquer ce joueur (
   return true;
 });
 
+// 476. Within Range : « Whenever you attack, each opponent loses life equal to the number of creatures attacking them. »
+// RepeatEach RepeatPlayers$ Player.Opponent + LoseLife Player.IsRemembered + X:Count$Valid Creature.attacking RememberedPlayer.
+t('Within Range : chaque adversaire perd autant de PV que de créatures qui l’attaquent', () => {
+  const s = H.game3(db); s.phase = 'game'; H.yes = true;
+  const wr = H.add(s, 'A', k('Within Range'), 'battlefield');
+  s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[wr], pid: 'A', from: 'hand', to: 'battlefield' });
+  H.resolve(s, 40);
+  const toks = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c && c.token);
+  if (toks.length !== 2) return toks.length + ' jeton(s) créé(s) (2 attendus)';
+  for (const tk of toks) {
+    const pt = MT.Rules.pt(s, tk);
+    if (pt.p !== 1 || pt.t !== 1) return 'jeton ' + pt.p + '/' + pt.t + ' (attendu 1/1)';
+    if (!MT.Rules.isType(s, tk, 'Warrior')) return 'le jeton n’est pas un Guerrier';
+  }
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b3 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: { [b1]: 'B', [b2]: 'B', [b3]: 'C' }, blockers: {}, blocked: {}, pw: {}, declared: false };
+  const lB = s.players.B.life, lC = s.players.C.life, lA = s.players.A.life;
+  MT.Rules._fg.fire(s, 'F:AttackersDeclared', { pid: 'A', ids: [b1, b2, b3] });
+  H.resolve(s, 40);
+  if (s.players.B.life !== lB - 2) return 'B perd ' + (lB - s.players.B.life) + ' PV (2 attendus : 2 créatures l’attaquent)';
+  if (s.players.C.life !== lC - 1) return 'C perd ' + (lC - s.players.C.life) + ' PV (1 attendu : 1 créature l’attaque)';
+  if (s.players.A.life !== lA) return 'A a perdu des PV';
+  // un tour sans attaque ne fait rien
+  MT.Rules._fg.fire(s, 'F:AttackersDeclared', { pid: 'B', ids: [] });
+  H.resolve(s, 40);
+  if (s.players.A.life !== lA) return 'les PV changent quand un adversaire attaque';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
