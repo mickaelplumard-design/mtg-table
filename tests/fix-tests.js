@@ -17371,5 +17371,46 @@ t("Zenith Chronicler : premier sort multicolore → chaque autre joueur pioche, 
   return true;
 });
 
+// Jenson Carthalion, Druid Exile : « Whenever you cast a multicolored spell, scry 1. If that spell was
+// all colors, create a 4/4 white Angel creature token with flying and vigilance. » — filtre Card.AllColors
+// (les cinq couleurs) dans la condition Forge ConditionDefined$ TriggeredCard.
+t("Jenson Carthalion, Druid Exile : sort multicolore → scry, jeton Ange seulement si toutes les couleurs", () => {
+  const cov = MT.Rules.coverage(db, k('Jenson Carthalion, Druid Exile'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  // Monocolore : aucun déclencheur.
+  const s0 = H.game(db);
+  H.add(s0, 'A', k('Jenson Carthalion, Druid Exile'), 'battlefield');
+  const bear = H.add(s0, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s0, 'A', { type: 'cast', id: bear, free: true });
+  if ((s0.stack || []).some((x) => x.kind === 'ability')) return 'un sort monocolore a déclenché Jenson';
+  H.resolve(s0);
+  // Multicolore (2 couleurs, pas toutes) : déclenchement, scry, pas de jeton.
+  const s1 = H.game(db);
+  H.add(s1, 'A', k('Jenson Carthalion, Druid Exile'), 'battlefield');
+  for (let i = 0; i < 4; i++) H.add(s1, 'A', k('Island'), 'library');
+  const kn = H.add(s1, 'A', k('Knight of New Alara'), 'hand');
+  H.act(s1, 'A', { type: 'cast', id: kn, free: true });
+  if (!(s1.stack || []).some((x) => x.kind === 'ability' && /scry/i.test(x.text || '')))
+    return 'le sort multicolore n’a pas déclenché le scry';
+  H.resolve(s1);
+  if (s1.players.A.zones.battlefield.some((id) => s1.cards[id].token)) return 'un jeton créé pour un sort 2 couleurs';
+  // Toutes les couleurs : jeton 4/4 blanc Ange vol + vigilance.
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Jenson Carthalion, Druid Exile'), 'battlefield');
+  const sh = H.add(s2, 'A', k('Sliver Hivelord'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: sh, free: true });
+  H.resolve(s2);
+  const toks = s2.players.A.zones.battlefield.map((id) => s2.cards[id]).filter((c) => c.token);
+  if (toks.length !== 1) return toks.length + ' jeton(s) Ange (1 attendu)';
+  const td = s2.db[toks[0].key] || {};
+  const kw = MT.Rules.kwOf(s2, toks[0]);
+  if (!/Angel/.test(td.type || '') || !/W/.test(td.colors || '') || td.power !== '4' || td.toughness !== '4')
+    return 'jeton inattendu : ' + JSON.stringify(td).slice(0, 160);
+  if (!kw.flying || !kw.vigilance) return 'mots-clés du jeton : ' + JSON.stringify(kw);
+  if ((s2.choices || []).length) return 'question restée en attente';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
