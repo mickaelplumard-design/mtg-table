@@ -17208,5 +17208,51 @@ t("Maze's End : 10 portes de noms différents → victoire ; doublon ou 9 noms �
   return true;
 });
 
+// Martial Impetus : filtre Forge « !TriggeredAttacker+attacking Opponent » (les AUTRES créatures qui
+// attaquent un adversaire du contrôleur de l'aura) ; et Oviya : statique « Creature.attacking Opponent ».
+t("Martial Impetus : +1/+1 aux autres créatures attaquant un adversaire, pas à la créature enchantée", () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 61, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const c1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const c2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const aura = H.add(s, 'A', k('Martial Impetus'), 'battlefield');
+  s.cards[aura].attachedTo = c1;
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: c1, def: 'B' });
+  H.act(s, 'A', { type: 'attack', id: c2, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  const m2 = (s.cards[c2].mods || []).some((m) => m.p === 1 && m.t === 1);
+  const m1 = (s.cards[c1].mods || []).some((m) => m.p === 1 && m.t === 1);
+  if (!m2) return 'la créature non enchantée attaquante n’a pas reçu +1/+1 : ' + JSON.stringify(s.cards[c2].mods);
+  if (m1) return 'la créature enchantée (TriggeredAttacker) a reçu le bonus en double';
+  if (MT.Rules.pt(s, s.cards[c1]).p !== 3) return 'la créature enchantée devrait être 3/3 (+1/+1 de l’aura) : ' + MT.Rules.pt(s, s.cards[c1]).p;
+  if (MT.Rules.pt(s, s.cards[c2]).p !== 3) return 'l’autre attaquante devrait être 3/3 : ' + MT.Rules.pt(s, s.cards[c2]).p;
+  // Cas négatif : une créature qui attaque le CONTRÔLEUR de l'aura (pas un de ses adversaires) ne reçoit rien
+  const s2 = H.game(db); s2.phase = 'game'; s2.turn = { pid: 'A', n: 63, step: 'attackers' }; s2.prio = { pid: 'A', passed: [] };
+  const d1 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const d2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const au2 = H.add(s2, 'A', k('Martial Impetus'), 'battlefield');
+  s2.cards[au2].attachedTo = d1;
+  s2.combat = { attackers: { [d2]: 'A' }, blockers: {}, blocked: {}, pw: {}, declared: false };
+  MT.Rules._fg.fire(s2, 'attacks', { card: s2.cards[d1] });
+  H.resolve(s2);
+  if ((s2.cards[d2].mods || []).some((m) => m.p === 1 && m.t === 1)) return 'une créature qui attaque le contrôleur de l’aura a reçu +1/+1';
+  return true;
+});
+
+t("Oviya : trample aux créatures qui attaquent un adversaire (statique attacking Opponent)", () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 62, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Oviya, Automech Artisan'), 'battlefield');
+  const c1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const c2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: c1, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  MT.Rules.sba(s);
+  if (!MT.Rules.kwOf(s, s.cards[c1]).trample) return 'l’attaquant n’a pas le piétinement';
+  if (MT.Rules.kwOf(s, s.cards[c2]).trample) return 'une créature qui n’attaque pas ne devrait pas avoir le piétinement';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
