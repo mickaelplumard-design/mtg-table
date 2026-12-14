@@ -386,6 +386,22 @@ const traiter = async (req, res) => {
     }
     // Partie terminee : plus rien a reprendre, on libere la place
     if (st.phase === 'game' && st.winner) { delSave.run(code); diffuserSaves(); return envoyer(res, 200, { ok: true, closed: true }); }
+    // Une partie en cours ne peut etre ecrasee ni par un etat de salon (ancien onglet, reprise
+    // ratee) ni par une sauvegarde plus ancienne (autre onglet reste sur un etat depasse).
+    if (avant) {
+      let old = null;
+      try { old = JSON.parse(avant.state); } catch (e) { old = null; }
+      const dejaEnJeu = avant.phase === 'game' || (old && old.phase === 'game');
+      if (dejaEnJeu && st.phase !== 'game') {
+        return envoyer(res, 409, { ok: false, ignored: true, err: 'une partie est en cours dans cette salle' });
+      }
+      if (dejaEnJeu && st.phase === 'game' && old && old.phase === 'game') {
+        const seqAvant = Number(old.seq) || 0, seqNouveau = Number(st.seq) || 0;
+        if (seqNouveau < seqAvant) {
+          return envoyer(res, 409, { ok: false, ignored: true, err: 'etat de partie plus ancien' });
+        }
+      }
+    }
     const players = (Array.isArray(st.order) ? st.order : [])
       .map((q) => champ(((st.players || {})[q] || {}).name, 30)).filter(Boolean).slice(0, 6);
     const host = champ(((st.players || {})[st.hostPid] || {}).name, 30) || null;

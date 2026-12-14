@@ -476,7 +476,15 @@
       // on garde alors ses métadonnées et sa date, MAIS l'état local reste disponible — sans lui la
       // liste ne savait plus afficher les pastilles de commandant des joueurs.
       const m = Object.assign({}, cur || {}, g, { code: cle(g.code) });
-      if (cur && (cur.t || 0) > (g.t || 0)) { m.t = cur.t; m.phase = cur.phase || m.phase; m.state = g.state || cur.state; }
+      if (cur && ((cur.t || 0) > (g.t || 0) || (cur.phase === 'game' && g.phase !== 'game'))) {
+        m.t = cur.t || m.t; m.phase = cur.phase || m.phase;
+        // Le serveur fait foi : l'état local périmé (resté au salon, autre onglet) ne doit ni
+        // s'afficher comme la partie ni être relancé — « Reprendre » rapatrie l'état du serveur.
+        // Les pastilles de commandant viennent de pl (métadonnées serveur) ; sans état local, la
+        // liste affiche donc la vraie phase de la partie et non le vieux salon.
+        m.srvNewer = true;
+        m.state = cur.state || null;
+      }
       parCode.set(cle(g.code), m);
     }
     return [...parCode.values()].sort((a, b) => (b.t || 0) - (a.t || 0));

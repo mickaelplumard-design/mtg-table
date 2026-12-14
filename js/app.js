@@ -689,6 +689,9 @@
   }
   let colFixDone = false; // ma couleur d'accent a-t-elle déjà été réappliquée à ce siège ?
   function startHost(code, state) {
+    // Reprendre une salle existante exige son état : sans ça, un « Reprendre » sans sauvegarde
+    // locale ouvrait un salon vide sous le même code et écrasait la partie en cours sur le serveur.
+    if (code && !state) { toast('Aucune sauvegarde à reprendre pour cette salle.'); return; }
     const prev = state && state.hostPid && state.players[state.hostPid];
     const name = prev ? prev.name : getName(); if (!name) return;
     // Déjà dans une salle : on la referme avant d'en ouvrir/reprendre une autre
@@ -706,6 +709,28 @@
     history.replaceState(null, '', location.pathname);
   }
   $('#createBtn').onclick = () => startHost(null, null);
+  // Reprise d'une salle sauvegardée : le serveur fait foi dès qu'il a une version plus récente
+  // (ou une partie en cours alors que la sauvegarde locale est restée au salon). On ne relance
+  // JAMAIS l'hôte sur un état local périmé sous le même code.
+  function reprendreSauvegarde(code, videMsg) {
+    const cle = String(code || '').toUpperCase();
+    const g = MT.Net.savedHost(cle);
+    if (g && g.state && !g.srvNewer) { clearInterval(roomsTimer); startHost(g.code, g.state); return; }
+    if (MT.Srv && MT.Srv.etat) {
+      toast('Reprise de la partie…');
+      MT.Srv.etat(cle).then((e) => {
+        if (e && e.state) { clearInterval(roomsTimer); startHost(e.code || cle, e.state); }
+        else if (g && g.state) { clearInterval(roomsTimer); startHost(g.code, g.state); }
+        else toast(videMsg || 'Cette partie n’est plus disponible sur le serveur.');
+      }).catch(() => {
+        if (g && g.state) { clearInterval(roomsTimer); startHost(g.code, g.state); }
+        else toast('Serveur injoignable : impossible de reprendre cette partie.');
+      });
+      return;
+    }
+    if (g && g.state) { clearInterval(roomsTimer); startHost(g.code, g.state); return; }
+    toast(videMsg || 'Aucune sauvegarde à reprendre pour cette salle.');
+  }
   function joinRoom(code, spectator) {
     // Rejoindre sa propre salle faisait planter : on refuse avant tout le reste
     // Seul l'hôte de cette salle est renvoyé : un invité dont la connexion a échoué garde le code
@@ -716,7 +741,7 @@
       const r0 = (lastRooms || []).find((x) => String(x.code || '').toUpperCase() === String(code || '').trim().toUpperCase());
       if (meKey0 && r0 && r0.host && pubKey(String(r0.host)) === meKey0) {
         const g = MT.Net.savedHost(String(code).toUpperCase());
-        if (g) { startHost(g.code, g.state); return; }
+        if (g) { reprendreSauvegarde(String(code).toUpperCase(), 'Cette salle est la tienne : aucune sauvegarde locale ici. Ouvre-la depuis « Créer une salle ».'); return; }
         toast('Cette salle est la tienne : aucune sauvegarde locale ici. Ouvre-la depuis « Créer une salle ».');
         return;
       }
@@ -1032,16 +1057,7 @@
         toast('Personne ne joue cette partie en ce moment : impossible de la regarder.');
         return;
       }
-      const g = MT.Net.savedHost(code);
-      if (g && g.state) { clearInterval(roomsTimer); startHost(g.code, g.state); return; }
-      // Partie gardée par le serveur (ouverte depuis un autre appareil) : on rapatrie son état d'abord
-      if (MT.Srv && MT.Srv.etat) {
-        toast('Reprise de la partie…');
-        MT.Srv.etat(code).then((e) => {
-          if (e && e.state) { clearInterval(roomsTimer); startHost(e.code, e.state); }
-          else toast('Cette partie n’est plus disponible sur le serveur.');
-        }).catch(() => toast('Serveur injoignable : impossible de reprendre cette partie.'));
-      }
+      reprendreSauvegarde(code);
       return;
     }
     if (del) {
@@ -1064,9 +1080,7 @@
       // Salle que j'ai créée : on ne peut pas s'y connecter comme invité (c'est mon propre identifiant réseau).
       // « Reprendre » recharge la sauvegarde locale et rouvre la salle sous le même code.
       if (j.dataset.rmine) {
-        const g = MT.Net.savedHost(j.dataset.rjoin);
-        if (g) { clearInterval(roomsTimer); startHost(g.code, g.state); return; }
-        toast('Cette salle est la tienne : aucune sauvegarde de cette partie sur cet appareil. Rouvre-la avec « Créer une salle ».');
+        reprendreSauvegarde(j.dataset.rjoin, 'Cette salle est la tienne : aucune sauvegarde de cette partie sur cet appareil. Rouvre-la avec « Créer une salle ».');
         return;
       }
       $('#codeInput').value = j.dataset.rjoin; joinRoom(j.dataset.rjoin, false); return;
