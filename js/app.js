@@ -3493,19 +3493,6 @@
       }
       if (advOk && !creOk) opts.half = 1;
     }
-    // Sort à modes (Tiered, « Choisissez un mode », Spree…) : choisir le mode AVANT de payer,
-    // comme le kicker ou l'aventure (demandé pour Magie curative glissée sur le plateau).
-    if (opts.modeSel == null && chk.ok && R().castModeChoices) {
-      let mc = null;
-      try { mc = R().castModeChoices(shim(), PID, id, opts); } catch (e) { mc = null; }
-      const okC = mc && mc.choices ? mc.choices.filter((x) => x.ok) : [];
-      if (okC.length > 1) {
-        const lab = (x) => { const suf = x.cost ? ' (' + x.cost + ')' : ''; let s2 = x.label || ''; if (suf && s2.endsWith(suf) && s2.slice(0, -suf.length).includes(x.cost)) s2 = s2.slice(0, -suf.length); return s2; };
-        setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, ...okC.map((x) => ({ label: lab(x), html: manaTxt(lab(x)), fn: () => tryCast(id, Object.assign({}, opts, { modeSel: x.idx })) }))]), 0);
-        return;
-      }
-      if (okC.length === 1) { opts.modeSel = okC[0].idx; chk = R().castCheck(shim(), PID, id, opts); }
-    }
     // Kicker : si on peut aussi payer le coût de kicker, on demande
     const k0 = opts.kick == null && (R().info(DB, c).text || '').match(/^(Multikicker|Kicker|Offspring) ((?:\{[^}]+\})+)\s*(?:\(|$)/m);
     const km = k0 && { 1: k0[2], multi: k0[1] === 'Multikicker', lbl: k0[1] === 'Offspring' ? 'progéniture' : 'kicker' };
@@ -3520,6 +3507,19 @@
       for (const o of ocs) { if (o.k === 'reveal') { for (const x of o.cands.slice(0, 12)) items.push({ label: `Avec ${o.lab} : ${cname(V.cards[x].key)}`, fn: () => tryCast(id, Object.assign({}, opts, { opt: o.k, optPick: x })) }); }
         else if (R().castCheck(shim(), PID, id, Object.assign({}, opts, { opt: o.k })).ok) items.push({ label: `Avec ${o.lab}`, fn: () => tryCast(id, Object.assign({}, opts, { opt: o.k })) }); }
       if (items.length > 1) { items.push({ label: 'Sans coût additionnel', fn: () => tryCast(id, Object.assign({}, opts, { opt: false })) }); setTimeout(() => showMenu(ptr.x, ptr.y, items), 0); return; } }
+    // Sort à modes (Tiered, « Choisissez un mode », Spree, Entwine, modes conditionnels…) : choisir le mode AVANT de payer,
+    // après le kicker / le coût additionnel (certains modes dépendent de « si le sort a été kické / si le coût a été payé »).
+    if (opts.modeSel == null && chk.ok && R().castModeChoices) {
+      let mc = null;
+      try { mc = R().castModeChoices(shim(), PID, id, opts); } catch (e) { mc = null; }
+      const okC = mc && mc.choices ? mc.choices.filter((x) => x.ok) : [];
+      if (okC.length > 1) {
+        const lab = (x) => { const suf = x.cost ? ' (' + x.cost + ')' : ''; let s2 = x.label || ''; if (suf && s2.endsWith(suf) && s2.slice(0, -suf.length).includes(x.cost)) s2 = s2.slice(0, -suf.length); return s2; };
+        setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, ...okC.map((x) => ({ label: lab(x), html: manaTxt(lab(x)), fn: () => tryCast(id, Object.assign({}, opts, { modeSel: x.idx })) }))]), 0);
+        return;
+      }
+      if (okC.length === 1) { opts.modeSel = okC[0].idx; chk = R().castCheck(shim(), PID, id, opts); }
+    }
     // Mue / méga mue / déguisement : proposer la face cachée au lieu de jouer face visible d'office
     if (opts.hAlt == null && !opts.noMorph && V.players[PID] && V.players[PID].zones.hand.includes(id) && R().handAlts) {
       const ha = R().handAlts(shim(), PID, c) || [];

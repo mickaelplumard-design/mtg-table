@@ -3196,37 +3196,135 @@
     if (!item.dry && !item.op && !item.modeSel && item.from !== 'copy' && item.text && item.kind !== 'mana') castMode(s, item);
     return item;
   }
-  // Bloc modal d'un texte : « Choose one — • … », Spree (+ {coût} — …), Tiered (• Nom — {coût} — …), Escalate
-  function modeSpec(text) {
+  // Bloc modal d'un texte : « Choose one — • … », « Choose four / up to four / X », « Choose one. If …, choose both instead. »,
+  // Spree (+ {coût} — …), Tiered (• Nom — {coût} — …), Escalate, Entwine (tous les modes payés au coût d'entrelacement).
+  const MODE_NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+  const MODE_FR_NUM = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix'];
+  const modeNum = (w) => { const t = String(w || '').toLowerCase().trim(); return MODE_NUM[t] || (/^\d+$/.test(t) ? +t : 0); };
+  // Conditions des choix conditionnels de modes (« commander », « kicked », « Delirium », etc.).
+  function modeCondOk(s, pid, cond, opts) {
+    if (!s || !s.players || !s.players[pid]) return false;
+    const t = String(cond || '').toLowerCase().replace(/\s+/g, ' ').replace(/\bcardname\b/g, 'this spell').trim();
+    const p = s.players[pid];
+    const bf = bfCards(s).filter((o) => o.ctrl === pid);
+    const ty = (o) => typeStringOf(s.db[o.key] || {}).toLowerCase();
+    const hasType = (o, w) => new RegExp('\\b' + w + '\\b').test(ty(o));
+    if (/^you control a commander as you cast this spell$/.test(t)) {
+      return bf.some((o) => !o.token && (o.isCmd || (p.deck && Array.isArray(p.deck.cards) && p.deck.cards.some((e) => e && e.cmd && e.key === o.key))));
+    }
+    if (/^this spell was (?:cast using )?teamwork$/.test(t)) return !!(opts && opts.teamwork);
+    if (/^this spell was kicked$/.test(t)) return !!(opts && (opts.kicked || opts.kick));
+    if (/^this spell's additional cost was paid$/.test(t)) return !!(opts && opts.opt && opts.opt !== false);
+    if (/^you control a wizard as you cast this spell$/.test(t)) return bf.some((o) => hasType(o, 'wizard'));
+    if (/^you control an artifact and an enchantment as you cast this spell$/.test(t)) return bf.some((o) => hasType(o, 'artifact')) && bf.some((o) => hasType(o, 'enchantment'));
+    if (/^you descended this turn$/.test(t)) return !!(s.turn && p.descT === s.turn.n);
+    if (/^you have max speed$/.test(t)) return (p.speed || 0) >= 4;
+    if (/^you control a nonland permanent you don't own as you cast this spell$/.test(t)) return bf.some((o) => !hasType(o, 'land') && o.owner !== pid);
+    let m;
+    if ((m = t.match(/^an opponent has (\w+) or more cards in (?:their|his or her) graveyard$/))) {
+      const n = modeNum(m[1]); return (s.order || []).some((q) => q !== pid && s.players[q] && (s.players[q].zones.graveyard || []).length >= n);
+    }
+    if ((m = t.match(/^there are (\w+) or more card types among cards in your graveyard$/))) {
+      const n = modeNum(m[1]); const seen = {};
+      for (const id of (p.zones.graveyard || [])) { const c = s.cards[id]; const d = c && s.db[c.key]; if (!d) continue; const y = normTy(typeStringOf(d));
+        for (const ct of ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'land', 'planeswalker', 'sorcery', 'kindred', 'tribal'])
+          if (new RegExp('\\b' + ct + '\\b').test(y)) seen[ct === 'tribal' ? 'kindred' : ct] = 1; }
+      return Object.keys(seen).length >= n;
+    }
+    if ((m = t.match(/^there are (\w+) or more permanent cards? in your graveyard(?: as you cast this spell)?$/))) {
+      const n = modeNum(m[1]); let k = 0;
+      for (const id of (p.zones.graveyard || [])) { const c = s.cards[id]; const d = c && s.db[c.key]; if (!d) continue; const y = normTy(typeStringOf(d));
+        if (/\b(artifact|battle|creature|enchantment|land|planeswalker)\b/.test(y)) k++; }
+      return k >= n;
+    }
+    return false;
+  }
+  function modeSpec(text, ctx) {
     const lines = String(text || '').split('\n').map((l) => l.trim());
+    ctx = ctx || {}; const opts = ctx.opts || {};
     const spree = lines.some((l) => /^Spree\b/i.test(l)), tier = lines.some((l) => /^Tiered\b/i.test(l)); const esc = (lines.find((l) => /^Escalate (\{[^}]+\})+/i.test(l)) || '').match(/^Escalate ((?:\{[^}]+\})+)/i);
-    let ci = lines.findIndex((l) => /^choose (one or both|one or more|any number|up to one|up to two|one|two|three)\b/i.test(l)); const mcost = [];
+    const ent = (lines.find((l) => /^Entwine\s+(?:\{[^}]+\})+/i.test(l)) || '').match(/^Entwine\s+((?:\{[^}]+\})+)/i);
+    const mcost = [];
+    // Modes à « budget » : « Choose any number of modes that total exactly 4. » + puces « [1] … », « [2] … » (même mécanique que Tiered, sans coût de mana).
+    const ttot = lines.find((l) => /^Choose any number of modes that total (?:exactly )?(\d+|x)\b/i.test(l));
+    if (ttot) {
+      const mm = ttot.match(/^Choose any number of modes that total (?:exactly )?(\d+|x)\b/i);
+      const budget = /^x$/i.test(mm[1]) ? Math.max(0, parseInt(opts.x, 10) || 0) : (modeNum(mm[1]) || parseInt(mm[1], 10) || 0);
+      const bl = lines.filter((l) => /^\[\d+\]\s+/.test(l)).map((l) => l.match(/^\[(\d+)\]\s+(.*)$/));
+      if (!bl.length || !budget) return null;
+      const weights = bl.map((x) => +x[1]); const reuse = lines.some((l) => /same mode more than once/i.test(l)); const out = [];
+      const go = (k0, left, cur) => { if (left === 0) { if (cur.length) out.push(cur); return; } for (let k = k0; k < weights.length; k++) if (weights[k] <= left) go(reuse ? k : k + 1, left - weights[k], cur.concat(k)); };
+      go(0, budget, []);
+      if (!out.length) return null;
+      return { bullets: bl.map((x) => x[2]), mcost: [], esc: null, how: 'total', howFr: `modes pour un total de ${budget}`, sets: out, entwine: '', entwineAll: false };
+    }
+    // En-tête : « Choose one — », « Choose four. », « Choose X. », « Delirium — Choose one. If …, choose both instead. »
+    const hre = /^(?:(?:Delirium|Descend \d+) —\s*)?Choose\s+(one or both|one or more|any number|up to\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+|x)|one|two|three|four|five|six|seven|eight|nine|ten|\d+|x)\b(.*)$/i;
+    let ci = -1, raw = '', tail = '';
+    for (let i = 0; i < lines.length; i++) {
+      if (/\bat random\b/i.test(lines[i])) continue;
+      const m = lines[i].match(hre);
+      if (m) { ci = i; raw = m[1].toLowerCase().replace(/\s+/g, ' '); tail = m[2] || ''; break; }
+    }
     let bullets = ci >= 0 ? lines.slice(ci + 1).filter((l) => /^•/.test(l)).map((l) => l.replace(/^•\s*/, '').replace(/^[A-Z][^—.:]{1,40} — /, '')) : [];
     if (spree) { ci = lines.findIndex((l) => /^Spree\b/i.test(l)); bullets = lines.filter((l) => /^\+ (\{[^}]+\})+ — /.test(l)).map((l) => { const m = l.match(/^\+ ((?:\{[^}]+\})+) — (.*)$/); mcost.push(m[1]); return m[2]; }); } // 702.172
     if (tier) { ci = lines.findIndex((l) => /^Tiered\b/i.test(l)); bullets = lines.filter((l) => /^• .+? — (\{[^}]+\})+ — /.test(l)).map((l) => { const m = l.match(/^• .+? — ((?:\{[^}]+\})+) — (.*)$/); mcost.push(m[1]); return m[2]; }); } // 702.183a
-    const NW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }; const rep = lines.some((l) => /You may choose the same mode more than once/i.test(l));
+    const rep = lines.some((l) => /You may choose the same mode more than once/i.test(l));
     const mset = (w, budget, exact) => { const out = []; const go = (k0, left, cur) => { if (cur.length && (!exact || cur.length === exact)) out.push(cur); if (exact && cur.length >= exact) return; for (let k = k0; k < w.length; k++) if (w[k] <= left) go(k, left - w[k], cur.concat(k)); }; go(0, budget, []); return out; };
     const pw = lines.findIndex((l) => /^Choose up to (\w+) \{P\} worth of modes/i.test(l));
-    if (pw >= 0) { const B = NW[lines[pw].match(/^Choose up to (\w+)/i)[1].toLowerCase()] || +lines[pw].match(/^Choose up to (\w+)/i)[1] || 0; const pb = lines.filter((l) => /^(\{P\})+ — /.test(l)).map((l) => l.match(/^((?:\{P\})+) — (.*)$/));
+    if (pw >= 0) { const B = modeNum(lines[pw].match(/^Choose up to (\w+)/i)[1]); const pb = lines.filter((l) => /^(\{P\})+ — /.test(l)).map((l) => l.match(/^((?:\{P\})+) — (.*)$/));
       if (!B || pb.length < 1) return null; const w = pb.map((m) => m[1].length / 3); // 700.2i : pattes
       return { bullets: pb.map((m) => m[2]), mcost: [], esc: null, how: 'paw', howFr: `des modes pour ${B} 🐾 au plus (un mode peut être pris plusieurs fois)`, sets: mset(w, B, 0) }; }
     if (ci < 0 || bullets.length < 2) return null;
-    const how = spree ? 'one or more' : tier ? 'one' : lines[ci].match(/^choose (one or both|one or more|any number|up to one|up to two|one|two|three)/i)[1].toLowerCase();
-    const n = bullets.length, all = [];
-    for (let mask = 1; n <= 5 && mask < (1 << n); mask++) { const ix = []; for (let k = 0; k < n; k++) if ((mask >> k) & 1) ix.push(k); all.push(ix); }
-    let sets = how === 'one' || how === 'up to one' ? bullets.map((_, k) => [k]) : how === 'up to two' ? all.filter((x) => x.length <= 2) : how === 'two' ? all.filter((x) => x.length === 2) : how === 'three' ? all.filter((x) => x.length === 3) : all;
-    if (rep && NW[how]) sets = mset(bullets.map(() => 1), NW[how], NW[how]); // 700.2d : même mode plusieurs fois
-    if (!sets.length) sets = bullets.map((_, k) => [k]);
-    return { bullets, mcost, esc, how, sets };
+    let how = spree ? 'one or more' : tier ? 'one' : raw;
+    // Condition « If …, [you may] choose both / two / one or more / any number instead. »
+    const cm = tail.match(/\bIf\s+(.+?),\s*(?:you may\s+)?choose\s+([^.;\n]+?)\s+instead\b/i);
+    if (cm && modeCondOk(ctx.s, ctx.pid, cm[1], opts)) {
+      let h = cm[2].toLowerCase().trim();
+      if (h === 'both') h = bullets.length === 2 ? 'one or both' : 'two';
+      how = h;
+    }
+    const n = bullets.length;
+    // Nombre de modes : exact (« two », « four », « X ») ou plafond (« up to four », « any number »).
+    let limit = 0, cap = 0;
+    if (/^x$/.test(how)) limit = Math.max(0, parseInt(opts.x, 10) || 0);
+    else if (/^up to\s+/.test(how)) { limit = modeNum(how.replace(/^up to\s+/, '')); cap = limit; }
+    else if (how === 'one or both') { limit = 2; cap = 2; }
+    else if (how === 'one or more' || how === 'any number') { limit = 0; cap = 0; }
+    else { limit = modeNum(how); cap = limit; }
+    let sets = [];
+    if (n <= 5) {
+      for (let mask = 1; mask < (1 << n); mask++) { const ix = []; for (let k = 0; k < n; k++) if ((mask >> k) & 1) ix.push(k);
+        if (how === 'one' || how === 'up to one') { if (ix.length === 1) sets.push(ix); }
+        else if (how === 'one or more' || how === 'any number') sets.push(ix);
+        else if (how === 'one or both') { if (ix.length <= 2) sets.push(ix); }
+        else if (/^up to\s+/.test(how)) { if (ix.length <= cap) sets.push(ix); }
+        else if (ix.length === limit) sets.push(ix);
+      }
+    }
+    if (rep && /^up to\s+/.test(how) && cap > 0) sets = mset(bullets.map(() => 1), cap, 0); // 700.2d : même mode plusieurs fois
+    else if (rep && limit > 0) sets = mset(bullets.map(() => 1), limit, limit);
+    else if (rep && (how === 'one or more' || how === 'any number')) sets = mset(bullets.map(() => 1), bullets.length, 0);
+    if (!sets.length) { if (/^x$/.test(how) || /^up to\s+/.test(how) || /^\d+$/.test(how)) return null; sets = bullets.map((_, k) => [k]); }
+    // Entwine : tous les modes en payant le coût d'entrelacement (s'il n'est pas déjà permis sans payer).
+    const entwine = ent ? ent[1] : '';
+    const allIx = bullets.map((_, k) => k);
+    let entwineAll = false;
+    if (entwine && !sets.some((x) => x.length === n && allIx.every((k) => x.includes(k)))) { sets.push(allIx.slice()); entwineAll = true; }
+    const howFr = MODE_FR[how] || (/^up to\s+/.test(how) ? `jusqu’à ${MODE_FR_NUM[cap] || cap} mode(s)` : /^x$/.test(how) ? `${MODE_FR_NUM[limit] || limit} mode(s)` : `${MODE_FR_NUM[limit] || limit || 'un'} mode(s)`);
+    return { bullets, mcost, esc, how, howFr, sets, entwine, entwineAll };
   }
-  function modeCost(ms, x) { return (ms.mcost.length ? x.map((k) => ms.mcost[k] || '').join('') : '') + (ms.esc ? ms.esc[1].repeat(Math.max(0, x.length - 1)) : ''); }
+  function modeCost(ms, x) {
+    return (ms.mcost.length ? x.map((k) => ms.mcost[k] || '').join('') : '') + (ms.esc ? ms.esc[1].repeat(Math.max(0, x.length - 1)) : '')
+      + (ms.entwine && ms.entwineAll && x.length === ms.bullets.length ? ms.entwine : '');
+  }
   function modeLabels(s, it, ms, sets) { const d = s.db[it.key] || {}; const n = ms.bullets.length;
     const frB = String(d.textFr || '').split('\n').map((l) => l.trim()).filter((l) => /^•/.test(l)).map((l) => l.replace(/^•\s*/, ''));
     const lab = (k) => (frB.length === n ? frB[k] : ms.bullets[k].replace(/CARDNAME/g, '~'));
     return sets.map((x) => x.map(lab).join('  +  ') + (modeCost(ms, x) ? ' (' + modeCost(ms, x) + ')' : '')); }
-  const MODE_FR = { one: 'un mode', two: 'deux modes', three: 'trois modes', 'one or both': 'un mode ou les deux', 'one or more': 'un ou plusieurs modes', 'any number': 'les modes voulus', 'up to one': 'au plus un mode', 'up to two': 'jusqu’à deux modes' };
-  function castMode(s, it) { const ms = modeSpec(it.text); if (!ms) return;
-    let sets = ms.sets; if (ms.mcost.length || ms.esc) sets = sets.filter((x) => !modeCost(ms, x) || planPay(s, it.ctrl, modeCost(ms, x), 0, 0).ok);
+  const MODE_FR = { one: 'un mode', two: 'deux modes', three: 'trois modes', four: 'quatre modes', five: 'cinq modes', six: 'six modes', 'one or both': 'un mode ou les deux', 'one or more': 'un ou plusieurs modes', 'any number': 'les modes voulus', 'up to one': 'au plus un mode', 'up to two': 'jusqu’à deux modes' };
+  function castMode(s, it) { const ms = modeSpec(it.text, { s, pid: it.ctrl, opts: it }); if (!ms) return;
+    let sets = ms.sets; if (ms.mcost.length || ms.esc || ms.entwine) sets = sets.filter((x) => !modeCost(ms, x) || planPay(s, it.ctrl, modeCost(ms, x), 0, 0).ok);
     if (!sets.length) { L(s, it.ctrl, `Aucun mode payable pour §0.`, [it.key], 'warn'); return; }
     it.modePend = true; it.needT = false;
     addPick(s, it.ctrl, `${St().cardName(s, { key: it.key })} : choisis ${MODE_FR[ms.how] || ms.howFr}`, sets.map((x) => x.join(',')), { op: 'castMode', sid: it.sid, costs: sets.map((x) => modeCost(ms, x)) }, it.key, null, modeLabels(s, it, ms, sets)); }
@@ -3234,7 +3332,7 @@
   // Chaque entrée donne le coût supplémentaire du mode et dit si le coût total (base + mode) est payable.
   function castModeChoices(s, pid, id, opts) {
     const c = s.cards[id]; const i = c && info(s.db, c); if (!i) return null;
-    const ms = modeSpec(i.text); if (!ms) return null;
+    const ms = modeSpec(i.text, { s, pid, opts: opts || {} }); if (!ms) return null;
     const it = { key: c.key, text: i.text };
     const choices = ms.sets.map((x) => {
       const cost = modeCost(ms, x);
@@ -8378,18 +8476,18 @@
     }
     // Sorts / capacités modaux : « Choose one — • … • … » → modes choisis au lancement (it.modeSel) ; sinon (texte venu d'ailleurs) à la résolution.
     {
-      const ms = !it.mode && modeSpec(text);
+      const ms = !it.mode && modeSpec(text, { s, pid: ctrl, opts: it });
       if (ms && it.modeSel) { applyEffects(s, Object.assign({}, it, { mode: true }), it.modeSel.map((k) => ms.bullets[k]).filter(Boolean).join('\n'), src); return; }
       if (ms) {
         const { bullets, mcost, esc, how } = ms;
         if (it.dry) { for (const b of bullets) applyEffects(s, it, b, src); return; }
         const n = bullets.length; let sets = ms.sets;
         const setCost = (x) => modeCost(ms, x);
-        if (mcost.length || esc) { sets = sets.filter((x) => !setCost(x) || planPay(s, ctrl, setCost(x), 0, 0).ok); if (!sets.length) { L(s, ctrl, `Aucun mode payable pour §0.`, [it.key], 'warn'); return; } }
+        if (mcost.length || esc || ms.entwine) { sets = sets.filter((x) => !setCost(x) || planPay(s, ctrl, setCost(x), 0, 0).ok); if (!sets.length) { L(s, ctrl, `Aucun mode payable pour §0.`, [it.key], 'warn'); return; } }
         const d = s.db[it.key] || (src && s.db[src.key]) || {};
         const frB = String(d.textFr || '').split('\n').map((l) => l.trim()).filter((l) => /^•/.test(l)).map((l) => l.replace(/^•\s*/, ''));
         const lab = (k) => (frB.length === n ? frB[k] : bullets[k].replace(/CARDNAME/g, '~'));
-        const howFr = { one: 'un mode', two: 'deux modes', three: 'trois modes', 'one or both': 'un mode ou les deux', 'one or more': 'un ou plusieurs modes', 'any number': 'les modes voulus', 'up to one': 'au plus un mode', 'up to two': 'jusqu’à deux modes' }[how];
+        const howFr = { one: 'un mode', two: 'deux modes', three: 'trois modes', four: 'quatre modes', five: 'cinq modes', six: 'six modes', 'one or both': 'un mode ou les deux', 'one or more': 'un ou plusieurs modes', 'any number': 'les modes voulus', 'up to one': 'au plus un mode', 'up to two': 'jusqu’à deux modes' }[how] || ms.howFr;
         addPick(s, ctrl, `${St().cardName(s, src || { key: it.key })} : choisis ${howFr}`, sets.map((x) => x.join(',')),
           { op: 'mode', sub: Object.assign({}, it, { mode: true }), bullets, srcId: src ? src.id : null, costs: sets.map(setCost) }, it.key, null, sets.map((x) => x.map(lab).join('  +  ') + (setCost(x) ? ' (' + setCost(x) + ')' : '')));
         return;
