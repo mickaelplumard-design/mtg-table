@@ -5646,14 +5646,29 @@
   // rend la main au pincement. Le procédé tient au changement du meta viewport lui-même.
   // iOS agrandit la page quand un champ de saisie prend le focus, et l'échelle reste après la fermeture
   // de la fenêtre. Le retour à 1 n'est pris en compte qu'une fois le clavier refermé : on retente.
+  let dernierResetZoom = 0;
   function resetPageZoom() {
     const vm = document.querySelector('meta[name="viewport"]'); if (!vm) return;
+    dernierResetZoom = Date.now();
     const base = 'width=device-width, initial-scale=1';
     for (const delai of [0, 150, 400, 800]) setTimeout(() => {
       vm.setAttribute('content', base + ', maximum-scale=1, user-scalable=no');
       window.scrollTo(0, 0);
       setTimeout(() => vm.setAttribute('content', base), 40);
     }, delai);
+  }
+  // iOS referme le clavier en différé : remettre l'échelle juste après la fermeture de la fenêtre était
+  // trop tôt (la même remise à 1 par le bouton des options, plus tard, fonctionne). On surveille donc
+  // l'échelle quelques secondes et on remet à 1 dès qu'elle est agrandie.
+  let veilleZoom = null;
+  function veillerZoom(ms) {
+    clearInterval(veilleZoom);
+    const fin = Date.now() + (ms || 4000);
+    veilleZoom = setInterval(() => {
+      const vv = window.visualViewport;
+      if (Date.now() > fin) { clearInterval(veilleZoom); veilleZoom = null; return; }
+      if (vv && vv.scale > 1.01 && Date.now() - dernierResetZoom > 900) resetPageZoom();
+    }, 250);
   }
   function openModal(m) {
     modal = m; $('#modalWrap').hidden = false;
@@ -5674,7 +5689,7 @@
     // iPhone : la fenêtre large (liste du deck, cimetière…) élargit la page ; en la fermant le navigateur
     // ne recadre pas et on retrouve un plateau minuscule, dézoomé. On refait la mise en page nous-mêmes.
     requestAnimationFrame(() => {
-      resetPageZoom(); window.scrollTo(0, 0);
+      resetPageZoom(); veillerZoom(4000); window.scrollTo(0, 0);
       fitZones(); fitBoards(); drawArrows();
     });
   }
