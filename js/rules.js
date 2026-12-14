@@ -1025,7 +1025,7 @@
         SurveilNum: 'ValidPlayer', GainLifeRadiation: 'ValidPlayer', Devotion: 'ValidPlayer', AttackRequirement: 'ValidCard|ValidAttacker',
         CantAttackUnless: 'ValidCard', ManaConvert: 'ValidPlayer|ValidCard', AssignCombatDamageAsUnblocked: 'ValidCard', MustBlock: 'ValidCreature', CantBlockUnless: 'ValidCard' };
       // paramètres propres à certains modes (et leur forme acceptée)
-      const SIMPLE_X = { CantPutCounter: { CounterType: /^[A-Z0-9]+$/ }, NumLoyaltyAct: { Twice: /^True$/ }, CantDraw: { DrawLimit: /^\d+$/ }, CantSacrifice: { ValidCause: /^(Spell,Activated|Triggered\.YouCtrl|SpellAbility\.OppCtrl)$/, ForCost: /^(True|False)$/ }, CantExile: { ValidCause: /^Triggered\.YouCtrl$/, ForCost: /^False$/ }, CantPreventDamage: { IsCombat: /^True$/ }, MinMaxBlocker: { Min: /^\d+$/, Max: /^\d+$/ },
+      const SIMPLE_X = { CantPutCounter: { CounterType: /^[A-Z0-9]+$/ }, NumLoyaltyAct: { Twice: /^True$/ }, CantDraw: { DrawLimit: /^\d+$/ }, CantSacrifice: { ValidCause: /^(Spell,Activated|Triggered\.YouCtrl|SpellAbility\.OppCtrl)$/, ForCost: /^(True|False)$/ }, CantExile: { ValidCause: /^Triggered\.YouCtrl$/, ForCost: /^False$/ }, CantPreventDamage: { IsCombat: /^True$/ }, MinMaxBlocker: { Min: /^(\d+|All)$/, Max: /^\d+$/ },
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
         InfectDamage: { CheckSVar: /./, SVarCompare: /^(GE|LE|EQ|GT|LT|NE)-?\d+$/ },
         CantAttackUnless: { Target: /^(You|Planeswalker\.YouCtrl)(,(You|Planeswalker\.YouCtrl))?$/, Cost: /^(\d+|X)$/, RememberingAttacker: /^True$/ }, ManaConvert: { ManaConversion: /^AnyType->AnyColor$/ }, AssignCombatDamageAsUnblocked: { Optional: /^True$/ }, CantBlockUnless: { Cost: /^\d+$/ },
@@ -16778,8 +16778,12 @@
           if (myDefs.indexOf(d) < 0) continue;
           const n = blockersOf(s, aid).filter((b) => s.cards[b] && s.cards[b].ctrl === d).length;
           if (n === 1 && kwOf(s, s.cards[aid]).menace) { warn(s, pid, '§0 a la menace : il faut au moins deux bloqueurs.', [s.cards[aid].key]); return true; }
-          for (const [o, q] of fgStatsAll(s, 'MinMaxBlocker')) if (n && fgValid(s, o, q.ValidCard, { card: s.cards[aid] })) { // Pathrazer (3 bloqueurs ou plus), Hungering Hydra (un seul)
-            if (q.Min && n < +q.Min) { warn(s, pid, `§0 ne peut être bloqué(e) que par ${q.Min} créatures ou plus.`, [s.cards[aid].key]); return true; }
+          for (const [o, q] of fgStatsAll(s, 'MinMaxBlocker')) if (n && fgValid(s, o, q.ValidCard, { card: s.cards[aid] })) { // Pathrazer (3 bloqueurs ou plus), Hungering Hydra (un seul), Tromokratis (toutes)
+            if (q.Min === 'All') { // « à moins que toutes les créatures que le joueur défenseur contrôle ne la bloquent »
+              const tot = (s.players[d] && s.players[d].zones ? s.players[d].zones.battlefield : []).filter((id) => s.cards[id] && isCreature(s.db, s.cards[id])).length;
+              if (n < tot) { warn(s, pid, `§0 ne peut être bloqué(e) que si toutes les créatures du défenseur le bloquent.`, [s.cards[aid].key]); return true; }
+            }
+            else if (q.Min && n < +q.Min) { warn(s, pid, `§0 ne peut être bloqué(e) que par ${q.Min} créatures ou plus.`, [s.cards[aid].key]); return true; }
             if (q.Max && n > +q.Max) { warn(s, pid, `§0 ne peut pas être bloqué(e) par plus de ${q.Max} créature(s).`, [s.cards[aid].key]); return true; }
           }
         }

@@ -17117,5 +17117,31 @@ t('Deep-Sea Kraken : suspendu, un sort adverse retire un marqueur temps (et le d
   return true;
 });
 
+// Tromokratis : statique Forge MinMaxBlocker | Min$ All — « ne peut être bloqué que si toutes les créatures
+// du joueur défenseur le bloquent » (un seul bloqueur est refusé, et une créature engagée empêche le blocage).
+t('Tromokratis : blocage uniquement si toutes les créatures du défenseur le bloquent', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 73, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const trom = H.add(s, 'A', k('Tromokratis'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: trom, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  MT.Rules.enter(s, 'blockers');
+  H.act(s, 'B', { type: 'block', id: b1, att: trom });
+  H.act(s, 'B', { type: 'confirmBlock' });
+  if (!s.lastWarn || !/toutes les créatures/.test(s.lastWarn.msg || '')) return 'blocage partiel accepté : ' + JSON.stringify(s.lastWarn);
+  if (s.combat.pending && !s.combat.pending.includes('B')) return 'le défenseur a été avancé malgré le refus';
+  H.act(s, 'B', { type: 'block', id: b2, att: trom });
+  H.act(s, 'B', { type: 'confirmBlock' });
+  if (s.combat.blockers[b1] !== trom || s.combat.blockers[b2] !== trom) return 'blocage total refusé : ' + JSON.stringify(s.combat.blockers) + ' | ' + JSON.stringify(s.lastWarn);
+  // Une créature engagée ne peut pas bloquer : le blocage par les deux autres est alors illégal
+  const b3 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[b3].tapped = true;
+  s.combat.pending = ['B']; s.lastWarn = null;
+  H.act(s, 'B', { type: 'confirmBlock' });
+  if (!s.lastWarn || !/toutes les créatures/.test(s.lastWarn.msg || '')) return 'blocage accepté alors qu’une créature engagée ne bloque pas : ' + JSON.stringify(s.lastWarn);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
