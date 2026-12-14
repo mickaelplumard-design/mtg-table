@@ -301,7 +301,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|attackingYou|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|harnessed|inZoneBattlefield|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy Player\.TriggeredTarget|ControlledBy Player\.IsRemembered|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|TargetedPlayerOwn|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|attackingYou|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|harnessed|inZoneBattlefield|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy Player\.TriggeredTarget|ControlledBy Player\.IsRemembered|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|TargetedPlayerOwn|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -421,6 +421,10 @@
         if (/^named[A-Z]/.test(x)) { const nm = fgNorm(x.slice(5)); const dd = s.db[c.key] || {};
           return fgNorm(dd.name || '') === nm || fgNorm(dd.nameFr || '') === nm || fgNorm(c.key) === nm; }
         if (x === 'inZoneBattlefield') return zoneOf(s, c.id) === 'battlefield';
+        // « Card.inRealZone Graveyard » (Mimic Vat : la carte du déclencheur est bien au cimetière) :
+        // le filtre porte sur la zone RÉELLE de l'objet. La forme collée « inRealZoneBattlefield » reste
+        // hors de FG_PROP : la reconnaître basculerait des dizaines de cartes sur leur déclencheur Forge.
+        if ((m = x.match(/^inRealZone\s+(Battlefield|Graveyard|Exile|Hand|Library)$/i))) return zoneOf(s, c.id) === m[1].toLowerCase();
         if (x === 'IsCommander') return !!c.isCmd;
         if (x === 'YouDontCtrl') return c.ctrl !== src.ctrl;
         if (x === 'attackedThisTurn') return !!s.turn && c.atkTurn === s.turn.n;
@@ -4992,10 +4996,11 @@
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen', 'RememberLKI'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
-    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar'],
+    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'Imprint'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory'],
-    Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor'],
+    Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted'],
+    Bookkeeping: ['ForgetImprinted', 'NoteCards'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'RememberFound', 'MinTotalCMC', 'RememberRevealed',
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
@@ -5031,7 +5036,7 @@
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
-  const FG_DEF = /^(ExiledWith|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(ExiledWith|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).replace(/\.withoutSuspend$/i, '').split('.!')).every((y) => FG_DEF.test(y.trim())
     || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
   const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore', BLIGHT: 'blight' };
@@ -5895,7 +5900,10 @@
             // sur la carte choisie — sans le jeu défini, « Creature » était testé contre tout le plateau.
             const remSet = remCd ? (me.fgMem || []).map((id) => (id && s.cards[id] ? s.cards[id] : null)).filter(Boolean)
               : chCd ? ((s.cards[me.id] || me).chosenCards || []).map((id) => (id && s.cards[id] ? s.cards[id] : null)).filter(Boolean) : null;
-            const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?|ChosenCards?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : undefined)) : undefined;
+            // « ConditionDefined$ TriggeredNewCardLKICopy » (Mimic Vat) : la condition porte sur la carte du déclencheur
+            const tgCd2 = /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(cd0) && it2.ctxId && s.cards[it2.ctxId];
+            const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?|ChosenCards?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : undefined))
+              : tgCd2 ? ((d) => (/^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(d).trim()) ? [{ card: s.cards[it2.ctxId] }] : undefined)) : undefined;
             if (p.Condition && !fgCond(s, me, sc, p, it2, ctx2)) condOk = false;
             else if ((p.ConditionPresent || p.ConditionCheckSVar || p.ConditionCompare) && !fgCond(s, me, sc, p, it2, ctx2, 'Condition', defs0)) condOk = false;
           } catch (e) { /* condition illisible : on demande comme avant */ }
@@ -5909,7 +5917,10 @@
           UntapAll: 'dégager', TapAll: 'engager', PutCounter: 'poser un marqueur sur', PutCounterAll: 'poser des marqueurs sur' };
         const DFRNAME = { 'the exiled card': 'la carte exilée', 'the exiled creature': 'la créature exilée', 'the discarded card': 'la carte défaussée',
           'the sacrificed creature': 'la créature sacrifiée', 'the revealed card': 'la carte révélée', 'the card': 'la carte', 'CARDNAME': 'cette carte' };
-        const verb = DBFR[p.DB] || '';
+        let verb = fgApi(p) === 'ChangeZone' && /^Exile$/i.test(String(p.Destination || '')) ? 'exiler' : (DBFR[p.DB] || '');
+        // « You may exile that card » (Mimic Vat) : le premier nœud de la chaîne n'est pas celui qui exile,
+        // mais la phrase dit clairement ce que le joueur choisit — la question se lit sur elle.
+        if (!verb && /^you may exile\b/i.test(String(it.text || ''))) verb = 'exiler';
         let thing = DFRNAME[String(p.DefinedDesc || '').trim()] || '';
         if (!thing && p.Defined === 'Remembered') {
           // carte mémorisée au cimetière = carte défaussée (Malcolm : « RememberDiscarded »)
@@ -5999,9 +6010,13 @@
           const cd0 = String(p.ConditionDefined || '').split('&')[0].trim();
           const remCd = /^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?)$/.test(cd0);
           const chCd = /^ChosenCards?$/.test(cd0); // « ConditionDefined$ ChosenCard » (Deadbridge Chant) : la carte choisie
+          // « ConditionDefined$ TriggeredNewCardLKICopy » (Mimic Vat : la carte morte est-elle bien au cimetière ?) :
+          // la condition porte sur la carte du déclencheur, pas sur le champ de bataille.
+          const tgCd = /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(cd0) && it.ctxId && s.cards[it.ctxId];
           const remSet = remCd ? (me.fgMem || []).map((id) => cardOf(id)).filter(Boolean)
             : chCd ? ((cardOf(me.id) || me).chosenCards || []).map((id) => cardOf(id)).filter(Boolean) : null;
-          const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?|ChosenCards?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : [])) : undefined;
+          const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?|ChosenCards?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : []))
+            : tgCd ? ((d) => (/^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(d).trim()) ? [{ card: s.cards[it.ctxId] }] : [])) : undefined;
           // « Condition$ Blessing » (Ocelot Pride : jetons copiés seulement avec la bénédiction de la cité) : mot
           // de condition porté par le nœud, pas par un préfixe Condition… — faux, l'effet n'a pas lieu.
           cOk = p.Condition
@@ -6090,6 +6105,12 @@
             case 'ReplacedPlayer': case 'TriggeredPlayer': case 'TriggeredActivator': add(it.ctxPid ? { pid: it.ctxPid } : null); break;
             case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredPlayer': case 'ValidLibrary Card.TopLibrary+OwnedBy TriggeredTarget': case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredTarget': { const q2 = it.ctxPid; add(q2 && s.players[q2] ? { pid: q2 } : null); break; }
             case 'ExiledWith': { for (const q2 of s.order) for (const id2 of s.players[q2].zones.exile || []) { const c2 = s.cards[id2]; if (c2 && me && c2.exBy === me.id) add({ card: c2 }); } break; }
+            // « Defined$ Imprinted » (Mimic Vat) : les cartes empreintes sur la source (ChangeZone | Imprint$ True),
+            // encore en exil. « Imprinted.ExiledWithSource » ajoute la contrainte « exilée au nom de la source ».
+            case 'Imprinted': case 'Imprinted.ExiledWithSource': {
+              const exOnly = /ExiledWithSource$/.test(d0);
+              for (const id of ((cardOf(me.id) || me).fgImp || [])) { const cc = s.cards[id]; if (cc && zoneOf(s, id) === 'exile' && (!exOnly || cc.exBy === me.id)) add({ card: cc }); }
+              break; }
             case 'TriggeredTargetController': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { pid: s.cards[it.ctxOtherId].ctrl } : it.ctxPid ? { pid: it.ctxPid } : null); break;
             // « Defined$ TriggeredSourcesController » (Nelly Borca) : les contrôleurs des créatures SOURCES du
             // déclencheur groupé (« Whenever one or more creatures … deal combat damage »), listées par it.ctxSrcs
@@ -6366,8 +6387,15 @@
         } break;
         case 'Cleanup':
           if (p.ClearRemembered) me.fgMem = [];
+          if (p.ClearImprinted) (cardOf(me.id) || me).fgImp = []; // Mimic Vat : les anciennes empreintes retournent au cimetière
           if (p.ClearChosenCard === 'True') { (cardOf(me.id) || me).chosenCards = []; } // Kamiz : la carte choisie n'est plus retenue
           if (p.ClearChosenColor === 'True') { (cardOf(me.id) || me).chosenColor = null; } // Skrelv : la couleur choisie ne sert plus
+          break;
+        case 'Bookkeeping': // « ForgetImprinted$ TriggeredCard » : la carte empreinte a quitté l'exil
+          if (p.ForgetImprinted && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.ForgetImprinted))) {
+            const fi = ((cardOf(me.id) || me).fgImp || []).filter((id) => id !== it.ctxId);
+            (cardOf(me.id) || me).fgImp = fi;
+          }
           break;
         case 'ChangeZone': case 'ChangeZoneAll': {
           const from = ZN[p.Origin];
@@ -6636,6 +6664,8 @@
               St().moveCard(s, ctrl, c.id, { zone: to }, true); if (to === 'exile' && p.ExileFaceDown === 'True') c.faceDown = true;
               // « … until CARDNAME leaves the battlefield » (Banishing Light, Ossification) : la carte exilée revient au départ de la source
               if (to === 'exile' && p.Duration === 'UntilHostLeavesPlay' && me && zoneOf(s, me.id) === 'battlefield') (me.linkedExile = me.linkedExile || []).push(c.id);
+              // « Imprint$ True » (Mimic Vat) : la carte exilée est empreinte sur la source (« Defined$ Imprinted »)
+              if (to === 'exile' && p.Imprint === 'True' && me) { me.fgImp = ((me.fgImp || []).filter((x) => x !== c.id)).concat(c.id); c.exBy = me.id; }
             }
             if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(c.id);
             // « ForgetChanged$ True » (Risen Reef, Treasure Chest) : la carte déplacée cesse d'être retenue —

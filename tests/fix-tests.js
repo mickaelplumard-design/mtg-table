@@ -15086,5 +15086,56 @@ t('Hydroelectric Specimen : pas de déclencheur sans sort à cibler', () => {
   return true;
 });
 
+// 813. Mimic Vat : « Imprint — Whenever a nontoken creature dies, you may exile that card » puis
+// « {3}, {T} : un jeton qui est une copie de la carte exilée, célérité, exilé à la fin du tour ».
+t('Mimic Vat : la créature morte est empreinte, le jeton copie a la célérité et part à la fin du tour', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 724, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; s.stack = []; s.choices = [];
+  const vat = H.add(s, 'A', k('Mimic Vat'), 'battlefield');
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[vat], 'A', s.cards[bears], 8, false); MT.Rules.sba(s);
+  if (!(s.stack || []).length) return 'aucun déclencheur après la mort de la créature non-jeton';
+  H.yes = true; H.resolve(s); H.yes = true;
+  if (H.zone(s, bears) !== 'exile') return 'la créature morte est en ' + H.zone(s, bears) + ' (exil attendu)';
+  if (!(s.cards[vat].fgImp || []).includes(bears)) return 'la carte exilée n’est pas empreinte sur la Cuve';
+  const acts = MT.Rules.info(s.db, s.cards[vat]).acts;
+  const idx = acts.findIndex((a) => !a.mana && /3/.test(String(a.cost || '')));
+  if (idx < 0) return 'capacité {3},{T} introuvable : ' + JSON.stringify(acts.map((a) => a.cost));
+  for (const l of H.lands(s, 'A', k('Island'), 3)) H.act(s, 'A', { type: 'tapMana', id: l });
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: vat, idx });
+  H.resolve(s);
+  const tok = s.players.A.zones.battlefield.map((id) => s.cards[id]).find((c) => c.token);
+  if (!tok) return 'aucun jeton créé';
+  const d = s.db[tok.key] || {};
+  if (!/Bear/.test(String(d.type || ''))) return 'le jeton ne copie pas la créature : ' + d.type;
+  if (String(d.power) !== '2' || String(d.toughness) !== '2') return 'jeton ' + d.power + '/' + d.toughness + ' (2/2 attendu)';
+  if (!MT.Rules.kwOf(s, tok).haste) return 'le jeton n’a pas la célérité';
+  if (!tok.eotExile) return 'le jeton ne sera pas exilé à la fin du tour';
+  H.nextTurn(s);
+  if (H.zone(s, tok.id) === 'battlefield') return 'le jeton est encore sur le champ de bataille au tour suivant';
+  return true;
+});
+
+// 814. Mimic Vat : refus → rien n'est exilé ; une nouvelle empreinte renvoie l'ancienne carte au cimetière.
+t('Mimic Vat : refus sans exil, puis la nouvelle empreinte renvoie l’ancienne au cimetière', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 725, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; s.stack = []; s.choices = [];
+  const vat = H.add(s, 'A', k('Mimic Vat'), 'battlefield');
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const kill = (id) => { MT.Rules.dealDamage(s, s.cards[vat], 'A', s.cards[id], 8, false); MT.Rules.sba(s); };
+  kill(bears);
+  H.yes = false; H.resolve(s); H.yes = true;
+  if (H.zone(s, bears) !== 'graveyard') return 'refus : la carte est en ' + H.zone(s, bears) + ' (cimetière attendu)';
+  if ((s.cards[vat].fgImp || []).length) return 'refus : une empreinte a été posée quand même';
+  kill(giant); H.resolve(s);
+  if (H.zone(s, giant) !== 'exile') return 'acceptation : la créature est en ' + H.zone(s, giant);
+  const elf = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  kill(elf); H.resolve(s);
+  if (H.zone(s, elf) !== 'exile') return 'la seconde carte n’est pas exilée : ' + H.zone(s, elf);
+  if (H.zone(s, giant) !== 'graveyard') return 'l’ancienne carte empreinte est en ' + H.zone(s, giant) + ' (cimetière attendu)';
+  if (!(s.cards[vat].fgImp || []).length) return 'la nouvelle empreinte n’existe pas';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
