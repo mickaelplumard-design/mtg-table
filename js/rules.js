@@ -2491,7 +2491,10 @@
     if (/\bno abilities\b|\bwithout abilities\b/.test(f)) { if (!hasNoAbilities(s, c)) return false; f = f.replace(/\b(?:with|that has|without) no abilities\b/g, '').trim(); if (!f) return true; }
     if (!f) return true;
     const i = info(s.db, c);
-    if (/ (and|or) /.test(f)) return f.split(/ (?:and|or) /).some((x) => matchF(s, c, x));
+    // Liste de types séparés par des virgules ou and/or : « Plains, Island, Swamp, or Mountain »
+    // (Farseek, Nature's Lore…), « artifact, creature, or land » : chacune est une alternative.
+    const alts = f.split(/\s*,\s*(?:or\s+|and\s+)?|\s+(?:and|or)\s+/).map((x) => x.trim()).filter(Boolean);
+    if (alts.length > 1) return alts.some((x) => matchF(s, c, x));
     return f.split(/\s+/).every((w) => {
       w = w.replace(/^[,.;:]+|[,.;:]+$/g, ''); if (!w) return true;
       let neg = false;
