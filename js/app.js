@@ -6371,7 +6371,7 @@
         renderModal();
       }; });
       { const all = box.querySelector('[data-payall]'); if (all) all.onclick = () => { if (modal.sel.size === srcs.length) modal.sel.clear(); else srcs.forEach((x) => modal.sel.add(x.id)); renderModal(); }; }
-      { const au = box.querySelector('[data-payauto]'); if (au) au.onclick = () => { const o = modal.opts || {}; closeModal(); act(Object.assign({ type: 'cast', id: modal.id }, o)); }; }
+      { const au = box.querySelector('[data-payauto]'); if (au) au.onclick = () => { const idc = modal.id; const o = modal.opts || {}; closeModal(); act(Object.assign({ type: 'cast', id: idc }, o)); }; }
       { const go = box.querySelector('[data-paygo]'); if (go) go.onclick = () => { const o = Object.assign({}, modal.opts || {}, { paySrc: [...modal.sel] }); const idc = modal.id; closeModal(); act(Object.assign({ type: 'cast', id: idc }, o)); }; }
       return;
     } else if (modal.type === 'pstats') {
@@ -6436,6 +6436,16 @@
   // ---------- Chat et clavier ----------
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { hideMenu(); if (modal) closeModal(); return; }
+    // Fenêtre de paiement : Espace = Automatique s'il manque du mana, sinon Payer et lancer.
+    if (modal && modal.type === 'pay' && (e.key === ' ' || e.code === 'Space') && !e.repeat) {
+      e.preventDefault();
+      const c = V && V.cards[modal.id]; const d = c && DB[c.key];
+      const srcs = (R().paySources && R().paySources(shim(), PID)) || [];
+      const ok = !!(c && d && enoughFor(modal.sel || new Set(), srcs, d.cost || ''));
+      const btn = document.querySelector(ok ? '#modal [data-paygo]' : '#modal [data-payauto]');
+      if (btn) btn.click();
+      return;
+    }
     if (V && V.phase === 'game' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.target.closest('input, textarea')) { e.preventDefault(); act({ type: 'undo' }); return; }
     if (!V || V.phase !== 'game' || e.target.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
