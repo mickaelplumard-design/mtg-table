@@ -1004,7 +1004,7 @@
       // « ~'s power and toughness are each equal to … » (CDA) / « Equipped creature has base power and toughness 7/7 »
       const cda = (p) => p.Mode === 'Continuous' && (p.SetPower || p.SetToughness) && only(p, ['Mode', 'Affected', 'CharacteristicDefining', 'SetPower', 'SetToughness', 'Description', 'EffectZone'])
         && (p.CharacteristicDefining === 'True' ? (!p.Affected || p.Affected === 'Card.Self') && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v) || fgAmountOk(sc, v))
-          : safe(p.Affected) && /^\d+$/.test(p.SetPower || '0') && /^\d+$/.test(p.SetToughness || '0'));
+          : safe(p.Affected) && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v) || fgAmountOk(sc, v))); // « Equipped creature has base power and toughness X/X, where X is your life total » (Aettir and Priwen)
       // « Your opponents can't cast spells during your turn » (CantBeCast)
       const nocast = (p) => p.Mode === 'CantBeCast' && only(p, ['Mode', 'ValidCard', 'Caster', 'Condition', 'OnlySorcerySpeed', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'NumLimitEachTurn', 'Origin', 'cmcGT', 'CheckSVar', 'SVarCompare']) && String(p.Origin || 'Hand').split(',').every((z) => ['Hand', 'Graveyard', 'Library', 'Exile', 'Command'].includes(z.trim())) && /^(\d+)?$/.test(p.NumLimitEachTurn || '')
         && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare)
@@ -2242,7 +2242,8 @@
           r = r || {}; if (st.fg.SetPower) r.p = +st.fg.SetPower; if (st.fg.SetToughness) r.t = +st.fg.SetToughness; continue;
         }
         if (st.scope === 'fgcda' && st.fg.CharacteristicDefining !== 'True' && fgValid(s, o, st.fg.Affected, { card: c })) {
-          r = r || {}; if (st.fg.SetPower) r.p = +st.fg.SetPower; if (st.fg.SetToughness) r.t = +st.fg.SetToughness;
+          const a = (v) => (/^\d+$/.test(String(v)) ? +v : fgAmount(s, { ctrl: o.ctrl }, st.sc, v, { me: c, src: o, lki: [] })); // « base power and toughness X/X » dynamique
+          r = r || {}; if (st.fg.SetPower) r.p = a(st.fg.SetPower); if (st.fg.SetToughness) r.t = a(st.fg.SetToughness);
         }
       }
     } finally { FX_IN--; }

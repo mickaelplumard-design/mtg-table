@@ -16290,5 +16290,33 @@ t('Ruin Grinder : chaque joueur peut défausser sa main et piocher 7 cartes (seu
   return true;
 });
 
+// 862. Aettir and Priwen : « Equipped creature has base power and toughness X/X, where X is your life total. »
+//      La statique Forge (SetPower/SetToughness$ X, SVar X = Count$YourLifeTotal) n'était reconnue que pour un
+//      nombre fixe ; force/endurance doivent suivre les PV du contrôleur, marqueurs en plus.
+t('Aettir and Priwen : la créature équipée est X/X où X est le total de PV', () => {
+  const FA = 'Name:Aettir and Priwen\nManaCost:6\nTypes:Legendary Artifact Equipment\nS:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | SetPower$ X | SetToughness$ X | Description$ Equipped creature has base power and toughness X/X, where X is your life total.\nK:Equip:5\nSVar:X:Count$YourLifeTotal\nOracle:Equipped creature has base power and toughness X/X, where X is your life total.\\nEquip {5}';
+  const db2 = Object.assign({}, db, {
+    taettir: { key: 'taettir', name: 'Aettir and Priwen', type: 'Legendary Artifact — Equipment', cost: '{6}', cmc: 6,
+      text: 'Equipped creature has base power and toughness X/X, where X is your life total.\nEquip {5}', forge: FA },
+  });
+  const s = H.game(db2);
+  const eq = H.add(s, 'A', 'taettir', 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // 2/2
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield'); // 3/3, non équipée
+  s.cards[eq].attachedTo = bear; // c'est la SOURCE qui porte attachedTo
+  s.players.A.life = 23;
+  let q = MT.Rules.pt(s, s.cards[bear]);
+  if (q.p !== 23 || q.t !== 23) return 'créature équipée = ' + q.p + '/' + q.t + ' (23/23 attendu)';
+  const g = MT.Rules.pt(s, s.cards[giant]);
+  if (g.p !== 3 || g.t !== 3) return 'créature non équipée = ' + g.p + '/' + g.t + ' (3/3 attendu)';
+  s.cards[bear].counters['+1/+1'] = 1;
+  s.players.A.life = 12;
+  q = MT.Rules.pt(s, s.cards[bear]);
+  if (q.p !== 13 || q.t !== 13) return 'avec marqueur et 12 PV : ' + q.p + '/' + q.t + ' (13/13 attendu)';
+  const cov = MT.Rules.coverage(db2, 'taettir');
+  if ([].concat(cov.manual || [], cov.other || []).some((x) => /base power and toughness/i.test(String(x)))) return 'ligne encore signalée comme non gérée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
