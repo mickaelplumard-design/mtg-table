@@ -2367,3 +2367,11 @@ html.txt-grand #modal .mb, html.txt-grand #modal .tgre { font-size: 15px; }
 #modal .paymiss.warn { color: #f2a65a; }
 #modal .paymiss.ok { color: var(--accent); }
 #modal .revby { margin: 0 0 10px; font-size: 13px; color: var(--muted); text-align: center; }
+
+/* Réglages de la salle en lecture seule pour les invités : mêmes bulles, sélection visible, non cliquables */
+#hostControls .fmt.ro:disabled { opacity: 1; cursor: default; }
+#hostControls .fmt.ro:hover { background: #ffffff0a; color: var(--muted); }
+#hostControls .fmt.ro.on, #hostControls .fmt.ro.on:hover { background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+#hostControls .fmt.ro.soon { opacity: .45; }
+#hostControls .fmt.ro.soon:hover { background: #ffffff0a; color: var(--muted); }
