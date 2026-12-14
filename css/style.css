@@ -2298,3 +2298,11 @@ html, body { max-width: 100%; overflow-x: hidden; }
 #myBoard > .board { margin-top: 0; }
 html:not(.touch) #handBar { padding-left: 6px; padding-right: 6px; }
 html:not(.touch) #handBar .tools { gap: 6px; }
+
+/* Journal : la taille et la police des fragments gras (pseudos) et des références de cartes sont fixées.
+   Sur certains navigateurs (Chrome iPhone), ces fragments étaient rendus plus grands et en police à
+   empattements alors que le reste de la ligne restait en 12,5 px. */
+#log .l b, #log .l strong, #log .l .cref {
+  font-size: 12.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  line-height: 1.45; font-stretch: normal; letter-spacing: normal;
+}

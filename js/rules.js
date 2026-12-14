@@ -3190,9 +3190,13 @@
     return words.some((w) => new RegExp('\\b' + w, 'i').test(sub));
   }
   function targetLegal(s, text, x, pid) {
-    const descs = [...String(text || '').matchAll(/\b(any target|target (?:[a-z]+, )+(?:or|and\/or|and) [a-z]+|target [^.,;:]*)/gi)].map((m) => m[1].toLowerCase().split(/\b(?:that|with|you|an opponent|to|from|on|in|and|it|this|among|which|whose|if|sacrifices?|discards?|loses?|gains?|draws?|mills?|reveals?|exiles?|creates?|searches|shuffles|chooses|may)\b/)[0]);
+    // Le descripteur BRUT garde « you control » / « an opponent controls » : la découpe ci-dessous les
+    // retire, et c'était la cause des cibles trop larges (« target creature you control » proposait tout).
+    const bruts = [...String(text || '').matchAll(/\b(any target|target (?:[a-z]+, )+(?:or|and\/or|and) [a-z]+|target [^.,;:]*)/gi)].map((m) => m[1].toLowerCase());
+    const descs = bruts.map((t) => t.split(/\b(?:that|with|you|an opponent|to|from|on|in|and|it|this|among|which|whose|if|sacrifices?|discards?|loses?|gains?|draws?|mills?|reveals?|exiles?|creates?|searches|shuffles|chooses|may)\b/)[0]);
     if (!descs.length) return true;
-    return descs.some((d) => {
+    return descs.some((d, di) => {
+      const brut = bruts[di] || d;
       if (/any target/.test(d)) return x.pid || (x.id && /\b(Creature|Planeswalker|Battle)\b/.test(info(s.db, s.cards[x.id]).type));
       if (/\b(spell|ability|card|cards)\b/.test(d)) return true; // pile / cimetière : pas vérifié ici
       const wantsPlayer = /\b(player|opponent)\b/.test(d);
@@ -3201,6 +3205,13 @@
       if (!types.length && !perm) return wantsPlayer ? !!x.pid : true; // « target opponent » : un joueur ; descripteur inconnu (type de créature seul…) : accepté
       if (x.pid) return wantsPlayer;
       const c = s.cards[x.id]; if (!c) return false;
+      // « target creature/artifact/permanent YOU CONTROL » : seules les cartes du joueur qui choisit
+      // (la Classe de clerc niveau 2 proposait toutes les créatures de la table). Le descripteur s'arrête
+      // à la virgule, donc un « you control » qui s'y trouve qualifie bien la cible.
+      if (pid && /\byou control\b/i.test(brut)) { if (c.ctrl !== pid) return false; }
+      else if (pid && /\byou don['’]t control\b/i.test(brut)) { if (c.ctrl === pid) return false; }
+      else if (pid && /\b(?:an? opponent controls|opponents control|another player controls)\b/i.test(brut)) { if (c.ctrl === pid) return false; }
+      if (pid && /\byou own\b/i.test(brut) && c.owner !== pid) return false;
       // Équiper : « Attach CARDNAME to target creature you control » — on ne propose que SES créatures,
       // et seulement celles qui remplissent la restriction de l'équipement (« worthy », « legendary »,
       // « Halfling »…) quand la capacité en porte une.
