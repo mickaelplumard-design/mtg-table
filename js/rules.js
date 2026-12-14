@@ -4920,7 +4920,7 @@
     Token: ['TokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen', 'RememberLKI'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
-    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom'],
+    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor'],
@@ -5508,6 +5508,11 @@
       if (p.Activation && !/^(Threshold|Metalcraft|Hellbent|Delirium)$/.test(p.Activation)) return 'activation ' + p.Activation;
       // ReplacementEffects n'est honoré que si la règle est reconnue (sinon on laisse le chemin texte faire le travail)
       if (p.ReplacementEffects && !fgRepl(sc, fgParams(sc.svar[p.ReplacementEffects] || ''), true)) return 'param ' + api + '.ReplacementEffects';
+      // DestinationAlternative (Emeria Shepherd) : seul le remplacement conditionné à la carte du DÉCLENCHEUR est
+      // exécuté (« If that land is a Plains, … to the battlefield instead »). Les autres formes (choix du
+      // propriétaire entre deux zones, position dans la bibliothèque, comparaison de SVar) restent bloquées
+      // plutôt que comptées à moitié.
+      if (api === 'ChangeZone' && p.DestinationAlternative && !/^(?:TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy)\$Valid\s+.+$/.test(String(p.DestAltSVar || '').trim())) return 'param ChangeZone.DestinationAlternative';
       if (Object.keys(p).some((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k))) return 'param ' + api + '.' + Object.keys(p).find((k) => !['DB', 'SP', 'AB'].includes(k) && !FG_BASE.includes(k) && !extra.includes(k));
       if ((api === 'ControlSpell' && !/^(Gain|Exchange)$/.test(p.Mode || '')) || (api === 'DayTime' && !/^(Day|Night|Switch)$/.test(p.Value || '')) || (api === 'GainControlVariant' && !/^(CardOwner|NextPlayerInChosenDirection)$/.test(p.ChangeController || ''))) return 'mode ' + api;
       // « Any player may activate this ability » (Xantcha) : Activator$ Player = la capacité est ouverte à tous
@@ -6263,7 +6268,16 @@
           if (p.ClearChosenColor === 'True') { (cardOf(me.id) || me).chosenColor = null; } // Skrelv : la couleur choisie ne sert plus
           break;
         case 'ChangeZone': case 'ChangeZoneAll': {
-          const from = ZN[p.Origin], to = ZN[p.Destination];
+          const from = ZN[p.Origin];
+          let to = ZN[p.Destination];
+          // « If that land is a Plains, you may return that nonland permanent card to the battlefield instead »
+          // (Emeria Shepherd) : destination de remplacement, conditionnée à la carte du DÉCLENCHEUR
+          // (DestAltSVar$ TriggeredCard$Valid Plains). Les autres formes restent bloquées (voir fgWhy).
+          if (p.DestinationAlternative && ZN[p.DestinationAlternative]) {
+            const da = /^(?:TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy)\$Valid\s+(.+)$/.exec(String(p.DestAltSVar || '').trim());
+            const tc = da && it.ctxId && s.cards[it.ctxId];
+            if (tc && fgValid(s, me, da[1].trim(), { card: tc })) to = ZN[p.DestinationAlternative];
+          }
           // « Exile CARDNAME » écrit comme un déplacement depuis la pile (Teferi's Protection)
           if (api === 'ChangeZone' && p.Origin === 'Stack' && !p.Defined && !p.ValidTgts && to) {
             const it2 = (s.stack || []).find((x) => x.sid === it.sid); const cid = (it2 && it2.cardId) || (me && me.id); const cc = cid && s.cards[cid];

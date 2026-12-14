@@ -14483,5 +14483,33 @@ t('Deadbridge Chant : la carte tirée au hasard du cimetière arrive en jeu (cr�
   return true;
 });
 
+// Emeria Shepherd : landfall « you may return target nonland permanent card from your graveyard to your hand.
+// If that land is a Plains, you may return that nonland permanent card to the battlefield instead. »
+// (Forge : ChangeZone DestinationAlternative$ Battlefield | DestAltSVar$ TriggeredCard$Valid Plains).
+// Deux sens à prouver : une PLAINE met la carte sur le champ de bataille, un autre terrain la laisse en main.
+t('Emeria Shepherd : une plaine ramène la carte au champ de bataille, un autre terrain la laisse en main', () => {
+  const mk = (landName) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 5, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', k('Emeria Shepherd'), 'battlefield');
+    const gy = H.add(s, 'A', k('Sol Ring'), 'graveyard');
+    const land = H.add(s, 'A', k(landName), 'hand');
+    H.act(s, 'A', { type: 'cast', id: land }); // jouer un terrain : landfall
+    const it = s.stack[s.stack.length - 1];
+    if (!it) return { s, gy, err: 'le déclencheur ne s’est pas levé' };
+    if (it.needT && !(it.targets || []).length) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: gy }] });
+    H.resolve(s);
+    return { s, gy };
+  };
+  const a = mk('Plains');
+  if (a.err) return a.err;
+  if ((a.s.choices || []).length) return 'une question reste posée sur la plaine (' + a.s.choices[0].kind + ')';
+  if (H.zone(a.s, a.gy) !== 'battlefield') return 'avec une plaine, la carte est en ' + H.zone(a.s, a.gy) + ' (champ de bataille attendu)';
+  const b = mk('Forest');
+  if (b.err) return b.err;
+  if ((b.s.choices || []).length) return 'une question reste posée sur la forêt (' + b.s.choices[0].kind + ')';
+  if (H.zone(b.s, b.gy) !== 'hand') return 'avec une forêt, la carte est en ' + H.zone(b.s, b.gy) + ' (main attendue : pas de plaine)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
