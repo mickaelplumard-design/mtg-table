@@ -14368,5 +14368,27 @@ t('Phoenix Chick : revient du cimetière engagée, attaquante, avec un marqueur'
   return true;
 });
 
+// Arcane Bombardment : « Whenever you cast your first instant or sorcery spell each turn, exile an instant or
+// sorcery card at random from your graveyard. Then copy each card exiled with this enchantment. You may cast
+// any number of the copies without paying their mana costs. » — le nœud ChangeZone porte AtRandom$ True,
+// refusé (« param ChangeZone.AtRandom ») : le déclencheur entier tombait (rien d'exilé, aucune copie). Et la
+// copie lancée ne doit pas relancer la capacité (707.10 : une copie n'est pas lancée).
+t('Arcane Bombardment : exil au hasard puis copie lancée gratuitement', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 90, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ab = H.add(s, 'A', k('Arcane Bombardment'), 'battlefield');
+  const wrath = H.add(s, 'A', k('Wrath of God'), 'graveyard');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  MT.Rules._fg.fire(s, 'F:SpellCast', { pid: 'A', card: s.cards[bolt], nthCast: 1 });
+  H.yes = true; H.resolve(s); H.yes = true;
+  if (!s.players.A.zones.exile.includes(wrath)) return 'aucune carte exilée au hasard : ' + JSON.stringify(s.players.A.zones.exile);
+  if (!s.players.A.zones.graveyard.includes(bear)) return 'une carte qui n’est ni éphémère ni rituel a été exilée';
+  if (s.cards[wrath].exBy !== ab) return 'la carte exilée n’est pas rattachée à CARDNAME (exBy)';
+  if (s.players.A.zones.battlefield.includes(ours)) return 'la copie n’a pas été lancée (créature toujours en jeu)';
+  if (s.stack.length) return 'la pile n’est pas vide : ' + JSON.stringify(s.stack.map((x) => x.key));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
