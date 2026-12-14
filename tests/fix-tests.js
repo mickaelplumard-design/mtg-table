@@ -14293,5 +14293,32 @@ t('Strong Back : aura et équipement sur la créature enchantée à −{3}', () 
   return true;
 });
 
+// Emiel the Blessed : « you may pay {G/W}. If you do, put a +1/+1 counter on it. If it's a Unicorn,
+// put two +1/+1 counters on it instead. » — le coût de mana écrit en symboles Forge (« GW » = {G/W})
+// n'était pas reconnu (fgWhy : « cout PutCounter.GW »), donc tout le déclencheur tombait : la carte
+// ne posait aucun marqueur et ne demandait rien.
+t('Emiel the Blessed : payer {G/W} → 1 marqueur, 2 sur une licorne, rien sans payer', () => {
+  const entree = (nom, yes) => {
+    const s = H.game(db);
+    H.add(s, 'A', k('Emiel the Blessed'), 'battlefield');
+    const alt = H.add(s, 'A', k(nom), 'battlefield');
+    H.add(s, 'A', k('Forest'), 'battlefield');
+    H.add(s, 'A', k('Plains'), 'battlefield');
+    MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[alt], pid: 'A', from: 'hand', to: 'battlefield' });
+    H.yes = yes; H.resolve(s); H.yes = true;
+    const c = s.cards[alt];
+    const tapped = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((x) => x.tapped).length;
+    return { n: (c.counters || {})['+1/+1'] || 0, tapped, rest: (s.choices || []).length };
+  };
+  const bear = entree('Grizzly Bears', true);
+  if (bear.n !== 1) return 'ours : ' + bear.n + ' marqueur(s) (1 attendu)';
+  if (bear.tapped !== 1) return 'ours : ' + bear.tapped + ' terrain(s) engagé(s) (1 attendu)';
+  const non = entree('Grizzly Bears', false);
+  if (non.n !== 0 || non.tapped !== 0) return 'refus : ' + JSON.stringify(non);
+  const uni = entree('Good-Fortune Unicorn', true);
+  if (uni.n !== 2) return 'licorne : ' + uni.n + ' marqueur(s) (2 attendus)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

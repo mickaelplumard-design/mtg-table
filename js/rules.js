@@ -5417,6 +5417,33 @@
     return out;
   }
   const fgNoRem = (spec) => String(spec).split(',').map((a) => a.trim().replace(/\+?IsRemembered\b/, '').replace(/\.\+/, '.').replace(/\.$/, '')).join(',');
+  // Coût de MANA d'un nœud Forge, écrit en symboles séparés par des espaces (« GW » = {G/W}, « 2 W » = {2}{W}) :
+  // payé au moment de la résolution (« you may pay {G/W}. If you do, … »), donc pas un coût non-mana inconnu.
+  // Renvoie la forme à braces lisible par planPay (« {G/W} »), ou null si ce n'est pas un pur coût de mana.
+  const fgManaCostSym = (cost) => {
+    const toks = String(cost || '').trim().split(/\s+/).filter(Boolean);
+    if (!toks.length) return null;
+    let out = '';
+    for (const tk of toks) {
+      const m = tk.match(/^(?:(\d+)|2([WUBRG])|([WUBRG])P|([WUBRG])([WUBRG])|([WUBRG])|C)$/);
+      if (!m) return null;
+      if (m[1] != null) out += '{' + m[1] + '}';
+      else if (m[2]) out += '{2/' + m[2] + '}';
+      else if (m[3]) out += '{' + m[3] + '/P}';
+      else if (m[4]) out += '{' + m[4] + '/' + m[5] + '}';
+      else if (m[6]) out += '{' + m[6] + '}';
+      else out += '{C}';
+    }
+    return out;
+  };
+  // Le coût de mana d'un nœud de déclencheur n'est facultatif que si sa description dit « you may pay »
+  // (Emiel the Blessed) : un coût obligatoire n'est pas payé par la question oui/non.
+  const fgMayCostDesc = (sc, ref) => {
+    const src = (sc.trig || []).find((q) => q.Execute === ref) || (sc.repl || []).find((q) => q.Execute === ref)
+      || (sc.abil || []).find((q) => q.AB && q.SubAbility === ref) || null;
+    const d = src ? String(src.TriggerDescription || src.Description || '') : '';
+    return /\bmay\b/i.test(d);
+  };
   function fgWhy(sc, ref) {
     const api0 = (p) => fgApi(p) + '.' + p.Cost;
     const seen = new Set(); if (!fgNode(sc, ref)) return 'noeud ' + ref;
@@ -5431,7 +5458,7 @@
       // (« Artifact;Creature/artifact or creature »). Le cas « X » reste celui de Myr Battlesphere.
       const tapXFixed = !!tapXCost && /^\d+$/.test(tapXCost[1]) && fgKnown(String(tapXCost[2]).split('/')[0]);
       if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !tapXFixed && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(String(tapXCost[2]).split('/')[0]))) return 'cout ' + api0(p);
-      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -5802,7 +5829,13 @@
         }
         const lc = /^PayLife<(\w+)>$/.exec(p.Cost); const P = s.players[ctrl]; if (!P) return;
         const desc = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140); const o0 = { op: 'fgCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti };
-        if (!lc) { const cost = '{' + p.Cost + '}'; if (/^\d+$/.test(p.Cost) && planPay(s, ctrl, cost, 0, 0).ok) addAsk(s, ctrl, `${St().cardName(s, me)} : payer ${cost} ? (« ${desc} »)`, Object.assign(o0, { cost }), it.key); return; }
+        if (!lc) {
+          if (/^\d+$/.test(p.Cost)) { const cost = '{' + p.Cost + '}'; if (planPay(s, ctrl, cost, 0, 0).ok) addAsk(s, ctrl, `${St().cardName(s, me)} : payer ${cost} ? (« ${desc} »)`, Object.assign(o0, { cost }), it.key); return; }
+          // « you may pay {G/W}. If you do, … » (Emiel the Blessed) : coût de MANA écrit en symboles Forge
+          const mc = fgManaCostSym(p.Cost);
+          if (mc && fgMayCostDesc(sc, ref) && planPay(s, ctrl, mc, 0, 0).ok) addAsk(s, ctrl, `${St().cardName(s, me)} : payer ${mc} ? (« ${desc} »)`, Object.assign(o0, { cost: mc }), it.key);
+          return;
+        }
         if (sc.svar[lc[1]] === 'Count$xPaid') { addPick(s, ctrl, `${St().cardName(s, me)} : payer combien de points de vie ? (« ${desc} »)`, Array.from({ length: Math.max(0, P.life) + 1 }, (_, k) => String(k)), Object.assign(o0, { xLife: true }), it.key); return; }
         const n = /^\d+$/.test(lc[1]) ? +lc[1] : fgAmount(s, it, sc, lc[1], ctx);
         if (n > 0 && P.life >= n) addAsk(s, ctrl, `${St().cardName(s, me)} : payer ${n} PV ? (« ${desc} »)`, Object.assign(o0, { life: n }), it.key);
