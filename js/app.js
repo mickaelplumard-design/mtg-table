@@ -5865,7 +5865,8 @@
       if (!targeting) { closeModal(); return; }
       try {
       const cands = MT.Rules.tgtCands(V, PID, targeting.sid, targeting.list); const sel = (x) => targeting.list.some((y) => JSON.stringify(y) === JSON.stringify(x));
-      const who = (c) => { const ctl = V.players[c.ctrl], own = V.players[c.owner]; return `à ${esc(ctl ? ctl.name : '?')}${own && c.owner !== c.ctrl ? ` <span class="muted">(propriétaire : ${esc(own.name)})</span>` : ''}`; };
+      const pn = (p, name) => `<b style="color:${esc((p && p.color) || 'inherit')}">${esc(name || '?')}</b>`;
+      const who = (c) => { const ctl = V.players[c.ctrl], own = V.players[c.owner]; return `à ${pn(ctl, ctl ? ctl.name : '?')}${own && c.owner !== c.ctrl ? ` <span class="muted">(propriétaire : ${pn(own, own.name)})</span>` : ''}`; };
       const pl = cands.filter((x) => x.pid), cs = cands.filter((x) => x.id && V.cards[x.id]), st = cands.filter((x) => x.sid).map((x) => [x, V.stack.find((o) => o.sid === x.sid)]);
       // Filtres : « valides », par type, par joueur (comme la recherche dans la bibliothèque)
       const tyOf = (id) => (MT.Rules.cardTypes ? MT.Rules.cardTypes(V, V.cards[id]) : '');
@@ -5884,22 +5885,33 @@
         const nCt = (cp) => cs.filter((x) => V.cards[x.id].ctrl === cp).length;
         const fbtn = (act, attrs, label) => `<button class="small fchip ${act ? 'primary' : 'ghost'}" ${attrs}>${label}</button>`;
         chips = `<div class="fbar">
-          <input id="tgQ" type="search" placeholder="\ud83d\udd0d Nom, type ou texte" value="${esc(modal.tq || '')}" autocomplete="off">
+          <div class="frow tgqrow">
+            <input id="tgQ" type="search" placeholder="\ud83d\udd0d Nom, type ou texte" value="${esc(modal.tq || '')}" autocomplete="off">
+            <span class="muted tgn">${csF.length + st.length} carte(s)/sort(s) affich\u00e9e(s)</span>
+            <button class="small ghost tgreset" data-treset>\u21ba R\u00e9initialiser</button>
+          </div>
           <div class="frow"><b>Type :</b>${fbtn(!modal.tTy || modal.tTy === 'valid', 'data-tta="valid"', `Tous (${cs.length + st.length})`)}${TYL.filter(([t]) => nTy(t)).map(([t, l]) => fbtn(modal.tTy === t, `data-tta="${t}"`, `${l} (${nTy(t)})`)).join('')}</div>
           <div class="frow"><b>Joueur :</b>${fbtn(!modal.tCtrl, 'data-ttc=""', `Tous (${cs.length + st.length})`)}${ctrls.map((cp) => fbtn(modal.tCtrl === cp, `data-ttc="${cp}"`, `${esc((V.players[cp] || {}).name || '?')} (${nCt(cp)})`)).join('')}</div>
-          <div class="frow"><button class="small ghost" data-treset>\u21ba R\u00e9initialiser</button><span class="muted" style="margin-left:8px">${csF.length + st.length} carte(s)/sort(s) affich\u00e9(s)</span></div>
         </div>`;
       } catch (e) { chips = `<span class="muted">Filtres indisponibles : ${esc(e.message)}</span>`; }
       // regroupées par contrôleur, moi d'abord
       cs.sort((a, b) => (V.cards[a.id].ctrl === PID ? 0 : 1) - (V.cards[b.id].ctrl === PID ? 0 : 1) || V.order.indexOf(V.cards[a.id].ctrl) - V.order.indexOf(V.cards[b.id].ctrl));
       // Rappel de la demande : la pile est assombrie par la fenêtre, on réaffiche donc le texte de l'effet ici
       const tgi = (V.stack || []).find((x) => x.sid === targeting.sid);
-      const tgre = tgi ? `<div class="tgre">${esc(String(spText(tgi)).slice(0, 300))}</div>` : '';
+      let tgre = '';
+      if (tgi) {
+        // Bulle de la capacité (même présentation que la pile) + vignette de la carte source :
+        // survol (ou appui long sur iPhone) = illustration en grand.
+        const tp = V.players[tgi.ctrl] || {}, tc = (tp && tp.color) || '#888';
+        let ti = '';
+        try { ti = (artOf(tgi.ctrl, tgi.key) || {}).img || (DB[tgi.key] || {}).img || ''; } catch (e) { ti = ''; }
+        tgre = `<div class="tgre"><div class="sitem tgcarte" data-key="${esc(tgi.key)}" style="--pc:${esc(tc)}">${ti ? `<img src="${esc(ti)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(tgi.key))}</b> <span class="sowner" style="color:${esc(tc)}">· ${esc(tp.name || '')}</span><div class="stext">${esc(String(spText(tgi)).slice(0, 300))}</div></div></div></div>`;
+      }
       box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3>${targeting.n > 1 ? `<button class="primary" data-tgok ${targeting.list.length ? '' : 'disabled'}>Valider</button>` : ''}<button data-tgnone>Annuler</button><button data-close data-reduce>Réduire</button></div>${tgre}
         <div class="mb">${chips}${!cands.length ? `<span class="muted">Aucune cible légale.</span>` : ''}
         ${pl.length ? `<div class="row">${pl.map((x) => `<button class="${sel(x) ? 'primary' : 'ghost'}" data-tgc='${esc(JSON.stringify(x))}'>👤 ${esc(V.players[x.pid].name)} (${V.players[x.pid].life} PV)</button>`).join('')}</div>` : ''}
 
-        <div class="grid">${csF.map((x) => `<div class="tgc ${sel(x) ? 'sel' : ''}" data-tgc='${esc(JSON.stringify(x))}' style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:3px;border-radius:8px;${sel(x) ? 'outline:3px solid var(--accent);' : ''}">${cardHTML(x.id, 'grid')}<span style="font-size:12px;text-align:center;max-width:140px">${who(V.cards[x.id])}</span></div>`).join('')}${st.map(([x, o]) => `<div class="tgc ${sel(x) ? 'sel' : ''}" data-tgc='${esc(JSON.stringify(x))}' style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:3px;border-radius:8px;${sel(x) ? 'outline:3px solid var(--accent);' : ''}">${o && o.cardId && V.cards[o.cardId] ? cardHTML(o.cardId, 'grid') : '<div class="back"></div>'}<span style="font-size:12px;text-align:center;max-width:140px">📜 sur la pile — à ${esc((V.players[(o || {}).ctrl] || {}).name || '?')}</span></div>`).join('')}${(csF.length + st.length) ? '' : '<span class="muted">Aucune carte ne correspond au filtre.</span>'}</div></div>`;
+        <div class="grid">${csF.map((x) => `<div class="tgc ${sel(x) ? 'sel' : ''}" data-tgc='${esc(JSON.stringify(x))}' style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:3px;border-radius:8px;${sel(x) ? 'outline:3px solid var(--accent);' : ''}">${cardHTML(x.id, 'grid')}<span style="font-size:12px;text-align:center;max-width:140px">${who(V.cards[x.id])}</span></div>`).join('')}${st.map(([x, o]) => `<div class="tgc ${sel(x) ? 'sel' : ''}" data-tgc='${esc(JSON.stringify(x))}' style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:3px;border-radius:8px;${sel(x) ? 'outline:3px solid var(--accent);' : ''}">${o && o.cardId && V.cards[o.cardId] ? cardHTML(o.cardId, 'grid') : '<div class="back"></div>'}<span style="font-size:12px;text-align:center;max-width:140px">📜 sur la pile — à ${pn(V.players[(o || {}).ctrl], ((V.players[(o || {}).ctrl] || {}).name || '?'))}</span></div>`).join('')}${(csF.length + st.length) ? '' : '<span class="muted">Aucune carte ne correspond au filtre.</span>'}</div></div>`;
       // Recherche texte + puces de filtre (type, joueur)
       const qi = box.querySelector('#tgQ');
       if (qi) { qi.oninput = () => { modal.tq = qi.value; renderModal(); }; if (document.activeElement && document.activeElement.id === 'tgQ') { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } }
