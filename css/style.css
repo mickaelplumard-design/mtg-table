@@ -735,7 +735,8 @@ body.dragging.drag-spell #stackPanel.empty { display: block; opacity: 1; max-wid
 .sitem img, .sitem .noimg { width: 46px; height: 64px; border-radius: 3px; flex: none; object-fit: cover; background: #333; }
 .sinfo { font-size: 12px; min-width: 0; flex: 1; }
 .stext { color: #c9d0d8; font-size: 11px; margin-top: 2px; overflow-wrap: anywhere; }
-.stext .pip, #zoom .zt-body .pip { min-width: 15px; height: 15px; font-size: 10px; padding: 0 3px; border-radius: 8px; vertical-align: -2px; margin: 0 1px; }
+.stext .pip, #zoom .zt-body .pip { min-width: 15px; height: 15px; font-size: 10px; padding: 0 3px; border-radius: 8px; vertical-align: middle; margin: 0 1px; }
+#payMiss .pip { vertical-align: middle; margin: 0 1px; }
 .tcard .pip { min-width: 11px; height: 11px; font-size: 7px; padding: 0 1px; border-radius: 6px; vertical-align: -1px; }
 #stackPanel { padding-right: 4px; }
 .stg { color: #ff9a9a; font-size: 11px; margin-top: 2px; }
@@ -1608,7 +1609,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   grid-auto-rows: max-content; gap: 8px; }
 /* Hauteur ferme de la pastille : sans elle, la rangee de grille se calcule sur le texte
    seul (34 px) et l'illustration deborde par-dessus les boutons. */
-#modal .paymb .paysrc { min-height: 156px; }
+#modal .paymb .paysrc { min-height: 170px; }
 #modal .paybar { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 10px; }
 #modal .paybar > span { display: flex; flex-wrap: wrap; gap: 8px; }
 #modal .paybar button { white-space: nowrap; }
@@ -1619,7 +1620,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   #modal .mh { padding: 8px 12px; }
   #modal .mb { padding: 10px 12px; }
   #modal .paynote { font-size: 12px; line-height: 1.25; }
-  #modal .paymb .paysrc { min-height: 132px; }
+  #modal .paymb .paysrc { min-height: 144px; }
   .paysrc { width: 78px; padding: 4px 3px; }
   .paysrc img { width: 62px; height: 86px; }
   .paysrc .pnm { font-size: 10px; height: 2.2em; }
@@ -1627,7 +1628,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 @media (max-height: 430px) {
   #modal .paynote { display: none; }
   #modal .mh h3 { font-size: 15px; }
-  #modal .paymb .paysrc { min-height: 116px; }
+  #modal .paymb .paysrc { min-height: 128px; }
   .paysrc { width: 66px; padding: 3px 2px; }
   .paysrc img { width: 52px; height: 72px; }
 }

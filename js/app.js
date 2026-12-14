@@ -1,6 +1,34 @@
 // Interface : accueil, salon, table de jeu.
 (function () {
   const MT = window.MT;
+  // Cible obligatoire sans cible légale : le moteur vérifiait le mana et le moment, pas l'existence d'une
+  // cible, si bien qu'Éphémérer (ou tout sort à cible) apparaissait jouable sans aucune cible valable.
+  // On enveloppe castCheck : la carte n'est plus proposée et le lancement est refusé avec la raison.
+  (function filtreCiblesCastCheck() {
+    const R0 = MT && MT.Rules; if (!R0 || !R0.castCheck || R0.__filtreCibles) return;
+    const orig = R0.castCheck;
+    const cibleSansObjet = (s, pid, id) => {
+      try {
+        const c = s.cards && s.cards[id]; if (!c) return false;
+        const d = (s.db && s.db[c.key]) || {};
+        const ty = String(d.type || '');
+        if (d.faces || /\bAura\b/.test(ty) || !/\b(?:Instant|Sorcery)\b/.test(ty)) return false;
+        const tx = String(d.text || '').replace(/\bup to (?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:additional )?target\b/gi, ' ')
+          .replace(/\bany number of (?:other )?target\b/gi, ' ').replace(/\b(?:a|an|the )?target of\b[^.]*/gi, ' ');
+        if (!/\btarget\b/i.test(tx)) return false;
+        const fake = { sid: '__filtreCible', kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: d.text };
+        const sh2 = Object.assign({}, s, { stack: (s.stack || []).concat([fake]) });
+        return (MT.Rules.tgtCands ? MT.Rules.tgtCands(sh2, pid, fake.sid, 0) || [] : [1]).length === 0;
+      } catch (e) { return false; }
+    };
+    R0.castCheck = function (s, pid, id, opts) {
+      const r = orig.call(this, s, pid, id, opts);
+      if (r && r.ok && !r.land && !(opts && (opts.force || opts.manual)) && cibleSansObjet(s, pid, id))
+        return { ok: false, why: 'Aucune cible légale pour ce sort.' };
+      return r;
+    };
+    R0.__filtreCibles = true;
+  })();
   const $ = (s, r) => (r || document).querySelector(s);
   // Symboles de jeu qui n'ont pas de texte dans nos chaînes (« {T} ») : la flèche sens horaire des cartes
   // Scryfall renvoie une vignette « Reverse face not yet available » quand le verso n'est pas révélé :
@@ -2938,7 +2966,7 @@
     const CATS = (MT.LEX_CATS || { kw: 0, action: 1, word: 2, concept: 3 });
     const arr = [...out].sort((a, b) => ((CATS[a[1].cat] ?? 9) - (CATS[b[1].cat] ?? 9)));
     const shown = arr.slice(0, 8), extra = arr.length - shown.length;
-    return `<div class="zkw">${shown.map(([fr, o]) => { const ic = KW_ICON.get(fr); return `<div class="kwb"><b>${ic ? ic + ' ' : ''}${esc(fr)}</b>${o.granted ? ' <i>(donné par une autre carte)</i>' : ''}<div>${esc(symTxt(o.desc))}</div></div>`; }).join('')}${extra > 0 ? `<div class="kwb more"><b>+${extra}</b><div>autre(s) terme(s) — onglet 📖 Lexique</div></div>` : ''}</div>`;
+    return `<div class="zkw">${shown.map(([fr, o]) => { const ic = KW_ICON.get(fr); return `<div class="kwb"><b>${ic ? ic + ' ' : ''}${esc(fr)}</b>${o.granted ? ' <i>(donné par une autre carte)</i>' : ''}<div>${manaTxt(o.desc)}</div></div>`; }).join('')}${extra > 0 ? `<div class="kwb more"><b>+${extra}</b><div>autre(s) terme(s) — onglet 📖 Lexique</div></div>` : ''}</div>`;
   }
   document.addEventListener('click', (e) => {
     const lv = e.target.closest('.lvl-up[data-lvl], .lvl-ghost[data-lvl]'); if (!lv) return;
@@ -3270,58 +3298,45 @@
   let shimCache = null;
   function shim() { if (!shimCache || shimCache.V !== V || shimCache.DB !== DB) shimCache = { V, DB, s: Object.assign({}, V, { db: DB }) }; return shimCache.s; }
   const myChoice = () => V && (V.choices || []).find((ch) => ch.pid === PID);
+  // Mana disponible : réserve du joueur (p.pool, y compris l'incolore {C}) + sources cochées.
+  // Renvoie les symboles colorés manquants et le générique restant à couvrir.
+  function manqueMana(sel, srcs, costTxt) {
+    const need = { W: 0, U: 0, B: 0, R: 0, G: 0 }; let gen = 0;
+    for (const m of String(costTxt || '').matchAll(/\{([^}]+)\}/g)) {
+      const t = m[1];
+      if (/^\d+$/.test(t)) gen += +t;
+      else if (t === 'X') continue;
+      else if (t.length === 1 && /^[WUBRGC]$/i.test(t)) { if (t.toUpperCase() === 'C') gen++; else need[t.toUpperCase()]++; }
+      else if (t.includes('/')) { const f = t.split('/')[0]; if (/^[WUBRG]$/i.test(f)) need[f.toUpperCase()]++; else gen++; }
+      else gen++;
+    }
+    const units = [];
+    for (const s of srcs) if (sel.has(s.id)) for (const y of s.syms) units.push(y.split(''));
+    const pool = Object.assign({ W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }, (me() && me().pool) || {});
+    const used = new Set(); const miss = {};
+    for (const col of 'WUBRG') {
+      let n = need[col];
+      const p = Math.min(n, pool[col] || 0); pool[col] -= p; n -= p;
+      for (let i = 0; i < units.length && n > 0; i++) if (!used.has(i) && units[i].length === 1 && units[i][0] === col) { used.add(i); n--; }
+      for (let i = 0; i < units.length && n > 0; i++) if (!used.has(i) && units[i].includes(col)) { used.add(i); n--; }
+      if (n > 0) miss[col] = n;
+    }
+    const poolGen = Object.values(pool).reduce((a, b) => a + (b || 0), 0);
+    const left = Math.max(0, gen - poolGen - (units.length - used.size));
+    return { miss, gen: left };
+  }
   // Le coût imprimé est-il payable avec les seules sources cochées (+ réserve de mana) ?
   function enoughFor(sel, srcs, costTxt) {
-    try {
-      const need = { W: 0, U: 0, B: 0, R: 0, G: 0 }; let gen = 0;
-      for (const m of String(costTxt || '').matchAll(/\{([^}]+)\}/g)) {
-        const t = m[1];
-        if (/^\d+$/.test(t)) gen += +t;
-        else if (t === 'X') continue;
-        else if (t.length === 1 && /^[WUBRGC]$/i.test(t)) { if (t.toUpperCase() === 'C') gen++; else need[t.toUpperCase()]++; }
-        else if (t.includes('/')) { const f = t.split('/')[0]; if (/^[WUBRG]$/i.test(f)) need[f.toUpperCase()]++; else gen++; }
-        else gen++;
-      }
-      const units = [];
-      for (const s of srcs) if (sel.has(s.id)) for (const y of s.syms) units.push(y.split(''));
-      const pool = (me() && me().mana) || {};
-      const used = new Set();
-      for (const col of 'WUBRG') {
-        let n = need[col] - (pool[col] || 0);
-        for (let i = 0; i < units.length && n > 0; i++) if (!used.has(i) && units[i].length === 1 && units[i][0] === col) { used.add(i); n--; }
-        for (let i = 0; i < units.length && n > 0; i++) if (!used.has(i) && units[i].includes(col)) { used.add(i); n--; }
-        if (n > 0) return false;
-      }
-      return (units.length - used.size) >= gen;
-    } catch (e) { return false; }
+    try { const m = manqueMana(sel, srcs, costTxt); return !m.gen && !Object.keys(m.miss).length; } catch (e) { return false; }
   }
   const COLOR_FR = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
   // Ce qui manque pour payer le coût imprimé avec les seules sources cochées (+ réserve de mana) :
   // renvoie « {1}{G} » ou '' si tout est là (même logique que enoughFor).
   function missingFor(sel, srcs, costTxt) {
     try {
-      const need = { W: 0, U: 0, B: 0, R: 0, G: 0 }; let gen = 0;
-      for (const m of String(costTxt || '').matchAll(/\{([^}]+)\}/g)) {
-        const t = m[1];
-        if (/^\d+$/.test(t)) gen += +t;
-        else if (t === 'X') continue;
-        else if (t.length === 1 && /^[WUBRGC]$/i.test(t)) { if (t.toUpperCase() === 'C') gen++; else need[t.toUpperCase()]++; }
-        else if (t.includes('/')) { const f = t.split('/')[0]; if (/^[WUBRG]$/i.test(f)) need[f.toUpperCase()]++; else gen++; }
-        else gen++;
-      }
-      const units = [];
-      for (const s of srcs) if (sel.has(s.id)) for (const y of s.syms) units.push(y.split(''));
-      const pool = (me() && me().mana) || {};
-      const used = new Set(); const miss = {};
-      for (const col of 'WUBRG') {
-        let n = need[col] - (pool[col] || 0);
-        for (let i = 0; i < units.length && n > 0; i++) if (!used.has(i) && units[i].length === 1 && units[i][0] === col) { used.add(i); n--; }
-        for (let i = 0; i < units.length && n > 0; i++) if (!used.has(i) && units[i].includes(col)) { used.add(i); n--; }
-        if (n > 0) miss[col] = n;
-      }
-      const left = Math.max(0, gen - (units.length - used.size));
-      let txt = left ? '{' + left + '}' : '';
-      for (const col of 'WUBRGC'.slice(0, 5)) if (miss[col]) txt += ('{' + col + '}').repeat(miss[col]);
+      const m = manqueMana(sel, srcs, costTxt);
+      let txt = m.gen ? '{' + m.gen + '}' : '';
+      for (const col of 'WUBRG') if (m.miss[col]) txt += ('{' + col + '}').repeat(m.miss[col]);
       return txt;
     } catch (e) { return ''; }
   }
@@ -3359,7 +3374,7 @@
     const m = x.m || x; const n = m.n;
     switch (x.k) {
       case 'flash': return `tu peux lancer tes ${esc(fxSpells(m.f))} comme s’ils avaient le flash`;
-      case 'land': return x.txt ? esc(x.txt) : `tu peux jouer ${n || 1} terrain${n > 1 ? 's' : ''} en plus à chacun de tes tours`;
+      case 'land': return x.txt ? manaTxt(x.txt) : `tu peux jouer ${n || 1} terrain${n > 1 ? 's' : ''} en plus à chacun de tes tours`;
       case 'nomax': return 'tu n’as pas de taille maximale de main';
       case 'maxhand': return `ta taille maximale de main est de ${n}`;
       case 'gyLands': return 'tu peux jouer des terrains depuis ton cimetière';
@@ -3493,10 +3508,28 @@
       const cc = V.cards[id]; const dd = cc && DB[cc.key]; const mine = V.players[PID] && V.players[PID].zones.hand.includes(id);
       if (LS.get('mt.manualPay', true) && mine && dd && /\{[^}]+\}/.test(dd.cost || '') && !opts.free && !opts.paySrc && !opts.opt) {
         const srcs = (R().paySources && R().paySources(shim(), PID)) || [];
-        if (srcs.length) { openModal({ type: 'pay', id, opts }); return; }
+        if (srcs.length && !paieSansChoix(shim(), PID, id, opts, chk)) { openModal({ type: 'pay', id, opts }); return; }
       }
     } catch (e) { /* en cas de souci, paiement automatique */ }
     act(Object.assign({ type: 'cast', id }, opts));
+  }
+  // Paiement sans choix : quand une seule combinaison de sources peut payer le coût,
+  // la fenêtre « quelles sources engager ? » est inutile : le jeu paie directement.
+  function paieSansChoix(sh, pid, id, opts, chk) {
+    try {
+      if (!chk || !chk.ok || !chk.plan) return false;
+      const plan = chk.plan;
+      if (plan.life || chk.convoke || chk.delve) return false;
+      const use = [...new Set([...(plan.taps || []), ...(plan.sacs || [])])];
+      if (!use.length) return false;
+      const ids = ((R().paySources && R().paySources(sh, pid)) || []).map((x) => x.id);
+      for (const s of use) {
+        const allowed = ids.filter((x) => x !== s);
+        if (!allowed.length) continue;
+        if (R().castCheck(sh, pid, id, Object.assign({}, opts, { paySrc: allowed })).ok) return false;
+      }
+      return true;
+    } catch (e) { return false; }
   }
   // Engager une source de mana (demande la couleur si plusieurs choix)
   function tapForMana(id, x, y) {
@@ -3684,7 +3717,7 @@
           if (!EV[t.ev] || (inCmd && !/command zone/i.test(t.text))) continue;
           const k = c.key + '|' + t.text; if (seen.has(k)) continue; seen.add(k);
           const eff = effFr(t.eff.replace(/CARDNAME/g, '~').replace(/\.$/, ''));
-          lines.push(`${ref(c.key)} — ${evFr(t)} : <i>${esc(eff.length > 70 ? eff.slice(0, 68) + '…' : eff)}</i>`);
+          lines.push(`${ref(c.key)} — ${evFr(t)} : <i>${manaTxt(eff.length > 70 ? eff.slice(0, 68) + '…' : eff)}</i>`);
         }
       }
       if (lines.length) tips.push({ id: 'trig', cls: 'info', ic: '🔁', html: 'À ne pas oublier : ' + lines.slice(0, 6).join('<br>') });
@@ -3702,7 +3735,7 @@
           if (!R().activateCheck(S, PID, id, idx, {}).ok) return;
           nAb++;
           const lbl = `${ab.cost} : ${ab.effect.replace(/CARDNAME/g, '~')}`;
-          tips.push({ id: 'ab:' + id + ':' + idx, ic: ab.loyalty !== undefined || ab.loyX ? '🌟' : '⚡', html: `${ref(c.key)} — ${esc(lbl.length > 80 ? lbl.slice(0, 78) + '…' : lbl)}`, btn: btn('Activer', () => activateAb(id, idx)) });
+          tips.push({ id: 'ab:' + id + ':' + idx, ic: ab.loyalty !== undefined || ab.loyX ? '🌟' : '⚡', html: `${ref(c.key)} — ${manaTxt(lbl.length > 80 ? lbl.slice(0, 78) + '…' : lbl)}`, btn: btn('Activer', () => activateAb(id, idx)) });
         });
       }
     }
@@ -3836,7 +3869,7 @@
       .sort((a, b) => a[0].localeCompare(b[0], 'fr'));
     // Clic sur le mot (en jaune) : sa fiche sur le lexique de smfcorp.net (lien direct si connu, sinon recherche)
     const smf = (fr, en) => { const id = L.ids[fr]; if (id) return `https://www.smfcorp.net/mtg-lexique-${/-/.test(id) ? id : id + '-' + (norm(fr.split(' / ')[0]).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x')}.html`; return 'https://www.google.com/search?q=' + encodeURIComponent(`site:smfcorp.net mtg-lexique "${fr.replace(/ \(.*\)$/, '')}"`); };
-    $('#lexList').innerHTML = rows.map(([fr, en, d]) => `<div class="lx"><a class="lxw" href="${esc(smf(fr, en))}" target="_blank" rel="noopener" title="Voir la fiche sur smfcorp.net">${esc(fr)}</a>${en && norm(en) !== norm(fr) ? ` <span class="muted">(${esc(en)})</span>` : ''}<div>${esc(symTxt(d))}</div></div>`).join('') || '<p class="muted">Aucun mot-clé trouvé.</p>';
+    $('#lexList').innerHTML = rows.map(([fr, en, d]) => `<div class="lx"><a class="lxw" href="${esc(smf(fr, en))}" target="_blank" rel="noopener" title="Voir la fiche sur smfcorp.net">${esc(fr)}</a>${en && norm(en) !== norm(fr) ? ` <span class="muted">(${esc(en)})</span>` : ''}<div>${manaTxt(d)}</div></div>`).join('') || '<p class="muted">Aucun mot-clé trouvé.</p>';
   }
   $('#lexQ').oninput = () => renderLex();
 
@@ -4103,7 +4136,7 @@
       return `<div class="sitem ${i === 0 ? 'top' : ''} ${sel ? 'sel' : ''}" data-sid="${it.sid}" data-key="${esc(it.key)}" style="--pc:${p ? p.color : '#888'}">
         ${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}
         <div class="sinfo"><b>${it.kind === 'spell' ? '' : '⚡ '}${esc(cname(it.key))}</b> <span class="sowner" style="color:${esc((p && p.color) || '#9aa4b2')}">· ${esc(p ? p.name : '')}</span>
-          <div class="stext">${esc(txt)}</div>
+          <div class="stext">${manaTxt(txt)}</div>
           ${it.targets.length ? `<div class="stg">🎯 ${it.targets.map(tname).join(', ')}</div>` : ''}
           ${mine ? `<div class="sbtn">${it.nT || it.needT ? `<button class="small ${it.needT ? 'primary' : ''}" data-tgt="${it.sid}">🎯 ${it.needT ? 'Choisir les cibles' : 'Changer les cibles'}</button>` : ''}
             <button class="small ghost" data-unstack="${it.sid}" title="${it.kind === 'spell' ? 'Annuler le lancement : la carte revient en main et le mana est rendu' : 'Annuler cette capacité : le mana payé est rendu'}">✖ Annuler</button></div>` : it.retarget === PID ? `<div class="sbtn"><button class="small primary" data-tgt="${it.sid}">🎯 Choisir ses nouvelles cibles</button></div>` : ''}
@@ -4366,7 +4399,7 @@
     for (const m of i.rmods || []) if (RM[m.k]) parts.push(RM[m.k]);
     const dd = DB[key] || {};
     const gl = (MT.LEX_MATCH ? MT.LEX_MATCH(sansNomCarte(dd.text || '', dd), sansNomCarte(dd.textFr || '', dd), 8) : []);
-    const gloss = gl.length ? `<div class="kwgloss"><b class="t">Mots-clés</b>${gl.map((e) => `<div><b>${esc(e.fr)}</b> — ${esc(e.desc)}</div>`).join('')}</div>` : '';
+    const gloss = gl.length ? `<div class="kwgloss"><b class="t">Mots-clés</b>${gl.map((e) => `<div><b>${esc(e.fr)}</b> — ${manaTxt(e.desc)}</div>`).join('')}</div>` : '';
     return `<div class="auto">🤖 ${parts.length ? 'Géré par le moteur : ' + esc(parts.join(' · ')) : 'Effets à appliquer à la main (le moteur tente les effets simples à la résolution)'}</div>${gloss}`;
   }
   // Zoom flottant : la carte en grand à côté de la souris.
@@ -4504,7 +4537,7 @@
       const c = V && V.cards[card.dataset.emb]; const d = c && DB[c.key]; if (!d) return;
       const txt = (c.fgTrig || []).map((x) => String(x.text || '')).concat((c.fgCont || []).map((x) => String(x.Description || ''))).map((x) => x.replace(/CARDNAME|NICKNAME/g, d.name)).join('\n');
       const tmp = !!(c.emblem.until || c.emblem.once); const kind = c.emblem.once ? 'Capacité différée' : c.emblem.until ? 'Effet temporaire' : 'Emblème';
-      const ztext = `<div class="ztext"${tmp ? '' : ' style="display:none"'}><div class="zt-name">${esc(kind)} — ${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(kind)}</div><div class="zt-body">${esc(txt).replace(/\n/g, '<br>')}</div></div>`;
+      const ztext = `<div class="ztext"${tmp ? '' : ' style="display:none"'}><div class="zt-name">${esc(kind)} — ${esc(d.nameFr || d.name)}</div><div class="zt-type">${esc(kind)}</div><div class="zt-body">${manaTxt(txt).replace(/\n/g, '<br>')}</div></div>`;
       const img = tmp ? '' : `<img src="https://api.scryfall.com/cards/named?exact=${encodeURIComponent(String(d.name).split(' // ')[0] + ' Emblem')}&format=image&version=normal" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`;
       zoomEl.classList.remove('wide', 'pinned', 'haskw'); const x = e.clientX, y = e.clientY;
       zoomT = setTimeout(() => { if (zoomFor !== card) return; zoomEl.innerHTML = img + ztext; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom(); }, 250);
@@ -4575,7 +4608,7 @@
     if (img) { // carte sans version française : traduction automatique par-dessus le texte anglais (bouton FR / EN dans l'aperçu)
       const c = V && V.cards[card.dataset.id]; const d = DB[card.dataset.key || (c && c.key)];
       const tr = !(c && c.back) && trLang() === 'fr' && trOf(d);
-      if (tr) html += `<div class="ztr${d.power != null && d.power !== '' ? ' cre' : ''}">${esc(tr.x).replace(/\n/g, '<br>')}<div class="ztr-note">🌐 traduction auto</div></div>`;
+      if (tr) html += `<div class="ztr${d.power != null && d.power !== '' ? ' cre' : ''}">${manaTxt(tr.x).replace(/\n/g, '<br>')}<div class="ztr-note">🌐 traduction auto</div></div>`;
     }
     if (!img) { // pas d'illustration (jeton…) : carte en texte
       const c = V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key); const d = key && DB[key];
