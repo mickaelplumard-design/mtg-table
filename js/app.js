@@ -5449,7 +5449,12 @@
 
   // Clics sur boutons
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('#ctxMenu') && Date.now() - menuOpenedAt > menuGuardMs) hideMenu();
+    if (!e.target.closest('#ctxMenu')) {
+      // Un même appui (surtout au doigt) peut envoyer son « click » APRÈS l'ouverture du menu :
+      // ce click-là ne doit pas fermer le menu qu'il vient d'ouvrir (même règle que les options).
+      const memeAppui = menuDownAt && Date.now() - menuDownAt < 2000 && menuDownAt <= menuOpenedAt;
+      if (!memeAppui && Date.now() - menuOpenedAt > menuGuardMs) hideMenu();
+    }
     if (!V) return;
     const tb = e.target.closest('[data-tgt]');
     if (tb) { const it = V.stack.find((x) => x.sid === tb.dataset.tgt); if (it) { if (targeting) targeting.reduced = false; startTargeting(it); } return; }
@@ -5606,8 +5611,10 @@
   function hideMenu() { menu.hidden = true; menuStable = false; }
   let menuPos = { x: 0, y: 0 };
   let menuOpenedAt = 0;
+  let menuDownAt = 0;       // dernier pointerdown : distingue un nouveau clic du « click » retardé du même appui
   let menuStable = false;
   let menuGuardMs = 250;   // délai pendant lequel un clic ailleurs ne ferme pas le menu qui vient de s'ouvrir
+  document.addEventListener('pointerdown', () => { menuDownAt = Date.now(); }, true);
   function showMenu(x, y, items, stable, guardMs) {
     menuStable = !!stable;
     menuGuardMs = guardMs || 250;
