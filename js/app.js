@@ -2033,12 +2033,12 @@
   const CONFIRM_MSG = {
     abandon: 'Appuie encore pour abandonner : tu perds tout de suite, les autres continuent.',
     lobby: 'Appuie encore pour revenir au salon : la partie en cours sera perdue.',
-    quit: 'Appuie encore pour quitter la partie.',
+    quit: 'Appuie encore pour quitter la partie et revenir dans la salle d’attente.',
     force: 'Appuie encore : la prochaine action passera outre les règles (elle sera signalée aux autres joueurs).',
   };
   // Sur iPhone, un réaffichage complet pendant qu'un doigt est posé casse le second appui : on ne
   // touche ici qu'au libellé et à la classe des quatre boutons concernés.
-  const ARM_TOP = { gForce: 'force', gAbandon: 'abandon', gLobby: 'lobby', gQuit: 'quit' };
+  const ARM_TOP = { gForce: 'force', gAbandon: 'abandon', gQuit: 'quit' };
   function refreshArm() {
     document.querySelectorAll('#topbar [data-top]').forEach((b) => {
       const k = ARM_TOP[b.dataset.top]; if (!k) return;
@@ -2060,8 +2060,9 @@
   let tapHandledAt = 0;
   function topConfirm(top) {
     if (top === 'gAbandon') return confirmStep('abandon', () => act({ type: 'concede' }));
-    if (top === 'gLobby') return confirmStep('lobby', () => act({ type: 'toLobby' }));
-    if (top === 'gQuit') return confirmStep('quit', () => leave(true));
+    // Le bouton « Quitter » ramène dans la salle d'attente (la partie reste reprenable) ; c'est le
+    // « Quitter » de la salle d'attente qui, lui, déconnecte et revient à la page de connexion.
+    if (top === 'gQuit') return confirmStep('quit', () => act({ type: 'toLobby' }));
     if (top === 'gForce') return confirmStep('force', () => {
       forceOn = !forceOn; manualNext = false;
       toast(forceOn ? '⚡ Forcé : les actions passent outre les règles (comme Maj maintenue). Appuie encore pour arrêter.' : 'Forçage arrêté : les règles s\'appliquent à nouveau.');
@@ -3010,7 +3011,6 @@
       <span class="tb-g tb-r">
       ${(!V.winner && !(net && net.spectator)) ? `<button class="ghost force-chip${(forceOn || manualNext) ? ' on' : ''}${isArmed('force') ? ' arm' : ''}" data-top="gForce" title="Forcer la prochaine action : elle passera outre les règles (à la place de la touche Maj)">${manualNext ? '⚡ Forcé' : armLabel('force', '🔓 Forcer')}</button>` : ''}
       ${canActNow ? `<button class="ghost${isArmed('abandon') ? ' arm' : ''}" data-top="gAbandon" title="Abandonner la partie">${alab(armLabel('abandon', 'Abandonner'), 'Abandon.')}</button>` : ''}
-      ${(isHost() || V.winner) ? `<button class="ghost${isArmed('lobby') ? ' arm' : ''}" data-top="gLobby" title="Retourner au salon">${alab(armLabel('lobby', 'Retour au salon'), 'Salon')}</button>` : ''}
       <button class="ghost quit-ghost${isArmed('quit') ? ' arm' : ''}" data-top="gQuit" title="Quitter la partie">${armLabel('quit', 'Quitter')}</button>
       <span class="top-icons"><button data-top="more" title="Plus d'options">⚙</button></span></span></span>`;
     void myTurn;
