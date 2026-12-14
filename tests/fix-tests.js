@@ -15974,5 +15974,37 @@ t('Court of Locthwain : monarque → exil puis sort gratuit ce tour-ci (limite 1
   return true;
 });
 
+// Emrakul, the Promised End : « When you cast this spell, you gain control of target opponent during that player's
+// next turn. After that turn, that player takes an extra turn. » — le DelayedTrigger Phase$ Cleanup avec
+// DelayedTriggerDefinedPlayer$ Targeted ne se déclenchait pas : « Cleanup » n'était pas une phase Forge connue,
+// Static$ True faisait refuser le déclencheur différé, le joueur ciblé n'était pas mémorisé (fgMemP) et
+// AddTurn ne lisait que « You ». Le tour supplémentaire arrive après le tour contrôlé, SANS être contrôlé.
+t('Emrakul, the Promised End : contrôle du prochain tour de l’adversaire, puis tour supplémentaire de cet adversaire (non contrôlé)', () => {
+  const cov = MT.Rules.coverage(db, k('Emrakul, the Promised End'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  for (let i = 0; i < 10; i++) { H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'B', k('Forest'), 'library'); }
+  const id = H.add(s, 'A', k('Emrakul, the Promised End'), 'hand');
+  H.lands(s, 'A', k('Forest'), 13);
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id });
+  const it = (s.stack || []).find((x) => x.kind === 'ability' && x.needT);
+  if (!it) return 'pas de déclencheur de lancement sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] }, 'A');
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'Emrakul n’est pas sur le champ de bataille';
+  if (!(s.mindNext || []).some((x) => x.q === 'B' && x.kind === 'turn')) return 'contrôle du prochain tour de B non programmé';
+  H.nextTurn(s); // fin du tour de A (le déclencheur différé ne doit pas s'y déclencher)
+  if (s.turn.pid !== 'B' || s.turn.n !== 4) return 'tour 4 attendu pour B, vu ' + s.turn.pid + ' ' + s.turn.n;
+  if (!s.mind || s.mind.q !== 'B' || s.mind.by !== 'A') return 'B devrait être contrôlé par A pendant son tour';
+  H.nextTurn(s); // fin du tour contrôlé de B → tour supplémentaire de B, non contrôlé
+  if (s.turn.pid !== 'B' || s.turn.n !== 5) return 'tour supplémentaire de B attendu, vu ' + s.turn.pid + ' ' + s.turn.n;
+  if (s.mind) return 'le tour supplémentaire de B ne doit pas être contrôlé';
+  H.nextTurn(s);
+  if (s.turn.pid !== 'A' || s.turn.n !== 6) return 'retour à A attendu, vu ' + s.turn.pid + ' ' + s.turn.n;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

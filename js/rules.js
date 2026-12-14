@@ -285,7 +285,7 @@
   const FG_PARAMS = new Set(['Mode', 'Execute', 'TriggerDescription', 'TriggerZones', 'OptionalDecider', 'Secondary', 'ValidCard', 'Origin', 'Destination', 'ValidAttackers',
     'ValidSource', 'ValidTarget', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'Phase', 'PhaseCount', 'ValidPlayer',
     'ValidAttackingPlayer', 'ValidDefenders',
-    'IsPresent', 'PresentCompare', 'PresentZone', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions']);
+    'IsPresent', 'PresentCompare', 'PresentZone', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer']);
   const FG_MODES = new Set(['ChangesZone', 'Attacks', 'Blocks', 'AttackerBlocked', 'AttackerBlockedByCreature', 'AttackerUnblocked', 'AttackerUnblockedOnce', 'DamageDone', 'SpellCast', 'Phase',
     'DamageDoneOnce', 'Discarded', 'Sacrificed', 'ChangesZoneAll', 'LifeLost', 'LifeGained', 'CounterAdded', 'CounterAddedOnce', 'Drawn', 'BecomesTarget', 'AttackersDeclared', 'TokenCreated',
     'LandPlayed', 'Cycled', 'Milled', 'MilledAll', 'DamageDealtOnce', 'DiscardedAll', 'TapsForMana', 'ManaAdded', 'Taps', 'Untaps', 'Scry', 'Surveil', 'Explores', 'Proliferate',
@@ -294,7 +294,7 @@
     'BecomeMonstrous', 'CommitCrime', 'AbilityCast', 'BecomesTargetOnce', 'AttackersDeclaredOneTarget', 'DamageAll', 'Exiled', 'DungeonCompleted', 'SpellAbilityCast', 'Foretell', 'Always', 'TurnFaceUp', 'ExcessDamage', 'ExcessDamageAll', 'DamagePreventedOnce', 'RingTemptsYou', 'TapAll', 'ManifestDread', 'ManaExpend', 'CounterPlayerAddedAll', 'AbilityTriggered', 'DayTimeChanges', 'ElementalBend', 'Exploited', 'UnlockDoor', 'FullyUnlock', 'AbilityResolves', 'Vote', 'FlippedCoin']);
   for (const x of ['ValidSpellAbility', 'List', 'Attacked', 'FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'DamageAmount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition', 'OrderDuplicates', 'IsSingleTarget']) FG_PARAMS.add(x);
   const FG_VPARAMS = ['ValidAttackers', 'ValidAttackingPlayer', 'ValidDefenders', 'ValidCard', 'ValidSource', 'ValidTarget', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'TargetsValid', 'ValidPlayer', 'IsPresent', 'ValidToken', 'ValidCards', 'AttackingPlayer', 'ValidOriginalController'];
-  const FG_PHASE = { Upkeep: 'upkeep', Draw: 'draw', Main1: 'main1', BeginCombat: 'bcombat', EndCombat: 'ecombat', Main2: 'main2', 'End of Turn': 'end', 'End Of Turn': 'end' };
+  const FG_PHASE = { Upkeep: 'upkeep', Draw: 'draw', Main1: 'main1', BeginCombat: 'bcombat', EndCombat: 'ecombat', Main2: 'main2', 'End of Turn': 'end', 'End Of Turn': 'end', Cleanup: 'cleanup' };
   // Phase + PhaseCount (Ninja Pizza : « Phase$ Main | PhaseCount$ 2 » = seconde phase principale)
   const fgStepList = (p) => String(p.Phase || '').split(',').map((x) => {
     const v = x.trim(); const n = String(p.PhaseCount == null ? '' : p.PhaseCount).trim();
@@ -1280,7 +1280,7 @@
           return fgCmp((o && o.castSpent) || 0, ms[1] || 'EQ', rhs);
         })) return false;
         r = vc('ValidCard', { card: o }) && vc('ValidActivatingPlayer', { pid: ctx.pid }); break;
-      case 'Phase': r = fgStepList(p).includes(ctx.step) && vc('ValidPlayer', { pid: s.turn.pid }); break;
+      case 'Phase': r = fgStepList(p).includes(ctx.step) && vc('ValidPlayer', { pid: s.turn.pid }) && (!p.DelayedTriggerDefinedPlayer || p.DelayedTriggerDefinedPlayer !== 'Targeted' || (c.fgMemP || []).includes(s.turn.pid)); break;
       case 'Discarded': case 'Sacrificed': case 'SacrificedOnce': r = vc('ValidCard', { card: o }) && vc('ValidPlayer', { pid: ctx.pid }); break;
       case 'LifeLost': case 'LifeGained': case 'LifeLostAll': r = vc('ValidPlayer', { pid: ctx.pid }) && vc('ValidSource', o ? { card: o } : null); break;
       case 'CounterAdded': case 'CounterAddedOnce': case 'CounterRemoved': r = ctrOk() && vc('ValidCard', { card: o }); break;
@@ -5878,7 +5878,8 @@
       for (const k of ['Min', 'Max', 'NumTurns']) if (!fgAmountOk(sc, p[k])) return 'qte ' + p[k];
       if (api === 'DelayedTrigger') {
         if (p.RememberObjects && !String(p.RememberObjects).split(' & ').every((x) => fgDefOk(x))) return 'def ' + p.RememberObjects;
-        const tp = fgDelT(p); if (!tp.Execute || !fgTOk(sc, tp)) return 'différé ' + tp.Mode;
+        const tp = fgDelT(p); const tp0 = Object.assign({}, tp); delete tp0.Static; // Static$ True sur un DelayedTrigger : résolution immédiate, pas une statique de carte
+        if (!tp.Execute || !fgTOk(sc, tp0)) return 'différé ' + tp.Mode;
         if (FG_EFF_D > 3) return 'récursion'; FG_EFF_D++; let w; try { w = fgWhy(sc, tp.Execute); } finally { FG_EFF_D--; } if (w) return 'différé: ' + w;
       }
       if (api === 'Clone' && !(p.Choices && /^Valid\b/i.test(String(p.CloneTarget || ''))) && ((p.CloneTarget && p.CloneTarget !== 'Self' && p.CloneTarget !== 'ParentTarget') || (p.Duration && p.Duration !== 'UntilEndOfTurn') || (p.TgtZone && p.TgtZone !== 'Graveyard') || (!p.ValidTgts && !p.Defined) || (p.AddKeywords && !String(p.AddKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))
@@ -6364,7 +6365,7 @@
               qs.forEach((q) => add({ pid: q }));
               break; }
             case 'TriggeredTargetLKICopy': case 'TriggeredTarget': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { card: s.cards[it.ctxOtherId] } : it.ctxPid ? { pid: it.ctxPid } : null); break;
-            case 'DelayTriggerRemembered': case 'DelayTriggerRememberedLKI': (me.fgMem || []).forEach((id) => add({ card: cardOf(id) })); break;
+            case 'DelayTriggerRemembered': case 'DelayTriggerRememberedLKI': (me.fgMem || []).forEach((id) => add({ card: cardOf(id) })); (me.fgMemP || []).forEach((q) => { if (s.players[q]) add({ pid: q }); }); break;
             case 'Remembered': case 'RememberedCard': case 'RememberedLKI': case 'DirectRemembered': if (ctx.remP) add({ pid: ctx.remP }); else if (ctx.remC) add({ card: cardOf(ctx.remC) }); else (me.fgMem || []).forEach((id) => add({ card: cardOf(id) })); break;
             case 'Enchanted': case 'Equipped': add(me.attachedTo ? { card: cardOf(me.attachedTo) } : null); break;
             default: { const vm = d0.match(/^Valid(Graveyard|Hand|Exile)? (.+)$/); if (!vm) break; // « ValidGraveyard Creature.YouOwn » : tous les objets correspondants
@@ -7229,9 +7230,9 @@
         }
         case 'DelayedTrigger': { // « … at the beginning of the next end step » : pseudo-carte qui se déclenche une fois
           const tp = fgDelT(p); const id = 'c' + s.nextId++; const n0 = s.turn ? s.turn.n : 0;
-          const mem = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card && o.card.id).filter(Boolean) : [];
+          const objs0 = p.RememberObjects ? defd(p.RememberObjects) : []; const mem = objs0.map((o) => o.card && o.card.id).filter(Boolean); const memP = objs0.map((o) => o.pid).filter(Boolean);
           const tr = { ev: 'F:' + tp.Mode, fg: tp, f: {}, cond: '', eff: tp.TriggerDescription, text: tp.TriggerDescription, fgx: tp.Execute, fgOpt: !!tp.OptionalDecider, fgDesc: tp.TriggerDescription };
-          s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: p.ThisTurn === 'True' ? 'turn' : null, n: n0, once: true, from: p.NextTurn === 'True' ? n0 + 1 : 0 }, fgTrig: [tr], fgMem: mem, selfId: me.selfId || me.id, counters: {}, mods: [], kwTemp: {} };
+          s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: p.ThisTurn === 'True' ? 'turn' : null, n: n0, once: true, from: p.NextTurn === 'True' ? n0 + 1 : 0 }, fgTrig: [tr], fgMem: mem, fgMemP: memP.length ? memP : undefined, selfId: me.selfId || me.id, counters: {}, mods: [], kwTemp: {} };
           s.fgEmb = (s.fgEmb || []).concat(id);
           break;
         }
@@ -7557,7 +7558,7 @@
         case 'ChooseSource': { const ids = srcCands(s, me, p.Choices || 'Card', null);
           if (srcPick(s, ctrl, me, ids, { op: 'fgSrc', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null })) return; break; }
         case 'ControlPlayer': for (const q of players('Targeted')) mindAdd(s, ctrl, q, p.Combat === 'True' ? 'combat' : 'turn', me.key); break;
-        case 'AddTurn': for (const q of players('You')) { const n = p.NumTurns ? amt('NumTurns') : 1; for (let j = 0; j < n; j++) s.extraTurns = (s.extraTurns || []).concat(q); L(s, q, `${pn(s, q)} jouera ${n} tour(s) supplémentaire(s) après celui-ci (§0).`, [me.key]); } break;
+        case 'AddTurn': for (const q of (p.Defined ? players(p.Defined) : players('You'))) { const n = p.NumTurns ? amt('NumTurns') : 1; for (let j = 0; j < n; j++) s.extraTurns = (s.extraTurns || []).concat(q); L(s, q, `${pn(s, q)} jouera ${n} tour(s) supplémentaire(s) après celui-ci (§0).`, [me.key]); } break;
         case 'FlipCoin': {
           // « flip a coin until you lose a flip » (Mirror March, Okaun, Zndrsplt) : on relance tant que la pièce
           // est gagnante ; le nombre de gains part dans l'SVar « Wins » (Forge), lu par « NumCopies$ Wins ».
