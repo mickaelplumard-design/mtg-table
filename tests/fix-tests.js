@@ -15335,5 +15335,62 @@ t('Okaun, Eye of Chaos : deux gains de pièce doublent deux fois (3/3 → 12/12)
   return true;
 });
 
+// 825. Attractions (Unfinity) : « When CARDNAME enters, open an Attraction » (DB$ OpenAttraction) — le dessus
+// du paquet d'attractions du joueur (10 cartes, zone séparée) arrive sur le champ de bataille.
+t('Deadbeat Attendant : l’arrivée ouvre une attraction (artefact Attraction en jeu, paquet à 9)', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Deadbeat Attendant'), 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'Deadbeat Attendant n’est pas en jeu (' + H.zone(s, id) + ')';
+  const atts = bfCardsOf(s, 'A').filter((c) => c.id !== id && MT.Rules.isType(s, c, 'Attraction'));
+  if (atts.length !== 1) return 'attractions ouvertes = ' + atts.length + ' (1 attendue)';
+  const d0 = s.db[atts[0].key] || {};
+  if (!Array.isArray(d0.lights) || d0.lights.length < 2) return 'feux absents : ' + JSON.stringify(d0.lights);
+  if (!/Attraction/.test(String(d0.type))) return 'type de l’attraction : ' + d0.type;
+  if (s.players.A.attr.length !== 9) return 'paquet d’attractions restant = ' + s.players.A.attr.length + ' (9 attendu après une ouverture)';
+  return true;
+});
+
+// 826. « Roll to visit your Attractions » : au début de TON combat, un d6 ; chaque attraction dont un feu
+// porte le résultat déclenche sa capacité « Visit — … » (K:Visit). Information Booth = « Draw a card ».
+t('Attraction visitée : « Visit — Draw a card » sur un 6, rien sur un 1', () => {
+  const s = H.game(db);
+  s.players.A.attr = ['Information Booth']; // paquet forcé : une seule carte, ouverture déterministe
+  const me = H.add(s, 'A', k('Deadbeat Attendant'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[me].key, targets: [] }, 'Open an Attraction.', s.cards[me]);
+  const booth = bfCardsOf(s, 'A').filter((c) => MT.Rules.isType(s, c, 'Attraction'));
+  if (booth.length !== 1) return 'attraction en jeu = ' + booth.length + ' (1 attendue)';
+  if (s.db[booth[0].key].name !== 'Information Booth') return 'attraction ouverte = ' + s.db[booth[0].key].name;
+  for (const n of ['Island', 'Island', 'Island', 'Island']) H.add(s, 'A', n, 'library');
+  const rnd = Math.random;
+  const h0 = s.players.A.zones.hand.length;
+  Math.random = () => 0.99; // d6 = 6, un des feux d’Information Booth
+  try { MT.Rules.enter(s, 'bcombat'); H.resolve(s); } finally { Math.random = rnd; }
+  const h1 = s.players.A.zones.hand.length;
+  if (h1 - h0 !== 1) return 'pioches sur un 6 = ' + (h1 - h0) + ' (1 attendue)';
+  if (s.players.A.attV !== 1) return 'attractions visitées ce tour = ' + s.players.A.attV + ' (1)';
+  Math.random = () => 0; // d6 = 1 : aucun feu
+  try { MT.Rules.enter(s, 'bcombat'); H.resolve(s); } finally { Math.random = rnd; }
+  if (s.players.A.zones.hand.length !== h1) return 'pioche sur un 1 : ' + (s.players.A.zones.hand.length - h1);
+  if (s.players.A.attV !== 1) return 'le compte de visites a bougé sur un 1 : ' + s.players.A.attV;
+  return true;
+});
+
+// 827. Squirrel Squatters : « create a 1/1 Squirrel token for each Attraction you've visited this turn »
+// (PlayerCountPropertyYou$AttractionsVisitedThisTurn) — l'attaque crée un jeton par visite du tour.
+t('Squirrel Squatters : un jeton Écureuil par attraction visitée ce tour', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 21, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const sq = H.add(s, 'A', k('Squirrel Squatters'), 'battlefield');
+  s.players.A.attTn = s.turn.n; s.players.A.attV = 2; // deux attractions visitées ce tour (état posé par la visite)
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: sq, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  const toks = Object.keys(s.cards).map((id) => s.cards[id]).filter((c) => c.token && H.zone(s, c.id) === 'battlefield');
+  if (toks.length !== 2) return 'jetons créés = ' + toks.length + ' (2 attendus)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
