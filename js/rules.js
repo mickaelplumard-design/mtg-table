@@ -278,14 +278,14 @@
   const FG_PARAMS = new Set(['Mode', 'Execute', 'TriggerDescription', 'TriggerZones', 'OptionalDecider', 'Secondary', 'ValidCard', 'Origin', 'Destination', 'ValidAttackers',
     'ValidSource', 'ValidTarget', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'Phase', 'PhaseCount', 'ValidPlayer',
     'ValidAttackingPlayer', 'ValidDefenders',
-    'IsPresent', 'PresentCompare', 'PresentZone', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ThisDoor', '__door']);
+    'IsPresent', 'PresentCompare', 'PresentZone', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ThisDoor', '__door', 'TargetsValid']);
   const FG_MODES = new Set(['ChangesZone', 'Attacks', 'Blocks', 'AttackerBlocked', 'AttackerBlockedByCreature', 'AttackerUnblocked', 'AttackerUnblockedOnce', 'DamageDone', 'SpellCast', 'Phase',
     'DamageDoneOnce', 'Discarded', 'Sacrificed', 'ChangesZoneAll', 'LifeLost', 'LifeGained', 'CounterAdded', 'CounterAddedOnce', 'Drawn', 'BecomesTarget', 'AttackersDeclared', 'TokenCreated',
     'LandPlayed', 'Cycled', 'Milled', 'MilledAll', 'DamageDealtOnce', 'DiscardedAll', 'TapsForMana', 'ManaAdded', 'Taps', 'Untaps', 'Scry', 'Surveil', 'Explores', 'Proliferate',
     'LosesGame', 'TurnBegin', 'RolledDie', 'RolledDieOnce', 'Connive', 'Transformed', 'Mutates',
     'SacrificedOnce', 'MilledOnce', 'LifeLostAll', 'SpellCastOrCopy', 'SpellCopy', 'Countered', 'CounterRemoved', 'PayLife', 'BecomesCrewed', 'ChangesController', 'SearchedLibrary',
     'BecomeMonstrous', 'CommitCrime', 'AbilityCast', 'BecomesTargetOnce', 'AttackersDeclaredOneTarget', 'DamageAll', 'Exiled', 'DungeonCompleted', 'SpellAbilityCast', 'Foretell', 'Always', 'TurnFaceUp', 'ExcessDamage', 'ExcessDamageAll', 'DamagePreventedOnce', 'RingTemptsYou', 'TapAll', 'ManifestDread', 'ManaExpend', 'CounterPlayerAddedAll', 'AbilityTriggered', 'DayTimeChanges', 'ElementalBend', 'Exploited', 'UnlockDoor', 'FullyUnlock', 'AbilityResolves', 'Vote']);
-  for (const x of ['ValidSpellAbility', 'List', 'Attacked', 'FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'DamageAmount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition', 'OrderDuplicates']) FG_PARAMS.add(x);
+  for (const x of ['ValidSpellAbility', 'List', 'Attacked', 'FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'DamageAmount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition', 'OrderDuplicates', 'IsSingleTarget']) FG_PARAMS.add(x);
   const FG_VPARAMS = ['ValidAttackers', 'ValidAttackingPlayer', 'ValidDefenders', 'ValidCard', 'ValidSource', 'ValidTarget', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'TargetsValid', 'ValidPlayer', 'IsPresent', 'ValidToken', 'ValidCards', 'AttackingPlayer', 'ValidOriginalController'];
   const FG_PHASE = { Upkeep: 'upkeep', Draw: 'draw', Main1: 'main1', BeginCombat: 'bcombat', EndCombat: 'ecombat', Main2: 'main2', 'End of Turn': 'end', 'End Of Turn': 'end' };
   // Phase + PhaseCount (Ninja Pizza : « Phase$ Main | PhaseCount$ 2 » = seconde phase principale)
@@ -1220,6 +1220,8 @@
         // « with a mana cost that contains {X} » (Unbound Flourishing) : le filtre porte sur le COÛT du sort lancé
         if (p.HasXManaCost === 'True' && !(o && /\{X\}/.test(spellCost(s, o)))) return false;
         if (t.ev === 'F:SpellCastT' && !(ctx.tids || []).some((id) => s.cards[id] && fgValid(s, c, p.TargetsValid, { card: s.cards[id] }))) return false;
+        // « that targets only a single artifact or creature » (Vesuvan Duplimancy) : un sort à deux cibles ne compte pas
+        if (t.ev === 'F:SpellCastT' && p.IsSingleTarget === 'True' && new Set(ctx.tids || []).size !== 1) return false;
         // « if no mana was spent to cast it » (Boromir, Lavinia) : mana réellement prélevé au lancement ;
         // « … is greater than CARDNAME's power » (Liberator) : la borne peut être un SVar de la source (GTX)
         if (p.ValidSA && /ManaSpent/.test(String(p.ValidSA)) && !String(p.ValidSA).split(',').some((x) => {
@@ -4959,7 +4961,7 @@
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
-  const FG_DEF = /^(ExiledWith|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(ExiledWith|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).replace(/\.withoutSuspend$/i, '').split('.!')).every((y) => FG_DEF.test(y.trim())
     || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
   const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore', BLIGHT: 'blight' };
@@ -5946,6 +5948,10 @@
             // « RememberObjects$ ChosenCardController » (Orzhov Advokist) : les joueurs qui ont choisi une carte
             case 'ChosenCardController': { const seen = new Set(); ((cardOf(me.id) || me).chosenCards || []).forEach((id) => { const cc = cardOf(id); if (cc && cc.ctrl && !seen.has(cc.ctrl)) { seen.add(cc.ctrl); add({ pid: cc.ctrl }); } }); break; }
             case 'TriggeredSpellAbility': add(it.ctxSid && s.stack.some((y) => y.sid === it.ctxSid) ? { sid: it.ctxSid } : null); break;
+            // « les cibles du sort qui a déclenché » (Vesuvan Duplimancy) : tids gardés sur l'objet de pile du
+            // déclencheur (le sort peut déjà avoir quitté la pile quand la capacité se résout).
+            case 'TriggeredSpellAbilityTargets': { const tids = it.ctxTids || ((it.ctxSid && (s.stack.find((y) => y.sid === it.ctxSid) || {}).targets) || []).map((t) => t && t.id).filter(Boolean);
+              for (const id of tids) { const cc = cardOf(id); if (cc) add({ card: cc }); } break; }
             case 'ChosenPlayer': case 'Player.Chosen': { const cp = (cardOf(me.id) || me).chosenPlayer; add(cp && s.players[cp] ? { pid: cp } : null); break; }
             case 'NextPlayerToYourRight': case 'Player.ToYourRight': case 'Player.ToYourLeft': {
               // « le joueur à ta droite » : voisin dans l'ordre de jeu (Hithlain Rope, Pendant of Prosperity)
@@ -6680,6 +6686,9 @@
           // Sans cette branche, `defOth` retombait sur cards('Self') et la carte se copiait elle-même.
           const defPool = !!p.Defined && /^Valid\b/i.test(String(p.Defined).trim())
             ? bfCards(s).filter((x) => x && fgValid(s, me, String(p.Defined).trim().replace(/^Valid\s+/i, ''), { card: x })) : null;
+          // Defined$ TriggeredSpellAbilityTargets : la/les cibles du sort qui a déclenché (Vesuvan Duplimancy)
+          const spellTgts = !!p.Defined && /TriggeredSpellAbilityTargets/.test(String(p.Defined))
+            ? defd(p.Defined).map((o) => o.card).filter((x) => x && zoneOf(s, x.id) === 'battlefield') : null;
           const copyOne = (c) => {
             const before = new Set(Object.keys(s.cards));
             copyToken(s, ctrl, c, n, p.NonLegendary === 'True' ? "it isn't legendary" : '');
@@ -6727,7 +6736,7 @@
             askPick(s, ctrl, p.ChoiceTitle || 'Choisis la carte à copier', (x) => pool.some((y) => y.id === x.id), (id) => { const t = s.cards[id]; if (t) copyOne(t); });
             break;
           }
-          for (const c of (isTrigs ? trigBatch : defPool ? defPool : fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')))) copyOne(c);
+          for (const c of (isTrigs ? trigBatch : defPool ? defPool : spellTgts ? spellTgts : fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')))) copyOne(c);
           break;
         }
         case 'MoveCounter': {
@@ -11762,7 +11771,7 @@
         continue;
       }
       const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
-        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, votes: ctx.votes || undefined,
+        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
         czGen: ev === 'F:ChangesZoneAll' ? (s.fgEvt || 0) : undefined, czValid: ev === 'F:ChangesZoneAll' && t.fg ? t.fg.ValidCards : undefined,

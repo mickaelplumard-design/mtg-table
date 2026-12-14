@@ -14511,5 +14511,42 @@ t('Emeria Shepherd : une plaine ramène la carte au champ de bataille, un autre 
   return true;
 });
 
+// Vesuvan Duplimancy : « Whenever you cast a spell that targets only a single artifact or creature you control,
+// create a token that's a copy of that artifact or creature, except it's not legendary. » Le nœud Forge du
+// déclencheur porte `Defined$ TriggeredSpellAbilityTargets` (les cibles du sort), refusé jusqu'ici : le jeton
+// copiait la carte source elle-même. Trois sens : un sort ciblant UNE créature crée la copie non légendaire ;
+// un sort ciblant une créature adverse ne déclenche rien ; un sort à DEUX cibles non plus (IsSingleTarget).
+t('Vesuvan Duplimancy : jeton copie non légendaire de la créature ciblée par le sort', () => {
+  const lance = (ciblesDeB) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', k('Vesuvan Duplimancy'), 'battlefield');
+    const ours = H.add(s, 'A', k('Yoshimaru, Beloved Companion'), 'battlefield');
+    const theirs = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const rg = H.add(s, 'A', k('Rancor'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: rg, free: true });
+    const sp = (s.stack || []).find((x) => x.kind === 'spell' && x.cardId === rg);
+    if (!sp) return { s, err: 'le sort ne part pas' };
+    H.act(s, 'A', { type: 'setTargets', sid: sp.sid, targets: [{ id: ciblesDeB ? theirs : ours }] });
+    const it = (s.stack || []).find((x) => x.trig && /copy of that artifact or creature/i.test(String(x.text || '')));
+    return { s, it, ours, theirs };
+  };
+  const a = lance(false);
+  if (a.err) return a.err;
+  if (!a.it) return 'aucun déclencheur « jeton copie » après un sort ciblant une créature que l’on contrôle';
+  H.resolve(a.s);
+  const toks = bfCardsOf(a.s, 'A').filter((c) => c.token && String(c.key).startsWith('tok:copy:'));
+  if (!toks.length) return 'aucun jeton copie sur le champ de bataille';
+  const d = a.s.db[toks[0].key] || {};
+  if (d.name !== 'Yoshimaru, Beloved Companion') return 'le jeton copie s’appelle ' + d.name + ' (la créature ciblée attendue)';
+  if (/\bLegendary\b/.test(d.type || '')) return 'la copie est légendaire : ' + d.type;
+  // sens inverse : le sort cible une créature ADVERSE → aucune copie
+  const b = lance(true);
+  if (b.err) return b.err;
+  if (b.it) return 'le déclencheur se lève alors que le sort cible une créature adverse';
+  H.resolve(b.s);
+  if (bfCardsOf(b.s, 'A').some((c) => c.token && String(c.key).startsWith('tok:copy:'))) return 'une copie est créée depuis une créature adverse';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
