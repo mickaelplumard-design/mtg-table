@@ -3671,8 +3671,7 @@
   const setSide = (off) => { $('#gamebody').classList.toggle('side-off', off); const o = $('#sideOpen'); if (o) o.hidden = !off; };
   $('#sideToggle').onclick = () => setSide(true);
   { const so = $('#sideOpen'); if (so) so.onclick = () => setSide(false); }
-  // iPhone : le journal démarre fermé (tiroir), la languette sur le bord droit l'ouvre.
-  setSide(document.documentElement.classList.contains('petitecran') ? true : $('#gamebody').classList.contains('side-off'));
+  setSide($('#gamebody').classList.contains('side-off'));
   // Main : molette (y compris les molettes latérales) pour défiler, uniquement si les cartes débordent
   (function () {
     const hc = document.getElementById('handCards');
@@ -5092,7 +5091,7 @@
 
   // Clics sur boutons
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('#ctxMenu') && Date.now() - menuOpenedAt > 250) hideMenu();
+    if (!e.target.closest('#ctxMenu') && Date.now() - menuOpenedAt > menuGuardMs) hideMenu();
     if (!V) return;
     const tb = e.target.closest('[data-tgt]');
     if (tb) { const it = V.stack.find((x) => x.sid === tb.dataset.tgt); if (it) { if (targeting) targeting.reduced = false; startTargeting(it); } return; }
@@ -5212,7 +5211,8 @@
         // La section « Partie » (recommencer / salon / abandonner / quitter) a été retirée :
         // ces commandes sont déjà dans le bandeau du haut.
         // `true` : menu stable — un rafraîchissement de l'état le refermait aussitôt.
-        setTimeout(() => showMenu(r.left, r.bottom + 4, items, true), 0);
+        // 700 ms : sur iPhone le clic du même appui arrive après l'ouverture et refermait le menu.
+        setTimeout(() => showMenu(r.left, r.bottom + 4, items, true, 700), 0);
         break;
       }
       case 'leave': leave(); break;
@@ -5236,8 +5236,10 @@
   let menuPos = { x: 0, y: 0 };
   let menuOpenedAt = 0;
   let menuStable = false;
-  function showMenu(x, y, items, stable) {
+  let menuGuardMs = 250;   // délai pendant lequel un clic ailleurs ne ferme pas le menu qui vient de s'ouvrir
+  function showMenu(x, y, items, stable, guardMs) {
     menuStable = !!stable;
+    menuGuardMs = guardMs || 250;
     menuPos = { x, y }; menuOpenedAt = Date.now();
     menuItems = [];
     menu.innerHTML = items.map((it) => {
@@ -5888,7 +5890,8 @@
       fill();
       const q = $('#deckQ'); q.oninput = () => { modal.q = q.value; fill(); };
       box.querySelectorAll('[data-dleft]').forEach((b) => { b.onclick = () => { modal.left = b.dataset.dleft === '1'; renderModal(); }; });
-      if (hadFocus || first) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+      // Sur iPhone, le focus met le clavier et iOS agrandit l'écran : on ne le donne que si l'on cherchait déjà.
+      if (hadFocus || (first && !document.documentElement.classList.contains('touch'))) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     } else if (modal.type === 'cmdPick') {
       const dk = MT.Lib.get(modal.deckId); if (!dk) { closeModal(); return; }
       const db = dk.db || {};

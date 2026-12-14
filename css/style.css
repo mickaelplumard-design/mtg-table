@@ -2312,11 +2312,3 @@ html:not(.touch) #handBar .tools { gap: 6px; }
    en même temps que le plateau et on ne pouvait plus revenir en arrière sur iPhone. */
 .bfin .card, .bf .card { touch-action: none; }
 
-/* iPhone (écran étroit) : le panneau latéral (journal) passe en tiroir par-dessus la table. Avant, il
-   prenait 220 px sur 390 : les deux plateaux adverses étaient écrasés dans une colonne de 160 px
-   (« bornés ») et pincer pour dézoomer ne changeait presque rien. */
-.petitecran #side {
-  position: fixed; top: 0; right: 0; bottom: 0; width: min(88vw, 360px); margin: 0; z-index: 900;
-  background: var(--panelf, #171a21); border-left: 1px solid var(--line); box-shadow: -8px 0 22px #000b;
-}
-.petitecran #table { flex: 1 1 auto; min-width: 0; }
