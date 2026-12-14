@@ -17412,5 +17412,38 @@ t("Jenson Carthalion, Druid Exile : sort multicolore → scry, jeton Ange seulem
   return true;
 });
 
+// Geode Golem : « Whenever Geode Golem deals combat damage to a player, you may cast your commander from the
+// command zone without paying its mana cost. » — Play | Valid$ Card.IsCommander+YouOwn | ValidZone$ Command.
+t("Geode Golem : blessures de combat → commander lancé gratuitement depuis la zone de commandement", () => {
+  const cov = MT.Rules.coverage(db, k('Geode Golem'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const essai = (yes, combat) => {
+    const s = H.game(db);
+    const gg = H.add(s, 'A', k('Geode Golem'), 'battlefield');
+    const cmd = H.add(s, 'A', k('Grizzly Bears'), 'command'); s.cards[cmd].isCmd = true;
+    const cmdB = H.add(s, 'B', k('Hill Giant'), 'command'); s.cards[cmdB].isCmd = true;
+    const y = H.yes; H.yes = yes;
+    MT.Rules.dealDamage(s, s.cards[gg], 'A', { pid: 'B' }, 3, combat);
+    H.resolve(s);
+    H.yes = y; H.multiValues = null;
+    return { s, cmd, cmdB };
+  };
+  // Blessures de combat, réponse oui : le commandant quitte la zone de commandement sans mana et arrive en jeu.
+  const r1 = essai(true, true);
+  if (r1.s.players.A.zones.command.includes(r1.cmd)) return 'le commandant est resté en zone de commandement';
+  if (!r1.s.players.A.zones.battlefield.includes(r1.cmd)) return 'le commandant n’est pas arrivé sur le champ de bataille';
+  if (!r1.s.players.B.zones.command.includes(r1.cmdB)) return 'le commandant adverse a été lancé';
+  if ((r1.s.choices || []).length) return 'question restée en attente';
+  // Refus : rien ne bouge.
+  const r2 = essai(false, true);
+  if (!r2.s.players.A.zones.command.includes(r2.cmd)) return 'refus : le commandant aurait dû rester en zone de commandement';
+  if ((r2.s.choices || []).length) return 'question restée en attente après refus';
+  // Blessures non-combat : aucun déclenchement.
+  const r3 = essai(true, false);
+  if (!r3.s.players.A.zones.command.includes(r3.cmd)) return 'des blessures non-combat ont déclenché le golem';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
