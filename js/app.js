@@ -4984,7 +4984,11 @@
     // Si l'illustration a changé, on rouvre l'aperçu pour afficher la nouvelle.
     const zIm = zoomEl.querySelector('.zcard img, img');
     const cIm = card.dataset.zimg ? null : card.querySelector('img');
-    const attendu = card.dataset.zimg || (cIm && cIm.getAttribute('src')) || '';
+    // Les lignes de la liste mon deck (.cref) n'ont pas de vignette : leur image est calculée comme
+    // dans ouvrirApercu, sinon refreshHoverPreview rouvrait l'aperçu (et le remettait à l'original)
+    // à chaque rendu pendant un survol — notamment juste après un changement d'illustration.
+    const imgCref = card.classList.contains('cref') ? (((artCloud(card.dataset.key) || LS.get('mt.arts', {})[card.dataset.key] || {}).img) || (DB[card.dataset.key] || {}).img || '') : '';
+    const attendu = card.dataset.zimg || (cIm && cIm.getAttribute('src')) || imgCref || '';
     if (attendu && zIm && zIm.getAttribute('src') === attendu) { zoomFor = card; return; }
     zoomFor = null; clearTimeout(zoomT);
     ouvrirApercu(card, lastMouse.x, lastMouse.y);
@@ -5144,7 +5148,7 @@
     if (libChip) {
       clearTimeout(lpT);
       const pidL = libChip.dataset.libn;
-      lpT = setTimeout(() => { lpT = null; if (drag && drag.moved) return; if (pidL === PID) openModal({ type: 'myDeck' }); }, 450);
+      lpT = setTimeout(() => { lpT = null; if (drag && drag.moved) return; if (pidL === PID) openModal({ type: 'myDeck', static: true }); }, 450);
       return;
     }
     // Appui long sur ma bibliothèque : la liste de mon deck et des cartes restantes (le clic droit sur ordinateur)
@@ -5295,13 +5299,15 @@
     let i = all.findIndex((p) => p.img === cur); if (i < 0) i = 0;
     i = (i + (dir || 1) + all.length) % all.length;
     const p = all[i];
-    if (p.def) { delete arts[key]; if (net) act({ type: 'setArt', key, img: null }); }
-    else { arts[key] = { img: p.img, imgBack: p.imgBack }; if (net) act({ type: 'setArt', key, img: p.img, imgBack: p.imgBack }); }
+    if (p.def) delete arts[key]; else arts[key] = { img: p.img, imgBack: p.imgBack };
     LS.set('mt.arts', arts);
-    pushArt(key, p.def ? '' : p.img, p.def ? '' : p.imgBack); // le choix vaut pour tout le site
+    // L'aperçu suit tout de suite : si le rendu déclenché par act/setArt passe avant ce changement,
+    // refreshHoverPreview relisait l'ancienne illustration et l'ancienne image restait affichée.
     if (imgEl && p.img) imgEl.src = p.img;
     if (zoomFor.dataset.zimg != null && p.img) zoomFor.dataset.zimg = p.img;
     if (zoomFor.dataset.img != null && p.img) zoomFor.dataset.img = p.img;
+    pushArt(key, p.def ? '' : p.img, p.def ? '' : p.imgBack); // le choix vaut pour tout le site
+    if (net) act({ type: 'setArt', key, img: p.def ? null : p.img, imgBack: p.def ? null : p.imgBack });
     toast(`Illustration ${i + 1} / ${all.length}${p.set ? ' · ' + p.set + ' ' + (p.year || '') : ''}`);
   }
   document.addEventListener('keydown', (e) => {
@@ -6122,7 +6128,7 @@
 
   function libraryMenu() {
     // Clic droit sur MA bibliothèque : les corrections tout de suite (plus de menu intermédiaire).
-    return [{ title: 'Ma bibliothèque' }, { label: '📋 Voir la liste de mon deck (cartes restantes)', fn: () => openModal({ type: 'myDeck' }) }, '-', ...corr([
+    return [{ title: 'Ma bibliothèque' }, { label: '📋 Voir la liste de mon deck (cartes restantes)', fn: () => openModal({ type: 'myDeck', static: true }) }, '-', ...corr([
       { label: 'Piocher une carte (effet de carte)', fn: () => act({ type: 'draw', n: 1 }) },
       { label: 'Piocher X cartes (effet de carte)…', fn: () => { const n = askNum('Combien de cartes ?', 2); if (n) act({ type: 'draw', n }); } },
       { label: 'Mélanger', fn: () => act({ type: 'shuffle' }) },
@@ -6299,7 +6305,7 @@
       const r = e.target.closest('.dv-r[data-key]');
       if (r) {
         const pk = me(); const db = (pk && pk.deck && pk.deck.db) || {};
-        const back = { type: 'myDeck', q: modal.q, left: modal.left, db };
+        const back = { type: 'myDeck', q: modal.q, left: modal.left, db, static: true };
         openArts(r.dataset.key, back);
         return;
       }

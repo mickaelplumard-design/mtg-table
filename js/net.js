@@ -361,22 +361,39 @@
 
   function join(opts) {
     const code = opts.code.toUpperCase().trim();
-    let peer, conn, closed = false, db = {}, retry = 0, opened = false;
+    let peer, conn, closed = false, db = {}, retry = 0, opened = false, reconnectT = null;
     function connect() {
       if (closed) return;
-      conn = peer.connect(PREFIX + code, { reliable: true });
-      conn.on('open', () => { retry = 0; opened = true; opts.onStatus('Connecté', 'ok'); conn.send({ t: 'hello', pid: opts.pid, name: opts.name, color: opts.color || '', spectator: !!opts.spectator }); });
-      conn.on('data', (msg) => {
-        if (!msg) return;
+      if (conn && conn.open) return; // déjà connecté : pas de doublon
+      clearTimeout(reconnectT); reconnectT = null;
+      // Une seule tentative « courante » : si le filet de sécurité ou une erreur relance connect(),
+      // l'ancienne connexion est remplacée. Sans cette identité, la fermeture de l'ancienne (que
+      // l'hôte éjectait quand la nouvelle arrivait) redéclenchait une reconnexion en boucle : la
+      // bulle « Connexion perdue, reconnexion… » clignotait indéfiniment.
+      const c = peer.connect(PREFIX + code, { reliable: true });
+      conn = c;
+      c.on('open', () => {
+        if (closed || c !== conn) { try { c.close(); } catch (e) { /* ignore */ } return; }
+        retry = 0; opened = true; opts.onStatus('Connecté', 'ok');
+        try { c.send({ t: 'hello', pid: opts.pid, name: opts.name, color: opts.color || '', spectator: !!opts.spectator }); } catch (e) { /* ignore */ }
+      });
+      c.on('data', (msg) => {
+        if (!msg || c !== conn) return;
         if (msg.t === 'state') { if (msg.db) Object.assign(db, msg.db); opts.onState(msg.s, db); }
         else if (msg.t === 'libIdx' && MT.Lib) {
-          try { conn.send({ t: 'libIdx', idx: MT.Lib.index() }); } catch (e) { /* ignore */ }
-          for (const d of MT.Lib.missingFor(msg.idx)) try { conn.send({ t: 'libDecks', decks: [d] }); } catch (e) { /* ignore */ }
+          try { c.send({ t: 'libIdx', idx: MT.Lib.index() }); } catch (e) { /* ignore */ }
+          for (const d of MT.Lib.missingFor(msg.idx)) try { c.send({ t: 'libDecks', decks: [d] }); } catch (e) { /* ignore */ }
         } else if (msg.t === 'libDecks' && MT.Lib) MT.Lib.merge(msg.decks);
         else if (msg.t === 'error') { opts.onStatus(msg.msg, 'err'); }
         else if (msg.t === 'pid' && msg.pid && msg.pid !== opts.pid) { opts.pid = msg.pid; if (opts.onPid) opts.onPid(msg.pid); }
       });
-      conn.on('close', () => { opened = false; if (!closed) { opts.onStatus('Connexion perdue, reconnexion…', 'warn'); setTimeout(connect, Math.min(8000, 1000 * ++retry)); } });
+      c.on('close', () => {
+        if (closed || c !== conn) return; // ancienne connexion remplacée : ne pas relancer la boucle
+        opened = false;
+        opts.onStatus('Connexion perdue, reconnexion…', 'warn');
+        clearTimeout(reconnectT);
+        reconnectT = setTimeout(connect, Math.min(8000, 1000 * ++retry));
+      });
     }
     peer = new Peer({ debug: 1 });
     peer.on('open', connect);
@@ -393,7 +410,8 @@
         // d'attendre au lieu d'abandonner — l'invité entrait sinon dans une impasse (« ta propre salle »).
         retry++;
         opts.onStatus(retry > 3 ? "En attente de l'hôte…" : 'Connexion à la salle…', 'warn');
-        setTimeout(connect, Math.min(5000, 1000 + 700 * retry));
+        clearTimeout(reconnectT);
+        reconnectT = setTimeout(connect, Math.min(5000, 1000 + 700 * retry));
       } else if (err.type === 'disconnected' || err.type === 'network' || err.type === 'server-error') {
         opts.onStatus('Problème de connexion, nouvelle tentative…', 'warn');
         setTimeout(() => { try { peer.reconnect(); } catch (e) { /* ignore */ } }, 2000);
@@ -403,7 +421,7 @@
       code, isHost: false, spectator: !!opts.spectator,
       dispatch(a) { if (conn && conn.open) conn.send({ t: 'action', a }); else opts.onStatus('Pas connecté à l’hôte…', 'warn'); },
       shareDecks(list) { if (conn && conn.open) for (const d of list) try { conn.send({ t: 'libDecks', decks: [d] }); } catch (e) { /* ignore */ } },
-      close() { closed = true; clearInterval(watchdog); try { peer.destroy(); } catch (e) { /* ignore */ } },
+      close() { closed = true; clearInterval(watchdog); clearTimeout(reconnectT); try { peer.destroy(); } catch (e) { /* ignore */ } },
     };
   }
 
