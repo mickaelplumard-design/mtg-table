@@ -967,7 +967,7 @@
         return only(p, ['Mode', ...cles, ...Object.keys(xs), 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'Caster', 'ValidSA', 'Condition', 'Activator', 'AffectedZone', 'Secondary'])
           && Object.entries(xs).every(([k, re]) => p[k] == null || re.test(p[k])) && (p.CheckSVar == null || fgAmountOk(sc, p.CheckSVar))
           && cles.every((k) => p[k] == null || fgKnown(p[k])) && safe(p.IsPresent) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
-          && /^(You|Player)?$/.test(p.Caster || '') && /^(Spell|Activated|Activated\.!ManaAbility|Triggered)?$/.test(p.ValidSA || '') && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+          && /^(You|Player)?$/.test(p.Caster || '') && /^(Spell|Activated|Activated\.!ManaAbility|Activated\.Loyalty|Triggered)?$/.test(p.ValidSA || '') && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
           && /^(Player|Opponent|You)?$/.test(p.Activator || '') && /^(Battlefield)?$/.test(p.AffectedZone || '') && (!modes.includes('CantAttackUnless') || p.Cost !== 'X' || fgAmountOk(sc, 'X'));
       };
       // « Creatures entering the battlefield or dying don't cause abilities to trigger » (Hushbringer, Elesh Norn) : lu par fire
@@ -2191,6 +2191,7 @@
       { const tc = o2.trig != null ? (o2.trig ? o2.trigCtrl : null) : (s.resTrig != null ? s.resTrig : null); // cause : capacité déclenchée (contrôleur) ou non
         if (p.ValidCause === 'Triggered.YouCtrl' && tc !== o.ctrl) continue; if (p.ValidCause === 'Spell,Activated' && tc != null) continue; }
       if (p.ValidSA === 'Activated.!ManaAbility' && o2.manaAct) continue; // Pithing Needle : les capacités de mana restent activables
+      if (p.ValidSA === 'Activated.Loyalty' && !o2.loyalty) continue; // Teferi, Master of Time : n'autorise que les capacités de loyauté
       if (p.CounterType && p.CounterType !== o2.ctr) continue; // « can't have -1/-1 counters / can't get poison counters »
       if (p.DrawLimit != null && (o2.drawn || 0) < +p.DrawLimit) continue; // « can't draw more than one card each turn »
       if (o2.card && !p.ValidCard && !p.ValidCreature && (p.ValidPlayer || p.Player || p.ValidTarget)) continue; // statique de joueur : pas pour une carte
@@ -14951,7 +14952,7 @@
     // « Activate only once each turn » (Steel Hellkite) : une seule activation par tour et par capacité
     if (!opts.force && ab.onceTurn && c.actOnce && c.actOnce[idx] === t.n) return { ok: false, why: '§0 ne peut être activée qu’une fois par tour.' };
     if (zn === 'battlefield' && /\b(?:Exile|Return) (?:CARDNAME|this card|~) from your graveyard\b/i.test(ab.cost + ' ' + ab.effect)) return { ok: false, why: 'Cette capacité s’active depuis le cimetière.' };
-    if (zn === 'battlefield' && (c.detained || fgStat(s, 'CantBeActivated', { card: c, pid, manaAct: !!ab.mana }))) return { ok: false, why: c.detained ? '§0 est détenu(e) : ses capacités ne peuvent pas être activées.' : 'Les capacités de §0 ne peuvent pas être activées.' };
+    if (zn === 'battlefield' && (c.detained || fgStat(s, 'CantBeActivated', { card: c, pid, manaAct: !!ab.mana, loyalty: ab.loyalty !== undefined || !!ab.loyX }))) return { ok: false, why: c.detained ? '§0 est détenu(e) : ses capacités ne peuvent pas être activées.' : 'Les capacités de §0 ne peuvent pas être activées.' };
     { const cc0 = ctrCostOf(ab.cost); // « retirez un marqueur -1/-1 de CARDNAME » (coût)
       if (cc0 && !opts.force && ((c.counters || {})[cc0.k] || 0) < cc0.n)
         return { ok: false, why: `Il faut ${cc0.n} marqueur(s) ${CTRL(cc0.k)} sur §0 pour cette capacité.` }; }
@@ -14976,7 +14977,11 @@
       if (!ab.mana && splitSec(s)) return { ok: false, why: 'Un sort à « split second » est sur la pile : seules les capacités de mana sont possibles.' };
       // « During your turn, you may activate equip abilities any time you could cast an instant » (Léonine… / Cranial Plating)
       const fastEquip = ab.equip && s.turn && s.turn.pid === pid && bfCards(s).some((o) => o.ctrl === pid && info(s.db, o).statics.some((x) => x.equipInstant));
-      if (ab.sorcery && !fastEquip && !sorceryTime(s, pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ta phase principale, pile vide.' };
+      // Teferi, Master of Time : « You may activate loyalty abilities of CARDNAME on any player's turn any time you
+      // could cast an instant » — la capacité de loyauté n'est plus limitée à ta phase principale (phaseForge CastWithFlash
+      // ValidSA$ Activated.Loyalty, lue par fgStat).
+      const pwFast = (ab.loyalty !== undefined || ab.loyX) && !!fgStat(s, 'CastWithFlash', { card: c, pid, loyalty: true });
+      if (ab.sorcery && !fastEquip && !pwFast && !sorceryTime(s, pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ta phase principale, pile vide.' };
       if (ab.myTurn && (!s.turn || s.turn.pid !== pid)) return { ok: false, why: 'Cette capacité s’active seulement pendant ton tour.' };
       if (ab.upkeepOnly && (!s.turn || s.turn.pid !== pid || s.turn.step !== 'upkeep')) return { ok: false, why: 'Cette capacité s’active seulement pendant ton étape d’entretien.' };
       if (ab.actIf === 'Raid' && !(s.turn && s.players[pid].atkTurn === s.turn.n)) return { ok: false, why: 'Raid : cette capacité ne s’active que si tu as attaqué ce tour-ci.' };

@@ -14662,5 +14662,79 @@ t('Kíli the Resourceful : premier équipement gratuit seulement avec une histoi
   return true;
 });
 
+// 798. Teferi, Master of Time : « You may activate loyalty abilities of Teferi on any player's turn any time you
+// could cast an instant. » — la statique Forge (CastWithFlash | ValidSA$ Activated.Loyalty) était refusée par le
+// lecteur de statiques (ValidSA inconnu), donc les capacités de loyauté restaient bridées à TA phase principale.
+// Trois sens : un autre planeswalker reste bridé au tour de l'adversaire, Teferi s'active (loyauté +1 et pioche
+// réelle), et la statique n'accorde pas le flash aux sorts.
+t('Teferi, Master of Time : capacité de loyauté activable au tour de l’adversaire', () => {
+  const mk = (nom) => {
+    const s = H.game(db);
+    for (const q of ['A', 'B']) for (let i = 0; i < 6; i++) H.add(s, q, k('Plains'), 'library');
+    const pw = H.add(s, 'A', k(nom), 'battlefield');
+    s.cards[pw].counters['loyauté'] = 3;
+    s.turn = { pid: 'B', n: s.turn.n, step: 'main1' }; s.prio = { pid: 'A', passed: [] }; // tour de l'adversaire
+    return { s, pw };
+  };
+  // 1) contraste : un planeswalker ordinaire ne s'active pas au tour de l'adversaire
+  {
+    const { s, pw } = mk('Jace Beleren');
+    const chk = MT.Rules.activateCheck(s, 'A', pw, 0, {});
+    if (chk.ok) return 'Jace s’active au tour de l’adversaire (aucune limite de phase)';
+  }
+  // 2) Teferi : activation réelle au tour de l'adversaire (pioche + marqueur de loyauté)
+  {
+    const { s, pw } = mk('Teferi, Master of Time');
+    const lib0 = s.players.A.zones.library.length;
+    const hand0 = s.players.A.zones.hand.length;
+    const chk = MT.Rules.activateCheck(s, 'A', pw, 0, {});
+    if (!chk.ok) return 'Teferi ne peut pas activer sa loyauté au tour de l’adversaire : ' + chk.why;
+    H.act(s, 'A', { type: 'activate', id: pw, idx: 0 });
+    H.resolve(s);
+    const loy = s.cards[pw].counters['loyauté'];
+    if (loy !== 4) return 'loyauté ' + loy + ' au lieu de 4 après le +1';
+    if (s.players.A.zones.library.length !== lib0 - 1) return 'la pioche n’a pas eu lieu (bibliothèque ' + s.players.A.zones.library.length + ' au lieu de ' + (lib0 - 1) + ')';
+    // « Draw a card, then discard a card » : une défausse a été demandée puis répondue → main inchangée
+    if (s.players.A.zones.hand.length !== hand0) return 'main ' + s.players.A.zones.hand.length + ' au lieu de ' + hand0 + ' (pioche + défausse)';
+  }
+  // 3) la statique ne donne pas le flash aux sorts
+  {
+    const { s } = mk('Teferi, Master of Time');
+    const ours = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+    const cc = MT.Rules.castCheck(s, 'A', ours);
+    if (cc.ok) return 'la statique de Teferi accorde le flash aux sorts (sort rituel lanceable au tour de l’adversaire)';
+  }
+  return true;
+});
+
+// 799. The Immortal Sun : « Players can't activate planeswalkers' loyalty abilities » — même cause (ValidSA$
+// Activated.Loyalty refusé), mais la statique CantBeActivated doit maintenant BLOQUER les capacités de loyauté
+// (et seulement elles : les autres capacités restent activables). Deux sens.
+t('The Immortal Sun : les capacités de loyauté sont bloquées, les autres restent activables', () => {
+  const mk = (sun) => {
+    const s = H.game(db);
+    for (const q of ['A', 'B']) for (let i = 0; i < 6; i++) H.add(s, q, k('Plains'), 'library');
+    if (sun) H.add(s, 'A', k('The Immortal Sun'), 'battlefield');
+    const jace = H.add(s, 'A', k('Jace Beleren'), 'battlefield');
+    s.cards[jace].counters['loyauté'] = 3;
+    return { s, jace };
+  };
+  {
+    const { s, jace } = mk(false);
+    const chk = MT.Rules.activateCheck(s, 'A', jace, 0, {});
+    if (!chk.ok) return 'sans l’Immortal Sun, la loyauté de Jace est refusée : ' + chk.why;
+  }
+  {
+    const { s, jace } = mk(true);
+    const chk = MT.Rules.activateCheck(s, 'A', jace, 0, {});
+    if (chk.ok) return 'l’Immortal Sun ne bloque pas la capacité de loyauté';
+    // la statique ne doit pas bloquer les capacités non-loyauté
+    const wall = H.add(s, 'A', k('Wall of Omens'), 'battlefield');
+    const other = MT.Rules.activateCheck(s, 'A', wall, 0, {});
+    if (other.why === 'Les capacités de §0 ne peuvent pas être activées.') return 'l’Immortal Sun bloque aussi une capacité qui n’est pas de loyauté';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
