@@ -15858,5 +15858,35 @@ t('Stormtide Leviathan : sans vol ni traversée d’île, aucune attaque ; le vo
   return true;
 });
 
+// Éowyn, Fearless Knight : « When Éowyn enters, exile target creature an opponent controls with greater power.
+// Legendary creatures you control gain protection from each of that creature's colors until end of turn. »
+// (ProtectionAll | ValidCards$ Creature.YouCtrl+Legendary | Gains$ TargetedCardColor). Le gain
+// TargetedCardColor était refusé par fgWhy, donc le déclencheur restait « à faire à la main ».
+t('Éowyn, Fearless Knight : exil d’une créature de force supérieure, protection contre ses couleurs pour les légendaires', () => {
+  const s = H.game(db);
+  const eo = H.add(s, 'A', k('Éowyn, Fearless Knight'), 'hand');
+  const angel = H.add(s, 'B', k('Angel of Despair'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.act(s, 'A', { type: 'cast', id: eo, free: true });
+  let trig = null;
+  for (let i = 0; i < 8 && !trig; i++) {
+    H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    trig = (s.stack || []).find((x) => x.kind === 'ability' && x.needT);
+  }
+  if (!trig) return 'le déclencheur d’entrée n’attend pas de cible';
+  H.act(s, 'A', { type: 'setTargets', sid: trig.sid, targets: [{ id: angel }] });
+  H.resolve(s);
+  if (H.zone(s, eo) !== 'battlefield') return 'Éowyn est en ' + H.zone(s, eo);
+  if (H.zone(s, angel) !== 'exile') return 'Angel of Despair est en ' + H.zone(s, angel) + ' (exil attendu)';
+  const keo = MT.Rules.kwOf(s, s.cards[eo]);
+  if (!keo['pro:W'] || !keo['pro:B']) return 'Éowyn (légendaire) n’a pas la protection contre W et B : ' + JSON.stringify(keo);
+  if (MT.Rules.kwOf(s, s.cards[bear])['pro:W']) return 'Grizzly Bears (non légendaire) a reçu la protection à tort';
+  MT.Rules.dealDamage(s, s.cards[angel], 'B', { id: eo }, 2, false);
+  if ((s.cards[eo].damage || 0) !== 0) return 'les blessures d’une source blanche sur Éowyn n’ont pas été prévenues (' + s.cards[eo].damage + ')';
+  MT.Rules.dealDamage(s, s.cards[angel], 'B', { id: bear }, 2, false);
+  if ((s.cards[bear].damage || 0) !== 2) return 'témoin : Grizzly Bears aurait dû prendre 2 blessures (' + (s.cards[bear].damage || 0) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

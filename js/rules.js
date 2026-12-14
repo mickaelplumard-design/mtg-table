@@ -536,6 +536,18 @@
         if ((m = x.match(/^non([A-Z][a-z]+)$/))) return !new RegExp('\\b' + m[1] + '\\b').test(i.type);
         if ((m = x.match(/^without([A-Z][A-Za-z]+)$/))) return !kwOf(s, c)[m[1].replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()]; // « Creature.withoutFlying » (Cloud Dragon)
         if ((m = x.match(/^with([A-Z][A-Za-z]+)$/))) return !!kwOf(s, c)[m[1].replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()];
+        if ((m = x.match(/^(power|toughness|cmc)(GE|LE|EQ|GT|LT)X$/))) { // « Creature.OppCtrl+powerGTX » (Éowyn) : X = SVar:X du script de la source
+          let xv = null;
+          if (o && o.x != null) xv = +o.x;
+          else {
+            const d0 = src && s.db[src.key] ? s.db[src.key] : null;
+            const sc0 = d0 && d0.forge ? fgScript(d0, d0.name) : null;
+            if (sc0 && sc0.svar && sc0.svar.X != null) { try { xv = fgAmount(s, { ctrl: src.ctrl, src }, sc0, 'X', { me: src, src, lki: [] }); } catch (e) { xv = null; } }
+            if (xv == null) xv = (src && src.id && s.cards[src.id] ? s.cards[src.id].castX : 0) || (s.curX || 0);
+          }
+          const v = m[1] === 'cmc' ? ((s.db[c.key] || {}).cmc || 0) : m[1] === 'power' ? pt(s, c).p : pt(s, c).t;
+          return fgCmp(v, m[2], xv);
+        }
         if ((m = x.match(/^(power|toughness|cmc)(GE|LE|EQ|GT|LT)(\d+)$/))) {
           const v = m[1] === 'cmc' ? ((s.db[c.key] || {}).cmc || 0) : m[1] === 'power' ? pt(s, c).p : pt(s, c).t;
           return fgCmp(v, m[2], +m[3]);
@@ -5834,7 +5846,7 @@
       if (api === 'AddPhase' && !((p.ExtraPhase === 'Beginning' && !p.FollowedBy && !p.AfterPhase) || p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.FollowedBy === 'Main2' && !p.AfterPhase) || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
       if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
       if ((api === 'Protection' || api === 'ProtectionAll') && (!/^(Permanent)?$/.test(p.Duration || '') || !(p.Gains === 'Choice' ? /^AnyColor(,colorless)?$/.test(p.Choices || '')
-        : String(p.Gains || '').split(',').every((w) => PRO_W[w.trim().toLowerCase()])))) return 'protection ' + p.Gains;
+        : p.Gains === 'TargetedCardColor' || String(p.Gains || '').split(',').every((w) => PRO_W[w.trim().toLowerCase()])))) return 'protection ' + p.Gains;
       if (api === 'ExchangeLifeVariant' && p.Mode !== 'Toughness') return 'échange ' + p.Mode;
       if (api === 'Reveal' && ((p.RevealValid && !fgKnown(p.RevealValid)) || (p.RevealDefined && !FG_DEF.test(p.RevealDefined)) || (!p.RevealValid && !p.RevealDefined && p.Random !== 'True'))) return 'révéler';
       if (api === 'SkipPhase' && (!(p.Step === 'Draw' || p.Step === 'Untap' || /^(BeginCombat|Main)$/.test(p.Phase || '')) || !/^(EndOfTurn)?$/.test(p.Duration || ''))) return 'sauter ' + (p.Phase || p.Step);
@@ -7672,6 +7684,14 @@
             addPick(s, players('You')[0] || ctrl, `${St().cardName(s, me)} : protection contre quelle couleur ?`, ['White', 'Blue', 'Black', 'Red', 'Green'].concat(/colorless/.test(p.Choices) ? ['colorless'] : []),
               { op: 'fgPick', what: 'prot', ids: list.map((c) => c.id), perm: p.Duration === 'Permanent', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
             return;
+          }
+          if (p.Gains === 'TargetedCardColor') { // « protection contre chacune des couleurs de cette créature » (Éowyn) : la carte ciblée, même partie en exil
+            const tc = defd(p.Defined || 'Targeted', 'Targeted').map((o) => o.card).filter(Boolean);
+            const cols = [...new Set(tc.flatMap((c) => permColors(s, c)))];
+            if (!cols.length) break;
+            for (const c of list) giveProt(c, cols, p.Duration === 'Permanent');
+            L(s, ctrl, `${list.map((_, j) => '§' + (j + 1)).join(', ')} : protection contre ${cols.map((x) => ({ W: 'blanc', U: 'bleu', B: 'noir', R: 'rouge', G: 'vert' })[x] || x).join(', ')} (§0).`, [me.key].concat(list.map((c) => c.key)));
+            break;
           }
           for (const c of list) giveProt(c, String(p.Gains).split(',').map((w) => PRO_W[w.trim().toLowerCase()]), p.Duration === 'Permanent');
           L(s, ctrl, `${list.map((_, j) => '§' + (j + 1)).join(', ')} : protection contre ${p.Gains} (§0).`, [me.key].concat(list.map((c) => c.key)));
