@@ -15184,5 +15184,64 @@ t('Fishing Gear : refus → la carte reste exilée et le jeton 1/1 Poisson est c
   return true;
 });
 
+// 817. Rakdos, Lord of Riots : « You can't cast CARDNAME unless an opponent lost life this turn »
+// (statique CantBeCast | CheckSVar$ X | SVarCompare$ EQ0, X = Count$LifeOppsLostThisTurn).
+t('Rakdos, Lord of Riots : interdit de lancer tant qu’aucun adversaire n’a perdu de PV ce tour', () => {
+  const s = H.game(db);
+  const rk = H.add(s, 'A', k('Rakdos, Lord of Riots'), 'hand');
+  H.lands(s, 'A', k('Swamp'), 2); H.lands(s, 'A', k('Mountain'), 2); // {B}{B}{R}{R} payable : le refus ne vient pas du mana
+  const r1 = MT.Rules.castCheck(s, 'A', rk, { force: true });
+  if (r1.ok) return 'le sort est proposé alors qu’aucun adversaire n’a perdu de vie';
+  if (!/Rakdos/.test(String(r1.why || ''))) return 'refus sans nommer la carte : ' + r1.why;
+  // deux PV perdus par un adversaire : la carte redevient lançable
+  const src = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  MT.Rules.dealDamage(s, s.cards[src], 'A', { pid: 'B' }, 2, false);
+  const r2 = MT.Rules.castCheck(s, 'A', rk, { force: true });
+  if (!r2.ok) return 'toujours refusé après la perte de PV : ' + r2.why;
+  return true;
+});
+
+// 818. Rakdos : « Creature spells you cast cost {1} less to cast for each 1 life your opponents have lost this turn »
+t('Rakdos, Lord of Riots : −1 par point de vie perdu par les adversaires ce tour', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Rakdos, Lord of Riots'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const src = H.add(s, 'A', k('Mountain'), 'battlefield');
+  const a0 = MT.Rules.castCheck(s, 'A', bears, { force: true });
+  if (a0.adj) return 'réduction accordée sans perte de PV (' + a0.adj + ')';
+  MT.Rules.dealDamage(s, s.cards[src], 'A', { pid: 'B' }, 3, false);
+  const a1 = MT.Rules.castCheck(s, 'A', bears, { force: true });
+  if (a1.adj !== -3) return 'réduction = ' + a1.adj + ' (attendu −3)';
+  // les PV perdus par le contrôleur de Rakdos ne comptent pas
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Rakdos, Lord of Riots'), 'battlefield');
+  const bears2 = H.add(s2, 'A', k('Grizzly Bears'), 'hand');
+  const src2 = H.add(s2, 'A', k('Mountain'), 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[src2], 'A', { pid: 'A' }, 2, false);
+  const a2 = MT.Rules.castCheck(s2, 'A', bears2, { force: true });
+  if (a2.adj) return 'les PV perdus par soi comptent (' + a2.adj + ')';
+  return true;
+});
+
+// 819. Rakdos : la réduction se paie réellement — Grizzly Bears {1}{G} part avec un seul terrain.
+t('Rakdos, Lord of Riots : un sort de créature se lance avec un seul terrain après 2 PV adverses perdus', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Rakdos, Lord of Riots'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+  const src = H.add(s, 'A', k('Hill Giant'), 'battlefield'); // créature : ne peut pas payer de mana
+  H.act(s, 'A', { type: 'tapMana', id: forest });
+  const c0 = MT.Rules.castCheck(s, 'A', bears);
+  if (c0.ok) return 'lançable sans réduction avec un seul terrain';
+  MT.Rules.dealDamage(s, s.cards[src], 'A', { pid: 'B' }, 2, false);
+  const c1 = MT.Rules.castCheck(s, 'A', bears);
+  if (!c1.ok) return 'toujours pas lançable après 2 PV perdus : ' + c1.why;
+  H.act(s, 'A', { type: 'cast', id: bears });
+  H.resolve(s);
+  if (H.zone(s, bears) !== 'battlefield') return 'le sort n’est pas arrivé en jeu (' + H.zone(s, bears) + ')';
+  if (!s.cards[forest].tapped) return 'le terrain n’a pas été engagé pour payer';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

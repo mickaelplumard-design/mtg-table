@@ -957,7 +957,8 @@
         && (p.CharacteristicDefining === 'True' ? (!p.Affected || p.Affected === 'Card.Self') && [p.SetPower, p.SetToughness].every((v) => v == null || /^\d+$/.test(v) || fgAmountOk(sc, v))
           : safe(p.Affected) && /^\d+$/.test(p.SetPower || '0') && /^\d+$/.test(p.SetToughness || '0'));
       // « Your opponents can't cast spells during your turn » (CantBeCast)
-      const nocast = (p) => p.Mode === 'CantBeCast' && only(p, ['Mode', 'ValidCard', 'Caster', 'Condition', 'OnlySorcerySpeed', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'NumLimitEachTurn', 'Origin', 'cmcGT']) && String(p.Origin || 'Hand').split(',').every((z) => ['Hand', 'Graveyard', 'Library', 'Exile', 'Command'].includes(z.trim())) && /^(\d+)?$/.test(p.NumLimitEachTurn || '')
+      const nocast = (p) => p.Mode === 'CantBeCast' && only(p, ['Mode', 'ValidCard', 'Caster', 'Condition', 'OnlySorcerySpeed', 'Description', 'IsPresent', 'PresentCompare', 'EffectZone', 'NumLimitEachTurn', 'Origin', 'cmcGT', 'CheckSVar', 'SVarCompare']) && String(p.Origin || 'Hand').split(',').every((z) => ['Hand', 'Graveyard', 'Library', 'Exile', 'Command'].includes(z.trim())) && /^(\d+)?$/.test(p.NumLimitEachTurn || '')
+        && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && cmp2(p.SVarCompare)
         && /^(You|Opponent|Player|Player.Opponent)$/.test(p.Caster || 'Player') && fgKnown(p.ValidCard || 'Card') && (!p.Condition || p.Condition === 'PlayerTurn') && safe(p.IsPresent) && cmp2(p.PresentCompare) && /^(Land)?$/.test(p.cmcGT || ''); // seul « nombre de terrains » est suivi (Lavinia) ; « Turns » (Angel of Eternal Dawn) reste signalé
       // Restrictions simples : ne peut pas attaquer / bloquer, doit attaquer, flash, pas de gain de PV, pas de pioche, règle des légendes (fgStat)
       const SIMPLE = { CantAttack: 'ValidCard', CantBlock: 'ValidCard', MustAttack: 'ValidCreature', CastWithFlash: 'ValidCard', CantGainLife: 'ValidPlayer', CantDraw: 'ValidPlayer', IgnoreLegendRule: 'ValidCard',
@@ -1722,7 +1723,8 @@
       if (/^Play with the top card of your library revealed/i.test(l)) out.push({ k: 'revealTop' });
       // « Dragon spells you cast cost {1} less », « Eminence — …, other Dragon spells you cast… », « Creature spells of the chosen type cost {2} less »
       if ((m = l.match(/(?:^|, )(other )?([a-z ]*?)spells ((?:you cast |of the chosen type )*)cost \{(\d+)\} less to cast/i)))
-        out.push({ k: 'reduce', n: +m[4], f: m[2].trim(), other: !!m[1], chosen: /chosen/i.test(m[3] || ''), all: !/you cast/i.test(l), emin: /command zone/i.test(l) });
+        out.push({ k: 'reduce', n: +m[4], f: m[2].trim(), other: !!m[1], chosen: /chosen/i.test(m[3] || ''), all: !/you cast/i.test(l), emin: /command zone/i.test(l),
+          per: /for each 1 life your opponents have lost this turn/i.test(l) ? 'oppLostLife' : null }); // Rakdos, Lord of Riots
       if ((m = l.match(/^([a-z ]*?)spells (your opponents cast )?cost \{(\d+)\} more to cast/i))) out.push({ k: 'tax', n: +m[3], f: m[1].trim(), opp: !!m[2] });
       if (/^You may cast CARDNAME from your graveyard/i.test(l)) out.push({ k: 'selfGy' });
       if (/^You may choose not to untap CARDNAME during your untap step\.?$/i.test(l)) out.push({ k: 'optUntap' }); // 502.4
@@ -2249,7 +2251,11 @@
   const fgForPid = (s, mode, pid) => fgStatsAll(s, mode).filter(([o, p]) => fgValid(s, o, p.ValidPlayer || 'You', { pid }));
   const fgConv = (s, pid, c, sa) => fgStatsAll(s, 'ManaConvert').some(([o, p]) => fgValid(s, o, p.ValidPlayer || 'Player', { pid }) && (!p.ValidCard || fgValid(s, o, p.ValidCard, { card: c })) && (!p.ValidSA || p.ValidSA === sa));
   function fgNoCast(s, pid, c) {
-    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
+    // La source de l'interdiction est un permanent du champ de bataille… ou la carte elle-même :
+    // « You can't cast CARDNAME unless … » (Rakdos, Lord of Riots) s'applique depuis la main.
+    const srcs = bfCards(s);
+    if (c && c.key && zoneOf(s, c.id) !== 'battlefield') srcs.push(Object.assign({}, c, { ctrl: (c.ctrl || pid) }));
+    for (const o of srcs) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fgnc') continue; const p = st.fg; const cs = p.Caster || 'Player';
       if ((cs === 'You' && pid !== o.ctrl) || (/Opponent/.test(cs) && pid === o.ctrl)) continue;
       if (p.Condition === 'PlayerTurn' && s.turn.pid !== o.ctrl) continue;
@@ -3875,7 +3881,10 @@
       if (!host || !/EnchantedBy$/.test(m.vt)) return false;
       const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
       return tgs.length ? tgs.some((t) => t.id === host.id) : true; };
-    for (const m of rm.reduce) if (!(m.other && m.srcId === c.id) && matchF(s, c, m.f) && fgOk(m) && tgtOk(m)) { adj -= m.n; adjTxt.push('−' + m.n); }
+    for (const m of rm.reduce) if (!(m.other && m.srcId === c.id) && matchF(s, c, m.f) && fgOk(m) && tgtOk(m)) {
+      const kk = m.per === 'oppLostLife' ? living(s).reduce((a, q) => a + (q === pid ? 0 : (pst(s, q).lost || 0)), 0) : 1;
+      const nn = m.n * kk; if (nn) { adj -= nn; adjTxt.push('−' + nn); }
+    }
     for (const m of rm.tax) if (matchF(s, c, m.f) && fgOk(m)) { adj += m.n; adjTxt.push('+' + m.n); }
     // Will, Scion of Peace : sorts blancs et/ou bleus à −X ce tour-ci
     for (const m of (rm.turnCut || [])) {
@@ -5151,6 +5160,7 @@
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
     if (base === 'Count$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn') return true;
     if (base === 'Count$LifeYouGainedThisTurn' || base === 'Count$LifeYouLostThisTurn') return true; // Ocelot Pride, Archfiend of Ifnir
+    if (base === 'Count$LifeOppsLostThisTurn') return true; // Rakdos, Lord of Riots
     if (/^Sacrificed\$(CardPower|CardToughness)$/.test(base)) return true; // Rite of Consumption
     { const m = base.match(/^Sacrificed\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Nasty End : « if the sacrificed creature was legendary »
     if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
@@ -5243,6 +5253,7 @@
     else if (base === 'Count$CastTotalManaSpent') { const cc0 = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null); n = (cc0 && cc0.castSpent) || 0; } // mana total dépensé pour lancer le sort
     else if (base === 'Count$LifeYouGainedThisTurn') n = pst(s, you).gained || 0; // PV gagnés ce tour (Ocelot Pride)
     else if (base === 'Count$LifeYouLostThisTurn') n = pst(s, you).lost || 0;
+    else if (base === 'Count$LifeOppsLostThisTurn') n = living(s).reduce((a, q) => a + (q === you ? 0 : (pst(s, q).lost || 0)), 0); // Rakdos, Lord of Riots
     else if (base === 'Count$AttackersDeclared') n = atkDeclared(s, you); // Minas Tirith : nombre de créatures avec lesquelles tu as attaqué ce tour-ci
     // « copy it for each time you've cast your commander from the command zone this game » (Thunderclap Drake, Fury Storm) :
     // c.casts est posé à chaque lancement depuis la zone de commandement (castCheck/cast) et reste sur l'instance de carte.
