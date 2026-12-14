@@ -43,6 +43,12 @@ db.exec(`
     updated_at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS saves_updated ON saves (updated_at);
+  -- Parties supprimées par leur hôte : on garde la date pour que les autres appareils
+  -- retirent leur copie locale (et ne la repoussent pas au serveur) même s'ils ont raté l'annonce.
+  CREATE TABLE IF NOT EXISTS saves_supprimees (
+    code TEXT PRIMARY KEY,
+    at   INTEGER NOT NULL
+  );
   -- Signalements : bugs d'interface et cartes que le moteur ne joue pas encore
   CREATE TABLE IF NOT EXISTS bugs (
     id     INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -115,6 +121,8 @@ const putSave = db.prepare(`INSERT INTO saves (code, state, host, players, phase
 const getSave = db.prepare('SELECT code, state, host, players, phase, turn, pl, updated_at, uid FROM saves WHERE code = ?');
 const listSaves = db.prepare('SELECT code, host, players, phase, turn, pl, updated_at, uid FROM saves WHERE updated_at >= ? ORDER BY (phase = \'game\') DESC, updated_at DESC LIMIT 60');
 const delSave = db.prepare('DELETE FROM saves WHERE code = ?');
+const markSaveDeleted = db.prepare('INSERT INTO saves_supprimees (code, at) VALUES (?, ?) ON CONFLICT(code) DO UPDATE SET at = excluded.at');
+const listSaveDeleted = db.prepare('SELECT code, at FROM saves_supprimees WHERE at >= ? ORDER BY at DESC LIMIT 500');
 
 const insBug = db.prepare('INSERT INTO bugs (pseudo, desc, ctx, at) VALUES (?, ?, ?, ?)');
 const listBug = db.prepare('SELECT pseudo, desc, ctx, at FROM bugs WHERE at >= ? ORDER BY at DESC LIMIT 200');
@@ -474,9 +482,12 @@ const traiter = async (req, res) => {
     // restent reservees a ses joueurs (POST / DELETE).
     const rows = listSaves.all(Date.now() - jours * 864e5);
     const qui = quiParle(req);
+    // Suppressions récentes : un autre appareil retire sa copie locale au lieu de la repousser.
+    const supprimees = {};
+    for (const d of listSaveDeleted.all(Date.now() - 30 * 864e5)) supprimees[d.code] = d.at;
     // La liste ne transporte pas les etats : elle sert a afficher « reprendre cette partie »
     const plDe = (v) => { try { const x = JSON.parse(v || 'null'); return Array.isArray(x) ? x : null; } catch (e) { return null; } };
-    return envoyer(res, 200, { ok: true, saves: rows.map((r) => ({ code: r.code, host: r.host, players: JSON.parse(r.players || '[]'), phase: r.phase, turn: r.turn, pl: plDe(r.pl), t: r.updated_at, hote: estHoteSave(r, qui) })) });
+    return envoyer(res, 200, { ok: true, saves: rows.map((r) => ({ code: r.code, host: r.host, players: JSON.parse(r.players || '[]'), phase: r.phase, turn: r.turn, pl: plDe(r.pl), t: r.updated_at, hote: estHoteSave(r, qui) })), supprimees });
   }
 
   if (req.method === 'DELETE' && url.pathname.startsWith('/api/saves/')) {
@@ -488,6 +499,7 @@ const traiter = async (req, res) => {
     // Le code de la salle est public, mais effacer la sauvegarde de quelqu'un d'autre ne l'est pas.
     if (!estHoteSave(avant, quiParle(req))) return envoyer(res, 403, { ok: false, err: 'seul l\'hôte peut supprimer cette partie' });
     delSave.run(code);
+    markSaveDeleted.run(code, Date.now());
     diffuserSaves();
     return envoyer(res, 200, { ok: true });
   }
