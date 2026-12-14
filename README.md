@@ -18,11 +18,11 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 110 cartes automatisées sur 34 480** (84,4 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 111 cartes automatisées sur 34 480** (84,4 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 139 cartes automatisées sur 11 368** soit **89,2 %**, et **97,0 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 1 222 cartes bloquées, 7 sans fiche.
+  **10 140 cartes automatisées sur 11 368** soit **89,3 %**, et **97,0 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 1 221 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
 - **Master Biomancer** (8 decks) : « chaque autre créature que vous contrôlez arrive avec un nombre de marqueurs
@@ -625,6 +625,7 @@ sous licence GPLv3 (fichier `LICENSE`).
 - lot 34 (signalements) : ninjutsu de commandant depuis la zone de commandement (Yuriko), « you may pay {N}. When you do » + une cible par adversaire (Lich's Relic), renforcement « empower Jace N » (Way of the Healer)
 - lot 35 : marqueurs +X/+Y autres que +1/+1 (+2/+1, +1/+2…) comptés dans la force et l'endurance
 - lot 36 : Morph / Megamorph / Disguise (lancer face cachée pour {3}, retourner face visible en payant le coût, +1/+1 pour megamorph, protection {2} pour disguise) ; contrôle des 25 decks publiés
+- Lot 330 : **Strong Back** (7 decks) — les deux réductions « … that target enchanted creature » (sorts d'aura −{3}, capacités d'équipement −{3}) ne faisaient **rien** : la clé Forge `ValidTarget$` n'était pas acceptée par la reconnaissance des `ReduceCost` (la statique était rejetée en bloc) et la réduction d'équipement n'était lue nulle part. Désormais la créature enchantée se lit sur `attachedTo` : une aura ne profite de la remise que si sa cible est cette créature (ciblage pas encore connu au paiement → remise accordée, écart de coût seul, documenté dans le code), et une capacité d'équipement voit son générique réduit jusqu'à {0}. Test d'effet observable à quatre sens (aura sur la créature enchantée {2}{W} → {W}, autre cible plein tarif, équipement {3} → {0}, plus de créature enchantée → plein tarif). Corpus 29 110 → **29 111**, decks 10 139 → **10 140** (89,3 %, **97,0 %** pondéré, bloquées 1 222 → **1 221**), gain decks **1 carte / 7 emplacements**, perte 0.
 - Lot 37 : cartes face cachée (filtres faceDown/faceUp), TargetOnly, ParentTarget/ParentTargeted$ (Master's Rebuke), Black Sun's Zenith, recherche pour chaque joueur (Field of Ruin), Devoid (incolore).
 - Lot 38 : coût « sacrifie un artefact ou défausse une carte » (Demand Answers), capacités activées depuis le cimetière, Untap UntapType/Amount, SetState TurnFaceUp (choix), Dig avec mémoire (suite après le choix), ChangeZone main et/ou cimetière, Count$AltCost / ResolvedThisTurn / DungeonsCompleted, RememberedCard, exaltation accordée, recherche du contrôleur ciblé.
 - Lot 52-63 (167 -> 155, 129 tests, 93,3 %) : animation temporaire (Restless Anchorage), copie à l'arrivée (Cursed Mirror), improvise accordé pour le tour (Archway of Innovation), Ad Nauseam, évasion avec marqueurs (Chainweb Aracnir), devour land (Famished Worldsire), « quand elle meurt, exilez-la » (Rivaz), Kazuul (paiement optionnel de l'attaquant), Soulless Jailer (prévention d'arrivée + sorts non-créature), Curse of Opulence (auras sur joueur + évènement « joueur attaqué »), Commander's Plate (identité du commandant), Chrome Mox, Nashi (lancer en PV). Correctifs : multiplicateur de devour à null, retour en main d'Acererak, options d'un addPick lues dans `options`.
