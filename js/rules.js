@@ -5493,7 +5493,7 @@
     if (base === 'Count$CardNumColors') return true; // Knight of New Alara : +1/+1 par couleur de la créature affectée
     if (base === 'Count$Domain') return true;
     if (/^(Count\$YourCounters(Experience|Poison)|Count\$YourStartingLife|Count\$ManaPool:(white|blue|black|red|green|colorless|All)|PlayerCountOpponents\$(Lowest|Highest)LifeTotal)$/.test(base)) return true;
-    const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+)?$/);
+    const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+|\$DifferentCardNames)?$/);
     if (cv) { const rp = /^(.*?)\s+RememberedPlayer$/.exec(cv[2]); return fgKnown(rp ? rp[1] : cv[2]); } // « Creature.attacking RememberedPlayer » (Within Range)
     return false;
   }
@@ -5695,7 +5695,7 @@
     else if (fgxOk(base) && !/^PlayerCountOpponents\$(Lowest|Highest)LifeTotal$/.test(base)) n = fgxVal(s, it, base, me, you, ctx) || 0;
     else if ((mm = base.match(/^PlayerCountOpponents\$(Lowest|Highest)LifeTotal$/))) { const ls = living(s).filter((q) => q !== you).map((q) => s.players[q].life); n = ls.length ? (mm[1] === 'Lowest' ? Math.min(...ls) : Math.max(...ls)) : 0; }
     else {
-      const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(?:\$(Greatest)?Card(Power|Toughness|ManaCost)|\$(Colors)|\$(CardTypes)|\$CardCounters\.([A-Z0-9]+))?$/);
+      const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(?:\$(Greatest)?Card(Power|Toughness|ManaCost)|\$(Colors)|\$(CardTypes)|\$CardCounters\.([A-Z0-9]+)|\$(DifferentCardNames))?$/);
       const ZN = { Hand: 'hand', Graveyard: 'graveyard', Exile: 'exile', Library: 'library', Battlefield: 'battlefield', Stack: 'stack' }; const zs = !cv[1] ? ['battlefield'] : cv[1] === 'All' ? ['battlefield', 'graveyard', 'hand', 'exile', 'library'] : cv[1].split(',').map((z) => ZN[z]);
       const pool = [].concat(...zs.map((z) => z === 'battlefield' ? bfCards(s) : z === 'stack' ? (s.stack || []).filter((o) => o.cardId && s.cards[o.cardId]).map((o) => s.cards[o.cardId]) : [].concat(...s.order.map((q) => s.players[q].zones[z].map((id) => s.cards[id]))).filter(Boolean)));
       const dp = (it && it.ctxId && s.combat && s.combat.attackers ? s.combat.attackers[it.ctxId] : null) || (me && me.id && s.combat && s.combat.attackers ? s.combat.attackers[me.id] : null);
@@ -5705,7 +5705,8 @@
         && (!rpF || (s.combat && s.combat.attackers && ctx.remP != null && s.combat.attackers[c.id] === ctx.remP)));
       // « $GreatestCardPower » : la plus grande valeur ; « $CardPower » : la somme
       const val = (c) => cv[4] === 'ManaCost' ? (s.db[c.key] || {}).cmc || 0 : cv[4] === 'Power' ? pt(s, c).p : pt(s, c).t;
-      if (cv[6]) { const ty = new Set(); for (const c of hit) for (const x of ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery']) if (isType(s.db, c, x)) ty.add(x); n = ty.size; }
+      if (cv[8]) { const nm = new Set(hit.map((c) => (s.db[c.key] || {}).name || c.key)); n = nm.size; } // « $DifferentCardNames » (Maze's End : 10 portes de noms différents)
+      else if (cv[6]) { const ty = new Set(); for (const c of hit) for (const x of ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery']) if (isType(s.db, c, x)) ty.add(x); n = ty.size; }
       else if (cv[7]) { const k2 = FG_CTR[cv[7]] || cv[7].toLowerCase(); n = hit.reduce((a, c) => a + ((c.counters || {})[k2] || 0), 0); }
       else n = cv[5] ? new Set([].concat(...hit.map((c) => permColors(s, c)))).size : !cv[4] ? hit.length : cv[3] ? Math.max(0, ...hit.map(val)) : hit.reduce((a, c) => a + val(c), 0);
     }
@@ -7226,7 +7227,8 @@
             applySearchLimit(s, pl.search, ctrl);
             pl.search.label = `${n > 1 ? n + ' cartes' : 'une carte'} « ${p.ChangeTypeDesc || p.ChangeType} » → ${dest === 'hand' ? 'dans ta main' : dest === 'gy' ? 'au cimetière' : 'sur le champ de bataille' + (dest === 'bft' ? ' engagée' : '')}`;
             if (mark) Object.assign(pl.search, { reveal: true, mem: me.id, fgThen: { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti }, label: `une carte « ${p.ChangeTypeDesc || p.ChangeType} »` });
-            L(s, ctrl, `🔎 ${pn(s, ctrl)} cherche dans sa bibliothèque : ${pl.search.label}.`, [], 'sys'); if (mark) return; }
+            else if (p.SubAbility && !p.DefinedPlayer) Object.assign(pl.search, { fgThen: { it, srcId: me.id, ref: p.SubAbility, lki: ctx.lki, ti: ctx.ti } }); // la suite (ex. Maze's End : « If you control ten or more Gates…, you win ») attend la carte trouvée
+            L(s, ctrl, `🔎 ${pn(s, ctrl)} cherche dans sa bibliothèque : ${pl.search.label}.`, [], 'sys'); if (mark || pl.search.fgThen) return; }
             break;
           }
           if (gyT && (to === 'exile' || (to === 'library' && p.LibraryPosition === '-1') || !String(p.ValidTgts).split(',').every((x) => /\b(YouCtrl|YouOwn)\b/.test(x)))) { // cible dans n'importe quel cimetière (Scavenging Ooze, Klothys…) : liste de choix, la chaîne reprend après
@@ -16309,8 +16311,10 @@
         let who = pid;
         if (oa && oa === pid) { const q = Object.keys(s.players).find((x) => x !== oa && s.players[x] && s.players[x].searching && s.players[x].search); if (q) who = q; }
         const p2 = s.players[who]; if (!p2 || !p2.searching) return true;
+        const sp2 = p2.search;
         p2.searching = false; p2.search = null; p2.peek = [];
         L(s, who, `${pn(s, who)} ne trouve rien et arrête de chercher.`, [], 'sys');
+        if (sp2 && sp2.fgThen && sp2.fgThen.ref) { const me2 = s.cards[sp2.fgThen.srcId || sp2.mem]; const fe = fgEntry(s, sp2.fgThen.it); if (me2 && fe) forgeRun(s, sp2.fgThen.it, fe.sc, sp2.fgThen.ref, { me: me2, src: me2, lki: sp2.fgThen.lki || [], ti: sp2.fgThen.ti || 0 }); }
         return true;
       }
       case 'searchPick': { // Opposition Agent : c'est le contrôleur de l'Agent qui choisit
@@ -16507,6 +16511,10 @@
           tapped: bfCards(s).filter((o) => o.ctrl === pid && o.tapped).map((o) => o.id), sacs: snapSacs(s, chk.plan) };
         if (chk.plan) paid = execPay(s, pid, chk.plan);
         if (ab.tap) tapSet(s, c, true);
+        if (/\breturn CARDNAME to (?:its|their) owner(?:'|’)?s? hand\b/i.test(ab.cost || '')) { // coût « Return CARDNAME to its owner's hand » (Maze's End)
+          St().moveCard(s, c.owner || pid, c.id, { zone: 'hand' }, true);
+          L(s, pid, `§0 est renvoyé dans sa main pour payer le coût.`, [c.key], 'sys');
+        }
         if (/^tap (?:enchanted|equipped) creature$/i.test(ab.cost || '')) { // coût « Tap enchanted creature » : on engage vraiment l'hôte
           const h = c.attachedTo && s.cards[c.attachedTo]; if (h) tapSet(s, h, true);
         }

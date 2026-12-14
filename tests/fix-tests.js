@@ -17178,5 +17178,35 @@ t("Descendants' Path : type partagé → sort gratuit ; refus ou type différent
   return true;
 });
 
+// Maze's End : coût « Return this land to its owner's hand », recherche d'une porte, et victoire avec
+// « dix portes ou plus de NOMS DIFFÉRENTS » (les doublons ne comptent pas).
+t("Maze's End : 10 portes de noms différents → victoire ; doublon ou 9 noms → rien", () => {
+  const essai = (gates, topKey) => {
+    const s = H.game(db);
+    const maze = H.add(s, 'A', k("Maze's End"), 'battlefield');
+    for (const g of gates) H.add(s, 'A', k(g), 'battlefield');
+    const top = H.add(s, 'A', k(topKey), 'library');
+    H.add(s, 'A', k('Island'), 'library');
+    s.players.A.pool = { C: 3 };
+    H.act(s, 'A', { type: 'activate', id: maze, idx: 1 });
+    H.resolve(s);
+    if (s.players.A.searching) H.act(s, 'A', { type: 'searchPick', id: top });
+    H.resolve(s);
+    return { s, maze, top };
+  };
+  const nine = ['Simic Guildgate', 'Basilisk Gate', 'Talon Gates of Madara', "Baldur's Gate", 'Azorius Guildgate', 'Black Dragon Gate', 'Boros Guildgate', 'Citadel Gate', 'Cliffgate'];
+  // 9 portes distinctes + Dimir Guildgate cherchée = 10 noms différents : Micka gagne ; Maze's End est en main (coût)
+  const a = essai(nine, 'Dimir Guildgate');
+  if (H.zone(a.s, a.top) !== 'battlefield') return 'la porte cherchée n’est pas sur le champ de bataille (' + H.zone(a.s, a.top) + ')';
+  if (H.zone(a.s, a.maze) !== 'hand') return 'Maze’s End devrait être en main (coût Return) : ' + H.zone(a.s, a.maze);
+  if (!a.s.players.B.lost || a.s.players.A.lost) return '10 portes de noms différents : Micka devrait gagner';
+  // 8 noms distincts + un doublon + Cliffgate cherchée = 10 portes mais 9 noms différents : pas de victoire
+  const dup = nine.slice(0, 8).concat(['Simic Guildgate']);
+  const b = essai(dup, 'Cliffgate');
+  if (b.s.players.B.lost) return 'des portes en double ont été comptées comme des noms différents';
+  if (H.zone(b.s, b.maze) !== 'hand') return 'Maze’s End devrait être en main (coût Return) : ' + H.zone(b.s, b.maze);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
