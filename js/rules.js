@@ -5090,7 +5090,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'CounterType', 'CounterNum', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
@@ -5878,7 +5878,7 @@
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
       if (api === 'RepeatEach') { if (!p.RepeatSubAbility || (!p.RepeatPlayers === !p.RepeatCards)) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player.Opponent|Opponent|You|Player.Other)$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
       if (api === 'CopyPermanent' && (!fgAmountOk(sc, p.NumCopies) || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || (p.Choices && !fgKnown(String(p.Choices).split(',')[0].trim())))) return 'copie';
-      if (api === 'MoveCounter' && ((p.Source && !String(p.Source).split(' & ').every((x) => fgDefOk(x))) || (p.CounterNum && p.CounterNum !== 'All' && p.CounterNum !== 'Any' && !fgAmountOk(sc, p.CounterNum)))) return 'marqueurs déplacés';
+      if (api === 'MoveCounter' && ((p.Source && !String(p.Source).split(' & ').every((x) => fgDefOk(x))) || (p.ValidSource && !fgKnown(p.ValidSource)) || (p.CounterNum && p.CounterNum !== 'All' && p.CounterNum !== 'Any' && !fgAmountOk(sc, p.CounterNum)))) return 'marqueurs déplacés';
       if (api === 'Counter' && p.Destination && !/^(Exile|Hand|Library|Graveyard)$/.test(p.Destination)) return 'contresort zone';
       if (api === 'Pump' && p.Duration && !/^(Permanent|UntilYourNextTurn|UntilTheEndOfYourNextTurn|UntilEndOfTurn|EndOfTurn)$/.test(p.Duration)) return 'durée ' + p.Duration;
       if (api === 'Mana' && !/^([WUBRGC]( [WUBRGC])*|Any|Combo Any|Combo [WUBRG]( [WUBRG])+|Chosen(Color)?)$/.test(p.Produced || '')) return 'mana ' + p.Produced;
@@ -7140,6 +7140,33 @@
           break;
         }
         case 'MoveCounter': {
+          // Destination désignée par Defined$ Targeted (Slippery Bogbonder : « onto that creature ») :
+          // la cible du nœud précédent, portée par ctx.last.
+          const dest = p.Defined ? (defd(p.Defined).map((o) => o.card).filter((x) => x && onBf(x))[0] || null) : null;
+          // ValidSource$ <filtre> (Slippery Bogbonder) : « depuis les créatures que tu contrôles » —
+          // le joueur choisit la créature source qui a des marqueurs, puis ils passent sur la destination.
+          if (p.ValidSource) {
+            if (!dest) break;
+            const spec = String(fgReal(p.ValidSource)).split(',')[0].trim();
+            const pool = bfCards(s).filter((x) => x.ctrl === ctrl && x.id !== dest.id && Object.keys(x.counters || {}).some((kk2) => (x.counters[kk2] || 0) > 0) && fgValid(s, me, spec, { card: x }));
+            if (!pool.length) break;
+            const moveSrc = (srcId) => {
+              const from2 = s.cards[srcId]; const to = s.cards[dest.id];
+              if (!from2 || !to || zoneOf(s, from2.id) !== 'battlefield' || zoneOf(s, to.id) !== 'battlefield') return;
+              const cts = /^All$/i.test(String(p.CounterType || '')) ? Object.keys(from2.counters || {})
+                : String(p.CounterType || 'P1P1').split(',').map((x) => FG_CTR[x.trim()] || x.trim().toLowerCase());
+              let tot = 0;
+              for (const kk of cts) {
+                const have2 = (from2.counters || {})[kk] || 0; if (have2 <= 0) continue;
+                const q0 = (p.CounterNum === 'Any' || p.CounterNum === 'All') ? have2 : p.CounterNum ? amt('CounterNum') : 1;
+                const m = Math.min(q0, have2); if (m <= 0) continue;
+                from2.counters[kk] -= m; addCtr(s, to, kk, m); tot += m;
+              }
+              if (tot) L(s, ctrl, `${tot} marqueur(s) passent de §0 à §1.`, [from2.key, to.key]);
+            };
+            askPick(s, ctrl, `Quelle créature donne ses marqueurs à ${St().cardName(s, dest)} ?`, (x) => pool.some((o) => o.id === x.id), moveSrc);
+            break;
+          }
           const k = FG_CTR[p.CounterType] || String(p.CounterType || 'P1P1').toLowerCase();
           const from = p.Source ? (defd(p.Source)[0] || {}).card : cardOf(me.id);
           if (!onBf(from)) break;
@@ -7159,7 +7186,7 @@
             askPick(s, ctrl, 'Choisis la créature qui reçoit les marqueurs', ok, move);
             break;
           }
-          const to = cards('Self').filter(onBf).find((c) => !from || c.id !== from.id);
+          const to = dest || cards('Self').filter(onBf).find((c) => !from || c.id !== from.id);
           if (!to) break;
           move(to.id);
           break;

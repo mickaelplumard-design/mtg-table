@@ -15811,5 +15811,35 @@ t('Nalfeshnee : sort de créature lancé depuis l’exil copié en jeton avec c�
   return true;
 });
 
+// Slippery Bogbonder : « When this creature enters, put a hexproof counter on target creature. Then move any
+// number of counters from among creatures you control onto that creature. » (PutCounter → MoveCounter |
+// ValidSource$ Creature.YouCtrl | CounterType$ All | CounterNum$ Any | Defined$ Targeted).
+// Le paramètre ValidSource était refusé, donc le déclencheur n'était pas reconnu et rien n'était déplacé.
+t('Slippery Bogbonder : marqueur hexproof puis tous les marqueurs d’une autre créature passent sur la ciblée', () => {
+  const s = H.game(db);
+  const bog = H.add(s, 'A', k('Slippery Bogbonder'), 'hand');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[bear].counters = { '+1/+1': 1 };
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  s.cards[giant].counters = { '+1/+1': 2, charge: 1 };
+  H.act(s, 'A', { type: 'cast', id: bog, free: true });
+  let trig = null;
+  for (let i = 0; i < 8 && !trig; i++) {
+    H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    trig = (s.stack || []).find((x) => x.kind === 'ability' && x.needT);
+  }
+  if (!trig) return 'le déclencheur d’entrée n’attend pas de cible';
+  H.act(s, 'A', { type: 'setTargets', sid: trig.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (H.zone(s, bog) !== 'battlefield') return 'Slippery Bogbonder est en ' + H.zone(s, bog);
+  const bc = s.cards[bear].counters || {};
+  if ((bc.hexproof || 0) !== 1) return 'marqueur hexproof sur la cible = ' + (bc.hexproof || 0) + ' (1 attendu)';
+  if ((bc['+1/+1'] || 0) !== 3) return 'marqueurs +1/+1 de la cible = ' + (bc['+1/+1'] || 0) + ' (3 attendus)';
+  if ((bc.charge || 0) !== 1) return 'marqueur charge de la cible = ' + (bc.charge || 0) + ' (1 attendu)';
+  const gc = s.cards[giant].counters || {};
+  if ((gc['+1/+1'] || 0) !== 0 || (gc.charge || 0) !== 0) return 'la source a gardé des marqueurs : ' + JSON.stringify(gc);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
