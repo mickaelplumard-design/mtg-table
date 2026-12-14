@@ -16526,5 +16526,46 @@ t('Dark Depths et Marit Lage\'s Slumber : Mandatory Sac<1/CARDNAME> → sacrific
   return true;
 });
 
+// 867. Folie (702.35) : une carte défaussée avec folie part en exil, puis se lance pour son coût de folie
+// ({2}{B} pour Markov Baron) ou va au cimetière si on refuse ou qu'on ne peut pas payer.
+t('Folie : Markov Baron défaussée part en exil et se lance pour {2}{B} (ou va au cimetière)', () => {
+  // couverture : la ligne « Madness {2}{B} » n'est plus un manque
+  { const cov = MT.Rules.coverage(db, k('Markov Baron'));
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'ligne non couverte (Markov Baron) : ' + JSON.stringify(gaps); }
+  const s = H.game(db);
+  const baron = H.add(s, 'A', k('Markov Baron'), 'hand');
+  H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.players.A.pool = { B: 1, C: 2 }; // coût de folie {2}{B}
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: s.cards[baron].key, targets: [] }, 'Discard a card', s.cards[baron]);
+  H.pickValue = baron; H.yes = true;
+  H.resolve(s); H.pickValue = null;
+  if (H.zone(s, baron) !== 'battlefield') return 'Markov Baron non lancée depuis l’exil après défausse (zone ' + H.zone(s, baron) + ')';
+  const left = Object.values(s.players.A.pool || {}).reduce((a, b) => a + (+b || 0), 0);
+  if (left !== 0) return 'mana non prélevé pour la folie : reste ' + JSON.stringify(s.players.A.pool);
+  // refus (Non) → cimetière
+  const s2 = H.game(db);
+  const b2 = H.add(s2, 'A', k('Markov Baron'), 'hand');
+  H.add(s2, 'A', k('Grizzly Bears'), 'hand');
+  s2.players.A.pool = { B: 1, C: 2 };
+  MT.Rules._apply(s2, { kind: 'spell', ctrl: 'A', key: s2.cards[b2].key, targets: [] }, 'Discard a card', s2.cards[b2]);
+  H.pickValue = b2; H.yes = false;
+  H.resolve(s2); H.pickValue = null; H.yes = true;
+  if (H.zone(s2, b2) !== 'graveyard') return 'refus de la folie : zone ' + H.zone(s2, b2) + ' (cimetière attendu)';
+  if ((s2.choices || []).length) return 'question de folie restée en attente';
+  // pas assez de mana → cimetière, le mana disponible n'est pas dépensé
+  const s3 = H.game(db);
+  const b3 = H.add(s3, 'A', k('Markov Baron'), 'hand');
+  H.add(s3, 'A', k('Grizzly Bears'), 'hand');
+  s3.players.A.pool = { B: 1 };
+  MT.Rules._apply(s3, { kind: 'spell', ctrl: 'A', key: s3.cards[b3].key, targets: [] }, 'Discard a card', s3.cards[b3]);
+  H.pickValue = b3; H.yes = true;
+  H.resolve(s3); H.pickValue = null;
+  if (H.zone(s3, b3) !== 'graveyard') return 'folie impayable : zone ' + H.zone(s3, b3) + ' (cimetière attendu)';
+  if ((s3.players.A.pool || {}).B !== 1) return 'le mana a été prélevé pour une folie impossible';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

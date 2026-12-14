@@ -227,6 +227,11 @@
     if (from.zone === 'battlefield' && c.unearthed && to.zone !== 'exile') { c.unearthed = false; log(s, actor, `§0 (exhumée) est exilée au lieu de quitter le champ de bataille autrement.`, [c.key]); return moveCard(s, actor, id, { zone: 'exile' }, true); }
     // « If it would leave the battlefield, exile it instead of putting it anywhere else » (Whip of Erebos)
     if (from.zone === 'battlefield' && c.leaveExile && to.zone !== 'exile') { c.leaveExile = false; log(s, actor, `§0 est exilée au lieu de quitter le champ de bataille autrement.`, [c.key]); return moveCard(s, actor, id, { zone: 'exile' }, true); }
+    // Folie (702.35) : une carte défaussée avec folie part en exil au lieu du cimetière.
+    if (from.zone === 'hand' && to.zone === 'graveyard' && s.phase === 'game' && !c.token && MT.Rules && MT.Rules.madnessInfo) {
+      const md = MT.Rules.madnessInfo(s, c);
+      if (md) { moveCard(s, actor, id, { zone: 'exile' }, quiet); MT.Rules.madnessAsk(s, actor, c, md); return; }
+    }
     if (to.zone === 'graveyard' && s.phase === 'game' && !c.token && MT.Rules && MT.Rules.gyRepl) { // « exilez-la à la place » (Forge R: Moved)
       const r = MT.Rules.gyRepl(s, c, from.zone);
       if (r) {
@@ -250,7 +255,7 @@
     s.players[from.pid].zones[from.zone].splice(from.i, 1);
     if (c.meldK && from.zone === 'battlefield' && to.zone !== 'battlefield') { c.copyOf = null; c.meldK = false; } // 712.4c : chaque carte reprend sa face
     if (c.mutU && from.zone === 'battlefield' && to.zone !== 'battlefield') { for (const x of c.mutU) { const o = s.cards[x]; if (!o) continue; if (o.token) { delete s.cards[x]; continue; } o.ctrl = o.owner; s.players[o.owner].zones[to.zone].push(x); } c.mutU = null; c.mutK = null; } // mutation : toutes les cartes partent ensemble
-    c.mayPlay = null; c.onAdventure = false; c.foretold = 0; c.plotted = 0; // permissions liées à la zone quittée
+    c.mayPlay = null; c.madness = false; c.onAdventure = false; c.foretold = 0; c.plotted = 0; // permissions liées à la zone quittée
     if (from.zone === 'battlefield' && to.zone !== 'battlefield') { c.castHand = false; c.castFrom = null; } // « wasn't cast from your hand / from a graveyard » ne survit pas à un changement de zone
     const p = s.players[from.pid];
     p.peek = p.peek.filter((x) => x !== id);

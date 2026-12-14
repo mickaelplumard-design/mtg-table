@@ -1796,6 +1796,7 @@
       if ((m = l.match(/^Disturb ((?:\{[^}]+\})+)/i))) out.push({ k: 'disturb', cost: m[1] });
       if ((m = l.match(/^Harmonize ((?:\{[^}]+\})+)/i))) out.push({ k: 'harmonize', cost: m[1] });
       if ((m = l.match(/^Foretell ((?:\{[^}]+\})+)/i))) out.push({ k: 'foretell', cost: m[1] });
+      if ((m = l.match(/^Madness ((?:\{[^}]+\})+)/i))) out.push({ k: 'madness', cost: m[1] }); // 702.35
       if ((m = morphOf(l))) out.push({ k: 'morph', kind: m.kind, cost: m.mana, other: m.other });
       if ((m = l.match(/^(Commander )?Ninjutsu ((?:\{[^}]+\})+)/i))) out.push({ k: 'ninjutsu', cost: m[2], cmd: !!m[1] });
       if ((m = l.match(/^Plot ((?:\{[^}]+\})+)/i))) out.push({ k: 'plot', cost: m[1] });
@@ -3614,6 +3615,7 @@
         out.push({ alt: 'gyCast', via: `depuis son cimetière (${St().cardName(s, src || { key: g.key })})`, gySrc: g.once ? g.srcId : null, exileAfter: /exile it instead/i.test(src ? info(s.db, src).text : '') });
       }
     } else if (loc.zone === 'exile') {
+      if (c.madness && c.owner === pid && !land) { const mc = madnessInfo(s, c); if (mc) out.push({ alt: 'madness', via: 'avec folie', cost: mc }); }
       if (c.onAdventure && c.owner === pid && !land) out.push({ alt: 'adventure', via: 'depuis l’exil (aventure)' });
       const mpSub = (!mp0 || !mp0.ifSub || bfCards(s).some((o) => o.ctrl === pid && new RegExp('\\b' + mp0.ifSub + '\\b', 'i').test(info(s.db, o).type)))
         && (!mp0 || !mp0.selfType || new RegExp('\\b' + mp0.selfType + '\\b', 'i').test(info(s.db, c).type)); // « tu peux la lancer si c'est un sort de créature » (Vivien)
@@ -4145,7 +4147,7 @@
     if (loc.zone === 'command') c.casts = (c.casts || 0) + 1;
     c.ctrl = pid; c.tapped = false; c.faceDown = false;
     const way = chk.way;
-    c.mayPlay = null; c.onAdventure = false; c.foretold = 0; c.plotted = 0; c.escaped = false;
+    c.mayPlay = null; c.madness = false; c.onAdventure = false; c.foretold = 0; c.plotted = 0; c.escaped = false;
     if (way) {
       if (way.back) c.back = true; // perturbation : lancée sur sa face arrière
       if (way.gySrc) { p.gyUsed = p.gyUsed || {}; p.gyUsed[way.gySrc] = s.turn.n; }
@@ -14244,6 +14246,17 @@
       return true;
     }
     const o = ch.op || {}; const c = s.cards[o.id];
+    if (o.op === 'madness') { // Folie : la carte défaussée dans l'exil peut être lancée pour son coût de folie
+      if (!c || zoneOf(s, c.id) !== 'exile') return true;
+      if (yes) {
+        const chk = castCheck(s, ch.pid, c.id, { force: true, byEffect: true, alt: 'madness' });
+        if (chk.ok) { cast(s, ch.pid, c.id, { force: true, byEffect: true, alt: 'madness' }); return true; }
+        L(s, ch.pid, `§0 ne peut pas être lancée pour son coût de folie (${chk.why}) : elle va au cimetière.`, [c.key], 'sys');
+      }
+      St().moveCard(s, ch.pid, c.id, { zone: 'graveyard' }, true);
+      L(s, ch.pid, `${pn(s, ch.pid)} met §0 au cimetière (folie non utilisée).`, [c.key]);
+      return true;
+    }
     if (o.op === 'fgCloneAsk') { // « tu peux choisir un jeton que tu contrôles » (Brudiclad) : le lot devient sa copie
       const src2 = s.cards[o.srcId] || {};
       if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} ne choisit aucune carte à copier.`, [], 'sys'); return true; }
@@ -15278,6 +15291,24 @@
         return finishCleanup(s);
       }
     }
+  }
+  // Folie (702.35) : « If you discard this card, discard it into exile » — remplacement posé
+  // dans state.moveCard (main → cimetière), puis question « la lancer pour son coût de folie ? ».
+  function madnessInfo(s, c) {
+    if (!s || !c || !c.key) return null;
+    const i = info(s.db, c); const m = i.rmods.find((x) => x.k === 'madness');
+    if (m && m.cost) return m.cost;
+    const d = s.db[c.key] || {};
+    const mm = String(d.text || '').match(/^Madness ((?:\{[^}]+\})+)/im);
+    if (mm) return mm[1];
+    const fm = String(d.forge || '').match(/\bK:Madness:([^\n|]+)/i); // script Forge : « K:Madness:2 B »
+    if (fm) return fm[1].trim().split(/\s+/).filter(Boolean).map((x) => /\{/.test(x) ? x : `{${x}}`).join('');
+    return null;
+  }
+  function madnessAsk(s, actor, c, md) {
+    c.madness = true;
+    L(s, c.owner, `${pn(s, c.owner)} défausse §0 dans l’exil (folie ${md}) : elle peut être lancée pour ce coût.`, [c.key], 'sys');
+    addAsk(s, c.owner, `${St().cardName(s, c)} : la lancer pour son coût de folie ${md} ? (Non → cimetière)`, { op: 'madness', id: c.id, cost: md }, c.key);
   }
   function finishCleanup(s) {
     // « You may cast that card. If you don't, … » (Chandra, Torch de la Défiance) : la carte exilée n'a pas été
@@ -16847,7 +16878,7 @@
       }
       return out;
     },
-    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, grantedMana, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands, manaUnits, grantedMana,
+    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, madnessInfo, madnessAsk, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, grantedMana, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands, manaUnits, grantedMana,
     coverage, // bilan d'automatisation d'une carte (utilisé par le rapport d'import)
     _fgWhy: (db, key) => { const i = info(db, { key }); const sc = fgScript(db[key], i.name); return sc ? { trig: sc.trig.map((p) => ({ ex: p.Execute, why: p.Execute ? fgWhy(sc, p.Execute) : null })), svar: Object.keys(sc.svar || {}) } : 'pas de script'; },
     setCards,
