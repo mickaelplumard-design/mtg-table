@@ -15587,5 +15587,82 @@ t('Iroh, Dragon of the West : au début du combat, la créature avec un marqueur
   return true;
 });
 
+// 836. Nature's Chosen : {0} dégage la créature enchantée (une fois par tour, seulement au tour de son contrôleur)
+t("Nature's Chosen : {0} dégage la créature enchantée, une fois par tour et seulement pendant son tour", () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const nc = H.add(s, 'A', k("Nature's Chosen"), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[nc].attachedTo = bear;
+  s.cards[bear].tapped = true;
+  const cov = MT.Rules.coverage(db, k("Nature's Chosen"));
+  if (cov.manual.length || cov.other.length) return 'couverture non vide : ' + JSON.stringify(cov);
+  const acts = MT.Rules.info(db, s.cards[nc]).acts;
+  const idx = acts.findIndex((a) => /untap enchanted creature/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité introuvable : ' + JSON.stringify(acts.map((a) => a.effect));
+  const chk = MT.Rules.activateCheck(s, 'A', nc, idx);
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  MT.Rules.action(s, 'A', { type: 'activate', id: nc, idx });
+  H.resolve(s, 20);
+  if (s.cards[bear].tapped) return 'la créature enchantée reste engagée';
+  // une seule activation par tour
+  s.cards[bear].tapped = true;
+  const chk2 = MT.Rules.activateCheck(s, 'A', nc, idx);
+  if (chk2.ok) return 'seconde activation acceptée dans le même tour';
+  // pas au tour de l'adversaire
+  s.turn = { pid: 'B', n: 4, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  const nc2 = H.add(s, 'A', k("Nature's Chosen"), 'battlefield');
+  const bear2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[nc2].attachedTo = bear2; s.cards[bear2].tapped = true;
+  if (MT.Rules.activateCheck(s, 'A', nc2, idx).ok) return 'activation acceptée au tour adverse';
+  return true;
+});
+
+// 837. Nature's Chosen, 2ᵉ capacité : « Tap enchanted creature » engage vraiment l'hôte (blanche et dégagée requise)
+t("Nature's Chosen : « Tap enchanted creature » engage la créature enchantée blanche et dégage la cible", () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const nc = H.add(s, 'A', k("Nature's Chosen"), 'battlefield');
+  const proctor = H.add(s, 'A', k('Strict Proctor'), 'battlefield');
+  const land = H.add(s, 'A', k('Island'), 'battlefield'); s.cards[land].tapped = true;
+  s.cards[nc].attachedTo = proctor;
+  const acts = MT.Rules.info(db, s.cards[nc]).acts;
+  const idx = acts.findIndex((a) => /untap target/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité introuvable : ' + JSON.stringify(acts.map((a) => a.effect));
+  const chk = MT.Rules.activateCheck(s, 'A', nc, idx);
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  MT.Rules.action(s, 'A', { type: 'activate', id: nc, idx });
+  const top = s.stack[s.stack.length - 1];
+  if (!top) return 'capacité absente de la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: land }] });
+  H.resolve(s, 20);
+  if (!s.cards[proctor].tapped) return 'la créature enchantée n’a pas été engagée pour payer le coût';
+  if (s.cards[land].tapped) return 'le terrain visé n’a pas été dégagé';
+  // créature enchantée verte : la capacité n'est pas activable
+  const ncG = H.add(s, 'A', k("Nature's Chosen"), 'battlefield');
+  const g = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[ncG].attachedTo = g;
+  if (MT.Rules.activateCheck(s, 'A', ncG, idx).ok) return 'activation acceptée avec une créature enchantée verte';
+  return true;
+});
+
+// 838. Instill Energy : la créature enchantée attaque malgré le mal d'invocation (CanAttackIfHaste) et se dégage pour {0}
+t("Instill Energy : la créature enchantée attaque malgré le mal d’invocation et se dégage pour {0}", () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ie = H.add(s, 'A', k('Instill Energy'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[bear].sick = true;
+  if (MT.Rules.canAttack(s, s.cards[bear])) return 'attaque possible avant l’aura';
+  const cov = MT.Rules.coverage(db, k('Instill Energy'));
+  if (cov.manual.length || cov.other.length) return 'couverture non vide : ' + JSON.stringify(cov);
+  s.cards[ie].attachedTo = bear;
+  if (!MT.Rules.canAttack(s, s.cards[bear])) return 'attaque toujours refusée avec Instill Energy';
+  s.cards[bear].tapped = true;
+  const acts = MT.Rules.info(db, s.cards[ie]).acts;
+  const idx = acts.findIndex((a) => /untap enchanted creature/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité introuvable : ' + JSON.stringify(acts.map((a) => a.effect));
+  MT.Rules.action(s, 'A', { type: 'activate', id: ie, idx });
+  H.resolve(s, 20);
+  if (s.cards[bear].tapped) return 'la créature enchantée reste engagée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
