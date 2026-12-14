@@ -492,7 +492,9 @@
         }
         // « …+sharesCardTypeWith RememberedCard » (Braids, Arisen Nightmare)
         if ((m = x.match(/^sharesCardTypeWith (.+)$/))) {
-          const ref = m[1] === 'RememberedCard' ? (src && (src.fgMem || []).map((id) => s.cards[id])[0]) : (src && s.cards[src.id]);
+          const ref = m[1] === 'RememberedCard' ? (src && (src.fgMem || []).map((id) => s.cards[id])[0])
+            : /^Imprinted/.test(m[1]) ? fgImpSet(s, src, /ExiledWithSource/.test(m[1]))[0] // Semblance Anvil : réduction pour les sorts partageant un type avec la carte empreinte
+            : (src && s.cards[src.id]);
           if (!ref) return false;
           const ty = (y) => String(info(s.db, y).type).split('—')[0].split(/\s+/).filter((w) => /^(Artifact|Creature|Enchantment|Land|Planeswalker|Instant|Sorcery|Battle)$/.test(w));
           return ty(ref).some((w) => ty(c).includes(w));
@@ -5867,6 +5869,20 @@
     const fe = me && (fgEntry(s, g.it) || { sc: fgScript(txtDb(s.db, me), info(s.db, me).name) });
     if (fe && fe.sc && g.ref) forgeRun(s, g.it, fe.sc, g.ref, { me, src: me, lki: g.lki || [], ti: g.ti || 0, last: g.last });
   }
+  // « Imprinted » (Mimic Vat, Soul Foundry, Semblance Anvil, Fishing Gear) : les cartes empreintes sur le
+  // permanent source par « ChangeZone | Imprint$ True », plus celles qu'il a exilées sans le chemin générique
+  // (choix dans la main). exOnly = forme « Imprinted.ExiledWithSource » (encore en exil, exilée par la source).
+  function fgImpSet(s, me, exOnly) {
+    const out = [];
+    if (!me) return out;
+    for (const id of (me.fgImp || [])) {
+      const c = s.cards[id]; if (!c) continue;
+      if (exOnly && !(c.exBy === me.id && zoneOf(s, id) === 'exile')) continue;
+      out.push(c);
+    }
+    return out;
+  }
+
   function forgeRun(s, it, sc, ref, ctx) {
     const ctrl = it.ctrl; const me = ctx.me;
     if (!ctx.resK && me && s.cards[me.id]) { const cc = s.cards[me.id]; if (!cc.resT || cc.resT.n !== s.turn.n) cc.resT = { n: s.turn.n }; ctx.resK = cc.resT[ref] = (cc.resT[ref] || 0) + 1; } // Count$ResolvedThisTurn
@@ -5902,7 +5918,11 @@
               : chCd ? ((s.cards[me.id] || me).chosenCards || []).map((id) => (id && s.cards[id] ? s.cards[id] : null)).filter(Boolean) : null;
             // « ConditionDefined$ TriggeredNewCardLKICopy » (Mimic Vat) : la condition porte sur la carte du déclencheur
             const tgCd2 = /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(cd0) && it2.ctxId && s.cards[it2.ctxId];
+            // « ConditionDefined$ Imprinted | ConditionPresent$ Card | ConditionCompare$ EQ0 » (Fishing Gear :
+            // aucun empreint → le jeton Poisson). Sans le jeu défini, « Card » était testé contre le plateau.
+            const impCd2 = /^Imprinted(\.ExiledWithSource)?$/.test(cd0);
             const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?|ChosenCards?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : undefined))
+              : impCd2 ? ((d) => (/^Imprinted(\.ExiledWithSource)?$/.test(String(d).trim()) ? fgImpSet(s, me, /ExiledWithSource$/.test(d)).map((x) => ({ card: x })) : undefined))
               : tgCd2 ? ((d) => (/^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(d).trim()) ? [{ card: s.cards[it2.ctxId] }] : undefined)) : undefined;
             if (p.Condition && !fgCond(s, me, sc, p, it2, ctx2)) condOk = false;
             else if ((p.ConditionPresent || p.ConditionCheckSVar || p.ConditionCompare) && !fgCond(s, me, sc, p, it2, ctx2, 'Condition', defs0)) condOk = false;
@@ -6013,9 +6033,11 @@
           // « ConditionDefined$ TriggeredNewCardLKICopy » (Mimic Vat : la carte morte est-elle bien au cimetière ?) :
           // la condition porte sur la carte du déclencheur, pas sur le champ de bataille.
           const tgCd = /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(cd0) && it.ctxId && s.cards[it.ctxId];
+          const impCd = /^Imprinted(\.ExiledWithSource)?$/.test(cd0); // Fishing Gear : condition sur les empreintes
           const remSet = remCd ? (me.fgMem || []).map((id) => cardOf(id)).filter(Boolean)
             : chCd ? ((cardOf(me.id) || me).chosenCards || []).map((id) => cardOf(id)).filter(Boolean) : null;
           const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?|ChosenCards?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : []))
+            : impCd ? ((d) => (/^Imprinted(\.ExiledWithSource)?$/.test(String(d).trim()) ? fgImpSet(s, me, /ExiledWithSource$/.test(d)).map((x) => ({ card: x })) : []))
             : tgCd ? ((d) => (/^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(d).trim()) ? [{ card: s.cards[it.ctxId] }] : [])) : undefined;
           // « Condition$ Blessing » (Ocelot Pride : jetons copiés seulement avec la bénédiction de la cité) : mot
           // de condition porté par le nœud, pas par un préfixe Condition… — faux, l'effet n'a pas lieu.
@@ -6105,11 +6127,14 @@
             case 'ReplacedPlayer': case 'TriggeredPlayer': case 'TriggeredActivator': add(it.ctxPid ? { pid: it.ctxPid } : null); break;
             case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredPlayer': case 'ValidLibrary Card.TopLibrary+OwnedBy TriggeredTarget': case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredTarget': { const q2 = it.ctxPid; add(q2 && s.players[q2] ? { pid: q2 } : null); break; }
             case 'ExiledWith': { for (const q2 of s.order) for (const id2 of s.players[q2].zones.exile || []) { const c2 = s.cards[id2]; if (c2 && me && c2.exBy === me.id) add({ card: c2 }); } break; }
-            // « Defined$ Imprinted » (Mimic Vat) : les cartes empreintes sur la source (ChangeZone | Imprint$ True),
-            // encore en exil. « Imprinted.ExiledWithSource » ajoute la contrainte « exilée au nom de la source ».
+            // « Defined$ Imprinted » (Mimic Vat, Soul Foundry, Semblance Anvil, Fishing Gear) : les cartes
+            // empreintes sur la source par « ChangeZone | Imprint$ True ». Forge les garde jusqu'à
+            // « Cleanup | ClearImprinted$ True » et elles peuvent avoir changé de zone (Fishing Gear les met
+            // sur le champ de bataille) : la forme nue ne filtre donc PAS la zone. « Imprinted.ExiledWithSource »
+            // est la forme « exilée au nom de la source », qui exige encore l'exil (Mimic Vat). S'y ajoutent les
+            // cartes que la source a exilées sans passer par le chemin générique (choix dans la main).
             case 'Imprinted': case 'Imprinted.ExiledWithSource': {
-              const exOnly = /ExiledWithSource$/.test(d0);
-              for (const id of ((cardOf(me.id) || me).fgImp || [])) { const cc = s.cards[id]; if (cc && zoneOf(s, id) === 'exile' && (!exOnly || cc.exBy === me.id)) add({ card: cc }); }
+              for (const cc of fgImpSet(s, me, /ExiledWithSource$/.test(d0))) add({ card: cc });
               break; }
             case 'TriggeredTargetController': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { pid: s.cards[it.ctxOtherId].ctrl } : it.ctxPid ? { pid: it.ctxPid } : null); break;
             // « Defined$ TriggeredSourcesController » (Nelly Borca) : les contrôleurs des créatures SOURCES du
@@ -6664,9 +6689,12 @@
               St().moveCard(s, ctrl, c.id, { zone: to }, true); if (to === 'exile' && p.ExileFaceDown === 'True') c.faceDown = true;
               // « … until CARDNAME leaves the battlefield » (Banishing Light, Ossification) : la carte exilée revient au départ de la source
               if (to === 'exile' && p.Duration === 'UntilHostLeavesPlay' && me && zoneOf(s, me.id) === 'battlefield') (me.linkedExile = me.linkedExile || []).push(c.id);
-              // « Imprint$ True » (Mimic Vat) : la carte exilée est empreinte sur la source (« Defined$ Imprinted »)
-              if (to === 'exile' && p.Imprint === 'True' && me) { me.fgImp = ((me.fgImp || []).filter((x) => x !== c.id)).concat(c.id); c.exBy = me.id; }
+              // « Imprint$ True » est traité après la chaîne : la carte peut changer de zone (voir plus bas).
             }
+            // « Imprint$ True » (Mimic Vat, Soul Foundry, Fishing Gear) : la carte déplacée est empreinte sur la
+            // source (« Defined$ Imprinted »), quelle que soit sa destination — Fishing Gear met la carte exilée
+            // sur le champ de bataille et teste ensuite « Imprinted » pour savoir si elle a été prise.
+            if (p.Imprint === 'True' && me) { me.fgImp = ((me.fgImp || []).filter((x) => x !== c.id)).concat(c.id); if (to === 'exile') c.exBy = me.id; }
             if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(c.id);
             // « ForgetChanged$ True » (Risen Reef, Treasure Chest) : la carte déplacée cesse d'être retenue —
             // la clause suivante (« if you don't put the card onto the battlefield, put it into your hand »)
@@ -13894,8 +13922,11 @@
         // suivant et déplace la même carte retenue depuis la même zone de départ.
         const nd = fe && o.ref ? fgNode(fe.sc, o.ref) : null;
         const sp2 = nd && nd.SubAbility ? fgNode(fe.sc, nd.SubAbility) : null;
-        if (sp2 && sp2.DB === 'ChangeZone' && /Remembered/.test(String(sp2.Defined || '')) && String(sp2.Origin || '') === String(nd.Origin || ''))
+        if (sp2 && ((sp2.DB === 'ChangeZone' && /Remembered/.test(String(sp2.Defined || '')) && String(sp2.Origin || '') === String(nd.Origin || ''))
+          // « If you don't, create a 1/1 blue Fish » (Fishing Gear) : la suite teste l'absence d'empreinte.
+          || /Imprinted/.test(String(sp2.ConditionDefined || '')))) {
           forgeRun(s, o.it, fe.sc, nd.SubAbility, { me, src: me, lki: o.lki || [], ti: o.ti || 0, ok: false });
+        }
         return;
       }
       onceDone(s, o.it);

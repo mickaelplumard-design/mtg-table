@@ -15137,5 +15137,52 @@ t('Mimic Vat : refus sans exil, puis la nouvelle empreinte renvoie l’ancienne 
   return true;
 });
 
+// 815. Fishing Gear : la carte du dessus exilée, permanente → « you may put it onto the battlefield » :
+// accepté, elle arrive sur le champ de bataille sous le contrôle de l'attaquant (aucun jeton Poisson).
+t('Fishing Gear : la carte permanente exilée arrive sur le champ de bataille, sans jeton Poisson', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 726, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  const gear = H.add(s, 'A', k('Fishing Gear'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[gear].attachedTo = bears;
+  const top = H.add(s, 'B', k('Hill Giant'), 'library');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'library');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: bears, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  MT.Rules._combatDamage(s, false);
+  const it = (s.stack || []).find((x) => /exile the top card of that player/i.test(String(x.text || '')));
+  if (!it) return 'le déclencheur de blessures de combat n’est pas sur la pile';
+  H.yes = true; for (let i = 0; i < 8; i++) { H.resolve(s); if (!(s.choices || []).length && !(s.stack || []).length) break; } H.yes = true;
+  if (H.zone(s, top) !== 'battlefield') return 'la carte exilée est en ' + H.zone(s, top) + ' (champ de bataille attendu)';
+  if (s.cards[top].ctrl !== 'A') return 'la carte arrive sous le contrôle de ' + s.cards[top].ctrl + ' (A attendu)';
+  if (s.players.A.zones.battlefield.some((id) => s.cards[id].token)) return 'un jeton Poisson a été créé alors que la carte a été prise';
+  return true;
+});
+
+// 816. Fishing Gear : refus → la carte reste en exil et le jeton 1/1 bleu Poisson est créé.
+t('Fishing Gear : refus → la carte reste exilée et le jeton 1/1 Poisson est créé', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 727, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = []; s.choices = [];
+  const gear = H.add(s, 'A', k('Fishing Gear'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[gear].attachedTo = bears;
+  const top = H.add(s, 'B', k('Hill Giant'), 'library');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Forest'), 'library');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: bears, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  MT.Rules._combatDamage(s, false);
+  if (!(s.stack || []).length) return 'aucun déclencheur après les blessures de combat';
+  H.yes = false; for (let i = 0; i < 8; i++) { H.resolve(s); if (!(s.choices || []).length && !(s.stack || []).length) break; } H.yes = true;
+  if (H.zone(s, top) !== 'exile') return 'refus : la carte est en ' + H.zone(s, top) + ' (exil attendu)';
+  const fish = s.players.A.zones.battlefield.map((id) => s.cards[id]).filter((c) => c.token);
+  if (!fish.length) return 'refus : aucun jeton Poisson créé';
+  const d = s.db[fish[0].key] || {};
+  if (!/Fish/.test(String(d.type || ''))) return 'le jeton n’est pas un Poisson : ' + d.type;
+  if (String(d.power) !== '1' || String(d.toughness) !== '1') return 'jeton ' + d.power + '/' + d.toughness + ' (1/1 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
