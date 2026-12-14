@@ -2321,3 +2321,13 @@ html:not(.touch) #handBar .tools { gap: 6px; }
 #log .l.life { display: block; background: none; border-radius: 0; padding: 0; gap: 0; }
 #log .l.life b { min-width: 0; text-align: left; font-size: 12.5px; }
 #log .l.life .cref, #log .l.life span, #log .l.life i { display: inline; font-size: 12.5px; }
+
+/* Fenêtre « Cibles possibles » : nombre de cartes trouvées à droite de la recherche, bouton
+   Réinitialiser aligné à droite de la bulle ; le rappel de l'effet devient une bulle (comme la
+   pile) avec la vignette de la carte source (survol / appui long = illustration). */
+.frow.tgqrow { flex-wrap: wrap; gap: 8px; }
+.tgqrow input[type=search] { flex: 0 1 340px; width: auto; min-width: 140px; }
+.tgqrow .tgn { font-size: 12px; white-space: nowrap; }
+.tgqrow .tgreset { margin-left: auto; }
+#modal .tgre { padding: 8px 16px 6px; }
+#modal .tgre .sitem { margin-bottom: 0; }
