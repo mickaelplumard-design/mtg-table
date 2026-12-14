@@ -99,7 +99,13 @@ function fiche(en, fr) {
     const oid = c.oracle_id || c.id;
     if (!oid) continue;
     if (c.lang === 'en') { const d = c.released_at || ''; if (!en.has(oid) || d > (dateEn.get(oid) || '')) { en.set(oid, c); dateEn.set(oid, d); } }
-    else if (c.lang === 'fr' && c.printed_name) { fr.set(oid, c); }  // le fichier est ordonné par sortie : la dernière vue est la plus récente
+    else if (c.lang === 'fr' && c.printed_name) {
+      // Parmi les impressions françaises, on garde celle qui porte un texte imprimé : certaines
+      // impressions n'ont que le nom en français (printed_text vide), et la carte restait sans texte FR.
+      const aTexte = (p) => !!(p && (p.printed_text || (p.card_faces && p.card_faces.some((f) => f.printed_text))));
+      const anc = fr.get(oid);
+      if (!anc || aTexte(c) || !aTexte(anc)) fr.set(oid, c);  // la dernière vue est la plus récente
+    }
   }
   console.error('impressions lues :', lignes, '| cartes anglaises :', en.size, '| avec version FR :', fr.size);
 
