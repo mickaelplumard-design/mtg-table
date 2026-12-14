@@ -15452,5 +15452,32 @@ t('Mage Slayer : la créature équipée blesse le défenseur à hauteur de sa fo
   return true;
 });
 
+// 831. Kogla and Yidaro : « {2}{R}{G}, Discard this card: Destroy up to one target artifact or enchantment.
+// Shuffle this card into your library from your graveyard, then draw a card. » — la 2ᵉ phrase passe par
+// ChangeZone | Defined$ DiscardedCards (definition absente de FG_DEF : la capacité était refusée en bloc).
+t('Kogla and Yidaro : défaussé, détruit un artefact, se mélange dans la bibliothèque et fait piocher', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.players.A.pool = { C: 2, R: 1, G: 1 };
+  const art = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const kog = H.add(s, 'A', k('Kogla and Yidaro'), 'hand');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+  const ai = MT.Rules.info(db, s.cards[kog]).acts.findIndex((a) => /artifact or enchantment/i.test(String(a.effect)));
+  if (ai < 0) return 'capacité « destroy up to one target artifact or enchantment » introuvable';
+  MT.Rules.action(s, 'A', { type: 'activate', id: kog, idx: ai });
+  const top = s.stack[s.stack.length - 1];
+  if (!top) return 'la capacité n’est pas allée sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: art }] });
+  H.resolve(s, 30);
+  if (s.players.B.zones.battlefield.includes(art)) return 'l’artefact est toujours sur le champ de bataille';
+  if (!s.players.B.zones.graveyard.includes(art)) return 'l’artefact n’est pas allé au cimetière';
+  if (Object.values(s.players.A.pool || {}).some((v) => v)) return 'le coût {2}{R}{G} n’a pas été prélevé : ' + JSON.stringify(s.players.A.pool);
+  const cl = k('Kogla and Yidaro');
+  const ncl = (z) => s.players.A.zones[z].filter((id) => s.cards[id] && s.cards[id].key === cl).length;
+  if (s.players.A.zones.graveyard.length) return 'la carte défaussée est restée au cimetière (le mélange n’a pas eu lieu)';
+  if (ncl('hand') + ncl('library') !== 1) return 'Kogla n’est ni en main ni dans la bibliothèque après le mélange';
+  if (s.players.A.zones.hand.length !== 1) return 'pas de pioche (main = ' + s.players.A.zones.hand.length + ', 1 attendue)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
