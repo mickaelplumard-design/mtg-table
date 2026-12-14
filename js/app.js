@@ -5103,29 +5103,18 @@
     const vx = vv0 && isFinite(vv0.offsetLeft) ? vv0.offsetLeft : 0;
     const vy = vv0 && isFinite(vv0.offsetTop) ? vv0.offsetTop : 0;
     const s = Math.max(0.1, Math.min(2, vw / Math.max(1, innerWidth))); // part de la page visible (< 1 quand on a zoomé aux doigts)
-    // Le bouton se pose juste sous l'illustration (et non collé au bas de l'écran), même taille à
-    // l'écran que sans zoom. On réserve sa hauteur + un petit écart pour que la carte reste lisible.
-    const barElH = zoomBar.hidden ? 0 : (zoomBar.offsetHeight || 34);
-    const barGap = 8;
-    const barReserve = zoomBar.hidden ? 0 : (barElH + barGap + 14) * s;
-    const barLeft = vx + vw / 2;
-    zoomBar.style.left = barLeft + 'px'; zoomBar.style.top = vy + vh - 30 * s + 'px'; zoomBar.style.bottom = 'auto';
+    // Boutons : centrés en bas de la partie visible, à 30 px du bord, même taille à l'écran que sans zoom
+    zoomBar.style.left = vx + vw / 2 + 'px'; zoomBar.style.top = vy + vh - 30 * s + 'px'; zoomBar.style.bottom = 'auto';
     zoomBar.style.transform = `translate(-50%, -100%) scale(${s})`; zoomBar.style.transformOrigin = '50% 100%';
     if (w) zoomWH = [w, h]; if (!zoomWH) return; [w, h] = zoomWH;
-    zoomFit = Math.min(1, (vw - 16 * s) / Math.max(1, Math.min(w, 1400)), (vh - barReserve - 16 * s) / Math.max(1, Math.min(h, 2400)));
+    const barH = zoomBar.hidden ? 0 : 70 * s;
+    zoomFit = Math.min(1, (vw - 16 * s) / Math.max(1, Math.min(w, 1400)), (vh - barH - 16 * s) / Math.max(1, Math.min(h, 2400)));
     // Une vignette au doigt ne descend jamais sous un demi-écran de carte : une mesure aberrante
     // (contenu très haut la première fois) la réduisait sinon à quelques dizaines de pixels.
     zoomFit = Math.max(0.5, zoomFit);
     zoomEl.style.left = vx + (vw - w) / 2 + 'px';
-    zoomEl.style.top = vy + (vh - barReserve - h) / 2 + 'px';
+    zoomEl.style.top = vy + (vh - barH - h) / 2 + 'px';
     zoomEl.style.scale = zoomFit * zoomPinch;
-    if (!zoomBar.hidden) {
-      // style.top est le bas du bouton (translate -100%) : on le cale sous le bas visible de la carte.
-      const centerY = vy + (vh - barReserve) / 2;
-      const cardBottom = centerY + (h * zoomFit * zoomPinch) / 2;
-      const barBottom = Math.min(vy + vh - 4 * s, cardBottom + (barGap + barElH) * s);
-      zoomBar.style.top = barBottom + 'px';
-    }
   }
   // Un rendu du plateau peut remplacer la carte sous le doigt pendant les 450 ms de l'appui long
   // (plein écran, rotation, état reçu) : on retrouve la carte actuelle par son id au lieu de laisser
@@ -5324,7 +5313,7 @@
     el.addEventListener('touchmove', (e) => {
       if (!pinch || e.touches.length !== 2) return; e.preventDefault();
       const [a, b] = e.touches; zoomPinch = Math.max(0.6, Math.min(3, pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d));
-      pinch.used = true; placeTouchZoom();
+      pinch.used = true; zoomEl.style.scale = zoomFit * zoomPinch;
     }, { passive: false });
     el.addEventListener('touchend', (e) => {
       if (!zoomEl.classList.contains('touch') && el === zoomEl) return;
