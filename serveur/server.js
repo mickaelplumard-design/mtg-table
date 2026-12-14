@@ -548,7 +548,7 @@ if (req.method === 'GET' && url.pathname === '/api/forge') {
   // Personne d'autre ne peut les lire ni les modifier : le pseudo vient uniquement du cookie.
   if (req.method === 'GET' && url.pathname === '/api/arts') {
     const qp = quiParle(req);
-    if (!qp.uid || !qp.nom) return envoyer(res, 200, { ok: true, arts: {} });
+    if (!qp.uid || !qp.nom) return envoyer(res, 200, { ok: true, arts: {}, anonyme: true });
     const arts = {};
     for (const r of listArts.all(qp.nom)) arts[r.key] = { img: r.img, imgBack: r.img_back || null, at: r.at };
     return envoyer(res, 200, { ok: true, arts });

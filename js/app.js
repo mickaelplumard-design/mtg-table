@@ -279,9 +279,9 @@
   }
   checkUpdate();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUpdate(); loadArtsCloud(true); } });
-  // Salle ouverte : une illustration choisie par un autre joueur arrive toute seule au bout de 30 s
-  // (le choix est stocké par le serveur, il vaut pour tout le monde) — sans quitter l'écran.
-  setInterval(() => { try { if (!$('#room').hidden) loadArtsCloud(); } catch (e) { /* écran pas prêt */ } }, 30000);
+  // Illustrations personnelles : un changement fait sur un autre appareil du même pseudo arrive
+  // au bout de 30 s — sans quitter l'écran (accueil, bibliothèque, salon ou partie).
+  setInterval(() => { try { loadArtsCloud(); } catch (e) { /* écran pas prêt */ } }, 30000);
   document.addEventListener('pageshow', (e) => { if (e.persisted) checkUpdate(); });
   // Le numéro de version est cliquable : vérification à la demande, avec une réponse visible
   {
@@ -657,6 +657,7 @@
     LS.set('mt.name', n);
     // Couleur choisie avant le pseudo : elle s'applique maintenant
     if (pendingColor) { rememberColor(n, pendingColor); if (MT.Srv) MT.Srv.garderProfil(n, pendingColor); pendingColor = ''; try { refreshHomeColors(); } catch (e) { /* accueil déjà refermé */ } }
+    else if (MT.Srv) MT.Srv.garderProfil(n, colorMemo(n) || LS.get('mt.accent', '') || '');
     setNameOk(true);
     try { majEntrer(); } catch (e) { /* fonctions de l'accueil pas encore prêtes */ }
     // Le ✓ vert près du champ remplace la phrase de confirmation
@@ -679,9 +680,11 @@
     if (!n) { $('#homeStatus').textContent = 'Choisis d’abord un pseudo.'; $('#homeStatus').className = 'status warn'; nameInput.focus(); return null; }
     if (n.length < 2) { $('#homeStatus').textContent = 'Choisis un pseudo d’au moins 2 caractères.'; $('#homeStatus').className = 'status warn'; nameInput.focus(); setNameOk(false); return null; }
     if (nameInput.value !== n) nameInput.value = n;
+    const old = LS.get('mt.name', '');
     LS.set('mt.name', n);
     setNameOk(true);
     if (pendingColor) { rememberColor(n, pendingColor); if (MT.Srv) MT.Srv.garderProfil(n, pendingColor); pendingColor = ''; }
+    else if (MT.Srv && old !== n) MT.Srv.garderProfil(n, colorMemo(n) || LS.get('mt.accent', '') || '');
     return pubN(n);
   }
   // « (admin) » reste dans le pseudo enregistré (droits d'édition) mais n'est jamais montré aux autres
@@ -1190,7 +1193,11 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') rafraichirSiSalon(); });
   } catch (e) { /* navigateur ancien */ }
   // L'identité serveur vient d'être enregistrée : la liste des parties du joueur est enfin lisible
-  if (MT.Srv && MT.Srv.quandProfil) MT.Srv.quandProfil(() => { if (typeof refreshRooms === 'function' && !$('#room').hidden) refreshRooms(); });
+  if (MT.Srv && MT.Srv.quandProfil) MT.Srv.quandProfil(() => {
+    if (typeof refreshRooms === 'function' && !$('#room').hidden) refreshRooms();
+    // L'identité serveur vient d'être créée : les illustrations personnelles liées au pseudo arrivent tout de suite
+    try { loadArtsCloud(true); } catch (e) { /* écran pas prêt */ }
+  });
   $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#joinBtn').click(); });
 
   // Jetons créés par le moteur : l'hôte va chercher leur illustration sur Scryfall.
@@ -2414,7 +2421,15 @@
       const envois = [{ key: id, img: img || '', imgBack: imgBack || '' }];
       if (id !== key) envois.push({ key, img: img || '', imgBack: imgBack || '' });
       const corps = envois.length > 1 ? { arts: envois } : envois[0];
-      fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) }).catch(() => {});
+      const envoyer = () => fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+      envoyer().then(async (r) => {
+        // Pseudo tout juste saisi sur un appareil vierge : le cookie d'identité n'est pas encore posé,
+        // on le crée puis on renvoie le choix pour qu'il suive bien le pseudo.
+        if (r && r.status === 401 && MT.Srv && LS.get('mt.name')) {
+          try { await MT.Srv.garderProfil(LS.get('mt.name'), LS.get('mt.accent', '') || ''); } catch (e) { /* ignore */ }
+          try { await envoyer(); } catch (e) { /* ignore */ }
+        }
+      }).catch(() => {});
     } catch (e) { /* serveur injoignable : le choix reste local */ }
   }
   let artCloudAt = 0;
@@ -2425,10 +2440,32 @@
       fetch('/api/arts').then((r) => r.json()).then((j) => {
         if (j && j.ok && j.arts) {
           const artsSrv = j.arts || {};
-          // Uniquement MES illustrations personnelles (le serveur filtre sur mon cookie) :
-          // les choix d'un autre joueur ne changent jamais ce que je vois.
+          const lie = !j.anonyme; // pas encore de cookie : on ne touche ni au cache ni à la migration
+          if (!lie) return;
+          // Uniquement MES illustrations personnelles, rattachées à mon pseudo (le serveur filtre
+          // sur le cookie mtg_uid) : les choix d'un autre joueur ne changent jamais ce que je vois.
           const change = Object.keys(Object.assign({}, XART, artsSrv)).some((k) => JSON.stringify(XART[k]) !== JSON.stringify(artsSrv[k]));
           XART = Object.assign({}, artsSrv); LS.set('mt.artCloudPerso', XART);
+          // Le serveur fait foi pour mes choix personnels (même pseudo, autre appareil) : on aligne
+          // aussi le choix local « mt.arts » pour que la partie en cours et l'accueil suivent.
+          const locAvant = LS.get('mt.arts', {}) || {};
+          const locSrv = {};
+          for (const k in artsSrv) {
+            if (k.slice(0, 2) === 'n:') continue;
+            const a = artsSrv[k]; if (a && a.img) locSrv[k] = { img: a.img, imgBack: a.imgBack || null };
+          }
+          let locChanged = false;
+          // Comparaison par carte (l'ordre des clés ne compte pas) : évite un faux changement à chaque sondage
+          const memeArts = (a, b) => {
+            const ka = Object.keys(a).sort(), kb = Object.keys(b).sort();
+            return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k].img === b[k].img && (a[k].imgBack || null) === (b[k].imgBack || null));
+          };
+          if (LS.get('mt.artsPersoPushed', false)) {
+            if (!memeArts(locAvant, locSrv)) { LS.set('mt.arts', locSrv); locChanged = true; }
+          } else {
+            const fusion = Object.assign({}, locAvant, locSrv);
+            if (!memeArts(fusion, locAvant)) { LS.set('mt.arts', fusion); locChanged = true; }
+          }
           // Choix enregistrés par clé de carte (avant cette version) : recopiés sur l'identifiant de la
           // carte, pour qu'Ayula ait la même illustration dans tous les decks d'un coup.
           try {
@@ -2446,13 +2483,15 @@
               try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
             }
           } catch (e) { /* migration sans effet */ }
-          if (change) {
+          if (change || locChanged) {
             try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
             try { if (V && V.order) renderGame(); } catch (e) { /* pas de partie */ }
             try { if ($('#roomsList') && !$('#room').hidden) renderRooms(lastRooms); } catch (e) { /* liste fermée */ }
             // La carte survolée au moment du re-rendu est un nouveau nœud : sans ça, la grande
             // illustration ouverte gardait l'ancienne image jusqu'à ce que la souris quitte la carte.
             try { refreshHoverPreview(); } catch (e) { /* pas d'aperçu ouvert */ }
+            // Partie en cours : mes cartes suivent le choix retrouvé depuis mon pseudo.
+            if (locChanged && V && V.phase === 'game' && me()) { try { act({ type: 'setArts', arts: LS.get('mt.arts', {}) }); } catch (e) { /* pas de réseau */ } }
           }
           // Les illustrations choisies avant cette version n'existaient que dans ce navigateur :
           // on les enregistre une fois dans MES illustrations personnelles, en un seul envoi.
@@ -3232,6 +3271,12 @@
   const alab = (full, sh) => `<span class="lf">${full}</span><span class="ls">${esc(sh)}</span>`;
   function renderGame() {
     const m = me();
+    const spec0 = !m && net && net.spectator;
+    // La main déborde souvent à droite : le rendu recrée #handCards, sans mémorisation la barre
+    // revenait tout à gauche à chaque action (y compris un simple changement d'illustration).
+    const hcAvant = document.getElementById('handCards');
+    const mainScroll = hcAvant ? hcAvant.scrollLeft : 0;
+    const mainSeat = spec0 ? specSeat : PID;
     const t = V.turn;
     const myTurn = t && t.pid === PID;
     const canActNow = !!(m && !m.lost && !V.winner);
@@ -3292,6 +3337,10 @@
     { const mb = document.querySelector('.board.me'); const ob = document.querySelector('.board.opp > .bhead');
       if (mb && ob && ob.parentElement !== mb) { ob.classList.add('oppband'); mb.appendChild(ob); } }
     fitZones(); fitBoards();
+    // Main : on remet le défilement horizontal là où il était avant ce rendu (même vue seulement)
+    { const hcApres = document.getElementById('handCards');
+      const memeVue = (spec0 === (!m && net && net.spectator)) && (!spec0 || mainSeat === specSeat);
+      if (hcApres && mainScroll && memeVue) hcApres.scrollLeft = mainScroll; }
     bindSeats();
     try { refreshHoverPreview(); } catch (e) { /* aperçu pas encore en place */ }
   }
@@ -4895,11 +4944,22 @@
       const kb = key && !(c && (c.hidden || c.faceDown)) ? kwBubblesHTML(key, c && c.key === key ? c : null) : '';
       html += kb; zoomEl.classList.toggle('haskw', !!kb);
     }
-    { // marqueurs +X/+X et −X/−X : sur l'illustration de l'aperçu (survol ou appui long)
+    { // marqueurs +X/+X et −X/−X, et bonus continus (emblème, effets) : sur l'illustration de l'aperçu
       const c = V && V.cards && V.cards[card.dataset.id];
       const ct = (c && c.counters) || {};
       const pl = Number(ct['+1/+1'] || 0), mi = Number(ct['-1/-1'] || 0);
-      if (pl || mi) html += `<div class="zctr">${pl ? `<span class="ctr p">+${pl}/+${pl}</span>` : ''}${mi ? `<span class="ctr m">−${mi}/−${mi}</span>` : ''}</div>`;
+      let bp = 0, bt = 0;
+      if (c && c.id) {
+        // Seulement sur le champ de bataille : un emblème ne modifie pas les créatures en main
+        const onBf = V.players && Object.keys(V.players).some((q) => ((V.players[q].zones || {}).battlefield || []).includes(c.id));
+        if (onBf) {
+          try { const fxr = R().fx(shim(), c); bp += Number(fxr.p) || 0; bt += Number(fxr.t) || 0; } catch (e) { /* pas de bonus lisible */ }
+          for (const m of (c.mods || []).concat(c.lmods || [])) { bp += Number(m.p) || 0; bt += Number(m.t) || 0; }
+          if (c.perpP || c.perpT) { bp += Number(c.perpP) || 0; bt += Number(c.perpT) || 0; }
+        }
+      }
+      const sgn = (v) => (v >= 0 ? '+' + v : '−' + Math.abs(v));
+      if (pl || mi || bp || bt) html += `<div class="zctr">${pl ? `<span class="ctr p" title="Marqueur +1/+1">+${pl}/+${pl}</span>` : ''}${mi ? `<span class="ctr m" title="Marqueur −1/−1">−${mi}/−${mi}</span>` : ''}${(bp || bt) ? `<span class="ctr ${bp + bt < 0 ? 'm' : 'p'}" title="Bonus continu (emblème, effet)">${sgn(bp)}/${sgn(bt)}</span>` : ''}</div>`;
     }
     const x = e.clientX, y = e.clientY;
     zoomT = setTimeout(() => {
@@ -5252,7 +5312,10 @@
     // « liste des cartes » ouverte depuis la Bibliothèque : les flèches doivent alors changer
     // l'illustration de la carte survolée (et pas le curseur d'un champ caché).
     const champDerriere = !!((modal && (modal.type === 'deckView' || modal.type === 'myDeck')) && champ && !champ.closest('#modal'));
-    if (champ && !champDerriere) return;
+    // Dans la liste des cartes (deck en partie ou Bibliothèque), le champ de recherche prend le
+    // focus à l'ouverture : quand une carte est survolée, ← → doivent changer SON illustration.
+    const champListe = !!((modal && (modal.type === 'deckView' || modal.type === 'myDeck')) && champ && champ.closest('#modal') && zoomFor && zoomFor.closest && zoomFor.closest('#modal'));
+    if (champ && !champDerriere && !champListe) return;
     if (zoomFor.dataset.art != null) return;
     // Rien tant qu'une fenêtre est ouverte (les flèches changeaient l'illustration du commandant
     // d'un AUTRE deck que celui qu'on venait d'ouvrir). Au salon, la pastille de deck survolée
@@ -6478,7 +6541,7 @@
       const d = DB[modal.key] || (modal.back && modal.back.db && modal.back.db[modal.key]) || (modal.back && modal.back.deck && modal.back.deck.db && modal.back.deck.db[modal.key]) || {};
       const cur = (me() && me().arts && me().arts[modal.key]) || LS.get('mt.arts', {})[modal.key] || null;
       box.innerHTML = `<div class="mh"><h3>🎨 Illustration de ${esc(DB[modal.key] ? cname(modal.key) : (d.nameFr || d.name || '?'))}</h3><button data-close>${modal.back ? '← Retour au deck' : 'Fermer'}</button></div>
-        <div class="mb"><p class="muted" style="margin-top:0">Ton choix est personnel : il est gardé pour toi et personne d'autre ne peut le modifier. Tes adversaires le voient sur tes cartes.</p>
+        <div class="mb"><p class="muted" style="margin-top:0">Ton choix est personnel : il est lié à ton pseudo et te suit sur tes appareils. Personne d'autre ne peut le modifier ; tes adversaires le voient sur tes cartes.</p>
         ${modal.list ? `<div class="pick-grid">
           <div class="pk ${!cur ? 'on' : ''}" data-art="-1" ${d.img ? `data-zimg="${esc(d.img)}"` : ''}>${d.img ? `<img src="${esc(d.img)}" alt="">` : ''}<span>Par défaut</span></div>
           ${modal.list.map((p, i) => `<div class="pk ${cur && cur.img === p.img ? 'on' : ''}" data-art="${i}" data-zimg="${esc(p.img)}"><img src="${esc(p.img)}" alt="" loading="lazy"><span>${esc(p.set)} ${p.year} ${p.lang === 'fr' ? '🇫🇷' : '🇬🇧'}</span></div>`).join('')}</div>`
