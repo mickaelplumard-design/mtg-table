@@ -4943,7 +4943,7 @@
     FlipCoin: ['WinSubAbility', 'LoseSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'Optional'],
-    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
+    ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional'], RemoveFromCombat: [], Goad: [],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
@@ -5805,8 +5805,12 @@
             // « Land » était testé contre le plateau et la carte partait en main au lieu du champ de bataille.
             const cd0 = String(p.ConditionDefined || '').split('&')[0].trim();
             const remCd = /^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?)$/.test(cd0);
-            const remSet = remCd ? (me.fgMem || []).map((id) => (id && s.cards[id] ? s.cards[id] : null)).filter(Boolean) : null;
-            const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : undefined)) : undefined;
+            const chCd = /^ChosenCards?$/.test(cd0);
+            // « ConditionDefined$ ChosenCard | ConditionPresent$ Creature » (Deadbridge Chant) : la condition porte
+            // sur la carte choisie — sans le jeu défini, « Creature » était testé contre tout le plateau.
+            const remSet = remCd ? (me.fgMem || []).map((id) => (id && s.cards[id] ? s.cards[id] : null)).filter(Boolean)
+              : chCd ? ((s.cards[me.id] || me).chosenCards || []).map((id) => (id && s.cards[id] ? s.cards[id] : null)).filter(Boolean) : null;
+            const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?|ChosenCards?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : undefined)) : undefined;
             if (p.Condition && !fgCond(s, me, sc, p, it2, ctx2)) condOk = false;
             else if ((p.ConditionPresent || p.ConditionCheckSVar || p.ConditionCompare) && !fgCond(s, me, sc, p, it2, ctx2, 'Condition', defs0)) condOk = false;
           } catch (e) { /* condition illisible : on demande comme avant */ }
@@ -5893,8 +5897,10 @@
           // contre tout le plateau (« Land » vrai dès qu'un terrain traînait) et les deux jetons sortaient.
           const cd0 = String(p.ConditionDefined || '').split('&')[0].trim();
           const remCd = /^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?)$/.test(cd0);
-          const remSet = remCd ? (me.fgMem || []).map((id) => cardOf(id)).filter(Boolean) : null;
-          const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : [])) : undefined;
+          const chCd = /^ChosenCards?$/.test(cd0); // « ConditionDefined$ ChosenCard » (Deadbridge Chant) : la carte choisie
+          const remSet = remCd ? (me.fgMem || []).map((id) => cardOf(id)).filter(Boolean)
+            : chCd ? ((cardOf(me.id) || me).chosenCards || []).map((id) => cardOf(id)).filter(Boolean) : null;
+          const defs0 = remSet ? ((d) => (/^(Remembered(Card|LKI)?|DirectRemembered|DelayTriggerRemembered(LKI)?|ChosenCards?)$/.test(String(d).trim()) ? remSet.map((x) => ({ card: x })) : [])) : undefined;
           // « Condition$ Blessing » (Ocelot Pride : jetons copiés seulement avec la bénédiction de la cité) : mot
           // de condition porté par le nœud, pas par un préfixe Condition… — faux, l'effet n'a pas lieu.
           cOk = p.Condition
@@ -7149,6 +7155,15 @@
           // les cartes proposées sont celles du joueur qui choisit, pas celles du contrôleur de la source
           if (p.TargetControls === 'True' && chooser) cands = cands.filter((c) => c.ctrl === chooser);
           if (!cands.length) { (cardOf(me.id) || me).chosenCards = []; break; }
+          // « choose a card at random in your graveyard » (Deadbridge Chant) : tirage au sort, aucune question
+          if (p.AtRandom === 'True') {
+            const pool2 = cands.slice(); const taken = [];
+            for (let k = 0; k < n && pool2.length; k++) taken.push(pool2.splice(Math.floor(Math.random() * pool2.length), 1)[0].id);
+            const body = cardOf(me.id) || me; body.chosenCards = taken;
+            if (p.RememberChosen === 'True') me.fgMem = (me.fgMem || []).concat(taken);
+            if (taken.length) L(s, chooser || ctrl, `${pn(s, chooser || ctrl)} choisit §0 au hasard${zn === 'graveyard' ? ' dans son cimetière' : ''}.`, taken.map((id) => s.cards[id].key));
+            break; // la suite (SubAbility) est lue par la boucle ; les conditions relisent chosenCards
+          }
           addMulti(s, chooser, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis ' + n + ' carte(s)'}`, cands.map((c, j) => ({ v: c.id, key: c.key, label: St().cardName(s, c) + (zn === 'battlefield' ? ' (' + pn(s, c.ctrl) + ')' : ''), sel: p.Mandatory === 'True' && j < n })),
             { op: 'fgCard', n, mand: p.Mandatory === 'True', mem: !!p.RememberChosen, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key);
           return;

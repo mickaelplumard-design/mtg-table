@@ -14457,5 +14457,31 @@ t('Unbound Flourishing : X d’un sort de permanent doublé, et pas de déclench
   return true;
 });
 
+// Deadbridge Chant : « choose a card at random in your graveyard. If it's a creature card, put it onto the
+// battlefield. Otherwise, put it into your hand. » — deux choses à prouver : le tirage au sort ne pose aucune
+// question (AtRandom$ True était refusé : tout le déclencheur tombait), et la condition « creature » porte sur
+// la carte CHOISIE (ConditionDefined$ ChosenCard), pas sur tout le plateau.
+t('Deadbridge Chant : la carte tirée au hasard du cimetière arrive en jeu (créature) ou en main (autre)', () => {
+  const db2 = Object.assign({}, db, {
+    'test:dead4': { key: 'test:dead4', name: 'Test Ours', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: 2, toughness: 2, text: '' },
+    'test:dead5': { key: 'test:dead5', name: 'Test Rituel', type: 'Sorcery', cost: '{B}', cmc: 1, text: '' },
+  });
+  const mk = (cle) => {
+    const s = H.game(db2); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', k('Deadbridge Chant'), 'battlefield');
+    H.add(s, 'A', 'test:dead4', 'battlefield'); // une créature sur le plateau : ne doit PAS décider de la branche
+    const gy = H.add(s, 'A', cle, 'graveyard');
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' }); H.resolve(s);
+    return { s, gy };
+  };
+  const a = mk('test:dead4');
+  if ((a.s.choices || []).length) return 'une question reste posée (' + a.s.choices[0].kind + ')';
+  if (H.zone(a.s, a.gy) !== 'battlefield') return 'la créature tirée est en ' + H.zone(a.s, a.gy) + ' (champ de bataille attendu)';
+  const b = mk('test:dead5');
+  if ((b.s.choices || []).length) return 'une question reste posée sur la branche non-créature (' + b.s.choices[0].kind + ')';
+  if (H.zone(b.s, b.gy) !== 'hand') return 'le sort tiré est en ' + H.zone(b.s, b.gy) + ' (main attendue : la créature du plateau ne doit pas compter)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
