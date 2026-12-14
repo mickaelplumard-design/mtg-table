@@ -5876,7 +5876,7 @@
           || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType); // empreinte : « exile a colorless card with mana value 7 or greater from your hand » (Ugin's Labyrinth)
         if (api === 'ChangeZone' && !multiO && !nbo && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType)) return 'r13';
         // cibles dans son propre cimetière : choisies à la résolution (fenêtre du cimetière) ; autres zones / cimetières adverses : non
-        if (p.ValidTgts && p.Origin !== 'Battlefield' && !(api === 'ChangeZone' && p.Origin === 'Graveyard' && /^(Hand|Battlefield|Library|Exile)$/.test(p.Destination)) && !(api === 'ChangeZone' && (p.Origin === 'Exile' || p.TgtZone === 'Exile') && /^(Battlefield|Hand|Library|Graveyard)$/.test(p.Destination)) && !(api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Exile' && /\bSpell\b/.test(String(p.TargetType || '')))) return 'cible hors jeu ' + p.Origin;
+        if (p.ValidTgts && p.Origin !== 'Battlefield' && !(api === 'ChangeZone' && p.Origin === 'Graveyard' && /^(Hand|Battlefield|Library|Exile)$/.test(p.Destination)) && !(api === 'ChangeZone' && (p.Origin === 'Exile' || p.TgtZone === 'Exile') && /^(Battlefield|Hand|Library|Graveyard)$/.test(p.Destination)) && !(api === 'ChangeZone' && p.Origin === 'Library' && /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts || '')) && String(p.Chooser || '') === 'Targeted' && /^(Battlefield|Hand|Graveyard)$/.test(p.Destination || '') && p.ChangeType) && !(api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Exile' && /\bSpell\b/.test(String(p.TargetType || '')))) return 'cible hors jeu ' + p.Origin;
       }
       if (api === 'Dig' && p.LibraryPosition && p.DestinationZone === 'Library' && !/^(0|-1)$/.test(p.LibraryPosition)) return 'r15'; // dessus / dessous gérés, milieu non
       if (api === 'Discard' && p.Mode && !/^(TgtChoose|Random|Hand|RevealYouChoose)$/.test(p.Mode)) return 'r15';
@@ -6795,6 +6795,23 @@
             const tg = (it.targets || []).map((x) => s.cards[x.id]).filter((c) => c && zoneOf(s, c.id) === 'battlefield');
             for (const c of tg) { St().moveCard(s, ctrl, c.id, { zone: 'exile' }, true); (me.linkedExile = me.linkedExile || []).push(c.id); L(s, ctrl, `§0 est exilé(e) jusqu’au départ de §1 du champ de bataille.`, [c.key, me.key]); }
             if (tg.length) break;
+          }
+          // « Target player searches their library for a basic land card, puts it onto the battlefield tapped, then shuffles »
+          // (Fertilid, Fertilid's Favor) : ChangeZone | ValidTgts$ Player | Origin$ Library | Chooser$ Targeted.
+          // La cible est le joueur qui cherche dans SA bibliothèque ; la fenêtre de recherche lui appartient.
+          if (api === 'ChangeZone' && from === 'library' && to && !p.Defined && p.ValidTgts
+            && /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts)) && String(p.Chooser || '') === 'Targeted') {
+            const qs = tg.map((t) => t && t.pid).filter((q) => q && s.players[q]);
+            for (const q of qs) {
+              const pl = s.players[q]; const n = p.ChangeNum ? amt('ChangeNum') : 1;
+              const dest = to === 'battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : to === 'graveyard' ? 'gy' : to === 'hand' ? 'hand' : 'bft';
+              pl.searching = true; pl.peek = []; fire(s, 'F:SearchedLibrary', { pid: q });
+              pl.search = { n, filter: '', fg: p.ChangeType, fgSrc: { id: me.id, ctrl: q }, name: null, mv: null, dests: [dest], picked: 0, reveal: dest !== 'hand', key: it.key, toTop: [], optional: true };
+              applySearchLimit(s, pl.search, q);
+              pl.search.label = `${n > 1 ? n + ' cartes' : 'une carte'} « ${p.ChangeTypeDesc || p.ChangeType} » → ${dest === 'hand' ? 'dans ta main' : dest === 'gy' ? 'au cimetière' : 'sur le champ de bataille' + (dest === 'bft' ? ' engagée' : '')}`;
+              L(s, q, `🔎 ${pn(s, q)} cherche dans sa bibliothèque : ${pl.search.label}.`, [], 'sys');
+            }
+            break;
           }
           // « Put target creature card from a graveyard onto the battlefield under your control » (Necromancy)
           if (api === 'ChangeZone' && p.ValidTgts && (it.targets || []).length && to && !p.Duration) {

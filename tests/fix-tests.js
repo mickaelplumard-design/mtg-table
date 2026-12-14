@@ -16645,5 +16645,53 @@ t('Goblin King : autres Goblins +1/+1 et traversée des montagnes (statique Forg
   return true;
 });
 
+// 870. Fertilid : la cible (« target player ») cherche dans SA bibliothèque un terrain de base et le met engagé.
+t('Fertilid : ChangeZone bibliothèque sur joueur ciblé (Chooser$ Targeted) + coût Remove a +1/+1 counter', () => {
+  const db2 = Object.assign({}, db, {
+    tfert: { key: 'tfert', name: 'Fertilid', type: 'Creature — Elemental', cost: '{2}{G}', cmc: 3, power: '0', toughness: '0',
+      text: 'This creature enters with two +1/+1 counters on it.\n{1}{G}, Remove a +1/+1 counter from this creature: Target player searches their library for a basic land card, puts it onto the battlefield tapped, then shuffles.',
+      forge: 'Name:Fertilid\nK:etbCounter:P1P1:2\nA:AB$ ChangeZone | Cost$ 1 G SubCounter<1/P1P1> | ValidTgts$ Player | Origin$ Library | Destination$ Battlefield | Tapped$ True | ChangeType$ Land.Basic | ChangeTypeDesc$ basic land | Chooser$ Targeted | SpellDescription$ Target player searches their library for a basic land card, puts it onto the battlefield tapped, then shuffles.' },
+    tfor: { key: 'tfor', name: 'Test Forest', type: 'Basic Land — Forest', text: '{T}: Add {G}.' },
+    tbear: { key: 'tbear', name: 'Test Grizzly', type: 'Creature — Bear', cost: '{1}{G}', cmc: 2, power: '2', toughness: '2', text: '' },
+  });
+  const cov = MT.Rules.coverage(db2, 'tfert');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'ligne non couverte : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const fert = H.add(s, 'A', 'tfert', 'battlefield');
+  s.cards[fert].counters = { '+1/+1': 2 };
+  const landB = H.add(s, 'B', 'tfor', 'library');
+  const bearB = H.add(s, 'B', 'tbear', 'library');
+  const landA = H.add(s, 'A', 'tfor', 'library');
+  s.players.A.pool = { G: 1, C: 1 };
+  H.act(s, 'A', { type: 'activate', id: fert, idx: 0 });
+  if (!s.stack.length) return 'la capacité n’a pas été mise sur la pile';
+  const it = s.stack[s.stack.length - 1];
+  if (!it.needT) return 'la capacité ne demande pas de cible joueur (needT faux)';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  // le coût en marqueur et le mana sont payés
+  if ((s.cards[fert].counters || {})['+1/+1'] !== 1) return 'marqueur non retiré : ' + JSON.stringify(s.cards[fert].counters);
+  const left = Object.values(s.players.A.pool || {}).reduce((a, b) => a + (+b || 0), 0);
+  if (left !== 0) return 'mana non prélevé : reste ' + JSON.stringify(s.players.A.pool);
+  if (!s.players.B.searching || !s.players.B.search) return 'B ne mène pas la recherche';
+  // une créature de la bibliothèque de B n'est pas un terrain de base valide
+  MT.Rules.action(s, 'B', { type: 'searchPick', id: bearB });
+  if (H.zone(s, bearB) !== 'library') return 'la recherche a accepté une créature (filtre Land.Basic ignoré)';
+  // B choisit le terrain de base : il arrive engagé sur SON champ de bataille, la bibliothèque de A ne bouge pas
+  MT.Rules.action(s, 'B', { type: 'searchPick', id: landB });
+  if (H.zone(s, landB) !== 'battlefield' || s.cards[landB].ctrl !== 'B') return 'le terrain de B n’arrive pas sous le contrôle de B (zone ' + H.zone(s, landB) + ', ctrl ' + s.cards[landB].ctrl + ')';
+  if (!s.cards[landB].tapped) return 'le terrain arrive dégagé (Tapped$ True non appliqué)';
+  if (s.players.B.searching) return 'la fenêtre de recherche de B reste ouverte';
+  if (H.zone(s, landA) !== 'library') return 'la bibliothèque de A a été touchée';
+  // sans marqueur, l'activation est refusée
+  const s2 = H.game(db2);
+  const f2 = H.add(s2, 'A', 'tfert', 'battlefield');
+  s2.players.A.pool = { G: 1, C: 1 };
+  const ck = MT.Rules.activateCheck(s2, 'A', f2, 0);
+  if (ck.ok) return 'Fertilid sans marqueur +1/+1 s’est activé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
