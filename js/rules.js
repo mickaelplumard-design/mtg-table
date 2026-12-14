@@ -2589,10 +2589,21 @@
     }
     return units;
   }
+  // Mana conditionné par une carte exilée AVEC la source (empreinte) : « Add {C}. If a card is exiled with
+  // CARDNAME, add {C}{C} instead. » (Ugin's Labyrinth). null si la ligne n'est pas de ce type.
+  function manaImprintUnits(s, c, text) {
+    const m = String(text || '').match(/add (\{[^}]+\})\.\s*if a card is exiled with (?:CARDNAME|this [a-z]+|~), add ((?:\{[^}]+\})+)/i);
+    if (!m) return null;
+    const has = Object.values(s.cards || {}).some((o) => o && o.id !== c.id && o.exBy === c.id && zoneOf(s, o.id) === 'exile');
+    if (!has) return [[m[1].replace(/[{}]/g, '')]];
+    return [...m[2].matchAll(/\{([^}]+)\}/g)].map((x) => [x[1]]);
+  }
   function manaUnits0(s, c) {
     if (c && c.fdForest) return [['G']]; // face cachée « terrain Forêt » (Yedora) : {T} : ajouter {G}
     if (!c || !c.key || c.faceDown) return null;
     const i = info(s.db, c);
+    // Empreinte : « Add {C}. If a card is exiled with CARDNAME, add {C}{C} instead » (Ugin's Labyrinth)
+    { const imp = manaImprintUnits(s, c, i.text); if (imp) return imp; }
     // Gemstone Caverns : « Add {C}. If CARDNAME has a luck counter on it, instead add one mana of any color. »
     if (/luck counter/i.test(i.text) && /instead add one mana of any color/i.test(i.text)) {
       const has = ((c.counters || {}).luck || 0) > 0;
@@ -5582,7 +5593,8 @@
         // Recherche (zone cachée) : seulement bibliothèque → main / champ de bataille / cimetière, avec ChangeType
         const hid = (p.Origin === 'Library' && (p.Destination !== 'Library' || p.RememberChanged)) || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.RememberChanged) || (p.Origin === 'Hand' && p.Destination === 'Battlefield') || (p.Origin === 'Graveyard' && /^(Hand|Battlefield)$/.test(p.Destination)) || (p.Origin === 'Hand' && p.Destination === 'Library' && p.LibraryPosition === '-1')
           || (p.AtRandom === 'True' && p.Origin === 'Graveyard') // cimetière → exil AU HASARD : le joueur ne choisit pas (Arcane Bombardment)
-          || (p.Origin === 'Exile' && p.Destination === 'Battlefield' && p.GainControl === 'True'); // « any number of land cards that player owns from exile » (Oblivion Sower) : Forge les déplace toutes
+          || (p.Origin === 'Exile' && p.Destination === 'Battlefield' && p.GainControl === 'True') // « any number of land cards that player owns from exile » (Oblivion Sower) : Forge les déplace toutes
+          || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType); // empreinte : « exile a colorless card with mana value 7 or greater from your hand » (Ugin's Labyrinth)
         if (api === 'ChangeZone' && !multiO && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType)) return 'r13';
         // cibles dans son propre cimetière : choisies à la résolution (fenêtre du cimetière) ; autres zones / cimetières adverses : non
         if (p.ValidTgts && p.Origin !== 'Battlefield' && !(api === 'ChangeZone' && p.Origin === 'Graveyard' && /^(Hand|Battlefield|Library|Exile)$/.test(p.Destination)) && !(api === 'ChangeZone' && (p.Origin === 'Exile' || p.TgtZone === 'Exile') && /^(Battlefield|Hand|Library|Graveyard)$/.test(p.Destination)) && !(api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Exile' && /\bSpell\b/.test(String(p.TargetType || '')))) return 'cible hors jeu ' + p.Origin;
@@ -6504,7 +6516,7 @@
             // AtEOT$ Sacrifice : « Sacrifice it at the beginning of the next end step » (Purphoros, Bronze-Blooded)
             const eotHome = /^Hand$/i.test(String(p.AtEOT || ''));
             const eotSac = /^Sacrifice$/i.test(String(p.AtEOT || ''));
-            startZonePick(s, who, { what: 'card', n: p.ChangeNum ? amt('ChangeNum') : 1, dest: to === 'hand' ? 'hand' : to === 'library' ? 'bottom' : to === 'exile' ? 'ex' : p.Tapped === 'True' ? 'bft' : 'bf', optional: p.Mandatory !== 'True', zone: from, fg: p.ChangeType, fgSrc: { id: me.id, ctrl: who }, fd: p.ExileFaceDown === 'True', mem: wait ? me.id : null, atkPid, eotHome, eotSac, fgThen: wait ? { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null }, it);
+            startZonePick(s, who, { what: 'card', n: p.ChangeNum ? amt('ChangeNum') : 1, dest: to === 'hand' ? 'hand' : to === 'library' ? 'bottom' : to === 'exile' ? 'ex' : p.Tapped === 'True' ? 'bft' : 'bf', optional: p.Mandatory !== 'True', zone: from, fg: p.ChangeType, fgSrc: { id: me.id, ctrl: who }, fd: p.ExileFaceDown === 'True', mem: wait ? me.id : null, atkPid, eotHome, eotSac, srcId: to === 'exile' ? me.id : undefined, fgThen: wait ? { it, srcId: me.id, ref: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti } : null }, it);
             if (wait) return;
             break;
           }
@@ -9589,7 +9601,7 @@
       [/^return the exiled cards? to (?:its|their) owner['\u2019]?s? hands?$/, () => {
         const me0 = src && s.cards[src.id]; if (!me0) return false; // déjà hors du champ : self() serait nul
         const gone = Object.values(s.cards).filter((x) => x && x !== me0 && x.exBy === me0.id && zoneOf(s, x.id) === 'exile');
-        for (const x of gone) { St().moveCard(s, x.owner, x.id, { zone: 'hand' }, true); L(s, x.owner, `§0 revient dans la main de ${pn(s, x.owner)} (§1 quitte le champ de bataille).`, [x.key, me0.key]); }
+        for (const x of gone) { St().moveCard(s, x.owner, x.id, { zone: 'hand' }, true); L(s, x.owner, `§0 revient dans la main de ${pn(s, x.owner)}${it.trig ? ' (§1 quitte le champ de bataille)' : ''}.`, [x.key, me0.key]); }
       }],
       // Yes Man, Personal Securitron : « When they do, you draw two cards and put a quest counter on CARDNAME »
       [/^when they do, you draw (NW|\d+) cards?$/, (m) => {
@@ -11523,6 +11535,7 @@
     if (o.fg) Object.assign(p.search, { fg: o.fg, fgSrc: o.fgSrc }); // filtre Forge (« Creature.YouCtrl »)
     if (o.attachTo) p.search.attachTo = o.attachTo;                       // la carte choisie arrive attachée
     if (o.mem || o.fgThen) Object.assign(p.search, { mem: o.mem || null, fgThen: o.fgThen || null });
+    if (o.srcId) p.search.srcId = o.srcId; // exilée AU NOM de cette source (« exiled with CARDNAME », empreinte)
     const DFR = { ex: 'exilée', hand: 'dans ta main', bf: 'sur le champ de bataille', bft: 'sur le champ de bataille engagée', top: 'sur le dessus de ta bibliothèque', bottom: 'au-dessous de ta bibliothèque', fb: 'gagne flashback ce tour-ci', cast: 'lancée sans payer son coût' };
     p.search.label = `${p.search.n > 1 ? p.search.n + ' cartes' : 'une carte'}${spec.filter ? ' « ' + FILTER_FR(spec.filter) + ' »' : ''}${spec.mv ? ` (valeur de mana ${spec.mv.op === 'less' ? '≤' : '≥'} ${spec.mv.n})` : ''} de ton cimetière → ${DFR[o.dest]}`;
     const ZN = p.search.zone === 'hand' ? 'ta main' : 'ton cimetière';
@@ -11631,7 +11644,7 @@
     else if (dest === 'hide') { St().moveCard(s, pid, id, { zone: 'exile' }, true); c.faceDown = true; const hs = sp.hideSrc && s.cards[sp.hideSrc]; if (hs) hs.hideId = id; if (sp.permSelf) { c.mayPlay = Object.assign({}, c.mayPlay || {}, { pid, until: 'forever', n: 0, selfType: sp.permSelf }); L(s, pid, `§0 reste exilée : tu peux la lancer si c'est un sort de ${sp.permSelf === 'Creature' ? 'créature' : sp.permSelf}.`, [c.key], 'sys'); } L(s, pid, `${pn(s, pid)} exile une carte face cachée (Dissimulation).`); }
     else if (dest === 'mark') { /* reste dans la bibliothèque, retenue (sp.mem) */ }
     else if (dest === 'hand') { St().moveCard(s, pid, id, { zone: 'hand' }, true); if (!sp.reveal) L(s, pid, `${pn(s, pid)} prend une carte dans sa bibliothèque.`); else L(s, pid, `${pn(s, pid)} met §0 dans sa main.`, [c.key]); }
-    else { const toZ = dest === 'gy' ? 'graveyard' : 'exile'; St().moveCard(s, pid, id, { zone: toZ }); L(s, pid, toZ === 'exile' ? `${pn(s, pid)} exile §0${sp.fd ? ' face cachée' : ''}${LQ !== pid ? ' (bibliothèque de ' + pn(s, LQ) + ')' : ''}.` : `${pn(s, pid)} met §0 au cimetière.`, [c.key]); }
+    else { const toZ = dest === 'gy' ? 'graveyard' : 'exile'; const keepSrc = s.resSrc; if (toZ === 'exile' && sp.srcId && s.cards[sp.srcId]) s.resSrc = sp.srcId; try { St().moveCard(s, pid, id, { zone: toZ }, true); } finally { s.resSrc = keepSrc; } L(s, pid, toZ === 'exile' ? `${pn(s, pid)} exile §0${sp.fd ? ' face cachée' : ''}${LQ !== pid ? ' (bibliothèque de ' + pn(s, LQ) + ')' : ''}.` : `${pn(s, pid)} met §0 au cimetière.`, [c.key]); }
     if (sp.mem && s.cards[sp.mem]) s.cards[sp.mem].fgMem = (s.cards[sp.mem].fgMem || []).concat(id);
     if (sp.picked >= (sp.n || 1)) finishSearch(s, pid); // n absent = une seule carte : sinon la fenêtre reste ouverte
   }
@@ -15378,6 +15391,7 @@
         }
         if (ab.mana) {
           let u = parseManaEffect(ab.effect);
+          { const imp = manaImprintUnits(s, c, ab.effect); if (imp) u = imp; } // empreinte (« add {C}{C} instead »)
           // Capacité accordée plus forte (Goldspan Dragon : deux mana d'une même couleur) : le joueur prend toujours la meilleure
           if (ab.sacSelf && /^Add one mana of any color\.?$/i.test(ab.effect)) {
             const n = Math.max(1, ...bfCards(s).map((o) => Math.max(0, ...info(s.db, o).statics.filter((st) => st.scope === 'fgSacMana' && fgValid(s, o, st.fg.Affected, { card: c })).map((st) => st.n))));

@@ -14736,5 +14736,56 @@ t('The Immortal Sun : les capacités de loyauté sont bloquées, les autres rest
   return true;
 });
 
+// 800. Ugin's Labyrinth — « Imprint — When this land enters, you may exile a colorless card with mana value 7
+// or greater from your hand » : le filtre Forge Card.Colorless+cmcGE7 tombait en « r13 » (ChangeZone main → exil
+// sans Defined refusé par le lecteur de statiques/chaînes), donc la carte ne s'exilait pas ; et la ligne
+// « Add {C}. If a card is exiled with this land, add {C}{C} instead » ne produisait qu'un seul mana.
+t("Ugin's Labyrinth : empreinte (exil d'une carte incolore ≥ 7 de la main) et mana {C}{C}", () => {
+  const s = H.game(db);
+  const lab = H.add(s, 'A', k("Ugin's Labyrinth"), 'battlefield');
+  const ugin = H.add(s, 'A', k('Ugin, the Spirit Dragon'), 'hand'); // incolore, valeur de mana 8
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  // sans carte exilée avec le terrain : un seul {C}
+  const u0 = MT.Rules.manaUnits(s, s.cards[lab]);
+  if (JSON.stringify(u0) !== JSON.stringify([['C']])) return 'sans empreinte, mana = ' + JSON.stringify(u0);
+  MT.Rules.onMove(s, s.cards[lab], 'hand', 'battlefield'); // le terrain arrive : déclencheur d'empreinte
+  H.resolve(s); // répond « oui » à « you may exile … »
+  if (!s.players.A.search) return 'aucune fenêtre de choix dans la main (déclencheur non reconnu)';
+  H.act(s, 'A', { type: 'searchPick', id: bear }); // carte verte : doit être refusée
+  if (s.players.A.zones.exile.includes(bear)) return 'une carte verte a été exilée (filtre Forge ignoré)';
+  H.act(s, 'A', { type: 'searchPick', id: ugin });
+  if (!s.players.A.zones.exile.includes(ugin)) return 'la carte incolore ≥ 7 n’a pas été exilée';
+  if (s.cards[ugin].exBy !== lab) return 'la carte exilée n’est pas liée au terrain (exBy=' + s.cards[ugin].exBy + ')';
+  const u1 = MT.Rules.manaUnits(s, s.cards[lab]);
+  if (JSON.stringify(u1) !== JSON.stringify([['C'], ['C']])) return 'avec empreinte, mana = ' + JSON.stringify(u1);
+  return true;
+});
+
+// 801. Ugin's Labyrinth : la capacité {T} rend la carte exilée à son propriétaire, et le terrain reperd son bonus
+t("Ugin's Labyrinth : {T} rend la carte exilée et le mana repasse à un {C}", () => {
+  const s = H.game(db);
+  const lab = H.add(s, 'A', k("Ugin's Labyrinth"), 'battlefield');
+  const ugin = H.add(s, 'A', k('Ugin, the Spirit Dragon'), 'hand');
+  MT.Rules.onMove(s, s.cards[lab], 'hand', 'battlefield');
+  H.resolve(s);
+  H.act(s, 'A', { type: 'searchPick', id: ugin });
+  // activation réelle de la capacité de mana : deux {C} dans la réserve
+  H.act(s, 'A', { type: 'activate', id: lab, idx: 0 });
+  H.resolve(s);
+  const pool = s.players.A.pool || {};
+  if ((pool.C || 0) !== 2) return 'réserve {C} = ' + (pool.C || 0) + ' (2 attendus)';
+  s.cards[lab].tapped = false;
+  const acts = MT.Rules.info(s.db, s.cards[lab]).acts;
+  const ri = acts.findIndex((a) => /return the exiled card/i.test(a.effect || ''));
+  if (ri < 0) return 'capacité de retour absente';
+  H.act(s, 'A', { type: 'activate', id: lab, idx: ri });
+  H.resolve(s);
+  if (!s.players.A.zones.hand.includes(ugin)) return 'la carte exilée n’est pas revenue en main';
+  if (s.players.A.zones.exile.includes(ugin)) return 'la carte est restée en exil';
+  const u2 = MT.Rules.manaUnits(s, s.cards[lab]);
+  if (JSON.stringify(u2) !== JSON.stringify([['C']])) return 'après retour, mana = ' + JSON.stringify(u2);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
