@@ -4556,6 +4556,9 @@
   let swipe0 = null; // départ d'un glissement horizontal sur la carte agrandie (changement d'illustration)
   const closeTouchZoom = () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true; zoomEl.classList.remove('touch'); zoomEl.style.scale = ''; zoomBg.hidden = true; zoomBar.hidden = true; zoomFor = null; zoomArmed = false; };
   function openTouchZoom(card, x, y, bar) {
+    // Un lancer au doigt vient d'avoir lieu (iOS simule alors un appui long juste après) : on n'assombrit
+    // même pas l'écran, sinon on voyait un voile noir d'une seconde pour rien.
+    if (Date.now() - dernierActeTactile < 900) return;
     lpAt = Date.now(); lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1; zoomWH = null;
     zoomArmed = false; // désarmé : le relâchement du doigt qui ouvre ne referme pas
     zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !bar;

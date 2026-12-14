@@ -2280,3 +2280,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
    phrase, pas une ligne de deck : elle prend TOUTE la largeur du bloc, y compris quand la liste est
    en deux colonnes sur grand écran. */
 #room #deckList > li.muted { grid-column: 1 / -1; }
+
+/* Écartement identique entre toutes les bulles du bandeau de jeu (ordinateur et iPhone). Les anciennes
+   règles donnaient 4 px ici, 12 px là (marges résiduelles de « Tour N » et du logo) : un seul écart. */
+#topbar .tb-left, #topbar .phases, #topbar .tb-acts, #topbar .tb-acts .tb-g, #topbar .tb-acts .top-icons { gap: 6px; column-gap: 6px; row-gap: 6px; }
+#topbar .turn, #topbar .brand-mini, #topbar .tb-chip.tname { margin-right: 0; margin-left: 0; }
