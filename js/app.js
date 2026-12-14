@@ -3671,7 +3671,8 @@
   const setSide = (off) => { $('#gamebody').classList.toggle('side-off', off); const o = $('#sideOpen'); if (o) o.hidden = !off; };
   $('#sideToggle').onclick = () => setSide(true);
   { const so = $('#sideOpen'); if (so) so.onclick = () => setSide(false); }
-  setSide($('#gamebody').classList.contains('side-off'));
+  // iPhone : le journal démarre fermé (tiroir), la languette sur le bord droit l'ouvre.
+  setSide(document.documentElement.classList.contains('petitecran') ? true : $('#gamebody').classList.contains('side-off'));
   // Main : molette (y compris les molettes latérales) pour défiler, uniquement si les cartes débordent
   (function () {
     const hc = document.getElementById('handCards');
