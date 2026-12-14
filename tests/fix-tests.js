@@ -14320,5 +14320,53 @@ t('Emiel the Blessed : payer {G/W} → 1 marqueur, 2 sur une licorne, rien sans 
   return true;
 });
 
+// Neyith of the Dire Hunt : « At the beginning of combat on your turn, you may pay {2}{R/G}. If you do, double
+// target creature's power until end of turn. That creature must be blocked this combat if able. » — même coût
+// de mana en symboles Forge (accepté par fgWhy) et la clause « doit être bloquée » n'existait pas.
+t('Neyith of the Dire Hunt : payer {2}{R/G} → force doublée et blocage obligatoire', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 70, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Neyith of the Dire Hunt'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'battlefield');
+  const blk = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  const it = s.stack[s.stack.length - 1];
+  if (!it || !it.needT) return 'aucune capacité en attente de cible';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.yes = true; H.resolve(s); H.yes = true;
+  if (MT.Rules.pt(s, s.cards[bear]).p !== 4) return 'force = ' + MT.Rules.pt(s, s.cards[bear]).p + ' (4 attendu)';
+  if (s.cards[bear].mustBeBlockedT !== s.turn.n) return 'drapeau « doit être bloquée » absent';
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: bear, def: 'B' }); H.act(s, 'A', { type: 'confirmAttack' });
+  MT.Rules.enter(s, 'blockers');
+  H.act(s, 'B', { type: 'confirmBlock' });
+  if (!s.lastWarn || !/doit être bloquée/.test(s.lastWarn.msg || '')) return 'blocage nul accepté : ' + JSON.stringify(s.lastWarn);
+  H.act(s, 'B', { type: 'block', id: blk, att: bear }); H.act(s, 'B', { type: 'confirmBlock' });
+  if (s.combat.blockers[blk] !== bear) return 'blocage refusé : ' + JSON.stringify(s.combat.blockers);
+  return true;
+});
+
+// Phoenix Chick : « Whenever you attack with three or more creatures, you may pay {R}{R}. If you do, return this
+// card from your graveyard to the battlefield tapped and attacking with a +1/+1 counter on it. » — la carte
+// déclenche depuis le cimetière (TriggerZones$ Graveyard) mais n'était jamais candidate au déclencheur.
+t('Phoenix Chick : revient du cimetière engagée, attaquante, avec un marqueur', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 71, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const pc = H.add(s, 'A', k('Phoenix Chick'), 'graveyard');
+  const a = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const c3 = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  for (const l of ['Mountain', 'Mountain']) H.add(s, 'A', k(l), 'battlefield');
+  s.combat = { attackers: { [a]: 'B', [b]: 'B', [c3]: 'B' }, blockers: {}, blocked: {}, pw: {}, declared: true };
+  MT.Rules._fg.fire(s, 'F:AttackersDeclared', { pid: 'A', ids: [a, b, c3] });
+  if (!s.stack.length) return 'aucun déclencheur depuis le cimetière';
+  H.yes = true; H.resolve(s); H.yes = true;
+  const c = s.cards[pc];
+  if (!s.players.A.zones.battlefield.includes(pc)) return 'la carte est restée au cimetière';
+  if (!c.tapped) return 'la carte n’arrive pas engagée';
+  if ((c.counters || {})['+1/+1'] !== 1) return 'marqueurs = ' + JSON.stringify(c.counters || {});
+  if (!s.combat.attackers[pc]) return 'la carte n’est pas attaquante : ' + JSON.stringify(s.combat.attackers);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

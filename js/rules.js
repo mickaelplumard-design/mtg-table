@@ -6078,6 +6078,9 @@
             const a1 = dblA ? Math.max(0, pt(s, c).p) : a, d1 = dblD ? Math.max(0, pt(s, c).t) : d;
             // mot-clé caché « HIDDEN This card doesn't untap during your next untap step. » (Mur de givre)
             if (p.KW && /doesn't untap during (?:your|its controller['’]s) next untap step/i.test(String(p.KW))) c.skipUntap = (c.skipUntap || 0) + 1;
+            // « That creature must be blocked this combat if able » (Neyith of the Dire Hunt) : blocage obligatoire
+            // pour le défenseur, lu par confirmBlock (drapeau du tour, comme mustBlockT mais côté attaquant).
+            if (p.KW && /must be blocked (?:this combat )?if able/i.test(String(p.KW))) c.mustBeBlockedT = s.turn ? s.turn.n : 0;
             if (long) { c.lmods = (c.lmods || []).concat({ p: a1, t: d1, kw: Object.keys(kwMap), pid: ctrl, until: pdu, n: s.turn ? s.turn.n : 0 }); continue; }
             if (a1 || d1) c.mods = (c.mods || []).concat({ p: a1, t: d1 }); if (p.KW) { c.kwTemp = c.kwTemp || {}; Object.assign(c.kwTemp, kwMap); }
           }
@@ -6420,6 +6423,13 @@
           for (const c of list) {
             if (to === 'battlefield') {
               St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: p.GainControl === 'True' ? ctrl : c.owner, back: p.Transformed === 'True' && ((s.db[c.key] || {}).faces || []).length > 1 }, true); if (p.Tapped === 'True') c.tapped = true;
+              // Attacking$ True : la carte arrive « engagée et attaquante » (Phoenix Chick revient du cimetière
+              // pendant ton attaque). Le défenseur est celui des attaquantes déjà déclarées du même joueur.
+              if (p.Attacking === 'True' && s.combat) {
+                const tp = (s.combat.attackers && s.combat.attackers[me.id]) || it.ctxTgt || it.ctxPid
+                  || Object.keys(s.combat.attackers || {}).map((x) => s.combat.attackers[x]).find((q) => s.players[q] && q !== ctrl) || null;
+                if (tp && s.players[tp]) { s.combat.attackers = s.combat.attackers || {}; s.combat.attackers[c.id] = tp; }
+              }
               // « return it to the battlefield face down … It's a Forest land » (Yedora)
               if (p.FaceDown === 'True') { c.faceDown = true; const ft = String(p.FaceDownSetType || '');
                 if (/\bForest\b/i.test(ft)) c.fdForest = true;
@@ -11564,6 +11574,16 @@
       if (info(s.db, o).trig.some((t) => t.ev === 'targeted' && t.f && (t.f.allyType || t.f.oppCreature))) cands = cands.concat([o]);
     }
     if (/^F:/.test(ev)) for (const x of [ctx.card, ctx.other]) if (x && x.key && !cands.includes(x)) cands = cands.concat([x]);
+    // « TriggerZones$ Graveyard » (Phoenix Chick : « Whenever you attack with three or more creatures, you may
+    // pay {R}{R}. If you do, return this card from your graveyard to the battlefield… ») : la carte déclenche
+    // depuis le cimetière, elle doit donc figurer parmi les candidates (sinon le déclencheur ne part jamais).
+    for (const q of Object.keys(s.players || {})) {
+      const pz = s.players[q] && s.players[q].zones; if (!pz) continue;
+      for (const id of pz.graveyard || []) {
+        const o = s.cards[id]; if (!o || !o.key || cands.includes(o)) continue;
+        if (info(s.db, o).trig.some((t) => t.fg && /(?:^|,)\s*Graveyard\s*(?:,|$)/.test(String(t.fg.TriggerZones || '')))) cands = cands.concat([o]);
+      }
+    }
     // Éminence : les capacités « …in the command zone or on the battlefield… » marchent aussi depuis la zone de commandement.
     if (!SELF[ev]) for (const pid of s.order) for (const id of s.players[pid].zones.command || []) {
       const c = s.cards[id]; if (c && c.key && info(s.db, c).trig.some((t) => t.ev === ev && /command zone/i.test(t.text))) cands = cands.concat([c]);
@@ -15410,6 +15430,13 @@
           if (mb && !blockedBy(s, id).includes(mb.id) && myDefs.indexOf(cb.attackers[mb.id]) >= 0 && canBlockAtt(s, b, mb)) { warn(s, pid, '§0 doit bloquer §1 si possible.', [b.key, mb.key]); return true; }
           { const lure = Object.keys(cb.attackers).map((x) => s.cards[x]).filter((a) => a && myDefs.indexOf(cb.attackers[a.id]) >= 0 && /All creatures able to block CARDNAME do so/i.test(info(s.db, a).text) && canBlockAtt(s, b, a));
             if (lure.length && canBlockAny(s, b, b.ctrl) && !lure.some((a) => blockedBy(s, id).includes(a.id))) { warn(s, pid, '§0 doit bloquer §1 (toutes les créatures capables de la bloquer le font).', [b.key, lure[0].key]); return true; } }
+          // « That creature must be blocked this combat if able » (Neyith of the Dire Hunt) : 509.1c, le défenseur
+          // doit bloquer si un de ses bloqueurs disponibles le peut. Échappatoire après trois refus (joueur automatique).
+          { const mustB = Object.keys(cb.attackers).map((x) => s.cards[x]).filter((a) => a && s.turn && a.mustBeBlockedT === s.turn.n && myDefs.indexOf(cb.attackers[a.id]) >= 0 && canBlockAtt(s, b, a));
+            if (mustB.length && canBlockAny(s, b, b.ctrl) && !mustB.some((a) => blockedBy(s, id).includes(a.id))) {
+              cb.mustBf = (cb.mustBf || 0) + 1;
+              if (cb.mustBf > 3) { cb.blockers[id] = mustB[0].id; cb.mustBf = 0; L(s, pid, `§0 doit bloquer : le blocage est appliqué d'office sur §1.`, [b.key, mustB[0].key], 'combat'); continue; }
+              warn(s, pid, '§0 doit bloquer §1 (cette créature doit être bloquée si possible).', [b.key, mustB[0].key]); return true; } }
           if (!cb.blockers[id] && (fgStat(s, 'MustBlock', { card: b }) || (s.turn && b.mustBlockT === s.turn.n)) && canBlockAny(s, b, b.ctrl)) {
             // « bloque à chaque combat si possible » : blocage obligatoire. Après trois refus (cas d'un
             // joueur automatique qui n'assignera jamais ce bloqueur), le moteur l'applique lui-même.
