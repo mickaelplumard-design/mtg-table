@@ -3289,6 +3289,19 @@
     if (!sets.length) { L(s, it.ctrl, `Aucun mode payable pour §0.`, [it.key], 'warn'); return; }
     it.modePend = true; it.needT = false;
     addPick(s, it.ctrl, `${St().cardName(s, { key: it.key })} : choisis ${MODE_FR[ms.how] || ms.howFr}`, sets.map((x) => x.join(',')), { op: 'castMode', sid: it.sid, costs: sets.map((x) => modeCost(ms, x)) }, it.key, null, modeLabels(s, it, ms, sets)); }
+  // Choix des modes proposé AVANT le paiement (même menu que le kicker / les aventures).
+  // Chaque entrée donne le coût supplémentaire du mode et dit si le coût total (base + mode) est payable.
+  function castModeChoices(s, pid, id, opts) {
+    const c = s.cards[id]; const i = c && info(s.db, c); if (!i) return null;
+    const ms = modeSpec(i.text); if (!ms) return null;
+    const it = { key: c.key, text: i.text };
+    const choices = ms.sets.map((x) => {
+      const cost = modeCost(ms, x);
+      const chk = castCheck(s, pid, id, Object.assign({}, opts, { modeSel: x }));
+      return { idx: x, val: x.join(','), cost, label: modeLabels(s, it, ms, [x])[0], ok: !!chk.ok, why: chk.ok ? '' : (chk.why || '') };
+    });
+    return { how: ms.how, howFr: MODE_FR[ms.how] || ms.howFr || 'un mode', choices };
+  }
   // Cibles à choisir au lancement (les cartes ciblées dans un cimetière se choisissent à la résolution).
   // Cible légale ? « target creature », « target artifact or enchantment », « target nonland permanent », « any target »…
   // Retourne false seulement si AUCUN « target … » du texte n'accepte cette cible (dans le doute : légale).
@@ -3995,6 +4008,11 @@
     for (const m of i.rmods) if (m.k === 'selfReduce') { const k = countEach(s, pid, m.what, c); if (k) { adj -= m.n * k; adjTxt.push('−' + m.n * k); } }
     for (const m of i.rmods) if (m.k === 'fgSelfReduce' && (!m.fp || fgCond(s, Object.assign({}, c, { ctrl: pid }), m.sc, m.fp, { ctrl: pid }, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] }))) { const k = Math.max(0, fgAmount(s, { ctrl: pid }, m.sc, m.amt, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] })); if (k) { adj -= k; adjTxt.push('−' + k); } }
     let cost = way && way.cost && !opts.aftermath ? way.cost : (opts.force && flashback && fb ? fb.cost : spellCost(s, c));
+    { // Sort à modes (Tiered, Spree, « Choisissez un mode ») : le coût du mode choisi s'ajoute au coût de base
+      const msC = opts.modeSel && modeSpec(i.text);
+      if (msC) { const ix = (Array.isArray(opts.modeSel) ? opts.modeSel : String(opts.modeSel).split(',')).map(Number).filter((k) => msC.bullets[k] != null);
+        if (ix.length) cost = String(cost || '') + modeCost(msC, ix); }
+    }
     // Kadena : le premier sort de créature face cachée du tour coûte {N} de moins
     if (way && way.hAlt && way.hAlt.morph && !(s.players[pid].fdCast === (s.turn && s.turn.n))) {
       let redFD = 0;
@@ -4133,6 +4151,10 @@
     if (chk.half != null) c.half = chk.half;
     const loc = St().locate(s, id);
     const i = info(s.db, c);
+    // Modes choisis dès le menu de lancement (opts.modeSel) : le coût a déjà été inclus dans castCheck
+    const msM = opts.modeSel && modeSpec(i.text);
+    const modeIdx = msM ? (Array.isArray(opts.modeSel) ? opts.modeSel : String(opts.modeSel).split(',')).map(Number).filter((k) => msM.bullets[k] != null) : [];
+    const modeTxt = modeIdx.length ? modeIdx.map((k) => msM.bullets[k]).join('\n') : '';
     // Fouille : le paiement attend le choix des cartes exilées (op delve)
     // instantané du paiement : « Annuler » depuis la pile doit rendre le mana (comme au ciblage)
     const paySnapS = { pool: Object.assign({}, (s.players[pid] || {}).pool || {}), life: (s.players[pid] || {}).life,
@@ -4174,11 +4196,12 @@
         d.ids.map((x, j) => ({ v: x, key: s.cards[x].key, label: St().cardName(s, s.cards[x]), sel: j < d.max })), Object.assign({ op: 'delve', key: c.key }, d), c.key); }
     const aura = /\bAura\b/.test(i.type);
     const perm = /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(i.type) && !/\b(Instant|Sorcery)\b/.test(i.type);
-    const nT = perm && !aura ? 0 : aura ? 1 : (/any number of (?:other )?target/i.test(i.text) ? Math.max(2, (s.stack || []).length + 1) : countTargets(i.text)); // « exile any number of target spells » : autant que de sorts sur la pile
+    const modeText = modeTxt || i.text;
+    const nT = perm && !aura ? 0 : aura ? 1 : (/any number of (?:other )?target/i.test(modeText) ? Math.max(2, (s.stack || []).length + 1) : countTargets(modeText)); // « exile any number of target spells » : autant que de sorts sur la pile
     const kicked = !!(opts.kick && kickerCost(s, c));
     c.kicked = kicked; c.kickN = kicked ? (typeof opts.kick === 'number' ? opts.kick : 1) : 0; // gardé sur le permanent (« When ~ enters, if it was kicked, … »)
     { const nmc = (s.db[c.key] || {}).name; if (nmc) { s.castNames = s.castNames || {}; s.castNames[nmc] = (s.castNames[nmc] || 0) + 1; } } // « you've cast another spell named … this game » (Approach of the Second Sun)
-    const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked });
+    const item = pushItem(s, { kind: 'spell', cardId: id, key: c.key, ctrl: pid, text: i.text, x: opts.x, needT: nT > 0, nT, from: loc.zone, flashback: !!chk.flashback, adventure: !!chk.adventure, kicked, modeSel: modeIdx.length ? modeIdx : undefined, tText: modeTxt || undefined });
     if (item && opts.copy) item.fgCopy = true; // copie lancée par un effet (Arcane Bombardment) : pas un sort LANCÉ (707.10)
     if (item && treSpent) item.treSpent = true;
     if (item) item.paySnap = paySnapS;
@@ -4271,6 +4294,7 @@
       else L(s, pid, `✋ À faire à la main pour §0 : « ${ac.txt} » (${why}).`, [c.key], 'manual');
     }
     L(s, pid, `${pn(s, pid)} lance §0${chk.via ? ' ' + chk.via : ''}${opts.x ? ' (X = ' + opts.x + ')' : ''}${kicked ? ' avec kicker' : ''}${chk.tax ? ' (taxe +' + chk.tax + ')' : ''}${chk.adj ? ' (coût ' + (chk.adj > 0 ? '+' : '') + chk.adj + ')' : ''}${opts.free || chk.freeBy ? ' sans payer son coût' : ''}${paid && paid.length ? ' — engage : ' + paid.join(', ') : ''}.`, [c.key], 'cast');
+    if (modeIdx.length) L(s, pid, `${pn(s, pid)} choisit : « ${(modeLabels(s, { key: c.key, text: i.text }, msM, [modeIdx])[0] || modeIdx.join(', '))} » (§0).`, [c.key]);
     if (opts.force && !opts.byEffect) L(s, pid, `(lancé hors des règles normales : effet de carte)`, [], 'warn');
     if (chk.forced) L(s, pid, `✋ Lancé hors des règles (Maj) : ${chk.forced} Paie le coût toi-même si besoin.`, [], 'warn');
     // Prouesse
@@ -17076,7 +17100,7 @@
       }
       return out;
     },
-    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, madnessInfo, madnessAsk, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, grantedMana, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, optCosts, cantExile, altPlays,    tgtCands, manaUnits, grantedMana,
+    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, madnessInfo, madnessAsk, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, grantedMana, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, castModeChoices, modeSpec, modeCost, optCosts, cantExile, altPlays,    tgtCands, manaUnits, grantedMana,
     coverage, // bilan d'automatisation d'une carte (utilisé par le rapport d'import)
     _fgWhy: (db, key) => { const i = info(db, { key }); const sc = fgScript(db[key], i.name); return sc ? { trig: sc.trig.map((p) => ({ ex: p.Execute, why: p.Execute ? fgWhy(sc, p.Execute) : null })), svar: Object.keys(sc.svar || {}) } : 'pas de script'; },
     setCards,
