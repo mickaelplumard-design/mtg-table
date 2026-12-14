@@ -16318,5 +16318,47 @@ t('Aettir and Priwen : la créature équipée est X/X où X est le total de PV',
   return true;
 });
 
+// 863. Arid Archway : « When this land enters, return a land you control to its owner's hand. If another
+//      Desert was returned this way, surveil 1. » — ChangeZone sans Defined (choix du terrain, RememberLKI)
+//      et condition RememberedLKI pour le surveil.
+t('Arid Archway : renvoie un terrain, et ne surveille 1 que si c’est un autre Desert', () => {
+  const FA = 'Name:Arid Archway\nTypes:Land — Desert\nR:Event$ Moved | ValidCard$ Card.Self | Destination$ Battlefield | ReplacementResult$ Updated | ReplaceWith$ ETBTapped | Description$ CARDNAME enters tapped.\nSVar:ETBTapped:DB$ Tap | Defined$ Self | ETB$ True\nA:AB$ Mana | Cost$ T | Produced$ C | Amount$ 2 | SpellDescription$ Add {C}{C}.\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigReturn | TriggerDescription$ When CARDNAME enters, return a land you control to its owner\'s hand. If another Desert was returned this way, surveil 1.\nSVar:TrigReturn:DB$ ChangeZone | Origin$ Battlefield | Destination$ Hand | Hidden$ True | Mandatory$ True | ChangeType$ Land.YouCtrl | RememberLKI$ True | AILogic$ NeverBounceItself | SubAbility$ DBSurveil\nSVar:DBSurveil:DB$ Surveil | Amount$ 1 | ConditionDefined$ RememberedLKI | ConditionPresent$ Desert.Other | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:NeedsToPlay:Land.YouCtrl';
+  const db2 = Object.assign({}, db, {
+    tarid: { key: 'tarid', name: 'Arid Archway', type: 'Land — Desert', cmc: 0,
+      text: "This land enters tapped.\nWhen this land enters, return a land you control to its owner's hand. If another Desert was returned this way, surveil 1.\n{T}: Add {C}{C}.",
+      forge: FA },
+    tdesert2: { key: 'tdesert2', name: 'Désert de test', type: 'Land — Desert', text: '{T}: Add {C}.', cmc: 0 },
+  });
+  // Cas positif : on renvoie un AUTRE Desert → le terrain quitte le champ, et le joueur surveille 1.
+  let s = H.game(db2);
+  const arch = H.add(s, 'A', 'tarid', 'battlefield');
+  const des = H.add(s, 'A', 'tdesert2', 'battlefield');
+  H.add(s, 'A', k('Island'), 'library'); H.add(s, 'A', k('Island'), 'library');
+  const mv = H.multiValues; H.multiValues = [des];
+  try {
+    MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[arch], pid: 'A', from: 'hand', to: 'battlefield' });
+    H.resolve(s, 40);
+  } finally { H.multiValues = mv; }
+  if (H.zone(s, des) !== 'hand') return 'le Desert choisi est en ' + H.zone(s, des) + ' (main attendue)';
+  if (H.zone(s, arch) !== 'battlefield') return 'Arid Archway a quitté le champ de bataille';
+  if (!(s.players.A.peek || []).length) return 'aucun surveil alors qu’un autre Desert a été renvoyé';
+  // Cas négatif : on renvoie un terrain non-Desert → pas de surveil.
+  s = H.game(db2);
+  const arch2 = H.add(s, 'A', 'tarid', 'battlefield');
+  const isl = H.add(s, 'A', k('Island'), 'battlefield');
+  H.add(s, 'A', k('Island'), 'library'); H.add(s, 'A', k('Island'), 'library');
+  s.players.A.peek = [];
+  const mv2 = H.multiValues; H.multiValues = [isl];
+  try {
+    MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[arch2], pid: 'A', from: 'hand', to: 'battlefield' });
+    H.resolve(s, 40);
+  } finally { H.multiValues = mv2; }
+  if (H.zone(s, isl) !== 'hand') return 'l’Ile non-Desert n’est pas revenue en main : ' + H.zone(s, isl);
+  if ((s.players.A.peek || []).length) return 'surveil déclenché pour un terrain qui n’est pas un Desert';
+  const cov = MT.Rules.coverage(db2, 'tarid');
+  if ([].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []).some((x) => /Desert was returned|return a land you control/i.test(String(x)))) return 'ligne encore signalée comme non gérée';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -5134,7 +5134,7 @@
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen', 'RememberLKI'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
-    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'StaticEffect', 'Imprint'],
+    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'StaticEffect', 'Imprint'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted'],
@@ -6852,6 +6852,28 @@
           const attTo = !p.AttachedTo ? null : p.AttachedTo === 'Self' ? me.id : /(EnchantedBy|EquippedBy)$/.test(p.AttachedTo) ? (cardOf(me.id) || me).attachedTo : ((defd(p.AttachedTo)[0] || {}).card || {}).id; // « … attached to enchanted creature / to CARDNAME »
           if (api === 'ChangeZone' && p.Defined === 'Parent') { const c = cardOf(me.id); if (!c) break; const l = St().locate(s, c.id); if (l) s.players[l.pid].zones[l.zone].splice(l.i, 1);
             s.players[c.owner].zones.library.push(c.id); if (p.Shuffle === 'True') St().shuffleLib(s, c.owner); L(s, ctrl, `§0 est ${p.Shuffle === 'True' ? 'mélangé(e) dans' : 'mis(e) au-dessous de'} la bibliothèque de son propriétaire.`, [c.key]); break; }
+          // « Return a land you control to its owner's hand » (Arid Archway, terrains karoo) : ChangeZone depuis
+          // le champ de bataille avec un filtre ChangeType et SANS Defined ni ValidTgts — le joueur choisit le
+          // permanent à renvoyer ; RememberLKI le retient pour la condition du nœud suivant.
+          if (api === 'ChangeZone' && from === 'battlefield' && to && !p.Defined && !p.ValidTgts && p.ChangeType) {
+            const ids = bfCards(s).filter((o) => o.ctrl === ctrl && fgValid(s, me, fgNoRem(p.ChangeType), { card: o }));
+            if (!ids.length) { L(s, ctrl, `Aucun permanent « ${p.ChangeTypeDesc || p.ChangeType} » à renvoyer (§0).`, [me.key], 'sys'); break; }
+            const remId = (p.RememberLKI === 'True' || p.RememberChanged === 'True') ? (cardOf(me.id) || me).id : null;
+            const done = (v) => {
+              const c = s.cards[v]; if (!c || zoneOf(s, v) !== 'battlefield') return;
+              const srcCard = cardOf(me.id) || me;
+              St().moveCard(s, ctrl, v, { zone: to === 'hand' ? 'hand' : to }, true);
+              if (remId) srcCard.fgMem = (srcCard.fgMem || []).concat(v);
+              L(s, ctrl, `§0 retourne dans la main de ${pn(s, c.owner || ctrl)}.`, [c.key]);
+              const sub = p.SubAbility || null;
+              if (sub && sc && sc.svar && sc.svar[sub]) { const fe = fgEntry(s, it); if (fe) forgeRun(s, it, fe.sc, sub, { me: srcCard, src: srcCard, lki: ctx.lki, ti: ctx.ti }); }
+            };
+            if (ids.length === 1) { done(ids[0].id); break; }
+            addMulti(s, ctrl, `${St().cardName(s, me)} : choisis le permanent à renvoyer dans la main de son propriétaire.`,
+              ids.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: false })),
+              { op: 'fgRemPick', n: 1, to: 'hand', ctrl, zones: ['battlefield'], mem: remId, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, me.key);
+            break;
+          }
           if (api === 'ChangeZone' && from === 'battlefield' && !p.Defined && !p.ValidTgts) p = Object.assign({}, p, { Defined: 'Self' }); // « Exile this Saga, then return it transformed »
           if (api === 'ChangeZone' && from === 'graveyard' && /IsRemembered/.test(p.ChangeType || '')) { // « Return a creature card put into a graveyard this way » (Danse Macabre) : choix parmi les cartes retenues
             const n = p.ChangeNum ? amt('ChangeNum') : 1; const spec = fgNoRem(p.ChangeType);
