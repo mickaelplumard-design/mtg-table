@@ -10630,6 +10630,10 @@
       }],
       [/^(?:you )?mills? NW cards?$/, (m) => { mill(s, ctrl, N(m[1], it)); }],
       [/^each opponent mills NW cards?$/, (m) => { for (const q of opps) mill(s, q, N(m[1], it)); }],
+      // « each opponent mills half their library, rounded up » (Cacophonie exaspérante, kickée)
+      [/^each opponent mills half (?:their|his or her) librar(?:y|ies),? rounded up$/, () => {
+        for (const q of opps) { const n = Math.ceil(((s.players[q].zones.library || []).length) / 2); if (n) mill(s, q, n); }
+      }],
       [/^defending player mills half their library, rounded up$/, () => {
         const q = it.ctxPid; if (!q || !s.players[q]) return false;
         const n = Math.ceil(((s.players[q].zones.library || []).length) / 2);
@@ -11040,6 +11044,9 @@
         const kicked = !!(it.kicked || it.optPaid || (src && src.kicked));
         const KRE = /^if (?:(?:this spell|CARDNAME|it|~) was kicked(?: with its [^,]+ kicker)?|this spell's additional cost was paid), (?:instead )?(.+)$/i;
         if (kSkip && sent0 === kSkip) { kSkip = null; continue; }
+        // « Each opponent mills eight cards. If this spell was kicked, instead … » : la seconde phrase REMPLACE
+        // la première (elle ne s'y ajoute pas). Le cas « … damage instead. » est traité juste après.
+        if (!it.dry && kicked && nx && KRE.test(nx) && /\binstead\b/i.test(nx) && !/ instead\.?$/i.test(nx)) continue;
         if (!it.dry && nx && KRE.test(nx) && / instead\.?$/i.test(nx) && kicked) {
           // « It deals 4 damage instead » : même phrase, nouveau montant (Burst Lightning)
           const rep = nx.match(KRE)[1].replace(/ instead\.?$/i, '');
