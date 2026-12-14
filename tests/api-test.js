@@ -208,6 +208,36 @@ test('oublier une sauvegarde la retire du serveur', async () => {
   assert.equal((await fetch(U + '/api/saves/OUBLI', { headers: { cookie: moi } })).status, 404);
 });
 
+test('seul l’hôte (ou un admin) peut supprimer une sauvegarde', async () => {
+  const hote = await ident('Micka');
+  const autre = await ident('Thony');
+  const admin = await ident('Micka (admin)');
+  const state = { phase: 'game', turn: { n: 1, pid: 'p1' }, order: ['p1', 'p2'], hostPid: 'p1',
+    players: { p1: { name: 'Micka' }, p2: { name: 'Thony' } }, cards: {} };
+  await fetch(U + '/api/saves', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: hote }, body: JSON.stringify({ code: 'HOTE', state }) });
+  // Un joueur qui n'est pas l'hôte ne peut pas supprimer la partie
+  const refus = await fetch(U + '/api/saves/HOTE', { method: 'DELETE', headers: { cookie: autre } });
+  assert.equal(refus.status, 403);
+  const listeAutre = await (await fetch(U + '/api/saves', { headers: { cookie: autre } })).json();
+  assert.equal(listeAutre.saves.find((s) => s.code === 'HOTE').hote, false);
+  const listeHote = await (await fetch(U + '/api/saves', { headers: { cookie: hote } })).json();
+  assert.equal(listeHote.saves.find((s) => s.code === 'HOTE').hote, true);
+  // Un admin « (admin) » peut supprimer n'importe quelle partie
+  const ok = await fetch(U + '/api/saves/HOTE', { method: 'DELETE', headers: { cookie: admin } });
+  assert.equal(ok.status, 200);
+  assert.equal((await fetch(U + '/api/saves/HOTE', { headers: { cookie: hote } })).status, 404);
+});
+
+test('« Micka (admin) » et « Micka » partagent les mêmes illustrations', async () => {
+  const normal = await ident('Micka');
+  const admin = await ident('Micka (admin)');
+  const img = 'https://cards.scryfall.io/normal/front/f/5/f50953dd-ff7d-4428-bfdc-17bf19962934.jpg';
+  const r = await fetch(U + '/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: admin }, body: JSON.stringify({ key: 'n:test-partage', img }) });
+  assert.equal(r.status, 200);
+  const j = await (await fetch(U + '/api/arts', { headers: { cookie: normal } })).json();
+  assert.equal(j.arts['n:test-partage'] && j.arts['n:test-partage'].img, img);
+});
+
 // ---------- Cookie de connexion : pseudo et couleur retenus par le serveur ----------
 
 test('sans cookie, le serveur ne connaît personne', async () => {

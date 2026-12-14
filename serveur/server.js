@@ -299,6 +299,21 @@ function concerne(r, qui) {
   try { ps = JSON.parse(r.players || '[]'); } catch (e) { ps = []; }
   return !!qui.nom && ps.some((p) => String(p).trim().toLowerCase() === qui.nom);
 }
+// « Micka (admin) » et « Micka » sont la meme personne publique : la mention (admin) donne
+// seulement les droits d'edition, elle ne doit pas separer les donnees personnelles (illustrations,
+// suppression). Même convention que pubN() cote client.
+function nomPublic(n) {
+  const s = String(n || '').trim();
+  return (s.replace(/\s*\(admin\)\s*$/i, '').trim() || s).toLowerCase();
+}
+// L'hote d'une sauvegarde : celui qui l'a poussee (uid du cookie), le pseudo hote (même sans
+// cookie, autre appareil), ou un admin « (admin) ». Sert a autoriser la suppression.
+function estHoteSave(r, qui) {
+  if (!r || !qui) return false;
+  if (/\(admin\)/i.test(String(qui.nom || ''))) return true;
+  if (r.uid && qui.uid && r.uid === qui.uid) return true;
+  return !!nomPublic(qui.nom) && nomPublic(qui.nom) === nomPublic(r.host);
+}
 
 // Base des cartes (fichier a part, construit par tools/scryfall-base.js) : lecture seule ici
 let baseDb = null;
@@ -458,17 +473,20 @@ const traiter = async (req, res) => {
     // (avant, elle n'apparaissait que pour le pseudo qui l'avait ouverte). Les actions, elles,
     // restent reservees a ses joueurs (POST / DELETE).
     const rows = listSaves.all(Date.now() - jours * 864e5);
+    const qui = quiParle(req);
     // La liste ne transporte pas les etats : elle sert a afficher « reprendre cette partie »
     const plDe = (v) => { try { const x = JSON.parse(v || 'null'); return Array.isArray(x) ? x : null; } catch (e) { return null; } };
-    return envoyer(res, 200, { ok: true, saves: rows.map((r) => ({ code: r.code, host: r.host, players: JSON.parse(r.players || '[]'), phase: r.phase, turn: r.turn, pl: plDe(r.pl), t: r.updated_at })) });
+    return envoyer(res, 200, { ok: true, saves: rows.map((r) => ({ code: r.code, host: r.host, players: JSON.parse(r.players || '[]'), phase: r.phase, turn: r.turn, pl: plDe(r.pl), t: r.updated_at, hote: estHoteSave(r, qui) })) });
   }
 
   if (req.method === 'DELETE' && url.pathname.startsWith('/api/saves/')) {
     const code = codeSur(url.pathname.slice('/api/saves/'.length));
     if (!CODE_OK.test(code)) return envoyer(res, 400, { ok: false, err: 'code de salle invalide' });
-    // Effacer une partie sauvegardee ne détruit que cette copie (l'etat reste dans les navigateurs)
-    // et le code de la salle est de toute facon public : on n'exige pas d'identite, sinon une salle
-    // ouverte avec un ancien pseudo devient impossible a supprimer (cas ONGLE).
+    const avant = getSave.get(code);
+    if (!avant) return envoyer(res, 200, { ok: true });
+    // Supprimer une partie sauvegardee est reserve a son hote (ou a un admin « (admin) »).
+    // Le code de la salle est public, mais effacer la sauvegarde de quelqu'un d'autre ne l'est pas.
+    if (!estHoteSave(avant, quiParle(req))) return envoyer(res, 403, { ok: false, err: 'seul l\'hôte peut supprimer cette partie' });
     delSave.run(code);
     diffuserSaves();
     return envoyer(res, 200, { ok: true });
@@ -548,17 +566,18 @@ if (req.method === 'GET' && url.pathname === '/api/forge') {
   // Personne d'autre ne peut les lire ni les modifier : le pseudo vient uniquement du cookie.
   if (req.method === 'GET' && url.pathname === '/api/arts') {
     const qp = quiParle(req);
-    if (!qp.uid || !qp.nom) return envoyer(res, 200, { ok: true, arts: {}, anonyme: true });
+    const owner = nomPublic(qp.nom);
+    if (!qp.uid || !owner) return envoyer(res, 200, { ok: true, arts: {}, anonyme: true });
     const arts = {};
-    for (const r of listArts.all(qp.nom)) arts[r.key] = { img: r.img, imgBack: r.img_back || null, at: r.at };
+    for (const r of listArts.all(owner)) arts[r.key] = { img: r.img, imgBack: r.img_back || null, at: r.at };
     return envoyer(res, 200, { ok: true, arts });
   }
 
   if (req.method === 'POST' && url.pathname === '/api/arts') {
     let b; try { b = JSON.parse(await corps(req, 8 * 1024)); } catch (e) { return refus(res, e); }
     const qp = quiParle(req);
-    if (!qp.uid || !qp.nom) return envoyer(res, 401, { ok: false, err: 'identité requise' });
-    const owner = qp.nom;
+    const owner = nomPublic(qp.nom);
+    if (!qp.uid || !owner) return envoyer(res, 401, { ok: false, err: 'identité requise' });
     // Envoi groupé : un joueur qui avait déjà choisi des illustrations les enregistre d'un coup
     if (Array.isArray(b && b.arts)) {
       let mis = 0;

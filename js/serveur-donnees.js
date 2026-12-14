@@ -41,12 +41,25 @@
     return delai;
   }
 
-  function oublier(code) {
-    if (absent || !code) return;
-    etats.delete(code);
-    liste = liste.filter((x) => x.code !== code);
-    clearTimeout(minuterie); // un envoi déjà programmé recreerait la sauvegarde qu'on supprime
-    appeler('/saves/' + encodeURIComponent(code), { method: 'DELETE' });
+  async function oublier(code) {
+    if (!code) return false;
+    const cle = String(code).toUpperCase();
+    const oublierLocal = () => {
+      etats.delete(code); etats.delete(cle);
+      liste = liste.filter((x) => String(x.code || '').toUpperCase() !== cle);
+      clearTimeout(minuterie); // un envoi déjà programmé recreerait la sauvegarde qu'on supprime
+    };
+    if (absent) { oublierLocal(); return true; } // API absente (GitHub Pages, hors ligne) : stockage local
+    try {
+      const r = await fetch('/api/saves/' + encodeURIComponent(code), { method: 'DELETE', cache: 'no-store' });
+      if (r.status === 403) return false; // seul l'hôte (ou un admin) peut supprimer
+      if (r.ok || r.status === 404) { oublierLocal(); return true; }
+      if (r.status >= 500) { absent = true; oublierLocal(); return true; }
+      return false;
+    } catch (e) {
+      // Serveur injoignable : on garde le comportement local historique (l'annonce de fermeture partira aussi)
+      oublierLocal(); return true;
+    }
   }
 
   // Liste des parties en cours + états des plus récentes, pour que « Reprendre » marche

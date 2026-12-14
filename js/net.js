@@ -465,7 +465,22 @@
   }
   function writeSave(code, entry) { const all = readSaves(); all[code] = entry; writeSaves(all); }
   // Partie supprimée : on l'annonce fermée, sinon elle resterait affichée dans « Parties en cours » quelques minutes
-  function forgetSave(code) { const all = readSaves(); delete all[code]; writeSaves(all); announce({ code, closed: true }); if (MT.Srv) MT.Srv.oublier(code); }
+  function forgetSave(code) {
+    const cle = String(code || '').toUpperCase();
+    const effacer = () => {
+      const all = readSaves(); delete all[code]; delete all[cle]; writeSaves(all);
+      announce({ code: cle, closed: true });
+    };
+    if (MT.Srv && MT.Srv.oublier) {
+      return Promise.resolve(MT.Srv.oublier(code)).then((ok) => {
+        if (ok === false) return false; // refus du serveur (pas l'hôte) : on ne touche à rien
+        effacer();
+        return true;
+      }).catch(() => { effacer(); return true; });
+    }
+    effacer();
+    return Promise.resolve(true);
+  }
   // Oublier les salles notées « supprimées depuis un autre appareil » (bouton « Tout réafficher »)
   function oublierFermees() { try { localStorage.removeItem(CLOSED_KEY); } catch (e) { /* stockage refusé */ } }
   function savedGames() {
