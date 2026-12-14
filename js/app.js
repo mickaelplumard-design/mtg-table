@@ -1314,6 +1314,7 @@
     return `<span class="solo-seat">🧠 <button class="small ${MIND_AS ? 'primary' : 'ghost'}" data-mind="1">${esc(V.players[m.q].name)}</button><button class="small ${MIND_AS ? 'ghost' : 'primary'}" data-mind="0">${esc(V.players[m.by].name)}</button></span>`; }
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-mind]'); if (!b || !V || !V.mind) return; MIND_AS = b.dataset.mind === '1' ? V.mind.q : null; onState(V, DB); });
 
+  let etatN = 0; // compteur d'images reçues (voir finishTurn)
   function onState(view, db) {
     if (!view) return;
     // Invité qui rejoint une salle dont l'hôte n'a pas encore posé mon siège : on attend l'état
@@ -1322,7 +1323,7 @@
       status('Connexion à la salle…', 'warn');
       return;
     }
-    V = view; DB = db;
+    V = view; DB = db; etatN++;
     // Le moteur lit les fiches de cartes dans l'état (V.db) : on y garantit la base complète
     // (type, texte, coût). Sans ça, V.db ne contient que des fiches allégées : les types sont
     // vides, donc aucun sort ciblé ne trouve de cible légale.
@@ -2880,7 +2881,7 @@
     // Blessures de commandant : une pastille par commandant adverse qui en a infligé (21 d'un même commandant = défaite)
     const cmd = V.cmdMode ? cmdersOf(others).filter((c) => (p.cmdBy || {})[c.id] > 0).map((c) => {
       const n = p.cmdBy[c.id], o = V.players[c.owner];
-      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ <span class="cmdpt"><b>${n}</b>/21</span></span>`;
+      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic droit sur le bandeau pour modifier">⚔ <span class="cmdpt"><b>${n}</b>/21</span></span>`;
     }).join('') : '';
     const spec = net && net.spectator;
     const handInfo = `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
@@ -2963,7 +2964,7 @@
     // Blessures de commandant : une pastille par commandant adverse qui en a infligé (21 d'un même commandant = défaite)
     const cmd = V.cmdMode ? cmdersOf(others).filter((c) => (p.cmdBy || {})[c.id] > 0).map((c) => {
       const n = p.cmdBy[c.id], o = V.players[c.owner];
-      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic : +1, clic droit : −1">⚔ <span class="cmdpt"><b>${n}</b>/21</span></span>`;
+      return `<span class="chip cmdd ${n >= 15 ? 'hot' : ''} cref" data-cmdc="${c.id}" data-pid="${pid}" data-key="${esc(c.key)}" style="--oc:${o.color}" title="Blessures du commandant ${esc(cname(c.key))} (${esc(o.name)}) : ${n}/21 — à 21, ${esc(p.name)} perd la partie. Clic droit sur le bandeau pour modifier">⚔ <span class="cmdpt"><b>${n}</b>/21</span></span>`;
     }).join('') : '';
     const spec = net && net.spectator; // le spectateur voit toutes les mains
     const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
@@ -3001,7 +3002,6 @@
       <span class="tb-left">
       <a class="brand-mini" href="./" data-top="home" title="Retour à l’accueil (la partie reste enregistrée : « Reprendre »)"><img src="favicon.svg" alt="" width="26" height="26">Magic <span>entre amis</span></a><span id="gameVer" class="tb-chip" title="Version du site chargée par ton navigateur">${VER_TXT}</span>
       <span class="turn tb-chip" title="Numéro du tour">Tour ${t ? t.n : '-'}</span>
-      <span class="tname tb-chip" style="color:${t ? esc(V.players[t.pid].color || '') : ''}" title="C’est à ${t ? esc(V.players[t.pid].name) : ''} de jouer">${t ? esc(V.players[t.pid].name) : ''}</span>
       </span>
       ${phaseBarHTML()}
       <span class="tb-acts"><span class="tb-g">${phaseCtlHTML()}
@@ -3845,20 +3845,23 @@
     if (finTurnOn || !V || V.phase !== 'game' || !V.turn) return;
     const who = V.turn.pid, num = V.turn.n;
     finTurnOn = true;
-    toast('Fin du tour : je m’arrête au premier effet à résoudre.');
-    let last = '', stall = 0;
+    let stall = 0;
     try {
-      for (let i = 0; i < 800; i++) {
+      for (let i = 0; i < 200; i++) {
         const t = V.turn;
         if (!t || V.winner || t.pid !== who || t.n !== num) break;      // tour terminé
         if (myChoice() || targeting || attackMode() || blockMode()) break; // un effet attend une décision
         const pr = V.prio;
+        if (!pr) break;
         const loc = (net && net.localPids) ? net.localPids() : [];
-        const sig = t.step + '|' + (pr ? pr.pid : '-');
-        if (sig === last) stall++; else { stall = 0; last = sig; }
-        if (stall > 12) break; // rien ne bouge : on rend la main
-        if (pr && (pr.pid === PID || loc.includes(pr.pid))) act({ type: 'pass' });
-        await new Promise((r) => setTimeout(r, 80));
+        if (!(pr.pid === PID || loc.includes(pr.pid))) break; // c'est à un autre joueur de passer
+        const n0 = etatN;
+        act({ type: 'pass' });
+        // On attend l'image suivante au lieu d'un délai fixe : en ligne, un aller-retour dépasse
+        // largement les 80 ms et la boucle s'arrêtait avant que la priorité ait bougé.
+        const fin = Date.now() + 2500;
+        while (etatN === n0 && Date.now() < fin) await new Promise((r) => setTimeout(r, 25));
+        if (etatN === n0) { if (++stall > 2) break; } else stall = 0;
       }
     } finally { finTurnOn = false; }
   }
@@ -4563,6 +4566,8 @@
   let swipe0 = null; // départ d'un glissement horizontal sur la carte agrandie (changement d'illustration)
   const closeTouchZoom = () => { clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true; zoomEl.classList.remove('touch'); zoomEl.style.scale = ''; zoomBg.hidden = true; zoomBar.hidden = true; zoomFor = null; zoomArmed = false; };
   function openTouchZoom(card, x, y, bar) {
+    // La carte touchée a été retirée de la page entre-temps (pioche, re-rendu du plateau) : pas d'aperçu.
+    if (!card || !card.isConnected) return;
     // Un lancer au doigt vient d'avoir lieu (iOS simule alors un appui long juste après) : on n'assombrit
     // même pas l'écran, sinon on voyait un voile noir d'une seconde pour rien.
     if (Date.now() - dernierActeTactile < 900) return;
@@ -5140,13 +5145,12 @@
     if (e.target.closest('[data-top="home"]')) {
       e.preventDefault(); leave(); return;
     }
-    const b = e.target.closest('button, [data-open], [data-cmdc], [data-pc], .ctr, .pile');
+    const b = e.target.closest('button, [data-open], [data-pc], .ctr, .pile');
     if (!b) return;
     if (b.dataset.life) { actM({ type: 'life', pid: b.dataset.pid, d: +b.dataset.life * (e.shiftKey ? 5 : 1) }); return; }
     if (b.dataset.poison) { actM({ type: 'poison', pid: b.dataset.pid, d: +b.dataset.poison }); return; }
     if (b.dataset.pc) { const k = b.dataset.pc; actM(k === 'poison' ? { type: 'poison', pid: b.dataset.pid, d: 1 } : { type: 'pctr', pid: b.dataset.pid, k, d: 1 }); return; }
     if (b.dataset.pcadd) { pcMenu(b.dataset.pcadd, e.clientX, e.clientY); return; }
-    if (b.dataset.cmdc) { actM({ type: 'cmdDmg', pid: b.dataset.pid, cid: b.dataset.cmdc, d: 1 }); return; }
     if (b.dataset.open) { openModal({ type: 'zone', pid: b.dataset.pid, zone: b.dataset.open }); return; }
     if (b.classList.contains('ctr')) {
       const card = b.closest('.card'); actM({ type: 'counter', id: card.dataset.id, k: b.dataset.ctr, d: 1 }); return;
@@ -5602,8 +5606,7 @@
     if (ctr) { actM({ type: 'counter', id: ctr.closest('.card').dataset.id, k: ctr.dataset.ctr, d: -1 }); return; }
     const pcc = e.target.closest('[data-pc]');
     if (pcc) { const k = pcc.dataset.pc; actM(k === 'poison' ? { type: 'poison', pid: pcc.dataset.pid, d: -1 } : { type: 'pctr', pid: pcc.dataset.pid, k, d: -1 }); return; }
-    const chip = e.target.closest('[data-cmdc]');
-    if (chip) { actM({ type: 'cmdDmg', pid: chip.dataset.pid, cid: chip.dataset.cmdc, d: -1 }); return; }
+    if (e.target.closest('[data-cmdc]')) return; // les blessures se règlent par le clic droit sur le bandeau
     // Un sort sur la pile : résolution, retrait, contresort, nouvelles cibles, copie
     const si = e.target.closest('.sitem[data-sid]');
     if (si) { showMenu(e.clientX, e.clientY, stackMenu(si.dataset.sid)); return; }
@@ -6157,7 +6160,7 @@
         <li><b>Clic droit</b> sur la bibliothèque : piocher (effet de carte), mélanger, regarder le dessus, chercher, meuler…</li>
         <li><b>Clic</b> sur le cimetière / l’exil : voir son contenu (aussi chez les adversaires).</li>
         <li>Marqueurs sur une carte : clic = +1, clic droit = −1. Points de vie et marqueurs d’un joueur : clic droit (ou appui long) sur son bandeau.</li>
-        <li>⚔ Blessures de commandant : clic = +1 (retire aussi 1 PV), clic droit = −1.</li>
+        <li>⚔ Blessures de commandant : clic droit (ou appui long) sur le bandeau du joueur pour les modifier.</li>
         <li>Raccourcis : <b>Espace</b> passer / valider, <b>U</b> dégager tout, <b>T</b> engager la carte survolée, <b>Entrée</b> écrire dans le chat.</li>
         </ul></div>`;
     }
