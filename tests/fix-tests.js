@@ -15841,5 +15841,22 @@ t('Slippery Bogbonder : marqueur hexproof puis tous les marqueurs d’une autre 
   return true;
 });
 
+// Stormtide Leviathan : « Creatures without flying or islandwalk can't attack. » (statique Forge CantAttack |
+// ValidCard$ Creature.withoutFlying+!hasKeywordLandwalk:Island). Le filtre hasKeywordLandwalk:<terrain> était
+// refusé par fgKnown, donc la statique n'était pas lue et la ligne restait « à faire à la main ».
+t('Stormtide Leviathan : sans vol ni traversée d’île, aucune attaque ; le vol et la traversée d’île attaquent', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Stormtide Leviathan'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const bird = H.add(s, 'A', k('Birds of Paradise'), 'battlefield');
+  const merfolk = H.add(s, 'A', k('Stonybrook Banneret'), 'battlefield');
+  const cov = MT.Rules.coverage(db, k('Stormtide Leviathan'));
+  if (cov.manual.length || cov.other.length) return 'couverture non vide : ' + JSON.stringify(cov);
+  if (MT.Rules.canAttack(s, s.cards[bear])) return 'Grizzly Bears (sans vol ni traversée) peut attaquer';
+  if (!MT.Rules.canAttack(s, s.cards[bird])) return 'Birds of Paradise (vol) ne peut pas attaquer';
+  if (!MT.Rules.canAttack(s, s.cards[merfolk])) return 'Stonybrook Banneret (traversée d’île) ne peut pas attaquer';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
