@@ -2407,7 +2407,7 @@
     refreshDeckArt(key, img, avant);
     // les deux autres blocs : bibliothèque des decks, sièges du salon, salles ouvertes
     try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
-    try { if (V && V.order) render(); } catch (e) { /* pas de partie */ }
+    try { if (V && V.order) renderGame(); } catch (e) { /* pas de partie */ }
     try { if ($('#roomsList') && !$('#room').hidden) renderRooms(lastRooms); } catch (e) { /* liste fermée */ }
     try { if (net && net.announceNow) net.announceNow(); } catch (e) { /* salle pas encore ouverte */ }
     try {
@@ -2446,8 +2446,11 @@
           } catch (e) { /* migration sans effet */ }
           if (change) {
             try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
-            try { if (V && V.order) render(); } catch (e) { /* pas de partie */ }
+            try { if (V && V.order) renderGame(); } catch (e) { /* pas de partie */ }
             try { if ($('#roomsList') && !$('#room').hidden) renderRooms(lastRooms); } catch (e) { /* liste fermée */ }
+            // La carte survolée au moment du re-rendu est un nouveau nœud : sans ça, la grande
+            // illustration ouverte gardait l'ancienne image jusqu'à ce que la souris quitte la carte.
+            try { refreshHoverPreview(); } catch (e) { /* pas d'aperçu ouvert */ }
           }
           // Les illustrations choisies avant cette version n'existaient que dans ce navigateur : on les
           // partage une fois, en un seul envoi.
@@ -3284,6 +3287,7 @@
       if (mb && ob && ob.parentElement !== mb) { ob.classList.add('oppband'); mb.appendChild(ob); } }
     fitZones(); fitBoards();
     bindSeats();
+    try { refreshHoverPreview(); } catch (e) { /* aperçu pas encore en place */ }
   }
   // Les boutons de siège reçoivent leur gestionnaire en direct : la délégation du bandeau ne les atteint
   // pas toujours (sur iPhone l'appui part en pointerup, et le clic qui suit est parfois avalé).
@@ -4897,6 +4901,27 @@
       zoomEl.innerHTML = html; applyZoomScale(); placeZoom(x, y); zoomEl.hidden = false; fitTouchZoom();
       zoomCopyEl.innerHTML = copyHtml; zoomCopyEl.hidden = !copyHtml; if (copyHtml) placeZoomCopy();
     }, 250);
+  }
+  // Une illustration partagée vient de changer pendant un survol : `render()` a remplacé la carte
+  // sous le curseur, mais le nouveau nœud n'émet pas de `mouseover` tant que la souris ne bouge pas.
+  // On retrouve la carte réellement sous le curseur et on reconstruit l'aperçu avec la nouvelle image.
+  function refreshHoverPreview() {
+    if (!zoomEl || zoomEl.hidden || !zoomFor) return;
+    if (zoomEl.classList.contains('touch')) return; // au doigt, pas de nouvelle ouverture parasite
+    const el = document.elementFromPoint(lastMouse.x, lastMouse.y);
+    if (!el || zoomEl.contains(el)) return;
+    const card = el.closest && el.closest('.card[data-id], .sitem[data-key], .cref[data-key], #deckList .dcmd[data-deck], [data-pdeck], [data-zimg], [data-emb]');
+    if (!card) return;
+    if (card.dataset.deck || card.dataset.pdeck || card.dataset.emb) { zoomFor = card; return; }
+    // Comparer l'image de l'aperçu à celle de la carte re-rendue : si seul le plateau a été
+    // redessiné (tour, choix…), l'aperçu reste affiché tel quel et suit simplement le nouveau nœud.
+    // Si l'illustration a changé, on rouvre l'aperçu pour afficher la nouvelle.
+    const zIm = zoomEl.querySelector('.zcard img, img');
+    const cIm = card.dataset.zimg ? null : card.querySelector('img');
+    const attendu = card.dataset.zimg || (cIm && cIm.getAttribute('src')) || '';
+    if (attendu && zIm && zIm.getAttribute('src') === attendu) { zoomFor = card; return; }
+    zoomFor = null; clearTimeout(zoomT);
+    ouvrirApercu(card, lastMouse.x, lastMouse.y);
   }
   // Instant de la dernière touche : iOS simule un survol après chaque tap, qui rouvrait l'aperçu
   // juste après sa fermeture (il fallait donc taper deux fois pour s'en débarrasser).
