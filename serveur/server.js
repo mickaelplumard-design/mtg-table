@@ -163,6 +163,9 @@ function envoyer(res, code, obj) {
 const codeSur = (brut) => { try { return decodeURIComponent(brut).toUpperCase().trim(); } catch (e) { return ''; } };
 const champ = (v, max) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '');
 
+// Sièges du mode solo d'anciennes versions : « Joueur 2 », « J3 », « Micka (2) »…
+const nomSeatSolo = (n) => { const s = String(n == null ? '' : n).trim(); return /^(?:joueur|j)\s*\d+$/i.test(s) || /\s*\(\d+\)$/.test(s); };
+
 // Validation stricte : le site est public, on n'écrit jamais une entrée douteuse.
 function lirePartie(b, now) {
   if (!b || typeof b !== 'object' || Array.isArray(b)) return { err: 'objet JSON attendu' };
@@ -174,6 +177,8 @@ function lirePartie(b, now) {
   const players = b.p.map((n) => champ(n, 30));
   if (players.some((n) => n.length < 2)) return { err: 'pseudo invalide' };
   if (new Set(players).size !== players.length) return { err: 'pseudo en double' };
+  // Les parties solos (Joueur 2/J3 ou sièges locaux « (2) ») ne comptent pas dans les statistiques.
+  if (b.solo === true || players.some(nomSeatSolo)) return { err: 'partie solo exclue des statistiques' };
   // Noms qui existent deja sur Object.prototype : les accepter polluait l'agregation des stats
   const RESERVES = new Set(['__proto__', 'constructor', 'prototype', 'tostring', 'valueof', 'hasownproperty', 'isprototypeof']);
   if (players.some((n) => RESERVES.has(n.toLowerCase()))) return { err: 'pseudo reserve' };
@@ -194,6 +199,7 @@ function agreger(lignes) {
     let players, decks;
     try { players = JSON.parse(g.players); decks = JSON.parse(g.decks); } catch (e) { continue; }
     if (!Array.isArray(players) || players.length < 2) continue;
+    if (players.some(nomSeatSolo)) continue; // parties solo : jamais dans les stats
     const w = g.winner || null;
     hist.push({ t: g.played_at, p: players, w, d: decks });
     for (const me of players) {
