@@ -743,7 +743,7 @@
     let r = null;
     // « Prevent all damage that would be dealt to … » / « that player gains no life instead » (Prevent$ True, sans ReplaceWith)
     if (p.Prevent === 'True' && !p.ReplaceWith) {
-      if (p.Event === 'DamageDone' && only(['ValidSource', 'ValidTarget', 'IsCombat', 'Prevent']) && okSpec(p.ValidSource) && okSpec(p.ValidTarget) && /^(True|False)?$/.test(p.IsCombat || '')) return { k: 'dmg', prevent: true };
+      if (p.Event === 'DamageDone' && only(['ValidSource', 'ValidTarget', 'IsCombat', 'Prevent', 'CheckSVar', 'SVarCompare']) && okSpec(p.ValidSource) && okSpec(p.ValidTarget) && /^(True|False)?$/.test(p.IsCombat || '')) return { k: 'dmg', prevent: true, cond: p.CheckSVar != null ? { sc, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare } : null }; // prévention conditionnelle (Multiclass Baldric : groupe complet)
       if (p.Event === 'GainLife' && only(['ValidPlayer', 'Prevent']) && /^(You|Player|Opponent)?$/.test(p.ValidPlayer || '')) return { k: 'life', prevent: true };
       return null;
     }
@@ -5099,7 +5099,7 @@
       const dbl = ruleMods(s, srcCtrl).dmgDouble || 0;
       if (dbl > 0) { const nOrig = n; n = n * Math.pow(2, dbl); L(s, srcCtrl, `§0 inflige le double de blessures (${nOrig} → ${n}).`, [src.key], 'sys'); }
     }
-    if (src) n = fgApplyN(n, fgRepls(s, 'dmg').filter(([o, p, r]) => !(noPrev && (r.prevent || r.minus || r.keep || r.cap != null)) && (!p.ValidSource || fgValid(s, o, p.ValidSource, { card: src })) && (!p.ValidTarget || fgValid(s, o, p.ValidTarget, tgt.pid ? { pid: tgt.pid } : { card: s.cards[tgt.id] }))
+    if (src) n = fgApplyN(n, fgRepls(s, 'dmg').filter(([o, p, r]) => !(noPrev && (r.prevent || r.minus || r.keep || r.cap != null)) && (!r.cond || fgCond(s, o, r.cond.sc, r.cond, {}, { me: o, src: o, lki: [] })) && (!p.ValidSource || fgValid(s, o, p.ValidSource, { card: src })) && (!p.ValidTarget || fgValid(s, o, p.ValidTarget, tgt.pid ? { pid: tgt.pid } : { card: s.cards[tgt.id] }))
       && (!p.IsCombat || (p.IsCombat === 'True') === !!combat)));
     if (n <= 0) { L(s, srcCtrl, `Les blessures infligées par §0 sont prévenues.`, src ? [src.key] : []); return prev(); }
     if (tgt.id && !noPrev) { const tc = s.cards[tgt.id]; // marqueur bouclier : prévient les blessures, puis disparaît (732.x)
@@ -5617,6 +5617,7 @@
     if (base === 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl') return true; // The Chain Veil : capacités de loyauté activées ce tour
     if (base === 'Count$CardNumColors') return true; // Knight of New Alara : +1/+1 par couleur de la créature affectée
     if (base === 'Count$Domain') return true;
+    if (base === 'Count$Party') return true; // Archpriest of Iona, Coveted Prize, Multiclass Baldric : créatures du groupe
     if (/^(Count\$YourCounters(Experience|Poison)|Count\$YourStartingLife|Count\$ManaPool:(white|blue|black|red|green|colorless|All)|PlayerCountOpponents\$(Lowest|Highest)LifeTotal)$/.test(base)) return true;
     const cv = base.match(/^Count\$Valid((?:Hand|Graveyard|Exile|Library|Battlefield|Stack|All)(?:,(?:Hand|Graveyard|Exile|Library|Battlefield|Stack))*)? (.+?)(\$(?:Greatest)?Card(?:Power|Toughness|ManaCost)|\$Colors|\$CardTypes|\$CardCounters\.[A-Z0-9]+|\$DifferentCardNames)?$/);
     if (cv) { const rp = /^(.*?)\s+RememberedPlayer$/.exec(cv[2]); return fgKnown(rp ? rp[1] : cv[2]); } // « Creature.attacking RememberedPlayer » (Within Range)
@@ -5812,6 +5813,7 @@
     else if ((mm = base.match(/^Count\$ThisTurnCast_(.+)$/))) n = ((s.castsT && s.turn && s.castsT.n === s.turn.n && s.castsT.ids) || []).map((x) => s.cards[x]).filter((c) => c && fgValid(s, me, mm[1], { card: c })).length;
     else if (base === 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl') { const P0 = s.players[you] || {}; n = (P0.loyActT && s.turn && P0.loyActT.n === s.turn.n) ? P0.loyActT.k : 0; } // The Chain Veil
     else if (base === 'Count$Domain') n = new Set([].concat(...bfCards(s).filter((c) => c.ctrl === you && isType(s.db, c, 'Land')).map((c) => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].filter((b) => isType(s.db, c, b))))).size;
+    else if (base === 'Count$Party') n = new Set([].concat(...bfCards(s).filter((c) => c.ctrl === you && isType(s.db, c, 'Creature')).map((c) => ['Cleric', 'Rogue', 'Warrior', 'Wizard'].filter((t0) => isType(s.db, c, t0))))).size; // groupe complet = 4 rôles distincts
     else if (/^TriggerCount\$/.test(base)) n = it.dmg || 0;
     else if ((mm = base.match(/^Count\$YourCounters(Experience|Poison)$/))) { const P = s.players[you] || {}; n = mm[1] === 'Poison' ? P.poison || 0 : (P.pc || {}).xp || 0; }
     else if (base === 'Count$YourStartingLife') n = s.startLife || 20;

@@ -17759,5 +17759,54 @@ t('Tataru Taru : pioche optionnelle de l’adversaire ciblé et Trésor sur pioc
   return tre2.length === 0 ? true : 'Trésor créé alors que Bob a refusé';
 });
 
+// 904. Multiclass Baldric : prévention totale avec un groupe complet, rien sans le 4e rôle
+t('Multiclass Baldric : groupe complet → blessures à la créature équipée prévenues', () => {
+  const s = H.game(db);
+  const eq = H.add(s, 'A', k('Multiclass Baldric'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[eq].attachedTo = bears;
+  const src = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  H.add(s, 'A', k('Starscape Cleric'), 'battlefield');
+  H.add(s, 'A', k('Merfolk Looter'), 'battlefield');
+  H.add(s, 'A', k('Chatterfang, Squirrel General'), 'battlefield');
+  MT.Rules.sba(s);
+  MT.Rules.dealDamage(s, s.cards[src], 'B', { id: bears }, 1, false);
+  if ((s.cards[bears].damage || 0) !== 1) return 'sans Magicien les blessures devraient passer : ' + (s.cards[bears].damage || 0);
+  const s2 = H.game(db);
+  const eq2 = H.add(s2, 'A', k('Multiclass Baldric'), 'battlefield');
+  const bears2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  s2.cards[eq2].attachedTo = bears2;
+  const src2 = H.add(s2, 'B', k('Hill Giant'), 'battlefield');
+  H.add(s2, 'A', k('Starscape Cleric'), 'battlefield');
+  H.add(s2, 'A', k('Merfolk Looter'), 'battlefield');
+  H.add(s2, 'A', k('Chatterfang, Squirrel General'), 'battlefield');
+  H.add(s2, 'A', k('Ruthless Technomancer'), 'battlefield');
+  MT.Rules.sba(s2);
+  MT.Rules.dealDamage(s2, s2.cards[src2], 'B', { id: bears2 }, 3, false);
+  if ((s2.cards[bears2].damage || 0) !== 0) return 'groupe complet : blessures non prévenues (' + (s2.cards[bears2].damage || 0) + ')';
+  const other = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules.dealDamage(s2, s2.cards[src2], 'B', { id: other }, 1, false);
+  return (s2.cards[other].damage || 0) === 1 ? true : 'créature non équipée protégée à tort';
+});
+
+// 905. Count$Party : force d'Archpriest of Iona = rôles distincts (Clerc, Rogue, Guerrier, Magicien)
+t('Count$Party : Archpriest of Iona compte les rôles distincts du groupe', () => {
+  const db2 = Object.assign({}, db, {
+    'test-iona': { key: 'test-iona', name: 'Archpriest of Iona', type: 'Creature — Human Cleric', text: "Archpriest of Iona's power is equal to the number of creatures in your party.", cost: '{1}{W}', cmc: 2, power: '0', toughness: '2',
+      forge: "Name:Archpriest of Iona\nManaCost:1 W\nTypes:Creature Human Cleric\nPT:0/2\nS:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ X | Description$ CARDNAME's power is equal to the number of creatures in your party.\nSVar:X:Count$Party" } });
+  const s = H.game(db2);
+  const iona = H.add(s, 'A', 'test-iona', 'battlefield');
+  if (MT.Rules.pt(s, s.cards[iona]).p !== 1) return 'seule : ' + MT.Rules.pt(s, s.cards[iona]).p + ' (1 attendu)';
+  H.add(s, 'A', k('Merfolk Looter'), 'battlefield'); // Rogue
+  if (MT.Rules.pt(s, s.cards[iona]).p !== 2) return '+ Rogue : ' + MT.Rules.pt(s, s.cards[iona]).p + ' (2 attendu)';
+  H.add(s, 'A', k('Chatterfang, Squirrel General'), 'battlefield'); // Warrior
+  H.add(s, 'A', k('Ruthless Technomancer'), 'battlefield'); // Wizard
+  MT.Rules.sba(s);
+  if (MT.Rules.pt(s, s.cards[iona]).p !== 4) return 'groupe complet : ' + MT.Rules.pt(s, s.cards[iona]).p + ' (4 attendu)';
+  H.add(s, 'A', k('Elderfang Disciple'), 'battlefield'); // 2e Clerc : ne compte pas
+  MT.Rules.sba(s);
+  return MT.Rules.pt(s, s.cards[iona]).p === 4 ? true : 'deux Clercs comptés : ' + MT.Rules.pt(s, s.cards[iona]).p + ' (4 attendu)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
