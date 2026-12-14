@@ -4911,14 +4911,19 @@
       const zone = zoneOf(el); if (!zone) return null;
       return zone.id === 'myBoard' ? zone : el.closest('.board');
     };
-    const zoomNow = (b) => parseFloat(getComputedStyle(b).getPropertyValue('--zoom')) || 1;
+    // Le plateau de SOI est aussi un `.board` : `boardHTML` lui pose un `--zoom` en style en ligne, qui
+    // masquait le `--zoom-me` posé sur `#myBoard` — le pincement changeait la variable sans rien agrandir.
+    // Tout le monde passe donc par le MÊME élément `.board`.
+    const boardEl = (b) => (b && b.id === 'myBoard') ? (b.querySelector('.board') || b) : b;
+    const zoomNow = (b) => parseFloat(getComputedStyle(boardEl(b)).getPropertyValue('--zoom')) || 1;
     const setZoom = (b, v, save) => {
       if (!b) return 1;
       const val = Math.min(ZMAX, Math.max(ZMIN, Number(v) || 1));
-      const mine = b.id === 'myBoard';
-      b.style.setProperty(mine ? '--zoom-me' : '--zoom', val.toFixed(3));
-      if (!mine && b.dataset.board) zoomOf[b.dataset.board] = val;
-      if (save) LS.set(mine ? 'mt.zoomMe' : 'mt.zoomOpp', Number(val.toFixed(3)));
+      const el = boardEl(b);
+      el.style.setProperty('--zoom', val.toFixed(3));
+      if (el.dataset.board) zoomOf[el.dataset.board] = val;
+      if (b.id === 'myBoard') b.style.setProperty('--zoom-me', val.toFixed(3)); // valeur par défaut au prochain rendu
+      if (save) LS.set((b.id === 'myBoard' || el.classList.contains('me')) ? 'mt.zoomMe' : 'mt.zoomOpp', Number(val.toFixed(3)));
       return val;
     };
     const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
