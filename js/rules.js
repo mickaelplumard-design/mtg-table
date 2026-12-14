@@ -15303,6 +15303,13 @@
         for (let i = 0; i < acts.length; i++) if (!acts[i].mana && activateCheck(s, pid, id, i, {}).ok) return true;
       }
       for (const a of altPlays(s, pid)) for (const w of a.ways) if (w.special ? specialCheck(s, pid, a.id, w.alt).ok : castCheck(s, pid, a.id, { alt: w.alt, half: w.half }).ok) return true;
+      // Ninjutsu (main ou zone de commandement) : capacité jouée pendant l'étape des bloqueurs après
+      // la déclaration ; sans cette vérification, le joueur actif passait tout seul jusqu'aux blessures
+      // et n'avait jamais la fenêtre pour échanger un attaquant non bloqué.
+      for (const id of p.zones.hand.concat(p.zones.command || [])) {
+        const c = s.cards[id]; if (!c || !c.key) continue;
+        if ((info(s.db, c).rmods || []).some((m) => m && m.k === 'ninjutsu') && specialCheck(s, pid, id, 'ninjutsu').ok) return true;
+      }
     } catch (e) { return true; } // dans le doute, on s'arrête
     return false;
   }

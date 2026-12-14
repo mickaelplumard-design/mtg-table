@@ -3190,15 +3190,18 @@
     const spec = net && net.spectator; // le spectateur voit toutes les mains
     const handInfo = mine ? '' : `<span class="chip" ${p.handRevealed || spec ? `data-open="hand" data-pid="${pid}" style="cursor:pointer"` : ''}>✋ ${z.hand.length}${p.handRevealed && !spec ? ' (révélée, clic pour voir)' : ''}</span>`;
     const top = (zone) => { const arr = z[zone]; return arr.length ? cardHTML(arr[zone === 'library' ? 0 : arr.length - 1], 'pile') : ''; };
+    const partner = z.command.length > 1; // deck partenaire : deux commandants côte à côte dans la zone de commandement
     return `<div class="board ${mine ? 'me' : 'opp'} ${active ? 'active' : ''}" style="--pc:${p.color};--zoom:${zv.toFixed(3)}" data-board="${pid}">
       <div class="bbody">
         <div class="bf" data-zone="battlefield" data-pid="${pid}"><div class="bfin"${lay && lay.cw ? ` style="--cw:${lay.cw}px"` : ''}>${z.battlefield.map((id, i) => cardHTML(id, 'bf', { z: i + 1, mine })).join('')}</div></div>
-        <div class="zcol${zcolOff(pid) ? ' off' : ''}"${mine ? ' id="myZcol"' : ''}>
+        <div class="zcol${zcolOff(pid) ? ' off' : ''}${partner ? ' partner' : ''}"${mine ? ' id="myZcol"' : ''}>
           <button class="zmin" data-top="zcolToggle" data-pid="${pid}" title="${zcolOff(pid) ? 'Afficher les piles de cartes' : 'Replier les piles de cartes'}">${zcolOff(pid) ? '‹' : '›'}</button>
           <div class="pile" data-zone="library" data-pid="${pid}" title="Bibliothèque${mine ? ' : clic pour piocher, clic droit pour plus' : ''}">${top('library')}<span class="lbl">📚 ${z.library.length}</span></div>
           <div class="pile" data-zone="graveyard" data-pid="${pid}" title="Cimetière : clic pour voir">${top('graveyard')}<span class="lbl">🪦 ${z.graveyard.length}</span></div>
           <div class="pile" data-zone="exile" data-pid="${pid}" title="Exil : clic pour voir">${top('exile')}<span class="lbl">🌀 ${z.exile.length}</span></div>
-          <div class="pile cmd" data-zone="command" data-pid="${pid}" title="Zone de commandement">${z.command.map((id) => cardHTML(id, 'pile')).join('')}<span class="lbl">👑 ${z.command.length}</span></div>
+          ${partner
+            ? `<div class="cmdrow">${z.command.map((id) => `<div class="pile cmd" data-zone="command" data-pid="${pid}" title="Zone de commandement">${cardHTML(id, 'pile')}<span class="lbl">👑</span></div>`).join('')}</div>`
+            : `<div class="pile cmd" data-zone="command" data-pid="${pid}" title="Zone de commandement">${z.command.map((id) => cardHTML(id, 'pile')).join('')}<span class="lbl">👑 ${z.command.length}</span></div>`}
         </div>
       </div>
     </div>`;
