@@ -1360,6 +1360,9 @@
   function soloOn() { return !!(net && net.isHost && net.localPids && net.localPids().length > 1); }
   function whoActs() {
     if (!V) return null;
+    // Demande d'annulation / de rejouer le tour : en solo, l'écran passe au siège qui doit accepter
+    // (sinon la fenêtre d'accord restait sur l'autre vue et personne ne la voyait).
+    if (V.undoReq) { const q = (V.undoReq.need || []).find((x) => !(V.undoReq.ok || []).includes(x)); if (q) return q; }
     if (V.roll && !V.roll.done) { const n = (V.roll.need || []).find((q) => (V.roll.vals || {})[q] == null); if (n) return n; if (V.roll.chooser) return V.roll.chooser; }
     if (V.phase !== 'game' || !V.turn) return null;
     const ch = (V.choices || [])[0]; if (ch) return ch.pid;
