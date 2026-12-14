@@ -85,6 +85,17 @@ db.exec(`
     created_at INTEGER NOT NULL,
     seen_at    INTEGER NOT NULL
   );
+  -- Illustrations personnelles : chaque joueur a ses propres choix, rattaches a son
+  -- pseudo (donc retrouves sur ses autres appareils). Personne d'autre ne peut les modifier.
+  CREATE TABLE IF NOT EXISTS user_arts (
+    owner    TEXT    NOT NULL,
+    key      TEXT    NOT NULL,
+    img      TEXT    NOT NULL,
+    img_back TEXT,
+    at       INTEGER NOT NULL,
+    PRIMARY KEY (owner, key)
+  );
+  CREATE INDEX IF NOT EXISTS user_arts_owner ON user_arts (owner);
 `);
 
 // Proprietaire d'une sauvegarde (cookie mtg_uid) : ajoutee apres coup, bases existantes comprises
@@ -120,11 +131,12 @@ const CODE_OK = /^[A-Z0-9]{4,8}$/;
 
 // Illustrations : uniquement des images de cartes Scryfall (le site est public, rien d'autre n'entre en base)
 const ART_OK = /^https:\/\/cards\.scryfall\.io\/[a-z0-9/_.-]+\.(jpg|jpeg|png|webp)(\?\d+)?$/i;
-const putArt = db.prepare(`INSERT INTO arts (key, img, img_back, auteur, at) VALUES (?, ?, ?, ?, ?)
-  ON CONFLICT(key) DO UPDATE SET img = excluded.img, img_back = excluded.img_back,
-    auteur = excluded.auteur, at = excluded.at`);
-const listArts = db.prepare('SELECT key, img, img_back, at FROM arts ORDER BY at DESC LIMIT 20000');
-const delArt = db.prepare('DELETE FROM arts WHERE key = ?');
+// Table arts (globale) conservee pour ne rien supprimer d'ancien ; les choix actifs sont
+// desormais personnels, dans user_arts, sous le pseudo du joueur (issu du cookie mtg_uid).
+const putArt = db.prepare(`INSERT INTO user_arts (owner, key, img, img_back, at) VALUES (?, ?, ?, ?, ?)
+  ON CONFLICT(owner, key) DO UPDATE SET img = excluded.img, img_back = excluded.img_back, at = excluded.at`);
+const listArts = db.prepare('SELECT key, img, img_back, at FROM user_arts WHERE owner = ? ORDER BY at DESC LIMIT 20000');
+const delArt = db.prepare('DELETE FROM user_arts WHERE owner = ? AND key = ?');
 
 const putUser = db.prepare(`INSERT INTO users (uid, name, color, created_at, seen_at) VALUES (?, ?, ?, ?, ?)
   ON CONFLICT(uid) DO UPDATE SET name = excluded.name, color = excluded.color, seen_at = excluded.seen_at`);
@@ -532,27 +544,33 @@ if (req.method === 'GET' && url.pathname === '/api/forge') {
     return envoyer(res, 200, { ok: true, decks: out });
   }
 
-  // ---- Illustrations choisies : le choix d'un joueur vaut pour tout le monde ----
+  // ---- Illustrations personnelles : chaque joueur a les siennes (pseudo du cookie mtg_uid) ----
+  // Personne d'autre ne peut les lire ni les modifier : le pseudo vient uniquement du cookie.
   if (req.method === 'GET' && url.pathname === '/api/arts') {
+    const qp = quiParle(req);
+    if (!qp.uid || !qp.nom) return envoyer(res, 200, { ok: true, arts: {} });
     const arts = {};
-    for (const r of listArts.all()) arts[r.key] = { img: r.img, imgBack: r.img_back || null, at: r.at };
+    for (const r of listArts.all(qp.nom)) arts[r.key] = { img: r.img, imgBack: r.img_back || null, at: r.at };
     return envoyer(res, 200, { ok: true, arts });
   }
 
   if (req.method === 'POST' && url.pathname === '/api/arts') {
     let b; try { b = JSON.parse(await corps(req, 8 * 1024)); } catch (e) { return refus(res, e); }
-    // Envoi groupé : un joueur qui avait déjà choisi des illustrations les partage d'un coup
+    const qp = quiParle(req);
+    if (!qp.uid || !qp.nom) return envoyer(res, 401, { ok: false, err: 'identité requise' });
+    const owner = qp.nom;
+    // Envoi groupé : un joueur qui avait déjà choisi des illustrations les enregistre d'un coup
     if (Array.isArray(b && b.arts)) {
       let mis = 0;
       for (const it of b.arts.slice(0, 300)) {
         const k = champ(it && it.key, 120); if (k.length < 3) continue;
         const im = String((it && it.img) || '').trim();
         // Entrée sans image dans un envoi groupé = illustration retirée (retour à celle de la carte)
-        if (!im) { delArt.run(k); mis++; continue; }
+        if (!im) { delArt.run(owner, k); mis++; continue; }
         if (!ART_OK.test(im) || im.length > 400) continue;
         const bk = String((it && it.imgBack) || '').trim();
         if (bk && (!ART_OK.test(bk) || bk.length > 400)) continue;
-        putArt.run(k, im, bk || null, quiParle(req).nom || null, Date.now()); mis++;
+        putArt.run(owner, k, im, bk || null, Date.now()); mis++;
       }
       return envoyer(res, 200, { ok: true, mis });
     }
@@ -560,11 +578,11 @@ if (req.method === 'GET' && url.pathname === '/api/forge') {
     if (key.length < 3) return envoyer(res, 400, { ok: false, err: 'carte manquante' });
     const img = String((b && b.img) || '').trim();
     // Illustration retirée (retour à celle de la carte) : la ligne disparaît
-    if (!img) { delArt.run(key); return envoyer(res, 200, { ok: true, deleted: true }); }
+    if (!img) { delArt.run(owner, key); return envoyer(res, 200, { ok: true, deleted: true }); }
     if (!ART_OK.test(img) || img.length > 400) return envoyer(res, 400, { ok: false, err: 'illustration refusée' });
     const back = String((b && b.imgBack) || '').trim();
     if (back && (!ART_OK.test(back) || back.length > 400)) return envoyer(res, 400, { ok: false, err: 'illustration refusée' });
-    putArt.run(key, img, back || null, quiParle(req).nom || null, Date.now());
+    putArt.run(owner, key, img, back || null, Date.now());
     return envoyer(res, 200, { ok: true });
   }
 

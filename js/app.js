@@ -2324,9 +2324,9 @@
     }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
   } catch (e) { /* navigateur ancien : on reste avec les bulles */ }
   // ---------- Rendu des cartes ----------
-  // Illustrations choisies, communes au site : une illustration retenue pour une carte vaut pour tout le
-  // monde — pas seulement le temps d'une partie, pas seulement dans le navigateur qui l'a choisie.
-  let XART = LS.get('mt.artCloud', {}) || {};
+  // Illustrations personnelles : chaque joueur garde ses propres choix (stockés côté serveur
+  // sous son cookie d'identité). Personne d'autre ne les reçoit ni ne peut les modifier.
+  let XART = LS.get('mt.artCloudPerso', {}) || {};
   // Une illustration appartient à la CARTE (par son nom), pas à la place qu'elle occupe dans un deck :
   // Ayula doit porter la même image dans tous les decks, dans le bloc Jouer et dans les salles.
   const normNom = (s) => String(s || '').split(' // ')[0].toLowerCase().trim();
@@ -2403,7 +2403,7 @@
     const avant = (XART[id] || XART[key] || {}).img || '';
     if (img) { XART[id] = { img, imgBack: imgBack || null }; XART[key] = { img, imgBack: imgBack || null }; }
     else { delete XART[id]; delete XART[key]; }
-    LS.set('mt.artCloud', XART);
+    LS.set('mt.artCloudPerso', XART);
     refreshDeckArt(key, img, avant);
     // les deux autres blocs : bibliothèque des decks, sièges du salon, salles ouvertes
     try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
@@ -2424,9 +2424,11 @@
     try {
       fetch('/api/arts').then((r) => r.json()).then((j) => {
         if (j && j.ok && j.arts) {
-          // Ce qui a changé ailleurs (autre appareil, autre joueur) : on redessine les trois blocs
-          const change = Object.keys(j.arts).some((k) => JSON.stringify(j.arts[k]) !== JSON.stringify(XART[k]));
-          XART = Object.assign({}, XART, j.arts); LS.set('mt.artCloud', XART);
+          const artsSrv = j.arts || {};
+          // Uniquement MES illustrations personnelles (le serveur filtre sur mon cookie) :
+          // les choix d'un autre joueur ne changent jamais ce que je vois.
+          const change = Object.keys(Object.assign({}, XART, artsSrv)).some((k) => JSON.stringify(XART[k]) !== JSON.stringify(artsSrv[k]));
+          XART = Object.assign({}, artsSrv); LS.set('mt.artCloudPerso', XART);
           // Choix enregistrés par clé de carte (avant cette version) : recopiés sur l'identifiant de la
           // carte, pour qu'Ayula ait la même illustration dans tous les decks d'un coup.
           try {
@@ -2439,7 +2441,7 @@
               if (XART[k] && XART[k].img) { XART[id] = XART[k]; migre.push({ key: id, img: XART[k].img, imgBack: XART[k].imgBack || '' }); }
             }
             if (migre.length) {
-              LS.set('mt.artCloud', XART);
+              LS.set('mt.artCloudPerso', XART);
               fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ arts: migre }) }).catch(() => {});
               try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
             }
@@ -2452,14 +2454,18 @@
             // illustration ouverte gardait l'ancienne image jusqu'à ce que la souris quitte la carte.
             try { refreshHoverPreview(); } catch (e) { /* pas d'aperçu ouvert */ }
           }
-          // Les illustrations choisies avant cette version n'existaient que dans ce navigateur : on les
-          // partage une fois, en un seul envoi.
-          if (!LS.get('mt.artsPushed', false)) {
+          // Les illustrations choisies avant cette version n'existaient que dans ce navigateur :
+          // on les enregistre une fois dans MES illustrations personnelles, en un seul envoi.
+          if (!LS.get('mt.artsPersoPushed', false)) {
             const loc = LS.get('mt.arts', {}) || {};
-            const manque = Object.keys(loc).filter((k) => loc[k] && loc[k].img && !(j.arts[k] && j.arts[k].img))
+            const manque = Object.keys(loc).filter((k) => loc[k] && loc[k].img && !(artsSrv[k] && artsSrv[k].img))
               .map((k) => ({ key: k, img: loc[k].img, imgBack: loc[k].imgBack || '' }));
-            if (manque.length) { try { fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ arts: manque }) }).catch(() => {}); } catch (e) { /* rien */ } }
-            LS.set('mt.artsPushed', true);
+            if (manque.length) {
+              try {
+                fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ arts: manque }) })
+                  .then((r) => r.json()).then((r) => { if (r && r.ok) LS.set('mt.artsPersoPushed', true); }).catch(() => {});
+              } catch (e) { /* rien */ }
+            } else LS.set('mt.artsPersoPushed', true);
           }
         }
       }).catch(() => {});
@@ -5245,7 +5251,7 @@
     // Un champ de saisie garde ses flèches… sauf s'il est resté le focus derrière la fenêtre
     // « liste des cartes » ouverte depuis la Bibliothèque : les flèches doivent alors changer
     // l'illustration de la carte survolée (et pas le curseur d'un champ caché).
-    const champDerriere = !!(modal && modal.type === 'deckView' && champ && !champ.closest('#modal'));
+    const champDerriere = !!((modal && (modal.type === 'deckView' || modal.type === 'myDeck')) && champ && !champ.closest('#modal'));
     if (champ && !champDerriere) return;
     if (zoomFor.dataset.art != null) return;
     // Rien tant qu'une fenêtre est ouverte (les flèches changeaient l'illustration du commandant
@@ -5254,7 +5260,7 @@
     // Exception : la liste des cartes d'un deck ouverte depuis la Bibliothèque (deckView) — les
     // flèches ← → doivent changer l'illustration de la carte survolée dans cette fenêtre.
     if (modal) {
-      const dansDeckView = modal.type === 'deckView' && zoomFor && zoomFor.closest && zoomFor.closest('#modal');
+      const dansDeckView = (modal.type === 'deckView' || modal.type === 'myDeck') && zoomFor && zoomFor.closest && zoomFor.closest('#modal');
       if (!dansDeckView) return;
     }
     e.preventDefault(); e.stopPropagation();
@@ -6226,6 +6232,16 @@
       else { const p = modal.list[i]; arts[modal.key] = { img: p.img, imgBack: p.imgBack }; act({ type: 'setArt', key: modal.key, img: p.img, imgBack: p.imgBack }); }
       LS.set('mt.arts', arts); pushArt(modal.key, i < 0 ? '' : (modal.list[i] || {}).img, i < 0 ? '' : (modal.list[i] || {}).imgBack); const back = modal.back; closeModal(); if (back) openModal(back); return;
     }
+    if (modal && modal.type === 'myDeck') {
+      const r = e.target.closest('.dv-r[data-key]');
+      if (r) {
+        const pk = me(); const db = (pk && pk.deck && pk.deck.db) || {};
+        const back = { type: 'myDeck', q: modal.q, left: modal.left, db };
+        openArts(r.dataset.key, back);
+        return;
+      }
+      return;
+    }
     if (modal && modal.type === 'deckView') {
       if (e.target.closest('[data-dvgaps]')) {
         const d = modal.deck;
@@ -6433,13 +6449,13 @@
           <div class="dv" id="deckRows"></div></div>`;
       const groups = [['Commandant', null], ['Créatures', 'Creature'], ['Planeswalkers', 'Planeswalker'], ['Éphémères', 'Instant'], ['Rituels', 'Sorcery'], ['Artefacts', 'Artifact'], ['Enchantements', 'Enchantment'], ['Terrains', 'Land'], ['Autres', '']];
       const fill = () => {
-        const seen = new Set(); const parts = [];
+        const seen = new Set(); const parts = []; const myArts = LS.get('mt.arts', {});
         const vis = rows.filter((r) => (!onlyLeft || (r.left > 0 && !r.cmd)) && cardMatch(r.key, modal.q));
         for (const [label, ty] of groups) {
           const g = vis.filter((r) => !seen.has(r) && (ty === null ? r.cmd : ty === '' ? true : !r.cmd && new RegExp('\\b' + ty + '\\b').test((DB[r.key] || {}).type || '')));
           g.forEach((r) => seen.add(r)); if (!g.length) continue;
           g.sort((a, b) => cname(a.key).localeCompare(cname(b.key)));
-          parts.push(`<div class="dv-g"><h4>${label} (${g.reduce((t, r) => t + (onlyLeft ? r.left : r.n), 0)})</h4>${g.map((r) => `<div class="dv-r cref ${r.left ? '' : 'out'}" data-key="${esc(r.key)}">${onlyLeft ? r.left : r.n} ${esc(cname(r.key))}${!onlyLeft && r.left < r.n ? ` <span class="muted">(${r.left} restante${r.left > 1 ? 's' : ''})</span>` : ''}</div>`).join('')}</div>`);
+          parts.push(`<div class="dv-g"><h4>${label} (${g.reduce((t, r) => t + (onlyLeft ? r.left : r.n), 0)})</h4>${g.map((r) => { const a = myArts[r.key] || artCloud(r.key); return `<div class="dv-r cref ${r.left ? '' : 'out'}" data-key="${esc(r.key)}" role="button" title="Clic : changer l’illustration">${onlyLeft ? r.left : r.n} ${esc(cname(r.key))}${a && a.img ? ' <span class="muted">🎨</span>' : ''}${!onlyLeft && r.left < r.n ? ` <span class="muted">(${r.left} restante${r.left > 1 ? 's' : ''})</span>` : ''}</div>`; }).join('')}</div>`);
         }
         $('#deckRows').innerHTML = parts.join('') || '<span class="muted">Aucune carte ne correspond.</span>';
       };
@@ -6459,10 +6475,10 @@
         <div class="pick-grid">${keys.map((k) => { const d = db[k] || {}; return `<div class="pk ${modal.sel.has(k) ? 'on' : ''}" data-pk="${esc(k)}" ${d.img ? `data-zimg="${esc(d.img)}"` : ''}>${d.img ? `<img src="${esc(d.img)}" alt="">` : ''}<span>${esc(d.nameFr || d.name || '?')}</span></div>`; }).join('') || '<span class="muted">Aucune créature légendaire dans ce deck.</span>'}</div>
         <p>${modal.all ? '' : '<button class="small ghost" data-allcards>Afficher toutes les cartes</button> '}<button class="primary" data-cmdok>Valider (${modal.sel.size})</button></p></div>`;
     } else if (modal.type === 'arts') {
-      const d = DB[modal.key] || (modal.back && modal.back.deck && modal.back.deck.db && modal.back.deck.db[modal.key]) || {};
+      const d = DB[modal.key] || (modal.back && modal.back.db && modal.back.db[modal.key]) || (modal.back && modal.back.deck && modal.back.deck.db && modal.back.deck.db[modal.key]) || {};
       const cur = (me() && me().arts && me().arts[modal.key]) || LS.get('mt.arts', {})[modal.key] || null;
       box.innerHTML = `<div class="mh"><h3>🎨 Illustration de ${esc(DB[modal.key] ? cname(modal.key) : (d.nameFr || d.name || '?'))}</h3><button data-close>${modal.back ? '← Retour au deck' : 'Fermer'}</button></div>
-        <div class="mb"><p class="muted" style="margin-top:0">Ton choix est gardé pour toutes tes prochaines parties, et tes adversaires le voient aussi.</p>
+        <div class="mb"><p class="muted" style="margin-top:0">Ton choix est personnel : il est gardé pour toi et personne d'autre ne peut le modifier. Tes adversaires le voient sur tes cartes.</p>
         ${modal.list ? `<div class="pick-grid">
           <div class="pk ${!cur ? 'on' : ''}" data-art="-1" ${d.img ? `data-zimg="${esc(d.img)}"` : ''}>${d.img ? `<img src="${esc(d.img)}" alt="">` : ''}<span>Par défaut</span></div>
           ${modal.list.map((p, i) => `<div class="pk ${cur && cur.img === p.img ? 'on' : ''}" data-art="${i}" data-zimg="${esc(p.img)}"><img src="${esc(p.img)}" alt="" loading="lazy"><span>${esc(p.set)} ${p.year} ${p.lang === 'fr' ? '🇫🇷' : '🇬🇧'}</span></div>`).join('')}</div>`
