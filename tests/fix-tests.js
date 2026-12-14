@@ -17284,5 +17284,55 @@ t("Malcolm, Keen-Eyed Navigator : un trésor par adversaire blessé par les pira
   return true;
 });
 
+// Hordewing Skaab : « Whenever one or more Zombies you control deal combat damage to one or more of your
+// opponents, you may draw cards equal to the number of opponents dealt damage this way. If you do, discard
+// that many cards. » — coût Forge Cost$ Draw<X/You> (X = TriggeredPlayersTargets$Amount).
+t("Hordewing Skaab : pioche puis défausse N cartes, N = adversaires blessés par les zombies (refus : rien)", () => {
+  const cov = MT.Rules.coverage(db, k('Hordewing Skaab'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game3(db);
+  H.add(s, 'A', k('Hordewing Skaab'), 'battlefield');
+  const z1 = H.add(s, 'A', k('Gleaming Overseer'), 'battlefield');
+  const z2 = H.add(s, 'A', k('Gleaming Overseer'), 'battlefield');
+  for (let z = 0; z < 3; z++) H.add(s, 'A', k('Island'), 'library');
+  for (let z = 0; z < 3; z++) H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  // 2 zombies attaquent 2 adversaires dans le même combat : 1 seul déclencheur, X = 2.
+  s.turn.pid = 'A'; s.turn.step = 'combat';
+  s.combat = { attackers: { [z1]: 'B', [z2]: 'C' }, blockers: {}, blocked: {}, pw: {} };
+  MT.Rules._combatDamage(s, false);
+  const nb = (s.stack || []).filter((x) => x.kind === 'ability').length;
+  if (nb !== 1) return nb + ' déclencheur(s) sur la pile (1 attendu : « un ou plusieurs »)';
+  const yes0 = H.yes; H.yes = true;
+  H.resolve(s);
+  H.yes = yes0;
+  const lib = s.players.A.zones.library.length, grave = s.players.A.zones.graveyard.length;
+  if (lib !== 1) return 'bibliothèque à ' + lib + ' (1 attendue : 2 cartes piochées)';
+  if (grave !== 2) return 'cimetière à ' + grave + ' (2 cartes défaussées attendues)';
+  if (s.players.A.zones.hand.length !== 3) return 'main à ' + s.players.A.zones.hand.length + ' (3 attendue : +2 piochées, -2 défaussées)';
+  if ((s.choices || []).length) return 'question restée en attente';
+  // Refus : on ne pioche ni ne défausse.
+  const s2 = H.game3(db);
+  H.add(s2, 'A', k('Hordewing Skaab'), 'battlefield');
+  const z3 = H.add(s2, 'A', k('Gleaming Overseer'), 'battlefield');
+  for (let z = 0; z < 3; z++) H.add(s2, 'A', k('Island'), 'library');
+  for (let z = 0; z < 3; z++) H.add(s2, 'A', k('Grizzly Bears'), 'hand');
+  s2.turn.pid = 'A'; s2.turn.step = 'combat';
+  s2.combat = { attackers: { [z3]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  MT.Rules._combatDamage(s2, false);
+  H.yes = false; H.resolve(s2); H.yes = yes0;
+  if (s2.players.A.zones.library.length !== 3 || s2.players.A.zones.graveyard.length !== 0)
+    return 'refus : bibliothèque ' + s2.players.A.zones.library.length + ', cimetière ' + s2.players.A.zones.graveyard.length;
+  // Un non-zombie ne déclenche rien.
+  const s3 = H.game3(db);
+  H.add(s3, 'A', k('Hordewing Skaab'), 'battlefield');
+  const bear = H.add(s3, 'A', k('Grizzly Bears'), 'battlefield');
+  s3.turn.pid = 'A'; s3.turn.step = 'combat';
+  s3.combat = { attackers: { [bear]: 'B' }, blockers: {}, blocked: {}, pw: {} };
+  MT.Rules._combatDamage(s3, false);
+  if ((s3.stack || []).length) return 'un non-Zombie a déclenché Hordewing Skaab';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

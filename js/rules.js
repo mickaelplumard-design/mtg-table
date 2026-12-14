@@ -6002,7 +6002,7 @@
       // (« Artifact;Creature/artifact or creature »). Le cas « X » reste celui de Myr Battlesphere.
       const tapXFixed = !!tapXCost && /^\d+$/.test(tapXCost[1]) && fgKnown(String(tapXCost[2]).split('/')[0]);
       if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !tapXFixed && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(String(tapXCost[2]).split('/')[0]))) return 'cout ' + api0(p);
-      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/Card\.TriggeredCards>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/Card\.TriggeredCards>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1]))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -6437,6 +6437,17 @@
           return;
         }
         // « you may exile one of them from your graveyard » (Conspiracy Theorist) : coût ExileFromGrave sur le lot défaussé
+        // « you may draw cards equal to X. If you do, discard that many cards. » (Hordewing Skaab) :
+        // Cost$ Draw<X/You> — payer le coût, c'est piocher X cartes ; l'effet (Discard NumCards$ X) suit.
+        const drawC = /^Draw<([^/>]+)\/(?:You|Player)>$/.exec(p.Cost || '');
+        if (drawC) {
+          const nD = Math.max(0, fgAmount(s, it, sc, drawC[1], ctx));
+          if (!(nD > 0)) return; // rien à piocher : pas de coût payé, « If you do » n'a pas lieu
+          const gotD = St().draw(s, ctrl, nD);
+          it.x = nD;
+          if (gotD) L(s, ctrl, `${pn(s, ctrl)} pioche ${gotD} carte(s) (coût de §0).`, [me.key]);
+          ctx.cpaid = name;
+        }
         const exGC = /^ExileFromGrave<1\/([^>]+)>$/.exec(p.Cost || '');
         if (exGC && /TriggeredCards/.test(exGC[1]) && fgMayCostDesc(sc, ref)) {
           const batchE = (it.discGen != null && s.discAll && s.discAll.g === it.discGen) ? s.discAll.ids : [];
@@ -6485,6 +6496,7 @@
             maxX + 1, Array.from({ length: maxX + 1 }, (_, z) => (z ? `payer ${z} ${pieceX}` : 'ne rien payer')));
           return;
         }
+        if (drawC) { /* coût Draw<X/You> déjà payé : l'effet du nœud (Discard NumCards$ X) suit */ } else {
         const lc = /^PayLife<(\w+)>$/.exec(p.Cost); const P = s.players[ctrl]; if (!P) return;
         const desc = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140); const o0 = { op: 'fgCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti };
         if (!lc) {
@@ -6498,6 +6510,7 @@
         const n = /^\d+$/.test(lc[1]) ? +lc[1] : fgAmount(s, it, sc, lc[1], ctx);
         if (n > 0 && P.life >= n) addAsk(s, ctrl, `${St().cardName(s, me)} : payer ${n} PV ? (« ${desc} »)`, Object.assign(o0, { life: n }), it.key);
         return;
+        }
       }
       const api = fgApi(p);
       // Condition portée par le nœud lui-même (« Draw | ConditionCheckSVar$ X | ConditionSVarCompare$ GE1 »,
