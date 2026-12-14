@@ -5185,7 +5185,7 @@
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|ExiledWith|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     // « Player.Opponent+IsRemembered » (Chaos Dragon) : les joueurs retenus par l'effet en cours, filtrés
@@ -5844,7 +5844,7 @@
       // (« Artifact;Creature/artifact or creature »). Le cas « X » reste celui de Myr Battlesphere.
       const tapXFixed = !!tapXCost && /^\d+$/.test(tapXCost[1]) && fgKnown(String(tapXCost[2]).split('/')[0]);
       if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !tapXFixed && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(String(tapXCost[2]).split('/')[0]))) return 'cout ' + api0(p);
-      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/Card\.TriggeredCards>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -6267,6 +6267,28 @@
             { op: 'fgSacCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, sac: sacC[2], nSac, done: 0 }, it.key);
           return;
         }
+        // « you may pay {1} and discard a card » (Conspiracy Theorist) : coût mixte mana + défausse
+        const discMix = /^(?:(\d+)\s+)?Discard<1\/Card>$/.exec(p.Cost || '');
+        if (discMix && fgMayCostDesc(sc, ref)) {
+          const costD = discMix[1] ? '{' + discMix[1] + '}' : '';
+          const handD = (s.players[ctrl] && s.players[ctrl].zones.hand.slice()) || [];
+          if (!handD.length || (costD && !planPay(s, ctrl, costD, 0, 0).ok)) return;
+          const descD = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
+          addAsk(s, ctrl, `${St().cardName(s, me)} : ${costD ? 'payer ' + costD + ' et ' : ''}défausser une carte ? (« ${descD} »)`,
+            { op: 'fgDiscCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, cost: costD }, it.key);
+          return;
+        }
+        // « you may exile one of them from your graveyard » (Conspiracy Theorist) : coût ExileFromGrave sur le lot défaussé
+        const exGC = /^ExileFromGrave<1\/([^>]+)>$/.exec(p.Cost || '');
+        if (exGC && /TriggeredCards/.test(exGC[1]) && fgMayCostDesc(sc, ref)) {
+          const batchE = (it.discGen != null && s.discAll && s.discAll.g === it.discGen) ? s.discAll.ids : [];
+          const candsE = batchE.filter((id) => { const cc = s.cards[id]; return cc && zoneOf(s, id) === 'graveyard' && fgValid(s, me, exGC[1], { card: cc }); });
+          if (!candsE.length) return; // rien à exiler : « If you do » n'a pas lieu
+          const descE = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
+          addAsk(s, ctrl, `${St().cardName(s, me)} : exiler une des cartes défaussées (${candsE.map((id) => St().cardName(s, s.cards[id])).join(', ')}) ? (« ${descE} »)`,
+            { op: 'fgExileCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, flt: exGC[1] }, it.key);
+          return;
+        }
         const tapXC = /^tapXType<X\/([^>]+)>$/.exec(p.Cost);
         if (tapXC) { // « tap X untapped Myr you control » (Myr Battlesphere) : X choisi, Myr engagés
           const cands = bfCards(s).filter((cc) => cc && cc.ctrl === ctrl && !cc.tapped && fgValid(s, me, tapXC[1], { card: cc }));
@@ -6427,8 +6449,10 @@
             case 'Spawner>TriggeredCard': (me.fgMem || []).forEach((id) => { const cc = cardOf(id) || s.cards[id]; if (cc) add({ card: cc }); }); break;
             case 'TriggeredAttackers': ((it.ctxIds || []).forEach((id) => add(s.cards[id] ? { card: cardOf(id) } : null))); break;
             // « Defined$ TriggeredCards » : le lot du déclencheur « un ou plusieurs … » (Kambal : pour chacun d'eux)
-            case 'TriggeredCards': { const batch = (it.czGen != null && s.czAll && s.czAll.g === it.czGen) ? s.czAll.ids : [];
-              for (const id of batch) { const cc = cardOf(id) || s.cards[id]; if (cc && (!it.czValid || fgValid(s, me, it.czValid, { card: cc }))) add({ card: cc }); } break; }
+            case 'TriggeredCards': { const batch = (it.czGen != null && s.czAll && s.czAll.g === it.czGen) ? s.czAll.ids
+              : (it.discGen != null && s.discAll && s.discAll.g === it.discGen) ? s.discAll.ids : [];
+              const vd = it.czGen != null ? it.czValid : it.discValid;
+              for (const id of batch) { const cc = cardOf(id) || s.cards[id]; if (cc && (!vd || fgValid(s, me, vd, { card: cc }))) add({ card: cc }); } break; }
             case 'TriggeredBlocker': case 'TriggeredBlockerLKICopy': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { card: s.cards[it.ctxOtherId] } : null); break;
             case 'TriggeredCardOwner': add(tc ? { pid: tc.owner } : null); break;
             // « Defined$ TriggeredCardOpponent » (Heartwood Storyteller) : les adversaires du joueur qui a déclenché
@@ -6453,6 +6477,8 @@
             case 'ReplacedPlayer': case 'TriggeredPlayer': case 'TriggeredActivator': add(it.ctxPid ? { pid: it.ctxPid } : null); break;
             case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredPlayer': case 'ValidLibrary Card.TopLibrary+OwnedBy TriggeredTarget': case 'ValidLibrary Card.TopLibrary+ControlledBy TriggeredTarget': { const q2 = it.ctxPid; add(q2 && s.players[q2] ? { pid: q2 } : null); break; }
             case 'ExiledWith': { for (const q2 of s.order) for (const id2 of s.players[q2].zones.exile || []) { const c2 = s.cards[id2]; if (c2 && me && c2.exBy === me.id) add({ card: c2 }); } break; }
+            // « RememberObjects$ ExiledCards » (Conspiracy Theorist) : les cartes exilées par le coût ExileFromGrave
+            case 'ExiledCards': (me.fgExCards || []).forEach((id2) => { const c2 = cardOf(id2); if (c2) add({ card: c2 }); }); break;
             // « Defined$ Imprinted » (Mimic Vat, Soul Foundry, Semblance Anvil, Fishing Gear) : les cartes
             // empreintes sur la source par « ChangeZone | Imprint$ True ». Forge les garde jusqu'à
             // « Cleanup | ClearImprinted$ True » et elles peuvent avoir changé de zone (Fishing Gear les met
@@ -12530,6 +12556,12 @@
       s.czHist = s.czHist || {}; s.czHist[g] = s.czAll.ids;
       const ks = Object.keys(s.czHist); if (ks.length > 40) delete s.czHist[ks[0]];
     }
+    if (ev === 'F:DiscardedAll' && ctx.card && ctx.card.id) {
+      // « Whenever you discard one or more nonland cards » : le lot des cartes défaussées dans le même événement
+      const g = s.fgEvt || 0;
+      s.discAll = (s.discAll && s.discAll.g === g) ? s.discAll : { g, ids: [] };
+      if (!s.discAll.ids.includes(ctx.card.id)) s.discAll.ids.push(ctx.card.id);
+    }
     if (ev === 'oppdiscard') { fire(s, 'F:Discarded', ctx); fire(s, 'F:DiscardedAll', ctx); }
     if (ev === 'targeted') { fire(s, 'F:BecomesTarget', ctx); fire(s, 'F:BecomesTargetOnce', ctx); }
     if (ev === 'F:Sacrificed') { // force/valeur de la créature sacrifiée (SVar Sacrificed$CardPower) : mémorisée au passage
@@ -12658,6 +12690,7 @@
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
         czGen: ev === 'F:ChangesZoneAll' ? (s.fgEvt || 0) : undefined, czValid: ev === 'F:ChangesZoneAll' && t.fg ? t.fg.ValidCards : undefined,
+        discGen: ev === 'F:DiscardedAll' ? (s.fgEvt || 0) : undefined, discValid: ev === 'F:DiscardedAll' && t.fg ? (t.fg.ValidCard || t.fg.ValidCards) : undefined,
         dmgGen: ev === 'F:DamageAll' ? (s.fgEvt || 0) : undefined,
         ctxIds: ctx.ids || undefined, ctxSrcs: ctx.srcs ? ctx.srcs.map((x) => x.id) : undefined,
         // Sort lancé qui a déclenché cette capacité (« if the amount of mana spent to cast IT was less than
@@ -13898,6 +13931,24 @@
       if (o.rest) applyEffects(s, sub, o.rest, o.srcId ? s.cards[o.srcId] : null);
       return true;
     }
+    if (o.op === 'fgDiscCostPick') { // carte choisie pour le coût « … Discard<1/Card> »
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return true;
+      const dc = s.cards[value]; if (!dc || zoneOf(s, value) !== 'hand') return false;
+      St().moveCard(s, ch.pid, value, { zone: 'graveyard' }, true);
+      L(s, ch.pid, `${pn(s, ch.pid)} défausse §0 (coût).`, [dc.key]);
+      fire(s, 'oppdiscard', { pid: ch.pid, card: dc });
+      forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
+      return true;
+    }
+    if (o.op === 'fgExilePick') { // carte exilée du cimetière pour le coût ExileFromGrave
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return true;
+      const ec = s.cards[value]; if (!ec || zoneOf(s, value) !== 'graveyard') return false;
+      St().moveCard(s, ch.pid, value, { zone: 'exile' }, true);
+      me.fgExCards = [value];
+      L(s, ch.pid, `${pn(s, ch.pid)} exile §0 du cimetière (coût).`, [ec.key]);
+      forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
+      return true;
+    }
     if (o.op === 'fgSacPick') {
       const c0 = s.cards[value]; if (!c0 || zoneOf(s, value) !== 'battlefield') return false;
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it);
@@ -14634,6 +14685,27 @@
       if (!cands.length) { L(s, ch.pid, `Rien à sacrifier pour §0.`, [ch.key]); return; }
       const nm = (id) => (s.db[(s.cards[id] || {}).key] || {}).nameFr || (s.db[(s.cards[id] || {}).key] || {}).name || id;
       addPick(s, ch.pid, `§0 : quel permanent sacrifier ?`, cands, { op: 'fgSacPick', it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti, sac: o.sac, nSac: o.nSac, done: o.done || 0 }, ch.key, cands.length, cands.map(nm));
+      return;
+    }
+    if (o.op === 'fgDiscCost') { // coût « 1 Discard<1/Card> » (Conspiracy Theorist) : payer, puis choisir la carte à défausser
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
+      if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} ne paie pas le coût de §0.`, [ch.key]); return; }
+      const P = s.players[ch.pid]; const hand = P ? P.zones.hand.slice() : [];
+      if (!hand.length) { L(s, ch.pid, `Rien à défausser pour §0.`, [ch.key], 'sys'); return; }
+      if (o.cost) { const plan = planPay(s, ch.pid, o.cost, 0, 0); if (!plan || !plan.ok) { L(s, ch.pid, `${pn(s, ch.pid)} ne peut pas payer ${o.cost} (§0).`, [ch.key], 'sys'); return; }
+        execPay(s, ch.pid, plan); L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.cost} (§0).`, [ch.key]); }
+      const nm = (id) => (s.db[(s.cards[id] || {}).key] || {}).nameFr || (s.db[(s.cards[id] || {}).key] || {}).name || id;
+      addPick(s, ch.pid, `§0 : quelle carte défausser (coût) ?`, hand, { op: 'fgDiscCostPick', it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti }, ch.key, hand.length, hand.map(nm));
+      return;
+    }
+    if (o.op === 'fgExileCost') { // coût « ExileFromGrave<1/Card.TriggeredCards> » (Conspiracy Theorist)
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
+      if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} n’exile rien du cimetière (§0).`, [ch.key]); return; }
+      const batch = (o.it && o.it.discGen != null && s.discAll && s.discAll.g === o.it.discGen) ? s.discAll.ids : [];
+      const cands = batch.filter((id) => { const cc = s.cards[id]; return cc && zoneOf(s, id) === 'graveyard' && fgValid(s, me, o.flt || 'Card', { card: cc }); });
+      if (!cands.length) return;
+      const nm = (id) => (s.db[(s.cards[id] || {}).key] || {}).nameFr || (s.db[(s.cards[id] || {}).key] || {}).name || id;
+      addPick(s, ch.pid, `§0 : quelle carte exiler du cimetière ?`, cands, { op: 'fgExilePick', it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti }, ch.key, cands.length, cands.map(nm));
       return;
     }
     if (o.op === 'fgCost') {

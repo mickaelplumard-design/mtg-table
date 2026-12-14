@@ -16938,5 +16938,66 @@ t('Cosmos Elixir : pioche si les PV dépassent les PV de départ, sinon gagne 2 
   return true;
 });
 
+// 479. Conspiracy Theorist : « Whenever this creature attacks, you may pay {1} and discard a card. If you do,
+//      draw a card. » puis « Whenever you discard one or more nonland cards, you may exile one of them from
+//      your graveyard. If you do, you may cast it this turn. » — coût mixte (1 Discard<1/Card>) et
+//      ExileFromGrave<1/Card.TriggeredCards> sur le lot défaussé.
+t('Conspiracy Theorist : payer {1} et défausser, piocher, puis exiler la carte défaussée pour la lancer', () => {
+  const s = H.game(db); s.phase = 'game';
+  s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const ct = H.add(s, 'A', k('Conspiracy Theorist'), 'battlefield');
+  const land = H.add(s, 'A', k('Forest'), 'battlefield');
+  const mtn = H.add(s, 'A', k('Mountain'), 'battlefield');
+  const disc = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const top = H.add(s, 'A', k('Island'), 'library');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: ct, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s, 60);
+  if (s.players.A.zones.exile[0] !== disc) return 'la carte défaussée n’est pas exilée : ' + JSON.stringify(H.zone(s, disc));
+  if (!s.players.A.zones.hand.includes(top)) return 'A n’a pas pioché';
+  if (!s.cards[land].tapped) return 'le coût {1} n’a pas été payé';
+  if (!s.cards[disc].mayPlay || s.cards[disc].mayPlay.pid !== 'A') return 'la carte exilée n’est pas lançable : ' + JSON.stringify(s.cards[disc].mayPlay);
+  const chk = MT.Rules.castCheck(s, 'A', disc, { force: true });
+  if (!chk || !chk.ok) return 'castCheck refuse la carte exilée : ' + JSON.stringify(chk);
+  return true;
+});
+
+t('Conspiracy Theorist : refuser le coût ne défausse pas et ne pioche pas ; une carte non-terrain seule déclenche le 2ᵉ', () => {
+  const s = H.game(db); s.phase = 'game';
+  s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const ct = H.add(s, 'A', k('Conspiracy Theorist'), 'battlefield');
+  const land = H.add(s, 'A', k('Forest'), 'battlefield');
+  const disc = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  const top = H.add(s, 'A', k('Island'), 'library');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: ct, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  const prev = H.yes; H.yes = false;
+  try { H.resolve(s, 40); } finally { H.yes = prev; }
+  if (!s.players.A.zones.hand.includes(disc)) return 'la carte a été défaussée malgré le refus';
+  if (!s.players.A.zones.library.includes(top)) return 'A a pioché malgré le refus';
+  if (s.cards[land].tapped) return 'le terrain a été engagé malgré le refus';
+  if (s.players.A.zones.exile.length) return 'une carte a été exilée malgré le refus';
+  // défausse d'un TERRAIN : le 2ᵉ déclencheur (« nonland cards ») ne doit pas partir
+  const s2 = H.game(db); s2.phase = 'game';
+  const ct2 = H.add(s2, 'A', k('Conspiracy Theorist'), 'battlefield');
+  const l2 = H.add(s2, 'A', k('Forest'), 'battlefield');
+  const l3 = H.add(s2, 'A', k('Island'), 'battlefield');
+  const landHand = H.add(s2, 'A', k('Mountain'), 'hand');
+  H.add(s2, 'A', k('Island'), 'library');
+  // jouer le terrain n'est pas une défausse : on passe par le coût d'attaque (FOREST + ISLAND → {1}) qui défausse le terrain
+  s2.turn = { pid: 'A', n: 5, step: 'attackers' }; s2.prio = { pid: 'A', passed: [] };
+  s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s2, 'A', { type: 'attack', id: ct2, def: 'B' });
+  H.act(s2, 'A', { type: 'confirmAttack' });
+  H.resolve(s2, 60);
+  if (s2.players.A.zones.exile.length) return 'un terrain défaussé a déclenché l’exil';
+  if (!s2.players.A.zones.graveyard.includes(landHand)) return 'le terrain défaussé n’est pas au cimetière';
+  if (s2.cards[landHand].mayPlay) return 'un terrain défaussé a reçu une permission de lancement';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
