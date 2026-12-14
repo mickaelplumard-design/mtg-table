@@ -5202,6 +5202,8 @@
         // Les boutons « Aller au combat » et « Passer le tour » ne sont plus dans le bandeau : on les retrouve ici
         if (V.turn && V.turn.step && V.turn.step !== 'mulligan') items.push({ label: '▶ ' + passLabel(), fn: () => primaryAction() }, '-');
         items.push({ check: LS.get('mt.zoom', true), label: 'Zoom des cartes au survol', fn: () => LS.set('mt.zoom', !LS.get('mt.zoom', true)) });
+        // Filet de sécurité : si l'affichage reste agrandi (clavier iOS), on remet l'échelle à 1.
+        items.push({ label: '↺ Rétablir l’affichage (zoom de la page)', fn: () => resetPageZoom() });
         // Les cartes ne se superposent jamais : chaque plateau est rangé par type à la taille de MON écran
         items.push({ check: autoSortOn, label: 'Tri automatique des plateaux', hint: 'Créatures, autres permanents et terrains sont rangés en rangées, à la taille de ton écran : aucune carte ne se chevauche, ni chez toi ni chez les adversaires. Désactive-le pour garder les positions d’origine.', fn: () => { autoSortOn = !autoSortOn; LS.set('mt.autoSort', autoSortOn); renderGame(); } });
         items.push({ check: LS.get('mt.manualPay', true), label: 'Demander quelles sources engager pour payer', hint: 'Ouvre une fenêtre avant chaque sort : tu coches les terrains et artefacts à utiliser (les réductions de coût restent calculées par le jeu).', fn: () => LS.set('mt.manualPay', !LS.get('mt.manualPay', true)) });
@@ -5642,11 +5644,16 @@
   // iOS garde le zoom de page après le focus d'un champ : toute fenêtre s'ouvrait alors « en zoom »
   // (la liste de recherche d'un tutor notamment). On remet l'échelle à 1 à chaque ouverture, puis on
   // rend la main au pincement. Le procédé tient au changement du meta viewport lui-même.
+  // iOS agrandit la page quand un champ de saisie prend le focus, et l'échelle reste après la fermeture
+  // de la fenêtre. Le retour à 1 n'est pris en compte qu'une fois le clavier refermé : on retente.
   function resetPageZoom() {
     const vm = document.querySelector('meta[name="viewport"]'); if (!vm) return;
     const base = 'width=device-width, initial-scale=1';
-    vm.setAttribute('content', base + ', maximum-scale=1');
-    setTimeout(() => vm.setAttribute('content', base), 60);
+    for (const delai of [0, 150, 400, 800]) setTimeout(() => {
+      vm.setAttribute('content', base + ', maximum-scale=1, user-scalable=no');
+      window.scrollTo(0, 0);
+      setTimeout(() => vm.setAttribute('content', base), 40);
+    }, delai);
   }
   function openModal(m) {
     modal = m; $('#modalWrap').hidden = false;
@@ -5661,6 +5668,8 @@
       const shuffle = $('#shuffleOnClose') && $('#shuffleOnClose').checked;
       act({ type: 'endLook', shuffle });
     }
+    // Le champ de recherche gardait le focus après la fermeture : iOS restait zoomé sur lui.
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = '';
     // iPhone : la fenêtre large (liste du deck, cimetière…) élargit la page ; en la fermant le navigateur
     // ne recadre pas et on retrouve un plateau minuscule, dézoomé. On refait la mise en page nous-mêmes.
