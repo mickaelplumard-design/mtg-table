@@ -867,7 +867,7 @@
   }
   function viewFor(s, viewer) {
     const v = { phase: s.phase, mode: modeOf(s), startLife: s.phase === 'game' ? s.startLife : effLife(s), lifeAuto: s.lifeAuto !== false, cmdMode: cmdMode(s), roll: s.roll || null, firstNoDraw: !!s.firstNoDraw, mullFree: s.mullFree || 'first', monarch: s.monarch || null, initiative: s.initiative || null, order: s.order, turn: s.turn, log: s.log, seq: s.seq, dbRev: s.dbRev, players: {}, cards: {}, me: viewer,
-      stack: s.stack || [], prio: s.prio, combat: s.combat, keep: s.keep || [], winner: s.winner, choices: s.choices || [], lastWarn: s.lastWarn, strict: s.strict !== false, undoReq: s.undoReq || null, restartReq: s.restartReq || null, spectators: Object.values(s.spectators || {}) };
+      stack: s.stack || [], prio: s.prio, combat: s.combat, keep: s.keep || [], winner: s.winner, choices: s.choices || [], lastWarn: s.lastWarn, strict: s.strict !== false, undoReq: s.undoReq || null, restartReq: s.restartReq || null, auSalon: !!s.auSalon, spectators: Object.values(s.spectators || {}) };
     for (const it of v.stack) if (it.cardId && s.cards[it.cardId]) v.cards[it.cardId] = s.cards[it.cardId];
     // emblèmes et effets Forge en cours (pseudo-cartes sans zone, publiques)
     v.fgEmb = (s.fgEmb || []).filter((id) => s.cards[id]); for (const id of v.fgEmb) v.cards[id] = s.cards[id];
