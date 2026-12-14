@@ -3525,7 +3525,7 @@
     const rm = ruleMods(s, pid); const p = s.players[pid]; const my = s.turn && s.turn.pid === pid;
     const own = c.owner === pid || loc.pid === pid;
     const rmk = (k) => i.rmods.find((m) => m.k === k);
-    const mp = c.mayPlay && c.mayPlay.pid === pid && mayCondOk(s, pid, c.mayPlay) ? c.mayPlay : null;
+    const mp = c.mayPlay && c.mayPlay.pid === pid && !(c.mayPlay.exileOnly && loc.zone !== 'exile') && mayCondOk(s, pid, c.mayPlay) ? c.mayPlay : null;
     if (loc.zone === 'graveyard') {
       if (own && land && rm.gyLands) out.push({ alt: 'gyLand', via: 'depuis son cimetière', land: true });
       { const mh = own && i.text.match(/^Mayhem(?: ((?:\{[^}]+\})+))?/m); if (mh && s.turn && c.discT === s.turn.n) out.push({ alt: 'mayhem', via: 'avec mayhem (défaussée ce tour)', cost: mh[1] || undefined, land: land || undefined }); }
@@ -5068,7 +5068,7 @@
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier'],
     Clash: ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'],
     ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility'],
-    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType'],
+    Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
@@ -5615,7 +5615,7 @@
       // corpus l'utilisent) : « tu peux jouer les cartes mémorisées (ce tour-ci) ». Sans cette reconnaissance,
       // fgWhy refusait « effet statique Play » et la carte retombait sur la lecture du texte, clauses
       // conditionnelles comprises (Bonehoard Dracosaur : les deux jetons restaient « à faire à la main »).
-      if (!sc.svar[n] && /^Play$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True' } }); continue; }
+      if (!sc.svar[n] && /^Play$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True' }, own: p.EffectOwner || null, forget: p.ForgetOnMoved || null }); continue; }
       if (!sc.svar[n]) return 'statique ' + n; const st = fgParams(sc.svar[n]);
       if (st.Mode === 'Continuous' && st.MayPlay === 'True' && REM.test(st.Affected || '') && /^(Exile|Graveyard)$/.test(st.AffectedZone || 'Exile') && p.RememberObjects
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description', 'CheckSVar', 'SVarCompare', 'Condition']))
@@ -7302,7 +7302,7 @@
           const until = du === 'endStep' ? (s.turn && s.turn.pid === ctrl ? 'turn' : 'next') : du;
           const rem = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean) : [];
           const DUR = { turn: 'ce tour-ci', next: "jusqu'à la fin de son prochain tour", yourTurn: "jusqu'à son prochain tour" };
-          for (const { k, st: st0, tp, cond: cond0 } of ef) { const st = st0 || { tp };
+          for (const { k, st: st0, tp, cond: cond0, own: own0, forget: forget0 } of ef) { const st = st0 || { tp };
             if (k === 'gyPlay') { const P2 = s.players[ctrl]; if (P2) { const cr = /^Creature/.test(String(st.Affected || '')); P2.gyCastTmp = { n: s.turn ? s.turn.n : 0, until, f: cr ? 'creature' : '', lim: +st.MayPlayLimit || 0, used: 0 }; L(s, ctrl, `${pn(s, ctrl)} peut lancer ${cr ? 'des sorts de créature' : 'des sorts'} depuis son cimetière ce tour-ci${+st.MayPlayLimit === 1 ? ' (un seul)' : ''}.`, [], 'sys'); } continue; }
             if (k === 'nomax') { for (const q of st.Affected === 'You' ? [ctrl] : st.Affected === 'Opponent' ? opps : living(s)) s.players[q].noMax = true; L(s, ctrl, `${st.Affected === 'You' ? pn(s, ctrl) + ' n’a' : 'Les joueurs n’ont'} plus de taille maximale de main pour le reste de la partie.`, [], 'sys'); }
             // « your life total can't change » (Flare of Fortitude) : figé jusqu'à la fin du tour (texte imprimé)
@@ -7314,8 +7314,11 @@
               L(s, ctrl, `Les adversaires de ${pn(s, ctrl)} ne peuvent pas gagner de points de vie ${until === 'turn' ? 'ce tour-ci' : (DUR[until] || 'ce tour-ci')} (§0).`, [me.key], 'sys'); continue; }
             if (k === 'may') for (const c of rem) {
               if (zoneOf(s, c.id) !== (st.AffectedZone || 'Exile').toLowerCase() || (/nonLand/.test(st.Affected) && isType(s.db, c, 'Land'))) continue;
-              c.mayPlay = { pid: ctrl, until, n: n0, land: !/nonLand/.test(st.Affected), free: st.MayPlayWithoutManaCost === 'True', anyMana: st.MayPlayIgnoreType === 'True' || st.MayPlayIgnoreColor === 'True', cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null };
-              L(s, ctrl, `${pn(s, ctrl)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0).`, [me.key, c.key]);
+              // « its owner may cast it » (EffectOwner$ TargetedOwner) : la permission appartient au
+              // PROPRIÉTAIRE de la carte exilée, pas au contrôleur de l'effet (Aerial Extortionist).
+              const mpPid = /^(?:TargetedOwner|Owner)$/.test(String(own0 || '')) && c.owner ? c.owner : ctrl;
+              c.mayPlay = { pid: mpPid, until, n: n0, land: !/nonLand/.test(st.Affected), free: st.MayPlayWithoutManaCost === 'True', anyMana: st.MayPlayIgnoreType === 'True' || st.MayPlayIgnoreColor === 'True', exileOnly: /Exile/.test(String(forget0 || '')) || undefined, cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null };
+              L(s, mpPid, `${pn(s, mpPid)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0).`, [me.key, c.key]);
             }
             if (k === 'noAtk') for (const o of defd(p.RememberObjects).filter((x) => x.pid)) {
               // « jusqu'à TON prochain tour » : l'expiration se compte sur le contrôleur de l'effet (exp),

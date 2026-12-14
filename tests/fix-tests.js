@@ -15479,5 +15479,37 @@ t('Kogla and Yidaro : défaussé, détruit un artefact, se mélange dans la bibl
   return true;
 });
 
+// 832. Aerial Extortionist : « exile up to one target nonland permanent. For as long as that card remains
+// exiled, ITS OWNER may cast it. » — le nœud Forge `Effect | StaticAbilities$ Play | EffectOwner$ TargetedOwner
+// | ForgetOnMoved$ Exile` était refusé (paramètre Effect.EffectOwner inconnu), donc rien n'était exilé.
+t('Aerial Extortionist : la carte exilée est jouable par son propriétaire, et seulement tant qu’elle reste en exil', () => {
+  const AK = Object.keys(db).find((x) => db[x].name === 'Aerial Extortionist');
+  if (!AK) return 'fiche absente de la base';
+  const s = H.game(db);
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.lands(s, 'B', k('Forest'), 2);
+  const ae = H.add(s, 'A', AK, 'hand');
+  s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: ae, free: true });
+  for (let i = 0; i < 14; i++) {
+    const it = (s.stack || [])[0]; const ch = (s.choices || [])[0];
+    if (ch) { MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: ch.options ? ch.options[0] : true }); continue; }
+    if (it && it.trig && !(it.targets || []).length) { MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] }); continue; }
+    if (!(s.stack || []).length) break;
+    MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  H.resolve(s);
+  if (H.zone(s, bear) !== 'exile') return 'la créature visée n’est pas exilée (zone = ' + H.zone(s, bear) + ')';
+  const mp = s.cards[bear].mayPlay || {};
+  if (mp.pid !== 'B') return 'permission donnée à ' + mp.pid + ' au lieu du propriétaire B';
+  const okB = MT.Rules.castCheck(s, 'B', bear, { force: true });
+  if (!okB.ok) return 'le propriétaire ne peut pas lancer sa carte : ' + okB.why;
+  // hors de l’exil, la permission disparaît (« for as long as that card remains exiled »)
+  MT.State._.moveCard(s, 'B', bear, { zone: 'graveyard' }, true);
+  const okG = MT.Rules.castCheck(s, 'B', bear);
+  if (okG.ok) return 'la carte reste jouable depuis le cimetière après avoir quitté l’exil';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
