@@ -1337,7 +1337,7 @@
       } catch (e) { /* jamais bloquant */ }
     }
     try { MT.Rules.setCards && MT.Rules.setCards(DB); } catch (e) { /* base indisponible : le moteur garde sa fiche */ }
-    try { hideMenu(); } catch (e) { /* le menu ne survit pas à un changement d'état */ }
+    try { if (!menuStable) hideMenu(); } catch (e) { /* le menu ne survit pas à un changement d'état */ }
     if (net && net.isHost && net.viewPid) PID = net.viewPid; else if (!(net && net.isHost)) PID = sessionStorage.getItem('mt.pid') || PID;
     { const m = V.mind; const me0 = PID; // contrôle d'un autre joueur : on passe sur ses cartes au début, bouton pour revenir à soi
       if (m && m.active && m.by === me0) { const k = m.q + '#' + m.tn + m.kind; if (MIND_SEEN !== k) { MIND_SEEN = k; MIND_AS = m.q; } if (MIND_AS === m.q) PID = m.q; } else MIND_AS = null; }
@@ -4630,8 +4630,14 @@
     // Appui long sur ma bibliothèque : la liste de mon deck et des cartes restantes (le clic droit sur ordinateur)
     const libPile = e.target.closest('.pile[data-zone="library"]');
     if (libPile && libPile.dataset.pid === PID) {
+      // Appui long = le menu du clic droit (corrections directes ; « Voir la liste de mon deck » est dedans).
+      // Avant, la liste s'ouvrait d'elle-même et iOS agrandissait l'écran au passage.
       clearTimeout(lpT);
-      lpT = setTimeout(() => { lpT = null; if (drag && drag.moved) return; drag = null; openModal({ type: 'myDeck' }); }, 450);
+      const ex = e.clientX, ey = e.clientY, el = libPile;
+      lpT = setTimeout(() => {
+        lpT = null; if (drag && drag.moved) return; drag = null;
+        if (el.isConnected) el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: ex, clientY: ey }));
+      }, 450);
       return;
     }
     if (!LS.get('mt.zoom', true)) return;
@@ -5204,7 +5210,8 @@
         items.push({ check: full, cls: 'radio', label: 'Partout : à chaque changement de priorité', hint: 'Chaque étape, chaque sort : pour tout contrôler toi-même.', fn: () => setMode('full') });
         // La section « Partie » (recommencer / salon / abandonner / quitter) a été retirée :
         // ces commandes sont déjà dans le bandeau du haut.
-        setTimeout(() => showMenu(r.left, r.bottom + 4, items), 0);
+        // `true` : menu stable — un rafraîchissement de l'état le refermait aussitôt.
+        setTimeout(() => showMenu(r.left, r.bottom + 4, items, true), 0);
         break;
       }
       case 'leave': leave(); break;
@@ -5224,10 +5231,12 @@
   // ---------- Menus contextuels ----------
   const menu = $('#ctxMenu');
   let menuItems = [];
-  function hideMenu() { menu.hidden = true; }
+  function hideMenu() { menu.hidden = true; menuStable = false; }
   let menuPos = { x: 0, y: 0 };
   let menuOpenedAt = 0;
-  function showMenu(x, y, items) {
+  let menuStable = false;
+  function showMenu(x, y, items, stable) {
+    menuStable = !!stable;
     menuPos = { x, y }; menuOpenedAt = Date.now();
     menuItems = [];
     menu.innerHTML = items.map((it) => {

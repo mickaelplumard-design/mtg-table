@@ -2306,3 +2306,8 @@ html:not(.touch) #handBar .tools { gap: 6px; }
   font-size: 12.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   line-height: 1.45; font-stretch: normal; letter-spacing: normal;
 }
+
+/* Pincer sur un plateau : le geste appartient au jeu. Les cartes du champ de bataille laissaient le
+   navigateur faire son zoom de page (`touch-action: pinch-zoom` héritée de .card) : la page s'agrandissait
+   en même temps que le plateau et on ne pouvait plus revenir en arrière sur iPhone. */
+.bfin .card, .bf .card { touch-action: none; }
