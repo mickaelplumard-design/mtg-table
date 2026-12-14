@@ -16209,5 +16209,27 @@ t('Xenagos, the Reveler : le −6 permet de mettre les créatures et terrains ex
   return true;
 });
 
+// 859. Wand of Wonder : le d20 fixe X (10-19 → 2), chaque adversaire exile jusqu'à un éphémère/rituel
+//      (ImprintFound), le reste repart mélangé (IsRemembered+!IsImprinted), puis on peut en lancer jusqu'à X
+//      sans payer. Seules les cartes empreintes restent en exil ; le sort choisi se résout.
+t('Wand of Wonder : d20, exil des sorts adverses, reste remélangé, sort choisi lancé gratuitement', () => {
+  const s = H.game3(db);
+  const wand = H.add(s, 'A', k('Wand of Wonder'), 'battlefield');
+  for (let i = 0; i < 4; i++) { const l = H.add(s, 'A', k('Mountain'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: l }); }
+  const junkB = H.add(s, 'B', k('Mountain'), 'library'); const spB = H.add(s, 'B', k('Dark Ritual'), 'library');
+  const junkC = H.add(s, 'C', k('Forest'), 'library'); const spC = H.add(s, 'C', k('Dark Ritual'), 'library');
+  const idx = MT.Rules.info(db, s.cards[wand]).acts.findIndex((a) => /4/.test(a.cost || ''));
+  if (idx < 0) return 'capacité {4}, {T} introuvable';
+  MT.Rules.action(s, 'A', { type: 'activate', id: wand, idx });
+  const rnd = Math.random; Math.random = () => 0.55; // d20 = 12 → X = 2
+  H.multiValues = [spB];
+  try { H.resolve(s); } catch (e) { return 'exception: ' + e.message; }
+  finally { Math.random = rnd; H.multiValues = null; }
+  if (H.zone(s, spB) !== 'graveyard') return 'le sort choisi n’a pas été lancé/résolu (zone ' + H.zone(s, spB) + ')';
+  if (H.zone(s, spC) !== 'exile') return 'le sort non choisi quitte quand même l’exil (' + H.zone(s, spC) + ')';
+  if (H.zone(s, junkB) !== 'library' || H.zone(s, junkC) !== 'library') return 'les cartes non trouvées ne retournent pas en bibliothèque (' + H.zone(s, junkB) + '/' + H.zone(s, junkC) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
