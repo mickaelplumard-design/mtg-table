@@ -820,8 +820,15 @@
     if (sallesFermees.size) saves = saves.filter((g) => !sallesFermees.has(String(g.code || '').toUpperCase()));
     const liveCodes = new Set(rooms.map((r) => String(r.code || '').toUpperCase())); // parties en ligne en ce moment
     const savesParCode = new Map(saves.map((g) => [String(g.code || '').toUpperCase(), g]));
-    // Salles supprimées depuis un autre appareil (gardées sur disque par net.js) : on ne les montre plus.
+    // Salles supprimées depuis un autre appareil (gardées sur disque par net.js) et suppressions
+    // connues du serveur : on ne montre plus une copie locale antérieure à la suppression.
     const fermeesDisque = (MT.Net && MT.Net.fermees) ? MT.Net.fermees() : {};
+    const supprimeesSrv = (MT.Srv && MT.Srv.supprimees) ? MT.Srv.supprimees() : {};
+    const effacee = (g) => {
+      const c = String(g && g.code || '').toUpperCase();
+      const at = Math.max(Number(fermeesDisque[c]) || 0, Number(supprimeesSrv[c]) || 0);
+      return !!at && !((Number(g && g.t) || 0) > at); // une sauvegarde plus récente (même code relancé) reste visible
+    };
     const plTxt = (names, host, cols) => names.map((n) => {
       const c = nameColor(n) || (cols && cols[n]) || ''; // ma couleur actuelle prime sur celle annoncée par une ancienne salle
       return `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(n)}</span>` + (n === host ? ' <span class="muted">(hôte)</span>' : '');
@@ -907,7 +914,7 @@
     // d'un appareil à l'autre). Seules les parties commencées restent, pour pouvoir les reprendre.
     const mineHTML = saves.filter((g) => {
       if (liveCodes.has(String(g.code || '').toUpperCase())) return false;
-      if (fermeesDisque[String(g.code || '').toUpperCase()]) return false;   // salle supprimée ailleurs
+      if (effacee(g)) return false;   // supprimée par l'hôte (ou sur un autre appareil)
       const st = g.state || null;
       return (st ? st.phase : g.phase) === 'game';
     }).map((g) => {
@@ -958,11 +965,8 @@
     }).join('');
     // 2) Salles ouvertes par d'autres
     const mineCodes = new Set(saves.map((g) => g.code));
-    // Le code vient de la connexion, jamais du texte affiché : le libellé « … » du bandeau faisait
-    // apparaître une fausse salle « — · salle ouverte · tu es dans cette salle » avant toute connexion.
+    // Toutes les salles annoncées sont visibles par tout le monde : plus de masquage local.
     const curCode = String((net && net.code) || '').trim().toUpperCase();
-    // Toutes les salles annoncées sur le site, y compris celles dont j'ai une sauvegarde (elles sont en ligne)
-    const masquees = rooms.filter((r) => !(curCode && String(r.code || '').toUpperCase() === curCode) && roomGone(r));
     // L'annonce d'une salle peut être plus ancienne que la partie (hôte sur un onglet non rechargé) :
     // si la sauvegarde serveur connaît plus de commandants pour un joueur (deck partenaire), on la préfère.
     const plSalle = (r) => {
@@ -977,7 +981,7 @@
       }) : plS);
       return Object.assign({}, r, { pl });
     };
-    const othersHTML = rooms.filter((r) => !(curCode && String(r.code || '').toUpperCase() === curCode) && !roomGone(r)).map((r) => {
+    const othersHTML = rooms.filter((r) => !(curCode && String(r.code || '').toUpperCase() === curCode)).map((r) => {
       const inGame = r.phase === 'game';
       // Salle créée avec mon pseudo (la mention « (admin) » ne compte pas) : je dois pouvoir la reprendre,
       // et la rejoindre en violet comme mes parties sauvegardées. Un admin peut supprimer n'importe laquelle.
@@ -1000,14 +1004,7 @@
     const hereHTML = (/^[A-Z0-9]{4,}$/.test(curCode) && (!V || V.phase !== 'game'))
       ? `<li class="here"><span class="grow"><span class="muted">📍 Ta salle :</span> <b>${esc(curCode)}</b> · <span class="ok">salle ouverte</span> <span class="muted">· tu es dedans</span></span></li>` : '';
     const rl = $('#roomsList');
-    // Parties gardées sur disque mais notées supprimées depuis un autre appareil : elles étaient
-    // invisibles sans explication (une partie continuée sur l'iPhone disparaissait sur l'ordinateur).
-    const masqueesSave = saves.filter((g) => fermeesDisque[String(g.code || '').toUpperCase()]);
-    const nMasq = masquees.length + masqueesSave.length;
-    const hiddenHTML = nMasq
-      ? `<li class="muted"><span class="grow">${nMasq} salle${nMasq > 1 ? 's' : ''} masquée${nMasq > 1 ? 's' : ''} sur cet appareil${masqueesSave.length ? ` (supprimée${masqueesSave.length > 1 ? 's' : ''} depuis un autre appareil : ${masqueesSave.slice(0, 3).map((g) => esc(g.code)).join(', ')})` : ''}</span><button class="small ghost" type="button" data-rshowall>Tout réafficher</button></li>`
-      : '';
-    const html = hereHTML + othersHTML + mineHTML + hiddenHTML || '<li class="muted">Aucune salle ouverte.</li>';
+    const html = hereHTML + othersHTML + mineHTML || '<li class="muted">Aucune salle ouverte.</li>';
     // On ne redessine que si le contenu change : une annonce reçue entre les deux appuis d'une poubelle
     // reconstruisait la liste et effaçait le ✓ armé, la suppression ne partait jamais.
     if (rl && rl.dataset.html !== html) { rl.innerHTML = html; rl.dataset.html = html; appliquerArmes(rl); }
@@ -1054,21 +1051,6 @@
     const pRooms = Promise.race([MT.Net.listRooms().catch(() => null), new Promise((res) => setTimeout(() => res(null), 6000))]).then((rooms) => {
       if (Array.isArray(rooms)) { lastRooms = rooms; if (!$('#room').hidden) renderRooms(lastRooms); }
     });
-    // Un appareil qui détient une partie commencée que le serveur ne connaît pas (ou plus) la lui
-    // pousse : la liste des salles devient la même sur tous les appareils.
-    try {
-      const fermees = (MT.Net && MT.Net.fermees) ? MT.Net.fermees() : {};
-      const phaseSrv = new Map(((MT.Srv && MT.Srv.liste) ? MT.Srv.liste() : [])
-        .map((s) => [String(s.code || '').toUpperCase(), s.phase]));
-      for (const g of (MT.Net.savedGames() || [])) {
-        const st = g.state || null;
-        if (!st || st.phase !== 'game') continue;                 // seule une partie commencée se partage
-        const cle = String(g.code || '').toUpperCase();
-        if (fermees[cle]) continue;                               // salle supprimée : ne pas la ressusciter
-        if (phaseSrv.get(cle) === 'game') continue;               // le serveur a déjà la version jouée
-        if (MT.Srv && MT.Srv.sauver) MT.Srv.sauver(cle, st);
-      }
-    } catch (e) { /* sauvegarde locale illisible : on ignore */ }
     await Promise.all([pSrv, pRooms]);
     roomsBusy = false; if (btn) btn.classList.remove('busy');
     renderRooms(lastRooms);
@@ -1078,7 +1060,6 @@
     const j = e.target.closest('[data-rjoin]'), sp = e.target.closest('[data-rspec]');
     const rs = e.target.closest('[data-rresume]'), del = e.target.closest('[data-rdel]');
     const dr = e.target.closest('[data-rdelroom]');
-    if (e.target.closest('[data-rshowall]')) { LS.set('mt.gone', {}); if (MT.Net.oublierFermees) MT.Net.oublierFermees(); refreshRooms(); return; }
     if (dr) {
       // Supprimer une salle de la liste : même convention que la poubelle des parties sauvegardées (deux appuis)
       const code = dr.dataset.rdelroom;

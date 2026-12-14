@@ -7,6 +7,7 @@
   const MT = (window.MT = window.MT || {});
   let absent = false;
   let liste = [];                       // dernières sauvegardes connues (sans les états)
+  let srvSupprimees = {};               // codes supprimés côté serveur → date (ms)
   const etats = new Map();              // code -> { code, t, state } prêts à reprendre
   let minuterie = null, dernierEnvoi = 0;
   const MAX_ETAT = 3 * 1024 * 1024;     // au-delà, on ne pousse pas (le serveur accepte 8 Mo)
@@ -70,6 +71,7 @@
     const j = await appeler('/saves?days=3650');
     if (!j || !Array.isArray(j.saves)) return etatsListe();
     liste = j.saves;
+    srvSupprimees = (j.supprimees && typeof j.supprimees === 'object') ? j.supprimees : {};
     // Les états complets ne sont demandés que pour « Reprendre » : la liste reste légère.
     return etatsListe();
   }
@@ -77,6 +79,7 @@
   const etatsListe = () => [...etats.values()].sort((a, b) => b.t - a.t);
   // Liste des parties gardées par le serveur (sans les états) : l'écran des salons s'en sert
   const listeSaves = () => liste.slice();
+  const supprimeesSrv = () => srvSupprimees;
   // État complet d'une partie, demandé au moment où l'on clique « Reprendre »
   async function etat(code) {
     const cle = String(code || '').toUpperCase();
@@ -166,7 +169,7 @@
   }
 
   MT.Srv = {
-    sauver, oublier, charger, flux, etats: etatsListe, liste: listeSaves, etat, quandProfil, pousserDecks, tirerDecks, profil, garderProfil, deconnecter,
+    sauver, oublier, charger, flux, etats: etatsListe, liste: listeSaves, supprimees: supprimeesSrv, etat, quandProfil, pousserDecks, tirerDecks, profil, garderProfil, deconnecter,
     dispo: () => (absent ? 'absent' : 'ok'),
     forge,
   };

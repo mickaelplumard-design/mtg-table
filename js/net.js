@@ -57,8 +57,13 @@
         // Salle supprimée depuis un autre appareil : celui-ci jette sa copie locale, sinon elle
         // serait repoussée au serveur au prochain rafraîchissement et la salle reviendrait.
         if (info.closed) {
-          noterFermee(info.code);
-          try { const all = readSaves(); if (all[info.code]) { delete all[info.code]; writeSaves(all); } } catch (e) { /* stockage plein */ }
+          // Seule la suppression explicite (poubelle de l'hôte) condamne la sauvegarde locale.
+          // Une simple fermeture (onglet fermé, salon vide, F5) ne doit pas masquer une partie
+          // qui sera reprise ou relancée sous le même code.
+          if (info.deleted) {
+            noterFermee(info.code);
+            try { const all = readSaves(); if (all[info.code]) { delete all[info.code]; writeSaves(all); } } catch (e) { /* stockage plein */ }
+          }
         }
         if (fluxCb) { try { fluxCb(roomsFiltrees(fluxRooms)); } catch (e) { /* interface pas prête */ } }
       };
@@ -469,7 +474,7 @@
     const cle = String(code || '').toUpperCase();
     const effacer = () => {
       const all = readSaves(); delete all[code]; delete all[cle]; writeSaves(all);
-      announce({ code: cle, closed: true });
+      announce({ code: cle, closed: true, deleted: true });
     };
     if (MT.Srv && MT.Srv.oublier) {
       return Promise.resolve(MT.Srv.oublier(code)).then((ok) => {

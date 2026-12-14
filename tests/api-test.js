@@ -206,6 +206,8 @@ test('oublier une sauvegarde la retire du serveur', async () => {
   const r = await fetch(U + '/api/saves/OUBLI', { method: 'DELETE', headers: { cookie: moi } });
   assert.equal(r.status, 200);
   assert.equal((await fetch(U + '/api/saves/OUBLI', { headers: { cookie: moi } })).status, 404);
+  const liste = await (await fetch(U + '/api/saves')).json();
+  assert.ok(liste.supprimees && liste.supprimees.OUBLI > 0);
 });
 
 test('seul l’hôte (ou un admin) peut supprimer une sauvegarde', async () => {
