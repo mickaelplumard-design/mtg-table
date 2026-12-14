@@ -2720,8 +2720,10 @@
     const chips = PCTR.filter(([k]) => pcVal(p, k) > 0).map(([k, t]) => `<span class="chip pctr pc-${k}" data-pc="${k}" data-pid="${pid}" title="${esc(t)} — clic : +1, clic droit : −1">${k === 'poison' ? POISON_SVG : PCTR_IC[k]}<b>${pcVal(p, k)}</b></span>`).join('');
     // Emblèmes / effets en cours de ce joueur (texte ; survol : la carte « emblème » en grand)
     const embs = (V.fgEmb || []).map((id) => V.cards[id]).filter((c) => c && c.emblem && c.ctrl === pid);
-    const emb = embs.map((c) => { const d = DB[c.key] || {}; const k = c.emblem.once ? '⏳ Différé' : c.emblem.until ? '⏳ Effet' : '✦ Emblème';
-      return `<span class="chip emb" data-emb="${c.id}">${k} : ${esc(d.nameFr || d.name || '?')}</span>`; }).join('');
+    // Une seule pastille, courte : le détail (lesquels) s'affiche au survol et à l'appui long.
+    const embNoms = embs.map((c) => { const d = DB[c.key] || {}; const k = c.emblem.once ? '⏳' : c.emblem.until ? '⏳' : '✦';
+      return k + ' ' + (d.nameFr || d.name || '?'); });
+    const emb = embs.length ? `<span class="chip emb" data-emb="${embs[0].id}" title="${esc(embNoms.join(' · '))}">✦ Emblème${embs.length > 1 ? ' ×' + embs.length : ''}</span>` : '';
     // Plus de bulle « ＋ » : ses fonctions (PV, poison, expérience, énergie, rad, tickets) s'ouvrent
     // au clic droit, ou à l'appui long, sur le bandeau entier du joueur.
     return `${chips}${emb}`;

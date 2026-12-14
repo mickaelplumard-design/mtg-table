@@ -6804,7 +6804,11 @@
             const rr = fgRepl(sc, rp, true);
             if (rr) {
               const id = 'c' + s.nextId++; const n0 = s.turn ? s.turn.n : 0;
-              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: /EndOfTurn|UntilEndOfTurn/.test(p.Duration || '') ? 'turn' : null, n: n0 }, fgRepl: [{ fg: rp, rp: rr }], counters: {}, mods: [], kwTemp: {} };
+              // « … that would be dealt to you this turn » sans Duration$ (Riot Control) : sans ça l'effet
+              // restait pour toujours et prévenait toutes les blessures jusqu'à la fin de la partie.
+              const tmpTurn = /EndOfTurn|UntilEndOfTurn/.test(p.Duration || '')
+                || /this turn|ce tour-ci|jusqu['’]à la fin du tour/i.test(String(rp.Description || '') + ' ' + String(p.Description || ''));
+              s.cards[id] = { id, key: me.key, owner: ctrl, ctrl, emblem: { until: tmpTurn ? 'turn' : null, n: n0 }, fgRepl: [{ fg: rp, rp: rr }], counters: {}, mods: [], kwTemp: {} };
               s.fgEmb = (s.fgEmb || []).concat(id);
             }
           }
