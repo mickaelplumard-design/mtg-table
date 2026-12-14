@@ -2375,7 +2375,7 @@
     const art = artOf(c.owner, c.key);
     const img = c.back || c.mdfcB ? (backOf(d, art) || d.img) : ((art && art.img) || d.img || tokArt(c, d));
     if (img) return `<img src="${esc(img)}" alt="${esc(d.nameFr || d.name)}" loading="lazy" draggable="false">`;
-    return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${esc(symTxt(d.textFr || d.text || ''))}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
+    return `<div class="tcard"><b>${esc(d.nameFr || d.name)}</b><span class="tt">${esc(d.typeFr || d.type || '')}</span><span>${manaTxt(d.textFr || d.text || '')}</span><span class="pt">${d.power != null ? esc(d.power + '/' + d.toughness) : ''}</span></div>`;
   }
   // Noms de marqueurs en français (le moteur les garde en anglais, comme Forge)
   // Émoji affiché sur la carte à la place du nom du marqueur (le nom reste dans l'infobulle)
@@ -2883,13 +2883,31 @@
       .catch(() => { /* hors ligne : on retentera au prochain survol */ })
       .finally(() => enrichBusy.delete(key));
   }
+  // Le nom de la carte ne doit pas déclencher une bulle de mot-clé : « Fosse aux offrandes » n'a pas
+  // le mot-clé Offrande. On retire aussi le nom court des légendaires (« Kratos, Stoic Father » → « Kratos »).
+  function sansNomCarte(t, d) {
+    if (!t) return '';
+    if (!d) return String(t);
+    const noms = new Set();
+    for (const n of [d.name, d.nameFr]) {
+      if (!n) continue;
+      for (const p of String(n).split(' // ')) { noms.add(p); const c = p.indexOf(','); if (c > 0) noms.add(p.slice(0, c)); }
+    }
+    let r = String(t);
+    for (const n of noms) {
+      if (!n || n.length < 3) continue;
+      const re = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      r = r.replace(new RegExp('(^|[^0-9A-Za-z\\u00C0-\\u024F])' + re + '(?=$|[^0-9A-Za-z\\u00C0-\\u024F])', 'gi'), '$1 ');
+    }
+    return r;
+  }
   function kwBubblesHTML(key, c, data) {
     // Copie : les mots-clés affichés sont ceux de la carte copiée
     if (c && c.copyOf && cardData(c.copyOf)) key = c.copyOf;
     const d = cardData(key) || (data && (data.text || data.textFr) ? data : null); if (!d) return '';
     const inf = c ? (R().info(DB, c) || {}) : {};
-    const enText = d.text || '';
-    const frText = d.textFr || inf.textFr || (inf.text && inf.text !== d.text ? inf.text : '') || '';
+    const enText = sansNomCarte(d.text || '', d);
+    const frText = sansNomCarte(d.textFr || inf.textFr || (inf.text && inf.text !== d.text ? inf.text : '') || '', d);
     const out = new Map(); // nom → { desc, cat, granted }
     for (const e of (MT.LEX_MATCH ? MT.LEX_MATCH(enText, frText) : [])) out.set(e.fr, { desc: e.desc, cat: e.cat, granted: false });
     // Aventure : la mécanique est portée par la MISE EN PAGE (deux faces), aucun mot du texte ne la nomme
@@ -4347,7 +4365,7 @@
     const RM = { land: 'terrain(s) supplémentaire(s)', flash: 'flash pour tes sorts', nomax: 'pas de taille maximale de main', maxhand: 'taille de main', gyLands: 'terrains depuis le cimetière', topLands: 'terrains du dessus de la bibliothèque', topAll: 'joue le dessus de la bibliothèque', topSpells: 'sorts du dessus de la bibliothèque', lookTop: 'regarde le dessus de la bibliothèque', revealTop: 'dessus de la bibliothèque révélé', reduce: 'réduction de coût', tax: 'coût augmenté', selfGy: 'jouable depuis le cimetière', flashback: 'flashback' };
     for (const m of i.rmods || []) if (RM[m.k]) parts.push(RM[m.k]);
     const dd = DB[key] || {};
-    const gl = (MT.LEX_MATCH ? MT.LEX_MATCH(dd.text || '', dd.textFr || '', 8) : []);
+    const gl = (MT.LEX_MATCH ? MT.LEX_MATCH(sansNomCarte(dd.text || '', dd), sansNomCarte(dd.textFr || '', dd), 8) : []);
     const gloss = gl.length ? `<div class="kwgloss"><b class="t">Mots-clés</b>${gl.map((e) => `<div><b>${esc(e.fr)}</b> — ${esc(e.desc)}</div>`).join('')}</div>` : '';
     return `<div class="auto">🤖 ${parts.length ? 'Géré par le moteur : ' + esc(parts.join(' · ')) : 'Effets à appliquer à la main (le moteur tente les effets simples à la résolution)'}</div>${gloss}`;
   }
@@ -4474,6 +4492,9 @@
     if (e.clientX || e.clientY) lastMouse = { x: e.clientX, y: e.clientY };
     if (card === zoomFor) return;
     zoomFor = card; clearTimeout(zoomT); zoomEl.hidden = true; zoomCopyEl.hidden = true;
+    // Les clés de l'aperçu précédent ne doivent pas survivre : les flèches ← → auraient changé
+    // l'illustration de la carte du deck qu'on survolait juste avant (pas celle-ci).
+    delete zoomEl.dataset.keys; delete zoomEl.dataset.defs;
     if (zoomEl.classList.contains('touch')) zoomBg.hidden = true; // pas d'écran assombri sans vignette
     if (!card || !LS.get('mt.zoom', true) || drag) return;
     // Le verso, la copie ou les équipements de l'aperçu précédent ne doivent pas rester affichés :
@@ -4560,7 +4581,7 @@
       const c = V && V.cards[card.dataset.id]; const key = card.dataset.key || (c && c.key); const d = key && DB[key];
       if (!d || (c && c.hidden) || card.classList.contains('ghost')) return;
       const pt = d.power != null && d.power !== '' ? `<div class="zt-pt">${esc(d.power)}/${esc(d.toughness)}</div>` : '';
-      html = `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name || '')}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div><div class="zt-body">${esc(symTxt(d.textFr || d.text || '')).replace(/\n/g, '<br>')}</div>${pt}</div>`;
+      html = `<div class="ztext"><div class="zt-name">${esc(d.nameFr || d.name || '')}</div><div class="zt-type">${esc(d.typeFr || d.type || '')}</div><div class="zt-body">${manaTxt(d.textFr || d.text || '').replace(/\n/g, '<br>')}</div>${pt}</div>`;
     }
     // Copie : la carte d'origine part dans le panneau voisin (côte à côte, pas l'une sous l'autre)
     let copyHtml = '';
@@ -4894,7 +4915,7 @@
     if (zoomFor.dataset.art != null) return; // fenêtre de choix des illustrations : rien à faire
     const c = V && V.cards && zoomFor.dataset.id ? V.cards[zoomFor.dataset.id] : null;
     const deckZoom = !!(zoomFor.dataset.deck || zoomFor.dataset.pdeck); // deck survolé au salon : son (1er) commandant
-    let key = deckZoom ? (zoomEl.dataset.keys || '').split(',')[0] : zoomFor.dataset.key || zoomFor.dataset.pk || (c && c.key);
+    let key = deckZoom ? ((zoomEl.dataset.keys || '').split(',').filter(Boolean)[0] || zoomFor.dataset.cmdkey || '') : zoomFor.dataset.key || zoomFor.dataset.pk || (c && c.key);
     if (!key) { // pastille ronde du commandant : sa clé se lit dans la ligne de deck qui la porte
       const row = zoomFor.closest && zoomFor.closest('[data-deck], [data-pdeck]');
       const dk = row && row.dataset.deck ? MT.Lib.get(row.dataset.deck) : null;
@@ -4938,9 +4959,10 @@
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     if (zoomEl.hidden || !zoomFor || (e.target.closest && e.target.closest('input, textarea, select'))) return;
     if (zoomFor.dataset.art != null) return;
-    // Ni sur une pastille de deck (les flèches changeaient l'illustration du commandant d'un AUTRE
-    // deck que celui qu'on venait d'ouvrir), ni pendant qu'une fenêtre est ouverte.
-    if (modal || zoomFor.dataset.deck != null || zoomFor.dataset.pdeck != null) return;
+    // Rien tant qu'une fenêtre est ouverte (les flèches changeaient l'illustration du commandant
+    // d'un AUTRE deck que celui qu'on venait d'ouvrir). Au salon, la pastille de deck survolée
+    // garde ses flèches : la clé vient de l'aperçu courant, jamais du précédent.
+    if (modal) return;
     e.preventDefault(); e.stopPropagation();
     cycleArt(e.key === 'ArrowRight' ? 1 : -1);
   }, true);
@@ -5984,7 +6006,7 @@
     const d = key ? (DB[key] || null) : null; if (!d) return '';
     const col = (who && who.color) || '#888';
     const txt = String(d.textFr || d.text || '').replace(/\s*\n+\s*/g, ' · ').trim();
-    return `<div class="tgre"><div class="sitem" data-key="${esc(key)}" style="--pc:${esc(col)}">${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(key))}</b>${who ? ` <span class="sowner" style="color:${esc(col)}">· ${esc(who.name || '')}</span>` : ''}<div class="stext">${esc(txt.slice(0, 300))}</div></div></div></div>`;
+    return `<div class="tgre"><div class="sitem" data-key="${esc(key)}" style="--pc:${esc(col)}">${d.img ? `<img src="${esc(d.img)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(key))}</b>${who ? ` <span class="sowner" style="color:${esc(col)}">· ${esc(who.name || '')}</span>` : ''}<div class="stext">${manaTxt(txt.slice(0, 300))}</div></div></div></div>`;
   }
 
   function renderModal(first) {
@@ -6041,7 +6063,7 @@
         const tp = V.players[tgi.ctrl] || {}, tc = (tp && tp.color) || '#888';
         let ti = '';
         try { ti = (artOf(tgi.ctrl, tgi.key) || {}).img || (DB[tgi.key] || {}).img || ''; } catch (e) { ti = ''; }
-        tgre = `<div class="tgre"><div class="sitem tgcarte" data-key="${esc(tgi.key)}" style="--pc:${esc(tc)}">${ti ? `<img src="${esc(ti)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(tgi.key))}</b> <span class="sowner" style="color:${esc(tc)}">· ${esc(tp.name || '')}</span><div class="stext">${esc(String(spText(tgi)).slice(0, 300))}</div></div></div></div>`;
+        tgre = `<div class="tgre"><div class="sitem tgcarte" data-key="${esc(tgi.key)}" style="--pc:${esc(tc)}">${ti ? `<img src="${esc(ti)}" alt="">` : '<div class="noimg"></div>'}<div class="sinfo"><b>${esc(cname(tgi.key))}</b> <span class="sowner" style="color:${esc(tc)}">· ${esc(tp.name || '')}</span><div class="stext">${manaTxt(String(spText(tgi)).slice(0, 300))}</div></div></div></div>`;
       }
       box.innerHTML = `<div class="mh"><h3>🎯 Cibles possibles pour ${esc(targeting.name)} (${targeting.list.length}/${targeting.n})</h3>${targeting.n > 1 ? `<button class="primary" data-tgok ${targeting.list.length ? '' : 'disabled'}>Valider</button>` : ''}<button data-tgnone>Annuler</button><button data-close data-reduce>Réduire</button></div>${tgre}
         <div class="mb">${chips}${!cands.length ? `<span class="muted">Aucune cible légale.</span>` : ''}
