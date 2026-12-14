@@ -14267,5 +14267,31 @@ t('Orzhov Advokist : marqueurs facultatifs par joueur et interdiction d’attaqu
   return true;
 });
 
+// Strong Back : « Aura spells you cast that target enchanted creature cost {3} less » et
+// « Equip abilities you activate that target enchanted creature cost {3} less to activate ».
+t('Strong Back : aura et équipement sur la créature enchantée à −{3}', () => {
+  const s = H.game(db);
+  for (const n of ['Plains', 'Forest', 'Forest', 'Forest', 'Forest']) H.add(s, 'A', k(n), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const other = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const aura = H.add(s, 'A', k('Unquestioned Authority'), 'hand');
+  const base = MT.Rules.castCheck(s, 'A', aura, {});
+  if (base.adj) return 'réduction accordée sans Strong Back : adj=' + base.adj;
+  const sb = H.add(s, 'A', k('Strong Back'), 'battlefield'); s.cards[sb].attachedTo = bear;
+  const onHost = MT.Rules.castCheck(s, 'A', aura, {});
+  if (onHost.adj !== -3) return 'aura sur la créature enchantée : adj=' + onHost.adj + ' (−3 attendu)';
+  if (!onHost.ok || !onHost.plan || onHost.plan.spent !== 1) return 'aura : coût payé=' + JSON.stringify(onHost.plan && onHost.plan.spent) + ' ({1} attendu)';
+  const onOther = MT.Rules.castCheck(s, 'A', aura, { targets: [{ id: other }] });
+  if (onOther.adj) return 'réduction accordée pour une autre cible : adj=' + onOther.adj;
+  const axe = H.add(s, 'A', k('Leyline Axe'), 'battlefield');
+  const idx = MT.Rules.info(db, s.cards[axe]).acts.findIndex((a) => a.equip);
+  const eq = MT.Rules.activateCheck(s, 'A', axe, idx);
+  if (!eq.ok || !eq.plan || eq.plan.spent !== 0) return 'équipement sur la créature enchantée : ' + JSON.stringify(eq.plan);
+  delete s.cards[sb].attachedTo; // plus de créature enchantée : la réduction disparaît
+  const eq2 = MT.Rules.activateCheck(s, 'A', axe, idx);
+  if (!eq2.ok || !eq2.plan || eq2.plan.spent !== 3) return 'équipement sans créature enchantée : ' + JSON.stringify(eq2.plan);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

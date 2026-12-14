@@ -823,15 +823,18 @@
       if (mine.length && mine.every((p) => (p.Mode === 'OptionalCost' && /^(Blight<\d+>|Waterbend<\d+>|RevealOrChoose<1\/\w+>|PayLife<2>)$/.test(p.Cost || '')) || (p.Mode === 'OptionalAttackCost' && /^Exert<1\/CARDNAME>$/.test(p.Cost || '')))) { out.lines.push(l); continue; } // lus depuis l'Oracle (optCosts, épuisement)
       // « Creature spells you cast cost {1} less » / « Spells your opponents cast cost {1} more » (ReduceCost / RaiseCost)
       const costC = (p) => (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar)) && [p.SVarCompare, p.PresentCompare].every((v) => v == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(v)) && safe(p.IsPresent) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && /^(True)?$/.test(p.OnlyFirstSpell || '');
-      const cost = (p) => /^(ReduceCost|RaiseCost)$/.test(p.Mode) && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'Activator', 'Amount', 'Relative', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition', 'OnlyFirstSpell'].includes(k))
-        && costC(p) && (/^\d+$/.test(p.Amount || '1') || amtOk(p.Amount)) && p.ValidCard !== 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(You|Opponent|Player)$/.test(p.Activator || 'Player') && safeC(p.ValidCard || 'Card') && (p.EffectZone == null || p.EffectZone === 'Battlefield');
+      const cost = (p) => /^(ReduceCost|RaiseCost)$/.test(p.Mode) && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'ValidTarget', 'Activator', 'Amount', 'Relative', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition', 'OnlyFirstSpell'].includes(k))
+        && costC(p) && (/^\d+$/.test(p.Amount || '1') || amtOk(p.Amount)) && p.ValidCard !== 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(You|Opponent|Player)$/.test(p.Activator || 'Player') && safeC(p.ValidCard || 'Card') && (p.EffectZone == null || p.EffectZone === 'Battlefield')
+        // « … that target enchanted creature » (Strong Back) : la cible de la réduction est la créature enchantée
+        // par la source. La réduction est alors subordonnée à la cible choisie (voir castCheck0, tgtOk).
+        && (!p.ValidTarget || /^(?:Creature|Permanent)\.EnchantedBy$/.test(p.ValidTarget));
       // « This spell costs {X} less to cast, where X is … » (Ghalta, The Great Henge) : montant variable, calculé au lancement
       const selfX = (p) => p.Mode === 'ReduceCost' && p.ValidCard === 'Card.Self' && (p.Type == null || p.Type === 'Spell') && /^(All|Hand|Stack)?$/.test(p.EffectZone || '')
         && Object.keys(p).every((k) => ['Mode', 'ValidCard', 'Type', 'Amount', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'].includes(k)) && costC(p) && fgAmountOk(sc, p.Amount || '1');
       if (mine.length && mine.every(selfX)) { out.lines.push(l); for (const p of mine) out.rmods.push({ k: 'fgSelfReduce', amt: p.Amount || '1', sc, fp: p }); continue; }
       if (mine.length && mine.every(cost)) {
         out.lines.push(l);
-        for (const p of mine) { const x = { n: /^\d+$/.test(p.Amount || '1') ? +(p.Amount || 1) : 0, amt: /^\d+$/.test(p.Amount || '1') ? null : p.Amount, f: '', fg: p.ValidCard || 'Card', fp: p, sc };
+        for (const p of mine) { const x = { n: /^\d+$/.test(p.Amount || '1') ? +(p.Amount || 1) : 0, amt: /^\d+$/.test(p.Amount || '1') ? null : p.Amount, f: '', fg: p.ValidCard || 'Card', fp: p, sc, vt: p.ValidTarget || null };
           out.rmods.push(p.Mode === 'ReduceCost' ? Object.assign({ k: 'reduce', other: false, all: p.Activator !== 'You' }, x) : Object.assign({ k: 'tax', opp: p.Activator === 'Opponent' }, x)); }
         continue;
       }
@@ -847,6 +850,16 @@
         continue;
       }
       const only = (p, ks) => Object.keys(p).every((k) => ks.includes(k)); const cmp2 = (v) => v == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(v);
+      // « Equip abilities you activate that target enchanted creature cost {3} less to activate » (Strong Back) :
+      // réduction lue par activateCheck (statique equipLess), appliquée au générique d'une capacité d'équipement.
+      const costEq = (p) => p.Mode === 'ReduceCost' && /^Activated\.Equip$/.test(p.ValidSpell || '') && /^(?:Creature|Permanent)\.EnchantedBy$/.test(p.ValidTarget || '')
+        && only(p, ['Mode', 'ValidSpell', 'ValidTarget', 'Activator', 'Amount', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Condition'])
+        && costC(p) && /^\d+$/.test(p.Amount || '1') && (p.Activator == null || p.Activator === 'You') && (p.EffectZone == null || p.EffectZone === 'Battlefield');
+      if (mine.length && mine.every(costEq)) {
+        out.lines.push(l);
+        for (const p of mine) out.statics.push({ scope: 'player', fg: p, sc, equipLess: +(p.Amount || 1), p: 0, t: 0, kw: [] });
+        continue;
+      }
       // « CARDNAME has all activated abilities of creatures you control that don't have the same name as this
       // creature » (Marvin, Murderous Mimic) et « Foods you control have all activated abilities of all creature
       // cards exiled with CARDNAME » (Hazel's Brewmaster) : la statique est reconnue, les capacités sont
@@ -3740,7 +3753,16 @@
     const fgOk = (m) => (!m.fg || fgValid(s, s.cards[m.srcId] || { id: null, ctrl: pid }, m.fg, { card: c })) && fgRc(m);
     const PC0 = s.players[pid]; const firstSp = !(PC0.castT && s.turn && PC0.castT.n === s.turn.n && PC0.castT.k > 0);
     function fgRc(m) { const o = s.cards[m.srcId]; if (!m.fp || !o) return true; if (m.fp.OnlyFirstSpell === 'True' && !firstSp) return false; const ok = fgCond(s, o, m.sc, m.fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] }); if (ok && m.amt) m.n = Math.max(0, fgAmount(s, { ctrl: o.ctrl }, m.sc, m.amt, { me: o, src: o, lki: [] })); return ok; }
-    for (const m of rm.reduce) if (!(m.other && m.srcId === c.id) && matchF(s, c, m.f) && fgOk(m)) { adj -= m.n; adjTxt.push('−' + m.n); }
+    // « Aura spells you cast that target enchanted creature cost {3} less » (Strong Back, vt) : la réduction
+    // ne vaut que si la cible est la créature enchantée par la source. Le paiement précède le choix des
+    // cibles : quand la cible n'est pas encore connue (opts.targets absent), la réduction est accordée —
+    // écart mineur (coût seul) : viser une autre créature la ferait payer {3} de moins.
+    const tgtOk = (m) => { if (!m.vt) return true;
+      const srcC = s.cards[m.srcId]; const host = srcC && srcC.attachedTo ? s.cards[srcC.attachedTo] : null;
+      if (!host || !/EnchantedBy$/.test(m.vt)) return false;
+      const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
+      return tgs.length ? tgs.some((t) => t.id === host.id) : true; };
+    for (const m of rm.reduce) if (!(m.other && m.srcId === c.id) && matchF(s, c, m.f) && fgOk(m) && tgtOk(m)) { adj -= m.n; adjTxt.push('−' + m.n); }
     for (const m of rm.tax) if (matchF(s, c, m.f) && fgOk(m)) { adj += m.n; adjTxt.push('+' + m.n); }
     // Will, Scion of Peace : sorts blancs et/ou bleus à −X ce tour-ci
     for (const m of (rm.turnCut || [])) {
@@ -14726,7 +14748,7 @@
     if ((ab.loyalty !== undefined || ab.loyX) && (c.counters['loyauté'] || 0) + loyD < 0) return { ok: false, why: 'Pas assez de loyauté sur §0.' };
     let manaPart = (ab.cost.match(/\{[^}]+\}/g) || []).filter((x) => x !== '{T}' && x !== '{Q}').join('');
     // « Equipment you control have equip {0} as long as you control three or more artifacts » (Puresteel Paladin)
-    let freeEquip = false;
+    let freeEquip = false; let eqLess = 0;
     if (ab.equip) {
       // « You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn »
       const me = s.players[pid];
@@ -14735,12 +14757,18 @@
       for (const o of bfCards(s)) {
         if (o.ctrl !== pid) continue;
         for (const st of info(s.db, o).statics) if (st.equipOverride != null && (st.needArtifacts == null || arts >= st.needArtifacts)) manaPart = `{${st.equipOverride}}`;
+        // « Equip abilities you activate that target enchanted creature cost {3} less to activate » (Strong Back) :
+        // la cible de l'équipement n'est pas encore choisie au paiement, la réduction est accordée dès que la
+        // créature enchantée est une créature sur le champ de bataille (écart mineur, coût seul).
+        for (const st of info(s.db, o).statics) if (st.equipLess && o.attachedTo && s.cards[o.attachedTo] && isCreature(s.db, s.cards[o.attachedTo])) eqLess += st.equipLess;
       }
     }
     let plan = null;
     // « This ability costs {1} less to activate for each legendary creature you control » (Boseiju, Otawara…)
     let red = 0; const rm = ab.effect.match(/This ability costs \{(\d+)\} less to activate for each (.+?) you control/i);
     if (rm) red = +rm[1] * bfCards(s).filter((o) => o.ctrl === pid && matchF(s, o, rm[2])).length;
+    // Strong Back : le générique d'une capacité d'équipement peut descendre à {0} (aucun plancher sur un équipement).
+    if (eqLess) { const g0 = parseCost(manaPart || '').generic || 0; red += Math.min(eqLess, g0); }
     // « Activated abilities of creatures you control cost {N} less to activate » (Training Grounds) ;
     // « … of artifacts you control » (Forensic Gadgeteer, actReduceF). Le générique ne descend pas sous 1
     // (« This effect can't reduce the mana in that cost to less than one mana »).
