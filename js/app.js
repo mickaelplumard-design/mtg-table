@@ -152,7 +152,7 @@
   function show(id) {
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; fitPhone();
     // Accueil : le bouton « Entrer » suit le champ, et le curseur va dans le champ s'il est vide
-    if (id === 'home') { try { majEntrer(); if (!$('#nameInput').value.trim()) setTimeout(() => { try { $('#nameInput').focus({ preventScroll: true }); } catch (e) { /* rien */ } }, 80); } catch (e) { /* rien */ } }
+    if (id === 'home') { try { majEntrer(); if (!$('#nameInput').value.trim()) setTimeout(() => { try { $('#nameInput').focus({ preventScroll: true }); } catch (e) { /* rien */ } }, 80); } catch (e) { /* rien */ } try { refreshStats(); } catch (e) { /* rien */ } }
     // Les messages de connexion de l'écran précédent ne doivent pas réapparaître en bulle en jeu
     if (id === 'game') lastStatus = ['', ''];
     majBulleNet();
@@ -1385,6 +1385,18 @@
     const box = $('#statsBox'); if (!box) return;
     for (const b of box.querySelectorAll('[data-sttab]')) b.classList.toggle('on', b.dataset.sttab === statsWin);
     renderStats();
+  }
+  // Les statistiques partagées peuvent avoir changé (partie terminée sur un autre appareil, retour au
+  // salon sans recharger la page) : on redemande le serveur en arrivant sur l'accueil / la fenêtre.
+  let statsRefreshAt = 0;
+  function refreshStats(force) {
+    if (!MT.StatsSrv || typeof MT.StatsSrv.load !== 'function') return;
+    const now = Date.now();
+    if (!force && now - statsRefreshAt < 1500) return;
+    statsRefreshAt = now;
+    try {
+      MT.StatsSrv.load().then(() => { try { statsTab(); } catch (e) { /* avant init */ } }).catch(() => {});
+    } catch (e) { /* jamais bloquant */ }
   }
   function pstatsHTML() {
     const ps = (MT.StatsSrv && MT.StatsSrv.pstats()) || LS.get('mt.pstats', {});
@@ -5064,9 +5076,9 @@
   // pincer l'agrandit ; toucher ailleurs ferme. Pour jouer ou déplacer : glisser la carte. Ailleurs (salon, historique) : appui long.
   const zoomBg = document.createElement('div'); zoomBg.id = 'zoomBg'; zoomBg.hidden = true; document.body.appendChild(zoomBg);
   const zoomBar = document.createElement('div'); zoomBar.id = 'zoomBar'; zoomBar.hidden = true;
-  // Plus de boutons « Utiliser » / « Plus… » sous la carte agrandie : un simple appui fait ce que fait le
-  // clic gauche sur ordinateur, un appui long ouvre le menu (correction manuelle comprise).
-  zoomBar.innerHTML = '';
+  // Bouton « ✋ Corrections » sous la carte agrandie : c'est le seul accès au menu de la carte au doigt
+  // (l'appui long ouvre l'agrandissement, il n'ouvre pas le menu).
+  zoomBar.innerHTML = '<button class="small primary" data-zm="1">✋ Corrections</button>';
   document.body.appendChild(zoomBar);
   let zoomAsk = null; // élément dont l'appui long demande la vignette (mode tactile)
   let cmdT = null; // attente d'un éventuel double clic avant d'ouvrir la zone de commandement
@@ -5107,7 +5119,11 @@
     if (Date.now() - dernierActeTactile < 900) return;
     lpAt = Date.now(); lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1; zoomWH = null;
     zoomArmed = false; // désarmé : le relâchement du doigt qui ouvre ne referme pas
-    zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !bar;
+    // Le bouton « ✋ Corrections » s'affiche pour toute carte de la partie : c'est le seul accès au
+    // menu de la carte au doigt (l'appui long ouvre l'agrandissement, il n'ouvre pas le menu).
+    const zc = card.closest && card.closest('[data-zone]');
+    const inGame = !!(zc && ['battlefield', 'hand', 'graveyard', 'exile', 'command', 'library'].includes(zc.dataset.zone));
+    zoomEl.classList.add('touch'); zoomBg.hidden = false; zoomBar.hidden = !(bar || inGame);
     zoomEl.style.scale = ''; // aucune échelle héritée de l'aperçu précédent
     placeTouchZoom();
     ouvrirApercu(card, x, y); // construction directe : aucun survol simulé n'est nécessaire
@@ -5383,10 +5399,11 @@
     if (pinching) { cancelDrag(); return; }
     if (!drag) return;
     if (!drag.moved) {
-      if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
-      // Au doigt, glisser dans la main sert à FAIRE DÉFILER la main, pas à soulever la carte
-      // (elle se joue d'un simple appui). Le navigateur gère le défilement, on abandonne le glisser.
-      if (e.pointerType === 'touch' && drag.from && drag.from.dataset.zone === 'hand') { drag = null; return; }
+      const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (Math.hypot(dx, dy) < 6) return;
+      // Au doigt dans la main : un geste horizontal sert à FAIRE DÉFILER la main ; un geste vertical
+      // (vers le haut, vers le plateau) soulève la carte pour la glisser-déposer et la jouer.
+      if (e.pointerType === 'touch' && drag.from && drag.from.dataset.zone === 'hand' && Math.abs(dx) >= Math.abs(dy)) { drag = null; return; }
       const c = V.cards[drag.id];
       if (!(c.ctrl === PID || c.owner === PID) && !(drag.from && drag.from.dataset.zone === 'altplay')) { drag = null; return; }
       drag.moved = true;
@@ -5770,7 +5787,14 @@
         break;
       case 'lobby': if (confirm('Retourner au salon (pour changer de deck) ? La partie en cours sera perdue.')) act({ type: 'toLobby' }); break;
       case 'help': openModal({ type: 'help', static: true }); break;
-      case 'pstats': openModal({ type: 'pstats' }); break;      case 'more': {
+      case 'pstats': {
+        openModal({ type: 'pstats' });
+        if (MT.StatsSrv && typeof MT.StatsSrv.load === 'function') MT.StatsSrv.load().then(() => {
+          if (modal && modal.type === 'pstats') { try { renderModal(); } catch (e) { /* ignore */ } }
+          try { statsTab(); } catch (e) { /* ignore */ }
+        }).catch(() => {});
+        break;
+      } case 'more': {
         // Appui au doigt : le premier passage vient de pointerdown, le second est le clic du navigateur
         if (moreBypass === 1) moreBypass = 2; else if (moreBypass === 2) { moreBypass = 0; break; }
         const r = b.getBoundingClientRect();
