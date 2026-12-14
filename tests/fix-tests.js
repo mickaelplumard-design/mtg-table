@@ -17668,5 +17668,96 @@ t('Necrotic Ooze : gagne les capacités activées des cartes de créature dans t
   return true;
 });
 
+// 900. Dancer's Chakrams : capacité statique accordée à la créature équipée (« Other commanders you control get +2/+2
+// and have lifelink »), en plus du +2/+2, du lien de vie et du type Performer.
+t("Dancer's Chakrams : l'équipé et les autres commandants (capacité statique accordée)", () => {
+  const dbP = Object.assign({}, JSON.parse(fs.readFileSync(path.join(SITE, 'tests/db-site.json'), 'utf8')), db);
+  const kp = (n) => { const d = Object.values(dbP).find((x) => x.name === n); if (!d) throw new Error('carte absente: ' + n); return d.key; };
+  const s = H.game(dbP);
+  const cmd = H.add(s, 'A', kp('Grizzly Bears'), 'battlefield'); s.cards[cmd].isCmd = true;
+  const other = H.add(s, 'A', kp('Hill Giant'), 'battlefield'); s.cards[other].isCmd = true;
+  const plain = H.add(s, 'A', kp('Llanowar Elves'), 'battlefield');
+  const eq = H.add(s, 'A', kp("Dancer's Chakrams"), 'battlefield'); s.cards[eq].attachedTo = cmd;
+  MT.Rules.sba(s);
+  const pc = MT.Rules.pt(s, s.cards[cmd]), kc = MT.Rules.kwOf(s, s.cards[cmd]);
+  const po = MT.Rules.pt(s, s.cards[other]), ko = MT.Rules.kwOf(s, s.cards[other]);
+  const pp = MT.Rules.pt(s, s.cards[plain]);
+  if (pc.p !== 4 || pc.t !== 4 || !kc.lifelink || !((s.cards[cmd].tyMod || {}).add || '').includes('Performer')) return 'équipé : ' + JSON.stringify({ pt: pc, kw: kc, ty: s.cards[cmd].tyMod });
+  if (po.p !== 5 || po.t !== 5 || !ko.lifelink) return 'autre commandant : ' + JSON.stringify({ pt: po, kw: ko });
+  if (pp.p !== 1 || pp.t !== 1) return 'non-commandant boosté : ' + JSON.stringify(pp);
+  s.cards[eq].attachedTo = null; MT.Rules.sba(s);
+  const po2 = MT.Rules.pt(s, s.cards[other]);
+  return po2.p === 3 && po2.t === 3 ? true : 'autre commandant après détachement : ' + JSON.stringify(po2);
+});
+
+// 901. Infinite Coursework : l'aura retire les capacités, engage à l'arrivée et empêche le dégagement
+t('Infinite Coursework : perte des capacités, arrivée engagée et pas de dégagement', () => {
+  const dbP = Object.assign({}, JSON.parse(fs.readFileSync(path.join(SITE, 'tests/db-site.json'), 'utf8')), db);
+  const kp = (n) => { const d = Object.values(dbP).find((x) => x.name === n); if (!d) throw new Error('carte absente: ' + n); return d.key; };
+  const s = H.game(dbP);
+  const cre = H.add(s, 'B', kp('Drumbellower'), 'battlefield');
+  const aura = H.add(s, 'A', kp('Infinite Coursework'), 'battlefield'); s.cards[aura].attachedTo = cre;
+  MT.Rules.sba(s);
+  if (MT.Rules.kwOf(s, s.cards[cre]).flying) return 'la créature enchantée a encore le vol';
+  s.cards[cre].tapped = false;
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[aura], from: 'hand', to: 'battlefield', pid: 'A' });
+  H.resolve(s);
+  if (!s.cards[cre].tapped) return 'l’aura n’a pas engagé la créature à l’arrivée';
+  H.nextTurn(s);
+  if (s.turn.pid !== 'B') return 'tour attendu B, obtenu ' + s.turn.pid;
+  return s.cards[cre].tapped ? true : 'la créature s’est dégagée au tour B malgré Infinite Coursework';
+});
+
+// 902. Papalymo Totolymo : chaque adversaire ayant perdu des PV ce tour sacrifie sa créature de plus grande force
+t('Papalymo Totolymo : chacun des adversaires ayant perdu des PV sacrifie sa plus grande créature', () => {
+  const dbP = Object.assign({}, JSON.parse(fs.readFileSync(path.join(SITE, 'tests/db-site.json'), 'utf8')), db);
+  const kp = (n) => { const d = Object.values(dbP).find((x) => x.name === n); if (!d) throw new Error('carte absente: ' + n); return d.key; };
+  const s = H.game3(dbP);
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 4 };
+  const pap = H.add(s, 'A', kp('Papalymo Totolymo'), 'battlefield');
+  const mine = H.add(s, 'A', kp('Llanowar Elves'), 'battlefield');
+  const bBig = H.add(s, 'B', kp('Hill Giant'), 'battlefield'), bSmall = H.add(s, 'B', kp('Grizzly Bears'), 'battlefield');
+  const cBig = H.add(s, 'C', kp('Hill Giant'), 'battlefield');
+  s.players.B.tst = { n: s.turn.n, lost: 1 }; s.players.C.tst = { n: s.turn.n, lost: 1 };
+  H.act(s, 'A', { type: 'activate', id: pap, idx: 0 });
+  H.resolve(s);
+  if (H.zone(s, pap) !== 'graveyard') return 'Papalymo n’est pas sacrifié';
+  if (H.zone(s, bBig) !== 'graveyard' || H.zone(s, bSmall) !== 'battlefield') return 'Bob : grande=' + H.zone(s, bBig) + ' petite=' + H.zone(s, bSmall);
+  if (H.zone(s, cBig) !== 'graveyard') return 'Carla : grande=' + H.zone(s, cBig);
+  return H.zone(s, mine) === 'battlefield' ? true : 'la créature de Micka a été sacrifiée à tort';
+});
+
+// 903. Tataru Taru : « tu pioches une carte et l'adversaire ciblé peut piocher » ; pioche adverse hors de son tour → Trésor engagé
+t('Tataru Taru : pioche optionnelle de l’adversaire ciblé et Trésor sur pioche adverse hors tour', () => {
+  const dbP = Object.assign({}, JSON.parse(fs.readFileSync(path.join(SITE, 'tests/db-site.json'), 'utf8')), db);
+  const kp = (n) => { const d = Object.values(dbP).find((x) => x.name === n); if (!d) throw new Error('carte absente: ' + n); return d.key; };
+  const s = H.game(dbP);
+  const tat = H.add(s, 'A', kp('Tataru Taru'), 'battlefield');
+  H.add(s, 'A', kp('Island'), 'library'); H.add(s, 'A', kp('Island'), 'library');
+  H.add(s, 'B', kp('Island'), 'library'); H.add(s, 'B', kp('Island'), 'library');
+  const hA0 = s.players.A.zones.hand.length, hB0 = s.players.B.zones.hand.length;
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[tat], from: 'hand', to: 'battlefield', pid: 'A' });
+  const top = s.stack[s.stack.length - 1];
+  if (!top || !top.needT) return 'déclencheur ETB sans choix de cible';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== hA0 + 1) return 'Micka n’a pas pioché exactement 1 carte';
+  if (s.players.B.zones.hand.length !== hB0 + 1) return 'Bob n’a pas pioché (oui attendu) : ' + (s.players.B.zones.hand.length - hB0);
+  const tre = bfCardsOf(s, 'A').filter((c) => /treasure/i.test(MT.Rules.info(s.db, c).name || ''));
+  if (tre.length !== 1 || !tre[0].tapped) return 'Trésor attendu 1 et engagé : ' + JSON.stringify(tre.map((c) => ({ n: MT.Rules.info(s.db, c).name, t: c.tapped })));
+  // Refus de Bob : il ne pioche pas, aucun Trésor
+  const s2 = H.game(dbP); H.yes = false;
+  const tat2 = H.add(s2, 'A', kp('Tataru Taru'), 'battlefield');
+  H.add(s2, 'A', kp('Island'), 'library'); H.add(s2, 'B', kp('Island'), 'library');
+  const b0 = s2.players.B.zones.hand.length;
+  MT.Rules._fg.fire(s2, 'F:ChangesZone', { card: s2.cards[tat2], from: 'hand', to: 'battlefield', pid: 'A' });
+  const top2 = s2.stack[s2.stack.length - 1];
+  if (top2 && top2.needT) MT.Rules.action(s2, 'A', { type: 'setTargets', sid: top2.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s2); H.yes = true;
+  if (s2.players.B.zones.hand.length !== b0) return 'Bob a pioché alors qu’il a refusé';
+  const tre2 = bfCardsOf(s2, 'A').filter((c) => /treasure/i.test(MT.Rules.info(s2.db, c).name || ''));
+  return tre2.length === 0 ? true : 'Trésor créé alors que Bob a refusé';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
