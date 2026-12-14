@@ -16387,5 +16387,52 @@ t('Desert Warfare : Desert sacrifié rappelé du cimetière en fin de tour, jeto
   return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
 });
 
+// 864. Gilgamesh, Master-at-Arms : « Whenever this creature enters or attacks, look at the top six cards of your
+//      library. You may put any number of Equipment cards from among them onto the battlefield. Put the rest on
+//      the bottom of your library in a random order. When you put one or more Equipment onto the battlefield
+//      this way, you may attach one of them to a Samurai you control. » (Dig ChangeNum$ Any, ImmediateTrigger
+//      conditionnel, ChooseCard Samurai, Attach Defined$ ChosenCard + Choices$ Equipment.YouCtrl+IsRemembered)
+t('Gilgamesh, Master-at-Arms : équipement du dessus mis sur le champ puis attaché à un Samouraï', () => {
+  const FG = "Name:Gilgamesh, Master-at-Arms\nManaCost:2RW\nTypes:Legendary Creature — Human Warrior\nPT:3/4\n"
+    + "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDig | TriggerDescription$ Whenever NICKNAME enters or attacks, look at the top six cards of your library. You may put any number of Equipment cards from among them onto the battlefield. Put the rest on the bottom of your library in a random order. When you put one or more Equipment onto the battlefield this way, you may attach one of them to a Samurai you control.\n"
+    + "T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigDig | TriggerZones$ Battlefield | Secondary$ True | TriggerDescription$ Whenever NICKNAME enters or attacks, look at the top six cards of your library. You may put any number of Equipment cards from among them onto the battlefield. Put the rest on the bottom of your library in a random order. When you put one or more Equipment onto the battlefield this way, you may attach one of them to a Samurai you control.\n"
+    + "SVar:TrigDig:DB$ Dig | DigNum$ 6 | ChangeValid$ Equipment | ChangeNum$ Any | RestRandomOrder$ True | DestinationZone$ Battlefield | RememberChanged$ True | SubAbility$ DBImmediateTrigger\n"
+    + "SVar:DBImmediateTrigger:DB$ ImmediateTrigger | Execute$ TrigChoose | ConditionDefined$ Remembered | ConditionPresent$ Equipment | ConditionCompare$ GE1 | TriggerDescription$ When you put one or more Equipment onto the battlefield this way, you may attach one of them to a Samurai you control.\n"
+    + "SVar:TrigChoose:DB$ ChooseCard | Choices$ Creature.Samurai+YouCtrl | ChoiceTitle$ Choose a creature you control to attach an Equipment to | Amount$ 1 | ConditionDefined$ Remembered | ConditionPresent$ Equipment | ConditionCompare$ GE1 | SubAbility$ DBAttach\n"
+    + "SVar:DBAttach:DB$ Attach | Choices$ Equipment.YouCtrl+IsRemembered | Defined$ ChosenCard | ChoiceTitle$ Choose an equipment to attach to this creature | Optional$ True | SubAbility$ DBCleanup\n"
+    + "SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearChosenCard$ True";
+  const db2 = Object.assign({}, db, {
+    tgil: { key: 'tgil', name: 'Gilgamesh, Master-at-Arms', type: 'Legendary Creature — Human Warrior', cost: '{2}{R}{W}', cmc: 4, power: '3', toughness: '4',
+      text: 'Whenever this creature enters or attacks, look at the top six cards of your library. You may put any number of Equipment cards from among them onto the battlefield. Put the rest on the bottom of your library in a random order.\nWhen you put one or more Equipment onto the battlefield this way, you may attach one of them to a Samurai you control.',
+      forge: FG },
+    tsword: { key: 'tsword', name: 'Épée de test', type: 'Artifact — Equipment', cmc: 1, text: 'Equipped creature gets +1/+1.\nEquip {1}' },
+    tboots: { key: 'tboots', name: 'Bottes de test', type: 'Artifact — Equipment', cmc: 1, text: 'Equipped creature has haste.\nEquip {0}' },
+    tsam: { key: 'tsam', name: 'Samouraï de test', type: 'Creature — Human Samurai', power: '2', toughness: '2', cmc: 2, text: '' },
+  });
+  const s = H.game(db2);
+  const gil = H.add(s, 'A', 'tgil', 'battlefield');
+  const sam = H.add(s, 'A', 'tsam', 'battlefield');
+  const eq1 = H.add(s, 'A', 'tsword', 'library'); const eq2 = H.add(s, 'A', 'tboots', 'library');
+  const mts = []; for (let i = 0; i < 4; i++) mts.push(H.add(s, 'A', k('Mountain'), 'library'));
+  s.players.A.zones.library = [eq1, eq2].concat(mts);
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[gil], pid: 'A', from: 'hand', to: 'battlefield' });
+  H.resolve(s);
+  if (!s.players.A.search || !s.players.A.searching) return 'la fenêtre de fouille ne s’est pas ouverte';
+  if ((s.players.A.search.top || []).length !== 6) return 'cartes regardées = ' + (s.players.A.search.top || []).length + ' (6 attendues)';
+  MT.Rules.action(s, 'A', { type: 'searchPick', id: eq1 });
+  if (H.zone(s, eq1) !== 'battlefield') return 'l’équipement choisi est en ' + H.zone(s, eq1) + ' (champ de bataille attendu)';
+  MT.Rules.action(s, 'A', { type: 'endLook' }); // « any number » : on s’arrête après un équipement
+  if (s.players.A.search) return 'la fenêtre de fouille ne s’est pas refermée';
+  if (H.zone(s, eq2) !== 'library' || s.players.A.zones.library.length !== 5) return 'le reste n’est pas au-dessous : bibliothèque = ' + s.players.A.zones.library.length + ' cartes';
+  const mv = H.multiValues, pv = H.pickValue; H.multiValues = [sam]; H.pickValue = eq1;
+  try { H.resolve(s); } finally { H.multiValues = mv; H.pickValue = pv; }
+  if (s.cards[eq1].attachedTo !== sam) return 'l’équipement n’est pas attaché au Samouraï (attachedTo = ' + s.cards[eq1].attachedTo + ')';
+  if (s.cards[sam].attachedTo) return 'le Samouraï a été attaché à l’équipement (sens inversé)';
+  if ((s.players.A.searching) || (s.choices || []).length) return 'questions laissées en attente';
+  const cov = MT.Rules.coverage(db2, 'tgil');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

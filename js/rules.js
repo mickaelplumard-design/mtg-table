@@ -5939,7 +5939,7 @@
       }
       if (api === 'ChooseType' && (!/^(Creature|Card)$/.test(p.Type) || (p.Defined && p.Defined !== 'You'))) return 'type ' + p.Type;
       if (api === 'Effect') { const e = fgEff(sc, p); if (typeof e === 'string') return 'effet ' + e; }
-      if (api === 'Dig' && (!/^(Hand|Battlefield|Exile|Library)$/.test(p.DestinationZone || 'Hand') || !/^(Library|Graveyard|Hand|Exile)$/.test(p.DestinationZone2 || 'Library') || (p.ChangeNum && !/^(\d+|All)$/.test(p.ChangeNum) && !fgAmountOk(sc, p.ChangeNum)))) return 'dig zones';
+      if (api === 'Dig' && (!/^(Hand|Battlefield|Exile|Library)$/.test(p.DestinationZone || 'Hand') || !/^(Library|Graveyard|Hand|Exile)$/.test(p.DestinationZone2 || 'Library') || (p.ChangeNum && !/^(\d+|All|Any)$/.test(p.ChangeNum) && !fgAmountOk(sc, p.ChangeNum)))) return 'dig zones';
       // « tu peux la mettre sur le champ de bataille engagée » : l'engagement et l'invite ne sont écrits que vers
       // le champ de bataille (Explorer's Scope, Fecund Greenshell). `Optional` seul est déjà géré par la fouille.
       if (api === 'Dig' && (p.Tapped != null || p.PromptToSkipOptionalAbility != null || p.OptionalAbilityPrompt != null) && p.DestinationZone !== 'Battlefield') return 'dig opt';
@@ -6157,7 +6157,10 @@
       // Discard « each opponent may discard a card » / « each player may discard their hand » (Professor Onyx, Ruin Grinder) :
       // la question est posée à chaque joueur dans le cas Discard
       const fgDiscOpt = p.DB === 'Discard' && p.Optional === 'True' && p.Defined;
-      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref)) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt) {
+      // Attach « vous pouvez attacher un objet choisi parmi Choices$ » (Gilgamesh, Goldwardens) : le choix
+      // propose lui-même « Ne rien attacher » (pas de question oui/non avant le choix de l'objet).
+      const fgAttOpt = p.DB === 'Attach' && !!p.Choices && p.Optional === 'True';
+      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref)) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt && !fgAttOpt) {
         // Condition du nœud : sans elle, l'effet optionnel n'existe même pas (Malcolm : 4 marqueurs chœur)
         {
           const it2 = Object.assign({}, it, { ctxId: it.ctxId || (me && me.id) });
@@ -7082,23 +7085,37 @@
           break;
         }
         case 'Attach': {
-          // Choices$ <filtre> : l'objet à attacher est CHOISI parmi ceux attachés à la source
-          // (« attach an Equipment that was attached to CARDNAME » — Zack Fair : la source a déjà été
-          // sacrifiée quand la sous-capacité se résout, mais l'équipement porte encore attachedTo = source).
+          // Choices$ <filtre> : deux formes.
+          // (1) Defined$ Targeted / sans Defined : l'objet à attacher est CHOISI parmi ceux attachés à la source
+          //     (« attach an Equipment that was attached to CARDNAME » — Zack Fair).
+          // (2) Defined$ = l'HÔTE (ChosenCard, Remembered, Imprinted…) et Choices$ = filtre des objets candidats
+          //     sur le champ de bataille (« you may attach an Equipment you control to that creature » — Gilgamesh).
           if (p.Choices) {
-            const host = p.Defined === 'Targeted'
-              ? (it.targets || []).map((t) => (t && t.id ? s.cards[t.id] : null)).filter((x) => x && zoneOf(s, x.id) === 'battlefield')[0]
-              : cards('Self').filter(onBf).find((x) => x.id !== me.id);
+            const zackLike = p.Defined === 'Targeted' || !p.Defined;
+            let host;
+            if (p.Defined === 'Targeted') host = (it.targets || []).map((t) => (t && t.id ? s.cards[t.id] : null)).filter((x) => x && zoneOf(s, x.id) === 'battlefield')[0];
+            else if (p.Defined) host = defd(p.Defined).map((o) => o.card).filter(Boolean).find(onBf);
+            else host = cards('Self').filter(onBf).find((x) => x.id !== me.id);
             if (!host) break;
             const spec = String(fgReal(p.Choices)).split(',')[0].trim().replace(/^Valid\s+/i, '');
-            const pool = bfCards(s).filter((o) => o && o.attachedTo === me.id && fgValid(s, me, spec, { card: o }));
+            const pool = zackLike
+              ? bfCards(s).filter((o) => o && o.attachedTo === me.id && fgValid(s, me, spec, { card: o }))
+              : bfCards(s).filter((o) => o && o.id !== host.id && o.id !== me.id && fgValid(s, me, spec, { card: o }));
             if (!pool.length) { L(s, ctrl, `Aucun équipement à déplacer (§0).`, [me.key], 'warn'); break; }
             const doAtt = (id) => { const o = s.cards[id]; if (!o || !host || zoneOf(s, host.id) !== 'battlefield') return;
               o.attachedTo = host.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
               L(s, ctrl, `§0 est attaché(e) à §1.`, [o.key, host.key]); };
-            if (pool.length === 1) { doAtt(pool[0].id); break; }
-            askPick(s, ctrl, p.ChoiceTitle || 'Quel objet attacher ?', (x) => pool.some((o) => o.id === x), doAtt);
-            break;
+            if (zackLike) {
+              if (pool.length === 1) { doAtt(pool[0].id); break; }
+              askPick(s, ctrl, p.ChoiceTitle || 'Quel objet attacher ?', (x) => pool.some((o) => o.id === x), doAtt);
+              break;
+            }
+            if (pool.length === 1 && p.Optional !== 'True') { doAtt(pool[0].id); break; }
+            const opts = pool.map((o) => o.id); const labs = pool.map((o) => St().cardName(s, o));
+            if (p.Optional === 'True') { opts.push('none'); labs.push('Ne rien attacher'); }
+            addPick(s, ctrl, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis un objet à attacher à ' + St().cardName(s, host)}`, opts,
+              { op: 'fgAttachPick', hostId: host.id, it, srcId: me.id, rest: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti }, me.key, null, labs);
+            return;
           }
           const e = p.Object === 'ParentTarget' && p.ValidTgts ? (ctx.prevLast || []).map((t) => cardOf(t.id)).filter(Boolean)[0] : p.Object && p.Object !== 'Self' ? defd(p.Object).map((o) => o.card).filter(Boolean)[0] : cardOf(me.id); const c = e && cards('Self').filter(onBf).find((x) => x.id !== e.id); if (onBf(e) && c) { e.attachedTo = c.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, c); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]); } break; }
         case 'Branch': {
@@ -7467,7 +7484,7 @@
           for (let qi = 0; qi < libPids.length; qi++) {
             const q = libPids[qi];
             const n = amt('DigNum'); const top = s.players[q].zones.library.slice(0, n); if (!top.length) continue;
-            const m = p.ChangeNum === 'All' ? top.length : p.ChangeNum ? amt('ChangeNum') : 1;
+            const m = p.ChangeNum === 'All' ? top.length : p.ChangeNum === 'Any' ? 1 : p.ChangeNum ? amt('ChangeNum') : 1;
             const rest = p.DestinationZone2 === 'Graveyard' ? 'gy' : p.DestinationZone2 === 'Hand' ? 'hand' : p.DestinationZone2 === 'Exile' ? 'ex' : p.LibraryPosition2 === '0' ? null : 'bottom';
             // Bibliothèque : la carte gardée revient sur le dessus (LibraryPosition 0) ou au-dessous (-1) — Thassa's Oracle, Counterbalance
             const libTop = p.DestinationZone === 'Library' && p.LibraryPosition !== '-1';
@@ -7486,6 +7503,18 @@
                 if (p.SubAbility) { const fe0 = fgEntry(s, it); if (fe0) forgeRun(s, it, fe0.sc, p.SubAbility, { me, src: me, lki: ctx.lki, ti: ctx.ti, cpaid: p.SubAbility }); }
               }
               break;
+            }
+            if (p.ChangeNum === 'Any') { // « You may put any number of Equipment cards from among them onto the battlefield » (Gilgamesh)
+              const valid = top.filter((id) => fgValid(s, me, p.ChangeValid || 'Card', { card: s.cards[id] }));
+              const restR = p.RestRandomOrder === 'True' ? 'bottom' : rest;
+              if (!valid.length) {
+                L(s, q, `🔎 ${pn(s, q)} regarde les ${top.length} cartes du dessus${q !== ctrl ? ' de la bibliothèque de ' + pn(s, q) : ''} : aucune carte n’est prise.`, [], 'sys');
+                digRest(s, ctrl, top, restR, q);
+                if (p.SubAbility) { const fe0 = fgEntry(s, it); if (fe0) forgeRun(s, it, fe0.sc, p.SubAbility, { me, src: me, lki: ctx.lki, ti: ctx.ti }); }
+                break;
+              }
+              startDig(s, ctrl, top, { what: 'card', n: valid.length, dest: p.DestinationZone === 'Battlefield' ? (p.Tapped === 'True' ? 'bft' : 'bf') : p.DestinationZone === 'Exile' ? 'ex' : p.DestinationZone === 'Hand' ? 'hand' : 'top', rest: restR, reveal: p.Reveal === 'True', fg: p.ChangeValid || null, libPid: q, fgSrc: { id: me.id, ctrl }, mem: me.id, fgThen: p.SubAbility ? { it, ref: p.SubAbility, srcId: me.id, lki: ctx.lki, ti: ctx.ti } : null }, it);
+              return;
             }
             if (p.ChangeNum === 'All') {
               const got = top.filter((id) => fgValid(s, me, p.ChangeValid || 'Card', { card: s.cards[id] })); const keys = got.map((id) => s.cards[id].key);
@@ -13853,6 +13882,16 @@
         return true;
       }
       const fe = me && fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
+      return true;
+    }
+    if (o.op === 'fgAttachPick') { // « tu peux attacher un équipement à <hôte> » (Gilgamesh) : choix de l'objet, ou « Ne rien attacher »
+      const me2 = s.cards[o.srcId]; const host = s.cards[o.hostId];
+      if (value !== 'none') {
+        const obj = s.cards[value]; if (!obj || !host || zoneOf(s, host.id) !== 'battlefield' || zoneOf(s, obj.id) !== 'battlefield') return false;
+        obj.attachedTo = host.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
+        L(s, ch.pid, `§0 est attaché(e) à §1.`, [obj.key, host.key]);
+      } else L(s, ch.pid, `${pn(s, ch.pid)} n’attache rien.`, [], 'sys');
+      const fe2 = me2 && fgEntry(s, o.it); if (o.rest && fe2) forgeRun(s, o.it, fe2.sc, o.rest, { me: me2, src: me2, lki: o.lki || [], ti: o.ti || 0 });
       return true;
     }
     if (o.op === 'fgAttach') { // aura arrivée sur le champ de bataille : choix de ce qu'elle enchante
