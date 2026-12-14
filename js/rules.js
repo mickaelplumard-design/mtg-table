@@ -333,7 +333,8 @@
   // Un objet (carte ou {pid}) correspond-il au filtre, vu depuis la carte src ?
   function fgValid(s, src, spec, o) {
     return String(fgReal(spec)).split(',').some((alt) => {
-      const [ty, ...rest] = fgReal(alt).trim().split('.');
+      const rawAlt = fgReal(alt).trim();
+      const [ty, ...rest] = rawAlt.split('.');
       // « Aura.AttachedTo Creature.EnchantedBy » : le filtre passé à AttachedTo garde ses propres
       // qualificatifs (sinon le découpage sur « . » casse la propriété en deux)
       const rawProps = rest.join('.').split('+').filter(Boolean); const props = [];
@@ -345,6 +346,20 @@
       if (o.pid) {
         if (!/^(You|Opponent|Player)$/.test(ty)) return false;
         const you = o.pid === src.ctrl;
+        // Filtre de joueur « controlsLegendary.Creature_EQ0 » / « controlsPlaneswalker_LE0 » (Nicol Bolas, Dragon-God) :
+        // nombre de permanents d'un type contrôlés par ce joueur, comparé à N.
+        const ctrlProps = rawAlt.split('+').slice(1).filter((x) => /^controls/.test(x));
+        if (ctrlProps.length) {
+          if (ty === 'You' && !you) return false; if (ty === 'Opponent' && you) return false;
+          for (const x of ctrlProps) {
+            const mm = /^controls(?:Legendary\.)?([A-Za-z]+?)_?(LE|GE|LT|GT|EQ)(\d+)$/.exec(x); if (!mm) return false;
+            const leg = /^controlsLegendary\./.test(x);
+            const cnt = bfCards(s).filter((cc) => cc && cc.ctrl === o.pid && (!leg || /\bLegendary\b/.test(info(s.db, cc).type || '')) && new RegExp('\\b' + mm[1] + '\\b').test(info(s.db, cc).type || '')).length;
+            const n = +mm[3]; const ok = mm[2] === 'LE' ? cnt <= n : mm[2] === 'GE' ? cnt >= n : mm[2] === 'LT' ? cnt < n : mm[2] === 'GT' ? cnt > n : cnt === n;
+            if (!ok) return false;
+          }
+          return true;
+        }
         // « Player.Chosen » (Black Vise, Sewer Nemesis) : le joueur choisi à l'arrivée de la source
         if (props.includes('Chosen')) return !!src && (o.pid === (s.cards[src.id] || src).chosenPlayer);
         // « You.descended » (700.12) : une carte de permanent est arrivée dans TON cimetière ce tour-ci
@@ -916,13 +931,14 @@
       // creature » (Marvin, Murderous Mimic) et « Foods you control have all activated abilities of all creature
       // cards exiled with CARDNAME » (Hazel's Brewmaster) : la statique est reconnue, les capacités sont
       // recopiées par fgGainActs.
-      const gainAb = (p) => p.Mode === 'Continuous' && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'Description', 'EffectZone'])
+      const gainAb = (p) => p.Mode === 'Continuous' && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsValidAbilities', 'Description', 'EffectZone'])
         && (p.EffectZone == null || p.EffectZone === 'Battlefield')
         && ((p.GainsAbilitiesOf === 'Creature.YouCtrl+!sharesNameWith Self' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
-          || (p.GainsAbilitiesOf === 'Creature.ExiledWithSource' && p.GainsAbilitiesOfZones === 'Exile' && /^[A-Z][A-Za-z]+\.YouCtrl$/.test(String(p.Affected || '').trim())));
+          || (p.GainsAbilitiesOf === 'Creature.ExiledWithSource' && p.GainsAbilitiesOfZones === 'Exile' && /^[A-Z][A-Za-z]+\.YouCtrl$/.test(String(p.Affected || '').trim()))
+          || (p.GainsAbilitiesOf === 'Planeswalker.Other' && p.GainsValidAbilities === 'Activated.Loyalty' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim())));
       if (mine.length && mine.every(gainAb)) {
         out.lines.push(l);
-        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : null, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
+        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : null, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
         continue;
       }
       // « AddType$ Creature | AddKeyword$ Flying | AddStaticAbility$ <SVar> » (vaisseaux Station, Uthros Research Craft) :
@@ -1506,6 +1522,15 @@
       if (!sts.length) continue;
       const nm = info(s.db, c).name;
       for (const st of sts) {
+        if (st.gainFrom === 'planeswalker') {
+          // « Nicol Bolas, Dragon-God has all loyalty abilities of all other planeswalkers on the battlefield » :
+          // seules les capacités de loyauté (activées avec un coût de loyauté), de tous les autres planeswalkers.
+          for (const o of bfCards(s)) {
+            if (o.id === c.id || !/\bPlaneswalker\b/.test(info(s.db, o).type || '')) continue;
+            (info(s.db, o).acts || []).forEach((x, j) => { if (x && x.loyalty !== undefined && !x.gainKey) add(c, o, j, x); });
+          }
+          continue;
+        }
         if (st.gainFrom === 'exile') {
           // Cartes de créature exilées AU NOM de cette source (state.moveCard : c.exBy) → les permanents du type affecté.
           const ex = [];
@@ -5144,6 +5169,7 @@
   const FG_DEF = /^(ExiledWith|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
+    if (/^Player(?:\.[A-Za-z]+)?(?:\+controls(?:Legendary\.)?[A-Za-z]+(?:_|\.)?(?:LE|GE|LT|GT|EQ)\d+)+$/.test(sx)) return true;
     // « RememberObjects$ ValidExile Card.ExiledWithSource+nonLand » (Court of Locthwain) : les cartes d'une zone
     // correspondant au filtre Forge (même forme que Defined$ ValidExile …)
     if (/^Valid(Graveyard|Hand|Exile|Library) /.test(sx)) return fgKnown(sx.replace(/^\w+ /, ''));
@@ -5804,7 +5830,7 @@
       if (api === 'ChangeZone' && p.AtEOT != null && !/^(Hand|Sacrifice)$/i.test(p.AtEOT)) return 'mode ChangeZone.AtEOT';
       // Animate.LeaveBattlefield : seul « Exile » est exécuté (« if it would leave the battlefield, exile it instead »)
       if (api === 'Animate' && p.LeaveBattlefield != null && p.LeaveBattlefield !== 'Exile') return 'mode Animate.LeaveBattlefield';
-      if (p.DefinedPlayer && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer))) return 'param DefinedPlayer';
+      if (p.DefinedPlayer && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts)) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
       if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (x.trim() === 'TriggeredCards' && api === 'CopyPermanent') || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
@@ -5820,13 +5846,14 @@
       if (api === 'ChangeZone' || api === 'ChangeZoneAll') {
         const Z = /^(Battlefield|Graveyard|Hand|Library|Exile|Command|Stack)$/;
         const multiO = api === 'ChangeZone' && (/^(Hand|Graveyard)(,(Hand|Graveyard))+$/.test(p.Origin || '') || p.Origin === 'Command') && /^(Battlefield|Hand)$/.test(p.Destination || '') && p.ChangeType && !p.Defined && !p.ValidTgts; // « from your hand and/or graveyard » (Worldsoul's Rage, Dread Tiller)
-        if (!(multiO || Z.test(p.Origin || '') || (api === 'ChangeZone' && p.Defined === 'Parent' && p.Origin === 'Stack' && p.Destination === 'Library') || (api === 'ChangeZone' && p.Defined && (!p.Origin || p.Origin === 'All' || String(p.Origin || '').split(',').every((z) => Z.test(z.trim()))))) || !Z.test(p.Destination || '')) return 'r12';
+        const nbo = api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer || '') && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts; // Nicol Bolas, Dragon-God : chaque adversaire exile de sa main ou un permanent
+        if (!(multiO || nbo || Z.test(p.Origin || '') || (api === 'ChangeZone' && p.Defined === 'Parent' && p.Origin === 'Stack' && p.Destination === 'Library') || (api === 'ChangeZone' && p.Defined && (!p.Origin || p.Origin === 'All' || String(p.Origin || '').split(',').every((z) => Z.test(z.trim()))))) || !Z.test(p.Destination || '')) return 'r12';
         // Recherche (zone cachée) : seulement bibliothèque → main / champ de bataille / cimetière, avec ChangeType
         const hid = (p.Origin === 'Library' && (p.Destination !== 'Library' || p.RememberChanged)) || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.RememberChanged) || (p.Origin === 'Hand' && p.Destination === 'Battlefield') || (p.Origin === 'Graveyard' && /^(Hand|Battlefield)$/.test(p.Destination)) || (p.Origin === 'Hand' && p.Destination === 'Library' && p.LibraryPosition === '-1')
           || (p.AtRandom === 'True' && p.Origin === 'Graveyard') // cimetière → exil AU HASARD : le joueur ne choisit pas (Arcane Bombardment)
           || (p.Origin === 'Exile' && p.Destination === 'Battlefield' && p.GainControl === 'True') // « any number of land cards that player owns from exile » (Oblivion Sower) : Forge les déplace toutes
           || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType); // empreinte : « exile a colorless card with mana value 7 or greater from your hand » (Ugin's Labyrinth)
-        if (api === 'ChangeZone' && !multiO && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType)) return 'r13';
+        if (api === 'ChangeZone' && !multiO && !nbo && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType)) return 'r13';
         // cibles dans son propre cimetière : choisies à la résolution (fenêtre du cimetière) ; autres zones / cimetières adverses : non
         if (p.ValidTgts && p.Origin !== 'Battlefield' && !(api === 'ChangeZone' && p.Origin === 'Graveyard' && /^(Hand|Battlefield|Library|Exile)$/.test(p.Destination)) && !(api === 'ChangeZone' && (p.Origin === 'Exile' || p.TgtZone === 'Exile') && /^(Battlefield|Hand|Library|Graveyard)$/.test(p.Destination)) && !(api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Exile' && /\bSpell\b/.test(String(p.TargetType || '')))) return 'cible hors jeu ' + p.Origin;
       }
@@ -6288,6 +6315,11 @@
             for (const q of Object.keys(s.players)) if (!who.has(q)) add({ pid: q });
             continue;
           }
+          if (/^Player(?:\.[A-Za-z]+)?\+controls/.test(d0)) { // « Player.Opponent+controlsLegendary.Creature_EQ0+… » (Nicol Bolas)
+            const pool = /^(?:Player\.)?Opponent/.test(d0) ? opps : living(s);
+            for (const q of pool) if (s.players[q] && fgValid(s, me, d0, { pid: q })) add({ pid: q });
+            continue;
+          }
           switch (d0.replace(/\.withoutSuspend$/i, '')) { // « Remembered.withoutSuspend » : propriété de filtre Forge (Taigam)
             case 'You': add({ pid: ctrl }); break;
             case 'ChosenCard': ((cardOf(me.id) || me).chosenCards || []).forEach((id) => add(cardOf(id) ? { card: cardOf(id) } : null)); break;
@@ -6663,6 +6695,19 @@
             const da = /^(?:TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy)\$Valid\s+(.+)$/.exec(String(p.DestAltSVar || '').trim());
             const tc = da && it.ctxId && s.cards[it.ctxId];
             if (tc && fgValid(s, me, da[1].trim(), { card: tc })) to = ZN[p.DestinationAlternative];
+          }
+          // « Each opponent exiles a card from their hand or a permanent they control » (Nicol Bolas, Dragon-God, +1)
+          if (api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(String(p.DefinedPlayer || '')) && p.Destination === 'Exile'
+            && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && !p.Defined && !p.ValidTgts) {
+            const oppOnly = /Opponent$/.test(p.DefinedPlayer);
+            const qs0 = (oppOnly ? s.order.filter((q) => q !== ctrl) : s.order.slice()).filter((q) => s.players[q] && !s.players[q].lost);
+            for (const q of qs0) {
+              const ids = (s.players[q].zones.hand || []).concat(bfCards(s).filter((o) => o.ctrl === q).map((o) => o.id));
+              if (!ids.length) { L(s, ctrl, `${pn(s, q)} n’a ni carte en main ni permanent à exiler (§0).`, [me.key], 'sys'); continue; }
+              addPick(s, q, `${St().cardName(s, me)} : ${pn(s, q)}, exile une carte de ta main ou un permanent que tu contrôles`, ids,
+                { op: 'fgOppExile', ctrl, q }, me.key, 0, ids.map((id) => St().cardName(s, s.cards[id]) + (zoneOf(s, id) === 'hand' ? ' (main)' : '')));
+            }
+            break;
           }
           // « Exile CARDNAME » écrit comme un déplacement depuis la pile (Teferi's Protection)
           if (api === 'ChangeZone' && p.Origin === 'Stack' && !p.Defined && !p.ValidTgts && to) {
@@ -13147,6 +13192,14 @@
       L(s, ch.pid, `§0 est exilée avec §1.`, [s.cards[value].key, me.key], 'sys');
       return true;
     }
+    if (o.op === 'fgOppExile') { // Nicol Bolas, Dragon-God : un adversaire exile une carte de sa main ou un permanent qu'il contrôle
+      const c = s.cards[value]; if (!c) return true;
+      if (zoneOf(s, c.id) === 'hand' || zoneOf(s, c.id) === 'battlefield') {
+        St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true);
+        L(s, o.q || ch.pid, `${pn(s, o.q || ch.pid)} exile §0 (§1).`, [c.key, o.key || ch.key], 'sys');
+      }
+      return true;
+    }
     if (o.op === 'handChoose') { // « choose a … card in your hand » : la carte désignée est mémorisée sur la source
       const me = s.cards[o.src];
       if (me && s.cards[value]) { me.chosenCard = value; L(s, ch.pid, `Carte désignée en main : §0.`, [s.cards[value].key], 'sys'); }
@@ -15922,7 +15975,7 @@
         // graveyard » est retiré par countTargets) : repli sur le ValidTgts du nœud, comme pour les déclencheurs.
         // Et « Two target creatures … » (TargetMin$ 2) : le texte de l'effet ne répète pas le mot « target »,
         // countTargets n'en voit qu'une alors que la capacité en exige deux (Secret Tunnel).
-        if (ab.fgx) { try { const ndT = fgNode(fgScript(s.db[c.copyOf || c.key], info(s.db, c).name), ab.fgx); if (ndT && ndT.ValidTgts) nT = Math.max(nT, Math.max(1, +(ndT.TargetMin || 1))); } catch (e) {} }
+        if (ab.fgx) { try { const dN = ab.gainKey && s.db[ab.gainKey] ? s.db[ab.gainKey] : s.db[c.copyOf || c.key]; const ndT = fgNode(fgScript(dN, dN.name || info(s.db, c).name), ab.fgx); if (ndT && ndT.ValidTgts) nT = Math.max(nT, Math.max(1, +(ndT.TargetMin || 1))); } catch (e) {} }
         // Gogo, Master of Mimicry : « copy target activated or triggered ability you control X times » — le moteur
         // ne cible pas les capacités de la pile : la capacité est choisie à la résolution (comme Strionic Resonator).
         if (/^copy target (?:activated or triggered |activated |triggered )?ability you control x times/i.test(String(ab.effect || '').trim())) nT = 0;
@@ -15947,7 +16000,7 @@
         // Coût « Sacrifice a creature » (Greater Good, Ashnod's Altar…) : le joueur choisit, puis la capacité va sur la pile
         const sc = ab.cost.match(/\bsacrifice (an?|another|one|two|three|four|five|six|seven|eight|nine|ten) ((?:non[a-z]+ )?(?:creature|artifact|enchantment|land|permanent|[A-Z][a-z]+))s?\b/i);
         if (sc && !ab.sacSelf) {
-          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey };
+          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined };
           L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
           addChoice(s, pid, 'sacrifice', N(sc[1].replace(/another/i, 'one'), {}), sc[2].toLowerCase(), `coût de ${St().cardName(s, c)}`, { op: 'abSac', item, self: /another/i.test(sc[1]) ? c.id : null });
           fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item });
@@ -15957,7 +16010,7 @@
         const dcm = String(ab.cost || '').match(/discard<(\d+)\/card>/i) || String(ab.cost || '').match(/\bdiscard (a|an|one|two|three) cards?\b/i);
         if (dcm && !/discard cardname/i.test(ab.cost || '')) {
           const dn = /^\d+$/.test(dcm[1]) ? +dcm[1] : ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[dcm[1].toLowerCase()] || 1;
-          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey };
+          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined };
           L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
           addChoice(s, pid, 'discard', dn, null, `coût de ${St().cardName(s, c)}`, { op: 'abDisc', item });
           fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item });
@@ -15975,7 +16028,7 @@
             fire(s, 'F:BecomeMonstrous', { card: c, pid }); }
           return true;
         }
-        const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey });
+        const abItem = pushItem(s, { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined });
         if (abItem) abItem.paySnap = paySnap;
         L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
         if (ab.sacSelf) { St().moveCard(s, pid, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid, card: c }); }

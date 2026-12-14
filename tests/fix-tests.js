@@ -16064,5 +16064,83 @@ t('Nils, Discipline Enforcer : {X} = nombre de marqueurs de la créature qui att
   return true;
 });
 
+// 854-856. Nicol Bolas, Dragon-God : loyauté copiée des autres planeswalkers, exil par chaque
+//           adversaire (main ou permanent), et « ne contrôle pas de créature légendaire ou planeswalker ».
+t('Nicol Bolas, Dragon-God : +1 pioche une carte et fait exiler à chaque adversaire une carte de sa main ou un permanent', () => {
+  const run = (choisirMain) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const nb = H.add(s, 'A', k('Nicol Bolas, Dragon-God'), 'battlefield');
+    const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    const montB = H.add(s, 'B', k('Mountain'), 'hand');
+    H.add(s, 'A', k('Forest'), 'library');
+    MT.Rules.sba(s);
+    const handA0 = s.players.A.zones.hand.length, libA0 = s.players.A.zones.library.length;
+    const idx = MT.Rules.info(db, s.cards[nb]).acts.findIndex((a) => a.loyalty === 1);
+    if (idx < 0) return { err: 'capacité +1 introuvable' };
+    MT.Rules.action(s, 'A', { type: 'activate', id: nb, idx });
+    if (!s.stack.length) return { err: 'la capacité +1 n’est pas allée sur la pile' };
+    for (let i = 0; i < 20 && !(s.choices || []).length; i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    const ch = (s.choices || []).find((c) => c.op && c.op.op === 'fgOppExile');
+    if (!ch) return { err: 'aucun choix d’exil proposé à B' };
+    MT.Rules.action(s, 'B', { type: 'choose', cid: ch.cid, value: choisirMain ? montB : bearB });
+    if (s.cards[nb].counters['loyauté'] !== null && s.cards[nb].counters['loyauté'] !== undefined) {
+      if (s.cards[nb].counters['loyauté'] !== 1) return { err: 'loyauté de Nicol Bolas = ' + s.cards[nb].counters['loyauté'] + ' (1 attendu)' };
+    }
+    const exile = H.zone(s, choisirMain ? montB : bearB) === 'exile';
+    const autre = H.zone(s, choisirMain ? bearB : montB) === (choisirMain ? 'battlefield' : 'hand');
+    const pioche = s.players.A.zones.hand.length === handA0 + 1 && s.players.A.zones.library.length === libA0 - 1;
+    if (!exile || !autre) return { err: `exil=${exile}, autre intact=${autre}` };
+    if (!pioche) return { err: `pioche A: main ${handA0}→${s.players.A.zones.hand.length}, biblio ${libA0}→${s.players.A.zones.library.length}` };
+    return { ok: true };
+  };
+  const a = run(true), b = run(false);
+  if (a.err) return 'carte de la main : ' + a.err;
+  if (b.err) return 'permanent : ' + b.err;
+  return true;
+});
+
+t('Nicol Bolas, Dragon-God : −8 fait perdre un adversaire sans créature légendaire ni planeswalker', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const nb = H.add(s, 'A', k('Nicol Bolas, Dragon-God'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); // non légendaire
+  s.cards[nb].counters['loyauté'] = 8;
+  MT.Rules.sba(s);
+  const idx = MT.Rules.info(db, s.cards[nb]).acts.findIndex((a) => a.loyalty === -8);
+  if (idx < 0) return 'capacité −8 introuvable';
+  MT.Rules.action(s, 'A', { type: 'activate', id: nb, idx });
+  H.resolve(s, 30);
+  if (!s.players.B.lost) return 'B n’a pas perdu alors qu’il ne contrôle ni légendaire ni planeswalker';
+  // Contre-épreuve : une créature légendaire ou un planeswalker contrôlé par B le sauve.
+  const s2 = H.game(db); s2.phase = 'game'; s2.turn = { pid: 'A', n: 3, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const nb2 = H.add(s2, 'A', k('Nicol Bolas, Dragon-God'), 'battlefield');
+  H.add(s2, 'B', k('Jace Beleren'), 'battlefield');
+  s2.cards[nb2].counters['loyauté'] = 8;
+  MT.Rules.sba(s2);
+  const idx2 = MT.Rules.info(db, s2.cards[nb2]).acts.findIndex((a) => a.loyalty === -8);
+  MT.Rules.action(s2, 'A', { type: 'activate', id: nb2, idx: idx2 });
+  H.resolve(s2, 30);
+  if (s2.players.B.lost) return 'B a perdu malgré son planeswalker';
+  return true;
+});
+
+t('Nicol Bolas, Dragon-God : copie les capacités de loyauté des autres planeswalkers du champ', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const nb = H.add(s, 'A', k('Nicol Bolas, Dragon-God'), 'battlefield');
+  const jace = H.add(s, 'A', k('Jace Beleren'), 'battlefield');
+  s.cards[nb].counters['loyauté'] = 5;
+  for (let i = 0; i < 3; i++) { H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'B', k('Island'), 'library'); }
+  MT.Rules.sba(s);
+  const acts = MT.Rules.info(db, s.cards[nb]).acts || [];
+  const idx = acts.findIndex((a) => a.gainKey && a.loyalty === 2 && /each player draws/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité +2 de Jace Beleren absente de Nicol Bolas : ' + acts.map((a) => `+${a.loyalty}:${a.effect}`).join(' | ');
+  const libA0 = s.players.A.zones.library.length, libB0 = s.players.B.zones.library.length;
+  MT.Rules.action(s, 'A', { type: 'activate', id: nb, idx });
+  if (!s.stack.length) return 'la capacité copiée n’est pas allée sur la pile';
+  H.resolve(s, 30);
+  if (s.cards[nb].counters['loyauté'] !== 7) return 'loyauté de Nicol Bolas = ' + s.cards[nb].counters['loyauté'] + ' (7 attendu)';
+  if (s.players.A.zones.library.length !== libA0 - 1 || s.players.B.zones.library.length !== libB0 - 1) return `pioche A ${libA0}→${s.players.A.zones.library.length}, B ${libB0}→${s.players.B.zones.library.length}`;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
