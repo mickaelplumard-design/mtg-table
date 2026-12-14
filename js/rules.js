@@ -1203,6 +1203,36 @@
       grantTFn = grantT;
       if (mine.length && mine.every(grantT)) { out.lines.push(l); for (const p of mine) { out.statics.push({ scope: 'fgtrig', fg: p, sc, trs: grantT(p), p: 0, t: 0, kw: [] });
         if (p.AddPower || p.AddToughness || p.AddKeyword) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: p.AddKeyword ? String(p.AddKeyword).split(' & ').map(fgKwKey) : [] }); } continue; }
+      // « Treasures you control are Equipment in addition to their other types and have "Equipped creature gets +2/+0,"
+      // equip Pirate {1}, and equip {3}. » (Gemcutter Buccaneer) : statique qui ajoute un type, accorde des capacités
+      // d'équipement (AddKeyword$ Equip:…, restrictions comprises) et une statique référencée (AddStaticAbility$).
+      const eqAct = (k) => { const m = String(k).trim().match(/^Equip:([^:]+)(?::([^:]+))?(?::([^:]*))?$/i); if (!m) return null;
+        if (!/^[0-9WUBRGCX]+$/i.test(m[1].trim())) return null; const cost = fgMc(m[1]);
+        let qual = (m[3] || '').trim(); if (!qual && m[2]) qual = String(m[2]).replace(/^Creature\./i, '').split('+')[0].trim();
+        if (qual && !/^[A-Za-z][A-Za-z' -]*$/.test(qual)) return null;
+        return { cost, effect: qual ? 'Attach CARDNAME to target ' + qual.toLowerCase() + ' creature you control.' : 'Attach CARDNAME to target creature you control.', equip: true, sorcery: true, tap: false, mana: false }; };
+      const eqGrant = (p) => {
+        if (!(p.Mode === 'Continuous' && p.Affected && p.AddType && p.AddKeyword && safe(p.Affected)
+          && Object.keys(p).every((k) => ['Mode','Affected','AffectedZone','AddType','AddStaticAbility','AddKeyword','Description','EffectZone','IsPresent','PresentCompare','Condition'].includes(k)))) return null;
+        if ((p.AffectedZone && p.AffectedZone !== 'Battlefield') || (p.EffectZone && p.EffectZone !== 'Battlefield')) return null;
+        if (!String(p.AddType).split(' & ').every((x) => /^[A-Z][a-z]+$/.test(x.trim()))) return null;
+        const acts = []; for (const k of String(p.AddKeyword).split(' & ')) { const a = eqAct(k); if (!a) return null; acts.push(a); }
+        if (!acts.length) return null;
+        const grants = [];
+        if (p.AddStaticAbility) { const ref = String(p.AddStaticAbility).trim(); const hp = sc.svar[ref] && fgParams(sc.svar[ref]);
+          if (!hp || !(hp.Mode === 'Continuous' && (/^Creature\.EquippedBy$/.test(String(hp.Affected || '').trim()) || (hp.AffectedDefined === 'Equipped' && /^Creature$/i.test(String(hp.Affected || '').trim())))
+            && Object.keys(hp).every((k) => ['Mode','Affected','AffectedDefined','AddPower','AddToughness','AddKeyword','Description','EffectZone','AffectedZone','IsPresent'].includes(k))
+            && (hp.AddPower != null || hp.AddToughness != null || hp.AddKeyword))) return null;
+          if ((hp.AddPower != null && !/^[+-]?\d+$/.test(hp.AddPower)) || (hp.AddToughness != null && !/^[+-]?\d+$/.test(hp.AddToughness))) return null;
+          let g = '';
+          if (hp.AddPower != null || hp.AddToughness != null) { const a = +(hp.AddPower || 0), b = +(hp.AddToughness || 0); g += 'Equipped creature gets ' + (a < 0 ? '' : '+') + a + '/' + (b < 0 ? '' : '+') + b; }
+          if (hp.AddKeyword) { const kws = String(hp.AddKeyword).split(' & ').map((x) => x.trim().toLowerCase()); if (kws.some((x) => !/^[a-z][a-z' -]*$/.test(x))) return null; g += (g ? ' and has ' : 'Equipped creature has ') + kws.join(', '); }
+          grants.push(g + '.');
+        }
+        return { ty: String(p.AddType), acts, grants };
+      };
+      if (mine.length && mine.every(eqGrant)) { out.lines.push(l);
+        for (const p of mine) { const g = eqGrant(p); out.statics.push({ scope: 'fgty', fg: p, sc, eq: { acts: g.acts, grants: g.grants }, p: 0, t: 0, kw: [] }); } continue; }
       if (!mine.length || !mine.every(ok)) continue;
       out.lines.push(l);
       for (const p of mine) { const ks = p.AddKeyword ? String(p.AddKeyword).split(' & ').map((k) => k.trim()) : []; const wd = ks.map((k) => k.match(FG_WARD)).find(Boolean);
@@ -2075,6 +2105,7 @@
     if (c.bkTxt) text += '\n' + c.bkTxt;
     if (c.giftP != null) text = giftPerm(text, c.giftP); // promesse du cadeau // Backup : capacités gagnées jusqu'à la fin du tour
     if (c.zKw) text += '\n' + c.zKw.join('\n'); // mots-clés accordés hors du champ (fgZoneKw)
+    if (c.tyMod && c.tyMod.grants && c.tyMod.grants.length) text += '\n' + c.tyMod.grants.join('\n'); // texte accordé (Trésor équipement de Gemcutter)
     if (c.mutK) for (const k2 of c.mutK) if (db[k2]) text += '\n' + clean(db[k2].text || '', db[k2].name); // mutation : toutes les capacités du dessous
     if ((c.tyMod && c.tyMod.noAb) || (c.anim && c.anim.noAb)) text = ''; // 613.1f : perd toutes ses capacités
     const dsc = (c.tyMod && c.tyMod.noAb) || (c.anim && c.anim.noAb) ? null : (dt || db[base]); const fst = forgeStatics(dsc, f.name, text); const otx = fst.drop.length ? lines2(text).filter((x) => !fst.drop.includes(x)).join('\n') : text;
@@ -15359,7 +15390,7 @@
     let ch = false;
     for (const c of bfCards(s)) {
       if (!src.length && !c.tyMod) continue;
-      const add = []; let rm = null, rmLand = false, rmCard = false, rmCre = false, noAb = false, col = null, sp = null, st2 = null; const kw = []; const acts = [];
+      const add = []; let rm = null, rmLand = false, rmCard = false, rmCre = false, noAb = false, col = null, sp = null, st2 = null; const kw = []; const acts = []; const grants = [];
       for (const [o, st] of src) {
         const p = st.fg;
         if (st.ctr && !(((c.counters || {})[st.ctr] || 0) > 0)) continue; // ForgetCounter : le marqueur a été retiré
@@ -15378,10 +15409,12 @@
         if (p.SetColor) col = String(p.SetColor).split(/ & |,/).map((x) => /^all$/i.test(x.trim()) ? 'WUBRG' : FG_COL[x.trim().toLowerCase()]).filter(Boolean).join('');
         if (p.SetPower != null) sp = /^\d+$/.test(p.SetPower) ? +p.SetPower : fgAmount(s, { ctrl: o.ctrl }, st.sc, p.SetPower, { me: c, src: o, lki: [] });
         if (p.SetToughness != null) st2 = /^\d+$/.test(p.SetToughness) ? +p.SetToughness : fgAmount(s, { ctrl: o.ctrl }, st.sc, p.SetToughness, { me: c, src: o, lki: [] });
-        if (p.AddKeyword) for (const k of String(p.AddKeyword).split(' & ')) kw.push(k.trim());
+        if (p.AddKeyword) for (const k of String(p.AddKeyword).split(' & ')) { const kk = k.trim(); if (!/^Equip:/i.test(kk)) kw.push(kk); }
         if (st.acts && st.acts.length) for (const a of st.acts) if (!acts.some((x) => JSON.stringify(x) === JSON.stringify(a))) acts.push(a); // capacité de mana accordée
+        if (st.eq && st.eq.acts) for (const a of st.eq.acts) if (!acts.some((x) => JSON.stringify(x) === JSON.stringify(a))) acts.push(a); // équipement accordé (Gemcutter)
+        if (st.eq && st.eq.grants) for (const g of st.eq.grants) if (!grants.includes(g)) grants.push(g); // texte accordé à l'équipé (Gemcutter)
       }
-      const m = add.length || rm || rmLand || rmCard || rmCre || noAb || col != null || sp != null || st2 != null || kw.length || acts.length ? { add: add.join(','), rm, rmLand, rmCard, rmCre, noAb, col, p: sp, t: st2, kw, acts: acts.length ? acts : undefined } : null;
+      const m = add.length || rm || rmLand || rmCard || rmCre || noAb || col != null || sp != null || st2 != null || kw.length || acts.length || grants.length ? { add: add.join(','), rm, rmLand, rmCard, rmCre, noAb, col, p: sp, t: st2, kw, acts: acts.length ? acts : undefined, grants: grants.length ? grants : undefined } : null;
       if (JSON.stringify(m) !== JSON.stringify(c.tyMod || null)) { c.tyMod = m; ch = true; }
     }
     return ch;

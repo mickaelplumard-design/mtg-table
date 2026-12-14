@@ -17445,5 +17445,70 @@ t("Geode Golem : blessures de combat → commander lancé gratuitement depuis la
   return true;
 });
 
+// Gemcutter Buccaneer : « Treasures you control are Equipment in addition to their other types and have
+// "Equipped creature gets +2/+0," equip Pirate {1}, and equip {3}. » — statique Forge AddType + AddKeyword
+// Equip:… (restreint) + AddStaticAbility (SVar) : type gagné, capacités d'équipement, ciblage restreint, +2/+0.
+t('Gemcutter Buccaneer : les Trésors deviennent des équipements et s’équipent (+2/+0, pirate à {1})', () => {
+  const cov = MT.Rules.coverage(db, k('Gemcutter Buccaneer'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  // Équipement générique {3} : n'importe quelle créature, +2/+0, puis perte du type quand Gemcutter disparaît.
+  const s = H.game(db);
+  const gem = H.add(s, 'A', k('Gemcutter Buccaneer'), 'battlefield');
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[gem].key, targets: [] }, 'create a tapped Treasure token.', s.cards[gem]);
+  const tre = s.players.A.zones.battlefield.find((id) => id !== gem);
+  if (!tre) return 'aucun Trésor créé';
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const pir = H.add(s, 'A', k('Malcolm, Keen-Eyed Navigator'), 'battlefield');
+  MT.Rules.sba(s);
+  const it = MT.Rules.info(s.db, s.cards[tre]);
+  if (!/\bEquipment\b/.test(it.type) || !/\bTreasure\b/.test(it.type)) return 'type du Trésor : ' + it.type;
+  const eq3 = it.acts.findIndex((a) => a.equip && a.cost === '{3}');
+  const eqP = it.acts.findIndex((a) => a.equip && a.cost === '{1}' && /pirate/i.test(a.effect || ''));
+  if (eq3 < 0 || eqP < 0) return 'capacités d’équipement : ' + JSON.stringify(it.acts.map((a) => a.cost + ' ' + a.effect));
+  for (let i = 0; i < 3; i++) { const m = H.add(s, 'A', k('Mountain'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: m }); }
+  s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'activate', id: tre, idx: eq3 });
+  if (!s.stack.length) return 'l’aptitude d’équipement n’est pas allée sur la pile';
+  const st1 = s.stack[s.stack.length - 1];
+  const c3 = MT.Rules.tgtCands(s, 'A', st1.sid, 0).map((x) => x.id);
+  if (!c3.includes(bear) || !c3.includes(pir)) return 'cibles de Equip {3} incomplètes (' + c3.length + ')';
+  H.act(s, 'A', { type: 'setTargets', sid: st1.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (s.cards[tre].attachedTo !== bear) return 'le Trésor n’est pas attaché à Grizzly Bears';
+  const p1 = MT.Rules.pt(s, s.cards[bear]);
+  if (p1.p !== 4 || p1.t !== 2) return `Grizzly Bears ${p1.p}/${p1.t} (4/2 attendu)`;
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', s.cards[gem], 5, false); MT.Rules.sba(s); MT.Rules.sba(s);
+  if (!s.players.A.zones.graveyard.includes(gem)) return 'Gemcutter n’est pas mort';
+  const it2 = MT.Rules.info(s.db, s.cards[tre]);
+  if (/\bEquipment\b/.test(it2.type) || it2.acts.some((a) => a.equip)) return 'le Trésor garde le type/capacité après la mort de Gemcutter';
+  const p2 = MT.Rules.pt(s, s.cards[bear]);
+  if (p2.p !== 2 || p2.t !== 2) return `après la mort, Grizzly Bears ${p2.p}/${p2.t} (2/2 attendu)`;
+  // Équipement pirate {1} : seuls les Pirates sont proposés (Grizzly Bears exclu).
+  const s2 = H.game(db);
+  const gem2 = H.add(s2, 'A', k('Gemcutter Buccaneer'), 'battlefield');
+  MT.Rules._apply(s2, { kind: 'ability', ctrl: 'A', key: s2.cards[gem2].key, targets: [] }, 'create a tapped Treasure token.', s2.cards[gem2]);
+  const tre2 = s2.players.A.zones.battlefield.find((id) => id !== gem2);
+  const bear2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  const mal2 = H.add(s2, 'A', k('Malcolm, Keen-Eyed Navigator'), 'battlefield');
+  MT.Rules.sba(s2);
+  const l = H.add(s2, 'A', k('Mountain'), 'battlefield'); H.act(s2, 'A', { type: 'tapMana', id: l });
+  s2.prio = { pid: 'A', passed: [] };
+  const eqP2 = MT.Rules.info(s2.db, s2.cards[tre2]).acts.findIndex((a) => a.equip && a.cost === '{1}');
+  H.act(s2, 'A', { type: 'activate', id: tre2, idx: eqP2 });
+  if (!s2.stack.length) return 'l’aptitude pirate n’est pas allée sur la pile';
+  const st2 = s2.stack[s2.stack.length - 1];
+  const cP = MT.Rules.tgtCands(s2, 'A', st2.sid, 0).map((x) => x.id);
+  if (cP.includes(bear2)) return 'Equip Pirate propose une créature non-Pirate';
+  if (!cP.includes(mal2)) return 'Equip Pirate ne propose pas un Pirate';
+  H.act(s2, 'A', { type: 'setTargets', sid: st2.sid, targets: [{ id: mal2 }] });
+  H.resolve(s2);
+  if (s2.cards[tre2].attachedTo !== mal2) return 'le Trésor n’est pas attaché à Malcolm';
+  const pm = MT.Rules.pt(s2, s2.cards[mal2]);
+  if (pm.p !== 4 || pm.t !== 2) return `Malcolm ${pm.p}/${pm.t} (4/2 attendu)`;
+  if ((s.choices || []).length || (s2.choices || []).length) return 'question restée en attente';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
