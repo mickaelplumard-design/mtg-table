@@ -108,11 +108,19 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 .chip.badge-gold { color: #ffd76a; border-color: #8a6d1f; background: #2b2410; }
 #banner.big { max-width: calc(100vw - 24px); box-sizing: border-box; }
 #banner.big .pick-opts { max-width: min(680px, calc(100vw - 80px)); }
-#banner.big .pick-opts.imgs { flex-direction: row; flex-wrap: nowrap; justify-content: flex-start; gap: 10px;
+#banner.big .pick-opts.imgs { flex-direction: row; flex-wrap: nowrap; justify-content: flex-start; gap: 10px; flex: 0 0 auto;
   max-height: none; overflow-x: auto; overflow-y: hidden; padding: 2px 2px 8px; }
 #banner.big .pick-opts.imgs .mvopt { flex: 0 0 auto; width: min(150px, 28vw); max-width: none; }
-#banner.big .pick-opts.col { flex-direction: column; align-items: stretch; max-height: 46vh; overflow-y: auto; overflow-x: hidden; }
-#banner.big .pick-opts.col button { text-align: left; font-size: 14px; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+/* Les boutons à image (choix de carte, ninjutsu…) gardent leur carte entière : la règle générale des boutons
+   de #banner (inline-flex centré, min-height 38px, padding vertical 0) écrasait .mvopt et coupait l'image. */
+#banner.big .row button.mvopt { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 4px; min-height: 0; height: auto; line-height: 1.15; }
+#banner.big { overflow-y: auto; flex-wrap: nowrap; }
+#banner.big .pick-opts.col { flex-direction: column; align-items: stretch; gap: 6px; flex-wrap: nowrap; max-height: 46vh; overflow-y: auto; overflow-x: hidden; }
+#banner.big .pick-opts.col button { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start;
+  gap: 2px; width: 100%; box-sizing: border-box; text-align: left; font-size: 14px; white-space: normal; overflow-wrap: anywhere;
+  line-height: 1.35; padding: 8px 12px; min-height: 0; height: auto; }
+#banner.big .pick-opts.col button b { font-size: 15px; }
+#banner.big .pick-opts.col button .ch-tx { display: block; font-size: 13px; font-weight: 400; color: #cfd6df; line-height: 1.35; }
 #arrows { position: fixed; inset: 0; pointer-events: none; z-index: 550; }
 #arrows path.atk, #arrows path.blk { fill: none; stroke-width: 3.5; stroke-dasharray: 9 7; stroke-linecap: round; animation: dashMove 0.8s linear infinite; filter: drop-shadow(0 0 3px #000); }
 #arrows path.atk { stroke: #ff5a4f; }
@@ -484,13 +492,18 @@ button.disabled { opacity: .55; }
 .pile .card { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pile.cmd { border-color: #e0a63b88; }
 /* Deck partenaire : deux commandants côte à côte dans la zone de commandement ; pour laisser la place,
-   le cimetière et l'exil sont affichés en demi-taille l'un à côté de l'autre à droite de la bibliothèque. */
+   l'exil et le cimetière sont coupés en deux dans la largeur sur une hauteur de carte normale :
+   moitié gauche de la carte pour l'exil (à gauche), moitié droite pour le cimetière (à droite). */
 .zcol.partner:not(.off) { grid-template-columns: repeat(4, calc((var(--pw) - 4px) / 2)); grid-template-rows: calc((var(--pw) * 1.396 - 4px) / 2) calc((var(--pw) * 1.396 - 4px) / 2) calc(var(--pw) * 1.396); }
 .zcol.partner:not(.off) > .pile[data-zone="library"] { grid-column: 1 / span 2; grid-row: 1 / span 2; }
 .zcol.partner:not(.off) > .pile[data-zone="graveyard"],
-.zcol.partner:not(.off) > .pile[data-zone="exile"] { grid-row: 1 / span 2; align-self: center; height: calc((var(--pw) * 1.396 - 4px) / 2); }
-.zcol.partner:not(.off) > .pile[data-zone="graveyard"] { grid-column: 3; }
-.zcol.partner:not(.off) > .pile[data-zone="exile"] { grid-column: 4; }
+.zcol.partner:not(.off) > .pile[data-zone="exile"] { grid-row: 1 / span 2; overflow: hidden; border: 0; }
+.zcol.partner:not(.off) > .pile[data-zone="exile"] { grid-column: 3; border-radius: 6px 0 0 6px; }
+.zcol.partner:not(.off) > .pile[data-zone="graveyard"] { grid-column: 4; border-radius: 0 6px 6px 0; }
+.zcol.partner:not(.off) > .pile[data-zone="exile"] > .card { left: 0; right: auto; width: var(--pw); }
+.zcol.partner:not(.off) > .pile[data-zone="graveyard"] > .card { left: auto; right: 0; width: var(--pw); }
+.zcol.partner:not(.off) > .pile[data-zone="exile"] > .lbl { border-radius: 0 0 0 6px; }
+.zcol.partner:not(.off) > .pile[data-zone="graveyard"] > .lbl { border-radius: 0 0 6px 0; }
 .zcol.partner:not(.off) > .cmdrow { grid-column: 1 / span 4; grid-row: 3; display: flex; gap: 4px; min-width: 0; height: 100%; }
 .zcol.partner:not(.off) > .cmdrow > .pile { flex: 1 1 0; width: auto; height: 100%; min-width: 0; }
 .dv-r.out { opacity: .45; }
@@ -556,6 +569,7 @@ html.touch .room-head h2.blk-title { order: 9; flex: 1 0 100%; margin: 0; font-s
 .pile .costbadge .pip { min-width: 14px; height: 14px; font-size: 9.5px; padding: 0 2px; }
 .pile .card .cmd-tax { top: auto; bottom: 2px; }
 .pile.cmd:has(.card.cmd-ok) { border: 2px solid #4cd07d; }
+.pile .nin-badge { position: absolute; left: 2px; top: 2px; z-index: 4; }
 .pile .card.cmd-ok { box-shadow: 0 0 0 3px #4cd07d, 0 0 18px rgba(76, 208, 125, .9); animation: cmdGlow 1.6s ease-in-out infinite; }
 @keyframes cmdGlow { 50% { box-shadow: 0 0 0 3px #4cd07d, 0 0 6px rgba(76, 208, 125, .5); } }
 
