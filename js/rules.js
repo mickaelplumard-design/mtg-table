@@ -1663,8 +1663,8 @@
         out.push({ scope: 'self', toughGtPow: true }); // Ghalta the Immovable
       } else if ((m = l.match(/^As long as CARDNAME is in your graveyard and you control (?:a|an) ([A-Z][a-z]+), creatures you control have ([a-z ]+?)\.?$/i))) {
         out.push({ scope: 'self', gyKw: { need: m[1], kw: m[2].toLowerCase() } }); // Anger
-      } else if (/^You may pay \{0\} rather than pay the equip cost of the first equip ability you activate (?:during each of your turns?|each turn)\.?$/i.test(l)) {
-        out.push({ scope: 'player', firstEquipFree: true }); // Bruenor Battlehammer, Forge Anew
+      } else if ((m = l.match(/^(?:As long as you have an enduring story, )?you may pay \{0\} rather than pay the equip cost of the first equip ability you activate (?:during each of your turns?|each turn)\.?$/i))) {
+        out.push({ scope: 'player', firstEquipFree: true, storiedOnly: /enduring story/i.test(l) }); // Bruenor Battlehammer, Forge Anew, Kíli the Resourceful
       } else if ((m = l.match(/^(?:Metalcraft — )?Equipment you control have equip \{(\d+)\}(?: as long as you control (\w+) or more artifacts)?/i))) {
         const NA = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
         out.push({ scope: 'player', equipOverride: +m[1], needArtifacts: m[2] ? (NA[m[2].toLowerCase()] || +m[2] || 0) : null }); // Puresteel Paladin
@@ -15008,7 +15008,7 @@
     if (ab.equip) {
       // « You may pay {0} rather than pay the equip cost of the first equip ability you activate each turn »
       const me = s.players[pid];
-      if (s.turn && s.turn.pid === pid && me && me.freeEqTurn !== s.turn.n && bfCards(s).some((o) => o.ctrl === pid && info(s.db, o).statics.some((x) => x.firstEquipFree))) { manaPart = '{0}'; freeEquip = true; }
+      if (s.turn && s.turn.pid === pid && me && me.freeEqTurn !== s.turn.n && bfCards(s).some((o) => o.ctrl === pid && info(s.db, o).statics.some((x) => x.firstEquipFree && (!x.storiedOnly || me.story)))) { manaPart = '{0}'; freeEquip = true; }
       const arts = bfCards(s).filter((o) => o.ctrl === pid && /\bArtifact\b/.test(info(s.db, o).type)).length;
       for (const o of bfCards(s)) {
         if (o.ctrl !== pid) continue;

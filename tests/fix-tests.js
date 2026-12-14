@@ -14639,5 +14639,28 @@ t('Oblivion Sower : les terrains exilés du joueur ciblé arrivent sous ton cont
   return true;
 });
 
+// 797. Kíli the Resourceful : « As long as you have an enduring story, you may pay {0} rather than pay the equip
+// cost of the first equip ability you activate each turn » — la ligne était hors du motif (préfixe « As long as
+// you have an enduring story, »), donc la remise n'existait pas. Trois sens : sans histoire le coût reste entier,
+// avec histoire le premier équipement du tour est gratuit, le deuxième ne l'est plus.
+t('Kíli the Resourceful : premier équipement gratuit seulement avec une histoire durable', () => {
+  const s = H.game(db);
+  const marteau = H.add(s, 'A', k('Colossus Hammer'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Kíli the Resourceful'), 'battlefield');
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.turn.phase = 'main'; s.turn.n = 5;
+  const idx = (MT.Rules.info(s.db, s.cards[marteau]).acts || []).findIndex((a) => a.equip);
+  if (idx < 0) return 'capacité d’équipement introuvable';
+  const sans = MT.Rules.activateCheck(s, 'A', marteau, idx, {});
+  if (sans.freeEquip) return 'équipement gratuit sans histoire durable';
+  s.players.A.story = true;
+  const avec = MT.Rules.activateCheck(s, 'A', marteau, idx, {});
+  if (!(avec.ok && avec.freeEquip)) return `avec histoire → ok=${avec.ok} gratuit=${avec.freeEquip}`;
+  s.players.A.freeEqTurn = s.turn.n; // effet de l'activation réelle
+  const second = MT.Rules.activateCheck(s, 'A', marteau, idx, {});
+  if (second.freeEquip) return 'le deuxième équipement du tour est gratuit';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
