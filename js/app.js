@@ -123,6 +123,18 @@
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
   function show(id) {
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; fitPhone();
+    // Les messages de connexion de l'écran précédent ne doivent pas réapparaître en bulle en jeu
+    if (id === 'game') lastStatus = ['', ''];
+    majBulleNet();
+  }
+  // Message de connexion en partie : bulle centrée par-dessus les plateaux (plus de texte en haut à droite)
+  function majBulleNet() {
+    const b = $('#netBulle'); if (!b) return;
+    const enJeu = !document.getElementById('game').hidden;
+    const txt = enJeu ? String(lastStatus[0] || '').trim() : '';
+    if (txt) { b.className = lastStatus[1] || ''; b.firstElementChild.textContent = txt; b.hidden = false; }
+    else { b.hidden = true; }
+    const gs = $('#gameStatus'); if (gs) { gs.textContent = ''; gs.className = 'status'; }
   }
   // Téléphone / tablette : la table est prévue pour un écran d'ordinateur. En partie et en paysage, on élargit la page « virtuelle »
   // (le navigateur réduit tout à l'écran) pour qu'elle fasse ~560 px de haut ; en portrait, on demande de tourner l'appareil.
@@ -608,9 +620,10 @@
   let lastStatus = ['', ''];
   function status(text, kind) {
     // « Partie ouverte » / « Connecté » : bruits techniques, on ne les affiche plus
-    if (/^(Partie ouverte|Connecté|Connectée|En ligne)$/i.test(String(text || '').trim())) { lastStatus = ['', '']; for (const el of [$('#homeStatus'), $('#homeStatus2'), $('#roomStatus'), $('#gameStatus')]) if (el) { el.textContent = ''; el.className = 'status'; } return; }
+    if (/^(Partie ouverte|Connecté|Connectée|En ligne)$/i.test(String(text || '').trim())) { lastStatus = ['', '']; for (const el of [$('#homeStatus'), $('#homeStatus2'), $('#roomStatus')]) if (el) { el.textContent = ''; el.className = 'status'; } majBulleNet(); return; }
     lastStatus = [text, kind];
-    for (const el of [$('#homeStatus'), $('#homeStatus2'), $('#roomStatus'), $('#gameStatus')]) if (el) { el.textContent = text; el.className = 'status ' + (kind || ''); }
+    for (const el of [$('#homeStatus'), $('#homeStatus2'), $('#roomStatus')]) if (el) { el.textContent = text; el.className = 'status ' + (kind || ''); }
+    majBulleNet();
   }
   let colFixDone = false; // ma couleur d'accent a-t-elle déjà été réappliquée à ce siège ?
   function startHost(code, state) {
@@ -2999,7 +3012,7 @@
   // Drapeau blanc (abandon)
   const FLAG_SVG = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 2v17" stroke="#cfd6df" stroke-width="1.8" stroke-linecap="round"/><path d="M4.8 3.2c3-1.6 5.2 1.4 8.2 0 1-.5 2-.6 3-.4v8c-1-.2-2 0-3 .4-3 1.4-5.2-1.6-8.2 0z" fill="#f4f6f8" stroke="#cfd6df" stroke-width=".8" stroke-linejoin="round"/></svg>';
   // Accès de débogage (console) : lecture de la vue et re-rendu.
-  window.__mt = { get V() { return V; }, set V(x) { V = x; }, get DB() { return DB; }, render: () => renderGame(), feed: (v, db, spec) => { if (!net) net = { code: 'TEST', isHost: !spec, spectator: !!spec, send() {}, dispatch: (a) => { if (V && MT.Rules) { MT.Rules.action(V, PID, a); renderGame(); } }, close() {} }; onState(v, db); }, get PID() { return PID; }, setPID: (x) => setPid(x), act: (a) => act(a), openModal: (m) => openModal(m), closeModal: () => { modal = null; document.getElementById('modalWrap').hidden = true; } };
+  window.__mt = { get V() { return V; }, set V(x) { V = x; }, get DB() { return DB; }, render: () => renderGame(), feed: (v, db, spec) => { if (!net) net = { code: 'TEST', isHost: !spec, spectator: !!spec, send() {}, dispatch: (a) => { if (V && MT.Rules) { MT.Rules.action(V, PID, a); renderGame(); } }, close() {} }; onState(v, db); }, get PID() { return PID; }, setPID: (x) => setPid(x), act: (a) => act(a), openModal: (m) => openModal(m), closeModal: () => { modal = null; document.getElementById('modalWrap').hidden = true; }, status: (t, k) => status(t, k) };
   let specSeat = null; // spectateur : joueur affiché en bas
   // Libellé long + libellé court (le court sert sur téléphone en paysage, pour tenir sur une ligne)
   const alab = (full, sh) => `<span class="lf">${full}</span><span class="ls">${esc(sh)}</span>`;
@@ -3016,7 +3029,7 @@
       ${phaseBarHTML()}
       <span class="tb-acts"><span class="tb-g">${phaseCtlHTML()}
       ${net && net.spectator ? '<span class="spec-badge tb-chip">👁 Spectateur</span>' : ''}
-      <span id="gameStatus" class="status"></span></span>
+</span>
       <!-- plus de bulle avec le code de la salle : il reste accessible par le menu ⚙ et le lien d'invitation -->
       <span class="tb-g tb-r">
       ${(!V.winner && !(net && net.spectator)) ? `<button class="ghost force-chip${(forceOn || manualNext) ? ' on' : ''}${isArmed('force') ? ' arm' : ''}" data-top="gForce" title="Forcer la prochaine action : elle passera outre les règles (à la place de la touche Maj)">${manualNext ? '⚡ Forcé' : armLabel('force', '🔓 Forcer')}</button>` : ''}
@@ -3049,7 +3062,7 @@
         <button class="small" data-top="sortBf" title="Ranger ton plateau : créatures en haut, autres au milieu, terrains en bas">🧹 Trier le board</button>
         <button class="small${nextStepPrimary() ? ' primary pulse' : ''}" data-top="nextStep" title="Étape suivante">${nextStepLabel()}</button>
       </div><div id="handCards">${m.zones.hand.map((id) => cardHTML(id, 'hand')).join('')}${altHTML()}</div>` : '';
-    const gs = $('#gameStatus'); gs.textContent = lastStatus[0]; gs.className = 'status ' + lastStatus[1];
+    majBulleNet();
     renderStack();
     renderBanner();
     renderLog();
