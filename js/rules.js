@@ -965,10 +965,11 @@
         && ((p.GainsAbilitiesOf === 'Creature.YouCtrl+!sharesNameWith Self' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
           || (p.GainsAbilitiesOf === 'Creature.ExiledWithSource' && p.GainsAbilitiesOfZones === 'Exile' && /^[A-Z][A-Za-z]+\.YouCtrl$/.test(String(p.Affected || '').trim()))
           || (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs && /^[A-Z][A-Za-z]+\.TopLibrary\+YouCtrl$/.test(String(p.GainsAbilitiesOf || '').trim()) && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
-          || (p.GainsAbilitiesOf === 'Planeswalker.Other' && p.GainsValidAbilities === 'Activated.Loyalty' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim())));
+          || (p.GainsAbilitiesOf === 'Planeswalker.Other' && p.GainsValidAbilities === 'Activated.Loyalty' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim()))
+          || (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim())));
       if (mine.length && mine.every(gainAb)) {
         out.lines.push(l);
-        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : null, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
+        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : (p.GainsAbilitiesOf === 'Creature' && p.GainsAbilitiesOfZones === 'Graveyard') ? 'graveyard' : null, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
         continue;
       }
       // « AddType$ Creature | AddKeyword$ Flying | AddStaticAbility$ <SVar> » (vaisseaux Station, Uthros Research Craft) :
@@ -1605,6 +1606,15 @@
           const o = tid && s.cards[tid];
           if (!o || (st.fg && st.fg.TopCardOfLibraryIs && !fgValid(s, c, st.fg.TopCardOfLibraryIs, { card: o }))) continue;
           (info(s.db, o).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(c, o, j, x); });
+          continue;
+        }
+        if (st.gainFrom === 'graveyard') {
+          // « As long as CARDNAME is on the battlefield, it has all activated abilities of all creature cards
+          // in all graveyards » (Necrotic Ooze) : chaque carte de créature dans n'importe quel cimetière.
+          for (const q of s.order) for (const id of (s.players[q].zones.graveyard || [])) {
+            const o = s.cards[id]; if (!o || !isCreature(s.db, o)) continue;
+            (info(s.db, o).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(c, o, j, x); });
+          }
           continue;
         }
         if (st.gainFrom === 'planeswalker') {

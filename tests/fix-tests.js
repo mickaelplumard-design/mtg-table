@@ -17637,5 +17637,36 @@ t('Braid of Fire : entretien cumulatif — ajouter {R} par marqueur d’âge', (
   return true;
 });
 
+// 899. Necrotic Ooze : « As long as CARDNAME is on the battlefield, it has all activated abilities of all
+// creature cards in all graveyards. » (GainsAbilitiesOf$ Creature + GainsAbilitiesOfZones$ Graveyard → fgGainActs)
+t('Necrotic Ooze : gagne les capacités activées des cartes de créature dans tous les cimetières', () => {
+  const s = H.game(db);
+  const ooze = H.add(s, 'A', k('Necrotic Ooze'), 'battlefield');
+  // Goblin Sharpshooter dans le cimetière ADVERSE : « all graveyards », donc ses capacités sont recopiées
+  H.add(s, 'B', k('Goblin Sharpshooter'), 'graveyard');
+  MT.Rules.sba(s);
+  const acts = () => MT.Rules.info(s.db, s.cards[ooze]).acts || [];
+  const dmg = acts().filter((x) => /deals 1 damage to any target/i.test(x.effect || ''));
+  if (dmg.length !== 1) return dmg.length + ' capacité(s) de blessure recopiée(s) (1 attendue)';
+  // Activation réelle depuis l'Ooze : il paie {T} et inflige 1 blessure
+  const idx = acts().indexOf(dmg[0]);
+  H.act(s, 'A', { type: 'activate', id: ooze, idx });
+  const it = (s.stack || []).find((x) => x.srcId === ooze);
+  if (!it) return 'la capacité recopiée n’est pas allée sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 19) return 'l’adversaire est à ' + s.players.B.life + ' PV (19 attendus)';
+  if (!s.cards[ooze].tapped) return 'Necrotic Ooze n’a pas payé le coût {T}';
+  // Une créature sur le champ de bataille (hors cimetière) ne prête rien ; une non-créature non plus
+  const s2 = H.game(db);
+  const ooze2 = H.add(s2, 'A', k('Necrotic Ooze'), 'battlefield');
+  H.add(s2, 'B', k('Goblin Sharpshooter'), 'battlefield');
+  H.add(s2, 'A', k('Lightning Bolt'), 'graveyard');
+  MT.Rules.sba(s2);
+  const a2 = MT.Rules.info(s2.db, s2.cards[ooze2]).acts || [];
+  if (a2.some((x) => x.gainKey)) return 'capacité recopiée depuis une créature hors cimetière ou une non-créature';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
