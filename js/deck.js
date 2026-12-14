@@ -420,6 +420,14 @@
         }
       }
     }
+    // 1 bis) noms alternatifs des réimpressions : /cards/collection ne connaît pas les noms
+    // de saveur (ex. « Aggro Amalgam » pour Voracious Hydra, précon TMNT), /cards/named?exact oui.
+    for (const e of todo) {
+      const k = norm(e.name);
+      if (enFound.has(k)) continue;
+      const j = await sf(`${API}/cards/named?exact=${encodeURIComponent(e.name)}`);
+      if (j && j.object === 'card' && j.name) enFound.set(k, j);
+    }
     // 2) les autres : peut-être des noms français
     const frDirect = new Map();
     for (const e of todo) {
