@@ -4185,15 +4185,25 @@
     [/\bDouble frappe\b/gi, 'Double initiative'], [/\bAtteindre\b/g, 'Portée'], [/\bLien vital\b/gi, 'Lien de vie'], [/\bHâte\b/g, 'Célérité'],
     [/\b(entre|entrent) sur le champ de bataille\b/g, (m, v) => (v === 'entre' ? 'arrive' : 'arrivent') + ' sur le champ de bataille']];
   // Traduction à la volée d'une ligne isolée (capacités de la pile), avec cache — même service que le zoom de carte
-  const trLine = {}, trLineBusy = new Set();
+  const trLine = {}, trLineBusy = new Set(), trLineEchec = {};
   function frLine(txt) {
     const t = String(txt || '').trim(); if (!t) return null;
     if (trLine[t]) return trLine[t];
+    // Déjà en français (accents) ou simple coût/nombre : inutile d'appeler le service
+    if (!/[A-Za-z]{3}/.test(t) || /[àâçéèêëîïôûùüÿœ]/i.test(t)) return t;
+    const n = trLineEchec[t] || 0;
+    // Un échec (hors ligne, quota du service) ne fige plus la phrase en anglais : on réessaie
+    // plus tard, de plus en plus espacé, au lieu de mémoriser l'anglais pour la session.
+    if (n >= 3 || (n && Date.now() - (trLineEchec[t + '#t'] || 0) < 4000 * Math.pow(3, n - 1))) return null;
     if (!trLineBusy.has(t)) {
       trLineBusy.add(t);
+      let out = '';
       fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=fr&dt=t&q=' + encodeURIComponent(t))
-        .then((r) => r.json()).then((j) => { trLine[t] = (j[0] || []).map((x) => x[0]).join('').trim(); lastLogSeq = -1; try { renderStack(); renderLog(); } catch (e) {} })
-        .catch(() => { trLine[t] = t; });
+        .then((r) => r.json()).then((j) => { out = (j[0] || []).map((x) => x[0]).join('').trim(); if (!out || out.toLowerCase() === t.toLowerCase()) throw new Error('vide'); })
+        .then(() => { for (const [re, to] of TR_FIX) out = out.replace(re, to); trLine[t] = out; delete trLineEchec[t];
+          lastLogSeq = -1; try { renderStack(); renderLog(); if (modal && (modal.type === 'targets' || modal.type === 'stackitem')) renderModal(); } catch (e) {} })
+        .catch(() => { trLineEchec[t] = (trLineEchec[t] || 0) + 1; trLineEchec[t + '#t'] = Date.now(); })
+        .finally(() => trLineBusy.delete(t));
     }
     return null;
   }
