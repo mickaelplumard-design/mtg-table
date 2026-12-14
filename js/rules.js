@@ -1961,7 +1961,7 @@
       // Prison fantomatique, Propagande : « Creatures can't attack you unless their controller pays {2} for each creature… »
       if ((m = l.match(/^Creatures can't attack you(?: or planeswalkers you control)? unless their controller pays \{(\d+)\} for each (?:creature they control that's attacking you|of those creatures)/i))) out.push({ k: 'atkTax', n: +m[1] });
       // Entretien cumulatif (Rémora mystique…)
-      if ((m = l.match(/^Cumulative upkeep (\{[^}]+\}(?:\{[^}]+\})*|.+?)(?: \(|$)/i))) out.push({ k: 'cumUpkeep', cost: m[1] });
+      if ((m = l.match(/^Cumulative upkeep(?:\s*[—–]\s*|\s+)(\{[^}]+\}(?:\{[^}]+\})*|.+?)(?: \(|$)/i))) out.push({ k: 'cumUpkeep', cost: m[1] });
       // Rythme de la nature : « Nontoken creatures you control have riot »
       if (/^Nontoken creatures you control have riot/i.test(l)) out.push({ k: 'riotAll' });
       if (/^Riot(?: \(|$)/i.test(l)) out.push({ k: 'riot' });

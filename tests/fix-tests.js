@@ -17561,5 +17561,81 @@ t('Radagast of Rhosgobel : première créature du tour à −2 et flash (premiè
   return true;
 });
 
+// 897. Phyrexian Soulgorger : « Cumulative upkeep—Sacrifice a creature. » — la ligne Oracle à tiret cadratin
+// n'était pas reconnue comme entretien cumulatif (le lecteur attendait une espace) ; le coût « Sacrifice a creature »
+// est prélevé par marqueur d'âge (une créature par entretien, sinon le permanent est sacrifié).
+t('Phyrexian Soulgorger : entretien cumulatif — sacrifier une créature par marqueur d’âge', () => {
+  const cov = MT.Rules.coverage(db, k('Phyrexian Soulgorger'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const step = (s, yes) => {
+    s.turn = { pid: 'A', n: (s.turn.n || 3) + 1, step: 'untap' };
+    MT.Rules._fg.enter(s, 'upkeep');
+    for (let i = 0; i < 30 && s.stack.length && !(s.choices || []).length; i++) {
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    const ask = (s.choices || [])[0];
+    if (!ask || ask.kind !== 'ask') return null;
+    MT.Rules.action(s, ask.pid, { type: 'choose', cid: ask.cid, answer: yes });
+    return (s.choices || [])[0] || null;
+  };
+  // 1) paiement : un marqueur d'âge, la créature choisie est sacrifiée, le Soulgorger reste
+  const s = H.game(db);
+  const soul = H.add(s, 'A', k('Phyrexian Soulgorger'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const ch = step(s, true);
+  if (!ch || ch.kind !== 'sacrifice') return 'aucun choix de sacrifice proposé';
+  MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, id: bear });
+  if (s.cards[soul].counters && s.cards[soul].counters['âge'] !== 1) return 'marqueur d’âge = ' + JSON.stringify(s.cards[soul].counters);
+  if (MT.State._.locate(s, bear).zone !== 'graveyard') return 'Grizzly Bears n’a pas été sacrifié';
+  if (MT.State._.locate(s, soul).zone !== 'battlefield') return 'le Soulgorger est parti alors que le coût était payé';
+  // 2) second entretien (2 marqueurs d'âge) avec une seule créature disponible (le Soulgorger lui-même) :
+  // impossible d'en sacrifier 2 → le Soulgorger est sacrifié sans paiement partiel
+  const ch2 = step(s, true);
+  if (ch2) return 'question de sacrifice posée alors que le coût ({2} créatures) n’est pas payable';
+  if (MT.State._.locate(s, soul).zone !== 'graveyard') return 'le Soulgorger aurait dû être sacrifié faute de pouvoir payer 2 créatures';
+  // 3) refus : le Soulgorger est sacrifié, la créature reste
+  const s2 = H.game(db);
+  const soul2 = H.add(s2, 'A', k('Phyrexian Soulgorger'), 'battlefield');
+  const bear3 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  step(s2, false);
+  if (MT.State._.locate(s2, soul2).zone !== 'graveyard') return 'refus : le Soulgorger n’est pas sacrifié';
+  if (MT.State._.locate(s2, bear3).zone !== 'battlefield') return 'refus : Grizzly Bears a été sacrifié';
+  return true;
+});
+
+// 898. Braid of Fire : « Cumulative upkeep—Add {R}. » — même lecture à tiret cadratin ; chaque marqueur d'âge
+// ajoute un {R} au pool au moment de payer.
+t('Braid of Fire : entretien cumulatif — ajouter {R} par marqueur d’âge', () => {
+  const db2 = Object.assign({}, db);
+  const key = 'braid-fire-test';
+  db2[key] = { key, name: 'Braid of Fire', nameFr: null, img: null, type: 'Enchantment',
+    text: 'Cumulative upkeep—Add {R}. (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)',
+    cost: '{1}{R}', cmc: 2, power: null, toughness: null, loyalty: null, layout: 'normal', faces: null };
+  const cov = MT.Rules.coverage(db2, key);
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const braid = H.add(s, 'A', key, 'battlefield');
+  const pay = () => {
+    s.turn = { pid: 'A', n: (s.turn.n || 3) + 1, step: 'untap' };
+    MT.Rules._fg.enter(s, 'upkeep');
+    for (let i = 0; i < 30 && s.stack.length && !(s.choices || []).length; i++) {
+      H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+    }
+    const ask = (s.choices || [])[0];
+    if (!ask || ask.kind !== 'ask') return 'aucune question d’entretien cumulatif';
+    MT.Rules.action(s, ask.pid, { type: 'choose', cid: ask.cid, answer: true });
+    return 'ok';
+  };
+  const p1 = pay(); if (p1 !== 'ok') return 'premier entretien : ' + p1;
+  if (MT.State._.locate(s, braid).zone !== 'battlefield') return 'Braid of Fire sacrifié alors que le coût était payable';
+  if (((s.players.A.pool || {}).R || 0) !== 1) return 'premier entretien : ' + ((s.players.A.pool || {}).R || 0) + ' {R} (1 attendu)';
+  const p2 = pay(); if (p2 !== 'ok') return 'second entretien : ' + p2;
+  if (((s.players.A.pool || {}).R || 0) !== 2) return 'second entretien : ' + ((s.players.A.pool || {}).R || 0) + ' {R} (2 attendus, 2 marqueurs d’âge)';
+  if (s.cards[braid].counters && s.cards[braid].counters['âge'] !== 2) return 'marqueurs d’âge = ' + JSON.stringify(s.cards[braid].counters);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
