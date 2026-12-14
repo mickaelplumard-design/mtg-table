@@ -4377,7 +4377,7 @@
   })();
 
   function renderBanner() {
-    const b = $('#banner'); let h = ''; let big = false;
+    const b = $('#banner'); let h = ''; let big = false; let prioAsk = false;
     const t = V.turn; const m = me();
     if (V.winner) {
       big = true;
@@ -4469,8 +4469,21 @@
           <div class="muted" style="font-size:13px">Tu peux aussi cliquer directement sur le planeswalker adverse.</div>`;
       } else h = ''; // plus de phrase d'explication : le bouton « Suivant » dit quoi faire
     } else if (blockMode()) h = '';
+    // Priorité reçue pendant le tour adverse : même grande bulle centrée que « Main gardée », pour
+    // demander explicitement au joueur s'il veut répondre (éphémère, capacité…) avant de passer.
+    else if (!bottomLeft && V.prio && V.prio.pid === PID && t && t.pid !== PID && t.step && t.step !== 'mulligan') {
+      big = true; prioAsk = true;
+      const ph = (R().STEP_FR || {})[t.step] || '';
+      const who = esc(V.players[t.pid] ? V.players[t.pid].name : '');
+      const q = (V.stack && V.stack.length)
+        ? 'Veux-tu répondre avec un éphémère ou une capacité ?'
+        : 'Veux-tu lancer un éphémère ou activer une capacité ?';
+      h = `<div>✋ <b>À toi de jouer</b> — tour de ${who}${ph ? ` (${esc(ph)})` : ''}</div>
+        <div>${q}</div>
+        <div class="row"><button class="primary" data-top="prioPass">Passer la priorité</button></div>`;
+    }
     if (bottomLeft) big = true;
-    b.hidden = !h; b.innerHTML = h; b.classList.toggle('big', big);
+    b.hidden = !h; b.innerHTML = h; b.classList.toggle('big', big); b.classList.toggle('prioask', prioAsk);
   }
 
   function autoUI() {
@@ -5601,6 +5614,7 @@
       }
       case 'next': if (confirm('Terminer le tour tout de suite ?')) act({ type: 'forceEnd' }); break;
       case 'pass': primaryAction(); break;
+      case 'prioPass': act({ type: 'pass' }); break;
       case 'skipTurn': act({ type: 'skipTurn' }); break;
       case 'finishTurn': finishTurn(); break;
       case 'nextStep': primaryAction(); break;

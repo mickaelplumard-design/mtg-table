@@ -115,6 +115,10 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
    de #banner (inline-flex centré, min-height 38px, padding vertical 0) écrasait .mvopt et coupait l'image. */
 #banner.big .row button.mvopt { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 4px; min-height: 0; height: auto; line-height: 1.15; }
 #banner.big { overflow-y: auto; flex-wrap: nowrap; }
+/* Bulle « À toi de jouer » (priorité reçue pendant le tour adverse) : elle ne doit pas empêcher de
+   cliquer les cartes du plateau ou de la main ; seule le bouton « Passer la priorité » intercepte le clic. */
+#banner.big.prioask { pointer-events: none; }
+#banner.big.prioask button { pointer-events: auto; cursor: pointer; }
 #banner.big .pick-opts.col { flex-direction: column; align-items: stretch; gap: 6px; flex-wrap: nowrap; max-height: 46vh; overflow-y: auto; overflow-x: hidden; }
 #banner.big .pick-opts.col button { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start;
   gap: 2px; width: 100%; box-sizing: border-box; text-align: left; font-size: 14px; white-space: normal; overflow-wrap: anywhere;
