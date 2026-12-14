@@ -15664,5 +15664,29 @@ t("Instill Energy : la créature enchantée attaque malgré le mal d’invocatio
   return true;
 });
 
+// 839. Storm of Saruman : « copy it, except the copy isn't legendary » → la copie d'un sort de permanent légendaire devient un jeton NON légendaire
+t("Storm of Saruman : la copie d’un sort légendaire devient un jeton non légendaire", () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = s.stack || []; s.choices = [];
+  const keyStorm = k('Storm of Saruman'), keyCap = k('Captain Lannery Storm');
+  const cov = MT.Rules.coverage(db, keyStorm);
+  if (cov.manual.length || cov.other.length || cov.trigUnknown.length) return 'couverture non vide : ' + JSON.stringify(cov);
+  H.add(s, 'A', keyStorm, 'battlefield'); MT.Rules.sba(s);
+  s.players.A.zones.hand = [];
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const cap = H.add(s, 'A', keyCap, 'hand');
+  H.act(s, 'A', { type: 'cast', id: bears, free: true }); H.resolve(s, 10);
+  H.act(s, 'A', { type: 'cast', id: cap, free: true });
+  if (!(s.stack || []).some((x) => x.kind === 'ability')) return 'le déclencheur « deuxième sort » ne s’est pas déclenché';
+  H.resolve(s, 20);
+  const perms = bfCardsOf(s, 'A').filter((c) => c.key === keyCap || /Captain Lannery Storm/.test((s.db[c.key] || {}).name || ''));
+  const tok = perms.find((c) => c.token), real = perms.find((c) => !c.token);
+  if (!tok) return 'aucun jeton copie de Captain Lannery Storm';
+  if (!real) return 'le permanent légendaire d’origine a disparu';
+  if (MT.Rules.isType(s, tok, 'Legendary')) return 'le jeton copie est encore légendaire';
+  if (!MT.Rules.isType(s, real, 'Legendary')) return 'le permanent d’origine n’est plus légendaire';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
