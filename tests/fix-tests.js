@@ -14984,5 +14984,44 @@ t('Lightning, Army of One : Stagger double les blessures au joueur touché jusqu
   return true;
 });
 
+// Leyline Tyrant : « When this creature dies, you may pay any amount of {R}. When you do, it deals that
+// much damage to any target. » — le nœud `AB$ ImmediateTrigger | Cost$ X | XColor$ R` était refusé
+// (« cout ImmediateTrigger.X ») : aucun montant n'était demandé, aucune blessure n'était infligée.
+// Le montant se choisit maintenant (0..mana rouge disponible), le mana est réellement payé et la
+// capacité réflexive inflige ce total.
+t('Leyline Tyrant : « pay any amount of {R} » — montant choisi, mana payé, blessures du même montant', () => {
+  const setup = () => {
+    const s = H.game(db);
+    for (let i = 0; i < 20; i++) { H.add(s, 'A', k('Forest'), 'library'); H.add(s, 'B', k('Forest'), 'library'); }
+    const lyt = H.add(s, 'A', k('Leyline Tyrant'), 'battlefield');
+    const lands = [0, 1, 2].map(() => H.add(s, 'A', k('Mountain'), 'battlefield'));
+    s.turn = { pid: 'A', n: 2, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    MT.Rules.dealDamage(s, s.cards[lyt], 'A', s.cards[lyt], 10, false); MT.Rules.sba(s);
+    return { s, lyt, lands };
+  };
+  const ask = (s) => { let g = 0; while (!(s.choices || []).some((c) => c.op && c.op.op === 'fgXMana') && g++ < 8) H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); return (s.choices || []).find((c) => c.op && c.op.op === 'fgXMana'); };
+  // 1) montant payé : 2 montagnes → 2 blessures au joueur visé, deux terrains engagés
+  let { s, lyt, lands } = setup();
+  if (H.zone(s, lyt) !== 'graveyard') return 'le Tyrant n’est pas mort';
+  const ch = ask(s); if (!ch) return 'aucune question sur le montant de mana';
+  if (JSON.stringify(ch.options) !== JSON.stringify(['0', '1', '2', '3'])) return 'montants proposés = ' + JSON.stringify(ch.options);
+  MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: '2' });
+  const top = s.stack[s.stack.length - 1];
+  if (!top || !top.fgRef) return 'la capacité réflexive « When you do » n’est pas sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 18) return 'Bob a ' + s.players.B.life + ' PV au lieu de 18';
+  const tapped = lands.filter((id) => s.cards[id].tapped).length;
+  if (tapped !== 2) return tapped + ' montagne(s) engagée(s) au lieu de 2';
+  // 2) refus de payer : rien n’est engagé et aucune blessure n’est infligée
+  ({ s, lyt, lands } = setup());
+  const ch0 = ask(s); if (!ch0) return 'aucune question sur le montant (2e essai)';
+  MT.Rules.action(s, ch0.pid, { type: 'choose', cid: ch0.cid, value: '0' });
+  H.resolve(s);
+  if (s.players.B.life !== 20) return 'Bob a perdu des PV en ne payant rien';
+  if (lands.some((id) => s.cards[id].tapped)) return 'des montagnes ont été engagées sans paiement';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

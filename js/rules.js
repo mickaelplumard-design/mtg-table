@@ -5007,7 +5007,7 @@
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
-    ImmediateTrigger: ['Execute', 'TriggerDescription'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
+    ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'Optional'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType'],
@@ -5563,7 +5563,7 @@
       // (« Artifact;Creature/artifact or creature »). Le cas « X » reste celui de Myr Battlesphere.
       const tapXFixed = !!tapXCost && /^\d+$/.test(tapXCost[1]) && fgKnown(String(tapXCost[2]).split('/')[0]);
       if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !tapXFixed && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(String(tapXCost[2]).split('/')[0]))) return 'cout ' + api0(p);
-      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -5823,7 +5823,7 @@
     const fe = fgEntry(s, it);
     // Déclencheur statique Forge (Static$ True, « Whenever a land's ability causes you to add … » Caged Sun) :
     // la ligne a été remplacée par le script, le texte anglais n'a pas de motif et ne doit pas faire écran.
-    if (fe && it.fgForce) return forgeRun(s, it, fe.sc, fe.ref, { me: fe.card, src: src || fe.card, lki: (it.targets || []).map((x) => ({ id: x.id })), ti: 0, opt: fe.opt });
+    if (fe && it.fgForce) return forgeRun(s, it, fe.sc, fe.ref, { me: fe.card, src: src || fe.card, lki: (it.targets || []).map((x) => { const c = x.id && s.cards[x.id]; return (x.pid || x.sid || !c) ? x : { id: c.id, ctrl: c.ctrl, owner: c.owner, pow: pt(s, c).p, tou: pt(s, c).t, mv: (s.db[c.key] || {}).cmc || 0 }; }), ti: 0, opt: fe.opt });
     if (fe) {
       const dry = { ctrl: it.ctrl, targets: [], key: it.key, x: it.x || 0, dry: true, dryOut: [] };
       try { applyEffects(s, dry, text, src); } catch (e) { dry.dryOut.push('?'); }
@@ -5946,6 +5946,22 @@
           const dscN = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
           addAsk(s, ctrl, `${St().cardName(s, me)} : engager ${nTap} permanent(s) (${fltN}) ? (« ${dscN} »)`,
             { op: 'fgTapN', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, flt: fltN, nTap }, it.key);
+          return;
+        }
+        // « you may pay any amount of {R}. When you do, … » (Leyline Tyrant) : X manas colorés choisis par le
+        // joueur, payés à la résolution par le plan de mana habituel. Le montant retenu part dans it.x, lu par
+        // Count$xPaid (NumDmg$ X).
+        if (/^X$/.test(p.Cost) && p.XColor) {
+          const symX = ({ White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', W: 'W', U: 'U', B: 'B', R: 'R', G: 'G', C: 'C' })[p.XColor] || 'C';
+          const pieceX = '{' + symX + '}';
+          let maxX = 0;
+          for (let z = 1; z <= 20; z++) { if (!planPay(s, ctrl, pieceX.repeat(z), 0, 0).ok) break; maxX = z; }
+          if (!maxX) { L(s, ctrl, `Aucun mana ${pieceX} disponible pour §0 : rien n'est payé.`, [me.key], 'sys'); return; }
+          const dscX = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
+          addPick(s, ctrl, `${St().cardName(s, me)} : payer combien de ${pieceX} ? (« ${dscX} »)`,
+            Array.from({ length: maxX + 1 }, (_, z) => String(z)),
+            { op: 'fgXMana', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, sym: pieceX }, it.key,
+            maxX + 1, Array.from({ length: maxX + 1 }, (_, z) => (z ? `payer ${z} ${pieceX}` : 'ne rien payer')));
           return;
         }
         const lc = /^PayLife<(\w+)>$/.exec(p.Cost); const P = s.players[ctrl]; if (!P) return;
@@ -7224,7 +7240,7 @@
         case 'ImmediateTrigger': { // capacité réflexive (« When you do, … ») : nouvelle capacité sur la pile, cibles choisies maintenant
           const ex = fgNode(sc, p.Execute); const nT = ex && ex.ValidTgts ? (ex.TargetMax ? Math.max(1, fgAmount(s, it, sc, ex.TargetMax, ctx)) : 1) : 0;
           const tx = String(p.TriggerDescription || ex.SpellDescription || '').replace(/CARDNAME/g, St().cardName(s, me));
-          pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [] });
+          pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [] });
           L(s, ctrl, `⚡ Capacité réflexive de §0 : « ${tx} ».`, [me.key]);
           break;
         }
@@ -13161,6 +13177,16 @@
       if (k) L(s, ch.pid, `${pn(s, ch.pid)} engage ${k} ${o.flt} (coût) pour §0.`, tapped.map((x) => x.key));
       else L(s, ch.pid, `${pn(s, ch.pid)} n'engage aucun ${o.flt} (§0).`, [ch.key], 'sys');
       forgeRun(s, Object.assign({}, o.it, { x: k }), fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); return true;
+    }
+    if (o.op === 'fgXMana') { // « pay any amount of {R} » (Leyline Tyrant) : montant choisi, payé, puis « When you do »
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return true;
+      const n = Math.max(0, parseInt(value, 10) || 0);
+      if (!(n > 0)) { L(s, ch.pid, `${pn(s, ch.pid)} ne paie aucun mana pour §0.`, [ch.key]); return true; }
+      const plan = planPay(s, ch.pid, o.sym.repeat(n), 0, 0);
+      if (!plan || !plan.ok) { L(s, ch.pid, `${pn(s, ch.pid)} ne peut pas payer ${o.sym.repeat(n)} pour §0.`, [ch.key], 'sys'); return true; }
+      execPay(s, ch.pid, plan);
+      L(s, ch.pid, `${pn(s, ch.pid)} paie ${o.sym.repeat(n)} pour §0.`, [ch.key]);
+      forgeRun(s, Object.assign({}, o.it, { x: n, xPaid: n }), fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref }); return true;
     }
     if (o.op === 'fgRevUntap') { // « As ~ enters, you may reveal … If you don't, it enters tapped »
       if (!(ch.options || []).includes(String(value))) return false;
