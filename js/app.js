@@ -3850,13 +3850,21 @@
       for (let i = 0; i < 200; i++) {
         const t = V.turn;
         if (!t || V.winner || t.pid !== who || t.n !== num) break;      // tour terminé
-        if (myChoice() || targeting || attackMode() || blockMode()) break; // un effet attend une décision
-        const pr = V.prio;
-        if (!pr) break;
-        const loc = (net && net.localPids) ? net.localPids() : [];
-        if (!(pr.pid === PID || loc.includes(pr.pid))) break; // c'est à un autre joueur de passer
+        if (myChoice() || targeting) break;                             // un effet attend une décision
+        // Déclaration d'attaquants / de bloqueurs : « Finir le tour » n'attaque pas et ne bloque pas,
+        // il valide une déclaration vide (sinon le bouton s'arrêtait au début du combat).
+        let a = null;
+        if (attackMode()) a = { type: 'confirmAttack' };
+        else if (blockMode()) { selBlocker = null; a = { type: 'confirmBlock' }; }
+        else {
+          const pr = V.prio;
+          if (!pr) break;
+          const loc = (net && net.localPids) ? net.localPids() : [];
+          if (!(pr.pid === PID || loc.includes(pr.pid))) break; // c'est à un autre joueur de passer
+          a = { type: 'pass' };
+        }
         const n0 = etatN;
-        act({ type: 'pass' });
+        act(a);
         // On attend l'image suivante au lieu d'un délai fixe : en ligne, un aller-retour dépasse
         // largement les 80 ms et la boucle s'arrêtait avant que la priorité ait bougé.
         const fin = Date.now() + 2500;
