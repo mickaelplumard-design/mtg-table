@@ -5357,14 +5357,18 @@
       { label: '👥 Copier le sort', fn: () => actM({ type: 'stackOp', sid, op: 'copy' }) },
     ];
   }
-  function playerMenu(pid) {
+  // `surPlateau` : clic droit sur le plateau d'un AUTRE joueur — pas de PV ni de poison dans ce menu,
+  // mais la meule (la correction des PV se fait par son bandeau).
+  function playerMenu(pid, surPlateau) {
     const q = V.players[pid]; if (!q) return [];
     const num = (titre, def, fn) => ({ label: titre, fn: () => { const n = askNum(titre, def); if (n != null) fn(n); } });
     const items = [{ title: q.name }];
-    items.push(num('❤ Points de vie ?', q.life, (n) => actM({ type: 'setPLife', pid, n })));
+    if (!surPlateau) items.push(num('❤ Points de vie ?', q.life, (n) => actM({ type: 'setPLife', pid, n })));
     for (const [k, t] of [['poison', 'Poison'], ['xp', 'Expérience'], ['energy', 'Énergie'], ['rad', 'Rad'], ['ticket', 'Tickets']]) {
+      if (surPlateau && k === 'poison') continue;
       items.push(num(`${t} (${(q.pc || {})[k] || 0}) — combien ?`, (q.pc || {})[k] || 0, (n) => actM({ type: 'setPctr', pid, k, n })));
     }
+    if (surPlateau) items.push({ label: '🪦 Meuler des cartes…', fn: () => { const n = askNum(`Combien de cartes meuler à ${q.name} ?`, 1); if (n) actM({ type: 'mill', pid, n }); } });
     items.push('-', { title: 'Statuts de partie' });
     items.push({ label: V.monarch === pid ? '👑 Retirer le monarque' : '👑 Donner le monarque', fn: () => actM({ type: 'status', k: 'monarch', pid }) });
     items.push({ label: V.initiative === pid ? '⚔ Retirer l’initiative' : '⚔ Donner l’initiative', fn: () => actM({ type: 'status', k: 'initiative', pid }) });
@@ -5547,6 +5551,7 @@
   }
 
   function libraryMenu() {
+    // Clic droit sur MA bibliothèque : les corrections tout de suite (plus de menu intermédiaire).
     return [{ title: 'Ma bibliothèque' }, { label: '📋 Voir la liste de mon deck (cartes restantes)', fn: () => openModal({ type: 'myDeck' }) }, '-', ...corr([
       { label: 'Piocher une carte (effet de carte)', fn: () => act({ type: 'draw', n: 1 }) },
       { label: 'Piocher X cartes (effet de carte)…', fn: () => { const n = askNum('Combien de cartes ?', 2); if (n) act({ type: 'draw', n }); } },
@@ -5556,7 +5561,7 @@
       { label: 'Chercher dans la bibliothèque', fn: () => { act({ type: 'search' }); openModal({ type: 'library' }); } },
       { label: 'Révéler la carte du dessus', fn: () => act({ type: 'revealTop' }) },
       { label: 'Meuler X cartes…', fn: () => { const n = askNum('Combien de cartes mettre au cimetière ?', 1); if (n) act({ type: 'mill', n }); } },
-    ])];
+    ], true)];
   }
 
   // Rangement automatique : créatures devant (en haut), artefacts / enchantements / autres au milieu, terrains au fond (en bas).
@@ -5609,7 +5614,10 @@
     }
     // Panneau d'un joueur : PV, marqueurs, statuts de partie
     const pdEl = e.target.closest('[data-pid]');
-    if (pdEl && V.players[pdEl.dataset.pid]) { showMenu(e.clientX, e.clientY, playerMenu(pdEl.dataset.pid)); return; }
+    if (pdEl && V.players[pdEl.dataset.pid]) {
+      const q2 = pdEl.dataset.pid;
+      showMenu(e.clientX, e.clientY, playerMenu(q2, !!pdEl.closest('.board') && q2 !== PID)); return;
+    }
   });
 
   // ---------- Fenêtres ----------

@@ -808,9 +808,13 @@
       case 'reveal': if (canTouch(c, pid)) log(s, pid, `${who} révèle §0.`, [c.key], 'reveal'); break;
       case 'revealTop': { const id = p.zones.library[0]; if (id) log(s, pid, `${who} révèle le dessus de sa bibliothèque : §0.`, [s.cards[id].key], 'reveal'); break; }
       case 'mill': {
-        const n = Math.min(a.n || 1, p.zones.library.length); const keys = [];
-        for (let i = 0; i < n; i++) { const id = p.zones.library[0]; keys.push(s.cards[id].key); moveCard(s, pid, id, { zone: 'graveyard' }, true); }
-        if (n) log(s, pid, `${who} meule ${n} carte(s) : ${keys.map((_, i) => '§' + i).join(', ')}.`, keys);
+        // `pid` dans l'action : meuler un AUTRE joueur (menu du plateau adverse)
+        const cible = (a.pid && s.players[a.pid]) ? a.pid : pid;
+        const P = s.players[cible];
+        const n = Math.min(a.n || 1, P.zones.library.length); const keys = [];
+        for (let i = 0; i < n; i++) { const id = P.zones.library[0]; keys.push(s.cards[id].key); moveCard(s, cible, id, { zone: 'graveyard' }, true); }
+        if (n) log(s, pid, cible === pid ? `${who} meule ${n} carte(s) : ${keys.map((_, i) => '§' + i).join(', ')}.`
+          : `${who} fait meuler ${n} carte(s) à ${P.name} : ${keys.map((_, i) => '§' + i).join(', ')}.`, keys);
         break;
       }
       case 'token': {
