@@ -5092,20 +5092,40 @@
   function placeTouchZoom(w, h) {
     // Les illustrations de l'aperçu ne doivent jamais partir en glisser natif iOS (vignette flottante)
     zoomEl.querySelectorAll('img').forEach((i) => { i.draggable = false; });
-    const vv = window.visualViewport || { offsetLeft: 0, offsetTop: 0, width: innerWidth, height: innerHeight };
-    const s = vv.width / innerWidth; // part de la page visible (< 1 quand on a zoomé aux doigts)
+    const vv0 = window.visualViewport;
+    // Pendant une transition iPhone (plein écran, barres Safari), visualViewport rapporte parfois 0
+    // ou une hauteur aberrante : l'aperçu partait alors tout en haut (carte coupée) et le bouton
+    // sous l'écran. On retombe sur innerWidth/innerHeight dans ce cas.
+    let vw = vv0 && isFinite(vv0.width) ? vv0.width : innerWidth;
+    let vh = vv0 && isFinite(vv0.height) ? vv0.height : innerHeight;
+    if (!(vw > 0)) vw = innerWidth;
+    if (!(vh > 0) || (innerHeight > 0 && vh < innerHeight * 0.4)) vh = innerHeight;
+    const vx = vv0 && isFinite(vv0.offsetLeft) ? vv0.offsetLeft : 0;
+    const vy = vv0 && isFinite(vv0.offsetTop) ? vv0.offsetTop : 0;
+    const s = Math.max(0.1, Math.min(2, vw / Math.max(1, innerWidth))); // part de la page visible (< 1 quand on a zoomé aux doigts)
     // Boutons : en bas de la partie visible, même taille à l'écran que sans zoom
-    zoomBar.style.left = vv.offsetLeft + vv.width / 2 + 'px'; zoomBar.style.top = vv.offsetTop + vv.height - 30 * s + 'px'; zoomBar.style.bottom = 'auto';
+    zoomBar.style.left = vx + vw / 2 + 'px'; zoomBar.style.top = vy + vh - 30 * s + 'px'; zoomBar.style.bottom = 'auto';
     zoomBar.style.transform = `translate(-50%, -100%) scale(${s})`; zoomBar.style.transformOrigin = '50% 100%';
     if (w) zoomWH = [w, h]; if (!zoomWH) return; [w, h] = zoomWH;
     const barH = zoomBar.hidden ? 0 : 70 * s;
-    zoomFit = Math.min(1, (vv.width - 16 * s) / Math.max(1, Math.min(w, 1400)), (vv.height - barH - 16 * s) / Math.max(1, Math.min(h, 2400)));
+    zoomFit = Math.min(1, (vw - 16 * s) / Math.max(1, Math.min(w, 1400)), (vh - barH - 16 * s) / Math.max(1, Math.min(h, 2400)));
     // Une vignette au doigt ne descend jamais sous un demi-écran de carte : une mesure aberrante
     // (contenu très haut la première fois) la réduisait sinon à quelques dizaines de pixels.
     zoomFit = Math.max(0.5, zoomFit);
-    zoomEl.style.left = vv.offsetLeft + (vv.width - w) / 2 + 'px';
-    zoomEl.style.top = vv.offsetTop + (vv.height - barH - h) / 2 + 'px';
+    zoomEl.style.left = vx + (vw - w) / 2 + 'px';
+    zoomEl.style.top = vy + (vh - barH - h) / 2 + 'px';
     zoomEl.style.scale = zoomFit * zoomPinch;
+  }
+  // Un rendu du plateau peut remplacer la carte sous le doigt pendant les 450 ms de l'appui long
+  // (plein écran, rotation, état reçu) : on retrouve la carte actuelle par son id au lieu de laisser
+  // l'aperçu échouer sur l'ancien élément détaché.
+  function cardUnderLongPress(card, x, y) {
+    if (card && card.isConnected) return card;
+    const id = card && card.dataset && card.dataset.id;
+    if (!id) return card && card.isConnected ? card : null;
+    const all = [...document.querySelectorAll(`.card[data-id="${CSS.escape(id)}"]`)];
+    return all.find((c) => { const r = c.getBoundingClientRect(); return r.width && r.height && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; })
+      || all.find((c) => !c.closest('#zoom')) || null;
   }
   // Au doigt, l'aperçu est toujours ajusté à l'écran d'après son contenu du moment. Sans ce
   // recalcul, une échelle laissée par un aperçu précédent (pincement, deux faces) restait
@@ -5119,6 +5139,9 @@
   function openTouchZoom(card, x, y, bar) {
     // La carte touchée a été retirée de la page entre-temps (pioche, re-rendu du plateau) : pas d'aperçu.
     if (!card || !card.isConnected) return;
+    // Les deux minuteries (pointerdown et touchstart) déclenchent le même appui long à 2 ms d'écart :
+    // ne pas reconstruire l'aperçu une deuxième fois.
+    if (lpCard === card && Date.now() - lpAt < 700) return;
     // Un lancer au doigt vient d'avoir lieu (iOS simule alors un appui long juste après) : on n'assombrit
     // même pas l'écran, sinon on voyait un voile noir d'une seconde pour rien.
     if (Date.now() - dernierActeTactile < 900) return;
@@ -5161,8 +5184,8 @@
     return true;
   }
   zoomBar.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); const c = lpCard; if (!b || !c) return;
-    closeTouchZoom(); if (!c.isConnected || !V || V.phase !== 'game') return;
+    const b = e.target.closest('button'); const c0 = lpCard; if (!b || !c0) return;
+    closeTouchZoom(); const c = cardUnderLongPress(c0, lpX, lpY); if (!c || !c.isConnected || !V || V.phase !== 'game') return;
     if (b.dataset.zm != null) { window.__corrDirect = true; c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: lpX, clientY: lpY })); window.__corrDirect = false; return; }
     const id = c.dataset.id, from = c.closest('[data-zone]'), zone = from && from.dataset.zone;
     if (zone === 'hand') tryCast(id); else if (zone === 'altplay') playAlt(id);
@@ -5219,8 +5242,9 @@
     lpT = setTimeout(() => {
       lpT = null; if (drag && drag.moved) return;
       const inPlay = drag && drag.el === card; drag = null; // le relâchement ne compte pas comme un clic
+      const el2 = cardUnderLongPress(card, x, y); if (!el2) return;
       lpAt = Date.now();                                 // le relâchement ne doit plus jouer la carte
-      openTouchZoom(card, x, y, inPlay);
+      openTouchZoom(el2, x, y, inPlay);
     }, 450);
   });
   // iOS : l'appui long sur une illustration perd parfois le PointerEvent (le navigateur ouvre son
@@ -5238,8 +5262,10 @@
     clearTimeout(lpTouchT);
     lpTouchT = setTimeout(() => {
       lpTouchT = null; if (drag && drag.moved) return;
+      const inPlay = drag && drag.el === card; drag = null;
+      const el2 = cardUnderLongPress(card, x, y); if (!el2) return;
       lpAt = Date.now();                                 // idem : c'est un appui long, pas un toucher
-      openTouchZoom(card, x, y, false);
+      openTouchZoom(el2, x, y, inPlay);
     }, 450);
   }, { passive: true });
   document.addEventListener('touchmove', (e) => {
