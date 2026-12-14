@@ -981,7 +981,7 @@
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && /^(PlayerTurn|NotPlayerTurn)?$/.test(p.Condition || '')
         && [p.RemoveKeyword, p.CantHaveKeyword].filter(Boolean).every((v) => String(v).split(' & ').every((k) => fgKwKey(k) || KW.includes(k.trim().toLowerCase())));
       const MAYK = ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayWithFlash', 'MayPlayAltManaCost', 'MayPlayText', 'MayPlayDontGrantZonePermissions', 'MayLookAt', 'ValidAfterStack', 'Condition', 'EffectZone', 'Description', 'IsPresent', 'PresentCompare', 'CheckSVar', 'SVarCompare', 'Secondary', 'ReplaceGraveyard', 'RaiseCost', '__desc'];
-      const may = (p) => p.Mode === 'Continuous' && (p.MayPlay === 'True' || (p.MayLookAt && !p.MayPlay)) && only(p, MAYK) && /^(?:Graveyard|Exile|Library|Hand)(?:,(?:Graveyard|Exile|Library|Hand))*$/.test(p.AffectedZone || '')
+      const may = (p) => p.Mode === 'Continuous' && (p.MayPlay === 'True' || (p.MayLookAt && !p.MayPlay)) && only(p, MAYK) && /^(?:Graveyard|Exile|Library|Hand|Command)(?:,(?:Graveyard|Exile|Library|Hand|Command))*$/.test(p.AffectedZone || '')
         && String(p.Affected || '').split(',').every((a) => fgKnown(topF(a))) && /^(PlayerTurn)?$/.test(p.Condition || '') && /^(Battlefield|Graveyard|Exile)?$/.test(p.EffectZone || '')
         && /^(\d+)?$/.test(p.MayPlayLimit || '') && /^(True)?$/.test(p.MayPlayWithoutManaCost || '') && /^(True)?$/.test(p.MayPlayWithFlash || '') && /^(PayLife<ConvertedManaCost>|0)?$/.test(p.MayPlayAltManaCost || '') && /^(Exile)?$/.test(p.ReplaceGraveyard || '')
         && (!p.ValidAfterStack || (/^Spell(\.[A-Za-z0-9+_]+)?$/.test(p.ValidAfterStack) && fgKnown('Card' + p.ValidAfterStack.replace(/^Spell/, '')))) && safe(p.IsPresent) && cmp2(p.PresentCompare) && cmp2(p.SVarCompare) && (!p.CheckSVar || fgAmountOk(sc, p.CheckSVar));
@@ -3650,7 +3650,22 @@
       if ((m = i.text.match(/^Mutate ((?:\{[^}]+\})+)/m))) { const cands = bfCards(s).filter((o) => o.owner === pid && o.ctrl === pid && isCreature(s.db, o) && !/\bHuman\b/.test(info(s.db, o).type) && !protects(s, o, c) && !kwOf(s, o).hexproof && !kwOf(s, o).shroud).map((o) => o.id); // 702.140
         out.push(Object.assign({}, nm, { via: 'avec mutation', cost: m[1], pick: 'mutate', pf: 'non-Human creature you own', cands, ok: cands.length > 0, why: 'Il faut une créature non-Humain que tu possèdes.' })); }
       if ((m = i.text.match(/^Freerunning ((?:\{[^}]+\})+)/m))) out.push(Object.assign({}, nm, { via: 'avec freerunning', cost: m[1], ok: !!s.turn && me.frT === s.turn.n, why: 'Il faut avoir infligé des blessures de combat à un joueur ce tour avec un Assassin ou ton commandant.' }));
-      if ((m = i.text.match(/^More Than Meets the Eye ((?:\{[^}]+\})+)/m))) out.push(Object.assign({}, nm, { via: 'convertie (More Than Meets the Eye)', cost: m[1], back: true })); }
+      if ((m = i.text.match(/^More Than Meets the Eye ((?:\{[^}]+?\})+)/m))) out.push(Object.assign({}, nm, { via: 'convertie (More Than Meets the Eye)', cost: m[1], back: true })); }
+    // « Once during each of your turns, you may cast an enchantment spell by paying life equal to its mana value
+    // rather than paying its mana cost » (Demon of Fate's Design) : la permission vient d'une statique Forge
+    // (MayPlay + PayLife<ConvertedManaCost>) portée sur la MAIN. Les autres zones listées par la même statique
+    // (cimetière, exil, bibliothèque, commandement) ne sont PAS ouvertes (MayPlayDontGrantZonePermissions).
+    for (const [o, fp, sc2, j] of fgMays(s)) {
+      if (o.ctrl !== pid || fp.MayPlay !== 'True' || !/PayLife<ConvertedManaCost>/.test(String(fp.MayPlayAltManaCost || ''))) continue;
+      if (!String(fp.AffectedZone || '').split(',').includes('Hand')) continue;
+      if (fp.Condition === 'PlayerTurn' && (!s.turn || s.turn.pid !== pid)) continue;
+      if (!String(fp.Affected).split(',').some((a) => fgValid(s, o, topF0(a), { card: c }))) continue;
+      try { if (!fgCond(s, o, sc2, fp, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue; } catch (e) { continue; }
+      const key = o.id + ':' + j; const lim = +(fp.MayPlayLimit || 0); const u = (me.fgMayU || {})[key];
+      if (lim && u && u.t === s.turn.n && u.n >= lim) continue;
+      const mv = i.cmc || (s.db[c.key] || {}).cmc || 0;
+      out.push({ via: `en payant ${mv} PV (${St().cardName(s, o)})`, cost: null, free: true, life: mv, pick: null, pf: '', cands: [], evoke: false, ok: me.life >= mv, why: `Il faut ${mv} PV.`, mayKey: lim ? key : null });
+    }
     return out;
   }
   function castCheck(s, pid, id, opts) {
@@ -3762,7 +3777,7 @@
       const h = handAlts(s, pid, c)[opts.hAlt]; if (!h) return { ok: false, why: 'Coût alternatif inconnu.' };
       if (!h.ok && !opts.force) return { ok: false, why: h.why };
       if (h.pick && h.pick !== 'tap' && !h.cands.includes(opts.pick)) return { ok: false, why: h.pick === 'mutate' ? 'Choisis la créature sur laquelle muter.' : 'Choisis la carte à ' + (h.pick === 'exile' ? 'exiler.' : h.pick === 'sac' ? 'sacrifier.' : 'renvoyer.') };
-      way = { alt: 'hand', via: h.via, cost: h.cost, free: h.free, hAlt: h, pick: opts.pick, back: !!h.back };
+      way = { alt: 'hand', via: h.via, cost: h.cost, free: h.free, hAlt: h, pick: opts.pick, back: !!h.back, mayKey: h.mayKey };
     }
     // « … une fois par tour, tu peux lancer un sort de ta main ou du dessus de ta bibliothèque sans payer son coût »
     // (One with the Multiverse) : lancement gratuit depuis la main (la bibliothèque passe par altWays).

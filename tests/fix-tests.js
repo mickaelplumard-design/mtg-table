@@ -14572,5 +14572,43 @@ t('Karn, Legacy Reforged : le mana {C} restreint ne paie pas un sort non-artefac
   return bfCardsOf(s, 'A').some((c) => c.id === artefact) ? true : 'le sort d’artefact n’est pas arrivé sur le champ de bataille';
 });
 
+// 795. Demon of Fate's Design : « Once during each of your turns, you may cast an enchantment spell by paying life
+// equal to its mana value rather than paying its mana cost » — statique Forge MayPlay + PayLife<ConvertedManaCost>
+// sur la MAIN. Trois sens : le coût en PV est proposé et prélevé (sans mana), il disparaît après usage ce tour-ci
+// (MayPlayLimit 1, retrouvé au tour suivant), et un sort non-enchantement n'y a pas droit.
+t("Demon of Fate's Design : un enchantement se lance en payant ses PV, une fois par tour", () => {
+  const s = H.game(db);
+  s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k("Demon of Fate's Design"), 'battlefield');
+  const ench = H.add(s, 'A', k('Exploration'), 'hand'); // {G}, enchantement, valeur de mana 1
+  const alts = MT.Rules.handAlts(s, 'A', s.cards[ench]);
+  const a = alts.findIndex((h) => h.life > 0);
+  if (a < 0) return 'aucun coût alternatif en PV proposé : ' + JSON.stringify(alts.map((x) => x.via));
+  if (alts[a].life !== 1) return 'PV demandés = ' + alts[a].life + ' (1 attendu : valeur de mana)';
+  // sans terrain, le coût normal est refusé — c'est le comportement correct, pas une limite du harnais
+  const normal = MT.Rules.castCheck(s, 'A', ench, { force: true });
+  if (normal.ok) return 'le sort se lance sans mana ni coût alternatif';
+  const chk = MT.Rules.castCheck(s, 'A', ench, { hAlt: a });
+  if (!chk.ok) return 'coût en PV refusé : ' + chk.why;
+  const life0 = s.players.A.life;
+  H.act(s, 'A', { type: 'cast', id: ench, hAlt: a }); H.resolve(s);
+  if (s.players.A.life !== life0 - 1) return 'PV = ' + s.players.A.life + ' après le lancement (' + (life0 - 1) + ' attendus)';
+  if (!bfCardsOf(s, 'A').some((c) => c.id === ench)) return "l'enchantement n'est pas arrivé sur le champ de bataille";
+  // deuxième enchantement du même tour : la permission est consommée
+  const e2 = H.add(s, 'A', k('Hardened Scales'), 'hand'); // {G}
+  if (MT.Rules.handAlts(s, 'A', s.cards[e2]).some((h) => h.life > 0)) return 'le coût en PV est encore proposé (MayPlayLimit 1 non respecté)';
+  // un sort qui n'est pas un enchantement n'y a pas droit
+  const cre = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  if (MT.Rules.handAlts(s, 'A', s.cards[cre]).some((h) => h.life > 0)) return 'le coût en PV est proposé pour une créature';
+  // tour suivant : la permission revient
+  s.turn = { pid: 'A', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  if (!MT.Rules.handAlts(s, 'A', s.cards[e2]).some((h) => h.life > 0)) return 'le coût en PV ne revient pas au tour suivant';
+  // PV insuffisants : le coût est refusé
+  s.players.A.life = 0;
+  const poor = MT.Rules.handAlts(s, 'A', s.cards[e2]).find((h) => h.life > 0);
+  if (!poor || poor.ok) return 'coût en PV accepté avec 0 PV';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
