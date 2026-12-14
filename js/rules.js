@@ -102,7 +102,7 @@
     }
     if (/CARDNAME can't block/i.test(text)) kw.cantBlock = true;
     if (/CARDNAME can't be blocked\.?$/im.test(text)) kw.unblockable = true;
-    if (/^\s*CARDNAME can't attack/im.test(text)) kw.defender = true; // ligne propre ; « At the beginning… CARDNAME can't attack those players » est une restriction de direction, pas Défenseur
+    if (/CARDNAME can't attack/i.test(text) && !/CARDNAME can't attack those players/i.test(text)) kw.defender = true; // « At the beginning… can't attack those players » est une restriction de direction, pas Défenseur
     if (/CARDNAME can't be countered/i.test(text)) kw.uncounterable = true;
     if (/^Changeling(?: \(|$)/im.test(text)) kw.changeling = true;
     return kw;
@@ -5958,7 +5958,7 @@
         // Un déclencheur copié (Artisan of Forms, Cryptoplasm…) n'est pas rejoué par la copie : on le laisse « à la main ».
         || (p.GainThisAbility && (!/^A#/.test(ref) || !p.ValidTgts)))) return 'clone';
       if (api === 'RollDice') {
-        if (p.Defined && !/^(Player|EachPlayer|All)$/.test(p.Defined)) return 'dé ' + p.Defined;
+        if (p.Defined && !/^(You|Player|EachPlayer|All)$/.test(p.Defined)) return 'dé ' + p.Defined;
         if (p.RememberHighestPlayer && p.RememberHighestPlayer !== 'True') return 'dé RememberHighestPlayer';
         if (!/^\d+$/.test(p.Sides || '6') || !fgAmountOk(sc, p.Modifier) || (p.Amount && !/^\d+$/.test(p.Amount))) return 'dé';
         for (const e of String(p.ResultSubAbilities || '').split(',').filter(Boolean)) { const m = e.match(/^(?:\d+(?:-\d+)?|Else):(\w+)$/); if (!m) return 'dé résultat'; const w = fgWhy(sc, m[1]); if (w) return 'dé: ' + w; }
