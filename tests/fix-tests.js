@@ -16231,5 +16231,64 @@ t('Wand of Wonder : d20, exil des sorts adverses, reste remélangé, sort choisi
   return true;
 });
 
+// 860. Professor Onyx : le −8 demande à CHAQUE adversaire s'il se défausse (RememberDiscardingPlayers), puis
+//      chaque adversaire qui ne l'a pas fait perd 3 PV ; le processus est répété 6 fois de plus (7 tours au total).
+t('Professor Onyx : le −8 répète 7 fois « chaque adversaire peut se défausser, sinon il perd 3 PV »', () => {
+  const s = H.game3(db);
+  const prof = H.add(s, 'A', k('Professor Onyx'), 'battlefield');
+  s.cards[prof].counters.loyauté = 8; MT.Rules.sba(s);
+  const bCard = H.add(s, 'B', k('Mountain'), 'hand');
+  const idx = MT.Rules.info(db, s.cards[prof]).acts.findIndex((a) => a.loyalty === -8);
+  if (idx < 0) return 'capacité −8 introuvable : ' + JSON.stringify(MT.Rules.info(db, s.cards[prof]).acts.map((a) => a.loyalty));
+  MT.Rules.action(s, 'A', { type: 'activate', id: prof, idx });
+  if (!s.stack.length) return 'la capacité −8 n’est pas allée sur la pile';
+  const hy = H.yes; H.yes = true;
+  try { H.resolve(s, 100); } finally { H.yes = hy; }
+  if ((s.choices || []).length) return 'questions laissées en attente : ' + s.choices.length;
+  if (H.zone(s, bCard) !== 'graveyard') return 'B n’a pas défaussé sa seule carte (zone ' + H.zone(s, bCard) + ')';
+  if (s.players.B.life !== 2) return 'B = ' + s.players.B.life + ' PV (2 attendus : 6 tours × 3)';
+  if (s.players.C.life !== -1) return 'C = ' + s.players.C.life + ' PV (−1 attendu : 7 tours × 3, main vide)';
+  if (s.cards[prof].counters.loyauté !== 0) return 'loyauté = ' + s.cards[prof].counters.loyauté + ' (0 attendu)';
+  // Refus : un adversaire qui dit non à chaque fois perd 21 PV et garde sa carte.
+  const s2 = H.game3(db);
+  const prof2 = H.add(s2, 'A', k('Professor Onyx'), 'battlefield');
+  s2.cards[prof2].counters.loyauté = 8; MT.Rules.sba(s2);
+  const bCard2 = H.add(s2, 'B', k('Mountain'), 'hand');
+  const idx2 = MT.Rules.info(db, s2.cards[prof2]).acts.findIndex((a) => a.loyalty === -8);
+  MT.Rules.action(s2, 'A', { type: 'activate', id: prof2, idx: idx2 });
+  H.yes = false;
+  try { H.resolve(s2, 100); } finally { H.yes = hy; }
+  if (s2.players.B.life !== -1) return 'refus : B = ' + s2.players.B.life + ' PV (−1 attendu)';
+  if (H.zone(s2, bCard2) !== 'hand') return 'refus : B a perdu sa carte (zone ' + H.zone(s2, bCard2) + ')';
+  if ((s2.choices || []).length) return 'refus : questions laissées en attente : ' + s2.choices.length;
+  return true;
+});
+
+// 861. Ruin Grinder : à sa mort, CHAQUE joueur choisit de défausser sa main ; seuls ceux qui l'ont fait
+//      (RememberDiscardingPlayers → Defined$ Remembered) piochent sept cartes, les autres ne piochent pas.
+t('Ruin Grinder : chaque joueur peut défausser sa main et piocher 7 cartes (seuls ceux qui défaussent piochent)', () => {
+  const FR = 'Name:Ruin Grinder\nK:Menace\nT:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Battlefield | Destination$ Graveyard | Execute$ TrigDiscard | TriggerDescription$ When CARDNAME dies, each player may discard their hand and draw seven cards.\nSVar:TrigDiscard:DB$ Discard | Mode$ Hand | Defined$ Player | Optional$ True | RememberDiscardingPlayers$ True | SubAbility$ DBDraw\nSVar:DBDraw:DB$ Draw | Defined$ Remembered | NumCards$ 7 | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True';
+  const db2 = Object.assign({}, db, {
+    truin: { key: 'truin', name: 'Ruin Grinder', type: 'Artifact Creature — Construct', power: '5', toughness: '4', cmc: 4,
+      text: 'When Ruin Grinder dies, each player may discard their hand and draw seven cards.', forge: FR },
+  });
+  const s = H.game3(db2);
+  const rg = H.add(s, 'A', 'truin', 'battlefield');
+  const a1 = H.add(s, 'A', k('Mountain'), 'hand'); const a2 = H.add(s, 'A', k('Forest'), 'hand');
+  const b1 = H.add(s, 'B', k('Island'), 'hand');
+  for (let i = 0; i < 8; i++) { H.add(s, 'A', k('Mountain'), 'library'); H.add(s, 'B', k('Island'), 'library'); H.add(s, 'C', k('Forest'), 'library'); }
+  MT.Rules.dealDamage(s, s.cards[rg], 'A', s.cards[rg], 10, false); MT.Rules.sba(s);
+  const hy = H.yes; H.yes = true;
+  try { H.resolve(s, 120); } finally { H.yes = hy; }
+  if (H.zone(s, a1) !== 'graveyard' || H.zone(s, a2) !== 'graveyard') return 'A n’a pas défaussé toute sa main';
+  if (H.zone(s, b1) !== 'graveyard') return 'B n’a pas défaussé sa main';
+  if (s.players.A.zones.hand.length !== 7) return 'A a ' + s.players.A.zones.hand.length + ' cartes en main (7 attendu)';
+  if (s.players.B.zones.hand.length !== 7) return 'B a ' + s.players.B.zones.hand.length + ' cartes en main (7 attendu)';
+  if (s.players.C.zones.hand.length !== 0) return 'C (main vide) a pioché : ' + s.players.C.zones.hand.length + ' carte(s)';
+  if (s.players.C.zones.library.length !== 8) return 'C a pioché sans défausser (bibliothèque ' + s.players.C.zones.library.length + ' au lieu de 8)';
+  if ((s.choices || []).length) return 'questions laissées en attente : ' + s.choices.length;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

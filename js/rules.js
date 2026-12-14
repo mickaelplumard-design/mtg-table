@@ -3120,6 +3120,10 @@
       if (ch.then && ch.then.op === 'fgRest') fgDone(s, ch.then.g, ch.got || []);
       if (abSac) { pushItem(s, abSac.item); if (s.prio) startPrio(s, pid); }
       if (ch.then && ch.then.op === 'abDisc') { pushItem(s, ch.then.item); if (s.prio) startPrio(s, pid); } // coût « Discard a card » payé : la capacité va sur la pile
+      if (ch.then && ch.then.op === 'fgODDisc') { // « Each opponent may discard a card » (Professor Onyx) : joueur retenu puis adversaire suivant
+        const it0 = ch.then.it;
+        if (it0 && (ch.got || []).length) { if (ch.then.mem) it0.fgMemP = (it0.fgMemP || []).concat(ch.then.q); fgOptDiscNext(s, it0); }
+      }
       if (ch.then && ch.then.op === 'braids') braidsNext(s, ch.then.b, ch.got || []);
       if (ch.then && ch.then.op === 'connive') conniveEnd(s, ch.then, ch.got || []);
       if (ch.then && ch.then.op === 'cb' && ch.then.fn) ch.then.fn(ch.got || []);
@@ -5131,7 +5135,7 @@
     Destroy: ['NoRegen', 'RememberLKI'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
     ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'StaticEffect', 'Imprint'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder'],
-    Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory'],
+    Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted'],
     Bookkeeping: ['ForgetImprinted', 'NoteCards'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes'],
@@ -5169,7 +5173,7 @@
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
-  const FG_DEF = /^(ExiledWith|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(ExiledWith|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     if (/^Player(?:\.[A-Za-z]+)?(?:\+controls(?:Legendary\.)?[A-Za-z]+(?:_|\.)?(?:LE|GE|LT|GT|EQ)\d+)+$/.test(sx)) return true;
@@ -6149,7 +6153,10 @@
       // `Play` avec Optional porte sa propre question et reprend la suite lui-même (Sunbird's Invocation : le
       // reste des cartes révélées part au fond que le joueur accepte ou non) — la question générique ferait doublon.
       const fgPlayOpt = p.DB === 'Play' && p.Optional === 'True';
-      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref)) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt) {
+      // Discard « each opponent may discard a card » / « each player may discard their hand » (Professor Onyx, Ruin Grinder) :
+      // la question est posée à chaque joueur dans le cas Discard
+      const fgDiscOpt = p.DB === 'Discard' && p.Optional === 'True' && p.Defined;
+      if ((p.Optional === 'True' || p.OptionalDecider === 'You' || (ctx.opt && name === ref)) && p.MayChooseTarget !== 'True' && !ctx.ok && !fgDigLand1 && !fgPlayOpt && !fgDiscOpt) {
         // Condition du nœud : sans elle, l'effet optionnel n'existe même pas (Malcolm : 4 marqueurs chœur)
         {
           const it2 = Object.assign({}, it, { ctxId: it.ctxId || (me && me.id) });
@@ -6311,7 +6318,13 @@
           const add = (o) => { if (o) out.push(o); };
           const tc = it.ctxId && s.cards[it.ctxId];
           if (d0.indexOf('.!') > 0 && !/^Valid\b/i.test(d0)) { // « Remembered.!ChosenCard » (pas les filtres « Valid X.!token ») 
-            const pz = d0.split('.!'); const lset = defd(pz[0]), rset = defd(pz[1]);
+            const pz = d0.split('.!');
+            if (/^(?:Player\.)?IsRemembered$/.test(pz[1])) { // « Opponent.!IsRemembered » (Professor Onyx) : joueurs qui n'ont pas été retenus
+              const rem = new Set(it.fgMemP || []);
+              for (const o of defd(pz[0])) if (!(o.pid && rem.has(o.pid))) add(o);
+              continue;
+            }
+            const lset = defd(pz[0]), rset = defd(pz[1]);
             const rIds = new Set(rset.map((o) => o.card && o.card.id).filter(Boolean));
             for (const o of lset) if (!(o.card && rIds.has(o.card.id))) add(o);
             continue;
@@ -6481,7 +6494,10 @@
       const all = (spec) => bfCards(s).filter((c) => fgValid(s, me, spec, { card: c, dp: dpT, tp: it.ctxPid, x: it.x }));
       const ZN = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Command: 'command', Stack: 'stack' };
       switch (api) {
-        case 'Draw': { const who = p.Defined ? [...new Set(defd(p.Defined).map((o) => o.pid).filter((q) => q && s.players[q]))] : players('You');
+        case 'Draw': { let who = p.Defined ? [...new Set(defd(p.Defined).map((o) => o.pid).filter((q) => q && s.players[q]))] : players('You');
+          // « Draw | Defined$ Remembered » après « Discard | RememberDiscardingPlayers$ True » (Ruin Grinder) :
+          // les joueurs retenus ne sont pas des cartes, ils vivent dans it.fgMemP
+          if (!who.length && /^Remembered$/.test(String(p.Defined || '')) && (it.fgMemP || []).length) who = [...new Set(it.fgMemP)].filter((q) => q && s.players[q]);
           for (const q of (who.length ? who : players('You'))) { const n = St().draw(s, q, amt('NumCards'), !!it.repChain); if (n) L(s, q, `${pn(s, q)} pioche ${n} carte(s) (§0).`, [me.key]); } break; }
         case 'Recruit': { // « recrute » (Alchemy) : pioche une carte, puis défausse une carte ; si la carte défaussée n'est pas un terrain, crée un jeton 1/1 blanc Humain Soldat
           for (const q of players('You')) {
@@ -6640,6 +6656,11 @@
         }
         case 'Discard': {
           const n = p.NumCards ? amt('NumCards') : 1;
+          if (fgDiscOpt) { // « Chaque adversaire peut se défausser d'une carte… » / « … sa main » (Professor Onyx, Ruin Grinder) : chacun répond pour lui-même
+            it.fgOD = { qs: players('You'), i: 0, srcId: me.id, sc, sub: p.SubAbility || null, mode: p.Mode || 'TgtChoose', num: n, mem: p.RememberDiscardingPlayers === 'True', lki: ctx.lki, ti: ctx.ti, last: ctx.last };
+            fgOptDiscNext(s, it);
+            return;
+          }
           for (const q of players('You')) {
             const before = s.players[q].zones.graveyard.slice();
             if (p.Mode === 'RevealYouChoose') { const hand = s.players[q].zones.hand.slice(); const cands = hand.filter((id) => s.cards[id] && (!p.DiscardValid || fgValid(s, me, p.DiscardValid, { card: s.cards[id] })));
@@ -6682,7 +6703,7 @@
           }
         } break;
         case 'Cleanup':
-          if (p.ClearRemembered) me.fgMem = [];
+          if (p.ClearRemembered) { me.fgMem = []; it.fgMemP = []; }
           if (p.ClearImprinted) (cardOf(me.id) || me).fgImp = []; // Mimic Vat : les anciennes empreintes retournent au cimetière
           if (p.ClearChosenCard === 'True') { (cardOf(me.id) || me).chosenCards = []; } // Kamiz : la carte choisie n'est plus retenue
           if (p.ClearChosenColor === 'True') { (cardOf(me.id) || me).chosenColor = null; } // Skrelv : la couleur choisie ne sert plus
@@ -7905,7 +7926,16 @@
             addAsk(s, ctrl, `${St().cardName(s, me)} : répéter le processus ?`, { op: 'fgRepeat', srcId: me.id, ref: p.RepeatSubAbility, sub: p.SubAbility || null, it }, me.key);
             break;
           }
-          const n = p.RepeatCount ? amt('RepeatCount') : amt('MaxRepeat'); for (let j = 0; j < n; j++) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.RepeatSubAbility, cx); } break; }
+          const n = p.RepeatCount ? amt('RepeatCount') : amt('MaxRepeat');
+          const sub0 = fgNode(sc, p.RepeatSubAbility);
+          if (sub0 && fgApi(sub0) === 'Discard' && sub0.Optional === 'True' && sub0.Defined) {
+            // répétition dont chaque tour pose des questions (Professor Onyx) : on relance l'itération suivante
+            // à la fin de la précédente (fgOptDiscNext → fgRepNext), pas dans une boucle synchrone
+            it.fgRep = { left: Math.max(0, n - 1), ref: p.RepeatSubAbility, sub: p.SubAbility || null, sc, me, lki: ctx.lki, ti: ctx.ti };
+            forgeRun(s, it, sc, p.RepeatSubAbility, { me, src: me, lki: ctx.lki, ti: ctx.ti, last: ctx.last });
+            return;
+          }
+          for (let j = 0; j < n; j++) { const cx = Object.assign({}, ctx, { ok: false, opt: false }); forgeRun(s, it, sc, p.RepeatSubAbility, cx); } break; }
         case 'AddPhase': {
           const n = p.NumPhases ? amt('NumPhases') : 1; const t = s.turn;
           // « there is an additional beginning phase after this phase » (Sphinx of the Second Sun) :
@@ -8151,6 +8181,31 @@
     }
   }
 
+  // ---------- « Chaque adversaire peut se défausser d'une carte… » (Professor Onyx, −8) ----------
+  // La question est posée à chaque adversaire à tour de rôle ; ceux qui se défaussent sont retenus
+  // (RememberDiscardingPlayers → it.fgMemP) pour la suite (Defined$ Opponent.!IsRemembered), puis la
+  // sous-capacité se résout une fois. Un Repeat de ce nœud relance l'itération suivante après la fin
+  // de chaque tour (it.fgRep), jamais dans une boucle synchrone qui empilerait les questions.
+  function fgOptDiscNext(s, it) {
+    const st = it.fgOD; if (!st) return;
+    const me = s.cards[st.srcId];
+    while (st.i < st.qs.length) {
+      const q = st.qs[st.i];
+      if (!s.players[q] || s.players[q].lost) { st.i++; continue; }
+      if (!((s.players[q].zones || {}).hand || []).length) { L(s, q, `${pn(s, q)} n’a aucune carte à défausser.`, [me.key], 'sys'); st.i++; continue; }
+      addAsk(s, q, st.mode === 'Hand' ? `${St().cardName(s, me)} : défausser toute sa main ?` : `${St().cardName(s, me)} : défausser une carte ?`, { op: 'fgOptDisc', it, srcId: st.srcId, q }, me.key);
+      return;
+    }
+    it.fgOD = null;
+    if (st.sub && me) forgeRun(s, it, st.sc, st.sub, { me, src: me, lki: st.lki || [], ti: st.ti || 0, last: st.last });
+    fgRepNext(s, it);
+  }
+  function fgRepNext(s, it) {
+    const r = it.fgRep; if (!r) return;
+    if (r.left > 0) { r.left--; forgeRun(s, it, r.sc, r.ref, { me: r.me, src: r.me, lki: r.lki || [], ti: r.ti || 0 }); return; }
+    it.fgRep = null;
+    if (r.sub) forgeRun(s, it, r.sc, r.sub, { me: r.me, src: r.me, lki: r.lki || [], ti: r.ti || 0 });
+  }
   // ---------- Seize the Spotlight : « each opponent chooses fame or fortune » ----------
   function seizeTake(s, it, srcId, id) {
     const c = s.cards[id]; if (!c || zoneOf(s, id) !== 'battlefield') return;
@@ -13991,6 +14046,29 @@
     return true;
   }
   function answerAsk(s, ch, yes) {
+    if (ch.op && ch.op.op === 'fgOptDisc') { // « Each opponent may discard a card » (Professor Onyx)
+      const o = ch.op; const it0 = o.it; const st = it0 && it0.fgOD; if (!st) return true;
+      const me = s.cards[o.srcId] || s.cards[st.srcId]; const q = o.q; st.i++;
+      const P = s.players[q]; const hand = ((P && P.zones && P.zones.hand) || []).slice();
+      if (yes && hand.length) {
+        if (st.mode === 'Hand') { // « may discard their hand » : toute la main part au cimetière
+          for (const id of hand) { const c = s.cards[id]; if (!c) continue; St().moveCard(s, q, id, { zone: 'graveyard' }, true); L(s, q, `${pn(s, q)} défausse §0.`, [c.key]); fire(s, 'oppdiscard', { pid: q, card: c }); }
+          if (st.mem) it0.fgMemP = (it0.fgMemP || []).concat(q);
+          fgOptDiscNext(s, it0);
+        } else if (hand.length === 1) { // une seule carte : la défausse est forcée
+          const c = s.cards[hand[0]]; St().moveCard(s, q, c.id, { zone: 'graveyard' }, true);
+          L(s, q, `${pn(s, q)} défausse §0.`, [c.key]); fire(s, 'oppdiscard', { pid: q, card: c });
+          if (st.mem) it0.fgMemP = (it0.fgMemP || []).concat(q);
+          fgOptDiscNext(s, it0);
+        } else {
+          addChoice(s, q, 'discard', 1, null, `effet de ${St().cardName(s, me)}`, { op: 'fgODDisc', it: it0, q, mem: !!st.mem });
+        }
+      } else {
+        L(s, q, `${pn(s, q)} ne défausse pas.`, [me.key], 'sys');
+        fgOptDiscNext(s, it0);
+      }
+      return true;
+    }
     if (ch.op && ch.op.op === 'fgDigLand') { // « si c'est un terrain, tu peux la mettre sur le champ de bataille engagée » (Explorer's Scope, Fecund Greenshell)
       const o = ch.op; const c0 = s.cards[o.id]; const me = s.cards[o.srcId];
       if (c0 && yes) {
