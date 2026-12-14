@@ -17143,5 +17143,40 @@ t('Tromokratis : blocage uniquement si toutes les créatures du défenseur le bl
   return true;
 });
 
+// Descendants' Path : au début de l'entretien, révéler la carte du dessus ; si c'est une créature qui partage
+// un type de créature avec une créature qu'on contrôle, on peut la lancer sans payer son coût, sinon elle va au fond.
+t("Descendants' Path : type partagé → sort gratuit ; refus ou type différent → fond de la bibliothèque", () => {
+  const essai = (topKey, yes) => {
+    const s = H.game(db);
+    H.add(s, 'A', k("Descendants' Path"), 'battlefield');
+    H.add(s, 'A', k('Llanowar Elves'), 'battlefield'); // une Elfe contrôlée
+    const top = H.add(s, 'A', k(topKey), 'library');
+    const below = H.add(s, 'A', k('Island'), 'library');
+    s.turn = Object.assign({}, s.turn, { pid: 'A', n: 5, step: 'upkeep' }); s.prio = { pid: 'A', passed: [] };
+    const y0 = H.yes; H.yes = yes; let asked = 0;
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+    asked = (s.choices || []).length;
+    H.resolve(s);
+    H.yes = y0;
+    return { s, top, below, asked };
+  };
+  // Type partagé (Elfe) + oui : la carte est lancée gratuitement (pas de mana dépensé).
+  const a = essai('Llanowar Elves', true);
+  if (H.zone(a.s, a.top) !== 'battlefield') return 'type partagé + oui : carte en ' + H.zone(a.s, a.top) + ' (champ de bataille attendu)';
+  if (Object.keys(a.s.players.A.pool || {}).length) return 'du mana a été payé pour un sort « sans payer son coût »';
+  // Type partagé + non : la carte reste en bibliothèque et passe au fond.
+  const b = essai('Llanowar Elves', false);
+  const lb = b.s.players.A.zones.library;
+  if (!lb.includes(b.top)) return 'type partagé + non : la carte a quitté la bibliothèque';
+  if (lb[lb.length - 1] !== b.top) return 'type partagé + non : la carte n’est pas au fond (position ' + lb.indexOf(b.top) + '/' + lb.length + ')';
+  // Type différent (Ours vs Elfe) : aucune question, la carte va au fond.
+  const c = essai('Grizzly Bears', true);
+  if (c.asked) return 'type différent : une question a été posée alors que la carte ne partage aucun type';
+  if (H.zone(c.s, c.top) !== 'library') return 'type différent : carte en ' + H.zone(c.s, c.top) + ' (bibliothèque attendue)';
+  const lc = c.s.players.A.zones.library;
+  if (lc[lc.length - 1] !== c.top) return 'type différent : la carte n’est pas au fond (position ' + lc.indexOf(c.top) + '/' + lc.length + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
