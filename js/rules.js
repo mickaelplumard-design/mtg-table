@@ -3193,6 +3193,7 @@
     // Le descripteur BRUT garde « you control » / « an opponent controls » : la découpe ci-dessous les
     // retire, et c'était la cause des cibles trop larges (« target creature you control » proposait tout).
     const bruts = [...String(text || '').matchAll(/\b(any target|target (?:[a-z]+, )+(?:or|and\/or|and) [a-z]+|target [^.,;:]*)/gi)].map((m) => m[1].toLowerCase());
+    const multiCible = /\b(?:a second|another|second|other|an additional)\s+(?:target|creature|permanent|player)\b/i.test(String(text || ''));
     const descs = bruts.map((t) => t.split(/\b(?:that|with|you|an opponent|to|from|on|in|and|it|this|among|which|whose|if|sacrifices?|discards?|loses?|gains?|draws?|mills?|reveals?|exiles?|creates?|searches|shuffles|chooses|may)\b/)[0]);
     if (!descs.length) return true;
     return descs.some((d, di) => {
@@ -3208,10 +3209,14 @@
       // « target creature/artifact/permanent YOU CONTROL » : seules les cartes du joueur qui choisit
       // (la Classe de clerc niveau 2 proposait toutes les créatures de la table). Le descripteur s'arrête
       // à la virgule, donc un « you control » qui s'y trouve qualifie bien la cible.
-      if (pid && /\byou control\b/i.test(brut)) { if (c.ctrl !== pid) return false; }
-      else if (pid && /\byou don['’]t control\b/i.test(brut)) { if (c.ctrl === pid) return false; }
-      else if (pid && /\b(?:an? opponent controls|opponents control|another player controls)\b/i.test(brut)) { if (c.ctrl === pid) return false; }
-      if (pid && /\byou own\b/i.test(brut) && c.owner !== pid) return false;
+      // Textes à DEUX cibles (« … onto another/second target permanent », Nesting Grounds) : la seconde
+      // n'est pas restreinte, on ne touche pas à ces cartes.
+      if (pid && !multiCible) {
+        if (/\byou control\b/i.test(brut)) { if (c.ctrl !== pid) return false; }
+        else if (/\byou don['’]t control\b/i.test(brut)) { if (c.ctrl === pid) return false; }
+        else if (/\b(?:an? opponent controls|opponents control|another player controls)\b/i.test(brut)) { if (c.ctrl === pid) return false; }
+        if (/\byou own\b/i.test(brut) && c.owner !== pid) return false;
+      }
       // Équiper : « Attach CARDNAME to target creature you control » — on ne propose que SES créatures,
       // et seulement celles qui remplissent la restriction de l'équipement (« worthy », « legendary »,
       // « Halfling »…) quand la capacité en porte une.
