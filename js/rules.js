@@ -308,7 +308,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|attackingYou|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|harnessed|inZoneBattlefield|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy Player\.TriggeredTarget|ControlledBy Player\.IsRemembered|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|TargetedPlayerOwn|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|powerLT[A-Za-z0-9]*|token|nonToken|attacking|attackingYou|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|harnessed|inZoneBattlefield|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy Player\.TriggeredTarget|ControlledBy Player\.IsRemembered|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|TargetedPlayerOwn|YouDontCtrl|StrictlySelf|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -374,6 +374,12 @@
           return op === 'LE' ? v <= num : op === 'LT' ? v < num : op === 'GE' ? v >= num : op === 'GT' ? v > num : v === num;
         }
         if (x === 'YouCtrl') return c.ctrl === src.ctrl || (zoneOf(s, c.id) !== 'battlefield' && c.owner === src.ctrl); // hors du champ, « tu contrôles » = tu possèdes
+        // 700.4 : un permanent est MODIFIÉ s'il a au moins un marqueur, s'il est équipé, ou s'il est enchanté
+        // par une aura que son contrôleur contrôle (Akki Battle Squad, Sephiroth, « for each modified creature »).
+        if (x === 'modified') {
+          if (Object.keys(c.counters || {}).some((k2) => (+c.counters[k2] || 0) > 0)) return true;
+          return bfCards(s).some((a) => a && a.attachedTo === c.id && (isType(s.db, a, 'Equipment') || (isType(s.db, a, 'Aura') && a.ctrl === c.ctrl)));
+        }
         if (x === 'faceDown' || x === 'faceUp') return !!c.faceDown === (x === 'faceDown');
         // wasCast : sur la pile, l'objet du sort ; une fois résolu, `castFrom` garde la provenance (ETB « if it was cast »)
         if (x === 'wasCast' || x === 'wasCastByYou') return (!!c.castFrom && (x === 'wasCast' || c.ctrl === src.ctrl)) || (s.stack || []).some((it) => it.kind === 'spell' && !it.copy && it.cardId === c.id && (x === 'wasCast' || it.ctrl === src.ctrl));
@@ -5116,7 +5122,7 @@
   // Nœud d'une chaîne : nom de SVar, ou « A#n » (n-ième ligne A:)
   function fgNode(sc, ref) { if (/^A#\d+$/.test(ref)) return sc.abil[+ref.slice(2)] || null; return sc.svar[ref] ? fgParams(sc.svar[ref]) : null; }
   // Quantité : nombre, X payé, puissance de la cible, compte de permanents… (null si non compris)
-  const FG_AOPS = /^(Times\.\d+|Plus\.\d+|Minus\.\d+|Twice|HalfUp|HalfDown|Negative|LimitMax\.\d+|LimitMin\.\d+)$/;
+  const FG_AOPS = /^(Times\.\d+|Plus\.\d+|Minus\.\d+|Twice|HalfUp|HalfDown|Negative|Abs|LimitMax\.\d+|LimitMin\.\d+)$/;
   // Statistiques du tour par joueur (PV perdus / gagnés, cartes défaussées…)
   const pst = (s, q) => { const P = s.players[q]; if (!P || !s.turn) return {}; if (!P.tst || P.tst.n !== s.turn.n) P.tst = { n: s.turn.n }; return P.tst; };
   function pstAdd(s, q, k, v) { const T = pst(s, q); if (T.n != null) T[k] = (T[k] || 0) + (v == null ? 1 : v); }
@@ -5225,7 +5231,7 @@
     if (/^TriggeredCard\$AttachedTo .+$/.test(base)) return true; // « TriggeredCard$AttachedTo Aura.YouCtrl » (Hateful Eidolon)
     if (/^TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Dusk Urchins : « draw a card for each -1/-1 counter on it »
     if (/^TriggeredSpellAbility\$CardManaCost(LKI)?$/.test(base)) return true; // Sunbird's Invocation : X = valeur de mana du sort déclencheur
-    if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
+    if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard|TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
     if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
     { const m = base.match(/^Count\$ThisTurnCast_(.+)$/); if (m) return fgKnown(m[1]); }
@@ -5391,6 +5397,14 @@
       const list = ((it && it.ctxAttached) || []).map((id) => s.cards[id]).filter(Boolean);
       n = list.filter((a) => fgValid(s, Object.assign({}, me || {}, { ctrl: you }), mm[1].trim(), { card: a })).length;
     }
+    else if (/^(TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness)$/.test(base)) {
+      // Force/endurance de la créature qui a déclenché (attaquante ou bloqueuse) : « it deals damage equal to its power »
+      // (Mage Slayer), « +X/+X où X est la différence entre sa force et son endurance » (Doran). Dernières informations
+      // connues (marqueurs au départ du champ) si elle est déjà partie.
+      const c = card(it.ctxId && s.cards[it.ctxId]); const gone = c && zoneOf(s, c.id) !== 'battlefield'; const lc = (gone && c.lastCounters) || {};
+      const adj = (lc['+1/+1'] || 0) - (lc['-1/-1'] || 0); const q = c ? pt(s, c) : null;
+      n = !q ? 0 : base.endsWith('Power') ? q.p + adj : q.t + adj;
+    }
     else if (/^TriggeredCard\$/.test(base)) {
       // carte partie du champ de bataille : dernière information connue (ses marqueurs au moment du départ)
       const c = card(it.ctxId && s.cards[it.ctxId]); const gone = c && zoneOf(s, c.id) !== 'battlefield'; const lc = (gone && c.lastCounters) || {};
@@ -5436,6 +5450,7 @@
       const k = /^[A-Za-z]/.test(o.split('.')[1] || '') ? fgAmount(s, it, sc, o.split('.')[1], ctx) : +(o.split('.')[1] || 0);
       if (/^Times/.test(o)) n *= k; else if (/^Plus/.test(o)) n += k; else if (/^Minus/.test(o)) n -= k; else if (o === 'Twice') n *= 2;
       else if (o === 'HalfUp') n = Math.ceil(n / 2); else if (o === 'HalfDown') n = Math.floor(n / 2); else if (o === 'Negative') n = -n;
+      else if (o === 'Abs') n = Math.abs(n);
       else if (/^LimitMax/.test(o)) n = Math.min(n, k); else if (/^LimitMin/.test(o)) n = Math.max(n, k);
     }
     return sign * n;
@@ -5882,9 +5897,23 @@
       .replace(/choose one\s*[—-]?\s*/g, 'ability')                      // Jin Sakai : « choose one — » vs ABILITY
       .replace(/\bchange (?:a|the) target of\b/g, 'change target of');    // Hydroelectric : « change a target of » (Forge) / « change the target of » (Oracle)
     // « can't attack Jaces you control » : le texte Oracle lu a « CARDNAMEs » à la place du nom au pluriel
+    // La durée est déplacée d'une phrase à l'autre (« Until end of turn, each modified creature … a 7/5 » lu
+    // « each modified creature … a 7/5 until end of turn », Sephiroth) : elle ne change pas l'effet.
+    const noDur = (t) => t.replace(/\b(?:until|at) (?:the )?end of turn\b/g, ' ').replace(/\bthis turn\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const hasDur = (n) => { const s2 = noDur(n); return s2.length > 4 && s2 !== n.trim() && A0.includes(s2); };
+    const A0 = noDur(A);
+    // qtyRewrite transforme « damage equal to its power » en « damage = N » : quand le fragment porte un nombre
+    // absent du script (Mage Slayer), la quantité vient d'une clause « equal to … » de la description — la comparer
+    // sans ce nombre et sans ces clauses, sinon un effet entièrement décrit par Forge reste « à la main ».
+    const noEq = (t) => t.replace(/\bequal to [a-z'’ ]+?(?=\s(?:to|for|and|each|,|\.|$))/g, ' ').replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const sd = (t) => t.replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const A1 = noEq(A);
+    const hadEq = A1 !== sd(A); // la description porte bien une quantité « equal to … »
+    const qtyOk = (n) => hadEq && /\d/.test(n) && !A.includes(n) && A1.includes(noEq(n));
     return items.filter((x) => { const n = choice(fgNorm(x)).replace(/\byou next cast an? /g, 'you cast your next ').replace(/choose one\s*[—-]?\s*/g, 'ability').replace(/\bchange (?:a|the) target of\b/g, 'change target of'); if (A.includes(n)) return false;
+      if (hasDur(n) || qtyOk(n)) return false;
       // « … , where X is … » : Forge met souvent cette explication dans un SVar (Galadhrim Ambush) — la phrase est comprise
-      const n2 = n.replace(/,?\s*where x is .+$/, '').trim(); return !(n2 && n2 !== n && A.includes(n2));
+      const n2 = n.replace(/,?\s*where x is .+$/, '').trim(); return !(n2 && n2 !== n && (A.includes(n2) || hasDur(n2) || qtyOk(n2)));
     });
   }
   // Résolution d'un objet de la pile : texte Oracle s'il est entièrement compris, sinon script Forge s'il l'est, sinon texte Oracle (avec ✋).

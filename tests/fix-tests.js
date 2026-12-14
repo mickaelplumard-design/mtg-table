@@ -15392,5 +15392,65 @@ t('Squirrel Squatters : un jeton Écureuil par attraction visitée ce tour', () 
   return true;
 });
 
+// 828. Akki Battle Squad : « Whenever one or more modified creatures you control attack, untap all modified
+// creatures you control. After this combat phase, there is an additional combat phase. » La propriété Forge
+// « Creature.modified » (700.4 : marqueur, équipement, ou aura contrôlée par le contrôleur) manquait.
+t('Akki Battle Squad : les créatures modifiées se dégagent et une phase de combat s’ajoute', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Akki Battle Squad'), 'battlefield');
+  const a1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[a1].counters = { '+1/+1': 1 }; // modifiée : attaque
+  const a2 = H.add(s, 'A', k('Llanowar Elves'), 'battlefield'); s.cards[a2].counters = { '+1/+1': 1 }; s.cards[a2].tapped = true; // modifiée, engagée
+  const a3 = H.add(s, 'A', k('Hill Giant'), 'battlefield'); s.cards[a3].tapped = true; // aucune modification
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: a1, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (s.cards[a2].tapped) return 'la créature modifiée engagée ne s’est pas dégagée';
+  if (!s.cards[a3].tapped) return 'la créature non modifiée s’est dégagée à tort';
+  if (!s.turn.extraCombat) return 'aucune phase de combat supplémentaire';
+  return true;
+});
+
+// 829. Sephiroth, Fallen Hero : « Whenever NICKNAME attacks, you may put a cell counter on target creature.
+// Until end of turn, each modified creature you control has base power and toughness 7/5. » (AnimateAll sur
+// Creature.modified). La créature visée devient modifiée par le marqueur, les autres non.
+t('Sephiroth, Fallen Hero : marqueur cell sur la cible, puis 7/5 pour les seules créatures modifiées', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const sep = H.add(s, 'A', k('Sephiroth, Fallen Hero'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: sep, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  const it = (s.stack || [])[0];
+  if (!it) return 'la capacité n’est pas allée sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (!((s.cards[bear].counters || {}).cell)) return 'aucun marqueur cell sur la créature visée';
+  const q = MT.Rules.pt(s, s.cards[bear]);
+  if (q.p !== 7 || q.t !== 5) return 'créature visée = ' + q.p + '/' + q.t + ' (7/5 attendu)';
+  const g = MT.Rules.pt(s, s.cards[giant]);
+  if (g.p !== 3 || g.t !== 3) return 'la créature NON modifiée est devenue ' + g.p + '/' + g.t;
+  return true;
+});
+
+// 830. Mage Slayer : « Whenever equipped creature attacks, it deals damage equal to its power to the player or
+// planeswalker it's attacking. » (X: TriggeredAttacker$CardPower). Le script Forge faisait déjà les blessures,
+// mais la quantité « equal to its power » n'était pas lue et une ligne « ✋ à faire à la main » s'ajoutait.
+t('Mage Slayer : la créature équipée blesse le défenseur à hauteur de sa force, sans ✋', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const ms = H.add(s, 'A', k('Mage Slayer'), 'battlefield');
+  const giant = H.add(s, 'A', k('Hill Giant'), 'battlefield'); // 3/3
+  s.cards[ms].attachedTo = giant; // c'est la SOURCE qui porte attachedTo
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: giant, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s);
+  if (s.players.B.life !== 17) return 'vie de B = ' + s.players.B.life + ' (17 attendue : 3 blessures)';
+  const man = (s.log || []).filter((l) => l.kind === 'manual');
+  if (man.length) return 'ligne ✋ alors que le script Forge décrit tout : ' + man[0].msg.slice(0, 60);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
