@@ -5039,7 +5039,7 @@
   // ---------- Effets Forge (« DB$ Draw | NumCards$ 2 | SubAbility$ … ») ----------
   // Utilisés seulement quand la lecture du texte Oracle laisserait une partie « à faire à la main » et que toute la chaîne
   // d'effets du script est comprise (API, paramètres, filtres, quantités) ; sinon on garde la lecture du texte.
-  const FG_BASE = ['ActivationZone', 'UnlessCost', 'UnlessPayer', 'UnlessSwitched', 'UnlessResolveSubs', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
+  const FG_BASE = ['ModeCost', 'ActivationZone', 'UnlessCost', 'UnlessPayer', 'UnlessSwitched', 'UnlessResolveSubs', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
     'TargetMax', 'TargetsForEachPlayer', 'Optional', 'Cost', 'PrecostDesc', 'CostDesc', 'SorcerySpeed', 'ActivationLimit', 'Planeswalker', 'Ultimate', 'TargetUnique', 'TgtPromptMessage',
     'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
