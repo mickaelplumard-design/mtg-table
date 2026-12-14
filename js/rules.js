@@ -1192,6 +1192,8 @@
       // 3 life.) que le lecteur de texte exécute (effet « target player loses N life »), refusée si ce
       // texte n'est pas jouable → la carte reste bloquée (jamais de texte reconnu sans effet).
       const abCost = (c) => { let mana = ''; const oth = []; let mm;
+        const loyOnly = String(c || '').trim().match(/^(SubCounter|AddCounter)<(\d+)\/(LOYALTY)>$/i);
+        if (loyOnly) return (loyOnly[1].toLowerCase() === 'subcounter' ? '−' : '+') + loyOnly[2]; // capacité de loyauté accordée (Liliana's Talent)
         for (const t of String(c || '').trim().split(/\s+/).filter(Boolean)) {
           if (t === 'T') mana += '{T}';
           else if (/^[WUBRGC]$/.test(t) || /^\d+$/.test(t)) mana += '{' + t + '}';
@@ -9158,6 +9160,15 @@
         for (const o of bfCards(s).slice()) { if (!o.token || o.ctrl !== ctrl || o === src) continue; if (!new RegExp('\\b' + sub + '\\b', 'i').test(info(s.db, o).type)) continue;
           St().moveCard(s, o.owner || ctrl, o.id, { zone: 'exile' }, true); n++; }
         L(s, ctrl, `${n} jeton(s) ${sub} exilé(s).`, []);
+      }],
+      [/^put all creature cards (?:from|in) all graveyards onto the battlefield under your control\.?$/i, () => {
+        let n = 0;
+        for (const q of Object.keys(s.players)) {
+          const gy = ((s.players[q].zones || {}).graveyard || []).slice();
+          for (const id of gy) { const cc = s.cards[id]; if (!cc || !isCreature(s.db, cc)) continue;
+            St().moveCard(s, ctrl, id, { zone: 'battlefield', pid: ctrl }, true); n++; }
+        }
+        L(s, ctrl, `${n} carte(s) de créature revenue(s) du cimetière sur le champ de bataille sous le contrôle de ${pn(s, ctrl)}.`, []);
       }],
       [/^exile all graveyards$/, () => {
         let n = 0;

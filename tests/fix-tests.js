@@ -17808,5 +17808,29 @@ t('Count$Party : Archpriest of Iona compte les rôles distincts du groupe', () =
   return MT.Rules.pt(s, s.cards[iona]).p === 4 ? true : 'deux Clercs comptés : ' + MT.Rules.pt(s, s.cards[iona]).p + ' (4 attendu)';
 });
 
+// 906. Liliana's Talent : l'aura accorde au planeswalker enchanté « −8 : Put all creature cards from all graveyards onto the battlefield under your control »
+t("Liliana's Talent : capacité de loyauté −8 accordée au planeswalker enchanté", () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const tal = H.add(s, 'A', k("Liliana's Talent"), 'battlefield');
+  const jace = H.add(s, 'A', k('Jace Beleren'), 'battlefield');
+  s.cards[tal].attachedTo = jace;
+  const bearA = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const giantB = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'graveyard'); // non-créature : reste au cimetière
+  s.cards[jace].counters['loyauté'] = 8;
+  MT.Rules.sba(s);
+  const acts = MT.Rules.info(db, s.cards[jace]).acts || [];
+  const idx = acts.findIndex((a) => a.loyalty === -8 && /all creature cards/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité −8 accordée absente : ' + acts.map((a) => a.loyalty + ':' + a.effect).join(' | ');
+  MT.Rules.action(s, 'A', { type: 'activate', id: jace, idx });
+  H.resolve(s, 30);
+  if (H.zone(s, bearA) !== 'battlefield' || s.cards[bearA].ctrl !== 'A') return 'créature du cimetière A absente du champ sous A : ' + H.zone(s, bearA) + '/' + s.cards[bearA].ctrl;
+  if (H.zone(s, giantB) !== 'battlefield' || s.cards[giantB].ctrl !== 'A') return 'créature du cimetière B absente du champ sous A : ' + H.zone(s, giantB) + '/' + s.cards[giantB].ctrl;
+  if (H.zone(s, bolt) !== 'graveyard') return 'la carte non-créature a été déplacée';
+  if (s.cards[jace].counters['loyauté'] !== 0) return 'loyauté de Jace = ' + s.cards[jace].counters['loyauté'] + ' (0 attendu)';
+  const s2 = H.game(db); const j2 = H.add(s2, 'A', k('Jace Beleren'), 'battlefield'); MT.Rules.sba(s2);
+  return (MT.Rules.info(db, s2.cards[j2]).acts || []).some((a) => a.loyalty === -8) ? 'capacité −8 présente sans Liliana’s Talent' : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
