@@ -3304,6 +3304,17 @@
           if (!fgValid(s, src || (s.cards[it.srcId] || null), vtg, oo)) return false;
         }
       } else if (!(it.mutT && x.id === it.mutT) && !targetLegal(s, txt, x, pid)) return false;
+      // Fighter Class niveau 3 : « up to one target creature blocks it this combat if able » — seules les
+      // créatures du joueur ATTAQUÉ qui peuvent réellement bloquer (ni celles d'un autre joueur, ni une
+      // créature qui ne peut pas bloquer).
+      if (/blocks? it this combat if able/i.test(String(txt || ''))) {
+        const cb = x.id && s.cards[x.id];
+        if (!cb || x.pid) return false;
+        const atk = s.cards[it.ctxId] || s.cards[it.cardId] || s.cards[it.srcId];
+        const def = atk && s.combat && s.combat.attackers ? s.combat.attackers[atk.id] : null;
+        if (!def || cb.ctrl !== def) return false;
+        if (!canBlockAny(s, cb, cb.ctrl)) return false;
+      }
       // 2ᵉ cible de « deux créatures qui partagent un type de créature » (Secret Tunnel) : même sous-type que la 1ʳᵉ
       if (sameT && nPicked > 0 && x.id) {
         const first = chosen[0] && chosen[0].id && s.cards[chosen[0].id];
@@ -4559,6 +4570,9 @@
   }
   function dealDamage(s, src, srcCtrl, tgt, n, combat) {
     if (n <= 0 || !tgt) return 0;
+    // Un joueur qui a déjà perdu la partie n'est plus une cible valable : son effet ne se produit plus
+    // (Épée de guerre et de paix qui inflige encore 5 blessures à un joueur déjà à 0).
+    if (tgt.pid && s.players[tgt.pid] && s.players[tgt.pid].lost) return 0;
     // Blessures infligées ce tour par cette source (Count$TotalDamageDoneByThisTurn : Rite of Consumption)
     if (s.turn && src && src.id) { const T = s.dmgByTurn; if (!T || T.n !== s.turn.n) s.dmgByTurn = { n: s.turn.n, by: {} }; s.dmgByTurn.by[src.id] = (s.dmgByTurn.by[src.id] || 0) + n; }
     // CantPreventDamage (Questing Beast…) : aucune prévention ; DamagePreventedOnce quand des blessures sont prévenues

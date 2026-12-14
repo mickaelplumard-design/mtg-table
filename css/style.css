@@ -2285,3 +2285,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
    règles donnaient 4 px ici, 12 px là (marges résiduelles de « Tour N » et du logo) : un seul écart. */
 #topbar .tb-left, #topbar .phases, #topbar .tb-acts, #topbar .tb-acts .tb-g, #topbar .tb-acts .top-icons { gap: 6px; column-gap: 6px; row-gap: 6px; }
 #topbar .turn, #topbar .brand-mini, #topbar .tb-chip.tname { margin-right: 0; margin-left: 0; }
+
+/* Aucun élément ne doit pouvoir élargir la page au-delà de l'écran (iOS dézoomait toute la table pour
+   « faire tenir » une fenêtre large, et gardait ce dézoom après sa fermeture). */
+html, body { max-width: 100%; overflow-x: hidden; }
+#modalWrap { overflow: hidden; }

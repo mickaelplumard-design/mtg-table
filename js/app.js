@@ -2950,6 +2950,9 @@
   const zcolOff = (pid) => (LS.get('mt.zcolOff', []) || []).includes(pid);
   function boardHTML(pid, mine) {
     const p = V.players[pid], z = p.zones;
+    // Joueur eliminé : on retire tout son plateau (cartes comprises) pour liberer la place ; son bandeau
+    // (nom, PV, commandants) reste affiche au-dessus.
+    if (p.lost) return '';
     // Tri automatique : la disposition de ce plateau est calculée à la taille de MON écran.
     const lay = autoSortOn ? localLayout(pid, mine) : null;
     if (autoSortOn) LOC[pid] = lay; else delete LOC[pid];
@@ -5634,6 +5637,12 @@
       act({ type: 'endLook', shuffle });
     }
     modal = null; $('#modalWrap').hidden = true; $('#modal').innerHTML = '';
+    // iPhone : la fenêtre large (liste du deck, cimetière…) élargit la page ; en la fermant le navigateur
+    // ne recadre pas et on retrouve un plateau minuscule, dézoomé. On refait la mise en page nous-mêmes.
+    requestAnimationFrame(() => {
+      resetPageZoom(); window.scrollTo(0, 0);
+      fitZones(); fitBoards(); drawArrows();
+    });
   }
   $('#modalWrap').addEventListener('pointerdown', (e) => { if (e.target.id === 'modalWrap') closeModal(); });
   $('#modal').addEventListener('click', (e) => {
