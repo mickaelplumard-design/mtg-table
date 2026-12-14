@@ -2403,6 +2403,46 @@
       if (im) im.src = cible; else b.innerHTML = `<img src="${esc(cible)}" alt="" loading="lazy">`;
     }
   }
+  // File d'attente des illustrations en cours d'envoi : un choix est enregistré côté serveur DES que
+  // la flèche/le clic est fait. Si l'envoi échoue (coupure, redéploiement, cookie pas encore posé) ou
+  // n'est pas encore terminé quand le sondage /api/arts répond, on garde le choix local et on le
+  // renvoie : le serveur (ancien) ne doit jamais écraser un choix récent non encore enregistré.
+  const PENDING_ARTS = 'mt.artsPending';
+  const artsPending = () => { const p = LS.get(PENDING_ARTS, {}); return p && typeof p === 'object' && !Array.isArray(p) ? p : {}; };
+  let artsEnvoiEnCours = false, artsRetryT = null;
+  function planifierArtsPending(delai) {
+    if (artsRetryT) return;
+    artsRetryT = setTimeout(() => { artsRetryT = null; viderArtsPending(); }, delai == null ? 4000 : delai);
+  }
+  async function viderArtsPending() {
+    if (artsEnvoiEnCours) return;
+    artsEnvoiEnCours = true;
+    try {
+      while (true) {
+        const p = artsPending(); const id = Object.keys(p)[0];
+        if (!id) break;
+        const cur = p[id] || {}; const e = { key: cur.key || id, img: cur.img || '', imgBack: cur.imgBack || '' };
+        const envois = [{ key: id, img: e.img, imgBack: e.imgBack }];
+        if (e.key && e.key !== id) envois.push({ key: e.key, img: e.img, imgBack: e.imgBack });
+        const corps = envois.length > 1 ? { arts: envois } : envois[0];
+        const envoyer = () => fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+        let r = null;
+        try { r = await envoyer(); } catch (err) { r = null; }
+        // Pseudo tout juste saisi sur un appareil vierge : le cookie d'identité n'est pas encore posé,
+        // on le crée puis on renvoie le choix pour qu'il suive bien le pseudo.
+        if (r && r.status === 401 && MT.Srv && LS.get('mt.name')) {
+          try { await MT.Srv.garderProfil(LS.get('mt.name'), LS.get('mt.accent', '') || ''); } catch (err) { /* ignore */ }
+          try { r = await envoyer(); } catch (err) { r = null; }
+        }
+        if (!r || !r.ok) { planifierArtsPending(4000); break; }
+        const ap = artsPending(); const now = ap[id];
+        if (now && (now.key || id) === e.key && (now.img || '') === e.img && (now.imgBack || '') === e.imgBack) {
+          delete ap[id]; LS.set(PENDING_ARTS, ap);
+        }
+      }
+    } catch (err) { planifierArtsPending(4000); }
+    finally { artsEnvoiEnCours = false; }
+  }
   function pushArt(key, img, imgBack) {
     if (!key) return;
     artKeyByImg = null; // l'index image -> carte n'est plus à jour
@@ -2411,26 +2451,15 @@
     if (img) { XART[id] = { img, imgBack: imgBack || null }; XART[key] = { img, imgBack: imgBack || null }; }
     else { delete XART[id]; delete XART[key]; }
     LS.set('mt.artCloudPerso', XART);
+    // Mis en file AVANT tout rendu : même si un rendu/sondage part tout de suite, le choix reste prioritaire.
+    const ap0 = artsPending(); ap0[id] = { key, img: img || '', imgBack: imgBack || '' }; LS.set(PENDING_ARTS, ap0);
     refreshDeckArt(key, img, avant);
     // les deux autres blocs : bibliothèque des decks, sièges du salon, salles ouvertes
     try { renderDeckList(); } catch (e) { /* pas encore dessinée */ }
     try { if (V && V.order) renderGame(); } catch (e) { /* pas de partie */ }
     try { if ($('#roomsList') && !$('#room').hidden) renderRooms(lastRooms); } catch (e) { /* liste fermée */ }
     try { if (net && net.announceNow) net.announceNow(); } catch (e) { /* salle pas encore ouverte */ }
-    try {
-      const envois = [{ key: id, img: img || '', imgBack: imgBack || '' }];
-      if (id !== key) envois.push({ key, img: img || '', imgBack: imgBack || '' });
-      const corps = envois.length > 1 ? { arts: envois } : envois[0];
-      const envoyer = () => fetch('/api/arts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
-      envoyer().then(async (r) => {
-        // Pseudo tout juste saisi sur un appareil vierge : le cookie d'identité n'est pas encore posé,
-        // on le crée puis on renvoie le choix pour qu'il suive bien le pseudo.
-        if (r && r.status === 401 && MT.Srv && LS.get('mt.name')) {
-          try { await MT.Srv.garderProfil(LS.get('mt.name'), LS.get('mt.accent', '') || ''); } catch (e) { /* ignore */ }
-          try { await envoyer(); } catch (e) { /* ignore */ }
-        }
-      }).catch(() => {});
-    } catch (e) { /* serveur injoignable : le choix reste local */ }
+    viderArtsPending();
   }
   let artCloudAt = 0;
   function loadArtsCloud(force) {
@@ -2439,15 +2468,26 @@
     try {
       fetch('/api/arts').then((r) => r.json()).then((j) => {
         if (j && j.ok && j.arts) {
-          const artsSrv = j.arts || {};
           const lie = !j.anonyme; // pas encore de cookie : on ne touche ni au cache ni à la migration
           if (!lie) return;
+          // Les choix encore en cours d'envoi (ou dont l'envoi a échoué) sont superposés à la réponse
+          // du serveur : ils sont plus récents et ne doivent jamais être écrasés par l'ancienne version.
+          const artsSrv = Object.assign({}, j.arts || {});
+          const pend = artsPending();
+          for (const pid in pend) {
+            const e = pend[pid]; if (!e) continue;
+            if (e.img) {
+              artsSrv[pid] = { img: e.img, imgBack: e.imgBack || null };
+              if (e.key && e.key !== pid) artsSrv[e.key] = { img: e.img, imgBack: e.imgBack || null };
+            } else { delete artsSrv[pid]; if (e.key) delete artsSrv[e.key]; }
+          }
           // Uniquement MES illustrations personnelles, rattachées à mon pseudo (le serveur filtre
           // sur le cookie mtg_uid) : les choix d'un autre joueur ne changent jamais ce que je vois.
           const change = Object.keys(Object.assign({}, XART, artsSrv)).some((k) => JSON.stringify(XART[k]) !== JSON.stringify(artsSrv[k]));
           XART = Object.assign({}, artsSrv); LS.set('mt.artCloudPerso', XART);
           // Le serveur fait foi pour mes choix personnels (même pseudo, autre appareil) : on aligne
           // aussi le choix local « mt.arts » pour que la partie en cours et l'accueil suivent.
+          // (Les choix en attente d'envoi sont déjà dans artsSrv ci-dessus.)
           const locAvant = LS.get('mt.arts', {}) || {};
           const locSrv = {};
           for (const k in artsSrv) {
@@ -2506,6 +2546,8 @@
               } catch (e) { /* rien */ }
             } else LS.set('mt.artsPersoPushed', true);
           }
+          // Réessaie les choix qui n'avaient pas encore atteint le serveur (coupure, redéploiement…).
+          viderArtsPending();
         }
       }).catch(() => {});
     } catch (e) { /* vieux serveur : on garde le cache local */ }
