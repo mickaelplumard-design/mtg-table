@@ -326,7 +326,7 @@
   function fgKnown(spec) {
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered)$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|withMostLife)$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -369,6 +369,8 @@
         if (props.includes('attackedYouTheirLastTurn')) return !!src && !!(s.players[o.pid] && s.players[o.pid].atkYou && s.players[o.pid].atkYou[src.ctrl]);
         // « Player.IsRemembered » (Lightning, Army of One) : le joueur retenu par l'effet en cours
         if (props.includes('IsRemembered')) return !!src && (src.fgMemP || []).includes(o.pid);
+        // « Player.withMostLife » (The Black Gate) : le joueur au plus haut total de vie (à égalité compris)
+        if (props.includes('withMostLife')) { const ls = living(s).map((q) => (s.players[q] ? s.players[q].life : -Infinity)); return !!s.players[o.pid] && s.players[o.pid].life >= Math.max(...ls); }
         return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
@@ -5720,6 +5722,10 @@
       // créature MÉMORISÉE, filtrée sur la couleur choisie à la source.
       else if (st.Mode === 'CantBlockBy' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(st.ValidAttacker || '') && /^Creature\.ChosenColor$/.test(st.ValidBlocker || '')
         && only(st, ['Mode', 'ValidAttacker', 'ValidBlocker', 'Description']) && p.RememberObjects && eot) out.push({ k: 'cbCol', st });
+      // « It can't be blocked by creatures that player controls this turn » (The Black Gate) : l'attaquant est la
+      // carte mémorisée (« Targeted »), le bloqueur interdit est filtré sur le joueur choisi (« ChosenPlayer »).
+      else if (st.Mode === 'CantBlockBy' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(st.ValidAttacker || '') && st.ValidBlocker === 'Creature.RememberedPlayerCtrl'
+        && only(st, ['Mode', 'ValidAttacker', 'ValidBlocker', 'Description']) && p.RememberObjects && eot) out.push({ k: 'cbP', st });
       else if (st.Mode === 'Continuous' && /^(Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && eot
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
         && (!st.AddKeyword || String(st.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) out.push({ k: 'pump', st });
@@ -7526,6 +7532,13 @@
               const col = FG_COLOR[chc] || FG_COLOR[chc.charAt(0).toUpperCase() + chc.slice(1).toLowerCase()] || (/^[WUBRG]$/i.test(chc) ? chc.toUpperCase() : null);
               const nomCol = { W: 'blanches', U: 'bleues', B: 'noires', R: 'rouges', G: 'vertes' }[col] || String(chc).toLowerCase();
               for (const c of rem.filter(onBf)) { c.noBlockCol = col; L(s, ctrl, `§1 ne peut pas être bloqué(e) par les créatures ${nomCol} ce tour-ci (§0).`, [me.key, c.key]); }
+            }
+            if (k === 'cbP') { // « ne peut pas être bloquée par les créatures du joueur choisi ce tour-ci » (The Black Gate)
+              const ppid = defd(p.RememberObjects || '').map((o) => o.pid).filter((q) => q && s.players[q])[0];
+              if (ppid) for (const c of rem.filter(onBf)) {
+                s.fgEff = (s.fgEff || []).concat({ k: 'cbP', srcId: c.id, pid: ppid, ctrl, until, n: n0 });
+                L(s, ctrl, `§1 ne peut pas être bloqué(e) par les créatures de ${pn(s, ppid)} ce tour-ci (§0).`, [me.key, c.key]);
+              }
             }
             if (k === 'cbTmp') { // restriction de blocage propre à la source (Gingerbrute : sauf célérité)
               const ex = /^Creature\.without([A-Z][A-Za-z]+)$/.exec(st.ValidBlocker || '');
@@ -15321,8 +15334,10 @@
   }
   // Statiques Forge CantBlockBy : « … can't be blocked by creatures with power 3 or greater »
   function fgNoBlock(s, b, at) {
-    for (const e of s.fgEff || []) if (e.k === 'cbTmp' && e.srcId === at.id) { // « EFFECTSOURCE can't be blocked … » (Gingerbrute)
-      if (!e.fg.ValidBlocker || fgValid(s, at, e.fg.ValidBlocker, { card: b })) return true; }
+    for (const e of s.fgEff || []) {
+      if (e.k === 'cbP' && e.srcId === at.id && b.ctrl === e.pid) return true; // « … par les créatures du joueur choisi » (The Black Gate)
+      if (e.k === 'cbTmp' && e.srcId === at.id) { // « EFFECTSOURCE can't be blocked … » (Gingerbrute)
+        if (!e.fg.ValidBlocker || fgValid(s, at, e.fg.ValidBlocker, { card: b })) return true; } }
     for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fgcb') continue; const p = st.fg;
       if (fgValid(s, o, p.ValidAttacker, { card: at }) && (!p.ValidBlocker || fgValid(s, o, p.ValidBlocker, { card: b })) && fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) return true;

@@ -16142,5 +16142,39 @@ t('Nicol Bolas, Dragon-God : copie les capacités de loyauté des autres planesw
   return true;
 });
 
+// 857. The Black Gate : choisit le joueur au plus haut total de vie ; la créature ciblée ne peut pas être
+//      bloquée par les créatures de ce joueur jusqu'à la fin du tour.
+t('The Black Gate : la créature ciblée ne peut plus être bloquée par les créatures du joueur choisi', () => {
+  const s = H.game(db); s.players.A.life = 18; s.players.B.life = 21;
+  const gate = H.add(s, 'A', k('The Black Gate'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const autre = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const blockB = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  s.players.A.pool = { W: 0, U: 0, B: 1, R: 0, G: 0, C: 1 };
+  MT.Rules.sba(s);
+  const acts = MT.Rules.info(db, s.cards[gate]).acts || [];
+  const idx = acts.findIndex((a) => /can't be blocked/i.test(a.effect || '') || a.cost === '{1}{B}, {T}');
+  if (idx < 0) return 'capacité {1}{B}, {T} introuvable : ' + acts.map((a) => a.cost).join(' | ');
+  const avant = MT.Rules.canBlockAtt(s, s.cards[blockB], s.cards[bear]);
+  MT.Rules.action(s, 'A', { type: 'activate', id: gate, idx });
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'la capacité n’est pas allée sur la pile';
+  if (it.needT) MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  let ch = null;
+  for (let i = 0; i < 20 && !(ch = (s.choices || []).find((c) => c.op && c.op.op === 'fgPick')); i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  if (!ch) return 'aucun choix de joueur proposé';
+  if (ch.options.length !== 1 || ch.options[0] !== 'B') return 'joueurs proposés : ' + JSON.stringify(ch.options);
+  H.pickValue = 'B'; H.resolve(s); H.pickValue = null;
+  const bloqueB = MT.Rules.canBlockAtt(s, s.cards[blockB], s.cards[bear]);
+  const bloqueAutre = MT.Rules.canBlockAtt(s, s.cards[blockB], s.cards[autre]);
+  if (avant !== true) return 'avant activation le bloqueur ne pouvait déjà pas bloquer';
+  if (bloqueB !== false) return 'après résolution le bloqueur de B peut encore bloquer la créature ciblée';
+  if (bloqueAutre !== true) return 'une autre créature de A ne peut plus être bloquée par B';
+  // Fin de tour : la restriction disparaît (nettoyage).
+  s.players.A.skipTurn = s.turn.n; H.nextTurn(s);
+  if (MT.Rules.canBlockAtt(s, s.cards[blockB], s.cards[bear]) !== true) return 'la restriction survit à la fin du tour';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
