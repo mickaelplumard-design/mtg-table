@@ -5130,7 +5130,7 @@
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
-  const FG_DEF = /^(ExiledWith|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(ExiledWith|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => (/^Valid\b/i.test(String(x)) ? [String(x)] : String(x).replace(/\.withoutSuspend$/i, '').split('.!')).every((y) => FG_DEF.test(y.trim())
     || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
   const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore', BLIGHT: 'blight' };
@@ -6330,6 +6330,15 @@
             // cartes que la source a exilées sans passer par le chemin générique (choix dans la main).
             case 'Imprinted': case 'Imprinted.ExiledWithSource': {
               for (const cc of fgImpSet(s, me, /ExiledWithSource$/.test(d0))) add({ card: cc });
+              break; }
+            // « Defined$ TriggeredTargets » (Breeches, Brazen Plunderer) : tous les joueurs / permanents blessés par
+            // le lot « un ou plusieurs … » (s.dmgHist, rempli dans fire pour F:DamageAll, gardé par it.dmgGen)
+            case 'TriggeredTargets': {
+              const b0 = (it.dmgGen != null && s.dmgHist && s.dmgHist[it.dmgGen]) ? s.dmgHist[it.dmgGen] : null;
+              if (b0 && ((b0.pids || []).length || (b0.ids || []).length)) {
+                for (const q of b0.pids || []) if (s.players[q]) add({ pid: q });
+                for (const id of b0.ids || []) { const cc = cardOf(id) || s.cards[id]; if (cc) add({ card: cc }); }
+              } else { if (it.ctxPid) add({ pid: it.ctxPid }); if (it.ctxOtherId && s.cards[it.ctxOtherId]) add({ card: s.cards[it.ctxOtherId] }); }
               break; }
             case 'TriggeredTargetController': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { pid: s.cards[it.ctxOtherId].ctrl } : it.ctxPid ? { pid: it.ctxPid } : null); break;
             // « Defined$ TriggeredSourcesController » (Nelly Borca) : les contrôleurs des créatures SOURCES du
@@ -12188,6 +12197,14 @@
     if (ev === 'F:TapsForMana') fire(s, 'F:ManaAdded', ctx);
     if (ev === 'F:SpellCast') fire(s, 'F:SpellAbilityCast', Object.assign({}, ctx, { hasX: !!(ctx.card && /\{X\}/.test(spellCost(s, ctx.card))) }));
     if (ev === 'F:AbilityCast') fire(s, 'F:SpellAbilityCast', Object.assign({}, ctx, { ability: true }));
+    if (ev === 'F:DamageAll') { // lot du déclencheur « un ou plusieurs … infligent des blessures » : joueurs et permanents blessés
+      const g = s.fgEvt || 0;
+      s.dmgAll = (s.dmgAll && s.dmgAll.g === g) ? s.dmgAll : { g, pids: [], ids: [] };
+      if (ctx.pid && s.players[ctx.pid] && !s.dmgAll.pids.includes(ctx.pid)) s.dmgAll.pids.push(ctx.pid);
+      if (ctx.other && ctx.other.id && !s.dmgAll.ids.includes(ctx.other.id)) s.dmgAll.ids.push(ctx.other.id);
+      s.dmgHist = s.dmgHist || {}; s.dmgHist[g] = s.dmgAll;
+      const ks = Object.keys(s.dmgHist); if (ks.length > 40) delete s.dmgHist[ks[0]];
+    }
     if (ev === 'F:DamageDoneOnce') fire(s, 'F:DamageAll', ctx);
     if (ev === 'F:ChangesZone' && ctx.to === 'exile') fire(s, 'F:Exiled', ctx);
     if (ev === 'youAttack' && s.combat) { const by = {}; for (const id of ctx.ids || []) { const tg = (s.combat.pw && s.combat.pw[id]) || s.combat.attackers[id]; (by[tg] = by[tg] || []).push(id); }
@@ -12287,6 +12304,7 @@
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
         czGen: ev === 'F:ChangesZoneAll' ? (s.fgEvt || 0) : undefined, czValid: ev === 'F:ChangesZoneAll' && t.fg ? t.fg.ValidCards : undefined,
+        dmgGen: ev === 'F:DamageAll' ? (s.fgEvt || 0) : undefined,
         ctxIds: ctx.ids || undefined, ctxSrcs: ctx.srcs ? ctx.srcs.map((x) => x.id) : undefined,
         // Sort lancé qui a déclenché cette capacité (« if the amount of mana spent to cast IT was less than
         // its mana value » — Ancient Cellarspawn) : l'objet de pile est déjà dépilé, on garde son identifiant.

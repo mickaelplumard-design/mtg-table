@@ -15888,5 +15888,31 @@ t('Éowyn, Fearless Knight : exil d’une créature de force supérieure, protec
   return true;
 });
 
+// Breeches, Brazen Plunderer : « Whenever one or more Pirates you control deal damage to your opponents,
+// exile the top card of each of those opponents' libraries. You may play those cards this turn, and you may
+// spend mana as though it were mana of any color to cast those spells. » (Dig | Defined$ TriggeredTargets).
+// La définition TriggeredTargets était refusée par fgWhy (def TriggeredTargets), donc rien n'était exilé.
+t('Breeches, Brazen Plunderer : un pirate blesse deux adversaires, chacune de leurs cartes du dessus part en exil et reste jouable', () => {
+  const s = H.game3(db);
+  const breeches = H.add(s, 'A', k('Breeches, Brazen Plunderer'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const topB = H.add(s, 'B', k('Grizzly Bears'), 'library');
+  const topC = H.add(s, 'C', k('Hill Giant'), 'library');
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { pid: 'B' }, 1, false); // non-Pirate : ne déclenche rien
+  if ((s.stack || []).length) return 'un non-Pirate a déclenché Breeches';
+  MT.Rules.dealDamage(s, s.cards[breeches], 'A', { pid: 'B' }, 1, false);
+  MT.Rules.dealDamage(s, s.cards[breeches], 'A', { pid: 'C' }, 1, false);
+  const nb = (s.stack || []).filter((x) => x.kind === 'ability').length;
+  if (nb !== 1) return nb + ' déclencheur(s) sur la pile (1 attendu : « un ou plusieurs »)';
+  H.resolve(s);
+  if (H.zone(s, topB) !== 'exile') return 'carte du dessus de B en ' + H.zone(s, topB) + ' (exil attendu)';
+  if (H.zone(s, topC) !== 'exile') return 'carte du dessus de C en ' + H.zone(s, topC) + ' (exil attendu)';
+  const mb = s.cards[topB].mayPlay, mc = s.cards[topC].mayPlay;
+  if (!mb || mb.pid !== 'A' || mb.until !== 'turn' || !mb.anyMana) return 'permission de jouer la carte de B incorrecte : ' + JSON.stringify(mb);
+  if (!mc || mc.pid !== 'A' || !mc.anyMana) return 'permission manquante pour la carte de C : ' + JSON.stringify(mc);
+  if ((s.choices || []).length) return 'question restée en attente';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
