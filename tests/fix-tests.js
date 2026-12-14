@@ -17858,5 +17858,31 @@ t('Nicol Bolas, God-Pharaoh : +1 fait exiler deux cartes de sa main à chaque ad
   return (s.cards[nb].counters['loyauté'] || 0) === 1 ? true : 'loyauté = ' + s.cards[nb].counters['loyauté'] + ' (1 attendue)';
 });
 
+// 908. Preston, the Vanisher : créature non lancée → jeton copie 0/1 blanc Illusion ; créature lancée → rien
+t('Preston, the Vanisher : jeton copie 0/1 blanc Illusion pour une créature non lancée', () => {
+  const s = H.game(db); s.phase = 'game';
+  const pre = H.add(s, 'A', k('Preston, the Vanisher'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  MT.Rules._fg.fire(s, 'F:ChangesZone', { card: s.cards[bear], pid: 'A', to: 'battlefield', from: 'library' });
+  if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
+  H.resolve(s);
+  const toks = bfCardsOf(s, 'A').filter((c) => c.token);
+  if (toks.length !== 1) return 'jetons créés : ' + toks.length + ' (1 attendu)';
+  const info = MT.Rules.info(s.db, toks[0]);
+  const pt = MT.Rules.pt(s, toks[0]);
+  if (info.name !== 'Grizzly Bears') return 'nom du jeton : ' + info.name;
+  if (!/\bIllusion\b/.test(info.type)) return 'type du jeton : ' + info.type;
+  if (String((s.db[toks[0].key] || {}).colors || '').toUpperCase() !== 'W') return 'couleur du jeton : ' + (s.db[toks[0].key] || {}).colors;
+  if (pt.p !== 0 || pt.t !== 1) return 'force/endurance : ' + pt.p + '/' + pt.t + ' (0/1 attendu)';
+  // Créature lancée : le déclencheur ne se déclenche pas
+  const s2 = H.game(db);
+  H.add(s2, 'A', k('Preston, the Vanisher'), 'battlefield');
+  const bear2 = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  s2.cards[bear2].castFrom = 'hand';
+  MT.Rules._fg.fire(s2, 'F:ChangesZone', { card: s2.cards[bear2], pid: 'A', to: 'battlefield', from: 'hand' });
+  H.resolve(s2);
+  return bfCardsOf(s2, 'A').filter((c) => c.token).length === 0 ? true : 'jeton créé alors que la créature a été lancée';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

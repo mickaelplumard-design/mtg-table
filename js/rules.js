@@ -5352,16 +5352,23 @@
   }
 
   // Jeton copie d'une carte (« except it isn't legendary », « except it has haste »…). La règle des légendes s'applique ensuite.
-  function copyToken(s, pid, c, n, except) {
+  function copyToken(s, pid, c, n, except, mods) {
     const base = c.copyOf || c.key; const d = s.db[base] || {};
     const nonLeg = /isn't legendary|aren't legendary|not legendary/i.test(except);
     const half = /half .*power|power is half/i.test(except);
-    const key = 'tok:copy:' + base + (nonLeg ? ':nl' : '') + (half ? ':half' : '');
+    const sfx = mods && (mods.color || mods.ctypes) ? ':' + (mods.color || '') + ':' + String(mods.ctypes || '').replace(/\s+/g, '_') : '';
+    const key = 'tok:copy:' + base + (nonLeg ? ':nl' : '') + (half ? ':half' : '') + sfx;
     const data = Object.assign({}, d, { key, faces: d.faces && ['transform', 'modal_dfc'].includes(d.layout) ? null : d.faces });
     if (half) { // Saw in Half : force et endurance réduites de moitié, arrondies au supérieur
       const p0 = parseInt(d.power, 10), t0 = parseInt(d.toughness, 10);
       if (!isNaN(p0)) data.power = String(Math.ceil(p0 / 2));
       if (!isNaN(t0)) data.toughness = String(Math.ceil(t0 / 2));
+    }
+    if (mods && mods.color) data.colors = mods.color; // SetColor$ White (Preston, the Vanisher : « a 0/1 white Illusion »)
+    if (mods && mods.ctypes) { // SetCreatureTypes$ Illusion : seuls les sous-types de créature changent, pas les types de carte
+      const ty0 = String(data.type || '');
+      data.type = (ty0.includes('—') ? ty0.split('—')[0].trim() + ' — ' : 'Creature — ') + mods.ctypes;
+      if (data.typeFr) data.typeFr = (String(data.typeFr).includes('—') ? String(data.typeFr).split('—')[0].trim() + ' — ' : 'Jeton créature — ') + mods.ctypes;
     }
     if (nonLeg) { data.type = String(d.type || '').replace(/\bLegendary\s+/g, ''); data.typeFr = String(d.typeFr || '').replace(/\s*légendaire/gi, ''); }
     if (!/^Token\b/.test(data.type || '')) { data.type = 'Token ' + (data.type || ''); }
@@ -5431,7 +5438,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: [], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer'],
@@ -7679,9 +7686,12 @@
           // Defined$ TriggeredSpellAbilityTargets : la/les cibles du sort qui a déclenché (Vesuvan Duplimancy)
           const spellTgts = !!p.Defined && /TriggeredSpellAbilityTargets/.test(String(p.Defined))
             ? defd(p.Defined).map((o) => o.card).filter((x) => x && zoneOf(s, x.id) === 'battlefield') : null;
+          const copyMods = (p.SetColor || p.SetCreatureTypes) ? {
+            color: p.SetColor ? String(p.SetColor).split(/ & |,/).map((x) => FG_COL[x.trim().toLowerCase()]).filter(Boolean).join('') : null,
+            ctypes: p.SetCreatureTypes ? String(p.SetCreatureTypes).split(' & ').map((x) => x.trim()).filter(Boolean).join(' ') : null } : null;
           const copyOne = (c) => {
             const before = new Set(Object.keys(s.cards));
-            copyToken(s, ctrl, c, n, p.NonLegendary === 'True' ? "it isn't legendary" : '');
+            copyToken(s, ctrl, c, n, p.NonLegendary === 'True' ? "it isn't legendary" : '', copyMods);
             const made = Object.keys(s.cards).filter((id) => !before.has(id));
             // TokenAttacking$ True : le jeton arrive engagé et attaquant, sur le même défenseur que la copie
             if (p.TokenAttacking === 'True' && s.combat && s.combat.attackers) {
