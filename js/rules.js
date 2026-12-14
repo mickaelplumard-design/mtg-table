@@ -1400,7 +1400,16 @@
     if (r && p.Revolt === 'True' && (s.players[c.ctrl] || {}).revoltT !== s.turn.n) r = false;
     for (const k of ['Threshold', 'Metalcraft', 'Hellbent', 'Delirium']) if (r && p[k] === 'True' && !fgCondKw(s, c.ctrl, k)) r = false;
     if (r && p.DamageAmount) { const m = p.DamageAmount.match(/^(\w\w)(\d+)$/); r = fgCmp(ctx.dmg || 0, m[1], +m[2]); }
-    if (r && p.ActivatorThisTurnCast) { const m = p.ActivatorThisTurnCast.match(/^(GE|LE|EQ|GT|LT|NE)(\d+)$/); r = !!m && fgCmp(ctx.nthCast || 0, m[1], +m[2]); }
+    if (r && p.ActivatorThisTurnCast) { const m = p.ActivatorThisTurnCast.match(/^(GE|LE|EQ|GT|LT|NE)(\d+)$/);
+      // « leur premier sort multicolore » (Zenith Chronicler) : compter les sorts du tour qui RÉPONDENT au filtre ValidCard,
+      // pas tous les sorts du joueur (un terrain ou une créature lancée avant ne consomme pas le « premier »).
+      let k = ctx.nthCast || 0;
+      if (p.ValidCard && ctx.pid && s.castsT && s.turn && s.castsT.n === s.turn.n) {
+        const by = s.castsT.by || []; let n = 0;
+        for (let i = 0; i < s.castsT.ids.length; i++) { if (by[i] !== ctx.pid) continue; const cc = s.cards[s.castsT.ids[i]]; if (cc && fgValid(s, c, p.ValidCard, { card: cc })) n++; }
+        k = n;
+      }
+      r = !!m && fgCmp(k, m[1], +m[2]); }
     if (!r || !fgCond(s, c, fgScript(s.db[c.copyOf || c.key], info(s.db, c).name), p, { ctxId: o && o.id, dmg: ctx.dmg }, null)) return false;
     // « This ability triggers only once each turn » (ActivationLimit$ 1) ; « one or more … » (…Once / ChangesZoneAll) : une fois par événement
     c.fgOnce = c.fgOnce || {};
@@ -5337,7 +5346,7 @@
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|TriggeredCardOwner|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     // « Player.Opponent+IsRemembered » (Chaos Dragon) : les joueurs retenus par l'effet en cours, filtrés
@@ -6627,7 +6636,7 @@
             case 'TriggeredBlocker': case 'TriggeredBlockerLKICopy': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { card: s.cards[it.ctxOtherId] } : null); break;
             case 'TriggeredCardOwner': add(tc ? { pid: tc.owner } : null); break;
             // « Defined$ TriggeredCardOpponent » (Heartwood Storyteller) : les adversaires du joueur qui a déclenché
-            case 'TriggeredCardOpponent': { const tq = it.ctxPid || (tc && tc.ctrl) || ctrl; for (const q of living(s)) if (q !== tq) add({ pid: q }); break; }
+            case 'TriggeredCardOpponent': case 'NonTriggeredCardController': { const tq = it.ctxPid || (tc && tc.ctrl) || ctrl; for (const q of living(s)) if (q !== tq) add({ pid: q }); break; }
             case 'TriggeredAttackerController': add(tc ? { pid: tc.ctrl } : null); break;
             case 'TopOfLibrary': { const t0 = s.players[ctrl].zones.library[0]; add(t0 && s.cards[t0] ? { card: s.cards[t0] } : null); break; }
             case 'TriggeredDefendingPlayer': { const dq = tc && s.combat && s.combat.attackers ? s.combat.attackers[tc.id] : null; add(dq && s.players[dq] ? { pid: dq } : null); break; } // joueur attaqué par la créature déclencheuse

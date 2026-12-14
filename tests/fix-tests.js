@@ -17334,5 +17334,42 @@ t("Hordewing Skaab : pioche puis défausse N cartes, N = adversaires blessés pa
   return true;
 });
 
+// Zenith Chronicler : « Whenever a player casts their first multicolored spell each turn, each other player
+// draws a card. » — Defined$ NonTriggeredCardController (chaque autre joueur que le lanceur du sort déclencheur)
+// et ActivatorThisTurnCast$ EQ1 compté sur les seuls sorts qui répondent au filtre ValidCard (Card.MultiColor).
+t("Zenith Chronicler : premier sort multicolore → chaque autre joueur pioche, pas au 2e ni sur un monocolore", () => {
+  const cov = MT.Rules.coverage(db, k('Zenith Chronicler'));
+  const gaps = [].concat(cov.manual || [], cov.other || [], cov.trigUnknown || []);
+  if (gaps.length) return 'encore signalé : ' + JSON.stringify(gaps);
+  const s = H.game3(db);
+  H.add(s, 'A', k('Zenith Chronicler'), 'battlefield');
+  for (let i = 0; i < 3; i++) for (const p of ['A', 'B', 'C']) H.add(s, p, k('Island'), 'library');
+  // Un sort monocolore d'abord : ne consomme pas le « premier sort multicolore ».
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bear, free: true }); H.resolve(s);
+  if (s.players.A.zones.library.length !== 3 || s.players.B.zones.library.length !== 3 || s.players.C.zones.library.length !== 3)
+    return 'un sort monocolore a déclenché Zenith Chronicler';
+  // Premier multicolore de A : B et C piochent, pas A.
+  const kn = H.add(s, 'A', k('Knight of New Alara'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: kn, free: true }); H.resolve(s);
+  if (s.players.A.zones.library.length !== 3) return 'le lanceur a pioché (' + s.players.A.zones.library.length + ')';
+  if (s.players.B.zones.library.length !== 2 || s.players.C.zones.library.length !== 2)
+    return 'les autres joueurs n’ont pas pioché : B=' + s.players.B.zones.library.length + ' C=' + s.players.C.zones.library.length;
+  // Deuxième multicolore de A dans le même tour : aucun déclenchement.
+  const lav = H.add(s, 'A', k('Lavinia, Azorius Renegade'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: lav, free: true }); H.resolve(s);
+  if (s.players.B.zones.library.length !== 2 || s.players.C.zones.library.length !== 2)
+    return 'le 2e multicolore a déclenché (B=' + s.players.B.zones.library.length + ', C=' + s.players.C.zones.library.length + ')';
+  // B lance son premier multicolore : A et C piochent.
+  const kn2 = H.add(s, 'B', k('Knight of New Alara'), 'hand');
+  s.prio = { pid: 'B', passed: [] }; s.turn.pid = 'B'; s.turn.step = 'main1';
+  H.act(s, 'B', { type: 'cast', id: kn2, free: true }); H.resolve(s);
+  if (s.players.A.zones.library.length !== 2) return 'A n’a pas pioché quand B a lancé son multicolore (' + s.players.A.zones.library.length + ')';
+  if (s.players.B.zones.library.length !== 2 || s.players.C.zones.library.length !== 1)
+    return 'B=' + s.players.B.zones.library.length + ' C=' + s.players.C.zones.library.length + ' après le multicolore de B';
+  if ((s.choices || []).length) return 'question restée en attente';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
