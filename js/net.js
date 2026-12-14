@@ -123,57 +123,49 @@
     }
     // Annonce : à chaque changement visible (au plus toutes les 30 s) et toutes les 5 minutes.
     let annSig = '', annT = 0, annTimer = null;
-    // Couleurs d'identité des commandants d'un joueur (pour la pastille de la liste des salles).
-    // On lit les symboles du coût : les cartes de la base n'ont pas de champ « colors ».
-    const cmdColorsOf = (q) => {
-      const p = state.players[q] || {};
-      const keys = [];
-      for (const id of ((p.zones && p.zones.command) || [])) { const c = state.cards[id]; if (c && c.key) keys.push(c.key); }
-      if (!keys.length) for (const e of ((p.deck && p.deck.cards) || [])) if (e.cmd && e.key) keys.push(e.key);
-      const cols = [];
-      for (const key of keys) {
-        const d = state.db[key] || (p.deck && p.deck.db && p.deck.db[key]) || {};
-        const cost = String(d.cost || '') + ' ' + ((d.faces || []).map((f) => f.cost || '').join(' '));
-        const set = [];
-        for (const sym of ['W', 'U', 'B', 'R', 'G']) if (new RegExp('\\{' + sym + '\\}').test(cost)) set.push(sym);
-        for (const sym of String(d.colors || '')) if ('WUBRG'.includes(sym) && !set.includes(sym)) set.push(sym);
-        cols.push(set.join(''));
-      }
-      return cols.join('|'); // un groupe par commandant (« WU » ou « WU|BR » pour un partner)
-    };
-    // Illustration du premier commandant (la bulle ronde de la liste reprend celle des blocs Jouer / Bibliothèque)
+    // Commandants d'un joueur (clés, couleurs d'identité et illustrations) pour la pastille des
+    // salles : un partenaire a deux commandants, donc deux bulles à afficher.
     const cmdKeysOf = (q) => {
       const p = state.players[q] || {};
       const keys = [];
-      for (const id of ((p.zones && p.zones.command) || [])) { const c = state.cards[id]; if (c && c.key) keys.push(c.key); }
-      if (!keys.length) for (const e of ((p.deck && p.deck.cards) || [])) if (e.cmd && e.key) keys.push(e.key);
+      const add = (k) => { if (k && !keys.includes(k)) keys.push(k); };
+      for (const id of ((p.zones && p.zones.command) || [])) { const c = state.cards[id]; if (c && c.key) add(c.key); }
+      if (!keys.length) for (const e of ((p.deck && p.deck.cards) || [])) if (e.cmd && e.key) add(e.key);
       // Salon (partie pas encore lancée) : le deck n'est qu'un résumé, le commandant se lit dans la bibliothèque
       let lib = null;
       if (p.deck && p.deck.id && MT.Lib && MT.Lib.get) {
         lib = MT.Lib.get(p.deck.id) || null;
-        if (!keys.length && lib) for (const e of (lib.cards || [])) if (e.cmd && e.key) keys.push(e.key);
+        if (!keys.length && lib) for (const e of (lib.cards || [])) if (e.cmd && e.key) add(e.key);
       }
       return keys;
     };
-    const cmdArtOf = (q) => {
+    const cmdInfoOf = (q) => {
       const p = state.players[q] || {};
-      for (const key of cmdKeysOf(q)) {
-        const d = state.db[key] || (p.deck && p.deck.db && p.deck.db[key]) || (p.deck && p.deck.id && MT.Lib && MT.Lib.get ? ((MT.Lib.get(p.deck.id) || {}).db || {})[key] : null) || {};
+      const lib = (p.deck && p.deck.id && MT.Lib && MT.Lib.get) ? (MT.Lib.get(p.deck.id) || null) : null;
+      return cmdKeysOf(q).map((key) => {
+        const d = state.db[key] || (p.deck && p.deck.db && p.deck.db[key]) || (lib && lib.db && lib.db[key]) || {};
+        const cost = String(d.cost || '') + ' ' + ((d.faces || []).map((f) => f.cost || '').join(' '));
+        const set = [];
+        for (const sym of ['W', 'U', 'B', 'R', 'G']) if (new RegExp('\\{' + sym + '\\}').test(cost)) set.push(sym);
+        for (const sym of String(d.colors || '')) if ('WUBRG'.includes(sym) && !set.includes(sym)) set.push(sym);
         // Illustration choisie par le joueur : elle doit suivre partout, y compris dans la liste des salles
         // choix du joueur, puis illustration retenue par tout le site, puis celle de la carte
         const own = (p.arts && p.arts[key] && p.arts[key].img) || ((MT.artOfKey && MT.artOfKey(key)) || {}).img || '';
-        const img = own || d.img || d.imgSmall || '';
-        if (img) return String(img);
-      }
-      return '';
+        const img = String(own || d.img || d.imgSmall || '');
+        return { k: key, c: set.join(''), i: img };
+      });
     };
     function summary() {
       const pids = state.order.filter((q) => state.players[q] && state.players[q].name);
       const names = pids.map((q) => state.players[q].name);
       return { code, host: (state.players[state.hostPid] || {}).name || '?', players: names, phase: state.phase, turn: state.turn ? state.turn.n : 0, specs: Object.keys(state.spectators || {}).length,
-        // k : clé du commandant — le spectateur résout l'illustration du site, même si l'hôte a une
-        // version plus ancienne en mémoire (une salle affichait sinon l'ancienne illustration)
-        pl: pids.map((q) => ({ n: state.players[q].name, c: cmdColorsOf(q), i: cmdArtOf(q), k: (cmdKeysOf(q)[0] || ''), col: state.players[q].color || '' })) };
+        // k/i : premier commandant (compatibilité avec les anciens onglets) ; ks/is : tous les
+        // commandants, dans l'ordre, pour afficher les deux bulles d'un deck partenaire.
+        pl: pids.map((q) => {
+          const infos = cmdInfoOf(q);
+          return { n: state.players[q].name, c: infos.map((x) => x.c).join('|'), i: (infos[0] && infos[0].i) || '',
+            k: (infos[0] && infos[0].k) || '', ks: infos.map((x) => x.k), is: infos.map((x) => x.i), col: state.players[q].color || '' };
+        }) };
     }
     // Salle inactive : retirée de la liste (salon sans autre joueur depuis 30 min, ou aucune action depuis 1 h).
     // Elle reste ouverte et réapparaît dès qu'il se passe quelque chose.

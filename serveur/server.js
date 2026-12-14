@@ -255,15 +255,22 @@ function commandants(st) {
   if (!st || !Array.isArray(st.order)) return [];
   return st.order.slice(0, 6).map((q) => {
     const p = (st.players || {})[q] || {}; const d = p.deck || {};
-    let k = (((p.zones && p.zones.command) || []).map((cid) => ((st.cards || {})[cid] || {}).key).filter(Boolean)[0]) || '';
-    let cm = (d.cmds || [])[0] || null;
-    if (!cm && Array.isArray(d.cards)) { const e = d.cards.find((x) => x && x.cmd); if (e) cm = { key: e.key, img: ((d.db || {})[e.key] || {}).img }; }
-    if (!k && cm && cm.key) k = cm.key;
-    const ent = (k && ((st.db || {})[k] || (d.db || {})[k])) || null;
-    const img = String((ent && ent.img) || (cm && cm.img) || '');
-    const ci = (ent && (ent.ci || ent.colors || ent.colorIdentity)) || '';
-    return { n: String(p.name || ''), c: typeof ci === 'string' ? ci : (Array.isArray(ci) ? ci.join('') : ''),
-      i: img.slice(0, 400), k: String(k || ''), col: String(p.color || '') };
+    const keys = [];
+    const add = (k) => { if (k && !keys.includes(k)) keys.push(k); };
+    for (const cid of ((p.zones && p.zones.command) || [])) add(((st.cards || {})[cid] || {}).key);
+    if (!keys.length && Array.isArray(d.cards)) for (const e of d.cards) if (e && e.cmd && e.key) add(e.key);
+    if (!keys.length && Array.isArray(d.cmds)) for (const e of d.cmds) if (e && e.key) add(e.key);
+    const infos = keys.map((k) => {
+      const ent = (st.db || {})[k] || (d.db || {})[k] || null;
+      const dc = (Array.isArray(d.cards) ? d.cards.find((x) => x && x.cmd && x.key === k) : null)
+        || (Array.isArray(d.cmds) ? d.cmds.find((x) => x && x.key === k) : null);
+      const img = String((ent && (ent.img || ent.imgSmall)) || (dc && dc.img) || '');
+      const raw = ent ? (ent.ci || ent.colors || ent.colorIdentity || '') : '';
+      const ci = typeof raw === 'string' ? raw : (Array.isArray(raw) ? raw.join('') : '');
+      return { k, i: img.slice(0, 400), c: ci };
+    });
+    return { n: String(p.name || ''), c: infos.map((x) => x.c).join('|'), i: (infos[0] && infos[0].i) || '',
+      k: keys[0] || '', ks: keys, is: infos.map((x) => x.i), col: String(p.color || '') };
   }).filter((x) => x.n);
 }
 

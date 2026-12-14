@@ -809,6 +809,7 @@
     let saves = MT.Net.savedGames();
     if (sallesFermees.size) saves = saves.filter((g) => !sallesFermees.has(String(g.code || '').toUpperCase()));
     const liveCodes = new Set(rooms.map((r) => String(r.code || '').toUpperCase())); // parties en ligne en ce moment
+    const savesParCode = new Map(saves.map((g) => [String(g.code || '').toUpperCase(), g]));
     // Salles supprimées depuis un autre appareil (gardées sur disque par net.js) : on ne les montre plus.
     const fermeesDisque = (MT.Net && MT.Net.fermees) ? MT.Net.fermees() : {};
     const plTxt = (names, host, cols) => names.map((n) => {
@@ -834,8 +835,9 @@
     // Liste des joueurs d'une partie en cours : pastille du commandant + « vs » entre les joueurs
     // Couleurs des pseudos annoncées par la salle (le nom doit garder sa couleur partout, même chez l'adversaire)
     const colsOf = (r) => { const m = {}; (Array.isArray(r.pl) ? r.pl : []).forEach((x) => { if (x && x.n && x.col) m[x.n] = x.col; }); return m; };
-    // Commandant relu dans la sauvegarde locale de la salle (annonce incomplète : partie quittée tôt)
-    const cmdDuSave = (code, nom) => {
+    // Commandants relus dans la sauvegarde locale de la salle (annonce incomplète : partie quittée tôt,
+    // ou ancien hôte qui n'annonçait qu'un commandant alors que le deck en a deux).
+    const cmdsDuSave = (code, nom) => {
       try {
         const cle = String(code || '').toUpperCase();
         const g = (MT.Net && MT.Net.savedGames ? MT.Net.savedGames() : []).find((s) => String(s.code || '').toUpperCase() === cle);
@@ -843,18 +845,25 @@
         const cible = pubKey(String(nom || ''));
         const q = (st.order || []).find((pid) => { const p = st.players[pid]; return p && p.name && pubKey(String(p.name)) === cible; });
         const p = q && st.players[q]; if (!p) return null;
-        const img = (k) => (k && st.db && st.db[k] && st.db[k].img) || artResolue(k || '', '');
+        const keys = [];
+        const add = (k) => { if (k && !keys.includes(k)) keys.push(k); };
         // 1) zone de commandement : la source la plus sûre une fois la partie lancée
         for (const cid of ((p.zones && p.zones.command) || [])) {
-          const k = st.cards && st.cards[cid] && st.cards[cid].key;
-          const i = img(k); if (i) return { i, k: k || '' };
+          const k = st.cards && st.cards[cid] && st.cards[cid].key; if (k) add(k);
         }
-        // 2) deck : cmds, puis carte marquée commandant
-        const d = p.deck || {};
-        let cm = (d.cmds || [])[0] || null;
-        if (!cm && Array.isArray(d.cards)) { const e = d.cards.find((y) => y && y.cmd); if (e) cm = { key: e.key, img: ((d.db || {})[e.key] || {}).img }; }
-        if (!cm) return null;
-        return { i: cm.img || img(cm.key), k: cm.key || '' };
+        // 2) deck : cartes marquées commandant, puis cmds
+        if (!keys.length) {
+          const d = p.deck || {};
+          if (Array.isArray(d.cards)) for (const e of d.cards) if (e && e.cmd && e.key) add(e.key);
+          if (!keys.length) for (const e of (d.cmds || [])) if (e && e.key) add(e.key);
+        }
+        if (!keys.length) return null;
+        const img = (k) => {
+          const d = p.deck || {};
+          const ent = (st.db && st.db[k]) || (d.db && d.db[k]) || (Array.isArray(d.cards) ? d.cards.find((e) => e && e.key === k) : null) || {};
+          return ent.img || artResolue(k || '', '');
+        };
+        return { keys, imgs: keys.map(img) };
       } catch (e) { return null; }
     };
     const plTxtGame = (r) => {
@@ -862,13 +871,23 @@
       if (!list.length) return '-';
       return list.map((x) => {
         const c = nameColor(x.n) || (/^#[0-9a-f]{6}$/i.test(x.col || '') ? x.col : '');
-        // illustration : le choix enregistré sur le site, retrouvé par la clé ou par l'image annoncée
-        let art = artResolue(x.k, x.i);
-        // Annonce incomplète (partie quittée avant la fin du mulligan) : on relit le commandant
-        // dans la sauvegarde de cette salle, sur cet appareil, au lieu d'afficher un nom nu.
-        let cle = x.k || '';
-        if (!art || !cle) { const sv = cmdDuSave(r.code, x.n); if (sv) { if (!art) art = sv.i; if (!cle) cle = sv.k; } }
-        return cmdDot(x.c, art, cle) + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>` + (x.n === r.host ? ' <span class="muted">(hôte)</span>' : '');
+        const cs = String(x.c || '').split('|');
+        // Nouvelle annonce : ks/is contient tous les commandants (partenaires compris).
+        // Ancienne annonce (un seul k/i, ou hôte pas encore rechargé) : on complète avec la sauvegarde locale.
+        let keys = Array.isArray(x.ks) && x.ks.length ? x.ks.slice() : (x.k ? [x.k] : []);
+        let imgs = Array.isArray(x.is) ? x.is.slice() : (x.i ? [x.i] : []);
+        const sv = (keys.length < 2 || !imgs.some(Boolean)) ? cmdsDuSave(r.code, x.n) : null;
+        if (sv && sv.keys.length > keys.length) { keys = sv.keys.slice(); imgs = sv.imgs.slice(); }
+        const nDots = Math.max(keys.length, imgs.length, 1);
+        let dots = '';
+        for (let i = 0; i < nDots; i++) {
+          const key = keys[i] || '';
+          let art = artResolue(key, imgs[i] || '');
+          if (!art && sv && sv.keys[i] === key && sv.imgs[i]) art = sv.imgs[i];
+          if (!art && i === 0 && !key && imgs[0]) art = artResolue('', imgs[0]);
+          dots += cmdDot(cs[i] || '', art, key);
+        }
+        return dots + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>` + (x.n === r.host ? ' <span class="muted">(hôte)</span>' : '');
       }).join('<span class="vs">vs</span>');
     };
     // 1) Mes parties sauvegardées (je suis l'hôte) : je peux les rouvrir ou les supprimer
@@ -901,17 +920,23 @@
       // commandants : la liste doit être la même sur l'iPhone et sur l'ordinateur.
       const plSave = !st ? (Array.isArray(g.pl) ? g.pl : []) : st.order.map((q) => {
         const p = st.players[q] || {}; const d = p.deck || {};
-        // Le commandant se relit d'abord dans la zone de commandement (source sûre en partie),
-        // puis dans le deck : « deck.cmds » n'existe qu'au salon, et les cartes ne portent pas toujours le repère « cmd »
-        let k = (((p.zones && p.zones.command) || []).map((cid) => st.cards && st.cards[cid] && st.cards[cid].key).filter(Boolean)[0]) || '';
-        let cm = (d.cmds || [])[0] || null;
-        if (!cm && Array.isArray(d.cards)) { const e = d.cards.find((x) => x && x.cmd); if (e) cm = { key: e.key, img: ((d.db || {})[e.key] || {}).img }; }
-        if (!k && cm && cm.key) k = cm.key;
-        const ent = (k && ((st.db || {})[k] || (d.db || {})[k])) || null;
-        const img = (ent && ent.img) || (cm && cm.img) || artResolue(k, '');
-        // Identité de couleur : dessinée si l'illustration manque, pour ne jamais laisser un nom nu
-        const ci = (ent && (ent.ci || ent.colors || ent.colorIdentity)) || '';
-        return { n: p.name, c: typeof ci === 'string' ? ci : (Array.isArray(ci) ? ci.join('') : ''), i: img, k, col: p.color || '' };
+        // Tous les commandants (partenaires compris) : d'abord la zone de commandement (source sûre
+        // en partie), puis les cartes marquées « cmd » du deck, puis « deck.cmds ».
+        const keys = [];
+        const add = (k) => { if (k && !keys.includes(k)) keys.push(k); };
+        for (const cid of ((p.zones && p.zones.command) || [])) add(st.cards && st.cards[cid] && st.cards[cid].key);
+        if (!keys.length && Array.isArray(d.cards)) for (const e of d.cards) if (e && e.cmd && e.key) add(e.key);
+        if (!keys.length) for (const e of (d.cmds || [])) if (e && e.key) add(e.key);
+        const infos = keys.map((k) => {
+          const ent = (st.db || {})[k] || (d.db || {})[k] || {};
+          const dc = (Array.isArray(d.cards) ? d.cards.find((x) => x && x.key === k) : null) || null;
+          const img = (ent && ent.img) || (dc && dc.img) || artResolue(k, '');
+          const raw = (ent && (ent.ci || ent.colors || ent.colorIdentity)) || '';
+          const ci = typeof raw === 'string' ? raw : (Array.isArray(raw) ? raw.join('') : '');
+          return { k, i: img, c: ci };
+        });
+        return { n: p.name, c: infos.map((x) => x.c).join('|'), i: (infos[0] && infos[0].i) || '',
+          k: keys[0] || '', ks: keys, is: infos.map((x) => x.i), col: p.color || '' };
       }).filter((x) => x.n);
       const who = paused && plSave.length ? plTxtGame({ pl: plSave, host, players: names, code: g.code }) : plTxt(names, host, cols);
       return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="muted">${where}</span>
@@ -926,6 +951,20 @@
     const curCode = String((net && net.code) || '').trim().toUpperCase();
     // Toutes les salles annoncées sur le site, y compris celles dont j'ai une sauvegarde (elles sont en ligne)
     const masquees = rooms.filter((r) => !(curCode && String(r.code || '').toUpperCase() === curCode) && roomGone(r));
+    // L'annonce d'une salle peut être plus ancienne que la partie (hôte sur un onglet non rechargé) :
+    // si la sauvegarde serveur connaît plus de commandants pour un joueur (deck partenaire), on la préfère.
+    const plSalle = (r) => {
+      const pl0 = Array.isArray(r.pl) ? r.pl : [];
+      const sg = savesParCode.get(String(r.code || '').toUpperCase());
+      const plS = sg && Array.isArray(sg.pl) ? sg.pl : null;
+      if (!plS || !plS.length) return r;
+      const nb = (p) => (Array.isArray(p && p.ks) && p.ks.length ? p.ks.length : (p && p.k ? 1 : 0));
+      const pl = (pl0.length ? pl0.map((p) => {
+        const q = plS.find((x) => pubKey(String((x && x.n) || '')) === pubKey(String((p && p.n) || '')));
+        return q && nb(q) > nb(p) ? q : p;
+      }) : plS);
+      return Object.assign({}, r, { pl });
+    };
     const othersHTML = rooms.filter((r) => !(curCode && String(r.code || '').toUpperCase() === curCode) && !roomGone(r)).map((r) => {
       const inGame = r.phase === 'game';
       // Salle créée avec mon pseudo (la mention « (admin) » ne compte pas) : je dois pouvoir la reprendre,
@@ -937,7 +976,7 @@
       const isAdmin = /\(admin\)/i.test(String(LS.get('mt.name', '')));
       const back = (last && last.code === r.code) || hostedByMe;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
-        <span class="muted">· ${inGame ? plTxtGame(r) : plTxt(r.players || [], r.host, colsOf(r))}</span></span>
+        <span class="muted">· ${inGame ? plTxtGame(plSalle(r)) : plTxt(r.players || [], r.host, colsOf(r))}</span></span>
         ${inGame
           // Une partie en cours ne s'ouvre qu'à ses joueurs (ou à son hôte) : on ne rejoint pas la table
           // de quelqu'un d'autre par erreur, on la regarde (👁).
@@ -1980,6 +2019,20 @@
   // Le nom du deck se remplit tout seul avec le commandant, tant que l'auteur ne l'a pas écrit lui-même
   let deckNameTouched = false;
   const cleanName = (s) => String(s || '').replace(/^\s*\d+\s*[xX]?\s*/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*\[[^\]]*\]\s*$/, '').trim();
+  // Une carte mise dans la bulle « Commandant » ET dans la liste des cartes ne compte qu'une fois :
+  // on la retire de la liste (même nom, aux accents/casse/quantité près).
+  function retirerCmdsDesListes(ent) {
+    const cmd = ent.filter((e) => e.cmd);
+    if (!cmd.length) return ent;
+    const reste = new Map();
+    for (const c of cmd) { const k = norm(cleanName(c.name)); reste.set(k, (reste.get(k) || 0) + (c.n || 1)); }
+    for (const e of ent) {
+      if (e.cmd || e.comp) continue;
+      const k = norm(cleanName(e.name)); const q = reste.get(k) || 0;
+      if (q > 0) { const take = Math.min(e.n || 1, q); e.n = (e.n || 1) - take; reste.set(k, q - take); }
+    }
+    return ent.filter((e) => (e.n == null ? 1 : e.n) > 0);
+  }
   $('#deckName').addEventListener('input', () => { deckNameTouched = !!$('#deckName').value.trim(); });
   $('#deckText').addEventListener('input', () => { try { majImportBtn(); } catch (e) { /* ignore */ } });
   $('#deckCmd').addEventListener('input', () => { try { majImportBtn(); } catch (e) { /* ignore */ } });
@@ -1997,9 +2050,9 @@
       const cmdTxt = String(($('#deckCmd') || {}).value || '').split(/[\n;]/).map((x) => x.trim()).filter(Boolean).join('\n');
       const txt = String(($('#deckText') || {}).value || '');
       if (!cmdTxt && !txt.trim()) { b.textContent = 'Importer'; b.classList.add('primary'); b.classList.remove('interdit'); delete b.dataset.bloque; return; }
-      const ent = cmdTxt
+      const ent = retirerCmdsDesListes(cmdTxt
         ? MT.Deck.parseList('Commandant\n' + cmdTxt).concat(MT.Deck.parseList(txt).map((e) => Object.assign(e, { cmd: false })))
-        : MT.Deck.parseList(txt);
+        : MT.Deck.parseList(txt));
       let total = 0, cmd = 0;
       for (const e of ent) { if (e.comp) continue; total += (e.n || 1); if (e.cmd) cmd++; }
       if (!cmd) { // pas de commandant : deck classique, on ne bloque rien
@@ -2027,20 +2080,25 @@
       st.textContent = `Il faut 100 cartes : 99 + 1 commandant, ou 98 + 2 commandants (ta liste en compte ${$('#importBtn').dataset.bloque}).`;
       return;
     }
-    // Avec un commandant saisi à part, la liste collée ne compte que comme « les autres cartes »
-    const entries = cmdText
+    // Avec un commandant saisi à part, la liste collée ne compte que comme « les autres cartes ».
+    // Si une carte est aussi dans la liste, on l'en retire : elle n'existe qu'une fois, comme commandant.
+    const entries = retirerCmdsDesListes(cmdText
       ? MT.Deck.parseList('Commandant\n' + cmdText).concat(MT.Deck.parseList($('#deckText').value).map((e) => Object.assign(e, { cmd: false })))
-      : MT.Deck.parseList(text);
+      : MT.Deck.parseList(text));
     if (!entries.length) { st.textContent = 'Aucune carte trouvée dans la liste.'; st.className = 'status err'; return; }
     $('#importBtn').disabled = true;
     st.className = 'status warn';
     try {
       const res = await MT.Deck.resolve(entries, (m) => { st.textContent = m; });
       if (!res.cards.length) throw new Error('Aucune carte reconnue.');
-      // Commandant aussi présent dans la liste des 99 (export complet collé) : on ne le compte qu'une fois
-      if (cmdText) for (const c of res.cards.filter((x) => x.cmd)) {
-        const dup = res.cards.find((x) => !x.cmd && x.key === c.key);
-        if (dup) dup.n -= c.n;
+      // Commandant aussi présent dans la liste des 99 (export complet collé, ou nom différent
+      // selon la langue avant résolution) : on le retire de la liste et on ne le compte qu'une fois.
+      for (const c of res.cards.filter((x) => x.cmd)) {
+        let left = c.n;
+        for (const dup of res.cards.filter((x) => !x.cmd && !x.comp && x.key === c.key)) {
+          if (left <= 0) break;
+          const take = Math.min(dup.n, left); dup.n -= take; left -= take;
+        }
       }
       res.cards = res.cards.filter((x) => x.n > 0);
       // Le compagnon ne fait pas partie des 100 : il est rangé à part avec le deck
@@ -5037,16 +5095,28 @@
     pushArt(key, p.def ? '' : p.img, p.def ? '' : p.imgBack); // le choix vaut pour tout le site
     if (imgEl && p.img) imgEl.src = p.img;
     if (zoomFor.dataset.zimg != null && p.img) zoomFor.dataset.zimg = p.img;
+    if (zoomFor.dataset.img != null && p.img) zoomFor.dataset.img = p.img;
     toast(`Illustration ${i + 1} / ${all.length}${p.set ? ' · ' + p.set + ' ' + (p.year || '') : ''}`);
   }
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    if (zoomEl.hidden || !zoomFor || (e.target.closest && e.target.closest('input, textarea, select'))) return;
+    if (zoomEl.hidden || !zoomFor) return;
+    const champ = e.target.closest && e.target.closest('input, textarea, select');
+    // Un champ de saisie garde ses flèches… sauf s'il est resté le focus derrière la fenêtre
+    // « liste des cartes » ouverte depuis la Bibliothèque : les flèches doivent alors changer
+    // l'illustration de la carte survolée (et pas le curseur d'un champ caché).
+    const champDerriere = !!(modal && modal.type === 'deckView' && champ && !champ.closest('#modal'));
+    if (champ && !champDerriere) return;
     if (zoomFor.dataset.art != null) return;
     // Rien tant qu'une fenêtre est ouverte (les flèches changeaient l'illustration du commandant
     // d'un AUTRE deck que celui qu'on venait d'ouvrir). Au salon, la pastille de deck survolée
     // garde ses flèches : la clé vient de l'aperçu courant, jamais du précédent.
-    if (modal) return;
+    // Exception : la liste des cartes d'un deck ouverte depuis la Bibliothèque (deckView) — les
+    // flèches ← → doivent changer l'illustration de la carte survolée dans cette fenêtre.
+    if (modal) {
+      const dansDeckView = modal.type === 'deckView' && zoomFor && zoomFor.closest && zoomFor.closest('#modal');
+      if (!dansDeckView) return;
+    }
     e.preventDefault(); e.stopPropagation();
     cycleArt(e.key === 'ArrowRight' ? 1 : -1);
   }, true);
