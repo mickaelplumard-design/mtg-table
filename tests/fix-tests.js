@@ -14818,5 +14818,61 @@ t('Weathered Sentinels : attaque seulement les joueurs qui t’ont attaqué à l
   return true;
 });
 
+// Trouble in Pairs : « Whenever an opponent attacks you with two or more creatures, draws their second
+// card each turn, or casts their second spell each turn, you draw a card. » Le script Forge décrit
+// TROIS déclencheurs (AttackersDeclared / SpellCast / Drawn), mais le filtre « Creature.attackingYou »
+// était inconnu : le premier nœud était refusé, donc toute la ligne restait en « à faire à la main » et
+// la carte ne faisait rien. Les trois nœuds sont maintenant compris et la condition « elle t'attaque »
+// se lit sur le défenseur réellement visé.
+t('Trouble in Pairs : deux attaquantes adverses → je pioche une carte', () => {
+  const s = H.game3(db);
+  s.turn = { pid: 'B', n: 80, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+  H.add(s, 'A', k('Trouble in Pairs'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[b1].sick = false;
+  const b2 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[b2].sick = false;
+  s.players.A.zones.library = [H.add(s, 'A', k('Island'), 'library'), H.add(s, 'A', k('Island'), 'library')];
+  const hand0 = s.players.A.zones.hand.length;
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'B', { type: 'attack', id: b1, def: 'A' });
+  H.act(s, 'B', { type: 'attack', id: b2, def: 'A' });
+  H.act(s, 'B', { type: 'confirmAttack' });
+  H.resolve(s);
+  const gained = s.players.A.zones.hand.length - hand0;
+  if (gained !== 1) return 'A a pioché ' + gained + ' carte(s) au lieu de 1';
+  const cov = MT.Rules.coverage(db, k('Trouble in Pairs'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne encore à faire à la main : ' + JSON.stringify(gaps) : true;
+});
+
+// … une seule attaquante ne déclenche rien (« with two or more creatures »).
+t('Trouble in Pairs : une seule attaquante → aucune pioche', () => {
+  const s = H.game3(db);
+  s.turn = { pid: 'B', n: 81, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+  H.add(s, 'A', k('Trouble in Pairs'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[b1].sick = false;
+  s.players.A.zones.library = [H.add(s, 'A', k('Island'), 'library'), H.add(s, 'A', k('Island'), 'library')];
+  const hand0 = s.players.A.zones.hand.length;
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'B', { type: 'attack', id: b1, def: 'A' });
+  H.act(s, 'B', { type: 'confirmAttack' });
+  H.resolve(s);
+  return s.players.A.zones.hand.length === hand0 ? true : 'A a pioché alors qu’une seule créature attaquait';
+});
+
+// … et le DEUXIÈME sort de l'adversaire dans le tour (ActivatorThisTurnCast$ EQ2) déclenche, le premier non.
+t('Trouble in Pairs : le deuxième sort de l’adversaire → je pioche (pas le premier)', () => {
+  const s = H.game3(db);
+  s.turn = { pid: 'B', n: 82, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  H.add(s, 'A', k('Trouble in Pairs'), 'battlefield');
+  const d1 = H.add(s, 'B', k('Dark Ritual'), 'hand'), d2 = H.add(s, 'B', k('Dark Ritual'), 'hand');
+  s.players.A.zones.library = [H.add(s, 'A', k('Island'), 'library'), H.add(s, 'A', k('Island'), 'library')];
+  const hand0 = s.players.A.zones.hand.length;
+  H.act(s, 'B', { type: 'cast', id: d1, free: true }); H.resolve(s);
+  if (s.players.A.zones.hand.length !== hand0) return 'A a pioché sur le PREMIER sort de B';
+  H.act(s, 'B', { type: 'cast', id: d2, free: true }); H.resolve(s);
+  const gained = s.players.A.zones.hand.length - hand0;
+  return gained === 1 ? true : 'A a pioché ' + gained + ' carte(s) sur le deuxième sort de B (1 attendue)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
