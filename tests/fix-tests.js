@@ -14430,5 +14430,32 @@ t('Dire Fleet Daredevil : carte adverse exilée puis lançable, le sort est exil
   return true;
 });
 
+// Unbound Flourishing : « Whenever you cast a permanent spell with a mana cost that contains {X}, double the
+// value of X. » — le nœud Forge `ChangeX` porte `Value$ TriggeredSpellAbility>Count$xPaid/Twice`, refusé
+// (« param ChangeX.Value ») : tout le déclencheur tombait, X n'était jamais doublé. Le filtre Forge
+// `HasXManaCost$ True` n'était pas lu non plus (la capacité se déclenchait sur n'importe quel permanent).
+t('Unbound Flourishing : X d’un sort de permanent doublé, et pas de déclenchement sans {X}', () => {
+  const mk = (uf) => {
+    const s = H.game(db); H.yes = true;
+    s.phase = 'game'; s.turn = { pid: 'A', n: 92, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    if (uf) H.add(s, 'A', k('Unbound Flourishing'), 'battlefield');
+    for (let i = 0; i < 4; i++) { const f = H.add(s, 'A', k('Forest'), 'battlefield'); s.cards[f].sick = false; H.act(s, 'A', { type: 'tapMana', id: f }); }
+    return s;
+  };
+  const cnt = (s, id) => (s.cards[id].counters || {})['+1/+1'] || 0;
+  let s = mk(true); let hy = H.add(s, 'A', k('Mistcutter Hydra'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: hy, x: 2 }); H.resolve(s);
+  if (H.zone(s, hy) !== 'battlefield') return 'l’hydre n’est pas arrivée en jeu (' + H.zone(s, hy) + ')';
+  if (cnt(s, hy) !== 4) return 'marqueurs = ' + cnt(s, hy) + ' (4 attendus : X doublé de 2 à 4)';
+  s = mk(false); hy = H.add(s, 'A', k('Mistcutter Hydra'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: hy, x: 2 }); H.resolve(s);
+  if (cnt(s, hy) !== 2) return 'sans CARDNAME, marqueurs = ' + cnt(s, hy) + ' (2 attendus)';
+  s = mk(true); const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: bear });
+  const trig = s.stack.filter((z) => z.kind === 'ability');
+  if (trig.length) return 'la capacité s’est déclenchée sur un sort sans {X} : ' + JSON.stringify(trig.map((z) => z.key));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -1217,6 +1217,8 @@
         r = (p.ValidSource == null || (ctx.srcs || [o]).some((x) => x && fgValid(s, c, p.ValidSource, { card: x }))) && vc('ValidTarget', ctx.other ? { card: ctx.other } : { pid: ctx.pid }); break;
       case 'SpellCast':
         if (ctx.item && ctx.item.fgCopy) return false; // 707.10 : une copie n'est pas LANCÉE — pas de « quand vous lancez un sort » (Arcane Bombardment : la copie ne relance pas la capacité)
+        // « with a mana cost that contains {X} » (Unbound Flourishing) : le filtre porte sur le COÛT du sort lancé
+        if (p.HasXManaCost === 'True' && !(o && /\{X\}/.test(spellCost(s, o)))) return false;
         if (t.ev === 'F:SpellCastT' && !(ctx.tids || []).some((id) => s.cards[id] && fgValid(s, c, p.TargetsValid, { card: s.cards[id] }))) return false;
         // « if no mana was spent to cast it » (Boromir, Lavinia) : mana réellement prélevé au lancement ;
         // « … is greater than CARDNAME's power » (Liberator) : la borne peut être un SVar de la source (GTX)
@@ -4951,7 +4953,7 @@
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
     DamageResolve: [], Blight: ['Num'], AddOrRemoveCounter: ['CounterType', 'CounterNum'], MustBlock: ['DefinedAttacker', 'Duration', 'BlockAllDefined'], GainControlVariant: ['AllValid', 'ChangeController'],
     ManaReflected: ['ColorOrType', 'ReflectProperty', 'Valid'], RingTemptsYou: [],
-    DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: [], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [],
+    DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [],
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum'],
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana'],
@@ -7355,7 +7357,21 @@
             ['Pair (valeur de mana paire, 0 compris)', 'Impair']);
           return; }
         case 'DayTime': setDay(s, p.Value === 'Switch' ? (s.dayTime === 'Night' ? 'Day' : 'Night') : p.Value); break;
-        case 'ChangeX': { const o = s.stack.find((x) => x.sid === it.ctxSid); if (o && o.x) { o.x *= 2; L(s, ctrl, `§0 double X : X = ${o.x}.`, [me.key]); } break; } // Unbound Flourishing
+        case 'ChangeX': { // « double the value of X » (Unbound Flourishing) / « Value$ 5 »
+          const o = s.stack.find((x) => x.sid === it.ctxSid);
+          const v = String(p.Value == null ? '' : p.Value).trim();
+          // « TriggeredSpellAbility>Count$xPaid/Twice » : X payé du sort déclencheur, doublé (Forge écrit l'opération
+          // après la barre oblique : Twice, HalfUp, Plus1…).
+          const mv = v ? /^(?:[A-Za-z]+>\s*)?(?:Count\$xPaid|XPaid|X)(?:\s*\/\s*(Twice|HalfUp|HalfDown|Plus1|Minus1))?$/i.exec(v) : null;
+          let nv = null;
+          if (mv) {
+            const base = o ? Math.max(0, o.x || 0) : 0; const op = (mv[1] || '').toLowerCase();
+            nv = op === 'twice' ? base * 2 : op === 'halfup' ? Math.ceil(base / 2) : op === 'halfdown' ? Math.floor(base / 2)
+              : op === 'plus1' ? base + 1 : op === 'minus1' ? base - 1 : base;
+          } else if (/^\d+$/.test(v)) nv = +v;
+          if (o && nv != null) { const nm = St().cardName(s, o.cardId ? s.cards[o.cardId] : { key: o.key }); o.x = nv; L(s, ctrl, `§0 : X de « ${nm} » devient ${nv}.`, [me.key]); }
+          else if (o && o.x) { o.x *= 2; L(s, ctrl, `§0 double X : X = ${o.x}.`, [me.key]); }
+          break; }
         case 'Airbend': { let k = 0; // « airbend » : exilé, son propriétaire peut le lancer pour {2} tant qu'il reste exilé
           for (const c of cards('Targeted').filter(onBf)) { if (isType(s.db, c, 'Land')) continue; const own = c.owner; St().moveCard(s, ctrl, c.id, { zone: 'exile' }, true); k++;
             if (s.cards[c.id] && zoneOf(s, c.id) === 'exile') s.cards[c.id].mayPlay = { pid: own, n: s.turn ? s.turn.n : 0, cost: '{2}' };
