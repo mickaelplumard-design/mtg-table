@@ -17050,5 +17050,42 @@ t('Elturel Survivors : +X/+0 en attaque, X = terrains du joueur défendu ; rien 
   return true;
 });
 
+// 482. Conspicuous Snoop : « As long as the top card of your library is a Goblin card, CARDNAME has all
+//      activated abilities of that card. » (statique Forge GainsAbilitiesOf$ Goblin.TopLibrary+YouCtrl
+//      + TopCardOfLibraryIs$ Goblin, recopiée par fgGainActs depuis le dessus de la bibliothèque)
+t('Conspicuous Snoop : gagne les capacités activées de la carte Gobelin au sommet de la bibliothèque', () => {
+  const s = H.game(db);
+  const sn = H.add(s, 'A', k('Conspicuous Snoop'), 'battlefield');
+  // Goblin Sharpshooter au sommet de la bibliothèque de A : « {T}: … deals 1 damage to any target »
+  const sh = H.add(s, 'A', k('Goblin Sharpshooter'), 'library');
+  const libA = s.players.A.zones.library;
+  libA.splice(libA.indexOf(sh), 1); libA.unshift(sh);
+  // Le sommet de la bibliothèque de l'adversaire ne doit rien donner
+  const snB = H.add(s, 'B', k('Conspicuous Snoop'), 'battlefield');
+  MT.Rules.sba(s);
+  const acts = () => MT.Rules.info(s.db, s.cards[sn]).acts || [];
+  const dmg = acts().filter((x) => /deals 1 damage to any target/i.test(x.effect || ''));
+  if (dmg.length !== 1) return dmg.length + ' capacité(s) de blessure recopiée(s) (1 attendue)';
+  // L'adversaire n'a pas de Gobelin sur SA bibliothèque : aucune capacité recopiée
+  if ((MT.Rules.info(s.db, s.cards[snB]).acts || []).some((x) => /deals 1 damage to any target/i.test(x.effect || ''))) return 'capacité recopiée depuis la bibliothèque adverse';
+  // Activer la capacité recopiée depuis la Snoop
+  const idx = acts().indexOf(dmg[0]);
+  H.act(s, 'A', { type: 'activate', id: sn, idx });
+  const it = (s.stack || []).find((x) => x.srcId === sn);
+  if (!it) return 'la capacité recopiée n’est pas allée sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 19) return 'l’adversaire est à ' + s.players.B.life + ' PV (19 attendus)';
+  if (!s.cards[sn].tapped) return 'Conspicuous Snoop n’a pas payé le coût {T}';
+  // Un Elfe (non-Gobelin) au sommet : la capacité de la Sharpshooter doit disparaître
+  const el = H.add(s, 'A', k('Llanowar Elves'), 'library');
+  const lib = s.players.A.zones.library;
+  lib.splice(lib.indexOf(el), 1); lib.unshift(el);
+  MT.Rules.sba(s);
+  if (acts().some((x) => /deals 1 damage to any target/i.test(x.effect || ''))) return 'la capacité reste alors que le sommet n’est plus un Gobelin';
+  if (acts().some((x) => x.gainKey)) return 'capacités recopiées alors que le sommet n’est pas un Gobelin';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

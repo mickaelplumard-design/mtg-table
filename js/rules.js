@@ -939,14 +939,15 @@
       // creature » (Marvin, Murderous Mimic) et « Foods you control have all activated abilities of all creature
       // cards exiled with CARDNAME » (Hazel's Brewmaster) : la statique est reconnue, les capacités sont
       // recopiées par fgGainActs.
-      const gainAb = (p) => p.Mode === 'Continuous' && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsValidAbilities', 'Description', 'EffectZone'])
+      const gainAb = (p) => p.Mode === 'Continuous' && only(p, ['Mode', 'Affected', 'AffectedDefined', 'GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsValidAbilities', 'TopCardOfLibraryIs', 'Description', 'EffectZone'])
         && (p.EffectZone == null || p.EffectZone === 'Battlefield')
         && ((p.GainsAbilitiesOf === 'Creature.YouCtrl+!sharesNameWith Self' && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
           || (p.GainsAbilitiesOf === 'Creature.ExiledWithSource' && p.GainsAbilitiesOfZones === 'Exile' && /^[A-Z][A-Za-z]+\.YouCtrl$/.test(String(p.Affected || '').trim()))
+          || (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs && /^[A-Z][A-Za-z]+\.TopLibrary\+YouCtrl$/.test(String(p.GainsAbilitiesOf || '').trim()) && /^(Card\.)?Self$/.test(String(p.Affected || '').trim()))
           || (p.GainsAbilitiesOf === 'Planeswalker.Other' && p.GainsValidAbilities === 'Activated.Loyalty' && /^(Card\.)?Self$/.test(String(p.AffectedDefined || p.Affected || '').trim())));
       if (mine.length && mine.every(gainAb)) {
         out.lines.push(l);
-        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : null, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
+        for (const p of mine) out.statics.push({ scope: 'fgGainActs', fg: p, sc, gainActs: true, gainFrom: p.GainsAbilitiesOf === 'Creature.ExiledWithSource' ? 'exile' : p.GainsAbilitiesOf === 'Planeswalker.Other' ? 'planeswalker' : (p.GainsAbilitiesOfZones === 'Library' && p.TopCardOfLibraryIs) ? 'toplib' : null, gainAffected: p.Affected, p: 0, t: 0, kw: [] });
         continue;
       }
       // « AddType$ Creature | AddKeyword$ Flying | AddStaticAbility$ <SVar> » (vaisseaux Station, Uthros Research Craft) :
@@ -1536,6 +1537,16 @@
       if (!sts.length) continue;
       const nm = info(s.db, c).name;
       for (const st of sts) {
+        if (st.gainFrom === 'toplib') {
+          // « As long as the top card of your library is a Goblin card, CARDNAME has all activated abilities of
+          // that card » (Conspicuous Snoop) : la carte du dessus de la bibliothèque du contrôleur prête ses
+          // capacités activées tant qu'elle correspond au filtre TopCardOfLibraryIs.
+          const pl = s.players[c.ctrl]; const tid = pl && pl.zones.library && pl.zones.library[0];
+          const o = tid && s.cards[tid];
+          if (!o || (st.fg && st.fg.TopCardOfLibraryIs && !fgValid(s, c, st.fg.TopCardOfLibraryIs, { card: o }))) continue;
+          (info(s.db, o).acts || []).forEach((x, j) => { if (x && !x.gainKey) add(c, o, j, x); });
+          continue;
+        }
         if (st.gainFrom === 'planeswalker') {
           // « Nicol Bolas, Dragon-God has all loyalty abilities of all other planeswalkers on the battlefield » :
           // seules les capacités de loyauté (activées avec un coût de loyauté), de tous les autres planeswalkers.
