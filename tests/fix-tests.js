@@ -15511,5 +15511,38 @@ t('Aerial Extortionist : la carte exilée est jouable par son propriétaire, et 
   return true;
 });
 
+// 833. Liliana, Death's Majesty : le −3 ramène une créature du cimetière « black Zombie in addition to its
+// other colors and types » — le nœud Forge `ChangeZone | StaticEffect$ Animate` était refusé (paramètre
+// ChangeZone.StaticEffect inconnu), et même accepté il n'appliquait que AddType, jamais AddColor.
+t('Liliana, Death’s Majesty : le −3 rend la créature noire et Zombie en plus, jusqu’à ce qu’elle quitte le champ', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const lil = H.add(s, 'A', k("Liliana, Death's Majesty"), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  s.cards[lil].counters.loyauté = 5;
+  MT.Rules.sba(s);
+  const idx = MT.Rules.info(db, s.cards[lil]).acts.findIndex((a) => a.loyalty === -3);
+  if (idx < 0) return 'capacité −3 introuvable';
+  MT.Rules.action(s, 'A', { type: 'activate', id: lil, idx });
+  const top = s.stack[s.stack.length - 1];
+  if (!top) return 'la capacité −3 n’est pas allée sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: bear }] });
+  H.resolve(s, 30);
+  if (H.zone(s, bear) !== 'battlefield') return 'la créature n’est pas revenue (zone = ' + H.zone(s, bear) + ')';
+  MT.Rules.sba(s); // la passe d'état ne doit pas effacer les caractéristiques gagnées
+  const c = s.cards[bear];
+  const ty = MT.Rules.info(s.db, c).type || '';
+  if (!/\bZombie\b/.test(ty)) return 'type Zombie absent (' + ty + ')';
+  if (!/\bBear\b/.test(ty)) return 'les types d’origine ont été perdus (' + ty + ')';
+  const cols = MT.Rules.permColors(s, c).sort().join('');
+  if (cols !== 'BG') return 'couleurs attendues BG, obtenu ' + cols;
+  if (s.cards[lil].counters['loyauté'] !== 2) return 'loyauté de Liliana = ' + s.cards[lil].counters['loyauté'] + ' (2 attendu)';
+  // en quittant le champ, la créature redevient ce qu'elle était
+  MT.Rules.dealDamage(s, s.cards[lil], 'A', c, 5, false); MT.Rules.sba(s);
+  if (H.zone(s, bear) !== 'graveyard') return 'la créature n’est pas morte';
+  const cols2 = MT.Rules.permColors(s, s.cards[bear]).sort().join('');
+  if (cols2 !== 'G') return 'couleurs au cimetière attendues G, obtenu ' + cols2;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

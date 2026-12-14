@@ -2591,15 +2591,17 @@
   // Unités de mana que produit une source en s'engageant ({T}: Add …), ou null.
   // Couleurs d'un permanent (d'après son coût de mana, ou la couleur indiquée pour les jetons)
   function permColors(s, o) {
+    const extra = o.colAdd ? [...String(o.colAdd)] : []; // « is a black Zombie in addition to its other colors » (Liliana)
+    const fin = (a) => [...new Set([...a].concat(extra))];
     if (o.faceDown) return []; // une carte face cachée n'a pas de coût de mana : elle est incolore
-    if (o.anim && o.anim.cols) return o.anim.cols.split(''); // 613.1d : couleur fixée par une animation (Oko : « becomes a green Elk »)
-    if (o.tyMod && o.tyMod.col != null) return o.tyMod.col.split(''); // 613.1d : couleur fixée par un effet
-    const d = s.db[o.key] || {}; const out = new Set(); if (/^Devoid\b/m.test(d.text || "")) return []; // 702.114 : incolore
+    if (o.anim && o.anim.cols) return fin(o.anim.cols.split('')); // 613.1d : couleur fixée par une animation (Oko : « becomes a green Elk »)
+    if (o.tyMod && o.tyMod.col != null) return fin(o.tyMod.col.split('')); // 613.1d : couleur fixée par un effet
+    const d = s.db[o.key] || {}; const out = new Set(); if (/^Devoid\b/m.test(d.text || "")) return fin([]); // 702.114 : incolore
     const cost = (o.back && d.faces && d.faces[1] ? d.faces[1].cost : d.cost) || '';
     for (const m of String(cost).matchAll(/\{([^}]+)\}/g)) for (const ch of m[1]) if ('WUBRG'.includes(ch)) out.add(ch);
     if (d.colors && typeof d.colors === 'string') for (const ch of d.colors.toUpperCase()) if ('WUBRG'.includes(ch)) out.add(ch);
     if (Array.isArray(d.colors)) for (const ch of d.colors) if ('WUBRG'.includes(ch)) out.add(ch);
-    return [...out];
+    return fin([...out]);
   }
   // Mana d'une source + mana en plus des permanents « Whenever you tap a Swamp for mana, add an additional {B} » (rmods tapBonus)
   function manaUnits(s, c) {
@@ -5049,7 +5051,7 @@
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen', 'RememberLKI'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
-    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'Imprint'],
+    ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'StaticEffect', 'Imprint'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory'],
     Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted'],
@@ -6639,13 +6641,16 @@
               if (to === 'battlefield' && p.WithCountersType) addCtr(s, c, FG_CTR[p.WithCountersType] || String(p.WithCountersType).toLowerCase(), p.WithCountersAmount ? amt('WithCountersAmount') : 1);
               if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(c.id);
               if (p.ForgetChanged === 'True') me.fgMem = (me.fgMem || []).filter((x) => x !== c.id);
-              // « StaticEffect$ Animate » (Portal to Phyrexia) : la carte revient avec un type supplémentaire
-              // (SVar:Animate → Mode$ Continuous | AddType$ Phyrexian)
+              // « StaticEffect$ Animate » (Portal to Phyrexia, Liliana −3) : la carte revient avec un type et/ou
+              // une couleur supplémentaire (SVar:Animate → Mode$ Continuous | AddType$ Zombie | AddColor$ Black)
               if (p.StaticEffect && sc && sc.svar && sc.svar[p.StaticEffect]) {
                 const se = fgParams(sc.svar[p.StaticEffect]);
                 const ad = String(se.AddType || '').split(',').map((x) => x.trim()).filter(Boolean);
-                if (ad.length) { c.tyMod = Object.assign({}, c.tyMod, { add: [String((c.tyMod || {}).add || ''), ...ad].filter(Boolean).join(',') });
-                  L(s, ctrl, `§0 est aussi de type ${ad.join(' ')}.`, [c.key]); }
+                if (ad.length) { const et = c.etbTypes || []; for (const x of ad) if (!et.some((y) => String(y).toLowerCase() === x.toLowerCase())) et.push(x);
+                  c.etbTypes = et; L(s, ctrl, `§0 est aussi de type ${ad.join(' ')}.`, [c.key]); }
+                const ac = String(se.AddColor || '').split(/ & |,/).map((x) => { const t = x.trim(); return /^all$/i.test(t) ? 'WUBRG' : (FG_COLOR[t] || ''); }).filter(Boolean).join('');
+                const ca = String(c.colAdd || ''); const merged = [...new Set((ca + ac).split(''))].join('');
+                if (ac && merged !== ca) { c.colAdd = merged; L(s, ctrl, `§0 est aussi de couleur ${ac.split('').map((x) => ({ W: 'blanche', U: 'bleue', B: 'noire', R: 'rouge', G: 'verte' }[x] || x)).join(', ')}.`, [c.key]); }
               }
               // « … to the battlefield attached to enchanted creature » (Mantle of the Ancients)
               if (/^Valid /i.test(String(p.AttachedTo || '')) && to === 'battlefield') { const host = me.attachedTo && s.cards[me.attachedTo]; if (host) { c.attachedTo = host.id; fire(s, 'F:Attached', { card: c, other: host }); } }
@@ -12374,7 +12379,7 @@
     if (s.phase === 'game' && /^Exploit\b/m.test(info(s.db, c).text || '')) { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'You may sacrifice a creature.', exploit: true, targets: [] }); L(s, c.ctrl, '⚡ Capacité déclenchée de §0 : « Exploiter »', [c.key], 'trigger'); }
     const etbTap = s.phase === 'game' && fgRepls(s, 'etbTap').some(([o, p]) => o !== c && fgValid(s, o, p.ValidCard, { card: c }));
     c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.attachedTo = c.attachedTo && from === 'stack' ? c.attachedTo : null;
-    c.sick = true; c.copyOf = c.meldPend || null; c.meldK = !!c.meldPend; c.meldPend = null; c.setT = null; c.setP = null; c.anim = null; c.tyMod = null; c.etbTypes = null; c.skipUntap = 0; const h0 = c.half; c.half = null; { const dd = s.db[c.key] || {}; c.doors = /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1 ? (from === 'stack' && h0 != null ? [h0 === 0, h0 === 1] : [false, false]) : null; } // Room : la porte lancée est déverrouillée c.nonLeg = false; c.unearthed = false; c.leaveExile = false; if (from !== 'stack') c.escaped = false; if (!c.token) c.permKw = null;
+    c.sick = true; c.copyOf = c.meldPend || null; c.meldK = !!c.meldPend; c.meldPend = null; c.setT = null; c.setP = null; c.anim = null; c.tyMod = null; c.etbTypes = null; c.colAdd = null; c.skipUntap = 0; const h0 = c.half; c.half = null; { const dd = s.db[c.key] || {}; c.doors = /\bRoom\b/.test(dd.type || '') && (dd.faces || []).length > 1 ? (from === 'stack' && h0 != null ? [h0 === 0, h0 === 1] : [false, false]) : null; } // Room : la porte lancée est déverrouillée c.nonLeg = false; c.unearthed = false; c.leaveExile = false; if (from !== 'stack') c.escaped = false; if (!c.token) c.permKw = null;
     // Lancée par suspension : la créature a la célérité (702.62a)
     if (c.suspHaste) { c.suspHaste = false; if (from === 'stack') c.permKw = Object.assign({}, c.permKw, { haste: true }); }
     const i = info(s.db, c);
