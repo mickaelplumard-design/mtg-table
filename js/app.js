@@ -3431,7 +3431,7 @@
     }
     const cost = String(d.cost || '');
     if (/\{X\}/.test(cost) && opts.x == null && !/\bLand\b/.test(d.type || '')) { const x = askNum('Valeur de X ?', 1); if (x == null) return; opts.x = x; }
-    const chk = R().castCheck(shim(), PID, id, opts);
+    let chk = R().castCheck(shim(), PID, id, opts);
     // Coût alternatif en points de vie (« If you control a Swamp, you may pay 4 life rather than pay this
     // spell's mana cost » — Dégommage) : sans ce choix, le sort était refusé faute de mana, ou payé en engageant.
     // Coût alternatif moins cher que le coût imprimé (points de vie — Dégommage — ou « pay {0} rather than
@@ -3478,6 +3478,19 @@
         return;
       }
       if (advOk && !creOk) opts.half = 1;
+    }
+    // Sort à modes (Tiered, « Choisissez un mode », Spree…) : choisir le mode AVANT de payer,
+    // comme le kicker ou l'aventure (demandé pour Magie curative glissée sur le plateau).
+    if (opts.modeSel == null && chk.ok && R().castModeChoices) {
+      let mc = null;
+      try { mc = R().castModeChoices(shim(), PID, id, opts); } catch (e) { mc = null; }
+      const okC = mc && mc.choices ? mc.choices.filter((x) => x.ok) : [];
+      if (okC.length > 1) {
+        const lab = (x) => { const suf = x.cost ? ' (' + x.cost + ')' : ''; let s2 = x.label || ''; if (suf && s2.endsWith(suf) && s2.slice(0, -suf.length).includes(x.cost)) s2 = s2.slice(0, -suf.length); return s2; };
+        setTimeout(() => showMenu(ptr.x, ptr.y, [{ title: cname(c.key) }, ...okC.map((x) => ({ label: lab(x), html: manaTxt(lab(x)), fn: () => tryCast(id, Object.assign({}, opts, { modeSel: x.idx })) }))]), 0);
+        return;
+      }
+      if (okC.length === 1) { opts.modeSel = okC[0].idx; chk = R().castCheck(shim(), PID, id, opts); }
     }
     // Kicker : si on peut aussi payer le coût de kicker, on demande
     const k0 = opts.kick == null && (R().info(DB, c).text || '').match(/^(Multikicker|Kicker|Offspring) ((?:\{[^}]+\})+)\s*(?:\(|$)/m);
@@ -6369,6 +6382,10 @@
       const srcs = (R().paySources && R().paySources(shim(), PID)) || [];
       if (!c || !d || !srcs.length) { closeModal(); return; }
       if (!modal.sel) modal.sel = new Set(); // rien de coché au départ : on choisit soi-même
+      const mo = modal.opts || {};
+      const msP = mo.modeSel && R().modeSpec ? R().modeSpec(d.text || '') : null;
+      const extraP = msP && R().modeCost ? R().modeCost(msP, Array.isArray(mo.modeSel) ? mo.modeSel : String(mo.modeSel).split(',').map(Number)) : '';
+      const costTxt = String(d.cost || '') + extraP;
       const chip = (x) => {
         const on = modal.sel.has(x.id); const cc = V.cards[x.id]; const nm = (DB[x.key] || {}).nameFr || (DB[x.key] || {}).name || '?';
         return `<button class="paysrc ${on ? 'on' : ''}" data-pay="${x.id}" title="${esc(nm)}">
@@ -6376,9 +6393,9 @@
           <span class="pnm">${esc(nm)}</span>
           <span class="psym">${manaTxt(x.syms.map((y) => y.split('').map((ch) => '{' + ch + '}').join('')).join(''))}</span></button>`;
       };
-      const miss = missingFor(modal.sel, srcs, d.cost);
+      const miss = missingFor(modal.sel, srcs, costTxt);
       const allOn = srcs.length > 0 && modal.sel.size === srcs.length;
-      box.innerHTML = `<div class="mh"><h3>💧 Payer : ${esc(cname(c.key))} <span class="muted">${manaTxt(d.cost || '')}</span></h3><button data-close class="primary">Annuler</button></div>
+      box.innerHTML = `<div class="mh"><h3>💧 Payer : ${esc(cname(c.key))} <span class="muted">${manaTxt(costTxt || '')}</span></h3><button data-close class="primary">Annuler</button></div>
         ${tgreCard(c.key)}
         <div class="mb paymb"><p class="muted paynote" style="margin-top:0">Choisis les sources à engager. Le coût final (réductions comprises) est calculé par le jeu : tout ce qui est coché peut être utilisé, rien d’autre ne le sera. Décoche un terrain pour le garder dégagé.</p>
         <div class="paygrid">${srcs.map(chip).join('')}</div>
