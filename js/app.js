@@ -920,6 +920,8 @@
       const where = paused ? `Tour ${st && st.turn ? st.turn.n : (g.turn || 1)}` : 'Salon';
       // Suis-je joueur de cette partie ? (l'hôte qui reprend sa partie joue, il n'est pas spectateur)
       const meKey = pubKey(LS.get('mt.name', ''));
+      const estAdmin = /\(admin\)/i.test(String(LS.get('mt.name', '')));
+      const estHote = g.hote === true || (!!host && !!meKey && pubKey(host) === meKey);
       const cannotPlay = paused && !!meKey && !names.some((n) => {
         const t = String(n); return pubKey(t) === meKey || pubKey(t.replace(/\s*\([^)]*\)\s*$/, '')) === meKey;
       });
@@ -952,7 +954,7 @@
       return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="muted">${where}</span>
         <span class="muted">· ${who}</span></span>
         <button class="small primary" data-rresume="${esc(g.code)}"${cannotPlay ? ' data-rspec="1"' : ''} title="${cannotPlay ? 'Regarder la partie sans jouer' : (paused ? 'Reprendre cette partie' : 'Rejoindre cette partie')}">${cannotPlay ? 'Spectateur' : (paused ? 'Reprendre' : 'Rejoindre')}</button>
-        <button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button></li>`;
+        ${(estHote || estAdmin) ? `<button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button>` : ''}</li>`;
     }).join('');
     // 2) Salles ouvertes par d'autres
     const mineCodes = new Set(saves.map((g) => g.code));
@@ -1072,7 +1074,7 @@
     renderRooms(lastRooms);
   }
   const roomsListEl = $('#roomsList');
-  if (roomsListEl) roomsListEl.onclick = (e) => {
+  if (roomsListEl) roomsListEl.onclick = async (e) => {
     const j = e.target.closest('[data-rjoin]'), sp = e.target.closest('[data-rspec]');
     const rs = e.target.closest('[data-rresume]'), del = e.target.closest('[data-rdel]');
     const dr = e.target.closest('[data-rdelroom]');
@@ -1084,7 +1086,8 @@
         armes.delete(code);
         // Effacement réel : la sauvegarde part du serveur, sinon n'importe quel appareil pouvait
         // relancer la partie en la reprenant (forgetSave annonce aussi la fermeture à tout le monde).
-        MT.Net.forgetSave(code);
+        const ok = await MT.Net.forgetSave(code);
+        if (!ok) { toast('Seul l’hôte (ou un admin) peut supprimer cette salle.'); refreshRooms(); return; }
         const r0 = (lastRooms || []).find((x) => String(x.code || '').toUpperCase() === String(code).toUpperCase());
         const gone = LS.get('mt.gone', {});
         gone[code] = { at: Date.now(), sig: r0 ? roomSig(r0) : '' }; LS.set('mt.gone', gone);
@@ -1114,7 +1117,8 @@
       const code = del.dataset.rdel;
       if (del.dataset.arm && Date.now() - Number(del.dataset.arm) < 5000) {
         armes.delete(code);
-        MT.Net.forgetSave(code);
+        const ok = await MT.Net.forgetSave(code);
+        if (!ok) { toast('Seul l’hôte de cette partie peut la supprimer.'); refreshRooms(); return; }
         const gone = LS.get('mt.gone', {}); gone[code] = { at: Date.now(), sig: '' }; LS.set('mt.gone', gone); refreshRooms();
       } else {
         armer(del, code);
