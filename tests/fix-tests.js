@@ -15544,5 +15544,48 @@ t('Liliana, Death’s Majesty : le −3 rend la créature noire et Zombie en plu
   return true;
 });
 
+// 834. Fire Nation Palace : la créature visée gagne firebending 4 jusqu'à la fin du tour — à l'attaque,
+// elle ajoute {R}{R}{R}{R} (mot-clé accordé par le nœud Forge Pump KW$ Firebending:4).
+t('Fire Nation Palace : la créature visée gagne firebending 4 et ajoute {R}{R}{R}{R} à l’attaque', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const pal = H.add(s, 'A', k('Fire Nation Palace'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const m1 = H.add(s, 'A', k('Mountain'), 'battlefield'); const m2 = H.add(s, 'A', k('Mountain'), 'battlefield');
+  H.act(s, 'A', { type: 'tapMana', id: m1 }); H.act(s, 'A', { type: 'tapMana', id: m2 });
+  const acts = MT.Rules.info(db, s.cards[pal]).acts;
+  const idx = acts.findIndex((a) => /firebending/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité firebending introuvable : ' + JSON.stringify(acts.map((a) => a.effect));
+  MT.Rules.action(s, 'A', { type: 'activate', id: pal, idx });
+  const top = s.stack[s.stack.length - 1];
+  if (!top) return 'la capacité n’est pas allée sur la pile';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: top.sid, targets: [{ id: bear }] });
+  H.resolve(s, 30);
+  const k1 = MT.Rules.kwOf(s, s.cards[bear]);
+  if (!k1['firebend:4']) return 'firebending 4 absent : ' + JSON.stringify(Object.keys(k1));
+  // attaque : le déclencheur ajoute 4 manas rouges, gardés jusqu'à la fin du combat
+  s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  H.resolve(s, 30);
+  const r = (s.players.A.pool || {}).R || 0;
+  if (r !== 4) return 'manas rouges ajoutés = ' + r + ' (4 attendus)';
+  if (s.players.A.fbKeep !== 4) return 'fbKeep = ' + s.players.A.fbKeep + ' (4 attendu)';
+  return true;
+});
+
+// 835. Iroh, Dragon of the West : au début du combat, chaque créature avec un marqueur gagne firebending 2
+t('Iroh, Dragon of the West : au début du combat, la créature avec un marqueur gagne firebending 2', () => {
+  const s = H.game(db); s.turn = { pid: 'A', n: 6, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Iroh, Dragon of the West'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[bear].counters = { '+1/+1': 1 };
+  MT.Rules._forceStep(s, 'bcombat');
+  H.resolve(s, 30);
+  const kw = MT.Rules.kwOf(s, s.cards[bear]);
+  if (!kw['firebend:2']) return 'firebending 2 absent : ' + JSON.stringify(Object.keys(kw));
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

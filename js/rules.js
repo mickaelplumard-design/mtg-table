@@ -797,6 +797,7 @@
     if ((m = k.match(/^Protection(?::| from )(White|Blue|Black|Red|Green)$/i))) return 'pro:' + FG_COL[m[1].toLowerCase()];
     if ((m = k.match(/^Landwalk:(Plains|Island|Swamp|Mountain|Forest|Desert)$/i))) return 'walk:' + m[1].toLowerCase();
     if ((m = k.match(/^Absorb:(\d+)$/i))) return 'absorb:' + m[1]; // Lymph Sliver
+    if ((m = k.match(/^Firebending:(\d+)$/i))) return 'firebend:' + m[1]; // 702.188 : mot-clé accordé (Pump KW$)
     if ((m = k.match(/^Protection:([A-Z][a-z]+)(?::[a-z ]+)?$/)) && proType(m[1])) return 'pro:' + proType(m[1]); // Protection:Assassin, Protection:Instant:instants
     return null; }
   // Mot-clé déclencheur accordé (« have afflict 3 », « have poisonous 1 ») : ligne de mot-clé relue par kwRules / parseTriggers
@@ -4908,6 +4909,9 @@
     if (k.enlist) { const cand = bfCards(s).filter((o) => o.ctrl === c.ctrl && o.id !== c.id && isCreature(s.db, o) && !o.tapped && !cb.attackers[o.id] && !(o.sick && !kwOf(s, o).haste)); // 702.154 : choix fait en déclarant les attaquants
       if (cand.length) addPick(s, c.ctrl, `Enrôler (${St().cardName(s, c)}) : engager une créature qui n'attaque pas pour ajouter sa force ?`, cand.map((o) => o.id).concat('none'), { op: 'enlist', id: c.id }, c.key, 0, cand.map((o) => St().cardName(s, o)).concat('Non')); }
     if (k.myriad && living(s).some((q) => q !== c.ctrl && q !== def)) { pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'Myriade : pour chaque autre adversaire, tu peux créer un jeton copie qui l’attaque.', cond: 'myriade', op: 'myriad', def, needT: false, nT: 0 }); L(s, c.ctrl, `⚡ Capacité déclenchée de §0 (myriade).`, [c.key], 'trigger'); } // 702.116
+    // Firebending accordée (Pump/PumpAll KW$ Firebending:N) : capacité déclenchée de la créature à l'attaque
+    { let fb = 0; for (const key of Object.keys(k)) { const m = /^firebend:(\d+)$/.exec(key); if (m && k[key]) fb += +m[1]; }
+      if (fb) trig(`Firebend ${fb}.`, 'firebending'); }
   }
   function cantExile(s, c) { return !!fgStat(s, 'CantExile', { card: c }); }
   function umbra(s, c, actor) { const a = bfCards(s).find((o) => o.attachedTo === c.id && (kwOf(s, o)['umbra armor'] || kwOf(s, o)['totem armor']));
