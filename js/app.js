@@ -5083,11 +5083,11 @@
   const zoomBar = document.createElement('div'); zoomBar.id = 'zoomBar'; zoomBar.hidden = true;
   // Bouton « Correction manuel » sous la carte agrandie : c'est le seul accès au menu de la carte au doigt
   // (l'appui long ouvre l'agrandissement, il n'ouvre pas le menu).
-  zoomBar.innerHTML = '<button class="small primary" data-zm="1">Correction manuel</button>';
+  zoomBar.innerHTML = '<button class="small primary" data-zm="1">✋ Correction manuel</button>';
   document.body.appendChild(zoomBar);
   let zoomAsk = null; // élément dont l'appui long demande la vignette (mode tactile)
   let cmdT = null; // attente d'un éventuel double clic avant d'ouvrir la zone de commandement
-  let lpT = null, lpAt = 0, lpCard = null, lpX = 0, lpY = 0, pinch = null, zoomPinch = 1, zoomFit = 1, zoomWH = null;
+  let lpT = null, lpAt = 0, lpOpenAt = 0, lpCard = null, lpX = 0, lpY = 0, pinch = null, zoomPinch = 1, zoomFit = 1, zoomWH = null;
   // Centrée dans la partie visible de l'écran (visualViewport : la page peut être zoomée aux doigts) et réduite pour y tenir.
   function placeTouchZoom(w, h) {
     // Les illustrations de l'aperçu ne doivent jamais partir en glisser natif iOS (vignette flottante)
@@ -5103,18 +5103,29 @@
     const vx = vv0 && isFinite(vv0.offsetLeft) ? vv0.offsetLeft : 0;
     const vy = vv0 && isFinite(vv0.offsetTop) ? vv0.offsetTop : 0;
     const s = Math.max(0.1, Math.min(2, vw / Math.max(1, innerWidth))); // part de la page visible (< 1 quand on a zoomé aux doigts)
-    // Boutons : en bas de la partie visible, même taille à l'écran que sans zoom
-    zoomBar.style.left = vx + vw / 2 + 'px'; zoomBar.style.top = vy + vh - 30 * s + 'px'; zoomBar.style.bottom = 'auto';
+    // Le bouton se pose juste sous l'illustration (et non collé au bas de l'écran), même taille à
+    // l'écran que sans zoom. On réserve sa hauteur + un petit écart pour que la carte reste lisible.
+    const barElH = zoomBar.hidden ? 0 : (zoomBar.offsetHeight || 34);
+    const barGap = 8;
+    const barReserve = zoomBar.hidden ? 0 : (barElH + barGap + 14) * s;
+    const barLeft = vx + vw / 2;
+    zoomBar.style.left = barLeft + 'px'; zoomBar.style.top = vy + vh - 30 * s + 'px'; zoomBar.style.bottom = 'auto';
     zoomBar.style.transform = `translate(-50%, -100%) scale(${s})`; zoomBar.style.transformOrigin = '50% 100%';
     if (w) zoomWH = [w, h]; if (!zoomWH) return; [w, h] = zoomWH;
-    const barH = zoomBar.hidden ? 0 : 70 * s;
-    zoomFit = Math.min(1, (vw - 16 * s) / Math.max(1, Math.min(w, 1400)), (vh - barH - 16 * s) / Math.max(1, Math.min(h, 2400)));
+    zoomFit = Math.min(1, (vw - 16 * s) / Math.max(1, Math.min(w, 1400)), (vh - barReserve - 16 * s) / Math.max(1, Math.min(h, 2400)));
     // Une vignette au doigt ne descend jamais sous un demi-écran de carte : une mesure aberrante
     // (contenu très haut la première fois) la réduisait sinon à quelques dizaines de pixels.
     zoomFit = Math.max(0.5, zoomFit);
     zoomEl.style.left = vx + (vw - w) / 2 + 'px';
-    zoomEl.style.top = vy + (vh - barH - h) / 2 + 'px';
+    zoomEl.style.top = vy + (vh - barReserve - h) / 2 + 'px';
     zoomEl.style.scale = zoomFit * zoomPinch;
+    if (!zoomBar.hidden) {
+      // style.top est le bas du bouton (translate -100%) : on le cale sous le bas visible de la carte.
+      const centerY = vy + (vh - barReserve) / 2;
+      const cardBottom = centerY + (h * zoomFit * zoomPinch) / 2;
+      const barBottom = Math.min(vy + vh - 4 * s, cardBottom + (barGap + barElH) * s);
+      zoomBar.style.top = barBottom + 'px';
+    }
   }
   // Un rendu du plateau peut remplacer la carte sous le doigt pendant les 450 ms de l'appui long
   // (plein écran, rotation, état reçu) : on retrouve la carte actuelle par son id au lieu de laisser
@@ -5141,11 +5152,11 @@
     if (!card || !card.isConnected) return;
     // Les deux minuteries (pointerdown et touchstart) déclenchent le même appui long à 2 ms d'écart :
     // ne pas reconstruire l'aperçu une deuxième fois.
-    if (lpCard === card && Date.now() - lpAt < 700) return;
+    if (lpCard === card && Date.now() - lpOpenAt < 300) return;
     // Un lancer au doigt vient d'avoir lieu (iOS simule alors un appui long juste après) : on n'assombrit
     // même pas l'écran, sinon on voyait un voile noir d'une seconde pour rien.
     if (Date.now() - dernierActeTactile < 900) return;
-    lpAt = Date.now(); lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1; zoomWH = null;
+    lpAt = Date.now(); lpOpenAt = lpAt; lpCard = card; lpX = x; lpY = y; zoomFor = null; zoomPinch = 1; zoomWH = null;
     zoomArmed = false; // désarmé : le relâchement du doigt qui ouvre ne referme pas
     // Le bouton « Correction manuel » s'affiche pour toute carte de la partie : c'est le seul accès au
     // menu de la carte au doigt (l'appui long ouvre l'agrandissement, il n'ouvre pas le menu).
@@ -5313,7 +5324,7 @@
     el.addEventListener('touchmove', (e) => {
       if (!pinch || e.touches.length !== 2) return; e.preventDefault();
       const [a, b] = e.touches; zoomPinch = Math.max(0.6, Math.min(3, pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d));
-      pinch.used = true; zoomEl.style.scale = zoomFit * zoomPinch;
+      pinch.used = true; placeTouchZoom();
     }, { passive: false });
     el.addEventListener('touchend', (e) => {
       if (!zoomEl.classList.contains('touch') && el === zoomEl) return;
