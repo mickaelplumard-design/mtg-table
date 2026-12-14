@@ -15243,5 +15243,29 @@ t('Rakdos, Lord of Riots : un sort de créature se lance avec un seul terrain ap
   return true;
 });
 
+// 820. Farmer Cotton : « create X 1/1 white Halfling creature tokens and X Food tokens » — TokenScript
+// liste DEUX jetons (w_1_1_halfling,c_a_food_sac) : le second était ignoré et toute la ligne refusée.
+t('Farmer Cotton : X jetons Halfelin ET X jetons Nourriture', () => {
+  const s = H.game(db);
+  const fc = H.add(s, 'A', k('Farmer Cotton'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: fc, free: true, x: 2 });
+  H.resolve(s);
+  if (H.zone(s, fc) !== 'battlefield') return 'Farmer Cotton n’est pas arrivé en jeu (' + H.zone(s, fc) + ')';
+  const toks = Object.keys(s.cards).map((id) => s.cards[id]).filter((c) => c.token && H.zone(s, c.id) === 'battlefield' && c.ctrl === 'A');
+  const halflings = toks.filter((c) => /Halfling/i.test(String(s.db[c.key].type)));
+  const foods = toks.filter((c) => /Food/i.test(String(s.db[c.key].type)));
+  if (halflings.length !== 2) return 'Halfelins = ' + halflings.length + ' (attendu 2), jetons : ' + toks.map((c) => s.db[c.key].name).join(', ');
+  if (foods.length !== 2) return 'Nourritures = ' + foods.length + ' (attendu 2), jetons : ' + toks.map((c) => s.db[c.key].name).join(', ');
+  if (!halflings.every((c) => s.db[c.key].power === '1' && s.db[c.key].toughness === '1')) return 'Halfelin qui n’est pas 1/1';
+  // X = 0 : aucun jeton (la liste ne doit pas créer un jeton par défaut)
+  const s2 = H.game(db);
+  const fc2 = H.add(s2, 'A', k('Farmer Cotton'), 'hand');
+  H.act(s2, 'A', { type: 'cast', id: fc2, free: true, x: 0 });
+  H.resolve(s2);
+  const t2 = Object.keys(s2.cards).map((id) => s2.cards[id]).filter((c) => c.token && H.zone(s2, c.id) === 'battlefield');
+  if (t2.length) return 'X = 0 crée quand même ' + t2.length + ' jeton(s)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

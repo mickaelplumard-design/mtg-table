@@ -4537,6 +4537,7 @@
       if (perm) {
         const tgt = (/\bAura\b/.test(i.type) || it.bestow) && it.targets[0] && it.targets[0].id && s.cards[it.targets[0].id];
         c.castX = it.x || 0;
+        c.castXv = c.castX; // X du lancement, gardé pour la vie du permanent (« create X tokens » à l'arrivée)
         c.castFrom = it.copy ? null : it.from; // « s'ils ont été lancés depuis un cimetière » (Twilight Diviner) : lisible après résolution
         { const gm = it.giftAsk && i.text.match(GIFT_RE); if (gm) { const q = it.giftTo && s.players[it.giftTo] && !s.players[it.giftTo].lost ? it.giftTo : null; giftGive(s, it.ctrl, gm[1], q, c.key); } }
         St().placeCard(s, it.cardId, it.ctrl, 'battlefield', tgt ? { x: Math.min(0.94, tgt.x + 0.015), y: Math.max(0, tgt.y - 0.06) } : null);
@@ -5444,6 +5445,13 @@
     return { key: 'tok:fg:' + name, name: nm, nameFr: nm, colors: col === 'c' ? 'c' : col.toUpperCase(), type: 'Token ' + (art ? 'Artifact ' : '') + 'Creature — ' + nm,
       typeFr: 'Jeton ' + (art ? 'artefact ' : '') + 'créature — ' + nm, text: [kws.filter((k) => !/\.$/.test(k)).join(', ')].concat(kws.filter((k) => /\.$/.test(k))).filter(Boolean).join('\n'), power: parts[1], toughness: parts[2], img: null };
   }
+  // « TokenScript$ a,b » : plusieurs jetons DIFFÉRENTS sur la même ligne (Farmer Cotton : X Halfling + X Food).
+  // null si l'un d'eux n'est pas reconnu — un jeton manquant fausserait l'effet en silence.
+  function fgTokenList(name) {
+    const out = [];
+    for (const q of String(name || '').split(',').map((x) => x.trim()).filter(Boolean)) { const d = fgToken(q); if (!d) return null; out.push(d); }
+    return out.length ? out : null;
+  }
   // Toute la chaîne d'effets à partir de ref est-elle comprise ?
   function fgChainOk(sc, ref) { return !fgWhy(sc, ref); }
   // Raison du refus (texte court) ou null si toute la chaîne est comprise
@@ -5627,7 +5635,7 @@
       if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (api === 'Pump' && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())))) return 'r9';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
       if (p.CounterType && !String(p.CounterType).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9 ]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase()))) return 'r10'; // marqueurs mot-clé (Double Strike, Indestructible, Flying…) et marqueurs nommés
-      if (api === 'Token' && (!fgToken(p.TokenScript) || (p.TokenOwner && !FG_DEF.test(p.TokenOwner)))) return 'jeton ' + p.TokenScript;
+      if (api === 'Token' && (!fgTokenList(p.TokenScript) || (p.TokenOwner && !FG_DEF.test(p.TokenOwner)))) return 'jeton ' + p.TokenScript;
       if (api === 'ChangeZone' || api === 'ChangeZoneAll') {
         const Z = /^(Battlefield|Graveyard|Hand|Library|Exile|Command|Stack)$/;
         const multiO = api === 'ChangeZone' && (/^(Hand|Graveyard)(,(Hand|Graveyard))+$/.test(p.Origin || '') || p.Origin === 'Command') && /^(Battlefield|Hand)$/.test(p.Destination || '') && p.ChangeType && !p.Defined && !p.ValidTgts; // « from your hand and/or graveyard » (Worldsoul's Rage, Dread Tiller)
@@ -6331,10 +6339,15 @@
           break;
         }
         case 'Token': {
-          let data = fgToken(p.TokenScript); const n = p.TokenAmount ? amt('TokenAmount') : 1;
-          if (p.TokenPower || data.power === 'x') { const pw = p.TokenPower ? amt('TokenPower') : 0, tw = p.TokenToughness ? amt('TokenToughness') : pw; data = Object.assign({}, data, { key: data.key + ':' + pw + '/' + tw, power: String(pw), toughness: String(tw) }); }
+          let datas = fgTokenList(p.TokenScript) || []; const n = p.TokenAmount ? amt('TokenAmount') : 1;
+          if (!datas.length) break;
+          datas = datas.map((data) => {
+            if (!(p.TokenPower || data.power === 'x')) return data;
+            const pw = p.TokenPower ? amt('TokenPower') : 0, tw = p.TokenToughness ? amt('TokenToughness') : pw;
+            return Object.assign({}, data, { key: data.key + ':' + pw + '/' + tw, power: String(pw), toughness: String(tw) });
+          });
           const before = new Set(Object.keys(s.cards));
-          for (const q of (p.TokenOwner ? defd(p.TokenOwner).map((o) => o.pid || (o.card && o.card.ctrl)).filter(Boolean) : [ctrl])) makeTokens(s, q, data, n, p.TokenTapped === 'True');
+          for (const q of (p.TokenOwner ? defd(p.TokenOwner).map((o) => o.pid || (o.card && o.card.ctrl)).filter(Boolean) : [ctrl])) for (const data of datas) makeTokens(s, q, data, n, p.TokenTapped === 'True');
           const made = Object.keys(s.cards).filter((id) => !before.has(id) && s.cards[id].token);
           if (p.AttachedTo) { // jeton-aura : il arrive attaché à la cible (« AttachedTo$ Targeted »)
             const h = (defd(p.AttachedTo)[0] || {}); const hid = h.card ? h.card.id : h.id;
@@ -11987,6 +12000,8 @@
         continue;
       }
       const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
+        // X payé pour lancer cette carte : un permanent garde son X (« create X tokens » à l'arrivée, Farmer Cotton)
+        x: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)), xPaid: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)),
         ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
