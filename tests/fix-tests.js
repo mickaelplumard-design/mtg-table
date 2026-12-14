@@ -9643,6 +9643,30 @@ t('Leyline of the Guildpact : mes permanents non-terrain sont de toutes les coul
   return true;
 });
 
+// Fallaji Wayfarer : « Fallaji Wayfarer is all colors » (SetColor$ All | EffectZone$ All | CharacteristicDefining$ False)
+// était refusé par tyOk (paramètre CharacteristicDefining inconnu, EffectZone$ All interdit) : la cascade de
+// statiques échouait et le texte restait « autre ». Preuve observable : la carte est de toutes les couleurs
+// (protection), et la statique « multicolored spells you cast have convoke » range Convoke sur un sort multicolore.
+t('Fallaji Wayfarer : toutes les couleurs, et convocation sur les sorts multicolores que tu lances', () => {
+  const db3 = Object.assign({}, db, {
+    'test:mspell': { key: 'test:mspell', name: 'Test Sort Multicolore', type: 'Instant', cost: '{2}', cmc: 2, colors: 'WU', text: 'Draw a card.' },
+  });
+  const go = (withFallaji) => {
+    const s = H.game(db3); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    if (withFallaji) H.add(s, 'A', k('Fallaji Wayfarer'), 'battlefield');
+    const sp = H.add(s, 'A', 'test:mspell', 'hand');
+    H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    MT.Rules.sba(s);
+    const c = s.cards[sp]; const chk = MT.Rules.castCheck(s, 'A', sp);
+    return { cols: withFallaji ? MT.Rules.permColors(s, bfCardsOf(s, 'A').find((x) => x.key === k('Fallaji Wayfarer'))).sort().join('') : '', ok: !!chk.ok, zkw: c.zKw };
+  };
+  const sans = go(false), avec = go(true);
+  if (avec.cols !== 'BGRUW') return 'Fallaji n’a pas les cinq couleurs : ' + JSON.stringify(avec.cols);
+  if (sans.ok) return 'le sort multicolore est déjà lançable sans Fallaji (le test ne prouve rien)';
+  if (!avec.ok) return 'avec Fallaji, le sort multicolore n’est pas payable par convocation (zKw=' + JSON.stringify(avec.zkw) + ')';
+  return true;
+});
+
 // Heraldic Banner : « Creatures you control of the chosen color get +1/+0 » — la statique Forge
 // (Affected$ Creature.ChosenColor+YouCtrl) était refusée faute de la propriété ChosenColor.
 // Preuve observable : la force change de camp selon la couleur choisie, et seulement chez soi.
