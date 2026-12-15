@@ -19830,5 +19830,59 @@ t("Thwart the Grave : coût −1 par rôle du groupe et retour de deux cartes de
   return true;
 });
 
+// 479. TriggerCount$ScryNum (« le nombre de cartes regardées pendant ce scry ») : Elvish Mariner
+// (Whenever you scry, tap up to X target nonland permanents) et Elrond, Master of Healing
+// (Whenever you scry, put a +1/+1 counter on each of up to X target creatures).
+t("Elvish Mariner : attaque → scry 1 → engage jusqu'à un permanent non-terrain (TriggerCount$ScryNum)", () => {
+  const key = k('Elvish Mariner');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 40, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const mar = H.add(s, 'A', key, 'battlefield');
+  const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const forestB = H.add(s, 'B', k('Forest'), 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Island'), 'library');
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: mar, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  for (let i = 0; i < 12 && (s.stack || []).some((x) => /^scry 1/i.test(String(x.text || ''))); i++) {
+    MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  const it = (s.stack || []).find((x) => x.trig && /target nonland permanents/i.test(String(x.text || '')));
+  if (!it) return 'déclencheur « whenever you scry » absent';
+  if (it.nT !== 1) return 'nT = ' + it.nT + ' (1 attendu pour un scry 1)';
+  if ((s.players.A.peek || []).length !== 1) return 'cartes regardées : ' + (s.players.A.peek || []).length;
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, 0).map((x) => x.id).filter(Boolean);
+  if (!cands.includes(bearB)) return 'la créature non-terrain n’est pas proposée : ' + JSON.stringify(cands);
+  if (cands.includes(forestB)) return 'un terrain est proposé à tort : ' + JSON.stringify(cands);
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bearB }] });
+  H.resolve(s);
+  if (!s.cards[bearB].tapped) return 'la créature ciblée n’est pas engagée';
+  if (s.cards[forestB].tapped) return 'le terrain est engagé à tort';
+  return true;
+});
+
+t("Elrond, Master of Healing : scry 2 → deux créatures ciblées reçoivent un marqueur +1/+1", () => {
+  const key = k('Elrond, Master of Healing');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 41, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const el = H.add(s, 'A', key, 'battlefield');
+  const c1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const c2 = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  for (let i = 0; i < 5; i++) H.add(s, 'A', k('Island'), 'library');
+  MT.Rules._apply(s, { kind: 'ability', trig: true, ctrl: 'A', key: s.cards[el].key, srcId: el, targets: [] }, 'Scry 2.', s.cards[el]);
+  const it = (s.stack || []).find((x) => x.trig && /counter/i.test(String(x.text || '')));
+  if (!it) return 'déclencheur « whenever you scry » absent';
+  if (it.nT !== 2) return 'nT = ' + it.nT + ' (2 attendus pour un scry 2)';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: c1 }, { id: c2 }] });
+  H.resolve(s);
+  if (((s.cards[c1].counters || {})['+1/+1'] || 0) !== 1) return 'Grizzly Bears sans marqueur +1/+1';
+  if (((s.cards[c2].counters || {})['+1/+1'] || 0) !== 1) return 'Hill Giant sans marqueur +1/+1';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

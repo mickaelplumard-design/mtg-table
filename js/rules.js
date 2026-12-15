@@ -5908,7 +5908,7 @@
     if (/^TriggeredSpellAbility\$CardManaCost(LKI)?$/.test(base)) return true; // Sunbird's Invocation : X = valeur de mana du sort déclencheur
     if (base === 'TriggeredPlayersTargets$Amount') return true; // Malcolm / Hordewing Skaab : adversaires blessés dans le lot du déclencheur
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard|TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
-    if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
+    if (/^(TriggerCount\$(?:DamageAmount|LifeAmount|Amount|CounterAmount|ScryNum)|Remembered\$Amount|PlayerCountPlayers\$Amount|PlayerCountOpponents\$Amount|PlayerCountPropertyYou\$SacrificedThisTurn)$/.test(base) || /^Count\$CardCounters\.[A-Z0-9]+$/.test(base)) return true;
     const sv = base.match(/^SVar\$(\w+)$/); if (sv) return (d || 0) < 4 && fgAmountOk(sc, sv[1], (d || 0) + 1);
     { const m = base.match(/^Count\$ThisTurnCast_(.+)$/); if (m) return fgKnown(m[1]); }
     if (base === 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl') return true; // The Chain Veil : capacités de loyauté activées ce tour
@@ -6143,7 +6143,7 @@
     else if (base === 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl') { const P0 = s.players[you] || {}; n = (P0.loyActT && s.turn && P0.loyActT.n === s.turn.n) ? P0.loyActT.k : 0; } // The Chain Veil
     else if (base === 'Count$Domain') n = new Set([].concat(...bfCards(s).filter((c) => c.ctrl === you && isType(s.db, c, 'Land')).map((c) => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].filter((b) => isType(s.db, c, b))))).size;
     else if (base === 'Count$Party') n = new Set([].concat(...bfCards(s).filter((c) => c.ctrl === you && isType(s.db, c, 'Creature')).map((c) => ['Cleric', 'Rogue', 'Warrior', 'Wizard'].filter((t0) => isType(s.db, c, t0))))).size; // groupe complet = 4 rôles distincts
-    else if (/^TriggerCount\$/.test(base)) n = it.dmg || 0;
+    else if (/^TriggerCount\$/.test(base)) n = base === 'TriggerCount$ScryNum' ? (it.scryN != null ? it.scryN : 0) : (it.dmg || 0);
     else if ((mm = base.match(/^Count\$YourCounters(Experience|Poison|Energy)$/))) { const P = s.players[you] || {}; n = mm[1] === 'Poison' ? P.poison || 0 : mm[1] === 'Energy' ? (P.pc || {}).energy || 0 : (P.pc || {}).xp || 0; }
     else if ((mm = base.match(/^Count\$CountersRemovedThisTurn ([A-Z0-9]+) (?:You|Player)$/))) { const P = s.players[you] || {}; n = mm[1] === 'ENERGY' ? ((P.enRem && s.turn && P.enRem.n === s.turn.n) ? P.enRem.c : 0) : 0; }
     else if (base === 'Count$YourStartingLife') n = s.startLife || 20;
@@ -12409,7 +12409,7 @@
         const d = NAMED_TOKENS[m[2].toLowerCase()]; makeTokens(s, it.ctxPid || ctrl, Object.assign({ key: 'tok:named:' + m[2].toLowerCase(), power: null, toughness: null, img: null }, d), N(m[1], it));
       }],
       // « Scry 2 » mais aussi « … and you scry X » (Alibou, The Scarab God) : la clause arrive avec son sujet
-      [/^(?:you )?(?:scry|surveil) NW$/, (m) => { const p = s.players[ctrl]; p.peek = p.zones.library.slice(0, N(m[1], it) + (/surveil/i.test(m[0]) ? fgForPid(s, 'SurveilNum', ctrl).reduce((a, [, q]) => a + +q.Num, 0) : 0)); fire(s, /scry/i.test(m[0]) ? 'F:Scry' : 'F:Surveil', { pid: ctrl }); }],
+      [/^(?:you )?(?:scry|surveil) NW$/, (m) => { const p = s.players[ctrl]; p.peek = p.zones.library.slice(0, N(m[1], it) + (/surveil/i.test(m[0]) ? fgForPid(s, 'SurveilNum', ctrl).reduce((a, [, q]) => a + +q.Num, 0) : 0)); fire(s, /scry/i.test(m[0]) ? 'F:Scry' : 'F:Surveil', { pid: ctrl, scryN: p.peek.length }); }],
       [/^look at the top NW cards of your library(.*)$/, (m) => {
         const p = s.players[ctrl]; p.peek = p.zones.library.slice(0, N(m[1], it)); lastLook = it.look = { pid: ctrl, top: p.peek.slice() };
         if (/^,? then put them back in any order$/.test(m[2])) { if (lastLook.top.length > 1) { startDig(s, ctrl, lastLook.top, { what: 'card', n: lastLook.top.length, dest: 'top' }, it); s.players[ctrl].search.hold = true; } }
@@ -13683,7 +13683,10 @@
       let nT = countTargets(t.eff);
       if (t.fg && t.fg.Execute) { try {
         const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0;
-        while (nd && g++ < 8) { if (nd.ValidTgts) { const sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : (nd.DividedAsYouChoose && nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : Math.max(1, +(nd.TargetMin || 1))); if (sn > nT) nT = sn; break; } nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }
+        while (nd && g++ < 8) { if (nd.ValidTgts) { let sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : (nd.DividedAsYouChoose && nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : Math.max(1, +(nd.TargetMin || 1)));
+          // « up to X target … » (Elvish Mariner, Elrond) : X se calcule au déclenchement avec le contexte (TriggerCount$ScryNum)
+          if (nd.TargetMin === '0' && nd.TargetMax && fgAmountOk(sc2, nd.TargetMax)) { try { const dm = fgAmount(s, { ctrl: c.ctrl, scryN: ctx.scryN != null ? ctx.scryN : undefined }, sc2, nd.TargetMax, { me: c, src: c, lki: [] }); if (dm > 0) sn = dm; } catch (e) {} }
+          if (sn > nT) nT = sn; break; } nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }
       } catch (e) {} }
       // Déclencheur de mana Forge (Static$ True, « Whenever you tap … for mana, add … ») : résolu tout de suite, sans la pile
       if (t.fg && t.fg.Static === 'True' && !nT) {
@@ -13693,7 +13696,7 @@
       const item = pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, cond: t.cond, needT: nT > 0, nT, ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxTgt: ctx.tgt || null, once: once || undefined,
         // X payé pour lancer cette carte : un permanent garde son X (« create X tokens » à l'arrivée, Farmer Cotton)
         x: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)), xPaid: (c.castXv != null ? c.castXv : (c.castX != null ? c.castX : undefined)),
-        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
+        ctxId: ctx.card ? ctx.card.id : null, ctxOtherId: ctx.other ? ctx.other.id : null, dmg: ctx.dmg != null ? ctx.dmg : undefined, scryN: ctx.scryN != null ? ctx.scryN : undefined, ctxSid: ctx.item ? ctx.item.sid : undefined, ctxTids: (ctx.tids && ctx.tids.length ? ctx.tids.slice() : undefined), votes: ctx.votes || undefined,
         fgRef: t.fgGrant ? t.fgx : undefined, fgSrcKey: t.fgGrant || undefined, fgOpt: t.fgGrant ? !!t.fgOpt : undefined, fgDesc: t.fgGrant ? t.fgDesc : undefined,
         ctxN: ctx.ids ? ctx.ids.filter((id) => s.cards[id] && (!(t.f || {}).filter || matchF(s, s.cards[id], t.f.filter))).length : undefined,
         czGen: ev === 'F:ChangesZoneAll' ? (s.fgEvt || 0) : undefined, czValid: ev === 'F:ChangesZoneAll' && t.fg ? t.fg.ValidCards : undefined,
