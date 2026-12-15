@@ -5817,6 +5817,8 @@
       || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
   };
   const FG_CTR = { P1P1: '+1/+1', M1M1: '-1/-1', LOYALTY: 'loyauté', CHARGE: 'charge', AGE: 'âge', LORE: 'lore', BLIGHT: 'blight' };
+  // « WithCountersType$ Vigilance,Lifelink » : plusieurs marqueurs à la fois (Gilraen)
+  const fgCtrNames = (raw) => String(raw || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => FG_CTR[x.toUpperCase()] || x.toLowerCase());
   const FG_KW = { flying: 'Flying', haste: 'Haste', lifelink: 'Lifelink', deathtouch: 'Deathtouch', vigilance: 'Vigilance', trample: 'Trample', reach: 'Reach', menace: 'Menace', defender: 'Defender', firststrike: 'First strike', indestructible: 'Indestructible', hexproof: 'Hexproof' };
   // Types de créature (liste de Forge, res/lists/TypeLists.txt) : pour lire les noms de jetons
   const FG_CTYPES = new Set("advisor aetherborn alien ally angel antelope ape archer archon armadillo artificer army assassin assembly-worker astartes atog aurochs avatar azra badger balloon barbarian bard basilisk bat bear beast beaver beeble beholder berserker bird bison blinkmoth boar bringer brushwagg camarid c'tan camel capybara caribou carrier cat centaur chimera citizen cleric clown cockatrice construct coward coyote crab crocodile cyberman cyclops dalek detective dauthi demigod demon deserter devil dinosaur djinn doctor dog dragon drake dreadnought drix drone druid dryad dwarf echidna efreet egg elder eldrazi elemental elephant elf elk employee eternal eye faerie ferret fish flagbearer fox fractal frog fungus gamer gamma gargoyle germ giant giraffe gith glimmer gnoll gnome goat goblin god golem gorgon graveborn gremlin griffin guest hag halfling hamster harpy hedgehog hellion hero hippo hippogriff homarid homunculus horror horse human hydra hyena illusion imp incarnation inhuman inkling inquisitor insect jackal jellyfish juggernaut kangaroo kavu kirin kithkin knight kobold kor kraken kree lamia lammasu leech lemur leviathan lhurgoyf licid lizard llama lobster manticore masticore mercenary merfolk metathran minion minotaur mite mole monger mongoose monk monkey moogle moonfolk mount mouse mutant myr mystic nautilus necron nephilim nightmare nightstalker ninja noble noggle nomad nymph octopus officer ogre ooze orb orc orgg otter ouphe ox oyster pangolin peasant pegasus pentavite performer pest phelddagrif phoenix phyrexian pilot pincher pirate plant platypus porcupine possum praetor primarch prism processor qu raccoon rabbit ranger rat rebel reflection rhino rigger robot rogue sable salamander samurai sand saproling satyr scarecrow scientist scion scorpion scout sculpture seal serf serpent servo shade shaman shapeshifter shark sheep siren skeleton skrull skunk slith sliver sloth slug snail snake soldier soltari sorcerer spawn specter spellshaper sphinx spider spike spirit splinter sponge spy squid squirrel starfish surrakar symbiote synth survivor tentacle tetravite thalakos thopter thrull tiefling toy treefolk trilobite triskelavite troll turtle tyranid unicorn utrom vampire varmint vedalken villain volver wall warlock warrior weasel weird werewolf whale wizard wolf wolverine wombat worm wraith wurm yeti zombie zubera".split(' '));
@@ -6721,7 +6723,7 @@
       // couleur par couleur dans la réserve (p.poolRf). Les autres restrictions restent bloquées.
       if (api === 'Mana' && p.RestrictValid && !(p.RestrictValid === 'CantCastNonArtifactSpells' && /^[WUBRGC]$/.test(p.Produced || '')) && p.RestrictValid !== 'Activated') return 'filtre Mana.RestrictValid';
       if (api === 'Amass' && p.Type && !/^[A-Z][a-z]+$/.test(p.Type)) return 'amass';
-      if (p.WithCountersType && !(FG_CTR[String(p.WithCountersType).toUpperCase()] || /^[A-Za-z0-9]+$/.test(p.WithCountersType))) return 'marqueurs';
+      if (p.WithCountersType && !String(p.WithCountersType).split(',').every((x) => { const t = x.trim(); return FG_CTR[t.toUpperCase()] || /^[A-Za-z0-9]+$/.test(t); })) return 'marqueurs';
     }
     return null;
   }
@@ -7596,8 +7598,8 @@
           if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
           if (p.ImprintTokens === 'True') me.fgImp = (me.fgImp || []).concat(made);
           if (p.PumpKeywords) for (const id of made) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase());
-          if (p.WithCountersType) { const ck = FG_CTR[p.WithCountersType] || String(p.WithCountersType).toLowerCase(); const cn = amt('WithCountersAmount') || 0;
-            if (cn > 0) for (const id of made) { s.cards[id].counters = Object.assign({}, s.cards[id].counters, { [ck]: cn }); fire(s, 'F:CounterAdded', { card: s.cards[id], ctr: ck, dmg: cn }); } }
+          if (p.WithCountersType) { const cn = amt('WithCountersAmount') || 0;
+            if (cn > 0) for (const id of made) for (const ck of fgCtrNames(p.WithCountersType)) { s.cards[id].counters = Object.assign({}, s.cards[id].counters, { [ck]: cn }); fire(s, 'F:CounterAdded', { card: s.cards[id], ctr: ck, dmg: cn }); } }
           break;
         }
         case 'TargetOnly': // « Target creature you control deals damage … » : la cible sert aux effets suivants (ParentTarget)
@@ -7801,7 +7803,7 @@
               St().moveCard(s, ctrl, c.id, to === 'battlefield' ? { zone: 'battlefield', pid: pid2 } : to === 'library' ? { zone: to, pos: p.LibraryPosition === '-1' ? 'bottom' : null } : { zone: to }, true);
               if (p.Tapped === 'True') c.tapped = true;
               // « … with two additional +1/+1 counters on it » (The Darkness Crystal)
-              if (to === 'battlefield' && p.WithCountersType) addCtr(s, c, FG_CTR[p.WithCountersType] || String(p.WithCountersType).toLowerCase(), p.WithCountersAmount ? amt('WithCountersAmount') : 1);
+              if (to === 'battlefield' && p.WithCountersType) for (const ck of fgCtrNames(p.WithCountersType)) addCtr(s, c, ck, p.WithCountersAmount ? amt('WithCountersAmount') : 1);
               if (p.RememberChanged === 'True') me.fgMem = (me.fgMem || []).concat(c.id);
               if (p.ForgetChanged === 'True') me.fgMem = (me.fgMem || []).filter((x) => x !== c.id);
               // « StaticEffect$ Animate » (Portal to Phyrexia, Liliana −3) : la carte revient avec un type et/ou
@@ -8100,7 +8102,7 @@
               if (p.FaceDown === 'True') { c.faceDown = true; const ft = String(p.FaceDownSetType || '');
                 if (/\bForest\b/i.test(ft)) c.fdForest = true;
                 else if (/\bCreature\b/i.test(ft)) c.fdForest = false; }
-              if (p.WithCountersType) addCtr(s, c, FG_CTR[p.WithCountersType] || p.WithCountersType.toLowerCase(), p.WithCountersAmount ? amt('WithCountersAmount') : 1);
+              if (p.WithCountersType) for (const ck of fgCtrNames(p.WithCountersType)) addCtr(s, c, ck, p.WithCountersAmount ? amt('WithCountersAmount') : 1);
             }
             else if (to === 'library') { St().moveCard(s, ctrl, c.id, { zone: 'library', pos: p.LibraryPosition === '-1' ? 'bottom' : null }, true); if (p.Shuffle === 'True' && api === 'ChangeZone') St().shuffleLib(s, c.owner); }
             else {
@@ -16494,7 +16496,10 @@
         const sp2 = nd && nd.SubAbility ? fgNode(fe.sc, nd.SubAbility) : null;
         if (sp2 && ((sp2.DB === 'ChangeZone' && /Remembered/.test(String(sp2.Defined || '')) && String(sp2.Origin || '') === String(nd.Origin || ''))
           // « If you don't, create a 1/1 blue Fish » (Fishing Gear) : la suite teste l'absence d'empreinte.
-          || /Imprinted/.test(String(sp2.ConditionDefined || '')))) {
+          || /Imprinted/.test(String(sp2.ConditionDefined || ''))
+          // « If you don't, at the beginning of the next end step, return that card … » (Gilraen) :
+          // le déclencheur différé porte sa condition sur la carte retenue (ConditionDefined$ Remembered).
+          || (sp2.DB === 'DelayedTrigger' && !!sp2.ConditionDefined))) {
           forgeRun(s, o.it, fe.sc, nd.SubAbility, { me, src: me, lki: o.lki || [], ti: o.ti || 0, ok: false });
         }
         return;

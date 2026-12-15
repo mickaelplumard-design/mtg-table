@@ -20912,5 +20912,62 @@ t("Chaos Defiler : un choix par adversaire (non-terrains), destruction aléatoir
   return true;
 });
 
+// 509. Gilraen, Dúnedain Protector : exiler une créature, refuser le retour immédiat → retour différé
+// à la fin du tour avec un marqueur vigilance et un marqueur lien de vie (WithCountersType$ Vigilance,Lifelink) ;
+// accepter le retour → la créature revient tout de suite, sans marqueur ni déclencheur différé.
+t("Gilraen, Dúnedain Protector : retour différé à la fin du tour avec marqueur vigilance et lien de vie", () => {
+  const key = k('Gilraen, Dúnedain Protector');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const make = () => {
+    const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+    s.players.A.deck = s.players.A.deck || {}; s.players.B.deck = s.players.B.deck || {};
+    for (const id of H.lands(s, 'A', k('Forest'), 3)) MT.Rules.action(s, 'A', { type: 'tapMana', id });
+    const gil = H.add(s, 'A', key, 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    MT.Rules.action(s, 'A', { type: 'activate', id: gil, idx: 0 });
+    const it = s.stack[s.stack.length - 1];
+    if (!it) return { err: 'aucune capacité sur la pile' };
+    MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+    return { s, gil, bear, it };
+  };
+  const g1 = make(); if (g1.err) return g1.err;
+  let s = g1.s, gil = g1.gil, bear = g1.bear, it = g1.it;
+  let guard = 0;
+  while (guard++ < 20 && (s.stack.length || (s.choices || []).length)) {
+    const ch = (s.choices || [])[0];
+    if (ch) {
+      if (ch.kind === 'ask') MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: false });
+      else H.answer(s);
+    } else MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if (H.zone(s, bear) !== 'exile') return 'refus : la créature devrait rester exilée (' + H.zone(s, bear) + ')';
+  if (!(s.fgEmb || []).length) return 'refus : aucun déclencheur différé programmé';
+  const n0 = s.turn.n; H.nextTurn(s);
+  if (s.turn.n === n0) return 'le tour n’a pas avancé';
+  if (H.zone(s, bear) !== 'battlefield') return 'fin du tour : la créature n’est pas revenue (' + H.zone(s, bear) + ')';
+  const ct = s.cards[bear].counters || {};
+  if ((ct.vigilance || 0) !== 1 || (ct.lifelink || 0) !== 1) return 'marqueurs attendus vigilance+lifelink : ' + JSON.stringify(ct);
+  const kw = MT.Rules.kwOf(s, s.cards[bear]);
+  if (!kw.vigilance || !kw.lifelink) return 'mots-clés attendus : ' + JSON.stringify(kw);
+  // second chemin : accepter le retour immédiat
+  const g2 = make(); if (g2.err) return g2.err;
+  s = g2.s; bear = g2.bear; it = g2.it;
+  guard = 0;
+  while (guard++ < 20 && (s.stack.length || (s.choices || []).length)) {
+    const ch = (s.choices || [])[0];
+    if (ch) {
+      if (ch.kind === 'ask') MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, answer: true });
+      else H.answer(s);
+    } else MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if (H.zone(s, bear) !== 'battlefield') return 'accepté : la créature devrait revenir immédiatement (' + H.zone(s, bear) + ')';
+  const ct2 = s.cards[bear].counters || {};
+  if (ct2.vigilance || ct2.lifelink) return 'accepté : aucun marqueur attendu : ' + JSON.stringify(ct2);
+  if ((s.fgEmb || []).length) return 'accepté : aucun déclencheur différé attendu';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
