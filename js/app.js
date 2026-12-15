@@ -6925,7 +6925,30 @@
       const br = MT.Deck.deckBracket ? MT.Deck.deckBracket(dk.cards, db) : null;
       const ms = MT.Deck.manaStats ? MT.Deck.manaStats(dk.cards, db) : null;
       const mvTxt = (x) => String(Math.round((Number(x) || 0) * 100) / 100).replace('.', ',');
-      const noms = (arr) => arr && arr.length ? arr.map((x) => `${x.n > 1 ? x.n + '× ' : ''}${esc(x.name)}`).join(', ') : 'aucun';
+      // Miniatures rondes : illustration de la carte (choix perso > cloud > base), comme les
+      // vignettes de commandant/GC ailleurs dans l'appli.
+      const artMap = LS.get('mt.arts', {}) || {};
+      const keyByName = new Map();
+      for (const e of (dk.cards || []).concat(dk.comp || [])) {
+        const d = db[e.key] || {};
+        if (d.name) keyByName.set(norm(d.name), e.key);
+        if (d.nameFr) keyByName.set(norm(d.nameFr), e.key);
+      }
+      const cardArt = (key) => {
+        const d = db[key] || {};
+        const a = artCloud(key) || artMap[key] || {};
+        return a.img || d.img || '';
+      };
+      const roundThumb = (key, name, n, cls) => {
+        const img = key ? cardArt(key) : '';
+        const ttl = `${n > 1 ? n + '× ' : ''}${name || '?'}`;
+        return `<span class="dv-th-item" title="${esc(ttl)}">${img
+          ? `<span class="dv-th${cls ? ' ' + cls : ''}"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>`
+          : `<span class="dv-th none${cls ? ' ' + cls : ''}">🃏</span>`}${n > 1 ? `<b class="dv-th-n">${n}</b>` : ''}</span>`;
+      };
+      const brThumbs = (arr) => (arr && arr.length)
+        ? `<span class="dv-brd-cards">${arr.map((x) => roundThumb(keyByName.get(norm(x.key)) || keyByName.get(norm(x.name)), x.name, x.n)).join('')}</span>`
+        : '<span class="muted">aucun</span>';
       const PIE_COL = { W: '#f1e6b8', U: '#5b9bd5', B: '#9a8fb5', R: '#e0665a', G: '#5DB36B', C: '#9aa4b2' };
       const PIE_LAB = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
       const pieNum = (x) => String(Math.round((Number(x) || 0) * 10) / 10).replace('.', ',');
@@ -6970,16 +6993,16 @@
               const h = v ? Math.max(5, Math.round(v / cmax * 64)) : 0;
               return `<button class="dv-bar ${csel === i ? 'on' : ''}" data-dvb="${i}" title="${v} carte(s) à coût ${i === 7 ? '7+' : i}"><span class="dv-bn">${v || '0'}</span><span class="dv-bf" style="height:${h}px"></span><span class="dv-bx">${i === 7 ? '7+' : i}</span></button>`;
             }).join('')}</div>
-            ${selCards ? `<div class="dv-sel"><b>Coût ${csel === 7 ? '7+' : csel}</b> : ${selCards.length ? selCards.map((x) => `${x.n > 1 ? x.n + '× ' : ''}${esc(x.name)}`).join(', ') : 'aucune carte'}</div>` : '<div class="dv-sel muted">Touche une barre pour voir les cartes de ce coût.</div>'}
+            ${selCards ? `<div class="dv-sel"><b>Coût ${csel === 7 ? '7+' : csel}</b>${selCards.length ? ` <span class="muted">· ${selCards.reduce((t, x) => t + (Number(x.n) || 0), 0)} carte(s)</span><div class="dv-sel-cards">${selCards.map((x) => roundThumb(x.key, x.name, x.n)).join('')}</div>` : ' <span class="muted">· aucune carte</span>'}</div>` : '<div class="dv-sel muted">Touche une barre pour voir les cartes de ce coût.</div>'}
           </div>
           ${ms ? `<div class="dv-pies">${manaPie('Production de mana', ms.production, 'Sources (terrains, rituels, artefacts, créatures) pouvant produire chaque couleur')}${manaPie('Manas sur les cartes', ms.pips, 'Nombre total de symboles de mana colorés dans les coûts des cartes (hybrides comptés pour moitié)')}</div>` : ''}
         </div>
         ${br ? `<div class="dv-brd"><b>Bracket ${br.bracket} — ${esc(br.label)}</b> <span class="muted">estimation indicative · règles du 14 décembre 2026</span>
           <ul>
-            <li>Game Changers (${br.gcCount}) : ${noms(br.gameChangers)}</li>
-            <li>Permanent Fast Mana (${br.fastCount}) : ${noms(br.fastMana)}</li>
-            <li>Tours supplémentaires (${br.extraTurnCount}) : ${noms(br.extraTurns)}</li>
-            <li>Terrain denial massive (${br.massLandCount}) : ${noms(br.massLandDenial)}</li>
+            <li><div class="dv-brd-li"><span>Game Changers (${br.gcCount}) :</span>${brThumbs(br.gameChangers)}</div></li>
+            <li><div class="dv-brd-li"><span>Permanent Fast Mana (${br.fastCount}) :</span>${brThumbs(br.fastMana)}</div></li>
+            <li><div class="dv-brd-li"><span>Tours supplémentaires (${br.extraTurnCount}) :</span>${brThumbs(br.extraTurns)}</div></li>
+            <li><div class="dv-brd-li"><span>Terrain denial massive (${br.massLandCount}) :</span>${brThumbs(br.massLandDenial)}</div></li>
             <li>Combos à deux cartes : non vérifiés automatiquement.</li>
           </ul>
           ${br.bracket <= 2 ? '<div class="muted">Les brackets 1 et 2 ont les mêmes restrictions : seul le thème ou l’intention les distingue.</div>' : ''}
