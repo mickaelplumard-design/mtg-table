@@ -5943,6 +5943,7 @@
     { const m = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/); if (m) return true; } // X: Count$Blessing.3.2
     { const m = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/); if (m) return true; } // The Master of Lake-town
     { const m = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertywasDealtCombatDamageThisTurnBy (.+) (GE|LE|EQ|GT|LT)\d+$/); if (m) return true; } // Estinien Varlineau : adversaires blessés au combat par lui ou un dragon ; Lost Monarch : un joueur blessé par un Zombie
+    if (/^PlayerCountDefinedTriggeredPlayer\$HasPropertyattackedYouTheirCurrentTurn$/.test(base)) return true; // Faramir : le joueur du déclencheur différé t'a-t-il attaqué ce tour ?
     { const m = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); }
     { const m = base.match(/^Count\$CreaturesAttackedThisTurn (.+)$/); if (m) return fgKnown(m[1]); } // Neyali : « during any turn you attacked with a token »
     if (base === 'Count$AttackersDeclared') return true; // Minas Tirith : « if you attacked with two or more creatures this turn »
@@ -6101,6 +6102,9 @@
     else if ((mm = base.match(/^Count\$ThisTurnEntered_Graveyard_from_Battlefield_(.+)$/))) n = [].concat(...s.order.map((q) => s.players[q].zones.graveyard)).map((id) => s.cards[id]).filter((c) => c && s.turn && c.gyFromBf === s.turn.n && fgValid(s, me, mm[1], { card: c })).length;
     else if ((mm = base.match(/^Count\$Blessing\.(\d+)\.(\d+)$/))) n = (me && s.players[me.ctrl] && s.players[me.ctrl].blessing) ? +mm[1] : +mm[2];
     else if ((mm = base.match(/^PlayerCountPlayers\$HasPropertyHasCardsInGraveyard_Card_GE(\d+)$/))) n = s.order.filter((q) => (s.players[q].zones.graveyard || []).length >= +mm[1]).length;
+    else if (base === 'PlayerCountDefinedTriggeredPlayer$HasPropertyattackedYouTheirCurrentTurn') { // Faramir : le joueur du déclencheur différé (ctxPid) t'a-t-il attaqué ce tour ?
+      const q = it.ctxPid != null ? [it.ctxPid] : (it.fgMemP || []);
+      n = q.filter((p) => s.players[p] && s.players[p].atkYou && s.players[p].atkYou[you]).length; }
     else if ((mm = base.match(/^PlayerCount(Players|Opponents|RegisteredOpponents|DefinedRegistered)\$HasPropertywasDealtCombatDamageThisTurnBy (.+) (GE|LE|EQ|GT|LT)(\d+)$/))) {
       // Estinien Varlineau : « adversaires qui ont subi des blessures de combat de lui ou d'un dragon ce tour-ci » ;
       // Lost Monarch of Ifnir (DefinedRegistered) : « un joueur a subi des blessures de combat d'un Zombie ce tour-ci »

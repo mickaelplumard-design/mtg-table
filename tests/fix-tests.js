@@ -20787,5 +20787,51 @@ t("Derevi, Empyrial Tactician : capacité activée depuis la zone de commandemen
   return true;
 });
 
+// 506. Faramir, Prince of Ithilien : « At the beginning of your end step, choose an opponent. At the beginning of
+// that player's next end step, you draw a card if they didn't attack you that turn. Otherwise, create three
+// 1/1 white Human Soldier creature tokens. » — ChoosePlayer + DelayedTrigger ValidPlayer$ Player.IsTriggerRemembered
+// + SVar X:PlayerCountDefinedTriggeredPlayer$HasPropertyattackedYouTheirCurrentTurn.
+t("Faramir, Prince of Ithilien : choisit un adversaire ; à SON pas de fin, pioche s'il n'a pas attaqué, sinon 3 jetons", () => {
+  const key = k('Faramir, Prince of Ithilien');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const setup = () => {
+    const s = H.game3(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'end' }; s.prio = { pid: 'A', passed: [] };
+    for (const q of ['A', 'B', 'C']) for (let i = 0; i < 6; i++) H.add(s, q, k('Island'), 'library');
+    H.add(s, 'A', key, 'battlefield');
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'end', pid: 'A' });
+    H.pickValue = 'B';
+    H.resolve(s); H.pickValue = null;
+    return s;
+  };
+  // 1) B n'attaque pas pendant son tour → A pioche une carte, aucun jeton
+  const s = setup();
+  if (!(s.fgEmb || []).length) return 'déclencheur différé non créé (choix de B)';
+  const h0 = s.players.A.zones.hand.length;
+  H.nextTurn(s); // tour 4 = B (début)
+  H.nextTurn(s); H.resolve(s); // fin du tour de B : déclencheur différé (B n'a pas attaqué)
+  if (s.players.A.zones.hand.length !== h0 + 1) return 'A n’a pas pioché (main ' + h0 + ' → ' + s.players.A.zones.hand.length + ')';
+  if (s.players.A.zones.battlefield.some((id) => s.cards[id] && s.cards[id].token)) return 'des jetons créés alors que B n’a pas attaqué';
+  if ((s.fgEmb || []).length) return 'déclencheur différé non consommé';
+  // 2) B attaque A sur son tour → A ne pioche pas et crée trois jetons 1/1 Human Soldier
+  const s2 = setup();
+  H.nextTurn(s2); // tour 4 = B
+  const bear = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  s2.turn.step = 'attackers'; s2.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, pending: [], declared: false };
+  H.act(s2, 'B', { type: 'attack', id: bear, def: 'A' });
+  H.act(s2, 'B', { type: 'confirmAttack' });
+  const h1 = s2.players.A.zones.hand.length, bf0 = s2.players.A.zones.battlefield.length;
+  MT.Rules._forceStep(s2, 'end'); H.resolve(s2); // fin du tour de B : déclencheur différé (B a attaqué A)
+  if (s2.players.A.zones.hand.length !== h1) return 'A a pioché alors que B l’a attaqué';
+  if (s2.players.A.zones.battlefield.length !== bf0 + 3) return 'champ de bataille de A : ' + bf0 + ' → ' + s2.players.A.zones.battlefield.length + ' (3 jetons attendus)';
+  const toks = s2.players.A.zones.battlefield.map((id) => s2.cards[id]).filter((c) => c && c.token);
+  if (toks.length !== 3) return 'jetons créés : ' + toks.length;
+  for (const c of toks) { const q = MT.Rules._pt(s2, c); if (q.p !== 1 || q.t !== 1) return 'jeton ' + q.p + '/' + q.t; }
+  if ((s2.fgEmb || []).length) return 'déclencheur différé non consommé (branche attaque)';
+  if (s2.log.some((l) => /✋/.test(l.msg))) return 'ligne manuelle : ' + s2.log.find((l) => /✋/.test(l.msg)).msg;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
