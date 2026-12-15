@@ -19500,5 +19500,61 @@ t("Curious Colossus : à l'arrivée, les créatures d'un adversaire ciblé devie
   return (pa.p === 1 && pa.t === 1 && MT.Rules.isType(s.db, s.cards[giant], 'Coward')) ? true : 'l’animation permanente s’est perdue à la fin du tour';
 });
 
+// 472. Hot Pursuit : à l'arrivée, suspecte et provoque (tant que Hot Pursuit reste en jeu) une créature
+// adverse ; au début du combat, si au moins deux joueurs ont perdu, prend le contrôle des créatures
+// provoquées et/ou suspectes jusqu'à la fin du tour, les dégage et leur donne la célérité.
+t('Hot Pursuit : suspecte + provoque liée à l’hôte, puis prend le contrôle des créatures goadées/suspectes si deux joueurs ont perdu', () => {
+  const hp = { key: 'test-hp', name: 'Hot Pursuit', type: 'Enchantment',
+    text: 'When this enchantment enters, suspect target creature an opponent controls. As long as this enchantment remains on the battlefield, that creature is also goaded.\nAt the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn. Untap them. They gain haste until end of turn.',
+    cost: '{1}{R}', cmc: 2,
+    forge: 'Name:Hot Pursuit\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigSuspect | TriggerDescription$ When CARDNAME enters, suspect target creature an opponent controls. As long as CARDNAME remains on the battlefield, that creature is also goaded.\nSVar:TrigSuspect:DB$ AlterAttribute | ValidTgts$ Creature.OppCtrl | TgtPrompt$ Select target creature an opponent controls | Attributes$ Suspected | SubAbility$ DBEffect\nSVar:DBEffect:DB$ Effect | StaticAbilities$ IsGoaded | RememberObjects$ Targeted | ForgetOnMoved$ Battlefield | Duration$ UntilHostLeavesPlay\nSVar:IsGoaded:Mode$ Continuous | Affected$ Creature.IsRemembered | Goad$ True | Description$ As long as EFFECTSOURCE remains on the battlefield, that creature is also goaded.\nT:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | CheckSVar$ PlayerCountHasLost$Amount | SVarCompare$ GE2 | TriggerZones$ Battlefield | Execute$ TrigGainControl | TriggerDescription$ At the beginning of combat on your turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end of turn. Untap them. They gain haste until end of turn.\nSVar:TrigGainControl:DB$ GainControl | AllValid$ Creature.IsGoaded,Creature.IsSuspected | LoseControl$ EOT | Untap$ True | AddKWs$ Haste' };
+  const db2 = Object.assign({}, db, { 'test-hp': hp });
+  const cov = MT.Rules.coverage(db2, 'test-hp');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game3(db2);
+  MT.State.addPlayer(s, 'D', 'Dan'); s.players.D.life = 20; s.players.D.deck = { cards: [] };
+  const b = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const c0 = H.add(s, 'C', k('Hill Giant'), 'battlefield');
+  const d0 = H.add(s, 'D', k('Llanowar Elves'), 'battlefield');
+  const id = H.add(s, 'A', 'test-hp', 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  for (const q of ['A', 'B', 'C', 'D']) MT.Rules.action(s, q, { type: 'pass' });
+  const tr = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === id && x.needT);
+  if (!tr) return 'aucun déclencheur en attente de cible (pile : ' + JSON.stringify((s.stack || []).map((x) => ({ k: x.kind, nT: x.nT, needT: x.needT }))) + ')';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ id: b }] });
+  H.resolve(s); MT.Rules.sba(s);
+  if (!s.cards[b].suspected) return 'la créature ciblée n’est pas suspecte';
+  if (!MT.Rules.kwOf(s, s.cards[b]).menace) return 'la créature suspecte n’a pas la menace';
+  if (!MT.Rules._fg.goadsOf(s, s.cards[b]).some((g) => g.by === 'A')) return 'la créature n’est pas provoquée : ' + JSON.stringify(s.cards[b].goads);
+  // Une autre créature suspecte seule (sans provocation)
+  s.cards[c0].suspected = true;
+  // Un seul joueur a perdu : le déclencheur de combat ne fait rien
+  s.players.B.lost = true; s.players.C.lost = false;
+  s.turn = { pid: 'A', n: 3, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  if (s.stack.length) return 'un seul joueur a perdu : le déclencheur ne doit pas se lever';
+  if (s.cards[b].ctrl !== 'B' || s.cards[c0].ctrl !== 'C') return 'contrôle modifié alors que la condition n’est pas remplie';
+  // Deux joueurs perdus : contrôle des provoquées/suspectes, dégagées, célérité
+  s.players.C.lost = true;
+  s.cards[b].tapped = true; s.cards[c0].tapped = true;
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  if (s.stack.length !== 1) return 'déclencheur de combat : pile = ' + s.stack.length + ' (1 attendu)';
+  H.resolve(s); MT.Rules.sba(s);
+  if (s.cards[b].ctrl !== 'A') return 'Grizzly Bears (provoquée/suspecte) reste contrôlée par ' + s.cards[b].ctrl;
+  if (s.cards[c0].ctrl !== 'A') return 'Hill Giant (suspecte) reste contrôlée par ' + s.cards[c0].ctrl;
+  if (s.cards[d0].ctrl !== 'D') return 'la créature non provoquée/non suspecte a changé de contrôle';
+  if (s.cards[b].tapped || s.cards[c0].tapped) return 'les créatures prises n’ont pas été dégagées';
+  if (!MT.Rules.kwOf(s, s.cards[b]).haste || !MT.Rules.kwOf(s, s.cards[c0]).haste) return 'les créatures prises n’ont pas la célérité';
+  // L'hôte quitte le champ de bataille : la provocation liée à Hot Pursuit s'éteint, pas la suspicion
+  const bd = H.add(s, 'A', k('Break Down'), 'hand');
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A', key: k('Break Down'), targets: [{ id }] }, 'Destroy target artifact or enchantment.', s.cards[bd]);
+  MT.Rules.sba(s);
+  if (H.zone(s, id) !== 'graveyard') return 'Hot Pursuit n’est pas parti au cimetière : ' + H.zone(s, id);
+  if (MT.Rules._fg.goadsOf(s, s.cards[b]).length) return 'la provocation survit à la sortie de Hot Pursuit';
+  if (!s.cards[b].suspected) return 'la suspicion ne devait pas s’éteindre avec Hot Pursuit';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

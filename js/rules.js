@@ -503,7 +503,7 @@
         if (x === 'FullyUnlocked') return !!(c.doors && c.doors[0] && c.doors[1]);
         if (x === 'IsSuspected') return !!c.suspected; if (x === 'IsSolved') return !!c.solved; if (x === 'IsPrepared') return !!c.prepared;
         if (x === 'IsGoaded') { // provoquée (701.15) : effet ponctuel ou statique « Goad$ True »
-          if ((c.goads || []).length) return true;
+          if ((c.goads || []).some((g) => !g.host || (s.cards[g.host] && zoneOf(s, g.host) === 'battlefield'))) return true;
           if (fgGoadChk) return false; fgGoadChk = 1; // garde : fgAff → fgValid → ici
           try { return fgAff(s, 'fg', c).some(([, st]) => st.fg.Goad === 'True'); } finally { fgGoadChk = 0; }
         }
@@ -2612,7 +2612,7 @@
     if (st.scope === scope && (!st.fg.Affected || fgValid(s, o, st.fg.Affected, { card: c })) && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) out.push([o, st]); return out; }
   // Provocations : effets ponctuels (c.goads) + statiques « is goaded » (Forge Goad$ True, 701.15)
   let fgGoadChk = 0; // garde de récursion pour le filtre IsGoaded (fgAff → fgValid)
-  const goadsOf = (s, c) => (c.goads || []).concat(fgAff(s, 'fg', c).filter(([, st]) => st.fg.Goad === 'True').map(([o]) => ({ by: o.ctrl })))
+  const goadsOf = (s, c) => (c.goads || []).filter((g) => !g.host || (s.cards[g.host] && zoneOf(s, g.host) === 'battlefield')).concat(fgAff(s, 'fg', c).filter(([, st]) => st.fg.Goad === 'True').map(([o]) => ({ by: o.ctrl })))
     .concat((() => { try { return (fx(s, c).kw || {}).goaded ? [{ by: (bfCards(s).find((o) => o.attachedTo === c.id) || {}).ctrl || null }] : []; } catch (e) { return []; } })()); // « is goaded » (Œil de Nidhogg)
   // Toutes les statiques Forge simples d'un mode dont la condition est remplie : [[source, paramètres]]
   function fgStatsAll(s, mode) { const out = []; for (const o of bfCards(s)) for (const st of info(s.db, o).statics) if (st.scope === 'fg:' + mode && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) out.push([o, st.fg, st.sc]); return out; }
@@ -5833,6 +5833,7 @@
     if (/^Imprinted\$(CardPower|CardToughness|CardManaCost)$/.test(base)) return true; // Duplicant : force/endurance de la dernière carte empreinte
     if (/^Count\$CardCounters\.[A-Za-z0-9+\/-]+$/.test(base)) return true;   // Lion Sash : +X/+X par marqueur
     if (base === 'PlayerCountOpponents$Amount') return true;                  // Blazing Sunsteel : +1/+0 par adversaire
+    if (base === 'PlayerCountHasLost$Amount') return true;                   // Hot Pursuit : « if two or more players have lost the game »
     { const m = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Counters\.([A-Za-z0-9]+)$/); if (m) return true; } // Skrelv's Hive : « Corrupted — tant qu'un adversaire a trois marqueurs poison »
     { const m = base.match(/^PlayerCountOpponents\$(Highest|Lowest)Valid (.+)$/); if (m) return fgKnown(m[2]); } // Émérite de la trêve : « if an opponent controls more creatures than you »
     if (base === 'Revealed$CardPower') return true;
@@ -5932,6 +5933,7 @@
       if (/^ALL$/i.test(t2)) n = Object.values((rc && rc.counters) || {}).reduce((a, x) => a + (+x || 0), 0);
       else { const key2 = /^P1P1$/i.test(t2) ? '+1/+1' : /^M1M1$/i.test(t2) ? '-1/-1' : t2.toLowerCase(); n = (rc && rc.counters && rc.counters[key2]) || 0; } }
     else if (base === 'PlayerCountOpponents$Amount') n = Math.max(0, living(s).length - 1);
+    else if (base === 'PlayerCountHasLost$Amount') n = s.order.filter((q) => s.players[q] && s.players[q].lost).length; // Hot Pursuit
     else if (base === 'Sacrificed$CardPower') n = (s.lastSac && s.lastSac.pow) || 0;
     else if (base === 'Sacrificed$CardToughness') n = (s.lastSac && s.lastSac.tou) || 0;
     else if ((mm = base.match(/^Sacrificed\$Valid (.+)$/))) { // la créature sacrifiée correspond-elle au filtre (Nasty End)
@@ -6238,7 +6240,7 @@
   function fgChainOk(sc, ref) { return !fgWhy(sc, ref); }
   // Raison du refus (texte court) ou null si toute la chaîne est comprise
   // Effet Forge (DB$ Effect) : statiques temporaires traduites vers les mécanismes du site
-  const FG_EDUR = { '': 'turn', EndOfTurn: 'turn', UntilEndOfTurn: 'turn', UntilEndOfCombat: 'turn', Permanent: null, UntilTheEndOfYourNextTurn: 'next', UntilYourNextTurn: 'yourTurn', UntilYourNextEndStep: 'endStep', UntilHostLeavesPlayOrEOT: 'turn' };
+  const FG_EDUR = { '': 'turn', EndOfTurn: 'turn', UntilEndOfTurn: 'turn', UntilEndOfCombat: 'turn', Permanent: null, UntilHostLeavesPlay: null, UntilTheEndOfYourNextTurn: 'next', UntilYourNextTurn: 'yourTurn', UntilYourNextEndStep: 'endStep', UntilHostLeavesPlayOrEOT: 'turn' };
   let FG_EFF_D = 0;
   // Paramètres de déclencheur d'un nœud DelayedTrigger
   const fgDelT = (p) => { const o = {}; for (const k of Object.keys(p)) if (FG_PARAMS.has(k) && k !== 'TriggerDescription') o[k] = p[k]; o.TriggerDescription = p.TriggerDescription || p.SpellDescription || ''; return o; };
@@ -6353,6 +6355,11 @@
         && only(st, ['Mode', 'ValidCard', 'Caster', 'Description'])) out.push({ k: 'noCast', st });
       // « For each planeswalker you control, you may activate one of its loyalty abilities once this turn » (The Chain Veil)
       else if (st.Mode === 'NumLoyaltyAct' && /^(?:1|True)$/.test(st.Additional || '') && only(st, ['Mode', 'ValidCard', 'Additional', 'Description'])) out.push({ k: 'loyX', st });
+      // « As long as CARDNAME remains on the battlefield, that creature is also goaded. » (Hot Pursuit) :
+      // statique Continuous Goad$ True portée par l'effet sur la carte mémorisée, tant que l'hôte reste en jeu.
+      else if (st.Mode === 'Continuous' && st.Goad === 'True' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '')
+        && (st.AffectedZone || 'Battlefield') === 'Battlefield' && dur === 'UntilHostLeavesPlay' && p.RememberObjects
+        && only(st, ['Mode', 'Affected', 'AffectedZone', 'Goad', 'Description', 'Secondary'])) out.push({ k: 'goadHost', st });
       else return 'statique ' + st.Mode;
     }
     return out;
@@ -8504,6 +8511,7 @@
             // « That token attacks this combat if able » (Howlsquad Heavy) : la statique MustAttack de l'effet ne
             // se contente pas de rester dans fgEff — elle pose le drapeau lu par confirmAttack (c.forceAtk).
             if (k === 'mustAttack') for (const c of rem.filter(onBf)) { c.forceAtk = s.turn ? s.turn.n : 0; L(s, ctrl, `§1 attaque ce combat si possible (§0).`, [me.key, c.key]); }
+            if (k === 'goadHost') for (const c of rem.filter(onBf)) { c.goads = (c.goads || []).concat({ by: ctrl, perm: true, host: me.id }); L(s, ctrl, `§1 est provoqué(e) tant que §0 reste sur le champ de bataille.`, [me.key, c.key]); }
             if (k === 'loyX') { // The Chain Veil : une activation de loyauté supplémentaire par planeswalker ce tour-ci
               const nn0 = s.turn ? s.turn.n : 0; const P = s.players[ctrl];
               if (P) { P.loyExtra = P.loyExtra && P.loyExtra.n === nn0 ? { n: nn0, k: P.loyExtra.k + 1 } : { n: nn0, k: 1 }; }
@@ -18156,7 +18164,7 @@
       }
       return out;
     },
-    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, madnessInfo, madnessAsk, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, grantedMana, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, castModeChoices, modeSpec, modeCost, optCosts, cantExile, altPlays,    tgtCands, manaUnits, grantedMana,
+    cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, madnessInfo, madnessAsk, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, grantedMana, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf, goadsOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, castModeChoices, modeSpec, modeCost, optCosts, cantExile, altPlays,    tgtCands, manaUnits, grantedMana,
     coverage, // bilan d'automatisation d'une carte (utilisé par le rapport d'import)
     _fgWhy: (db, key) => { const i = info(db, { key }); const sc = fgScript(db[key], i.name); return sc ? { trig: sc.trig.map((p) => ({ ex: p.Execute, why: p.Execute ? fgWhy(sc, p.Execute) : null })), svar: Object.keys(sc.svar || {}) } : 'pas de script'; },
     setCards,
