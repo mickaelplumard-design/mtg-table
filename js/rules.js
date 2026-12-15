@@ -13557,8 +13557,8 @@
           if (b.NonLegendary === 'True') ex.push("it isn't legendary");
           if (b.AddKeywords) ex.push('it has ' + String(b.AddKeywords).split(' & ').join(' and ').toLowerCase());
           if (b.Duration === 'UntilEndOfTurn') ex.push('until end of turn');
-          addPick(s, c.ctrl, `${St().cardName(s, c)} : copier quel permanent ?`, cands.map((o) => o.id).concat('none'),
-            { op: 'copyEnter', id: c.id, except: ex.join(', '), extra: '', addTypes: b.AddTypes || '' }, c.key, null,
+          addPick(s, c.ctrl, `${St().cardName(s, c)} : copier quel permanent ?${b.IntoPlayTapped === 'True' ? ' (arrive engagée)' : ''}`, cands.map((o) => o.id).concat('none'),
+            { op: 'copyEnter', id: c.id, except: ex.join(', '), extra: (b.IntoPlayTapped === 'True' ? 'enters tapped' : ''), addTypes: b.AddTypes || '', tapped: b.IntoPlayTapped === 'True' }, c.key, null,
             cands.map((o) => `${St().cardName(s, o)} (${pn(s, o.ctrl)})`).concat('Ne rien copier'));
         }
       }
@@ -14676,6 +14676,7 @@
       if (/isn't legendary|not legendary/i.test(o.except || '')) c.nonLeg = true;
       if (/\bhas haste\b/i.test(o.except || '')) c.permKw = Object.assign({}, c.permKw, { haste: true });
       if (/until end of turn/i.test(o.except || '')) c.cloneEot = true;
+      if (o.tapped) c.tapped = true; // Vesuva : « enter tapped as a copy of any land »
       const isCre = isCreature(s.db, c);
       if (/additional \+1\/\+1 counter/i.test(o.except || '') && (isCre || !/if it's a creature/i.test(o.except))) c.counters['+1/+1'] = (c.counters['+1/+1'] || 0) + 1;
       if (isType(s.db, c, 'Planeswalker') && !c.counters['loyauté']) { c.counters['loyauté'] = num(info(s.db, c).loyalty) + (/additional loyalty/i.test(o.except || '') ? 1 : 0); c.pw = true; }
@@ -17712,7 +17713,7 @@
       if (lc) { out.manual.push(...left(null, '', dry(lc[1])).map((x) => '[niveau] ' + x)); continue; }
       if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2) && !trigNorm.has(nrmT(l2)) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
-      if (/enter(?: the battlefield)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^Double team(?: \(|$)|^Tribute \d+(?: \(|$)|^Read ahead\b|^The first spell you cast from exile each turn has cascade\b|^A deck can have any number of cards named/i.test(l)) continue;
+      if (/enter(?: the battlefield)?(?: tapped)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^Double team(?: \(|$)|^Tribute \d+(?: \(|$)|^Read ahead\b|^The first spell you cast from exile each turn has cascade\b|^A deck can have any number of cards named/i.test(l)) continue;
       if ((i.fgCov || []).includes(l)) continue;
       // Saga : les chapitres « I — … » sont déjà pilotés par le script Forge (K:Chapter), pas par le texte Oracle
       if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue;

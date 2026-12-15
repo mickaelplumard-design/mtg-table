@@ -18598,5 +18598,34 @@ t('Clackbridge Troll : un adversaire sacrifie pour déclencher l’effet, sinon 
   return true;
 });
 
+// 444. Vesuva : arrive engagée comme une copie du terrain choisi (ETBReplacement IntoPlayTapped)
+t('Vesuva : copie un terrain en arrivant engagée, ou reste elle-même dégagée', () => {
+  const jouer = (copier) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 6, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    s.stack = []; s.choices = [];
+    const forest = H.add(s, 'A', k('Forest'), 'battlefield');
+    const x = H.add(s, 'A', k('Vesuva'), 'hand');
+    H.act(s, 'A', { type: 'cast', id: x, free: true });
+    let ch = null;
+    for (let i = 0; i < 15 && !ch; i++) { ch = (s.choices || [])[0] || null; if (!ch) MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' }); }
+    if (!ch || !ch.op || ch.op.op !== 'copyEnter') return { err: 'choix de copie absent : ' + JSON.stringify(ch && ch.op) };
+    if (!(ch.options || []).includes(forest)) return { err: 'le terrain n’est pas proposé : ' + JSON.stringify(ch.options) };
+    MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: copier ? forest : 'none' });
+    return { s, x };
+  };
+  // 1) copie : engagée et terrain de forêt
+  const a = jouer(true); if (a.err) return a.err;
+  if (a.s.cards[a.x].copyOf !== k('Forest')) return 'copyOf = ' + a.s.cards[a.x].copyOf;
+  if (!a.s.cards[a.x].tapped) return 'la copie de Vesuva n’est pas engagée';
+  if (!MT.Rules.isType(a.s, a.s.cards[a.x], 'Land')) return 'la copie n’est pas un terrain : ' + MT.Rules.info(a.s.db, a.s.cards[a.x]).type;
+  // 2) refus : Vesuva reste elle-même, dégagée
+  const b = jouer(false); if (b.err) return b.err;
+  if (b.s.cards[b.x].copyOf) return 'elle a copié malgré le refus : ' + b.s.cards[b.x].copyOf;
+  if (b.s.cards[b.x].tapped) return 'elle est engagée sans copie';
+  const cov = MT.Rules.coverage(db, k('Vesuva'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
