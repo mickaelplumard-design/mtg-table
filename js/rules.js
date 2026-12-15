@@ -1339,6 +1339,17 @@
       };
       if (mine.length && mine.every(eqGrant)) { out.lines.push(l);
         for (const p of mine) { const g = eqGrant(p); out.statics.push({ scope: 'fgty', fg: p, sc, eq: { acts: g.acts, grants: g.grants }, p: 0, t: 0, kw: [] }); } continue; }
+      // Statique accordée par un SVar référencé par une enveloppe « Card.Self+condition » (The Seriema :
+      // « N+ | Flying » puis « Other tapped legendary creatures you control have indestructible. »).
+      const refMine = [];
+      for (const p of sc.stat) { if (!(p.Mode === 'Continuous' && p.AddStaticAbility)) continue;
+        if (!only(p, ['Mode', 'Affected', 'AffectedZone', 'AddStaticAbility', 'AddType', 'AddKeyword', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness', 'Station', 'Description', 'IsPresent', 'PresentCompare', 'Condition', 'EffectZone'])) continue;
+        if (!/^Card\.Self\b/.test(String(p.Affected || ''))) continue;
+        const hp = sc.svar[String(p.AddStaticAbility).trim()] && fgParams(sc.svar[String(p.AddStaticAbility).trim()]);
+        if (!hp || !hp.Description || !ok(hp) || !dSegs(hp).some((x) => strip(x) === strip(l))) continue;
+        refMine.push({ p, hp }); }
+      if (refMine.length) { out.lines.push(l);
+        for (const { p, hp } of refMine) out.statics.push({ scope: 'fg', fg: hp, wrap: p, sc, cond: p.Affected, p: 0, t: 0, kw: String(hp.AddKeyword || '').split(' & ').filter(Boolean).map(fgKwKey).filter(Boolean) }); continue; }
       if (!mine.length || !mine.every(ok)) continue;
       out.lines.push(l);
       for (const p of mine) { const ks = p.AddKeyword ? String(p.AddKeyword).split(' & ').map((k) => k.trim()) : []; const wd = ks.map((k) => k.match(FG_WARD)).find(Boolean);

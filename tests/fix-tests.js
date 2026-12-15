@@ -18981,5 +18981,26 @@ t("Rendmaw, Creaking Nest : chaque joueur crée un jeton Oiseau 2/2 vol engagé,
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// 455. The Seriema : à 7+ marqueurs charge, les autres créatures légendaires engagées que tu contrôles ont l'indestructible
+t("The Seriema : 7+ marqueurs charge accordent l'indestructible aux autres créatures légendaires engagées", () => {
+  const s = H.game(db);
+  const ser = H.add(s, 'A', k('The Seriema'), 'battlefield');
+  s.cards[ser].counters = { charge: 6 };
+  const leg = H.add(s, 'A', k('Silumgar, the Drifting Death'), 'battlefield'); s.cards[leg].tapped = true;
+  const unt = H.add(s, 'A', k('Yoshimaru, Beloved Companion'), 'battlefield');
+  const nonleg = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); s.cards[nonleg].tapped = true;
+  const opp = H.add(s, 'B', k('Yorion, Sky Nomad'), 'battlefield'); s.cards[opp].tapped = true;
+  MT.Rules.sba(s);
+  if (MT.Rules.kwOf(s, s.cards[leg]).indestructible) return '6 marqueurs : déjà indestructible';
+  s.cards[ser].counters = { charge: 7 }; MT.Rules.sba(s);
+  if (!MT.Rules.kwOf(s, s.cards[leg]).indestructible) return '7 marqueurs : pas indestructible';
+  if (MT.Rules.kwOf(s, s.cards[unt]).indestructible) return 'non engagée : ne devrait pas l’avoir';
+  if (MT.Rules.kwOf(s, s.cards[nonleg]).indestructible) return 'non légendaire : ne devrait pas l’avoir';
+  if (MT.Rules.kwOf(s, s.cards[opp]).indestructible) return 'adverse : ne devrait pas l’avoir';
+  const cov = MT.Rules.coverage(db, k('The Seriema'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
