@@ -19377,5 +19377,40 @@ t('Shielding Plax et Canopy Cover : la créature enchantée n’est pas ciblable
   return true;
 });
 
+// 468. Skullwinder : « Quand cette créature arrive, renvoyez une carte ciblée depuis votre cimetière dans votre main,
+// puis choisissez un adversaire. Ce joueur renvoie dans sa main une carte de son cimetière. » — ChoosePlayer puis
+// ChangeZone | DefinedPlayer$ ChosenPlayer | Chooser$ ChosenPlayer | ChangeType$ Card.ChosenCtrl.
+t('Skullwinder : renvoie sa carte ciblée, puis l’adversaire choisi renvoie une carte de son cimetière', () => {
+  const db2 = Object.assign({}, db, {
+    'test:skullwinder': { key: 'test:skullwinder', name: 'Skullwinder', type: 'Creature — Snake', cost: '{2}{G}', cmc: 3, power: '1', toughness: '3',
+      text: "Deathtouch\nWhen this creature enters, return target card from your graveyard to your hand, then choose an opponent. That player returns a card from their graveyard to their hand.",
+      forge: "Name:Skullwinder\nManaCost:2 G\nTypes:Creature Snake\nPT:1/3\nK:Deathtouch\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigChangeZone | TriggerDescription$ When CARDNAME enters, return target card from your graveyard to your hand, then choose an opponent. That player returns a card from their graveyard to their hand.\nSVar:TrigChangeZone:DB$ ChangeZone | Origin$ Graveyard | Destination$ Hand | ValidTgts$ Card.YouCtrl | TgtPrompt$ Select target card in your graveyard | SubAbility$ ChooseP\nSVar:ChooseP:DB$ ChoosePlayer | Defined$ You | Choices$ Player.Opponent | SubAbility$ DBChangeZone\nSVar:DBChangeZone:DB$ ChangeZone | Hidden$ True | Mandatory$ True | ChangeType$ Card.ChosenCtrl | SelectPrompt$ Select a card in your graveyard | DefinedPlayer$ ChosenPlayer | Chooser$ ChosenPlayer | ChangeNum$ 1 | Origin$ Graveyard | Destination$ Hand | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearChosenPlayer$ True" },
+  });
+  const cov = MT.Rules.coverage(db2, 'test:skullwinder');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2); s.phase = 'game';
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const theirs = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+  const sw = H.add(s, 'A', 'test:skullwinder', 'hand');
+  H.act(s, 'A', { type: 'cast', id: sw, free: true });
+  if (!(s.stack || []).length) return 'Skullwinder non lancé';
+  let searchedA = false, searchedB = false;
+  H.pickValue = 'B';
+  for (let i = 0; i < 60; i++) {
+    if (s.players.A.search) { H.act(s, 'A', { type: 'searchPick', id: mine }); H.act(s, 'A', { type: 'searchDone' }); searchedA = true; continue; }
+    if (s.players.B.search) { H.act(s, 'B', { type: 'searchPick', id: theirs }); H.act(s, 'B', { type: 'searchDone' }); searchedB = true; continue; }
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    if (!s.stack.length && searchedA && searchedB) break;
+    H.act(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  H.pickValue = null;
+  if (!searchedA) return 'A n’a pas eu sa fenêtre de choix dans son cimetière';
+  if (H.zone(s, mine) !== 'hand') return 'la carte de A n’est pas revenue en main (' + H.zone(s, mine) + ')';
+  if (!searchedB) return 'l’adversaire choisi n’a pas eu à choisir dans son cimetière';
+  if (H.zone(s, theirs) !== 'hand') return 'la carte de B n’est pas revenue en main (' + H.zone(s, theirs) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
