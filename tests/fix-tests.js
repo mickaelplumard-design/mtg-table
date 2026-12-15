@@ -20669,5 +20669,36 @@ t("Champions of Minas Tirith : l'adversaire paie X (cartes en main) ou ne peut p
   return true;
 });
 
+// 503. Emberwilde Captain : quand un adversaire attaque le monarque, la créature inflige à cet
+// attaquant un nombre de blessures égal au nombre de cartes dans SA main (X = Count$ValidHand
+// Card.OwnedBy TriggeredAttackingPlayer).
+t("Emberwilde Captain : blessures à l'attaquant égal au nombre de cartes de sa main, seulement contre le monarque", () => {
+  const key = k('Emberwilde Captain');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const monter = (mon) => {
+    const s = H.game(db); s.phase = 'game';
+    H.add(s, 'A', key, 'battlefield');
+    s.monarch = mon;
+    const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false;
+    H.add(s, 'B', k('Forest'), 'hand'); H.add(s, 'B', k('Forest'), 'hand'); H.add(s, 'B', k('Forest'), 'hand'); // main de B = 3
+    s.turn = { pid: 'B', n: 3, step: 'attackers' }; s.prio = { pid: 'B', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'B', { type: 'attack', id: bear, def: 'A' });
+    H.act(s, 'B', { type: 'confirmAttack' });
+    return s;
+  };
+  const c = monter('B'); // A n'est pas monarque
+  if (c.stack.some((x) => x.trig)) return 'déclencheur posé alors que A n’est pas monarque';
+  const a = monter('A');
+  if (!a.stack.some((x) => x.trig)) return 'déclencheur absent de la pile';
+  const pvAvant = a.players.B.life;
+  H.resolve(a);
+  const pvApres = a.players.B.life;
+  if (pvAvant - pvApres !== 3) return 'B perd ' + (pvAvant - pvApres) + ' PV (3 attendus, sa main)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
