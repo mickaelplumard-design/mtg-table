@@ -20200,5 +20200,116 @@ t("Baldin, Century Herdmaster : endurance aux blessures de combat pendant ton to
   return true;
 });
 
+// 488. Atraxa, Grand Unifier : ETB révèle 10, choisit une carte par type parmi les révélées, le reste au fond.
+t("Atraxa, Grand Unifier : ETB révèle 10, une carte par type en main, le reste au fond", () => {
+  const key = k('Atraxa, Grand Unifier');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 9, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const at = H.add(s, 'A', key, 'hand');
+  const sol = H.add(s, 'A', k('Sol Ring'), 'library'), bolt = H.add(s, 'A', k('Lightning Bolt'), 'library');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'library'), island = H.add(s, 'A', k('Island'), 'library');
+  const counter = H.add(s, 'A', k('Counterspell'), 'library'), elves = H.add(s, 'A', k('Llanowar Elves'), 'library');
+  const forest = H.add(s, 'A', k('Forest'), 'library'), hill = H.add(s, 'A', k('Hill Giant'), 'library');
+  const mountain = H.add(s, 'A', k('Mountain'), 'library'), plains = H.add(s, 'A', k('Plains'), 'library');
+  s.players.A.zones.library = [sol, bolt, bears, island, counter, elves, forest, hill, mountain, plains];
+  MT.State._.moveCard(s, 'A', at, { zone: 'battlefield', pid: 'A' }, true);
+  s.prio = { pid: 'A', passed: [] };
+  let guard = 0;
+  while (guard++ < 40 && (s.stack.length || (s.choices || []).length)) {
+    if ((s.choices || []).length) {
+      const ch = s.choices[0];
+      if (ch.kind === 'multi') MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, values: [ch.items[0].v] });
+      else H.answer(s);
+    } else MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if ((s.choices || []).length || s.stack.length) return 'choix ou pile restants : ' + (s.choices || []).length + '/' + s.stack.length;
+  if (s.log.some((l) => /✋/.test(l.msg))) return 'avertissement manuel dans le journal';
+  const hand = s.players.A.zones.hand;
+  const inHand = new Set(hand.map((id) => s.cards[id].key));
+  if (hand.length !== 4 || ![sol, bears, bolt, island].every((x) => hand.includes(x))) return 'main : ' + hand.map((id) => s.db[s.cards[id].key].name).join(', ') + ' (Sol Ring, Grizzly Bears, Lightning Bolt, Island attendues)';
+  const lib = s.players.A.zones.library;
+  if (lib.length !== 6 || ![counter, elves, forest, hill, mountain, plains].every((x) => lib.includes(x))) return 'bibliothèque : ' + lib.length + ' cartes restantes inattendues';
+  const cA = s.cards[at];
+  if (cA.chosenType !== undefined || (cA.fgImp || []).length || (cA.fgMem || []).length) return 'nettoyage incomplet : chosenType=' + cA.chosenType + ' fgImp=' + JSON.stringify(cA.fgImp) + ' fgMem=' + JSON.stringify(cA.fgMem);
+  return true;
+});
+
+// 489. Nicol Bolas, Planeswalker : −9 cible un joueur OU un planeswalker ; « ce joueur ou le contrôleur de ce planeswalker »
+t('Nicol Bolas, Planeswalker : −9 blesse 7, défausse 7 et sacrifie 7 (joueur ou contrôleur du planeswalker)', () => {
+  const key = k('Nicol Bolas, Planeswalker');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 9, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const bolas = H.add(s, 'A', key, 'battlefield'); s.cards[bolas].counters = { 'loyauté': 9 };
+  for (let i = 0; i < 10; i++) H.add(s, 'B', k('Forest'), 'hand');
+  for (let i = 0; i < 9; i++) H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.act(s, 'A', { type: 'activate', id: bolas, idx: 2 });
+  if (!s.stack[0]) return 'capacité −9 non empilée';
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[0].sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 13) return 'vie de Bob = ' + s.players.B.life + ' (13 attendue)';
+  if (s.players.B.zones.hand.length !== 3) return 'main de Bob = ' + s.players.B.zones.hand.length + ' (3 attendue)';
+  if (s.players.B.zones.battlefield.length !== 2) return 'champ de Bob = ' + s.players.B.zones.battlefield.length + ' (2 attendus)';
+  if (s.players.B.zones.graveyard.length !== 14) return 'cimetière de Bob = ' + s.players.B.zones.graveyard.length + ' (14 attendues)';
+  // cible planeswalker : c'est son contrôleur (Bob) qui défausse et sacrifie
+  const s2 = H.game(db); s2.phase = 'game'; s2.turn = { pid: 'A', n: 9, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const b2 = H.add(s2, 'A', key, 'battlefield'); s2.cards[b2].counters = { 'loyauté': 9 };
+  const pw = H.add(s2, 'B', k('Jace, the Mind Sculptor'), 'battlefield'); s2.cards[pw].counters = { 'loyauté': 10 };
+  for (let i = 0; i < 7; i++) H.add(s2, 'B', k('Forest'), 'hand');
+  for (let i = 0; i < 7; i++) H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  H.act(s2, 'A', { type: 'activate', id: b2, idx: 2 });
+  if (!s2.stack[0]) return 'capacité −9 (cible planeswalker) non empilée';
+  H.act(s2, 'A', { type: 'setTargets', sid: s2.stack[0].sid, targets: [{ id: pw }] });
+  H.resolve(s2);
+  if (s2.players.B.life !== 20) return 'vie de Bob modifiée par une cible planeswalker : ' + s2.players.B.life;
+  if (s2.players.B.zones.hand.length !== 0) return 'main de Bob après défausse (cible planeswalker) = ' + s2.players.B.zones.hand.length;
+  if (s2.players.B.zones.battlefield.length !== 1) return 'champ de Bob après sacrifice (cible planeswalker) = ' + s2.players.B.zones.battlefield.length + ' (1 attendu)';
+  if (s2.players.B.zones.graveyard.length !== 14) return 'cimetière de Bob (cible planeswalker) = ' + s2.players.B.zones.graveyard.length + ' (14 attendues)';
+  return true;
+});
+
+// 490. Jace, the Mind Sculptor : 0 pioche 3 puis remet 2 cartes de la main au-dessus ; −12 exile la bibliothèque puis mélange la main.
+t('Jace, the Mind Sculptor : 0 remet deux cartes au-dessus, −12 exile la bibliothèque puis mélange la main', () => {
+  const key = k('Jace, the Mind Sculptor');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 9, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const jace = H.add(s, 'A', key, 'battlefield'); s.cards[jace].counters = { 'loyauté': 3 };
+  const i1 = H.add(s, 'A', k('Island'), 'library'), m1 = H.add(s, 'A', k('Mountain'), 'library'), f1 = H.add(s, 'A', k('Forest'), 'library');
+  s.players.A.zones.library = [i1, m1, f1];
+  H.add(s, 'A', k('Grizzly Bears'), 'hand'); H.add(s, 'A', k('Hill Giant'), 'hand');
+  H.act(s, 'A', { type: 'activate', id: jace, idx: 1 });
+  H.resolve(s, 1);
+  if ((s.cards[jace].counters['loyauté'] || 0) !== 3) return 'loyauté après 0 = ' + s.cards[jace].counters['loyauté'] + ' (3 attendue)';
+  if (s.players.A.zones.hand.length !== 5) return 'main après pioche de 3 = ' + s.players.A.zones.hand.length + ' (5 attendue)';
+  const sp = s.players.A.search;
+  if (!sp || sp.zone !== 'hand' || sp.n !== 2) return 'fenêtre de main absente : ' + JSON.stringify(sp && { zone: sp.zone, n: sp.n });
+  const p1 = s.players.A.zones.hand[0], p2 = s.players.A.zones.hand[1];
+  H.act(s, 'A', { type: 'searchPick', id: p1 }); H.act(s, 'A', { type: 'searchPick', id: p2 });
+  if (s.players.A.search) return 'la fenêtre de main est restée ouverte';
+  const lib = s.players.A.zones.library;
+  if (lib.length !== 2 || !lib.includes(p1) || !lib.includes(p2) || s.players.A.zones.hand.length !== 3) return 'bibliothèque/main inattendues : lib=' + lib.length + ' main=' + s.players.A.zones.hand.length;
+  // −12
+  const s2 = H.game(db); s2.phase = 'game'; s2.turn = { pid: 'A', n: 9, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const j2 = H.add(s2, 'A', key, 'battlefield'); s2.cards[j2].counters = { 'loyauté': 12 };
+  for (let i = 0; i < 5; i++) H.add(s2, 'B', k('Forest'), 'library');
+  for (let i = 0; i < 3; i++) H.add(s2, 'B', k('Island'), 'hand');
+  H.add(s2, 'A', k('Grizzly Bears'), 'hand'); H.add(s2, 'A', k('Hill Giant'), 'hand');
+  H.act(s2, 'A', { type: 'activate', id: j2, idx: 3 });
+  if (!s2.stack[0]) return 'capacité −12 non empilée';
+  H.act(s2, 'A', { type: 'setTargets', sid: s2.stack[0].sid, targets: [{ pid: 'B' }] });
+  H.resolve(s2);
+  if ((s2.cards[j2].counters['loyauté'] || 0) !== 0) return 'loyauté après −12 = ' + s2.cards[j2].counters['loyauté'] + ' (0 attendue)';
+  if (s2.players.B.zones.exile.length !== 5) return 'exil de Bob = ' + s2.players.B.zones.exile.length + ' (5 attendues)';
+  if (s2.players.B.zones.hand.length !== 0) return 'main de Bob = ' + s2.players.B.zones.hand.length + ' (0 attendue)';
+  if (s2.players.B.zones.library.length !== 3) return 'bibliothèque de Bob = ' + s2.players.B.zones.library.length + ' (3 attendues)';
+  if (s2.players.A.zones.hand.length !== 2 || s2.players.A.zones.library.length !== 0) return 'le joueur non ciblé a été mélangé';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
