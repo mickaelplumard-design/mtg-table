@@ -18,13 +18,20 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 943 cartes automatisées sur 34 482** (86,8 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 947 cartes automatisées sur 34 482** (86,8 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 543 cartes automatisées sur 11 368** soit **92,8 %**, et **98,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 818 cartes bloquées, 7 sans fiche.
+  **10 546 cartes automatisées sur 11 368** soit **92,8 %**, et **98,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 815 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Solemn Doomguide** (4 decks) : « Each creature card in your graveyard that's a Cleric, Rogue, Warrior, and/or
+  Wizard has unearth {1}{B}. » `zkwTxt` apprend `Unearth` (statique Forge `AffectedZone$ Graveyard`,
+  `AddKeyword$ Unearth:1 B`) : le mot-clé accordé arrive dans `c.zKw` et `parseRuleMods` en fait une voie
+  d'exhumation depuis le cimetière. Débloque aussi **Mishra, Tamer of Mak Fawa** (3 decks) et **Sedris, the
+  Traitor King** (3), et au corpus **Kaervek, the Punisher** (4), **Mirror of Life Trapping** (3), **Ryan
+  Sinclair**, **Synthesis Pod**, **Wand of Wonder**. 3 cartes aux decks (10 emplacements, pondéré 98,5 %),
+  4 au corpus (hors périmètre EDHREC), 0 perte.
 - **Keen Duelist** (4 decks) : « At the beginning of your upkeep, you and target opponent each reveal the top
   card of your library. You each lose life equal to the mana value of the card revealed by the other player.
   You each put the card you revealed into your hand. » `PeekAndReveal` accepte `Defined$ TargetedAndYou` (il
