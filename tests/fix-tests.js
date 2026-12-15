@@ -20136,5 +20136,22 @@ t("Zurzoth, Chaos Rider : jeton Diable (hors tour adverse, 1re carte) puis pioch
   return true;
 });
 
+// 486. Venser, the Sojourner : −1 « les créatures ne peuvent pas être bloquées ce tour-ci » (statique CantBlockBy portée par l'effet)
+t("Venser, the Sojourner : −1 bloque toutes les créatures ce tour-ci et la carte est entièrement automatisée", () => {
+  const key = k('Venser, the Sojourner');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat((cov && cov.manual) || [], (cov && cov.trigUnknown) || [], (cov && cov.other) || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 9, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  const ven = H.add(s, 'A', key, 'battlefield'); s.cards[ven].counters = { 'loyauté': 5 };
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  if (!MT.Rules.canBlockAtt(s, s.cards[giant], s.cards[bear])) return 'blocage déjà interdit avant l’activation';
+  H.act(s, 'A', { type: 'activate', id: ven, idx: 1 }); H.resolve(s);
+  if ((s.cards[ven].counters['loyauté'] || 0) !== 4) return 'loyauté=' + s.cards[ven].counters['loyauté'] + ' (4 attendue)';
+  if (MT.Rules.canBlockAtt(s, s.cards[giant], s.cards[bear])) return 'Hill Giant peut encore bloquer Grizzly Bears après −1';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

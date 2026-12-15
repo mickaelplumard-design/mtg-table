@@ -2306,7 +2306,7 @@
       total++;
       let iss = [];
       try { const r = MT.Rules.coverage(db, c.key); if (r) iss = [].concat(r.manual || [], r.trigUnknown || [], r.other || []); } catch (e) { iss = []; }
-      if (iss.length) gaps.push({ n: d.name || '', w: String(iss[0]).slice(0, 160) }); else ok++;
+      if (iss.length) gaps.push({ n: d.name || '', w: String(iss[0]).slice(0, 160), k: c.key, img: d.img || '' }); else ok++;
     }
     return { total, ok, gaps };
   }
@@ -2321,22 +2321,18 @@
     const box = document.createElement('div');
     box.className = 'gapbox ' + (gaps.length ? 'warn' : 'ok');
     box.innerHTML = `<b>Automatisation : ${ok}/${total} cartes jouées entièrement.</b>` + (gaps.length
-      ? `<div class="gapnote">${gaps.length} carte${gaps.length > 1 ? 's' : ''} demanderont ton arbitrage à la main :</div><ul>`
-        + gaps.slice(0, 12).map((g) => `<li><b>${esc(g.n)}</b> — <i>${esc(g.w)}</i></li>`).join('') + '</ul>'
+      ? `<div class="gapnote">${gaps.length} carte${gaps.length > 1 ? 's demanderont' : ' demandera'} ton arbitrage à la main :</div><ul>`
+        + gaps.slice(0, 12).map((g) => { const img = g.img || (db[g.k] || {}).img || '';
+          return `<li>${img ? `<span class="gap-art" data-zimg="${esc(img)}"${g.k ? ` data-key="${esc(g.k)}"` : ''} title="Survoler la miniature pour voir l’illustration"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : ''}<span class="grow"><b>${esc(g.n)}</b> — <i>${esc(g.w)}</i></span></li>`; }).join('') + '</ul>'
         + (gaps.length > 12 ? `<div class="gapnote">… et ${gaps.length - 12} autres.</div>` : '')
       : '');
     // Inséré AVANT la ligne d'état, qui est posée en bas du panneau : après elle, le rapport
     // débordait sous le panneau et se superposait au texte « Deck importé ».
     st.parentNode.insertBefore(box, st);
     gapBox = box;
-    if (gaps.length) { // la liste complète (le résumé est coupé à 12)
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'small ghost';
-      b.textContent = gaps.length > 1 ? `📋 Voir les ${gaps.length} cartes` : '📋 Voir la carte'; b.title = 'Liste complète des cartes à arbitrer à la main';
-      b.onclick = () => openModal({ type: 'gaps' });
-      box.appendChild(document.createElement('br')); box.appendChild(b);
-    }
+    box.querySelectorAll('.gap-art').forEach((el) => { el.onclick = () => openModal({ type: 'gaps' }); });
     if (gaps.length && MT.Community && MT.Community.reportCards) {
-      MT.Community.reportCards(gaps, deck && deck.name).then((sent) => {
+      MT.Community.reportCards(gaps.map((g) => ({ n: g.n, w: g.w })), deck && deck.name).then((sent) => {
         if (!sent) return;
         const sm = document.createElement('small'); sm.textContent = ' — Cartes signalées pour amélioration automatique.';
         box.appendChild(sm); // pas innerHTML += : cela effacerait le bouton
@@ -7280,7 +7276,8 @@
       const g = gapReport || { gaps: [], total: 0, ok: 0 };
       box.innerHTML = `<div class="mh"><h3>🔍 Automatisation — ${esc(g.name || 'deck')}</h3><button data-close>Fermer</button></div><div class="mb">
         <p><b>${g.ok}/${g.total} cartes jouées entièrement.</b>${g.gaps.length === 1 ? ' Cette carte demandera ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).' : g.gaps.length ? ` Les ${g.gaps.length} autres demanderont ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).` : ' Rien à faire à la main.'}</p>
-        ${g.gaps.length ? `<ul class="gaplist">${g.gaps.map((x) => `<li><b>${esc(x.n)}</b> — <i>${esc(x.w)}</i></li>`).join('')}</ul>` : ''}</div>`;
+        ${g.gaps.length ? `<ul class="gaplist">${g.gaps.map((x) => { const img = x.img || (DB[x.k] || {}).img || '';
+          return `<li>${img ? `<span class="gap-art" data-zimg="${esc(img)}"${x.k ? ` data-key="${esc(x.k)}"` : ''} title="Survoler la miniature pour voir l’illustration"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : ''}<span class="grow"><b>${esc(x.n)}</b> — <i>${esc(x.w)}</i></span></li>`; }).join('')}</ul>` : ''}</div>`;
     } else if (modal.type === 'reveal') {
       const ks = (modal.keys || []).filter((k) => DB[k]);
       if (!ks.length) { closeModal(); return; }

@@ -6380,6 +6380,10 @@
       // carte mémorisée (« Targeted »), le bloqueur interdit est filtré sur le joueur choisi (« ChosenPlayer »).
       else if (st.Mode === 'CantBlockBy' && /^(?:Card|Creature|Permanent)\.IsRemembered$/.test(st.ValidAttacker || '') && st.ValidBlocker === 'Creature.RememberedPlayerCtrl'
         && only(st, ['Mode', 'ValidAttacker', 'ValidBlocker', 'Description']) && p.RememberObjects && eot) out.push({ k: 'cbP', st });
+      // « Creatures can't be blocked this turn » (Venser, the Sojourner ; Tezzeret, Gatebreaker ; Veiling Oddity) :
+      // statique CantBlockBy portée par l'effet, sans carte mémorisée : filtre sur l'attaquant (et le bloqueur).
+      else if (st.Mode === 'CantBlockBy' && st.ValidAttacker && fgKnown(st.ValidAttacker) && (!st.ValidBlocker || fgKnown(st.ValidBlocker))
+        && only(st, ['Mode', 'ValidAttacker', 'ValidBlocker', 'Description']) && eot) out.push({ k: 'cbAll', st });
       else if (st.Mode === 'Continuous' && /^(Card|Creature|Permanent)\.IsRemembered$/.test(st.Affected || '') && (st.AffectedZone || 'Battlefield') === 'Battlefield' && p.RememberObjects && eot
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
         && (!st.AddKeyword || String(st.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) out.push({ k: 'pump', st });
@@ -8653,6 +8657,10 @@
               const sauf = ex ? ' sauf par des créatures avec ' + ({ haste: 'la célérité', flying: 'le vol', reach: 'la portée', menace: 'la menace', trample: 'le piétinement', deathtouch: 'le contact mortel', lifelink: 'le lien de vie' }[ex[1].toLowerCase()] || String(ex[1]).toLowerCase()) : '';
               s.fgEff = (s.fgEff || []).concat({ k: 'cbTmp', ctrl, srcId: me.id, fg: st, until, n: n0 });
               L(s, ctrl, `§0 ne peut pas être bloqué(e) ${until ? DUR[until] : 'ce tour-ci'}${sauf}.`, [me.key]);
+            }
+            if (k === 'cbAll') { // « Creatures can't be blocked this turn » (Venser, Tezzeret, Veiling Oddity) : restriction globale de l'effet
+              s.fgEff = (s.fgEff || []).concat({ k: 'cbAll', ctrl, srcId: me.id, fg: st, until, n: n0 });
+              L(s, ctrl, st.ValidBlocker ? `Les créatures ne peuvent pas être bloquées par certaines créatures ${until ? DUR[until] : 'ce tour-ci'} (§0).` : `Les créatures ne peuvent pas être bloquées ${until ? DUR[until] : 'ce tour-ci'} (§0).`, [me.key]);
             }
             if (k === 'pump') for (const c of rem.filter(onBf)) {
               const a = +(st.AddPower || 0), d = +(st.AddToughness || 0); if (a || d) c.mods = (c.mods || []).concat({ p: a, t: d });
@@ -16945,7 +16953,10 @@
     for (const e of s.fgEff || []) {
       if (e.k === 'cbP' && e.srcId === at.id && b.ctrl === e.pid) return true; // « … par les créatures du joueur choisi » (The Black Gate)
       if (e.k === 'cbTmp' && e.srcId === at.id) { // « EFFECTSOURCE can't be blocked … » (Gingerbrute)
-        if (!e.fg.ValidBlocker || fgValid(s, at, e.fg.ValidBlocker, { card: b })) return true; } }
+        if (!e.fg.ValidBlocker || fgValid(s, at, e.fg.ValidBlocker, { card: b })) return true; }
+      if (e.k === 'cbAll') { // « Creatures can't be blocked this turn » (Venser, Tezzeret, Veiling Oddity)
+        const srcE = s.cards[e.srcId] || { id: e.srcId, ctrl: e.ctrl };
+        if (fgValid(s, srcE, e.fg.ValidAttacker, { card: at }) && (!e.fg.ValidBlocker || fgValid(s, srcE, e.fg.ValidBlocker, { card: b }))) return true; } }
     for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fgcb') continue; const p = st.fg;
       if (fgValid(s, o, p.ValidAttacker, { card: at }) && (!p.ValidBlocker || fgValid(s, o, p.ValidBlocker, { card: b })) && fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) return true;
