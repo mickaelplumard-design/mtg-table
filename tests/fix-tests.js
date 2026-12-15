@@ -18388,5 +18388,37 @@ t('Charix : les sorts adverses qui ciblent Charix coûtent {2} de plus', () => {
   return true;
 });
 
+t('Diffusion Sliver : contre le sort adverse ciblant un sliver, sauf si son contrôleur paie {2}', () => {
+  // 1) l'adversaire n'a pas de mana : le sort est contrecarré, la cible survit
+  const monter = (mana) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'B', n: 3, step: 'main1' }); s.prio = { pid: 'B', passed: [] };
+    H.add(s, 'A', k('Diffusion Sliver'), 'battlefield');
+    const cible = H.add(s, 'A', k('Predatory Sliver'), 'battlefield');
+    const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+    if (mana) { for (let i = 0; i < 2; i++) H.add(s, 'B', k('Mountain'), 'battlefield'); }
+    if (mana) { // engager deux montagnes : la réserve contient {R}{R}
+      const mts = s.players.B.zones.battlefield.filter((id) => s.cards[id].key === k('Mountain'));
+      for (const id of mts) H.act(s, 'B', { type: 'tapMana', id });
+      s.prio = { pid: 'B', passed: [] };
+    }
+    H.act(s, 'B', { type: 'cast', id: bolt, free: true });
+    const sid = s.stack[s.stack.length - 1].sid;
+    H.act(s, 'B', { type: 'setTargets', sid, targets: [{ id: cible }] });
+    return { s, cible, bolt };
+  };
+  const a = monter(false);
+  if (!a.s.stack.some((x) => x.kind === 'ability')) return 'Diffusion Sliver : aucun déclencheur posé sur la pile';
+  H.resolve(a.s);
+  if (H.zone(a.s, a.cible) !== 'battlefield') return 'sans payer : la cible a quitté le champ de bataille (' + H.zone(a.s, a.cible) + ')';
+  const b = monter(true);
+  for (let g = 0; g < 20 && !(b.s.choices || []).length; g++) MT.Rules.action(b.s, b.s.prio ? b.s.prio.pid : 'B', { type: 'pass' });
+  const ask = (b.s.choices || []).find((x) => x.kind === 'ask' && x.op && x.op.op === 'fgUnless');
+  if (!ask) return 'avec du mana : aucune question de paiement posée';
+  MT.Rules.action(b.s, 'B', { type: 'choose', cid: ask.cid, answer: true });
+  H.resolve(b.s);
+  if (H.zone(b.s, b.cible) !== 'graveyard') return 'en payant {2} : la cible est restée en ' + H.zone(b.s, b.cible);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
