@@ -18369,5 +18369,24 @@ t('Barbara Wright : les Sagas que tu contrôles ont lecture anticipée', () => {
   return true;
 });
 
+t('Charix : les sorts adverses qui ciblent Charix coûtent {2} de plus', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'B', n: 3, step: 'main1' }); s.prio = { pid: 'B', passed: [] };
+  for (let i = 0; i < 5; i++) H.add(s, 'B', k('Mountain'), 'battlefield');
+  const charix = H.add(s, 'A', k('Charix, the Raging Isle'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  const t1 = MT.Rules.castCheck(s, 'B', bolt, { targets: [{ id: charix }] });
+  if (t1.adj !== 2) return 'Charix : taxe ' + t1.adj + ' ok=' + t1.ok + ' why=' + (t1.why || '') + ' (attendu +2)';
+  const t2 = MT.Rules.castCheck(s, 'B', bolt, { targets: [{ id: bear }] });
+  if ((t2.adj || 0) !== 0) return 'Charix : taxe appliquée à une autre créature (' + t2.adj + ')';
+  // le contrôleur de Charix ne paie pas la taxe sur son propre sort
+  const boltA = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  for (let i = 0; i < 2; i++) H.add(s, 'A', k('Mountain'), 'battlefield');
+  s.prio = { pid: 'A', passed: [] };
+  const t3 = MT.Rules.castCheck(s, 'A', boltA, { targets: [{ id: charix }] });
+  if ((t3.adj || 0) !== 0) return 'Charix : taxe appliquée à son propre contrôleur (' + t3.adj + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

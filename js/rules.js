@@ -1874,6 +1874,8 @@
         out.push({ scope: 'self', costLessPower: { min: +m[1], n: +m[2] } }); // Goreclaw, Terror of Qal Sisma
       } else if ((m = l.match(/^Spells your opponents cast that target one or more commanders you control cost \{(\d+)\} more to cast\.?$/i))) {
         out.push({ scope: 'self', taxCmdr: +m[1] }); // Esior, Wardwing Familiar
+      } else if ((m = l.match(/^Spells your opponents cast that target CARDNAME cost \{(\d+)\} more to cast\.?$/i))) {
+        out.push({ scope: 'self', taxSelf: +m[1] }); // Charix, the Raging Isle…
       } else if ((m = l.match(/^Equipped creature gets \+(\d+)\/\+(\d+), has "([^"]+)",? and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
         out.push({ scope: 'att', p: +m[1], t: +m[2], kw: [], grantTxt: m[3], addType: m[4] }); // Black Mage's Rod (Job select)
       } else if ((m = l.match(/^Each creature you control but don't own gets \+(\d+)\/\+(\d+), has ([a-z]+) and ([a-z]+), and is a ([A-Z][a-z]+) in addition to its other types\.?$/i))) {
@@ -4322,10 +4324,13 @@
         const nfl = bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Land') && (o.counters || {}).flood).length;
         if (nfl) { adj -= nfl; adjTxt.push('−' + nfl + ' (Eluge)'); }
       } }
-    // Esior, Wardwing Familiar : les sorts adverses qui ciblent un commandant coûtent {3} de plus
+    // Esior, Wardwing Familiar et Charix : les sorts adverses qui ciblent un commandant / la source coûtent plus
     { const tgs = (opts.targets || []).map((x) => x && x.id && s.cards[x.id]).filter(Boolean);
       if (tgs.length) for (const o of bfCards(s)) { if (o.ctrl === pid) continue;
-        for (const st of info(s.db, o).statics) if (st.taxCmdr && tgs.some((t) => t.isCmd && t.ctrl === o.ctrl)) { adj += st.taxCmdr; adjTxt.push('+' + st.taxCmdr + ' (Esior)'); } } }
+        for (const st of info(s.db, o).statics) {
+          if (st.taxCmdr && tgs.some((t) => t.isCmd && t.ctrl === o.ctrl)) { adj += st.taxCmdr; adjTxt.push('+' + st.taxCmdr + ' (Esior)'); }
+          if (st.taxSelf && tgs.some((t) => t.id === o.id)) { adj += st.taxSelf; adjTxt.push('+' + st.taxSelf); }
+        } } }
     for (const m of i.rmods) if (m.k === 'selfReduce') { const k = countEach(s, pid, m.what, c); if (k) { adj -= m.n * k; adjTxt.push('−' + m.n * k); } }
     for (const m of i.rmods) if (m.k === 'fgSelfReduce' && (!m.fp || fgCond(s, Object.assign({}, c, { ctrl: pid }), m.sc, m.fp, { ctrl: pid }, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] }))) { const k = Math.max(0, fgAmount(s, { ctrl: pid }, m.sc, m.amt, { me: Object.assign({}, c, { ctrl: pid }), src: c, lki: [] })); if (k) { adj -= k; adjTxt.push('−' + k); } }
     let cost = way && way.cost && !opts.aftermath ? way.cost : (opts.force && flashback && fb ? fb.cost : spellCost(s, c));
