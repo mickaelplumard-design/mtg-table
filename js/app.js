@@ -2739,19 +2739,34 @@
   }
   async function deckEditAdd() {
     const inp = $('#dvAdd'); const st = $('#dvAddSt'); const name = inp && inp.value.trim(); if (!name) return;
+    const asCmd = (($('#dvAddMode') || {}).value || 'main') === 'cmd';
     st.textContent = 'Recherche…';
     try {
-      const res = await MT.Deck.resolve([{ n: 1, name, cmd: false }], (m) => { st.textContent = m; });
+      const res = await MT.Deck.resolve([{ n: 1, name, cmd: asCmd }], (m) => { st.textContent = m; });
       if (!res.cards.length) { st.textContent = `« ${name} » introuvable.`; return; }
-      const add = res.cards[0]; const d = res.db[add.key] || {};
+      const add = res.cards[0]; const d = res.db[add.key] || {}; const nm = d.nameFr || d.name || name;
       const cards = modal.deck.cards.map((x) => Object.assign({}, x));
+      if (asCmd) {
+        if (cards.some((x) => x.key === add.key && x.cmd)) { st.textContent = `${nm} est déjà le commandant.`; return; }
+        const okCmd = (/Legendary/.test(d.type || '') && (/Creature/.test(d.type || '') || (/Vehicle|Spacecraft/.test(d.type || '') && d.power != null))) || /can be your commander/i.test(d.text || '');
+        if (!okCmd) { st.textContent = `${nm} ne peut pas être commandant.`; return; }
+        // « comme commandant » remplace le commandant actuel : il repasse au deck principal.
+        cards.forEach((x) => { if (x.cmd) x.cmd = false; });
+        const exMain = cards.find((x) => x.key === add.key && !x.cmd);
+        if (exMain) { exMain.n--; if (exMain.n <= 0) cards.splice(cards.indexOf(exMain), 1); }
+        cards.push({ key: add.key, n: 1, cmd: true });
+        modal.focusAdd = true;
+        deckEditSave({ cards, db: Object.assign({}, modal.deck.db, res.db) });
+        toast(`${nm} est maintenant le commandant.`);
+        return;
+      }
       const ex = cards.find((x) => x.key === add.key && !x.cmd);
       const many = /\bBasic\b/.test(d.type || '') || /any number of cards named/i.test(d.text || '');
-      if (cards.some((x) => x.key === add.key) && !many) { st.textContent = `${d.nameFr || d.name} est déjà dans le deck (un seul exemplaire).`; return; }
+      if (cards.some((x) => x.key === add.key) && !many) { st.textContent = `${nm} est déjà dans le deck (un seul exemplaire).`; return; }
       if (ex) ex.n++; else cards.push({ key: add.key, n: 1, cmd: false });
       modal.focusAdd = true;
       deckEditSave({ cards, db: Object.assign({}, modal.deck.db, res.db) });
-      toast(`${d.nameFr || d.name} ajouté(e).`);
+      toast(`${nm} ajouté(e).`);
     } catch (err) { st.textContent = 'Erreur : ' + err.message; }
   }
   function openArts(key, back) {
@@ -6896,7 +6911,6 @@
       const edit = mine && modal.edit;
       const groups = [['Commandant', null], ['Créatures', 'Creature'], ['Planeswalkers', 'Planeswalker'], ['Éphémères', 'Instant'], ['Rituels', 'Sorcery'], ['Artefacts', 'Artifact'], ['Enchantements', 'Enchantment'], ['Terrains', 'Land'], ['Autres', '']];
       const seen = new Set(); const parts = [];
-      const canCmd = (d) => (/Legendary/.test(d.type || '') && (/Creature|Planeswalker/.test(d.type || '') || (/Vehicle|Spacecraft/.test(d.type || '') && d.power != null))) || /can be your commander/i.test(d.text || '') || /\bBackground\b/.test(d.type || '');
       for (const [label, ty] of groups) {
         const rows = dk.cards.filter((e) => !seen.has(e) && (ty === null ? e.cmd : ty === '' ? true : !e.cmd && new RegExp('\\b' + ty + '\\b').test((db[e.key] || {}).type || '')));
         rows.forEach((e) => seen.add(e));
@@ -6904,7 +6918,7 @@
         const myArts = LS.get('mt.arts', {});
         parts.push(`<div class="dv-g"><h4>${label} (${rows.reduce((t, e) => t + e.n, 0)})</h4>${rows.map((e) => {
           const d = db[e.key] || {}; const a = myArts[e.key]; const i = dk.cards.indexOf(e);
-          const tools = edit ? `<span class="dv-t"><button class="small ghost" data-dvm="${i}" title="Enlever un exemplaire">−</button>${/\bBasic\b/.test(d.type || '') || /any number of cards named/i.test(d.text || '') ? `<button class="small ghost" data-dvp="${i}" title="Ajouter un exemplaire">+</button>` : ''}${canCmd(d) ? `<button class="small ${e.cmd ? 'primary' : 'ghost'}" data-dvc="${i}" title="${e.cmd ? 'Ne plus en faire le commandant' : 'En faire le commandant'}">👑</button>` : ''}</span>` : '';
+          const tools = edit ? `<span class="dv-t"><button class="small ghost" data-dvm="${i}" title="Enlever un exemplaire">−</button>${/\bBasic\b/.test(d.type || '') || /any number of cards named/i.test(d.text || '') ? `<button class="small ghost" data-dvp="${i}" title="Ajouter un exemplaire">+</button>` : ''}</span>` : '';
           return `<div class="dv-r" data-key="${esc(e.key)}" data-img="${esc((a && a.img) || d.img || '')}" data-zimg="${esc((a && a.img) || d.img || '')}" title="Clic : changer l’illustration"><span class="grow">${e.n} ${esc(d.nameFr || d.name || '?')}${a ? ' <span class="muted">🎨</span>' : ''}</span>${tools}</div>`;
         }).join('')}</div>`);
       }
@@ -7014,7 +7028,7 @@
       </div>` : '';
       box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="by">par <b${(() => { const c = nameColor(pubN(dk.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(dk.author) || '?')}</b></span></h3>
         <span class="dv-acts"><button class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">✎ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '✏ Modifier'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
-        <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><span class="muted" id="dvAddSt"></span></div>` : ''}
+        <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><select id="dvAddMode" title="Ajouter la carte au deck principal ou l'ajouter comme commandant"><option value="main" selected>Au deck principal</option><option value="cmd">Comme commandant</option></select><span class="muted" id="dvAddSt"></span></div>` : ''}
         ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : ''}
         ${anaHtml}
         <div class="dv">${parts.join('')}</div></div>`;

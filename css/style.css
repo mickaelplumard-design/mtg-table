@@ -106,6 +106,10 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 #banner.big button { font-size: 15px; padding: 8px 16px; }
 .lib-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; position: sticky; top: 0; z-index: 2; background: var(--panel, #1b2028); padding: 4px 0; }
 .lib-bar input { flex: 1 1 220px; min-width: 160px; font-size: 15px; padding: 6px 10px; }
+#modal .lib-bar #dvAddMode { flex: none; height: 34px; min-height: 34px; padding: 0 23px 0 8px; font-size: 13px; line-height: 32px;
+  border: 1px solid #3a434f; border-radius: 6px; background-color: #171c22; color: #e8ebef;
+  -webkit-appearance: none; -moz-appearance: none; appearance: none;
+  background-image: var(--chev); background-repeat: no-repeat; background-position: right 9px center; background-size: 9px 6px; max-width: 100%; }
 .chip.badge-gold { color: #ffd76a; border-color: #8a6d1f; background: #2b2410; }
 #banner.big { max-width: calc(100vw - 24px); box-sizing: border-box; }
 #banner.big .pick-opts { max-width: min(680px, calc(100vw - 80px)); }
