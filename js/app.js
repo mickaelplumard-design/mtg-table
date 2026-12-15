@@ -1998,12 +1998,12 @@
   // Les cartes concernées sont signalées dans la feuille Google (tag #CARTES v1) pour récupération.
   let gapReport = null; // dernier bilan d'automatisation affiché (panneau « 🔍 »)
   let gapBox = null;    // encadré du bilan dans le panneau d'import (un seul à la fois)
-  // Quelles cartes du deck le moteur ne joue pas entièrement (une seule fois par nom de carte, terrains exclus)
+  // Quelles cartes du deck le moteur ne joue pas entièrement (une seule fois par nom de carte ; seuls les terrains de base sont exclus, les terrains spéciaux comptent comme les autres cartes)
   function auditDeck(db, cards) {
     const seen = new Set(); let total = 0, ok = 0; const gaps = [];
     for (const c of cards || []) {
       const d = db[c.key] || {};
-      if (/\bLand\b/.test(d.type || '') || seen.has(c.key)) continue;
+      if ((/\bBasic\b/.test(d.type || '') && /\bLand\b/.test(d.type || '')) || seen.has(c.key)) continue;
       seen.add(c.key);
       if (!d.key) continue;
       total++;

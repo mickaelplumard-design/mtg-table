@@ -346,6 +346,25 @@
     }
     return out;
   }
+  // Statique référence par `Animate | staticAbilities$ <SVar>` (Restless Spire : « During your turn, CARDNAME has first strike. »).
+  // Seule une statique continue sur la carte elle-même ajoutant des mots-clés, éventuellement conditionnée au tour du contrôleur, est reconnue.
+  function fgAnimStatics(sc, spec) {
+    const out = [];
+    for (const nm of String(spec || '').split(/[\s,&]+/).map((x) => x.trim()).filter(Boolean)) {
+      if (!sc.svar[nm]) return null;
+      const p = fgParams(sc.svar[nm]);
+      const aff = String(p.AffectedDefined || p.Affected || '').trim();
+      const allowed = ['Mode', 'Affected', 'AffectedDefined', 'AddKeyword', 'Condition', 'Description', 'CharacteristicDefining'];
+      if (p.Mode !== 'Continuous' || !/^(Self|Card\.Self|Card)$/.test(aff) || !Object.keys(p).every((k) => allowed.includes(k))) return null;
+      if (p.AffectedDefined && p.Affected && !/^(Self|Card\.Self|Card)$/.test(String(p.Affected).trim())) return null;
+      const cond = String(p.Condition || '');
+      if (!/^(PlayerTurn|NotPlayerTurn)?$/.test(cond)) return null;
+      const ks = String(p.AddKeyword || '').split(' & ').map((x) => x.trim()).filter(Boolean).map(fgKwKey);
+      if (!ks.length || ks.some((x) => !x)) return null;
+      out.push({ kws: ks, cond });
+    }
+    return out.length ? out : null;
+  }
   function fgParams(line) { const p = {}; for (const part of line.split('|')) { const m = part.match(/^\s*((?:DestinationZone|LibraryPosition)2|Counter(?:Type|Num)[23]|[A-Za-z]+)\$\s?(.*?)\s*$/); if (m) p[m[1]] = m[2]; } if (p.ThisDefinedAndTgts && !p.Defined) p.Defined = p.ThisDefinedAndTgts; return p; }
   // Un filtre « Creature.Other+YouCtrl,Artifact.YouCtrl » / « You » / « Player.Opponent » est-il compris ?
   // « +inRealZoneBattlefield » (carte réelle, pas un jeton-copie) : sans effet ici, on l'ignore
@@ -713,9 +732,10 @@
       // par le moteur de texte (il demande la répartition). Le script Forge, lui, ne sait pas répartir : il
       // se résolvait sans rien faire. On laisse donc la main au texte pour cette formulation.
       if (/divided as you choose among one, two, or three targets/i.test(String(a.effect || ''))) continue;
-      const e = fgNorm(a.effect);
+      const durN = (x) => String(x).replace(/\buntil end of turn\b/gi, 'this turn'); // « Until end of turn, … » (Forge) = « … this turn » (Oracle)
+      const e = fgNorm(durN(a.effect));
       // la description commence parfois par le coût (« +1: … ») : on compare avec et sans
-      const ds = (p) => [p.SpellDescription, String(p.SpellDescription).replace(/^[^:]*:\s*/, '')].map((x) => fgNorm(String(x).replace(/\([^)]*\)/g, '').replace(/\s*Activate (?:only|this ability only|no more)[^.]*\./gi, '')));
+      const ds = (p) => [p.SpellDescription, String(p.SpellDescription).replace(/^[^:]*:\s*/, '')].map((x) => fgNorm(durN(x).replace(/\([^)]*\)/g, '').replace(/\s*Activate (?:only|this ability only|no more)[^.]*\./gi, '')));
       let k = sc.abil.findIndex((p) => p.AB && p.SpellDescription && ds(p).some((x) => x === e));
       // description partielle (la suite est dans les sous-capacités) : début du texte, sans ambiguïté
       // texte reformulé (« you draw a card and lose 1 life » / « … and you lose 1 life ») : le plus proche, sans ambiguïté
@@ -2614,6 +2634,11 @@
     // Mots-clés accordés par une statique de texte (équipement, aura) : lus via fx(); FX_IN évite la récursion
     if (!FX_IN && s.players && s.order && c && c.id) { try { const fr = fx(s, c); if (fr && fr.kw) for (const k in fr.kw) lk[k] = true; } catch (e) {} } for (const k in c.counters || {}) if (c.counters[k] > 0 && KW.includes(k)) lk[k] = true; /* marqueurs mot-clé (122.1b) */
     const outK = Object.assign({}, info(s.db, c).kw, fx(s, c).kw, c.permKw || {}, lk, c.kwTemp || {});
+    // Mots-clés d'une statique attachée par Animate (staticAbilities$ : Restless Spire « During your turn, … first strike »)
+    for (const q of (c.anim && c.anim.stKws) || []) {
+      const on = !q.cond || (q.cond === 'PlayerTurn' ? !!(s.turn && s.turn.pid === c.ctrl) : !!(s.turn && s.turn.pid !== c.ctrl));
+      if (on) for (const kk of q.kws) outK[kk] = true;
+    }
     // « loses flying » (Marteau colossal) : la perte l'emporte sur toute source, y compris un mot-clé imprimé
     try { const fk = fx(s, c).kw || {}; for (const k in fk) if (fk[k] === false) delete outK[k]; } catch (e) {}
     return outK; }
@@ -5556,7 +5581,7 @@
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
     Attach: ['Object', 'Choices', 'ChoiceTitle'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid', 'RememberControlled'],
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
-    Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
+    Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
     CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
@@ -6209,7 +6234,7 @@
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'AddPower', 'AddToughness', 'AddKeyword', 'Description']) && /^[+-]?\d+$/.test(st.AddPower || '0') && /^[+-]?\d+$/.test(st.AddToughness || '0')
         && (!st.AddKeyword || String(st.AddKeyword).split(' & ').every((k) => KW.includes(k.trim().toLowerCase())))) out.push({ k: 'cont', st });
       else if (st.Mode === 'CastWithFlash' && (st.Caster || 'You') === 'You' && fgKnown(st.ValidCard || 'Card') && (!st.ValidSA || st.ValidSA === 'Spell') && FG_EDUR[dur] !== null
-        && only(st, ['Mode', 'ValidCard', 'ValidSA', 'Caster', 'Description'])) out.push({ k: 'flash', st });
+        && only(st, ['Mode', 'ValidCard', 'ValidSA', 'Caster', 'AffectedZone', 'Description'])) out.push({ k: 'flash', st });
       // « … creatures they control can't attack Jaces you control this turn » (Jace, Multiverse Architect)
       else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature.ControlledBy Remembered' && st.Target && fgKnown(st.Target) && only(st, ['Mode', 'ValidCard', 'Target', 'Description']) && p.RememberObjects && eot) out.push({ k: 'noAtk', st });
       // « If a player does, creatures that player controls can't attack you or planeswalkers you control
@@ -6426,6 +6451,7 @@
       if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer|ChosenPlayer|Player\.Chosen|TriggeredAttackingPlayer|TriggeredAttackerController|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Annihilator:\d+$/i.test(k.trim()))))) return 'contrôle';
       if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Enchant:/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
       if (api === 'Animate' && p.Abilities && !fgAnimActs(sc, p.Abilities)) return 'param Animate.Abilities';
+      if (api === 'Animate' && p.staticAbilities && !fgAnimStatics(sc, p.staticAbilities)) return 'param Animate.staticAbilities';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
       if (api === 'RepeatEach') { if (!p.RepeatSubAbility || (!p.RepeatPlayers === !p.RepeatCards)) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player\.Opponent|Opponent|You|Player\.Other)(\.LostLifeThisTurn)?$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
       if (api === 'CopyPermanent' && (!fgAmountOk(sc, p.NumCopies) || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || (p.Choices && !fgKnown(String(p.Choices).split(',')[0].trim())))) return 'copie';
@@ -7826,9 +7852,12 @@
           const list = api === 'AnimateAll' ? all(p.ValidCards) : animList();
           const pw = p.Power != null ? amt('Power') : null, tw = p.Toughness != null ? amt('Toughness') : null;
           const asp = p.Duration === 'AsLongAsInPlay', gActs = p.Abilities ? fgAnimActs(sc, p.Abilities) : null;
+          const gStat = p.staticAbilities ? fgAnimStatics(sc, p.staticAbilities) : null;
           for (const c of list) {
             c.anim = { types: String(p.Types || ''), p: pw, t: tw, eot: p.Duration !== 'Permanent' && !asp, replace: p.RemoveCardTypes === 'True' };
             if (asp) c.anim.bySource = me.id; // « for as long as CARDNAME remains on the battlefield » : rendu à son départ
+            if (gStat && gStat.length) c.anim.stKws = gStat; // statique attachée par le script (mots-clés conditionnels : Restless Spire)
+            c.animT = p.Duration !== 'Permanent' && !asp; // animation temporaire retirée au nettoyage de fin de tour
             if (gActs && gActs.length) c.anim.acts = gActs; // capacités accordées (Abilities$ : trésor « {T}, Sacrifice … »)
             if (p.RemoveCreatureTypes === 'True') c.anim.rmCre = true; // « … becomes a green Elk creature » : les sous-types d'origine disparaissent (Oko)
             if (p.RemoveAllAbilities === 'True') c.anim.noAb = true; // 613.1f : perd toutes ses capacités (Oko)

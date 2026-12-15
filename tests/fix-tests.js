@@ -18853,5 +18853,59 @@ t('Arch of Orazca : {5},{T} : pioche une carte seulement avec la bénédiction d
   return true;
 });
 
+
+// 449. Restless Spire : terrain qui devient créature 2/1 Elemental avec initiative pendant ton tour, puis redevient terrain
+t('Restless Spire : animation 2/1 Elemental, initiative pendant ton tour seulement, retour au terrain en fin de tour', () => {
+  const s = H.game(db);
+  const spire = H.add(s, 'A', k('Restless Spire'), 'battlefield');
+  H.add(s, 'A', k('Island'), 'battlefield'); H.add(s, 'A', k('Mountain'), 'battlefield');
+  const ai = MT.Rules.info(db, s.cards[spire]).acts.findIndex((a) => /Elemental/.test(a.effect));
+  if (ai < 0) return 'capacité d’animation absente';
+  H.act(s, 'A', { type: 'activate', id: spire, idx: ai });
+  H.resolve(s);
+  const pt = MT.Rules.pt(s, s.cards[spire]), ty = MT.Rules.info(db, s.cards[spire]).type;
+  if (pt.p !== 2 || pt.t !== 1) return 'P/T = ' + pt.p + '/' + pt.t + ' (2/1 attendu)';
+  if (!MT.Rules.isCreature(s, s.cards[spire]) || !/\bLand\b/.test(ty)) return 'type = ' + ty + ' (Land Creature attendu)';
+  if (!MT.Rules.kwOf(s, s.cards[spire])['first strike']) return 'initiative absente pendant le tour du contrôleur';
+  H.nextTurn(s);
+  if (s.cards[spire].anim || !/\bLand\b/.test(MT.Rules.info(db, s.cards[spire]).type) || /\bCreature\b/.test(MT.Rules.info(db, s.cards[spire]).type)) return 'l’animation n’a pas expiré : ' + MT.Rules.info(db, s.cards[spire]).type;
+  // activée pendant le tour adverse : le terrain devient une créature, mais sans initiative
+  const s2 = H.game(db); s2.turn = { pid: 'B', n: 4, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const sp2 = H.add(s2, 'A', k('Restless Spire'), 'battlefield'); s2.players.A.pool = { W: 0, U: 1, B: 0, R: 1, G: 0, C: 0 };
+  H.act(s2, 'A', { type: 'activate', id: sp2, idx: ai }); H.resolve(s2);
+  if (!MT.Rules.isCreature(s2, s2.cards[sp2])) return 'pas animé au tour adverse';
+  if (MT.Rules.kwOf(s2, s2.cards[sp2])['first strike']) return 'initiative accordée pendant le tour adverse';
+  const cov = MT.Rules.coverage(db, k('Restless Spire'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
+// 450. Winding Canyons : {2}, {T} permet de lancer les sorts de créature ce tour-ci comme s'ils avaient le flash
+t('Winding Canyons : sorts de créature au tour adverse comme s’ils avaient le flash', () => {
+  const s = H.game(db);
+  const wc = H.add(s, 'A', k('Winding Canyons'), 'battlefield');
+  H.add(s, 'A', k('Forest'), 'battlefield'); H.add(s, 'A', k('Forest'), 'battlefield');
+  H.add(s, 'A', k('Island'), 'battlefield'); H.add(s, 'A', k('Island'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'hand');
+  s.turn = { pid: 'B', n: 4, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  if (MT.Rules.castCheck(s, 'A', bear, {}).ok) return 'la créature était jouable sans le flash';
+  const ai = MT.Rules.info(db, s.cards[wc]).acts.findIndex((a) => /flash/.test(a.effect));
+  if (ai < 0) return 'capacité flash absente';
+  s.players.A.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 2 };
+  H.act(s, 'A', { type: 'activate', id: wc, idx: ai }); H.resolve(s);
+  s.prio = { pid: 'A', passed: [] };
+  const chk = MT.Rules.castCheck(s, 'A', bear, {});
+  if (!chk.ok) return 'créature toujours refusée : ' + chk.why;
+  if (MT.Rules.castCheck(s, 'A', ring, {}).ok) return 'le flash a aussi autorisé un artefact';
+  H.act(s, 'A', { type: 'cast', id: bear }); H.resolve(s);
+  if (H.zone(s, bear) !== 'battlefield') return 'la créature n’a pas été lancée : ' + H.zone(s, bear);
+  H.nextTurn(s);
+  if ((s.fgEff || []).some((e) => e.k === 'flash')) return 'le flash devait expirer à la fin du tour';
+  const cov = MT.Rules.coverage(db, k('Winding Canyons'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
