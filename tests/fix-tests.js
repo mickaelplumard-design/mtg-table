@@ -19317,5 +19317,27 @@ t("Hope of Ghirapur : le joueur blessé au combat par lui ne peut plus lancer de
   return true;
 });
 
+// 466. Lost Monarch of Ifnir : meule 3 et peut renvoyer une créature si un Zombie a blessé un joueur au combat ce tour-ci
+t('Lost Monarch of Ifnir : meule 3 et renvoie une créature au début de la seconde phase principale', () => {
+  const cov = MT.Rules.coverage(db, k('Lost Monarch of Ifnir'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; H.yes = true;
+  H.add(s, 'A', k('Lost Monarch of Ifnir'), 'battlefield');
+  const zom = H.add(s, 'A', k('Putrid Goblin'), 'battlefield');
+  for (const n of ['Island', 'Forest', 'Mountain', 'Swamp']) H.add(s, 'A', n, 'library');
+  const gy = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  // contre-épreuve : aucune blessure de combat de Zombie ce tour-ci → pas de meule
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main2', pid: 'A' }); H.resolve(s);
+  if (s.players.A.zones.library.length !== 4) return 'meule sans blessure de combat de Zombie (bibliothèque ' + s.players.A.zones.library.length + ')';
+  // le Zombie inflige des blessures de combat au joueur B ce tour-ci
+  MT.Rules.dealDamage(s, s.cards[zom], 'A', { pid: 'B' }, 2, true);
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'main2', pid: 'A' }); H.resolve(s);
+  if (s.players.A.zones.library.length !== 1) return 'bibliothèque=' + s.players.A.zones.library.length + ' (1 attendue après meule de 3)';
+  if (s.players.A.searching) MT.Rules.action(s, 'A', { type: 'searchPick', id: gy }, 'A');
+  H.resolve(s);
+  return s.players.A.zones.hand.includes(gy) ? true : 'la créature du cimetière n’est pas revenue en main';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
