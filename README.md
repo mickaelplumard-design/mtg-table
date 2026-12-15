@@ -18,13 +18,21 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 950 cartes automatisées sur 34 482** (86,9 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 966 cartes automatisées sur 34 482** (86,9 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 548 cartes automatisées sur 11 368** soit **92,8 %**, et **98,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 813 cartes bloquées, 7 sans fiche.
+  **10 555 cartes automatisées sur 11 368** soit **92,9 %**, et **98,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 806 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Baldin, Century Herdmaster** (4 decks) : statique « During your turn, each creature assigns combat damage
+  equal to its toughness rather than its power » (statique `scope: 'all'` avec `duringTurn`, vérifiée sur le tour
+  du contrôleur de la source) et déclencheur d'attaque « up to one hundred target creatures each get +0/+X until
+  end of turn, where X is the number of cards in your hand » (`countTargets` lit « one hundred » → 100 cibles,
+  `setTargets` ne tronque plus à 10 quand `nT` est plus grand, motif de pompe multi-cibles sur `it.targets`).
+  Testé : 0/7 frappe 7 pendant le tour de Baldin et 0 hors de son tour, 2 cibles reçoivent +0/+3 avec 3 cartes en
+  main. Mesure : decks **10 548 → 10 555 / 11 368**, corpus **29 950 → 29 966 / 34 482**, bloquées **813 → 806**,
+  pondéré **98,5 %**, gain 7 cartes (Baldin et le lot Venser rattrapé) / 0 perte.
 - **Zurzoth, Chaos Rider** (4 decks) : « Whenever an opponent draws their first card each turn, if it's not their
   turn, you create a 1/1 red Devil… » et « Whenever one or more Devils you control attack one or more players, you
   and those players each draw a card, then discard a card at random. » Le déclencheur `Drawn` vérifie désormais
