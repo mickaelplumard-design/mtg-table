@@ -2471,9 +2471,8 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
   border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-68%) rotate(45deg); pointer-events: none; }
 .gc-dd-syms { display: inline-flex; align-items: center; gap: 1px; flex: none; }
 .gc-dd-syms .pip.sym { width: 15px; height: 15px; min-width: 0; }
-.gc-dd-syms.multi { gap: 0; }
-.gc-dd-syms.multi .pip.sym { width: 11px; height: 11px; min-width: 0; margin-left: -1px; }
-.gc-dd-syms.multi .pip.sym:first-child { margin-left: 0; }
+.gc-dd-syms.multi { gap: 1px; }
+.gc-dd-syms.multi .pip.sym { width: 15px; height: 15px; min-width: 0; margin-left: 0; }
 .gc-dd-lab { white-space: nowrap; }
 #gcCount { margin-left: auto; font-size: 13px; white-space: nowrap; }
 .gc-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
