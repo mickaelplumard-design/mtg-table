@@ -1284,6 +1284,9 @@ html.touch #modal input, html.touch #modal textarea, html.touch #modal select { 
 #statsTip .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 #statsTip h6 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 #statsTip table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+/* « Par adversaire » : la table ne s'étire plus sur toute la colonne ; V/D/N restent collés aux noms */
+#statsTip .cols > div:nth-child(2) { min-width: 0; overflow: hidden; }
+#statsTip .cols > div:nth-child(2) table { width: auto; max-width: 100%; }
 #statsTip col.w { width: 26px; }
 #statsTip th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 0 6px 3px 0; }
 #statsTip td, #statsTip th { padding: 2px 6px 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
