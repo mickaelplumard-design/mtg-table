@@ -885,6 +885,7 @@
   const FG_COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
   function fgKwKey(k) { k = String(k).trim(); let m; if (KW.includes(k.toLowerCase())) return k.toLowerCase();
     if (/^Protection from everything$/i.test(k) || /^Protection$/i.test(k)) return 'pro:all'; // « lose … protection … » (Shay Cormac)
+    if (/^Protection:Player\.Opponent(?::.*)?$/i.test(k)) return 'pro:opponents'; // « You have protection from each of your opponents » (Absolute Virtue)
     if (/^Ward$/i.test(k)) return 'ward';
     if ((m = k.match(/^Protection(?::| from )(White|Blue|Black|Red|Green)$/i))) return 'pro:' + FG_COL[m[1].toLowerCase()];
     if ((m = k.match(/^Landwalk:(Plains|Island|Swamp|Mountain|Forest|Desert)$/i))) return 'walk:' + m[1].toLowerCase();
@@ -2538,6 +2539,23 @@
     return (k['pro:C'] && !cols.length) || (k['pro:multi'] && cols.length > 1) || (k['pro:colors'] && cols.length > 0) || cols.some((x) => k['pro:' + x]);
   }
   function giveProt(c, cols, perm) { const add = {}; for (const x of cols) if (x) add['pro:' + x] = true; if (perm) c.permKw = Object.assign({}, c.permKw, add); else c.kwTemp = Object.assign({}, c.kwTemp, add); }
+  // Protection d'un JOUEUR contre ses adversaires (« You have protection from each of your opponents », Absolute Virtue) :
+  // ni blessé, ni enchanté, ni ciblé par une source contrôlée par un autre joueur. `byPid` = contrôleur de la source.
+  function playerProtected(s, pid, byPid) {
+    if (!s.players || !s.players[pid]) return false;
+    if (s.players[pid].protAll) return true; // protection contre tout (jusqu'au prochain tour)
+    if (byPid == null || byPid === pid) return false;
+    for (const o of bfCards(s)) {
+      if (o.ctrl !== pid) continue; // le « You » de la statique désigne le contrôleur de la source
+      for (const st of info(s.db, o).statics) {
+        if (st.scope !== 'fg' || !st.kw || !st.kw.includes('pro:opponents')) continue;
+        if (st.fg && st.fg.Affected && st.fg.Affected !== 'You') continue;
+        if (!fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+        return true;
+      }
+    }
+    return false;
+  }
   // « Défense talismanique contre une couleur » (Hexproof from [couleur], Skrelv) : la cible ne peut pas être
   // visée par une source de cette couleur. Clés « hexFrom:W/U/B/R/G » posées par fgKwMap (Pump, KW$ Hexproof:…).
   function hexFromBlocks(s, k, src) {
@@ -3760,6 +3778,8 @@
     // (Goblin Welder) : deux passes ordonnées — le permanent d'abord, la carte du cimetière ensuite.
     const artPair = /\btarget artifact\b[^.]*\band target artifact card in (?:that|a) player['’]s graveyard/i.test(String(txt));
     const ok = (x) => {
+      // Joueur ayant la protection contre ses adversaires (Absolute Virtue) : pas une cible d'un sort/ capacité adverse
+      if (x.pid && playerProtected(s, x.pid, it.ctrl)) return false;
       // « …that player controls » (TargetsWithDefinedController du script) : seules les cartes du joueur visé
       if (twp) { if (x.pid) return false; const tc0 = x.id && s.cards[x.id]; if (tc0 && tc0.ctrl !== twp) return false; }
       // TargetMax$ OneEach + TargetsForEachPlayer$ True : une cible par joueur (Kitesail Larcenist) — on retire les permanents des joueurs déjà servis
@@ -5174,6 +5194,7 @@
       if (pre) { L(s, tc0.ctrl, `Les blessures infligées à §0 sont prévenues (Caduceus).`, [tc0.key]); return prev(); }
     }
     if (!noPrev && tgt.id && src && protects(s, s.cards[tgt.id], src)) { L(s, srcCtrl, `§1 a la protection : les blessures de §0 sont prévenues.`, [src.key, s.cards[tgt.id].key]); return prev(); }
+    if (!noPrev && tgt.pid && (srcCtrl != null || (src && src.ctrl != null)) && playerProtected(s, tgt.pid, srcCtrl != null ? srcCtrl : src.ctrl)) { L(s, srcCtrl, `${pn(s, tgt.pid)} a la protection : les blessures${src && src.key ? ' de §0' : ''} sont prévenues.`, src && src.key ? [src.key] : [], 'sys'); return prev(); }
     if (!noPrev && tgt.id && s.cards[tgt.id]) { // Absorption N : prévient N blessures
       const ab = absorbOf(s, s.cards[tgt.id]);
       if (ab > 0) { const k = Math.min(ab, n); n -= k; L(s, srcCtrl, `🛡 Absorption : ${k} blessure(s) prévenue(s) sur §0.`, [s.cards[tgt.id].key]); if (n <= 0) return prev(); }
@@ -16829,6 +16850,7 @@
             else if (s.cards[x.id]) warn(s, pid, `§0 n'est pas une cible légale pour §1.`, [s.cards[x.id].key, it.key]);
             return false;
           }
+          if (!a.manual && x.pid && playerProtected(s, x.pid, it.ctrl)) { warn(s, pid, `${pn(s, x.pid)} a la protection : pas une cible légale pour §0.`, [it.key]); return false; }
           if (!a.manual && it.op === 'mentor' && x.id && !mentorOk(s, s.cards[it.srcId], s.cards[x.id])) { warn(s, pid, 'Mentor : il faut une créature attaquante de force inférieure.', [it.key]); return false; }
           if (!a.manual && !ownerTOk(s, it, x)) { warn(s, pid, `Il faut cibler un permanent de ${pn(s, it.tOwner)} pour §0.`, [it.key]); return false; }
           if (!x.id) return true;

@@ -18094,5 +18094,40 @@ t('The Second Doctor : chaque adversaire qui pioche ne peut pas attaquer ce joue
   return true;
 });
 
+// Absolute Virtue : « You have protection from each of your opponents » (statique Forge sur le JOUEUR).
+// Le joueur ne peut être ni blessé ni ciblé par une source contrôlée par un adversaire (et reste cibled par les siennes).
+const AV_DB = { key: 'avX', name: 'Absolute Virtue', type: 'Legendary Creature — Avatar Warrior', cost: '{6}{W}{U}', cmc: 8, power: '8', toughness: '8',
+  text: "This spell can't be countered.\nFlying\nYou have protection from each of your opponents. (You can't be dealt damage, enchanted, or targeted by anything controlled by your opponents.)",
+  forge: "Name:Absolute Virtue\nManaCost:6 WU\nTypes:Legendary Creature Avatar Warrior\nPT:8/8\nR:Event$ Counter | ValidCard$ Card.Self | ValidSA$ Spell | Layer$ CantHappen | Description$ This spell can't be countered.\nK:Flying\nS:Mode$ Continuous | Affected$ You | AddKeyword$ Protection:Player.Opponent:each of your opponents | Description$ You have protection from each of your opponents. (You can't be dealt damage, enchanted, or targeted by anything controlled by your opponents.)" };
+
+t('Absolute Virtue : protection du joueur — blessures adverses prévenues, ciblage adverse refusé, ciblage propre accepté', () => {
+  const db2 = Object.assign({}, db, { avX: AV_DB });
+  const s = H.game(db2); s.players.A.life = 20; s.players.B.life = 20;
+  H.add(s, 'A', 'avX', 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const cov = MT.Rules.coverage(db2, 'avX');
+  if ([].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov);
+  // Blessures d'une créature adverse (non-combat puis combat) : prévenues.
+  MT.Rules.dealDamage(s, s.cards[bear], 'B', { pid: 'A' }, 3, false); MT.Rules.sba(s);
+  if (s.players.A.life !== 20) return 'blessures non-combat adverses non prévenues (Vie = ' + s.players.A.life + ')';
+  MT.Rules.dealDamage(s, s.cards[bear], 'B', { pid: 'A' }, 3, true); MT.Rules.sba(s);
+  if (s.players.A.life !== 20) return 'blessures de combat adverses non prévenues (Vie = ' + s.players.A.life + ')';
+  // Ses propres blessures ne sont pas prévenues par « protection contre tes adversaires ».
+  MT.Rules.dealDamage(s, s.cards[bear], 'A', { pid: 'A' }, 2, false);
+  if (s.players.A.life !== 18) return 'blessures amies prévenues à tort (Vie = ' + s.players.A.life + ', 18 attendu)';
+  // Ciblage : un sort de B ne propose pas A, mais propose A pour un sort de A.
+  const bolt = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+  const mk = (sid, ctrl) => ({ sid, kind: 'spell', cardId: bolt, key: s.cards[bolt].key, ctrl, text: "Lightning Bolt deals 3 damage to any target.", tText: "Lightning Bolt deals 3 damage to any target.", targets: [] });
+  s.stack = [mk('av1', 'B')];
+  const candsB = MT.Rules.tgtCands(s, 'B', 'av1');
+  if (candsB.some((x) => x.pid === 'A')) return 'un sort de B peut encore cibler A';
+  if (!candsB.some((x) => x.pid === 'B')) return 'B ne peut plus se cibler lui-même';
+  H.act(s, 'B', { type: 'setTargets', sid: 'av1', targets: [{ pid: 'A' }] });
+  if ((s.stack[0].targets || []).some((x) => x.pid === 'A')) return 'setTargets a accepté A malgré la protection';
+  s.stack = [mk('av2', 'A')];
+  if (!MT.Rules.tgtCands(s, 'A', 'av2').some((x) => x.pid === 'B')) return 'un sort de A ne peut plus cibler B';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
