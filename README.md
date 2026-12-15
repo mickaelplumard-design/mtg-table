@@ -18,13 +18,20 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 942 cartes automatisées sur 34 482** (86,8 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 943 cartes automatisées sur 34 482** (86,8 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 542 cartes automatisées sur 11 368** soit **92,8 %**, et **98,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 819 cartes bloquées, 7 sans fiche.
+  **10 543 cartes automatisées sur 11 368** soit **92,8 %**, et **98,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 818 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Keen Duelist** (4 decks) : « At the beginning of your upkeep, you and target opponent each reveal the top
+  card of your library. You each lose life equal to the mana value of the card revealed by the other player.
+  You each put the card you revealed into your hand. » `PeekAndReveal` accepte `Defined$ TargetedAndYou` (il
+  boucle sur les bibliothèques visées) et `RepeatEach` accepte `RepeatPlayers$ TargetedAndYou` ; le filtre
+  `!RememberedPlayerCtrl` reçoit le joueur de la boucle (`remP`) dans `Count$ValidLibrary …$CardManaCost`, donc
+  chacun perd la valeur de mana de la carte révélée par l'AUTRE joueur. 1 carte aux decks (4 emplacements,
+  pondéré 98,5 %), 1 au corpus, 0 perte.
 - **Cait Sith, Fortune Teller** (4 decks) : « At the beginning of combat on your turn, scry 1, then exile the top
   card of your library. You may play that card this turn. When you exile a card this way, target creature you
   control gets +X/+0 until end of turn, where X is that card's mana value. » Le déclencheur immédiat
