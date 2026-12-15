@@ -741,15 +741,18 @@
       if (/divided as you choose among one, two, or three targets/i.test(String(a.effect || ''))) continue;
       const durN = (x) => String(x).replace(/\buntil end of turn\b/gi, 'this turn'); // « Until end of turn, … » (Forge) = « … this turn » (Oracle)
       const e = fgNorm(durN(a.effect));
+      // « into its owner's graveyard » (Oracle) = « into your graveyard » (description Forge) : même destination
+      const own = (x) => x.replace(/\binto (?:its owner s|your|their) graveyard\b/g, 'into graveyard');
+      const e2 = own(e);
       // la description commence parfois par le coût (« +1: … ») : on compare avec et sans
-      const ds = (p) => [p.SpellDescription, String(p.SpellDescription).replace(/^[^:]*:\s*/, '')].map((x) => fgNorm(durN(x).replace(/\([^)]*\)/g, '').replace(/\s*Activate (?:only|this ability only|no more)[^.]*\./gi, '')));
-      let k = sc.abil.findIndex((p) => p.AB && p.SpellDescription && ds(p).some((x) => x === e));
+      const ds = (p) => [p.SpellDescription, String(p.SpellDescription).replace(/^[^:]*:\s*/, '')].map((x) => own(fgNorm(durN(x).replace(/\([^)]*\)/g, '').replace(/\s*Activate (?:only|this ability only|no more)[^.]*\./gi, ''))));
+      let k = sc.abil.findIndex((p) => p.AB && p.SpellDescription && ds(p).some((x) => x === e2));
       // description partielle (la suite est dans les sous-capacités) : début du texte, sans ambiguïté
       // texte reformulé (« you draw a card and lose 1 life » / « … and you lose 1 life ») : le plus proche, sans ambiguïté
       if (k < 0) { const W = (x) => new Set(x.split(' ')); const sim = (a, b) => { const A = W(a), Bs = W(b); let n = 0; for (const w of A) if (Bs.has(w)) n++; return n / (A.size + Bs.size - n); };
-        const r = sc.abil.map((p, j) => [j, p.AB && !/^Mana/.test(p.AB) && p.SpellDescription ? Math.max(...ds(p).map((x) => sim(x, e))) : 0]).sort((a, b) => b[1] - a[1]);
+        const r = sc.abil.map((p, j) => [j, p.AB && !/^Mana/.test(p.AB) && p.SpellDescription ? Math.max(...ds(p).map((x) => sim(x, e2))) : 0]).sort((a, b) => b[1] - a[1]);
         if (r.length && r[0][1] >= 0.75 && (r.length < 2 || r[1][1] < r[0][1] - 0.1) && !acts.some((o) => o !== a && o.fgx === 'A#' + r[0][0])) k = r[0][0]; }
-      if (k < 0) { const ks = sc.abil.map((p, j) => (p.AB && !/^Mana$/.test(p.AB) && p.SpellDescription && ds(p).some((x) => x.length > 8 && e.startsWith(x)) ? j : -1)).filter((j) => j >= 0); if (ks.length === 1) k = ks[0]; }
+      if (k < 0) { const ks = sc.abil.map((p, j) => (p.AB && !/^Mana$/.test(p.AB) && p.SpellDescription && ds(p).some((x) => x.length > 8 && e2.startsWith(x)) ? j : -1)).filter((j) => j >= 0); if (ks.length === 1) k = ks[0]; }
       if (k >= 0) a.fgx = 'A#' + k;
     }
     return acts;
@@ -6393,7 +6396,8 @@
           || (p.AtRandom === 'True' && p.Origin === 'Graveyard') // cimetière → exil AU HASARD : le joueur ne choisit pas (Arcane Bombardment)
           || (p.Origin === 'Exile' && p.Destination === 'Battlefield' && p.GainControl === 'True') // « any number of land cards that player owns from exile » (Oblivion Sower) : Forge les déplace toutes
           || (p.Origin === 'Exile' && p.Destination === 'Battlefield' && /IsRemembered/.test(p.ChangeType || '')) // Xenagos, the Reveler : « any number of creature and/or land cards from among them » (exilés puis retenus)
-          || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType); // empreinte : « exile a colorless card with mana value 7 or greater from your hand » (Ugin's Labyrinth)
+          || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType) // empreinte : « exile a colorless card with mana value 7 or greater from your hand » (Ugin's Labyrinth)
+          || (p.Origin === 'Exile' && p.Destination === 'Graveyard' && /ExiledWithSource/.test(p.ChangeType || '')); // Currency Converter : carte exilée avec la source → cimetière
         const selfGy = api === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && p.ActivationZone === 'Graveyard' && /Return CARDNAME/i.test(p.SpellDescription || ''); // Razorlash Transmogrant : la carte elle-même revient
         if (api === 'ChangeZone' && !multiO && !nbo && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType) && !selfGy) return 'r13';
         // cibles dans son propre cimetière : choisies à la résolution (fenêtre du cimetière) ; autres zones / cimetières adverses : non
@@ -6528,7 +6532,7 @@
     const seen = new Set(); const walk = (r) => { const p = r && !seen.has(r) && seen.size < 30 && fgNode(sc, r); if (!p) return; seen.add(r); all += ' ' + (p.SpellDescription || '') + ' ' + (p.AdditionalDescription || '') + ' ' + (p.TriggerDescription || '');
       [p.SubAbility, p.TrueSubAbility, p.FalseSubAbility, p.ExtraPhaseDelayedTrigger, p.ExtraPhaseDelayedTriggerExcute, ...String(p.Choices || '').split(','), ...String(p.ResultSubAbilities || '').split(',').map((e) => e.split(':')[1])].forEach((x) => x && walk(x.trim())); };
     walk(ref);
-    const choice = (t) => t.replace(/ of (?:their|his or her|your) choice/g, ''); // « sacrifices a creature of their choice » (Oracle récent) = « sacrifices a creature » (Forge)
+    const choice = (t) => t.replace(/ of (?:their|his or her|your) choice/g, '').replace(/\binto (?:(?:its|their) owner s|your|their) graveyard\b/g, 'into graveyard'); // « sacrifices a creature of their choice » (Oracle récent) = « sacrifices a creature » (Forge) ; « into its owner's graveyard » = « into your graveyard » (Currency Converter)
     let A = choice(fgNorm(all.replace(/ VERT /g, ' ')));
     // Différences de formulation entre Oracle et scripts Forge (vérifiées à la main)
     A = A.replace(/that could be attached to [a-z ]+? from/g, 'from')      // Mantle : rappel de légalité de l'aura
@@ -7662,6 +7666,27 @@
             }
             break;
           }
+          // « Put a card exiled with CARDNAME into its owner's graveyard » (Currency Converter) :
+          // Hidden$ True + ChangeType$ Card.ExiledWithSource — le joueur choisit parmi les cartes exilées
+          // au nom de la source, la carte est empreinte (Imprint$ True) pour les conditions suivantes.
+          if (api === 'ChangeZone' && from === 'exile' && to === 'graveyard' && !p.Defined && !p.ValidTgts && /ExiledWithSource/.test(p.ChangeType || '')) {
+            const ids = [].concat(...s.order.map((q) => s.players[q].zones.exile || []))
+              .filter((id) => s.cards[id] && fgValid(s, me, p.ChangeType, { card: s.cards[id] }));
+            if (!ids.length) { L(s, ctrl, `Aucune carte exilée avec ${St().cardName(s, me)} (§0).`, [me.key], 'sys'); break; }
+            const finishCcy = (id) => {
+              const cc = s.cards[id]; if (!cc) return;
+              St().moveCard(s, cc.owner || ctrl, id, { zone: 'graveyard' }, true);
+              if (p.Imprint === 'True' && me) me.fgImp = p.ImprintLast === 'True' ? [id] : ((me.fgImp || []).filter((x) => x !== id)).concat(id);
+              L(s, ctrl, `§0 est mise au cimetière (§1).`, [cc.key, me.key]);
+              const subC = p.SubAbility || null;
+              if (subC && sc && sc.svar && sc.svar[subC]) forgeRun(s, it, sc, subC, { me, src: me, lki: ctx.lki, ti: ctx.ti });
+            };
+            if (ids.length === 1) { finishCcy(ids[0]); break; }
+            addPick(s, ctrl, `${St().cardName(s, me)} : choisis une carte exilée avec lui à mettre au cimetière.`, ids,
+              { op: 'fgExileGy', it, ctrl, srcId: me.id, imprint: p.Imprint === 'True', impLast: p.ImprintLast === 'True', sub: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti },
+              me.key, 0, ids.map((id) => St().cardName(s, s.cards[id])));
+            break;
+          }
           if (api === 'ChangeZone' && !p.Defined && !p.ValidTgts && from !== 'library') { // « put a creature card from your hand onto the battlefield »
             const who = p.DefinedPlayer === 'TriggeredPlayer' && it.ctxPid && s.players[it.ctxPid] ? it.ctxPid : ctrl; // Braids, Conjurer Adept : le joueur de l'entretien
             const wait = !!p.RememberChanged; // Scroll Rack : cartes exilées retenues, la suite attend le choix
@@ -7759,6 +7784,9 @@
             else {
               St().moveCard(s, ctrl, c.id, { zone: to }, true); if (to === 'exile' && p.ExileFaceDown === 'True') c.faceDown = true;
               if (to === 'exile' && me && ((info(s.db, me).statics || []).some((st) => st.gainActs && st.gainFrom === 'exile'))) c.exBy = me.id; // Agatha's Soul Cauldron
+              // « Card.ExiledWithSource » (Currency Converter) : carte exilée par un effet de la source — retenue
+              // ici car s.resSrc est effacé par sba() quand un choix (you may) s'intercale avant la suite.
+              if (to === 'exile' && me && !c.exBy && /ExiledWithSource/.test(String((s.db[me.key] || {}).forge || ''))) c.exBy = me.id;
               // « … until CARDNAME leaves the battlefield » (Banishing Light, Ossification) : la carte exilée revient au départ de la source
               if (to === 'exile' && p.Duration === 'UntilHostLeavesPlay' && me && zoneOf(s, me.id) === 'battlefield') (me.linkedExile = me.linkedExile || []).push(c.id);
               // « Imprint$ True » est traité après la chaîne : la carte peut changer de zone (voir plus bas).
@@ -12531,6 +12559,9 @@
       [/^exile (?:it|that card) from (?:their|its owner's|that player's|your) graveyard(?: with an? (\w+) counter on it)?$/, (m) => {
         const c = it.ctxId && s.cards[it.ctxId]; if (!c || zoneOf(s, c.id) !== 'graveyard') return false;
         St().moveCard(s, ctrl, c.id, { zone: 'exile' }, true);
+        // « Card.ExiledWithSource » (Currency Converter) : la carte reste liée à la source même après un choix
+        const sb = src || (it.srcId && s.cards[it.srcId]);
+        if (sb && !c.exBy && /ExiledWithSource/.test(String((s.db[sb.key] || {}).forge || ''))) c.exBy = sb.id;
         if (m[1]) c.counters[m[1].toLowerCase()] = 1;
         L(s, ctrl, `§0 est exilé(e)${m[1] ? ' avec un marqueur ' + m[1] : ''}.`, [c.key]);
       }],
@@ -14340,6 +14371,16 @@
       St().moveCard(s, s.cards[value].owner, value, { zone: 'exile' }, true);
       me.exiledSpell = (me.exiledSpell || []).concat([value]);
       L(s, ch.pid, `§0 est exilée avec §1.`, [s.cards[value].key, me.key], 'sys');
+      return true;
+    }
+    if (o.op === 'fgExileGy') { // Currency Converter : carte exilée avec la source → cimetière (empreinte + suite)
+      const cc = s.cards[value];
+      if (!cc || zoneOf(s, value) !== 'exile') return true;
+      const me = s.cards[o.srcId];
+      St().moveCard(s, cc.owner || ch.pid, value, { zone: 'graveyard' }, true);
+      if (o.imprint && me) me.fgImp = o.impLast ? [value] : ((me.fgImp || []).filter((x) => x !== value)).concat(value);
+      L(s, ch.pid, `§0 est mise au cimetière${me ? ' (§1)' : ''}.`, me ? [cc.key, me.key] : [cc.key]);
+      if (o.sub && me) { const fe = fgEntry(s, o.it); if (fe) forgeRun(s, o.it, fe.sc, o.sub, { me, src: me, lki: o.lki || [], ti: o.ti || 0 }); }
       return true;
     }
     if (o.op === 'fgOppExile') { // Nicol Bolas, Dragon-God : un adversaire exile une carte de sa main ou un permanent qu'il contrôle

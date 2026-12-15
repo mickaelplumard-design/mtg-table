@@ -19174,5 +19174,40 @@ t("Chandra, Awakened Inferno : un permanent blessé par −X qui devrait mourir 
   return true;
 });
 
+// 462. Currency Converter : carte exilée avec lui → cimetière, jeton selon le type (terrain → Trésor, non-terrain → Rogue)
+t("Currency Converter : une carte exilée avec lui part au cimetière et donne Trésor (terrain) ou Rogue (non-terrain)", () => {
+  const cov = MT.Rules.coverage(db, k('Currency Converter'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game';
+  const cc = H.add(s, 'A', k('Currency Converter'), 'battlefield');
+  const land = H.add(s, 'A', k('Mountain'), 'graveyard');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  // déclencheur : on défausse le terrain, « you may exile that card from your graveyard »
+  MT.Rules._fg.fire(s, 'oppdiscard', { pid: 'A', card: s.cards[land] });
+  if (!s.stack.length) return 'le déclencheur de défausse ne s’est pas déclenché';
+  H.resolve(s);
+  if (H.zone(s, land) !== 'exile') return 'le terrain devrait être exilé (zone : ' + H.zone(s, land) + ')';
+  if (s.cards[land].exBy !== cc) return 'la carte exilée n’est pas liée à Currency Converter';
+  const idx = MT.Rules.info(s.db, s.cards[cc]).acts.findIndex((a) => /exiled with/i.test(a.effect || ''));
+  if (idx < 0) return 'capacité « carte exilée avec ~ » introuvable';
+  H.act(s, 'A', { type: 'activate', id: cc, idx });
+  H.resolve(s);
+  if (H.zone(s, land) !== 'graveyard') return 'le terrain exilé devrait être au cimetière (zone : ' + H.zone(s, land) + ')';
+  let toks = Object.values(s.cards).filter((c) => c.token);
+  if (!toks.some((c) => /treasure/i.test(String((s.db[c.key] || {}).name || c.key)))) return 'aucun jeton Trésor créé pour un terrain';
+  // second tour : une carte non-terrain exilée avec lui → jeton Rogue 2/2 noir
+  s.cards[cc].tapped = false;
+  MT.Rules._fg.fire(s, 'oppdiscard', { pid: 'A', card: s.cards[bears] });
+  H.resolve(s);
+  if (H.zone(s, bears) !== 'exile' || s.cards[bears].exBy !== cc) return 'la créature défaussée devrait être exilée avec Currency Converter';
+  H.act(s, 'A', { type: 'activate', id: cc, idx });
+  H.resolve(s);
+  if (H.zone(s, bears) !== 'graveyard') return 'la créature exilée devrait être au cimetière (zone : ' + H.zone(s, bears) + ')';
+  toks = Object.values(s.cards).filter((c) => c.token);
+  if (!toks.some((c) => /rogue/i.test(String((s.db[c.key] || {}).name || c.key)))) return 'aucun jeton Rogue créé pour une carte non-terrain';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
