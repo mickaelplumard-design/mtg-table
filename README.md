@@ -18,13 +18,20 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 885 cartes automatisées sur 34 482** (86,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 888 cartes automatisées sur 34 482** (86,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 512 cartes automatisées sur 11 368** soit **92,5 %**, et **98,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 849 cartes bloquées, 7 sans fiche.
+  **10 515 cartes automatisées sur 11 368** soit **92,5 %**, et **98,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 846 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Curious Colossus** (4 decks) : « Quand cette créature arrive, chaque créature qu'un adversaire ciblé contrôle
+  perd toutes ses capacités, devient un couard en plus de ses autres types et a une force et une endurance de base
+  de 1/1. » Le paramètre Forge `RemoveAllAbilities` manquait dans la liste `AnimateAll` (le nœud entier était
+  refusé) et `ValidTgts$ Opponent` désigne un **joueur** : les cartes touchées sont désormais filtrées sur celles
+  contrôlées par ce joueur ciblé (sans ce filtre, toutes les créatures du plateau étaient animées). Débloque aussi
+  **Sarkhan the Masterless** et **Vedalken Humiliator**. 3 cartes aux decks (7 emplacements, pondéré 98,4 %),
+  3 au corpus, 0 perte.
 - **Inspirit, Flagship Vessel** (4 decks) : au palier Station 1+, « At the beginning of combat on your turn, put
   your choice of a +1/+1 counter or two charge counters on up to one other target artifact ». La capacité
   déclenchée portée par une statique Forge `AddTrigger$` de palier (`Affected$ Card.Self+counters_GE1_CHARGE`,
