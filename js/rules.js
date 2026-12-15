@@ -4151,7 +4151,7 @@
     const rm = ruleMods(s, pid); const p = s.players[pid]; const my = s.turn && s.turn.pid === pid;
     const own = c.owner === pid || loc.pid === pid;
     const rmk = (k) => i.rmods.find((m) => m.k === k);
-    const mp0 = c.mayPlay && c.mayPlay.pid === pid && !(c.mayPlay.exileOnly && loc.zone !== 'exile') && mayCondOk(s, pid, c.mayPlay) ? c.mayPlay : null;
+    const mp0 = c.mayPlay && c.mayPlay.pid === pid && !(c.mayPlay.zones && !c.mayPlay.zones.includes(loc.zone)) && mayCondOk(s, pid, c.mayPlay) ? c.mayPlay : null;
     // Limite « MayPlayLimit$ N » (comptée par tour dans p.fgMayU) et couche temporaire « lancer sans payer »
     // posée par-dessus une permission permanente (Court of Locthwain).
     const limUsed = (m) => { const u = m && m.lim && (p.fgMayU || {})[m.limKey]; return !!(u && s.turn && u.t === s.turn.n && u.n >= m.lim); };
@@ -6466,7 +6466,7 @@
       // « You choose how those creatures block » (Brutal Hordechief) : le contrôleur de l'effet déclare les bloqueurs
       // des adversaires pour le tour (s.players[q].declBlk, lu à l'étape blockers).
       if (st.Mode === 'Continuous' && /^Player\.Opponent$/.test(st.Affected || '') && /^You$/.test(st.DeclaresBlockers || '') && eot && only(st, ['Mode', 'Affected', 'DeclaresBlockers', 'Description'])) { out.push({ k: 'declBlk', st }); continue; }
-      if (st.Mode === 'Continuous' && st.MayPlay === 'True' && REM.test(st.Affected || '') && /^(Exile|Graveyard)$/.test(st.AffectedZone || 'Exile') && p.RememberObjects
+      if (st.Mode === 'Continuous' && st.MayPlay === 'True' && REM.test(st.Affected || '') && /^(?:Exile|Graveyard)(?:,(?:Exile|Graveyard))*$/.test(st.AffectedZone || 'Exile') && p.RememberObjects
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayWithoutManaCost', 'MayPlayLimit', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description', 'CheckSVar', 'SVarCompare', 'Condition']))
         out.push({ k: 'may', st, cond: (st.CheckSVar || st.Condition) ? { name: st.CheckSVar || null, expr: st.CheckSVar ? sc.svar[st.CheckSVar] : null, cmp: st.SVarCompare || 'GE1', cond: st.Condition || null } : null });
       else if (st.Mode === 'Continuous' && st.MayPlay === 'True' && /^(?:Card|Creature)\.(?:(?:nonLand\+)?YouCtrl|YouCtrl\+nonLand)$/.test(st.Affected || '') && st.AffectedZone === 'Graveyard'
@@ -8829,7 +8829,8 @@
               for (const q of ps0) s.players[q].noGainT = nn;
               L(s, ctrl, `Les adversaires de ${pn(s, ctrl)} ne peuvent pas gagner de points de vie ${until === 'turn' ? 'ce tour-ci' : (DUR[until] || 'ce tour-ci')} (§0).`, [me.key], 'sys'); continue; }
             if (k === 'may') for (const c of rem) {
-              if (zoneOf(s, c.id) !== (st.AffectedZone || 'Exile').toLowerCase() || (/nonLand/.test(st.Affected) && isType(s.db, c, 'Land'))) continue;
+              const zMay = String(st.AffectedZone || 'Exile').split(',').map((x) => x.trim().toLowerCase());
+              if (!zMay.includes(zoneOf(s, c.id)) || (/nonLand/.test(st.Affected) && isType(s.db, c, 'Land'))) continue;
               // « its owner may cast it » (EffectOwner$ TargetedOwner) : la permission appartient au
               // PROPRIÉTAIRE de la carte exilée, pas au contrôleur de l'effet (Aerial Extortionist).
               const mpPid = /^(?:TargetedOwner|Owner)$/.test(String(own0 || '')) && c.owner ? c.owner : ctrl;
@@ -8843,7 +8844,7 @@
                 // la couche temporaire s'ajoute sans écraser la permission permanente.
                 prev.freeT = { n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim, limKey };
               } else {
-                c.mayPlay = { pid: mpPid, until, n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim: lim || undefined, limKey: limKey || undefined, exileOnly: /Exile/.test(String(forget0 || '')) || undefined, cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null };
+                c.mayPlay = { pid: mpPid, until, n: n0, land: !/nonLand/.test(st.Affected), free: freeOk, anyMana: anyM, lim: lim || undefined, limKey: limKey || undefined, zones: zMay, cond: cond0 ? Object.assign({}, cond0, { srcKey: me.key }) : null };
               }
               L(s, mpPid, `${pn(s, mpPid)} peut jouer §1 ${until ? DUR[until] : 'tant que la carte reste là'} (§0).`, [me.key, c.key]);
             }

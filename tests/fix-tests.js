@@ -21072,5 +21072,70 @@ t('512. Shapesharer : copie d’une créature jusqu’au prochain tour', () => {
   return !s.cards[ss].copyOf ? true : 'la copie n’a pas été effacée au prochain tour de A';
 });
 
+// 513. Locke, Treasure Hunter : « Mug — Whenever Locke attacks, each player mills a card. If a land card
+// was milled this way, create a Treasure token. Until end of turn, you may cast a spell from among those cards. »
+t('513. Locke, Treasure Hunter : meule chaque joueur, Trésor si terrain, lancer un sort meulé', () => {
+  const key = k('Locke, Treasure Hunter');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const prep = () => {
+    const s = H.game(db);
+    H.add(s, 'A', key, 'battlefield');
+    // bibliothèques : placer les cartes voulues au DESSUS (index 0)
+    const isl = H.add(s, 'A', k('Island'), 'library');
+    const fodA = H.add(s, 'A', k('Hill Giant'), 'library');
+    s.players.A.zones.library.sort((a, b) => (b === isl) - (a === isl));
+    const bolt = H.add(s, 'B', k('Lightning Bolt'), 'library');
+    const fodB = H.add(s, 'B', k('Hill Giant'), 'library');
+    s.players.B.zones.library.sort((a, b) => (b === bolt) - (a === bolt));
+    s.turn = { pid: 'A', n: 3, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, pw: {} };
+    const locke = s.players.A.zones.battlefield.find((id) => s.cards[id].key === key);
+    MT.Rules.action(s, 'A', { type: 'attack', id: locke, def: 'B' }, 'A');
+    MT.Rules.action(s, 'A', { type: 'confirmAttack' }, 'A');
+    H.resolve(s);
+    return { s, isl, bolt, fodA, fodB };
+  };
+  // 1) A meule un terrain, B meule Lightning Bolt → Trésor + Bolt lançable depuis le cimetière de B
+  let { s, bolt, isl } = prep();
+  if (H.zone(s, isl) !== 'graveyard') return 'Island non meulée : ' + H.zone(s, isl);
+  if (H.zone(s, bolt) !== 'graveyard') return 'Lightning Bolt non meulée : ' + H.zone(s, bolt);
+  const isTre = (st, id) => st.cards[id] && /^Treasure\b/.test((st.db[st.cards[id].key] || {}).name || '');
+  const treasures = s.players.A.zones.battlefield.filter((id) => isTre(s, id));
+  if (treasures.length !== 1) return 'Trésors créés = ' + treasures.length + ' (1 attendu) ' + JSON.stringify(s.players.A.zones.battlefield.map((id) => s.db[s.cards[id].key] ? s.db[s.cards[id].key].name : s.cards[id].key));
+  const mp = s.cards[bolt].mayPlay || {};
+  if (mp.pid !== 'A' || mp.until !== 'turn' || mp.lim !== 1) return 'mayPlay = ' + JSON.stringify(mp);
+  // lancer le Bolt depuis le cimetière de B (coût normal {R}) sur B
+  H.add(s, 'A', k('Mountain'), 'battlefield');
+  const mt = s.players.A.zones.battlefield.find((id) => s.cards[id] && s.cards[id].key === k('Mountain'));
+  H.act(s, 'A', { type: 'tapMana', id: mt });
+  s.turn.step = 'main2'; s.prio = { pid: 'A', passed: [] };
+  H.act(s, 'A', { type: 'cast', id: bolt });
+  const st = s.stack[s.stack.length - 1];
+  if (!st || st.key !== k('Lightning Bolt')) return 'le sort meulé n’est pas parti sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: st.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.players.B.life !== 17) return 'vie de B = ' + s.players.B.life + ' (17 attendu)';
+  // 2) aucun terrain meulé → aucun Trésor
+  const r2 = H.game(db);
+  H.add(r2, 'A', key, 'battlefield');
+  for (const q of ['A', 'B']) for (let i = 0; i < 2; i++) H.add(r2, q, k('Hill Giant'), 'library');
+  r2.turn = { pid: 'A', n: 3, step: 'attackers' }; r2.prio = { pid: 'A', passed: [] }; r2.combat = { attackers: {}, pw: {} };
+  const lk2 = r2.players.A.zones.battlefield[0];
+  MT.Rules.action(r2, 'A', { type: 'attack', id: lk2, def: 'B' }, 'A');
+  MT.Rules.action(r2, 'A', { type: 'confirmAttack' }, 'A');
+  H.resolve(r2);
+  const tr2 = r2.players.A.zones.battlefield.filter((id) => r2.cards[id] && /^Treasure\b/.test((r2.db[r2.cards[id].key] || {}).name || ''));
+  if (tr2.length !== 0) return 'Trésor créé sans terrain meulé (' + tr2.length + ')';
+  // 3) la permission expire à la fin du tour
+  const r3 = prep(); // A meule Island, B meule Bolt
+  const mp3 = r3.s.cards[r3.bolt].mayPlay;
+  if (!mp3) return 'permission absente avant la fin du tour';
+  r3.s.turn.step = 'main1'; r3.s.combat = null; r3.s.prio = { pid: 'A', passed: [] };
+  H.nextTurn(r3.s);
+  return !r3.s.cards[r3.bolt].mayPlay ? true : 'permission encore là après le tour : ' + JSON.stringify(r3.s.cards[r3.bolt].mayPlay);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
