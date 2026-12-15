@@ -718,6 +718,12 @@
   function forgeTriggers(d, name, text, trig) {
     if (!d || !d.forge) return trig;
     const sc = fgScript(d, name); const fts = sc.trig; const ok = (p) => fgTOk(sc, p);
+    // Saga à chapitres scriptés (K:Chapter) : les chapitres viennent de chapterTrig ; la ligne de texte
+    // « III — Whenever … » ne doit pas créer un déclencheur permanent qui se lancerait dès l'arrivée.
+    if (sc.chap) {
+      const chTxt = new Set(lines2(text).filter((l) => /^[IVX]+(?:, ?[IVX]+)* — /.test(l)).map((l) => l.replace(/^[IVX]+(?:, ?[IVX]+)* — /, '').trim()));
+      trig = trig.filter((t) => !chTxt.has(String(t.text || '').trim()));
+    }
     const words = (x) => new Set(fgNorm(x).split(' '));
     const sim =(a, b) => { const A = words(a), B = words(b); let n = 0; for (const w of A) if (B.has(w)) n++; return n / (A.size + B.size - n); };
     // « … Catch — At the beginning of combat … » : une capacité nommée peut être précédée d'une ellipse
@@ -5732,6 +5738,7 @@
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
     Fight: ['ReplaceDyingDefined'], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
+    TimeTravel: [], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
   const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
   const fgDefOk = (x) => {
@@ -6788,6 +6795,25 @@
       out.push(c);
     }
     return out;
+  }
+
+  // « Time travel » (Doctor Who) : pour chaque carte suspendue qu'on possède et chaque permanent qu'on contrôle
+  // portant un marqueur temps, on peut ajouter ou retirer un marqueur temps. Une question par objet, puis la suite.
+  function fgTimeTravel(s, it, srcId, ids, rest, lki, ti) {
+    const me = s.cards[srcId]; const left = (ids || []).slice();
+    while (left.length) {
+      const c = s.cards[left.shift()]; if (!c) continue;
+      const susp = c.suspended && zoneOf(s, c.id) === 'exile';
+      if (!susp && zoneOf(s, c.id) !== 'battlefield') continue;
+      const cur = ((c.counters || {}).time) || 0;
+      if (!susp && cur <= 0) continue;
+      addPick(s, it.ctrl, `${St().cardName(s, me)} : voyage dans le temps — ${St().cardName(s, c)} (${cur} marqueur(s) temps)`, ['+time', '-time', 'none'],
+        { op: 'fgTimeTravel', id: c.id, srcId, it, rest: rest || null, lki: lki || [], ti: ti || 0, ids: left }, me ? me.key : it.key, 0,
+        ['Ajouter un marqueur temps', 'Retirer un marqueur temps', 'Ne rien faire']);
+      return;
+    }
+    const fe = me && fgEntry(s, it);
+    if (rest && fe) forgeRun(s, it, fe.sc, rest, { me, src: me, lki: lki || [], ti: ti || 0 });
   }
 
   function forgeRun(s, it, sc, ref, ctx) {
@@ -9161,6 +9187,13 @@
           for (const q of players('You')) applyEffects(s, Object.assign({}, it, { targets: [], ctrl: q }), 'Add {' + col + '}.', me);
           break; }
         case 'Explore': for (const c of cards('Self').filter(onBf)) explore(s, c.ctrl, c); break;
+        case 'TimeTravel': { // « time travel » : cartes suspendues possédées + permanents contrôlés à marqueur temps
+          const ids = [];
+          for (const c of bfCards(s)) if (c.ctrl === ctrl && (((c.counters || {}).time) || 0) > 0) ids.push(c.id);
+          for (const id of (s.players[ctrl].zones.exile || [])) { const c = s.cards[id]; if (c && c.suspended && c.owner === ctrl) ids.push(id); }
+          if (!ids.length) break;
+          fgTimeTravel(s, it, me.id, ids, p.SubAbility || null, ctx.lki, ctx.ti);
+          return; }
         case 'OpenAttraction': openAttraction(s, ctrl); break;
         case 'Connive': { // « Defined$ Targeted » (Kamiz) et pas seulement la source
           const li0 = p.Defined ? defd(p.Defined).map((o) => o.card).filter(Boolean).filter(onBf) : cards('Self').filter(onBf);
@@ -15229,6 +15262,26 @@
       if (fe && o.rest) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true; }
     if (o.op === 'srcShield') { if (!s.cards[value]) return false; srcShield(s, o.pid, value, o.from, o.reflect); return true; }
+    if (o.op === 'fgTimeTravel') { // « Time travel » : ajouter / retirer un marqueur temps, puis l'objet suivant
+      const c = s.cards[o.id]; const me = s.cards[o.srcId];
+      if (!c || !me || !['+time', '-time', 'none'].includes(String(value))) return false;
+      const cur = ((c.counters || {}).time) || 0;
+      if (value === '+time') {
+        const got = addCtr(s, c, 'time', 1);
+        L(s, ch.pid, `§0 : voyage dans le temps — ${got} marqueur(s) temps ajouté(s) sur §1.`, [ch.key, c.key]);
+      } else if (value === '-time') {
+        if (cur > 0 && !ctrLocked(s, c, 'time')) {
+          c.counters.time = cur - 1; if (!c.counters.time) delete c.counters.time;
+          L(s, ch.pid, `§0 : voyage dans le temps — 1 marqueur temps retiré de §1 (reste ${c.counters.time || 0}).`, [ch.key, c.key]);
+          if (c.suspended && zoneOf(s, c.id) === 'exile' && !((c.counters || {}).time > 0)) {
+            pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: ch.pid, text: 'Dernier marqueur temps retiré : tu peux la lancer sans payer son coût', cond: 'suspension', op: 'suspCast', needT: false, nT: 0 });
+            if (s.prio) startPrio(s, s.turn.pid);
+          }
+        }
+      } else L(s, ch.pid, `§0 : voyage dans le temps — rien ne change pour §1.`, [ch.key, c.key]);
+      fgTimeTravel(s, o.it, o.srcId, o.ids || [], o.rest || null, o.lki || [], o.ti || 0);
+      return true;
+    }
     if (o.op === 'fgPick') { // ChooseColor / ChoosePlayer / ChooseNumber, puis suite de la chaîne Forge
       const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (value == null || value === '' || !me) return false;
       if (o.what === 'color') { me.chosenColor = value; L(s, ch.pid, `${pn(s, ch.pid)} choisit la couleur « ${value} » (§0).`, [ch.key]); }
@@ -18109,7 +18162,7 @@
       // « When this Class becomes level N, … » : poussé dynamiquement à la montée de niveau (motif « level N »), pas dans i.trig
       const lc = l2.match(/^When this Class becomes level \d+, (.+)$/i);
       if (lc) { out.manual.push(...left(null, '', dry(lc[1])).map((x) => '[niveau] ' + x)); continue; }
-      if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (!trigLines.has(l2) && !trigNorm.has(nrmT(l2)) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
+      if (/^(When|Whenever|At)\b[^,]*,/.test(l2)) { if (/^[IVX]+(?:, ?[IVX]+)* — /.test(l) && /\bSaga\b/.test(i.type) && /K:Chapter:/.test(String((db[key] || {}).forge || ''))) continue; if (!trigLines.has(l2) && !trigNorm.has(nrmT(l2)) && !parseRuleMods(l2).length) out.trigUnknown.push(l2); continue; }
       if (/\b(Instant|Sorcery)\b/.test(i.type)) continue;
       if (/enter(?: the battlefield)?(?: tapped)? as a copy of|don't untap during their controllers' untap steps|^Aftermath$|^Devoid$|^Soulbond\b|^Reconfigure\b|^(?:Multikicker|Kicker|Offspring|Bestow) \{|^\/\/$|enters(?: the battlefield)? tapped|enters prepared|assign its combat damage as though it weren't blocked|^[Jj]ob select$|(?:CARDNAME|this artifact) enters under the control of an opponent of your choice|^[Ee]quipped creature gets \+\d+\/\+\d+, has ".*", and is a [A-Z][a-z]+ in addition to its other types|choose a (creature type|colou?r)|^Enchant\b|^Partner\b|^Companion\b|^Doctor's companion\b|^Changeling\b|^Ascend\b|^Convoke\b|^Exalted\b|^Hideaway\b|^Station\b|enters(?: the battlefield)? with (?:X|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:[+-]1\/[+-]1|[a-z][a-z' -]*) counters? on it|gets [+-]1\/[+-]1 for each unspent mana you have|If you would lose unspent mana, that mana becomes colorless instead|^You may cast CARDNAME as though it had flash|^As long as CARDNAME is paired with another creature|choose a card type|^Echo\b|^Dash \{|^Daybound\b|^Double team(?: \(|$)|^Tribute \d+(?: \(|$)|^Read ahead\b|^The first spell you cast from exile each turn has cascade\b|^A deck can have any number of cards named/i.test(l)) continue;
       if ((i.fgCov || []).includes(l)) continue;

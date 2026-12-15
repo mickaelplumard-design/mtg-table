@@ -19682,5 +19682,53 @@ t("Apothecary White : un jeton Food par joueur attaqué dans le combat", () => {
   return true;
 });
 
+// 477. Time Beetle : « Whenever CARDNAME deals combat damage to a player, time travel. » — pour chaque
+// permanent contrôlé à marqueur temps et chaque carte suspendue possédée, on peut ajouter ou retirer un marqueur temps.
+t("Time Beetle : voyage dans le temps (retirer sur le permanent, ajouter sur la carte suspendue)", () => {
+  const key = k('Time Beetle');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const tb = H.add(s, 'A', key, 'battlefield');
+  s.cards[tb].counters = { time: 2 };
+  const gb = H.add(s, 'A', k('Grizzly Bears'), 'exile');
+  s.cards[gb].suspended = true; s.cards[gb].counters = { time: 1 };
+  s.combat = { attackers: { [tb]: 'B' }, pw: {}, blockers: {}, blocked: {}, declared: true };
+  s.cards[tb].atkTurn = s.turn.n;
+  MT.Rules._combatDamage(s, false);
+  const rep = ['-time', '+time']; let qi = 0;
+  for (let i = 0; i < 40 && (s.stack.length || (s.choices || []).length); i++) {
+    if ((s.choices || []).length) { const ch = s.choices[0]; MT.Rules.action(s, ch.pid, { type: 'choose', cid: ch.cid, value: rep[qi++] }); }
+    else MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (qi !== 2) return qi + ' question(s) posée(s) au lieu de 2';
+  if ((s.cards[tb].counters || {}).time !== 1) return 'marqueurs temps de Time Beetle = ' + JSON.stringify(s.cards[tb].counters) + ' (1 attendu)';
+  if ((s.cards[gb].counters || {}).time !== 2) return 'marqueurs temps de la carte suspendue = ' + JSON.stringify(s.cards[gb].counters) + ' (2 attendus)';
+  // « ne rien faire » laisse les marqueurs en place
+  const s2 = H.game(db); const tb2 = H.add(s2, 'A', key, 'battlefield'); s2.cards[tb2].counters = { time: 1 };
+  const gb2 = H.add(s2, 'A', k('Grizzly Bears'), 'exile'); s2.cards[gb2].suspended = true; s2.cards[gb2].counters = { time: 2 };
+  s2.combat = { attackers: { [tb2]: 'B' }, pw: {}, blockers: {}, blocked: {}, declared: true }; s2.cards[tb2].atkTurn = s2.turn.n;
+  MT.Rules._combatDamage(s2, false);
+  for (let i = 0, n = 0; i < 40 && n < 2 && (s2.stack.length || (s2.choices || []).length); i++) {
+    if ((s2.choices || []).length) { const ch = s2.choices[0]; MT.Rules.action(s2, ch.pid, { type: 'choose', cid: ch.cid, value: 'none' }); n++; }
+    else MT.Rules.action(s2, (s2.prio && s2.prio.pid) || 'A', { type: 'pass' });
+  }
+  if ((s2.cards[tb2].counters || {}).time !== 1 || (s2.cards[gb2].counters || {}).time !== 2) return '« ne rien faire » a modifié les marqueurs : ' + JSON.stringify([s2.cards[tb2].counters, s2.cards[gb2].counters]);
+  return true;
+});
+
+// 477 (suite). The Girl in the Fireplace : Saga à chapitres scriptés — le chapitre III « time travel » ne doit
+// pas être lu comme un déclencheur permanent, et la carte sort du blocage.
+t("The Girl in the Fireplace : chapitre scripté (pas de déclencheur permanent) et couverture complète", () => {
+  const key = k('The Girl in the Fireplace');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const i = MT.Rules.info(db, { key, level: 99, counters: {} });
+  if ((i.trig || []).length) return 'déclencheur permanent parasite sur la Saga : ' + i.trig.map((t) => t.text).join(' | ');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
