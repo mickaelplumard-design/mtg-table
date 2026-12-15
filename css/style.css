@@ -2534,12 +2534,12 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
   -webkit-appearance: none; -moz-appearance: none; appearance: none;
   background-image: var(--chev); background-repeat: no-repeat; background-position: right 9px center; background-size: 9px 6px;
 }
-#gcBox .gc-filters select { height: 34px; min-height: 34px; padding: 0 23px 0 6px; font-size: 13px; line-height: 32px;
+#gcBox .gc-filters select { height: 34px; min-height: 34px; padding: 0 23px 0 10px; font-size: 13px; line-height: 32px;
   border: 1px solid #3a434f; border-radius: 6px; background-color: #171c22; color: #e8ebef; max-width: 100%; }
-#deckPanel #deckWho { padding: 0 23px 0 6px; text-align: left; background-color: #11151a; border: 1px solid #3a434f; border-radius: 6px;
+#deckPanel #deckWho { padding: 0 23px 0 10px; text-align: left; background-color: #11151a; border: 1px solid #3a434f; border-radius: 6px;
   color: var(--text); font-size: 13px; line-height: 32px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #deckPanel #deckWho:hover { background-color: #171c22; }
-#gcBox .gc-dd-btn { height: 34px; min-height: 34px; padding: 0 23px 0 5px; font-size: 13px; line-height: 1;
+#gcBox .gc-dd-btn { height: 34px; min-height: 34px; padding: 0 23px 0 10px; font-size: 13px; line-height: 1;
   border: 1px solid #3a434f; border-radius: 6px; background-color: #171c22; background-image: var(--chev);
   background-repeat: no-repeat; background-position: right 9px center; background-size: 9px 6px;
   color: #e8ebef; justify-content: flex-start; gap: 5px; position: relative; cursor: pointer; }
