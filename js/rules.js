@@ -373,7 +373,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|withMostLife|NonActive|LostLifeThisTurn|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource)$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|withMostLife|NonActive|!?Active|LostLifeThisTurn|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource)$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -444,6 +444,13 @@
         // « Player.withMostLife » (The Black Gate) : le joueur au plus haut total de vie (à égalité compris)
         if (props.includes('withMostLife')) { const ls = living(s).map((q) => (s.players[q] ? s.players[q].life : -Infinity)); return !!s.players[o.pid] && s.players[o.pid].life >= Math.max(...ls); }
         if (props.includes('NonActive')) { if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false; return !!(s.turn && o.pid !== s.turn.pid); }
+        // « Player.Opponent+!Active » (Zurzoth : « if it's not their turn ») : tour du joueur concerné ou non
+        if (props.some((x) => /^!?Active$/.test(x))) {
+          if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false;
+          const act = !!(s.turn && o.pid === s.turn.pid);
+          if (props.includes('Active') && !act) return false;
+          if (props.includes('!Active') && act) return false;
+        }
         if (props.includes('LostLifeThisTurn')) { if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false; return !!(s.turn && s.players[o.pid] && pst(s, o.pid).lost > 0); }
         // « Player.EnchantedBy » (Maddening Hex) : le joueur enchanté par l'aura source
         if (props.includes('EnchantedBy') || props.includes('!EnchantedBy')) {
@@ -452,7 +459,7 @@
           if (props.includes('EnchantedBy') && !isEnch) return false;
           if (props.includes('!EnchantedBy') && isEnch) return false;
         }
-        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?EnchantedBy$/.test(x)).every((x) => (x === 'You' ? you : !you));
+        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?(EnchantedBy|Active)$/.test(x)).every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
       const i = info(s.db, c);
@@ -1548,14 +1555,14 @@
       case 'Discarded': case 'Sacrificed': case 'SacrificedOnce': r = vc('ValidCard', { card: o }) && vc('ValidPlayer', { pid: ctx.pid }); break;
       case 'LifeLost': case 'LifeGained': case 'LifeLostAll': r = vc('ValidPlayer', { pid: ctx.pid }) && vc('ValidSource', o ? { card: o } : null); break;
       case 'CounterAdded': case 'CounterAddedOnce': case 'CounterRemoved': r = ctrOk() && vc('ValidCard', { card: o }); break;
-      case 'Drawn': r = vc('ValidCard', { card: o }) && (p.Number == null || +p.Number === ctx.nth); break;
+      case 'Drawn': r = vc('ValidCard', { card: o }) && vc('ValidPlayer', { pid: ctx.pid }) && (p.Number == null || +p.Number === ctx.nth); break;
       case 'BecomesTarget': r = vc('ValidTarget', { card: o }) && (p.ValidSource === 'Spell' ? !!ctx.spell : vc('ValidSource', ctx.other ? { card: ctx.other } : null)); break;
       case 'AttackersDeclared': { // « Whenever you attack with two or more creatures » : le NOMBRE d'attaquantes est un filtre à part
         const ids = (ctx.ids || []).filter((id) => s.cards[id] && (!p.ValidAttackers || fgValid(s, c, p.ValidAttackers, { card: s.cards[id] })));
         const am = p.ValidAttackersAmount ? String(p.ValidAttackersAmount).match(/^(\w\w)(\d+)$/) : null;
         // « AttackedTarget$ You,Planeswalker.YouCtrl » (Cunning Rhetoric) : au moins une attaquante doit viser ce joueur / ce planeswalker
         const atk = (q) => { const v = s.players[q] ? { pid: q } : s.cards[q] ? { card: s.cards[q] } : null; return !!v && String(p.AttackedTarget).split(',').some((x) => fgValid(s, c, x.trim(), v)); };
-        const tgtOk = p.AttackedTarget == null || (ctx.ids || []).some((id) => { const q = (s.combat && s.combat.pw && s.combat.pw[id]) || (s.combat && s.combat.attackers && s.combat.attackers[id]); return q != null && atk(q); });
+        const tgtOk = p.AttackedTarget == null || (p.ValidAttackers ? ids : (ctx.ids || [])).some((id) => { const q = (s.combat && s.combat.pw && s.combat.pw[id]) || (s.combat && s.combat.attackers && s.combat.attackers[id]); return q != null && atk(q); });
         r = vc('AttackingPlayer', { pid: ctx.pid }) && (!p.ValidAttackers || ids.length > 0) && (!am || fgCmp(ids.length, am[1], +am[2])) && tgtOk; break; }
       case 'TokenCreated': r = vc('ValidToken', { card: o }); break;
       case 'AttackersDeclaredOneTarget': { const ids = (ctx.ids || []).filter((id) => s.cards[id] && (!p.ValidAttackers || fgValid(s, c, p.ValidAttackers, { card: s.cards[id] })));
@@ -5747,7 +5754,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: [], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     // « Player.Opponent+IsRemembered » (Chaos Dragon) : les joueurs retenus par l'effet en cours, filtrés
@@ -7154,6 +7161,19 @@
             // du déclencheur différé, retenue dans fgMem par le nœud DelayedTrigger
             case 'Spawner>TriggeredCard': (me.fgMem || []).forEach((id) => { const cc = cardOf(id) || s.cards[id]; if (cc) add({ card: cc }); }); break;
             case 'TriggeredAttackers': ((it.ctxIds || []).forEach((id) => add(s.cards[id] ? { card: cardOf(id) } : null))); break;
+            // « Defined$ TriggeredAttackedTarget & You » (Zurzoth) : les joueurs attaqués par les créatures
+            // qui ont déclenché (filtre ValidAttackers$ Devil.YouCtrl du déclencheur), hors planeswalkers.
+            case 'TriggeredAttackedTarget': {
+              const setP = new Set();
+              for (const id of (it.ctxIds || [])) {
+                const cc = s.cards[id]; if (!cc || !s.combat || !s.combat.attackers) continue;
+                if (it.ctxValidAtk && !fgValid(s, me, it.ctxValidAtk, { card: cc })) continue;
+                if (s.combat.pw && s.combat.pw[id]) continue;
+                const def = s.combat.attackers[id];
+                if (def != null && s.players[def]) setP.add(def);
+              }
+              for (const q of setP) add({ pid: q });
+              break; }
             // « Defined$ TriggeredCards » : le lot du déclencheur « un ou plusieurs … » (Kambal : pour chacun d'eux)
             case 'TriggeredCards': { const batch = (it.czGen != null && s.czAll && s.czAll.g === it.czGen) ? s.czAll.ids
               : (it.discGen != null && s.discAll && s.discAll.g === it.discGen) ? s.discAll.ids : [];
@@ -13720,7 +13740,7 @@
         czGen: ev === 'F:ChangesZoneAll' ? (s.fgEvt || 0) : undefined, czValid: ev === 'F:ChangesZoneAll' && t.fg ? t.fg.ValidCards : undefined,
         discGen: ev === 'F:DiscardedAll' ? (s.fgEvt || 0) : undefined, discValid: ev === 'F:DiscardedAll' && t.fg ? (t.fg.ValidCard || t.fg.ValidCards) : undefined,
         dmgGen: ev === 'F:DamageAll' ? (s.fgEvt || 0) : undefined,
-        ctxIds: ctx.ids || undefined, ctxSrcs: ctx.srcs ? ctx.srcs.map((x) => x.id) : undefined,
+        ctxIds: ctx.ids || undefined, ctxValidAtk: (t.fg && t.fg.ValidAttackers) || undefined, ctxSrcs: ctx.srcs ? ctx.srcs.map((x) => x.id) : undefined,
         // Sort lancé qui a déclenché cette capacité (« if the amount of mana spent to cast IT was less than
         // its mana value » — Ancient Cellarspawn) : l'objet de pile est déjà dépilé, on garde son identifiant.
         castId: ev === 'cast' && ctx.item && ctx.item.cardId ? ctx.item.cardId : undefined,

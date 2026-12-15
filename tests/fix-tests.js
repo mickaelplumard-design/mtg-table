@@ -20083,5 +20083,58 @@ t('Quitter pendant les mulligans puis reprendre depuis la salle', () => {
   return true;
 });
 
+// 485. Zurzoth, Chaos Rider : (1) quand un adversaire pioche sa première carte du tour hors de son tour,
+// un jeton 1/1 rouge Diable avec « quand celui-ci meurt, il inflige 1 blessure » ; (2) quand un ou plusieurs
+// Diables que tu contrôles attaquent un ou plusieurs joueurs, toi et ces joueurs piochez puis défaussez au hasard.
+t("Zurzoth, Chaos Rider : jeton Diable (hors tour adverse, 1re carte) puis pioche/défausse aléatoire des attaqués", () => {
+  const key = k('Zurzoth, Chaos Rider');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const devilsOf = (s) => bfCardsOf(s, 'A').filter((c) => c.token && /Devil/i.test(String((s.db[c.key] || {}).type || ''))).length;
+  // (1) pioche adversaire hors de son tour, première carte du tour
+  const s = H.game(db); s.turn = { pid: 'A', n: 40, step: 'draw' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', key, 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'B', k('Forest'), 'library');
+  MT.State._.draw(s, 'B', 1);
+  H.resolve(s, 40);
+  if (devilsOf(s) !== 1) return 'jeton Diable après pioche hors tour = ' + devilsOf(s) + ' (1 attendu)';
+  if (!s.stack.length && !s.players.A.zones.battlefield.length) return 'état incohérent';
+  // deuxième carte du même tour : pas de nouveau jeton (Number$ 1)
+  s.turn.step = 'main1';
+  MT.State._.draw(s, 'B', 1);
+  H.resolve(s, 40);
+  if (devilsOf(s) !== 1) return 'un 2e jeton est créé pour la 2e carte du tour : ' + devilsOf(s);
+  // pioche pendant le tour de B lui-même : pas de jeton (« if it's not their turn »)
+  s.turn = { pid: 'B', n: 41, step: 'draw' }; s.prio = { pid: 'A', passed: [] };
+  MT.State._.draw(s, 'B', 1);
+  H.resolve(s, 40);
+  if (devilsOf(s) !== 1) return 'jeton créé pendant le tour de l’adversaire : ' + devilsOf(s);
+  // (2) un Diable et un ours attaquent B : A et B piochent puis défaussent au hasard
+  const s2 = H.game(db); s2.turn = { pid: 'A', n: 5, step: 'attackers' }; s2.prio = { pid: 'A', passed: [] };
+  s2.db['test:devil'] = { key: 'test:devil', name: 'Test Devil', nameFr: 'Test Devil', type: 'Creature — Devil', text: '', cost: '{R}', cmc: 1, power: '1', toughness: '1' };
+  H.add(s2, 'A', key, 'battlefield');
+  const devil = H.add(s2, 'A', 'test:devil', 'battlefield');
+  const bear = H.add(s2, 'A', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 3; i++) { H.add(s2, 'A', k('Forest'), 'library'); H.add(s2, 'B', k('Forest'), 'library'); }
+  s2.combat = { attackers: { [devil]: 'B', [bear]: 'B' }, blockers: {}, pw: {}, extra: {} };
+  const gy0 = [s2.players.A.zones.graveyard.length, s2.players.B.zones.graveyard.length];
+  const lib0 = [s2.players.A.zones.library.length, s2.players.B.zones.library.length];
+  MT.Rules._fg.fire(s2, 'F:AttackersDeclared', { pid: 'A', ids: [devil, bear] });
+  if (!(s2.stack || []).some((x) => x.trig && /draw a card/i.test(String(x.text || '')))) return 'déclencheur de pioche absent (pile ' + (s2.stack || []).length + ')';
+  H.resolve(s2, 60);
+  if (s2.players.A.zones.library.length !== lib0[0] - 1 || s2.players.B.zones.library.length !== lib0[1] - 1) return 'pioches : A ' + (lib0[0] - s2.players.A.zones.library.length) + ', B ' + (lib0[1] - s2.players.B.zones.library.length) + ' (1 chacun)';
+  if (s2.players.A.zones.graveyard.length !== gy0[0] + 1 || s2.players.B.zones.graveyard.length !== gy0[1] + 1) return 'défausses : A ' + (s2.players.A.zones.graveyard.length - gy0[0]) + ', B ' + (s2.players.B.zones.graveyard.length - gy0[1]) + ' (1 chacun)';
+  if (s2.players.A.zones.hand.length || s2.players.B.zones.hand.length) return 'main non vide après défausse : ' + s2.players.A.zones.hand.length + '/' + s2.players.B.zones.hand.length;
+  // un ours seul (aucun Diable) n'attaque pas : pas de déclencheur
+  const s3 = H.game(db); s3.turn = { pid: 'A', n: 5, step: 'attackers' }; s3.prio = { pid: 'A', passed: [] };
+  H.add(s3, 'A', key, 'battlefield');
+  const bear3 = H.add(s3, 'A', k('Grizzly Bears'), 'battlefield');
+  s3.combat = { attackers: { [bear3]: 'B' }, blockers: {}, pw: {}, extra: {} };
+  MT.Rules._fg.fire(s3, 'F:AttackersDeclared', { pid: 'A', ids: [bear3] });
+  if ((s3.stack || []).length) return 'déclencheur sur un ours sans Diable';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
