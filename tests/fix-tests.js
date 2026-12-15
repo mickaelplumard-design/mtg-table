@@ -18627,5 +18627,29 @@ t('Vesuva : copie un terrain en arrivant engagée, ou reste elle-même dégagée
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// 445. Sokenzan, Crucible of Defiance : Channel crée deux Esprits 1/1 avec célérité (temporaire), coût réduit par créature légendaire
+t('Sokenzan, Crucible of Defiance : Channel, célérité jusqu’à la fin du tour et réduction par légendaire', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Sokenzan, Crucible of Defiance'), 'hand');
+  H.add(s, 'A', k('Silumgar, the Drifting Death'), 'battlefield');
+  H.lands(s, 'A', k('Mountain'), 4).forEach((l) => H.act(s, 'A', { type: 'tapMana', id: l }));
+  const chk = MT.Rules.activateCheck(s, 'A', id, 1, {});
+  if (!chk.ok) return 'activation refusée : ' + chk.why;
+  if (chk.plan.spent !== 3) return 'coût payé ' + chk.plan.spent + ' (3 attendu avec 1 légendaire)';
+  H.act(s, 'A', { type: 'activate', id, idx: 1 });
+  H.resolve(s);
+  const toks = s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((x) => x.token);
+  if (toks.length !== 2) return 'jetons créés : ' + toks.length;
+  if (!toks.every((x) => MT.Rules.kwOf(s, x).haste)) return 'les jetons n’ont pas la célérité';
+  const pt0 = MT.Rules.pt(s, toks[0]);
+  if (pt0.p !== 1 || pt0.t !== 1) return 'jeton ' + pt0.p + '/' + pt0.t + ' (1/1 attendu)';
+  if (s.players.A.pool.R !== 1) return 'réserve rouge ' + s.players.A.pool.R + ' (1 attendu, 3 dépensés)';
+  H.nextTurn(s);
+  if (!toks.every((x) => !MT.Rules.kwOf(s, x).haste)) return 'la célérité devait expirer à la fin du tour';
+  const cov = MT.Rules.coverage(db, k('Sokenzan, Crucible of Defiance'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
