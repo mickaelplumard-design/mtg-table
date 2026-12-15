@@ -18,13 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 040 cartes automatisées sur 34 482** (87,1 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 041 cartes automatisées sur 34 482** (87,1 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 573 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 788 cartes bloquées, 7 sans fiche.
+  **10 574 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 787 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Emberwilde Captain** (2 decks) : « Whenever an opponent attacks you while you're the monarch, this creature
+  deals damage to that player equal to the number of cards in their hand. » Propriété Forge
+  `Card.OwnedBy TriggeredAttackingPlayer` ajoutée à `FG_PROP` et résolue dans `fgValid` (le joueur attaquant est
+  `ctxPid`, passé en `o.tp` par `Count$ValidHand`). Testé dans les deux sens : monarque A → B perd 3 PV avec 3
+  cartes en main ; A non monarque → aucun déclencheur. Mesure : decks **10 573 → 10 574 / 11 368**, corpus
+  **30 040 → 30 041 / 34 482**, bloquées **788 → 787**, pondéré **98,6 %** ; gain 1 carte, 0 perte.
 - **Champions of Minas Tirith** (4 decks) : « that opponent may pay {X}, where X is the number of cards in their
   hand. If they don't, they can't attack you this combat. » Statique `CantAttack` portée par un effet `Effect`
   **sans carte mémorisée** (`Target$ You` = contrôleur de l'effet) : reconnue dans `fgEff` (`noAtkTmp`) et
