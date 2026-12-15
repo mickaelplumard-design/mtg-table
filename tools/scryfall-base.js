@@ -50,7 +50,12 @@ function fiche(en, fr) {
   const F = faces(en);
   const p = fr || null;
   const PF = p ? faces(p) : null;
-  const pick = (arr, k) => arr.map((x) => x[k]).filter(Boolean).join(' // ');
+  const pick = (arr, k) => {
+    const vals = arr.map((x) => x[k]).filter(Boolean);
+    const uniq = [...new Set(vals)];
+    return uniq.length === 1 ? uniq[0] : vals.join(' // ');
+  };
+  const nf = p ? (p.printed_name || pick(PF, 'printed_name') || null) : null;
   const txt = (c, k) => (c[k] != null ? c[k] : faces(c).map((x) => x[k] || '').join('\n//\n'));
   const img = (c) => {
     const u = c.image_uris || (faces(c)[0] && faces(c)[0].image_uris);
@@ -58,7 +63,7 @@ function fiche(en, fr) {
   };
   return {
     n: en.name,
-    nf: p ? (p.printed_name || pick(PF, 'printed_name') || null) : null,
+    nf,
     t: en.type_line || pick(F, 'type_line'),
     tf: p ? (p.printed_type_line || pick(PF, 'printed_type_line') || null) : null,
     x: txt(en, 'oracle_text'),
@@ -73,7 +78,7 @@ function fiche(en, fr) {
     lay: en.layout || null,
     img: img(p || en) || img(en),
     imgb: (faces(p || en)[1] && (faces(p || en)[1].image_uris || {}).normal) || null,
-    faces: F.length > 1 ? F.map((f, i) => ({ name: f.name, nameFr: PF && PF[i] ? PF[i].printed_name : null, type: f.type_line, cost: f.mana_cost, text: f.oracle_text, power: f.power, toughness: f.toughness })) : null,
+    faces: F.length > 1 ? F.map((f, i) => ({ name: f.name, nameFr: PF && PF[i] && PF[i].printed_name && PF[i].printed_name !== nf ? PF[i].printed_name : null, type: f.type_line, cost: f.mana_cost, text: f.oracle_text, power: f.power, toughness: f.toughness })) : null,
   };
 }
 

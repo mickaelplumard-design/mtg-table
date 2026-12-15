@@ -46,12 +46,22 @@
   // Noms français manquants (cartes sans impression FR chez Scryfall) : complétés une fois pour toutes,
   // y compris sur les decks déjà enregistrés qui n'ont jamais été re-résolus.
   function franciser(list) {
-    const f = MT.Deck && MT.Deck.frName; if (!f) return;
+    const f = MT.Deck && MT.Deck.frName, clean = MT.cleanDoubled;
     for (const d of list || []) {
       if (!d || !d.db) continue;
       for (const k of Object.keys(d.db)) {
         const c = d.db[k];
-        if (c && !c.nameFr) { const n = f(c.name); if (n) { c.nameFr = n; c.frManuel = 1; } }
+        if (!c) continue;
+        if (clean) {
+          if (c.nameFr) c.nameFr = clean(c.nameFr);
+          if (c.typeFr) c.typeFr = clean(c.typeFr);
+        }
+        if (!c.nameFr && f) { const n = f(c.name); if (n) { c.nameFr = n; c.frManuel = 1; } }
+        if (c.faces && clean) for (const fc of c.faces) {
+          if (!fc || !fc.nameFr) continue;
+          const s = clean(fc.nameFr);
+          fc.nameFr = (s === c.nameFr) ? null : s; // « Dusk // Dawn » n'est pas le nom de la face
+        }
       }
     }
   }

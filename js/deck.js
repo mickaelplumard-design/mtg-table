@@ -23,6 +23,21 @@
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
   MT.norm = norm;
+  // Noms/types imprimés des cartes à faces : Scryfall donne parfois à CHAQUE face le nom complet
+  // (« Dusk // Dawn » sur les deux faces), et le join produisait « Dusk // Dawn // Dusk // Dawn ».
+  // Réduit un motif de faces répété deux fois (ou plus) à une seule occurrence.
+  const cleanDoubled = (s) => {
+    let v = String(s || '');
+    for (;;) {
+      const p = v.split(' // ');
+      if (p.length < 2 || p.length % 2) break;
+      const h = p.length / 2;
+      if (p.slice(0, h).join(' // ') !== p.slice(h).join(' // ')) break;
+      v = p.slice(0, h).join(' // ');
+    }
+    return v;
+  };
+  MT.cleanDoubled = cleanDoubled;
 
   // ---------- Lecture de la liste ----------
   function parseList(text) {
@@ -153,14 +168,19 @@
     const p = fr || en;
     const [img, imgBack] = faceImgs(p);
     const F = faces(en), FF = fr ? faces(fr) : null;
-    const pick = (arr, k) => arr.map((f) => f[k]).filter(Boolean).join(' // ');
+    const pick = (arr, k) => {
+      const vals = arr.map((f) => f[k]).filter(Boolean);
+      const uniq = [...new Set(vals)];
+      return uniq.length === 1 ? uniq[0] : vals.join(' // ');
+    };
+    const frNameFaces = fr ? cleanDoubled(fr.printed_name || pick(FF, 'printed_name') || '') : '';
     const d = {
       key: en.oracle_id || en.id,
       name: en.name,
-      nameFr: fr ? (fr.printed_name || pick(FF, 'printed_name') || null) : null,
+      nameFr: frNameFaces || null,
       img, imgBack,
       type: en.type_line || pick(F, 'type_line'),
-      typeFr: fr ? (fr.printed_type_line || pick(FF, 'printed_type_line') || null) : null,
+      typeFr: fr ? cleanDoubled(fr.printed_type_line || pick(FF, 'printed_type_line') || '') || null : null,
       text: en.oracle_text != null ? en.oracle_text : F.map((f) => f.oracle_text || '').join('\n//\n'),
       textFr: fr ? (fr.printed_text != null ? fr.printed_text : (FF.some((f) => f.printed_text) ? FF.map((f) => f.printed_text || '').join('\n//\n') : null)) : null,
       cost: en.mana_cost != null && en.mana_cost !== '' ? en.mana_cost : (F[0].mana_cost || ''),
@@ -169,7 +189,12 @@
       toughness: en.toughness != null ? en.toughness : F[0].toughness,
       loyalty: en.loyalty != null ? en.loyalty : F[0].loyalty,
       layout: en.layout,
-      faces: F.length > 1 ? F.map((f, i) => ({ name: f.name, nameFr: FF && FF[i] ? FF[i].printed_name : null, type: f.type_line, cost: f.mana_cost, text: f.oracle_text, power: f.power, toughness: f.toughness })) : null,
+      faces: F.length > 1 ? F.map((f, i) => {
+        const fn = FF && FF[i] ? FF[i].printed_name : null;
+        // Nom localisé propre à la face ; s'il répète le nom complet de la carte, on garde
+        // le nom anglais de la face (« Dusk », « Dawn ») plutôt qu'un doublon.
+        return { name: f.name, nameFr: fn && fn !== frNameFaces ? fn : null, type: f.type_line, cost: f.mana_cost, text: f.oracle_text, power: f.power, toughness: f.toughness };
+      }) : null,
     };
     // Carte « prepare » (créature au recto, sort au verso) : ce qui s'affiche, se lance et se compte,
     // c'est la CRÉATURE. Scryfall donne « Nom // Nom du sort » et deux types : on garde le recto seul.
