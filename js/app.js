@@ -6394,6 +6394,10 @@
       return;
     }
     if (modal && modal.type === 'deckView') {
+      const cmBtn = e.target.closest('[data-dvcm]');
+      if (cmBtn) { modal.curveMode = cmBtn.dataset.dvcm; modal.curveSel = null; renderModal(); return; }
+      const barBtn = e.target.closest('[data-dvb]');
+      if (barBtn) { const idx = +barBtn.dataset.dvb; modal.curveSel = modal.curveSel === idx ? null : idx; renderModal(); return; }
       if (e.target.closest('[data-dvgaps]')) {
         const d = modal.deck;
         if (!MT.Rules || !MT.Rules.coverage) { toast('Le moteur n’est pas encore chargé.'); return; }
@@ -6638,6 +6642,7 @@
       const dk = modal.deck; const db = dk.db || {};
       const mine = MT.Lib.canEdit(dk, LS.get('mt.name', '') || (me() && me().name) || '');
       const edit = mine && modal.edit;
+      const estAdmin = /\(admin\)/i.test(String(LS.get('mt.name', '') || (me() && me().name) || ''));
       const groups = [['Commandant', null], ['Créatures', 'Creature'], ['Planeswalkers', 'Planeswalker'], ['Éphémères', 'Instant'], ['Rituels', 'Sorcery'], ['Artefacts', 'Artifact'], ['Enchantements', 'Enchantment'], ['Terrains', 'Land'], ['Autres', '']];
       const seen = new Set(); const parts = [];
       const canCmd = (d) => (/Legendary/.test(d.type || '') && (/Creature|Planeswalker/.test(d.type || '') || (/Vehicle|Spacecraft/.test(d.type || '') && d.power != null))) || /can be your commander/i.test(d.text || '') || /\bBackground\b/.test(d.type || '');
@@ -6662,10 +6667,48 @@
       }
       const chk = MT.Deck.checkCommander(dk.cards, db, dk.comp);
       const errs = dk.cards.some((e) => e.cmd) || (dk.count || 0) >= 90 ? chk.errors : [];
+      // Analyse : courbe de mana et coût pour tous ; bracket réservé au pseudo admin (le HTML n'est pas rendu sinon).
+      const an = MT.Deck.deckStats ? MT.Deck.deckStats(dk.cards, db) : null;
+      const cmode = modal.curveMode || 'spells';
+      const cdata = an ? (an.modes[cmode] || an.modes.spells) : [];
+      const cmax = Math.max(1, ...cdata);
+      const csel = modal.curveSel;
+      const selCards = an && csel != null ? ((an.byMv[cmode] || [])[csel] || []) : null;
+      const br = estAdmin && MT.Deck.deckBracket ? MT.Deck.deckBracket(dk.cards, db) : null;
+      const mvTxt = (x) => String(Math.round((Number(x) || 0) * 100) / 100).replace('.', ',');
+      const noms = (arr) => arr && arr.length ? arr.map((x) => `${x.n > 1 ? x.n + '× ' : ''}${esc(x.name)}`).join(', ') : 'aucun';
+      const anaHtml = an ? `<div class="dv-ana">
+        <div class="dv-ana-h"><b class="t">📊 Analyse</b>${br ? `<span class="dv-badge" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span>` : ''}</div>
+        <div class="dv-ana-c">
+          <span>Moyenne <b>${mvTxt(an.avgWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.avgWithLands)})</span></span>
+          <span>Médiane <b>${mvTxt(an.medianWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.medianWithLands)})</span></span>
+          <span>Total <b>${mvTxt(an.totalMv)}</b></span>
+          <span class="muted">${an.spellCount} sorts · ${an.landCount} terrains</span>
+        </div>
+        <div class="dv-curve">
+          <div class="dv-ctabs">${[['spells', 'Tous les sorts'], ['creatures', 'Créatures'], ['permanents', 'Permanents']].map(([k, l]) => `<button class="small ${cmode === k ? 'primary' : 'ghost'}" data-dvcm="${k}">${l}</button>`).join('')}</div>
+          <div class="dv-bars">${cdata.map((v, i) => {
+            const h = v ? Math.max(4, Math.round(v / cmax * 46)) : 0;
+            return `<button class="dv-bar ${csel === i ? 'on' : ''}" data-dvb="${i}" title="${v} carte(s) à coût ${i === 7 ? '7+' : i}"><span class="dv-bn">${v || ''}</span><span class="dv-bf" style="height:${h}px"></span><span class="dv-bx">${i === 7 ? '7+' : i}</span></button>`;
+          }).join('')}</div>
+          ${selCards ? `<div class="dv-sel"><b>Coût ${csel === 7 ? '7+' : csel}</b> : ${selCards.length ? selCards.map((x) => `${x.n > 1 ? x.n + '× ' : ''}${esc(x.name)}`).join(', ') : 'aucune carte'}</div>` : '<div class="dv-sel muted">Touche une barre pour voir les cartes de ce coût.</div>'}
+        </div>
+        ${br ? `<div class="dv-brd"><b>Bracket ${br.bracket} — ${esc(br.label)}</b> <span class="muted">estimation indicative · règles du 14 décembre 2026</span>
+          <ul>
+            <li>Game Changers (${br.gcCount}) : ${noms(br.gameChangers)}</li>
+            <li>Permanent Fast Mana (${br.fastCount}) : ${noms(br.fastMana)}</li>
+            <li>Tours supplémentaires (${br.extraTurnCount}) : ${noms(br.extraTurns)}</li>
+            <li>Terrain denial massive (${br.massLandCount}) : ${noms(br.massLandDenial)}</li>
+            <li>Combos à deux cartes : non vérifiés automatiquement.</li>
+          </ul>
+          ${br.bracket <= 2 ? '<div class="muted">Les brackets 1 et 2 ont les mêmes restrictions : seul le thème ou l’intention les distingue.</div>' : ''}
+        </div>` : ''}
+      </div>` : '';
       box.innerHTML = `<div class="mh"><h3>${esc(dk.name)} <span class="by">par <b${(() => { const c = nameColor(pubN(dk.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(dk.author) || '?')}</b></span></h3>
         <span class="dv-acts"><button class="small ghost" data-dvgaps="${esc(dk.id)}" title="Quelles cartes ne sont pas jouées automatiquement ?">🔍</button>${mine ? `<button class="small ghost" data-dvren title="Renommer ce deck">✎ Renommer</button><button class="small ${edit ? 'primary' : 'ghost'}" data-dvedit>${edit ? '✓ Terminer' : '✏ Modifier'}</button>` : ''}<button class="small ghost" data-close>Fermer</button></span></div>
         <div class="mb">${edit ? `<div class="lib-bar"><input id="dvAdd" type="search" placeholder="Ajouter une carte : nom en français ou en anglais" autocomplete="off"><button class="small primary" data-dvadd>Ajouter</button><span class="muted" id="dvAddSt"></span></div>` : ''}
         ${errs.length ? `<div class="status err">⚠ Deck non valide :<br>• ${errs.map(esc).join('<br>• ')}</div>` : ''}
+        ${anaHtml}
         <div class="dv">${parts.join('')}</div></div>`;
       box.onmouseover = null;
       const inp = $('#dvAdd'); if (inp) { inp.onkeydown = (e) => { if (e.key === 'Enter') deckEditAdd(); }; if (first || modal.focusAdd) { inp.focus(); modal.focusAdd = false; } }

@@ -694,6 +694,152 @@
     return img;
   }
 
+  // ---------- Analyse d'un deck : courbe de mana, coût et bracket ----------
+  // Face avant d'une carte (les cartes modales sont comptées par leur recto, comme sur Moxfield).
+  function frontType(d) {
+    const f = d.faces && d.faces[0] && d.faces[0].type;
+    return f || String(d.type || '').split(' // ')[0];
+  }
+  const estTerrain = (d) => /\bLand\b/.test(frontType(d));
+  const mvCarte = (d) => { const x = Number(d.cmc); return Number.isFinite(x) && x > 0 ? x : 0; };
+  const mediane = (arr) => {
+    if (!arr.length) return 0;
+    const s = arr.slice().sort((a, b) => a - b), m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  };
+
+  // stats : cartes du deck principal SANS le compagnon (le commandant compte dans les 100).
+  // Les terrains sont exclus de la courbe des sorts mais comptent (0) dans les moyennes « avec terrains ».
+  function deckStats(cards, db) {
+    const main = (cards || []).filter((c) => c && !c.comp && (Number(c.n) || 0) > 0);
+    const modes = { spells: new Array(8).fill(0), creatures: new Array(8).fill(0), permanents: new Array(8).fill(0) };
+    const byMv = {
+      spells: Array.from({ length: 8 }, () => []),
+      creatures: Array.from({ length: 8 }, () => []),
+      permanents: Array.from({ length: 8 }, () => []),
+    };
+    const withLands = [], withoutLands = [];
+    let total = 0, lands = 0, spells = 0, totalMv = 0;
+    for (const e of main) {
+      const d = (db || {})[e.key] || {};
+      const n = Number(e.n) || 0;
+      total += n;
+      const terrain = estTerrain(d);
+      if (terrain) {
+        lands += n;
+        for (let k = 0; k < n; k++) withLands.push(0);
+        continue;
+      }
+      spells += n;
+      const mv = mvCarte(d);
+      totalMv += mv * n;
+      const idx = Math.min(7, Math.max(0, Math.floor(mv)));
+      const nom = d.nameFr || d.name || '?';
+      const item = { key: e.key, name: nom, n, mv };
+      for (let k = 0; k < n; k++) { withLands.push(mv); withoutLands.push(mv); }
+      modes.spells[idx] += n; byMv.spells[idx].push(item);
+      const ft = frontType(d);
+      if (/\bCreature\b/.test(ft)) { modes.creatures[idx] += n; byMv.creatures[idx].push(item); }
+      if (/\b(?:Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(ft)) {
+        modes.permanents[idx] += n; byMv.permanents[idx].push(item);
+      }
+    }
+    return {
+      totalCards: total, landCount: lands, spellCount: spells, totalMv,
+      avgWithLands: total ? totalMv / total : 0,
+      avgWithoutLands: spells ? totalMv / spells : 0,
+      medianWithLands: mediane(withLands),
+      medianWithoutLands: mediane(withoutLands),
+      modes, byMv,
+    };
+  }
+
+  // Listes officielles du 14 décembre 2026 (Wizards conserve la liste complète des Game Changers ;
+  // il ne publie pas de liste exhaustive pour le terrain denial massive).
+  const GAME_CHANGERS = [
+    'Ad Nauseam', 'Ancient Tomb', 'Aura Shards', "Bolas's Citadel", 'Braids, Cabal Minion', 'Chrome Mox',
+    'Crop Rotation', 'Cyclonic Rift', 'Demonic Consultation', 'Demonic Tutor', 'Displacer Kitten',
+    'Drannith Magistrate', 'Enlightened Tutor', 'Entomb', 'Farewell', 'Field of the Dead',
+    'Fierce Guardianship', 'Force of Will', "Gaea's Cradle", 'Gamble', 'Gemstone Caverns',
+    'Gifts Ungiven', 'Glacial Chasm', 'Grand Arbiter Augustin IV', 'Grim Monolith', 'Griselbrand',
+    'Humility', 'Imperial Seal', 'Intuition', "Jeska's Will", "Lion's Eye Diamond", 'Mana Drain',
+    'Mana Vault', "Mishra's Workshop", 'Mox Amber', 'Mox Diamond', 'Mox Opal', 'Mystical Tutor',
+    'Narset, Parter of Veils', 'Natural Order', 'Necropotence', 'Notion Thief', 'Opposition Agent',
+    'Orcish Bowmasters', 'Rhystic Study', 'Seedborn Muse', "Serra's Sanctum", 'Smothering Tithe',
+    'Survival of the Fittest', 'Sylvan Primordial', 'Tainted Pact', "Teferi's Protection",
+    'Tergrid, God of Fright', "Thassa's Oracle", 'The One Ring', 'The Tabernacle at Pendrell Vale',
+    'Underworld Breach', 'Vampiric Tutor', 'Worldly Tutor',
+  ];
+  const PERMANENT_FAST_MANA = [
+    "Serra's Sanctum", "Gaea's Cradle", 'Ancient Tomb', 'Chrome Mox', 'Gemstone Caverns',
+    'Grim Monolith', "Lion's Eye Diamond", 'Mana Vault', "Mishra's Workshop", 'Mox Amber',
+    'Mox Diamond', 'Mox Opal',
+  ];
+  // Terrain denial massive : les exemples nommés par Wizards + les cartes qui correspondent à la définition officielle.
+  const MASS_LAND_DENIAL = [
+    'Armageddon', 'Blood Moon', 'Ruination', 'Sunder', 'Winter Orb', 'Back to Basics', 'Catastrophe',
+    'Decree of Annihilation', 'Fall of the Thran', 'Hokori, Dust Drinker', 'Impending Disaster',
+    'Jokulhaups', 'Magus of the Moon', 'Obliterate', 'Ravages of War', 'Rising Waters', 'Stasis',
+    'Static Orb', 'Wildfire', 'Harbinger of the Seas', 'Zhao, the Moon Slayer', 'Boom', 'Burning of Xinye',
+    'Destructive Force', 'Devastating Dreams', 'Epicenter', 'From the Ashes', 'Tectonic Break',
+    'Thoughts of Ruin', 'Wake of Destruction', 'Wave of Vitriol', 'Desolation', 'Global Ruin', 'Bend or Break',
+  ];
+  const GC_SET = new Set(GAME_CHANGERS.map(norm));
+  const FAST_SET = new Set(PERMANENT_FAST_MANA.map(norm));
+  const MLD_SET = new Set(MASS_LAND_DENIAL.map(norm));
+  const nomCourt = (d) => norm(String(d.name || '').split(' // ')[0]);
+  const estTourSupp = (d) => {
+    const t = d.text || '';
+    return /\b(?:take|takes|taking)\s+(?:(?:an?|one|two|three|four|five|\d+)\s+)?extra turns?\b/i.test(t)
+      || /\bextra turn after this one\b/i.test(t);
+  };
+  const estDeniTerrain = (d) => {
+    if (MLD_SET.has(nomCourt(d))) return true;
+    const t = d.text || '';
+    return /\bdestroy all (?:nonbasic )?lands\b/i.test(t)
+      || /\bnonbasic lands (?:are|become) (?:Mountains|Islands|Swamps|Plains|Forests)\b/i.test(t)
+      || /\bnonbasic lands don't untap\b/i.test(t)
+      || /\bcan't untap more than one land\b/i.test(t);
+  };
+  const BRACKET_LABELS = ['', 'Exhibition', 'Battlecruiser', 'Clash', 'High-Power', 'Unlimited'];
+
+  // Estimation plancher selon les règles officielles du 14 décembre 2026.
+  // Les combos à deux cartes ne sont pas détectés (pas de base de combos locale) : c'est signalé à l'affichage.
+  function deckBracket(cards, db) {
+    const main = (cards || []).filter((c) => c && !c.comp && (Number(c.n) || 0) > 0);
+    const gc = [], fast = [], mld = [], extra = [];
+    const add = (arr, d, n) => {
+      const key = d.name || '?';
+      const ex = arr.find((x) => x.key === key);
+      if (ex) ex.n += n; else arr.push({ key, name: d.nameFr || d.name || '?', n });
+    };
+    let gcCount = 0, fastCount = 0, extraCount = 0;
+    for (const e of main) {
+      const d = (db || {})[e.key] || {};
+      const n = Number(e.n) || 0;
+      const court = nomCourt(d);
+      if (GC_SET.has(court)) {
+        gcCount += n; add(gc, d, n);
+        if (FAST_SET.has(court)) { fastCount += n; add(fast, d, n); }
+      }
+      if (estTourSupp(d)) { extraCount += n; add(extra, d, n); }
+      if (estDeniTerrain(d)) { add(mld, d, n); }
+    }
+    let bracket = 1;
+    const raisons = [];
+    if (gc.length) { bracket = Math.max(bracket, 3); raisons.push(`${gcCount} Game Changer(s)`); }
+    if (fastCount > 0) { bracket = Math.max(bracket, 4); raisons.push(`${fastCount} Permanent Fast Mana`); }
+    if (gcCount > 3) { bracket = Math.max(bracket, 4); raisons.push('plus de 3 Game Changers'); }
+    if (extraCount > 1) { bracket = Math.max(bracket, 4); raisons.push(`${extraCount} tours supplémentaires`); }
+    if (gcCount > 6 || fastCount > 3) { bracket = 5; raisons.push('plafond de Game Changers / fast mana dépassé'); }
+    if (mld.length) { bracket = 5; raisons.push('terrain denial massive (interdite en brackets 1–4)'); }
+    return {
+      bracket, label: BRACKET_LABELS[bracket], raisons,
+      gcCount, fastCount, extraTurnCount: extraCount, massLandCount: mld.reduce((t, x) => t + x.n, 0),
+      gameChangers: gc, fastMana: fast, extraTurns: extra, massLandDenial: mld,
+    };
+  }
+
   MT.Deck = {
-    sizeRule, parseList, resolve, checkCommander,searchTokens, refreshFr, prints, tokenPrints, findTokenArt, addForge, needsForge, missingType, repairTypes, frName, synchroniserBase };
+    sizeRule, parseList, resolve, checkCommander,searchTokens, refreshFr, prints, tokenPrints, findTokenArt, addForge, needsForge, missingType, repairTypes, frName, synchroniserBase, deckStats, deckBracket };
 })();
