@@ -18,13 +18,17 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 056 cartes automatisées sur 34 482** (87,2 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 057 cartes automatisées sur 34 482** (87,2 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 589 cartes automatisées sur 11 368** soit **93,2 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 772 cartes bloquées, 7 sans fiche.
+  **10 590 cartes automatisées sur 11 368** soit **93,2 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 771 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 502 : **Aunt May** (3 decks) — 1 PV à chaque autre créature que vous contrôlez qui arrive ; si c'est une araignée, elle reçoit aussi un marqueur +1/+1.
+  Le filtre Forge `Defined$ TriggeredCardLKICopy.Spider` est reconnu (carte du déclencheur soumise à `fgValid`) et `PutCounter` résout désormais ce `Defined$` au lieu de retomber sur la source.
+  Vérifié : créature ordinaire → 1 PV sans marqueur ; araignée → 1 PV et +1/+1 ; créature adverse → rien.
+  Mesure : decks **10 589 → 10 590 / 11 368**, corpus **30 056 → 30 057 / 34 482**, bloquées **772 → 771**, gain 1 carte, 0 perte.
 - Lot 501 : **Angel of Suffering** (3 decks) — prévient les blessures qui vous sont infligées et vous fait meuler le double en cartes. Testé en combat (six cartes une seule fois, pas de lien de vie, de blessures de commandant ni de monarque), quand la prévention est interdite (deux blessures reçues, quatre cartes meulées) et sans script Forge (bibliothèque courte, autre joueur, perte de vie).
   Mesure : decks **10 588 → 10 589 / 11 368**, corpus **30 055 → 30 056 / 34 482**, gain 1 carte, 0 perte.
 - Lot 500 : **Alms Collector** (3 decks) — si un adversaire doit piocher plusieurs cartes en une seule instruction, il pioche une carte et le contrôleur du collecteur en pioche une. Avec plusieurs collecteurs adverses, le joueur qui devait piocher choisit avec qui partager.
