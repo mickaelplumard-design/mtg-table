@@ -373,7 +373,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|withMostLife|NonActive|!?Active|LostLifeThisTurn|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource)$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|IsTriggerRemembered|withMostLife|NonActive|!?Active|LostLifeThisTurn|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource)$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate) ; « Player.Opponent+!Active » (Zurzoth)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -438,6 +438,8 @@
         if (props.includes('attackedYouTheirLastTurn')) return !!src && !!(s.players[o.pid] && s.players[o.pid].atkYou && s.players[o.pid].atkYou[src.ctrl]);
         // « Player.IsRemembered » (Lightning, Army of One) : le joueur retenu par l'effet en cours
         if (props.includes('IsRemembered')) return !!src && (src.fgMemP || []).includes(o.pid);
+        // « Player.IsTriggerRemembered » (Plague Reaver, Faramir) : le joueur retenu par le déclencheur différé
+        if (props.includes('IsTriggerRemembered')) return !!src && (src.fgMemP || []).includes(o.pid);
         // « Player.wasDealtCombatDamageThisTurnBySource » (Hope of Ghirapur) : ce joueur a subi des
         // blessures de combat infligées par la source ce tour-ci (p.cmbT, posé par dealDamage)
         if (props.includes('wasDealtCombatDamageThisTurnBySource')) { const P = s.players[o.pid]; return !!(src && src.id && P && s.turn && P.cmbT && P.cmbT.n === s.turn.n && P.cmbT.by && P.cmbT.by[src.id]); }
@@ -3541,7 +3543,11 @@
       if (ch.then === 'cleanup') finishCleanup(s);
       if (ch.then && ch.then.op === 'fgRest') fgDone(s, ch.then.g, ch.got || []);
       if (abSac) { pushItem(s, abSac.item); if (s.prio) startPrio(s, pid); }
-      if (ch.then && ch.then.op === 'abDisc') { pushItem(s, ch.then.item); if (s.prio) startPrio(s, pid); } // coût « Discard a card » payé : la capacité va sur la pile
+      if (ch.then && ch.then.op === 'abDisc') { // coût « Discard a card » payé : la capacité va sur la pile
+        const itD = ch.then.item;
+        if (itD && itD.sacSelfCost) { const cs = s.cards[itD.srcId]; // coût mixte « Discard two cards, Sacrifice CARDNAME » (Plague Reaver)
+          if (cs && St().locate(s, cs.id) && St().locate(s, cs.id).zone === 'battlefield') { St().moveCard(s, pid, cs.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid, card: cs }); L(s, pid, `${pn(s, pid)} sacrifie §0 (coût).`, [cs.key]); } }
+        pushItem(s, itD); if (s.prio) startPrio(s, pid); }
       if (ch.then && ch.then.op === 'fgODDisc') { // « Each opponent may discard a card » (Professor Onyx) : joueur retenu puis adversaire suivant
         const it0 = ch.then.it;
         if (it0 && (ch.got || []).length) { if (ch.then.mem) it0.fgMemP = (it0.fgMemP || []).concat(ch.then.q); fgOptDiscNext(s, it0); }
@@ -5776,7 +5782,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: [], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     // « Player.Opponent+IsRemembered » (Chaos Dragon) : les joueurs retenus par l'effet en cours, filtrés
@@ -7172,6 +7178,8 @@
             case 'TriggeredSourceSAController': { const y = it.ctxSid && s.stack.find((z) => z.sid === it.ctxSid); add(y && y.ctrl && s.players[y.ctrl] ? { pid: y.ctrl } : null); break; }
             // « Defined$ DiscardedCards » (Kogla and Yidaro) : la carte défaussée comme coût d'activation (« Discard CARDNAME »)
             case 'DiscardedCards': for (const id of (it.discIds || [])) { const cc = cardOf(id) || s.cards[id]; if (cc) add({ card: cc }); } break;
+            // « Defined$ SacrificedCards » (Plague Reaver) : la carte sacrifiée comme coût de l'activation
+            case 'SacrificedCards': for (const id of (it.sacIds || [])) { const cc = cardOf(id) || s.cards[id]; if (cc) add({ card: cc }); } break;
             // « les cibles du sort qui a déclenché » (Vesuvan Duplimancy) : tids gardés sur l'objet de pile du
             // déclencheur (le sort peut déjà avoir quitté la pile quand la capacité se résout).
             case 'TriggeredSpellAbilityTargets': { const tids = it.ctxTids || ((it.ctxSid && (s.stack.find((y) => y.sid === it.ctxSid) || {}).targets) || []).map((t) => t && t.id).filter(Boolean);
@@ -8019,9 +8027,10 @@
           else list = cards('Self').filter((c) => !p.Origin || p.Origin === 'All' ? zoneOf(s, c.id) !== 'stack' : String(p.Origin).split(',').some((z) => ZN[z.trim()] === zoneOf(s, c.id))); // Origin$ All / Graveyard,Exile
           if (p.RememberTargets === 'True') me.fgMem = (p.ForgetOtherTargets === 'True' ? [] : me.fgMem || []).concat(list.map((c) => c.id));
           if (p.ForgetOtherRemembered === 'True' || p.RememberChanged === 'True') me.fgMem = p.ForgetOtherRemembered === 'True' ? [] : me.fgMem || [];
+          const gainP = p.GainControl && p.GainControl !== 'True' ? (((defd(p.GainControl).find((o) => o.pid && s.players[o.pid])) || {}).pid || null) : null; // GainControl$ DelayTriggerRemembered (Plague Reaver)
           for (const c of list) {
             if (to === 'battlefield') {
-              St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: p.GainControl === 'True' ? ctrl : c.owner, back: p.Transformed === 'True' && ((s.db[c.key] || {}).faces || []).length > 1 }, true); if (p.Tapped === 'True') c.tapped = true;
+              St().moveCard(s, ctrl, c.id, { zone: 'battlefield', pid: gainP || (p.GainControl === 'True' ? ctrl : c.owner), back: p.Transformed === 'True' && ((s.db[c.key] || {}).faces || []).length > 1 }, true); if (p.Tapped === 'True') c.tapped = true;
               // Attacking$ True : la carte arrive « engagée et attaquante » (Phoenix Chick revient du cimetière
               // pendant ton attaque). Le défenseur est celui des attaquantes déjà déclarées du même joueur.
               if (p.Attacking === 'True' && s.combat) {
@@ -17834,7 +17843,8 @@
         const dcm = String(ab.cost || '').match(/discard<(\d+)\/card>/i) || String(ab.cost || '').match(/\bdiscard (a|an|one|two|three) cards?\b/i);
         if (dcm && !/discard cardname/i.test(ab.cost || '')) {
           const dn = /^\d+$/.test(dcm[1]) ? +dcm[1] : ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[dcm[1].toLowerCase()] || 1;
-          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined };
+          const item = { kind: 'ability', srcId: c.id, key: c.key, ctrl: pid, text: ab.effect, cond: ab.cost, needT: nT > 0, nT, x: a.x, fgSrcKey: ab.gainKey, fgRef: ab.gainKey ? ab.fgx : undefined, sacSelfCost: ab.sacSelf };
+          if (ab.sacSelf) item.sacIds = [c.id];
           L(s, pid, `${p.name} active §0 : « ${frSentence(s, c.key, `${ab.cost}: ${ab.effect}`) || `${ab.cost}: ${ab.effect.replace(/CARDNAME/g, '~')}`} »${paid.length ? ' — paie : ' + paid.join(', ') : ''}`, [c.key], 'cast');
           addChoice(s, pid, 'discard', dn, null, `coût de ${St().cardName(s, c)}`, { op: 'abDisc', item });
           fire(s, 'F:AbilityCast', { card: c, pid, hasX: /\{X\}/.test(ab.cost || ''), item });

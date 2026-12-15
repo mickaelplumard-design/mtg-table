@@ -20596,5 +20596,34 @@ t("Jace, Reality Sculptor : 0 conditionnel (≥ 25 loyauté), exil de toutes les
   return true;
 });
 
+// 501. Plague Reaver : coût « Discard two cards, Sacrifice CARDNAME » (les deux parts payées),
+// cible un adversaire précis, retour sous SON contrôle à SON entretien suivant (DelayedTrigger +
+// RememberObjects$ Targeted & SacrificedCards, ValidPlayer$ Player.IsTriggerRemembered).
+t("Plague Reaver : défausse 2 + sacrifice au coût, retour sous le contrôle de l'adversaire ciblé à son entretien", () => {
+  const key = k('Plague Reaver');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game3(db); s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const pr = H.add(s, 'A', key, 'battlefield');
+  const h1 = H.add(s, 'A', k('Forest'), 'hand'), h2 = H.add(s, 'A', k('Forest'), 'hand');
+  H.act(s, 'A', { type: 'activate', id: pr, idx: 0 });
+  for (let i = 0; i < 2 && (s.choices || []).length; i++) H.answer(s);
+  if (H.zone(s, pr) !== 'graveyard') return 'Plague Reaver non sacrifié au coût : ' + H.zone(s, pr);
+  if (H.zone(s, h1) !== 'graveyard' || H.zone(s, h2) !== 'graveyard') return 'cartes non défaussées : ' + H.zone(s, h1) + ', ' + H.zone(s, h2);
+  if (!s.stack[0]) return 'capacité non empilée';
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[0].sid, targets: [{ pid: 'C' }] });
+  H.resolve(s);
+  if (H.zone(s, pr) !== 'graveyard') return 'revenu trop tôt : ' + H.zone(s, pr);
+  if (!(s.fgEmb || []).length) return 'déclencheur différé non créé';
+  H.nextTurn(s); H.resolve(s); // tour 4 = B : n'est PAS la cible
+  if (H.zone(s, pr) !== 'graveyard') return 'revenu à l’entretien de B alors que la cible est C';
+  H.nextTurn(s); H.resolve(s); // tour 5 = C : entretien de la cible
+  if (H.zone(s, pr) !== 'battlefield' || s.cards[pr].ctrl !== 'C') return 'retour : zone ' + H.zone(s, pr) + ', contrôleur ' + s.cards[pr].ctrl;
+  if ((s.fgEmb || []).length) return 'déclencheur différé non consommé';
+  if (s.log.some((l) => /✋/.test(l.msg))) return 'ligne manuelle : ' + s.log.find((l) => /✋/.test(l.msg)).msg;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
