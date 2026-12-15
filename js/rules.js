@@ -16255,6 +16255,7 @@
     if (/^(Convoke|Improvise|Cascade|Storm|Split second|Retrace|Delve|Deathtouch|Lifelink)$/.test(n) && a == null) return n;
     if (n === 'Affinity' && /^[A-Z][a-z]+$/.test(a || '') && b == null) return 'Affinity for ' + a.toLowerCase() + 's';
     if (/^(Flashback|Evoke|Cycling)$/.test(n) && b == null) { if (a == null || a === 'CardManaCost') return n === 'Flashback' ? n + ' %C' : null; return /^[0-9WUBRGCX ]+$/.test(a) ? n + ' ' + fgMc(a) : null; }
+    if (n === 'Unearth' && /^[0-9WUBRGCX ]+$/.test(a || '') && b == null) return 'Unearth ' + fgMc(a); // Solemn Doomguide
     return null; }
   const ZKW_Z = { hand: 'Hand', graveyard: 'Graveyard', exile: 'Exile', stack: 'Stack' };
   // « wasCast… » : pour une carte pas encore lancée (main, cimetière, exil), on vérifie comme si elle l'était

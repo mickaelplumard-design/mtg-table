@@ -20010,5 +20010,32 @@ t('Keen Duelist : révélation croisée, perte de vie par la carte de l’autre 
   return true;
 });
 
+// 482. Solemn Doomguide : statique Forge de zone (AffectedZone Graveyard, AddKeyword Unearth:1 B) — les
+// cartes de créature Clerc/Rogue/Guerrier/Sorcier de ton cimetière ont l'exhumation {1}{B}, les autres non.
+t("Solemn Doomguide : unearth {1}{B} accordé aux Clercs du cimetière (et pas aux autres créatures)", () => {
+  const key = k('Solemn Doomguide');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  s.turn = { pid: 'A', n: 60, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', key, 'battlefield');
+  const cleric = H.add(s, 'A', k('Bishop of Wings'), 'graveyard');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  MT.Rules.sba(s);
+  const zc = s.cards[cleric].zKw || [];
+  if (!zc.includes('Unearth {1}{B}')) return 'zKw du Clerc = ' + JSON.stringify(zc);
+  if ((s.cards[bear].zKw || []).length) return 'l’ours a reçu un mot-clé : ' + JSON.stringify(s.cards[bear].zKw);
+  for (const l of [H.add(s, 'A', k('Swamp'), 'battlefield'), H.add(s, 'A', k('Swamp'), 'battlefield')]) H.act(s, 'A', { type: 'tapMana', id: l });
+  const sc0 = MT.Rules.specialCheck(s, 'A', cleric, 'unearth');
+  if (!sc0.ok) return 'exhumation refusée sur un Clerc : ' + JSON.stringify(sc0);
+  if (MT.Rules.specialCheck(s, 'A', bear, 'unearth').ok) return 'exhumation acceptée sur une créature sans le mot-clé';
+  MT.Rules.action(s, 'A', { type: 'special', id: cleric, kind: 'unearth' });
+  H.resolve(s);
+  if (H.zone(s, cleric) !== 'battlefield') return 'Clerc non exhumé : ' + H.zone(s, cleric);
+  if (!s.cards[cleric].unearthed) return 'drapeau unearthed absent';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
