@@ -18,13 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 861 cartes automatisées sur 34 482** (86,6 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 869 cartes automatisées sur 34 482** (86,6 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 498 cartes automatisées sur 11 368** soit **92,4 %**, et **98,3 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 863 cartes bloquées, 7 sans fiche.
+  **10 501 cartes automatisées sur 11 368** soit **92,4 %**, et **98,3 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 860 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Chandra, Awakened Inferno** (4 decks) et **Mawloc** (2 decks), **The War Doctor** (1 deck), **Spikefield Hazard** et
+  **Combustion Technique** (corpus) : le paramètre Forge `ReplaceDyingDefined$ Remembered`/`Targeted` d'un nœud
+  `DealDamage` (et `Fight`) est désormais lu et posé sur chaque permanent blessé : s'il devrait mourir ce tour, il est
+  exilé à la place du cimetière (marqueur remis à zéro quand la carte change de zone). Testé : capacité −X de Chandra
+  sur un Hill Giant → exil, et une autre créature tuée le même tour par un autre coup → cimetière. 3 cartes de plus aux
+  decks, 8 au corpus, 0 perte.
 - **Arch of Orazca** (2 decks) et **Timestream Navigator** (4 decks) : « Activate only if you have the city's
   blessing » (`Activation$ Blessing` du script Forge) n'était ni reconnu par le validateur ni vérifié à
   l'activation. La condition est désormais lue et la capacité refuse l'activation sans la bénédiction de la cité
