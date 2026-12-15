@@ -19150,5 +19150,29 @@ t("Maddening Hex : d6 blessures au joueur enchanté et déplacement de l'aura su
   return true;
 });
 
+// 461. Chandra, Awakened Inferno : un permanent blessé par −X qui devrait mourir cette partie est exilé à la place
+t("Chandra, Awakened Inferno : un permanent blessé par −X qui devrait mourir est exilé à la place", () => {
+  const cov = MT.Rules.coverage(db, k('Chandra, Awakened Inferno'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  const ch = H.add(s, 'A', k('Chandra, Awakened Inferno'), 'battlefield');
+  s.cards[ch].counters = { 'loyauté': 6 };
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  H.act(s, 'A', { type: 'activate', id: ch, idx: 2, x: 4 });
+  const abIt = (s.stack || []).find((x) => x.kind === 'ability' && x.needT);
+  if (!abIt) return 'la capacité −X n’est pas sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: abIt.sid, targets: [{ id: giant }] });
+  H.resolve(s);
+  MT.Rules.sba(s);
+  if (H.zone(s, giant) !== 'exile') return 'Hill Giant devrait être exilé (zone : ' + H.zone(s, giant) + ')';
+  // témoin négatif : une créature qui ne doit pas mourir du coup part au cimetière normalement
+  MT.Rules.dealDamage(s, s.cards[ch], 'A', s.cards[bears], 5, false);
+  MT.Rules.sba(s);
+  if (H.zone(s, bears) !== 'graveyard') return 'Grizzly Bears devrait aller au cimetière (zone : ' + H.zone(s, bears) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

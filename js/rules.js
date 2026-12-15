@@ -5600,7 +5600,7 @@
   };
   // <<< ATTRACTIONS-FIN
   const FG_API = {
-    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
+    Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
@@ -5643,7 +5643,7 @@
     DayTime: ['Value'], UnlockDoor: ['Mode', 'Choices'], TwoPiles: ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'FaceDown', 'ValidCards', 'Zone'], Incubate: ['Amount', 'Times'], AlterAttribute: ['Attributes', 'Activate'], ChangeX: ['Value'], ChangeCombatants: ['Attacking'], Airbend: [], ChangeTargets: ['TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'Optional'], ControlSpell: ['Mode', 'TargetType', 'Remember'], ChooseEvenOdd: [],
     DigMultiple: ['DigNum', 'ChangeValid', 'SourceZone', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Optional', 'RestRandomOrder', 'Reveal'], Vote: ['Choices', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'StoreVoteNum'],
     Reveal: ['RevealValid', 'Optional', 'RememberRevealed', 'RevealDefined', 'Random'], SkipPhase: ['Phase', 'Step', 'Duration', 'IsCurse'], Detain: [],
-    Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
+    Fight: ['ReplaceDyingDefined'], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
   const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
@@ -7190,7 +7190,9 @@
             break;
           }
           let dealt = 0; // « RememberAmount$ True » : total réellement infligé (Count$RememberedNumber)
-          for (const o of objs('Self')) { dealt += (dealDamage(s, from, ctrl, o.pid ? { pid: o.pid } : { id: o.card.id }, n) || 0);
+          for (const o of objs('Self')) { const dg = (dealDamage(s, from, ctrl, o.pid ? { pid: o.pid } : { id: o.card.id }, n) || 0); dealt += dg;
+            // « If a permanent dealt damage this way would die this turn, exile it instead » (Chandra, Spikefield Hazard)
+            if (dg > 0 && p.ReplaceDyingDefined && o.card && s.cards[o.card.id] && zoneOf(s, o.card.id) === 'battlefield') o.card.dieExileT = s.turn ? s.turn.n : -1;
             if (p.RememberDamaged === 'True') { // « … if a player is dealt damage this way » (Screaming Nemesis)
               if (o.pid) it.fgMemP = (it.fgMemP || []).concat(o.pid);
               else if (o.card && s.cards[o.card.id]) it.fgMemP = (it.fgMemP || []).concat(s.cards[o.card.id].ctrl);
@@ -9043,6 +9045,7 @@
           if (fs2.length < 2) break;
           const [a, b] = fs2; const pa = pt(s, a).p, pb = pt(s, b).p;
           dealDamage(s, a, a.ctrl, { id: b.id }, pa); dealDamage(s, b, b.ctrl, { id: a.id }, pb);
+          if (p.ReplaceDyingDefined === 'Targeted') for (const o of defd('Targeted')) { const c = o.card; if (c && s.cards[c.id] && zoneOf(s, c.id) === 'battlefield') c.dieExileT = s.turn ? s.turn.n : -1; }
           L(s, ctrl, `§0 et §1 se battent (${pa} / ${pb}).`, [a.key, b.key]);
           break;
         }
@@ -15761,6 +15764,14 @@
         L(s, c.owner, `§0 est exilée au lieu d'aller au cimetière.`, [c.key]);
         return;
       }
+      // « If a permanent dealt damage this way would die this turn, exile it instead » (Chandra, Spikefield Hazard, Mawloc…)
+      if (to === 'graveyard' && c.dieExileT !== undefined && c.dieExileT === (s.turn ? s.turn.n : -1)) {
+        delete c.dieExileT;
+        St().moveCard(s, c.owner, c.id, { zone: 'exile' }, true);
+        L(s, c.owner, `§0 est exilée au lieu d'aller au cimetière.`, [c.key]);
+        return;
+      }
+      delete c.dieExileT; // le marqueur ne survit pas à un changement de zone
       if (to === 'graveyard') {
         // Ravenloft Adventurer : « If a creature an opponent controls would die, instead exile it and put a hit counter on it. »
         const raven = /\bCreature\b/.test(String((s.db[c.key] || {}).type || '')) ? bfCards(s).find((o) => o.id !== c.id && o.ctrl !== c.ctrl && info(s.db, o).rmods.some((m) => m.k === 'dieExile')) : null;
