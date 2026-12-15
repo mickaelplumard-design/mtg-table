@@ -712,6 +712,7 @@ html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index:
 .ctx { position: fixed; z-index: 2000; background: #20262e; border: 1px solid #3c4552; border-radius: 8px; padding: 4px; min-width: 210px; box-shadow: 0 10px 30px #000a; max-height: 80vh; overflow: auto; }
 .ctx .it { padding: 6px 10px; border-radius: 5px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
 .ctx .it:hover { background: #2f3844; }
+.ctx .it.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
 .ctx .sep { height: 1px; background: #3c4552; margin: 4px 0; }
 .ctx .ttl { padding: 4px 10px; color: var(--muted); font-size: 12px; }
 .ctx .row { display: flex; gap: 4px; padding: 2px 6px; align-items: center; }
@@ -2463,6 +2464,17 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 .gc-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
 #gcBox .gc-filters select { height: 30px; min-height: 30px; padding: 0 8px; font-size: 14px; line-height: 30px;
   border: 1px solid #3a434f; border-radius: 6px; background: #171c22; color: #e8ebef; max-width: 100%; }
+#gcBox .gc-dd-btn { height: 30px; min-height: 30px; padding: 0 25px 0 8px; font-size: 14px; line-height: 1;
+  border: 1px solid #3a434f; border-radius: 6px; background: #171c22; color: #e8ebef; justify-content: flex-start; gap: 5px; position: relative; cursor: pointer; }
+#gcBox .gc-dd-btn:hover { background: #1d232b; }
+#gcBox .gc-dd-btn::after { content: ''; position: absolute; right: 9px; top: 50%; width: 6px; height: 6px;
+  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-68%) rotate(45deg); pointer-events: none; }
+.gc-dd-syms { display: inline-flex; align-items: center; gap: 1px; flex: none; }
+.gc-dd-syms .pip.sym { width: 15px; height: 15px; min-width: 0; }
+.gc-dd-syms.multi { gap: 0; }
+.gc-dd-syms.multi .pip.sym { width: 11px; height: 11px; min-width: 0; margin-left: -1px; }
+.gc-dd-syms.multi .pip.sym:first-child { margin-left: 0; }
+.gc-dd-lab { white-space: nowrap; }
 #gcCount { margin-left: auto; font-size: 13px; white-space: nowrap; }
 .gc-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px; align-content: start; overflow-y: auto; overflow-x: hidden; min-height: 0; flex: 1 1 auto;

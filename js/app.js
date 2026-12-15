@@ -1856,6 +1856,13 @@
   const GC_TYPE_OPTS = [['all', 'Tous les types'], ['creature', 'Créatures'], ['land', 'Terrains'], ['artifact', 'Artefacts'], ['enchantment', 'Enchantements'], ['instant', 'Éphémères'], ['sorcery', 'Rituels'], ['planeswalker', 'Planeswalkers']];
   const GC_MANA_OPTS = [['all', 'Coût : tous'], ['0', 'Mana 0'], ['1', 'Mana 1'], ['2', 'Mana 2'], ['3', 'Mana 3'], ['4', 'Mana 4'], ['5', 'Mana 5'], ['6', 'Mana 6'], ['7+', 'Mana 7+']];
   const GC_COLOR_OPTS = [['all', 'Toutes les couleurs'], ['W', 'Blanc'], ['U', 'Bleu'], ['B', 'Noir'], ['R', 'Rouge'], ['G', 'Vert'], ['M', 'Multicolore'], ['C', 'Incolore']];
+  const GC_COLOR_SYMS = { W: ['W'], U: ['U'], B: ['B'], R: ['R'], G: ['G'], M: ['W', 'U', 'B', 'R', 'G'], C: ['C'] };
+  function gcColorHTML(v) {
+    const o = GC_COLOR_OPTS.find((x) => x[0] === v) || GC_COLOR_OPTS[0];
+    const syms = GC_COLOR_SYMS[v];
+    if (!syms) return `<span class="gc-dd-lab">${esc(o[1])}</span>`;
+    return `<span class="gc-dd-syms${syms.length > 1 ? ' multi' : ''}">${syms.map((k) => manaSymHTML(k)).join('')}</span><span class="gc-dd-lab">${esc(o[1])}</span>`;
+  }
   function gcTypeFiche(c) {
     const front = String((c && c.t) || '').split(' // ')[0];
     if (/Creature/.test(front)) return 'creature';
@@ -1911,7 +1918,7 @@
         <div class="gc-filters">
           <select id="gcMana" aria-label="Filtrer par coût en mana">${opt(GC_MANA_OPTS)}</select>
           <select id="gcType" aria-label="Filtrer par type">${opt(GC_TYPE_OPTS)}</select>
-          <select id="gcColor" aria-label="Filtrer par couleur">${opt(GC_COLOR_OPTS)}</select>
+          <button type="button" id="gcColorBtn" class="gc-dd-btn" aria-haspopup="listbox" aria-label="Filtrer par couleur">${gcColorHTML(gcState.color)}</button>
           <span id="gcCount" class="muted"></span>
         </div>
         <ul id="gcList" class="gc-list"></ul>
@@ -1924,8 +1931,16 @@
         <div class="gc-rule"><span class="gc-b">B5</span><div><b>Unlimited</b><p>Aucune restriction (cEDH inclus) : Game Changers, fast mana, combos, tours supplémentaires et destruction massive de terrains autorisés.</p></div></div>
         <p class="gc-note">Règles officielles Wizards du 14 décembre 2026. Estimation automatique : les combos à deux cartes ne sont pas détectés ; le bracket affiché est un plancher.</p>
       </div>`;
-    $('#gcMana').value = gcState.mana; $('#gcType').value = gcState.type; $('#gcColor').value = gcState.color;
+    $('#gcMana').value = gcState.mana; $('#gcType').value = gcState.type;
     box.onclick = (e) => {
+      const cbtn = e.target.closest('#gcColorBtn');
+      if (cbtn) {
+        const r = cbtn.getBoundingClientRect();
+        showMenu(r.left, r.bottom + 4, GC_COLOR_OPTS.map(([v, l]) => ({ html: gcColorHTML(v), cls: gcState.color === v ? 'on' : '', fn: () => {
+          gcState.color = v; const b = $('#gcColorBtn'); if (b) b.innerHTML = gcColorHTML(v); renderGCList_();
+        } })));
+        return;
+      }
       const b = e.target.closest('[data-gctab]'); if (!b) return;
       gcState.tab = b.dataset.gctab;
       box.querySelectorAll('[data-gctab]').forEach((x) => x.classList.toggle('on', x === b));
@@ -1937,7 +1952,6 @@
       const t = e.target;
       if (t.id === 'gcMana') { gcState.mana = t.value; renderGCList_(); }
       else if (t.id === 'gcType') { gcState.type = t.value; renderGCList_(); }
-      else if (t.id === 'gcColor') { gcState.color = t.value; renderGCList_(); }
       if (t && t.blur) t.blur();
     };
     box.dataset.built = '1';
@@ -3707,6 +3721,13 @@
     try { const m = manqueMana(sel, srcs, costTxt); return !m.gen && !Object.keys(m.miss).length; } catch (e) { return false; }
   }
   const COLOR_FR = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
+  const COLOR_LABEL_KEY = { blanc: 'W', white: 'W', bleu: 'U', blue: 'U', noir: 'B', black: 'B', rouge: 'R', red: 'R', vert: 'G', green: 'G', incolore: 'C', colorless: 'C' };
+  const colorSymOfLabel = (lab) => COLOR_LABEL_KEY[String(lab == null ? '' : lab).trim().toLowerCase()] || '';
+  const manaLabelHTML = (lab) => {
+    const raw = String(lab == null ? '' : lab);
+    const col = /\{[^}]+\}/.test(raw) ? '' : colorSymOfLabel(raw);
+    return col ? `${manaSymHTML(col, COLOR_FR[col])} ${esc(COLOR_FR[col])}` : manaTxt(raw);
+  };
   // Ce qui manque pour payer le coût imprimé avec les seules sources cochées (+ réserve de mana) :
   // renvoie « {1}{G} » ou '' si tout est là (même logique que enoughFor).
   function missingFor(sel, srcs, costTxt) {
@@ -4672,11 +4693,12 @@
       const pickImg = (o) => { const cc = V.cards && V.cards[o]; const dd0 = cc ? (DB[cc.key] || null) : null; return dd0 ? (dd0.img || '') : ''; };
       // Une carte de la main adverse n'existe pas côté client : le moteur envoie les illustrations avec le choix
       const pickIm = (o, i) => (ch.imgs && ch.imgs[i]) || pickImg(o);
-      if (ch.labels || ch.imgs || (ch.options || []).some(pickImg)) {
+      const isColorPick = !ch.labels && !ch.imgs && (ch.options || []).length > 0 && (ch.options || []).every((o) => !!colorSymOfLabel(o));
+      if (ch.labels || ch.imgs || isColorPick || (ch.options || []).some(pickImg)) {
         const optHTML = (o, i) => {
           const im = pickIm(o, i);
           const lab = ch.labels ? ch.labels[i] : (V.cards && V.cards[o] ? cname(V.cards[o].key) : String(o));
-          return `<button data-pickv="${esc(o)}" class="${im ? 'mvopt' : ''}">${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${manaTxt(lab)}</span></button>`;
+          return `<button data-pickv="${esc(o)}" class="${im ? 'mvopt' : ''}">${im ? `<img src="${esc(im)}" alt="">` : ''}<span>${colorSymOfLabel(lab) ? manaLabelHTML(lab) : manaTxt(lab)}</span></button>`;
         };
         // Avec des illustrations, les cartes s'alignent à l'horizontale (défilement si besoin) ;
         // sans image, on garde la liste verticale de boutons.
