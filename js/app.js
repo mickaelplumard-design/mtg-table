@@ -6947,7 +6947,10 @@
             svg = ps.join('');
           }
         }
-        const leg = vals.map((x) => `<span class="dv-pie-li" title="${PIE_LAB[x.c]}"><span class="pip sym" style="background-image:url(img/mana/${x.c}.svg)"></span><b>${pieNum(x.v)}</b></span>`).join('');
+        const leg = vals.map((x) => {
+          const pc = Math.round(x.v / total * 100);
+          return `<span class="dv-pie-li" title="${PIE_LAB[x.c]} : ${pieNum(x.v)} (${pc} %)"><b>${pieNum(x.v)}</b><span class="dv-pie-pc">${pc} %</span><span class="pip sym" style="background-image:url(img/mana/${x.c}.svg)"></span></span>`;
+        }).join('');
         return `<div class="dv-pie-box"><div class="dv-pie-t" title="${esc(tip)}">${esc(title)}</div>
           <div class="dv-pie-row"><div class="dv-pie-c">${total ? `<svg class="dv-pie" viewBox="0 0 100 100" role="img" aria-label="${esc(title)}">${svg}</svg>` : '<span class="muted">—</span>'}</div>
           <div class="dv-pie-l">${leg || '<span class="muted">aucun</span>'}</div></div></div>`;
