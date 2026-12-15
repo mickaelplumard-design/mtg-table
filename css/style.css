@@ -2507,6 +2507,8 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 /* iPhone (portrait et paysage) : ordre existant inchangé, nouveau bloc tout en bas. */
 @media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
   #gcBox { order: 6; width: 100%; }
+  /* iPhone : pas de filtres ni de compteur de cartes dans le bloc Game Changers */
+  #gcBox .gc-filters { display: none; }
   #gcCards, #gcRules { flex: 0 0 auto; }
   #gcBox .gc-list { grid-template-columns: minmax(0, 1fr); max-height: 394px; flex: 0 0 auto; overflow-y: auto; }
   #gcRules { max-height: 394px; overflow-y: auto; }
