@@ -18907,5 +18907,37 @@ t('Winding Canyons : sorts de créature au tour adverse comme s’ils avaient le
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// 452. Monstrosity of the Lake : à l'arrivée, payer {5} pour engager les créatures adverses et poser un marqueur étourdissement
+t('Monstrosity of the Lake : payer {5} engage les créatures adverses avec un marqueur étourdissement', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 10; i++) H.add(s, 'A', k('Island'), 'battlefield');
+  const lands = s.players.A.zones.battlefield.slice();
+  const mine = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const id = H.add(s, 'A', k('Monstrosity of the Lake'), 'hand');
+  for (const l of lands) H.act(s, 'A', { type: 'tapMana', id: l });
+  H.act(s, 'A', { type: 'cast', id });
+  H.yes = true; H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'la créature n’est pas arrivée : ' + H.zone(s, id);
+  if (!s.cards[b1].tapped || !s.cards[b2].tapped) return 'créatures adverses non engagées';
+  if ((s.cards[b1].counters || {}).stun !== 1 || (s.cards[b2].counters || {}).stun !== 1) return 'marqueurs étourdissement absents : ' + JSON.stringify([s.cards[b1].counters, s.cards[b2].counters]);
+  if (s.cards[mine].tapped) return 'sa propre créature a été engagée';
+  // refus : on ne paie pas, rien n’est engagé ni marqué
+  const s2 = H.game(db);
+  for (let i = 0; i < 10; i++) H.add(s2, 'A', k('Island'), 'battlefield');
+  const lands2 = s2.players.A.zones.battlefield.slice();
+  const bb = H.add(s2, 'B', k('Grizzly Bears'), 'battlefield');
+  const id2 = H.add(s2, 'A', k('Monstrosity of the Lake'), 'hand');
+  for (const l of lands2) H.act(s2, 'A', { type: 'tapMana', id: l });
+  H.act(s2, 'A', { type: 'cast', id: id2 });
+  H.yes = false; H.resolve(s2); H.yes = true;
+  if (H.zone(s2, id2) !== 'battlefield') return 'refus : la créature n’est pas arrivée';
+  if (s2.cards[bb].tapped || (s2.cards[bb].counters || {}).stun) return 'refus : la créature adverse a été touchée';
+  const cov = MT.Rules.coverage(db, k('Monstrosity of the Lake'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

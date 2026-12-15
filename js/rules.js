@@ -5574,7 +5574,7 @@
     ChangeZone: ['TargetType', 'OriginAlternative', 'Condition', 'ConditionDescription', 'AttachedTo', 'Transformed', 'FaceDown', 'FaceDownSetType', 'DefinedPlayer', 'Chooser', 'Attacking', 'Duration', 'NoLooking', 'TgtZone', 'TargetUnique', 'TargetsWithDefinedController', 'Origin', 'Destination', 'Tapped', 'LibraryPosition', 'ChangeType', 'ChangeNum', 'ChangeTypeDesc', 'Shuffle', 'ShuffleNonMandatory', 'RememberChanged', 'RememberLKI', 'ForgetChanged', 'ForgetOtherRemembered', 'Mandatory', 'Hidden', 'Reveal', 'GainControl', 'WithCountersType', 'WithCountersAmount', 'NoShuffle', 'RememberTargets', 'ForgetOtherTargets', 'ExileFaceDown', 'ChooseFromDefined', 'WithMayLook', 'AtEOT', 'AtRandom', 'DestinationAlternative', 'DestAltSVar', 'StaticEffect', 'Imprint', 'ImprintLast', 'Unimprint', 'ReduceCost'],
     ChangeZoneAll: ['ChangeType', 'Origin', 'Destination', 'Tapped', 'RememberChanged', 'ForgetChanged', 'Shuffle', 'LibraryPosition', 'GainControl', 'DefinedPlayer', 'ForgetOtherRemembered', 'RandomOrder', 'UseAllOriginZones', 'Reveal'],
     Sacrifice: ['SacValid', 'Amount', 'SacMessage', 'RememberSacrificed'], Discard: ['NumCards', 'Mode', 'RememberDiscarded', 'DiscardValid', 'AnyNumber', 'Optional', 'Mandatory', 'RememberDiscardingPlayers'],
-    Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted'],
+    Tap: ['ETB', 'Defined', 'Tapper'], Untap: ['UntapType', 'UntapExactly', 'UntapUpTo', 'Amount', 'PlayerTurn'], TapAll: ['ValidCards', 'RememberTapped'], UntapAll: ['ValidCards'], Counter: ['TargetType', 'Destination', 'LibraryPosition', 'RememberCountered', 'TargetValidTargeting'],    Cleanup: ['ClearRemembered', 'ClearChosenCard', 'ClearChosenPlayer', 'ClearChosenType', 'ClearChosenColor', 'ClearImprinted'],
     Bookkeeping: ['ForgetImprinted', 'NoteCards'],
     Charm: ['Choices', 'CharmNum', 'MinCharmNum', 'AdditionalDescription', 'Random', 'Pawprint', 'CanRepeatModes', 'ChoiceRestriction'],
     DigUntil: ['Valid', 'ValidDescription', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'Amount', 'RevealRandomOrder', 'Shuffle', 'Tapped', 'RememberFound', 'MinTotalCMC', 'RememberRevealed', 'ImprintFound',
@@ -7209,7 +7209,8 @@
           // « PutCounter | Defined$ Remembered » sur une carte retenue EN EXIL (Taigam : quatre marqueurs temps
           // sur le sort exilé). Les cartes du champ de bataille gardent le chemin habituel.
           const remEx = /^Remembered$/.test(String(p.Defined || '')) ? (me.fgMem || []).map((id) => cardOf(id)).filter((c) => c && zoneOf(s, c.id) === 'exile') : [];
-          const list = api === 'PutCounterAll' ? all(p.ValidCards) : remEx.length ? remEx : /^Targeted$/.test(String(p.Defined || '')) ? cards('Targeted').filter(onBf) : cards('Self').filter(onBf);
+          const remBf = /^Remembered$/.test(String(p.Defined || '')) ? (me.fgMem || []).map((id) => cardOf(id)).filter((c) => c && onBf(c)) : [];
+          const list = api === 'PutCounterAll' ? all(p.ValidCards) : remEx.length ? remEx : /^Remembered$/.test(String(p.Defined || '')) ? remBf : /^Targeted$/.test(String(p.Defined || '')) ? cards('Targeted').filter(onBf) : cards('Self').filter(onBf);
           if (p.RememberPut === 'True' && api === 'PutCounterAll') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
           // « CounterType$ EachFromSource | EachFromSource$ TriggeredCardLKICopy » (The Ozolith) :
           // on reprend chaque type de marqueur que la carte du déclencheur avait en quittant le champ
@@ -7280,7 +7281,7 @@
           return; }
         // fallthrough
         case 'Tap': for (const c of cards('Self').filter(onBf)) { tapSet(s, c, api === 'Tap'); L(s, ctrl, `§1 est ${api === 'Tap' ? 'engagé(e)' : 'dégagé(e)'} (§0).`, [me.key, c.key]); } break;
-        case 'TapAll': case 'UntapAll': for (const c of all(p.ValidCards)) tapSet(s, c, api === 'TapAll'); break;
+        case 'TapAll': case 'UntapAll': { const l = all(p.ValidCards); for (const c of l) tapSet(s, c, api === 'TapAll'); if (api === 'TapAll' && p.RememberTapped === 'True') me.fgMem = (me.fgMem || []).concat(l.filter((c) => c.tapped).map((c) => c.id)); break; }
         case 'Sacrifice': {
           const sv = p.SacValid || 'Self';
           if (sv === 'Self' || sv === 'Card.Self') { const c = cardOf(me.id); if (onBf(c) && !fgStat(s, 'CantSacrifice', { card: c, trig: !!it.trig, trigCtrl: it.ctrl })) { St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }, true); L(s, ctrl, `${pn(s, ctrl)} sacrifie §0.`, [c.key]); fire(s, 'F:Sacrificed', { pid: ctrl, card: c }); if (p.RememberSacrificed) me.fgMem = (me.fgMem || []).concat(c.id); } break; }
