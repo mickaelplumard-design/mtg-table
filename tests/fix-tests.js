@@ -18264,5 +18264,33 @@ t("Athreos, God of Passage : la créature du joueur revient en main, sauf si l'a
   return true;
 });
 
+// 914. Aether Refinery : l'énergie reçue est doublée, on choisit combien payer et le jeton Aetherborn est X/X
+t('Aether Refinery : {E} doublé, choix du montant payé et jeton Aetherborn X/X (0 = pas de jeton)', () => {
+  const cov0 = MT.Rules.coverage(db, k('Aether Refinery'));
+  if ([].concat(cov0.manual || [], cov0.trigUnknown || [], cov0.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov0);
+  const jouer = (n) => {
+    const s = H.game(db);
+    const id = H.add(s, 'A', k('Aether Refinery'), 'battlefield');
+    s.players.A.pc = { energy: 3 };
+    H.act(s, 'A', { type: 'activate', id, idx: 0 });
+    H.pickValue = String(n);
+    for (let i = 0; i < 10 && ((s.stack || []).length || (s.choices || []).length); i++) H.resolve(s, 1);
+    H.pickValue = null;
+    const toks = s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((c) => c.token);
+    return { s, toks, energy: s.players.A.pc.energy, choix: (s.choices || []).length };
+  };
+  const trois = jouer(3);
+  if (trois.energy !== 2) return 'énergie après paiement de 3 sur 3 + 1 doublé = ' + trois.energy + ' (2 attendue)';
+  if (trois.toks.length !== 1) return 'jetons créés = ' + trois.toks.length + ' (1 attendu)';
+  const d = trois.s.db[trois.toks[0].key];
+  if (d.power !== '3' || d.toughness !== '3') return 'jeton = ' + d.power + '/' + d.toughness + ' (3/3 attendu)';
+  if (trois.choix) return 'question restée en attente après le paiement';
+  const zero = jouer(0);
+  if (zero.toks.length) return 'un jeton est créé alors que 0 énergie a été payée';
+  if (zero.energy !== 5) return 'énergie sans paiement = ' + zero.energy + ' (5 attendue : 3 + 1 doublé en 2)';
+  if (zero.choix) return 'question restée en attente après le choix de 0';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
