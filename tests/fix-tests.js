@@ -19462,5 +19462,43 @@ t('Inspirit, Flagship Vessel : au début du combat, choix +1/+1 ou deux marqueur
   return (s.cards[art].counters || {}).charge === 2 ? true : 'marqueurs charge sur Sol Ring = ' + ((s.cards[art].counters || {}).charge || 0) + ' (2 attendu)';
 });
 
+// 471. Curious Colossus : à l'arrivée, les créatures de l'adversaire CIBLÉ perdent toutes leurs
+// capacités, deviennent des Couards 1/1 (en plus de leurs types) définitivement. Les paramètres
+// Forge RemoveAllAbilities (et le ValidTgts$ Opponent qui limite les cartes à celles de ce joueur)
+// manquaient : le nœud AnimateAll entier était refusé.
+t("Curious Colossus : à l'arrivée, les créatures d'un adversaire ciblé deviennent des Couards 1/1 sans capacités", () => {
+  const cc = { key: 'test-cc', name: 'Curious Colossus', type: 'Creature — Giant Warrior',
+    text: 'When this creature enters, each creature target opponent controls loses all abilities, becomes a Coward in addition to its other types, and has base power and toughness 1/1.',
+    cost: '{5}{W}{W}', cmc: 7, power: '7', toughness: '7',
+    forge: 'Name:Curious Colossus\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigAnimateAll | TriggerDescription$ When this creature enters, each creature target opponent controls loses all abilities, becomes a Coward in addition to its other types, and has base power and toughness 1/1.\nSVar:TrigAnimateAll:DB$ AnimateAll | ValidTgts$ Opponent | ValidCards$ Creature | Power$ 1 | Toughness$ 1 | RemoveAllAbilities$ True | Types$ Coward | Duration$ Permanent' };
+  const db2 = Object.assign({}, db, { 'test-cc': cc });
+  const cov = MT.Rules.coverage(db2, 'test-cc');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db2);
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const elf = H.add(s, 'B', k('Llanowar Elves'), 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const id = H.add(s, 'A', 'test-cc', 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true });
+  MT.Rules.action(s, 'A', { type: 'pass' }); MT.Rules.action(s, 'B', { type: 'pass' });
+  if (H.zone(s, id) !== 'battlefield') return 'Curious Colossus n’est pas arrivé : ' + H.zone(s, id);
+  const tr = (s.stack || []).find((x) => x.kind === 'ability' && x.srcId === id && x.needT);
+  if (!tr) return 'aucun déclencheur en attente de cible (pile : ' + JSON.stringify((s.stack || []).map((x) => ({ k: x.kind, nT: x.nT, needT: x.needT }))) + ')';
+  MT.Rules.action(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s); MT.Rules.sba(s);
+  const pg = MT.Rules.pt(s, s.cards[giant]);
+  if (pg.p !== 1 || pg.t !== 1) return `Hill Giant = ${pg.p}/${pg.t} (1/1 attendu)`;
+  if (!MT.Rules.isType(s.db, s.cards[giant], 'Coward')) return 'Hill Giant n’est pas devenu un Couard';
+  if (!MT.Rules.isType(s.db, s.cards[giant], 'Giant')) return 'Hill Giant a perdu son type d’origine (les types s’ajoutent)';
+  if ((MT.Rules.info(s.db, s.cards[elf]).acts || []).length) return 'Llanowar Elves a encore sa capacité de mana (RemoveAllAbilities ignoré)';
+  const po = MT.Rules.pt(s, s.cards[ours]);
+  if (po.p !== 2 || po.t !== 2) return `notre Grizzly Bears est devenu ${po.p}/${po.t} (2/2 attendu, lui n’est pas ciblé)`;
+  if (MT.Rules.isType(s.db, s.cards[ours], 'Coward')) return 'notre créature est devenue un Couard (ciblage trop large)';
+  H.nextTurn(s); MT.Rules.sba(s);
+  const pa = MT.Rules.pt(s, s.cards[giant]);
+  return (pa.p === 1 && pa.t === 1 && MT.Rules.isType(s.db, s.cards[giant], 'Coward')) ? true : 'l’animation permanente s’est perdue à la fin du tour';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
