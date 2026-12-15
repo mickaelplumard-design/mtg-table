@@ -373,7 +373,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|withMostLife|NonActive|LostLifeThisTurn)$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|withMostLife|NonActive|LostLifeThisTurn|!?EnchantedBy)$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -421,7 +421,14 @@
         if (props.includes('withMostLife')) { const ls = living(s).map((q) => (s.players[q] ? s.players[q].life : -Infinity)); return !!s.players[o.pid] && s.players[o.pid].life >= Math.max(...ls); }
         if (props.includes('NonActive')) { if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false; return !!(s.turn && o.pid !== s.turn.pid); }
         if (props.includes('LostLifeThisTurn')) { if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false; return !!(s.turn && s.players[o.pid] && pst(s, o.pid).lost > 0); }
-        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.every((x) => (x === 'You' ? you : !you));
+        // « Player.EnchantedBy » (Maddening Hex) : le joueur enchanté par l'aura source
+        if (props.includes('EnchantedBy') || props.includes('!EnchantedBy')) {
+          const sc0 = src && (s.cards[src.id] || src);
+          const isEnch = !!(sc0 && sc0.enchPlayer === o.pid);
+          if (props.includes('EnchantedBy') && !isEnch) return false;
+          if (props.includes('!EnchantedBy') && isEnch) return false;
+        }
+        return (ty !== 'You' || you) && (ty !== 'Opponent' || !you) && props.filter((x) => !/^!?EnchantedBy$/.test(x)).every((x) => (x === 'You' ? you : !you));
       }
       const c = o.card; if (!c) return false;
       const i = info(s.db, c);
@@ -5620,7 +5627,7 @@
     ChooseType: ['Type', 'AILogic'], Clone: ['CloneTarget', 'Duration', 'AddKeywords', 'AddTypes', 'Choices', 'ChoiceOptional', 'ChoiceTitle', 'ExcludeChosen', 'NonLegendary', 'RememberCloneOrigin', 'AiChoiceLogic', 'NewName', 'GainThisAbility', 'AddSVars', 'Optional', 'Defined', 'TgtZone'],
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
-    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
+    FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
@@ -5639,7 +5646,7 @@
     Fight: [], Regenerate: [], Fog: [], Amass: ['Num', 'Type'], Investigate: ['Num'], OpenAttraction: [], Venture: [], TakeInitiative: [], MultiplyCounter: ['CounterType', 'Multiplier'], Phases: [], Mana: ['Produced', 'Amount', 'PersistentMana', 'CombatMana', 'RestrictValid'],
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     // « Player.Opponent+IsRemembered » (Chaos Dragon) : les joueurs retenus par l'effet en cours, filtrés
@@ -7009,6 +7016,8 @@
             case 'TriggeredCardController': add(tc ? { pid: tc.ctrl } : null); break;
             // « Defined$ CardController » (Xantcha) : le contrôleur de la carte source
             case 'CardController': add(me && me.ctrl ? { pid: me.ctrl } : null); break;
+            // « Defined$ Player.EnchantedBy » (Maddening Hex) : le joueur enchanté par l'aura source
+            case 'Player.EnchantedBy': { const en = me && (s.cards[me.id] || me); if (en && en.enchPlayer && s.players[en.enchPlayer]) add({ pid: en.enchPlayer }); break; }
             case 'TriggeredCardLKIController': add(tc ? { pid: tc.ctrl } : null); break; // Charismatic Conqueror : le contrôleur de la carte arrivée paie
             case 'TriggeredOpponentVotedDiff': { const vs = it.votes || []; const mine = new Set(vs.filter(([q]) => q === ctrl).map(([, x]) => x)); opps.forEach((q) => { if (vs.some(([q2, x]) => q2 === q && !mine.has(x))) add({ pid: q }); }); break; } // Grudge Keeper
             case 'ReplacedPlayer': case 'TriggeredPlayer': case 'TriggeredActivator': add(it.ctxPid ? { pid: it.ctxPid } : null); break;
@@ -7838,6 +7847,12 @@
               { op: 'fgAttachPick', hostId: host.id, it, srcId: me.id, rest: p.SubAbility || null, lki: ctx.lki, ti: ctx.ti }, me.key, null, labs);
             return;
           }
+          // Aura « enchant player » déplacée sur un autre joueur (Maddening Hex : Attach | Defined$ ChosenPlayer)
+          if (p.Defined) {
+            const pl = defd(p.Defined).find((o) => o && o.pid && s.players[o.pid]);
+            const selfA = me && (s.cards[me.id] || cardOf(me.id) || me);
+            if (pl && selfA && onBf(selfA) && !p.Choices) { if (selfA.enchPlayer !== pl.pid) { selfA.enchPlayer = pl.pid; L(s, ctrl, `§0 est attaché(e) au joueur ${pn(s, pl.pid)}.`, [selfA.key]); } break; }
+          }
           const e = p.Object === 'ParentTarget' && p.ValidTgts ? (ctx.prevLast || []).map((t) => cardOf(t.id)).filter(Boolean)[0] : p.Object && p.Object !== 'Self' ? defd(p.Object).map((o) => o.card).filter(Boolean)[0] : cardOf(me.id); const c = e && cards('Self').filter(onBf).find((x) => x.id !== e.id); if (onBf(e) && c) { e.attachedTo = c.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, c); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]); } break; }
         case 'Branch': {
           const m = String(p.BranchConditionSVarCompare || 'GE1').match(/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/);
@@ -8557,7 +8572,15 @@
         }
         case 'ChoosePlayer': {
           const cands = living(s).filter((q) => !p.Choices || fgValid(s, me, p.Choices, { pid: q })); if (!cands.length) break;
-          addPick(s, players('You')[0] || ctrl, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis un joueur'}`, cands, { op: 'fgPick', what: 'player', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, cands.map((q) => pn(s, q)));
+          const chooser = players('You')[0] || ctrl;
+          // « ChoosePlayer | … | Random$ True » (Maddening Hex) : tirage au hasard, sans question
+          if (p.Random === 'True') {
+            const q = cands[Math.floor(Math.random() * cands.length)];
+            me.chosenPlayer = q; L(s, ctrl, `${pn(s, chooser)} choisit au hasard ${pn(s, q)} (§0).`, [me.key], 'roll');
+            if (p.SubAbility) { const cx = Object.assign({}, ctx, { ok: false }); forgeRun(s, it, sc, p.SubAbility, cx); ctx.ti = cx.ti; }
+            break;
+          }
+          addPick(s, chooser, `${St().cardName(s, me)} : ${p.ChoiceTitle || 'choisis un joueur'}`, cands, { op: 'fgPick', what: 'player', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, cands.map((q) => pn(s, q)));
           return;
         }
         case 'ChooseNumber': {

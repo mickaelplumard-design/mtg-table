@@ -1598,12 +1598,12 @@ t('Soulless Jailer : bloque l’arrivée depuis le cimetière et les sorts non-c
 t('Curse of Opulence : le contrôleur crée un jeton Or quand le joueur enchanté est attaqué', () => {
   const s = H.game(db);
   s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 1, step: 'combat' });
-  s.combat = { attackers: {}, blockers: {}, blocked: {} };
   const aura = H.add(s, 'A', k('Curse of Opulence'), 'battlefield');
   s.cards[aura].enchPlayer = 'B';
   const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.combat = { attackers: { [atk]: 'B' }, blockers: {}, blocked: {} };
   const avant = s.players.A.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].token).length;
-  MT.Rules._fg.fire(s, 'attackedP', { pid: 'B', attackers: [atk] });
+  MT.Rules._fg.fire(s, 'youAttack', { pid: 'A', ids: [atk] });
   if (!s.stack.length) return 'le déclencheur ne s’est pas levé';
   H.resolve(s);
   const jetons = s.players.A.zones.battlefield.filter((id) => s.cards[id] && s.cards[id].token).length - avant;
@@ -19119,6 +19119,34 @@ t('Tam, Mindful First-Year : défense talismanique contre chacune de ses couleur
   if (MT.Rules.tgtCands(s, 'B', 'sx1').some((x) => x.id === bears)) return 'un sort vert adverse peut encore cibler la créature verte';
   if (!MT.Rules.tgtCands(s, 'B', 'sx1').some((x) => x.id === tam)) return 'Tam est devenu non ciblable par sa propre statique (« each other »)';
   if (!MT.Rules.tgtCands(s, 'B', 'sx2').some((x) => x.id === bears)) return 'un sort blanc ne peut plus cibler la créature verte (restriction trop large)';
+  return true;
+});
+
+// 460. Maddening Hex : le joueur enchanté lance un sort non-créature → d6 blessures, puis l'aura
+// passe sur un autre adversaire choisi au hasard.
+t("Maddening Hex : d6 blessures au joueur enchanté et déplacement de l'aura sur un autre adversaire", () => {
+  const cov = MT.Rules.coverage(db, k('Maddening Hex'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game3(db); s.phase = 'game';
+  const aura = H.add(s, 'A', k('Maddening Hex'), 'battlefield');
+  s.cards[aura].enchPlayer = 'B';
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  const rnd = Math.random; Math.random = () => 0.99; // d6 = 6
+  try {
+    MT.Rules._fg.fire(s, 'F:SpellCast', { pid: 'B', card: s.cards[bolt], nthCast: 1 });
+    if (!s.stack.length) return 'aucun déclencheur quand le joueur enchanté lance un sort non-créature';
+    H.resolve(s);
+  } finally { Math.random = rnd; }
+  if (s.players.B.life !== 14) return 'B a ' + s.players.B.life + ' PV (14 attendus après 6 blessures)';
+  if (s.cards[aura].enchPlayer !== 'C') return 'l’aura est restée sur ' + s.cards[aura].enchPlayer + ' (C attendu)';
+  // sens négatif : un sort lancé par un autre joueur ne déclenche rien
+  if (s.cards[aura].enchPlayer === 'B') return 'l’aura aurait dû changer de porteur';
+  const rnd2 = Math.random; Math.random = () => 0.99;
+  try {
+    MT.Rules._fg.fire(s, 'F:SpellCast', { pid: 'A', card: s.cards[bolt], nthCast: 2 });
+    if (s.stack.length) return 'déclenchement à tort quand le contrôleur (pas le joueur enchanté) lance un sort';
+  } finally { Math.random = rnd2; }
   return true;
 });
 
