@@ -18,13 +18,21 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 896 cartes automatisées sur 34 482** (86,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 903 cartes automatisées sur 34 482** (86,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 520 cartes automatisées sur 11 368** soit **92,6 %**, et **98,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 841 cartes bloquées, 7 sans fiche.
+  **10 523 cartes automatisées sur 11 368** soit **92,6 %**, et **98,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 838 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Time Beetle** (4 decks) et **The Girl in the Fireplace** (1 deck) : « Whenever CARDNAME deals combat damage to
+  a player, time travel. » L'opération Forge `DB$ TimeTravel` est implémentée : pour chaque permanent contrôlé
+  portant un marqueur temps et chaque carte suspendue possédée, une question courte propose d'ajouter, de retirer
+  ou de ne pas toucher au marqueur temps (le dernier retiré d'une carte suspendue déclenche la possibilité de la
+  lancer sans payer son coût). Débloque aussi **Rotating Fireplace** (2 decks) et quatre Sagas au corpus. Les
+  chapitres `K:Chapter` d'une Saga scriptée ne créent plus de déclencheur permanent lu dans le texte (le chapitre
+  « III — Whenever … » se déclenchait dès l'arrivée de la Saga). 3 cartes aux decks (7 emplacements, pondéré
+  98,4 %), 7 au corpus, 0 perte.
 - **Apothecary White** (3 decks) : « Whenever you attack, you create a Food token for each player being attacked. »
   Le compteur Forge `PlayerCountPropertyYou$OpponentsAttackedThisCombat` est désormais évalué (nombre de joueurs
   distincts attaqués dans le combat en cours, hors attaques de planeswalkers). Débloque aussi le corpus avec
