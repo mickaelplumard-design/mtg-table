@@ -223,6 +223,10 @@
     if (to.zone === 'battlefield' && (from.zone === 'graveyard' || from.zone === 'library') && s.phase === 'game' && MT.Rules && MT.Rules.cantGyEnter && MT.Rules.cantGyEnter(s, c, from.zone)) {
       log(s, actor, `§0 reste au cimetière (elle ne peut pas entrer sur le champ de bataille).`, [c.key], 'warn'); return;
     }
+    if (to.zone === 'battlefield' && from.zone !== 'battlefield' && s.phase === 'game' && MT.Rules && MT.Rules.etbExileUnpaid(s, c, false, to.faceDown)) {
+      log(s, actor, `§0 est exilée au lieu d’arriver sur le champ de bataille (elle n’a pas été lancée).`, [c.key]);
+      return moveCard(s, actor, id, { zone: 'exile' }, true);
+    }
     // Exhumée : « exile it if it would leave the battlefield »
     if (from.zone === 'battlefield' && c.unearthed && to.zone !== 'exile') { c.unearthed = false; log(s, actor, `§0 (exhumée) est exilée au lieu de quitter le champ de bataille autrement.`, [c.key]); return moveCard(s, actor, id, { zone: 'exile' }, true); }
     // « If it would leave the battlefield, exile it instead of putting it anywhere else » (Whip of Erebos)

@@ -21137,5 +21137,44 @@ t('513. Locke, Treasure Hunter : meule chaque joueur, Trésor si terrain, lancer
   return !r3.s.cards[r3.bolt].mayPlay ? true : 'permission encore là après le tour : ' + JSON.stringify(r3.s.cards[r3.bolt].mayPlay);
 });
 
+t('Primeval Spawn : seules les arrivées issues d’un lancement avec du mana réussissent', () => {
+  const key = k('Primeval Spawn');
+  const s = H.game(db);
+  const reanimate = H.add(s, 'A', key, 'graveyard');
+  MT.State._.moveCard(s, 'A', reanimate, { zone: 'battlefield' }, true);
+  if (H.zone(s, reanimate) !== 'exile' || s.stack.length) return 'la réanimation doit exiler sans déclencher le départ';
+  const free = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id: free, free: true }); H.resolve(s);
+  if (H.zone(s, free) !== 'exile') return 'le sort lancé gratuitement doit être exilé';
+  const paid = H.add(s, 'A', key, 'hand');
+  s.players.A.pool = { W: 1, U: 1, B: 1, R: 1, G: 1, C: 5 };
+  H.act(s, 'A', { type: 'cast', id: paid }); H.resolve(s);
+  if (H.zone(s, paid) !== 'battlefield') return 'le sort payé doit arriver';
+  MT.State._.moveCard(s, 'A', paid, { zone: 'hand' }, true); H.resolve(s);
+  MT.State._.moveCard(s, 'A', paid, { zone: 'battlefield' }, true);
+  return H.zone(s, paid) === 'exile' ? true : 'un ancien paiement ne doit pas compter après un changement de zone';
+});
+
+t('Primeval Spawn : exile dix cartes et autorise des sorts gratuits pour un total de dix', () => {
+  const s = H.game(db);
+  const src = H.add(s, 'A', k('Primeval Spawn'), 'battlefield');
+  const a = H.add(s, 'A', k('Hill Giant'), 'library');
+  const b = H.add(s, 'A', k('Soul of the Harvest'), 'library');
+  const ring = H.add(s, 'A', k('Sol Ring'), 'library');
+  const old = H.add(s, 'A', k('Sol Ring'), 'exile');
+  const lands = Array.from({ length: 8 }, () => H.add(s, 'A', k('Island'), 'library'));
+  s.players.A.zones.library = [a, b, ring, ...lands];
+  MT.State._.moveCard(s, 'A', src, { zone: 'graveyard' }, true);
+  for (let i = 0; i < 8 && s.stack.length && !(s.choices || []).length; i++) H.act(s, s.prio.pid, { type: 'pass' });
+  if (![a, b, ring, ...lands.slice(0, 7)].every((id) => H.zone(s, id) === 'exile') || H.zone(s, lands[7]) !== 'library') return 'exactement les dix cartes du dessus doivent être exilées';
+  const ch = (s.choices || [])[0];
+  if (!ch || ch.kind !== 'multi' || ch.items.length !== 3 || ch.items.some((x) => x.v === old)) return 'le choix doit proposer uniquement les trois sorts exilés par cet effet';
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, values: [a, b, ring] });
+  if (s.stack.length || !s.choices.some((x) => x.cid === ch.cid)) return 'un total de 11 doit être refusé sans lancer de sort ni perdre le choix';
+  H.act(s, 'A', { type: 'choose', cid: ch.cid, values: [a, b] }); H.resolve(s);
+  return [a, b].every((id) => H.zone(s, id) === 'battlefield') && [ring, old].every((id) => H.zone(s, id) === 'exile')
+    ? true : 'les deux sorts choisis pour un total de 10 doivent être lancés gratuitement';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

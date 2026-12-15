@@ -917,6 +917,11 @@
     if (p.Event === 'Connive' && only(['ValidCard']) && okSpec(p.ValidCard) && body && body.DB === 'Draw' && !body.NumCards && !body.Defined && body.SubAbility && /^DB\$\s*Connive\b/.test(sc.svar[body.SubAbility] || '')) return { k: 'connive' };
     // « This artifact doesn't untap during your untap step » (Mana Vault, Meekstone…)
     if (p.Event === 'Untap' && p.Layer === 'CantHappen' && only(['ValidCard', 'ValidStepTurnToController', 'Layer', 'Secondary']) && p.ValidStepTurnToController === 'You' && okSpec(p.ValidCard)) return { k: 'untap' };
+    // Primeval Spawn : le remplacement doit agir avant l’arrivée, sans déclencheur de sortie.
+    if (p.Event === 'Moved' && p.ActiveZones === 'Battlefield' && p.Destination === 'Battlefield'
+      && only(['Destination', 'ValidCard']) && p.ValidCard === 'Card.Self+!wasCast,Card.Self+CastSa Spell.ManaSpent EQ0'
+      && body && body.DB === 'ChangeZone' && body.Origin === 'All' && body.Destination === 'Exile' && body.Defined === 'ReplacedCard'
+      && Object.keys(body).every((k) => ['DB', 'Origin', 'Destination', 'Defined', 'Hidden'].includes(k))) return { k: 'etbExileUnpaid' };
     // « If a card/creature … would be put into a graveyard …, exile it instead » (Dauthi Voidwalker, Liesa)
     // Origin$ Stack : le sort lancé depuis l'exil (Dire Fleet Daredevil, Halo Forager) — « if that spell would
     // be put into a graveyard, exile it instead » ; le sort n'est dans aucune zone lors de sa résolution,
@@ -955,6 +960,12 @@
       && Object.keys(body).every((k) => ['DB', 'ETB', 'Defined', 'SpellDescription'].includes(k)) && (!body.Defined || body.Defined === 'ReplacedCard')) r = {};
     if (!r) return null;
     return Object.assign({ k: { CreateToken: 'tok', AddCounter: 'ctr', DamageDone: 'dmg', GainLife: 'life', Moved: 'etbTap' }[p.Event] }, r);
+  }
+  function etbExileUnpaid(s, c, castWithMana, faceDown) {
+    if (castWithMana || faceDown) return false;
+    const d = txtDb(s.db, c);
+    const sc = d && d.forge && fgScript(d, d.name);
+    return !!(sc && sc.repl.some((p) => { const r = fgRepl(sc, p); return r && r.k === 'etbExileUnpaid'; }));
   }
   // Remplacements actifs pour un événement (permanents en jeu)
   // ne peut pas être contrecarré (Forge R:Event$ Counter | Layer$ CantHappen) : script du sort lui-même ou permanents
@@ -5248,6 +5259,12 @@
         if (T && zoneOf(s, T.id) === 'battlefield' && T.owner === it.ctrl && isCreature(s.db, T) && !/\bHuman\b/.test(info(s.db, T).type)) { addPick(s, it.ctrl, `Mutation : mettre ${St().cardName(s, c)} sur ou sous ${St().cardName(s, T)} ?`, ['over', 'under'], { op: 'mutate', id: c.id, tgt: T.id }, c.key, 0, ['Dessus', 'Dessous']); return; }
         L(s, it.ctrl, `La cible de la mutation n'est plus valide : §0 arrive comme une créature.`, [c.key]); }
       if (perm) {
+        if (etbExileUnpaid(s, c, c.castSpent > 0, c.morphCast || c.faceDown)) {
+          St().placeCard(s, c.id, c.owner, 'exile');
+          onMove(s, c, 'stack', 'exile');
+          L(s, it.ctrl, `§0 est exilée au lieu d’arriver sur le champ de bataille (aucun mana dépensé).`, [c.key]);
+          return;
+        }
         const tgt = (/\bAura\b/.test(i.type) || it.bestow) && it.targets[0] && it.targets[0].id && s.cards[it.targets[0].id];
         c.castX = it.x || 0;
         c.castXv = c.castX; // X du lancement, gardé pour la vie du permanent (« create X tokens » à l'arrivée)
@@ -5697,6 +5714,7 @@
     const ids = [];
     for (let k = 0; k < n; k++) {
       const id = St().newCard(s, data.key, pid, { token: true });
+      if (etbExileUnpaid(s, s.cards[id], false, false)) { delete s.cards[id]; continue; }
       ids.push(id);
       s.cards[id].zT = s.turn ? s.turn.n : 0; // « jeton arrivé ce tour » (Ocelot Pride : ThisTurnEntered)
       St().autoPlace(s, pid, s.cards[id]);
@@ -5706,7 +5724,7 @@
       fire(s, 'F:TokenCreated', { card: s.cards[id], pid });
     }
     s.lastTokIds = ids.slice();
-    if (n > 0) L(s, pid, `${pn(s, pid)} crée ${n > 1 ? n + ' jetons' : 'un jeton'} §0${tapped ? ' (engagé)' : ''}.`, [data.key]);
+    if (ids.length > 0) L(s, pid, `${pn(s, pid)} crée ${ids.length > 1 ? ids.length + ' jetons' : 'un jeton'} §0${tapped ? ' (engagé)' : ''}.`, [data.key]);
     for (const [o, , r] of adds) { const d2 = fgToken(r.tok); if (d2) makeTokens(s, pid, d2, r.amt != null ? r.amt : n, false, noEach, rd.concat(adds.map(([x]) => x.id))); }
   }
 
@@ -5820,7 +5838,7 @@
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
     ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
-    Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional'],
+    Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional', 'WithTotalCMC'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'ImprintChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional'], RemoveFromCombat: [], Goad: ['Duration'],
@@ -6589,7 +6607,8 @@
   function fgWhy(sc, ref) {
     const api0 = (p) => fgApi(p) + '.' + p.Cost;
     const seen = new Set(); if (!fgNode(sc, ref)) return 'noeud ' + ref;
-    for (let p = fgNode(sc, ref); p; p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
+    let prev = null;
+    for (let p = fgNode(sc, ref); p; prev = p, p = p.SubAbility ? fgNode(sc, p.SubAbility) : null) {
       if (seen.has(p) || seen.size > 12) return 'r0'; seen.add(p);
       const sacCost = /^(Mandatory\s+)?Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(p.Cost || '');
       if (sacCost && ((sacCost[1] && !/^CARDNAME$/i.test(sacCost[3])) || (!/^CARDNAME$/i.test(sacCost[3]) && !fgKnown(sacCost[3])))) return 'cout ' + api0(p); // filtre de sacrifice inconnu (« Sac<1/CARDNAME> » = la carte elle-même) ; « Mandatory Sac » n'est géré que sur la carte elle-même
@@ -6698,6 +6717,9 @@
       if (api === 'ChoosePlayer' && p.Choices && !fgKnown(p.Choices)) return 'filtre ' + p.Choices;
       if (api === 'ChooseCard' && (!fgKnown(p.Choices || 'Card') || !/^(Battlefield|Graveyard|Hand|Exile|Library)?$/.test(p.ChoiceZone || ''))) return 'choix ' + p.Choices;
       if (api === 'Play' && (!fgKnown(p.Valid || 'Card') || !/^(Exile|Graveyard|Hand|Library|Battlefield|Command)?$/.test(p.ValidZone || '') || (p.Controller && p.Controller !== 'You') || (p.ReplaceGraveyard && p.ReplaceGraveyard !== 'Exile') || (!p.Defined && !p.Valid && !p.ValidTgts))) return 'play';
+      if (api === 'Play' && p.WithTotalCMC != null && (!/^\d+$/.test(p.WithTotalCMC) || p.ValidZone !== 'Exile' || p.ValidSA !== 'Spell'
+        || p.Optional !== 'True' || p.WithoutManaCost !== 'True' || p.Amount !== 'All' || p.SubAbility
+        || !prev || fgApi(prev) !== 'Dig' || prev.Defined !== 'You' || prev.ChangeNum !== 'All' || prev.DestinationZone !== 'Exile' || prev.RememberChanged !== 'True')) return 'param Play.WithTotalCMC';
       if (api === 'SetState' && p.Mode !== 'Transform' && p.Mode !== 'TurnFaceUp' && p.Mode !== 'TurnFaceDown') return 'état ' + p.Mode;
       if (api === 'AddPhase' && !((p.ExtraPhase === 'Beginning' && !p.FollowedBy && !p.AfterPhase) || p.ExtraPhase === 'Combat' && (p.AfterPhase === 'EndCombat' || (p.AfterPhase === 'Main2' && p.FollowedBy === 'Main2') || (p.FollowedBy === 'Main2' && !p.AfterPhase) || (p.ConditionPhases && /^(Main1|Main2)(,(Main1|Main2))*$/.test(p.ConditionPhases))) && /^(Main2)?$/.test(p.FollowedBy || '') && fgAmountOk(sc, p.NumPhases))) return 'phase ' + p.ExtraPhase;
       if (api === 'ManifestDread' && p.Amount != null && p.Amount !== '1') return 'effroi ' + p.Amount;
@@ -8764,7 +8786,10 @@
               const got = top.filter((id) => fgValid(s, me, p.ChangeValid || 'Card', { card: s.cards[id] })); const keys = got.map((id) => s.cards[id].key);
               if (libBot) { const LB = s.players[q].zones.library; for (const id of got) { const j = LB.indexOf(id); if (j >= 0) { LB.splice(j, 1); LB.push(id); } } }
               else if (!libTop) for (const id of got) St().moveCard(s, q, id, p.DestinationZone === 'Battlefield' ? { zone: 'battlefield', pid: q } : p.DestinationZone === 'Exile' ? { zone: 'exile' } : { zone: 'hand' }, true);
-              if (p.RememberChanged) me.fgMem = (me.fgMem || []).concat(got);
+              if (p.RememberChanged) {
+                me.fgMem = (me.fgMem || []).concat(got);
+                if (p.DestinationZone === 'Exile') ctx.digExiled = got;
+              }
               { // journal : nommer le joueur et accorder le singulier (« exile la carte du dessus »)
                 const verb = p.DestinationZone === 'Exile' ? 'exile' : libTop || libBot ? 'regarde et remet' : 'révèle';
                 const quoi = `${top.length > 1 ? 'les ' + top.length + ' cartes' : 'la carte'} du dessus`;
@@ -9097,6 +9122,12 @@
         case 'Play': { // lancer / jouer une carte depuis une zone (gratuitement si WithoutManaCost)
           const zn = ZN[p.ValidZone || 'Exile'];
           const cands = p.Defined || p.ValidTgts ? cards() : [].concat(...s.order.map((q) => s.players[q].zones[zn] || [])).map((id) => s.cards[id]).filter((c) => c && fgValid(s, me, p.Valid, { card: c }));
+          const budget = p.WithTotalCMC == null ? null : +p.WithTotalCMC;
+          if (budget != null) {
+            for (let j = cands.length - 1; j >= 0; j--) {
+              if (!(ctx.digExiled || []).includes(cands[j].id) || mvOf(s, cands[j]) > budget) cands.splice(j, 1);
+            }
+          }
           // X du script (SVar:X) pour les filtres « ValidSA$ Spell.cmcLEX » (Sunbird's Invocation : X = valeur de mana du sort)
           const pX = fgAmount(s, it, sc, 'X', ctx); if (p.ValidSA && /(GE|LE|EQ|GT|LT)X/i.test(String(p.ValidSA))) s.curX = pX;
           if (p.ValidSA) { const rest = String(p.ValidSA).replace(/^Spell\.?/, ''); for (let j = cands.length - 1; j >= 0; j--) if (isType(s.db, cands[j], 'Land') || (rest && !fgValid(s, me, 'Card.' + rest, { card: cands[j], x: pX }))) cands.splice(j, 1); }
@@ -9104,6 +9135,12 @@
           const n = p.Amount === 'All' ? cands.length : p.Amount ? amt('Amount') : 1;
           // CopyCard$ True : on lance une copie — la carte physique reste en exil (jamais au cimetière)
           const o = { op: 'fgPlay', free: p.WithoutManaCost === 'True', exile: p.ReplaceGraveyard === 'Exile' || p.CopyCard === 'True', mem: !!p.RememberPlayed, forgetRem: p.ForgetRemembered === 'True', srcId: me.id, n, copy: p.CopyCard === 'True' };
+          if (budget != null) {
+            addMulti(s, ctrl, `${St().cardName(s, me)} : choisis les sorts à lancer gratuitement (valeur de mana totale : ${budget} maximum).`,
+              cands.map((c) => ({ v: c.id, key: c.key, label: `${St().cardName(s, c)} (${mvOf(s, c)})`, sel: false })),
+              Object.assign(o, { budget, zone: zn }), me.key);
+            return;
+          }
           if (cands.length === 1 && n >= 1) {
             // Optional$ True : « you may cast … without paying its mana cost » (Sunbird's Invocation). La question est
             // posée ici et la suite de la chaîne repart à la réponse (acceptée ou refusée) : le reste des cartes révélées
@@ -18094,7 +18131,19 @@
           return true;
         }
         if (ch && ch.kind === 'pick') { if (ch.pid !== pid) return true; if (answerPick(s, ch, a.value)) s.choices = s.choices.filter((x) => x !== ch); resumeRest(s, ch); return true; }
-        if (ch && ch.kind === 'multi') { if (ch.pid !== pid) return true; s.choices = s.choices.filter((x) => x !== ch); answerMulti(s, ch, Array.isArray(a.values) ? a.values : []); if (ch.op && ch.op.resume) resumeRest(s, ch); return true; }
+        if (ch && ch.kind === 'multi') {
+          if (ch.pid !== pid) return true;
+          let values = Array.isArray(a.values) ? a.values : [];
+          if (ch.op && ch.op.op === 'fgPlay' && ch.op.budget != null) {
+            values = [...new Set(values)].filter((id) => ch.items.some((x) => x.v === id) && s.cards[id] && zoneOf(s, id) === ch.op.zone);
+            const total = values.reduce((n, id) => n + mvOf(s, s.cards[id]), 0);
+            if (total > ch.op.budget) { warn(s, pid, `Valeur de mana totale : ${total} (maximum : ${ch.op.budget}).`); return true; }
+          }
+          s.choices = s.choices.filter((x) => x !== ch);
+          answerMulti(s, ch, values);
+          if (ch.op && ch.op.resume) resumeRest(s, ch);
+          return true;
+        }
         choose(s, pid, a.cid, a.id); resumeRest(s, ch); return true;
       }
       case 'tapMana': {
@@ -19019,6 +19068,7 @@
       }
       return out;
     },
+    etbExileUnpaid,
     cantDraw: (s, pid) => { const d = s.players[pid].drawT; return !!fgStat(s, 'CantDraw', { pid, drawn: d && s.turn && d.n === s.turn.n ? d.k : 0 }); }, handAlts, gyRepl, gyReplSub, madnessInfo, madnessAsk, _combatDamage: combatDamage, coverage, _fg: { fgScript, fgWhy, fgParams, fgTOk, fgChainOk, FG_MODES, FG_PARAMS, fgKnown, forgeStatics, fgRepl, FG_API, clean, parseStatics, parseKw, parseRuleMods, fgNorm, parseTriggers, parseActs, fgAmountOk, fire, extraTrigFor, enter, enterRoom, resolveAttackDelayed, oaCtrl, manaUnits, grantedMana, addCtr, fire, fgWhy, fgScript, fgEntry, kwOf, goadsOf }, _apply: applyEffects, _answerPick: answerPick, _info: info, _onEnter: onEnter, STEPS, STEP_FR, KW_FR, info, pt, faceDownPT, kwOf, isCreature, canAttack, canBlockAny, canBlockAtt, blockCap,    action, after, begin, enter, onMove, onDraw, castCheck, castModeChoices, modeSpec, modeCost, optCosts, cantExile, altPlays,    tgtCands, manaUnits, grantedMana,
     coverage, // bilan d'automatisation d'une carte (utilisé par le rapport d'import)
     _fgWhy: (db, key) => { const i = info(db, { key }); const sc = fgScript(db[key], i.name); return sc ? { trig: sc.trig.map((p) => ({ ex: p.Execute, why: p.Execute ? fgWhy(sc, p.Execute) : null })), svar: Object.keys(sc.svar || {}) } : 'pas de script'; },
