@@ -6018,6 +6018,7 @@
     if (/^Number\$\d+$/.test(base)) return true; // SVar constant (« SVar:X:Number$0 » — Worldknit)
     if (base === 'Count$CastTotalManaSpent' || base === 'Count$TotalDamageDoneByThisTurn') return true;
     if (base === 'Count$LifeYouGainedThisTurn' || base === 'Count$LifeYouLostThisTurn') return true; // Ocelot Pride, Archfiend of Ifnir
+    if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') return true; // Essence Channeler (statique conditionnelle)
     if (base === 'Count$LifeOppsLostThisTurn') return true; // Rakdos, Lord of Riots
     if (/^Sacrificed\$(CardPower|CardToughness)$/.test(base)) return true; // Rite of Consumption
     { const m = base.match(/^Sacrificed\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Nasty End : « if the sacrificed creature was legendary »
@@ -6157,6 +6158,7 @@
     else if (base === 'Count$CastTotalManaSpent') { const cc0 = it && it.cardId ? s.cards[it.cardId] : (it && it.srcId ? s.cards[it.srcId] : null); n = (cc0 && cc0.castSpent) || 0; } // mana total dépensé pour lancer le sort
     else if (base === 'Count$LifeYouGainedThisTurn') n = pst(s, you).gained || 0; // PV gagnés ce tour (Ocelot Pride)
     else if (base === 'Count$LifeYouLostThisTurn') n = pst(s, you).lost || 0;
+    else if (base === 'PlayerCountPropertyYou$LifeLostThisTurn') n = pst(s, you).lost || 0; // Essence Channeler
     else if (base === 'Count$LifeOppsLostThisTurn') n = living(s).reduce((a, q) => a + (q === you ? 0 : (pst(s, q).lost || 0)), 0); // Rakdos, Lord of Riots
     else if (base === 'Count$AttackersDeclared') n = atkDeclared(s, you); // Minas Tirith : nombre de créatures avec lesquelles tu as attaqué ce tour-ci
     // « copy it for each time you've cast your commander from the command zone this game » (Thunderclap Drake, Fury Storm) :

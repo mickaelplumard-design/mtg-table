@@ -21375,5 +21375,52 @@ t('Grafted Wargear : équiper {0} ailleurs sacrifie l’ancienne créature, sans
     ? true : 'ancienne créature : ' + H.zone(s, b1) + ', équipement : ' + H.zone(s, war) + ', nouvelle : ' + H.zone(s, b2);
 });
 
+// Lot 505. Essence Channeler : statique conditionnelle « As long as you've lost life this turn, this creature
+// has flying and vigilance » (CheckSVar PlayerCountPropertyYou$LifeLostThisTurn) + déclencheur de vie et
+// transfert de ses marqueurs à sa mort (PutCounter EachFromSource / TriggeredCardLKICopy sur une cible).
+const esscCard = {
+  name: 'Essence Channeler', type: 'Creature — Bat Cleric', power: '2', toughness: '2', cost: '{1}{W}', cmc: 2,
+  text: "As long as you've lost life this turn, this creature has flying and vigilance.\nWhenever you gain life, put a +1/+1 counter on this creature.\nWhen this creature dies, put its counters on target creature you control.",
+  forge: "Name:Essence Channeler\nManaCost:1 W\nTypes:Creature Bat Cleric\nS:Mode$ Continuous | AffectedDefined$ Self | AddKeyword$ Flying & Vigilance | CheckSVar$ X | Description$ As long as you've lost life this turn, CARDNAME has flying and vigilance.\nT:Mode$ LifeGained | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigPutCounter1 | TriggerDescription$ Whenever you gain life, put a +1/+1 counter on CARDNAME.\nSVar:TrigPutCounter1:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigPutCounter2 | TriggerDescription$ When CARDNAME dies, put its counters on target creature you control.\nSVar:TrigPutCounter2:DB$ PutCounter | ValidTgts$ Creature.YouCtrl | TgtPrompt$ Select target creature you control | CounterType$ EachFromSource | EachFromSource$ TriggeredCardLKICopy\nSVar:X:PlayerCountPropertyYou$LifeLostThisTurn",
+};
+
+t('Essence Channeler : flying et vigilance seulement après avoir perdu des PV ce tour-ci', () => {
+  const db2 = Object.assign({}, db, { essc: esscCard });
+  const s = H.game(db2);
+  const ec = s.cards[H.add(s, 'A', 'essc', 'battlefield')];
+  const kw0 = MT.Rules.kwOf(s, ec);
+  if (kw0.flying || kw0.vigilance) return 'avant toute perte de PV, aucun des deux mots-clés';
+  const src = s.cards[H.add(s, 'B', k('Hill Giant'), 'battlefield')];
+  MT.Rules.dealDamage(s, src, 'B', { pid: 'A' }, 1, false);
+  const kw1 = MT.Rules.kwOf(s, ec);
+  if (!kw1.flying || !kw1.vigilance) return 'après avoir perdu 1 PV, flying et vigilance attendus (kw=' + JSON.stringify(kw1) + ')';
+  H.nextTurn(s);
+  const kw2 = MT.Rules.kwOf(s, ec);
+  if (kw2.flying || kw2.vigilance) return 'au tour suivant, la condition « ce tour-ci » ne tient plus';
+  const cov = MT.Rules.coverage(db2, 'essc');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
+t('Essence Channeler : le gain de vie pose un marqueur, la mort le transmet à la cible', () => {
+  const db2 = Object.assign({}, db, { essc: esscCard });
+  const s = H.game(db2);
+  const ecId = H.add(s, 'A', 'essc', 'battlefield');
+  const bearer = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  for (let i = 0; i < 2; i++) { MT.Rules._apply(s, { kind: 'spell', ctrl: 'A' }, 'You gain 1 life.', null); H.resolve(s); }
+  const n0 = ((s.cards[ecId].counters || {})['+1/+1'] || 0);
+  if (n0 !== 2) return 'deux gains de vie : deux marqueurs +1/+1 attendus (vu ' + n0 + ')';
+  const src = s.cards[H.add(s, 'B', k('Hill Giant'), 'battlefield')];
+  MT.Rules.dealDamage(s, src, 'B', s.cards[ecId], 5, false);
+  MT.Rules.sba(s);
+  if (H.zone(s, ecId) !== 'graveyard') return 'la créature doit mourir (zone=' + H.zone(s, ecId) + ')';
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'le déclencheur de mort n’est pas sur la pile';
+  if (it.nT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bearer }] });
+  H.resolve(s);
+  const nb = ((s.cards[bearer].counters || {})['+1/+1'] || 0);
+  return nb === 2 ? true : 'la cible doit recevoir les 2 marqueurs de la créature morte (vu ' + nb + ')';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
