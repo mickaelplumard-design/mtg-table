@@ -91,6 +91,14 @@ db.exec(`
     created_at INTEGER NOT NULL,
     seen_at    INTEGER NOT NULL
   );
+  -- Derniere couleur utilisee par chaque joueur : partagee entre tous les appareils
+  -- pour colorer son pseudo dans les statistiques, la bibliotheque et les salles.
+  CREATE TABLE IF NOT EXISTS player_colors (
+    name_key   TEXT PRIMARY KEY,
+    name       TEXT    NOT NULL,
+    color      TEXT    NOT NULL,
+    at         INTEGER NOT NULL
+  );
   -- Illustrations personnelles : chaque joueur a ses propres choix, rattaches a son
   -- pseudo (donc retrouves sur ses autres appareils). Personne d'autre ne peut les modifier.
   CREATE TABLE IF NOT EXISTS user_arts (
@@ -150,7 +158,32 @@ const putUser = db.prepare(`INSERT INTO users (uid, name, color, created_at, see
   ON CONFLICT(uid) DO UPDATE SET name = excluded.name, color = excluded.color, seen_at = excluded.seen_at`);
 const getUser = db.prepare('SELECT uid, name, color, seen_at FROM users WHERE uid = ?');
 const delUser = db.prepare('DELETE FROM users WHERE uid = ?');
-const COULEUR_OK = /^#[0-9a-f]{3,8}$/i;
+const putColor = db.prepare(`INSERT INTO player_colors (name_key, name, color, at) VALUES (?, ?, ?, ?)
+  ON CONFLICT(name_key) DO UPDATE SET name = excluded.name, color = excluded.color, at = excluded.at
+  WHERE excluded.at >= player_colors.at`);
+const listColors = db.prepare('SELECT name, color FROM player_colors ORDER BY at DESC LIMIT 500');
+const COULEUR_OK = /^#[0-9a-f]{6}$/i;
+const REMPLACEMENT_COULEUR = { '#FF8000': '#CE8B5C', '#FFD700': '#D6C36B', '#7F00FF': '#5DB36B' };
+// Meme normalisation que le client (pubKey/norm) : minuscules, sans accents, sans « (admin) ».
+const cleJoueur = (n) => String(n || '').trim().replace(/\s*\(admin\)\s*$/i, '').trim()
+  .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function noterCouleur(n, color, at) {
+  const nom = String(n || '').replace(/\s*\(admin\)\s*$/i, '').trim().replace(/\s+/g, ' ').slice(0, 30);
+  const key = cleJoueur(nom);
+  let c = String(color || '').trim();
+  if (key.length < 2 || !COULEUR_OK.test(c)) return;
+  c = REMPLACEMENT_COULEUR[c.toUpperCase()] || c;
+  try { putColor.run(key, nom, c, Number(at) || Date.now()); } catch (e) { /* ignore */ }
+}
+// Amorce la table avec les couleurs deja connues (profils et parties sauvegardees).
+try {
+  for (const u of db.prepare("SELECT name, color, seen_at FROM users WHERE color IS NOT NULL AND color <> ''").all()) noterCouleur(u.name, u.color, u.seen_at);
+  for (const r of db.prepare("SELECT pl, updated_at FROM saves WHERE pl IS NOT NULL AND pl <> ''").all()) {
+    let pl = null;
+    try { pl = JSON.parse(r.pl); } catch (e) { pl = null; }
+    if (Array.isArray(pl)) for (const x of pl) if (x) noterCouleur(x.n, x.col, r.updated_at);
+  }
+} catch (e) { /* base ancienne : on reprendra a la prochaine sauvegarde */ }
 
 function biscuit(req, nom) {
   const brut = String(req.headers.cookie || '');
@@ -208,7 +241,12 @@ function lirePartie(b, now) {
   for (const [n, d] of Object.entries(b.d && typeof b.d === 'object' ? b.d : {})) {
     if (players.includes(n)) decks[n] = champ(d, 60) || 'deck non enregistré';
   }
-  return { ok: { key, code: champ(b.code, 12) || null, t: Math.round(t), players, winner, decks } };
+  const couleurs = {};
+  for (const [n0, c0] of Object.entries(b.c && typeof b.c === 'object' && !Array.isArray(b.c) ? b.c : {})) {
+    const n = champ(n0, 30), c = String(c0 || '').trim();
+    if (players.includes(n) && COULEUR_OK.test(c)) couleurs[n] = c;
+  }
+  return { ok: { key, code: champ(b.code, 12) || null, t: Math.round(t), players, winner, decks, couleurs } };
 }
 
 // Même forme que le client : hist[{t,p,w,d}] et pstats{nom:{g,w,l,d,vs{adv:{w,l,d}}}}
@@ -377,6 +415,7 @@ const traiter = async (req, res) => {
     if (lu.err) return envoyer(res, 400, { ok: false, err: lu.err });
     const p = lu.ok;
     const r = insGame.run(p.key, p.code, p.t, JSON.stringify(p.players), p.winner, JSON.stringify(p.decks), now);
+    for (const n of Object.keys(p.couleurs)) noterCouleur(n, p.couleurs[n], p.t);
     return envoyer(res, 200, { ok: true, dup: r.changes === 0 });
   }
 
@@ -384,7 +423,9 @@ const traiter = async (req, res) => {
     const jours = Math.min(3650, Math.max(1, Number(url.searchParams.get('days')) || 7));
     const depuis = Date.now() - jours * 864e5;
     const { hist, pstats } = agreger(selRange.all(depuis));
-    return envoyer(res, 200, { ok: true, depuis, jours, parties: hist.length, hist, pstats });
+    const colors = {};
+    for (const r of listColors.all()) colors[cleJoueur(r.name)] = { n: r.name, c: r.color };
+    return envoyer(res, 200, { ok: true, depuis, jours, parties: hist.length, hist, pstats, colors });
   }
 
   // ---- Cookie de connexion : pseudo et couleur retenus, meme apres un nettoyage du navigateur ----
@@ -411,6 +452,7 @@ const traiter = async (req, res) => {
       const uid = /^[0-9a-f-]{36}$/.test(actuel) ? actuel : crypto.randomUUID();
       const now = Date.now();
       putUser.run(uid, name, color || null, now, now);
+      if (color) noterCouleur(name, color, now);
       // Cookie de deux ans : le site reconnait le joueur meme si le localStorage a ete vide
       res.setHeader('Set-Cookie', `mtg_uid=${uid}; Path=/; Max-Age=63072000; SameSite=Lax; Secure; HttpOnly`);
       return envoyer(res, 200, { ok: true, name, color: color || null });
@@ -457,6 +499,7 @@ const traiter = async (req, res) => {
     // Commandants (nom, illustration, couleurs) : la liste des salles peut ainsi afficher les
     // pastilles sans rapatrier l'etat complet, qui contient les mains.
     const pl = commandants(st);
+    for (const x of pl) noterCouleur(x.n, x.col, Date.now());
     putSave.run(code, JSON.stringify(st), host, JSON.stringify(players), String(st.phase || ''), turn,
       pl.length ? JSON.stringify(pl) : null, Date.now(), actuel || null);
     diffuserSaves();

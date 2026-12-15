@@ -2,7 +2,7 @@
 // Sans /api — GitHub Pages, fichier local, hors ligne — tout retombe en silence sur le localStorage.
 (function () {
   const MT = (window.MT = window.MT || {});
-  let cache = null;          // { hist, pstats } venus du serveur
+  let cache = null;          // { hist, pstats, colors } venus du serveur
   let etat = 'inconnu';      // 'inconnu' | 'ok' | 'absent'
   const cle = (h) => JSON.stringify([h.t, h.p, h.w, h.d]);
 
@@ -24,7 +24,7 @@
 
   async function load() {
     const j = await appeler('/stats?days=1100');
-    if (j) cache = { hist: j.hist || [], pstats: j.pstats || {} };
+    if (j) cache = { hist: j.hist || [], pstats: j.pstats || {}, colors: j.colors || {} };
     return cache;
   }
 
@@ -41,6 +41,7 @@
     push, load, fusion,
     hist: () => (cache && cache.hist) || [],
     pstats: () => (cache && cache.pstats) || null,
+    colors: () => (cache && cache.colors) || null,
     etat: () => etat,
   };
 })();

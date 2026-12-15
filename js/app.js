@@ -531,7 +531,7 @@
     const nm = (($('#nameInput') || {}).value || LS.get('mt.name', '') || '').trim();
     // Ordre voulu : la couleur que je viens de choisir > celle mémorisée pour ce pseudo > la dernière utilisée
     const cur = pendingColor || colorMemo(nm) || LS.get('mt.accent', '') || '';
-    box.innerHTML = HOME_ROW.map((c) => `<button type="button" class="sw${c === cur ? ' on' : ''}" data-hcol="${c}" title="Choisir cette couleur" style="--c:${c}"></button>`).join('');
+    box.innerHTML = HOME_ROW.map((c) => `<button type="button" class="sw${c === cur ? ' on' : ''}" data-hcol="${c}" title="Choisir cette couleur · ${c}" aria-label="Choisir la couleur ${c}" style="--c:${c}"></button>`).join('');
     const he = $('#home');
     if (he) { if (cur) he.style.setProperty('--accent', cur); else he.style.removeProperty('--accent'); }
     // La couleur du joueur colore toute la page (la bibliothèque est hors de #home, elle restait verte)
@@ -846,9 +846,29 @@
       const at = Math.max(Number(fermeesDisque[c]) || 0, Number(supprimeesSrv[c]) || 0);
       return !!at && !((Number(g && g.t) || 0) > at); // une sauvegarde plus récente (même code relancé) reste visible
     };
-    const plTxt = (names, host, cols) => names.map((n) => {
+    // Apprend la dernière couleur vue pour chaque joueur (salles annoncées et parties enregistrées) :
+    // elle reste ainsi appliquée au pseudo dans les statistiques et la bibliothèque, même après la partie.
+    let couleursApprises = false;
+    const apprendre = (n, c) => {
+      if (!n || !c || !/^#[0-9a-f]{6}$/i.test(String(c))) return;
+      c = PALETTE_REMAP[String(c).toUpperCase()] || String(c);
+      if (pubKey(n) === pubKey(LS.get('mt.name', '') || '')) return;
+      if (String(colorMemo(n) || '').toLowerCase() === String(c).toLowerCase()) return;
+      rememberColor(String(n), String(c)); couleursApprises = true;
+    };
+    for (const r of rooms) for (const x of (Array.isArray(r.pl) ? r.pl : [])) apprendre(x && x.n, x && x.col);
+    for (const g of saves) {
+      for (const x of (Array.isArray(g.pl) ? g.pl : [])) apprendre(x && x.n, x && x.col);
+      const st = g.state;
+      if (st && st.players) for (const q of (st.order || [])) { const p = st.players[q]; if (p) apprendre(p.name, p.color); }
+    }
+    if (couleursApprises) {
+      try { renderDeckList(); } catch (e) { /* écran pas prêt */ }
+      try { statsTab(); } catch (e) { /* écran pas prêt */ }
+    }
+    const plTxt = (names, cols) => names.map((n) => {
       const c = nameColor(n) || (cols && cols[n]) || ''; // ma couleur actuelle prime sur celle annoncée par une ancienne salle
-      return `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(n)}</span>` + (n === host ? ' <span class="muted">(hôte)</span>' : '');
+      return `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(n)}</span>`;
     }).join(', ') || '-';
     // Pastille ronde de la couleur d'identité du commandant (deux couleurs = moitié/moitié)
     const CMD_COL = { W: '#f2ecd0', U: '#4f8fe6', B: '#3a3a44', R: '#e0563f', G: '#3fa66a', C: '#c9c9c9' };
@@ -921,7 +941,7 @@
           if (!art && i === 0 && !key && imgs[0]) art = artResolue('', imgs[0]);
           dots += cmdDot(cs[i] || '', art, key);
         }
-        return dots + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>` + (x.n === r.host ? ' <span class="muted">(hôte)</span>' : '');
+        return dots + `<span${c ? ` style="color:${esc(c)};font-weight:600"` : ''}>${esc(x.n)}</span>`;
       }).join('<span class="vs">vs</span>');
     };
     // 1) Mes parties sauvegardées (je suis l'hôte) : je peux les rouvrir ou les supprimer
@@ -974,7 +994,7 @@
         return { n: p.name, c: infos.map((x) => x.c).join('|'), i: (infos[0] && infos[0].i) || '',
           k: keys[0] || '', ks: keys, is: infos.map((x) => x.i), col: p.color || '' };
       }).filter((x) => x.n);
-      const who = paused && plSave.length ? plTxtGame({ pl: plSave, host, players: names, code: g.code }) : plTxt(names, host, cols);
+      const who = paused && plSave.length ? plTxtGame({ pl: plSave, host, players: names, code: g.code }) : plTxt(names, cols);
       return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="muted">${where}</span>
         <span class="muted">· ${who}</span></span>
         <button class="small primary" data-rresume="${esc(g.code)}"${cannotPlay ? ' data-rspec="1"' : ''} title="${cannotPlay ? 'Regarder la partie sans jouer' : (paused ? 'Reprendre cette partie' : 'Rejoindre cette partie')}">${cannotPlay ? 'Spectateur' : (paused ? 'Reprendre' : 'Rejoindre')}</button>
@@ -1009,7 +1029,7 @@
       const isAdmin = /\(admin\)/i.test(String(LS.get('mt.name', '')));
       const back = (last && last.code === r.code) || hostedByMe;
       return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
-        <span class="muted">· ${inGame ? plTxtGame(plSalle(r)) : plTxt(r.players || [], r.host, colsOf(r))}</span></span>
+        <span class="muted">· ${inGame ? plTxtGame(plSalle(r)) : plTxt(r.players || [], colsOf(r))}</span></span>
         ${inGame
           // Une partie en cours ne s'ouvre qu'à ses joueurs (ou à son hôte) : on ne rejoint pas la table
           // de quelqu'un d'autre par erreur, on la regarde (👁).
@@ -1256,7 +1276,8 @@
     try {
       const hist = LS.get('mt.hist', []);
       const decksUsed = {}; for (const q of V.order) { const pl = V.players[q]; if (pl && pl.name && pl.deck) decksUsed[pl.name] = pl.deck.name; }
-      const entree = { t: Date.now(), p: V.order.filter((q) => V.players[q].deck).map((q) => V.players[q].name), w: V.winner ? ((V.players[V.winner] || {}).name || null) : null, d: decksUsed };
+      const couleurs = {}; for (const q of V.order) { const pl = V.players[q]; if (pl && pl.name && pl.color) couleurs[pl.name] = pl.color; }
+      const entree = { t: Date.now(), p: V.order.filter((q) => V.players[q].deck).map((q) => V.players[q].name), w: V.winner ? ((V.players[V.winner] || {}).name || null) : null, d: decksUsed, c: couleurs };
       hist.push(entree);
       LS.set('mt.hist', hist.slice(-4000));
       // Meme entree sur le serveur (cle = celle qui empeche deja de compter deux fois la meme partie)
@@ -1398,9 +1419,30 @@
           <b class="pct">${pct}%</b></li>`).join('')
       : `<li class="muted">Aucune partie sur cette période : joue une partie, elle apparaîtra ici.</li>`;
   }
+  // Couleurs des joueurs retenues par le serveur (dernière couleur utilisée de chacun) :
+  // on les applique au pseudo partout (statistiques, bibliothèque, salles).
+  function applyServerColors() {
+    const src = (MT.StatsSrv && MT.StatsSrv.colors) ? MT.StatsSrv.colors() : null;
+    if (!src || typeof src !== 'object') return false;
+    const myKey = pubKey(LS.get('mt.name', '') || '');
+    let changed = false;
+    for (const k of Object.keys(src)) {
+      const it = src[k] || {};
+      const n = String(it.n || it.name || k || '').trim();
+      let c = String(it.c || it.color || '').trim();
+      if (!n || !/^#[0-9a-f]{6}$/i.test(c)) continue;
+      c = PALETTE_REMAP[c.toUpperCase()] || c;
+      if (myKey && pubKey(n) === myKey) continue; // ma couleur locale (accent) fait foi
+      if (String(colorMemo(n) || '').toLowerCase() === c.toLowerCase()) continue;
+      rememberColor(n, c); changed = true;
+    }
+    if (changed) { try { renderDeckList(); } catch (e) { /* écran pas prêt */ } }
+    return changed;
+  }
   function statsTab() {
     const box = $('#statsBox'); if (!box) return;
     for (const b of box.querySelectorAll('[data-sttab]')) b.classList.toggle('on', b.dataset.sttab === statsWin);
+    try { applyServerColors(); } catch (e) { /* avant init */ }
     renderStats();
   }
   // Les statistiques partagées peuvent avoir changé (partie terminée sur un autre appareil, retour au
@@ -1670,7 +1712,7 @@
       // Siège en cours : sa cellule prend sa couleur (et pas celle du salon) — c'est celle qu'on révise
       const on = local && pid === viewSeat;
       return `<li class="${p.online ? '' : 'off'} ${pid === PID ? 'me' : ''}${local ? ' local' : ''}${on ? ' on' : ''}"${local ? ` data-seat="${esc(pid)}" style="--seat:${esc(p.color || '')}"` : ''}>
-        <span class="grow"><b${pid === PID ? '' : ` style="color:${esc(p.color || 'inherit')}"`}>${esc(p.name)}</b>${pid === V.order[0] ? ' <span class="muted">(hôte)</span>' : ''}</span>
+        <span class="grow"><b${pid === PID ? '' : ` style="color:${esc(p.color || 'inherit')}"`}>${esc(p.name)}</b></span>
 
         ${p.deck ? (() => {
           const lib = p.deck.id ? MT.Lib.get(p.deck.id) : null;
