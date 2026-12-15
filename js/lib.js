@@ -5,7 +5,7 @@
   const DBN = 'mtgtable', STORE = 'kv', KEY = 'decks';
   let decks = [];          // {id, v, name, author, authorUid, cards, db, text, count} ou {id, v, deleted:true}
   const listeners = [];
-  let idb = null, saveT = null;
+  let idb = null, saveT = null, syncP = null;
 
   function uid() {
     let u = localStorage.getItem('mt.uid');
@@ -88,13 +88,26 @@
     for (const d of decks) { if (d.author && bare(d.author) !== d.author) { d.author = bare(d.author); mig = true; } }
     if (mig) save();
     notify();
-    // Bibliothèque du serveur : ce que les autres machines ont publié, puis on pousse la nôtre
+    // Bibliothèque du serveur : ce que les autres machines ont publié, puis on pousse la nôtre.
+    // Le serveur fait foi (trusted) : un vieux deck abrégé local est remplacé par sa version complète
+    // même si le pseudo de l'auteur a changé, et un abrégé qui n'existe plus côté serveur est retiré
+    // (sinon un clic dessus relance indéfiniment Scryfall, « Chargement du deck… » sans fin).
     if (MT.Srv) {
-      MT.Srv.tirerDecks().then((liste) => {
-        if (Array.isArray(liste) && liste.length) merge(liste);
+      syncP = Promise.resolve(MT.Srv.tirerDecks()).then((liste) => {
+        if (Array.isArray(liste)) {
+          if (liste.length) merge(liste, true);
+          const ids = new Set(liste.map((x) => x && x.id));
+          let drop = false;
+          for (let i = decks.length - 1; i >= 0; i--) {
+            const d = decks[i];
+            if (d && d.stub && !d.deleted && !ids.has(d.id)) { decks.splice(i, 1); drop = true; }
+          }
+          if (drop) { save(); notify(); }
+        }
         MT.Srv.pousserDecks(decks);
-      }).catch(() => { /* hors ligne */ });
-    }
+        return Array.isArray(liste);
+      }).catch(() => false);
+    } else syncP = Promise.resolve(false);
     return decks;
   }
 
@@ -172,6 +185,8 @@
     return decks[i];
   }
   const raw = () => decks;
+  // Promesse de la première lecture de la bibliothèque du serveur (résolue true si elle a abouti).
+  const whenSynced = () => syncP || Promise.resolve(false);
 
-  MT.Lib = { load, all, get, add, update, remove, index, missingFor, merge, onChange, uid, fill, raw, owns, canEdit, norm, myName };
+  MT.Lib = { load, all, get, add, update, remove, index, missingFor, merge, onChange, uid, fill, raw, owns, canEdit, norm, myName, whenSynced };
 })();

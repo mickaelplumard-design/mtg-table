@@ -2225,10 +2225,19 @@
   // Deck de la communauté en version abrégée : on charge toutes ses cartes avant de s'en servir
   async function fullDeck(d) {
     if (!d || !d.stub) return d;
-    const st = $('#importStatus'); st.className = 'status warn';
+    const st = $('#importStatus'); if (st) { st.className = 'status warn'; st.textContent = ''; }
     toast(`Chargement du deck « ${d.name} »…`);
-    try { const f = await MT.Community.full(d, (m) => { st.textContent = m; }); st.textContent = ''; return f; }
-    catch (e) { st.className = 'status err'; st.textContent = 'Impossible de charger ce deck : ' + e.message; return null; }
+    try {
+      const f = await MT.Community.full(d, (m) => { if (st) st.textContent = m; });
+      if (st) st.textContent = '';
+      if (!f) throw new Error('deck introuvable');
+      return f;
+    } catch (e) {
+      const msg = 'Impossible de charger ce deck : ' + ((e && e.message) || 'erreur réseau');
+      if (st) { st.className = 'status err'; st.textContent = msg; }
+      toast(`Deck « ${d.name} » non chargé — réessaie.`);
+      return null;
+    }
   }
   const frTried = new Set(), tyTried = new Set();
   let sentDeckV = null;

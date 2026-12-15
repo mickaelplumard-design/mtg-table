@@ -6,16 +6,38 @@
   const MT = (window.MT = window.MT || {});
   let loaded = false;
 
-  // La bibliothèque est déjà synchronisée par MT.Lib : rien à attendre, rien à publier.
-  const sync = () => { loaded = true; return Promise.resolve(true); };
+  // La bibliothèque est déjà synchronisée par MT.Lib : on attend seulement la lecture initiale
+  // du serveur (pour ne pas compléter un vieux stub déjà remplacé côté serveur).
+  const sync = () => {
+    const p = MT.Lib.whenSynced ? MT.Lib.whenSynced() : Promise.resolve(true);
+    return Promise.resolve(p).then(() => { loaded = true; return true; }, () => { loaded = true; return true; });
+  };
   const watch = () => { /* MT.Lib pousse chaque changement au serveur : aucun abonnement à poser */ };
   // Un deck peut encore arriver en version abrégée (publié ainsi par une ancienne version du site) :
   // on le complète à la demande, puis MT.Lib.fill() le repousse complet au serveur.
-  async function full(d) {
-    if (!d || !d.stub) return d;
-    const entries = (d.cards || []).map((c) => ({ n: c.n, name: (d.names || {})[c.key] || '', cmd: !!c.cmd })).filter((e) => e.name);
-    const res = await MT.Deck.resolve(entries, arguments[1]);
-    return MT.Lib.fill(d.id, { cards: res.cards, db: Object.assign({}, res.db), stub: false });
+  const pending = new Map();
+  function full(d, progress) {
+    if (!d || !d.stub) return Promise.resolve(d);
+    const cur0 = MT.Lib.get(d.id);
+    if (cur0 && !cur0.stub) return Promise.resolve(cur0);
+    if (pending.has(d.id)) return pending.get(d.id);
+    const p = (async () => {
+      // Laisser une chance à la synchro serveur : elle remplace les vieux abrégés par le deck complet.
+      try {
+        const ws = MT.Lib.whenSynced ? MT.Lib.whenSynced() : null;
+        if (ws) await Promise.race([ws, new Promise((r) => setTimeout(r, 4000))]);
+      } catch (e) { /* rien */ }
+      const cur = MT.Lib.get(d.id);
+      if (cur && !cur.stub) return cur;
+      const entries = (d.cards || []).map((c) => ({ n: c.n, name: (d.names || {})[c.key] || '', cmd: !!c.cmd })).filter((e) => e.name);
+      if (!entries.length) throw new Error('deck abrégé sans nom de carte');
+      const res = await MT.Deck.resolve(entries, progress);
+      if (!res || !Array.isArray(res.cards) || !res.cards.length) throw new Error('aucune carte reconnue');
+      return MT.Lib.fill(d.id, { cards: res.cards, db: Object.assign({}, res.db), stub: false });
+    })();
+    pending.set(d.id, p);
+    p.then(() => pending.delete(d.id), () => pending.delete(d.id));
+    return p;
   }
   const isMine = (d) => !!d && MT.Lib.owns(d, MT.Lib.myName());
 

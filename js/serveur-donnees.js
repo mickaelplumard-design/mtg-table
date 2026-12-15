@@ -15,8 +15,10 @@
 
   async function appeler(chemin, opts) {
     if (absent) return null;
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 30000);
     try {
-      const r = await fetch('/api' + chemin, Object.assign({ cache: 'no-store' }, opts || {}));
+      const r = await fetch('/api' + chemin, Object.assign({ cache: 'no-store' }, opts || {}, { signal: ctrl.signal }));
       // Un 404 ne veut pas dire « API absente » : /api/saves/CODE répond 404 quand la sauvegarde
       // a été oubliée. Seule une panne réseau ou une 5xx coupe l'appel serveur pour la session.
       if (r.status === 404) return null;
@@ -24,6 +26,7 @@
       if (!r.ok) return null;
       return await r.json();
     } catch (e) { return null; }        // hors ligne : on garde son stockage local
+    finally { clearTimeout(tid); }
   }
 
   // Envoi de l'état de la partie, au plus toutes les 5 s : l'hôte sauvegarde à chaque action,

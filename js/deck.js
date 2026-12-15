@@ -4,6 +4,15 @@
   const API = 'https://api.scryfall.com';
   const CACHE_KEY = 'mt.cards.v1';
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Toute requête réseau a une limite : un fetch bloqué sur un téléphone ne doit pas laisser
+  // « Chargement du deck… » sans fin. Sur abandon, on retire la requête et on lève une erreur.
+  async function fetchT(url, opts, ms) {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), ms || 12000);
+    try { return await fetch(url, Object.assign({}, opts || {}, { signal: ctrl.signal })); }
+    catch (e) { if (e && e.name === 'AbortError') throw new Error('délai réseau dépassé'); throw e; }
+    finally { clearTimeout(tid); }
+  }
 
   // Scryfall demande ~10 requêtes/s maximum.
   let nextSlot = 0;
@@ -15,8 +24,10 @@
     if (wait) await sleep(wait);
     let r;
     // Coupure réseau passagère (fréquent sur téléphone) : une seconde tentative avant d'abandonner
-    try { r = await fetch(url, opts); } catch (e) { if (retried) throw e; await sleep(1000); return sf(url, opts, true); }
+    try { r = await fetchT(url, opts, 9000); } catch (e) { if (retried) throw e; await sleep(1000); return sf(url, opts, true); }
     if (r.status === 429) { if (retried) throw new Error('Scryfall saturé, réessaie plus tard'); await sleep(1500); return sf(url, opts, true); }
+    // 404 = réponse normale de Scryfall (carte introuvable, « object: error ») ; les autres erreurs sont retentées
+    if (!r.ok && r.status !== 404) { if (retried) throw new Error('Scryfall : erreur ' + r.status); await sleep(800); return sf(url, opts, true); }
     return r.json();
   }
 
@@ -126,11 +137,11 @@
     return ouvrirBase().then(async (db) => {
       if (!db) return false;
       let info;
-      try { const r = await fetch('/api/base/info', { cache: 'no-store' }); if (!r.ok) return false; info = await r.json(); } catch (e) { return false; }
+      try { const r = await fetchT('/api/base/info', { cache: 'no-store' }, 8000); if (!r.ok) return false; info = await r.json(); } catch (e) { return false; }
       if (!info || !info.build) return false;
       const local = Number((() => { try { return localStorage.getItem(B_BUILD); } catch (e) { return 0; } })()) || 0;
       if (local === info.build) return true;
-      const r = await fetch('/api/base' + (local && local < info.build ? '?depuis=' + local : ''), { cache: 'no-store' });
+      const r = await fetchT('/api/base' + (local && local < info.build ? '?depuis=' + local : ''), { cache: 'no-store' }, 60000);
       if (!r.ok) return false;
       const j = await r.json();
       if (!j || !Array.isArray(j.cartes)) return false;
@@ -411,9 +422,11 @@
       if (cd && (cd.nameFr || (cd.noFr && Date.now() - cd.noFr < 30 * 864e5))) byName.set(k, cache.names[k]);
       else if (!todo.find((t) => norm(t.name) === k)) todo.push(e);
     }
-    // 0) base locale des cartes : ce qu'elle connaît déjà ne repasse pas par Scryfall
+    // 0) base locale des cartes : ce qu'elle connaît déjà ne repasse pas par Scryfall.
+    // On ne l'attend pas plus de 4 s au clic : si le téléchargement de la base est lent, Scryfall
+    // prend le relais tout de suite et la base finit de se remplir en arrière-plan.
     if (!bPret) bPret = synchroniserBase(progress);
-    try { await bPret; } catch (e) { /* sans base : on retombe sur Scryfall */ }
+    try { await Promise.race([bPret, sleep(4000)]); } catch (e) { /* sans base : on retombe sur Scryfall */ }
     for (let i = todo.length - 1; i >= 0; i--) {
       const k = norm(todo[i].name);
       const d = await carteBase(todo[i].name);
@@ -523,7 +536,7 @@
   // Fichiers dont le nom ne suit pas la règle (fautes de frappe, noms à points, cartes « meld »…), tirés de Forge 2.0.13 : js/forge-names.json
   let forgeEx = null;
   async function fetchForge(d) {
-    if (!forgeEx) forgeEx = fetch('js/forge-names.json').then((r) => r.json()).catch(() => ({}));
+    if (!forgeEx) forgeEx = fetchT('js/forge-names.json', null, 8000).then((r) => r.json()).catch(() => ({}));
     const nom = String(d.name).split(' // ')[0];
     // Garde-fou : le script doit bien être celui de cette carte (ligne « Name: » exacte)
     const garde = { test: (t) => String(t).split(String.fromCharCode(10)).some((l) => l.trim() === 'Name:' + nom) };
@@ -536,7 +549,7 @@
     const ex = (await forgeEx)[String(d.name).split(' // ')[0]];
     const paths = (ex ? [ex] : []).concat(forgeFiles(d).map((s) => s[0] + '/' + s), forgeFiles(d).map((s) => 'upcoming/' + s));
     for (const s of paths) {
-      let r; try { r = await fetch(FORGE + s + '.txt'); } catch (e) { return null; } // réseau : on retentera
+      let r; try { r = await fetchT(FORGE + s + '.txt', null, 9000); } catch (e) { return null; } // réseau : on retentera
       if (r.status === 404) continue;
       if (!r.ok) return null;
       const t = await r.text();
