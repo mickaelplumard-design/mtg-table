@@ -17944,5 +17944,70 @@ t('Sundial of the Infinite : fin du tour immédiate (pile exilée, défausse, bl
   return true;
 });
 
+// Kitesail Larcenist : capacité déclenchée Forge Animate (Abilities$, Duration AsLongAsInPlay,
+// Objectifs « une cible par joueur ») — les permanents choisis deviennent des trésors sans capacités,
+// la capacité de mana accordée se sacrifie, et tout est rendu quand Kitesail quitte le champ de bataille.
+const KITE_DB = { key: 'kiteX', name: 'Kitesail Larcenist', type: 'Creature — Human Pirate', cost: '{2}{U}', cmc: 3, power: '2', toughness: '2',
+  text: 'Flying, ward {1}\nWhen this creature enters, for each player, choose up to one other target artifact or creature that player controls. For as long as this creature remains on the battlefield, the chosen permanents become Treasure artifacts with "{T}, Sacrifice this artifact: Add one mana of any color" and lose all other abilities.',
+  forge: 'Name:Kitesail Larcenist\nK:Flying\nK:Ward:1\nT:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Any | Destination$ Battlefield | TriggerZones$ Battlefield | Execute$ TrigAnimate | TriggerDescription$ When CARDNAME enters, for each player, choose up to one other target artifact or creature that player controls. For as long as CARDNAME remains on the battlefield, the chosen permanents become Treasure artifacts with "{T}, Sacrifice this artifact: Add one mana of any color" and lose all other abilities.\nSVar:TrigAnimate:DB$ Animate | RemoveAllAbilities$ True | Types$ Artifact,Treasure | Duration$ AsLongAsInPlay | Abilities$ TreasureSac | RemoveCardTypes$ True | ValidTgts$ Artifact.Other,Creature.Other | TgtPrompt$ Select up to one other target artifact or creature that player controls | TargetMin$ 0 | TargetMax$ OneEach | TargetsForEachPlayer$ True\nSVar:OneEach:PlayerCountPlayers$Amount\nSVar:TreasureSac:AB$ Mana | Cost$ T Sac<1/CARDNAME/this artifact> | Produced$ Any | SpellDescription$ Add one mana of any color.' };
+
+t('Kitesail Larcenist : cibles par joueur deviennent trésors (mana sacrifié), rendues à sa mort', () => {
+  const db2 = Object.assign({}, db, { kiteX: KITE_DB });
+  const s = H.game(db2);
+  const elf = H.add(s, 'A', k('Llanowar Elves'), 'battlefield');
+  const sol = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const kit = H.add(s, 'A', 'kiteX', 'hand');
+  H.act(s, 'A', { type: 'cast', id: kit, free: true });
+  let it = null;
+  for (let i = 0; i < 12; i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    it = s.stack.find((x) => x.trig && (x.key === 'kiteX' || x.srcId === kit));
+    if (it) break;
+    H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if (!it) return 'déclencheur d’arrivée absent';
+  if (it.nT !== 2) return 'nT = ' + it.nT + ' (2 joueurs attendus)';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid, []);
+  if (cands.length !== 3) return 'candidats = ' + cands.length + ' (3 attendus)';
+  if (MT.Rules.tgtCands(s, 'A', it.sid, [{ id: elf }]).some((x) => x.id === bear)) return 'second permanent du même joueur encore proposé';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: elf }, { id: sol }] });
+  H.resolve(s);
+  const ie = MT.Rules.info(db2, s.cards[elf]), is = MT.Rules.info(db2, s.cards[sol]);
+  if (!/\bArtifact\b/.test(ie.type) || !/\bTreasure\b/.test(ie.type) || /\bCreature\b/.test(ie.type)) return 'type elf = ' + ie.type;
+  if (/\bCreature\b/.test(is.type) || /\bArtifact\b/.test(is.type) === false) return 'type sol = ' + is.type;
+  if (ie.acts.length !== 1 || !/one mana of any color/i.test(ie.acts[0].effect) || !ie.acts[0].sacSelf) return 'capacité accordée absente : ' + JSON.stringify(ie.acts);
+  if (/\bCreature\b/.test(MT.Rules.info(db2, s.cards[bear]).type) === false) return 'Grizzly Bears non ciblé modifié';
+  H.act(s, 'A', { type: 'activate', id: elf, idx: 0 });
+  H.resolve(s);
+  if (H.zone(s, elf) !== 'graveyard') return 'elf pas sacrifié à l’activation : ' + H.zone(s, elf);
+  if (!s.players.A.pool || s.players.A.pool.W !== 1) return 'mana non produit : ' + JSON.stringify(s.players.A.pool);
+  MT.Rules.dealDamage(s, s.cards[kit], 'A', s.cards[kit], 5, false);
+  MT.Rules.sba(s); MT.Rules.sba(s);
+  if (MT.Rules.info(db2, s.cards[sol]).type !== 'Artifact') return 'Sol Ring ne retrouve pas son type : ' + MT.Rules.info(db2, s.cards[sol]).type;
+  if (!MT.Rules.info(db2, s.cards[sol]).acts.some((a) => /add .*\{C\}/i.test(a.effect))) return 'Sol Ring ne retrouve pas sa capacité';
+  return true;
+});
+
+t('Kitesail Larcenist : deux cibles contrôlées par le même joueur refusées', () => {
+  const db2 = Object.assign({}, db, { kiteX: KITE_DB });
+  const s = H.game(db2);
+  const b1 = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const kit = H.add(s, 'A', 'kiteX', 'hand');
+  H.act(s, 'A', { type: 'cast', id: kit, free: true });
+  let it = null;
+  for (let i = 0; i < 12 && !it; i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    it = s.stack.find((x) => x.trig && (x.key === 'kiteX' || x.srcId === kit));
+    if (!it) H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if (!it) return 'déclencheur d’arrivée absent';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: b1 }, { id: b2 }] });
+  if (!it.needT || (it.targets || []).length) return 'deux cibles du même joueur acceptées';
+  if (!s.lastWarn || !/Une seule cible par joueur/.test(String(s.lastWarn.msg || ''))) return 'avertissement absent : ' + JSON.stringify(s.lastWarn);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

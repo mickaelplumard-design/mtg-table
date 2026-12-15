@@ -321,6 +321,30 @@
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/ (him|her)( |$)/g, ' it$2').trim();
   // Paramètres d'un nœud Forge. Seuls les noms numérotés réellement lus sont reconnus (« DestinationZone2 »,
   // « LibraryPosition2 ») : un `ValidCards2` ignoré vaut mieux qu'un paramètre inconnu qui fait refuser la carte.
+  // Capacité activée accordée par `Animate | Abilities$ <SVar>` : seul le nœud AB$ Mana avec un coût
+  // 「{T}」 ou 「{T}, Sacrifice」 est compris (Kitesail Larcenist : trésor « {T}, Sacrifice this artifact :
+  // Add one mana of any color »). Renvoie les capacités (parseActs) ou null si la forme est inconnue.
+  function fgAnimActs(sc, spec) {
+    const out = [];
+    for (const nm of String(spec || '').split(' & ')) {
+      const a = fgParams(sc.svar[nm.trim()] || '');
+      const prod = String(a.Produced || '');
+      if (a.AB !== 'Mana' || !(/^Any$/.test(prod) || /^[WUBRGC]( [WUBRGC])*$/.test(prod))) return null;
+      const cost = String(a.Cost || '').trim().match(/Sac<\d+\/[^>]+>|\S+/g) || []; const cm = cost.map((w) => {
+        if (w === 'T') return '{T}';
+        if (/^\d+$/.test(w)) return '{' + w + '}';
+        if (/^[WUBRGC]$/.test(w)) return '{' + w + '}';
+        if (/^Sac<1\/CARDNAME(?:\/[^>]*)?>$/i.test(w)) return 'Sacrifice CARDNAME';
+        return null;
+      });
+      if (!cost.length || cm.some((x) => x == null)) return null;
+      const eff = /^Any$/.test(prod) ? 'Add one mana of any color.' : 'Add ' + prod.split(' ').map((x) => '{' + x + '}').join('');
+      const acts = parseActs(cm.join(', ') + ': ' + (a.SpellDescription || eff));
+      if (!acts.length) return null;
+      out.push(...acts);
+    }
+    return out;
+  }
   function fgParams(line) { const p = {}; for (const part of line.split('|')) { const m = part.match(/^\s*((?:DestinationZone|LibraryPosition)2|[A-Za-z]+)\$\s?(.*?)\s*$/); if (m) p[m[1]] = m[2]; } return p; }
   // Un filtre « Creature.Other+YouCtrl,Artifact.YouCtrl » / « You » / « Player.Opponent » est-il compris ?
   // « +inRealZoneBattlefield » (carte réelle, pas un jeton-copie) : sans effet ici, on l'ignore
@@ -1713,6 +1737,7 @@
       }
     }
     for (const c of bfCards(s)) {
+      if (c.anim && c.anim.bySource && zoneOf(s, c.anim.bySource) !== 'battlefield') c.anim = null; // Duration$ AsLongAsInPlay : rendu au départ de la source (Kitesail Larcenist)
       if (c.proBy && zoneOf(s, c.proBy) !== 'battlefield') { const o = c.proBy; c.proBy = null; if (s.cards[o] && s.cards[o].chosenColor) { c.permKw = Object.assign({}, c.permKw); delete c.permKw['pro:' + s.cards[o].chosenColor]; } }
       if (c.moonBy && zoneOf(s, c.moonBy) !== 'battlefield') { c.anim = null; if (c.tyMod) delete c.tyMod.noAb; c.moonBy = null; }
       if (c.vehBy && zoneOf(s, c.vehBy) !== 'battlefield') { c.anim = null; c.vehBy = null; c.grantTxt = (c.grantTxt || []).filter((z) => !/^Crew \d+$/i.test(z)); }
@@ -2096,7 +2121,7 @@
       const add = String(c.anim.types || '').split(',').map((x) => x.trim()).filter(Boolean);
       const CT = /^(Creature|Artifact|Enchantment|Land|Planeswalker)$/; const cards = add.filter((x) => CT.test(x)), subs = add.filter((x) => !CT.test(x));
       let [sup, sub] = String(f.type || '').split(/\s+—\s+/);
-      if (c.anim.replace) sup = sup.replace(/\b(Creature|Artifact|Enchantment|Land|Planeswalker)\b/g, '').trim();
+      if (c.anim.replace) { sup = sup.replace(/\b(Creature|Artifact|Enchantment|Land|Planeswalker)\b/g, '').trim(); sub = ''; } // RemoveCardTypes$ : types et sous-types remplacés (Kitesail : « Treasure artifact »)
       for (const x of cards) if (!new RegExp('\\b' + x + '\\b').test(sup)) sup = (sup + ' ' + x).trim();
       if (c.anim.rmCre) sub = ''; // RemoveCreatureTypes$ : les sous-types d'origine sont retirés (Oko : « becomes a green Elk creature »)
       sub = [sub, ...subs].filter(Boolean).join(' ');
@@ -2175,6 +2200,7 @@
     r.statics = r.statics.concat(fst.statics); r.rmods = r.rmods.concat(fst.rmods); r.fgCov = fst.lines;
     if (c.gActs && c.gActs.length) r.acts = (r.acts || []).concat(c.gActs); // capacités recopiées (Marvin)
     if (c.tyMod && c.tyMod.acts && c.tyMod.acts.length) r.acts = (r.acts || []).concat(c.tyMod.acts); // capacité de mana accordée par une statique (Ultima)
+    if (c.anim && c.anim.acts && c.anim.acts.length) r.acts = (r.acts || []).concat(c.anim.acts); // capacités accordées par Animate Abilities$ (Kitesail Larcenist)
     cache[kt] = r; return r;
   }
   const num = (v) => { const n = parseInt(v, 10); return isNaN(n) ? 0 : n; };
@@ -3708,8 +3734,8 @@
     const txt = it.tText || it.text; const src = s.cards[it.cardId || it.srcId]; const out = [];
     // Cible décrite par le script Forge : on filtre avec SON ValidTgts (précis et indépendant de la
     // langue du texte — une base en français faisait échouer targetLegal et la fenêtre restait vide).
-    let vtg = null, ttype = '', tvt = null, tzn = '', api0 = '', twp = null, sameT = false;
-    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; tzn = nd0 && nd0.TgtZone ? String(nd0.TgtZone) : ''; api0 = nd0 && nd0.AB ? String(nd0.AB) : ''; twp = twdPid(s, nd0, it); sameT = !!(nd0 && nd0.TargetsWithSameCreatureType === 'True');
+    let vtg = null, ttype = '', tvt = null, tzn = '', api0 = '', twp = null, sameT = false, perP = false;
+    try { const fe0 = fgEntry(s, it); const nd0 = fe0 && fgNode(fe0.sc, fe0.ref); vtg = nd0 && nd0.ValidTgts ? nd0.ValidTgts : null; ttype = nd0 && nd0.TargetType ? String(nd0.TargetType) : ''; tvt = nd0 && nd0.TargetValidTargeting ? String(nd0.TargetValidTargeting) : null; tzn = nd0 && nd0.TgtZone ? String(nd0.TgtZone) : ''; api0 = nd0 && nd0.AB ? String(nd0.AB) : ''; twp = twdPid(s, nd0, it); sameT = !!(nd0 && nd0.TargetsWithSameCreatureType === 'True'); perP = !!(nd0 && nd0.TargetMax === 'OneEach' && nd0.TargetsForEachPlayer === 'True');
       // Chaque nœud de la chaîne peut décrire SA cible : « target artifact you control becomes a copy of another
       // target artifact or creature you control » (Saheeli) — la 2ᵉ passe filtrée sur le ValidTgts du 1ᵉʳ nœud
       // excluait les créatures qui ne sont pas des artefacts. On suit les SubAbility pour trouver le nœud de la cible n° nPicked.
@@ -3736,6 +3762,8 @@
     const ok = (x) => {
       // « …that player controls » (TargetsWithDefinedController du script) : seules les cartes du joueur visé
       if (twp) { if (x.pid) return false; const tc0 = x.id && s.cards[x.id]; if (tc0 && tc0.ctrl !== twp) return false; }
+      // TargetMax$ OneEach + TargetsForEachPlayer$ True : une cible par joueur (Kitesail Larcenist) — on retire les permanents des joueurs déjà servis
+      if (perP && chosen.length) { if (x.pid || !x.id || !s.cards[x.id]) return false; const usedP = new Set(chosen.map((t) => t && t.id && s.cards[t.id] && s.cards[t.id].ctrl).filter(Boolean)); if (usedP.has(s.cards[x.id].ctrl)) return false; }
       if (vtg && !(moveFromFirst && nPicked > 0)) { // 2e cible de « déplace un marqueur » : « un second permanent ciblé », sans restriction de contrôle
         if (x.sid) { // cible sur la pile (« exile any number of target spells ») : on valide la CARTE du sort, pas l'objet de pile
           const so = (s.stack || []).find((o) => o.sid === x.sid);
@@ -5457,7 +5485,7 @@
       'OptionalFoundMove', 'OptionalNoDestination', 'RememberFound'], // « you may put that card … if you don't, put it into your hand » (Songbirds' Blessing)
     Attach: ['Object', 'Choices', 'ChoiceTitle'], Branch: ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], GainControl: ['NewController', 'Untap', 'AddKWs', 'LoseControl', 'AllValid', 'RememberControlled'],
     SacrificeAll: ['ValidCards', 'RememberSacrificed', 'Controller'], WinsGame: [],
-    Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
+    Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
     CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
@@ -5687,7 +5715,12 @@
   }
   function fgAmount(s, it, sc, v, ctx) {
     if (v == null) return 1;
-    if (v === 'OneEach') return living(s).filter((q) => q !== it.ctrl).length; // « for each opponent, up to one target … that player controls »
+    if (v === 'OneEach') { // Forge : TargetMax$ OneEach = une cible par joueur (le SVar OneEach dit lesquels)
+      const sv = String((sc && sc.svar && sc.svar.OneEach) || '');
+      if (/^PlayerCountPlayers\$Amount/.test(sv)) return living(s).length;
+      if (/^PlayerCountOpponents\$Amount/.test(sv)) return Math.max(0, living(s).length - 1);
+      return living(s).filter((q) => q !== (it && it.ctrl)).length; // « for each opponent, up to one target … that player controls »
+    }
     // Expression directe avec opérateur (« Remembered$Amount/Plus.1 ») : lue comme le corps d'un SVar.
     if (typeof v === 'string' && v.includes('$') && !(sc.svar && sc.svar[v] != null)) { const sc2 = Object.assign({}, sc, { svar: Object.assign({}, sc.svar || {}, { fgDirect: v }) }); return fgAmount(s, it, sc2, 'fgDirect', ctx); }
     const m = String(v).match(/^([+-]?)(\d+|[A-Za-z]\w*)$/); if (!m) return 1; // valeur Forge non numérique (filtre, coût) : on ne casse pas
@@ -6304,7 +6337,8 @@
       if (api === 'Attach' && p.Object && !/^(Self|ParentTarget|TriggeredCard|TriggeredCardLKICopy|Remembered|Targeted|TargetedCard)$/.test(p.Object)) return 'attach ' + p.Object;
       if (api === 'Branch') { if (!fgAmountOk(sc, p.BranchConditionSVar) || (p.BranchConditionSVarCompare && !/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.BranchConditionSVarCompare))) return 'branch'; const cm = String(p.BranchConditionSVarCompare || '').match(/^(?:GE|LE|EQ|GT|LT|NE)([A-Za-z]\w*)$/); if (cm && !fgAmountOk(sc, cm[1])) return 'branch ' + cm[1]; for (const x of [p.TrueSubAbility, p.FalseSubAbility]) if (x) { const w = fgWhy(sc, x); if (w) return 'branche: ' + w; } }
       if (api === 'GainControl' && ((p.NewController && p.NewController !== 'You' && !/^(ParentTarget|TriggeredPlayer|TargetedPlayer|ChosenPlayer|Player\.Chosen|TriggeredAttackingPlayer|TriggeredAttackerController|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft)$/.test(p.NewController)) || (p.AddKWs && !String(p.AddKWs).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Annihilator:\d+$/i.test(k.trim()))))) return 'contrôle';
-      if (/^Animate/.test(api) && ((p.Duration && p.Duration !== 'Permanent') || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Enchant:/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
+      if (/^Animate/.test(api) && ((p.Duration && !/^(Permanent|AsLongAsInPlay)$/.test(p.Duration)) || (p.Keywords && !String(p.Keywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || /^Enchant:/i.test(k.trim()))) || !fgAmountOk(sc, p.Power) || !fgAmountOk(sc, p.Toughness))) return 'animate';
+      if (api === 'Animate' && p.Abilities && !fgAnimActs(sc, p.Abilities)) return 'param Animate.Abilities';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
       if (api === 'RepeatEach') { if (!p.RepeatSubAbility || (!p.RepeatPlayers === !p.RepeatCards)) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player\.Opponent|Opponent|You|Player\.Other)(\.LostLifeThisTurn)?$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
       if (api === 'CopyPermanent' && (!fgAmountOk(sc, p.NumCopies) || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || (p.Choices && !fgKnown(String(p.Choices).split(',')[0].trim())))) return 'copie';
@@ -7651,8 +7685,11 @@
           };
           const list = api === 'AnimateAll' ? all(p.ValidCards) : animList();
           const pw = p.Power != null ? amt('Power') : null, tw = p.Toughness != null ? amt('Toughness') : null;
+          const asp = p.Duration === 'AsLongAsInPlay', gActs = p.Abilities ? fgAnimActs(sc, p.Abilities) : null;
           for (const c of list) {
-            c.anim = { types: String(p.Types || ''), p: pw, t: tw, eot: p.Duration !== 'Permanent', replace: p.RemoveCardTypes === 'True' };
+            c.anim = { types: String(p.Types || ''), p: pw, t: tw, eot: p.Duration !== 'Permanent' && !asp, replace: p.RemoveCardTypes === 'True' };
+            if (asp) c.anim.bySource = me.id; // « for as long as CARDNAME remains on the battlefield » : rendu à son départ
+            if (gActs && gActs.length) c.anim.acts = gActs; // capacités accordées (Abilities$ : trésor « {T}, Sacrifice … »)
             if (p.RemoveCreatureTypes === 'True') c.anim.rmCre = true; // « … becomes a green Elk creature » : les sous-types d'origine disparaissent (Oko)
             if (p.RemoveAllAbilities === 'True') c.anim.noAb = true; // 613.1f : perd toutes ses capacités (Oko)
             if (p.Colors && p.OverwriteColors === 'True') c.anim.cols = String(p.Colors).split(',').map((x) => FG_COLOR[x.trim()] || x.trim()).join(''); // couleur fixée (613.1d)
@@ -7693,7 +7730,7 @@
               if (p.Keywords) L(s, ctrl, `§1 gagne ${String(p.Keywords).split(' & ').join(', ').toLowerCase()} (§0).`, [me.key, c.key]);
               continue;
             }
-            L(s, ctrl, `§1 devient ${pw != null ? pw + '/' + tw + ' ' : ''}${String(p.Types || '').replace(/,/g, ' ')}${p.Duration === 'Permanent' ? '' : ' jusqu\'à la fin du tour'} (§0).`, [me.key, c.key]);
+            L(s, ctrl, `§1 devient ${pw != null ? pw + '/' + tw + ' ' : ''}${String(p.Types || '').replace(/,/g, ' ')}${p.Duration === 'Permanent' ? '' : asp ? ' tant que §0 reste sur le champ de bataille' : ' jusqu\'à la fin du tour'} (§0).`, [me.key, c.key]);
           }
           break;
         }
@@ -13140,10 +13177,11 @@
       // « draw a card, then discard a card. Then … target opponent loses the game », Mirrodin Besieged) —
       // en règle 603.3d les cibles se choisissent quand la capacité est mise sur la pile, donc on suit
       // SubAbility jusqu'au premier nœud qui en décrit.
-      const nT = countTargets(t.eff) || (!t.fg || !t.fg.Execute ? 0 : (() => { try {
+      let nT = countTargets(t.eff);
+      if (t.fg && t.fg.Execute) { try {
         const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0;
-        while (nd && g++ < 8) { if (nd.ValidTgts) return Math.max(1, +(nd.TargetMin || 1)); nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }
-        return 0; } catch (e) { return 0; } })());
+        while (nd && g++ < 8) { if (nd.ValidTgts) { const sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : Math.max(1, +(nd.TargetMin || 1)); if (sn > nT) nT = sn; break; } nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }
+      } catch (e) {} }
       // Déclencheur de mana Forge (Static$ True, « Whenever you tap … for mana, add … ») : résolu tout de suite, sans la pile
       if (t.fg && t.fg.Static === 'True' && !nT) {
         runEffects(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: t.eff, targets: [], ctxPid: ctx.pid || (ctx.card && ctx.card.ctrl) || null, ctxId: ctx.card ? ctx.card.id : null, ctxTgt: ctx.tgt || null, produced: ctx.produced, fgForce: true }, t.eff, c);
@@ -16742,9 +16780,9 @@
         // ValidTgts du nœud Forge qui décrit CHAQUE cible (Saheeli : la 2ᵉ est « un autre artefact ou créature »,
         // que targetLegal refuse parce que le texte parle d'abord d'un artefact). On l'ajoute en secours de
         // targetLegal quand le filtre du 2ᵉ nœud diffère de celui du 1ᵉʳ — jamais à sa place.
-        let fvt = [], ftw = [], sameT = false;
+        let fvt = [], ftw = [], sameT = false, perP = false;
         try { const fe0 = fgEntry(s, it); let nd = fe0 && fgNode(fe0.sc, fe0.ref), seen = 0, guard = 0;
-          while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : 1; for (let j = seen; j < seen + mx; j++) { fvt[j] = nd.ValidTgts; ftw[j] = twdPid(s, nd, it); } seen += mx; if (nd.TargetsWithSameCreatureType === 'True') sameT = true; }
+          while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax === 'OneEach' ? living(s).length : (nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : 1); for (let j = seen; j < seen + mx; j++) { fvt[j] = nd.ValidTgts; ftw[j] = twdPid(s, nd, it); } seen += mx; if (nd.TargetsWithSameCreatureType === 'True') sameT = true; if (nd.TargetMax === 'OneEach' && nd.TargetsForEachPlayer === 'True') perP = true; }
             nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; } } catch (e) { fvt = []; ftw = []; }
         const list = (a.targets || []).slice(0, 10).filter((x, ki) => {
           if (ftw[ki] && x.id && s.cards[x.id] && s.cards[x.id].ctrl !== ftw[ki]) { warn(s, pid, `§0 doit être contrôlé(e) par ${pn(s, ftw[ki])}.`, [s.cards[x.id].key]); return false; }
@@ -16765,6 +16803,8 @@
           return true;
         });
         if (!list.length && (a.targets || []).length) return true; // toutes refusées : on garde le choix des cibles ouvert
+        // « une cible par joueur » (TargetMax$ OneEach + TargetsForEachPlayer$ True) : deux permanents du même joueur refusés
+        if (perP) { const cs0 = list.filter((x) => x.id && s.cards[x.id]); if (cs0.some((x, i) => cs0.slice(0, i).some((y) => s.cards[y.id].ctrl === s.cards[x.id].ctrl))) { warn(s, pid, `Une seule cible par joueur pour §0.`, [it.key]); return true; } }
         // « deux créatures qui partagent un type de créature » (Secret Tunnel) : la paire est vérifiée à la validation
         if (sameT && list.length > 1) {
           const pa = list.slice(0, 2).map((x) => x.id && s.cards[x.id]).filter(Boolean);
