@@ -18,13 +18,22 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 949 cartes automatisées sur 34 482** (86,9 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 950 cartes automatisées sur 34 482** (86,9 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 547 cartes automatisées sur 11 368** soit **92,8 %**, et **98,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 814 cartes bloquées, 7 sans fiche.
+  **10 548 cartes automatisées sur 11 368** soit **92,8 %**, et **98,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 813 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Zurzoth, Chaos Rider** (4 decks) : « Whenever an opponent draws their first card each turn, if it's not their
+  turn, you create a 1/1 red Devil… » et « Whenever one or more Devils you control attack one or more players, you
+  and those players each draw a card, then discard a card at random. » Le déclencheur `Drawn` vérifie désormais
+  `ValidPlayer` (`Player.Opponent+!Active` : `!Active` ajouté à `fgKnown`/`fgValid`), et `Defined$
+  TriggeredAttackedTarget` résout les joueurs attaqués par les créatures retenues par `ValidAttackers` du
+  déclencheur (`ctxValidAtk` sur l'objet de pile), hors planeswalkers. Testé : jeton Diable créé sur la 1re carte
+  adverse hors de son tour (pas la 2e, pas pendant son tour), puis pioche et défausse aléatoire de chacun quand un
+  Diable attaque (un ours seul ne déclenche rien). Mesure : decks **10 547 → 10 548 / 11 368**, corpus
+  **29 949 → 29 950 / 34 482**, bloquées **814 → 813**, pondéré **98,5 %**, gain 1 carte / 0 perte.
 - **Hibernation Sliver** (4 decks) : « All Slivers have "Pay 2 life: Return CARDNAME to its owner's hand." » —
   la statique Forge `AddAbility` portait un coût `PayLife<2>` que `abCost` refusait, donc la capacité n'était
   jamais accordée. `PayLife<N>` devient « Pay N life » (lu par `parseActs` : coût en PV réellement payé par
