@@ -1972,13 +1972,14 @@
     if (myName) authorMap.set(norm(myName), myName);
     const authors = [...authorMap.values()].sort((a, b) => norm(a).localeCompare(norm(b)));
     const mineLabel = `Decks de ${myName || 'Moi'}`;
-    const selEl = $('#deckWho'); const prevWho = selEl.value || LS.get('mt.deckWho', 'all');
+    const selEl = $('#deckWhoSel'); const prevWho = selEl.value || LS.get('mt.deckWho', 'all');
     const opts = '<option value="all">Tous les decks</option><option disabled>────────────</option>' + authors.map((a) => {
       if (myName && norm(a) === norm(myName)) return `<option value="mine">${esc(mineLabel)}</option>`;
       return `<option value="a:${esc(norm(a))}">Decks de ${esc(a)}</option>`;
     }).join('');
     if (!myName) opts += `<option value="mine">${esc(mineLabel)}</option>`;
     if (selEl.dataset.opts !== opts) { selEl.innerHTML = opts; selEl.dataset.opts = opts; selEl.value = prevWho; if (selEl.value !== prevWho) selEl.value = 'all'; }
+    { const wb = $('#deckWho'); if (wb) { const o = selEl.options[selEl.selectedIndex] || selEl.options[0]; wb.textContent = o ? o.textContent : 'Tous les decks'; } }
     const who = selEl.value;
     // Deck pris par un joueur : on retient SON nom et SA couleur (la ligne prend cette couleur,
     // plus de texte « joué par … » dans la bibliothèque)
@@ -2005,10 +2006,11 @@
         if (!d) return;
         pickDeck(d);
         // Si le deck tiré n'est pas visible avec le filtre courant, revenir sur « Tous les decks » pour le voir sélectionné
-        const w = $('#deckWho').value;
+        const w = $('#deckWhoSel').value;
         const visible = w === 'all' || (w === 'mine' ? Lib.owns(d, myName) : norm(pubN(d.author)) === w.slice(2));
-        if (!visible) { $('#deckWho').value = 'all'; LS.set('mt.deckWho', 'all'); }
+        if (!visible) { $('#deckWhoSel').value = 'all'; LS.set('mt.deckWho', 'all'); }
         renderDeckList(); // la ligne passe en surbrillance : pas de pop-up
+        revealSelDeck(); // et la barre défile jusqu'à elle si besoin
       };
     }
     $('#deckList').innerHTML = list.length ? list.map((d) => {
@@ -2055,9 +2057,32 @@
     }
   }
   $('#deckSearch').oninput = () => renderDeckList();
-  // Après un changement de filtre on rend le focus à la page : sinon le <select> le gardait et les
-  // flèches ← → faisaient défiler les filtres (Mes decks → Tous les decks → Deck de Ali…).
-  $('#deckWho').onchange = (e) => { LS.set('mt.deckWho', $('#deckWho').value); renderDeckList(); const t = e.target; if (t && t.blur) t.blur(); };
+  // Filtre des auteurs : menu maison (même peau que les autres filtres du salon, surbrillance
+  // dans la couleur du joueur, séparateur fin). Le <select id="deckWhoSel" hidden> garde la valeur.
+  function setDeckWho(v) {
+    const sel = $('#deckWhoSel'); if (!sel) return;
+    sel.value = v; if (sel.value !== v) sel.value = 'all';
+    LS.set('mt.deckWho', sel.value);
+    const b = $('#deckWho'); if (b) { const o = sel.options[sel.selectedIndex] || sel.options[0]; b.textContent = o ? o.textContent : 'Tous les decks'; }
+    renderDeckList();
+    try { const b = $('#deckWho'); if (b) b.blur(); } catch (e) { /* ignore */ }
+  }
+  if ($('#deckWho')) $('#deckWho').onclick = () => {
+    const sel = $('#deckWhoSel'), b = $('#deckWho'); if (!sel || !b) return;
+    const r = b.getBoundingClientRect(), cur = sel.value, items = [{ label: 'Tous les decks', cls: cur === 'all' ? 'on' : '', fn: () => setDeckWho('all') }, { sep: true }];
+    for (const o of sel.options) {
+      if (o.disabled || o.value === 'all') continue;
+      items.push({ label: o.textContent, cls: cur === o.value ? 'on' : '', fn: () => setDeckWho(o.value) });
+    }
+    showMenu(r.left, r.bottom + 4, items);
+  };
+  // Après le dé : faire défiler la liste (sans bouger la page) pour montrer la ligne surlignée.
+  function revealSelDeck() {
+    const l = $('#deckList'), li = l && l.querySelector('li.sel'); if (!l || !li) return;
+    const lr = l.getBoundingClientRect(), r = li.getBoundingClientRect();
+    if (r.top < lr.top) l.scrollTop -= Math.ceil(lr.top - r.top) + 6;
+    else if (r.bottom > lr.bottom) l.scrollTop += Math.ceil(r.bottom - lr.bottom) + 6;
+  }
   // Deck de la communauté en version abrégée : on charge toutes ses cartes avant de s'en servir
   async function fullDeck(d) {
     if (!d || !d.stub) return d;
@@ -6117,6 +6142,7 @@
     menuItems = [];
     menu.innerHTML = items.map((it) => {
       if (it === '-') return '<div class="sep"></div>';
+      if (it && it.sep) return '<div class="sep thin"></div>';
       if (it.title) return `<div class="ttl">${esc(it.title)}</div>`;
       if (it.row) {
         const btns = it.row.map((r) => { menuItems.push(r.fn); return `<button class="small" data-mi="${menuItems.length - 1}">${manaTxt(r.label)}</button>`; }).join('');

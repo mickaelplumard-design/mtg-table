@@ -594,9 +594,11 @@ html.touch .room-head h2.blk-title { order: 9; flex: 1 0 100%; margin: 0; font-s
 /* Le badge de coût n'avait de style que dans la main : en pile il s'affichait en texte, sous le
    chip de taxe. Style propre aux piles + taxe déplacée en bas pour ne pas le recouvrir. */
 .pile .costbadge { position: absolute; top: 2px; right: 2px; left: auto; display: flex; gap: 1px; align-items: center;
-  background: rgba(0,0,0,.78); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 1px 4px;
+  background: none; border: 0; border-radius: 0; padding: 0;
   font-size: 10px; line-height: 1.2; z-index: 6; white-space: nowrap;
   max-width: calc(100% - 4px); flex-wrap: wrap; justify-content: flex-end; } /* un coût chargé reste DANS la carte */
+.pile .costbadge .pip.sym { filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.9)); }
+.pile .costbadge .altpv { text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 /* symboles de mana plus petits en pile : sur un téléphone le badge du commandant débordait de la carte */
 .pile .costbadge .pip { min-width: 14px; height: 14px; font-size: 9.5px; padding: 0 2px; }
 .pile .card .cmd-tax { top: auto; bottom: 2px; }
@@ -695,8 +697,10 @@ html.touch #handBar .tools.specview { grid-template-columns: auto; }
 html.touch #handBar { min-height: calc(var(--cw) * 1.396 + 10px); padding-bottom: 4px; }
 html.touch #gamebody .board { margin: var(--g, 6px); }
 #handBar .tools button:last-child { grid-column: span 2; }
-#handCards .costbadge { position: absolute; top: 2px; right: 2px; left: auto; display: flex; gap: 1px; background: rgba(0,0,0,.72);
-  border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 1px 5px; font-size: 12px; z-index: 4; }
+#handCards .costbadge { position: absolute; top: 2px; right: 2px; left: auto; display: flex; gap: 2px; align-items: center;
+  background: none; border: 0; border-radius: 0; padding: 0; font-size: 12px; z-index: 4; }
+#handCards .costbadge .pip.sym { filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.9)); }
+#handCards .costbadge .altpv { text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 #handCards { flex: 1; display: flex; align-items: flex-end; justify-content: safe center; min-width: 0; overflow-x: auto; overflow-y: visible; padding: 8px 10px 6px;
   border-radius: 6px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); background: var(--panelf); scrollbar-width: thin; scrollbar-color: #4a5568 transparent; }
 #handCards::-webkit-scrollbar { height: 10px; }
@@ -715,6 +719,7 @@ html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index:
 .ctx .it:hover { background: #2f3844; }
 .ctx .it.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
 .ctx .sep { height: 1px; background: #3c4552; margin: 4px 0; }
+.ctx .sep.thin { height: 1px; background: #3a434f; margin: 2px 6px; }
 .ctx .ttl { padding: 4px 10px; color: var(--muted); font-size: 12px; }
 .ctx .row { display: flex; gap: 4px; padding: 2px 6px; align-items: center; }
 .ctx .row span { flex: 1; }
@@ -2466,11 +2471,11 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 #gcBox .gc-head h3 { grid-column: 1; grid-row: 1; justify-self: start; margin: 0; font-size: 15px; min-width: 0; }
 #gcBox .gc-head .blk-title { padding: 0 8px; }
 #gcBox .gc-tabs { grid-column: 3; grid-row: 1; justify-self: end; display: flex; align-items: center; gap: 6px; flex: none; }
-#gcBox .gc-tabs button { height: 34px; min-height: 34px; padding: 0 7px; font-size: 12px; line-height: 1; border-radius: 6px;
-  border: 1px solid transparent; background: #ffffff08; color: var(--muted); }
-#gcBox .gc-tabs button:hover { background: #ffffff14; color: #e8ebef; }
-#gcBox .gc-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
+#gcBox .gc-tabs button { height: 34px; min-height: 34px; padding: 0 7px; font-size: 13px; font-weight: 700; line-height: 1; border-radius: 6px;
+  border: 1px solid #3a434f; background: transparent; color: var(--text); }
+#gcBox .gc-tabs button:hover { background: #ffffff10; color: #fff; }
+#gcBox .gc-tabs button.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, #3a434f); }
 #gcCards { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; }
 .gc-filters { grid-column: 2; grid-row: 1; justify-self: center; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex: none; }
 /* Même flèche vers le bas pour tous les filtres du salon (Coût, Types, Couleurs, Decks de …) */
@@ -2480,7 +2485,9 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 }
 #gcBox .gc-filters select { height: 34px; min-height: 34px; padding: 0 23px 0 6px; font-size: 13px; line-height: 32px;
   border: 1px solid #3a434f; border-radius: 6px; background-color: #171c22; color: #e8ebef; max-width: 100%; }
-#deckPanel #deckWho { padding-right: 25px; }
+#deckPanel #deckWho { padding: 0 25px 0 10px; text-align: left; background-color: #11151a; border: 1px solid #3a434f; border-radius: 6px;
+  color: var(--text); font-size: 13px; line-height: 32px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#deckPanel #deckWho:hover { background-color: #171c22; }
 #gcBox .gc-dd-btn { height: 34px; min-height: 34px; padding: 0 23px 0 5px; font-size: 13px; line-height: 1;
   border: 1px solid #3a434f; border-radius: 6px; background-color: #171c22; background-image: var(--chev);
   background-repeat: no-repeat; background-position: right 9px center; background-size: 9px 6px;
@@ -2550,11 +2557,11 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 }
 /* Écrans plus étroits (1000 px) : titre et onglets ne tiennent plus sans se toucher → retour au flux avec retour à la ligne */
 @media (max-width: 1150px) {
-  #gcBox .gc-head { display: flex; flex-wrap: wrap; gap: 6px; }
+  #gcBox .gc-head { display: flex; flex-wrap: wrap; gap: 4px; }
   #gcBox .gc-head h3 { flex: none; order: 1; }
-  #gcBox .gc-head .blk-title { padding: 0 6px; }
+  #gcBox .gc-head .blk-title { padding: 0 4px; }
   #gcBox .gc-tabs { order: 2; margin-left: auto; gap: 4px; }
-  #gcBox .gc-tabs button { padding: 0 6px; }
+  #gcBox .gc-tabs button { padding: 0 4px; }
   #gcBox .gc-filters { order: 3; flex: 0 0 100%; justify-content: center; }
 }
 @media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
