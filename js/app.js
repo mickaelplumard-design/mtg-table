@@ -1888,9 +1888,11 @@
     const cnt = $('#gcCount');
     if (cnt) cnt.textContent = list.length === all.length ? `${all.length} cartes` : `${list.length} / ${all.length} cartes`;
     ul.innerHTML = list.length ? list.map((c) => {
+      const saved = (artCloud(c.key) || LS.get('mt.arts', {})[c.key] || {}).img;
+      const img = saved || c.img;
       const meta = c.fast ? `<span class="gc-meta"><span class="gc-tag">⚡ Fast mana</span></span>` : '';
-      return `<li class="gc-r" data-zimg="${esc(c.img)}" title="${esc(c.n)}">
-        <span class="gc-art"><img src="${esc(c.img)}" alt="" loading="lazy" draggable="false"></span>
+      return `<li class="gc-r" data-zimg="${esc(img)}" data-defimg="${esc(c.img)}" data-key="${esc(c.key || '')}" title="${esc(c.n)}">
+        <span class="gc-art"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>
         <span class="gc-info"><b class="gc-name">${esc(c.nf || c.n)}</b>${meta}</span></li>`;
     }).join('') : '<li class="muted gc-empty">Aucune carte ne correspond.</li>';
   }
@@ -5484,7 +5486,7 @@
     if (deckZoom && !defImg[key]) defImg[key] = (zoomEl.dataset.defs || '').split('|')[0] || null;
     // « Illustration d'origine » = celle de la carte dans sa bibliothèque, pas celle qui se trouve à
     // l'écran : sinon la flèche « défaut » effaçait le choix du site pour tout le monde.
-    if (!defImg[key]) defImg[key] = (DB[key] || {}).img || baseDeckArt(key) || (!arts[key] && imgEl ? imgEl.src : null);
+    if (!defImg[key]) defImg[key] = zoomFor.dataset.defimg || (DB[key] || {}).img || baseDeckArt(key) || (!arts[key] && imgEl ? imgEl.src : null);
     // Jeton : on ne propose que les impressions du MÊME jeton (les flèches montraient des jetons « Giant », « Elf »…)
     const isTok = !!(c && (c.token || c.isToken)) || /^tok:/.test(key);
     let list = isTok ? await MT.Deck.tokenPrints(DB[key] || {}) : printsCache.get(key);
@@ -5510,6 +5512,9 @@
     if (imgEl && p.img) imgEl.src = p.img;
     if (zoomFor.dataset.zimg != null && p.img) zoomFor.dataset.zimg = p.img;
     if (zoomFor.dataset.img != null && p.img) zoomFor.dataset.img = p.img;
+    if (zoomFor.classList && zoomFor.classList.contains('gc-r') && p.img) {
+      const th = zoomFor.querySelector('.gc-art img'); if (th) th.src = p.img;
+    }
     pushArt(key, p.def ? '' : p.img, p.def ? '' : p.imgBack); // le choix vaut pour tout le site
     if (net) act({ type: 'setArt', key, img: p.def ? null : p.img, imgBack: p.def ? null : p.imgBack });
     toast(`Illustration ${i + 1} / ${all.length}${p.set ? ' · ' + p.set + ' ' + (p.year || '') : ''}`);
