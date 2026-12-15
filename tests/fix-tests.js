@@ -18009,5 +18009,52 @@ t('Kitesail Larcenist : deux cibles contrôlées par le même joueur refusées',
   return true;
 });
 
+// Volatile Stormdrake : échange de contrôle, puis 4 énergie, puis sacrifice de la créature échangée
+// sauf paiement d'une énergie par valeur de mana (payée / refusée).
+const VOL_DB = { key: 'volX', name: 'Volatile Stormdrake', type: 'Creature — Drake', cost: '{1}{U}', cmc: 2, power: '3', toughness: '3',
+  text: 'Flying, hexproof from activated and triggered abilities\nWhen this creature enters, exchange control of this creature and target creature an opponent controls. If you do, you get {E}{E}{E}{E}, then sacrifice that creature unless you pay an amount of {E} equal to its mana value.',
+  forge: 'Name:Volatile Stormdrake\nK:Flying\nK:Hexproof:Activated:activated abilities\nK:Hexproof:Triggered:triggered abilities\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExchange | TriggerDescription$ When CARDNAME enters, exchange control of CARDNAME and target creature an opponent controls. If you do, you get {E}{E}{E}{E}, then sacrifice that creature unless you pay an amount of {E} equal to its mana value.\nSVar:TrigExchange:DB$ ExchangeControl | Defined$ Self | ValidTgts$ Creature.OppCtrl | TgtPrompt$ Select target creature an opponent controls | RememberExchanged$ True | SubAbility$ Energy\nSVar:Energy:DB$ PutCounter | ConditionDefined$ Remembered | ConditionPresent$ Card | Defined$ You | CounterType$ ENERGY | CounterNum$ 4 | SubAbility$ Sacrifice\nSVar:Sacrifice:DB$ SacrificeAll | ConditionDefined$ Remembered | ConditionPresent$ Card | Defined$ Targeted | UnlessCost$ PayEnergy<N> | UnlessPayer$ You | SubAbility$ DBCleanup\nSVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True\nSVar:N:Targeted$CardManaCost' };
+
+const volCast = (s, db2, pays) => {
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const vol = H.add(s, 'A', 'volX', 'hand');
+  H.act(s, 'A', { type: 'cast', id: vol, free: true });
+  let it = null;
+  for (let i = 0; i < 12 && !it; i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    it = s.stack.find((x) => x.trig && (x.key === 'volX' || x.srcId === vol));
+    if (!it) H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if (!it) return { err: 'déclencheur d’arrivée absent' };
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bears }] });
+  const oldYes = H.yes; H.yes = pays; H.resolve(s); H.yes = oldYes; H.resolve(s);
+  return { bears, vol };
+};
+
+t('Volatile Stormdrake : échange de contrôle, 4 énergie, la créature échangée reste si on paie {E}{E}', () => {
+  const db2 = Object.assign({}, db, { volX: VOL_DB });
+  const s = H.game(db2);
+  const r = volCast(s, db2, true);
+  if (r.err) return r.err;
+  if (s.cards[r.vol].ctrl !== 'B') return 'Stormdrake pas passé au contrôleur adverse : ' + s.cards[r.vol].ctrl;
+  if (s.cards[r.bears].ctrl !== 'A') return 'Grizzly Bears pas passé sous le contrôle de A : ' + s.cards[r.bears].ctrl;
+  if (H.zone(s, r.bears) !== 'battlefield') return 'créature échangée sacrifiée alors que 2 énergie payée : ' + H.zone(s, r.bears);
+  const en = (s.players.A.pc || {}).energy || 0;
+  if (en !== 2) return 'énergie après paiement = ' + en + ' (2 attendue)';
+  return true;
+});
+
+t('Volatile Stormdrake : la créature échangée est sacrifiée si on ne paie pas l’énergie', () => {
+  const db2 = Object.assign({}, db, { volX: VOL_DB });
+  const s = H.game(db2);
+  const r = volCast(s, db2, false);
+  if (r.err) return r.err;
+  if (s.cards[r.vol].ctrl !== 'B') return 'Stormdrake pas passé au contrôleur adverse : ' + s.cards[r.vol].ctrl;
+  if (H.zone(s, r.bears) !== 'graveyard') return 'créature échangée non sacrifiée : ' + H.zone(s, r.bears);
+  const en = (s.players.A.pc || {}).energy || 0;
+  if (en !== 4) return 'énergie sans paiement = ' + en + ' (4 attendue)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

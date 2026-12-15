@@ -5503,7 +5503,7 @@
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard'],
     Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional'], RemoveFromCombat: [], Goad: [],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
-    PeekAndReveal: ['PeekAmount', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: [], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
+    PeekAndReveal: ['PeekAmount', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
     Empower: ['Type', 'Num'], TargetOnly: ['Origin', 'RememberTargets'], VillainousChoice: ['Choices'], Cloak: ['Choices', 'Amount', 'RememberCloaked', 'Defined', 'Tapped', 'Shuffle'], RearrangeTopOfLibrary: ['NumCards', 'MayShuffle'], NameCard: [], PermanentCreature: ['ManaRestriction'],
     EachDamage: ['DefinedDamagers', 'NumDmg', 'EachToItself', 'ValidCards'], ChooseDirection: [],
@@ -6275,7 +6275,7 @@
         const uc = String(p.UnlessCost);
         // « … unless they tap that permanent » (Charismatic Conqueror) : le coût est d'ENGAGER un permanent
         const tapU = /^tapXType<1\/([^/>]+)(?:\/[^>]*)?>$/.exec(uc);
-        const unlPayOk = /^PayLife<\d+>$/.test(uc) || /^Discard<\d+\/Card>$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || /^\d+$/.test(uc) || fgMana(uc) !== null || (/^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc)) || (!!tapU && fgKnown(tapU[1]));
+        const unlPayOk = /^PayLife<\d+>$/.test(uc) || /^Discard<\d+\/Card>$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || /^\d+$/.test(uc) || fgMana(uc) !== null || (/^[A-Z]\w*$/.test(uc) && fgAmountOk(sc, uc)) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))) || (!!tapU && fgKnown(tapU[1]));
         const unlOk = p.UnlessSwitched
           ? (/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc))) // « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse)
           : (!p.UnlessResolveSubs && unlPayOk);
@@ -6920,19 +6920,20 @@
             return;
           }
         }
-        const lc = /^PayLife<(\d+)>$/.exec(p.UnlessCost); const dc = /^Discard<(\d+)\/Card>$/.exec(p.UnlessCost); const n = lc ? +lc[1] : dc ? +dc[1] : /^\d+$/.test(p.UnlessCost) ? +p.UnlessCost : fgAmount(s, it, sc, p.UnlessCost, ctx);
-        const payer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid; const cost = lc || dc ? null : (fgMana(p.UnlessCost) || '{' + n + '}');
+        const lc = /^PayLife<(\d+)>$/.exec(p.UnlessCost); const dc = /^Discard<(\d+)\/Card>$/.exec(p.UnlessCost); const pe = /^PayEnergy<([^>]+)>$/.exec(p.UnlessCost);
+        const n = lc ? +lc[1] : dc ? +dc[1] : pe ? fgAmount(s, it, sc, pe[1], ctx) : /^\d+$/.test(p.UnlessCost) ? +p.UnlessCost : fgAmount(s, it, sc, p.UnlessCost, ctx);
+        const payer = (defd(p.UnlessPayer || 'TargetedController')[0] || {}).pid; const cost = lc || dc ? null : pe ? `${n} énergie` : (fgMana(p.UnlessCost) || '{' + n + '}');
         // « vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
         // le paiement ouvre l'effet au lieu de l'empêcher, et la sous-capacité se résout quand on ne paie pas.
         const sw = /^True$/i.test(p.UnlessSwitched || '');
-        const canPay = !!(payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : planPay(s, payer, cost, 0, 0).ok));
+        const canPay = !!(payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : pe ? ((s.players[payer].pc || {}).energy || 0) >= n : planPay(s, payer, cost, 0, 0).ok));
         if (canPay) {
           const desc = String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
           const swTxt = { CopyPermanent: 'créer un jeton copie', Token: 'créer un jeton', Draw: 'piocher une carte', PutCounter: 'poser un marqueur' }[api] || '';
           addAsk(s, payer, sw
             ? `${pn(s, payer)} : payer ${lc ? n + ' PV' : cost} pour ${swTxt || 'appliquer'} « ${desc} » ?`
             : `${dc ? 'Défausser ' + n + ' carte(s)' : 'Payer ' + (lc ? n + ' PV' : cost)} pour empêcher l’effet de ${St().cardName(s, me)} (« ${desc} ») ?`,
-            { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: lc ? n : 0, disc: dc ? n : 0, payer, nT: p.ValidTgts ? 1 : 0, switched: sw }, it.key);
+            { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: lc ? n : 0, disc: dc ? n : 0, energy: pe ? n : 0, payer, nT: p.ValidTgts ? 1 : 0, switched: sw }, it.key);
           return;
         }
         if (sw) { // pas de quoi payer : l'effet de ce nœud n'a pas lieu, la sous-capacité « WhenNotPaid » s'applique
@@ -7043,11 +7044,12 @@
           break;
         }
         case 'PutCounter': case 'PutCounterAll': {
-          if (/^Experience$/i.test(p.CounterType || '')) { // « you get an experience counter » (Kelsien) : marqueur de JOUEUR
+          if (/^(Experience|Energy)$/i.test(p.CounterType || '')) { // « you get an experience/energy counter » : marqueur de JOUEUR
             const who = p.Defined ? defd(p.Defined).map((o) => o.pid).filter((q) => q && s.players[q]) : [ctrl];
             const n2 = amt('CounterNum') || 1;
-            for (const q of who) { const pl = s.players[q]; pl.pc = pl.pc || {}; const got = fgPcN(s, q, 'EXPERIENCE', n2);
-              pl.pc.xp = (pl.pc.xp || 0) + got; pctr(s, q, got); L(s, q, `${pn(s, q)} reçoit ${got} marqueur(s) expérience (total ${pl.pc.xp}).`, [], 'sys'); }
+            for (const q of who) { const pl = s.players[q]; pl.pc = pl.pc || {};
+              if (/^Energy$/i.test(p.CounterType)) { const got = fgPcN(s, q, 'ENERGY', n2); pl.pc.energy = (pl.pc.energy || 0) + got; pctr(s, q, got); L(s, q, `${pn(s, q)} reçoit ${got} énergie (total ${pl.pc.energy}).`, [], 'sys'); }
+              else { const got = fgPcN(s, q, 'EXPERIENCE', n2); pl.pc.xp = (pl.pc.xp || 0) + got; pctr(s, q, got); L(s, q, `${pn(s, q)} reçoit ${got} marqueur(s) expérience (total ${pl.pc.xp}).`, [], 'sys'); } }
             break;
           }
           if (p.Monstrosity != null) { // Monstruosité N : une seule fois par permanent
@@ -7671,7 +7673,8 @@
           } for (const c of (p.AllValid ? all(p.AllValid) : cards('Self')).filter(onBf)) { if (p.LoseControl) { const lc = String(p.LoseControl).split(','); c.ctrlTmp = (c.ctrlTmp || []).concat({ by: nc, prev: c.ctrl, src: me.id, eot: lc.includes('EOT'), leaves: lc.includes('LeavesPlay'), lose: lc.includes('LoseControl'), next: lc.includes('UntilTheEndOfYourNextTurn'), n: s.turn ? s.turn.n : 0 }); } giveControl(s, c, nc); if (p.Untap === 'True') c.tapped = false; if (p.AddKWs) grantKw(c, String(p.AddKWs).split(' & ').join(', ').toLowerCase()); if (p.RememberControlled) me.fgMem = (me.fgMem || []).concat(c.id); L(s, nc, `${pn(s, nc)} prend le contrôle de §1 (§0).`, [me.key, c.key]); } break; }
         case 'SacrificeAll': { // Controller$ : le sacrifieur peut être un autre joueur que le contrôleur (Archfiend of Depravity)
           const sctl = p.Controller ? ((defd(p.Controller) || []).find((o) => o.pid && s.players[o.pid]) || {}).pid : null;
-          for (const c of all(p.ValidCards || 'Card').filter((x) => (!sctl || x.ctrl === sctl) && !fgStat(s, 'CantSacrifice', { card: x }))) { St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); L(s, c.ctrl, `${pn(s, c.ctrl)} sacrifie §0.`, [c.key]); fire(s, 'F:Sacrificed', { pid: c.ctrl, card: c }); if (p.RememberSacrificed) me.fgMem = (me.fgMem || []).concat(c.id); } break; }
+          const slist = p.Defined ? defd(p.Defined).map((o) => o.card).filter(Boolean).filter(onBf) : all(p.ValidCards || 'Card');
+          for (const c of slist.filter((x) => (!sctl || x.ctrl === sctl) && !fgStat(s, 'CantSacrifice', { card: x }))) { St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); L(s, c.ctrl, `${pn(s, c.ctrl)} sacrifie §0.`, [c.key]); fire(s, 'F:Sacrificed', { pid: c.ctrl, card: c }); if (p.RememberSacrificed) me.fgMem = (me.fgMem || []).concat(c.id); } break; }
         case 'WinsGame': for (const q of players('You').slice(0, 1)) { if (fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid: q }))) { L(s, q, `${pn(s, q)} ne peut pas gagner la partie.`, [me.key], 'sys'); continue; } for (const o of living(s)) if (o !== q) s.players[o].lost = true; L(s, q, `🏆 ${pn(s, q)} gagne la partie (§0).`, [me.key], 'sys'); } break;
         case 'Animate': case 'AnimateAll': {
           // `Defined$ Targeted` (Flayer of Loyalties : « Until end of turn, it has base power and toughness
@@ -8605,6 +8608,7 @@
         case 'ExchangeControl': {
           const cs = [...(p.Defined ? defd(p.Defined) : []), ...(p.ValidTgts ? defd('Targeted') : [])].map((o) => o.card).filter(onBf);
           if (cs.length < 2) break; const [a, b] = cs; const ca = a.ctrl; a.ctrl = b.ctrl; b.ctrl = ca;
+          if (p.RememberExchanged) me.fgMem = (me.fgMem || []).concat([b.id]); // « that creature » = la cible échangée
           L(s, ctrl, `§0 et §1 échangent de contrôleur.`, [a.key, b.key]); break;
         }
         case 'StoreSVar': { const c0 = cardOf(me.id) || me; c0.fgSv = Object.assign({}, c0.fgSv); if (p.Type === 'Number') c0.fgSv[p.SVar] = +p.Expression; else { sc.svar.__store = 'Count$' + p.Expression; c0.fgSv[p.SVar] = fgAmount(s, it, sc, '__store', ctx); } break; }
@@ -15189,6 +15193,7 @@
       if (yes) {
         if (o.life) { if (s.players[o.payer].life >= o.life) { loseLife(s, o.payer, o.life); paid = true; } }
         else if (o.disc) { if (s.players[o.payer].zones.hand.length >= o.disc) { addChoice(s, o.payer, 'discard', o.disc, null, `pour empêcher l’effet de ${St().cardName(s, me)}`); paid = true; } }
+        else if (o.energy) { const pl = s.players[o.payer]; if (pl && ((pl.pc || {}).energy || 0) >= o.energy) { pl.pc.energy -= o.energy; paid = true; } }
         else { const plan = planPay(s, o.payer, o.cost, 0, 0); if (plan.ok) { execPay(s, o.payer, plan); paid = true; } }
       }
       const nx = (fgNode(fe.sc, o.ref) || {}).SubAbility;
@@ -15196,12 +15201,12 @@
       // et c'est le refus qui déclenche la sous-capacité (« If you didn't create a token this way, … »).
       if (o.switched) {
         L(s, o.payer, `${pn(s, o.payer)} ${paid ? 'paie' : 'ne paie pas'} ${o.life ? o.life + ' PV' : o.cost}${paid ? ' : l’effet a lieu' : ' : pas d’effet'}.`, [ch.key], o.life ? 'life' : undefined);
-        if (paid) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, unl: o.ref, ok: true, stopSub: nx });
+        if (paid) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.lki || [], unl: o.ref, ok: true, stopSub: nx });
         else if (nx) forgeRun(s, o.it, fe.sc, nx, { me, src: me, lki: o.lki || [], ti: (o.ti || 0) + o.nT });
         return;
       }
       L(s, o.payer, `${pn(s, o.payer)} ${paid ? 'paie' : 'ne paie pas'} ${o.life ? o.life + ' PV' : o.disc ? 'la défausse de ' + o.disc + ' carte(s)' : o.cost}${paid ? ' : l’effet de §0 n’a pas lieu' : ''}.`, [ch.key], o.life ? 'life' : undefined);
-      if (!paid) { forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, unl: o.ref, ok: true }); return; }
+      if (!paid) { forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.lki || [], unl: o.ref, ok: true }); return; }
       if (nx) forgeRun(s, o.it, fe.sc, nx, { me, src: me, lki: o.lki || [], ti: (o.ti || 0) + o.nT });
       return;
     }
