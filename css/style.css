@@ -50,11 +50,12 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 
 /* ---------- Accueil ---------- */
 #home { display: grid; place-items: center; background: radial-gradient(ellipse at top, #1f3a2c 0%, var(--bg) 60%); overflow: auto; padding: 16px; box-sizing: border-box; }
-.home-box { width: min(440px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px; box-shadow: 0 20px 60px #0008; }
+.home-box { width: min(440px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 28px; box-shadow: 0 20px 60px #0008; }
 .home-box h1 { margin: 0 0 6px; font-size: 28px; }
 .home-box h1 span { color: var(--accent); }
 .home-box .sub { color: var(--muted); margin: 0 0 20px; }
 .home-box label { display: grid; gap: 6px; margin-bottom: 16px; }
+#home .home-box .status:empty { display: none; }
 /* ✓ vert à droite du champ pseudo : remplace la phrase « Pseudo enregistré » */
 .nwrap { position: relative; display: block; }
 .nwrap #nameInput { width: 100%; display: block; }
@@ -72,7 +73,7 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 
 /* ---------- Salon ---------- */
 #room { display: flex; flex-direction: column; overflow: auto; }
-.room-head { position: relative; display: flex; align-items: center; gap: 14px; margin: 14px 20px 0; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel, #161b22); box-shadow: 0 2px 10px #00000038; flex-wrap: wrap; }
+.room-head { position: relative; display: flex; align-items: center; gap: 16px; margin: 16px 20px 0; padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel, #161b22); box-shadow: 0 2px 10px #00000038; flex-wrap: wrap; }
 .room-head h2 { margin: 0; font-size: 20px; }
 .right { margin-left: auto; }
 .room-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 16px 20px; }
@@ -85,7 +86,7 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 .off { opacity: .45; }
 .player-list li .grow, .deck-list li .grow { min-width: 0; overflow-wrap: anywhere; }
 .deck-list li.sel { outline: 2px solid var(--accent); }
-.deck-list { max-height: 46vh; overflow: auto; padding: 2px; }
+.deck-list { max-height: 46vh; overflow: auto; padding: 2px 6px 2px 0; }
 .deck-list .by { color: var(--muted); font-size: 12.5px; }
 .deck-list .by b { color: #d9c08a; font-weight: 600; }
 .deck-list li.inuse { background: #2b3a2a66; }
@@ -106,6 +107,8 @@ html.touch .screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: to
 #banner.big button { font-size: 15px; padding: 8px 16px; }
 .lib-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; position: sticky; top: 0; z-index: 2; background: var(--panel, #1b2028); padding: 4px 0; }
 .lib-bar input { flex: 1 1 220px; min-width: 160px; font-size: 15px; padding: 6px 10px; }
+#modal .lib-bar input { height: 34px; min-height: 34px; box-sizing: border-box; }
+#modal .lib-bar #dvAddSt:empty { display: none; }
 #modal .lib-bar #dvAddMode { flex: none; height: 34px; min-height: 34px; padding: 0 23px 0 8px; font-size: 13px; line-height: 32px;
   border: 1px solid #3a434f; border-radius: 6px; background-color: #171c22; color: #e8ebef;
   -webkit-appearance: none; -moz-appearance: none; appearance: none;
@@ -780,7 +783,7 @@ html:not(.touch) #handCards .card:hover { transform: translateY(-10px); z-index:
 .frow b { font-size: 11px; font-weight: 600; opacity: .75; min-width: 56px; text-transform: uppercase; letter-spacing: .04em; }
 .fchip { white-space: nowrap; }
 #modalWrap { position: fixed; inset: 0; background: #000a; z-index: 1500; display: grid; place-items: center; padding: 16px; }
-#modal { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; width: min(900px, 100%); max-height: 88vh; display: flex; flex-direction: column; }
+#modal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; width: min(900px, 100%); max-height: 88vh; display: flex; flex-direction: column; }
 #modal .mh { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 #modal .mh h3 { margin: 0; flex: 1; }
 #modal .mb { padding: 14px 16px; overflow: auto; }
@@ -1181,8 +1184,8 @@ html.touch #modal input, html.touch #modal textarea, html.touch #modal select { 
 @media (min-width: 801px) {
   #room { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
   .room-head { flex: none; }
-  .room-cols { flex: 1 1 auto; min-height: 0; padding: 12px 20px 14px; align-items: stretch; }
-  .room-col { height: 100%; min-height: 0; gap: 14px; align-content: stretch; align-items: stretch; }
+  .room-cols { flex: 1 1 auto; min-height: 0; padding: 16px 20px; align-items: stretch; }
+  .room-col { height: 100%; min-height: 0; gap: 16px; align-content: stretch; align-items: stretch; }
   .room-col:first-child { grid-template-rows: auto auto minmax(0, 1fr); }
   #deckSide { grid-template-rows: minmax(0, 1.7fr) minmax(0, 1fr); }
   .room-col > .panel { display: flex; flex-direction: column; min-height: 0; }
@@ -1424,8 +1427,8 @@ button:not(.sw):not(.swatch):not(.seatx):not(.dcmd):not(.pcmd) { height: 34px; b
 
 /* Bordures identiques : le bloc Parties en cours reprend celle des Statistiques */
 #room #roomsBox { border-top: 1px solid #2c333d; }
-/* « Bibliothèque » alignée sur le bord des lignes de decks */
-#deckPanel .panel-head h3 { margin-left: 2px; }
+/* « Bibliothèque » alignée sur le bord des lignes de decks et des autres titres */
+#deckPanel .panel-head h3 { margin-left: 0; }
 /* Lignes de decks à la hauteur de la ligne du joueur (référence) */
 .deck-list li { height: 48px; padding: 8px 8px; }
 .rooms-list li { min-height: 48px; }
@@ -1552,7 +1555,7 @@ button.armed { border-color: color-mix(in srgb, var(--accent) 60%, transparent);
 
 /* ===== Salon sur téléphone : lisible et exploitable (l'en-tête se chevauchait à 390 px) ===== */
 @media (max-width: 900px) {
-  #room .room-head { flex-wrap: wrap; gap: 8px 10px; padding: 8px 12px; margin: 10px 12px 0; }
+  #room .room-head { flex-wrap: wrap; gap: 8px 10px; padding: 8px 16px; margin: 10px 20px 0; }
   /* le titre SALLE était en position absolue : il passait par-dessus la pastille de version */
   #room .room-head h2.blk-title { position: static; transform: none; left: auto; margin: 0; order: 1; }
   #room .room-head #roomVer.ver-chip { order: 0; height: 26px; font-size: 12px; padding: 0 8px; }
@@ -1795,6 +1798,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 #room #roomsList button, #room #statsList button, #room #deckList button, #room #soloBox button {
   height: var(--bh2); min-height: var(--bh2); font-size: var(--bf);
 }
+#room #createBtn, #room #joinBtn, #room #codeInput { height: var(--bh); min-height: var(--bh); }
 /* Bandeau du bloc Jouer : « Créer / Rejoindre », « Go » et « Annuler » à la hauteur du titre (34 px) */
 #room .play-head #startBtn, #room .play-head #cancelBtn {
   height: var(--bh); min-height: var(--bh); max-height: var(--bh);
@@ -2352,8 +2356,8 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
    contre 14 px entre les autres : deux règles différentes). Placé à la fin pour l'emporter sur
    les media « petite hauteur d'écran ». */
 @media (min-width: 801px) {
-  #room .room-cols { padding-top: 14px; }
-  #room .room-col, #room #deckSide { gap: 14px; }
+  #room .room-cols { padding-top: 16px; }
+  #room .room-col, #room #deckSide { gap: 16px; }
 }
 
 /* Une liste plus haute que son contenu ne répartit plus l'espace entre les lignes :
@@ -2364,7 +2368,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
 /* iPhone en paysage : le code de la salle revient sur la première ligne, centré entre
    le logo et les boutons (🐞, Quitter) au lieu de former une deuxième rangée pleine largeur. */
 @media (orientation: landscape) and (max-height: 500px) {
-  html.touch #room .room-head { flex-wrap: nowrap; gap: 8px; padding: 6px 10px; margin: 6px 14px 0; }
+  html.touch #room .room-head { flex-wrap: nowrap; gap: 8px; padding: 6px 16px; margin: 6px 14px 0; }
   html.touch #room .room-head .rh-top { flex: 1 1 auto; min-width: 0; gap: 8px; }
   html.touch #room .room-head h2.blk-title {
     order: 0; flex: 0 0 auto; position: absolute; left: 50%; transform: translateX(-50%);
@@ -2403,6 +2407,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
   /* Le bandeau du haut doit avoir exactement la même largeur que les blocs :
      il était en retrait de 12 px alors que les colonnes sont rembourrées de 16 px */
   html.touch #room .room-head { margin-left: 16px; margin-right: 16px; }
+  #room .room-head { margin-left: 16px; margin-right: 16px; }
 }
 /* Texte de toutes les bulles de titre aligné à gauche, y compris quand la bulle
    occupe toute la largeur d'une case (bloc d'import en portrait) */
@@ -2578,7 +2583,7 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 @media (min-width: 1100px) {
   #room .room-col:first-child {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: max-content max-content minmax(220px, 1fr);
+    grid-template-rows: max-content max-content minmax(170px, 1fr);
     overflow-y: auto;
   }
   #room .room-col:first-child > .panel:first-child { grid-column: 1; grid-row: 1; min-width: 0; }
