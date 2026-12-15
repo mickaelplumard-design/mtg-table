@@ -1332,6 +1332,7 @@
           if (t === 'T') mana += '{T}';
           else if (/^[WUBRGC]$/.test(t) || /^\d+$/.test(t)) mana += '{' + t + '}';
           else if ((mm = t.match(/^Sac<1\/([A-Za-z]+)>$/))) oth.push('Sacrifice a ' + mm[1].toLowerCase());
+          else if ((mm = t.match(/^PayLife<(\d+)>$/i))) oth.push('Pay ' + mm[1] + ' life');
           else return null; }
         return [mana, ...oth].filter(Boolean).join(', ') || null; };
       const grantAb = (p) => {
@@ -12085,7 +12086,7 @@
       // « Target instant or sorcery card in your graveyard gains flashback until end of turn » (Mage de Snapcaster)
       [/^target ([a-z ]+?) card in your graveyard gains flashback until end of turn$/, (m) => { startZonePick(s, ctrl, { what: m[1] + ' card', n: 1, dest: 'fb' }, it); }],
       [/^return target .+? to (?:its|their) owner's hand$/, () => { const c = tCard(); if (!c) return false; St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],
-      [/^return CARDNAME to (?:its owner's|your) hand$/, () => { const c = self(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],
+      [/^return (?:CARDNAME|this permanent|this creature) to (?:its owner's|your) hand$/, () => { const c = self(); if (c) St().moveCard(s, ctrl, c.id, { zone: 'hand' }); }],
       // Deflecting Swat, Bolt Bend… : le contrôleur de ce sort choisit les nouvelles cibles (bouton 🎯 sur la pile)
       [/^(?:you may )?(?:choose new targets for|change the targets? of) target (?:instant or sorcery )?(?:spell or ability|spell|ability|activated or triggered ability)(?: with a single target)?$/, () => {
         const t = nextT(); if (!t || !t.sid) return false;
@@ -17196,6 +17197,10 @@
     if (ab.tap) {
       if (c.tapped) return { ok: false, why: '§0 est déjà engagé(e).' };
       if (c.sick && isCreature(s.db, c) && !kwOf(s, c).haste && !fgStat(s, 'ActivateAbilityAsIfHaste', { card: c }) && !opts.force) return { ok: false, why: '§0 a le mal d’invocation.' };
+    }
+    if (ab.payLife && !opts.force) { // coût « Payez N PV » (Hibernation Sliver, capacités de PV…) : il faut les avoir
+      if (fgStat(s, 'CantPayLife', { pid })) return { ok: false, why: 'Tu ne peux pas payer de points de vie (effet de carte).' };
+      if ((s.players[pid] || {}).life < ab.payLife) return { ok: false, why: `Il faut au moins ${ab.payLife} PV pour activer §0.` };
     }
     const loyD = ab.loyalty != null ? ab.loyalty : ab.loyX ? -(opts.x || 0) : 0;
     if ((ab.loyalty !== undefined || ab.loyX) && (c.counters['loyauté'] || 0) + loyD < 0) return { ok: false, why: 'Pas assez de loyauté sur §0.' };

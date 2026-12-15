@@ -20037,5 +20037,37 @@ t("Solemn Doomguide : unearth {1}{B} accordé aux Clercs du cimetière (et pas a
   return true;
 });
 
+// 483. Hibernation Sliver : « All Slivers have "Pay 2 life: Return CARDNAME to its owner's hand." »
+// (statique Forge AddAbility avec coût PayLife<2>). Le slivoïde reçoit la capacité, la paie et revient en main ;
+// un non-slivoïde ne la reçoit pas, et sans 2 PV l'activation est refusée.
+t("Hibernation Sliver : capacité octroyée « Payez 2 PV : renvoyer en main », payée et refusée sans PV", () => {
+  const key = k('Hibernation Sliver');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game';
+  s.turn = { pid: 'A', n: 12, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', key, 'battlefield');
+  const sl = H.add(s, 'A', k('Predatory Sliver'), 'battlefield');
+  const gob = H.add(s, 'A', k('Goblin Warchief'), 'battlefield');
+  MT.Rules.onMove(s, s.cards[sl], 'hand', 'battlefield'); MT.Rules.onMove(s, s.cards[gob], 'hand', 'battlefield');
+  H.resolve(s); MT.Rules.sba(s);
+  const actsOf = (id) => (MT.Rules.info(db, s.cards[id]).acts || [])
+    .map((x, i) => ({ x, i })).filter((o) => /pay 2 life/i.test(String(o.x.cost || '')));
+  const asl = actsOf(sl), agob = actsOf(gob);
+  if (!asl.length) return 'la capacité n’est pas proposée au slivoïde — ' + JSON.stringify((MT.Rules.info(db, s.cards[sl]).acts || []).slice(0, 4)).slice(0, 400);
+  if (agob.length) return 'un gobelin se voit proposer la capacité des slivoïdes';
+  // Refus sans assez de PV
+  s.players.A.life = 1;
+  if (MT.Rules.activateCheck(s, 'A', sl, asl[0].i).ok) return 'activation acceptée avec 1 PV seulement';
+  s.players.A.life = 20;
+  if (!MT.Rules.activateCheck(s, 'A', sl, asl[0].i).ok) return 'activation refusée avec 20 PV : ' + JSON.stringify(MT.Rules.activateCheck(s, 'A', sl, asl[0].i));
+  H.act(s, 'A', { type: 'activate', id: sl, idx: asl[0].i });
+  H.resolve(s);
+  if (s.players.A.life !== 18) return 'PV après activation = ' + s.players.A.life + ' (attendu 18)';
+  if (H.zone(s, sl) !== 'hand') return 'le slivoïde n’est pas retourné en main : ' + H.zone(s, sl);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
