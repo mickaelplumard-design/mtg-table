@@ -311,7 +311,7 @@
   const FG_ZONE = { battlefield: 'Battlefield', graveyard: 'Graveyard', exile: 'Exile', hand: 'Hand', library: 'Library', command: 'Command', stack: 'Stack' };
   const FG_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
   const FG_TYPE = /^(Card|Permanent|Creature|Land|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Battle|Legendary|Token|Equipment|Aura|Vehicle|SpellAbility|[A-Z][a-z]+)$/;
-  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|Outlaw|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|targetedBy|powerLT[A-Za-z0-9]*|token|nonToken|attacking|attackingYou|attacking Opponent|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|suspended|harnessed|inZoneBattlefield|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy Player\.TriggeredTarget|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|TargetedPlayerOwn|YouDontCtrl|StrictlySelf|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|sharesCreatureTypeWith Valid [A-Za-z.!+]+|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
+  const FG_PROP = /^(Creature|Land|nonLand|Permanent|Artifact|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Basic|Battle|Snow|Self|Other|StrictlyOther|YouCtrl|OppCtrl|YouOwn|OppOwn|YouDontOwn|Outlaw|TriggeredCards|TriggeredCard|TriggeredCardLKICopy|TriggeredCardController|powerGTbasePower|toughnessGTbaseToughness|doesNotShareNameWith [A-Za-z]+|wasCast|wasCastByYou|wasCastFrom(?:Hand|Exile|Graveyard)|wasCastFromYourHandByYou|wasCastFromYourHand|wasCastFromYourGraveyard|wasCastFromTheirHand|CastSa Spell\.ManaFromTreasure|faceDown|faceUp|enchanted|equipped|modified|PairedWith|CanEnchantEquippedBy|IsRemembered|IsImprinted|IsTriggerRemembered|RememberedPlayerCtrl|NotDefinedTargeted|targetedBy|powerLT[A-Za-z0-9]*|token|nonToken|attacking|attackingYou|attacking Opponent|attacking TriggeredAttackedTarget|TriggeredAttacker|TriggeredAttackerLKICopy|blocking|blockingEquipped|tapped|untapped|FullyUnlocked|IsSuspected|IsSolved|IsPrepared|IsGoaded|suspended|harnessed|inZoneBattlefield|inRealZone (?:Battlefield|Graveyard|Exile|Hand|Library)|IsCommander|HasCounters|ThisTurnEnteredFrom_Battlefield|ExiledWithSource|ChosenMode[A-Za-z]+|ThisTurnEntered|ThisTurnEnteredFrom_(?:Library|Graveyard|Hand|Exile|Stack)|milledThisTurn|DefenderCtrl|hasKeywordLandwalk:(?:Plains|Island|Swamp|Mountain|Forest|Desert)|hasKeyword[A-Z][A-Za-z]+|attackedThisTurn|TopLibrary|OwnedBy TriggeredTarget|OwnedBy Player\.TriggeredTarget|OwnedBy (?:Player\.)?(?:You|Opponent|Player)(?:\.[A-Za-z]+)?|ControlledBy Player\.IsRemembered|greatestPowerControlledByRemembered|ActivePlayerCtrl|ControlledBy TriggeredPlayer|ControlledBy TriggeredTarget|ControlledBy TriggeredDefendingPlayer|ControlledBy Player\.wasDealtCombatDamageThisTurnBySource|TargetedPlayerOwn|YouDontCtrl|StrictlySelf|OppNonTriggeredTarget|ChosenType|IsNotChosenType|ChosenColor|ChosenCtrl|NamedCard|greatestPower|EquippedBy|EnchantedBy|AttachedBy|Attached|cmcEven|cmcOdd|cmcChosenEvenOdd|ManaCost\d+|AttachedTo [A-Z][\w.!]*|sharesNameWith|sharesCreatureTypeWith|sharesCreatureTypeWith Valid [A-Za-z.!+]+|CanEnchantEquippedBy|CanEnchantSource|(?:power|toughness|cmc)(?:GE|LE|EQ|GT|LT)X|doesNotShareNameWith .+|base(?:Power|Toughness)(?:GE|LE|EQ|GT|LT)\d+|Colorless|Multicolor|MultiColor|AllColors|Historic|kicked|hasXCost|(non)?(White|Blue|Black|Red|Green)(Source)?|non[A-Z][a-z]+|with[A-Z][A-Za-z]+|without[A-Z][A-Za-z]+|(power|toughness|cmc)(GE|LE|EQ|GT|LT)\d+|counters_(GE|LE|EQ|GT|LT)\d+_[A-Z0-9]+|sharesNameWith .+|sharesCardTypeWith .+|nonChosenCard|ChosenCard|Plains|Island|Swamp|Mountain|Forest)$/;
   // propriété comprise : FG_PROP, type de créature (« Creature.Shaman »), négation (« !token »)
   const FG_ATYPES = new Set(['treasure', 'food', 'clue', 'blood', 'map', 'powerstone', 'gold', 'incubator', 'junk', 'equipment', 'vehicle', 'aura', 'saga', 'shrine', 'class', 'room', 'case']); // sous-types d'artefact / enchantement
   const fgPropOk = (x) => { x = x.replace(/^!/, ''); return FG_PROP.test(x) || /^named[A-Z]/.test(x) || (/^[A-Z][a-z]+$/.test(x) && (FG_CTYPES.has(x.toLowerCase()) || FG_ATYPES.has(x.toLowerCase()))); };
@@ -486,6 +486,10 @@
         if (x === 'attacking Opponent') { const C = s.combat || {}; const ctrl = src && src.ctrl;
           const dp = (C.attackers || {})[c.id]; if (dp != null && s.players[dp] && dp !== ctrl) return true;
           const pw = (C.pw || {})[c.id]; return !!(pw && s.cards[pw] && s.cards[pw].ctrl !== ctrl); }
+        // « Creature.attacking TriggeredAttackedTarget » (Echoing Assault) : la créature attaque le joueur
+        // attaqué par le déclencheur (ctxTgt), pas n'importe quel autre défenseur.
+        if (x === 'attacking TriggeredAttackedTarget') { const C = s.combat || {};
+          return o.tgtPid != null && (C.attackers || {})[c.id] === o.tgtPid; }
         if (x === 'blocking') return !!(s.combat && s.combat.blockers[c.id]);
         if (x === 'blockingEquipped') return !!(s.combat && src && src.attachedTo && s.combat.blockers[c.id] === src.attachedTo);
         if (x === 'cmcChosenEvenOdd') return !!src && (num((s.db[c.key] || {}).cmc) % 2 === 0) === (src.chosenEvenOdd === 'Even'); // Extinction Event
@@ -3887,9 +3891,9 @@
         if (x.sid) { // cible sur la pile (« exile any number of target spells ») : on valide la CARTE du sort, pas l'objet de pile
           const so = (s.stack || []).find((o) => o.sid === x.sid);
           const oc = so && so.cardId && s.cards[so.cardId];
-          if (oc && !fgValid(s, src || (s.cards[it.srcId] || null), vtg, { card: oc, tp: it.ctxPid })) return false;
+          if (oc && !fgValid(s, src || (s.cards[it.srcId] || null), vtg, { card: oc, tp: it.ctxPid, tgtPid: it.ctxTgt })) return false;
         } else {
-          const oo = x.pid ? { pid: x.pid } : { card: s.cards[x.id], tp: it.ctxPid }; // tp : « OwnedBy Player.TriggeredTarget » (Wrexial)
+          const oo = x.pid ? { pid: x.pid } : { card: s.cards[x.id], tp: it.ctxPid, tgtPid: it.ctxTgt }; // tp : « OwnedBy Player.TriggeredTarget » (Wrexial) ; tgtPid : Echoing Assault
           if (!s.cards[x.id] && !x.pid) return false;
           if (!fgValid(s, src || (s.cards[it.srcId] || null), vtg, oo)) return false;
         }
@@ -8044,10 +8048,12 @@
             const before = new Set(Object.keys(s.cards));
             copyToken(s, q, c, n, p.NonLegendary === 'True' ? "it isn't legendary" : '', copyMods);
             const made = Object.keys(s.cards).filter((id) => !before.has(id));
-            // TokenAttacking$ True : le jeton arrive engagé et attaquant, sur le même défenseur que la copie
-            if (p.TokenAttacking === 'True' && s.combat && s.combat.attackers) {
-              const def = s.combat.attackers[c.id] || null;
-              for (const id of made) { if (def) s.combat.attackers[id] = def; s.cards[id].tapped = true; }
+            // TokenAttacking$ True : le jeton arrive engagé et attaquant, sur le même défenseur que la copie.
+            // TokenAttacking$ TriggeredAttackedTarget (Echoing Assault) : il attaque le joueur attaqué
+            // par le déclencheur (ctxTgt), celui qu'a désigné AttackedTarget$ Player.
+            if ((p.TokenAttacking === 'True' || p.TokenAttacking === 'TriggeredAttackedTarget') && s.combat && s.combat.attackers) {
+              const def = p.TokenAttacking === 'TriggeredAttackedTarget' ? it.ctxTgt : (s.combat.attackers[c.id] || null);
+              for (const id of made) { if (def && s.players[def]) s.combat.attackers[id] = def; s.cards[id].tapped = true; }
             }
             for (const id of made) {
               // AddTypes$ / RemoveCardTypes$ / RemoveSubTypes$ / AddAbilities$ (Shelob : « artefact Food, perd ses autres types »)
@@ -8088,7 +8094,11 @@
             askPick(s, ctrl, p.ChoiceTitle || 'Choisis la carte à copier', (x) => pool.some((y) => y.id === x.id), (id) => { const t = s.cards[id]; if (t) copyOne(t); });
             break;
           }
-          for (const c of (isTrigs ? trigBatch : defPool ? defPool : spellTgts ? spellTgts : fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')))) copyOne(c);
+          // ValidTgts sans Defined$ (Echoing Assault) : le script copie la/les CIBLE(S) choisies, pas la source.
+          const tgtCopy = (!p.Defined && !chSel && p.ValidTgts && (it.targets || []).length)
+            ? (it.targets || []).map((t) => t && t.id && s.cards[t.id]).filter((x) => x && onBf(x)) : null;
+          const copyPool = tgtCopy && tgtCopy.length ? tgtCopy : (isTrigs ? trigBatch : defPool ? defPool : spellTgts ? spellTgts : fromTrig ? [trigCard].filter(Boolean) : cards('Self').filter((x) => x && (defOth || zoneOf(s, x.id) === 'battlefield')));
+          for (const c of copyPool) copyOne(c);
           break;
         }
         case 'MoveCounter': {

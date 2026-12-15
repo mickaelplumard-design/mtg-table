@@ -19209,5 +19209,33 @@ t("Currency Converter : une carte exilée avec lui part au cimetière et donne T
   return true;
 });
 
+// 463. Echoing Assault : jeton copie 1/1 engagé et attaquant le joueur attaqué, cible limitée aux attaquants de ce joueur
+t("Echoing Assault : jeton copie 1/1 engagé et attaquant, seule la créature qui attaque ce joueur est ciblable", () => {
+  const cov = MT.Rules.coverage(db, k('Echoing Assault'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game';
+  s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Echoing Assault'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.add(s, 'A', k('Hill Giant'), 'battlefield'); // non attaquante : ne doit pas être proposée
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+  H.act(s, 'A', { type: 'attack', id: bear, def: 'B' });
+  H.act(s, 'A', { type: 'confirmAttack' });
+  const it = (s.stack || []).find((x) => /Create a token that's a copy/i.test(String(x.text || '')));
+  if (!it) return 'le déclencheur de Echoing Assault n’est pas sur la pile';
+  const cands = (MT.Rules.tgtCands(s, 'A', it.sid) || []).filter((c) => c.id);
+  if (cands.length !== 1 || cands[0].id !== bear) return 'cibles proposées : ' + cands.map((c) => c && c.id).join(',') + ' (seul l’attaquant de B attendu)';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  const toks = Object.values(s.cards).filter((c) => /^tok:copy:/.test(String(c.key)) && String(c.key).includes(k('Grizzly Bears')));
+  if (toks.length !== 1) return 'jetons copies de Grizzly Bears : ' + toks.length;
+  const tok = toks[0]; const pt = MT.Rules.pt(s, tok);
+  if (pt.p !== 1 || pt.t !== 1) return 'le jeton devrait être 1/1 (' + pt.p + '/' + pt.t + ')';
+  if (!tok.tapped) return 'le jeton devrait arriver engagé';
+  if (!s.combat.attackers || s.combat.attackers[tok.id] !== 'B') return 'le jeton devrait attaquer B (' + JSON.stringify(s.combat.attackers) + ')';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
