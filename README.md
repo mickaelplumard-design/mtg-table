@@ -18,13 +18,25 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 049 cartes automatisées sur 34 482** (87,1 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 052 cartes automatisées sur 34 482** (87,2 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 582 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 779 cartes bloquées, 7 sans fiche.
+  **10 585 cartes automatisées sur 11 368** soit **93,2 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 776 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Taskmaster, Mercenary Mimic** (4 decks ; débloque aussi Crystalline Resonance et Shapesharer, 1 deck chacun) :
+  « Au début de votre première phase principale, jusqu'à votre prochain tour, Taskmaster devient une copie de
+  jusqu'à une créature ciblée sur le champ de bataille ou d'une carte de créature dans un cimetière, excepté son
+  nom et son type de créature légendaire Humain Mercenaire Vilain. » Le nœud Forge `Clone` accepte désormais
+  `Duration$ UntilYourNextTurn` (nouveau champ `cloneDur`, effacé au début du tour suivant du contrôleur, sans
+  attendre la fin du tour), `TgtZone$ Battlefield,Graveyard` (cibler aussi un cimetière), `NewName$`,
+  `RemoveCardTypes$`/`RemoveSubTypes$`/`RemoveCreatureTypes$` (nom et ligne de types remplacés : `copyName`,
+  `copyTy` lus par `info()`), et `RemoveCardTypes$ True` avec `AddTypes$` (liste séparée par `&`). Testé dans les
+  deux sens : cible en jeu et cible au cimetière, nom/type/P-T de la copie, persistance pendant le tour adverse
+  puis effacement au prochain tour ; Shapesharer (`CloneTarget$ ParentTarget` + `UntilYourNextTurn`) vérifié de
+  même. Mesure : decks **10 582 → 10 585 / 11 368**, corpus **30 049 → 30 052 / 34 482**, bloquées **779 → 776**,
+  pondéré **98,6 %** ; gain 3 cartes (6 decks), 0 perte.
 - **Hunting Velociraptor** (4 decks) : « Dinosaur spells you cast have prowl {2}{R} » — la statique Forge
   `Continuous | Affected$ Dinosaur.YouCtrl+wasCast | AffectedZone$ Stack | AddKeyword$ Prowl:2 R` est reconnue
   (`scope: fgprowl`, `Prowl:2 R` → `{2}{R}`), le moteur retient les types de créature ayant infligé des blessures
