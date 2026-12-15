@@ -2191,7 +2191,7 @@ html.touch #topbar .top-icons button { min-width: 34px; height: 32px; }
    (3 px à sa gauche, le reste à sa droite). Réservé à la souris : au doigt la barre flotte et
    ne prend aucune place. */
 @media (min-width: 801px) and (pointer: fine) {
-  #room #roomsList, #room #statsList, #room #deckPanel .deck-list { margin-right: -14px; padding-right: 4px; }
+  #room #roomsList, #room #statsList, #room #deckPanel .deck-list, #room #gcList { margin-right: -14px; padding-right: 4px; }
 }
 @media (min-width: 801px) {
   /* Bloc « Jouer » : même hauteur avec 0 joueur qu'avec un joueur assis (194 px), pour que la
