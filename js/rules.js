@@ -5584,7 +5584,7 @@
     Animate: ['Power', 'Toughness', 'Types', 'Keywords', 'Triggers', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveCardTypes', 'RemoveLandTypes', 'RemoveKeywords', 'RemoveAllAbilities', 'AtEOT', 'LeaveBattlefield', 'AddAllCreatureTypes', 'sVars', 'Abilities', 'staticAbilities', 'ValidTgts', 'TgtPrompt', 'TargetMin', 'TargetMax', 'TargetsForEachPlayer'], AnimateAll: ['ValidCards', 'Power', 'Toughness', 'Types', 'Keywords', 'Duration', 'Colors', 'OverwriteColors', 'RemoveCreatureTypes', 'RemoveKeywords', 'AddAllCreatureTypes'],
     Earthbend: ['Num'],
     RepeatEach: ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'ClearRememberedBeforeLoop', 'ChangeZoneTable', 'DamageMap', 'ClearRemembered'],
-    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
+    CopyPermanent: ['NumCopies', 'NonLegendary', 'TokenTapped', 'TokenAttacking', 'PumpKeywords', 'RememberTokens', 'Populate', 'Defined', 'Controller', 'AddTypes', 'RemoveCardTypes', 'RemoveSubTypes', 'AddAbilities', 'SetColor', 'SetCreatureTypes', 'SetPower', 'SetToughness', 'AtEOT', 'Choices', 'ChoiceTitle', 'Condition', 'ConditionDescription'], MoveCounter: ['Source', 'ValidSource', 'CounterType', 'CounterNum', 'Defined', 'ValidDefined', 'AILogic', 'StackDescription'], Dig: ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition2', 'LibraryPosition', 'AnyNumber', 'Reveal', 'NoReveal', 'NoLooking', 'RestRandomOrder', 'ChangeValidDesc', 'ForceRevealToController', 'RememberChanged', 'ExileFaceDown', 'Optional', 'Tapped', 'Attacking', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'WithMayLook', 'SkipReorder'],
     DamageAll: ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'DamageSource', 'XColor'], BecomeMonarch: [], Proliferate: ['Amount'], Poison: ['Num'], Scry: ['ScryNum'], Surveil: ['Amount'],
     DelayedTrigger: [...FG_PARAMS, 'RememberObjects', 'ThisTurn', 'NextTurn'],
     RollDice: ['Sides', 'Amount', 'ResultSubAbilities', 'ResultSVar', 'Modifier', 'Defined', 'RememberHighestPlayer'],
@@ -5597,7 +5597,7 @@
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard'],
-    Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional'], RemoveFromCombat: [], Goad: [],
+    Repeat: ['RepeatSubAbility', 'RepeatCount', 'MaxRepeat', 'RepeatOptional'], RemoveFromCombat: [], Goad: ['Duration'],
     AddPhase: ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'NumPhases', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExcute'], Radiation: ['Num'], Manifest: ['Amount', 'RememberManifested'], ManifestDread: ['Amount', 'RememberManifested'],
     PeekAndReveal: ['PeekAmount', 'RevealValid', 'RevealOptional', 'RememberRevealed', 'NoReveal', 'RememberPeeked', 'NoPeek'], ExchangeControl: ['RememberExchanged'], EndTurn: ['PlayerTurn'], StoreSVar: ['SVar', 'Type', 'Expression'],
     Protection: ['Gains', 'Choices', 'Duration'], ProtectionAll: ['ValidCards', 'Gains', 'Choices', 'Duration'], Unattach: [], ExchangeLifeVariant: ['Mode'], PreventDamage: ['Amount'],
@@ -7947,9 +7947,12 @@
           const copyMods = (p.SetColor || p.SetCreatureTypes) ? {
             color: p.SetColor ? String(p.SetColor).split(/ & |,/).map((x) => FG_COL[x.trim().toLowerCase()]).filter(Boolean).join('') : null,
             ctypes: p.SetCreatureTypes ? String(p.SetCreatureTypes).split(' & ').map((x) => x.trim()).filter(Boolean).join(' ') : null } : null;
+          // Controller$ Opponent : « chaque adversaire crée un jeton qui est une copie de … » (Life of the Party)
+          const cpPids = /^Opponent$/i.test(String(p.Controller || '')) ? living(s).filter((q) => q !== ctrl) : [ctrl];
           const copyOne = (c) => {
+            for (const q of cpPids) {
             const before = new Set(Object.keys(s.cards));
-            copyToken(s, ctrl, c, n, p.NonLegendary === 'True' ? "it isn't legendary" : '', copyMods);
+            copyToken(s, q, c, n, p.NonLegendary === 'True' ? "it isn't legendary" : '', copyMods);
             const made = Object.keys(s.cards).filter((id) => !before.has(id));
             // TokenAttacking$ True : le jeton arrive engagé et attaquant, sur le même défenseur que la copie
             if (p.TokenAttacking === 'True' && s.combat && s.combat.attackers) {
@@ -7981,6 +7984,7 @@
               }
               if (p.TokenTapped === 'True') s.cards[id].tapped = true; if (p.PumpKeywords) grantKw(s.cards[id], String(p.PumpKeywords).split(' & ').join(', ').toLowerCase()); }
             if (p.RememberTokens) me.fgMem = (me.fgMem || []).concat(made);
+            }
           };
           // Choices$ <filtre> : « un jeton qui est une copie de L'UN d'eux » (Twilight Diviner, Calix) —
           // le joueur choisit la carte à copier dans le lot du déclencheur ou parmi les permanents filtrés.
@@ -8788,7 +8792,16 @@
           addPick(s, q, `${St().cardName(s, me)} : manifester l'effroi — quelle carte manifester ? (l'autre va au cimetière)`, top, { op: 'dread', top, mem: !!p.RememberManifested, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, top.map((id) => St().cardName(s, s.cards[id])));
           return;
         }
-        case 'Goad': for (const c of cards('Self').filter(onBf)) { c.goads = (c.goads || []).filter((g) => g.by !== ctrl).concat({ by: ctrl, n: s.turn ? s.turn.n : 0 }); L(s, ctrl, `§1 est provoqué(e) par ${pn(s, ctrl)} (§0).`, [me.key, c.key]); } break;
+        case 'Goad': { // Defined$ Remembered (« les jetons sont provoqués pour le reste de la partie », Life of the Party, Rendmaw)
+          const tg0 = p.Defined ? defd(p.Defined).map((o) => o.card).filter((x) => x && onBf(x)) : cards('Self').filter(onBf);
+          const perm = /^Permanent$/i.test(String(p.Duration || ''));
+          for (const c of tg0) {
+            const g0 = { by: ctrl, n: s.turn ? s.turn.n : 0 }; if (perm) g0.perm = true;
+            c.goads = (c.goads || []).filter((g) => g.by !== ctrl).concat(g0);
+            L(s, ctrl, `§1 est provoqué(e) par ${pn(s, ctrl)} (§0).`, [me.key, c.key]);
+          }
+          break;
+        }
         case 'RemoveFromCombat': for (const c of cards('Self').filter(onBf)) if (s.combat) { delete s.combat.attackers[c.id]; delete s.combat.blockers[c.id]; for (const b in s.combat.blockers) if (s.combat.blockers[b] === c.id) delete s.combat.blockers[b]; L(s, ctrl, `§1 est retiré(e) du combat (§0).`, [me.key, c.key]); } break;
         case 'ExchangeControl': {
           const cs = [...(p.Defined ? defd(p.Defined) : []), ...(p.ValidTgts ? defd('Targeted') : [])].map((o) => o.card).filter(onBf);
@@ -16421,7 +16434,7 @@
     mindStart(s, 'turn');
     L(s, null, `— Tour ${s.turn.n} : ${pn(s, next)} —`, [], 'turn');
     fire(s, 'F:TurnBegin', { pid: next });
-    for (const c of bfCards(s)) { if ((c.goads || []).length) c.goads = c.goads.filter((g) => g.by !== next); if (c.detained && c.detained.by === next) c.detained = null; } // provocation : jusqu'au prochain tour de celui qui provoque
+    for (const c of bfCards(s)) { if ((c.goads || []).length) c.goads = c.goads.filter((g) => g.by !== next || g.perm); if (c.detained && c.detained.by === next) c.detained = null; } // provocation : jusqu'au prochain tour de celui qui provoque (sauf Duration$ Permanent)
     // Protection de Teferi : fin au début du tour suivant du joueur ; ses permanents reviennent (phasing)
     const np = s.players[next];
     if (np.atkYou) np.atkYou = null; // « attacked you during their last turn » : effacé quand ce joueur commence son tour

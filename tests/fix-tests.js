@@ -18939,5 +18939,47 @@ t('Monstrosity of the Lake : payer {5} engage les créatures adverses avec un ma
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// 453. Life of the Party : à l'arrivée, chaque adversaire crée un jeton copie, provoqué pour le reste de la partie
+t("Life of the Party : chaque adversaire crée un jeton copie provoqué pour le reste de la partie", () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Life of the Party'), 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true }); H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'la carte n’est pas arrivée : ' + H.zone(s, id);
+  const toks = bfCardsOf(s, 'B').filter((c) => c.token && /^tok:copy:/.test(c.key));
+  if (toks.length !== 1) return 'B n’a pas de jeton copie : ' + JSON.stringify(bfCardsOf(s, 'B').map((c) => [c.key, !!c.token]));
+  const tok = toks[0];
+  if ((s.db[tok.key].name || '') !== 'Life of the Party') return 'le jeton n’est pas une copie : ' + s.db[tok.key].name;
+  if (!(tok.goads || []).some((g) => g.by === 'A')) return 'le jeton n’est pas provoqué : ' + JSON.stringify(tok.goads);
+  if ((s.cards[id].goads || []).length) return 'l’original ne devait pas être provoqué';
+  H.nextTurn(s); H.nextTurn(s); // retour au tour de A
+  if (!(s.cards[tok.id].goads || []).some((g) => g.by === 'A' && g.perm)) return 'provocation expirée : ' + JSON.stringify(s.cards[tok.id].goads);
+  const cov = MT.Rules.coverage(db, k('Life of the Party'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
+// 454. Rendmaw, Creaking Nest : chaque joueur crée un Oiseau 2/2 vol engagé, provoqué pour le reste de la partie
+t("Rendmaw, Creaking Nest : chaque joueur crée un jeton Oiseau 2/2 vol engagé, provoqué pour le reste de la partie", () => {
+  const s = H.game3(db);
+  const id = H.add(s, 'A', k('Rendmaw, Creaking Nest'), 'hand');
+  H.act(s, 'A', { type: 'cast', id, free: true }); H.resolve(s);
+  if (H.zone(s, id) !== 'battlefield') return 'Rendmaw n’est pas arrivé : ' + H.zone(s, id);
+  const toks = {};
+  for (const p of ['A', 'B', 'C']) {
+    const list = bfCardsOf(s, p).filter((c) => c.token && (s.db[c.key].name || '') === 'Bird');
+    if (list.length !== 1) return `${p} n’a pas exactement un Oiseau : ${list.length}`;
+    const b = list[0]; toks[p] = b;
+    if (!b.tapped) return `${p} : l’Oiseau devait arriver engagé`;
+    if (s.db[b.key].power !== '2' || s.db[b.key].toughness !== '2') return `${p} : P/E = ${s.db[b.key].power}/${s.db[b.key].toughness}`;
+    if (!MT.Rules.kwOf(s, b).flying) return `${p} : l’Oiseau n’a pas le vol`;
+    if (!(b.goads || []).some((g) => g.by === 'A' && g.perm)) return `${p} : Oiseau non provoqué : ${JSON.stringify(b.goads)}`;
+  }
+  H.nextTurn(s); H.nextTurn(s); H.nextTurn(s); // retour au tour de A
+  if (!(s.cards[toks.B.id].goads || []).some((g) => g.by === 'A' && g.perm)) return 'provocation expirée : ' + JSON.stringify(s.cards[toks.B.id].goads);
+  const cov = MT.Rules.coverage(db, k('Rendmaw, Creaking Nest'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
