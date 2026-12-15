@@ -1325,6 +1325,31 @@
     return `<h5><span class="sname"${col ? ` style="color:${esc(col)}"` : ''}>${esc(lab)}</span> ${DOT} ${d.w} Victoire${d.w > 1 ? 's' : ''} ${DOT} ${d.l} Défaite${d.l > 1 ? 's' : ''}${d.d ? ` ${DOT} ${d.d} Nulle${d.d > 1 ? 's' : ''}` : ''}</h5>
       <div class="cols">${table('Par deck', d.decks, 'Aucun deck enregistré.')}${table('Par adversaire', d.opps, 'Aucun adversaire.')}</div>`;
   }
+  // Ajuste la bulle au contenu : largeur naturelle des deux tables, plafonnée à 620 px ; si les noms
+  // sont trop longs, les colonnes se partagent la place et les noms sont coupés par ellipse.
+  function fitStatsTip() {
+    const cols = statsTipEl.querySelector('.cols'); if (!cols) return;
+    const tables = [...cols.querySelectorAll('table')]; if (tables.length !== 2) return;
+    const prevCols = cols.style.gridTemplateColumns, prevW = statsTipEl.style.width, prevMax = statsTipEl.style.maxWidth;
+    statsTipEl.style.width = 'max-content'; statsTipEl.style.maxWidth = 'none';
+    cols.style.gridTemplateColumns = 'max-content max-content';
+    tables.forEach((t) => { t.style.width = 'auto'; });
+    const nat = tables.map((t) => Math.ceil(t.getBoundingClientRect().width));
+    tables.forEach((t) => { t.style.width = ''; });
+    cols.style.gridTemplateColumns = prevCols;
+    statsTipEl.style.width = prevW; statsTipEl.style.maxWidth = prevMax;
+    const gap = parseFloat(getComputedStyle(cols).columnGap) || 0;
+    const cs = getComputedStyle(statsTipEl);
+    const chrome = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((s, k) => s + (parseFloat(cs[k]) || 0), 0);
+    const budget = Math.max(200, 620 - chrome - gap);
+    let w1, w2;
+    if (nat[0] + nat[1] <= budget) { w1 = nat[0]; w2 = nat[1]; }
+    else {
+      w1 = Math.min(Math.max(140, Math.round(budget * nat[0] / (nat[0] + nat[1]))), budget - 120);
+      w2 = budget - w1;
+    }
+    cols.style.gridTemplateColumns = `${w1}px ${w2}px`;
+  }
   function placeStatsTip(x, y) {
     const r = statsTipEl.getBoundingClientRect();
     let left = x + 16, top = y - 12;
@@ -1336,7 +1361,7 @@
     const li = e.target.closest('#statsList li[data-p]');
     if (!li) return;
     const html = statsTipHtml(li.dataset.p); if (!html) return;
-    statsTipEl.innerHTML = html; statsTipEl.hidden = false; placeStatsTip(e.clientX, e.clientY);
+    statsTipEl.innerHTML = html; statsTipEl.hidden = false; fitStatsTip(); placeStatsTip(e.clientX, e.clientY);
   });
   document.addEventListener('mousemove', (e) => { if (!statsTipEl.hidden) placeStatsTip(e.clientX, e.clientY); });
   // iPhone : pas de survol au doigt. Un appui maintenu (400 ms) sur une ligne ouvre la même infobulle.
@@ -1351,7 +1376,7 @@
     clearTimeout(tipTouche);
     tipTouche = setTimeout(() => {
       const html = statsTipHtml(li.dataset.p); if (!html) return;
-      statsTipEl.innerHTML = html; statsTipEl.hidden = false; placeStatsTip(x, y);
+      statsTipEl.innerHTML = html; statsTipEl.hidden = false; fitStatsTip(); placeStatsTip(x, y);
     }, 400);
   }, { passive: true });
   document.addEventListener('touchmove', () => clearTimeout(tipTouche), { passive: true });
