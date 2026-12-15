@@ -2435,3 +2435,74 @@ html.txt-grand #modal .mb, html.txt-grand #modal .tgre { font-size: 15px; }
 /* Réglage ⚙ « Hachures du tour en cours » : nulle part / bandeau seul / bandeau + plateau */
 html.hatch-none #hud .hudP.act { background-image: none; }
 html.hatch-none .board.active::before, html.hatch-band .board.active::before { content: none; }
+
+/* Bloc de référence Game Changers + règles des brackets (admin uniquement) */
+#gcBox[hidden], #gcCards[hidden], #gcRules[hidden] { display: none !important; }
+#gcBox { min-height: 0; }
+#gcBox .gc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+#gcBox .gc-head h3 { margin: 0; font-size: 15px; min-width: 0; }
+#gcBox .gc-tabs { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+#gcBox .gc-tabs button { height: 30px; min-height: 30px; padding: 0 9px; font-size: 11.5px; line-height: 1; border-radius: 6px;
+  border: 1px solid transparent; background: #ffffff08; color: var(--muted); }
+#gcBox .gc-tabs button:hover { background: #ffffff14; color: #e8ebef; }
+#gcBox .gc-tabs button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
+#gcCards { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; }
+.gc-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
+#gcBox .gc-filters select { height: 30px; min-height: 30px; padding: 0 8px; font-size: 11.5px; line-height: 30px;
+  border: 1px solid #3a434f; border-radius: 6px; background: #171c22; color: #e8ebef; max-width: 100%; }
+#gcCount { margin-left: auto; font-size: 11.5px; white-space: nowrap; }
+.gc-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px; align-content: start; overflow-y: auto; overflow-x: hidden; min-height: 0; flex: 1 1 auto;
+  overscroll-behavior: contain; scrollbar-gutter: stable; }
+.gc-r { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border: 1px solid #3a434f;
+  border-radius: 6px; background: rgba(255, 255, 255, 0.025); cursor: zoom-in; }
+.gc-art { flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: #0007;
+  display: grid; place-items: center; }
+.gc-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transform: scale(1.32); display: block; }
+.gc-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.2; }
+.gc-name { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-meta { display: flex; align-items: center; gap: 6px; min-height: 14px; font-size: 11px; color: var(--muted); }
+.gc-tag { color: var(--accent); font-weight: 600; font-size: 10.5px; white-space: nowrap; }
+.gc-type { display: block; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-empty { grid-column: 1 / -1; padding: 8px; }
+#gcRules { overflow-y: auto; min-height: 0; flex: 1 1 auto; overscroll-behavior: contain; padding-right: 2px; }
+.gc-rule { display: flex; align-items: flex-start; gap: 8px; padding: 7px 0; border-bottom: 1px solid #ffffff10; }
+.gc-rule:last-of-type { border-bottom: 0; }
+.gc-b { flex: 0 0 34px; width: 34px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+  box-sizing: border-box; border: 1px solid color-mix(in srgb, var(--accent) 58%, transparent); border-radius: 6px;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 11px; font-weight: 600; }
+.gc-rule b { font-size: 12.5px; }
+.gc-rule p { margin: 2px 0 0; font-size: 11.5px; line-height: 1.35; color: var(--muted); }
+.gc-note { margin: 6px 0 0; font-size: 11px; line-height: 1.35; color: var(--muted); }
+
+/* Grands écrans : Jouer et Salles ouvertes côte à côte (même hauteur), Statistiques remonte,
+   puis le bloc Game Changers occupe l'espace restant. L'ordre iPhone ne change pas. */
+@media (min-width: 1100px) {
+  #room .room-col:first-child {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: max-content max-content minmax(220px, 1fr);
+    overflow-y: auto;
+  }
+  #room .room-col:first-child > .panel:first-child { grid-column: 1; grid-row: 1; min-width: 0; }
+  #room #roomsBox { grid-column: 2; grid-row: 1; min-width: 0; }
+  #room #statsBox { grid-column: 1 / -1; grid-row: 2; }
+  #room #gcBox { grid-column: 1 / -1; grid-row: 3; min-height: 150px; overflow: hidden; }
+}
+/* Écrans intermédiaires (801–1099 px) : pas de côte à côte, mais le nouveau bloc reste sous les statistiques. */
+@media (min-width: 801px) and (max-width: 1099px) {
+  #room .room-col:first-child { display: flex; flex-direction: column; overflow-y: auto; }
+  #room .room-col:first-child > .panel { flex: 0 0 auto; }
+  #gcBox #gcCards, #gcBox #gcRules { flex: 0 0 auto; }
+  #gcBox .gc-list { grid-template-columns: minmax(0, 1fr); max-height: 300px; flex: 0 0 auto; }
+  #gcRules { max-height: 300px; overflow-y: auto; }
+}
+
+/* iPhone (portrait et paysage) : ordre existant inchangé, nouveau bloc tout en bas. */
+@media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
+  #gcBox { order: 6; width: 100%; }
+  #gcCards, #gcRules { flex: 0 0 auto; }
+  #gcBox .gc-list { grid-template-columns: minmax(0, 1fr); max-height: 394px; flex: 0 0 auto; overflow-y: auto; }
+  #gcRules { max-height: 394px; overflow-y: auto; }
+  #gcBox .gc-tabs { margin-left: 0; }
+}

@@ -1834,6 +1834,102 @@
     if (!br) return '';
     return `<span class="dbr" title="Bracket ${br.bracket} · ${esc(br.label)} (estimation automatique)">B${br.bracket}</span>`;
   }
+  // Bloc de référence Game Changers + règles des brackets, réservé aux admins.
+  // Construit seulement à la demande : hors admin, le bloc reste vide et masqué (aucun calcul, aucun HTML).
+  const gcState = { tab: 'cards', mana: 'all', type: 'all', color: 'all' };
+  const GC_TYPE_OPTS = [['all', 'Tous les types'], ['creature', 'Créatures'], ['land', 'Terrains'], ['artifact', 'Artefacts'], ['enchantment', 'Enchantements'], ['instant', 'Éphémères'], ['sorcery', 'Rituels'], ['planeswalker', 'Planeswalkers']];
+  const GC_MANA_OPTS = [['all', 'Coût : tous'], ['0', 'Mana 0'], ['1', 'Mana 1'], ['2', 'Mana 2'], ['3', 'Mana 3'], ['4', 'Mana 4'], ['5', 'Mana 5'], ['6', 'Mana 6'], ['7+', 'Mana 7+']];
+  const GC_COLOR_OPTS = [['all', 'Toutes les couleurs'], ['W', 'Blanc'], ['U', 'Bleu'], ['B', 'Noir'], ['R', 'Rouge'], ['G', 'Vert'], ['M', 'Multicolore'], ['C', 'Incolore']];
+  function gcTypeFiche(c) {
+    const front = String((c && c.t) || '').split(' // ')[0];
+    if (/Creature/.test(front)) return 'creature';
+    if (/Land/.test(front)) return 'land';
+    if (/Artifact/.test(front)) return 'artifact';
+    if (/Enchantment/.test(front)) return 'enchantment';
+    if (/Instant/.test(front)) return 'instant';
+    if (/Sorcery/.test(front)) return 'sorcery';
+    if (/Planeswalker/.test(front)) return 'planeswalker';
+    return '';
+  }
+  function renderGCList_() {
+    const ul = $('#gcList'); if (!ul) return;
+    const all = (MT.GAME_CHANGERS_CARDS || []);
+    const list = all.filter((c) => {
+      const m = Number(c.m) || 0;
+      if (gcState.mana !== 'all') {
+        if (gcState.mana === '7+') { if (m < 7) return false; }
+        else if (m !== Number(gcState.mana)) return false;
+      }
+      if (gcState.type !== 'all' && gcTypeFiche(c) !== gcState.type) return false;
+      if (gcState.color !== 'all') {
+        const ci = c.ci || [];
+        const k = !ci.length ? 'C' : (ci.length > 1 ? 'M' : ci[0]);
+        if (k !== gcState.color) return false;
+      }
+      return true;
+    });
+    const cnt = $('#gcCount');
+    if (cnt) cnt.textContent = list.length === all.length ? `${all.length} cartes` : `${list.length} / ${all.length} cartes`;
+    ul.innerHTML = list.length ? list.map((c) => {
+      const cost = c.c ? manaTxt(c.c) : '';
+      const meta = (cost || c.fast) ? `<span class="gc-meta">${cost}${c.fast ? '<span class="gc-tag">⚡ Fast mana</span>' : ''}</span>` : '';
+      return `<li class="gc-r" data-zimg="${esc(c.img)}" title="${esc(c.n)}">
+        <span class="gc-art"><img src="${esc(c.img)}" alt="" loading="lazy" draggable="false"></span>
+        <span class="gc-info"><b class="gc-name">${esc(c.nf || c.n)}</b>${meta}<span class="gc-type">${esc(c.tf || c.t || '')}</span></span></li>`;
+    }).join('') : '<li class="muted gc-empty">Aucune carte ne correspond.</li>';
+  }
+  function renderGCBox(estAdmin) {
+    const box = $('#gcBox'); if (!box) return;
+    if (!estAdmin) {
+      if (!box.hidden || box.innerHTML) { box.hidden = true; box.innerHTML = ''; delete box.dataset.built; }
+      return;
+    }
+    box.hidden = false;
+    if (box.dataset.built) return;
+    const opt = (a) => a.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
+    box.innerHTML = `<div class="panel-head gc-head">
+        <h3><span class="blk-title">🃏 Game Changers &amp; brackets</span></h3>
+        <span class="gc-tabs" role="tablist">
+          <button type="button" data-gctab="cards" class="${gcState.tab === 'cards' ? 'on' : ''}">Game Changers</button>
+          <button type="button" data-gctab="rules" class="${gcState.tab === 'rules' ? 'on' : ''}">Règles des brackets</button>
+        </span>
+      </div>
+      <div id="gcCards"${gcState.tab === 'rules' ? ' hidden' : ''}>
+        <div class="gc-filters">
+          <select id="gcMana" aria-label="Filtrer par coût en mana">${opt(GC_MANA_OPTS)}</select>
+          <select id="gcType" aria-label="Filtrer par type">${opt(GC_TYPE_OPTS)}</select>
+          <select id="gcColor" aria-label="Filtrer par couleur">${opt(GC_COLOR_OPTS)}</select>
+          <span id="gcCount" class="muted"></span>
+        </div>
+        <ul id="gcList" class="gc-list"></ul>
+      </div>
+      <div id="gcRules"${gcState.tab === 'cards' ? ' hidden' : ''}>
+        <div class="gc-rule"><span class="gc-b">B1</span><div><b>Exhibition</b><p>0 Game Changer · 0–1 tour supplémentaire · pas de combo à deux cartes · pas de destruction massive de terrains.</p></div></div>
+        <div class="gc-rule"><span class="gc-b">B2</span><div><b>Battlecruiser</b><p>0 Game Changer · 0–1 tour supplémentaire · pas de combo à deux cartes · pas de destruction massive de terrains.</p></div></div>
+        <div class="gc-rule"><span class="gc-b">B3</span><div><b>Clash</b><p>0 à 3 Game Changers · aucun Permanent Fast Mana · 0–1 tour supplémentaire · pas de combo à deux cartes · pas de destruction massive de terrains.</p></div></div>
+        <div class="gc-rule"><span class="gc-b">B4</span><div><b>High-Power</b><p>0 à 6 Game Changers, dont 3 Permanent Fast Mana maximum · combos et tours supplémentaires autorisés.</p></div></div>
+        <div class="gc-rule"><span class="gc-b">B5</span><div><b>Unlimited</b><p>Aucune restriction (cEDH inclus) : Game Changers, fast mana, combos, tours supplémentaires et destruction massive de terrains autorisés.</p></div></div>
+        <p class="gc-note">Règles officielles Wizards du 14 décembre 2026. Estimation automatique : les combos à deux cartes ne sont pas détectés ; le bracket affiché est un plancher.</p>
+      </div>`;
+    $('#gcMana').value = gcState.mana; $('#gcType').value = gcState.type; $('#gcColor').value = gcState.color;
+    box.onclick = (e) => {
+      const b = e.target.closest('[data-gctab]'); if (!b) return;
+      gcState.tab = b.dataset.gctab;
+      box.querySelectorAll('[data-gctab]').forEach((x) => x.classList.toggle('on', x === b));
+      const c = $('#gcCards'), r = $('#gcRules');
+      if (c) c.hidden = gcState.tab !== 'cards';
+      if (r) r.hidden = gcState.tab !== 'rules';
+    };
+    box.onchange = (e) => {
+      const t = e.target;
+      if (t.id === 'gcMana') { gcState.mana = t.value; renderGCList_(); }
+      else if (t.id === 'gcType') { gcState.type = t.value; renderGCList_(); }
+      else if (t.id === 'gcColor') { gcState.color = t.value; renderGCList_(); }
+      if (t && t.blur) t.blur();
+    };
+    box.dataset.built = '1';
+    renderGCList_();
+  }
   function renderDeckList_() {
     rebuildXDB(); preEnrichCmds();
     const Lib = MT.Lib; const all = Lib.all(); const myUid = Lib.uid();
@@ -1845,6 +1941,7 @@
     const myRawName = String(LS.get('mt.name', '') || (me() && me().name) || '');
     const myName = pubN(myRawName);
     const estAdmin = /\(admin\)/i.test(myRawName);
+    try { renderGCBox(estAdmin); } catch (e) { console.error('gcBox', e); }
     const isMine = (d) => Lib.owns(d, myName);
     const authors = [...new Map(all.filter((d) => d.author && !isMine(d)).map((d) => [norm(pubN(d.author)), pubN(d.author)])).values()].sort((a, b) => norm(a).localeCompare(norm(b)));
     const selEl = $('#deckWho'); const prevWho = selEl.value || LS.get('mt.deckWho', 'mine');
