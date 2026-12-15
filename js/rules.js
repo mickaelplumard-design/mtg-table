@@ -907,7 +907,7 @@
     const amtOk = (v) => v == null || /^[+-]?\d+$/.test(v) || (fgAmountOk(sc, v) && !/^(Targeted|Triggered)/.test(String(sc.svar[String(v).replace(/^[+-]/, '')] || ''))); // récursion fx → pt bloquée par FX_IN
     const ok = (p) => p.Mode === 'Continuous' && p.Affected && Object.keys(p).every((k) => FG_SPARAMS.has(k)) && (p.Affected === 'You' || safe(p.Affected)) && safe(p.IsPresent)
       && (p.EffectZone == null || p.EffectZone === 'Battlefield') && (p.AddPower || p.AddToughness || p.AddKeyword || p.Goad === 'True') && amtOk(p.AddPower) && amtOk(p.AddToughness) && /^(True)?$/.test(p.Goad || '')
-      && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^(Ward:X|Annihilator:X)$/i.test(k.trim()) || /^Protection:ChosenType$/i.test(k.trim()) || /^Ripple:\d+$/i.test(k.trim()) || /^Retrace$/i.test(k.trim()) || /^PayLifeInsteadOf:[WUBRG]+$/i.test(k.trim())))
+      && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k) || FG_WARD.test(k.trim()) || fgKwTrig(k) || /^(Ward:X|Annihilator:X|Read ahead)$/i.test(k.trim()) || /^Protection:ChosenType$/i.test(k.trim()) || /^Ripple:\d+$/i.test(k.trim()) || /^Retrace$/i.test(k.trim()) || /^PayLifeInsteadOf:[WUBRG]+$/i.test(k.trim())))
       && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '') && (p.CheckSVar == null || amtOk(p.CheckSVar))
       && (p.SVarCompare == null || (/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/.test(p.SVarCompare) && (/\d$/.test(p.SVarCompare) || amtOk(p.SVarCompare.slice(2))))) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare));
     // « This Spacecraft » (vaisseau) doit se lire comme CARDNAME : fgNorm ne connaît que les types génériques,
@@ -1311,7 +1311,7 @@
         const wdx = ks.some((k) => /^Ward:X$/i.test(k)); // « Ward:X », X = marqueurs d'expérience (Minthara)
         const proCh = ks.some((k) => /^Protection:ChosenType$/i.test(k)); // protection contre le type choisi (Serra's Emissary)
         const rip = ks.map((k) => /^Ripple:(\d+)$/i.exec(k)).find(Boolean); // « Ripple:N » (Thrumming Stone)
-        out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, proChosen: proCh, rippleN: rip ? +rip[1] : 0, kw: ks.filter((k) => !FG_WARD.test(k) && !/^(Ward:X|Protection:ChosenType)$/i.test(k) && fgKwKey(k)).map(fgKwKey), wardX: wdx, ward: wd ? (wd[2] ? { life: +wd[2] } : { cost: '{' + wd[1] + '}' }) : null });
+        out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, proChosen: proCh, rippleN: rip ? +rip[1] : 0, readAhead: ks.some((k) => /^Read ahead$/i.test(k)), kw: ks.filter((k) => !FG_WARD.test(k) && !/^(Ward:X|Protection:ChosenType)$/i.test(k) && fgKwKey(k)).map(fgKwKey), wardX: wdx, ward: wd ? (wd[2] ? { life: +wd[2] } : { cost: '{' + wd[1] + '}' }) : null });
         const kt = ks.map(fgKwTrig).filter(Boolean); // mots-clés déclencheurs accordés : capacités déclenchées de la créature elle-même (fire → granted)
         if (kt.length) out.statics.push({ scope: 'fgtrig', fg: p, sc, trs: [].concat(...kt.map((l2) => parseTriggers(l2).map((o) => Object.assign(o, { kwT: true })))), p: 0, t: 0, kw: [] });
         // « Annihilator:X » (Ulamog, the Defiler) : le nombre est un SVar (compteurs +1/+1 de la créature),
@@ -13664,7 +13664,9 @@
       if (others.length) addMulti(s, c.ctrl, `Dévorer ${dvN} (${St().cardName(s, c)}) : sacrifie autant de ${dvLand ? 'terrains' : 'créatures'} que tu veux (${dvN} marqueur(s) +1/+1 chacun).`, others.map((o) => ({ v: o.id, key: o.key, label: St().cardName(s, o), sel: false })), { op: 'devour', id: c.id, n: dvN }, c.key); }
     c.castX = 0;
     { const sg = s.phase === 'game' && sagaSc(s, c); // Saga : arrive avec un marqueur de lore (Read ahead : avec le nombre choisi)
-      if (sg && sg.readAhead) addPick(s, c.ctrl, `${St().cardName(s, c)} : commencer à quel chapitre ? (lecture anticipée)`, ROMAN.slice(0, sg.chap.n).map((x, j) => String(j + 1)), { op: 'fgPick', what: 'readahead', srcId: c.id, it: { kind: 'ability', srcId: c.id, key: c.key, ctrl: c.ctrl } }, c.key, 0, ROMAN.slice(0, sg.chap.n).map((x) => 'Chapitre ' + x));
+      const ra = sg && (sg.readAhead || bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.readAhead
+        && fgValid(s, o, st.fg.Affected, { card: c }) && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] }))));
+      if (sg && ra) addPick(s, c.ctrl, `${St().cardName(s, c)} : commencer à quel chapitre ? (lecture anticipée)`, ROMAN.slice(0, sg.chap.n).map((x, j) => String(j + 1)), { op: 'fgPick', what: 'readahead', srcId: c.id, it: { kind: 'ability', srcId: c.id, key: c.key, ctrl: c.ctrl } }, c.key, 0, ROMAN.slice(0, sg.chap.n).map((x) => 'Chapitre ' + x));
       else if (sg) addCtr(s, c, 'lore', 1); }
     // « As CARDNAME enters, choose a creature type / a color » (Incubateur d'Urza, Ancienne de la cabale…)
     if (s.phase === 'game' && new RegExp('As CARDNAME enters(?: the battlefield)?,(?: you)? choose a creature type', 'i').test(i.text)) {

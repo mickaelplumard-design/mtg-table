@@ -18342,5 +18342,32 @@ t('Auspicious Starrix : exil jusqu\'à X permanents selon le nombre de mutations
   return true;
 });
 
+t('Barbara Wright : les Sagas que tu contrôles ont lecture anticipée', () => {
+  const s = H.game(db);
+  s.phase = 'game'; s.turn = { pid: 'A', n: 3, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  s.stack = s.stack || []; s.choices = s.choices || [];
+  // sans Barbara Wright : la Saga arrive avec un seul marqueur, aucune question
+  const id0 = H.add(s, 'A', k("Urza's Saga"), 'hand');
+  MT.Rules.onMove(s, s.cards[id0], 'stack', 'battlefield');
+  if ((s.choices || []).some((x) => x.op && x.op.what === 'readahead')) return 'question de lecture anticipée posée sans la source';
+  if ((s.cards[id0].counters || {}).lore !== 1) return 'sans la source : lore=' + JSON.stringify(s.cards[id0].counters);
+  // Barbara Wright sur le champ de bataille : la Saga propose les chapitres
+  H.add(s, 'A', k('Barbara Wright'), 'battlefield');
+  const id = H.add(s, 'A', k("Urza's Saga"), 'hand');
+  MT.Rules.onMove(s, s.cards[id], 'stack', 'battlefield');
+  const ch = (s.choices || []).find((x) => x.op && x.op.what === 'readahead');
+  if (!ch) return 'aucune question de lecture anticipée alors que Barbara Wright est en jeu';
+  if ((ch.options || []).length !== 3) return 'chapitres proposés = ' + JSON.stringify(ch.options);
+  MT.Rules.action(s, 'A', { type: 'choose', cid: ch.cid, value: '2' });
+  MT.Rules.sba(s);
+  if ((s.cards[id].counters || {}).lore !== 2) return 'lore après choix du chapitre II = ' + JSON.stringify(s.cards[id].counters);
+  // une Saga adverse n'est pas concernée
+  const idB = H.add(s, 'B', k("Urza's Saga"), 'hand');
+  MT.Rules.onMove(s, s.cards[idB], 'stack', 'battlefield');
+  if ((s.choices || []).some((x) => x.op && x.op.what === 'readahead')) return 'la Saga adverse a reçu la lecture anticipée';
+  if ((s.cards[idB].counters || {}).lore !== 1) return 'Saga adverse : lore=' + JSON.stringify(s.cards[idB].counters);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
