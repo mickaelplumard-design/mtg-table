@@ -21274,5 +21274,23 @@ t('Angel of Suffering sans Forge : bibliothèque courte, autre joueur et perte d
   return s.players.B.life === b - 2 && s.players.A.life === a - 2 ? true : 'les blessures faites à un autre joueur et la perte directe de PV passent';
 });
 
+t('Aunt May : 1 PV par autre créature, +1/+1 seulement pour une araignée', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Aunt May'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  const spider = H.add(s, 'A', k('Skyfisher Spider'), 'hand');
+  const opp = H.add(s, 'B', k('Hill Giant'), 'hand');
+  const life0 = s.players.A.life;
+  MT.State._.moveCard(s, 'A', bear, { zone: 'battlefield', pid: 'A' }, true);
+  H.resolve(s);
+  if (s.players.A.life !== life0 + 1 || ((s.cards[bear].counters || {})['+1/+1'] || 0) !== 0) return 'créature ordinaire : 1 PV, aucun marqueur';
+  MT.State._.moveCard(s, 'A', spider, { zone: 'battlefield', pid: 'A' }, true);
+  H.resolve(s);
+  if (s.players.A.life !== life0 + 2 || ((s.cards[spider].counters || {})['+1/+1'] || 0) !== 1) return 'araignée : 1 PV et un marqueur +1/+1';
+  MT.State._.moveCard(s, 'B', opp, { zone: 'battlefield', pid: 'B' }, true);
+  H.resolve(s);
+  return s.players.A.life === life0 + 2 && !((s.cards[opp].counters || {})['+1/+1']) ? true : 'une créature adverse ne doit rien déclencher';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

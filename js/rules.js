@@ -5895,6 +5895,9 @@
     // « Defined$ AttachedBy TriggeredCardLKICopy » (Reality Acid, Parallax Dementia) : le permanent
     // auquel la carte déclencheuse était attachée
     if (/^AttachedBy /.test(sx)) return fgDefOk(sx.replace(/^AttachedBy /, ''));
+    // « Defined$ TriggeredCardLKICopy.Spider » (Aunt May) : la carte du déclencheur, si elle passe le filtre
+    const mTCD = /^Triggered(?:Card|CardLKICopy|NewCardLKICopy)\.(.+)$/.exec(sx);
+    if (mTCD) return fgKnown(mTCD[1]);
     return (/^Valid\b/i.test(sx) ? [sx] : sx.replace(/\.withoutSuspend$/i, '').split('.!')).every((y) => FG_DEF.test(y.trim())
       || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
   };
@@ -7266,6 +7269,11 @@
             for (const o of defd(mIR[1])) if (o.pid && rem.has(o.pid)) add(o);
             continue;
           }
+          const mTCD = /^Triggered(?:Card|CardLKICopy|NewCardLKICopy)\.(.+)$/.exec(d0);
+          if (mTCD) { // « Defined$ TriggeredCardLKICopy.Spider » (Aunt May) : la carte du déclencheur, filtrée
+            if (tc && fgValid(s, me, mTCD[1], { card: tc })) add({ card: tc });
+            continue;
+          }
           if (/^(?:You|Opponent|Player)\.(?:NonActive|LostLifeThisTurn|descended|withMostLife|attackedYouTheirLastTurn)$/.test(d0)) {
             for (const q of living(s)) if (s.players[q] && fgValid(s, me, d0, { pid: q })) add({ pid: q });
             continue;
@@ -7613,7 +7621,7 @@
           // sur le sort exilé). Les cartes du champ de bataille gardent le chemin habituel.
           const remEx = /^Remembered$/.test(String(p.Defined || '')) ? (me.fgMem || []).map((id) => cardOf(id)).filter((c) => c && zoneOf(s, c.id) === 'exile') : [];
           const remBf = /^Remembered$/.test(String(p.Defined || '')) ? (me.fgMem || []).map((id) => cardOf(id)).filter((c) => c && onBf(c)) : [];
-          const list = api === 'PutCounterAll' ? all(p.ValidCards) : remEx.length ? remEx : /^Remembered$/.test(String(p.Defined || '')) ? remBf : /^Targeted$/.test(String(p.Defined || '')) ? cards('Targeted').filter(onBf) : cards('Self').filter(onBf);
+          const list = api === 'PutCounterAll' ? all(p.ValidCards) : remEx.length ? remEx : /^Remembered$/.test(String(p.Defined || '')) ? remBf : /^Targeted$/.test(String(p.Defined || '')) ? cards('Targeted').filter(onBf) : /^Triggered(?:Card|CardLKICopy|NewCardLKICopy)\b/.test(String(p.Defined || '')) ? defd(p.Defined).map((o) => o.card).filter((x) => x && onBf(x)) : cards('Self').filter(onBf);
           if (p.RememberPut === 'True' && api === 'PutCounterAll') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
           // « CounterType$ EachFromSource | EachFromSource$ TriggeredCardLKICopy » (The Ozolith) :
           // on reprend chaque type de marqueur que la carte du déclencheur avait en quittant le champ
