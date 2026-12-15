@@ -18,13 +18,20 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 048 cartes automatisées sur 34 482** (87,1 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 049 cartes automatisées sur 34 482** (87,1 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 581 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 780 cartes bloquées, 7 sans fiche.
+  **10 582 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 779 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Hunting Velociraptor** (4 decks) : « Dinosaur spells you cast have prowl {2}{R} » — la statique Forge
+  `Continuous | Affected$ Dinosaur.YouCtrl+wasCast | AffectedZone$ Stack | AddKeyword$ Prowl:2 R` est reconnue
+  (`scope: fgprowl`, `Prowl:2 R` → `{2}{R}`), le moteur retient les types de créature ayant infligé des blessures
+  de combat ce tour (`p.prwT`), et `handAlts` propose le coût alternatif (prowl imprimé ou accordé) seulement
+  après ces blessures. Testé dans les deux sens : refusé avant toute blessure de combat, accepté ensuite et payé
+  `{2}{R}`. Mesure : decks **10 581 → 10 582 / 11 368**, corpus **30 048 → 30 049 / 34 482**, bloquées
+  **780 → 779**, pondéré **98,6 %** ; gain 1 carte (4 decks), 0 perte.
 - **Gilraen, Dúnedain Protector** (4 decks) : capacité activée « Exile another target creature you control.
   You may return that card to the battlefield under its owner's control. If you don't, at the beginning of the
   next end step, return that card to the battlefield under its owner's control with a vigilance counter and a
