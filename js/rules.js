@@ -294,7 +294,7 @@
     'LandPlayed', 'Cycled', 'Milled', 'MilledAll', 'DamageDealtOnce', 'DiscardedAll', 'TapsForMana', 'ManaAdded', 'Taps', 'Untaps', 'Scry', 'Surveil', 'Explores', 'Proliferate',
     'LosesGame', 'TurnBegin', 'RolledDie', 'RolledDieOnce', 'Connive', 'Transformed', 'Mutates', 'BecomeMonarch',
     'SacrificedOnce', 'MilledOnce', 'LifeLostAll', 'SpellCastOrCopy', 'SpellCopy', 'Countered', 'CounterRemoved', 'PayLife', 'BecomesCrewed', 'ChangesController', 'SearchedLibrary',
-    'BecomeMonstrous', 'CommitCrime', 'AbilityCast', 'BecomesTargetOnce', 'AttackersDeclaredOneTarget', 'DamageAll', 'Exiled', 'DungeonCompleted', 'SpellAbilityCast', 'Foretell', 'Always', 'TurnFaceUp', 'ExcessDamage', 'ExcessDamageAll', 'DamagePreventedOnce', 'RingTemptsYou', 'TapAll', 'ManifestDread', 'ManaExpend', 'CounterPlayerAddedAll', 'AbilityTriggered', 'DayTimeChanges', 'ElementalBend', 'Exploited', 'UnlockDoor', 'FullyUnlock', 'AbilityResolves', 'Vote', 'FlippedCoin', 'Unattached']);
+    'BecomeMonstrous', 'CommitCrime', 'AbilityCast', 'BecomesTargetOnce', 'AttackersDeclaredOneTarget', 'DamageAll', 'Exiled', 'DungeonCompleted', 'SpellAbilityCast', 'Foretell', 'Always', 'TurnFaceUp', 'ExcessDamage', 'ExcessDamageAll', 'DamagePreventedOnce', 'RingTemptsYou', 'TapAll', 'ManifestDread', 'ManaExpend', 'CounterPlayerAddedAll', 'AbilityTriggered', 'DayTimeChanges', 'ElementalBend', 'Exploited', 'UnlockDoor', 'FullyUnlock', 'AbilityResolves', 'Vote', 'FlippedCoin', 'Unattached', 'Forage']);
   for (const x of ['ValidSpellAbility', 'List', 'Attacked', 'FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'DamageAmount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition', 'OrderDuplicates', 'IsSingleTarget']) FG_PARAMS.add(x);
   const FG_VPARAMS = ['ValidAttackers', 'ValidAttackingPlayer', 'ValidDefenders', 'ValidCard', 'ValidSource', 'ValidTarget', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'TargetsValid', 'ValidPlayer', 'IsPresent', 'ValidToken', 'ValidCards', 'AttackingPlayer', 'ValidOriginalController', 'ValidAttachment'];
   const FG_PHASE = { Upkeep: 'upkeep', Draw: 'draw', Main1: 'main1', BeginCombat: 'bcombat', EndCombat: 'ecombat', Main2: 'main2', 'End of Turn': 'end', 'End Of Turn': 'end', Cleanup: 'cleanup' };
@@ -1648,7 +1648,7 @@
       case 'ChangesController': r = vc('ValidCard', { card: o }) && vc('ValidOriginalController', { pid: ctx.prev }); break;
       case 'BecomesTargetOnce': r = vc('ValidTarget', { card: o }) && (p.ValidSource === 'Spell' ? !!ctx.spell : p.ValidSource === 'Activated' ? !ctx.spell : vc('ValidSource', ctx.other ? { card: ctx.other } : null)); break;
       case 'Explores': case 'Connive': r = vc('ValidCard', { card: o }) && (p.ValidExplored == null || (s.cards[ctx.explored] && fgValid(s, c, p.ValidExplored, { card: s.cards[ctx.explored] }))); break;
-      case 'Scry': case 'Surveil': case 'Proliferate': case 'DungeonCompleted': case 'Foretell': case 'PayLife': case 'SearchedLibrary': case 'CommitCrime': case 'LosesGame': case 'TurnBegin': case 'RolledDieOnce': r = vc('ValidPlayer', { pid: ctx.pid }); break;
+      case 'Scry': case 'Surveil': case 'Proliferate': case 'DungeonCompleted': case 'Foretell': case 'PayLife': case 'SearchedLibrary': case 'CommitCrime': case 'LosesGame': case 'TurnBegin': case 'RolledDieOnce': case 'Forage': r = vc('ValidPlayer', { pid: ctx.pid }); break;
       case 'RolledDie': { const m = String(p.ValidResult || '').match(/^(GE|LE|EQ|GT|LT|NE)?(\d+)$/); r = vc('ValidPlayer', { pid: ctx.pid }) && (!m || fgCmp(ctx.dmg, m[1] || 'EQ', +m[2])) && (p.RolledToVisitAttractions !== 'True' || !!ctx.visit); break; }
       case 'FlippedCoin': r = vc('ValidPlayer', { pid: ctx.pid }) && (p.ValidResult == null || (p.ValidResult === 'Win' ? !!ctx.win : !ctx.win)); break;
       case 'DamageDealtOnce': r = vc('ValidSource', { card: o }) && (p.CombatDamage !== 'True' || !!ctx.combat) && (p.CombatDamage !== 'False' || !ctx.combat); break;
@@ -5840,6 +5840,7 @@
   };
   // <<< ATTRACTIONS-FIN
   const FG_API = {
+    Nothing: [], // « AB$ Nothing | Cost$ Forage » : payer le coût est tout l'effet
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost', 'DividedAsYouChoose', 'ReplaceDyingDefined'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW', 'CounterType', 'CounterNum'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
     PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'TypeList', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'ValidCards2', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
@@ -6655,7 +6656,7 @@
       // (« Artifact;Creature/artifact or creature »). Le cas « X » reste celui de Myr Battlesphere.
       const tapXFixed = !!tapXCost && /^\d+$/.test(tapXCost[1]) && fgKnown(String(tapXCost[2]).split('/')[0]);
       if (tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !tapXFixed && (sc.svar[tapXCost[1]] !== 'Count$xPaid' || !fgKnown(String(tapXCost[2]).split('/')[0]))) return 'cout ' + api0(p);
-      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/Card\.TriggeredCards>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref))))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
+      if (p.Cost && !sacCost && !tapXCost && !(seen.size === 1 && /^A#/.test(ref)) && !(seen.size === 1 && ((/^PayLife<\w+>$/.test(p.Cost) && fgAmountOk(sc, p.Cost.slice(8, -1))) || /^\d+$/.test(p.Cost) || (/^X$/.test(p.Cost) && /^(White|Blue|Black|Red|Green|Colorless|W|U|B|R|G|C)$/.test(String(p.XColor || ''))) || (!!fgManaCostSym(p.Cost) && fgMayCostDesc(sc, ref)) || (/^ExileFromGrave<\d+\/Card\.TriggeredCards>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^(?:\d+\s+)?Discard<1\/Card>$/.test(p.Cost) && fgMayCostDesc(sc, ref)) || (/^Draw<([^/>]+)\/(?:You|Player)>$/.test(p.Cost) && fgMayCostDesc(sc, ref) && fgAmountOk(sc, /^Draw<([^/>]+)\//.exec(p.Cost)[1])) || (/^Behold<\d+\/[^>]+>$/.test(p.Cost) && fgKnown(String(p.Cost).replace(/^Behold<\d+\//, '').replace(/>$/, '')) && fgMayCostDesc(sc, ref)) || /^Forage$/.test(p.Cost)))) return 'cout ' + api0(p); // coût payé pendant la résolution (« you may pay … If you do »)
       const api = fgApi(p);
       // Nœud sans DB$/SP$/AB$ : ce n'est pas un effet (valeur Count$, indicateur d'IA, relais SubAbility…) : rien à exécuter
       if (!api) continue;
@@ -7160,6 +7161,17 @@
           const dscB = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
           addAsk(s, ctrl, `${St().cardName(s, me)} : bénir un ${fltB} (le choisir ou le révéler) ? (« ${dscB} »)`,
             { op: 'fgBeholdCost', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti, bf: bfB.map((c) => c.id), hd: hdB }, it.key);
+          return;
+        }
+        // « you may forage » (Curious Forager, Bushy Bodyguard, Corpseberry Cultivator) : exiler trois cartes de son
+        // cimetière ou sacrifier une Nourriture. Coût payé sur réponse oui, l'effet suit (cpaid).
+        if (/^Forage$/.test(p.Cost || '')) {
+          const gyF = ((s.players[ctrl] && s.players[ctrl].zones.graveyard) || []).filter((id) => { const cc = s.cards[id]; return cc && zoneOf(s, id) === 'graveyard'; });
+          const foodsF = bfCards(s).filter((cc) => cc && cc.ctrl === ctrl && isType(s.db, cc, 'Food') && !fgStat(s, 'CantSacrifice', { card: cc }));
+          if (gyF.length < 3 && !foodsF.length) return; // impossible de fourrager : le coût n'est pas payé, l'effet n'a pas lieu
+          const dscF = String(p.SpellDescription || it.fgDesc || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
+          addAsk(s, ctrl, `${St().cardName(s, me)} : fourrager (exiler trois cartes de ton cimetière ou sacrifier une Nourriture) ? (« ${dscF} »)`,
+            { op: 'fgForage', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ctx.ti }, it.key);
           return;
         }
         const tapXC = /^tapXType<X\/([^>]+)>$/.exec(p.Cost);
@@ -15013,7 +15025,50 @@
     const who = pl ? pn(s, pl) : St().cardName(s, c);
     addPick(s, pid, `Combien de blessures sur ${who} ? (${left} à répartir)`, opts, { op: 'divideAmt', left, ids: ids.slice(1), srcId, id: pl ? null : c.id, pl }, null, 1, opts);
   }
+  // Fourrage (Curious Forager, Bushy Bodyguard, Corpseberry Cultivator) : exiler trois cartes de son cimetière ou
+  // sacrifier une Nourriture. Une fois payé : événement F:Forage puis suite de la chaîne Forge (cpaid).
+  function fgForageExileAsk(s, pid, o, key) {
+    const gy = ((s.players[pid] || {}).zones || {}).graveyard || [];
+    const ids = gy.filter((id) => { const cc = s.cards[id]; return cc && zoneOf(s, id) === 'graveyard'; });
+    if (ids.length < 3) return false;
+    addMulti(s, pid, `§0 : choisis trois cartes de ton cimetière à exiler (fourrage).`,
+      ids.map((id) => ({ v: id, key: s.cards[id].key, label: St().cardName(s, s.cards[id]), sel: false })), o, key);
+    return true;
+  }
+  function fgForageFoodAsk(s, pid, o, key) {
+    const foods = bfCards(s).filter((cc) => cc && cc.ctrl === pid && isType(s.db, cc, 'Food') && !fgStat(s, 'CantSacrifice', { card: cc })).map((cc) => cc.id);
+    if (!foods.length) return false;
+    const nm = (id) => (s.db[(s.cards[id] || {}).key] || {}).nameFr || (s.db[(s.cards[id] || {}).key] || {}).name || id;
+    if (foods.length === 1) { fgForageSacFood(s, pid, foods[0], o, key); return true; }
+    addPick(s, pid, `§0 : quelle Nourriture sacrifier (fourrage) ?`, foods, Object.assign({ op: 'fgForageFood' }, o), key, foods.length, foods.map(nm));
+    return true;
+  }
+  function fgForageSacFood(s, pid, id, o, key) {
+    const cc = s.cards[id]; if (!cc || zoneOf(s, id) !== 'battlefield') return;
+    const kSrc = o.srcId && s.cards[o.srcId] ? s.cards[o.srcId].key : key;
+    St().moveCard(s, cc.ctrl, id, { zone: 'graveyard' }, true);
+    L(s, pid, `${pn(s, pid)} sacrifie §0 (fourrage pour §1).`, [cc.key, kSrc]);
+    fire(s, 'F:Sacrificed', { pid, card: cc });
+    fgForagePaid(s, o, pid);
+  }
+  function fgForagePaid(s, o, pid) {
+    const me = o.srcId && s.cards[o.srcId];
+    const fe = me && fgEntry(s, o.it);
+    fire(s, 'F:Forage', { pid });
+    if (fe) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
+  }
   function answerMulti(s, ch, values) {
+    if (ch.op && ch.op.op === 'fgForageExile') { // cartes exilées du cimetière pour le coût « Forage »
+      const oF = ch.op;
+      const ids = [...new Set((Array.isArray(values) ? values : []).filter((id) => { const cc = s.cards[id]; return cc && zoneOf(s, id) === 'graveyard'; }))].slice(0, 3);
+      if (ids.length < 3) { L(s, ch.pid, `Fourrage annulé : il faut exiler trois cartes de son cimetière.`, [], 'sys'); return; }
+      const keys = ids.map((id) => s.cards[id].key);
+      for (const id of ids) { const cc = s.cards[id]; St().moveCard(s, cc.owner || ch.pid, id, { zone: 'exile' }, true); }
+      const kSrc = oF.srcId && s.cards[oF.srcId] ? s.cards[oF.srcId].key : ch.key;
+      L(s, ch.pid, `${pn(s, ch.pid)} fourrage : exile trois cartes de son cimetière (§0, §1, §2) pour §3.`, keys.concat([kSrc]));
+      fgForagePaid(s, oF, ch.pid);
+      return;
+    }
     if (ch.op && ch.op.op === 'linkedExile') { // Grasp of Fate : exil lié au départ de la source
       const src0 = ch.op.id ? s.cards[ch.op.id] : null;
       const ids = (values || []).filter((v) => s.cards[v]);
@@ -15805,6 +15860,16 @@
       if (fe) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, cpaid: o.ref });
       return true;
     }
+    if (o.op === 'fgForageWay') { // façon de fourrager choisie : exil de trois cartes ou sacrifice d'une Nourriture
+      if (!(ch.options || []).includes(String(value))) return false;
+      if (value === 'food') return fgForageFoodAsk(s, ch.pid, Object.assign({}, o, { op: 'fgForageFood' }), ch.key);
+      return fgForageExileAsk(s, ch.pid, Object.assign({}, o, { op: 'fgForageExile' }), ch.key);
+    }
+    if (o.op === 'fgForageFood') { // Nourriture choisie pour payer le coût « Forage »
+      const cc = s.cards[value]; if (!cc || zoneOf(s, value) !== 'battlefield') return false;
+      fgForageSacFood(s, ch.pid, value, o, ch.key);
+      return true;
+    }
     if (o.op === 'fgCost') {
       // Toute réponse doit CONSOMMER la question, y compris « je ne paie pas » : sinon le choix reste
       // en attente et se réarme indéfiniment (« you may pay any amount of life » à X = 0).
@@ -16585,6 +16650,22 @@
       if (!cands.length) { L(s, ch.pid, `Rien à sacrifier pour §0.`, [ch.key]); return; }
       const nm = (id) => (s.db[(s.cards[id] || {}).key] || {}).nameFr || (s.db[(s.cards[id] || {}).key] || {}).name || id;
       addPick(s, ch.pid, `§0 : quel permanent sacrifier ?`, cands, { op: 'fgSacPick', it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti, sac: o.sac, nSac: o.nSac, done: o.done || 0 }, ch.key, cands.length, cands.map(nm));
+      return;
+    }
+    if (o.op === 'fgForage') { // coût « Forage » : exiler trois cartes de son cimetière ou sacrifier une Nourriture
+      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe) return;
+      if (!yes) { L(s, ch.pid, `${pn(s, ch.pid)} ne fourrage pas (§0).`, [ch.key]); return; }
+      const gy = ((s.players[ch.pid] || {}).zones || {}).graveyard || [];
+      const canEx = gy.filter((id) => s.cards[id] && zoneOf(s, id) === 'graveyard').length >= 3;
+      const canFd = bfCards(s).some((cc) => cc && cc.ctrl === ch.pid && isType(s.db, cc, 'Food') && !fgStat(s, 'CantSacrifice', { card: cc }));
+      if (!canEx && !canFd) { L(s, ch.pid, `Fourrage impossible pour §0 : moins de trois cartes au cimetière et aucune Nourriture.`, [ch.key], 'sys'); return; }
+      const base = { it: o.it, ref: o.ref, srcId: o.srcId, lki: o.lki, ti: o.ti };
+      if (canEx && canFd) {
+        addPick(s, ch.pid, `§0 : comment fourrager ?`, ['exile', 'food'], Object.assign({ op: 'fgForageWay' }, base), ch.key, 2, ['Exiler trois cartes de mon cimetière', 'Sacrifier une Nourriture']);
+        return;
+      }
+      if (canEx) fgForageExileAsk(s, ch.pid, Object.assign({ op: 'fgForageExile' }, base), ch.key);
+      else fgForageFoodAsk(s, ch.pid, Object.assign({ op: 'fgForageFood' }, base), ch.key);
       return;
     }
     if (o.op === 'fgBeholdCost') { // coût « Behold<1/Dragon> » (Sarkhan, Dragon Ascendant)

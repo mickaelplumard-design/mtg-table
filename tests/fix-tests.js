@@ -21422,5 +21422,84 @@ t('Essence Channeler : le gain de vie pose un marqueur, la mort le transmet à l
   return nb === 2 ? true : 'la cible doit recevoir les 2 marqueurs de la créature morte (vu ' + nb + ')';
 });
 
+// Lot 506. Forage (mot-clé d'action) : Curious Forager, Bushy Bodyguard, Corpseberry Cultivator —
+// coût Forage (exiler trois cartes de son cimetière ou sacrifier une Nourriture), événement F:Forage
+// (« Whenever you forage ») et AB$ Nothing / ImmediateTrigger.
+const curfCard = {
+  key: 'curf552', name: 'Curious Forager', type: 'Creature — Elf Scout', power: '3', toughness: '2', cost: '{2}{G}', cmc: 3,
+  text: 'Whenever Curious Forager enters, you may forage. When you do, return target permanent card from your graveyard to your hand. (To forage, exile three cards from your graveyard or sacrifice a Food.)',
+  forge: 'Name:Curious Forager\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigImmediateTrig | TriggerDescription$ Whenever CARDNAME enters, you may forage. When you do, return target permanent card from your graveyard to your hand.\nSVar:TrigImmediateTrig:AB$ ImmediateTrigger | Cost$ Forage | Execute$ TrigReturn | SpellDescription$ When you do, return target permanent card from your graveyard to your hand.\nSVar:TrigReturn:DB$ ChangeZone | Origin$ Graveyard | Destination$ Hand | ValidTgts$ Permanent.YouOwn | TgtPrompt$ Select target permanent to return from your graveyard',
+};
+const bbusCard = {
+  key: 'bbus552', name: 'Bushy Bodyguard', type: 'Creature — Squirrel Warrior', power: '2', toughness: '2', cost: '{1}{G}', cmc: 2,
+  text: 'When this creature enters, you may forage. If you do, put two +1/+1 counters on it. (To forage, exile three cards from your graveyard or sacrifice a Food.)',
+  forge: 'Name:Bushy Bodyguard\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigPutCounter | OptionalDecider$ You | TriggerDescription$ When this creature enters, you may forage. If you do, put two +1/+1 counters on it.\nSVar:TrigPutCounter:AB$ PutCounter | Cost$ Forage | CounterType$ P1P1 | CounterNum$ 2',
+};
+const cberCard = {
+  key: 'cber552', name: 'Corpseberry Cultivator', type: 'Creature — Squirrel Warlock', power: '2', toughness: '2', cost: '{1}{B}{G}', cmc: 3,
+  text: 'At the beginning of combat on your turn, you may forage. (Exile three cards from your graveyard or sacrifice a Food.)\nWhenever you forage, put a +1/+1 counter on this creature.',
+  forge: 'Name:Corpseberry Cultivator\nT:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigStep | TriggerDescription$ At the beginning of combat on your turn, you may forage. (Exile three cards from your graveyard or sacrifice a Food.)\nSVar:TrigStep:AB$ Nothing | Cost$ Forage\nT:Mode$ Forage | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ Whenever you forage, put a +1/+1 counter on CARDNAME.\nSVar:TrigPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1',
+};
+const foodTok552 = { key: 'food552', name: 'Food', type: 'Token Artifact — Food', text: '{2}, {T}, Sacrifice this artifact: You gain 3 life.' };
+
+t('Curious Forager : fourrage = exil de 3 cartes du cimetière, puis retour d’une carte en main', () => {
+  const db2 = Object.assign({}, db, { curf552: curfCard });
+  const s = H.game(db2);
+  const gy = [H.add(s, 'A', k('Grizzly Bears'), 'graveyard'), H.add(s, 'A', k('Hill Giant'), 'graveyard'),
+    H.add(s, 'A', k('Island'), 'graveyard'), H.add(s, 'A', k('Mountain'), 'graveyard')];
+  const cf = H.add(s, 'A', 'curf552', 'hand');
+  H.act(s, 'A', { type: 'cast', id: cf, free: true });
+  H.multiValues = [gy[0], gy[1], gy[2]];
+  H.resolve(s);
+  H.multiValues = null;
+  if (!gy.slice(0, 3).every((id) => H.zone(s, id) === 'exile')) return 'les trois cartes choisies doivent être exilées (' + gy.slice(0, 3).map((id) => H.zone(s, id)) + ')';
+  if (!s.players.A.searching) return 'la fenêtre du cimetière doit s’ouvrir pour le retour en main';
+  H.act(s, 'A', { type: 'searchPick', id: gy[3] });
+  if (s.players.A.searching) H.act(s, 'A', { type: 'searchDone' });
+  H.resolve(s);
+  if (H.zone(s, gy[3]) !== 'hand') return 'la quatrième carte doit revenir en main (zone=' + H.zone(s, gy[3]) + ')';
+  const cov = MT.Rules.coverage(db2, 'curf552');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
+t('Bushy Bodyguard : refus = rien ; accepter sacrifie un Food et pose deux marqueurs +1/+1', () => {
+  const db2 = Object.assign({}, db, { bbus552: bbusCard, food552: foodTok552 });
+  let s = H.game(db2);
+  let food = H.add(s, 'A', 'food552', 'battlefield');
+  let bb = H.add(s, 'A', 'bbus552', 'hand');
+  H.act(s, 'A', { type: 'cast', id: bb, free: true });
+  H.yes = false; H.resolve(s); H.yes = true;
+  if (H.zone(s, food) !== 'battlefield' || ((s.cards[bb].counters || {})['+1/+1'] || 0)) return 'refus : le Food reste et aucun marqueur';
+  s = H.game(db2);
+  food = H.add(s, 'A', 'food552', 'battlefield');
+  bb = H.add(s, 'A', 'bbus552', 'hand');
+  H.act(s, 'A', { type: 'cast', id: bb, free: true });
+  H.resolve(s);
+  if (H.zone(s, food) !== 'graveyard') return 'le Food doit être sacrifié (zone=' + H.zone(s, food) + ')';
+  const n = ((s.cards[bb].counters || {})['+1/+1'] || 0);
+  if (n !== 2) return 'deux marqueurs +1/+1 attendus (vu ' + n + ')';
+  const cov = MT.Rules.coverage(db2, 'bbus552');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
+t('Corpseberry Cultivator : fourrage au début du combat, puis « chaque fois que vous fourragez » pose un marqueur', () => {
+  const db2 = Object.assign({}, db, { cber552: cberCard });
+  const s = H.game(db2);
+  const gy = [H.add(s, 'A', k('Grizzly Bears'), 'graveyard'), H.add(s, 'A', k('Hill Giant'), 'graveyard'), H.add(s, 'A', k('Island'), 'graveyard')];
+  const cb = H.add(s, 'A', 'cber552', 'battlefield');
+  MT.Rules.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  H.multiValues = gy.slice();
+  H.resolve(s);
+  H.multiValues = null;
+  if (!gy.every((id) => H.zone(s, id) === 'exile')) return 'les trois cartes du cimetière doivent être exilées';
+  const n = ((s.cards[cb].counters || {})['+1/+1'] || 0);
+  if (n !== 1) return 'le déclencheur « chaque fois que vous fourragez » doit poser un marqueur (vu ' + n + ')';
+  const cov = MT.Rules.coverage(db2, 'cber552');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
