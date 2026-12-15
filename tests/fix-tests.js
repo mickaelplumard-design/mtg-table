@@ -21222,5 +21222,57 @@ t('Alms Collector : le joueur qui allait piocher choisit entre deux contrôleurs
     ? true : 'seuls C et le contrôleur choisi doivent piocher';
 });
 
+const angelMillText = 'If damage would be dealt to you, prevent that damage and mill twice that many cards.';
+const angelMillCard = {
+  name: 'Angel of Suffering', type: 'Creature — Nightmare Angel', power: '5', toughness: '3', text: `Flying\n${angelMillText}`,
+  forge: `Name:Angel of Suffering\nTypes:Creature Nightmare Angel\nR:Event$ DamageDone | ActiveZones$ Battlefield | ValidTarget$ You | ReplaceWith$ DoubleMill | AlwaysReplace$ True | PreventionEffect$ True | Description$ ${angelMillText}\nSVar:DoubleMill:DB$ Mill | Defined$ ReplacedTarget | NumCards$ X\nSVar:X:ReplaceCount$DamageAmount/Twice`,
+};
+
+t('Angel of Suffering : prévient les blessures de combat sans lien de vie, commandant ni monarque', () => {
+  const s = H.game({ ...db, angelMill: angelMillCard });
+  H.add(s, 'A', 'angelMill', 'battlefield');
+  H.add(s, 'A', 'angelMill', 'battlefield');
+  const src = s.cards[H.add(s, 'B', k('Hill Giant'), 'battlefield')];
+  src.isCmd = true; src.permKw = { lifelink: true };
+  s.monarch = 'A';
+  const top = Array.from({length: 7}, () => H.add(s, 'A', k('Swamp'), 'library'));
+  s.players.A.zones.library = top.slice();
+  s.combat = { attackers: { [src.id]: 'A' }, blockers: {}, blocked: {}, pw: {} };
+  const a = s.players.A.life, b = s.players.B.life;
+  MT.Rules._combatDamage(s, false);
+  return s.players.A.life === a && s.players.B.life === b && !s.players.A.cmdDmg.B && s.monarch === 'A'
+    && top.slice(0, 6).every((id) => H.zone(s, id) === 'graveyard') && H.zone(s, top[6]) === 'library'
+    ? true : 'six cartes meulées une seule fois, sans blessures ni conséquences de combat';
+});
+
+t('Angel of Suffering : meule même si les blessures ne peuvent pas être prévenues', () => {
+  const s = H.game({ ...db, angelMill: angelMillCard, noPrevention: {
+    name: 'Source témoin', type: 'Creature', power: '3', toughness: '3', text: "Damage that would be dealt by creatures you control can't be prevented.",
+    forge: "Name:Source témoin\nTypes:Creature\nS:Mode$ CantPreventDamage | ValidSource$ Creature.YouCtrl | Description$ Damage that would be dealt by creatures you control can't be prevented.",
+  } });
+  H.add(s, 'A', 'angelMill', 'battlefield');
+  const src = s.cards[H.add(s, 'B', 'noPrevention', 'battlefield')];
+  const top = Array.from({length: 5}, () => H.add(s, 'A', k('Swamp'), 'library'));
+  s.players.A.zones.library = top.slice();
+  const a = s.players.A.life;
+  const dealt = MT.Rules.dealDamage(s, src, 'B', { pid: 'A' }, 2, false);
+  return dealt === 2 && s.players.A.life === a - 2 && top.slice(0, 4).every((id) => H.zone(s, id) === 'graveyard') && H.zone(s, top[4]) === 'library'
+    ? true : `deux blessures infligées et quatre cartes meulées (infligées : ${dealt}, PV : ${s.players.A.life}, cimetière : ${top.filter((id) => H.zone(s, id) === 'graveyard').length}, statiques : ${JSON.stringify(MT.Rules._info(s.db, src).statics.map((st) => st.scope))})`;
+});
+
+t('Angel of Suffering sans Forge : bibliothèque courte, autre joueur et perte de vie', () => {
+  const s = H.game({ ...db, angelMill: { ...angelMillCard, forge: null } });
+  H.add(s, 'A', 'angelMill', 'battlefield');
+  const src = s.cards[H.add(s, 'B', k('Hill Giant'), 'battlefield')];
+  const top = H.add(s, 'A', k('Swamp'), 'library');
+  s.players.A.zones.library = [top];
+  const a = s.players.A.life, b = s.players.B.life;
+  MT.Rules.dealDamage(s, src, 'B', { pid: 'A' }, 3, false);
+  if (s.players.A.life !== a || H.zone(s, top) !== 'graveyard' || s.players.A.lost) return 'la bibliothèque courte ne doit pas empêcher la prévention ni faire perdre';
+  MT.Rules.dealDamage(s, src, 'B', { pid: 'B' }, 2, false);
+  MT.Rules._apply(s, { kind: 'spell', ctrl: 'A' }, 'You lose 2 life.', null);
+  return s.players.B.life === b - 2 && s.players.A.life === a - 2 ? true : 'les blessures faites à un autre joueur et la perte directe de PV passent';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

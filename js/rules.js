@@ -839,6 +839,11 @@
     // « All damage that would be dealt to you … is dealt to ~ / enchanted creature / equipped creature instead » (Ancient Adamantoise, With Great Power, Pariah's Shield)
     if (p.Event === 'DamageDone' && /^(Self|Enchanted|Equipped)$/.test(p.DamageTarget || '') && only(['ValidTarget', 'DamageTarget', 'IsPresent', 'PresentDefined']) && p.ValidTarget && fgKnown(String(p.ValidTarget).split(',').filter((a) => !/^(You|Opponent|Player)$/.test(a.trim())).join(',') || 'Card')
       && (!p.IsPresent || (p.IsPresent === 'Card.equipping' && p.PresentDefined === 'Self')) && b0 && b0.DB === 'ReplaceEffect' && b0.VarName === 'Affected' && b0.VarValue === p.DamageTarget && Object.keys(b0).every((k) => ['DB', 'VarName', 'VarValue', 'VarType'].includes(k))) return { k: 'dmgRedir', to: p.DamageTarget };
+    // Prévention avec effet supplémentaire : la meule a lieu même si les blessures sont imblocables par une prévention (615.12).
+    if (p.Event === 'DamageDone' && p.ValidTarget === 'You' && p.PreventionEffect === 'True' && p.AlwaysReplace === 'True'
+      && only(['ValidTarget', 'PreventionEffect', 'AlwaysReplace']) && b0 && b0.DB === 'Mill' && b0.Defined === 'ReplacedTarget'
+      && Object.keys(b0).every((k) => ['DB', 'Defined', 'NumCards'].includes(k))
+      && String(sc.svar[b0.NumCards] || b0.NumCards || '') === 'ReplaceCount$DamageAmount/Twice') return { k: 'dmgMill', mult: 2 };
     // « If damage would be dealt to ~, prevent it and remove that many / a +1/+1 counter(s) from it » (Protean Hydra, Unbreathing Horde)
     if (p.Event === 'DamageDone' && p.PreventionEffect === 'True' && only(['ValidTarget', 'PreventionEffect', 'AlwaysReplace']) && /^Card\.Self(\+counters_GE1_[A-Z0-9]+)?$/.test(p.ValidTarget || '') && b0 && b0.DB === 'RemoveCounter' && /^(Self|ReplacedTarget)$/.test(b0.Defined) && FG_CTR[b0.CounterType]
       && Object.keys(b0).every((k) => ['DB', 'Defined', 'CounterType', 'CounterNum', 'RememberAmount', 'SubAbility'].includes(k))) {
@@ -1071,7 +1076,15 @@
         if (r.length && r[0][1] >= 0.7 && (!oth || oth[1] < r[0][1] - 0.1)) { mine = r.filter(([p]) => p.Description === r[0][0].Description).map(([p]) => p); fz.push([mine[0].Description, l]); }
       }
       const rmine = (sc.repl || []).filter((p) => p.Description && dSame(p.Description, l));
-      if (rmine.length && !mine.length && rmine.every((p) => fgRepl(sc, p))) { out.lines.push(l); for (const p of rmine) out.statics.push({ scope: 'fgrep', fg: Object.fromEntries(Object.entries(p).map(([a, v]) => [a, /^Valid/.test(a) ? String(v).split(',').filter((x) => !/^Emblem\b/.test(x.trim())).join(',') : v])), sc, rp: fgRepl(sc, p), p: 0, t: 0, kw: [] }); continue; }
+      if (rmine.length && !mine.length && rmine.every((p) => fgRepl(sc, p))) {
+        out.lines.push(l);
+        for (const p of rmine) {
+          const rp = fgRepl(sc, p);
+          if (rp.k === 'dmgMill' && !out.drop.includes(l)) out.drop.push(l); // le texte seul est un repli, pas une deuxième prévention
+          out.statics.push({ scope: 'fgrep', fg: Object.fromEntries(Object.entries(p).map(([a, v]) => [a, /^Valid/.test(a) ? String(v).split(',').filter((x) => !/^Emblem\b/.test(x.trim())).join(',') : v])), sc, rp, p: 0, t: 0, kw: [] });
+        }
+        continue;
+      }
       // Une ligne Oracle qui réunit une statique et un remplacement décrits séparément (Infinite Coursework :
       // « Enchanted creature loses all abilities AND doesn't untap during … ») : le remplacement fait partie
       // de la même ligne, on l'enregistre aussi pour qu'il s'applique (étape de dégagement).
@@ -1942,6 +1955,7 @@
       if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) { out.push({ scope: 'you', fogCre: true, p: 0, t: 0, kw: [] }); continue; } // Statecraft
       if ((m = l.match(/^creatures with power (\d+) or less can['\u2019]t attack you(?: or planeswalkers you control)?$/i))) { out.push({ scope: 'self', noAtkPow: +m[1], p: 0, t: 0, kw: [] }); continue; } // Reverence
       if ((m = l.match(/^if a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus (\d+) instead$/i))) { out.push({ scope: 'self', dmgPlus: +m[1], p: 0, t: 0, kw: [] }); continue; } // Artist's Talent (niveau 3)
+      if (/^if damage would be dealt to you, prevent that damage and mill twice that many cards$/i.test(l)) { out.push({ scope: 'fgrep', fg: { ValidTarget: 'You' }, rp: { k: 'dmgMill', mult: 2 }, p: 0, t: 0, kw: [] }); continue; }
       if (/^if a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards$/i.test(l)) { out.push({ scope: 'self', dmgToMill: true, p: 0, t: 0, kw: [] }); continue; } // The Mindskinner
       if ((m = l.match(/^(?:CARDNAME|this [a-z]+)['\u2019]s power and toughness are each equal to the number of cards exiled with it$/i))) { out.push({ scope: 'self', cdaExile: true, p: 0, t: 0, kw: [] }); continue; } // Unlicensed Hearse
       if ((m = l.match(/^creatures with no abilities get ([+-]\d+)\/([+-]\d+)$/i))) { out.push({ scope: 'all', noAb: true, p: +m[1], t: +m[2], kw: [] }); continue; } // Muraganda Petroglyphs
@@ -5503,6 +5517,14 @@
       const ab = absorbOf(s, s.cards[tgt.id]);
       if (ab > 0) { const k = Math.min(ab, n); n -= k; L(s, srcCtrl, `🛡 Absorption : ${k} blessure(s) prévenue(s) sur §0.`, [s.cards[tgt.id].key]); if (n <= 0) return prev(); }
     }
+    const millRepls = tgt.pid && s.players[tgt.pid] ? fgRepls(s, 'dmgMill').filter(([o, p]) => fgValid(s, o, p.ValidTarget, { pid: tgt.pid })) : [];
+    const millDamage = ([o, , r]) => {
+      const m = n * r.mult;
+      L(s, tgt.pid, noPrev ? `§0 : ${n} blessure(s) qui ne peuvent pas être prévenues ; ${pn(s, tgt.pid)} doit meuler ${m} carte(s).`
+        : `§0 prévient ${n} blessure(s) ; ${pn(s, tgt.pid)} doit meuler ${m} carte(s).`, [o.key], 'sys');
+      mill(s, tgt.pid, m);
+    };
+    if (millRepls.length && !noPrev) { prev(); millDamage(millRepls[0]); return 0; }
     const kw = src ? kwOf(s, src) : {}; let excess = 0;
     if (tgt.pid) {
       const p = s.players[tgt.pid]; if (!p) return 0; if (n > 0 && s.turn) p.dmgT = s.turn.n;
@@ -5558,6 +5580,7 @@
       for (const e of ['F:ExcessDamage', 'F:ExcessDamageAll']) fire(s, e, { card: src, other: s.cards[tgt.id], dmg: excess, combat: !!combat });
     }
     if (src && !combat) fire(s, 'F:DamageDoneOnce', { card: src, srcs: [src], other: tgt.id ? s.cards[tgt.id] : null, pid: tgt.pid || null, dmg: n, combat: false });
+    for (const r of millRepls) millDamage(r); // 615.5 et 615.12 : effet supplémentaire après les blessures non prévenues.
     return n;
   }
   // Ajoute des marqueurs en tenant compte des effets de doublement (Saison de la multiplication…)
@@ -17762,7 +17785,8 @@
       const keep = hits.filter(([src]) => isType(s.db, src, s.fogF.notType));
       if (keep.length !== hits.length) { hits.length = 0; hits.push(...keep); L(s, null, `🛡 Blessures de combat des créatures autres que ${s.fogF.notType} prévenues ce tour-ci.`, [], 'combat'); }
     }
-    for (const [src, tgt, n] of hits) if (n > 0) dealDamage(s, src, src.ctrl, tgt, n, true);
+    // Les conséquences groupées ne voient que les blessures réellement infligées.
+    for (const h of hits) if (h[2] > 0) h[2] = dealDamage(s, h[0], h[0].ctrl, h[1], h[2], true);
     // « Whenever one or more creatures deal combat damage to a player / to CARDNAME » : une fois par cible
     { const by = new Map(); for (const [src, tgt, n] of hits) { if (n <= 0) continue; const k = tgt.pid ? 'p:' + tgt.pid : tgt.id; if (!by.has(k)) by.set(k, { tgt, srcs: [], n: 0 }); by.get(k).srcs.push(src); by.get(k).n += n; }
       const bs = new Map(); for (const [src, , n] of hits) if (n > 0) bs.set(src, (bs.get(src) || 0) + n);
