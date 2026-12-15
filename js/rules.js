@@ -6415,6 +6415,12 @@
       // conditionnelles comprises (Bonehoard Dracosaur : les deux jetons restaient « à faire à la main »).
       if (!sc.svar[n] && /^Play$/.test(n) && p.RememberObjects) { out.push({ k: 'may', st: { Affected: 'Card.IsRemembered', AffectedZone: 'Exile', MayPlay: 'True' }, own: p.EffectOwner || null, forget: p.ForgetOnMoved || null }); continue; }
       if (!sc.svar[n]) return 'statique ' + n; const st = fgParams(sc.svar[n]);
+      // « Creatures your opponents control block this turn if able » (Brutal Hordechief) : statique MustBlock portée
+      // par l'effet sur un filtre de créatures (aucune carte mémorisée), lue par confirmBlock.
+      if (st.Mode === 'MustBlock' && !p.RememberObjects && eot && st.ValidCreature && fgKnown(st.ValidCreature) && only(st, ['Mode', 'ValidCreature', 'Description'])) { out.push({ k: 'mustBlkAll', st }); continue; }
+      // « You choose how those creatures block » (Brutal Hordechief) : le contrôleur de l'effet déclare les bloqueurs
+      // des adversaires pour le tour (s.players[q].declBlk, lu à l'étape blockers).
+      if (st.Mode === 'Continuous' && /^Player\.Opponent$/.test(st.Affected || '') && /^You$/.test(st.DeclaresBlockers || '') && eot && only(st, ['Mode', 'Affected', 'DeclaresBlockers', 'Description'])) { out.push({ k: 'declBlk', st }); continue; }
       if (st.Mode === 'Continuous' && st.MayPlay === 'True' && REM.test(st.Affected || '') && /^(Exile|Graveyard)$/.test(st.AffectedZone || 'Exile') && p.RememberObjects
         && only(st, ['Mode', 'Affected', 'AffectedZone', 'MayPlay', 'MayPlayWithoutManaCost', 'MayPlayLimit', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayLookAt', 'Description', 'CheckSVar', 'SVarCompare', 'Condition']))
         out.push({ k: 'may', st, cond: (st.CheckSVar || st.Condition) ? { name: st.CheckSVar || null, expr: st.CheckSVar ? sc.svar[st.CheckSVar] : null, cmp: st.SVarCompare || 'GE1', cond: st.Condition || null } : null });
@@ -8784,6 +8790,10 @@
               L(s, ctrl, `§0 ne peut pas attaquer ${pn(s, o.pid)} ni ses planeswalkers ce tour-ci.`, [me.key]);
             }
             if (k === 'mustBlk') for (const c of rem.filter(onBf)) { c.mustBlockT = s.turn ? s.turn.n : 0; L(s, ctrl, `§1 bloque ce tour-ci si possible (§0).`, [me.key, c.key]); }
+            // Brutal Hordechief : « Les créatures des adversaires bloquent ce tour-ci si possible » (filtre du script).
+            if (k === 'mustBlkAll') { s.fgEff = (s.fgEff || []).concat({ k: 'mustBlkAll', ctrl, srcId: me.id, fg: st, until, n: n0 }); L(s, ctrl, `Les créatures adverses bloquent ${until ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'} si possible (§0).`, [me.key]); }
+            // … et « tu choisis comment ces créatures bloquent » (déclarant des bloqueurs des adversaires, ce tour-ci).
+            if (k === 'declBlk') { const P2 = s.players[ctrl]; if (P2) P2.declBlk = { n: n0, until }; L(s, ctrl, `${pn(s, ctrl)} choisit comment les créatures adverses bloquent ${until ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'} (§0).`, [me.key]); }
             // « That token attacks this combat if able » (Howlsquad Heavy) : la statique MustAttack de l'effet ne
             // se contente pas de rester dans fgEff — elle pose le drapeau lu par confirmAttack (c.forceAtk).
             if (k === 'mustAttack') for (const c of rem.filter(onBf)) { c.forceAtk = s.turn ? s.turn.n : 0; L(s, ctrl, `§1 attaque ce combat si possible (§0).`, [me.key, c.key]); }
@@ -17143,7 +17153,15 @@
         // Déclarant des bloqueurs : le défenseur lui-même, sauf si un effet a donné ce choix à un autre joueur
         // (Odric, Master Tactician → s.combat.chooser). `decl` retient, pour chaque défenseur, qui déclare.
         const ch = s.combat.chooser && s.players[s.combat.chooser] && !s.players[s.combat.chooser].lost ? s.combat.chooser : null;
-        s.combat.decl = {}; for (const d of defs) s.combat.decl[d] = ch && ch !== d ? ch : d;
+        // Brutal Hordechief (« you choose how those creatures block ») : un effet du tour donne à un joueur la
+        // déclaration des bloqueurs des défenseurs adverses (s.players[q].declBlk, posé par l'effet Forge).
+        const chooserOf = (d) => {
+          if (ch && ch !== d) return ch;
+          for (const q of living(s)) { const dc = s.players[q] && s.players[q].declBlk;
+            if (dc && q !== d && s.turn && dc.n === s.turn.n && !s.players[q].lost) return q; }
+          return d;
+        };
+        s.combat.decl = {}; for (const d of defs) s.combat.decl[d] = chooserOf(d);
         s.combat.pending = [...new Set(defs.filter((d) => s.players[d].zones.battlefield.some((id) => canBlockAny(s, s.cards[id], d))).map((d) => s.combat.decl[d]))];
         if (!s.combat.pending.length) { L(s, null, 'Aucun bloqueur possible.', [], 'sys');
           // Personne ne peut bloquer : les attaquantes sont « non bloquées » tout de suite. Sans ce
@@ -18449,7 +18467,10 @@
               cb.mustBf = (cb.mustBf || 0) + 1;
               if (cb.mustBf > 3) { cb.blockers[id] = mustB[0].id; cb.mustBf = 0; L(s, pid, `§0 doit bloquer : le blocage est appliqué d'office sur §1.`, [b.key, mustB[0].key], 'combat'); continue; }
               warn(s, pid, '§0 doit bloquer §1 (cette créature doit être bloquée si possible).', [b.key, mustB[0].key]); return true; } }
-          if (!cb.blockers[id] && (fgStat(s, 'MustBlock', { card: b }) || (s.turn && b.mustBlockT === s.turn.n)) && canBlockAny(s, b, b.ctrl)) {
+          // Brutal Hordechief : « Les créatures adverses bloquent ce tour-ci si possible » — statique MustBlock
+          // portée par un effet (filtre du script, aucune carte mémorisée).
+          const mustAll = !cb.blockers[id] && (s.fgEff || []).some((e) => e.k === 'mustBlkAll' && (!s.turn || e.n === s.turn.n) && fgValid(s, { id: e.srcId, ctrl: e.ctrl }, e.fg.ValidCreature || 'Creature', { card: b }));
+          if (!cb.blockers[id] && (fgStat(s, 'MustBlock', { card: b }) || (s.turn && b.mustBlockT === s.turn.n) || mustAll) && canBlockAny(s, b, b.ctrl)) {
             // « bloque à chaque combat si possible » : blocage obligatoire. Après trois refus (cas d'un
             // joueur automatique qui n'assignera jamais ce bloqueur), le moteur l'applique lui-même.
             cb.mustRf = (cb.mustRf || 0) + 1;
@@ -18463,7 +18484,7 @@
                 continue;
               }
             }
-            warn(s, pid, '§0 bloque à chaque combat si possible.', [b.key]); return true;
+            warn(s, pid, mustAll ? '§0 doit bloquer ce tour-ci si possible.' : '§0 bloque à chaque combat si possible.', [b.key]); return true;
           }
         }
         for (const [o, q] of fgStatsAll(s, 'BlockRestrict')) if (Object.keys(cb.blockers).length > +q.MaxBlockers) { warn(s, pid, `Au plus ${q.MaxBlockers} créature(s) peuvent bloquer ce combat (§0).`, [o.key]); return true; }

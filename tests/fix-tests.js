@@ -20700,5 +20700,61 @@ t("Emberwilde Captain : blessures à l'attaquant égal au nombre de cartes de sa
   return true;
 });
 
+// 504. Brutal Hordechief : « {3}{R/W}{R/W} : Creatures your opponents control block this turn if able, and you
+// choose how those creatures block. » Statiques MustBlock (filtre Creature.OppCtrl) et Continuous DeclaresBlockers$ You
+// portées par l'effet : les bloqueurs adverses sont obligatoires et c'est A qui les déclare pour le tour.
+t("Brutal Hordechief : les créatures adverses bloquent si possible, et c'est A qui déclare leurs bloqueurs", () => {
+  const key = k('Brutal Hordechief');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const prep = (active) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 90, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const chief = H.add(s, 'A', key, 'battlefield');
+    const atk = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const blk = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+    if (active) {
+      for (let i = 0; i < 3; i++) { const m = H.add(s, 'A', k('Mountain'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: m }); }
+      for (let i = 0; i < 2; i++) { const p = H.add(s, 'A', k('Plains'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: p }); }
+      const chk = MT.Rules.activateCheck(s, 'A', chief, 0);
+      if (!chk.ok) throw new Error('activation refusée : ' + chk.why);
+      H.act(s, 'A', { type: 'activate', id: chief, idx: 0 });
+      if (!s.stack[0]) throw new Error('capacité non empilée');
+      H.resolve(s);
+      if (!(s.fgEff || []).some((e) => e.k === 'mustBlkAll')) throw new Error('statique MustBlock non posée : ' + JSON.stringify((s.fgEff || []).map((e) => e.k)));
+    }
+    s.turn.step = 'attackers'; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: atk, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    H.resolve(s); // déclencheur d'attaque (perte de 1 PV par le défenseur)
+    MT.Rules.enter(s, 'blockers');
+    return { s, atk, blk };
+  };
+  // Sans l'activation : le défenseur B déclare, et peut ne pas bloquer.
+  const o = prep(false);
+  if (o.s.combat.decl.B !== 'B') return 'sans effet, decl.B = ' + JSON.stringify(o.s.combat.decl);
+  if (!(o.s.combat.pending || []).includes('B')) return 'sans effet, B devrait être sollicité : ' + JSON.stringify(o.s.combat.pending);
+  H.act(o.s, 'B', { type: 'confirmBlock' });
+  if ((o.s.combat.pending || []).includes('B')) return 'sans effet, le refus de bloquer est refusé à tort';
+  // Avec l'activation : A déclare les bloqueurs de B, B ne peut plus, et ne pas bloquer est refusé.
+  const a = prep(true);
+  if (!a.s.players.A.declBlk || a.s.players.A.declBlk.n !== 90) return 'declBlk non posé : ' + JSON.stringify(a.s.players.A.declBlk);
+  if (a.s.combat.decl.B !== 'A') return 'decl.B = ' + JSON.stringify(a.s.combat.decl) + ' (A attendu)';
+  if (!(a.s.combat.pending || []).includes('A')) return 'pending = ' + JSON.stringify(a.s.combat.pending) + ' (A attendu)';
+  if ((a.s.combat.pending || []).includes('B')) return 'B est encore sollicité alors qu’il ne déclare plus';
+  H.act(a.s, 'B', { type: 'block', id: a.blk, att: a.atk });
+  if (a.s.combat.blockers[a.blk]) return 'B a pu bloquer alors que la déclaration lui a été retirée';
+  H.act(a.s, 'A', { type: 'confirmBlock' });
+  if (!(a.s.combat.pending || []).includes('A')) return 'le refus sans bloquer a été accepté (obligation de bloquer ignorée)';
+  if (!/doit bloquer ce tour-ci/i.test((a.s.lastWarn || {}).msg || '')) return 'avertissement = ' + JSON.stringify(a.s.lastWarn);
+  H.act(a.s, 'A', { type: 'block', id: a.blk, att: a.atk });
+  if (a.s.combat.blockers[a.blk] !== a.atk) return 'le bloquage n’a pas été enregistré — ' + ((a.s.lastWarn || {}).msg || '?');
+  H.act(a.s, 'A', { type: 'confirmBlock' });
+  if (!a.s.combat.blocked || !a.s.combat.blocked[a.atk]) return 'attaquant bloqué non enregistré : ' + JSON.stringify(a.s.combat.blocked);
+  if ((a.s.combat.pending || []).length) return 'la déclaration n’est pas refermée : ' + JSON.stringify(a.s.combat.pending);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
