@@ -18,13 +18,21 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 042 cartes automatisées sur 34 482** (87,1 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 043 cartes automatisées sur 34 482** (87,1 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 575 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 786 cartes bloquées, 7 sans fiche.
+  **10 576 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 785 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Derevi, Empyrial Tactician** (4 decks) : « {1}{G}{W}{U} : Put Derevi onto the battlefield from the command
+  zone. » Capacité activée depuis la zone de commandement (`fromCmd` dans `activateCheck`) : le script Forge
+  `ChangeZone | ActivationZone$ Command | Origin$ Command | Destination$ Battlefield` est accepté (`selfCmd`
+  hors du refus `r13`) et la résolution place la carte elle-même sur le champ de bataille sans taxe de commandant.
+  Testé dans les deux sens : sans mana l'activation est refusée ; avec 4 terrains la capacité est empilée (la carte
+  reste en zone de commandement) puis la carte arrive sur le champ de bataille, contrôleur A. Mesure :
+  decks **10 575 → 10 576 / 11 368**, corpus **30 042 → 30 043 / 34 482**, bloquées **786 → 785**, pondéré
+  **98,6 %** ; gain 1 carte, 0 perte.
 - **Brutal Hordechief** (4 decks) : « {3}{R/W}{R/W} : Creatures your opponents control block this turn if able, and
   you choose how those creatures block. » Deux statiques portées par un effet `Effect` (aucune carte mémorisée) :
   `MustBlock | ValidCreature$ Creature.OppCtrl` (drapeau `mustBlkAll` dans `s.fgEff`, lu par `confirmBlock`) et
