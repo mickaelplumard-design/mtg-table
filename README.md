@@ -18,13 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 893 cartes automatisées sur 34 482** (86,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 894 cartes automatisées sur 34 482** (86,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 518 cartes automatisées sur 11 368** soit **92,6 %**, et **98,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 843 cartes bloquées, 7 sans fiche.
+  **10 519 cartes automatisées sur 11 368** soit **92,6 %**, et **98,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 842 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Secret Arcade // Dusty Parlor** (4 decks) : « Nonland permanents you control and permanent spells you control
+  are enchantments in addition to their other types. » La statique Forge qui change aussi le type des sorts sur la
+  pile (`AffectedZone$ Battlefield,Stack`, portée `fgsty`) est désormais reconnue : côté champ de bataille, les
+  permanents non-terrain du contrôleur reçoivent le type Enchantement (`tyMod`) ; côté pile, un sort de permanent
+  est vu comme un sort d'enchantement (déclencheurs « quand vous lancez un sort d'enchantement »). Débloque aussi le
+  corpus. 1 carte aux decks (4 emplacements, pondéré 98,4 %), 1 au corpus, 0 perte.
 - **Izzet Generatorium** (4 decks) : « {T} : Draw a card. Activate only if you've paid or lost four or more {E}
   this turn. » L'énergie dépensée (ou perdue) est désormais comptée par tour (`Count$CountersRemovedThisTurn
   ENERGY You`), et l'activation lit la condition du texte (`actIf EnergyPaid`). Débloque aussi le corpus. 1 carte
