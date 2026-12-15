@@ -1821,6 +1821,19 @@
   // Deck « armé » pour la suppression en deux appuis (🗑 → ✓) : l'état survit au redessin de la liste
   let deckArm = { id: '', t: 0 };
   function renderDeckList() { try { renderDeckList_(...arguments); } catch (e) { console.error('deckList', e); try { const dl = $('#deckList'); if (dl) dl.innerHTML = `<li class="muted">Erreur d’affichage de la liste : ${esc(e && e.message || e)}</li>`; } catch (e2) { /* ignore */ } } }
+  // Bracket affiché dans la bibliothèque, uniquement pour les admins (même règle que l'analyse du deck).
+  const deckBrCache = new Map();
+  function bracketBadgeHTML(d, estAdmin) {
+    if (!estAdmin || !d || d.stub || !Array.isArray(d.cards) || !d.db) return '';
+    const k = d.id + ':' + d.v;
+    let br = deckBrCache.get(k);
+    if (br === undefined) {
+      try { br = MT.Deck.deckBracket(d.cards, d.db) || null; } catch (e) { br = null; }
+      if (br && deckBrCache.size < 300) deckBrCache.set(k, br);
+    }
+    if (!br) return '';
+    return `<span class="dbr" title="Bracket ${br.bracket} · ${esc(br.label)} (estimation automatique)">B${br.bracket} · ${esc(br.label)}</span>`;
+  }
   function renderDeckList_() {
     rebuildXDB(); preEnrichCmds();
     const Lib = MT.Lib; const all = Lib.all(); const myUid = Lib.uid();
@@ -1829,7 +1842,9 @@
     const q = norm($('#deckSearch').value.trim());
     // Filtre : mes decks (créés ici ou avec mon pseudo) / tous / decks d'un joueur
     // « (admin) » ne fait pas partie du pseudo : les decks de « Micka (admin) » restent les decks de Micka
-    const myName = pubN(LS.get('mt.name', '') || (me() && me().name) || '');
+    const myRawName = String(LS.get('mt.name', '') || (me() && me().name) || '');
+    const myName = pubN(myRawName);
+    const estAdmin = /\(admin\)/i.test(myRawName);
     const isMine = (d) => Lib.owns(d, myName);
     const authors = [...new Map(all.filter((d) => d.author && !isMine(d)).map((d) => [norm(pubN(d.author)), pubN(d.author)])).values()].sort((a, b) => norm(a).localeCompare(norm(b)));
     const selEl = $('#deckWho'); const prevWho = selEl.value || LS.get('mt.deckWho', 'mine');
@@ -1877,9 +1892,10 @@
       const thumb = `<span class="dcmds">${(cmdLs.length ? cmdLs : [null]).map(thumbOf).join('')}</span>`;
       const pris = inUse[d.id];
       const colPris = pris && pris.length ? (pris[0].c || '') : '';
+      const brHtml = bracketBadgeHTML(d, estAdmin);
       return `<li class="${pris ? 'inuse' : ''}${d.id === sel ? ' sel' : ''}" data-deck="${esc(d.id)}"${colPris ? ` style="--used:${esc(colPris)}"` : ''}${pris ? ` title="Joué par ${esc(pris.map((x) => x.n).join(', '))}"` : ''}>
         ${thumb}
-        <span class="grow"><b class="dname">${esc(d.name)}</b><span class="by">par <b${(() => { const c = nameColor(pubN(d.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}</span></span>
+        <span class="grow"><span class="dhead"><b class="dname">${esc(d.name)}</b>${brHtml}</span><span class="by">par <b${(() => { const c = nameColor(pubN(d.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}</span></span>
         <button class="small ghost" data-view="${d.id}" title="${mine ? 'Voir et modifier le deck' : 'Voir le deck'}">Deck</button>
         ${mine ? `<button class="small ghost${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? ' armed' : ''}" data-del="${d.id}" title="${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? 'Appuie encore pour supprimer' : 'Supprimer (pour tout le monde)'}">${(deckArm.id === d.id && Date.now() - deckArm.t < 6000) ? '✓' : '🗑'}</button>` : ''}</li>`;
     }).join('') : `<li class="muted">${scoped.length ? 'Aucun deck ne correspond.' : (who === 'mine' && all.length ? 'Tu n’as pas encore de deck : importe ta liste ci-dessous, ou choisis « Tous les decks ».' : 'Aucun deck. Importe ta liste ci-dessous.')}</li>`;
