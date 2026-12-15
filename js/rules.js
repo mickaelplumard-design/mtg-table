@@ -4188,6 +4188,7 @@
     what = String(what).replace(/\.$/, '').trim();
     if ((m = what.match(/^(.+?) cards? in your graveyard$/i))) return p.zones.graveyard.filter((id) => s.cards[id] && matchF(s, s.cards[id], m[1])).length;
     if (/^cards? in your graveyard$/i.test(what)) return p.zones.graveyard.length;
+    if (/^creatures? in your party$/i.test(what)) return new Set([].concat(...bfCards(s).filter((o) => o.ctrl === pid && isType(s.db, o, 'Creature')).map((o) => ['Cleric', 'Rogue', 'Warrior', 'Wizard'].filter((t0) => isType(s.db, o, t0))))).size; // groupe : un rôle de chaque (Thwart the Grave)
     if (/^cards? in your hand$/i.test(what)) return p.zones.hand.filter((id) => id !== (self && self.id)).length;
     if (/^opponent you have$/i.test(what)) return living(s).filter((q) => q !== pid).length;
     if (/^basic land type among lands you control$/i.test(what)) { const T = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']; return T.filter((ty) => bfCards(s).some((o) => o.ctrl === pid && isType(s.db, o, ty))).length; }
@@ -7895,6 +7896,7 @@
             // « Return it to its owner's hand at the beginning of your next end step » (Greasefang).
             const atkPid = p.Attacking === 'True' ? ((s.combat && s.combat.attackers && s.combat.attackers[me.id]) || it.ctxTgt || null) : null;
             startZonePick(s, ctrl, { what: 'card', n, dest: to === 'hand' ? 'hand' : to === 'library' ? 'top' : p.Tapped === 'True' ? 'bft' : 'bf', optional: p.TargetMin === '0', fg: p.ValidTgts, fgSrc: { id: me.id, ctrl }, attachTo: attTo, atkPid, eotHome: /^Hand$/i.test(String(p.AtEOT || '')), eotSac: /^Sacrifice$/i.test(String(p.AtEOT || '')), mem: p.RememberChanged === 'True' ? me.id : null, fgThen: p.SubAbility && sc.svar[p.SubAbility] ? { it, srcId: me.id, ref: p.SubAbility, lki: ctx.lki, ti: ctx.ti } : null }, it);
+            if (p.SubAbility && sc.svar[p.SubAbility]) return; // la suite attend la carte choisie (Thwart the Grave : seconde cible)
             break;
           }
           let list;
@@ -18137,7 +18139,8 @@
     // le texte Oracle n'est jamais lu, ses fragments ne sont donc pas des manques.
     // … et ses statiques doivent être réellement produites par le moteur : sinon la carte « joue »
     // sans appliquer une part de son texte (aura de contrôle, anthem…).
-    const fgStatOk = !sc || (sc.stat || []).every((st) => !!st.Mode && ((i.statics || []).some((x) => x.fg === st || x.wrap === st) || (st.Mode === 'CantBlock' && /^(Card\.)?Self$/i.test(String(st.ValidCard || '')) && i.kw && i.kw.cantBlock))); // CantBlock lu comme mot-clé (Razorlash)
+    const statProd = (st) => i.statics.some((x) => x.fg === st || x.wrap === st) || (st.Mode === 'ReduceCost' && (i.rmods || []).some((m) => m.fp === st || /^(selfReduce|fgSelfReduce|reduce)$/.test(m.k))); // ReduceCost lue dans les rmods (selfReduce / fgSelfReduce)
+    const fgStatOk = !sc || (sc.stat || []).every((st) => !!st.Mode && (statProd(st) || (st.Mode === 'CantBlock' && /^(Card\.)?Self$/i.test(String(st.ValidCard || '')) && i.kw && i.kw.cantBlock))); // CantBlock lu comme mot-clé (Razorlash)
     const fgDriven = sc && fgStatOk && (i.trig.length + i.acts.length > 0
       ? i.trig.every((t) => t.fgx && fgOk(t.fgx)) && i.acts.every((a) => (a.mana && !a.fgx) || (a.craft && !a.fgx) || (a.fgx && fgOk(a.fgx)))
       : !!(spRef && fgOk(spRef)));
@@ -18147,7 +18150,7 @@
     const fgScripted = !!sc && (sc.trig.length + sc.abil.length + (sc.stat || []).length) > 0
       && sc.trig.every((pp) => !pp.Execute || !fgWhy(sc, pp.Execute))
       && sc.abil.every((pp, ix) => !pp.AB || /^Mana/.test(pp.AB) || !fgWhy(sc, 'A#' + ix))
-      && (sc.stat || []).every((st) => !!st.Mode && i.statics.some((x) => x.fg === st || x.wrap === st)) // identité : la statique est bien produite, quel que soit son type (fg:, fgcda…)
+      && (sc.stat || []).every((st) => !!st.Mode && statProd(st)) // identité : la statique est bien produite, quel que soit son type (fg:, fgcda… ou rmod ReduceCost)
       && (sc.repl || []).every((rp) => !!rp.Mode && !!fgRepl(sc, rp, true));
     if (fgDriven) return out;
     if (/\b(Instant|Sorcery)\b/.test(i.type)) {

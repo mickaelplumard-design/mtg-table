@@ -19787,5 +19787,48 @@ t('Druid of Purification : choix par joueur des permanents d’autrui, puis dest
   return true;
 });
 
+// 478. Thwart the Grave : coût réduit d'un mana par rôle du groupe (party), puis retour de la créature ciblée
+// et d'au plus une carte de Cleric/Rogue/Warrior/Wizard du cimetière.
+t("Thwart the Grave : coût −1 par rôle du groupe et retour de deux cartes de créature du cimetière", () => {
+  const key = k('Thwart the Grave');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // Coût : groupe avec un Cleric (deux Clercs = toujours un seul rôle) → −1 ; sans groupe → aucune réduction et refus
+  { const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 6, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', k('Soul Warden'), 'battlefield'); H.add(s, 'A', k('Soul Warden'), 'battlefield');
+    H.lands(s, 'A', k('Swamp'), 5);
+    const id = H.add(s, 'A', key, 'hand');
+    const chk = MT.Rules.castCheck(s, 'A', id, { force: true });
+    if (!chk.ok) return 'refusé avec 5 terrains et un Cleric en jeu : ' + chk.why;
+    if (chk.adj !== -1) return 'réduction = ' + chk.adj + ' (attendu −1 pour un seul rôle, même avec deux Clercs)';
+  }
+  { const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 6, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    H.lands(s, 'A', k('Swamp'), 5);
+    const id = H.add(s, 'A', key, 'hand');
+    const chk = MT.Rules.castCheck(s, 'A', id, { force: true });
+    if (chk.ok || chk.adj !== 0) return 'sans groupe : ' + JSON.stringify({ ok: chk.ok, adj: chk.adj, why: chk.why });
+  }
+  // Effet : la créature visée et le Cleric du cimetière reviennent sur le champ de bataille
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 6, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', k('Soul Warden'), 'battlefield');
+  const ours = H.add(s, 'A', k('Grizzly Bears'), 'graveyard');
+  const clerc = H.add(s, 'A', k('Soul Warden'), 'graveyard');
+  for (const lid of H.lands(s, 'A', k('Swamp'), 5)) H.act(s, 'A', { type: 'tapMana', id: lid });
+  const id = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id });
+  let picks = 0;
+  for (let i = 0; i < 80 && (s.stack.length || (s.choices || []).length || s.players.A.search); i++) {
+    const pa = s.players.A;
+    if (pa.search && pa.searching) { MT.Rules.action(s, 'A', { type: 'searchPick', id: picks === 0 ? ours : clerc }); picks++; continue; }
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    MT.Rules.action(s, (s.prio && s.prio.pid) || 'A', { type: 'pass' });
+  }
+  if (picks !== 2) return picks + ' choix de carte(s) (2 attendus : la créature visée puis le Cleric)';
+  if (H.zone(s, ours) !== 'battlefield') return 'Grizzly Bears en ' + H.zone(s, ours) + ' (champ de bataille attendu)';
+  if (H.zone(s, clerc) !== 'battlefield') return 'le Cleric du cimetière en ' + H.zone(s, clerc) + ' (champ de bataille attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
