@@ -30,6 +30,8 @@
     R0.__filtreCibles = true;
   })();
   const $ = (s, r) => (r || document).querySelector(s);
+  // Point séparateur des salles et des statistiques : plus gros qu'un « · » et toujours blanc.
+  const DOT = '<span class="dotsep" aria-hidden="true"></span>';
   // Symboles de jeu qui n'ont pas de texte dans nos chaînes (« {T} ») : la flèche sens horaire des cartes
   // Scryfall renvoie une vignette « Reverse face not yet available » quand le verso n'est pas révélé :
   // ce n'est pas une face, elle ne doit jamais s'afficher.
@@ -995,8 +997,8 @@
           k: keys[0] || '', ks: keys, is: infos.map((x) => x.i), col: p.color || '' };
       }).filter((x) => x.n);
       const who = paused && plSave.length ? plTxtGame({ pl: plSave, host, players: names, code: g.code }) : plTxt(names, cols);
-      return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> · <span class="muted">${where}</span>
-        <span class="muted">· ${who}</span></span>
+      return `<li class="mine"><span class="grow"><b>${esc(g.code)}</b> ${DOT} <span class="muted">${where}</span>
+        <span class="muted">${DOT} ${who}</span></span>
         <button class="small primary" data-rresume="${esc(g.code)}"${cannotPlay ? ' data-rspec="1"' : ''} title="${cannotPlay ? 'Regarder la partie sans jouer' : (paused ? 'Reprendre cette partie' : 'Rejoindre cette partie')}">${cannotPlay ? 'Spectateur' : (paused ? 'Reprendre' : 'Rejoindre')}</button>
         ${(estHote || estAdmin) ? `<button class="small ghost" data-rdel="${esc(g.code)}" title="Supprimer cette partie sauvegardée">🗑</button>` : ''}</li>`;
     }).join('');
@@ -1028,8 +1030,8 @@
       const inPlayers = (r.players || []).some((n) => meKey && pubKey(String(n)) === meKey);
       const isAdmin = /\(admin\)/i.test(String(LS.get('mt.name', '')));
       const back = (last && last.code === r.code) || hostedByMe;
-      return `<li><span class="grow"><b>${esc(r.code)}</b> · ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
-        <span class="muted">· ${inGame ? plTxtGame(plSalle(r)) : plTxt(r.players || [], colsOf(r))}</span></span>
+      return `<li><span class="grow"><b>${esc(r.code)}</b> ${DOT} ${inGame ? `<span class="muted">Tour ${+r.turn || 1}</span>` : '<span class="ok">salle ouverte</span>'}
+        <span class="muted">${DOT} ${inGame ? plTxtGame(plSalle(r)) : plTxt(r.players || [], colsOf(r))}</span></span>
         ${inGame
           // Une partie en cours ne s'ouvre qu'à ses joueurs (ou à son hôte) : on ne rejoint pas la table
           // de quelqu'un d'autre par erreur, on la regarde (👁).
@@ -1039,7 +1041,7 @@
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
     const hereHTML = (/^[A-Z0-9]{4,}$/.test(curCode) && (!V || V.phase !== 'game'))
-      ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> · <span class="ok">Salle ouverte</span> <span class="muted">· Tu es dedans</span></span></li>` : '';
+      ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> ${DOT} <span class="ok">Salle ouverte</span> <span class="muted">${DOT} Tu es dedans</span></span></li>` : '';
     const rl = $('#roomsList');
     const html = hereHTML + othersHTML + mineHTML || '<li class="muted">Aucune salle ouverte.</li>';
     // On ne redessine que si le contenu change : une annonce reçue entre les deux appuis d'une poubelle
@@ -1235,7 +1237,7 @@
   // Statistiques des decks (dans ce navigateur) : victoires / défaites / égalités des parties jouées ici
   function statsHTML(id) {
     const st = LS.get('mt.stats', {})[id]; if (!st || !(st.w + st.l + st.d)) return '';
-    return ` <span class="dstats"><span class="sw">${st.w} Victoire${st.w > 1 ? 's' : ''}</span> · <span class="sl">${st.l} Défaite${st.l > 1 ? 's' : ''}</span>${st.d ? ` · <span class="sd">${st.d} Nulle${st.d > 1 ? 's' : ''}</span>` : ''}</span>`;
+    return ` <span class="dstats"><span class="sw">${st.w} Victoire${st.w > 1 ? 's' : ''}</span> ${DOT} <span class="sl">${st.l} Défaite${st.l > 1 ? 's' : ''}</span>${st.d ? ` ${DOT} <span class="sd">${st.d} Nulle${st.d > 1 ? 's' : ''}</span>` : ''}</span>`;
   }
   let statKey = null;
   function recordStats() {
@@ -1307,7 +1309,7 @@
         <thead><tr><th>${title === 'Par adversaire' ? 'Adversaire' : 'Deck'}</th><th class="n">V</th><th class="n">D</th><th class="n">N</th></tr></thead><tbody>${body}</tbody></table></div>`;
     };
     const col = nameColor(lab);
-    return `<h5><span class="sname"${col ? ` style="color:${esc(col)}"` : ''}>${esc(lab)}</span> ${d.w} Victoire${d.w > 1 ? 's' : ''} · ${d.l} Défaite${d.l > 1 ? 's' : ''}${d.d ? ' · ' + d.d + ' Nulle' + (d.d > 1 ? 's' : '') : ''}</h5>
+    return `<h5><span class="sname"${col ? ` style="color:${esc(col)}"` : ''}>${esc(lab)}</span> ${DOT} ${d.w} Victoire${d.w > 1 ? 's' : ''} ${DOT} ${d.l} Défaite${d.l > 1 ? 's' : ''}${d.d ? ` ${DOT} ${d.d} Nulle${d.d > 1 ? 's' : ''}` : ''}</h5>
       <div class="cols">${table('Par deck', d.decks, 'Aucun deck enregistré.')}${table('Par adversaire', d.opps, 'Aucun adversaire.')}</div>`;
   }
   function placeStatsTip(x, y) {
@@ -1414,7 +1416,7 @@
     const box = $('#statsList'); if (!box) return;
     const { rows, n } = statsRows(statsWin);
     box.innerHTML = rows.length
-      ? rows.map(({ n: name, k, r, pct }) => `<li data-p="${esc(k)}"><span class="grow"><b${(() => { const c = nameColor(name); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(name)}</b> <span class="muted"><span class="sw">${r.w} Victoire${r.w > 1 ? 's' : ''}</span> · <span class="sl">${r.l} Défaite${r.l > 1 ? 's' : ''}</span> · <span class="sd">${r.d} Nulle${r.d > 1 ? 's' : ''}</span></span></span>
+      ? rows.map(({ n: name, k, r, pct }) => `<li data-p="${esc(k)}"><span class="grow"><b${(() => { const c = nameColor(name); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(name)}</b> ${DOT} <span class="muted"><span class="sw">${r.w} Victoire${r.w > 1 ? 's' : ''}</span> ${DOT} <span class="sl">${r.l} Défaite${r.l > 1 ? 's' : ''}</span> ${DOT} <span class="sd">${r.d} Nulle${r.d > 1 ? 's' : ''}</span></span></span>
           <span class="pbar" title="${r.w} victoire(s) sur ${r.g - r.d} partie(s) décisive(s)"><i style="width:${pct}%"></i></span>
           <b class="pct">${pct}%</b></li>`).join('')
       : `<li class="muted">Aucune partie sur cette période : joue une partie, elle apparaîtra ici.</li>`;
@@ -1898,9 +1900,8 @@
     return `<span class="dbr" title="Bracket ${br.bracket} · ${esc(br.label)} (estimation automatique)">B${br.bracket}</span>`;
   }
   // Bloc de référence Game Changers + règles des brackets, visible par tout le monde.
-  const gcState = { tab: 'cards', mana: 'all', type: 'all', color: 'all', banFmt: 'duel' };
+  const gcState = { tab: 'cards', type: 'all', color: 'all', q: '', banFmt: 'duel', banQ: '' };
   const GC_TYPE_OPTS = [['all', 'Tous les types'], ['creature', 'Créatures'], ['land', 'Terrains'], ['artifact', 'Artefacts'], ['enchantment', 'Enchantements'], ['instant', 'Éphémères'], ['sorcery', 'Rituels'], ['planeswalker', 'Planeswalkers']];
-  const GC_MANA_OPTS = [['all', 'Coût : tous'], ['0', 'Mana 0'], ['1', 'Mana 1'], ['2', 'Mana 2'], ['3', 'Mana 3'], ['4', 'Mana 4'], ['5', 'Mana 5'], ['6', 'Mana 6'], ['7+', 'Mana 7+']];
   const GC_COLOR_OPTS = [['all', 'Toutes les couleurs'], ['W', 'Blanc'], ['U', 'Bleu'], ['B', 'Noir'], ['R', 'Rouge'], ['G', 'Vert'], ['M', 'Multicolore'], ['C', 'Incolore']];
   const GC_COLOR_SYMS = { W: ['W'], U: ['U'], B: ['B'], R: ['R'], G: ['G'], M: ['W', 'U', 'B', 'R', 'G'], C: ['C'] };
   function gcColorHTML(v) {
@@ -1923,12 +1924,9 @@
   function renderGCList_() {
     const ul = $('#gcList'); if (!ul) return;
     const all = (MT.GAME_CHANGERS_CARDS || []);
+    const q = norm(gcState.q || '').trim();
     const list = all.filter((c) => {
-      const m = Number(c.m) || 0;
-      if (gcState.mana !== 'all') {
-        if (gcState.mana === '7+') { if (m < 7) return false; }
-        else if (m !== Number(gcState.mana)) return false;
-      }
+      if (q && !norm(c.nf || c.n).includes(q) && !norm(c.n || '').includes(q)) return false;
       if (gcState.type !== 'all' && gcTypeFiche(c) !== gcState.type) return false;
       if (gcState.color !== 'all') {
         const ci = c.ci || [];
@@ -1950,7 +1948,8 @@
     const ul = $('#gcBanList'); if (!ul) return;
     const all = ((MT.BANNED_CARDS || {})[gcState.banFmt] || []);
     const sortKey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^[^a-z0-9]+/i, '').toLowerCase();
-    const list = all.slice().sort((a, b) => {
+    const q = norm(gcState.banQ || '').trim();
+    const list = all.filter((c) => !q || norm(c.nf || c.n).includes(q) || norm(c.n || '').includes(q)).sort((a, b) => {
       const la = a.nf || a.n, lb = b.nf || b.n;
       return sortKey(la).localeCompare(sortKey(lb), 'fr', { sensitivity: 'base' }) || String(la).localeCompare(String(lb), 'fr', { sensitivity: 'base' });
     });
@@ -1973,11 +1972,12 @@
         <h3><span class="blk-title">🃏 Règles</span></h3>
         <div class="gc-right">
         <div class="gc-filters gc-filters-cards"${gcState.tab === 'cards' ? '' : ' hidden'}>
-          <select id="gcMana" aria-label="Filtrer par coût en mana">${opt(GC_MANA_OPTS)}</select>
+          <input id="gcSearch" class="gc-search" placeholder="Recherche" autocomplete="off" aria-label="Rechercher une carte Game Changer" title="Rechercher une carte">
           <select id="gcType" aria-label="Filtrer par type">${opt(GC_TYPE_OPTS)}</select>
           <button type="button" id="gcColorBtn" class="gc-dd-btn" aria-haspopup="listbox" aria-label="Filtrer par couleur">${gcColorHTML(gcState.color)}</button>
         </div>
         <div class="gc-filters gc-filters-bans"${gcState.tab === 'bans' ? '' : ' hidden'}>
+          <input id="gcBanSearch" class="gc-search" placeholder="Recherche" autocomplete="off" aria-label="Rechercher une carte bannie" title="Rechercher une carte">
           <button type="button" class="gc-fmt${gcState.banFmt === 'duel' ? ' on' : ''}" data-banfmt="duel" aria-pressed="${gcState.banFmt === 'duel'}">Duel</button>
           <button type="button" class="gc-fmt${gcState.banFmt === 'multi' ? ' on' : ''}" data-banfmt="multi" aria-pressed="${gcState.banFmt === 'multi'}">Multi</button>
         </div>
@@ -2002,7 +2002,13 @@
       <div id="gcBans"${gcState.tab === 'bans' ? '' : ' hidden'}>
         <ul id="gcBanList" class="gc-list"></ul>
       </div>`;
-    $('#gcMana').value = gcState.mana; $('#gcType').value = gcState.type;
+    $('#gcSearch').value = gcState.q; $('#gcBanSearch').value = gcState.banQ;
+    $('#gcType').value = gcState.type;
+    box.oninput = (e) => {
+      const t = e.target;
+      if (t.id === 'gcSearch') { gcState.q = t.value; renderGCList_(); }
+      else if (t.id === 'gcBanSearch') { gcState.banQ = t.value; renderBanList_(); }
+    };
     box.onclick = (e) => {
       const cbtn = e.target.closest('#gcColorBtn');
       if (cbtn) {
@@ -2034,8 +2040,7 @@
     };
     box.onchange = (e) => {
       const t = e.target;
-      if (t.id === 'gcMana') { gcState.mana = t.value; renderGCList_(); }
-      else if (t.id === 'gcType') { gcState.type = t.value; renderGCList_(); }
+      if (t.id === 'gcType') { gcState.type = t.value; renderGCList_(); }
       if (t && t.blur) t.blur();
     };
     box.dataset.built = '1';

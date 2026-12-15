@@ -2666,23 +2666,38 @@ button { display: inline-flex; align-items: center; justify-content: center; lin
 #gcBox .gc-fmt:hover { background: #1d232b; }
 #gcBox .gc-fmt.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 45%, #3a434f); }
+/* Barre de recherche des onglets Game Changers et Bans : mêmes dimensions que #deckSearch (170 × 34). */
+#gcBox .gc-search { flex: 0 0 170px; width: 170px; min-width: 0; height: 34px; min-height: 34px; }
 #gcCards, #gcBans { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; }
 #gcBans #gcBanList { flex: 1 1 auto; }
+
+/* Point séparateur blanc des salles et des statistiques. */
+.dotsep { display: inline-block; flex: none; width: 4px; height: 4px; border-radius: 50%; background: #fff; vertical-align: middle; margin: 0 1px; }
 
 /* Le bouton « Commencer la partie » vit sous les paramètres du bloc Jouer, sur toute la largeur utile. */
 #room #startBtn { display: flex; width: 100%; height: 38px; min-height: 38px; max-height: 38px;
   margin: 12px 0 0; padding: 0 14px; font-size: 13.5px; font-weight: 700; box-sizing: border-box; }
 #room #startBtn[hidden] { display: none !important; }
 
+/* Avec la barre de recherche, filtres + onglets ne tiennent plus sur une même ligne que le titre :
+   titre et filtres en haut, onglets dessous alignés à droite (les filtres restent juste avant les onglets
+   quand tout tient, comme sur l'onglet Bans). */
+@media (min-width: 801px) and (max-width: 1840px) {
+  #gcBox .gc-head { justify-content: flex-end; }
+  #gcBox .gc-head h3 { order: 1; margin-right: auto; }
+  #gcBox .gc-right { display: contents; }
+  #gcBox .gc-filters { order: 2; margin-left: 0; }
+  #gcBox .gc-tabs { order: 3; margin-left: 0; }
+}
+
 @media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
-  /* Sur iPhone, les trois filtres de Game Changers restent masqués ; Duel/Multi doit rester accessible.
-     Le groupe éclaté remet le titre en premier, puis les filtres (à droite du titre quand ça tient),
-     puis les onglets sur la ligne suivante. */
+  /* Sur iPhone, les trois filtres de Game Changers restent masqués ; Duel/Multi et sa recherche
+     doivent rester accessibles. Le groupe éclaté remet le titre, puis les onglets, puis les filtres. */
   #gcBox .gc-head h3 { order: 1; margin-right: auto; }
   #gcBox .gc-right { display: contents; }
   #gcBox .gc-filters-cards { display: none !important; }
-  #gcBox .gc-filters-bans { order: 2; display: flex !important; }
-  #gcBox .gc-tabs { order: 3; }
+  #gcBox .gc-tabs { order: 2; margin-left: 0; }
+  #gcBox .gc-filters-bans { order: 3; display: flex !important; margin-left: 0; }
   #gcCards, #gcBans, #gcRules { flex: 0 0 auto; }
   #gcBans #gcBanList { max-height: 394px; flex: 0 0 auto; }
 }
