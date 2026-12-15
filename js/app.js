@@ -1838,10 +1838,10 @@
   // Deck « armé » pour la suppression en deux appuis (🗑 → ✓) : l'état survit au redessin de la liste
   let deckArm = { id: '', t: 0 };
   function renderDeckList() { try { renderDeckList_(...arguments); } catch (e) { console.error('deckList', e); try { const dl = $('#deckList'); if (dl) dl.innerHTML = `<li class="muted">Erreur d’affichage de la liste : ${esc(e && e.message || e)}</li>`; } catch (e2) { /* ignore */ } } }
-  // Bracket affiché dans la bibliothèque, uniquement pour les admins (même règle que l'analyse du deck).
+  // Bracket affiché dans la bibliothèque pour tout le monde (même règle que l'analyse du deck).
   const deckBrCache = new Map();
-  function bracketBadgeHTML(d, estAdmin) {
-    if (!estAdmin || !d || d.stub || !Array.isArray(d.cards) || !d.db) return '';
+  function bracketBadgeHTML(d) {
+    if (!d || d.stub || !Array.isArray(d.cards) || !d.db) return '';
     const k = d.id + ':' + d.v;
     let br = deckBrCache.get(k);
     if (br === undefined) {
@@ -1851,8 +1851,7 @@
     if (!br) return '';
     return `<span class="dbr" title="Bracket ${br.bracket} · ${esc(br.label)} (estimation automatique)">B${br.bracket}</span>`;
   }
-  // Bloc de référence Game Changers + règles des brackets, réservé aux admins.
-  // Construit seulement à la demande : hors admin, le bloc reste vide et masqué (aucun calcul, aucun HTML).
+  // Bloc de référence Game Changers + règles des brackets, visible par tout le monde.
   const gcState = { tab: 'cards', mana: 'all', type: 'all', color: 'all' };
   const GC_TYPE_OPTS = [['all', 'Tous les types'], ['creature', 'Créatures'], ['land', 'Terrains'], ['artifact', 'Artefacts'], ['enchantment', 'Enchantements'], ['instant', 'Éphémères'], ['sorcery', 'Rituels'], ['planeswalker', 'Planeswalkers']];
   const GC_MANA_OPTS = [['all', 'Coût : tous'], ['0', 'Mana 0'], ['1', 'Mana 1'], ['2', 'Mana 2'], ['3', 'Mana 3'], ['4', 'Mana 4'], ['5', 'Mana 5'], ['6', 'Mana 6'], ['7+', 'Mana 7+']];
@@ -1896,12 +1895,8 @@
         <span class="gc-info"><b class="gc-name">${esc(c.nf || c.n)}</b>${meta}</span></li>`;
     }).join('') : '<li class="muted gc-empty">Aucune carte ne correspond.</li>';
   }
-  function renderGCBox(estAdmin) {
+  function renderGCBox() {
     const box = $('#gcBox'); if (!box) return;
-    if (!estAdmin) {
-      if (!box.hidden || box.innerHTML) { box.hidden = true; box.innerHTML = ''; delete box.dataset.built; }
-      return;
-    }
     box.hidden = false;
     if (box.dataset.built) return;
     const opt = (a) => a.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
@@ -1958,8 +1953,7 @@
     // « (admin) » ne fait pas partie du pseudo : les decks de « Micka (admin) » restent les decks de Micka
     const myRawName = String(LS.get('mt.name', '') || (me() && me().name) || '');
     const myName = pubN(myRawName);
-    const estAdmin = /\(admin\)/i.test(myRawName);
-    try { renderGCBox(estAdmin); } catch (e) { console.error('gcBox', e); }
+    try { renderGCBox(); } catch (e) { console.error('gcBox', e); }
     const isMine = (d) => Lib.owns(d, myName);
     const authors = [...new Map(all.filter((d) => d.author && !isMine(d)).map((d) => [norm(pubN(d.author)), pubN(d.author)])).values()].sort((a, b) => norm(a).localeCompare(norm(b)));
     const selEl = $('#deckWho'); const prevWho = selEl.value || LS.get('mt.deckWho', 'mine');
@@ -2007,7 +2001,7 @@
       const thumb = `<span class="dcmds">${(cmdLs.length ? cmdLs : [null]).map(thumbOf).join('')}</span>`;
       const pris = inUse[d.id];
       const colPris = pris && pris.length ? (pris[0].c || '') : '';
-      const brHtml = bracketBadgeHTML(d, estAdmin);
+      const brHtml = bracketBadgeHTML(d);
       return `<li class="${pris ? 'inuse' : ''}${d.id === sel ? ' sel' : ''}" data-deck="${esc(d.id)}"${colPris ? ` style="--used:${esc(colPris)}"` : ''}${pris ? ` title="Joué par ${esc(pris.map((x) => x.n).join(', '))}"` : ''}>
         ${thumb}
         <span class="grow"><b class="dname">${esc(d.name)}</b><span class="by">par <b${(() => { const c = nameColor(pubN(d.author)); return c ? ` style="color:${esc(c)}"` : ''; })()}>${esc(pubN(d.author) || '?')}</b> ${statsHTML(d.id)}${cmdTxt}</span></span>
@@ -6777,7 +6771,6 @@
       const dk = modal.deck; const db = dk.db || {};
       const mine = MT.Lib.canEdit(dk, LS.get('mt.name', '') || (me() && me().name) || '');
       const edit = mine && modal.edit;
-      const estAdmin = /\(admin\)/i.test(String(LS.get('mt.name', '') || (me() && me().name) || ''));
       const groups = [['Commandant', null], ['Créatures', 'Creature'], ['Planeswalkers', 'Planeswalker'], ['Éphémères', 'Instant'], ['Rituels', 'Sorcery'], ['Artefacts', 'Artifact'], ['Enchantements', 'Enchantment'], ['Terrains', 'Land'], ['Autres', '']];
       const seen = new Set(); const parts = [];
       const canCmd = (d) => (/Legendary/.test(d.type || '') && (/Creature|Planeswalker/.test(d.type || '') || (/Vehicle|Spacecraft/.test(d.type || '') && d.power != null))) || /can be your commander/i.test(d.text || '') || /\bBackground\b/.test(d.type || '');
@@ -6802,14 +6795,14 @@
       }
       const chk = MT.Deck.checkCommander(dk.cards, db, dk.comp);
       const errs = dk.cards.some((e) => e.cmd) || (dk.count || 0) >= 90 ? chk.errors : [];
-      // Analyse : courbe de mana et coût pour tous ; bracket réservé au pseudo admin (le HTML n'est pas rendu sinon).
+      // Analyse : courbe de mana et coût pour tous ; bracket affiché pour tout le monde.
       const an = MT.Deck.deckStats ? MT.Deck.deckStats(dk.cards, db) : null;
       const cmode = modal.curveMode || 'spells';
       const cdata = an ? (an.modes[cmode] || an.modes.spells) : [];
       const cmax = Math.max(1, ...cdata);
       const csel = modal.curveSel;
       const selCards = an && csel != null ? ((an.byMv[cmode] || [])[csel] || []) : null;
-      const br = estAdmin && MT.Deck.deckBracket ? MT.Deck.deckBracket(dk.cards, db) : null;
+      const br = MT.Deck.deckBracket ? MT.Deck.deckBracket(dk.cards, db) : null;
       const mvTxt = (x) => String(Math.round((Number(x) || 0) * 100) / 100).replace('.', ',');
       const noms = (arr) => arr && arr.length ? arr.map((x) => `${x.n > 1 ? x.n + '× ' : ''}${esc(x.name)}`).join(', ') : 'aucun';
       const anaHtml = an ? `<div class="dv-ana">
