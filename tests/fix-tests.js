@@ -20756,5 +20756,36 @@ t("Brutal Hordechief : les créatures adverses bloquent si possible, et c'est A 
   return true;
 });
 
+// 505. Derevi, Empyrial Tactician : « {1}{G}{W}{U} : Put Derevi onto the battlefield from the command zone. »
+// La capacité s'active depuis la zone de commandement, n'est pas la taxe de commandant, et la carte arrive
+// sur le champ de bataille à la résolution (ChangeZone Origin$ Command, ActivationZone$ Command).
+t("Derevi, Empyrial Tactician : capacité activée depuis la zone de commandement", () => {
+  const key = k('Derevi, Empyrial Tactician');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 90, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const id = H.add(s, 'A', key, 'command'); s.cards[id].isCmd = true;
+  const acts = MT.Rules.info(db, s.cards[id]).acts || [];
+  const idx = acts.findIndex((a) => /put (?:cardname|.*) onto the battlefield from the command zone/i.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité introuvable dans acts : ' + JSON.stringify(acts.map((a) => a.effect));
+  if (MT.Rules.activateCheck(s, 'A', id, idx).ok) return 'activation acceptée sans mana';
+  for (const land of ['Island', 'Plains', 'Forest', 'Plains']) {
+    const m = H.add(s, 'A', k(land), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: m });
+  }
+  const chk = MT.Rules.activateCheck(s, 'A', id, idx);
+  if (!chk.ok) return 'activation refusée avec 4 terrains : ' + chk.why;
+  H.act(s, 'A', { type: 'activate', id, idx });
+  if (!s.stack.some((x) => x.kind === 'ability' && x.srcId === id)) return 'capacité non empilée';
+  if (!s.players.A.zones.command.includes(id)) return 'la carte a quitté la zone de commandement avant la résolution';
+  H.resolve(s);
+  if (s.players.A.zones.command.includes(id)) return 'la carte est restée dans la zone de commandement';
+  if (!s.players.A.zones.battlefield.includes(id)) return 'la carte n’est pas sur le champ de bataille — ' + JSON.stringify(H.log(s, 3));
+  if (s.cards[id].ctrl !== 'A') return 'contrôleur = ' + s.cards[id].ctrl;
+  const lands = s.players.A.zones.battlefield.map((x) => s.cards[x]).filter((x) => x.key !== key);
+  if (lands.some((x) => !x.tapped)) return 'le coût {1}{G}{W}{U} n’a pas été payé (terrains non engagés)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

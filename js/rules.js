@@ -6611,7 +6611,8 @@
           || (p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType) // empreinte : « exile a colorless card with mana value 7 or greater from your hand » (Ugin's Labyrinth)
           || (p.Origin === 'Exile' && p.Destination === 'Graveyard' && /ExiledWithSource/.test(p.ChangeType || '')); // Currency Converter : carte exilée avec la source → cimetière
         const selfGy = api === 'ChangeZone' && p.Origin === 'Graveyard' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && p.ActivationZone === 'Graveyard' && /Return CARDNAME/i.test(p.SpellDescription || ''); // Razorlash Transmogrant : la carte elle-même revient
-        if (api === 'ChangeZone' && !multiO && !nbo && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType) && !selfGy) return 'r13';
+        const selfCmd = api === 'ChangeZone' && p.Origin === 'Command' && p.Destination === 'Battlefield' && !p.Defined && !p.ValidTgts && !p.ChangeType && p.ActivationZone === 'Command' && /from the command zone/i.test(p.SpellDescription || ''); // Derevi : « {1}{G}{W}{U} : Put CARDNAME onto the battlefield from the command zone. »
+        if (api === 'ChangeZone' && !multiO && !nbo && !p.Defined && !p.ChooseFromDefined && !p.ValidTgts && p.Origin !== 'Battlefield' && p.Origin !== 'Stack' && (!hid || !p.ChangeType) && !selfGy && !selfCmd) return 'r13';
         // cibles dans son propre cimetière : choisies à la résolution (fenêtre du cimetière) ; autres zones / cimetières adverses : non
         if (p.ValidTgts && p.Origin !== 'Battlefield' && !(api === 'ChangeZone' && p.Origin === 'Graveyard' && /^(Hand|Battlefield|Library|Exile)$/.test(p.Destination)) && !(api === 'ChangeZone' && (p.Origin === 'Exile' || p.TgtZone === 'Exile') && /^(Battlefield|Hand|Library|Graveyard)$/.test(p.Destination)) && !(api === 'ChangeZone' && p.Origin === 'Library' && /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts || '')) && String(p.Chooser || '') === 'Targeted' && /^(Battlefield|Hand|Graveyard)$/.test(p.Destination || '') && p.ChangeType) && !(api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Exile' && /\bSpell\b/.test(String(p.TargetType || ''))) && !(api === 'ChangeZoneAll' && p.Origin === 'Graveyard' && /^(Player|Player\.Opponent|Player\.You|Opponent|TriggeredPlayer)$/.test(String(p.ValidTgts || '')) && /^(Library|Hand|Exile)$/.test(p.Destination || '')) && !(api === 'ChangeZoneAll' && p.Origin === 'Library' && /^(Player|Player\.Opponent|Player\.You|Opponent)$/.test(String(p.ValidTgts || '')) && p.Destination === 'Exile')) return 'cible hors jeu ' + p.Origin;
       }
@@ -7885,6 +7886,13 @@
             const items = ids.map((id, j) => ({ v: id, key: s.cards[id].key, label: `${St().cardName(s, s.cards[id])} (cimetière de ${pn(s, s.cards[id].owner)})`, sel: j < n }));
             if (ids.length <= n && p.Mandatory === 'True') { answerMulti(s, { pid: ctrl, items, op: { op: 'fgRemPick', n, to, tapped: p.Tapped === 'True', ctrl } }, ids); break; }
             addMulti(s, ctrl, `${St().cardName(s, me)} : choisis ${n > 1 ? 'jusqu’à ' + n + ' cartes' : 'une carte'} à mettre ${to === 'hand' ? 'dans ta main' : 'sur le champ de bataille sous ton contrôle'}.`, items, { op: 'fgRemPick', n, to, tapped: p.Tapped === 'True', ctrl }, me.key);
+            break;
+          }
+          // « Put CARDNAME onto the battlefield from the command zone » (Derevi, Empyrial Tactician) : la carte
+          // elle-même, dans la zone de commandement, arrive sur le champ de bataille (aucun choix, aucune autre carte).
+          if (api === 'ChangeZone' && p.Origin === 'Command' && to === 'battlefield' && !p.Defined && !p.ValidTgts && !p.ChangeType && me && zoneOf(s, me.id) === 'command') {
+            St().moveCard(s, ctrl, me.id, { zone: 'battlefield', pid: me.owner || ctrl }, true);
+            L(s, ctrl, `§0 arrive sur le champ de bataille depuis la zone de commandement.`, [me.key]);
             break;
           }
           if (api === 'ChangeZone' && !p.Defined && !p.ValidTgts && (/,/.test(p.Origin || '') || p.Origin === 'Command')) { // Command : Hellkite Courser // plusieurs zones d'origine (main et/ou cimetière)
@@ -17720,7 +17728,9 @@
     // Capacités activées depuis la main : « Discard CARDNAME » (canalisation) ou « Exile CARDNAME from your
     // hand » (Emrakul, the Exigent Doom : {3}, exiler la carte de sa main pour accorder un terrain).
     const fromHand = zn === 'hand' && ab0 && /\b(?:Discard|Exile) CARDNAME(?=$|,| from your hand)/i.test(ab0.cost) && c.owner === pid;
-    if (!c || (!fromHand && !fromGy && (c.ctrl !== pid || zn !== 'battlefield') && !(ab0 && ab0.anyPlayer && zn === 'battlefield')) || !t) return { ok: false, why: 'Indisponible.' };
+    // Capacité activée depuis la zone de commandement : « Put CARDNAME onto the battlefield from the command zone » (Derevi)
+    const fromCmd = zn === 'command' && ab0 && c.owner === pid && /^Put CARDNAME onto the battlefield from the command zone\.?$/i.test(String(ab0.effect || '').trim());
+    if (!c || (!fromHand && !fromGy && !fromCmd && (c.ctrl !== pid || zn !== 'battlefield') && !(ab0 && ab0.anyPlayer && zn === 'battlefield')) || !t) return { ok: false, why: 'Indisponible.' };
     if (zn === 'battlefield' && ab0 && /\b(?:Discard|Exile) CARDNAME(?=$|,| from your hand)/i.test(ab0.cost)) return { ok: false, why: 'Cette capacité s’active depuis la main.' };
     const ab = ab0; if (!ab) return { ok: false, why: 'Capacité inconnue.' };
     if (ab.craft && !opts.force) { const min = ab.craft.min || 4; const n = craftCands(s, pid, c).length;
