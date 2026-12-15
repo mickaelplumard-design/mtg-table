@@ -735,7 +735,7 @@ MT.GAME_CHANGERS_CARDS = [
  },
  {
   "n": "Tergrid, God of Fright // Tergrid's Lantern",
-  "nf": "Tergrid, God of Fright // Tergrid's Lantern",
+  "nf": "Tergrid, déesse de la Peur // Lanterne de Tergrid",
   "c": "{3}{B}{B}",
   "m": 5.0,
   "t": "Legendary Creature — God // Legendary Artifact",
@@ -743,7 +743,7 @@ MT.GAME_CHANGERS_CARDS = [
   "ci": [
    "B"
   ],
-  "img": null,
+  "img": "https://cards.scryfall.io/normal/front/5/9/595ae6ab-f0d4-489b-bb99-99a3f1b96e93.jpg?1782893255",
   "fast": false,
   "key": "8485cfaa-1dbf-432b-b5d0-92a6aa6a329b"
  },
