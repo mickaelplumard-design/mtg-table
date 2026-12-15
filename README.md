@@ -18,13 +18,24 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 966 cartes automatisées sur 34 482** (86,9 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 974 cartes automatisées sur 34 482** (86,9 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 555 cartes automatisées sur 11 368** soit **92,9 %**, et **98,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 806 cartes bloquées, 7 sans fiche.
+  **10 560 cartes automatisées sur 11 368** soit **92,9 %**, et **98,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 801 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Benthic Anomaly** (4 decks) : « When you cast this spell, for each opponent, choose a creature that player
+  controls. Create a token that's a copy of one of those creatures, except its power is equal to the total power
+  of those creatures, its toughness is equal to the total toughness of those creatures, and it's a colorless
+  Eldrazi creature. » Le paramètre Forge `ImprintChosen$ True` de `ChooseCard` est reconnu et pose les cartes
+  empreintes (`fgImp`), `Imprinted$CardPower` / `Imprinted$CardToughness` somment les créatures empreintes, et
+  `CopyPermanent` accepte `SetPower` / `SetToughness` dynamiques, `SetColor$ Colorless` (jeton sans couleur ni coût)
+  et `AddTypes` / `RemoveCardTypes` / `RemoveSubTypes` appliqués avant la création du jeton (cache d'`info()`).
+  Le choix de copie attend la réponse (`askPick`) avant d'exécuter la suite (`Cleanup`) et peut viser les créatures
+  d'un adversaire. Testé : deux adversaires avec un 2/2 et un 3/3 → un jeton copie du 3/3, 5/5, incolore, Eldrazi.
+  Mesure : decks **10 555 → 10 560 / 11 368**, corpus **29 966 → 29 974 / 34 482**, bloquées **806 → 801**,
+  pondéré **98,5 %**, gain 5 cartes (9 emplacements) / 0 perte.
 - **Baldin, Century Herdmaster** (4 decks) : statique « During your turn, each creature assigns combat damage
   equal to its toughness rather than its power » (statique `scope: 'all'` avec `duringTurn`, vérifiée sur le tour
   du contrôleur de la source) et déclencheur d'attaque « up to one hundred target creatures each get +0/+X until
