@@ -5727,7 +5727,7 @@
     Effect: ['Triggers', 'StaticAbilities', 'ReplacementEffects', 'RememberObjects', 'Duration', 'ForgetOnMoved', 'ForgetCounter', 'ExileOnMoved', 'Name', 'Image', 'Stackable', 'AILogic', 'TargetsWithSameCreatureType', 'EffectOwner'],
     RemoveCounter: ['CounterType', 'CounterNum', 'RememberRemoved', 'RememberAmount', 'Choices', 'ChoiceOptional'], Shuffle: [], LosesGame: [], SetLife: ['LifeAmount'], AddTurn: ['NumTurns'], ControlPlayer: ['Combat'], Meld: ['Name', 'Primary', 'Secondary', 'Tapped', 'Attacking'], ExchangeTextBox: ['Duration'], ChangeText: ['ChangeTypeWord', 'Duration'], ChooseSource: ['Choices', 'ChoiceTitle'],
     FlipCoin: ['WinSubAbility', 'LoseSubAbility', 'FlipUntilYouLose'], ChooseColor: [], ChoosePlayer: ['Choices', 'ChoiceTitle', 'Random'], ChooseNumber: ['Min', 'Max', 'ListTitle'],
-    ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
+    ImmediateTrigger: ['Execute', 'TriggerDescription', 'XColor', 'XAnnounceTitle', 'RememberObjects'], RevealHand: [], TapOrUntap: [], Explore: [], Connive: ['ConniveNum'], Discover: ['Num'],
     Play: ['Valid', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'RememberPlayed', 'ReplaceGraveyard', 'ValidSA', 'IfDesc', 'CopyCard', 'ShowCardToActivator', 'ShowCards', 'ForgetPlayed', 'ForgetRemembered', 'Optional'],
     ChooseCard: ['Choices', 'ChoiceZone', 'ChoiceTitle', 'RememberChosen', 'Mandatory', 'Amount', 'Reveal', 'MinAmount', 'ControlledByPlayer', 'TargetControls', 'Defined', 'AtRandom', 'StartingWith', 'Optional'], SetState: ['Mode', 'Choices', 'ChoiceTitle', 'Optional'],
     GenericChoice: ['Choices', 'ShowChoice', 'ChoicePrompt', 'TempRemember', 'FallbackAbility', 'Defined'], CopySpellAbility: ['Amount', 'MayChooseTarget', 'Controller', 'TargetType', 'NonLegendary', 'RememberNewCard'],
@@ -5906,6 +5906,7 @@
     if (/^Spawner>TriggeredCard\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Nine-Lives Familiar : « draw a card for each -1/-1 counter on it »
     if (/^Remembered\$CardCounters\.[A-Za-z0-9]+$/.test(base)) return true; // Nils : {X} = marqueurs de la créature attaquante retenue
     if (/^TriggeredSpellAbility\$CardManaCost(LKI)?$/.test(base)) return true; // Sunbird's Invocation : X = valeur de mana du sort déclencheur
+    if (/^TriggerRemembered\$Card(Power|Toughness|ManaCost)$/.test(base)) return true; // Cait Sith : valeur de mana de la carte retenue par le déclencheur immédiat
     if (base === 'TriggeredPlayersTargets$Amount') return true; // Malcolm / Hordewing Skaab : adversaires blessés dans le lot du déclencheur
     if (base === 'TriggerObjectsAttackers$Amount') return true; // Rabble Rousing : « create that many » (attaquantes du lot de déclenchement)
     if (/^Count\$(xPaid|CardPower|CardToughness|CardManaCost|RememberedSize|RememberedNumber|CardNumAttacksThisTurn|YourLifeTotal|InYourHand|InYourYard|InYourLibrary)$/.test(base) || /^(Targeted|ParentTargeted|TriggeredCard|TriggeredAttacker|TriggeredBlocker)\$Card(Power|Toughness|ManaCost)$/.test(base)) return true;
@@ -6066,6 +6067,10 @@
     else if (base === 'Count$RememberedNumber') n = (me && me.fgSv && me.fgSv.RememberedNumber) || 0; // « RememberAmount$ True »
     else if (base === 'Count$RememberedSize' || base === 'Remembered$Amount') n = ((me && me.fgMem) || []).length;
     else if (base === 'Remembered$CardManaCost') { const id0 = ((me && me.fgMem) || []).slice(-1)[0]; const c0 = id0 && s.cards[id0]; n = c0 ? ((s.db[c0.key] || {}).cmc || 0) : 0; } // Ad Nauseam : valeur de mana de la carte révélée
+    else if (/^TriggerRemembered\$Card(Power|Toughness|ManaCost)$/.test(base)) { // carte retenue par le déclencheur immédiat (Cait Sith)
+      const id0 = ((it && it.fgMemTrig) || []).slice(-1)[0] || ((me && me.fgMem) || []).slice(-1)[0]; const c0 = id0 && s.cards[id0];
+      n = !c0 ? 0 : /Power$/.test(base) ? pt(s, c0).p : /Toughness$/.test(base) ? pt(s, c0).t : ((s.db[c0.key] || {}).cmc || 0);
+    }
     else if (base === 'TriggeredPlayersTargets$Amount') { // Malcolm, Keen-Eyed Navigator : « for each opponent dealt damage » (lot du déclencheur groupé)
       const b0 = (it.dmgGen != null && s.dmgHist && s.dmgHist[it.dmgGen]) ? s.dmgHist[it.dmgGen] : null;
       n = b0 && b0.pids ? b0.pids.filter((q) => q !== you).length : (it.ctxPid && it.ctxPid !== you ? 1 : 0);
@@ -8795,8 +8800,9 @@
         }
         case 'ImmediateTrigger': { // capacité réflexive (« When you do, … ») : nouvelle capacité sur la pile, cibles choisies maintenant
           const ex = fgNode(sc, p.Execute); const nT = ex && ex.ValidTgts ? (ex.TargetMax ? Math.max(1, fgAmount(s, it, sc, ex.TargetMax, ctx)) : 1) : 0;
-          const tx = String(p.TriggerDescription || ex.SpellDescription || '').replace(/CARDNAME/g, St().cardName(s, me));
-          pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [] });
+          const tx = String(p.TriggerDescription || p.SpellDescription || ex.SpellDescription || '').replace(/CARDNAME/g, St().cardName(s, me));
+          const memT = p.RememberObjects ? defd(p.RememberObjects).map((o) => o.card).filter(Boolean).map((c) => c.id) : [];
+          pushItem(s, { kind: 'ability', trig: true, srcId: me.id, key: me.key, ctrl, text: tx, fgRef: p.Execute, fgForce: true, x: it.x || 0, xPaid: it.xPaid || 0, fgMemTrig: memT, cond: 'quand vous faites ainsi', needT: nT > 0, nT, targets: [] });
           L(s, ctrl, `⚡ Capacité réflexive de §0 : « ${tx} ».`, [me.key]);
           break;
         }
@@ -13688,11 +13694,13 @@
       // SubAbility jusqu'au premier nœud qui en décrit.
       let nT = countTargets(t.eff);
       if (t.fg && t.fg.Execute) { try {
-        const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0;
-        while (nd && g++ < 8) { if (nd.ValidTgts) { let sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : (nd.DividedAsYouChoose && nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : Math.max(1, +(nd.TargetMin || 1)));
+        const sc2 = fgScript(s.db[c.key], info(s.db, c).name); let nd = fgNode(sc2, t.fg.Execute), g = 0, imm = false, sT = 0;
+        while (nd && g++ < 8) { if (nd.DB === 'ImmediateTrigger') imm = true; // capacité réflexive : sa cible se choisit au déclenchement immédiat, pas ici
+          if (nd.ValidTgts) { let sn = nd.TargetMax === 'OneEach' ? fgAmount(s, { ctrl: c.ctrl }, sc2, 'OneEach', { me: c, src: c, lki: [] }) : (nd.DividedAsYouChoose && nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : Math.max(1, +(nd.TargetMin || 1)));
           // « up to X target … » (Elvish Mariner, Elrond) : X se calcule au déclenchement avec le contexte (TriggerCount$ScryNum)
           if (nd.TargetMin === '0' && nd.TargetMax && fgAmountOk(sc2, nd.TargetMax)) { try { const dm = fgAmount(s, { ctrl: c.ctrl, scryN: ctx.scryN != null ? ctx.scryN : undefined }, sc2, nd.TargetMax, { me: c, src: c, lki: [] }); if (dm > 0) sn = dm; } catch (e) {} }
-          if (sn > nT) nT = sn; break; } nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }
+          if (sn > sT) sT = sn; break; } nd = nd.SubAbility ? fgNode(sc2, nd.SubAbility) : null; }
+        if (sT > nT) nT = sT; else if (imm && !sT) nT = 0;
       } catch (e) {} }
       // Déclencheur de mana Forge (Static$ True, « Whenever you tap … for mana, add … ») : résolu tout de suite, sans la pile
       if (t.fg && t.fg.Static === 'True' && !nT) {

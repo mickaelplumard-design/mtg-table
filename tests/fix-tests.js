@@ -19957,5 +19957,32 @@ t("Clown Car : X dés → jetons pour les impairs, marqueurs +1/+1 pour les pair
   return true;
 });
 
+// 481. Cait Sith, Fortune Teller : début de combat — scry 1, exil du dessus, puis +X/+0 où X = valeur de mana
+t("Cait Sith, Fortune Teller : début de combat, exil puis +X/+0 (X = valeur de mana)", () => {
+  const key = k('Cait Sith, Fortune Teller');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  s.turn = { pid: 'A', n: 45, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', key, 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const top = H.add(s, 'A', k('Hill Giant'), 'library'); // valeur de mana 4
+  for (let i = 0; i < 4; i++) H.add(s, 'A', k('Forest'), 'library');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' });
+  for (let i = 0; i < 20 && !(s.stack || []).some((x) => x.fgRef); i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  const rt = (s.stack || []).find((x) => x.fgRef);
+  if (!rt) return 'déclencheur réflexif absent (pile ' + (s.stack || []).length + ')';
+  if (rt.needT) MT.Rules.action(s, 'A', { type: 'setTargets', sid: rt.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (H.zone(s, top) !== 'exile') return 'carte du dessus non exilée : ' + H.zone(s, top);
+  const p = MT.Rules.pt(s, s.cards[bear]);
+  if (p.p !== 6 || p.t !== 2) return 'P/E ' + p.p + '/' + p.t + ' (6/2 attendu : 2 + 4)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
