@@ -20153,5 +20153,52 @@ t("Venser, the Sojourner : −1 bloque toutes les créatures ce tour-ci et la ca
   return true;
 });
 
+// 487. Baldin, Century Herdmaster : (1) statique « During your turn, each creature assigns combat damage equal
+// to its toughness rather than its power » (tous les camps, seulement au tour de son contrôleur) ;
+// (2) attaque → jusqu'à cent créatures ciblées +0/+X, X = cartes en main.
+t("Baldin, Century Herdmaster : endurance aux blessures de combat pendant ton tour, puis +0/+X aux cibles attaquées", () => {
+  const key = k('Baldin, Century Herdmaster');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  // (1) statique : pendant le tour de A, Wall of Frost (0/7) inflige 7 ; hors du tour de A, 0
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'combat' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', key, 'battlefield');
+  const wall = H.add(s, 'A', k('Wall of Frost'), 'battlefield');
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield'); // 3/3 adverse : doit aussi frapper par endurance (3)
+  s.cards[wall].sick = false; s.cards[giant].sick = false;
+  s.combat = { attackers: { [wall]: 'B' }, blockers: {}, blocked: {}, pw: {}, extra: {} };
+  const l0 = s.players.B.life;
+  MT.Rules._combatDamage(s, false);
+  if (l0 - s.players.B.life !== 7) return 'Wall of Frost pendant le tour de A : ' + (l0 - s.players.B.life) + ' blessures (7 attendues)';
+  // hors du tour de A : la statique ne s'applique plus
+  const s2 = H.game(db); s2.phase = 'game'; s2.turn = { pid: 'B', n: 5, step: 'combat' }; s2.prio = { pid: 'B', passed: [] };
+  H.add(s2, 'A', key, 'battlefield');
+  const wall2 = H.add(s2, 'A', k('Wall of Frost'), 'battlefield');
+  s2.cards[wall2].sick = false;
+  s2.combat = { attackers: { [wall2]: 'B' }, blockers: {}, blocked: {}, pw: {}, extra: {} };
+  const l2 = s2.players.B.life;
+  MT.Rules._combatDamage(s2, false);
+  if (l2 - s2.players.B.life !== 0) return 'Wall of Frost hors du tour de A : ' + (l2 - s2.players.B.life) + ' blessures (0 attendue)';
+  // (2) déclencheur : main de A = 3 cartes → +0/+3 aux deux créatures ciblées
+  const s3 = H.game(db); s3.phase = 'game'; s3.turn = { pid: 'A', n: 9, step: 'attackers' }; s3.prio = { pid: 'A', passed: [] };
+  const bal = H.add(s3, 'A', key, 'battlefield');
+  const bear = H.add(s3, 'A', k('Grizzly Bears'), 'battlefield');
+  const hill = H.add(s3, 'B', k('Hill Giant'), 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s3, 'A', k('Forest'), 'hand');
+  s3.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false, extra: {} };
+  H.act(s3, 'A', { type: 'attack', id: bal, def: 'B' });
+  H.act(s3, 'A', { type: 'confirmAttack' });
+  const it = (s3.stack || []).find((x) => x.trig && /each get/i.test(String(x.text || '')));
+  if (!it) return 'déclencheur d’attaque absent';
+  if (it.nT !== 100) return 'nT = ' + it.nT + ' (100 attendu pour « up to one hundred target creatures »)';
+  H.act(s3, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }, { id: hill }] });
+  H.resolve(s3);
+  const pb = MT.Rules.pt(s3, s3.cards[bear]), ph = MT.Rules.pt(s3, s3.cards[hill]);
+  if (pb.p !== 2 || pb.t !== 5) return 'Grizzly Bears : ' + pb.p + '/' + pb.t + ' (2/5 attendu)';
+  if (ph.p !== 3 || ph.t !== 6) return 'Hill Giant : ' + ph.p + '/' + ph.t + ' (3/6 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

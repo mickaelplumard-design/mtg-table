@@ -1893,6 +1893,7 @@
       { const m0 = l.match(/^As long as enchanted permanent is an Equipment, it has "([^"]+)"$/i); if (m0) { out.push({ scope: 'you', p: 0, t: 0, kw: [], grant: { sel: { att: 'aura', eqHost: true }, txt: [m0[1]], kw: [] } }); continue; } } // Rune of Mortality / Rune of Might
       let m;
       if (/^As (?:CARDNAME|this Aura) is turned face up, you may attach it to a creature$/i.test(l)) { out.push({ scope: 'flipAttach' }); continue; } // Gift of Doom
+      if (/^During your turn, each creature assigns combat damage equal to its toughness rather than its power$/i.test(l)) { out.push({ scope: 'all', duringTurn: true, p: 0, t: 0, kw: ['toughDmg'] }); continue; } // Baldin, Century Herdmaster
       if ((m = l.match(/^Each creature you control(?: with (\w+))? assigns combat damage equal to its toughness rather than its power( and can attack as though it didn't have \w+)?$/i))) {
         out.push({ scope: 'you', withKw: m[1] ? m[1].toLowerCase() : null, p: 0, t: 0, kw: m[2] ? ['toughDmg', 'attackDef'] : ['toughDmg'] }); continue;
       }
@@ -2501,6 +2502,7 @@
         else if (st.scope === 'you') ok = o.ctrl === c.ctrl && !(st.other && o === c) && (!st.sub || (/^non-/.test(st.sub) ? !new RegExp('\\b' + st.sub.slice(4) + '\\b', 'i').test(info(s.db, c).type) : new RegExp('\\b' + st.sub + '\\b', 'i').test(info(s.db, c).type)));
         else if (st.scope === 'opp') ok = o.ctrl !== c.ctrl;
         else if (st.scope === 'all') ok = true;
+        if (ok && st.duringTurn) ok = !!(s.turn && s.turn.pid === o.ctrl); // « During your turn, … » (Baldin)
         if (ok && st.withKw) ok = !!(info(s.db, c).kw[st.withKw] || (c.kwTemp || {})[st.withKw]);
         if (ok && st.noAb) ok = hasNoAbilities(s, c);
         if (ok && st.attCond) ok = bfCards(s).some((o2) => o2.attachedTo === c.id); // « créatures enchantées ou équipées »
@@ -4090,9 +4092,9 @@
     if (/\btarget\b[^.;]*\band\s+target\b[^.;]*\bgraveyards?\b/i.test(t)) return (t.match(/\btarget\b/gi) || []).length;
     const tt = t.replace(/\btarget\b[^.]*?\bcards?\b[^.]*?\bgraveyards?\b/gi, '');
     // « destroy up to three target … » : trois cibles possibles, pas une (Terastodon et toute la famille « up to »)
-    const WN = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+    const WN = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, 'one hundred': 100 };
     let n = 0, mm;
-    const re = /(up to (one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:additional )?)?\btarget\b/gi;
+    const re = /(up to (one hundred|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:additional )?)?\btarget\b/gi;
     while ((mm = re.exec(tt))) n += mm[1] ? (WN[(mm[2] || '').toLowerCase()] || Math.max(1, +mm[2] || 1)) : 1;
     return n;
   };
@@ -12298,6 +12300,13 @@
         if (m[4]) grantKw(c, m[4]);
       }],
       [/^(target creature|CARDNAME) gains ([a-z ,]+?) until end of turn$/, (m) => { const c = m[1] === 'CARDNAME' ? self() : tCard(); if (!c) return false; grantKw(c, m[2]); }],
+      // Baldin, Century Herdmaster : « up to one hundred target creatures each get +0/+X until end of turn »
+      [/^up to (?:one hundred|\d+) target creatures each get ([+-]\d+)\/([+-]\d+) until end of turn$/, (m) => {
+        const list = (it.targets || []).map((x) => x && x.id && s.cards[x.id]).filter((o) => o && zoneOf(s, o.id) === 'battlefield');
+        if (!list.length) return; // « up to » : aucune cible choisie
+        for (const o of list) o.mods = (o.mods || []).concat({ p: +m[1], t: +m[2] });
+        L(s, ctrl, `${list.length} créature(s) : ${m[1]}/${m[2]} jusqu'à la fin du tour.`, [it.key]);
+      }],
       // « other Rats you control get +X/+X until end of turn, where X is the number of Rats you control » (Ashcoat of the Shadow Swarm)
       [/^(other )?([a-z]+)s you control get \+(x|NW)\/\+(x|NW) until end of turn$/, (m) => {
         const only = !!m[1];
@@ -17471,7 +17480,7 @@
         try { const fe0 = fgEntry(s, it); let nd = fe0 && fgNode(fe0.sc, fe0.ref), seen = 0, guard = 0;
           while (nd && guard++ < 8) { if (nd.ValidTgts) { const mx = nd.TargetMax === 'OneEach' ? living(s).length : (nd.TargetMax ? Math.max(1, +(nd.TargetMax) || 1) : 1); for (let j = seen; j < seen + mx; j++) { fvt[j] = nd.ValidTgts; ftw[j] = twdPid(s, nd, it); } seen += mx; if (nd.TargetsWithSameCreatureType === 'True') sameT = true; if (nd.TargetMax === 'OneEach' && nd.TargetsForEachPlayer === 'True') perP = true; }
             nd = nd.SubAbility ? fgNode(fe0.sc, nd.SubAbility) : null; } } catch (e) { fvt = []; ftw = []; }
-        const list = (a.targets || []).slice(0, 10).filter((x, ki) => {
+        const list = (a.targets || []).slice(0, Math.max(10, it.nT || 0)).filter((x, ki) => {
           if (ftw[ki] && x.id && s.cards[x.id] && s.cards[x.id].ctrl !== ftw[ki]) { warn(s, pid, `§0 doit être contrôlé(e) par ${pn(s, ftw[ki])}.`, [s.cards[x.id].key]); return false; }
           const vk = ki > 0 && fvt[ki] && fvt[ki] !== fvt[0] ? fvt[ki] : null;
           const legalFg = vk && s.cards[x.id] && fgValid(s, s.cards[it.srcId] || s.cards[it.cardId] || null, vk, { card: s.cards[x.id], tp: it.ctxPid });
