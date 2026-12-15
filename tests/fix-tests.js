@@ -18484,5 +18484,27 @@ t('Felix Five-Boots : déclencheur de blessures de combat dédoublé', () => {
   return true;
 });
 
+// 441. Firebending Student : « Firebending X, où X est sa force » — à l'attaque, ajoute X {R}
+t('Firebending Student : ajoute à l’attaque autant de {R} que sa force', () => {
+  const monter = (plus) => {
+    const s = H.game(db); s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const id = H.add(s, 'A', k('Firebending Student'), 'battlefield');
+    const c = s.cards[id];
+    for (let i = 0; i < plus; i++) MT.Rules.addCtr(s, c, '+1/+1', 1);
+    const pw = MT.Rules.pt(s, c).p;
+    s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    H.resolve(s, 30);
+    return { pw, r: (s.players.A.pool || {}).R || 0, fb: s.players.A.fbKeep || 0 };
+  };
+  const a = monter(0);
+  if (a.pw < 1 || a.r !== a.pw || a.fb !== a.pw) return 'base : force ' + a.pw + ', {R}=' + a.r + ', fbKeep=' + a.fb;
+  const b = monter(2);
+  if (b.pw !== a.pw + 2 || b.r !== b.pw || b.fb !== b.pw) return 'boostée : force ' + b.pw + ', {R}=' + b.r + ', fbKeep=' + b.fb;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

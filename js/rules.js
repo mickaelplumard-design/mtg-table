@@ -123,6 +123,7 @@
     if ((m = line.match(/^Afflict (\d+)(?: \(|$)/))) return [`Whenever CARDNAME becomes blocked, defending player loses ${m[1]} life.`];
     if ((m = line.match(/^Backup (\d+)(?: \(|$)/))) return [`When CARDNAME enters, put ${m[1] === '1' ? 'a +1/+1 counter' : m[1] + ' +1/+1 counters'} on target creature. Give CARDNAME's backup abilities to that creature until end of turn.`]; // 702.165
     if ((m = line.match(/^Firebending (\d+)(?: \(|$)/))) return [`Whenever CARDNAME attacks, firebend ${m[1]}.`]; // 702.188 : N {R} jusqu'à la fin du combat
+    if (/^Firebending X, where X is (?:this creature's|CARDNAME's) power/i.test(line)) return ['Whenever CARDNAME attacks, firebend its power.']; // Firebending Student : X = force au moment de l'attaque
     if (/^Living weapon(?: \(|$)/.test(line)) return ['When CARDNAME enters, create a 0/0 black Phyrexian Germ creature token. Attach CARDNAME to that token.'];
     if (/^For Mirrodin!(?: \(|$)/.test(line)) return ['When CARDNAME enters, create a 2/2 red Rebel creature token. Attach CARDNAME to that token.']; // 702.162
     if (/^Double team(?: \(|$)/.test(line)) return ['When CARDNAME attacks, conjure a duplicate of CARDNAME into your hand.']; // 702.194
@@ -12383,7 +12384,7 @@
       [/^(?:they|it) can't be regenerated$/, () => {}],
       [/^add (.+)$/, (m) => { const u = parseManaEffect('Add ' + m[1]); if (!u) return false; L(s, ctrl, `${pn(s, ctrl)} ajoute ${addMana(s, ctrl, u, null, itCard())} à sa réserve.`); }],
       [/^sacrifice CARDNAME$/, () => { const c = self(); if (c) { St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid: ctrl, card: c }); } }],
-      [/^firebend (\d+)$/, (m) => { const P = s.players[ctrl]; const n = +m[1]; P.pool = Object.assign(emptyPool(), P.pool || {}); P.pool.R += n; P.fbKeep = (P.fbKeep || 0) + n;
+      [/^firebend (?:(\d+)|its power)$/, (m) => { const P = s.players[ctrl]; const n = m[1] != null ? +m[1] : (src ? Math.max(0, pt(s, src).p) : 0); P.pool = Object.assign(emptyPool(), P.pool || {}); P.pool.R += n; P.fbKeep = (P.fbKeep || 0) + n;
         L(s, ctrl, `🔥 Maîtrise du feu : ${pn(s, ctrl)} ajoute ${'{R}'.repeat(n)} (gardé jusqu'à la fin du combat).`, src ? [src.key] : []); }],
       [/^unattach CARDNAME$/, () => { const e = src && s.cards[src.id]; if (!e || !e.attachedTo) return false; e.attachedTo = null; L(s, ctrl, `§0 n'est plus attaché(e).`, [e.key]); }],
       [/^give CARDNAME's backup abilities to that creature until end of turn$/, () => { const c = itCard(); const e = self(); if (!c || !e || c.id === e.id || zoneOf(s, c.id) !== 'battlefield') return; // « If that's another creature »
