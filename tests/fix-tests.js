@@ -20871,5 +20871,46 @@ t("Filigree Vector : n’importe quel nombre de créatures (+1/+1) puis d’arte
   return true;
 });
 
+// 508. Chaos Defiler : « When this creature enters or dies, for each opponent, choose a nonland permanent
+// that player controls. Destroy one of them chosen at random. » — RepeatEach par adversaire, ChooseCard
+// avec ControlledBy Remembered, puis tirage au sort parmi les cartes retenues sans indestructible.
+t("Chaos Defiler : un choix par adversaire (non-terrains), destruction aléatoire hors indestructible", () => {
+  const key = k('Chaos Defiler');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game3(db);
+  const bearB = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const ringB = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+  const forestB = H.add(s, 'B', k('Forest'), 'battlefield'); // terrain : jamais proposé
+  const giantC = H.add(s, 'C', k('Hill Giant'), 'battlefield');
+  const plateC = H.add(s, 'C', k('Darksteel Plate'), 'battlefield'); // indestructible
+  const islandC = H.add(s, 'C', k('Island'), 'battlefield');
+  const def = H.add(s, 'A', key, 'hand');
+  H.act(s, 'A', { type: 'cast', id: def, free: true });
+  const qs = [];
+  let guard = 0;
+  while (guard++ < 80 && (s.stack.length || (s.choices || []).length)) {
+    if ((s.choices || []).length) {
+      const ch = s.choices[0];
+      if (ch.kind === 'multi') {
+        const vs = ch.items.map((x) => x.v);
+        qs.push(vs);
+        if (qs.length === 1) H.act(s, ch.pid, { type: 'choose', cid: ch.cid, values: [bearB] });
+        else H.act(s, ch.pid, { type: 'choose', cid: ch.cid, values: [plateC] });
+      } else H.answer(s);
+    } else H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  if (qs.length !== 2) return 'deux choix attendus (un par adversaire), reçus : ' + qs.length;
+  if (!qs[0].includes(bearB) || !qs[0].includes(ringB) || qs[0].includes(forestB) || qs[0].includes(def) || qs[0].includes(giantC)) return '1re liste (B) incorrecte : ' + JSON.stringify(qs[0]);
+  if (!qs[1].includes(giantC) || !qs[1].includes(plateC) || qs[1].includes(islandC) || qs[1].includes(bearB)) return '2e liste (C) incorrecte : ' + JSON.stringify(qs[1]);
+  if (H.zone(s, bearB) !== 'graveyard') return 'Grizzly Bears (seule cible destructible retenue) devrait être au cimetière : ' + H.zone(s, bearB);
+  if (H.zone(s, plateC) !== 'battlefield') return 'Darksteel Plate (indestructible) ne devait pas être détruit : ' + H.zone(s, plateC);
+  if (H.zone(s, giantC) !== 'battlefield') return 'Hill Giant (non retenu) ne devait pas être détruit : ' + H.zone(s, giantC);
+  if (H.zone(s, ringB) !== 'battlefield') return 'Sol Ring (non retenu) ne devait pas être détruit : ' + H.zone(s, ringB);
+  if (s.log.some((l) => /✋/.test(l.msg))) return 'ligne manuelle : ' + s.log.find((l) => /✋/.test(l.msg)).msg;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
