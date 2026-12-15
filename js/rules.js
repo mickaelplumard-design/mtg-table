@@ -5251,6 +5251,7 @@
       const p = s.players[tgt.pid]; if (!p) return 0; if (n > 0 && s.turn) p.dmgT = s.turn.n;
       // Blessures NON-combat reçues ce tour (Chandra's Incinerator : « total amount of noncombat damage dealt to your opponents this turn »)
       if (!combat && n > 0) pstAdd(s, tgt.pid, 'nc', n);
+      if (n > 0) pstAdd(s, tgt.pid, 'dmg', n); // blessures reçues ce tour (TargetedPlayer$DamageThisTurn)
       // « …whose controller was dealt combat damage by CARDNAME this turn » (Steel Hellkite) : trace par source
       if (combat && src && src.id && n > 0 && s.turn) { const T = p.cmbT; if (!T || T.n !== s.turn.n) p.cmbT = { n: s.turn.n, by: {} }; p.cmbT.by[src.id] = true; }
       if (combat && src && n > 0 && !src.renowned) { const rn = String(info(s.db, src).text || '').match(/^Renown (\d+)/m); // 702.111
@@ -5633,7 +5634,7 @@
   // Statistiques du tour par joueur (PV perdus / gagnés, cartes défaussées…)
   const pst = (s, q) => { const P = s.players[q]; if (!P || !s.turn) return {}; if (!P.tst || P.tst.n !== s.turn.n) P.tst = { n: s.turn.n }; return P.tst; };
   function pstAdd(s, q, k, v) { const T = pst(s, q); if (T.n != null) T[k] = (T[k] || 0) + (v == null ? 1 : v); }
-  const FGX_PP = /^(LifeTotal|CardsInHand|CardsInLibrary|CardsInGraveyard|LifeLostThisTurn|LifeGainedThisTurn|CardsDiscardedThisTurn|SpellsCastThisTurn|Amount|StartingLife|PoisonCounters|NonCombatDamageDealtThisTurn)$/;
+  const FGX_PP = /^(LifeTotal|CardsInHand|CardsInLibrary|CardsInGraveyard|LifeLostThisTurn|LifeGainedThisTurn|CardsDiscardedThisTurn|SpellsCastThisTurn|Amount|StartingLife|PoisonCounters|NonCombatDamageDealtThisTurn|DamageThisTurn)$/;
   const FGX_CP = /^(Card(Power|Toughness|ManaCost)(LKI)?|CardCounters\.[A-Z0-9_]+|CardTypes|CardNumColors)$/;
   const FGX_D = /^(TriggeredTarget|TriggeredPlayer|TriggeredActivator|TriggeredCard|TriggeredCardLKICopy|TriggeredSpellAbility|Targeted|TargetedPlayer|TargetedCard|Remembered|RememberedLKI|Enchanted|Equipped|Sacrificed|You|Self)$/;
   function fgxOk(base) { let m;
@@ -5651,7 +5652,7 @@
     const pp = (q, k) => { const P = s.players[q]; if (!P) return 0; const T = pst(s, q);
       return k === 'LifeTotal' ? P.life : k === 'CardsInHand' ? P.zones.hand.length : k === 'CardsInLibrary' ? P.zones.library.length : k === 'CardsInGraveyard' ? P.zones.graveyard.length
         : k === 'LifeLostThisTurn' ? T.lost || 0 : k === 'LifeGainedThisTurn' ? T.gained || 0 : k === 'CardsDiscardedThisTurn' ? T.disc || 0 : k === 'SpellsCastThisTurn' ? (P.castT && s.turn && P.castT.n === s.turn.n ? P.castT.k : 0)
-        : k === 'StartingLife' ? s.startLife || 20 : k === 'PoisonCounters' ? P.poison || 0 : k === 'NonCombatDamageDealtThisTurn' ? T.nc || 0 : 1; };
+        : k === 'StartingLife' ? s.startLife || 20 : k === 'PoisonCounters' ? P.poison || 0 : k === 'NonCombatDamageDealtThisTurn' ? T.nc || 0 : k === 'DamageThisTurn' ? T.dmg || 0 : 1; };
     const cp = (c, k) => { if (!c) return 0; const mm = k.match(/^CardCounters\.(\w+)$/); if (mm) return (c.counters || c.lastCounters || {})[FG_CTR[mm[1]] || mm[1].toLowerCase()] || 0;
       if (k === 'CardTypes') return ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery'].filter((x) => isType(s.db, c, x)).length;
       if (k === 'CardNumColors') return permColors(s, c).length;

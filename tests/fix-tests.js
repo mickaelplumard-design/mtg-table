@@ -18779,5 +18779,49 @@ t('Bloatfly Swarm : retire les +1/+1 pour prévenir les blessures et donne autan
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// 450. Knollspine Dragon : à l'arrivée, peut défausser sa main et piocher autant que les blessures infligées à un adversaire ciblé ce tour
+t('Knollspine Dragon : défausse la main et pioche autant que les blessures infligées à l’adversaire ciblé ce tour', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 7; i++) H.act(s, 'A', { type: 'tapMana', id: H.add(s, 'A', k('Mountain'), 'battlefield') });
+  const dragon = H.add(s, 'A', k('Knollspine Dragon'), 'hand');
+  H.add(s, 'A', k('Island'), 'hand');
+  H.add(s, 'A', k('Forest'), 'hand');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Island'), 'library');
+  MT.Rules.dealDamage(s, null, 'A', { pid: 'B' }, 3, false);
+  MT.Rules.dealDamage(s, null, 'B', { pid: 'A' }, 1, false); // les blessures subies par A ne comptent pas
+  H.act(s, 'A', { type: 'cast', id: dragon });
+  for (let i = 0; i < 6 && s.stack.some((x) => x.kind === 'spell'); i++) {
+    if ((s.choices || []).length) { H.answer(s); continue; }
+    H.act(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  }
+  const it = s.stack[s.stack.length - 1];
+  if (!it || !it.needT) return 'déclencheur sans cible demandée : ' + JSON.stringify(s.stack.map((x) => ({ text: x.text, needT: x.needT })));
+  if (!MT.Rules.tgtCands(s, 'A', it.sid).some((x) => x.pid === 'B')) return 'l’adversaire B n’est pas ciblable';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.yes = true; H.resolve(s);
+  if (s.players.A.zones.hand.length !== 3) return 'main = ' + s.players.A.zones.hand.length + ' (3 : 3 cartes piochées)';
+  if (s.players.A.zones.graveyard.length !== 2) return 'cimetière = ' + s.players.A.zones.graveyard.length + ' (2 : la main défaussée)';
+  if (s.players.A.zones.library.length !== 0) return 'il reste ' + s.players.A.zones.library.length + ' carte(s) en bibliothèque (3 piochées attendues)';
+  // refus : la main reste intacte
+  const s2 = H.game(db);
+  for (let i = 0; i < 7; i++) H.act(s2, 'A', { type: 'tapMana', id: H.add(s2, 'A', k('Mountain'), 'battlefield') });
+  const d2 = H.add(s2, 'A', k('Knollspine Dragon'), 'hand');
+  H.add(s2, 'A', k('Island'), 'hand');
+  MT.Rules.dealDamage(s2, null, 'A', { pid: 'B' }, 4, false);
+  H.act(s2, 'A', { type: 'cast', id: d2 });
+  for (let i = 0; i < 6 && s2.stack.some((x) => x.kind === 'spell'); i++) {
+    if ((s2.choices || []).length) { H.answer(s2); continue; }
+    H.act(s2, s2.prio ? s2.prio.pid : 'A', { type: 'pass' });
+  }
+  const it2 = s2.stack[s2.stack.length - 1];
+  if (it2 && it2.needT) H.act(s2, 'A', { type: 'setTargets', sid: it2.sid, targets: [{ pid: 'B' }] });
+  H.yes = false; H.resolve(s2); H.yes = true;
+  if (s2.players.A.zones.hand.length !== 1) return 'refus : main = ' + s2.players.A.zones.hand.length + ' (1 attendue)';
+  if (s2.players.A.zones.graveyard.length !== 0) return 'refus : le cimetière a reçu ' + s2.players.A.zones.graveyard.length + ' carte(s)';
+  const cov = MT.Rules.coverage(db, k('Knollspine Dragon'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
