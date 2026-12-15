@@ -18,13 +18,22 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 936 cartes automatisées sur 34 482** (86,8 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 942 cartes automatisées sur 34 482** (86,8 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 538 cartes automatisées sur 11 368** soit **92,8 %**, et **98,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 823 cartes bloquées, 7 sans fiche.
+  **10 542 cartes automatisées sur 11 368** soit **92,8 %**, et **98,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 819 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Cait Sith, Fortune Teller** (4 decks) : « At the beginning of combat on your turn, scry 1, then exile the top
+  card of your library. You may play that card this turn. When you exile a card this way, target creature you
+  control gets +X/+0 until end of turn, where X is that card's mana value. » Le déclencheur immédiat
+  (`ImmediateTrigger`) accepte `RememberObjects` : la carte retenue est portée par le déclencheur réflexif
+  (`fgMemTrig`) et lue par `TriggerRemembered$CardManaCost` (nouvelle base de `fgAmount`, `X` = valeur de mana).
+  Une capacité réflexive ne demande plus de cible au déclencheur principal (`needT` calculé sur le script
+  Forge quand la chaîne passe par `ImmediateTrigger`). Débloque aussi **Narset of the Ancient Way** (3 decks),
+  **The Ancient One** (3) et **Surtland Flinger** (1), et au corpus **Goblin Crash Pilot** et **Tiger-Tribe
+  Hunter**. 4 cartes aux decks (pondéré 98,5 %), 6 au corpus, 0 perte.
 - **Clown Car** (3 decks) : « When this Vehicle enters, roll X six-sided dice. For each odd result, create a 1/1 white
   Clown Robot artifact creature token. For each even result, put a +1/+1 counter on this Vehicle. » `RollDice` accepte
   `Amount$ X` (via `fgAmount`) et transmet `OddResults`/`EvenResults` (`EvenOddResults$ True`) aux nœuds suivants :
