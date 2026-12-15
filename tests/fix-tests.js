@@ -19436,5 +19436,31 @@ t('Sanctum Lurker : un planeswalker contrôlé à 0 de loyauté reste en jeu (et
   return true;
 });
 
+// 470. Inspirit, Flagship Vessel : palier Station 1+ — au début du combat, choix d'un +1/+1 ou de deux marqueurs charge
+t('Inspirit, Flagship Vessel : au début du combat, choix +1/+1 ou deux marqueurs charge sur un autre artefact', () => {
+  const cov = MT.Rules.coverage(db, k('Inspirit, Flagship Vessel'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  // sans marqueur charge, pas de déclencheur (palier Station 1+)
+  const s0 = H.game(db);
+  H.add(s0, 'A', k('Inspirit, Flagship Vessel'), 'battlefield');
+  H.add(s0, 'A', k('Sol Ring'), 'battlefield');
+  s0.turn = { pid: 'A', n: 1, step: 'bcombat' }; s0.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s0, 'combat', {});
+  if (s0.stack.length) return 'sans marqueur charge, le déclencheur ne doit pas se lever';
+  // avec 1 marqueur charge : cible un autre artefact, puis choix des deux marqueurs charge
+  const s = H.game(db);
+  const insp = H.add(s, 'A', k('Inspirit, Flagship Vessel'), 'battlefield');
+  const art = H.add(s, 'A', k('Sol Ring'), 'battlefield');
+  s.cards[insp].counters = { charge: 1 };
+  s.turn = { pid: 'A', n: 1, step: 'bcombat' }; s.prio = { pid: 'A', passed: [] };
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'A' }); MT.Rules._fg.fire(s, 'combat', {});
+  if (s.stack.length !== 1) return 'déclencheurs au début du combat = ' + s.stack.length + ' (1 attendu)';
+  const it = s.stack[s.stack.length - 1];
+  if (it.nT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: art }] });
+  H.pickValue = 'ChargeCounters'; H.resolve(s); H.pickValue = null;
+  return (s.cards[art].counters || {}).charge === 2 ? true : 'marqueurs charge sur Sol Ring = ' + ((s.cards[art].counters || {}).charge || 0) + ' (2 attendu)';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

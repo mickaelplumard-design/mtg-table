@@ -961,7 +961,8 @@
     const TYW = new Set(String((d && d.type) || '').split(/[^A-Za-z]+/).filter((w) => w.length > 2).map((w) => w.toLowerCase()));
     const strip = (x) => fgNorm(String(x).replace(/\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, ' ').replace(/\bthat opponent\b/gi, 'that player'))
       .replace(/\bthis ([a-z]+)\b/g, (m0, w0) => (TYW.has(w0) ? 'cardname' : m0)); // War's Toll : Description « that player », Oracle « that opponent »
-    const dSegs = (p) => String((p && (p.Description || p.__desc)) || '').split(/\s*,,,\s*/);
+    // Description « STATION 1+ … » : le préfixe de palier n'est pas dans la ligne Oracle (déjà découpée « N+ | … »)
+    const dSegs = (p) => String((p && (p.Description || p.__desc)) || '').split(/\s*,,,\s*/).map((x) => x.replace(/^\s*STATION\s+\d+\+\s*/i, ''));
     for (const p of sc.stat) if (p.AffectedDefined === 'Self' && !p.Affected) { p.Affected = 'Card.Self'; delete p.AffectedDefined; }
     // « AffectedDefined$ Self | Affected$ Card.counters_GE1_SLUMBER » (Arixmethes) : la cible est la carte
     // elle-même ET le filtre Affected s'applique — les deux se composent en « Card.Self+<filtre> ».
@@ -973,8 +974,19 @@
         if (a0) { const mm2 = a0.match(/^([A-Z][a-z]+)(?:\.(.+))?$/); p.Affected = mm2 ? mm2[1] + '.' + (mm2[2] ? mm2[2].split('+').concat(mm2[2].split('+').includes(tag) ? [] : [tag]).join('+') : tag) : a0; } // « Affected$ Planeswalker » (Liliana's Talent), « Affected$ Creature » (Careful Cultivation) : le type d'origine est conservé
         else p.Affected = p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : (/^Enchant land\b/mi.test(String(text)) ? 'Land.EnchantedBy' : /^Enchant permanent\b/mi.test(String(text)) ? 'Permanent.EnchantedBy' : 'Creature.EnchantedBy');
       } else p.Affected = p.Affected || 'Creature'; delete p.AffectedDefined; } }
+    // Palier Station (« Station:1 », « Station:8 ») : la condition est le nombre de marqueurs charge sur la carte.
+    for (const p of sc.stat) if (p.Station != null && p.Affected && !/counters_GE/i.test(String(p.Affected))) p.Affected = String(p.Affected) + '+counters_GE' + p.Station + '_CHARGE';
     sc.stat.forEach((p, k) => { if (!p.Description && k && (sc.stat[k - 1].Description || sc.stat[k - 1].__desc)) Object.defineProperty(p, '__desc', { value: sc.stat[k - 1].Description || sc.stat[k - 1].__desc, enumerable: false }); }); // statique sans texte : même ligne que la précédente (Khârn)
     const oset = new Set(lines2(text).map(strip)); const fz = []; let grantTFn = null; const dSame = (a, b) => { const sa = strip(a).replace(/\bcounters it\b/g, 'counters from it'), sb = strip(b).replace(/\bcounters it\b/g, 'counters from it'); return sa === sb || sa.replace(/\b(?:a|an)\s+(?:additional\s+)?/gi, 'a ') === sb.replace(/\b(?:a|an)\s+(?:additional\s+)?/gi, 'a '); };
+    // Capacité déclenchée accordée par une statique Forge (AddTrigger$ <SVar>) : lue même quand aucune ligne
+    // de texte n'atteint la boucle ci-dessous (palier Station « STATION 1+ … » dont la ligne commence par « At »).
+    const grantT0 = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && Object.keys(p).every((k) => ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'Station', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'LockInText'].includes(k))
+      && (!p.AffectedDefined || p.Affected || (p.Affected = p.AffectedDefined === 'Enchanted' ? 'Creature.EnchantedBy' : p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : 'Creature'))
+      && safe(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
+      && (p.EffectZone == null || p.EffectZone === 'Battlefield') && safe(p.IsPresent) && (p.PresentCompare == null || /^(GE|LE|EQ|GT|LT|NE)\d+$/.test(p.PresentCompare)))) return null;
+      const trs = []; for (const n of String(p.AddTrigger).split(' & ')) { const v = sc.svar[n.trim()]; const tp = v && fgParams(v); if (!tp || !tp.Mode || !tp.Execute || !fgTOk(sc, tp) || !fgChainOk(sc, tp.Execute)) return null;
+        trs.push({ ev: 'F:' + (tp.Mode === 'SpellCast' && tp.TargetsValid ? 'SpellCastT' : tp.Mode), fg: tp, f: {}, cond: '', eff: tp.TriggerDescription || n, text: tp.TriggerDescription || n, fgx: tp.Execute, fgOpt: !!tp.OptionalDecider, fgDesc: tp.TriggerDescription }); }
+      return trs; };
     for (const l of lines2(text).flatMap((x) => (/^As (?:CARDNAME|this [a-z]+) enters(?: the battlefield)?, choose [A-Z]\w* or [A-Z]\w*\.\n•/.test(x) ? x.split('\n') : [x]))) { // Sièges : une ligne par mode
       if (!l.trim() || /^(When|Whenever|At)\b/i.test(l) || /^[^:"]{1,90}:/.test(l)) continue;
       const orc = parseStatics(l).length || Object.keys(parseKw(l)).length || parseRuleMods(l).length;
@@ -1317,7 +1329,7 @@
         // « Equipped/Enchanted creature gets +2/+2 and has “…” » : la statique Forge porte aussi le P/T et les mots-clés
         if (gab[k].p || gab[k].t || (gab[k].kw || []).length) out.statics.push({ scope: 'att', fg: mine[k], sc, att: gab[k].att, p: gab[k].p, t: gab[k].t, kw: gab[k].kw || [] });
       } continue; }
-      const grantT = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'LockInText'])
+      const grantT = (p) => { if (!(p.Mode === 'Continuous' && p.AddTrigger && only(p, ['Mode', 'Affected', 'AffectedDefined', 'AddTrigger', 'AddSVar', 'AddPower', 'AddToughness', 'AddKeyword', 'Station', 'Description', 'EffectZone', 'IsPresent', 'PresentCompare', 'Condition', 'LockInText'])
         && (!p.AffectedDefined || p.Affected || (p.Affected = p.AffectedDefined === 'Enchanted' ? 'Creature.EnchantedBy' : p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : 'Creature'))
         && safe(p.Affected) && amtOk(p.AddPower) && amtOk(p.AddToughness) && (p.AddKeyword == null || String(p.AddKeyword).split(' & ').every((k) => fgKwKey(k))) && /^(PlayerTurn|NotPlayerTurn|EnduringStory|Blessing|Threshold|Delirium|Hellbent|Metalcraft|MaxSpeed)?$/.test(p.Condition || '')
         && (p.EffectZone == null || p.EffectZone === 'Battlefield') && safe(p.IsPresent) && cmp2(p.PresentCompare))) return null;
@@ -1384,12 +1396,13 @@
     }
     // Capacités accordées par une statique Forge dont la description ne correspond à aucune ligne du texte
     // (Mathas : « … for as long as that creature has a bounty counter, it has “When this creature dies …” »)
-    if (grantTFn) for (const p of sc.stat) {
+    for (const p of sc.stat) {
       if (!(p.Mode === 'Continuous' && p.AddTrigger)) continue;
+      if (!grantTFn && p.Station == null && !/\bSTATION\s+\d+\+/i.test(String(p.Description || '')) && !/counters_GE\d+_CHARGE/i.test(String(p.Affected || ''))) continue; // Station : capacité déclenchée d'un palier (ligne « At » jamais lue par la boucle)
       const d = strip(p.Description || '');
       if (d && oset.has(d)) continue;                    // déjà enregistrée par la passe texte
       if (out.statics.some((st) => st.scope === 'fgtrig' && st.fg === p)) continue;
-      const trs = grantTFn(p); if (!trs) continue;
+      const trs = (grantTFn || grantT0)(p); if (!trs) continue;
       out.statics.push({ scope: 'fgtrig', fg: p, sc, trs, p: 0, t: 0, kw: [] });
       if (p.AddPower || p.AddToughness || p.AddKeyword) out.statics.push({ scope: 'fg', fg: p, sc, p: 0, t: 0, kw: p.AddKeyword ? String(p.AddKeyword).split(' & ').map(fgKwKey) : [] });
     }
@@ -2289,6 +2302,19 @@
     const r = { src: db[base], type, name: f.name, text, cost: f.cost || '', power: f.power, toughness: f.toughness, loyalty: f.loyalty,
       kw: Object.assign(parseKw(otx), ...((c.tyMod && c.tyMod.kw) || []).map((k) => { const x = fgKwKey(k); return x ? { [x]: true } : {}; })), trig: forgeTriggers(dsc, f.name, text, parseTriggers(text)), acts: dsc ? forgeActs(dsc, f.name, parseActs(text)) : parseActs(text), statics: parseStatics(otx), rmods: parseRuleMods(otx) };
     r.statics = r.statics.concat(fst.statics); r.rmods = r.rmods.concat(fst.rmods); r.fgCov = fst.lines;
+    // Déclencheur d'une statique Forge (AddTrigger, palier Station « STATION N+ … ») : s'il correspond à une ligne
+    // Oracle déjà lue par parseTriggers, on lui donne l'exécution Forge (fgx) au lieu d'ajouter un second déclencheur.
+    if (r.statics.some((st) => st.scope === 'fgtrig')) {
+      const rest = [];
+      for (const st of r.statics) {
+        if (st.scope !== 'fgtrig' || !st.trs || !st.trs.length) { rest.push(st); continue; }
+        const line = String(st.fg.Description || '').replace(/^\s*STATION\s+\d+\+\s*/i, ''); const cond = fgNorm(line.split(',')[0]);
+        const hit = (r.trig || []).find((t) => fgNorm(String(t.cond || String(t.text || '').split(',')[0])) === cond);
+        if (!hit) { rest.push(st); continue; }
+        if (!hit.fgx) { hit.fgx = st.trs[0].fgx; hit.fgOpt = !!st.trs[0].fgOpt; hit.fgDesc = st.trs[0].fgDesc; }
+      }
+      r.statics = rest;
+    }
     if (c.gActs && c.gActs.length) r.acts = (r.acts || []).concat(c.gActs); // capacités recopiées (Marvin)
     if (c.tyMod && c.tyMod.acts && c.tyMod.acts.length) r.acts = (r.acts || []).concat(c.tyMod.acts); // capacité de mana accordée par une statique (Ultima)
     if (c.anim && c.anim.acts && c.anim.acts.length) r.acts = (r.acts || []).concat(c.anim.acts); // capacités accordées par Animate Abilities$ (Kitesail Larcenist)
