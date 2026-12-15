@@ -5578,7 +5578,7 @@
   const FG_API = {
     Draw: ['NumCards', 'NumCardsDesc', 'Activator', 'RememberDrawn'], Recruit: [], DealDamage: ['NumDmg', 'DamageSource', 'RememberDamaged', 'RememberAmount', 'TargetsWithDefinedController', 'ReduceCost'], GainLife: ['LifeAmount'], LoseLife: ['LifeAmount'],    Mill: ['NumCards', 'RememberMilled', 'Mode'],
     Pump: ['NumAtt', 'NumDef', 'KW', 'Duration', 'PumpZone', 'DefinedKW'], PumpAll: ['ValidCards', 'NumAtt', 'NumDef', 'KW', 'Duration'],
-    PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'Placer', 'RememberPut'],
+    PutCounter: ['Placer', 'Chooser', 'Choices', 'ChoiceTitle', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Monstrosity', 'Defined', 'EachFromSource', 'TargetsWithDefinedController', 'RememberPut'], PutCounterAll: ['ValidCards', 'ValidCardsDesc', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'CounterType3', 'CounterNum3', 'CounterTypes', 'Placer', 'RememberPut'],
     Token: ['TokenScript', 'LockTokenScript', 'TokenAmount', 'TokenOwner', 'TokenTapped', 'TokenAttacking', 'TokenPower', 'TokenToughness', 'RememberTokens', 'ImprintTokens', 'PumpKeywords', 'PumpDuration',
       'AttachedTo', 'WithCountersType', 'WithCountersAmount'], // jeton-aura attaché à la cible (Scriv, the Obligator)
     Destroy: ['NoRegen', 'RememberLKI'], DestroyAll: ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Hidden'],
@@ -6357,7 +6357,7 @@
       for (const k of ['NumCards', 'NumDmg', 'LifeAmount', 'NumAtt', 'NumDef', 'CounterNum', 'CounterNum2', 'CounterNum3', 'TokenAmount', 'Amount', 'ChangeNum', 'TargetMax', 'TargetMin']) if (p[k] !== 'All' && p[k] !== 'Any' && !/^Double$/i.test(String(p[k] || '')) && !fgAmountOk(sc, p[k])) return 'qte ' + (sc.svar[p[k]] || p[k]);
       if (p.KW && !String(p.KW).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()) || HIDDEN_KW[k.trim().toLowerCase()] || fgKwKey(k) || /^Toxic:\d+$/i.test(k.trim()) || /^Hexproof:(White|Blue|Black|Red|Green|ChosenColor)$/i.test(k.trim()) || /^HIDDEN /i.test(k.trim()) || (api === 'Pump' && /Exile/i.test(String(p.PumpZone || '')) && /^suspend$/i.test(k.trim())))) return 'r9';
       if (p.RemoveKeywords && !String(p.RemoveKeywords).split(' & ').every((k) => fgKwKey(k))) return 'r9';
-      if (['CounterType', 'CounterType2', 'CounterType3'].some((k) => p[k] && !String(p[k]).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9 ]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase())))) return 'r10'; // marqueurs mot-clé (Double Strike, Indestructible, Flying…) et marqueurs nommés
+      if (['CounterType', 'CounterType2', 'CounterType3', 'CounterTypes'].some((k) => p[k] && !String(p[k]).split(',').every((x) => FG_CTR[x.trim()] || /^[A-Za-z0-9 ]+$/.test(x.trim()) || KW.includes(x.trim().toLowerCase())))) return 'r10'; // marqueurs mot-clé (Double Strike, Indestructible, Flying…) et marqueurs nommés
       if (api === 'Token' && (!fgTokenList(p.TokenScript) || (p.TokenOwner && !FG_DEF.test(p.TokenOwner)))) return 'jeton ' + p.TokenScript;
       if (api === 'ChangeZone' || api === 'ChangeZoneAll') {
         const Z = /^(Battlefield|Graveyard|Hand|Library|Exile|Command|Stack)$/;
@@ -7232,6 +7232,15 @@
             const fromCtr = (lk && (lk.lastCounters || lk.lkiCounters || lk.counters)) || {};
             for (const c of list) for (const kk of Object.keys(fromCtr)) { const nn = fromCtr[kk]; if (nn > 0) addCtr(s, c, kk, nn); }
             if (lk) L(s, ctrl, `Marqueurs de §0 transférés sur §1 (Ozolith).`, [lk.key, (list[0] || me).key]);
+            break;
+          }
+          // « CounterTypes$ A,B,C » (Scavenged Brawler) : chaque type listé est posé (répétition = multiplicité),
+          // CounterNum$ s'applique à chacun. Les noms de mots-clés (« Flying », « Lifelink ») deviennent des marqueurs mot-clé.
+          if (p.CounterTypes) {
+            const cts = String(p.CounterTypes).split(',').map((x) => FG_CTR[x.trim()] || x.trim().toLowerCase()).filter(Boolean);
+            const nn = p.CounterNum ? amt('CounterNum') : 1;
+            if (p.RememberPut === 'True') me.fgMem = (me.fgMem || []).concat(list.map((c) => c.id));
+            for (const c of list) for (const kk of cts) { const got = addCtr(s, c, kk, nn); L(s, ctrl, `§0 : ${got} marqueur(s) ${CTRL(kk)} sur §1.`, [me.key, c.key]); }
             break;
           }
           const ks = String(p.CounterType).split(',').map((x) => FG_CTR[x.trim()] || x.trim().toLowerCase()); const n = p.CounterNum ? amt('CounterNum') : 1;

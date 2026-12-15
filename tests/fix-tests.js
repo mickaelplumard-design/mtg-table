@@ -19002,5 +19002,27 @@ t("The Seriema : 7+ marqueurs charge accordent l'indestructible aux autres créa
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// 456. Scavenged Brawler : depuis le cimetière, {5} + exil de la carte → quatre +1/+1 et les marqueurs flying, vigilance, trample, lifelink
+t("Scavenged Brawler : CounterTypes pose quatre +1/+1 et les marqueurs de mot-clé flying, vigilance, trample, lifelink", () => {
+  const cov0 = MT.Rules.coverage(db, k('Scavenged Brawler'));
+  if ([].concat(cov0.manual || [], cov0.trigUnknown || [], cov0.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov0);
+  const s = H.game(db);
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const bw = H.add(s, 'A', k('Scavenged Brawler'), 'graveyard');
+  for (let i = 0; i < 5; i++) H.act(s, 'A', { type: 'tapMana', id: H.add(s, 'A', k('Mountain'), 'battlefield') });
+  H.act(s, 'A', { type: 'activate', id: bw, idx: 0 });
+  if (!s.players.A.zones.exile.includes(bw)) return "la carte n'a pas été exilée du cimetière (coût)";
+  const abIt = (s.stack || []).find((x) => x.kind === 'ability' && x.needT);
+  if (!abIt) return 'la capacité n’est pas sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: abIt.sid, targets: [{ id: bears }] });
+  H.resolve(s);
+  const ctr = s.cards[bears].counters || {};
+  if ((ctr['+1/+1'] || 0) !== 4) return 'marqueurs +1/+1 = ' + (ctr['+1/+1'] || 0) + ' (4 attendus)';
+  for (const kk of ['flying', 'vigilance', 'trample', 'lifelink']) if (ctr[kk] !== 1) return 'marqueur ' + kk + ' = ' + ctr[kk] + ' : ' + JSON.stringify(ctr);
+  const kw = MT.Rules.kwOf(s, s.cards[bears]);
+  if (!kw.flying || !kw.vigilance || !kw.trample || !kw.lifelink) return 'mots-clés manquants : ' + JSON.stringify(kw);
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
