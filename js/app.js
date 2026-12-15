@@ -1883,7 +1883,7 @@
         if (k !== gcState.color) return false;
       }
       return true;
-    });
+    }).sort((a, b) => String(a.nf || a.n).localeCompare(String(b.nf || b.n), 'fr', { sensitivity: 'base' }));
     const cnt = $('#gcCount');
     if (cnt) cnt.textContent = list.length === all.length ? `${all.length} cartes` : `${list.length} / ${all.length} cartes`;
     ul.innerHTML = list.length ? list.map((c) => {
