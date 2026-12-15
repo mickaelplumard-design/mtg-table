@@ -17885,6 +17885,37 @@ t('Preston, the Vanisher : jeton copie 0/1 blanc Illusion pour une créature non
 });
 
 // 909. Sundial of the Infinite : « {1}, {T} : End the turn » — exil de la pile, défausse au maximum, blessures effacées, tour suivant
+t('Rundvelt Hordemaster : un Goblin meurt, la carte du dessus partie en exil est lançable si c’est un Goblin', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Rundvelt Hordemaster'), 'battlefield');
+  const chief = H.add(s, 'A', k('Goblin Chieftain'), 'battlefield');
+  H.add(s, 'A', k('Goblin Rabblemaster'), 'library');
+  MT.Rules.dealDamage(s, s.cards[chief], 'A', s.cards[chief], 5, false);
+  MT.Rules.sba(s);
+  H.resolve(s);
+  const ex = s.players.A.zones.exile;
+  if (!ex.length) return 'aucune carte exilée';
+  const c = s.cards[ex[0]];
+  if (db[c.key].name !== 'Goblin Rabblemaster') return 'mauvaise carte exilée : ' + db[c.key].name;
+  if (!c.mayPlay || c.mayPlay.until !== 'next') return 'permission de lancer absente : ' + JSON.stringify(c.mayPlay);
+  if (s.log.some((l) => l.kind === 'manual')) return 'ligne « à faire à la main » encore présente';
+  return true;
+});
+
+t('Rundvelt Hordemaster : une carte non-Goblin exilée n’est pas lançable', () => {
+  const s = H.game(db);
+  H.add(s, 'A', k('Rundvelt Hordemaster'), 'battlefield');
+  const chief = H.add(s, 'A', k('Goblin Chieftain'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'library');
+  MT.Rules.dealDamage(s, s.cards[chief], 'A', s.cards[chief], 5, false);
+  MT.Rules.sba(s);
+  H.resolve(s);
+  const ex = s.players.A.zones.exile;
+  if (!ex.length) return 'aucune carte exilée';
+  if (s.cards[ex[0]].mayPlay) return 'permission accordée à une carte non-Goblin';
+  return true;
+});
+
 t('Sundial of the Infinite : fin du tour immédiate (pile exilée, défausse, blessures effacées)', () => {
   const s = H.game(db);
   const sund = H.add(s, 'A', k('Sundial of the Infinite'), 'battlefield');

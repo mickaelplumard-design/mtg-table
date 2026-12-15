@@ -11585,6 +11585,24 @@
         it.lastEx = [id];
         L(s, ctrl, `${pn(s, ctrl)} exile §0 du dessus de sa bibliothèque${src2 ? ' (§1)' : ''}.`, src2 ? [id, src2.key] : [id]);
       }],
+      // « If it's a Goblin creature card, you may cast that card until the end of your next turn » (Rundvelt Hordemaster) :
+      // la carte du dessus vient d'être exilée (lastEx) ; la permission ne vaut que si le filtre correspond.
+      [/^if it['’]s (?:a|an) (.+?) card, you may (cast|play) (?:that card|it) until the end of your next turn\.?$/i, (m) => {
+        const ids = (it.lastEx || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'exile');
+        if (!ids.length) return false;
+        const phr = String(m[1]).trim().toLowerCase(); const ws = phr.split(/\s+/).filter((x) => x && x !== 'a' && x !== 'an');
+        const cre = ws.includes('creature'); const rest = ws.filter((x) => x !== 'creature');
+        const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+        const simple = { land: 'Land', nonland: 'nonLand', artifact: 'Artifact', enchantment: 'Enchantment', instant: 'Instant', sorcery: 'Sorcery', planeswalker: 'Planeswalker', creature: 'Creature' };
+        const spec = simple[phr] || (cre && rest.length ? 'Creature.' + rest.map(cap).join('.') : null);
+        if (!spec) return false;
+        const src2 = self() || s.cards[it.srcId] || null; const got = [];
+        for (const id of ids) { const c = s.cards[id]; if (!fgValid(s, src2 || {}, spec, { card: c })) continue;
+          c.mayPlay = { pid: ctrl, until: 'next', n: s.turn ? s.turn.n : 0, land: spec === 'Land', anyMana: false }; got.push(id); }
+        if (!got.length) return true;
+        L(s, ctrl, `${pn(s, ctrl)} peut ${String(m[2]).toLowerCase() === 'play' ? 'jouer' : 'lancer'} §0 jusqu’à la fin de son prochain tour.`, got.map((id) => s.cards[id].key), 'sys');
+        return true;
+      }],
       // Ugin, the Ineffable : le jeton Esprit garde la carte exilée ; elle revient en main quand il quitte le champ de bataille
       [/^when that token leaves the battlefield, put the exiled card into your hand\.?$/i, () => {
         const ids = (it.lastEx || []).filter((id) => s.cards[id] && zoneOf(s, id) === 'exile');
