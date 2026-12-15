@@ -3861,6 +3861,8 @@
       });
       // Les coûts cités dans le journal passent par manaTxt : « {U} » devient une pastille bleue
       let msg = manaTxt(localize(frAbil(l.msg))).replace(/§(\d+)/g, (_, n) => { const k = l.refs[+n]; return `<span class="cref" data-key="${esc(k)}">${esc(cname(k))}</span>`; });
+      // La main du journal est celle à peau claire (✋🏻), pas la main jaune par défaut.
+      msg = msg.replace(/\u270B(?!\u{1F3FB})/gu, '\u270B\u{1F3FB}');
       if (l.kind === 'chat') { const p = V.players[l.pid]; msg = `<b style="color:${p ? p.color : '#fff'}">${esc(p ? p.name : '?')}</b> : ${msg}`; }
       else msg = colorPlayerNames(msg); // y compris les lignes système : le pseudo garde sa couleur
       return `<div class="l ${l.kind}">${msg}</div>`;
