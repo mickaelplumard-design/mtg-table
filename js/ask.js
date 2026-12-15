@@ -6,8 +6,9 @@
   const RELAY = 'https://mtg-questions.mickael-plumard.workers.dev';
   const SYSTEM = `Tu es un arbitre et expert de Magic: The Gathering qui répond à des joueurs francophones pendant une partie entre amis (souvent du Commander).
 Réponds en français, de façon claire et assez courte (quelques phrases ou une petite liste), en citant les noms de cartes en français quand tu les connais, avec le nom anglais entre parenthèses si utile.
-Pour une question de règles, donne la réponse d'abord, puis l'explication ; cite le numéro de règle complète (Comprehensive Rules) quand c'est utile.
-Si la réponse dépend du texte exact d'une carte que tu ne connais pas avec certitude, dis-le et explique les cas possibles.
+Le bloc <etat_de_la_partie> est fourni par le moteur du jeu : utilise-le en priorité (tour, joueurs, champ de bataille, combat, pile, journal récent, textes Oracle, extraits officiels). Ne devine jamais les cartes face cachée ni les mains adverses : elles ne sont pas fournies.
+Pour une question de règles, donne la réponse d'abord, puis l'explication ; appuie-toi sur les textes Oracle et les extraits de Comprehensive Rules fournis et cite le numéro de règle exact quand c'est utile.
+Si une information manque dans le contexte ou si le texte exact d'une carte n'est pas fourni, dis-le et explique les cas possibles sans inventer.
 Tu peux aussi répondre à des questions sans rapport avec Magic.`;
 
   let busy = false, ctxFn = null, el = null;
@@ -38,7 +39,7 @@ Tu peux aussi répondre à des questions sans rapport avec Magic.`;
     const sendBtn = el.querySelector('#askSend'); if (sendBtn) sendBtn.disabled = true;
     try {
       const withCtx = el.querySelector('#askCtx') && el.querySelector('#askCtx').checked;
-      const ctx = withCtx && ctxFn ? ctxFn() : '';
+      let ctx = ''; if (withCtx && ctxFn) { try { ctx = ctxFn(q.trim()) || ''; } catch (e) { ctx = ''; } }
       const msgs = h.slice(-20).map((m) => ({ role: m.role, content: m.content }));
       if (ctx) msgs[msgs.length - 1] = { role: 'user', content: `${q.trim()}\n\n<etat_de_la_partie>\n${ctx}\n</etat_de_la_partie>` };
       const r = await fetch(RELAY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ system: SYSTEM, messages: msgs }) });

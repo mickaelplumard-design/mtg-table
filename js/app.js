@@ -4423,20 +4423,171 @@
     if (t === 'lex') renderLex();
     if (t === 'ask') { const m = $('#askMsgs'); if (m) m.scrollTop = m.scrollHeight; const q = $('#askQ') || $('#askKey'); if (q) q.focus(); }
   }
-  // 💬 Questions à Claude : résumé de la partie joint à la question (cartes visibles seulement, pas les mains adverses)
-  function askContext() {
+  // 💬 Questions : résumé enrichi de la partie joint à la question (cartes visibles seulement, pas les mains adverses)
+  function askContext(question) {
     if (!V || V.phase !== 'game' || !V.turn) return '';
-    const nm = (id) => { const c = V.cards[id]; if (!c || c.hidden) return null; const d = DB[c.key] || {}; return (d.nameFr || d.name || '?') + (d.nameFr && d.name && d.nameFr !== d.name ? ` (${d.name})` : '') + (c.tapped ? ' [engagé]' : ''); };
-    const lines = [`Tour ${V.turn.n}, joueur actif : ${(V.players[V.turn.pid] || {}).name}, étape : ${(R().STEP_FR || {})[V.turn.step] || V.turn.step}.`];
+    const MAX = 7000;
+    const q = String(question || '');
+    const ql = q.toLowerCase();
+    const rr = MT.RulesRef || { kw: {}, core: {} };
+    const dOf = (id) => { const c = V.cards[id]; if (!c || c.hidden) return null; const d = DB[c.key] || {}; return d && (d.name || d.nameFr) ? d : null; };
+    const pname = (pid) => (V.players[pid] || {}).name || '?';
+    const nm = (id, short) => {
+      const c = V.cards[id]; if (!c || c.hidden) return null;
+      const d = DB[c.key] || {}; const fr = d.nameFr || d.name || '?'; const en = d.name && d.name !== fr ? ` (${d.name})` : '';
+      return short ? fr + en : fr + en;
+    };
+    const typeOf = (d) => (d && (d.typeFr || d.type)) || '';
+    const oracleOf = (d) => String((d && (d.text || d.textFr)) || '').replace(/\s+/g, ' ').trim();
+    const mentions = (d) => {
+      if (!d) return false;
+      const names = [d.nameFr, d.name].filter(Boolean).map((x) => String(x).toLowerCase());
+      return names.some((n) => n.length >= 3 && ql.includes(n));
+    };
+    const isCreature = (d) => /creature/i.test((d && (d.type || d.typeFr)) || '');
+    const lines = [];
+    const step = (R().STEP_FR || {})[V.turn.step] || V.turn.step;
+    lines.push(`Tour ${V.turn.n}, joueur actif : ${pname(V.turn.pid)}, étape : ${step}.`);
+    const stackKeys = new Set((V.stack || []).map((x) => x.key));
+    const visibleIds = Object.keys(V.cards).filter((id) => { const c = V.cards[id]; return c && !c.hidden; });
+    const bfAll = [];
+    for (const pid of V.order) for (const id of ((V.players[pid] || {}).zones || {}).battlefield || []) if (V.cards[id] && !V.cards[id].hidden) bfAll.push(id);
+    const cb = V.combat || {};
+    const combatIds = new Set();
+    for (const aid of Object.keys(cb.attackers || {})) {
+      if (!V.cards[aid]) continue;
+      combatIds.add(aid);
+      for (const bid of (blocksOf(cb, aid) || [])) if (V.cards[bid]) combatIds.add(bid);
+    }
+    // Cartes à détailler : celles de la question, de la pile, du combat et du journal récent.
+    const rel = [];
+    const addRel = (key, why, priority) => {
+      const d = DB[key]; if (!d || rel.some((x) => x.key === key)) return;
+      rel.push({ key, d, why, priority: priority || 5 });
+    };
+    for (const id of visibleIds) { const c = V.cards[id]; const d = dOf(id); if (d && mentions(d)) addRel(c.key, 'question', 0); }
+    for (const it of (V.stack || [])) addRel(it.key, 'pile', 1);
+    for (const id of combatIds) { const c = V.cards[id]; if (c && DB[c.key]) addRel(c.key, 'combat', 2); }
+    const recent = (V.log || []).slice(-10);
+    for (const l of recent) for (const k of (l.refs || [])) { if (typeof k === 'string' && DB[k]) addRel(k, 'journal', 3); }
     for (const pid of V.order) {
       const p = V.players[pid]; if (!p) continue;
-      const bf = (p.zones.battlefield || []).map(nm).filter(Boolean);
-      lines.push(`${p.name}${pid === PID ? ' (moi)' : ''} : ${p.life} PV${p.poison ? ', ' + p.poison + ' poison' : ''}. Champ de bataille : ${bf.join(', ') || 'rien'}.`);
-      if (pid === PID) { const h = (p.zones.hand || []).map(nm).filter(Boolean); if (h.length) lines.push(`Ma main : ${h.join(', ')}.`); }
+      const z = p.zones || {};
+      const hand = (z.hand || []).map((id) => nm(id)).filter(Boolean);
+      const bf = (z.battlefield || []).map((id) => {
+        const c = V.cards[id]; if (!c || c.hidden) return null; const d = DB[c.key] || {};
+        const bits = [];
+        const st = typeOf(d); if (st) bits.push(st);
+        if (isCreature(d)) {
+          let pt = '';
+          try { const r = R().pt(shim(), c); if (r && r.p != null) pt = `${r.p}/${r.t}`; } catch (e) {}
+          if (!pt && d.power != null) pt = `${d.power}/${d.toughness != null ? d.toughness : '?'}`;
+          if (pt) bits.push(pt);
+          if (c.damage) bits.push(`blessures marquées: ${c.damage}`);
+        }
+        if (c.tapped) bits.push('engagé');
+        if (c.faceDown) bits.push('face cachée');
+        const cs = c.counters && Object.keys(c.counters).filter((k) => c.counters[k]).map((k) => `${k}:${c.counters[k]}`);
+        if (cs && cs.length) bits.push('marqueurs ' + cs.join(', '));
+        if (c.attachedTo) { const h = nm(c.attachedTo); if (h) bits.push(`attaché à ${h}`); }
+        const subs = bfAll.filter((x) => V.cards[x] && V.cards[x].attachedTo === id).map((x) => nm(x)).filter(Boolean);
+        if (subs.length) bits.push('reçoit ' + subs.join(', '));
+        if (mentions(d)) addRel(c.key, 'question', 0);
+        return `${nm(id)}${bits.length ? ' [' + bits.join('; ') + ']' : ''}`;
+      }).filter(Boolean);
+      // Si le champ de bataille est très long, garder d'abord les cartes citées dans la question.
+      let bfTxt = bf.join(', ') || 'rien';
+      if (bfTxt.length > 1800) {
+        const wanted = (z.battlefield || []).filter((id) => { const d = dOf(id); return d && (mentions(d) || combatIds.has(id) || stackKeys.has(V.cards[id] && V.cards[id].key)); }).map((id) => id);
+        const rest = (z.battlefield || []).filter((id) => !wanted.includes(id));
+        const keep = wanted.concat(rest).slice(0, 28);
+        bfTxt = keep.map((id) => {
+          const c = V.cards[id]; if (!c || c.hidden) return null; const d = DB[c.key] || {}; const bits = []; const st = typeOf(d); if (st) bits.push(st);
+          if (isCreature(d)) { let pt = ''; try { const r = R().pt(shim(), c); if (r && r.p != null) pt = `${r.p}/${r.t}`; } catch (e) {} if (pt) bits.push(pt); }
+          if (c.tapped) bits.push('engagé'); if (c.faceDown) bits.push('face cachée');
+          return `${nm(id)}${bits.length ? ' [' + bits.join('; ') + ']' : ''}`;
+        }).filter(Boolean).join(', ') + (keep.length < bf.length ? `, … (+${bf.length - keep.length} autres)` : '');
+      }
+      lines.push(`${p.name}${pid === PID ? ' (moi)' : ''} : ${p.life} PV${p.poison ? ', ' + p.poison + ' poison' : ''}${V.monarch === pid ? ', monarque' : ''}${V.initiative === pid ? ', initiative' : ''}; main ${(z.hand || []).length}, bibliothèque ${(z.library || []).length}, cimetière ${(z.graveyard || []).length}, exil ${(z.exile || []).length}. Champ de bataille : ${bfTxt}.`);
+      if (pid === PID && hand.length) lines.push(`Ma main : ${hand.join(', ')}.`);
+      if (pid === PID || /cimeti|grave|exil/.test(ql)) {
+        const gy = (z.graveyard || []).map((id) => nm(id)).filter(Boolean).slice(-12);
+        const ex = (z.exile || []).map((id) => nm(id)).filter(Boolean).slice(-12);
+        if (gy.length && (/cimeti|grave/.test(ql) || pid === PID)) lines.push(`Cimetière de ${p.name} (dernières) : ${gy.join(', ')}.`);
+        if (ex.length && /exil/.test(ql)) lines.push(`Exil de ${p.name} (dernières) : ${ex.join(', ')}.`);
+      }
     }
-    const st = (V.stack || []).map((x) => (DB[x.key] || {}).nameFr || (DB[x.key] || {}).name).filter(Boolean);
-    if (st.length) lines.push(`Pile (du bas vers le haut) : ${st.join(', ')}.`);
-    return lines.join('\n');
+    if (cb.attackers && Object.keys(cb.attackers).length) {
+      const combat = [];
+      for (const [aid, tgt] of Object.entries(cb.attackers)) {
+        const an = nm(aid); if (!an) continue;
+        const tn = V.players[tgt] ? pname(tgt) : (nm(tgt) || String(tgt || '?'));
+        const bs = (blocksOf(cb, aid) || []).map((id) => nm(id)).filter(Boolean);
+        combat.push(`${an} attaque ${tn}${bs.length ? ' ; bloqué par ' + bs.join(', ') : ''}`);
+      }
+      if (combat.length) lines.push('Combat : ' + combat.join(' | ') + '.');
+    }
+    if (V.stack && V.stack.length) {
+      lines.push('Pile (du bas vers le haut) :');
+      for (const it of V.stack) {
+        const d = DB[it.key] || {};
+        const nmC = d.nameFr || d.name || '?'; const en = d.name && d.name !== nmC ? ` (${d.name})` : '';
+        const kind = it.kind === 'spell' ? 'sort' : (it.kind || 'capacité');
+        const tgs = (it.targets || []).map((x) => {
+          if (x && x.pid) return pname(x.pid);
+          if (x && x.id) return nm(x.id) || 'carte';
+          if (x && x.sid) { const o = (V.stack || []).find((y) => y.sid === x.sid); return o ? ((DB[o.key] || {}).nameFr || (DB[o.key] || {}).name || 'sort') + ' (pile)' : 'sort'; }
+          return '?';
+        });
+        const extra = String(it.text || '').replace(/\s+/g, ' ').trim();
+        lines.push(`- ${nmC}${en} [${kind}, contrôle ${pname(it.ctrl)}]${tgs.length ? ' → cible : ' + tgs.join(', ') : ''}${extra ? ' — ' + extra.slice(0, 180) + (extra.length > 180 ? '…' : '') : ''}`);
+      }
+    }
+    if (recent.length) {
+      const acts = recent.map((l) => {
+        const msg = String(l.msg || '').replace(/§(\d+)/g, (_, n) => { const k = (l.refs || [])[+n]; const d = DB[k]; return d ? (d.nameFr || d.name || 'une carte') : 'une carte'; });
+        return msg.replace(/\s+/g, ' ').trim().slice(0, 170);
+      }).filter(Boolean);
+      if (acts.length) lines.push('Actions récentes :\n' + acts.map((x) => '- ' + x).join('\n'));
+    }
+    // Extraits officiels des règles : mots-clés présents dans les textes concernés et règles de base utiles.
+    const ruleLines = [];
+    const scope = [q, ...rel.map((x) => oracleOf(x.d))].join(' ');
+    const kwHits = [];
+    if (rr.kw) for (const k of Object.keys(rr.kw)) {
+      const e = rr.kw[k]; if (!e || !e.n) continue;
+      const esc = e.n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp('(^|[^A-Za-z])' + esc + '([^A-Za-z]|$)', 'i').test(scope)) kwHits.push({ e, prio: new RegExp('(^|[^A-Za-z])' + esc + '([^A-Za-z]|$)', 'i').test(q) ? 0 : 1 });
+    }
+    kwHits.sort((a, b) => a.prio - b.prio);
+    const coreKeys = [];
+    const addCore = (k) => { if (rr.core && rr.core[k] && !coreKeys.includes(k)) coreKeys.push(k); };
+    const combatNow = !!(cb.attackers && Object.keys(cb.attackers).length);
+    if (/mour|mort|meurt|détrui|destruct|bless|dégât|degat|létale|letale|endurance|toughness|point de vie|\bpv\b/i.test(q) || combatNow) ['704.5f', '704.5g', '704.5h', '120.1'].forEach(addCore);
+    if (combatNow || /combat|attaque|bloque|piétin|pietin|initiative|double|premier|contact mortel|dégât de combat|degat de combat/i.test(q)) ['510.1', '510.2', '510.3'].forEach(addCore);
+    if ((V.stack && V.stack.length) || /pile|sort|capacit|cibl|résol|resol|priorit|contrer|contre|fizz/i.test(q)) ['608.2b', '608.2c', '117.1'].forEach(addCore);
+    if (/remplac|remplacement|préven|preven|bouclier/i.test(q)) ['614.1', '615.1'].forEach(addCore);
+    if (/légendaire|legend|marqueur|\+1\/\+1|-1\/-1/i.test(q)) ['704.5j', '704.5q'].forEach(addCore);
+    if (kwHits.length) ruleLines.push('Mots-clés (Comprehensive Rules) :');
+    for (const h of kwHits.slice(0, 4)) ruleLines.push(`- ${h.e.r} ${h.e.n} : ${String(h.e.x || '').slice(0, 260)}`);
+    if (coreKeys.length) ruleLines.push('Règles de base (Comprehensive Rules) :');
+    for (const k of coreKeys.slice(0, 6)) ruleLines.push(`- ${rr.core[k]}`);
+    const rulesTxt = ruleLines.join('\n').slice(0, 2200);
+    if (rulesTxt) lines.push('Règles officielles utiles :\n' + rulesTxt);
+    // Textes Oracle : prioritaires pour les cartes citées, la pile, le combat et le journal récent.
+    rel.sort((a, b) => a.priority - b.priority);
+    const oracleLines = [];
+    let used = lines.join('\n').length;
+    for (const x of rel.slice(0, 10)) {
+      const txt = oracleOf(x.d); if (!txt) continue;
+      const line = `- ${x.d.nameFr || x.d.name || '?'}${x.d.name && x.d.name !== (x.d.nameFr || x.d.name) ? ' (' + x.d.name + ')' : ''} (${x.why}) : ${txt.slice(0, 600)}${txt.length > 600 ? '…' : ''}`;
+      if (used + line.length + 30 > MAX) break;
+      oracleLines.push(line); used += line.length + 1;
+    }
+    if (oracleLines.length) lines.push('Textes Oracle de référence :\n' + oracleLines.join('\n'));
+    let out = lines.join('\n');
+    if (out.length > MAX) out = out.slice(0, MAX - 80).replace(/\n[^\n]*$/, '') + '\n[Contexte tronqué pour rester lisible.]';
+    return out;
   }
   if (MT.Ask) MT.Ask.init($('#ask'), askContext);
   document.querySelector('.side-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-stab]'); if (b) setSideTab(b.dataset.stab); });

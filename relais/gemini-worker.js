@@ -23,17 +23,6 @@ export default {
       d = await r.json().catch(() => ({}));
       if (r.ok) break;
     }
-    // Gemini saturé ou en erreur : on se rabat sur ChatGPT si la clé CHATGPT_Key existe (payant à l'usage).
-    if (!r.ok && env.CHATGPT_Key) {
-      const o = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.CHATGPT_Key },
-        body: JSON.stringify({ model: 'gpt-5-mini', max_completion_tokens: 4000, messages: [{ role: 'system', content: String(body.system || '').slice(0, 4000) }, ...msgs.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.parts[0].text }))] }),
-      });
-      const od = await o.json().catch(() => ({}));
-      if (o.ok) return json({ text: (od.choices && od.choices[0] && od.choices[0].message && od.choices[0].message.content) || '(pas de réponse)' });
-      return json({ error: 'Gemini : ' + ((d.error && d.error.message) || r.status) + ' / ChatGPT : ' + ((od.error && od.error.message) || o.status) }, 502);
-    }
     if (!r.ok) return json({ error: (d.error && d.error.message) || 'Erreur Gemini ' + r.status }, r.status === 429 ? 429 : 502);
     const text = ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).map((p) => p.text || '').join('');
     return json({ text: text || '(pas de réponse)' });

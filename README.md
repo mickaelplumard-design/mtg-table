@@ -746,8 +746,8 @@ Forge. `tools/etat-carte.js "Carte"` donne le détail des clauses non gérées, 
 - Onglet « 💬 Questions » (panneau de droite) : questions de règles (ou autre) à Gemini (`js/ask.js`),
   gratuit pour les joueurs : la clé Gemini (Google AI Studio) est cachée dans un relais Cloudflare Worker
   (`relais/gemini-worker.js`, secret `GEMINI_KEY`) dont l'adresse va dans `RELAY` en haut de `js/ask.js` ;
-  modèles Gemini essayés dans l'ordre de `MODELS` (flash puis flash-lite) ; si Gemini échoue, le relais passe à ChatGPT (`gpt-5-mini`) quand le secret `CHATGPT_Key` existe ;
-  case « Joindre l'état de la partie » (PV, cartes en jeu, sa main, la pile).
+  modèles Gemini essayés dans l'ordre de `MODELS` (flash puis flash-lite), sans relais payant ;
+  case « Joindre l'état de la partie » : contexte enrichi (PV, cartes en jeu avec type, force/endurance, marqueurs, équipements et auras, combat, cibles de la pile, journal récent), textes Oracle des cartes concernées et extraits officiels du Comprehensive Rules (`js/rules-ref.js`).
 - Main : glisser une carte à gauche / à droite pour la ranger (aussi pendant les mulligans).
 - Placement automatique : créatures en haut, artefacts / enchantements / autres au milieu, terrains en bas.
 - Combat : un bloqueur « can block any number of creatures » / « an additional creature » (Wall of Glare) peut
