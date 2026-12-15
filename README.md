@@ -18,13 +18,21 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 974 cartes automatisées sur 34 482** (86,9 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 007 cartes automatisées sur 34 482** (87,0 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 560 cartes automatisées sur 11 368** soit **92,9 %**, et **98,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 801 cartes bloquées, 7 sans fiche.
+  **10 568 cartes automatisées sur 11 368** soit **93,0 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 793 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Plague Reaver** (4 decks) : coût mixte « Discard two cards, Sacrifice CARDNAME » (les deux parts payées — le
+  sacrifice manquait), `Defined$ SacrificedCards` (carte sacrifiée au coût mémorisée sur l'objet de pile `sacIds`),
+  `ValidPlayer$ Player.IsTriggerRemembered` (joueur retenu par le déclencheur différé, lu dans `fgMemP`) et
+  `GainControl$ DelayTriggerRemembered` dans `ChangeZone` (contrôleur mémorisé, pas seulement `True`). Testé à
+  3 joueurs : cible C → la carte reste au cimetière à l'entretien de B et revient sous le contrôle de C au sien.
+  Mesure : decks **10 560 → 10 568 / 11 368**, corpus **29 974 → 30 007 / 34 482**, bloquées **801 → 793**,
+  pondéré **98,6 %** ; gain 10 cartes (dont Jace, Doran, Proteus Staff, Phytotitan du lot 486), 2 pertes
+  (Champions of Minas Tirith, Emberwilde Captain : régression du lot 486, `Count$ValidHand` absent de `fgAmount`).
 - **Benthic Anomaly** (4 decks) : « When you cast this spell, for each opponent, choose a creature that player
   controls. Create a token that's a copy of one of those creatures, except its power is equal to the total power
   of those creatures, its toughness is equal to the total toughness of those creatures, and it's a colorless
