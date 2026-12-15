@@ -18,13 +18,23 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 045 cartes automatisées sur 34 482** (87,1 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 047 cartes automatisées sur 34 482** (87,1 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 578 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 783 cartes bloquées, 7 sans fiche.
+  **10 580 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 781 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Chaos Defiler** (3 decks ; débloque aussi The Ur-Sphinx, 1 deck) : « When this creature enters or dies,
+  for each opponent, choose a nonland permanent that player controls. Destroy one of them chosen at random. »
+  `RepeatEach RepeatPlayers$ Opponent` retient chaque adversaire (`ctx.remP`), et le filtre de `ChooseCard`
+  `Permanent.nonLand+ControlledBy Remembered` est désormais reconnu (`FG_PROP` + `fgValid`) : la liste ne propose
+  que les permanents non-terrain de cet adversaire. Après la boucle, `ChooseCard | AtRandom$ True` sur
+  `Card.IsRemembered+withoutIndestructible` tire au sort parmi les cartes retenues ; `Destroy | Defined$ ChosenCard`
+  détruit la seule élue. Testé à trois joueurs : un choix par adversaire (jamais les terrains ni les cartes des
+  autres), puis l'indestructible retenu est écarté au tirage et la créature destructible meurt. Mesure : decks
+  **10 578 → 10 580 / 11 368**, corpus **30 045 → 30 047 / 34 482**, bloquées **783 → 781**, pondéré **98,6 %** ;
+  gain 2 cartes, 0 perte.
 - **Filigree Vector** (4 decks) : « When this creature enters, put a +1/+1 counter on each of any number of
   target creatures and a charge counter on each of any number of target artifacts. » Ses deux `TargetOnly
   | TargetMin$ 0 | TargetMax$ X/Y` ne fixent pas le nombre de cibles (X/Y = `Count$Valid Creature/Artifact`,
