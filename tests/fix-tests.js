@@ -19099,5 +19099,28 @@ t("Inferno Titan : à l'arrivée, 3 blessures réparties entre une créature et 
   return true;
 });
 
+// 459. Tam, Mindful First-Year : chaque autre créature que tu contrôles a la défense talismanique
+// contre chacune de ses propres couleurs (Hexproof:CardColors).
+t('Tam, Mindful First-Year : défense talismanique contre chacune de ses couleurs', () => {
+  const cov = MT.Rules.coverage(db, k('Tam, Mindful First-Year'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game';
+  const tam = H.add(s, 'A', k('Tam, Mindful First-Year'), 'battlefield');
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // créature verte
+  const beast = H.add(s, 'B', k('Beast Within'), 'hand');      // sort vert
+  const sword = H.add(s, 'B', k('Swords to Plowshares'), 'hand'); // sort blanc
+  const kw = MT.Rules.kwOf(s, s.cards[bears]);
+  if (!kw['hexFrom:cardColors']) return 'la créature ne reçoit pas la défense talismanique (kw=' + JSON.stringify(kw) + ')';
+  const txtV = 'Destroy target permanent. Its controller creates a 3/3 green Beast creature token.';
+  const txtB = 'Exile target creature. Its controller gains life equal to its power.';
+  s.stack = [{ sid: 'sx1', kind: 'spell', cardId: beast, key: s.cards[beast].key, ctrl: 'B', text: txtV, tText: txtV, targets: [] },
+    { sid: 'sx2', kind: 'spell', cardId: sword, key: s.cards[sword].key, ctrl: 'B', text: txtB, tText: txtB, targets: [] }];
+  if (MT.Rules.tgtCands(s, 'B', 'sx1').some((x) => x.id === bears)) return 'un sort vert adverse peut encore cibler la créature verte';
+  if (!MT.Rules.tgtCands(s, 'B', 'sx1').some((x) => x.id === tam)) return 'Tam est devenu non ciblable par sa propre statique (« each other »)';
+  if (!MT.Rules.tgtCands(s, 'B', 'sx2').some((x) => x.id === bears)) return 'un sort blanc ne peut plus cibler la créature verte (restriction trop large)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

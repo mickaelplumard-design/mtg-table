@@ -917,6 +917,7 @@
     if (/^Protection from everything$/i.test(k) || /^Protection$/i.test(k)) return 'pro:all'; // « lose … protection … » (Shay Cormac)
     if (/^Protection:Player\.Opponent(?::.*)?$/i.test(k)) return 'pro:opponents'; // « You have protection from each of your opponents » (Absolute Virtue)
     if (/^Ward$/i.test(k)) return 'ward';
+    if (/^Hexproof:CardColors$/i.test(k)) return 'hexFrom:cardColors'; // Tam : défense talismanique contre chacune de ses couleurs
     if ((m = k.match(/^Protection(?::| from )(White|Blue|Black|Red|Green)$/i))) return 'pro:' + FG_COL[m[1].toLowerCase()];
     if ((m = k.match(/^Landwalk:(Plains|Island|Swamp|Mountain|Forest|Desert)$/i))) return 'walk:' + m[1].toLowerCase();
     if ((m = k.match(/^Absorb:(\d+)$/i))) return 'absorb:' + m[1]; // Lymph Sliver
@@ -2629,8 +2630,10 @@
   }
   // « Défense talismanique contre une couleur » (Hexproof from [couleur], Skrelv) : la cible ne peut pas être
   // visée par une source de cette couleur. Clés « hexFrom:W/U/B/R/G » posées par fgKwMap (Pump, KW$ Hexproof:…).
-  function hexFromBlocks(s, k, src) {
+  function hexFromBlocks(s, k, src, c) {
     if (!src || !src.key || !k) return false;
+    // « hexproof from each of its colors » (Tam) : la source est de l'une des couleurs de la créature elle-même.
+    if (k['hexFrom:cardColors'] && c) { const cs = permColors(s, src); if (cs.length && permColors(s, c).some((x) => cs.includes(x))) return true; }
     const has = Object.keys(k).some((x) => k[x] && /^hexFrom:/.test(x)); if (!has) return false;
     return permColors(s, src).some((x) => k['hexFrom:' + x]);
   }
@@ -3912,7 +3915,7 @@
       }
       if (!ownerTOk(s, it, x) || !x.id) return true;
       const c = s.cards[x.id]; const k = kwOf(s, c);
-      return !(k.shroud || ((k.hexproof || hexFromBlocks(s, k, src)) && c.ctrl !== pid)) && !protects(s, c, src);
+      return !(k.shroud || ((k.hexproof || hexFromBlocks(s, k, src, c)) && c.ctrl !== pid)) && !protects(s, c, src);
     };
     // « cible un SORT » : seuls les objets de la pile sont des cibles (Tutelle féroce proposait tout le plateau).
     // « ou un permanent / ou un joueur » rouvre les deux autres familles (Return target spell or permanent…).
@@ -13257,6 +13260,7 @@
   const fgKwMap = (str) => { const o = {}; for (const part of String(str || '').split(' & ')) { const t = part.trim(); if (!t) continue;
     const tm = /^Toxic:(\d+)$/i.exec(t); if (tm) { o.toxic = (+o.toxic || 0) + +tm[1]; continue; }
     const tk = /^Hexproof:(White|Blue|Black|Red|Green)$/i.exec(t); if (tk) { o['hexFrom:' + FG_COL[tk[1].toLowerCase()]] = true; continue; }
+    if (/^Hexproof:CardColors$/i.test(t)) { o['hexFrom:cardColors'] = true; continue; }
     for (const k of fgKwArr(t)) o[k] = true; } return o; };
   function grantKw(c, list) { c.kwTemp = c.kwTemp || {}; for (const k of kwList(list)) c.kwTemp[k] = true; }
   function mill(s, pid, n) {
@@ -17132,7 +17136,7 @@
           if (!x.id) return true;
           const c = s.cards[x.id]; if (!c) return false;
           const k = kwOf(s, c);
-          if (k.shroud || ((k.hexproof || hexFromBlocks(s, k, s.cards[it.cardId || it.srcId])) && c.ctrl !== pid)) { warn(s, pid, `§0 ne peut pas être ciblé(e) (${k.shroud ? 'linceul' : 'défense talismanique'}).`, [c.key]); return false; }
+          if (k.shroud || ((k.hexproof || hexFromBlocks(s, k, s.cards[it.cardId || it.srcId], c)) && c.ctrl !== pid)) { warn(s, pid, `§0 ne peut pas être ciblé(e) (${k.shroud ? 'linceul' : 'défense talismanique'}).`, [c.key]); return false; }
           if (protects(s, c, s.cards[it.cardId || it.srcId])) { warn(s, pid, `§0 a la protection contre §1 : pas une cible légale.`, [c.key, it.key]); return false; }
           return true;
         });
