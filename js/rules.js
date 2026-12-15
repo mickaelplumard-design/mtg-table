@@ -5547,6 +5547,9 @@
     // « RememberObjects$ ValidExile Card.ExiledWithSource+nonLand » (Court of Locthwain) : les cartes d'une zone
     // correspondant au filtre Forge (même forme que Defined$ ValidExile …)
     if (/^Valid(Graveyard|Hand|Exile|Library) /.test(sx)) return fgKnown(sx.replace(/^\w+ /, ''));
+    // « Defined$ AttachedBy TriggeredCardLKICopy » (Reality Acid, Parallax Dementia) : le permanent
+    // auquel la carte déclencheuse était attachée
+    if (/^AttachedBy /.test(sx)) return fgDefOk(sx.replace(/^AttachedBy /, ''));
     return (/^Valid\b/i.test(sx) ? [sx] : sx.replace(/\.withoutSuspend$/i, '').split('.!')).every((y) => FG_DEF.test(y.trim())
       || (/^Player\.OpponentOf /.test(y) && FG_DEF.test(y.replace(/^Player\.OpponentOf /, '').trim()))); // « Player.OpponentOf TriggeredCardController » (Bounty Board) // « Remembered.!ChosenCard » (jamais les filtres Valid)
   };
@@ -6814,6 +6817,16 @@
           }
           if (/^(?:You|Opponent|Player)\.(?:NonActive|LostLifeThisTurn|descended|withMostLife|attackedYouTheirLastTurn)$/.test(d0)) {
             for (const q of living(s)) if (s.players[q] && fgValid(s, me, d0, { pid: q })) add({ pid: q });
+            continue;
+          }
+          const mAtt = /^AttachedBy (.+)$/.exec(d0);
+          if (mAtt) { // « Defined$ AttachedBy TriggeredCardLKICopy » : l'hôte (dernier connu) de la carte désignée
+            for (const o of defd(mAtt[1])) {
+              const c0 = o.card; if (!c0) continue;
+              const hid = c0.lastAttached || c0.attachedTo;
+              const h = hid && (cardOf(hid) || s.cards[hid]);
+              if (h && zoneOf(s, h.id) === 'battlefield') add({ card: h });
+            }
             continue;
           }
           const mOpp = /^Player\.OpponentOf (.+)$/.exec(d0);
@@ -15468,6 +15481,7 @@
     }
     if (from === 'battlefield' && to !== 'battlefield') {
       const wasCreature = isCreature(s.db, c);
+      if (c.attachedTo) c.lastAttached = c.attachedTo; else delete c.lastAttached; // hôte au moment du départ (Reality Acid, Parallax Dementia)
       c.damage = 0; c.dt = false; c.mods = []; c.lmods = null; c.kwTemp = {}; c.bkTxt = null; c.pw = false; c.attachedTo = null;
       // Animate Dead quitte le champ de bataille : déclencheur retardé « that creature's controller sacrifices it »
       if (c.reanim) { const r = c.reanim; c.reanim = null; pushItem(s, { kind: 'ability', trig: true, srcId: c.id, key: c.key, ctrl: c.ctrl, text: 'Le contrôleur de la créature la sacrifie', cond: 'quitte le champ de bataille', op: 'reanimSac', rid: r, needT: false, nT: 0 }); if (s.prio) startPrio(s, s.turn.pid); }

@@ -18189,5 +18189,27 @@ t('Ugin, the Spirit Dragon : −X exile les permanents colorés de valeur de man
   return true;
 });
 
+// 911. Reality Acid : quand l'aura quitte le champ de bataille, le contrôleur du permanent enchanté le sacrifie
+t("Reality Acid : l'hôte enchanté est sacrifié quand l'aura quitte le champ de bataille", () => {
+  const cov0 = MT.Rules.coverage(db, k('Reality Acid'));
+  if ([].concat(cov0.manual || [], cov0.trigUnknown || [], cov0.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov0);
+  const s = H.game(db);
+  const bears = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const ours = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+  const acid = H.add(s, 'A', k('Reality Acid'), 'battlefield');
+  s.cards[acid].attachedTo = bears;
+  MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[acid].key, srcId: acid, targets: [{ id: acid }], text: 'Destroy target permanent.' }, 'Destroy target permanent.');
+  H.resolve(s);
+  for (let i = 0; i < 4 && (s.choices || []).length; i++) H.answer(s);
+  H.resolve(s);
+  for (let i = 0; i < 4 && (s.choices || []).length; i++) H.answer(s);
+  MT.Rules.sba(s);
+  if (!s.players.A.zones.graveyard.includes(acid)) return "l'aura n'est pas au cimetière";
+  if (!s.players.B.zones.graveyard.includes(bears)) return "l'hôte enchanté (B) n'a pas été sacrifié (champ B : " + s.players.B.zones.battlefield.length + ')';
+  if (!s.players.A.zones.battlefield.includes(ours)) return 'une créature non enchantée a été sacrifiée à tort';
+  if ((s.choices || []).length) return 'question restée en attente';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
