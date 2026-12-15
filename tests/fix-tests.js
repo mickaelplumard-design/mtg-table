@@ -19237,5 +19237,45 @@ t("Echoing Assault : jeton copie 1/1 engagé et attaquant, seule la créature qu
   return true;
 });
 
+// 464. Embodiment of Insight : le terrain ciblé devient 3/3 Élémental avec célérité, reste un terrain, puis redevient simple terrain
+t('Embodiment of Insight : terrain ciblé → 3/3 Élémental célérité jusqu\'à la fin du tour, reste un terrain ; le refus ne fait rien', () => {
+  const cov = MT.Rules.coverage(db, k('Embodiment of Insight'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  // refus (« you may ») : le terrain ne devient pas une créature
+  const s0 = H.game(db); s0.phase = 'game';
+  H.add(s0, 'A', k('Embodiment of Insight'), 'battlefield');
+  const f0 = H.add(s0, 'A', k('Forest'), 'hand'); H.yes = false;
+  H.act(s0, 'A', { type: 'cast', id: f0 });
+  const it0 = (s0.stack || []).find((x) => x.needT && x.trig);
+  if (!it0) { H.yes = true; return 'refus : déclencheur absent de la pile'; }
+  H.act(s0, 'A', { type: 'setTargets', sid: it0.sid, targets: [{ id: f0 }] });
+  H.resolve(s0); H.yes = true;
+  if (MT.Rules.isType(s0, s0.cards[f0], 'Creature')) return 'refusé : le terrain ne doit pas devenir une créature';
+  // accepté : cibles limitées aux terrains qu'on contrôle, 3/3 Élémental célérité, reste un terrain, nettoyé en fin de tour
+  const s = H.game(db); s.phase = 'game';
+  H.add(s, 'A', k('Embodiment of Insight'), 'battlefield');
+  const foe = H.add(s, 'B', k('Forest'), 'battlefield');
+  const forest = H.add(s, 'A', k('Forest'), 'hand');
+  H.add(s, 'A', k('Swamp'), 'battlefield');
+  H.act(s, 'A', { type: 'cast', id: forest });
+  const it = (s.stack || []).find((x) => x.needT && x.trig);
+  if (!it) return 'le déclencheur de toucheterre n’est pas sur la pile';
+  const cands = (MT.Rules.tgtCands(s, 'A', it.sid) || []).map((c) => c.id);
+  if (cands.includes(foe)) return 'un terrain adverse ne doit pas être proposé comme cible';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: forest }] });
+  H.resolve(s);
+  const fc = s.cards[forest];
+  if (!MT.Rules.isType(s, fc, 'Creature') || !MT.Rules.isType(s, fc, 'Elemental') || !MT.Rules.isType(s, fc, 'Land'))
+    return 'le terrain devrait être une créature Élémental ET un terrain (Creature=' + MT.Rules.isType(s, fc, 'Creature') + ', Elemental=' + MT.Rules.isType(s, fc, 'Elemental') + ', Land=' + MT.Rules.isType(s, fc, 'Land') + ')';
+  const pt = MT.Rules.pt(s, fc);
+  if (pt.p !== 3 || pt.t !== 3) return 'le terrain devrait être 3/3 (' + pt.p + '/' + pt.t + ')';
+  if (!MT.Rules.kwOf(s, fc).haste) return 'le terrain devrait avoir la célérité';
+  H.nextTurn(s);
+  const fc2 = s.cards[forest];
+  if (MT.Rules.isType(s, fc2, 'Creature') || !MT.Rules.isType(s, fc2, 'Land')) return 'à la fin du tour, le terrain doit redevenir un simple terrain';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

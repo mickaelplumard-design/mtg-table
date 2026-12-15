@@ -6543,7 +6543,8 @@
       .replace(/\bwhere is the number\b/g, 'where x is the number')       // Sunfall : « where is » (coquille Forge)
       .replace(/\byou next cast an? /g, 'you cast your next ')               // Thunderclap Drake : « when you next cast an instant … » / « when you cast your next instant … »
       .replace(/choose one\s*[—-]?\s*/g, 'ability')                      // Jin Sakai : « choose one — » vs ABILITY
-      .replace(/\bchange (?:a|the) target of\b/g, 'change target of');    // Hydroelectric : « change a target of » (Forge) / « change the target of » (Oracle)
+      .replace(/\bchange (?:a|the) target of\b/g, 'change target of')    // Hydroelectric : « change a target of » (Forge) / « change the target of » (Oracle)
+      .replace(/\bbecome(s)?\b/g, 'become');    // Embodiment of Insight : « have target land … become » (Oracle) / « becomes » (script Forge)
     // « can't attack Jaces you control » : le texte Oracle lu a « CARDNAMEs » à la place du nom au pluriel
     // La durée est déplacée d'une phrase à l'autre (« Until end of turn, each modified creature … a 7/5 » lu
     // « each modified creature … a 7/5 until end of turn », Sephiroth) : elle ne change pas l'effet.
@@ -6558,7 +6559,7 @@
     const A1 = noEq(A);
     const hadEq = A1 !== sd(A); // la description porte bien une quantité « equal to … »
     const qtyOk = (n) => hadEq && /\d/.test(n) && !A.includes(n) && A1.includes(noEq(n));
-    return items.filter((x) => { const n = choice(fgNorm(x)).replace(/\byou next cast an? /g, 'you cast your next ').replace(/choose one\s*[—-]?\s*/g, 'ability').replace(/\bchange (?:a|the) target of\b/g, 'change target of'); if (A.includes(n)) return false;
+    return items.filter((x) => { const n = choice(fgNorm(x)).replace(/\byou next cast an? /g, 'you cast your next ').replace(/choose one\s*[—-]?\s*/g, 'ability').replace(/\bchange (?:a|the) target of\b/g, 'change target of').replace(/\bbecome(s)?\b/g, 'become'); if (A.includes(n)) return false;
       if (hasDur(n) || qtyOk(n)) return false;
       // « … , where X is … » : Forge met souvent cette explication dans un SVar (Galadhrim Ambush) — la phrase est comprise
       const n2 = n.replace(/,?\s*where x is .+$/, '').trim(); return !(n2 && n2 !== n && (A.includes(n2) || hasDur(n2) || qtyOk(n2)));
@@ -13060,7 +13061,7 @@
     // les deux formes, et le nom de la carte, à un même jeton avant de comparer.
     const nmRe = nm ? new RegExp('\\b' + nm.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim() + '\\b', 'g') : null;
     const nrm = (t) => {
-      let x = String(t).toLowerCase().replace(/\bcardname\b/g, 'selfref')
+      let x = String(t).toLowerCase().replace(/^[a-zà-ÿ' -]{1,30}\s*—\s*/, '').replace(/\bcardname\b/g, 'selfref')
         .replace(/\bthis (?:creature|permanent|artifact|enchantment|land|spell|card|vehicle)\b/g, 'selfref');
       if (nmRe) x = x.replace(nmRe, 'selfref');
       return x.replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -13071,8 +13072,14 @@
     };
     const target = nrm(sent.replace(/CARDNAME/g, nm));
     for (let i = 0; i < en.length; i++) {
-      const ss = en[i].split(/(?<=\.)\s+/); const j = ss.findIndex((x) => { const a = nrm(x); return a && (a.includes(target) || target.includes(a)); });
-      if (j < 0) continue;
+      const ss = en[i].split(/(?<=\.)\s+/);
+      // Phrase entière (la ligne EN entière peut couvrir deux phrases du déclencheur : « … jusqu'à la fin du tour.
+      // It's still a land. »). Le test « phrase entière incluse dans la française » passerait avant la phrase plus
+      // courte incluse dans le texte demandé, qui décrochait le mauvais titre (« C'est toujours un terrain »).
+      let j = -1; for (let z = 0; z < ss.length && j < 0; z++) { const a = nrm(ss[z]); if (a && a.includes(target)) j = z; }
+      let whole = false;
+      if (j < 0) { const aL = nrm(en[i]); if (aL.includes(target) || target.includes(aL)) whole = true; else { for (let z = 0; z < ss.length && j < 0; z++) { const a = nrm(ss[z]); if (a && target.includes(a)) j = z; } } }
+      if (j < 0 && !whole) continue;
       let fi = i;
       // Les textes FR et EN n'ont pas toujours le même nombre de lignes (ex. « Ce terrain arrive
       // engagé » fondu dans le rappel d'un mot-clé en FR) : on retrouve la bonne ligne par son coût
@@ -13085,7 +13092,7 @@
       }
       if (fi < 0 || fi >= fr.length) continue;
       const fs = fr[fi].split(/(?<=\.)\s+/);
-      let out = fs.length === ss.length ? fs[j] : fr[fi];
+      let out = !whole && j >= 0 && fs.length === ss.length ? fs[j] : fr[fi];
       // L'appelant demande l'effet seul (sans le coût d'activation) : on retire le préfixe de coût FR.
       if (!/^\s*(?:\{[^}]*\}|[0-9]+)/.test(sent)) {
         out = out.replace(/^\s*(?:\{[^}]+\}|[0-9]+)(?:\s*[,/]\s*(?:\{[^}]+\}|[0-9]+))*\s*:\s*/, '');
