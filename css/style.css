@@ -1559,8 +1559,17 @@ button:not(.sw):not(.swatch):not(.seatx):not(.dcmd):not(.pcmd) { height: 34px; b
 #topbar .room-pill .rlabel { opacity: .78; font-weight: 500; margin: 0 2px; }
 /* « Quitter » est neutre comme « Abandonner » : l'accent est réservé à la pastille de salle */
 
-/* Suppression d'une partie sauvegardée : la poubelle devient ✓ au premier appui */
-button.armed { border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: var(--accent); font-weight: 700; }
+/* Suppression d'un deck, d'une salle ou d'une partie sauvegardée : la poubelle devient ✓ au premier appui.
+   Toujours dans la couleur du joueur (accent), y compris dans les listes du salon dont les règles d'ID
+   (#room #roomsList li > button.small…) écrasaient la teinte générique. */
+button.armed,
+#room #roomsList li > button.small.armed,
+#room #deckList li > button.small.armed {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  font-weight: 700;
+}
 
 /* ===== Salon sur téléphone : lisible et exploitable (l'en-tête se chevauchait à 390 px) ===== */
 @media (max-width: 900px) {
