@@ -2324,15 +2324,22 @@
     box.className = 'gapbox ' + (gaps.length ? 'warn' : 'ok');
     box.innerHTML = `<b>Automatisation : ${ok}/${total} cartes jouées entièrement :</b>` + (gaps.length
       ? '<ul>'
-        + gaps.slice(0, 12).map((g) => { const img = g.img || (db[g.k] || {}).img || '';
-          return `<li>${img ? `<span class="gap-art" data-zimg="${esc(img)}"${g.k ? ` data-key="${esc(g.k)}"` : ''} title="Survoler la miniature pour voir l’illustration"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : ''}<span class="grow"><b>${esc(g.n)}</b> — <i>${esc(g.w)}</i></span></li>`; }).join('') + '</ul>'
+        + gaps.slice(0, 12).map((g) => {
+          const def = g.img || (db[g.k] || {}).img || '';
+          const saved = g.k ? (artCloud(g.k) || (LS.get('mt.arts', {}) || {})[g.k] || {}).img : '';
+          const img = saved || def;
+          return `<li>${img ? `<span class="gap-art" data-zimg="${esc(img)}"${g.k ? ` data-key="${esc(g.k)}"` : ''} data-defimg="${esc(def)}" title="Survoler pour l’aperçu · clic : changer l’illustration"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : ''}<span class="grow" title="Clic : liste complète"><b>${esc(g.n)}</b> — <i>${esc(g.w)}</i></span></li>`; }).join('') + '</ul>'
         + (gaps.length > 12 ? `<div class="gapnote">… et ${gaps.length - 12} autres.</div>` : '')
       : '');
     // Inséré AVANT la ligne d'état, qui est posée en bas du panneau : après elle, le rapport
     // débordait sous le panneau et se superposait au texte « Deck importé ».
     st.parentNode.insertBefore(box, st);
     gapBox = box;
-    box.querySelectorAll('.gap-art').forEach((el) => { el.onclick = () => openModal({ type: 'gaps' }); });
+    box.querySelectorAll('.gap-art').forEach((el) => {
+      // Clic sur la miniature : choisir l'illustration (comme dans la liste du deck) ; le texte de la ligne ouvre la liste complète.
+      el.onclick = (e) => { e.stopPropagation(); if (el.dataset.key) openArts(el.dataset.key); else openModal({ type: 'gaps' }); };
+    });
+    box.querySelectorAll('li .grow').forEach((el) => { el.onclick = () => openModal({ type: 'gaps' }); });
     if (gaps.length && MT.Community && MT.Community.reportCards) {
       MT.Community.reportCards(gaps.map((g) => ({ n: g.n, w: g.w })), deck && deck.name).then((sent) => {
         if (!sent) return;
@@ -5757,7 +5764,7 @@
       const bEl = zoomEl.querySelector('img.zback'); if (bEl && bImg) bEl.src = bImg; else if (bEl) bEl.remove();
     }
     if (zoomFor.dataset.img != null && p.img) zoomFor.dataset.img = p.img;
-    if (zoomFor.classList && zoomFor.classList.contains('gc-art') && p.img) {
+    if (zoomFor.classList && (zoomFor.classList.contains('gc-art') || zoomFor.classList.contains('gap-art')) && p.img) {
       const th = zoomFor.querySelector('img'); if (th) th.src = p.img;
     }
     if (zoomFor.classList && zoomFor.classList.contains('dv-th-item') && p.img) {
@@ -6767,6 +6774,11 @@
       else { const p = modal.list[i]; arts[modal.key] = { img: p.img, imgBack: p.imgBack }; act({ type: 'setArt', key: modal.key, img: p.img, imgBack: p.imgBack }); }
       LS.set('mt.arts', arts); pushArt(modal.key, i < 0 ? '' : (modal.list[i] || {}).img, i < 0 ? '' : (modal.list[i] || {}).imgBack); const back = modal.back; closeModal(); if (back) openModal(back); return;
     }
+    if (modal && modal.type === 'gaps') {
+      const a = e.target.closest('.gap-art[data-key]');
+      if (a) { openArts(a.dataset.key, { type: 'gaps', from: modal.from }); return; }
+      return;
+    }
     if (modal && modal.type === 'myDeck') {
       const r = e.target.closest('.dv-r[data-key]');
       if (r) {
@@ -7278,8 +7290,11 @@
       const g = gapReport || { gaps: [], total: 0, ok: 0 };
       box.innerHTML = `<div class="mh"><h3>🔍 Automatisation — ${esc(g.name || 'deck')}</h3><button data-close>Fermer</button></div><div class="mb">
         <p><b>${g.ok}/${g.total} cartes jouées entièrement.</b>${g.gaps.length === 1 ? ' Cette carte demandera ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).' : g.gaps.length ? ` Les ${g.gaps.length} autres demanderont ton arbitrage à la main (clic droit → « ✨ Autre effet de carte… »).` : ' Rien à faire à la main.'}</p>
-        ${g.gaps.length ? `<ul class="gaplist">${g.gaps.map((x) => { const img = x.img || (DB[x.k] || {}).img || '';
-          return `<li>${img ? `<span class="gap-art" data-zimg="${esc(img)}"${x.k ? ` data-key="${esc(x.k)}"` : ''} title="Survoler la miniature pour voir l’illustration"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : ''}<span class="grow"><b>${esc(x.n)}</b> — <i>${esc(x.w)}</i></span></li>`; }).join('')}</ul>` : ''}</div>`;
+        ${g.gaps.length ? `<ul class="gaplist">${g.gaps.map((x) => {
+          const def = x.img || (DB[x.k] || {}).img || '';
+          const saved = x.k ? (artCloud(x.k) || (LS.get('mt.arts', {}) || {})[x.k] || {}).img : '';
+          const img = saved || def;
+          return `<li>${img ? `<span class="gap-art" data-zimg="${esc(img)}"${x.k ? ` data-key="${esc(x.k)}"` : ''} data-defimg="${esc(def)}" title="Survoler pour l’aperçu · clic : changer l’illustration"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>` : ''}<span class="grow"><b>${esc(x.n)}</b> — <i>${esc(x.w)}</i></span></li>`; }).join('')}</ul>` : ''}</div>`;
     } else if (modal.type === 'reveal') {
       const ks = (modal.keys || []).filter((k) => DB[k]);
       if (!ks.length) { closeModal(); return; }
