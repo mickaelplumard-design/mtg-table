@@ -18,13 +18,16 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 063 cartes automatisées sur 34 482** (87,2 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 064 cartes automatisées sur 34 482** (87,2 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 594 cartes automatisées sur 11 368** soit **93,2 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 767 cartes bloquées, 7 sans fiche.
+  **10 595 cartes automatisées sur 11 368** soit **93,3 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 766 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- Lot 505 : **Essence Channeler** (3 decks) — statique conditionnelle « As long as you've lost life this turn, CARDNAME has flying and vigilance » (SVar Forge `PlayerCountPropertyYou$LifeLostThisTurn` lu par `fgAmount`/`fgBaseOk`, condition `CheckSVar` de la statique) ; le gain de vie pose un marqueur +1/+1, et à sa mort ses marqueurs passent sur une créature ciblée que vous contrôlez (`PutCounter | CounterType$ EachFromSource | EachFromSource$ TriggeredCardLKICopy`).
+  Vérifié : aucun mot-clé avant la perte de PV, flying et vigilance après 1 blessure (puis retirés au tour suivant) ; deux gains de vie → deux marqueurs, mort → la cible reçoit les deux marqueurs ; carte comptée automatisée par `coverage`.
+  Mesure : decks **10 594 → 10 595 / 11 368**, corpus **30 063 → 30 064 / 34 482**, bloquées **767 → 766**, gain 1 carte (3 decks), 0 perte.
 - Lot 504 : **Grafted Exoskeleton** (3 decks ; débloque aussi Grafted Wargear et Stalwart Successor, 1 deck chacun, et au corpus Captain's Hook et Stitcher's Graft) — « Whenever CARDNAME becomes unattached from a permanent, sacrifice that permanent. » : mode Forge `Unattached` (paramètres `ValidAttachment` / `ValidObject`), événement `F:Unattached` émis par les points de détachement et de ré-attachement (`noAttach` / `reAttach` : équiper ailleurs, `Unattach`, `throwEq`, SBA, coût de détachement), et `Defined$ TriggeredObjectLKICopy` résolu vers le permanent dont la carte s'est détachée.
   Vérifié par la vraie activation d'équipement : Grafted Exoskeleton `{2}` payé en engageant deux forêts, équipé sur une seconde créature → l'ancienne est sacrifiée, la nouvelle reste en jeu ; Grafted Wargear `{0}` → même effet sans tuer l'équipement ; carte comptée automatisée par `coverage`.
   Mesure : decks **10 591 → 10 594 / 11 368**, corpus **30 058 → 30 063 / 34 482**, bloquées **770 → 767**, gain 3 cartes (5 decks), 0 perte.
