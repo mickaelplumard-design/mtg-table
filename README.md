@@ -18,13 +18,23 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **30 047 cartes automatisées sur 34 482** (87,1 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **30 048 cartes automatisées sur 34 482** (87,1 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 580 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 781 cartes bloquées, 7 sans fiche.
+  **10 581 cartes automatisées sur 11 368** soit **93,1 %**, et **98,6 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 780 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Gilraen, Dúnedain Protector** (4 decks) : capacité activée « Exile another target creature you control.
+  You may return that card to the battlefield under its owner's control. If you don't, at the beginning of the
+  next end step, return that card to the battlefield under its owner's control with a vigilance counter and a
+  lifelink counter on it. » Deux verrous levés : `WithCountersType$ Vigilance,Lifelink` (liste de marqueurs
+  séparés par virgule, `fgCtrNames` dans `ChangeZone`/`Token` et validation dans `fgWhy`) et le refus d'un
+  nœud `Optional$ True` qui poursuit la chaîne vers un `DelayedTrigger` conditionnel (avant, seules les
+  `ChangeZone` sur carte retenue et empreinte continuaient). Testé : refus → la créature reste exilée, le
+  déclencheur différé se pose et ramène la carte à la fin du tour avec les marqueurs vigilance et lien de vie ;
+  acceptation → retour immédiat sans marqueur ni déclencheur. Mesure : decks **10 580 → 10 581 / 11 368**,
+  corpus **30 047 → 30 048 / 34 482**, bloquées **781 → 780**, pondéré **98,6 %** ; gain 1 carte (4 decks), 0 perte.
 - **Chaos Defiler** (3 decks ; débloque aussi The Ur-Sphinx, 1 deck) : « When this creature enters or dies,
   for each opponent, choose a nonland permanent that player controls. Destroy one of them chosen at random. »
   `RepeatEach RepeatPlayers$ Opponent` retient chaque adversaire (`ctx.remP`), et le filtre de `ChooseCard`
