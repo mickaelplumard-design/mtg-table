@@ -2906,8 +2906,14 @@
   }
   // Mon plateau : l'avant est en haut. Plateaux adverses : miroir exact (l'avant est en bas).
   const bfTop = (ly, mine) => (mine ? `${(ly * 100).toFixed(2)}%` : `calc(${((1 - ly) * 100).toFixed(2)}% - var(--cw) * 1.396)`);
-  // Coût compact en pastilles de couleur : ⚪ blanc, 🔵 bleu, ⚫ noir, 🔴 rouge, 🟢 vert (les génériques en chiffres)
-  const COST_DOT = { W: '⚪', U: '🔵', B: '⚫', R: '🔴', G: '🟢', C: '◇' };
+  // Vrais symboles de mana (SVG officiels Scryfall, fond transparent) : img/mana/{W,U,B,R,G,C,0..20,X}.svg
+  const MANA_TITLE = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
+  function manaSymHTML(k, title) {
+    const key = String(k == null ? '' : k).toUpperCase();
+    if (!/^(?:[WUBRGC]|1?\d|20|X)$/.test(key)) return '';
+    const t = title != null ? title : (MANA_TITLE[key] || (key === 'X' ? 'X mana générique' : key + ' mana générique'));
+    return `<span class="pip sym" style="background-image:url(img/mana/${key}.svg)" title="${esc(t)}"></span>`;
+  }
   function costDots(cost) {
     // Une carte à deux coûts (aventure, scission) porte « {2}{R} // {1}{R} » : les deux coûts restent
     // affichés, séparés par « / » — les symboles sont dans des accolades, jamais coupées par le « / »
@@ -2915,10 +2921,10 @@
       const out = [];
       for (const m of String(str || '').matchAll(/\{([^}]+)\}/g)) {
         const t = m[1].toUpperCase().trim();
-        if (/^\d+$/.test(t)) { if (t !== '0') out.push(t); continue; }
-        if (t === 'X') { out.push('X'); continue; }
+        if (/^\d+$/.test(t)) { if (t !== '0') out.push(manaSymHTML(t) || t); continue; }
+        if (t === 'X') { out.push(manaSymHTML('X') || 'X'); continue; }
         const col = t.split('/')[0].replace(/[^WUBRGC]/g, '').charAt(0);
-        if (COST_DOT[col]) out.push(COST_DOT[col]);
+        if (col) out.push(manaSymHTML(col) || col);
       }
       return out.join('');
     };
@@ -3694,12 +3700,12 @@
       return txt;
     } catch (e) { return ''; }
   }
-  // Texte avec symboles de mana : « {2}{G} » → pastilles rondes (W blanc, U bleu, B noir, R rouge, G vert, C incolore, chiffres)
-  const manaTxt = (txt) => esc(txt).replace(/\{([WUBRGC]|\d+|X|T|Q|E)\}/g, (m0, k) => k === 'T' ? '<span class="pip m-T" title="Engager">⟳</span>' : k === 'Q' ? '<span class="pip m-T" title="Dégager">⟲</span>' : k === 'E' ? '<span class="pip m-C" title="Énergie">⚡</span>' : /^[WUBRGC]$/.test(k) ? `<span class="pip m-${k}" title="${COLOR_FR[k]}"></span>` : `<span class="pip m-C">${k}</span>`);
+  // Texte avec symboles de mana : « {2}{G} » → vrais symboles Magic (SVG à fond transparent)
+  const manaTxt = (txt) => esc(txt).replace(/\{([WUBRGC]|\d+|X|T|Q|E)\}/g, (m0, k) => k === 'T' ? '<span class="pip m-T" title="Engager">⟳</span>' : k === 'Q' ? '<span class="pip m-T" title="Dégager">⟲</span>' : k === 'E' ? '<span class="pip m-C" title="Énergie">⚡</span>' : /^[WUBRGC]$/.test(k) ? (manaSymHTML(k, COLOR_FR[k]) || `<span class="pip m-${k}" title="${COLOR_FR[k]}"></span>`) : (manaSymHTML(k) || `<span class="pip m-C">${k}</span>`));
   // Valeur approximative d'un coût écrit (« {2}{U}{U} » → 4) : sert à proposer un coût alternatif MOINS cher
   // que le coût imprimé (Mindbreak Trap : « pay {0} rather than pay this spell's mana cost »).
   const cNum = (t) => (String(t || '').match(/\{[^}]+\}/g) || []).reduce((a, x) => a + (/^\{(\d+)\}$/.test(x) ? +x.slice(1, -1) : 1), 0);
-  const pipsHTML = (pool) => Object.keys(COLOR_FR).filter((k) => pool && pool[k] > 0).map((k) => `<span class="pip m-${k}" title="${COLOR_FR[k]}">${pool[k]}</span>`).join('');
+  const pipsHTML = (pool) => Object.keys(COLOR_FR).filter((k) => pool && pool[k] > 0).map((k) => `<span class="mpool" title="${COLOR_FR[k]} : ${pool[k]}">${manaSymHTML(k, COLOR_FR[k])}<b>${pool[k]}</b></span>`).join('');
   // Lancer une carte (vérifie avant d'envoyer, demande X si besoin)
   // Cartes jouables depuis une autre zone : affichées à droite de la main, séparées et semi-transparentes.
   const ALT_IC = { graveyard: '🪦', exile: '🌀', library: '📚', hand: '✋' };
@@ -4082,7 +4088,7 @@
         for (const x of frees) if (R().matchF(S, c, x.m.f)) addG(x, true);
         for (const x of reds) if (!(x.m.other && x.id === id) && R().matchF(S, c, x.m.f)) addG(x, false);
       }
-      const lines = [...groups.values()].map((g) => g.free ? `${fFr(g.f)} sont <b>gratuits</b>` : `${fFr(g.f)} coûtent <span class="pip m-C" title="${g.n} mana générique">${g.n}</span> de moins`);
+      const lines = [...groups.values()].map((g) => g.free ? `${fFr(g.f)} sont <b>gratuits</b>` : `${fFr(g.f)} coûtent ${manaSymHTML(String(g.n), `${g.n} mana générique`) || `<span class="pip m-C" title="${g.n} mana générique">${g.n}</span>`} de moins`);
       if (lines.length) tips.push({ id: 'red', ic: '💰', html: lines.join('<br>') + '.' });
     }
     // Capacités déclenchées « de masse » de mes permanents (le moteur les fait, mais il faut y penser en jouant)

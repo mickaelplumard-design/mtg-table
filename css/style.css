@@ -817,6 +817,15 @@ body.dragging.drag-spell #stackPanel.empty { display: block; opacity: 1; max-wid
 .pz { filter: drop-shadow(0 0 3px #7fe04a99); }
 .ctx .it.dim { opacity: .55; }
 .m-W { background: #f8f1d4; } .m-U { background: #7fb8e8; } .m-B { background: #a898a0; } .m-R { background: #f0866a; } .m-G { background: #7fcf94; } .m-C { background: #cfc8c4; }
+.pip.sym { padding: 0; min-width: 0; width: auto; aspect-ratio: 1 / 1; border-radius: 0; background-color: transparent;
+  background-position: center; background-repeat: no-repeat; background-size: contain; box-shadow: none; color: transparent;
+  flex: none; vertical-align: middle; }
+.costbadge .pip.sym, .altcost .pip.sym { width: 14px; height: 14px; }
+#handCards .costbadge .pip.sym, #handCards .altcost .pip.sym { width: 13px; height: 13px; }
+.pile .costbadge .pip.sym { width: 12px; height: 12px; min-width: 12px; }
+.mpool { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+.mpool .pip.sym { width: 15px; height: 15px; }
+.mpool b { font-size: 11px; font-weight: 700; }
 .pname.targetable { cursor: crosshair; text-decoration: underline dashed; }
 .pname.sel { background: #ffd24a; color: #000 !important; border-radius: 4px; padding: 0 4px; }
 .tag { position: absolute; top: -9px; right: -4px; font-size: 10px; padding: 0 4px; border-radius: 4px; z-index: 4; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
