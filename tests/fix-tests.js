@@ -19556,5 +19556,37 @@ t('Hot Pursuit : suspecte + provoque liée à l’hôte, puis prend le contrôle
   return true;
 });
 
+// 473. Lightning Runner : à l'attaque, 2 énergie, puis possibilité de payer 8 énergie ;
+// si payé, dégage toutes les créatures et ajoute une phase de combat (UnlessSwitched + PayEnergy + WhenPaid).
+t("Lightning Runner : attaque → 2 énergie, paie 8 → dégagement + combat supplémentaire (sinon rien)", () => {
+  const key = k('Lightning Runner');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const setup = (nrg) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    const lr = H.add(s, 'A', key, 'battlefield');
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    s.cards[bear].tapped = true; s.players.A.pc = { energy: nrg };
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    H.act(s, 'A', { type: 'attack', id: lr, def: 'B' });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    return { s, bear };
+  };
+  // Paiement : 6 + 2 = 8 énergie → payées → créature dégagée + combat supplémentaire
+  const a = setup(6); H.resolve(a.s);
+  const enA = (a.s.players.A.pc || {}).energy || 0;
+  if (enA !== 0) return 'énergie après paiement = ' + enA + ' (0 attendue)';
+  if (a.s.cards[a.bear].tapped) return 'les créatures ne sont pas dégagées';
+  if ((a.s.turn.extraCombat || 0) !== 1) return 'pas de combat supplémentaire : ' + a.s.turn.extraCombat;
+  // Pas assez d'énergie : 5 + 2 = 7 → aucun paiement, aucune capacité dégagée ni combat ajouté
+  const b = setup(5); H.resolve(b.s);
+  const enB = (b.s.players.A.pc || {}).energy || 0;
+  if (enB !== 7) return 'énergie sans paiement = ' + enB + ' (7 attendue)';
+  if (!b.s.cards[b.bear].tapped) return 'la créature a été dégagée sans paiement';
+  if ((b.s.turn.extraCombat || 0) !== 0) return 'combat supplémentaire ajouté sans paiement';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

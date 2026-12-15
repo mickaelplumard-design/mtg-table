@@ -6491,7 +6491,7 @@
         const unlOk = ucM
           ? (!!/^True$/i.test(p.UnlessSwitched || '') && fgAmountOk(sc, ucM[1]))
           : p.UnlessSwitched
-            ? (/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc))) // « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
+            ? (/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))))) // « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
             : (!p.UnlessResolveSubs && unlPayOk);
         if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|Opponent|Player|Player\.Opponent|Remembered|RememberedPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
       }
@@ -7193,7 +7193,7 @@
           addAsk(s, payer, sw
             ? `${pn(s, payer)} : payer ${lc ? n + ' PV' : cost} pour ${swTxt || 'appliquer'} « ${desc} » ?`
             : `${dc ? 'Défausser ' + n + ' carte(s)' : 'Payer ' + (lc ? n + ' PV' : cost)} pour empêcher l’effet de ${St().cardName(s, me)} (« ${desc} ») ?`,
-            { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: lc ? n : 0, disc: dc ? n : 0, energy: pe ? n : 0, payer, nT: p.ValidTgts ? 1 : 0, switched: sw }, it.key);
+            { op: 'fgUnless', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, cost, life: lc ? n : 0, disc: dc ? n : 0, energy: pe ? n : 0, payer, nT: p.ValidTgts ? 1 : 0, switched: sw, swRes: p.UnlessResolveSubs || '' }, it.key);
           return;
         }
         if (sw) { // pas de quoi payer : l'effet de ce nœud n'a pas lieu, la sous-capacité « WhenNotPaid » s'applique (pas « WhenPaid », Clackbridge Troll)
@@ -15680,6 +15680,10 @@
       // et c'est le refus qui déclenche la sous-capacité (« If you didn't create a token this way, … »).
       if (o.switched) {
         L(s, o.payer, `${pn(s, o.payer)} ${paid ? 'paie' : 'ne paie pas'} ${o.life ? o.life + ' PV' : o.cost}${paid ? ' : l’effet a lieu' : ' : pas d’effet'}.`, [ch.key], o.life ? 'life' : undefined);
+        if (/^WhenPaid$/.test(o.swRes || '')) { // Lightning Runner : la sous-capacité ne se résout que si le coût est payé
+          if (paid) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.lki || [], unl: o.ref, ok: true });
+          return;
+        }
         if (paid) forgeRun(s, o.it, fe.sc, o.ref, { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.lki || [], unl: o.ref, ok: true, stopSub: nx });
         else if (nx) forgeRun(s, o.it, fe.sc, nx, { me, src: me, lki: o.lki || [], ti: (o.ti || 0) + o.nT });
         return;
