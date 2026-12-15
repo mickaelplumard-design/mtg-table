@@ -5028,7 +5028,7 @@ t('Imoen, Mystic Trickster : initiative et donjon terminé', () => {
     return s.players.A.zones.hand.length - h0;
   };
   const sans = run(false, 1), avec = run(true, 1);
-  if (sans !== 1) return sans + ' carte(s) sans initiative (1 : la pioche naturelle seulement)';
+  if (sans !== 0) return sans + ' carte(s) sans initiative (0 attendue : la capacité est conditionnée à l’initiative)';
   return avec === 2 ? true : avec + ' carte(s) avec initiative et donjon (2 attendues)';
 });
 
@@ -20348,6 +20348,251 @@ t('Benthic Anomaly : jeton copie incolore Eldrazi 5/5 (somme des créatures choi
   if (v.p !== 5 || v.t !== 5) return 'force/endurance : ' + v.p + '/' + v.t + ' (5/5 attendu)';
   if (!MT.Rules.isType(s, tok, 'Creature') || !MT.Rules.isType(s, tok, 'Eldrazi')) return 'type du jeton : ' + inf.type;
   if (MT.Rules.permColors(s, tok).length) return 'couleurs du jeton : ' + JSON.stringify(MT.Rules.permColors(s, tok));
+  return true;
+});
+
+
+// 491. Frodo, Adventurous Hobbit : attaque avec 3+ PV gagnés → l'Anneau tente (1re fois), puis au 2e tour la tentation
+// (2e fois) + Frodo porteur de l'Anneau → pioche.
+t("Frodo, Adventurous Hobbit : l'Anneau tente au 1er tour puis pioche au 2e quand Frodo est porteur", () => {
+  const key = k('Frodo, Adventurous Hobbit');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  const fr = H.add(s, 'A', key, 'battlefield');
+  H.add(s, 'A', k('Forest'), 'library');
+  s.players.A.tst = { n: s.turn.n, gained: 3 };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false, extra: {} };
+  H.act(s, 'A', { type: 'attack', id: fr, def: 'B' }); H.act(s, 'A', { type: 'confirmAttack' }); H.resolve(s);
+  if ((s.players.A.ringN || 0) !== 1) return 'ringN = ' + s.players.A.ringN + ' (1 attendu)';
+  if (!s.cards[fr].ringB) return 'Frodo n’est pas porteur de l’Anneau';
+  if (s.players.A.zones.hand.length !== 0) return 'main = ' + s.players.A.zones.hand.length + ' (0 attendue au 1er tour)';
+  s.turn = { pid: 'A', n: 6, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+  s.cards[fr].tapped = false; s.cards[fr].sick = false; s.players.A.tst = { n: 6, gained: 3 };
+  s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false, extra: {} };
+  H.act(s, 'A', { type: 'attack', id: fr, def: 'B' }); H.act(s, 'A', { type: 'confirmAttack' }); H.resolve(s);
+  if ((s.players.A.ringN || 0) !== 2) return 'ringN = ' + s.players.A.ringN + ' (2 attendus)';
+  if (s.players.A.zones.hand.length !== 1) return 'main = ' + s.players.A.zones.hand.length + ' (1 pioche attendue au 2e tour)';
+  return true;
+});
+
+// 492. Jhoira, Weatherlight Corsair : ETB → l'adversaire ciblé révèle jusqu'à un permanent historique ; Jhoira
+// met la carte sur le champ de bataille sous son contrôle, perd autant de PV que sa valeur de mana, le reste au fond.
+t("Jhoira, Weatherlight Corsair : révèle jusqu'à un historique, le vole, perd sa valeur de mana", () => {
+  const key = k('Jhoira, Weatherlight Corsair');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const jh = H.add(s, 'A', key, 'hand');
+  const forest = H.add(s, 'B', k('Forest'), 'library'), sol = H.add(s, 'B', k('Sol Ring'), 'library'), island = H.add(s, 'B', k('Island'), 'library');
+  s.players.B.zones.library = [forest, sol, island];
+  MT.State._.moveCard(s, 'A', jh, { zone: 'battlefield', pid: 'A' }, true);
+  const pendJ = (s.stack || []).find((x) => x.trig && x.needT && !(x.targets || []).length);
+  if (pendJ) H.act(s, 'A', { type: 'setTargets', sid: pendJ.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (s.log.some((l) => /✋/.test(l.msg))) return 'avertissement manuel dans le journal';
+  if ((s.cards[sol].ctrl !== 'A') || s.players.A.zones.battlefield.indexOf(sol) < 0) return 'Sol Ring n’est pas arrivé sous le contrôle de A';
+  if (s.players.A.life !== 19) return 'vie de A = ' + s.players.A.life + ' (19 attendue : valeur de mana 1)';
+  if (s.players.B.zones.library.length !== 2) return 'bibliothèque de B = ' + s.players.B.zones.library.length + ' (2 attendues)';
+  if (s.players.B.zones.library[s.players.B.zones.library.length - 1] !== forest) return 'Forest n’est pas au fond de la bibliothèque de B';
+  return true;
+});
+
+// 493. Proteus Staff : met la créature ciblée au fond de la bibliothèque de son propriétaire, puis ce contrôleur
+// révèle jusqu'à une créature (mise sur le champ de bataille), le reste au fond.
+t("Proteus Staff : cible au fond, puis son contrôleur révèle jusqu'à une créature", () => {
+  const key = k('Proteus Staff');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const staff = H.add(s, 'A', key, 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Island'), 'battlefield');
+  const hill = H.add(s, 'B', k('Hill Giant'), 'battlefield');
+  const island = H.add(s, 'B', k('Island'), 'library'), forest = H.add(s, 'B', k('Forest'), 'library'), elves = H.add(s, 'B', k('Llanowar Elves'), 'library');
+  s.players.B.zones.library = [island, forest, elves];
+  H.act(s, 'A', { type: 'activate', id: staff, idx: 0 });
+  if (!s.stack[0]) return 'capacité non empilée';
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[0].sid, targets: [{ id: hill }] });
+  H.resolve(s);
+  if (s.log.some((l) => /✋/.test(l.msg))) return 'avertissement manuel dans le journal';
+  if (H.zone(s, hill) !== 'library') return 'Hill Giant n’est pas dans la bibliothèque';
+  if (s.players.B.zones.library.indexOf(hill) !== 0 || s.players.B.zones.library.length !== 3) return 'bibliothèque de B inattendue : ' + s.players.B.zones.library.length;
+  if (s.cards[elves].ctrl !== 'B' || H.zone(s, elves) !== 'battlefield') return 'Llanowar Elves n’est pas sur le champ de bataille de B';
+  return true;
+});
+
+// 494. Plan for All Outcomes : le propriétaire de la cible choisit dessus ou dessous de sa bibliothèque.
+t("Plan for All Outcomes : le propriétaire choisit le dessus ou le dessous de sa bibliothèque", () => {
+  const key = k('Plan for All Outcomes');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const run = (top) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    const pl = H.add(s, 'A', key, 'hand');
+    const sol = H.add(s, 'B', k('Sol Ring'), 'battlefield');
+    const f1 = H.add(s, 'B', k('Forest'), 'library'), f2 = H.add(s, 'B', k('Island'), 'library');
+    s.players.B.zones.library = [f1, f2];
+    MT.State._.moveCard(s, 'A', pl, { zone: 'battlefield', pid: 'A' }, true);
+    const pend = (s.stack || []).find((x) => x.trig && x.needT && !(x.targets || []).length) || (s.stack || [])[0];
+    if (pend) H.act(s, 'A', { type: 'setTargets', sid: pend.sid, targets: [{ id: sol }] });
+    H.yes = !!top;
+    H.resolve(s);
+    H.yes = true;
+    return s.players.B.zones.library.indexOf(sol);
+  };
+  if (run(true) !== 0) return 'Sol Ring n’est pas sur le dessus après « oui »';
+  const s2 = H.game(db); // bas : Sol Ring au fond
+  const pos = run(false);
+  if (pos !== 2) return 'Sol Ring n’est pas au fond après « non » (position ' + pos + ')';
+  return true;
+});
+
+// 495. Doran, Besieged by Time : réduction {1} des sorts de créature dont l'endurance dépasse la force.
+t("Doran, Besieged by Time : sorts de créature endurance > force coûtent {1} de moins", () => {
+  const key = k('Doran, Besieged by Time');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const essai = (avecDoran, carte, nLands) => {
+    const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    s.stack = []; s.choices = []; s.players.A.zones.hand = []; s.players.A.zones.battlefield = [];
+    for (let i = 0; i < nLands; i++) H.add(s, 'A', k('Island'), 'battlefield');
+    if (avecDoran) H.add(s, 'A', key, 'battlefield');
+    MT.Rules.sba(s);
+    const id = H.add(s, 'A', carte, 'hand');
+    H.act(s, 'A', { type: 'cast', id });
+    return { reste: s.players.A.zones.hand.includes(id), pile: (s.stack || []).length };
+  };
+  const wall = k('Wall of Frost'); // {1}{U}{U} 0/7
+  if (essai(true, wall, 2).reste) return 'Wall of Frost n’a pas été lancé avec 2 terrains et Doran';
+  if (!essai(false, wall, 2).reste) return 'sans Doran, Wall of Frost a été lancé avec 2 terrains (réduction indue)';
+  if (!essai(true, k('Grizzly Bears'), 1).reste) return 'Grizzly Bears (2/2) a bénéficié de la réduction';
+  return true;
+});
+
+// 496. Ranger-Captain of Eos : les adversaires ne peuvent pas lancer de sorts non-créature ce tour-ci.
+t("Ranger-Captain of Eos : les adversaires ne peuvent pas lancer de sorts non-créature ce tour-ci", () => {
+  const key = k('Ranger-Captain of Eos');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const rc = H.add(s, 'A', key, 'battlefield');
+  const idx = MT.Rules.info(s.db, s.cards[rc]).acts.findIndex((a) => /noncreature spells this turn/i.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité de sacrifice introuvable';
+  H.act(s, 'A', { type: 'activate', id: rc, idx });
+  H.resolve(s);
+  s.turn = { pid: 'B', n: 6, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+  const mount = H.add(s, 'B', k('Mountain'), 'battlefield'); s.cards[mount].tapped = false;
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  H.act(s, 'B', { type: 'cast', id: bolt });
+  if (!s.players.B.zones.hand.includes(bolt) || (s.stack || []).length) return 'Bob a pu lancer Lightning Bolt malgré l’interdiction';
+  return true;
+});
+
+// 497. Ginger, Queen of Sweets : entretien de monarque → jeton Gingerbrute nommé (artefact créature Food Golem 1/1
+// avec célérité et ses deux capacités).
+t("Ginger, Queen of Sweets : entretien de monarque crée le jeton Gingerbrute nommé", () => {
+  const key = k('Ginger, Queen of Sweets');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', key, 'battlefield'); s.monarch = 'A';
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' }); H.resolve(s);
+  const toks = bfCardsOf(s, 'A').filter((c) => c.token);
+  if (toks.length !== 1) return 'jetons = ' + toks.length + ' (1 attendu)';
+  const tok = toks[0], inf = MT.Rules.info(s.db, tok), v = MT.Rules.pt(s, tok);
+  if (inf.name !== 'Gingerbrute') return 'nom du jeton : ' + inf.name;
+  if (!MT.Rules.isType(s, tok, 'Artifact') || !MT.Rules.isType(s, tok, 'Creature') || !MT.Rules.isType(s, tok, 'Food')) return 'types : ' + inf.type;
+  if (v.p !== 1 || v.t !== 1) return 'force/endurance : ' + v.p + '/' + v.t;
+  if (!MT.Rules.kwOf(s, tok).haste) return 'le jeton n’a pas la célérité';
+  if ((MT.Rules.info(s.db, tok).acts || []).length < 2) return 'capacités du jeton : ' + JSON.stringify((MT.Rules.info(s.db, tok).acts || []).map((a) => a.effect));
+  return true;
+});
+
+// 498. Elspeth Resplendent : +1 choisit +1/+1 et un marqueur parmi vol/initiative/lien de vie/vigilance ;
+// −3 regarde 7 cartes, met un permanent ≤ 3 au champ de bataille avec un marqueur bouclier.
+t("Elspeth Resplendent : +1 avec marqueur choisi et −3 permanents ≤3 avec marqueur bouclier", () => {
+  const key = k('Elspeth Resplendent');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const el = H.add(s, 'A', key, 'battlefield'); s.cards[el].counters = { 'loyauté': 6 };
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.act(s, 'A', { type: 'activate', id: el, idx: 0 });
+  if (!s.stack[0]) return 'capacité +1 non empilée';
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[0].sid, targets: [{ id: bear }] });
+  H.pickValue = 'Flying'; H.resolve(s); H.pickValue = null;
+  const cb = s.cards[bear];
+  if ((cb.counters['+1/+1'] || 0) !== 1) return 'marqueur +1/+1 sur Grizzly Bears : ' + JSON.stringify(cb.counters);
+  if ((cb.counters.flying || 0) !== 1) return 'marqueur vol sur Grizzly Bears : ' + JSON.stringify(cb.counters);
+  if (!MT.Rules.kwOf(s, cb).flying) return 'Grizzly Bears n’a pas le vol';
+  const s2 = H.game(db); s2.phase = 'game'; s2.turn = { pid: 'A', n: 5, step: 'main1' }; s2.prio = { pid: 'A', passed: [] };
+  const el2 = H.add(s2, 'A', key, 'battlefield'); s2.cards[el2].counters = { 'loyauté': 3 };
+  const top = [H.add(s2, 'A', k('Sol Ring'), 'library')];
+  for (const nm of ['Forest', 'Island', 'Mountain', 'Plains', 'Grizzly Bears', 'Lightning Bolt']) top.push(H.add(s2, 'A', k(nm), 'library'));
+  s2.players.A.zones.library = top.slice();
+  H.act(s2, 'A', { type: 'activate', id: el2, idx: 1 });
+  if (!s2.stack[0]) return 'capacité −3 non empilée';
+  H.resolve(s2);
+  if (!s2.players.A.search) return 'fenêtre de fouille absente';
+  MT.Rules.action(s2, 'A', { type: 'searchPick', id: top[0] });
+  MT.Rules.action(s2, 'A', { type: 'searchDone' });
+  if (H.zone(s2, top[0]) !== 'battlefield') return 'Sol Ring n’est pas arrivé sur le champ de bataille';
+  if ((s2.cards[top[0]].counters.shield || 0) !== 1) return 'marqueur bouclier absent : ' + JSON.stringify(s2.cards[top[0]].counters);
+  if ((s2.cards[el2].counters['loyauté'] || 0) !== 0) return 'loyauté de Elspeth après −3 : ' + s2.cards[el2].counters['loyauté'];
+  return true;
+});
+
+// 499. Arwen, Mortal Queen : capacité → l'autre créature ciblée et Arwen gagnent +1/+1 et lien de vie.
+t("Arwen, Mortal Queen : +1/+1 et lien de vie sur la cible et sur Arwen", () => {
+  const key = k('Arwen, Mortal Queen');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ar = H.add(s, 'A', key, 'battlefield'); s.cards[ar].counters = { indestructible: 1 };
+  H.add(s, 'A', k('Island'), 'battlefield');
+  const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  H.act(s, 'A', { type: 'activate', id: ar, idx: 0 });
+  if (!s.stack[0]) return 'capacité non empilée';
+  H.act(s, 'A', { type: 'setTargets', sid: s.stack[0].sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  if (s.log.some((l) => /✋/.test(l.msg))) return 'avertissement manuel : ' + s.log.find((l) => /✋/.test(l.msg)).msg;
+  for (const c of [s.cards[ar], s.cards[bear]]) {
+    if ((c.counters['+1/+1'] || 0) !== 1 || (c.counters.lifelink || 0) !== 1) return 'marqueurs de ' + MT.Rules.info(s.db, c).name + ' : ' + JSON.stringify(c.counters);
+  }
+  if (!MT.Rules.kwOf(s, s.cards[bear]).indestructible) return 'la cible n’a pas l’indestructible';
+  if ((s.cards[ar].counters.indestructible || 0) !== 0) return 'le marqueur indestructible d’Arwen n’a pas été retiré';
+  return true;
+});
+
+// 500. Jace, Reality Sculptor : capacité 0 illégale sous 25 marqueurs loyauté cumulés sur les Jace, puis légale ;
+// exiler toute la bibliothèque de chaque adversaire sauf la carte du dessous.
+t("Jace, Reality Sculptor : 0 conditionnel (≥ 25 loyauté), exil de toutes les bibliothèques sauf le dessous", () => {
+  const key = k('Jace, Reality Sculptor');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game'; s.turn = { pid: 'A', n: 5, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const ja = H.add(s, 'A', key, 'battlefield'); s.cards[ja].counters = { 'loyauté': 10 };
+  H.act(s, 'A', { type: 'activate', id: ja, idx: 2 });
+  if ((s.stack || []).length) return 'l’ultime a été activé sous 25 loyauté';
+  if (!s.log.some((l) => /condition non remplie/i.test(l.msg))) return 'aucun refus affiché pour la condition';
+  const ja2 = H.add(s, 'A', k('Jace, the Mind Sculptor'), 'battlefield'); s.cards[ja2].counters = { 'loyauté': 20 };
+  const b1 = H.add(s, 'B', k('Plains'), 'library'), b2 = H.add(s, 'B', k('Island'), 'library'), b3 = H.add(s, 'B', k('Forest'), 'library'), b4 = H.add(s, 'B', k('Mountain'), 'library');
+  s.players.B.zones.library = [b1, b2, b3, b4];
+  H.act(s, 'A', { type: 'activate', id: ja, idx: 2 });
+  if (!s.stack[0]) return 'l’ultime n’a pas pu être activé avec 30 loyauté';
+  H.resolve(s);
+  if (s.players.B.zones.library.length !== 1 || s.players.B.zones.library[0] !== b4) return 'bibliothèque de B après ultime : ' + JSON.stringify(s.players.B.zones.library.map((id) => s.db[s.cards[id].key].name));
+  if (s.players.B.zones.exile.length !== 3) return 'exil de B = ' + s.players.B.zones.exile.length + ' (3 attendues)';
   return true;
 });
 
