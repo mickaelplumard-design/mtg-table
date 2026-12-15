@@ -21322,5 +21322,58 @@ t('Behemoth of Vault 0 : refus de payer l’énergie → la cible survit', () =>
     ? true : 'refus : créature intacte et énergie conservée';
 });
 
+// Lot 504. Grafted Exoskeleton / Grafted Wargear : « Whenever CARDNAME becomes unattached from a permanent,
+// sacrifice that permanent. » — mode Forge Unattached (ValidAttachment / ValidObject), Defined TriggeredObjectLKICopy.
+t('Grafted Exoskeleton : changer d’hôte sacrifie la créature qui le portait', () => {
+  const FG = "Name:Grafted Exoskeleton\nK:Equip:2\nS:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ 2 | AddToughness$ 2 | AddKeyword$ Infect | Description$ Equipped creature gets +2/+2 and has infect.\nT:Mode$ Unattached | ValidAttachment$ Card.Self | ValidObject$ Permanent | Execute$ TrigSac | TriggerDescription$ Whenever CARDNAME becomes unattached from a permanent, sacrifice that permanent.\nSVar:TrigSac:DB$ SacrificeAll | Defined$ TriggeredObjectLKICopy | Controller$ You";
+  const db2 = Object.assign({}, db, {
+    tgex: { key: 'tgex', name: 'Grafted Exoskeleton', nameFr: null, type: 'Artifact — Equipment',
+      text: 'Equipped creature gets +2/+2 and has infect.\nWhenever Grafted Exoskeleton becomes unattached from a permanent, sacrifice that permanent.\nEquip {2}', cost: '{4}', cmc: 4, forge: FG },
+  });
+  const s = H.game(db2);
+  const exo = H.add(s, 'A', 'tgex', 'battlefield');
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[exo].attachedTo = b1;
+  const idx = (MT.Rules.info(s.db, s.cards[exo]).acts || []).findIndex((a) => a.equip);
+  if (idx < 0) return 'capacité d’équipement introuvable';
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.turn.phase = 'main';
+  for (let i = 0; i < 2; i++) { const f = H.add(s, 'A', k('Forest'), 'battlefield'); H.act(s, 'A', { type: 'tapMana', id: f }); }
+  H.act(s, 'A', { type: 'activate', id: exo, idx });
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'l’activation d’équipement n’a pas posé d’objet sur la pile';
+  if (it.nT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: b2 }] });
+  H.resolve(s);
+  if (s.cards[exo].attachedTo !== b2) return 'l’équipement n’est pas passé sur la seconde créature (attachedTo=' + s.cards[exo].attachedTo + ')';
+  if (H.zone(s, b1) !== 'graveyard') return 'ancienne créature : ' + H.zone(s, b1) + ' (cimetière attendu)';
+  if (H.zone(s, b2) !== 'battlefield') return 'nouvelle créature : ' + H.zone(s, b2) + ' (champ de bataille attendu)';
+  const cov = MT.Rules.coverage(db2, 'tgex');
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'ligne non couverte : ' + JSON.stringify(gaps) : true;
+});
+
+t('Grafted Wargear : équiper {0} ailleurs sacrifie l’ancienne créature, sans tuer l’équipement', () => {
+  const FG = "Name:Grafted Wargear\nK:Equip:0\nS:Mode$ Continuous | AffectedDefined$ Equipped | Affected$ Creature | AddPower$ 3 | AddToughness$ 2 | Description$ Equipped creature gets +3/+2.\nT:Mode$ Unattached | ValidAttachment$ Card.Self | ValidObject$ Permanent | Execute$ TrigSac | TriggerDescription$ Whenever CARDNAME becomes unattached from a permanent, sacrifice that permanent.\nSVar:TrigSac:DB$ SacrificeAll | Defined$ TriggeredObjectLKICopy | Controller$ You";
+  const db2 = Object.assign({}, db, {
+    tgwar: { key: 'tgwar', name: 'Grafted Wargear', nameFr: null, type: 'Artifact — Equipment',
+      text: 'Equipped creature gets +3/+2.\nWhenever Grafted Wargear becomes unattached from a permanent, sacrifice that permanent.\nEquip {0}', cost: '{3}', cmc: 3, forge: FG },
+  });
+  const s = H.game(db2);
+  const war = H.add(s, 'A', 'tgwar', 'battlefield');
+  const b1 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  const b2 = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+  s.cards[war].attachedTo = b1;
+  const idx = (MT.Rules.info(s.db, s.cards[war]).acts || []).findIndex((a) => a.equip);
+  if (idx < 0) return 'capacité d’équipement introuvable';
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.turn.phase = 'main';
+  H.act(s, 'A', { type: 'activate', id: war, idx });
+  const it = s.stack[s.stack.length - 1];
+  if (!it) return 'l’activation d’équipement n’a pas posé d’objet sur la pile';
+  if (it.nT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: b2 }] });
+  H.resolve(s);
+  return H.zone(s, b1) === 'graveyard' && H.zone(s, war) === 'battlefield' && H.zone(s, b2) === 'battlefield'
+    ? true : 'ancienne créature : ' + H.zone(s, b1) + ', équipement : ' + H.zone(s, war) + ', nouvelle : ' + H.zone(s, b2);
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

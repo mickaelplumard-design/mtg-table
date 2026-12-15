@@ -288,15 +288,15 @@
   const FG_PARAMS = new Set(['Mode', 'Execute', 'TriggerDescription', 'TriggerZones', 'OptionalDecider', 'Secondary', 'ValidCard', 'Origin', 'Destination', 'ValidAttackers',
     'ValidSource', 'ValidTarget', 'CombatDamage', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'Phase', 'PhaseCount', 'ValidPlayer',
     'ValidAttackingPlayer', 'ValidDefenders',
-    'IsPresent', 'PresentCompare', 'PresentZone', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer']);
+    'IsPresent', 'PresentCompare', 'PresentZone', 'CheckDefinedPlayer', 'CheckSVar', 'SVarCompare', 'CounterType', 'ValidToken', 'AttackingPlayer', 'Number', 'ValidCards', 'ActivationLimit', 'NoResolvingCheck', 'Static', 'PlayerTurn', 'ActivatorThisTurnCast', 'OpponentTurn', 'ResolvedLimit', 'Activator', 'Produced', 'Attacker', 'ValidResult', 'ValidExplored', 'ValidCause', 'ValidSA', 'SearchOwnLibrary', 'ValidOriginalController', 'AttackedTarget', 'ValidAttackersAmount', 'HasXManaCost', 'LifeTotal', 'LifeAmount', 'Amount', 'Player', 'ValidObject', 'ValidMode', 'ValidDestination', 'ThisDoor', '__door', 'TargetsValid', 'RolledToVisitAttractions', 'DelayedTriggerDefinedPlayer', 'ValidAttachment']);
   const FG_MODES = new Set(['ChangesZone', 'Attacks', 'Blocks', 'AttackerBlocked', 'AttackerBlockedByCreature', 'AttackerUnblocked', 'AttackerUnblockedOnce', 'DamageDone', 'SpellCast', 'Phase',
     'DamageDoneOnce', 'Discarded', 'Sacrificed', 'ChangesZoneAll', 'LifeLost', 'LifeGained', 'CounterAdded', 'CounterAddedOnce', 'Drawn', 'BecomesTarget', 'AttackersDeclared', 'TokenCreated',
     'LandPlayed', 'Cycled', 'Milled', 'MilledAll', 'DamageDealtOnce', 'DiscardedAll', 'TapsForMana', 'ManaAdded', 'Taps', 'Untaps', 'Scry', 'Surveil', 'Explores', 'Proliferate',
     'LosesGame', 'TurnBegin', 'RolledDie', 'RolledDieOnce', 'Connive', 'Transformed', 'Mutates', 'BecomeMonarch',
     'SacrificedOnce', 'MilledOnce', 'LifeLostAll', 'SpellCastOrCopy', 'SpellCopy', 'Countered', 'CounterRemoved', 'PayLife', 'BecomesCrewed', 'ChangesController', 'SearchedLibrary',
-    'BecomeMonstrous', 'CommitCrime', 'AbilityCast', 'BecomesTargetOnce', 'AttackersDeclaredOneTarget', 'DamageAll', 'Exiled', 'DungeonCompleted', 'SpellAbilityCast', 'Foretell', 'Always', 'TurnFaceUp', 'ExcessDamage', 'ExcessDamageAll', 'DamagePreventedOnce', 'RingTemptsYou', 'TapAll', 'ManifestDread', 'ManaExpend', 'CounterPlayerAddedAll', 'AbilityTriggered', 'DayTimeChanges', 'ElementalBend', 'Exploited', 'UnlockDoor', 'FullyUnlock', 'AbilityResolves', 'Vote', 'FlippedCoin']);
+    'BecomeMonstrous', 'CommitCrime', 'AbilityCast', 'BecomesTargetOnce', 'AttackersDeclaredOneTarget', 'DamageAll', 'Exiled', 'DungeonCompleted', 'SpellAbilityCast', 'Foretell', 'Always', 'TurnFaceUp', 'ExcessDamage', 'ExcessDamageAll', 'DamagePreventedOnce', 'RingTemptsYou', 'TapAll', 'ManifestDread', 'ManaExpend', 'CounterPlayerAddedAll', 'AbilityTriggered', 'DayTimeChanges', 'ElementalBend', 'Exploited', 'UnlockDoor', 'FullyUnlock', 'AbilityResolves', 'Vote', 'FlippedCoin', 'Unattached']);
   for (const x of ['ValidSpellAbility', 'List', 'Attacked', 'FirstCombat', 'Revolt', 'Threshold', 'Metalcraft', 'Hellbent', 'Delirium', 'DamageAmount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition', 'OrderDuplicates', 'IsSingleTarget']) FG_PARAMS.add(x);
-  const FG_VPARAMS = ['ValidAttackers', 'ValidAttackingPlayer', 'ValidDefenders', 'ValidCard', 'ValidSource', 'ValidTarget', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'TargetsValid', 'ValidPlayer', 'IsPresent', 'ValidToken', 'ValidCards', 'AttackingPlayer', 'ValidOriginalController'];
+  const FG_VPARAMS = ['ValidAttackers', 'ValidAttackingPlayer', 'ValidDefenders', 'ValidCard', 'ValidSource', 'ValidTarget', 'ValidBlocker', 'ValidBlocked', 'ValidActivatingPlayer', 'TargetsValid', 'ValidPlayer', 'IsPresent', 'ValidToken', 'ValidCards', 'AttackingPlayer', 'ValidOriginalController', 'ValidAttachment'];
   const FG_PHASE = { Upkeep: 'upkeep', Draw: 'draw', Main1: 'main1', BeginCombat: 'bcombat', EndCombat: 'ecombat', Main2: 'main2', 'End of Turn': 'end', 'End Of Turn': 'end', Cleanup: 'cleanup' };
   // Phase + PhaseCount (Ninja Pizza : « Phase$ Main | PhaseCount$ 2 » = seconde phase principale)
   const fgStepList = (p) => String(p.Phase || '').split(',').map((x) => {
@@ -1659,6 +1659,7 @@
       case 'DayTimeChanges': r = true; break;
       case 'ElementalBend': r = vc('ValidPlayer', { pid: ctx.pid }); break;
       case 'Exploited': r = vc('ValidCard', { card: o }) && vc('ValidSource', ctx.other ? { card: ctx.other } : null); break;
+      case 'Unattached': r = vc('ValidAttachment', { card: o }) && vc('ValidObject', ctx.other ? { card: ctx.other } : null); break;
       case 'RingTemptsYou': r = vc('ValidPlayer', { pid: ctx.pid }) && vc('ValidCard', o ? { card: o } : null); break;
       case 'TapAll': r = (ctx.ids || []).some((id) => s.cards[id] && fgValid(s, c, p.ValidCards || 'Card', { card: s.cards[id] })); break;
       case 'ManifestDread': r = vc('ValidPlayer', { pid: ctx.pid }); break;
@@ -2800,7 +2801,11 @@
     return permColors(s, src).some((x) => k['hexFrom:' + x]);
   }
   // Détacher un équipement / une aura de son porteur (Akiri, « unattach »)
-  function ldetach(s, pid, c) { if (!c) return; const host = c.attachedTo && s.cards[c.attachedTo]; c.attachedTo = null; L(s, pid, `§0 est détaché${host ? ' de §1' : ''}.`, host ? [c.key, host.key] : [c.key]); }
+  // « Whenever CARDNAME becomes unattached from a permanent » (Grafted Exoskeleton, Grafted Wargear) :
+  // l'événement part quand un équipement / une aura QUITTE son hôte ou passe sur un autre, l'objet restant en jeu.
+  function noAttach(s, c) { if (!c || !c.attachedTo) return false; const host = s.cards[c.attachedTo]; c.attachedTo = null; if (host) fire(s, 'F:Unattached', { card: c, other: host, pid: c.ctrl }); return true; }
+  function reAttach(s, c, host) { if (!c || !host) return; const prev = c.attachedTo && c.attachedTo !== host.id ? s.cards[c.attachedTo] : null; c.attachedTo = host.id; if (prev) fire(s, 'F:Unattached', { card: c, other: prev, pid: c.ctrl }); }
+  function ldetach(s, pid, c) { if (!c) return; const host = c.attachedTo && s.cards[c.attachedTo]; noAttach(s, c); L(s, pid, `§0 est détaché${host ? ' de §1' : ''}.`, host ? [c.key, host.key] : [c.key]); }
   // Absorption N (Lymph Sliver) : nombre de blessures prévenues
   function absorbOf(s, c) {
     let n = 0; const kw = (c && c.id ? kwOf(s, c) : {}) || {};
@@ -5882,7 +5887,7 @@
     Endure: ['Num', 'Defined'], // 701.63 : N marqueurs +1/+1 ou un jeton N/N Esprit blanc (choix du contrôleur)
     TimeTravel: [], // Doctor Who : ajouter ou retirer un marqueur temps sur chaque carte suspendue / permanent à marqueur temps
   };
-  const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
+  const FG_DEF = /^(Spawner>TriggeredCard|TriggeredSourceSAController|TriggeredSourceSA|ExiledWith|ExiledCards|Imprinted|Imprinted\.ExiledWithSource|CardController|RememberedCard|TopOfLibrary|ReplacedPlayer|TriggeredAttackingPlayer|TriggeredDefendingPlayer|TriggeredDefender|TriggeredDefender\.Opponent|TriggeredAttackedTarget|TriggeredAttackers|TriggeredAttackerController|TriggeredTargetLKICopy|TriggeredOpponentVotedDiff|ChosenPlayer|Player\.Chosen|NextPlayerToYourRight|Player\.ToYourRight|Player\.ToYourLeft|ChosenCard|ChosenCardController|TriggeredSpellAbilityTargets|TriggeredSpellAbility|You|Player|Opponent|Player\.Opponent|Self|Targeted|TargetedOrController|TargetedPlayer|TargetedController|TargetedOwner|TriggeredCard|TriggeredCardLKICopy|TriggeredNewCardLKICopy|TriggeredCardController|TriggeredCardOpponent|NonTriggeredCardController|TriggeredCardLKIController|TriggeredPlayer|TriggeredActivator|TriggeredTarget|TriggeredTargets|TriggeredTargetController|TriggeredSource|TriggeredSourceLKICopy|EffectSource|TriggeredCardOwner|TriggeredSources|TriggeredAttacker|TriggeredAttackerLKICopy|TriggeredBlocker|TriggeredBlockerLKICopy|TriggeredObject|TriggeredObjectLKICopy|TargetedAndYou|Player\.Other|Player\.IsRemembered|IsRemembered|Remembered|DirectRemembered|RememberedLKI|DelayTriggerRemembered|DelayTriggerRememberedLKI|DiscardedCards|SacrificedCards|Enchanted|Equipped|ParentTarget|RememberedOwner|RememberedController|NonRememberedController|OppNonRememberedController|TriggeredSourceController|TriggeredSourcesController|TriggeredDefendingPlayerController|Player\.EnchantedBy)$/;
   const fgDefOk = (x) => {
     const sx = String(x).trim();
     // « Player.Opponent+IsRemembered » (Chaos Dragon) : les joueurs retenus par l'effet en cours, filtrés
@@ -7362,6 +7367,9 @@
               const vd = it.czGen != null ? it.czValid : it.discValid;
               for (const id of batch) { const cc = cardOf(id) || s.cards[id]; if (cc && (!vd || fgValid(s, me, vd, { card: cc }))) add({ card: cc }); } break; }
             case 'TriggeredBlocker': case 'TriggeredBlockerLKICopy': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { card: s.cards[it.ctxOtherId] } : null); break;
+            // « Defined$ TriggeredObjectLKICopy » (Grafted Exoskeleton : « sacrifice that permanent ») : le permanent
+            // dont la carte s'est détachée (passé en other de l'événement F:Unattached)
+            case 'TriggeredObject': case 'TriggeredObjectLKICopy': add(it.ctxOtherId && s.cards[it.ctxOtherId] ? { card: s.cards[it.ctxOtherId] } : null); break;
             case 'TriggeredCardOwner': add(tc ? { pid: tc.owner } : null); break;
             // « Defined$ TriggeredCardOpponent » (Heartwood Storyteller) : les adversaires du joueur qui a déclenché
             case 'TriggeredCardOpponent': case 'NonTriggeredCardController': { const tq = it.ctxPid || (tc && tc.ctrl) || ctrl; for (const q of living(s)) if (q !== tq) add({ pid: q }); break; }
@@ -8308,7 +8316,7 @@
               : bfCards(s).filter((o) => o && o.id !== host.id && o.id !== me.id && fgValid(s, me, spec, { card: o }));
             if (!pool.length) { L(s, ctrl, `Aucun équipement à déplacer (§0).`, [me.key], 'warn'); break; }
             const doAtt = (id) => { const o = s.cards[id]; if (!o || !host || zoneOf(s, host.id) !== 'battlefield') return;
-              o.attachedTo = host.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
+              reAttach(s, o, host); if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
               L(s, ctrl, `§0 est attaché(e) à §1.`, [o.key, host.key]); };
             if (zackLike) {
               if (pool.length === 1) { doAtt(pool[0].id); break; }
@@ -8328,7 +8336,7 @@
             const selfA = me && (s.cards[me.id] || cardOf(me.id) || me);
             if (pl && selfA && onBf(selfA) && !p.Choices) { if (selfA.enchPlayer !== pl.pid) { selfA.enchPlayer = pl.pid; L(s, ctrl, `§0 est attaché(e) au joueur ${pn(s, pl.pid)}.`, [selfA.key]); } break; }
           }
-          const e = p.Object === 'ParentTarget' && p.ValidTgts ? (ctx.prevLast || []).map((t) => cardOf(t.id)).filter(Boolean)[0] : p.Object && p.Object !== 'Self' ? defd(p.Object).map((o) => o.card).filter(Boolean)[0] : cardOf(me.id); const c = e && cards('Self').filter(onBf).find((x) => x.id !== e.id); if (onBf(e) && c) { e.attachedTo = c.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, c); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]); } break; }
+          const e = p.Object === 'ParentTarget' && p.ValidTgts ? (ctx.prevLast || []).map((t) => cardOf(t.id)).filter(Boolean)[0] : p.Object && p.Object !== 'Self' ? defd(p.Object).map((o) => o.card).filter(Boolean)[0] : cardOf(me.id); const c = e && cards('Self').filter(onBf).find((x) => x.id !== e.id); if (onBf(e) && c) { reAttach(s, e, c); if (MT.State._.fanAttached) MT.State._.fanAttached(s, c); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]); } break; }
         case 'Branch': {
           const m = String(p.BranchConditionSVarCompare || 'GE1').match(/^(GE|LE|EQ|GT|LT|NE)(\d+|[A-Za-z]\w*)$/);
           const rhs = /^\d+$/.test(m[2]) ? +m[2] : fgAmount(s, it, sc, m[2], ctx); // « GTY » : compare à un SVar (Cosmos Elixir)
@@ -9283,7 +9291,7 @@
           L(s, ctrl, `${list.map((_, j) => '§' + (j + 1)).join(', ')} : protection contre ${p.Gains} (§0).`, [me.key].concat(list.map((c) => c.key)));
           break;
         }
-        case 'Unattach': for (const c of cards('Self')) if (c.attachedTo) { c.attachedTo = null; L(s, ctrl, `§1 n'est plus attaché(e) (§0).`, [me.key, c.key]); } break;
+        case 'Unattach': for (const c of cards('Self')) if (c.attachedTo) { noAttach(s, c); L(s, ctrl, `§1 n'est plus attaché(e) (§0).`, [me.key, c.key]); } break;
         case 'ExchangeLifeVariant': { const c = cardOf(me.id); const q = players('You')[0]; if (!c || !onBf(c) || !q) break; // Arbre de la rédemption / de la perdition
           const life = s.players[q].life, tg = pt(s, c).t; s.players[q].life = tg; c.setT = life;
           L(s, q, `${pn(s, q)} échange ses points de vie (${life}) avec l'endurance de §0 (${tg}).`, [c.key], 'life'); break; }
@@ -11077,7 +11085,7 @@
       [/^attach up to one target Equipment you control to CARDNAME$/, () => {
         const c = self(); const t = tCard();
         if (!c || !t || zoneOf(s, c.id) !== 'battlefield') return false;
-        t.attachedTo = c.id;
+        reAttach(s, t, c);
         if (MT.State._.fanAttached) MT.State._.fanAttached(s, c);
         else { t.x = Math.min(0.94, c.x + 0.015); t.y = Math.max(0, c.y - 0.06); }
         L(s, ctrl, `§0 est attaché(e) à §1.`, [t.key, c.key]);
@@ -11088,7 +11096,7 @@
         const c0 = self(); if (!c0) return false;
         const t = (it.targets || []).map((z) => z && z.id && s.cards[z.id]).find((o) => o && o.id !== c0.id && /\bEquipment\b/i.test(info(s.db, o).type || ''));
         if (!t) return false;
-        t.attachedTo = c0.id;
+        reAttach(s, t, c0);
         if (MT.State._.fanAttached) MT.State._.fanAttached(s, c0);
         else { t.x = Math.min(0.94, c0.x + 0.015); t.y = Math.max(0, c0.y - 0.06); }
         L(s, ctrl, `§0 est attaché(e) à §1${t.ctrl !== ctrl ? ` (équipement de ${pn(s, t.ctrl)})` : ''}.`, [t.key, c0.key]);
@@ -11110,7 +11118,7 @@
         const host = tCard(); if (!host) return false;
         const list = bfCards(s).filter((o) => o.ctrl === ctrl && o.id !== host.id && /\b(Aura|Equipment)\b/.test(info(s.db, o).type));
         if (!list.length) return false;
-        for (const o of list) { o.attachedTo = host.id; }
+        for (const o of list) { reAttach(s, o, host); }
         if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
         else for (const o of list) { o.x = Math.min(0.94, host.x + 0.015); o.y = Math.max(0, host.y - 0.06); }
         L(s, ctrl, `${list.length} aura(s)/équipement(s) attaché(s) à §0.`, [host.key]);
@@ -11419,7 +11427,7 @@
         });
         const t = nextT(); if (!t) return false;
         const host = t.id ? s.cards[t.id] : null;
-        if (host) { for (const o of list) o.attachedTo = host.id; L(s, ctrl, `${list.length} aura(s)/équipement(s) attaché(s) à §0.`, [host.key]); }
+        if (host) { for (const o of list) reAttach(s, o, host); L(s, ctrl, `${list.length} aura(s)/équipement(s) attaché(s) à §0.`, [host.key]); }
         else L(s, ctrl, `Attachement à un joueur impossible : aucune cible valide.`, [], 'warn');
       }],
       // Famished Worldsire : « put any number of land cards from among them onto the battlefield tapped »
@@ -11682,8 +11690,7 @@
         const t = tCard() || ((it && it.targets) || []).map((x) => (x && x.id && s.cards[x.id]) || null).find((c) => c && zoneOf(s, c.id) === 'battlefield') || null;
         if (!e || !t) return false;
         if (!/\b(Equipment|Aura)\b/i.test(info(s.db, e).type || '')) return false;
-        if (!t.attachedTo || t.attachedTo !== e.id) { /* on remplace l'hôte précédent */ }
-        e.attachedTo = t.id;
+        reAttach(s, e, t); // change d'hôte → l'ancien perd l'équipement (déclenche « becomes unattached »)
         if (MT.State._.fanAttached) MT.State._.fanAttached(s, t); // empilé derrière l'hôte (attZ)
         else { e.x = Math.min(0.94, t.x + 0.015); e.y = Math.max(0, t.y - 0.06); }
         L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, t.key]);
@@ -13177,19 +13184,19 @@
       [/^sacrifice CARDNAME$/, () => { const c = self(); if (c) { St().moveCard(s, ctrl, c.id, { zone: 'graveyard' }); fire(s, 'F:Sacrificed', { pid: ctrl, card: c }); } }],
       [/^firebend (?:(\d+)|its power)$/, (m) => { const P = s.players[ctrl]; const n = m[1] != null ? +m[1] : (src ? Math.max(0, pt(s, src).p) : 0); P.pool = Object.assign(emptyPool(), P.pool || {}); P.pool.R += n; P.fbKeep = (P.fbKeep || 0) + n;
         L(s, ctrl, `🔥 Maîtrise du feu : ${pn(s, ctrl)} ajoute ${'{R}'.repeat(n)} (gardé jusqu'à la fin du combat).`, src ? [src.key] : []); }],
-      [/^unattach CARDNAME$/, () => { const e = src && s.cards[src.id]; if (!e || !e.attachedTo) return false; e.attachedTo = null; L(s, ctrl, `§0 n'est plus attaché(e).`, [e.key]); }],
+      [/^unattach CARDNAME$/, () => { const e = src && s.cards[src.id]; if (!e || !e.attachedTo) return false; noAttach(s, e); L(s, ctrl, `§0 n'est plus attaché(e).`, [e.key]); }],
       [/^give CARDNAME's backup abilities to that creature until end of turn$/, () => { const c = itCard(); const e = self(); if (!c || !e || c.id === e.id || zoneOf(s, c.id) !== 'battlefield') return; // « If that's another creature »
         const ls = lines2(info(s.db, e).text); const k = ls.findIndex((l) => /^Backup \d+/.test(l)); const ab = k >= 0 ? ls.slice(k + 1).filter((l) => l.trim()).join('\n') : '';
         if (!ab) return; c.bkTxt = (c.bkTxt ? c.bkTxt + '\n' : '') + ab; L(s, ctrl, `§0 gagne les capacités de renfort de §1 jusqu'à la fin du tour.`, [c.key, e.key]); }],
       [/^attach CARDNAME to that token$/, () => {
         const c = lastTok && lastTok.length && s.cards[lastTok[lastTok.length - 1]]; const e = src && s.cards[src.id];
         if (!c || !e || zoneOf(s, e.id) !== 'battlefield' || zoneOf(s, c.id) !== 'battlefield') return false;
-        e.attachedTo = c.id; e.x = Math.min(0.94, c.x + 0.015); e.y = Math.max(0, c.y - 0.06); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]);
+        reAttach(s, e, c); e.x = Math.min(0.94, c.x + 0.015); e.y = Math.max(0, c.y - 0.06); L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]);
       }],
       [/^attach CARDNAME to target creature(?: you control)?$/, () => {
         const c = tCard(); const e = src && s.cards[src.id];
         if (!c || !e || zoneOf(s, e.id) !== 'battlefield') return false;
-        e.attachedTo = c.id; e.x = Math.min(0.94, c.x + 0.015); e.y = Math.max(0, c.y - 0.06);
+        reAttach(s, e, c); e.x = Math.min(0.94, c.x + 0.015); e.y = Math.max(0, c.y - 0.06);
         L(s, ctrl, `§0 est attaché(e) à §1.`, [e.key, c.key]);
       }],
       // Défausses et sacrifices
@@ -15360,7 +15367,7 @@
     }
     if (o.op === 'throwEq') { // Captain America — Throw : l'équipement choisi est détaché (coût), puis l'aptitude repart avec X = sa valeur de mana
       const e = s.cards[value]; if (!e) return true;
-      e.attachedTo = null;
+      noAttach(s, e);
       L(s, ch.pid, `§0 est détaché (coût de l’aptitude).`, [e.key]);
       action(s, ch.pid, { type: 'activate', id: o.id, idx: o.idx, x: (s.db[e.key] || {}).cmc || 0, force: true });
       return true;
@@ -15908,7 +15915,7 @@
       const me2 = s.cards[o.srcId]; const host = s.cards[o.hostId];
       if (value !== 'none') {
         const obj = s.cards[value]; if (!obj || !host || zoneOf(s, host.id) !== 'battlefield' || zoneOf(s, obj.id) !== 'battlefield') return false;
-        obj.attachedTo = host.id; if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
+        reAttach(s, obj, host); if (MT.State._.fanAttached) MT.State._.fanAttached(s, host);
         L(s, ch.pid, `§0 est attaché(e) à §1.`, [obj.key, host.key]);
       } else L(s, ch.pid, `${pn(s, ch.pid)} n’attache rien.`, [], 'sys');
       const fe2 = me2 && fgEntry(s, o.it); if (o.rest && fe2) forgeRun(s, o.it, fe2.sc, o.rest, { me: me2, src: me2, lki: o.lki || [], ti: o.ti || 0 });
@@ -17150,7 +17157,7 @@
           if (!tg || zoneOf(s, tg.id) !== 'battlefield') {
             if (tg && zoneOf(s, tg.id) === 'graveyard' && GY_AURA.test(info(s.db, c).text) && isCreature(s.db, tg)) { /* Animate Dead : enchante une carte du cimetière */ }
             else if (isType(s.db, c, 'Aura')) { St().moveCard(s, c.ctrl, c.id, { zone: 'graveyard' }, true); L(s, c.ctrl, `§0 n'enchante plus rien et va au cimetière.`, [c.key]); changed = true; }
-            else c.attachedTo = null;
+            else { noAttach(s, c); }
           }
         }
       }
@@ -18416,7 +18423,7 @@
         if (/unattach an equipment/i.test(ab.cost || '') && a.x == null) {
           const eqs = bfCards(s).filter((o) => o.attachedTo === c.id && /\bEquipment\b/.test(info(s.db, o).type || ''));
           if (!eqs.length) { warn(s, pid, `§0 doit avoir un équipement attaché pour payer ce coût.`, [c.key]); return true; }
-          const e0 = eqs[0]; e0.attachedTo = null; a.x = (s.db[e0.key] || {}).cmc || 0;
+          const e0 = eqs[0]; noAttach(s, e0); a.x = (s.db[e0.key] || {}).cmc || 0;
           L(s, pid, `§0 est détaché (coût de l’aptitude).`, [e0.key]);
         }
         // Coût « Exile<1/Creature> » (The Soul Stone) : le joueur choisit la créature à exiler
