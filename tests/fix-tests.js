@@ -18506,5 +18506,53 @@ t('Firebending Student : ajoute à l’attaque autant de {R} que sa force', () =
   return true;
 });
 
+// 442. Indulgent Tormentor : l'adversaire ciblé choisit de sacrifier une créature ou de payer 3 PV, sinon tu pioches
+t('Indulgent Tormentor : l’adversaire ciblé sacrifie ou paie 3 PV, sinon tu pioches', () => {
+  const preparer = () => {
+    const s = H.game(db);
+    for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+    H.add(s, 'A', k('Indulgent Tormentor'), 'battlefield');
+    const ours = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+    s.players.B.life = 20; s.players.A.zones.hand.length = 0;
+    s.turn = { pid: 'A', n: 3, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+    const it = (s.stack || []).find((x) => x.srcId && s.cards[x.srcId] && s.cards[x.srcId].key === k('Indulgent Tormentor'));
+    if (!it) return { err: 'déclencheur absent de la pile' };
+    if (it.needT) MT.Rules.action(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] }, 'A');
+    for (let i = 0; i < 20 && s.stack.length && !(s.choices || []).length; i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+    return { s, ours };
+  };
+  // 1) B sacrifie sa créature : A ne pioche pas
+  const a = preparer(); if (a.err) return a.err;
+  const chA = (a.s.choices || [])[0];
+  if (!chA || chA.pid !== 'B') return 'le choix n’est pas offert à B (' + JSON.stringify((chA || {}).pid) + ')';
+  if (!(chA.options || []).includes('DBSacCreature') || !(chA.options || []).includes('DBPayLife')) return 'options = ' + JSON.stringify(chA.options);
+  MT.Rules.action(a.s, 'B', { type: 'choose', cid: chA.cid, value: 'DBSacCreature' });
+  const chS = (a.s.choices || [])[0];
+  if (!chS || !(chS.options || []).includes(a.ours)) return 'sacrifice non proposé : ' + JSON.stringify((chS || {}).options);
+  MT.Rules.action(a.s, 'B', { type: 'choose', cid: chS.cid, value: a.ours });
+  H.resolve(a.s);
+  if (H.zone(a.s, a.ours) !== 'graveyard') return 'créature de B en ' + H.zone(a.s, a.ours);
+  if (a.s.players.A.zones.hand.length !== 0) return 'A a pioché (' + a.s.players.A.zones.hand.length + ') malgré le sacrifice';
+  // 2) B paie 3 PV : A ne pioche pas, B perd 3 PV
+  const b = preparer(); if (b.err) return b.err;
+  MT.Rules.action(b.s, 'B', { type: 'choose', cid: b.s.choices[0].cid, value: 'DBPayLife' });
+  const chP = (b.s.choices || [])[0];
+  if (!chP || chP.kind !== 'ask') return 'paiement de 3 PV non demandé : ' + JSON.stringify((chP || {}).kind);
+  MT.Rules.action(b.s, 'B', { type: 'choose', cid: chP.cid, answer: true });
+  H.resolve(b.s);
+  if (b.s.players.B.life !== 17) return 'B a ' + b.s.players.B.life + ' PV (17 attendus)';
+  if (b.s.players.A.zones.hand.length !== 0) return 'A a pioché malgré le paiement de 3 PV';
+  // 3) B refuse de payer : A pioche une carte
+  const c = preparer(); if (c.err) return c.err;
+  MT.Rules.action(c.s, 'B', { type: 'choose', cid: c.s.choices[0].cid, value: 'DBPayLife' });
+  const chR = (c.s.choices || [])[0];
+  if (!chR || chR.kind !== 'ask') return 'question de paiement absente (refus)';
+  MT.Rules.action(c.s, 'B', { type: 'choose', cid: chR.cid, answer: false });
+  H.resolve(c.s);
+  if (c.s.players.A.zones.hand.length !== 1) return 'A a ' + c.s.players.A.zones.hand.length + ' carte(s) en main (1 attendue)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

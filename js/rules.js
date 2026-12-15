@@ -5471,7 +5471,7 @@
   // ---------- Effets Forge (« DB$ Draw | NumCards$ 2 | SubAbility$ … ») ----------
   // Utilisés seulement quand la lecture du texte Oracle laisserait une partie « à faire à la main » et que toute la chaîne
   // d'effets du script est comprise (API, paramètres, filtres, quantités) ; sinon on garde la lecture du texte.
-  const FG_BASE = ['ModeCost', 'ActivationZone', 'ThisDefinedAndTgts', 'UnlessCost', 'UnlessPayer', 'UnlessSwitched', 'UnlessResolveSubs', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
+  const FG_BASE = ['ModeCost', 'ActivationZone', 'ThisDefinedAndTgts', 'UnlessCost', 'UnlessPayer', 'UnlessSwitched', 'UnlessResolveSubs', 'UnlessAI', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
     'TargetMax', 'TargetsForEachPlayer', 'Optional', 'Cost', 'PrecostDesc', 'CostDesc', 'SorcerySpeed', 'ActivationLimit', 'Planeswalker', 'Ultimate', 'TargetUnique', 'TgtPromptMessage',
     'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'ConditionOpponentTurn', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
@@ -6989,7 +6989,9 @@
         // « vous pouvez payer {1}{G} ; si vous payez, l'effet a lieu » (UnlessSwitched$ True, Springheart Nantuko) :
         // le paiement ouvre l'effet au lieu de l'empêcher, et la sous-capacité se résout quand on ne paie pas.
         const sw = /^True$/i.test(p.UnlessSwitched || '');
-        const canPay = !!(payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : pe ? ((s.players[payer].pc || {}).energy || 0) >= n : planPay(s, payer, cost, 0, 0).ok));
+        const scx = /^Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(uc0);
+        const sacCand = (!lc && !dc && !pe && scx && payer && s.players[payer]) ? bfCards(s).filter((cc) => cc && cc.ctrl === payer && fgValid(s, me, scx[2], { card: cc })) : [];
+        const canPay = !!(payer && s.players[payer] && (lc ? s.players[payer].life >= n : dc ? s.players[payer].zones.hand.length >= n : pe ? ((s.players[payer].pc || {}).energy || 0) >= n : scx ? sacCand.length >= +scx[1] : planPay(s, payer, cost, 0, 0).ok));
         if (mandU) { // paiement forcé (déjà choisi, ex. ChooseNumber d'énergie) : pas de question
           if (canPay) {
             if (pe) { const pl = s.players[payer]; pl.pc.energy -= n; L(s, payer, `${pn(s, payer)} paie ${n} énergie (§0).`, [me.key], 'sys'); }
@@ -6999,6 +7001,18 @@
             return;
           }
           if (sw) { if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: (ctx.ti || 0) + (p.ValidTgts ? 1 : 0) }); return; }
+        }
+        if (scx && !lc && !dc && !pe && payer && s.players[payer]) { // « … unless that player sacrifices a creature » (Torment of Hailfire, Indulgent Tormentor)
+          const need = +scx[1], spec = scx[2];
+          const lbl = /^Creature$/i.test(spec) ? 'une créature' : /^Artifact$/i.test(spec) ? 'un artefact' : /^Enchantment$/i.test(spec) ? 'un enchantement'
+            : /^Land$/i.test(spec) ? 'un terrain' : /^Permanent\.nonLand$/i.test(spec) ? 'un permanent non-terrain' : spec.replace(/\./g, ' ').toLowerCase();
+          if (canPay) {
+            addPick(s, payer, `Sacrifier ${lbl} pour empêcher l'effet de ${St().cardName(s, me)} ?`,
+              sacCand.map((cc) => cc.id).concat(['__none']), { op: 'fgUnlessSac', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, need }, it.key, 0,
+              sacCand.map((cc) => St().cardName(s, cc)).concat(['Ne rien sacrifier']));
+            return;
+          }
+          L(s, payer, `${pn(s, payer)} ne peut pas sacrifier ${lbl} : l’effet s’applique.`, [me.key], 'sys');
         }
         if (canPay) {
           const desc = String(p.SpellDescription || it.text || '').replace(/CARDNAME/g, '~').slice(0, 140);
@@ -7014,19 +7028,7 @@
           if (p.SubAbility) forgeRun(s, it, sc, p.SubAbility, { me, src: me, lki: ctx.lki || [], ti: (ctx.ti || 0) + (p.ValidTgts ? 1 : 0) });
           return;
         }
-        // « … unless that player sacrifices a permanent » (Torment of Hailfire) : le joueur choisit lequel sacrifier
-        const scx = /^Sac<(\d+)\/([^/>]+)(?:\/([^>]*))?>$/.exec(p.UnlessCost || '');
-        if (!lc && !dc && scx && payer && s.players[payer]) {
-          const need = +scx[1], spec = scx[2];
-          const cand = bfCards(s).filter((cc) => cc.ctrl === payer && fgValid(s, me, spec, { card: cc }));
-          if (cand.length >= need) {
-            addPick(s, payer, `Sacrifier ${spec.replace(/\./g, ' ').toLowerCase()} pour empêcher l'effet de ${St().cardName(s, me)} ?`,
-              cand.map((cc) => cc.id).concat(['__none']), { op: 'fgUnlessSac', it, ref: name, srcId: me.id, lki: ctx.lki, ti: ti0, need }, it.key, 0,
-              cand.map((cc) => St().cardName(s, cc)).concat(['Ne rien sacrifier']));
-            return;
-          }
-        }
-        if (payer && !tapU0) L(s, payer, `${pn(s, payer)} ne peut pas payer ${lc ? n + ' PV' : cost}.`, [], 'sys');
+        if (payer && !tapU0 && !scx) L(s, payer, `${pn(s, payer)} ne peut pas payer ${lc ? n + ' PV' : cost}.`, [], 'sys');
       }
       const objs = (dflt) => (p.ValidTgts && !p.Defined ? defd('Targeted') : defd(p.Defined, dflt));
       const players = (dflt) => objs(dflt).map((o) => o.pid || (o.card && o.card.ctrl)).filter(Boolean);
@@ -8628,9 +8630,15 @@
         }
         for (const c of cards('Self').filter(onBf).filter((c) => !fgStat(s, 'CantTransform', { card: c }))) { c.back = !c.back; L(s, ctrl, `§1 se transforme (§0).`, [me.key, c.key]); fire(s, 'F:Transformed', { card: c, pid: c.ctrl }); } break;
         case 'GenericChoice': {
-          const ch = String(p.Choices).split(',').map((x) => x.trim()); const lab = (r) => String((fgNode(sc, r) || {}).SpellDescription || r).replace(/CARDNAME/g, St().cardName(s, me));
-          // « Defined$ Opponent » : c'est l'adversaire qui choisit (Torment of Hailfire), pas le contrôleur
-          addPick(s, /Opponent/i.test(String(p.Defined || '')) ? (opps[0] || ctrl) : (players('You')[0] || ctrl), `${St().cardName(s, me)} : choisis`, ch, { op: 'fgChoice', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key, 0, ch.map(lab));
+          const ch = String(p.Choices).split(',').map((x) => x.trim());
+          const lab = (r) => { const nd = fgNode(sc, r) || {}; const uc1 = String(nd.UnlessCost || '');
+            const p1 = /^PayLife<(\d+)>$/.exec(uc1); if (p1) return `Payer ${p1[1]} point(s) de vie`;
+            const d1 = /^Discard<(\d+)\/Card>$/.exec(uc1); if (d1) return `Défausser ${d1[1]} carte(s)`;
+            const s1 = /^Sac<(\d+)\/([^/>]+)/.exec(uc1); if (s1) return `Sacrifier ${/^Creature$/i.test(s1[2]) ? 'une créature' : s1[2].replace(/\./g, ' ').toLowerCase()}`;
+            return String(nd.SpellDescription || r).replace(/CARDNAME/g, St().cardName(s, me)); };
+          // « ValidTgts$ Opponent » (Indulgent Tormentor, Combustible Gearhulk) : c'est l'adversaire CIBLÉ qui choisit
+          const tpT = (tg.find((t) => t && t.pid) || {}).pid;
+          addPick(s, tpT || (/Opponent/i.test(String(p.Defined || '')) ? (opps[0] || ctrl) : (players('You')[0] || ctrl)), `${St().cardName(s, me)} : choisis`, ch, { op: 'fgChoice', it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, last: tg, rest: p.SubAbility || null }, it.key, 0, ch.map(lab));
           return;
         }
         case 'CopySpellAbility': {
@@ -14753,6 +14761,20 @@
       const fe = me && fgEntry(s, o.it); if (o.rest && fe) forgeRun(s, o.it, fe.sc, o.rest, { me, src: me, lki: o.lki || [], ti: o.ti || 0 });
       return true;
     }
+    if (o.op === 'fgUnlessSac') { // Torment of Hailfire, Indulgent Tormentor : sacrifice pour empêcher l'effet (choix d'une carte = pick)
+      const me0 = s.cards[o.srcId];
+      if (value && value !== '__none' && s.cards[value]) {
+        const cc = s.cards[value];
+        if (zoneOf(s, cc.id) === 'battlefield' && cc.ctrl === ch.pid) { St().moveCard(s, cc.owner, cc.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid: ch.pid, card: cc }); }
+        L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 : l'effet est empêché.`, [cc.key]);
+        return true;
+      }
+      // pas de sacrifice : l'effet du nœud s'applique
+      const fe2 = me0 && fgEntry(s, o.it);
+      if (fe2) forgeRun(s, o.it, fe2.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref, ctrl: ch.pid });
+      L(s, ch.pid, `${pn(s, ch.pid)} ne sacrifie rien : l'effet s'applique.`);
+      return true;
+    }
     if (o.op === 'fgChoice') { // GenericChoice : la sous-capacité choisie, puis la suite
       const me = s.cards[o.srcId]; let fe = me && fgEntry(s, o.it);
       // Remplacement (Draw + GenericChoice) : `it` n'est pas un déclencheur, fgEntry ne reconnaît pas la
@@ -14760,7 +14782,7 @@
       if (me && (!fe || !fe.sc.svar[value])) { const sc0 = fgScript(txtDb(s.db, me), info(s.db, me).name); if (sc0 && sc0.svar[value]) fe = { sc: sc0 }; }
       if (!fe || !fe.sc.svar[value]) return false;
       L(s, ch.pid, `${pn(s, ch.pid)} choisit : « ${String((fgNode(fe.sc, value) || {}).SpellDescription || value).replace(/CARDNAME/g, '~')} » (§0).`, [ch.key]);
-      const cx = { me, src: me, lki: o.lki || [], ti: o.ti || 0 }; forgeRun(s, o.it, fe.sc, value, cx);
+      const cx = { me, src: me, lki: o.lki || [], ti: o.ti || 0, last: o.last || [] }; forgeRun(s, o.it, fe.sc, value, cx);
       if (o.rest) forgeRun(s, o.it, fe.sc, o.rest, Object.assign(cx, { ok: false, opt: false }));
       return true;
     }
@@ -15289,20 +15311,6 @@
       if (paid) onceDone(s, o.it);
       const tx = paid ? o.yes : o.no; if (tx) applyEffects(s, o.it, tx, (o.srcId && s.cards[o.srcId]) || null);
       return;
-    }
-    if (o.op === 'fgUnlessSac') { // Torment of Hailfire : sacrifice pour empêcher l'effet
-      const me0 = s.cards[o.srcId];
-      if (value && value !== '__none' && s.cards[value]) {
-        const cc = s.cards[value];
-        if (zoneOf(s, cc.id) === 'battlefield') { St().moveCard(s, cc.owner, cc.id, { zone: 'graveyard' }, true); fire(s, 'F:Sacrificed', { pid: ch.pid, card: cc }); }
-        L(s, ch.pid, `${pn(s, ch.pid)} sacrifie §0 : l'effet est empêché.`, [cc.key]);
-        return true;
-      }
-      // pas de sacrifice : l'effet du nœud s'applique
-      const fe2 = me0 && fgEntry(s, o.it);
-      if (fe2) forgeRun(s, o.it, fe2.sc, o.ref, { me: me0, src: me0, lki: o.lki || [], ti: o.ti || 0, opt: false, unl: o.ref, ctrl: ch.pid });
-      L(s, ch.pid, `${pn(s, ch.pid)} ne sacrifie rien : l'effet s'applique.`);
-      return true;
     }
     if (o.op === 'fgUnlessTap') { // Charismatic Conqueror : engager le permanent pour empêcher l'effet
       const me0 = s.cards[o.srcId];
