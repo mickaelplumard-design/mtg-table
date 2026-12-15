@@ -826,6 +826,7 @@ body.dragging.drag-spell #stackPanel.empty { display: block; opacity: 1; max-wid
 .mpool { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
 .mpool .pip.sym { width: 15px; height: 15px; }
 .mpool b { font-size: 11px; font-weight: 700; }
+.symvar { font-style: italic; }
 .pname.targetable { cursor: crosshair; text-decoration: underline dashed; }
 .pname.sel { background: #ffd24a; color: #000 !important; border-radius: 4px; padding: 0 4px; }
 .tag { position: absolute; top: -9px; right: -4px; font-size: 10px; padding: 0 4px; border-radius: 4px; z-index: 4; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }

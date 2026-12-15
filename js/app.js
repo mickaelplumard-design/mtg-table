@@ -2906,11 +2906,26 @@
   }
   // Mon plateau : l'avant est en haut. Plateaux adverses : miroir exact (l'avant est en bas).
   const bfTop = (ly, mine) => (mine ? `${(ly * 100).toFixed(2)}%` : `calc(${((1 - ly) * 100).toFixed(2)}% - var(--cw) * 1.396)`);
-  // Vrais symboles de mana (SVG officiels Scryfall, fond transparent) : img/mana/{W,U,B,R,G,C,0..20,X}.svg
-  const MANA_TITLE = { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' };
+  // Vrais symboles de mana (SVG officiels Scryfall, fond transparent) : img/mana/<code>.svg
+  // Codes : couleurs (W U B R G C), génériques 0..20, X, L (source légendaire), hybrides (WU WB UB UR BR BG RG RW GW GU),
+  // hybrides phyresiens (2W…, CW…) et phyresiens (WP UP BP RP GP CP).
+  const MANA_TITLE = {
+    W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore',
+    WU: 'Un mana blanc ou bleu', WB: 'Un mana blanc ou noir', UB: 'Un mana bleu ou noir',
+    UR: 'Un mana bleu ou rouge', BR: 'Un mana noir ou rouge', BG: 'Un mana noir ou vert',
+    RG: 'Un mana rouge ou vert', RW: 'Un mana rouge ou blanc', GW: 'Un mana vert ou blanc',
+    GU: 'Un mana vert ou bleu',
+    WP: 'Un mana blanc ou 2 points de vie', UP: 'Un mana bleu ou 2 points de vie',
+    BP: 'Un mana noir ou 2 points de vie', RP: 'Un mana rouge ou 2 points de vie',
+    GP: 'Un mana vert ou 2 points de vie', CP: 'Un mana incolore ou 2 points de vie',
+    L: 'Un mana d’une source légendaire',
+  };
+  const MANA_SVGS = new Set(('W U B R G C X L ' + Array.from({ length: 21 }, (_, i) => String(i)).join(' ')
+    + ' WU WB UB UR BR BG RG RW GW GU WP UP BP RP GP CP').split(' '));
+  const manaSymKey = (k) => String(k == null ? '' : k).toUpperCase().replace(/\s+/g, '').replace(/\//g, '');
   function manaSymHTML(k, title) {
-    const key = String(k == null ? '' : k).toUpperCase();
-    if (!/^(?:[WUBRGC]|1?\d|20|X)$/.test(key)) return '';
+    const key = manaSymKey(k);
+    if (!MANA_SVGS.has(key)) return '';
     const t = title != null ? title : (MANA_TITLE[key] || (key === 'X' ? 'X mana générique' : key + ' mana générique'));
     return `<span class="pip sym" style="background-image:url(img/mana/${key}.svg)" title="${esc(t)}"></span>`;
   }
@@ -2920,10 +2935,12 @@
     const one = (str) => {
       const out = [];
       for (const m of String(str || '').matchAll(/\{([^}]+)\}/g)) {
-        const t = m[1].toUpperCase().trim();
-        if (/^\d+$/.test(t)) { if (t !== '0') out.push(manaSymHTML(t) || t); continue; }
-        if (t === 'X') { out.push(manaSymHTML('X') || 'X'); continue; }
-        const col = t.split('/')[0].replace(/[^WUBRGC]/g, '').charAt(0);
+        const key = manaSymKey(m[1]);
+        if (key === '0') continue;
+        const sym = manaSymHTML(key);
+        if (sym) { out.push(sym); continue; }
+        if (/^\d+$/.test(key) || key === 'X') { out.push(key); continue; }
+        const col = key.replace(/[^WUBRGC]/g, '').charAt(0);
         if (col) out.push(manaSymHTML(col) || col);
       }
       return out.join('');
@@ -3701,7 +3718,16 @@
     } catch (e) { return ''; }
   }
   // Texte avec symboles de mana : « {2}{G} » → vrais symboles Magic (SVG à fond transparent)
-  const manaTxt = (txt) => esc(txt).replace(/\{([WUBRGC]|\d+|X|T|Q|E)\}/g, (m0, k) => k === 'T' ? '<span class="pip m-T" title="Engager">⟳</span>' : k === 'Q' ? '<span class="pip m-T" title="Dégager">⟲</span>' : k === 'E' ? '<span class="pip m-C" title="Énergie">⚡</span>' : /^[WUBRGC]$/.test(k) ? (manaSymHTML(k, COLOR_FR[k]) || `<span class="pip m-${k}" title="${COLOR_FR[k]}"></span>`) : (manaSymHTML(k) || `<span class="pip m-C">${k}</span>`));
+  const manaTxt = (txt) => esc(txt).replace(/\{([^}]+)\}/g, (m0, raw) => {
+    const k = String(raw).toUpperCase().trim();
+    if (k === 'T') return '<span class="pip m-T" title="Engager">⟳</span>';
+    if (k === 'Q') return '<span class="pip m-T" title="Dégager">⟲</span>';
+    if (k === 'E') return '<span class="pip m-C" title="Énergie">⚡</span>';
+    const key = manaSymKey(k);
+    const sym = manaSymHTML(key);
+    if (sym) return sym;
+    return `<span class="symvar">${String(raw).trim()}</span>`;
+  });
   // Valeur approximative d'un coût écrit (« {2}{U}{U} » → 4) : sert à proposer un coût alternatif MOINS cher
   // que le coût imprimé (Mindbreak Trap : « pay {0} rather than pay this spell's mana cost »).
   const cNum = (t) => (String(t || '').match(/\{[^}]+\}/g) || []).reduce((a, x) => a + (/^\{(\d+)\}$/.test(x) ? +x.slice(1, -1) : 1), 0);
