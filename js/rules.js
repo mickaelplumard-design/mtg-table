@@ -5882,6 +5882,7 @@
     if (base === 'Count$AttackersDeclared') return true; // Minas Tirith : « if you attacked with two or more creatures this turn »
     if (base === 'Count$TotalCommanderCastFromCommandZone') return true; // Thunderclap Drake, Fury Storm : « for each time you've cast your commander »
     if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisTurn') return true; // Rose : « for each opponent you attacked »
+    if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisCombat') return true; // Apothecary White : « for each player being attacked »
     if (base === 'PlayerCountPropertyYou$AttractionsVisitedThisTurn') return true; // Soul Swindler, Squirrel Squatters
     { const m = base.match(/^Count\$ThisTurnEntered_Battlefield_(.+)$/); if (m) return fgKnown(m[1]); } // Idol of Oblivion
     { const m = base.match(/^TriggeredCard\$Valid (.+)$/); if (m) return fgKnown(m[1]); } // Guardian Project
@@ -5937,6 +5938,17 @@
     const P = s.players && s.players[pid]; if (!P || !s.turn || !P.atkDef || P.atkDef.n !== s.turn.n) return 0;
     return Object.keys(P.atkDef.q || {}).filter((q) => q !== pid).length;
   }
+  // Adversaires DISTINCTS attaqués dans le combat en cours (« for each player being attacked »)
+  function oppAttackedCombat(s, pid) {
+    if (!s.combat || !s.combat.attackers) return 0;
+    const defs = new Set();
+    for (const id of Object.keys(s.combat.attackers)) {
+      const c = s.cards[id]; if (!c || c.ctrl !== pid) continue;
+      if (s.combat.pw && s.combat.pw[id]) continue; // attaque un planeswalker, pas un joueur
+      const q = s.combat.attackers[id]; if (q && q !== pid) defs.add(q);
+    }
+    return defs.size;
+  }
   function fgAmount(s, it, sc, v, ctx) {
     if (v == null) return 1;
     if (v === 'OneEach') { // Forge : TargetMax$ OneEach = une cible par joueur (le SVar OneEach dit lesquels)
@@ -5982,6 +5994,7 @@
     // c.casts est posé à chaque lancement depuis la zone de commandement (castCheck/cast) et reste sur l'instance de carte.
     else if (base === 'Count$TotalCommanderCastFromCommandZone') n = Object.keys(s.cards).reduce((a, id) => { const c = s.cards[id]; return a + (c && c.isCmd && !c.token && c.owner === you ? (c.casts || 0) : 0); }, 0);
     else if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisTurn') n = oppAttacked(s, you); // Rose : « for each opponent you attacked »
+    else if (base === 'PlayerCountPropertyYou$OpponentsAttackedThisCombat') n = oppAttackedCombat(s, you); // Apothecary White
     else if (base === 'PlayerCountPropertyYou$AttractionsVisitedThisTurn') { const P = s.players[you]; n = (P && s.turn && P.attTn === s.turn.n) ? P.attV || 0 : 0; } // attractions visitées ce tour
     else if ((mm = base.match(/^Count\$OptionalGenericCostPaid\.(\w+)\.(\w+)$/))) { const w = it.optPaid ? mm[1] : mm[2]; n = /^\d+$/.test(w) ? +w : fgAmount(s, it, sc, w, ctx); }
     else if (base === 'Revealed$CardPower') n = it.optPow || 0;

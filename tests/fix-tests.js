@@ -19654,5 +19654,33 @@ t("Secret Arcade : permanents non-terrain et sorts de permanent sont aussi des e
   return true;
 });
 
+// 476. Apothecary White : « Whenever you attack, you create a Food token for each player being attacked. »
+// (PlayerCountPropertyYou$OpponentsAttackedThisCombat → nombre de joueurs distincts attaqués dans le combat)
+t("Apothecary White : un jeton Food par joueur attaqué dans le combat", () => {
+  const key = k('Apothecary White');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const nbFoods = (s) => Object.values(s.cards).filter((c) => c.token && /food/i.test(String(c.key) + ' ' + MT.Rules.info(s.db, c).type)).length;
+  const attaque = (defs) => {
+    const s = H.game3(db); s.phase = 'game';
+    s.turn = { pid: 'A', n: 5, step: 'attackers' }; s.prio = { pid: 'A', passed: [] };
+    H.add(s, 'A', key, 'battlefield');
+    s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, declared: false };
+    defs.forEach((d) => {
+      const b = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+      H.act(s, 'A', { type: 'attack', id: b, def: d });
+    });
+    H.act(s, 'A', { type: 'confirmAttack' });
+    H.resolve(s);
+    return nbFoods(s);
+  };
+  const deux = attaque(['B', 'C']);
+  if (deux !== 2) return 'deux joueurs attaqués : ' + deux + ' jeton(s) Food (2 attendus)';
+  const un = attaque(['B']);
+  if (un !== 1) return 'un seul joueur attaqué : ' + un + ' jeton(s) Food (1 attendu)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
