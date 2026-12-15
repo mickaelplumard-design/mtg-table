@@ -2554,7 +2554,7 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 .gc-dd-syms.multi { gap: 1px; }
 .gc-dd-syms.multi .pip.sym { width: 15px; height: 15px; min-width: 0; margin-left: 0; }
 .gc-dd-lab { white-space: nowrap; }
-.gc-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+.gc-list { list-style: none; margin: 0; padding: 0 6px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px; align-content: start; overflow-y: auto; overflow-x: hidden; min-height: 0; flex: 1 1 auto;
   overscroll-behavior: contain; scrollbar-gutter: stable; }
 .gc-r { display: flex; align-items: center; gap: 5px; min-width: 0; height: 44px; min-height: 44px; max-height: 44px;
@@ -2634,3 +2634,13 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 
 /* Libellé de tous les boutons centré verticalement (et horizontalement) dans sa bulle. */
 button { display: inline-flex; align-items: center; justify-content: center; line-height: 1.1; text-align: center; }
+
+/* Petite hauteur (portable 1536 × 864) : la colonne gauche tient entière sans défiler,
+   le bloc Game Changers garde une ligne entière visible. Placé à la fin pour battre
+   la grille min-width 1100 posée plus haut. */
+@media (min-width: 1100px) and (max-height: 880px) {
+  #room .room-head { margin-top: 14px; }
+  #room .room-cols { padding-top: 14px; padding-bottom: 14px; }
+  #room .room-col, #room #deckSide { gap: 14px; }
+  #room .room-col:first-child { grid-template-rows: max-content max-content minmax(162px, 1fr); }
+}

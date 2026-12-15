@@ -1997,7 +1997,8 @@
     if (!$('#deckRand')) {
       const b = document.createElement('button'); b.id = 'deckRand'; b.className = 'small ghost'; b.type = 'button';
       b.textContent = '🎲'; b.title = 'Deck au hasard parmi tous les decks disponibles';
-      selEl.insertAdjacentElement('afterend', b);
+      const whoBtn = $('#deckWho');
+      if (whoBtn) whoBtn.insertAdjacentElement('afterend', b); else selEl.insertAdjacentElement('afterend', b);
       b.onclick = async () => {
         const ids = (MT.Lib.all() || []).filter((x) => x && (x.count || 0) > 0).map((x) => x.id);
         if (!ids.length) { toast('Aucun deck disponible.'); return; }
