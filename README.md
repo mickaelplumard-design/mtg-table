@@ -18,13 +18,18 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 935 cartes automatisées sur 34 482** (86,8 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 936 cartes automatisées sur 34 482** (86,8 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 537 cartes automatisées sur 11 368** soit **92,7 %**, et **98,5 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 824 cartes bloquées, 7 sans fiche.
+  **10 538 cartes automatisées sur 11 368** soit **92,8 %**, et **98,5 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 823 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Clown Car** (3 decks) : « When this Vehicle enters, roll X six-sided dice. For each odd result, create a 1/1 white
+  Clown Robot artifact creature token. For each even result, put a +1/+1 counter on this Vehicle. » `RollDice` accepte
+  `Amount$ X` (via `fgAmount`) et transmet `OddResults`/`EvenResults` (`EvenOddResults$ True`) aux nœuds suivants :
+  jetons Clown Robot 1/1 pour les dés impairs, marqueurs +1/+1 pour les pairs. 1 carte aux decks (3 emplacements,
+  pondéré 98,5 %), 1 au corpus, 0 perte.
 - **Rabble Rousing** (4 decks) : « Whenever you attack with one or more creatures, create that many 1/1 green and
   white Citizen creature tokens. Then if you control ten or more creatures, you may play the exiled card without
   paying its mana cost. » Le montant Forge `TriggerObjectsAttackers$Amount` (nombre d'attaquantes du lot de
