@@ -19984,5 +19984,31 @@ t("Cait Sith, Fortune Teller : début de combat, exil puis +X/+0 (X = valeur de 
   return true;
 });
 
+// 481. Keen Duelist : entretien — chacun révèle le dessus de sa bibliothèque, perd la valeur de mana de
+// la carte révélée par l'AUTRE joueur, puis met sa propre carte en main (RepeatPlayers TargetedAndYou).
+t('Keen Duelist : révélation croisée, perte de vie par la carte de l’autre joueur, cartes en main', () => {
+  const key = k('Keen Duelist');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db);
+  s.turn = { pid: 'A', n: 52, step: 'upkeep' }; s.prio = { pid: 'A', passed: [] };
+  H.add(s, 'A', key, 'battlefield');
+  const topA = H.add(s, 'A', k('Hill Giant'), 'library'); // valeur de mana 4
+  const topB = H.add(s, 'B', k('Grizzly Bears'), 'library'); // valeur de mana 2
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'library');
+  for (let i = 0; i < 3; i++) H.add(s, 'B', k('Forest'), 'library');
+  MT.Rules._fg.fire(s, 'F:Phase', { step: 'upkeep', pid: 'A' });
+  const tr = (s.stack || []).find((x) => x.trig && x.nT);
+  if (!tr) return 'déclencheur en attente de cible absent (pile ' + (s.stack || []).length + ')';
+  H.act(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  if (H.zone(s, topA) !== 'hand') return 'carte de A non mise en main : ' + H.zone(s, topA);
+  if (H.zone(s, topB) !== 'hand') return 'carte de B non mise en main : ' + H.zone(s, topB);
+  if (s.players.A.life !== 18) return 'A perd la mauvaise somme : ' + s.players.A.life + ' PV (18 attendu : 20 − 2)';
+  if (s.players.B.life !== 16) return 'B perd la mauvaise somme : ' + s.players.B.life + ' PV (16 attendu : 20 − 4)';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

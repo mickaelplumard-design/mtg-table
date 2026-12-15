@@ -6173,7 +6173,7 @@
       const dp = (it && it.ctxId && s.combat && s.combat.attackers ? s.combat.attackers[it.ctxId] : null) || (me && me.id && s.combat && s.combat.attackers ? s.combat.attackers[me.id] : null);
       // « Creature.attacking RememberedPlayer » (Within Range) : créatures qui attaquent le joueur retenu par RepeatEach
       const rpF = /^(.*?)\s+RememberedPlayer$/.exec(cv[2]); const fltF = rpF ? rpF[1] : cv[2];
-      const hit = pool.filter((c) => fgValid(s, me, fltF, { card: c, tp: it.ctxPid, dp, tgPid: ((it.targets || []).find((t) => t && t.pid && s.players[t.pid]) || {}).pid })
+      const hit = pool.filter((c) => fgValid(s, me, fltF, { card: c, tp: it.ctxPid, dp, remP: ctx.remP, tgPid: ((it.targets || []).find((t) => t && t.pid && s.players[t.pid]) || {}).pid })
         && (!rpF || (s.combat && s.combat.attackers && ctx.remP != null && s.combat.attackers[c.id] === ctx.remP)));
       // « $GreatestCardPower » : la plus grande valeur ; « $CardPower » : la somme
       const val = (c) => cv[4] === 'ManaCost' ? (s.db[c.key] || {}).cmc || 0 : cv[4] === 'Power' ? pt(s, c).p : pt(s, c).t;
@@ -6626,7 +6626,7 @@
       if (api === 'Animate' && p.Abilities && !fgAnimActs(sc, p.Abilities)) return 'param Animate.Abilities';
       if (api === 'Animate' && p.staticAbilities && !fgAnimStatics(sc, p.staticAbilities)) return 'param Animate.staticAbilities';
       if (api === 'Token' && ((p.PumpDuration && p.PumpDuration !== 'EOT') || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || !fgAmountOk(sc, p.TokenPower) || !fgAmountOk(sc, p.TokenToughness))) return 'jeton+';
-      if (api === 'RepeatEach') { if (!p.RepeatSubAbility || (!p.RepeatPlayers === !p.RepeatCards)) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player\.Opponent|Opponent|You|Player\.Other)(\.LostLifeThisTurn)?$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
+      if (api === 'RepeatEach') { if (!p.RepeatSubAbility || (!p.RepeatPlayers === !p.RepeatCards)) return 'repeat'; if (p.RepeatPlayers && !/^(Player|Player\.Opponent|Opponent|You|TargetedAndYou|Player\.Other)(\.LostLifeThisTurn)?$/.test(p.RepeatPlayers)) return 'repeat ' + p.RepeatPlayers; if (p.RepeatCards && !fgKnown(p.RepeatCards)) return 'filtre ' + p.RepeatCards; const w = fgWhy(sc, p.RepeatSubAbility); if (w) return 'répété: ' + w; }
       if (api === 'CopyPermanent' && (!fgAmountOk(sc, p.NumCopies) || (p.PumpKeywords && !String(p.PumpKeywords).split(' & ').every((k) => KW.includes(k.trim().toLowerCase()))) || (p.Choices && !fgKnown(String(p.Choices).split(',')[0].trim())))) return 'copie';
       if (api === 'MoveCounter' && ((p.Source && !String(p.Source).split(' & ').every((x) => fgDefOk(x))) || (p.ValidSource && !fgKnown(p.ValidSource)) || (p.CounterNum && p.CounterNum !== 'All' && p.CounterNum !== 'Any' && !fgAmountOk(sc, p.CounterNum)))) return 'marqueurs déplacés';
       if (api === 'Counter' && p.Destination && !/^(Exile|Hand|Library|Graveyard)$/.test(p.Destination)) return 'contresort zone';
@@ -9056,12 +9056,15 @@
           break;
         }
         case 'PeekAndReveal': {
-          const q = players('You')[0] || ctrl; const top = s.players[q].zones.library.slice(0, p.PeekAmount ? amt('PeekAmount') : 1); if (!top.length) break;
-          if (p.NoPeek !== 'True') { s.players[ctrl].peek = [...new Set((s.players[ctrl].peek || []).concat(top))]; L(s, ctrl, `${pn(s, ctrl)} regarde ${top.length} carte(s) du dessus de la bibliothèque de ${pn(s, q)} (§0).`, [me.key]); }
-          if (p.RememberPeeked) me.fgMem = (me.fgMem || []).concat(top);
-          const rv = p.NoReveal === 'True' ? [] : top.filter((id) => fgValid(s, me, p.RevealValid || 'Card', { card: s.cards[id] }));
-          if (rv.length && p.RevealOptional === 'True') { addAsk(s, ctrl, `${St().cardName(s, me)} : révéler ${rv.map((id) => St().cardName(s, s.cards[id])).join(', ')} ?`, { op: 'fgPeekRev', rv, mem: !!p.RememberRevealed, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key); return; }
-          if (rv.length) { L(s, ctrl, `👁 ${pn(s, ctrl)} révèle ${rv.map((_, j) => '§' + j).join(', ')}.`, rv.map((id) => s.cards[id].key)); if (p.RememberRevealed) me.fgMem = (me.fgMem || []).concat(rv); }
+          const qs = p.Defined ? [...new Set(defd(p.Defined).map((o) => o.pid).filter((q) => q && s.players[q]))] : [players('You')[0] || ctrl];
+          for (const q of qs) {
+            const top = s.players[q].zones.library.slice(0, p.PeekAmount ? amt('PeekAmount') : 1); if (!top.length) continue;
+            if (p.NoPeek !== 'True') { s.players[ctrl].peek = [...new Set((s.players[ctrl].peek || []).concat(top))]; L(s, ctrl, `${pn(s, ctrl)} regarde ${top.length} carte(s) du dessus de la bibliothèque de ${pn(s, q)} (§0).`, [me.key]); }
+            if (p.RememberPeeked) me.fgMem = (me.fgMem || []).concat(top);
+            const rv = p.NoReveal === 'True' ? [] : top.filter((id) => fgValid(s, me, p.RevealValid || 'Card', { card: s.cards[id] }));
+            if (rv.length && p.RevealOptional === 'True' && qs.length === 1) { addAsk(s, ctrl, `${St().cardName(s, me)} : révéler ${rv.map((id) => St().cardName(s, s.cards[id])).join(', ')} ?`, { op: 'fgPeekRev', rv, mem: !!p.RememberRevealed, it, srcId: me.id, lki: ctx.lki, ti: ctx.ti, rest: p.SubAbility || null }, it.key); return; }
+            if (rv.length) { L(s, q, `👁 ${pn(s, q)} révèle ${rv.map((_, j) => '§' + j).join(', ')}.`, rv.map((id) => s.cards[id].key)); if (p.RememberRevealed) me.fgMem = (me.fgMem || []).concat(rv); }
+          }
           break;
         }
         case 'Radiation': for (const q of players('You')) { const n = amt('Num'); s.players[q].rad = (s.players[q].rad || 0) + n; L(s, q, `☢ ${pn(s, q)} reçoit ${n} marqueur(s) rad (§0).`, [me.key], 'life'); } break;
