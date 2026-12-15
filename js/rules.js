@@ -1065,10 +1065,11 @@
         && /^(PayLife<ConvertedManaCost>)?$/.test(p.MayPlayAltManaCost || '') // Bolas's Citadel : payer des PV égaux à la valeur de mana
         && String(p.Affected).split(',').every((a) => /TopLibrary/.test(a)) && fgKnown(topF(p.Affected));
       // « If a triggered ability of a permanent you control triggers, it triggers an additional time » (Panharmonicon)
-      const harm = (p) => p.Mode === 'Panharmonicon' && only(p, ['Mode', 'ValidCard', 'ValidMode', 'ValidCause', 'Origin', 'Destination', 'IsPresent', 'PresentCompare', 'Description', 'EffectZone', 'Secondary', 'ValidZone']) && fgKnown(p.ValidCard || 'X')
+      const harm = (p) => p.Mode === 'Panharmonicon' && only(p, ['Mode', 'ValidCard', 'ValidMode', 'ValidCause', 'ValidSource', 'ValidTarget', 'CombatDamage', 'Origin', 'Destination', 'IsPresent', 'PresentCompare', 'Description', 'EffectZone', 'Secondary', 'ValidZone']) && fgKnown(p.ValidCard || 'X')
         && (!p.ValidZone || String(p.ValidZone).split(',').every((x) => /^(Battlefield|Stack|Command|Graveyard)$/.test(x.trim()))) // Echoes of Eternity : « colorless spell … or another colorless permanent »
-        && (!p.ValidCause || fgKnown(p.ValidCause)) && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
-        && (!p.ValidMode || String(p.ValidMode).split(',').every((x) => /^(ChangesZone|ChangesZoneAll|Attacks|AttackersDeclared|AttackersDeclaredOneTarget|SpellCast|Drawn)$/.test(x.trim()))) && /^(Battlefield|Graveyard)?$/.test(p.Origin || '') && /^(Battlefield|Graveyard)?$/.test(p.Destination || '');
+        && (!p.ValidCause || fgKnown(p.ValidCause)) && (!p.ValidSource || fgKnown(p.ValidSource)) && (!p.ValidTarget || fgKnown(p.ValidTarget)) && /^(True|False)?$/.test(p.CombatDamage || '')
+        && (!p.IsPresent || fgKnown(p.IsPresent)) && cmp2(p.PresentCompare) && (p.EffectZone == null || p.EffectZone === 'Battlefield')
+        && (!p.ValidMode || String(p.ValidMode).split(',').every((x) => /^(ChangesZone|ChangesZoneAll|Attacks|AttackersDeclared|AttackersDeclaredOneTarget|SpellCast|Drawn|DamageDone|DamageDoneOnce|DamageDealtOnce|DamageAll)$/.test(x.trim()))) && /^(Battlefield|Graveyard)?$/.test(p.Origin || '') && /^(Battlefield|Graveyard)?$/.test(p.Destination || '');
       // « … AddStaticAbility$ <SVar> » où le SVar est un Panharmonicon conditionné par le mode choisi (Windcrag Siege) :
       // la statique enveloppe porte la condition (Affected$ Card.Self+ChosenModeX), le SVar décrit l'effet.
       const harmRef = (p) => { if (!(p.Mode === 'Continuous' && p.AddStaticAbility)) return null;
@@ -13364,6 +13365,9 @@
       const from = t.fg ? t.fg.Origin : /^(dies|creatureDies)$/.test(ev) ? 'Battlefield' : null;
       if ((p.Destination && to !== p.Destination) || (p.Origin && from !== p.Origin)) continue;
       if (p.ValidCause && !(ctx.card && fgValid(s, o, p.ValidCause, { card: ctx.card }))) continue;
+      if (p.CombatDamage === 'True' && !ctx.combat) continue;
+      if (p.ValidSource && !(ctx.card && fgValid(s, o, p.ValidSource, { card: ctx.card }))) continue;
+      if (p.ValidTarget) { if (!ctx.pid || ctx.other || !s.players[ctx.pid]) continue; if (!fgValid(s, o, p.ValidTarget, { pid: ctx.pid })) continue; }
       if (!fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
       n++;
     }

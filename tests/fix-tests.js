@@ -18464,5 +18464,25 @@ t('Fevered Visions : chaque joueur pioche à sa fin de tour, 2 blessures si adve
   return true;
 });
 
+// 440. Felix Five-Boots : le déclencheur « une créature blessures de combat » se déclenche une fois de plus
+t('Felix Five-Boots : déclencheur de blessures de combat dédoublé', () => {
+  const monter = (felix, combat, ctrlAtt) => {
+    const s = H.game(db);
+    H.add(s, 'A', k('Toski, Bearer of Secrets'), 'battlefield');
+    if (felix) H.add(s, 'A', k('Felix Five-Boots'), 'battlefield');
+    const att = H.add(s, ctrlAtt, k('Grizzly Bears'), 'battlefield');
+    for (let i = 0; i < 6; i++) H.add(s, 'A', k('Mountain'), 'library');
+    const h0 = s.players.A.zones.hand.length;
+    MT.Rules._fg.fire(s, 'F:DamageDone', { card: s.cards[att], pid: 'B', combat, dmg: 2 });
+    H.resolve(s);
+    return s.players.A.zones.hand.length - h0;
+  };
+  if (monter(true, true, 'A') !== 2) return 'Felix : ' + monter(true, true, 'A') + ' pioche(s) au lieu de 2';
+  if (monter(false, true, 'A') !== 1) return 'sans Felix : pioche inattendue';
+  if (monter(true, false, 'A') !== 0) return 'Toski (blessures de combat uniquement) : ' + monter(true, false, 'A') + ' au lieu de 0';
+  if (monter(true, true, 'B') !== 0) return 'créature adverse : ' + monter(true, true, 'B') + ' au lieu de 0';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
