@@ -810,7 +810,7 @@
     if (p.Event === 'Counter' && p.Layer === 'CantHappen' && !p.ReplaceWith && only(['ValidCard', 'ValidSA', 'Layer']) && (p.ValidCard == null || p.ValidCard === 'Card.Self')
       && String(p.ValidSA || 'Spell').split(',').every((x) => /^(Spell|Activated|Triggered)$/.test(x.trim()) || (/^Spell\./.test(x.trim()) && fgKnown(fgSaSpec(x))))) return { k: 'nocounter' };
     // « If a player would draw a card, … instead » (Uba Mask, Asmodeus, Underrealm Lich, Eruth) : la chaîne Forge est exécutée à la place de la pioche
-    if (p.Event === 'Draw' && only(['ValidPlayer', 'NotFirstCardInDrawStep']) && /^(You|Player|Opponent)$/.test(p.ValidPlayer || '') && body && !body.ValidTgts && body.DB !== 'Draw' && fgChainOk(sc, p.ReplaceWith)) return { k: 'drawRep', ref: p.ReplaceWith, first: p.NotFirstCardInDrawStep === 'True' };
+    if (p.Event === 'Draw' && only(['ValidPlayer', 'NotFirstCardInDrawStep', 'Optional']) && /^(You|Player|Opponent)$/.test(p.ValidPlayer || '') && body && !body.ValidTgts && body.DB !== 'Draw' && fgChainOk(sc, p.ReplaceWith)) return Object.assign({ k: 'drawRep', ref: p.ReplaceWith, first: p.NotFirstCardInDrawStep === 'True' }, p.Optional === 'True' ? { opt: true } : {});
     // « If an opponent would draw …, instead that player skips that draw and you draw a card » (Notion Thief) :
     // le corps est ici un `Draw` pour le CONTRÔLEUR du remplacement (Defined$ You), pas pour le joueur qui pioche
     if (p.Event === 'Draw' && only(['ValidPlayer', 'NotFirstCardInDrawStep']) && /^(Opponent|Player\.Opponent)$/.test(p.ValidPlayer || '')
@@ -14468,6 +14468,13 @@
       if (!paid) { const sub = o.sub || {}; applyEffects(s, sub, o.els || '', sub.srcId ? s.cards[sub.srcId] : null); }
       return true;
     }
+    if (o.op === 'drawRepOpt') { // remplacement FACULTATIF de pioche (Abundance) : le joueur répond avant de piocher
+      const P2 = s.players[ch.pid]; if (P2) { P2.drawRepAsk = false; if (value === 'no') P2.noDrawRepOnce = true; }
+      if (value === 'no') { St().draw(s, ch.pid, 1); return true; }
+      const o0 = s.cards[o.srcId]; if (!o0) return true;
+      L(s, ch.pid, `${pn(s, ch.pid)} remplace sa pioche : effet de §0.`, [o0.key]);
+      runDrawRep(s, o0, o.ref, ch.pid); return true;
+    }
     if (o.op === 'dredge') { // choix Dredge : meuler et reprendre la carte, ou piocher normalement
       const P2 = s.players[ch.pid]; if (P2) P2.dredgeAsk = false;
       if (value === 'none') { if (P2) P2.noDredgeOnce = true; St().draw(s, ch.pid, 1); return true; }
@@ -14679,7 +14686,11 @@
       return true;
     }
     if (o.op === 'fgChoice') { // GenericChoice : la sous-capacité choisie, puis la suite
-      const me = s.cards[o.srcId]; const fe = me && fgEntry(s, o.it); if (!fe || !fe.sc.svar[value]) return false;
+      const me = s.cards[o.srcId]; let fe = me && fgEntry(s, o.it);
+      // Remplacement (Draw + GenericChoice) : `it` n'est pas un déclencheur, fgEntry ne reconnaît pas la
+      // capacité — le script de la source suffit pour lancer la sous-capacité choisie.
+      if (me && (!fe || !fe.sc.svar[value])) { const sc0 = fgScript(txtDb(s.db, me), info(s.db, me).name); if (sc0 && sc0.svar[value]) fe = { sc: sc0 }; }
+      if (!fe || !fe.sc.svar[value]) return false;
       L(s, ch.pid, `${pn(s, ch.pid)} choisit : « ${String((fgNode(fe.sc, value) || {}).SpellDescription || value).replace(/CARDNAME/g, '~')} » (§0).`, [ch.key]);
       const cx = { me, src: me, lki: o.lki || [], ti: o.ti || 0 }; forgeRun(s, o.it, fe.sc, value, cx);
       if (o.rest) forgeRun(s, o.it, fe.sc, o.rest, Object.assign(cx, { ok: false, opt: false }));
@@ -17630,6 +17641,12 @@
   }
   // Saut d'étape manuel (correction) : on entre dans l'étape demandée comme le ferait le moteur.
   function forceStep(s, step) { if (!s || !s.turn || STEPS.indexOf(step) < 0) return false; enter(s, step); return true; }
+  // Remplacement de pioche décrit par un script Forge (`R:Event$ Draw` + `ReplaceWith$`) : la chaîne
+  // Forge s'exécute à la place de la pioche (une seule carte remplacée, la pioche ne se remplace pas elle-même).
+  function runDrawRep(s, o, ref, pid) {
+    const sc = fgScript(s.db[o.copyOf || o.key], info(s.db, o).name); if (!sc) return false;
+    forgeRun(s, { ctrl: o.ctrl, key: o.key, srcId: o.id, ctxPid: pid, text: '', repChain: true }, sc, ref, { me: o, lki: [], ti: 0 }); return true;
+  }
 
   MT.Rules = {
     targetLegal, equipQualOk,
@@ -17662,10 +17679,19 @@
       { const P0 = s.players[pid]; if (P0 && s.turn && s.turn.step === 'draw' && s.turn.pid === pid && P0.dsStepN !== s.turn.n) { P0.dsStepN = s.turn.n; P0.dsN = 0; } }
       const firstDraw = !!(s.players[pid] && s.turn && s.turn.step === 'draw' && s.turn.pid === pid && (s.players[pid].dsN || 0) === 0);
       { const P1 = s.players[pid]; if (P1 && s.turn && s.turn.step === 'draw' && s.turn.pid === pid) P1.dsN = (P1.dsN || 0) + 1; } // compté avant tout refus : la 2e pioche de l'étape n'est plus « la première »
-      const r = fgRepls(s, 'drawRep').find(([o, p, rp]) => fgValid(s, o, p.ValidPlayer, { pid }) && !(rp.first && firstDraw)); if (!r) return false;
-      const [o, , rp] = r; const sc = fgScript(s.db[o.copyOf || o.key], info(s.db, o).name); if (!sc) return false;
+      let list = fgRepls(s, 'drawRep').filter(([o, p, rp]) => fgValid(s, o, p.ValidPlayer, { pid }) && !(rp.first && firstDraw));
+      const P2 = s.players[pid];
+      if (P2 && P2.drawRepAsk) return true; // remplacement facultatif en attente de réponse : la pioche reste suspendue
+      if (P2 && P2.noDrawRepOnce) { P2.noDrawRepOnce = false; list = list.filter(([, , rp]) => !rp.opt); } // refusé : on pioche normalement
+      const ro = list.find(([, , rp]) => rp.opt);
+      if (ro) { const [o0, , r0] = ro; if (P2) P2.drawRepAsk = true;
+        addPick(s, pid, `${St().cardName(s, o0)} : remplacer la pioche ?`, ['rep', 'no'], { op: 'drawRepOpt', srcId: o0.id, ref: r0.ref }, o0.key, 0,
+          ['Oui, remplacer la pioche', 'Non, piocher normalement']);
+        return true; }
+      const r = list[0]; if (!r) return false;
+      const [o, , rp] = r;
       L(s, pid, `${pn(s, pid)} ne pioche pas : effet de remplacement de §0.`, [o.key]);
-      forgeRun(s, { ctrl: o.ctrl, key: o.key, srcId: o.id, ctxPid: pid, text: '', repChain: true }, sc, rp.ref, { me: o, lki: [], ti: 0 }); return true; },
+      runDrawRep(s, o, rp.ref, pid); return true; },
     drawWin: (s, pid) => { if (!fgRepls(s, 'draw').some(([o, , rp]) => rp.win && o.ctrl === pid) || fgRepls(s, 'win').some(([o, rp]) => fgValid(s, o, rp.ValidPlayer, { pid }))) return false;
       for (const o of living(s)) if (o !== pid) s.players[o].lost = true; L(s, pid, `🏆 ${pn(s, pid)} gagne la partie (pioche avec une bibliothèque vide).`, [], 'sys'); return true; },
     onFaceUp: (s, c, pid) => { for (const [o, , rp] of fgRepls(s, 'faceup')) if (o.id === c.id) { const got = addCtr(s, c, rp.ctr, rp.n); L(s, c.ctrl, `§0 est retourné(e) face visible avec ${got} marqueur(s) ${CTRL(rp.ctr)}.`, [c.key]); } fire(s, 'F:TurnFaceUp', { card: c, pid }); },    cantGyEnter: (s, c) => bfCards(s).some((o) => info(s.db, o).statics.some((st) => st.noGyEnter)),

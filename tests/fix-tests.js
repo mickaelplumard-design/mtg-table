@@ -18129,5 +18129,46 @@ t('Absolute Virtue : protection du joueur — blessures adverses prévenues, cib
   return true;
 });
 
+// Abundance : remplacement FACULTATIF de la pioche (Forge R:Event$ Draw | Optional$ True + GenericChoice + DigUntil).
+// Oui → choisit terrain ou non-terrain, révèle jusqu'à la carte voulue ; Non → pioche normale.
+t('Abundance : remplacement facultatif de pioche (land / nonland / refus)', () => {
+  const cov = MT.Rules.coverage(db, k('Abundance'));
+  if ([].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov);
+  const setup = () => {
+    const s = H.game(db); const ab = H.add(s, 'A', k('Abundance'), 'battlefield');
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'library'); const isl = H.add(s, 'A', k('Island'), 'library'); H.add(s, 'A', k('Forest'), 'library');
+    return { s, ab, bears, isl };
+  };
+  // 1) Terrain : Island arrive en main, Grizzly Bears (vu) part au-dessous de la bibliothèque.
+  { const { s, ab, bears, isl } = setup();
+    MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[ab].key, targets: [] }, 'Draw a card.', s.cards[ab]);
+    if (!s.choices.length || s.choices[0].op.op !== 'drawRepOpt') return 'question de remplacement absente';
+    MT.Rules.action(s, 'A', { type: 'choose', cid: s.choices[0].cid, value: 'rep' });
+    if (!s.choices.length) return 'choix land/nonland absent';
+    H.pickValue = 'DigLand'; H.resolve(s); H.pickValue = null;
+    const lib = s.players.A.zones.library;
+    if (!s.players.A.zones.hand.includes(isl) || s.players.A.zones.hand.includes(bears)) return 'main = ' + JSON.stringify(s.players.A.zones.hand.map((x) => s.cards[x].key));
+    if (lib[lib.length - 1] !== bears) return 'Grizzly Bears pas au-dessous de la bibliothèque';
+    if (s.choices.length) return 'question restée en attente';
+  }
+  // 2) Non-terrain : Grizzly Bears en main, rien d'autre bougé.
+  { const { s, ab, bears, isl } = setup();
+    MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[ab].key, targets: [] }, 'Draw a card.', s.cards[ab]);
+    MT.Rules.action(s, 'A', { type: 'choose', cid: s.choices[0].cid, value: 'rep' });
+    H.pickValue = 'DigNonland'; H.resolve(s); H.pickValue = null;
+    if (!s.players.A.zones.hand.includes(bears)) return 'Grizzly Bears pas pioché (non-terrain)';
+    if (s.players.A.zones.hand.includes(isl)) return 'Island piochée à tort (non-terrain)';
+    if (s.choices.length) return 'question restée en attente';
+  }
+  // 3) Refus : pioche normale, sans reposer la question.
+  { const { s, ab, bears } = setup();
+    MT.Rules._apply(s, { kind: 'ability', ctrl: 'A', key: s.cards[ab].key, targets: [] }, 'Draw a card.', s.cards[ab]);
+    MT.Rules.action(s, 'A', { type: 'choose', cid: s.choices[0].cid, value: 'no' });
+    if (!s.players.A.zones.hand.includes(bears)) return 'refus : la carte du dessus n\'est pas piochée';
+    if (s.players.A.zones.library.length !== 2 || s.choices.length) return 'refus : bibliothèque ' + s.players.A.zones.library.length + ', choix ' + s.choices.length;
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
