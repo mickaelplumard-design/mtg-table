@@ -18,13 +18,19 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 880 cartes automatisées sur 34 482** (86,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 882 cartes automatisées sur 34 482** (86,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 509 cartes automatisées sur 11 368** soit **92,5 %**, et **98,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 852 cartes bloquées, 7 sans fiche.
+  **10 510 cartes automatisées sur 11 368** soit **92,5 %**, et **98,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 851 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Skullwinder** (2 decks) : « Quand cette créature arrive, renvoyez une carte ciblée depuis votre cimetière dans
+  votre main, puis choisissez un adversaire. Ce joueur renvoie dans sa main une carte de son cimetière. » Le
+  changement de zone du script Forge `ChangeZone | DefinedPlayer$ ChosenPlayer | Chooser$ ChosenPlayer |
+  ChangeType$ Card.ChosenCtrl` est désormais reconnu : c'est le joueur choisi qui choisit une carte de son propre
+  cimetière (le filtre `Card.ChosenCtrl` retient ses cartes). Débloque aussi **Devastating Mastery** (corpus).
+  1 carte aux decks (2 emplacements, pondéré 98,4 %), 2 au corpus, 0 perte.
 - **Shielding Plax / Canopy Cover** (4 decks) : « Enchanted creature can't be the target of spells or abilities your
   opponents control. » La statique Forge `CantTarget | ValidTarget$ Card.EnchantedBy | Activator$ Opponent` est
   désormais reconnue (mode `fg:CantTarget`) et lue au ciblage : la créature enchantée sort des cibles proposées à un
