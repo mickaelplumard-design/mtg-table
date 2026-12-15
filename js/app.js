@@ -5628,6 +5628,9 @@
     if (zoomFor.classList && zoomFor.classList.contains('gc-r') && p.img) {
       const th = zoomFor.querySelector('.gc-art img'); if (th) th.src = p.img;
     }
+    if (zoomFor.classList && zoomFor.classList.contains('dv-th-item') && p.img) {
+      const th = zoomFor.querySelector('.dv-th img'); if (th) th.src = p.img;
+    }
     pushArt(key, p.def ? '' : p.img, p.def ? '' : p.imgBack); // le choix vaut pour tout le site
     if (net) act({ type: 'setArt', key, img: p.def ? null : p.img, imgBack: p.def ? null : p.imgBack });
     toast(`Illustration ${i + 1} / ${all.length}${p.set ? ' · ' + p.set + ' ' + (p.year || '') : ''}`);
@@ -6668,7 +6671,7 @@
         deckEditSave({ cards });
         return;
       }
-      const r = e.target.closest('.dv-r[data-key]');
+      const r = e.target.closest('.dv-r[data-key], .dv-th-item[data-key]');
       if (r) { const back = { type: 'deckView', deck: modal.deck, static: true, edit: modal.edit }; openArts(r.dataset.key, back); return; }
       return;
     }
@@ -6942,7 +6945,8 @@
       const roundThumb = (key, name, n, cls) => {
         const img = key ? cardArt(key) : '';
         const ttl = `${n > 1 ? n + '× ' : ''}${name || '?'}`;
-        return `<span class="dv-th-item" title="${esc(ttl)}">${img
+        const attrs = `${key ? ` data-key="${esc(key)}"` : ''}${img ? ` data-zimg="${esc(img)}" data-img="${esc(img)}"` : ''}`;
+        return `<span class="dv-th-item"${attrs} title="${esc(ttl)}">${img
           ? `<span class="dv-th${cls ? ' ' + cls : ''}"><img src="${esc(img)}" alt="" loading="lazy" draggable="false"></span>`
           : `<span class="dv-th none${cls ? ' ' + cls : ''}">🃏</span>`}${n > 1 ? `<b class="dv-th-n">${n}</b>` : ''}</span>`;
       };
@@ -6978,7 +6982,7 @@
           <div class="dv-pie-row"><div class="dv-pie-c">${total ? `<svg class="dv-pie" viewBox="0 0 100 100" role="img" aria-label="${esc(title)}">${svg}</svg>` : '<span class="muted">—</span>'}</div>
           <div class="dv-pie-l">${leg || '<span class="muted">aucun</span>'}</div></div></div>`;
       };
-      const anaHtml = an ? `<div class="dv-ana">
+      const anaHtml = an && !edit ? `<div class="dv-ana">
         <div class="dv-ana-h"><b class="t">📊 Analyse</b>${br ? `<span class="dv-badge" title="Bracket estimé automatiquement (règles officielles du 14 décembre 2026)">Bracket ${br.bracket} · ${esc(br.label)}</span>` : ''}</div>
         <div class="dv-ana-c">
           <span>Moyenne <b>${mvTxt(an.avgWithoutLands)}</b> sans terrains <span class="muted">(avec : ${mvTxt(an.avgWithLands)})</span></span>
@@ -6993,10 +6997,10 @@
               const h = v ? Math.max(5, Math.round(v / cmax * 64)) : 0;
               return `<button class="dv-bar ${csel === i ? 'on' : ''}" data-dvb="${i}" title="${v} carte(s) à coût ${i === 7 ? '7+' : i}"><span class="dv-bn">${v || '0'}</span><span class="dv-bf" style="height:${h}px"></span><span class="dv-bx">${i === 7 ? '7+' : i}</span></button>`;
             }).join('')}</div>
-            ${selCards ? `<div class="dv-sel"><b>Coût ${csel === 7 ? '7+' : csel}</b>${selCards.length ? ` <span class="muted">· ${selCards.reduce((t, x) => t + (Number(x.n) || 0), 0)} carte(s)</span><div class="dv-sel-cards">${selCards.map((x) => roundThumb(x.key, x.name, x.n)).join('')}</div>` : ' <span class="muted">· aucune carte</span>'}</div>` : '<div class="dv-sel muted">Touche une barre pour voir les cartes de ce coût.</div>'}
           </div>
           ${ms ? `<div class="dv-pies">${manaPie('Production de mana', ms.production, 'Sources (terrains, rituels, artefacts, créatures) pouvant produire chaque couleur')}${manaPie('Manas sur les cartes', ms.pips, 'Nombre total de symboles de mana colorés dans les coûts des cartes (hybrides comptés pour moitié)')}</div>` : ''}
         </div>
+        ${selCards ? `<div class="dv-sel"><b>Coût ${csel === 7 ? '7+' : csel}</b>${selCards.length ? ` <span class="muted">· ${selCards.reduce((t, x) => t + (Number(x.n) || 0), 0)} carte(s)</span><div class="dv-sel-cards">${selCards.map((x) => roundThumb(x.key, x.name, x.n)).join('')}</div>` : ' <span class="muted">· aucune carte</span>'}</div>` : '<div class="dv-sel muted">Touche une barre pour voir les cartes de ce coût.</div>'}
         ${br ? `<div class="dv-brd"><b>Bracket ${br.bracket} — ${esc(br.label)}</b> <span class="muted">estimation indicative · règles du 14 décembre 2026</span>
           <ul>
             <li><div class="dv-brd-li"><span>Game Changers (${br.gcCount}) :</span>${brThumbs(br.gameChangers)}</div></li>

@@ -205,10 +205,11 @@ body.rotate #game #rotateMsg { position: fixed; inset: 0; z-index: 5000; display
 #modal .dv-bar:hover .dv-bf { filter: brightness(1.12); }
 #modal .dv-bar.on .dv-bf { background: linear-gradient(180deg, var(--accent2), #3169b5); }
 .dv-bx { font-size: 11px; color: var(--muted); line-height: 13px; }
-.dv-sel { margin-top: 4px; font-size: 12px; line-height: 1.35; }
+.dv-sel { margin-top: 8px; font-size: 12px; line-height: 1.35; }
 .dv-sel-cards { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
 .dv-th-item { position: relative; display: inline-flex; flex: none; }
-.dv-th { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; border: 1px solid #ffffff40; background: #0b0d12; }
+.dv-th { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; border: 1px solid #ffffff40; background: #0b0d12; cursor: pointer; }
+.dv-th:hover { border-color: var(--accent); }
 .dv-th img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transform: scale(1.32); display: block; pointer-events: none; }
 .dv-th.none { color: var(--muted); font-size: 15px; }
 .dv-th-n { position: absolute; top: -4px; right: -4px; z-index: 2; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: var(--accent); color: #10141a; font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; }
