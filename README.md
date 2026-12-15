@@ -18,13 +18,21 @@ Bugs : le bouton 🐞 (en partie et dans le salon) envoie la description, le jou
 
 Deux mesures, deux questions différentes — et c'est la seconde qui compte.
 
-- **Corpus complet** (`tools/couverture-forge.js`) : **29 888 cartes automatisées sur 34 482** (86,7 %). Ce total
+- **Corpus complet** (`tools/couverture-forge.js`) : **29 891 cartes automatisées sur 34 482** (86,7 %). Ce total
   inclut des cartes que personne ne joue (Un-sets, promos, Attractions) ; il sert à savoir où en est le moteur.
 - **Cartes réellement jouées** (`tools/couverture-decks.js`, liste EDHREC de `/root/edhrec/cartes-uniques.tsv`) :
-  **10 515 cartes automatisées sur 11 368** soit **92,5 %**, et **98,4 %** des 82 260 emplacements carte-deck
-  (les cartes les plus jouées sont les mieux couvertes). Reste 846 cartes bloquées, 7 sans fiche.
+  **10 516 cartes automatisées sur 11 368** soit **92,5 %**, et **98,4 %** des 82 260 emplacements carte-deck
+  (les cartes les plus jouées sont les mieux couvertes). Reste 845 cartes bloquées, 7 sans fiche.
   *(Chiffres corrigés : la réparation de l'index des noms — une face arrière ne rafle plus le nom d'une vraie carte —
   a ramené à la réalité 206 cartes de decks et 333 du corpus qui étaient comptées automatisées à tort.)*
+- **Hot Pursuit** (4 decks) : « When this enchantment enters, suspect target creature an opponent controls. As long
+  as this enchantment remains on the battlefield, that creature is also goaded. At the beginning of combat on your
+  turn, if two or more players have lost the game, gain control of all goaded and/or suspected creatures until end
+  of turn. Untap them. They gain haste until end of turn. » La quantité Forge `PlayerCountHasLost$Amount` est
+  reconnue (`GE2` : au moins deux joueurs ont perdu) et la statique `Goad$ True` portée par un effet `Duration$
+  UntilHostLeavesPlay` provoque la créature mémorisée tant que l'hôte reste sur le champ de bataille (la
+  provocation s'éteint à sa sortie, la suspicion demeure). Débloque aussi **Goblin Researcher** et **Neko-Te** au
+  corpus. 1 carte aux decks (4 emplacements, pondéré 98,4 %), 3 au corpus, 0 perte.
 - **Curious Colossus** (4 decks) : « Quand cette créature arrive, chaque créature qu'un adversaire ciblé contrôle
   perd toutes ses capacités, devient un couard en plus de ses autres types et a une force et une endurance de base
   de 1/1. » Le paramètre Forge `RemoveAllAbilities` manquait dans la liste `AnimateAll` (le nœud entier était
