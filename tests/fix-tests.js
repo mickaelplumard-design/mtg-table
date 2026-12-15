@@ -18823,5 +18823,35 @@ t('Knollspine Dragon : défausse la main et pioche autant que les blessures infl
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// 451. Arch of Orazca / Timestream Navigator : capacité activable seulement avec la bénédiction de la cité (Activation$ Blessing)
+t('Arch of Orazca : {5},{T} : pioche une carte seulement avec la bénédiction de la cité (ascend à 10 permanents)', () => {
+  const s = H.game(db);
+  const id = H.add(s, 'A', k('Arch of Orazca'), 'battlefield');
+  const ab = MT.Rules.info(s.db, s.cards[id]).acts;
+  const idx = ab.findIndex((a) => !a.mana && /draw a card/i.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité {5},{T} non reconnue : ' + JSON.stringify(ab.map((a) => a.effect));
+  const chk0 = MT.Rules.activateCheck(s, 'A', id, idx);
+  if (chk0.ok !== false) return 'activation permise sans la bénédiction de la cité';
+  if (!/bénédiction/i.test(String(chk0.why || ''))) return 'refus sans explication de la bénédiction : ' + chk0.why;
+  for (let i = 0; i < 9; i++) H.add(s, 'A', k('Island'), 'battlefield');
+  H.add(s, 'A', k('Island'), 'library');
+  H.add(s, 'A', k('Island'), 'library');
+  MT.Rules.sba(s);
+  if (!s.players.A.blessing) return 'bénédiction non accordée avec 10 permanents';
+  const lands = s.players.A.zones.battlefield.filter((x) => /Island/.test(s.db[s.cards[x].key].name));
+  for (let i = 0; i < 5; i++) H.act(s, 'A', { type: 'tapMana', id: lands[i] });
+  if (!MT.Rules.activateCheck(s, 'A', id, idx).ok) return 'activation refusée avec la bénédiction et 5 manas';
+  const hand0 = s.players.A.zones.hand.length;
+  H.act(s, 'A', { type: 'activate', id, idx });
+  H.resolve(s);
+  if (s.players.A.zones.hand.length !== hand0 + 1) return 'main = ' + s.players.A.zones.hand.length + ' (une carte piochée attendue)';
+  for (const kk of [k('Arch of Orazca'), k('Timestream Navigator')]) {
+    const cov = MT.Rules.coverage(db, kk);
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return 'couverture ' + kk + ' : ' + JSON.stringify(gaps);
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

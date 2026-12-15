@@ -1353,6 +1353,7 @@
     if (k === 'Threshold') return P.zones.graveyard.length >= 7;
     if (k === 'Hellbent') return P.zones.hand.length === 0;
     if (k === 'MaxSpeed') return (P.speed || 0) >= 4;
+    if (k === 'Blessing') return !!P.blessing;
     if (k === 'Metalcraft') return P.zones.battlefield.filter((id) => s.cards[id] && isType(s.db, s.cards[id], 'Artifact')).length >= 3;
     if (k === 'Delirium') { const ty = new Set(); for (const id of P.zones.graveyard) { const c = s.cards[id]; if (c) for (const x of ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery']) if (isType(s.db, c, x)) ty.add(x); } return ty.size >= 4; }
     if (k === 'PermTypes') { const ty = new Set(); for (const id of P.zones.graveyard) { const c = s.cards[id]; if (c) for (const x of ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Kindred', 'Land', 'Planeswalker']) if (isType(s.db, c, x)) ty.add(x); } return ty.size >= 4; } // « permanent types » : Matzalantli (les éphémères/sorts ne comptent pas)
@@ -1595,8 +1596,9 @@
         : /Activate only if there are four or more card types among cards in your graveyard/i.test(effect) ? 'Delirium' // Délire (Shifting Woodland)
         : /Activate only if you attacked this turn/i.test(effect) ? 'Raid'
         : raidN ? 'RaidN'
-        : /Activate only if a non-Skeleton creature died under your control this turn/i.test(effect) ? 'Deaths' : null;
-      effect = effect.replace(/\s*Activate only if (seven or more cards are in your graveyard|you control three or more artifacts|you have no cards in hand|there are four or more (?:card|permanent) types among cards in your graveyard)\.?/gi, '').trim();
+        : /Activate only if a non-Skeleton creature died under your control this turn/i.test(effect) ? 'Deaths'
+        : /Activate only if you have the city['’]s blessing/i.test(effect) ? 'Blessing' : null;
+      effect = effect.replace(/\s*Activate only if (seven or more cards are in your graveyard|you control three or more artifacts|you have no cards in hand|there are four or more (?:card|permanent) types among cards in your graveyard|you have the city['’]s blessing)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if (you attacked this turn|a non-Skeleton creature died under your control this turn)\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only if you attacked with (?:two|three|four|five|six|\d+) or more creatures this turn\.?/gi, '').trim();
       effect = effect.replace(/\s*Activate only (as a sorcery|once each turn|during your turn|during your (?:next )?upkeep)[^.]*\.?/gi, '').trim();
@@ -6288,7 +6290,7 @@
       // Dig.SkipReorder : n'a de sens que quand le reste part au cimetière ou en exil (pas de réordonnancement
       // possible). Pour une bibliothèque, l'ordre compte : Expressive Iteration garde donc la lecture du texte.
       if (api === 'Dig' && p.SkipReorder && !/^(Graveyard|Exile)$/.test(p.DestinationZone2 || '')) return 'param Dig.SkipReorder';
-      if (p.Activation && !/^(Threshold|Metalcraft|Hellbent|Delirium)$/.test(p.Activation)) return 'activation ' + p.Activation;
+      if (p.Activation && !/^(Threshold|Metalcraft|Hellbent|Delirium|Blessing)$/.test(p.Activation)) return 'activation ' + p.Activation;
       // ReplacementEffects n'est honoré que si la règle est reconnue (sinon on laisse le chemin texte faire le travail)
       if (p.ReplacementEffects && !fgRepl(sc, fgParams(sc.svar[p.ReplacementEffects] || ''), true)) return 'param ' + api + '.ReplacementEffects';
       // DestinationAlternative (Emeria Shepherd) : seul le remplacement conditionné à la carte du DÉCLENCHEUR est
@@ -16781,7 +16783,7 @@
           .some((c) => c && s.turn && c.gyFromBf === s.turn.n && c.gyCtrl === pid && !/Skeleton/i.test(info(s.db, c).type || '')
             && /Creature/i.test(info(s.db, c).type || ''));
         if (!ok) return { ok: false, why: 'Il faut qu’une créature non-Squelette soit morte sous ton contrôle ce tour-ci.' }; }
-      if (ab.actIf && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.', Delirium: 'Délire : il faut au moins quatre types de cartes dans ton cimetière.', PermTypes: 'Il faut au moins quatre types de permanents dans ton cimetière (artefact, bataille, créature, enchantement, terrain, planeswalker).' }[ab.actIf] };
+      if (ab.actIf && !fgCondKw(s, pid, ab.actIf)) return { ok: false, why: { Threshold: 'Seuil : il faut au moins sept cartes dans ton cimetière.', Metalcraft: 'Métallurgie : il faut contrôler au moins trois artefacts.', Hellbent: 'Il faut n’avoir aucune carte en main.', Delirium: 'Délire : il faut au moins quatre types de cartes dans ton cimetière.', PermTypes: 'Il faut au moins quatre types de permanents dans ton cimetière (artefact, bataille, créature, enchantement, terrain, planeswalker).', Blessing: 'Il faut la bénédiction de la cité pour activer cette capacité.' }[ab.actIf] };
       if (ab.loyalty !== undefined && c.loyTurn === t.n) {
         const P0 = s.players[pid] || {};
         const extra = (P0.loyExtra && P0.loyExtra.n === t.n ? P0.loyExtra.k : 0) + (fgStat(s, 'NumLoyaltyAct', { card: c }) ? 1 : 0);
