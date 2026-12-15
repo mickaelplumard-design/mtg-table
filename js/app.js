@@ -1019,7 +1019,7 @@
     }).join('');
     // La salle où je suis (encore au salon) reste visible en tête de liste
     const hereHTML = (/^[A-Z0-9]{4,}$/.test(curCode) && (!V || V.phase !== 'game'))
-      ? `<li class="here"><span class="grow"><span class="muted">📍 Ta salle :</span> <b>${esc(curCode)}</b> · <span class="ok">salle ouverte</span> <span class="muted">· tu es dedans</span></span></li>` : '';
+      ? `<li class="here"><span class="grow"><b>${esc(curCode)}</b> · <span class="ok">Salle ouverte</span> <span class="muted">· Tu es dedans</span></span></li>` : '';
     const rl = $('#roomsList');
     const html = hereHTML + othersHTML + mineHTML || '<li class="muted">Aucune salle ouverte.</li>';
     // On ne redessine que si le contenu change : une annonce reçue entre les deux appuis d'une poubelle

@@ -2499,7 +2499,7 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
 .gc-rule p { margin: 2px 0 0; font-size: 12px; line-height: 1.35; color: var(--muted); }
 .gc-note { margin: 6px 0 0; font-size: 11.5px; line-height: 1.35; color: var(--muted); }
 
-/* Grands écrans : Jouer et Salles ouvertes côte à côte (même hauteur), Statistiques remonte,
+/* Grands écrans : Jouer et Statistiques côte à côte (même hauteur), Salles ouvertes en dessous,
    puis le bloc Game Changers occupe l'espace restant. L'ordre iPhone ne change pas. */
 @media (min-width: 1100px) {
   #room .room-col:first-child {
@@ -2508,10 +2508,10 @@ html.hatch-none .board.active::before, html.hatch-band .board.active::before { c
     overflow-y: auto;
   }
   #room .room-col:first-child > .panel:first-child { grid-column: 1; grid-row: 1; min-width: 0; }
-  #room #roomsBox { grid-column: 2; grid-row: 1; min-width: 0; }
-  #room #roomsList { height: 144px; min-height: 144px; max-height: 144px; }
-  #room #statsBox { grid-column: 1 / -1; grid-row: 2; }
-  #room #statsList { height: 194px; min-height: 194px; max-height: 194px; flex: 0 0 auto; }
+  #room #statsBox { grid-column: 2; grid-row: 1; min-width: 0; }
+  #room #statsBox #statsList { height: 194px !important; min-height: 194px !important; max-height: 194px !important; flex: 0 0 auto; }
+  #room #roomsBox { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+  #room #roomsBox #roomsList { height: 144px !important; min-height: 144px !important; max-height: 144px !important; }
   #room #gcBox { grid-column: 1 / -1; grid-row: 3; min-height: 150px; overflow: hidden; }
 }
 /* Écrans intermédiaires (801–1099 px) : pas de côte à côte, mais le nouveau bloc reste sous les statistiques. */
