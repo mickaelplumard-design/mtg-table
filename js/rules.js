@@ -759,9 +759,15 @@
       && (!p.IsPresent || (p.IsPresent === 'Card.equipping' && p.PresentDefined === 'Self')) && b0 && b0.DB === 'ReplaceEffect' && b0.VarName === 'Affected' && b0.VarValue === p.DamageTarget && Object.keys(b0).every((k) => ['DB', 'VarName', 'VarValue', 'VarType'].includes(k))) return { k: 'dmgRedir', to: p.DamageTarget };
     // « If damage would be dealt to ~, prevent it and remove that many / a +1/+1 counter(s) from it » (Protean Hydra, Unbreathing Horde)
     if (p.Event === 'DamageDone' && p.PreventionEffect === 'True' && only(['ValidTarget', 'PreventionEffect', 'AlwaysReplace']) && /^Card\.Self(\+counters_GE1_[A-Z0-9]+)?$/.test(p.ValidTarget || '') && b0 && b0.DB === 'RemoveCounter' && /^(Self|ReplacedTarget)$/.test(b0.Defined) && FG_CTR[b0.CounterType]
-      && Object.keys(b0).every((k) => ['DB', 'Defined', 'CounterType', 'CounterNum'].includes(k))) {
+      && Object.keys(b0).every((k) => ['DB', 'Defined', 'CounterType', 'CounterNum', 'RememberAmount', 'SubAbility'].includes(k))) {
       const cn = String(sc.svar[b0.CounterNum] || b0.CounterNum || '');
-      if (/^\d+$/.test(cn) || cn === 'ReplaceCount$DamageAmount') return { k: 'dmgCtr', ctr: FG_CTR[b0.CounterType], num: /^\d+$/.test(cn) ? +cn : null };
+      if (/^\d+$/.test(cn) || cn === 'ReplaceCount$DamageAmount') {
+        let rad = false; // « …, puis chaque joueur reçoit autant de marqueurs rad » (Bloatfly Swarm)
+        if (b0.SubAbility) { const b1 = sc.svar[b0.SubAbility] ? fgParams(sc.svar[b0.SubAbility]) : null;
+          if (b1 && b1.DB === 'Radiation' && /^(Player|All|EachPlayer)$/.test(b1.Defined || '') && Object.keys(b1).every((k) => ['DB', 'Defined', 'Num', 'SubAbility', 'StackDescription'].includes(k))
+            && String(sc.svar[b1.Num] || b1.Num || '') === 'Count$RememberedNumber') rad = true; }
+        return { k: 'dmgCtr', ctr: FG_CTR[b0.CounterType], num: /^\d+$/.test(cn) ? +cn : null, rad };
+      }
     }
     if (fgEtbTapOk(sc, p)) return { k: 'etbSelf' }; // « enters tapped [unless …] » : lu à l'arrivée (fgEtbTap)
     { const b = sc.svar[p.ReplaceWith] ? fgParams(sc.svar[p.ReplaceWith]) : null; // « Lands you control enter untapped » (The Wandering Minstrel)
@@ -930,7 +936,7 @@
         else p.Affected = p.AffectedDefined === 'Equipped' ? 'Creature.EquippedBy' : (/^Enchant land\b/mi.test(String(text)) ? 'Land.EnchantedBy' : /^Enchant permanent\b/mi.test(String(text)) ? 'Permanent.EnchantedBy' : 'Creature.EnchantedBy');
       } else p.Affected = p.Affected || 'Creature'; delete p.AffectedDefined; } }
     sc.stat.forEach((p, k) => { if (!p.Description && k && (sc.stat[k - 1].Description || sc.stat[k - 1].__desc)) Object.defineProperty(p, '__desc', { value: sc.stat[k - 1].Description || sc.stat[k - 1].__desc, enumerable: false }); }); // statique sans texte : même ligne que la précédente (Khârn)
-    const oset = new Set(lines2(text).map(strip)); const fz = []; let grantTFn = null; const dSame = (a, b) => strip(a) === strip(b) || strip(a).replace(/\b(?:a|an)\s+(?:additional\s+)?/gi, 'a ') === strip(b).replace(/\b(?:a|an)\s+(?:additional\s+)?/gi, 'a ');
+    const oset = new Set(lines2(text).map(strip)); const fz = []; let grantTFn = null; const dSame = (a, b) => { const sa = strip(a).replace(/\bcounters it\b/g, 'counters from it'), sb = strip(b).replace(/\bcounters it\b/g, 'counters from it'); return sa === sb || sa.replace(/\b(?:a|an)\s+(?:additional\s+)?/gi, 'a ') === sb.replace(/\b(?:a|an)\s+(?:additional\s+)?/gi, 'a '); };
     for (const l of lines2(text).flatMap((x) => (/^As (?:CARDNAME|this [a-z]+) enters(?: the battlefield)?, choose [A-Z]\w* or [A-Z]\w*\.\n•/.test(x) ? x.split('\n') : [x]))) { // Sièges : une ligne par mode
       if (!l.trim() || /^(When|Whenever|At)\b/i.test(l) || /^[^:"]{1,90}:/.test(l)) continue;
       const orc = parseStatics(l).length || Object.keys(parseKw(l)).length || parseRuleMods(l).length;
@@ -5220,7 +5226,10 @@
     if (tgt.id && !noPrev) { const tc = s.cards[tgt.id]; const rc = fgRepls(s, 'dmgCtr').find(([o, p]) => o.id === tc.id && fgValid(s, o, p.ValidTarget, { card: tc }));
       if (rc) { const k = rc[2].ctr; const m = Math.min(rc[2].num != null ? rc[2].num : n, (tc.counters || {})[k] || 0);
         if (m && !ctrLocked(s, tc, k)) { tc.counters[k] -= m; if (!tc.counters[k]) delete tc.counters[k]; fire(s, 'F:CounterRemoved', { card: tc, ctr: k, dmg: m }); }
-        L(s, srcCtrl, `Les blessures sont prévenues : ${m} marqueur(s) ${CTRL(k)} retiré(s) de §0.`, [tc.key]); return prev(); } }
+        L(s, srcCtrl, `Les blessures sont prévenues : ${m} marqueur(s) ${CTRL(k)} retiré(s) de §0.`, [tc.key]);
+        if (rc[2].rad && m) { for (const q of living(s)) s.players[q].rad = (s.players[q].rad || 0) + m;
+          L(s, srcCtrl, `☢ Chaque joueur reçoit ${m} marqueur(s) rad.`, [tc.key], 'life'); }
+        return prev(); } }
     if (!noPrev && tgt.pid && src && s.players[tgt.pid]) { const P = s.players[tgt.pid]; const j = (P.srcShields || []).findIndex((x) => x.srcId === src.id && s.turn && x.n === s.turn.n);
       if (j >= 0) { const sh = P.srcShields.splice(j, 1)[0]; L(s, srcCtrl, `🛡 Les blessures infligées par §0 à ${pn(s, tgt.pid)} sont prévenues.`, [src.key]);
         const fr = s.cards[sh.from]; if (sh.reflect && fr && s.players[src.ctrl]) dealDamage(s, fr, tgt.pid, { pid: src.ctrl }, n); return prev(); } }

@@ -18756,5 +18756,28 @@ t('The Enigma Jewel : Craft, transformation en Locus, capacités recopiées limi
   return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
 });
 
+// 449. Bloatfly Swarm : prévention des blessures en retirant autant de +1/+1, puis chaque joueur reçoit autant de marqueurs rad
+t('Bloatfly Swarm : retire les +1/+1 pour prévenir les blessures et donne autant de marqueurs rad à chaque joueur', () => {
+  const s = H.game(db);
+  for (let i = 0; i < 4; i++) H.act(s, 'A', { type: 'tapMana', id: H.add(s, 'A', k('Swamp'), 'battlefield') });
+  const id = H.add(s, 'A', k('Bloatfly Swarm'), 'hand');
+  H.act(s, 'A', { type: 'cast', id }); H.resolve(s);
+  const c = s.cards[id];
+  if (c.counters['+1/+1'] !== 5) return 'marqueurs à l’arrivée = ' + JSON.stringify(c.counters) + ' (5 attendus)';
+  const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  MT.Rules.dealDamage(s, s.cards[bolt], 'B', c, 3, false);
+  if ((c.counters['+1/+1'] || 0) !== 2) return 'après 3 blessures : marqueurs = ' + JSON.stringify(c.counters) + ' (2 attendus)';
+  if ((c.damage || 0) !== 0) return 'les 3 blessures n’ont pas été prévenues (damage=' + c.damage + ')';
+  if ((s.players.A.rad || 0) !== 3 || (s.players.B.rad || 0) !== 3) return 'marqueurs rad = ' + s.players.A.rad + ' / ' + s.players.B.rad + ' (3 / 3 attendus)';
+  MT.Rules.dealDamage(s, s.cards[bolt], 'B', c, 2, false);
+  if (c.counters['+1/+1']) return 'marqueurs restants = ' + JSON.stringify(c.counters);
+  if ((s.players.A.rad || 0) !== 5 || (s.players.B.rad || 0) !== 5) return 'marqueurs rad = ' + s.players.A.rad + ' / ' + s.players.B.rad + ' (5 / 5 attendus)';
+  MT.Rules.dealDamage(s, s.cards[bolt], 'B', c, 1, false);
+  if ((c.damage || 0) !== 1) return 'sans marqueur, 1 blessure doit passer (damage=' + c.damage + ')';
+  const cov = MT.Rules.coverage(db, k('Bloatfly Swarm'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  return gaps.length ? 'couverture : ' + JSON.stringify(gaps) : true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
