@@ -1111,7 +1111,7 @@ html.touch #sideToggle { width: auto; height: auto; font-size: 17px; opacity: .9
 #importPanel textarea { resize: vertical; font-family: inherit; }
 #importPanel .status { margin: 0; }
 /* Bilan d'automatisation de l'import : un encadré lisible, qui défile, qui ne déborde plus du panneau */
-#importPanel .gapbox { flex: 0 0 auto; max-height: 34vh; overflow-y: auto; margin: 0; padding: 7px 9px; border-radius: 6px;
+#importPanel .gapbox { flex: 0 1 auto; min-height: 0; max-height: 34vh; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 7px 9px; border-radius: 6px;
   border: 1px solid color-mix(in srgb, currentColor 28%, transparent); background: #0005;
   font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
 #importPanel .gapbox.warn { color: var(--accent); }

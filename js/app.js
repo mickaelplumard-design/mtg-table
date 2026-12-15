@@ -596,6 +596,8 @@
     show('room');
     const rm = $('#roomMe'); if (rm) rm.textContent = pubN(LS.get('mt.name', ''));
     if ($('#codeInput') && $('#codeInput').value.trim()) homeTab('join');
+    // À la connexion, la bibliothèque s'ouvre sur « Decks de <moi> » (pas « Tous les decks »).
+    try { LS.set('mt.deckWho', 'mine'); const ws = $('#deckWhoSel'); if (ws) ws.value = 'mine'; } catch (e) { /* pas encore de bibliothèque */ }
     try { renderRoom(); } catch (e) { /* pas encore de partie */ }
     try { renderDeckList(); } catch (e) { /* pas encore de bibliothèque */ }
     syncNoRoom();
