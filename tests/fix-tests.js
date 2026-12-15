@@ -20625,5 +20625,49 @@ t("Plague Reaver : défausse 2 + sacrifice au coût, retour sous le contrôle de
   return true;
 });
 
+// 502. Champions of Minas Tirith : au début du combat de chaque adversaire, s'il est monarque, l'adversaire paie {X}
+// (X = cartes dans sa main) ou ses créatures ne peuvent pas attaquer le monarque ce combat.
+t("Champions of Minas Tirith : l'adversaire paie X (cartes en main) ou ne peut plus attaquer le monarque", () => {
+  const key = k('Champions of Minas Tirith');
+  const cov = MT.Rules.coverage(db, key);
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'encore bloquée : ' + JSON.stringify(gaps);
+  const monter = (mana, mon) => {
+    const s = H.game(db); s.phase = 'game';
+    H.add(s, 'A', key, 'battlefield');
+    s.monarch = mon;
+    const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield'); s.cards[bear].sick = false;
+    H.add(s, 'B', k('Forest'), 'hand'); H.add(s, 'B', k('Forest'), 'hand'); // main de B = 2 → X = 2
+    if (mana) for (let i = 0; i < 2; i++) H.add(s, 'B', k('Forest'), 'battlefield');
+    s.turn = { pid: 'B', n: 3, step: 'bcombat' }; s.prio = { pid: 'B', passed: [] };
+    MT.Rules._fg.fire(s, 'F:Phase', { step: 'bcombat', pid: 'B' });
+    return { s, bear };
+  };
+  const c = monter(false, 'B');
+  if (c.s.stack.some((x) => x.kind === 'ability')) return 'déclencheur posé alors que A n’est pas monarque';
+  const a = monter(false, 'A');
+  if (!a.s.stack.some((x) => x.kind === 'ability')) return 'déclencheur absent de la pile';
+  H.resolve(a.s);
+  if (a.s.players.B.zones.hand.length !== 2) return 'B a payé sans mana : main = ' + a.s.players.B.zones.hand.length;
+  if (!(a.s.fgEff || []).some((e) => e.k === 'noAtk' && e.pid === 'B')) return 'restriction d’attaque non posée';
+  a.s.turn.step = 'attackers'; a.s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, pending: [], declared: false };
+  MT.Rules.action(a.s, 'B', { type: 'attack', id: a.bear, def: 'A' });
+  if (a.s.combat.attackers[a.bear]) return 'B peut attaquer le monarque sans payer';
+  const b = monter(true, 'A');
+  if (!b.s.stack.some((x) => x.kind === 'ability')) return 'déclencheur absent (avec mana)';
+  for (let i = 0; i < 10 && !(b.s.choices || []).some((x) => x.kind === 'ask' && x.op && x.op.op === 'fgUnless'); i++) MT.Rules.action(b.s, b.s.prio ? b.s.prio.pid : 'B', { type: 'pass' });
+  const ask = (b.s.choices || []).find((x) => x.kind === 'ask' && x.op && x.op.op === 'fgUnless');
+  if (!ask) return 'aucune question de paiement posée à B';
+  MT.Rules.action(b.s, 'B', { type: 'choose', cid: ask.cid, answer: true });
+  H.resolve(b.s);
+  const lands = b.s.players.B.zones.battlefield.map((id) => b.s.cards[id]).filter((x) => x.key === k('Forest'));
+  if (lands.some((x) => !x.tapped)) return 'B n’a pas payé {2} (terrains non engagés)';
+  if ((b.s.fgEff || []).some((e) => e.k === 'noAtk')) return 'restriction posée alors que B a payé';
+  b.s.turn.step = 'attackers'; b.s.combat = { attackers: {}, blockers: {}, blocked: {}, pw: {}, pending: [], declared: false };
+  MT.Rules.action(b.s, 'B', { type: 'attack', id: b.bear, def: 'A' });
+  if (!b.s.combat.attackers[b.bear]) return 'B a payé mais ne peut pas attaquer — ' + ((b.s.lastWarn || {}).msg || '?');
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

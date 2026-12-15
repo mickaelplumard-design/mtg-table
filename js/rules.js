@@ -6475,6 +6475,10 @@
       // ses créatures ne peuvent plus attaquer le joueur mémorisé (RememberObjects$ You) ni ses permanents.
       else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature.YouCtrl' && /^Player\.IsRemembered,Permanent\.RememberedPlayerCtrl$/.test(String(st.Target || ''))
         && only(st, ['Mode', 'ValidCard', 'Target', 'Description']) && p.RememberObjects === 'You' && p.EffectOwner === 'RememberedOwner.Opponent' && FG_EDUR[dur] !== null) out.push({ k: 'noAtkDr', st });
+      // « Creatures can't attack you this combat » (Champions of Minas Tirith) : statique CantAttack portée par
+      // l'effet, sans carte mémorisée — le joueur protégé est le contrôleur de l'effet (Target$ You).
+      else if (st.Mode === 'CantAttack' && st.ValidCard === 'Creature' && st.Target && fgKnown(st.Target) && !p.RememberObjects && eot
+        && only(st, ['Mode', 'ValidCard', 'Target', 'Description'])) out.push({ k: 'noAtkTmp', st });
       else if (st.Mode === 'Continuous' && /^(You|Player|Opponent)$/.test(st.Affected || '') && st.SetMaxHandSize === 'Unlimited' && FG_EDUR[dur] === null && only(st, ['Mode', 'Affected', 'SetMaxHandSize', 'Description'])) out.push({ k: 'nomax', st });
       // « If a player is dealt damage this way, they can't gain life for the rest of the game » (Screaming Nemesis)
       else if (st.Mode === 'CantGainLife' && /^Player\.IsRemembered$/.test(String(p.RememberObjects || '')) && st.ValidPlayer === 'Player.IsRemembered'
@@ -8766,6 +8770,12 @@
               L(s, ctrl, /^Creature\.RememberedPlayerCtrl$/.test(String(st.ValidCard))
                 ? `${pn(s, o.pid)} : ses créatures ne peuvent pas attaquer ${pn(s, ctrl)} ni ses planeswalkers ${DUR[until] || 'ce tour-ci'} (§0).`
                 : `${pn(s, o.pid)} ne paie pas : ses créatures ne peuvent pas attaquer ce que protège §0 ce tour-ci.`, [me.key]);
+            }
+            if (k === 'noAtkTmp') for (const q of living(s).filter((x) => x !== ctrl)) {
+              // « Creatures can't attack you this combat » (Champions of Minas Tirith) : restriction sans carte
+              // mémorisée, portée sur chaque adversaire — ses créatures ne peuvent plus viser le contrôleur de l'effet.
+              s.fgEff = (s.fgEff || []).concat({ k: 'noAtk', pid: q, tgt: st.Target, ctrl, srcId: me.id, until, exp: ctrl, n: n0 });
+              L(s, ctrl, `Les créatures de ${pn(s, q)} ne peuvent pas attaquer ${pn(s, ctrl)} ${until ? (DUR[until] || 'ce tour-ci') : 'ce tour-ci'} (§0).`, [me.key]);
             }
             if (k === 'noAtkSelf') for (const o of defd(p.RememberObjects).filter((x) => x.pid)) {
               // « CARDNAME ne peut pas attaquer ces joueurs ni les planeswalkers qu'ils contrôlent ce combat »
