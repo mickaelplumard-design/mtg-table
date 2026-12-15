@@ -19277,5 +19277,45 @@ t('Embodiment of Insight : terrain ciblé → 3/3 Élémental célérité jusqu\
   return true;
 });
 
+// 465. Hope of Ghirapur : un joueur blessé au combat par lui ne lance plus de sorts non-créature jusqu'au prochain tour de son contrôleur
+t("Hope of Ghirapur : le joueur blessé au combat par lui ne peut plus lancer de sorts non-créature jusqu’au prochain tour", () => {
+  const cov = MT.Rules.coverage(db, k('Hope of Ghirapur'));
+  const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+  if (gaps.length) return 'carte encore bloquée : ' + JSON.stringify(gaps);
+  const s = H.game(db); s.phase = 'game';
+  s.turn = { pid: 'A', n: 1, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+  const hope = H.add(s, 'A', k('Hope of Ghirapur'), 'battlefield');
+  H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  H.add(s, 'A', k('Grizzly Bears'), 'hand');
+  // B peut payer : un sort de créature (Grizzly Bears) et un sort non-créature (Lightning Bolt)
+  for (let i = 0; i < 2; i++) H.add(s, 'B', k('Forest'), 'battlefield');
+  H.add(s, 'B', k('Mountain'), 'battlefield');
+  const creB = H.add(s, 'B', k('Grizzly Bears'), 'hand');
+  const boltB = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+  // avant les blessures de combat, B n'est pas une cible légale
+  const acts = MT.Rules.info(s.db, s.cards[hope]).acts;
+  const idx = acts.findIndex((a) => /cast noncreature spells/i.test(String(a.effect || '')));
+  if (idx < 0) return 'capacité non reconnue : ' + JSON.stringify(acts.map((a) => a.effect));
+  // blessé au combat par Hope of Ghirapur ce tour-ci
+  MT.Rules.dealDamage(s, s.cards[hope], 'A', { pid: 'B' }, 1, true);
+  H.act(s, 'A', { type: 'activate', id: hope, idx });
+  const it = (s.stack || []).find((x) => x.kind === 'ability' && x.needT);
+  if (!it) return 'capacité absente de la pile : ' + JSON.stringify((s.stack || []).map((x) => x.kind));
+  const cands = (MT.Rules.tgtCands(s, 'A', it.sid) || []).map((c) => c && c.pid).filter(Boolean);
+  if (!cands.includes('B')) return 'B devrait être une cible légale (proposés : ' + cands.join(',') + ')';
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+  H.resolve(s);
+  // B ne peut plus lancer son sort non-créature, mais peut toujours lancer sa créature
+  const chkBolt = MT.Rules.castCheck(s, 'B', boltB, { force: true });
+  if (chkBolt.ok !== false || !/empêche de lancer/.test(String(chkBolt.why || ''))) return 'sort non-créature non bloqué : ' + chkBolt.ok + ' ' + chkBolt.why;
+  const chkCre = MT.Rules.castCheck(s, 'B', creB, { force: true });
+  if (!chkCre.ok) return 'le sort de créature doit rester lançable : ' + chkCre.why;
+  // la restriction tombe au prochain tour de A
+  H.nextTurn(s); H.nextTurn(s);
+  const chkBolt2 = MT.Rules.castCheck(s, 'B', boltB, { force: true });
+  if (!chkBolt2.ok) return 'la restriction devrait être tombée : ' + chkBolt2.why;
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

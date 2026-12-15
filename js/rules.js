@@ -373,7 +373,7 @@
     return String(fgReal(spec)).split(',').every((alt) => { // fgReal : « A;B » = A ou B
       const [ty, ...rest] = fgReal(alt).trim().split('.');
       if (ty === 'OppNonTriggeredTarget') return !rest.length; // Parapet Thrasher
-      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|withMostLife|NonActive|LostLifeThisTurn|!?EnchantedBy)$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate)
+      if (/^(You|Opponent|Player)$/.test(ty)) return rest.join('.').split('+').filter(Boolean).every((x) => /^(You|Opponent|Chosen|descended|attackedYouTheirLastTurn|IsRemembered|withMostLife|NonActive|LostLifeThisTurn|!?EnchantedBy|wasDealtCombatDamageThisTurnBySource)$/.test(x)); // « You.descended » (700.12) ; « Player.attackedYouTheirLastTurn » (Weathered Sentinels) ; « Player.IsRemembered » (Lightning, Army of One) ; « Player.withMostLife » (The Black Gate)
       return FG_TYPE.test(ty) && rest.join('.').split('+').filter(Boolean).every(fgPropOk);
     });
   }
@@ -417,6 +417,9 @@
         if (props.includes('attackedYouTheirLastTurn')) return !!src && !!(s.players[o.pid] && s.players[o.pid].atkYou && s.players[o.pid].atkYou[src.ctrl]);
         // « Player.IsRemembered » (Lightning, Army of One) : le joueur retenu par l'effet en cours
         if (props.includes('IsRemembered')) return !!src && (src.fgMemP || []).includes(o.pid);
+        // « Player.wasDealtCombatDamageThisTurnBySource » (Hope of Ghirapur) : ce joueur a subi des
+        // blessures de combat infligées par la source ce tour-ci (p.cmbT, posé par dealDamage)
+        if (props.includes('wasDealtCombatDamageThisTurnBySource')) { const P = s.players[o.pid]; return !!(src && src.id && P && s.turn && P.cmbT && P.cmbT.n === s.turn.n && P.cmbT.by && P.cmbT.by[src.id]); }
         // « Player.withMostLife » (The Black Gate) : le joueur au plus haut total de vie (à égalité compris)
         if (props.includes('withMostLife')) { const ls = living(s).map((q) => (s.players[q] ? s.players[q].life : -Infinity)); return !!s.players[o.pid] && s.players[o.pid].life >= Math.max(...ls); }
         if (props.includes('NonActive')) { if ((ty === 'You' && !you) || (ty === 'Opponent' && you)) return false; return !!(s.turn && o.pid !== s.turn.pid); }
@@ -2596,6 +2599,7 @@
     // « You can't cast CARDNAME unless … » (Rakdos, Lord of Riots) s'applique depuis la main.
     const srcs = bfCards(s);
     if (c && c.key && zoneOf(s, c.id) !== 'battlefield') srcs.push(Object.assign({}, c, { ctrl: (c.ctrl || pid) }));
+    for (const e of s.fgEff || []) if (e.k === 'noCast' && e.pid === pid && fgValid(s, { id: e.srcId, ctrl: e.ctrl }, e.fg, { card: c })) return `Un effet empêche de lancer ce sort.`; // Hope of Ghirapur
     for (const o of srcs) for (const st of info(s.db, o).statics) {
       if (st.scope !== 'fgnc') continue; const p = st.fg; const cs = p.Caster || 'Player';
       if ((cs === 'You' && pid !== o.ctrl) || (/Opponent/.test(cs) && pid === o.ctrl)) continue;
@@ -6299,6 +6303,9 @@
       // « your life total can't change » (Flare of Fortitude) : statique accordée par l'effet de sort
       else if (st.Mode === 'CantChangeLife' && /^(You|Player)$/.test(st.ValidPlayer || 'You')
         && only(st, ['Mode', 'ValidPlayer', 'Description'])) out.push({ k: 'lifeLock', st });
+      // « target player … can't cast noncreature spells » (Hope of Ghirapur) : le joueur mémorisé ne peut plus lancer ce type de sorts
+      else if (st.Mode === 'CantBeCast' && /^Player\.IsRemembered$/.test(String(st.Caster || '')) && p.RememberObjects
+        && only(st, ['Mode', 'ValidCard', 'Caster', 'Description'])) out.push({ k: 'noCast', st });
       // « For each planeswalker you control, you may activate one of its loyalty abilities once this turn » (The Chain Veil)
       else if (st.Mode === 'NumLoyaltyAct' && /^(?:1|True)$/.test(st.Additional || '') && only(st, ['Mode', 'ValidCard', 'Additional', 'Description'])) out.push({ k: 'loyX', st });
       else return 'statique ' + st.Mode;
@@ -8487,6 +8494,10 @@
               L(s, ctrl, `${pn(s, ctrl)} obtient ${until ? 'un effet' : 'un emblème'} : « ${String(st.Description || '').replace(/CARDNAME|NICKNAME/g, '~')} » (§0).`, [me.key]);
             }
             if (k === 'flash') { s.fgEff = (s.fgEff || []).concat({ k: 'flash', pid: ctrl, fg: st.ValidCard || 'Card', srcId: me.id, until, n: n0 }); L(s, ctrl, `${pn(s, ctrl)} peut lancer des sorts comme s'ils avaient le flash ${DUR[until] || ''} (§0).`, [me.key]); }
+            if (k === 'noCast') for (const o of defd(p.RememberObjects).filter((x) => x.pid)) { // « can't cast noncreature spells until your next turn » (Hope of Ghirapur)
+              s.fgEff = (s.fgEff || []).concat({ k: 'noCast', pid: o.pid, fg: st.ValidCard || 'Card', ctrl, srcId: me.id, until, exp: ctrl, n: n0 });
+              L(s, ctrl, `${pn(s, o.pid)} ne peut pas lancer de sorts ${/nonCreature/i.test(String(st.ValidCard)) ? 'non-créature ' : ''}${DUR[until] || 'ce tour-ci'} (§0).`, [me.key], 'sys');
+            }
             if (k === 'tyRem') { // « for as long as that land has a counter on it, it loses all land types and abilities and has "…" » (Ultima)
               const id = 'c' + s.nextId++;
               const abs = String(st.AddAbility || '').split(' & ').map((x) => x.trim()).filter(Boolean).map((n) => fgParams(sc.svar[n]));
