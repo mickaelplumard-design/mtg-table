@@ -21292,5 +21292,35 @@ t('Aunt May : 1 PV par autre créature, +1/+1 seulement pour une araignée', () 
   return s.players.A.life === life0 + 2 && !((s.cards[opp].counters || {})['+1/+1']) ? true : 'une créature adverse ne doit rien déclencher';
 });
 
+t('Behemoth of Vault 0 : paie l’énergie égale à la valeur de mana pour détruire la cible non-terrain', () => {
+  const s = H.game(db);
+  const beh = H.add(s, 'A', k('Behemoth of Vault 0'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  const land = H.add(s, 'B', k('Swamp'), 'battlefield');
+  s.players.A.pc = { energy: 2 };
+  MT.Rules.dealDamage(s, s.cards[beh], 'A', s.cards[beh], 10, false); MT.Rules.sba(s);
+  const it = s.stack[s.stack.length - 1];
+  if (!it || !it.needT) return 'le déclencheur doit demander une cible non-terrain';
+  const cands = MT.Rules.tgtCands(s, 'A', it.sid);
+  if (cands.length !== 1 || cands[0].id !== bear) return 'seule la créature non-terrain doit être ciblable : ' + JSON.stringify(cands.map((x) => x.id));
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  H.resolve(s);
+  return H.zone(s, bear) === 'graveyard' && H.zone(s, land) === 'battlefield' && ((s.players.A.pc || {}).energy || 0) === 0
+    ? true : 'cible détruite, terrain intact, 2 énergie payée (cible : ' + H.zone(s, bear) + ', énergie : ' + ((s.players.A.pc || {}).energy || 0) + ')';
+});
+
+t('Behemoth of Vault 0 : refus de payer l’énergie → la cible survit', () => {
+  const s = H.game(db);
+  const beh = H.add(s, 'A', k('Behemoth of Vault 0'), 'battlefield');
+  const bear = H.add(s, 'B', k('Grizzly Bears'), 'battlefield');
+  s.players.A.pc = { energy: 2 };
+  MT.Rules.dealDamage(s, s.cards[beh], 'A', s.cards[beh], 10, false); MT.Rules.sba(s);
+  const it = s.stack[s.stack.length - 1];
+  H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+  const oldYes = H.yes; H.yes = false; H.resolve(s); H.yes = oldYes;
+  return H.zone(s, bear) === 'battlefield' && ((s.players.A.pc || {}).energy || 0) === 2
+    ? true : 'refus : créature intacte et énergie conservée';
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

@@ -6734,7 +6734,8 @@
         const unlOk = ucM
           ? (!!/^True$/i.test(p.UnlessSwitched || '') && fgAmountOk(sc, ucM[1]))
           : p.UnlessSwitched
-            ? (/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1))))) // « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
+            ? ((/^When(NotPaid|Paid)$/.test(p.UnlessResolveSubs || '') && (fgMana(uc) !== null || /^\d+$/.test(uc) || /^Sac<\d+\/[^>]+>$/.test(uc) || (/^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1)))))
+              || (api === 'ImmediateTrigger' && !p.UnlessResolveSubs && /^PayEnergy<[^>]+>$/.test(uc) && fgAmountOk(sc, uc.slice(10, -1)))) // « When you do » : payer l'énergie ouvre l'effet (Behemoth of Vault 0) ; « payez du mana ; si vous payez… » (un coût de sacrifice/défausse garde le sens inverse) ; « si un joueur sacrifie » (Clackbridge Troll)
             : (!p.UnlessResolveSubs && unlPayOk);
         if (!unlOk || (p.UnlessPayer && !/^(You|TargetedController|Targeted|TargetedPlayer|TriggeredActivator|TriggeredPlayer|TriggeredCardController|TriggeredCardLKIController|TriggeredAttackerController|TriggeredSourceSAController|Opponent|Player|Player\.Opponent|Remembered|RememberedPlayer)$/.test(p.UnlessPayer))) return 'à moins de ' + p.UnlessCost;
       }
@@ -6946,7 +6947,7 @@
     const fe = fgEntry(s, it);
     // Déclencheur statique Forge (Static$ True, « Whenever a land's ability causes you to add … » Caged Sun) :
     // la ligne a été remplacée par le script, le texte anglais n'a pas de motif et ne doit pas faire écran.
-    if (fe && it.fgForce) return forgeRun(s, it, fe.sc, fe.ref, { me: fe.card, src: src || fe.card, lki: (it.targets || []).map((x) => { const c = x.id && s.cards[x.id]; return (x.pid || x.sid || !c) ? x : { id: c.id, ctrl: c.ctrl, owner: c.owner, pow: pt(s, c).p, tou: pt(s, c).t, mv: (s.db[c.key] || {}).cmc || 0 }; }), ti: 0, opt: fe.opt });
+    if (fe && it.fgForce) { if (it.fgMemTrig && it.fgMemTrig.length) fe.card.fgMem = (fe.card.fgMem || []).concat(it.fgMemTrig); return forgeRun(s, it, fe.sc, fe.ref, { me: fe.card, src: src || fe.card, lki: (it.targets || []).map((x) => { const c = x.id && s.cards[x.id]; return (x.pid || x.sid || !c) ? x : { id: c.id, ctrl: c.ctrl, owner: c.owner, pow: pt(s, c).p, tou: pt(s, c).t, mv: (s.db[c.key] || {}).cmc || 0 }; }), ti: 0, opt: fe.opt }); }
     if (fe) {
       const dry = { ctrl: it.ctrl, targets: [], key: it.key, x: it.x || 0, dry: true, dryOut: [] };
       try { applyEffects(s, dry, text, src); } catch (e) { dry.dryOut.push('?'); }
