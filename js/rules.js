@@ -345,7 +345,7 @@
     }
     return out;
   }
-  function fgParams(line) { const p = {}; for (const part of line.split('|')) { const m = part.match(/^\s*((?:DestinationZone|LibraryPosition)2|Counter(?:Type|Num)[23]|[A-Za-z]+)\$\s?(.*?)\s*$/); if (m) p[m[1]] = m[2]; } return p; }
+  function fgParams(line) { const p = {}; for (const part of line.split('|')) { const m = part.match(/^\s*((?:DestinationZone|LibraryPosition)2|Counter(?:Type|Num)[23]|[A-Za-z]+)\$\s?(.*?)\s*$/); if (m) p[m[1]] = m[2]; } if (p.ThisDefinedAndTgts && !p.Defined) p.Defined = p.ThisDefinedAndTgts; return p; }
   // Un filtre « Creature.Other+YouCtrl,Artifact.YouCtrl » / « You » / « Player.Opponent » est-il compris ?
   // « +inRealZoneBattlefield » (carte réelle, pas un jeton-copie) : sans effet ici, on l'ignore
   const fgReal = (x) => String(x).replace(/\+inRealZoneBattlefield/g, '').replace(/;/g, ','); // « A;B » = A ou B
@@ -5460,7 +5460,7 @@
   // ---------- Effets Forge (« DB$ Draw | NumCards$ 2 | SubAbility$ … ») ----------
   // Utilisés seulement quand la lecture du texte Oracle laisserait une partie « à faire à la main » et que toute la chaîne
   // d'effets du script est comprise (API, paramètres, filtres, quantités) ; sinon on garde la lecture du texte.
-  const FG_BASE = ['ModeCost', 'ActivationZone', 'UnlessCost', 'UnlessPayer', 'UnlessSwitched', 'UnlessResolveSubs', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
+  const FG_BASE = ['ModeCost', 'ActivationZone', 'ThisDefinedAndTgts', 'UnlessCost', 'UnlessPayer', 'UnlessSwitched', 'UnlessResolveSubs', 'Defined', 'ValidTgts', 'TgtPrompt', 'SubAbility', 'SpellDescription', 'StackDescription', 'AILogic', 'AITgts', 'IsCurse', 'TargetMin',
     'TargetMax', 'TargetsForEachPlayer', 'Optional', 'Cost', 'PrecostDesc', 'CostDesc', 'SorcerySpeed', 'ActivationLimit', 'Planeswalker', 'Ultimate', 'TargetUnique', 'TgtPromptMessage',
     'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDescription', 'CheckSVar', 'SVarCompare', 'IsPresent',
     'PresentCompare', 'PresentZone', 'SelectPrompt', 'StackDescription', 'TgtZone', 'AnyPlayer', 'ActivationPhases', 'GameActivationLimit', 'OptionalDecider', 'ConditionDefined', 'ValidTgtDesc', 'ValidTgtsDesc', 'AILifeThreshold', 'CheckDefinedPlayer', 'AINoRecursiveCheck', 'NoPutDesc', 'DefinedDesc', 'AIPreference', 'Activation'];
@@ -6260,7 +6260,7 @@
       if (api === 'ChangeZone' && p.AtEOT != null && !/^(Hand|Sacrifice)$/i.test(p.AtEOT)) return 'mode ChangeZone.AtEOT';
       // Animate.LeaveBattlefield : seul « Exile » est exécuté (« if it would leave the battlefield, exile it instead »)
       if (api === 'Animate' && p.LeaveBattlefield != null && p.LeaveBattlefield !== 'Exile') return 'mode Animate.LeaveBattlefield';
-      if (p.DefinedPlayer && !(api === 'ChangeZone' && /^(Opponent|Player[.]Opponent)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts)) return 'param DefinedPlayer';
+      if (p.DefinedPlayer && !(api === 'ChangeZone' && /^(Opponent|Player[.]Opponent)$/.test(String(p.DefinedPlayer)) && p.Origin === 'Hand' && p.Destination === 'Exile' && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZoneAll' && /^(TriggeredPlayer|Player|You|Opponent)$/.test(p.DefinedPlayer)) && !(p.DefinedPlayer === 'TriggeredPlayer' && api === 'ChangeZone' && p.Origin === 'Hand' && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && p.Origin === 'Library' && !p.Defined && !p.ValidTgts && /^(Player|Opponent|You|TargetedController)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && p.DefinedPlayer === 'TriggeredDefendingPlayer' && p.Origin === 'Hand' && p.Destination === 'Battlefield' && p.GainControl === 'True') && !(api === 'ChangeZone' && p.AtRandom === 'True' && /^(You|Opponent|Player)$/.test(p.DefinedPlayer)) && !(api === 'ChangeZone' && /^(Opponent|Player\.Opponent)$/.test(p.DefinedPlayer) && p.Destination === 'Exile' && /(^|,)Hand(,|$)/.test(p.Origin || '') && /(^|,)Battlefield(,|$)/.test(p.Origin || '') && p.ChangeType && !p.Defined && !p.ValidTgts) && !(api === 'ChangeZone' && /^You$/.test(String(p.DefinedPlayer)) && p.Origin === 'Graveyard' && p.Destination === 'Hand' && /^Triggered(Card|CardLKICopy|NewCardLKICopy)$/.test(String(p.Defined || '')))) return 'param DefinedPlayer';
       if (p.SubAbility && !sc.svar[p.SubAbility]) return 'r4';
       if (p.Defined && !(p.Defined === 'Parent' && api === 'ChangeZone' && p.Origin === 'Stack' && p.Destination === 'Library') && !String(p.Defined).split(' & ').every((x) => fgDefOk(x) || /^Valid Planeswalker\.TriggeredDefender$/.test(x.trim()) || (x.trim() === 'TriggeredCards' && api === 'CopyPermanent') || (/^Valid(Graveyard|Hand|Exile|Library)? /.test(x.trim()) && fgKnown(x.trim().replace(/^\w+ /, ''))))) return 'def ' + p.Defined;
       for (const k of ['ValidTgts', 'ValidCards', 'ChangeType', 'SacValid']) if (p[k] != null && !fgKnown(k === 'ChangeType' && ((api === 'ChangeZone' && p.Origin === 'Graveyard') || (api === 'ChangeZoneAll' && p.Origin === 'Exile' && p.Destination === 'Library')) && /IsRemembered/.test(p[k]) ? fgNoRem(p[k]) : p[k])) return 'filtre ' + p[k];
@@ -6787,7 +6787,7 @@
       }
       // Cibles de ce nœud : les suivantes parmi celles choisies au lancement
       let tg = []; const ti0 = ctx.ti;
-      const gyT = api === 'ChangeZone' && p.ValidTgts && p.Origin === 'Graveyard'; // cible dans son cimetière : choisie à la résolution
+      const gyT = api === 'ChangeZone' && p.ValidTgts && p.Origin === 'Graveyard' && !/^(?:Player|Opponent|Player\.(?:Opponent|You))$/.test(String(p.ValidTgts)); // cible dans son cimetière : choisie à la résolution
       if (p.ValidTgts && !gyT) {
         const max = p.TargetMax ? Math.max(1, fgAmount(s, it, sc, p.TargetMax, ctx)) : 1;
         tg = ctx.lki.slice(ctx.ti, ctx.ti + max); ctx.ti += tg.length; ctx.prevLast = ctx.last; ctx.last = tg;
@@ -7328,7 +7328,7 @@
             break;
           }
           // « Put target creature card from a graveyard onto the battlefield under your control » (Necromancy)
-          if (api === 'ChangeZone' && p.ValidTgts && (it.targets || []).length && to && !p.Duration) {
+          if (api === 'ChangeZone' && p.ValidTgts && (it.targets || []).length && to && !p.Duration && (!p.Defined || /^Targeted$/.test(String(p.Defined)))) {
             const FR2 = { battlefield: 'arrive sur le champ de bataille', hand: 'retourne en main', graveyard: 'va au cimetière', exile: 'est exilé(e)', library: 'va dans la bibliothèque' };
             for (const t of it.targets) {
               const c = t && t.id && s.cards[t.id]; if (!c) continue;

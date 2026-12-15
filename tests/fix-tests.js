@@ -18233,5 +18233,36 @@ t('Kheru Goldkeeper : Renew depuis le cimetière pose deux +1/+1 et un marqueur 
   return true;
 });
 
+// 913. Athreos, God of Passage : la créature qui meurt revient en main, sauf si l'adversaire ciblé paie 3 PV
+t("Athreos, God of Passage : la créature du joueur revient en main, sauf si l'adversaire ciblé paie 3 PV", () => {
+  const cov0 = MT.Rules.coverage(db, k('Athreos, God of Passage'));
+  if ([].concat(cov0.manual || [], cov0.trigUnknown || [], cov0.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov0);
+  const jouer = (paie) => {
+    const s = H.game(db);
+    const ath = H.add(s, 'A', k('Athreos, God of Passage'), 'battlefield');
+    const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    MT.Rules.dealDamage(s, s.cards[ath], 'A', s.cards[bears], 5, false);
+    MT.Rules.sba(s);
+    const it = (s.stack || []).find((x) => x.trig);
+    if (!it) return { err: 'déclencheur Athreos absent' };
+    if (it.needT) H.act(s, 'A', { type: 'setTargets', sid: it.sid, targets: [{ pid: 'B' }] });
+    H.yes = paie;
+    H.resolve(s);
+    H.yes = true;
+    return { s, bears, vieB: s.players.B.life, choix: (s.choices || []).length };
+  };
+  const non = jouer(false);
+  if (non.err) return non.err;
+  if (!non.s.players.A.zones.hand.includes(non.bears)) return "sans paiement, la créature n'est pas revenue en main";
+  if (non.s.players.A.zones.graveyard.includes(non.bears)) return 'la créature est restée au cimetière alors que Bob a refusé de payer';
+  if (non.choix) return 'question restée en attente après le refus';
+  const oui = jouer(true);
+  if (oui.err) return oui.err;
+  if (oui.vieB !== 17) return 'PV de Bob après paiement = ' + oui.vieB + ' (17 attendus)';
+  if (!oui.s.players.A.zones.graveyard.includes(oui.bears)) return 'la créature revient en main alors que Bob a payé 3 PV';
+  if (oui.choix) return 'question restée en attente après le paiement';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
