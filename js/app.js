@@ -1874,7 +1874,6 @@
       const cost = c.c ? manaTxt(c.c) : '';
       const meta = (cost || c.fast) ? `<span class="gc-meta">${cost}${c.fast ? '<span class="gc-tag">⚡ Fast mana</span>' : ''}</span>` : '';
       return `<li class="gc-r" data-zimg="${esc(c.img)}" title="${esc(c.n)}">
-        <span class="gc-art"><img src="${esc(c.img)}" alt="" loading="lazy" draggable="false"></span>
         <span class="gc-info"><b class="gc-name">${esc(c.nf || c.n)}</b>${meta}</span></li>`;
     }).join('') : '<li class="muted gc-empty">Aucune carte ne correspond.</li>';
   }
