@@ -18170,5 +18170,24 @@ t('Abundance : remplacement facultatif de pioche (land / nonland / refus)', () =
   return true;
 });
 
+// 910. Ugin, the Spirit Dragon : −X — exil des permanents non incolores de coût X ou moins (les incolores et ceux au-dessus restent)
+t('Ugin, the Spirit Dragon : −X exile les permanents colorés de valeur de mana X ou moins', () => {
+  const cov0 = MT.Rules.coverage(db, k('Ugin, the Spirit Dragon'));
+  if ([].concat(cov0.manual || [], cov0.trigUnknown || [], cov0.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov0);
+  const s = H.game(db);
+  const ugin = H.add(s, 'A', k('Ugin, the Spirit Dragon'), 'battlefield');
+  s.cards[ugin].counters = { 'loyauté': 7 };
+  const bears = H.add(s, 'A', k('Grizzly Bears'), 'battlefield'); // créature verte, cmc 2
+  const giant = H.add(s, 'B', k('Hill Giant'), 'battlefield'); // créature rouge, cmc 4
+  const ring = H.add(s, 'A', k('Sol Ring'), 'battlefield'); // incolore, cmc 1
+  MT.Rules.action(s, 'A', { type: 'activate', id: ugin, idx: 1, x: 2 });
+  H.resolve(s);
+  if (s.cards[ugin].counters['loyauté'] !== 5) return 'loyauté = ' + s.cards[ugin].counters['loyauté'] + ' (5 attendue)';
+  if (s.players.A.zones.exile[0] !== bears) return 'exil A = ' + JSON.stringify(s.players.A.zones.exile.map((x) => db[s.cards[x].key].name));
+  if (!s.players.B.zones.battlefield.includes(giant)) return 'Hill Giant (cmc 4) exilé à tort';
+  if (!s.players.A.zones.battlefield.includes(ring)) return 'Sol Ring (incolore) exilé à tort';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
