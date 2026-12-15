@@ -18420,5 +18420,25 @@ t('Diffusion Sliver : contre le sort adverse ciblant un sliver, sauf si son cont
   return true;
 });
 
+t('Endurance : le joueur ciblé met tout son cimetière au-dessous de sa bibliothèque', () => {
+  const s = H.game(db); s.phase = 'game'; s.turn = Object.assign({}, s.turn || {}, { pid: 'A', n: 3, step: 'main1' }); s.prio = { pid: 'A', passed: [] };
+  const gyA = [H.add(s, 'A', k('Grizzly Bears'), 'graveyard'), H.add(s, 'A', k('Lightning Bolt'), 'graveyard'), H.add(s, 'A', k('Sol Ring'), 'graveyard')];
+  const gyB = H.add(s, 'B', k('Hill Giant'), 'graveyard');
+  const libA = s.players.A.zones.library.slice();
+  const end = H.add(s, 'A', k('Endurance'), 'hand');
+  H.act(s, 'A', { type: 'cast', id: end, free: true });
+  for (let i = 0; i < 6 && !(s.stack || []).some((x) => x.kind === 'ability'); i++) MT.Rules.action(s, s.prio ? s.prio.pid : 'A', { type: 'pass' });
+  const tr = [...(s.stack || [])].reverse().find((x) => x.kind === 'ability');
+  if (!tr) return 'aucun déclencheur sur la pile';
+  H.act(s, 'A', { type: 'setTargets', sid: tr.sid, targets: [{ pid: 'A' }] });
+  H.resolve(s);
+  if (s.players.A.zones.graveyard.length) return 'cimetière de A non vidé : ' + s.players.A.zones.graveyard.length;
+  if (s.players.B.zones.graveyard.length !== 1 || s.players.B.zones.graveyard[0] !== gyB) return 'cimetière de B modifié alors qu\'il n\'était pas ciblé';
+  const lib = s.players.A.zones.library;
+  for (const id of gyA) if (lib.indexOf(id) < libA.length) return 'carte du cimetière pas au-dessous de la bibliothèque';
+  if ((s.choices || []).length) return 'question restée en attente';
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
