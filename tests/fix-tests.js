@@ -18292,5 +18292,23 @@ t('Aether Refinery : {E} doublé, choix du montant payé et jeton Aetherborn X/X
   return true;
 });
 
+// 915. Agatha of the Vile Cauldron : capacités activées des créatures moins chères de X (sa force), plancher 1 mana
+t('Agatha of the Vile Cauldron : réduction des capacités activées égale à sa force', () => {
+  const cov0 = MT.Rules.coverage(db, k('Agatha of the Vile Cauldron'));
+  if ([].concat(cov0.manual || [], cov0.trigUnknown || [], cov0.other || []).length) return 'carte encore bloquée : ' + JSON.stringify(cov0);
+  const s = H.game(db);
+  const sun = H.add(s, 'A', k('Sun Warriors'), 'battlefield');
+  for (let i = 0; i < 3; i++) H.add(s, 'A', k('Forest'), 'battlefield');
+  s.turn.pid = 'A'; s.turn.step = 'main1'; s.turn.phase = 'main';
+  const acts = MT.Rules.info(s.db, s.cards[sun]).acts || [];
+  const idx = acts.findIndex((a) => /\{5\}/.test(a.cost || ''));
+  if (idx < 0) return 'capacité {5} introuvable sur Sun Warriors';
+  const ag = H.add(s, 'A', k('Agatha of the Vile Cauldron'), 'battlefield');
+  const avant = MT.Rules.activateCheck(s, 'A', sun, idx, {});
+  s.cards[ag].counters = Object.assign({}, s.cards[ag].counters, { '+1/+1': 1 });
+  const apres = MT.Rules.activateCheck(s, 'A', sun, idx, {});
+  return avant.ok === false && apres.ok === true ? true : `force 2 → ok=${avant.ok} (${avant.why || ''}), force 3 → ok=${apres.ok} (${apres.why || ''})`;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
