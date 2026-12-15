@@ -19339,5 +19339,43 @@ t('Lost Monarch of Ifnir : meule 3 et renvoie une créature au début de la seco
   return s.players.A.zones.hand.includes(gy) ? true : 'la créature du cimetière n’est pas revenue en main';
 });
 
+// 467. Shielding Plax / Canopy Cover : la créature enchantée ne peut pas être ciblée par les sorts et capacités d'un adversaire
+t('Shielding Plax et Canopy Cover : la créature enchantée n’est pas ciblable par un adversaire', () => {
+  for (const nm of ['Shielding Plax', 'Canopy Cover']) {
+    const cov = MT.Rules.coverage(db, k(nm));
+    const gaps = [].concat(cov.manual || [], cov.trigUnknown || [], cov.other || []);
+    if (gaps.length) return nm + ' encore bloquée : ' + JSON.stringify(gaps);
+    const s = H.game(db); s.phase = 'game';
+    s.turn = { pid: 'B', n: 1, step: 'main1' }; s.prio = { pid: 'B', passed: [] };
+    const bear = H.add(s, 'A', k('Grizzly Bears'), 'battlefield');
+    const aura = H.add(s, 'A', k(nm), 'battlefield');
+    s.cards[aura].attachedTo = bear;
+    const other = H.add(s, 'A', k('Hill Giant'), 'battlefield');
+    const mt = H.add(s, 'B', k('Mountain'), 'battlefield');
+    const bolt = H.add(s, 'B', k('Lightning Bolt'), 'hand');
+    H.act(s, 'B', { type: 'tapMana', id: mt });
+    H.act(s, 'B', { type: 'cast', id: bolt });
+    const it = (s.stack || []).find((x) => x.cardId === bolt);
+    if (!it) return nm + ' : Lightning Bolt non lancé';
+    const cands = (MT.Rules.tgtCands(s, 'B', it.sid) || []).map((x) => x.id).filter(Boolean);
+    if (cands.includes(bear)) return nm + ' : la créature enchantée est proposée à un adversaire';
+    if (!cands.includes(other)) return nm + ' : l’autre créature doit rester ciblable';
+    H.act(s, 'B', { type: 'setTargets', sid: it.sid, targets: [{ id: bear }] });
+    if (!s.stack.some((x) => x.cardId === bolt && x.needT)) return nm + ' : la cible interdite a été acceptée';
+    // le contrôleur de l'aura, lui, peut toujours cibler sa créature
+    s.turn = { pid: 'A', n: 1, step: 'main1' }; s.prio = { pid: 'A', passed: [] };
+    s.stack = [];
+    const mtA = H.add(s, 'A', k('Mountain'), 'battlefield');
+    const boltA = H.add(s, 'A', k('Lightning Bolt'), 'hand');
+    H.act(s, 'A', { type: 'tapMana', id: mtA });
+    H.act(s, 'A', { type: 'cast', id: boltA });
+    const itA = (s.stack || []).find((x) => x.cardId === boltA);
+    if (!itA) return nm + ' : Lightning Bolt de A non lancé';
+    const candsA = (MT.Rules.tgtCands(s, 'A', itA.sid) || []).map((x) => x.id).filter(Boolean);
+    if (!candsA.includes(bear)) return nm + ' : son propre contrôleur devrait pouvoir cibler la créature enchantée';
+  }
+  return true;
+});
+
 console.log(`\n${ok} OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

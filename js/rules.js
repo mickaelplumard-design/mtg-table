@@ -1155,7 +1155,7 @@
         WitherDamage: 'ValidCard', InfectDamage: 'ValidTarget', ManaBurn: 'ValidPlayer',
         CantPreventDamage: 'ValidSource', CanAttackDefender: 'ValidCard', MinMaxBlocker: 'ValidCard', AttackRestrict: 'ValidDefender', BlockRestrict: 'ValidCard', UnspentMana: 'ValidPlayer',
         SurveilNum: 'ValidPlayer', GainLifeRadiation: 'ValidPlayer', Devotion: 'ValidPlayer', AttackRequirement: 'ValidCard|ValidAttacker',
-        CantAttackUnless: 'ValidCard', ManaConvert: 'ValidPlayer|ValidCard', AssignCombatDamageAsUnblocked: 'ValidCard', MustBlock: 'ValidCreature', CantBlockUnless: 'ValidCard' };
+        CantAttackUnless: 'ValidCard', ManaConvert: 'ValidPlayer|ValidCard', AssignCombatDamageAsUnblocked: 'ValidCard', MustBlock: 'ValidCreature', CantBlockUnless: 'ValidCard', CantTarget: 'ValidTarget' };
       // paramètres propres à certains modes (et leur forme acceptée)
       const SIMPLE_X = { CantPutCounter: { CounterType: /^[A-Z0-9]+$/ }, NumLoyaltyAct: { Twice: /^True$/ }, CantDraw: { DrawLimit: /^\d+$/ }, CantSacrifice: { ValidCause: /^(Spell,Activated|Triggered\.YouCtrl|SpellAbility\.OppCtrl)$/, ForCost: /^(True|False)$/ }, CantExile: { ValidCause: /^Triggered\.YouCtrl$/, ForCost: /^False$/ }, CantPreventDamage: { IsCombat: /^True$/ }, MinMaxBlocker: { Min: /^(\d+|All)$/, Max: /^\d+$/ },
         AttackRestrict: { MaxAttackers: /^\d+$/ }, BlockRestrict: { MaxBlockers: /^\d+$/ }, UnspentMana: { ManaType: /^(White|Blue|Black|Red|Green|Colorless)$/ }, SurveilNum: { Num: /^\d+$/, Optional: /^True$/ }, CantPayLife: { ValidCause: /^Spell,Activated$/, ForCost: /^True$/ },
@@ -2565,6 +2565,21 @@
     }
     return null;
   }
+  // « Enchanted creature can't be the target of spells or abilities your opponents control » (Shielding Plax,
+  // Canopy Cover) : statique Forge CantTarget (ValidTarget$ Card.EnchantedBy, Activator$ Opponent), lue au ciblage.
+  function cantTargetStatic(s, c, byPid) {
+    if (!c || !c.id || !s.players || !s.order) return false;
+    for (const o of bfCards(s)) for (const st of info(s.db, o).statics) {
+      if (st.scope !== 'fg:CantTarget') continue;
+      const p = st.fg;
+      if (!fgValid(s, o, p.ValidTarget || 'Card', { card: c })) continue;
+      if (p.Activator === 'Opponent' && (byPid == null || byPid === o.ctrl)) continue;
+      if (p.Activator === 'You' && byPid != null && byPid !== o.ctrl) continue;
+      if (!fgCond(s, o, st.sc, p, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) continue;
+      return true;
+    }
+    return false;
+  }
   // Statiques Forge d'une portée qui touchent la carte c (Affected + condition) : [[source, statique]]
   function fgAff(s, scope, c) { const out = []; if (!s.players || !s.order) return out; for (const o of bfCards(s)) for (const st of info(s.db, o).statics)
     if (st.scope === scope && (!st.fg.Affected || fgValid(s, o, st.fg.Affected, { card: c })) && fgCond(s, o, st.sc, st.fg, { ctrl: o.ctrl }, { me: o, src: o, lki: [] })) out.push([o, st]); return out; }
@@ -3776,6 +3791,7 @@
       if (!types.length && !perm) return wantsPlayer ? !!x.pid : true; // « target opponent » : un joueur ; descripteur inconnu (type de créature seul…) : accepté
       if (x.pid) return wantsPlayer;
       const c = s.cards[x.id]; if (!c) return false;
+      if (pid && cantTargetStatic(s, c, pid)) return false;
       // « target creature/artifact/permanent YOU CONTROL » : seules les cartes du joueur qui choisit
       // (la Classe de clerc niveau 2 proposait toutes les créatures de la table). Le descripteur s'arrête
       // à la virgule, donc un « you control » qui s'y trouve qualifie bien la cible.
@@ -3933,6 +3949,7 @@
       }
       if (!ownerTOk(s, it, x) || !x.id) return true;
       const c = s.cards[x.id]; const k = kwOf(s, c);
+      if (pid && cantTargetStatic(s, c, pid)) return false;
       return !(k.shroud || ((k.hexproof || hexFromBlocks(s, k, src, c)) && c.ctrl !== pid)) && !protects(s, c, src);
     };
     // « cible un SORT » : seuls les objets de la pile sont des cibles (Tutelle féroce proposait tout le plateau).
@@ -17240,6 +17257,7 @@
           if (!x.id) return true;
           const c = s.cards[x.id]; if (!c) return false;
           const k = kwOf(s, c);
+          if (pid && cantTargetStatic(s, c, pid)) { warn(s, pid, `§0 ne peut pas être ciblé(e) par un adversaire.`, [c.key]); return false; }
           if (k.shroud || ((k.hexproof || hexFromBlocks(s, k, s.cards[it.cardId || it.srcId], c)) && c.ctrl !== pid)) { warn(s, pid, `§0 ne peut pas être ciblé(e) (${k.shroud ? 'linceul' : 'défense talismanique'}).`, [c.key]); return false; }
           if (protects(s, c, s.cards[it.cardId || it.srcId])) { warn(s, pid, `§0 a la protection contre §1 : pas une cible légale.`, [c.key, it.key]); return false; }
           return true;
